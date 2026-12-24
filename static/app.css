@@ -574,3 +574,13 @@ pre.scroll { margin: 0; font-size: 0.8125rem; white-space: pre-wrap; overflow-wr
 .map .place.spot { fill-opacity: 0.25; stroke: none; }
 .flame .block.grew { stroke: var(--foreground); stroke-width: 2; }
 .flame .block.shrank { stroke: var(--foreground); stroke-width: 1; stroke-dasharray: 3 2; }
+
+/* A transparent text box over a coloured copy of what it holds. */
+.sql-code { position: relative; }
+.sql-code pre.textarea, .sql-code textarea.textarea { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.875rem; line-height: 1.5; min-height: 6rem; }
+.sql-code pre.textarea { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.sql-code textarea.textarea { position: relative; background: transparent; color: transparent; caret-color: var(--foreground); }
+.sql-word { color: var(--primary); }
+.sql-name { text-decoration: underline; }
+.sql-text, .sql-number { color: var(--muted-foreground); }
+.sql-offers { display: flex; flex-wrap: wrap; gap: 0.25rem; }
