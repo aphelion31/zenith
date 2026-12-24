@@ -37,7 +37,7 @@ use super::{
 use crate::{
     AppState, access,
     dashboards::{folders, preferences, search, store},
-    data::query::{Range, duration, run_queries},
+    data::query::{Range, duration, finish_panel, run_queries},
     error::Error,
     frame::{Frame, Values},
     session::Session,
@@ -708,7 +708,8 @@ async fn draw_marked(
         let (queries, hidden) = queries(&panel, default.as_deref(), range);
         access::require_sources(&pool, org_id, account.0, &account.1, &queries).await?;
         let mut results = run_queries(&pool, org_id, queries, range).await?;
-        results.retain(|ref_id, _| !hidden.contains(ref_id));
+        finish_panel(&mut results, &hidden, &panel)
+            .map_err(|_| Error::new(StatusCode::BAD_REQUEST, "A transformation of this panel failed"))?;
         Ok::<BTreeMap<_, _>, Error>(results)
     };
     let results = match results.await {
@@ -1292,6 +1293,9 @@ struct Editor {
     query_help: &'static str,
     /// The option boxes of the panel's kind.
     options: String,
+    /// The stored transformations, then an empty one to add another.
+    steps: Vec<transforms::Step>,
+    transforms: [(&'static str, &'static str); 27],
     error: String,
     preview: Option<PanelView>,
 }
@@ -1486,6 +1490,8 @@ fn editor(
         queries,
         query_help,
         options: panels::option_boxes(panel).unwrap_or_default(),
+        steps: transforms::steps(panel),
+        transforms: transforms::KINDS,
         error,
         preview,
     }
@@ -1556,6 +1562,7 @@ async fn edit(
         return problem(base, StatusCode::NOT_FOUND);
     };
     apply(&mut panel, &form, &sources);
+    let refused = transforms::apply(&mut panel, &form);
     let id = panel["id"].as_u64().unwrap_or(0);
     let version = form.get("version").and_then(|v| v.parse().ok()).unwrap_or(0);
     let action = form.get("action").map(String::as_str).unwrap_or_default();
@@ -1563,7 +1570,10 @@ async fn edit(
     let mut error = String::new();
     let mut preview = None;
     let mut status = StatusCode::OK;
-    if action == "preview" {
+    if let Err(refused) = refused {
+        status = StatusCode::BAD_REQUEST;
+        error = refused.into();
+    } else if action == "preview" {
         let zone = match zone(&pool, &me, &found["dashboard"]).await {
             Ok(zone) => zone,
             Err(error) => return problem(base, error.status()),
@@ -1617,6 +1627,8 @@ async fn edit(
         Err(error) => failed(error),
     }
 }
+
+mod transforms;
 
 #[cfg(test)]
 pub(super) mod tests;
