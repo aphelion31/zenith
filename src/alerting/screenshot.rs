@@ -29,10 +29,12 @@ impl Screenshots {
         if value("capture") != Some("true") {
             return None;
         }
-        let timeout = value("capture_timeout").and_then(super::duration);
+        let timeout = value("capture_timeout")
+            .and_then(super::duration)
+            .and_then(|s| u64::try_from(s).ok());
         let turns = value("max_concurrent_screenshots").and_then(|n| n.parse().ok());
         Some(Self {
-            timeout: timeout.unwrap_or(Duration::from_secs(10)),
+            timeout: Duration::from_secs(timeout.unwrap_or(10)),
             turns: Arc::new(Semaphore::new(turns.unwrap_or(5))),
             storage: storage.filter(|_| value("upload_external_image_storage") == Some("true")),
         })
