@@ -529,16 +529,6 @@ pub fn panels(board: &Value) -> Vec<&Value> {
         .collect()
 }
 
-pub(super) fn unit(panel: &Value) -> String {
-    match panel["fieldConfig"]["defaults"]["unit"].as_str().unwrap_or_default() {
-        "percent" => "%".into(),
-        "bytes" | "decbytes" => "B".into(),
-        "reqps" => "req/s".into(),
-        "none" | "short" => String::new(),
-        other => other.into(),
-    }
-}
-
 /// The data source a new or unspecified query goes to.
 pub async fn default_source(pool: &PgPool, org_id: i64) -> Result<Option<String>, Error> {
     let uid = sqlx::query_scalar("SELECT uid FROM data_source WHERE org_id = $1 AND is_default")
@@ -751,14 +741,19 @@ async fn draw_marked(
             }
             view.heading = None;
             panels::draw(&panels::Panel {
+                page,
                 id: &id,
                 title: &title,
-                unit: &unit(&panel),
+                unit: "",
                 json: &panel,
                 series: &series,
                 frames: &frames,
                 range: (range.from, range.to),
             })
+        }
+        Some(Kind::Bar) if panels::has_categories(&panel, &frames) => {
+            view.heading = None;
+            panels::categories(&id, &title, "", &panel, &frames)
         }
         Some(chart_kind) => {
             let timed = matches!(chart_kind, Kind::Line | Kind::Bar);
@@ -775,7 +770,7 @@ async fn draw_marked(
             Chart {
                 id,
                 title,
-                unit: unit(&panel),
+                unit: String::new(),
                 kind: chart_kind,
                 series,
                 options: Options::read(&panel),
@@ -787,7 +782,7 @@ async fn draw_marked(
             None => Chart {
                 id,
                 title,
-                unit: unit(&panel),
+                unit: String::new(),
                 kind: Kind::Table,
                 series: vec![],
                 options: Options::default(),

@@ -7,7 +7,7 @@ use serde_json::Value;
 use super::pct;
 use crate::{
     frame::{Field, Values},
-    ui::chart::{nice, number},
+    ui::chart::nice,
 };
 
 /// A linear axis rounded out to whole steps.
@@ -44,13 +44,13 @@ impl Scale {
     }
 
     /// (position from the low end in percent, label).
-    pub fn ticks(&self) -> Vec<(f64, String)> {
+    pub fn ticks(&self, write: &dyn Fn(f64) -> String) -> Vec<(f64, String)> {
         let count = (((self.high - self.low) / self.step).round() as usize).min(20);
         (0..=count)
             .map(|i| {
                 let v = self.low + self.step * i as f64;
                 let v = if v.abs() < self.step / 1e6 { 0.0 } else { v };
-                (self.at(v), number(v))
+                (self.at(v), write(v))
             })
             .collect()
     }
@@ -124,9 +124,9 @@ pub struct Plot {
 }
 
 impl Plot {
-    pub fn y_axis(&mut self, scale: &Scale) {
+    pub fn y_axis(&mut self, scale: &Scale, write: &dyn Fn(f64) -> String) {
         self.y = scale
-            .ticks()
+            .ticks(write)
             .into_iter()
             .map(|(at, label)| Tick {
                 at: pct(100.0 - at),

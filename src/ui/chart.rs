@@ -68,6 +68,8 @@ const STYLES: usize = 4;
 const MARK_SIZE: f64 = 7.0;
 /// Most items a panel shows when it lists every reading.
 const MAX_READINGS: usize = 50;
+/// Most category names written under the bars.
+const MAX_NAMES: usize = 8;
 
 #[derive(Template)]
 #[template(path = "chart.html")]
@@ -76,6 +78,7 @@ struct View<'a> {
     title: &'a str,
     unit: &'a str,
     stat: bool,
+    categorical: bool,
     /// Classes of the list of stats.
     layout: String,
     look: &'a Look,
@@ -150,6 +153,8 @@ struct Bar {
     y: String,
     width: String,
     height: String,
+    /// The value written above the bar, with its middle.
+    label: Option<(String, String)>,
 }
 
 struct Stat {
@@ -178,6 +183,24 @@ impl Chart {
 
     /// The chart with annotations on it.
     pub fn render_with(&self, events: &[Event]) -> askama::Result<String> {
+        self.draw(events, None)
+    }
+
+    /// Bars over named categories instead of time: the time of a point is the index of its name.
+    pub fn render_categories(&self, names: &[String]) -> askama::Result<String> {
+        self.draw(&[], Some(names))
+    }
+
+    fn draw(&self, events: &[Event], categories: Option<&[String]>) -> askama::Result<String> {
+        let name_of = |t: i64| {
+            categories.map(|c| {
+                usize::try_from(t)
+                    .ok()
+                    .and_then(|i| c.get(i))
+                    .cloned()
+                    .unwrap_or_default()
+            })
+        };
         let data: Vec<BTreeMap<i64, Option<f64>>> = self
             .series
             .iter()
@@ -259,6 +282,11 @@ impl Chart {
                 }
             })
             .collect();
+        let fields: Vec<_> = self
+            .series
+            .iter()
+            .map(|s| self.options.field(&s.name, "number", ""))
+            .collect();
         let table = (!stat && !times.is_empty()).then(|| Table {
             names: self
                 .series
@@ -269,8 +297,11 @@ impl Chart {
             rows: times
                 .iter()
                 .map(|t| {
-                    let cells = data.iter().map(|d| d.get(t).copied().flatten().map(number));
-                    (*t, clock(*t, dated), cells.collect())
+                    let cells = data
+                        .iter()
+                        .zip(&fields)
+                        .map(|(d, own)| d.get(t).copied().flatten().map(|v| own.number(v)));
+                    (*t, name_of(*t).unwrap_or_else(|| clock(*t, dated)), cells.collect())
                 })
                 .collect(),
         });
@@ -284,6 +315,25 @@ impl Chart {
         let mut plot = (drawn && !empty).then(|| plot(bar, &shown, &times, dated, &self.options));
         if let Some(plot) = plot.as_mut().filter(|_| !self.options.style.tooltip_off) {
             plot.hovers = hovers(bar, &names, &shown, &times, &self.unit, &self.options);
+            if categories.is_some() {
+                for (hover, t) in plot.hovers.iter_mut().zip(&times) {
+                    let values = hover.2.split_once('\n').map_or("", |p| p.1);
+                    hover.2 = format!("{}\n{values}", name_of(*t).unwrap_or_default());
+                }
+            }
+        }
+        if let (Some(plot), Some(all)) = (plot.as_mut(), categories) {
+            // Few enough names to stay apart on a phone, the data table has them all.
+            let every = all.len().div_ceil(MAX_NAMES).max(1);
+            plot.x = (0..all.len())
+                .step_by(every)
+                .map(|i| Tick {
+                    at: pct(place(true, &times, i)),
+                    t: None,
+                    label: shorten(&all[i], 40 / all.len().div_ceil(every).max(1)),
+                    anchor: "middle",
+                })
+                .collect();
         }
         // Bars sit in equal slots rather than on a time scale, so their notes are only listed.
         if let (Some(plot), Some(&first), Some(&last)) = (plot.as_mut(), times.first(), times.last())
@@ -313,11 +363,12 @@ impl Chart {
                 .iter()
                 .zip(&data)
                 .enumerate()
+                .filter(|(i, _)| !fields[*i].hidden)
                 .map(|(i, (s, d))| {
                     let values: Vec<Option<f64>> = d.values().copied().collect();
                     let shown = calcs
                         .iter()
-                        .map(|c| options::reduce(c, &values).map(|v| self.options.number(v)));
+                        .map(|c| options::reduce(c, &values).map(|v| fields[i].number(v)));
                     (i % STYLES, s.name.as_str(), shown.collect())
                 })
                 .collect(),
@@ -333,6 +384,7 @@ impl Chart {
             title: &self.title,
             unit: &self.unit,
             stat,
+            categorical: categories.is_some(),
             layout: format!(
                 "{}{}{}{}",
                 if look.stacked == Some(true) { " stacked" } else { "" },
@@ -363,10 +415,11 @@ impl Chart {
                 if known.is_empty() {
                     return format!("{}: no data", s.name);
                 }
-                let low = number(known.iter().copied().fold(f64::INFINITY, f64::min));
-                let high = number(known.iter().copied().fold(f64::NEG_INFINITY, f64::max));
+                let own = self.options.field(&s.name, "number", "");
+                let low = own.number(known.iter().copied().fold(f64::INFINITY, f64::min));
+                let high = own.number(known.iter().copied().fold(f64::NEG_INFINITY, f64::max));
                 let latest = d.values().next_back().copied().flatten();
-                let latest = latest.map_or("missing".into(), |v| format!("{} {unit}", number(v)));
+                let latest = latest.map_or("missing".into(), |v| with_unit(own.number(v), unit));
                 let gaps = d
                     .values()
                     .map(Option::is_none)
@@ -377,8 +430,10 @@ impl Chart {
                     n => format!(", {n} gaps without data"),
                 };
                 format!(
-                    "{}: lowest {low} {unit}, highest {high} {unit}, latest {latest}{gaps}",
-                    s.name
+                    "{}: lowest {}, highest {}, latest {latest}{gaps}",
+                    s.name,
+                    with_unit(low, unit),
+                    with_unit(high, unit)
                 )
             })
             .collect();
@@ -409,6 +464,23 @@ fn sparkline(values: &[Option<f64>]) -> Option<(String, String)> {
         run.clear();
     }
     (!line.is_empty()).then_some((line, filled))
+}
+
+fn shorten(name: &str, most: usize) -> String {
+    let most = most.max(4);
+    if name.chars().count() <= most {
+        return name.into();
+    }
+    let start: String = name.chars().take(most - 2).collect();
+    format!("{start}..")
+}
+
+/// A unit the caller gave apart from the options follows its number.
+fn with_unit(value: String, unit: &str) -> String {
+    match unit {
+        "" => value,
+        _ => format!("{value} {unit}"),
+    }
 }
 
 /// Where each time sits, in percent from the left. Bars sit in equal slots, lines are placed by time.
@@ -459,8 +531,8 @@ fn hovers(
             let mut text = format!("{} UTC", clock(*t, true));
             for (name, series) in names.iter().zip(data).filter(|(_, d)| !d.is_empty()) {
                 let value = series.get(t).copied().flatten();
-                let value = value.map_or("No data".into(), |v| format!("{} {unit}", options.number(v)));
-                let _ = write!(text, "\n{name}: {}", value.trim_end());
+                let value = value.map_or("No data".into(), |v| with_unit(options.number(v), unit));
+                let _ = write!(text, "\n{name}: {}", value);
             }
             let (left, right) = column(bar, times, i);
             (pct(left), pct((right - left).max(0.5)), text)
@@ -662,7 +734,7 @@ fn plot(bar: bool, data: &[BTreeMap<i64, Option<f64>>], times: &[i64], dated: bo
         plot.limits = limits
             .iter()
             .filter(|l| inside(y(l.0)))
-            .map(|&(v, level)| (pct(y(v)), level.class(), number(v)))
+            .map(|&(v, level)| (pct(y(v)), level.class(), options.number(v)))
             .collect();
     }
     if style.threshold_area {
@@ -680,6 +752,7 @@ fn plot(bar: bool, data: &[BTreeMap<i64, Option<f64>>], times: &[i64], dated: bo
             at: pct(y(v)),
             t: None,
             label: match style.scale {
+                _ if !matches!(options.unit.as_str(), "" | "none") => options.number(v),
                 Scale::Linear => tick(v, step),
                 _ => tick(v, v.abs().max(1e-9)),
             },
@@ -729,6 +802,15 @@ fn plot(bar: bool, data: &[BTreeMap<i64, Option<f64>>], times: &[i64], dated: bo
                     y: pct(from.min(to)),
                     width: pct(width),
                     height: pct((from - to).abs()),
+                    label: options
+                        .look
+                        .show_values
+                        .unwrap_or(times.len() * data.len() <= 12)
+                        .then(|| {
+                            let value = data[s].get(t).copied().flatten().unwrap_or_default();
+                            let left = x(i) - 40.0 / slots + width * offset as f64;
+                            (options.number(value), pct(left + width / 2.0))
+                        }),
                 });
             }
             continue;
@@ -1195,5 +1277,27 @@ mod tests {
         c.options = Options::read(&json!({ "options": { "reduceOptions": { "values": true } } }));
         assert_eq!(c.render().unwrap().matches("<dt").count(), 3);
         assert!(sparkline(&[Some(1.0), None, Some(2.0)]).is_none());
+    }
+
+    #[test]
+    fn categories_stand_where_times_would() {
+        let mut c = chart(Kind::Bar, &[]);
+        c.series[0].points = vec![(0, Some(4.0)), (1, Some(9.0))];
+        let names = ["<eu>".to_string(), "us".to_string()];
+        let html = c.render_categories(&names).unwrap();
+        assert_eq!(html.matches("<rect class=\"bar ").count(), 2);
+        assert!(html.contains("Category</th>") && html.contains(">us</text>") && html.contains("us\napi: 9 ms"));
+        assert!(html.contains("class=\"bar-value\"") && !html.contains("data-t=") && !html.contains("<eu>"));
+    }
+
+    #[test]
+    fn a_hidden_series_stays_in_the_table_only() {
+        let mut c = chart(Kind::Line, &[Some(1.0), Some(2.0)]);
+        c.options = Options::read(&serde_json::json!({ "fieldConfig": { "overrides": [
+            { "matcher": { "id": "byName", "options": "api" },
+              "properties": [{ "id": "custom.hideFrom.viz", "value": true }] }] } }));
+        let html = c.render().unwrap();
+        assert!(!html.contains("<path class=\"line") && !html.contains("<li>"), "{html}");
+        assert!(html.contains("<td>2</td>"));
     }
 }

@@ -213,6 +213,7 @@ mod tests {
         let with_arcs = [("B".to_owned(), Frame::new("nodes", nodes))];
         let json = json!({});
         let drawn = draw(&Panel {
+            page: &Default::default(),
             id: "n",
             title: "Nodes",
             unit: "",
@@ -228,6 +229,7 @@ mod tests {
         );
         let json = json!({});
         let html = draw(&Panel {
+            page: &Default::default(),
             id: "p",
             title: "Services",
             unit: "",

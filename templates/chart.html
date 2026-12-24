@@ -32,6 +32,7 @@
       {% for t in p.y %}<line class="grid" x1="0" x2="100%" y1="{{ t.at }}" y2="{{ t.at }}" />{% endfor %}
       {% for (y, level, label) in p.limits %}<line class="threshold {{ level }}" x1="0" x2="100%" y1="{{ y }}" y2="{{ y }}"><title>Threshold {{ label }}</title></line>{% endfor %}
       {% for b in p.bars %}<rect class="bar s{{ b.style }}" x="{{ b.x }}" y="{{ b.y }}" width="{{ b.width }}" height="{{ b.height }}"{% if let Some(fill) = p.fill %} fill-opacity="{{ fill }}" stroke="currentColor"{% endif %} />{% endfor %}
+      {% for b in p.bars %}{% if let Some((text, middle)) = b.label %}<text class="bar-value" x="{{ middle }}" y="{{ b.y }}" dy="-0.3em" text-anchor="middle">{{ text }}</text>{% endif %}{% endfor %}
       {% for (x, w, text) in p.hovers %}<rect class="hover" x="{{ x }}" y="0" width="{{ w }}" height="100%"><title>{{ text }}</title></rect>{% endfor %}
       <svg width="100%" height="100%" viewBox="0 0 1000 1000" preserveAspectRatio="none" overflow="{% if p.clip %}hidden{% else %}visible{% endif %}">
       {% for (style, d) in p.areas %}<path class="area s{{ style }}" {% if let Some(fill) = p.fill %} fill-opacity="{{ fill }}"{% endif %} d="{{ d }}" />{% endfor %}
@@ -44,7 +45,7 @@
       {% for t in p.x %}<text x="{{ t.at }}" y="14" text-anchor="{{ t.anchor }}"{% if let Some(secs) = t.t %} data-t="{{ secs }}"{% if dated %} data-dated{% endif %}{% endif %}>{{ t.label }}</text>{% endfor %}
     </svg>
   </div>
-  <p class="muted zone">Times in <span data-zone>UTC</span>.{% if !p.gaps.is_empty() %} Hatched areas have no data.{% endif %}</p>
+  {% if !categorical %}<p class="muted zone">Times in <span data-zone>UTC</span>.{% if !p.gaps.is_empty() %} Hatched areas have no data.{% endif %}</p>{% endif %}
   {% elif folded || table.is_none() %}
   <p class="nodata">No data for this period</p>
   {% endif %}
@@ -73,10 +74,10 @@
   {% endif %}
   <div class="scroll" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
     <table class="table">
-      <thead><tr><th scope="col">Time (<span data-zone>UTC</span>)</th>{% for (_, name) in t.names %}<th scope="col">{{ name }}{% if !unit.is_empty() %} ({{ unit }}){% endif %}</th>{% endfor %}</tr></thead>
+      <thead><tr><th scope="col">{% if categorical %}Category{% else %}Time (<span data-zone>UTC</span>){% endif %}</th>{% for (_, name) in t.names %}<th scope="col">{{ name }}{% if !unit.is_empty() %} ({{ unit }}){% endif %}</th>{% endfor %}</tr></thead>
       <tbody>
         {% for (secs, time, cells) in t.rows %}
-        <tr><th scope="row"><span data-t="{{ secs }}"{% if dated %} data-dated{% endif %}>{{ time }}</span></th>{% for cell in cells %}{% if let Some(v) = cell %}<td>{{ v }}</td>{% else %}<td class="missing">No data</td>{% endif %}{% endfor %}</tr>
+        <tr><th scope="row">{% if categorical %}{{ time }}{% else %}<span data-t="{{ secs }}"{% if dated %} data-dated{% endif %}>{{ time }}</span>{% endif %}</th>{% for cell in cells %}{% if let Some(v) = cell %}<td>{{ v }}</td>{% else %}<td class="missing">No data</td>{% endif %}{% endfor %}</tr>
         {% endfor %}
       </tbody>
     </table>

@@ -22,8 +22,8 @@ use tokio::sync::Semaphore;
 use crate::frame::Frame;
 
 use super::{
-    chart::{Series, clock, number, reading},
-    dashboards::{cells, default_source, panels as all_panels, queries, series_of, unit, when, zone},
+    chart::{Series, clock, reading},
+    dashboards::{cells, default_source, panels as all_panels, queries, series_of, when, zone},
     image_page, layout,
     options::Options,
     panels, variables,
@@ -461,14 +461,22 @@ fn chart(out: &mut String, picture: &Picture, theme: &Theme, (x, y, w, h): (f64,
     for step in 0..=4 {
         let v = low + (high - low) * f64::from(step) / 4.0;
         rule(out, v, theme.grid);
-        text(out, left - 6.0, up(v) + 4.0, 11, theme.muted, "end", &number(v));
+        text(out, left - 6.0, up(v) + 4.0, 11, theme.muted, "end", &options.number(v));
     }
     if options.lines {
         for step in &options.steps {
             if let Some(bound) = options.bound(step).filter(|b| (low..=high).contains(b)) {
                 let color = color_of(step.level.class(), theme);
                 rule(out, bound, color);
-                text(out, left + width, up(bound) - 3.0, 10, color, "end", &number(bound));
+                text(
+                    out,
+                    left + width,
+                    up(bound) - 3.0,
+                    10,
+                    color,
+                    "end",
+                    &options.number(bound),
+                );
             }
         }
     }
@@ -604,7 +612,7 @@ async fn picture(pool: &PgPool, me: &Session, panel: &Value, range: crate::data:
     let kind = panel["type"].as_str().unwrap_or("timeseries").to_owned();
     let mut picture = Picture {
         title: panel["title"].as_str().unwrap_or_default().to_owned(),
-        unit: unit(panel),
+        unit: String::new(),
         options: Options::read(panel),
         json: panel.clone(),
         series: Vec::new(),
@@ -664,6 +672,7 @@ async fn picture(pool: &PgPool, me: &Session, panel: &Value, range: crate::data:
                 // Ids inside a drawing must differ between the panels of one image.
                 let id = format!("image{}", panel["id"].as_u64().unwrap_or_default());
                 let drawn = panels::draw(&panels::Panel {
+                    page: &Default::default(),
                     id: &id,
                     title: &picture.title,
                     unit: &picture.unit,
@@ -1006,6 +1015,7 @@ mod tests {
             let json = json!({ "type": kind });
             let frames = vec![("A".to_owned(), Frame::new("api", fields))];
             let html = panels::draw(&panels::Panel {
+                page: &Default::default(),
                 id: "p",
                 title: "T",
                 unit: "",
