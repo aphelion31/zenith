@@ -24,6 +24,7 @@ base64 = "0.22"
 chrono = { version = "0.4", default-features = false, features = ["alloc", "clock", "serde"] }
 chrono-tz = "0.10"
 csv = "1"
+rand = "0.8"
 flate2 = "1"
 futures-util = { version = "0.3", default-features = false, features = ["alloc", "sink"] }
 getrandom = "0.3"
@@ -54,7 +55,6 @@ tokio-socks = "0.5"
 
 [dev-dependencies]
 axum = { version = "0.8", features = ["http2"] }
-rand = "0.8"
 rsa = "0.9"
 futures-util = { version = "0.3", default-features = false, features = ["sink"] }
 tokio-tungstenite = "0.29"
