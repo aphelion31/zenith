@@ -23,16 +23,21 @@ use axum::{
     response::Response,
     routing::{get, post},
 };
+use futures_util::{SinkExt as _, StreamExt as _};
 use serde_json::{Value, json};
 use sqlx::{
     PgPool,
     postgres::{PgListener, PgPoolOptions},
 };
-use tokio::sync::{OnceCell, broadcast};
+use tokio::{
+    sync::{OnceCell, broadcast, mpsc},
+    task::JoinSet,
+};
 
 use crate::{AppState, error::Error, session, session::Session};
 
 const DEFAULT_CONNECTIONS: usize = 100;
+const DEFAULT_QUEUE_BYTES: usize = 4 * 1024 * 1024;
 const DEFAULT_MESSAGE_BYTES: usize = 64 << 10;
 const MAX_CHANNELS: usize = 100;
 /// How often an idle socket is pinged and its right to stay open checked again.
@@ -182,6 +187,9 @@ async fn connect(
     upgrade: WebSocketUpgrade,
 ) -> Result<Response, Error> {
     let limit = number(&pool, "live.max_connections", DEFAULT_CONNECTIONS).await?;
+    if limit == 0 {
+        return Err(Error::new(StatusCode::NOT_FOUND, "Live is switched off"));
+    }
     let slot = Slot(hub.open.clone());
     if hub.open.fetch_add(1, Ordering::SeqCst) >= limit {
         return Err(Error::new(StatusCode::TOO_MANY_REQUESTS, "Too many live connections"));
@@ -201,22 +209,62 @@ async fn connect(
         is_admin: me.is_admin,
         token,
     };
+    let queue = number(&viewer.pool, "live.client_queue_max_size", DEFAULT_QUEUE_BYTES).await?;
     let events = hub.events.subscribe();
     Ok(upgrade
         .max_message_size(bytes)
-        .on_upgrade(move |socket| serve(socket, viewer, events, slot)))
+        .on_upgrade(move |socket| serve(socket, viewer, events, queue, slot)))
 }
 
-async fn send(socket: &mut WebSocket, message: Value) -> bool {
-    socket.send(Message::Text(message.to_string().into())).await.is_ok()
+/// What waits to be written to one client, limited in bytes so that a client that stops
+/// reading is dropped instead of filling memory.
+struct Outbox {
+    queue: mpsc::UnboundedSender<Message>,
+    waiting: Arc<AtomicUsize>,
+    limit: usize,
 }
 
-async fn serve(mut socket: WebSocket, viewer: Viewer, mut events: broadcast::Receiver<Event>, _slot: Slot) {
+impl Outbox {
+    /// False once the client is too far behind or its socket is gone.
+    fn put(&self, message: Message) -> bool {
+        let size = size(&message);
+        self.waiting.fetch_add(size, Ordering::SeqCst) + size <= self.limit && self.queue.send(message).is_ok()
+    }
+
+    fn send(&self, value: Value) -> bool {
+        self.put(Message::Text(value.to_string().into()))
+    }
+}
+
+fn size(message: &Message) -> usize {
+    match message {
+        Message::Text(text) => text.len(),
+        _ => 0,
+    }
+}
+
+async fn serve(socket: WebSocket, viewer: Viewer, mut events: broadcast::Receiver<Event>, limit: usize, _slot: Slot) {
+    let (mut sink, mut socket) = socket.split();
+    let (queue, mut queued) = mpsc::unbounded_channel::<Message>();
+    let waiting = Arc::new(AtomicUsize::new(0));
+    let written = waiting.clone();
+    // Writing has a task of its own, so a slow client does not stop the queue from being counted.
+    let mut writer = JoinSet::new();
+    writer.spawn(async move {
+        while let Some(message) = queued.recv().await {
+            let bytes = size(&message);
+            if sink.send(message).await.is_err() {
+                return;
+            }
+            written.fetch_sub(bytes, Ordering::SeqCst);
+        }
+    });
+    let outbox = Outbox { queue, waiting, limit };
     let mut channels = HashSet::new();
     let mut beat = tokio::time::interval(HEARTBEAT);
     loop {
         tokio::select! {
-            message = socket.recv() => {
+            message = socket.next() => {
                 let text = match message {
                     Some(Ok(Message::Text(text))) => text,
                     Some(Ok(Message::Close(_))) | Some(Err(_)) | None => return,
@@ -235,7 +283,7 @@ async fn serve(mut socket: WebSocket, viewer: Viewer, mut events: broadcast::Rec
                 } else {
                     json!({ "channel": channel, "error": "Not found" })
                 };
-                if !send(&mut socket, reply).await {
+                if !outbox.send(reply) {
                     return;
                 }
             }
@@ -252,13 +300,13 @@ async fn serve(mut socket: WebSocket, viewer: Viewer, mut events: broadcast::Rec
                 let Some(role) = viewer.role().await else { return };
                 let deleted = event.data["action"] == "delete";
                 if viewer.may_read(&role, &event.channel, deleted).await
-                    && !send(&mut socket, json!({ "channel": event.channel, "data": event.data })).await
+                    && !outbox.send(json!({ "channel": event.channel, "data": event.data }))
                 {
                     return;
                 }
             }
             _ = beat.tick() => {
-                if viewer.role().await.is_none() || socket.send(Message::Ping(Bytes::new())).await.is_err() {
+                if viewer.role().await.is_none() || !outbox.put(Message::Ping(Bytes::new())) {
                     return;
                 }
             }
@@ -281,6 +329,9 @@ async fn push(
             "A stream name is 1 to 64 letters, digits, - or _",
         ));
     }
+    if number(&pool, "live.max_connections", DEFAULT_CONNECTIONS).await? == 0 {
+        return Err(Error::new(StatusCode::NOT_FOUND, "Live is switched off"));
+    }
     if body.len() > number(&pool, "live.message_size_limit", DEFAULT_MESSAGE_BYTES).await? {
         return Err(Error::new(StatusCode::PAYLOAD_TOO_LARGE, "Message too large"));
     }
@@ -296,6 +347,18 @@ async fn push(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_client_too_far_behind_is_given_up() {
+        let (queue, _queued) = tokio::sync::mpsc::unbounded_channel();
+        let outbox = super::Outbox {
+            queue,
+            waiting: Default::default(),
+            limit: 10,
+        };
+        assert!(outbox.send(serde_json::json!("12345")));
+        assert!(!outbox.send(serde_json::json!("12345")));
+    }
+
     use super::*;
     use crate::{access::testing::*, platform, sso};
     use axum::body::Body;
@@ -420,6 +483,16 @@ mod tests {
         root(&pool, "DELETE", &format!("/api/org/users/{id}"), Value::Null).await;
         server.push("superadmin", json!({ "v": 3 })).await;
         assert_eq!(next(&mut socket).await, None);
+    }
+
+    #[sqlx::test]
+    async fn no_socket_is_opened_once_live_is_switched_off(pool: PgPool) {
+        sqlx::query("INSERT INTO server_setting (key, value) VALUES ('live.max_connections', '0')")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let server = serve(&pool).await;
+        assert!(server.open("user", None).await.is_err());
     }
 
     #[sqlx::test]
