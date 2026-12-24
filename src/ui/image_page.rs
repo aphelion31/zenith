@@ -125,8 +125,8 @@ fn unescape(text: &str) -> String {
         ("&#34;", "\""),
         ("&quot;", "\""),
         ("&#39;", "'"),
-        ("&#38;", "&"),
         ("&amp;", "&"),
+        ("&#38;", "&"),
     ]
     .iter()
     .fold(text.to_owned(), |text, (from, to)| text.replace(from, to))
