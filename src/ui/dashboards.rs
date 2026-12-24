@@ -898,6 +898,19 @@ pub(super) async fn draw(
     draw_marked(pool, org_id, account, panel, range, id, (&[], &page)).await
 }
 
+/// `draw` on a page with an address, so that logs can link to other times.
+pub(super) async fn draw_paged(
+    pool: PgPool,
+    org_id: i64,
+    account: (i64, String),
+    panel: Value,
+    range: Range,
+    id: String,
+    page: table::Page,
+) -> PanelView {
+    draw_marked(pool, org_id, account, panel, range, id, (&[], &page)).await
+}
+
 /// `draw` with the annotations that belong on the panel.
 /// Services of one trace asked for their lines.
 const LINKED_SERVICES: usize = 10;

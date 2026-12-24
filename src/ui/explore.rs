@@ -18,8 +18,8 @@ use sqlx::PgPool;
 
 use super::{
     Base, Shell,
-    dashboards::{PanelView, draw, quick_ranges, when, zone},
-    matcher, open, page, problem, query_fields, saved_queries,
+    dashboards::{PanelView, draw_paged, quick_ranges, when, zone},
+    matcher, open, page, problem, query_fields, saved_queries, table,
 };
 use crate::platform;
 use crate::{
@@ -394,7 +394,42 @@ async fn shown(
                 panel["targets"][0]["expr"] = json!(matcher::matched(expr, &matchers, source.kind == "loki"));
             }
             let account = (me.account_id, me.org_role.clone());
-            Some(draw(pool.clone(), me.org_id, account, panel, time.range, "explore".into()).await)
+            let said = [
+                ("source", &asked.source),
+                ("q", &asked.query),
+                ("view", &asked.view),
+                ("from", &asked.from),
+                ("to", &asked.to),
+                ("scope", &asked.scope),
+            ];
+            let boxes = asked.more.iter().map(|(path, value)| {
+                let name = match path.strip_prefix("has_") {
+                    Some(path) => format!("has_f.{path}"),
+                    None => format!("f.{path}"),
+                };
+                (name, value.clone())
+            });
+            let page = table::Page {
+                query: said
+                    .into_iter()
+                    .filter(|(_, v)| !v.is_empty())
+                    .map(|(k, v)| (k.to_owned(), v.clone()))
+                    .chain(boxes)
+                    .collect(),
+                root: None,
+            };
+            Some(
+                draw_paged(
+                    pool.clone(),
+                    me.org_id,
+                    account,
+                    panel,
+                    time.range,
+                    "explore".into(),
+                    page,
+                )
+                .await,
+            )
         }
         None => None,
     };

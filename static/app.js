@@ -520,3 +520,36 @@ const tiledMaps = () => {
 };
 tiledMaps();
 document.addEventListener('htmx:load', tiledMaps);
+// Log lines load more at both ends while scrolling. The links above and below the list do the
+// same without script, by changing the time of the page.
+document.addEventListener('scroll', async (event) => {
+  const box = event.target;
+  const list = box.querySelector?.(':scope > ol.logs');
+  if (!list) return;
+  const end = box.scrollTop + box.clientHeight >= box.scrollHeight - 40 ? 'end' : box.scrollTop <= 0 ? 'start' : '';
+  const figure = box.parentElement;
+  const link = end && figure.querySelector(`a[data-more="${end}"]`);
+  if (!link || link.dataset.busy) return;
+  link.dataset.busy = '1';
+  const answer = await fetch(link.href).catch(() => null);
+  const page = answer?.ok && new DOMParser().parseFromString(await answer.text(), 'text/html');
+  // The same panel on the fetched page: its link stands at the same place among its kind.
+  const place = [...document.querySelectorAll(`a[data-more="${end}"]`)].indexOf(link);
+  const same = page && page.querySelectorAll(`a[data-more="${end}"]`)[place];
+  if (same) {
+    const shown = new Set([...list.children].map((line) => line.textContent));
+    const found = [...(same.closest('p').parentElement.querySelector('ol.logs')?.children || [])]
+      .filter((line) => !shown.has(line.textContent));
+    const before = box.scrollHeight;
+    if (end === 'end') list.append(...found);
+    else {
+      list.prepend(...found);
+      box.scrollTop += box.scrollHeight - before;
+    }
+    link.href = same.getAttribute('href');
+    // Nothing new: stop asking until the reader presses the link.
+    if (!found.length) return;
+    document.dispatchEvent(new CustomEvent('htmx:load'));
+  }
+  delete link.dataset.busy;
+}, true);
