@@ -87,8 +87,11 @@ struct Schedule {
     interval_frequency: String,
 }
 
+/// First send, last send and the zone whose clock the schedule follows.
+type Window = (DateTime<Utc>, Option<DateTime<Utc>>, Tz);
+
 impl Schedule {
-    fn parts(&self) -> Result<Option<(DateTime<Utc>, Option<DateTime<Utc>>, Tz)>, Error> {
+    fn parts(&self) -> Result<Option<Window>, Error> {
         let date = |text: &str| DateTime::parse_from_rfc3339(text).map(|date| date.to_utc());
         match self.frequency.as_str() {
             "" | "never" => return Ok(None),
