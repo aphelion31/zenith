@@ -2,7 +2,7 @@
 {% block title %}Explore | Zenith{% endblock %}
 {% block content %}
 <h1>Explore</h1>
-<p><a class="link" href="{{ shell.base.url("/explore/metrics") }}">Browse metric names</a> <a class="link" href="{{ shell.base.url("/notebooks") }}">Notebooks</a></p>
+<p><a class="link" href="{{ shell.base.url("/explore/metrics") }}">Browse metric names</a> <a class="link" href="{{ shell.base.url("/explore/saved") }}">Saved queries</a> <a class="link" href="{{ shell.base.url("/notebooks") }}">Notebooks</a></p>
 {% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
 {% if sources.is_empty() %}
 <div class="nodata"><p>No source to ask yet. An editor adds one first, on the Sources page or through the data source API.</p></div>
@@ -37,6 +37,20 @@
   {% for n in p.notes %}<p class="note">{{ n }}</p>{% endfor %}
   {{ p.html|safe }}
 </section>
+<details class="custom">
+  <summary>Save this query</summary>
+  <form class="stack" method="post">
+    <input type="hidden" name="source" value="{{ source }}">
+    <input type="hidden" name="q" value="{{ query }}">
+    <input type="hidden" name="view" value="{{ view }}">
+    <label for="save-title">Title</label>
+    <input class="input" id="save-title" name="title" maxlength="190" required>
+    <label for="save-description">Description</label>
+    <input class="input" id="save-description" name="description" maxlength="2000">
+    {% if can_share %}<label class="check"><input type="checkbox" name="shared" value="1"> Share with this org</label>{% endif %}
+    <div class="actions"><button class="btn" type="submit" name="action" value="save">Save query</button></div>
+  </form>
+</details>
 {% if !boards.is_empty() %}
 <details class="custom">
   <summary>Add to a dashboard</summary>

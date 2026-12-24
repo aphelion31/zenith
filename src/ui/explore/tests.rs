@@ -123,3 +123,50 @@ async fn only_a_superadmin_gets_the_support_bundle(pool: PgPool) {
     let (status, _, body) = send(&pool, "superadmin", path, None).await;
     assert!(status == 200 && body.contains("\"statistics\""), "{body}");
 }
+
+#[sqlx::test]
+async fn queries_are_saved_for_oneself_or_shared_with_the_org(pool: PgPool) {
+    let body = json!({ "name": "Demo", "uid": "demo", "type": "testdata" });
+    assert_eq!(call(&pool, "POST", "/api/datasources", ADMIN, Some(body)).await.0, 200);
+    let page = "/explore/saved";
+    let save = |title: &str, more: &str| format!("source=demo&q=1%2C2&view=table&action=save&title={title}{more}");
+    let ours = save("Ours", "&description=For+the+night+shift&shared=1");
+    let (status, location, html) = send(&pool, "superadmin", "/explore", Some(&ours)).await;
+    assert!(status == 303 && location.ends_with(page), "{html}");
+    // A viewer keeps queries, but does not decide what the org sees.
+    assert_eq!(send(&pool, "user", "/explore", Some(&ours)).await.0, 403);
+    assert_eq!(send(&pool, "user", "/explore", Some(&save("Mine", ""))).await.0, 303);
+    assert_eq!(send(&pool, "user", "/explore", Some(&save("", ""))).await.0, 400);
+
+    let (_, _, html) = send(&pool, "superadmin", page, None).await;
+    assert!(html.contains("shared by you") && !html.contains("Mine"), "{html}");
+    let (_, _, html) = send(&pool, "user", page, None).await;
+    assert!(html.contains("Ours") && html.contains("For the night shift"), "{html}");
+    assert!(
+        html.contains("q=1%2C2&#38;view=table") || html.contains("q=1%2C2&amp;view=table"),
+        "{html}"
+    );
+    let (_, _, html) = send(&pool, "user", "/explore/saved?find=NIGHT&source=demo", None).await;
+    assert!(html.contains("Ours") && !html.contains(">Mine<"), "{html}");
+
+    let uid = async |title: &str| -> String {
+        sqlx::query_scalar("SELECT uid FROM saved_query WHERE title = $1")
+            .bind(title)
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+    };
+    let (ours, mine) = (uid("Ours").await, uid("Mine").await);
+    let delete = format!("uid={ours}&action=delete");
+    assert_eq!(send(&pool, "user", page, Some(&delete)).await.0, 404);
+    let rename = format!("uid={mine}&action=update&title=Night");
+    assert_eq!(send(&pool, "superadmin", page, Some(&rename)).await.0, 404);
+    assert_eq!(send(&pool, "user", page, Some(&rename)).await.0, 303);
+    assert_eq!(uid("Night").await, mine);
+    assert_eq!(send(&pool, "superadmin", page, Some(&delete)).await.0, 303);
+    let left: i64 = sqlx::query_scalar("SELECT count(*) FROM saved_query")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(left, 1);
+}

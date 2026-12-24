@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Saved queries | Zenith{% endblock %}
+{% block content %}
+<h1>Saved queries</h1>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+<form class="filter" method="get" role="search">
+  <label for="find">Find</label>
+  <input class="input" id="find" name="find" type="search" value="{{ find }}">
+  <label for="source">Source</label>
+  <select class="select short" id="source" name="source">
+    <option value="">Every source</option>
+    {% for s in sources %}<option value="{{ s.uid }}"{% if s.uid == source %} selected{% endif %}>{{ s.name }}</option>{% endfor %}
+  </select>
+  <button class="btn" data-variant="outline" type="submit">Find</button>
+</form>
+{% if found.is_empty() %}
+<div class="nodata">
+  {% if find.is_empty() && source.is_empty() %}<p>No saved queries yet. Run a query in <a class="link" href="{{ shell.base.url("/explore") }}">Explore</a>, then save it under its result.</p>
+  {% else %}<p>No saved query matches.</p>{% endif %}
+</div>
+{% else %}
+<ul class="boards">
+  {% for q in found %}
+  <li class="wrap">
+    <div>
+      <a class="board" href="{{ q.address }}">{{ q.saved.title }}</a>
+      <p class="muted">{{ q.source }}, {% if !q.saved.shared %}only for you{% elif q.saved.mine %}shared by you{% elif q.saved.author.is_empty() %}shared{% else %}shared by {{ q.saved.author }}{% endif %}</p>
+      {% if !q.saved.description.is_empty() %}<p>{{ q.saved.description }}</p>{% endif %}
+      <p class="mono">{{ q.saved.query }}</p>
+    </div>
+    {% if q.can_change %}
+    <details class="custom">
+      <summary>Change<span class="sr-only"> {{ q.saved.title }}</span></summary>
+      <form class="stack" method="post">
+        <input type="hidden" name="uid" value="{{ q.saved.uid }}">
+        <label for="title-{{ q.saved.uid }}">Title</label>
+        <input class="input" id="title-{{ q.saved.uid }}" name="title" maxlength="190" value="{{ q.saved.title }}" required>
+        <label for="description-{{ q.saved.uid }}">Description</label>
+        <input class="input" id="description-{{ q.saved.uid }}" name="description" maxlength="2000" value="{{ q.saved.description }}">
+        {% if can_share %}<label class="check"><input type="checkbox" name="shared" value="1"{% if q.saved.shared %} checked{% endif %}> Share with this org</label>{% endif %}
+        <div class="actions"><button class="btn" type="submit" name="action" value="update">Save</button></div>
+      </form>
+      <form class="stack" method="post">
+        <input type="hidden" name="uid" value="{{ q.saved.uid }}">
+        <label class="check"><input type="checkbox" name="confirm" required> Delete {{ q.saved.title }}</label>
+        <div class="actions"><button class="btn" data-variant="destructive" type="submit" name="action" value="delete">Delete query</button></div>
+      </form>
+    </details>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% if cut %}<p class="muted">Only the first 200 are listed. Find narrows them down.</p>{% endif %}
+{% endif %}
+{% endblock %}

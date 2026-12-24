@@ -22,6 +22,7 @@ mod notebooks;
 mod options;
 mod panels;
 mod reports;
+mod saved_queries;
 mod settings;
 mod shared_variables;
 mod sources;
@@ -143,6 +144,7 @@ fn routes(base: Base) -> Router<AppState> {
         .merge(admin::router())
         .merge(library::router())
         .merge(notebooks::router())
+        .merge(saved_queries::router())
         .merge(explore::router())
         .merge(git_sync::router())
         .merge(folders::router())
