@@ -89,7 +89,7 @@ pub(super) fn apply(panel: &mut Value, form: &HashMap<String, String>, sources: 
     }
     let mixed = chosen.is_some_and(|s| s.uid == MIXED);
     // Each query that stays, with its place and, for two in one place, which goes first.
-    let mut kept: Vec<((usize, u8), Value, bool)> = Vec::new();
+    let mut kept: Vec<((usize, u8), Value)> = Vec::new();
     for i in 0.. {
         let Some(typed) = form.get(&format!("query{i}")).map(|v| v.trim()) else {
             break;
@@ -142,7 +142,7 @@ pub(super) fn apply(panel: &mut Value, form: &HashMap<String, String>, sources: 
             continue;
         };
         if existing.is_none() {
-            kept.push(((usize::MAX, 1), target, true));
+            kept.push(((usize::MAX, 1), target));
             continue;
         }
         if !field(&format!("remove{i}")).is_empty() {
@@ -170,11 +170,11 @@ pub(super) fn apply(panel: &mut Value, form: &HashMap<String, String>, sources: 
             std::cmp::Ordering::Greater => 2,
         };
         let copy = !field(&format!("copy{i}")).is_empty();
-        kept.push(((place, rank), target.clone(), false));
+        kept.push(((place, rank), target.clone()));
         if copy {
             let taken: Vec<&Value> = old.iter().chain(kept.iter().map(|k| &k.1)).collect();
             target["refId"] = json!(free(&taken));
-            kept.push(((place, rank), target, false));
+            kept.push(((place, rank), target));
         }
     }
     kept.sort_by_key(|k| k.0);
@@ -404,10 +404,6 @@ pub(super) fn boxes(panel: &Value, source: &str, sources: &[Source]) -> Vec<Quer
     if source == DASHBOARD {
         return Vec::new();
     }
-    let kind_of = |uid: &str| {
-        let found = sources.iter().find(|s| s.uid == uid);
-        found.map(|s| s.kind.as_str()).unwrap_or_default()
-    };
     let targets = panel["targets"].as_array().map(Vec::as_slice).unwrap_or_default();
     let of = |target: &Value, number, new| {
         let own = uid_of(target);
@@ -419,7 +415,8 @@ pub(super) fn boxes(panel: &Value, source: &str, sources: &[Source]) -> Vec<Quer
                 .map_or_else(|| GRAFANA.to_owned(), |s| s.uid.clone()),
             all => all.to_owned(),
         };
-        QueryBox::of(kind_of(&uid), &uid, target, number, new)
+        let kind = sources.iter().find(|s| s.uid == uid).map_or("", |s| s.kind.as_str());
+        QueryBox::of(kind, &uid, target, number, new)
     };
     let mut boxes: Vec<QueryBox> = targets.iter().enumerate().map(|(i, t)| of(t, i, false)).collect();
     boxes.push(of(&json!({}), targets.len(), true));
