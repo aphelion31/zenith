@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use askama::Template;
 
 use super::{Panel, columns, plot::tint};
+use crate::ui::options::Options;
 
 const MAX_NODES: usize = 100;
 const MAX_EDGES: usize = 300;
@@ -154,8 +155,16 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
                 found.title = title;
             }
             found.subtitle = columns::text(frame, "subtitle", i);
-            found.main = columns::text(frame, "mainstat", i);
-            found.second = columns::text(frame, "secondarystat", i);
+            let stat = |name: &str, option: &str| match panel.json["options"]["nodes"][option].as_str() {
+                Some(unit) if columns::number(frame, name, i).is_some() => {
+                    let options =
+                        Options::read(&serde_json::json!({ "fieldConfig": { "defaults": { "unit": unit } } }));
+                    columns::number(frame, name, i).map_or_else(String::new, |v| options.number(v))
+                }
+                _ => columns::text(frame, name, i),
+            };
+            found.main = stat("mainstat", "mainStatUnit");
+            found.second = stat("secondarystat", "secondaryStatUnit");
             found.tint = tint(&columns::text(frame, "color", i).into());
             let mut used = 0.0;
             let mut shares = Vec::new();
@@ -251,6 +260,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::ui::options::Options;
     use crate::{
         frame::{Field, Frame, Values},
         ui::panels::traces::tests::text,

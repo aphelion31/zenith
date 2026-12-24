@@ -132,6 +132,7 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("feedUrl", "Feed address, RSS or Atom", Input::Text),
         ],
         "logstable" => &[
+            ("showCopyLogLink", "Link to each line", Input::Flag(true)),
             (
                 "sortOrder",
                 "Order",
@@ -456,6 +457,9 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("fieldConfig.defaults.noValue", "Words for a missing value", Input::Text),
         ],
         "barchart" => &[
+            ("barRadius", "Roundness of bars, 0 to 0.5", Input::Decimal),
+            ("xTickLabelMaxLength", "Longest name under a bar", Input::Number),
+            ("xTickLabelSpacing", "Room between names, in pixels", Input::Number),
             (
                 "orientation",
                 "Direction",
@@ -508,6 +512,16 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("fieldConfig.defaults.noValue", "Words for a missing value", Input::Text),
         ],
         "stat" => &[
+            (
+                "percentChangeColorMode",
+                "Colour of the change",
+                Input::Choice(&[
+                    ("standard", "Up is good"),
+                    ("inverted", "Up is bad"),
+                    ("same_as_value", "As the value"),
+                ]),
+            ),
+            ("wideLayout", "Name beside the value", Input::Flag(false)),
             (
                 "reduceOptions.calcs.0",
                 "Value shown",
@@ -570,6 +584,25 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("fieldConfig.defaults.noValue", "Words for a missing value", Input::Text),
         ],
         "gauge" => &[
+            (
+                "barShape",
+                "Ends",
+                Input::Choice(&[("flat", "Flat"), ("rounded", "Round")]),
+            ),
+            ("barWidthFactor", "Thickness, 0.1 to 1", Input::Decimal),
+            (
+                "endpointMarker",
+                "Mark at the value",
+                Input::Choice(&[("none", "None"), ("point", "Point")]),
+            ),
+            ("neutral", "Fill starts at", Input::Decimal),
+            ("segmentCount", "Pieces", Input::Number),
+            ("segmentSpacing", "Gap between pieces, 0 to 1", Input::Decimal),
+            (
+                "sizing",
+                "Size",
+                Input::Choice(&[("auto", "Fits the page"), ("manual", "The sizes below")]),
+            ),
             ("minVizWidth", "Narrowest meter in pixels", Input::Number),
             ("minVizHeight", "Lowest meter in pixels", Input::Number),
             ("maxVizHeight", "Tallest meter in pixels", Input::Number),
@@ -607,6 +640,11 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("fieldConfig.defaults.noValue", "Words for a missing value", Input::Text),
         ],
         "bargauge" => &[
+            (
+                "sizing",
+                "Size",
+                Input::Choice(&[("manual", "The sizes below"), ("auto", "Fits the page")]),
+            ),
             ("minVizWidth", "Narrowest meter in pixels", Input::Number),
             ("minVizHeight", "Lowest meter in pixels", Input::Number),
             ("maxVizHeight", "Tallest meter in pixels", Input::Number),
@@ -771,6 +809,8 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("fieldConfig.defaults.decimals", "Decimals", Input::Number),
         ],
         "heatmap" => &[
+            ("cellRadius", "Roundness of cells", Input::Number),
+            ("color.exponent", "Curve of the colours, 1 is even", Input::Decimal),
             ("calculation.yBuckets.value", "Size of a value step", Input::Text),
             (
                 "calculation.yBuckets.scale.type",
@@ -832,6 +872,11 @@ fn specs(kind: &str) -> &'static [Spec] {
             ),
         ],
         "logs" => &[
+            (
+                "showLogAttributes",
+                "Attributes on OpenTelemetry lines",
+                Input::Flag(true),
+            ),
             ("enableLogDetails", "Show all labels of a line", Input::Flag(true)),
             ("showCommonLabels", "Write shared labels once", Input::Flag(false)),
             ("showLevel", "Write the level", Input::Flag(true)),
@@ -862,11 +907,15 @@ fn specs(kind: &str) -> &'static [Spec] {
                 ]),
             ),
         ],
-        "nodeGraph" => &[(
-            "layoutAlgorithm",
-            "Layout",
-            Input::Choice(&[("layered", "Layers"), ("force", "Forces"), ("grid", "Grid")]),
-        )],
+        "nodeGraph" => &[
+            ("nodes.mainStatUnit", "Unit of the first number", Input::Text),
+            ("nodes.secondaryStatUnit", "Unit of the second number", Input::Text),
+            (
+                "layoutAlgorithm",
+                "Layout",
+                Input::Choice(&[("layered", "Layers"), ("force", "Forces"), ("grid", "Grid")]),
+            ),
+        ],
         "text" => &[
             ("code.language", "Language of code", Input::Text),
             ("code.showLineNumbers", "Number the lines of code", Input::Flag(false)),

@@ -30,6 +30,7 @@ struct Row<'a> {
 #[derive(Template)]
 #[template(path = "panel_logstable.html")]
 struct View<'a> {
+    link: bool,
     id: &'a str,
     title: &'a str,
     columns: Vec<&'a str>,
@@ -122,6 +123,7 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         columns,
         rows,
         wrap: options["wrapText"].as_bool().unwrap_or(false),
+        link: options["showCopyLogLink"] != false,
         details: options["enableLogDetails"].as_bool().unwrap_or(true),
         cut,
         left_out,
