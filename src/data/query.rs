@@ -58,7 +58,7 @@ pub fn duration(text: &str) -> Option<Duration> {
 
 /// Epoch milliseconds, `now` or `now-<duration>`.
 // ponytail: no calendar rounding (`now/d`), dashboards send epoch milliseconds.
-fn instant(value: &Value, now: i64, default: i64) -> Option<i64> {
+pub fn instant(value: &Value, now: i64, default: i64) -> Option<i64> {
     let text = match value {
         Value::Null => return Some(default),
         Value::Number(n) => return n.as_i64(),

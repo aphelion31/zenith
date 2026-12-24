@@ -258,7 +258,7 @@ api	POST /org/users	done
 api	POST /orgs	todo
 api	POST /orgs/{org_id}/users	done
 api	POST /playlists	done
-api	POST /public/dashboards/{accessToken}/panels/{panelId}/query	todo
+api	POST /public/dashboards/{accessToken}/panels/{panelId}/query	done
 api	POST /query-history	todo
 api	POST /query-history/star/{query_history_uid}	todo
 api	POST /recording-rules	todo

@@ -1,19 +1,28 @@
 //! Public dashboard links: a random token, off until switched on, and read-only.
 
+use std::time::SystemTime;
+
 use axum::{
     Json, Router,
     extract::{Path, State},
     http::StatusCode,
-    routing::{get, patch},
+    routing::{get, patch, post},
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
 use super::{bad, not_found, permissions};
-use crate::{AppState, error::Error, session::Session};
+use crate::{
+    AppState,
+    data::query::{Range, instant, run_queries},
+    error::Error,
+    session::Session,
+};
 
 const MISSING: &str = "This public link does not exist";
+/// The longest range a visitor can have queried.
+const MAX_RANGE_MS: i64 = 31 * 86_400_000;
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -25,6 +34,7 @@ pub fn router() -> Router<AppState> {
         )
         .route("/api/public/dashboards/{token}", get(view))
         .route("/api/public/dashboards/{token}/annotations", get(view_annotations))
+        .route("/api/public/dashboards/{token}/panels/{panel}/query", post(query_panel))
 }
 
 #[derive(Deserialize)]
@@ -243,4 +253,90 @@ async fn view_annotations(State(pool): State<PgPool>, Path(token): Path<String>)
     .await?
     .ok_or(not_found(MISSING))?;
     Ok(Json(notes))
+}
+
+/// The panel with this id, also inside rows.
+fn find_panel(value: &Value, id: i64) -> Option<&Value> {
+    value["panels"].as_array()?.iter().find_map(|panel| {
+        if panel["id"].as_i64() == Some(id) {
+            Some(panel)
+        } else {
+            find_panel(panel, id)
+        }
+    })
+}
+
+#[derive(Deserialize)]
+struct Window {
+    #[serde(default)]
+    from: Value,
+    #[serde(default)]
+    to: Value,
+}
+
+/// Runs the queries stored in one panel. A visitor chooses nothing but the time range, and only
+/// if the link allows it. Errors are not passed on, they can name servers and quote queries.
+async fn query_panel(
+    State(pool): State<PgPool>,
+    Path((token, panel)): Path<(String, i64)>,
+    Json(window): Json<Window>,
+) -> Result<(StatusCode, Json<Value>), Error> {
+    let (org_id, dashboard, choose): (i64, Value, bool) = sqlx::query_as(
+        "SELECT p.org_id, d.data, p.time_selection_enabled
+         FROM public_dashboard p JOIN dashboard d ON d.id = p.dashboard_id
+         WHERE p.access_token = $1 AND p.is_enabled
+             AND NOT EXISTS (SELECT 1 FROM acl_of(d.id, d.folder_id))",
+    )
+    .bind(token)
+    .fetch_optional(&pool)
+    .await?
+    .ok_or(not_found(MISSING))?;
+    let panel = find_panel(&dashboard, panel).ok_or(not_found("No such panel"))?;
+
+    let mut hidden = Vec::new();
+    let mut queries = Vec::new();
+    for target in panel["targets"].as_array().into_iter().flatten() {
+        let mut query = target.clone();
+        if query["datasource"].is_null() {
+            query["datasource"] = panel["datasource"].clone();
+        }
+        if query["hide"] == true {
+            hidden.push(query["refId"].as_str().unwrap_or("A").to_owned());
+        }
+        queries.push(query);
+    }
+
+    let now = SystemTime::UNIX_EPOCH
+        .elapsed()
+        .map_or(0, |since| since.as_millis() as i64);
+    let stored = &dashboard["time"];
+    let pick = |asked: &Value, saved: &Value, default: i64| {
+        let value = if choose && !asked.is_null() { asked } else { saved };
+        instant(value, now, default).ok_or(bad("Time range is not valid"))
+    };
+    let to = pick(&window.to, &stored["to"], now)?;
+    let from = pick(&window.from, &stored["from"], now - 6 * 3_600_000)?.max(to.saturating_sub(MAX_RANGE_MS).max(0));
+
+    let outcomes = run_queries(&pool, org_id, queries, Range { from, to })
+        .await
+        .map_err(|_| bad("This panel cannot be queried"))?;
+    let mut status = StatusCode::OK;
+    let mut results = serde_json::Map::new();
+    for (ref_id, outcome) in outcomes {
+        if hidden.contains(&ref_id) {
+            continue;
+        }
+        let result = match outcome {
+            Ok(frames) => {
+                let frames: Vec<Value> = frames.iter().map(|frame| frame.to_json(&ref_id)).collect();
+                json!({ "status": 200, "frames": frames })
+            }
+            Err(_) => {
+                status = StatusCode::BAD_REQUEST;
+                json!({ "status": 400, "error": "The query failed" })
+            }
+        };
+        results.insert(ref_id, result);
+    }
+    Ok((status, Json(json!({ "results": results }))))
 }
