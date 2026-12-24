@@ -441,6 +441,7 @@ const SETTINGS: &[(&str, Check)] = &[
     ("unified_alerting.enabled", flag),
     ("unified_alerting.evaluation_timeout", span),
     ("unified_alerting.rule_version_record_limit", positive),
+    ("unified_alerting.ignore_pending_for_no_data_and_error", flag),
     ("unified_alerting.initial_retry_delay", span),
     ("unified_alerting.limit_email_to_org_members", flag),
     ("unified_alerting.max_attempts", positive),

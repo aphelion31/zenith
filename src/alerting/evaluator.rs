@@ -138,6 +138,10 @@ struct Due {
     spec: sqlx::types::Json<Rule>,
     /// The `limit` of an imported group, 0 or nothing for none.
     series_limit: Option<i64>,
+    folder_uid: String,
+    position: i32,
+    /// Imported groups run their rules one after another, a rule may rely on the one before it.
+    ordered: bool,
 }
 
 /// One tick that also waits for its evaluations.
@@ -157,13 +161,16 @@ async fn start(pool: &PgPool, now: DateTime<Utc>, runs: &mut Runs) -> Result<(),
     // Checked before the claim, so a rule that is skipped does not look evaluated.
     let execute = !settings.is("unified_alerting.execute_alerts", "false");
     let due: Vec<Due> = sqlx::query_as(
-        "UPDATE alert_rule SET evaluated_at = $1, running_until = $1 + make_interval(secs => $5)
+        "UPDATE alert_rule r SET evaluated_at = $1, running_until = $1 + make_interval(secs => $5 *
+             CASE WHEN r.prometheus IS NULL THEN 1 ELSE (SELECT count(*) FROM alert_rule o
+                 WHERE o.org_id = r.org_id AND o.folder_uid = r.folder_uid AND o.rule_group = r.rule_group) END)
          WHERE NOT is_paused
          AND (running_until IS NULL OR running_until <= $1)
          AND (evaluated_at IS NULL OR evaluated_at <= $1 - make_interval(secs => interval_seconds))
          AND ($2 OR NOT spec ? 'record')
          AND $3 AND org_id <> ALL($4)
-         RETURNING org_id, uid, spec, (prometheus->>'limit')::bigint AS series_limit",
+         RETURNING org_id, uid, spec, (prometheus->>'limit')::bigint AS series_limit, folder_uid, position,
+             prometheus IS NOT NULL AS ordered",
     )
     .bind(now)
     .bind(recording)
@@ -186,30 +193,44 @@ async fn start(pool: &PgPool, now: DateTime<Utc>, runs: &mut Runs) -> Result<(),
     // ponytail: the limit is per tick of one server, share it if slow writes overlap ticks.
     let writes = Arc::new(Semaphore::new(writes.unwrap_or(AT_ONCE)));
     let shared = Arc::new(settings);
+    // An imported group is one batch, every other rule is its own.
+    let mut batches: BTreeMap<(i64, String, String), Vec<Due>> = BTreeMap::new();
     for due in due {
-        let writes = writes.clone();
-        let wait = jitter(due.org_id, &due.spec.rule_group, spread);
+        let key = if due.ordered {
+            (due.org_id, due.folder_uid.clone(), due.spec.rule_group.clone())
+        } else {
+            (due.org_id, String::new(), due.uid.clone())
+        };
+        batches.entry(key).or_default().push(due);
+    }
+    for mut batch in batches.into_values() {
+        batch.sort_by_key(|due| due.position);
         let (pool, settings, slots) = (pool.clone(), shared.clone(), runs.slots.clone());
-        let held = runs.held.clone();
-        let key = (due.org_id, due.uid.clone());
-        held.lock().unwrap_or_else(PoisonError::into_inner).insert(key.clone());
+        let (held, writes) = (runs.held.clone(), writes.clone());
+        let wait = jitter(batch[0].org_id, &batch[0].spec.rule_group, spread);
+        let mut claimed = held.lock().unwrap_or_else(PoisonError::into_inner);
+        claimed.extend(batch.iter().map(|due| (due.org_id, due.uid.clone())));
+        drop(claimed);
         runs.tasks.spawn(async move {
-            // The claim covers a short wait only. A rule that gets no slot is left for a later
-            // tick, so that none is queued twice.
             tokio::time::sleep(wait).await;
-            let done = match tokio::time::timeout(WAIT, slots.acquire_owned()).await {
-                Ok(Ok(_slot)) => evaluate(&pool, &settings, &due, now, &writes)
-                    .await
-                    .inspect_err(|error| {
-                        tracing::error!(%error, org = due.org_id, rule = due.uid, "alert state was not stored");
-                    })
-                    .is_ok(),
-                _ => false,
-            };
-            if !done {
-                release(&pool, std::slice::from_ref(&key)).await;
+            for due in batch {
+                let key = (due.org_id, due.uid.clone());
+                // The claim covers a short wait only. A rule that gets no slot is left for a later
+                // tick, so that none is queued twice.
+                let done = match tokio::time::timeout(WAIT, slots.clone().acquire_owned()).await {
+                    Ok(Ok(_slot)) => evaluate(&pool, &settings, &due, now, &writes)
+                        .await
+                        .inspect_err(|error| {
+                            tracing::error!(%error, org = due.org_id, rule = due.uid, "alert state was not stored");
+                        })
+                        .is_ok(),
+                    _ => false,
+                };
+                if !done {
+                    release(&pool, std::slice::from_ref(&key)).await;
+                }
+                held.lock().unwrap_or_else(PoisonError::into_inner).remove(&key);
             }
-            held.lock().unwrap_or_else(PoisonError::into_inner).remove(&key);
         });
     }
     let settings = shared.as_ref();
@@ -305,7 +326,8 @@ async fn evaluate(
         (Some(_), Err(problem)) => Err(problem),
         (None, seen) => {
             let history = !settings.is("unified_alerting.state_history.enabled", "false");
-            let changed = store(pool, due, &seen, &queries, now, history).await?;
+            let urgent = settings.is("unified_alerting.ignore_pending_for_no_data_and_error", "true");
+            let changed = store(pool, due, &seen, &queries, now, history, urgent).await?;
             // Loki being away must not stop the evaluation, PostgreSQL already has the change.
             if let Err(error) = loki::push(settings, due.org_id, &due.uid, &due.spec, &changed, now).await {
                 tracing::warn!(%error, org = due.org_id, rule = due.uid, "state history did not reach Loki");
@@ -605,6 +627,7 @@ async fn store(
     queries: &BTreeMap<String, Series>,
     now: DateTime<Utc>,
     keep_history: bool,
+    urgent: bool,
 ) -> Result<Vec<Value>, sqlx::Error> {
     let mut tx = pool.begin().await?;
     // Holds off an edit or delete of the rule until its state is written.
@@ -635,7 +658,11 @@ async fn store(
             (labels.0, instance)
         })
         .collect();
-    let next = advance(&known, seen, &due.spec.policy(), now.timestamp());
+    let policy = Policy {
+        urgent,
+        ..due.spec.policy()
+    };
+    let next = advance(&known, seen, &policy, now.timestamp());
 
     let mut history: Vec<Value> = changes(&known, &next)
         .map(|(labels, before, after)| {
@@ -700,6 +727,7 @@ mod tests {
         keep_firing_secs: 0,
         no_data: Reading::Keep,
         failed: Reading::Breached,
+        urgent: false,
     };
 
     fn host(name: &str) -> Labels {
@@ -924,6 +952,49 @@ mod tests {
             .fetch_all(pool)
             .await
             .unwrap()
+    }
+
+    #[sqlx::test]
+    async fn an_imported_group_runs_its_rules_in_order(pool: PgPool) {
+        let asked = Arc::new(Mutex::new(Vec::<String>::new()));
+        let log = asked.clone();
+        let app = axum::Router::new().fallback(move |body: String| {
+            let log = log.clone();
+            async move {
+                let first = body.contains("first");
+                // Slow, so that the second rule would overtake it if both ran at once.
+                if first {
+                    tokio::time::sleep(Duration::from_millis(300)).await;
+                }
+                log.lock()
+                    .unwrap()
+                    .push(if first { "first" } else { "second" }.to_owned());
+                axum::Json(json!({ "status": "success", "data": { "resultType": "matrix", "result": [] } }))
+            }
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        rule_on(&pool, &url).await;
+        sqlx::query(
+            "INSERT INTO alert_rule (org_id, uid, folder_uid, rule_group, title, is_paused, spec, interval_seconds,
+                 position, prometheus)
+             SELECT org_id, 'second', folder_uid, rule_group, 'second', is_paused,
+                 replace(spec::text, '\"up\"', '\"second\"')::jsonb, interval_seconds, position + 1, '{}'
+             FROM alert_rule",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "UPDATE alert_rule SET prometheus = '{}', spec = replace(spec::text, '\"up\"', '\"first\"')::jsonb
+             WHERE uid <> 'second'",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        tick(&pool, "2026-12-24T07:00:00Z".parse().unwrap()).await.unwrap();
+        assert_eq!(*asked.lock().unwrap(), ["first", "second"]);
     }
 
     #[test]
