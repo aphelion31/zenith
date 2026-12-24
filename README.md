@@ -64,6 +64,8 @@ Live updates: open a WebSocket at `/api/live/ws` and send `{"subscribe": "dashbo
 | `ZENITH_PUBLIC_DASHBOARDS_ENABLED`, `ZENITH_QUERY_HISTORY_ENABLED`, `ZENITH_SNAPSHOTS_ENABLED` | `false` switches the feature off |
 | `ZENITH_UNIFIED_ALERTING_EXECUTE_ALERTS` | `false` stops rule evaluation |
 | `ZENITH_DATASOURCES_DATASOURCE_LIMIT` | Most data sources one org can hold |
+| `ZENITH_QUOTA_ORG_DASHBOARD`, `ZENITH_QUOTA_ORG_DATA_SOURCE` | Most dashboards and data sources of an org |
+| `ZENITH_QUOTA_GLOBAL_*` | Most on the whole server of `USER`, `ORG`, `DASHBOARD`, `API_KEY`, `CORRELATIONS` |
 | `ZENITH_TRACING_OPENTELEMETRY_OTLP_ADDRESS` | OTLP over HTTP collector, such as `http://collector:4318` |
 
 On the public port `/metrics` needs a superadmin.

@@ -13,7 +13,15 @@ use sqlx::{PgConnection, PgPool, types::Json as Db};
 use super::{bad, not_found, require, rows};
 use crate::{AppState, error::Error, session::Session};
 
-const ORG_TARGETS: [&str; 5] = ["org_user", "service_account", "api_key", "team", "alert_rule"];
+const ORG_TARGETS: [&str; 7] = [
+    "org_user",
+    "service_account",
+    "api_key",
+    "team",
+    "dashboard",
+    "data_source",
+    "alert_rule",
+];
 const USER_TARGETS: [&str; 1] = ["org_user"];
 
 pub fn router() -> Router<AppState> {

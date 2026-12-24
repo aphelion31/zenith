@@ -102,6 +102,15 @@ const SETTINGS: &[(&str, Check)] = &[
     ("security.strict_transport_security_subdomains", flag),
     ("security.x_content_type_options", flag),
     ("security.x_xss_protection", flag),
+    ("quota.global_alert_rule", limit),
+    ("quota.global_api_key", limit),
+    ("quota.global_correlations", limit),
+    ("quota.global_dashboard", limit),
+    ("quota.global_org", limit),
+    ("quota.global_user", limit),
+    ("quota.org_alert_rule", limit),
+    ("quota.org_dashboard", limit),
+    ("quota.org_data_source", limit),
     ("live.max_connections", positive),
     ("live.message_size_limit", positive),
     ("log.console.format", |v| matches!(v, "text" | "console" | "json")),
@@ -115,8 +124,6 @@ const SETTINGS: &[(&str, Check)] = &[
     ("paths.provisioning", |v| std::path::Path::new(v).is_absolute()),
     ("quota.alerting_rule_evaluation_results", limit),
     ("quota.alerting_rule_group_rules", limit),
-    ("quota.global_alert_rule", limit),
-    ("quota.org_alert_rule", limit),
     ("quota.org_api_key", limit),
     ("quota.org_user", limit),
     ("quota.user_org", limit),
@@ -150,8 +157,15 @@ const SETTINGS: &[(&str, Check)] = &[
 ];
 
 /// Settings that are default quotas: key, quota kind, quota target.
-const QUOTAS: [(&str, &str, &str); 4] = [
+const QUOTAS: [(&str, &str, &str); 11] = [
     ("quota.org_alert_rule", "org", "alert_rule"),
+    ("quota.global_api_key", "global", "api_key"),
+    ("quota.global_correlations", "global", "correlation"),
+    ("quota.global_dashboard", "global", "dashboard"),
+    ("quota.global_org", "global", "org"),
+    ("quota.global_user", "global", "user"),
+    ("quota.org_dashboard", "org", "dashboard"),
+    ("quota.org_data_source", "org", "data_source"),
     ("quota.org_api_key", "org", "api_key"),
     ("quota.org_user", "org", "org_user"),
     ("quota.user_org", "user", "org_user"),
@@ -385,6 +399,28 @@ mod tests {
 
     async fn configure(pool: &PgPool, pairs: &[(&str, &str)]) {
         store(pool, &from(pairs).unwrap()).await.unwrap();
+    }
+
+    #[sqlx::test]
+    async fn resource_quotas_hold_for_the_org_and_the_server(pool: PgPool) {
+        let source = |uid: &str| json!({ "name": uid, "uid": uid, "type": "testdata" });
+        let add = |uid: &'static str| status(&pool, "POST", "/api/datasources", ROOT, source(uid));
+        configure(&pool, &[("ZENITH_QUOTA_ORG_DATA_SOURCE", "1")]).await;
+        assert_eq!((add("one").await, add("two").await), (200, 403));
+        configure(
+            &pool,
+            &[("ZENITH_QUOTA_GLOBAL_DASHBOARD", "1"), ("ZENITH_QUOTA_GLOBAL_ORG", "1")],
+        )
+        .await;
+        assert_eq!(add("two").await, 200);
+        let board = |uid: &str| json!({ "dashboard": { "uid": uid, "title": uid } });
+        let save = |uid: &'static str| status(&pool, "POST", "/api/dashboards/db", ROOT, board(uid));
+        assert_eq!((save("a").await, save("b").await), (200, 403));
+        // Saving what exists is no new dashboard.
+        let again = json!({ "dashboard": { "uid": "a", "title": "a2" }, "overwrite": true });
+        assert_eq!(status(&pool, "POST", "/api/dashboards/db", ROOT, again).await, 200);
+        let org = json!({ "name": "Second" });
+        assert_eq!(status(&pool, "POST", "/api/orgs", ROOT, org).await, 403);
     }
 
     #[test]
