@@ -1,6 +1,7 @@
 //! Zenith entry point: read the environment, then serve HTTP or run one administration command.
 
 mod access;
+mod alerting;
 mod dashboards;
 mod data;
 mod error;
@@ -27,6 +28,7 @@ fn app(state: AppState) -> Router {
     Router::new()
         .route("/health", get(health))
         .merge(access::router())
+        .merge(alerting::router())
         .merge(orgs::router())
         .merge(dashboards::router())
         .merge(ui::router())
@@ -77,6 +79,7 @@ async fn main() -> anyhow::Result<()> {
     let pool = connect(connections).await?;
     migrate(&pool).await?;
     platform::store(&pool, &settings).await.context("store the settings")?;
+    tokio::spawn(alerting::run(pool.clone()));
     let bind = platform::bind_address(env);
     let listener = tokio::net::TcpListener::bind(&bind).await?;
     tracing::info!(%bind, "zenith is listening");
