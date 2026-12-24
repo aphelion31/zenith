@@ -512,6 +512,7 @@ struct RoleList {
     roles: Vec<Role>,
     can_edit: bool,
     error: String,
+    known: &'static [&'static str],
 }
 
 async fn roles_page(base: Base, shell: Shell, me: Session, pool: PgPool, refused: Option<Error>) -> Response {
@@ -526,6 +527,7 @@ async fn roles_page(base: Base, shell: Shell, me: Session, pool: PgPool, refused
             roles,
             can_edit,
             error,
+            known: roles::ACTIONS,
         },
     )
 }
@@ -588,6 +590,7 @@ struct RolePage {
     holders: Vec<(String, String, bool)>,
     can_edit: bool,
     error: String,
+    known: &'static [&'static str],
 }
 
 async fn role_page(
@@ -631,6 +634,7 @@ async fn role_page(
         .collect();
     let (status, error) = refusal(refused);
     let shown = RolePage {
+        known: roles::ACTIONS,
         shell,
         permissions: permissions.join("\n"),
         role,

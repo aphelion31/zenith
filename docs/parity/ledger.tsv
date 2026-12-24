@@ -1058,7 +1058,7 @@ config	rbac.leader_election.identity	n/a	Upstream platform service: Zenith is on
 config	rbac.leader_election.lease_duration	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
 config	rbac.leader_election.retry_period	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
 config	rbac.permission_cache	n/a	Zenith reads permissions from the database at every check, so there is no cache to switch
-config	rbac.permission_validation_enabled	todo
+config	rbac.permission_validation_enabled	done	A role names only actions this server knows, scoped to their own kind
 config	rbac.plugins_cleanup	n/a	Zenith loads no plugins
 config	rbac.reset_basic_roles	n/a	The basic roles are fixed, so there is nothing to reset
 config	recording_rules.default_datasource_uid	done
