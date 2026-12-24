@@ -364,7 +364,7 @@ async fn stored(pool: &PgPool, org_id: i64, uid: &str, version: i32) -> Result<V
     .bind(version)
     .fetch_optional(pool)
     .await?
-    .ok_or(not_found("Dashboard version not found"))
+    .ok_or(not_found("No such version of this dashboard"))
 }
 
 async fn version(

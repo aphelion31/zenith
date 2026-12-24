@@ -13,7 +13,7 @@ use sqlx::{PgConnection, PgPool};
 use super::{bad, chosen_uid, folders, not_found, stale, title};
 use crate::{AppState, error::Error, session::Session};
 
-const MISSING: &str = "Library element not found";
+const MISSING: &str = "No library element with that uid or name";
 
 pub fn router() -> Router<AppState> {
     Router::new()

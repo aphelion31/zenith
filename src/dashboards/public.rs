@@ -13,7 +13,7 @@ use sqlx::PgPool;
 use super::{bad, not_found, store};
 use crate::{AppState, error::Error, session::Session};
 
-const MISSING: &str = "Public dashboard not found";
+const MISSING: &str = "This public link does not exist";
 
 pub fn router() -> Router<AppState> {
     Router::new()
