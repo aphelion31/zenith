@@ -11,6 +11,7 @@ pub mod deliveries;
 pub mod evaluator;
 pub mod export;
 pub mod groups;
+mod loki;
 pub mod mute_timings;
 pub mod notification;
 mod notifier;
