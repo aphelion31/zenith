@@ -41,7 +41,7 @@ macro_rules! teams {
 }
 
 /// An org Admin, or an admin of this team, which must be in the org.
-async fn manage(pool: &PgPool, me: &Session, id: i64) -> Result<(), Error> {
+pub(crate) async fn manage(pool: &PgPool, me: &Session, id: i64) -> Result<(), Error> {
     exists(pool, me.org_id, id).await?;
     let leads: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM team_member WHERE org_id = $1 AND team_id = $2 AND account_id = $3

@@ -300,17 +300,21 @@ struct TeamPage {
     /// Org members who are not in the team yet.
     others: Vec<Member>,
     can_edit: bool,
+    /// Only an org admin removes a team.
+    can_delete: bool,
     error: String,
 }
 
 async fn team_page(base: Base, shell: Shell, me: Session, pool: PgPool, id: i64, refused: Option<Error>) -> Response {
-    let can_edit = me.require_org_admin().is_ok();
+    let can_edit = teams::manage(&pool, &me, id).await.is_ok();
+    let can_delete = me.require_org_admin().is_ok();
     let found = async {
         let team: Team = output(teams::one(me.clone(), State(pool.clone()), Path(id)).await?)?;
         let members: Vec<TeamMember> = output(teams::members(me.clone(), State(pool.clone()), Path(id)).await?)?;
         let mut others = Vec::new();
         if can_edit {
-            others = members_of(&me, &pool, "").await?;
+            // Someone who may manage the team but not list the org's people adds nobody here.
+            others = members_of(&me, &pool, "").await.unwrap_or_default();
             others.retain(|o| !members.iter().any(|m| m.user_id == o.user_id));
         }
         Ok::<_, Error>((team, members, others))
@@ -325,6 +329,7 @@ async fn team_page(base: Base, shell: Shell, me: Session, pool: PgPool, id: i64,
             members,
             others,
             can_edit,
+            can_delete,
             error,
         },
     )
@@ -486,7 +491,7 @@ async fn account_page(
     };
     let (account, tokens) = loaded!(base, found.await);
     let (status, error) = refusal(refused);
-    let can_edit = me.require_org_admin().is_ok();
+    let can_edit = tokens::managed(&pool, &me, id).await.is_ok();
     let shown = AccountPage {
         shell,
         account,

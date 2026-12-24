@@ -57,7 +57,7 @@ fn rank(role: &str) -> u8 {
 
 /// The service account, if the session may manage it: an org Admin, or someone given Edit on it
 /// whose own role is at least the account's, so that a token never raises anyone.
-async fn managed(pool: &PgPool, me: &Session, id: i64) -> Result<Value, Error> {
+pub(crate) async fn managed(pool: &PgPool, me: &Session, id: i64) -> Result<Value, Error> {
     let account = load(pool, me.org_id, id).await?;
     if me.org_role == "Admin" {
         return Ok(account);

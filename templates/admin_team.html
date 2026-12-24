@@ -40,6 +40,7 @@
   <input class="input" id="email" name="email" type="email" value="{{ team.email }}">
   <div class="actions"><button class="btn" type="submit" name="action" value="save">Save team</button></div>
 </form>
+{% if can_delete %}
 <details class="custom">
   <summary>Delete this team</summary>
   <form class="stack" method="post">
@@ -48,5 +49,6 @@
     <div class="actions"><button class="btn" data-variant="destructive" type="submit" name="action" value="delete">Delete team</button></div>
   </form>
 </details>
+{% endif %}
 {% endif %}
 {% endblock %}
