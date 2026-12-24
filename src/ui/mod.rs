@@ -16,13 +16,14 @@ mod image;
 mod image_page;
 mod layout;
 mod library;
-mod links;
+pub(crate) mod links;
 mod markdown;
 mod notebooks;
 mod options;
 mod panels;
 mod reports;
 mod saved_queries;
+mod scopes;
 mod settings;
 mod shared_variables;
 mod sources;
@@ -32,7 +33,7 @@ mod variables;
 
 pub use dashboards::{default_source, panels as board_panels, queries as panel_queries};
 pub use image::{Wanted, render as render_image};
-pub(crate) use variables::resolve as resolve_variables;
+pub(crate) use variables::{adhoc as matcher, resolve as resolve_variables};
 
 use std::{
     hash::{DefaultHasher, Hash as _, Hasher as _},
@@ -145,6 +146,7 @@ fn routes(base: Base) -> Router<AppState> {
         .merge(library::router())
         .merge(notebooks::router())
         .merge(saved_queries::router())
+        .merge(scopes::router())
         .merge(explore::router())
         .merge(git_sync::router())
         .merge(folders::router())
