@@ -10,7 +10,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::{PgConnection, PgPool};
 
-use super::{bad, chosen_uid, not_found, permissions, stale, title};
+use super::{bad, chosen_uid, not_found, permissions, stale, title, trash};
 use crate::{AppState, error::Error, session::Session};
 
 const MISSING: &str = "Folder not found";
@@ -352,6 +352,12 @@ pub(crate) async fn remove(
             "The folder still holds alert rules. Move them or pass forceDeleteRules=true",
         ));
     }
+    let held: Vec<i64> = sqlx::query_scalar("SELECT id FROM dashboard WHERE org_id = $1 AND folder_id = ANY($2)")
+        .bind(me.org_id)
+        .bind(&ids)
+        .fetch_all(&mut *tx)
+        .await?;
+    trash::keep(&mut tx, &held, me.account_id).await?;
     for sql in [
         "DELETE FROM alert_rule WHERE org_id = $1
          AND folder_uid IN (SELECT uid FROM folder WHERE org_id = $1 AND id = ANY($2))",

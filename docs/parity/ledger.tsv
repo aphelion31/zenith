@@ -1557,7 +1557,7 @@ route	/dashboard/assistant-preview/*	todo
 route	/dashboard/import	done	/dashboard/import with data source placeholders
 route	/dashboard/new	done	Creates an empty dashboard, then panels are added in the editor
 route	/dashboard/new-with-ds/:datasourceUid	todo
-route	/dashboard/recently-deleted	todo
+route	/dashboard/recently-deleted	done	Kept 30 days: restore or delete for good
 route	/dashboard/snapshots	done	/dashboard/snapshots lists, opens the stored copy and deletes
 route	/dashboards	done	List with title search, tags, folders and stars
 route	/dashboards/embedding-test	todo

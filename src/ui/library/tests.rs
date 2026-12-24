@@ -114,6 +114,25 @@ async fn a_dashboard_is_imported_and_made_public(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn a_deleted_dashboard_is_listed_and_restored_without_script(pool: PgPool) {
+    board(&pool, "one", "<i>One").await;
+    assert_eq!(
+        call(&pool, "DELETE", "/api/dashboards/uid/one", ADMIN, None).await.0,
+        200
+    );
+    let path = "/dashboard/recently-deleted";
+    assert_eq!(send(&pool, "user", path, None).await.0, 403);
+    let (_, _, html) = send(&pool, "superadmin", path, None).await;
+    assert!(html.contains("value=\"restore\"") && !html.contains("<i>"));
+    let form = "uid=one&action=delete";
+    assert_eq!(send(&pool, "superadmin", path, Some(form)).await.0, 400);
+    let (status, to, _) = send(&pool, "superadmin", path, Some("uid=one&action=restore")).await;
+    assert!(status == 303 && to.ends_with("/d/one"), "{to}");
+    let (_, _, html) = send(&pool, "superadmin", path, None).await;
+    assert!(html.contains("Nothing here"));
+}
+
+#[sqlx::test]
 async fn snapshots_and_library_panels_are_listed_and_deleted(pool: PgPool) {
     let (_, _, html) = send(&pool, "user", "/dashboard/snapshots", None).await;
     assert!(html.contains("No snapshots yet"));

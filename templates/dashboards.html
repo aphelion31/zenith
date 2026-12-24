@@ -11,6 +11,14 @@
   </span>
   {% endif %}
 </div>
+<nav class="row" aria-label="More about dashboards">
+  <a class="link" href="{{ shell.base.url("/playlists") }}">Playlists</a>
+  <a class="link" href="{{ shell.base.url("/library-panels") }}">Library panels</a>
+  <a class="link" href="{{ shell.base.url("/dashboard/snapshots") }}">Snapshots</a>
+  <a class="link" href="{{ shell.base.url("/dashboards/shared") }}">Shared</a>
+  {% if can_edit %}<a class="link" href="{{ shell.base.url("/dashboard/import") }}">Import</a>
+  <a class="link" href="{{ shell.base.url("/dashboard/recently-deleted") }}">Recently deleted</a>{% endif %}
+</nav>
 <form class="filter" method="get" role="search">
   <label for="query">Find by title</label>
   <input class="input" id="query" name="query" type="search" value="{{ query }}">

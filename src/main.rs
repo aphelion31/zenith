@@ -120,6 +120,7 @@ async fn main() -> anyhow::Result<()> {
         alerting::start(&pool);
     }
     tokio::spawn(reports::run(pool.clone()));
+    tokio::spawn(dashboards::trash::run(pool.clone()));
     obs::start(&settings, &pool, env("ZENITH_METRICS_BIND")).await?;
     let bind = platform::bind_address(env);
     let listener = tokio::net::TcpListener::bind(&bind).await?;

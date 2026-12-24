@@ -20,7 +20,7 @@ use super::{Base, Shell, open, page, problem};
 use crate::{
     AppState,
     access::{quotas, teams},
-    dashboards::{library, playlists, preferences, public, search, sharing, store},
+    dashboards::{library, playlists, preferences, public, search, sharing, store, trash},
     data::{self, Key},
     error::Error,
     orgs,
@@ -36,6 +36,7 @@ pub fn router() -> Router<AppState> {
         .route("/dashboard/snapshots", get(snapshots))
         .route("/dashboard/snapshot/{key}", get(snapshot).post(remove_snapshot))
         .route("/library-panels", get(panels).post(change_panel))
+        .route("/dashboard/recently-deleted", get(deleted).post(change_deleted))
         .route("/dashboards/shared", get(shared).post(change_shared))
         .route("/dashboard/import", get(import_form).post(import))
         .layer(Extension(Key::from_env()))
@@ -624,6 +625,66 @@ async fn change_panel(
     match changed.await {
         Ok(_) => go(&base, "/library-panels"),
         Err(error) => panels_page(base, shell, me, pool, "", Some(error)).await,
+    }
+}
+
+// ---- recently deleted
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Deleted {
+    uid: String,
+    title: String,
+    deleted_at: String,
+    deleted_by: Option<String>,
+    days_left: i64,
+}
+
+#[derive(Template)]
+#[template(path = "library_deleted.html")]
+struct DeletedPage {
+    shell: Shell,
+    boards: Vec<Deleted>,
+    error: String,
+}
+
+async fn deleted_page(base: Base, shell: Shell, me: Session, pool: PgPool, refused: Option<Error>) -> Response {
+    let found = async {
+        let Json(found) = trash::list(me, State(pool)).await?;
+        output::<Vec<Deleted>>(found)
+    };
+    let boards = loaded!(base, found.await);
+    let (status, error) = refusal(refused);
+    page(status, &DeletedPage { shell, boards, error })
+}
+
+async fn deleted(Extension(base): Extension<Base>, State(pool): State<PgPool>, me: Me) -> Response {
+    let (shell, me) = opened!(base, pool, me, "dashboards");
+    deleted_page(base, shell, me, pool, None).await
+}
+
+async fn change_deleted(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Me,
+    Form(form): Posted,
+) -> Response {
+    let (shell, me) = opened!(base, pool, me, "dashboards");
+    let changed = async {
+        let uid = field(&form, "uid").to_owned();
+        let (me, state, path) = (me.clone(), State(pool.clone()), Path(uid.clone()));
+        if field(&form, "action") == "delete" {
+            confirmed(&form)?;
+            trash::remove(me, state, path).await?;
+            Ok::<_, Error>("/dashboard/recently-deleted".to_owned())
+        } else {
+            trash::restore(me, state, path).await?;
+            Ok(format!("/d/{uid}"))
+        }
+    };
+    match changed.await {
+        Ok(next) => go(&base, &next),
+        Err(error) => deleted_page(base, shell, me, pool, Some(error)).await,
     }
 }
 

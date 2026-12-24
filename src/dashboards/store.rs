@@ -9,7 +9,7 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use sqlx::{PgConnection, PgPool};
 
-use super::{bad, chosen_uid, folders, not_found, permissions, stale, title};
+use super::{bad, chosen_uid, folders, not_found, permissions, stale, title, trash};
 use crate::{AppState, error::Error, session::Session};
 
 const MISSING: &str = "Dashboard not found";
@@ -430,14 +430,16 @@ pub(crate) async fn remove(
     Path(uid): Path<String>,
 ) -> Result<Json<Value>, Error> {
     me.require_editor()?;
-    permissions::dashboard(&pool, &me, &uid, permissions::EDIT).await?;
-    let (id, name): (i64, String) =
-        sqlx::query_as("DELETE FROM dashboard WHERE org_id = $1 AND uid = $2 RETURNING id, title")
-            .bind(me.org_id)
-            .bind(&uid)
-            .fetch_optional(&pool)
-            .await?
-            .ok_or(not_found(MISSING))?;
+    let id = permissions::dashboard(&pool, &me, &uid, permissions::EDIT).await?;
+    let mut tx = pool.begin().await?;
+    trash::keep(&mut tx, &[id], me.account_id).await?;
+    let name: String = sqlx::query_scalar("DELETE FROM dashboard WHERE org_id = $1 AND id = $2 RETURNING title")
+        .bind(me.org_id)
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or(not_found(MISSING))?;
+    tx.commit().await?;
     Ok(Json(
         json!({ "id": id, "uid": uid, "title": name, "message": "Dashboard deleted" }),
     ))
