@@ -1,9 +1,6 @@
 //! Outbound requests: the address guard, the bounded HTTP client, Prometheus and Loki.
 
-use std::{
-    net::{IpAddr, Ipv6Addr, SocketAddr},
-    time::Duration,
-};
+use std::net::{IpAddr, Ipv6Addr, SocketAddr};
 
 use reqwest::{
     Client, Method, RequestBuilder, Response, StatusCode, Url,
