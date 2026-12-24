@@ -4,6 +4,8 @@
 use regex::Regex;
 use serde_json::Value;
 
+use super::chart::number;
+
 /// How urgent a value is. Always shown with words too, never by colour alone.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum Level {
@@ -59,6 +61,7 @@ pub struct Options {
     mappings: Vec<Value>,
     pub min: Option<f64>,
     pub max: Option<f64>,
+    decimals: Option<usize>,
 }
 
 impl Options {
@@ -90,6 +93,15 @@ impl Options {
             mappings: defaults["mappings"].as_array().cloned().unwrap_or_default(),
             min: defaults["min"].as_f64(),
             max: defaults["max"].as_f64(),
+            decimals: defaults["decimals"].as_u64().map(|d| d.min(12) as usize),
+        }
+    }
+
+    /// A value as the panel writes it.
+    pub fn number(&self, value: f64) -> String {
+        match self.decimals {
+            Some(decimals) => format!("{value:.decimals$}"),
+            None => number(value),
         }
     }
 

@@ -169,16 +169,7 @@ impl Chart {
             .filter(|_| stat)
             .map(|(s, d)| {
                 let values: Vec<Option<f64>> = d.values().copied().collect();
-                // The latest reading stands even when it is missing, unless the panel asks otherwise.
-                let value = match self.options.calc_label() {
-                    None if !self.options.named_calc() => values.last().copied().flatten(),
-                    _ => self.options.reduce(&values),
-                };
-                let (level, words) = value.map(|v| self.options.level(v)).unwrap_or_default();
-                let mapped = self.options.map(value.map(|v| v.to_string()).as_deref());
-                let level = mapped
-                    .as_ref()
-                    .map_or(level, |m| if m.1 == Level::Plain { level } else { m.1 });
+                let (value, level, words) = reading(&self.options, &values);
                 let at = self
                     .options
                     .calc_label()
@@ -188,7 +179,7 @@ impl Chart {
                     .map(|l| *l.0);
                 Stat {
                     name: &s.name,
-                    value: mapped.map(|m| m.0).or_else(|| value.map(number)),
+                    value,
                     level: level.class(),
                     words,
                     calc: self.options.calc_label(),
@@ -454,6 +445,22 @@ fn trimmed(v: f64, decimals: usize) -> String {
         text.truncate(text.trim_end_matches('0').trim_end_matches('.').len());
     }
     if text == "-0" { "0".into() } else { text }
+}
+
+/// What a stat shows for a series: the text, how urgent it is and the threshold in words.
+pub fn reading(options: &Options, values: &[Option<f64>]) -> (Option<String>, Level, String) {
+    // The latest reading stands even when it is missing, unless the panel asks otherwise.
+    let value = match options.calc_label() {
+        None if !options.named_calc() => values.last().copied().flatten(),
+        _ => options.reduce(values),
+    };
+    let (level, words) = value.map(|v| options.level(v)).unwrap_or_default();
+    let mapped = options.map(value.map(|v| v.to_string()).as_deref());
+    let level = mapped
+        .as_ref()
+        .map_or(level, |m| if m.1 == Level::Plain { level } else { m.1 });
+    let text = mapped.map(|m| m.0).or_else(|| value.map(|v| options.number(v)));
+    (text, level, words)
 }
 
 /// A measured value: up to two decimals, more for small numbers.
