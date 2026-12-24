@@ -754,16 +754,16 @@ config	database.ca_cert_path	n/a	TLS options are parameters of the ZENITH_DATABA
 config	database.cache_mode	n/a	PostgreSQL only, configured by one URL in ZENITH_DATABASE_URL
 config	database.client_cert_path	n/a	TLS options are parameters of the ZENITH_DATABASE_URL connection URL
 config	database.client_key_path	n/a	TLS options are parameters of the ZENITH_DATABASE_URL connection URL
-config	database.conn_max_lifetime	todo
+config	database.conn_max_lifetime	done
 config	database.delete_auto_gen_ids	todo
 config	database.ensure_default_org_and_user	n/a	The first migration always creates the Main org, and there is no default user
 config	database.force_dashboard_title_index	todo
 config	database.high_availability	todo
 config	database.host	n/a	PostgreSQL only, configured by one URL in ZENITH_DATABASE_URL
 config	database.instrument_queries	todo
-config	database.isolation_level	todo
+config	database.isolation_level	n/a	The setting applies to MySQL only and Zenith stores its data in PostgreSQL
 config	database.locking_attempt_timeout_sec	todo
-config	database.log_queries	todo
+config	database.log_queries	done
 config	database.max_idle_conn	todo
 config	database.max_open_conn	done
 config	database.migration_locking	n/a	Migrations always take a database lock
@@ -772,14 +772,14 @@ config	database.mysql_max_allowed_packet	n/a	PostgreSQL only, configured by one 
 config	database.name	n/a	PostgreSQL only, configured by one URL in ZENITH_DATABASE_URL
 config	database.password	n/a	PostgreSQL only, configured by one URL in ZENITH_DATABASE_URL
 config	database.path	n/a	PostgreSQL only, configured by one URL in ZENITH_DATABASE_URL
-config	database.query_retries	todo
+config	database.query_retries	n/a	The retries are for a locked SQLite file and Zenith stores its data in PostgreSQL
 config	database.server_cert_name	n/a	TLS options are parameters of the ZENITH_DATABASE_URL connection URL
-config	database.skip_migrations	todo
+config	database.skip_migrations	done
 config	database.ssl_mode	n/a	TLS options are parameters of the ZENITH_DATABASE_URL connection URL
 config	database.ssl_sni	n/a	TLS options are parameters of the ZENITH_DATABASE_URL connection URL
-config	database.transaction_retries	todo
+config	database.transaction_retries	n/a	The retries are for a locked SQLite file and Zenith stores its data in PostgreSQL
 config	database.type	n/a	PostgreSQL only, configured by one URL in ZENITH_DATABASE_URL
-config	database.url	todo
+config	database.url	done
 config	database.user	n/a	PostgreSQL only, configured by one URL in ZENITH_DATABASE_URL
 config	database.wal	n/a	PostgreSQL only, configured by one URL in ZENITH_DATABASE_URL
 config	dataproxy.dialTimeout	done

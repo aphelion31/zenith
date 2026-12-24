@@ -21,8 +21,12 @@ mod ui;
 use anyhow::Context as _;
 use axum::{Json, Router, extract::FromRef, routing::get};
 use serde_json::{Value, json};
-use sqlx::{PgPool, postgres::PgPoolOptions};
+use sqlx::{
+    ConnectOptions as _, PgPool,
+    postgres::{PgConnectOptions, PgPoolOptions},
+};
 use sso::Secret;
+use std::time::Duration;
 
 #[derive(Clone, FromRef)]
 pub struct AppState {
@@ -80,18 +84,16 @@ async fn main() -> anyhow::Result<()> {
         logs.init();
     }
     data::configure(&settings);
-    let connections = platform::value(&settings, "database.max_open_conn").and_then(|n| n.parse().ok());
-    let connections = connections.unwrap_or(10);
     match args.as_slice() {
         [] | ["serve"] => {}
-        ["migrate"] => return migrate(&connect(connections).await?).await,
+        ["migrate"] => return migrate(&connect(&settings).await?).await,
         ["create-org", _] | ["set-role", _, _] | ["set-role", _, _, _] => {
-            println!("{}", platform::command(&connect(connections).await?, &args).await?);
+            println!("{}", platform::command(&connect(&settings).await?, &args).await?);
             return Ok(());
         }
         ["rotate-key"] => {
             let (current, next) = (required("ZENITH_SECRET_KEY")?, required("ZENITH_NEW_SECRET_KEY")?);
-            let count = data::rotate_key(&connect(connections).await?, &current, &next).await?;
+            let count = data::rotate_key(&connect(&settings).await?, &current, &next).await?;
             println!(
                 "Encrypted {count} data sources and contact points with the new key, now set ZENITH_SECRET_KEY to it"
             );
@@ -100,8 +102,11 @@ async fn main() -> anyhow::Result<()> {
         _ => anyhow::bail!(platform::USAGE),
     }
     let secret = Secret::new(&required("ZENITH_SSO_SECRET")?)?;
-    let pool = connect(connections).await?;
-    migrate(&pool).await?;
+    let pool = connect(&settings).await?;
+    // `zenith migrate` still applies them when the server is told not to.
+    if platform::value(&settings, "database.skip_migrations") != Some("true") {
+        migrate(&pool).await?;
+    }
     platform::store(&pool, &settings).await.context("store the settings")?;
     let images = storage::Storage::read(env)?.map(std::sync::Arc::new);
     let router = app(AppState {
@@ -144,12 +149,29 @@ async fn main() -> anyhow::Result<()> {
     Ok(())
 }
 
-async fn connect(max: u32) -> anyhow::Result<PgPool> {
-    PgPoolOptions::new()
-        .max_connections(max)
-        .connect(&required("ZENITH_DATABASE_URL")?)
+async fn connect(settings: &platform::Settings) -> anyhow::Result<PgPool> {
+    let mut options: PgConnectOptions = required("ZENITH_DATABASE_URL")?
+        .parse()
+        .context("ZENITH_DATABASE_URL is not a PostgreSQL URL")?;
+    // Statements carry no values, only their placeholders.
+    options = if platform::value(settings, "database.log_queries") == Some("true") {
+        options.log_statements(log::LevelFilter::Info)
+    } else {
+        options.disable_statement_logging()
+    };
+    pool_options(settings)
+        .connect_with(options)
         .await
         .context("connect to PostgreSQL")
+}
+
+fn pool_options(settings: &platform::Settings) -> PgPoolOptions {
+    let number = |name: &str| platform::value(settings, name).and_then(|n| n.parse::<u32>().ok());
+    let pool = PgPoolOptions::new().max_connections(number("database.max_open_conn").unwrap_or(10));
+    match number("database.conn_max_lifetime") {
+        Some(seconds) => pool.max_lifetime(Duration::from_secs(seconds.into())),
+        None => pool,
+    }
 }
 
 async fn migrate(pool: &PgPool) -> anyhow::Result<()> {
@@ -158,6 +180,18 @@ async fn migrate(pool: &PgPool) -> anyhow::Result<()> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn database_settings_shape_the_pool() {
+        let settings = vec![
+            ("database.max_open_conn", "3".to_owned()),
+            ("database.conn_max_lifetime", "60".to_owned()),
+        ];
+        let pool = super::pool_options(&settings);
+        assert_eq!(pool.get_max_connections(), 3);
+        assert_eq!(pool.get_max_lifetime(), Some(std::time::Duration::from_secs(60)));
+        assert_eq!(super::pool_options(&Vec::new()).get_max_connections(), 10);
+    }
+
     use super::*;
     use axum::{body::Body, http::Request};
     use tower::ServiceExt as _;
