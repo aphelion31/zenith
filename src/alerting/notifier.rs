@@ -459,6 +459,9 @@ mod tests {
 
     /// A folder and a rule in the group `disk`, whose instances the tests set by hand.
     async fn setup(pool: &PgPool, extra: Value) {
+        for name in ["ops", "dba", "night"] {
+            contact_points::webhook(pool, name, name).await;
+        }
         let folder = json!({ "uid": "infra", "title": "Infra" });
         assert_eq!(call(pool, "POST", "/api/folders", ADMIN, Some(folder)).await.0, 200);
         let mut rule = json!({
@@ -470,9 +473,6 @@ mod tests {
         let path = "/api/v1/provisioning/alert-rules";
         let (status, body) = call(pool, "POST", path, ADMIN, Some(rule)).await;
         assert_eq!(status, 201, "{body}");
-        for name in ["ops", "dba", "night"] {
-            contact_points::webhook(pool, name, name).await;
-        }
         policy(
             pool,
             json!({ "receiver": "ops", "group_wait": "30s", "group_interval": "5m", "repeat_interval": "4h" }),

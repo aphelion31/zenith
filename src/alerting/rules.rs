@@ -191,7 +191,7 @@ impl Rule {
         ];
         let mut known = series.clone();
         known.extend(name.clone());
-        let data = json!({ "labels": known, "values": queries, "value": summary(queries) });
+        let data = json!({ "Labels": known, "Values": queries, "Value": summary(queries) });
         let fill = |(name, text): (&String, &String)| {
             // A broken template must not stop an alert.
             let text = templates::render(text, &data).unwrap_or_else(|_| text.clone());
