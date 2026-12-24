@@ -154,9 +154,10 @@ fn layout(frame: &Frame) -> Drawing {
 
 /// Marks how the second profile differs from the first, by the share of each function.
 fn compare(first: &mut Drawing, second: &Drawing) {
+    let base = std::mem::take(&mut first.shares);
     let delta = |name: &str| {
-        let share = |d: &Drawing| d.shares.get(name).copied().unwrap_or_default();
-        (share(second), share(second) - share(first))
+        let share = |of: &HashMap<String, f64>| of.get(name).copied().unwrap_or_default();
+        (share(&second.shares), share(&second.shares) - share(&base))
     };
     let deltas: Vec<(f64, f64)> = first.top.iter().map(|t| delta(&t.name)).collect();
     for (top, (other, change)) in first.top.iter_mut().zip(deltas) {
