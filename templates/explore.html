@@ -24,6 +24,7 @@
     <select class="select short" id="view" name="view">
       {% for (value, label, _) in views %}<option value="{{ value }}"{% if *value == view %} selected{% endif %}>{{ label }}</option>{% endfor %}
     </select>
+    {% include "scope_pick.html" %}
     <button class="btn" type="submit" name="action" value="run">Run query</button>
   </div>
 </form>

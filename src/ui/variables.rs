@@ -2,7 +2,7 @@
 //! Dependencies: data (query, lookup), regex.
 //! Main functions: resolve, Variables::apply, Variables::title. Side effects: Queries data sources.
 
-mod adhoc;
+pub(crate) mod adhoc;
 
 use std::sync::LazyLock;
 
@@ -16,6 +16,7 @@ use crate::{
         query::{Range, duration, run_queries},
     },
     frame::Values,
+    scopes::{self, Scope},
     session::Session,
 };
 
@@ -64,6 +65,8 @@ pub struct Variables {
     /// (uid, kind) of the org's data sources.
     sources: Vec<(String, String)>,
     default_source: String,
+    /// Matchers of the chosen scopes, for every Prometheus and Loki query.
+    scoped: Vec<String>,
 }
 
 fn text(value: &Value) -> String {
@@ -250,6 +253,27 @@ fn filters(entry: &Value, name: String, chosen: &[(String, String)], source: Opt
     }
 }
 
+/// The choice of scopes, which every dashboard has once the org has scopes, and what it filters by.
+fn scope(all: &[Scope], chosen: &[(String, String)]) -> Option<(Variable, Vec<String>)> {
+    let asked = chosen.iter().filter(|(key, _)| key == "scopes" || key == "var-scopes");
+    let picked = scopes::chosen(all, asked.map(|(_, uid)| uid.as_str()));
+    let matchers = scopes::narrowing(all, &picked);
+    let options = all.iter().map(|s| (s.name(), s.uid.clone(), picked.contains(&s.uid)));
+    let variable = Variable {
+        name: "scopes".into(),
+        label: "Scopes".into(),
+        free: false,
+        multi: true,
+        hidden: false,
+        options: options.collect(),
+        picked,
+        all_value: None,
+        filters: None,
+        error: None,
+    };
+    (!all.is_empty()).then_some((variable, matchers))
+}
+
 /// Works out every variable of the dashboard. `chosen` holds the `var-<name>` address parameters.
 /// Variables resolve in order, so a later one may use an earlier one in its query.
 pub async fn resolve(
@@ -287,6 +311,7 @@ pub async fn resolve(
         builtins,
         sources: sources.iter().map(|s| (s.0.clone(), s.1.clone())).collect(),
         default_source: sources.iter().find(|s| s.3).map(|s| s.0.clone()).unwrap_or_default(),
+        scoped: Vec::new(),
     };
     let entries = board["templating"]["list"].as_array().into_iter().flatten();
     for entry in entries.take(MAX_VARIABLES) {
@@ -425,6 +450,12 @@ pub async fn resolve(
             filters: None,
             error,
         });
+    }
+    if let Some((scope, matchers)) = scope(&scopes::list(pool, me.org_id).await?, chosen)
+        && !vars.list.iter().any(|v| v.name == scope.name)
+    {
+        vars.list.insert(0, scope);
+        vars.scoped = matchers;
     }
     Ok(vars)
 }
@@ -583,8 +614,9 @@ impl Variables {
             .iter()
             .filter(|v| v.filters.as_deref() == Some(uid))
             .flat_map(|v| v.picked.iter().filter_map(|typed| adhoc::matcher(typed)))
+            .chain(self.scoped.iter().cloned())
             .collect();
-        if !matchers.is_empty() {
+        if !matchers.is_empty() && matches!(kind(uid), Some("prometheus" | "loki")) {
             let loki = kind(uid) == Some("loki");
             target["expr"] = Value::String(adhoc::matched(expr, &matchers.join(","), loki));
         }
@@ -661,6 +693,7 @@ mod tests {
             builtins: vec![("__range", "60s".into())],
             sources: Vec::new(),
             default_source: String::new(),
+            scoped: Vec::new(),
         }
     }
 
@@ -704,6 +737,11 @@ mod tests {
         vars.list = vec![filters(&entry, "f".into(), &[], Some((&uid, &kind)))];
         let other = json!({ "targets": [{ "datasource": { "uid": "other" }, "expr": "up" }] });
         assert_eq!(vars.apply(&other), other);
+        // A scope reaches every source with labels, not only the one of a filter.
+        vars.sources.push(("other".into(), "loki".into()));
+        vars.scoped = vec![r#"env="prod""#.to_owned()];
+        let logs = json!({ "targets": [{ "datasource": { "uid": "other" }, "expr": "{app=\"x\"}" }] });
+        assert_eq!(vars.apply(&logs)["targets"][0]["expr"], r#"{app="x",env="prod"}"#);
     }
 
     #[test]

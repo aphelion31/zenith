@@ -13,6 +13,7 @@
   </select>
   <label for="filter">Name holds</label>
   <input class="input" id="filter" name="filter" type="search" value="{{ filter }}">
+  {% include "scope_pick.html" %}
   <button class="btn" data-variant="outline" type="submit">Show</button>
 </form>
 {% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>

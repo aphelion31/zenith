@@ -1,0 +1,5 @@
+{% if !scopes.is_empty() %}<label for="scope">Scope</label>
+<select class="select short" id="scope" name="scope">
+  <option value="">Not chosen</option>
+  {% for s in scopes %}<option value="{{ s.uid }}"{% if s.uid == *scope %} selected{% endif %}>{{ s.name() }}</option>{% endfor %}
+</select>{% endif %}

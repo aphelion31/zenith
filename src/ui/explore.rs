@@ -18,7 +18,7 @@ use sqlx::PgPool;
 use super::{
     Base, Shell,
     dashboards::{PanelView, QUICK, draw, when, zone},
-    open, page, problem, saved_queries,
+    matcher, open, page, problem, saved_queries,
 };
 use crate::platform;
 use crate::{
@@ -27,6 +27,7 @@ use crate::{
     data::{self, Key, lookup},
     error::Error,
     history,
+    scopes::{self, Scope},
     session::Session,
 };
 
@@ -93,6 +94,8 @@ pub(super) struct Asked {
     pub(super) view: String,
     pub(super) from: String,
     pub(super) to: String,
+    /// The uid of a scope that narrows the query, empty for none.
+    pub(super) scope: String,
 }
 
 impl Asked {
@@ -107,6 +110,7 @@ impl Asked {
             view: field("view", "chart"),
             from: field("from", "now-1h"),
             to: field("to", "now"),
+            scope: field("scope", ""),
         }
     }
 
@@ -118,6 +122,7 @@ impl Asked {
             view: view.to_owned(),
             from: "now-1h".to_owned(),
             to: "now".to_owned(),
+            scope: String::new(),
         }
     }
 
@@ -128,8 +133,12 @@ impl Asked {
             ("view", &self.view),
             ("from", &self.from),
             ("to", &self.to),
+            ("scope", &self.scope),
         ];
-        let query: Vec<String> = pairs.iter().map(|(k, v)| format!("{k}={}", encode(v))).collect();
+        let given = pairs
+            .iter()
+            .filter(|(name, value)| *name != "scope" || !value.is_empty());
+        let query: Vec<String> = given.map(|(k, v)| format!("{k}={}", encode(v))).collect();
         base.url(&format!("/explore?{}", query.join("&")))
     }
 
@@ -185,6 +194,8 @@ struct Explore {
     views: [(&'static str, &'static str, &'static str); 3],
     from: String,
     to: String,
+    scope: String,
+    scopes: Vec<Scope>,
     /// (label, address, current)
     quick: Vec<(&'static str, String, bool)>,
     result: Option<PanelView>,
@@ -261,9 +272,24 @@ async fn shown(
         error = "That time range is not valid, showing the last 6 hours.".into();
     }
     (asked.from, asked.to) = (time.from, time.to);
+    let scopes = match scopes::list(&pool, me.org_id).await {
+        Ok(scopes) => scopes,
+        Err(error) => return problem(base, Error::from(error).status()),
+    };
+    asked.scope = scopes::chosen(&scopes, [asked.scope.as_str()].into_iter())
+        .pop()
+        .unwrap_or_default();
     let result = match source.filter(|_| run) {
         Some(source) => {
-            let panel = asked.panel(source);
+            let mut panel = asked.panel(source);
+            let matchers = scopes::narrowing(&scopes, std::slice::from_ref(&asked.scope)).join(",");
+            // The form keeps the query as typed, only what is sent is narrowed.
+            if let Some(expr) = panel["targets"][0]["expr"].as_str()
+                && !matchers.is_empty()
+                && matches!(source.kind.as_str(), "prometheus" | "loki")
+            {
+                panel["targets"][0]["expr"] = json!(matcher::matched(expr, &matchers, source.kind == "loki"));
+            }
             let account = (me.account_id, me.org_role.clone());
             Some(draw(pool.clone(), me.org_id, account, panel, time.range, "explore".into()).await)
         }
@@ -314,6 +340,8 @@ async fn shown(
         views: VIEWS,
         from: asked.from,
         to: asked.to,
+        scope: asked.scope,
+        scopes,
         quick,
         result,
         boards,
@@ -443,6 +471,8 @@ struct Metrics {
     names: Vec<(String, String)>,
     total: usize,
     error: String,
+    scope: String,
+    scopes: Vec<Scope>,
 }
 
 async fn metrics(
@@ -472,8 +502,22 @@ async fn metrics(
     let wanted = filter.to_lowercase();
     let mut names = Vec::new();
     let mut error = String::new();
+    let scopes = match scopes::list(&pool, me.org_id).await {
+        Ok(scopes) => scopes,
+        Err(error) => return problem(base, Error::from(error).status()),
+    };
+    let scope = scopes::chosen(&scopes, [field("scope")].into_iter())
+        .pop()
+        .unwrap_or_default();
     if !source.is_empty() {
-        match lookup(&pool, me.org_id, &source, "api/v1/label/__name__/values").await {
+        let mut path = "api/v1/label/__name__/values".to_owned();
+        let matchers = scopes::narrowing(&scopes, std::slice::from_ref(&scope)).join(",");
+        if !matchers.is_empty() {
+            // Prometheus refuses a selector that would also match a series without labels.
+            let selector = encode(&format!(r#"{{__name__=~".+",{matchers}}}"#));
+            path = format!("{path}?match%5B%5D={selector}");
+        }
+        match lookup(&pool, me.org_id, &source, &path).await {
             Ok(answer) => names.extend(
                 answer["data"]
                     .as_array()
@@ -491,7 +535,8 @@ async fn metrics(
         .into_iter()
         .take(SHOWN)
         .map(|name| {
-            let asked = Asked::of(&source, &name, "chart");
+            let mut asked = Asked::of(&source, &name, "chart");
+            asked.scope.clone_from(&scope);
             (name, asked.address(&base))
         })
         .collect();
@@ -503,6 +548,8 @@ async fn metrics(
         names,
         total,
         error,
+        scope,
+        scopes,
     };
     page(StatusCode::OK, &view)
 }
