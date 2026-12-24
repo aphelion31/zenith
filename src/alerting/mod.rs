@@ -19,6 +19,7 @@ mod notifier;
 pub mod policies;
 pub mod routing;
 pub mod ruler;
+pub mod ruler_sync;
 pub mod rules;
 pub mod screenshot;
 pub mod send;
@@ -43,6 +44,7 @@ pub fn start(
     stop: impl Future<Output = ()> + Send + 'static,
 ) -> tokio::task::JoinHandle<()> {
     let evaluator = tokio::spawn(evaluator::run(pool.clone(), stop));
+    tokio::spawn(ruler_sync::run(pool.clone()));
     let contacts = pool.clone();
     tokio::spawn(notifier::run(pool.clone(), move |org_id, uid, mut note| {
         let pool = contacts.clone();

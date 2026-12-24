@@ -55,7 +55,7 @@ pub fn router() -> Router<AppState> {
             "/alerting/admin/alertmanager",
             get(external::page_of).post(external::switch),
         )
-        .route("/alerting/sources", get(source_rules::list))
+        .route("/alerting/sources", get(source_rules::list).post(source_rules::keep))
         .route(
             "/alerting/{uid}/groups/new",
             get(source_rules::new_form).post(source_rules::create),

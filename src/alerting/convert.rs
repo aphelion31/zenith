@@ -479,7 +479,13 @@ pub async fn import_from_source(
 ) -> Result<(StatusCode, Json<Value>), Error> {
     me.require_editor()?;
     let uid = text(&headers, "x-grafana-alerting-datasource-uid");
-    let found = crate::data::ruler_groups(&pool, &me, uid).await?;
+    let namespaces = own_rules(&pool, &me, uid).await?;
+    import(&pool, &me, &headers, namespaces.into_iter().collect()).await
+}
+
+/// The rules a data source keeps itself, by namespace.
+async fn own_rules(pool: &PgPool, me: &Session, uid: &str) -> Result<BTreeMap<String, Vec<Group>>, Error> {
+    let found = crate::data::ruler_groups(pool, me, uid).await?;
     let mut namespaces: BTreeMap<String, Vec<Group>> = BTreeMap::new();
     for group in found.as_array().into_iter().flatten() {
         let file = group["file"].as_str().unwrap_or_default();
@@ -493,7 +499,42 @@ pub async fn import_from_source(
     if namespaces.is_empty() {
         return Err(refuse("The data source has no rule of its own"));
     }
-    import(&pool, &me, &headers, namespaces.into_iter().collect()).await
+    Ok(namespaces)
+}
+
+/// Makes the namespaces below `parent` equal to the rules of the data source: imports them and
+/// removes the imported groups it no longer has. A source without any rule removes nothing.
+pub(super) async fn mirror(pool: &PgPool, me: &Session, source: &str, parent: &str) -> Result<(), Error> {
+    let mut headers = HeaderMap::new();
+    for (name, value) in [
+        ("x-grafana-alerting-datasource-uid", source),
+        ("x-grafana-alerting-folder-uid", parent),
+    ] {
+        let value = value.parse().map_err(|_| refuse("A uid has no control characters"))?;
+        headers.insert(name, value);
+    }
+    let namespaces = own_rules(pool, me, source).await?;
+    let (folders, groups): (Vec<String>, Vec<String>) = namespaces
+        .iter()
+        .flat_map(|(folder, groups)| groups.iter().map(|group| (folder.clone(), group.name.clone())))
+        .unzip();
+    import(pool, me, &headers, namespaces.into_iter().collect())
+        .await
+        .map(drop)?;
+    sqlx::query(
+        "DELETE FROM alert_rule r USING folder f, folder p
+         WHERE r.org_id = $1 AND r.prometheus IS NOT NULL AND f.org_id = $1 AND f.uid = r.folder_uid
+         AND p.id = f.parent_id AND p.uid = $2
+         AND NOT EXISTS (SELECT 1 FROM unnest($3::text[], $4::text[]) kept (folder, rule_group)
+             WHERE kept.folder = f.title AND kept.rule_group = r.rule_group)",
+    )
+    .bind(me.org_id)
+    .bind(parent)
+    .bind(folders)
+    .bind(groups)
+    .execute(pool)
+    .await?;
+    Ok(())
 }
 
 /// The body maps each namespace to its groups.
