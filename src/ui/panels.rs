@@ -623,25 +623,35 @@ fn category_column(frame: &Frame) -> Option<(&str, &[Option<String>])> {
     })
 }
 
-/// Bars by category for the first result that has names and no times, `None` for one over time.
+/// (name of the column, its names) when a bar chart has names to stand on instead of times.
+fn axis_names<'a>(json: &Value, frames: &'a [(String, Frame)]) -> Option<(&'a str, &'a [Option<String>])> {
+    let frame = &frames.first()?.1;
+    match json["options"]["xField"].as_str() {
+        Some(wanted) => frame.fields.iter().find_map(|f| match &f.values {
+            Values::Text(names) if f.name == wanted => Some((f.name.as_str(), names.as_slice())),
+            _ => None,
+        }),
+        None => category_column(frame),
+    }
+}
+
+pub fn has_categories(json: &Value, frames: &[(String, Frame)]) -> bool {
+    axis_names(json, frames).is_some()
+}
+
+/// Bars by category, from the first result.
 pub fn categories(
     id: &str,
     title: &str,
     unit: &str,
     json: &Value,
     frames: &[(String, Frame)],
-) -> Option<askama::Result<String>> {
-    let frame = &frames.first()?.1;
-    let (axis, names) = match json["options"]["xField"].as_str() {
-        Some(wanted) => frame.fields.iter().find_map(|f| match &f.values {
-            Values::Text(names) if f.name == wanted => Some((f.name.as_str(), names.as_slice())),
-            _ => None,
-        })?,
-        None => category_column(frame)?,
-    };
-    let series = frame
-        .fields
+) -> askama::Result<String> {
+    let (axis, names) = axis_names(json, frames).unwrap_or(("", &[]));
+    let series = frames
         .iter()
+        .take(1)
+        .flat_map(|f| &f.1.fields)
         .filter(|f| f.name != axis)
         .filter_map(|f| match &f.values {
             Values::Number(values) => Some(Series {
@@ -672,7 +682,7 @@ pub fn categories(
         series,
         options,
     };
-    Some(chart.render_categories(&names))
+    chart.render_categories(&names)
 }
 
 struct PieLegend {
@@ -1073,9 +1083,9 @@ mod tests {
             "A".into(),
             Frame::new("r", vec![Field::new("region", names), Field::new("load", load)]),
         )];
-        let html = categories("p0", "t", "", &json!({}), &frames).unwrap().unwrap();
+        let html = categories("p0", "t", "", &json!({}), &frames).unwrap();
         assert!(html.contains(">eu</text>") && html.matches("<rect class=\"bar ").count() == 2);
-        assert!(categories("p0", "t", "", &json!({}), &[]).is_none());
+        assert!(!has_categories(&json!({}), &[]));
     }
 
     #[test]
