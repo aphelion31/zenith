@@ -3,27 +3,27 @@ api	DELETE /access-control/roles/{roleUID}	done
 api	DELETE /access-control/teams/{teamId}/roles/{roleUID}	done
 api	DELETE /access-control/users/{userId}/roles/{roleUID}	done
 api	DELETE /admin/users/{user_id}	done
-api	DELETE /annotations/{annotation_id}	todo
+api	DELETE /annotations/{annotation_id}	done
 api	DELETE /cloudmigration/migration/{uid}	todo
 api	DELETE /cloudmigration/token/{uid}	todo
 api	DELETE /convert/api/prom/rules/{NamespaceTitle}	todo
 api	DELETE /convert/api/prom/rules/{NamespaceTitle}/{Group}	todo
 api	DELETE /convert/prometheus/config/v1/rules/{NamespaceTitle}	todo
 api	DELETE /convert/prometheus/config/v1/rules/{NamespaceTitle}/{Group}	todo
-api	DELETE /dashboards/uid/{dashboardUid}/public-dashboards/{uid}	todo
-api	DELETE /dashboards/uid/{uid}	todo
+api	DELETE /dashboards/uid/{dashboardUid}/public-dashboards/{uid}	done
+api	DELETE /dashboards/uid/{uid}	done
 api	DELETE /datasources/name/{name}	todo
 api	DELETE /datasources/proxy/uid/{uid}/{datasource_proxy_route}	todo
 api	DELETE /datasources/uid/{uid}	todo
 api	DELETE /datasources/uid/{uid}/correlations/{correlationUID}	todo
-api	DELETE /folders/{folder_uid}	todo
-api	DELETE /library-elements/{library_element_uid}	todo
+api	DELETE /folders/{folder_uid}	done
+api	DELETE /library-elements/{library_element_uid}	done
 api	DELETE /licensing/token	todo
 api	DELETE /org/invites/{invitation_code}/revoke	todo
 api	DELETE /org/users/{user_id}	done
 api	DELETE /orgs/{org_id}	todo
 api	DELETE /orgs/{org_id}/users/{user_id}	done
-api	DELETE /playlists/{uid}	todo
+api	DELETE /playlists/{uid}	done
 api	DELETE /query-history/star/{query_history_uid}	todo
 api	DELETE /query-history/{query_history_uid}	todo
 api	DELETE /recording-rules/writer	todo
@@ -31,11 +31,11 @@ api	DELETE /recording-rules/{recordingRuleID}	todo
 api	DELETE /reports/{id}	todo
 api	DELETE /serviceaccounts/{serviceAccountId}	done
 api	DELETE /serviceaccounts/{serviceAccountId}/tokens/{tokenId}	done
-api	DELETE /snapshots/{key}	todo
+api	DELETE /snapshots/{key}	done
 api	DELETE /teams/{teamId}/groups	todo
 api	DELETE /teams/{team_id}	done
 api	DELETE /teams/{team_id}/members/{user_id}	done
-api	DELETE /user/stars/dashboard/uid/{dashboard_uid}	todo
+api	DELETE /user/stars/dashboard/uid/{dashboard_uid}	done
 api	DELETE /v1/provisioning/alert-rules/{UID}	todo
 api	DELETE /v1/provisioning/contact-points/{UID}	todo
 api	DELETE /v1/provisioning/folder/{FolderUID}/rule-groups/{Group}	todo
@@ -58,9 +58,9 @@ api	GET /admin/settings	todo
 api	GET /admin/stats	todo
 api	GET /admin/users/{user_id}/auth-tokens	todo
 api	GET /admin/users/{user_id}/quotas	done
-api	GET /annotations	todo
-api	GET /annotations/tags	todo
-api	GET /annotations/{annotation_id}	todo
+api	GET /annotations	done
+api	GET /annotations/tags	done
+api	GET /annotations/{annotation_id}	done
 api	GET /anonymous/devices	todo
 api	GET /anonymous/search	todo
 api	GET /cloudmigration/migration	todo
@@ -75,15 +75,15 @@ api	GET /convert/api/prom/rules/{NamespaceTitle}/{Group}	todo
 api	GET /convert/prometheus/config/v1/rules	todo
 api	GET /convert/prometheus/config/v1/rules/{NamespaceTitle}	todo
 api	GET /convert/prometheus/config/v1/rules/{NamespaceTitle}/{Group}	todo
-api	GET /dashboard/snapshots	todo
-api	GET /dashboards/home	todo
-api	GET /dashboards/public-dashboards	todo
-api	GET /dashboards/tags	todo
-api	GET /dashboards/uid/{dashboardUid}/public-dashboards	todo
-api	GET /dashboards/uid/{uid}	todo
+api	GET /dashboard/snapshots	done
+api	GET /dashboards/home	done
+api	GET /dashboards/public-dashboards	done
+api	GET /dashboards/tags	done
+api	GET /dashboards/uid/{dashboardUid}/public-dashboards	done
+api	GET /dashboards/uid/{uid}	done
 api	GET /dashboards/uid/{uid}/permissions	todo
-api	GET /dashboards/uid/{uid}/versions	todo
-api	GET /dashboards/uid/{uid}/versions/{DashboardVersionID}	todo
+api	GET /dashboards/uid/{uid}/versions	done
+api	GET /dashboards/uid/{uid}/versions/{DashboardVersionID}	done
 api	GET /dashboards/variables/shared-clusters	todo
 api	GET /dashboards/variables/shared-clusters/occurrences	todo
 api	GET /datasources	todo
@@ -98,15 +98,15 @@ api	GET /datasources/uid/{uid}/health	todo
 api	GET /datasources/uid/{uid}/lbac/teams	todo
 api	GET /datasources/uid/{uid}/resources/{datasource_proxy_route}	todo
 api	GET /datasources/{dataSourceUID}/cache	todo
-api	GET /folders	todo
-api	GET /folders/{folder_uid}	todo
-api	GET /folders/{folder_uid}/counts	todo
+api	GET /folders	done
+api	GET /folders/{folder_uid}	done
+api	GET /folders/{folder_uid}/counts	done
 api	GET /folders/{folder_uid}/permissions	todo
 api	GET /health	todo
-api	GET /library-elements	todo
-api	GET /library-elements/name/{library_element_name}	todo
-api	GET /library-elements/{library_element_uid}	todo
-api	GET /library-elements/{library_element_uid}/connections/	todo
+api	GET /library-elements	done
+api	GET /library-elements/name/{library_element_name}	done
+api	GET /library-elements/{library_element_uid}	done
+api	GET /library-elements/{library_element_uid}/connections/	done
 api	GET /licensing/check	todo
 api	GET /licensing/custom-permissions	todo
 api	GET /licensing/custom-permissions-csv	todo
@@ -115,7 +115,7 @@ api	GET /licensing/token	todo
 api	GET /logout/saml	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 api	GET /org	todo
 api	GET /org/invites	todo
-api	GET /org/preferences	todo
+api	GET /org/preferences	done
 api	GET /org/quotas	done
 api	GET /org/users	done
 api	GET /org/users/lookup	done
@@ -125,11 +125,11 @@ api	GET /orgs/{org_id}	todo
 api	GET /orgs/{org_id}/quotas	done
 api	GET /orgs/{org_id}/users	done
 api	GET /orgs/{org_id}/users/search	done
-api	GET /playlists	todo
-api	GET /playlists/{uid}	todo
-api	GET /playlists/{uid}/items	todo
-api	GET /public/dashboards/{accessToken}	todo
-api	GET /public/dashboards/{accessToken}/annotations	todo
+api	GET /playlists	done
+api	GET /playlists/{uid}	done
+api	GET /playlists/{uid}/items	done
+api	GET /public/dashboards/{accessToken}	done
+api	GET /public/dashboards/{accessToken}/annotations	done
 api	GET /query-history	todo
 api	GET /recording-rules	todo
 api	GET /recording-rules/writer	todo
@@ -142,15 +142,15 @@ api	GET /reports/settings	todo
 api	GET /reports/{id}	todo
 api	GET /saml/metadata	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 api	GET /saml/slo	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
-api	GET /search	todo
-api	GET /search/sorting	todo
+api	GET /search	done
+api	GET /search/sorting	done
 api	GET /serviceaccounts/search	done
 api	GET /serviceaccounts/{serviceAccountId}	done
 api	GET /serviceaccounts/{serviceAccountId}/tokens	done
 api	GET /signing-keys/keys	todo
-api	GET /snapshot/shared-options	todo
-api	GET /snapshots-delete/{deleteKey}	todo
-api	GET /snapshots/{key}	todo
+api	GET /snapshot/shared-options	done
+api	GET /snapshots-delete/{deleteKey}	done
+api	GET /snapshots/{key}	done
 api	GET /teams/search	done
 api	GET /teams/{teamId}/groups	todo
 api	GET /teams/{teamId}/groups/search	todo
@@ -161,7 +161,7 @@ api	GET /user	todo
 api	GET /user/auth-tokens	todo
 api	GET /user/email/update	todo
 api	GET /user/orgs	todo
-api	GET /user/preferences	todo
+api	GET /user/preferences	done
 api	GET /user/quotas	done
 api	GET /user/teams	done
 api	GET /users	done
@@ -188,16 +188,16 @@ api	GET /v1/provisioning/templates	todo
 api	GET /v1/provisioning/templates/{name}	todo
 api	GET /v1/sso-settings	todo
 api	GET /v1/sso-settings/{key}	todo
-api	PATCH /annotations/{annotation_id}	todo
-api	PATCH /dashboards/uid/{dashboardUid}/public-dashboards/{uid}	todo
+api	PATCH /annotations/{annotation_id}	done
+api	PATCH /dashboards/uid/{dashboardUid}/public-dashboards/{uid}	done
 api	PATCH /datasources/uid/{sourceUID}/correlations/{correlationUID}	todo
-api	PATCH /library-elements/{library_element_uid}	todo
-api	PATCH /org/preferences	todo
+api	PATCH /library-elements/{library_element_uid}	done
+api	PATCH /org/preferences	done
 api	PATCH /org/users/{user_id}	done
 api	PATCH /orgs/{org_id}/users/{user_id}	done
 api	PATCH /query-history/{query_history_uid}	todo
 api	PATCH /serviceaccounts/{serviceAccountId}	done
-api	PATCH /user/preferences	todo
+api	PATCH /user/preferences	done
 api	PATCH /v1/sso-settings/{key}	todo
 api	POST /access-control/roles	done
 api	POST /access-control/teams/roles/search	done
@@ -219,9 +219,9 @@ api	POST /admin/users/{user_id}/disable	done
 api	POST /admin/users/{user_id}/enable	done
 api	POST /admin/users/{user_id}/logout	todo
 api	POST /admin/users/{user_id}/revoke-auth-token	todo
-api	POST /annotations	todo
-api	POST /annotations/graphite	todo
-api	POST /annotations/mass-delete	todo
+api	POST /annotations	done
+api	POST /annotations/graphite	done
+api	POST /annotations/mass-delete	done
 api	POST /cloudmigration/migration	todo
 api	POST /cloudmigration/migration/{uid}/snapshot	todo
 api	POST /cloudmigration/migration/{uid}/snapshot/{snapshotUid}/cancel	todo
@@ -231,12 +231,12 @@ api	POST /convert/api/prom/rules	todo
 api	POST /convert/api/prom/rules/{NamespaceTitle}	todo
 api	POST /convert/prometheus/config/v1/rules	todo
 api	POST /convert/prometheus/config/v1/rules/{NamespaceTitle}	todo
-api	POST /dashboards/db	todo
-api	POST /dashboards/import	todo
+api	POST /dashboards/db	done
+api	POST /dashboards/import	done
 api	POST /dashboards/interpolate	todo
-api	POST /dashboards/uid/{dashboardUid}/public-dashboards	todo
+api	POST /dashboards/uid/{dashboardUid}/public-dashboards	done
 api	POST /dashboards/uid/{uid}/permissions	todo
-api	POST /dashboards/uid/{uid}/restore	todo
+api	POST /dashboards/uid/{uid}/restore	done
 api	POST /dashboards/variables/promote	todo
 api	POST /dashboards/variables/shared-clusters/rescan	todo
 api	POST /datasources	todo
@@ -247,17 +247,17 @@ api	POST /datasources/{dataSourceUID}/cache/clean	todo
 api	POST /datasources/{dataSourceUID}/cache/disable	todo
 api	POST /datasources/{dataSourceUID}/cache/enable	todo
 api	POST /ds/query	todo
-api	POST /folders	todo
-api	POST /folders/{folder_uid}/move	todo
+api	POST /folders	done
+api	POST /folders/{folder_uid}/move	done
 api	POST /folders/{folder_uid}/permissions	todo
-api	POST /library-elements	todo
+api	POST /library-elements	done
 api	POST /licensing/token	todo
 api	POST /licensing/token/renew	todo
 api	POST /org/invites	todo
 api	POST /org/users	done
 api	POST /orgs	todo
 api	POST /orgs/{org_id}/users	done
-api	POST /playlists	todo
+api	POST /playlists	done
 api	POST /public/dashboards/{accessToken}/panels/{panelId}/query	todo
 api	POST /query-history	todo
 api	POST /query-history/star/{query_history_uid}	todo
@@ -272,12 +272,12 @@ api	POST /saml/acs	n/a	People sign in only through Orbit: Zenith has no password
 api	POST /saml/slo	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 api	POST /serviceaccounts	done
 api	POST /serviceaccounts/{serviceAccountId}/tokens	done
-api	POST /snapshots	todo
+api	POST /snapshots	done
 api	POST /teams	done
 api	POST /teams/{teamId}/groups	todo
 api	POST /teams/{team_id}/members	done
 api	POST /user/revoke-auth-token	todo
-api	POST /user/stars/dashboard/uid/{dashboard_uid}	todo
+api	POST /user/stars/dashboard/uid/{dashboard_uid}	done
 api	POST /user/using/{org_id}	todo
 api	POST /v1/provisioning/alert-rules	todo
 api	POST /v1/provisioning/contact-points	todo
@@ -289,17 +289,17 @@ api	PUT /access-control/users/{userId}/roles	done
 api	PUT /admin/users/{user_id}/password	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 api	PUT /admin/users/{user_id}/permissions	todo
 api	PUT /admin/users/{user_id}/quotas/{quota_target}	done
-api	PUT /annotations/{annotation_id}	todo
+api	PUT /annotations/{annotation_id}	done
 api	PUT /datasources/uid/{uid}	todo
 api	PUT /datasources/uid/{uid}/lbac/teams	todo
-api	PUT /folders/{folder_uid}	todo
+api	PUT /folders/{folder_uid}	done
 api	PUT /org	todo
 api	PUT /org/address	todo
-api	PUT /org/preferences	todo
+api	PUT /org/preferences	done
 api	PUT /orgs/{org_id}	todo
 api	PUT /orgs/{org_id}/address	todo
 api	PUT /orgs/{org_id}/quotas/{quota_target}	done
-api	PUT /playlists/{uid}	todo
+api	PUT /playlists/{uid}	done
 api	PUT /recording-rules	todo
 api	PUT /reports/{id}	todo
 api	PUT /teams/{team_id}	done
@@ -308,7 +308,7 @@ api	PUT /teams/{team_id}/members/{user_id}	done
 api	PUT /teams/{team_id}/preferences	todo
 api	PUT /user	todo
 api	PUT /user/password	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
-api	PUT /user/preferences	todo
+api	PUT /user/preferences	done
 api	PUT /users/{user_id}	todo
 api	PUT /v1/provisioning/alert-rules/{UID}	todo
 api	PUT /v1/provisioning/contact-points/{UID}	todo
@@ -1403,7 +1403,7 @@ panel	traces	todo
 panel	trend	todo
 panel	xychart	todo
 resource	AdhocVariable	todo
-resource	Annotation	todo
+resource	Annotation	done
 resource	AnnotationQuery	todo
 resource	AuthInfo	todo
 resource	AutoGridLayout	todo
@@ -1424,12 +1424,12 @@ resource	CustomKind	todo
 resource	CustomRoutes	todo
 resource	CustomVariable	todo
 resource	DashboardCompatibilityScore	todo
-resource	DashboardPreferences	todo
+resource	DashboardPreferences	done
 resource	DataQuery	todo
 resource	DatasourceVariable	todo
 resource	ElementReference	todo
 resource	ExternalGroupMapping	todo
-resource	Folder	todo
+resource	Folder	done
 resource	GlobalRole	todo
 resource	GlobalRoleBinding	todo
 resource	GridLayout	todo
@@ -1439,7 +1439,7 @@ resource	HistoricJob	todo
 resource	IntervalVariable	todo
 resource	Job	todo
 resource	Keeper	todo
-resource	LibraryPanel	todo
+resource	LibraryPanel	done
 resource	LogsDrilldown	todo
 resource	LogsDrilldownDefaultColumns	todo
 resource	LogsDrilldownDefaultLabels	todo
@@ -1463,8 +1463,8 @@ resource	RowsLayout	todo
 resource	RowsLayoutRow	todo
 resource	SecureValue	todo
 resource	ServiceAccount	todo
-resource	ShortURL	todo
-resource	Snapshot	todo
+resource	ShortURL	done
+resource	Snapshot	done
 resource	SwitchVariable	todo
 resource	TabsLayout	todo
 resource	TabsLayoutTab	todo
@@ -1631,8 +1631,8 @@ table	alert_rule	todo
 table	alert_rule_state	todo
 table	alert_rule_tag	todo
 table	alert_rule_version	todo
-table	annotation	todo
-table	annotation_tag	todo
+table	annotation	done
+table	annotation_tag	done
 table	anon_device	todo
 table	api_key	todo
 table	builtin_role	todo
@@ -1644,22 +1644,22 @@ table	cloud_migration_session	todo
 table	cloud_migration_snapshot	todo
 table	cloud_migration_snapshot_partition	todo
 table	correlation	todo
-table	dashboard	todo
+table	dashboard	done
 table	dashboard_acl	todo
 table	dashboard_provisioning	todo
-table	dashboard_public_config	todo
-table	dashboard_snapshot	todo
-table	dashboard_tag	todo
-table	dashboard_version	todo
+table	dashboard_public_config	done
+table	dashboard_snapshot	done
+table	dashboard_tag	done
+table	dashboard_version	done
 table	data_keys	todo
 table	data_source	todo
 table	embedding_collections	todo
 table	file	todo
 table	file_meta	todo
-table	folder	todo
+table	folder	done
 table	kv_leases	todo
 table	kv_store	todo
-table	library_element	todo
+table	library_element	done
 table	login_attempt	todo
 table	nats_discovery_peers	todo
 table	ngalert_configuration	todo
@@ -1667,10 +1667,10 @@ table	org	todo
 table	org_user	todo
 table	pending_tenant_deletions	todo
 table	permission	todo
-table	playlist	todo
-table	playlist_item	todo
+table	playlist	done
+table	playlist_item	done
 table	plugin_setting	todo
-table	preferences	todo
+table	preferences	done
 table	provenance_type	todo
 table	query_history	todo
 table	query_history_details	todo
@@ -1694,10 +1694,10 @@ table	secrets	todo
 table	seed_assignment	todo
 table	server_lock	todo
 table	session	todo
-table	short_url	todo
+table	short_url	done
 table	signing_key	todo
 table	sso_setting	todo
-table	star	todo
+table	star	done
 table	stat	todo
 table	stat_value	todo
 table	tag	todo
