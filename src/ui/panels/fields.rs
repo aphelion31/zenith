@@ -127,7 +127,10 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("keepTime", "Links keep the time range", Input::Flag(false)),
             ("includeVars", "Links keep variables", Input::Flag(false)),
         ],
-        "news" => &[("feedUrl", "Feed address, RSS or Atom", Input::Text)],
+        "news" => &[
+            ("showImage", "Show pictures", Input::Flag(true)),
+            ("feedUrl", "Feed address, RSS or Atom", Input::Text),
+        ],
         "logstable" => &[
             (
                 "sortOrder",
@@ -776,6 +779,8 @@ fn specs(kind: &str) -> &'static [Spec] {
             ),
             ("calculation.yBuckets.scale.log", "Base of the logarithm", Input::Number),
             ("color.reverse", "Reverse the colours", Input::Flag(false)),
+            ("filterValues.le", "Hide values at or below", Input::Decimal),
+            ("filterValues.ge", "Hide values at or above", Input::Decimal),
             (
                 "cellGap",
                 "Gap between cells",
@@ -816,6 +821,11 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("fieldConfig.defaults.custom.lineWidth", "Outline width", Input::Number),
             ("mergeValues", "Join equal states", Input::Flag(true)),
             (
+                "insertNulls",
+                "Longest silence a state lasts, in milliseconds",
+                Input::Number,
+            ),
+            (
                 "showValue",
                 "Values written on the drawing",
                 Input::Choice(&[("auto", "When there is room"), ("always", "Always"), ("never", "Never")]),
@@ -824,6 +834,12 @@ fn specs(kind: &str) -> &'static [Spec] {
         "logs" => &[
             ("enableLogDetails", "Show all labels of a line", Input::Flag(true)),
             ("showCommonLabels", "Write shared labels once", Input::Flag(false)),
+            ("showLevel", "Write the level", Input::Flag(true)),
+            (
+                "fontSize",
+                "Letters",
+                Input::Choice(&[("default", "Usual"), ("small", "Small")]),
+            ),
             ("otelFormatting", "Lay out OpenTelemetry records", Input::Flag(false)),
             ("allowDownload", "Offer the lines as a file", Input::Flag(false)),
             ("showTime", "Show the time", Input::Flag(true)),

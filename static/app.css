@@ -605,3 +605,4 @@ pre.scroll { margin: 0; font-size: 0.8125rem; white-space: pre-wrap; overflow-wr
 .canvas .bar.s3 { stroke: var(--foreground); stroke-width: 2; }
 .map .shape { fill: none; stroke: var(--series-2); stroke-width: 2; stroke-linecap: round; }
 .map .night { fill: var(--foreground); fill-opacity: 0.25; }
+.logs.small { font-size: 0.75rem; }
