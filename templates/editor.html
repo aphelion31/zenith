@@ -26,6 +26,7 @@
     <p class="muted" id="place-help">The grid is 24 columns wide and its rows are 30 pixels high. Panels move up into free space. On narrow screens they follow each other in reading order.</p>
     <label for="width">Width in columns<input class="input" id="width" name="width" type="number" min="1" max="24" value="{{ width }}" aria-describedby="place-help"></label>
     <label for="height">Height in rows<input class="input" id="height" name="height" type="number" min="1" max="100" value="{{ height }}" placeholder="8"></label>
+    <label class="check" for="auto_height"><input type="checkbox" id="auto_height" name="auto_height" value="on"{% if auto_height %} checked{% endif %}> Grow to fit what it shows</label>
     <label for="column">Starts at column<input class="input" id="column" name="column" type="number" min="1" max="24" value="{{ column }}"></label>
     <label for="row">Starts at row<input class="input" id="row" name="row" type="number" min="1" value="{{ row }}"></label>
   </fieldset>

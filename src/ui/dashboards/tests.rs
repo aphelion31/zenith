@@ -800,6 +800,41 @@ async fn a_ready_made_dashboard_is_offered_for_its_source(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn defaults_fill_new_dashboards_and_a_filter_that_misses_says_so(pool: PgPool) {
+    let spec = json!({ "dashboard": { "time": { "from": "now-2d", "to": "now" } } });
+    let (status, out) = call(&pool, "PUT", "/api/dashboard-defaults/org", ADMIN, Some(spec)).await;
+    assert_eq!(status, 200, "{out}");
+    let odd = json!({ "dashboard": { "title": "no" } });
+    assert_eq!(
+        call(&pool, "PUT", "/api/dashboard-defaults/user", ADMIN, Some(odd))
+            .await
+            .0,
+        400
+    );
+    let (status, to, _) = send(&pool, "superadmin", "/dashboard/new", Some("title=Filled")).await;
+    assert_eq!(status, 303);
+    let uid = to.strip_prefix("/d/").unwrap();
+    assert_eq!(stored(&pool, uid).await["time"]["from"], "now-2d");
+
+    let prom = json!({ "name": "Metrics", "uid": "prom", "type": "prometheus", "url": "http://127.0.0.1:1" });
+    assert_eq!(call(&pool, "POST", "/api/datasources", ADMIN, Some(prom)).await.0, 200);
+    source(&pool).await;
+    let filters = json!({ "name": "f", "type": "adhoc", "datasource": { "uid": "prom" } });
+    let panel = json!({ "id": 1, "type": "timeseries", "autoHeight": true, "gridPos": {},
+        "targets": [{ "datasource": { "uid": "test" } }] });
+    save(
+        &pool,
+        json!({ "uid": "f", "title": "Filtered", "templating": { "list": [filters] }, "panels": [panel] }),
+    )
+    .await;
+    let (_, _, html) = send(&pool, "user", "/d/f?var-f=job%3Dapi", None).await;
+    assert!(
+        html.contains("does not apply to this panel") && html.contains(" grows\""),
+        "{html}"
+    );
+}
+
+#[sqlx::test]
 async fn another_org_cannot_see_or_edit_a_dashboard(pool: PgPool) {
     save(&pool, json!({ "uid": "mine", "title": "Mine" })).await;
     let (_, org) = call(&pool, "POST", "/api/orgs", ADMIN, Some(json!({ "name": "Other" }))).await;
