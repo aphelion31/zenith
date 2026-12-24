@@ -366,11 +366,11 @@ struct Rows {
     rows: Vec<Vec<Cell>>,
 }
 
-struct Cell {
+pub(super) struct Cell {
     /// Unix seconds, for time cells.
     t: Option<i64>,
-    text: Option<String>,
-    level: &'static str,
+    pub(super) text: Option<String>,
+    pub(super) level: &'static str,
 }
 
 #[derive(Template)]
@@ -393,7 +393,7 @@ pub fn panels(board: &Value) -> Vec<&Value> {
         .collect()
 }
 
-fn unit(panel: &Value) -> String {
+pub(super) fn unit(panel: &Value) -> String {
     match panel["fieldConfig"]["defaults"]["unit"].as_str().unwrap_or_default() {
         "percent" => "%".into(),
         "bytes" | "decbytes" => "B".into(),
@@ -492,6 +492,16 @@ pub(super) fn series_of(frames: &[(String, Frame)], at: i64, needs_time: bool) -
 }
 
 fn rows(id: &str, frame: &Frame, options: &Options) -> askama::Result<String> {
+    Rows {
+        id: id.to_owned(),
+        names: frame.fields.iter().map(|f| f.name.clone()).collect(),
+        rows: cells(frame, options),
+    }
+    .render()
+}
+
+/// The rows of a table panel, as the page and the image write them.
+pub(super) fn cells(frame: &Frame, options: &Options) -> Vec<Vec<Cell>> {
     let length = frame
         .fields
         .iter()
@@ -533,6 +543,7 @@ fn rows(id: &str, frame: &Frame, options: &Options) -> askama::Result<String> {
             }
             if let (Values::Number(_), Ok(number)) = (values, text.parse()) {
                 level = options.level(number).0;
+                return options.number(number);
             }
             text
         });
@@ -542,14 +553,9 @@ fn rows(id: &str, frame: &Frame, options: &Options) -> askama::Result<String> {
             level: level.class(),
         }
     };
-    Rows {
-        id: id.to_owned(),
-        names: frame.fields.iter().map(|f| f.name.clone()).collect(),
-        rows: (0..length.min(MAX_ROWS))
-            .map(|i| frame.fields.iter().map(|f| cell(&f.values, i)).collect())
-            .collect(),
-    }
-    .render()
+    (0..length.min(MAX_ROWS))
+        .map(|i| frame.fields.iter().map(|f| cell(&f.values, i)).collect())
+        .collect()
 }
 
 /// Runs a panel's queries and draws it. Whatever cannot be shown is said on the panel.

@@ -19,10 +19,14 @@ use serde_json::Value;
 use sqlx::PgPool;
 use tokio::sync::Semaphore;
 
+use crate::frame::Frame;
+
 use super::{
-    chart::{Series, clock, number},
-    dashboards::{default_source, panels, queries, series_of, when},
-    variables,
+    chart::{Series, clock, number, reading},
+    dashboards::{cells, default_source, panels as all_panels, queries, series_of, unit, when},
+    layout,
+    options::Options,
+    panels, variables,
 };
 use crate::{
     AppState, access, dashboards::require_dashboard, data::query::run_queries, error::Error, session::Session,
@@ -48,6 +52,8 @@ struct Theme {
     text: &'static str,
     muted: &'static str,
     grid: &'static str,
+    /// Values that no threshold speaks about.
+    plain: &'static str,
 }
 
 const LIGHT: Theme = Theme {
@@ -55,27 +61,26 @@ const LIGHT: Theme = Theme {
     text: "#1f2430",
     muted: "#6b7280",
     grid: "#e5e7eb",
+    plain: "#2f9e8f",
 };
 const DARK: Theme = Theme {
     back: "#161a22",
     text: "#e6e8ee",
     muted: "#9aa1ae",
     grid: "#2c3240",
+    plain: "#4fc3b3",
 };
-
-#[derive(Clone, Copy, PartialEq)]
-enum Look {
-    Lines,
-    Bars,
-    Values,
-}
 
 /// One panel, ready to be laid out.
 struct Picture {
     title: String,
     unit: String,
-    look: Look,
+    kind: String,
+    json: Value,
+    options: Options,
     series: Vec<Series>,
+    frames: Vec<(String, Frame)>,
+    range: (i64, i64),
     /// Said instead of the data.
     error: Option<String>,
 }
@@ -103,6 +108,25 @@ fn text(out: &mut String, x: f64, y: f64, size: u32, color: &str, anchor: &str, 
     );
 }
 
+/// The colour of an urgency class. The words beside it say the same.
+fn color_of(level: &str, theme: &Theme) -> &'static str {
+    match level {
+        "level-ok" => "#2e9e5b",
+        "level-warn" => "#d98a1f",
+        "level-bad" => "#d64545",
+        _ => theme.plain,
+    }
+}
+
+fn rect(out: &mut String, x: f64, y: f64, w: f64, h: f64, color: &str, opacity: f64) {
+    let _ = write!(
+        out,
+        r#"<rect x="{x:.1}" y="{y:.1}" width="{:.1}" height="{:.1}" fill="{color}" fill-opacity="{opacity:.2}"/>"#,
+        w.max(0.0),
+        h.max(0.0)
+    );
+}
+
 /// The elements of one panel inside the box at (x, y).
 fn draw(out: &mut String, picture: &Picture, theme: &Theme, (x, y, w, h): (f64, f64, f64, f64)) {
     let _ = write!(
@@ -123,130 +147,364 @@ fn draw(out: &mut String, picture: &Picture, theme: &Theme, (x, y, w, h): (f64, 
         "start",
         &format!("{}{unit}", picture.title),
     );
+    let inside = (12.0, 34.0, (w - 24.0).max(1.0), (h - 42.0).max(1.0));
+    let said = if let Some(error) = &picture.error {
+        Some(error.as_str())
+    } else if !body(out, picture, theme, inside) {
+        Some("No data")
+    } else {
+        None
+    };
+    if let Some(said) = said {
+        text(out, w / 2.0, h / 2.0, 13, theme.muted, "middle", said);
+    }
+    out.push_str("</svg>");
+}
+
+/// Draws what the panel is about, false when there is nothing to draw.
+fn body(out: &mut String, picture: &Picture, theme: &Theme, area: (f64, f64, f64, f64)) -> bool {
+    let (x, y, w, h) = area;
+    let options = &picture.options;
+    let series = &picture.series;
+    let line = |i: usize| y + 14.0 + i as f64 * 16.0;
+    let fits = (h / 16.0) as usize;
+    match picture.kind.as_str() {
+        "text" => {
+            let raw = picture.json["options"]["content"]
+                .as_str()
+                .or(picture.json["content"].as_str())
+                .unwrap_or_default();
+            for (i, words) in raw.lines().take(fits).enumerate() {
+                text(out, x, line(i), 12, theme.text, "start", words);
+            }
+            !raw.is_empty()
+        }
+        "timeseries" | "barchart" => chart(out, picture, theme, area),
+        "stat" => {
+            let shown = series.len().min(6);
+            let each = h / shown.max(1) as f64;
+            for (i, one) in series.iter().take(shown).enumerate() {
+                let values: Vec<Option<f64>> = one.points.iter().map(|p| p.1.filter(|v| v.is_finite())).collect();
+                let (value, level, words) = reading(options, &values);
+                let size = (each * 0.5).clamp(12.0, 56.0) as u32;
+                let middle = y + each * (i as f64 + 0.5);
+                let value = value.unwrap_or_else(|| "No data".into());
+                let color = color_of(level.class(), theme);
+                text(
+                    out,
+                    x + w / 2.0,
+                    middle + f64::from(size) / 3.0,
+                    size,
+                    color,
+                    "middle",
+                    &value,
+                );
+                let note = [if series.len() > 1 { one.name.as_str() } else { "" }, &words].join(" ");
+                text(out, x, middle + 4.0, 11, theme.muted, "start", note.trim());
+            }
+            shown > 0
+        }
+        "gauge" | "bargauge" => {
+            let (bars, min, max) = panels::bars(series, options);
+            let each = (h / bars.len().max(1) as f64).min(56.0);
+            let percent = |text: &str| text.trim_end_matches('%').parse::<f64>().unwrap_or(0.0) / 100.0;
+            for (i, bar) in bars.iter().enumerate() {
+                let top = y + each * i as f64;
+                if top + each > y + h + 1.0 {
+                    break;
+                }
+                let item = &bar.item;
+                let color = color_of(item.level, theme);
+                text(out, x, top + 12.0, 11, theme.text, "start", item.name);
+                let words = format!("{} {}", item.text, item.words);
+                text(out, x + w, top + 12.0, 12, color, "end", words.trim());
+                let thick = (each - 22.0).clamp(4.0, 24.0);
+                rect(out, x, top + 16.0, w, thick, theme.grid, 1.0);
+                rect(out, x, top + 16.0, w * percent(&bar.fill), thick, color, 1.0);
+                for (left, width, level) in &bar.bands {
+                    let (left, width) = (percent(left), percent(width));
+                    rect(
+                        out,
+                        x + w * left,
+                        top + 17.0 + thick,
+                        w * width,
+                        3.0,
+                        color_of(level, theme),
+                        1.0,
+                    );
+                }
+            }
+            if !bars.is_empty() {
+                text(out, x, y + h, 10, theme.muted, "start", &min);
+                text(out, x + w, y + h, 10, theme.muted, "end", &max);
+            }
+            !bars.is_empty()
+        }
+        "piechart" => {
+            let slices = panels::slices(series, options, picture.json["options"]["pieType"] == "donut");
+            let radius = (h / 2.0).min(w / 4.0).max(1.0);
+            for (i, slice) in slices.iter().enumerate() {
+                let color = COLORS[i % COLORS.len()];
+                let _ = write!(
+                    out,
+                    r#"<path d="{}" transform="translate({:.1} {:.1}) scale({radius:.1})" fill="{color}"/>"#,
+                    slice.path,
+                    x + radius,
+                    y + radius
+                );
+                if i < fits {
+                    let left = x + radius * 2.0 + 14.0;
+                    rect(out, left, line(i) - 9.0, 10.0, 10.0, color, 1.0);
+                    let words = format!("{} {} ({})", slice.name, slice.text, slice.share);
+                    text(out, left + 16.0, line(i), 11, theme.text, "start", &words);
+                }
+            }
+            !slices.is_empty()
+        }
+        "histogram" => {
+            let bins = panels::histogram(series, picture.json["options"]["bucketSize"].as_f64());
+            let slot = w / bins.len().max(1) as f64;
+            let most = bins.iter().map(|b| b.count).max().unwrap_or(1).max(1) as f64;
+            let tall = (h - 18.0).max(1.0);
+            for (i, bin) in bins.iter().enumerate() {
+                let height = bin.count as f64 / most * (tall - 12.0).max(1.0);
+                let left = x + slot * i as f64;
+                rect(out, left, y + tall - height, slot * 0.92, height, COLORS[0], 1.0);
+                let middle = left + slot / 2.0;
+                text(
+                    out,
+                    middle,
+                    y + tall - height - 2.0,
+                    10,
+                    theme.text,
+                    "middle",
+                    &bin.count.to_string(),
+                );
+                if bins.len() <= 12 {
+                    text(out, middle, y + tall + 12.0, 10, theme.muted, "middle", &bin.from);
+                }
+            }
+            if let (true, Some(first), Some(last)) = (bins.len() > 12, bins.first(), bins.last()) {
+                text(out, x, y + h, 10, theme.muted, "start", &first.from);
+                text(out, x + w, y + h, 10, theme.muted, "end", &last.to);
+            }
+            !bins.is_empty()
+        }
+        "heatmap" => {
+            let heat = panels::heatmap(series);
+            let (left, columns) = (x + 90.0, heat.times.len().max(1) as f64);
+            let cell = (w - 90.0).max(1.0) / columns;
+            let each = ((h - 16.0) / heat.rows.len().max(1) as f64).clamp(2.0, 40.0);
+            for (i, (name, row)) in heat.rows.iter().enumerate() {
+                let top = y + each * i as f64;
+                text(out, left - 6.0, top + each / 2.0 + 4.0, 10, theme.text, "end", name);
+                for (n, (strength, value)) in row.iter().enumerate() {
+                    let from = left + cell * n as f64;
+                    let opacity = strength.map_or(0.0, |s| 0.15 + 0.2 * s as f64);
+                    rect(out, from, top, cell - 1.0, each - 1.0, COLORS[0], opacity);
+                    if cell > 36.0 && each > 14.0 {
+                        text(
+                            out,
+                            from + cell / 2.0,
+                            top + each / 2.0 + 4.0,
+                            10,
+                            theme.text,
+                            "middle",
+                            value,
+                        );
+                    }
+                }
+            }
+            if let (Some(first), Some(last)) = (heat.times.first(), heat.times.last()) {
+                text(out, left, y + h, 10, theme.muted, "start", &first.1);
+                text(out, x + w, y + h, 10, theme.muted, "end", &last.1);
+            }
+            !heat.times.is_empty()
+        }
+        "state-timeline" => {
+            let tracks = panels::timeline(&picture.frames, options, picture.range);
+            let (left, wide) = (x + 90.0, (w - 90.0).max(1.0));
+            let each = (h / tracks.len().max(1) as f64).clamp(2.0, 40.0);
+            let percent = |text: &str| text.trim_end_matches('%').parse::<f64>().unwrap_or(0.0) / 100.0;
+            for (i, track) in tracks.iter().enumerate() {
+                let top = y + each * i as f64;
+                text(
+                    out,
+                    left - 6.0,
+                    top + each / 2.0 + 4.0,
+                    10,
+                    theme.text,
+                    "end",
+                    &track.name,
+                );
+                for span in &track.spans {
+                    let (from, width) = (left + wide * percent(&span.x), wide * percent(&span.width));
+                    let color = match span.level {
+                        "" => COLORS[span.shade % COLORS.len()],
+                        level => color_of(level, theme),
+                    };
+                    rect(out, from, top + 1.0, width - 1.0, each - 3.0, color, 0.55);
+                    // The state in words, so that colour is not the only sign.
+                    if width > span.state.len() as f64 * 6.0 + 6.0 {
+                        text(
+                            out,
+                            from + 3.0,
+                            top + each / 2.0 + 4.0,
+                            10,
+                            theme.text,
+                            "start",
+                            &span.state,
+                        );
+                    }
+                }
+            }
+            !tracks.is_empty()
+        }
+        "logs" => {
+            let lines = panels::lines(&picture.frames);
+            for (i, entry) in lines.iter().take(fits).enumerate() {
+                let words = format!("{}  {}  {}", entry.at, entry.severity, entry.text);
+                let color = color_of(entry.level, theme);
+                let color = if entry.level.is_empty() { theme.text } else { color };
+                text(out, x, line(i), 11, color, "start", &words);
+            }
+            !lines.is_empty()
+        }
+        "table" => {
+            let Some((_, frame)) = picture.frames.first() else {
+                return false;
+            };
+            let rows = cells(frame, options);
+            let column = w / frame.fields.len().max(1) as f64;
+            // Text that would run into the next column is cut.
+            let cut = |words: &str| words.chars().take((column / 7.0).max(1.0) as usize).collect::<String>();
+            for (i, field) in frame.fields.iter().enumerate() {
+                text(
+                    out,
+                    x + column * i as f64,
+                    line(0),
+                    11,
+                    theme.muted,
+                    "start",
+                    &cut(&field.name),
+                );
+            }
+            for (n, row) in rows.iter().take(fits.saturating_sub(1)).enumerate() {
+                for (i, cell) in row.iter().enumerate() {
+                    let color = match cell.level {
+                        "" => theme.text,
+                        level => color_of(level, theme),
+                    };
+                    let words = cell.text.as_deref().unwrap_or("No data");
+                    text(out, x + column * i as f64, line(n + 1), 11, color, "start", &cut(words));
+                }
+            }
+            !rows.is_empty()
+        }
+        _ => false,
+    }
+}
+
+/// Lines or bars over time, with the bounds and threshold lines of the panel.
+fn chart(out: &mut String, picture: &Picture, theme: &Theme, (x, y, w, h): (f64, f64, f64, f64)) -> bool {
+    let options = &picture.options;
+    let bars = picture.kind == "barchart";
     let values: Vec<(i64, f64)> = picture
         .series
         .iter()
         .flat_map(|s| s.points.iter())
         .filter_map(|&(t, v)| v.filter(|v| v.is_finite()).map(|v| (t, v)))
         .collect();
-    if let Some(error) = &picture.error {
-        text(out, w / 2.0, h / 2.0, 13, theme.muted, "middle", error);
-    } else if values.is_empty() {
-        text(out, w / 2.0, h / 2.0, 13, theme.muted, "middle", "No data");
-    } else if picture.look == Look::Values {
-        let shown = picture.series.len().clamp(1, 6);
-        let each = (h - 34.0) / shown as f64;
-        for (i, series) in picture.series.iter().take(shown).enumerate() {
-            let last = series.points.iter().rev().find_map(|p| p.1);
-            let size = (each * 0.55).clamp(12.0, 56.0) as u32;
-            let middle = 34.0 + each * (i as f64 + 0.5);
-            let color = COLORS[i % COLORS.len()];
-            let value = last.map_or_else(|| "No data".into(), number);
-            text(
-                out,
-                w / 2.0,
-                middle + f64::from(size) / 3.0,
-                size,
-                color,
-                "middle",
-                &value,
-            );
-            if picture.series.len() > 1 {
-                text(out, 12.0, middle + 4.0, 11, theme.muted, "start", &series.name);
-            }
-        }
-    } else {
-        let (left, top, right) = (64.0, 36.0, 14.0);
-        let legend = picture.series.len().min(4) as f64 * 16.0;
-        let (width, height) = ((w - left - right).max(1.0), (h - top - 24.0 - legend).max(1.0));
-        let mut low = values.iter().map(|p| p.1).fold(f64::INFINITY, f64::min);
-        let mut high = values.iter().map(|p| p.1).fold(f64::NEG_INFINITY, f64::max);
-        if picture.look == Look::Bars {
-            (low, high) = (low.min(0.0), high.max(0.0));
-        }
-        if low == high {
-            (low, high) = (low - 1.0, high + 1.0);
-        }
-        let first = values.iter().map(|p| p.0).min().unwrap_or_default();
-        let last = values.iter().map(|p| p.0).max().unwrap_or_default();
-        let across = |t: i64| left + (t - first) as f64 / (last - first).max(1) as f64 * width;
-        let up = |v: f64| top + height - (v - low) / (high - low) * height;
-        for step in 0..=4 {
-            let v = low + (high - low) * f64::from(step) / 4.0;
-            let _ = write!(
-                out,
-                r#"<line x1="{left}" x2="{:.1}" y1="{:.1}" y2="{:.1}" stroke="{}"/>"#,
-                left + width,
-                up(v),
-                up(v),
-                theme.grid
-            );
-            text(out, left - 6.0, up(v) + 4.0, 11, theme.muted, "end", &number(v));
-        }
-        let dated = first.div_euclid(86_400) != last.div_euclid(86_400);
-        let at = top + height + 16.0;
-        text(out, left, at, 11, theme.muted, "start", &clock(first, dated));
-        text(
+    if values.is_empty() {
+        return false;
+    }
+    let left = x + 52.0;
+    let legend = picture.series.len().min(4) as f64 * 16.0;
+    let (width, height) = ((w - 52.0).max(1.0), (h - 24.0 - legend).max(1.0));
+    let mut low = values.iter().map(|p| p.1).fold(f64::INFINITY, f64::min);
+    let mut high = values.iter().map(|p| p.1).fold(f64::NEG_INFINITY, f64::max);
+    if bars {
+        (low, high) = (low.min(0.0), high.max(0.0));
+    }
+    (low, high) = (options.min.unwrap_or(low), options.max.unwrap_or(high));
+    if high <= low {
+        (low, high) = (low - 1.0, low + 1.0);
+    }
+    let first = values.iter().map(|p| p.0).min().unwrap_or_default();
+    let last = values.iter().map(|p| p.0).max().unwrap_or_default();
+    let across = |t: i64| left + (t - first) as f64 / (last - first).max(1) as f64 * width;
+    let up = |v: f64| y + height - (v.clamp(low, high) - low) / (high - low) * height;
+    let rule = |out: &mut String, v: f64, color: &str| {
+        let _ = write!(
             out,
+            r#"<line x1="{left:.1}" x2="{:.1}" y1="{:.1}" y2="{:.1}" stroke="{color}"/>"#,
             left + width,
-            at,
-            11,
-            theme.muted,
-            "end",
-            &format!("{} UTC", clock(last, dated)),
+            up(v),
+            up(v)
         );
-        let count = picture.series.len().max(1) as f64;
-        let slots = picture.series.iter().map(|s| s.points.len()).max().unwrap_or(1).max(1) as f64;
-        let bar = (width / slots / count * 0.8).clamp(1.0, 40.0);
-        for (i, series) in picture.series.iter().enumerate() {
-            let color = COLORS[i % COLORS.len()];
-            if picture.look == Look::Bars {
-                for &(t, v) in &series.points {
-                    let Some(v) = v.filter(|v| v.is_finite()) else {
-                        continue;
-                    };
-                    let from = across(t).min(left + width - bar * count) + bar * i as f64;
-                    let (a, b) = (up(v), up(0.0));
-                    let _ = write!(
-                        out,
-                        r#"<rect x="{from:.1}" y="{:.1}" width="{bar:.1}" height="{:.1}" fill="{color}"/>"#,
-                        a.min(b),
-                        (a - b).abs()
-                    );
-                }
-            } else {
-                let mut path = String::new();
-                let mut drawing = false;
-                for &(t, v) in &series.points {
-                    match v.filter(|v| v.is_finite()) {
-                        Some(v) => {
-                            let step = if drawing { 'L' } else { 'M' };
-                            let _ = write!(path, "{step}{:.1} {:.1}", across(t), up(v));
-                            // A lone point still shows.
-                            let _ = write!(path, "l0.1 0");
-                            drawing = true;
-                        }
-                        None => drawing = false,
-                    }
-                }
-                let _ = write!(
-                    out,
-                    r#"<path d="{path}" fill="none" stroke="{color}" stroke-width="1.8"/>"#
-                );
+    };
+    for step in 0..=4 {
+        let v = low + (high - low) * f64::from(step) / 4.0;
+        rule(out, v, theme.grid);
+        text(out, left - 6.0, up(v) + 4.0, 11, theme.muted, "end", &number(v));
+    }
+    if options.lines {
+        for step in &options.steps {
+            if let Some(bound) = options.bound(step).filter(|b| (low..=high).contains(b)) {
+                let color = color_of(step.level.class(), theme);
+                rule(out, bound, color);
+                text(out, left + width, up(bound) - 3.0, 10, color, "end", &number(bound));
             }
         }
-        for (i, series) in picture.series.iter().take(4).enumerate() {
-            let line = top + height + 34.0 + i as f64 * 16.0;
-            let color = COLORS[i % COLORS.len()];
+    }
+    let dated = first.div_euclid(86_400) != last.div_euclid(86_400);
+    let at = y + height + 16.0;
+    text(out, left, at, 11, theme.muted, "start", &clock(first, dated));
+    text(
+        out,
+        left + width,
+        at,
+        11,
+        theme.muted,
+        "end",
+        &format!("{} UTC", clock(last, dated)),
+    );
+    let count = picture.series.len().max(1) as f64;
+    let slots = picture.series.iter().map(|s| s.points.len()).max().unwrap_or(1).max(1) as f64;
+    let bar = (width / slots / count * 0.8).clamp(1.0, 40.0);
+    for (i, series) in picture.series.iter().enumerate() {
+        let color = COLORS[i % COLORS.len()];
+        let mut path = String::new();
+        let mut drawing = false;
+        for &(t, v) in &series.points {
+            let Some(v) = v.filter(|v| v.is_finite()) else {
+                drawing = false;
+                continue;
+            };
+            if bars {
+                let from = across(t).min(left + width - bar * count) + bar * i as f64;
+                let (a, b) = (up(v), up(0.0));
+                rect(out, from, a.min(b), bar, (a - b).abs(), color, 1.0);
+            } else {
+                let step = if drawing { 'L' } else { 'M' };
+                // The short stroke makes a lone point show.
+                let _ = write!(path, "{step}{:.1} {:.1}l0.1 0", across(t), up(v));
+                drawing = true;
+            }
+        }
+        if !bars {
             let _ = write!(
                 out,
-                r#"<rect x="{left}" y="{:.1}" width="12" height="4" fill="{color}"/>"#,
-                line - 6.0
+                r#"<path d="{path}" fill="none" stroke="{color}" stroke-width="1.8"/>"#
             );
+        }
+        if i < 4 {
+            let line = y + height + 34.0 + i as f64 * 16.0;
+            rect(out, left, line - 6.0, 12.0, 4.0, color, 1.0);
             text(out, left + 18.0, line, 11, theme.text, "start", &series.name);
         }
     }
-    out.push_str("</svg>");
+    true
 }
 
 fn png(svg: &str, scale: u32) -> Result<Vec<u8>, Error> {
@@ -311,22 +569,26 @@ impl Wanted {
 
 /// Runs a panel's queries with the permissions of the session.
 async fn picture(pool: &PgPool, me: &Session, panel: &Value, range: crate::data::query::Range) -> Picture {
-    let kind = panel["type"].as_str().unwrap_or("timeseries");
+    let kind = panel["type"].as_str().unwrap_or("timeseries").to_owned();
     let mut picture = Picture {
         title: panel["title"].as_str().unwrap_or_default().to_owned(),
-        unit: match panel["fieldConfig"]["defaults"]["unit"].as_str().unwrap_or_default() {
-            "percent" => "%".into(),
-            "none" | "short" => String::new(),
-            other => other.into(),
-        },
-        look: match kind {
-            "timeseries" | "graph" => Look::Lines,
-            "barchart" => Look::Bars,
-            _ => Look::Values,
-        },
+        unit: unit(panel),
+        options: Options::read(panel),
+        json: panel.clone(),
         series: Vec::new(),
+        frames: Vec::new(),
+        range: (range.from, range.to),
         error: None,
+        kind: if kind == "graph" { "timeseries".into() } else { kind },
     };
+    let queried = matches!(picture.kind.as_str(), "timeseries" | "barchart" | "stat" | "table")
+        || panels::KINDS.contains(&picture.kind.as_str());
+    if !queried {
+        if picture.kind != "text" {
+            picture.error = Some(format!("Zenith cannot draw {} panels yet.", picture.kind));
+        }
+        return picture;
+    }
     let frames = async {
         let default = default_source(pool, me.org_id).await?;
         let (queries, hidden) = queries(panel, default.as_deref(), range);
@@ -346,8 +608,10 @@ async fn picture(pool: &PgPool, me: &Session, panel: &Value, range: crate::data:
     };
     match frames.await {
         Ok(frames) => {
-            picture.series = series_of(&frames, range.to, picture.look != Look::Values);
+            let timed = matches!(picture.kind.as_str(), "timeseries" | "barchart");
+            picture.series = series_of(&frames, range.to, timed);
             picture.series.truncate(20);
+            picture.frames = frames;
         }
         Err(error) => picture.error = Some(error.to_string()),
     }
@@ -375,46 +639,55 @@ pub async fn render(
     let params: HashMap<String, String> = wanted.pairs.iter().cloned().collect();
     let range = when(&params, &board, chrono::Utc::now().timestamp_millis()).range;
     let vars = variables::resolve(pool, me, &board, &wanted.pairs, range).await?;
-    let found: Vec<&Value> = panels(&board)
-        .into_iter()
-        .filter(|panel| panel["type"] != "row")
-        .filter(|panel| panel_id.is_none_or(|id| panel["id"].as_u64() == Some(id)))
-        .take(MAX_PANELS)
-        .collect();
-    if panel_id.is_some() && found.is_empty() {
-        return Err(Error::new(StatusCode::NOT_FOUND, "No such panel"));
-    }
     let theme = if wanted.dark { &DARK } else { &LIGHT };
     let mut body = String::new();
     let width = f64::from(wanted.width);
     let mut height = f64::from(wanted.height);
-    if panel_id.is_some() {
-        let picture = picture(pool, me, &vars.apply(found[0]), range).await;
+    if let Some(id) = panel_id {
+        let panel = all_panels(&board)
+            .into_iter()
+            .find(|panel| panel["type"] != "row" && panel["id"].as_u64() == Some(id))
+            .ok_or(Error::new(StatusCode::NOT_FOUND, "No such panel"))?;
+        let picture = picture(pool, me, &vars.apply(panel), range).await;
         draw(&mut body, &picture, theme, (0.0, 0.0, width, height));
     } else {
-        // The grid of the dashboard, as tall as its panels need.
+        // As the page does: panels follow each other across 24 columns, repeats and rows included.
         let cell = width / 24.0;
-        let row = f64::from(ROW);
-        let mut bottom: f64 = 100.0;
-        for panel in found {
-            let at = |key: &str, default: u64| panel["gridPos"][key].as_u64().unwrap_or(default).min(500) as f64;
-            let place = (
-                at("x", 0) * cell,
-                at("y", 0) * row,
-                at("w", 12) * cell,
-                at("h", 8) * row,
-            );
-            if (place.1 + place.3) * width > MAX_PIXELS as f64 / f64::from(wanted.scale.pow(2)) {
+        let (mut column, mut top, mut line) = (0u64, 0.0f64, 0.0f64);
+        for placed in layout::arrange(&board, &vars, &params, MAX_PANELS) {
+            let heading = placed.row.is_some();
+            let wide = if heading {
+                24
+            } else {
+                placed.panel["gridPos"]["w"].as_u64().unwrap_or(12).clamp(1, 24)
+            };
+            let tall = if heading {
+                1
+            } else {
+                placed.panel["gridPos"]["h"].as_u64().unwrap_or(8).clamp(1, 100)
+            };
+            let tall = (tall * u64::from(ROW)) as f64;
+            if column + wide > 24 {
+                (column, top, line) = (0, top + line, 0.0);
+            }
+            if (top + tall) * width > MAX_PIXELS as f64 / f64::from(wanted.scale.pow(2)) {
                 return Err(Error::new(
                     StatusCode::BAD_REQUEST,
                     "This dashboard is too large for one image",
                 ));
             }
-            bottom = bottom.max(place.1 + place.3);
-            let picture = picture(pool, me, &vars.apply(panel), range).await;
-            draw(&mut body, &picture, theme, place);
+            let x = column as f64 * cell;
+            if heading {
+                let title = placed.panel["title"].as_str().unwrap_or_default();
+                text(&mut body, x + 12.0, top + 24.0, 16, theme.text, "start", title);
+            } else {
+                let picture = picture(pool, me, &placed.panel, range).await;
+                draw(&mut body, &picture, theme, (x, top, wide as f64 * cell, tall));
+            }
+            column += wide;
+            line = line.max(tall);
         }
-        height = bottom;
+        height = (top + line).max(100.0);
     }
     let svg = format!(
         r#"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><rect width="100%" height="100%" fill="{}"/>{body}</svg>"#,
@@ -472,6 +745,7 @@ mod tests {
     use super::*;
     use crate::{
         access::testing::{root, viewer},
+        frame::{Field, Values},
         sso,
     };
 
@@ -526,11 +800,84 @@ mod tests {
         ] {
             assert_eq!(fetch(&pool, "superadmin", path).await.0, expected, "{path}");
         }
+        // Repeated panels and collapsed rows are laid out as on the page.
+        let repeated = json!({ "dashboard": { "uid": "d2", "title": "Hosts",
+            "templating": { "list": [{ "name": "host", "type": "custom", "query": "a,b,c,d,e", "multi": true,
+                "includeAll": true, "current": { "value": ["$__all"] } }] },
+            "panels": [
+                { "id": 1, "type": "text", "title": "$host", "repeat": "host", "maxPerRow": 4,
+                    "gridPos": { "x": 0, "y": 0, "w": 6, "h": 4 } },
+                { "id": 2, "type": "row", "title": "More", "collapsed": true, "gridPos": { "x": 0, "y": 4, "w": 24, "h": 1 },
+                    "panels": [panel(3, "stat", 0)] },
+            ] } });
+        root(&pool, "POST", "/api/dashboards/db", repeated).await;
+        // Five copies take two lines of 4 units, then the closed row takes one.
+        let (_, image) = fetch(&pool, "superadmin", "/render/d/d2/x?width=960").await;
+        assert_eq!(size(&image), (960, 9 * ROW));
+        let (_, image) = fetch(&pool, "superadmin", "/render/d/d2/x?width=960&row-1-0=open").await;
+        assert_eq!(size(&image), (960, 17 * ROW));
+        // A panel inside a closed row renders on its own.
+        assert_eq!(fetch(&pool, "superadmin", "/render/d-solo/d2/x?panelId=3").await.0, 200);
         // A viewer of the org sees it, someone of another org does not.
         viewer(&pool).await;
         assert_eq!(fetch(&pool, "user", solo).await.0, 200);
         crate::access::testing::other_org(&pool).await;
         assert_eq!(fetch(&pool, "superadmin", solo).await.0, 404);
+    }
+
+    #[test]
+    fn every_panel_kind_says_what_the_page_says() {
+        let frame = |values: Vec<Option<f64>>, words: &str| Frame {
+            name: "api".into(),
+            fields: vec![
+                Field::new(
+                    "time",
+                    Values::Time((0..values.len()).map(|i| Some(i as i64 * 60_000)).collect()),
+                ),
+                Field::new("line", Values::Text(vec![Some(words.to_owned()); values.len()])),
+                Field::new("value", Values::Number(values)),
+            ],
+            notice: None,
+            ref_id: "A".into(),
+        };
+        let drawn = |kind: &str| {
+            let json = json!({ "type": kind, "options": { "content": "Read me" }, "fieldConfig": { "defaults": {
+                "decimals": 1, "thresholds": { "steps": [{ "color": "green", "value": null },
+                    { "color": "red", "value": 80 }] } } } });
+            let frames = vec![("A".to_owned(), frame(vec![Some(10.0), Some(90.0)], "error: disk"))];
+            let picture = Picture {
+                title: "T".into(),
+                unit: "ms".into(),
+                kind: kind.into(),
+                options: Options::read(&json),
+                json,
+                series: series_of(&frames, 60_000, false),
+                frames,
+                range: (0, 120_000),
+                error: None,
+            };
+            let mut out = String::new();
+            draw(&mut out, &picture, &LIGHT, (0.0, 0.0, 600.0, 300.0));
+            assert!(!out.contains("No data") && !out.contains("NaN"), "{kind}: {out}");
+            out
+        };
+        for (kind, said) in [
+            ("stat", "90.0"),
+            ("gauge", "at or above 80"),
+            ("bargauge", "90.0"),
+            ("piechart", "100.0%"),
+            ("histogram", "<rect"),
+            ("heatmap", "#2f9e8f"),
+            ("state-timeline", "api"),
+            ("logs", "error: disk"),
+            ("table", "90.0"),
+            ("text", "Read me"),
+            ("timeseries", "<path"),
+            ("barchart", "<rect"),
+        ] {
+            let out = drawn(kind);
+            assert!(out.contains(said), "{kind} missing {said}: {out}");
+        }
     }
 
     #[test]
