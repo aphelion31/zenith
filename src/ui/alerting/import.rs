@@ -14,7 +14,7 @@ use sqlx::PgPool;
 
 use super::{Base, Shell, open, page, problem};
 use crate::{
-    alerting::convert,
+    alerting::convert::{self, alertmanager},
     error::Error,
     session::Session,
     ui::dashboards::{Source, sources},
@@ -33,6 +33,10 @@ struct Import {
     folder: String,
     file: String,
     paused: bool,
+    /// The Alertmanager form.
+    config: String,
+    label: String,
+    value: String,
     error: String,
 }
 
@@ -74,6 +78,9 @@ async fn render(
             folder: field("folder"),
             file: field("file"),
             paused,
+            config: field("config"),
+            label: field("label"),
+            value: field("value"),
             error: error.map(|error| error.to_string()).unwrap_or_default(),
         },
     )
@@ -129,5 +136,23 @@ pub(super) async fn import(
     match done {
         Ok(_) => Redirect::to(&base.url("/alerting")).into_response(),
         Err(error) => render(base, pool, Ok(me), &form, paused, Some(error)).await,
+    }
+}
+
+pub(super) async fn alertmanager(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+    Form(form): Form<HashMap<String, String>>,
+) -> Response {
+    let me = match me {
+        Ok(me) => me,
+        Err(error) => return problem(base, error.status()),
+    };
+    let field = |name: &str| form.get(name).map(|v| v.trim()).unwrap_or_default();
+    let config = form.get("config").map(String::as_str).unwrap_or_default();
+    match alertmanager::import(me.clone(), pool.clone(), config, field("label"), field("value")).await {
+        Ok(()) => Redirect::to(&base.url("/alerting/policies")).into_response(),
+        Err(error) => render(base, pool, Ok(me), &form, true, Some(error)).await,
     }
 }

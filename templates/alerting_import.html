@@ -5,6 +5,7 @@
 <h1>Import rules</h1>
 <p>Paste a Prometheus or Mimir rule file, its groups become rules in the folder you name. Or read the rules the data source evaluates itself, where each of its rule files becomes a folder. Folders are created when they do not exist, and nothing is imported when one rule cannot be.</p>
 {% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+<h2>Prometheus rules</h2>
 {% if readable.is_empty() %}
 <div class="nodata"><p>The rules need a Prometheus or Loki data source to read from. Ask an admin to add one.</p></div>
 {% else %}
@@ -29,4 +30,15 @@
   </div>
 </form>
 {% endif %}
+<h2>Alertmanager configuration</h2>
+<p>Receivers become contact points, time intervals become mute timings, and the route tree is put under your root policy. It takes only the alerts that carry the label below. Nothing existing is replaced, and nothing is imported when one part cannot be.</p>
+<form class="stack" method="post" action="{{ shell.base.url("/alerting/import/alertmanager") }}">
+  <label for="label">Label that picks the imported policy</label>
+  <input class="input" id="label" name="label" value="{{ label }}" placeholder="source" required>
+  <label for="value">Its value</label>
+  <input class="input" id="value" name="value" value="{{ value }}" placeholder="alertmanager" required>
+  <label for="config">Configuration, YAML</label>
+  <textarea class="textarea mono" id="config" name="config" rows="16" spellcheck="false" autocomplete="off" required>{{ config }}</textarea>
+  <div class="actions"><button class="btn" type="submit">Import the configuration</button></div>
+</form>
 {% endblock %}

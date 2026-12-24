@@ -725,3 +725,60 @@ async fn rules_of_a_data_source_are_imported_into_a_folder_per_file(pool: PgPool
     let folders = call(&pool, "GET", "/api/folders", ADMIN, None).await.1;
     assert_eq!(folders[0]["title"], "hosts");
 }
+
+#[sqlx::test]
+async fn an_alertmanager_configuration_is_added_next_to_what_exists(pool: PgPool) {
+    let post = async |config: &str| {
+        let encoded: String = config.bytes().map(|b| format!("%{b:02X}")).collect();
+        let form = format!("label=source&value=am&config={encoded}");
+        send(&pool, "superadmin", "/alerting/import/alertmanager", Some(&form)).await
+    };
+    let good = "
+route:
+  receiver: hook
+  routes:
+    - receiver: hook
+      matchers: ['severity=\"critical\"']
+      mute_time_intervals: [weekend]
+receivers:
+  - name: hook
+    webhook_configs: [{ url: 'http://h/x', http_config: { basic_auth: { username: u, password: s3cret } } }]
+time_intervals:
+  - name: weekend
+    time_intervals: [{ weekdays: [saturday, sunday] }]
+";
+    let points = "/api/v1/provisioning/contact-points";
+    for bad in [
+        "route: { receiver: a }\ninhibit_rules: [{}]",
+        "receivers: [{ name: a, webhook_configs: [{ url: 'http://h', secret_thing: 1 }] }]",
+        // The policy names a receiver that is not there, after the contact point was made.
+        "route: { receiver: nobody }\nreceivers: [{ name: a, webhook_configs: [{ url: 'http://h' }] }]",
+    ] {
+        let (status, _, html) = post(bad).await;
+        assert_eq!(status, 400, "{bad}: {html}");
+        assert_eq!(call(&pool, "GET", points, ADMIN, None).await.1, json!([]), "{bad}");
+    }
+    assert_eq!(
+        send(
+            &pool,
+            "user",
+            "/alerting/import/alertmanager",
+            Some("label=a&value=b&config=x")
+        )
+        .await
+        .0,
+        403
+    );
+
+    let (status, location, html) = post(good).await;
+    assert_eq!((status, location.as_str()), (303, "/alerting/policies"), "{html}");
+    let saved = call(&pool, "GET", points, ADMIN, None).await.1;
+    assert_eq!(saved[0]["settings"]["password"], "[REDACTED]");
+    let tree = call(&pool, "GET", "/api/v1/provisioning/policies", ADMIN, None).await.1;
+    assert_eq!(tree["routes"][0]["object_matchers"], json!([["source", "=", "am"]]));
+    assert_eq!(
+        tree["routes"][0]["routes"][0]["object_matchers"],
+        json!([["severity", "=", "critical"]])
+    );
+    assert_eq!(post(good).await.0, 409, "the names are taken");
+}
