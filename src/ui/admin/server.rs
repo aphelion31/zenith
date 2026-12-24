@@ -436,20 +436,28 @@ async fn stats(Extension(base): Extension<Base>, State(pool): State<PgPool>, me:
     page(StatusCode::OK, &shown)
 }
 
-/// What helps someone find a fault: version, counts and settings. The settings hold no secrets.
+/// The support bundle, for superadmins unless `support_bundles.server_admin_only` is off.
 async fn support_bundle(Extension(base): Extension<Base>, State(pool): State<PgPool>, me: Me) -> Response {
-    let (_, me) = superadmin!(base, pool, me);
-    let Json(stats) = loaded!(base, orgs::stats(me.clone(), State(pool.clone())).await);
-    let Json(settings) = loaded!(base, platform::settings(me, State(pool)).await);
-    let bundle = json!({ "version": env!("CARGO_PKG_VERSION"), "statistics": stats, "settings": settings });
+    if platform::stored(&pool, "support_bundles.enabled").await.as_deref() == Some("false") {
+        return problem(base, StatusCode::NOT_FOUND);
+    }
+    let open = platform::stored(&pool, "support_bundles.server_admin_only")
+        .await
+        .as_deref()
+        == Some("false");
+    let mut me = match me {
+        Ok(me) if open && me.org_role == "Admin" => me,
+        me => superadmin!(base, pool, me).1,
+    };
+    // The statistics are the server's, which whoever may have the bundle may read in it.
+    me.is_admin = true;
+    let Json(stats) = loaded!(base, orgs::stats(me, State(pool.clone())).await);
+    let (name, bytes) = loaded!(base, platform::support_bundle(&pool, json!(stats)).await);
     let headers = [
-        (header::CONTENT_TYPE, "application/json"),
-        (
-            header::CONTENT_DISPOSITION,
-            "attachment; filename=\"zenith-support.json\"",
-        ),
+        (header::CONTENT_TYPE, "application/octet-stream".to_owned()),
+        (header::CONTENT_DISPOSITION, format!("attachment; filename=\"{name}\"")),
     ];
-    (headers, format!("{bundle:#}")).into_response()
+    (headers, bytes).into_response()
 }
 
 async fn settings(Extension(base): Extension<Base>, State(pool): State<PgPool>, me: Me) -> Response {
