@@ -35,6 +35,24 @@
   <label for="query{{ loop.index0 }}">{% if loop.last %}Another query{% else %}Query {{ loop.index }}{% endif %}</label>
   <textarea class="textarea mono" id="query{{ loop.index0 }}" name="query{{ loop.index0 }}" rows="3" aria-describedby="query-help" spellcheck="false">{{ q }}</textarea>
   {% endfor %}
+  <h2>Transformations</h2>
+  <p class="muted" id="transform-help">They change the query results in this order, before the panel draws them. Options are a JSON object and may be left empty.</p>
+  {% for step in steps %}
+  <fieldset class="stack">
+    <legend>{% if loop.last %}Another transformation{% else %}Transformation {{ loop.index }}{% endif %}</legend>
+    <label for="transform{{ loop.index0 }}">Action</label>
+    <select class="select" id="transform{{ loop.index0 }}" name="transform{{ loop.index0 }}">
+      <option value="">None</option>
+      {% for (value, label) in transforms %}<option value="{{ value }}"{% if *value == step.id %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      {% if step.unnamed() %}<option value="{{ step.id }}" selected>{{ step.id }} (kept as it is)</option>{% endif %}
+    </select>
+    <label for="transform_options{{ loop.index0 }}">Options</label>
+    <textarea class="textarea mono" id="transform_options{{ loop.index0 }}" name="transform_options{{ loop.index0 }}" rows="2" aria-describedby="transform-help" spellcheck="false">{{ step.options }}</textarea>
+    <label for="transform_order{{ loop.index0 }}">Position</label>
+    <input class="input" id="transform_order{{ loop.index0 }}" name="transform_order{{ loop.index0 }}" type="number" min="1" value="{{ loop.index }}">
+    <label><input type="checkbox" name="transform_off{{ loop.index0 }}" value="on"{% if step.off %} checked{% endif %}> Switched off</label>
+  </fieldset>
+  {% endfor %}
   <label for="content">Text, for text panels</label>
   <textarea class="textarea" id="content" name="content" rows="3">{{ content }}</textarea>
   {{ options|safe }}

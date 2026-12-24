@@ -29,7 +29,11 @@ use super::{
     panels, variables,
 };
 use crate::{
-    AppState, access, dashboards::require_dashboard, data::query::run_queries, error::Error, session::Session,
+    AppState, access,
+    dashboards::require_dashboard,
+    data::query::{finish_panel, run_queries},
+    error::Error,
+    session::Session,
 };
 
 const MAX_SIDE: u32 = 2000;
@@ -593,12 +597,11 @@ async fn picture(pool: &PgPool, me: &Session, panel: &Value, range: crate::data:
         let default = default_source(pool, me.org_id).await?;
         let (queries, hidden) = queries(panel, default.as_deref(), range);
         access::require_sources(pool, me.org_id, me.account_id, &me.org_role, &queries).await?;
-        let results = run_queries(pool, me.org_id, queries, range).await?;
+        let mut results = run_queries(pool, me.org_id, queries, range).await?;
+        finish_panel(&mut results, &hidden, panel)
+            .map_err(|_| Error::new(StatusCode::BAD_REQUEST, "A transformation of this panel failed"))?;
         let mut frames = Vec::new();
         for (ref_id, outcome) in results {
-            if hidden.contains(&ref_id) {
-                continue;
-            }
             match outcome {
                 Ok(found) => frames.extend(found.into_iter().map(|frame| (ref_id.clone(), frame))),
                 Err(_) => return Err(Error::new(StatusCode::BAD_REQUEST, "A query of this panel failed")),
