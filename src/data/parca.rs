@@ -80,10 +80,10 @@ fn flame(answer: &[u8]) -> Frame {
     let locations = fields(graph, 6);
     let functions = fields(graph, 8);
     // Indices into the tables start at 1, 0 means none.
-    let at = |table: &[&[u8]], index: u64| {
+    fn at<'a>(table: &[&'a [u8]], index: u64) -> Option<&'a [u8]> {
         let index = usize::try_from(index).ok().and_then(|i| i.checked_sub(1));
         index.and_then(|i| table.get(i).copied())
-    };
+    }
     let name = |meta: &[u8]| {
         let location = at(&locations, int(meta, 5))?;
         let lines = fields(location, 6);
