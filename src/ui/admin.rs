@@ -190,14 +190,14 @@ async fn change_member(me: Session, pool: PgPool, form: &HashMap<String, String>
     match field(form, "action") {
         "add" => {
             let new = input(json!({ "loginOrEmail": field(form, "email"), "role": field(form, "role") }))?;
-            members::add(me, pool, Json(new)).await?;
+            let _ = members::add(me, pool, Json(new)).await?;
         }
         "remove" => {
-            members::remove(me, pool, Path(number(form, "id")?)).await?;
+            let _ = members::remove(me, pool, Path(number(form, "id")?)).await?;
         }
         _ => {
             let new = input(json!({ "role": field(form, "role") }))?;
-            members::change(me, pool, Path(number(form, "id")?), Json(new)).await?;
+            let _ = members::change(me, pool, Path(number(form, "id")?), Json(new)).await?;
         }
     }
     Ok(())
@@ -340,22 +340,22 @@ async fn edit_team(me: Session, pool: PgPool, id: i64, form: &HashMap<String, St
     match field(form, "action") {
         "add" => {
             let new = input(json!({ "userId": number(form, "user")? }))?;
-            teams::add_member(me, pool, Path(id), Json(new)).await?;
+            let _ = teams::add_member(me, pool, Path(id), Json(new)).await?;
         }
         "remove" => {
-            teams::remove_member(me, pool, Path((id, number(form, "user")?))).await?;
+            let _ = teams::remove_member(me, pool, Path((id, number(form, "user")?))).await?;
         }
         "permission" => {
             let new = input(json!({ "permission": number(form, "permission")? }))?;
-            teams::set_member(me, pool, Path((id, number(form, "user")?)), Json(new)).await?;
+            let _ = teams::set_member(me, pool, Path((id, number(form, "user")?)), Json(new)).await?;
         }
         "delete" => {
             confirmed(form)?;
-            teams::remove(me, pool, Path(id)).await?;
+            let _ = teams::remove(me, pool, Path(id)).await?;
         }
         _ => {
             let new = input(json!({ "name": field(form, "name"), "email": field(form, "email") }))?;
-            teams::update(me, pool, Path(id), Json(new)).await?;
+            let _ = teams::update(me, pool, Path(id), Json(new)).await?;
         }
     }
     Ok(())
@@ -521,17 +521,17 @@ async fn edit_account(me: Session, pool: PgPool, id: i64, form: &HashMap<String,
             return Ok(made["key"].as_str().unwrap_or_default().to_owned());
         }
         "revoke" => {
-            tokens::revoke(me, pool, Path((id, number(form, "token")?))).await?;
+            let _ = tokens::revoke(me, pool, Path((id, number(form, "token")?))).await?;
         }
         "delete" => {
             confirmed(form)?;
-            tokens::remove(me, pool, Path(id)).await?;
+            let _ = tokens::remove(me, pool, Path(id)).await?;
         }
         _ => {
             let disabled = form.contains_key("disabled");
             let new =
                 input(json!({ "name": field(form, "name"), "role": field(form, "role"), "isDisabled": disabled }))?;
-            tokens::update(me, pool, Path(id), Json(new)).await?;
+            let _ = tokens::update(me, pool, Path(id), Json(new)).await?;
         }
     }
     Ok(String::new())
@@ -650,7 +650,7 @@ async fn edit_org(me: Session, pool: PgPool, form: &HashMap<String, String>) -> 
             let parts = ["address1", "address2", "city", "state", "zipCode", "country"];
             let new: serde_json::Map<String, Value> =
                 parts.iter().map(|p| ((*p).to_owned(), json!(field(form, p)))).collect();
-            orgs::address_current(me, pool, Json(input(Value::Object(new))?)).await?;
+            let _ = orgs::address_current(me, pool, Json(input(Value::Object(new))?)).await?;
         }
         "preferences" => {
             let new = input(json!({
@@ -659,11 +659,11 @@ async fn edit_org(me: Session, pool: PgPool, form: &HashMap<String, String>) -> 
                 "weekStart": field(form, "weekStart"),
                 "homeDashboardUID": field(form, "home"),
             }))?;
-            preferences::patch_org(me, pool, Json(new)).await?;
+            let _ = preferences::patch_org(me, pool, Json(new)).await?;
         }
         _ => {
             let new = input(json!({ "name": field(form, "name") }))?;
-            orgs::rename_current(me, pool, Json(new)).await?;
+            let _ = orgs::rename_current(me, pool, Json(new)).await?;
         }
     }
     Ok(())
