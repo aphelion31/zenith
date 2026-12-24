@@ -713,7 +713,7 @@ struct Shared {
 async fn shared_page(base: Base, shell: Shell, me: Session, pool: PgPool, refused: Option<Error>) -> Response {
     let can_edit = me.require_editor().is_ok();
     let found = async {
-        let Json(mut found) = public::list(me.clone(), State(pool.clone())).await?;
+        let Json(mut found) = public::list(me.clone(), State(pool.clone()), Query(Default::default())).await?;
         let links: Vec<Link> = output(found["publicDashboards"].take())?;
         let mut boards = if can_edit {
             dashboards(&me, &pool, None).await?
