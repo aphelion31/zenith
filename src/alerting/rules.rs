@@ -341,13 +341,11 @@ async fn read(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) 
     Ok(Json(from_row(me.org_id, row.ok_or(NOT_FOUND)?)))
 }
 
-async fn require_sources(pool: &PgPool, me: &Session, rule: &Rule) -> Result<(), Error> {
-    let queries: Vec<_> = rule
-        .data
-        .iter()
-        .map(|query| serde_json::json!({ "datasource": query.datasource_uid }))
-        .collect();
-    access::require_sources(pool, me.org_id, me.account_id, &me.org_role, &queries).await
+pub async fn require_sources(pool: &PgPool, me: &Session, rule: &Rule) -> Result<(), Error> {
+    let read = rule.data.iter().map(|query| &query.datasource_uid);
+    let written = rule.record.iter().map(|record| &record.target_datasource_uid);
+    let sources: Vec<Value> = read.chain(written).map(|uid| json!({ "datasource": uid })).collect();
+    access::require_sources(pool, me.org_id, me.account_id, &me.org_role, &sources).await
 }
 
 async fn create(

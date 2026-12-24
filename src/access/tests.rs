@@ -697,6 +697,46 @@ async fn a_data_source_with_its_own_list_is_closed_to_everyone_else(pool: PgPool
 }
 
 #[sqlx::test]
+async fn alert_rules_cannot_read_or_write_a_closed_data_source(pool: PgPool) {
+    viewer(&pool).await;
+    source(&pool, "open").await;
+    source(&pool, "closed").await;
+    let only_admins = json!({ "permissions": [
+        { "builtInRole": "Viewer", "permission": "" }, { "builtInRole": "Editor", "permission": "" }
+    ] });
+    root(&pool, "POST", "/api/access-control/datasources/closed", only_admins).await;
+    root(
+        &pool,
+        "POST",
+        "/api/folders",
+        json!({ "uid": "infra", "title": "Infra" }),
+    )
+    .await;
+    let edit = json!({ "items": [{ "role": "Viewer", "permission": 2 }] });
+    root(&pool, "POST", "/api/folders/infra/permissions", edit).await;
+
+    let rule = |uid: &str, from: &str, to: Option<&str>| {
+        json!({
+            "uid": uid, "folderUID": "infra", "ruleGroup": "g", "title": uid, "condition": "A",
+            "data": [{ "refId": "A", "datasourceUid": from }],
+            "record": to.map(|to| json!({ "metric": "m", "from": "A", "target_datasource_uid": to })),
+        })
+    };
+    let one = "/api/v1/provisioning/alert-rules";
+    let group = "/api/v1/provisioning/folder/infra/rule-groups/g";
+    for (from, to, codes) in [
+        ("open", None, (201, 200)),
+        ("closed", None, (403, 403)),
+        ("open", Some("closed"), (403, 403)),
+    ] {
+        let alone = status(&pool, "POST", one, USER, rule("a", from, to)).await;
+        let body = json!({ "interval": 60, "rules": [rule("b", from, to)] });
+        let grouped = status(&pool, "PUT", group, USER, body).await;
+        assert_eq!((alone, grouped), codes, "{from} {to:?}");
+    }
+}
+
+#[sqlx::test]
 async fn permissions_of_another_org_are_not_found_and_bad_entries_are_refused(pool: PgPool) {
     let id = viewer(&pool).await;
     source(&pool, "mine").await;
