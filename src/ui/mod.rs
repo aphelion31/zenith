@@ -5,6 +5,7 @@
 
 pub mod chart;
 mod dashboards;
+pub use dashboards::{default_source, panels, queries as panel_queries};
 
 use std::{
     hash::{DefaultHasher, Hash as _, Hasher as _},

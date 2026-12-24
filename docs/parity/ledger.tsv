@@ -28,7 +28,7 @@ api	DELETE /query-history/star/{query_history_uid}	done
 api	DELETE /query-history/{query_history_uid}	done
 api	DELETE /recording-rules/writer	todo
 api	DELETE /recording-rules/{recordingRuleID}	todo
-api	DELETE /reports/{id}	todo
+api	DELETE /reports/{id}	done
 api	DELETE /serviceaccounts/{serviceAccountId}	done
 api	DELETE /serviceaccounts/{serviceAccountId}/tokens/{tokenId}	done
 api	DELETE /snapshots/{key}	done
@@ -133,13 +133,13 @@ api	GET /public/dashboards/{accessToken}/annotations	done
 api	GET /query-history	done
 api	GET /recording-rules	todo
 api	GET /recording-rules/writer	todo
-api	GET /reports	todo
-api	GET /reports/dashboards/{uid}	todo
-api	GET /reports/images/:image	todo
-api	GET /reports/render/csvs	todo
-api	GET /reports/render/pdfs	todo
-api	GET /reports/settings	todo
-api	GET /reports/{id}	todo
+api	GET /reports	done
+api	GET /reports/dashboards/{uid}	done
+api	GET /reports/images/:image	n/a	Zenith reports are text and tables without uploaded branding images
+api	GET /reports/render/csvs	done
+api	GET /reports/render/pdfs	done
+api	GET /reports/settings	done
+api	GET /reports/{id}	done
 api	GET /saml/metadata	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 api	GET /saml/slo	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 api	GET /search	done
@@ -266,7 +266,7 @@ api	POST /recording-rules/test	todo
 api	POST /recording-rules/writer	todo
 api	POST /reports	todo
 api	POST /reports/email	todo
-api	POST /reports/settings	todo
+api	POST /reports/settings	done
 api	POST /reports/test-email	todo
 api	POST /saml/acs	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 api	POST /saml/slo	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
