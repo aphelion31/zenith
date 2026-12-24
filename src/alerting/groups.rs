@@ -232,7 +232,7 @@ mod tests {
     async fn a_refused_group_changes_nothing(pool: PgPool) {
         assert_eq!(
             put(&pool, 60, json!([rule("a", "Alpha")])).await.0,
-            400,
+            404,
             "no folder yet"
         );
         folder(&pool).await;
