@@ -26,6 +26,7 @@ fn app(state: AppState) -> Router {
         .merge(access::router())
         .merge(orgs::router())
         .merge(dashboards::router())
+        .merge(ui::router())
         .with_state(state)
 }
 

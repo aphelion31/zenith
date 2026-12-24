@@ -1,6 +1,11 @@
 //! Charts as server-rendered SVG: line, bar, stat and table from one series type.
 //! Dependencies: askama (templates/chart.html). Main: `Chart::render`. Side effects: None.
 
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fmt::Write as _,
+};
+
 use askama::Template;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -26,10 +31,360 @@ pub struct Chart {
     pub series: Vec<Series>,
 }
 
+const TICK_GAPS: f64 = 4.0;
+/// Past this many points a marker on every point hides the line.
+const MAX_MARKED: usize = 40;
+/// Larger magnitudes are treated as missing, so axis arithmetic cannot overflow.
+const LIMIT: f64 = 1e300;
+/// Series styles repeat after this many, the legend and table still name each one.
+const STYLES: usize = 4;
+
+#[derive(Template)]
+#[template(path = "chart.html")]
+struct View<'a> {
+    id: String,
+    title: &'a str,
+    unit: &'a str,
+    stat: bool,
+    plot: Option<Plot>,
+    stats: Vec<Stat<'a>>,
+    table: Option<Table<'a>>,
+    folded: bool,
+    summary: String,
+}
+
+#[derive(Default)]
+struct Plot {
+    bar: bool,
+    y: Vec<Tick>,
+    x: Vec<Tick>,
+    lines: Vec<(usize, String)>,
+    marks: Vec<Mark>,
+    bars: Vec<Bar>,
+    /// Left edge and width in percent of the plot.
+    gaps: Vec<(String, String)>,
+}
+
+struct Tick {
+    at: String,
+    label: String,
+    anchor: &'static str,
+}
+
+struct Mark {
+    style: usize,
+    x: String,
+    y: String,
+}
+
+struct Bar {
+    style: usize,
+    x: String,
+    y: String,
+    width: String,
+    height: String,
+}
+
+struct Stat<'a> {
+    name: &'a str,
+    value: Option<String>,
+    at: String,
+}
+
+struct Table<'a> {
+    names: Vec<(usize, &'a str)>,
+    rows: Vec<(String, Vec<Option<String>>)>,
+}
+
 impl Chart {
+    /// HTML for the chart, safe to insert with `|safe`: every text in it is escaped.
     pub fn render(&self) -> askama::Result<String> {
-        Ok(String::new())
+        let data: Vec<BTreeMap<i64, Option<f64>>> = self
+            .series
+            .iter()
+            .map(|s| {
+                let known = |v: &f64| v.is_finite() && v.abs() < LIMIT;
+                s.points.iter().map(|&(t, v)| (t, v.filter(known))).collect()
+            })
+            .collect();
+        let times: Vec<i64> = data
+            .iter()
+            .flat_map(|d| d.keys().copied())
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect();
+        let empty = data.iter().all(|d| d.values().all(Option::is_none));
+        let dated = times.first().map(|t| t.div_euclid(86_400)) != times.last().map(|t| t.div_euclid(86_400));
+        let stat = self.kind == Kind::Stat;
+        let drawn = matches!(self.kind, Kind::Line | Kind::Bar);
+
+        let stats = self
+            .series
+            .iter()
+            .zip(&data)
+            .filter(|_| stat)
+            .map(|(s, d)| {
+                let latest = d.last_key_value();
+                Stat {
+                    name: &s.name,
+                    value: latest.and_then(|(_, v)| *v).map(number),
+                    at: latest
+                        .map(|(t, _)| format!("{} UTC", clock(*t, true)))
+                        .unwrap_or_default(),
+                }
+            })
+            .collect();
+        let table = (!stat && !times.is_empty()).then(|| Table {
+            names: self
+                .series
+                .iter()
+                .enumerate()
+                .map(|(i, s)| (i % STYLES, s.name.as_str()))
+                .collect(),
+            rows: times
+                .iter()
+                .map(|t| {
+                    let cells = data.iter().map(|d| d.get(t).copied().flatten().map(number));
+                    (clock(*t, dated), cells.collect())
+                })
+                .collect(),
+        });
+        let id = self
+            .id
+            .chars()
+            .filter(|c| c.is_ascii_alphanumeric() || *c == '-')
+            .collect();
+        View {
+            id,
+            title: &self.title,
+            unit: &self.unit,
+            stat,
+            plot: (drawn && !empty).then(|| plot(self.kind == Kind::Bar, &data, &times, dated)),
+            stats,
+            table: table.filter(|_| !empty || self.kind == Kind::Table),
+            folded: drawn,
+            summary: self.summary(&data),
+        }
+        .render()
     }
+
+    /// What a reader who cannot see the drawing needs: range, latest value and gaps per series.
+    fn summary(&self, data: &[BTreeMap<i64, Option<f64>>]) -> String {
+        let unit = &self.unit;
+        let parts: Vec<String> = self
+            .series
+            .iter()
+            .zip(data)
+            .map(|(s, d)| {
+                let known: Vec<f64> = d.values().flatten().copied().collect();
+                if known.is_empty() {
+                    return format!("{}: no data", s.name);
+                }
+                let low = number(known.iter().copied().fold(f64::INFINITY, f64::min));
+                let high = number(known.iter().copied().fold(f64::NEG_INFINITY, f64::max));
+                let latest = d.values().next_back().copied().flatten();
+                let latest = latest.map_or("missing".into(), |v| format!("{} {unit}", number(v)));
+                let gaps = d
+                    .values()
+                    .map(Option::is_none)
+                    .fold((0, false), |(n, was), is| (n + usize::from(is && !was), is));
+                let gaps = match gaps.0 {
+                    0 => String::new(),
+                    1 => ", 1 gap without data".into(),
+                    n => format!(", {n} gaps without data"),
+                };
+                format!(
+                    "{}: lowest {low} {unit}, highest {high} {unit}, latest {latest}{gaps}",
+                    s.name
+                )
+            })
+            .collect();
+        parts.join(". ")
+    }
+}
+
+fn plot(bar: bool, data: &[BTreeMap<i64, Option<f64>>], times: &[i64], dated: bool) -> Plot {
+    let known = || data.iter().flat_map(|d| d.values().flatten().copied());
+    let mut low = known().fold(f64::INFINITY, f64::min);
+    let mut high = known().fold(f64::NEG_INFINITY, f64::max);
+    if bar {
+        (low, high) = (low.min(0.0), high.max(0.0));
+    }
+    if high - low <= high.abs().max(low.abs()) * 1e-9 {
+        let pad = if high == 0.0 { 1.0 } else { high.abs() * 0.1 };
+        (low, high) = (if bar { low } else { low - pad }, high + pad);
+    }
+    let step = nice((high - low) / TICK_GAPS);
+    let (low, high) = ((low / step).floor() * step, (high / step).ceil() * step);
+    // Percent from the top of the plot.
+    let y = |v: f64| (high - v) / (high - low) * 100.0;
+
+    let slots = times.len() as f64;
+    let (first, last) = (times[0], times[times.len() - 1]);
+    // Bars sit in equal slots, lines are placed by time.
+    let x = |i: usize| {
+        if bar {
+            (i as f64 + 0.5) / slots * 100.0
+        } else if first == last {
+            50.0
+        } else {
+            (times[i] - first) as f64 / (last - first) as f64 * 100.0
+        }
+    };
+
+    let mut plot = Plot { bar, ..Plot::default() };
+    for n in 0..=((high - low) / step).round() as usize {
+        let v = low + step * n as f64;
+        plot.y.push(Tick {
+            at: pct(y(v)),
+            label: tick(v, step),
+            anchor: "end",
+        });
+    }
+    let mut ticks = vec![(0, "start"), (times.len() / 2, "middle"), (times.len() - 1, "end")];
+    ticks.dedup_by_key(|t| t.0);
+    if ticks.len() == 1 || bar {
+        ticks.iter_mut().for_each(|t| t.1 = "middle");
+    }
+    for (i, anchor) in ticks {
+        plot.x.push(Tick {
+            at: pct(x(i)),
+            label: clock(times[i], dated),
+            anchor,
+        });
+    }
+    for (i, t) in times.iter().enumerate() {
+        if data.iter().all(|d| d.get(t).copied().flatten().is_none()) {
+            let (left, right) = if bar {
+                (i as f64 / slots * 100.0, (i as f64 + 1.0) / slots * 100.0)
+            } else {
+                let left = if i == 0 { x(i) } else { (x(i - 1) + x(i)) / 2.0 };
+                let right = if i + 1 == times.len() {
+                    x(i)
+                } else {
+                    (x(i) + x(i + 1)) / 2.0
+                };
+                (left, right)
+            };
+            plot.gaps.push((pct(left), pct(right - left)));
+        }
+    }
+    let width = 80.0 / slots / data.len() as f64;
+    for (s, series) in data.iter().enumerate() {
+        let style = s % STYLES;
+        if bar {
+            for (i, t) in times.iter().enumerate() {
+                let Some(v) = series.get(t).copied().flatten() else {
+                    continue;
+                };
+                plot.bars.push(Bar {
+                    style,
+                    x: pct(x(i) - 40.0 / slots + width * s as f64),
+                    y: pct(y(v.max(0.0))),
+                    width: pct(width),
+                    height: pct((y(v.min(0.0)) - y(v.max(0.0))).abs()),
+                });
+            }
+            continue;
+        }
+        let points: Vec<Option<(f64, f64)>> = series
+            .iter()
+            .map(|(t, v)| v.map(|v| (x(times.binary_search(t).unwrap_or_default()), y(v))))
+            .collect();
+        let mut path = String::new();
+        let mut pen_down = false;
+        for (i, point) in points.iter().enumerate() {
+            let Some((px, py)) = *point else {
+                pen_down = false;
+                continue;
+            };
+            let command = if pen_down { 'L' } else { 'M' };
+            let _ = write!(path, "{command}{:.1} {:.1}", px * 10.0, py * 10.0);
+            pen_down = true;
+            // A lone point has no line segment, so without a marker it would vanish.
+            let alone = (i == 0 || points[i - 1].is_none()) && points.get(i + 1).copied().flatten().is_none();
+            if alone || points.len() <= MAX_MARKED {
+                plot.marks.push(Mark {
+                    style,
+                    x: pct(px),
+                    y: pct(py),
+                });
+            }
+        }
+        plot.lines.push((style, path));
+    }
+    plot
+}
+
+fn pct(v: f64) -> String {
+    format!("{v:.2}%")
+}
+
+/// The smallest of 1, 2 or 5 times a power of ten that is at least `raw`.
+fn nice(raw: f64) -> f64 {
+    let base = 10f64.powf(raw.log10().floor());
+    let factor = [1.0, 2.0, 5.0].into_iter().find(|f| f * base >= raw);
+    factor.unwrap_or(10.0) * base
+}
+
+fn scaled(v: f64) -> (f64, &'static str) {
+    match v.abs() {
+        a if a >= 1e15 => (v, ""),
+        a if a >= 1e12 => (v / 1e12, "T"),
+        a if a >= 1e9 => (v / 1e9, "G"),
+        a if a >= 1e6 => (v / 1e6, "M"),
+        a if a >= 1e4 => (v / 1e3, "k"),
+        _ => (v, ""),
+    }
+}
+
+fn trimmed(v: f64, decimals: usize) -> String {
+    if v.abs() >= 1e15 || (v != 0.0 && v.abs() < 1e-6) {
+        return format!("{v:e}");
+    }
+    let mut text = format!("{v:.decimals$}");
+    if text.contains('.') {
+        text.truncate(text.trim_end_matches('0').trim_end_matches('.').len());
+    }
+    if text == "-0" { "0".into() } else { text }
+}
+
+/// A measured value: up to two decimals, more for small numbers.
+fn number(v: f64) -> String {
+    let decimals = if v == 0.0 || v.abs() >= 1.0 {
+        2
+    } else {
+        (2.0 - v.abs().log10().floor()).min(12.0) as usize
+    };
+    trimmed(v, decimals)
+}
+
+fn tick(v: f64, step: f64) -> String {
+    // Rounding noise around zero.
+    let v = if v.abs() < step / 1e6 { 0.0 } else { v };
+    let (v, suffix) = scaled(v);
+    format!("{}{suffix}", trimmed(v, 9))
+}
+
+/// UTC time of day, with the day and month in front when `dated`.
+// ponytail: UTC only, take the viewer's zone when preferences exist.
+fn clock(t: i64, dated: bool) -> String {
+    let secs = t.rem_euclid(86_400);
+    let time = format!("{:02}:{:02}", secs / 3600, secs / 60 % 60);
+    if !dated {
+        return time;
+    }
+    // Civil date from days since 1970 (Howard Hinnant's algorithm, years starting in March).
+    let z = t.div_euclid(86_400) + 719_468;
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = [
+        "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb",
+    ][mp as usize];
+    format!("{day} {month} {time}")
 }
 
 #[cfg(test)]

@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Chart samples | Zenith{% endblock %}
+{% block content %}
+<h1>Chart samples</h1>
+<p>Made-up readings that show how Zenith draws data. None of it comes from your systems.</p>
+<div class="charts">
+  {% for chart in charts %}{{ chart|safe }}{% endfor %}
+</div>
+{% endblock %}

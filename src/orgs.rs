@@ -31,10 +31,10 @@ struct Org {
 
 #[derive(Serialize, sqlx::FromRow)]
 #[serde(rename_all = "camelCase")]
-struct Membership {
-    org_id: i64,
-    name: String,
-    role: String,
+pub struct Membership {
+    pub org_id: i64,
+    pub name: String,
+    pub role: String,
 }
 
 #[derive(Deserialize)]
@@ -63,17 +63,21 @@ async fn current_org(me: Session, State(pool): State<PgPool>) -> Result<Json<Org
 }
 
 /// A superadmin is an Admin of every org, with or without a membership row.
-async fn my_orgs(me: Session, State(pool): State<PgPool>) -> Result<Json<Vec<Membership>>, Error> {
+pub async fn memberships(pool: &PgPool, account_id: i64, is_admin: bool) -> Result<Vec<Membership>, Error> {
     let orgs = sqlx::query_as(
         "SELECT o.id AS org_id, o.name, CASE WHEN $2 THEN 'Admin' ELSE m.role END AS role
          FROM org o LEFT JOIN org_member m ON m.org_id = o.id AND m.account_id = $1
          WHERE $2 OR m.account_id IS NOT NULL ORDER BY o.name",
     )
-    .bind(me.account_id)
-    .bind(me.is_admin)
-    .fetch_all(&pool)
+    .bind(account_id)
+    .bind(is_admin)
+    .fetch_all(pool)
     .await?;
-    Ok(Json(orgs))
+    Ok(orgs)
+}
+
+async fn my_orgs(me: Session, State(pool): State<PgPool>) -> Result<Json<Vec<Membership>>, Error> {
+    Ok(Json(memberships(&pool, me.account_id, me.is_admin).await?))
 }
 
 async fn switch_org(me: Session, State(pool): State<PgPool>, Path(org_id): Path<i64>) -> Result<Json<Value>, Error> {

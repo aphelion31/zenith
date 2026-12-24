@@ -13,6 +13,7 @@ lists every capability in scope and whether it is done.
 | `ZENITH_SSO_SECRET` | Required, at least 32 bytes. Shared with Orbit, signs the `x-orbit-sso` ticket |
 | `ZENITH_DATABASE_URL` | Required. PostgreSQL database owned by Zenith, migrated on start |
 | `ZENITH_BIND` | Listen address, default `127.0.0.1:3000` |
+| `ZENITH_BASE_PATH` | Path prefix of all links and assets, empty by default, `/tools/zenith` behind Orbit |
 
 ## Tests
 
