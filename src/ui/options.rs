@@ -663,4 +663,17 @@ mod tests {
         assert_eq!(set.field("web", "string", "A").max, Some(1.0));
         assert_eq!(set.field("web", "number", "A").max, Some(10.0));
     }
+
+    #[test]
+    fn a_wild_number_of_decimals_is_capped_wherever_it_comes_from() {
+        let set = Options::read(
+            &json!({ "fieldConfig": { "defaults": { "decimals": 70000 }, "overrides": [
+            { "matcher": { "id": "byName", "options": "api" }, "properties": [{ "id": "decimals", "value": 1e9 }] },
+            { "matcher": { "id": "byName", "options": "db" }, "properties": [{ "id": "decimals", "value": 100000 }] },
+        ] } }),
+        );
+        for name in ["api", "db", "web"] {
+            assert!(set.field(name, "number", "A").number(1.5).len() < 20, "{name}");
+        }
+    }
 }
