@@ -744,3 +744,15 @@ async fn settings_bound_refresh_series_and_the_explore_range(pool: PgPool) {
     let (_, _, html) = send(&pool, "superadmin", "/explore", None).await;
     assert!(html.contains("now-3h"), "{html}");
 }
+
+#[sqlx::test]
+async fn the_server_names_the_zone_nobody_chose(pool: PgPool) {
+    let board = json!({ "dashboard": { "uid": "d1", "title": "Board" } });
+    root(&pool, "POST", "/api/dashboards/db", board).await;
+    sqlx::query("INSERT INTO server_setting (key, value) VALUES ('date_formats.default_timezone', 'Asia/Jakarta')")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (_, _, html) = send(&pool, "superadmin", "/d/d1", None).await;
+    assert!(html.contains("Asia/Jakarta") || html.contains("WIB"), "{html}");
+}

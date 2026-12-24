@@ -38,8 +38,13 @@ impl From<sqlx::Error> for Error {
     }
 }
 
+/// What a person is told when something unexpected broke, from `log.user_facing_default_error`.
+pub static UNEXPECTED: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
 impl IntoResponse for Error {
     fn into_response(self) -> Response {
-        (self.0, Json(serde_json::json!({ "message": self.1 }))).into_response()
+        let own = UNEXPECTED.get().filter(|_| self.0 == StatusCode::INTERNAL_SERVER_ERROR);
+        let message = own.map_or(self.1, String::as_str);
+        (self.0, Json(serde_json::json!({ "message": message }))).into_response()
     }
 }

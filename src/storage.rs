@@ -183,7 +183,10 @@ impl Storage {
         let on = |key: &str| get(key).as_deref() == Some("true");
         Ok(Some(match provider.as_str() {
             "local" => Self::Local {
-                dir: get("local.path").unwrap_or_else(|| "data/images".into()).into(),
+                dir: get("local.path").map(Into::into).unwrap_or_else(|| {
+                    let data = env("ZENITH_PATHS_DATA").filter(|v| !v.is_empty());
+                    std::path::Path::new(data.as_deref().unwrap_or("data")).join("images")
+                }),
                 root: web(
                     "ZENITH_SERVER_ROOT_URL",
                     &env("ZENITH_SERVER_ROOT_URL").context("local images need ZENITH_SERVER_ROOT_URL")?,
