@@ -95,6 +95,10 @@ pub struct Plot {
     pub paths: Vec<(usize, String)>,
     /// (style, x, y, radius).
     pub marks: Vec<(usize, String, String, f64)>,
+    /// Extra classes of every line: its dash and width.
+    pub line_class: String,
+    /// One point shape for every series, instead of one per series.
+    pub shape: Option<usize>,
     /// (style, name).
     pub legend: Vec<(usize, String)>,
     pub note: String,

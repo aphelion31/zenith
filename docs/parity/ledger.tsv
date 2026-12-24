@@ -1378,7 +1378,7 @@ panel	alertlist	done
 panel	annolist	done
 panel	barchart	todo	Bars over time; categorical axis and display options not applied yet
 panel	bargauge	todo	Bars with reducers, thresholds, mappings; orientation and display modes not applied yet
-panel	candlestick	todo	Candles, OHLC bars and volume; custom up and down colours and extra columns not drawn
+panel	candlestick	done
 panel	canvas	todo	Text, box and oval elements bound to data, written as JSON; no visual editor, connections, images or icons
 panel	dashlist	done
 panel	debug	todo	Result shapes, panel JSON and a test error; no event or cursor views
@@ -1389,19 +1389,19 @@ panel	heatmap	todo	One row per series over time; bucketing from values and colou
 panel	histogram	todo	Bucket size and counts; combine and offset options not applied yet
 panel	live	todo	Shows stream and dashboard channel messages; publishing from the panel is missing
 panel	logs	todo	Newest first with severity words; search, wrapping and label options not applied yet
-panel	logstable	todo	Labels as columns, order, wrapping and label details; no download, line links or in-table filtering
+panel	logstable	todo	Columns, order, wrapping, details, download and a row filter with script; no links to a single line
 panel	news	todo	RSS and Atom as text with links; images are not shown, the content security policy blocks them
 panel	nodeGraph	todo	Layered nodes and links with tables; no arcs, colours, zoom or other layouts
 panel	piechart	todo	Pie or donut with shares; legend and label options not applied yet
 panel	stat	todo	Reducers, thresholds, value mappings; sparkline and layout options not applied yet
 panel	state-timeline	todo	Merged states with mappings and thresholds; display options not applied yet
-panel	status-history	todo	One cell per reading with mappings and thresholds; row height, column width, fill and paging options not applied
+panel	status-history	done
 panel	table	todo	Value mappings and thresholds, first result frame; sorting, filtering and column options not applied yet
 panel	text	todo	Shown as escaped plain text, markdown and HTML are not rendered
 panel	timeseries	todo	Stacking, fill, line, point and bar styles, linear and log axis, soft limits, legend and hover text; gradients, bar alignment, per-series overrides and colours not applied yet
 panel	traces	todo	One trace as a waterfall with tags and logs; no span filters or critical path
-panel	trend	todo	Lines over a number column; line style and axis options not applied
-panel	xychart	todo	Points and lines, automatic or manual columns; size by value, shapes and line styles not applied
+panel	trend	done
+panel	xychart	done
 resource	AdhocVariable	todo
 resource	Annotation	done
 resource	AnnotationQuery	todo

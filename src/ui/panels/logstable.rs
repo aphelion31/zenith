@@ -1,7 +1,10 @@
 //! Log lines as a table: time, severity, chosen labels as columns and the line.
 //! Dependencies: frame, askama. Main: `draw`. Side effects: None.
 
+use std::fmt::Write as _;
+
 use askama::Template;
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 
 use super::{Panel, severity};
 use crate::{
@@ -36,6 +39,29 @@ struct View<'a> {
     cut: bool,
     /// Labels asked for as columns that do not fit.
     left_out: usize,
+    /// The shown lines as a file, when the panel allows it.
+    download: Option<String>,
+}
+
+/// The rows as tab separated text in a `data:` address, so nothing has to be fetched again.
+fn file(rows: &[Row]) -> String {
+    let mut text = String::from("time\tseverity\tline\tlabels\n");
+    for row in rows {
+        let labels: Vec<String> = row.labels.iter().map(|(k, v)| format!("{k}={v}")).collect();
+        let flat = |s: &str| s.replace(['\t', '\n', '\r'], " ");
+        let _ = writeln!(
+            text,
+            "{}\t{}\t{}\t{}",
+            row.at,
+            row.severity,
+            flat(row.line),
+            flat(&labels.join(", "))
+        );
+    }
+    format!(
+        "data:text/tab-separated-values;charset=utf-8;base64,{}",
+        STANDARD.encode(text)
+    )
 }
 
 pub fn draw(panel: &Panel) -> askama::Result<String> {
@@ -88,7 +114,9 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
     if options["sortOrder"] == "Ascending" {
         rows.reverse();
     }
+    let download = (options["allowDownload"] == true).then(|| file(&rows));
     View {
+        download,
         id: panel.id,
         title: panel.title,
         columns,
@@ -143,5 +171,7 @@ mod tests {
         assert!(!html.contains("<details") && !html.contains("Only the newest"));
         let many = json!({ "displayedFields": ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"] });
         assert!(drawn(many).contains("Label columns left out: 2"));
+        assert!(!drawn(json!({})).contains("download="));
+        assert!(drawn(json!({ "allowDownload": true })).contains("data:text/tab-separated-values"));
     }
 }

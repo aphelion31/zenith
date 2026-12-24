@@ -2,6 +2,8 @@
 //! falling one filled, so direction never rests on colour.
 //! Dependencies: plot. Main: `draw`. Side effects: None.
 
+use std::fmt::Write as _;
+
 use askama::Template as _;
 use serde_json::Value;
 
@@ -34,6 +36,63 @@ fn column(frame: &Frame, options: &Value, part: &str, usual: &[&str]) -> Option<
         None => usual.iter().any(|u| f.name.eq_ignore_ascii_case(u)),
     })?;
     numbers(field)
+}
+
+/// A class for a chosen colour, by the names dashboards use.
+fn tint(name: &Value) -> &'static str {
+    let name = name.as_str().unwrap_or_default().to_lowercase();
+    [
+        ("green", " tint-ok"),
+        ("red", " tint-bad"),
+        ("orange", " tint-warn"),
+        ("yellow", " tint-warn"),
+        ("blue", " tint-1"),
+        ("purple", " tint-4"),
+    ]
+    .iter()
+    .find(|(word, _)| name.contains(word))
+    .map_or("", |(_, class)| class)
+}
+
+/// The number columns that are no part of a candle, as (name, value per drawn period).
+fn extras(frames: &[(String, Frame)], options: &Value, candles: &[Candle]) -> Vec<(String, Vec<Option<f64>>)> {
+    let parts = [
+        "open", "o", "high", "h", "max", "low", "l", "min", "close", "c", "volume", "v",
+    ];
+    let chosen: Vec<&str> = options["fields"]
+        .as_object()
+        .into_iter()
+        .flat_map(|map| map.values().filter_map(Value::as_str))
+        .collect();
+    let mut out = Vec::new();
+    for (_, frame) in frames {
+        let Some(times) = frame.fields.iter().find_map(|f| match &f.values {
+            Values::Time(t) => Some(t),
+            _ => None,
+        }) else {
+            continue;
+        };
+        for field in &frame.fields {
+            let used =
+                chosen.contains(&field.name.as_str()) || parts.iter().any(|p| field.name.eq_ignore_ascii_case(p));
+            let Some(values) = numbers(field).filter(|_| !used) else {
+                continue;
+            };
+            let at: std::collections::HashMap<i64, f64> = times
+                .iter()
+                .zip(values)
+                .filter_map(|(t, v)| Some(((*t)?, v?)))
+                .collect();
+            out.push((
+                field.name.clone(),
+                candles.iter().map(|c| at.get(&c.t).copied()).collect(),
+            ));
+            if out.len() == 4 {
+                return out;
+            }
+        }
+    }
+    out
 }
 
 /// The latest periods, and whether older ones were left out.
@@ -94,8 +153,14 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
     let prices = mode != "volume";
     let top = candles.iter().filter_map(|c| c.volume).fold(0.0, f64::max);
     let volume = mode != "candles" && top > 0.0;
+    let others = if options["includeAllFields"] == true && prices {
+        extras(panel.frames, options, &candles)
+    } else {
+        Vec::new()
+    };
     let scale = if prices {
-        Scale::of(candles.iter().flat_map(|c| [c.low, c.high]))
+        let lines = others.iter().flat_map(|o| o.1.iter().flatten().copied());
+        Scale::of(candles.iter().flat_map(|c| [c.low, c.high]).chain(lines))
     } else {
         Scale::of(candles.iter().filter_map(|c| c.volume).chain([0.0]))
     };
@@ -116,7 +181,11 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
             c.close >= c.open
         };
         before = Some(c.close);
-        let direction = if up { "candle up" } else { "candle down" };
+        let direction = if up {
+            format!("candle up{}", tint(&options["colors"]["up"]))
+        } else {
+            format!("candle down{}", tint(&options["colors"]["down"]))
+        };
         let (left, middle) = (i as f64 * slot, (i as f64 + 0.5) * slot);
         if let Some(v) = c.volume.filter(|v| volume && *v > 0.0) {
             // Under the candles volume keeps to the bottom fifth.
@@ -134,7 +203,7 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         }
         let mut line = |x1: f64, y1: f64, x2: f64, y2: f64| {
             plot.segments
-                .push((direction.to_owned(), pct(x1), pct(y1), pct(x2), pct(y2)));
+                .push((direction.clone(), pct(x1), pct(y1), pct(x2), pct(y2)));
         };
         if bars {
             line(middle, y(c.high), middle, y(c.low));
@@ -146,12 +215,32 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         line(middle, y(c.high), middle, y(c.open.max(c.close)));
         line(middle, y(c.open.min(c.close)), middle, y(c.low));
         plot.boxes.push(Shape {
-            class: direction.to_owned(),
+            class: direction.clone(),
             x: pct(left + slot * 0.2),
             y: pct(y(c.open.max(c.close))),
             width: pct(slot * 0.6),
             height: pct((y(c.open.min(c.close)) - y(c.open.max(c.close))).max(0.5)),
         });
+    }
+    for (n, (name, values)) in others.iter().enumerate() {
+        let mut path = String::new();
+        let mut pen = false;
+        for (i, v) in values.iter().enumerate() {
+            let Some(v) = v else {
+                pen = false;
+                continue;
+            };
+            let command = if pen { 'L' } else { 'M' };
+            let _ = write!(
+                path,
+                "{command}{:.1} {:.1}",
+                (i as f64 + 0.5) * slot * 10.0,
+                y(*v) * 10.0
+            );
+            pen = true;
+        }
+        plot.paths.push((n % 4, path));
+        plot.legend.push((n % 4, name.clone()));
     }
     let dated = candles.first().map(|c| c.t / 86_400_000) != candles.last().map(|c| c.t / 86_400_000);
     let mut ticks = vec![(0, "start"), (candles.len() / 2, "middle"), (candles.len() - 1, "end")];
@@ -172,12 +261,15 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
     plot.heads = ["Time", "Open", "High", "Low", "Close", "Volume"]
         .map(str::to_owned)
         .into();
+    plot.heads.extend(others.iter().map(|o| o.0.clone()));
     plot.rows = candles
         .iter()
-        .map(|c| {
+        .enumerate()
+        .map(|(i, c)| {
             let mut row = vec![clock(c.t / 1000, true)];
             row.extend([c.open, c.high, c.low, c.close].map(number));
             row.push(c.volume.map_or_else(|| "No data".into(), number));
+            row.extend(others.iter().map(|o| o.1[i].map_or_else(|| "No data".into(), number)));
             row
         })
         .collect();
@@ -220,6 +312,18 @@ mod tests {
         let renamed = json!({ "fields": { "close": "low", "open": "high" } });
         assert!(drawn(draw, renamed, fields()).contains("<td>15</td><td>15</td><td>9</td><td>9</td>"));
         assert!(drawn(draw, json!({}), vec![column("x", &[1.0])]).contains("No close column"));
+        let mut with_average = fields();
+        with_average.push(column("average", &[12.0, 13.0]));
+        let options = json!({ "includeAllFields": true, "colors": { "up": "blue", "down": "orange" } });
+        let html = drawn(draw, options, with_average);
+        assert!(
+            html.contains("candle up tint-1") && html.contains("candle down tint-warn"),
+            "{html}"
+        );
+        assert!(
+            html.contains(">average</li>") && html.contains("<td>12</td></tr>"),
+            "{html}"
+        );
         let long = vec![
             Field::new("time", Values::Time((0..151).map(|i| Some(i * 60_000)).collect())),
             column("close", &[1.0; 151]),

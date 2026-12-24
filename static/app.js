@@ -98,3 +98,22 @@ document.addEventListener('pointermove', (event) => {
   const box = canvas.getBoundingClientRect();
   mark(`${((event.clientX - box.left) / box.width) * 100}%`);
 });
+
+// A box that hides the rows that do not contain the typed words.
+const filters = () => {
+  document.querySelectorAll('[data-filter]:not([data-filtered])').forEach((list) => {
+    list.dataset.filtered = '';
+    const box = document.createElement('input');
+    box.type = 'search';
+    box.className = 'input filter-box';
+    box.placeholder = 'Filter rows';
+    box.setAttribute('aria-label', 'Filter rows');
+    box.addEventListener('input', () => {
+      const wanted = box.value.toLowerCase();
+      list.querySelectorAll(list.dataset.filter).forEach((row) => (row.hidden = !row.textContent.toLowerCase().includes(wanted)));
+    });
+    list.before(box);
+  });
+};
+filters();
+document.addEventListener('htmx:load', filters);

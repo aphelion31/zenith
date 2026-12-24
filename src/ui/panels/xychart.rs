@@ -20,6 +20,8 @@ struct Line {
     name: String,
     /// Sorted by x for lines, in the order of the data for points.
     points: Vec<(f64, f64)>,
+    /// The value that sizes each point, in the order of `points`.
+    sizes: Vec<Option<f64>>,
 }
 
 /// The (x column, y columns) asked for of one frame.
@@ -49,6 +51,26 @@ fn columns(frame: &Frame, options: &Value) -> Vec<(usize, usize)> {
 }
 
 /// The series to draw, and whether any series or point had to be left out.
+/// The column that sizes the points, when the panel names one.
+fn size_column(frame: &Frame, options: &Value) -> Option<usize> {
+    let manual = &options["series"][0]["size"]["matcher"]["options"];
+    let name = options["sizeField"]
+        .as_str()
+        .filter(|n| !n.is_empty())
+        .or(manual.as_str())?;
+    frame.fields.iter().position(|f| f.name == name)
+}
+
+/// An option of the panel, else the same one in the field settings.
+fn setting<'a>(panel: &'a Panel, name: &str) -> &'a Value {
+    let own = &panel.json["options"][name];
+    if own.is_null() {
+        &panel.json["fieldConfig"]["defaults"]["custom"][name]
+    } else {
+        own
+    }
+}
+
 fn series(panel: &Panel, sorted: bool) -> (Vec<Line>, bool) {
     let mut out = Vec::new();
     let mut cut = false;
@@ -60,12 +82,20 @@ fn series(panel: &Panel, sorted: bool) -> (Vec<Line>, bool) {
             if out.len() == MAX_SERIES {
                 return (out, true);
             }
-            let mut points: Vec<(f64, f64)> = xs.iter().zip(ys).filter_map(|(x, y)| Some(((*x)?, y?))).collect();
-            cut |= points.len() > MAX_POINTS;
-            points.truncate(MAX_POINTS);
+            let by = size_column(frame, &panel.json["options"]).and_then(|i| numbers(&frame.fields[i]));
+            let by = |i: usize| by.as_ref().and_then(|by| by.get(i).copied().flatten());
+            let mut rows: Vec<(f64, f64, Option<f64>)> = xs
+                .iter()
+                .zip(ys)
+                .enumerate()
+                .filter_map(|(i, (x, y))| Some(((*x)?, y?, by(i))))
+                .collect();
+            cut |= rows.len() > MAX_POINTS;
+            rows.truncate(MAX_POINTS);
             if sorted {
-                points.sort_by(|a, b| a.0.total_cmp(&b.0));
+                rows.sort_by(|a, b| a.0.total_cmp(&b.0));
             }
+            let points = rows.iter().map(|r| (r.0, r.1)).collect();
             let name = &frame.fields[y].name;
             out.push(Line {
                 x: frame.fields[x].name.clone(),
@@ -75,6 +105,7 @@ fn series(panel: &Panel, sorted: bool) -> (Vec<Line>, bool) {
                     name.clone()
                 },
                 points,
+                sizes: rows.iter().map(|r| r.2).collect(),
             });
         }
     }
@@ -99,6 +130,30 @@ pub fn render(panel: &Panel, lines: bool, marks: Option<f64>) -> askama::Result<
         plot.note = "Some are left out: at most 8 series of 1000 points are drawn.".into();
     }
     plot.y_axis(&y);
+    let dash = match setting(panel, "lineStyle")["fill"].as_str() {
+        Some("dash") => "ls-dash",
+        Some("dot") => "ls-dot",
+        Some("solid") => "ls-solid",
+        _ => "",
+    };
+    let width = setting(panel, "lineWidth")
+        .as_u64()
+        .map(|w| format!("lw-{}", w.clamp(1, 6)));
+    plot.line_class = format!("{dash} {}", width.unwrap_or_default()).trim().to_owned();
+    plot.shape = match setting(panel, "pointShape").as_str() {
+        Some("circle") => Some(0),
+        Some("square") => Some(1),
+        Some("triangle") => Some(2),
+        Some("diamond") => Some(3),
+        _ => None,
+    };
+    // Radius between the smallest and largest point size, by the size column.
+    let sizes = || series.iter().flat_map(|s| s.sizes.iter().flatten().copied());
+    let low = sizes().fold(f64::INFINITY, f64::min);
+    let high = sizes().fold(f64::NEG_INFINITY, f64::max);
+    let size = setting(panel, "pointSize");
+    let smallest = size["min"].as_f64().unwrap_or(4.0).clamp(2.0, 40.0) / 2.0;
+    let largest = size["max"].as_f64().unwrap_or(24.0).clamp(2.0, 60.0) / 2.0;
     let ticks = x.ticks();
     let last = ticks.len() - 1;
     plot.x = ticks
@@ -128,6 +183,10 @@ pub fn render(panel: &Panel, lines: bool, marks: Option<f64>) -> askama::Result<
                 let _ = write!(path, "{command}{:.1} {:.1}", left * 10.0, top * 10.0);
             }
             if let Some(r) = marks {
+                let r = line.sizes[i].map_or(r, |v| {
+                    let share = if high > low { (v - low) / (high - low) } else { 0.5 };
+                    smallest + (largest - smallest).max(0.0) * share
+                });
                 plot.marks.push((style, pct(left), pct(top), r));
             }
             plot.rows.push(vec![line.name.clone(), number(*px), number(*py)]);
@@ -180,6 +239,25 @@ pub(super) mod tests {
 
     pub fn column(name: &str, values: &[f64]) -> Field {
         Field::new(name, Values::Number(values.iter().copied().map(Some).collect()))
+    }
+
+    #[test]
+    fn styles_lines_and_sizes_points_by_a_column() {
+        let fields = || {
+            vec![
+                column("x", &[1.0, 2.0]),
+                column("y", &[1.0, 2.0]),
+                column("n", &[0.0, 10.0]),
+            ]
+        };
+        let options = json!({ "show": "points+lines", "sizeField": "n", "pointSize": { "min": 4, "max": 20 },
+            "lineStyle": { "fill": "dot" }, "lineWidth": 4, "pointShape": "square" });
+        let html = drawn(draw, options, fields());
+        assert!(html.contains("ls-dot lw-4"), "{html}");
+        assert!(
+            html.contains("width=\"4\"") && html.contains("width=\"20\"") && !html.contains("<circle"),
+            "{html}"
+        );
     }
 
     #[test]
