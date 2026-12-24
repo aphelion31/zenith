@@ -4,7 +4,7 @@
 use askama::Template;
 
 use super::listing::{Listing, render};
-use crate::error::Error;
+use crate::{error::Error, ui::dashboards::encode};
 
 #[derive(Template)]
 #[template(path = "panel_live.html")]
@@ -14,6 +14,8 @@ struct View<'a> {
     channel: Option<String>,
     socket: String,
     display: &'a str,
+    /// Where a typed message goes, for a stream the panel may publish to.
+    publish: Option<String>,
 }
 
 /// `stream/<name>` or `dashboard/<uid>`, the two kinds of channel Zenith has.
@@ -36,10 +38,17 @@ pub async fn draw(l: &Listing<'_>) -> Result<String, Error> {
         shown @ ("json" | "none") => shown,
         _ => "raw",
     };
+    let channel = channel(l);
+    let publish = channel
+        .as_deref()
+        .and_then(|c| c.strip_prefix("stream/"))
+        .filter(|_| l.option("publish").as_bool() == Some(true))
+        .map(|name| l.url(&format!("/api/live/push/{}", encode(name))));
     render(&View {
         id: l.id,
         title: l.title,
-        channel: channel(l),
+        publish,
+        channel,
         socket: l.url("/api/live/ws"),
         display,
     })
@@ -62,6 +71,12 @@ mod tests {
             html.contains("data-channel=\"stream/cpu\"") && html.contains("data-display=\"json\""),
             "{html}"
         );
-        assert!(html.contains("<noscript>"));
+        assert!(html.contains("<noscript>") && !html.contains("data-publish"));
+        let options = json!({ "channel": { "scope": "stream", "namespace": "cpu" }, "publish": true });
+        let html = page_with(&pool, "user", "live", options).await;
+        assert!(
+            html.contains("data-publish=") && html.contains("/api/live/push/cpu"),
+            "{html}"
+        );
     }
 }

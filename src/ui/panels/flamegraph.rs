@@ -1,7 +1,7 @@
 //! A profile as stacked boxes: each function under its caller, as wide as the time spent in it.
 //! Dependencies: columns, askama. Main: `draw`. Side effects: None.
 
-use std::collections::HashMap;
+use std::{collections::HashMap, fmt::Write as _};
 
 use askama::Template;
 
@@ -23,12 +23,17 @@ struct Block {
     tip: String,
     /// Wide enough to carry its name.
     labelled: bool,
+    /// Whether the second profile spends more or less of its time here.
+    change: &'static str,
 }
 
 struct Top {
     name: String,
     own: String,
     total: String,
+    /// The share in the second profile and how it differs, empty without one.
+    other: String,
+    change: String,
 }
 
 #[derive(Template)]
@@ -44,6 +49,7 @@ struct View<'a> {
     slivers: bool,
     /// Functions the table does not list.
     more: usize,
+    compared: bool,
 }
 
 /// Rows come depth first, so a box starts where its earlier siblings end.
@@ -55,6 +61,8 @@ struct Drawing {
     cut: bool,
     slivers: bool,
     more: usize,
+    /// Share of the whole each function takes, callees included.
+    shares: HashMap<String, f64>,
 }
 
 fn layout(frame: &Frame) -> Drawing {
@@ -111,9 +119,14 @@ fn layout(frame: &Frame) -> Drawing {
             shade: name.bytes().map(usize::from).sum::<usize>() % 4,
             tip: format!("{name}: {} total, {} itself, {share:.1}%", number(value), number(own)),
             labelled: share > 4.0,
+            change: "",
             name,
         });
     }
+    let shares = by_name
+        .iter()
+        .map(|(name, v)| (name.clone(), v.1 / total.max(f64::MIN_POSITIVE) * 100.0))
+        .collect();
     let mut top: Vec<(String, (f64, f64))> = by_name.into_iter().collect();
     top.sort_by(|a, b| b.1.0.total_cmp(&a.1.0).then_with(|| a.0.cmp(&b.0)));
     let more = top.len().saturating_sub(MAX_TOP);
@@ -124,6 +137,8 @@ fn layout(frame: &Frame) -> Drawing {
             name,
             own: number(own),
             total: number(total),
+            other: String::new(),
+            change: String::new(),
         })
         .collect();
     Drawing {
@@ -133,13 +148,45 @@ fn layout(frame: &Frame) -> Drawing {
         cut,
         slivers,
         more,
+        shares,
+    }
+}
+
+/// Marks how the second profile differs from the first, by the share of each function.
+fn compare(first: &mut Drawing, second: &Drawing) {
+    let delta = |name: &str| {
+        let share = |d: &Drawing| d.shares.get(name).copied().unwrap_or_default();
+        (share(second), share(second) - share(first))
+    };
+    let deltas: Vec<(f64, f64)> = first.top.iter().map(|t| delta(&t.name)).collect();
+    for (top, (other, change)) in first.top.iter_mut().zip(deltas) {
+        top.other = format!("{other:.1}%");
+        top.change = format!("{change:+.1} points");
+    }
+    let changes: Vec<f64> = first.boxes.iter().map(|b| delta(&b.name).1).collect();
+    for (block, change) in first.boxes.iter_mut().zip(changes) {
+        block.change = match change {
+            c if c >= 0.1 => "grew",
+            c if c <= -0.1 => "shrank",
+            _ => "",
+        };
+        let _ = write!(block.tip, ", {change:+.1} points in the second profile");
     }
 }
 
 pub fn draw(panel: &Panel) -> askama::Result<String> {
-    let drawing = columns::find(panel.frames, &["level", "value", "self", "label"])
-        .map(layout)
-        .unwrap_or_default();
+    let wanted = ["level", "value", "self", "label"];
+    let mut drawing = columns::find(panel.frames, &wanted).map(layout).unwrap_or_default();
+    let second = panel
+        .frames
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| columns::find(&panel.frames[*i..=*i], &wanted).is_some())
+        .nth(1)
+        .map(|(_, f)| layout(&f.1));
+    if let Some(second) = &second {
+        compare(&mut drawing, second);
+    }
     View {
         id: panel.id,
         title: panel.title,
@@ -150,6 +197,7 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         cut: drawing.cut,
         slivers: drawing.slivers,
         more: drawing.more,
+        compared: second.is_some(),
     }
     .render()
 }
@@ -181,6 +229,40 @@ mod tests {
             (top[0].name.as_str(), top[0].own.as_str(), top[0].total.as_str()),
             ("f", "90", "90")
         );
+    }
+
+    #[test]
+    fn a_second_profile_is_compared_by_share() {
+        let number = |name: &str, v: &[f64]| Field::new(name, Values::Number(v.iter().copied().map(Some).collect()));
+        let profile = |f: f64| {
+            Frame::new(
+                "",
+                vec![
+                    number("level", &[0.0, 1.0]),
+                    number("value", &[100.0, f]),
+                    number("self", &[100.0 - f, f]),
+                    text("label", &["total", "f"]),
+                ],
+            )
+        };
+        let frames = [("A".to_owned(), profile(20.0)), ("B".to_owned(), profile(50.0))];
+        let json = json!({});
+        let html = draw(&Panel {
+            page: &Default::default(),
+            id: "p",
+            title: "Profile",
+            unit: "",
+            json: &json,
+            series: &[],
+            frames: &frames,
+            range: (0, 1),
+        })
+        .unwrap();
+        assert!(
+            html.contains("&#43;30.0 points") || html.contains("+30.0 points"),
+            "{html}"
+        );
+        assert!(html.contains("grew") && html.contains(">50.0%<"), "{html}");
     }
 
     #[test]

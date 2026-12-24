@@ -35,6 +35,8 @@ struct View<'a> {
     /// The panel JSON, when the whole of it is asked for.
     json: Option<String>,
     cut: bool,
+    /// What the browser logs here: `events` or `cursor`, empty for neither.
+    watch: &'a str,
 }
 
 fn sample<T>(values: &[Option<T>], show: impl Fn(&T) -> String) -> (usize, String) {
@@ -93,6 +95,10 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
             .collect(),
         json,
         cut,
+        watch: match mode {
+            "events" | "cursor" => mode,
+            _ => "",
+        },
     }
     .render()
 }
@@ -133,5 +139,8 @@ mod tests {
             "{html}"
         );
         assert!(drawn(json!("ThrowError")).contains("on purpose"));
+        for mode in ["events", "cursor"] {
+            assert!(drawn(json!(mode)).contains(&format!("data-debug=\"{mode}\"")));
+        }
     }
 }
