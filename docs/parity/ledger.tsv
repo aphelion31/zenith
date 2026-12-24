@@ -760,7 +760,7 @@ config	database.ensure_default_org_and_user	n/a	The first migration always creat
 config	database.force_dashboard_title_index	n/a	A MySQL query hint, and Zenith stores its data in PostgreSQL only
 config	database.high_availability	n/a	One server or many coordinate through the database, there is no single-server shortcut to switch on
 config	database.host	n/a	PostgreSQL only, configured by one URL in ZENITH_DATABASE_URL
-config	database.instrument_queries	todo	Count and time of statements are on /metrics, traces of single statements are missing
+config	database.instrument_queries	done	Count and time on /metrics, and a span per statement of a traced request
 config	database.isolation_level	n/a	The setting applies to MySQL only and Zenith stores its data in PostgreSQL
 config	database.locking_attempt_timeout_sec	done
 config	database.log_queries	done
