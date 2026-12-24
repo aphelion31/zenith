@@ -18,7 +18,7 @@
       <thead><tr><th scope="col">Query</th><th scope="col">Series</th><th scope="col">Value</th><th scope="col">Result</th></tr></thead>
       <tbody>
         {% for s in p.samples %}
-        <tr><td>{{ s.query }}</td><td>{{ s.labels }}</td><td>{{ s.value }}</td><td>{% if s.alerts %}<span class="status firing">Would alert</span>{% endif %}</td></tr>
+        <tr><td>{{ s.query }}</td><td>{{ s.labels }}</td><td>{{ s.value }}</td><td>{% if s.alerts %}<span class="status is-firing">Would alert</span>{% endif %}</td></tr>
         {% endfor %}
       </tbody>
     </table>

@@ -292,9 +292,9 @@ main p { max-width: 40rem; margin: 0 0 0.75rem; }
 .confirm summary { list-style: none; cursor: pointer; }
 .confirm form { margin-top: 0.5rem; }
 .status { font-size: 0.875rem; font-weight: 600; }
-.status.firing { color: var(--destructive); }
-.status.pending { color: var(--series-3); }
-.status.paused, .status.unknown { color: var(--muted-foreground); }
+.status.is-firing { color: var(--destructive); }
+.status.is-pending { color: var(--series-3); }
+.status.is-paused, .status.is-unknown { color: var(--muted-foreground); }
 .facts { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr); gap: 0.25rem 1.5rem; max-width: 40rem; }
 .facts dt { font-weight: 600; font-size: 0.875rem; }
 .facts dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
