@@ -1903,7 +1903,7 @@ toggle	grafana.browseResourcesRedirect	n/a	Redirects to an upstream app plugin, 
 toggle	grafana.cmdkDashboardTags	done	/find, opened with Ctrl K, lists dashboards with their tags and finds them by tag
 toggle	grafana.cmdkHybridSearch	n/a	Semantic ranking by the upstream unified storage and its embedding model, Zenith searches dashboards in PostgreSQL
 toggle	grafana.cmdkHybridSearchSkipRerank	n/a	Semantic ranking by the upstream unified storage and its embedding model, Zenith searches dashboards in PostgreSQL
-toggle	grafana.configFromQueryDynamicName	todo	There is no transformation that sets field options from query results
+toggle	grafana.configFromQueryDynamicName	done
 toggle	grafana.correlationsSkipLegacy	n/a	Switches a step of an upstream data migration, Zenith has no old data to move
 toggle	grafana.cujTracking	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
 toggle	grafana.customDashboardTemplates	n/a	Paid upstream feature: custom dashboard templates

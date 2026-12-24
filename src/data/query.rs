@@ -313,7 +313,7 @@ pub async fn handle(
 
 /// Transformations may combine queries, so they see all frames at once. A combined frame is listed
 /// under the query of its first input.
-fn transform_results(results: &mut BTreeMap<String, Outcome>, steps: &[Value]) -> Result<(), String> {
+fn transform_results(results: &mut BTreeMap<String, Outcome>, steps: &[Value]) -> Result<Vec<Value>, String> {
     let mut frames = Vec::new();
     for (ref_id, outcome) in results.iter_mut() {
         if let Ok(found) = outcome {
@@ -323,26 +323,40 @@ fn transform_results(results: &mut BTreeMap<String, Outcome>, steps: &[Value]) -
             }));
         }
     }
-    for frame in transform::apply(frames, steps)? {
+    let mut overrides = Vec::new();
+    for frame in transform::apply_with(frames, steps, &mut overrides)? {
         if let Some(Ok(list)) = results.get_mut(&frame.ref_id) {
             list.push(frame);
         }
     }
-    Ok(())
+    Ok(overrides)
 }
 
 /// What a stored panel shows of its results: hidden queries only feed expressions, then the panel's
-/// transformations run.
+/// transformations run. Returns the field options they read from the results.
 pub(crate) fn finish_panel(
     results: &mut BTreeMap<String, Outcome>,
     hidden: &[String],
     panel: &Value,
-) -> Result<(), String> {
+) -> Result<Vec<Value>, String> {
     results.retain(|ref_id, _| !hidden.contains(ref_id));
     match panel["transformations"].as_array() {
         Some(steps) if !steps.is_empty() => transform_results(results, steps),
-        _ => Ok(()),
+        _ => Ok(Vec::new()),
     }
+}
+
+/// Puts the options read from queries below the panel's own overrides, which win.
+pub(crate) fn configure(panel: &mut Value, mut found: Vec<Value>) {
+    if found.is_empty() || !panel.is_object() {
+        return;
+    }
+    if !panel["fieldConfig"].is_object() {
+        panel["fieldConfig"] = json!({});
+    }
+    let own = &mut panel["fieldConfig"]["overrides"];
+    found.extend(own.as_array().into_iter().flatten().cloned());
+    *own = Value::Array(found);
 }
 
 /// Runs data source queries and expressions for one org, keyed by refId. Each query is the JSON
