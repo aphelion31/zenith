@@ -1061,7 +1061,7 @@ config	rbac.permission_cache	todo
 config	rbac.permission_validation_enabled	todo
 config	rbac.plugins_cleanup	todo
 config	rbac.reset_basic_roles	todo
-config	recording_rules.default_datasource_uid	todo
+config	recording_rules.default_datasource_uid	done
 config	recording_rules.enabled	todo
 config	recording_rules.max_tracked_series	todo
 config	recording_rules.max_write_batch_size	todo

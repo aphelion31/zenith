@@ -41,18 +41,20 @@ pub fn router() -> Router<AppState> {
         )
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Serialize)]
 pub enum OnNoData {
     Alerting,
+    #[default]
     NoData,
     #[serde(rename = "OK")]
     Ok,
     KeepLast,
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Serialize)]
 pub enum OnError {
     Alerting,
+    #[default]
     Error,
     #[serde(rename = "OK")]
     Ok,
@@ -111,11 +113,14 @@ pub struct Rule {
     #[serde(default)]
     pub rule_group: String,
     pub title: String,
+    #[serde(default)]
     pub condition: String,
     pub data: Vec<Query>,
+    #[serde(default)]
     pub no_data_state: OnNoData,
+    #[serde(default)]
     pub exec_err_state: OnError,
-    #[serde(rename = "for")]
+    #[serde(default, rename = "for")]
     pub pending: String,
     #[serde(default, rename = "keep_firing_for")]
     pub keep_firing: String,
@@ -128,11 +133,33 @@ pub struct Rule {
     /// A contact point of the rule's own, used instead of the policies.
     #[serde(default, rename = "notification_settings", skip_serializing_if = "Option::is_none")]
     pub notification_settings: Option<notify::Policy>,
-    #[serde(default, skip_serializing)]
-    pub record: Value,
+    /// Makes this a recording rule: its result is stored as a metric instead of raising alerts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub record: Option<Record>,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+pub struct Record {
+    pub metric: String,
+    /// The query whose result is stored.
+    pub from: String,
+    /// Empty means the one named by the setting `recording_rules.default_datasource_uid`.
+    #[serde(default)]
+    pub target_datasource_uid: String,
+}
+
+/// What Prometheus accepts as a metric name.
+fn is_metric(name: &str) -> bool {
+    let plain = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == ':';
+    !name.is_empty() && name.chars().all(plain) && !name.starts_with(|c: char| c.is_ascii_digit())
 }
 
 impl Rule {
+    /// The query that decides, or is recorded.
+    pub fn result(&self) -> &str {
+        self.record.as_ref().map_or(&self.condition, |record| &record.from)
+    }
+
     pub fn policy(&self) -> Policy {
         Policy {
             pending_secs: seconds(&self.pending).unwrap_or(0),
@@ -156,12 +183,12 @@ impl Rule {
             "Rule title must be 1 to 190 characters"
         } else if self.folder_uid.is_empty() || self.rule_group.is_empty() {
             "A rule needs a folder and a group"
-        } else if !self.data.iter().any(|query| query.ref_id == self.condition) {
-            "The condition must name one of the rule's queries"
+        } else if !self.data.iter().any(|query| query.ref_id == self.result()) {
+            "The condition, or what is recorded, must name one of the rule's queries"
         } else if seconds(&self.pending).is_none() || seconds(&self.keep_firing).is_none() {
             "Durations look like 30s, 5m or 1h30m"
-        } else if !self.record.is_null() {
-            "Recording rules are not supported yet"
+        } else if self.record.as_ref().is_some_and(|record| !is_metric(&record.metric)) {
+            "A metric name has letters, digits, _ and :, and does not start with a digit"
         } else if self
             .notification_settings
             .as_ref()

@@ -2,7 +2,11 @@
 //!
 //! An instance is one label set of a rule's condition, for example one host out of many.
 
-use std::{collections::BTreeMap, mem::discriminant, time::Duration};
+use std::{
+    collections::BTreeMap,
+    mem::discriminant,
+    time::{Duration, Instant},
+};
 
 use chrono::{DateTime, Utc};
 use futures_util::StreamExt as _;
@@ -12,11 +16,14 @@ use sqlx::PgPool;
 
 use super::{
     routing::Labels,
-    rules::Rule,
+    rules::{Record, Rule},
     state::{Outcome, Policy, State},
 };
 use crate::{
-    data::query::{Range, run_queries},
+    data::{
+        query::{Range, run_queries},
+        remote_write,
+    },
     frame::{Frame, Values},
 };
 
@@ -59,15 +66,14 @@ async fn tick(pool: &PgPool, now: DateTime<Utc>) -> Result<(), sqlx::Error> {
     .await?;
     futures_util::stream::iter(due)
         .for_each_concurrent(AT_ONCE, |due| async move {
-            let (seen, queries) = observe(pool, due.org_id, &due.spec, now).await;
-            if let Err(error) = store(pool, &due, &seen, &queries, now).await {
+            if let Err(error) = evaluate(pool, &due, now).await {
                 tracing::error!(%error, org = due.org_id, rule = due.uid, "alert state was not stored");
             }
         })
         .await;
     sqlx::query(
         "DELETE FROM alert_instance i USING alert_rule r
-         WHERE r.org_id = i.org_id AND r.uid = i.rule_uid AND r.is_paused",
+         WHERE r.org_id = i.org_id AND r.uid = i.rule_uid AND (r.is_paused OR r.spec ? 'record')",
     )
     .execute(pool)
     .await?;
@@ -76,6 +82,49 @@ async fn tick(pool: &PgPool, now: DateTime<Utc>) -> Result<(), sqlx::Error> {
         .execute(pool)
         .await?;
     Ok(())
+}
+
+async fn evaluate(pool: &PgPool, due: &Due, now: DateTime<Utc>) -> Result<(), sqlx::Error> {
+    let started = Instant::now();
+    let (seen, queries) = observe(pool, due.org_id, &due.spec, now).await;
+    let done = match (&due.spec.record, seen) {
+        (Some(target), Ok(series)) => record(pool, due, target, series, now).await,
+        (Some(_), Err(problem)) => Err(problem),
+        (None, seen) => {
+            store(pool, due, &seen, &queries, now).await?;
+            seen.map(drop)
+        }
+    };
+    sqlx::query("UPDATE alert_rule SET error = $3, took_seconds = $4 WHERE org_id = $1 AND uid = $2")
+        .bind(due.org_id)
+        .bind(&due.uid)
+        .bind(done.err().unwrap_or_default())
+        .bind(started.elapsed().as_secs_f64())
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+/// Stores the result of a recording rule under its metric name, with the labels of the rule.
+async fn record(pool: &PgPool, due: &Due, target: &Record, series: Series, now: DateTime<Utc>) -> Result<(), String> {
+    let mut uid = target.target_datasource_uid.clone();
+    if uid.is_empty() {
+        uid =
+            sqlx::query_scalar("SELECT value FROM server_setting WHERE key = 'recording_rules.default_datasource_uid'")
+                .fetch_optional(pool)
+                .await
+                .map_err(|error| error.to_string())?
+                .ok_or("The rule names no target data source and the server has no default one")?;
+    }
+    let samples: Vec<(Labels, f64)> = series
+        .into_iter()
+        .filter_map(|(mut labels, value)| {
+            labels.extend(due.spec.labels.clone());
+            labels.insert("__name__".into(), target.metric.clone());
+            Some((labels, value?))
+        })
+        .collect();
+    remote_write::write(pool, due.org_id, &uid, &samples, now.timestamp_millis()).await
 }
 
 /// The value of the condition per label set, or why the rule could not be evaluated.
@@ -103,7 +152,7 @@ async fn observe(pool: &PgPool, org_id: i64, rule: &Rule, now: DateTime<Utc>) ->
         .iter()
         .filter_map(|(name, result)| Some((name.clone(), latest(result.as_ref().ok()?))))
         .collect();
-    let seen = match results.remove(&rule.condition) {
+    let seen = match results.remove(rule.result()) {
         Some(Ok(frames)) => Ok(latest(&frames)),
         // The query that failed explains more than the expression that needed it.
         Some(Err(error)) => Err(results.into_values().find_map(Result::err).unwrap_or(error)),
@@ -319,6 +368,70 @@ mod tests {
 
     fn seen(pairs: &[(&str, f64)]) -> Seen {
         Ok(pairs.iter().map(|(name, value)| (host(name), Some(*value))).collect())
+    }
+
+    #[sqlx::test]
+    async fn a_recording_rule_stores_its_result_as_a_metric(pool: PgPool) {
+        use std::sync::{Arc, Mutex};
+        let written: Arc<Mutex<Vec<(String, Vec<u8>)>>> = Arc::default();
+        let log = written.clone();
+        let app = axum::Router::new().fallback(move |uri: axum::http::Uri, body: axum::body::Bytes| {
+            log.lock().unwrap().push((uri.to_string(), body.to_vec()));
+            async { axum::http::StatusCode::NO_CONTENT }
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+        let folder = json!({ "uid": "infra", "title": "Infra" });
+        assert_eq!(call(&pool, "POST", "/api/folders", ADMIN, Some(folder)).await.0, 200);
+        let mut uids = Vec::new();
+        for source in [
+            json!({ "name": "Test", "type": "testdata", "access": "proxy" }),
+            json!({ "name": "Prom", "type": "prometheus", "access": "proxy", "url": url }),
+        ] {
+            let made = call(&pool, "POST", "/api/datasources", ADMIN, Some(source)).await.1;
+            uids.push(made["datasource"]["uid"].as_str().unwrap().to_owned());
+        }
+        let rule = |metric: &str, target: &str| {
+            json!({
+                "uid": "load", "folderUID": "infra", "ruleGroup": "cpu", "title": "Load", "labels": { "team": "ops" },
+                "data": [
+                    { "refId": "A", "datasourceUid": uids[0], "relativeTimeRange": { "from": 600, "to": 0 },
+                      "model": { "scenarioId": "csv_metric_values", "stringInput": "1,5" } },
+                    { "refId": "B", "datasourceUid": "__expr__",
+                      "model": { "type": "reduce", "expression": "A", "reducer": "last" } },
+                ],
+                "record": { "metric": metric, "from": "B", "target_datasource_uid": target }
+            })
+        };
+        let rules = "/api/v1/provisioning/alert-rules";
+        let bad = rule("5 minutes", &uids[1]);
+        assert_eq!(call(&pool, "POST", rules, ADMIN, Some(bad)).await.0, 400);
+        let good = rule("load:last", &uids[1]);
+        assert_eq!(call(&pool, "POST", rules, ADMIN, Some(good)).await.0, 201);
+        let start: DateTime<Utc> = "2026-12-24T07:00:00Z".parse().unwrap();
+        tick(&pool, start).await.unwrap();
+        let found = written.lock().unwrap().clone();
+        assert_eq!((found.len(), found[0].0.as_str()), (1, "/api/v1/write"));
+        let text = String::from_utf8_lossy(&found[0].1).into_owned();
+        for part in ["__name__", "load:last", "team", "ops"] {
+            assert!(text.contains(part), "{part}: {text}");
+        }
+        assert!(found[0].1.windows(8).any(|bytes| bytes == 5.0_f64.to_le_bytes()));
+
+        let state = "/api/prometheus/grafana/api/v1/rules";
+        let first = async || call(&pool, "GET", state, ADMIN, None).await.1["data"]["groups"][0]["rules"][0].clone();
+        let shown = first().await;
+        assert_eq!((&shown["type"], &shown["health"]), (&json!("recording"), &json!("ok")));
+        assert_eq!((&shown["state"], &shown["alerts"]), (&Value::Null, &json!([])));
+
+        let astray = rule("load:last", "nowhere");
+        assert_eq!(call(&pool, "PUT", RULE, ADMIN, Some(astray)).await.0, 200);
+        tick(&pool, start + chrono::Duration::seconds(60)).await.unwrap();
+        let shown = first().await;
+        assert_eq!(shown["health"], "error");
+        assert_eq!(shown["lastError"], "The target data source does not exist");
     }
 
     #[test]
