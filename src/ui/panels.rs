@@ -493,6 +493,28 @@ pub(super) struct Heat {
     pub(super) legend: Vec<(usize, String)>,
 }
 
+/// The series with the values the panel filters out turned into holes: `le` hides what is at or
+/// below it, `ge` what is at or above it.
+fn kept(series: &[Series], filter: &Value) -> Vec<Series> {
+    let (le, ge) = (filter["le"].as_f64(), filter["ge"].as_f64());
+    series
+        .iter()
+        .map(|s| Series {
+            name: s.name.clone(),
+            points: s
+                .points
+                .iter()
+                .map(|&(t, v)| {
+                    (
+                        t,
+                        v.filter(|v| le.is_none_or(|le| *v > le) && ge.is_none_or(|ge| *v < ge)),
+                    )
+                })
+                .collect(),
+        })
+        .collect()
+}
+
 /// One observation, and the cell it falls in when it has one.
 pub(super) struct Mark {
     /// (row, column) of the heatmap.
@@ -759,8 +781,17 @@ pub(super) fn timeline(frames: &[(String, Frame)], options: &Options, (from, to)
             let own = options.field(&name, "number", &frame.ref_id);
             let own = own.spanned(numbers.filter_map(|v| *v));
             let mut runs: Vec<(Option<String>, i64)> = Vec::new();
+            let mut before: Option<i64> = None;
             for (t, state) in times.iter().zip(states) {
                 let Some(t) = t else { continue };
+                // A silence longer than the panel allows is a hole, not more of the last state.
+                if let Some(end) = before
+                    .zip(options.look.gap_after)
+                    .and_then(|(b, gap)| (*t - b > gap).then_some(b + gap))
+                {
+                    runs.push((None, end));
+                }
+                before = Some(*t);
                 if !options.look.merge || runs.last().is_none_or(|run| run.0 != state) {
                     runs.push((state, *t));
                 }
@@ -1153,6 +1184,8 @@ fn layout(options: &Options) -> String {
 
 /// What the page shows of the log lines: searched, ordered and folded as asked.
 struct Logs {
+    level: bool,
+    small: bool,
     lines: Vec<Line>,
     find: String,
     /// The parameter the search box sends, and the ones it has to keep.
@@ -1379,6 +1412,8 @@ fn logs(panel: &Panel) -> Logs {
         name,
         hidden,
         time: options["showTime"] != false,
+        level: options["showLevel"] != false,
+        small: options["fontSize"] == "small",
         wrap: options["wrapLogMessage"] != false,
         labels: options["showLabels"] != false,
         details,
@@ -1517,11 +1552,12 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
             let log = (scale["type"] == "log").then(|| scale["log"].as_f64().filter(|b| *b > 1.0).unwrap_or(2.0));
             let size = by_value["value"].as_str().and_then(|v| v.parse().ok());
             let calculated = chosen["calculate"] == true;
+            let kept = kept(panel.series, &chosen["filterValues"]);
             let heat = match calculated {
-                true => counted(panel.series, size, log),
-                false => heatmap(panel.series),
+                true => counted(&kept, size, log),
+                false => heatmap(&kept),
             };
-            let edges = calculated.then(|| steps(panel.series, size, log));
+            let edges = calculated.then(|| steps(&kept, size, log));
             let observed = super::dashboards::observed(panel.frames, panel.page.root.as_deref());
             if observed.len() > MAX_MARKS {
                 view.note = Some("Only the first 100 exemplars are shown.");
@@ -1745,6 +1781,24 @@ mod tests {
     fn log_steps_mirror_negative_values_around_zero() {
         let edges = powers(&[series("a", &[-4.0, 0.0, 2.0])], 2.0);
         assert_eq!(edges, [(-8.0, -4.0), (-4.0, -2.0), (-2.0, 2.0), (2.0, 4.0), (4.0, 8.0)]);
+    }
+
+    #[test]
+    fn heat_values_can_be_filtered_and_long_silences_are_holes() {
+        let found = kept(&[series("a", &[0.0, 5.0, 9.0])], &json!({ "le": 0, "ge": 9 }));
+        let values: Vec<Option<f64>> = found[0].points.iter().map(|p| p.1).collect();
+        assert_eq!(values, [None, Some(5.0), None]);
+        let frame = Frame::new(
+            "up",
+            vec![
+                Field::new("time", Values::Time(vec![Some(0), Some(600_000)])),
+                Field::new("value", Values::Number(vec![Some(1.0), Some(1.0)])),
+            ],
+        );
+        let options = Options::read(&json!({ "options": { "insertNulls": 60_000 } }));
+        let tracks = timeline(&[("A".into(), frame)], &options, (0, 700_000));
+        assert_eq!(tracks[0].spans.len(), 2);
+        assert_eq!(tracks[0].spans[0].to, 60_000);
     }
 
     #[test]
