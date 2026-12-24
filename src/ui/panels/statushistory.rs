@@ -82,7 +82,8 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
                         Some(mapped) => mapped.1,
                         None => raw?.parse().ok().map(|v| options.level(v).0).unwrap_or_default(),
                     };
-                    let state = mapped.map(|m| m.0).or_else(|| raw.map(str::to_owned))?;
+                    let written = |r: &str| r.parse().map_or_else(|_| r.to_owned(), |v| options.number(v));
+                    let state = mapped.map(|m| m.0).or_else(|| raw.map(written))?;
                     if !shades.contains(&state) {
                         shades.push(state.clone());
                     }

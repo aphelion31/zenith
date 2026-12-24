@@ -5,10 +5,7 @@ use askama::Template;
 use serde_json::Value;
 
 use super::Panel;
-use crate::{
-    frame::Values,
-    ui::{chart::number, options::Options},
-};
+use crate::{frame::Values, ui::options::Options};
 
 const MAX_ELEMENTS: usize = 100;
 const MAX_SIDE: f64 = 4000.0;
@@ -76,7 +73,10 @@ fn element(panel: &Panel, options: &Options, item: &Value) -> Element {
             level = mapped.1;
             mapped.0
         }
-        None if field.is_some() => value.map(number).or(raw).unwrap_or_else(|| "No data".into()),
+        None if field.is_some() => value
+            .map(|v| options.number(v))
+            .or(raw)
+            .unwrap_or_else(|| "No data".into()),
         None => raw.unwrap_or_default(),
     };
     Element {

@@ -228,6 +228,7 @@ mod tests {
         );
         let json = json!({});
         let html = draw(&Panel {
+            page: &Default::default(),
             id: "p",
             title: "Services",
             unit: "",
