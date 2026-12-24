@@ -793,8 +793,9 @@ pub async fn rotate_key(pool: &PgPool, current: &str, next: &str) -> anyhow::Res
             .await?;
     }
     let values = crate::secure::rotate(&mut tx, &current, &next).await?;
+    let git = crate::git_sync::connections::rotate(&mut tx, &current, &next).await?;
     tx.commit().await?;
-    Ok(rows.len() + points.len() + values)
+    Ok(rows.len() + points.len() + values + git)
 }
 
 /// GET below a data source's URL, for variable options. The caller has checked the org.

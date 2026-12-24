@@ -328,6 +328,10 @@ const SETTINGS: &[(&str, Check)] = &[
             .all(|target| matches!(target.trim(), "folder" | "folderless"))
     }),
     ("provisioning.max_job_body_size", count),
+    ("provisioning.connection_types", |v| {
+        v.split(['|', ','])
+            .all(|kind| matches!(kind.trim(), "github" | "githubOAuth" | "gitOAuth"))
+    }),
     ("provisioning.max_repositories", count),
     ("provisioning.max_file_size", positive),
     ("provisioning.max_resources_per_repository", count),

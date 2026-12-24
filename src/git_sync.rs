@@ -5,6 +5,7 @@
 //! Main functions: add, remove, sync, run. Side effects: HTTP requests, saves dashboards and
 //! deletes those it made whose file is gone.
 
+pub(crate) mod connections;
 mod hosts;
 mod jobs;
 
@@ -20,7 +21,7 @@ use axum::{
     body::Bytes,
     extract::{ConnectInfo, Extension, Path, State},
     http::{HeaderMap, StatusCode},
-    routing::{get, post},
+    routing::{delete, get, post},
 };
 use flate2::read::GzDecoder;
 use hmac::{Hmac, Mac as _};
@@ -58,6 +59,7 @@ struct Limits {
     /// The kinds of repository that may be added.
     types: String,
     /// For one dashboard.
+    connection_types: String,
     timeout: Duration,
 }
 
@@ -84,6 +86,9 @@ async fn limits(pool: &PgPool) -> Result<Limits, sqlx::Error> {
             .collect(),
         insecure: get("allow_insecure") == Some("true"),
         targets: get("allowed_targets").unwrap_or("folder|folderless").to_owned(),
+        connection_types: get("connection_types")
+            .unwrap_or("github|githubOAuth|gitOAuth")
+            .to_owned(),
         types: get("repository_types").unwrap_or("git|github|local").to_owned(),
         timeout: Duration::from_secs(span("sync_resource_timeout").map_or(60, |s| s as u64)),
     })
@@ -219,6 +224,12 @@ pub async fn add(pool: &PgPool, me: &Session, new: New) -> Result<(), Error> {
     if limits.repositories > 0 && count as usize >= limits.repositories {
         return Err(bad("This organization already reads as many repositories as allowed"));
     }
+    if new.token.starts_with(connections::REFERENCE) {
+        let found = connections::resolve(pool, me.org_id, new.token.clone(), &new.url).await;
+        if found.is_err() {
+            return Err(bad("There is no connection of that name for this address"));
+        }
+    }
     let secrets = Secrets::from([("token".to_owned(), new.token)]);
     let sealed = Key::from_env().seal(&owner(me.org_id), &secrets)?;
     sqlx::query(
@@ -269,15 +280,16 @@ pub async fn sync_now(pool: &PgPool, me: &Session, id: i64) -> Result<(), Error>
     Ok(())
 }
 
-fn token(sync: &Repository) -> Result<String, String> {
+async fn token(pool: &PgPool, sync: &Repository) -> Result<String, String> {
     let mut secrets = Key::from_env()
         .open(&owner(sync.org_id), &sync.token)
         .map_err(|_| "The stored token cannot be read")?;
-    Ok(secrets.remove("token").unwrap_or_default())
+    let typed = secrets.remove("token").unwrap_or_default();
+    connections::resolve(pool, sync.org_id, typed, &sync.url).await
 }
 
-async fn download(sync: &Repository) -> Result<Vec<u8>, String> {
-    let token = token(sync)?;
+async fn download(pool: &PgPool, sync: &Repository) -> Result<Vec<u8>, String> {
+    let token = token(pool, sync).await?;
     // The address may hold a secret, so errors never repeat it.
     let mut response = if sync.kind == "github" {
         hosts::tarball(&sync.url, &token, &sync.branch).await?
@@ -379,7 +391,7 @@ async fn contents(pool: &PgPool, sync: &Repository, limits: &Limits) -> Result<B
     if !secure(limits, &sync.url) || !allowed(limits, &sync.url) {
         return Err("This server does not allow that address".into());
     }
-    files(&download(sync).await?, &sync.path, limits)
+    files(&download(pool, sync).await?, &sync.path, limits)
 }
 
 /// Saves what differs and says in a sentence what happened.
@@ -609,7 +621,7 @@ pub async fn write(pool: &PgPool, me: &Session, id: i64, uid: &str, new: Push) -
             .map_err(refused)?;
         None
     } else {
-        let token = token(&sync).map_err(refused)?;
+        let token = token(pool, &sync).await.map_err(refused)?;
         let change = hosts::Change {
             path: &path,
             content: &content,
@@ -631,6 +643,8 @@ pub struct Push {
 
 pub fn router() -> Router<AppState> {
     Router::new()
+        .route("/api/git-connections", get(connections::list).post(connections::create))
+        .route("/api/git-connections/{name}", delete(connections::remove))
         .route("/api/git-sync/{id}/write/{uid}", post(write_back))
         .route("/api/git-sync/{id}/webhook", get(webhook).post(hook))
         .route("/api/git-sync/{id}/jobs", get(jobs::list).post(jobs::create))
@@ -856,6 +870,45 @@ mod tests {
         ] {
             assert!(calls.contains(call), "{calls}");
         }
+    }
+
+    #[sqlx::test]
+    async fn a_connection_token_stays_below_its_address(pool: PgPool) {
+        use crate::access::testing::*;
+        let new = json!({ "name": "hub", "type": "github", "url": "https://github.com/acme", "token": "secret" });
+        root(&pool, "POST", "/api/git-connections", new.clone()).await;
+        let listed = root(&pool, "GET", "/api/git-connections", Value::Null).await;
+        assert_eq!(
+            listed,
+            json!([{ "name": "hub", "type": "github", "url": "https://github.com/acme" }])
+        );
+        let resolve = async |url: &str| connections::resolve(&pool, 1, "$connection:hub".into(), url).await;
+        assert_eq!(resolve("https://github.com/acme/boards").await, Ok("secret".into()));
+        assert!(resolve("https://github.com/acme/../evil/boards").await.is_err());
+        assert!(resolve("https://evil.test/acme/boards").await.is_err());
+
+        let me = provision::system(&pool, 1).await.unwrap();
+        let repository = New {
+            url: "https://github.com/acme/boards".into(),
+            token: "$connection:hub".into(),
+            path: String::new(),
+            folder: String::new(),
+            interval_minutes: 5,
+            kind: "github".into(),
+            branch: String::new(),
+        };
+        add(&pool, &me, repository).await.unwrap();
+        let path = "/api/git-connections/hub";
+        assert_eq!(status(&pool, "DELETE", path, ROOT, Value::Null).await, 409);
+        let id = list(&pool, &me).await.unwrap()[0].id;
+        remove(&pool, &me, id).await.unwrap();
+        root(&pool, "DELETE", path, Value::Null).await;
+
+        sqlx::query("INSERT INTO server_setting (key, value) VALUES ('provisioning.connection_types', 'gitOAuth')")
+            .execute(&pool)
+            .await
+            .unwrap();
+        assert_eq!(status(&pool, "POST", "/api/git-connections", ROOT, new).await, 400);
     }
 
     #[sqlx::test]
