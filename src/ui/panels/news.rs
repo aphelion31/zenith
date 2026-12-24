@@ -31,6 +31,8 @@ struct Entry {
     t: Option<i64>,
     at: String,
     summary: String,
+    /// The address of the entry's picture, linked since pictures from elsewhere are blocked.
+    image: Option<String>,
 }
 
 type Cache = HashMap<String, (Instant, Arc<Vec<Entry>>)>;
@@ -104,7 +106,17 @@ fn parse(xml: &str) -> Result<Vec<Entry>, &'static str> {
                 let read = DateTime::parse_from_rfc2822(&date).or_else(|_| DateTime::parse_from_rfc3339(&date));
                 read.ok().map(|d| d.timestamp())
             });
+            let image = item
+                .children()
+                .find(|c| {
+                    let picture = c.attribute("type").is_none_or(|t| t.starts_with("image/"));
+                    matches!(c.tag_name().name(), "enclosure" | "thumbnail" | "content") && picture
+                })
+                .and_then(|c| c.attribute("url"))
+                .filter(|u| u.starts_with("https://") || u.starts_with("http://"))
+                .map(str::to_owned);
             Entry {
+                image,
                 title: child(item, &["title"]).map_or_else(|| "Untitled".into(), |t| plain(&t)),
                 url,
                 t,

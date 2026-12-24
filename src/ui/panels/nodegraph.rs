@@ -46,6 +46,8 @@ struct View<'a> {
     width: usize,
     height: usize,
     cut: bool,
+    /// What was asked for that is drawn another way.
+    note: Option<String>,
 }
 
 /// The column of each node: one right of its furthest caller. Loops stop after a full round.
@@ -146,12 +148,20 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
             stats.push(columns::text(frame, "mainstat", i));
         }
     }
-    let level = levels(nodes.len(), &links);
-    let mut filled: HashMap<usize, usize> = HashMap::new();
-    for (node, level) in nodes.iter_mut().zip(level) {
-        let row = filled.entry(level).or_default();
-        (node.x, node.y) = (level * COLUMN + 70, *row * ROW + 24);
-        *row += 1;
+    let layout = panel.json["options"]["layoutAlgorithm"].as_str().unwrap_or("layered");
+    if layout == "grid" {
+        let across = (nodes.len() as f64).sqrt().ceil().max(1.0) as usize;
+        for (i, node) in nodes.iter_mut().enumerate() {
+            (node.x, node.y) = (i % across * COLUMN + 70, i / across * ROW + 24);
+        }
+    } else {
+        let level = levels(nodes.len(), &links);
+        let mut filled: HashMap<usize, usize> = HashMap::new();
+        for (node, level) in nodes.iter_mut().zip(level) {
+            let row = filled.entry(level).or_default();
+            (node.x, node.y) = (level * COLUMN + 70, *row * ROW + 24);
+            *row += 1;
+        }
     }
     let edges = links
         .iter()
@@ -177,6 +187,8 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         nodes,
         edges,
         cut,
+        note: (!matches!(layout, "layered" | "grid"))
+            .then(|| format!("The layout {layout} is not available, the nodes are drawn in layers.")),
     }
     .render()
 }
@@ -242,5 +254,20 @@ mod tests {
         assert_eq!(html.matches("<circle").count(), 3);
         assert_eq!(html.matches("class=\"link-line\"").count(), 2);
         assert!(!html.contains("<db>") && !html.contains("style="), "{html}");
+        for (layout, wanted) in [("grid", "cx=\"70\" cy=\"100\""), ("force", "drawn in layers")] {
+            let json = json!({ "options": { "layoutAlgorithm": layout } });
+            let html = draw(&Panel {
+                page: &Default::default(),
+                id: "p",
+                title: "Services",
+                unit: "",
+                json: &json,
+                series: &[],
+                frames: &frames,
+                range: (0, 1),
+            })
+            .unwrap();
+            assert!(html.contains(wanted) && html.contains("data-zoom"), "{html}");
+        }
     }
 }

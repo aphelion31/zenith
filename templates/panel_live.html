@@ -6,6 +6,7 @@
     <p class="muted" role="status">Waiting for messages</p>
     <pre class="scroll" tabindex="0" aria-label="Messages"></pre>
   </div>
+  {% if let Some(url) = publish %}<form class="filter" data-publish="{{ url }}"><textarea class="input" rows="2" maxlength="10000" aria-label="Message to publish" required></textarea><button class="btn" data-variant="outline" type="submit">Publish</button><span class="muted" role="status"></span></form>{% endif %}
   <noscript><p class="nodata">Live messages need script in the browser.</p></noscript>
   {% else %}<p class="nodata">No channel yet. Choose a stream or a dashboard in the panel.</p>{% endif %}
 </figure>

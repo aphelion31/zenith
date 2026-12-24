@@ -1,11 +1,13 @@
 <figure class="zchart">
   <figcaption><h3 id="{{ id }}-h">{{ title }}</h3></figcaption>
-  <svg class="map" viewBox="{{ view }}" role="img" aria-labelledby="{{ id }}-h {{ id }}-d">
+  <svg class="map" data-zoom viewBox="{{ view }}" role="img" aria-labelledby="{{ id }}-h {{ id }}-d">
     <desc id="{{ id }}-d">World map with {{ places.len() }} places, listed in the table below.</desc>
     <path class="land" d="{{ land }}" />
-    {% for p in places %}<circle class="place s{{ p.style }} {{ p.level }}" cx="{{ p.lon }}" cy="{{ p.y }}" r="{{ p.radius }}"><title>{{ p.name }} {{ p.text }} {{ p.words }}</title></circle>{% endfor %}
+    {% for (style, d) in routes %}<path class="route s{{ style }}" d="{{ d }}" vector-effect="non-scaling-stroke" />{% endfor %}
+    {% for p in places %}<circle class="place s{{ p.style }} {{ p.level }}{% if p.spot %} spot{% endif %}" cx="{{ p.lon }}" cy="{{ p.y }}" r="{{ p.radius }}"><title>{{ p.name }} {{ p.text }} {{ p.words }}</title></circle>{% endfor %}
   </svg>
   {% if !layers.is_empty() %}<ul class="listing">{% for (style, name) in layers %}<li><span class="s{{ style }}">●</span> {{ name }}</li>{% endfor %}</ul>{% endif %}
+  {% for note in notes %}<p class="muted zone">{{ note }}</p>{% endfor %}
   {% if lost > 0 %}<p class="muted zone">Not on the map: {{ lost }}. Their position or country is not known.</p>{% endif %}
   {% if places.is_empty() %}<p class="nodata">No places for this period. The query needs latitude and longitude, a geohash, or a country.</p>{% else %}
   {% if cut %}<p class="muted zone">Only the first 500 places are drawn.</p>{% endif %}

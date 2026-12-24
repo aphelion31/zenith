@@ -5,7 +5,10 @@ use askama::Template;
 use serde_json::Value;
 
 use super::Panel;
-use crate::{frame::Values, ui::options::Options};
+use crate::{
+    frame::Values,
+    ui::{options::Options, table::image_source},
+};
 
 const MAX_ELEMENTS: usize = 100;
 const MAX_SIDE: f64 = 4000.0;
@@ -22,6 +25,8 @@ struct Element {
     text: String,
     level: &'static str,
     words: String,
+    /// The picture of an image or icon element the browser may load.
+    image: Option<String>,
     /// Names of the elements it points to.
     to: Vec<String>,
 }
@@ -79,10 +84,18 @@ fn element(panel: &Panel, options: &Options, item: &Value) -> Element {
             .unwrap_or_else(|| "No data".into()),
         None => raw.unwrap_or_default(),
     };
+    let pictured = matches!(kind, "image" | "icon");
+    let path = item["config"]["path"]["fixed"].as_str().filter(|_| pictured);
+    let image = path.and_then(|path| image_source(path, panel.page.root.as_deref()));
+    let text = match (path, &image) {
+        (Some(_), None) => "Picture from another site".into(),
+        _ => text,
+    };
     Element {
+        image,
         name: item["name"].as_str().unwrap_or(kind).to_owned(),
         round: matches!(kind, "ellipse" | "server"),
-        shape: kind != "text",
+        shape: kind != "text" && !pictured,
         x: side("left", 0.0),
         y: side("top", 0.0),
         width: side("width", 120.0),
@@ -143,6 +156,18 @@ mod tests {
 
     use super::*;
     use crate::ui::panels::xychart::tests::{column, drawn};
+
+    #[test]
+    fn pictures_of_this_server_are_drawn_and_others_named() {
+        let element = |url: &str| json!({ "type": "image", "config": { "path": { "fixed": url } } });
+        let elements = json!([element("data:image/png;base64,AA=="), element("https://x.test/a.png")]);
+        let html = drawn(draw, json!({ "root": { "elements": elements } }), vec![]);
+        assert_eq!(html.matches("<image").count(), 1);
+        assert!(
+            html.contains("Picture from another site") && !html.contains("x.test"),
+            "{html}"
+        );
+    }
 
     #[test]
     fn places_elements_and_fills_them_from_the_data() {

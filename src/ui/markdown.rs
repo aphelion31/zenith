@@ -15,9 +15,19 @@ pub fn panel(panel: &Value) -> (&str, Option<String>) {
     let html = match panel["options"]["mode"].as_str().unwrap_or(MODES[0].0) {
         "markdown" => Some(render(raw)),
         "html" => Some(ammonia::clean(raw)),
+        _ if panel["options"]["code"]["showLineNumbers"] == true => Some(numbered(raw)),
         _ => None,
     };
     (raw, html)
+}
+
+/// Code with a number in front of every line, as an ordered list.
+fn numbered(source: &str) -> String {
+    let lines: String = source
+        .lines()
+        .map(|line| format!("<li><code>{}</code></li>", ammonia::clean_text(line)))
+        .collect();
+    format!("<ol class=\"code-lines\">{lines}</ol>")
 }
 
 fn safe(url: CowStr) -> CowStr {
@@ -76,6 +86,15 @@ mod tests {
         let html = render("[a](javascript:alert(1)) [b](DATA:text/html,x) ![pic](vbscript:x)");
         assert_eq!(html.matches("href=\"#\"").count(), 3, "{html}");
         assert!(!render("![pic](https://example.com/a.png)").contains("<img"));
+    }
+
+    #[test]
+    fn code_can_number_its_lines() {
+        let json = serde_json::json!({ "options": { "mode": "code", "content": "a <b>\nc",
+            "code": { "showLineNumbers": true } } });
+        let html = panel(&json).1.unwrap();
+        assert!(html.starts_with("<ol class=\"code-lines\">") && html.matches("<li>").count() == 2);
+        assert!(!html.contains("<b>"), "{html}");
     }
 
     #[test]
