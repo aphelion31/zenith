@@ -720,6 +720,28 @@ async fn a_linked_panel_is_drawn_from_its_library_panel(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn a_version_two_dashboard_is_imported_and_drawn(pool: PgPool) {
+    let note = json!({ "kind": "Panel", "spec": { "id": 1, "title": "Note", "vizConfig": {
+        "group": "text", "spec": { "options": { "content": "Written the new way" } } } } });
+    let item = json!({ "spec": { "x": 0, "y": 0, "width": 8, "height": 4, "element": { "name": "n" } } });
+    let dashboard = json!({ "apiVersion": "dashboard.grafana.app/v2", "metadata": { "name": "two" }, "spec": {
+        "title": "Second schema", "elements": { "n": note },
+        "layout": { "kind": "GridLayout", "spec": { "items": [item] } } } });
+    let body = json!({ "dashboard": dashboard });
+    let (status, out) = call(&pool, "POST", "/api/dashboards/import", ADMIN, Some(body)).await;
+    assert_eq!(status, 200, "{out}");
+    assert_eq!(
+        (out["uid"].as_str(), out["title"].as_str()),
+        (Some("two"), Some("Second schema"))
+    );
+    let (_, _, html) = send(&pool, "user", "/d/two", None).await;
+    assert!(
+        html.contains("Written the new way") && html.contains("/grid.css?p=0.0.8.4\""),
+        "{html}"
+    );
+}
+
+#[sqlx::test]
 async fn another_org_cannot_see_or_edit_a_dashboard(pool: PgPool) {
     save(&pool, json!({ "uid": "mine", "title": "Mine" })).await;
     let (_, org) = call(&pool, "POST", "/api/orgs", ADMIN, Some(json!({ "name": "Other" }))).await;
