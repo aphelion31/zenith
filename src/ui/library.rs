@@ -675,10 +675,10 @@ async fn change_deleted(
         let (me, state, path) = (me.clone(), State(pool.clone()), Path(uid.clone()));
         if field(&form, "action") == "delete" {
             confirmed(&form)?;
-            trash::remove(me, state, path).await?;
+            let _ = trash::remove(me, state, path).await?;
             Ok::<_, Error>("/dashboard/recently-deleted".to_owned())
         } else {
-            trash::restore(me, state, path).await?;
+            let _ = trash::restore(me, state, path).await?;
             Ok(format!("/d/{uid}"))
         }
     };
