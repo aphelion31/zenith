@@ -30,6 +30,7 @@ hmac = "0.12"
 lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "tokio1-rustls-tls"] }
 libsqlite3-sys = "0.30"
 regex = "1"
+ring = "0.17"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 rust_decimal = "1"
 serde = { version = "1", features = ["derive"] }

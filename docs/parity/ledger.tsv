@@ -1352,11 +1352,11 @@ contact-point	configure-wecom	done	Group robot as markdown, or text with mention
 contact-point	pager-duty	done	Events API v2 with severity, class, component, group, client, summary and details
 contact-point	webhook-notifier	todo	POST or PUT, basic or header auth, custom headers, maxAlerts, HMAC signature, TLS options. No custom payload template or OAuth2
 datasource	alertmanager	done
-datasource	aws-cloudwatch	todo
-datasource	azure-monitor	todo
+datasource	aws-cloudwatch	todo	Missing: wildcard and multi value dimensions, IAM role and default chain sign in, cross account, log anomalies and annotation queries
+datasource	azure-monitor	todo	Missing: resource graph and trace queries, managed and workload identity sign in, template variable lookups
 datasource	dashboard	todo	Missing: reusing the results of another panel is done by the interface, not built yet
 datasource	elasticsearch	todo	Missing: AWS SigV4 signing and ES|QL queries
-datasource	google-cloud-monitoring	todo
+datasource	google-cloud-monitoring	todo	Missing: SLO and MQL queries, sign in with the machine identity, template variable lookups
 datasource	grafana	todo	Missing: the built-in source with its random walk and annotation queries
 datasource	grafana-testdata-datasource	done
 datasource	graphite	done

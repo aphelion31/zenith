@@ -1022,3 +1022,154 @@ async fn one_request_may_mix_data_sources(pool: PgPool) {
     assert_eq!(values(&out, "A")[1], json!([1.0]));
     assert_eq!(values(&out, "B")[1], json!([7.0]));
 }
+
+#[sqlx::test]
+async fn cloudwatch_metrics_and_log_queries(pool: PgPool) {
+    let (url, seen) = stub(json!({
+        "MetricDataResults": [{ "Label": "CPU", "Timestamps": [1700000000], "Values": [3.5] }],
+        "queryId": "q1",
+        "status": "Complete",
+        "results": [[
+            { "field": "@timestamp", "value": "2023-11-14 22:13:20.000" },
+            { "field": "n", "value": "2" },
+            { "field": "@ptr", "value": "x" }
+        ]]
+    }))
+    .await;
+    let uid = create(
+        &pool,
+        json!({ "name": "CW", "type": "cloudwatch", "url": url,
+                "jsonData": { "defaultRegion": "eu-west-1" },
+                "secureJsonData": { "accessKey": "AKID", "secretKey": "hidden-key" } }),
+    )
+    .await;
+    let (status, out) = query(
+        &pool,
+        json!([
+            { "refId": "A", "datasource": { "uid": uid }, "namespace": "AWS/EC2", "metricName": "CPUUtilization",
+              "dimensions": { "InstanceId": ["i-1"] }, "statistic": "Maximum", "period": "300", "region": "default" },
+            { "refId": "B", "datasource": { "uid": uid }, "queryMode": "Logs", "expression": "stats count() as n",
+              "logGroupNames": ["app"] },
+        ]),
+    )
+    .await;
+    assert_eq!(status, 200, "{out}");
+    assert_eq!(values(&out, "A"), json!([[1700000000000i64], [3.5]]));
+    assert_eq!(values(&out, "B"), json!([[1700000000000i64], [2.0]]));
+    let seen = seen.lock().unwrap().join("\n");
+    assert!(
+        seen.contains("\"Stat\":\"Maximum\"") && seen.contains("\"Value\":\"i-1\""),
+        "{seen}"
+    );
+    assert!(seen.contains("auth=AWS4-HMAC-SHA256 Credential=AKID/"), "{seen}");
+    assert!(seen.contains("/eu-west-1/logs/aws4_request"), "{seen}");
+    assert!(!seen.contains("hidden-key"));
+    let health = format!("/api/datasources/uid/{uid}/health");
+    assert_eq!(call(&pool, "GET", &health, ADMIN, None).await.0, 200);
+    other_org(&pool).await;
+    assert_eq!(call(&pool, "GET", &health, ADMIN, None).await.0, 404);
+}
+
+#[sqlx::test]
+async fn azure_metrics_and_log_queries(pool: PgPool) {
+    let (url, seen) = stub(json!({
+        "access_token": "tok",
+        "value": [{ "name": { "value": "Percentage CPU" }, "timeseries": [{
+            "metadatavalues": [],
+            "data": [{ "timeStamp": "2023-11-14T22:13:20Z", "average": 4 }]
+        }] }],
+        "tables": [{
+            "name": "PrimaryResult",
+            "columns": [{ "name": "TimeGenerated", "type": "datetime" }, { "name": "Count", "type": "long" }],
+            "rows": [["2023-11-14T22:13:20Z", 9]]
+        }]
+    }))
+    .await;
+    let uid = create(
+        &pool,
+        json!({ "name": "Az", "type": "grafana-azure-monitor-datasource", "url": url,
+                "jsonData": { "tenantId": "t1", "clientId": "c1", "subscriptionId": "s1" },
+                "secureJsonData": { "clientSecret": "shh" } }),
+    )
+    .await;
+    let (status, out) = query(
+        &pool,
+        json!([
+            { "refId": "A", "datasource": { "uid": uid }, "queryType": "Azure Monitor", "azureMonitor": {
+                "resources": [{ "resourceGroup": "rg", "resourceName": "vm1" }],
+                "metricNamespace": "Microsoft.Compute/virtualMachines",
+                "metricName": "Percentage CPU", "aggregation": "Average" } },
+            { "refId": "B", "datasource": { "uid": uid }, "queryType": "Azure Log Analytics",
+              "azureLogAnalytics": { "workspace": "w1", "query": "Heartbeat | count" } },
+        ]),
+    )
+    .await;
+    assert_eq!(status, 200, "{out}");
+    assert_eq!(values(&out, "A"), json!([[1700000000000i64], [4.0]]));
+    assert_eq!(values(&out, "B"), json!([[1700000000000i64], [9.0]]));
+    let seen = seen.lock().unwrap().join("\n");
+    assert!(seen.contains("/t1/oauth2/v2.0/token"), "{seen}");
+    assert!(seen.contains(
+        "/subscriptions/s1/resourceGroups/rg/providers/Microsoft.Compute/virtualMachines/vm1/providers/microsoft.insights/metrics?"
+    ));
+    assert!(
+        seen.contains("/v1/workspaces/w1/query") && seen.contains("auth=Bearer tok"),
+        "{seen}"
+    );
+}
+
+#[sqlx::test]
+async fn google_cloud_time_series_and_promql(pool: PgPool) {
+    // A throwaway key, made for this run so none is stored in the repository.
+    let made = std::process::Command::new("openssl")
+        .args(["genpkey", "-algorithm", "RSA", "-pkeyopt", "rsa_keygen_bits:2048"])
+        .output()
+        .expect("openssl is needed for this test");
+    let pem = String::from_utf8(made.stdout).unwrap();
+    let (url, seen) = stub(json!({
+        "access_token": "tok",
+        "timeSeries": [{
+            "metric": { "type": "compute.googleapis.com/x", "labels": {} },
+            "resource": { "labels": { "zone": "a" } },
+            "points": [
+                { "interval": { "endTime": "2023-11-14T22:14:20Z" }, "value": { "int64Value": "7" } },
+                { "interval": { "endTime": "2023-11-14T22:13:20Z" }, "value": { "doubleValue": 5 } }
+            ]
+        }],
+        "status": "success",
+        "data": { "resultType": "vector", "result": [{ "metric": {}, "value": [1700000000, "2"] }] }
+    }))
+    .await;
+    let uid = create(
+        &pool,
+        json!({ "name": "GCM", "type": "stackdriver", "url": url,
+                "jsonData": { "clientEmail": "a@p.iam.gserviceaccount.com", "defaultProject": "p1" },
+                "secureJsonData": { "privateKey": pem } }),
+    )
+    .await;
+    let (status, out) = query(
+        &pool,
+        json!([
+            { "refId": "A", "datasource": { "uid": uid }, "queryType": "timeSeriesList", "timeSeriesList": {
+                "filters": ["metric.type", "=", "compute.googleapis.com/x", "AND", "resource.label.zone", "=~", "a.*"] } },
+            { "refId": "B", "datasource": { "uid": uid }, "queryType": "promQL", "promQLQuery": { "expr": "up" } },
+        ]),
+    )
+    .await;
+    assert_eq!(status, 200, "{out}");
+    assert_eq!(
+        values(&out, "A"),
+        json!([[1700000000000i64, 1700000060000i64], [5.0, 7.0]])
+    );
+    assert_eq!(values(&out, "B")[1], json!([2.0]));
+    let seen = seen.lock().unwrap().join("\n");
+    assert!(seen.contains("/v3/projects/p1/timeSeries?"), "{seen}");
+    assert!(
+        seen.contains("grant_type=urn%3Aietf") && seen.contains("auth=Bearer tok"),
+        "{seen}"
+    );
+    assert!(
+        seen.contains("/v1/projects/p1/location/global/prometheus/api/v1/query_range"),
+        "{seen}"
+    );
+}

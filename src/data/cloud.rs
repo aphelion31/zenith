@@ -1,0 +1,822 @@
+//! Amazon CloudWatch, Azure Monitor and Google Cloud Monitoring.
+//!
+//! Each talks to the vendor's public endpoints. A data source URL replaces all of them, for a private
+//! endpoint or an emulator. It is the only setting that can move where credentials are sent, and
+//! changing it requires sending them again.
+
+use std::{collections::HashMap, time::Duration};
+
+use base64::{Engine, engine::general_purpose};
+use chrono::{DateTime, SecondsFormat, Utc};
+use hmac::{Hmac, Mac};
+use reqwest::{Client, RequestBuilder};
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+
+use super::{
+    DataSource, Secrets,
+    http::{self, alias},
+    query::{Outcome, Range, duration},
+};
+use crate::frame::{Field, Frame, Labels, Values};
+
+/// The client for one host of a vendor, or for the data source URL when there is one.
+async fn endpoint(source: &DataSource, vendor: &str) -> Result<(Client, String), String> {
+    let base = match source.url.trim_end_matches('/') {
+        "" => vendor,
+        own => own,
+    };
+    Ok((http::guarded_client(base).await?, base.to_owned()))
+}
+
+fn setting<'a>(source: &'a DataSource, name: &str) -> Result<&'a str, String> {
+    source.json_data[name]
+        .as_str()
+        .filter(|v| !v.is_empty())
+        .ok_or_else(|| format!("The data source has no {name}"))
+}
+
+fn secret<'a>(secrets: &'a Secrets, name: &str) -> Result<&'a str, String> {
+    secrets
+        .get(name)
+        .map(String::as_str)
+        .ok_or_else(|| format!("The data source has no {name}"))
+}
+
+/// A name that becomes part of a host or a path must not be able to change it.
+fn plain(text: &str) -> Result<&str, String> {
+    let ok = !text.is_empty() && text.chars().all(|c| c.is_ascii_alphanumeric() || "-_.:".contains(c));
+    (ok && !text.contains(".."))
+        .then_some(text)
+        .ok_or_else(|| format!("'{text}' is not a valid name"))
+}
+
+fn rfc3339(ms: i64) -> String {
+    DateTime::from_timestamp_millis(ms)
+        .unwrap_or_default()
+        .to_rfc3339_opts(SecondsFormat::Secs, true)
+}
+
+fn millis(text: &Value) -> Option<i64> {
+    Some(DateTime::parse_from_rfc3339(text.as_str()?).ok()?.timestamp_millis())
+}
+
+fn series(name: String, labels: Labels, times: Vec<Option<i64>>, values: Vec<Option<f64>>) -> Frame {
+    let mut value = Field::new("Value", Values::Number(values));
+    value.labels = labels;
+    Frame::new(name, vec![Field::new("Time", Values::Time(times)), value])
+}
+
+/// A result table with a type per column: `time`, `number`, anything else is text.
+fn table<'a>(columns: &[(String, &str)], rows: impl Iterator<Item = Vec<&'a Value>> + Clone) -> Frame {
+    let fields = columns
+        .iter()
+        .enumerate()
+        .map(|(i, (name, kind))| {
+            let cells = rows.clone().map(|row| row.get(i).copied().unwrap_or(&Value::Null));
+            let values = match *kind {
+                "time" => Values::Time(cells.map(millis).collect()),
+                "number" => Values::Number(cells.map(Value::as_f64).collect()),
+                _ => Values::Text(
+                    cells
+                        .map(|cell| match cell {
+                            Value::Null => None,
+                            Value::String(text) => Some(text.clone()),
+                            other => Some(other.to_string()),
+                        })
+                        .collect(),
+                ),
+            };
+            Field::new(name.as_str(), values)
+        })
+        .collect();
+    Frame::new("Table", fields)
+}
+
+// Amazon Web Services
+
+fn hmac(key: &[u8], data: &str) -> Vec<u8> {
+    let mut mac = Hmac::<Sha256>::new_from_slice(key).expect("HMAC takes keys of any length");
+    mac.update(data.as_bytes());
+    mac.finalize().into_bytes().to_vec()
+}
+
+/// The `Authorization` header of AWS Signature Version 4. `headers` are lower case and sorted,
+/// `path` and `query` already encoded.
+#[allow(clippy::too_many_arguments)]
+fn sigv4(
+    (key_id, secret): (&str, &str),
+    (region, service): (&str, &str),
+    stamp: &str,
+    (method, path, query): (&str, &str, &str),
+    headers: &[(&str, &str)],
+    body: &[u8],
+) -> String {
+    let names: Vec<&str> = headers.iter().map(|h| h.0).collect();
+    let names = names.join(";");
+    let lines: String = headers
+        .iter()
+        .map(|(name, value)| format!("{name}:{}\n", value.trim()))
+        .collect();
+    let canonical = format!(
+        "{method}\n{path}\n{query}\n{lines}\n{names}\n{}",
+        hex::encode(Sha256::digest(body))
+    );
+    let date = &stamp[..8];
+    let scope = format!("{date}/{region}/{service}/aws4_request");
+    let text = format!(
+        "AWS4-HMAC-SHA256\n{stamp}\n{scope}\n{}",
+        hex::encode(Sha256::digest(canonical))
+    );
+    let signing = [region, service, "aws4_request"]
+        .iter()
+        .fold(hmac(format!("AWS4{secret}").as_bytes(), date), |key, part| {
+            hmac(&key, part)
+        });
+    let signature = hex::encode(hmac(&signing, &text));
+    format!("AWS4-HMAC-SHA256 Credential={key_id}/{scope}, SignedHeaders={names}, Signature={signature}")
+}
+
+/// One call of the AWS JSON protocol. `service` is the signing name and the host prefix.
+async fn aws(
+    source: &DataSource,
+    secrets: &Secrets,
+    region: &str,
+    (service, target, version): (&str, &str, &str),
+    body: &Value,
+) -> Result<Value, String> {
+    let keys = (secret(secrets, "accessKey")?, secret(secrets, "secretKey")?);
+    let region = match region {
+        "" | "default" => setting(source, "defaultRegion")?,
+        region => region,
+    };
+    let region = plain(region)?;
+    let suffix = if region.starts_with("cn-") { ".cn" } else { "" };
+    let (client, base) = endpoint(source, &format!("https://{service}.{region}.amazonaws.com{suffix}")).await?;
+    let url = reqwest::Url::parse(&base).map_err(|_| "Data source URL is not valid")?;
+    let host = match (url.host_str().unwrap_or_default(), url.port()) {
+        (host, Some(port)) => format!("{host}:{port}"),
+        (host, None) => host.to_owned(),
+    };
+    let path = format!("{}/", url.path().trim_end_matches('/'));
+    let body = body.to_string();
+    let stamp = Utc::now().format("%Y%m%dT%H%M%SZ").to_string();
+    let content = format!("application/x-amz-json-{version}");
+    let headers = [
+        ("content-type", content.as_str()),
+        ("host", host.as_str()),
+        ("x-amz-date", stamp.as_str()),
+        ("x-amz-target", target),
+    ];
+    let signed = sigv4(
+        keys,
+        (region, service),
+        &stamp,
+        ("POST", &path, ""),
+        &headers,
+        body.as_bytes(),
+    );
+    let request = client
+        .post(format!("{base}/"))
+        .header("content-type", &content)
+        .header("x-amz-date", &stamp)
+        .header("x-amz-target", target)
+        .header("authorization", signed)
+        .body(body);
+    http::json(source, secrets, request).await
+}
+
+const METRICS: &str = "GraniteServiceVersion20100801";
+const LOGS: &str = "Logs_20140328";
+
+/// One `MetricDataQueries` entry from the fields of the query editor.
+fn metric_query(query: &Value, range: Range) -> Result<Value, String> {
+    let text = |key: &str| query[key].as_str().filter(|v| !v.is_empty());
+    // Without a period: about one point per pixel, in whole minutes as CloudWatch stores them.
+    let period = text("period")
+        .and_then(|p| p.parse().ok().or_else(|| Some(duration(p)?.as_secs())))
+        .unwrap_or_else(|| {
+            let points = query["maxDataPoints"].as_u64().unwrap_or(1000).max(1);
+            ((range.to - range.from) as u64 / 1000 / points)
+                .next_multiple_of(60)
+                .max(60)
+        });
+    let id = text("id").unwrap_or("q");
+    let mut out = json!({ "Id": id, "ReturnData": true });
+    if let Some(label) = text("label") {
+        out["Label"] = json!(label);
+    }
+    // A code query is Metrics Insights SQL or a metric math expression.
+    let code = match query["metricQueryType"].as_i64() {
+        Some(1) => text("sqlExpression"),
+        _ if query["metricEditorMode"] == 1 => text("expression"),
+        _ => None,
+    };
+    if let Some(code) = code {
+        out["Expression"] = json!(code);
+        out["Period"] = json!(period);
+        return Ok(out);
+    }
+    let mut dimensions = Vec::new();
+    for (name, value) in query["dimensions"].as_object().into_iter().flatten() {
+        let value = value.as_str().or_else(|| match value.as_array()?.as_slice() {
+            [only] => only.as_str(),
+            _ => None,
+        });
+        match value {
+            Some("*") | None => return Err(format!("Dimension {name} needs exactly one value")),
+            Some(value) => dimensions.push(json!({ "Name": name, "Value": value })),
+        }
+    }
+    out["MetricStat"] = json!({
+        "Metric": {
+            "Namespace": text("namespace").ok_or("Query has no namespace")?,
+            "MetricName": text("metricName").ok_or("Query has no metricName")?,
+            "Dimensions": dimensions,
+        },
+        "Period": period,
+        "Stat": text("statistic").unwrap_or("Average"),
+    });
+    Ok(out)
+}
+
+/// Label, times and values of one series while its pages arrive.
+type Partial = (String, Vec<Option<i64>>, Vec<Option<f64>>);
+
+pub async fn cloudwatch(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
+    let region = query["region"].as_str().unwrap_or_default();
+    if query["queryMode"] == "Logs" {
+        return cloudwatch_logs(source, secrets, region, query, range).await;
+    }
+    let target = format!("{METRICS}.GetMetricData");
+    let mut body = json!({
+        "StartTime": range.from / 1000,
+        "EndTime": range.to / 1000,
+        "ScanBy": "TimestampAscending",
+        "MetricDataQueries": [metric_query(query, range)?],
+    });
+    // Long answers come in pages, each with the next part of the same series.
+    let mut found: Vec<Partial> = Vec::new();
+    for _ in 0..10 {
+        let data = aws(source, secrets, region, ("monitoring", &target, "1.0"), &body).await?;
+        for result in data["MetricDataResults"].as_array().into_iter().flatten() {
+            let label = result["Label"].as_str().unwrap_or_default();
+            let at = found.iter().position(|f| f.0 == label).unwrap_or_else(|| {
+                found.push((label.to_owned(), vec![], vec![]));
+                found.len() - 1
+            });
+            let times = result["Timestamps"].as_array().into_iter().flatten();
+            found[at]
+                .1
+                .extend(times.map(|t| t.as_f64().map(|secs| (secs * 1000.0) as i64)));
+            let values = result["Values"].as_array().into_iter().flatten();
+            found[at].2.extend(values.map(Value::as_f64));
+        }
+        if data["NextToken"].is_null() {
+            break;
+        }
+        body["NextToken"] = data["NextToken"].clone();
+    }
+    Ok(found
+        .into_iter()
+        .map(|(label, times, values)| series(label, Labels::new(), times, values))
+        .collect())
+}
+
+/// A Logs Insights query: start it, then ask until it is complete.
+async fn cloudwatch_logs(source: &DataSource, secrets: &Secrets, region: &str, query: &Value, range: Range) -> Outcome {
+    let groups: Vec<&str> = match query["logGroups"].as_array() {
+        Some(groups) => groups.iter().filter_map(|g| g["name"].as_str()).collect(),
+        None => {
+            let names = query["logGroupNames"].as_array().into_iter().flatten();
+            names.filter_map(Value::as_str).collect()
+        }
+    };
+    let start = json!({
+        "logGroupNames": groups,
+        "queryString": query["expression"].as_str().ok_or("Query has no expression")?,
+        "startTime": range.from / 1000,
+        "endTime": range.to / 1000,
+    });
+    let target = format!("{LOGS}.StartQuery");
+    let started = aws(source, secrets, region, ("logs", &target, "1.1"), &start).await?;
+    let id = json!({ "queryId": started["queryId"] });
+    let target = format!("{LOGS}.GetQueryResults");
+    for _ in 0..50 {
+        let data = aws(source, secrets, region, ("logs", &target, "1.1"), &id).await?;
+        match data["status"].as_str() {
+            Some("Scheduled" | "Running") => tokio::time::sleep(Duration::from_millis(500)).await,
+            Some("Complete") => return Ok(vec![log_rows(&data["results"])]),
+            other => return Err(format!("The log query ended as {}", other.unwrap_or("unknown"))),
+        }
+    }
+    Err("The log query took too long, narrow it".into())
+}
+
+/// Rows of `{field, value}` pairs. `@ptr` is an internal cursor.
+fn log_rows(results: &Value) -> Frame {
+    let rows: Vec<HashMap<&str, &str>> = results
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|row| {
+            let cells = row.as_array().into_iter().flatten();
+            cells
+                .filter_map(|cell| Some((cell["field"].as_str()?, cell["value"].as_str()?)))
+                .collect()
+        })
+        .collect();
+    let mut names: Vec<&str> = Vec::new();
+    for row in results.as_array().into_iter().flatten() {
+        for name in row.as_array().into_iter().flatten().filter_map(|c| c["field"].as_str()) {
+            if name != "@ptr" && !names.contains(&name) {
+                names.push(name);
+            }
+        }
+    }
+    let fields = names
+        .into_iter()
+        .map(|name| {
+            let cells = rows.iter().map(|row| row.get(name).copied());
+            let time = |text: &str| {
+                let at = chrono::NaiveDateTime::parse_from_str(text, "%Y-%m-%d %H:%M:%S%.f").ok()?;
+                Some(at.and_utc().timestamp_millis())
+            };
+            let values = if matches!(name, "@timestamp" | "@ingestionTime") || name.starts_with("bin(") {
+                Values::Time(cells.map(|c| c.and_then(time)).collect())
+            } else if cells.clone().flatten().all(|c| c.parse::<f64>().is_ok()) {
+                Values::Number(cells.map(|c| c.and_then(|c| c.parse().ok())).collect())
+            } else {
+                Values::Text(cells.map(|c| c.map(str::to_owned)).collect())
+            };
+            Field::new(name, values)
+        })
+        .collect();
+    Frame::new("Logs", fields)
+}
+
+pub async fn cloudwatch_health(source: &DataSource, secrets: &Secrets) -> Result<(), String> {
+    let target = format!("{METRICS}.ListMetrics");
+    let body = json!({ "Namespace": "AWS/EC2" });
+    aws(source, secrets, "", ("monitoring", &target, "1.0"), &body)
+        .await
+        .map(drop)
+}
+
+// Azure
+
+/// A token for `scope` from the app registration of the data source.
+// ponytail: one token request per query, cache them if Entra ID ever throttles.
+async fn azure_token(source: &DataSource, secrets: &Secrets, scope: &str) -> Result<String, String> {
+    let tenant = plain(setting(source, "tenantId")?)?;
+    let form = [
+        ("grant_type", "client_credentials"),
+        ("client_id", setting(source, "clientId")?),
+        ("client_secret", secret(secrets, "clientSecret")?),
+        ("scope", &format!("{scope}/.default")),
+    ];
+    let (client, base) = endpoint(source, azure_hosts(source).0).await?;
+    let request = client.post(format!("{base}/{tenant}/oauth2/v2.0/token")).form(&form);
+    token(source, secrets, request).await
+}
+
+async fn token(source: &DataSource, secrets: &Secrets, request: RequestBuilder) -> Result<String, String> {
+    let data = http::json(source, secrets, request).await?;
+    Ok(data["access_token"]
+        .as_str()
+        .ok_or("The token endpoint gave no token")?
+        .to_owned())
+}
+
+/// Sign in, resource manager and log analytics of the configured cloud.
+fn azure_hosts(source: &DataSource) -> (&'static str, &'static str, &'static str) {
+    match source.json_data["cloudName"].as_str() {
+        Some("chinaazuremonitor" | "AzureChinaCloud") => (
+            "https://login.chinacloudapi.cn",
+            "https://management.chinacloudapi.cn",
+            "https://api.loganalytics.azure.cn",
+        ),
+        Some("govazuremonitor" | "AzureUSGovernment") => (
+            "https://login.microsoftonline.us",
+            "https://management.usgovcloudapi.net",
+            "https://api.loganalytics.us",
+        ),
+        _ => (
+            "https://login.microsoftonline.com",
+            "https://management.azure.com",
+            "https://api.loganalytics.io",
+        ),
+    }
+}
+
+/// The resource ids a query names, each starting with `/subscriptions/`.
+fn resources(source: &DataSource, query: &Value) -> Result<Vec<String>, String> {
+    let subscription = query["subscription"]
+        .as_str()
+        .filter(|s| !s.is_empty())
+        .or_else(|| source.json_data["subscriptionId"].as_str());
+    let metrics = &query["azureMonitor"];
+    let mut ids = Vec::new();
+    for resource in metrics["resources"].as_array().into_iter().flatten() {
+        let part = |key: &str| {
+            resource[key]
+                .as_str()
+                .or_else(|| metrics[key].as_str())
+                .ok_or_else(|| format!("A resource has no {key}"))
+        };
+        let subscription = resource["subscription"].as_str().or(subscription);
+        // Child resources are written `server/database` under `Microsoft.Sql/servers/databases`.
+        let mut kinds = part("metricNamespace")?.split('/');
+        let provider = kinds.next().unwrap_or_default();
+        let mut id = format!(
+            "/subscriptions/{}/resourceGroups/{}/providers/{}",
+            plain(subscription.ok_or("Query has no subscription")?)?,
+            part("resourceGroup")?,
+            plain(provider)?,
+        );
+        for (kind, name) in kinds.zip(part("resourceName")?.split('/')) {
+            id.push_str(&format!("/{kind}/{name}"));
+        }
+        ids.push(id);
+    }
+    if let Some(id) = metrics["resourceUri"].as_str() {
+        ids.push(id.to_owned());
+    }
+    let valid =
+        |id: &String| id.starts_with("/subscriptions/") && !id.contains(['?', '#', '%', '\\']) && !id.contains("..");
+    match ids.iter().all(valid) {
+        true => Ok(ids),
+        false => Err("A resource id is not valid".into()),
+    }
+}
+
+async fn azure_metrics(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
+    let metrics = &query["azureMonitor"];
+    let text = |key: &str| metrics[key].as_str().filter(|v| !v.is_empty() && *v != "auto");
+    let aggregation = text("aggregation").unwrap_or("Average");
+    let mut parameters = vec![
+        ("api-version", "2018-01-01".to_owned()),
+        ("timespan", format!("{}/{}", rfc3339(range.from), rfc3339(range.to))),
+        (
+            "metricnames",
+            text("metricName").ok_or("Query has no metricName")?.to_owned(),
+        ),
+        ("aggregation", aggregation.to_owned()),
+    ];
+    if let Some(namespace) = text("metricNamespace") {
+        parameters.push(("metricnamespace", namespace.to_owned()));
+    }
+    if let Some(grain) = text("timeGrain") {
+        parameters.push(("interval", grain.to_owned()));
+    }
+    let filters: Vec<String> = metrics["dimensionFilters"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|filter| {
+            let dimension = filter["dimension"].as_str().filter(|d| !d.is_empty() && *d != "None")?;
+            let operator = filter["operator"].as_str().unwrap_or("eq");
+            let values = filter["filters"].as_array().into_iter().flatten();
+            let values: Vec<String> = values
+                .filter_map(Value::as_str)
+                .map(|value| format!("{dimension} {operator} '{}'", value.replace('\'', "''")))
+                .collect();
+            let joined = values.join(if operator == "ne" { " and " } else { " or " });
+            Some(match values.len() {
+                0 => format!("{dimension} eq '*'"),
+                _ => joined,
+            })
+        })
+        .collect();
+    if !filters.is_empty() {
+        parameters.push(("$filter", filters.join(" and ")));
+        parameters.push(("top", text("top").unwrap_or("10").to_owned()));
+    }
+    let ids = resources(source, query)?;
+    if ids.is_empty() {
+        return Err("Query has no resource".into());
+    }
+    let (_, management, _) = azure_hosts(source);
+    let bearer = azure_token(source, secrets, management).await?;
+    let (client, base) = endpoint(source, management).await?;
+    let field = aggregation.to_lowercase();
+    let mut frames = Vec::new();
+    for id in ids.iter().take(20) {
+        let url = format!("{base}{id}/providers/microsoft.insights/metrics");
+        let request = client.get(url).query(&parameters).bearer_auth(&bearer);
+        let data = http::json(source, secrets, request).await?;
+        let resource = id.rsplit('/').next().unwrap_or_default();
+        for metric in data["value"].as_array().into_iter().flatten() {
+            let name = metric["name"]["value"].as_str().unwrap_or_default();
+            for one in metric["timeseries"].as_array().into_iter().flatten() {
+                let mut labels = Labels::from([("resourceName".to_owned(), resource.to_owned())]);
+                for dimension in one["metadatavalues"].as_array().into_iter().flatten() {
+                    if let (Some(key), Some(value)) = (dimension["name"]["value"].as_str(), dimension["value"].as_str())
+                    {
+                        labels.insert(key.to_owned(), value.to_owned());
+                    }
+                }
+                let points = one["data"].as_array().into_iter().flatten();
+                let (times, values) = points.map(|p| (millis(&p["timeStamp"]), p[&field].as_f64())).unzip();
+                let title = alias(query["alias"].as_str(), resource, name, &labels)
+                    .unwrap_or_else(|| format!("{resource} {name}"));
+                frames.push(series(title, labels, times, values));
+            }
+        }
+    }
+    Ok(frames)
+}
+
+async fn azure_logs(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
+    let logs = &query["azureLogAnalytics"];
+    let text = logs["query"].as_str().ok_or("Query has no query text")?;
+    let scope = logs["resources"][0].as_str().or_else(|| logs["resource"].as_str());
+    // A workspace resource or any resource id, as the logs API takes both.
+    let path = match (scope, logs["workspace"].as_str()) {
+        (Some(id), _) if id.starts_with('/') && !id.contains(['?', '#', '%', '\\']) && !id.contains("..") => {
+            format!("/v1{id}")
+        }
+        (None, Some(workspace)) => format!("/v1/workspaces/{}", plain(workspace)?),
+        _ => return Err("Query has no workspace or resource".into()),
+    };
+    let (_, _, analytics) = azure_hosts(source);
+    let bearer = azure_token(source, secrets, analytics).await?;
+    let (client, base) = endpoint(source, analytics).await?;
+    let body = json!({ "query": text, "timespan": format!("{}/{}", rfc3339(range.from), rfc3339(range.to)) });
+    let request = client
+        .post(format!("{base}{path}/query"))
+        .json(&body)
+        .bearer_auth(bearer);
+    let data = http::json(source, secrets, request).await?;
+    let tables = data["tables"].as_array().into_iter().flatten();
+    Ok(tables
+        .map(|one| {
+            let columns: Vec<(String, &str)> = one["columns"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|column| {
+                    let kind = match column["type"].as_str() {
+                        Some("datetime") => "time",
+                        Some("int" | "long" | "real" | "decimal") => "number",
+                        _ => "text",
+                    };
+                    (column["name"].as_str().unwrap_or_default().to_owned(), kind)
+                })
+                .collect();
+            let rows = one["rows"].as_array().into_iter().flatten();
+            table(&columns, rows.map(|row| row.as_array().into_iter().flatten().collect()))
+        })
+        .collect())
+}
+
+pub async fn azure(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
+    match query["queryType"].as_str() {
+        None | Some("Azure Monitor") => azure_metrics(source, secrets, query, range).await,
+        Some("Azure Log Analytics") => azure_logs(source, secrets, query, range).await,
+        Some(other) => Err(format!("{other} queries are not supported yet")),
+    }
+}
+
+pub async fn azure_health(source: &DataSource, secrets: &Secrets) -> Result<(), String> {
+    let subscription = plain(setting(source, "subscriptionId")?)?;
+    let (_, management, _) = azure_hosts(source);
+    let bearer = azure_token(source, secrets, management).await?;
+    let (client, base) = endpoint(source, management).await?;
+    let request = client
+        .get(format!("{base}/subscriptions/{subscription}"))
+        .query(&[("api-version", "2022-12-01")])
+        .bearer_auth(bearer);
+    http::json(source, secrets, request).await.map(drop)
+}
+
+// Google Cloud
+
+/// The DER bytes inside a PEM private key.
+fn der(pem: &str) -> Option<Vec<u8>> {
+    // Keys pasted out of the JSON key file keep its `\n` escapes.
+    let pem = pem.replace("\\n", "\n");
+    let body: String = pem
+        .lines()
+        .filter(|line| !line.starts_with("-----"))
+        .flat_map(|line| line.trim().chars())
+        .collect();
+    general_purpose::STANDARD.decode(body).ok()
+}
+
+/// Signs in as the service account with a JWT assertion (RFC 7523).
+async fn google_token(source: &DataSource, secrets: &Secrets) -> Result<String, String> {
+    const AUDIENCE: &str = "https://oauth2.googleapis.com/token";
+    let key = der(secret(secrets, "privateKey")?)
+        .and_then(|der| ring::signature::RsaKeyPair::from_pkcs8(&der).ok())
+        .ok_or("The private key is not an RSA key in PKCS#8 PEM form")?;
+    let now = Utc::now().timestamp();
+    let claims = json!({
+        "iss": setting(source, "clientEmail")?,
+        "scope": "https://www.googleapis.com/auth/monitoring.read",
+        "aud": AUDIENCE,
+        "iat": now,
+        "exp": now + 3600,
+    });
+    let part = |text: String| general_purpose::URL_SAFE_NO_PAD.encode(text);
+    let header = part(json!({ "alg": "RS256", "typ": "JWT" }).to_string());
+    let message = format!("{header}.{}", part(claims.to_string()));
+    let mut signature = vec![0; key.public().modulus_len()];
+    key.sign(
+        &ring::signature::RSA_PKCS1_SHA256,
+        &ring::rand::SystemRandom::new(),
+        message.as_bytes(),
+        &mut signature,
+    )
+    .map_err(|_| "Signing failed")?;
+    let assertion = format!("{message}.{}", general_purpose::URL_SAFE_NO_PAD.encode(signature));
+    let (client, base) = endpoint(source, "https://oauth2.googleapis.com").await?;
+    let form = [
+        ("grant_type", "urn:ietf:params:oauth:grant-type:jwt-bearer"),
+        ("assertion", &assertion),
+    ];
+    token(source, secrets, client.post(format!("{base}/token")).form(&form)).await
+}
+
+const MONITORING: &str = "https://monitoring.googleapis.com";
+
+fn project<'a>(source: &'a DataSource, own: &'a Value) -> Result<&'a str, String> {
+    let name = own["projectName"].as_str().filter(|p| !p.is_empty());
+    plain(match name {
+        Some(name) => name,
+        None => setting(source, "defaultProject")?,
+    })
+}
+
+/// `["metric.type", "=", "x", "AND", "resource.label.zone", "=", "y"]` as a filter expression.
+fn filter_text(parts: &Value) -> Result<String, String> {
+    let words: Vec<&str> = parts
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    let terms = words
+        .split(|word| *word == "AND")
+        .map(|term| match term {
+            [key, operator, value] => {
+                let value = value.replace('\\', "\\\\").replace('"', "\\\"");
+                match *operator {
+                    "=~" => Ok(format!("{key}=monitoring.regex.full_match(\"{value}\")")),
+                    "!=~" => Ok(format!("NOT {key}=monitoring.regex.full_match(\"{value}\")")),
+                    "=" | "!=" => Ok(format!("{key}{operator}\"{value}\"")),
+                    other => Err(format!("Unknown filter operator {other}")),
+                }
+            }
+            _ => Err("A filter is incomplete".to_owned()),
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(terms.join(" AND "))
+}
+
+async fn time_series(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
+    let list = &query["timeSeriesList"];
+    let text = |key: &str| list[key].as_str().filter(|v| !v.is_empty());
+    let period = match text("alignmentPeriod").filter(|p| !p.ends_with("-auto") && *p != "auto") {
+        Some(period) => period.to_owned(),
+        None => format!("+{}s", http::step_secs(query, range).max(60)),
+    };
+    let mut parameters = vec![
+        ("filter", filter_text(&list["filters"])?),
+        ("interval.startTime", rfc3339(range.from)),
+        ("interval.endTime", rfc3339(range.to)),
+        ("aggregation.alignmentPeriod", period.trim_start_matches('+').to_owned()),
+        (
+            "aggregation.perSeriesAligner",
+            text("perSeriesAligner").unwrap_or("ALIGN_MEAN").to_owned(),
+        ),
+    ];
+    if let Some(reducer) = text("crossSeriesReducer") {
+        parameters.push(("aggregation.crossSeriesReducer", reducer.to_owned()));
+    }
+    for group in list["groupBys"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+    {
+        parameters.push(("aggregation.groupByFields", group.to_owned()));
+    }
+    let url = format!("/v3/projects/{}/timeSeries", project(source, list)?);
+    let bearer = google_token(source, secrets).await?;
+    let (client, base) = endpoint(source, MONITORING).await?;
+    let mut frames = Vec::new();
+    let mut page = String::new();
+    for _ in 0..10 {
+        let mut request = client
+            .get(format!("{base}{url}"))
+            .query(&parameters)
+            .bearer_auth(&bearer);
+        if !page.is_empty() {
+            request = request.query(&[("pageToken", &page)]);
+        }
+        let data = http::json(source, secrets, request).await?;
+        for one in data["timeSeries"].as_array().into_iter().flatten() {
+            let kind = one["metric"]["type"].as_str().unwrap_or_default();
+            let mut labels = Labels::new();
+            for (prefix, group) in [("metric.label.", "metric"), ("resource.label.", "resource")] {
+                for (name, value) in one[group]["labels"].as_object().into_iter().flatten() {
+                    let value = value.as_str().unwrap_or_default().to_owned();
+                    labels.insert(format!("{prefix}{name}"), value);
+                }
+            }
+            // The newest point comes first.
+            let points = one["points"].as_array().into_iter().flatten().rev();
+            let (times, values) = points
+                .map(|point| {
+                    let value = &point["value"];
+                    let number = value["doubleValue"]
+                        .as_f64()
+                        .or_else(|| value["int64Value"].as_str()?.parse().ok())
+                        .or_else(|| value["boolValue"].as_bool().map(f64::from))
+                        .or_else(|| value["distributionValue"]["mean"].as_f64());
+                    (millis(&point["interval"]["endTime"]), number)
+                })
+                .unzip();
+            let name = format!("{kind} {}", http::label_text(&labels));
+            frames.push(series(name, labels, times, values));
+        }
+        match data["nextPageToken"].as_str() {
+            Some(next) if !next.is_empty() => page = next.to_owned(),
+            _ => break,
+        }
+    }
+    Ok(frames)
+}
+
+pub async fn google(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
+    match query["queryType"].as_str() {
+        None | Some("timeSeriesList") => time_series(source, secrets, query, range).await,
+        // The PromQL API of a project speaks the Prometheus protocol.
+        Some("promQL") => {
+            let own = &query["promQLQuery"];
+            let bearer = google_token(source, secrets).await?;
+            let (_, base) = endpoint(source, MONITORING).await?;
+            let mut prometheus = source.clone();
+            prometheus.url = format!(
+                "{base}/v1/projects/{}/location/global/prometheus",
+                project(source, own)?
+            );
+            prometheus.basic_auth = false;
+            prometheus.json_data = json!({ "httpHeaderName1": "Authorization" });
+            let secrets = Secrets::from([("httpHeaderValue1".to_owned(), format!("Bearer {bearer}"))]);
+            let inner = json!({
+                "expr": own["expr"],
+                "intervalMs": query["intervalMs"],
+                "maxDataPoints": query["maxDataPoints"],
+            });
+            http::prometheus(&prometheus, &secrets, &inner, range).await
+        }
+        Some(other) => Err(format!("{other} queries are not supported yet")),
+    }
+}
+
+pub async fn google_health(source: &DataSource, secrets: &Secrets) -> Result<(), String> {
+    let project = project(source, &Value::Null)?;
+    let bearer = google_token(source, secrets).await?;
+    let (client, base) = endpoint(source, MONITORING).await?;
+    let request = client
+        .get(format!("{base}/v3/projects/{project}/metricDescriptors"))
+        .query(&[("pageSize", "1")])
+        .bearer_auth(bearer);
+    http::json(source, secrets, request).await.map(drop)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The worked example of the AWS Signature Version 4 documentation.
+    #[test]
+    fn signature_matches_the_published_example() {
+        let header = sigv4(
+            ("AKIDEXAMPLE", "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY"),
+            ("us-east-1", "iam"),
+            "20150830T123600Z",
+            ("GET", "/", "Action=ListUsers&Version=2010-05-08"),
+            &[
+                ("content-type", "application/x-www-form-urlencoded; charset=utf-8"),
+                ("host", "iam.amazonaws.com"),
+                ("x-amz-date", "20150830T123600Z"),
+            ],
+            b"",
+        );
+        assert!(
+            header.ends_with("Signature=5d672d79c15b13162d9279b0855cfba6789a8edb4c82c400e06b5924a6f2b5d7"),
+            "{header}"
+        );
+    }
+
+    #[test]
+    fn names_cannot_change_a_host_or_path() {
+        for bad in ["", "eu-west-1.evil.test/", "a/b", "..", "x?y"] {
+            assert!(plain(bad).is_err(), "{bad}");
+        }
+        assert_eq!(plain("eu-west-1"), Ok("eu-west-1"));
+    }
+}

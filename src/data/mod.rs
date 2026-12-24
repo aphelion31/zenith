@@ -1,5 +1,6 @@
 //! Data sources: per-org connection settings, their encrypted credentials and the health check.
 
+mod cloud;
 pub(crate) mod correlations;
 mod elastic;
 mod expr;
