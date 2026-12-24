@@ -15,6 +15,7 @@ mod variables;
 
 pub use folders::ensure as ensure_folder;
 pub use store::provision;
+pub(crate) use store::remove as delete;
 
 use axum::{Router, http::StatusCode};
 pub use permissions::{ADMIN, dashboard as require_dashboard, folder as require_folder};
