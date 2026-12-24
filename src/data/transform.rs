@@ -681,6 +681,9 @@ fn histogram(frames: Vec<Frame>, options: &Value) -> Result<Vec<Frame>, String> 
 
 /// One table with a row per key value, the other columns of every frame side by side.
 // ponytail: a key that repeats inside one frame keeps its first row.
+/// A frame to join: its key column and the rows of each key.
+type Keyed<'a> = (&'a Frame, usize, HashMap<String, Vec<usize>>);
+
 fn join(frames: Vec<Frame>, options: &Value) -> Vec<Frame> {
     let by = options["byField"].as_str().filter(|name| !name.is_empty());
     let key_of = |frame: &Frame| {
@@ -689,7 +692,7 @@ fn join(frames: Vec<Frame>, options: &Value) -> Vec<Frame> {
             None => matches!(field.values, Values::Time(_)),
         })
     };
-    let joined: Vec<(&Frame, usize, HashMap<String, Vec<usize>>)> = frames
+    let joined: Vec<Keyed> = frames
         .iter()
         .filter_map(|frame| {
             let key = key_of(frame)?;
