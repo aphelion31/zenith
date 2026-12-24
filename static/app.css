@@ -295,6 +295,10 @@ span.size-xl, dt.size-xl { font-size: 1.5rem; }
   .panel.w24 { grid-column: span 24; }
   /* Panels keep their height. `/grid.css` says where each one stands. */
   .grid-panels.placed { grid-auto-rows: 1.875rem; row-gap: 0.5rem; }
+  /* A panel that grows stretches its rows, the others keep theirs. */
+  .grid-panels.placed:has(> .grows) { grid-auto-rows: minmax(1.875rem, auto); }
+  .placed:has(> .grows) > .panel:not(.grows) { contain: size; }
+  .placed > .panel.grows { overflow: visible; }
   .placed > .panel { display: flex; flex-direction: column; overflow: auto; }
   .placed > .panel > * { flex-shrink: 0; }
   .placed .zchart:not(.legend-right) { display: flex; flex: 1 0 auto; flex-direction: column; }

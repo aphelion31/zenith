@@ -38,7 +38,7 @@ use super::{
 use crate::platform;
 use crate::{
     AppState, access,
-    dashboards::{folders, library, preferences, schema_v2, search, store},
+    dashboards::{defaults, folders, library, preferences, schema_v2, search, store},
     data::query::{Range, duration, finish_panel, run_queries},
     error::Error,
     frame::{Frame, Values},
@@ -369,6 +369,7 @@ async fn create(
     State(pool): State<PgPool>,
     me: Result<Session, Error>,
     source: Option<Path<String>>,
+    Query(asked): Query<HashMap<String, String>>,
     Form(form): Form<HashMap<String, String>>,
 ) -> Response {
     let (shell, me) = match open(&base, &pool, me, "dashboards").await {
@@ -406,9 +407,14 @@ async fn create(
     if form.contains_key("draft") {
         dashboard["draft"] = json!(true);
     }
+    // `?folder=` makes it there, with that folder's defaults.
+    let folder = asked.get("folder").filter(|uid| !uid.is_empty()).cloned();
+    if let Err(error) = defaults::new_dashboard(&pool, &me, folder.as_deref(), &mut dashboard).await {
+        return problem(base, Error::from(error).status());
+    }
     let save = store::Save {
         dashboard,
-        folder_uid: None,
+        folder_uid: folder,
         folder_id: None,
         message: None,
         overwrite: false,
@@ -718,6 +724,8 @@ pub(super) struct PanelView {
     links: Vec<Link>,
     /// The address that shows this panel alone.
     alone: Option<String>,
+    /// As high as its content needs.
+    grows: bool,
     /// Whether its queries returned anything, `None` when it asked for nothing.
     has_data: Option<bool>,
 }
@@ -871,6 +879,7 @@ async fn draw_marked(
         row: None,
         links: Vec::new(),
         alone: None,
+        grows: false,
         has_data: None,
     };
     let (range, moved) = conditions::panel_range(&panel, range, chrono::Utc::now().timestamp_millis());
@@ -1372,6 +1381,8 @@ async fn screen(
             .as_u64()
             .filter(|_| offer_edits && !solo && row.is_none())
             .map(|id| base.url(&format!("/d/{uid}/panel/{id}")));
+        let skipped = vars.not_applied(&panel);
+        let grows = panel["autoHeight"] == true;
         let panel_links = links::list(&panel["links"], &here);
         // The heading of a row is a link that flips it, keeping the rest of the address.
         let row = row.map(|(key, open)| {
@@ -1392,6 +1403,8 @@ async fn screen(
             view.row = row;
             view.links = panel_links;
             view.alone = alone;
+            view.grows = grows;
+            view.notes.extend(skipped);
             (i, view, rule)
         }));
     }
@@ -1679,6 +1692,7 @@ struct Editor {
     time_from: String,
     time_shift: String,
     hide_time: bool,
+    auto_height: bool,
     /// The show and hide rule as form fields, `None` when it says more than the form can.
     rule: Option<RuleForm>,
     /// Drawn from a library panel, so changes to what it shows belong there.
@@ -1856,6 +1870,12 @@ fn apply(panel: &mut Value, form: &HashMap<String, String>, sources: &[Source]) 
             _ => panel["hideTimeOverride"] = json!(true),
         }
     }
+    if form.contains_key("time_from") {
+        match (field("auto_height").is_empty(), panel.as_object_mut()) {
+            (true, Some(map)) => drop(map.remove("autoHeight")),
+            _ => panel["autoHeight"] = json!(true),
+        }
+    }
     if form.contains_key("visibility") {
         let rule = RuleForm {
             visibility: field("visibility").into(),
@@ -2010,6 +2030,7 @@ fn editor(
         time_from: text(&panel["timeFrom"]),
         time_shift: text(&panel["timeShift"]),
         hide_time: panel["hideTimeOverride"] == true,
+        auto_height: panel["autoHeight"] == true,
         rule: RuleForm::read(&panel["conditionalRendering"]),
         content: text(&panel["options"]["content"]),
         modes: markdown::MODES,
@@ -2057,7 +2078,7 @@ async fn edit_form(
     Path((uid, segment)): Path<(String, String)>,
     Query(params): Query<HashMap<String, String>>,
 ) -> Response {
-    let (shell, _, mut found, sources) = match editing(&base, &pool, me, uid).await {
+    let (shell, me, mut found, sources) = match editing(&base, &pool, me, uid).await {
         Ok(ready) => ready,
         Err(status) => return problem(base, status),
     };
@@ -2067,6 +2088,12 @@ async fn edit_form(
     // A new panel starts on the source its address names.
     if let Some(source) = params.get("source").filter(|_| segment == "new") {
         panel["datasource"] = json!({ "uid": source });
+    }
+    if segment == "new" {
+        let folder = found["meta"]["folderUid"].as_str();
+        if let Err(error) = defaults::new_panel(&pool, &me, folder, &mut panel).await {
+            return problem(base, Error::from(error).status());
+        }
     }
     let version = found["meta"]["version"].as_i64().unwrap_or(0);
     let form = editor(
@@ -2097,6 +2124,12 @@ async fn edit(
     let Some(mut panel) = panel_of(&mut found["dashboard"], &segment) else {
         return problem(base, StatusCode::NOT_FOUND);
     };
+    if segment == "new" {
+        let folder = found["meta"]["folderUid"].as_str();
+        if let Err(error) = defaults::new_panel(&pool, &me, folder, &mut panel).await {
+            return problem(base, Error::from(error).status());
+        }
+    }
     apply(&mut panel, &form, &sources);
     let refused = transforms::apply(&mut panel, &form);
     let id = panel["id"].as_u64().unwrap_or(0);

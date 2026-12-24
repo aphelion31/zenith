@@ -701,6 +701,31 @@ impl Variables {
         }
     }
 
+    /// One line for each ad hoc filter that changes none of the panel's queries: they read another
+    /// data source, or are not written in a language with label selectors.
+    pub fn not_applied(&self, panel: &Value) -> Vec<String> {
+        let targets: Vec<&Value> = panel["targets"].as_array().into_iter().flatten().collect();
+        if targets.is_empty() {
+            return Vec::new();
+        }
+        let reaches = |uid: &str| {
+            targets.iter().any(|target| {
+                let own = &target["datasource"];
+                let source = if own.is_null() { &panel["datasource"] } else { own };
+                let named = source.as_str().or_else(|| source["uid"].as_str()).unwrap_or_default();
+                let named = if named.is_empty() { &self.default_source } else { named };
+                target["expr"].is_string() && named == uid
+            })
+        };
+        self.list
+            .iter()
+            .filter(|v| v.filters.as_deref().is_some_and(|uid| !uid.is_empty() && !reaches(uid)))
+            .flat_map(|v| v.picked.iter())
+            .filter(|typed| adhoc::matcher(typed).is_some())
+            .map(|typed| format!("Filter {typed} does not apply to this panel"))
+            .collect()
+    }
+
     /// The panel as it is to be drawn: every reference replaced, in the way its place needs.
     pub fn apply(&self, panel: &Value) -> Value {
         let mut panel = panel.clone();

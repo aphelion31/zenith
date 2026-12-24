@@ -239,3 +239,18 @@ document.querySelectorAll('[data-saves]').forEach((notice) => {
     if (data?.version > Number(notice.dataset.version) || data?.action === 'delete') notice.hidden = false;
   });
 });
+
+// Going from one dashboard to another keeps the chosen time range and variables, unless the
+// link says its own.
+document.addEventListener('click', (event) => {
+  const link = event.target.closest?.('a[href]');
+  if (!link || !/\/d\/[^/]+/.test(location.pathname)) return;
+  const to = new URL(link.href, location.href);
+  const uid = (path) => path.match(/\/d\/([^/]+)/)?.[1];
+  if (to.origin !== location.origin || !uid(to.pathname) || uid(to.pathname) === uid(location.pathname)) return;
+  const kept = [...new URLSearchParams(location.search)].filter(([key]) =>
+    (key === 'from' || key === 'to' || key.startsWith('var-')) && !to.searchParams.has(key));
+  if (!kept.length) return;
+  kept.forEach(([key, value]) => to.searchParams.append(key, value));
+  link.href = to.href;
+});
