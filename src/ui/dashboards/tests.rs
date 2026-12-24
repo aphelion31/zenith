@@ -767,3 +767,14 @@ async fn a_text_panel_can_hold_html(pool: PgPool) {
     let (_, _, html) = send(&pool, "user", "/d/tx", None).await;
     assert!(html.contains("<b>bold</b>") && !html.contains("bad()"), "{html}");
 }
+
+#[sqlx::test]
+async fn the_start_page_is_the_chosen_dashboard(pool: PgPool) {
+    save(&pool, json!({ "uid": "first", "title": "First", "panels": [] })).await;
+    let home = Some(json!({ "homeDashboardUID": "first" }));
+    let saved = call(&pool, "PUT", "/api/user/preferences", Some("superadmin"), home).await;
+    assert_eq!(saved.0, 200);
+    let (status, to, _) = send(&pool, "superadmin", "/", None).await;
+    assert_eq!((status, to.as_str()), (303, "/d/first/first"));
+    assert_eq!(send(&pool, "user", "/", None).await.0, 200);
+}
