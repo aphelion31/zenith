@@ -78,7 +78,12 @@ fn item<'a>(series: &'a Series, options: &Options) -> Item<'a> {
         .as_ref()
         .map_or(level, |m| if m.1 == Level::Plain { level } else { m.1 });
     let text = mapped.map_or_else(
-        || value.map_or_else(|| "No data".into(), |v| options.number(v)),
+        || {
+            value.map_or_else(
+                || options.no_value.clone().unwrap_or_else(|| "No data".into()),
+                |v| options.number(v),
+            )
+        },
         |m| m.0,
     );
     Item {
@@ -155,7 +160,7 @@ pub(super) fn bars<'a>(series: &'a [Series], options: &Options) -> (Vec<Bar<'a>>
         .steps
         .iter()
         .filter(|_| options.look.band_labels)
-        .filter_map(|s| options.bound(s).map(number))
+        .filter_map(|s| options.bound(s).map(|v| options.number(v)))
         .collect();
     let bands: Vec<(String, String, &'static str)> = options
         .steps
@@ -179,7 +184,7 @@ pub(super) fn bars<'a>(series: &'a [Series], options: &Options) -> (Vec<Bar<'a>>
             item,
         })
         .collect();
-    (bars, number(min), number(max))
+    (bars, options.number(min), options.number(max))
 }
 
 pub(super) struct Slice<'a> {

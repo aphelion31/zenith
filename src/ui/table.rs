@@ -5,6 +5,7 @@
 use std::cmp::Ordering;
 
 use askama::Template;
+use chrono::Utc;
 use serde_json::Value;
 
 use super::{
@@ -12,6 +13,7 @@ use super::{
     dashboards::encode,
     links,
     options::{self, Level, Options},
+    units,
 };
 use crate::frame::{Field, Frame, Values};
 
@@ -83,10 +85,14 @@ fn cell(field: &Field, own: &Options, i: usize, span: (f64, f64)) -> Cell {
     };
     // Mappings and thresholds speak about numbers and states, not about times.
     if let Values::Time(v) = &field.values {
-        let seconds = v[i].unwrap_or_default() / 1000;
-        cell.t = Some(seconds);
-        cell.number = Some(seconds as f64);
-        cell.text = Some(clock(seconds, true));
+        let millis = v[i].unwrap_or_default();
+        cell.number = Some(millis as f64);
+        // A chosen date pattern stands as written, else the browser shows its own zone.
+        cell.text = units::date(&own.unit, millis as f64, Utc::now());
+        if cell.text.is_none() {
+            cell.t = Some(millis / 1000);
+            cell.text = Some(clock(millis / 1000, true));
+        }
         return cell;
     }
     let number = match &field.values {
