@@ -1505,8 +1505,8 @@ route	/admin/users	done	/admin/server/accounts
 route	/admin/users/create	done	Form on /admin/server/accounts
 route	/admin/users/edit/:id/:page?	done	/admin/server/accounts/{id}: orgs, limits, disable, delete
 route	/alerting	done
-route	/alerting/:dataSourceUid/namespaces/:namespaceId/groups/:groupName/edit	todo	Rules kept by a Prometheus, Mimir or Loki source are not listed or edited yet
-route	/alerting/:dataSourceUid/namespaces/:namespaceId/groups/:groupName/view	todo	Rules kept by a Prometheus, Mimir or Loki source are not listed or edited yet
+route	/alerting/:dataSourceUid/namespaces/:namespaceId/groups/:groupName/edit	done	Mimir and Loki rule groups are edited as YAML, plain Prometheus has no API to change them
+route	/alerting/:dataSourceUid/namespaces/:namespaceId/groups/:groupName/view	done	/alerting/sources lists and shows the rule groups of Prometheus, Mimir and Loki sources
 route	/alerting/:id/edit	done
 route	/alerting/:id/modify-export	done	Download buttons on the rule form, without saving
 route	/alerting/:sourceName/:id/view	done
