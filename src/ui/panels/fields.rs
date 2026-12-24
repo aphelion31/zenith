@@ -189,6 +189,7 @@ fn specs(kind: &str) -> &'static [Spec] {
                     ("solid", "Solid"),
                     ("dash", "Dashed"),
                     ("dot", "Dotted"),
+                    ("accessible", "A pattern per series, for colour blindness"),
                 ]),
             ),
             ("lineWidth", "Line width, 1 to 6", Input::Number),
@@ -237,6 +238,7 @@ fn specs(kind: &str) -> &'static [Spec] {
                     ("solid", "Solid"),
                     ("dash", "Dashed"),
                     ("dot", "Dotted"),
+                    ("accessible", "A pattern per series, for colour blindness"),
                 ]),
             ),
             ("lineWidth", "Line width, 1 to 6", Input::Number),
@@ -345,6 +347,7 @@ fn specs(kind: &str) -> &'static [Spec] {
                     ("solid", "Solid"),
                     ("dash", "Dashed"),
                     ("dot", "Dotted"),
+                    ("accessible", "A pattern per series, for colour blindness"),
                 ]),
             ),
             (
@@ -816,6 +819,7 @@ fn specs(kind: &str) -> &'static [Spec] {
         "logs" => &[
             ("enableLogDetails", "Show all labels of a line", Input::Flag(true)),
             ("showCommonLabels", "Write shared labels once", Input::Flag(false)),
+            ("otelFormatting", "Lay out OpenTelemetry records", Input::Flag(false)),
             ("allowDownload", "Offer the lines as a file", Input::Flag(false)),
             ("showTime", "Show the time", Input::Flag(true)),
             ("showLabels", "Show labels", Input::Flag(true)),
