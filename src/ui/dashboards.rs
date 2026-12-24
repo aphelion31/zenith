@@ -1075,7 +1075,7 @@ async fn screen(
         let id = panel["id"].as_i64();
         let marks: Vec<Event> = found.iter().filter(|e| e.shows_on(id)).cloned().collect();
         let asked = asked.clone();
-        running.spawn(async move {
+        running.spawn(crate::data::inherit(async move {
             let shown = (marks.as_slice(), asked.as_ref());
             let mut view = draw_marked(pool, org_id, account, panel, range, format!("p{i}"), shown).await;
             view.edit = edit;
@@ -1083,7 +1083,7 @@ async fn screen(
             view.links = panel_links;
             view.alone = alone;
             (i, view)
-        });
+        }));
     }
     let mut drawn = running.join_all().await;
     let (mut direct, mut tagged) = (Vec::new(), Vec::new());
