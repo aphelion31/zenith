@@ -264,8 +264,47 @@ impl Look {
     }
 }
 
+/// What a table does with one column.
+#[derive(Clone, Default)]
+pub struct Column {
+    pub hidden: bool,
+    pub filterable: bool,
+    pub width: Option<u64>,
+    pub align: String,
+    /// The cell type: colour, gauge or JSON.
+    pub kind: String,
+    /// Reducers under the column.
+    pub footer: Vec<String>,
+    pub links: Vec<Value>,
+}
+
+impl Column {
+    fn read(defaults: &Value) -> Self {
+        let custom = &defaults["custom"];
+        let word = |v: &Value| v.as_str().unwrap_or_default().to_owned();
+        Self {
+            hidden: custom["hidden"] == true,
+            filterable: custom["filterable"] == true,
+            width: custom["width"].as_u64().filter(|w| (1..=2000).contains(w)),
+            align: word(&custom["align"]),
+            kind: word(match &custom["cellOptions"]["type"] {
+                Value::Null => &custom["displayMode"],
+                chosen => chosen,
+            }),
+            footer: custom["footer"]["reducers"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|r| r.as_str().map(str::to_owned))
+                .collect(),
+            links: defaults["links"].as_array().cloned().unwrap_or_default(),
+        }
+    }
+}
+
 #[derive(Clone, Default)]
 pub struct Options {
+    pub column: Column,
     /// The panel as read, to read it again with the overrides of a field.
     source: Value,
     /// The name an override or the panel gives a field.
@@ -319,6 +358,7 @@ impl Options {
             hidden: defaults["custom"]["hideFrom"]["viz"] == true,
             style: Style::read(panel),
             look: Look::read(panel),
+            column: Column::read(defaults),
             mappings: defaults["mappings"].as_array().cloned().unwrap_or_default(),
             min: defaults["min"].as_f64(),
             max: defaults["max"].as_f64(),
