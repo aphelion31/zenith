@@ -10,9 +10,10 @@ use std::{
 use askama::Template;
 use serde_json::Value;
 
+use super::table::Page;
 use super::{
-    chart::{Series, clock, number},
-    options::{Level, Look, Options},
+    chart::{Chart, Kind, Series, clock, number},
+    options::{Level, Look, Options, Stack},
 };
 use crate::frame::{Field, Frame, Values};
 
@@ -263,6 +264,11 @@ pub(super) struct Bin {
 
 /// How often values of all series fall into equal steps.
 pub(super) fn histogram(series: &[Series], size: Option<f64>) -> Vec<Bin> {
+    buckets(series, size, 0.0, None)
+}
+
+/// `histogram` with the start of the steps shifted and a wanted number of them.
+fn buckets(series: &[Series], size: Option<f64>, offset: f64, count: Option<usize>) -> Vec<Bin> {
     let values: Vec<f64> = series
         .iter()
         .flat_map(|s| s.points.iter().filter_map(|p| p.1))
@@ -272,10 +278,12 @@ pub(super) fn histogram(series: &[Series], size: Option<f64>) -> Vec<Bin> {
         return Vec::new();
     };
     let high = values.iter().copied().fold(low, f64::max);
-    let wanted = (values.len() as f64).sqrt().ceil().clamp(1.0, MAX_BINS as f64);
+    let wanted = count.map_or_else(|| (values.len() as f64).sqrt().ceil(), |c| c as f64);
+    let wanted = wanted.clamp(1.0, MAX_BINS as f64);
     let size = size.filter(|s| *s > 0.0).unwrap_or((high - low) / wanted);
     let size = if size > 0.0 { size } else { 1.0 };
-    let start = (low / size).floor() * size;
+    let offset = if offset.is_finite() { offset % size } else { 0.0 };
+    let start = ((low - offset) / size).floor() * size + offset;
     let count = (((high - start) / size).floor() as usize + 1).min(MAX_BINS * 4);
     let mut counts = vec![0usize; count];
     for v in &values {
@@ -306,6 +314,59 @@ pub(super) type HeatRow = (String, Vec<(Option<usize>, String)>);
 pub(super) struct Heat {
     pub(super) times: Vec<(i64, String)>,
     pub(super) rows: Vec<HeatRow>,
+}
+
+/// The class that gives a heatmap the hue its scheme is named after.
+fn scheme(name: &str) -> &'static str {
+    let name = name.to_ascii_lowercase();
+    ["blue", "green", "orange", "red", "purple", "grey"]
+        .into_iter()
+        .zip(["hue-2", "hue-ok", "hue-3", "hue-bad", "", "hue-4"])
+        .find(|(word, _)| name.contains(word))
+        .map_or("", |found| found.1)
+}
+
+/// How many readings of all series fall in each step of value (rows) at each time (columns).
+fn counted(series: &[Series], size: Option<f64>) -> Heat {
+    let bins = buckets(series, size, 0.0, None);
+    let edges: Vec<(f64, f64)> = bins
+        .iter()
+        .filter_map(|b| Some((b.from.parse().ok()?, b.to.parse().ok()?)))
+        .collect();
+    let times: Vec<i64> = series
+        .iter()
+        .flat_map(|s| s.points.iter().map(|p| p.0))
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    let per_column = times.len().div_ceil(MAX_COLUMNS).max(1);
+    let columns: Vec<&[i64]> = times.chunks(per_column).collect();
+    let mut counts = vec![vec![0usize; columns.len()]; edges.len()];
+    for (t, v) in series.iter().flat_map(|s| &s.points) {
+        let Some(v) = v.filter(|v| v.is_finite()) else { continue };
+        let column = times.binary_search(t).unwrap_or_default() / per_column;
+        let row = edges.iter().rposition(|e| v >= e.0).unwrap_or_default();
+        if let Some(cell) = counts.get_mut(row).and_then(|r| r.get_mut(column)) {
+            *cell += 1;
+        }
+    }
+    let top = counts.iter().flatten().copied().max().unwrap_or(0).max(1);
+    let rows = edges
+        .iter()
+        .zip(counts)
+        // The highest values on top.
+        .rev()
+        .map(|(edge, row)| {
+            let cells = row
+                .into_iter()
+                .map(|n| ((n > 0).then(|| (n * 4).div_ceil(top)), format!("{n} readings")));
+            (format!("{} to {}", number(edge.0), number(edge.1)), cells.collect())
+        })
+        .collect();
+    Heat {
+        times: columns.iter().map(|c| (c[0], clock(c[0], false))).collect(),
+        rows,
+    }
 }
 
 /// One row per series, one column per time, neighbouring times averaged when there are too many.
@@ -414,7 +475,7 @@ pub(super) fn timeline(frames: &[(String, Frame)], options: &Options, (from, to)
             let mut runs: Vec<(Option<String>, i64)> = Vec::new();
             for (t, state) in times.iter().zip(states) {
                 let Some(t) = t else { continue };
-                if runs.last().is_none_or(|run| run.0 != state) {
+                if !options.look.merge || runs.last().is_none_or(|run| run.0 != state) {
                     runs.push((state, *t));
                 }
             }
@@ -469,6 +530,8 @@ pub(super) fn timeline(frames: &[(String, Frame)], options: &Options, (from, to)
 pub(super) struct Line {
     pub(super) t: i64,
     pub(super) at: String,
+    /// How many equal neighbouring lines this one stands for.
+    pub(super) times: usize,
     /// The word found in the line, so urgency does not rest on colour.
     pub(super) severity: &'static str,
     pub(super) level: &'static str,
@@ -508,6 +571,7 @@ pub(super) fn lines(frames: &[(String, Frame)]) -> Vec<Line> {
             let (Some(t), Some(line)) = (t, line) else { continue };
             let (severity, level) = severity(line);
             out.push(Line {
+                times: 1,
                 t: *t,
                 at: clock(t / 1000, true),
                 severity,
@@ -540,10 +604,75 @@ struct View<'a> {
     slices: Vec<Slice<'a>>,
     bins: Vec<Bin>,
     heat: Option<Heat>,
+    /// Class of the hue of a heatmap.
+    scheme: &'static str,
     tracks: Vec<Track>,
     /// Each state once: name, level class, shade.
     states: Vec<(String, &'static str, usize)>,
-    lines: Vec<Line>,
+    logs: Option<Logs>,
+}
+
+/// The names a bar chart puts along its axis: the first text column of a result without times.
+fn category_column(frame: &Frame) -> Option<(&str, &[Option<String>])> {
+    if frame.fields.iter().any(|f| matches!(f.values, Values::Time(_))) {
+        return None;
+    }
+    frame.fields.iter().find_map(|f| match &f.values {
+        Values::Text(names) => Some((f.name.as_str(), names.as_slice())),
+        _ => None,
+    })
+}
+
+/// Bars by category for the first result that has names and no times, `None` for one over time.
+pub fn categories(
+    id: &str,
+    title: &str,
+    unit: &str,
+    json: &Value,
+    frames: &[(String, Frame)],
+) -> Option<askama::Result<String>> {
+    let frame = &frames.first()?.1;
+    let (axis, names) = match json["options"]["xField"].as_str() {
+        Some(wanted) => frame.fields.iter().find_map(|f| match &f.values {
+            Values::Text(names) if f.name == wanted => Some((f.name.as_str(), names.as_slice())),
+            _ => None,
+        })?,
+        None => category_column(frame)?,
+    };
+    let series = frame
+        .fields
+        .iter()
+        .filter(|f| f.name != axis)
+        .filter_map(|f| match &f.values {
+            Values::Number(values) => Some(Series {
+                name: f.name.clone(),
+                points: (0..).zip(values.iter().copied().take(MAX_COLUMNS)).collect(),
+            }),
+            _ => None,
+        })
+        .take(MAX_ITEMS)
+        .collect();
+    let mut options = Options::read(json);
+    // Bar charts keep stacking in their own options.
+    options.style.stack = match json["options"]["stacking"].as_str() {
+        Some("normal") => Stack::Normal,
+        Some("percent") => Stack::Percent,
+        _ => options.style.stack,
+    };
+    let names: Vec<String> = names
+        .iter()
+        .take(MAX_COLUMNS)
+        .map(|n| n.clone().unwrap_or_else(|| "No name".into()))
+        .collect();
+    let chart = Chart {
+        id: id.into(),
+        title: title.into(),
+        unit: unit.into(),
+        kind: Kind::Bar,
+        series,
+        options,
+    };
+    Some(chart.render_categories(&names))
 }
 
 struct PieLegend {
@@ -565,7 +694,75 @@ fn layout(options: &Options) -> String {
     classes.iter().filter(|c| c.0).map(|c| c.1).collect()
 }
 
+/// What the page shows of the log lines: searched, ordered and folded as asked.
+struct Logs {
+    lines: Vec<Line>,
+    find: String,
+    /// The parameter the search box sends, and the ones it has to keep.
+    name: String,
+    hidden: Vec<(String, String)>,
+    time: bool,
+    wrap: bool,
+    labels: bool,
+}
+
+/// A line without what differs between repeats of it.
+fn signature(text: &str, strategy: &str) -> String {
+    match strategy {
+        "exact" => text.into(),
+        "numbers" => text.chars().filter(|c| !c.is_ascii_digit()).collect(),
+        _ => text.chars().filter(|c| !c.is_alphanumeric()).collect(),
+    }
+}
+
+fn logs(panel: &Panel) -> Logs {
+    let options = &panel.json["options"];
+    let name = format!("find-{}", panel.id);
+    let find = panel
+        .page
+        .query
+        .iter()
+        .find(|p| p.0 == name)
+        .map(|p| p.1.clone())
+        .unwrap_or_default();
+    let hidden = panel.page.query.iter().filter(|p| p.0 != name).cloned().collect();
+    let mut found = lines(panel.frames);
+    let wanted = find.to_lowercase();
+    found.retain(|l| l.text.to_lowercase().contains(&wanted) || l.labels.to_lowercase().contains(&wanted));
+    if options["sortOrder"] == "Ascending" {
+        found.reverse();
+    }
+    let strategy = options["dedupStrategy"].as_str().unwrap_or("none");
+    if strategy != "none" {
+        found.dedup_by(|next, kept| {
+            let same = signature(&next.text, strategy) == signature(&kept.text, strategy);
+            kept.times += usize::from(same);
+            same
+        });
+    }
+    if options["prettifyLogMessage"] == true {
+        for line in &mut found {
+            if let Ok(json) = serde_json::from_str::<Value>(&line.text)
+                && let Ok(pretty) = serde_json::to_string_pretty(&json)
+            {
+                line.text = pretty;
+            }
+        }
+    }
+    Logs {
+        lines: found,
+        find,
+        name,
+        hidden,
+        time: options["showTime"] != false,
+        wrap: options["wrapLogMessage"] != false,
+        labels: options["showLabels"] != false,
+    }
+}
+
 pub struct Panel<'a> {
+    /// The address of the page, for searching.
+    pub page: &'a Page,
     pub id: &'a str,
     pub title: &'a str,
     pub unit: &'a str,
@@ -645,15 +842,34 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         slices: Vec::new(),
         bins: Vec::new(),
         heat: None,
+        scheme: "",
         tracks: Vec::new(),
         states: Vec::new(),
-        lines: Vec::new(),
+        logs: None,
     };
     match kind {
         "gauge" | "bargauge" => (view.bars, view.min, view.max) = bars(panel.series, &options),
         "piechart" => view.slices = slices(panel.series, &options, panel.json["options"]["pieType"] == "donut"),
-        "histogram" => view.bins = histogram(panel.series, panel.json["options"]["bucketSize"].as_f64()),
-        "heatmap" => view.heat = Some(heatmap(panel.series)).filter(|h| !h.times.is_empty()),
+        "histogram" => {
+            let chosen = &panel.json["options"];
+            let number = |key: &str| chosen[key].as_f64();
+            view.bins = buckets(
+                panel.series,
+                number("bucketSize"),
+                number("bucketOffset").unwrap_or_default(),
+                chosen["bucketCount"].as_u64().map(|c| c as usize),
+            );
+        }
+        "heatmap" => {
+            let chosen = &panel.json["options"];
+            let by_value = &chosen["calculation"]["yBuckets"];
+            let heat = match chosen["calculate"] == true {
+                true => counted(panel.series, by_value["value"].as_str().and_then(|v| v.parse().ok())),
+                false => heatmap(panel.series),
+            };
+            view.scheme = scheme(chosen["color"]["scheme"].as_str().unwrap_or_default());
+            view.heat = Some(heat).filter(|h| !h.times.is_empty());
+        }
         "state-timeline" => {
             view.tracks = timeline(panel.frames, &options, panel.range);
             for s in view.tracks.iter().flat_map(|t| &t.spans) {
@@ -662,7 +878,7 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
                 }
             }
         }
-        "logs" => view.lines = lines(panel.frames),
+        "logs" => view.logs = Some(logs(panel)),
         _ => {}
     }
     view.render()
@@ -685,7 +901,9 @@ mod tests {
     }
 
     fn render(json: Value, series: &[Series], frames: &[(String, Frame)]) -> String {
+        let page = Page::default();
         let panel = Panel {
+            page: &page,
             id: "p",
             title: "<T>",
             unit: "ms",
@@ -849,5 +1067,70 @@ mod tests {
         assert!(html.contains("Share</th>") && !html.contains("Value</th>"));
         let json = json!({ "type": "piechart", "options": { "legend": { "showLegend": false } } });
         assert!(render(json, &data, &[]).contains("<ol class=\"sr-only\""));
+    }
+
+    #[test]
+    fn bar_charts_without_times_stand_on_their_names() {
+        let names = Values::Text(vec![Some("eu".into()), Some("us".into())]);
+        let load = Values::Number(vec![Some(3.0), Some(5.0)]);
+        let frames = vec![(
+            "A".into(),
+            Frame::new("r", vec![Field::new("region", names), Field::new("load", load)]),
+        )];
+        let html = categories("p0", "t", "", &json!({}), &frames).unwrap().unwrap();
+        assert!(html.contains(">eu</text>") && html.matches("<rect class=\"bar ").count() == 2);
+        assert!(categories("p0", "t", "", &json!({}), &[]).is_none());
+    }
+
+    #[test]
+    fn histogram_and_heatmap_take_their_buckets() {
+        let data = [series("a", &[1.0, 6.0, 11.0])];
+        let bins = buckets(&data, Some(10.0), 5.0, None);
+        assert_eq!((bins[0].from.as_str(), bins.len()), ("-5", 2));
+        let json = json!({ "type": "heatmap", "options": { "calculate": true, "color": { "scheme": "Oranges" },
+            "calculation": { "yBuckets": { "value": "5" } } } });
+        let html = render(json, &data, &[]);
+        assert!(
+            html.contains("heat hue-3") && html.contains("10 to 15") && html.contains("1 readings"),
+            "{html}"
+        );
+    }
+
+    #[test]
+    fn logs_are_searched_ordered_and_folded() {
+        let time = Values::Time(vec![Some(1000), Some(2000), Some(3000)]);
+        let text = Values::Text(vec![
+            Some("retry 1".into()),
+            Some("retry 2".into()),
+            Some("done".into()),
+        ]);
+        let frames = vec![(
+            "A".into(),
+            Frame::new("l", vec![Field::new("time", time), Field::new("line", text)]),
+        )];
+        let json = json!({ "type": "logs", "options": { "sortOrder": "Ascending", "dedupStrategy": "numbers",
+            "wrapLogMessage": false, "showTime": false } });
+        let html = render(json.clone(), &[], &frames);
+        assert!(
+            html.contains("2 times") && html.contains("logs nowrap") && !html.contains("data-t="),
+            "{html}"
+        );
+        assert!(html.find("retry").unwrap() < html.find("done").unwrap());
+        let page = Page {
+            query: vec![("find-p".into(), "DONE".into())],
+            root: None,
+        };
+        let panel = Panel {
+            page: &page,
+            id: "p",
+            title: "t",
+            unit: "",
+            json: &json,
+            series: &[],
+            frames: &frames,
+            range: (0, 1),
+        };
+        let html = draw(&panel).unwrap();
+        assert!(!html.contains("retry") && html.contains("value=\"DONE\""));
     }
 }
