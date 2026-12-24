@@ -449,7 +449,7 @@ fn query_hidden(target: &Value) -> bool {
     target["hide"].as_bool().unwrap_or_default()
 }
 
-fn series_of(frames: &[(String, Frame)], at: i64, needs_time: bool) -> Vec<Series> {
+pub(super) fn series_of(frames: &[(String, Frame)], at: i64, needs_time: bool) -> Vec<Series> {
     let several = frames.windows(2).any(|w| w[0].0 != w[1].0);
     let mut out = Vec::new();
     for (ref_id, frame) in frames {

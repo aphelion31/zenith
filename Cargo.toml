@@ -12,6 +12,8 @@ publish = false
 repository = "https://github.com/aphelion31/zenith"
 
 [dependencies]
+resvg = { version = "0.51", default-features = false, features = ["text"] }
+dejavu = "2.37"
 aes-gcm = "0.10"
 anyhow = "1"
 askama = "0.14"
