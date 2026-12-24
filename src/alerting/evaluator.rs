@@ -859,6 +859,50 @@ mod tests {
         assert_eq!(evaluated, [("fast".to_owned(), later), ("slow".to_owned(), start_at)]);
     }
 
+    #[sqlx::test]
+    async fn a_failed_evaluation_is_tried_up_to_max_attempts(pool: PgPool) {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let asked = Arc::new(AtomicUsize::new(0));
+        let count = asked.clone();
+        // The first two requests fail, so only a third attempt succeeds.
+        let app = axum::Router::new().fallback(move || {
+            let failing = count.fetch_add(1, Ordering::SeqCst) < 2;
+            async move {
+                let status = if failing { 503 } else { 200 };
+                let body = json!({ "status": "success", "data": { "resultType": "matrix", "result": [] } });
+                (axum::http::StatusCode::from_u16(status).unwrap(), axum::Json(body))
+            }
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        rule_on(&pool, &url).await;
+        sqlx::query("INSERT INTO server_setting (key, value) VALUES ('unified_alerting.max_attempts', '1')")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let error = async || {
+            sqlx::query_scalar::<_, String>("SELECT error FROM alert_rule")
+                .fetch_one(&pool)
+                .await
+                .unwrap()
+        };
+
+        let start: DateTime<Utc> = "2026-12-24T07:00:00Z".parse().unwrap();
+        tick(&pool, start).await.unwrap();
+        assert_eq!(asked.load(Ordering::SeqCst), 1);
+        assert!(!error().await.is_empty());
+
+        sqlx::query("UPDATE server_setting SET value = '3' WHERE key = 'unified_alerting.max_attempts'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        asked.store(0, Ordering::SeqCst);
+        tick(&pool, start + chrono::Duration::seconds(60)).await.unwrap();
+        assert_eq!(asked.load(Ordering::SeqCst), 3);
+        assert_eq!(error().await, "");
+    }
+
     async fn claims(pool: &PgPool) -> i64 {
         sqlx::query_scalar("SELECT count(*) FROM alert_rule WHERE running_until IS NOT NULL")
             .fetch_one(pool)
@@ -872,6 +916,11 @@ mod tests {
         let url = format!("http://{}", listener.local_addr().unwrap());
         let never = axum::Router::new().fallback(std::future::pending::<()>);
         tokio::spawn(async move { axum::serve(listener, never).await.unwrap() });
+        rule_on(pool, &url).await;
+    }
+
+    /// One rule on the Prometheus source at `url`.
+    async fn rule_on(pool: &PgPool, url: &str) {
         let folder = json!({ "uid": "infra", "title": "Infra" });
         assert_eq!(call(pool, "POST", "/api/folders", ADMIN, Some(folder)).await.0, 200);
         let source = json!({ "name": "Slow", "type": "prometheus", "access": "proxy", "url": url });
