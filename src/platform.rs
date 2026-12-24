@@ -328,6 +328,9 @@ const SETTINGS: &[(&str, Check)] = &[
             .all(|target| matches!(target.trim(), "folder" | "folderless"))
     }),
     ("provisioning.max_job_body_size", count),
+    ("provisioning.resources", |v| {
+        v.split(',').all(|entry| entry.trim().contains('/'))
+    }),
     ("provisioning.connection_types", |v| {
         v.split(['|', ','])
             .all(|kind| matches!(kind.trim(), "github" | "githubOAuth" | "gitOAuth"))
