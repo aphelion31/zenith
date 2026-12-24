@@ -19,6 +19,7 @@
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
+{% block header %}
 <header class="top">
   <a class="brand" href="{{ shell.base.url("/") }}">
     <img src="{{ shell.base.asset("zenith-mark.svg") }}" alt="" width="28" height="28">
@@ -44,6 +45,7 @@
   {% endif %}
   <button type="button" class="btn theme" data-variant="ghost" data-theme-toggle aria-pressed="false">Dark theme</button>
 </header>
+{% endblock %}
 <p id="flash" class="flash" role="alert"></p>
 <main id="content" tabindex="-1">
   {% block content %}{% endblock %}

@@ -393,3 +393,5 @@ select.select[multiple] { height: auto; padding-block: 0.25rem; background-image
 .logtable code { font-family: var(--font-mono); font-size: 0.8125rem; }
 .scroll .logtable.wrap td.line { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 16rem; }
 pre.scroll { margin: 0; font-size: 0.8125rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.share ul { margin: 0.5rem 0; padding: 0; list-style: none; display: grid; gap: 0.5rem; max-width: 40rem; }
+.share textarea { width: 100%; }

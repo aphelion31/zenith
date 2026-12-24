@@ -11,7 +11,7 @@ use askama::Template;
 use axum::{
     Extension, Form, Json, Router,
     extract::{Path, Query, State},
-    http::StatusCode,
+    http::{StatusCode, header},
     response::{IntoResponse as _, Redirect, Response},
     routing::get,
 };
@@ -83,6 +83,9 @@ pub fn router() -> Router<AppState> {
         .route("/dashboard/new", get(new_form).post(create))
         .route("/d/{uid}", get(view))
         .route("/d/{uid}/{slug}", get(view_slug))
+        .route("/d-solo/{uid}", get(solo))
+        .route("/d-solo/{uid}/{slug}", get(solo_slug))
+        .route("/dashboard/export/{uid}", get(export))
         .route("/d/{uid}/panel/{panel}", get(edit_form).post(edit))
 }
 
@@ -366,6 +369,8 @@ pub(super) struct PanelView {
     /// A row heading: the address that opens or closes it, and whether it is open.
     row: Option<(String, bool)>,
     links: Vec<Link>,
+    /// The address that shows this panel alone.
+    alone: Option<String>,
 }
 
 #[derive(Template)]
@@ -601,6 +606,7 @@ async fn draw_marked(
         edit: None,
         row: None,
         links: Vec::new(),
+        alone: None,
     };
     let chart_kind = match kind.as_str() {
         "timeseries" | "graph" => Some(Kind::Line),
@@ -754,6 +760,7 @@ async fn draw_marked(
 #[derive(Template)]
 #[template(path = "dashboard.html")]
 struct View {
+    share: Share,
     settings: String,
     /// Each annotation query with the address that flips it.
     annotations: Vec<(Toggle, String)>,
@@ -779,6 +786,29 @@ struct View {
     variables: Vec<Variable>,
     /// The `var-` parameters, kept by the range and refresh forms.
     picked: Vec<(String, String)>,
+}
+
+/// Addresses that give this page, or a part of it, to someone else.
+struct Share {
+    link: String,
+    export: String,
+    image: String,
+    /// For a single panel: the address of the frame and of its picture.
+    frame: Option<(String, String)>,
+}
+
+#[derive(Template)]
+#[template(path = "solo.html")]
+struct Solo {
+    shell: Shell,
+    title: String,
+    full: String,
+    poll: String,
+    refresh: &'static str,
+    updated: i64,
+    updated_text: String,
+    notes: Vec<&'static str>,
+    panels: Vec<PanelView>,
 }
 
 /// The dashboard JSON and its meta, through the API handler so it is read the same way.
@@ -815,6 +845,67 @@ async fn view(
     Query(pairs): Query<Vec<(String, String)>>,
     Path(uid): Path<String>,
 ) -> Response {
+    screen(base, pool, me, pairs, uid, false).await
+}
+
+/// One panel without the page around it, for a frame or a wall screen.
+async fn solo(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+    Query(pairs): Query<Vec<(String, String)>>,
+    Path(uid): Path<String>,
+) -> Response {
+    screen(base, pool, me, pairs, uid, true).await
+}
+
+async fn solo_slug(
+    base: Extension<Base>,
+    pool: State<PgPool>,
+    me: Result<Session, Error>,
+    params: Query<Vec<(String, String)>>,
+    Path((uid, _)): Path<(String, String)>,
+) -> Response {
+    solo(base, pool, me, params, Path(uid)).await
+}
+
+/// The dashboard as a file, without the id that only means something here.
+async fn export(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+    Path(uid): Path<String>,
+) -> Response {
+    let found = match me {
+        Ok(me) => load(&pool, &me, uid).await,
+        Err(error) => Err(error),
+    };
+    let mut board = match found {
+        Ok(mut found) => found["dashboard"].take(),
+        Err(error) => return problem(base, error.status()),
+    };
+    if let Some(map) = board.as_object_mut() {
+        map.remove("id");
+    }
+    let name: String = text(&board["uid"])
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || "-_".contains(*c))
+        .collect();
+    let headers = [(
+        header::CONTENT_DISPOSITION,
+        format!("attachment; filename=\"{name}.json\""),
+    )];
+    (headers, Json(board)).into_response()
+}
+
+async fn screen(
+    base: Base,
+    pool: PgPool,
+    me: Result<Session, Error>,
+    pairs: Vec<(String, String)>,
+    uid: String,
+    solo: bool,
+) -> Response {
     let (shell, me) = match open(&base, &pool, me, "dashboards").await {
         Ok(opened) => opened,
         Err(status) => return problem(base, status),
@@ -833,7 +924,25 @@ async fn view(
     };
     let can_edit = me.require_editor().is_ok();
 
-    let mut all = layout::arrange(board, &vars, &params, MAX_PANELS + 1);
+    // `viewPanel` shows one panel of the page, `panelId` is what a frame asks for.
+    let only = params.get(if solo { "panelId" } else { "viewPanel" });
+    let mut all = match only {
+        None if solo => return problem(base, StatusCode::NOT_FOUND),
+        None => layout::arrange(board, &vars, &params, MAX_PANELS + 1),
+        Some(only) => {
+            let wanted = only.parse::<u64>().ok();
+            let found = panels(board)
+                .into_iter()
+                .find(|p| p["id"].as_u64() == wanted && p["type"] != "row");
+            let Some(found) = found.filter(|_| wanted.is_some()) else {
+                return problem(base, StatusCode::NOT_FOUND);
+            };
+            let mut panel = vars.apply(found);
+            panel["gridPos"]["w"] = json!(24);
+            vec![layout::Placed { panel, row: None }]
+        }
+    };
+    let one = only.cloned();
     let mut notes = Vec::new();
     if when.bad {
         notes.push("That time range is not valid, showing the last 6 hours.");
@@ -842,7 +951,8 @@ async fn view(
         notes.push("Only the first 50 panels are shown.");
         all.truncate(MAX_PANELS);
     }
-    let path = base.url(&format!("/d/{uid}"));
+    let route = if solo { "d-solo" } else { "d" };
+    let path = base.url(&format!("/{route}/{uid}"));
     let time = format!("from={}&to={}", encode(&when.from), encode(&when.to));
     let chosen: Vec<String> = pairs
         .iter()
@@ -874,7 +984,7 @@ async fn view(
         let account = (me.account_id, me.org_role.clone());
         let edit = panel["id"]
             .as_u64()
-            .filter(|_| can_edit && row.is_none())
+            .filter(|_| can_edit && !solo && row.is_none())
             .map(|id| base.url(&format!("/d/{uid}/panel/{id}")));
         let panel_links = links::list(&panel["links"], &here);
         // The heading of a row is a link that flips it, keeping the rest of the address.
@@ -882,6 +992,10 @@ async fn view(
             let next = if open { "closed" } else { "open" };
             (flip(&path, &pairs, &key, next), open)
         });
+        let alone = panel["id"]
+            .as_u64()
+            .filter(|_| one.is_none() && row.is_none())
+            .map(|id| flip(&path, &pairs, "viewPanel", &id.to_string()));
         let id = panel["id"].as_i64();
         let marks: Vec<Event> = found.iter().filter(|e| e.shows_on(id)).cloned().collect();
         running.spawn(async move {
@@ -889,6 +1003,7 @@ async fn view(
             view.edit = edit;
             view.row = row;
             view.links = panel_links;
+            view.alone = alone;
             (i, view)
         });
     }
@@ -929,7 +1044,9 @@ async fn view(
     drawn.sort_by_key(|(i, _)| *i);
 
     // Picked variables and opened rows travel with every link of this page.
-    let carried = |key: &str| ["var-", "row-", "ann-"].iter().any(|p| key.starts_with(p));
+    let carried = |key: &str| {
+        key == "viewPanel" || key == "panelId" || ["var-", "row-", "ann-"].iter().any(|p| key.starts_with(p))
+    };
     let picked: String = pairs
         .iter()
         .filter(|(key, _)| carried(key))
@@ -953,10 +1070,49 @@ async fn view(
         encode(&when.from),
         encode(&when.to)
     );
+    let panels = drawn.into_iter().map(|(_, view)| view).collect();
+    let updated_text = format!("{} UTC", clock(now / 1000, true));
+    if solo {
+        let shell = Shell { user: None, ..shell };
+        return page(
+            StatusCode::OK,
+            &Solo {
+                shell,
+                title: vars.title(&text(&board["title"])),
+                full: base.url(&format!("/d/{uid}")),
+                poll,
+                refresh: when.refresh,
+                updated: now / 1000,
+                updated_text,
+                notes,
+                panels,
+            },
+        );
+    }
+    // Times are fixed in a shared address, so that it shows the same data later.
+    let fixed = match (instant(&when.from, now), instant(&when.to, now)) {
+        (Some(from), Some(to)) => format!("from={from}&to={to}{picked}"),
+        _ => format!("from=now-6h&to=now{picked}"),
+    };
+    let share = Share {
+        link: format!("{path}?{fixed}"),
+        export: base.url(&format!("/dashboard/export/{uid}")),
+        image: base.url(&format!("/render/d/{uid}/dashboard?{fixed}")),
+        // The panel goes in as `panelId`, the page's own `viewPanel` is left out.
+        frame: one.map(|id| {
+            let viewing = format!("&viewPanel={}", encode(&id));
+            let query = format!("{}&panelId={}", fixed.replace(&viewing, ""), encode(&id));
+            (
+                base.url(&format!("/d-solo/{uid}?{query}")),
+                base.url(&format!("/render/d-solo/{uid}/panel?{query}")),
+            )
+        }),
+    };
     page(
         StatusCode::OK,
         &View {
             shell,
+            share,
             settings: base.url(&format!("/dashboard/settings/{uid}")),
             links: direct,
             annotations,
@@ -973,9 +1129,9 @@ async fn view(
             refreshes: REFRESH,
             poll,
             updated: now / 1000,
-            updated_text: format!("{} UTC", clock(now / 1000, true)),
+            updated_text,
             notes,
-            panels: drawn.into_iter().map(|(_, view)| view).collect(),
+            panels,
             can_edit,
         },
     )

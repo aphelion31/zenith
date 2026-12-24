@@ -41,6 +41,19 @@
   {% for (t, url) in annotations %}<a class="link" role="button" aria-pressed="{{ t.on }}" href="{{ url }}">{{ t.name }}: {% if t.on %}on{% else %}off{% endif %}</a>{% if let Some(e) = t.error %}<span class="failure">{{ e }}</span>{% endif %}{% endfor %}
 </div>
 {% endif %}
+<details class="share">
+  <summary>Share</summary>
+  <ul>
+    <li><a class="link" href="{{ share.link }}">Link to this time range</a></li>
+    <li><a class="link" href="{{ share.export }}" download>Export as JSON</a></li>
+    <li><a class="link" href="{{ share.image }}">Picture of the dashboard</a></li>
+    {% if let Some((frame, picture)) = share.frame %}
+    <li><a class="link" href="{{ picture }}">Picture of this panel</a></li>
+    <li><label for="embed">Embed this panel in a page on the same site</label>
+      <textarea class="textarea mono" id="embed" rows="3" readonly spellcheck="false">&lt;iframe src="{{ frame }}" width="600" height="360" title="{{ title }}"&gt;&lt;/iframe&gt;</textarea></li>
+    {% endif %}
+  </ul>
+</details>
 <nav class="ranges" aria-label="Time range">
   {% for (label, url, current) in quick %}<a href="{{ url }}"{% if current %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
 </nav>
@@ -75,18 +88,6 @@
   {% if panels.is_empty() %}
   <div class="nodata"><p>This dashboard has no panels yet.{% if can_edit %} Add one to see data here.{% endif %}</p></div>
   {% endif %}
-  <div class="grid-panels">
-    {% for p in panels %}
-    <section class="panel w{{ p.width }}">
-      {% if let Some((url, open)) = p.row %}<h2 class="fold"><a href="{{ url }}" aria-expanded="{{ open }}">{{ p.heading.as_deref().unwrap_or_default() }}</a></h2>
-      {% elif let Some(heading) = p.heading %}<h2>{{ heading }}</h2>{% endif %}
-      {% for e in p.errors %}<p class="failure">{{ e }}</p>{% endfor %}
-      {% for n in p.notes %}<p class="note">{{ n }}</p>{% endfor %}
-      {{ p.html|safe }}
-      {% if !p.links.is_empty() %}<p class="board-links">{% for l in p.links %}{% include "links.html" %}{% endfor %}</p>{% endif %}
-      {% if let Some(edit) = p.edit %}<p class="edit"><a class="link" href="{{ edit }}">Edit panel</a></p>{% endif %}
-    </section>
-    {% endfor %}
-  </div>
+  {% include "grid.html" %}
 </div>
 {% endblock %}
