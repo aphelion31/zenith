@@ -1525,6 +1525,32 @@ async fn the_built_in_source_needs_no_setup(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn the_built_in_source_reads_annotations_and_streams_lines(pool: PgPool) {
+    let note = json!({ "time": 1700000000000i64, "text": "deploy", "tags": ["a", "b"] });
+    let (status, out) = call(&pool, "POST", "/api/annotations", ADMIN, Some(note)).await;
+    assert_eq!(status, 200, "{out}");
+    let asked = json!([{ "refId": "A", "datasource": { "uid": "-- Grafana --" },
+                         "queryType": "annotations", "tags": ["a"] }]);
+    let (status, out) = query(&pool, asked).await;
+    assert_eq!(status, 200, "{out}");
+    assert_eq!(values(&out, "A")[2], json!(["deploy"]), "{out}");
+}
+
+#[test]
+fn a_panel_borrows_the_queries_of_another() {
+    let mut board = json!({ "panels": [
+        { "id": 1, "datasource": { "uid": "p" }, "targets": [{ "refId": "A", "expr": "up" }] },
+        { "type": "row", "panels": [
+            { "id": 2, "datasource": { "uid": "-- Dashboard --" }, "targets": [{ "panelId": 1 }] }
+        ] }
+    ] });
+    super::query::borrow_panels(&mut board);
+    let copy = &board["panels"][1]["panels"][0];
+    assert_eq!(copy["targets"][0]["expr"], "up");
+    assert_eq!(copy["datasource"]["uid"], "p");
+}
+
+#[sqlx::test]
 async fn elasticsearch_signs_with_sigv4_and_answers_esql(pool: PgPool) {
     let (url, seen) = stub(json!({
         "columns": [{ "name": "@timestamp", "type": "date" }, { "name": "n", "type": "long" }],

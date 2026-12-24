@@ -918,7 +918,10 @@ async fn azure_metrics(source: &DataSource, secrets: &Secrets, query: &Value, ra
     let (client, base) = endpoint(source, &management).await?;
     let field = aggregation.to_lowercase();
     let mut frames = Vec::new();
-    for id in ids.iter().take(20) {
+    if ids.len() > 50 {
+        return Err("One Azure metric query takes at most 50 resources".into());
+    }
+    for id in &ids {
         let url = format!("{base}{id}/providers/microsoft.insights/metrics");
         let request = client.get(url).query(&parameters).bearer_auth(&bearer);
         let data = http::json(source, secrets, request).await?;

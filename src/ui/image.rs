@@ -703,7 +703,7 @@ pub async fn render(
     wanted: &Wanted,
 ) -> Result<Vec<u8>, Error> {
     require_dashboard(pool, me, uid, 1).await?;
-    let board: Value = sqlx::query_scalar("SELECT data FROM dashboard WHERE org_id = $1 AND uid = $2")
+    let mut board: Value = sqlx::query_scalar("SELECT data FROM dashboard WHERE org_id = $1 AND uid = $2")
         .bind(me.org_id)
         .bind(uid)
         .fetch_one(pool)
@@ -712,6 +712,7 @@ pub async fn render(
         .try_acquire()
         .map_err(|_| Error::new(StatusCode::TOO_MANY_REQUESTS, "Too many images are being drawn"))?;
     let params: HashMap<String, String> = wanted.pairs.iter().cloned().collect();
+    crate::data::query::borrow_panels(&mut board);
     let zone = zone(pool, me, &board).await?;
     let range = when(&params, &board, chrono::Utc::now().timestamp_millis(), zone).range;
     let vars = variables::resolve(pool, me, &board, &wanted.pairs, range).await?;
