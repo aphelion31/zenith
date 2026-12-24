@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Correlations | Zenith{% endblock %}
+{% block content %}
+<p><a class="link" href="{{ shell.base.url("/sources") }}">Back to sources</a></p>
+<h1>Correlations</h1>
+<p>A correlation turns a field in one source's results into a link to a query in another source, or to a web address.</p>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+{% if links.is_empty() %}
+<div class="nodata"><p>No correlations yet.{% if sources.is_empty() %} Add a source first.{% elif !can_edit %} An editor of this org can add one.{% endif %}</p></div>
+{% else %}
+<ul class="boards">
+  {% for l in links %}
+  <li><div>
+    <h2>{{ l.label }}</h2>
+    <p class="muted"><span>From {{ l.source_name }}{% if !l.field.is_empty() %}, field {{ l.field }},{% endif %} to {% if l.external %}a web address{% else %}{{ l.target_name }}{% endif %}</span></p>
+    {% if !l.description.is_empty() %}<p>{{ l.description }}</p>{% endif %}
+    <p class="mono">{{ l.query }}</p>
+    {% if l.provisioned %}<p class="muted">Set by a provisioning file, change it there.</p>
+    {% elif can_edit %}
+    <details class="custom">
+      <summary>Change<span class="sr-only"> {{ l.label }}</span></summary>
+      <form class="stack" method="post">
+        <input type="hidden" name="source" value="{{ l.source }}">
+        <input type="hidden" name="uid" value="{{ l.uid }}">
+        <input type="hidden" name="target_uid" value="{{ l.target_uid }}">
+        <input type="hidden" name="type" value="{% if l.external %}external{% else %}query{% endif %}">
+        <label for="label-{{ l.uid }}">Link text</label>
+        <input class="input" id="label-{{ l.uid }}" name="label" value="{{ l.label }}" required>
+        <label for="description-{{ l.uid }}">Description</label>
+        <input class="input" id="description-{{ l.uid }}" name="description" value="{{ l.description }}">
+        <label for="field-{{ l.uid }}">Field that becomes the link</label>
+        <input class="input" id="field-{{ l.uid }}" name="field" value="{{ l.field }}">
+        <label for="query-{{ l.uid }}">{% if l.external %}Web address{% else %}Query to run{% endif %}</label>
+        <textarea class="textarea mono" id="query-{{ l.uid }}" name="query" rows="2" spellcheck="false">{{ l.query }}</textarea>
+        <div class="actions">
+          <button class="btn" type="submit" name="action" value="save">Save</button>
+          <button class="btn" data-variant="destructive" type="submit" name="action" value="delete">Remove</button>
+        </div>
+      </form>
+    </details>
+    {% endif %}
+  </div></li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% if can_edit && !sources.is_empty() %}
+<h2>Add a correlation</h2>
+<form class="stack" method="post">
+  <label for="source">Results from</label>
+  <select class="select" id="source" name="source">{% for (uid, name) in sources %}<option value="{{ uid }}">{{ name }}</option>{% endfor %}</select>
+  <label for="field">Field that becomes the link</label>
+  <input class="input" id="field" name="field" required>
+  <label for="label">Link text</label>
+  <input class="input" id="label" name="label" required>
+  <label for="description">Description</label>
+  <input class="input" id="description" name="description">
+  <label for="type">Opens</label>
+  <select class="select" id="type" name="type">
+    <option value="query">A query in another source</option>
+    <option value="external">A web address</option>
+  </select>
+  <label for="target">Source the query runs on</label>
+  <select class="select" id="target" name="target">{% for (uid, name) in sources %}<option value="{{ uid }}">{{ name }}</option>{% endfor %}</select>
+  <label for="query">Query or web address</label>
+  <textarea class="textarea mono" id="query" name="query" rows="2" spellcheck="false" required></textarea>
+  <div class="actions"><button class="btn" type="submit" name="action" value="add">Add correlation</button></div>
+</form>
+{% endif %}
+{% endblock %}

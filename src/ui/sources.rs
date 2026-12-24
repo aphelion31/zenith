@@ -1,0 +1,674 @@
+//! Data source pages: the list, one source's settings and the correlations between sources.
+//! Dependencies: data and data::correlations (API handlers).
+//! Main functions: router. Side effects: Saves through the data source API, a test calls the source.
+
+use std::collections::HashMap;
+
+use askama::Template;
+use axum::{
+    Extension, Form, Json, Router,
+    extract::{Path, Query, State},
+    http::StatusCode,
+    response::{IntoResponse as _, Redirect, Response},
+    routing::get,
+};
+use serde_json::{Map, Value, json};
+use sqlx::PgPool;
+
+use super::{Base, Shell, open, page, problem};
+use crate::{
+    AppState,
+    data::{self, Key, correlations},
+    error::Error,
+    session::Session,
+};
+
+#[derive(Clone, Copy, PartialEq)]
+enum Fields {
+    /// An HTTP server, with a scrape interval for metrics.
+    Http {
+        interval: bool,
+    },
+    /// A database server, `ssl` when the TLS mode can be chosen.
+    Sql {
+        ssl: bool,
+    },
+    Builtin,
+}
+
+/// (type, name, what it reads, settings)
+const TYPES: [(&str, &str, &str, Fields); 5] = [
+    (
+        "prometheus",
+        "Prometheus",
+        "Metrics over time, asked in PromQL.",
+        Fields::Http { interval: true },
+    ),
+    (
+        "loki",
+        "Loki",
+        "Log lines, asked in LogQL.",
+        Fields::Http { interval: false },
+    ),
+    (
+        "postgres",
+        "PostgreSQL",
+        "Rows from a database, asked in SQL.",
+        Fields::Sql { ssl: true },
+    ),
+    (
+        "mysql",
+        "MySQL",
+        "Rows from MySQL or MariaDB, asked in SQL.",
+        Fields::Sql { ssl: false },
+    ),
+    (
+        "testdata",
+        "Test data",
+        "Made-up numbers, to try dashboards without a server.",
+        Fields::Builtin,
+    ),
+];
+
+const SSL_MODES: [(&str, &str); 4] = [
+    ("disable", "Off"),
+    ("prefer", "Use it when the server offers it"),
+    ("require", "Always"),
+    ("verify-full", "Always, and check the certificate"),
+];
+
+fn type_of(kind: &str) -> (String, Fields) {
+    let kind = match kind {
+        "grafana-postgresql-datasource" => "postgres",
+        "grafana-testdata-datasource" => "testdata",
+        other => other,
+    };
+    TYPES.iter().find(|t| t.0 == kind).map_or_else(
+        || (kind.to_owned(), Fields::Http { interval: false }),
+        |t| (t.1.to_owned(), t.3),
+    )
+}
+
+pub fn router() -> Router<AppState> {
+    Router::new()
+        .route("/sources", get(list))
+        .route("/sources/new", get(choose))
+        .route("/sources/new/{kind}", get(new_form).post(create))
+        .route("/sources/edit/{uid}", get(edit_form).post(edit))
+        .route("/sources/correlations", get(links).post(change_links))
+        .layer(Extension(Key::from_env()))
+}
+
+fn text(value: &Value) -> String {
+    value.as_str().unwrap_or_default().to_owned()
+}
+
+/// The sources of the org, as the API lists them.
+async fn all(me: &Session, pool: &PgPool, key: &Key) -> Result<Vec<Value>, Error> {
+    let Json(found) = data::list(me.clone(), State(pool.clone()), Extension(key.clone())).await?;
+    Ok(found.as_array().cloned().unwrap_or_default())
+}
+
+// ---- list
+
+#[derive(Template)]
+#[template(path = "sources.html")]
+struct List {
+    shell: Shell,
+    sources: Vec<Row>,
+    can_edit: bool,
+}
+
+struct Row {
+    uid: String,
+    name: String,
+    kind: String,
+    url: String,
+    default: bool,
+}
+
+async fn list(
+    Extension(base): Extension<Base>,
+    Extension(key): Extension<Key>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+) -> Response {
+    let (shell, me) = match open(&base, &pool, me, "sources").await {
+        Ok(opened) => opened,
+        Err(status) => return problem(base, status),
+    };
+    let found = match all(&me, &pool, &key).await {
+        Ok(found) => found,
+        Err(error) => return problem(base, error.status()),
+    };
+    let sources = found
+        .iter()
+        .map(|s| Row {
+            uid: text(&s["uid"]),
+            name: text(&s["name"]),
+            kind: type_of(&text(&s["type"])).0,
+            url: text(&s["url"]),
+            default: s["isDefault"] == true,
+        })
+        .collect();
+    let can_edit = me.require_editor().is_ok();
+    page(
+        StatusCode::OK,
+        &List {
+            shell,
+            sources,
+            can_edit,
+        },
+    )
+}
+
+#[derive(Template)]
+#[template(path = "sources_new.html")]
+struct Choose {
+    shell: Shell,
+    types: Vec<(&'static str, &'static str, &'static str)>,
+}
+
+async fn choose(Extension(base): Extension<Base>, State(pool): State<PgPool>, me: Result<Session, Error>) -> Response {
+    let (shell, me) = match open(&base, &pool, me, "sources").await {
+        Ok(opened) => opened,
+        Err(status) => return problem(base, status),
+    };
+    if me.require_editor().is_err() {
+        return problem(base, StatusCode::FORBIDDEN);
+    }
+    let types = TYPES.iter().map(|t| (t.0, t.1, t.2)).collect();
+    page(StatusCode::OK, &Choose { shell, types })
+}
+
+// ---- one source
+
+#[derive(Template)]
+#[template(path = "sources_edit.html")]
+struct Edit {
+    shell: Shell,
+    heading: String,
+    kind_name: String,
+    action: String,
+    uid: String,
+    can_edit: bool,
+    http: bool,
+    interval_field: bool,
+    sql: bool,
+    ssl_field: bool,
+    name: String,
+    url: String,
+    user: String,
+    database: String,
+    password_set: bool,
+    basic_auth: bool,
+    basic_user: String,
+    basic_password_set: bool,
+    /// (number, name, a value is stored)
+    headers: Vec<(u32, String, bool)>,
+    interval: String,
+    sslmode: String,
+    ssl_modes: [(&'static str, &'static str); 4],
+    default: bool,
+    version: String,
+    saved: bool,
+    /// Whether the test passed, and what it said.
+    tested: Option<(bool, String)>,
+    error: String,
+}
+
+fn header_numbers(json_data: &Value) -> Vec<u32> {
+    let mut numbers: Vec<u32> = json_data
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter_map(|(key, _)| key.strip_prefix("httpHeaderName")?.parse().ok())
+        .collect();
+    numbers.sort_unstable();
+    numbers
+}
+
+/// The form of a source in the API shape. A new one only has its `type`.
+fn form_of(base: &Base, shell: Shell, source: &Value, can_edit: bool) -> Edit {
+    let kind = text(&source["type"]);
+    let uid = text(&source["uid"]);
+    let (kind_name, fields) = type_of(&kind);
+    let set = |name: &str| source["secureJsonFields"][name] == true;
+    let json_data = &source["jsonData"];
+    let numbers = header_numbers(json_data);
+    let mut headers: Vec<(u32, String, bool)> = numbers
+        .iter()
+        .map(|i| {
+            let name = text(&json_data[format!("httpHeaderName{i}")]);
+            (*i, name, set(&format!("httpHeaderValue{i}")))
+        })
+        .collect();
+    // One empty row to add another.
+    headers.push((numbers.last().map_or(1, |n| n.saturating_add(1)), String::new(), false));
+    let name = text(&source["name"]);
+    let (heading, action) = if uid.is_empty() {
+        (format!("Add a {kind_name} source"), format!("/sources/new/{kind}"))
+    } else {
+        (name.clone(), format!("/sources/edit/{uid}"))
+    };
+    Edit {
+        action: base.url(&action),
+        shell,
+        heading,
+        kind_name,
+        uid,
+        can_edit,
+        http: matches!(fields, Fields::Http { .. }),
+        interval_field: fields == Fields::Http { interval: true },
+        sql: matches!(fields, Fields::Sql { .. }),
+        ssl_field: fields == Fields::Sql { ssl: true },
+        name,
+        url: text(&source["url"]),
+        user: text(&source["user"]),
+        database: text(&source["database"]),
+        password_set: set("password"),
+        basic_auth: source["basicAuth"] == true,
+        basic_user: text(&source["basicAuthUser"]),
+        basic_password_set: set("basicAuthPassword"),
+        headers,
+        interval: text(&json_data["timeInterval"]),
+        sslmode: json_data["sslmode"].as_str().unwrap_or("prefer").to_owned(),
+        ssl_modes: SSL_MODES,
+        default: source["isDefault"] == true,
+        version: source["version"].as_i64().map(|v| v.to_string()).unwrap_or_default(),
+        saved: false,
+        tested: None,
+        error: String::new(),
+    }
+}
+
+/// The API request body: what is stored, with what the form shows written over it.
+fn settings(old: &Value, form: &HashMap<String, String>) -> Value {
+    let field = |name: &str| form.get(name).map(|v| v.trim()).unwrap_or_default();
+    let (_, fields) = type_of(&text(&old["type"]));
+    let mut json_data: Map<String, Value> = old["jsonData"].as_object().cloned().unwrap_or_default();
+    let mut secrets = Map::new();
+    // An empty box keeps the stored secret, so only typed ones are sent.
+    let typed = |secrets: &mut Map<String, Value>, secret: String, name: &str| {
+        if let Some(value) = form.get(name).filter(|v| !v.is_empty()) {
+            secrets.insert(secret, json!(value));
+        }
+    };
+    let mut put = |key: &str, value: &str| {
+        if value.is_empty() {
+            json_data.remove(key);
+        } else {
+            json_data.insert(key.to_owned(), json!(value));
+        }
+    };
+    let mut body = json!({
+        "uid": old["uid"],
+        "type": old["type"],
+        "name": field("name"),
+        "url": field("url"),
+        "access": old["access"].as_str().unwrap_or_default(),
+        "user": old["user"].as_str().unwrap_or_default(),
+        "database": old["database"].as_str().unwrap_or_default(),
+        "basicAuth": old["basicAuth"].as_bool().unwrap_or_default(),
+        "basicAuthUser": old["basicAuthUser"].as_str().unwrap_or_default(),
+        "withCredentials": old["withCredentials"].as_bool().unwrap_or_default(),
+        "isDefault": form.contains_key("default"),
+        "version": field("version").parse::<i32>().ok(),
+    });
+    match fields {
+        Fields::Http { interval } => {
+            body["basicAuth"] = json!(form.contains_key("basic_auth"));
+            body["basicAuthUser"] = json!(field("basic_user"));
+            typed(&mut secrets, "basicAuthPassword".into(), "basic_password");
+            if interval {
+                put("timeInterval", field("interval"));
+            }
+            let rows = form
+                .keys()
+                .filter_map(|k| k.strip_prefix("header_name")?.parse::<u32>().ok());
+            for i in rows {
+                let name = field(&format!("header_name{i}"));
+                put(&format!("httpHeaderName{i}"), name);
+                if name.is_empty() {
+                    // An empty value removes the stored one.
+                    secrets.insert(format!("httpHeaderValue{i}"), json!(""));
+                } else {
+                    typed(&mut secrets, format!("httpHeaderValue{i}"), &format!("header_value{i}"));
+                }
+            }
+        }
+        Fields::Sql { ssl } => {
+            body["user"] = json!(field("user"));
+            body["database"] = json!(field("database"));
+            typed(&mut secrets, "password".into(), "password");
+            if ssl {
+                put("sslmode", field("sslmode"));
+            }
+        }
+        Fields::Builtin => body["url"] = json!(""),
+    }
+    body["jsonData"] = Value::Object(json_data);
+    body["secureJsonData"] = Value::Object(secrets);
+    body
+}
+
+/// What the person typed, put over the stored source so a refused save loses nothing but secrets.
+fn retyped(mut shown: Value, body: &Value) -> Value {
+    for key in [
+        "name",
+        "url",
+        "user",
+        "database",
+        "basicAuth",
+        "basicAuthUser",
+        "isDefault",
+        "jsonData",
+    ] {
+        shown[key] = body[key].clone();
+    }
+    shown
+}
+
+async fn starting(
+    base: &Base,
+    pool: &PgPool,
+    me: Result<Session, Error>,
+    kind: &str,
+) -> Result<(Shell, Session, Value), StatusCode> {
+    let (shell, me) = open(base, pool, me, "sources").await?;
+    me.require_editor().map_err(|e| e.status())?;
+    if !TYPES.iter().any(|t| t.0 == kind) {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    Ok((shell, me, json!({ "type": kind })))
+}
+
+async fn new_form(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+    Path(kind): Path<String>,
+) -> Response {
+    match starting(&base, &pool, me, &kind).await {
+        Ok((shell, _, source)) => page(StatusCode::OK, &form_of(&base, shell, &source, true)),
+        Err(status) => problem(base, status),
+    }
+}
+
+fn after_save(base: &Base, uid: &str, form: &HashMap<String, String>) -> Response {
+    let test = form.get("action").is_some_and(|a| a == "test");
+    let what = if test { "test" } else { "saved" };
+    Redirect::to(&base.url(&format!("/sources/edit/{uid}?{what}=1"))).into_response()
+}
+
+async fn create(
+    Extension(base): Extension<Base>,
+    Extension(key): Extension<Key>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+    Path(kind): Path<String>,
+    Form(form): Form<HashMap<String, String>>,
+) -> Response {
+    let (shell, me, blank) = match starting(&base, &pool, me, &kind).await {
+        Ok(ready) => ready,
+        Err(status) => return problem(base, status),
+    };
+    let mut body = settings(&blank, &form);
+    body["uid"] = json!("");
+    let saved = match serde_json::from_value(body.clone()) {
+        Ok(new) => data::create(me, State(pool), Extension(key), Json(new)).await,
+        Err(_) => return problem(base, StatusCode::BAD_REQUEST),
+    };
+    match saved {
+        Ok(Json(saved)) => after_save(&base, &text(&saved["datasource"]["uid"]), &form),
+        Err(error) => {
+            let mut shown = form_of(&base, shell, &retyped(blank, &body), true);
+            shown.error = error.to_string();
+            page(error.status(), &shown)
+        }
+    }
+}
+
+async fn one(me: &Session, pool: &PgPool, key: &Key, uid: String) -> Result<Value, Error> {
+    let Json(found) = data::by_uid(me.clone(), State(pool.clone()), Extension(key.clone()), Path(uid)).await?;
+    Ok(found)
+}
+
+async fn edit_form(
+    Extension(base): Extension<Base>,
+    Extension(key): Extension<Key>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+    Path(uid): Path<String>,
+    Query(params): Query<HashMap<String, String>>,
+) -> Response {
+    let (shell, me) = match open(&base, &pool, me, "sources").await {
+        Ok(opened) => opened,
+        Err(status) => return problem(base, status),
+    };
+    let source = match one(&me, &pool, &key, uid.clone()).await {
+        Ok(source) => source,
+        Err(error) => return problem(base, error.status()),
+    };
+    let mut shown = form_of(&base, shell, &source, me.require_editor().is_ok());
+    shown.saved = params.contains_key("saved");
+    if params.contains_key("test") {
+        shown.tested = match data::check_health(&pool, &key, &me, &uid).await {
+            Ok(Ok(())) => Some((true, "Connected, the source answered.".into())),
+            Ok(Err(message)) => Some((false, message)),
+            Err(error) => return problem(base, error.status()),
+        };
+    }
+    page(StatusCode::OK, &shown)
+}
+
+async fn edit(
+    Extension(base): Extension<Base>,
+    Extension(key): Extension<Key>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+    Path(uid): Path<String>,
+    Form(form): Form<HashMap<String, String>>,
+) -> Response {
+    let (shell, me) = match open(&base, &pool, me, "sources").await {
+        Ok(opened) => opened,
+        Err(status) => return problem(base, status),
+    };
+    if me.require_editor().is_err() {
+        return problem(base, StatusCode::FORBIDDEN);
+    }
+    let source = match one(&me, &pool, &key, uid.clone()).await {
+        Ok(source) => source,
+        Err(error) => return problem(base, error.status()),
+    };
+    let body = settings(&source, &form);
+    let refused = if form.get("action").is_some_and(|a| a == "delete") {
+        if !form.contains_key("confirm") {
+            Error::new(StatusCode::BAD_REQUEST, "Tick the box to confirm the removal")
+        } else {
+            match data::remove_uid(me, State(pool), Path(uid)).await {
+                Ok(_) => return Redirect::to(&base.url("/sources")).into_response(),
+                Err(error) => error,
+            }
+        }
+    } else {
+        let Ok(new) = serde_json::from_value(body.clone()) else {
+            return problem(base, StatusCode::BAD_REQUEST);
+        };
+        match data::update(me, State(pool), Extension(key), Path(uid.clone()), Json(new)).await {
+            Ok(_) => return after_save(&base, &uid, &form),
+            Err(error) => error,
+        }
+    };
+    let shown = if form.contains_key("name") {
+        retyped(source, &body)
+    } else {
+        source
+    };
+    let mut shown = form_of(&base, shell, &shown, true);
+    shown.error = refused.to_string();
+    page(refused.status(), &shown)
+}
+
+// ---- correlations
+
+#[derive(Template)]
+#[template(path = "sources_correlations.html")]
+struct Links {
+    shell: Shell,
+    /// (uid, name)
+    sources: Vec<(String, String)>,
+    links: Vec<Link>,
+    can_edit: bool,
+    error: String,
+}
+
+struct Link {
+    uid: String,
+    source: String,
+    source_name: String,
+    target_uid: String,
+    target_name: String,
+    label: String,
+    description: String,
+    external: bool,
+    field: String,
+    query: String,
+    provisioned: bool,
+}
+
+/// The field of a target query that holds its text.
+fn query_field(kind: &str) -> &'static str {
+    match type_of(kind).1 {
+        Fields::Sql { .. } => "rawSql",
+        Fields::Builtin => "stringInput",
+        Fields::Http { .. } => "expr",
+    }
+}
+
+async fn links_page(base: Base, shell: Shell, me: Session, pool: PgPool, key: Key, refused: Option<Error>) -> Response {
+    let found = async {
+        let sources = all(&me, &pool, &key).await?;
+        let every = serde_json::from_value(json!({ "limit": 1000 }))
+            .map_err(|_| Error::new(StatusCode::INTERNAL_SERVER_ERROR, "Cannot list correlations"))?;
+        let Json(links) = correlations::list_all(me.clone(), State(pool.clone()), Query(every)).await?;
+        Ok::<_, Error>((sources, links))
+    };
+    let (sources, links) = match found.await {
+        Ok(found) => found,
+        Err(error) => return problem(base, error.status()),
+    };
+    let sources: Vec<(String, String)> = sources.iter().map(|s| (text(&s["uid"]), text(&s["name"]))).collect();
+    let name = |uid: &Value| {
+        let uid = text(uid);
+        sources.iter().find(|s| s.0 == uid).map_or(uid, |s| s.1.clone())
+    };
+    let links = links
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|l| {
+            let target = &l["config"]["target"];
+            let query = ["expr", "rawSql", "stringInput", "url"]
+                .iter()
+                .find_map(|key| target[*key].as_str());
+            Link {
+                uid: text(&l["uid"]),
+                source: text(&l["sourceUID"]),
+                source_name: name(&l["sourceUID"]),
+                target_name: name(&l["targetUID"]),
+                label: text(&l["label"]),
+                description: text(&l["description"]),
+                external: l["type"] == "external",
+                target_uid: text(&l["targetUID"]),
+                field: text(&l["config"]["field"]),
+                query: query.unwrap_or_default().to_owned(),
+                provisioned: l["provisioned"] == true,
+            }
+        })
+        .collect();
+    let status = refused.as_ref().map_or(StatusCode::OK, Error::status);
+    let shown = Links {
+        shell,
+        sources,
+        links,
+        can_edit: me.require_editor().is_ok(),
+        error: refused.map(|e| e.to_string()).unwrap_or_default(),
+    };
+    page(status, &shown)
+}
+
+async fn links(
+    Extension(base): Extension<Base>,
+    Extension(key): Extension<Key>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+) -> Response {
+    match open(&base, &pool, me, "sources").await {
+        Ok((shell, me)) => links_page(base, shell, me, pool, key, None).await,
+        Err(status) => problem(base, status),
+    }
+}
+
+async fn change_link(me: Session, pool: &PgPool, key: &Key, form: &HashMap<String, String>) -> Result<(), Error> {
+    let field = |name: &str| form.get(name).map(|v| v.trim()).unwrap_or_default();
+    let bad = |_: serde_json::Error| Error::new(StatusCode::BAD_REQUEST, "The form is not complete");
+    let path = Path((field("source").to_owned(), field("uid").to_owned()));
+    let pool = State(pool.clone());
+    let action = field("action");
+    if action == "delete" {
+        correlations::remove(me, pool, path).await?;
+        return Ok(());
+    }
+    let external = field("type") == "external";
+    let kind = if external { "external" } else { "query" };
+    // The kind of the target decides where its query text goes.
+    let target = if external {
+        "url"
+    } else {
+        let uid = match action {
+            "add" => field("target").to_owned(),
+            _ => field("target_uid").to_owned(),
+        };
+        let target = one(&me, &pool.0, key, uid).await;
+        target.map_or("expr", |t| query_field(&text(&t["type"])))
+    };
+    let config = json!({ "field": field("field"), "target": { target: field("query") } });
+    let mut body = json!({
+        "label": field("label"),
+        "description": field("description"),
+        "type": kind,
+        "config": config,
+    });
+    if action == "add" {
+        if !external {
+            body["targetUID"] = json!(field("target"));
+        }
+        let new = serde_json::from_value(body).map_err(bad)?;
+        correlations::create(me, pool, Path(field("source").to_owned()), Json(new)).await?;
+    } else {
+        let change = serde_json::from_value(body).map_err(bad)?;
+        correlations::update(me, pool, path, Json(change)).await?;
+    }
+    Ok(())
+}
+
+async fn change_links(
+    Extension(base): Extension<Base>,
+    Extension(key): Extension<Key>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+    Form(form): Form<HashMap<String, String>>,
+) -> Response {
+    let (shell, me) = match open(&base, &pool, me, "sources").await {
+        Ok(opened) => opened,
+        Err(status) => return problem(base, status),
+    };
+    match change_link(me.clone(), &pool, &key, &form).await {
+        Ok(()) => Redirect::to(&base.url("/sources/correlations")).into_response(),
+        Err(error) => links_page(base, shell, me, pool, key, Some(error)).await,
+    }
+}
+
+#[cfg(test)]
+mod tests;

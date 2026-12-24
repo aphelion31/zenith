@@ -1476,8 +1476,8 @@ resource	Transformation	todo
 resource	User	done
 resource	Variable	todo
 resource	VizConfig	todo
-route	${CONNECTIONS_URL}/:name/edit	todo
-route	${CONNECTIONS_URL}/new	todo
+route	${CONNECTIONS_URL}/:name/edit	done	/sources/edit/{uid}
+route	${CONNECTIONS_URL}/new	done	/sources/new chooses a type, then its form
 route	${CONNECTIONS_URL}/oauth-callback	todo
 route	${CONNECT_URL}/:type	todo
 route	${NOTEBOOKS_BASE_URL}/:uid/:slug?	todo
@@ -1570,7 +1570,7 @@ route	/dashboards/f/:uid/variables	todo
 route	/dashboards/variables	todo
 route	/dashboards/variables/edit/:name	todo
 route	/dashboards/variables/new	todo
-route	/datasources/correlations	todo
+route	/datasources/correlations	done	/sources/correlations lists, adds, changes and removes
 route	/drilldown	todo
 route	/explore	todo
 route	/explore/metrics/*	todo

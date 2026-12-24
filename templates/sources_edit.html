@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }} | Zenith{% endblock %}
+{% block content %}
+<p><a class="link" href="{{ shell.base.url("/sources") }}">Back to sources</a></p>
+<h1>{{ heading }}</h1>
+{% if !uid.is_empty() %}<p class="muted">{{ kind_name }}, uid <span class="mono">{{ uid }}</span></p>{% endif %}
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+{% if saved %}<p class="note" role="status">Saved.</p>{% endif %}
+{% if let Some((passed, message)) = tested %}
+<p class="{% if passed %}note{% else %}failure{% endif %}" role="status">{% if !passed %}Saved, but the test failed. {% endif %}{{ message }}</p>
+{% endif %}
+{% if !can_edit %}<p class="note">Your role can read this source. An editor can change it.</p>{% endif %}
+<form class="stack" method="post" action="{{ action }}">
+  <fieldset class="stack"{% if !can_edit %} disabled{% endif %}>
+    <legend class="sr-only">Settings</legend>
+    <input type="hidden" name="version" value="{{ version }}">
+    <label for="name">Name</label>
+    <input class="input" id="name" name="name" value="{{ name }}" maxlength="190" required>
+    <label class="check"><input type="checkbox" name="default"{% if default %} checked{% endif %}> Use for new panels</label>
+    {% if http %}
+    <label for="url">Address, such as http://prometheus:9090</label>
+    <input class="input" id="url" name="url" type="url" value="{{ url }}" required>
+    {% endif %}
+    {% if sql %}
+    <label for="url">Host and port, such as db.internal:5432</label>
+    <input class="input" id="url" name="url" value="{{ url }}" required>
+    <label for="database">Database</label>
+    <input class="input" id="database" name="database" value="{{ database }}">
+    <label for="user">User, one that can only read</label>
+    <input class="input" id="user" name="user" value="{{ user }}" autocomplete="off">
+    <label for="password">Password</label>
+    <input class="input" id="password" name="password" type="password" autocomplete="new-password"{% if password_set %} placeholder="Stored, leave empty to keep it"{% endif %}>
+    {% endif %}
+    {% if ssl_field %}
+    <label for="sslmode">Encrypt the connection</label>
+    <select class="select" id="sslmode" name="sslmode">
+      {% for (value, label) in ssl_modes %}<option value="{{ value }}"{% if *value == sslmode %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    {% endif %}
+    {% if http %}
+    <label class="check"><input type="checkbox" name="basic_auth"{% if basic_auth %} checked{% endif %}> Sign in with a user and password</label>
+    <label for="basic_user">User</label>
+    <input class="input" id="basic_user" name="basic_user" value="{{ basic_user }}" autocomplete="off">
+    <label for="basic_password">Password</label>
+    <input class="input" id="basic_password" name="basic_password" type="password" autocomplete="new-password"{% if basic_password_set %} placeholder="Stored, leave empty to keep it"{% endif %}>
+    <h2>Extra request headers</h2>
+    <p class="muted">Values are stored encrypted. Empty a name to remove that header.</p>
+    {% for (number, header, stored) in headers %}
+    <label for="header_name{{ number }}">{% if header.is_empty() %}New header name{% else %}Header name{% endif %}</label>
+    <input class="input" id="header_name{{ number }}" name="header_name{{ number }}" value="{{ header }}" autocomplete="off">
+    <label for="header_value{{ number }}">{% if header.is_empty() %}New header value{% else %}Value of {{ header }}{% endif %}</label>
+    <input class="input" id="header_value{{ number }}" name="header_value{{ number }}" type="password" autocomplete="new-password"{% if *stored %} placeholder="Stored, leave empty to keep it"{% endif %}>
+    {% endfor %}
+    {% endif %}
+    {% if interval_field %}
+    <label for="interval">Scrape interval, such as 15s</label>
+    <input class="input" id="interval" name="interval" value="{{ interval }}" pattern="[0-9]+(ms|s|m|h)">
+    {% endif %}
+    {% if !uid.is_empty() && (http || sql) %}<p class="muted">Changing the address forgets the stored passwords and header values, type them again.</p>{% endif %}
+  </fieldset>
+  {% if can_edit %}
+  <div class="actions">
+    <button class="btn" type="submit" name="action" value="test">Save and test</button>
+    <button class="btn" data-variant="outline" type="submit" name="action" value="save">Save</button>
+  </div>
+  {% endif %}
+</form>
+{% if can_edit && !uid.is_empty() %}
+<details class="custom">
+  <summary>Remove this source</summary>
+  <form class="stack" method="post" action="{{ action }}">
+    <p>Panels and alert rules that read it stop working. Stored passwords are deleted.</p>
+    <label class="check"><input type="checkbox" name="confirm" required> Remove {{ name }}</label>
+    <div class="actions"><button class="btn" data-variant="destructive" type="submit" name="action" value="delete">Remove source</button></div>
+  </form>
+</details>
+{% endif %}
+{% endblock %}

@@ -1,6 +1,6 @@
 //! Data sources: per-org connection settings, their encrypted credentials and the health check.
 
-mod correlations;
+pub(crate) mod correlations;
 mod elastic;
 mod expr;
 pub(crate) mod http;
@@ -163,7 +163,7 @@ impl DataSource {
 /// Both the create and the update body.
 #[derive(Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
-struct Settings {
+pub(crate) struct Settings {
     uid: String,
     name: String,
     #[serde(rename = "type")]
@@ -242,7 +242,11 @@ async fn find_name(pool: &PgPool, org_id: i64, name: &str) -> Result<DataSource,
         .ok_or_else(not_found)
 }
 
-async fn list(me: Session, State(pool): State<PgPool>, Extension(key): Extension<Key>) -> Result<Json<Value>, Error> {
+pub(crate) async fn list(
+    me: Session,
+    State(pool): State<PgPool>,
+    Extension(key): Extension<Key>,
+) -> Result<Json<Value>, Error> {
     let rows: Vec<DataSource> = sqlx::query_as("SELECT * FROM data_source WHERE org_id = $1 ORDER BY name")
         .bind(me.org_id)
         .fetch_all(&pool)
@@ -256,7 +260,7 @@ async fn list(me: Session, State(pool): State<PgPool>, Extension(key): Extension
     Ok(Json(Value::Array(views)))
 }
 
-async fn by_uid(
+pub(crate) async fn by_uid(
     me: Session,
     State(pool): State<PgPool>,
     Extension(key): Extension<Key>,
@@ -306,7 +310,7 @@ fn saved(row: &DataSource, key: &Key, message: &str) -> Result<Json<Value>, Erro
     ))
 }
 
-async fn create(
+pub(crate) async fn create(
     me: Session,
     State(pool): State<PgPool>,
     Extension(key): Extension<Key>,
@@ -369,7 +373,7 @@ async fn create(
     saved(&row, &key, "Data source added")
 }
 
-async fn update(
+pub(crate) async fn update(
     me: Session,
     State(pool): State<PgPool>,
     Extension(key): Extension<Key>,
@@ -444,7 +448,11 @@ async fn remove(pool: &PgPool, row: DataSource) -> Result<Json<Value>, Error> {
     Ok(Json(json!({ "message": "Data source deleted", "id": row.id })))
 }
 
-async fn remove_uid(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
+pub(crate) async fn remove_uid(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(uid): Path<String>,
+) -> Result<Json<Value>, Error> {
     let row = find_uid(&pool, me.org_id, &uid).await?;
     need(&pool, &me, &row, 2).await?;
     remove(&pool, row).await
@@ -456,16 +464,26 @@ async fn remove_name(me: Session, State(pool): State<PgPool>, Path(name): Path<S
     remove(&pool, row).await
 }
 
+/// Asks the server behind a data source whether it answers. The inner error says why it did not.
+pub(crate) async fn check_health(
+    pool: &PgPool,
+    key: &Key,
+    me: &Session,
+    uid: &str,
+) -> Result<Result<(), String>, Error> {
+    let row = find_uid(pool, me.org_id, uid).await?;
+    need(pool, me, &row, 1).await?;
+    let secrets = key.open(&row.owner(), &row.secrets)?;
+    Ok(query::health(&row, &secrets).await)
+}
+
 async fn health(
     me: Session,
     State(pool): State<PgPool>,
     Extension(key): Extension<Key>,
     Path(uid): Path<String>,
 ) -> Result<Response, Error> {
-    let row = find_uid(&pool, me.org_id, &uid).await?;
-    need(&pool, &me, &row, 1).await?;
-    let secrets = key.open(&row.owner(), &row.secrets)?;
-    let (status, state, message) = match query::health(&row, &secrets).await {
+    let (status, state, message) = match check_health(&pool, &key, &me, &uid).await? {
         Ok(()) => (StatusCode::OK, "OK", "Connected, the data source answered".to_owned()),
         Err(message) => (StatusCode::BAD_REQUEST, "ERROR", message),
     };
