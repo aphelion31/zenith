@@ -1,14 +1,16 @@
-//! The signed-in account behind a request and the org it works in.
+//! The signed-in account behind a request and the org it works in: a person with an Orbit ticket,
+//! or a service account with a bearer token.
 
 use axum::{
     extract::{FromRef, FromRequestParts},
-    http::{StatusCode, request::Parts},
+    http::{HeaderMap, StatusCode, header, request::Parts},
 };
+use sha2::{Digest as _, Sha256};
 use sqlx::PgPool;
 
 use crate::{
     error::Error,
-    sso::{Identity, Role, Secret},
+    sso::{self, Identity, Role, Secret},
 };
 
 pub struct Session {
@@ -26,6 +28,13 @@ impl Session {
             return Ok(());
         }
         Err(Error::new(StatusCode::FORBIDDEN, "Only a superadmin can do this"))
+    }
+
+    pub fn require_org_admin(&self) -> Result<(), Error> {
+        if self.org_role == "Admin" {
+            return Ok(());
+        }
+        Err(Error::new(StatusCode::FORBIDDEN, "This needs the Admin role"))
     }
 
     /// Editors and Admins may change org content. A superadmin always carries the Admin role.
@@ -49,13 +58,15 @@ impl Session {
              VALUES ($1, $2, $3, (SELECT min(id) FROM org))
              ON CONFLICT (email) DO UPDATE
              SET name = excluded.name, is_admin = excluded.is_admin, last_seen_at = now()
+             WHERE NOT account.is_disabled AND NOT account.is_service
              RETURNING id, current_org_id, xmax = 0",
         )
         .bind(&email)
         .bind(&who.name)
         .bind(is_admin)
-        .fetch_one(&mut *tx)
-        .await?;
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or(Error::new(StatusCode::FORBIDDEN, "This account is disabled"))?;
         if created {
             sqlx::query("INSERT INTO org_member (org_id, account_id, role) VALUES ($1, $2, 'Viewer')")
                 .bind(org_id)
@@ -80,6 +91,46 @@ impl Session {
             org_role: org_role.ok_or(Error::new(StatusCode::FORBIDDEN, "You are not a member of this org"))?,
         })
     }
+
+    /// A service account, in the one org its token was made for.
+    async fn from_token(pool: &PgPool, token: &str) -> Result<Self, Error> {
+        let (account_id, email, name, org_id, org_role) = sqlx::query_as(
+            "UPDATE service_token t SET last_used_at = now() FROM account a, org_member m
+             WHERE t.token_hash = $1 AND (t.expires_at IS NULL OR t.expires_at > now())
+             AND a.id = t.account_id AND a.is_service AND NOT a.is_disabled
+             AND m.org_id = t.org_id AND m.account_id = t.account_id
+             RETURNING a.id, a.email, a.name, t.org_id, m.role",
+        )
+        .bind(token_hash(token))
+        .fetch_optional(pool)
+        .await?
+        .ok_or(Error::new(StatusCode::UNAUTHORIZED, "Invalid token"))?;
+        Ok(Self {
+            account_id,
+            email,
+            name,
+            is_admin: false,
+            org_id,
+            org_role,
+        })
+    }
+}
+
+/// Tokens are looked up and stored by this digest only.
+pub fn token_hash(token: &str) -> Vec<u8> {
+    Sha256::digest(token).to_vec()
+}
+
+/// `zth_` and 32 random bytes in hex.
+pub fn new_token() -> Result<String, Error> {
+    let mut bytes = [0u8; 32];
+    getrandom::fill(&mut bytes).map_err(|_| Error::new(StatusCode::INTERNAL_SERVER_ERROR, "No random source"))?;
+    Ok(format!("zth_{}", hex::encode(bytes)))
+}
+
+fn bearer(headers: &HeaderMap) -> Option<&str> {
+    let (scheme, token) = headers.get(header::AUTHORIZATION)?.to_str().ok()?.split_once(' ')?;
+    scheme.eq_ignore_ascii_case("bearer").then(|| token.trim())
 }
 
 impl<S: Send + Sync> FromRequestParts<S> for Session
@@ -90,6 +141,16 @@ where
     type Rejection = Error;
 
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Error> {
+        // A token is not sent by a browser on its own, so it needs no same-origin check.
+        if let Some(token) = bearer(&parts.headers) {
+            if parts.headers.contains_key(sso::HEADER) {
+                return Err(Error::new(
+                    StatusCode::BAD_REQUEST,
+                    "Send a ticket or a token, not both",
+                ));
+            }
+            return Self::from_token(&PgPool::from_ref(state), token).await;
+        }
         let who = Identity::from_request_parts(parts, state).await?;
         Self::open(&PgPool::from_ref(state), who).await
     }

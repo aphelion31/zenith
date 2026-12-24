@@ -1,0 +1,431 @@
+//! Org members, and the superadmin's view of all users.
+
+use axum::{
+    Json, Router,
+    extract::{Path, Query, State},
+    routing::{delete, get, patch, post},
+};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use sqlx::{PgConnection, PgPool, types::Json as Db};
+
+use super::{Search, bad, conflict, lock_org, name, not_found, org_role, paged, quotas, require, rows};
+use crate::{AppState, error::Error, session::Session};
+
+pub fn router() -> Router<AppState> {
+    Router::new()
+        .route("/api/org/users", get(list).post(add))
+        .route("/api/org/users/lookup", get(lookup))
+        .route("/api/org/users/{user_id}", patch(change).delete(remove))
+        .route("/api/orgs/{org_id}/users", get(list_in).post(add_in))
+        .route("/api/orgs/{org_id}/users/search", get(search_in))
+        .route("/api/orgs/{org_id}/users/{user_id}", patch(change_in).delete(remove_in))
+        .route("/api/users", get(users))
+        .route("/api/users/search", get(search_users))
+        .route("/api/users/lookup", get(find_user))
+        .route("/api/users/{id}", get(user))
+        .route("/api/users/{id}/orgs", get(user_orgs))
+        .route("/api/admin/users", post(create_user))
+        .route("/api/admin/users/{id}", delete(delete_user))
+        .route("/api/admin/users/{id}/disable", post(disable))
+        .route("/api/admin/users/{id}/enable", post(enable))
+}
+
+/// People only: service accounts have their own routes.
+macro_rules! members {
+    () => {
+        r#"SELECT a.id, a.id AS "userId", m.org_id AS "orgId", a.email, a.email AS login, a.name, m.role,
+           a.is_disabled AS "isDisabled", a.created_at AS created, a.last_seen_at AS "lastSeenAt"
+           FROM account a JOIN org_member m ON m.account_id = a.id
+           WHERE NOT a.is_service AND m.org_id = $1
+           AND (strpos(a.email, lower($2)) > 0 OR strpos(lower(a.name), lower($2)) > 0)
+           ORDER BY a.email LIMIT $3"#
+    };
+}
+
+#[derive(Deserialize)]
+struct Find {
+    query: Option<String>,
+    limit: Option<i64>,
+}
+
+async fn members_of(pool: &PgPool, org_id: i64, find: Find) -> Result<Json<Value>, Error> {
+    let Db(found) = sqlx::query_scalar(rows!(members!()))
+        .bind(org_id)
+        .bind(find.query.unwrap_or_default())
+        .bind(find.limit.filter(|limit| *limit > 0))
+        .fetch_one(pool)
+        .await?;
+    Ok(Json(found))
+}
+
+async fn list(me: Session, State(pool): State<PgPool>, Query(find): Query<Find>) -> Result<Json<Value>, Error> {
+    require(&me, &pool, "org.users:read").await?;
+    members_of(&pool, me.org_id, find).await
+}
+
+async fn lookup(me: Session, pool: State<PgPool>, find: Query<Find>) -> Result<Json<Value>, Error> {
+    list(me, pool, find).await
+}
+
+async fn list_in(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(org_id): Path<i64>,
+    Query(find): Query<Find>,
+) -> Result<Json<Value>, Error> {
+    me.require_admin()?;
+    members_of(&pool, org_id, find).await
+}
+
+async fn search_in(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(org_id): Path<i64>,
+    Query(find): Query<Search>,
+) -> Result<Json<Value>, Error> {
+    me.require_admin()?;
+    let Db(found) = sqlx::query_scalar(paged!(
+        "orgUsers",
+        r#"SELECT a.id, a.id AS "userId", m.org_id AS "orgId", a.email, a.email AS login, a.name, m.role,
+           a.is_disabled AS "isDisabled" FROM account a JOIN org_member m ON m.account_id = a.id
+           WHERE NOT a.is_service AND m.org_id = $3
+           AND (strpos(a.email, lower($4)) > 0 OR strpos(lower(a.name), lower($4)) > 0)"#
+    ))
+    .bind(find.page())
+    .bind(find.size())
+    .bind(org_id)
+    .bind(find.text())
+    .fetch_one(&pool)
+    .await?;
+    Ok(Json(found))
+}
+
+/// Moves an account that no longer belongs to its current org into one it does belong to.
+async fn rehome(tx: &mut PgConnection, account_id: i64) -> Result<(), Error> {
+    sqlx::query(
+        "UPDATE account a SET current_org_id = m.org_id
+         FROM (SELECT min(org_id) AS org_id FROM org_member WHERE account_id = $1) m
+         WHERE a.id = $1 AND m.org_id IS NOT NULL AND NOT EXISTS
+         (SELECT 1 FROM org_member WHERE account_id = $1 AND org_id = a.current_org_id)",
+    )
+    .bind(account_id)
+    .execute(tx)
+    .await?;
+    Ok(())
+}
+
+async fn join(tx: &mut PgConnection, org_id: i64, account_id: i64, role: &str) -> Result<(), Error> {
+    quotas::check(tx, "org", org_id, "org_user").await?;
+    quotas::check(tx, "user", account_id, "org_user").await?;
+    let added =
+        sqlx::query("INSERT INTO org_member (org_id, account_id, role) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING")
+            .bind(org_id)
+            .bind(account_id)
+            .bind(role)
+            .execute(&mut *tx)
+            .await?;
+    if added.rows_affected() == 0 {
+        return Err(conflict("Already a member of this org"));
+    }
+    rehome(tx, account_id).await
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct NewMember {
+    login_or_email: String,
+    role: String,
+}
+
+async fn add_member(pool: &PgPool, org_id: i64, new: NewMember) -> Result<Json<Value>, Error> {
+    let role = org_role(&new.role)?;
+    let mut tx = pool.begin().await?;
+    lock_org(&mut tx, org_id).await?;
+    let id: i64 = sqlx::query_scalar("SELECT id FROM account WHERE email = lower($1) AND NOT is_service")
+        .bind(new.login_or_email.trim())
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or(not_found("User not found"))?;
+    join(&mut tx, org_id, id, role).await?;
+    tx.commit().await?;
+    Ok(Json(json!({ "message": "User added", "userId": id })))
+}
+
+async fn add(me: Session, State(pool): State<PgPool>, Json(new): Json<NewMember>) -> Result<Json<Value>, Error> {
+    me.require_org_admin()?;
+    add_member(&pool, me.org_id, new).await
+}
+
+async fn add_in(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(org_id): Path<i64>,
+    Json(new): Json<NewMember>,
+) -> Result<Json<Value>, Error> {
+    me.require_admin()?;
+    add_member(&pool, org_id, new).await
+}
+
+/// Refuses when `account_id` is the only person who can still administer the org.
+async fn keep_an_admin(tx: &mut PgConnection, org_id: i64, account_id: i64) -> Result<(), Error> {
+    let last: bool = sqlx::query_scalar(
+        "SELECT coalesce(bool_and(m.account_id = $2), false)
+         FROM org_member m JOIN account a ON a.id = m.account_id
+         WHERE m.org_id = $1 AND m.role = 'Admin' AND NOT a.is_service AND NOT a.is_disabled",
+    )
+    .bind(org_id)
+    .bind(account_id)
+    .fetch_one(tx)
+    .await?;
+    if last {
+        return Err(conflict("An org must keep at least one Admin"));
+    }
+    Ok(())
+}
+
+/// Changes the role, or removes the member when `role` is `None`.
+async fn set_member(pool: &PgPool, org_id: i64, account_id: i64, role: Option<&str>) -> Result<Json<Value>, Error> {
+    let mut tx = pool.begin().await?;
+    lock_org(&mut tx, org_id).await?;
+    sqlx::query(
+        "SELECT 1 FROM org_member m JOIN account a ON a.id = m.account_id
+         WHERE m.org_id = $1 AND m.account_id = $2 AND NOT a.is_service",
+    )
+    .bind(org_id)
+    .bind(account_id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(not_found("Member not found"))?;
+    if role != Some("Admin") {
+        keep_an_admin(&mut tx, org_id, account_id).await?;
+    }
+    let change = match role {
+        Some(_) => "UPDATE org_member SET role = $3 WHERE org_id = $1 AND account_id = $2",
+        None => "DELETE FROM org_member WHERE org_id = $1 AND account_id = $2 AND $3::text IS NULL",
+    };
+    sqlx::query(change)
+        .bind(org_id)
+        .bind(account_id)
+        .bind(role)
+        .execute(&mut *tx)
+        .await?;
+    rehome(&mut tx, account_id).await?;
+    tx.commit().await?;
+    Ok(Json(json!({ "message": "Member updated" })))
+}
+
+#[derive(Deserialize)]
+struct NewRole {
+    role: String,
+}
+
+async fn change(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(id): Path<i64>,
+    Json(new): Json<NewRole>,
+) -> Result<Json<Value>, Error> {
+    me.require_org_admin()?;
+    set_member(&pool, me.org_id, id, Some(org_role(&new.role)?)).await
+}
+
+async fn change_in(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path((org_id, id)): Path<(i64, i64)>,
+    Json(new): Json<NewRole>,
+) -> Result<Json<Value>, Error> {
+    me.require_admin()?;
+    set_member(&pool, org_id, id, Some(org_role(&new.role)?)).await
+}
+
+async fn remove(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
+    me.require_org_admin()?;
+    set_member(&pool, me.org_id, id, None).await
+}
+
+async fn remove_in(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path((org_id, id)): Path<(i64, i64)>,
+) -> Result<Json<Value>, Error> {
+    me.require_admin()?;
+    set_member(&pool, org_id, id, None).await
+}
+
+macro_rules! people {
+    ($filter:literal) => {
+        concat!(
+            r#"SELECT id, email, email AS login, name, current_org_id AS "orgId", is_admin AS "isAdmin",
+               is_admin AS "isGrafanaAdmin", is_disabled AS "isDisabled", created_at AS "createdAt",
+               last_seen_at AS "lastSeenAt" FROM account WHERE NOT is_service AND "#,
+            $filter
+        )
+    };
+}
+
+async fn users(me: Session, State(pool): State<PgPool>, Query(find): Query<Search>) -> Result<Json<Value>, Error> {
+    me.require_admin()?;
+    let Db(found) = sqlx::query_scalar(rows!(people!("true ORDER BY email LIMIT $2 OFFSET ($1 - 1) * $2")))
+        .bind(find.page())
+        .bind(find.size())
+        .fetch_one(&pool)
+        .await?;
+    Ok(Json(found))
+}
+
+async fn search_users(
+    me: Session,
+    State(pool): State<PgPool>,
+    Query(find): Query<Search>,
+) -> Result<Json<Value>, Error> {
+    me.require_admin()?;
+    let Db(found) = sqlx::query_scalar(paged!(
+        "users",
+        people!("(strpos(email, lower($3)) > 0 OR strpos(lower(name), lower($3)) > 0)")
+    ))
+    .bind(find.page())
+    .bind(find.size())
+    .bind(find.text())
+    .fetch_one(&pool)
+    .await?;
+    Ok(Json(found))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Lookup {
+    login_or_email: String,
+}
+
+async fn find_user(me: Session, State(pool): State<PgPool>, Query(by): Query<Lookup>) -> Result<Json<Value>, Error> {
+    me.require_admin()?;
+    let found: Option<Db<Value>> = sqlx::query_scalar(concat!(
+        "SELECT row_to_json(q) FROM (",
+        people!("email = lower($1)"),
+        ") q"
+    ))
+    .bind(by.login_or_email.trim())
+    .fetch_optional(&pool)
+    .await?;
+    Ok(Json(found.ok_or(not_found("User not found"))?.0))
+}
+
+async fn user(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
+    me.require_admin()?;
+    let found: Option<Db<Value>> =
+        sqlx::query_scalar(concat!("SELECT row_to_json(q) FROM (", people!("id = $1"), ") q"))
+            .bind(id)
+            .fetch_optional(&pool)
+            .await?;
+    Ok(Json(found.ok_or(not_found("User not found"))?.0))
+}
+
+async fn user_orgs(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
+    me.require_admin()?;
+    let Db(found) = sqlx::query_scalar(rows!(
+        r#"SELECT o.id AS "orgId", o.name, m.role FROM org_member m JOIN org o ON o.id = m.org_id
+           WHERE m.account_id = $1 ORDER BY o.name"#
+    ))
+    .bind(id)
+    .fetch_one(&pool)
+    .await?;
+    Ok(Json(found))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct NewUser {
+    email: Option<String>,
+    login: Option<String>,
+    name: Option<String>,
+    org_id: Option<i64>,
+}
+
+/// Adds a person before their first visit. Orbit signs them in, so there is no password.
+async fn create_user(me: Session, State(pool): State<PgPool>, Json(new): Json<NewUser>) -> Result<Json<Value>, Error> {
+    me.require_admin()?;
+    let email = new.email.filter(|email| !email.is_empty()).or(new.login);
+    let email = email.unwrap_or_default().trim().to_lowercase();
+    if !email.contains('@') {
+        return Err(bad("An email address is required"));
+    }
+    let display = name(new.name.as_deref().filter(|n| !n.is_empty()).unwrap_or(&email))?;
+    let org_id = new.org_id.unwrap_or(me.org_id);
+    let mut tx = pool.begin().await?;
+    lock_org(&mut tx, org_id).await?;
+    let id: i64 = sqlx::query_scalar(
+        "INSERT INTO account (email, name, is_admin, current_org_id) VALUES ($1, $2, false, $3)
+         ON CONFLICT DO NOTHING RETURNING id",
+    )
+    .bind(&email)
+    .bind(display)
+    .bind(org_id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(conflict("That user exists"))?;
+    join(&mut tx, org_id, id, "Viewer").await?;
+    tx.commit().await?;
+    Ok(Json(json!({ "message": "User created", "id": id })))
+}
+
+/// Starts a change that takes a person out of service, keeping an Admin in each of their orgs.
+async fn retire<'a>(me: &Session, pool: &'a PgPool, id: i64) -> Result<sqlx::Transaction<'a, sqlx::Postgres>, Error> {
+    if id == me.account_id {
+        return Err(bad("You cannot do this to your own account"));
+    }
+    let mut tx = pool.begin().await?;
+    sqlx::query("SELECT 1 FROM account WHERE id = $1 AND NOT is_service")
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or(not_found("User not found"))?;
+    let orgs: Vec<i64> = sqlx::query_scalar("SELECT org_id FROM org_member WHERE account_id = $1 ORDER BY org_id")
+        .bind(id)
+        .fetch_all(&mut *tx)
+        .await?;
+    for org_id in orgs {
+        lock_org(&mut tx, org_id).await?;
+        keep_an_admin(&mut tx, org_id, id).await?;
+    }
+    Ok(tx)
+}
+
+async fn delete_user(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
+    me.require_admin()?;
+    let mut tx = retire(&me, &pool, id).await?;
+    sqlx::query("DELETE FROM quota WHERE kind = 'user' AND subject_id = $1")
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("DELETE FROM account WHERE id = $1")
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(Json(json!({ "message": "User deleted" })))
+}
+
+async fn disable(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
+    me.require_admin()?;
+    let mut tx = retire(&me, &pool, id).await?;
+    sqlx::query("UPDATE account SET is_disabled = true WHERE id = $1")
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(Json(json!({ "message": "User disabled" })))
+}
+
+async fn enable(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
+    me.require_admin()?;
+    let done = sqlx::query("UPDATE account SET is_disabled = false WHERE id = $1 AND NOT is_service")
+        .bind(id)
+        .execute(&pool)
+        .await?;
+    if done.rows_affected() == 0 {
+        return Err(not_found("User not found"));
+    }
+    Ok(Json(json!({ "message": "User enabled" })))
+}
