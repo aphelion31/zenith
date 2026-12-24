@@ -241,6 +241,7 @@ mod tests {
         )];
         let json = json!({ "options": { "layers": [{ "name": "Sales" }, { "name": "Other", "filterData": { "options": "B" } }] } });
         let html = draw(&Panel {
+            page: &Default::default(),
             id: "p",
             title: "Map",
             unit: "",
