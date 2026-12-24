@@ -1,0 +1,137 @@
+//! Graphite (render API) and OpenTSDB (HTTP API).
+
+use serde_json::{Map, Value, json};
+
+use super::{
+    DataSource, Secrets,
+    http::{self, alias},
+    query::{Outcome, Range},
+};
+use crate::frame::{Field, Frame, Labels, Values};
+
+fn series(name: String, labels: Labels, points: impl Iterator<Item = (Option<i64>, Option<f64>)>) -> Frame {
+    let (times, values) = points.unzip();
+    let mut value = Field::new("Value", Values::Number(values));
+    value.labels = labels;
+    Frame::new(name, vec![Field::new("Time", Values::Time(times)), value])
+}
+
+pub async fn graphite(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
+    let target = query["targetFull"]
+        .as_str()
+        .or(query["target"].as_str())
+        .ok_or("Query has no target")?;
+    let points = query["maxDataPoints"].as_u64().unwrap_or(1000);
+    let form = [
+        ("target", target.to_owned()),
+        ("from", (range.from / 1000).to_string()),
+        ("until", (range.to / 1000).to_string()),
+        ("format", "json".into()),
+        ("maxDataPoints", points.to_string()),
+    ];
+    let (client, base) = http::client(source).await?;
+    let data = http::json(source, secrets, client.post(format!("{base}/render")).form(&form)).await?;
+    let all = data.as_array().ok_or("Graphite did not answer with series")?;
+    Ok(all
+        .iter()
+        .map(|one| {
+            let labels = one["tags"]
+                .as_object()
+                .into_iter()
+                .flatten()
+                .filter_map(|(name, value)| Some((name.clone(), value.as_str()?.to_owned())))
+                .collect();
+            let points = one["datapoints"].as_array().into_iter().flatten();
+            let points = points.map(|p| (p[1].as_i64().map(|secs| secs * 1000), p[0].as_f64()));
+            series(one["target"].as_str().unwrap_or_default().to_owned(), labels, points)
+        })
+        .collect())
+}
+
+pub async fn graphite_health(source: &DataSource, secrets: &Secrets) -> Result<(), String> {
+    let (client, base) = http::client(source).await?;
+    let request = client
+        .get(format!("{base}/render"))
+        .query(&[("target", "constantLine(1)"), ("format", "json")]);
+    http::json(source, secrets, request).await.map(drop)
+}
+
+/// One sub query of `/api/query`, from the fields of the dashboard query editor.
+fn sub_query(query: &Value) -> Result<Value, String> {
+    let text = |key: &str| query[key].as_str().filter(|v| !v.is_empty());
+    let mut out = Map::new();
+    out.insert("metric".into(), json!(text("metric").ok_or("Query has no metric")?));
+    out.insert("aggregator".into(), json!(text("aggregator").unwrap_or("sum")));
+    if query["disableDownsampling"] != true {
+        let interval = match text("downsampleInterval") {
+            Some(interval) => interval.to_owned(),
+            None => format!("{}ms", query["intervalMs"].as_u64().unwrap_or(60_000).max(1000)),
+        };
+        let aggregator = text("downsampleAggregator").unwrap_or("avg");
+        let fill = text("downsampleFillPolicy")
+            .filter(|f| *f != "none")
+            .map_or_else(String::new, |f| format!("-{f}"));
+        out.insert("downsample".into(), json!(format!("{interval}-{aggregator}{fill}")));
+    }
+    if query["shouldComputeRate"] == true {
+        out.insert("rate".into(), json!(true));
+        if query["isCounter"] == true {
+            let mut options = json!({ "counter": true });
+            for (from, to) in [("counterMax", "counterMax"), ("counterResetValue", "resetValue")] {
+                let number = query[from].as_u64().or_else(|| query[from].as_str()?.parse().ok());
+                if let Some(number) = number {
+                    options[to] = json!(number);
+                }
+            }
+            out.insert("rateOptions".into(), options);
+        }
+    }
+    for key in ["tags", "filters", "explicitTags"] {
+        if !query[key].is_null() {
+            out.insert(key.into(), query[key].clone());
+        }
+    }
+    Ok(Value::Object(out))
+}
+
+pub async fn opentsdb(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
+    let body = json!({ "start": range.from, "end": range.to, "queries": [sub_query(query)?] });
+    let (client, base) = http::client(source).await?;
+    let data = http::json(source, secrets, client.post(format!("{base}/api/query")).json(&body)).await?;
+    let all = data.as_array().ok_or("OpenTSDB did not answer with series")?;
+    Ok(all
+        .iter()
+        .map(|one| {
+            let labels: Labels = one["tags"]
+                .as_object()
+                .into_iter()
+                .flatten()
+                .filter_map(|(name, value)| Some((name.clone(), value.as_str()?.to_owned())))
+                .collect();
+            let metric = one["metric"].as_str().unwrap_or_default();
+            let name = alias(query["alias"].as_str(), metric, "", &labels)
+                .unwrap_or_else(|| format!("{metric}{}", http::label_text(&labels)));
+            let mut points: Vec<(i64, Option<f64>)> = one["dps"]
+                .as_object()
+                .into_iter()
+                .flatten()
+                .filter_map(|(time, value)| {
+                    let time: i64 = time.parse().ok()?;
+                    // Seconds unless millisecond resolution was stored.
+                    let time = if time < 100_000_000_000 { time * 1000 } else { time };
+                    Some((time, value.as_f64()))
+                })
+                .collect();
+            points.sort_by_key(|p| p.0);
+            series(name, labels, points.into_iter().map(|(t, v)| (Some(t), v)))
+        })
+        .collect())
+}
+
+pub async fn opentsdb_health(source: &DataSource, secrets: &Secrets) -> Result<(), String> {
+    let (client, base) = http::client(source).await?;
+    let request = client
+        .get(format!("{base}/api/suggest"))
+        .query(&[("type", "metrics"), ("max", "1")]);
+    http::json(source, secrets, request).await.map(drop)
+}

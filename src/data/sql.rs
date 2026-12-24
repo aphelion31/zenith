@@ -253,6 +253,25 @@ fn arguments(text: &str) -> Option<(Vec<&str>, &str)> {
     None
 }
 
+/// The macros of InfluxDB SQL, whose functions are close to PostgreSQL's.
+pub fn expand_influx(sql: &str, step: i64, range: Range) -> Result<String, String> {
+    let mut sql = sql.replace("$__interval", &format!("interval '{step} seconds'"));
+    while let Some((before, after)) = sql.split_once("$__dateBin") {
+        let alias = after.strip_prefix("Alias");
+        let (args, tail) = arguments(alias.unwrap_or(after)).ok_or("$__dateBin needs brackets")?;
+        let column = args.first().copied().unwrap_or_default();
+        let name = if alias.is_some() {
+            format!(" AS {column}_binned")
+        } else {
+            String::new()
+        };
+        sql = format!(
+            "{before}date_bin(interval '{step} seconds', {column}, timestamp '1970-01-01T00:00:00Z'){name}{tail}"
+        );
+    }
+    expand(&sql, Dialect::Postgres, range)
+}
+
 /// The documented time macros of SQL queries.
 fn expand(sql: &str, dialect: Dialect, range: Range) -> Result<String, String> {
     let (from, to) = (range.from / 1000, range.to / 1000);
@@ -303,7 +322,7 @@ fn expand(sql: &str, dialect: Dialect, range: Range) -> Result<String, String> {
 }
 
 /// Splits a long table into one series per value column and set of text labels.
-fn to_series(table: Frame) -> Vec<Frame> {
+pub fn to_series(table: Frame) -> Vec<Frame> {
     let is_time = |field: &Field| {
         matches!(field.values, Values::Time(_)) || (field.name == "time" && matches!(field.values, Values::Number(_)))
     };

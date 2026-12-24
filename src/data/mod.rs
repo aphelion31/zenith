@@ -1,12 +1,15 @@
 //! Data sources: per-org connection settings, their encrypted credentials and the health check.
 
 mod correlations;
+mod elastic;
 mod expr;
 pub(crate) mod http;
+mod influx;
 mod proxy;
 pub mod query;
 mod sql;
 pub mod transform;
+mod tsdb;
 
 use std::collections::BTreeMap;
 
