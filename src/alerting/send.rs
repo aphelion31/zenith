@@ -377,7 +377,39 @@ fn certificates(config: Option<&Value>, key: Option<String>) -> Result<http::Tls
         skip_verify: config["insecureSkipVerify"] == true,
         ca: pem("caCertificate").map(str::to_owned),
         identity,
+        proxy: None,
     })
+}
+
+/// The `proxy_config` of an OAuth 2 token request.
+fn proxy(config: &Value) -> Result<Option<http::Proxy>, &'static str> {
+    let from_environment = config["proxy_from_environment"] == true;
+    let url = config["proxy_url"].as_str().unwrap_or_default();
+    if url.is_empty() && !from_environment {
+        return Ok(None);
+    }
+    if !url.is_empty() {
+        let parsed = Url::parse(url).map_err(|_| "The proxy address is not valid")?;
+        if !parsed.username().is_empty() || parsed.password().is_some() {
+            return Err("A proxy address cannot hold a password");
+        }
+        web(url)?;
+    }
+    let mut headers = Vec::new();
+    for (name, value) in config["proxy_connect_header"].as_object().into_iter().flatten() {
+        // One value, or a list of them.
+        let values = value.as_array().map_or(std::slice::from_ref(value), Vec::as_slice);
+        for value in values {
+            let value = value.as_str().ok_or("Proxy header values are text")?;
+            headers.push((name.clone(), value.to_owned()));
+        }
+    }
+    Ok(Some(http::Proxy {
+        url: url.to_owned(),
+        no_proxy: config["no_proxy"].as_str().unwrap_or_default().to_owned(),
+        from_environment,
+        headers,
+    }))
 }
 
 /// The OAuth 2 client credentials grant.
@@ -407,7 +439,10 @@ fn token_request(s: &Settings, oauth: &Value) -> Result<Request, &'static str> {
             ("accept", "application/json".into()),
         ],
         body,
-        tls: certificates(oauth.get("tls_config"), get(s, "oauth2.tls_config.clientKey"))?,
+        tls: http::Tls {
+            proxy: proxy(&oauth["proxy_config"])?,
+            ..certificates(oauth.get("tls_config"), get(s, "oauth2.tls_config.clientKey"))?
+        },
         ..Request::default()
     })
 }

@@ -252,7 +252,8 @@ async fn evaluate(pool: &PgPool, settings: &Settings, due: &Due, now: DateTime<U
             .text("unified_alerting.randomization_factor")
             .parse()
             .unwrap_or(JITTER);
-        tokio::time::sleep(jittered(pause.min(longest), factor, rand::random())).await;
+        let random = getrandom::u32().map_or(0.5, |n| f64::from(n) / f64::from(u32::MAX));
+        tokio::time::sleep(jittered(pause.min(longest), factor, random)).await;
         pause = pause.saturating_mul(2);
     };
     let results = settings.number("quota.alerting_rule_evaluation_results");

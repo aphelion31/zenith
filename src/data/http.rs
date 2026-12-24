@@ -95,6 +95,20 @@ pub struct Tls {
     pub ca: Option<String>,
     /// PEM of a client certificate followed by its key.
     pub identity: Option<String>,
+    /// A forward proxy, none unless one is asked for.
+    pub proxy: Option<Proxy>,
+}
+
+/// The address checks still run on the target, the proxy then resolves it again itself.
+#[derive(Debug, Default, PartialEq)]
+pub struct Proxy {
+    pub url: String,
+    /// Hosts that are reached directly, separated by commas.
+    pub no_proxy: String,
+    /// Use the proxy of the server's environment rather than `url`.
+    pub from_environment: bool,
+    /// Sent to the proxy when it opens a tunnel.
+    pub headers: Vec<(String, String)>,
 }
 
 pub(crate) async fn guarded_client_with(url: &str, tls: &Tls) -> Result<Client, String> {
@@ -144,17 +158,40 @@ async fn build(url: &str, tls: &Tls, public: bool) -> Result<Client, String> {
         builder = builder.identity(identity);
     }
     let limits = limits();
-    builder
+    builder = builder
         .timeout(limits.timeout)
         .connect_timeout(limits.dial_timeout)
         .tcp_keepalive(limits.keep_alive)
         .user_agent(limits.user_agent)
         // A redirect or a proxy would reach addresses that were never checked.
         .redirect(Policy::none())
-        .no_proxy()
-        .resolve_to_addrs(host, &addrs)
-        .build()
-        .map_err(|error| error.to_string())
+        .resolve_to_addrs(host, &addrs);
+    builder = match &tls.proxy {
+        Some(proxy) if proxy.from_environment => builder,
+        Some(proxy) => through(builder, proxy).await?,
+        None => builder.no_proxy(),
+    };
+    builder.build().map_err(|error| error.to_string())
+}
+
+/// Sends through the chosen proxy, whose own address is checked and pinned like a target.
+async fn through(builder: reqwest::ClientBuilder, proxy: &Proxy) -> Result<reqwest::ClientBuilder, String> {
+    let url = parse_url(&proxy.url)?;
+    let name = host(&url)?;
+    let addrs = resolve(name, url.port_or_known_default().unwrap_or(80)).await?;
+    let mut headers = HeaderMap::new();
+    for (header, value) in &proxy.headers {
+        let header = reqwest::header::HeaderName::from_bytes(header.as_bytes());
+        let (Ok(header), Ok(value)) = (header, HeaderValue::from_str(value)) else {
+            return Err("A proxy header is not valid".into());
+        };
+        headers.append(header, value);
+    }
+    let through = reqwest::Proxy::all(url.as_str())
+        .map_err(|_| "The proxy address is not valid")?
+        .headers(headers)
+        .no_proxy(reqwest::NoProxy::from_string(&proxy.no_proxy));
+    Ok(builder.resolve_to_addrs(name, &addrs).proxy(through))
 }
 
 pub async fn client(source: &DataSource) -> Result<(Client, String), String> {
