@@ -27,7 +27,9 @@
   {% if !tag.is_empty() %}<input type="hidden" name="tag" value="{{ tag }}">{% endif %}
   <button class="btn" data-variant="outline" type="submit">Find</button>
 </form>
-{% if !folder.is_empty() %}<p><a class="link" href="{{ shell.base.url("/dashboards/variables") }}?folder={{ folder }}">Shared variables of this folder</a></p>{% endif %}
+{% if !folder.is_empty() %}<p>{% if folder_starred %}<button class="btn" data-variant="secondary" type="button" hx-delete="{{ shell.base.url("/api/stars/folder/") }}{{ folder }}" hx-swap="none" data-reload>Starred<span class="sr-only">, remove star from this folder</span></button>
+{% else %}<button class="btn" data-variant="ghost" type="button" hx-put="{{ shell.base.url("/api/stars/folder/") }}{{ folder }}" hx-swap="none" data-reload>Star<span class="sr-only"> this folder</span></button>{% endif %}
+<a class="link" href="{{ shell.base.url("/dashboards/variables") }}?folder={{ folder }}">Shared variables of this folder</a></p>{% endif %}
 {% if !tag.is_empty() %}<p>Tagged <strong>{{ tag }}</strong>. <a class="link" href="{{ shell.base.url("/dashboards") }}">Show all</a></p>{% endif %}
 {% if !folders.is_empty() %}
 <h2>Folders</h2>

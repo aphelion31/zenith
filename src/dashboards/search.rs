@@ -124,7 +124,11 @@ async fn tags(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Er
 }
 
 /// Stars are personal, so any member may set them.
-async fn star(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
+pub(crate) async fn star(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(uid): Path<String>,
+) -> Result<Json<Value>, Error> {
     let id = permissions::dashboard(&pool, &me, &uid, permissions::VIEW).await?;
     sqlx::query("INSERT INTO star (account_id, dashboard_id) VALUES ($1, $2) ON CONFLICT DO NOTHING")
         .bind(me.account_id)
@@ -134,7 +138,11 @@ async fn star(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) 
     Ok(Json(json!({ "message": "Dashboard starred" })))
 }
 
-async fn unstar(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
+pub(crate) async fn unstar(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(uid): Path<String>,
+) -> Result<Json<Value>, Error> {
     let id = permissions::dashboard(&pool, &me, &uid, permissions::VIEW).await?;
     sqlx::query("DELETE FROM star WHERE account_id = $1 AND dashboard_id = $2")
         .bind(me.account_id)
