@@ -171,19 +171,19 @@ api	GET /users/{user_id}	done
 api	GET /users/{user_id}/orgs	done
 api	GET /users/{user_id}/teams	done
 api	GET /v1/provisioning/alert-rules	done
-api	GET /v1/provisioning/alert-rules/export	todo
+api	GET /v1/provisioning/alert-rules/export	done
 api	GET /v1/provisioning/alert-rules/{UID}	done
-api	GET /v1/provisioning/alert-rules/{UID}/export	todo
+api	GET /v1/provisioning/alert-rules/{UID}/export	done
 api	GET /v1/provisioning/contact-points	done
-api	GET /v1/provisioning/contact-points/export	todo
+api	GET /v1/provisioning/contact-points/export	done
 api	GET /v1/provisioning/folder/{FolderUID}/rule-groups/{Group}	done
-api	GET /v1/provisioning/folder/{FolderUID}/rule-groups/{Group}/export	todo
+api	GET /v1/provisioning/folder/{FolderUID}/rule-groups/{Group}/export	done
 api	GET /v1/provisioning/mute-timings	done
-api	GET /v1/provisioning/mute-timings/export	todo
+api	GET /v1/provisioning/mute-timings/export	done
 api	GET /v1/provisioning/mute-timings/{name}	done
-api	GET /v1/provisioning/mute-timings/{name}/export	todo
+api	GET /v1/provisioning/mute-timings/{name}/export	done
 api	GET /v1/provisioning/policies	done
-api	GET /v1/provisioning/policies/export	todo
+api	GET /v1/provisioning/policies/export	done
 api	GET /v1/provisioning/templates	done
 api	GET /v1/provisioning/templates/{name}	done
 api	GET /v1/sso-settings	n/a	No SSO providers to configure: Orbit is the only sign-in

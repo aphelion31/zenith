@@ -7,6 +7,7 @@ use crate::AppState;
 
 pub mod contact_points;
 mod evaluator;
+mod export;
 mod groups;
 mod mute_timings;
 pub mod notification;
@@ -38,6 +39,7 @@ pub fn router() -> Router<AppState> {
     rules::router()
         .merge(contact_points::router())
         .merge(templates::router())
+        .merge(export::router())
         .merge(groups::router())
         .merge(mute_timings::router())
         .merge(policies::router())
