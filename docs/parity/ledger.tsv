@@ -1376,24 +1376,24 @@ datasource	testdata	done
 datasource	zipkin	done
 panel	alertlist	done
 panel	annolist	done
-panel	barchart	todo	Time and category axis, stacking, values on bars, display options of time series; horizontal bars, group and bar width, label rotation and colour by field not applied yet
-panel	bargauge	todo	Bars with reducers, thresholds, mappings, orientation, cells mode, name and value placement; gradient fill (solid by design) and min size options not applied yet
+panel	barchart	done
+panel	bargauge	done
 panel	candlestick	done
 panel	canvas	todo	Text, box and oval elements bound to data, with connections, written as JSON; no visual editor, images or icons
 panel	dashlist	done
 panel	debug	todo	Result shapes, panel JSON and a test error; no event or cursor views
 panel	flamegraph	todo	Stacked boxes, a function table, search and zoom with script; no comparison of two profiles
-panel	gauge	todo	Scale with threshold bands and labels, reducers, mappings, layout and text size; arc shape, sparkline and field selection not applied yet
+panel	gauge	done
 panel	geomap	todo	Marker layers on a bundled world outline by coordinates, geohash or country; no other layer types, pan or zoom in the browser
 panel	heatmap	todo	Rows per series or counted value buckets, hue from the scheme name; log buckets, exemplars, cell gap, legend and tooltip options not applied yet
-panel	histogram	todo	Bucket size, count and offset; separate counts per series, stacking and fill options not applied yet
+panel	histogram	done
 panel	live	todo	Shows stream and dashboard channel messages; publishing from the panel is missing
 panel	logs	todo	Search, order, wrapping, time and label switches, deduplication, pretty JSON; line details, label filtering, common labels and download not applied yet
 panel	logstable	todo	Columns, order, wrapping, details, download and a row filter with script; no links to a single line
 panel	news	todo	RSS and Atom as text with links; images are not shown, the content security policy blocks them
 panel	nodeGraph	todo	Layered nodes and links with tables, node colours and arcs; no zoom or other layouts
-panel	piechart	todo	Pie or donut with shares, slice labels, legend modes and values; hover text, field selection and name options not applied yet
-panel	stat	todo	Reducers, thresholds, mappings, trend line, percent change, colour mode, layout, text mode and size; field selection and name options not applied yet
+panel	piechart	done
+panel	stat	done
 panel	state-timeline	todo	Merged or separate states, values on spans, legend hiding, mappings and thresholds; row height, alignment, fill and line width not applied yet
 panel	status-history	done
 panel	table	todo	Sorting, filtering, column width, alignment, names and hiding, colour and gauge cells, footer reducers, result picking, data links, field overrides; sparkline, image and nested cells, pagination and frozen columns not applied yet

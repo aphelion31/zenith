@@ -121,6 +121,11 @@ pub struct Style {
     pub legend_calcs: Vec<String>,
     pub tooltip_off: bool,
     pub threshold_area: bool,
+    /// Share of a slot that a group of bars takes, and of its place that each bar fills.
+    pub group_width: f64,
+    pub bar_width: f64,
+    /// Degrees the category names under bars are turned.
+    pub turn: i32,
 }
 
 impl Style {
@@ -184,6 +189,15 @@ impl Style {
                 .collect(),
             tooltip_off: panel["options"]["tooltip"]["mode"] == "none",
             threshold_area: word(&custom["thresholdsStyle"]["mode"]).contains("area"),
+            group_width: panel["options"]["groupWidth"]
+                .as_f64()
+                .map_or(0.8, |w| w.clamp(0.1, 1.0)),
+            bar_width: panel["options"]["barWidth"]
+                .as_f64()
+                .map_or(1.0, |w| w.clamp(0.05, 1.0)),
+            turn: panel["options"]["xTickLabelRotation"]
+                .as_i64()
+                .map_or(0, |t| t.clamp(-90, 90) as i32),
         }
     }
 }
@@ -213,6 +227,11 @@ pub struct Look {
     /// Cells instead of one solid bar.
     pub segments: bool,
     pub unfilled: bool,
+    /// Bars shade from threshold to threshold.
+    pub gradient: bool,
+    /// Height and width of a meter in pixels, when the panel asks for a smallest or largest size.
+    pub meter_height: Option<u32>,
+    pub meter_width: Option<u32>,
     pub name_left: bool,
     /// What a pie writes on its slices and in its legend.
     pub slice_labels: Vec<String>,
@@ -248,7 +267,7 @@ impl Look {
         let shown = word(&options["valueMode"]);
         let reduce = &options["reduceOptions"];
         Self {
-            trend: matches!(word(&options["graphMode"]).as_str(), "area" | "line"),
+            trend: matches!(word(&options["graphMode"]).as_str(), "area" | "line") || options["sparkline"] == true,
             change: options["showPercentChange"] == true,
             background: word(&options["colorMode"]).starts_with("background"),
             plain: options["colorMode"] == "none" || shown == "text",
@@ -268,6 +287,12 @@ impl Look {
             band_labels: options["showThresholdLabels"] == true,
             segments: options["displayMode"] == "lcd",
             unfilled: options["showUnfilled"] != false,
+            gradient: options["displayMode"] == "gradient",
+            meter_height: match (options["minVizHeight"].as_f64(), options["maxVizHeight"].as_f64()) {
+                (None, None) => None,
+                (least, most) => Some(least.unwrap_or(16.0).min(most.unwrap_or(300.0)).clamp(8.0, 200.0) as u32),
+            },
+            meter_width: options["minVizWidth"].as_f64().map(|w| w.clamp(8.0, 400.0) as u32),
             name_left: options["namePlacement"] == "left",
             slice_labels: words(&options["displayLabels"]),
             legend_values: words(&options["legend"]["values"]),
