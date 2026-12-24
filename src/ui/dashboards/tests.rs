@@ -1123,3 +1123,16 @@ async fn bookmarks_are_linked_on_every_page_and_stay_inside_zenith(pool: PgPool)
         "{html}"
     );
 }
+
+#[sqlx::test]
+async fn the_date_patterns_reach_the_browser(pool: PgPool) {
+    sqlx::query("INSERT INTO server_setting (key, value) VALUES ('date_formats.full_date', 'DD/MM/YYYY HH:mm')")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (status, _, script) = send(&pool, "user", "/dates.js", None).await;
+    assert_eq!(status, 200);
+    assert_eq!(script, "window.zenithDates = {\"full_date\":\"DD/MM/YYYY HH:mm\"};\n");
+    let (_, _, app) = send(&pool, "user", "/static/app.js", None).await;
+    assert!(app.contains("window.zenithDates"));
+}

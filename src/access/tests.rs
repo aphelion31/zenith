@@ -832,3 +832,26 @@ async fn a_global_role_binding_holds_in_every_org(pool: PgPool) {
     root(&pool, "PUT", path, json!({ "users": [] })).await;
     assert_eq!(status(&pool, "GET", "/api/teams/search", USER, Value::Null).await, 403);
 }
+
+#[sqlx::test]
+async fn hidden_users_are_left_out_of_member_lists(pool: PgPool) {
+    root(&pool, "GET", "/api/user", Value::Null).await;
+    let id = viewer(&pool).await;
+    root(
+        &pool,
+        "PATCH",
+        &format!("/api/org/users/{id}"),
+        json!({ "role": "Admin" }),
+    )
+    .await;
+    sqlx::query("INSERT INTO server_setting (key, value) VALUES ('users.hidden_users', 'Superadmin@example.com')")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let seen = crate::tests::call(&pool, "GET", "/api/org/users", Some("user"), None)
+        .await
+        .1;
+    assert!(!seen.to_string().contains("superadmin@example.com"), "{seen}");
+    let all = root(&pool, "GET", "/api/org/users", Value::Null).await;
+    assert!(all.to_string().contains("superadmin@example.com"), "{all}");
+}

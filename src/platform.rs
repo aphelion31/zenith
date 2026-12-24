@@ -225,6 +225,17 @@ const SETTINGS: &[(&str, Check)] = &[
             .all(|kind| matches!(kind.trim(), "text/html" | "text/plain"))
             && v.contains("text/plain")
     }),
+    ("dashboards.default_home_dashboard_path", |v| {
+        std::path::Path::new(v).is_absolute()
+    }),
+    ("date_formats.full_date", |v| !v.is_empty()),
+    ("date_formats.interval_day", |v| !v.is_empty()),
+    ("date_formats.interval_hour", |v| !v.is_empty()),
+    ("date_formats.interval_minute", |v| !v.is_empty()),
+    ("date_formats.interval_month", |v| !v.is_empty()),
+    ("date_formats.interval_second", |v| !v.is_empty()),
+    ("date_formats.interval_year", |v| !v.is_empty()),
+    ("date_formats.use_browser_locale", flag),
     ("date_formats.default_timezone", |v| {
         v == "browser" || v.eq_ignore_ascii_case("utc") || v.parse::<chrono_tz::Tz>().is_ok()
     }),
@@ -545,6 +556,7 @@ const SETTINGS: &[(&str, Check)] = &[
     ("short_links.expire_time", |v| {
         v == "-1" || v.parse::<u16>().is_ok_and(|days| (1..=365).contains(&days))
     }),
+    ("users.hidden_users", |v| !v.is_empty()),
     ("users.auto_assign_org_id", positive),
     ("users.auto_assign_org_role", |v| {
         matches!(v, "Viewer" | "Editor" | "Admin")

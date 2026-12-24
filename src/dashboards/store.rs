@@ -7,6 +7,7 @@ use axum::{
 };
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
+use sha2::{Digest as _, Sha256};
 use sqlx::{PgConnection, PgPool};
 
 use super::{bad, chosen_uid, folders, not_found, permissions, schema_v2, stale, title, trash};
@@ -331,6 +332,76 @@ pub(crate) async fn home_of(pool: &PgPool, me: &Session) -> Result<Option<String
              p.account_id DESC LIMIT 1",
     )
     .bind(me.org_id)
+    .bind(me.account_id)
+    .bind(&me.org_role)
+    .fetch_optional(pool)
+    .await?;
+    match url {
+        Some(url) => Ok(Some(url)),
+        None => default_home(pool, me).await,
+    }
+}
+
+/// The dashboard of the file named by `dashboards.default_home_dashboard_path`, kept in each org
+/// under one uid and written again when the file changes. A file that cannot be used is logged.
+async fn default_home(pool: &PgPool, me: &Session) -> Result<Option<String>, Error> {
+    const UID: &str = "default-home";
+    let Some(path) = crate::platform::stored(pool, "dashboards.default_home_dashboard_path").await else {
+        return Ok(None);
+    };
+    let read = std::fs::read(&path).map_err(|error| error.to_string());
+    let file = read.and_then(|text| {
+        let mark = hex::encode(Sha256::digest(&text));
+        let data: Value = serde_json::from_slice(&text).map_err(|error| error.to_string())?;
+        Ok((mark, data))
+    });
+    let (mark, mut data) = match file {
+        Ok((mark, data)) if data.is_object() => (mark, data),
+        Ok(_) => {
+            tracing::warn!(path, "the default home dashboard is not a JSON object");
+            return Ok(None);
+        }
+        Err(error) => {
+            tracing::warn!(path, error, "the default home dashboard was not read");
+            return Ok(None);
+        }
+    };
+    let kept: Option<String> =
+        sqlx::query_scalar("SELECT data ->> 'zenithSource' FROM dashboard WHERE org_id = $1 AND uid = $2")
+            .bind(me.org_id)
+            .bind(UID)
+            .fetch_optional(pool)
+            .await?
+            .flatten();
+    if kept.as_ref() != Some(&mark) {
+        data["uid"] = json!(UID);
+        data["id"] = Value::Null;
+        data["zenithSource"] = json!(mark);
+        let writer = match crate::provision::system(pool, me.org_id).await {
+            Ok(writer) => writer,
+            Err(error) => {
+                tracing::warn!(%error, "the default home dashboard was not written");
+                return Ok(None);
+            }
+        };
+        let request = Save {
+            dashboard: data,
+            folder_uid: None,
+            folder_id: None,
+            message: None,
+            overwrite: true,
+        };
+        if let Err(error) = save(writer, State(pool.clone()), Json(request)).await {
+            tracing::warn!(%error, path, "the default home dashboard was not written");
+            return Ok(None);
+        }
+    }
+    let url = sqlx::query_scalar(
+        "SELECT '/d/' || uid || '/' || slug FROM dashboard
+         WHERE org_id = $1 AND uid = $2 AND access_level(id, folder_id, $3, $4) > 0",
+    )
+    .bind(me.org_id)
+    .bind(UID)
     .bind(me.account_id)
     .bind(&me.org_role)
     .fetch_optional(pool)
