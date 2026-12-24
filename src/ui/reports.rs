@@ -80,23 +80,44 @@ fn instant(local: &str, zone: Tz) -> Result<String, Error> {
         .ok_or(bad("That date and time does not exist in the time zone"))
 }
 
+/// What is not a stored time is a refused entry, shown again as typed.
 fn local(stored: &str, zone: Tz) -> String {
     DateTime::parse_from_rfc3339(stored).map_or_else(
-        |_| String::new(),
+        |_| stored.to_owned(),
         |time| time.with_timezone(&zone).format(LOCAL).to_string(),
     )
 }
 
-/// The report a form describes, laid over what is stored so that other fields stay.
-fn spec(form: &[(String, String)], mut report: Value) -> Result<Value, Error> {
+/// The report a form describes, laid over what is stored so that other fields stay. A refused
+/// entry is kept as typed, next to the reason, so the form can show it again.
+fn spec(form: &[(String, String)], mut report: Value) -> (Value, Option<Error>) {
     let time_zone = field(form, "time_zone");
-    let clock = zone(time_zone)?;
+    let mut refused = None;
+    let clock = zone(time_zone).unwrap_or_else(|error| {
+        refused = Some(error);
+        Tz::UTC
+    });
+    let mut time = |name: &str| {
+        let typed = field(form, name);
+        instant(typed, clock).unwrap_or_else(|error| {
+            refused.get_or_insert(error);
+            typed.to_owned()
+        })
+    };
+    let (start, end) = (time("start"), time("end"));
     for key in ["name", "recipients", "replyTo", "subject", "message"] {
         report[key] = json!(field(form, key));
     }
     report["formats"] = json!(every(form, "format").collect::<Vec<_>>());
+    // A stored entry may hold more than the form shows, such as its own time range.
+    let kept = report["dashboards"].as_array().cloned().unwrap_or_default();
     report["dashboards"] = every(form, "dashboard")
-        .map(|uid| json!({ "dashboard": { "uid": uid } }))
+        .map(|uid| {
+            let stored = kept.iter().find(|item| item["dashboard"]["uid"] == uid);
+            stored
+                .cloned()
+                .unwrap_or_else(|| json!({ "dashboard": { "uid": uid } }))
+        })
         .collect();
     report["state"] = json!(if form.iter().any(|f| f.0 == "paused") {
         "paused"
@@ -108,15 +129,15 @@ fn spec(form: &[(String, String)], mut report: Value) -> Result<Value, Error> {
     report["options"]["timeRange"] = json!({ "from": field(form, "from"), "to": field(form, "to") });
     report["schedule"] = json!({
         "frequency": field(form, "frequency"),
-        "startDate": instant(field(form, "start"), clock)?,
-        "endDate": instant(field(form, "end"), clock)?,
+        "startDate": start,
+        "endDate": end,
         "timeZone": time_zone,
         "workdaysOnly": form.iter().any(|f| f.0 == "workdays"),
         "dayOfMonth": if form.iter().any(|f| f.0 == "last_day") { "last" } else { "" },
         "intervalAmount": field(form, "amount").parse::<u32>().unwrap_or(1),
         "intervalFrequency": field(form, "unit"),
     });
-    Ok(report)
+    (report, refused)
 }
 
 /// The fields of the form, for a new report or a stored one.
@@ -153,12 +174,19 @@ async fn fields(me: &Session, pool: &PgPool, report: &Value) -> Result<Fields, E
         let mut items = report["dashboards"].as_array().into_iter().flatten();
         items.any(|item| item["dashboard"]["uid"] == uid)
     };
-    let boards = found
+    let mut boards: Vec<(String, String, bool)> = found
         .as_array()
         .into_iter()
         .flatten()
         .map(|d| (text(&d["uid"]), text(&d["title"]), chosen(&text(&d["uid"]))))
         .collect();
+    // Past the search limit, deleted or closed: still ticked, so a save cannot drop it unseen.
+    for item in report["dashboards"].as_array().into_iter().flatten() {
+        let uid = text(&item["dashboard"]["uid"]);
+        if !boards.iter().any(|b| b.0 == uid) {
+            boards.push((uid.clone(), format!("Not in the list: {uid}"), true));
+        }
+    }
     let schedule = &report["schedule"];
     let time_zone = text(&schedule["timeZone"]);
     let clock = zone(&time_zone).unwrap_or(Tz::UTC);
@@ -286,12 +314,13 @@ async fn edit_page(
     me: Session,
     pool: PgPool,
     id: i64,
+    typed: Option<Value>,
     sent: bool,
     refused: Option<Error>,
 ) -> Response {
     let found = async {
-        let Json(report) = reports::read(me.clone(), State(pool.clone()), Path(id)).await?;
-        fields(&me, &pool, &report).await
+        let Json(stored) = reports::read(me.clone(), State(pool.clone()), Path(id)).await?;
+        fields(&me, &pool, &typed.unwrap_or(stored)).await
     };
     let f = match found.await {
         Ok(f) => f,
@@ -336,7 +365,11 @@ async fn change_list(
             });
             let _ = reports::set_settings(me.clone(), state, Json(input(new)?)).await?;
         } else {
-            typed = spec(&form, json!({}))?;
+            let (new, refused) = spec(&form, json!({}));
+            typed = new;
+            if let Some(error) = refused {
+                return Err(error);
+            }
             let _ = reports::create(me.clone(), state, Json(input(typed.clone())?)).await?;
         }
         Ok::<_, Error>(())
@@ -349,7 +382,7 @@ async fn change_list(
 
 async fn one(Extension(base): Extension<Base>, State(pool): State<PgPool>, me: Me, Path(id): Path<i64>) -> Response {
     match open(&base, &pool, me, "admin").await {
-        Ok((shell, me)) => edit_page(base, shell, me, pool, id, false, None).await,
+        Ok((shell, me)) => edit_page(base, shell, me, pool, id, None, false, None).await,
         Err(status) => problem(base, status),
     }
 }
@@ -365,6 +398,7 @@ async fn change_one(
         Ok(opened) => opened,
         Err(status) => return problem(base, status),
     };
+    let mut typed = None;
     let changed = async {
         let state = State(pool.clone());
         match field(&form, "action") {
@@ -382,7 +416,12 @@ async fn change_one(
             }
             _ => {
                 let Json(stored) = reports::read(me.clone(), state.clone(), Path(id)).await?;
-                let new = input(spec(&form, stored)?)?;
+                let (new, refused) = spec(&form, stored);
+                typed = Some(new.clone());
+                if let Some(error) = refused {
+                    return Err(error);
+                }
+                let new = input(new)?;
                 let _ = reports::update(me.clone(), state, Path(id), Json(new)).await?;
             }
         }
@@ -390,8 +429,8 @@ async fn change_one(
     };
     match changed.await {
         Ok(Some(next)) => Redirect::to(&base.url(&next)).into_response(),
-        Ok(None) => edit_page(base, shell, me, pool, id, true, None).await,
-        Err(error) => edit_page(base, shell, me, pool, id, false, Some(error)).await,
+        Ok(None) => edit_page(base, shell, me, pool, id, None, true, None).await,
+        Err(error) => edit_page(base, shell, me, pool, id, typed, false, Some(error)).await,
     }
 }
 
