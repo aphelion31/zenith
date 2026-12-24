@@ -488,7 +488,7 @@ async fn a_recovery_threshold_is_shown_and_unknown_condition_fields_stay(pool: P
     let uid = location.strip_prefix("/alerting/rules/").unwrap();
     let mut rule = stored(&pool, uid).await.1;
     let condition = &mut rule["data"][1]["model"]["conditions"][0];
-    assert_eq!(condition["unloadEvaluator"], json!({ "type": "lte", "params": [80.0] }));
+    assert_eq!(condition["unloadEvaluator"], json!({ "type": "lt", "params": [80.0] }));
     condition["operator"] = json!({ "type": "and" });
     api(&pool, "PUT", &format!("{RULES}/{uid}"), rule).await;
 

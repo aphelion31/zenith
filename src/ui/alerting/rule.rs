@@ -117,19 +117,19 @@ struct Step {
     unload2: String,
 }
 
-/// The test that holds exactly when `test` does not.
-fn inverse(test: &str) -> &'static str {
+/// The test a recovery threshold starts from: the mirror of the threshold's own.
+fn mirrored(test: &str) -> &'static str {
     match test {
-        "gt" => "lte",
-        "lt" => "gte",
-        "gte" => "lt",
-        "lte" => "gt",
+        "gt" => "lt",
+        "lt" => "gt",
+        "gte" => "lte",
+        "lte" => "gte",
         "eq" => "ne",
         "ne" => "eq",
-        "within_range" => "outside_range_included",
-        "outside_range" => "within_range_included",
-        "within_range_included" => "outside_range",
-        _ => "within_range",
+        "within_range" => "outside_range",
+        "outside_range" => "within_range",
+        "within_range_included" => "outside_range_included",
+        _ => "within_range_included",
     }
 }
 
@@ -228,7 +228,7 @@ impl Step {
                     } else {
                         let params = bounds(&self.unload, &self.unload2)?;
                         if !(same && first["unloadEvaluator"].is_object()) {
-                            first["unloadEvaluator"] = json!({ "type": inverse(&self.test) });
+                            first["unloadEvaluator"] = json!({ "type": mirrored(&self.test) });
                         }
                         first["unloadEvaluator"]["params"] = json!(params);
                     }
