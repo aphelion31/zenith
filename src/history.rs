@@ -10,7 +10,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use crate::{AppState, error::Error, session::Session};
+use crate::{AppState, data::query::instant, error::Error, session::Session};
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -63,9 +63,15 @@ pub(crate) async fn add(me: Session, State(pool): State<PgPool>, Json(new): Json
     reply(found)
 }
 
-/// `from` and `to` are Unix times. Values past the year 5000 in seconds are read as milliseconds.
+/// `from` and `to` are Unix times, `now` or `now-7d`. Values past the year 5000 in seconds are read
+/// as milliseconds.
 fn seconds(value: Option<&str>) -> Option<f64> {
-    let value: f64 = value?.parse().ok()?;
+    let value = value?;
+    if value.starts_with("now") {
+        let now = chrono::Utc::now().timestamp_millis();
+        return Some(instant(&json!(value), now, now)? as f64 / 1000.0);
+    }
+    let value: f64 = value.parse().ok()?;
     Some(if value > 1e11 { value / 1000.0 } else { value })
 }
 
@@ -217,6 +223,8 @@ mod tests {
             uids[1]
         );
         assert_eq!(find("to=1").await["totalCount"], 0);
+        assert_eq!(find("to=now-1h").await["totalCount"], 0);
+        assert_eq!(find("from=now-1h&to=now").await["totalCount"], 3);
         assert_eq!(find("from=1000000000000").await["totalCount"], 3);
 
         let one = format!("/api/query-history/{}", uids[0]);
