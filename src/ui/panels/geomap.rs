@@ -14,7 +14,8 @@ use crate::{
 /// Land in plate carrée: x is longitude, y is latitude upside down.
 const LAND: &str = include_str!("../../../static/world-land.path");
 /// Middle of each country: two letter code, three letter code, latitude, longitude, name.
-/// From Natural Earth 1:110m, which is in the public domain.
+/// From Natural Earth 1:110m, which is in the public domain. It leaves out the smallest ones, so
+/// those were added by hand.
 const COUNTRIES: &str = include_str!("../../../static/countries.tsv");
 const MAX_LAYERS: usize = 8;
 const MAX_PLACES: usize = 500;
@@ -46,6 +47,8 @@ struct View<'a> {
     /// (style, name) of each layer, when there is more than one.
     layers: Vec<(usize, String)>,
     cut: bool,
+    /// Rows without a position.
+    lost: usize,
 }
 
 /// The middle of a geohash cell, as (latitude, longitude).
@@ -88,7 +91,9 @@ fn column<'a>(frame: &'a Frame, chosen: &Value, usual: &[&str]) -> Option<&'a st
     })
 }
 
-fn places(panel: &Panel, options: &Options, layer: &Value, style: usize, out: &mut Vec<Place>) {
+/// Adds the places of one layer and returns how many rows had no position on the map.
+fn places(panel: &Panel, options: &Options, layer: &Value, style: usize, out: &mut Vec<Place>) -> usize {
+    let mut lost = 0;
     let at = |part: &str| &layer["location"][part];
     let label = layer["name"].as_str().unwrap_or_default();
     // A layer may show only the answer of one query.
@@ -119,6 +124,7 @@ fn places(panel: &Panel, options: &Options, layer: &Value, style: usize, out: &m
                 _ => code.and_then(|code| country(&columns::text(frame, code, i))),
             };
             let Some((lat, lon)) = spot.filter(|(a, b)| a.abs() <= 90.0 && b.abs() <= 180.0) else {
+                lost += 1;
                 continue;
             };
             let value = value.and_then(|v| columns::number(frame, v, i));
@@ -137,22 +143,24 @@ fn places(panel: &Panel, options: &Options, layer: &Value, style: usize, out: &m
                 layer: label.to_owned(),
             });
             if out.len() > MAX_PLACES {
-                return;
+                return lost;
             }
         }
     }
+    lost
 }
 
 pub fn draw(panel: &Panel) -> askama::Result<String> {
     let options = Options::read(panel.json);
     let mut found = Vec::new();
     let mut layers = Vec::new();
+    let mut lost = 0;
     let chosen = panel.json["options"]["layers"].as_array();
     let chosen = chosen
         .filter(|l| !l.is_empty())
         .map_or(&[Value::Null][..], Vec::as_slice);
     for (i, layer) in chosen.iter().take(MAX_LAYERS).enumerate() {
-        places(panel, &options, layer, i % 4, &mut found);
+        lost += places(panel, &options, layer, i % 4, &mut found);
         layers.push((
             i % 4,
             layer["name"]
@@ -187,6 +195,7 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         places,
         layers,
         cut,
+        lost,
     }
     .render()
 }
@@ -234,7 +243,11 @@ mod tests {
         );
         assert!(html.contains("&#60;Jakarta&#62;") && !html.contains("style="));
         assert_eq!(country("idn"), country("Indonesia"));
-        assert!(country("ID").is_some() && country("zz").is_none());
+        assert!(country("ID").is_some() && country("SG").is_some() && country("zz").is_none());
+        let mut codes: Vec<&str> = COUNTRIES.lines().filter_map(|line| line.split('\t').next()).collect();
+        codes.dedup();
+        assert_eq!(codes.len(), COUNTRIES.lines().count());
+        assert!(COUNTRIES.lines().all(|line| line.split('\t').count() == 5));
         let frames = [(
             "A".to_owned(),
             Frame::new("", vec![text("country", &["ID", "zz"]), column("n", &[1.0, 2.0])]),
@@ -256,5 +269,6 @@ mod tests {
             html.contains("s0\"") && html.contains("Sales") && html.contains("<td>ID</td>"),
             "{html}"
         );
+        assert!(html.contains("Not on the map: 1"), "{html}");
     }
 }

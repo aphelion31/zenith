@@ -142,7 +142,11 @@ const flames = () => {
       b.el.setAttribute('tabindex', '0');
       b.el.setAttribute('role', 'button');
       b.el.addEventListener('click', () => zoom(b));
-      b.el.addEventListener('keydown', (event) => event.key === 'Enter' && zoom(b));
+      b.el.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        zoom(b);
+      });
     });
     // Buttons inside an image would be hidden from screen readers.
     graph.setAttribute('role', 'group');
