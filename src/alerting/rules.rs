@@ -1,0 +1,420 @@
+//! Alert rules: create, read, change and delete, always inside the caller's org.
+
+use std::collections::BTreeMap;
+
+use axum::{
+    Json, Router,
+    extract::{Path, State},
+    http::StatusCode,
+    routing::get,
+};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use sqlx::PgPool;
+
+use super::state::{Policy, Reading};
+use crate::{AppState, error::Error, session::Session};
+
+const MAX_TITLE_CHARS: usize = 190;
+const NOT_FOUND: Error = Error::new(StatusCode::NOT_FOUND, "Alert rule not found");
+const TITLE_TAKEN: Error = Error::new(
+    StatusCode::BAD_REQUEST,
+    "The folder already has a rule with this title or uid",
+);
+
+pub fn router() -> Router<AppState> {
+    Router::new()
+        .route("/api/v1/provisioning/alert-rules", get(list).post(create))
+        .route(
+            "/api/v1/provisioning/alert-rules/{uid}",
+            get(read).put(update).delete(remove),
+        )
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
+pub enum OnNoData {
+    Alerting,
+    NoData,
+    #[serde(rename = "OK")]
+    Ok,
+    KeepLast,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
+pub enum OnError {
+    Alerting,
+    Error,
+    #[serde(rename = "OK")]
+    Ok,
+    KeepLast,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Query {
+    pub ref_id: String,
+    #[serde(default)]
+    pub query_type: String,
+    #[serde(default)]
+    pub datasource_uid: String,
+    #[serde(default)]
+    pub relative_time_range: TimeRange,
+    #[serde(default)]
+    pub model: Value,
+}
+
+impl Query {
+    /// The query API form of this query, with its window before `now` in milliseconds.
+    pub fn request(&self, now: i64) -> Value {
+        let mut request = match &self.model {
+            Value::Object(model) => Value::Object(model.clone()),
+            _ => json!({}),
+        };
+        let before = |seconds: u32| (now - i64::from(seconds) * 1000).to_string();
+        request["refId"] = json!(self.ref_id);
+        request["datasource"] = json!({ "uid": self.datasource_uid });
+        request["timeRange"] =
+            json!({ "from": before(self.relative_time_range.from), "to": before(self.relative_time_range.to) });
+        if !self.query_type.is_empty() {
+            request["queryType"] = json!(self.query_type);
+        }
+        request
+    }
+}
+
+/// Seconds before the evaluation time.
+#[derive(Debug, Default, Deserialize, Serialize)]
+pub struct TimeRange {
+    pub from: u32,
+    pub to: u32,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Rule {
+    #[serde(default)]
+    pub uid: String,
+    #[serde(default, rename = "orgID")]
+    pub org_id: i64,
+    #[serde(default, rename = "folderUID")]
+    pub folder_uid: String,
+    #[serde(default)]
+    pub rule_group: String,
+    pub title: String,
+    pub condition: String,
+    pub data: Vec<Query>,
+    pub no_data_state: OnNoData,
+    pub exec_err_state: OnError,
+    #[serde(rename = "for")]
+    pub pending: String,
+    #[serde(default, rename = "keep_firing_for")]
+    pub keep_firing: String,
+    #[serde(default)]
+    pub labels: BTreeMap<String, String>,
+    #[serde(default)]
+    pub annotations: BTreeMap<String, String>,
+    #[serde(default)]
+    pub is_paused: bool,
+}
+
+impl Rule {
+    pub fn policy(&self) -> Policy {
+        Policy {
+            pending_secs: seconds(&self.pending).unwrap_or(0),
+            keep_firing_secs: seconds(&self.keep_firing).unwrap_or(0),
+            no_data: match self.no_data_state {
+                OnNoData::Alerting | OnNoData::NoData => Reading::Breached,
+                OnNoData::Ok => Reading::Clear,
+                OnNoData::KeepLast => Reading::Keep,
+            },
+            failed: match self.exec_err_state {
+                OnError::Alerting | OnError::Error => Reading::Breached,
+                OnError::Ok => Reading::Clear,
+                OnError::KeepLast => Reading::Keep,
+            },
+        }
+    }
+
+    pub fn check(&self) -> Result<(), Error> {
+        let title = self.title.trim();
+        let problem = if title.is_empty() || title.chars().count() > MAX_TITLE_CHARS {
+            "Rule title must be 1 to 190 characters"
+        } else if self.folder_uid.is_empty() || self.rule_group.is_empty() {
+            "A rule needs a folder and a group"
+        } else if !self.data.iter().any(|query| query.ref_id == self.condition) {
+            "The condition must name one of the rule's queries"
+        } else if seconds(&self.pending).is_none() || seconds(&self.keep_firing).is_none() {
+            "Durations look like 30s, 5m or 1h30m"
+        } else {
+            return Ok(());
+        };
+        Err(Error::new(StatusCode::BAD_REQUEST, problem))
+    }
+}
+
+/// `1h30m` to seconds. Empty and `0` mean none.
+pub fn seconds(text: &str) -> Option<i64> {
+    if text.is_empty() || text == "0" {
+        return Some(0);
+    }
+    let (mut total, mut number) = (0_i64, String::new());
+    for c in text.chars() {
+        let unit = match c {
+            '0'..='9' => {
+                number.push(c);
+                continue;
+            }
+            's' => 1,
+            'm' => 60,
+            'h' => 3600,
+            'd' => 86_400,
+            'w' => 604_800,
+            _ => return None,
+        };
+        total = total.checked_add(number.parse::<i64>().ok()?.checked_mul(unit)?)?;
+        number.clear();
+    }
+    number.is_empty().then_some(total)
+}
+
+/// What a refused write means to the caller.
+pub fn refused(error: sqlx::Error) -> Error {
+    match &error {
+        sqlx::Error::Database(db) if db.is_unique_violation() => TITLE_TAKEN,
+        sqlx::Error::Database(db) if db.is_foreign_key_violation() => {
+            Error::new(StatusCode::BAD_REQUEST, "The rule's folder does not exist")
+        }
+        _ => error.into(),
+    }
+}
+
+pub type Row = (String, sqlx::types::Json<Rule>);
+
+pub fn from_row(org_id: i64, (uid, spec): Row) -> Rule {
+    Rule { uid, org_id, ..spec.0 }
+}
+
+async fn list(me: Session, State(pool): State<PgPool>) -> Result<Json<Vec<Rule>>, Error> {
+    let rows: Vec<Row> = sqlx::query_as(
+        "SELECT uid, spec FROM alert_rule WHERE org_id = $1 ORDER BY folder_uid, rule_group, position, title",
+    )
+    .bind(me.org_id)
+    .fetch_all(&pool)
+    .await?;
+    Ok(Json(rows.into_iter().map(|row| from_row(me.org_id, row)).collect()))
+}
+
+async fn read(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Rule>, Error> {
+    let row: Option<Row> = sqlx::query_as("SELECT uid, spec FROM alert_rule WHERE org_id = $1 AND uid = $2")
+        .bind(me.org_id)
+        .bind(uid)
+        .fetch_optional(&pool)
+        .await?;
+    Ok(Json(from_row(me.org_id, row.ok_or(NOT_FOUND)?)))
+}
+
+async fn create(
+    me: Session,
+    State(pool): State<PgPool>,
+    Json(rule): Json<Rule>,
+) -> Result<(StatusCode, Json<Rule>), Error> {
+    me.require_editor()?;
+    rule.check()?;
+    let row: Row = sqlx::query_as(
+        "INSERT INTO alert_rule
+             (org_id, uid, folder_uid, rule_group, title, is_paused, spec, interval_seconds, position)
+         SELECT $1, COALESCE(NULLIF($2, ''), gen_random_uuid()::text), $3, $4, $5, $6, $7,
+             COALESCE(min(interval_seconds), 60), COALESCE(max(position) + 1, 0)
+         FROM alert_rule WHERE org_id = $1 AND folder_uid = $3 AND rule_group = $4
+         RETURNING uid, spec",
+    )
+    .bind(me.org_id)
+    .bind(&rule.uid)
+    .bind(&rule.folder_uid)
+    .bind(&rule.rule_group)
+    .bind(rule.title.trim())
+    .bind(rule.is_paused)
+    .bind(sqlx::types::Json(&rule))
+    .fetch_one(&pool)
+    .await
+    .map_err(refused)?;
+    Ok((StatusCode::CREATED, Json(from_row(me.org_id, row))))
+}
+
+async fn update(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(uid): Path<String>,
+    Json(rule): Json<Rule>,
+) -> Result<Json<Rule>, Error> {
+    me.require_editor()?;
+    rule.check()?;
+    let row: Option<Row> = sqlx::query_as(
+        "UPDATE alert_rule SET folder_uid = $3, rule_group = $4, title = $5, is_paused = $6, spec = $7,
+             interval_seconds = COALESCE((SELECT min(g.interval_seconds) FROM alert_rule g
+                 WHERE g.org_id = $1 AND g.folder_uid = $3 AND g.rule_group = $4 AND g.uid <> $2), interval_seconds),
+             updated_at = now()
+         WHERE org_id = $1 AND uid = $2 RETURNING uid, spec",
+    )
+    .bind(me.org_id)
+    .bind(uid)
+    .bind(&rule.folder_uid)
+    .bind(&rule.rule_group)
+    .bind(rule.title.trim())
+    .bind(rule.is_paused)
+    .bind(sqlx::types::Json(&rule))
+    .fetch_optional(&pool)
+    .await
+    .map_err(refused)?;
+    Ok(Json(from_row(me.org_id, row.ok_or(NOT_FOUND)?)))
+}
+
+/// Deleting a rule that is already gone succeeds, so a retry is safe.
+async fn remove(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<StatusCode, Error> {
+    me.require_editor()?;
+    sqlx::query("DELETE FROM alert_rule WHERE org_id = $1 AND uid = $2")
+        .bind(me.org_id)
+        .bind(uid)
+        .execute(&pool)
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tests::call;
+
+    const RULES: &str = "/api/v1/provisioning/alert-rules";
+    const ADMIN: Option<&str> = Some("superadmin");
+
+    fn rule(uid: &str, title: &str) -> Value {
+        json!({
+            "uid": uid, "folderUID": "infra", "ruleGroup": "disk", "title": title, "condition": "B",
+            "data": [{ "refId": "A", "datasourceUid": "prom" }, { "refId": "B" }],
+            "noDataState": "NoData", "execErrState": "Error", "for": "5m", "labels": { "team": "ops" }
+        })
+    }
+
+    async fn folder(pool: &PgPool) {
+        let body = json!({ "uid": "infra", "title": "Infra" });
+        assert_eq!(call(pool, "POST", "/api/folders", ADMIN, Some(body)).await.0, 200);
+    }
+
+    #[sqlx::test]
+    async fn a_rule_needs_a_folder_and_keeps_it_from_being_deleted(pool: PgPool) {
+        assert_eq!(
+            call(&pool, "POST", RULES, ADMIN, Some(rule("disk-full", "Disk full")))
+                .await
+                .0,
+            400
+        );
+        folder(&pool).await;
+        assert_eq!(
+            call(&pool, "POST", RULES, ADMIN, Some(rule("disk-full", "Disk full")))
+                .await
+                .0,
+            201
+        );
+        let path = format!("{RULES}/disk-full");
+        for query in ["", "?forceDeleteDashboards=true"] {
+            let target = format!("/api/folders/infra{query}");
+            assert_eq!(call(&pool, "DELETE", &target, ADMIN, None).await.0, 400, "{target}");
+        }
+        assert_eq!(call(&pool, "GET", &path, ADMIN, None).await.0, 200);
+        assert_eq!(
+            call(&pool, "DELETE", "/api/folders/infra?forceDeleteRules=true", ADMIN, None)
+                .await
+                .0,
+            200
+        );
+        assert_eq!(call(&pool, "GET", &path, ADMIN, None).await.0, 404);
+    }
+
+    #[test]
+    fn durations_are_strict() {
+        assert_eq!(seconds("1h30m"), Some(5400));
+        assert_eq!(seconds(""), Some(0));
+        assert_eq!(seconds("0"), Some(0));
+        for bad in ["5", "m", "5x", "-5m", "99999999999999999999s"] {
+            assert_eq!(seconds(bad), None, "{bad}");
+        }
+    }
+
+    #[sqlx::test]
+    async fn a_rule_can_be_created_changed_and_deleted(pool: PgPool) {
+        folder(&pool).await;
+        let path = format!("{RULES}/disk-full");
+        let (status, created) = call(&pool, "POST", RULES, ADMIN, Some(rule("disk-full", "Disk full"))).await;
+        assert_eq!((status, &created["uid"]), (201, &json!("disk-full")));
+        let (status, saved) = call(&pool, "GET", &path, ADMIN, None).await;
+        assert_eq!((status, &saved["labels"]["team"]), (200, &json!("ops")));
+        let (status, changed) = call(&pool, "PUT", &path, ADMIN, Some(rule("ignored", "Disk nearly full"))).await;
+        assert_eq!((status, &changed["uid"]), (200, &json!("disk-full")));
+        assert_eq!(changed["title"], "Disk nearly full");
+        assert_eq!(
+            call(&pool, "GET", RULES, ADMIN, None).await.1.as_array().unwrap().len(),
+            1
+        );
+        assert_eq!(call(&pool, "DELETE", &path, ADMIN, None).await.0, 204);
+        assert_eq!(call(&pool, "GET", &path, ADMIN, None).await.0, 404);
+        assert_eq!(call(&pool, "PUT", &path, ADMIN, Some(rule("", "Gone"))).await.0, 404);
+    }
+
+    #[sqlx::test]
+    async fn invalid_and_duplicate_rules_are_refused(pool: PgPool) {
+        folder(&pool).await;
+        assert_eq!(
+            call(&pool, "POST", RULES, ADMIN, Some(rule("", "Disk full"))).await.0,
+            201
+        );
+        assert_eq!(
+            call(&pool, "POST", RULES, ADMIN, Some(rule("", "Disk full"))).await.0,
+            400
+        );
+        assert_eq!(
+            call(&pool, "POST", RULES, ADMIN, Some(rule("two", "Second"))).await.0,
+            201
+        );
+        let path = format!("{RULES}/two");
+        assert_eq!(
+            call(&pool, "PUT", &path, ADMIN, Some(rule("", "Disk full"))).await.0,
+            400
+        );
+        for (field, value) in [("title", " "), ("condition", "Z"), ("for", "soon"), ("folderUID", "")] {
+            let mut bad = rule("", "Third");
+            bad[field] = json!(value);
+            assert_eq!(call(&pool, "POST", RULES, ADMIN, Some(bad)).await.0, 400, "{field}");
+        }
+    }
+
+    #[sqlx::test]
+    async fn viewers_read_only_and_other_orgs_see_nothing(pool: PgPool) {
+        folder(&pool).await;
+        let path = format!("{RULES}/disk-full");
+        assert_eq!(
+            call(&pool, "POST", RULES, ADMIN, Some(rule("disk-full", "Disk full")))
+                .await
+                .0,
+            201
+        );
+        assert_eq!(call(&pool, "GET", &path, Some("user"), None).await.0, 200);
+        assert_eq!(
+            call(&pool, "POST", RULES, Some("user"), Some(rule("", "Mine"))).await.0,
+            403
+        );
+        assert_eq!(call(&pool, "DELETE", &path, Some("user"), None).await.0, 403);
+        let org = call(&pool, "POST", "/api/orgs", ADMIN, Some(json!({ "name": "Ops" })))
+            .await
+            .1;
+        let switch = format!("/api/user/using/{}", org["orgId"]);
+        assert_eq!(call(&pool, "POST", &switch, ADMIN, None).await.0, 200);
+        assert_eq!(call(&pool, "GET", &path, ADMIN, None).await.0, 404);
+        assert_eq!(
+            call(&pool, "PUT", &path, ADMIN, Some(rule("", "Taken over"))).await.0,
+            404
+        );
+        assert_eq!(call(&pool, "DELETE", &path, ADMIN, None).await.0, 204);
+        assert_eq!(call(&pool, "GET", &path, Some("user"), None).await.0, 200);
+    }
+}

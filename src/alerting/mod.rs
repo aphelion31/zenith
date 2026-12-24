@@ -1,0 +1,26 @@
+//! Alerting: rules, their evaluation state, and who gets notified.
+
+use axum::Router;
+
+use crate::AppState;
+
+mod evaluator;
+mod groups;
+#[allow(dead_code)] // called by the notifier, the next commit on this branch
+mod mute_timings;
+mod policies;
+#[allow(dead_code)] // called by the notifier, the next commit on this branch
+mod routing;
+mod rules;
+mod silences;
+mod state;
+
+pub use evaluator::run;
+
+pub fn router() -> Router<AppState> {
+    rules::router()
+        .merge(groups::router())
+        .merge(mute_timings::router())
+        .merge(policies::router())
+        .merge(silences::router())
+}

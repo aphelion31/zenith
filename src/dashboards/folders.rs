@@ -265,10 +265,13 @@ async fn counts(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>
 struct Removal {
     #[serde(default)]
     force_delete_dashboards: bool,
+    #[serde(default)]
+    force_delete_rules: bool,
 }
 
 /// Empty subfolders go with their parent. Dashboards and library panels only go with
-/// `forceDeleteDashboards=true`, and a panel still used elsewhere blocks even that.
+/// `forceDeleteDashboards=true`, and a panel still used elsewhere blocks even that. Alert rules only
+/// go with `forceDeleteRules=true`.
 async fn remove(
     me: Session,
     State(pool): State<PgPool>,
@@ -301,7 +304,22 @@ async fn remove(
             "The folder is not empty. Move its content or pass forceDeleteDashboards=true",
         ));
     }
+    let holds_rules: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM alert_rule r JOIN folder f ON f.org_id = r.org_id AND f.uid = r.folder_uid
+             WHERE f.org_id = $1 AND f.id = ANY($2))",
+    )
+    .bind(me.org_id)
+    .bind(&ids)
+    .fetch_one(&mut *tx)
+    .await?;
+    if holds_rules && !q.force_delete_rules {
+        return Err(bad(
+            "The folder still holds alert rules. Move them or pass forceDeleteRules=true",
+        ));
+    }
     for sql in [
+        "DELETE FROM alert_rule WHERE org_id = $1
+         AND folder_uid IN (SELECT uid FROM folder WHERE org_id = $1 AND id = ANY($2))",
         "DELETE FROM library_element WHERE org_id = $1 AND folder_id = ANY($2)",
         "DELETE FROM dashboard WHERE org_id = $1 AND folder_id = ANY($2)",
         "DELETE FROM folder WHERE org_id = $1 AND id = ANY($2)",

@@ -1,0 +1,145 @@
+//! What one evaluation does to one alert instance. Pure logic, times are unix seconds.
+
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Serialize)]
+#[serde(tag = "state")]
+pub enum State {
+    #[default]
+    Normal,
+    Pending {
+        since: i64,
+    },
+    Firing {
+        since: i64,
+    },
+    /// The condition cleared, but the rule keeps firing for a while to avoid flapping.
+    Recovering {
+        fired: i64,
+        since: i64,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Outcome {
+    Clear,
+    Breached,
+    NoData,
+    Failed,
+}
+
+/// How a rule reads a missing or failed result.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Reading {
+    Clear,
+    Breached,
+    /// Leave the instance as it is.
+    Keep,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Policy {
+    pub pending_secs: i64,
+    pub keep_firing_secs: i64,
+    pub no_data: Reading,
+    pub failed: Reading,
+}
+
+impl State {
+    pub fn next(self, outcome: Outcome, policy: &Policy, now: i64) -> Self {
+        let reading = match outcome {
+            Outcome::Clear => Reading::Clear,
+            Outcome::Breached => Reading::Breached,
+            Outcome::NoData => policy.no_data,
+            Outcome::Failed => policy.failed,
+        };
+        if reading == Reading::Keep {
+            return self;
+        }
+        let breached = reading == Reading::Breached;
+        match (self, breached) {
+            (Self::Normal, true) if policy.pending_secs > 0 => Self::Pending { since: now },
+            (Self::Normal, true) => Self::Firing { since: now },
+            (Self::Pending { since }, true) if now - since >= policy.pending_secs => Self::Firing { since: now },
+            (Self::Recovering { fired, .. }, true) => Self::Firing { since: fired },
+            (Self::Pending { .. } | Self::Firing { .. }, true) => self,
+            (Self::Firing { since }, false) if policy.keep_firing_secs > 0 => Self::Recovering {
+                fired: since,
+                since: now,
+            },
+            (Self::Recovering { since, .. }, false) if now - since < policy.keep_firing_secs => self,
+            (_, false) => Self::Normal,
+        }
+    }
+
+    #[allow(dead_code)] // called by the notifier, the next commit on this branch
+    pub fn is_firing(self) -> bool {
+        matches!(self, Self::Firing { .. } | Self::Recovering { .. })
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Normal => "Normal",
+            Self::Pending { .. } => "Pending",
+            Self::Firing { .. } => "Firing",
+            Self::Recovering { .. } => "Recovering",
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const POLICY: Policy = Policy {
+        pending_secs: 60,
+        keep_firing_secs: 120,
+        no_data: Reading::Clear,
+        failed: Reading::Breached,
+    };
+
+    #[test]
+    fn a_breach_waits_out_the_pending_period() {
+        let pending = State::Normal.next(Outcome::Breached, &POLICY, 0);
+        assert_eq!(pending, State::Pending { since: 0 });
+        assert_eq!(pending.next(Outcome::Breached, &POLICY, 59), pending);
+        assert_eq!(
+            pending.next(Outcome::Breached, &POLICY, 60),
+            State::Firing { since: 60 }
+        );
+        assert_eq!(pending.next(Outcome::Clear, &POLICY, 30), State::Normal);
+        let instant = Policy {
+            pending_secs: 0,
+            ..POLICY
+        };
+        assert_eq!(
+            State::Normal.next(Outcome::Breached, &instant, 5),
+            State::Firing { since: 5 }
+        );
+    }
+
+    #[test]
+    fn recovery_keeps_firing_and_a_relapse_keeps_the_first_start() {
+        let firing = State::Firing { since: 10 };
+        let recovering = firing.next(Outcome::Clear, &POLICY, 100);
+        assert_eq!(recovering, State::Recovering { fired: 10, since: 100 });
+        assert!(recovering.is_firing());
+        assert_eq!(recovering.next(Outcome::Clear, &POLICY, 219), recovering);
+        assert_eq!(recovering.next(Outcome::Clear, &POLICY, 220), State::Normal);
+        assert_eq!(recovering.next(Outcome::Breached, &POLICY, 150), firing);
+        let instant = Policy {
+            keep_firing_secs: 0,
+            ..POLICY
+        };
+        assert_eq!(firing.next(Outcome::Clear, &instant, 100), State::Normal);
+    }
+
+    #[test]
+    fn missing_and_failed_results_follow_the_rule() {
+        assert_eq!(State::Normal.next(Outcome::NoData, &POLICY, 0), State::Normal);
+        assert_eq!(
+            State::Normal.next(Outcome::Failed, &POLICY, 0),
+            State::Pending { since: 0 }
+        );
+    }
+}

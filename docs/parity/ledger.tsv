@@ -36,11 +36,11 @@ api	DELETE /teams/{teamId}/groups	todo
 api	DELETE /teams/{team_id}	done
 api	DELETE /teams/{team_id}/members/{user_id}	done
 api	DELETE /user/stars/dashboard/uid/{dashboard_uid}	done
-api	DELETE /v1/provisioning/alert-rules/{UID}	todo
+api	DELETE /v1/provisioning/alert-rules/{UID}	done
 api	DELETE /v1/provisioning/contact-points/{UID}	todo
-api	DELETE /v1/provisioning/folder/{FolderUID}/rule-groups/{Group}	todo
-api	DELETE /v1/provisioning/mute-timings/{name}	todo
-api	DELETE /v1/provisioning/policies	todo
+api	DELETE /v1/provisioning/folder/{FolderUID}/rule-groups/{Group}	done
+api	DELETE /v1/provisioning/mute-timings/{name}	done
+api	DELETE /v1/provisioning/policies	done
 api	DELETE /v1/provisioning/templates/{name}	todo
 api	DELETE /v1/sso-settings/{key}	todo
 api	GET /access-control/roles	done
@@ -170,19 +170,19 @@ api	GET /users/search	done
 api	GET /users/{user_id}	done
 api	GET /users/{user_id}/orgs	done
 api	GET /users/{user_id}/teams	done
-api	GET /v1/provisioning/alert-rules	todo
+api	GET /v1/provisioning/alert-rules	done
 api	GET /v1/provisioning/alert-rules/export	todo
-api	GET /v1/provisioning/alert-rules/{UID}	todo
+api	GET /v1/provisioning/alert-rules/{UID}	done
 api	GET /v1/provisioning/alert-rules/{UID}/export	todo
 api	GET /v1/provisioning/contact-points	todo
 api	GET /v1/provisioning/contact-points/export	todo
-api	GET /v1/provisioning/folder/{FolderUID}/rule-groups/{Group}	todo
+api	GET /v1/provisioning/folder/{FolderUID}/rule-groups/{Group}	done
 api	GET /v1/provisioning/folder/{FolderUID}/rule-groups/{Group}/export	todo
-api	GET /v1/provisioning/mute-timings	todo
+api	GET /v1/provisioning/mute-timings	done
 api	GET /v1/provisioning/mute-timings/export	todo
-api	GET /v1/provisioning/mute-timings/{name}	todo
+api	GET /v1/provisioning/mute-timings/{name}	done
 api	GET /v1/provisioning/mute-timings/{name}/export	todo
-api	GET /v1/provisioning/policies	todo
+api	GET /v1/provisioning/policies	done
 api	GET /v1/provisioning/policies/export	todo
 api	GET /v1/provisioning/templates	todo
 api	GET /v1/provisioning/templates/{name}	todo
@@ -279,9 +279,9 @@ api	POST /teams/{team_id}/members	done
 api	POST /user/revoke-auth-token	n/a	Zenith holds no sessions: Orbit owns the session and signs every request
 api	POST /user/stars/dashboard/uid/{dashboard_uid}	done
 api	POST /user/using/{org_id}	todo
-api	POST /v1/provisioning/alert-rules	todo
+api	POST /v1/provisioning/alert-rules	done
 api	POST /v1/provisioning/contact-points	todo
-api	POST /v1/provisioning/mute-timings	todo
+api	POST /v1/provisioning/mute-timings	done
 api	PUT /access-control/roles/{roleUID}	done
 api	PUT /access-control/roles/{roleUID}/assignments	done
 api	PUT /access-control/teams/{teamId}/roles	done
@@ -310,11 +310,11 @@ api	PUT /user	todo
 api	PUT /user/password	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 api	PUT /user/preferences	done
 api	PUT /users/{user_id}	todo
-api	PUT /v1/provisioning/alert-rules/{UID}	todo
+api	PUT /v1/provisioning/alert-rules/{UID}	done
 api	PUT /v1/provisioning/contact-points/{UID}	todo
-api	PUT /v1/provisioning/folder/{FolderUID}/rule-groups/{Group}	todo
-api	PUT /v1/provisioning/mute-timings/{name}	todo
-api	PUT /v1/provisioning/policies	todo
+api	PUT /v1/provisioning/folder/{FolderUID}/rule-groups/{Group}	done
+api	PUT /v1/provisioning/mute-timings/{name}	done
+api	PUT /v1/provisioning/policies	done
 api	PUT /v1/provisioning/templates/{name}	todo
 api	PUT /v1/sso-settings/{key}	todo
 app	advisor	todo
@@ -1623,11 +1623,11 @@ table	alert_definition	todo
 table	alert_definition_version	todo
 table	alert_heartbeat	todo
 table	alert_image	todo
-table	alert_instance	todo
+table	alert_instance	done
 table	alert_notification	todo
 table	alert_notification_journal	todo
 table	alert_notification_state	todo
-table	alert_rule	todo
+table	alert_rule	done
 table	alert_rule_state	todo
 table	alert_rule_tag	todo
 table	alert_rule_version	todo

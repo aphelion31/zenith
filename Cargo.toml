@@ -17,8 +17,9 @@ anyhow = "1"
 askama = "0.14"
 axum = { version = "0.8", features = ["macros", "ws"] }
 base64 = "0.22"
-chrono = { version = "0.4", default-features = false, features = ["alloc"] }
-futures-util = { version = "0.3", default-features = false }
+chrono = { version = "0.4", default-features = false, features = ["clock", "serde"] }
+chrono-tz = "0.10"
+futures-util = { version = "0.3", default-features = false, features = ["alloc"] }
 getrandom = "0.3"
 hex = "0.4"
 hmac = "0.12"
