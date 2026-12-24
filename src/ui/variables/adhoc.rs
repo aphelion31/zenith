@@ -1,6 +1,10 @@
 //! Ad hoc filters: label matchers a viewer adds, written into every selector of the Prometheus and
 //! Loki queries of one data source.
 
+use std::{collections::BTreeSet, ops::Range, sync::LazyLock};
+
+use regex::Regex;
+
 /// `job=api`, `job=~"a.*"` or `job|=~|a.*` as label, operator and value.
 pub(crate) fn parse(typed: &str) -> Option<(String, &'static str, String)> {
     let typed = typed.trim();
@@ -67,13 +71,22 @@ fn skip(text: &[u8], from: usize) -> usize {
     text.len()
 }
 
-/// Adds `matchers` (comma separated) to every selector. Loki selectors always have braces, a
-/// Prometheus metric may be a bare name.
-pub(crate) fn matched(expr: &str, matchers: &str, loki: bool) -> String {
+/// One place of a query that picks series or lines: `name{inner}`, either half may be missing.
+struct Selector<'a> {
+    name: &'a str,
+    /// What the braces hold.
+    inner: Option<Range<usize>>,
+    end: usize,
+}
+
+/// Every selector of a Prometheus or Loki query. Loki selectors always have braces, a Prometheus
+/// metric may be a bare name.
+fn selectors(expr: &str, loki: bool) -> Vec<Selector<'_>> {
     let text = expr.as_bytes();
     let next = |from: usize| (from..text.len()).find(|&i| !text[i].is_ascii_whitespace());
-    let mut out = String::new();
-    let mut copied = 0;
+    let mut found = Vec::new();
+    // The word before the braces.
+    let mut name = "";
     let mut at = 0;
     while at < text.len() {
         match text[at] {
@@ -82,17 +95,10 @@ pub(crate) fn matched(expr: &str, matchers: &str, loki: bool) -> String {
             b'{' => {
                 let end = skip(text, at);
                 if text[end - 1] == b'}' {
-                    let inner = expr[at + 1..end - 1].trim_end();
-                    let comma = if inner.is_empty() || inner.ends_with(',') {
-                        ""
-                    } else {
-                        ","
-                    };
-                    out.push_str(&expr[copied..end - 1]);
-                    out.push_str(comma);
-                    out.push_str(matchers);
-                    copied = end - 1;
+                    let inner = Some(at + 1..end - 1);
+                    found.push(Selector { name, inner, end });
                 }
+                name = "";
                 at = end;
             }
             // Numbers, durations and references nobody filled.
@@ -107,9 +113,9 @@ pub(crate) fn matched(expr: &str, matchers: &str, loki: bool) -> String {
                 while at < text.len() && word(text[at]) {
                     at += 1;
                 }
-                let name = expr[from..at].to_ascii_lowercase();
+                let lower = expr[from..at].to_ascii_lowercase();
                 let after = next(at);
-                if LISTS.contains(&name.as_str()) {
+                if LISTS.contains(&lower.as_str()) {
                     if let Some(open) = after.filter(|&i| text[i] == b'(') {
                         at = skip(text, open);
                     }
@@ -119,20 +125,64 @@ pub(crate) fn matched(expr: &str, matchers: &str, loki: bool) -> String {
                     let length = text[i..].iter().take_while(|&&b| word(b)).count();
                     expr[i..i + length].to_ascii_lowercase()
                 });
-                let called = after.is_some_and(|i| matches!(text[i], b'(' | b'{'));
+                let braced = after.is_some_and(|i| text[i] == b'{');
+                let called = after.is_some_and(|i| text[i] == b'(');
                 // `sum by (x) (...)`
                 let grouped = matches!(following.as_deref(), Some("by" | "without"));
-                if !(loki || called || grouped || WORDS.contains(&name.as_str())) {
-                    out.push_str(&expr[copied..at]);
-                    out.push_str(&format!("{{{matchers}}}"));
-                    copied = at;
+                name = if braced { &expr[from..at] } else { "" };
+                if !(loki || braced || called || grouped || WORDS.contains(&lower.as_str())) {
+                    found.push(Selector {
+                        name: &expr[from..at],
+                        inner: None,
+                        end: at,
+                    });
                 }
             }
             _ => at += 1,
         }
     }
+    found
+}
+
+/// Adds `matchers` (comma separated) to every selector.
+pub(crate) fn matched(expr: &str, matchers: &str, loki: bool) -> String {
+    let mut out = String::new();
+    let mut copied = 0;
+    for selector in selectors(expr, loki) {
+        let Some(inner) = selector.inner else {
+            out.push_str(&expr[copied..selector.end]);
+            out.push_str(&format!("{{{matchers}}}"));
+            copied = selector.end;
+            continue;
+        };
+        out.push_str(&expr[copied..inner.end]);
+        let held = expr[inner.clone()].trim_end();
+        if !(held.is_empty() || held.ends_with(',')) {
+            out.push(',');
+        }
+        out.push_str(matchers);
+        copied = inner.end;
+    }
     out.push_str(&expr[copied..]);
     out
+}
+
+/// The metrics a Prometheus query reads, by name. One picked by a pattern or a variable has none.
+pub(crate) fn metrics(expr: &str) -> BTreeSet<String> {
+    static NAMED: LazyLock<Option<Regex>> =
+        LazyLock::new(|| Regex::new(r#"(?:^|,)\s*(?:__name__\s*=\s*)?"([^"\\$]+)"\s*(?:,|$)"#).ok());
+    let within = |inner: Range<usize>| {
+        let found = NAMED.as_ref()?.captures(&expr[inner])?;
+        Some(found[1].to_owned())
+    };
+    selectors(expr, false)
+        .into_iter()
+        .filter(|s| !expr[..s.end - s.name.len()].ends_with('$'))
+        .filter_map(|s| match s.name {
+            "" => s.inner.and_then(within),
+            name => Some(name.to_owned()),
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -147,6 +197,21 @@ mod tests {
         for bad in ["", "job", "1a=b", "=b", r#"a"}=b"#] {
             assert_eq!(matcher(bad), None, "{bad}");
         }
+    }
+
+    #[test]
+    fn the_metrics_of_a_query_are_found() {
+        let of = |expr: &str| metrics(expr).into_iter().collect::<Vec<_>>().join(" ");
+        assert_eq!(
+            of("sum by (code) (rate(http_total{a=\"b{c\"}[5m])) / on (x) up > 1e3"),
+            "http_total up"
+        );
+        assert_eq!(
+            of(r#"{__name__="a:b", job="x"} or {"c.d", e="f"} or {job="y"}"#),
+            "a:b c.d"
+        );
+        assert_eq!(of("rate($metric[5m]) + $other{a=\"b\"} + time()"), "");
+        assert_eq!(of("node_load1 offset 5m # up"), "node_load1");
     }
 
     #[test]

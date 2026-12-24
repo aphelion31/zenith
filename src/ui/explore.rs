@@ -62,7 +62,7 @@ fn language(kind: &str) -> (&'static str, &'static str) {
 pub(super) struct Source {
     pub(super) uid: String,
     pub(super) name: String,
-    kind: String,
+    pub(super) kind: String,
     default: bool,
 }
 

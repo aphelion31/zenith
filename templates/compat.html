@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Check a dashboard | Zenith{% endblock %}
+{% block content %}
+<p><a class="link" href="{{ shell.base.url("/dashboards") }}">Dashboards</a></p>
+<h1>Check a dashboard</h1>
+<p>See which metrics of a dashboard a Prometheus source does not have, before someone finds the empty panels.</p>
+{% if sources.is_empty() || boards.is_empty() %}
+<div class="nodata"><p>This needs a dashboard and a Prometheus source.</p></div>
+{% else %}
+<form class="filter" method="get">
+  <label for="dashboard">Dashboard</label>
+  <select class="select" id="dashboard" name="dashboard">
+    {% for (uid, title) in boards %}<option value="{{ uid }}"{% if *uid == *board %} selected{% endif %}>{{ title }}</option>{% endfor %}
+  </select>
+  <label for="source">Source</label>
+  <select class="select" id="source" name="source">
+    {% for s in sources %}<option value="{{ s.uid }}"{% if s.uid == *source %} selected{% endif %}>{{ s.name }}</option>{% endfor %}
+  </select>
+  <button class="btn" type="submit">Check</button>
+</form>
+{% endif %}
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+{% if let Some(r) = report %}
+<h2>{{ r.found_metrics }} of {{ r.total_metrics }} metrics are there</h2>
+{% if r.total_queries == 0 %}<p class="muted">No panel of this dashboard asks this source for anything.</p>
+{% elif r.missing_metrics.is_empty() %}<p class="muted">Every metric that {{ r.total_queries }} queries name exists in {{ r.name }}. Metrics picked by a variable are not checked.</p>
+{% else %}
+<div class="table-wrap"><table class="table">
+  <thead><tr><th scope="col">Panel</th><th scope="col">Query</th><th scope="col">Missing in {{ r.name }}</th></tr></thead>
+  <tbody>{% for q in r.query_breakdown %}{% if !q.missing_metrics.is_empty() %}
+    <tr><td>{% if q.panel_title.is_empty() %}Panel {{ q.panel_id }}{% else %}{{ q.panel_title }}{% endif %}</td><td>{{ q.query_ref_id }}</td><td class="mono">{{ q.missing_metrics|join(", ") }}</td></tr>
+  {% endif %}{% endfor %}</tbody>
+</table></div>
+{% endif %}
+{% endif %}
+{% endblock %}
