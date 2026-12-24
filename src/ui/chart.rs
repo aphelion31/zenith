@@ -242,6 +242,7 @@ impl Chart {
                 .series
                 .iter()
                 .zip(&data)
+                .filter(|(s, _)| options.picks(&s.name))
                 .flat_map(|(s, d)| {
                     d.iter()
                         .map(|(t, v)| (format!("{} {}", s.name, clock(*t, dated)), BTreeMap::from([(*t, *v)])))
@@ -252,12 +253,13 @@ impl Chart {
                 .series
                 .iter()
                 .zip(&data)
+                .filter(|(s, _)| !stat || options.picks(&s.name))
                 .map(|(s, d)| (s.name.clone(), d.clone()))
                 .collect(),
         };
         let mut stats: Vec<Stat> = readings
             .iter()
-            .filter(|(name, _)| stat && options.picks(name) && !hidden(name))
+            .filter(|(name, _)| stat && !hidden(name))
             .enumerate()
             .map(|(i, (name, d))| {
                 let own = options.field(name, "number", "");
@@ -278,13 +280,13 @@ impl Chart {
                     }
                     _ => None,
                 };
-                let last = values.iter().copied().flatten().next_back();
-                let raw = last.map(|v| v.to_string()).unwrap_or_default();
+                let shown = picked(&own, &values);
+                let raw = shown.map(|v| v.to_string()).unwrap_or_default();
                 // A mapping colour wins over the scheme, the scheme over the thresholds.
-                let mapped = own.map(last.map(|v| v.to_string()).as_deref());
+                let mapped = own.map(shown.map(|v| v.to_string()).as_deref());
                 let class = match mapped.filter(|m| m.1 != Level::Plain) {
                     Some(mapped) => mapped.1.class(),
-                    None => own.paint(name, last, i).unwrap_or(level.class()),
+                    None => own.paint(name, shown, i).unwrap_or(level.class()),
                 };
                 Stat {
                     links: own.jumps(name, &raw, value.as_deref().unwrap_or_default(), &[]),
@@ -378,15 +380,7 @@ impl Chart {
             .collect();
         let bar = self.kind == Kind::Bar || options.style.draw == Draw::Bars;
         let names: Vec<&str> = titles.iter().map(String::as_str).collect();
-        let mut plot = (drawn && !empty).then(|| plot(bar, &shown, &times, dated, options));
-        if let Some(plot) = plot.as_mut() {
-            let tone = |style: usize| tones.get(style).copied().unwrap_or_default();
-            // ponytail: styles repeat after four series, so their colour class does too.
-            plot.lines.iter_mut().for_each(|l| l.1 = tone(l.0));
-            plot.areas.iter_mut().for_each(|a| a.1 = tone(a.0));
-            plot.bars.iter_mut().for_each(|b| b.tone = tone(b.style));
-            plot.marks.iter_mut().for_each(|m| m.tone = tone(m.style));
-        }
+        let mut plot = (drawn && !empty).then(|| plot(bar, &shown, &times, dated, options, &tones));
         if let Some(plot) = plot.as_mut().filter(|_| !options.style.tooltip_off) {
             plot.hovers = hovers(bar, &names, &shown, &times, &self.unit, options);
             if categories.is_some() {
@@ -762,7 +756,14 @@ fn axis(
     (low, high, ticks)
 }
 
-fn plot(bar: bool, data: &[BTreeMap<i64, Option<f64>>], times: &[i64], dated: bool, options: &Options) -> Plot {
+fn plot(
+    bar: bool,
+    data: &[BTreeMap<i64, Option<f64>>],
+    times: &[i64],
+    dated: bool,
+    options: &Options,
+    tones: &[&'static str],
+) -> Plot {
     let style = &options.style;
     let spots = stacked(data, style.stack);
     let limits: Vec<(f64, Level)> = options
@@ -857,6 +858,7 @@ fn plot(bar: bool, data: &[BTreeMap<i64, Option<f64>>], times: &[i64], dated: bo
     let zero = y(if matches!(style.scale, Scale::Log(_)) { low } else { 0.0 }).clamp(0.0, 100.0);
     for (s, series) in spots.iter().enumerate() {
         let kind = s % STYLES;
+        let tone = tones.get(s).copied().unwrap_or_default();
         if bar {
             for (i, t) in times.iter().enumerate() {
                 let Some((base, value)) = series.get(t).copied().flatten() else {
@@ -871,7 +873,7 @@ fn plot(bar: bool, data: &[BTreeMap<i64, Option<f64>>], times: &[i64], dated: bo
                 let offset = if beside == 1 { 0 } else { s };
                 plot.bars.push(Bar {
                     style: kind,
-                    tone: "",
+                    tone,
                     x: pct(x(i) - 40.0 / slots + width * offset as f64),
                     y: pct(from.min(to)),
                     width: pct(width),
@@ -913,7 +915,7 @@ fn plot(bar: bool, data: &[BTreeMap<i64, Option<f64>>], times: &[i64], dated: bo
                 trace(&mut path, &line, style.interpolation);
                 if style.fill > 0 && line.len() > 1 {
                     let base: Vec<(f64, f64)> = run.iter().map(|p| (p.0 * 10.0, p.2 * 10.0)).collect();
-                    plot.areas.push((kind, "", area(&line, &base, style.interpolation)));
+                    plot.areas.push((kind, tone, area(&line, &base, style.interpolation)));
                 }
             }
             // A lone point has no line segment, so without a marker it would vanish.
@@ -925,14 +927,14 @@ fn plot(bar: bool, data: &[BTreeMap<i64, Option<f64>>], times: &[i64], dated: bo
             for &(px, py, _) in run.iter().filter(|p| marked && inside(p.1)) {
                 plot.marks.push(Mark {
                     style: kind,
-                    tone: "",
+                    tone,
                     x: pct(px),
                     y: pct(py),
                 });
             }
         }
         if !path.is_empty() {
-            plot.lines.push((kind, "", path));
+            plot.lines.push((kind, tone, path));
         }
     }
     plot
@@ -971,13 +973,18 @@ fn trimmed(v: f64, decimals: usize) -> String {
     if text == "-0" { "0".into() } else { text }
 }
 
-/// What a stat shows for a series: the text, how urgent it is and the threshold in words.
-pub fn reading(options: &Options, values: &[Option<f64>]) -> (Option<String>, Level, String) {
-    // The latest reading stands even when it is missing, unless the panel asks otherwise.
-    let value = match options.calc_label() {
+/// The number a stat shows: the latest reading stands even when it is missing, unless the panel
+/// asks otherwise.
+fn picked(options: &Options, values: &[Option<f64>]) -> Option<f64> {
+    match options.calc_label() {
         None if !options.named_calc() => values.last().copied().flatten(),
         _ => options.reduce(values),
-    };
+    }
+}
+
+/// What a stat shows for a series: the text, how urgent it is and the threshold in words.
+pub fn reading(options: &Options, values: &[Option<f64>]) -> (Option<String>, Level, String) {
+    let value = picked(options, values);
     let (level, words) = value.map(|v| options.level(v)).unwrap_or_default();
     let mapped = options.map(value.map(|v| v.to_string()).as_deref());
     let level = mapped
