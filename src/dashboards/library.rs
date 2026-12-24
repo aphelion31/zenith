@@ -216,7 +216,7 @@ async fn update(
     if patch.model.as_ref().is_some_and(|model| !model.is_object()) {
         return Err(bad("model must be an object"));
     }
-    load(&pool, me.org_id, &uid).await?;
+    let _ = load(&pool, me.org_id, &uid).await?;
     let folder = match &patch.folder_uid {
         Some(folder) => target(&mut *pool.acquire().await?, me.org_id, folder).await?,
         None => None,
@@ -261,14 +261,14 @@ async fn remove(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>
     .execute(&pool)
     .await?;
     if deleted.rows_affected() == 0 {
-        load(&pool, me.org_id, &uid).await?;
+        let _ = load(&pool, me.org_id, &uid).await?;
         return Err(Error::new(StatusCode::FORBIDDEN, "Dashboards still use this element"));
     }
     Ok(Json(json!({ "message": "Library element deleted" })))
 }
 
 async fn connections(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
-    load(&pool, me.org_id, &uid).await?;
+    let _ = load(&pool, me.org_id, &uid).await?;
     let found: Value = sqlx::query_scalar(
         "SELECT coalesce(jsonb_agg(jsonb_build_object(
              'id', d.id, 'kind', 1, 'elementId', e.id, 'connectionId', d.id, 'connectionUid', d.uid,
