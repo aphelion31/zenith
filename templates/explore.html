@@ -15,6 +15,14 @@
   <label for="q">Query</label>
   <textarea class="textarea mono" id="q" name="q" rows="3" aria-describedby="query-help" spellcheck="false">{{ query }}</textarea>
   <p class="muted" id="query-help">{{ query_help }}</p>
+  {% if !inputs.is_empty() %}
+  <details class="custom"{% if !hidden.is_empty() || query.is_empty() %} open{% endif %}>
+    <summary>More of this query</summary>
+    <div class="stack">
+      {% include "query_fields.html" %}
+    </div>
+  </details>
+  {% endif %}
   <div class="row">
     <label for="from">From</label>
     <input class="input short" id="from" name="from" value="{{ from }}">
@@ -51,6 +59,7 @@
   <form class="stack" method="post">
     <input type="hidden" name="source" value="{{ source }}">
     <input type="hidden" name="q" value="{{ query }}">
+    {% for (name, value) in hidden %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
     <input type="hidden" name="view" value="{{ view }}">
     <label for="save-title">Title</label>
     <input class="input" id="save-title" name="title" maxlength="190" required>
@@ -66,6 +75,7 @@
   <form class="stack" method="post">
     <input type="hidden" name="source" value="{{ source }}">
     <input type="hidden" name="q" value="{{ query }}">
+    {% for (name, value) in hidden %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
     <input type="hidden" name="view" value="{{ view }}">
     <label for="dashboard">Dashboard</label>
     <select class="select" id="dashboard" name="dashboard">{% for (uid, title) in boards %}<option value="{{ uid }}">{{ title }}</option>{% endfor %}</select>

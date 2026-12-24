@@ -18,7 +18,7 @@ use sqlx::PgPool;
 use super::{
     Base, Shell,
     dashboards::{Source, sources},
-    open, page, problem,
+    open, page, problem, query_fields,
 };
 use crate::{AppState, dashboards::store, error::Error, session::Session};
 
@@ -376,6 +376,8 @@ struct Page {
     version: i64,
     /// The form of the general tab, or of the entry being edited.
     fields: Vec<Field>,
+    /// The query boxes of the entry's data source.
+    inputs: Vec<query_fields::Input>,
     /// Names of the entries of a list tab.
     items: Vec<String>,
     /// Which entry `fields` belongs to.
@@ -435,6 +437,7 @@ async fn render(
             tab: tab.to_owned(),
             version,
             fields: Vec::new(),
+            inputs: Vec::new(),
             items: Vec::new(),
             item: None,
             adding: params.get("item").is_some_and(|i| i == "new"),
@@ -512,6 +515,11 @@ async fn render(
         }
         if let Some(item) = shown_item {
             let sources = sources(&pool, &me).await?;
+            let (table, target) = query_of(tab, &item, &sources);
+            if !table.is_empty() {
+                view.inputs = query_fields::inputs(table, &target, "q.");
+                view.fields.retain(|f| !QUERY_TEXT.contains(&f.path));
+            }
             for field in &mut view.fields {
                 field.value = shown(field.kind, at(&item, field.path));
                 if field.kind == Kind::Source {
@@ -577,6 +585,50 @@ async fn show(
 
 fn refused(message: &'static str) -> Error {
     Error::new(StatusCode::BAD_REQUEST, message)
+}
+
+/// The generic boxes that the boxes of a data source replace.
+const QUERY_TEXT: [&str; 3] = ["target.rawSql", "target.expr", "query"];
+
+/// The data source kind an annotation or a variable asks, empty when it names none.
+fn asked_kind<'a>(item: &Value, sources: &'a [Source]) -> &'a str {
+    let named = item["datasource"]["uid"].as_str().or(item["datasource"].as_str());
+    let found = named.and_then(|uid| sources.iter().find(|s| s.uid == uid));
+    found.map_or("", |s| s.kind.as_str())
+}
+
+/// The query boxes of an annotation or a variable, and what they show.
+fn query_of(tab: &str, item: &Value, sources: &[Source]) -> (&'static [query_fields::Field], Value) {
+    let kind = asked_kind(item, sources);
+    match tab {
+        "annotations" => (query_fields::fields(kind), item["target"].clone()),
+        "variables" => (
+            query_fields::variable_fields(kind),
+            query_fields::variable_query(&item["query"]),
+        ),
+        _ => (&[], Value::Null),
+    }
+}
+
+fn apply_query(tab: &str, item: &mut Value, form: &HashMap<String, String>, sources: &[Source]) {
+    // Without any of the boxes on the form, the source was only just chosen.
+    if !form.keys().any(|name| name.starts_with("q.")) {
+        return;
+    }
+    let (table, mut target) = query_of(tab, item, sources);
+    let before = target.clone();
+    query_fields::apply(table, &mut target, form, "q.");
+    if target == before {
+        return;
+    }
+    let kind = asked_kind(item, sources);
+    match tab {
+        "annotations" => {
+            query_fields::finish(kind, &mut target);
+            item["target"] = target;
+        }
+        _ => item["query"] = query_fields::variable_text(kind, target),
+    }
 }
 
 /// Applies one form to the dashboard. Returns the dashboard to save.
@@ -648,6 +700,7 @@ fn edited(mut board: Value, form: &HashMap<String, String>, sources: &[Source]) 
                 None => return Err(refused("That is too many entries")),
             };
             apply(&mut list[i], &fields, form, sources)?;
+            apply_query(tab, &mut list[i], form, sources);
         }
         _ => return Err(refused("Nothing to do")),
     }
