@@ -54,7 +54,7 @@ export ZENITH_SECRET_KEY=$(openssl rand -hex 32)
 export ZENITH_DATABASE_URL="postgres://postgres:\$POSTGRES_PASSWORD@$name-db:5432/postgres"
 docker run -d --name $name --network $name --memory 512m --cpus 1 -p 127.0.0.1::3000 \
   -e ZENITH_SSO_SECRET -e ZENITH_SECRET_KEY -e ZENITH_DATABASE_URL $name:image
-nohup sh -c 'sleep 14400; docker rm -f $name $name-db; docker network rm $name; docker rmi $name:image' >/dev/null 2>&1 &
+nohup sh -c 'sleep 14400; docker rm -f $name $name-db; docker network rm $name; docker rmi $name:image' >/dev/null 2>&1 3>&- &
 docker port $name 3000/tcp | head -1 | sed 's/.*://' >&3
 REMOTE
 )
