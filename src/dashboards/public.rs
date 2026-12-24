@@ -281,7 +281,7 @@ async fn query_panel(
     Path((token, panel)): Path<(String, i64)>,
     Json(window): Json<Window>,
 ) -> Result<(StatusCode, Json<Value>), Error> {
-    let (org_id, dashboard, choose): (i64, Value, bool) = sqlx::query_as(
+    let (org_id, mut dashboard, choose): (i64, Value, bool) = sqlx::query_as(
         "SELECT p.org_id, d.data, p.time_selection_enabled
          FROM public_dashboard p JOIN dashboard d ON d.id = p.dashboard_id
          WHERE p.access_token = $1 AND p.is_enabled
@@ -291,6 +291,7 @@ async fn query_panel(
     .fetch_optional(&pool)
     .await?
     .ok_or(not_found(MISSING))?;
+    crate::data::query::borrow_panels(&mut dashboard);
     let panel = find_panel(&dashboard, panel).ok_or(not_found("No such panel"))?;
 
     let mut hidden = Vec::new();
