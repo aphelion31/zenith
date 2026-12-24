@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Purpose: Reject commit messages that break docs/github/01.GIT-COMMIT.md.
+# Caller: git, after `git config core.hooksPath .githooks`.
+# Dependencies: scripts/check-commit-msg.sh.
+# Main functions: Hook entry point.
+# Side effects: None.
+exec scripts/check-commit-msg.sh "$1"

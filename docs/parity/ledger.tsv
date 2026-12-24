@@ -1,0 +1,2184 @@
+kind	id	status
+api	DELETE /access-control/roles/{roleUID}	todo
+api	DELETE /access-control/teams/{teamId}/roles/{roleUID}	todo
+api	DELETE /access-control/users/{userId}/roles/{roleUID}	todo
+api	DELETE /admin/users/{user_id}	todo
+api	DELETE /annotations/{annotation_id}	todo
+api	DELETE /cloudmigration/migration/{uid}	todo
+api	DELETE /cloudmigration/token/{uid}	todo
+api	DELETE /convert/api/prom/rules/{NamespaceTitle}	todo
+api	DELETE /convert/api/prom/rules/{NamespaceTitle}/{Group}	todo
+api	DELETE /convert/prometheus/config/v1/rules/{NamespaceTitle}	todo
+api	DELETE /convert/prometheus/config/v1/rules/{NamespaceTitle}/{Group}	todo
+api	DELETE /dashboards/uid/{dashboardUid}/public-dashboards/{uid}	todo
+api	DELETE /dashboards/uid/{uid}	todo
+api	DELETE /datasources/name/{name}	todo
+api	DELETE /datasources/proxy/uid/{uid}/{datasource_proxy_route}	todo
+api	DELETE /datasources/uid/{uid}	todo
+api	DELETE /datasources/uid/{uid}/correlations/{correlationUID}	todo
+api	DELETE /folders/{folder_uid}	todo
+api	DELETE /library-elements/{library_element_uid}	todo
+api	DELETE /licensing/token	todo
+api	DELETE /org/invites/{invitation_code}/revoke	todo
+api	DELETE /org/users/{user_id}	todo
+api	DELETE /orgs/{org_id}	todo
+api	DELETE /orgs/{org_id}/users/{user_id}	todo
+api	DELETE /playlists/{uid}	todo
+api	DELETE /query-history/star/{query_history_uid}	todo
+api	DELETE /query-history/{query_history_uid}	todo
+api	DELETE /recording-rules/writer	todo
+api	DELETE /recording-rules/{recordingRuleID}	todo
+api	DELETE /reports/{id}	todo
+api	DELETE /serviceaccounts/{serviceAccountId}	todo
+api	DELETE /serviceaccounts/{serviceAccountId}/tokens/{tokenId}	todo
+api	DELETE /snapshots/{key}	todo
+api	DELETE /teams/{teamId}/groups	todo
+api	DELETE /teams/{team_id}	todo
+api	DELETE /teams/{team_id}/members/{user_id}	todo
+api	DELETE /user/stars/dashboard/uid/{dashboard_uid}	todo
+api	DELETE /v1/provisioning/alert-rules/{UID}	todo
+api	DELETE /v1/provisioning/contact-points/{UID}	todo
+api	DELETE /v1/provisioning/folder/{FolderUID}/rule-groups/{Group}	todo
+api	DELETE /v1/provisioning/mute-timings/{name}	todo
+api	DELETE /v1/provisioning/policies	todo
+api	DELETE /v1/provisioning/templates/{name}	todo
+api	DELETE /v1/sso-settings/{key}	todo
+api	GET /access-control/roles	todo
+api	GET /access-control/roles/{roleUID}	todo
+api	GET /access-control/roles/{roleUID}/assignments	todo
+api	GET /access-control/status	todo
+api	GET /access-control/teams/{teamId}/roles	todo
+api	GET /access-control/users/{userId}/roles	todo
+api	GET /access-control/{resource}/description	todo
+api	GET /access-control/{resource}/{resourceID}	todo
+api	GET /admin/ldap-sync-status	todo
+api	GET /admin/ldap/status	todo
+api	GET /admin/ldap/{user_name}	todo
+api	GET /admin/settings	todo
+api	GET /admin/stats	todo
+api	GET /admin/users/{user_id}/auth-tokens	todo
+api	GET /admin/users/{user_id}/quotas	todo
+api	GET /annotations	todo
+api	GET /annotations/tags	todo
+api	GET /annotations/{annotation_id}	todo
+api	GET /anonymous/devices	todo
+api	GET /anonymous/search	todo
+api	GET /cloudmigration/migration	todo
+api	GET /cloudmigration/migration/{uid}	todo
+api	GET /cloudmigration/migration/{uid}/snapshot/{snapshotUid}	todo
+api	GET /cloudmigration/migration/{uid}/snapshots	todo
+api	GET /cloudmigration/resources/dependencies	todo
+api	GET /cloudmigration/token	todo
+api	GET /convert/api/prom/rules	todo
+api	GET /convert/api/prom/rules/{NamespaceTitle}	todo
+api	GET /convert/api/prom/rules/{NamespaceTitle}/{Group}	todo
+api	GET /convert/prometheus/config/v1/rules	todo
+api	GET /convert/prometheus/config/v1/rules/{NamespaceTitle}	todo
+api	GET /convert/prometheus/config/v1/rules/{NamespaceTitle}/{Group}	todo
+api	GET /dashboard/snapshots	todo
+api	GET /dashboards/home	todo
+api	GET /dashboards/public-dashboards	todo
+api	GET /dashboards/tags	todo
+api	GET /dashboards/uid/{dashboardUid}/public-dashboards	todo
+api	GET /dashboards/uid/{uid}	todo
+api	GET /dashboards/uid/{uid}/permissions	todo
+api	GET /dashboards/uid/{uid}/versions	todo
+api	GET /dashboards/uid/{uid}/versions/{DashboardVersionID}	todo
+api	GET /dashboards/variables/shared-clusters	todo
+api	GET /dashboards/variables/shared-clusters/occurrences	todo
+api	GET /datasources	todo
+api	GET /datasources/correlations	todo
+api	GET /datasources/id/{name}	todo
+api	GET /datasources/name/{name}	todo
+api	GET /datasources/proxy/uid/{uid}/{datasource_proxy_route}	todo
+api	GET /datasources/uid/{sourceUID}/correlations	todo
+api	GET /datasources/uid/{sourceUID}/correlations/{correlationUID}	todo
+api	GET /datasources/uid/{uid}	todo
+api	GET /datasources/uid/{uid}/health	todo
+api	GET /datasources/uid/{uid}/lbac/teams	todo
+api	GET /datasources/uid/{uid}/resources/{datasource_proxy_route}	todo
+api	GET /datasources/{dataSourceUID}/cache	todo
+api	GET /folders	todo
+api	GET /folders/{folder_uid}	todo
+api	GET /folders/{folder_uid}/counts	todo
+api	GET /folders/{folder_uid}/permissions	todo
+api	GET /health	todo
+api	GET /library-elements	todo
+api	GET /library-elements/name/{library_element_name}	todo
+api	GET /library-elements/{library_element_uid}	todo
+api	GET /library-elements/{library_element_uid}/connections/	todo
+api	GET /licensing/check	todo
+api	GET /licensing/custom-permissions	todo
+api	GET /licensing/custom-permissions-csv	todo
+api	GET /licensing/refresh-stats	todo
+api	GET /licensing/token	todo
+api	GET /logout/saml	todo
+api	GET /org	todo
+api	GET /org/invites	todo
+api	GET /org/preferences	todo
+api	GET /org/quotas	todo
+api	GET /org/users	todo
+api	GET /org/users/lookup	todo
+api	GET /orgs	todo
+api	GET /orgs/name/{org_name}	todo
+api	GET /orgs/{org_id}	todo
+api	GET /orgs/{org_id}/quotas	todo
+api	GET /orgs/{org_id}/users	todo
+api	GET /orgs/{org_id}/users/search	todo
+api	GET /playlists	todo
+api	GET /playlists/{uid}	todo
+api	GET /playlists/{uid}/items	todo
+api	GET /public/dashboards/{accessToken}	todo
+api	GET /public/dashboards/{accessToken}/annotations	todo
+api	GET /query-history	todo
+api	GET /recording-rules	todo
+api	GET /recording-rules/writer	todo
+api	GET /reports	todo
+api	GET /reports/dashboards/{uid}	todo
+api	GET /reports/images/:image	todo
+api	GET /reports/render/csvs	todo
+api	GET /reports/render/pdfs	todo
+api	GET /reports/settings	todo
+api	GET /reports/{id}	todo
+api	GET /saml/metadata	todo
+api	GET /saml/slo	todo
+api	GET /search	todo
+api	GET /search/sorting	todo
+api	GET /serviceaccounts/search	todo
+api	GET /serviceaccounts/{serviceAccountId}	todo
+api	GET /serviceaccounts/{serviceAccountId}/tokens	todo
+api	GET /signing-keys/keys	todo
+api	GET /snapshot/shared-options	todo
+api	GET /snapshots-delete/{deleteKey}	todo
+api	GET /snapshots/{key}	todo
+api	GET /teams/search	todo
+api	GET /teams/{teamId}/groups	todo
+api	GET /teams/{teamId}/groups/search	todo
+api	GET /teams/{team_id}	todo
+api	GET /teams/{team_id}/members	todo
+api	GET /teams/{team_id}/preferences	todo
+api	GET /user	todo
+api	GET /user/auth-tokens	todo
+api	GET /user/email/update	todo
+api	GET /user/orgs	todo
+api	GET /user/preferences	todo
+api	GET /user/quotas	todo
+api	GET /user/teams	todo
+api	GET /users	todo
+api	GET /users/lookup	todo
+api	GET /users/search	todo
+api	GET /users/{user_id}	todo
+api	GET /users/{user_id}/orgs	todo
+api	GET /users/{user_id}/teams	todo
+api	GET /v1/provisioning/alert-rules	todo
+api	GET /v1/provisioning/alert-rules/export	todo
+api	GET /v1/provisioning/alert-rules/{UID}	todo
+api	GET /v1/provisioning/alert-rules/{UID}/export	todo
+api	GET /v1/provisioning/contact-points	todo
+api	GET /v1/provisioning/contact-points/export	todo
+api	GET /v1/provisioning/folder/{FolderUID}/rule-groups/{Group}	todo
+api	GET /v1/provisioning/folder/{FolderUID}/rule-groups/{Group}/export	todo
+api	GET /v1/provisioning/mute-timings	todo
+api	GET /v1/provisioning/mute-timings/export	todo
+api	GET /v1/provisioning/mute-timings/{name}	todo
+api	GET /v1/provisioning/mute-timings/{name}/export	todo
+api	GET /v1/provisioning/policies	todo
+api	GET /v1/provisioning/policies/export	todo
+api	GET /v1/provisioning/templates	todo
+api	GET /v1/provisioning/templates/{name}	todo
+api	GET /v1/sso-settings	todo
+api	GET /v1/sso-settings/{key}	todo
+api	PATCH /annotations/{annotation_id}	todo
+api	PATCH /dashboards/uid/{dashboardUid}/public-dashboards/{uid}	todo
+api	PATCH /datasources/uid/{sourceUID}/correlations/{correlationUID}	todo
+api	PATCH /library-elements/{library_element_uid}	todo
+api	PATCH /org/preferences	todo
+api	PATCH /org/users/{user_id}	todo
+api	PATCH /orgs/{org_id}/users/{user_id}	todo
+api	PATCH /query-history/{query_history_uid}	todo
+api	PATCH /serviceaccounts/{serviceAccountId}	todo
+api	PATCH /user/preferences	todo
+api	PATCH /v1/sso-settings/{key}	todo
+api	POST /access-control/roles	todo
+api	POST /access-control/teams/roles/search	todo
+api	POST /access-control/teams/{teamId}/roles	todo
+api	POST /access-control/users/roles/search	todo
+api	POST /access-control/users/{userId}/roles	todo
+api	POST /access-control/{resource}/{resourceID}	todo
+api	POST /access-control/{resource}/{resourceID}/builtInRoles/{builtInRole}	todo
+api	POST /access-control/{resource}/{resourceID}/teams/{teamID}	todo
+api	POST /access-control/{resource}/{resourceID}/users/{userID}	todo
+api	POST /admin/ldap/reload	todo
+api	POST /admin/ldap/sync/{user_id}	todo
+api	POST /admin/provisioning/access-control/reload	todo
+api	POST /admin/provisioning/dashboards/reload	todo
+api	POST /admin/provisioning/datasources/reload	todo
+api	POST /admin/provisioning/plugins/reload	todo
+api	POST /admin/users	todo
+api	POST /admin/users/{user_id}/disable	todo
+api	POST /admin/users/{user_id}/enable	todo
+api	POST /admin/users/{user_id}/logout	todo
+api	POST /admin/users/{user_id}/revoke-auth-token	todo
+api	POST /annotations	todo
+api	POST /annotations/graphite	todo
+api	POST /annotations/mass-delete	todo
+api	POST /cloudmigration/migration	todo
+api	POST /cloudmigration/migration/{uid}/snapshot	todo
+api	POST /cloudmigration/migration/{uid}/snapshot/{snapshotUid}/cancel	todo
+api	POST /cloudmigration/migration/{uid}/snapshot/{snapshotUid}/upload	todo
+api	POST /cloudmigration/token	todo
+api	POST /convert/api/prom/rules	todo
+api	POST /convert/api/prom/rules/{NamespaceTitle}	todo
+api	POST /convert/prometheus/config/v1/rules	todo
+api	POST /convert/prometheus/config/v1/rules/{NamespaceTitle}	todo
+api	POST /dashboards/db	todo
+api	POST /dashboards/import	todo
+api	POST /dashboards/interpolate	todo
+api	POST /dashboards/uid/{dashboardUid}/public-dashboards	todo
+api	POST /dashboards/uid/{uid}/permissions	todo
+api	POST /dashboards/uid/{uid}/restore	todo
+api	POST /dashboards/variables/promote	todo
+api	POST /dashboards/variables/shared-clusters/rescan	todo
+api	POST /datasources	todo
+api	POST /datasources/proxy/uid/{uid}/{datasource_proxy_route}	todo
+api	POST /datasources/uid/{sourceUID}/correlations	todo
+api	POST /datasources/{dataSourceUID}/cache	todo
+api	POST /datasources/{dataSourceUID}/cache/clean	todo
+api	POST /datasources/{dataSourceUID}/cache/disable	todo
+api	POST /datasources/{dataSourceUID}/cache/enable	todo
+api	POST /ds/query	todo
+api	POST /folders	todo
+api	POST /folders/{folder_uid}/move	todo
+api	POST /folders/{folder_uid}/permissions	todo
+api	POST /library-elements	todo
+api	POST /licensing/token	todo
+api	POST /licensing/token/renew	todo
+api	POST /org/invites	todo
+api	POST /org/users	todo
+api	POST /orgs	todo
+api	POST /orgs/{org_id}/users	todo
+api	POST /playlists	todo
+api	POST /public/dashboards/{accessToken}/panels/{panelId}/query	todo
+api	POST /query-history	todo
+api	POST /query-history/star/{query_history_uid}	todo
+api	POST /recording-rules	todo
+api	POST /recording-rules/test	todo
+api	POST /recording-rules/writer	todo
+api	POST /reports	todo
+api	POST /reports/email	todo
+api	POST /reports/settings	todo
+api	POST /reports/test-email	todo
+api	POST /saml/acs	todo
+api	POST /saml/slo	todo
+api	POST /serviceaccounts	todo
+api	POST /serviceaccounts/{serviceAccountId}/tokens	todo
+api	POST /snapshots	todo
+api	POST /teams	todo
+api	POST /teams/{teamId}/groups	todo
+api	POST /teams/{team_id}/members	todo
+api	POST /user/revoke-auth-token	todo
+api	POST /user/stars/dashboard/uid/{dashboard_uid}	todo
+api	POST /user/using/{org_id}	todo
+api	POST /v1/provisioning/alert-rules	todo
+api	POST /v1/provisioning/contact-points	todo
+api	POST /v1/provisioning/mute-timings	todo
+api	PUT /access-control/roles/{roleUID}	todo
+api	PUT /access-control/roles/{roleUID}/assignments	todo
+api	PUT /access-control/teams/{teamId}/roles	todo
+api	PUT /access-control/users/{userId}/roles	todo
+api	PUT /admin/users/{user_id}/password	todo
+api	PUT /admin/users/{user_id}/permissions	todo
+api	PUT /admin/users/{user_id}/quotas/{quota_target}	todo
+api	PUT /annotations/{annotation_id}	todo
+api	PUT /datasources/uid/{uid}	todo
+api	PUT /datasources/uid/{uid}/lbac/teams	todo
+api	PUT /folders/{folder_uid}	todo
+api	PUT /org	todo
+api	PUT /org/address	todo
+api	PUT /org/preferences	todo
+api	PUT /orgs/{org_id}	todo
+api	PUT /orgs/{org_id}/address	todo
+api	PUT /orgs/{org_id}/quotas/{quota_target}	todo
+api	PUT /playlists/{uid}	todo
+api	PUT /recording-rules	todo
+api	PUT /reports/{id}	todo
+api	PUT /teams/{team_id}	todo
+api	PUT /teams/{team_id}/members	todo
+api	PUT /teams/{team_id}/members/{user_id}	todo
+api	PUT /teams/{team_id}/preferences	todo
+api	PUT /user	todo
+api	PUT /user/password	todo
+api	PUT /user/preferences	todo
+api	PUT /users/{user_id}	todo
+api	PUT /v1/provisioning/alert-rules/{UID}	todo
+api	PUT /v1/provisioning/contact-points/{UID}	todo
+api	PUT /v1/provisioning/folder/{FolderUID}/rule-groups/{Group}	todo
+api	PUT /v1/provisioning/mute-timings/{name}	todo
+api	PUT /v1/provisioning/policies	todo
+api	PUT /v1/provisioning/templates/{name}	todo
+api	PUT /v1/sso-settings/{key}	todo
+app	advisor	todo
+app	alerting	todo
+app	annotation	todo
+app	collections	todo
+app	coregen	todo
+app	correlations	todo
+app	custom	todo
+app	dashboard	todo
+app	dashvalidator	todo
+app	folder	todo
+app	iam	todo
+app	live	todo
+app	logsdrilldown	todo
+app	playlist	todo
+app	plugins	todo
+app	preferences	todo
+app	provisioning	todo
+app	quotas	todo
+app	scope	todo
+app	secret	todo
+app	shorturl	todo
+app	userstorage	todo
+cli	admin	todo
+cli	api-version	todo
+cli	benchmark	todo
+cli	chunk-size	todo
+cli	config	todo
+cli	configOverrides	todo
+cli	consolidate	todo
+cli	cpu-profile-rate	todo
+cli	cpuprofile	todo
+cli	data-migration	todo
+cli	db-migrate	todo
+cli	encrypt-datasource-passwords	todo
+cli	flush-rbac-seed-assignment	todo
+cli	homepath	todo
+cli	install	todo
+cli	list-remote	todo
+cli	list-versions	todo
+cli	ls	todo
+cli	memprofile	todo
+cli	output	todo
+cli	password-from-stdin	todo
+cli	plugins	todo
+cli	re-encrypt	todo
+cli	re-encrypt-data-keys	todo
+cli	reset-admin-password	todo
+cli	resource-db-migrate	todo
+cli	rollback	todo
+cli	secrets-consolidation	todo
+cli	secrets-migration	todo
+cli	threads	todo
+cli	uninstall	todo
+cli	update	todo
+cli	update-all	todo
+cli	user-id	todo
+cli	write-openapi	todo
+config	.app_mode	todo
+config	.instance_name	todo
+config	.target	todo
+config	analytics.application_insights_auto_route_tracking	todo
+config	analytics.application_insights_connection_string	todo
+config	analytics.application_insights_endpoint_url	todo
+config	analytics.browser_console_reporter	todo
+config	analytics.check_for_plugin_updates	todo
+config	analytics.check_for_updates	todo
+config	analytics.feedback_links_enabled	todo
+config	analytics.google_analytics_4_id	todo
+config	analytics.google_analytics_4_send_manual_page_views	todo
+config	analytics.google_analytics_ua_id	todo
+config	analytics.google_tag_manager_id	todo
+config	analytics.plugin_import_telemetry_packages	todo
+config	analytics.posthog_host	todo
+config	analytics.posthog_token	todo
+config	analytics.reporting_distributor	todo
+config	analytics.reporting_enabled	todo
+config	analytics.reporting_static_context	todo
+config	analytics.rudderstack_batch_interval	todo
+config	analytics.rudderstack_config_url	todo
+config	analytics.rudderstack_data_plane_url	todo
+config	analytics.rudderstack_integrations_url	todo
+config	analytics.rudderstack_sdk_url	todo
+config	analytics.rudderstack_v3_sdk_url	todo
+config	analytics.rudderstack_write_key	todo
+config	annotations.api.max_age	todo
+config	annotations.api.max_annotations_to_keep	todo
+config	annotations.app_platform.api_migration_phase	todo
+config	annotations.app_platform.api_server_url	todo
+config	annotations.app_platform.enable_legacy_id	todo
+config	annotations.app_platform.enabled	todo
+config	annotations.app_platform.folder_cache_enabled	todo
+config	annotations.app_platform.folder_cache_ttl	todo
+config	annotations.app_platform.grpc_address	todo
+config	annotations.app_platform.grpc_tls_ca_file	todo
+config	annotations.app_platform.grpc_tls_skip_verify	todo
+config	annotations.app_platform.grpc_use_tls	todo
+config	annotations.app_platform.max_age	todo
+config	annotations.app_platform.max_scope_count	todo
+config	annotations.app_platform.postgres_conn_max_lifetime	todo
+config	annotations.app_platform.postgres_connection_string	todo
+config	annotations.app_platform.postgres_max_connections	todo
+config	annotations.app_platform.postgres_max_idle_conns	todo
+config	annotations.app_platform.postgres_tag_cache_size	todo
+config	annotations.app_platform.postgres_tag_cache_ttl	todo
+config	annotations.app_platform.retention_ttl	todo
+config	annotations.app_platform.store_backend	todo
+config	annotations.cleanupjob_batchsize	todo
+config	annotations.dashboard.max_age	todo
+config	annotations.dashboard.max_annotations_to_keep	todo
+config	annotations.tags_length	todo
+config	auth.anonymous.device_limit	todo
+config	auth.anonymous.enabled	todo
+config	auth.anonymous.hide_version	todo
+config	auth.anonymous.org_name	todo
+config	auth.anonymous.org_role	todo
+config	auth.api_key_max_seconds_to_live	todo
+config	auth.azure_auth_enabled	todo
+config	auth.azuread.allow_assign_grafana_admin	todo
+config	auth.azuread.allow_sign_up	todo
+config	auth.azuread.allowed_domains	todo
+config	auth.azuread.allowed_groups	todo
+config	auth.azuread.allowed_organizations	todo
+config	auth.azuread.auth_url	todo
+config	auth.azuread.auto_login	todo
+config	auth.azuread.client_authentication	todo
+config	auth.azuread.client_id	todo
+config	auth.azuread.client_secret	todo
+config	auth.azuread.enabled	todo
+config	auth.azuread.federated_credential_audience	todo
+config	auth.azuread.force_use_graph_api	todo
+config	auth.azuread.icon	todo
+config	auth.azuread.managed_identity_client_id	todo
+config	auth.azuread.name	todo
+config	auth.azuread.org_mapping	todo
+config	auth.azuread.role_attribute_strict	todo
+config	auth.azuread.scopes	todo
+config	auth.azuread.signout_redirect_url	todo
+config	auth.azuread.skip_org_role_sync	todo
+config	auth.azuread.tls_client_ca	todo
+config	auth.azuread.tls_client_cert	todo
+config	auth.azuread.tls_client_key	todo
+config	auth.azuread.tls_skip_verify_insecure	todo
+config	auth.azuread.token_exchange_timeout	todo
+config	auth.azuread.token_url	todo
+config	auth.azuread.use_pkce	todo
+config	auth.azuread.use_refresh_token	todo
+config	auth.azuread.workload_identity_token_file	todo
+config	auth.basic.enabled	todo
+config	auth.basic.password_policy	todo
+config	auth.disable_login	todo
+config	auth.disable_login_form	todo
+config	auth.disable_signout_menu	todo
+config	auth.generic_oauth.allow_assign_grafana_admin	todo
+config	auth.generic_oauth.allow_sign_up	todo
+config	auth.generic_oauth.allowed_domains	todo
+config	auth.generic_oauth.allowed_groups	todo
+config	auth.generic_oauth.allowed_organizations	todo
+config	auth.generic_oauth.api_url	todo
+config	auth.generic_oauth.auth_style	todo
+config	auth.generic_oauth.auth_url	todo
+config	auth.generic_oauth.auto_login	todo
+config	auth.generic_oauth.client_id	todo
+config	auth.generic_oauth.client_secret	todo
+config	auth.generic_oauth.email_attribute_name	todo
+config	auth.generic_oauth.email_attribute_path	todo
+config	auth.generic_oauth.empty_scopes	todo
+config	auth.generic_oauth.enabled	todo
+config	auth.generic_oauth.groups_attribute_path	todo
+config	auth.generic_oauth.icon	todo
+config	auth.generic_oauth.id_token_attribute_name	todo
+config	auth.generic_oauth.jwk_set_url	todo
+config	auth.generic_oauth.login_attribute_path	todo
+config	auth.generic_oauth.name	todo
+config	auth.generic_oauth.name_attribute_path	todo
+config	auth.generic_oauth.org_attribute_path	todo
+config	auth.generic_oauth.org_mapping	todo
+config	auth.generic_oauth.role_attribute_path	todo
+config	auth.generic_oauth.role_attribute_strict	todo
+config	auth.generic_oauth.scopes	todo
+config	auth.generic_oauth.signout_redirect_url	todo
+config	auth.generic_oauth.skip_org_role_sync	todo
+config	auth.generic_oauth.team_ids	todo
+config	auth.generic_oauth.team_ids_attribute_path	todo
+config	auth.generic_oauth.teams_url	todo
+config	auth.generic_oauth.tls_client_ca	todo
+config	auth.generic_oauth.tls_client_cert	todo
+config	auth.generic_oauth.tls_client_key	todo
+config	auth.generic_oauth.tls_skip_verify_insecure	todo
+config	auth.generic_oauth.token_exchange_timeout	todo
+config	auth.generic_oauth.token_url	todo
+config	auth.generic_oauth.use_pkce	todo
+config	auth.generic_oauth.use_refresh_token	todo
+config	auth.generic_oauth.validate_id_token	todo
+config	auth.github.allow_assign_grafana_admin	todo
+config	auth.github.allow_sign_up	todo
+config	auth.github.allowed_domains	todo
+config	auth.github.allowed_organizations	todo
+config	auth.github.api_url	todo
+config	auth.github.auth_url	todo
+config	auth.github.auto_login	todo
+config	auth.github.client_id	todo
+config	auth.github.client_secret	todo
+config	auth.github.enabled	todo
+config	auth.github.icon	todo
+config	auth.github.name	todo
+config	auth.github.org_mapping	todo
+config	auth.github.role_attribute_path	todo
+config	auth.github.role_attribute_strict	todo
+config	auth.github.scopes	todo
+config	auth.github.signout_redirect_url	todo
+config	auth.github.skip_org_role_sync	todo
+config	auth.github.team_ids	todo
+config	auth.github.tls_client_ca	todo
+config	auth.github.tls_client_cert	todo
+config	auth.github.tls_client_key	todo
+config	auth.github.tls_skip_verify_insecure	todo
+config	auth.github.token_exchange_timeout	todo
+config	auth.github.token_url	todo
+config	auth.github.use_refresh_token	todo
+config	auth.gitlab.allow_assign_grafana_admin	todo
+config	auth.gitlab.allow_sign_up	todo
+config	auth.gitlab.allowed_domains	todo
+config	auth.gitlab.allowed_groups	todo
+config	auth.gitlab.api_url	todo
+config	auth.gitlab.auth_url	todo
+config	auth.gitlab.auto_login	todo
+config	auth.gitlab.client_id	todo
+config	auth.gitlab.client_secret	todo
+config	auth.gitlab.enabled	todo
+config	auth.gitlab.icon	todo
+config	auth.gitlab.jwk_set_url	todo
+config	auth.gitlab.name	todo
+config	auth.gitlab.org_mapping	todo
+config	auth.gitlab.role_attribute_path	todo
+config	auth.gitlab.role_attribute_strict	todo
+config	auth.gitlab.scopes	todo
+config	auth.gitlab.signout_redirect_url	todo
+config	auth.gitlab.skip_org_role_sync	todo
+config	auth.gitlab.tls_client_ca	todo
+config	auth.gitlab.tls_client_cert	todo
+config	auth.gitlab.tls_client_key	todo
+config	auth.gitlab.tls_skip_verify_insecure	todo
+config	auth.gitlab.token_exchange_timeout	todo
+config	auth.gitlab.token_url	todo
+config	auth.gitlab.use_pkce	todo
+config	auth.gitlab.use_refresh_token	todo
+config	auth.gitlab.validate_id_token	todo
+config	auth.google.allow_assign_grafana_admin	todo
+config	auth.google.allow_sign_up	todo
+config	auth.google.allowed_domains	todo
+config	auth.google.allowed_groups	todo
+config	auth.google.api_url	todo
+config	auth.google.auth_url	todo
+config	auth.google.auto_login	todo
+config	auth.google.client_id	todo
+config	auth.google.client_secret	todo
+config	auth.google.enabled	todo
+config	auth.google.hosted_domain	todo
+config	auth.google.icon	todo
+config	auth.google.jwk_set_url	todo
+config	auth.google.name	todo
+config	auth.google.org_mapping	todo
+config	auth.google.role_attribute_path	todo
+config	auth.google.role_attribute_strict	todo
+config	auth.google.scopes	todo
+config	auth.google.signout_redirect_url	todo
+config	auth.google.skip_org_role_sync	todo
+config	auth.google.tls_client_ca	todo
+config	auth.google.tls_client_cert	todo
+config	auth.google.tls_client_key	todo
+config	auth.google.tls_skip_verify_insecure	todo
+config	auth.google.token_exchange_timeout	todo
+config	auth.google.token_url	todo
+config	auth.google.use_pkce	todo
+config	auth.google.use_refresh_token	todo
+config	auth.google.validate_hd	todo
+config	auth.google.validate_id_token	todo
+config	auth.grafana_com.allow_sign_up	todo
+config	auth.grafana_com.allowed_organizations	todo
+config	auth.grafana_com.auto_login	todo
+config	auth.grafana_com.client_id	todo
+config	auth.grafana_com.client_secret	todo
+config	auth.grafana_com.enabled	todo
+config	auth.grafana_com.icon	todo
+config	auth.grafana_com.name	todo
+config	auth.grafana_com.scopes	todo
+config	auth.grafana_com.skip_org_role_sync	todo
+config	auth.grafana_com.use_refresh_token	todo
+config	auth.grafananet.allow_sign_up	todo
+config	auth.grafananet.allowed_organizations	todo
+config	auth.grafananet.client_id	todo
+config	auth.grafananet.client_secret	todo
+config	auth.grafananet.enabled	todo
+config	auth.grafananet.scopes	todo
+config	auth.grafananet.use_refresh_token	todo
+config	auth.id_response_header_enabled	todo
+config	auth.id_response_header_namespaces	todo
+config	auth.id_response_header_prefix	todo
+config	auth.jwt.allow_assign_grafana_admin	todo
+config	auth.jwt.auto_sign_up	todo
+config	auth.jwt.cache_ttl	todo
+config	auth.jwt.email_attribute_path	todo
+config	auth.jwt.email_claim	todo
+config	auth.jwt.enabled	todo
+config	auth.jwt.expect_claims	todo
+config	auth.jwt.groups_attribute_path	todo
+config	auth.jwt.header_name	todo
+config	auth.jwt.jwk_set_bearer_token_file	todo
+config	auth.jwt.jwk_set_file	todo
+config	auth.jwt.jwk_set_url	todo
+config	auth.jwt.jwk_set_value	todo
+config	auth.jwt.key_file	todo
+config	auth.jwt.key_id	todo
+config	auth.jwt.key_value	todo
+config	auth.jwt.org_attribute_path	todo
+config	auth.jwt.org_mapping	todo
+config	auth.jwt.role_attribute_path	todo
+config	auth.jwt.role_attribute_strict	todo
+config	auth.jwt.skip_org_role_sync	todo
+config	auth.jwt.tls_client_ca	todo
+config	auth.jwt.tls_skip_verify_insecure	todo
+config	auth.jwt.url_login	todo
+config	auth.jwt.username_attribute_path	todo
+config	auth.jwt.username_claim	todo
+config	auth.ldap.active_sync_enabled	todo
+config	auth.ldap.allow_sign_up	todo
+config	auth.ldap.config_file	todo
+config	auth.ldap.enabled	todo
+config	auth.ldap.skip_org_role_sync	todo
+config	auth.ldap.sync_cron	todo
+config	auth.login_cookie_name	todo
+config	auth.login_maximum_inactive_lifetime_duration	todo
+config	auth.login_maximum_lifetime_duration	todo
+config	auth.managed_service_accounts_enabled	todo
+config	auth.oauth_allow_insecure_email_lookup	todo
+config	auth.oauth_auto_login	todo
+config	auth.oauth_login_error_message	todo
+config	auth.oauth_refresh_token_server_lock_min_wait_ms	todo
+config	auth.oauth_refresh_token_server_lock_wait_budget_ms	todo
+config	auth.oauth_state_cookie_max_age	todo
+config	auth.okta.allow_assign_grafana_admin	todo
+config	auth.okta.allow_sign_up	todo
+config	auth.okta.allowed_domains	todo
+config	auth.okta.allowed_groups	todo
+config	auth.okta.api_url	todo
+config	auth.okta.auth_url	todo
+config	auth.okta.auto_login	todo
+config	auth.okta.client_id	todo
+config	auth.okta.client_secret	todo
+config	auth.okta.enabled	todo
+config	auth.okta.icon	todo
+config	auth.okta.jwk_set_url	todo
+config	auth.okta.name	todo
+config	auth.okta.org_attribute_path	todo
+config	auth.okta.org_mapping	todo
+config	auth.okta.role_attribute_path	todo
+config	auth.okta.role_attribute_strict	todo
+config	auth.okta.scopes	todo
+config	auth.okta.signout_redirect_url	todo
+config	auth.okta.skip_org_role_sync	todo
+config	auth.okta.tls_client_ca	todo
+config	auth.okta.tls_client_cert	todo
+config	auth.okta.tls_client_key	todo
+config	auth.okta.tls_skip_verify_insecure	todo
+config	auth.okta.token_exchange_timeout	todo
+config	auth.okta.token_url	todo
+config	auth.okta.use_pkce	todo
+config	auth.okta.use_refresh_token	todo
+config	auth.okta.validate_id_token	todo
+config	auth.proxy.auto_sign_up	todo
+config	auth.proxy.enable_login_token	todo
+config	auth.proxy.enabled	todo
+config	auth.proxy.header_name	todo
+config	auth.proxy.header_property	todo
+config	auth.proxy.headers	todo
+config	auth.proxy.headers_encoded	todo
+config	auth.proxy.sync_ttl	todo
+config	auth.proxy.whitelist	todo
+config	auth.signout_redirect_url	todo
+config	auth.sigv4_auth_enabled	todo
+config	auth.sigv4_verbose_logging	todo
+config	auth.token_rotation_interval_minutes	todo
+config	aws.allowed_auth_providers	todo
+config	aws.assume_role_enabled	todo
+config	aws.external_id	todo
+config	aws.forward_settings_to_plugins	todo
+config	aws.list_metrics_page_limit	todo
+config	aws.session_duration	todo
+config	azure.azure_entra_password_credentials_enabled	todo
+config	azure.cloud	todo
+config	azure.clouds_config	todo
+config	azure.forward_settings_to_plugins	todo
+config	azure.managed_identity_client_id	todo
+config	azure.managed_identity_enabled	todo
+config	azure.user_identity_client_authentication	todo
+config	azure.user_identity_client_id	todo
+config	azure.user_identity_client_secret	todo
+config	azure.user_identity_enabled	todo
+config	azure.user_identity_fallback_credentials_enabled	todo
+config	azure.user_identity_federated_credential_audience	todo
+config	azure.user_identity_managed_identity_client_id	todo
+config	azure.user_identity_token_url	todo
+config	azure.username_assertion	todo
+config	azure.workload_identity_client_id	todo
+config	azure.workload_identity_enabled	todo
+config	azure.workload_identity_tenant_id	todo
+config	azure.workload_identity_token_file	todo
+config	cloud_migration.alert_rules_state	todo
+config	cloud_migration.create_access_policy_timeout	todo
+config	cloud_migration.create_upload_url_timeout	todo
+config	cloud_migration.delete_access_policy_timeout	todo
+config	cloud_migration.domain	todo
+config	cloud_migration.enabled	todo
+config	cloud_migration.fetch_access_policy_timeout	todo
+config	cloud_migration.fetch_instance_timeout	todo
+config	cloud_migration.frontend_poll_interval	todo
+config	cloud_migration.gcom_api_token	todo
+config	cloud_migration.get_snapshot_status_timeout	todo
+config	cloud_migration.gms_regional_label	todo
+config	cloud_migration.is_target	todo
+config	cloud_migration.report_event_timeout	todo
+config	cloud_migration.resource_storage_type	todo
+config	cloud_migration.snapshot_folder	todo
+config	cloud_migration.start_snapshot_timeout	todo
+config	cloud_migration.validate_key_timeout	todo
+config	dashboard_cleanup.batch_size	todo
+config	dashboard_cleanup.interval	todo
+config	dashboards.dashboard_performance_metrics	todo
+config	dashboards.default_home_dashboard_path	todo
+config	dashboards.default_preload	todo
+config	dashboards.min_refresh_interval	todo
+config	dashboards.panel_series_limit	todo
+config	dashboards.versions_to_keep	todo
+config	database.ca_cert_path	todo
+config	database.cache_mode	todo
+config	database.client_cert_path	todo
+config	database.client_key_path	todo
+config	database.conn_max_lifetime	todo
+config	database.delete_auto_gen_ids	todo
+config	database.ensure_default_org_and_user	todo
+config	database.force_dashboard_title_index	todo
+config	database.high_availability	todo
+config	database.host	todo
+config	database.instrument_queries	todo
+config	database.isolation_level	todo
+config	database.locking_attempt_timeout_sec	todo
+config	database.log_queries	todo
+config	database.max_idle_conn	todo
+config	database.max_open_conn	todo
+config	database.migration_locking	todo
+config	database.mysql_interpolate_params	todo
+config	database.mysql_max_allowed_packet	todo
+config	database.name	todo
+config	database.password	todo
+config	database.path	todo
+config	database.query_retries	todo
+config	database.server_cert_name	todo
+config	database.skip_migrations	todo
+config	database.ssl_mode	todo
+config	database.ssl_sni	todo
+config	database.transaction_retries	todo
+config	database.type	todo
+config	database.url	todo
+config	database.user	todo
+config	database.wal	todo
+config	dataproxy.dialTimeout	todo
+config	dataproxy.expect_continue_timeout_seconds	todo
+config	dataproxy.forward_user_agent	todo
+config	dataproxy.idle_conn_timeout_seconds	todo
+config	dataproxy.keep_alive_seconds	todo
+config	dataproxy.logging	todo
+config	dataproxy.max_conns_per_host	todo
+config	dataproxy.max_idle_connections	todo
+config	dataproxy.response_limit	todo
+config	dataproxy.row_limit	todo
+config	dataproxy.send_user_header	todo
+config	dataproxy.series_limit	todo
+config	dataproxy.timeout	todo
+config	dataproxy.tls_handshake_timeout_seconds	todo
+config	dataproxy.user_agent	todo
+config	datasources.concurrent_query_count	todo
+config	datasources.datasource_limit	todo
+config	datasources.default_allow_recording_rules_target_alerts_ui_toggle	todo
+config	datasources.default_manage_alerts_ui_toggle	todo
+config	date_formats.default_timezone	todo
+config	date_formats.full_date	todo
+config	date_formats.interval_day	todo
+config	date_formats.interval_hour	todo
+config	date_formats.interval_minute	todo
+config	date_formats.interval_month	todo
+config	date_formats.interval_second	todo
+config	date_formats.interval_year	todo
+config	date_formats.use_browser_locale	todo
+config	emails.content_types	todo
+config	emails.templates_pattern	todo
+config	emails.welcome_email_on_sign_up	todo
+config	enterprise.license_path	todo
+config	environment.local_file_system_available	todo
+config	explore.defaultTimeOffset	todo
+config	explore.enabled	todo
+config	explore.hide_logs_download	todo
+config	expressions.enabled	todo
+config	expressions.math_expression_memory_limit	todo
+config	external_image_storage.azure_blob.account_key	todo
+config	external_image_storage.azure_blob.account_name	todo
+config	external_image_storage.azure_blob.container_name	todo
+config	external_image_storage.azure_blob.sas_token_expiration_days	todo
+config	external_image_storage.gcs.bucket	todo
+config	external_image_storage.gcs.enable_signed_urls	todo
+config	external_image_storage.gcs.key_file	todo
+config	external_image_storage.gcs.path	todo
+config	external_image_storage.gcs.signed_url_expiration	todo
+config	external_image_storage.provider	todo
+config	external_image_storage.s3.access_key	todo
+config	external_image_storage.s3.bucket	todo
+config	external_image_storage.s3.bucket_url	todo
+config	external_image_storage.s3.enable_presigned_urls	todo
+config	external_image_storage.s3.endpoint	todo
+config	external_image_storage.s3.path	todo
+config	external_image_storage.s3.path_style_access	todo
+config	external_image_storage.s3.presigned_url_expiration	todo
+config	external_image_storage.s3.region	todo
+config	external_image_storage.s3.secret_key	todo
+config	external_image_storage.webdav.password	todo
+config	external_image_storage.webdav.public_url	todo
+config	external_image_storage.webdav.url	todo
+config	external_image_storage.webdav.username	todo
+config	feature_toggles.enable	todo
+config	feature_toggles.openfeature.cache_ttl	todo
+config	feature_toggles.openfeature.provider	todo
+config	feature_toggles.openfeature.url	todo
+config	folder.deleted_resource_cleanup_interval	todo
+config	folder.pending_deletion_resource_enabled	todo
+config	frontend_dev.fail_tests_on_console	todo
+config	frontend_dev.server_url	todo
+config	geomap.default_baselayer_config	todo
+config	geomap.enable_custom_baselayers	todo
+config	grafana_com.api_url	todo
+config	grafana_com.proxy_token	todo
+config	grafana_com.sso_api_token	todo
+config	grafana_com.url	todo
+config	grafana_net.url	todo
+config	grpc_server.address	todo
+config	grpc_server.cert_file	todo
+config	grpc_server.cert_key	todo
+config	grpc_server.enable_logging	todo
+config	grpc_server.keepalive_min_time	todo
+config	grpc_server.keepalive_time	todo
+config	grpc_server.keepalive_timeout	todo
+config	grpc_server.max_connection_age	todo
+config	grpc_server.max_connection_age_grace	todo
+config	grpc_server.max_connection_idle	todo
+config	grpc_server.max_recv_msg_size	todo
+config	grpc_server.max_send_msg_size	todo
+config	grpc_server.network	todo
+config	grpc_server.use_tls	todo
+config	help.enabled	todo
+config	live.allowed_origins	todo
+config	live.client_queue_max_size	todo
+config	live.ha_engine	todo
+config	live.ha_engine_address	todo
+config	live.ha_engine_password	todo
+config	live.ha_prefix	todo
+config	live.max_connections	todo
+config	live.message_size_limit	todo
+config	log.console.format	todo
+config	log.console.level	todo
+config	log.file.daily_rotate	todo
+config	log.file.format	todo
+config	log.file.level	todo
+config	log.file.log_rotate	todo
+config	log.file.max_days	todo
+config	log.file.max_lines	todo
+config	log.file.max_size_shift	todo
+config	log.filters	todo
+config	log.frontend.api_key	todo
+config	log.frontend.bot_filter_enabled	todo
+config	log.frontend.custom_endpoint	todo
+config	log.frontend.enabled	todo
+config	log.frontend.instrumentations_console_enabled	todo
+config	log.frontend.instrumentations_csp_enabled	todo
+config	log.frontend.instrumentations_performance_enabled	todo
+config	log.frontend.instrumentations_tracing_enabled	todo
+config	log.frontend.internal_logger_level	todo
+config	log.frontend.log_endpoint_burst_limit	todo
+config	log.frontend.log_endpoint_requests_per_second_limit	todo
+config	log.frontend.track_resources	todo
+config	log.level	todo
+config	log.mode	todo
+config	log.syslog.address	todo
+config	log.syslog.facility	todo
+config	log.syslog.format	todo
+config	log.syslog.level	todo
+config	log.syslog.network	todo
+config	log.syslog.tag	todo
+config	log.user_facing_default_error	todo
+config	metrics.basic_auth_password	todo
+config	metrics.basic_auth_username	todo
+config	metrics.classic_http_histogram_enabled	todo
+config	metrics.disable_total_stats	todo
+config	metrics.enabled	todo
+config	metrics.graphite.address	todo
+config	metrics.graphite.prefix	todo
+config	metrics.interval_seconds	todo
+config	metrics.total_stats_collector_interval_seconds	todo
+config	nats.advertise_address	todo
+config	nats.auth_mode	todo
+config	nats.client_listen	todo
+config	nats.client_listen_address	todo
+config	nats.client_port	todo
+config	nats.client_urls	todo
+config	nats.cluster_port	todo
+config	nats.cluster_tls_ca_path	todo
+config	nats.cluster_tls_cert_path	todo
+config	nats.cluster_tls_key_path	todo
+config	nats.credentials_file	todo
+config	nats.discovery_enabled	todo
+config	nats.discovery_interval	todo
+config	nats.discovery_ttl	todo
+config	nats.enabled	todo
+config	nats.listen_address	todo
+config	nats.mode	todo
+config	nats.notification_metadata	todo
+config	nats.notifier	todo
+config	nats.notifier_shadow	todo
+config	nats.notifier_watch_max_age	todo
+config	nats.publisher_credentials_file	todo
+config	nats.subscriber_credentials_file	todo
+config	nats.tls_ca_cert_path	todo
+config	nats.tls_cert_path	todo
+config	nats.tls_enabled	todo
+config	nats.tls_insecure_skip_verify	todo
+config	nats.tls_key_path	todo
+config	nats.tls_server_name	todo
+config	nats.token	todo
+config	nats.token_exchange_audiences	todo
+config	news.news_feed_enabled	todo
+config	panels.disable_sanitize_html	todo
+config	panels.enable_alpha	todo
+config	paths.bundled_plugins	todo
+config	paths.data	todo
+config	paths.logs	todo
+config	paths.permitted_provisioning_paths	todo
+config	paths.plugins	todo
+config	paths.provisioning	todo
+config	paths.temp_data_lifetime	todo
+config	plugin.canvas.as_external	todo
+config	plugin.grafana-image-renderer.grpc_host	todo
+config	plugin.grafana-image-renderer.grpc_port	todo
+config	plugin.grafana-image-renderer.rendering_args	todo
+config	plugin.grafana-image-renderer.rendering_chrome_bin	todo
+config	plugin.grafana-image-renderer.rendering_clustering_max_concurrency	todo
+config	plugin.grafana-image-renderer.rendering_clustering_mode	todo
+config	plugin.grafana-image-renderer.rendering_clustering_timeout	todo
+config	plugin.grafana-image-renderer.rendering_dumpio	todo
+config	plugin.grafana-image-renderer.rendering_ignore_https_errors	todo
+config	plugin.grafana-image-renderer.rendering_language	todo
+config	plugin.grafana-image-renderer.rendering_mode	todo
+config	plugin.grafana-image-renderer.rendering_timezone	todo
+config	plugin.grafana-image-renderer.rendering_timing_metrics	todo
+config	plugin.grafana-image-renderer.rendering_tracing_url	todo
+config	plugin.grafana-image-renderer.rendering_verbose_logging	todo
+config	plugin.grafana-image-renderer.rendering_viewport_device_scale_factor	todo
+config	plugin.grafana-image-renderer.rendering_viewport_max_device_scale_factor	todo
+config	plugin.grafana-image-renderer.rendering_viewport_max_height	todo
+config	plugin.grafana-image-renderer.rendering_viewport_max_width	todo
+config	plugins.allow_loading_unsigned_plugins	todo
+config	plugins.app_tls_skip_verify_insecure	todo
+config	plugins.arrow_query_data_plugins	todo
+config	plugins.disable_plugins	todo
+config	plugins.enable_alpha	todo
+config	plugins.enable_local_plugin_auth	todo
+config	plugins.forward_host_env_vars	todo
+config	plugins.local_api_url	todo
+config	plugins.log_backend_requests	todo
+config	plugins.plugin_admin_enabled	todo
+config	plugins.plugin_admin_external_manage_enabled	todo
+config	plugins.plugin_catalog_hidden_plugins	todo
+config	plugins.plugin_catalog_url	todo
+config	plugins.preinstall	todo
+config	plugins.preinstall_auto_update	todo
+config	plugins.preinstall_disabled	todo
+config	plugins.preinstall_sync	todo
+config	plugins.public_key_retrieval_disabled	todo
+config	plugins.public_key_retrieval_on_startup	todo
+config	plugins.restricted_apis_allowlist.composer	todo
+config	plugins.restricted_apis_allowlist.dashboardMutationAPI	todo
+config	plugins.restricted_apis_allowlist.extensionSidebar	todo
+config	plugins.restricted_apis_allowlist.queryCoauthoring	todo
+config	plugins.update_strategy	todo
+config	plugins_marketplace.license_directory	todo
+config	profile.enabled	todo
+config	provisioning.allow_image_rendering	todo
+config	provisioning.allow_insecure	todo
+config	provisioning.allowed_git_urls	todo
+config	provisioning.allowed_targets	todo
+config	provisioning.bootstrap_path	todo
+config	provisioning.connection_types	todo
+config	provisioning.enabled	todo
+config	provisioning.folder_counts_enabled	todo
+config	provisioning.max_file_size	todo
+config	provisioning.max_incremental_changes	todo
+config	provisioning.max_job_body_size	todo
+config	provisioning.max_repositories	todo
+config	provisioning.max_resources_per_repository	todo
+config	provisioning.min_sync_interval	todo
+config	provisioning.public_root_url	todo
+config	provisioning.repository_types	todo
+config	provisioning.resource_lister_page_size	todo
+config	provisioning.resources	todo
+config	provisioning.router_client	todo
+config	provisioning.sync_resource_timeout	todo
+config	provisioning.webhook_rate_limit_rps	todo
+config	provisioning.webhook_trusted_ip_header	todo
+config	public_dashboards.enabled	todo
+config	query.concurrent_query_limit	todo
+config	query_history.enabled	todo
+config	quota.alerting_rule_evaluation_results	todo
+config	quota.alerting_rule_group_rules	todo
+config	quota.enabled	todo
+config	quota.global_alert_rule	todo
+config	quota.global_api_key	todo
+config	quota.global_correlations	todo
+config	quota.global_dashboard	todo
+config	quota.global_file	todo
+config	quota.global_org	todo
+config	quota.global_session	todo
+config	quota.global_user	todo
+config	quota.org_alert_rule	todo
+config	quota.org_api_key	todo
+config	quota.org_dashboard	todo
+config	quota.org_data_source	todo
+config	quota.org_user	todo
+config	quota.user_org	todo
+config	rbac.global_role_seeding_enabled	todo
+config	rbac.iam_client.enabled	todo
+config	rbac.leader_election.enabled	todo
+config	rbac.leader_election.identity	todo
+config	rbac.leader_election.lease_duration	todo
+config	rbac.leader_election.retry_period	todo
+config	rbac.permission_cache	todo
+config	rbac.permission_validation_enabled	todo
+config	rbac.plugins_cleanup	todo
+config	rbac.reset_basic_roles	todo
+config	recording_rules.default_datasource_uid	todo
+config	recording_rules.enabled	todo
+config	recording_rules.max_tracked_series	todo
+config	recording_rules.max_write_batch_size	todo
+config	recording_rules.max_write_concurrency	todo
+config	recording_rules.timeout	todo
+config	remote.alertmanager.password	todo
+config	remote.alertmanager.tenant	todo
+config	remote.alertmanager.timeout	todo
+config	remote.alertmanager.url	todo
+config	remote_cache.connstr	todo
+config	remote_cache.encryption	todo
+config	remote_cache.prefix	todo
+config	remote_cache.type	todo
+config	rendering.ca_cert_file_path	todo
+config	rendering.callback_url	todo
+config	rendering.concurrent_render_request_limit	todo
+config	rendering.default_image_height	todo
+config	rendering.default_image_scale	todo
+config	rendering.default_image_width	todo
+config	rendering.render_key_lifetime	todo
+config	rendering.renderer_token	todo
+config	rendering.server_url	todo
+config	search.dashboard_loading_batch_size	todo
+config	search.full_reindex_interval	todo
+config	search.index_update_interval	todo
+config	secrets_manager.data_keys_cache_cleanup_interval	todo
+config	secrets_manager.data_keys_cache_encryption_key	todo
+config	secrets_manager.data_keys_cache_ttl	todo
+config	secrets_manager.data_keys_cache_use_redis	todo
+config	secrets_manager.data_keys_redis_prefix	todo
+config	secrets_manager.data_keys_redis_url	todo
+config	secrets_manager.encryption.secret_key.v1.secret_key	todo
+config	secrets_manager.encryption_provider	todo
+config	secrets_manager.register_api_server	todo
+config	secrets_manager.run_data_key_migration	todo
+config	secrets_manager.run_secrets_db_migrations	todo
+config	secretscan.base_url	todo
+config	secretscan.enabled	todo
+config	secretscan.interval	todo
+config	secretscan.oncall_url	todo
+config	secretscan.revoke	todo
+config	secure_socks_datasource_proxy.allow_insecure	todo
+config	secure_socks_datasource_proxy.client_cert	todo
+config	secure_socks_datasource_proxy.client_key	todo
+config	secure_socks_datasource_proxy.enabled	todo
+config	secure_socks_datasource_proxy.proxy_address	todo
+config	secure_socks_datasource_proxy.root_ca_cert	todo
+config	secure_socks_datasource_proxy.server_name	todo
+config	secure_socks_datasource_proxy.show_ui	todo
+config	security.actions_allow_post_url	todo
+config	security.admin_email	todo
+config	security.admin_password	todo
+config	security.admin_user	todo
+config	security.allow_embedding	todo
+config	security.asset_sri_checks_enabled	todo
+config	security.available_encryption_providers	todo
+config	security.brute_force_login_protection_max_attempts	todo
+config	security.content_security_policy	todo
+config	security.content_security_policy_report_only	todo
+config	security.content_security_policy_report_only_template	todo
+config	security.content_security_policy_template	todo
+config	security.cookie_samesite	todo
+config	security.cookie_secure	todo
+config	security.csrf_always_check	todo
+config	security.data_source_proxy_whitelist	todo
+config	security.disable_brute_force_login_protection	todo
+config	security.disable_gravatar	todo
+config	security.disable_initial_admin_creation	todo
+config	security.disable_ip_address_login_protection	todo
+config	security.disable_username_login_protection	todo
+config	security.enable_frontend_sandbox_for_plugins	todo
+config	security.encryption.data_keys_cache_cleanup_interval	todo
+config	security.encryption.data_keys_cache_ttl	todo
+config	security.encryption_provider	todo
+config	security.form_action_additional_hosts	todo
+config	security.gravatar_url	todo
+config	security.secret_key	todo
+config	security.smtp.host_allow_list	todo
+config	security.smtp.host_deny_list	todo
+config	security.strict_transport_security	todo
+config	security.strict_transport_security_max_age_seconds	todo
+config	security.strict_transport_security_preload	todo
+config	security.strict_transport_security_subdomains	todo
+config	security.x_content_type_options	todo
+config	security.x_xss_protection	todo
+config	server.cdn_url	todo
+config	server.cert_file	todo
+config	server.cert_key	todo
+config	server.cert_pass	todo
+config	server.certs_watch_interval	todo
+config	server.domain	todo
+config	server.enable_gzip	todo
+config	server.enforce_domain	todo
+config	server.http_addr	todo
+config	server.http_port	todo
+config	server.min_tls_version	todo
+config	server.protocol	todo
+config	server.read_timeout	todo
+config	server.root_url	todo
+config	server.router_logging	todo
+config	server.serve_from_sub_path	todo
+config	server.serve_on_socket	todo
+config	server.socket	todo
+config	server.socket_gid	todo
+config	server.socket_mode	todo
+config	server.static_root_path	todo
+config	service_accounts.token_expiration_day_limit	todo
+config	short_links.expire_time	todo
+config	smtp.cert_file	todo
+config	smtp.ehlo_identity	todo
+config	smtp.enable_tracing	todo
+config	smtp.enabled	todo
+config	smtp.from_address	todo
+config	smtp.from_name	todo
+config	smtp.host	todo
+config	smtp.key_file	todo
+config	smtp.password	todo
+config	smtp.skip_verify	todo
+config	smtp.startTLS_policy	todo
+config	smtp.user	todo
+config	snapshots.enabled	todo
+config	snapshots.external_enabled	todo
+config	snapshots.external_snapshot_name	todo
+config	snapshots.external_snapshot_token	todo
+config	snapshots.external_snapshot_url	todo
+config	snapshots.public_mode	todo
+config	sql_datasources.max_conn_lifetime_default	todo
+config	sql_datasources.max_idle_conns_default	todo
+config	sql_datasources.max_open_conns_default	todo
+config	sso_settings.configurable_providers	todo
+config	sso_settings.reload_interval	todo
+config	storage.allow_unsanitized_svg_upload	todo
+config	support_bundles.enabled	todo
+config	support_bundles.public_keys	todo
+config	support_bundles.server_admin_only	todo
+config	time_picker.quick_ranges	todo
+config	tracing.jaeger.address	todo
+config	tracing.jaeger.always_included_tag	todo
+config	tracing.jaeger.disable_shared_zipkin_spans	todo
+config	tracing.jaeger.sampler_param	todo
+config	tracing.jaeger.sampler_type	todo
+config	tracing.jaeger.sampling_server_url	todo
+config	tracing.jaeger.zipkin_propagation	todo
+config	tracing.opentelemetry.custom_attributes	todo
+config	tracing.opentelemetry.file.capture_duration	todo
+config	tracing.opentelemetry.file.max_file_size_bytes	todo
+config	tracing.opentelemetry.file.path	todo
+config	tracing.opentelemetry.filter_operational_endpoints	todo
+config	tracing.opentelemetry.jaeger.address	todo
+config	tracing.opentelemetry.jaeger.propagation	todo
+config	tracing.opentelemetry.otlp.address	todo
+config	tracing.opentelemetry.otlp.insecure	todo
+config	tracing.opentelemetry.otlp.propagation	todo
+config	tracing.opentelemetry.sampler_param	todo
+config	tracing.opentelemetry.sampler_type	todo
+config	tracing.opentelemetry.sampling_server_url	todo
+config	unified_alerting.admin_config_poll_interval	todo
+config	unified_alerting.alertmanager_config_poll_interval	todo
+config	unified_alerting.alertmanager_max_silence_size_bytes	todo
+config	unified_alerting.alertmanager_max_silences_count	todo
+config	unified_alerting.alertmanager_max_template_output_bytes	todo
+config	unified_alerting.allowed_integrations	todo
+config	unified_alerting.deleted_rule_retention	todo
+config	unified_alerting.disable_jitter	todo
+config	unified_alerting.disabled_orgs	todo
+config	unified_alerting.enabled	todo
+config	unified_alerting.evaluation_timeout	todo
+config	unified_alerting.execute_alerts	todo
+config	unified_alerting.ha_advertise_address	todo
+config	unified_alerting.ha_gossip_interval	todo
+config	unified_alerting.ha_label	todo
+config	unified_alerting.ha_listen_address	todo
+config	unified_alerting.ha_peer_timeout	todo
+config	unified_alerting.ha_peers	todo
+config	unified_alerting.ha_push_pull_interval	todo
+config	unified_alerting.ha_reconnect_timeout	todo
+config	unified_alerting.ha_redis_address	todo
+config	unified_alerting.ha_redis_cluster_mode_enabled	todo
+config	unified_alerting.ha_redis_db	todo
+config	unified_alerting.ha_redis_max_conns	todo
+config	unified_alerting.ha_redis_password	todo
+config	unified_alerting.ha_redis_peer_name	todo
+config	unified_alerting.ha_redis_prefix	todo
+config	unified_alerting.ha_redis_sentinel_master_name	todo
+config	unified_alerting.ha_redis_sentinel_mode_enabled	todo
+config	unified_alerting.ha_redis_sentinel_password	todo
+config	unified_alerting.ha_redis_sentinel_username	todo
+config	unified_alerting.ha_redis_tls_ca_path	todo
+config	unified_alerting.ha_redis_tls_cert_path	todo
+config	unified_alerting.ha_redis_tls_cipher_suites	todo
+config	unified_alerting.ha_redis_tls_enabled	todo
+config	unified_alerting.ha_redis_tls_insecure_skip_verify	todo
+config	unified_alerting.ha_redis_tls_key_path	todo
+config	unified_alerting.ha_redis_tls_min_version	todo
+config	unified_alerting.ha_redis_tls_server_name	todo
+config	unified_alerting.ha_redis_username	todo
+config	unified_alerting.ha_single_evaluation_alert_broadcast_queue_size	todo
+config	unified_alerting.ha_single_node_evaluation	todo
+config	unified_alerting.initial_retry_delay	todo
+config	unified_alerting.initialization_timeout	todo
+config	unified_alerting.limit_email_to_org_members	todo
+config	unified_alerting.max_attempts	todo
+config	unified_alerting.max_retry_delay	todo
+config	unified_alerting.max_state_save_concurrency	todo
+config	unified_alerting.min_interval	todo
+config	unified_alerting.notification_history.enabled	todo
+config	unified_alerting.notification_history.loki_basic_auth_password	todo
+config	unified_alerting.notification_history.loki_basic_auth_username	todo
+config	unified_alerting.notification_history.loki_inject_user	todo
+config	unified_alerting.notification_history.loki_remote_url	todo
+config	unified_alerting.notification_history.loki_tenant_id	todo
+config	unified_alerting.notification_log_retention	todo
+config	unified_alerting.prometheus_conversion.default_datasource_uid	todo
+config	unified_alerting.prometheus_conversion.max_request_body_bytes	todo
+config	unified_alerting.prometheus_conversion.rule_query_offset	todo
+config	unified_alerting.randomization_factor	todo
+config	unified_alerting.reserved_labels.disabled_labels	todo
+config	unified_alerting.resolved_alert_retention	todo
+config	unified_alerting.rule_version_record_limit	todo
+config	unified_alerting.screenshots.capture	todo
+config	unified_alerting.screenshots.capture_timeout	todo
+config	unified_alerting.screenshots.include_alert_history	todo
+config	unified_alerting.screenshots.max_concurrent_screenshots	todo
+config	unified_alerting.screenshots.upload_external_image_storage	todo
+config	unified_alerting.state_history.annotations.max_age	todo
+config	unified_alerting.state_history.annotations.max_annotations_to_keep	todo
+config	unified_alerting.state_history.backend	todo
+config	unified_alerting.state_history.enabled	todo
+config	unified_alerting.state_history.loki_basic_auth_password	todo
+config	unified_alerting.state_history.loki_basic_auth_username	todo
+config	unified_alerting.state_history.loki_max_query_length	todo
+config	unified_alerting.state_history.loki_max_query_size	todo
+config	unified_alerting.state_history.loki_remote_read_url	todo
+config	unified_alerting.state_history.loki_remote_url	todo
+config	unified_alerting.state_history.loki_remote_write_url	todo
+config	unified_alerting.state_history.loki_tenant_id	todo
+config	unified_alerting.state_history.primary	todo
+config	unified_alerting.state_history.prometheus_metric_name	todo
+config	unified_alerting.state_history.prometheus_target_datasource_uid	todo
+config	unified_alerting.state_history.prometheus_write_timeout	todo
+config	unified_alerting.state_history.secondaries	todo
+config	unified_alerting.state_periodic_save_batch_size	todo
+config	unified_alerting.state_periodic_save_interval	todo
+config	unified_alerting.state_periodic_save_jitter_enabled	todo
+config	unified_alerting.validate_template_external_url	todo
+config	unified_storage.blob_garbage_collection_dry_run	todo
+config	unified_storage.blob_garbage_collection_enabled	todo
+config	unified_storage.index_path	todo
+config	unified_storage.key_path_reconciliation_enabled	todo
+config	unified_storage.migration_locking	todo
+config	users.allow_org_create	todo
+config	users.allow_sign_up	todo
+config	users.auto_assign_org	todo
+config	users.auto_assign_org_id	todo
+config	users.auto_assign_org_role	todo
+config	users.default_language	todo
+config	users.default_theme	todo
+config	users.external_manage_info	todo
+config	users.external_manage_link_name	todo
+config	users.external_manage_link_url	todo
+config	users.hidden_users	todo
+config	users.home_page	todo
+config	users.last_seen_update_interval	todo
+config	users.login_default_org_id	todo
+config	users.login_hint	todo
+config	users.password_hint	todo
+config	users.user_invite_max_lifetime_duration	todo
+config	users.verification_email_max_lifetime_duration	todo
+config	users.verify_email_enabled	todo
+config	users.viewers_can_edit	todo
+contact-point	configure-alertmanager	todo
+contact-point	configure-amazon-sns	todo
+contact-point	configure-discord	todo
+contact-point	configure-email	todo
+contact-point	configure-google-chat	todo
+contact-point	configure-irm	todo
+contact-point	configure-jira	todo
+contact-point	configure-mqtt	todo
+contact-point	configure-opsgenie	todo
+contact-point	configure-pushover	todo
+contact-point	configure-slack	todo
+contact-point	configure-teams	todo
+contact-point	configure-telegram	todo
+contact-point	configure-victorops	todo
+contact-point	configure-webex	todo
+contact-point	configure-wechat	todo
+contact-point	configure-wecom	todo
+contact-point	pager-duty	todo
+contact-point	webhook-notifier	todo
+datasource	alertmanager	todo
+datasource	aws-cloudwatch	todo
+datasource	azure-monitor	todo
+datasource	dashboard	todo
+datasource	elasticsearch	todo
+datasource	google-cloud-monitoring	todo
+datasource	grafana	todo
+datasource	grafana-testdata-datasource	todo
+datasource	graphite	todo
+datasource	influxdb	todo
+datasource	jaeger	todo
+datasource	loki	todo
+datasource	mixed	todo
+datasource	mssql	todo
+datasource	mysql	todo
+datasource	opentsdb	todo
+datasource	parca	todo
+datasource	postgres	todo
+datasource	prometheus	todo
+datasource	pyroscope	todo
+datasource	tempo	todo
+datasource	testdata	todo
+datasource	zipkin	todo
+panel	alertlist	todo
+panel	annolist	todo
+panel	barchart	todo
+panel	bargauge	todo
+panel	candlestick	todo
+panel	canvas	todo
+panel	dashlist	todo
+panel	debug	todo
+panel	flamegraph	todo
+panel	gauge	todo
+panel	geomap	todo
+panel	heatmap	todo
+panel	histogram	todo
+panel	live	todo
+panel	logs	todo
+panel	logstable	todo
+panel	news	todo
+panel	nodeGraph	todo
+panel	piechart	todo
+panel	stat	todo
+panel	state-timeline	todo
+panel	status-history	todo
+panel	table	todo
+panel	text	todo
+panel	timeseries	todo
+panel	traces	todo
+panel	trend	todo
+panel	xychart	todo
+resource	AdhocVariable	todo
+resource	Annotation	todo
+resource	AnnotationQuery	todo
+resource	AuthInfo	todo
+resource	AutoGridLayout	todo
+resource	AutoGridLayoutItem	todo
+resource	Cell	todo
+resource	Check	todo
+resource	CheckType	todo
+resource	Code	todo
+resource	ConditionalRenderingData	todo
+resource	ConditionalRenderingGroup	todo
+resource	ConditionalRenderingTimeRangeSize	todo
+resource	ConditionalRenderingVariable	todo
+resource	Connection	todo
+resource	ConstantVariable	todo
+resource	Correlation	todo
+resource	CustomAPI	todo
+resource	CustomKind	todo
+resource	CustomRoutes	todo
+resource	CustomVariable	todo
+resource	DashboardCompatibilityScore	todo
+resource	DashboardPreferences	todo
+resource	DataQuery	todo
+resource	DatasourceVariable	todo
+resource	ElementReference	todo
+resource	ExternalGroupMapping	todo
+resource	Folder	todo
+resource	GlobalRole	todo
+resource	GlobalRoleBinding	todo
+resource	GridLayout	todo
+resource	GridLayoutItem	todo
+resource	GroupByVariable	todo
+resource	HistoricJob	todo
+resource	IntervalVariable	todo
+resource	Job	todo
+resource	Keeper	todo
+resource	LibraryPanel	todo
+resource	LogsDrilldown	todo
+resource	LogsDrilldownDefaultColumns	todo
+resource	LogsDrilldownDefaultLabels	todo
+resource	LogsDrilldownDefaults	todo
+resource	Markdown	todo
+resource	Meta	todo
+resource	Notebook	todo
+resource	NotebookLayout	todo
+resource	NotebookLayoutItem	todo
+resource	Panel	todo
+resource	PanelQuery	todo
+resource	PendingFolderDeletion	todo
+resource	Plugin	todo
+resource	QueryGroup	todo
+resource	QueryVariable	todo
+resource	Repository	todo
+resource	ResourcePermission	todo
+resource	Role	todo
+resource	RoleBinding	todo
+resource	RowsLayout	todo
+resource	RowsLayoutRow	todo
+resource	SecureValue	todo
+resource	ServiceAccount	todo
+resource	ShortURL	todo
+resource	Snapshot	todo
+resource	SwitchVariable	todo
+resource	TabsLayout	todo
+resource	TabsLayoutTab	todo
+resource	Team	todo
+resource	TeamBinding	todo
+resource	TeamLBACRule	todo
+resource	TextVariable	todo
+resource	Transformation	todo
+resource	User	todo
+resource	Variable	todo
+resource	VizConfig	todo
+route	${CONNECTIONS_URL}/:name/edit	todo
+route	${CONNECTIONS_URL}/new	todo
+route	${CONNECTIONS_URL}/oauth-callback	todo
+route	${CONNECT_URL}/:type	todo
+route	${NOTEBOOKS_BASE_URL}/:uid/:slug?	todo
+route	${path}/*	todo
+route	/	todo
+route	/${ROUTE_BASE_ID}/*	todo
+route	/*	todo
+route	/a/:pluginId/*	todo
+route	/adaptive-telemetry	todo
+route	/admin	todo
+route	/admin/access	todo
+route	/admin/authentication	todo
+route	/admin/authentication/:provider	todo
+route	/admin/authentication/ldap	todo
+route	/admin/extensions	todo
+route	/admin/general	todo
+route	/admin/migrate-to-cloud	todo
+route	/admin/orgs	todo
+route	/admin/orgs/edit/:id	todo
+route	/admin/plugins	todo
+route	/admin/settings	todo
+route	/admin/stats	todo
+route	/admin/upgrading	todo
+route	/admin/users	todo
+route	/admin/users/create	todo
+route	/admin/users/edit/:id/:page?	todo
+route	/alerting	todo
+route	/alerting/:dataSourceUid/namespaces/:namespaceId/groups/:groupName/edit	todo
+route	/alerting/:dataSourceUid/namespaces/:namespaceId/groups/:groupName/view	todo
+route	/alerting/:id/edit	todo
+route	/alerting/:id/modify-export	todo
+route	/alerting/:sourceName/:id/view	todo
+route	/alerting/:sourceName/:name/find	todo
+route	/alerting/admin	todo
+route	/alerting/admin/alertmanager	todo
+route	/alerting/alerts	todo
+route	/alerting/export-new-rule	todo
+route	/alerting/groups/	todo
+route	/alerting/history/	todo
+route	/alerting/home	todo
+route	/alerting/import-datasource-managed-rules	todo
+route	/alerting/import-to-gma	todo
+route	/alerting/list	todo
+route	/alerting/new/:type?	todo
+route	/alerting/notifications	todo
+route	/alerting/notifications-history	todo
+route	/alerting/notifications-history/view/:uuid	todo
+route	/alerting/notifications/global-config	todo
+route	/alerting/notifications/receivers/:name/edit	todo
+route	/alerting/notifications/receivers/new	todo
+route	/alerting/notifications/templates	todo
+route	/alerting/notifications/templates/*	todo
+route	/alerting/recently-deleted/	todo
+route	/alerting/routes	todo
+route	/alerting/routes/mute-timing	todo
+route	/alerting/routes/mute-timing/:name/edit	todo
+route	/alerting/routes/mute-timing/edit	todo
+route	/alerting/routes/mute-timing/new	todo
+route	/alerting/routes/policy/:name/edit	todo
+route	/alerting/rules/alert	todo
+route	/alerting/rules/alert/deleted	todo
+route	/alerting/rules/alert/legacy-groups	todo
+route	/alerting/rules/recording	todo
+route	/alerting/rules/recording/deleted	todo
+route	/alerting/silence/:id/edit	todo
+route	/alerting/silence/:id/view	todo
+route	/alerting/silence/new	todo
+route	/alerting/silences	todo
+route	/alerts-and-incidents	todo
+route	/apps	todo
+route	/bookmarks	todo
+route	/d-solo/:uid/:slug?	todo
+route	/d/:uid/:slug?	todo
+route	/dashboard-solo/:type/:slug	todo
+route	/dashboard/:type/:slug	todo
+route	/dashboard/assistant-preview/*	todo
+route	/dashboard/import	todo
+route	/dashboard/new	todo
+route	/dashboard/new-with-ds/:datasourceUid	todo
+route	/dashboard/recently-deleted	todo
+route	/dashboard/snapshots	todo
+route	/dashboards	todo
+route	/dashboards/embedding-test	todo
+route	/dashboards/f/:uid	todo
+route	/dashboards/f/:uid/:slug	todo
+route	/dashboards/f/:uid/:slug/alerting	todo
+route	/dashboards/f/:uid/:slug/library-panels	todo
+route	/dashboards/f/:uid/:slug/variables	todo
+route	/dashboards/f/:uid/variables	todo
+route	/dashboards/variables	todo
+route	/dashboards/variables/edit/:name	todo
+route	/dashboards/variables/new	todo
+route	/datasources/correlations	todo
+route	/drilldown	todo
+route	/explore	todo
+route	/explore/metrics/*	todo
+route	/femt	todo
+route	/frontend	todo
+route	/goto/*	todo
+route	/infrastructure	todo
+route	/invite/:code	todo
+route	/library-panels	todo
+route	/login	todo
+route	/monitoring	todo
+route	/notifications	todo
+route	/observability	todo
+route	/org	todo
+route	/org/dashboards	todo
+route	/org/new	todo
+route	/org/serviceaccounts	todo
+route	/org/serviceaccounts/:id	todo
+route	/org/serviceaccounts/create	todo
+route	/org/teams	todo
+route	/org/teams/edit/:uid/:page?	todo
+route	/org/teams/new	todo
+route	/org/users	todo
+route	/org/users/invite	todo
+route	/playlists	todo
+route	/playlists/edit/:uid	todo
+route	/playlists/new	todo
+route	/playlists/play/:uid	todo
+route	/plugins	todo
+route	/plugins/:pluginId/	todo
+route	/plugins/browse	todo
+route	/profile	todo
+route	/profile/notifications	todo
+route	/profile/password	todo
+route	/profile/select-org	todo
+route	/sandbox/benchmarks	todo
+route	/sandbox/test	todo
+route	/signup	todo
+route	/support-bundles	todo
+route	/support-bundles/create	todo
+route	/testing-and-synthetics	todo
+route	/theme-playground	todo
+route	/user/password/reset	todo
+route	/user/password/send-reset-email	todo
+route	/verify	todo
+table	alert	todo
+table	alert_configuration	todo
+table	alert_configuration_history	todo
+table	alert_definition	todo
+table	alert_definition_version	todo
+table	alert_heartbeat	todo
+table	alert_image	todo
+table	alert_instance	todo
+table	alert_notification	todo
+table	alert_notification_journal	todo
+table	alert_notification_state	todo
+table	alert_rule	todo
+table	alert_rule_state	todo
+table	alert_rule_tag	todo
+table	alert_rule_version	todo
+table	annotation	todo
+table	annotation_tag	todo
+table	anon_device	todo
+table	api_key	todo
+table	builtin_role	todo
+table	cache_data	todo
+table	cloud_migration	todo
+table	cloud_migration_resource	todo
+table	cloud_migration_run	todo
+table	cloud_migration_session	todo
+table	cloud_migration_snapshot	todo
+table	cloud_migration_snapshot_partition	todo
+table	correlation	todo
+table	dashboard	todo
+table	dashboard_acl	todo
+table	dashboard_provisioning	todo
+table	dashboard_public_config	todo
+table	dashboard_snapshot	todo
+table	dashboard_tag	todo
+table	dashboard_version	todo
+table	data_keys	todo
+table	data_source	todo
+table	embedding_collections	todo
+table	file	todo
+table	file_meta	todo
+table	folder	todo
+table	kv_leases	todo
+table	kv_store	todo
+table	library_element	todo
+table	login_attempt	todo
+table	nats_discovery_peers	todo
+table	ngalert_configuration	todo
+table	org	todo
+table	org_user	todo
+table	pending_tenant_deletions	todo
+table	permission	todo
+table	playlist	todo
+table	playlist_item	todo
+table	plugin_setting	todo
+table	preferences	todo
+table	provenance_type	todo
+table	query_history	todo
+table	query_history_details	todo
+table	query_history_star	todo
+table	quota	todo
+table	resource	todo
+table	resource_blob	todo
+table	resource_blob_upload_chunk	todo
+table	resource_events	todo
+table	resource_history	todo
+table	resource_label_set	todo
+table	resource_last_import_time	todo
+table	resource_stats_aggregates	todo
+table	resource_stats_daily	todo
+table	resource_version	todo
+table	resource_version_policy	todo
+table	role	todo
+table	search_snapshot_data	todo
+table	search_snapshot_manifest	todo
+table	secrets	todo
+table	seed_assignment	todo
+table	server_lock	todo
+table	session	todo
+table	short_url	todo
+table	signing_key	todo
+table	sso_setting	todo
+table	star	todo
+table	stat	todo
+table	stat_value	todo
+table	tag	todo
+table	team	todo
+table	team_member	todo
+table	team_role	todo
+table	temp_user	todo
+table	test_data	todo
+table	user	todo
+table	user_auth	todo
+table	user_auth_token	todo
+table	user_external_session	todo
+table	user_role	todo
+table	vector_backfill_jobs	todo
+table	vector_latest_rv	todo
+table	vector_promoted	todo
+table	vector_search_rate_buckets	todo
+toggle	adaptivelogs.enableTimeMachine	todo
+toggle	alertEnrichment	todo
+toggle	alertEnrichmentConditional	todo
+toggle	alertEnrichmentMultiStep	todo
+toggle	alertEnrichmentPreview	todo
+toggle	alertRuleRestore	todo
+toggle	alerting.dataSourceManagedRouteProxy	todo
+toggle	alerting.folderHasRulesLabel	todo
+toggle	alerting.gmaOnlyListView	todo
+toggle	alerting.hybridSearch	todo
+toggle	alerting.legacyGroupsMigration	todo
+toggle	alerting.manualAssistantInvestigation	todo
+toggle	alerting.notificationsAPIV1Beta1	todo
+toggle	alerting.optimizer	todo
+toggle	alerting.prometheusConversionRuleSequences	todo
+toggle	alerting.remoteSmtpDisabled	todo
+toggle	alerting.ruleQuality	todo
+toggle	alerting.ruleQualityBackendChecks	todo
+toggle	alerting.ruleQualityFix	todo
+toggle	alerting.ruleQualityFixAll	todo
+toggle	alerting.ruleReviews	todo
+toggle	alerting.ruleStatusSync	todo
+toggle	alerting.rulesAPIV2	todo
+toggle	alerting.stateManagerRequireWarm	todo
+toggle	alerting.syncExternalAlertmanager	todo
+toggle	alertingAIAnalyzeCentralStateHistory	todo
+toggle	alertingAIGenTemplates	todo
+toggle	alertingAlertListPanelEnhancements	todo
+toggle	alertingBacktesting	todo
+toggle	alertingDisableSendAlertsExternal	todo
+toggle	alertingEnrichmentAssistantInvestigations	todo
+toggle	alertingEnrichmentPerRule	todo
+toggle	alertingIgnorePendingForNoDataAndError	todo
+toggle	alertingImportAlertmanagerAPI	todo
+toggle	alertingJiraIntegration	todo
+toggle	alertingListViewV2	todo
+toggle	alertingListViewV2PreviewToggle	todo
+toggle	alertingMigrationWizardUI	todo
+toggle	alertingNotificationHistory	todo
+toggle	alertingPolicyRoutingSettings	todo
+toggle	alertingPrometheusRulesPrimary	todo
+toggle	alertingProvenanceLockWrites	todo
+toggle	alertingQueryOptimization	todo
+toggle	alertingRuleGroupSortByFolderFullpath	todo
+toggle	alertingRuleRecoverDeleted	todo
+toggle	alertingSaveStatePeriodic	todo
+toggle	alertingSyncDispatchTimer	todo
+toggle	alertingSyncNotifiersApiMigration	todo
+toggle	alertingTriage	todo
+toggle	alertingUIUseBackendFilters	todo
+toggle	alertingUIUseFullyCompatBackendFilters	todo
+toggle	alertingUseNewSimplifiedRoutingHashAlgorithm	todo
+toggle	alertmanagerRemotePrimary	todo
+toggle	analyticsFramework	todo
+toggle	annotationPermissionUpdate	todo
+toggle	appPlatform.sdkNatsInformers	todo
+toggle	appPlatformGrpcClientAuth	todo
+toggle	appplugins.handleProxyRequests	todo
+toggle	appplugins.loadAppManifest	todo
+toggle	appplugins.registerAPIServer	todo
+toggle	appplugins.rewriteLegacyAPIs	todo
+toggle	assistant.dashboard.artifacts	todo
+toggle	assistant.dashboardPlanBuildingScreen	todo
+toggle	assistant.dashboardPlanEditing	todo
+toggle	assistant.dashboardPlanning	todo
+toggle	assistant.frontend.tools.dashboardTemplates	todo
+toggle	assistant.fullscreenWorkspace	todo
+toggle	auditLoggingAppPlatform	todo
+toggle	auth.tokenRotationGracePeriod	todo
+toggle	authZGRPCServer	todo
+toggle	authz.legacyUserPermissions	todo
+toggle	authz.legacyUserPermissionsRemote	todo
+toggle	authz.legacyUserPermissionsSearch	todo
+toggle	authz.legacyUserPermissionsSearchShadow	todo
+toggle	authz.legacyUserPermissionsShadow	todo
+toggle	authz.listFoldersViaSearch	todo
+toggle	authz.useLegacyCheck	todo
+toggle	authz.useLegacyCheckShadow	todo
+toggle	authz.userPermissions	todo
+toggle	authzDelegationChecks	todo
+toggle	awsAssumeRolePerDatasourceExternalId	todo
+toggle	awsAsyncQueryCaching	todo
+toggle	awsDatasourcesHttpProxy	todo
+toggle	awsDatasourcesTempCredentials	todo
+toggle	azureMonitorDisableLogLimit	todo
+toggle	azureMonitorEnableUserAuth	todo
+toggle	azureMonitorLogsBuilderEditor	todo
+toggle	azureMonitorPrometheusExemplars	todo
+toggle	azureResourcePickerUpdates	todo
+toggle	cacheConfigUnifiedStorageMigration	todo
+toggle	canvasPanelNesting	todo
+toggle	canvasPanelPanZoom	todo
+toggle	cdnPluginsLoadFirst	todo
+toggle	clickHouseConfigValidation	todo
+toggle	cloudRBACRoles	todo
+toggle	cloudWatchBatchQueries	todo
+toggle	cloudWatchCrossAccountQuerying	todo
+toggle	cloudWatchNewLabelParsing	todo
+toggle	cloudWatchRoundUpEndTime	todo
+toggle	configurableSchedulerTick	todo
+toggle	connectionsFilterSidebar	todo
+toggle	crashDetection	todo
+toggle	createAlertRuleFromPanel	todo
+toggle	cujTracking	todo
+toggle	dashboard.notebookAnnotations	todo
+toggle	dashboard.notebookComments	todo
+toggle	dashboard.notebookCreatePage	todo
+toggle	dashboard.notebookFolders	todo
+toggle	dashboard.notebooks	todo
+toggle	dashboard.vectorSearch	todo
+toggle	dashboardLevelTimeMacros	todo
+toggle	dashboardLibrary	todo
+toggle	dashboardNewLayouts	todo
+toggle	dashboardTemplates	todo
+toggle	dashboardTemplatesAssistantButton	todo
+toggle	dashboardValidatorApp	todo
+toggle	dashboards.disableLiveSaveNotices	todo
+toggle	dashboards.disablePublicDashboards	todo
+toggle	datasource.useNewCRUDAPIs	todo
+toggle	datasourceConnectionsTab	todo
+toggle	datasourceLegacyIdApi	todo
+toggle	datasources.apiServerConnectToHostedGrafanaDatabases	todo
+toggle	datasources.azureMonitorBatchAPI	todo
+toggle	datasources.chunkedQueries	todo
+toggle	datasources.chunkedQueryStreaming	todo
+toggle	datasources.config.ui.useNewDatasourceCRUDAPIs	todo
+toggle	datasources.gatewayAuditPolicy	todo
+toggle	datasources.gatewayGuardrails	todo
+toggle	datasources.gatewayQueryUsage	todo
+toggle	datasources.gatewayRateLimits	todo
+toggle	datasources.jsonQueryDataFormat	todo
+toggle	datasources.loadOpenAPI	todo
+toggle	datasources.querier.newName	todo
+toggle	datasources.queryGateway	todo
+toggle	datasources.queryTypes	todo
+toggle	datasources.rejectProvisionedLBACRules	todo
+toggle	datasources.teamHttpHeadersFromAppPlatformMT	todo
+toggle	datasources.teamHttpHeadersFromAppPlatformST	todo
+toggle	datasources.teamHttpHeadersWriteGuard	todo
+toggle	datasourcesApiServerEnableHealthEndpoint	todo
+toggle	datasourcesApiServerEnableHealthEndpointRedirect	todo
+toggle	datasourcesApiServerEnableProxyEndpoint	todo
+toggle	datasourcesApiServerEnableResourceEndpoint	todo
+toggle	datasourcesApiserverEnableResourceEndpointRedirect	todo
+toggle	datasourcesRerouteLegacyCRUDAPIs	todo
+toggle	dataviz.colorByValue	todo
+toggle	dataviz.experimentalColorSchemes	todo
+toggle	dataviz.reverseColorScheme	todo
+toggle	dataviz.statRefresh	todo
+toggle	dataviz.tabularNums	todo
+toggle	deletedFolderResourceCleanup	todo
+toggle	disableNumericMetricsSortingInExpressions	todo
+toggle	disableSSEDataplane	todo
+toggle	disableScriptedDashboards	todo
+toggle	elasticsearchImprovedParsing	todo
+toggle	enableColorblindSafePanelOptions	todo
+toggle	enableExtensionsAdminPage	todo
+toggle	enableSCIM	todo
+toggle	enableScopesInMetricsExplore	todo
+toggle	excludeRedundantManagedPermissions	todo
+toggle	exploreLogsAggregatedMetrics	todo
+toggle	exploreLogsShardSplitting	todo
+toggle	externalServiceAccounts	todo
+toggle	externalSnapshotsK8SAPIPush	todo
+toggle	externalSnapshotsSupportLegacyAPI	todo
+toggle	faroDatasourceSelector	todo
+toggle	faroSessionReplay	todo
+toggle	favoriteDatasources	todo
+toggle	features.legacyOverrideLookupBypass	todo
+toggle	feedbackButton	todo
+toggle	fetchRulesInCompactMode	todo
+toggle	fetchRulesUsingPost	todo
+toggle	flameGraph.tableNg	todo
+toggle	folder.asyncCascadeDeleteThroughController	todo
+toggle	folder.pendingDeletionWrites	todo
+toggle	folderPickerCreatePermission	todo
+toggle	folders.parallelDashboardDeleteConcurrency	todo
+toggle	frontend.disableGrafanaLive	todo
+toggle	frontendService.reducedBootDataAPI	todo
+toggle	globalDashboardVariables	todo
+toggle	grafana.annotationsProxyAPIVersion	todo
+toggle	grafana.announcementBannerDismissible	todo
+toggle	grafana.assistantPageCanvas	todo
+toggle	grafana.bootdataAnalytics	todo
+toggle	grafana.browseResourcesRedirect	todo
+toggle	grafana.cmdkDashboardTags	todo
+toggle	grafana.cmdkHybridSearch	todo
+toggle	grafana.cmdkHybridSearchSkipRerank	todo
+toggle	grafana.configFromQueryDynamicName	todo
+toggle	grafana.correlationsSkipLegacy	todo
+toggle	grafana.cujTracking	todo
+toggle	grafana.customDashboardTemplates	todo
+toggle	grafana.customizableMegaMenu	todo
+toggle	grafana.dashboardAutoGridDefault	todo
+toggle	grafana.dashboardComposer	todo
+toggle	grafana.dashboardGlobalVariables	todo
+toggle	grafana.dashboardPreferences	todo
+toggle	grafana.dashboardPreviewMode	todo
+toggle	grafana.dashboardQuestions	todo
+toggle	grafana.dashboardSettingsRedesign	todo
+toggle	grafana.dashboardSidebarExplicitOpen	todo
+toggle	grafana.dashboardVariablesMigration	todo
+toggle	grafana.dashboardsAutoHeightPanels	todo
+toggle	grafana.dedicatedGrafanaComProxyAPIToken	todo
+toggle	grafana.deprecationsV14	todo
+toggle	grafana.draftDashboards	todo
+toggle	grafana.dynamicTraceToLogs	todo
+toggle	grafana.enableScopesFirstMode	todo
+toggle	grafana.exploreMetricsSidebar	todo
+toggle	grafana.extensionSidebarFloating	todo
+toggle	grafana.extensionSidebarPlacements	todo
+toggle	grafana.filterablePanels	todo
+toggle	grafana.folderPickerFolderEditAccess	todo
+toggle	grafana.folderPickerSearchFullPath	todo
+toggle	grafana.frontendLegacyAPIHandling	todo
+toggle	grafana.frontendLegacyFeatureToggleHandling	todo
+toggle	grafana.geomapProtomapsBasemap	todo
+toggle	grafana.kubernetesAnnotationsClient	todo
+toggle	grafana.logLevelInference	todo
+toggle	grafana.logsInfiniteScrollTop	todo
+toggle	grafana.megaMenuPeekAndDock	todo
+toggle	grafana.megaMenuResizable	todo
+toggle	grafana.meticulousAIMode	todo
+toggle	grafana.mtFallback	todo
+toggle	grafana.multiTenantHomepage	todo
+toggle	grafana.multiTenantNavTree	todo
+toggle	grafana.multiTenantUserPermissions	todo
+toggle	grafana.navigationAdminSubNav	todo
+toggle	grafana.navigationInfoArchRefresh	todo
+toggle	grafana.newPanelQueryErrorsUI	todo
+toggle	grafana.newTextPanel	todo
+toggle	grafana.onDemandDiagnostics	todo
+toggle	grafana.otelLogDetails	todo
+toggle	grafana.panelActionsPopover	todo
+toggle	grafana.panelEditNextFeedbackEvent	todo
+toggle	grafana.panelOptionInterpolation	todo
+toggle	grafana.panelPluginTransformations	todo
+toggle	grafana.panelQuickEdits	todo
+toggle	grafana.pluginCatalogDocs	todo
+toggle	grafana.pluginExtensionReactElementProps	todo
+toggle	grafana.pluginPathNesting	todo
+toggle	grafana.preserveDashboardLoginTabTitle	todo
+toggle	grafana.preserveLoginTabTitle	todo
+toggle	grafana.publishLegacySQLEvents	todo
+toggle	grafana.recordedQueriesDisableCreate	todo
+toggle	grafana.responsiveTimePickerTabs	todo
+toggle	grafana.restrictWatchToServiceIdentities	todo
+toggle	grafana.savedDashboardViews	todo
+toggle	grafana.savedQueriesPage	todo
+toggle	grafana.savedQueriesSearch	todo
+toggle	grafana.scenesFlickeringFix	todo
+toggle	grafana.scopesDashboardsMegaMenu	todo
+toggle	grafana.secretsReferenceValueUI	todo
+toggle	grafana.smtpSettingsPage	todo
+toggle	grafana.ssoSettingsToMTSettings	todo
+toggle	grafana.thresholdsInterpolation	todo
+toggle	grafana.useDefaultScopesEndpoint	todo
+toggle	grafana.useRouterMiddleware	todo
+toggle	grafana.viewPanelPane	todo
+toggle	grafana.visualDesignRefresh	todo
+toggle	grafanaAPIServerWithExperimentalAPIs	todo
+toggle	grafanaAssistantInProfilesDrilldown	todo
+toggle	grafanaManagedRecordingRules	todo
+toggle	graphiteBackendMode	todo
+toggle	groupAttributeSync	todo
+toggle	heatmapNegativeLogBuckets	todo
+toggle	iam.onlyStoreDatasourceActionSets	todo
+toggle	iam.useKubernetesUsersReadApi	todo
+toggle	idTokenCacheDisabled	todo
+toggle	infinityRunQueriesInParallel	todo
+toggle	influxDBConfigValidation	todo
+toggle	influxdbRunQueriesInParallel	todo
+toggle	influxqlStreamingParser	todo
+toggle	inlineLogDetailsNoScrolls	todo
+toggle	interactiveLearning	todo
+toggle	jaegerEnableGrpcEndpoint	todo
+toggle	kubernetesAuthInfoApi	todo
+toggle	kubernetesAuthInfoRedirect	todo
+toggle	kubernetesAuthZResourcePermissionsRedirect	todo
+toggle	kubernetesAuthzDatasourceResourcePermissions	todo
+toggle	kubernetesAuthzGlobalRolesApi	todo
+toggle	kubernetesAuthzResourcePermissionApis	todo
+toggle	kubernetesAuthzRoleBindingsApi	todo
+toggle	kubernetesAuthzRolesAndRoleBindingsRedirect	todo
+toggle	kubernetesAuthzRolesApi	todo
+toggle	kubernetesAuthzServiceAccountResourcePermissions	todo
+toggle	kubernetesAuthzTeamLBACRuleApi	todo
+toggle	kubernetesAuthzZanzanaSync	todo
+toggle	kubernetesCorrelations	todo
+toggle	kubernetesExternalGroupMappingsApi	todo
+toggle	kubernetesExternalGroupMappingsRedirect	todo
+toggle	kubernetesFolderCascadeDelete	todo
+toggle	kubernetesLogsDrilldown	todo
+toggle	kubernetesQueryCaching	todo
+toggle	kubernetesReporting	todo
+toggle	kubernetesServiceAccountTokensApi	todo
+toggle	kubernetesServiceAccountsApi	todo
+toggle	kubernetesSsoSettingsApi	todo
+toggle	kubernetesTeamSync	todo
+toggle	kubernetesTeamsApi	todo
+toggle	kubernetesTeamsRedirect	todo
+toggle	kubernetesUsersApi	todo
+toggle	kubernetesUsersDeterministicUID	todo
+toggle	kubernetesUsersReadApi	todo
+toggle	kubernetesUsersRedirect	todo
+toggle	kubernetesUsersRedirectNoFallback	todo
+toggle	libraryElementFolderUIDRepair	todo
+toggle	libraryElements.folderTreeViaSearch	todo
+toggle	libraryelements.kubernetesLibraryPanels	todo
+toggle	live.keepHAPrefixInCloud	todo
+toggle	live.runAPIServer	todo
+toggle	live.useAPIServerWebsocket	todo
+toggle	logQLScope	todo
+toggle	logsTablePanelNG	todo
+toggle	lokiAlignedQuerySplitting	todo
+toggle	lokiExperimentalStreaming	todo
+toggle	lokiLabelNamesQueryApi	todo
+toggle	lokiLogsDataplane	todo
+toggle	lokiQueryLimitsContext	todo
+toggle	lokiQuerySplitting	todo
+toggle	lokiRunQueriesInParallel	todo
+toggle	lokiShardSplitting	todo
+toggle	managedPluginsV2	todo
+toggle	metricsFromProfiles	todo
+toggle	mlExpressions	todo
+toggle	multiTenantTempCredentials	todo
+toggle	newClickhouseConfigPageDesign	todo
+toggle	newDashboardWithFiltersAndGroupBy	todo
+toggle	newInfluxDSConfigPageDesign	todo
+toggle	newShareReportDrawer	todo
+toggle	oauthRequireSubClaim	todo
+toggle	onlyStoreActionSets	todo
+toggle	onlyStoreServiceAccountActionSets	todo
+toggle	otelLogsFormatting	todo
+toggle	panelTitleSearch	todo
+toggle	paneledit.buttonLabels	todo
+toggle	pdfTables	todo
+toggle	perPanelNonApplicableDrilldowns	todo
+toggle	pieChartGradientColorScheme	todo
+toggle	playlistsRBAC	todo
+toggle	pluginInsights	todo
+toggle	pluginInstallAPISync	todo
+toggle	pluginProxyPreserveTrailingSlash	todo
+toggle	pluginStoreServiceLoading	todo
+toggle	plugins.disableMTPluginsFallback	todo
+toggle	plugins.initDataSourcesAsync	todo
+toggle	plugins.marketplaceLicensing	todo
+toggle	plugins.useMTPluginInstall	todo
+toggle	plugins.useMTPluginSettings	todo
+toggle	plugins.useMTPlugins	todo
+toggle	pluginsAutoUpdate	todo
+toggle	pluginsForceTls13	todo
+toggle	preferLibraryPanelTitle	todo
+toggle	preserveDashboardStateWhenNavigating	todo
+toggle	profilesHeatmap	todo
+toggle	prometheusAzureOverrideAudience	todo
+toggle	prometheusSpecialCharsInLabelValues	todo
+toggle	prometheusTypeMigration	todo
+toggle	provisioning.performance	todo
+toggle	provisioningExport	todo
+toggle	publicDashboardsEmailSharing	todo
+toggle	pyroscopeUTF8LabelNames	todo
+toggle	queryEditorNext	todo
+toggle	queryHistory.localOnly	todo
+toggle	queryHistory.recentQueriesUI	todo
+toggle	queryService	todo
+toggle	queryServiceRewrite	todo
+toggle	queryServiceWithConnections	todo
+toggle	queryWithAssistant	todo
+toggle	querycaching.enableConnectionsClient	todo
+toggle	querycaching.redirectToK8SApi	todo
+toggle	querycaching.useInQueryService	todo
+toggle	queryeditor.coauthoringUi	todo
+toggle	rawPrometheus.tableNg	todo
+toggle	recentlyViewedDashboards	todo
+toggle	refreshTokenRequired	todo
+toggle	reloadDashboardsOnParamsChange	todo
+toggle	rememberUserOrgForSso	todo
+toggle	renderAuthJWT	todo
+toggle	reportRenderBinding	todo
+toggle	reporting.anyPageReporting	todo
+toggle	reporting.legacyServiceUsesK8SClient	todo
+toggle	reporting.legacySettingServiceUsesK8SClient	todo
+toggle	reporting.pdfTablesFrontend	todo
+toggle	reporting.redirectReportSettingsToK8SApi	todo
+toggle	reporting.redirectReportsToK8SApi	todo
+toggle	reporting.removeLogoUrlField	todo
+toggle	reportingFooterSettings	todo
+toggle	reportingHeaderSettings	todo
+toggle	reportingV2Layouts	todo
+toggle	resourcePermissionsBulkUserValidation	todo
+toggle	resourcePermissionsBulkUserWrites	todo
+toggle	rolePickerDrawer	todo
+toggle	router.registerCoreAPIs	todo
+toggle	saml.gosaml2Provider	todo
+toggle	scopeApi	todo
+toggle	scopeFilters	todo
+toggle	scopeSearchAllLevels	todo
+toggle	search.elasticsearchPilot	todo
+toggle	search.perResourceFolderTree	todo
+toggle	secretsKeeperUI	todo
+toggle	secretsManagementAppPlatformAwsKeeper	todo
+toggle	secretsManagementAppPlatformUI	todo
+toggle	smoothingTransformation	todo
+toggle	snapshots.kubernetesSnapshots	todo
+toggle	splashScreen	todo
+toggle	splunk.useLegacyResultsApi	todo
+toggle	sqlExpressions	todo
+toggle	sqlExpressionsCodeMirror	todo
+toggle	sqlExpressionsColumnAutoComplete	todo
+toggle	sseExpressionErrorIsolation	todo
+toggle	sseGroupByDatasource	todo
+toggle	stateTimeline.nameAboveBars	todo
+toggle	streamingForwardTeamHeadersTempo	todo
+toggle	suggestedDashboards	todo
+toggle	suggestedDashboardsAssistantButton	todo
+toggle	table.inspectDataTableNG	todo
+toggle	table.refresh	todo
+toggle	tableSharedCrosshair	todo
+toggle	teamHttpHeadersFromAppPlatform	todo
+toggle	teamHttpHeadersTempo	todo
+toggle	teamlbac.apiNoFallback	todo
+toggle	teamlbac.usageFromAppPlatform	todo
+toggle	tempoAlerting	todo
+toggle	text.newFeatures	todo
+toggle	tracesDrilldownTimeSeeker	todo
+toggle	ttlPluginInstanceManager	todo
+toggle	unifiedNavbars	todo
+toggle	useKubernetesShortURLsAPI	todo
+toggle	useNewAPIsForDatasourceCRUD	todo
+toggle	useSessionStorageForRedirection	todo
+toggle	vizActionsAuth	todo
+toggle	zanzana	todo
+toggle	zanzanaMergeUserPermissions	todo
+toggle	zanzanaNoLegacyClient	todo
+transformer	calculateField	todo
+transformer	concat	todo
+transformer	convertFieldType	todo
+transformer	convertFrameType	todo
+transformer	ensureColumns	todo
+transformer	filter	todo
+transformer	filterByName	todo
+transformer	filterByRefId	todo
+transformer	filterByValue	todo
+transformer	formatString	todo
+transformer	formatTime	todo
+transformer	groupBy	todo
+transformer	groupToNestedTable	todo
+transformer	groupingToMatrix	todo
+transformer	histogram	todo
+transformer	ids	todo
+transformer	joinByField	todo
+transformer	joinDataFrames	todo
+transformer	joinShared	todo
+transformer	labelsToFields	todo
+transformer	limit	todo
+transformer	merge	todo
+transformer	noop	todo
+transformer	order	todo
+transformer	organize	todo
+transformer	reduce	todo
+transformer	rename	todo
+transformer	renameByRegex	todo
+transformer	seriesToRows	todo
+transformer	sortBy	todo
+transformer	transpose	todo
+transformer	utils	todo
