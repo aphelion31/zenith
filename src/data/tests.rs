@@ -338,6 +338,29 @@ async fn loki_log_lines_with_a_custom_header(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn loki_answers_in_dataplane_form_when_asked(pool: PgPool) {
+    let (url, _) = stub(
+        json!({ "status": "success", "data": { "resultType": "streams", "result": [
+        { "stream": { "level": "warn" }, "values": [["1700000001000000000", "hello"]] }
+    ] } }),
+    )
+    .await;
+    let uid = create(
+        &pool,
+        json!({ "name": "L", "type": "loki", "url": url,
+                "jsonData": { "logsDataplane": true } }),
+    )
+    .await;
+    let asked = json!([{ "refId": "A", "datasource": { "uid": uid }, "expr": "{app=\"web\"}", "maxLines": 5 }]);
+    let (status, out) = query(&pool, asked).await;
+    assert_eq!(status, 200, "{out}");
+    let found = values(&out, "A");
+    assert_eq!(found[1][0], "hello", "{out}");
+    assert_eq!(found[2][0], "warn", "{out}");
+    assert_eq!(found[4][0], json!({ "level": "warn" }), "{out}");
+}
+
+#[sqlx::test]
 async fn upstream_failures_are_reported_without_following_redirects(pool: PgPool) {
     let app = Router::new()
         .route(
