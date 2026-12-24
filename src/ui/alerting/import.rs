@@ -1,4 +1,4 @@
-//! Turns a pasted Prometheus rule file into rules of a folder.
+//! Turns Prometheus rules, pasted or read from a data source, into rules of Zenith.
 
 use std::collections::HashMap;
 
@@ -114,14 +114,18 @@ pub(super) async fn import(
         header("x-grafana-alerting-alert-rules-paused", "true");
         header("x-grafana-alerting-recording-rules-paused", "true");
     }
-    let done = convert::import_namespace(
-        me.clone(),
-        State(pool.clone()),
-        Path(field("folder").to_owned()),
-        headers,
-        Bytes::from(field("file").to_owned()),
-    )
-    .await;
+    let done = if field("from") == "source" {
+        convert::import_from_source(me.clone(), State(pool.clone()), headers).await
+    } else {
+        convert::import_namespace(
+            me.clone(),
+            State(pool.clone()),
+            Path(field("folder").to_owned()),
+            headers,
+            Bytes::from(field("file").to_owned()),
+        )
+        .await
+    };
     match done {
         Ok(_) => Redirect::to(&base.url("/alerting")).into_response(),
         Err(error) => render(base, pool, Ok(me), &form, paused, Some(error)).await,
