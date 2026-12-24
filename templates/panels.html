@@ -6,13 +6,22 @@
     {% for b in bars %}
     <li{% if look.background && !b.item.level.is_empty() %} class="tint {{ b.item.level }}"{% endif %}>
       <p class="reading"><span class="{% if look.hide_name %}sr-only{% else %}{{ look.title_size }}{% endif %}">{{ b.item.name }}</span> <strong class="{% if look.hide_value %}sr-only{% else %}{{ look.value_size }}{% if !look.plain %} {{ b.item.level }}{% endif %}{% endif %}">{{ b.item.text }}</strong>{% if !b.item.words.is_empty() %} <span class="muted">{{ b.item.words }}</span>{% endif %}{% for l in b.item.links %} <a class="link" href="{{ l.url }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ l.title }}</a>{% endfor %}</p>
-      <svg class="meter" aria-hidden="true" focusable="false">
+      {% if kind == "gauge" %}
+      <svg class="arc" viewBox="-1.3 -1.3 2.6 1.5" aria-hidden="true" focusable="false">
+        <path class="track" d="M-1 0 A1 1 0 0 1 1 0" />
+        {% if !b.arc.is_empty() %}<path class="fill {{ b.item.level }}" d="{{ b.arc }}" />{% endif %}
+        {% for (d, level) in b.arc_bands %}{% if !d.is_empty() %}<path class="band {{ level }}" d="{{ d }}" />{% endif %}{% endfor %}
+      </svg>
+      {% else %}
+      <svg class="meter"{% if let Some(h) = look.meter_height %} height="{{ h }}"{% endif %}{% if let Some(w) = look.meter_width %}{% if look.stacked == Some(false) %} width="{{ w }}"{% endif %}{% endif %} aria-hidden="true" focusable="false">
+        {% if look.gradient %}<defs><linearGradient id="{{ id }}-g{{ loop.index0 }}" gradientUnits="userSpaceOnUse" x1="0" y1="{% if look.stacked == Some(false) %}100%{% else %}0{% endif %}" x2="{% if look.stacked == Some(false) %}0{% else %}100%{% endif %}" y2="0">{% for (offset, level, opacity) in b.stops %}<stop class="{{ level }}" offset="{{ offset }}" stop-color="currentColor" stop-opacity="{{ opacity }}" />{% endfor %}</linearGradient></defs>{% endif %}
         {% if look.segments %}<defs><pattern id="{{ id }}-cells" width="6" height="6" patternUnits="userSpaceOnUse"><path class="cut" d="M5 0V6M0 5H6" /></pattern></defs>{% endif %}
         {% if look.unfilled %}<rect class="track" x="0" y="0" width="100%" height="100%" />{% endif %}
-        {% if kind == "bargauge" && look.stacked == Some(false) %}<rect class="fill {{ b.item.level }}" x="0" y="{{ b.rise }}" width="100%" height="{{ b.fill }}" />{% else %}<rect class="fill {{ b.item.level }}" x="0" y="0" width="{{ b.fill }}" height="100%" />{% endif %}
+        {% if look.stacked == Some(false) %}<rect {% if look.gradient %}fill="url(#{{ id }}-g{{ loop.index0 }})"{% else %}class="fill {{ b.item.level }}"{% endif %} x="0" y="{{ b.rise }}" width="100%" height="{{ b.fill }}" />{% else %}<rect {% if look.gradient %}fill="url(#{{ id }}-g{{ loop.index0 }})"{% else %}class="fill {{ b.item.level }}"{% endif %} x="0" y="0" width="{{ b.fill }}" height="100%" />{% endif %}
         {% if look.segments %}<rect x="0" y="0" width="100%" height="100%" fill="url(#{{ id }}-cells)" />{% endif %}
-        {% if kind == "gauge" %}{% for (x, w, level) in b.bands %}<rect class="band {{ level }}" x="{{ x }}" y="80%" width="{{ w }}" height="20%" />{% endfor %}{% endif %}
       </svg>
+      {% endif %}
+      {% if let Some((line, filled)) = b.item.spark %}<svg class="spark {{ b.item.level }}" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Trend of {{ b.item.name }} over the period"><path class="area" fill-opacity="0.15" d="{{ filled }}" /><path class="line" vector-effect="non-scaling-stroke" d="{{ line }}" /></svg>{% endif %}
       {% if !b.limits.is_empty() %}<p class="muted limits">Thresholds at {% for l in b.limits %}{% if !loop.first %}, {% endif %}{{ l }}{% endfor %}</p>{% endif %}
     </li>
     {% endfor %}
@@ -22,7 +31,7 @@
   {% elif kind == "piechart" %}
   {% if slices.is_empty() %}<p class="nodata">No data for this period</p>{% else %}
   <div class="pie{% if !legend.right %} below{% endif %}">
-    <svg viewBox="-1 -1 2 2" aria-hidden="true" focusable="false">{% for s in slices %}<path class="s{{ s.style }}{% if !s.tone.is_empty() %} {{ s.tone }}{% endif %}" d="{{ s.path }}" />{% endfor %}{% for s in slices %}{% if !s.label.2.is_empty() %}<text x="{{ s.label.0 }}" y="{{ s.label.1 }}">{{ s.label.2 }}</text>{% endif %}{% endfor %}</svg>
+    <svg viewBox="-1 -1 2 2" aria-hidden="true" focusable="false">{% for s in slices %}<path class="s{{ s.style }}{% if !s.tone.is_empty() %} {{ s.tone }}{% endif %}" d="{{ s.path }}">{% if tips %}<title>{{ s.name }}: {{ s.text }} ({{ s.share }})</title>{% endif %}</path>{% endfor %}{% for s in slices %}{% if !s.label.2.is_empty() %}<text x="{{ s.label.0 }}" y="{{ s.label.1 }}">{{ s.label.2 }}</text>{% endif %}{% endfor %}</svg>
     {% if legend.table && !legend.hidden %}
     <table class="table legend-table">
       <thead><tr><th scope="col">Series</th>{% if legend.value %}<th scope="col">Value</th>{% endif %}{% if legend.percent %}<th scope="col">Share</th>{% endif %}</tr></thead>
@@ -40,13 +49,14 @@
   {% if bins.is_empty() %}<p class="nodata">No data for this period</p>{% else %}
   <svg class="histogram" role="img" aria-labelledby="{{ id }}-h {{ id }}-d">
     <desc id="{{ id }}-d">How many readings fall in each step. The data table lists them.</desc>
-    {% for b in bins %}<rect class="bar s0" x="{{ b.x }}" y="{{ b.y }}" width="{{ b.width }}" height="{{ b.height }}" />{% endfor %}
+    {% for b in bins %}{% if split.is_empty() %}<rect class="bar s0" x="{{ b.x }}" y="{{ b.y }}" width="{{ b.width }}" height="{{ b.height }}"{% if let Some(f) = fill %} fill-opacity="{{ f }}" stroke="currentColor"{% endif %} />{% endif %}{% for p in b.parts %}<rect class="bar s{{ p.style }}" x="{{ p.x }}" y="{{ p.y }}" width="{{ p.width }}" height="{{ p.height }}"{% if let Some(f) = fill %} fill-opacity="{{ f }}" stroke="currentColor"{% endif %}><title>{{ p.count }} readings from {{ b.from }}</title></rect>{% endfor %}{% endfor %}
   </svg>
+  {% if !split.is_empty() %}<ul class="legend">{% for name in split %}<li><svg class="key bar s{{ loop.index0 % 4 }}" width="10" height="10" aria-hidden="true" focusable="false"><rect width="10" height="10" /></svg>{{ name }}</li>{% endfor %}</ul>{% endif %}
   <p class="ends muted">{% for b in bins %}{% if loop.first %}<span>{{ b.from }}</span>{% endif %}{% endfor %}{% for b in bins %}{% if loop.last %}<span>{{ b.to }}</span>{% endif %}{% endfor %}</p>
   <details><summary>Data table</summary>
     <div class="scroll" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
-      <table class="table"><thead><tr><th scope="col">From</th><th scope="col">Up to</th><th scope="col">Readings</th></tr></thead>
-        <tbody>{% for b in bins %}<tr><td>{{ b.from }}</td><td>{{ b.to }}</td><td>{{ b.count }}</td></tr>{% endfor %}</tbody>
+      <table class="table"><thead><tr><th scope="col">From</th><th scope="col">Up to</th>{% if split.is_empty() %}<th scope="col">Readings</th>{% endif %}{% for name in split %}<th scope="col">{{ name }}</th>{% endfor %}</tr></thead>
+        <tbody>{% for b in bins %}<tr><td>{{ b.from }}</td><td>{{ b.to }}</td>{% if split.is_empty() %}<td>{{ b.count }}</td>{% endif %}{% for p in b.parts %}<td>{{ p.count }}</td>{% endfor %}</tr>{% endfor %}</tbody>
       </table>
     </div>
   </details>
