@@ -240,6 +240,9 @@ fn metric_query(query: &Value, range: Range) -> Result<Value, String> {
     Ok(out)
 }
 
+/// Label, times and values of one series while its pages arrive.
+type Partial = (String, Vec<Option<i64>>, Vec<Option<f64>>);
+
 pub async fn cloudwatch(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
     let region = query["region"].as_str().unwrap_or_default();
     if query["queryMode"] == "Logs" {
@@ -253,7 +256,7 @@ pub async fn cloudwatch(source: &DataSource, secrets: &Secrets, query: &Value, r
         "MetricDataQueries": [metric_query(query, range)?],
     });
     // Long answers come in pages, each with the next part of the same series.
-    let mut found: Vec<(String, Vec<Option<i64>>, Vec<Option<f64>>)> = Vec::new();
+    let mut found: Vec<Partial> = Vec::new();
     for _ in 0..10 {
         let data = aws(source, secrets, region, ("monitoring", &target, "1.0"), &body).await?;
         for result in data["MetricDataResults"].as_array().into_iter().flatten() {
