@@ -103,6 +103,7 @@ async fn main() -> anyhow::Result<()> {
         pool: pool.clone(),
         secret: secret.clone(),
     });
+    let router = platform::secure(router, platform::security_headers(&settings));
     for kind in [
         provision::Kind::DataSources,
         provision::Kind::Dashboards,

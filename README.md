@@ -52,6 +52,7 @@ Live updates: open a WebSocket at `/api/live/ws` and send `{"subscribe": "dashbo
 | `ZENITH_SERVER_ROUTER_LOGGING` | `false` stops the log line per request |
 | `ZENITH_METRICS_BIND` | Internal address that serves `/metrics` without sign-in, never publish it |
 | `ZENITH_METRICS_ENABLED` | `false` switches metrics off |
+| `ZENITH_SECURITY_*` | Response headers: `ALLOW_EMBEDDING` (default true, keep it for Orbit), `X_CONTENT_TYPE_OPTIONS`, `X_XSS_PROTECTION`, `STRICT_TRANSPORT_SECURITY[_MAX_AGE_SECONDS, _PRELOAD, _SUBDOMAINS]`, `CONTENT_SECURITY_POLICY[_REPORT_ONLY]` with `..._TEMPLATE` |
 | `ZENITH_TRACING_OPENTELEMETRY_OTLP_ADDRESS` | OTLP over HTTP collector, such as `http://collector:4318` |
 
 On the public port `/metrics` needs a superadmin.

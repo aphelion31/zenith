@@ -1,6 +1,8 @@
 //! Running the server: settings from the environment, health, and the command line.
 
 use anyhow::{Context as _, bail};
+use axum::http::{HeaderName, HeaderValue, header};
+use axum::response::Response;
 use axum::{Json, Router, extract::State, http::StatusCode, routing::get};
 use serde_json::{Map, Value, json};
 use sqlx::PgPool;
@@ -10,6 +12,64 @@ use crate::{AppState, access, error::Error, orgs, session::Session};
 pub const USAGE: &str = "usage: zenith [serve | migrate | create-org <name> | set-role <email> <Viewer|Editor|Admin> [org-id] | rotate-key]";
 
 type Check = fn(&str) -> bool;
+
+/// A content security policy that can be sent as it is. Placeholders are not filled in.
+fn policy(value: &str) -> bool {
+    !value.contains('$') && HeaderValue::from_str(value).is_ok()
+}
+
+const DEFAULT_POLICY: &str = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; \
+     object-src 'none'; base-uri 'self'";
+
+/// The headers that the security settings add to every response. Zenith is embedded by Orbit, so
+/// embedding is only forbidden on request.
+pub fn security_headers(settings: &Settings) -> Vec<(HeaderName, HeaderValue)> {
+    let on = |key: &str, default: bool| value(settings, key).map_or(default, |v| v == "true");
+    let mut found = Vec::new();
+    let mut add = |name: HeaderName, value: &str| {
+        if let Ok(value) = HeaderValue::from_str(value) {
+            found.push((name, value));
+        }
+    };
+    if on("security.x_content_type_options", true) {
+        add(header::X_CONTENT_TYPE_OPTIONS, "nosniff");
+    }
+    if on("security.x_xss_protection", false) {
+        add(header::X_XSS_PROTECTION, "1; mode=block");
+    }
+    if !on("security.allow_embedding", true) {
+        add(header::X_FRAME_OPTIONS, "deny");
+        add(header::CONTENT_SECURITY_POLICY, "frame-ancestors 'none'");
+    }
+    if on("security.strict_transport_security", false) {
+        let age = value(settings, "security.strict_transport_security_max_age_seconds").unwrap_or("86400");
+        let mut text = format!("max-age={age}");
+        if on("security.strict_transport_security_preload", false) {
+            text += "; preload";
+        }
+        if on("security.strict_transport_security_subdomains", false) {
+            text += "; includeSubDomains";
+        }
+        add(header::STRICT_TRANSPORT_SECURITY, &text);
+    }
+    for (switch, template, name) in [
+        (
+            "security.content_security_policy",
+            "security.content_security_policy_template",
+            header::CONTENT_SECURITY_POLICY,
+        ),
+        (
+            "security.content_security_policy_report_only",
+            "security.content_security_policy_report_only_template",
+            header::CONTENT_SECURITY_POLICY_REPORT_ONLY,
+        ),
+    ] {
+        if on(switch, false) {
+            add(name, value(settings, template).unwrap_or(DEFAULT_POLICY));
+        }
+    }
+    found
+}
 
 fn flag(value: &str) -> bool {
     matches!(value, "true" | "false")
@@ -25,6 +85,17 @@ fn limit(value: &str) -> bool {
 
 /// Every optional setting. `section.key` is read from `ZENITH_SECTION_KEY`.
 const SETTINGS: &[(&str, Check)] = &[
+    ("security.allow_embedding", flag),
+    ("security.content_security_policy", flag),
+    ("security.content_security_policy_template", policy),
+    ("security.content_security_policy_report_only", flag),
+    ("security.content_security_policy_report_only_template", policy),
+    ("security.strict_transport_security", flag),
+    ("security.strict_transport_security_max_age_seconds", positive),
+    ("security.strict_transport_security_preload", flag),
+    ("security.strict_transport_security_subdomains", flag),
+    ("security.x_content_type_options", flag),
+    ("security.x_xss_protection", flag),
     ("live.max_connections", positive),
     ("live.message_size_limit", positive),
     ("log.console.format", |v| matches!(v, "text" | "console" | "json")),
@@ -166,10 +237,66 @@ async fn settings(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>
     Ok(Json(sections.into()))
 }
 
+/// Adds the security headers, next to what a handler already set: a browser applies every policy.
+pub fn secure(router: Router, headers: Vec<(HeaderName, HeaderValue)>) -> Router {
+    router.layer(axum::middleware::map_response(move |mut response: Response| {
+        for (name, value) in &headers {
+            let repeatable = *name == header::CONTENT_SECURITY_POLICY;
+            if repeatable || !response.headers().contains_key(name) {
+                response.headers_mut().append(name, value.clone());
+            }
+        }
+        std::future::ready(response)
+    }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::access::testing::*;
+    use tower::ServiceExt as _;
+
+    #[tokio::test]
+    async fn security_settings_become_response_headers() {
+        let names = |pairs: &[(&str, &str)]| {
+            let router = Router::new().route("/", get(|| async { "ok" }));
+            let router = secure(router, security_headers(&from(pairs).unwrap()));
+            async move {
+                let request = axum::http::Request::get("/").body(axum::body::Body::empty()).unwrap();
+                router.oneshot(request).await.unwrap().headers().clone()
+            }
+        };
+        let plain = names(&[]).await;
+        assert_eq!(plain["x-content-type-options"], "nosniff");
+        for absent in [
+            "x-frame-options",
+            "strict-transport-security",
+            "content-security-policy",
+        ] {
+            assert!(!plain.contains_key(absent), "{absent}");
+        }
+        let strict = names(&[
+            ("ZENITH_SECURITY_ALLOW_EMBEDDING", "false"),
+            ("ZENITH_SECURITY_X_CONTENT_TYPE_OPTIONS", "false"),
+            ("ZENITH_SECURITY_X_XSS_PROTECTION", "true"),
+            ("ZENITH_SECURITY_STRICT_TRANSPORT_SECURITY", "true"),
+            ("ZENITH_SECURITY_STRICT_TRANSPORT_SECURITY_PRELOAD", "true"),
+            ("ZENITH_SECURITY_CONTENT_SECURITY_POLICY", "true"),
+            ("ZENITH_SECURITY_CONTENT_SECURITY_POLICY_REPORT_ONLY", "true"),
+            (
+                "ZENITH_SECURITY_CONTENT_SECURITY_POLICY_REPORT_ONLY_TEMPLATE",
+                "default-src 'none'",
+            ),
+        ])
+        .await;
+        assert!(!strict.contains_key("x-content-type-options"));
+        assert_eq!(strict["x-frame-options"], "deny");
+        assert_eq!(strict["x-xss-protection"], "1; mode=block");
+        assert_eq!(strict["strict-transport-security"], "max-age=86400; preload");
+        assert_eq!(strict["content-security-policy-report-only"], "default-src 'none'");
+        assert_eq!(strict.get_all("content-security-policy").iter().count(), 2);
+        assert!(from(&[("ZENITH_SECURITY_CONTENT_SECURITY_POLICY_TEMPLATE", "a $NONCE")]).is_err());
+    }
 
     fn from(pairs: &[(&str, &str)]) -> anyhow::Result<Settings> {
         read(|name| pairs.iter().find(|p| p.0 == name).map(|p| p.1.to_owned()))
