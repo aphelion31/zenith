@@ -9,9 +9,10 @@ use std::{
 };
 
 use askama::Template;
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde_json::Value;
 
-use super::table::Page;
+use super::table::{Page, link_to};
 use super::{
     chart::{Chart, Kind, Series, clock, number, sparkline},
     options::{Jump, Level, Look, Options, Stack, field_name},
@@ -743,6 +744,11 @@ pub(super) struct Line {
     pub(super) level: &'static str,
     pub(super) text: String,
     pub(super) labels: String,
+    /// Milliseconds, for the address of the line.
+    ms: i64,
+    pairs: Vec<(String, String)>,
+    /// (label, value, address that shows only lines with it)
+    filters: Vec<(String, String, String)>,
 }
 
 /// The word for how bad a line says it is, with its level.
@@ -772,6 +778,7 @@ pub(super) fn lines(frames: &[(String, Frame)]) -> Vec<Line> {
         let (Some(times), Some((text, labels))) = (times, text) else {
             continue;
         };
+        let pairs: Vec<(String, String)> = labels.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
         let labels: Vec<String> = labels.iter().map(|(k, v)| format!("{k}={v}")).collect();
         for (t, line) in times.iter().zip(text) {
             let (Some(t), Some(line)) = (t, line) else { continue };
@@ -784,6 +791,9 @@ pub(super) fn lines(frames: &[(String, Frame)]) -> Vec<Line> {
                 level: level.class(),
                 text: line.clone(),
                 labels: labels.join(", "),
+                ms: *t,
+                pairs: pairs.clone(),
+                filters: Vec::new(),
             });
         }
     }
@@ -1060,6 +1070,42 @@ struct Logs {
     time: bool,
     wrap: bool,
     labels: bool,
+    details: bool,
+    /// (label=value, address without it) of the chosen label filter.
+    chosen: Option<(String, String)>,
+    /// Labels every shown line has, written once.
+    common: Vec<(String, String)>,
+    /// The shown lines as a file, when the panel allows it.
+    download: Option<String>,
+}
+
+/// The labels all lines share.
+fn shared_labels(lines: &[Line]) -> Vec<(String, String)> {
+    let mut common = lines.first().map(|l| l.pairs.clone()).unwrap_or_default();
+    for line in lines {
+        common.retain(|pair| line.pairs.contains(pair));
+    }
+    common
+}
+
+/// The lines as tab separated text in a `data:` address, so nothing has to be fetched again.
+fn download(lines: &[Line]) -> String {
+    let mut text = String::from("time\tseverity\tline\tlabels\n");
+    let flat = |s: &str| s.replace(['\t', '\n', '\r'], " ");
+    for line in lines {
+        let _ = writeln!(
+            text,
+            "{}\t{}\t{}\t{}",
+            line.at,
+            line.severity,
+            flat(&line.text),
+            flat(&line.labels)
+        );
+    }
+    format!(
+        "data:text/tab-separated-values;charset=utf-8;base64,{}",
+        STANDARD.encode(text)
+    )
 }
 
 /// A line without what differs between repeats of it.
@@ -1082,7 +1128,17 @@ fn logs(panel: &Panel) -> Logs {
         .map(|p| p.1.clone())
         .unwrap_or_default();
     let hidden = panel.page.query.iter().filter(|p| p.0 != name).cloned().collect();
+    let label_key = format!("label-{}", panel.id);
+    let label = panel
+        .page
+        .query
+        .iter()
+        .find(|p| p.0 == label_key)
+        .and_then(|p| p.1.split_once('='));
     let mut found = lines(panel.frames);
+    if let Some((key, value)) = label {
+        found.retain(|l| l.pairs.iter().any(|p| p.0 == key && p.1 == value));
+    }
     let wanted = find.to_lowercase();
     found.retain(|l| l.text.to_lowercase().contains(&wanted) || l.labels.to_lowercase().contains(&wanted));
     if options["sortOrder"] == "Ascending" {
@@ -1095,6 +1151,31 @@ fn logs(panel: &Panel) -> Logs {
             kept.times += usize::from(same);
             same
         });
+    }
+    let download = (options["allowDownload"] == true || options["showControls"] == true).then(|| download(&found));
+    let details = options["enableLogDetails"] != false;
+    let common = match options["showCommonLabels"] == true {
+        true => shared_labels(&found),
+        false => Vec::new(),
+    };
+    for line in &mut found {
+        line.pairs.retain(|p| !common.contains(p));
+        line.labels = line
+            .pairs
+            .iter()
+            .map(|(k, v)| format!("{k}={v}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        if details {
+            line.filters = line
+                .pairs
+                .iter()
+                .map(|(k, v)| {
+                    let address = link_to(panel.page, &label_key, Some(&format!("{k}={v}")));
+                    (k.clone(), v.clone(), address)
+                })
+                .collect();
+        }
     }
     if options["prettifyLogMessage"] == true {
         for line in &mut found {
@@ -1113,6 +1194,10 @@ fn logs(panel: &Panel) -> Logs {
         time: options["showTime"] != false,
         wrap: options["wrapLogMessage"] != false,
         labels: options["showLabels"] != false,
+        details,
+        chosen: label.map(|(k, v)| (format!("{k}={v}"), link_to(panel.page, &label_key, None))),
+        common,
+        download,
     }
 }
 
@@ -1408,6 +1493,49 @@ mod tests {
         assert!(
             turned.contains("rotate(-45)") && turned.contains("width=\"15.00%\""),
             "{turned}"
+        );
+    }
+
+    #[test]
+    fn log_lines_have_details_label_filters_common_labels_and_a_file() {
+        let line = |app: &str, text: &str| {
+            let mut field = Field::new("line", Values::Text(vec![Some(text.into())]));
+            field.labels.insert("app".into(), app.into());
+            field.labels.insert("env".into(), "prod".into());
+            let time = Field::new("time", Values::Time(vec![Some(1000)]));
+            ("A".to_owned(), Frame::new("", vec![time, field]))
+        };
+        let frames = [line("api", "one"), line("db", "two")];
+        let json = json!({ "type": "logs", "options": { "showCommonLabels": true, "allowDownload": true } });
+        let html = render(json.clone(), &[], &frames);
+        for part in [
+            "Common labels",
+            "env=prod",
+            "label-p=app%3Dapi",
+            "data:text/tab-separated",
+            "id=\"p-l1000\"",
+        ] {
+            assert!(html.contains(part), "missing {part} in {html}");
+        }
+        assert!(!html.contains("label-p=env"), "{html}");
+        let page = Page {
+            query: vec![("label-p".into(), "app=db".into())],
+            root: None,
+        };
+        let panel = Panel {
+            page: &page,
+            id: "p",
+            title: "t",
+            unit: "",
+            json: &json,
+            series: &[],
+            frames: &frames,
+            range: (0, 2000),
+        };
+        let html = draw(&panel).unwrap();
+        assert!(
+            html.contains(">two<") && !html.contains(">one<") && html.contains("Show all labels"),
+            "{html}"
         );
     }
 
