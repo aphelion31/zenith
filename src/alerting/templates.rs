@@ -37,14 +37,17 @@ pub fn render_with(library: &[(String, String)], text: &str, data: &Value) -> Re
         defines.entry(name.clone()).or_insert(nodes);
     }
     let nodes = parse(text, &mut defines)?;
+    // Templates go through labels in alphabetical order.
+    let mut data = data.clone();
+    data.sort_all_objects();
     let mut run = Run {
         defines: &defines,
         out: String::new(),
         steps: 0,
-        root: data,
+        root: &data,
         vars: Vec::new(),
     };
-    run.block(&nodes, data, 0)?;
+    run.block(&nodes, &data, 0)?;
     Ok(run.out)
 }
 
