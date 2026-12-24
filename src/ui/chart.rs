@@ -1238,6 +1238,16 @@ mod tests {
     }
 
     #[test]
+    fn legend_values_use_tabular_numerals() {
+        let css = include_str!("../../static/app.css");
+        // The list legend, and the table legend which sits in a `.scroll` box.
+        for selector in ["\n.legend {", "\n.scroll table {"] {
+            let rule = css.split(selector).nth(1).and_then(|rest| rest.split('}').next());
+            assert!(rule.is_some_and(|r| r.contains("tabular-nums")), "{selector}");
+        }
+    }
+
+    #[test]
     fn a_column_tells_its_values_on_hover_unless_turned_off() {
         let html = styled(Kind::Line, json!({}), json!({}));
         assert_eq!(html.matches("class=\"hover\"").count(), 4);

@@ -181,7 +181,7 @@ main p { max-width: 40rem; margin: 0 0 0.75rem; }
 .s2 { color: var(--series-3); }
 .s3 { color: var(--series-4); }
 .mark, .bar { fill: currentColor; }
-.legend { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin: 0 0 0.5rem; padding: 0; list-style: none; font-size: 0.875rem; }
+.legend { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin: 0 0 0.5rem; padding: 0; list-style: none; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
 .legend li { display: flex; align-items: center; gap: 0.5rem; }
 .zchart summary { cursor: pointer; font-size: 0.875rem; padding: 0.25rem 0; }
 .scroll { max-height: 20rem; overflow: auto; }
