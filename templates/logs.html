@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Logs | Zenith{% endblock %}
+{% block content %}
+<p><a class="link" href="{{ shell.base.url("/explore") }}">Back to Explore</a></p>
+<div class="heading"><h1>Logs</h1><a class="link" href="{{ shell.base.url("/explore/logs/settings") }}">Settings</a></div>
+{% if sources.is_empty() %}
+<div class="nodata"><p>No Loki source to ask. Add one under Sources.</p></div>
+{% else %}
+<form class="filter" method="get" role="search">
+  <label for="source">Source</label>
+  <select class="select" id="source" name="source">
+    {% for s in sources %}<option value="{{ s.uid }}"{% if s.uid == wanted.source %} selected{% endif %}>{{ s.name }}</option>{% endfor %}
+  </select>
+  <label for="label">Label</label>
+  <select class="select" id="label" name="label">
+    {% for l in labels %}<option value="{{ l }}"{% if *l == wanted.label %} selected{% endif %}>{{ l }}</option>{% endfor %}
+  </select>
+  <input type="hidden" name="from" value="{{ wanted.from }}">
+  <input type="hidden" name="to" value="{{ wanted.to }}">
+  {% if !wanted.value.is_empty() %}<input type="hidden" name="value" value="{{ wanted.value }}">
+  <label for="filter">Another label</label>
+  <input class="input mono" id="filter" name="filter" value="{{ wanted.filter }}" placeholder="level=error">{% endif %}
+  <label for="find">{% if wanted.value.is_empty() %}Value holds{% else %}Line holds{% endif %}</label>
+  <input class="input" id="find" name="find" type="search" value="{{ wanted.find }}">
+  <button class="btn" data-variant="outline" type="submit">Show</button>
+</form>
+<nav class="ranges" aria-label="Time range">
+  {% for (label, address, current) in quick %}<a href="{{ address }}"{% if *current %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
+</nav>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+{% if !wanted.value.is_empty() %}
+<div class="heading"><h2>{{ wanted.value }}</h2><span class="actions"><a class="btn" data-variant="outline" href="{{ back }}">Other values</a> <a class="btn" data-variant="outline" href="{{ explore }}">Open in Explore</a></span></div>
+{% for p in panels %}
+<section class="panel preview" aria-label="{% if loop.first %}Lines over time{% else %}Lines{% endif %}">
+  {% if let Some(heading) = p.heading %}<h2>{{ heading }}</h2>{% endif %}
+  {% for e in p.errors %}<p class="failure">{{ e }}</p>{% endfor %}
+  {% for n in p.notes %}<p class="note">{{ n }}</p>{% endfor %}
+  {{ p.html|safe }}
+</section>
+{% endfor %}
+{% elif values.is_empty() %}
+{% if error.is_empty() %}<div class="nodata"><p>No lines in this time range.</p></div>{% endif %}
+{% else %}
+<p class="muted">{{ values.len() }} of {{ total }} values of {{ wanted.label }}.</p>
+<ul class="boards">
+  {% for (value, address) in values %}<li><div><a class="board" href="{{ address }}">{{ value }}</a></div></li>{% endfor %}
+</ul>
+{% endif %}
+{% endif %}
+{% endblock %}

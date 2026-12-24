@@ -2,7 +2,7 @@
 {% block title %}Explore | Zenith{% endblock %}
 {% block content %}
 <h1>Explore</h1>
-<p><a class="link" href="{{ shell.base.url("/explore/metrics") }}">Browse metric names</a> <a class="link" href="{{ shell.base.url("/explore/saved") }}">Saved queries</a> <a class="link" href="{{ shell.base.url("/notebooks") }}">Notebooks</a></p>
+<p><a class="link" href="{{ shell.base.url("/explore/metrics") }}">Browse metric names</a> <a class="link" href="{{ shell.base.url("/explore/logs") }}">Browse logs</a> <a class="link" href="{{ shell.base.url("/explore/saved") }}">Saved queries</a> <a class="link" href="{{ shell.base.url("/notebooks") }}">Notebooks</a></p>
 {% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
 {% if sources.is_empty() %}
 <div class="nodata"><p>No source to ask yet. An editor adds one first, on the Sources page or through the data source API.</p></div>
