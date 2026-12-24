@@ -412,7 +412,7 @@ async fn health(
     let row = find_uid(&pool, me.org_id, &uid).await?;
     let secrets = key.open(&row.owner(), &row.secrets)?;
     let (status, state, message) = match query::health(&row, &secrets).await {
-        Ok(()) => (StatusCode::OK, "OK", "Data source is working".to_owned()),
+        Ok(()) => (StatusCode::OK, "OK", "Connected, the data source answered".to_owned()),
         Err(message) => (StatusCode::BAD_REQUEST, "ERROR", message),
     };
     Ok((status, Json(json!({ "status": state, "message": message }))).into_response())
