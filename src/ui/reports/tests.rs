@@ -89,11 +89,17 @@ async fn editing_keeps_what_the_form_does_not_show(pool: PgPool) {
         200
     );
     let range = json!({ "from": "now-1h", "to": "now" });
-    let body = json!({ "name": "Weekly", "dashboards": [{ "dashboard": { "uid": "one" }, "timeRange": range }] });
+    let body = json!({ "name": "Weekly", "formats": ["image"],
+        "dashboards": [{ "dashboard": { "uid": "one" }, "timeRange": range }] });
     let made = call(&pool, "POST", "/api/reports", ADMIN, Some(body)).await.1;
     let api = format!("/api/reports/{}", made["id"]);
     let path = format!("/reports/{}", made["id"]);
 
+    let (_, _, html) = send(&pool, "superadmin", &path, None).await;
+    assert!(
+        html.contains("value=\"image\" checked") && !html.contains("value=\"pdf\" checked"),
+        "{html}"
+    );
     let form = "name=Renamed&dashboard=one";
     assert_eq!(send(&pool, "superadmin", &path, Some(form)).await.0, 303);
     let found = call(&pool, "GET", &api, ADMIN, None).await.1;

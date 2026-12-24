@@ -128,6 +128,7 @@ struct Fields {
     message: String,
     pdf: bool,
     csv: bool,
+    image: bool,
     link: bool,
     paused: bool,
     landscape: bool,
@@ -166,7 +167,7 @@ async fn fields(me: &Session, pool: &PgPool, report: &Value) -> Result<Fields, E
             .as_array()
             .is_some_and(|f| f.iter().any(|f| f == name))
     };
-    let csv = format("csv");
+    let (csv, image) = (format("csv"), format("image"));
     Ok(Fields {
         name: text(&report["name"]),
         recipients: text(&report["recipients"]),
@@ -174,8 +175,9 @@ async fn fields(me: &Session, pool: &PgPool, report: &Value) -> Result<Fields, E
         subject: text(&report["subject"]),
         message: text(&report["message"]),
         // No format chosen means PDF.
-        pdf: format("pdf") || !csv,
+        pdf: format("pdf") || !(csv || image),
         csv,
+        image,
         link: report["enableDashboardUrl"] == true,
         paused: report["state"] == "paused",
         landscape: report["options"]["orientation"] == "landscape",
