@@ -15,6 +15,7 @@ use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
 use sqlx::PgPool;
 
+use super::settings::Settings;
 use crate::{AppState, error::Error, session::Session};
 
 const MAX_OUTPUT: usize = 64 << 10;
@@ -730,6 +731,14 @@ pub struct Content {
     version: String,
 }
 
+/// Whether an action that prints `.ExternalURL` is followed by a slash.
+fn slash_after_external_url(template: &str) -> bool {
+    template.split(".ExternalURL").skip(1).any(|rest| {
+        let end = rest.trim_start().trim_start_matches('-').strip_prefix("}}");
+        end.is_some_and(|after| after.starts_with('/'))
+    })
+}
+
 pub async fn save(
     me: Session,
     State(pool): State<PgPool>,
@@ -739,6 +748,15 @@ pub async fn save(
     me.require_editor()?;
     if name.trim().is_empty() || parse(&new.template, &mut HashMap::new()).is_err() {
         return Err(Error::new(StatusCode::BAD_REQUEST, "The template cannot be parsed"));
+    }
+    let strict = Settings::load(&pool)
+        .await?
+        .is("unified_alerting.validate_template_external_url", "true");
+    if strict && slash_after_external_url(&new.template) {
+        return Err(Error::new(
+            StatusCode::BAD_REQUEST,
+            "ExternalURL ends with a slash, do not add another one after it",
+        ));
     }
     let old = body_of(&pool, me.org_id, &name).await?;
     if !new.version.is_empty() && old.is_none_or(|old| view(&name, &old)["version"] != new.version) {
