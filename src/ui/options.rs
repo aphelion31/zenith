@@ -411,13 +411,6 @@ fn tone(color: &str) -> &'static str {
 }
 
 /// The scheme of a field, with what to tell the reader when it is only approximated.
-/// A number, also one a dashboard variable wrote as text.
-fn amount(value: &Value) -> Option<f64> {
-    value
-        .as_f64()
-        .or_else(|| value.as_str()?.trim().parse().ok().filter(|n: &f64| n.is_finite()))
-}
-
 /// Every colour mode `scheme` draws, with the name the panel editor offers it by.
 pub const SCHEMES: &[(&str, &str)] = &[
     ("thresholds", "From the thresholds"),
@@ -573,7 +566,7 @@ impl Options {
             .map(|(i, step)| {
                 let fallback = [Level::Ok, Level::Warn, Level::Bad][i.min(2)];
                 Step {
-                    from: amount(&step["value"]),
+                    from: step["value"].as_f64(),
                     level: Level::of(step["color"].as_str().unwrap_or_default(), fallback),
                 }
             })
@@ -603,8 +596,8 @@ impl Options {
             look: Look::read(panel),
             column: Column::read(defaults),
             mappings: defaults["mappings"].as_array().cloned().unwrap_or_default(),
-            min: amount(&defaults["min"]),
-            max: amount(&defaults["max"]),
+            min: defaults["min"].as_f64(),
+            max: defaults["max"].as_f64(),
             decimals: defaults["decimals"].as_u64().map(|d| d.min(12) as usize),
             unit: defaults["unit"].as_str().unwrap_or_default().to_owned(),
             no_value: defaults["noValue"].as_str().map(str::to_owned),
@@ -1018,10 +1011,6 @@ mod tests {
             [Some("level-ok"), Some("level-warn"), Some("level-bad")]
         );
         assert!(with(json!({ "mode": "continuous-viridis" })).color_note.is_none());
-        let typed =
-            json!({ "fieldConfig": { "defaults": { "max": "90", "thresholds": { "steps": [{ "value": "80" }] } } } });
-        let read = super::Options::read(&typed);
-        assert_eq!((read.max, read.steps[0].from), (Some(90.0), Some(80.0)));
         for (mode, _) in super::SCHEMES {
             assert!(with(json!({ "mode": mode })).color_note.is_none(), "{mode}");
         }
