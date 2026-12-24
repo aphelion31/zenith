@@ -49,7 +49,7 @@ fn latest(panel: &Panel, name: &str) -> Option<String> {
             Values::Number(v) => v.iter().rev().flatten().find(|v| v.is_finite()).map(|v| v.to_string()),
             Values::Text(v) => v.iter().rev().flatten().next().cloned(),
             Values::Bool(v) => v.iter().rev().flatten().next().map(ToString::to_string),
-            Values::Time(_) => None,
+            Values::Time(_) | Values::Nested(_) => None,
         }
     })
 }
