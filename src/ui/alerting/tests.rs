@@ -1002,3 +1002,17 @@ async fn a_group_is_made_to_run_one_rule_after_another(pool: PgPool) {
         .unwrap();
     assert_eq!(send(&pool, "user", "/alerting/groups", Some(posted)).await.0, 403);
 }
+
+#[sqlx::test]
+async fn a_rule_without_the_required_labels_is_refused(pool: PgPool) {
+    setup(&pool).await;
+    let path = "/alerting/requirements";
+    let posted = "labels=team&annotations=summary";
+    assert_eq!(send(&pool, "superadmin", path, Some(posted)).await.0, 303);
+    let bare = form("Bare", "0", "save").replace("labels=team%3Ddb&", "labels=&");
+    let (status, _, html) = send(&pool, "superadmin", "/alerting/new", Some(&bare)).await;
+    assert!(status == 400 && html.contains("need the label team"), "{html}");
+    let full = form("Full", "0", "save");
+    assert_eq!(send(&pool, "superadmin", "/alerting/new", Some(&full)).await.0, 303);
+    assert_eq!(send(&pool, "user", path, None).await.0, 403);
+}

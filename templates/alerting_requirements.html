@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Rule requirements | Zenith{% endblock %}
+{% block content %}
+{% let tab = "groups" %}{% include "alerting_tabs.html" %}
+<h1>Rule requirements</h1>
+<p class="muted">An alert rule without these cannot be saved or imported. Rules already stored keep working.</p>
+<form class="stack" method="post" action="{{ shell.base.url("/alerting/requirements") }}">
+  <label for="labels">Required labels, separated by commas</label>
+  <input class="input" id="labels" name="labels" value="{{ labels }}" placeholder="team, severity">
+  <label for="annotations">Required annotations, separated by commas</label>
+  <input class="input" id="annotations" name="annotations" value="{{ annotations }}" placeholder="summary, runbook_url">
+  <button class="btn" type="submit">Save</button>
+</form>
+{% endblock %}
