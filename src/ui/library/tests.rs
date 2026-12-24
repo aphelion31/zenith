@@ -134,6 +134,8 @@ async fn snapshots_and_library_panels_are_listed_and_deleted(pool: PgPool) {
     assert_eq!(send(&pool, "superadmin", "/library-panels", Some(form)).await.0, 303);
     let (_, _, html) = send(&pool, "user", "/library-panels", None).await;
     assert!(html.contains("Renamed") && !html.contains("name=\"uid\""));
+    let (_, _, html) = send(&pool, "user", "/library-panels?folder=elsewhere", None).await;
+    assert!(!html.contains("Renamed"));
     let form = "uid=lib&action=delete&confirm=on";
     assert_eq!(send(&pool, "superadmin", "/library-panels", Some(form)).await.0, 303);
 }

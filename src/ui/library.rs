@@ -555,10 +555,18 @@ struct Panels {
     error: String,
 }
 
-async fn panels_page(base: Base, shell: Shell, me: Session, pool: PgPool, refused: Option<Error>) -> Response {
+async fn panels_page(
+    base: Base,
+    shell: Shell,
+    me: Session,
+    pool: PgPool,
+    folder: &str,
+    refused: Option<Error>,
+) -> Response {
     let can_edit = me.require_editor().is_ok();
     let found = async {
-        let Json(found) = library::list(me, State(pool), Query(input(json!({ "perPage": 500 }))?)).await?;
+        let wanted = json!({ "perPage": 500, "folderFilterUIDs": folder });
+        let Json(found) = library::list(me, State(pool), Query(input(wanted)?)).await?;
         Ok::<_, Error>(found)
     };
     let found = loaded!(base, found.await);
@@ -585,9 +593,14 @@ async fn panels_page(base: Base, shell: Shell, me: Session, pool: PgPool, refuse
     )
 }
 
-async fn panels(Extension(base): Extension<Base>, State(pool): State<PgPool>, me: Me) -> Response {
+async fn panels(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Me,
+    Query(params): Query<HashMap<String, String>>,
+) -> Response {
     let (shell, me) = opened!(base, pool, me, "dashboards");
-    panels_page(base, shell, me, pool, None).await
+    panels_page(base, shell, me, pool, field(&params, "folder"), None).await
 }
 
 async fn change_panel(
@@ -610,7 +623,7 @@ async fn change_panel(
     };
     match changed.await {
         Ok(_) => go(&base, "/library-panels"),
-        Err(error) => panels_page(base, shell, me, pool, Some(error)).await,
+        Err(error) => panels_page(base, shell, me, pool, "", Some(error)).await,
     }
 }
 
