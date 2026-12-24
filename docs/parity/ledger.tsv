@@ -37,11 +37,11 @@ api	DELETE /teams/{team_id}	done
 api	DELETE /teams/{team_id}/members/{user_id}	done
 api	DELETE /user/stars/dashboard/uid/{dashboard_uid}	done
 api	DELETE /v1/provisioning/alert-rules/{UID}	done
-api	DELETE /v1/provisioning/contact-points/{UID}	todo
+api	DELETE /v1/provisioning/contact-points/{UID}	done
 api	DELETE /v1/provisioning/folder/{FolderUID}/rule-groups/{Group}	done
 api	DELETE /v1/provisioning/mute-timings/{name}	done
 api	DELETE /v1/provisioning/policies	done
-api	DELETE /v1/provisioning/templates/{name}	todo
+api	DELETE /v1/provisioning/templates/{name}	done
 api	DELETE /v1/sso-settings/{key}	n/a	No SSO providers to configure: Orbit is the only sign-in
 api	GET /access-control/roles	done
 api	GET /access-control/roles/{roleUID}	done
@@ -174,7 +174,7 @@ api	GET /v1/provisioning/alert-rules	done
 api	GET /v1/provisioning/alert-rules/export	todo
 api	GET /v1/provisioning/alert-rules/{UID}	done
 api	GET /v1/provisioning/alert-rules/{UID}/export	todo
-api	GET /v1/provisioning/contact-points	todo
+api	GET /v1/provisioning/contact-points	done
 api	GET /v1/provisioning/contact-points/export	todo
 api	GET /v1/provisioning/folder/{FolderUID}/rule-groups/{Group}	done
 api	GET /v1/provisioning/folder/{FolderUID}/rule-groups/{Group}/export	todo
@@ -184,8 +184,8 @@ api	GET /v1/provisioning/mute-timings/{name}	done
 api	GET /v1/provisioning/mute-timings/{name}/export	todo
 api	GET /v1/provisioning/policies	done
 api	GET /v1/provisioning/policies/export	todo
-api	GET /v1/provisioning/templates	todo
-api	GET /v1/provisioning/templates/{name}	todo
+api	GET /v1/provisioning/templates	done
+api	GET /v1/provisioning/templates/{name}	done
 api	GET /v1/sso-settings	n/a	No SSO providers to configure: Orbit is the only sign-in
 api	GET /v1/sso-settings/{key}	n/a	No SSO providers to configure: Orbit is the only sign-in
 api	PATCH /annotations/{annotation_id}	done
@@ -280,7 +280,7 @@ api	POST /user/revoke-auth-token	n/a	Zenith holds no sessions: Orbit owns the se
 api	POST /user/stars/dashboard/uid/{dashboard_uid}	done
 api	POST /user/using/{org_id}	done
 api	POST /v1/provisioning/alert-rules	done
-api	POST /v1/provisioning/contact-points	todo
+api	POST /v1/provisioning/contact-points	done
 api	POST /v1/provisioning/mute-timings	done
 api	PUT /access-control/roles/{roleUID}	done
 api	PUT /access-control/roles/{roleUID}/assignments	done
@@ -311,11 +311,11 @@ api	PUT /user/password	n/a	People sign in only through Orbit: Zenith has no pass
 api	PUT /user/preferences	done
 api	PUT /users/{user_id}	n/a	Name and email come from the Orbit ticket on every request; theme is set with /user/preferences
 api	PUT /v1/provisioning/alert-rules/{UID}	done
-api	PUT /v1/provisioning/contact-points/{UID}	todo
+api	PUT /v1/provisioning/contact-points/{UID}	done
 api	PUT /v1/provisioning/folder/{FolderUID}/rule-groups/{Group}	done
 api	PUT /v1/provisioning/mute-timings/{name}	done
 api	PUT /v1/provisioning/policies	done
-api	PUT /v1/provisioning/templates/{name}	todo
+api	PUT /v1/provisioning/templates/{name}	done
 api	PUT /v1/sso-settings/{key}	n/a	No SSO providers to configure: Orbit is the only sign-in
 app	advisor	todo
 app	alerting	todo
@@ -1174,14 +1174,14 @@ config	smtp.cert_file	todo
 config	smtp.ehlo_identity	todo
 config	smtp.enable_tracing	todo
 config	smtp.enabled	todo
-config	smtp.from_address	todo
-config	smtp.from_name	todo
-config	smtp.host	todo
+config	smtp.from_address	done
+config	smtp.from_name	done
+config	smtp.host	done
 config	smtp.key_file	todo
-config	smtp.password	todo
+config	smtp.password	done
 config	smtp.skip_verify	todo
-config	smtp.startTLS_policy	todo
-config	smtp.user	todo
+config	smtp.startTLS_policy	done
+config	smtp.user	done
 config	snapshots.enabled	todo
 config	snapshots.external_enabled	n/a	External snapshots would send dashboard data to a third-party service
 config	snapshots.external_snapshot_name	n/a	External snapshots would send dashboard data to a third-party service
@@ -1332,25 +1332,25 @@ config	users.user_invite_max_lifetime_duration	n/a	No sign-up, invitation or ema
 config	users.verification_email_max_lifetime_duration	n/a	No sign-up, invitation or email verification: Orbit supplies verified identities
 config	users.verify_email_enabled	n/a	No sign-up, invitation or email verification: Orbit supplies verified identities
 config	users.viewers_can_edit	n/a	Viewers never edit in Zenith
-contact-point	configure-alertmanager	todo
-contact-point	configure-amazon-sns	todo
-contact-point	configure-discord	todo
-contact-point	configure-email	todo
-contact-point	configure-google-chat	todo
-contact-point	configure-irm	todo
-contact-point	configure-jira	todo
-contact-point	configure-mqtt	todo
-contact-point	configure-opsgenie	todo
-contact-point	configure-pushover	todo
-contact-point	configure-slack	todo
-contact-point	configure-teams	todo
-contact-point	configure-telegram	todo
-contact-point	configure-victorops	todo
-contact-point	configure-webex	todo
-contact-point	configure-wechat	todo
-contact-point	configure-wecom	todo
-contact-point	pager-duty	todo
-contact-point	webhook-notifier	todo
+contact-point	configure-alertmanager	done
+contact-point	configure-amazon-sns	done
+contact-point	configure-discord	done
+contact-point	configure-email	done
+contact-point	configure-google-chat	done
+contact-point	configure-irm	done
+contact-point	configure-jira	done
+contact-point	configure-mqtt	done
+contact-point	configure-opsgenie	done
+contact-point	configure-pushover	done
+contact-point	configure-slack	done
+contact-point	configure-teams	done
+contact-point	configure-telegram	done
+contact-point	configure-victorops	done
+contact-point	configure-webex	done
+contact-point	configure-wechat	done
+contact-point	configure-wecom	done
+contact-point	pager-duty	done
+contact-point	webhook-notifier	done
 datasource	alertmanager	todo
 datasource	aws-cloudwatch	todo
 datasource	azure-monitor	todo
