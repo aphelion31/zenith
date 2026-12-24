@@ -7,7 +7,12 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use axum::{Json, extract::State, http::StatusCode};
+use axum::{
+    Json,
+    extract::State,
+    http::{HeaderMap, StatusCode, header},
+    response::{IntoResponse as _, Response},
+};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -127,22 +132,139 @@ fn is_builtin(query: &Value) -> bool {
     }
 }
 
+/// A panel on the built-in "dashboard" source shows the queries of another panel of its board.
+/// Writes those queries into it, with that panel's transformations first if asked to.
+// ponytail: the other panel's queries run once per panel that shows them.
+pub fn borrow_panels(board: &mut Value) {
+    fn walk<'a>(panels: &'a Value, found: &mut Vec<&'a Value>) {
+        for panel in panels.as_array().into_iter().flatten() {
+            found.push(panel);
+            walk(&panel["panels"], found);
+        }
+    }
+    fn rewrite(panels: &mut Value, all: &[Value]) {
+        for panel in panels.as_array_mut().into_iter().flatten() {
+            if panel["panels"].is_array() {
+                rewrite(&mut panel["panels"], all);
+            }
+            let borrows = |query: &Value| source_uid(query) == Some("-- Dashboard --");
+            let target = &panel["targets"][0];
+            if !(borrows(target) || borrows(panel)) {
+                continue;
+            }
+            let Some(other) = all.iter().find(|other| other["id"] == target["panelId"]) else {
+                continue;
+            };
+            let targets = other["targets"].clone();
+            let datasource = other["datasource"].clone();
+            if target["withTransforms"] == true {
+                let mut steps = other["transformations"].as_array().cloned().unwrap_or_default();
+                steps.extend(panel["transformations"].as_array().cloned().unwrap_or_default());
+                panel["transformations"] = steps.into();
+            }
+            panel["targets"] = targets;
+            panel["datasource"] = datasource;
+        }
+    }
+    let mut found = Vec::new();
+    walk(&board["panels"], &mut found);
+    let all: Vec<Value> = found.into_iter().cloned().collect();
+    if let Some(panels) = board.get_mut("panels") {
+        rewrite(panels, &all);
+    }
+}
+
+/// Annotation queries of the built-in source, answered from the stored annotations.
+async fn annotations(pool: &PgPool, me: &Session, query: &Value, range: Range) -> Outcome {
+    let mut asked = vec![
+        ("from".to_owned(), range.from.to_string()),
+        ("to".to_owned(), range.to.to_string()),
+        ("limit".to_owned(), query["limit"].as_u64().unwrap_or(100).to_string()),
+        ("matchAny".to_owned(), (query["matchAny"] == true).to_string()),
+    ];
+    let tags = query["tags"].as_array().into_iter().flatten();
+    asked.extend(tags.filter_map(Value::as_str).map(|tag| ("tags".into(), tag.into())));
+    let session = Session {
+        account_id: me.account_id,
+        org_id: me.org_id,
+        org_role: me.org_role.clone(),
+        is_admin: me.is_admin,
+        email: me.email.clone(),
+        name: me.name.clone(),
+    };
+    let Json(found) = crate::dashboards::annotations::list(session, State(pool.clone()), axum::extract::Query(asked))
+        .await
+        .map_err(|error| error.to_string())?;
+    let found = found.as_array().cloned().unwrap_or_default();
+    let times = |key: &str| Values::Time(found.iter().map(|item| item[key].as_i64()).collect());
+    let texts = |key: &str| {
+        let text = |item: &Value| match &item[key] {
+            Value::String(text) => Some(text.clone()),
+            Value::Array(list) => Some(list.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(",")),
+            _ => None,
+        };
+        Values::Text(found.iter().map(text).collect())
+    };
+    let fields = vec![
+        Field::new("time", times("time")),
+        Field::new("timeEnd", times("timeEnd")),
+        Field::new("text", texts("text")),
+        Field::new("tags", texts("tags")),
+    ];
+    Ok(vec![Frame::new("annotations", fields)])
+}
+
+/// Each frame and each failed query on a line of its own.
+fn lines(results: BTreeMap<String, Outcome>) -> Response {
+    let mut body = String::new();
+    for (ref_id, outcome) in results {
+        match outcome {
+            Ok(frames) => {
+                for (i, frame) in frames.iter().enumerate() {
+                    let line = json!({ "refId": ref_id, "frameId": i.to_string(), "frame": frame.to_json(&ref_id) });
+                    body.push_str(&format!("{line}\n"));
+                }
+            }
+            Err(error) => {
+                let line = json!({ "refId": ref_id, "status": 400, "error": error });
+                body.push_str(&format!("{line}\n"));
+            }
+        }
+    }
+    ([(header::CONTENT_TYPE, "text/jsonl")], body).into_response()
+}
+
 pub async fn handle(
     me: Session,
     State(pool): State<PgPool>,
-    Json(request): Json<Request>,
-) -> Result<(StatusCode, Json<Value>), Error> {
+    headers: HeaderMap,
+    Json(mut request): Json<Request>,
+) -> Result<Response, Error> {
     let now = now_ms();
     let range = instant(&request.from, now, now - 6 * 3_600_000)
         .zip(instant(&request.to, now, now))
         .map(|(from, to)| Range { from, to })
         .ok_or(bad("Time range is not valid"))?;
     access::require_sources(&pool, me.org_id, me.account_id, &me.org_role, &request.queries).await?;
+    let mut answered = Vec::new();
+    for query in std::mem::take(&mut request.queries) {
+        if is_builtin(&query) && query["queryType"] == "annotations" {
+            let ref_id = query["refId"].as_str().unwrap_or("A").to_owned();
+            answered.push((ref_id, annotations(&pool, &me, &query, range).await));
+        } else {
+            request.queries.push(query);
+        }
+    }
     let mut results = run_queries(&pool, me.org_id, request.queries, range).await?;
+    results.extend(answered);
     if !request.transformations.is_empty()
         && let Err(message) = transform_results(&mut results, &request.transformations)
     {
-        return Ok((StatusCode::BAD_REQUEST, Json(json!({ "message": message }))));
+        return Ok((StatusCode::BAD_REQUEST, Json(json!({ "message": message }))).into_response());
+    }
+    let accept = headers.get(header::ACCEPT).and_then(|value| value.to_str().ok());
+    if accept.is_some_and(|accept| accept.contains("text/jsonl")) {
+        return Ok(lines(results));
     }
 
     let mut status = StatusCode::OK;
@@ -162,7 +284,7 @@ pub async fn handle(
             (ref_id, value)
         })
         .collect();
-    Ok((status, Json(json!({ "results": body }))))
+    Ok((status, Json(json!({ "results": body }))).into_response())
 }
 
 /// Transformations may combine queries, so they see all frames at once. A combined frame is listed
