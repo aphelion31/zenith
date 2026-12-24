@@ -51,15 +51,17 @@ struct Due {
     org_id: i64,
     uid: String,
     spec: sqlx::types::Json<Rule>,
+    /// The `limit` of an imported group, 0 or nothing for none.
+    series_limit: Option<i64>,
 }
 
 /// Claims the due rules in one statement, so two servers never evaluate the same one.
-async fn tick(pool: &PgPool, now: DateTime<Utc>) -> Result<(), sqlx::Error> {
+pub(super) async fn tick(pool: &PgPool, now: DateTime<Utc>) -> Result<(), sqlx::Error> {
     let due: Vec<Due> = sqlx::query_as(
         "UPDATE alert_rule SET evaluated_at = $1
          WHERE NOT is_paused
          AND (evaluated_at IS NULL OR evaluated_at <= $1 - make_interval(secs => interval_seconds))
-         RETURNING org_id, uid, spec",
+         RETURNING org_id, uid, spec, (prometheus->>'limit')::bigint AS series_limit",
     )
     .bind(now)
     .fetch_all(pool)
@@ -86,7 +88,12 @@ async fn tick(pool: &PgPool, now: DateTime<Utc>) -> Result<(), sqlx::Error> {
 
 async fn evaluate(pool: &PgPool, due: &Due, now: DateTime<Utc>) -> Result<(), sqlx::Error> {
     let started = Instant::now();
-    let (seen, queries) = observe(pool, due.org_id, &due.spec, now).await;
+    let (mut seen, queries) = observe(pool, due.org_id, &due.spec, now).await;
+    let limit = due.series_limit.filter(|limit| *limit > 0);
+    let count = seen.as_ref().map_or(0, BTreeMap::len);
+    if limit.is_some_and(|limit| i64::try_from(count).unwrap_or(i64::MAX) > limit) {
+        seen = Err("The rule returns more series than the limit of its group".into());
+    }
     let done = match (&due.spec.record, seen) {
         (Some(target), Ok(series)) => record(pool, due, target, series, now).await,
         (Some(_), Err(problem)) => Err(problem),

@@ -218,7 +218,14 @@ impl Rule {
     /// then its name and folder. `queries` is what each query said about it.
     pub fn texts(&self, folder: &str, series: &Labels, queries: &Value) -> (Labels, Labels) {
         let name = [
-            ("alertname".to_owned(), self.title.trim().to_owned()),
+            // A rule may name its alerts, for imported rules that share a name and so not a title.
+            (
+                "alertname".to_owned(),
+                self.labels
+                    .get("alertname")
+                    .map_or(self.title.trim(), String::as_str)
+                    .to_owned(),
+            ),
             ("grafana_folder".to_owned(), folder.to_owned()),
         ];
         let mut known = series.clone();

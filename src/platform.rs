@@ -123,6 +123,16 @@ const SETTINGS: &[(&str, Check)] = &[
     ("service_accounts.token_expiration_day_limit", |v| {
         positive(v) && v.len() < 6
     }),
+    ("unified_alerting.prometheus_conversion.default_datasource_uid", |v| {
+        !v.is_empty()
+    }),
+    (
+        "unified_alerting.prometheus_conversion.max_request_body_bytes",
+        positive,
+    ),
+    ("unified_alerting.prometheus_conversion.rule_query_offset", |v| {
+        crate::alerting::duration(v).is_some()
+    }),
     ("users.auto_assign_org", flag),
     ("users.auto_assign_org_id", positive),
     ("users.auto_assign_org_role", |v| {

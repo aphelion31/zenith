@@ -6,6 +6,7 @@ use sqlx::PgPool;
 use crate::AppState;
 
 pub mod contact_points;
+mod convert;
 mod evaluator;
 mod export;
 mod groups;
@@ -25,6 +26,8 @@ pub use groups::provision as provision_group;
 pub use mute_timings::provision as provision_mute_timing;
 pub use policies::provision as provision_policy;
 
+pub use rules::seconds as duration;
+
 /// Evaluates the rules and sends the notifications, for as long as the server runs.
 pub fn start(pool: &PgPool) {
     tokio::spawn(evaluator::run(pool.clone()));
@@ -39,6 +42,7 @@ pub fn router() -> Router<AppState> {
     rules::router()
         .merge(contact_points::router())
         .merge(templates::router())
+        .merge(convert::router())
         .merge(export::router())
         .merge(groups::router())
         .merge(mute_timings::router())

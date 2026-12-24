@@ -6,10 +6,10 @@ api	DELETE /admin/users/{user_id}	done
 api	DELETE /annotations/{annotation_id}	done
 api	DELETE /cloudmigration/migration/{uid}	n/a	Zenith has no hosted cloud to migrate to
 api	DELETE /cloudmigration/token/{uid}	n/a	Zenith has no hosted cloud to migrate to
-api	DELETE /convert/api/prom/rules/{NamespaceTitle}	todo
-api	DELETE /convert/api/prom/rules/{NamespaceTitle}/{Group}	todo
-api	DELETE /convert/prometheus/config/v1/rules/{NamespaceTitle}	todo
-api	DELETE /convert/prometheus/config/v1/rules/{NamespaceTitle}/{Group}	todo
+api	DELETE /convert/api/prom/rules/{NamespaceTitle}	done
+api	DELETE /convert/api/prom/rules/{NamespaceTitle}/{Group}	done
+api	DELETE /convert/prometheus/config/v1/rules/{NamespaceTitle}	done
+api	DELETE /convert/prometheus/config/v1/rules/{NamespaceTitle}/{Group}	done
 api	DELETE /dashboards/uid/{dashboardUid}/public-dashboards/{uid}	done
 api	DELETE /dashboards/uid/{uid}	done
 api	DELETE /datasources/name/{name}	done
@@ -69,12 +69,12 @@ api	GET /cloudmigration/migration/{uid}/snapshot/{snapshotUid}	n/a	Zenith has no
 api	GET /cloudmigration/migration/{uid}/snapshots	n/a	Zenith has no hosted cloud to migrate to
 api	GET /cloudmigration/resources/dependencies	n/a	Zenith has no hosted cloud to migrate to
 api	GET /cloudmigration/token	n/a	Zenith has no hosted cloud to migrate to
-api	GET /convert/api/prom/rules	todo
-api	GET /convert/api/prom/rules/{NamespaceTitle}	todo
-api	GET /convert/api/prom/rules/{NamespaceTitle}/{Group}	todo
-api	GET /convert/prometheus/config/v1/rules	todo
-api	GET /convert/prometheus/config/v1/rules/{NamespaceTitle}	todo
-api	GET /convert/prometheus/config/v1/rules/{NamespaceTitle}/{Group}	todo
+api	GET /convert/api/prom/rules	done
+api	GET /convert/api/prom/rules/{NamespaceTitle}	done
+api	GET /convert/api/prom/rules/{NamespaceTitle}/{Group}	done
+api	GET /convert/prometheus/config/v1/rules	done
+api	GET /convert/prometheus/config/v1/rules/{NamespaceTitle}	done
+api	GET /convert/prometheus/config/v1/rules/{NamespaceTitle}/{Group}	done
 api	GET /dashboard/snapshots	done
 api	GET /dashboards/home	done
 api	GET /dashboards/public-dashboards	done
@@ -227,10 +227,10 @@ api	POST /cloudmigration/migration/{uid}/snapshot	n/a	Zenith has no hosted cloud
 api	POST /cloudmigration/migration/{uid}/snapshot/{snapshotUid}/cancel	n/a	Zenith has no hosted cloud to migrate to
 api	POST /cloudmigration/migration/{uid}/snapshot/{snapshotUid}/upload	n/a	Zenith has no hosted cloud to migrate to
 api	POST /cloudmigration/token	n/a	Zenith has no hosted cloud to migrate to
-api	POST /convert/api/prom/rules	todo
-api	POST /convert/api/prom/rules/{NamespaceTitle}	todo
-api	POST /convert/prometheus/config/v1/rules	todo
-api	POST /convert/prometheus/config/v1/rules/{NamespaceTitle}	todo
+api	POST /convert/api/prom/rules	done
+api	POST /convert/api/prom/rules/{NamespaceTitle}	done
+api	POST /convert/prometheus/config/v1/rules	done
+api	POST /convert/prometheus/config/v1/rules/{NamespaceTitle}	done
 api	POST /dashboards/db	done
 api	POST /dashboards/import	done
 api	POST /dashboards/interpolate	done
@@ -1274,9 +1274,9 @@ config	unified_alerting.notification_history.loki_inject_user	todo
 config	unified_alerting.notification_history.loki_remote_url	todo
 config	unified_alerting.notification_history.loki_tenant_id	todo
 config	unified_alerting.notification_log_retention	todo
-config	unified_alerting.prometheus_conversion.default_datasource_uid	todo
-config	unified_alerting.prometheus_conversion.max_request_body_bytes	todo
-config	unified_alerting.prometheus_conversion.rule_query_offset	todo
+config	unified_alerting.prometheus_conversion.default_datasource_uid	done
+config	unified_alerting.prometheus_conversion.max_request_body_bytes	done
+config	unified_alerting.prometheus_conversion.rule_query_offset	done
 config	unified_alerting.randomization_factor	todo
 config	unified_alerting.reserved_labels.disabled_labels	todo
 config	unified_alerting.resolved_alert_retention	todo

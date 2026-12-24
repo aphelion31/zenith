@@ -45,6 +45,9 @@ created and never deletes.
 | `ZENITH_LIVE_MAX_CONNECTIONS` | Open live sockets allowed, default 100 |
 | `ZENITH_LIVE_MESSAGE_SIZE_LIMIT` | Bytes per live message, default 65536 |
 | `ZENITH_RECORDING_RULES_DEFAULT_DATASOURCE_UID` | Prometheus data source for recording rules that name none |
+| `ZENITH_UNIFIED_ALERTING_PROMETHEUS_CONVERSION_DEFAULT_DATASOURCE_UID` | Data source of imported rules when no header names one |
+| `ZENITH_UNIFIED_ALERTING_PROMETHEUS_CONVERSION_MAX_REQUEST_BODY_BYTES` | Largest rule file accepted, 1 MiB when unset |
+| `ZENITH_UNIFIED_ALERTING_PROMETHEUS_CONVERSION_RULE_QUERY_OFFSET` | How far back imported rules look when the group sets no `query_offset`, 1m when unset |
 
 Live updates: open a WebSocket at `/api/live/ws` and send `{"subscribe": "dashboard/<uid>"}` or
 `{"subscribe": "stream/<name>"}`. Publish to a stream with `POST /api/live/push/<name>`.
