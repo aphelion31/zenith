@@ -105,6 +105,19 @@ async fn editing_keeps_what_the_form_does_not_show(pool: PgPool) {
     let found = call(&pool, "GET", &api, ADMIN, None).await.1;
     assert_eq!(found["dashboards"][0]["timeRange"], range);
 
+    let form = "name=Renamed&dashboard=one&vars-one=env%3Dprod%26env%3Dtest";
+    assert_eq!(send(&pool, "superadmin", &path, Some(form)).await.0, 303);
+    let found = call(&pool, "GET", &api, ADMIN, None).await.1;
+    assert_eq!(
+        found["dashboards"][0]["reportVariables"],
+        json!({ "env": ["prod", "test"] })
+    );
+    let (_, _, html) = send(&pool, "superadmin", &path, None).await;
+    assert!(
+        html.contains("value=\"env=prod&") && html.contains("env=test\""),
+        "{html}"
+    );
+
     // A refused edit shows what was typed, not what is stored.
     let (status, _, html) = send(&pool, "superadmin", &path, Some("name=Typed&start=2030-01-02T08%3A00")).await;
     assert!(status == 400 && html.contains("value=\"Typed\""), "{html}");
