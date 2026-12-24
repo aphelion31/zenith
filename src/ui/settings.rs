@@ -243,6 +243,32 @@ fn general() -> Vec<Field> {
                 ("1", "Marks the same moment on every chart"),
             ],
         ),
+        choice(
+            "layout.kind",
+            "Panels are laid out",
+            Choice,
+            &[
+                ("", "Where each one is placed"),
+                ("AutoGridLayout", "As equal boxes that wrap"),
+            ],
+        ),
+        field(
+            "layout.spec.maxColumnCount",
+            "Equal boxes: most side by side, 1 to 10",
+            Number,
+        ),
+        choice(
+            "layout.spec.columnWidthMode",
+            "Equal boxes: narrowest width",
+            Choice,
+            &[("", "Standard"), ("narrow", "Narrow"), ("wide", "Wide")],
+        ),
+        choice(
+            "layout.spec.rowHeightMode",
+            "Equal boxes: height",
+            Choice,
+            &[("", "Standard"), ("short", "Short"), ("tall", "Tall")],
+        ),
         field("editable", "Offer editing on the dashboard", Check),
     ]
 }

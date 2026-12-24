@@ -1,6 +1,6 @@
 //! What a dashboard shows where: rows, collapsed rows, repeated panels and the 24 column grid.
 //! Dependencies: ui::variables.
-//! Main functions: arrange, sheet. Side effects: None.
+//! Main functions: arrange, tabs, auto, sheet. Side effects: None.
 
 use std::collections::HashMap;
 
@@ -57,7 +57,71 @@ fn place(panels: &[&Value], vars: &Variables, out: &mut Vec<Placed>, limit: usiz
     }
 }
 
-/// At most `limit` headings and panels. `chosen` holds the `row-<n>` address parameters.
+/// The auto grid a dashboard asks for instead of placed panels: equal boxes that wrap.
+pub struct Auto {
+    /// Most boxes side by side.
+    columns: u64,
+    /// Narrowest a box gets before there is one column less, and how high it is, in pixels.
+    width: u64,
+    height: u64,
+}
+
+impl Auto {
+    /// The request for its stylesheet.
+    pub fn spec(&self) -> String {
+        format!("{}.{}.{}", self.columns, self.width, self.height)
+    }
+}
+
+/// `layout` in the shape of the dashboard schema, `None` for the free grid.
+pub fn auto(board: &Value) -> Option<Auto> {
+    let layout = &board["layout"];
+    if layout["kind"] != "AutoGridLayout" {
+        return None;
+    }
+    let spec = &layout["spec"];
+    let custom = |key: &str, default: u64| spec[key].as_u64().unwrap_or(default).clamp(100, 2000);
+    Some(Auto {
+        columns: match spec["maxColumnCount"].as_u64() {
+            None | Some(0) => 3,
+            Some(n) => n.min(10),
+        },
+        width: match spec["columnWidthMode"].as_str() {
+            Some("narrow") => 192,
+            Some("wide") => 768,
+            Some("custom") => custom("columnWidth", 448),
+            _ => 448,
+        },
+        height: match spec["rowHeightMode"].as_str() {
+            Some("short") => 168,
+            Some("tall") => 512,
+            Some("custom") => custom("rowHeight", 320),
+            _ => 320,
+        },
+    })
+}
+
+/// The tabs of a dashboard: every `tab` its panels and rows name, in reading order.
+pub fn tabs(board: &Value) -> Vec<String> {
+    let mut names: Vec<String> = Vec::new();
+    for panel in sorted(&board["panels"]) {
+        if let Some(name) = panel["tab"].as_str().filter(|n| !n.is_empty())
+            && !names.iter().any(|known| known == name)
+        {
+            names.push(name.to_owned());
+        }
+    }
+    names
+}
+
+/// The tab the address asks for, else the first. `None` when there are no tabs.
+pub fn open_tab<'a>(tabs: &'a [String], chosen: &HashMap<String, String>) -> Option<&'a str> {
+    let wanted = chosen.get("dtab");
+    let found = tabs.iter().find(|tab| Some(*tab) == wanted);
+    found.or(tabs.first()).map(String::as_str)
+}
+
+/// At most `limit` headings and panels. `chosen` holds the `row-<n>` and `dtab` address parameters.
 pub fn arrange(board: &Value, vars: &Variables, chosen: &HashMap<String, String>, limit: usize) -> Vec<Placed> {
     // A row owns the panels after it, or keeps them inside itself while collapsed.
     let mut groups: Vec<(Option<&Value>, Vec<&Value>)> = vec![(None, Vec::new())];
@@ -68,12 +132,20 @@ pub fn arrange(board: &Value, vars: &Variables, chosen: &HashMap<String, String>
             group.1.push(panel);
         }
     }
+    let tabs = tabs(board);
+    let open_tab = open_tab(&tabs, chosen);
+    // What names no tab stands on every tab. A row decides for the panels it owns.
+    let shown = |item: &Value| item["tab"].as_str().is_none_or(|t| t.is_empty() || Some(t) == open_tab);
     let mut out = Vec::new();
-    for (i, (row, inside)) in groups.into_iter().enumerate() {
+    for (i, (row, mut inside)) in groups.into_iter().enumerate() {
         let Some(row) = row else {
+            inside.retain(|panel| shown(panel));
             place(&inside, vars, &mut out, limit);
             continue;
         };
+        if !shown(row) {
+            continue;
+        }
         let left = limit.saturating_sub(out.len()).max(1);
         for (n, scope) in scopes(row, vars, left).iter().enumerate() {
             if out.len() >= limit {
@@ -92,6 +164,13 @@ pub fn arrange(board: &Value, vars: &Variables, chosen: &HashMap<String, String>
             if open {
                 place(&inside, scope, &mut out, limit);
             }
+        }
+    }
+    if let Some(auto) = auto(board) {
+        // Where the boxes land on a wide screen, for pictures of the dashboard.
+        for item in out.iter_mut().filter(|item| item.row.is_none()) {
+            let w = 24 / auto.columns;
+            item.panel["gridPos"] = json!({ "w": w, "h": (auto.height + 8) / 38 });
         }
     }
     compact(&mut out);
@@ -153,6 +232,25 @@ pub fn sheet(spec: &str) -> Option<String> {
     Some(css)
 }
 
+/// The stylesheet of an auto grid, from `columns.width.height`.
+pub fn auto_sheet(spec: &str) -> Option<String> {
+    let numbers: Vec<u32> = spec.split('.').map(str::parse).collect::<Result<_, _>>().ok()?;
+    let [columns, width, height] = numbers[..] else {
+        return None;
+    };
+    if !(1..=10).contains(&columns) || !(100..=2000).contains(&width) || !(100..=2000).contains(&height) {
+        return None;
+    }
+    // A box is never narrower than `width`, nor than its share of the most columns allowed.
+    let gaps = columns - 1;
+    Some(format!(
+        ".grid-panels.auto {{ grid-template-columns: repeat(auto-fill, minmax(max(min({width}px, 100%), \
+         (100% - {gaps} * 2rem) / {columns}), 1fr)); }}\n\
+         .auto > .panel {{ height: {height}px; overflow: auto; }}\n\
+         .auto > .panel.fold-row {{ grid-column: 1 / -1; height: auto; }}\n"
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -183,6 +281,25 @@ mod tests {
         assert_eq!(placed(&[free.clone(), free]), [[0, 0, 12, 8], [12, 0, 12, 8]]);
         // A position past the edge is pulled back onto the grid.
         assert_eq!(placed(&[at(20, 0, 12, 1)]), [[12, 0, 12, 1]]);
+    }
+
+    #[test]
+    fn an_auto_grid_reads_its_settings_and_writes_its_sheet() {
+        assert!(auto(&json!({})).is_none());
+        let found = auto(&json!({ "layout": { "kind": "AutoGridLayout" } })).unwrap();
+        assert_eq!(found.spec(), "3.448.320");
+        let spec =
+            json!({ "maxColumnCount": 40, "columnWidthMode": "custom", "columnWidth": 9, "rowHeightMode": "tall" });
+        let found = auto(&json!({ "layout": { "kind": "AutoGridLayout", "spec": spec } })).unwrap();
+        assert_eq!(found.spec(), "10.100.512");
+        let css = auto_sheet("3.448.320").unwrap();
+        assert!(
+            css.contains("(100% - 2 * 2rem) / 3") && css.contains("height: 320px"),
+            "{css}"
+        );
+        for bad in ["", "0.448.320", "3.448", "3.448.9", "3.448.320}a{"] {
+            assert_eq!(auto_sheet(bad), None, "{bad}");
+        }
     }
 
     #[test]

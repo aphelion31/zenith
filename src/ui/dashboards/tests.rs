@@ -555,6 +555,44 @@ async fn a_panel_is_moved_and_resized_with_plain_fields(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn tabs_are_links_and_an_auto_grid_wraps_its_panels(pool: PgPool) {
+    let text = |id: u64, tab: &str| {
+        json!({ "id": id, "type": "text", "title": format!("Box {id}"), "tab": tab,
+                "gridPos": { "y": id, "w": 12 } })
+    };
+    save(
+        &pool,
+        json!({ "uid": "t", "title": "Tabbed", "panels": [text(1, "Load"), text(2, "Disks & more"), text(3, "")] }),
+    )
+    .await;
+    let (status, _, html) = send(&pool, "user", "/d/t", None).await;
+    assert_eq!(status, 200, "{html}");
+    assert!(html.contains("aria-label=\"Tabs\""), "{html}");
+    assert!(
+        html.contains("Box 1") && html.contains("Box 3") && !html.contains("Box 2"),
+        "{html}"
+    );
+    assert!(html.contains("href=\"/d/t?dtab=Disks%20%26%20more\""), "{html}");
+    let (_, _, html) = send(&pool, "user", "/d/t?dtab=Disks%20%26%20more", None).await;
+    assert!(
+        html.contains("Box 2") && html.contains("Box 3") && !html.contains("Box 1"),
+        "{html}"
+    );
+
+    // A new dashboard lays its panels out as equal boxes, and the settings can turn that off.
+    let (_, location, _) = send(&pool, "superadmin", "/dashboard/new", Some("title=Boxes")).await;
+    let uid = location.strip_prefix("/d/").unwrap().to_owned();
+    assert_eq!(stored(&pool, &uid).await["layout"]["kind"], "AutoGridLayout");
+    let (_, _, html) = send(&pool, "user", &location, None).await;
+    assert!(
+        html.contains("grid-panels auto") && html.contains("/grid.css?auto=3.448.320"),
+        "{html}"
+    );
+    let (status, _, css) = send(&pool, "user", "/grid.css?auto=3.448.320", None).await;
+    assert!(status == 200 && css.contains("height: 320px"), "{css}");
+}
+
+#[sqlx::test]
 async fn another_org_cannot_see_or_edit_a_dashboard(pool: PgPool) {
     save(&pool, json!({ "uid": "mine", "title": "Mine" })).await;
     let (_, org) = call(&pool, "POST", "/api/orgs", ADMIN, Some(json!({ "name": "Other" }))).await;
