@@ -111,9 +111,13 @@ struct Plot {
     bar: bool,
     y: Vec<Tick>,
     x: Vec<Tick>,
-    lines: Vec<(usize, &'static str, String)>,
-    /// (style, colour class, path) of the filled areas under lines.
-    areas: Vec<(usize, &'static str, String)>,
+    lines: Vec<Path>,
+    /// The filled areas under lines.
+    areas: Vec<Path>,
+    /// Ticks of a second axis on the right.
+    y2: Vec<Tick>,
+    /// (offset, level class) of the thresholds a graded line runs through.
+    stops: Vec<(String, &'static str)>,
     /// (top, height, level class) of threshold bands.
     bands: Vec<(String, String, &'static str)>,
     /// (left, width, text) of the columns that show their values on hover.
@@ -124,8 +128,6 @@ struct Plot {
     /// Bounds are fixed, so what lies outside them is cut off.
     clip: bool,
     fill: Option<String>,
-    width: Option<f64>,
-    dash: Option<&'static str>,
     /// Scale of the marks.
     scale: String,
     marks: Vec<Mark>,
@@ -136,6 +138,18 @@ struct Plot {
     gaps: Vec<(String, String)>,
     /// (left, width of a span, text, level class) of annotations.
     events: Vec<(String, Option<String>, String, &'static str)>,
+}
+
+struct Path {
+    style: usize,
+    tone: &'static str,
+    d: String,
+    width: Option<f64>,
+    dash: Option<&'static str>,
+    /// Opacity of an area, for one not left to the style sheet.
+    fill: Option<String>,
+    fade: bool,
+    graded: bool,
 }
 
 struct Tick {
@@ -386,11 +400,13 @@ impl Chart {
             .chars()
             .filter(|c| c.is_ascii_alphanumeric() || *c == '-')
             .collect();
-        let bar = self.kind == Kind::Bar || options.style.draw == Draw::Bars;
+        let bar = self.kind == Kind::Bar;
         let names: Vec<&str> = titles.iter().map(String::as_str).collect();
-        let mut plot = (drawn && !empty).then(|| plot(bar, &shown, &times, dated, options, &tones));
+        let mut plot = (drawn && !empty).then(|| plot(bar, &shown, &times, dated, options, &fields, &tones));
+        // One series drawn as bars puts every time in its own slot.
+        let bar = plot.as_ref().map_or(bar, |p| p.bar);
         if let Some(plot) = plot.as_mut().filter(|_| !options.style.tooltip_off) {
-            plot.hovers = hovers(bar, &names, &shown, &times, &self.unit, options);
+            plot.hovers = hovers(bar, &names, &shown, &times, &self.unit, &fields);
             if categories.is_some() {
                 for (hover, t) in plot.hovers.iter_mut().zip(&times) {
                     let values = hover.2.split_once('\n').map_or("", |p| p.1);
@@ -612,16 +628,16 @@ fn hovers(
     data: &[BTreeMap<i64, Option<f64>>],
     times: &[i64],
     unit: &str,
-    options: &Options,
+    fields: &[std::borrow::Cow<'_, Options>],
 ) -> Vec<(String, String, String)> {
     times
         .iter()
         .enumerate()
         .map(|(i, t)| {
             let mut text = format!("{} UTC", clock(*t, true));
-            for (name, series) in names.iter().zip(data).filter(|(_, d)| !d.is_empty()) {
+            for ((name, series), own) in names.iter().zip(data).zip(fields).filter(|((_, d), _)| !d.is_empty()) {
                 let value = series.get(t).copied().flatten();
-                let value = value.map_or("No data".into(), |v| with_unit(options.number(v), unit));
+                let value = value.map_or("No data".into(), |v| with_unit(own.number(v), unit));
                 let _ = write!(text, "\n{name}: {}", value);
             }
             let (left, right) = column(bar, times, i);
@@ -779,38 +795,102 @@ fn axis(
     (low, high, ticks)
 }
 
+/// The scale of one side of the plot: its bounds, ticks and the way from a value to a height.
+struct Side {
+    low: f64,
+    high: f64,
+    ticks: Vec<f64>,
+    scale: Scale,
+}
+
+impl Side {
+    fn new(bar: bool, spots: &[BTreeMap<i64, Option<(f64, f64)>>], limits: &[(f64, Level)], options: &Options) -> Self {
+        let stacked = options.style.stack != Stack::None;
+        let ends = spots
+            .iter()
+            .flat_map(|d| d.values().flatten())
+            .flat_map(|(base, top)| [Some(*top), stacked.then_some(*base)])
+            .flatten();
+        let (low, high, ticks) = axis(bar, ends, limits, options);
+        Self {
+            low,
+            high,
+            ticks,
+            scale: options.style.scale,
+        }
+    }
+
+    /// Percent from the top of the plot.
+    fn y(&self, v: f64) -> f64 {
+        let v = if matches!(self.scale, Scale::Log(_)) {
+            v.max(self.low)
+        } else {
+            v
+        };
+        let (bottom, top) = (warp(self.scale, self.low), warp(self.scale, self.high));
+        (top - warp(self.scale, v)) / (top - bottom) * 100.0
+    }
+
+    fn labels(&self, options: &Options, anchor: &'static str) -> Vec<Tick> {
+        let step = self.ticks.windows(2).map(|w| w[1] - w[0]).next().unwrap_or(1.0);
+        self.ticks
+            .iter()
+            .map(|&v| Tick {
+                at: pct(self.y(v)),
+                t: None,
+                label: match self.scale {
+                    _ if !matches!(options.unit.as_str(), "" | "none") => options.number(v),
+                    Scale::Linear => tick(v, step),
+                    _ => tick(v, v.abs().max(1e-9)),
+                },
+                anchor,
+            })
+            .collect()
+    }
+}
+
 fn plot(
     bar: bool,
     data: &[BTreeMap<i64, Option<f64>>],
     times: &[i64],
     dated: bool,
     options: &Options,
+    fields: &[std::borrow::Cow<'_, Options>],
     tones: &[&'static str],
 ) -> Plot {
     let style = &options.style;
-    let spots = stacked(data, style.stack);
+    let own = |s: usize| fields.get(s).map_or(options, |f| &**f);
+    let is_bar = |s: usize| bar || own(s).style.draw == Draw::Bars;
+    // Series that ask for the right axis get their own scale, unless all of them sit there.
+    let mut second: Vec<bool> = (0..data.len())
+        .map(|s| !style.axis_right && own(s).style.axis_right && !data[s].is_empty())
+        .collect();
+    if (0..data.len()).all(|s| second[s] || data[s].is_empty()) {
+        second.fill(false);
+    }
+    let bar = (0..data.len()).any(is_bar) || bar || style.draw == Draw::Bars;
+    let side = |wanted: bool| -> Vec<BTreeMap<i64, Option<f64>>> {
+        data.iter()
+            .zip(&second)
+            .map(|(d, on)| if *on == wanted { d.clone() } else { BTreeMap::new() })
+            .collect()
+    };
+    let mut spots = stacked(&side(false), style.stack);
+    let right = stacked(&side(true), style.stack);
+    let right_options = second.iter().position(|on| *on).map(own);
     let limits: Vec<(f64, Level)> = options
         .steps
         .iter()
-        .filter(|_| options.lines || style.threshold_area)
+        .filter(|_| options.lines || style.threshold_area || fields.iter().any(|f| f.style.graded))
         .filter_map(|s| Some((options.bound(s).filter(|v| v.abs() < LIMIT)?, s.level)))
         .collect();
-    let ends = spots
-        .iter()
-        .flat_map(|d| d.values().flatten())
-        .flat_map(|(base, top)| [Some(*top), (style.stack != Stack::None).then_some(*base)])
-        .flatten();
-    let (low, high, ticks) = axis(bar, ends, &limits, options);
-    let (bottom, top) = (warp(style.scale, low), warp(style.scale, high));
-    // Percent from the top of the plot.
-    let y = |v: f64| {
-        let v = if matches!(style.scale, Scale::Log(_)) {
-            v.max(low)
-        } else {
-            v
-        };
-        (top - warp(style.scale, v)) / (top - bottom) * 100.0
-    };
+    let left = Side::new(bar, &spots, &limits, options);
+    let other = right_options.map(|o| Side::new(bar, &right, &[], o));
+    let (low, high) = (left.low, left.high);
+    for (mine, theirs) in spots.iter_mut().zip(right) {
+        mine.extend(theirs);
+    }
+    let y = |v: f64| left.y(v);
     let inside = |v: f64| (-0.01..=100.01).contains(&v);
 
     let slots = times.len() as f64;
@@ -822,8 +902,6 @@ fn plot(
         label: style.axis_label.clone(),
         clip: options.min.is_some() || options.max.is_some(),
         fill: (style.fill > 0).then(|| format!("{:.2}", f64::from(style.fill) / 100.0)),
-        width: style.width,
-        dash: style.dash,
         scale: format!("{:.2}", style.point_size.map_or(1.0, |s| s / MARK_SIZE)),
         ..Plot::default()
     };
@@ -843,19 +921,19 @@ fn plot(
             }
         }
     }
-    let step = ticks.windows(2).map(|w| w[1] - w[0]).next().unwrap_or(1.0);
-    for v in ticks {
-        plot.y.push(Tick {
-            at: pct(y(v)),
-            t: None,
-            label: match style.scale {
-                _ if !matches!(options.unit.as_str(), "" | "none") => options.number(v),
-                Scale::Linear => tick(v, step),
-                _ => tick(v, v.abs().max(1e-9)),
-            },
-            anchor: if style.axis_right { "start" } else { "end" },
-        });
+    plot.y = left.labels(options, if style.axis_right { "start" } else { "end" });
+    if let (Some(other), Some(options)) = (&other, right_options) {
+        plot.y2 = other.labels(options, "start");
+        plot.clip |= options.min.is_some() || options.max.is_some();
     }
+    plot.stops = options
+        .steps
+        .iter()
+        .map(|step| {
+            let at = options.bound(step).map_or(0.0, |v| (100.0 - y(v)).clamp(0.0, 100.0));
+            (pct(at), step.level.class())
+        })
+        .collect();
     let mut marked = vec![(0, "start"), (times.len() / 2, "middle"), (times.len() - 1, "end")];
     marked.dedup_by_key(|t| t.0);
     if marked.len() == 1 || bar {
@@ -876,14 +954,31 @@ fn plot(
         }
     }
     // Piled bars share one slot, side by side ones split it.
-    let beside = if style.stack == Stack::None { data.len() } else { 1 };
+    let barred: Vec<usize> = (0..data.len()).filter(|s| is_bar(*s)).collect();
+    let beside = if style.stack == Stack::None {
+        barred.len().max(1)
+    } else {
+        1
+    };
     let group = 100.0 * style.group_width;
     let width = group / slots / beside as f64;
-    let zero = y(if matches!(style.scale, Scale::Log(_)) { low } else { 0.0 }).clamp(0.0, 100.0);
     for (s, series) in spots.iter().enumerate() {
+        let (scale, log_low) = match &other {
+            Some(other) if second[s] => (other, other.low),
+            _ => (&left, low),
+        };
+        let y = |v: f64| scale.y(v);
+        let zero = y(if matches!(scale.scale, Scale::Log(_)) {
+            log_low
+        } else {
+            0.0
+        })
+        .clamp(0.0, 100.0);
+        let unit = own(s);
+        let st = &unit.style;
         let kind = s % STYLES;
         let tone = tones.get(s).copied().unwrap_or_default();
-        if bar {
+        if is_bar(s) {
             for (i, t) in times.iter().enumerate() {
                 let Some((base, value)) = series.get(t).copied().flatten() else {
                     continue;
@@ -894,8 +989,12 @@ fn plot(
                     y(base).clamp(0.0, 100.0)
                 };
                 let to = y(value).clamp(0.0, 100.0);
-                let offset = if beside == 1 { 0 } else { s };
-                let left = x(i) - group / 2.0 / slots + width * offset as f64;
+                let offset = match beside {
+                    1 => 0,
+                    _ => barred.iter().position(|b| *b == s).unwrap_or_default(),
+                };
+                let middle = x(i) + st.bar_alignment * group / 2.0 / slots;
+                let left = middle - group / 2.0 / slots + width * offset as f64;
                 let inset = width * (1.0 - style.bar_width) / 2.0;
                 plot.bars.push(Bar {
                     row: i,
@@ -911,7 +1010,7 @@ fn plot(
                         .unwrap_or(times.len() * data.len() <= 12)
                         .then(|| {
                             let value = data[s].get(t).copied().flatten().unwrap_or_default();
-                            (options.number(value), pct(left + width / 2.0))
+                            (unit.number(value), pct(left + width / 2.0))
                         }),
                 });
             }
@@ -921,7 +1020,7 @@ fn plot(
         let mut runs: Vec<Vec<(f64, f64, f64)>> = vec![Vec::new()];
         for (t, spot) in series {
             let i = times.binary_search(t).unwrap_or_default();
-            let drawable = spot.filter(|s| !matches!(style.scale, Scale::Log(_)) || s.1 > 0.0);
+            let drawable = spot.filter(|s| !matches!(scale.scale, Scale::Log(_)) || s.1 > 0.0);
             match drawable {
                 Some((base, value)) => {
                     let under = if style.stack == Stack::None { zero } else { y(base) };
@@ -929,24 +1028,33 @@ fn plot(
                         run.push((x(i), y(value), under));
                     }
                 }
-                None if !style.span_gaps => runs.push(Vec::new()),
+                None if !st.span_gaps => runs.push(Vec::new()),
                 None => {}
             }
         }
         let mut path = String::new();
         for run in runs.iter().filter(|r| !r.is_empty()) {
             let line: Vec<(f64, f64)> = run.iter().map(|p| (p.0 * 10.0, p.1 * 10.0)).collect();
-            if style.draw != Draw::Points {
+            if st.draw != Draw::Points {
                 let _ = write!(path, "M{:.1} {:.1}", line[0].0, line[0].1);
-                trace(&mut path, &line, style.interpolation);
-                if style.fill > 0 && line.len() > 1 {
+                trace(&mut path, &line, st.interpolation);
+                if st.fill > 0 && line.len() > 1 {
                     let base: Vec<(f64, f64)> = run.iter().map(|p| (p.0 * 10.0, p.2 * 10.0)).collect();
-                    plot.areas.push((kind, tone, area(&line, &base, style.interpolation)));
+                    plot.areas.push(Path {
+                        style: kind,
+                        tone,
+                        d: area(&line, &base, st.interpolation),
+                        width: None,
+                        dash: None,
+                        fill: Some(format!("{:.2}", f64::from(st.fill) / 100.0)),
+                        fade: st.fade,
+                        graded: st.graded,
+                    });
                 }
             }
             // A lone point has no line segment, so without a marker it would vanish.
-            let marked = match style.points {
-                _ if style.draw == Draw::Points || run.len() == 1 => true,
+            let marked = match st.points {
+                _ if st.draw == Draw::Points || run.len() == 1 => true,
                 Some(wanted) => wanted,
                 None => series.len() <= MAX_MARKED,
             };
@@ -960,7 +1068,16 @@ fn plot(
             }
         }
         if !path.is_empty() {
-            plot.lines.push((kind, tone, path));
+            plot.lines.push(Path {
+                style: kind,
+                tone,
+                d: path,
+                width: st.width,
+                dash: st.dash,
+                fill: None,
+                fade: false,
+                graded: st.graded,
+            });
         }
     }
     plot
@@ -1083,6 +1200,25 @@ mod tests {
                     .collect(),
             }],
         }
+    }
+
+    #[test]
+    fn a_series_override_takes_its_own_drawing_and_right_axis() {
+        let mut c = chart(Kind::Line, &[Some(1.0), Some(2.0)]);
+        c.series.push(Series {
+            name: "errors".into(),
+            points: vec![(T0, Some(500.0)), (T0 + 60, Some(900.0))],
+        });
+        c.options = Options::read(&json!({ "fieldConfig": {
+            "defaults": { "custom": { "fillOpacity": 20, "gradientMode": "opacity" } },
+            "overrides": [{ "matcher": { "id": "byName", "options": "errors" }, "properties": [
+                { "id": "custom.axisPlacement", "value": "right" }, { "id": "custom.drawStyle", "value": "bars" },
+                { "id": "custom.barAlignment", "value": 1 }] }] } }));
+        let html = c.render().unwrap();
+        for part in ["y-axis second", ">900<", "bar s1", "linearGradient", "url(#c1-f0)"] {
+            assert!(html.contains(part), "missing {part} in {html}");
+        }
+        assert!(!html.contains("line s1"), "{html}");
     }
 
     #[test]
