@@ -756,3 +756,14 @@ async fn the_server_names_the_zone_nobody_chose(pool: PgPool) {
     let (_, _, html) = send(&pool, "superadmin", "/d/d1", None).await;
     assert!(html.contains("Asia/Jakarta") || html.contains("WIB"), "{html}");
 }
+
+#[sqlx::test]
+async fn a_text_panel_can_hold_html(pool: PgPool) {
+    save(&pool, json!({ "uid": "tx", "title": "Words", "panels": [] })).await;
+    let text = "version=1&title=Note&type=text&width=12&action=save&text_mode=html&content=";
+    let form = format!("{text}%3Cb%3Ebold%3C%2Fb%3E%3Cscript%3Ebad%28%29%3C%2Fscript%3E");
+    let (status, _, html) = send(&pool, "superadmin", "/d/tx/panel/new", Some(&form)).await;
+    assert_eq!(status, 303, "{html}");
+    let (_, _, html) = send(&pool, "user", "/d/tx", None).await;
+    assert!(html.contains("<b>bold</b>") && !html.contains("bad()"), "{html}");
+}

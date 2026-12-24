@@ -46,6 +46,7 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["json"] }
 webpki-roots = "1"
 roxmltree = "0.21"
+ammonia = "4.2.7"
 
 [dev-dependencies]
 rand = "0.8"

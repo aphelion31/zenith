@@ -1,7 +1,24 @@
-//! Markdown of text panels as safe HTML: raw HTML is shown as text and only ordinary links stay.
-//! Dependencies: pulldown-cmark. Main: render. Side effects: None.
+//! The text of text panels and notebooks as safe HTML. In markdown, raw HTML is shown as text and
+//! only ordinary links stay. In HTML, everything that could run or restyle the page is taken out.
+//! Dependencies: pulldown-cmark, ammonia. Main: render, panel. Side effects: None.
 
 use pulldown_cmark::{CowStr, Event, Options, Parser, Tag, TagEnd, html};
+use serde_json::Value;
+
+/// How a text panel reads its text, the first one unless it says otherwise.
+pub const MODES: [(&str, &str); 3] = [("markdown", "Markdown"), ("html", "HTML"), ("code", "Code")];
+
+/// The text of a text panel as written, and as HTML unless it is code.
+pub fn panel(panel: &Value) -> (&str, Option<String>) {
+    let content = panel["options"]["content"].as_str().or(panel["content"].as_str());
+    let raw = content.unwrap_or_default();
+    let html = match panel["options"]["mode"].as_str().unwrap_or(MODES[0].0) {
+        "markdown" => Some(render(raw)),
+        "html" => Some(ammonia::clean(raw)),
+        _ => None,
+    };
+    (raw, html)
+}
 
 fn safe(url: CowStr) -> CowStr {
     let lower = url.to_ascii_lowercase();
@@ -59,5 +76,20 @@ mod tests {
         let html = render("[a](javascript:alert(1)) [b](DATA:text/html,x) ![pic](vbscript:x)");
         assert_eq!(html.matches("href=\"#\"").count(), 3, "{html}");
         assert!(!render("![pic](https://example.com/a.png)").contains("<img"));
+    }
+
+    #[test]
+    fn html_panels_keep_their_markup_but_nothing_that_acts() {
+        let json = |mode: &str| {
+            serde_json::json!({ "options": { "mode": mode, "content": "<h2 onclick=\"x()\" style=\"position:fixed\">Hi</h2><script>x()</script>\
+                <a href=\"javascript:x()\">a</a><iframe src=\"https://example.com\"></iframe><form action=\"/api\"><input></form>" } })
+        };
+        let html = panel(&json("html")).1.unwrap();
+        assert!(html.starts_with("<h2>Hi</h2>"), "{html}");
+        for bad in ["script", "onclick", "style", "iframe", "<form", "<input"] {
+            assert!(!html.contains(bad), "{bad}: {html}");
+        }
+        assert_eq!(panel(&json("code")).1, None);
+        assert!(panel(&json("markdown")).1.unwrap().contains("&lt;h2"));
     }
 }

@@ -24,7 +24,7 @@ use crate::frame::Frame;
 use super::{
     chart::{Series, clock, reading},
     dashboards::{cells, default_source, panels as all_panels, queries, series_of, when, zone},
-    image_page, layout,
+    image_page, layout, markdown,
     options::Options,
     panels, variables,
 };
@@ -176,14 +176,15 @@ fn body(out: &mut String, picture: &Picture, theme: &Theme, area: (f64, f64, f64
     let fits = (h / 16.0) as usize;
     match picture.kind.as_str() {
         "text" => {
-            let raw = picture.json["options"]["content"]
-                .as_str()
-                .or(picture.json["content"].as_str())
-                .unwrap_or_default();
-            for (i, words) in raw.lines().take(fits).enumerate() {
+            let (raw, html) = markdown::panel(&picture.json);
+            let lines = match html {
+                Some(html) => image_page::words_of(&html),
+                None => raw.lines().map(str::to_owned).collect(),
+            };
+            for (i, words) in lines.iter().take(fits).enumerate() {
                 text(out, x, line(i), 12, theme.text, "start", words);
             }
-            !raw.is_empty()
+            !lines.is_empty()
         }
         "timeseries" | "barchart" => chart(out, picture, theme, area),
         "stat" => {

@@ -98,7 +98,8 @@ pub fn words_of(html: &str) -> Vec<String> {
         };
         match tag.split([' ', '\n']).next().unwrap_or_default() {
             "/td" | "/th" => plain.push_str(" | "),
-            "/tr" | "/li" | "/p" | "/div" | "/h2" | "/h3" | "/h4" | "/caption" | "/figcaption" | "/summary" | "br" => {
+            "/tr" | "/li" | "/p" | "/div" | "/h1" | "/h2" | "/h3" | "/h4" | "/h5" | "/h6" | "/caption"
+            | "/figcaption" | "/summary" | "br" => {
                 plain.push('\0');
             }
             _ => plain.push(' '),
