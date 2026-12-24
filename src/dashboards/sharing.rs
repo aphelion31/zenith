@@ -39,8 +39,26 @@ struct NewSnapshot {
     external: bool,
 }
 
-async fn create(me: Session, State(pool): State<PgPool>, Json(new): Json<NewSnapshot>) -> Result<Json<Value>, Error> {
-    me.require_editor()?;
+/// The org a snapshot request acts in: the caller's, who must be an editor, or with
+/// `snapshots.public_mode` the first one for a caller nobody knows.
+async fn snapshot_org(pool: &PgPool, me: Result<Session, Error>) -> Result<i64, Error> {
+    let public = crate::platform::stored(pool, "snapshots.public_mode").await.as_deref() == Some("true");
+    match me {
+        Ok(me) => {
+            me.require_editor()?;
+            Ok(me.org_id)
+        }
+        Err(_) if public => Ok(sqlx::query_scalar("SELECT min(id) FROM org").fetch_one(pool).await?),
+        Err(error) => Err(error),
+    }
+}
+
+async fn create(
+    me: Result<Session, Error>,
+    State(pool): State<PgPool>,
+    Json(new): Json<NewSnapshot>,
+) -> Result<Json<Value>, Error> {
+    let org_id = snapshot_org(&pool, me).await?;
     if new.external || !new.dashboard.is_object() {
         return Err(bad("Send a dashboard object, external snapshots are not supported"));
     }
@@ -49,7 +67,7 @@ async fn create(me: Session, State(pool): State<PgPool>, Json(new): Json<NewSnap
          VALUES ($1, $2, $3, CASE WHEN $4 > 0 THEN now() + make_interval(secs => $4) END)
          RETURNING id, key, delete_key",
     )
-    .bind(me.org_id)
+    .bind(org_id)
     .bind(new.name)
     .bind(new.dashboard)
     .bind(f64::from(new.expires))
@@ -141,13 +159,13 @@ pub(crate) async fn remove(
 }
 
 async fn remove_by_delete_key(
-    me: Session,
+    me: Result<Session, Error>,
     State(pool): State<PgPool>,
     Path(key): Path<String>,
 ) -> Result<Json<Value>, Error> {
-    me.require_editor()?;
+    let org_id = snapshot_org(&pool, me).await?;
     let sql = "DELETE FROM snapshot WHERE org_id = $1 AND delete_key = $2";
-    delete(&pool, sql, me.org_id, key).await
+    delete(&pool, sql, org_id, key).await
 }
 
 async fn options(_me: Session) -> Json<Value> {

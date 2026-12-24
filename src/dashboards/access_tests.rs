@@ -443,3 +443,19 @@ async fn a_dashboard_file_is_the_home_of_those_who_chose_none(pool: PgPool) {
     assert_eq!(versions, 1);
     std::fs::remove_file(path).unwrap();
 }
+
+#[sqlx::test]
+async fn public_mode_lets_anyone_keep_a_snapshot(pool: PgPool) {
+    crate::tests::call(&pool, "GET", "/api/user", Some("superadmin"), None).await;
+    let body = json!({ "dashboard": { "title": "T" } });
+    let denied = crate::tests::call(&pool, "POST", "/api/snapshots", None, Some(body.clone())).await;
+    assert_eq!(denied.0, 401);
+    sqlx::query("INSERT INTO server_setting (key, value) VALUES ('snapshots.public_mode', 'true')")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let made = crate::tests::call(&pool, "POST", "/api/snapshots", None, Some(body)).await;
+    assert_eq!(made.0, 200, "{}", made.1);
+    let delete = made.1["deleteUrl"].as_str().unwrap().to_owned();
+    assert_eq!(crate::tests::call(&pool, "GET", &delete, None, None).await.0, 200);
+}

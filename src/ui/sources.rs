@@ -260,6 +260,8 @@ async fn choose(Extension(base): Extension<Base>, State(pool): State<PgPool>, me
 #[derive(Template)]
 #[template(path = "sources_edit.html")]
 struct Edit {
+    /// (jsonData key, label, on)
+    toggles: Vec<(&'static str, &'static str, bool)>,
     shell: Shell,
     heading: String,
     kind_name: String,
@@ -303,7 +305,24 @@ fn header_numbers(json_data: &Value) -> Vec<u32> {
 }
 
 /// The form of a source in the API shape. A new one only has its `type`.
-fn form_of(base: &Base, shell: Shell, source: &Value, can_edit: bool) -> Edit {
+/// Server settings that decide which switches the form has and how they start.
+struct Switches {
+    manage_alerts: bool,
+    record_target: bool,
+    socks: bool,
+}
+
+async fn switches(pool: &PgPool) -> Switches {
+    let is_not = async |key: &str| crate::platform::stored(pool, key).await.as_deref() != Some("false");
+    let proxied = crate::platform::stored(pool, "secure_socks_datasource_proxy.enabled").await;
+    Switches {
+        manage_alerts: is_not("datasources.default_manage_alerts_ui_toggle").await,
+        record_target: is_not("datasources.default_allow_recording_rules_target_alerts_ui_toggle").await,
+        socks: proxied.as_deref() == Some("true") && is_not("secure_socks_datasource_proxy.show_ui").await,
+    }
+}
+
+fn form_of(base: &Base, shell: Shell, source: &Value, can_edit: bool, server: &Switches) -> Edit {
     let kind = text(&source["type"]);
     let uid = text(&source["uid"]);
     let (kind_name, fields) = type_of(&kind);
@@ -325,7 +344,33 @@ fn form_of(base: &Base, shell: Shell, source: &Value, can_edit: bool) -> Edit {
     } else {
         (name.clone(), format!("/sources/edit/{uid}"))
     };
+    let mut toggles = Vec::new();
+    let mut offer = |key: &'static str, label: &'static str, default: bool| {
+        toggles.push((key, label, json_data[key].as_bool().unwrap_or(default)));
+    };
+    if matches!(kind.as_str(), "prometheus" | "loki") {
+        offer(
+            "manageAlerts",
+            "Show its own alert rules under Alerting",
+            server.manage_alerts,
+        );
+    }
+    if kind == "prometheus" {
+        offer(
+            "allowAsRecordingRulesTarget",
+            "Recording rules may write to it",
+            server.record_target,
+        );
+    }
+    if server.socks && fields != Fields::Builtin {
+        offer(
+            "enableSecureSocksProxy",
+            "Connect through the secure socks proxy",
+            false,
+        );
+    }
     Edit {
+        toggles,
         action: base.url(&action),
         shell,
         heading,
@@ -440,6 +485,12 @@ fn settings(old: &Value, form: &HashMap<String, String>) -> Value {
         }
         Fields::Builtin => body["url"] = json!(""),
     }
+    // A switch the form did not offer keeps what is stored.
+    for key in ["manageAlerts", "allowAsRecordingRulesTarget", "enableSecureSocksProxy"] {
+        if form.contains_key(&format!("has_{key}")) {
+            json_data.insert(key.to_owned(), json!(form.contains_key(key)));
+        }
+    }
     body["jsonData"] = Value::Object(json_data);
     body["secureJsonData"] = Value::Object(secrets);
     body
@@ -483,7 +534,10 @@ async fn new_form(
     Path(kind): Path<String>,
 ) -> Response {
     match starting(&base, &pool, me, &kind).await {
-        Ok((shell, _, source)) => page(StatusCode::OK, &form_of(&base, shell, &source, true)),
+        Ok((shell, _, source)) => page(
+            StatusCode::OK,
+            &form_of(&base, shell, &source, true, &switches(&pool).await),
+        ),
         Err(status) => problem(base, status),
     }
 }
@@ -509,13 +563,13 @@ async fn create(
     let mut body = settings(&blank, &form);
     body["uid"] = json!("");
     let saved = match serde_json::from_value(body.clone()) {
-        Ok(new) => data::create(me, State(pool), Extension(key), Json(new)).await,
+        Ok(new) => data::create(me, State(pool.clone()), Extension(key), Json(new)).await,
         Err(_) => return problem(base, StatusCode::BAD_REQUEST),
     };
     match saved {
         Ok(Json(saved)) => after_save(&base, &text(&saved["datasource"]["uid"]), &form),
         Err(error) => {
-            let mut shown = form_of(&base, shell, &retyped(blank, &body), true);
+            let mut shown = form_of(&base, shell, &retyped(blank, &body), true, &switches(&pool).await);
             shown.error = error.to_string();
             page(error.status(), &shown)
         }
@@ -547,7 +601,7 @@ async fn edit_form(
         Ok(can_edit) => can_edit,
         Err(error) => return problem(base, error.status()),
     };
-    let mut shown = form_of(&base, shell, &source, can_edit);
+    let mut shown = form_of(&base, shell, &source, can_edit, &switches(&pool).await);
     shown.saved = params.contains_key("saved");
     if params.contains_key("test") {
         shown.tested = match data::check_health(&pool, &key, &me, &uid).await {
@@ -585,7 +639,7 @@ async fn edit(
         if !form.contains_key("confirm") {
             Error::new(StatusCode::BAD_REQUEST, "Tick the box to confirm the removal")
         } else {
-            match data::remove_uid(me, State(pool), Path(uid)).await {
+            match data::remove_uid(me, State(pool.clone()), Path(uid)).await {
                 Ok(_) => return Redirect::to(&base.url("/sources")).into_response(),
                 Err(error) => error,
             }
@@ -594,7 +648,7 @@ async fn edit(
         let Ok(new) = serde_json::from_value(body.clone()) else {
             return problem(base, StatusCode::BAD_REQUEST);
         };
-        match data::update(me, State(pool), Extension(key), Path(uid.clone()), Json(new)).await {
+        match data::update(me, State(pool.clone()), Extension(key), Path(uid.clone()), Json(new)).await {
             Ok(_) => return after_save(&base, &uid, &form),
             Err(error) => error,
         }
@@ -604,7 +658,7 @@ async fn edit(
     } else {
         source
     };
-    let mut shown = form_of(&base, shell, &shown, true);
+    let mut shown = form_of(&base, shell, &shown, true, &switches(&pool).await);
     shown.error = refused.to_string();
     page(refused.status(), &shown)
 }

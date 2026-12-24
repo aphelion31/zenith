@@ -163,6 +163,7 @@ async fn main() -> anyhow::Result<()> {
     storage::sweep(images.clone());
     let router = platform::switches(router, &settings);
     let router = platform::compress(router, &settings);
+    let router = platform::read_timeout(router, &settings);
     let router = platform::secure(router, platform::security_headers(&settings));
     for kind in [
         provision::Kind::DataSources,

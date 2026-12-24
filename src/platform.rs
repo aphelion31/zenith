@@ -228,6 +228,12 @@ const SETTINGS: &[(&str, Check)] = &[
     ("dashboards.default_home_dashboard_path", |v| {
         std::path::Path::new(v).is_absolute()
     }),
+    (
+        "datasources.default_allow_recording_rules_target_alerts_ui_toggle",
+        flag,
+    ),
+    ("datasources.default_manage_alerts_ui_toggle", flag),
+    ("secure_socks_datasource_proxy.show_ui", flag),
     ("date_formats.full_date", |v| !v.is_empty()),
     ("date_formats.interval_day", |v| !v.is_empty()),
     ("date_formats.interval_hour", |v| !v.is_empty()),
@@ -357,6 +363,7 @@ const SETTINGS: &[(&str, Check)] = &[
     ("public_dashboards.enabled", flag),
     ("query_history.enabled", flag),
     ("snapshots.enabled", flag),
+    ("snapshots.public_mode", flag),
     ("unified_alerting.execute_alerts", flag),
     ("unified_alerting.screenshots.capture", flag),
     ("unified_alerting.screenshots.capture_timeout", |v| {
@@ -432,6 +439,7 @@ const SETTINGS: &[(&str, Check)] = &[
         v.parse::<u64>().is_ok_and(|n| n > 0)
     }),
     ("tracing.opentelemetry.file.capture_duration", span),
+    ("server.read_timeout", |v| crate::alerting::duration(v).is_some()),
     ("server.router_logging", flag),
     ("tracing.opentelemetry.otlp.address", |v| {
         v.starts_with("http://") || v.starts_with("https://")
@@ -625,6 +633,34 @@ pub async fn stored(pool: &PgPool, key: &str) -> Option<String> {
             tracing::warn!(%error, key, "a setting could not be read");
             None
         })
+}
+
+/// Gives a request `server.read_timeout` to send its body, 0 or unset gives it all the time it
+/// takes. The headers are not covered.
+pub fn read_timeout(router: Router, settings: &Settings) -> Router {
+    let limit = value(settings, "server.read_timeout").and_then(crate::alerting::duration);
+    let limit = u64::try_from(limit.unwrap_or_default()).unwrap_or_default();
+    if limit == 0 {
+        return router;
+    }
+    let limit = std::time::Duration::from_secs(limit);
+    router.layer(axum::middleware::map_request(
+        move |request: axum::extract::Request| async move { request.map(|body| deadline(body, limit)) },
+    ))
+}
+
+/// The same body, which fails once `limit` has passed.
+fn deadline(body: axum::body::Body, limit: std::time::Duration) -> axum::body::Body {
+    use futures_util::StreamExt as _;
+    let until = tokio::time::Instant::now() + limit;
+    let chunks = futures_util::stream::unfold(Some(body.into_data_stream()), move |body| async move {
+        let mut body = body?;
+        match tokio::time::timeout_at(until, body.next()).await {
+            Ok(chunk) => Some((chunk?, Some(body))),
+            Err(_) => Some((Err(axum::Error::new("the request was not sent in time")), None)),
+        }
+    });
+    axum::body::Body::from_stream(chunks)
 }
 
 /// Replaces the stored settings, so that removing a variable restores the default.
@@ -1235,5 +1271,19 @@ mod tests {
         ] {
             assert!(command(&pool, args).await.is_err(), "{args:?}");
         }
+    }
+}
+
+#[cfg(test)]
+mod read_timeout_tests {
+    use axum::body::{Body, to_bytes};
+
+    #[tokio::test]
+    async fn a_body_that_stalls_is_given_up() {
+        let stalled = Body::from_stream(futures_util::stream::pending::<Result<String, axum::Error>>());
+        let short = std::time::Duration::from_millis(20);
+        assert!(to_bytes(super::deadline(stalled, short), 100).await.is_err());
+        let whole = super::deadline(Body::from("abc"), short);
+        assert_eq!(to_bytes(whole, 100).await.unwrap(), "abc");
     }
 }
