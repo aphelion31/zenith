@@ -32,7 +32,7 @@ use super::{
     links::{self, Link},
     markdown,
     options::Options,
-    panels, saved_views,
+    panels, saved_views, starters,
     variables::{self, Variable},
 };
 use crate::platform;
