@@ -14,6 +14,7 @@ use sqlx::PgPool;
 use super::{
     notifier::Active,
     routing::{Labels, Matcher},
+    settings::Settings,
 };
 use crate::{AppState, error::Error, session::Session};
 
@@ -156,6 +157,25 @@ pub async fn read(me: Session, State(pool): State<PgPool>, Path(id): Path<String
 pub async fn save(me: Session, State(pool): State<PgPool>, Json(draft): Json<Draft>) -> Result<Json<Value>, Error> {
     me.require_editor()?;
     draft.check()?;
+    let settings = Settings::load(&pool).await?;
+    let refuse = |problem| Error::new(StatusCode::BAD_REQUEST, problem);
+    let size = json!(draft.matchers).to_string().len() + draft.comment.len();
+    let largest = settings.number("unified_alerting.alertmanager_max_silence_size_bytes");
+    if largest.is_some_and(|largest| largest > 0 && i64::try_from(size).unwrap_or(i64::MAX) > largest) {
+        return Err(refuse("The silence is too large"));
+    }
+    let most = settings.number("unified_alerting.alertmanager_max_silences_count");
+    if let Some(most @ 1..) = most {
+        let count: i64 =
+            sqlx::query_scalar("SELECT count(*) FROM silence WHERE org_id = $1 AND ends_at > now() AND id <> $2")
+                .bind(me.org_id)
+                .bind(&draft.id)
+                .fetch_one(&pool)
+                .await?;
+        if count >= most {
+            return Err(refuse("The org has as many silences as this server allows"));
+        }
+    }
     let sql = if draft.id.is_empty() {
         "INSERT INTO silence (org_id, matchers, starts_at, ends_at, created_by, comment)
          SELECT $1, $3, $4, $5, $6, $7 WHERE $2 = '' RETURNING id"

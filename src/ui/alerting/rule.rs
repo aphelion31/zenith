@@ -844,7 +844,7 @@ pub(super) async fn edit(
 }
 
 async fn try_out(pool: &PgPool, org_id: i64, rule: &Rule) -> Preview {
-    let (seen, queries) = evaluator::observe(pool, org_id, rule, Utc::now()).await;
+    let (seen, queries) = evaluator::observe(pool, org_id, rule, Utc::now(), evaluator::TIMEOUT).await;
     let samples = queries
         .iter()
         .flat_map(|(name, series)| series.iter().map(move |one| (name, one)))

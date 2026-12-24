@@ -22,6 +22,12 @@ lists every capability in scope and whether it is done.
 | `ZENITH_SMTP_ENABLED`, `ZENITH_SMTP_SKIP_VERIFY`, `ZENITH_SMTP_EHLO_IDENTITY` | `false` turns mail off, `true` accepts any certificate, and the EHLO name |
 | `ZENITH_UNIFIED_ALERTING_EXECUTE_ALERTS`, `ZENITH_UNIFIED_ALERTING_DISABLED_ORGS` | `false` stops evaluating rules, or the org ids to skip |
 | `ZENITH_UNIFIED_ALERTING_ALLOWED_INTEGRATIONS` | Contact point types that may be set up, all when unset |
+| `ZENITH_UNIFIED_ALERTING_MIN_INTERVAL`, `_EVALUATION_TIMEOUT`, `_MAX_ATTEMPTS`, `_INITIAL_RETRY_DELAY`, `_MAX_RETRY_DELAY` | Evaluation pace and retries |
+| `ZENITH_UNIFIED_ALERTING_ALERTMANAGER_MAX_SILENCES_COUNT`, `_MAX_SILENCE_SIZE_BYTES` | Limits on silences |
+| `ZENITH_UNIFIED_ALERTING_STATE_HISTORY_ENABLED`, `_ANNOTATIONS_MAX_AGE` | Whether state history is kept and for how long, 30d when unset |
+| `ZENITH_UNIFIED_ALERTING_LIMIT_EMAIL_TO_ORG_MEMBERS` | `true` sends alert mail only to members of the org |
+| `ZENITH_RECORDING_RULES_ENABLED`, `_TIMEOUT`, `_MAX_WRITE_BATCH_SIZE` | Recording rule evaluation and writes |
+| `ZENITH_UNIFIED_ALERTING_DELETED_RULE_RETENTION`, `_RULE_VERSION_RECORD_LIMIT` | How long deleted rules stay (30d, `0` not at all) and how many versions a rule keeps |
 | `ZENITH_BASE_PATH` | Path prefix of all links and assets, empty by default, `/tools/zenith` behind Orbit |
 | `ZENITH_LOG_LEVEL` | `error`, `warn`, `info` (default), `debug` or `trace` |
 | `ZENITH_DATABASE_MAX_OPEN_CONN` | Connection pool size, default 10 |

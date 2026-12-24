@@ -17,7 +17,9 @@ use sqlx::PgPool;
 use super::{
     routing::Labels,
     rules::{Record, Rule},
+    settings::Settings,
     state::{Outcome, Policy, State},
+    versions,
 };
 use crate::{
     data::{
@@ -28,12 +30,15 @@ use crate::{
 };
 
 const TICK: Duration = Duration::from_secs(10);
-const TIMEOUT: Duration = Duration::from_secs(30);
+pub const TIMEOUT: Duration = Duration::from_secs(30);
 // ponytail: a tick waits for its slowest rule. Give every org its own loop if that ever delays others.
 const AT_ONCE: usize = 16;
 const MAX_INSTANCES: usize = 10_000;
 /// Evaluations in a row a series may be missing before its alert resolves.
 const MAX_MISSED: i32 = 2;
+const RETRY_DELAY: Duration = Duration::from_secs(1);
+const MAX_RETRY_DELAY: Duration = Duration::from_secs(4);
+const HISTORY_SECONDS: i64 = 30 * 86_400;
 
 pub async fn run(pool: PgPool) {
     let mut clock = tokio::time::interval(TICK);
@@ -53,29 +58,32 @@ struct Due {
     spec: sqlx::types::Json<Rule>,
     /// The `limit` of an imported group, 0 or nothing for none.
     series_limit: Option<i64>,
-    /// The server's own limit, 0 or less for none.
-    result_limit: Option<i64>,
 }
 
 /// Claims the due rules in one statement, so two servers never evaluate the same one.
 pub(super) async fn tick(pool: &PgPool, now: DateTime<Utc>) -> Result<(), sqlx::Error> {
+    let settings = Settings::load(pool).await?;
+    let recording = !settings.is("recording_rules.enabled", "false");
+    // Checked before the claim, so a rule that is skipped does not look evaluated.
+    let execute = !settings.is("unified_alerting.execute_alerts", "false");
     let due: Vec<Due> = sqlx::query_as(
         "UPDATE alert_rule SET evaluated_at = $1
          WHERE NOT is_paused
          AND (evaluated_at IS NULL OR evaluated_at <= $1 - make_interval(secs => interval_seconds))
-         AND NOT EXISTS (SELECT 1 FROM server_setting WHERE key = 'unified_alerting.execute_alerts' AND value = 'false')
-         AND NOT EXISTS (SELECT 1 FROM server_setting WHERE key = 'unified_alerting.disabled_orgs'
-             AND alert_rule.org_id::text = ANY(string_to_array(replace(value, ' ', ''), ',')))
-         RETURNING org_id, uid, spec, (prometheus->>'limit')::bigint AS series_limit,
-             (SELECT value::bigint FROM server_setting
-              WHERE key = 'quota.alerting_rule_evaluation_results') AS result_limit",
+         AND ($2 OR NOT spec ? 'record')
+         AND $3 AND org_id <> ALL($4)
+         RETURNING org_id, uid, spec, (prometheus->>'limit')::bigint AS series_limit",
     )
     .bind(now)
+    .bind(recording)
+    .bind(execute)
+    .bind(settings.disabled_orgs())
     .fetch_all(pool)
     .await?;
+    let settings = &settings;
     futures_util::stream::iter(due)
         .for_each_concurrent(AT_ONCE, |due| async move {
-            if let Err(error) = evaluate(pool, &due, now).await {
+            if let Err(error) = evaluate(pool, settings, &due, now).await {
                 tracing::error!(%error, org = due.org_id, rule = due.uid, "alert state was not stored");
             }
         })
@@ -86,27 +94,54 @@ pub(super) async fn tick(pool: &PgPool, now: DateTime<Utc>) -> Result<(), sqlx::
     )
     .execute(pool)
     .await?;
-    sqlx::query("DELETE FROM alert_history WHERE at < $1 - interval '30 days'")
+    let kept = settings.seconds("unified_alerting.state_history.annotations.max_age");
+    sqlx::query("DELETE FROM alert_history WHERE at < $1 - make_interval(secs => $2)")
         .bind(now)
+        .bind(kept.unwrap_or(HISTORY_SECONDS) as f64)
         .execute(pool)
         .await?;
+    versions::prune(pool, settings, now).await?;
     Ok(())
 }
 
-async fn evaluate(pool: &PgPool, due: &Due, now: DateTime<Utc>) -> Result<(), sqlx::Error> {
+async fn evaluate(pool: &PgPool, settings: &Settings, due: &Due, now: DateTime<Utc>) -> Result<(), sqlx::Error> {
     let started = Instant::now();
-    let (mut seen, queries) = observe(pool, due.org_id, &due.spec, now).await;
-    let limits = [due.series_limit, due.result_limit];
-    let limit = limits.into_iter().flatten().filter(|limit| *limit > 0).min();
+    let timeout = settings
+        .duration("unified_alerting.evaluation_timeout")
+        .unwrap_or(TIMEOUT);
+    let attempts = settings.number("unified_alerting.max_attempts").unwrap_or(1);
+    let longest = settings
+        .duration("unified_alerting.max_retry_delay")
+        .unwrap_or(MAX_RETRY_DELAY);
+    let mut pause = settings
+        .duration("unified_alerting.initial_retry_delay")
+        .unwrap_or(RETRY_DELAY);
+    let mut attempt = 1;
+    let (mut seen, queries) = loop {
+        let observed = observe(pool, due.org_id, &due.spec, now, timeout).await;
+        if observed.0.is_ok() || attempt >= attempts {
+            break observed;
+        }
+        attempt += 1;
+        tokio::time::sleep(pause.min(longest)).await;
+        pause = pause.saturating_mul(2);
+    };
+    let results = settings.number("quota.alerting_rule_evaluation_results");
+    let limit = [due.series_limit, results]
+        .into_iter()
+        .flatten()
+        .filter(|limit| *limit > 0)
+        .min();
     let count = seen.as_ref().map_or(0, BTreeMap::len);
     if limit.is_some_and(|limit| i64::try_from(count).unwrap_or(i64::MAX) > limit) {
         seen = Err("The rule returns more series than its limit allows".into());
     }
     let done = match (&due.spec.record, seen) {
-        (Some(target), Ok(series)) => record(pool, due, target, series, now).await,
+        (Some(target), Ok(series)) => record(pool, settings, due, target, series, now).await,
         (Some(_), Err(problem)) => Err(problem),
         (None, seen) => {
-            store(pool, due, &seen, &queries, now).await?;
+            let history = !settings.is("unified_alerting.state_history.enabled", "false");
+            store(pool, due, &seen, &queries, now, history).await?;
             seen.map(drop)
         }
     };
@@ -121,7 +156,14 @@ async fn evaluate(pool: &PgPool, due: &Due, now: DateTime<Utc>) -> Result<(), sq
 }
 
 /// Stores the result of a recording rule under its metric name, with the labels of the rule.
-async fn record(pool: &PgPool, due: &Due, target: &Record, series: Series, now: DateTime<Utc>) -> Result<(), String> {
+async fn record(
+    pool: &PgPool,
+    settings: &Settings,
+    due: &Due,
+    target: &Record,
+    series: Series,
+    now: DateTime<Utc>,
+) -> Result<(), String> {
     let mut uid = target.target_datasource_uid.clone();
     if uid.is_empty() {
         uid =
@@ -139,7 +181,18 @@ async fn record(pool: &PgPool, due: &Due, target: &Record, series: Series, now: 
             Some((labels, value?))
         })
         .collect();
-    remote_write::write(pool, due.org_id, &uid, &samples, now.timestamp_millis()).await
+    let batch = settings.number("recording_rules.max_write_batch_size").unwrap_or(0);
+    let batch = usize::try_from(batch).ok().filter(|batch| *batch > 0);
+    let write = async {
+        for samples in samples.chunks(batch.unwrap_or(samples.len()).max(1)) {
+            remote_write::write(pool, due.org_id, &uid, samples, now.timestamp_millis()).await?;
+        }
+        Ok(())
+    };
+    let timeout = settings.duration("recording_rules.timeout").unwrap_or(TIMEOUT);
+    tokio::time::timeout(timeout, write)
+        .await
+        .map_err(|_| "Storing the result took too long".to_owned())?
 }
 
 /// The value of the condition per label set, or why the rule could not be evaluated.
@@ -147,7 +200,13 @@ pub type Seen = Result<Series, String>;
 pub type Series = BTreeMap<Labels, Option<f64>>;
 
 /// The condition, and what every query that worked returned.
-pub async fn observe(pool: &PgPool, org_id: i64, rule: &Rule, now: DateTime<Utc>) -> (Seen, BTreeMap<String, Series>) {
+pub async fn observe(
+    pool: &PgPool,
+    org_id: i64,
+    rule: &Rule,
+    now: DateTime<Utc>,
+    timeout: Duration,
+) -> (Seen, BTreeMap<String, Series>) {
     let to = now.timestamp_millis();
     let longest = rule.data.iter().map(|query| query.relative_time_range.from).max();
     let range = Range {
@@ -175,7 +234,7 @@ pub async fn observe(pool: &PgPool, org_id: i64, rule: &Rule, now: DateTime<Utc>
             query["loadedDimensions"] = firing.clone();
         }
     }
-    let results = tokio::time::timeout(TIMEOUT, run_queries(pool, org_id, queries, range))
+    let results = tokio::time::timeout(timeout, run_queries(pool, org_id, queries, range))
         .await
         .map_err(|_| "The queries took too long".to_owned())
         .and_then(|results| results.map_err(|error| error.to_string()));
@@ -304,6 +363,7 @@ async fn store(
     seen: &Seen,
     queries: &BTreeMap<String, Series>,
     now: DateTime<Utc>,
+    keep_history: bool,
 ) -> Result<(), sqlx::Error> {
     let mut tx = pool.begin().await?;
     // Holds off an edit or delete of the rule until its state is written.
@@ -377,7 +437,7 @@ async fn store(
     .bind(due.org_id)
     .bind(&due.uid)
     .bind(now)
-    .bind(Value::from(history))
+    .bind(Value::from(if keep_history { history } else { Vec::new() }))
     .execute(&mut *tx)
     .await?;
     tx.commit().await

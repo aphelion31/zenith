@@ -15,6 +15,7 @@ use sqlx::PgPool;
 use super::{
     policies as notify,
     routing::{Labels, Route},
+    settings::Settings,
     state::{Policy, Reading},
     templates,
 };
@@ -372,7 +373,7 @@ pub async fn create(
         "INSERT INTO alert_rule
              (org_id, uid, folder_uid, rule_group, title, is_paused, spec, interval_seconds, position)
          SELECT $1, COALESCE(NULLIF($2, ''), gen_random_uuid()::text), $3, $4, $5, $6, $7,
-             COALESCE(min(interval_seconds), 60), COALESCE(max(position) + 1, 0)
+             COALESCE(min(interval_seconds), GREATEST(60, $8)), COALESCE(max(position) + 1, 0)
          FROM alert_rule WHERE org_id = $1 AND folder_uid = $3 AND rule_group = $4
          RETURNING uid, spec",
     )
@@ -383,6 +384,7 @@ pub async fn create(
     .bind(rule.title.trim())
     .bind(rule.is_paused)
     .bind(sqlx::types::Json(&rule))
+    .bind(i32::try_from(Settings::load(&pool).await?.min_interval()).unwrap_or(i32::MAX))
     .fetch_one(&mut *tx)
     .await
     .map_err(refused)?;
