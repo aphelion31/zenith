@@ -10,7 +10,7 @@ use reqwest::{
 use serde_json::Value;
 
 use super::{
-    DataSource, Secrets, limits,
+    DataSource, Secrets, caller, limits,
     query::{Outcome, Range, duration},
 };
 use crate::frame::{Field, Frame, Labels, Values};
@@ -164,6 +164,13 @@ pub async fn client(source: &DataSource) -> Result<(Client, String), String> {
 
 /// The credentials and headers configured on the data source, the only ones ever sent.
 fn authorize(source: &DataSource, secrets: &Secrets, mut request: RequestBuilder) -> RequestBuilder {
+    let (limits, caller) = (limits(), caller());
+    if limits.send_user_header && !caller.login.is_empty() {
+        request = request.header("x-grafana-user", caller.login);
+    }
+    if let (true, Some(agent)) = (limits.forward_user_agent, caller.agent) {
+        request = request.header("user-agent", agent);
+    }
     if source.basic_auth {
         request = request.basic_auth(&source.basic_auth_user, secrets.get("basicAuthPassword"));
     }

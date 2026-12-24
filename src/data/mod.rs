@@ -122,6 +122,9 @@ pub(crate) struct Limits {
     pub user_agent: String,
     pub log_requests: bool,
     pub expressions: bool,
+    pub series: usize,
+    pub send_user_header: bool,
+    pub forward_user_agent: bool,
     /// Ways a CloudWatch data source may sign in. All but `keys` use the server's own identity.
     pub aws_providers: String,
     pub aws_assume_role: bool,
@@ -151,6 +154,9 @@ impl Default for Limits {
             user_agent: "Zenith".into(),
             log_requests: false,
             expressions: true,
+            series: usize::MAX,
+            send_user_header: false,
+            forward_user_agent: false,
             aws_providers: "keys".into(),
             aws_assume_role: true,
             aws_external_id: String::new(),
@@ -181,7 +187,18 @@ impl Limits {
             keep_alive: seconds("dataproxy.keep_alive_seconds", base.keep_alive),
             response_bytes: number("dataproxy.response_limit").unwrap_or(base.response_bytes),
             rows: number("dataproxy.row_limit").unwrap_or(base.rows),
-            concurrent_queries: number("datasources.concurrent_query_count").unwrap_or(base.concurrent_queries),
+            // The smaller of the two settings that bound it.
+            concurrent_queries: [
+                number("datasources.concurrent_query_count"),
+                number("query.concurrent_query_limit"),
+            ]
+            .into_iter()
+            .flatten()
+            .min()
+            .unwrap_or(base.concurrent_queries),
+            series: number("dataproxy.series_limit").unwrap_or(base.series),
+            send_user_header: text("dataproxy.send_user_header") == Some("true"),
+            forward_user_agent: text("dataproxy.forward_user_agent") == Some("true"),
             user_agent: text("dataproxy.user_agent").map_or(base.user_agent, str::to_owned),
             log_requests: text("dataproxy.logging") == Some("true"),
             expressions: text("expressions.enabled") != Some("false"),
@@ -228,8 +245,24 @@ pub(crate) fn limits() -> Limits {
     LIMITS.get().cloned().unwrap_or_default()
 }
 
-/// A spawned query runs under the limits of its request.
+/// Who a request is made for, for the servers that the operator lets know it.
+#[derive(Clone, Default)]
+pub(crate) struct Caller {
+    pub login: String,
+    pub agent: Option<String>,
+}
+
+tokio::task_local! {
+    static CALLER: Caller;
+}
+
+pub(crate) fn caller() -> Caller {
+    CALLER.try_with(Clone::clone).unwrap_or_default()
+}
+
+/// A spawned query runs for the caller, and under the limits, of its request.
 fn inherit<F: Future>(work: F) -> impl Future<Output = F::Output> {
+    let work = CALLER.scope(caller(), work);
     #[cfg(test)]
     return TEST_LIMITS.scope(limits(), work);
     #[cfg(not(test))]
