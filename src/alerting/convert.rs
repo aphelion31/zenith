@@ -126,11 +126,13 @@ async fn document(pool: &PgPool, body: &Bytes) -> Result<Value, Error> {
 
 /// One group, or a rule file with its `groups` list.
 fn groups(mut document: Value) -> Result<Vec<Group>, Error> {
-    match document.get_mut("groups") {
-        Some(groups) => parse(groups.take()),
-        None if document.is_array() => parse(document),
-        None => Ok(vec![parse(document)?]),
+    if let Some(groups) = document.get_mut("groups") {
+        return parse(groups.take());
     }
+    if document.is_array() {
+        return parse(document);
+    }
+    Ok(vec![parse(document)?])
 }
 
 async fn options(pool: &PgPool, me: &Session, headers: &HeaderMap) -> Result<Options, Error> {
