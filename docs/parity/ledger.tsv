@@ -1106,7 +1106,7 @@ config	secretscan.revoke	n/a	Zenith uses no vendor token scanning service
 config	secure_socks_datasource_proxy.allow_insecure	done
 config	secure_socks_datasource_proxy.client_cert	done
 config	secure_socks_datasource_proxy.client_key	done
-config	secure_socks_datasource_proxy.enabled	done
+config	secure_socks_datasource_proxy.enabled	done	PostgreSQL and MySQL refuse verify-full through the proxy. A cloud identity of the server itself (instance, container, web identity or managed identity) is asked for directly
 config	secure_socks_datasource_proxy.proxy_address	done
 config	secure_socks_datasource_proxy.root_ca_cert	done
 config	secure_socks_datasource_proxy.server_name	done

@@ -216,7 +216,10 @@ impl Limits {
             expressions: text("expressions.enabled") != Some("false"),
             math_memory: number("expressions.math_expression_memory_limit").unwrap_or(base.math_memory),
             socks: (text("secure_socks_datasource_proxy.enabled") == Some("true")).then(|| {
-                let own = |name: &str| text(&format!("secure_socks_datasource_proxy.{name}")).map(str::to_owned);
+                let own = |name: &str| {
+                    let key = format!("secure_socks_datasource_proxy.{name}");
+                    platform::value(settings, &key).map(str::to_owned)
+                };
                 socks::Server {
                     address: own("proxy_address").unwrap_or_default(),
                     insecure: own("allow_insecure").is_some_and(|v| v == "true"),
