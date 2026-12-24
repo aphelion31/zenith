@@ -5,6 +5,7 @@ use sqlx::PgPool;
 
 use crate::AppState;
 
+pub mod alertmanager_sync;
 pub mod config_history;
 pub mod contact_points;
 pub mod convert;
@@ -47,6 +48,7 @@ pub fn start(
 ) -> tokio::task::JoinHandle<()> {
     let evaluator = tokio::spawn(evaluator::run(pool.clone(), stop));
     tokio::spawn(ruler_sync::run(pool.clone()));
+    tokio::spawn(alertmanager_sync::run(pool.clone()));
     let contacts = pool.clone();
     tokio::spawn(notifier::run(pool.clone(), move |org_id, uid, mut note| {
         let pool = contacts.clone();

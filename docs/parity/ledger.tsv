@@ -1739,7 +1739,7 @@ toggle	alerting.ruleReviews	n/a	Depends on the hosted upstream assistant service
 toggle	alerting.ruleStatusSync	n/a	Copies rule status onto the upstream Kubernetes-style rule objects, Zenith has one HTTP API over PostgreSQL
 toggle	alerting.rulesAPIV2	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	alerting.stateManagerRequireWarm	n/a	Protects an upstream multi tenant ruler that warms its state cache late, Zenith keeps alert state in PostgreSQL
-toggle	alerting.syncExternalAlertmanager	todo	Imported notification settings are not kept in step with a Mimir or Cortex Alertmanager
+toggle	alerting.syncExternalAlertmanager	done	Settings of a Mimir or Cortex Alertmanager can be kept imported
 toggle	alertingAIAnalyzeCentralStateHistory	n/a	Depends on the hosted upstream assistant service
 toggle	alertingAIGenTemplates	n/a	Depends on the hosted upstream assistant service
 toggle	alertingAlertListPanelEnhancements	done	The single number of an alert list panel links to the alert list with its filters

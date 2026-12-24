@@ -36,4 +36,17 @@
   </li>
   {% endfor %}
 </ul>
+{% if !alertmanagers.is_empty() %}
+<h2>Keep its notification settings here</h2>
+<p class="muted">Every 5 minutes the contact points, mute timings and routes of one Mimir or Cortex Alertmanager are imported again. What the last import made is replaced, so change it there, not here.</p>
+{% if !synced.1.is_empty() %}<p class="failure">{{ synced.1 }}</p>{% endif %}
+<form class="filter" method="post" action="{{ shell.base.url("/alerting/admin/sync") }}">
+  <label for="source">Alertmanager</label>
+  <select class="select" id="source" name="source">
+    <option value="">None, do not import</option>
+    {% for a in alertmanagers %}<option value="{{ a.uid }}"{% if a.uid == synced.0 %} selected{% endif %}>{{ a.name }}</option>{% endfor %}
+  </select>
+  <button class="btn" type="submit">Save</button>
+</form>
+{% endif %}
 {% endblock %}
