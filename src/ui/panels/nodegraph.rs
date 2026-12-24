@@ -13,7 +13,6 @@ const COLUMN: usize = 190;
 const ROW: usize = 76;
 
 struct Node {
-    id: String,
     title: String,
     subtitle: String,
     main: String,
@@ -73,8 +72,7 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
     let mut index: HashMap<String, usize> = HashMap::new();
     let mut cut = false;
     let node = |id: String| Node {
-        title: id.clone(),
-        id,
+        title: id,
         subtitle: String::new(),
         main: String::new(),
         second: String::new(),
