@@ -7,6 +7,7 @@ mod admin;
 mod alerting;
 pub mod chart;
 mod dashboards;
+mod events;
 mod explore;
 mod layout;
 mod library;
