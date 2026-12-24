@@ -1548,21 +1548,21 @@ route	/alerting/silence/new	done
 route	/alerting/silences	done
 route	/alerts-and-incidents	n/a	Menu section for hosted products and plugins that Zenith does not have
 route	/apps	n/a	Zenith is one binary without plugins
-route	/bookmarks	todo	Missing: pinning a page to the navigation
+route	/bookmarks	done	/bookmarks chooses the pages that are linked at the top of every page
 route	/d-solo/:uid/:slug?	done	One panel without the page around it, /d-solo/{uid}?panelId=
 route	/d/:uid/:slug?	todo	View with time range, refresh, variables, rows, repeats, links and annotations; data links of fields not applied
-route	/dashboard-solo/:type/:slug	todo
+route	/dashboard-solo/:type/:slug	n/a	Old address form of upstream that no Zenith link ever had
 route	/dashboard/:type/:slug	n/a	Old address form of upstream that no Zenith link ever had
 route	/dashboard/assistant-preview/*	n/a	Preview screen of an upstream hosted assistant product
 route	/dashboard/import	done	/dashboard/import with data source placeholders
 route	/dashboard/new	done	Creates an empty dashboard, then panels are added in the editor
-route	/dashboard/new-with-ds/:datasourceUid	todo
+route	/dashboard/new-with-ds/:datasourceUid	done	Creates a dashboard and opens its first panel on that source
 route	/dashboard/recently-deleted	done	Kept 30 days: restore or delete for good
 route	/dashboard/snapshots	done	/dashboard/snapshots lists, opens the stored copy and deletes
 route	/dashboards	done	List with title search, tags, folders and stars
 route	/dashboards/embedding-test	n/a	A page for upstream developers to try their own interface code
 route	/dashboards/f/:uid	done	Folder listing
-route	/dashboards/f/:uid/:slug	todo
+route	/dashboards/f/:uid/:slug	done	Same listing as without the slug
 route	/dashboards/f/:uid/:slug/alerting	done
 route	/dashboards/f/:uid/:slug/library-panels	done	/library-panels?folder={uid} lists the panels of one folder
 route	/dashboards/f/:uid/:slug/variables	done	/dashboards/variables?folder={uid} lists those of one folder

@@ -66,6 +66,7 @@
   {% endif %}
 </form>
 {% if can_edit && !uid.is_empty() %}
+<p><a class="link" href="{{ shell.base.url("/dashboard/new-with-ds/") }}{{ uid|urlencode_strict }}">Build a dashboard from this source</a></p>
 <details class="custom">
   <summary>Remove this source</summary>
   <form class="stack" method="post" action="{{ action }}">
