@@ -56,6 +56,32 @@ const LOKI: &[Field] = &[
 /// The result format follows the panel, so it has no box.
 const SQL: &[Field] = &[("rawSql", "SQL", Text)];
 
+/// What the built-in source asks, by query type.
+const GRAFANA: &[Field] = &[
+    ("channel", "Live measurements: channel, such as stream/boiler", Line),
+    ("filter.fields", "Live measurements: only these values", List),
+    ("search.query", "Search: words in the title", Line),
+    ("search.tags", "Search: tags", List),
+    ("tags", "Annotations: tags", List),
+    ("matchAny", "Annotations: any of the tags is enough", Tick(false)),
+    ("limit", "Annotations and search: most rows", Number),
+    ("timeRegion.fromDayOfWeek", "Time region: from day", Choice(DAYS)),
+    ("timeRegion.from", "Time region: from time, such as 08:00", Line),
+    ("timeRegion.toDayOfWeek", "Time region: to day", Choice(DAYS)),
+    ("timeRegion.to", "Time region: to time, such as 17:00", Line),
+    ("timezone", "Time region: time zone, UTC when empty", Line),
+];
+const DAYS: Options = &[
+    ("", "Any day"),
+    ("1", "Monday"),
+    ("2", "Tuesday"),
+    ("3", "Wednesday"),
+    ("4", "Thursday"),
+    ("5", "Friday"),
+    ("6", "Saturday"),
+    ("7", "Sunday"),
+];
+
 const TESTDATA: &[Field] = &[("stringInput", "Numbers", Text)];
 
 const INFLUXDB: &[Field] = &[
@@ -433,6 +459,7 @@ pub(super) fn fields(kind: &str) -> &'static [Field] {
         "loki" => LOKI,
         "postgres" | "grafana-postgresql-datasource" | "mysql" => SQL,
         "testdata" | "grafana-testdata-datasource" => TESTDATA,
+        "-- Grafana --" => GRAFANA,
         "influxdb" => INFLUXDB,
         "elasticsearch" | "grafana-opensearch-datasource" => SEARCH,
         "graphite" => GRAPHITE,

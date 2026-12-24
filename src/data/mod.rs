@@ -7,6 +7,7 @@ mod cache;
 mod cloud;
 mod dataplane;
 pub(crate) use cloud::sigv4 as aws_signature;
+mod builtin;
 pub(crate) mod correlations;
 mod elastic;
 mod expr;
