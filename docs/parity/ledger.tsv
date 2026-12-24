@@ -1715,61 +1715,61 @@ table	vector_backfill_jobs	n/a	Zenith has no vector search
 table	vector_latest_rv	n/a	Zenith has no vector search
 table	vector_promoted	n/a	Zenith has no vector search
 table	vector_search_rate_buckets	n/a	Zenith has no vector search
-toggle	adaptivelogs.enableTimeMachine	todo
-toggle	alertEnrichment	todo
-toggle	alertEnrichmentConditional	todo
-toggle	alertEnrichmentMultiStep	todo
-toggle	alertEnrichmentPreview	todo
+toggle	adaptivelogs.enableTimeMachine	n/a	Adaptive Logs is a hosted upstream product
+toggle	alertEnrichment	n/a	Alert enrichment belongs to the hosted upstream product, the open source tree has no code that enriches alerts
+toggle	alertEnrichmentConditional	n/a	Alert enrichment belongs to the hosted upstream product, the open source tree has no code that enriches alerts
+toggle	alertEnrichmentMultiStep	n/a	Alert enrichment belongs to the hosted upstream product, the open source tree has no code that enriches alerts
+toggle	alertEnrichmentPreview	n/a	Alert enrichment belongs to the hosted upstream product, the open source tree has no code that enriches alerts
 toggle	alertRuleRestore	done
-toggle	alerting.dataSourceManagedRouteProxy	todo
-toggle	alerting.folderHasRulesLabel	todo
-toggle	alerting.gmaOnlyListView	todo
-toggle	alerting.hybridSearch	todo
+toggle	alerting.dataSourceManagedRouteProxy	n/a	Hands the pages of data source alerting to an upstream app plugin, Zenith loads no plugins
+toggle	alerting.folderHasRulesLabel	n/a	Labels folder objects for the upstream Kubernetes-style search, Zenith reads rules of a folder from PostgreSQL
+toggle	alerting.gmaOnlyListView	todo	The rule list mixes alert and recording rules, with no separate page or filter by kind
+toggle	alerting.hybridSearch	n/a	Semantic search over the upstream unified storage with an embedding model, Zenith searches rules in PostgreSQL by title and label
 toggle	alerting.legacyGroupsMigration	n/a	Switches a step of an upstream data migration, Zenith has no old data to move
 toggle	alerting.manualAssistantInvestigation	n/a	Depends on the hosted upstream assistant service
 toggle	alerting.notificationsAPIV1Beta1	n/a	Switches which upstream API serves a request, Zenith has one API
-toggle	alerting.optimizer	todo
-toggle	alerting.prometheusConversionRuleSequences	todo
-toggle	alerting.remoteSmtpDisabled	todo
-toggle	alerting.ruleQuality	todo
-toggle	alerting.ruleQualityBackendChecks	todo
-toggle	alerting.ruleQualityFix	todo
-toggle	alerting.ruleQualityFixAll	todo
-toggle	alerting.ruleReviews	todo
-toggle	alerting.ruleStatusSync	todo
+toggle	alerting.optimizer	n/a	The alert quality page is not in the open source tree, it belongs to the hosted upstream product
+toggle	alerting.prometheusConversionRuleSequences	todo	Rules of an imported group are evaluated independently, so an alert cannot rely on a recording rule of its group having just run
+toggle	alerting.remoteSmtpDisabled	n/a	Configures the upstream remote Alertmanager service, Zenith sends its own notifications
+toggle	alerting.ruleQuality	n/a	The alert quality page is not in the open source tree, it belongs to the hosted upstream product
+toggle	alerting.ruleQualityBackendChecks	n/a	The alert quality page is not in the open source tree, it belongs to the hosted upstream product
+toggle	alerting.ruleQualityFix	n/a	Depends on the hosted upstream assistant service
+toggle	alerting.ruleQualityFixAll	n/a	Depends on the hosted upstream assistant service
+toggle	alerting.ruleReviews	n/a	Depends on the hosted upstream assistant service
+toggle	alerting.ruleStatusSync	n/a	Copies rule status onto the upstream Kubernetes-style rule objects, Zenith has one HTTP API over PostgreSQL
 toggle	alerting.rulesAPIV2	n/a	Switches which upstream API serves a request, Zenith has one API
-toggle	alerting.stateManagerRequireWarm	todo
-toggle	alerting.syncExternalAlertmanager	todo
+toggle	alerting.stateManagerRequireWarm	n/a	Protects an upstream multi tenant ruler that warms its state cache late, Zenith keeps alert state in PostgreSQL
+toggle	alerting.syncExternalAlertmanager	todo	Imported notification settings are not kept in step with a Mimir or Cortex Alertmanager
 toggle	alertingAIAnalyzeCentralStateHistory	n/a	Depends on the hosted upstream assistant service
 toggle	alertingAIGenTemplates	n/a	Depends on the hosted upstream assistant service
-toggle	alertingAlertListPanelEnhancements	todo
-toggle	alertingBacktesting	todo
-toggle	alertingDisableSendAlertsExternal	todo
+toggle	alertingAlertListPanelEnhancements	todo	The single number of an alert list panel does not link to the alert list with its filters
+toggle	alertingBacktesting	todo	A rule cannot be tested against past data
+toggle	alertingDisableSendAlertsExternal	done	Each org picks where alerts go on /alerting/admin
 toggle	alertingEnrichmentAssistantInvestigations	n/a	Depends on the hosted upstream assistant service
-toggle	alertingEnrichmentPerRule	todo
-toggle	alertingIgnorePendingForNoDataAndError	todo
-toggle	alertingImportAlertmanagerAPI	todo
-toggle	alertingJiraIntegration	todo
-toggle	alertingListViewV2	todo
-toggle	alertingListViewV2PreviewToggle	todo
-toggle	alertingMigrationWizardUI	todo
+toggle	alertingEnrichmentPerRule	n/a	Alert enrichment belongs to the hosted upstream product, the open source tree has no code that enriches alerts
+toggle	alertingIgnorePendingForNoDataAndError	todo	NoData and Error always wait the pending period, there is no option to fire at once
+toggle	alertingImportAlertmanagerAPI	todo	An Alertmanager configuration can be imported on the import page but not through the conversion API
+toggle	alertingJiraIntegration	todo	Contact points of an external Alertmanager cannot be edited, so Jira cannot be set up for one
+toggle	alertingListViewV2	n/a	Chooses between two designs of the upstream rule list
+toggle	alertingListViewV2PreviewToggle	n/a	Chooses between two designs of the upstream rule list
+toggle	alertingMigrationWizardUI	done	Import page takes rules from files and data sources and an Alertmanager configuration from a file
 toggle	alertingNotificationHistory	done	Always on, unified_alerting.notification_history.enabled turns it off
-toggle	alertingPolicyRoutingSettings	todo
-toggle	alertingPrometheusRulesPrimary	todo
-toggle	alertingProvenanceLockWrites	todo
-toggle	alertingQueryOptimization	todo
-toggle	alertingRuleGroupSortByFolderFullpath	todo
+toggle	alertingPolicyRoutingSettings	n/a	Chooses whether the upstream editor stores a named policy in a field or in labels
+toggle	alertingPrometheusRulesPrimary	n/a	Chooses which upstream source the data source rule list is assembled from
+toggle	alertingProvenanceLockWrites	n/a	Works around write locking of an upstream MySQL table, Zenith uses PostgreSQL only
+toggle	alertingQueryOptimization	n/a	Rewrites some range queries into instant ones to save load, the results are the same
+toggle	alertingRuleGroupSortByFolderFullpath	todo	The Prometheus rules API orders groups by folder title, not by the full path of nested folders
 toggle	alertingRuleRecoverDeleted	done
-toggle	alertingSaveStatePeriodic	todo
-toggle	alertingSyncDispatchTimer	todo
+toggle	alertingSaveStatePeriodic	n/a	Changes when the upstream ruler writes its state, not what anyone sees
+toggle	alertingSyncDispatchTimer	n/a	Lines up timers of upstream Alertmanager replicas, Zenith replicas claim work in PostgreSQL
 toggle	alertingSyncNotifiersApiMigration	n/a	Switches a step of an upstream data migration, Zenith has no old data to move
-toggle	alertingTriage	todo
-toggle	alertingUIUseBackendFilters	todo
-toggle	alertingUIUseFullyCompatBackendFilters	todo
+toggle	alertingTriage	todo	No activity view that groups firing and pending instances by chosen labels over time
+toggle	alertingUIUseBackendFilters	n/a	Chooses whether the upstream page or its backend filters the rule list, Zenith filters on the server
+toggle	alertingUIUseFullyCompatBackendFilters	n/a	Chooses whether the upstream page or its backend filters the rule list, Zenith filters on the server
 toggle	alertingUseNewSimplifiedRoutingHashAlgorithm	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
-toggle	alertmanagerRemotePrimary	todo
-toggle	analyticsFramework	todo
-toggle	annotationPermissionUpdate	todo
+toggle	alertmanagerRemotePrimary	n/a	Configures the upstream remote Alertmanager service, Zenith sends its own notifications
+toggle	analyticsFramework	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+toggle	annotationPermissionUpdate	todo	An org Viewer with edit rights on a dashboard or folder cannot add or change its annotations
 toggle	appPlatform.sdkNatsInformers	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	appPlatformGrpcClientAuth	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	appplugins.handleProxyRequests	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
@@ -1797,49 +1797,49 @@ toggle	authz.userPermissions	n/a	Upstream authorisation engine internals: Zenith
 toggle	authzDelegationChecks	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
 toggle	awsAssumeRolePerDatasourceExternalId	done
 toggle	awsAsyncQueryCaching	n/a	Caches queries of upstream plugins that Zenith does not have
-toggle	awsDatasourcesHttpProxy	todo
+toggle	awsDatasourcesHttpProxy	todo	AWS data sources have no HTTP proxy settings
 toggle	awsDatasourcesTempCredentials	n/a	Signs in through the hosted upstream service, Zenith assumes roles directly
 toggle	azureMonitorDisableLogLimit	done
 toggle	azureMonitorEnableUserAuth	n/a	People sign in through Orbit, which passes no Entra ID token on
-toggle	azureMonitorLogsBuilderEditor	todo
-toggle	azureMonitorPrometheusExemplars	todo
+toggle	azureMonitorLogsBuilderEditor	todo	Azure Monitor log queries have no visual builder
+toggle	azureMonitorPrometheusExemplars	todo	Exemplars are not shown, for Azure Monitor backed Prometheus or any other source
 toggle	azureResourcePickerUpdates	n/a	Switches between upstream page designs, Zenith has its own interface
 toggle	cacheConfigUnifiedStorageMigration	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
-toggle	canvasPanelNesting	todo
-toggle	canvasPanelPanZoom	todo
+toggle	canvasPanelNesting	todo	Canvas elements cannot be nested in groups
+toggle	canvasPanelPanZoom	todo	The canvas panel cannot be panned or zoomed
 toggle	cdnPluginsLoadFirst	n/a	No plugin runtime to switch
-toggle	clickHouseConfigValidation	todo
+toggle	clickHouseConfigValidation	n/a	ClickHouse is a plugin that is not among the data sources of Zenith
 toggle	cloudRBACRoles	n/a	Only meaningful in the hosted upstream cloud
 toggle	cloudWatchBatchQueries	done
 toggle	cloudWatchCrossAccountQuerying	done
 toggle	cloudWatchNewLabelParsing	done
 toggle	cloudWatchRoundUpEndTime	done
-toggle	configurableSchedulerTick	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
-toggle	connectionsFilterSidebar	todo
-toggle	crashDetection	todo
-toggle	createAlertRuleFromPanel	todo
-toggle	cujTracking	todo
-toggle	dashboard.notebookAnnotations	todo
-toggle	dashboard.notebookComments	todo
-toggle	dashboard.notebookCreatePage	todo
-toggle	dashboard.notebookFolders	todo
-toggle	dashboard.notebooks	todo
-toggle	dashboard.vectorSearch	todo
-toggle	dashboardLevelTimeMacros	todo
-toggle	dashboardLibrary	todo
-toggle	dashboardNewLayouts	todo
-toggle	dashboardTemplates	todo
+toggle	configurableSchedulerTick	todo	The operator cannot set unified_alerting.scheduler_tick_interval
+toggle	connectionsFilterSidebar	todo	The add source page lists every type with no way to filter it
+toggle	crashDetection	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+toggle	createAlertRuleFromPanel	todo	A panel has no way to start an alert rule from its query
+toggle	cujTracking	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+toggle	dashboard.notebookAnnotations	todo	A dashboard panel cannot be added to a notebook, so its annotations are not copied either
+toggle	dashboard.notebookComments	todo	Notebook cells cannot be commented on
+toggle	dashboard.notebookCreatePage	n/a	Depends on the hosted upstream assistant service
+toggle	dashboard.notebookFolders	todo	Notebooks cannot be organised in folders
+toggle	dashboard.notebooks	todo	Notebooks have pages but no API, code cells or panels taken from dashboards
+toggle	dashboard.vectorSearch	n/a	Semantic ranking by the upstream unified storage and its embedding model, Zenith searches dashboards in PostgreSQL
+toggle	dashboardLevelTimeMacros	done	__from and __to always follow the dashboard time range
+toggle	dashboardLibrary	todo	A data source offers no ready-made dashboards after it is set up
+toggle	dashboardNewLayouts	todo	Tabs, auto grid layout and show or hide rules for panels are missing
+toggle	dashboardTemplates	todo	A new dashboard cannot start from a template
 toggle	dashboardTemplatesAssistantButton	n/a	Depends on the hosted upstream assistant service
-toggle	dashboardValidatorApp	todo
-toggle	dashboards.disableLiveSaveNotices	todo
-toggle	dashboards.disablePublicDashboards	todo
+toggle	dashboardValidatorApp	todo	No check of whether the queries of a dashboard fit a data source
+toggle	dashboards.disableLiveSaveNotices	todo	An open dashboard is not told when someone else saves it
+toggle	dashboards.disablePublicDashboards	done	ZENITH_PUBLIC_DASHBOARDS_ENABLED=false
 toggle	datasource.useNewCRUDAPIs	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	datasourceConnectionsTab	n/a	Switches between upstream page designs, Zenith has its own interface
-toggle	datasourceLegacyIdApi	todo
+toggle	datasourceLegacyIdApi	n/a	Brings back numeric id routes that upstream deprecated and switched off by default, Zenith addresses data sources by uid
 toggle	datasources.apiServerConnectToHostedGrafanaDatabases	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
-toggle	datasources.azureMonitorBatchAPI	todo
-toggle	datasources.chunkedQueries	todo
-toggle	datasources.chunkedQueryStreaming	todo
+toggle	datasources.azureMonitorBatchAPI	todo	Azure metric queries silently stop after 20 resources, upstream takes up to 50
+toggle	datasources.chunkedQueries	n/a	Protocol between the upstream server and its backend plugins, Zenith loads no plugins
+toggle	datasources.chunkedQueryStreaming	todo	Query results cannot be asked for as chunked JSON lines
 toggle	datasources.config.ui.useNewDatasourceCRUDAPIs	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	datasources.gatewayAuditPolicy	n/a	Depends on the hosted upstream query gateway
 toggle	datasources.gatewayGuardrails	n/a	Depends on the hosted upstream query gateway
@@ -1849,74 +1849,74 @@ toggle	datasources.jsonQueryDataFormat	done
 toggle	datasources.loadOpenAPI	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	datasources.querier.newName	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	datasources.queryGateway	n/a	Depends on the hosted upstream query gateway
-toggle	datasources.queryTypes	todo
-toggle	datasources.rejectProvisionedLBACRules	todo
+toggle	datasources.queryTypes	n/a	Loads query type files of upstream plugins, Zenith loads no plugins
+toggle	datasources.rejectProvisionedLBACRules	n/a	Paid upstream feature: label based access control per team
 toggle	datasources.teamHttpHeadersFromAppPlatformMT	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	datasources.teamHttpHeadersFromAppPlatformST	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
-toggle	datasources.teamHttpHeadersWriteGuard	todo
+toggle	datasources.teamHttpHeadersWriteGuard	n/a	Paid upstream feature: label based access control per team
 toggle	datasourcesApiServerEnableHealthEndpoint	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	datasourcesApiServerEnableHealthEndpointRedirect	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	datasourcesApiServerEnableProxyEndpoint	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	datasourcesApiServerEnableResourceEndpoint	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	datasourcesApiserverEnableResourceEndpointRedirect	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	datasourcesRerouteLegacyCRUDAPIs	n/a	Switches which upstream API serves a request, Zenith has one API
-toggle	dataviz.colorByValue	todo
-toggle	dataviz.experimentalColorSchemes	todo
-toggle	dataviz.reverseColorScheme	todo
-toggle	dataviz.statRefresh	todo
-toggle	dataviz.tabularNums	todo
-toggle	deletedFolderResourceCleanup	todo
-toggle	disableNumericMetricsSortingInExpressions	todo
-toggle	disableSSEDataplane	todo
-toggle	disableScriptedDashboards	todo
+toggle	dataviz.colorByValue	todo	Panels ignore the colour mode of a field, so categorical palettes cannot colour by value
+toggle	dataviz.experimentalColorSchemes	todo	Panels ignore the colour mode of a field, so there is no choice of colour scheme
+toggle	dataviz.reverseColorScheme	todo	Panels ignore the colour mode of a field, so a by value scheme cannot be reversed
+toggle	dataviz.statRefresh	n/a	Swaps in the rewritten upstream stat panel, the options of the stat panel are tracked by its panel row
+toggle	dataviz.tabularNums	done	Legends, tables and axes use tabular numerals
+toggle	deletedFolderResourceCleanup	n/a	Cleans up after the separate upstream folder service, Zenith foreign keys keep a folder from leaving rules or library panels behind
+toggle	disableNumericMetricsSortingInExpressions	n/a	Opts out of an upstream re-sorting step inside expressions
+toggle	disableSSEDataplane	n/a	Opts out of an upstream internal data format step inside expressions
+toggle	disableScriptedDashboards	n/a	Scripted dashboards run user JavaScript, upstream is removing them and the content security policy of Zenith forbids it
 toggle	elasticsearchImprovedParsing	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
-toggle	enableColorblindSafePanelOptions	todo
-toggle	enableExtensionsAdminPage	todo
+toggle	enableColorblindSafePanelOptions	todo	No colourblind safe palette or line and fill patterns
+toggle	enableExtensionsAdminPage	n/a	Zenith loads no plugins
 toggle	enableSCIM	n/a	Identity provider sync: Orbit is the only identity source
-toggle	enableScopesInMetricsExplore	todo
+toggle	enableScopesInMetricsExplore	todo	Scopes are not supported (app row scope)
 toggle	excludeRedundantManagedPermissions	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
-toggle	exploreLogsAggregatedMetrics	todo
-toggle	exploreLogsShardSplitting	todo
-toggle	externalServiceAccounts	todo
+toggle	exploreLogsAggregatedMetrics	todo	No logs drilldown that reads the aggregated metrics of Loki (app row logsdrilldown)
+toggle	exploreLogsShardSplitting	n/a	Replaced upstream by lokiShardSplitting, which has its own row
+toggle	externalServiceAccounts	n/a	Zenith loads no plugins
 toggle	externalSnapshotsK8SAPIPush	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	externalSnapshotsSupportLegacyAPI	n/a	External snapshots would send dashboard data to a third-party service
-toggle	faroDatasourceSelector	todo
-toggle	faroSessionReplay	todo
-toggle	favoriteDatasources	todo
-toggle	features.legacyOverrideLookupBypass	todo
-toggle	feedbackButton	todo
-toggle	fetchRulesInCompactMode	todo
-toggle	fetchRulesUsingPost	todo
-toggle	flameGraph.tableNg	todo
+toggle	faroDatasourceSelector	n/a	Frontend Observability is a hosted upstream product
+toggle	faroSessionReplay	n/a	Frontend Observability is a hosted upstream product
+toggle	favoriteDatasources	todo	Data sources cannot be marked as favourites
+toggle	features.legacyOverrideLookupBypass	n/a	Internal to the upstream feature flag system
+toggle	feedbackButton	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+toggle	fetchRulesInCompactMode	n/a	Changes only the request the upstream page sends to list rules
+toggle	fetchRulesUsingPost	n/a	Changes only the request the upstream page sends to list rules
+toggle	flameGraph.tableNg	n/a	Swaps the table component inside the upstream flame graph
 toggle	folder.asyncCascadeDeleteThroughController	n/a	Tunes the upstream multi tenant control plane, Zenith is one server with its own orgs
 toggle	folder.pendingDeletionWrites	n/a	Tunes the upstream multi tenant control plane, Zenith is one server with its own orgs
-toggle	folderPickerCreatePermission	todo
+toggle	folderPickerCreatePermission	n/a	Splits a create-only permission from edit in the folder search; Zenith grants view, edit or admin on a folder and creating needs edit
 toggle	folders.parallelDashboardDeleteConcurrency	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
-toggle	frontend.disableGrafanaLive	todo
+toggle	frontend.disableGrafanaLive	todo	Live cannot be switched off, ZENITH_LIVE_MAX_CONNECTIONS must be at least 1
 toggle	frontendService.reducedBootDataAPI	n/a	Switches which upstream API serves a request, Zenith has one API
-toggle	globalDashboardVariables	todo
+toggle	globalDashboardVariables	todo	Shared variables must be linked into each dashboard, a folder or org variable does not appear by itself
 toggle	grafana.annotationsProxyAPIVersion	n/a	Switches which upstream API serves a request, Zenith has one API
-toggle	grafana.announcementBannerDismissible	todo
+toggle	grafana.announcementBannerDismissible	n/a	Paid upstream feature: announcement banners are not in the open source tree
 toggle	grafana.assistantPageCanvas	n/a	Depends on the hosted upstream assistant service
-toggle	grafana.bootdataAnalytics	todo
-toggle	grafana.browseResourcesRedirect	todo
-toggle	grafana.cmdkDashboardTags	todo
-toggle	grafana.cmdkHybridSearch	todo
-toggle	grafana.cmdkHybridSearchSkipRerank	todo
-toggle	grafana.configFromQueryDynamicName	todo
+toggle	grafana.bootdataAnalytics	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+toggle	grafana.browseResourcesRedirect	n/a	Redirects to an upstream app plugin, Zenith loads no plugins
+toggle	grafana.cmdkDashboardTags	todo	There is no command palette, so dashboard tags are not shown in one
+toggle	grafana.cmdkHybridSearch	n/a	Semantic ranking by the upstream unified storage and its embedding model, Zenith searches dashboards in PostgreSQL
+toggle	grafana.cmdkHybridSearchSkipRerank	n/a	Semantic ranking by the upstream unified storage and its embedding model, Zenith searches dashboards in PostgreSQL
+toggle	grafana.configFromQueryDynamicName	todo	There is no transformation that sets field options from query results
 toggle	grafana.correlationsSkipLegacy	n/a	Switches a step of an upstream data migration, Zenith has no old data to move
-toggle	grafana.cujTracking	todo
-toggle	grafana.customDashboardTemplates	todo
-toggle	grafana.customizableMegaMenu	todo
-toggle	grafana.dashboardAutoGridDefault	todo
-toggle	grafana.dashboardComposer	todo
-toggle	grafana.dashboardGlobalVariables	todo
-toggle	grafana.dashboardPreferences	todo
-toggle	grafana.dashboardPreviewMode	todo
-toggle	grafana.dashboardQuestions	todo
-toggle	grafana.dashboardSettingsRedesign	todo
-toggle	grafana.dashboardSidebarExplicitOpen	todo
-toggle	grafana.dashboardVariablesMigration	todo
+toggle	grafana.cujTracking	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+toggle	grafana.customDashboardTemplates	n/a	Paid upstream feature: custom dashboard templates
+toggle	grafana.customizableMegaMenu	todo	The navigation cannot be customised
+toggle	grafana.dashboardAutoGridDefault	todo	There is no auto grid layout for new dashboards
+toggle	grafana.dashboardComposer	n/a	Depends on the hosted upstream assistant service
+toggle	grafana.dashboardGlobalVariables	todo	Shared variables must be linked into each dashboard, a folder or org variable does not appear by itself
+toggle	grafana.dashboardPreferences	todo	No org, folder or user defaults for new dashboards and panels
+toggle	grafana.dashboardPreviewMode	done	Viewing and editing are separate pages
+toggle	grafana.dashboardQuestions	n/a	Only plugins answer the saved questions, Zenith loads no plugins
+toggle	grafana.dashboardSettingsRedesign	n/a	Rearranges the upstream dashboard settings and editor sidebar, Zenith has its own pages
+toggle	grafana.dashboardSidebarExplicitOpen	n/a	Rearranges the upstream dashboard settings and editor sidebar, Zenith has its own pages
+toggle	grafana.dashboardVariablesMigration	done
 toggle	grafana.dashboardsAutoHeightPanels	todo
 toggle	grafana.dedicatedGrafanaComProxyAPIToken	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	grafana.deprecationsV14	todo

@@ -564,6 +564,12 @@ async fn variables_fill_titles_queries_and_text_and_follow_the_links(pool: PgPoo
         html.contains("from=now-1h&#38;to=now&#38;var-env=staging&#38;var-n=41"),
         "{html}"
     );
+    // `__from` and `__to` keep the range of the dashboard, whatever a panel asks for itself.
+    let text = json!({ "id": 3, "type": "text", "timeFrom": "6h",
+        "options": { "content": "span ${__from} to ${__to}" } });
+    save(&pool, json!({ "uid": "t", "title": "Times", "panels": [text] })).await;
+    let (_, _, html) = send(&pool, "user", "/d/t?from=1000000000000&to=1000000060000", None).await;
+    assert!(html.contains("span 1000000000000 to 1000000060000"), "{html}");
     // A value that is not an option is ignored.
     let (_, _, html) = send(&pool, "user", "/d/v?var-env=%27drop", None).await;
     assert!(html.contains("Value in prod") && !html.contains("Value in &#39;drop"));
