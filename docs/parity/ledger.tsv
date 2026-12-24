@@ -1351,7 +1351,7 @@ contact-point	configure-wechat	done
 contact-point	configure-wecom	done
 contact-point	pager-duty	done
 contact-point	webhook-notifier	done
-datasource	alertmanager	todo
+datasource	alertmanager	done
 datasource	aws-cloudwatch	todo
 datasource	azure-monitor	todo
 datasource	dashboard	todo
@@ -1361,7 +1361,7 @@ datasource	grafana	todo
 datasource	grafana-testdata-datasource	done
 datasource	graphite	done
 datasource	influxdb	todo	Missing: SQL over FlightSQL for InfluxDB Cloud Serverless and Dedicated, only the InfluxDB 3 HTTP API is spoken
-datasource	jaeger	todo
+datasource	jaeger	done
 datasource	loki	done
 datasource	mixed	todo
 datasource	mssql	todo
@@ -1371,9 +1371,9 @@ datasource	parca	todo
 datasource	postgres	done
 datasource	prometheus	done
 datasource	pyroscope	todo
-datasource	tempo	todo
+datasource	tempo	todo	Missing: service map from the linked Prometheus source and streaming search
 datasource	testdata	done
-datasource	zipkin	todo
+datasource	zipkin	done
 panel	alertlist	todo
 panel	annolist	todo
 panel	barchart	todo	Bars over time; categorical axis and display options not applied yet
