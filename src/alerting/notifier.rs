@@ -23,6 +23,7 @@ use super::{
     silences,
     state::State,
 };
+use crate::session::Session;
 
 const TICK: Duration = Duration::from_secs(10);
 const TIMEOUT: Duration = Duration::from_secs(50);
@@ -45,9 +46,10 @@ where
     }
 }
 
-struct Active {
-    alert: Alert,
-    silenced: bool,
+pub struct Active {
+    pub alert: Alert,
+    /// The silences that hold it back.
+    pub silences: Vec<String>,
     /// The rule names its own contact point and skips the policies.
     own: Option<Route>,
 }
@@ -64,14 +66,28 @@ type ActiveRow = (
     serde_json::Value,
 );
 
-async fn active(pool: &PgPool, root_url: &str) -> Result<BTreeMap<i64, Vec<Active>>, sqlx::Error> {
+/// The address people open the server at, for links.
+async fn root_url(pool: &PgPool) -> Result<String, sqlx::Error> {
+    let url: Option<String> = sqlx::query_scalar("SELECT value FROM server_setting WHERE key = 'server.root_url'")
+        .fetch_optional(pool)
+        .await?;
+    Ok(url.unwrap_or_default().trim_end_matches('/').to_owned())
+}
+
+/// The alerts that fire, by org: all of them, or those `viewer` may see.
+pub async fn active(pool: &PgPool, viewer: Option<&Session>) -> Result<BTreeMap<i64, Vec<Active>>, sqlx::Error> {
+    let root_url = root_url(pool).await?;
     let rows: Vec<ActiveRow> = sqlx::query_as(
         "SELECT r.org_id, r.uid, f.title, r.spec, i.labels, i.state, i.value, i.reason, i.queries
          FROM alert_instance i
          JOIN alert_rule r ON r.org_id = i.org_id AND r.uid = i.rule_uid
          JOIN folder f ON f.org_id = r.org_id AND f.uid = r.folder_uid
-         WHERE i.state ->> 'state' IN ('Firing', 'Recovering')",
+         WHERE i.state ->> 'state' IN ('Firing', 'Recovering')
+         AND ($1::bigint IS NULL OR (r.org_id = $1 AND access_level(NULL, f.id, $2, $3) > 0))",
     )
+    .bind(viewer.map(|me| me.org_id))
+    .bind(viewer.map(|me| me.account_id))
+    .bind(viewer.map(|me| &me.org_role))
     .fetch_all(pool)
     .await?;
     let mut found: BTreeMap<i64, Vec<Active>> = BTreeMap::new();
@@ -96,7 +112,7 @@ async fn active(pool: &PgPool, root_url: &str) -> Result<BTreeMap<i64, Vec<Activ
         };
         found.entry(org_id).or_default().push(Active {
             alert,
-            silenced: false,
+            silences: Vec::new(),
             own: rule.route(),
         });
     }
@@ -108,16 +124,16 @@ fn digest(value: &serde_json::Value) -> String {
 }
 
 /// Alerts that share one message, by fingerprint.
-struct Group<'a> {
-    receiver: String,
+pub struct Group<'a> {
+    pub receiver: String,
     integration: String,
-    labels: Labels,
+    pub labels: Labels,
     wait: i64,
     interval: i64,
     repeat: i64,
     /// A mute timing holds every message back.
     held: bool,
-    alerts: BTreeMap<&'a str, &'a Active>,
+    pub alerts: BTreeMap<&'a str, &'a Active>,
 }
 
 /// What is known about a group from earlier rounds.
@@ -136,11 +152,11 @@ struct Stored {
     retry_at: DateTime<Utc>,
 }
 
-/// `integrations` holds the uids behind each contact point name.
-fn grouped<'a>(
+/// `integrations` gives the uids behind a contact point name.
+pub fn grouped<'a>(
     active: &'a [Active],
     policies: &Route,
-    integrations: &BTreeMap<String, Vec<String>>,
+    integrations: impl Fn(&str) -> Vec<String>,
     held: impl Fn(&Route) -> bool,
 ) -> BTreeMap<String, Group<'a>> {
     let mut groups: BTreeMap<String, Group> = BTreeMap::new();
@@ -155,11 +171,11 @@ fn grouped<'a>(
         };
         for (origin, route) in routes {
             let labels = route.group(&one.alert.labels);
-            for uid in integrations.get(&route.receiver).into_iter().flatten() {
+            for uid in integrations(&route.receiver) {
                 let key = digest(&json!([origin, route.id, uid, labels]));
                 let group = groups.entry(key).or_insert_with(|| Group {
                     receiver: route.receiver.clone(),
-                    integration: uid.clone(),
+                    integration: uid,
                     labels: labels.clone(),
                     wait: route.wait,
                     interval: route.interval,
@@ -190,7 +206,7 @@ fn decide(stored: &Stored, group: &Group, burning: &HashSet<&str>, now: DateTime
     let firing: Vec<&Alert> = group
         .alerts
         .values()
-        .filter(|one| !one.silenced)
+        .filter(|one| one.silences.is_empty())
         .map(|one| &one.alert)
         .collect();
     let resolved: Vec<Alert> = stored
@@ -252,12 +268,8 @@ async fn tick<F>(
 where
     F: Future<Output = Result<(), String>>,
 {
-    let root_url: Option<String> = sqlx::query_scalar("SELECT value FROM server_setting WHERE key = 'server.root_url'")
-        .fetch_optional(pool)
-        .await?;
-    let root_url = root_url.unwrap_or_default();
-    let root_url = root_url.trim_end_matches('/');
-    let mut orgs = active(pool, root_url).await?;
+    let root_url = root_url(pool).await?;
+    let mut orgs = active(pool, None).await?;
     let waiting: Vec<i64> = sqlx::query_scalar("SELECT DISTINCT org_id FROM notification_group")
         .fetch_all(pool)
         .await?;
@@ -266,13 +278,8 @@ where
     }
     let mut messages = Vec::new();
     for (org_id, mut alerts) in orgs {
-        let silences = silences::active(pool, org_id, now).await?;
-        for one in &mut alerts {
-            one.silenced = silences
-                .iter()
-                .any(|matchers| matchers.iter().all(|matcher| matcher.accepts(&one.alert.labels)));
-        }
-        for (stored, message) in plan(pool, org_id, &alerts, now, root_url).await? {
+        silences::apply(pool, org_id, now, &mut alerts).await?;
+        for (stored, message) in plan(pool, org_id, &alerts, now, &root_url).await? {
             match message {
                 Some(message) => messages.push((stored, message)),
                 None => forget(pool, &stored).await?,
@@ -315,11 +322,11 @@ async fn plan(
         .bind(org_id)
         .fetch_all(pool)
         .await?;
-    let mut integrations: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    for (name, uid) in names {
-        integrations.entry(name).or_default().push(uid);
-    }
-    let mut groups = grouped(alerts, &tree, &integrations, held);
+    let uids = |receiver: &str| {
+        let own = names.iter().filter(|(name, _)| name == receiver);
+        own.map(|(_, uid)| uid.clone()).collect()
+    };
+    let mut groups = grouped(alerts, &tree, uids, held);
     for (key, group) in &groups {
         sqlx::query(
             "INSERT INTO notification_group (org_id, key, receiver, integration, labels, interval_seconds, since)

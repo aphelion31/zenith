@@ -81,6 +81,15 @@ impl State {
         }
     }
 
+    /// When the condition was first met, as far as is known.
+    pub fn since(self) -> Option<i64> {
+        match self {
+            Self::Normal => None,
+            Self::Pending { since } => Some(since),
+            Self::Firing { .. } | Self::Recovering { .. } => self.fired(),
+        }
+    }
+
     pub fn name(self) -> &'static str {
         match self {
             Self::Normal => "Normal",

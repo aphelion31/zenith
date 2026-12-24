@@ -11,7 +11,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use super::routing::{Labels, Matcher};
+use super::{
+    notifier::Active,
+    routing::{Labels, Matcher},
+};
 use crate::{AppState, error::Error, session::Session};
 
 const NOT_FOUND: Error = Error::new(StatusCode::NOT_FOUND, "Silence not found");
@@ -110,18 +113,25 @@ impl Silence {
     }
 }
 
-/// The matchers of every silence in force at `now`.
-pub async fn active(pool: &PgPool, org_id: i64, now: DateTime<Utc>) -> Result<Vec<Vec<Matcher>>, sqlx::Error> {
-    let rows: Vec<sqlx::types::Json<Vec<Condition>>> =
-        sqlx::query_scalar("SELECT matchers FROM silence WHERE org_id = $1 AND starts_at <= $2 AND ends_at > $2")
+/// Notes on each alert the silences in force at `now` that match it.
+pub async fn apply(pool: &PgPool, org_id: i64, now: DateTime<Utc>, alerts: &mut [Active]) -> Result<(), sqlx::Error> {
+    let rows: Vec<(String, sqlx::types::Json<Vec<Condition>>)> =
+        sqlx::query_as("SELECT id, matchers FROM silence WHERE org_id = $1 AND starts_at <= $2 AND ends_at > $2")
             .bind(org_id)
             .bind(now)
             .fetch_all(pool)
             .await?;
-    Ok(rows
-        .iter()
-        .filter_map(|conditions| conditions.iter().map(Condition::compile).collect())
-        .collect())
+    for (id, conditions) in rows {
+        let Some(matchers) = conditions.iter().map(Condition::compile).collect::<Option<Vec<_>>>() else {
+            continue;
+        };
+        for one in &mut *alerts {
+            if matchers.iter().all(|matcher| matcher.accepts(&one.alert.labels)) {
+                one.silences.push(id.clone());
+            }
+        }
+    }
+    Ok(())
 }
 
 async fn list(me: Session, State(pool): State<PgPool>) -> Result<Json<Vec<Value>>, Error> {

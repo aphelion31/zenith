@@ -35,6 +35,19 @@ impl Matcher {
         })
     }
 
+    /// Reads `team="db"`, with or without the quotes.
+    pub fn parse(text: &str) -> Option<Self> {
+        let at = text.find(['=', '!'])?;
+        let (label, rest) = text.split_at(at);
+        // The longer operators first, `=` is the start of `=~`.
+        let operator = ["=~", "!~", "!=", "="]
+            .into_iter()
+            .find(|operator| rest.starts_with(operator))?;
+        let value = rest[operator.len()..].trim();
+        let unquoted = value.strip_prefix('"').and_then(|value| value.strip_suffix('"'));
+        Self::new(label.trim(), operator, unquoted.unwrap_or(value)).filter(|_| !label.trim().is_empty())
+    }
+
     /// A label the alert does not have counts as empty.
     pub fn accepts(&self, labels: &Labels) -> bool {
         let value = labels.get(&self.label).map_or("", String::as_str);
