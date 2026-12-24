@@ -275,7 +275,7 @@ struct TeamList {
 async fn teams_page(base: Base, shell: Shell, me: Session, pool: PgPool, refused: Option<Error>) -> Response {
     let found = async {
         let find = input(json!({}))?;
-        output::<Teams>(teams::search(me.clone(), State(pool.clone()), Query(find)).await?)
+        output::<Teams>(teams::search(me.clone(), State(pool.clone()), Query(find), Query(Vec::new())).await?)
     };
     let teams = loaded!(base, found.await).teams;
     let (status, error) = refusal(refused);
