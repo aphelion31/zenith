@@ -74,11 +74,11 @@ pub(super) fn overrides(frames: &mut Vec<Frame>, options: &Value) -> Result<Vec<
             how => {
                 let how = how.unwrap_or("lastNotNull");
                 // The reducers count numbers, so the first and last word are picked here.
-                let known = cells(field).into_iter().filter(|v| !v.is_null());
+                let mut known = cells(field).into_iter().filter(|v| !v.is_null());
                 match (&field.values, how) {
                     _ if height(&config) == 0 => Value::Null,
-                    (Values::Text(_), "lastNotNull" | "last") => known.last().unwrap_or_default(),
-                    (Values::Text(_), "firstNotNull" | "first") => known.into_iter().next().unwrap_or_default(),
+                    (Values::Text(_), "lastNotNull" | "last") => known.next_back().unwrap_or_default(),
+                    (Values::Text(_), "firstNotNull" | "first") => known.next().unwrap_or_default(),
                     _ => reducer(how, &cells(field))?,
                 }
             }
@@ -132,23 +132,23 @@ impl Set {
         match key.as_str() {
             "min" | "max" => {
                 if let Some(n) = number(&value) {
-                    self.plain.insert(key, json!(n));
+                    self.plain.insert(key.clone(), json!(n));
                 }
             }
             "decimals" => {
                 if let Some(n) = number(&value).filter(|n| *n >= 0.0) {
-                    self.plain.insert(key, json!(n.min(15.0) as u64));
+                    self.plain.insert(key.clone(), json!(n.min(15.0) as u64));
                 }
             }
             "unit" => {
-                self.plain.insert(key, json!(text_of(&value)));
+                self.plain.insert(key.clone(), json!(text_of(&value)));
             }
             "displayname" => {
                 self.plain.insert("displayName".into(), json!(text_of(&value)));
             }
             "color" => {
                 let color = json!({ "mode": "fixed", "fixedColor": text_of(&value) });
-                self.plain.insert(key, color);
+                self.plain.insert(key.clone(), color);
             }
             "threshold1" => {
                 if let Some(n) = number(&value) {

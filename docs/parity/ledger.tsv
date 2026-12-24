@@ -2168,7 +2168,7 @@ transformer	histogram	done
 transformer	ids	n/a	Not a transformation: a helper source file of the upstream package
 transformer	joinByField	done
 transformer	joinDataFrames	done
-transformer	joinShared	done
+transformer	joinShared	n/a	Not a transformation: a helper source file of the upstream package
 transformer	labelsToFields	done
 transformer	limit	done
 transformer	merge	done

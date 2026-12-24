@@ -18,6 +18,7 @@ mod smoothing;
 const MAX_STEPS: usize = 20;
 const MAX_CELLS: usize = 1_000_000;
 
+#[cfg(test)]
 pub fn apply(frames: Vec<Frame>, transformations: &[Value]) -> Result<Vec<Frame>, String> {
     apply_with(frames, transformations, &mut Vec::new())
 }
