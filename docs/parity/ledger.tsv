@@ -962,7 +962,7 @@ config	paths.logs	todo
 config	paths.permitted_provisioning_paths	todo
 config	paths.plugins	n/a	No plugin runtime: data sources and panels are built into the binary
 config	paths.provisioning	done
-config	paths.temp_data_lifetime	todo
+config	paths.temp_data_lifetime	done
 config	plugin.canvas.as_external	n/a	No plugin runtime: data sources and panels are built into the binary
 config	plugin.grafana-image-renderer.grpc_host	n/a	Zenith loads no plugins
 config	plugin.grafana-image-renderer.grpc_port	n/a	Zenith loads no plugins

@@ -109,6 +109,7 @@ async fn main() -> anyhow::Result<()> {
         secret: secret.clone(),
     });
     let router = router.merge(storage::router(images.as_deref()));
+    storage::sweep(images.clone());
     let router = platform::switches(router, &settings);
     let router = platform::secure(router, platform::security_headers(&settings));
     for kind in [
