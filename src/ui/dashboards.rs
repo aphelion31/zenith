@@ -39,7 +39,7 @@ use crate::platform;
 use crate::{
     AppState, access,
     dashboards::{defaults, folders, library, preferences, schema_v2, search, store},
-    data::query::{Range, duration, finish_panel, run_queries},
+    data::query::{Range, duration, finish_panel, run_for},
     error::Error,
     frame::{Frame, Values},
     session::Session,
@@ -1065,7 +1065,15 @@ async fn draw_marked(
         let default = default_source(&pool, org_id).await?;
         let (queries, hidden) = queries(&panel, default.as_deref(), range);
         access::require_sources(&pool, org_id, account.0, &account.1, &queries).await?;
-        let mut results = run_queries(&pool, org_id, queries, range).await?;
+        let viewer = Session {
+            account_id: account.0,
+            org_role: account.1.clone(),
+            org_id,
+            is_admin: false,
+            email: String::new(),
+            name: String::new(),
+        };
+        let mut results = run_for(&pool, &viewer, queries, range).await?;
         finish_panel(&mut results, &hidden, &panel)
             .map_err(|_| Error::new(StatusCode::BAD_REQUEST, "A transformation of this panel failed"))?;
         Ok::<BTreeMap<_, _>, Error>(results)
