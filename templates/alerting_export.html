@@ -3,6 +3,7 @@
 {% block content %}
 {% let tab = "export" %}{% include "alerting_tabs.html" %}
 <h1>Export</h1>
+<p><a class="link" href="{{ shell.base.url("/alerting/import") }}">Import a Prometheus rule file</a></p>
 <p>Download the setup as a file. YAML and JSON files can be loaded again through provisioning, HCL is for Terraform. Credentials are left out.</p>
 <ul class="boards">
   {% for (what, address) in files %}

@@ -1508,18 +1508,18 @@ route	/alerting	done
 route	/alerting/:dataSourceUid/namespaces/:namespaceId/groups/:groupName/edit	todo	Rules kept by a Prometheus, Mimir or Loki source are not listed or edited yet
 route	/alerting/:dataSourceUid/namespaces/:namespaceId/groups/:groupName/view	todo	Rules kept by a Prometheus, Mimir or Loki source are not listed or edited yet
 route	/alerting/:id/edit	done
-route	/alerting/:id/modify-export	todo
+route	/alerting/:id/modify-export	done	Download buttons on the rule form, without saving
 route	/alerting/:sourceName/:id/view	done
 route	/alerting/:sourceName/:name/find	done
 route	/alerting/admin	todo	Alerts cannot be handed to external Alertmanagers yet
 route	/alerting/admin/alertmanager	todo	Alerts cannot be handed to external Alertmanagers yet
 route	/alerting/alerts	done
-route	/alerting/export-new-rule	todo
+route	/alerting/export-new-rule	done	Download buttons on the new rule form, without saving
 route	/alerting/groups/	done
 route	/alerting/history/	done
 route	/alerting/home	done
-route	/alerting/import-datasource-managed-rules	todo
-route	/alerting/import-to-gma	todo
+route	/alerting/import-datasource-managed-rules	todo	Rule files are pasted at /alerting/import, reading them from a data source is not built
+route	/alerting/import-to-gma	todo	Prometheus rule files are pasted at /alerting/import, an Alertmanager configuration cannot be imported in the pages
 route	/alerting/list	done
 route	/alerting/new/:type?	done
 route	/alerting/notifications	done
