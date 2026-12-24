@@ -1,6 +1,10 @@
 //! Annotations: notes on a point or a range in time, optionally tied to a dashboard panel.
 //! Times are milliseconds since the Unix epoch.
 
+use crate::{
+    alerting::duration,
+    platform::{self, Settings},
+};
 use std::time::SystemTime;
 
 use axum::{
@@ -175,12 +179,67 @@ struct Note {
     data: Option<Value>,
 }
 
+/// Refuses tags that are together longer than `annotations.tags_length` characters.
+async fn short_enough(pool: &PgPool, tags: Option<&[String]>) -> Result<(), Error> {
+    let Some(tags) = tags else {
+        return Ok(());
+    };
+    let most: Option<String> =
+        sqlx::query_scalar("SELECT value FROM server_setting WHERE key = 'annotations.tags_length'")
+            .fetch_optional(pool)
+            .await?;
+    let most = most.and_then(|n| n.parse().ok()).unwrap_or(500);
+    if tags.iter().map(|tag| tag.chars().count()).sum::<usize>() > most {
+        return Err(bad("The tags are too long together"));
+    }
+    Ok(())
+}
+
+/// Removes annotations that are older or more numerous than the settings keep, in batches.
+/// Notes of a dashboard and notes made without one are limited apart, each per organisation.
+pub async fn cleanup(pool: &PgPool, settings: &Settings) -> sqlx::Result<()> {
+    let batch = platform::value(settings, "annotations.cleanupjob_batchsize").and_then(|n| n.parse().ok());
+    let batch: i64 = batch.unwrap_or(100);
+    for (kind, general) in [("api", true), ("dashboard", false)] {
+        let value = |name: &str| platform::value(settings, &format!("annotations.{kind}.{name}"));
+        let age = value("max_age").and_then(duration).filter(|s| *s > 0);
+        let most = value("max_annotations_to_keep").and_then(|n| n.parse::<i64>().ok());
+        let most = most.filter(|n| *n > 0);
+        if age.is_none() && most.is_none() {
+            continue;
+        }
+        loop {
+            let gone = sqlx::query(
+                "DELETE FROM annotation WHERE id IN (
+                     SELECT id FROM (
+                         SELECT id, created_at,
+                                row_number() OVER (PARTITION BY org_id ORDER BY created_at DESC, id DESC) AS place
+                         FROM annotation WHERE (dashboard_id IS NULL) = $1
+                     ) AS ranked
+                     WHERE created_at < now() - $2::bigint * interval '1 second' OR place > $3
+                     LIMIT $4)",
+            )
+            .bind(general)
+            .bind(age)
+            .bind(most)
+            .bind(batch)
+            .execute(pool)
+            .await?;
+            if gone.rows_affected() == 0 {
+                break;
+            }
+        }
+    }
+    Ok(())
+}
+
 async fn insert(pool: &PgPool, me: &Session, note: Note) -> Result<Json<Value>, Error> {
     me.require_editor()?;
     let text = note
         .text
         .filter(|text| !text.is_empty())
         .ok_or(bad("text is required"))?;
+    short_enough(pool, note.tags.as_deref()).await?;
     let dashboard = dashboard_of(pool, me, note.dashboard_uid.as_deref(), note.dashboard_id).await?;
     let now = SystemTime::UNIX_EPOCH.elapsed().map_or(0, |d| d.as_millis() as i64);
     let time = note.time.filter(|time| *time > 0).unwrap_or(now);
@@ -238,6 +297,7 @@ async fn graphite(me: Session, State(pool): State<PgPool>, Json(event): Json<Gra
 async fn change(pool: &PgPool, me: &Session, id: i64, note: Note, keep: bool) -> Result<Json<Value>, Error> {
     me.require_editor()?;
     editable(pool, me, id).await?;
+    short_enough(pool, note.tags.as_deref()).await?;
     let changed = sqlx::query(
         "UPDATE annotation SET
              time = coalesce($3, time),
@@ -354,4 +414,45 @@ async fn tags(me: Session, State(pool): State<PgPool>, Query(q): Query<TagSearch
     .fetch_one(&pool)
     .await?;
     Ok(Json(json!({ "result": { "tags": tags } })))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{access::testing::root, tests::call};
+
+    #[sqlx::test]
+    async fn settings_limit_tags_and_remove_old_annotations(pool: PgPool) {
+        let note = |text: &str, tags: Value| json!({ "text": text, "tags": tags });
+        root(&pool, "POST", "/api/annotations", note("a", json!([]))).await;
+        let long = note("b", json!(["x".repeat(501)]));
+        let (status, _) = call(&pool, "POST", "/api/annotations", Some("superadmin"), Some(long)).await;
+        assert_eq!(status, 400);
+        for text in ["b", "c"] {
+            root(&pool, "POST", "/api/annotations", note(text, json!(["t"]))).await;
+        }
+        let left = || sqlx::query_scalar::<_, String>("SELECT text FROM annotation ORDER BY id").fetch_all(&pool);
+        let set =
+            |pairs: &[(&'static str, &str)]| -> Settings { pairs.iter().map(|(k, v)| (*k, (*v).to_owned())).collect() };
+        // Nothing is removed unless asked, and the dashboard limits leave general notes alone.
+        cleanup(&pool, &set(&[])).await.unwrap();
+        cleanup(&pool, &set(&[("annotations.dashboard.max_annotations_to_keep", "1")]))
+            .await
+            .unwrap();
+        assert_eq!(left().await.unwrap(), ["a", "b", "c"]);
+        let keep = [
+            ("annotations.api.max_annotations_to_keep", "2"),
+            ("annotations.cleanupjob_batchsize", "1"),
+        ];
+        cleanup(&pool, &set(&keep)).await.unwrap();
+        assert_eq!(left().await.unwrap(), ["b", "c"]);
+        sqlx::query("UPDATE annotation SET created_at = now() - interval '2 days' WHERE text = 'b'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        cleanup(&pool, &set(&[("annotations.api.max_age", "1d")]))
+            .await
+            .unwrap();
+        assert_eq!(left().await.unwrap(), ["c"]);
+    }
 }

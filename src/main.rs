@@ -130,6 +130,16 @@ async fn main() -> anyhow::Result<()> {
     });
     tokio::spawn(reports::run(pool.clone()));
     tokio::spawn(git_sync::run(pool.clone()));
+    let (notes, kept) = (pool.clone(), settings.clone());
+    tokio::spawn(async move {
+        let mut clock = tokio::time::interval(std::time::Duration::from_secs(600));
+        loop {
+            clock.tick().await;
+            if let Err(error) = dashboards::annotations::cleanup(&notes, &kept).await {
+                tracing::warn!(%error, "old annotations were not removed");
+            }
+        }
+    });
     tokio::spawn(dashboards::trash::run(pool.clone()));
     obs::start(&settings, &pool, env("ZENITH_METRICS_BIND")).await?;
     let bind = platform::bind_address(env);
