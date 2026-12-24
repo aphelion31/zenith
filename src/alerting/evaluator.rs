@@ -748,6 +748,41 @@ mod tests {
         }
     }
 
+    #[sqlx::test]
+    async fn a_rule_alerts_on_a_tempo_metrics_query(pool: PgPool) {
+        let app = axum::Router::new().fallback(|| async {
+            axum::Json(json!({ "series": [{ "samples": [{ "timestampMs": "1798095600000", "value": 5 }] }] }))
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+        let folder = json!({ "uid": "infra", "title": "Infra" });
+        assert_eq!(call(&pool, "POST", "/api/folders", ADMIN, Some(folder)).await.0, 200);
+        let source = json!({ "name": "Traces", "uid": "traces", "type": "tempo", "url": url });
+        call(&pool, "POST", "/api/datasources", ADMIN, Some(source)).await;
+        let rule = json!({
+            "uid": "load", "folderUID": "infra", "ruleGroup": "cpu", "title": "Load", "condition": "C",
+            "data": [
+                { "refId": "A", "datasourceUid": "traces", "relativeTimeRange": { "from": 600, "to": 0 },
+                  "model": { "queryType": "traceql", "query": "{} | rate()" } },
+                { "refId": "B", "datasourceUid": "__expr__",
+                  "model": { "type": "reduce", "expression": "A", "reducer": "last" } },
+                { "refId": "C", "datasourceUid": "__expr__", "model": { "type": "threshold", "expression": "B",
+                    "conditions": [{ "evaluator": { "type": "gt", "params": [1] } }] } },
+            ],
+            "noDataState": "OK", "execErrState": "Error", "for": "0"
+        });
+        let rules = "/api/v1/provisioning/alert-rules";
+        assert_eq!(call(&pool, "POST", rules, ADMIN, Some(rule)).await.0, 201);
+        tick(&pool, "2026-12-24T07:00:00Z".parse().unwrap()).await.unwrap();
+        let found: String = sqlx::query_scalar("SELECT state->>'state' FROM alert_instance")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(found, "Firing");
+    }
+
     #[test]
     fn an_alert_knows_what_the_queries_said_about_it() {
         let queries = BTreeMap::from([
