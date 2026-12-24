@@ -40,6 +40,21 @@ macro_rules! teams {
     };
 }
 
+/// An org Admin, or an admin of this team, which must be in the org.
+async fn manage(pool: &PgPool, me: &Session, id: i64) -> Result<(), Error> {
+    exists(pool, me.org_id, id).await?;
+    let leads: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM team_member WHERE org_id = $1 AND team_id = $2 AND account_id = $3
+         AND permission = 4)",
+    )
+    .bind(me.org_id)
+    .bind(id)
+    .bind(me.account_id)
+    .fetch_one(pool)
+    .await?;
+    if leads { Ok(()) } else { me.require_org_admin() }
+}
+
 /// 404 unless the team is in `org_id`.
 pub async fn exists(db: impl PgExecutor<'_>, org_id: i64, id: i64) -> Result<(), Error> {
     sqlx::query("SELECT 1 FROM team WHERE org_id = $1 AND id = $2")
@@ -112,8 +127,7 @@ async fn update(
     Path(id): Path<i64>,
     Json(form): Json<Form>,
 ) -> Result<Json<Value>, Error> {
-    me.require_org_admin()?;
-    exists(&pool, me.org_id, id).await?;
+    manage(&pool, &me, id).await?;
     sqlx::query("UPDATE team SET name = $3, email = $4 WHERE org_id = $1 AND id = $2")
         .bind(me.org_id)
         .bind(id)
@@ -163,8 +177,7 @@ async fn add_member(
     Path(id): Path<i64>,
     Json(new): Json<NewMember>,
 ) -> Result<Json<Value>, Error> {
-    me.require_org_admin()?;
-    exists(&pool, me.org_id, id).await?;
+    manage(&pool, &me, id).await?;
     sqlx::query("SELECT 1 FROM org_member WHERE org_id = $1 AND account_id = $2")
         .bind(me.org_id)
         .bind(new.user_id)
@@ -199,9 +212,8 @@ async fn set_members(
     Path(id): Path<i64>,
     Json(roster): Json<Roster>,
 ) -> Result<Json<Value>, Error> {
-    me.require_org_admin()?;
+    manage(&pool, &me, id).await?;
     let mut tx = pool.begin().await?;
-    exists(&mut *tx, me.org_id, id).await?;
     sqlx::query("DELETE FROM team_member WHERE org_id = $1 AND team_id = $2")
         .bind(me.org_id)
         .bind(id)
@@ -245,7 +257,7 @@ async fn set_member(
     Path((id, user_id)): Path<(i64, i64)>,
     Json(new): Json<Permission>,
 ) -> Result<Json<Value>, Error> {
-    me.require_org_admin()?;
+    manage(&pool, &me, id).await?;
     if !matches!(new.permission, 0 | 4) {
         return Err(bad("Permission is 0 or 4"));
     }
@@ -268,7 +280,7 @@ async fn remove_member(
     State(pool): State<PgPool>,
     Path((id, user_id)): Path<(i64, i64)>,
 ) -> Result<Json<Value>, Error> {
-    me.require_org_admin()?;
+    manage(&pool, &me, id).await?;
     let done = sqlx::query("DELETE FROM team_member WHERE org_id = $1 AND team_id = $2 AND account_id = $3")
         .bind(me.org_id)
         .bind(id)

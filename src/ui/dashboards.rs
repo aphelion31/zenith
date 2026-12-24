@@ -21,7 +21,7 @@ use sqlx::PgPool;
 
 use super::{Base, Chart, Kind, Series, Shell, chart::clock, failed, open, page, problem};
 use crate::{
-    AppState,
+    AppState, access,
     dashboards::{folders, search, store},
     data::query::{Range, duration, run_queries},
     error::Error,
@@ -506,7 +506,7 @@ fn rows(id: &str, frame: &Frame) -> askama::Result<String> {
 }
 
 /// Runs a panel's queries and draws it. Whatever cannot be shown is said on the panel.
-async fn draw(pool: PgPool, org_id: i64, panel: Value, range: Range, id: String) -> PanelView {
+async fn draw(pool: PgPool, org_id: i64, account: (i64, String), panel: Value, range: Range, id: String) -> PanelView {
     let title = text(&panel["title"]);
     let kind = panel["type"].as_str().unwrap_or("timeseries").to_owned();
     let mut view = PanelView {
@@ -546,6 +546,7 @@ async fn draw(pool: PgPool, org_id: i64, panel: Value, range: Range, id: String)
     let results = async {
         let default = default_source(&pool, org_id).await?;
         let (queries, hidden) = queries(&panel, default.as_deref(), range);
+        access::require_sources(&pool, org_id, account.0, &account.1, &queries).await?;
         let mut results = run_queries(&pool, org_id, queries, range).await?;
         results.retain(|ref_id, _| !hidden.contains(ref_id));
         Ok::<BTreeMap<_, _>, Error>(results)
@@ -695,12 +696,13 @@ async fn view(
     let mut running = tokio::task::JoinSet::new();
     for (i, panel) in all.into_iter().take(MAX_PANELS).enumerate() {
         let (pool, org_id, panel, range) = (pool.clone(), me.org_id, panel.clone(), when.range);
+        let account = (me.account_id, me.org_role.clone());
         let edit = panel["id"]
             .as_u64()
             .filter(|_| can_edit && panel["type"] != "row")
             .map(|id| base.url(&format!("/d/{uid}/panel/{id}")));
         running.spawn(async move {
-            let mut view = draw(pool, org_id, panel, range, format!("p{i}")).await;
+            let mut view = draw(pool, org_id, account, panel, range, format!("p{i}")).await;
             view.edit = edit;
             (i, view)
         });
@@ -1040,7 +1042,17 @@ async fn edit(
     let mut status = StatusCode::OK;
     if action == "preview" {
         let range = when(&HashMap::new(), &found["dashboard"], now_ms()).range;
-        preview = Some(draw(pool.clone(), me.org_id, panel.clone(), range, "preview".into()).await);
+        preview = Some(
+            draw(
+                pool.clone(),
+                me.org_id,
+                (me.account_id, me.org_role.clone()),
+                panel.clone(),
+                range,
+                "preview".into(),
+            )
+            .await,
+        );
     } else {
         let mut board = found["dashboard"].clone();
         if action == "delete" {

@@ -2,11 +2,13 @@
 
 mod members;
 mod quotas;
+mod resources;
 mod roles;
 mod teams;
 mod tokens;
 
 pub use members::set_role;
+pub use resources::{require_sources, source_level};
 
 use axum::{Router, http::StatusCode};
 use serde::Deserialize;
@@ -18,6 +20,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .merge(members::router())
         .merge(quotas::router())
+        .merge(resources::router())
         .merge(roles::router())
         .merge(teams::router())
         .merge(tokens::router())

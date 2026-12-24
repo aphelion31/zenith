@@ -19,7 +19,7 @@ use super::{
     templates,
 };
 use crate::{
-    AppState,
+    AppState, access,
     dashboards::permissions::{self, EDIT, VIEW},
     error::Error,
     session::Session,
@@ -341,6 +341,13 @@ async fn read(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) 
     Ok(Json(from_row(me.org_id, row.ok_or(NOT_FOUND)?)))
 }
 
+pub async fn require_sources(pool: &PgPool, me: &Session, rule: &Rule) -> Result<(), Error> {
+    let read = rule.data.iter().map(|query| &query.datasource_uid);
+    let written = rule.record.iter().map(|record| &record.target_datasource_uid);
+    let sources: Vec<Value> = read.chain(written).map(|uid| json!({ "datasource": uid })).collect();
+    access::require_sources(pool, me.org_id, me.account_id, &me.org_role, &sources).await
+}
+
 async fn create(
     me: Session,
     State(pool): State<PgPool>,
@@ -349,6 +356,7 @@ async fn create(
     rule.check()?;
     require_folder(&pool, &me, &rule.folder_uid, EDIT).await?;
     rule.admit(&pool, me.org_id).await?;
+    require_sources(&pool, &me, &rule).await?;
     let row: Row = sqlx::query_as(
         "INSERT INTO alert_rule
              (org_id, uid, folder_uid, rule_group, title, is_paused, spec, interval_seconds, position)
@@ -380,6 +388,7 @@ async fn update(
     rule.check()?;
     require_folder(&pool, &me, &rule.folder_uid, EDIT).await?;
     rule.admit(&pool, me.org_id).await?;
+    require_sources(&pool, &me, &rule).await?;
     let row: Option<Row> = sqlx::query_as(
         "UPDATE alert_rule SET folder_uid = $3, rule_group = $4, title = $5, is_paused = $6, spec = $7,
              interval_seconds = COALESCE((SELECT min(g.interval_seconds) FROM alert_rule g

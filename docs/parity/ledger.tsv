@@ -49,8 +49,8 @@ api	GET /access-control/roles/{roleUID}/assignments	done
 api	GET /access-control/status	done
 api	GET /access-control/teams/{teamId}/roles	done
 api	GET /access-control/users/{userId}/roles	done
-api	GET /access-control/{resource}/description	todo
-api	GET /access-control/{resource}/{resourceID}	todo
+api	GET /access-control/{resource}/description	done
+api	GET /access-control/{resource}/{resourceID}	done
 api	GET /admin/ldap-sync-status	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 api	GET /admin/ldap/status	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 api	GET /admin/ldap/{user_name}	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
@@ -204,10 +204,10 @@ api	POST /access-control/teams/roles/search	done
 api	POST /access-control/teams/{teamId}/roles	done
 api	POST /access-control/users/roles/search	done
 api	POST /access-control/users/{userId}/roles	done
-api	POST /access-control/{resource}/{resourceID}	todo
-api	POST /access-control/{resource}/{resourceID}/builtInRoles/{builtInRole}	todo
-api	POST /access-control/{resource}/{resourceID}/teams/{teamID}	todo
-api	POST /access-control/{resource}/{resourceID}/users/{userID}	todo
+api	POST /access-control/{resource}/{resourceID}	done
+api	POST /access-control/{resource}/{resourceID}/builtInRoles/{builtInRole}	done
+api	POST /access-control/{resource}/{resourceID}/teams/{teamID}	done
+api	POST /access-control/{resource}/{resourceID}/users/{userID}	done
 api	POST /admin/ldap/reload	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 api	POST /admin/ldap/sync/{user_id}	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 api	POST /admin/provisioning/access-control/reload	n/a	Paid upstream feature: roles provisioned from files
@@ -964,25 +964,25 @@ config	paths.plugins	n/a	No plugin runtime: data sources and panels are built in
 config	paths.provisioning	done
 config	paths.temp_data_lifetime	todo
 config	plugin.canvas.as_external	n/a	No plugin runtime: data sources and panels are built into the binary
-config	plugin.grafana-image-renderer.grpc_host	todo
-config	plugin.grafana-image-renderer.grpc_port	todo
-config	plugin.grafana-image-renderer.rendering_args	todo
-config	plugin.grafana-image-renderer.rendering_chrome_bin	todo
-config	plugin.grafana-image-renderer.rendering_clustering_max_concurrency	todo
-config	plugin.grafana-image-renderer.rendering_clustering_mode	todo
-config	plugin.grafana-image-renderer.rendering_clustering_timeout	todo
-config	plugin.grafana-image-renderer.rendering_dumpio	todo
-config	plugin.grafana-image-renderer.rendering_ignore_https_errors	todo
-config	plugin.grafana-image-renderer.rendering_language	todo
-config	plugin.grafana-image-renderer.rendering_mode	todo
-config	plugin.grafana-image-renderer.rendering_timezone	todo
-config	plugin.grafana-image-renderer.rendering_timing_metrics	todo
-config	plugin.grafana-image-renderer.rendering_tracing_url	todo
-config	plugin.grafana-image-renderer.rendering_verbose_logging	todo
-config	plugin.grafana-image-renderer.rendering_viewport_device_scale_factor	todo
-config	plugin.grafana-image-renderer.rendering_viewport_max_device_scale_factor	todo
-config	plugin.grafana-image-renderer.rendering_viewport_max_height	todo
-config	plugin.grafana-image-renderer.rendering_viewport_max_width	todo
+config	plugin.grafana-image-renderer.grpc_host	n/a	Zenith draws charts itself and starts no browser or external image renderer
+config	plugin.grafana-image-renderer.grpc_port	n/a	Zenith draws charts itself and starts no browser or external image renderer
+config	plugin.grafana-image-renderer.rendering_args	n/a	Zenith draws charts itself and starts no browser or external image renderer
+config	plugin.grafana-image-renderer.rendering_chrome_bin	n/a	Zenith draws charts itself and starts no browser or external image renderer
+config	plugin.grafana-image-renderer.rendering_clustering_max_concurrency	n/a	Zenith draws charts itself and starts no browser or external image renderer
+config	plugin.grafana-image-renderer.rendering_clustering_mode	n/a	Zenith draws charts itself and starts no browser or external image renderer
+config	plugin.grafana-image-renderer.rendering_clustering_timeout	n/a	Zenith draws charts itself and starts no browser or external image renderer
+config	plugin.grafana-image-renderer.rendering_dumpio	n/a	Zenith draws charts itself and starts no browser or external image renderer
+config	plugin.grafana-image-renderer.rendering_ignore_https_errors	n/a	Zenith draws charts itself and starts no browser or external image renderer
+config	plugin.grafana-image-renderer.rendering_language	n/a	Zenith draws charts itself and starts no browser or external image renderer
+config	plugin.grafana-image-renderer.rendering_mode	n/a	Zenith draws charts itself and starts no browser or external image renderer
+config	plugin.grafana-image-renderer.rendering_timezone	n/a	Zenith draws charts itself and starts no browser or external image renderer
+config	plugin.grafana-image-renderer.rendering_timing_metrics	n/a	Zenith draws charts itself and starts no browser or external image renderer
+config	plugin.grafana-image-renderer.rendering_tracing_url	n/a	Zenith draws charts itself and starts no browser or external image renderer
+config	plugin.grafana-image-renderer.rendering_verbose_logging	n/a	Zenith draws charts itself and starts no browser or external image renderer
+config	plugin.grafana-image-renderer.rendering_viewport_device_scale_factor	n/a	Zenith draws charts itself and starts no browser or external image renderer
+config	plugin.grafana-image-renderer.rendering_viewport_max_device_scale_factor	n/a	Zenith draws charts itself and starts no browser or external image renderer
+config	plugin.grafana-image-renderer.rendering_viewport_max_height	n/a	Zenith draws charts itself and starts no browser or external image renderer
+config	plugin.grafana-image-renderer.rendering_viewport_max_width	n/a	Zenith draws charts itself and starts no browser or external image renderer
 config	plugins.allow_loading_unsigned_plugins	n/a	No plugin runtime: data sources and panels are built into the binary
 config	plugins.app_tls_skip_verify_insecure	n/a	No plugin runtime: data sources and panels are built into the binary
 config	plugins.arrow_query_data_plugins	n/a	No plugin runtime: data sources and panels are built into the binary
@@ -1009,7 +1009,7 @@ config	plugins.restricted_apis_allowlist.queryCoauthoring	n/a	No plugin runtime:
 config	plugins.update_strategy	n/a	No plugin runtime: data sources and panels are built into the binary
 config	plugins_marketplace.license_directory	n/a	Zenith has no paid licence or marketplace
 config	profile.enabled	todo
-config	provisioning.allow_image_rendering	todo
+config	provisioning.allow_image_rendering	n/a	Zenith draws charts itself and starts no browser or external image renderer
 config	provisioning.allow_insecure	todo
 config	provisioning.allowed_git_urls	todo
 config	provisioning.allowed_targets	todo
@@ -1075,15 +1075,15 @@ config	remote_cache.connstr	todo
 config	remote_cache.encryption	todo
 config	remote_cache.prefix	todo
 config	remote_cache.type	todo
-config	rendering.ca_cert_file_path	todo
-config	rendering.callback_url	todo
-config	rendering.concurrent_render_request_limit	todo
-config	rendering.default_image_height	todo
-config	rendering.default_image_scale	todo
-config	rendering.default_image_width	todo
-config	rendering.render_key_lifetime	todo
-config	rendering.renderer_token	todo
-config	rendering.server_url	todo
+config	rendering.ca_cert_file_path	n/a	Zenith draws charts itself and starts no browser or external image renderer
+config	rendering.callback_url	n/a	Zenith draws charts itself and starts no browser or external image renderer
+config	rendering.concurrent_render_request_limit	n/a	Zenith draws charts itself and starts no browser or external image renderer
+config	rendering.default_image_height	n/a	Zenith draws charts itself and starts no browser or external image renderer
+config	rendering.default_image_scale	n/a	Zenith draws charts itself and starts no browser or external image renderer
+config	rendering.default_image_width	n/a	Zenith draws charts itself and starts no browser or external image renderer
+config	rendering.render_key_lifetime	n/a	Zenith draws charts itself and starts no browser or external image renderer
+config	rendering.renderer_token	n/a	Zenith draws charts itself and starts no browser or external image renderer
+config	rendering.server_url	n/a	Zenith draws charts itself and starts no browser or external image renderer
 config	search.dashboard_loading_batch_size	todo
 config	search.full_reindex_interval	todo
 config	search.index_update_interval	todo
@@ -1616,105 +1616,105 @@ route	/theme-playground	todo
 route	/user/password/reset	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 route	/user/password/send-reset-email	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 route	/verify	todo
-table	alert	todo
+table	alert	n/a	Tables of the retired legacy alerting, alert_rule and its companions hold the same in Zenith
 table	alert_configuration	todo
 table	alert_configuration_history	todo
-table	alert_definition	todo
-table	alert_definition_version	todo
+table	alert_definition	n/a	Tables of the retired legacy alerting, alert_rule and its companions hold the same in Zenith
+table	alert_definition_version	n/a	Tables of the retired legacy alerting, alert_rule and its companions hold the same in Zenith
 table	alert_heartbeat	todo
 table	alert_image	todo
 table	alert_instance	done
-table	alert_notification	todo
-table	alert_notification_journal	todo
-table	alert_notification_state	todo
+table	alert_notification	n/a	Tables of the retired legacy alerting, alert_rule and its companions hold the same in Zenith
+table	alert_notification_journal	n/a	Tables of the retired legacy alerting, alert_rule and its companions hold the same in Zenith
+table	alert_notification_state	n/a	Tables of the retired legacy alerting, alert_rule and its companions hold the same in Zenith
 table	alert_rule	done
-table	alert_rule_state	todo
-table	alert_rule_tag	todo
+table	alert_rule_state	done
+table	alert_rule_tag	n/a	Tables of the retired legacy alerting, alert_rule and its companions hold the same in Zenith
 table	alert_rule_version	todo
 table	annotation	done
 table	annotation_tag	done
-table	anon_device	todo
-table	api_key	todo
-table	builtin_role	todo
-table	cache_data	todo
-table	cloud_migration	todo
-table	cloud_migration_resource	todo
-table	cloud_migration_run	todo
-table	cloud_migration_session	todo
-table	cloud_migration_snapshot	todo
-table	cloud_migration_snapshot_partition	todo
+table	anon_device	n/a	Orbit is the only sign-in, so Zenith keeps no logins, sessions, invites or signing keys
+table	api_key	n/a	API keys are service account tokens (service_token) in Zenith
+table	builtin_role	n/a	The basic roles are fixed and stored in org_member.role
+table	cache_data	n/a	Zenith runs as one process without a shared cache
+table	cloud_migration	n/a	Zenith has no hosted cloud to migrate to
+table	cloud_migration_resource	n/a	Zenith has no hosted cloud to migrate to
+table	cloud_migration_run	n/a	Zenith has no hosted cloud to migrate to
+table	cloud_migration_session	n/a	Zenith has no hosted cloud to migrate to
+table	cloud_migration_snapshot	n/a	Zenith has no hosted cloud to migrate to
+table	cloud_migration_snapshot_partition	n/a	Zenith has no hosted cloud to migrate to
 table	correlation	done
 table	dashboard	done
 table	dashboard_acl	done
-table	dashboard_provisioning	todo
+table	dashboard_provisioning	done
 table	dashboard_public_config	done
 table	dashboard_snapshot	done
 table	dashboard_tag	done
 table	dashboard_version	done
-table	data_keys	todo
+table	data_keys	n/a	One key from the environment encrypts secrets, rotate-key replaces it
 table	data_source	done
-table	embedding_collections	todo
-table	file	todo
-table	file_meta	todo
+table	embedding_collections	n/a	Zenith has no vector search
+table	file	n/a	Zenith stores no files in the database
+table	file_meta	n/a	Zenith stores no files in the database
 table	folder	done
-table	kv_leases	todo
-table	kv_store	todo
+table	kv_leases	n/a	Zenith runs as one process with typed tables, without cluster locks or a key value store
+table	kv_store	n/a	Zenith runs as one process with typed tables, without cluster locks or a key value store
 table	library_element	done
-table	login_attempt	todo
-table	nats_discovery_peers	todo
+table	login_attempt	n/a	Orbit is the only sign-in, so Zenith keeps no logins, sessions, invites or signing keys
+table	nats_discovery_peers	n/a	Zenith runs as one process with typed tables, without cluster locks or a key value store
 table	ngalert_configuration	todo
-table	org	todo
-table	org_user	todo
-table	pending_tenant_deletions	todo
-table	permission	todo
+table	org	done
+table	org_user	done
+table	pending_tenant_deletions	n/a	Internal storage of the upstream API server, Zenith keeps typed tables
+table	permission	done
 table	playlist	done
 table	playlist_item	done
-table	plugin_setting	todo
+table	plugin_setting	n/a	Zenith loads no plugins
 table	preferences	done
 table	provenance_type	todo
 table	query_history	todo
 table	query_history_details	todo
 table	query_history_star	todo
-table	quota	todo
-table	resource	todo
-table	resource_blob	todo
-table	resource_blob_upload_chunk	todo
-table	resource_events	todo
-table	resource_history	todo
-table	resource_label_set	todo
-table	resource_last_import_time	todo
-table	resource_stats_aggregates	todo
-table	resource_stats_daily	todo
-table	resource_version	todo
-table	resource_version_policy	todo
-table	role	todo
-table	search_snapshot_data	todo
-table	search_snapshot_manifest	todo
-table	secrets	todo
-table	seed_assignment	todo
-table	server_lock	todo
-table	session	todo
+table	quota	done
+table	resource	n/a	Internal storage of the upstream API server, Zenith keeps typed tables
+table	resource_blob	n/a	Internal storage of the upstream API server, Zenith keeps typed tables
+table	resource_blob_upload_chunk	n/a	Internal storage of the upstream API server, Zenith keeps typed tables
+table	resource_events	n/a	Internal storage of the upstream API server, Zenith keeps typed tables
+table	resource_history	n/a	Internal storage of the upstream API server, Zenith keeps typed tables
+table	resource_label_set	n/a	Internal storage of the upstream API server, Zenith keeps typed tables
+table	resource_last_import_time	n/a	Internal storage of the upstream API server, Zenith keeps typed tables
+table	resource_stats_aggregates	n/a	Internal storage of the upstream API server, Zenith keeps typed tables
+table	resource_stats_daily	n/a	Internal storage of the upstream API server, Zenith keeps typed tables
+table	resource_version	n/a	Internal storage of the upstream API server, Zenith keeps typed tables
+table	resource_version_policy	n/a	Internal storage of the upstream API server, Zenith keeps typed tables
+table	role	done
+table	search_snapshot_data	n/a	Internal storage of the upstream API server, Zenith keeps typed tables
+table	search_snapshot_manifest	n/a	Internal storage of the upstream API server, Zenith keeps typed tables
+table	secrets	n/a	Secrets are stored encrypted in the row they belong to
+table	seed_assignment	n/a	Orbit is the only sign-in, so Zenith keeps no logins, sessions, invites or signing keys
+table	server_lock	n/a	Zenith runs as one process with typed tables, without cluster locks or a key value store
+table	session	n/a	Orbit is the only sign-in, so Zenith keeps no logins, sessions, invites or signing keys
 table	short_url	done
-table	signing_key	todo
-table	sso_setting	todo
+table	signing_key	n/a	Orbit is the only sign-in, so Zenith keeps no logins, sessions, invites or signing keys
+table	sso_setting	n/a	Orbit is the only sign-in, so Zenith keeps no logins, sessions, invites or signing keys
 table	star	done
 table	stat	todo
 table	stat_value	todo
 table	tag	todo
-table	team	todo
-table	team_member	todo
-table	team_role	todo
-table	temp_user	todo
-table	test_data	todo
-table	user	todo
-table	user_auth	todo
-table	user_auth_token	todo
-table	user_external_session	todo
-table	user_role	todo
-table	vector_backfill_jobs	todo
-table	vector_latest_rv	todo
-table	vector_promoted	todo
-table	vector_search_rate_buckets	todo
+table	team	done
+table	team_member	done
+table	team_role	done
+table	temp_user	n/a	Orbit is the only sign-in, so Zenith keeps no logins, sessions, invites or signing keys
+table	test_data	n/a	Test data is generated on request and never stored
+table	user	done
+table	user_auth	n/a	Orbit is the only sign-in, so Zenith keeps no logins, sessions, invites or signing keys
+table	user_auth_token	n/a	Orbit is the only sign-in, so Zenith keeps no logins, sessions, invites or signing keys
+table	user_external_session	n/a	Orbit is the only sign-in, so Zenith keeps no logins, sessions, invites or signing keys
+table	user_role	done
+table	vector_backfill_jobs	n/a	Zenith has no vector search
+table	vector_latest_rv	n/a	Zenith has no vector search
+table	vector_promoted	n/a	Zenith has no vector search
+table	vector_search_rate_buckets	n/a	Zenith has no vector search
 toggle	adaptivelogs.enableTimeMachine	todo
 toggle	alertEnrichment	todo
 toggle	alertEnrichmentConditional	todo

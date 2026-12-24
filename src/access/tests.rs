@@ -657,3 +657,146 @@ async fn accounts_that_made_content_can_still_be_deleted(pool: PgPool) {
     assert_ne!(viewer(&pool).await, id);
     service_account(&pool, "Editor").await;
 }
+
+async fn source(pool: &PgPool, uid: &str) {
+    let body = json!({ "name": uid, "uid": uid, "type": "testdata" });
+    root(pool, "POST", "/api/datasources", body).await;
+}
+
+fn query(uid: &str) -> Value {
+    json!({ "queries": [{ "refId": "A", "datasource": { "uid": uid } }], "from": "now-1h", "to": "now" })
+}
+
+#[sqlx::test]
+async fn a_data_source_with_its_own_list_is_closed_to_everyone_else(pool: PgPool) {
+    let id = viewer(&pool).await;
+    source(&pool, "open").await;
+    source(&pool, "closed").await;
+    let path = "/api/access-control/datasources/closed";
+    let listed = root(&pool, "GET", path, Value::Null).await;
+    assert_eq!(listed.as_array().map(Vec::len), Some(2), "{listed}");
+    for role in ["Viewer", "Editor"] {
+        let permission = json!({ "permission": "" });
+        root(&pool, "POST", &format!("{path}/builtInRoles/{role}"), permission).await;
+    }
+    let ask = |uid| status(&pool, "POST", "/api/ds/query", USER, query(uid));
+    assert_eq!((ask("open").await, ask("closed").await), (200, 403));
+    let seen = status(&pool, "GET", "/api/datasources/uid/closed", USER, Value::Null).await;
+    assert_eq!(seen, 404);
+    let proxied = status(&pool, "GET", "/api/datasources/proxy/uid/closed/x", USER, Value::Null).await;
+    assert_eq!(proxied, 403);
+
+    let permission = json!({ "permission": "Edit" });
+    root(&pool, "POST", &format!("{path}/users/{id}"), permission).await;
+    assert_eq!(ask("closed").await, 200);
+    let body = json!({ "name": "renamed", "uid": "closed", "type": "testdata" });
+    let changed = status(&pool, "PUT", "/api/datasources/uid/closed", USER, body).await;
+    assert_eq!(changed, 200);
+    // Edit on it does not give the right to hand out permissions.
+    assert_eq!(status(&pool, "GET", path, USER, Value::Null).await, 403);
+}
+
+#[sqlx::test]
+async fn alert_rules_cannot_read_or_write_a_closed_data_source(pool: PgPool) {
+    viewer(&pool).await;
+    source(&pool, "open").await;
+    source(&pool, "closed").await;
+    let only_admins = json!({ "permissions": [
+        { "builtInRole": "Viewer", "permission": "" }, { "builtInRole": "Editor", "permission": "" }
+    ] });
+    root(&pool, "POST", "/api/access-control/datasources/closed", only_admins).await;
+    root(
+        &pool,
+        "POST",
+        "/api/folders",
+        json!({ "uid": "infra", "title": "Infra" }),
+    )
+    .await;
+    let edit = json!({ "items": [{ "role": "Viewer", "permission": 2 }] });
+    root(&pool, "POST", "/api/folders/infra/permissions", edit).await;
+
+    let rule = |uid: &str, from: &str, to: Option<&str>| {
+        json!({
+            "uid": uid, "folderUID": "infra", "ruleGroup": "g", "title": uid, "condition": "A",
+            "data": [{ "refId": "A", "datasourceUid": from }],
+            "record": to.map(|to| json!({ "metric": "m", "from": "A", "target_datasource_uid": to })),
+        })
+    };
+    let one = "/api/v1/provisioning/alert-rules";
+    let group = "/api/v1/provisioning/folder/infra/rule-groups/g";
+    for (from, to, codes) in [
+        ("open", None, (201, 200)),
+        ("closed", None, (403, 403)),
+        ("open", Some("closed"), (403, 403)),
+    ] {
+        let alone = status(&pool, "POST", one, USER, rule("a", from, to)).await;
+        let body = json!({ "interval": 60, "rules": [rule("b", from, to)] });
+        let grouped = status(&pool, "PUT", group, USER, body).await;
+        assert_eq!((alone, grouped), codes, "{from} {to:?}");
+    }
+}
+
+#[sqlx::test]
+async fn permissions_of_another_org_are_not_found_and_bad_entries_are_refused(pool: PgPool) {
+    let id = viewer(&pool).await;
+    source(&pool, "mine").await;
+    let path = "/api/access-control/datasources/mine";
+    let bad = [
+        json!({ "permissions": [{ "permission": "Query" }] }),
+        json!({ "permissions": [{ "userId": id, "permission": "Owner" }] }),
+        json!({ "permissions": [{ "builtInRole": "Root", "permission": "Query" }] }),
+    ];
+    for body in bad {
+        assert_eq!(status(&pool, "POST", path, ROOT, body).await, 400);
+    }
+    let change = json!({ "permissions": [{ "userId": id, "permission": "Edit" }] });
+    assert_eq!(status(&pool, "POST", path, USER, change.clone()).await, 403);
+    other_org(&pool).await;
+    assert_eq!(status(&pool, "GET", path, ROOT, Value::Null).await, 404);
+    assert_eq!(status(&pool, "POST", path, ROOT, change).await, 404);
+    let unknown = "/api/access-control/nothing/1";
+    assert_eq!(status(&pool, "GET", unknown, ROOT, Value::Null).await, 404);
+}
+
+#[sqlx::test]
+async fn folder_permissions_keep_the_defaults_and_show_what_is_inherited(pool: PgPool) {
+    let id = viewer(&pool).await;
+    root(&pool, "POST", "/api/folders", json!({ "uid": "f1", "title": "One" })).await;
+    let path = "/api/access-control/folders/f1";
+    let permission = json!({ "permission": "Admin" });
+    root(&pool, "POST", &format!("{path}/users/{id}"), permission).await;
+    let listed = root(&pool, "GET", path, Value::Null).await;
+    assert_eq!(listed.as_array().map(Vec::len), Some(3), "{listed}");
+    let board = json!({ "dashboard": { "uid": "d1", "title": "Board" }, "folderUid": "f1" });
+    root(&pool, "POST", "/api/dashboards/db", board).await;
+    let listed = root(&pool, "GET", "/api/access-control/dashboards/d1", Value::Null).await;
+    assert_eq!(listed[0]["isInherited"], true, "{listed}");
+    let described = root(&pool, "GET", "/api/access-control/teams/description", Value::Null).await;
+    assert_eq!(described["permissions"], json!(["Member", "Admin"]));
+}
+
+#[sqlx::test]
+async fn team_admins_and_service_account_editors_manage_only_theirs(pool: PgPool) {
+    let id = viewer(&pool).await;
+    let team = root(&pool, "POST", "/api/teams", json!({ "name": "ops" })).await["teamId"]
+        .as_i64()
+        .unwrap();
+    let path = format!("/api/teams/{team}");
+    let body = json!({ "name": "ops2" });
+    assert_eq!(status(&pool, "PUT", &path, USER, body.clone()).await, 403);
+    let grant = format!("/api/access-control/teams/{team}/users/{id}");
+    root(&pool, "POST", &grant, json!({ "permission": "Admin" })).await;
+    assert_eq!(status(&pool, "PUT", &path, USER, body).await, 200);
+
+    let (account, _, _) = service_account(&pool, "Viewer").await;
+    let tokens = format!("/api/serviceaccounts/{account}/tokens");
+    let token = json!({ "name": "mine" });
+    assert_eq!(status(&pool, "POST", &tokens, USER, token.clone()).await, 403);
+    let grant = format!("/api/access-control/serviceaccounts/{account}/users/{id}");
+    root(&pool, "POST", &grant, json!({ "permission": "Edit" })).await;
+    assert_eq!(status(&pool, "POST", &tokens, USER, token).await, 200);
+    // It cannot be used to get more than the own role.
+    let account = format!("/api/serviceaccounts/{account}");
+    let raise = json!({ "role": "Admin" });
+    assert_eq!(status(&pool, "PATCH", &account, USER, raise).await, 403);
+}
