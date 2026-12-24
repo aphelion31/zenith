@@ -164,7 +164,9 @@ async fn main() -> anyhow::Result<()> {
             tracing::warn!(%problem, "provisioning");
         }
     }
-    let execute = platform::value(&settings, "unified_alerting.execute_alerts") != Some("false");
+    let execute = ["unified_alerting.enabled", "unified_alerting.execute_alerts"]
+        .iter()
+        .all(|key| platform::value(&settings, key) != Some("false"));
     let alerts = execute.then(|| {
         let screenshots = alerting::screenshot::Screenshots::read(&settings, images);
         alerting::start(&pool, screenshots, shutdown())

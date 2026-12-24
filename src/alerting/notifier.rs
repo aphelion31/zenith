@@ -33,6 +33,7 @@ const AT_ONCE: usize = 16;
 /// The first pause after a failed message, longer than `TIMEOUT` so no attempt overlaps the next.
 const RETRY_SECONDS: i64 = 60;
 const MAX_DOUBLINGS: i32 = 5;
+const RESOLVED_RETENTION: i64 = 15 * 60;
 
 pub async fn run<F>(pool: PgPool, deliver: impl Fn(i64, String, Notification) -> F)
 where
@@ -208,7 +209,10 @@ enum Step {
 /// `burning` holds every alert of the org that still fires. One that left this group because the
 /// policies changed has not ended.
 fn decide(stored: &Stored, group: &Group, burning: &HashSet<&str>, now: DateTime<Utc>) -> Step {
-    let known = |alert: &Alert| stored.sent.iter().any(|sent| sent.fingerprint == alert.fingerprint);
+    let known = |alert: &Alert| {
+        let same = |sent: &Alert| sent.fingerprint == alert.fingerprint && sent.status == Status::Firing;
+        stored.sent.iter().any(same)
+    };
     let firing: Vec<&Alert> = group
         .alerts
         .values()
@@ -221,7 +225,8 @@ fn decide(stored: &Stored, group: &Group, burning: &HashSet<&str>, now: DateTime
         .filter(|sent| !burning.contains(sent.fingerprint.as_str()))
         .map(|sent| Alert {
             status: Status::Resolved,
-            ends_at: Some(now),
+            // Kept from an earlier message, it ended then.
+            ends_at: sent.ends_at.or(Some(now)),
             ..sent.clone()
         })
         .collect();
@@ -232,7 +237,11 @@ fn decide(stored: &Stored, group: &Group, burning: &HashSet<&str>, now: DateTime
             Step::Wait
         };
     }
-    let changed = !resolved.is_empty() || !firing.iter().all(|alert| known(alert));
+    let ended = stored
+        .sent
+        .iter()
+        .any(|sent| sent.status == Status::Firing && !burning.contains(sent.fingerprint.as_str()));
+    let changed = ended || !firing.iter().all(|alert| known(alert));
     let due = match stored.sent_at {
         None => stored.since + TimeDelta::seconds(group.wait),
         Some(at) if changed => at + TimeDelta::seconds(group.interval),
@@ -373,6 +382,9 @@ async fn plan(
         .bind(org_id)
         .fetch_all(pool)
         .await?;
+    let settings = Settings::load(pool).await?;
+    let retention = settings.zero_or_seconds("unified_alerting.resolved_alert_retention");
+    let retention = TimeDelta::seconds(retention.unwrap_or(RESOLVED_RETENTION));
     let burning: HashSet<&str> = alerts.iter().map(|one| one.alert.fingerprint.as_str()).collect();
     let mut steps = Vec::new();
     for stored in rows {
@@ -384,15 +396,20 @@ async fn plan(
             continue;
         }
         // All alerts of a stored group can be gone, or its route.
+        let external = stored.integration.starts_with(external::PREFIX);
         let group = groups.remove(&stored.key).unwrap_or_else(|| Group {
             receiver: stored.receiver.clone(),
             integration: stored.integration.clone(),
             labels: stored.labels.0.clone(),
             wait: 0,
             interval: stored.interval_seconds,
-            repeat: stored.interval_seconds,
+            repeat: if external {
+                external::RESEND_SECONDS
+            } else {
+                stored.interval_seconds
+            },
             held: false,
-            external: false,
+            external,
             alerts: BTreeMap::new(),
         });
         match decide(&stored, &group, &burning, now) {
@@ -405,7 +422,11 @@ async fn plan(
                     burning.contains(sent.fingerprint.as_str())
                         && !told.iter().any(|alert| alert.fingerprint == sent.fingerprint)
                 });
-                let keep = told.iter().chain(quiet).cloned().collect();
+                // An external Alertmanager is told of an end again for a while, it may have missed it.
+                let recent = alerts
+                    .iter()
+                    .filter(|alert| group.external && alert.ends_at.is_some_and(|end| now - end < retention));
+                let keep = told.iter().chain(quiet).chain(recent).cloned().collect();
                 let note = message(&group, alerts, root_url);
                 steps.push((stored, Some((note, keep))));
             }
@@ -467,6 +488,9 @@ where
     // The message is out by now: failing here would send it again.
     if let Err(problem) = deliveries::record(pool, stored.org_id, &stored.integration, &note, now, error).await {
         tracing::warn!(error = %problem, "notification history was not stored");
+    }
+    if let Err(problem) = deliveries::push(pool, stored.org_id, &stored.integration, &note, now, error).await {
+        tracing::warn!(error = problem, "notification history did not reach Loki");
     }
     if let Err(error) = outcome {
         tracing::warn!(
