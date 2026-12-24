@@ -50,6 +50,29 @@ pub async fn search(
     let first = |name: &str| all(name).into_iter().next();
     let number = |name: &str, default: i64| first(name).and_then(|v| v.parse().ok()).unwrap_or(default);
     let any = |name: &str| Some(all(name)).filter(|list| !list.is_empty());
+    let ids = |name: &str| any(name).map(|list| list.iter().filter_map(|id| id.parse().ok()).collect::<Vec<i64>>());
+    // The deleted dashboards are those in the trash, which only an org Admin searches.
+    if first("deleted").as_deref() == Some("true") {
+        me.require_org_admin()?;
+        let gone = sqlx::query_scalar(
+            "SELECT coalesce(jsonb_agg(jsonb_build_object('id', id, 'uid', uid, 'orgId', org_id, 'title', title,
+                 'type', 'dash-db', 'tags', coalesce(dashboard -> 'tags', '[]'), 'isDeleted', true,
+                 'permanentlyDeleteDate', deleted_at + interval '30 days') ORDER BY lower(title), uid), '[]')
+             FROM deleted_dashboard WHERE org_id = $1 AND deleted_at > now() - interval '30 days'
+                 AND strpos(lower(title), lower($2)) > 0",
+        )
+        .bind(me.org_id)
+        .bind(first("query").unwrap_or_default())
+        .fetch_one(&pool)
+        .await?;
+        return Ok(Json(gone));
+    }
+    // The lowest level of access a hit needs.
+    let level: i32 = if first("permission").as_deref() == Some("Edit") {
+        permissions::EDIT
+    } else {
+        permissions::VIEW
+    };
     let limit = number("limit", 1000).clamp(1, 5000);
     let offset = (number("page", 1).clamp(1, 1_000_000) - 1) * limit;
     let hits = sqlx::query_scalar(
@@ -75,7 +98,7 @@ pub async fn search(
                      FROM dashboard_usage u WHERE u.dashboard_id = d.id) AS usage
              FROM dashboard d LEFT JOIN folder f
                  ON f.id = d.folder_id AND access_level(NULL, f.id, $2, $12) > 0
-             WHERE d.org_id = $1 AND access_level(d.id, d.folder_id, $2, $12) > 0
+             WHERE d.org_id = $1 AND access_level(d.id, d.folder_id, $2, $12) >= $16
                  -- A draft is listed for the one who made it only.
                  AND (d.data ->> 'draft' IS DISTINCT FROM 'true' OR d.created_by = $2)
              UNION ALL
@@ -83,12 +106,12 @@ pub async fn search(
                  p.id, p.uid, p.title, false, '{}', NULL
              FROM folder f LEFT JOIN folder p
                  ON p.id = f.parent_id AND access_level(NULL, p.id, $2, $12) > 0
-             WHERE f.org_id = $1 AND access_level(NULL, f.id, $2, $12) > 0
+             WHERE f.org_id = $1 AND access_level(NULL, f.id, $2, $12) >= $16
          )
          SELECT coalesce(jsonb_agg(hit), '[]') FROM (
              SELECT jsonb_strip_nulls(jsonb_build_object(
                  'id', id, 'uid', uid, 'orgId', $1, 'title', title, 'type', type, 'tags', tags, 'url', url,
-                 'isStarred', starred, 'folderId', folder_id, 'folderUid', folder_uid,
+                 'isStarred', starred, 'isDeleted', false, 'folderId', folder_id, 'folderUid', folder_uid,
                  'folderTitle', folder_title, 'folderUrl', '/dashboards/f/' || folder_uid,
                  'panels', CASE WHEN $13 THEN to_jsonb(panels) END,
                  'usage', CASE WHEN $14 THEN usage END)) AS hit
@@ -98,6 +121,9 @@ pub async fn search(
                  AND ($6::text[] IS NULL OR coalesce(folder_uid, 'general') = ANY($6))
                  AND ($7::text[] IS NULL OR uid = ANY($7))
                  AND (starred OR NOT $8)
+                 AND ($17::bigint[] IS NULL OR type = 'dash-db' AND id = ANY($17))
+                 -- Folder 0 is the top level.
+                 AND ($18::bigint[] IS NULL OR coalesce(folder_id, 0) = ANY($18))
              ORDER BY (usage ->> $15)::bigint DESC NULLS LAST,
                  CASE WHEN $9 THEN lower(title) END DESC, lower(title), uid
              LIMIT $10 OFFSET $11) s",
@@ -108,7 +134,7 @@ pub async fn search(
     .bind(all("tag"))
     .bind(first("type"))
     .bind(any("folderUIDs"))
-    .bind(any("dashboardUIDs"))
+    .bind(any("dashboardUIDs").or_else(|| any("dashboardUID")))
     .bind(first("starred").as_deref() == Some("true"))
     .bind(first("sort").as_deref() == Some("alpha-desc"))
     .bind(limit)
@@ -123,6 +149,9 @@ pub async fn search(
         Some("errors-desc") => Some("errors_last_30_days"),
         _ => None,
     })
+    .bind(level)
+    .bind(ids("dashboardIds"))
+    .bind(ids("folderIds"))
     .fetch_one(&pool)
     .await?;
     Ok(Json(hits))
