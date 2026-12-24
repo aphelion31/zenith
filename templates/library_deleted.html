@@ -2,7 +2,7 @@
 {% block title %}Recently deleted | Zenith{% endblock %}
 {% block content %}
 <h1>Recently deleted</h1>
-<p class="muted">A deleted dashboard stays here for 30 days. Its history comes back with it, its stars and public link do not.</p>
+<p class="muted">A deleted dashboard stays here for 30 days. Its history comes back with it, its stars, public link and annotations do not.</p>
 {% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
 {% if boards.is_empty() %}
 <div class="nodata"><p>Nothing here. A dashboard you delete shows up on this page.</p></div>
