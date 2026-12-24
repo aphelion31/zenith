@@ -54,7 +54,12 @@ pub async fn request(
         request = request.header("x-scope-orgid", key("tenant_id"));
     }
     if !key("basic_auth_username").is_empty() {
-        request = request.basic_auth(key("basic_auth_username"), Some(key("basic_auth_password")));
+        // Secrets are never stored with the settings, so this one stays in the environment.
+        let name = format!(
+            "ZENITH_{}_LOKI_BASIC_AUTH_PASSWORD",
+            prefix.replace('.', "_").to_uppercase()
+        );
+        request = request.basic_auth(key("basic_auth_username"), std::env::var(name).ok());
     }
     Ok(request)
 }
