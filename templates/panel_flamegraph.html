@@ -8,12 +8,14 @@
     </svg>
   </div>
   {% if cut %}<p class="muted zone">The profile is larger than can be drawn.</p>{% endif %}
+  {% if slivers %}<p class="muted zone">Boxes under 0.2% are not drawn.</p>{% endif %}
   <details><summary>Functions by own time</summary>
     <div class="scroll" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
       <table class="table"><thead><tr><th scope="col">Function</th><th scope="col">Own</th><th scope="col">Total</th></tr></thead>
         <tbody>{% for t in top %}<tr><td>{{ t.name }}</td><td>{{ t.own }}</td><td>{{ t.total }}</td></tr>{% endfor %}</tbody>
       </table>
     </div>
+    {% if more > 0 %}<p class="muted">Functions not listed: {{ more }}.</p>{% endif %}
   </details>
   {% endif %}
 </figure>

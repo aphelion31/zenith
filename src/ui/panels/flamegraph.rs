@@ -41,16 +41,30 @@ struct View<'a> {
     boxes: Vec<Block>,
     top: Vec<Top>,
     cut: bool,
+    slivers: bool,
+    /// Functions the table does not list.
+    more: usize,
 }
 
 /// Rows come depth first, so a box starts where its earlier siblings end.
-fn layout(frame: &Frame) -> (Vec<Block>, Vec<Top>, usize, bool) {
+#[derive(Default)]
+struct Drawing {
+    boxes: Vec<Block>,
+    top: Vec<Top>,
+    height: usize,
+    cut: bool,
+    slivers: bool,
+    more: usize,
+}
+
+fn layout(frame: &Frame) -> Drawing {
     let rows = columns::length(frame);
     let mut next: Vec<f64> = vec![0.0];
     let mut total = 0.0;
     let mut boxes = Vec::new();
     let mut depth = 0;
     let mut cut = rows > MAX_ROWS;
+    let mut slivers = false;
     // (own, total) per function.
     let mut by_name: HashMap<String, (f64, f64)> = HashMap::new();
     for i in 0..rows.min(MAX_ROWS) {
@@ -76,6 +90,7 @@ fn layout(frame: &Frame) -> (Vec<Block>, Vec<Top>, usize, bool) {
         let share = value / total * 100.0;
         // Slivers cannot be seen or pointed at, the table still counts them.
         if share < 0.2 {
+            slivers = true;
             continue;
         }
         if boxes.len() == MAX_BOXES {
@@ -95,6 +110,7 @@ fn layout(frame: &Frame) -> (Vec<Block>, Vec<Top>, usize, bool) {
     }
     let mut top: Vec<(String, (f64, f64))> = by_name.into_iter().collect();
     top.sort_by(|a, b| b.1.0.total_cmp(&a.1.0).then_with(|| a.0.cmp(&b.0)));
+    let more = top.len().saturating_sub(MAX_TOP);
     let top = top
         .into_iter()
         .take(MAX_TOP)
@@ -104,21 +120,30 @@ fn layout(frame: &Frame) -> (Vec<Block>, Vec<Top>, usize, bool) {
             total: number(total),
         })
         .collect();
-    (boxes, top, depth * ROW, cut)
+    Drawing {
+        boxes,
+        top,
+        height: depth * ROW,
+        cut,
+        slivers,
+        more,
+    }
 }
 
 pub fn draw(panel: &Panel) -> askama::Result<String> {
-    let (boxes, top, height, cut) = columns::find(panel.frames, &["level", "value", "self", "label"])
+    let drawing = columns::find(panel.frames, &["level", "value", "self", "label"])
         .map(layout)
         .unwrap_or_default();
     View {
         id: panel.id,
         title: panel.title,
         unit: panel.unit,
-        height,
-        boxes,
-        top,
-        cut,
+        height: drawing.height,
+        boxes: drawing.boxes,
+        top: drawing.top,
+        cut: drawing.cut,
+        slivers: drawing.slivers,
+        more: drawing.more,
     }
     .render()
 }
@@ -145,7 +170,13 @@ mod tests {
                 text("label", &["total", "a", "<b>", "c"]),
             ],
         );
-        let (boxes, top, height, cut) = layout(&frame);
+        let Drawing {
+            boxes,
+            top,
+            height,
+            cut,
+            ..
+        } = layout(&frame);
         let at: Vec<(&str, usize, &str)> = boxes.iter().map(|b| (b.x.as_str(), b.y, b.width.as_str())).collect();
         assert_eq!(
             at,

@@ -70,10 +70,10 @@ fn spans(frame: &Frame) -> Vec<Span> {
     let known: HashSet<&str> = ids.iter().map(String::as_str).collect();
     let start = |i: usize| columns::number(frame, "startTime", i).unwrap_or(0.0);
     let mut children: HashMap<String, Vec<usize>> = HashMap::new();
-    for i in 0..rows {
+    for (i, id) in ids.iter().enumerate() {
         let parent = columns::text(frame, "parentSpanID", i);
         // A span whose parent is not here stands on its own.
-        let parent = if known.contains(parent.as_str()) && parent != ids[i] {
+        let parent = if known.contains(parent.as_str()) && parent != *id {
             parent
         } else {
             String::new()
