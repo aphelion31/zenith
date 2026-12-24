@@ -27,6 +27,7 @@ lists every capability in scope and whether it is done.
 | `ZENITH_UNIFIED_ALERTING_STATE_HISTORY_ENABLED`, `_ANNOTATIONS_MAX_AGE` | Whether state history is kept and for how long, 30d when unset |
 | `ZENITH_UNIFIED_ALERTING_LIMIT_EMAIL_TO_ORG_MEMBERS` | `true` sends alert mail only to members of the org |
 | `ZENITH_RECORDING_RULES_ENABLED`, `_TIMEOUT`, `_MAX_WRITE_BATCH_SIZE` | Recording rule evaluation and writes |
+| `ZENITH_UNIFIED_ALERTING_DELETED_RULE_RETENTION`, `_RULE_VERSION_RECORD_LIMIT` | How long deleted rules stay (30d, `0` not at all) and how many versions a rule keeps |
 | `ZENITH_BASE_PATH` | Path prefix of all links and assets, empty by default, `/tools/zenith` behind Orbit |
 | `ZENITH_LOG_LEVEL` | `error`, `warn`, `info` (default), `debug` or `trace` |
 | `ZENITH_DATABASE_MAX_OPEN_CONN` | Connection pool size, default 10 |

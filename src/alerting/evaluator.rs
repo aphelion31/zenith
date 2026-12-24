@@ -19,6 +19,7 @@ use super::{
     rules::{Record, Rule},
     settings::Settings,
     state::{Outcome, Policy, State},
+    versions,
 };
 use crate::{
     data::{
@@ -95,6 +96,7 @@ pub(super) async fn tick(pool: &PgPool, now: DateTime<Utc>) -> Result<(), sqlx::
         .bind(kept.unwrap_or(HISTORY_SECONDS) as f64)
         .execute(pool)
         .await?;
+    versions::prune(pool, settings, now).await?;
     Ok(())
 }
 
