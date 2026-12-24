@@ -305,7 +305,7 @@ pub fn from_row(org_id: i64, (uid, spec): Row) -> Rule {
     Rule { uid, org_id, ..spec.0 }
 }
 
-async fn list(me: Session, State(pool): State<PgPool>) -> Result<Json<Vec<Rule>>, Error> {
+pub async fn list(me: Session, State(pool): State<PgPool>) -> Result<Json<Vec<Rule>>, Error> {
     let rows: Vec<Row> = sqlx::query_as(
         "SELECT r.uid, r.spec FROM alert_rule r JOIN folder f ON f.org_id = r.org_id AND f.uid = r.folder_uid
          WHERE r.org_id = $1 AND access_level(NULL, f.id, $2, $3) > 0
@@ -341,7 +341,7 @@ pub async fn require_folder(pool: &PgPool, me: &Session, uid: &str, min: i32) ->
     Ok(())
 }
 
-async fn read(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Rule>, Error> {
+pub async fn read(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Rule>, Error> {
     require(&pool, &me, &uid, VIEW).await?;
     let row: Option<Row> = sqlx::query_as("SELECT uid, spec FROM alert_rule WHERE org_id = $1 AND uid = $2")
         .bind(me.org_id)
@@ -358,7 +358,7 @@ pub async fn require_sources(pool: &PgPool, me: &Session, rule: &Rule) -> Result
     access::require_sources(pool, me.org_id, me.account_id, &me.org_role, &sources).await
 }
 
-async fn create(
+pub async fn create(
     me: Session,
     State(pool): State<PgPool>,
     Json(rule): Json<Rule>,
@@ -390,7 +390,7 @@ async fn create(
     Ok((StatusCode::CREATED, Json(from_row(me.org_id, row))))
 }
 
-async fn update(
+pub async fn update(
     me: Session,
     State(pool): State<PgPool>,
     Path(uid): Path<String>,
@@ -424,7 +424,7 @@ async fn update(
 }
 
 /// Deleting a rule that is already gone succeeds, so a retry is safe.
-async fn remove(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<StatusCode, Error> {
+pub async fn remove(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<StatusCode, Error> {
     match require(&pool, &me, &uid, EDIT).await {
         Err(error) if error.status() == StatusCode::NOT_FOUND => return Ok(StatusCode::NO_CONTENT),
         allowed => allowed?,

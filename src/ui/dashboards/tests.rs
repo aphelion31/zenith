@@ -15,7 +15,7 @@ const ADMIN: Option<&str> = Some("superadmin");
 const VIEWER: Option<&str> = Some("user");
 
 /// GET, or POST of a form when `form` is given. Returns status, `location` and body.
-async fn send(pool: &PgPool, role: &str, path: &str, form: Option<&str>) -> (u16, String, String) {
+pub(in crate::ui) async fn send(pool: &PgPool, role: &str, path: &str, form: Option<&str>) -> (u16, String, String) {
     let now = now_ms() as u64 / 1000;
     let mut claims = sso::tests::claims(role, now + 60);
     claims["email"] = json!(format!("{role}@example.com"));

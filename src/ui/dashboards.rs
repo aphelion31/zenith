@@ -260,7 +260,7 @@ async fn create(
 
 // ---- time range
 
-fn now_ms() -> i64 {
+pub(super) fn now_ms() -> i64 {
     SystemTime::now()
         .duration_since(SystemTime::UNIX_EPOCH)
         .map_or(0, |d| d.as_millis() as i64)
@@ -268,7 +268,7 @@ fn now_ms() -> i64 {
 
 /// `now`, `now-6h`, epoch milliseconds, or `YYYY-MM-DDTHH:MM...` read as UTC (the picker without
 /// script, and absolute times saved in a dashboard).
-fn instant(value: &str, now: i64) -> Option<i64> {
+pub(super) fn instant(value: &str, now: i64) -> Option<i64> {
     if let Some(rest) = value.strip_prefix("now") {
         if rest.is_empty() {
             return Some(now);
@@ -328,7 +328,7 @@ pub(super) fn when(params: &HashMap<String, String>, board: &Value, now: i64) ->
 }
 
 /// Keeps values that are safe inside a query string.
-fn encode(value: &str) -> String {
+pub(super) fn encode(value: &str) -> String {
     value
         .bytes()
         .map(|b| match b {
@@ -832,14 +832,14 @@ async fn view(
 
 // ---- panel editor
 
-struct Source {
-    uid: String,
-    name: String,
-    kind: String,
+pub(super) struct Source {
+    pub uid: String,
+    pub name: String,
+    pub kind: String,
 }
 
 /// The target field that holds the query text of a data source kind.
-fn query_key(kind: &str) -> Option<&'static str> {
+pub(super) fn query_key(kind: &str) -> Option<&'static str> {
     match kind {
         "prometheus" | "loki" => Some("expr"),
         "postgres" | "grafana-postgresql-datasource" | "mysql" => Some("rawSql"),
@@ -872,7 +872,7 @@ struct Editor {
     preview: Option<PanelView>,
 }
 
-async fn sources(pool: &PgPool, org_id: i64) -> Result<Vec<Source>, Error> {
+pub(super) async fn sources(pool: &PgPool, org_id: i64) -> Result<Vec<Source>, Error> {
     let rows: Vec<(String, String, String)> =
         sqlx::query_as("SELECT uid, name, kind FROM data_source WHERE org_id = $1 ORDER BY is_default DESC, name")
             .bind(org_id)
@@ -1184,4 +1184,4 @@ async fn edit(
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

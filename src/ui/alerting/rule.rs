@@ -1,0 +1,872 @@
+//! One rule: what it checks and what it raised, and the editor that creates and changes it.
+
+use std::collections::{BTreeMap, HashMap};
+
+use askama::Template;
+use axum::{
+    Extension, Form, Json,
+    extract::{Path, Query, State},
+    http::StatusCode,
+    response::{IntoResponse as _, Redirect, Response},
+};
+use chrono::Utc;
+use serde_json::{Value, json};
+use sqlx::PgPool;
+
+use super::{
+    Base, Moment, Shell, Status, every, groups, items, may_edit, moment, open, page, pairs, problem, status_of, text,
+};
+use crate::{
+    alerting::{
+        contact_points, evaluator, groups as rule_groups,
+        rules::{self, Rule, seconds},
+    },
+    dashboards::{permissions::EDIT, search},
+    error::Error,
+    session::Session,
+    ui::dashboards::{Source, query_key, sources},
+};
+
+const EXPRESSION: &str = "__expr__";
+const INTERVALS: [(&str, &str); 7] = [
+    ("10", "10 seconds"),
+    ("30", "30 seconds"),
+    ("60", "1 minute"),
+    ("300", "5 minutes"),
+    ("600", "10 minutes"),
+    ("900", "15 minutes"),
+    ("3600", "1 hour"),
+];
+const KINDS: [(&str, &str); 4] = [
+    ("reduce", "Reduce a series to one number"),
+    ("threshold", "Compare with a threshold"),
+    ("math", "Math formula"),
+    ("resample", "Resample a series"),
+];
+const REDUCERS: [(&str, &str); 7] = [
+    ("last", "Last value"),
+    ("mean", "Average"),
+    ("min", "Lowest"),
+    ("max", "Highest"),
+    ("sum", "Sum"),
+    ("count", "Count"),
+    ("median", "Median"),
+];
+const TESTS: [(&str, &str); 10] = [
+    ("gt", "above"),
+    ("gte", "at or above"),
+    ("lt", "below"),
+    ("lte", "at or below"),
+    ("eq", "equal to"),
+    ("ne", "not equal to"),
+    ("within_range", "between, without the ends"),
+    ("within_range_included", "between, with the ends"),
+    ("outside_range", "outside, without the ends"),
+    ("outside_range_included", "outside, with the ends"),
+];
+const NO_DATA: [(&str, &str); 4] = [
+    ("NoData", "Alert, and say there is no data"),
+    ("Alerting", "Alert"),
+    ("OK", "Stay normal"),
+    ("KeepLast", "Keep the last state"),
+];
+const FAILED: [(&str, &str); 4] = [
+    ("Error", "Alert, and say the query failed"),
+    ("Alerting", "Alert"),
+    ("OK", "Stay normal"),
+    ("KeepLast", "Keep the last state"),
+];
+/// Annotations with a field of their own.
+const NOTES: [&str; 3] = ["summary", "description", "runbook_url"];
+
+type Choices = Vec<(String, String)>;
+
+/// The choices, plus the stored one when the form does not know it, so saving cannot change it.
+fn choices(known: &[(&str, &str)], current: &str) -> Choices {
+    let mut all: Choices = known.iter().map(|(v, l)| ((*v).into(), (*l).into())).collect();
+    if !current.is_empty() && !all.iter().any(|(v, _)| v == current) {
+        all.push((current.into(), format!("{current} (kept as it is)")));
+    }
+    all
+}
+
+/// Every folder the caller may see, as the search API lists them.
+pub(super) async fn folders(pool: &PgPool, me: &Session) -> Result<Json<Value>, Error> {
+    let wanted = vec![("type".to_owned(), "dash-folder".to_owned())];
+    search::search(me.clone(), State(pool.clone()), Query(wanted)).await
+}
+
+fn duration(seconds: u32) -> String {
+    every(i64::from(seconds))
+}
+
+/// One query or expression as the form holds it.
+#[derive(Clone, Default)]
+struct Step {
+    name: String,
+    source: String,
+    window: String,
+    text: String,
+    kind: String,
+    reducer: String,
+    test: String,
+    value: String,
+    value2: String,
+}
+
+impl Step {
+    fn expression(name: &str, kind: &str, input: &str) -> Self {
+        Self {
+            name: name.into(),
+            source: EXPRESSION.into(),
+            kind: kind.into(),
+            text: input.into(),
+            reducer: "last".into(),
+            test: "gt".into(),
+            value: "0".into(),
+            ..Self::default()
+        }
+    }
+
+    fn of(query: &rules::Query, sources: &[Source]) -> Self {
+        let model = &query.model;
+        let mut step = Self {
+            name: query.ref_id.clone(),
+            source: query.datasource_uid.clone(),
+            ..Self::default()
+        };
+        if step.source == EXPRESSION || step.source == "-100" {
+            let evaluator = &model["conditions"][0]["evaluator"];
+            let number = |i: usize| evaluator["params"][i].as_f64().map(|v| v.to_string());
+            step.source = EXPRESSION.into();
+            step.kind = text(&model["type"]);
+            step.text = text(&model["expression"]);
+            step.window = text(&model["window"]);
+            step.reducer = text(&model["reducer"]);
+            step.test = text(&evaluator["type"]);
+            step.value = number(0).unwrap_or_default();
+            step.value2 = number(1).unwrap_or_default();
+        } else {
+            step.window = duration(query.relative_time_range.from);
+            let kind = sources.iter().find(|s| s.uid == step.source);
+            if let Some(key) = kind.and_then(|s| query_key(&s.kind)) {
+                step.text = text(&model[key]);
+            }
+        }
+        step
+    }
+
+    /// The API form of this step. What the form does not show is taken from the query it replaces.
+    fn query(&self, old: Option<&rules::Query>, sources: &[Source]) -> Result<Value, String> {
+        let name = &self.name;
+        let old = old.filter(|q| q.datasource_uid == self.source || self.source == EXPRESSION);
+        let mut model = match old.map(|q| &q.model) {
+            Some(Value::Object(model)) => Value::Object(model.clone()),
+            _ => json!({}),
+        };
+        let (mut from, mut to) = (0, 0);
+        if self.source == EXPRESSION {
+            if KINDS.iter().any(|(kind, _)| *kind == self.kind) {
+                model["type"] = json!(self.kind);
+                model["expression"] = json!(self.text);
+            }
+            match self.kind.as_str() {
+                "reduce" => model["reducer"] = json!(self.reducer),
+                "resample" => model["window"] = json!(self.window),
+                "threshold" => {
+                    let number = |v: &str| {
+                        v.parse::<f64>()
+                            .map_err(|_| format!("{name}: the threshold needs a number"))
+                    };
+                    let mut params = vec![number(&self.value)?];
+                    if self.test.contains("range") {
+                        params.push(number(&self.value2)?);
+                    }
+                    model["conditions"] = json!([{ "evaluator": { "type": self.test, "params": params } }]);
+                }
+                _ => {}
+            }
+        } else {
+            to = old.map_or(0, |q| q.relative_time_range.to);
+            from = seconds(&self.window)
+                .and_then(|s| u32::try_from(s).ok())
+                .filter(|s| *s > to)
+                .ok_or_else(|| format!("{name}: look back looks like 10m or 1h"))?;
+            let kind = sources.iter().find(|s| s.uid == self.source).map(|s| s.kind.as_str());
+            if let Some(key) = kind.and_then(query_key) {
+                model[key] = json!(self.text);
+                if key == "stringInput" {
+                    let scenario = if self.text.is_empty() {
+                        "random_walk"
+                    } else {
+                        "csv_metric_values"
+                    };
+                    model["scenarioId"] = json!(scenario);
+                }
+                if key == "rawSql" && model["format"].is_null() {
+                    model["format"] = json!("time_series");
+                }
+            }
+        }
+        Ok(json!({
+            "refId": name, "datasourceUid": self.source, "model": model,
+            "queryType": old.map(|q| q.query_type.as_str()).unwrap_or_default(),
+            "relativeTimeRange": { "from": from, "to": to },
+        }))
+    }
+
+    /// What the step does, for reading.
+    fn words(&self, sources: &[Source]) -> (String, String) {
+        let label = |all: &[(&str, &str)], value: &str| {
+            let found = all.iter().find(|(v, _)| *v == value);
+            found.map_or_else(|| value.to_owned(), |(_, l)| (*l).to_owned())
+        };
+        if self.source != EXPRESSION {
+            let source = sources.iter().find(|s| s.uid == self.source);
+            let source = source.map_or_else(|| self.source.clone(), |s| s.name.clone());
+            return (format!("{source}, last {}", self.window), self.text.clone());
+        }
+        match self.kind.as_str() {
+            "reduce" => (label(&REDUCERS, &self.reducer), format!("of {}", self.text)),
+            "resample" => (format!("Resample every {}", self.window), format!("of {}", self.text)),
+            "threshold" => {
+                let mut bound = self.value.clone();
+                if self.test.contains("range") {
+                    bound = format!("{bound} and {}", self.value2);
+                }
+                let what = format!("{} is {} {bound}", self.text, label(&TESTS, &self.test));
+                ("Threshold".into(), what)
+            }
+            kind => (label(&KINDS, kind), self.text.clone()),
+        }
+    }
+}
+
+#[derive(Default)]
+struct Draft {
+    title: String,
+    folder: String,
+    group: String,
+    /// Seconds, empty keeps what the group has.
+    every: String,
+    steps: Vec<Step>,
+    condition: String,
+    pending: String,
+    keep_firing: String,
+    no_data: String,
+    failed: String,
+    labels: String,
+    summary: String,
+    description: String,
+    runbook_url: String,
+    annotations: String,
+    receiver: String,
+    /// A metric name makes this a recording rule.
+    metric: String,
+    target: String,
+}
+
+fn lines<'a>(map: impl Iterator<Item = (&'a String, &'a String)>) -> String {
+    map.map(|(k, v)| format!("{k}={v}\n")).collect()
+}
+
+fn parse_lines(typed: &str, what: &str) -> Result<BTreeMap<String, String>, String> {
+    typed
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(|line| match line.split_once('=') {
+            Some((name, value)) if !name.trim().is_empty() => Ok((name.trim().to_owned(), value.trim().to_owned())),
+            _ => Err(format!("{what} go one per line, as name=value")),
+        })
+        .collect()
+}
+
+impl Draft {
+    fn blank(folder: String, sources: &[Source]) -> Self {
+        let source = sources.first().map(|s| s.uid.clone()).unwrap_or_default();
+        Self {
+            folder,
+            condition: "C".into(),
+            pending: "5m".into(),
+            no_data: "NoData".into(),
+            failed: "Error".into(),
+            steps: vec![
+                Step {
+                    name: "A".into(),
+                    source,
+                    window: "10m".into(),
+                    ..Step::default()
+                },
+                Step::expression("B", "reduce", "A"),
+                Step::expression("C", "threshold", "B"),
+            ],
+            ..Self::default()
+        }
+    }
+
+    fn of(rule: &Rule, sources: &[Source]) -> Self {
+        let note = |name: &str| rule.annotations.get(name).cloned().unwrap_or_default();
+        let value = |v: serde_json::Result<Value>| v.map(|v| text(&v)).unwrap_or_default();
+        Self {
+            title: rule.title.clone(),
+            folder: rule.folder_uid.clone(),
+            group: rule.rule_group.clone(),
+            every: String::new(),
+            steps: rule.data.iter().map(|q| Step::of(q, sources)).collect(),
+            condition: rule.result().to_owned(),
+            metric: rule.record.as_ref().map(|r| r.metric.clone()).unwrap_or_default(),
+            target: rule
+                .record
+                .as_ref()
+                .map(|r| r.target_datasource_uid.clone())
+                .unwrap_or_default(),
+            pending: rule.pending.clone(),
+            keep_firing: rule.keep_firing.clone(),
+            no_data: value(serde_json::to_value(rule.no_data_state)),
+            failed: value(serde_json::to_value(rule.exec_err_state)),
+            labels: lines(rule.labels.iter()),
+            summary: note("summary"),
+            description: note("description"),
+            runbook_url: note("runbook_url"),
+            // Names with two underscores belong to Zenith, they are kept without being shown.
+            annotations: lines(
+                rule.annotations
+                    .iter()
+                    .filter(|(k, _)| !NOTES.contains(&k.as_str()) && !k.starts_with("__")),
+            ),
+            receiver: rule
+                .notification_settings
+                .as_ref()
+                .and_then(|own| serde_json::to_value(own).ok())
+                .map(|own| text(&own["receiver"]))
+                .unwrap_or_default(),
+        }
+    }
+
+    fn posted(form: &HashMap<String, String>) -> Self {
+        let field = |name: &str| form.get(name).map(|v| v.trim().to_owned()).unwrap_or_default();
+        let steps = (0..)
+            .map_while(|i| {
+                form.contains_key(&format!("source{i}")).then(|| {
+                    let of = |name: &str| field(&format!("{name}{i}"));
+                    Step {
+                        name: of("name"),
+                        source: of("source"),
+                        window: of("window"),
+                        text: of("text"),
+                        kind: of("kind"),
+                        reducer: of("reducer"),
+                        test: of("test"),
+                        value: of("value"),
+                        value2: of("value2"),
+                    }
+                })
+            })
+            // A box left on "not used" is how a query is removed.
+            .filter(|step| !step.source.is_empty())
+            .collect();
+        Self {
+            title: field("title"),
+            folder: field("folder"),
+            group: field("group"),
+            every: field("every"),
+            steps,
+            condition: field("condition"),
+            pending: field("pending"),
+            keep_firing: field("keep_firing"),
+            no_data: field("no_data"),
+            failed: field("failed"),
+            labels: field("labels"),
+            summary: field("summary"),
+            description: field("description"),
+            runbook_url: field("runbook_url"),
+            annotations: field("annotations"),
+            receiver: field("receiver"),
+            metric: field("metric"),
+            target: field("target"),
+        }
+    }
+
+    /// The rule these fields describe, keeping from `old` whatever the form does not show.
+    fn rule(&self, old: Option<&Rule>, sources: &[Source]) -> Result<Rule, String> {
+        let data: Vec<Value> = self
+            .steps
+            .iter()
+            .map(|step| {
+                let before = old.and_then(|r| r.data.iter().find(|q| q.ref_id == step.name));
+                step.query(before, sources)
+            })
+            .collect::<Result<_, _>>()?;
+        let mut annotations = parse_lines(&self.annotations, "Annotations")?;
+        for (name, value) in NOTES.iter().zip([&self.summary, &self.description, &self.runbook_url]) {
+            if !value.is_empty() {
+                annotations.insert((*name).into(), value.clone());
+            }
+        }
+        for (name, value) in old.into_iter().flat_map(|r| &r.annotations) {
+            if name.starts_with("__") {
+                annotations.insert(name.clone(), value.clone());
+            }
+        }
+        let own = old.and_then(|r| r.notification_settings.as_ref());
+        let own = own.and_then(|own| serde_json::to_value(own).ok());
+        let notify = match own {
+            _ if self.receiver.is_empty() => Value::Null,
+            Some(own) if own["receiver"] == self.receiver.as_str() => own,
+            _ => json!({ "receiver": self.receiver }),
+        };
+        // Starting from the stored rule keeps every field the form does not show.
+        let mut rule = old
+            .and_then(|r| serde_json::to_value(r).ok())
+            .unwrap_or_else(|| json!({}));
+        let typed = json!({
+            "title": self.title, "folderUID": self.folder, "ruleGroup": self.group,
+            "condition": self.condition, "data": data,
+            "noDataState": self.no_data, "execErrState": self.failed,
+            "for": self.pending, "keep_firing_for": self.keep_firing,
+            "labels": parse_lines(&self.labels, "Labels")?, "annotations": annotations,
+            "notification_settings": notify,
+            "record": match self.metric.as_str() {
+                "" => Value::Null,
+                metric => json!({ "metric": metric, "from": self.condition, "target_datasource_uid": self.target }),
+            },
+        });
+        for (name, value) in typed.as_object().into_iter().flatten() {
+            rule[name] = value.clone();
+        }
+        serde_json::from_value(rule).map_err(|_| "Pick what happens with no data and with a failed query".into())
+    }
+}
+
+// ---- one rule
+
+struct Reading {
+    state: String,
+    labels: String,
+    value: String,
+    since: Option<Moment>,
+}
+
+#[derive(Template)]
+#[template(path = "alerting_rule.html")]
+struct View {
+    shell: Shell,
+    uid: String,
+    title: String,
+    status: Status,
+    paused: bool,
+    can_edit: bool,
+    /// (term, description)
+    facts: Vec<(&'static str, String)>,
+    /// (name, what it is, query text, is the condition)
+    steps: Vec<(String, String, String, bool)>,
+    labels: Vec<(String, String)>,
+    annotations: Vec<(String, String)>,
+    alerts: Vec<Reading>,
+}
+
+fn labels_line(labels: &Value) -> String {
+    let all: Vec<String> = pairs(labels).iter().map(|(k, v)| format!("{k}={v}")).collect();
+    all.join(", ")
+}
+
+pub(super) async fn view(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+    Path(uid): Path<String>,
+) -> Response {
+    let (shell, me) = match open(&base, &pool, me, "alerts").await {
+        Ok(opened) => opened,
+        Err(status) => return problem(base, status),
+    };
+    let found = async {
+        let Json(rule) = rules::read(me.clone(), State(pool.clone()), Path(uid.clone())).await?;
+        let groups = groups(&pool, &me, Some(&uid)).await?;
+        let sources = sources(&pool, me.org_id).await?;
+        Ok::<_, Error>((rule, groups, sources))
+    };
+    let (rule, found, sources) = match found.await {
+        Ok(found) => found,
+        Err(error) => return problem(base, error.status()),
+    };
+    let Some(group) = found.first() else {
+        return problem(base, StatusCode::NOT_FOUND);
+    };
+    let state = &group["rules"][0];
+    let draft = Draft::of(&rule, &sources);
+    let label = |all: &[(&str, &str)], value: &str| {
+        let found = all.iter().find(|(v, _)| *v == value);
+        found.map_or_else(|| value.to_owned(), |(_, l)| (*l).to_owned())
+    };
+    let or = |value: &str, none: &str| if value.is_empty() { none } else { value }.to_owned();
+    let facts = vec![
+        ("Folder", text(&group["file"])),
+        ("Group", rule.rule_group.clone()),
+        ("Checked every", every(group["interval"].as_i64().unwrap_or(60))),
+        ("Waits before firing", or(&rule.pending, "no wait")),
+        ("Keeps firing after recovery", or(&rule.keep_firing, "no")),
+        ("With no data", label(&NO_DATA, &draft.no_data)),
+        ("When the query fails", label(&FAILED, &draft.failed)),
+        ("Notifies", or(&draft.receiver, "as the notification policies say")),
+    ];
+    let mut facts = facts;
+    if !draft.metric.is_empty() {
+        facts.push(("Records the metric", draft.metric.clone()));
+    }
+    let steps = draft
+        .steps
+        .iter()
+        .map(|step| {
+            let (what, query) = step.words(&sources);
+            (step.name.clone(), what, query, step.name == rule.result())
+        })
+        .collect();
+    let alerts = items(&state["alerts"])
+        .map(|alert| Reading {
+            state: text(&alert["state"]),
+            labels: labels_line(&alert["labels"]),
+            value: text(&alert["value"]),
+            since: moment(&alert["activeAt"]),
+        })
+        .collect();
+    let can_edit = may_edit(&pool, &me, &rule.folder_uid).await;
+    page(
+        StatusCode::OK,
+        &View {
+            shell,
+            uid,
+            status: status_of(state),
+            paused: rule.is_paused,
+            can_edit,
+            facts,
+            steps,
+            labels: rule.labels.into_iter().collect(),
+            annotations: rule
+                .annotations
+                .into_iter()
+                .filter(|(k, _)| !k.starts_with("__"))
+                .collect(),
+            title: rule.title,
+            alerts,
+        },
+    )
+}
+
+// ---- editor
+
+struct Sample {
+    query: String,
+    labels: String,
+    value: String,
+    alerts: bool,
+}
+
+struct Preview {
+    error: String,
+    samples: Vec<Sample>,
+}
+
+struct Box_ {
+    step: Step,
+    sources: Choices,
+    kinds: Choices,
+    reducers: Choices,
+    tests: Choices,
+}
+
+#[derive(Template)]
+#[template(path = "alerting_editor.html")]
+struct Editor {
+    shell: Shell,
+    action: String,
+    back: String,
+    new: bool,
+    draft: Draft,
+    boxes: Vec<Box_>,
+    folders: Choices,
+    groups: Vec<String>,
+    intervals: [(&'static str, &'static str); 7],
+    no_data: Choices,
+    failed: Choices,
+    receivers: Choices,
+    targets: Choices,
+    error: String,
+    preview: Option<Preview>,
+}
+
+/// What every editor request needs. Refused unless the caller may change the rule, or for a new one,
+/// some folder.
+struct Desk {
+    shell: Shell,
+    me: Session,
+    old: Option<Rule>,
+    sources: Vec<Source>,
+    folders: Choices,
+}
+
+async fn desk(base: &Base, pool: &PgPool, me: Result<Session, Error>, uid: Option<String>) -> Result<Desk, StatusCode> {
+    let (shell, me) = open(base, pool, me, "alerts").await?;
+    let fail = |e: Error| e.status();
+    let old = match uid {
+        Some(uid) => {
+            let Json(rule) = rules::read(me.clone(), State(pool.clone()), Path(uid))
+                .await
+                .map_err(fail)?;
+            rules::require_folder(pool, &me, &rule.folder_uid, EDIT)
+                .await
+                .map_err(fail)?;
+            Some(rule)
+        }
+        None => None,
+    };
+    let Json(found) = folders(pool, &me).await.map_err(fail)?;
+    let mut folders = Choices::new();
+    for folder in items(&found) {
+        let uid = text(&folder["uid"]);
+        if may_edit(pool, &me, &uid).await {
+            folders.push((uid, text(&folder["title"])));
+        }
+    }
+    if old.is_none() && folders.is_empty() && me.require_editor().is_err() {
+        return Err(StatusCode::FORBIDDEN);
+    }
+    let sources = sources(pool, me.org_id).await.map_err(fail)?;
+    Ok(Desk {
+        shell,
+        me,
+        old,
+        sources,
+        folders,
+    })
+}
+
+async fn editor(
+    base: &Base,
+    pool: &PgPool,
+    desk: Desk,
+    mut draft: Draft,
+    error: String,
+    preview: Option<Preview>,
+    status: StatusCode,
+) -> Response {
+    let found = async {
+        let groups = groups(pool, &desk.me, None).await?;
+        let filter = contact_points::Filter { name: None };
+        let Json(points) = contact_points::list(desk.me.clone(), State(pool.clone()), Query(filter)).await?;
+        Ok::<_, Error>((groups, points))
+    };
+    let (found, points) = match found.await {
+        Ok(found) => found,
+        Err(error) => return problem(base.clone(), error.status()),
+    };
+    let mut names: Vec<String> = found.iter().map(|g| text(&g["name"])).collect();
+    names.sort();
+    names.dedup();
+    let mut receivers: Vec<String> = items(&points).map(|p| text(&p["name"])).collect();
+    receivers.sort();
+    receivers.dedup();
+    let receivers: Vec<(&str, &str)> = std::iter::once(("", "Follow the notification policies"))
+        .chain(receivers.iter().map(|name| (name.as_str(), name.as_str())))
+        .collect();
+    let receivers = choices(&receivers, &draft.receiver);
+
+    let mut targets = vec![("", "The default for recorded metrics")];
+    let prometheus = desk.sources.iter().filter(|s| s.kind == "prometheus");
+    targets.extend(prometheus.map(|s| (s.uid.as_str(), s.name.as_str())));
+    let targets = choices(&targets, &draft.target);
+    let mut sources: Vec<(&str, String)> = vec![("", "Not used".into()), (EXPRESSION, "Expression".into())];
+    sources.extend(
+        desk.sources
+            .iter()
+            .map(|s| (s.uid.as_str(), format!("{} ({})", s.name, s.kind))),
+    );
+    let sources: Vec<(&str, &str)> = sources.iter().map(|(v, l)| (*v, l.as_str())).collect();
+    // One box per step, then an unused one to add another.
+    let used: Vec<String> = draft.steps.iter().map(|s| s.name.clone()).collect();
+    let free = ('A'..='Z').map(String::from).find(|n| !used.contains(n));
+    let mut steps = std::mem::take(&mut draft.steps);
+    if let Some(name) = free {
+        let mut spare = Step::expression(&name, "threshold", "");
+        spare.source = String::new();
+        steps.push(spare);
+    }
+    let boxes = steps
+        .into_iter()
+        .map(|step| Box_ {
+            sources: choices(&sources, &step.source),
+            kinds: choices(&KINDS, &step.kind),
+            reducers: choices(&REDUCERS, &step.reducer),
+            tests: choices(&TESTS, &step.test),
+            step,
+        })
+        .collect();
+    let back = match &desk.old {
+        Some(rule) => base.url(&format!("/alerting/rules/{}", super::encode(&rule.uid))),
+        None => base.url("/alerting"),
+    };
+    let action = match desk.old {
+        Some(_) => format!("{back}/edit"),
+        None => base.url("/alerting/new"),
+    };
+    page(
+        status,
+        &Editor {
+            shell: desk.shell,
+            action,
+            back,
+            new: desk.old.is_none(),
+            no_data: choices(&NO_DATA, &draft.no_data),
+            failed: choices(&FAILED, &draft.failed),
+            draft,
+            boxes,
+            folders: desk.folders,
+            groups: names,
+            intervals: INTERVALS,
+            receivers,
+            targets,
+            error,
+            preview,
+        },
+    )
+}
+
+pub(super) async fn new_form(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+) -> Response {
+    let desk = match desk(&base, &pool, me, None).await {
+        Ok(desk) => desk,
+        Err(status) => return problem(base, status),
+    };
+    let folder = desk.folders.first().map(|f| f.0.clone()).unwrap_or_default();
+    let draft = Draft::blank(folder, &desk.sources);
+    editor(&base, &pool, desk, draft, String::new(), None, StatusCode::OK).await
+}
+
+pub(super) async fn edit_form(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+    Path(uid): Path<String>,
+) -> Response {
+    let desk = match desk(&base, &pool, me, Some(uid)).await {
+        Ok(desk) => desk,
+        Err(status) => return problem(base, status),
+    };
+    let draft = match &desk.old {
+        Some(rule) => Draft::of(rule, &desk.sources),
+        None => return problem(base, StatusCode::NOT_FOUND),
+    };
+    editor(&base, &pool, desk, draft, String::new(), None, StatusCode::OK).await
+}
+
+pub(super) async fn create(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+    Form(form): Form<HashMap<String, String>>,
+) -> Response {
+    submit(base, pool, me, None, form).await
+}
+
+pub(super) async fn edit(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+    Path(uid): Path<String>,
+    Form(form): Form<HashMap<String, String>>,
+) -> Response {
+    submit(base, pool, me, Some(uid), form).await
+}
+
+async fn try_out(pool: &PgPool, org_id: i64, rule: &Rule) -> Preview {
+    let (seen, queries) = evaluator::observe(pool, org_id, rule, Utc::now()).await;
+    let samples = queries
+        .iter()
+        .flat_map(|(name, series)| series.iter().map(move |one| (name, one)))
+        .map(|(name, (labels, value))| Sample {
+            query: name.clone(),
+            labels: labels
+                .iter()
+                .map(|(k, v)| format!("{k}={v}"))
+                .collect::<Vec<_>>()
+                .join(", "),
+            value: value.map_or_else(|| "no value".into(), |v| v.to_string()),
+            alerts: rule.record.is_none() && *name == rule.condition && value.is_some_and(|v| v != 0.0),
+        })
+        .collect();
+    Preview {
+        error: seen.err().unwrap_or_default(),
+        samples,
+    }
+}
+
+/// Writes the rule, then the interval of its group when one was picked.
+async fn save(pool: &PgPool, me: Session, old: Option<&Rule>, rule: Rule, every: &str) -> Result<String, Error> {
+    let place = (rule.folder_uid.clone(), rule.rule_group.clone());
+    let uid = match old {
+        Some(old) => {
+            let path = Path(old.uid.clone());
+            rules::update(me.clone(), State(pool.clone()), path, Json(rule))
+                .await?
+                .0
+                .uid
+        }
+        None => {
+            rules::create(me.clone(), State(pool.clone()), Json(rule))
+                .await?
+                .1
+                .0
+                .uid
+        }
+    };
+    if let Ok(wanted) = every.parse() {
+        let Json(mut group) = rule_groups::read(me.clone(), State(pool.clone()), Path(place.clone())).await?;
+        if group.interval != wanted {
+            group.interval = wanted;
+            let _ = rule_groups::save(me, State(pool.clone()), Path(place), Json(group)).await?;
+        }
+    }
+    Ok(uid)
+}
+
+async fn submit(
+    base: Base,
+    pool: PgPool,
+    me: Result<Session, Error>,
+    uid: Option<String>,
+    form: HashMap<String, String>,
+) -> Response {
+    let desk = match desk(&base, &pool, me, uid).await {
+        Ok(desk) => desk,
+        Err(status) => return problem(base, status),
+    };
+    let draft = Draft::posted(&form);
+    let rule = match draft.rule(desk.old.as_ref(), &desk.sources) {
+        Ok(rule) => rule,
+        Err(problem) => return editor(&base, &pool, desk, draft, problem, None, StatusCode::BAD_REQUEST).await,
+    };
+    if form.get("action").is_some_and(|a| a == "preview") {
+        // Running queries needs the same rights as saving them.
+        let allowed = async {
+            rules::require_folder(&pool, &desk.me, &rule.folder_uid, EDIT).await?;
+            rules::require_sources(&pool, &desk.me, &rule).await
+        };
+        if let Err(error) = allowed.await {
+            let status = error.status();
+            return editor(&base, &pool, desk, draft, error.to_string(), None, status).await;
+        }
+        let preview = try_out(&pool, desk.me.org_id, &rule).await;
+        return editor(&base, &pool, desk, draft, String::new(), Some(preview), StatusCode::OK).await;
+    }
+    match save(&pool, desk.me.clone(), desk.old.as_ref(), rule, &draft.every).await {
+        Ok(uid) => Redirect::to(&base.url(&format!("/alerting/rules/{}", super::encode(&uid)))).into_response(),
+        Err(error) => {
+            let status = error.status();
+            editor(&base, &pool, desk, draft, error.to_string(), None, status).await
+        }
+    }
+}

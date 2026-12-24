@@ -3,6 +3,7 @@
 //! Dependencies: axum, askama, session, orgs, ui::chart.
 //! Main functions: router. Side effects: Reads ZENITH_BASE_PATH.
 
+mod alerting;
 pub mod chart;
 mod dashboards;
 mod markdown;
@@ -115,6 +116,7 @@ fn routes(base: Base) -> Router<AppState> {
         .route("/charts", get(charts))
         .route("/static/{name}", get(asset))
         .merge(dashboards::router())
+        .merge(alerting::router())
         .fallback(not_found)
         .layer(middleware::from_fn_with_state(base.clone(), security))
         .layer(Extension(base))
@@ -374,7 +376,16 @@ mod tests {
 
     #[sqlx::test]
     async fn pages_link_everything_under_the_base_path(pool: PgPool) {
-        for path in ["/", "/charts", "/dashboards", "/dashboard/new"] {
+        for path in [
+            "/",
+            "/charts",
+            "/dashboards",
+            "/dashboard/new",
+            "/alerting",
+            "/alerting/new",
+            "/alerting/firing",
+            "/alerting/silences",
+        ] {
             let (status, _, html) = send(&pool, "/tools/zenith/", "GET", path, Some("superadmin")).await;
             assert_eq!(status, 200);
             for attribute in ["href=\"", "src=\"", "hx-post=\""] {

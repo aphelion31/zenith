@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} | Zenith{% endblock %}
+{% block content %}
+<p><a class="link" href="{{ shell.base.url("/alerting") }}">All alerts</a></p>
+<div class="heading">
+  <h1>{{ title }}</h1>
+  {% if can_edit %}
+  <div class="row-actions">
+    <a class="btn" href="{{ shell.base.url("/alerting/rules/") }}{{ uid|urlencode_strict }}/edit">Edit rule</a>
+    <form method="post" action="{{ shell.base.url("/alerting/rules/") }}{{ uid|urlencode_strict }}/pause">
+      <input type="hidden" name="paused" value="{% if paused %}false{% else %}true{% endif %}">
+      <button class="btn" data-variant="outline" type="submit">{% if paused %}Resume{% else %}Pause{% endif %}</button>
+    </form>
+    <details class="confirm">
+      <summary class="btn" data-variant="ghost">Delete</summary>
+      <form method="post" action="{{ shell.base.url("/alerting/rules/") }}{{ uid|urlencode_strict }}/delete">
+        <button class="btn" data-variant="destructive" type="submit">Yes, delete this rule</button>
+      </form>
+    </details>
+  </div>
+  {% endif %}
+</div>
+<p><span class="status is-{{ status.state }}">{{ status.label }}</span> {% if !status.trouble.is_empty() %}<span class="muted">{{ status.trouble }}</span>{% endif %}</p>
+<h2>Alerts of this rule</h2>
+{% if alerts.is_empty() %}
+<p class="muted">{% if paused %}A paused rule is not checked. Resume it to see alerts.{% else %}No alert yet. They appear after the first check.{% endif %}</p>
+{% else %}
+<div class="table-scroll">
+  <table>
+    <thead><tr><th scope="col">State</th><th scope="col">Labels</th><th scope="col">Value</th><th scope="col">Since</th></tr></thead>
+    <tbody>
+      {% for a in alerts %}
+      <tr><td>{{ a.state }}</td><td>{{ a.labels }}</td><td>{{ a.value }}</td><td>{% if let Some(since) = a.since %}<time data-t="{{ since.t }}" data-full>{{ since.text }}</time>{% endif %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+<h2>Queries</h2>
+{% for (name, what, query, condition) in steps %}
+<div class="query">
+  <strong>{{ name }}</strong> <span class="muted">{{ what }}{% if *condition %}, this is the condition{% endif %}</span>
+  {% if !query.is_empty() %}<pre>{{ query }}</pre>{% endif %}
+</div>
+{% endfor %}
+<h2>Settings</h2>
+<dl class="facts">
+  {% for (term, value) in facts %}<dt>{{ term }}</dt><dd>{{ value }}</dd>{% endfor %}
+  {% for (name, value) in labels %}<dt>Label {{ name }}</dt><dd>{{ value }}</dd>{% endfor %}
+  {% for (name, value) in annotations %}<dt>Annotation {{ name }}</dt><dd>{{ value }}</dd>{% endfor %}
+</dl>
+{% endblock %}

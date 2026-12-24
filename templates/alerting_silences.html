@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Silences | Zenith{% endblock %}
+{% block content %}
+{% let tab = "silences" %}{% include "alerting_tabs.html" %}
+<div class="heading">
+  <h1>Silences</h1>
+  {% if can_edit %}<a class="btn" href="{{ shell.base.url("/alerting/silences/new") }}">New silence</a>{% endif %}
+</div>
+{% if !any %}
+<div class="nodata"><p>No silence yet. A silence holds back notifications for matching alerts for a while, the rules keep being checked.{% if !can_edit %} An editor of this org can add one.{% endif %}</p></div>
+{% endif %}
+{% for (heading, open, silences) in states %}
+<h2>{{ heading }}</h2>
+<ul class="boards">
+  {% for s in silences %}
+  <li>
+    <div>
+      <a class="board mono" href="{{ shell.base.url("/alerting/silences/") }}{{ s.id|urlencode_strict }}">{% for m in s.matchers %}<span class="tag">{{ m }}</span> {% endfor %}</a>
+      <p>{{ s.comment }}</p>
+      <p class="muted">{% if let Some(t) = s.starts %}<span>From <time data-t="{{ t.t }}" data-full>{{ t.text }}</time></span>{% endif %}{% if let Some(t) = s.ends %}<span>to <time data-t="{{ t.t }}" data-full>{{ t.text }}</time></span>{% endif %}<span>by {{ s.by }}</span></p>
+    </div>
+    {% if can_edit && *open %}
+    <form method="post" action="{{ shell.base.url("/alerting/silences/") }}{{ s.id|urlencode_strict }}/end">
+      <button class="btn" data-variant="outline" type="submit">End now<span class="sr-only">, silence {{ s.comment }}</span></button>
+    </form>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endfor %}
+{% endblock %}

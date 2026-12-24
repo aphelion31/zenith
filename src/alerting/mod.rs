@@ -7,19 +7,19 @@ use crate::AppState;
 
 pub mod contact_points;
 mod convert;
-mod evaluator;
+pub mod evaluator;
 mod export;
-mod groups;
+pub mod groups;
 mod mute_timings;
 pub mod notification;
 mod notifier;
 mod policies;
-mod routing;
-mod rules;
+pub mod routing;
+pub mod rules;
 pub mod send;
-mod silences;
+pub mod silences;
 mod state;
-mod status;
+pub mod status;
 pub mod templates;
 
 pub use groups::provision as provision_group;
