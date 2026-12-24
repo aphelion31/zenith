@@ -23,7 +23,7 @@ use crate::frame::Frame;
 
 use super::{
     chart::{Series, clock, number, reading},
-    dashboards::{cells, default_source, panels as all_panels, queries, series_of, unit, when},
+    dashboards::{cells, default_source, panels as all_panels, queries, series_of, unit, when, zone},
     layout,
     options::Options,
     panels, variables,
@@ -637,7 +637,8 @@ pub async fn render(
         .try_acquire()
         .map_err(|_| Error::new(StatusCode::TOO_MANY_REQUESTS, "Too many images are being drawn"))?;
     let params: HashMap<String, String> = wanted.pairs.iter().cloned().collect();
-    let range = when(&params, &board, chrono::Utc::now().timestamp_millis()).range;
+    let zone = zone(pool, me, &board).await?;
+    let range = when(&params, &board, chrono::Utc::now().timestamp_millis(), zone).range;
     let vars = variables::resolve(pool, me, &board, &wanted.pairs, range).await?;
     let theme = if wanted.dark { &DARK } else { &LIGHT };
     let mut body = String::new();
