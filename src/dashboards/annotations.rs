@@ -148,10 +148,10 @@ async fn dashboard_of(pool: &PgPool, me: &Session, uid: Option<&str>, id: Option
     Ok(Some(permissions::dashboard(pool, me, &uid, permissions::EDIT).await?))
 }
 
-/// An annotation may be changed by whoever may edit its dashboard.
+/// An annotation may be changed by whoever may edit its dashboard, one of the whole org by its Editors.
 async fn editable(pool: &PgPool, me: &Session, id: i64) -> Result<(), Error> {
     let level: Option<i32> = sqlx::query_scalar(
-        "SELECT CASE WHEN n.dashboard_id IS NULL THEN 4
+        "SELECT CASE WHEN n.dashboard_id IS NULL THEN CASE $4 WHEN 'Viewer' THEN 1 ELSE 4 END
              ELSE access_level(d.id, d.folder_id, $3, $4) END
          FROM annotation n LEFT JOIN dashboard d ON d.id = n.dashboard_id
          WHERE n.org_id = $1 AND n.id = $2",
@@ -234,13 +234,15 @@ pub async fn cleanup(pool: &PgPool, settings: &Settings) -> sqlx::Result<()> {
 }
 
 async fn insert(pool: &PgPool, me: &Session, note: Note) -> Result<Json<Value>, Error> {
-    me.require_editor()?;
+    let dashboard = dashboard_of(pool, me, note.dashboard_uid.as_deref(), note.dashboard_id).await?;
+    if dashboard.is_none() {
+        me.require_editor()?;
+    }
     let text = note
         .text
         .filter(|text| !text.is_empty())
         .ok_or(bad("text is required"))?;
     short_enough(pool, note.tags.as_deref()).await?;
-    let dashboard = dashboard_of(pool, me, note.dashboard_uid.as_deref(), note.dashboard_id).await?;
     let now = SystemTime::UNIX_EPOCH.elapsed().map_or(0, |d| d.as_millis() as i64);
     let time = note.time.filter(|time| *time > 0).unwrap_or(now);
     let id: i64 = sqlx::query_scalar(
@@ -295,7 +297,6 @@ async fn graphite(me: Session, State(pool): State<PgPool>, Json(event): Json<Gra
 
 /// `keep` is PATCH: fields left out stay. PUT resets them.
 async fn change(pool: &PgPool, me: &Session, id: i64, note: Note, keep: bool) -> Result<Json<Value>, Error> {
-    me.require_editor()?;
     editable(pool, me, id).await?;
     short_enough(pool, note.tags.as_deref()).await?;
     let changed = sqlx::query(
@@ -343,7 +344,6 @@ async fn patch(
 }
 
 async fn remove(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
-    me.require_editor()?;
     editable(&pool, &me, id).await?;
     let deleted = sqlx::query("DELETE FROM annotation WHERE org_id = $1 AND id = $2")
         .bind(me.org_id)
@@ -368,7 +368,6 @@ struct Mass {
 
 /// Deletes one annotation by id, or all annotations of one dashboard panel.
 async fn mass_delete(me: Session, State(pool): State<PgPool>, Json(mass): Json<Mass>) -> Result<Json<Value>, Error> {
-    me.require_editor()?;
     let dashboard = dashboard_of(&pool, &me, mass.dashboard_uid.as_deref(), mass.dashboard_id).await?;
     let id = mass.annotation_id.filter(|id| *id > 0);
     if id.is_none() && (dashboard.is_none() || mass.panel_id.is_none()) {
@@ -420,6 +419,32 @@ async fn tags(me: Session, State(pool): State<PgPool>, Query(q): Query<TagSearch
 mod tests {
     use super::*;
     use crate::{access::testing::root, tests::call};
+
+    #[sqlx::test]
+    async fn a_viewer_with_edit_rights_on_a_dashboard_annotates_it_alone(pool: PgPool) {
+        let me = crate::access::testing::viewer(&pool).await;
+        let board = json!({ "dashboard": { "uid": "a", "title": "A" } });
+        root(&pool, "POST", "/api/dashboards/db", board).await;
+        let ours = root(&pool, "POST", "/api/annotations", json!({ "text": "org" })).await["id"].clone();
+        let as_user =
+            async |method: &str, path: &str, body: Value| call(&pool, method, path, Some("user"), Some(body)).await.0;
+        let note = json!({ "text": "n", "dashboardUID": "a", "panelId": 1 });
+        assert_eq!(as_user("POST", "/api/annotations", note.clone()).await, 403);
+        let rights = json!({ "items": [{ "userId": me, "permission": 2 }] });
+        root(&pool, "POST", "/api/dashboards/uid/a/permissions", rights).await;
+        let (status, made) = call(&pool, "POST", "/api/annotations", Some("user"), Some(note)).await;
+        assert_eq!(status, 200, "{made}");
+        let path = format!("/api/annotations/{}", made["id"]);
+        assert_eq!(as_user("PATCH", &path, json!({ "text": "m" })).await, 200);
+        assert_eq!(as_user("DELETE", &path, Value::Null).await, 200);
+        // Annotations of the whole org stay with its Editors.
+        assert_eq!(as_user("POST", "/api/annotations", json!({ "text": "n" })).await, 403);
+        let path = format!("/api/annotations/{ours}");
+        assert_eq!(as_user("PATCH", &path, json!({ "text": "m" })).await, 403);
+        assert_eq!(as_user("DELETE", &path, Value::Null).await, 403);
+        let mass = json!({ "annotationId": ours });
+        assert_eq!(as_user("POST", "/api/annotations/mass-delete", mass).await, 403);
+    }
 
     #[sqlx::test]
     async fn settings_limit_tags_and_remove_old_annotations(pool: PgPool) {
