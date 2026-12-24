@@ -25,6 +25,8 @@ localise();
 document.addEventListener('htmx:load', localise);
 // A picked date and time means the reader's zone, the server gets the instant.
 document.addEventListener('formdata', (event) => {
+  // The dashboard names its own zone, the server reads the typed time in it.
+  if (event.target.hasAttribute('data-server-zone')) return;
   event.target.querySelectorAll('input[type=datetime-local]').forEach((input) => {
     const ms = new Date(input.value).getTime();
     if (!Number.isNaN(ms)) event.formData.set(input.name, ms);
