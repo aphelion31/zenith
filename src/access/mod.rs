@@ -111,6 +111,23 @@ async fn lock_org(tx: &mut PgConnection, org_id: i64) -> Result<(), Error> {
         .ok_or(not_found("Org not found"))
 }
 
+/// Deletes an account for good as far as access goes. The row stays, hidden, because dashboards and
+/// folders name it as their author: no membership, no token, and the login is free again.
+async fn delete_account(tx: &mut PgConnection, id: i64) -> Result<(), Error> {
+    sqlx::query("DELETE FROM org_member WHERE account_id = $1")
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query(
+        "UPDATE account SET email = 'deleted-' || id, is_admin = false, is_disabled = true, is_service = true
+         WHERE id = $1",
+    )
+    .bind(id)
+    .execute(tx)
+    .await?;
+    Ok(())
+}
+
 /// Lets an org Admin through, and anyone holding `action` through a custom role.
 // ponytail: only reads honour custom roles here, so a role can never be used to gain more access.
 async fn require(me: &Session, pool: &PgPool, action: &str) -> Result<(), Error> {
