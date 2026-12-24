@@ -1038,17 +1038,17 @@ config	quota.alerting_rule_evaluation_results	done
 config	quota.alerting_rule_group_rules	done
 config	quota.enabled	n/a	A limit applies only where one is set, so there is nothing to switch on
 config	quota.global_alert_rule	done
-config	quota.global_api_key	todo
-config	quota.global_correlations	todo
-config	quota.global_dashboard	todo
-config	quota.global_file	todo
-config	quota.global_org	todo
+config	quota.global_api_key	done
+config	quota.global_correlations	done
+config	quota.global_dashboard	done
+config	quota.global_file	n/a	Zenith stores no files
+config	quota.global_org	done
 config	quota.global_session	n/a	Zenith holds no sessions to count
-config	quota.global_user	todo
+config	quota.global_user	done
 config	quota.org_alert_rule	done
 config	quota.org_api_key	done
-config	quota.org_dashboard	todo
-config	quota.org_data_source	todo
+config	quota.org_dashboard	done
+config	quota.org_data_source	done
 config	quota.org_user	done
 config	quota.user_org	done
 config	rbac.global_role_seeding_enabled	todo

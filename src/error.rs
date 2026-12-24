@@ -29,6 +29,10 @@ impl std::error::Error for Error {}
 
 impl From<sqlx::Error> for Error {
     fn from(error: sqlx::Error) -> Self {
+        // Raised by the quota triggers.
+        if error.as_database_error().and_then(|db| db.code()).as_deref() == Some("ZQ001") {
+            return Self(StatusCode::FORBIDDEN, "Quota reached");
+        }
         tracing::error!(%error, "database error");
         Self(StatusCode::INTERNAL_SERVER_ERROR, "Internal error")
     }
