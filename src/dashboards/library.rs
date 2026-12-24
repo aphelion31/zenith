@@ -10,7 +10,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::{PgConnection, PgPool};
 
-use super::{bad, chosen_uid, folders, not_found, stale, title};
+use super::{bad, chosen_uid, not_found, permissions, stale, title};
 use crate::{AppState, error::Error, session::Session};
 
 const MISSING: &str = "No library element with that uid or name";
@@ -41,12 +41,13 @@ struct Filter<'a> {
 }
 
 /// Matching elements of one org as JSON, and how many match without paging.
-async fn find(pool: &PgPool, org_id: i64, filter: Filter<'_>) -> Result<(Value, i64), Error> {
+async fn find(pool: &PgPool, me: &Session, filter: Filter<'_>) -> Result<(Value, i64), Error> {
     let found = sqlx::query_as(
         "WITH hit AS (
              SELECT e.*, f.uid AS folder_uid, f.title AS folder_name
              FROM library_element e LEFT JOIN folder f ON f.id = e.folder_id
              WHERE e.org_id = $1
+                 AND access_level(NULL, e.folder_id, $11, $12) > 0
                  AND ($2::text IS NULL OR e.uid = $2)
                  AND ($3::text IS NULL OR e.name = $3)
                  AND strpos(lower(e.name), lower($4)) > 0
@@ -63,7 +64,8 @@ async fn find(pool: &PgPool, org_id: i64, filter: Filter<'_>) -> Result<(Value, 
                  'meta', jsonb_build_object(
                      'folderName', coalesce(e.folder_name, ''), 'folderUid', coalesce(e.folder_uid, ''),
                      'connectedDashboards', (SELECT count(*) FROM dashboard d
-                         WHERE d.org_id = e.org_id AND uses_library_element(d.data, e.uid)),
+                         WHERE d.org_id = e.org_id AND uses_library_element(d.data, e.uid)
+                             AND access_level(d.id, d.folder_id, $11, $12) > 0),
                      'created', e.created_at, 'updated', e.updated_at,
                      'createdBy', jsonb_build_object('id', c.id, 'name', c.name),
                      'updatedBy', jsonb_build_object('id', u.id, 'name', u.name))) AS item
@@ -73,7 +75,7 @@ async fn find(pool: &PgPool, org_id: i64, filter: Filter<'_>) -> Result<(Value, 
              ORDER BY CASE WHEN $8 THEN lower(e.name) END DESC, lower(e.name), e.id
              LIMIT $9 OFFSET $10) s",
     )
-    .bind(org_id)
+    .bind(me.org_id)
     .bind(filter.uid)
     .bind(filter.name)
     .bind(filter.search)
@@ -83,18 +85,20 @@ async fn find(pool: &PgPool, org_id: i64, filter: Filter<'_>) -> Result<(Value, 
     .bind(filter.descending)
     .bind(filter.limit)
     .bind(filter.offset)
+    .bind(me.account_id)
+    .bind(&me.org_role)
     .fetch_one(pool)
     .await?;
     Ok(found)
 }
 
-async fn load(pool: &PgPool, org_id: i64, uid: &str) -> Result<Json<Value>, Error> {
+async fn load(pool: &PgPool, me: &Session, uid: &str) -> Result<Json<Value>, Error> {
     let filter = Filter {
         uid: Some(uid),
         limit: 1,
         ..Filter::default()
     };
-    let (mut found, total) = find(pool, org_id, filter).await?;
+    let (mut found, total) = find(pool, me, filter).await?;
     if total == 0 {
         return Err(not_found(MISSING));
     }
@@ -128,14 +132,14 @@ async fn list(me: Session, State(pool): State<PgPool>, Query(q): Query<Search>) 
         offset: (page - 1) * per_page,
         ..Filter::default()
     };
-    let (elements, total) = find(&pool, me.org_id, filter).await?;
+    let (elements, total) = find(&pool, &me, filter).await?;
     Ok(Json(
         json!({ "result": { "totalCount": total, "page": page, "perPage": per_page, "elements": elements } }),
     ))
 }
 
 async fn one(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
-    load(&pool, me.org_id, &uid).await
+    load(&pool, &me, &uid).await
 }
 
 async fn by_name(me: Session, State(pool): State<PgPool>, Path(name): Path<String>) -> Result<Json<Value>, Error> {
@@ -144,7 +148,7 @@ async fn by_name(me: Session, State(pool): State<PgPool>, Path(name): Path<Strin
         limit: 1000,
         ..Filter::default()
     };
-    let (found, total) = find(&pool, me.org_id, filter).await?;
+    let (found, total) = find(&pool, &me, filter).await?;
     if total == 0 {
         return Err(not_found(MISSING));
     }
@@ -152,11 +156,25 @@ async fn by_name(me: Session, State(pool): State<PgPool>, Path(name): Path<Strin
 }
 
 /// None keeps the current folder, an empty uid or "general" is the top level.
-async fn target(conn: &mut PgConnection, org_id: i64, uid: &str) -> Result<Option<i64>, Error> {
+async fn target(conn: &mut PgConnection, me: &Session, uid: &str) -> Result<Option<i64>, Error> {
     if uid.is_empty() || uid == "general" {
         return Ok(None);
     }
-    Ok(Some(folders::id_of(conn, org_id, uid).await?))
+    Ok(Some(permissions::folder(conn, me, uid, permissions::EDIT).await?))
+}
+
+/// The element must be visible and its folder writable.
+async fn editable(pool: &PgPool, me: &Session, uid: &str) -> Result<(), Error> {
+    let level: Option<i32> = sqlx::query_scalar(
+        "SELECT access_level(NULL, folder_id, $3, $4) FROM library_element WHERE org_id = $1 AND uid = $2",
+    )
+    .bind(me.org_id)
+    .bind(uid)
+    .bind(me.account_id)
+    .bind(&me.org_role)
+    .fetch_optional(pool)
+    .await?;
+    permissions::need(level.unwrap_or(0), permissions::EDIT, MISSING)
 }
 
 #[derive(Deserialize)]
@@ -177,7 +195,7 @@ async fn create(me: Session, State(pool): State<PgPool>, Json(new): Json<NewElem
     }
     let name = title(&new.name)?;
     let uid = chosen_uid(new.uid.as_deref())?;
-    let folder = target(&mut *pool.acquire().await?, me.org_id, &new.folder_uid).await?;
+    let folder = target(&mut *pool.acquire().await?, &me, &new.folder_uid).await?;
     let uid: String = sqlx::query_scalar(
         "INSERT INTO library_element (org_id, uid, folder_id, name, kind, model, created_by, updated_by)
          VALUES ($1, coalesce($2, replace(gen_random_uuid()::text, '-', '')), $3, $4, $5, $6, $7, $7)
@@ -193,7 +211,7 @@ async fn create(me: Session, State(pool): State<PgPool>, Json(new): Json<NewElem
     .fetch_optional(&pool)
     .await?
     .ok_or(taken())?;
-    load(&pool, me.org_id, &uid).await
+    load(&pool, &me, &uid).await
 }
 
 #[derive(Deserialize)]
@@ -216,9 +234,9 @@ async fn update(
     if patch.model.as_ref().is_some_and(|model| !model.is_object()) {
         return Err(bad("model must be an object"));
     }
-    let _ = load(&pool, me.org_id, &uid).await?;
+    editable(&pool, &me, &uid).await?;
     let folder = match &patch.folder_uid {
-        Some(folder) => target(&mut *pool.acquire().await?, me.org_id, folder).await?,
+        Some(folder) => target(&mut *pool.acquire().await?, &me, folder).await?,
         None => None,
     };
     let changed = sqlx::query(
@@ -247,11 +265,12 @@ async fn update(
     if changed.rows_affected() == 0 {
         return Err(stale());
     }
-    load(&pool, me.org_id, &uid).await
+    load(&pool, &me, &uid).await
 }
 
 async fn remove(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
     me.require_editor()?;
+    editable(&pool, &me, &uid).await?;
     let deleted = sqlx::query(
         "DELETE FROM library_element e WHERE e.org_id = $1 AND e.uid = $2 AND NOT EXISTS (
              SELECT 1 FROM dashboard d WHERE d.org_id = $1 AND uses_library_element(d.data, $2))",
@@ -261,23 +280,26 @@ async fn remove(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>
     .execute(&pool)
     .await?;
     if deleted.rows_affected() == 0 {
-        let _ = load(&pool, me.org_id, &uid).await?;
+        let _ = load(&pool, &me, &uid).await?;
         return Err(Error::new(StatusCode::FORBIDDEN, "Dashboards still use this element"));
     }
     Ok(Json(json!({ "message": "Library element deleted" })))
 }
 
 async fn connections(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
-    let _ = load(&pool, me.org_id, &uid).await?;
+    let _ = load(&pool, &me, &uid).await?;
     let found: Value = sqlx::query_scalar(
         "SELECT coalesce(jsonb_agg(jsonb_build_object(
              'id', d.id, 'kind', 1, 'elementId', e.id, 'connectionId', d.id, 'connectionUid', d.uid,
              'created', d.created_at) ORDER BY d.id), '[]')
          FROM library_element e JOIN dashboard d ON d.org_id = e.org_id
-         WHERE e.org_id = $1 AND e.uid = $2 AND uses_library_element(d.data, e.uid)",
+         WHERE e.org_id = $1 AND e.uid = $2 AND uses_library_element(d.data, e.uid)
+             AND access_level(d.id, d.folder_id, $3, $4) > 0",
     )
     .bind(me.org_id)
     .bind(&uid)
+    .bind(me.account_id)
+    .bind(&me.org_role)
     .fetch_one(&pool)
     .await?;
     Ok(Json(json!({ "result": found })))

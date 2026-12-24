@@ -14,6 +14,7 @@ lists every capability in scope and whether it is done.
 | `ZENITH_DATABASE_URL` | Required. PostgreSQL database owned by Zenith, migrated on start |
 | `ZENITH_SECRET_KEY` | Required, at least 32 bytes. Encrypts data source credentials, keep it: without it they cannot be read |
 | `ZENITH_BIND` | Listen address, default `127.0.0.1:3000` |
+| `ZENITH_DASHBOARD_VERSIONS_TO_KEEP` | Versions kept per dashboard, default `20` |
 | `ZENITH_BASE_PATH` | Path prefix of all links and assets, empty by default, `/tools/zenith` behind Orbit |
 | `ZENITH_LOG_LEVEL` | `error`, `warn`, `info` (default), `debug` or `trace` |
 | `ZENITH_DATABASE_MAX_OPEN_CONN` | Connection pool size, default 10 |

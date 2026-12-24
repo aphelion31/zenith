@@ -8,7 +8,7 @@ use axum::{
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use super::store;
+use super::permissions;
 use crate::{AppState, error::Error, session::Session};
 
 pub fn router() -> Router<AppState> {
@@ -42,11 +42,15 @@ async fn search(
              SELECT 'dash-db' AS type, d.id, d.uid, d.title, d.tags, '/d/' || d.uid || '/' || d.slug AS url,
                  f.id AS folder_id, f.uid AS folder_uid, f.title AS folder_title,
                  EXISTS (SELECT 1 FROM star s WHERE s.dashboard_id = d.id AND s.account_id = $2) AS starred
-             FROM dashboard d LEFT JOIN folder f ON f.id = d.folder_id WHERE d.org_id = $1
+             FROM dashboard d LEFT JOIN folder f
+                 ON f.id = d.folder_id AND access_level(NULL, f.id, $2, $12) > 0
+             WHERE d.org_id = $1 AND access_level(d.id, d.folder_id, $2, $12) > 0
              UNION ALL
              SELECT 'dash-folder', f.id, f.uid, f.title, '{}', '/dashboards/f/' || f.uid,
                  p.id, p.uid, p.title, false
-             FROM folder f LEFT JOIN folder p ON p.id = f.parent_id WHERE f.org_id = $1
+             FROM folder f LEFT JOIN folder p
+                 ON p.id = f.parent_id AND access_level(NULL, p.id, $2, $12) > 0
+             WHERE f.org_id = $1 AND access_level(NULL, f.id, $2, $12) > 0
          )
          SELECT coalesce(jsonb_agg(hit), '[]') FROM (
              SELECT jsonb_strip_nulls(jsonb_build_object(
@@ -73,6 +77,7 @@ async fn search(
     .bind(first("sort").as_deref() == Some("alpha-desc"))
     .bind(limit)
     .bind(offset)
+    .bind(&me.org_role)
     .fetch_one(&pool)
     .await?;
     Ok(Json(hits))
@@ -87,9 +92,11 @@ async fn tags(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Er
     let tags = sqlx::query_scalar(
         "SELECT coalesce(jsonb_agg(jsonb_build_object('term', term, 'count', uses) ORDER BY term), '[]')
          FROM (SELECT term, count(*) AS uses FROM dashboard, unnest(tags) AS term
-               WHERE org_id = $1 GROUP BY term) s",
+               WHERE org_id = $1 AND access_level(id, folder_id, $2, $3) > 0 GROUP BY term) s",
     )
     .bind(me.org_id)
+    .bind(me.account_id)
+    .bind(&me.org_role)
     .fetch_one(&pool)
     .await?;
     Ok(Json(tags))
@@ -97,7 +104,7 @@ async fn tags(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Er
 
 /// Stars are personal, so any member may set them.
 async fn star(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
-    let id = store::id_of(&pool, me.org_id, &uid).await?;
+    let id = permissions::dashboard(&pool, &me, &uid, permissions::VIEW).await?;
     sqlx::query("INSERT INTO star (account_id, dashboard_id) VALUES ($1, $2) ON CONFLICT DO NOTHING")
         .bind(me.account_id)
         .bind(id)
@@ -107,7 +114,7 @@ async fn star(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) 
 }
 
 async fn unstar(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
-    let id = store::id_of(&pool, me.org_id, &uid).await?;
+    let id = permissions::dashboard(&pool, &me, &uid, permissions::VIEW).await?;
     sqlx::query("DELETE FROM star WHERE account_id = $1 AND dashboard_id = $2")
         .bind(me.account_id)
         .bind(id)

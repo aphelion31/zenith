@@ -81,11 +81,11 @@ api	GET /dashboards/public-dashboards	done
 api	GET /dashboards/tags	done
 api	GET /dashboards/uid/{dashboardUid}/public-dashboards	done
 api	GET /dashboards/uid/{uid}	done
-api	GET /dashboards/uid/{uid}/permissions	todo
+api	GET /dashboards/uid/{uid}/permissions	done
 api	GET /dashboards/uid/{uid}/versions	done
 api	GET /dashboards/uid/{uid}/versions/{DashboardVersionID}	done
-api	GET /dashboards/variables/shared-clusters	todo
-api	GET /dashboards/variables/shared-clusters/occurrences	todo
+api	GET /dashboards/variables/shared-clusters	done
+api	GET /dashboards/variables/shared-clusters/occurrences	done
 api	GET /datasources	done
 api	GET /datasources/correlations	done
 api	GET /datasources/id/{name}	done
@@ -101,7 +101,7 @@ api	GET /datasources/{dataSourceUID}/cache	todo
 api	GET /folders	done
 api	GET /folders/{folder_uid}	done
 api	GET /folders/{folder_uid}/counts	done
-api	GET /folders/{folder_uid}/permissions	todo
+api	GET /folders/{folder_uid}/permissions	done
 api	GET /health	done
 api	GET /library-elements	done
 api	GET /library-elements/name/{library_element_name}	done
@@ -156,7 +156,7 @@ api	GET /teams/{teamId}/groups	todo
 api	GET /teams/{teamId}/groups/search	todo
 api	GET /teams/{team_id}	done
 api	GET /teams/{team_id}/members	done
-api	GET /teams/{team_id}/preferences	todo
+api	GET /teams/{team_id}/preferences	done
 api	GET /user	todo
 api	GET /user/auth-tokens	n/a	Zenith holds no sessions: Orbit owns the session and signs every request
 api	GET /user/email/update	todo
@@ -233,12 +233,12 @@ api	POST /convert/prometheus/config/v1/rules	todo
 api	POST /convert/prometheus/config/v1/rules/{NamespaceTitle}	todo
 api	POST /dashboards/db	done
 api	POST /dashboards/import	done
-api	POST /dashboards/interpolate	todo
+api	POST /dashboards/interpolate	done
 api	POST /dashboards/uid/{dashboardUid}/public-dashboards	done
-api	POST /dashboards/uid/{uid}/permissions	todo
+api	POST /dashboards/uid/{uid}/permissions	done
 api	POST /dashboards/uid/{uid}/restore	done
-api	POST /dashboards/variables/promote	todo
-api	POST /dashboards/variables/shared-clusters/rescan	todo
+api	POST /dashboards/variables/promote	done
+api	POST /dashboards/variables/shared-clusters/rescan	done
 api	POST /datasources	done
 api	POST /datasources/proxy/uid/{uid}/{datasource_proxy_route}	done
 api	POST /datasources/uid/{sourceUID}/correlations	done
@@ -249,7 +249,7 @@ api	POST /datasources/{dataSourceUID}/cache/enable	todo
 api	POST /ds/query	done
 api	POST /folders	done
 api	POST /folders/{folder_uid}/move	done
-api	POST /folders/{folder_uid}/permissions	todo
+api	POST /folders/{folder_uid}/permissions	done
 api	POST /library-elements	done
 api	POST /licensing/token	todo
 api	POST /licensing/token/renew	todo
@@ -258,7 +258,7 @@ api	POST /org/users	done
 api	POST /orgs	todo
 api	POST /orgs/{org_id}/users	done
 api	POST /playlists	done
-api	POST /public/dashboards/{accessToken}/panels/{panelId}/query	todo
+api	POST /public/dashboards/{accessToken}/panels/{panelId}/query	done
 api	POST /query-history	todo
 api	POST /query-history/star/{query_history_uid}	todo
 api	POST /recording-rules	todo
@@ -305,7 +305,7 @@ api	PUT /reports/{id}	todo
 api	PUT /teams/{team_id}	done
 api	PUT /teams/{team_id}/members	done
 api	PUT /teams/{team_id}/members/{user_id}	done
-api	PUT /teams/{team_id}/preferences	todo
+api	PUT /teams/{team_id}/preferences	done
 api	PUT /user	todo
 api	PUT /user/password	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 api	PUT /user/preferences	done
@@ -749,7 +749,7 @@ config	dashboards.default_home_dashboard_path	todo
 config	dashboards.default_preload	todo
 config	dashboards.min_refresh_interval	todo
 config	dashboards.panel_series_limit	todo
-config	dashboards.versions_to_keep	todo
+config	dashboards.versions_to_keep	done
 config	database.ca_cert_path	n/a	TLS options are parameters of the ZENITH_DATABASE_URL connection URL
 config	database.cache_mode	n/a	PostgreSQL only, configured by one URL in ZENITH_DATABASE_URL
 config	database.client_cert_path	n/a	TLS options are parameters of the ZENITH_DATABASE_URL connection URL
@@ -1183,10 +1183,10 @@ config	smtp.skip_verify	todo
 config	smtp.startTLS_policy	todo
 config	smtp.user	todo
 config	snapshots.enabled	todo
-config	snapshots.external_enabled	todo
-config	snapshots.external_snapshot_name	todo
-config	snapshots.external_snapshot_token	todo
-config	snapshots.external_snapshot_url	todo
+config	snapshots.external_enabled	n/a	External snapshots would send dashboard data to a third-party service
+config	snapshots.external_snapshot_name	n/a	External snapshots would send dashboard data to a third-party service
+config	snapshots.external_snapshot_token	n/a	External snapshots would send dashboard data to a third-party service
+config	snapshots.external_snapshot_url	n/a	External snapshots would send dashboard data to a third-party service
 config	snapshots.public_mode	todo
 config	sql_datasources.max_conn_lifetime_default	todo
 config	sql_datasources.max_idle_conns_default	todo
@@ -1645,7 +1645,7 @@ table	cloud_migration_snapshot	todo
 table	cloud_migration_snapshot_partition	todo
 table	correlation	done
 table	dashboard	done
-table	dashboard_acl	todo
+table	dashboard_acl	done
 table	dashboard_provisioning	todo
 table	dashboard_public_config	done
 table	dashboard_snapshot	done
@@ -1879,7 +1879,7 @@ toggle	exploreLogsAggregatedMetrics	todo
 toggle	exploreLogsShardSplitting	todo
 toggle	externalServiceAccounts	todo
 toggle	externalSnapshotsK8SAPIPush	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
-toggle	externalSnapshotsSupportLegacyAPI	todo
+toggle	externalSnapshotsSupportLegacyAPI	n/a	External snapshots would send dashboard data to a third-party service
 toggle	faroDatasourceSelector	todo
 toggle	faroSessionReplay	todo
 toggle	favoriteDatasources	todo

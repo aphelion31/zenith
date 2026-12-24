@@ -12,7 +12,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use super::{bad, not_found, store};
+use super::{bad, not_found, permissions};
 use crate::{AppState, error::Error, session::Session};
 
 const MISSING: &str = "Annotation not found";
@@ -43,7 +43,7 @@ struct Filter {
     limit: i64,
 }
 
-async fn find(pool: &PgPool, org_id: i64, filter: Filter) -> Result<Value, Error> {
+async fn find(pool: &PgPool, me: &Session, filter: Filter) -> Result<Value, Error> {
     let found = sqlx::query_scalar(
         "SELECT coalesce(jsonb_agg(item), '[]') FROM (
              SELECT jsonb_build_object(
@@ -57,6 +57,7 @@ async fn find(pool: &PgPool, org_id: i64, filter: Filter) -> Result<Value, Error
              JOIN account a ON a.id = n.created_by
              LEFT JOIN dashboard d ON d.id = n.dashboard_id
              WHERE n.org_id = $1
+                 AND (n.dashboard_id IS NULL OR access_level(d.id, d.folder_id, $12, $13) > 0)
                  AND ($2::bigint IS NULL OR n.id = $2)
                  AND ($3::bigint IS NULL OR n.time_end >= $3)
                  AND ($4::bigint IS NULL OR n.time <= $4)
@@ -67,7 +68,7 @@ async fn find(pool: &PgPool, org_id: i64, filter: Filter) -> Result<Value, Error
                  AND (cardinality($9::text[]) = 0 OR CASE WHEN $10 THEN n.tags && $9 ELSE n.tags @> $9 END)
              ORDER BY n.time DESC, n.id DESC LIMIT $11) s",
     )
-    .bind(org_id)
+    .bind(me.org_id)
     .bind(filter.id)
     .bind(filter.from)
     .bind(filter.to)
@@ -78,6 +79,8 @@ async fn find(pool: &PgPool, org_id: i64, filter: Filter) -> Result<Value, Error
     .bind(filter.tags)
     .bind(filter.match_any)
     .bind(filter.limit)
+    .bind(me.account_id)
+    .bind(&me.org_role)
     .fetch_one(pool)
     .await?;
     Ok(found)
@@ -107,37 +110,55 @@ async fn list(
             _ => {}
         }
     }
-    Ok(Json(find(&pool, me.org_id, filter).await?))
+    Ok(Json(find(&pool, &me, filter).await?))
 }
 
-async fn load(pool: &PgPool, org_id: i64, id: i64) -> Result<Value, Error> {
+async fn load(pool: &PgPool, me: &Session, id: i64) -> Result<Value, Error> {
     let filter = Filter {
         id: Some(id),
         limit: 1,
         ..Filter::default()
     };
-    let mut found = find(pool, org_id, filter).await?;
+    let mut found = find(pool, me, filter).await?;
     found.as_array_mut().and_then(Vec::pop).ok_or(not_found(MISSING))
 }
 
 async fn one(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
-    Ok(Json(load(&pool, me.org_id, id).await?))
+    Ok(Json(load(&pool, &me, id).await?))
 }
 
-/// The dashboard a request names by uid or id, checked against the org.
-async fn dashboard_of(pool: &PgPool, org_id: i64, uid: Option<&str>, id: Option<i64>) -> Result<Option<i64>, Error> {
+/// The dashboard a request names by uid or id, which the session must be able to edit.
+async fn dashboard_of(pool: &PgPool, me: &Session, uid: Option<&str>, id: Option<i64>) -> Result<Option<i64>, Error> {
     if let Some(uid) = uid.filter(|uid| !uid.is_empty()) {
-        return Ok(Some(store::id_of(pool, org_id, uid).await?));
+        return Ok(Some(permissions::dashboard(pool, me, uid, permissions::EDIT).await?));
     }
     let Some(id) = id.filter(|id| *id > 0) else {
         return Ok(None);
     };
-    let found: Option<i64> = sqlx::query_scalar("SELECT id FROM dashboard WHERE org_id = $1 AND id = $2")
-        .bind(org_id)
+    let uid: String = sqlx::query_scalar("SELECT uid FROM dashboard WHERE org_id = $1 AND id = $2")
+        .bind(me.org_id)
         .bind(id)
         .fetch_optional(pool)
-        .await?;
-    Ok(Some(found.ok_or(not_found("Dashboard not found"))?))
+        .await?
+        .ok_or(not_found("Dashboard not found"))?;
+    Ok(Some(permissions::dashboard(pool, me, &uid, permissions::EDIT).await?))
+}
+
+/// An annotation may be changed by whoever may edit its dashboard.
+async fn editable(pool: &PgPool, me: &Session, id: i64) -> Result<(), Error> {
+    let level: Option<i32> = sqlx::query_scalar(
+        "SELECT CASE WHEN n.dashboard_id IS NULL THEN 4
+             ELSE access_level(d.id, d.folder_id, $3, $4) END
+         FROM annotation n LEFT JOIN dashboard d ON d.id = n.dashboard_id
+         WHERE n.org_id = $1 AND n.id = $2",
+    )
+    .bind(me.org_id)
+    .bind(id)
+    .bind(me.account_id)
+    .bind(&me.org_role)
+    .fetch_optional(pool)
+    .await?;
+    permissions::need(level.unwrap_or(0), permissions::EDIT, MISSING)
 }
 
 #[derive(Default, Deserialize)]
@@ -160,7 +181,7 @@ async fn insert(pool: &PgPool, me: &Session, note: Note) -> Result<Json<Value>, 
         .text
         .filter(|text| !text.is_empty())
         .ok_or(bad("text is required"))?;
-    let dashboard = dashboard_of(pool, me.org_id, note.dashboard_uid.as_deref(), note.dashboard_id).await?;
+    let dashboard = dashboard_of(pool, me, note.dashboard_uid.as_deref(), note.dashboard_id).await?;
     let now = SystemTime::UNIX_EPOCH.elapsed().map_or(0, |d| d.as_millis() as i64);
     let time = note.time.filter(|time| *time > 0).unwrap_or(now);
     let id: i64 = sqlx::query_scalar(
@@ -216,6 +237,7 @@ async fn graphite(me: Session, State(pool): State<PgPool>, Json(event): Json<Gra
 /// `keep` is PATCH: fields left out stay. PUT resets them.
 async fn change(pool: &PgPool, me: &Session, id: i64, note: Note, keep: bool) -> Result<Json<Value>, Error> {
     me.require_editor()?;
+    editable(pool, me, id).await?;
     let changed = sqlx::query(
         "UPDATE annotation SET
              time = coalesce($3, time),
@@ -262,6 +284,7 @@ async fn patch(
 
 async fn remove(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
     me.require_editor()?;
+    editable(&pool, &me, id).await?;
     let deleted = sqlx::query("DELETE FROM annotation WHERE org_id = $1 AND id = $2")
         .bind(me.org_id)
         .bind(id)
@@ -286,10 +309,13 @@ struct Mass {
 /// Deletes one annotation by id, or all annotations of one dashboard panel.
 async fn mass_delete(me: Session, State(pool): State<PgPool>, Json(mass): Json<Mass>) -> Result<Json<Value>, Error> {
     me.require_editor()?;
-    let dashboard = dashboard_of(&pool, me.org_id, mass.dashboard_uid.as_deref(), mass.dashboard_id).await?;
+    let dashboard = dashboard_of(&pool, &me, mass.dashboard_uid.as_deref(), mass.dashboard_id).await?;
     let id = mass.annotation_id.filter(|id| *id > 0);
     if id.is_none() && (dashboard.is_none() || mass.panel_id.is_none()) {
         return Err(bad("Pass annotationId, or a dashboard and panelId"));
+    }
+    if let Some(id) = id {
+        editable(&pool, &me, id).await?;
     }
     sqlx::query(
         "DELETE FROM annotation WHERE org_id = $1
@@ -314,13 +340,17 @@ struct TagSearch {
 async fn tags(me: Session, State(pool): State<PgPool>, Query(q): Query<TagSearch>) -> Result<Json<Value>, Error> {
     let tags: Value = sqlx::query_scalar(
         "SELECT coalesce(jsonb_agg(jsonb_build_object('tag', tag, 'count', uses) ORDER BY tag), '[]') FROM (
-             SELECT tag, count(*) AS uses FROM annotation, unnest(tags) AS tag
-             WHERE org_id = $1 AND strpos(lower(tag), lower($2)) > 0
+             SELECT tag, count(*) AS uses FROM annotation n
+             LEFT JOIN dashboard d ON d.id = n.dashboard_id, unnest(n.tags) AS tag
+             WHERE n.org_id = $1
+             AND (n.dashboard_id IS NULL OR access_level(d.id, d.folder_id, $4, $5) > 0) AND strpos(lower(tag), lower($2)) > 0
              GROUP BY tag ORDER BY tag LIMIT $3) s",
     )
     .bind(me.org_id)
     .bind(q.tag)
     .bind(i64::from(q.limit.unwrap_or(100).min(1000)))
+    .bind(me.account_id)
+    .bind(&me.org_role)
     .fetch_one(&pool)
     .await?;
     Ok(Json(json!({ "result": { "tags": tags } })))

@@ -6,7 +6,7 @@ use tower::ServiceExt as _;
 use crate::tests::call;
 
 /// `user` becomes an Editor of Main, `superadmin` works in another org.
-async fn setup(pool: &PgPool) {
+pub(super) async fn setup(pool: &PgPool) {
     viewer(pool).await;
     set_role(pool, "Editor").await;
     let (_, org) = call(
@@ -21,11 +21,11 @@ async fn setup(pool: &PgPool) {
     assert_eq!(call(pool, "POST", &path, Some("superadmin"), None).await.0, 200);
 }
 
-async fn viewer(pool: &PgPool) {
+pub(super) async fn viewer(pool: &PgPool) {
     assert_eq!(call(pool, "GET", "/api/user", Some("user"), None).await.0, 200);
 }
 
-async fn set_role(pool: &PgPool, role: &str) {
+pub(super) async fn set_role(pool: &PgPool, role: &str) {
     sqlx::query("UPDATE org_member SET role = $1 WHERE account_id = (SELECT id FROM account WHERE email = $2)")
         .bind(role)
         .bind("user@example.com")
@@ -34,36 +34,36 @@ async fn set_role(pool: &PgPool, role: &str) {
         .unwrap();
 }
 
-async fn get(pool: &PgPool, path: &str) -> (u16, Value) {
+pub(super) async fn get(pool: &PgPool, path: &str) -> (u16, Value) {
     call(pool, "GET", path, Some("user"), None).await
 }
 
-async fn send(pool: &PgPool, method: &str, path: &str, body: Value) -> (u16, Value) {
+pub(super) async fn send(pool: &PgPool, method: &str, path: &str, body: Value) -> (u16, Value) {
     call(pool, method, path, Some("user"), Some(body)).await
 }
 
-async fn delete(pool: &PgPool, path: &str) -> u16 {
+pub(super) async fn delete(pool: &PgPool, path: &str) -> u16 {
     call(pool, "DELETE", path, Some("user"), None).await.0
 }
 
 /// The same request from a member of the other org.
-async fn outsider(pool: &PgPool, method: &str, path: &str, body: Option<Value>) -> u16 {
+pub(super) async fn outsider(pool: &PgPool, method: &str, path: &str, body: Option<Value>) -> u16 {
     call(pool, method, path, Some("superadmin"), body).await.0
 }
 
-async fn folder(pool: &PgPool, uid: &str, parent: Option<&str>) {
+pub(super) async fn folder(pool: &PgPool, uid: &str, parent: Option<&str>) {
     let body = json!({ "uid": uid, "title": uid, "parentUid": parent });
     assert_eq!(send(pool, "POST", "/api/folders", body).await.0, 200);
 }
 
-async fn dashboard(pool: &PgPool, uid: &str, folder: Option<&str>, tags: &[&str]) -> Value {
+pub(super) async fn dashboard(pool: &PgPool, uid: &str, folder: Option<&str>, tags: &[&str]) -> Value {
     let body = json!({ "dashboard": { "uid": uid, "title": uid, "tags": tags }, "folderUid": folder });
     let (status, saved) = send(pool, "POST", "/api/dashboards/db", body).await;
     assert_eq!(status, 200, "{saved}");
     saved
 }
 
-fn uids(list: &Value) -> Vec<&str> {
+pub(super) fn uids(list: &Value) -> Vec<&str> {
     list.as_array()
         .unwrap()
         .iter()

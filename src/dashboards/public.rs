@@ -1,19 +1,28 @@
 //! Public dashboard links: a random token, off until switched on, and read-only.
 
+use std::time::SystemTime;
+
 use axum::{
     Json, Router,
     extract::{Path, State},
     http::StatusCode,
-    routing::{get, patch},
+    routing::{get, patch, post},
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use super::{bad, not_found, store};
-use crate::{AppState, error::Error, session::Session};
+use super::{bad, not_found, permissions};
+use crate::{
+    AppState,
+    data::query::{Range, instant, run_queries},
+    error::Error,
+    session::Session,
+};
 
 const MISSING: &str = "This public link does not exist";
+/// The longest range a visitor can have queried.
+const MAX_RANGE_MS: i64 = 31 * 86_400_000;
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -25,6 +34,7 @@ pub fn router() -> Router<AppState> {
         )
         .route("/api/public/dashboards/{token}", get(view))
         .route("/api/public/dashboards/{token}/annotations", get(view_annotations))
+        .route("/api/public/dashboards/{token}/panels/{panel}/query", post(query_panel))
 }
 
 #[derive(Deserialize)]
@@ -43,6 +53,22 @@ impl Settings {
         }
         Ok(())
     }
+}
+
+/// Publishing would undo a custom permission list, so it is refused.
+async fn refuse_restricted(pool: &PgPool, dashboard: i64, new: &Settings) -> Result<(), Error> {
+    if new.is_enabled != Some(true) {
+        return Ok(());
+    }
+    let restricted: bool =
+        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM dashboard d, acl_of(d.id, d.folder_id) WHERE d.id = $1)")
+            .bind(dashboard)
+            .fetch_one(pool)
+            .await?;
+    if restricted {
+        return Err(bad("A dashboard with custom permissions cannot be public"));
+    }
+    Ok(())
 }
 
 async fn load(pool: &PgPool, org_id: i64, dashboard_id: i64) -> Result<Json<Value>, Error> {
@@ -65,7 +91,7 @@ async fn load(pool: &PgPool, org_id: i64, dashboard_id: i64) -> Result<Json<Valu
 }
 
 async fn one(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
-    let dashboard = store::id_of(&pool, me.org_id, &uid).await?;
+    let dashboard = permissions::dashboard(&pool, &me, &uid, permissions::VIEW).await?;
     load(&pool, me.org_id, dashboard).await
 }
 
@@ -78,7 +104,8 @@ async fn create(
 ) -> Result<Json<Value>, Error> {
     me.require_editor()?;
     new.check()?;
-    let dashboard = store::id_of(&pool, me.org_id, &uid).await?;
+    let dashboard = permissions::dashboard(&pool, &me, &uid, permissions::EDIT).await?;
+    refuse_restricted(&pool, dashboard, &new).await?;
     let made = sqlx::query(
         "INSERT INTO public_dashboard (org_id, dashboard_id, is_enabled, annotations_enabled,
              time_selection_enabled, created_by, updated_by)
@@ -109,7 +136,8 @@ async fn update(
 ) -> Result<Json<Value>, Error> {
     me.require_editor()?;
     new.check()?;
-    let dashboard = store::id_of(&pool, me.org_id, &uid).await?;
+    let dashboard = permissions::dashboard(&pool, &me, &uid, permissions::EDIT).await?;
+    refuse_restricted(&pool, dashboard, &new).await?;
     let changed = sqlx::query(
         "UPDATE public_dashboard SET is_enabled = coalesce($4, is_enabled),
              annotations_enabled = coalesce($5, annotations_enabled),
@@ -138,7 +166,7 @@ async fn remove(
     Path((uid, link)): Path<(String, String)>,
 ) -> Result<Json<Value>, Error> {
     me.require_editor()?;
-    let dashboard = store::id_of(&pool, me.org_id, &uid).await?;
+    let dashboard = permissions::dashboard(&pool, &me, &uid, permissions::EDIT).await?;
     let deleted = sqlx::query("DELETE FROM public_dashboard WHERE org_id = $1 AND dashboard_id = $2 AND uid = $3")
         .bind(me.org_id)
         .bind(dashboard)
@@ -156,9 +184,12 @@ async fn list(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Er
         "SELECT coalesce(jsonb_agg(jsonb_build_object(
              'uid', p.uid, 'accessToken', p.access_token, 'dashboardUid', d.uid, 'title', d.title,
              'slug', d.slug, 'isEnabled', p.is_enabled) ORDER BY lower(d.title), d.id), '[]')
-         FROM public_dashboard p JOIN dashboard d ON d.id = p.dashboard_id WHERE p.org_id = $1",
+         FROM public_dashboard p JOIN dashboard d ON d.id = p.dashboard_id
+         WHERE p.org_id = $1 AND access_level(d.id, d.folder_id, $2, $3) > 0",
     )
     .bind(me.org_id)
+    .bind(me.account_id)
+    .bind(&me.org_role)
     .fetch_one(&pool)
     .await?;
     let total = links.as_array().map_or(0, Vec::len);
@@ -187,7 +218,8 @@ async fn view(State(pool): State<PgPool>, Path(token): Path<String>) -> Result<J
     let (mut dashboard, slug, version, time_selection): (Value, String, i32, bool) = sqlx::query_as(
         "SELECT d.data, d.slug, d.version, p.time_selection_enabled
          FROM public_dashboard p JOIN dashboard d ON d.id = p.dashboard_id
-         WHERE p.access_token = $1 AND p.is_enabled",
+         WHERE p.access_token = $1 AND p.is_enabled
+             AND NOT EXISTS (SELECT 1 FROM acl_of(d.id, d.folder_id))",
     )
     .bind(token)
     .fetch_optional(&pool)
@@ -213,11 +245,98 @@ async fn view_annotations(State(pool): State<PgPool>, Path(token): Path<String>)
              FROM annotation n WHERE n.org_id = p.org_id AND n.dashboard_id = d.id
          ) ELSE '[]' END
          FROM public_dashboard p JOIN dashboard d ON d.id = p.dashboard_id
-         WHERE p.access_token = $1 AND p.is_enabled",
+         WHERE p.access_token = $1 AND p.is_enabled
+             AND NOT EXISTS (SELECT 1 FROM acl_of(d.id, d.folder_id))",
     )
     .bind(token)
     .fetch_optional(&pool)
     .await?
     .ok_or(not_found(MISSING))?;
     Ok(Json(notes))
+}
+
+/// The panel with this id, also inside rows.
+fn find_panel(value: &Value, id: i64) -> Option<&Value> {
+    value["panels"].as_array()?.iter().find_map(|panel| {
+        if panel["id"].as_i64() == Some(id) {
+            Some(panel)
+        } else {
+            find_panel(panel, id)
+        }
+    })
+}
+
+#[derive(Deserialize)]
+struct Window {
+    #[serde(default)]
+    from: Value,
+    #[serde(default)]
+    to: Value,
+}
+
+/// Runs the queries stored in one panel. A visitor chooses nothing but the time range, and only
+/// if the link allows it. Errors are not passed on, they can name servers and quote queries.
+async fn query_panel(
+    State(pool): State<PgPool>,
+    Path((token, panel)): Path<(String, i64)>,
+    Json(window): Json<Window>,
+) -> Result<(StatusCode, Json<Value>), Error> {
+    let (org_id, dashboard, choose): (i64, Value, bool) = sqlx::query_as(
+        "SELECT p.org_id, d.data, p.time_selection_enabled
+         FROM public_dashboard p JOIN dashboard d ON d.id = p.dashboard_id
+         WHERE p.access_token = $1 AND p.is_enabled
+             AND NOT EXISTS (SELECT 1 FROM acl_of(d.id, d.folder_id))",
+    )
+    .bind(token)
+    .fetch_optional(&pool)
+    .await?
+    .ok_or(not_found(MISSING))?;
+    let panel = find_panel(&dashboard, panel).ok_or(not_found("No such panel"))?;
+
+    let mut hidden = Vec::new();
+    let mut queries = Vec::new();
+    for target in panel["targets"].as_array().into_iter().flatten() {
+        let mut query = target.clone();
+        if query["datasource"].is_null() {
+            query["datasource"] = panel["datasource"].clone();
+        }
+        if query["hide"] == true {
+            hidden.push(query["refId"].as_str().unwrap_or("A").to_owned());
+        }
+        queries.push(query);
+    }
+
+    let now = SystemTime::UNIX_EPOCH
+        .elapsed()
+        .map_or(0, |since| since.as_millis() as i64);
+    let stored = &dashboard["time"];
+    let pick = |asked: &Value, saved: &Value, default: i64| {
+        let value = if choose && !asked.is_null() { asked } else { saved };
+        instant(value, now, default).ok_or(bad("Time range is not valid"))
+    };
+    let to = pick(&window.to, &stored["to"], now)?;
+    let from = pick(&window.from, &stored["from"], now - 6 * 3_600_000)?.max(to.saturating_sub(MAX_RANGE_MS).max(0));
+
+    let outcomes = run_queries(&pool, org_id, queries, Range { from, to })
+        .await
+        .map_err(|_| bad("This panel cannot be queried"))?;
+    let mut status = StatusCode::OK;
+    let mut results = serde_json::Map::new();
+    for (ref_id, outcome) in outcomes {
+        if hidden.contains(&ref_id) {
+            continue;
+        }
+        let result = match outcome {
+            Ok(frames) => {
+                let frames: Vec<Value> = frames.iter().map(|frame| frame.to_json(&ref_id)).collect();
+                json!({ "status": 200, "frames": frames })
+            }
+            Err(_) => {
+                status = StatusCode::BAD_REQUEST;
+                json!({ "status": 400, "error": "The query failed" })
+            }
+        };
+        results.insert(ref_id, result);
+    }
+    Ok((status, Json(json!({ "results": results }))))
 }
