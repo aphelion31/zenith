@@ -20,10 +20,14 @@
   <select class="select" id="type" name="type">
     {% for (value, label) in types %}<option value="{{ value }}"{% if *value == kind %} selected{% endif %}>{{ label }}</option>{% endfor %}
   </select>
-  <label for="width">Width</label>
-  <select class="select" id="width" name="width">
-    {% for (value, label) in widths %}<option value="{{ value }}"{% if *value == width %} selected{% endif %}>{{ label }}</option>{% endfor %}
-  </select>
+  <fieldset class="place">
+    <legend>Size and position</legend>
+    <p class="muted" id="place-help">The grid is 24 columns wide and its rows are 30 pixels high. Panels move up into free space. On narrow screens they follow each other in reading order.</p>
+    <label for="width">Width in columns<input class="input" id="width" name="width" type="number" min="1" max="24" value="{{ width }}" aria-describedby="place-help"></label>
+    <label for="height">Height in rows<input class="input" id="height" name="height" type="number" min="1" max="100" value="{{ height }}" placeholder="8"></label>
+    <label for="column">Starts at column<input class="input" id="column" name="column" type="number" min="1" max="24" value="{{ column }}"></label>
+    <label for="row">Starts at row<input class="input" id="row" name="row" type="number" min="1" value="{{ row }}"></label>
+  </fieldset>
   <label for="unit">Unit, such as ms, percent or bytes</label>
   <input class="input" id="unit" name="unit" value="{{ unit }}" maxlength="20">
   <label for="source">Data source</label>

@@ -293,7 +293,18 @@ span.size-xl, dt.size-xl { font-size: 1.5rem; }
   .panel.w22 { grid-column: span 22; }
   .panel.w23 { grid-column: span 23; }
   .panel.w24 { grid-column: span 24; }
+  /* Panels keep their height. `/grid.css` says where each one stands. */
+  .grid-panels.placed { grid-auto-rows: 1.875rem; row-gap: 0.5rem; }
+  .placed > .panel { display: flex; flex-direction: column; overflow: auto; }
+  .placed > .panel > * { flex-shrink: 0; }
+  .placed .zchart:not(.legend-right) { display: flex; flex: 1 0 auto; flex-direction: column; }
+  .placed .zchart > * { flex-shrink: 0; }
+  .placed .zchart:not(.legend-right) > .plot { flex: 1 0 8rem; grid-template-rows: minmax(0, 1fr) auto; }
+  .placed .zchart:not(.legend-right) > .plot > :is(.y-axis, .canvas) { height: 100%; min-height: 0; }
 }
+.place { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0.75rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+.place legend, .place p { grid-column: 1 / -1; margin: 0; }
+.place label { display: grid; gap: 0.25rem; }
 .variables { align-items: flex-end; }
 .variables label { display: block; font-size: 0.875rem; font-weight: 600; }
 

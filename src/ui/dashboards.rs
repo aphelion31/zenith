@@ -84,7 +84,6 @@ const TYPES: [(&str, &str); 28] = [
     ("canvas", "Canvas"),
     ("geomap", "Map"),
 ];
-const WIDTHS: [(u64, &str); 4] = [(24, "Full width"), (12, "Half"), (8, "Third"), (6, "Quarter")];
 const MAX_PANELS: usize = 50;
 const MAX_SERIES: usize = 20;
 const MAX_HITS: usize = 200;
@@ -102,6 +101,31 @@ pub fn router() -> Router<AppState> {
         .route("/d-solo/{uid}/{slug}", get(solo_slug))
         .route("/dashboard/export/{uid}", get(export))
         .route("/d/{uid}/panel/{panel}", get(edit_form).post(edit))
+        .route("/grid.css", get(grid_sheet))
+}
+
+/// Where the panels of a page stand, as a stylesheet: the page may not carry `style` attributes.
+async fn grid_sheet(Query(asked): Query<HashMap<String, String>>) -> Response {
+    match layout::sheet(asked.get("p").map_or("", String::as_str)) {
+        Some(css) => (
+            [
+                (header::CONTENT_TYPE, "text/css; charset=utf-8"),
+                (header::CACHE_CONTROL, "private, max-age=3600"),
+            ],
+            css,
+        )
+            .into_response(),
+        None => StatusCode::BAD_REQUEST.into_response(),
+    }
+}
+
+/// The address of the stylesheet for these panels, empty when there is nothing to place.
+fn placing(base: &Base, panels: &[PanelView]) -> String {
+    let spec: Vec<String> = panels.iter().map(|p| p.at.map(|n| n.to_string()).join(".")).collect();
+    match spec.is_empty() {
+        true => String::new(),
+        false => base.url(&format!("/grid.css?p={}", spec.join("-"))),
+    }
 }
 
 // ---- list
@@ -548,6 +572,8 @@ pub(super) fn encode(value: &str) -> String {
 /// One panel ready to draw: `html` is escaped by the template that made it.
 pub(super) struct PanelView {
     pub(super) width: u64,
+    /// Column, row, width and height on the 24 column grid.
+    at: [u64; 4],
     /// Charts carry their own heading.
     pub(super) heading: Option<String>,
     pub(super) html: String,
@@ -696,6 +722,7 @@ async fn draw_marked(
     let kind = panel["type"].as_str().unwrap_or("timeseries").to_owned();
     let mut view = PanelView {
         width: panel["gridPos"]["w"].as_u64().unwrap_or(12).clamp(1, 24),
+        at: ["x", "y", "w", "h"].map(|key| panel["gridPos"][key].as_u64().unwrap_or(0)),
         heading: Some(title.clone()),
         html: String::new(),
         errors: Vec::new(),
@@ -883,6 +910,8 @@ struct View {
     updated: i64,
     updated_text: String,
     notes: Vec<&'static str>,
+    /// The stylesheet that places the panels, empty when they just follow each other.
+    sheet: String,
     panels: Vec<PanelView>,
     can_edit: bool,
     variables: Vec<Variable>,
@@ -910,6 +939,8 @@ struct Solo {
     updated: i64,
     updated_text: String,
     notes: Vec<&'static str>,
+    /// The stylesheet that places the panels, empty when they just follow each other.
+    sheet: String,
     panels: Vec<PanelView>,
 }
 
@@ -1231,7 +1262,12 @@ async fn screen(
         encode(&when.from),
         encode(&when.to)
     );
-    let panels = drawn.into_iter().map(|(_, view)| view).collect();
+    let panels: Vec<PanelView> = drawn.into_iter().map(|(_, view)| view).collect();
+    // One panel shown alone takes the whole page.
+    let sheet = match one {
+        Some(_) => String::new(),
+        None => placing(&base, &panels),
+    };
     // A moving time axis needs the data read again even when no refresh is chosen.
     let every = match when.refresh {
         "" if board["liveNow"] == true && when.to == "now" && often_enough("10s") => "10s",
@@ -1251,6 +1287,7 @@ async fn screen(
                 updated: now / 1000,
                 updated_text,
                 notes,
+                sheet,
                 panels,
             },
         );
@@ -1303,6 +1340,7 @@ async fn screen(
             updated: now / 1000,
             updated_text,
             notes,
+            sheet,
             panels,
             can_edit: offer_edits,
             editor: can_edit,
@@ -1343,12 +1381,15 @@ struct Editor {
     kind: String,
     unit: String,
     width: u64,
+    /// Height in grid rows, and the column and row it starts at, counted from 1. Empty when unset.
+    height: String,
+    column: String,
+    row: String,
     source: String,
     content: String,
     modes: [(&'static str, &'static str); 3],
     mode: String,
     types: Vec<(String, String)>,
-    widths: [(u64, &'static str); 4],
     sources: Vec<Source>,
     queries: Vec<String>,
     query_help: &'static str,
@@ -1414,6 +1455,11 @@ fn blank(board: &Value) -> Value {
     json!({ "id": id, "type": "timeseries", "title": "", "gridPos": { "x": 0, "y": y, "w": 12, "h": 8 }, "targets": [] })
 }
 
+/// A grid number as its form field shows it.
+fn cell(value: &Value, add: u64) -> String {
+    value.as_u64().map(|n| (n + add).to_string()).unwrap_or_default()
+}
+
 /// Writes the form into the panel. Fields the form does not show are left as they are.
 fn apply(panel: &mut Value, form: &HashMap<String, String>, sources: &[Source]) {
     let field = |name: &str| form.get(name).map(|v| v.trim()).unwrap_or_default();
@@ -1427,6 +1473,17 @@ fn apply(panel: &mut Value, form: &HashMap<String, String>, sources: &[Source]) 
     }
     let width = field("width").parse::<u64>().unwrap_or(12).clamp(1, 24);
     panel["gridPos"]["w"] = json!(width);
+    // An empty field keeps what the panel has.
+    let number = |name: &str| field(name).parse::<u64>().ok();
+    if let Some(height) = number("height") {
+        panel["gridPos"]["h"] = json!(height.clamp(1, 100));
+    }
+    if let Some(column) = number("column") {
+        panel["gridPos"]["x"] = json!(column.saturating_sub(1).min(24 - width));
+    }
+    if let Some(row) = number("row") {
+        panel["gridPos"]["y"] = json!(row.saturating_sub(1).min(100_000));
+    }
     if panel["type"] == "text" {
         panel["options"]["content"] = json!(field("content"));
         let mode = field("text_mode");
@@ -1546,13 +1603,15 @@ fn editor(
         title: text(&panel["title"]),
         unit: text(&panel["fieldConfig"]["defaults"]["unit"]),
         width: panel["gridPos"]["w"].as_u64().unwrap_or(12),
+        height: cell(&panel["gridPos"]["h"], 0),
+        column: cell(&panel["gridPos"]["x"], 1),
+        row: cell(&panel["gridPos"]["y"], 1),
         content: text(&panel["options"]["content"]),
         modes: markdown::MODES,
         mode: text(&panel["options"]["mode"]),
         kind,
         source,
         types,
-        widths: WIDTHS,
         sources,
         queries,
         query_help,
