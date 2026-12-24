@@ -58,6 +58,7 @@ pub async fn draw(l: &Listing<'_>) -> Result<String, Error> {
     let Json(found) = annotations::list(l.me.clone(), State(l.pool.clone()), Query(params)).await?;
     let (before, after) = (around(l, "navigateBefore"), around(l, "navigateAfter"));
     let (user, tagged) = (l.flag("showUser", true), l.flag("showTags", true));
+    let one_panel = l.flag("navigateToPanel", true);
     let mut notes: Vec<Note> = found
         .as_array()
         .into_iter()
@@ -67,7 +68,9 @@ pub async fn draw(l: &Listing<'_>) -> Result<String, Error> {
             let end = item["timeEnd"].as_i64().unwrap_or(time).max(time);
             let url = item["dashboardUID"].as_str().map(|uid| {
                 let (from, to) = (time.saturating_sub(before), end.saturating_add(after));
-                l.url(&format!("/d/{uid}?from={from}&to={to}"))
+                let panel = item["panelId"].as_i64().filter(|p| one_panel && *p > 0);
+                let panel = panel.map(|p| format!("&viewPanel={p}")).unwrap_or_default();
+                l.url(&format!("/d/{uid}?from={from}&to={to}{panel}"))
             });
             let tags = item["tags"].as_array().into_iter().flatten();
             Note {
@@ -120,5 +123,16 @@ mod tests {
         assert!(html.contains("/d/host?from=3540000&#38;to=3720000"), "{html}");
         let html = page_with(&pool, "user", "annolist", json!({ "limit": 1 })).await;
         assert!(html.contains("More annotations match"), "{html}");
+        let body =
+            json!({ "text": "Spike", "tags": ["spike"], "dashboardUID": "host", "panelId": 1, "time": 3_600_000 });
+        call(&pool, "POST", "/api/annotations", Some("superadmin"), Some(body)).await;
+        // The dashboard has its own viewPanel links, so look for the one of this note.
+        let around = json!({ "tags": ["spike"], "navigateBefore": "1m", "navigateAfter": "2m" });
+        let html = page_with(&pool, "user", "annolist", around.clone()).await;
+        assert!(html.contains("from=3540000&#38;to=3720000&#38;viewPanel=1"), "{html}");
+        let mut whole = around;
+        whole["navigateToPanel"] = json!(false);
+        let html = page_with(&pool, "user", "annolist", whole).await;
+        assert!(!html.contains("to=3720000&#38;viewPanel"), "{html}");
     }
 }

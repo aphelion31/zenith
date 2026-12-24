@@ -1,7 +1,7 @@
 <figure class="zchart" aria-labelledby="{{ id }}-h">
   <figcaption><h3 id="{{ id }}-h">{{ title }}</h3></figcaption>
   {% if stat %}
-  <p class="count"><strong>{{ total }}</strong> <span class="muted">alerts match</span></p>
+  <p class="count {{ count.1 }}{% if count.3 %} outlined{% endif %}"><strong>{{ count.0 }}</strong> <span class="muted">alerts match{% if !count.2.is_empty() %}, {{ count.2 }}{% endif %}</span></p>
   {% elif let Some(groups) = groups %}
   {% if groups.is_empty() %}<p class="nodata">No alerts match this panel</p>{% else %}
   <ul class="listing">{% for (name, n) in groups %}<li><span>{{ name }}</span> <strong>{{ n }}</strong> <span class="muted">alerts</span></li>{% endfor %}</ul>
