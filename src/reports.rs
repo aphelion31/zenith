@@ -509,7 +509,10 @@ mod tests {
 
     async fn text(pool: &PgPool, path: &str) -> (u16, String) {
         let now = std::time::SystemTime::UNIX_EPOCH.elapsed().unwrap().as_secs();
-        let ticket = sso::tests::sign(sso::tests::SECRET, &sso::tests::claims("superadmin", now + 60));
+        let mut claims = sso::tests::claims("superadmin", now + 60);
+        // The same account as `root` signs in.
+        claims["email"] = json!("superadmin@example.com");
+        let ticket = sso::tests::sign(sso::tests::SECRET, &claims);
         let req = Request::get(path)
             .header(sso::HEADER, ticket)
             .body(Body::empty())
