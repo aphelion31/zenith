@@ -1,0 +1,19 @@
+<figure class="zchart">
+  <figcaption><h3 id="{{ id }}-h">{{ title }}</h3>{% if !unit.is_empty() %}<span class="unit">Unit: {{ unit }}</span>{% endif %}</figcaption>
+  {% if boxes.is_empty() %}<p class="nodata">No profile for this period</p>{% else %}
+  <div class="scroll tall" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
+    <svg class="flame" width="100%" height="{{ height }}" role="img" aria-labelledby="{{ id }}-h {{ id }}-d">
+      <desc id="{{ id }}-d">Each box is a function, under the one that called it. The table lists where time went.</desc>
+      {% for b in boxes %}<svg x="{{ b.x }}" y="{{ b.y }}" width="{{ b.width }}" height="17"><title>{{ b.tip }}</title><rect class="block shade-{{ b.shade }}" width="100%" height="100%" />{% if b.labelled %}<text x="4" y="13">{{ b.name }}</text>{% endif %}</svg>{% endfor %}
+    </svg>
+  </div>
+  {% if cut %}<p class="muted zone">The profile is larger than can be drawn.</p>{% endif %}
+  <details><summary>Functions by own time</summary>
+    <div class="scroll" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
+      <table class="table"><thead><tr><th scope="col">Function</th><th scope="col">Own</th><th scope="col">Total</th></tr></thead>
+        <tbody>{% for t in top %}<tr><td>{{ t.name }}</td><td>{{ t.own }}</td><td>{{ t.total }}</td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+  </details>
+  {% endif %}
+</figure>
