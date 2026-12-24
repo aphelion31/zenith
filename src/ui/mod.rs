@@ -13,6 +13,7 @@ pub(crate) use conditions::panel_range;
 mod dashboards;
 mod events;
 mod explore;
+mod finder;
 mod folders;
 mod git_sync;
 mod image;
@@ -215,6 +216,7 @@ fn routes(base: Base) -> Router<AppState> {
         .merge(scopes::router())
         .merge(compat::router())
         .merge(logs::router())
+        .merge(finder::router())
         .merge(explore::router())
         .merge(git_sync::router())
         .merge(folders::router())

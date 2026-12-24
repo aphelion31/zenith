@@ -43,6 +43,13 @@ document.addEventListener('click', (event) => {
   if (menu() && !menu().contains(event.target)) menu().open = false;
 });
 
+document.addEventListener('keydown', (event) => {
+  const finder = document.querySelector('[data-find]');
+  if (!finder || event.key.toLowerCase() !== 'k' || !(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  location.assign(finder.href);
+});
+
 // Live panels share one socket. Messages are kept per channel, so a reloaded panel shows them again.
 const seen = new Map();
 let socket;
@@ -108,8 +115,8 @@ const filters = () => {
     const box = document.createElement('input');
     box.type = 'search';
     box.className = 'input filter-box';
-    box.placeholder = 'Filter rows';
-    box.setAttribute('aria-label', 'Filter rows');
+    box.placeholder = 'Filter this list';
+    box.setAttribute('aria-label', 'Filter this list');
     box.addEventListener('input', () => {
       const wanted = box.value.toLowerCase();
       list.querySelectorAll(list.dataset.filter).forEach((row) => (row.hidden = !row.textContent.toLowerCase().includes(wanted)));
