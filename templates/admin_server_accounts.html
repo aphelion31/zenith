@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Accounts | Zenith{% endblock %}
+{% block content %}
+<p><a class="link" href="{{ shell.base.url("/admin") }}">Back to admin</a></p>
+<h1>Accounts</h1>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+<form class="filter" method="get" role="search">
+  <label for="query">Find by name or email</label>
+  <input class="input" id="query" name="query" type="search" value="{{ query }}">
+  <button class="btn" data-variant="outline" type="submit">Find</button>
+</form>
+{% if people.is_empty() %}
+<div class="nodata"><p>No account matches.</p></div>
+{% else %}
+<ul class="boards">
+  {% for p in people %}
+  <li><div>
+    <a class="board" href="{{ shell.base.url("/admin/server/accounts/") }}{{ p.id }}">{{ p.email }}</a>
+    <p class="muted"><span>{{ p.name }}</span>{% if p.is_admin %}<span>Superadmin</span>{% endif %}{% if p.is_disabled %}<span>Disabled</span>{% endif %}</p>
+  </div></li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% if page > 1 || more %}
+<nav class="actions" aria-label="Pages">
+  {% if page > 1 %}<a class="btn" data-variant="outline" href="{{ shell.base.url("/admin/server/accounts") }}?query={{ query|urlencode_strict }}&amp;page={{ page - 1 }}">Previous page</a>{% endif %}
+  {% if more %}<a class="btn" data-variant="outline" href="{{ shell.base.url("/admin/server/accounts") }}?query={{ query|urlencode_strict }}&amp;page={{ page + 1 }}">Next page</a>{% endif %}
+</nav>
+{% endif %}
+<h2>Add an account</h2>
+<p class="muted">For someone who has not opened Zenith yet. They join this org as a Viewer and sign in through Orbit.</p>
+<form class="stack" method="post">
+  <label for="email">Email</label>
+  <input class="input" id="email" name="email" type="email" required>
+  <label for="name">Name</label>
+  <input class="input" id="name" name="name" maxlength="190">
+  <div class="actions"><button class="btn" type="submit">Add account</button></div>
+</form>
+{% endblock %}

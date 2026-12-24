@@ -249,7 +249,7 @@ async fn health(State(pool): State<PgPool>) -> (StatusCode, Json<Value>) {
 }
 
 /// The optional settings in force, by section. Secrets are never stored, so never listed.
-async fn settings(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
+pub(crate) async fn settings(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
     me.require_admin()?;
     let rows: Vec<(String, String)> = sqlx::query_as("SELECT key, value FROM server_setting")
         .fetch_all(&pool)

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Orgs | Zenith{% endblock %}
+{% block content %}
+<p><a class="link" href="{{ shell.base.url("/admin") }}">Back to admin</a></p>
+<h1>Orgs</h1>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+<ul class="boards">
+  {% for o in orgs %}
+  <li><div><a class="board" href="{{ shell.base.url("/admin/server/orgs/") }}{{ o.id }}">{{ o.name }}</a></div></li>
+  {% endfor %}
+</ul>
+<h2>New org</h2>
+<form class="stack" method="post">
+  <label for="name">Name</label>
+  <input class="input" id="name" name="name" maxlength="190" required>
+  <div class="actions"><button class="btn" type="submit">Create org</button></div>
+</form>
+{% endblock %}

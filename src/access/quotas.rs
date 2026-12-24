@@ -68,18 +68,26 @@ async fn mine(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Er
     list(&pool, "user", me.account_id, &USER_TARGETS).await
 }
 
-async fn of_org(me: Session, State(pool): State<PgPool>, Path(org_id): Path<i64>) -> Result<Json<Value>, Error> {
+pub(crate) async fn of_org(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(org_id): Path<i64>,
+) -> Result<Json<Value>, Error> {
     me.require_admin()?;
     list(&pool, "org", org_id, &ORG_TARGETS).await
 }
 
-async fn of_user(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
+pub(crate) async fn of_user(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(id): Path<i64>,
+) -> Result<Json<Value>, Error> {
     me.require_admin()?;
     list(&pool, "user", id, &USER_TARGETS).await
 }
 
 #[derive(Deserialize)]
-struct Limit {
+pub(crate) struct Limit {
     limit: i64,
 }
 
@@ -112,7 +120,7 @@ async fn set(pool: &PgPool, kind: &str, subject: i64, target: &str, limit: i64) 
     Ok(Json(json!({ "message": "Quota updated" })))
 }
 
-async fn set_org(
+pub(crate) async fn set_org(
     me: Session,
     State(pool): State<PgPool>,
     Path((org_id, target)): Path<(i64, String)>,
@@ -122,7 +130,7 @@ async fn set_org(
     set(&pool, "org", org_id, &target, body.limit).await
 }
 
-async fn set_user(
+pub(crate) async fn set_user(
     me: Session,
     State(pool): State<PgPool>,
     Path((id, target)): Path<(i64, String)>,

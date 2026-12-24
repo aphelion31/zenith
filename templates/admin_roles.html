@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Custom roles | Zenith{% endblock %}
+{% block content %}
+<p><a class="link" href="{{ shell.base.url("/admin") }}">Back to admin</a></p>
+<h1>Custom roles</h1>
+<p>A custom role adds permissions on top of Viewer, Editor or Admin.</p>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+{% if roles.is_empty() %}
+<div class="nodata"><p>No custom roles. Most orgs need none.</p></div>
+{% else %}
+<ul class="boards">
+  {% for r in roles %}
+  <li><div>
+    <a class="board" href="{{ shell.base.url("/admin/roles/") }}{{ r.uid }}">{% if r.display_name.is_empty() %}{{ r.name }}{% else %}{{ r.display_name }}{% endif %}</a>
+    <p class="muted"><span>{{ r.description }}</span>{% if r.global %}<span>Every org</span>{% endif %}</p>
+  </div></li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% if can_edit %}
+<h2>New role</h2>
+<form class="stack" method="post">
+  <label for="name">Name</label>
+  <input class="input" id="name" name="name" maxlength="190" required>
+  <label for="displayName">Shown as</label>
+  <input class="input" id="displayName" name="displayName" maxlength="190">
+  <label for="description">Description</label>
+  <input class="input" id="description" name="description">
+  <label for="permissions">Permissions, one per line: action, then an optional scope</label>
+  <textarea class="textarea mono" id="permissions" name="permissions" rows="4" placeholder="teams:read" spellcheck="false"></textarea>
+  <div class="actions"><button class="btn" type="submit">Create role</button></div>
+</form>
+{% endif %}
+{% endblock %}

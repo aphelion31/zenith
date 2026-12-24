@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} | Zenith{% endblock %}
+{% block content %}
+<p><a class="link" href="{{ shell.base.url("/admin") }}">Back to admin</a></p>
+<h1>{{ title }}</h1>
+<p>{{ about }}</p>
+{% if values.is_empty() %}
+<div class="nodata"><p>Nothing optional is set, the defaults apply.</p></div>
+{% else %}
+<dl class="values">
+  {% for (name, value) in values %}<div><dt>{{ name }}</dt><dd>{{ value }}</dd></div>{% endfor %}
+</dl>
+{% endif %}
+{% endblock %}

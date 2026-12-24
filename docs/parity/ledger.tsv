@@ -1485,25 +1485,25 @@ route	${path}/*	todo
 route	/	todo
 route	/${ROUTE_BASE_ID}/*	todo
 route	/*	todo
-route	/a/:pluginId/*	todo
+route	/a/:pluginId/*	n/a	Zenith is one binary without plugins
 route	/adaptive-telemetry	todo
 route	/admin	done	/admin lists the org pages
-route	/admin/access	todo
-route	/admin/authentication	todo
-route	/admin/authentication/:provider	todo
+route	/admin/access	done	/admin/roles: custom roles and who holds them
+route	/admin/authentication	n/a	People sign in only through Orbit, there is no sign-in provider to set up
+route	/admin/authentication/:provider	n/a	People sign in only through Orbit, there is no sign-in provider to set up
 route	/admin/authentication/ldap	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
-route	/admin/extensions	todo
-route	/admin/general	todo
-route	/admin/migrate-to-cloud	todo
-route	/admin/orgs	todo
-route	/admin/orgs/edit/:id	todo
-route	/admin/plugins	todo
-route	/admin/settings	todo
-route	/admin/stats	todo
+route	/admin/extensions	n/a	Zenith is one binary without plugins
+route	/admin/general	done	/admin lists the server pages
+route	/admin/migrate-to-cloud	n/a	Zenith has no hosted service to move to
+route	/admin/orgs	done	/admin/server/orgs
+route	/admin/orgs/edit/:id	done	/admin/server/orgs/{id}: name, members, limits, delete
+route	/admin/plugins	n/a	Zenith is one binary without plugins
+route	/admin/settings	done	/admin/server/settings, read only
+route	/admin/stats	done	/admin/server/stats
 route	/admin/upgrading	todo
-route	/admin/users	todo
-route	/admin/users/create	todo
-route	/admin/users/edit/:id/:page?	todo
+route	/admin/users	done	/admin/server/accounts
+route	/admin/users/create	done	Form on /admin/server/accounts
+route	/admin/users/edit/:id/:page?	done	/admin/server/accounts/{id}: orgs, limits, disable, delete
 route	/alerting	done
 route	/alerting/:dataSourceUid/namespaces/:namespaceId/groups/:groupName/edit	n/a	Zenith keeps all rules itself: no data source manages rules
 route	/alerting/:dataSourceUid/namespaces/:namespaceId/groups/:groupName/view	n/a	Zenith keeps all rules itself: no data source manages rules
@@ -1578,15 +1578,15 @@ route	/femt	todo
 route	/frontend	todo
 route	/goto/*	todo
 route	/infrastructure	todo
-route	/invite/:code	todo
+route	/invite/:code	n/a	People sign in only through Orbit, Zenith sends no invitations
 route	/library-panels	todo
-route	/login	todo
+route	/login	n/a	People sign in only through Orbit
 route	/monitoring	todo
 route	/notifications	todo
 route	/observability	todo
 route	/org	done	/admin/org: name, address and preferences
 route	/org/dashboards	todo
-route	/org/new	todo
+route	/org/new	done	Form on /admin/server/orgs
 route	/org/serviceaccounts	done	/admin/service-accounts
 route	/org/serviceaccounts/:id	done	/admin/service-accounts/{id} with tokens
 route	/org/serviceaccounts/create	done	Form on /admin/service-accounts
@@ -1599,23 +1599,23 @@ route	/playlists	todo
 route	/playlists/edit/:uid	todo
 route	/playlists/new	todo
 route	/playlists/play/:uid	todo
-route	/plugins	todo
-route	/plugins/:pluginId/	todo
-route	/plugins/browse	todo
+route	/plugins	n/a	Zenith is one binary without plugins
+route	/plugins/:pluginId/	n/a	Zenith is one binary without plugins
+route	/plugins/browse	n/a	Zenith is one binary without plugins
 route	/profile	todo
 route	/profile/notifications	todo
 route	/profile/password	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 route	/profile/select-org	todo
 route	/sandbox/benchmarks	todo
 route	/sandbox/test	todo
-route	/signup	todo
+route	/signup	n/a	People sign in only through Orbit, which creates the account on first visit
 route	/support-bundles	todo
 route	/support-bundles/create	todo
 route	/testing-and-synthetics	todo
 route	/theme-playground	todo
 route	/user/password/reset	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 route	/user/password/send-reset-email	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
-route	/verify	todo
+route	/verify	n/a	People sign in only through Orbit, Zenith sends no email verification
 table	alert	n/a	Tables of the retired legacy alerting, alert_rule and its companions hold the same in Zenith
 table	alert_configuration	todo
 table	alert_configuration_history	todo
