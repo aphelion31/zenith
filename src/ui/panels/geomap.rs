@@ -81,8 +81,10 @@ fn tiles(base: &str, zoom: f64, left: f64, top: f64, width: f64) -> Vec<Tile> {
     let count = 1u32 << z;
     let size = 360.0 / f64::from(count);
     let at = |v: f64| ((v + 180.0) / size).floor().clamp(0.0, f64::from(count - 1)) as u32;
-    let rows = at(top)..=at(top + width / 2.0);
-    let columns = at(left)..=at(left + width);
+    // A view that ends on the edge of a tile does not show the next one.
+    let last = |v: f64| (((v + 180.0) / size).ceil() - 1.0).clamp(0.0, f64::from(count - 1)) as u32;
+    let rows = at(top)..=last(top + width / 2.0);
+    let columns = at(left)..=last(left + width);
     rows.flat_map(|row| columns.clone().map(move |column| (row, column)))
         .take(MAX_TILES)
         .map(|(row, column)| Tile {

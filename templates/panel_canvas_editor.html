@@ -1,0 +1,36 @@
+<fieldset class="stack" data-canvas-editor>
+  <legend>Canvas elements</legend>
+  <input type="hidden" name="o-kind" value="canvas">
+  <p class="muted zone">With a pointer, drag an element to move it or its corner to resize it. With a keyboard, use the number boxes. Changes apply when the panel is saved or previewed. Elements inside frames move with their frame.</p>
+  <div class="scroll tall">
+    <svg class="canvas-edit" viewBox="0 0 {{ width }} {{ height }}" width="{{ width }}" aria-hidden="true">
+      {% for e in elements %}{% if !e.new %}<g data-el="{{ loop.index0 }}"><rect class="body" x="{{ e.left }}" y="{{ e.top }}" width="{{ e.width }}" height="{{ e.height }}" /><text x="{{ e.left + 4.0 }}" y="{{ e.top + 14.0 }}">{{ e.name }}</text><rect class="grip" x="{{ e.left + e.width - 10.0 }}" y="{{ e.top + e.height - 10.0 }}" width="10" height="10" /></g>{% endif %}{% endfor %}
+    </svg>
+  </div>
+  {% for e in elements %}{% let i = loop.index0 %}
+  <details data-row="{{ loop.index0 }}">
+    <summary>{% if e.new %}Add an element{% else %}{{ loop.index }}. {{ e.name }}{% endif %}</summary>
+    <div class="stack">
+      <label for="o.el.{{ i }}.type">Kind</label>
+      <select class="select" id="o.el.{{ i }}.type" name="o.el.{{ i }}.type">
+        {% if e.new %}<option value="">Nothing</option>{% endif %}
+        {% for kind in e.kinds %}<option value="{{ kind }}"{% if *kind == e.kind %} selected{% endif %}>{{ kind }}</option>{% endfor %}
+      </select>
+      <label for="o.el.{{ i }}.name">Name</label><input class="input" id="o.el.{{ i }}.name" name="o.el.{{ i }}.name" value="{{ e.name }}" maxlength="100">
+      <label for="o.el.{{ i }}.text">Fixed text</label><input class="input" id="o.el.{{ i }}.text" name="o.el.{{ i }}.text" value="{{ e.text }}" maxlength="500">
+      <label for="o.el.{{ i }}.field">Or the column or series to show</label><input class="input" id="o.el.{{ i }}.field" name="o.el.{{ i }}.field" value="{{ e.field }}" maxlength="200">
+      <label for="o.el.{{ i }}.path">Picture address, for images and icons</label><input class="input" id="o.el.{{ i }}.path" name="o.el.{{ i }}.path" value="{{ e.path }}" maxlength="5000">
+      <label for="o.el.{{ i }}.left">Left</label><input class="input" type="number" step="any" min="0" max="4000" data-k="x" id="o.el.{{ i }}.left" name="o.el.{{ i }}.left" value="{{ e.left }}">
+      <label for="o.el.{{ i }}.top">Top</label><input class="input" type="number" step="any" min="0" max="4000" data-k="y" id="o.el.{{ i }}.top" name="o.el.{{ i }}.top" value="{{ e.top }}">
+      <label for="o.el.{{ i }}.width">Width</label><input class="input" type="number" step="any" min="0" max="4000" data-k="width" id="o.el.{{ i }}.width" name="o.el.{{ i }}.width" value="{{ e.width }}">
+      <label for="o.el.{{ i }}.height">Height</label><input class="input" type="number" step="any" min="0" max="4000" data-k="height" id="o.el.{{ i }}.height" name="o.el.{{ i }}.height" value="{{ e.height }}">
+      <label for="o.el.{{ i }}.to">Connects to, names separated by commas</label><input class="input" id="o.el.{{ i }}.to" name="o.el.{{ i }}.to" value="{{ e.to }}" maxlength="500">
+      {% if !e.new %}
+      <label for="o.el.{{ i }}.order">Order, higher is drawn over lower</label><input class="input" type="number" id="o.el.{{ i }}.order" name="o.el.{{ i }}.order" value="{{ loop.index }}">
+      <label class="check"><input type="checkbox" name="o.el.{{ i }}.copy"> Add a copy</label>
+      <label class="check"><input type="checkbox" name="o.el.{{ i }}.remove"> Remove</label>
+      {% endif %}
+    </div>
+  </details>
+  {% endfor %}
+</fieldset>

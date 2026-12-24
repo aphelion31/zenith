@@ -294,11 +294,6 @@ fn specs(kind: &str) -> &'static [Spec] {
                 Input::Flag(false),
             ),
         ],
-        "canvas" => &[(
-            "root.elements",
-            "Elements as a JSON list, each with type, name, config.text and placement",
-            Input::Json,
-        )],
         "geomap" => &[
             (
                 "layers",
@@ -987,6 +982,9 @@ fn shown(value: &Value) -> String {
 /// The boxes for the panel's kind, empty for kinds handled elsewhere.
 pub fn form(panel: &Value) -> askama::Result<String> {
     let kind = panel["type"].as_str().unwrap_or_default();
+    if kind == "canvas" {
+        return super::canvas::editor(panel);
+    }
     let mut fields = Vec::new();
     for (path, label, input) in boxes(kind) {
         let stored = get(panel, path);
@@ -1038,6 +1036,9 @@ pub fn apply(panel: &mut Value, form: &HashMap<String, String>) {
     let kind = panel["type"].as_str().unwrap_or_default().to_owned();
     if form.get("o-kind") != Some(&kind) {
         return;
+    }
+    if kind == "canvas" {
+        return super::canvas::edit(panel, form);
     }
     for (path, _, input) in boxes(&kind) {
         if let Input::Rows(cells) = input {
@@ -1150,8 +1151,8 @@ mod tests {
 
     #[test]
     fn every_kind_the_editor_offers_has_boxes() {
-        // These two read no options: they draw what the trace or the profile says.
-        let none = ["traces", "flamegraph"];
+        // Traces and profiles read no options, the canvas has an editor of its own.
+        let none = ["traces", "flamegraph", "canvas"];
         for (kind, _) in crate::ui::dashboards::TYPES {
             assert_eq!(boxes(kind).next().is_none(), none.contains(&kind), "{kind}");
             let mut paths: Vec<&str> = boxes(kind).map(|b| b.0).collect();
