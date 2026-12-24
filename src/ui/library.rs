@@ -494,9 +494,19 @@ async fn snapshot_page(
     refused: Option<Error>,
 ) -> Response {
     let can_edit = me.require_editor().is_ok();
-    let found = sharing::one(me, State(pool), Path(key)).await;
+    let org_id = me.org_id;
+    let found = sharing::one(me, State(pool.clone()), Path(key.clone())).await;
     let Json(found) = loaded!(base, found);
     let (status, error) = refusal(refused);
+    match crate::ui::dashboards::snapshot::frozen(&pool, org_id, &key).await {
+        Ok(Some(panels)) => {
+            let heading = (text(&found["dashboard"]["title"]), text(&found["meta"]["created"]));
+            let allowed = (can_edit, error);
+            return crate::ui::dashboards::snapshot::stored(&base, shell, status, panels, heading, allowed);
+        }
+        Ok(None) => {}
+        Err(error) => return problem(base, error.status()),
+    }
     let shown = SnapshotPage {
         shell,
         title: text(&found["dashboard"]["title"]),

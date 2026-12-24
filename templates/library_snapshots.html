@@ -3,7 +3,7 @@
 {% block content %}
 <h1>Snapshots</h1>
 {% if snapshots.is_empty() %}
-<div class="nodata"><p>No snapshots yet. A snapshot is a copy of a dashboard as it was, made through the snapshot API.</p></div>
+<div class="nodata"><p>No snapshots yet. A snapshot is a copy of a dashboard as it was, made from the Share menu of a dashboard.</p></div>
 {% else %}
 <ul class="boards">
   {% for s in snapshots %}

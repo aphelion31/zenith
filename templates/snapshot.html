@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} | Zenith{% endblock %}
+{% block content %}
+<p><a class="link" href="{{ shell.base.url("/dashboard/snapshots") }}">Back to snapshots</a></p>
+<h1>{{ title }}</h1>
+<p class="muted">Taken {{ created }}. This is the stored copy, it does not change with the dashboard.</p>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+{% include "grid.html" %}
+{% if can_delete %}
+<details class="custom">
+  <summary>Delete this snapshot</summary>
+  <form class="stack" method="post">
+    <label class="check"><input type="checkbox" name="confirm" required> Delete it</label>
+    <div class="actions"><button class="btn" data-variant="destructive" type="submit">Delete snapshot</button></div>
+  </form>
+</details>
+{% endif %}
+{% endblock %}
