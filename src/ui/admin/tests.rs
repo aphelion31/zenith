@@ -189,7 +189,7 @@ async fn an_account_and_an_org_are_managed(pool: PgPool) {
 
     let (status, org, _) = send(&pool, "superadmin", "/admin/server/orgs", Some("name=Payments")).await;
     assert_eq!(status, 303);
-    let form = "action=quota&target=data_source&limit=3";
+    let form = "action=quota&target=team&limit=3";
     assert_eq!(send(&pool, "superadmin", &org, Some(form)).await.0, 303);
     let form = "action=add&email=new%40example.com&role=Editor";
     assert_eq!(send(&pool, "superadmin", &org, Some(form)).await.0, 303);
