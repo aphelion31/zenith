@@ -315,6 +315,8 @@ fn specs(kind: &str) -> &'static [Spec] {
                     ("config.src", "GeoJSON address, or the column of the photos", Cell::Text),
                 ]),
             ),
+            ("controls.showZoom", "Zoom buttons", Input::Flag(true)),
+            ("controls.showScale", "Say how wide the view is", Input::Flag(false)),
             ("view.lat", "Latitude in the middle", Input::Decimal),
             ("view.lon", "Longitude in the middle", Input::Decimal),
             ("view.zoom", "Zoom, 1 shows the world", Input::Decimal),
@@ -920,6 +922,17 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("code.language", "Language of code", Input::Text),
             ("code.showLineNumbers", "Number the lines of code", Input::Flag(false)),
         ],
+        "traces" => &[
+            ("spanFilters.serviceName", "Service of the spans wanted", Input::Text),
+            ("spanFilters.spanName", "Name of the spans wanted", Input::Text),
+            ("spanFilters.query", "Spans holding these words", Input::Text),
+            ("spanFilters.matchesOnly", "Show only those", Input::Flag(false)),
+            (
+                "spanFilters.criticalPathOnly",
+                "Show only the critical path",
+                Input::Flag(false),
+            ),
+        ],
         _ => &[],
     }
 }
@@ -1265,8 +1278,8 @@ mod tests {
 
     #[test]
     fn every_kind_the_editor_offers_has_boxes() {
-        // Traces and profiles read no options, the canvas has an editor of its own.
-        let none = ["traces", "flamegraph", "canvas"];
+        // Profiles read no options, the canvas has an editor of its own.
+        let none = ["flamegraph", "canvas"];
         for (kind, _) in crate::ui::dashboards::TYPES {
             assert_eq!(boxes(kind).next().is_none(), none.contains(&kind), "{kind}");
             let mut paths: Vec<&str> = boxes(kind).map(|b| b.0).collect();

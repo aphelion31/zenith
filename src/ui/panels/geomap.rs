@@ -54,6 +54,10 @@ struct View<'a> {
     /// (style, path) of the route layers.
     routes: Vec<(usize, String)>,
     notes: Vec<String>,
+    /// The script adds its zoom buttons.
+    zoom: bool,
+    /// How many kilometres the saved view is wide at its middle.
+    wide: Option<u32>,
     /// Empty without a tile address, then the outline that ships with Zenith is drawn.
     tiles: Vec<Tile>,
     /// Where the script asks for more tiles as the view moves.
@@ -307,6 +311,9 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
     View {
         tiles: base.map_or_else(Vec::new, |base| tiles(base, zoom, left, top, width)),
         tile_base: base.unwrap_or_default(),
+        zoom: panel.json["options"]["controls"]["showZoom"] != false,
+        wide: (panel.json["options"]["controls"]["showScale"] == true)
+            .then(|| (width * 111.32 * lat.to_radians().cos()).round().max(1.0) as u32),
         night,
         shapes,
         links,
