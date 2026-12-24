@@ -6,6 +6,7 @@ mod error;
 mod orgs;
 mod session;
 mod sso;
+mod ui;
 
 use anyhow::Context as _;
 use axum::{Json, Router, extract::FromRef, routing::get};
@@ -25,6 +26,7 @@ fn app(state: AppState) -> Router {
         .merge(access::router())
         .merge(orgs::router())
         .merge(dashboards::router())
+        .merge(ui::router())
         .with_state(state)
 }
 

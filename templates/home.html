@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Broken now | Zenith{% endblock %}
+{% block content %}
+<h1>Broken now</h1>
+<div class="unknown">
+  {% if let Some(user) = shell.user %}<h2>Nothing in {{ user.org_name }} is being watched yet</h2>{% endif %}
+  <p>When alert rules run, each failure is listed here with when it started and where to look.</p>
+  <p>Until then, an empty list does not mean all is well.</p>
+</div>
+{% endblock %}

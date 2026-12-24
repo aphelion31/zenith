@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} | Zenith{% endblock %}
+{% block content %}
+<h1>{{ title }}</h1>
+<p>{{ detail }}</p>
+<p><a class="btn" href="{{ shell.base.url("/") }}">Go to Now</a></p>
+{% endblock %}

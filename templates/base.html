@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"selfRequestsOnly":true,"historyCacheSize":0}'>
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex, nofollow">
+  <script src="{{ shell.base.asset("theme.js") }}"></script>
+  <title>{% block title %}Zenith{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ shell.base.asset("zenith-mark.svg") }}">
+  <link rel="stylesheet" href="{{ shell.base.asset("basecoat.min.css") }}">
+  <link rel="stylesheet" href="{{ shell.base.asset("app.css") }}">
+  <script defer src="{{ shell.base.asset("htmx.min.js") }}"></script>
+  <script defer src="{{ shell.base.asset("app.js") }}"></script>
+  {% if shell.base.in_orbit() %}
+  <script defer src="/api/v1/orbit/session-bar.js"></script>
+  {% endif %}
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="top">
+  <a class="brand" href="{{ shell.base.url("/") }}">
+    <img src="{{ shell.base.asset("zenith-mark.svg") }}" alt="" width="28" height="28">
+    <span>Zenith</span>
+  </a>
+  {% if let Some(user) = shell.user %}
+  <nav aria-label="Main">
+    <a href="{{ shell.base.url("/") }}" {% if shell.section == "now" %}aria-current="page"{% endif %}>Now</a>
+  </nav>
+  <details class="orgs">
+    <summary class="btn" data-variant="outline"><span class="sr-only">Switch org, current: </span><span class="name">{{ user.org_name }}</span></summary>
+    <ul>
+      {% for org in user.orgs %}
+      <li><button type="button" hx-post="{{ shell.base.url("/api/user/using/") }}{{ org.org_id }}" hx-swap="none"{% if org.org_id == user.org_id %} aria-current="true"{% endif %}><span class="name">{{ org.name }}</span><span class="muted">{{ org.role }}</span></button></li>
+      {% endfor %}
+    </ul>
+  </details>
+  {% endif %}
+  <button type="button" class="btn theme" data-variant="ghost" data-theme-toggle aria-pressed="false">Dark theme</button>
+</header>
+<p id="flash" class="flash" role="alert"></p>
+<main id="content" tabindex="-1">
+  {% block content %}{% endblock %}
+</main>
+{% if let Some(user) = shell.user %}
+<footer class="muted">Signed in as {{ user.email }}</footer>
+{% endif %}
+</body>
+</html>
