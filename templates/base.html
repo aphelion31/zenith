@@ -45,13 +45,18 @@
   {% endif %}
   <button type="button" class="btn theme" data-variant="ghost" data-theme-toggle aria-pressed="false">Dark theme</button>
 </header>
+{% if let Some(user) = shell.user %}{% if !user.pins.is_empty() %}
+<nav class="pins" aria-label="Bookmarks">
+  {% for (url, name) in user.pins %}<a class="link" href="{{ shell.base.url(url) }}">{{ name }}</a>{% endfor %}
+</nav>
+{% endif %}{% endif %}
 {% endblock %}
 <p id="flash" class="flash" role="alert"></p>
 <main id="content" tabindex="-1">
   {% block content %}{% endblock %}
 </main>
 {% if let Some(user) = shell.user %}
-<footer class="muted">Signed in as <a class="link" href="{{ shell.base.url("/profile") }}">{{ user.email }}</a></footer>
+<footer class="muted">Signed in as <a class="link" href="{{ shell.base.url("/profile") }}">{{ user.email }}</a>. <a class="link" href="{{ shell.base.url("/bookmarks") }}">Choose bookmarks</a></footer>
 {% endif %}
 </body>
 </html>

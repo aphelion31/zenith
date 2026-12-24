@@ -93,7 +93,9 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/dashboards", get(list))
         .route("/dashboards/f/{folder}", get(folder))
+        .route("/dashboards/f/{folder}/{slug}", get(folder_slug))
         .route("/dashboard/new", get(new_form).post(create))
+        .route("/dashboard/new-with-ds/{source}", get(new_form).post(create))
         .route("/d/{uid}", get(view))
         .route("/d/{uid}/{slug}", get(view_slug))
         .route("/d-solo/{uid}", get(solo))
@@ -166,6 +168,16 @@ async fn folder(
     Path(folder): Path<String>,
 ) -> Response {
     listing(base, pool, me, params, Some(folder)).await
+}
+
+async fn folder_slug(
+    base: Extension<Base>,
+    pool: State<PgPool>,
+    me: Result<Session, Error>,
+    params: Query<HashMap<String, String>>,
+    Path((uid, _)): Path<(String, String)>,
+) -> Response {
+    folder(base, pool, me, params, Path(uid)).await
 }
 
 async fn listing(
@@ -261,6 +273,7 @@ async fn create(
     Extension(base): Extension<Base>,
     State(pool): State<PgPool>,
     me: Result<Session, Error>,
+    source: Option<Path<String>>,
     Form(form): Form<HashMap<String, String>>,
 ) -> Response {
     let (shell, me) = match open(&base, &pool, me, "dashboards").await {
@@ -276,7 +289,13 @@ async fn create(
         overwrite: false,
     };
     match store::save(me, State(pool), Json(save)).await {
-        Ok(Json(saved)) => Redirect::to(&base.url(&format!("/d/{}", text(&saved["uid"])))).into_response(),
+        Ok(Json(saved)) => {
+            let mut to = format!("/d/{}", text(&saved["uid"]));
+            if let Some(Path(source)) = source {
+                to = format!("{to}/panel/new?source={}", encode(&source));
+            }
+            Redirect::to(&base.url(&to)).into_response()
+        }
         Err(error) => page(
             error.status(),
             &New {
@@ -1539,14 +1558,19 @@ async fn edit_form(
     State(pool): State<PgPool>,
     me: Result<Session, Error>,
     Path((uid, segment)): Path<(String, String)>,
+    Query(params): Query<HashMap<String, String>>,
 ) -> Response {
     let (shell, _, mut found, sources) = match editing(&base, &pool, me, uid).await {
         Ok(ready) => ready,
         Err(status) => return problem(base, status),
     };
-    let Some(panel) = panel_of(&mut found["dashboard"], &segment) else {
+    let Some(mut panel) = panel_of(&mut found["dashboard"], &segment) else {
         return problem(base, StatusCode::NOT_FOUND);
     };
+    // A new panel starts on the source its address names.
+    if let Some(source) = params.get("source").filter(|_| segment == "new") {
+        panel["datasource"] = json!({ "uid": source });
+    }
     let version = found["meta"]["version"].as_i64().unwrap_or(0);
     let form = editor(
         &base,

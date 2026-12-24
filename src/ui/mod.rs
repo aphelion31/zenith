@@ -5,6 +5,7 @@
 
 mod admin;
 mod alerting;
+mod bookmarks;
 pub mod chart;
 mod dashboards;
 mod events;
@@ -39,7 +40,7 @@ use std::{
 
 use askama::Template;
 use axum::{
-    Extension, Router,
+    Extension, Json, Router,
     extract::{Path, Request, State},
     http::{HeaderValue, StatusCode, Uri, header},
     middleware::{self, Next},
@@ -50,6 +51,7 @@ use sqlx::PgPool;
 
 use crate::{
     AppState,
+    dashboards::preferences,
     error::Error,
     orgs::{self, Membership},
     session::Session,
@@ -146,6 +148,7 @@ fn routes(base: Base) -> Router<AppState> {
         .merge(folders::router())
         .merge(reports::router())
         .merge(shared_variables::router())
+        .merge(bookmarks::router())
         .fallback(not_found)
         .layer(middleware::from_fn_with_state(base.clone(), security))
         .layer(Extension(base))
@@ -165,6 +168,8 @@ struct User {
     /// Whether to offer the administration pages.
     admin: bool,
     orgs: Vec<Membership>,
+    /// Pinned pages as (address, name).
+    pins: Vec<(String, String)>,
 }
 
 #[derive(Template)]
@@ -245,12 +250,14 @@ async fn open(
         .find(|o| o.org_id == me.org_id)
         .map(|o| o.name.clone())
         .unwrap_or_default();
+    let Json(chosen) = preferences::mine(me.clone(), State(pool.clone())).await.map_err(fail)?;
     let user = User {
         email: me.email.clone(),
         org_id: me.org_id,
         org_name,
         admin: me.org_role == "Admin",
         orgs,
+        pins: bookmarks::pins(&chosen),
     };
     let shell = Shell {
         base: base.clone(),

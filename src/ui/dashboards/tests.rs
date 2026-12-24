@@ -778,3 +778,51 @@ async fn the_start_page_is_the_chosen_dashboard(pool: PgPool) {
     assert_eq!((status, to.as_str()), (303, "/d/first/first"));
     assert_eq!(send(&pool, "user", "/", None).await.0, 200);
 }
+
+#[sqlx::test]
+async fn a_new_dashboard_starts_on_the_named_source(pool: PgPool) {
+    source(&pool).await;
+    root(
+        &pool,
+        "POST",
+        "/api/datasources",
+        json!({ "name": "Other", "uid": "other", "type": "testdata" }),
+    )
+    .await;
+    let page = "/dashboard/new-with-ds/other";
+    assert_eq!(send(&pool, "user", page, None).await.0, 403);
+    let (status, to, _) = send(&pool, "superadmin", page, Some("title=From+a+source")).await;
+    assert!(status == 303 && to.ends_with("/panel/new?source=other"), "{to}");
+    let (_, _, html) = send(&pool, "superadmin", &to, None).await;
+    assert!(html.contains("<option value=\"other\" selected"), "{html}");
+}
+
+#[sqlx::test]
+async fn bookmarks_are_linked_on_every_page_and_stay_inside_zenith(pool: PgPool) {
+    let (status, _, html) = send(&pool, "user", "/bookmarks", None).await;
+    assert!(status == 200 && !html.contains("aria-label=\"Bookmarks\""), "{html}");
+    let (status, to, _) = send(&pool, "user", "/bookmarks", Some("page=%2Fexplore&page=%2Fsources")).await;
+    assert_eq!((status, to.as_str()), (303, "/bookmarks"));
+    let (_, _, html) = send(&pool, "user", "/profile", None).await;
+    let pins = html
+        .split("aria-label=\"Bookmarks\"")
+        .nth(1)
+        .unwrap()
+        .split("</nav>")
+        .next()
+        .unwrap();
+    assert_eq!(pins.matches("<a ").count(), 2, "{pins}");
+    let bad =
+        json!({ "navbar": { "bookmarkUrls": ["https://example.com", "//example.com", "javascript:x()", "/d/a"] } });
+    assert_eq!(
+        call(&pool, "PATCH", "/api/user/preferences", Some("user"), Some(bad))
+            .await
+            .0,
+        200
+    );
+    let (_, _, html) = send(&pool, "user", "/profile", None).await;
+    assert!(
+        html.contains("href=\"/d/a\"") && !html.contains("example.com\"") && !html.contains("javascript:"),
+        "{html}"
+    );
+}

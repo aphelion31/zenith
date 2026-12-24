@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Bookmarks | Zenith{% endblock %}
+{% block content %}
+<h1>Bookmarks</h1>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+<p>The pages you tick are linked at the top of every page, for you alone and in this org.</p>
+<form class="stack" method="post">
+  <fieldset class="stack">
+    <legend class="sr-only">Pages</legend>
+    {% for (url, name, pinned) in choices %}
+    <label class="check"><input type="checkbox" name="page" value="{{ url }}"{% if *pinned %} checked{% endif %}> {{ name }}</label>
+    {% endfor %}
+  </fieldset>
+  <div class="actions"><button class="btn" type="submit">Save bookmarks</button></div>
+</form>
+{% endblock %}
