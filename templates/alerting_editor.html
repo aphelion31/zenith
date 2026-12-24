@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}{% if new %}New rule{% else %}Edit rule{% endif %} | Zenith{% endblock %}
+{% block content %}
+<p><a class="link" href="{{ back }}">{% if new %}All alerts{% else %}Back to the rule{% endif %}</a></p>
+<h1>{% if new %}New rule{% else %}Edit rule{% endif %}</h1>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+{% if folders.is_empty() %}
+<div class="nodata"><p>Rules live in folders and there is none you can change. Ask an admin to create one.</p></div>
+{% else %}
+{% if let Some(p) = preview %}
+<section class="preview" aria-label="Preview">
+  <h2>Preview</h2>
+  {% if !p.error.is_empty() %}<p class="failure">{{ p.error }}</p>{% endif %}
+  {% if p.samples.is_empty() %}<p class="muted">The queries returned nothing.</p>
+  {% else %}
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th scope="col">Query</th><th scope="col">Series</th><th scope="col">Value</th><th scope="col">Result</th></tr></thead>
+      <tbody>
+        {% for s in p.samples %}
+        <tr><td>{{ s.query }}</td><td>{{ s.labels }}</td><td>{{ s.value }}</td><td>{% if s.alerts %}<span class="state firing">Would alert</span>{% endif %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+<form class="stack" method="post" action="{{ action }}">
+  <label for="title">Title</label>
+  <input class="input" id="title" name="title" value="{{ draft.title }}" maxlength="190" required>
+
+  <h2>Queries and condition</h2>
+  <p class="muted">Each box is a query or an expression on an earlier box. Set a box to Not used to remove it.</p>
+  {% for c in boxes %}
+  <fieldset class="query stack">
+    <legend>{{ c.step.name }}</legend>
+    <input type="hidden" name="name{{ loop.index0 }}" value="{{ c.step.name }}">
+    <label for="source{{ loop.index0 }}">Source</label>
+    <select class="select" id="source{{ loop.index0 }}" name="source{{ loop.index0 }}">
+      {% for (value, label) in c.sources %}<option value="{{ value }}"{% if *value == c.step.source %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <label for="text{{ loop.index0 }}">Query, formula or input box</label>
+    <textarea class="textarea mono" id="text{{ loop.index0 }}" name="text{{ loop.index0 }}" rows="2" spellcheck="false">{{ c.step.text }}</textarea>
+    <label for="window{{ loop.index0 }}">Look back, or resample step, such as 10m</label>
+    <input class="input" id="window{{ loop.index0 }}" name="window{{ loop.index0 }}" value="{{ c.step.window }}">
+    <details{% if c.step.source == "__expr__" %} open{% endif %}>
+      <summary>Expression settings</summary>
+      <div class="stack">
+        <label for="kind{{ loop.index0 }}">Operation</label>
+        <select class="select" id="kind{{ loop.index0 }}" name="kind{{ loop.index0 }}">
+          {% for (value, label) in c.kinds %}<option value="{{ value }}"{% if *value == c.step.kind %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+        <label for="reducer{{ loop.index0 }}">Reduce with</label>
+        <select class="select" id="reducer{{ loop.index0 }}" name="reducer{{ loop.index0 }}">
+          {% for (value, label) in c.reducers %}<option value="{{ value }}"{% if *value == c.step.reducer %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+        <label for="test{{ loop.index0 }}">Threshold is met when the value is</label>
+        <select class="select" id="test{{ loop.index0 }}" name="test{{ loop.index0 }}">
+          {% for (value, label) in c.tests %}<option value="{{ value }}"{% if *value == c.step.test %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+        <label for="value{{ loop.index0 }}">Threshold</label>
+        <input class="input" id="value{{ loop.index0 }}" name="value{{ loop.index0 }}" value="{{ c.step.value }}" inputmode="decimal">
+        <label for="value2{{ loop.index0 }}">Second threshold, for ranges</label>
+        <input class="input" id="value2{{ loop.index0 }}" name="value2{{ loop.index0 }}" value="{{ c.step.value2 }}" inputmode="decimal">
+      </div>
+    </details>
+  </fieldset>
+  {% endfor %}
+  <label for="condition">Condition: the box whose result raises the alert when it is not zero</label>
+  <input class="input" id="condition" name="condition" value="{{ draft.condition }}" maxlength="10" required>
+  <div class="actions"><button class="btn" data-variant="outline" type="submit" name="action" value="preview" formnovalidate>Preview</button></div>
+
+  <h2>Evaluation</h2>
+  <label for="folder">Folder</label>
+  <select class="select" id="folder" name="folder">
+    {% for (value, label) in folders %}<option value="{{ value }}"{% if *value == draft.folder %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <label for="group">Group. Rules of one group are checked together</label>
+  <input class="input" id="group" name="group" value="{{ draft.group }}" list="groups" required>
+  <datalist id="groups">{% for g in groups %}<option value="{{ g }}">{% endfor %}</datalist>
+  <label for="every">Check the group every</label>
+  <select class="select" id="every" name="every">
+    <option value="">As the group does now, 1 minute for a new group</option>
+    {% for (value, label) in intervals %}<option value="{{ value }}"{% if *value == draft.every %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <label for="pending">Wait this long before firing, such as 5m</label>
+  <input class="input" id="pending" name="pending" value="{{ draft.pending }}">
+  <label for="keep_firing">Keep firing this long after it recovers</label>
+  <input class="input" id="keep_firing" name="keep_firing" value="{{ draft.keep_firing }}">
+  <label for="no_data">When there is no data</label>
+  <select class="select" id="no_data" name="no_data">
+    {% for (value, label) in no_data %}<option value="{{ value }}"{% if *value == draft.no_data %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <label for="failed">When the query fails</label>
+  <select class="select" id="failed" name="failed">
+    {% for (value, label) in failed %}<option value="{{ value }}"{% if *value == draft.failed %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+
+  <h2>Notification</h2>
+  <label for="receiver">Contact point</label>
+  <select class="select" id="receiver" name="receiver">
+    {% for (value, label) in receivers %}<option value="{{ value }}"{% if *value == draft.receiver %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <label for="labels">Labels, one name=value per line</label>
+  <textarea class="textarea mono" id="labels" name="labels" rows="3" spellcheck="false">{{ draft.labels }}</textarea>
+  <label for="summary">Summary</label>
+  <input class="input" id="summary" name="summary" value="{{ draft.summary }}">
+  <label for="description">Description</label>
+  <textarea class="textarea" id="description" name="description" rows="3">{{ draft.description }}</textarea>
+  <label for="runbook_url">Runbook address</label>
+  <input class="input" id="runbook_url" name="runbook_url" value="{{ draft.runbook_url }}">
+  <label for="annotations">Other annotations, one name=value per line</label>
+  <textarea class="textarea mono" id="annotations" name="annotations" rows="2" spellcheck="false">{{ draft.annotations }}</textarea>
+
+  <div class="actions"><button class="btn" type="submit" name="action" value="save">Save rule</button></div>
+</form>
+{% endif %}
+{% endblock %}

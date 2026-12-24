@@ -32,14 +32,14 @@ pub fn router() -> Router<AppState> {
 }
 
 #[derive(Debug, Deserialize, Serialize)]
-struct Group {
+pub struct Group {
     #[serde(default)]
-    title: String,
+    pub title: String,
     #[serde(default, rename = "folderUid")]
-    folder_uid: String,
+    pub folder_uid: String,
     /// Seconds between two evaluations.
-    interval: i32,
-    rules: Vec<Rule>,
+    pub interval: i32,
+    pub rules: Vec<Rule>,
 }
 
 async fn load(conn: &mut PgConnection, org_id: i64, folder_uid: String, title: String) -> Result<Json<Group>, Error> {
@@ -68,7 +68,7 @@ async fn load(conn: &mut PgConnection, org_id: i64, folder_uid: String, title: S
     }))
 }
 
-async fn read(
+pub async fn read(
     me: Session,
     State(pool): State<PgPool>,
     Path((folder, group)): Path<(String, String)>,
@@ -85,7 +85,7 @@ pub async fn provision(me: Session, pool: PgPool, folder: String, title: String,
 }
 
 /// Makes the group exactly what is sent: rules left out are deleted, the rest keep their uid and state.
-async fn save(
+pub async fn save(
     me: Session,
     State(pool): State<PgPool>,
     Path((folder, title)): Path<(String, String)>,

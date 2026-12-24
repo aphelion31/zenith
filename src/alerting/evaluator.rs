@@ -143,11 +143,11 @@ async fn record(pool: &PgPool, due: &Due, target: &Record, series: Series, now: 
 }
 
 /// The value of the condition per label set, or why the rule could not be evaluated.
-type Seen = Result<Series, String>;
-type Series = BTreeMap<Labels, Option<f64>>;
+pub type Seen = Result<Series, String>;
+pub type Series = BTreeMap<Labels, Option<f64>>;
 
 /// The condition, and what every query that worked returned.
-async fn observe(pool: &PgPool, org_id: i64, rule: &Rule, now: DateTime<Utc>) -> (Seen, BTreeMap<String, Series>) {
+pub async fn observe(pool: &PgPool, org_id: i64, rule: &Rule, now: DateTime<Utc>) -> (Seen, BTreeMap<String, Series>) {
     let to = now.timestamp_millis();
     let longest = rule.data.iter().map(|query| query.relative_time_range.from).max();
     let range = Range {

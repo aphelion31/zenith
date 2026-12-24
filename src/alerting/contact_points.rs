@@ -98,11 +98,11 @@ async fn rows(pool: &PgPool, org_id: i64) -> Result<Vec<Row>, Error> {
 }
 
 #[derive(Deserialize)]
-struct Filter {
-    name: Option<String>,
+pub struct Filter {
+    pub name: Option<String>,
 }
 
-async fn list(me: Session, State(pool): State<PgPool>, Query(filter): Query<Filter>) -> Result<Json<Value>, Error> {
+pub async fn list(me: Session, State(pool): State<PgPool>, Query(filter): Query<Filter>) -> Result<Json<Value>, Error> {
     let key = Key::from_env();
     let mut found = Vec::new();
     for row in rows(&pool, me.org_id).await? {

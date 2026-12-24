@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Alerts | Zenith{% endblock %}
+{% block content %}
+<div class="heading">
+  <h1>Alerts</h1>
+  {% if can_add %}<a class="btn" href="{{ shell.base.url("/alerting/new") }}">New rule</a>{% endif %}
+</div>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+<form class="filter" method="get" action="{{ shell.base.url("/alerting") }}" role="search" hx-get="{{ shell.base.url("/alerting") }}" hx-target="#results" hx-select="#results" hx-swap="outerHTML" hx-push-url="true">
+  <label for="q">Title or label</label>
+  <input class="input" id="q" name="q" type="search" value="{{ query }}">
+  <label for="state" class="sr-only">State</label>
+  <select class="select" id="state" name="state">
+    {% for (value, label) in states %}<option value="{{ value }}"{% if *value == state %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <label for="folder" class="sr-only">Folder</label>
+  <select class="select" id="folder" name="folder">
+    <option value="">Any folder</option>
+    {% for (value, label) in folders %}<option value="{{ value }}"{% if *value == folder %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <button class="btn" data-variant="outline" type="submit">Filter</button>
+</form>
+<div class="split" id="results">
+  <section aria-labelledby="rules-heading">
+    <h2 id="rules-heading">Rules</h2>
+    {% if groups.is_empty() %}
+    <div class="nodata">
+      {% if any %}<p>No rule matches. <a class="link" href="{{ shell.base.url("/alerting") }}">Show all rules</a></p>
+      {% elif can_add %}<p>No rule yet, so nothing can raise an alert. Add a rule to start watching.</p>
+      {% else %}<p>No rule yet, so nothing can raise an alert. An editor of a folder can add one.</p>{% endif %}
+    </div>
+    {% endif %}
+    {% for g in groups %}
+    <h3 class="group">{{ g.folder }} / {{ g.name }} <span class="muted">every {{ g.every }}</span></h3>
+    <ul class="boards">
+      {% for r in g.rules %}
+      <li>
+        <div>
+          <a class="board" href="{{ shell.base.url("/alerting/rules/") }}{{ r.uid|urlencode_strict }}">{{ r.title }}</a>
+          <p><span class="state {{ r.status.state }}">{{ r.status.label }}</span>{% if !r.status.trouble.is_empty() %}<span class="muted">{{ r.status.trouble }}</span>{% endif %}</p>
+        </div>
+        {% if g.can_edit %}
+        <div class="row-actions">
+          <form method="post" action="{{ shell.base.url("/alerting/rules/") }}{{ r.uid|urlencode_strict }}/pause?{{ keep }}">
+            <input type="hidden" name="paused" value="{% if r.paused %}false{% else %}true{% endif %}">
+            <button class="btn" data-variant="outline" type="submit">{% if r.paused %}Resume{% else %}Pause{% endif %}<span class="sr-only"> {{ r.title }}</span></button>
+          </form>
+          <details class="confirm">
+            <summary class="btn" data-variant="ghost">Delete<span class="sr-only"> {{ r.title }}</span></summary>
+            <form method="post" action="{{ shell.base.url("/alerting/rules/") }}{{ r.uid|urlencode_strict }}/delete?{{ keep }}">
+              <button class="btn" data-variant="destructive" type="submit">Yes, delete this rule</button>
+            </form>
+          </details>
+        </div>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% endfor %}
+  </section>
+  <section aria-labelledby="firing-heading">
+    <h2 id="firing-heading">Firing now</h2>
+    {% if firing.is_empty() %}
+    <p class="muted">Nothing fires right now.</p>
+    {% else %}
+    <ul class="boards">
+      {% for a in firing %}
+      <li>
+        <div>
+          <strong>{{ a.name }}</strong>
+          {% if !a.summary.is_empty() %}<p>{{ a.summary }}</p>{% endif %}
+          <p class="muted">{% if let Some(since) = a.since %}<span>Since <time data-t="{{ since.t }}" data-full>{{ since.text }}</time></span>{% endif %}{% if a.silenced %}<span class="tag">Silenced</span>{% endif %}</p>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

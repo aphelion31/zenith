@@ -180,7 +180,7 @@ impl Row {
 }
 
 /// Rules with their state, by group.
-async fn rules(me: Session, Shared(pool): Shared<PgPool>, Params(params): Pairs) -> Result<Json<Value>, Error> {
+pub async fn rules(me: Session, Shared(pool): Shared<PgPool>, Params(params): Pairs) -> Result<Json<Value>, Error> {
     let mut rows = load(&pool, &me).await?;
     rows.retain(|row| row.wanted(&params));
     let mut totals: BTreeMap<&str, u32> = BTreeMap::new();
@@ -266,7 +266,11 @@ fn notified_view(one: &Active, groups: &[Group]) -> Value {
     })
 }
 
-async fn notified(me: Session, Shared(pool): Shared<PgPool>, Params(params): Pairs) -> Result<Json<Vec<Value>>, Error> {
+pub async fn notified(
+    me: Session,
+    Shared(pool): Shared<PgPool>,
+    Params(params): Pairs,
+) -> Result<Json<Vec<Value>>, Error> {
     let alerts = firing(&pool, &me, &params).await?;
     let groups = grouped(&pool, &me, &alerts).await?;
     Ok(Json(alerts.iter().map(|one| notified_view(one, &groups)).collect()))
