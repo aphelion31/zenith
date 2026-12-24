@@ -52,6 +52,7 @@ rsa = "0.9"
 futures-util = { version = "0.3", default-features = false, features = ["sink"] }
 tokio-tungstenite = "0.29"
 tower = { version = "0.5", features = ["util"] }
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "pem", "ring"] }
 
 # Tests make an RSA key, which is very slow without optimisation.
 [profile.dev.package.num-bigint-dig]

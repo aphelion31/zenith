@@ -37,6 +37,8 @@ pub struct Message<'a> {
     pub note: &'a Notification,
     pub title: String,
     pub text: String,
+    /// The body a webhook's `payload.template` made of the notification.
+    pub payload: Option<String>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -74,6 +76,10 @@ pub struct Mail {
     pub reply_to: String,
     /// File name, content type and content.
     pub attachments: Vec<(String, &'static str, Vec<u8>)>,
+    /// The same text as a page, empty for plain mail.
+    pub html: String,
+    /// A PNG the page shows as `cid:alert`, empty for none.
+    pub picture: Vec<u8>,
 }
 
 #[derive(Debug)]
@@ -89,6 +95,7 @@ pub struct Mqtt {
     /// 0 sends without waiting, 1 waits for the broker to confirm.
     pub qos: u8,
     pub retain: bool,
+    pub certificates: http::Tls,
 }
 
 #[derive(Debug)]
@@ -108,6 +115,22 @@ pub enum Outgoing {
         issue: Value,
         comment: String,
         create: bool,
+        /// The transition taken when the alerts resolve.
+        resolve: Option<String>,
+        /// The transition that opens a finished issue again instead of creating one.
+        reopen: Option<String>,
+    },
+    /// Fetches a token with client credentials, then sends.
+    OAuth {
+        token: Request,
+        then: Request,
+    },
+    /// Takes on a role and publishes to SNS with its temporary credentials.
+    AssumeRole {
+        sts: Request,
+        region: String,
+        url: String,
+        form: String,
     },
     Mail(Mail),
     Mqtt(Mqtt),
@@ -121,6 +144,7 @@ pub fn secret_settings(kind: &str) -> &'static [&'static str] {
             "authorization_credentials",
             "hmacConfig.secret",
             "tlsConfig.clientKey",
+            "oauth2.client_secret",
         ],
         "oncall" => &["password", "authorization_credentials"],
         "slack" => &["url", "token"],
@@ -135,7 +159,7 @@ pub fn secret_settings(kind: &str) -> &'static [&'static str] {
         "jira" => &["password", "api_token"],
         "alertmanager" | "prometheus-alertmanager" => &["basicAuthPassword"],
         "sns" => &["access_key", "secret_key"],
-        "mqtt" => &["password"],
+        "mqtt" => &["password", "tlsConfig.clientKey"],
         _ => &[],
     }
 }
@@ -285,6 +309,10 @@ fn webhook(s: &Settings, m: &Message, now: DateTime<Utc>) -> Result<Outgoing, &'
         _ => return Err("httpMethod is POST or PUT"),
     };
     let mut headers = authorization(s);
+    let oauth = s.get("oauth2").filter(|oauth| oauth.is_object());
+    if oauth.is_some() && !headers.is_empty() {
+        return Err("Use either oauth2 or another authorization");
+    }
     headers.push(("content-type", "application/json".into()));
     let mut body = full_json(m);
     let most = get(s, "maxAlerts").and_then(|most| most.parse::<usize>().ok());
@@ -293,7 +321,7 @@ fn webhook(s: &Settings, m: &Message, now: DateTime<Utc>) -> Result<Outgoing, &'
         alerts.truncate(most);
         body["truncatedAlerts"] = json!(cut);
     }
-    let body = body.to_string();
+    let body = m.payload.clone().unwrap_or_else(|| body.to_string());
 
     let mut extra = Vec::new();
     for (name, value) in s.get("headers").and_then(Value::as_object).into_iter().flatten() {
@@ -318,6 +346,25 @@ fn webhook(s: &Settings, m: &Message, now: DateTime<Utc>) -> Result<Outgoing, &'
         extra.push((header, hex::encode(hmac(secret.as_bytes(), &signed))));
     }
 
+    let request = Request {
+        method,
+        url: web(&need(s, "url", "A webhook needs a url")?)?,
+        headers,
+        body: body.into_bytes(),
+        extra,
+        tls: certificates(s)?,
+    };
+    let Some(oauth) = oauth else {
+        return Ok(Outgoing::Http(request));
+    };
+    Ok(Outgoing::OAuth {
+        token: token_request(s, oauth)?,
+        then: request,
+    })
+}
+
+/// The `tlsConfig` of a webhook or a broker.
+fn certificates(s: &Settings) -> Result<http::Tls, &'static str> {
     let config = s.get("tlsConfig").cloned().unwrap_or_default();
     let pem = |name: &str| config[name].as_str().filter(|pem| !pem.is_empty());
     let identity = match (pem("clientCertificate"), get(s, "tlsConfig.clientKey")) {
@@ -325,18 +372,42 @@ fn webhook(s: &Settings, m: &Message, now: DateTime<Utc>) -> Result<Outgoing, &'
         (None, None) => None,
         _ => return Err("A client certificate needs both clientCertificate and clientKey"),
     };
-    Ok(Outgoing::Http(Request {
-        method,
-        url: web(&need(s, "url", "A webhook needs a url")?)?,
-        headers,
-        body: body.into_bytes(),
-        extra,
-        tls: http::Tls {
-            skip_verify: config["insecureSkipVerify"] == true,
-            ca: pem("caCertificate").map(str::to_owned),
-            identity,
-        },
-    }))
+    Ok(http::Tls {
+        skip_verify: config["insecureSkipVerify"] == true,
+        ca: pem("caCertificate").map(str::to_owned),
+        identity,
+    })
+}
+
+/// The OAuth 2 client credentials grant.
+fn token_request(s: &Settings, oauth: &Value) -> Result<Request, &'static str> {
+    let text = |name: &str| oauth[name].as_str().filter(|value| !value.is_empty());
+    let id = text("client_id").ok_or("oauth2 needs a client_id")?;
+    let secret = get(s, "oauth2.client_secret").ok_or("oauth2 needs a client_secret")?;
+    let url = web(text("token_url").ok_or("oauth2 needs a token_url")?)?;
+    let mut form = Url::parse(&url).map_err(|_| "The URL is not valid")?;
+    {
+        let mut pairs = form.query_pairs_mut();
+        pairs.clear().append_pair("grant_type", "client_credentials");
+        let scopes = list(oauth.as_object().ok_or("oauth2 is an object")?, "scopes");
+        if !scopes.is_empty() {
+            pairs.append_pair("scope", &scopes.join(" "));
+        }
+        for (name, value) in oauth["endpoint_params"].as_object().into_iter().flatten() {
+            pairs.append_pair(name, value.as_str().ok_or("endpoint_params are text")?);
+        }
+    }
+    let body = form.query().unwrap_or_default().to_owned().into_bytes();
+    Ok(Request {
+        url,
+        headers: vec![
+            ("content-type", "application/x-www-form-urlencoded".into()),
+            ("authorization", basic(id, &secret)),
+            ("accept", "application/json".into()),
+        ],
+        body,
+        ..Request::default()
+    })
 }
 
 /// Grafana OnCall and IRM formatted webhook.
@@ -473,10 +544,27 @@ fn teams(s: &Settings, m: &Message) -> Result<Outgoing, &'static str> {
     Ok(post(url, Vec::new(), &body))
 }
 
+/// Text for a page or a card: markup characters are escaped, line breaks stay.
+fn markup(text: &str) -> String {
+    let escaped = text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+    escaped.replace('"', "&quot;").replace('\n', "<br>")
+}
+
+/// A card of an incoming webhook.
 fn googlechat(s: &Settings, m: &Message) -> Result<Outgoing, &'static str> {
-    let text = format!("*{}*\n{}", m.title, m.text);
     let url = web(&need(s, "url", "Google Chat needs a webhook url")?)?;
-    Ok(post(url, Vec::new(), &json!({ "text": cut(&text, 4096) })))
+    let mut widgets = vec![json!({ "textParagraph": { "text": markup(cut(&m.text, 4000)) } })];
+    if let Some(picture) = m.note.image.as_ref().and_then(|image| image.url.as_ref()) {
+        widgets.push(json!({ "image": { "imageUrl": picture, "altText": "Alert panel" } }));
+    }
+    if !m.note.url.is_empty() {
+        let open = json!({ "openLink": { "url": m.note.url } });
+        widgets.push(json!({ "buttonList": { "buttons": [{ "text": "Open alerts", "onClick": open }] } }));
+    }
+    let card = json!({ "header": { "title": m.title }, "sections": [{ "widgets": widgets }] });
+    // The plain text is what a notification on a phone shows.
+    let body = json!({ "text": cut(&m.title, 4000), "cardsV2": [{ "cardId": "alert", "card": card }] });
+    Ok(post(url, Vec::new(), &body))
 }
 
 /// PagerDuty Events API v2.
@@ -699,6 +787,8 @@ fn jira(s: &Settings, m: &Message) -> Result<Outgoing, &'static str> {
         issue,
         comment: format!("{}\n{}", m.title, m.text),
         create: firing(m),
+        resolve: get(s, "resolve_transition"),
+        reopen: get(s, "reopen_transition"),
     })
 }
 
@@ -748,17 +838,24 @@ fn sns(s: &Settings, m: &Message, now: DateTime<Utc>) -> Result<Outgoing, &'stat
     let secret = need(s, "secret_key", "SNS needs a secret_key")?;
     let url = endpoint(s, "api_url", &format!("https://sns.{region}.amazonaws.com"))?;
     let parsed = Url::parse(&url).map_err(|_| "The URL is not valid")?;
-    let mut host = parsed.host_str().unwrap_or_default().to_owned();
-    if let Some(port) = parsed.port() {
-        host = format!("{host}:{port}");
-    }
+    let targets: Vec<(&str, String)> = [
+        ("topic_arn", "TopicArn"),
+        ("target_arn", "TargetArn"),
+        ("phone_number", "PhoneNumber"),
+    ]
+    .into_iter()
+    .filter_map(|(setting, field)| Some((field, get(s, setting)?)))
+    .collect();
+    let [target] = targets.as_slice() else {
+        return Err("SNS needs one of topic_arn, target_arn or phone_number");
+    };
 
     let mut form = parsed.clone();
     form.query_pairs_mut()
         .clear()
         .append_pair("Action", "Publish")
         .append_pair("Version", "2010-03-31")
-        .append_pair("TopicArn", &need(s, "topic_arn", "SNS needs a topic_arn")?)
+        .append_pair(target.0, &target.1)
         .append_pair(
             "Subject",
             cut(&m.title.replace(|c: char| !c.is_ascii() || c.is_control(), " "), 100),
@@ -775,39 +872,124 @@ fn sns(s: &Settings, m: &Message, now: DateTime<Utc>) -> Result<Outgoing, &'stat
     }
     let body = form.query().unwrap_or_default().to_owned();
 
+    let form = form.query().unwrap_or_default().to_owned();
+
+    let Some(role) = get(s, "role_arn") else {
+        let keys = Keys {
+            access: &access,
+            secret: &secret,
+            session: None,
+        };
+        return Ok(Outgoing::Http(signed("sns", &region, &url, form, &keys, now)?));
+    };
+    let sts_url = endpoint(s, "sts_url", &format!("https://sts.{region}.amazonaws.com"))?;
+    let mut ask = Url::parse(&sts_url).map_err(|_| "The URL is not valid")?;
+    ask.query_pairs_mut()
+        .clear()
+        .append_pair("Action", "AssumeRole")
+        .append_pair("Version", "2011-06-15")
+        .append_pair("RoleArn", &role)
+        .append_pair("RoleSessionName", "zenith");
+    if let Some(external) = get(s, "external_id") {
+        ask.query_pairs_mut().append_pair("ExternalId", &external);
+    }
+    let ask = ask.query().unwrap_or_default().to_owned();
+    let keys = Keys {
+        access: &access,
+        secret: &secret,
+        session: None,
+    };
+    Ok(Outgoing::AssumeRole {
+        sts: signed("sts", &region, &sts_url, ask, &keys, now)?,
+        region,
+        url,
+        form,
+    })
+}
+
+struct Keys<'a> {
+    access: &'a str,
+    secret: &'a str,
+    /// The token of temporary credentials.
+    session: Option<&'a str>,
+}
+
+/// A form post to an AWS service, signed with Signature Version 4.
+fn signed(
+    service: &str,
+    region: &str,
+    url: &str,
+    body: String,
+    keys: &Keys,
+    now: DateTime<Utc>,
+) -> Result<Request, &'static str> {
+    let parsed = Url::parse(url).map_err(|_| "The URL is not valid")?;
+    let mut host = parsed.host_str().unwrap_or_default().to_owned();
+    if let Some(port) = parsed.port() {
+        host = format!("{host}:{port}");
+    }
     let time = now.format("%Y%m%dT%H%M%SZ").to_string();
     let date = &time[..8];
     let content_type = "application/x-www-form-urlencoded";
+    let mut canonical_headers = format!("content-type:{content_type}\nhost:{host}\nx-amz-date:{time}\n");
+    let mut names = "content-type;host;x-amz-date".to_owned();
+    if let Some(session) = keys.session {
+        canonical_headers += &format!("x-amz-security-token:{session}\n");
+        names += ";x-amz-security-token";
+    }
     let canonical = format!(
-        "POST\n{}\n\ncontent-type:{content_type}\nhost:{host}\nx-amz-date:{time}\n\ncontent-type;host;x-amz-date\n{}",
+        "POST\n{}\n\n{canonical_headers}\n{names}\n{}",
         parsed.path(),
         hex::encode(Sha256::digest(&body))
     );
-    let scope = format!("{date}/{region}/sns/aws4_request");
+    let scope = format!("{date}/{region}/{service}/aws4_request");
     let to_sign = format!(
         "AWS4-HMAC-SHA256\n{time}\n{scope}\n{}",
         hex::encode(Sha256::digest(canonical))
     );
-    let key = [date, &region, "sns", "aws4_request"]
+    let key = [date, region, service, "aws4_request"]
         .iter()
-        .fold(format!("AWS4{secret}").into_bytes(), |key, part| hmac(&key, part));
-    let signature = hex::encode(hmac(&key, &to_sign));
-    Ok(Outgoing::Http(Request {
-        method: Method::POST,
-        url,
-        headers: vec![
-            ("content-type", content_type.into()),
-            ("x-amz-date", time),
-            (
-                "authorization",
-                format!(
-                    "AWS4-HMAC-SHA256 Credential={access}/{scope}, SignedHeaders=content-type;host;x-amz-date, Signature={signature}"
-                ),
-            ),
-        ],
+        .fold(format!("AWS4{}", keys.secret).into_bytes(), |key, part| {
+            hmac(&key, part)
+        });
+    let authorization = format!(
+        "AWS4-HMAC-SHA256 Credential={}/{scope}, SignedHeaders={names}, Signature={}",
+        keys.access,
+        hex::encode(hmac(&key, &to_sign))
+    );
+    let mut headers = vec![("content-type", content_type.into()), ("x-amz-date", time)];
+    if let Some(session) = keys.session {
+        headers.push(("x-amz-security-token", session.to_owned()));
+    }
+    headers.push(("authorization", authorization));
+    Ok(Request {
+        url: url.to_owned(),
+        headers,
         body: body.into_bytes(),
         ..Request::default()
-    }))
+    })
+}
+
+/// The text of an element of an AWS reply.
+fn element<'a>(xml: &'a str, name: &str) -> Option<&'a str> {
+    let after = xml.split_once(&format!("<{name}>"))?.1;
+    Some(after.split_once(&format!("</{name}>"))?.0.trim())
+}
+
+/// The HTML form of an alert mail.
+fn page(m: &Message) -> String {
+    let mut page = format!("<h2>{}</h2><p>{}</p>", markup(&m.title), markup(&m.text));
+    if let Some(image) = &m.note.image {
+        let source = image.url.as_deref().unwrap_or("cid:alert");
+        page += &format!(
+            "<p><img src=\"{}\" alt=\"Alert panel\" style=\"max-width:100%\"></p>",
+            markup(source)
+        );
+    }
+    if !m.note.url.is_empty() {
+        page += &format!("<p><a href=\"{}\">Open alerts</a></p>", markup(&m.note.url));
+    }
+    page
 }
 
 fn email(s: &Settings, m: &Message) -> Result<Outgoing, &'static str> {
@@ -826,6 +1008,14 @@ fn email(s: &Settings, m: &Message) -> Result<Outgoing, &'static str> {
         single: flag(s, "singleEmail"),
         subject: m.title.replace(['\r', '\n'], " "),
         body: format!("{}\n\n{}\n", m.text, m.note.url),
+        html: page(m),
+        picture: m
+            .note
+            .image
+            .as_ref()
+            .filter(|image| image.url.is_none())
+            .map(|image| image.png.clone())
+            .unwrap_or_default(),
         ..Mail::default()
     }))
 }
@@ -866,6 +1056,7 @@ fn mqtt(s: &Settings, m: &Message) -> Result<Outgoing, &'static str> {
             _ => return Err("qos is 0 or 1"),
         },
         retain: flag(s, "retain"),
+        certificates: certificates(s)?,
     }))
 }
 
@@ -910,6 +1101,7 @@ pub fn check(kind: &str, settings: &Settings) -> Result<(), &'static str> {
         note: &note,
         title: String::new(),
         text: String::new(),
+        payload: None,
     };
     build(kind, settings, &message, Utc::now()).map(drop)
 }
@@ -985,7 +1177,15 @@ fn message<'a>(settings: &Settings, library: &[(String, String)], note: &'a Noti
             Err(problem) => format!("{fallback}\n(template not used: {problem})"),
         }
     };
+    let template = settings.get("payload").and_then(|payload| payload["template"].as_str());
+    let payload = template.filter(|source| !source.is_empty()).and_then(|source| {
+        let mut data = data.clone();
+        data["Vars"] = settings["payload"]["vars"].clone();
+        // A broken template leaves the usual body, an alert must still arrive.
+        templates::render_with(library, source, &data).ok()
+    });
     Message {
+        payload,
         note,
         title: custom(&["title", "subject"], default_title(note)),
         text: custom(&["message", "text", "description"], default_text(note)),
@@ -993,7 +1193,7 @@ fn message<'a>(settings: &Settings, library: &[(String, String)], note: &'a Noti
 }
 
 /// Sends through the guarded client. Errors never carry the URL, it can hold a credential.
-async fn http_send(request: Request) -> Result<Value, String> {
+async fn http_text(request: Request) -> Result<Vec<u8>, String> {
     let client = http::guarded_client_with(&request.url, &request.tls).await?;
     let mut call = client.request(request.method, &request.url).timeout(TIMEOUT);
     for (name, value) in request.headers {
@@ -1016,6 +1216,11 @@ async fn http_send(request: Request) -> Result<Value, String> {
         let text = String::from_utf8_lossy(&body);
         return Err(format!("answered {}: {}", status.as_u16(), cut(&text, 200)));
     }
+    Ok(body)
+}
+
+async fn http_send(request: Request) -> Result<Value, String> {
+    let body = http_text(request).await?;
     let reply: Value = serde_json::from_slice(&body).unwrap_or_default();
     // Slack, WeCom and WeChat report failures inside a successful response.
     if reply["ok"] == false || reply["errcode"].as_i64().is_some_and(|code| code != 0) {
@@ -1081,6 +1286,21 @@ pub async fn send_from_env(mail: Mail) -> Result<(), String> {
     send_mail(&Smtp::from_env()?, mail).await
 }
 
+/// Plain text and page as alternatives, with the picture the page refers to.
+fn content(mail: &Mail) -> Result<MultiPart, String> {
+    let text = MultiPart::alternative().singlepart(SinglePart::plain(mail.body.clone()));
+    if mail.picture.is_empty() {
+        return Ok(text.singlepart(SinglePart::html(mail.html.clone())));
+    }
+    let png = ContentType::parse("image/png").map_err(|error| error.to_string())?;
+    let shown = Attachment::new_inline("alert".to_owned()).body(mail.picture.clone(), png);
+    Ok(text.multipart(
+        MultiPart::related()
+            .singlepart(SinglePart::html(mail.html.clone()))
+            .singlepart(shown),
+    ))
+}
+
 pub async fn send_mail(smtp: &Smtp, mail: Mail) -> Result<(), String> {
     let parameters = || {
         TlsParameters::builder(smtp.host.clone())
@@ -1121,10 +1341,16 @@ pub async fn send_mail(smtp: &Smtp, mail: Mail) -> Result<(), String> {
         for to in &group {
             message = message.to(to.parse().map_err(|_| "An email address is not valid")?);
         }
-        let message = if mail.attachments.is_empty() {
+        let message = if mail.attachments.is_empty() && mail.html.is_empty() {
             message.header(ContentType::TEXT_PLAIN).body(mail.body.clone())
+        } else if mail.attachments.is_empty() {
+            message.multipart(content(&mail)?)
         } else {
-            let mut parts = MultiPart::mixed().singlepart(SinglePart::plain(mail.body.clone()));
+            let mut parts = if mail.html.is_empty() {
+                MultiPart::mixed().singlepart(SinglePart::plain(mail.body.clone()))
+            } else {
+                MultiPart::mixed().multipart(content(&mail)?)
+            };
             for (name, kind, content) in &mail.attachments {
                 let kind = ContentType::parse(kind).map_err(|error| error.to_string())?;
                 parts = parts.singlepart(Attachment::new(name.clone()).body(content.clone(), kind));
@@ -1208,6 +1434,108 @@ async fn publish(stream: impl AsyncRead + AsyncWrite + Unpin, mqtt: &Mqtt) -> Re
     Ok(())
 }
 
+/// Trusts the usual authorities plus the configured one, and presents the client certificate.
+fn broker_tls(tls: &http::Tls) -> Result<tokio_rustls::rustls::ClientConfig, String> {
+    use tokio_rustls::rustls::{
+        ClientConfig, RootCertStore,
+        crypto::ring,
+        pki_types::{CertificateDer, PrivateKeyDer, pem::PemObject as _},
+    };
+    let certificates = |pem: &str| {
+        let found: Result<Vec<_>, _> = CertificateDer::pem_slice_iter(pem.as_bytes()).collect();
+        found
+            .ok()
+            .filter(|found| !found.is_empty())
+            .ok_or("A certificate is not valid PEM")
+    };
+    let mut roots = RootCertStore {
+        roots: webpki_roots::TLS_SERVER_ROOTS.to_vec(),
+    };
+    if let Some(ca) = &tls.ca {
+        for certificate in certificates(ca)? {
+            roots.add(certificate).map_err(|error| error.to_string())?;
+        }
+    }
+    // Named explicitly, the process has no default provider to rely on.
+    #[allow(deprecated)]
+    let provider = Arc::new(ring::default_provider());
+    let builder = ClientConfig::builder_with_provider(provider.clone())
+        .with_safe_default_protocol_versions()
+        .map_err(|error| error.to_string())?;
+    let builder = if tls.skip_verify {
+        builder
+            .dangerous()
+            .with_custom_certificate_verifier(Arc::new(AnyCertificate(provider)))
+    } else {
+        builder.with_root_certificates(roots)
+    };
+    let Some(identity) = &tls.identity else {
+        return Ok(builder.with_no_client_auth());
+    };
+    let key = PrivateKeyDer::from_pem_slice(identity.as_bytes()).map_err(|_| "The client key is not valid PEM")?;
+    builder
+        .with_client_auth_cert(certificates(identity)?, key)
+        .map_err(|error| error.to_string())
+}
+
+/// For `insecureSkipVerify`: any certificate is taken, the handshake signatures are still checked.
+#[derive(Debug)]
+struct AnyCertificate(Arc<tokio_rustls::rustls::crypto::CryptoProvider>);
+
+mod any_certificate {
+    use tokio_rustls::rustls::{
+        DigitallySignedStruct, Error, SignatureScheme,
+        client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier},
+        crypto::{verify_tls12_signature, verify_tls13_signature},
+        pki_types::{CertificateDer, ServerName, UnixTime},
+    };
+
+    impl ServerCertVerifier for super::AnyCertificate {
+        fn verify_server_cert(
+            &self,
+            _: &CertificateDer<'_>,
+            _: &[CertificateDer<'_>],
+            _: &ServerName<'_>,
+            _: &[u8],
+            _: UnixTime,
+        ) -> Result<ServerCertVerified, Error> {
+            Ok(ServerCertVerified::assertion())
+        }
+
+        fn verify_tls12_signature(
+            &self,
+            message: &[u8],
+            certificate: &CertificateDer<'_>,
+            signature: &DigitallySignedStruct,
+        ) -> Result<HandshakeSignatureValid, Error> {
+            verify_tls12_signature(
+                message,
+                certificate,
+                signature,
+                &self.0.signature_verification_algorithms,
+            )
+        }
+
+        fn verify_tls13_signature(
+            &self,
+            message: &[u8],
+            certificate: &CertificateDer<'_>,
+            signature: &DigitallySignedStruct,
+        ) -> Result<HandshakeSignatureValid, Error> {
+            verify_tls13_signature(
+                message,
+                certificate,
+                signature,
+                &self.0.signature_verification_algorithms,
+            )
+        }
+
+        fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
+            self.0.signature_verification_algorithms.supported_schemes()
+        }
+    }
+}
+
 async fn mqtt_send(mqtt: Mqtt) -> Result<(), String> {
     let addrs = http::resolve(&mqtt.host, mqtt.port).await?;
     let stream = tokio::net::TcpStream::connect(&addrs[..])
@@ -1216,18 +1544,8 @@ async fn mqtt_send(mqtt: Mqtt) -> Result<(), String> {
     if !mqtt.tls {
         return publish(stream, &mqtt).await;
     }
-    use tokio_rustls::rustls::{ClientConfig, RootCertStore, crypto::ring, pki_types::ServerName};
-    let roots = RootCertStore {
-        roots: webpki_roots::TLS_SERVER_ROOTS.to_vec(),
-    };
-    // Named explicitly, the process has no default provider to rely on.
-    #[allow(deprecated)]
-    let provider = ring::default_provider();
-    let config = ClientConfig::builder_with_provider(Arc::new(provider))
-        .with_safe_default_protocol_versions()
-        .map_err(|error| error.to_string())?
-        .with_root_certificates(roots)
-        .with_no_client_auth();
+    use tokio_rustls::rustls::pki_types::ServerName;
+    let config = broker_tls(&mqtt.certificates)?;
     let name = ServerName::try_from(mqtt.host.clone()).map_err(|error| error.to_string())?;
     let stream = tokio_rustls::TlsConnector::from(Arc::new(config))
         .connect(name, stream)
@@ -1257,31 +1575,85 @@ async fn send(outgoing: Outgoing) -> Result<(), String> {
             issue,
             comment,
             create,
+            resolve,
+            reopen,
         } => {
             // Jira Cloud replaced the older search address.
             let cloud =
                 Url::parse(&base).is_ok_and(|url| url.host_str().is_some_and(|h| h.ends_with(".atlassian.net")));
             let search = if cloud { "api/3/search/jql" } else { "api/2/search" };
-            let jql = format!("labels = \"{label}\" AND statusCategory != Done");
-            let url = Url::parse_with_params(&format!("{base}/rest/{search}"), [("jql", &*jql), ("fields", "key")])
-                .map_err(|error| error.to_string())?;
-            let found = http_send(json_request(Method::GET, url.into(), Some(&auth), None)).await?;
-            let request = match found["issues"][0]["key"].as_str() {
-                Some(key) => json_request(
-                    Method::POST,
-                    format!("{base}/rest/api/2/issue/{key}/comment"),
-                    Some(&auth),
-                    Some(&json!({ "body": comment })),
-                ),
-                None if create => json_request(
-                    Method::POST,
-                    format!("{base}/rest/api/2/issue"),
-                    Some(&auth),
-                    Some(&issue),
-                ),
-                None => return Ok(()),
+            let find = async |category: &str| {
+                let jql = format!("labels = \"{label}\" AND statusCategory {category} Done");
+                let query = [("jql", &*jql), ("fields", "key")];
+                let url = Url::parse_with_params(&format!("{base}/rest/{search}"), query)
+                    .map_err(|error| error.to_string())?;
+                let found = http_send(json_request(Method::GET, url.into(), Some(&auth), None)).await?;
+                Ok::<_, String>(found["issues"][0]["key"].as_str().map(str::to_owned))
             };
-            http_send(request).await.map(drop)
+            let post = async |path: String, body: Value| {
+                let url = format!("{base}/rest/api/2/{path}");
+                http_send(json_request(Method::POST, url, Some(&auth), Some(&body)))
+                    .await
+                    .map(drop)
+            };
+            let transition = async |key: &str, name: &str| {
+                let url = format!("{base}/rest/api/2/issue/{key}/transitions");
+                let offered = http_send(json_request(Method::GET, url, Some(&auth), None)).await?;
+                let id = offered["transitions"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .find(|one| {
+                        one["name"]
+                            .as_str()
+                            .is_some_and(|found| found.eq_ignore_ascii_case(name))
+                    })
+                    .map(|one| one["id"].clone())
+                    .ok_or_else(|| format!("The issue {key} has no transition named {name}"))?;
+                post(
+                    format!("issue/{key}/transitions"),
+                    json!({ "transition": { "id": id } }),
+                )
+                .await
+            };
+            let note = json!({ "body": comment });
+            if let Some(key) = find("!=").await? {
+                post(format!("issue/{key}/comment"), note).await?;
+                return match resolve {
+                    Some(name) if !create => transition(&key, &name).await,
+                    _ => Ok(()),
+                };
+            }
+            if !create {
+                return Ok(());
+            }
+            if let Some(name) = reopen
+                && let Some(key) = find("=").await?
+            {
+                transition(&key, &name).await?;
+                return post(format!("issue/{key}/comment"), note).await;
+            }
+            post("issue".into(), issue).await
+        }
+        Outgoing::OAuth { token, mut then } => {
+            let reply = http_send(token).await?;
+            let token = reply["access_token"]
+                .as_str()
+                .ok_or("The token server gave no access token")?;
+            then.headers.push(("authorization", format!("Bearer {token}")));
+            http_send(then).await.map(drop)
+        }
+        Outgoing::AssumeRole { sts, region, url, form } => {
+            let reply = String::from_utf8_lossy(&http_text(sts).await?).into_owned();
+            let value = |name| element(&reply, name).ok_or_else(|| format!("The role gave no {name}"));
+            let keys = Keys {
+                access: value("AccessKeyId")?,
+                secret: value("SecretAccessKey")?,
+                session: Some(value("SessionToken")?),
+            };
+            http_send(signed("sns", &region, &url, form, &keys, Utc::now())?)
+                .await
+                .map(drop)
         }
         Outgoing::Mail(mail) => send_mail(&Smtp::from_env()?, mail).await,
         Outgoing::Mqtt(mqtt) => tokio::time::timeout(TIMEOUT, mqtt_send(mqtt))

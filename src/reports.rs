@@ -500,6 +500,8 @@ async fn compose(pool: &PgPool, org_id: i64, spec: &Spec, to: &str) -> Result<Ma
         body,
         reply_to: spec.reply_to.clone(),
         attachments,
+        html: String::new(),
+        picture: Vec::new(),
     })
 }
 
