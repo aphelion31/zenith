@@ -1126,7 +1126,7 @@ async fn draw_marked(
             {
                 panel["__logs"] = links;
             }
-            panels::draw(&panels::Panel {
+            let drawn = panels::draw(&panels::Panel {
                 page,
                 id: &id,
                 title: &title,
@@ -1135,7 +1135,13 @@ async fn draw_marked(
                 series: &series,
                 frames: &frames,
                 range: (range.from, range.to),
-            })
+            });
+            match panel["__adhoc"].as_str().filter(|_| page.root.is_some()) {
+                Some(variable) => {
+                    drawn.and_then(|html| Ok(html + &panels::narrow::list(&kind, variable, page, &frames)?))
+                }
+                None => drawn,
+            }
         }
         Some(Kind::Bar) if panels::has_categories(&panel, &frames) => {
             view.heading = None;
@@ -1566,6 +1572,8 @@ async fn screen(
             mut panel, row, rule, ..
         } = placed;
         panel["__page"] = about.clone();
+        // Never what the stored panel says.
+        panel["__adhoc"] = json!(vars.narrowing(&panel));
         queried += panel["targets"].as_array().map_or(0, Vec::len);
         let (pool, org_id, range) = (pool.clone(), me.org_id, when.range);
         let account = (me.account_id, me.org_role.clone());

@@ -1926,7 +1926,7 @@ toggle	grafana.enableScopesFirstMode	done	While an org has a default scope, one 
 toggle	grafana.exploreMetricsSidebar	done
 toggle	grafana.extensionSidebarFloating	n/a	Depends on the hosted upstream assistant service
 toggle	grafana.extensionSidebarPlacements	n/a	Depends on the hosted upstream assistant service
-toggle	grafana.filterablePanels	todo	A value in a state timeline, status history or histogram tooltip cannot be turned into a filter
+toggle	grafana.filterablePanels	done
 toggle	grafana.folderPickerFolderEditAccess	done
 toggle	grafana.folderPickerSearchFullPath	done
 toggle	grafana.frontendLegacyAPIHandling	n/a	Switches which upstream API serves a request, Zenith has one API
