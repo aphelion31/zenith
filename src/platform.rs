@@ -1,0 +1,285 @@
+//! Running the server: settings from the environment, health, and the command line.
+
+use anyhow::{Context as _, bail};
+use axum::{Json, Router, extract::State, http::StatusCode, routing::get};
+use serde_json::{Map, Value, json};
+use sqlx::PgPool;
+
+use crate::{AppState, access, error::Error, orgs, session::Session};
+
+pub const USAGE: &str =
+    "usage: zenith [serve | migrate | create-org <name> | set-role <email> <Viewer|Editor|Admin> [org-id]]";
+
+type Check = fn(&str) -> bool;
+
+fn flag(value: &str) -> bool {
+    matches!(value, "true" | "false")
+}
+
+fn positive(value: &str) -> bool {
+    value.parse::<u32>().is_ok_and(|n| n > 0)
+}
+
+fn limit(value: &str) -> bool {
+    value.parse::<i64>().is_ok_and(|n| n >= -1)
+}
+
+/// Every optional setting. `section.key` is read from `ZENITH_SECTION_KEY`.
+const SETTINGS: [(&str, Check); 9] = [
+    ("database.max_open_conn", positive),
+    ("log.level", |v| v.parse::<tracing::Level>().is_ok()),
+    ("quota.org_api_key", limit),
+    ("quota.org_user", limit),
+    ("quota.user_org", limit),
+    ("service_accounts.token_expiration_day_limit", |v| {
+        positive(v) && v.len() < 6
+    }),
+    ("users.auto_assign_org", flag),
+    ("users.auto_assign_org_id", positive),
+    ("users.auto_assign_org_role", |v| {
+        matches!(v, "Viewer" | "Editor" | "Admin")
+    }),
+];
+
+/// Settings that are default quotas: key, quota kind, quota target.
+const QUOTAS: [(&str, &str, &str); 3] = [
+    ("quota.org_api_key", "org", "api_key"),
+    ("quota.org_user", "org", "org_user"),
+    ("quota.user_org", "user", "org_user"),
+];
+
+pub type Settings = Vec<(&'static str, String)>;
+
+/// Reads the settings that are set. A wrong value stops the server instead of being ignored.
+pub fn read(env: impl Fn(&str) -> Option<String>) -> anyhow::Result<Settings> {
+    let mut found = Vec::new();
+    for (key, valid) in SETTINGS {
+        let name = format!("ZENITH_{}", key.replace('.', "_").to_uppercase());
+        let Some(value) = env(&name).filter(|value| !value.is_empty()) else {
+            continue;
+        };
+        if !valid(&value) {
+            bail!("{name} has an invalid value");
+        }
+        found.push((key, value));
+    }
+    Ok(found)
+}
+
+pub fn value<'a>(settings: &'a Settings, key: &str) -> Option<&'a str> {
+    settings.iter().find(|(k, _)| *k == key).map(|(_, v)| v.as_str())
+}
+
+pub fn bind_address(env: impl Fn(&str) -> Option<String>) -> String {
+    env("ZENITH_BIND").unwrap_or_else(|| "127.0.0.1:3000".into())
+}
+
+/// Replaces the stored settings, so that removing a variable restores the default.
+pub async fn store(pool: &PgPool, settings: &Settings) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("DELETE FROM server_setting").execute(&mut *tx).await?;
+    // Subject 0 holds the default quotas. No org or account has that id.
+    sqlx::query("DELETE FROM quota WHERE subject_id = 0")
+        .execute(&mut *tx)
+        .await?;
+    for (key, value) in settings {
+        sqlx::query("INSERT INTO server_setting (key, value) VALUES ($1, $2)")
+            .bind(key)
+            .bind(value)
+            .execute(&mut *tx)
+            .await?;
+        if let Some((_, kind, target)) = QUOTAS.iter().find(|quota| quota.0 == *key) {
+            sqlx::query("INSERT INTO quota (kind, subject_id, target, max) VALUES ($1, 0, $2, $3::bigint)")
+                .bind(kind)
+                .bind(target)
+                .bind(value)
+                .execute(&mut *tx)
+                .await?;
+        }
+    }
+    tx.commit().await
+}
+
+/// Runs one administration command and returns what to print.
+pub async fn command(pool: &PgPool, args: &[&str]) -> anyhow::Result<String> {
+    match args {
+        ["create-org", name] => {
+            let id = orgs::create(pool, name, None).await?;
+            Ok(format!("Created org {id}"))
+        }
+        ["set-role", email, role, org @ ..] if org.len() <= 1 => {
+            let org_id = match org.first() {
+                Some(id) => id.parse().context("org-id must be a number")?,
+                None => 1,
+            };
+            access::set_role(pool, org_id, email, role).await?;
+            Ok(format!("{email} is now {role} of org {org_id}"))
+        }
+        _ => bail!(USAGE),
+    }
+}
+
+pub fn router() -> Router<AppState> {
+    Router::new()
+        .route("/api/health", get(health))
+        .route("/api/admin/settings", get(settings))
+}
+
+async fn health(State(pool): State<PgPool>) -> (StatusCode, Json<Value>) {
+    let up = sqlx::query("SELECT 1").execute(&pool).await.is_ok();
+    let status = if up {
+        StatusCode::OK
+    } else {
+        StatusCode::SERVICE_UNAVAILABLE
+    };
+    let database = if up { "ok" } else { "failing" };
+    (
+        status,
+        Json(json!({ "database": database, "version": env!("CARGO_PKG_VERSION") })),
+    )
+}
+
+/// The optional settings in force, by section. Secrets are never stored, so never listed.
+async fn settings(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
+    me.require_admin()?;
+    let rows: Vec<(String, String)> = sqlx::query_as("SELECT key, value FROM server_setting")
+        .fetch_all(&pool)
+        .await?;
+    let mut sections = Map::new();
+    for (key, value) in rows {
+        let (section, name) = key.rsplit_once('.').unwrap_or(("", &key));
+        let section = sections.entry(section).or_insert_with(|| json!({}));
+        section[name] = value.into();
+    }
+    Ok(Json(sections.into()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::access::testing::*;
+
+    fn from(pairs: &[(&str, &str)]) -> anyhow::Result<Settings> {
+        read(|name| pairs.iter().find(|p| p.0 == name).map(|p| p.1.to_owned()))
+    }
+
+    async fn configure(pool: &PgPool, pairs: &[(&str, &str)]) {
+        store(pool, &from(pairs).unwrap()).await.unwrap();
+    }
+
+    #[test]
+    fn settings_come_from_the_environment_and_bad_values_are_refused() {
+        let found = from(&[("ZENITH_LOG_LEVEL", "debug"), ("ZENITH_DATABASE_MAX_OPEN_CONN", "4")]).unwrap();
+        assert_eq!(value(&found, "log.level"), Some("debug"));
+        assert_eq!(value(&found, "database.max_open_conn"), Some("4"));
+        assert!(from(&[]).unwrap().is_empty());
+        for (name, bad) in [
+            ("ZENITH_LOG_LEVEL", "loud"),
+            ("ZENITH_DATABASE_MAX_OPEN_CONN", "0"),
+            ("ZENITH_QUOTA_ORG_USER", "-2"),
+            ("ZENITH_USERS_AUTO_ASSIGN_ORG", "yes"),
+            ("ZENITH_USERS_AUTO_ASSIGN_ORG_ROLE", "Owner"),
+        ] {
+            assert!(from(&[(name, bad)]).is_err(), "{name}={bad}");
+        }
+        assert_eq!(bind_address(|_| None), "127.0.0.1:3000");
+        assert_eq!(bind_address(|_| Some("0.0.0.0:80".into())), "0.0.0.0:80");
+    }
+
+    #[sqlx::test]
+    async fn a_new_person_joins_the_configured_org_with_the_configured_role(pool: PgPool) {
+        root(&pool, "POST", "/api/orgs", json!({ "name": "Ops" })).await;
+        configure(
+            &pool,
+            &[
+                ("ZENITH_USERS_AUTO_ASSIGN_ORG_ID", "2"),
+                ("ZENITH_USERS_AUTO_ASSIGN_ORG_ROLE", "Editor"),
+            ],
+        )
+        .await;
+        let me = crate::tests::call(&pool, "GET", "/api/user", USER, None).await.1;
+        assert_eq!((&me["orgId"], &me["orgRole"]), (&json!(2), &json!("Editor")));
+    }
+
+    #[sqlx::test]
+    async fn auto_assign_can_be_switched_off(pool: PgPool) {
+        configure(&pool, &[("ZENITH_USERS_AUTO_ASSIGN_ORG", "false")]).await;
+        assert_eq!(status(&pool, "GET", "/api/user", USER, Value::Null).await, 403);
+        assert_eq!(status(&pool, "GET", "/api/user", ROOT, Value::Null).await, 200);
+    }
+
+    #[sqlx::test]
+    async fn default_quotas_apply_until_an_org_has_its_own(pool: PgPool) {
+        viewer(&pool).await;
+        configure(&pool, &[("ZENITH_QUOTA_ORG_USER", "1")]).await;
+        let new = json!({ "email": "new@example.com" });
+        assert_eq!(status(&pool, "POST", "/api/admin/users", ROOT, new.clone()).await, 403);
+        let listed = root(&pool, "GET", "/api/org/quotas", Value::Null).await;
+        let users = listed
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|q| q["target"] == "org_user")
+            .unwrap();
+        assert_eq!(users["limit"], 1);
+        root(&pool, "PUT", "/api/orgs/1/quotas/org_user", json!({ "limit": -1 })).await;
+        root(&pool, "POST", "/api/admin/users", new).await;
+    }
+
+    #[sqlx::test]
+    async fn a_token_lifetime_limit_refuses_longer_and_endless_tokens(pool: PgPool) {
+        configure(&pool, &[("ZENITH_SERVICE_ACCOUNTS_TOKEN_EXPIRATION_DAY_LIMIT", "1")]).await;
+        let id = root(&pool, "POST", "/api/serviceaccounts", json!({ "name": "bot" })).await["id"].clone();
+        let path = format!("/api/serviceaccounts/{id}/tokens");
+        for ttl in [0, 86_401] {
+            let body = json!({ "name": "t", "secondsToLive": ttl });
+            assert_eq!(status(&pool, "POST", &path, ROOT, body).await, 400, "{ttl}");
+        }
+        root(&pool, "POST", &path, json!({ "name": "t", "secondsToLive": 86_400 })).await;
+    }
+
+    #[sqlx::test]
+    async fn health_reports_the_database_and_only_a_superadmin_reads_settings(pool: PgPool) {
+        let (code, body) = crate::tests::call(&pool, "GET", "/api/health", None, None).await;
+        assert_eq!((code, &body["database"]), (200, &json!("ok")));
+        configure(&pool, &[("ZENITH_USERS_AUTO_ASSIGN_ORG_ROLE", "Editor")]).await;
+        assert_eq!(
+            status(&pool, "GET", "/api/admin/settings", USER, Value::Null).await,
+            403
+        );
+        let found = root(&pool, "GET", "/api/admin/settings", Value::Null).await;
+        assert_eq!(found, json!({ "users": { "auto_assign_org_role": "Editor" } }));
+        configure(&pool, &[]).await;
+        assert_eq!(root(&pool, "GET", "/api/admin/settings", Value::Null).await, json!({}));
+    }
+
+    #[sqlx::test]
+    async fn the_command_line_creates_orgs_and_sets_roles(pool: PgPool) {
+        viewer(&pool).await;
+        assert_eq!(command(&pool, &["create-org", "Ops"]).await.unwrap(), "Created org 2");
+        assert!(command(&pool, &["create-org", "Ops"]).await.is_err());
+        command(&pool, &["set-role", "user@example.com", "Admin"])
+            .await
+            .unwrap();
+        command(&pool, &["set-role", "user@example.com", "Editor", "2"])
+            .await
+            .unwrap();
+        let roles: Vec<String> = sqlx::query_scalar(
+            "SELECT m.role FROM org_member m JOIN account a ON a.id = m.account_id
+             WHERE a.email = 'user@example.com' ORDER BY m.org_id",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        assert_eq!(roles, ["Admin", "Editor"]);
+        for args in [
+            &["set-role", "user@example.com", "Viewer"][..], // the last Admin of org 1
+            &["set-role", "ghost@example.com", "Viewer"],
+            &["set-role", "user@example.com", "Owner"],
+            &["set-role", "user@example.com", "Viewer", "9"],
+            &["nonsense"],
+        ] {
+            assert!(command(&pool, args).await.is_err(), "{args:?}");
+        }
+    }
+}

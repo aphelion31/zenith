@@ -152,6 +152,31 @@ async fn add_member(pool: &PgPool, org_id: i64, new: NewMember) -> Result<Json<V
     Ok(Json(json!({ "message": "User added", "userId": id })))
 }
 
+/// Gives a known person a role in an org, joining them first if needed. Used by the command line.
+pub async fn set_role(pool: &PgPool, org_id: i64, email: &str, role: &str) -> Result<(), Error> {
+    let role = org_role(role)?;
+    let found: Option<(i64, bool)> = sqlx::query_as(
+        "SELECT a.id, m.account_id IS NOT NULL FROM account a
+         LEFT JOIN org_member m ON m.account_id = a.id AND m.org_id = $2
+         WHERE a.email = lower($1) AND NOT a.is_service",
+    )
+    .bind(email.trim())
+    .bind(org_id)
+    .fetch_optional(pool)
+    .await?;
+    let _ = match found.ok_or(not_found("User not found"))? {
+        (id, true) => set_member(pool, org_id, id, Some(role)).await?,
+        _ => {
+            let new = NewMember {
+                login_or_email: email.to_owned(),
+                role: role.to_owned(),
+            };
+            add_member(pool, org_id, new).await?
+        }
+    };
+    Ok(())
+}
+
 async fn add(me: Session, State(pool): State<PgPool>, Json(new): Json<NewMember>) -> Result<Json<Value>, Error> {
     me.require_org_admin()?;
     add_member(&pool, me.org_id, new).await

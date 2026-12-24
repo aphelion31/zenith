@@ -54,9 +54,9 @@ api	GET /access-control/{resource}/{resourceID}	todo
 api	GET /admin/ldap-sync-status	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 api	GET /admin/ldap/status	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 api	GET /admin/ldap/{user_name}	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
-api	GET /admin/settings	todo
+api	GET /admin/settings	done
 api	GET /admin/stats	todo
-api	GET /admin/users/{user_id}/auth-tokens	todo
+api	GET /admin/users/{user_id}/auth-tokens	n/a	Zenith holds no sessions: Orbit owns the session and signs every request
 api	GET /admin/users/{user_id}/quotas	done
 api	GET /annotations	done
 api	GET /annotations/tags	done
@@ -102,7 +102,7 @@ api	GET /folders	done
 api	GET /folders/{folder_uid}	done
 api	GET /folders/{folder_uid}/counts	done
 api	GET /folders/{folder_uid}/permissions	todo
-api	GET /health	todo
+api	GET /health	done
 api	GET /library-elements	done
 api	GET /library-elements/name/{library_element_name}	done
 api	GET /library-elements/{library_element_uid}	done
@@ -158,7 +158,7 @@ api	GET /teams/{team_id}	done
 api	GET /teams/{team_id}/members	done
 api	GET /teams/{team_id}/preferences	todo
 api	GET /user	todo
-api	GET /user/auth-tokens	todo
+api	GET /user/auth-tokens	n/a	Zenith holds no sessions: Orbit owns the session and signs every request
 api	GET /user/email/update	todo
 api	GET /user/orgs	todo
 api	GET /user/preferences	done
@@ -217,8 +217,8 @@ api	POST /admin/provisioning/plugins/reload	todo
 api	POST /admin/users	done
 api	POST /admin/users/{user_id}/disable	done
 api	POST /admin/users/{user_id}/enable	done
-api	POST /admin/users/{user_id}/logout	todo
-api	POST /admin/users/{user_id}/revoke-auth-token	todo
+api	POST /admin/users/{user_id}/logout	n/a	Zenith holds no sessions: Orbit owns the session and signs every request
+api	POST /admin/users/{user_id}/revoke-auth-token	n/a	Zenith holds no sessions: Orbit owns the session and signs every request
 api	POST /annotations	done
 api	POST /annotations/graphite	done
 api	POST /annotations/mass-delete	done
@@ -276,7 +276,7 @@ api	POST /snapshots	done
 api	POST /teams	done
 api	POST /teams/{teamId}/groups	todo
 api	POST /teams/{team_id}/members	done
-api	POST /user/revoke-auth-token	todo
+api	POST /user/revoke-auth-token	n/a	Zenith holds no sessions: Orbit owns the session and signs every request
 api	POST /user/stars/dashboard/uid/{dashboard_uid}	done
 api	POST /user/using/{org_id}	todo
 api	POST /v1/provisioning/alert-rules	todo
@@ -287,7 +287,7 @@ api	PUT /access-control/roles/{roleUID}/assignments	done
 api	PUT /access-control/teams/{teamId}/roles	done
 api	PUT /access-control/users/{userId}/roles	done
 api	PUT /admin/users/{user_id}/password	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
-api	PUT /admin/users/{user_id}/permissions	todo
+api	PUT /admin/users/{user_id}/permissions	n/a	The superadmin flag comes from the Orbit ticket on every request
 api	PUT /admin/users/{user_id}/quotas/{quota_target}	done
 api	PUT /annotations/{annotation_id}	done
 api	PUT /datasources/uid/{uid}	done
@@ -343,362 +343,362 @@ cli	admin	todo
 cli	api-version	todo
 cli	benchmark	todo
 cli	chunk-size	todo
-cli	config	todo
-cli	configOverrides	todo
+cli	config	n/a	Zenith is configured by environment variables only
+cli	configOverrides	n/a	Zenith is configured by environment variables only
 cli	consolidate	todo
 cli	cpu-profile-rate	todo
 cli	cpuprofile	todo
-cli	data-migration	todo
+cli	data-migration	n/a	Internal migration of upstream's own database
 cli	db-migrate	todo
-cli	encrypt-datasource-passwords	todo
-cli	flush-rbac-seed-assignment	todo
-cli	homepath	todo
-cli	install	todo
-cli	list-remote	todo
-cli	list-versions	todo
-cli	ls	todo
+cli	encrypt-datasource-passwords	n/a	Internal migration of upstream's own database
+cli	flush-rbac-seed-assignment	n/a	Internal migration of upstream's own database
+cli	homepath	n/a	Zenith is configured by environment variables only
+cli	install	n/a	No plugin runtime to manage
+cli	list-remote	n/a	No plugin runtime to manage
+cli	list-versions	n/a	No plugin runtime to manage
+cli	ls	n/a	No plugin runtime to manage
 cli	memprofile	todo
 cli	output	todo
 cli	password-from-stdin	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
-cli	plugins	todo
+cli	plugins	n/a	No plugin runtime to manage
 cli	re-encrypt	todo
 cli	re-encrypt-data-keys	todo
 cli	reset-admin-password	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
-cli	resource-db-migrate	todo
+cli	resource-db-migrate	n/a	Internal migration of upstream's own database
 cli	rollback	todo
 cli	secrets-consolidation	todo
 cli	secrets-migration	todo
 cli	threads	todo
-cli	uninstall	todo
-cli	update	todo
-cli	update-all	todo
-cli	user-id	todo
+cli	uninstall	n/a	No plugin runtime to manage
+cli	update	n/a	No plugin runtime to manage
+cli	update-all	n/a	No plugin runtime to manage
+cli	user-id	n/a	Option of the password reset command, and Zenith has no passwords
 cli	write-openapi	todo
 config	.app_mode	todo
 config	.instance_name	todo
 config	.target	todo
-config	analytics.application_insights_auto_route_tracking	todo
-config	analytics.application_insights_connection_string	todo
-config	analytics.application_insights_endpoint_url	todo
-config	analytics.browser_console_reporter	todo
-config	analytics.check_for_plugin_updates	todo
-config	analytics.check_for_updates	todo
-config	analytics.feedback_links_enabled	todo
-config	analytics.google_analytics_4_id	todo
-config	analytics.google_analytics_4_send_manual_page_views	todo
-config	analytics.google_analytics_ua_id	todo
-config	analytics.google_tag_manager_id	todo
-config	analytics.plugin_import_telemetry_packages	todo
-config	analytics.posthog_host	todo
-config	analytics.posthog_token	todo
-config	analytics.reporting_distributor	todo
-config	analytics.reporting_enabled	todo
-config	analytics.reporting_static_context	todo
-config	analytics.rudderstack_batch_interval	todo
-config	analytics.rudderstack_config_url	todo
-config	analytics.rudderstack_data_plane_url	todo
-config	analytics.rudderstack_integrations_url	todo
-config	analytics.rudderstack_sdk_url	todo
-config	analytics.rudderstack_v3_sdk_url	todo
-config	analytics.rudderstack_write_key	todo
+config	analytics.application_insights_auto_route_tracking	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.application_insights_connection_string	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.application_insights_endpoint_url	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.browser_console_reporter	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.check_for_plugin_updates	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.check_for_updates	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.feedback_links_enabled	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.google_analytics_4_id	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.google_analytics_4_send_manual_page_views	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.google_analytics_ua_id	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.google_tag_manager_id	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.plugin_import_telemetry_packages	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.posthog_host	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.posthog_token	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.reporting_distributor	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.reporting_enabled	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.reporting_static_context	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.rudderstack_batch_interval	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.rudderstack_config_url	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.rudderstack_data_plane_url	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.rudderstack_integrations_url	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.rudderstack_sdk_url	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.rudderstack_v3_sdk_url	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.rudderstack_write_key	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
 config	annotations.api.max_age	todo
 config	annotations.api.max_annotations_to_keep	todo
-config	annotations.app_platform.api_migration_phase	todo
-config	annotations.app_platform.api_server_url	todo
-config	annotations.app_platform.enable_legacy_id	todo
-config	annotations.app_platform.enabled	todo
-config	annotations.app_platform.folder_cache_enabled	todo
-config	annotations.app_platform.folder_cache_ttl	todo
-config	annotations.app_platform.grpc_address	todo
-config	annotations.app_platform.grpc_tls_ca_file	todo
-config	annotations.app_platform.grpc_tls_skip_verify	todo
-config	annotations.app_platform.grpc_use_tls	todo
-config	annotations.app_platform.max_age	todo
-config	annotations.app_platform.max_scope_count	todo
-config	annotations.app_platform.postgres_conn_max_lifetime	todo
-config	annotations.app_platform.postgres_connection_string	todo
-config	annotations.app_platform.postgres_max_connections	todo
-config	annotations.app_platform.postgres_max_idle_conns	todo
-config	annotations.app_platform.postgres_tag_cache_size	todo
-config	annotations.app_platform.postgres_tag_cache_ttl	todo
-config	annotations.app_platform.retention_ttl	todo
-config	annotations.app_platform.store_backend	todo
+config	annotations.app_platform.api_migration_phase	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	annotations.app_platform.api_server_url	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	annotations.app_platform.enable_legacy_id	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	annotations.app_platform.enabled	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	annotations.app_platform.folder_cache_enabled	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	annotations.app_platform.folder_cache_ttl	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	annotations.app_platform.grpc_address	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	annotations.app_platform.grpc_tls_ca_file	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	annotations.app_platform.grpc_tls_skip_verify	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	annotations.app_platform.grpc_use_tls	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	annotations.app_platform.max_age	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	annotations.app_platform.max_scope_count	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	annotations.app_platform.postgres_conn_max_lifetime	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	annotations.app_platform.postgres_connection_string	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	annotations.app_platform.postgres_max_connections	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	annotations.app_platform.postgres_max_idle_conns	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	annotations.app_platform.postgres_tag_cache_size	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	annotations.app_platform.postgres_tag_cache_ttl	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	annotations.app_platform.retention_ttl	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	annotations.app_platform.store_backend	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
 config	annotations.cleanupjob_batchsize	todo
 config	annotations.dashboard.max_age	todo
 config	annotations.dashboard.max_annotations_to_keep	todo
 config	annotations.tags_length	todo
-config	auth.anonymous.device_limit	todo
-config	auth.anonymous.enabled	todo
-config	auth.anonymous.hide_version	todo
-config	auth.anonymous.org_name	todo
-config	auth.anonymous.org_role	todo
-config	auth.api_key_max_seconds_to_live	todo
+config	auth.anonymous.device_limit	n/a	No anonymous or basic access: every request needs an Orbit ticket or a token
+config	auth.anonymous.enabled	n/a	No anonymous or basic access: every request needs an Orbit ticket or a token
+config	auth.anonymous.hide_version	n/a	No anonymous or basic access: every request needs an Orbit ticket or a token
+config	auth.anonymous.org_name	n/a	No anonymous or basic access: every request needs an Orbit ticket or a token
+config	auth.anonymous.org_role	n/a	No anonymous or basic access: every request needs an Orbit ticket or a token
+config	auth.api_key_max_seconds_to_live	n/a	No legacy API keys: service_accounts.token_expiration_day_limit bounds tokens
 config	auth.azure_auth_enabled	todo
-config	auth.azuread.allow_assign_grafana_admin	todo
-config	auth.azuread.allow_sign_up	todo
-config	auth.azuread.allowed_domains	todo
-config	auth.azuread.allowed_groups	todo
-config	auth.azuread.allowed_organizations	todo
-config	auth.azuread.auth_url	todo
-config	auth.azuread.auto_login	todo
-config	auth.azuread.client_authentication	todo
-config	auth.azuread.client_id	todo
-config	auth.azuread.client_secret	todo
-config	auth.azuread.enabled	todo
-config	auth.azuread.federated_credential_audience	todo
-config	auth.azuread.force_use_graph_api	todo
-config	auth.azuread.icon	todo
-config	auth.azuread.managed_identity_client_id	todo
-config	auth.azuread.name	todo
-config	auth.azuread.org_mapping	todo
-config	auth.azuread.role_attribute_strict	todo
-config	auth.azuread.scopes	todo
-config	auth.azuread.signout_redirect_url	todo
-config	auth.azuread.skip_org_role_sync	todo
-config	auth.azuread.tls_client_ca	todo
-config	auth.azuread.tls_client_cert	todo
-config	auth.azuread.tls_client_key	todo
-config	auth.azuread.tls_skip_verify_insecure	todo
-config	auth.azuread.token_exchange_timeout	todo
-config	auth.azuread.token_url	todo
-config	auth.azuread.use_pkce	todo
-config	auth.azuread.use_refresh_token	todo
-config	auth.azuread.workload_identity_token_file	todo
-config	auth.basic.enabled	todo
+config	auth.azuread.allow_assign_grafana_admin	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.allow_sign_up	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.allowed_domains	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.allowed_groups	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.allowed_organizations	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.auth_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.auto_login	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.client_authentication	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.client_id	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.client_secret	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.enabled	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.federated_credential_audience	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.force_use_graph_api	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.icon	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.managed_identity_client_id	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.name	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.org_mapping	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.role_attribute_strict	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.scopes	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.signout_redirect_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.skip_org_role_sync	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.tls_client_ca	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.tls_client_cert	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.tls_client_key	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.tls_skip_verify_insecure	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.token_exchange_timeout	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.token_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.use_pkce	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.use_refresh_token	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.workload_identity_token_file	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.basic.enabled	n/a	No anonymous or basic access: every request needs an Orbit ticket or a token
 config	auth.basic.password_policy	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
-config	auth.disable_login	todo
-config	auth.disable_login_form	todo
-config	auth.disable_signout_menu	todo
-config	auth.generic_oauth.allow_assign_grafana_admin	todo
-config	auth.generic_oauth.allow_sign_up	todo
-config	auth.generic_oauth.allowed_domains	todo
-config	auth.generic_oauth.allowed_groups	todo
-config	auth.generic_oauth.allowed_organizations	todo
-config	auth.generic_oauth.api_url	todo
-config	auth.generic_oauth.auth_style	todo
-config	auth.generic_oauth.auth_url	todo
-config	auth.generic_oauth.auto_login	todo
-config	auth.generic_oauth.client_id	todo
-config	auth.generic_oauth.client_secret	todo
-config	auth.generic_oauth.email_attribute_name	todo
-config	auth.generic_oauth.email_attribute_path	todo
-config	auth.generic_oauth.empty_scopes	todo
-config	auth.generic_oauth.enabled	todo
-config	auth.generic_oauth.groups_attribute_path	todo
-config	auth.generic_oauth.icon	todo
-config	auth.generic_oauth.id_token_attribute_name	todo
-config	auth.generic_oauth.jwk_set_url	todo
-config	auth.generic_oauth.login_attribute_path	todo
-config	auth.generic_oauth.name	todo
-config	auth.generic_oauth.name_attribute_path	todo
-config	auth.generic_oauth.org_attribute_path	todo
-config	auth.generic_oauth.org_mapping	todo
-config	auth.generic_oauth.role_attribute_path	todo
-config	auth.generic_oauth.role_attribute_strict	todo
-config	auth.generic_oauth.scopes	todo
-config	auth.generic_oauth.signout_redirect_url	todo
-config	auth.generic_oauth.skip_org_role_sync	todo
-config	auth.generic_oauth.team_ids	todo
-config	auth.generic_oauth.team_ids_attribute_path	todo
-config	auth.generic_oauth.teams_url	todo
-config	auth.generic_oauth.tls_client_ca	todo
-config	auth.generic_oauth.tls_client_cert	todo
-config	auth.generic_oauth.tls_client_key	todo
-config	auth.generic_oauth.tls_skip_verify_insecure	todo
-config	auth.generic_oauth.token_exchange_timeout	todo
-config	auth.generic_oauth.token_url	todo
-config	auth.generic_oauth.use_pkce	todo
-config	auth.generic_oauth.use_refresh_token	todo
-config	auth.generic_oauth.validate_id_token	todo
-config	auth.github.allow_assign_grafana_admin	todo
-config	auth.github.allow_sign_up	todo
-config	auth.github.allowed_domains	todo
-config	auth.github.allowed_organizations	todo
-config	auth.github.api_url	todo
-config	auth.github.auth_url	todo
-config	auth.github.auto_login	todo
-config	auth.github.client_id	todo
-config	auth.github.client_secret	todo
-config	auth.github.enabled	todo
-config	auth.github.icon	todo
-config	auth.github.name	todo
-config	auth.github.org_mapping	todo
-config	auth.github.role_attribute_path	todo
-config	auth.github.role_attribute_strict	todo
-config	auth.github.scopes	todo
-config	auth.github.signout_redirect_url	todo
-config	auth.github.skip_org_role_sync	todo
-config	auth.github.team_ids	todo
-config	auth.github.tls_client_ca	todo
-config	auth.github.tls_client_cert	todo
-config	auth.github.tls_client_key	todo
-config	auth.github.tls_skip_verify_insecure	todo
-config	auth.github.token_exchange_timeout	todo
-config	auth.github.token_url	todo
-config	auth.github.use_refresh_token	todo
-config	auth.gitlab.allow_assign_grafana_admin	todo
-config	auth.gitlab.allow_sign_up	todo
-config	auth.gitlab.allowed_domains	todo
-config	auth.gitlab.allowed_groups	todo
-config	auth.gitlab.api_url	todo
-config	auth.gitlab.auth_url	todo
-config	auth.gitlab.auto_login	todo
-config	auth.gitlab.client_id	todo
-config	auth.gitlab.client_secret	todo
-config	auth.gitlab.enabled	todo
-config	auth.gitlab.icon	todo
-config	auth.gitlab.jwk_set_url	todo
-config	auth.gitlab.name	todo
-config	auth.gitlab.org_mapping	todo
-config	auth.gitlab.role_attribute_path	todo
-config	auth.gitlab.role_attribute_strict	todo
-config	auth.gitlab.scopes	todo
-config	auth.gitlab.signout_redirect_url	todo
-config	auth.gitlab.skip_org_role_sync	todo
-config	auth.gitlab.tls_client_ca	todo
-config	auth.gitlab.tls_client_cert	todo
-config	auth.gitlab.tls_client_key	todo
-config	auth.gitlab.tls_skip_verify_insecure	todo
-config	auth.gitlab.token_exchange_timeout	todo
-config	auth.gitlab.token_url	todo
-config	auth.gitlab.use_pkce	todo
-config	auth.gitlab.use_refresh_token	todo
-config	auth.gitlab.validate_id_token	todo
-config	auth.google.allow_assign_grafana_admin	todo
-config	auth.google.allow_sign_up	todo
-config	auth.google.allowed_domains	todo
-config	auth.google.allowed_groups	todo
-config	auth.google.api_url	todo
-config	auth.google.auth_url	todo
-config	auth.google.auto_login	todo
-config	auth.google.client_id	todo
-config	auth.google.client_secret	todo
-config	auth.google.enabled	todo
-config	auth.google.hosted_domain	todo
-config	auth.google.icon	todo
-config	auth.google.jwk_set_url	todo
-config	auth.google.name	todo
-config	auth.google.org_mapping	todo
-config	auth.google.role_attribute_path	todo
-config	auth.google.role_attribute_strict	todo
-config	auth.google.scopes	todo
-config	auth.google.signout_redirect_url	todo
-config	auth.google.skip_org_role_sync	todo
-config	auth.google.tls_client_ca	todo
-config	auth.google.tls_client_cert	todo
-config	auth.google.tls_client_key	todo
-config	auth.google.tls_skip_verify_insecure	todo
-config	auth.google.token_exchange_timeout	todo
-config	auth.google.token_url	todo
-config	auth.google.use_pkce	todo
-config	auth.google.use_refresh_token	todo
-config	auth.google.validate_hd	todo
-config	auth.google.validate_id_token	todo
-config	auth.grafana_com.allow_sign_up	todo
-config	auth.grafana_com.allowed_organizations	todo
-config	auth.grafana_com.auto_login	todo
-config	auth.grafana_com.client_id	todo
-config	auth.grafana_com.client_secret	todo
-config	auth.grafana_com.enabled	todo
-config	auth.grafana_com.icon	todo
-config	auth.grafana_com.name	todo
-config	auth.grafana_com.scopes	todo
-config	auth.grafana_com.skip_org_role_sync	todo
-config	auth.grafana_com.use_refresh_token	todo
-config	auth.grafananet.allow_sign_up	todo
-config	auth.grafananet.allowed_organizations	todo
-config	auth.grafananet.client_id	todo
-config	auth.grafananet.client_secret	todo
-config	auth.grafananet.enabled	todo
-config	auth.grafananet.scopes	todo
-config	auth.grafananet.use_refresh_token	todo
-config	auth.id_response_header_enabled	todo
-config	auth.id_response_header_namespaces	todo
-config	auth.id_response_header_prefix	todo
-config	auth.jwt.allow_assign_grafana_admin	todo
-config	auth.jwt.auto_sign_up	todo
-config	auth.jwt.cache_ttl	todo
-config	auth.jwt.email_attribute_path	todo
-config	auth.jwt.email_claim	todo
-config	auth.jwt.enabled	todo
-config	auth.jwt.expect_claims	todo
-config	auth.jwt.groups_attribute_path	todo
-config	auth.jwt.header_name	todo
-config	auth.jwt.jwk_set_bearer_token_file	todo
-config	auth.jwt.jwk_set_file	todo
-config	auth.jwt.jwk_set_url	todo
-config	auth.jwt.jwk_set_value	todo
-config	auth.jwt.key_file	todo
-config	auth.jwt.key_id	todo
-config	auth.jwt.key_value	todo
-config	auth.jwt.org_attribute_path	todo
-config	auth.jwt.org_mapping	todo
-config	auth.jwt.role_attribute_path	todo
-config	auth.jwt.role_attribute_strict	todo
-config	auth.jwt.skip_org_role_sync	todo
-config	auth.jwt.tls_client_ca	todo
-config	auth.jwt.tls_skip_verify_insecure	todo
-config	auth.jwt.url_login	todo
-config	auth.jwt.username_attribute_path	todo
-config	auth.jwt.username_claim	todo
+config	auth.disable_login	n/a	No login form, cookie or session of its own: Orbit owns sign-in and sign-out
+config	auth.disable_login_form	n/a	No login form, cookie or session of its own: Orbit owns sign-in and sign-out
+config	auth.disable_signout_menu	n/a	No login form, cookie or session of its own: Orbit owns sign-in and sign-out
+config	auth.generic_oauth.allow_assign_grafana_admin	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.allow_sign_up	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.allowed_domains	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.allowed_groups	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.allowed_organizations	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.api_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.auth_style	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.auth_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.auto_login	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.client_id	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.client_secret	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.email_attribute_name	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.email_attribute_path	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.empty_scopes	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.enabled	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.groups_attribute_path	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.icon	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.id_token_attribute_name	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.jwk_set_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.login_attribute_path	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.name	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.name_attribute_path	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.org_attribute_path	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.org_mapping	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.role_attribute_path	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.role_attribute_strict	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.scopes	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.signout_redirect_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.skip_org_role_sync	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.team_ids	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.team_ids_attribute_path	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.teams_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.tls_client_ca	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.tls_client_cert	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.tls_client_key	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.tls_skip_verify_insecure	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.token_exchange_timeout	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.token_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.use_pkce	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.use_refresh_token	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.validate_id_token	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.allow_assign_grafana_admin	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.allow_sign_up	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.allowed_domains	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.allowed_organizations	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.api_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.auth_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.auto_login	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.client_id	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.client_secret	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.enabled	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.icon	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.name	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.org_mapping	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.role_attribute_path	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.role_attribute_strict	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.scopes	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.signout_redirect_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.skip_org_role_sync	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.team_ids	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.tls_client_ca	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.tls_client_cert	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.tls_client_key	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.tls_skip_verify_insecure	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.token_exchange_timeout	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.token_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.use_refresh_token	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.allow_assign_grafana_admin	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.allow_sign_up	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.allowed_domains	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.allowed_groups	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.api_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.auth_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.auto_login	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.client_id	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.client_secret	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.enabled	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.icon	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.jwk_set_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.name	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.org_mapping	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.role_attribute_path	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.role_attribute_strict	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.scopes	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.signout_redirect_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.skip_org_role_sync	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.tls_client_ca	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.tls_client_cert	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.tls_client_key	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.tls_skip_verify_insecure	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.token_exchange_timeout	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.token_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.use_pkce	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.use_refresh_token	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.validate_id_token	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.allow_assign_grafana_admin	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.allow_sign_up	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.allowed_domains	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.allowed_groups	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.api_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.auth_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.auto_login	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.client_id	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.client_secret	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.enabled	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.hosted_domain	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.icon	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.jwk_set_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.name	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.org_mapping	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.role_attribute_path	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.role_attribute_strict	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.scopes	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.signout_redirect_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.skip_org_role_sync	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.tls_client_ca	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.tls_client_cert	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.tls_client_key	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.tls_skip_verify_insecure	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.token_exchange_timeout	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.token_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.use_pkce	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.use_refresh_token	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.validate_hd	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.validate_id_token	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.grafana_com.allow_sign_up	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.grafana_com.allowed_organizations	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.grafana_com.auto_login	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.grafana_com.client_id	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.grafana_com.client_secret	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.grafana_com.enabled	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.grafana_com.icon	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.grafana_com.name	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.grafana_com.scopes	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.grafana_com.skip_org_role_sync	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.grafana_com.use_refresh_token	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.grafananet.allow_sign_up	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.grafananet.allowed_organizations	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.grafananet.client_id	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.grafananet.client_secret	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.grafananet.enabled	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.grafananet.scopes	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.grafananet.use_refresh_token	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.id_response_header_enabled	n/a	No identity response headers: the caller already knows who it is from Orbit
+config	auth.id_response_header_namespaces	n/a	No identity response headers: the caller already knows who it is from Orbit
+config	auth.id_response_header_prefix	n/a	No identity response headers: the caller already knows who it is from Orbit
+config	auth.jwt.allow_assign_grafana_admin	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.auto_sign_up	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.cache_ttl	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.email_attribute_path	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.email_claim	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.enabled	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.expect_claims	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.groups_attribute_path	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.header_name	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.jwk_set_bearer_token_file	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.jwk_set_file	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.jwk_set_url	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.jwk_set_value	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.key_file	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.key_id	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.key_value	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.org_attribute_path	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.org_mapping	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.role_attribute_path	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.role_attribute_strict	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.skip_org_role_sync	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.tls_client_ca	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.tls_skip_verify_insecure	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.url_login	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.username_attribute_path	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.username_claim	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
 config	auth.ldap.active_sync_enabled	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 config	auth.ldap.allow_sign_up	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 config	auth.ldap.config_file	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 config	auth.ldap.enabled	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 config	auth.ldap.skip_org_role_sync	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 config	auth.ldap.sync_cron	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
-config	auth.login_cookie_name	todo
-config	auth.login_maximum_inactive_lifetime_duration	todo
-config	auth.login_maximum_lifetime_duration	todo
-config	auth.managed_service_accounts_enabled	todo
-config	auth.oauth_allow_insecure_email_lookup	todo
-config	auth.oauth_auto_login	todo
-config	auth.oauth_login_error_message	todo
-config	auth.oauth_refresh_token_server_lock_min_wait_ms	todo
-config	auth.oauth_refresh_token_server_lock_wait_budget_ms	todo
-config	auth.oauth_state_cookie_max_age	todo
-config	auth.okta.allow_assign_grafana_admin	todo
-config	auth.okta.allow_sign_up	todo
-config	auth.okta.allowed_domains	todo
-config	auth.okta.allowed_groups	todo
-config	auth.okta.api_url	todo
-config	auth.okta.auth_url	todo
-config	auth.okta.auto_login	todo
-config	auth.okta.client_id	todo
-config	auth.okta.client_secret	todo
-config	auth.okta.enabled	todo
-config	auth.okta.icon	todo
-config	auth.okta.jwk_set_url	todo
-config	auth.okta.name	todo
-config	auth.okta.org_attribute_path	todo
-config	auth.okta.org_mapping	todo
-config	auth.okta.role_attribute_path	todo
-config	auth.okta.role_attribute_strict	todo
-config	auth.okta.scopes	todo
-config	auth.okta.signout_redirect_url	todo
-config	auth.okta.skip_org_role_sync	todo
-config	auth.okta.tls_client_ca	todo
-config	auth.okta.tls_client_cert	todo
-config	auth.okta.tls_client_key	todo
-config	auth.okta.tls_skip_verify_insecure	todo
-config	auth.okta.token_exchange_timeout	todo
-config	auth.okta.token_url	todo
-config	auth.okta.use_pkce	todo
-config	auth.okta.use_refresh_token	todo
-config	auth.okta.validate_id_token	todo
-config	auth.proxy.auto_sign_up	todo
-config	auth.proxy.enable_login_token	todo
-config	auth.proxy.enabled	todo
-config	auth.proxy.header_name	todo
-config	auth.proxy.header_property	todo
-config	auth.proxy.headers	todo
-config	auth.proxy.headers_encoded	todo
-config	auth.proxy.sync_ttl	todo
-config	auth.proxy.whitelist	todo
-config	auth.signout_redirect_url	todo
+config	auth.login_cookie_name	n/a	No login form, cookie or session of its own: Orbit owns sign-in and sign-out
+config	auth.login_maximum_inactive_lifetime_duration	n/a	No login form, cookie or session of its own: Orbit owns sign-in and sign-out
+config	auth.login_maximum_lifetime_duration	n/a	No login form, cookie or session of its own: Orbit owns sign-in and sign-out
+config	auth.managed_service_accounts_enabled	n/a	No plugin runtime, so no plugin-managed service accounts
+config	auth.oauth_allow_insecure_email_lookup	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.oauth_auto_login	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.oauth_login_error_message	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.oauth_refresh_token_server_lock_min_wait_ms	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.oauth_refresh_token_server_lock_wait_budget_ms	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.oauth_state_cookie_max_age	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.allow_assign_grafana_admin	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.allow_sign_up	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.allowed_domains	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.allowed_groups	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.api_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.auth_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.auto_login	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.client_id	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.client_secret	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.enabled	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.icon	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.jwk_set_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.name	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.org_attribute_path	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.org_mapping	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.role_attribute_path	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.role_attribute_strict	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.scopes	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.signout_redirect_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.skip_org_role_sync	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.tls_client_ca	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.tls_client_cert	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.tls_client_key	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.tls_skip_verify_insecure	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.token_exchange_timeout	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.token_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.use_pkce	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.use_refresh_token	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.validate_id_token	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.proxy.auto_sign_up	n/a	No proxy header sign-in: identity arrives only in the signed Orbit ticket
+config	auth.proxy.enable_login_token	n/a	No proxy header sign-in: identity arrives only in the signed Orbit ticket
+config	auth.proxy.enabled	n/a	No proxy header sign-in: identity arrives only in the signed Orbit ticket
+config	auth.proxy.header_name	n/a	No proxy header sign-in: identity arrives only in the signed Orbit ticket
+config	auth.proxy.header_property	n/a	No proxy header sign-in: identity arrives only in the signed Orbit ticket
+config	auth.proxy.headers	n/a	No proxy header sign-in: identity arrives only in the signed Orbit ticket
+config	auth.proxy.headers_encoded	n/a	No proxy header sign-in: identity arrives only in the signed Orbit ticket
+config	auth.proxy.sync_ttl	n/a	No proxy header sign-in: identity arrives only in the signed Orbit ticket
+config	auth.proxy.whitelist	n/a	No proxy header sign-in: identity arrives only in the signed Orbit ticket
+config	auth.signout_redirect_url	n/a	No login form, cookie or session of its own: Orbit owns sign-in and sign-out
 config	auth.sigv4_auth_enabled	todo
 config	auth.sigv4_verbose_logging	todo
-config	auth.token_rotation_interval_minutes	todo
+config	auth.token_rotation_interval_minutes	n/a	No login form, cookie or session of its own: Orbit owns sign-in and sign-out
 config	aws.allowed_auth_providers	todo
 config	aws.assume_role_enabled	todo
 config	aws.external_id	todo
@@ -724,24 +724,24 @@ config	azure.workload_identity_client_id	todo
 config	azure.workload_identity_enabled	todo
 config	azure.workload_identity_tenant_id	todo
 config	azure.workload_identity_token_file	todo
-config	cloud_migration.alert_rules_state	todo
-config	cloud_migration.create_access_policy_timeout	todo
-config	cloud_migration.create_upload_url_timeout	todo
-config	cloud_migration.delete_access_policy_timeout	todo
-config	cloud_migration.domain	todo
-config	cloud_migration.enabled	todo
-config	cloud_migration.fetch_access_policy_timeout	todo
-config	cloud_migration.fetch_instance_timeout	todo
-config	cloud_migration.frontend_poll_interval	todo
-config	cloud_migration.gcom_api_token	todo
-config	cloud_migration.get_snapshot_status_timeout	todo
-config	cloud_migration.gms_regional_label	todo
-config	cloud_migration.is_target	todo
-config	cloud_migration.report_event_timeout	todo
-config	cloud_migration.resource_storage_type	todo
-config	cloud_migration.snapshot_folder	todo
-config	cloud_migration.start_snapshot_timeout	todo
-config	cloud_migration.validate_key_timeout	todo
+config	cloud_migration.alert_rules_state	n/a	Zenith has no hosted cloud to migrate to
+config	cloud_migration.create_access_policy_timeout	n/a	Zenith has no hosted cloud to migrate to
+config	cloud_migration.create_upload_url_timeout	n/a	Zenith has no hosted cloud to migrate to
+config	cloud_migration.delete_access_policy_timeout	n/a	Zenith has no hosted cloud to migrate to
+config	cloud_migration.domain	n/a	Zenith has no hosted cloud to migrate to
+config	cloud_migration.enabled	n/a	Zenith has no hosted cloud to migrate to
+config	cloud_migration.fetch_access_policy_timeout	n/a	Zenith has no hosted cloud to migrate to
+config	cloud_migration.fetch_instance_timeout	n/a	Zenith has no hosted cloud to migrate to
+config	cloud_migration.frontend_poll_interval	n/a	Zenith has no hosted cloud to migrate to
+config	cloud_migration.gcom_api_token	n/a	Zenith has no hosted cloud to migrate to
+config	cloud_migration.get_snapshot_status_timeout	n/a	Zenith has no hosted cloud to migrate to
+config	cloud_migration.gms_regional_label	n/a	Zenith has no hosted cloud to migrate to
+config	cloud_migration.is_target	n/a	Zenith has no hosted cloud to migrate to
+config	cloud_migration.report_event_timeout	n/a	Zenith has no hosted cloud to migrate to
+config	cloud_migration.resource_storage_type	n/a	Zenith has no hosted cloud to migrate to
+config	cloud_migration.snapshot_folder	n/a	Zenith has no hosted cloud to migrate to
+config	cloud_migration.start_snapshot_timeout	n/a	Zenith has no hosted cloud to migrate to
+config	cloud_migration.validate_key_timeout	n/a	Zenith has no hosted cloud to migrate to
 config	dashboard_cleanup.batch_size	todo
 config	dashboard_cleanup.interval	todo
 config	dashboards.dashboard_performance_metrics	todo
@@ -750,38 +750,38 @@ config	dashboards.default_preload	todo
 config	dashboards.min_refresh_interval	todo
 config	dashboards.panel_series_limit	todo
 config	dashboards.versions_to_keep	todo
-config	database.ca_cert_path	todo
-config	database.cache_mode	todo
-config	database.client_cert_path	todo
-config	database.client_key_path	todo
+config	database.ca_cert_path	n/a	TLS options are parameters of the ZENITH_DATABASE_URL connection URL
+config	database.cache_mode	n/a	PostgreSQL only, configured by one URL in ZENITH_DATABASE_URL
+config	database.client_cert_path	n/a	TLS options are parameters of the ZENITH_DATABASE_URL connection URL
+config	database.client_key_path	n/a	TLS options are parameters of the ZENITH_DATABASE_URL connection URL
 config	database.conn_max_lifetime	todo
 config	database.delete_auto_gen_ids	todo
-config	database.ensure_default_org_and_user	todo
+config	database.ensure_default_org_and_user	n/a	The first migration always creates the Main org, and there is no default user
 config	database.force_dashboard_title_index	todo
 config	database.high_availability	todo
-config	database.host	todo
+config	database.host	n/a	PostgreSQL only, configured by one URL in ZENITH_DATABASE_URL
 config	database.instrument_queries	todo
 config	database.isolation_level	todo
 config	database.locking_attempt_timeout_sec	todo
 config	database.log_queries	todo
 config	database.max_idle_conn	todo
-config	database.max_open_conn	todo
-config	database.migration_locking	todo
-config	database.mysql_interpolate_params	todo
-config	database.mysql_max_allowed_packet	todo
-config	database.name	todo
-config	database.password	todo
-config	database.path	todo
+config	database.max_open_conn	done
+config	database.migration_locking	n/a	Migrations always take a database lock
+config	database.mysql_interpolate_params	n/a	PostgreSQL only, configured by one URL in ZENITH_DATABASE_URL
+config	database.mysql_max_allowed_packet	n/a	PostgreSQL only, configured by one URL in ZENITH_DATABASE_URL
+config	database.name	n/a	PostgreSQL only, configured by one URL in ZENITH_DATABASE_URL
+config	database.password	n/a	PostgreSQL only, configured by one URL in ZENITH_DATABASE_URL
+config	database.path	n/a	PostgreSQL only, configured by one URL in ZENITH_DATABASE_URL
 config	database.query_retries	todo
-config	database.server_cert_name	todo
+config	database.server_cert_name	n/a	TLS options are parameters of the ZENITH_DATABASE_URL connection URL
 config	database.skip_migrations	todo
-config	database.ssl_mode	todo
-config	database.ssl_sni	todo
+config	database.ssl_mode	n/a	TLS options are parameters of the ZENITH_DATABASE_URL connection URL
+config	database.ssl_sni	n/a	TLS options are parameters of the ZENITH_DATABASE_URL connection URL
 config	database.transaction_retries	todo
-config	database.type	todo
+config	database.type	n/a	PostgreSQL only, configured by one URL in ZENITH_DATABASE_URL
 config	database.url	todo
-config	database.user	todo
-config	database.wal	todo
+config	database.user	n/a	PostgreSQL only, configured by one URL in ZENITH_DATABASE_URL
+config	database.wal	n/a	PostgreSQL only, configured by one URL in ZENITH_DATABASE_URL
 config	dataproxy.dialTimeout	todo
 config	dataproxy.expect_continue_timeout_seconds	todo
 config	dataproxy.forward_user_agent	todo
@@ -813,7 +813,7 @@ config	date_formats.use_browser_locale	todo
 config	emails.content_types	todo
 config	emails.templates_pattern	todo
 config	emails.welcome_email_on_sign_up	todo
-config	enterprise.license_path	todo
+config	enterprise.license_path	n/a	Zenith has no paid licence or marketplace
 config	environment.local_file_system_available	todo
 config	explore.defaultTimeOffset	todo
 config	explore.enabled	todo
@@ -844,35 +844,35 @@ config	external_image_storage.webdav.password	todo
 config	external_image_storage.webdav.public_url	todo
 config	external_image_storage.webdav.url	todo
 config	external_image_storage.webdav.username	todo
-config	feature_toggles.enable	todo
-config	feature_toggles.openfeature.cache_ttl	todo
-config	feature_toggles.openfeature.provider	todo
-config	feature_toggles.openfeature.url	todo
+config	feature_toggles.enable	n/a	Zenith has no feature toggle system
+config	feature_toggles.openfeature.cache_ttl	n/a	Zenith has no feature toggle system
+config	feature_toggles.openfeature.provider	n/a	Zenith has no feature toggle system
+config	feature_toggles.openfeature.url	n/a	Zenith has no feature toggle system
 config	folder.deleted_resource_cleanup_interval	todo
 config	folder.pending_deletion_resource_enabled	todo
-config	frontend_dev.fail_tests_on_console	todo
-config	frontend_dev.server_url	todo
+config	frontend_dev.fail_tests_on_console	n/a	Upstream frontend test tooling
+config	frontend_dev.server_url	n/a	Upstream frontend test tooling
 config	geomap.default_baselayer_config	todo
 config	geomap.enable_custom_baselayers	todo
-config	grafana_com.api_url	todo
-config	grafana_com.proxy_token	todo
-config	grafana_com.sso_api_token	todo
-config	grafana_com.url	todo
-config	grafana_net.url	todo
-config	grpc_server.address	todo
-config	grpc_server.cert_file	todo
-config	grpc_server.cert_key	todo
-config	grpc_server.enable_logging	todo
-config	grpc_server.keepalive_min_time	todo
-config	grpc_server.keepalive_time	todo
-config	grpc_server.keepalive_timeout	todo
-config	grpc_server.max_connection_age	todo
-config	grpc_server.max_connection_age_grace	todo
-config	grpc_server.max_connection_idle	todo
-config	grpc_server.max_recv_msg_size	todo
-config	grpc_server.max_send_msg_size	todo
-config	grpc_server.network	todo
-config	grpc_server.use_tls	todo
+config	grafana_com.api_url	n/a	Zenith has no connection to grafana.com
+config	grafana_com.proxy_token	n/a	Zenith has no connection to grafana.com
+config	grafana_com.sso_api_token	n/a	Zenith has no connection to grafana.com
+config	grafana_com.url	n/a	Zenith has no connection to grafana.com
+config	grafana_net.url	n/a	Zenith has no connection to grafana.com
+config	grpc_server.address	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	grpc_server.cert_file	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	grpc_server.cert_key	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	grpc_server.enable_logging	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	grpc_server.keepalive_min_time	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	grpc_server.keepalive_time	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	grpc_server.keepalive_timeout	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	grpc_server.max_connection_age	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	grpc_server.max_connection_age_grace	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	grpc_server.max_connection_idle	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	grpc_server.max_recv_msg_size	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	grpc_server.max_send_msg_size	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	grpc_server.network	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	grpc_server.use_tls	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
 config	help.enabled	todo
 config	live.allowed_origins	todo
 config	live.client_queue_max_size	todo
@@ -884,13 +884,13 @@ config	live.max_connections	todo
 config	live.message_size_limit	todo
 config	log.console.format	todo
 config	log.console.level	todo
-config	log.file.daily_rotate	todo
-config	log.file.format	todo
-config	log.file.level	todo
-config	log.file.log_rotate	todo
-config	log.file.max_days	todo
-config	log.file.max_lines	todo
-config	log.file.max_size_shift	todo
+config	log.file.daily_rotate	n/a	Logs go to stdout only, the container runtime collects and rotates them
+config	log.file.format	n/a	Logs go to stdout only, the container runtime collects and rotates them
+config	log.file.level	n/a	Logs go to stdout only, the container runtime collects and rotates them
+config	log.file.log_rotate	n/a	Logs go to stdout only, the container runtime collects and rotates them
+config	log.file.max_days	n/a	Logs go to stdout only, the container runtime collects and rotates them
+config	log.file.max_lines	n/a	Logs go to stdout only, the container runtime collects and rotates them
+config	log.file.max_size_shift	n/a	Logs go to stdout only, the container runtime collects and rotates them
 config	log.filters	todo
 config	log.frontend.api_key	todo
 config	log.frontend.bot_filter_enabled	todo
@@ -904,14 +904,14 @@ config	log.frontend.internal_logger_level	todo
 config	log.frontend.log_endpoint_burst_limit	todo
 config	log.frontend.log_endpoint_requests_per_second_limit	todo
 config	log.frontend.track_resources	todo
-config	log.level	todo
-config	log.mode	todo
-config	log.syslog.address	todo
-config	log.syslog.facility	todo
-config	log.syslog.format	todo
-config	log.syslog.level	todo
-config	log.syslog.network	todo
-config	log.syslog.tag	todo
+config	log.level	done
+config	log.mode	n/a	Logs go to stdout only, the container runtime collects and rotates them
+config	log.syslog.address	n/a	Logs go to stdout only, the container runtime collects and rotates them
+config	log.syslog.facility	n/a	Logs go to stdout only, the container runtime collects and rotates them
+config	log.syslog.format	n/a	Logs go to stdout only, the container runtime collects and rotates them
+config	log.syslog.level	n/a	Logs go to stdout only, the container runtime collects and rotates them
+config	log.syslog.network	n/a	Logs go to stdout only, the container runtime collects and rotates them
+config	log.syslog.tag	n/a	Logs go to stdout only, the container runtime collects and rotates them
 config	log.user_facing_default_error	todo
 config	metrics.basic_auth_password	todo
 config	metrics.basic_auth_username	todo
@@ -922,48 +922,48 @@ config	metrics.graphite.address	todo
 config	metrics.graphite.prefix	todo
 config	metrics.interval_seconds	todo
 config	metrics.total_stats_collector_interval_seconds	todo
-config	nats.advertise_address	todo
-config	nats.auth_mode	todo
-config	nats.client_listen	todo
-config	nats.client_listen_address	todo
-config	nats.client_port	todo
-config	nats.client_urls	todo
-config	nats.cluster_port	todo
-config	nats.cluster_tls_ca_path	todo
-config	nats.cluster_tls_cert_path	todo
-config	nats.cluster_tls_key_path	todo
-config	nats.credentials_file	todo
-config	nats.discovery_enabled	todo
-config	nats.discovery_interval	todo
-config	nats.discovery_ttl	todo
-config	nats.enabled	todo
-config	nats.listen_address	todo
-config	nats.mode	todo
-config	nats.notification_metadata	todo
-config	nats.notifier	todo
-config	nats.notifier_shadow	todo
-config	nats.notifier_watch_max_age	todo
-config	nats.publisher_credentials_file	todo
-config	nats.subscriber_credentials_file	todo
-config	nats.tls_ca_cert_path	todo
-config	nats.tls_cert_path	todo
-config	nats.tls_enabled	todo
-config	nats.tls_insecure_skip_verify	todo
-config	nats.tls_key_path	todo
-config	nats.tls_server_name	todo
-config	nats.token	todo
-config	nats.token_exchange_audiences	todo
-config	news.news_feed_enabled	todo
+config	nats.advertise_address	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.auth_mode	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.client_listen	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.client_listen_address	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.client_port	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.client_urls	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.cluster_port	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.cluster_tls_ca_path	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.cluster_tls_cert_path	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.cluster_tls_key_path	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.credentials_file	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.discovery_enabled	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.discovery_interval	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.discovery_ttl	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.enabled	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.listen_address	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.mode	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.notification_metadata	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.notifier	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.notifier_shadow	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.notifier_watch_max_age	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.publisher_credentials_file	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.subscriber_credentials_file	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.tls_ca_cert_path	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.tls_cert_path	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.tls_enabled	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.tls_insecure_skip_verify	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.tls_key_path	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.tls_server_name	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.token	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.token_exchange_audiences	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	news.news_feed_enabled	n/a	Zenith has no news feed
 config	panels.disable_sanitize_html	todo
 config	panels.enable_alpha	todo
-config	paths.bundled_plugins	todo
+config	paths.bundled_plugins	n/a	No plugin runtime: data sources and panels are built into the binary
 config	paths.data	todo
 config	paths.logs	todo
 config	paths.permitted_provisioning_paths	todo
-config	paths.plugins	todo
+config	paths.plugins	n/a	No plugin runtime: data sources and panels are built into the binary
 config	paths.provisioning	todo
 config	paths.temp_data_lifetime	todo
-config	plugin.canvas.as_external	todo
+config	plugin.canvas.as_external	n/a	No plugin runtime: data sources and panels are built into the binary
 config	plugin.grafana-image-renderer.grpc_host	todo
 config	plugin.grafana-image-renderer.grpc_port	todo
 config	plugin.grafana-image-renderer.rendering_args	todo
@@ -983,31 +983,31 @@ config	plugin.grafana-image-renderer.rendering_viewport_device_scale_factor	todo
 config	plugin.grafana-image-renderer.rendering_viewport_max_device_scale_factor	todo
 config	plugin.grafana-image-renderer.rendering_viewport_max_height	todo
 config	plugin.grafana-image-renderer.rendering_viewport_max_width	todo
-config	plugins.allow_loading_unsigned_plugins	todo
-config	plugins.app_tls_skip_verify_insecure	todo
-config	plugins.arrow_query_data_plugins	todo
-config	plugins.disable_plugins	todo
-config	plugins.enable_alpha	todo
-config	plugins.enable_local_plugin_auth	todo
-config	plugins.forward_host_env_vars	todo
-config	plugins.local_api_url	todo
-config	plugins.log_backend_requests	todo
-config	plugins.plugin_admin_enabled	todo
-config	plugins.plugin_admin_external_manage_enabled	todo
-config	plugins.plugin_catalog_hidden_plugins	todo
-config	plugins.plugin_catalog_url	todo
-config	plugins.preinstall	todo
-config	plugins.preinstall_auto_update	todo
-config	plugins.preinstall_disabled	todo
-config	plugins.preinstall_sync	todo
-config	plugins.public_key_retrieval_disabled	todo
-config	plugins.public_key_retrieval_on_startup	todo
-config	plugins.restricted_apis_allowlist.composer	todo
-config	plugins.restricted_apis_allowlist.dashboardMutationAPI	todo
-config	plugins.restricted_apis_allowlist.extensionSidebar	todo
-config	plugins.restricted_apis_allowlist.queryCoauthoring	todo
-config	plugins.update_strategy	todo
-config	plugins_marketplace.license_directory	todo
+config	plugins.allow_loading_unsigned_plugins	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.app_tls_skip_verify_insecure	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.arrow_query_data_plugins	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.disable_plugins	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.enable_alpha	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.enable_local_plugin_auth	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.forward_host_env_vars	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.local_api_url	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.log_backend_requests	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.plugin_admin_enabled	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.plugin_admin_external_manage_enabled	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.plugin_catalog_hidden_plugins	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.plugin_catalog_url	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.preinstall	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.preinstall_auto_update	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.preinstall_disabled	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.preinstall_sync	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.public_key_retrieval_disabled	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.public_key_retrieval_on_startup	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.restricted_apis_allowlist.composer	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.restricted_apis_allowlist.dashboardMutationAPI	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.restricted_apis_allowlist.extensionSidebar	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.restricted_apis_allowlist.queryCoauthoring	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.update_strategy	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins_marketplace.license_directory	n/a	Zenith has no paid licence or marketplace
 config	profile.enabled	todo
 config	provisioning.allow_image_rendering	todo
 config	provisioning.allow_insecure	todo
@@ -1036,27 +1036,27 @@ config	query.concurrent_query_limit	todo
 config	query_history.enabled	todo
 config	quota.alerting_rule_evaluation_results	todo
 config	quota.alerting_rule_group_rules	todo
-config	quota.enabled	todo
+config	quota.enabled	n/a	A limit applies only where one is set, so there is nothing to switch on
 config	quota.global_alert_rule	todo
 config	quota.global_api_key	todo
 config	quota.global_correlations	todo
 config	quota.global_dashboard	todo
 config	quota.global_file	todo
 config	quota.global_org	todo
-config	quota.global_session	todo
+config	quota.global_session	n/a	Zenith holds no sessions to count
 config	quota.global_user	todo
 config	quota.org_alert_rule	todo
-config	quota.org_api_key	todo
+config	quota.org_api_key	done
 config	quota.org_dashboard	todo
 config	quota.org_data_source	todo
-config	quota.org_user	todo
-config	quota.user_org	todo
+config	quota.org_user	done
+config	quota.user_org	done
 config	rbac.global_role_seeding_enabled	todo
-config	rbac.iam_client.enabled	todo
-config	rbac.leader_election.enabled	todo
-config	rbac.leader_election.identity	todo
-config	rbac.leader_election.lease_duration	todo
-config	rbac.leader_election.retry_period	todo
+config	rbac.iam_client.enabled	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	rbac.leader_election.enabled	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	rbac.leader_election.identity	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	rbac.leader_election.lease_duration	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	rbac.leader_election.retry_period	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
 config	rbac.permission_cache	todo
 config	rbac.permission_validation_enabled	todo
 config	rbac.plugins_cleanup	todo
@@ -1087,17 +1087,17 @@ config	rendering.server_url	todo
 config	search.dashboard_loading_batch_size	todo
 config	search.full_reindex_interval	todo
 config	search.index_update_interval	todo
-config	secrets_manager.data_keys_cache_cleanup_interval	todo
-config	secrets_manager.data_keys_cache_encryption_key	todo
-config	secrets_manager.data_keys_cache_ttl	todo
-config	secrets_manager.data_keys_cache_use_redis	todo
-config	secrets_manager.data_keys_redis_prefix	todo
-config	secrets_manager.data_keys_redis_url	todo
-config	secrets_manager.encryption.secret_key.v1.secret_key	todo
-config	secrets_manager.encryption_provider	todo
-config	secrets_manager.register_api_server	todo
-config	secrets_manager.run_data_key_migration	todo
-config	secrets_manager.run_secrets_db_migrations	todo
+config	secrets_manager.data_keys_cache_cleanup_interval	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	secrets_manager.data_keys_cache_encryption_key	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	secrets_manager.data_keys_cache_ttl	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	secrets_manager.data_keys_cache_use_redis	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	secrets_manager.data_keys_redis_prefix	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	secrets_manager.data_keys_redis_url	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	secrets_manager.encryption.secret_key.v1.secret_key	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	secrets_manager.encryption_provider	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	secrets_manager.register_api_server	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	secrets_manager.run_data_key_migration	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	secrets_manager.run_secrets_db_migrations	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
 config	secretscan.base_url	todo
 config	secretscan.enabled	todo
 config	secretscan.interval	todo
@@ -1112,32 +1112,32 @@ config	secure_socks_datasource_proxy.root_ca_cert	todo
 config	secure_socks_datasource_proxy.server_name	todo
 config	secure_socks_datasource_proxy.show_ui	todo
 config	security.actions_allow_post_url	todo
-config	security.admin_email	todo
+config	security.admin_email	n/a	No built-in admin account: the superadmin comes from the Orbit ticket
 config	security.admin_password	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
-config	security.admin_user	todo
+config	security.admin_user	n/a	No built-in admin account: the superadmin comes from the Orbit ticket
 config	security.allow_embedding	todo
 config	security.asset_sri_checks_enabled	todo
 config	security.available_encryption_providers	todo
-config	security.brute_force_login_protection_max_attempts	todo
+config	security.brute_force_login_protection_max_attempts	n/a	No login form to protect from guessing
 config	security.content_security_policy	todo
 config	security.content_security_policy_report_only	todo
 config	security.content_security_policy_report_only_template	todo
 config	security.content_security_policy_template	todo
-config	security.cookie_samesite	todo
-config	security.cookie_secure	todo
-config	security.csrf_always_check	todo
+config	security.cookie_samesite	n/a	Zenith sets no cookies
+config	security.cookie_secure	n/a	Zenith sets no cookies
+config	security.csrf_always_check	n/a	Every state change with a ticket is always checked for the same origin
 config	security.data_source_proxy_whitelist	todo
-config	security.disable_brute_force_login_protection	todo
-config	security.disable_gravatar	todo
-config	security.disable_initial_admin_creation	todo
-config	security.disable_ip_address_login_protection	todo
-config	security.disable_username_login_protection	todo
+config	security.disable_brute_force_login_protection	n/a	No login form to protect from guessing
+config	security.disable_gravatar	n/a	Zenith fetches no third-party avatars
+config	security.disable_initial_admin_creation	n/a	No built-in admin account: the superadmin comes from the Orbit ticket
+config	security.disable_ip_address_login_protection	n/a	No login form to protect from guessing
+config	security.disable_username_login_protection	n/a	No login form to protect from guessing
 config	security.enable_frontend_sandbox_for_plugins	todo
 config	security.encryption.data_keys_cache_cleanup_interval	todo
 config	security.encryption.data_keys_cache_ttl	todo
 config	security.encryption_provider	todo
 config	security.form_action_additional_hosts	todo
-config	security.gravatar_url	todo
+config	security.gravatar_url	n/a	Zenith fetches no third-party avatars
 config	security.secret_key	todo
 config	security.smtp.host_allow_list	todo
 config	security.smtp.host_deny_list	todo
@@ -1148,27 +1148,27 @@ config	security.strict_transport_security_subdomains	todo
 config	security.x_content_type_options	todo
 config	security.x_xss_protection	todo
 config	server.cdn_url	todo
-config	server.cert_file	todo
-config	server.cert_key	todo
-config	server.cert_pass	todo
-config	server.certs_watch_interval	todo
-config	server.domain	todo
+config	server.cert_file	n/a	TLS ends at Orbit: Zenith serves plain HTTP on the private network
+config	server.cert_key	n/a	TLS ends at Orbit: Zenith serves plain HTTP on the private network
+config	server.cert_pass	n/a	TLS ends at Orbit: Zenith serves plain HTTP on the private network
+config	server.certs_watch_interval	n/a	TLS ends at Orbit: Zenith serves plain HTTP on the private network
+config	server.domain	n/a	Orbit strips the /tools/zenith/ prefix and owns the public host name
 config	server.enable_gzip	todo
-config	server.enforce_domain	todo
-config	server.http_addr	todo
-config	server.http_port	todo
-config	server.min_tls_version	todo
-config	server.protocol	todo
+config	server.enforce_domain	n/a	Orbit strips the /tools/zenith/ prefix and owns the public host name
+config	server.http_addr	done
+config	server.http_port	done
+config	server.min_tls_version	n/a	TLS ends at Orbit: Zenith serves plain HTTP on the private network
+config	server.protocol	n/a	TLS ends at Orbit: Zenith serves plain HTTP on the private network
 config	server.read_timeout	todo
-config	server.root_url	todo
+config	server.root_url	n/a	Orbit strips the /tools/zenith/ prefix and owns the public host name
 config	server.router_logging	todo
-config	server.serve_from_sub_path	todo
-config	server.serve_on_socket	todo
-config	server.socket	todo
-config	server.socket_gid	todo
-config	server.socket_mode	todo
+config	server.serve_from_sub_path	n/a	Orbit strips the /tools/zenith/ prefix and owns the public host name
+config	server.serve_on_socket	n/a	Zenith listens on TCP only, set with ZENITH_BIND
+config	server.socket	n/a	Zenith listens on TCP only, set with ZENITH_BIND
+config	server.socket_gid	n/a	Zenith listens on TCP only, set with ZENITH_BIND
+config	server.socket_mode	n/a	Zenith listens on TCP only, set with ZENITH_BIND
 config	server.static_root_path	todo
-config	service_accounts.token_expiration_day_limit	todo
+config	service_accounts.token_expiration_day_limit	done
 config	short_links.expire_time	todo
 config	smtp.cert_file	todo
 config	smtp.ehlo_identity	todo
@@ -1191,8 +1191,8 @@ config	snapshots.public_mode	todo
 config	sql_datasources.max_conn_lifetime_default	todo
 config	sql_datasources.max_idle_conns_default	todo
 config	sql_datasources.max_open_conns_default	todo
-config	sso_settings.configurable_providers	todo
-config	sso_settings.reload_interval	todo
+config	sso_settings.configurable_providers	n/a	No SSO providers to configure: Orbit is the only sign-in
+config	sso_settings.reload_interval	n/a	No SSO providers to configure: Orbit is the only sign-in
 config	storage.allow_unsanitized_svg_upload	todo
 config	support_bundles.enabled	todo
 config	support_bundles.public_keys	todo
@@ -1307,31 +1307,31 @@ config	unified_alerting.state_periodic_save_batch_size	todo
 config	unified_alerting.state_periodic_save_interval	todo
 config	unified_alerting.state_periodic_save_jitter_enabled	todo
 config	unified_alerting.validate_template_external_url	todo
-config	unified_storage.blob_garbage_collection_dry_run	todo
-config	unified_storage.blob_garbage_collection_enabled	todo
-config	unified_storage.index_path	todo
-config	unified_storage.key_path_reconciliation_enabled	todo
-config	unified_storage.migration_locking	todo
-config	users.allow_org_create	todo
-config	users.allow_sign_up	todo
-config	users.auto_assign_org	todo
-config	users.auto_assign_org_id	todo
-config	users.auto_assign_org_role	todo
+config	unified_storage.blob_garbage_collection_dry_run	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	unified_storage.blob_garbage_collection_enabled	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	unified_storage.index_path	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	unified_storage.key_path_reconciliation_enabled	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	unified_storage.migration_locking	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	users.allow_org_create	n/a	Only a superadmin creates orgs
+config	users.allow_sign_up	n/a	No sign-up, invitation or email verification: Orbit supplies verified identities
+config	users.auto_assign_org	done
+config	users.auto_assign_org_id	done
+config	users.auto_assign_org_role	done
 config	users.default_language	todo
 config	users.default_theme	todo
-config	users.external_manage_info	todo
-config	users.external_manage_link_name	todo
-config	users.external_manage_link_url	todo
+config	users.external_manage_info	n/a	Users are managed in Orbit, Zenith has no invite page to redirect
+config	users.external_manage_link_name	n/a	Users are managed in Orbit, Zenith has no invite page to redirect
+config	users.external_manage_link_url	n/a	Users are managed in Orbit, Zenith has no invite page to redirect
 config	users.hidden_users	todo
 config	users.home_page	todo
 config	users.last_seen_update_interval	todo
 config	users.login_default_org_id	todo
-config	users.login_hint	todo
+config	users.login_hint	n/a	No sign-up, invitation or email verification: Orbit supplies verified identities
 config	users.password_hint	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
-config	users.user_invite_max_lifetime_duration	todo
-config	users.verification_email_max_lifetime_duration	todo
-config	users.verify_email_enabled	todo
-config	users.viewers_can_edit	todo
+config	users.user_invite_max_lifetime_duration	n/a	No sign-up, invitation or email verification: Orbit supplies verified identities
+config	users.verification_email_max_lifetime_duration	n/a	No sign-up, invitation or email verification: Orbit supplies verified identities
+config	users.verify_email_enabled	n/a	No sign-up, invitation or email verification: Orbit supplies verified identities
+config	users.viewers_can_edit	n/a	Viewers never edit in Zenith
 contact-point	configure-alertmanager	todo
 contact-point	configure-amazon-sns	todo
 contact-point	configure-discord	todo
@@ -1726,7 +1726,7 @@ toggle	alerting.folderHasRulesLabel	todo
 toggle	alerting.gmaOnlyListView	todo
 toggle	alerting.hybridSearch	todo
 toggle	alerting.legacyGroupsMigration	todo
-toggle	alerting.manualAssistantInvestigation	todo
+toggle	alerting.manualAssistantInvestigation	n/a	Depends on the hosted upstream assistant service
 toggle	alerting.notificationsAPIV1Beta1	todo
 toggle	alerting.optimizer	todo
 toggle	alerting.prometheusConversionRuleSequences	todo
@@ -1740,12 +1740,12 @@ toggle	alerting.ruleStatusSync	todo
 toggle	alerting.rulesAPIV2	todo
 toggle	alerting.stateManagerRequireWarm	todo
 toggle	alerting.syncExternalAlertmanager	todo
-toggle	alertingAIAnalyzeCentralStateHistory	todo
-toggle	alertingAIGenTemplates	todo
+toggle	alertingAIAnalyzeCentralStateHistory	n/a	Depends on the hosted upstream assistant service
+toggle	alertingAIGenTemplates	n/a	Depends on the hosted upstream assistant service
 toggle	alertingAlertListPanelEnhancements	todo
 toggle	alertingBacktesting	todo
 toggle	alertingDisableSendAlertsExternal	todo
-toggle	alertingEnrichmentAssistantInvestigations	todo
+toggle	alertingEnrichmentAssistantInvestigations	n/a	Depends on the hosted upstream assistant service
 toggle	alertingEnrichmentPerRule	todo
 toggle	alertingIgnorePendingForNoDataAndError	todo
 toggle	alertingImportAlertmanagerAPI	todo
@@ -1770,31 +1770,31 @@ toggle	alertingUseNewSimplifiedRoutingHashAlgorithm	todo
 toggle	alertmanagerRemotePrimary	todo
 toggle	analyticsFramework	todo
 toggle	annotationPermissionUpdate	todo
-toggle	appPlatform.sdkNatsInformers	todo
-toggle	appPlatformGrpcClientAuth	todo
-toggle	appplugins.handleProxyRequests	todo
-toggle	appplugins.loadAppManifest	todo
-toggle	appplugins.registerAPIServer	todo
-toggle	appplugins.rewriteLegacyAPIs	todo
-toggle	assistant.dashboard.artifacts	todo
-toggle	assistant.dashboardPlanBuildingScreen	todo
-toggle	assistant.dashboardPlanEditing	todo
-toggle	assistant.dashboardPlanning	todo
-toggle	assistant.frontend.tools.dashboardTemplates	todo
-toggle	assistant.fullscreenWorkspace	todo
-toggle	auditLoggingAppPlatform	todo
-toggle	auth.tokenRotationGracePeriod	todo
-toggle	authZGRPCServer	todo
-toggle	authz.legacyUserPermissions	todo
-toggle	authz.legacyUserPermissionsRemote	todo
-toggle	authz.legacyUserPermissionsSearch	todo
-toggle	authz.legacyUserPermissionsSearchShadow	todo
-toggle	authz.legacyUserPermissionsShadow	todo
-toggle	authz.listFoldersViaSearch	todo
-toggle	authz.useLegacyCheck	todo
-toggle	authz.useLegacyCheckShadow	todo
-toggle	authz.userPermissions	todo
-toggle	authzDelegationChecks	todo
+toggle	appPlatform.sdkNatsInformers	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	appPlatformGrpcClientAuth	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	appplugins.handleProxyRequests	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	appplugins.loadAppManifest	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	appplugins.registerAPIServer	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	appplugins.rewriteLegacyAPIs	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	assistant.dashboard.artifacts	n/a	Depends on the hosted upstream assistant service
+toggle	assistant.dashboardPlanBuildingScreen	n/a	Depends on the hosted upstream assistant service
+toggle	assistant.dashboardPlanEditing	n/a	Depends on the hosted upstream assistant service
+toggle	assistant.dashboardPlanning	n/a	Depends on the hosted upstream assistant service
+toggle	assistant.frontend.tools.dashboardTemplates	n/a	Depends on the hosted upstream assistant service
+toggle	assistant.fullscreenWorkspace	n/a	Depends on the hosted upstream assistant service
+toggle	auditLoggingAppPlatform	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	auth.tokenRotationGracePeriod	n/a	Upstream sign-in internals: Orbit signs people in
+toggle	authZGRPCServer	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
+toggle	authz.legacyUserPermissions	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
+toggle	authz.legacyUserPermissionsRemote	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
+toggle	authz.legacyUserPermissionsSearch	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
+toggle	authz.legacyUserPermissionsSearchShadow	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
+toggle	authz.legacyUserPermissionsShadow	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
+toggle	authz.listFoldersViaSearch	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
+toggle	authz.useLegacyCheck	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
+toggle	authz.useLegacyCheckShadow	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
+toggle	authz.userPermissions	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
+toggle	authzDelegationChecks	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
 toggle	awsAssumeRolePerDatasourceExternalId	todo
 toggle	awsAsyncQueryCaching	todo
 toggle	awsDatasourcesHttpProxy	todo
@@ -1804,12 +1804,12 @@ toggle	azureMonitorEnableUserAuth	todo
 toggle	azureMonitorLogsBuilderEditor	todo
 toggle	azureMonitorPrometheusExemplars	todo
 toggle	azureResourcePickerUpdates	todo
-toggle	cacheConfigUnifiedStorageMigration	todo
+toggle	cacheConfigUnifiedStorageMigration	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	canvasPanelNesting	todo
 toggle	canvasPanelPanZoom	todo
-toggle	cdnPluginsLoadFirst	todo
+toggle	cdnPluginsLoadFirst	n/a	No plugin runtime to switch
 toggle	clickHouseConfigValidation	todo
-toggle	cloudRBACRoles	todo
+toggle	cloudRBACRoles	n/a	Only meaningful in the hosted upstream cloud
 toggle	cloudWatchBatchQueries	todo
 toggle	cloudWatchCrossAccountQuerying	todo
 toggle	cloudWatchNewLabelParsing	todo
@@ -1829,14 +1829,14 @@ toggle	dashboardLevelTimeMacros	todo
 toggle	dashboardLibrary	todo
 toggle	dashboardNewLayouts	todo
 toggle	dashboardTemplates	todo
-toggle	dashboardTemplatesAssistantButton	todo
+toggle	dashboardTemplatesAssistantButton	n/a	Depends on the hosted upstream assistant service
 toggle	dashboardValidatorApp	todo
 toggle	dashboards.disableLiveSaveNotices	todo
 toggle	dashboards.disablePublicDashboards	todo
 toggle	datasource.useNewCRUDAPIs	todo
 toggle	datasourceConnectionsTab	todo
 toggle	datasourceLegacyIdApi	todo
-toggle	datasources.apiServerConnectToHostedGrafanaDatabases	todo
+toggle	datasources.apiServerConnectToHostedGrafanaDatabases	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	datasources.azureMonitorBatchAPI	todo
 toggle	datasources.chunkedQueries	todo
 toggle	datasources.chunkedQueryStreaming	todo
@@ -1851,14 +1851,14 @@ toggle	datasources.querier.newName	todo
 toggle	datasources.queryGateway	todo
 toggle	datasources.queryTypes	todo
 toggle	datasources.rejectProvisionedLBACRules	todo
-toggle	datasources.teamHttpHeadersFromAppPlatformMT	todo
-toggle	datasources.teamHttpHeadersFromAppPlatformST	todo
+toggle	datasources.teamHttpHeadersFromAppPlatformMT	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	datasources.teamHttpHeadersFromAppPlatformST	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	datasources.teamHttpHeadersWriteGuard	todo
-toggle	datasourcesApiServerEnableHealthEndpoint	todo
-toggle	datasourcesApiServerEnableHealthEndpointRedirect	todo
-toggle	datasourcesApiServerEnableProxyEndpoint	todo
-toggle	datasourcesApiServerEnableResourceEndpoint	todo
-toggle	datasourcesApiserverEnableResourceEndpointRedirect	todo
+toggle	datasourcesApiServerEnableHealthEndpoint	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	datasourcesApiServerEnableHealthEndpointRedirect	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	datasourcesApiServerEnableProxyEndpoint	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	datasourcesApiServerEnableResourceEndpoint	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	datasourcesApiserverEnableResourceEndpointRedirect	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	datasourcesRerouteLegacyCRUDAPIs	todo
 toggle	dataviz.colorByValue	todo
 toggle	dataviz.experimentalColorSchemes	todo
@@ -1872,13 +1872,13 @@ toggle	disableScriptedDashboards	todo
 toggle	elasticsearchImprovedParsing	todo
 toggle	enableColorblindSafePanelOptions	todo
 toggle	enableExtensionsAdminPage	todo
-toggle	enableSCIM	todo
+toggle	enableSCIM	n/a	Identity provider sync: Orbit is the only identity source
 toggle	enableScopesInMetricsExplore	todo
 toggle	excludeRedundantManagedPermissions	todo
 toggle	exploreLogsAggregatedMetrics	todo
 toggle	exploreLogsShardSplitting	todo
 toggle	externalServiceAccounts	todo
-toggle	externalSnapshotsK8SAPIPush	todo
+toggle	externalSnapshotsK8SAPIPush	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	externalSnapshotsSupportLegacyAPI	todo
 toggle	faroDatasourceSelector	todo
 toggle	faroSessionReplay	todo
@@ -1897,7 +1897,7 @@ toggle	frontendService.reducedBootDataAPI	todo
 toggle	globalDashboardVariables	todo
 toggle	grafana.annotationsProxyAPIVersion	todo
 toggle	grafana.announcementBannerDismissible	todo
-toggle	grafana.assistantPageCanvas	todo
+toggle	grafana.assistantPageCanvas	n/a	Depends on the hosted upstream assistant service
 toggle	grafana.bootdataAnalytics	todo
 toggle	grafana.browseResourcesRedirect	todo
 toggle	grafana.cmdkDashboardTags	todo
@@ -1932,7 +1932,7 @@ toggle	grafana.folderPickerSearchFullPath	todo
 toggle	grafana.frontendLegacyAPIHandling	todo
 toggle	grafana.frontendLegacyFeatureToggleHandling	todo
 toggle	grafana.geomapProtomapsBasemap	todo
-toggle	grafana.kubernetesAnnotationsClient	todo
+toggle	grafana.kubernetesAnnotationsClient	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	grafana.logLevelInference	todo
 toggle	grafana.logsInfiniteScrollTop	todo
 toggle	grafana.megaMenuPeekAndDock	todo
@@ -1975,15 +1975,15 @@ toggle	grafana.useDefaultScopesEndpoint	todo
 toggle	grafana.useRouterMiddleware	todo
 toggle	grafana.viewPanelPane	todo
 toggle	grafana.visualDesignRefresh	todo
-toggle	grafanaAPIServerWithExperimentalAPIs	todo
-toggle	grafanaAssistantInProfilesDrilldown	todo
+toggle	grafanaAPIServerWithExperimentalAPIs	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	grafanaAssistantInProfilesDrilldown	n/a	Depends on the hosted upstream assistant service
 toggle	grafanaManagedRecordingRules	todo
 toggle	graphiteBackendMode	todo
-toggle	groupAttributeSync	todo
+toggle	groupAttributeSync	n/a	Identity provider sync: Orbit is the only identity source
 toggle	heatmapNegativeLogBuckets	todo
-toggle	iam.onlyStoreDatasourceActionSets	todo
-toggle	iam.useKubernetesUsersReadApi	todo
-toggle	idTokenCacheDisabled	todo
+toggle	iam.onlyStoreDatasourceActionSets	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
+toggle	iam.useKubernetesUsersReadApi	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	idTokenCacheDisabled	n/a	Upstream sign-in internals: Orbit signs people in
 toggle	infinityRunQueriesInParallel	todo
 toggle	influxDBConfigValidation	todo
 toggle	influxdbRunQueriesInParallel	todo
@@ -1991,42 +1991,42 @@ toggle	influxqlStreamingParser	todo
 toggle	inlineLogDetailsNoScrolls	todo
 toggle	interactiveLearning	todo
 toggle	jaegerEnableGrpcEndpoint	todo
-toggle	kubernetesAuthInfoApi	todo
-toggle	kubernetesAuthInfoRedirect	todo
-toggle	kubernetesAuthZResourcePermissionsRedirect	todo
-toggle	kubernetesAuthzDatasourceResourcePermissions	todo
-toggle	kubernetesAuthzGlobalRolesApi	todo
-toggle	kubernetesAuthzResourcePermissionApis	todo
-toggle	kubernetesAuthzRoleBindingsApi	todo
-toggle	kubernetesAuthzRolesAndRoleBindingsRedirect	todo
-toggle	kubernetesAuthzRolesApi	todo
-toggle	kubernetesAuthzServiceAccountResourcePermissions	todo
-toggle	kubernetesAuthzTeamLBACRuleApi	todo
-toggle	kubernetesAuthzZanzanaSync	todo
-toggle	kubernetesCorrelations	todo
-toggle	kubernetesExternalGroupMappingsApi	todo
-toggle	kubernetesExternalGroupMappingsRedirect	todo
-toggle	kubernetesFolderCascadeDelete	todo
-toggle	kubernetesLogsDrilldown	todo
-toggle	kubernetesQueryCaching	todo
-toggle	kubernetesReporting	todo
-toggle	kubernetesServiceAccountTokensApi	todo
-toggle	kubernetesServiceAccountsApi	todo
-toggle	kubernetesSsoSettingsApi	todo
-toggle	kubernetesTeamSync	todo
-toggle	kubernetesTeamsApi	todo
-toggle	kubernetesTeamsRedirect	todo
-toggle	kubernetesUsersApi	todo
-toggle	kubernetesUsersDeterministicUID	todo
-toggle	kubernetesUsersReadApi	todo
-toggle	kubernetesUsersRedirect	todo
-toggle	kubernetesUsersRedirectNoFallback	todo
+toggle	kubernetesAuthInfoApi	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesAuthInfoRedirect	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesAuthZResourcePermissionsRedirect	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesAuthzDatasourceResourcePermissions	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesAuthzGlobalRolesApi	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesAuthzResourcePermissionApis	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesAuthzRoleBindingsApi	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesAuthzRolesAndRoleBindingsRedirect	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesAuthzRolesApi	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesAuthzServiceAccountResourcePermissions	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesAuthzTeamLBACRuleApi	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesAuthzZanzanaSync	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesCorrelations	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesExternalGroupMappingsApi	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesExternalGroupMappingsRedirect	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesFolderCascadeDelete	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesLogsDrilldown	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesQueryCaching	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesReporting	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesServiceAccountTokensApi	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesServiceAccountsApi	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesSsoSettingsApi	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesTeamSync	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesTeamsApi	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesTeamsRedirect	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesUsersApi	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesUsersDeterministicUID	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesUsersReadApi	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesUsersRedirect	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesUsersRedirectNoFallback	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	libraryElementFolderUIDRepair	todo
 toggle	libraryElements.folderTreeViaSearch	todo
-toggle	libraryelements.kubernetesLibraryPanels	todo
-toggle	live.keepHAPrefixInCloud	todo
-toggle	live.runAPIServer	todo
-toggle	live.useAPIServerWebsocket	todo
+toggle	libraryelements.kubernetesLibraryPanels	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	live.keepHAPrefixInCloud	n/a	Only meaningful in the hosted upstream cloud
+toggle	live.runAPIServer	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	live.useAPIServerWebsocket	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	logQLScope	todo
 toggle	logsTablePanelNG	todo
 toggle	lokiAlignedQuerySplitting	todo
@@ -2037,36 +2037,36 @@ toggle	lokiQueryLimitsContext	todo
 toggle	lokiQuerySplitting	todo
 toggle	lokiRunQueriesInParallel	todo
 toggle	lokiShardSplitting	todo
-toggle	managedPluginsV2	todo
+toggle	managedPluginsV2	n/a	No plugin runtime to switch
 toggle	metricsFromProfiles	todo
 toggle	mlExpressions	todo
 toggle	multiTenantTempCredentials	todo
 toggle	newClickhouseConfigPageDesign	todo
 toggle	newDashboardWithFiltersAndGroupBy	todo
 toggle	newInfluxDSConfigPageDesign	todo
-toggle	newShareReportDrawer	todo
-toggle	oauthRequireSubClaim	todo
-toggle	onlyStoreActionSets	todo
-toggle	onlyStoreServiceAccountActionSets	todo
+toggle	newShareReportDrawer	n/a	Scheduled reports are a paid upstream feature
+toggle	oauthRequireSubClaim	n/a	Upstream sign-in internals: Orbit signs people in
+toggle	onlyStoreActionSets	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
+toggle	onlyStoreServiceAccountActionSets	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
 toggle	otelLogsFormatting	todo
 toggle	panelTitleSearch	todo
 toggle	paneledit.buttonLabels	todo
-toggle	pdfTables	todo
+toggle	pdfTables	n/a	Scheduled reports are a paid upstream feature
 toggle	perPanelNonApplicableDrilldowns	todo
 toggle	pieChartGradientColorScheme	todo
 toggle	playlistsRBAC	todo
-toggle	pluginInsights	todo
-toggle	pluginInstallAPISync	todo
-toggle	pluginProxyPreserveTrailingSlash	todo
-toggle	pluginStoreServiceLoading	todo
-toggle	plugins.disableMTPluginsFallback	todo
-toggle	plugins.initDataSourcesAsync	todo
-toggle	plugins.marketplaceLicensing	todo
-toggle	plugins.useMTPluginInstall	todo
-toggle	plugins.useMTPluginSettings	todo
-toggle	plugins.useMTPlugins	todo
-toggle	pluginsAutoUpdate	todo
-toggle	pluginsForceTls13	todo
+toggle	pluginInsights	n/a	No plugin runtime to switch
+toggle	pluginInstallAPISync	n/a	No plugin runtime to switch
+toggle	pluginProxyPreserveTrailingSlash	n/a	No plugin runtime to switch
+toggle	pluginStoreServiceLoading	n/a	No plugin runtime to switch
+toggle	plugins.disableMTPluginsFallback	n/a	No plugin runtime to switch
+toggle	plugins.initDataSourcesAsync	n/a	No plugin runtime to switch
+toggle	plugins.marketplaceLicensing	n/a	No plugin runtime to switch
+toggle	plugins.useMTPluginInstall	n/a	No plugin runtime to switch
+toggle	plugins.useMTPluginSettings	n/a	No plugin runtime to switch
+toggle	plugins.useMTPlugins	n/a	No plugin runtime to switch
+toggle	pluginsAutoUpdate	n/a	No plugin runtime to switch
+toggle	pluginsForceTls13	n/a	No plugin runtime to switch
 toggle	preferLibraryPanelTitle	todo
 toggle	preserveDashboardStateWhenNavigating	todo
 toggle	profilesHeatmap	todo
@@ -2083,43 +2083,43 @@ toggle	queryHistory.recentQueriesUI	todo
 toggle	queryService	todo
 toggle	queryServiceRewrite	todo
 toggle	queryServiceWithConnections	todo
-toggle	queryWithAssistant	todo
+toggle	queryWithAssistant	n/a	Depends on the hosted upstream assistant service
 toggle	querycaching.enableConnectionsClient	todo
-toggle	querycaching.redirectToK8SApi	todo
+toggle	querycaching.redirectToK8SApi	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	querycaching.useInQueryService	todo
 toggle	queryeditor.coauthoringUi	todo
 toggle	rawPrometheus.tableNg	todo
 toggle	recentlyViewedDashboards	todo
-toggle	refreshTokenRequired	todo
+toggle	refreshTokenRequired	n/a	Upstream sign-in internals: Orbit signs people in
 toggle	reloadDashboardsOnParamsChange	todo
-toggle	rememberUserOrgForSso	todo
-toggle	renderAuthJWT	todo
-toggle	reportRenderBinding	todo
-toggle	reporting.anyPageReporting	todo
-toggle	reporting.legacyServiceUsesK8SClient	todo
-toggle	reporting.legacySettingServiceUsesK8SClient	todo
-toggle	reporting.pdfTablesFrontend	todo
-toggle	reporting.redirectReportSettingsToK8SApi	todo
-toggle	reporting.redirectReportsToK8SApi	todo
-toggle	reporting.removeLogoUrlField	todo
-toggle	reportingFooterSettings	todo
-toggle	reportingHeaderSettings	todo
-toggle	reportingV2Layouts	todo
+toggle	rememberUserOrgForSso	n/a	Upstream sign-in internals: Orbit signs people in
+toggle	renderAuthJWT	n/a	Upstream sign-in internals: Orbit signs people in
+toggle	reportRenderBinding	n/a	Scheduled reports are a paid upstream feature
+toggle	reporting.anyPageReporting	n/a	Scheduled reports are a paid upstream feature
+toggle	reporting.legacyServiceUsesK8SClient	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	reporting.legacySettingServiceUsesK8SClient	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	reporting.pdfTablesFrontend	n/a	Scheduled reports are a paid upstream feature
+toggle	reporting.redirectReportSettingsToK8SApi	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	reporting.redirectReportsToK8SApi	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	reporting.removeLogoUrlField	n/a	Scheduled reports are a paid upstream feature
+toggle	reportingFooterSettings	n/a	Scheduled reports are a paid upstream feature
+toggle	reportingHeaderSettings	n/a	Scheduled reports are a paid upstream feature
+toggle	reportingV2Layouts	n/a	Scheduled reports are a paid upstream feature
 toggle	resourcePermissionsBulkUserValidation	todo
 toggle	resourcePermissionsBulkUserWrites	todo
 toggle	rolePickerDrawer	todo
 toggle	router.registerCoreAPIs	todo
-toggle	saml.gosaml2Provider	todo
+toggle	saml.gosaml2Provider	n/a	Upstream sign-in internals: Orbit signs people in
 toggle	scopeApi	todo
 toggle	scopeFilters	todo
 toggle	scopeSearchAllLevels	todo
 toggle	search.elasticsearchPilot	todo
 toggle	search.perResourceFolderTree	todo
 toggle	secretsKeeperUI	todo
-toggle	secretsManagementAppPlatformAwsKeeper	todo
-toggle	secretsManagementAppPlatformUI	todo
+toggle	secretsManagementAppPlatformAwsKeeper	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	secretsManagementAppPlatformUI	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	smoothingTransformation	todo
-toggle	snapshots.kubernetesSnapshots	todo
+toggle	snapshots.kubernetesSnapshots	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	splashScreen	todo
 toggle	splunk.useLegacyResultsApi	todo
 toggle	sqlExpressions	todo
@@ -2130,26 +2130,26 @@ toggle	sseGroupByDatasource	todo
 toggle	stateTimeline.nameAboveBars	todo
 toggle	streamingForwardTeamHeadersTempo	todo
 toggle	suggestedDashboards	todo
-toggle	suggestedDashboardsAssistantButton	todo
+toggle	suggestedDashboardsAssistantButton	n/a	Depends on the hosted upstream assistant service
 toggle	table.inspectDataTableNG	todo
 toggle	table.refresh	todo
 toggle	tableSharedCrosshair	todo
-toggle	teamHttpHeadersFromAppPlatform	todo
+toggle	teamHttpHeadersFromAppPlatform	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	teamHttpHeadersTempo	todo
 toggle	teamlbac.apiNoFallback	todo
-toggle	teamlbac.usageFromAppPlatform	todo
+toggle	teamlbac.usageFromAppPlatform	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	tempoAlerting	todo
 toggle	text.newFeatures	todo
 toggle	tracesDrilldownTimeSeeker	todo
 toggle	ttlPluginInstanceManager	todo
 toggle	unifiedNavbars	todo
-toggle	useKubernetesShortURLsAPI	todo
+toggle	useKubernetesShortURLsAPI	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	useNewAPIsForDatasourceCRUD	todo
 toggle	useSessionStorageForRedirection	todo
 toggle	vizActionsAuth	todo
-toggle	zanzana	todo
-toggle	zanzanaMergeUserPermissions	todo
-toggle	zanzanaNoLegacyClient	todo
+toggle	zanzana	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
+toggle	zanzanaMergeUserPermissions	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
+toggle	zanzanaNoLegacyClient	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
 transformer	calculateField	todo
 transformer	concat	todo
 transformer	convertFieldType	todo

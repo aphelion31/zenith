@@ -6,6 +6,8 @@ mod roles;
 mod teams;
 mod tokens;
 
+pub use members::set_role;
+
 use axum::{Router, http::StatusCode};
 use serde::Deserialize;
 use sqlx::{PgConnection, PgPool};
