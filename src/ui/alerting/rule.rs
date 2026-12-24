@@ -26,7 +26,7 @@ use crate::{
     session::Session,
     ui::{
         dashboards::{Source, query_key, sources},
-        folders,
+        folders, query_fields,
     },
 };
 
@@ -103,7 +103,6 @@ fn duration(seconds: u32) -> String {
     every(i64::from(seconds))
 }
 
-/// One query or expression as the form holds it.
 fn is_profiles(kind: &str) -> bool {
     matches!(kind, "pyroscope" | "grafana-pyroscope-datasource")
 }
@@ -122,6 +121,10 @@ struct Step {
     /// The recovery threshold, empty for none.
     unload: String,
     unload2: String,
+    /// The stored query, for the boxes of its data source.
+    model: Value,
+    /// Those boxes as typed, by field path.
+    more: std::collections::HashMap<String, String>,
 }
 
 /// The test a recovery threshold starts from: the mirror of the threshold's own.
@@ -159,6 +162,7 @@ impl Step {
         let mut step = Self {
             name: query.ref_id.clone(),
             source: query.datasource_uid.clone(),
+            model: model.clone(),
             ..Self::default()
         };
         if step.source == EXPRESSION || step.source == "-100" {
@@ -179,10 +183,8 @@ impl Step {
         } else {
             step.window = duration(query.relative_time_range.from);
             let kind = sources.iter().find(|s| s.uid == step.source);
-            if kind.is_some_and(|s| is_profiles(&s.kind)) {
-                step.text = format!("{}{}", text(&model["profileTypeId"]), text(&model["labelSelector"]));
-            } else if let Some(key) = kind.and_then(|s| query_key(&s.kind)) {
-                step.text = text(&model[key]);
+            if let Some(key) = kind.and_then(|s| query_key(&s.kind)) {
+                step.text = text(query_fields::get(model, key));
             }
         }
         step
@@ -252,14 +254,24 @@ impl Step {
                 .filter(|s| *s > to)
                 .ok_or_else(|| format!("{name}: look back looks like 10m or 1h"))?;
             let kind = sources.iter().find(|s| s.uid == self.source).map(|s| s.kind.as_str());
-            if kind.is_some_and(is_profiles) {
-                // A rule records numbers over time, never the flame graph.
-                let at = self.text.find('{').unwrap_or(self.text.len());
-                model["profileTypeId"] = json!(self.text[..at].trim());
-                model["labelSelector"] = json!(&self.text[at..]);
-                model["queryType"] = json!("metrics");
-            } else if let Some(key) = kind.and_then(query_key) {
-                model[key] = json!(self.text);
+            let fields = kind.map(query_fields::fields).unwrap_or_default();
+            if let Some((&(key, ..), rest)) = fields.split_first() {
+                let value = match self.text.is_empty() && key != "stringInput" {
+                    true => Value::Null,
+                    false => json!(self.text),
+                };
+                query_fields::set(&mut model, key, value);
+                query_fields::apply(rest, &mut model, &self.more, "");
+                query_fields::finish(kind.unwrap_or_default(), &mut model);
+                if kind.is_some_and(is_profiles) {
+                    // The type and the labels may be typed as one, as a query of the server is written.
+                    if let Some(at) = self.text.find('{') {
+                        model["profileTypeId"] = json!(self.text[..at].trim());
+                        model["labelSelector"] = json!(&self.text[at..]);
+                    }
+                    // A rule records numbers over time, never the flame graph.
+                    model["queryType"] = json!("metrics");
+                }
                 if key == "stringInput" {
                     let scenario = if self.text.is_empty() {
                         "random_walk"
@@ -337,6 +349,32 @@ struct Draft {
     /// A metric name makes this a recording rule.
     metric: String,
     target: String,
+}
+
+/// The boxes `f{i}.` of step `i`, by field path.
+fn more_of(form: &HashMap<String, String>, i: usize) -> HashMap<String, String> {
+    let (own, mark) = (format!("f{i}."), format!("has_f{i}."));
+    form.iter()
+        .filter_map(|(name, value)| {
+            let path = match name.strip_prefix(&mark) {
+                Some(path) => format!("has_{path}"),
+                None => name.strip_prefix(&own)?.to_owned(),
+            };
+            Some((path, value.clone()))
+        })
+        .collect()
+}
+
+fn step_inputs(step: &Step, sources: &[Source], i: usize) -> Vec<query_fields::Input> {
+    let kind = sources
+        .iter()
+        .find(|s| s.uid == step.source)
+        .map_or("", |s| s.kind.as_str());
+    let rest = query_fields::fields(kind).get(1..).unwrap_or_default();
+    // What was typed lies over what is stored, so a refused save keeps it.
+    let mut model = step.model.clone();
+    query_fields::apply(rest, &mut model, &step.more, "");
+    query_fields::inputs(rest, &model, &format!("f{i}."))
 }
 
 fn lines<'a>(map: impl Iterator<Item = (&'a String, &'a String)>) -> String {
@@ -442,6 +480,8 @@ impl Draft {
                         value2: of("value2"),
                         unload: of("unload"),
                         unload2: of("unload2"),
+                        model: Value::Null,
+                        more: more_of(form, i),
                     }
                 })
             })
@@ -668,6 +708,8 @@ struct Box_ {
     kinds: Choices,
     reducers: Choices,
     tests: Choices,
+    /// The other boxes of the step's data source.
+    inputs: Vec<query_fields::Input>,
 }
 
 #[derive(Template)]
@@ -807,7 +849,9 @@ async fn editor(
     }
     let boxes = steps
         .into_iter()
-        .map(|step| Box_ {
+        .enumerate()
+        .map(|(i, step)| Box_ {
+            inputs: step_inputs(&step, &desk.sources, i),
             sources: choices(&sources, &step.source),
             kinds: choices(&KINDS, &step.kind),
             reducers: choices(&REDUCERS, &step.reducer),
@@ -880,7 +924,10 @@ async fn from_panel(pool: &PgPool, desk: &Desk, draft: &mut Draft, uid: &str, id
     let source = named(query).or_else(|| named(panel));
     if let (Some(source), Some(step)) = (source, draft.steps.first_mut()) {
         step.source = source.uid.clone();
-        step.text = query_key(&source.kind).map(|key| text(&query[key])).unwrap_or_default();
+        step.text = query_key(&source.kind)
+            .map(|key| text(query_fields::get(query, key)))
+            .unwrap_or_default();
+        step.model = query.clone();
     }
     Ok(())
 }

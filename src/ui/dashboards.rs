@@ -22,7 +22,7 @@ use serde_json::{Map, Value, json};
 use sqlx::PgPool;
 
 pub(super) use super::table::cells;
-use super::{Base, Chart, Kind, Series, Shell, chart::clock, failed, open, page, problem, table};
+use super::{Base, Chart, Kind, Series, Shell, chart::clock, failed, open, page, problem, query_fields, table};
 use super::{
     chart::{Event, Exemplar},
     conditions,
@@ -1886,11 +1886,47 @@ pub(super) struct Source {
 
 /// The target field that holds the query text of a data source kind.
 pub(super) fn query_key(kind: &str) -> Option<&'static str> {
-    match kind {
-        "prometheus" | "loki" => Some("expr"),
-        "postgres" | "grafana-postgresql-datasource" | "mysql" => Some("rawSql"),
-        "testdata" | "grafana-testdata-datasource" => Some("stringInput"),
-        _ => None,
+    query_fields::main(kind)
+}
+
+/// One query box, with the other boxes its data source kind has.
+struct QueryBox {
+    text: String,
+    sql: bool,
+    /// What the main box holds, as its hint.
+    hint: &'static str,
+    inputs: Vec<query_fields::Input>,
+    open: bool,
+}
+
+impl QueryBox {
+    fn of(kind: &str, target: &Value, number: usize) -> Self {
+        let fields = query_fields::fields(kind);
+        let Some((&(path, hint, _), rest)) = fields.split_first() else {
+            return Self::plain(String::new(), false);
+        };
+        let inputs = query_fields::inputs(rest, target, &format!("q{number}."));
+        let filled = inputs
+            .iter()
+            .any(|x| !matches!(x.shape, "tick" | "choice") && !x.value.is_empty());
+        let textual = matches!(kind, "prometheus" | "loki") || matches!(path, "rawSql" | "stringInput");
+        Self {
+            text: text(query_fields::get(target, path)),
+            sql: false,
+            hint,
+            inputs,
+            open: filled || !textual,
+        }
+    }
+
+    fn plain(text: String, sql: bool) -> Self {
+        Self {
+            text,
+            sql,
+            hint: "",
+            inputs: Vec::new(),
+            open: false,
+        }
     }
 }
 
@@ -1927,8 +1963,7 @@ struct Editor {
     mode: String,
     types: Vec<(String, String)>,
     sources: Vec<Source>,
-    /// The text of each query box, and whether it is a SQL expression.
-    queries: Vec<(String, bool)>,
+    queries: Vec<QueryBox>,
     /// The other queries, so that the script can ask for their columns. Empty without any.
     columns: String,
     query_url: String,
@@ -2143,7 +2178,9 @@ fn apply(panel: &mut Value, form: &HashMap<String, String>, sources: &[Source]) 
     let Some(source) = sources.iter().find(|s| s.usable && s.uid == field("source")) else {
         return;
     };
-    let Some(key) = query_key(&source.kind) else { return };
+    let Some((&(key, ..), rest)) = query_fields::fields(&source.kind).split_first() else {
+        return;
+    };
     let reference = json!({ "type": source.kind, "uid": source.uid });
     panel["datasource"] = reference.clone();
     let testdata = key == "stringInput";
@@ -2168,7 +2205,10 @@ fn apply(panel: &mut Value, form: &HashMap<String, String>, sources: &[Source]) 
             continue;
         }
         let first_of_testdata = testdata && i == 0 && old.is_empty();
-        if typed.is_empty() && !first_of_testdata && !(testdata && existing.is_some()) {
+        let prefix = format!("q{i}.");
+        // A query in a language is its text: clearing that removes it, whatever else is set.
+        let said = !matches!(key, "expr" | "rawSql" | "stringInput") && query_fields::said(rest, form, &prefix);
+        if typed.is_empty() && !said && !first_of_testdata && !(testdata && existing.is_some()) {
             continue;
         }
         let mut target = existing.cloned().unwrap_or_else(|| {
@@ -2177,7 +2217,14 @@ fn apply(panel: &mut Value, form: &HashMap<String, String>, sources: &[Source]) 
             json!({ "refId": free.unwrap_or_else(|| "Z".into()) })
         });
         target["datasource"] = reference.clone();
-        target[key] = json!(typed);
+        let value = if typed.is_empty() && !testdata {
+            Value::Null
+        } else {
+            json!(typed)
+        };
+        query_fields::set(&mut target, key, value);
+        query_fields::apply(rest, &mut target, form, &prefix);
+        query_fields::finish(&source.kind, &mut target);
         if testdata {
             target["scenarioId"] = json!(if typed.is_empty() {
                 "random_walk"
@@ -2235,14 +2282,16 @@ fn editor(
     let key = query_key(source_kind);
     let targets = panel["targets"].as_array().map(Vec::as_slice).unwrap_or_default();
     let expression = |t: &Value| t["datasource"]["type"] == "__expr__";
-    let mut queries: Vec<(String, bool)> = targets
+    let mut queries: Vec<QueryBox> = targets
         .iter()
-        .map(|t| match expression(t) && t["type"] == "sql" {
-            true => (text(&t["expression"]), true),
-            false => (key.map(|k| text(&t[k])).unwrap_or_default(), false),
+        .enumerate()
+        .map(|(i, t)| match expression(t) {
+            true if t["type"] == "sql" => QueryBox::plain(text(&t["expression"]), true),
+            true => QueryBox::plain(String::new(), false),
+            false => QueryBox::of(source_kind, t, i),
         })
         .collect();
-    queries.push((String::new(), false));
+    queries.push(QueryBox::of(source_kind, &json!({}), queries.len()));
     let columns: Vec<Value> = targets
         .iter()
         .filter(|t| !expression(t))
@@ -2257,7 +2306,8 @@ fn editor(
     let query_help = match key {
         Some("expr") => "Query in the language of the data source. Leave a box empty to remove that query.",
         Some("rawSql") => "SQL. Name the time column time. Leave a box empty to remove that query.",
-        Some(_) => "Numbers separated by commas, null for a gap. Empty draws a random walk.",
+        Some("stringInput") => "Numbers separated by commas, null for a gap. Empty draws a random walk.",
+        Some(_) => "Fill the boxes that fit the query. Clear all of them to remove it.",
         None if !sources.iter().any(|s| s.usable) => {
             "No data source yet. An editor adds one through the data source API."
         }

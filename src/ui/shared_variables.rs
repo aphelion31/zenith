@@ -16,7 +16,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use super::{Base, Shell, folders, open, page, problem};
+use super::{Base, Shell, folders, open, page, problem, query_fields};
 use crate::{
     AppState,
     dashboards::library,
@@ -196,6 +196,8 @@ struct Edit {
     /// Empty for a new variable.
     uid: String,
     f: Fields,
+    /// The query boxes of the chosen source.
+    inputs: Vec<query_fields::Input>,
     types: [(&'static str, &'static str); 8],
     /// (uid, name) of the sources this account may query.
     sources: Vec<(String, String)>,
@@ -220,6 +222,13 @@ async fn form(
         Ok(found) => found,
         Err(error) => return problem(base, error.status()),
     };
+    let chosen = found
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|s| s["uid"] == f.source.as_str());
+    let table = query_fields::variable_fields(chosen.and_then(|s| s["type"].as_str()).unwrap_or_default());
+    let inputs = query_fields::inputs(table, &query_fields::variable_query(&json!(f.query)), "q.");
     let sources = found
         .as_array()
         .into_iter()
@@ -232,12 +241,34 @@ async fn form(
         shell,
         uid,
         f,
+        inputs,
         types: TYPES,
         sources,
         folders,
         error,
     };
     page(status, &view)
+}
+
+/// Writes the query boxes of the chosen source into the query text.
+async fn compose(f: &mut Fields, posted: &HashMap<String, String>, me: &Session, pool: &PgPool) -> Result<(), Error> {
+    if !posted.keys().any(|name| name.starts_with("q.")) {
+        return Ok(());
+    }
+    let Json(found) = data::list(me.clone(), State(pool.clone()), Extension(Key::from_env())).await?;
+    let chosen = found
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|s| s["uid"] == f.source.as_str());
+    let kind = chosen.and_then(|s| s["type"].as_str()).unwrap_or_default();
+    let mut query = query_fields::variable_query(&json!(f.query));
+    let before = query.clone();
+    query_fields::apply(query_fields::variable_fields(kind), &mut query, posted, "q.");
+    if query != before {
+        f.query = text(&query_fields::variable_text(kind, query));
+    }
+    Ok(())
 }
 
 /// The page of an editor, or the reason it is not shown.
@@ -269,8 +300,9 @@ async fn create(
         Ok(opened) => opened,
         Err(status) => return problem(base, status),
     };
-    let f = Fields::read(&posted);
+    let mut f = Fields::read(&posted);
     let made = async {
+        compose(&mut f, &posted, &me, &pool).await?;
         let model = f.model(json!({}))?;
         let new = json!({ "kind": 2, "name": f.name, "model": model, "folderUid": f.folder });
         library::create(me.clone(), State(pool.clone()), Json(input(new)?)).await
@@ -312,7 +344,7 @@ async fn change(
         Ok(opened) => opened,
         Err(status) => return problem(base, status),
     };
-    let f = Fields::read(&posted);
+    let mut f = Fields::read(&posted);
     let changed = async {
         let (state, path) = (State(pool.clone()), Path(uid.clone()));
         if posted.get("action").is_some_and(|a| a == "delete") {
@@ -325,6 +357,7 @@ async fn change(
             let _ = library::remove(me.clone(), state, path).await?;
         } else {
             let Json(found) = library::one(me.clone(), state.clone(), Path(uid.clone())).await?;
+            compose(&mut f, &posted, &me, &pool).await?;
             let model = f.model(found["result"]["model"].clone())?;
             let patch = json!({ "version": f.version, "name": f.name, "model": model, "folderUid": f.folder });
             let _ = library::update(me.clone(), state, path, Json(input(patch)?)).await?;
