@@ -98,17 +98,24 @@ async fn change(
         "replace-value" => secure::replace(&pool, &me, &name, value()).await.map(drop),
         "remove-value" => secure::remove(&pool, &me, &name).await,
         "test-keeper" => match keepers::test(&pool, &me, &name).await {
-            Ok(()) => return shown(base, shell, me, pool, "Vault answered.", None).await,
+            Ok(()) => return shown(base, shell, me, pool, "The keeper answered.", None).await,
             Err(error) => Err(error),
         },
         "remove-keeper" => keepers::remove(&pool, &me, &name).await,
         _ => {
             let new = keepers::New {
+                kind: field("kind"),
                 name,
                 description: field("description"),
                 url: field("url"),
                 mount: field("mount"),
                 token: field("token"),
+                region: field("region"),
+                access_key: field("access_key"),
+                secret_key: field("secret_key"),
+                role_arn: field("role_arn"),
+                external_id: field("external_id"),
+                kms_key_id: field("kms_key_id"),
             };
             keepers::add(&pool, &me, new).await
         }

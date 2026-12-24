@@ -1,7 +1,7 @@
-//! Keepers: external stores of secure values. One kind is built, HashiCorp Vault with its KV
-//! version 2 engine over HTTP. The token is kept sealed and never returned.
+//! Keepers: external stores of secure values: HashiCorp Vault with its KV version 2 engine, and
+//! AWS Secrets Manager. Tokens and keys are kept sealed and never returned.
 //! Dependencies: data (guarded HTTP client, the key that seals), table secret_keeper.
-//! Main functions: add, list, test, remove, read, write, erase, rotate. Side effects: calls Vault.
+//! Main functions: add, list, test, remove, read, write, erase, rotate. Side effects: calls the store.
 
 use axum::{
     Json,
@@ -11,9 +11,9 @@ use axum::{
 use reqwest::Method;
 use serde::Deserialize;
 use serde_json::{Value, json};
-use sqlx::{PgConnection, PgPool};
+use sqlx::{FromRow as _, PgConnection, PgPool, Row as _};
 
-use super::{bad, plain_name};
+use super::{aws::Aws, bad, plain_name};
 use crate::{
     data::{Key, Secrets, http},
     error::Error,
@@ -24,8 +24,8 @@ fn owner(org_id: i64, name: &str) -> String {
     format!("keeper:{org_id}:{name}")
 }
 
-fn unanswered() -> Error {
-    Error::new(StatusCode::BAD_GATEWAY, "Vault did not do that")
+pub(super) fn unanswered() -> Error {
+    Error::new(StatusCode::BAD_GATEWAY, "The keeper did not do that")
 }
 
 /// A path in Vault: plain names between slashes, so that nothing leaves the mount.
@@ -34,13 +34,18 @@ fn plain_path(path: &str) -> bool {
         .all(|part| plain_name(part) && part != "." && part != "..")
 }
 
-pub(super) struct Keeper {
+pub(super) enum Keeper {
+    Vault(Vault),
+    Aws(Aws),
+}
+
+pub(super) struct Vault {
     url: String,
     mount: String,
     token: String,
 }
 
-impl Keeper {
+impl Vault {
     async fn ask(&self, method: Method, path: &str, body: Option<Value>) -> Result<Value, Error> {
         let url = format!("{}/v1/{path}", self.url);
         let client = http::guarded_client(&url).await.map_err(|problem| {
@@ -77,11 +82,6 @@ impl Keeper {
         }
     }
 
-    /// Where Zenith puts a value that was given to it.
-    pub(super) fn own_path(org_id: i64, name: &str) -> String {
-        format!("zenith/{org_id}/{name}")
-    }
-
     pub(super) async fn write(&self, path: &str, value: &str) -> Result<(), Error> {
         let body = json!({ "data": { "value": value } });
         let path = format!("{}/data/{path}", self.mount);
@@ -95,52 +95,129 @@ impl Keeper {
     }
 }
 
-pub(super) async fn open(pool: &PgPool, org_id: i64, name: &str) -> Result<Keeper, Error> {
-    let (url, mount, sealed): (String, String, Vec<u8>) =
-        sqlx::query_as("SELECT url, mount, token FROM secret_keeper WHERE org_id = $1 AND name = $2")
-            .bind(org_id)
-            .bind(name)
-            .fetch_optional(pool)
-            .await?
-            .ok_or(bad("There is no keeper of that name"))?;
-    let mut secrets = Key::from_env().open(&owner(org_id, name), &sealed)?;
-    let token = secrets.remove("token").unwrap_or_default();
-    Ok(Keeper { url, mount, token })
+impl Keeper {
+    /// Where Zenith puts a value that was given to it.
+    pub(super) fn own_path(org_id: i64, name: &str) -> String {
+        format!("zenith/{org_id}/{name}")
+    }
+
+    pub(super) async fn read(&self, reference: &str) -> Result<String, Error> {
+        match self {
+            Self::Vault(vault) => vault.read(reference).await,
+            Self::Aws(aws) => aws.read(reference).await,
+        }
+    }
+
+    pub(super) async fn write(&self, path: &str, value: &str) -> Result<(), Error> {
+        match self {
+            Self::Vault(vault) => vault.write(path, value).await,
+            Self::Aws(aws) => aws.write(path, value).await,
+        }
+    }
+
+    pub(super) async fn erase(&self, path: &str) -> Result<(), Error> {
+        match self {
+            Self::Vault(vault) => vault.erase(path).await,
+            Self::Aws(aws) => aws.erase(path).await,
+        }
+    }
 }
 
-#[derive(Deserialize)]
+pub(super) async fn open(pool: &PgPool, org_id: i64, name: &str) -> Result<Keeper, Error> {
+    let sql = "SELECT kind, mount, token, url, region, role_arn, external_id, kms_key_id
+               FROM secret_keeper WHERE org_id = $1 AND name = $2";
+    let row = sqlx::query(sql)
+        .bind(org_id)
+        .bind(name)
+        .fetch_optional(pool)
+        .await?
+        .ok_or(bad("There is no keeper of that name"))?;
+    let sealed: Vec<u8> = row.try_get("token")?;
+    let mut secrets = Key::from_env().open(&owner(org_id, name), &sealed)?;
+    let mut secret = |field: &str| secrets.remove(field).unwrap_or_default();
+    if row.try_get::<String, _>("kind")? == "aws" {
+        return Ok(Keeper::Aws(Aws {
+            access_key: secret("access_key"),
+            secret_key: secret("secret_key"),
+            ..Aws::from_row(&row)?
+        }));
+    }
+    Ok(Keeper::Vault(Vault {
+        url: row.try_get("url")?,
+        mount: row.try_get("mount")?,
+        token: secret("token"),
+    }))
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
 pub(crate) struct New {
+    /// `vault` when empty, or `aws`.
+    #[serde(rename = "type")]
+    pub kind: String,
     pub name: String,
-    #[serde(default)]
     pub description: String,
+    /// Vault's address. For AWS another endpoint than its own, usually empty.
     pub url: String,
     /// Empty means `secret`, Vault's usual KV mount.
-    #[serde(default)]
     pub mount: String,
     pub token: String,
+    pub region: String,
+    #[serde(rename = "accessKey")]
+    pub access_key: String,
+    #[serde(rename = "secretKey")]
+    pub secret_key: String,
+    #[serde(rename = "assumeRoleArn")]
+    pub role_arn: String,
+    #[serde(rename = "externalId")]
+    pub external_id: String,
+    #[serde(rename = "kmsKeyId")]
+    pub kms_key_id: String,
 }
 
 pub(crate) async fn add(pool: &PgPool, me: &Session, new: New) -> Result<(), Error> {
     me.require_org_admin()?;
-    let mount = match new.mount.trim_matches('/') {
-        "" => "secret",
-        mount => mount,
+    let kind = match new.kind.as_str() {
+        "" | "vault" => "vault",
+        "aws" => "aws",
+        _ => return Err(bad("A keeper is vault or aws")),
     };
-    if !plain_name(&new.name) || !plain_path(mount) || new.token.is_empty() || new.description.len() > 200 {
-        return Err(bad(
-            "Give a name of letters, digits, dots, dashes or underscores, and a token",
-        ));
+    if !plain_name(&new.name) || new.description.len() > 200 {
+        return Err(bad("Give a name of letters, digits, dots, dashes or underscores"));
     }
     let url = new.url.trim().trim_end_matches('/');
     let web = reqwest::Url::parse(url).is_ok_and(|url| matches!(url.scheme(), "http" | "https"));
-    if !web || url.contains(['?', '#']) {
-        return Err(bad("Give the http or https address of Vault"));
-    }
-    let secrets = Secrets::from([("token".to_owned(), new.token)]);
+    let (mount, secrets) = if kind == "aws" {
+        let region = !new.region.is_empty() && new.region.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+        if !region || new.access_key.is_empty() || new.secret_key.is_empty() {
+            return Err(bad("Give the region, the access key and the secret key"));
+        }
+        if !url.is_empty() && !web {
+            return Err(bad("The endpoint is an http or https address, or empty"));
+        }
+        let keys = [
+            ("access_key".to_owned(), new.access_key),
+            ("secret_key".to_owned(), new.secret_key),
+        ];
+        ("", Secrets::from(keys))
+    } else {
+        let mount = match new.mount.trim_matches('/') {
+            "" => "secret",
+            mount => mount,
+        };
+        if !plain_path(mount) || new.token.is_empty() {
+            return Err(bad("Give a token, and a mount of plain names"));
+        }
+        if !web || url.contains(['?', '#']) {
+            return Err(bad("Give the http or https address of Vault"));
+        }
+        (mount, Secrets::from([("token".to_owned(), new.token)]))
+    };
     let sealed = Key::from_env().seal(&owner(me.org_id, &new.name), &secrets)?;
     let done = sqlx::query(
-        "INSERT INTO secret_keeper (org_id, name, description, url, mount, token)
-         VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING",
+        "INSERT INTO secret_keeper
+             (org_id, name, description, url, mount, token, kind, region, role_arn, external_id, kms_key_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) ON CONFLICT DO NOTHING",
     )
     .bind(me.org_id)
     .bind(&new.name)
@@ -148,6 +225,11 @@ pub(crate) async fn add(pool: &PgPool, me: &Session, new: New) -> Result<(), Err
     .bind(url)
     .bind(mount)
     .bind(sealed)
+    .bind(kind)
+    .bind(&new.region)
+    .bind(&new.role_arn)
+    .bind(&new.external_id)
+    .bind(&new.kms_key_id)
     .execute(pool)
     .await?;
     if done.rows_affected() == 0 {
@@ -162,19 +244,23 @@ pub(crate) struct Listed {
     pub description: String,
     pub url: String,
     pub mount: String,
+    pub kind: String,
+    pub region: String,
 }
 
 pub(crate) async fn list(pool: &PgPool, me: &Session) -> Result<Vec<Listed>, Error> {
     me.require_org_admin()?;
-    let sql = "SELECT name, description, url, mount FROM secret_keeper WHERE org_id = $1 ORDER BY name";
+    let sql = "SELECT name, description, url, mount, kind, region FROM secret_keeper WHERE org_id = $1 ORDER BY name";
     Ok(sqlx::query_as(sql).bind(me.org_id).fetch_all(pool).await?)
 }
 
-/// Whether Vault is reached and takes the token.
+/// Whether the store is reached and takes the credentials.
 pub(crate) async fn test(pool: &PgPool, me: &Session, name: &str) -> Result<(), Error> {
     me.require_org_admin()?;
-    let keeper = open(pool, me.org_id, name).await?;
-    keeper.ask(Method::GET, "auth/token/lookup-self", None).await.map(drop)
+    match open(pool, me.org_id, name).await? {
+        Keeper::Vault(vault) => vault.ask(Method::GET, "auth/token/lookup-self", None).await.map(drop),
+        Keeper::Aws(aws) => aws.test().await,
+    }
 }
 
 /// A keeper's address cannot be changed, so its token is never sent anywhere else.
@@ -219,7 +305,7 @@ pub(super) async fn test_api(
     Path(name): Path<String>,
 ) -> Result<Json<Value>, Error> {
     test(&pool, &me, &name).await?;
-    Ok(Json(json!({ "message": "Vault answered" })))
+    Ok(Json(json!({ "message": "The keeper answered" })))
 }
 
 pub(super) async fn remove_api(

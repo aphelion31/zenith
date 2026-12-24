@@ -4,6 +4,7 @@ pub mod alertmanager;
 mod aws_auth;
 mod cache;
 mod cloud;
+pub(crate) use cloud::sigv4 as aws_signature;
 pub(crate) mod correlations;
 mod elastic;
 mod expr;
