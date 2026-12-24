@@ -1419,8 +1419,8 @@ resource	ConditionalRenderingVariable	done
 resource	Connection	done
 resource	ConstantVariable	done	Edited in dashboard settings and applied on the dashboard
 resource	Correlation	done
-resource	CustomAPI	done
-resource	CustomKind	done
+resource	CustomAPI	todo	Declared and dropped under /api/custom/apis only: no page lists, declares or removes them, and a declaration cannot be changed
+resource	CustomKind	todo	Declared and dropped under /api/custom/apis only: no page lists, declares or removes them, and a declaration cannot be changed
 resource	CustomRoutes	n/a	Routes of their own need code behind them, and Zenith runs none for an org
 resource	CustomVariable	done	Edited in dashboard settings and applied on the dashboard
 resource	DashboardCompatibilityScore	done	/dashboards/check and POST /api/dashboards/compatibility
