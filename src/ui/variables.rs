@@ -545,6 +545,19 @@ impl Variable {
 }
 
 impl Variables {
+    /// The values picked for `name`, and whether "All" is one of the picks.
+    pub fn picked(&self, name: &str) -> Option<(Vec<&str>, bool)> {
+        let variable = self.list.iter().find(|v| v.name == name)?;
+        let all = variable.picked.iter().any(|v| v == ALL);
+        let values = if all {
+            let options = variable.options.iter().filter(|o| o.1 != ALL);
+            options.map(|o| o.1.as_str()).collect()
+        } else {
+            variable.picked.iter().map(String::as_str).collect()
+        };
+        Some((values, all))
+    }
+
     /// One copy of the variables for each picked value of `name`, at most `limit` of them, for
     /// repeated panels and rows.
     pub fn each(&self, name: &str, limit: usize) -> Vec<Self> {

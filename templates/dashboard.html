@@ -95,6 +95,9 @@
 </nav>
 {% endif %}
 {% for note in notes %}<p class="note">{{ note }}</p>{% endfor %}
+{% if !left_out.is_empty() %}
+<p class="note">Hidden by their rules:{% for (title, url) in left_out %} <a class="link" href="{{ url }}">{% if title.is_empty() %}Untitled panel{% else %}{{ title }}{% endif %}</a>{% endfor %}</p>
+{% endif %}
 <div id="panels"{% if crosshair %} data-crosshair{% endif %}{% if !every.is_empty() %} hx-get="{{ poll }}" hx-trigger="every {{ every }}" hx-select="#panels" hx-swap="outerHTML"{% endif %}>
   <p class="muted">Read at <span data-t="{{ updated }}" data-full>{{ updated_text }}</span></p>
   {% if panels.is_empty() %}
