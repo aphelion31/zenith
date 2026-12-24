@@ -1,6 +1,13 @@
 //! The notification policy tree of an org: which contact point hears about which alert.
 
-use axum::{Json, Router, extract::State, http::StatusCode, routing::get};
+use std::collections::BTreeMap;
+
+use axum::{
+    Json, Router,
+    extract::{Path, State},
+    http::StatusCode,
+    routing::get,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -19,8 +26,16 @@ const WAIT: i64 = 30;
 const INTERVAL: i64 = 5 * 60;
 const REPEAT: i64 = 4 * 3600;
 
+const TREES: &str = "/api/v1/provisioning/policy-trees";
+
 pub fn router() -> Router<AppState> {
-    Router::new().route("/api/v1/provisioning/policies", get(read).put(save).delete(reset))
+    Router::new()
+        .route("/api/v1/provisioning/policies", get(read).put(save).delete(reset))
+        .route(TREES, get(list_named))
+        .route(
+            &format!("{TREES}/{{name}}"),
+            get(read_named).put(save_named).delete(remove_named),
+        )
 }
 
 #[derive(Debug, Default, Deserialize, Serialize)]
@@ -28,6 +43,9 @@ pub fn router() -> Router<AppState> {
 pub struct Policy {
     #[serde(skip_serializing_if = "String::is_empty")]
     pub receiver: String,
+    /// Only in the settings of a rule: the named tree its alerts go through.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub policy: String,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub group_by: Vec<String>,
     /// Label, operator, value.
@@ -87,6 +105,9 @@ impl Policy {
                 return Err(Error::new(StatusCode::BAD_REQUEST, "This contact point does not exist"));
             }
         }
+        if !self.policy.is_empty() && load_named(pool, org_id, &self.policy).await?.is_none() {
+            return Err(Error::new(StatusCode::BAD_REQUEST, "This policy tree does not exist"));
+        }
         if !mute_timings::exist(pool, org_id, &self.timings()).await? {
             return Err(Error::new(StatusCode::BAD_REQUEST, "This mute timing does not exist"));
         }
@@ -95,10 +116,16 @@ impl Policy {
 
     /// The matchable form of the tree, or what is wrong with it.
     pub fn compile(&self) -> Result<Route, &'static str> {
+        self.compile_as("")
+    }
+
+    /// As `compile`, with the name of the tree in every route id, so that trees share no group.
+    pub fn compile_as(&self, id: &str) -> Result<Route, &'static str> {
         if self.receiver.is_empty() || !self.object_matchers.is_empty() {
             return Err("The top policy needs a contact point and takes no matchers");
         }
         let defaults = Route {
+            id: id.to_owned(),
             group_by: GROUP_BY.map(String::from).to_vec(),
             wait: WAIT,
             interval: INTERVAL,
@@ -121,6 +148,9 @@ impl Policy {
         };
         if ![&self.matchers, &self.equal, &self.match_re].into_iter().all(empty) {
             return Err("Write matchers as object_matchers, for example [[\"team\", \"=\", \"db\"]]");
+        }
+        if !self.policy.is_empty() {
+            return Err("A policy tree cannot send into another tree");
         }
         let time = |text: &str, inherited: i64| match text {
             "" => Ok(inherited),
@@ -170,6 +200,115 @@ pub async fn load(pool: &PgPool, org_id: i64) -> Result<Policy, sqlx::Error> {
             .fetch_optional(pool)
             .await?;
     Ok(tree.map_or_else(Policy::fallback, |tree| tree.0))
+}
+
+async fn load_named(pool: &PgPool, org_id: i64, name: &str) -> Result<Option<Policy>, sqlx::Error> {
+    let tree: Option<sqlx::types::Json<Policy>> =
+        sqlx::query_scalar("SELECT tree FROM policy_tree WHERE org_id = $1 AND name = $2")
+            .bind(org_id)
+            .bind(name)
+            .fetch_optional(pool)
+            .await?;
+    Ok(tree.map(|tree| tree.0))
+}
+
+/// Every named tree of an org.
+pub async fn named(pool: &PgPool, org_id: i64) -> Result<Vec<(String, Policy)>, sqlx::Error> {
+    let found: Vec<(String, sqlx::types::Json<Policy>)> =
+        sqlx::query_as("SELECT name, tree FROM policy_tree WHERE org_id = $1 ORDER BY name")
+            .bind(org_id)
+            .fetch_all(pool)
+            .await?;
+    Ok(found.into_iter().map(|(name, tree)| (name, tree.0)).collect())
+}
+
+/// The named trees in the form alerts are matched against. A broken one is left out, its alerts
+/// then go through the default tree.
+pub async fn compiled(pool: &PgPool, org_id: i64) -> Result<BTreeMap<String, Route>, sqlx::Error> {
+    let trees = named(pool, org_id).await?;
+    Ok(trees
+        .into_iter()
+        .filter_map(|(name, tree)| tree.compile_as(&name).ok().map(|route| (name, route)))
+        .collect())
+}
+
+const NO_TREE: Error = Error::new(StatusCode::NOT_FOUND, "There is no policy tree with this name");
+
+async fn list_named(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
+    let trees = named(&pool, me.org_id).await?;
+    let trees = trees
+        .into_iter()
+        .map(|(name, tree)| json!({ "name": name, "route": tree }));
+    Ok(Json(trees.collect()))
+}
+
+pub async fn read_named(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(name): Path<String>,
+) -> Result<Json<Policy>, Error> {
+    load_named(&pool, me.org_id, &name).await?.map(Json).ok_or(NO_TREE)
+}
+
+/// Adds the tree or replaces the one with this name.
+pub async fn save_named(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(name): Path<String>,
+    Json(policy): Json<Policy>,
+) -> Result<(StatusCode, Json<Policy>), Error> {
+    me.require_editor()?;
+    if name.trim() != name || name.is_empty() || name.len() > 190 || name.contains('/') {
+        return Err(Error::new(
+            StatusCode::BAD_REQUEST,
+            "A tree name has 1 to 190 characters, no slash and no space at either end",
+        ));
+    }
+    policy
+        .compile()
+        .map_err(|problem| Error::new(StatusCode::BAD_REQUEST, problem))?;
+    policy.check_names(&pool, me.org_id).await?;
+    sqlx::query(
+        "INSERT INTO policy_tree (org_id, name, tree) VALUES ($1, $2, $3)
+         ON CONFLICT (org_id, name) DO UPDATE SET tree = excluded.tree, updated_at = now()",
+    )
+    .bind(me.org_id)
+    .bind(name)
+    .bind(sqlx::types::Json(&policy))
+    .execute(&pool)
+    .await?;
+    Ok((StatusCode::ACCEPTED, Json(policy)))
+}
+
+pub async fn remove_named(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(name): Path<String>,
+) -> Result<StatusCode, Error> {
+    me.require_editor()?;
+    let used: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM alert_rule WHERE org_id = $1
+             AND spec -> 'notification_settings' ->> 'policy' = $2)",
+    )
+    .bind(me.org_id)
+    .bind(&name)
+    .fetch_one(&pool)
+    .await?;
+    if used {
+        return Err(Error::new(
+            StatusCode::CONFLICT,
+            "Alert rules still use this policy tree",
+        ));
+    }
+    let done = sqlx::query("DELETE FROM policy_tree WHERE org_id = $1 AND name = $2")
+        .bind(me.org_id)
+        .bind(&name)
+        .execute(&pool)
+        .await?;
+    if done.rows_affected() == 0 {
+        return Err(NO_TREE);
+    }
+    Ok(StatusCode::NO_CONTENT)
 }
 
 pub async fn read(me: Session, State(pool): State<PgPool>) -> Result<Json<Policy>, Error> {

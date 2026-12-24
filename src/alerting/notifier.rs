@@ -55,6 +55,8 @@ pub struct Active {
     pub silences: Vec<String>,
     /// The rule names its own contact point and skips the policies.
     own: Option<Route>,
+    /// The named policy tree of the rule, empty for the default one.
+    tree: String,
 }
 
 type ActiveRow = (
@@ -118,6 +120,7 @@ pub async fn active(pool: &PgPool, viewer: Option<&Session>) -> Result<BTreeMap<
             alert,
             silences: Vec::new(),
             own: rule.route(),
+            tree: rule.tree().to_owned(),
         });
     }
     Ok(found)
@@ -162,6 +165,7 @@ struct Stored {
 pub fn grouped<'a>(
     active: &'a [Active],
     policies: &Route,
+    named: &BTreeMap<String, Route>,
     integrations: impl Fn(&str) -> Vec<String>,
     held: impl Fn(&Route) -> bool,
 ) -> BTreeMap<String, Group<'a>> {
@@ -169,7 +173,10 @@ pub fn grouped<'a>(
     for one in active {
         let routes = match &one.own {
             Some(own) => vec![("rule", own)],
-            None => policies
+            // A tree that is gone leaves its alerts to the default one.
+            None => named
+                .get(&one.tree)
+                .unwrap_or(policies)
                 .matching(&one.alert.labels)
                 .into_iter()
                 .map(|route| ("policy", route))
@@ -334,6 +341,7 @@ async fn plan(
         tracing::error!(org_id, problem, "the stored notification policy is broken");
         Route::default()
     });
+    let named = policies::compiled(pool, org_id).await?;
     let names: Vec<(String, String)> = sqlx::query_as("SELECT name, uid FROM contact_point WHERE org_id = $1")
         .bind(org_id)
         .fetch_all(pool)
@@ -344,7 +352,7 @@ async fn plan(
     };
     let (internal, externals) = external::targets(pool, org_id).await?;
     let mut groups = if internal {
-        grouped(alerts, &tree, uids, held)
+        grouped(alerts, &tree, &named, uids, held)
     } else {
         BTreeMap::new()
     };

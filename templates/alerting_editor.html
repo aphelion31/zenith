@@ -143,6 +143,10 @@
   <select class="select" id="receiver" name="receiver">
     {% for (value, label) in receivers %}<option value="{{ value }}"{% if *value == draft.receiver %} selected{% endif %}>{{ label }}</option>{% endfor %}
   </select>
+  <label for="tree">Policy tree, used when the notification policies are followed</label>
+  <select class="select" id="tree" name="tree">
+    {% for (value, label) in trees %}<option value="{{ value }}"{% if *value == draft.tree %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
   <label for="labels">Labels, one name=value per line</label>
   <textarea class="textarea mono" id="labels" name="labels" rows="3" spellcheck="false">{{ draft.labels }}</textarea>
   <label for="summary">Summary</label>

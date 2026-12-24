@@ -1016,3 +1016,53 @@ async fn a_rule_without_the_required_labels_is_refused(pool: PgPool) {
     assert_eq!(send(&pool, "superadmin", "/alerting/new", Some(&full)).await.0, 303);
     assert_eq!(send(&pool, "user", path, None).await.0, 403);
 }
+
+#[sqlx::test]
+async fn a_rule_names_the_policy_tree_its_alerts_go_through(pool: PgPool) {
+    setup(&pool).await;
+    for name in ["main", "own"] {
+        let contact = json!({ "name": name, "type": "webhook", "settings": { "url": "http://x.test" } });
+        api(&pool, "POST", "/api/v1/provisioning/contact-points", contact).await;
+    }
+    api(
+        &pool,
+        "PUT",
+        "/api/v1/provisioning/policies",
+        json!({ "receiver": "main" }),
+    )
+    .await;
+    let add = "action=add&new_tree=db";
+    assert_eq!(
+        send(&pool, "superadmin", "/alerting/policies/change", Some(add))
+            .await
+            .0,
+        303
+    );
+    let path = "/api/v1/provisioning/policy-trees/db";
+    api(&pool, "PUT", path, json!({ "receiver": "own" })).await;
+    let (_, _, html) = send(&pool, "superadmin", "/alerting/policies?tree=db", None).await;
+    assert!(html.contains("Delete tree") && html.contains("own"), "{html}");
+
+    let posted = form("Load", "0", "save")
+        .replace("receiver=&", "receiver=&tree=db&")
+        .replace("pending=1m", "pending=0s");
+    assert_eq!(send(&pool, "superadmin", "/alerting/new", Some(&posted)).await.0, 303);
+    let rules = call(&pool, "GET", RULES, ADMIN, None).await.1;
+    assert_eq!(rules[0]["notification_settings"], json!({ "policy": "db" }));
+    crate::alerting::evaluator::tick(&pool, chrono::Utc::now())
+        .await
+        .unwrap();
+    let found = call(
+        &pool,
+        "GET",
+        "/api/alertmanager/grafana/api/v2/alerts/groups",
+        ADMIN,
+        None,
+    )
+    .await
+    .1;
+    assert_eq!(found[0]["receiver"]["name"], "own", "{found}");
+
+    assert_eq!(call(&pool, "DELETE", path, ADMIN, None).await.0, 409);
+    assert_eq!(send(&pool, "user", "/alerting/policies/change", Some(add)).await.0, 403);
+}

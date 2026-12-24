@@ -6,6 +6,7 @@
 {% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
 <form class="stack" method="post" action="{{ shell.base.url("/alerting/policies/edit") }}">
   <input type="hidden" name="version" value="{{ version }}">
+  <input type="hidden" name="tree" value="{{ tree }}">
   <input type="hidden" name="at" value="{{ at }}">
   {% if new %}<input type="hidden" name="new" value="1">{% endif %}
   {% if !top %}
