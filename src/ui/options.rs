@@ -666,7 +666,7 @@ impl Options {
             .iter()
             .filter_map(|link| {
                 // Values are encoded, so data can fill an address in but never change where it leads.
-                let url = fill(link["url"].as_str()?, &vars, |v| encode(v));
+                let url = fill(link["url"].as_str()?, &vars, encode);
                 if url.starts_with('/') && self.found.root.is_none() {
                     return None;
                 }
