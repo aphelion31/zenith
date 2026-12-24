@@ -203,16 +203,17 @@ async fn open(
         .map(|o| o.name.clone())
         .unwrap_or_default();
     let user = User {
-        email: me.email,
+        email: me.email.clone(),
         org_id: me.org_id,
         org_name,
         orgs,
     };
-    Ok(Shell {
+    let shell = Shell {
         base: base.clone(),
         section,
         user: Some(user),
-    })
+    };
+    Ok((shell, me))
 }
 
 async fn home(Extension(base): Extension<Base>, State(pool): State<PgPool>, me: Result<Session, Error>) -> Response {
