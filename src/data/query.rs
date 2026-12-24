@@ -13,6 +13,7 @@ use sqlx::PgPool;
 
 use super::{DataSource, Key, Secrets, bad, elastic, expr, find_uid, http, influx, sql, transform, tsdb};
 use crate::{
+    access,
     error::Error,
     frame::{Field, Frame, Values},
     session::Session,
@@ -121,6 +122,8 @@ pub async fn handle(
         .zip(instant(&request.to, now, now))
         .map(|(from, to)| Range { from, to })
         .ok_or(bad("Time range is not valid"))?;
+    let used = request.queries.iter().filter_map(source_uid);
+    access::require_sources(&pool, me.org_id, me.account_id, &me.org_role, used).await?;
     let mut results = run_queries(&pool, me.org_id, request.queries, range).await?;
     if !request.transformations.is_empty()
         && let Err(message) = transform_results(&mut results, &request.transformations)

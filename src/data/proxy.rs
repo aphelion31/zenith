@@ -15,7 +15,7 @@ use axum::{
 use sqlx::PgPool;
 
 use super::{Key, bad, find_uid, http};
-use crate::{AppState, error::Error, session::Session};
+use crate::{AppState, access, error::Error, session::Session};
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -49,6 +49,7 @@ async fn handle(
     body: Bytes,
 ) -> Result<Response, Error> {
     let source = find_uid(&pool, me.org_id, &uid).await?;
+    access::require_sources(&pool, me.org_id, me.account_id, &me.org_role, [uid.as_str()]).await?;
     // Anything but reading can change or delete data on the other side.
     if method != Method::GET {
         me.require_editor()?;

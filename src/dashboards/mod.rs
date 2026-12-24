@@ -16,6 +16,7 @@ pub use folders::ensure as ensure_folder;
 pub use store::provision;
 
 use axum::{Router, http::StatusCode};
+pub use permissions::{ADMIN, dashboard as require_dashboard, folder as require_folder};
 
 use crate::{AppState, error::Error};
 

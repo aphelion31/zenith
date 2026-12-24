@@ -30,7 +30,7 @@ use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
 use sqlx::PgPool;
 
-use crate::{AppState, error::Error, session::Session};
+use crate::{AppState, access, error::Error, session::Session};
 
 const NONCE_BYTES: usize = 12;
 const MIN_KEY_BYTES: usize = 32;
@@ -246,7 +246,12 @@ async fn list(me: Session, State(pool): State<PgPool>, Extension(key): Extension
         .bind(me.org_id)
         .fetch_all(&pool)
         .await?;
-    let views = rows.iter().map(|row| row.view(&key)).collect::<Result<Vec<_>, _>>()?;
+    let mut views = Vec::new();
+    for row in &rows {
+        if need(&pool, &me, row, 1).await.is_ok() {
+            views.push(row.view(&key)?);
+        }
+    }
     Ok(Json(Value::Array(views)))
 }
 
@@ -256,7 +261,9 @@ async fn by_uid(
     Extension(key): Extension<Key>,
     Path(uid): Path<String>,
 ) -> Result<Json<Value>, Error> {
-    Ok(Json(find_uid(&pool, me.org_id, &uid).await?.view(&key)?))
+    let row = find_uid(&pool, me.org_id, &uid).await?;
+    need(&pool, &me, &row, 1).await?;
+    Ok(Json(row.view(&key)?))
 }
 
 async fn by_name(
@@ -265,11 +272,31 @@ async fn by_name(
     Extension(key): Extension<Key>,
     Path(name): Path<String>,
 ) -> Result<Json<Value>, Error> {
-    Ok(Json(find_name(&pool, me.org_id, &name).await?.view(&key)?))
+    let row = find_name(&pool, me.org_id, &name).await?;
+    need(&pool, &me, &row, 1).await?;
+    Ok(Json(row.view(&key)?))
 }
 
 async fn id_by_name(me: Session, State(pool): State<PgPool>, Path(name): Path<String>) -> Result<Json<Value>, Error> {
-    Ok(Json(json!({ "id": find_name(&pool, me.org_id, &name).await?.id })))
+    let row = find_name(&pool, me.org_id, &name).await?;
+    need(&pool, &me, &row, 1).await?;
+    Ok(Json(json!({ "id": row.id })))
+}
+
+/// Data sources that the session may not use do not exist for it, ones it may not change are
+/// refused.
+async fn need(pool: &PgPool, me: &Session, row: &DataSource, level: i32) -> Result<(), Error> {
+    let held = access::source_level(pool, me, &row.uid).await?.unwrap_or(0);
+    if held < 1 {
+        return Err(not_found());
+    }
+    if held < level {
+        return Err(Error::new(
+            StatusCode::FORBIDDEN,
+            "Your permission on this data source is too low",
+        ));
+    }
+    Ok(())
 }
 
 fn saved(row: &DataSource, key: &Key, message: &str) -> Result<Json<Value>, Error> {
@@ -334,8 +361,8 @@ async fn update(
     Path(uid): Path<String>,
     Json(mut new): Json<Settings>,
 ) -> Result<Json<Value>, Error> {
-    me.require_editor()?;
     let old = find_uid(&pool, me.org_id, &uid).await?;
+    need(&pool, &me, &old, 2).await?;
     check(&mut new)?;
     if new.version.is_some_and(|version| version != old.version) {
         return Err(Error::new(
@@ -403,14 +430,14 @@ async fn remove(pool: &PgPool, row: DataSource) -> Result<Json<Value>, Error> {
 }
 
 async fn remove_uid(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
-    me.require_editor()?;
     let row = find_uid(&pool, me.org_id, &uid).await?;
+    need(&pool, &me, &row, 2).await?;
     remove(&pool, row).await
 }
 
 async fn remove_name(me: Session, State(pool): State<PgPool>, Path(name): Path<String>) -> Result<Json<Value>, Error> {
-    me.require_editor()?;
     let row = find_name(&pool, me.org_id, &name).await?;
+    need(&pool, &me, &row, 2).await?;
     remove(&pool, row).await
 }
 
@@ -421,6 +448,7 @@ async fn health(
     Path(uid): Path<String>,
 ) -> Result<Response, Error> {
     let row = find_uid(&pool, me.org_id, &uid).await?;
+    need(&pool, &me, &row, 1).await?;
     let secrets = key.open(&row.owner(), &row.secrets)?;
     let (status, state, message) = match query::health(&row, &secrets).await {
         Ok(()) => (StatusCode::OK, "OK", "Connected, the data source answered".to_owned()),

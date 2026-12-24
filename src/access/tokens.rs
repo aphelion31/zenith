@@ -47,6 +47,34 @@ async fn load(pool: &PgPool, org_id: i64, id: i64) -> Result<Value, Error> {
     Ok(found.ok_or(not_found("Service account not found"))?.0)
 }
 
+fn rank(role: &str) -> u8 {
+    match role {
+        "Admin" => 3,
+        "Editor" => 2,
+        _ => 1,
+    }
+}
+
+/// The service account, if the session may manage it: an org Admin, or someone given Edit on it
+/// whose own role is at least the account's, so that a token never raises anyone.
+async fn managed(pool: &PgPool, me: &Session, id: i64) -> Result<Value, Error> {
+    let account = load(pool, me.org_id, id).await?;
+    if me.org_role == "Admin" {
+        return Ok(account);
+    }
+    let level: i32 = sqlx::query_scalar("SELECT resource_level($1, 'serviceaccounts', $2, $3, $4)")
+        .bind(me.org_id)
+        .bind(id)
+        .bind(me.account_id)
+        .bind(&me.org_role)
+        .fetch_one(pool)
+        .await?;
+    if level < 2 || rank(&me.org_role) < rank(account["role"].as_str().unwrap_or("Admin")) {
+        me.require_org_admin()?;
+    }
+    Ok(account)
+}
+
 #[derive(Deserialize)]
 struct Filter {
     #[serde(rename = "Disabled", alias = "disabled")]
@@ -78,7 +106,9 @@ async fn search(
 }
 
 async fn one(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
-    require(&me, &pool, "serviceaccounts:read").await?;
+    if require(&me, &pool, "serviceaccounts:read").await.is_err() {
+        return Ok(Json(managed(&pool, &me, id).await?));
+    }
     Ok(Json(load(&pool, me.org_id, id).await?))
 }
 
@@ -130,10 +160,12 @@ async fn update(
     Path(id): Path<i64>,
     Json(form): Json<Form>,
 ) -> Result<Json<Value>, Error> {
-    me.require_org_admin()?;
-    load(&pool, me.org_id, id).await?;
+    managed(&pool, &me, id).await?;
     let new_name = form.name.as_deref().map(name).transpose()?;
     let role = form.role.as_deref().map(org_role).transpose()?;
+    if role.is_some_and(|role| rank(role) > rank(&me.org_role)) {
+        me.require_org_admin()?;
+    }
     let mut tx = pool.begin().await?;
     sqlx::query("UPDATE account SET name = coalesce($2, name), is_disabled = coalesce($3, is_disabled) WHERE id = $1")
         .bind(id)
@@ -155,8 +187,7 @@ async fn update(
 }
 
 async fn remove(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
-    me.require_org_admin()?;
-    load(&pool, me.org_id, id).await?;
+    managed(&pool, &me, id).await?;
     let mut tx = pool.begin().await?;
     delete_account(&mut tx, id).await?;
     tx.commit().await?;
@@ -164,7 +195,9 @@ async fn remove(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) ->
 }
 
 async fn tokens(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
-    require(&me, &pool, "serviceaccounts:read").await?;
+    if require(&me, &pool, "serviceaccounts:read").await.is_err() {
+        managed(&pool, &me, id).await?;
+    }
     load(&pool, me.org_id, id).await?;
     let Db(found) = sqlx::query_scalar(rows!(
         r#"SELECT id, name, created_at AS created, expires_at AS expiration, last_used_at AS "lastUsedAt",
@@ -216,8 +249,7 @@ async fn create_token(
     Path(id): Path<i64>,
     Json(new): Json<NewToken>,
 ) -> Result<Json<Value>, Error> {
-    me.require_org_admin()?;
-    load(&pool, me.org_id, id).await?;
+    managed(&pool, &me, id).await?;
     let name = name(&new.name)?;
     let ttl = new.seconds_to_live.unwrap_or(0);
     // A hundred years keeps the timestamp in range.
@@ -247,7 +279,7 @@ async fn revoke(
     State(pool): State<PgPool>,
     Path((id, token_id)): Path<(i64, i64)>,
 ) -> Result<Json<Value>, Error> {
-    me.require_org_admin()?;
+    managed(&pool, &me, id).await?;
     let gone = sqlx::query("DELETE FROM service_token WHERE org_id = $1 AND account_id = $2 AND id = $3")
         .bind(me.org_id)
         .bind(id)
