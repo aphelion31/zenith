@@ -2,14 +2,17 @@
 //! logs. All server-rendered, each with its numbers as text.
 //! Dependencies: askama (templates/panels.html), options, frame. Main: draw. Side effects: None.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    borrow::Cow,
+    collections::{BTreeMap, BTreeSet},
+};
 
 use askama::Template;
 use serde_json::Value;
 
 use super::{
     chart::{Series, clock, number},
-    options::{Level, Options},
+    options::{Level, Look, Options},
 };
 use crate::frame::{Field, Frame, Values};
 
@@ -57,7 +60,7 @@ const MAX_LINES: usize = 500;
 
 /// One series reduced to a number.
 pub(super) struct Item<'a> {
-    pub(super) name: &'a str,
+    pub(super) name: Cow<'a, str>,
     pub(super) value: Option<f64>,
     pub(super) text: String,
     pub(super) level: &'static str,
@@ -65,6 +68,7 @@ pub(super) struct Item<'a> {
 }
 
 fn item<'a>(series: &'a Series, options: &Options) -> Item<'a> {
+    let options = options.field(&series.name, "number", "");
     let values: Vec<Option<f64>> = series.points.iter().map(|p| p.1.filter(|v| v.is_finite())).collect();
     let value = options.reduce(&values);
     let (level, words) = value.map(|v| options.level(v)).unwrap_or_default();
@@ -77,12 +81,42 @@ fn item<'a>(series: &'a Series, options: &Options) -> Item<'a> {
         |m| m.0,
     );
     Item {
-        name: &series.name,
+        name: options
+            .name
+            .clone()
+            .map_or(Cow::Borrowed(series.name.as_str()), Cow::Owned),
         value,
         text,
         level: level.class(),
         words,
     }
+}
+
+/// The items of a panel: one per series, or one per reading when it lists all values.
+fn items<'a>(series: &'a [Series], options: &Options) -> Vec<Item<'a>> {
+    let limit = options.look.limit.unwrap_or(MAX_ITEMS).min(MAX_ITEMS);
+    let series = series.iter().filter(|s| !options.field(&s.name, "number", "").hidden);
+    if !options.look.all_values {
+        return series.take(limit).map(|s| item(s, options)).collect();
+    }
+    series
+        .flat_map(|s| s.points.iter().map(move |point| (s, *point)))
+        .take(limit)
+        .map(|(s, point)| {
+            let one = Series {
+                name: format!("{} {}", s.name, clock(point.0, true)),
+                points: vec![point],
+            };
+            let read = item(&one, options);
+            Item {
+                name: Cow::Owned(read.name.into_owned()),
+                value: read.value,
+                text: read.text,
+                level: read.level,
+                words: read.words,
+            }
+        })
+        .collect()
 }
 
 /// Position of `value` between `min` and `max` in percent.
@@ -105,18 +139,28 @@ fn bounds(items: &[Item], options: &Options) -> (f64, f64) {
 pub(super) struct Bar<'a> {
     pub(super) item: Item<'a>,
     pub(super) fill: String,
+    /// Bottom edge to top of an upright bar.
+    pub(super) rise: String,
     /// (left, width, level class) of each threshold band.
     pub(super) bands: Vec<(String, String, &'static str)>,
+    /// Where each threshold begins, written under a gauge.
+    pub(super) limits: Vec<String>,
 }
 
 pub(super) fn bars<'a>(series: &'a [Series], options: &Options) -> (Vec<Bar<'a>>, String, String) {
-    let items: Vec<Item> = series.iter().take(MAX_ITEMS).map(|s| item(s, options)).collect();
+    let items = items(series, options);
     let (min, max) = bounds(&items, options);
+    let limits: Vec<String> = options
+        .steps
+        .iter()
+        .filter(|_| options.look.band_labels)
+        .filter_map(|s| options.bound(s).map(number))
+        .collect();
     let bands: Vec<(String, String, &'static str)> = options
         .steps
         .iter()
         .enumerate()
-        .filter(|_| options.steps.len() > 1)
+        .filter(|_| options.steps.len() > 1 && options.look.bands)
         .map(|(i, step)| {
             let left = options.bound(step).map_or(0.0, |v| within(v, min, max));
             let next = options.steps.get(i + 1).and_then(|s| options.bound(s));
@@ -128,6 +172,8 @@ pub(super) fn bars<'a>(series: &'a [Series], options: &Options) -> (Vec<Bar<'a>>
         .into_iter()
         .map(|item| Bar {
             fill: pct(item.value.map_or(0.0, |v| within(v, min, max))),
+            rise: pct(100.0 - item.value.map_or(0.0, |v| within(v, min, max))),
+            limits: limits.clone(),
             bands: bands.clone(),
             item,
         })
@@ -136,19 +182,19 @@ pub(super) fn bars<'a>(series: &'a [Series], options: &Options) -> (Vec<Bar<'a>>
 }
 
 pub(super) struct Slice<'a> {
-    pub(super) name: &'a str,
+    pub(super) name: Cow<'a, str>,
     pub(super) text: String,
     pub(super) share: String,
     pub(super) path: String,
     pub(super) style: usize,
+    /// Text on the slice with its place, empty without labels.
+    pub(super) label: (String, String, String),
 }
 
 /// Shares of the positive values, clockwise from the top.
 pub(super) fn slices<'a>(series: &'a [Series], options: &Options, donut: bool) -> Vec<Slice<'a>> {
-    let items: Vec<Item> = series
-        .iter()
-        .take(MAX_ITEMS)
-        .map(|s| item(s, options))
+    let items: Vec<Item> = items(series, options)
+        .into_iter()
         .filter(|i| i.value.is_some_and(|v| v > 0.0))
         .collect();
     let total: f64 = items.iter().filter_map(|i| i.value).sum();
@@ -172,11 +218,32 @@ pub(super) fn slices<'a>(series: &'a [Series], options: &Options, donut: bool) -
                 point(end, inner),
                 point(start, inner),
             );
+            let share = format!("{:.1}%", part * 100.0);
+            let words: Vec<&str> = options
+                .look
+                .slice_labels
+                .iter()
+                .filter_map(|wanted| match wanted.as_str() {
+                    "name" => Some(item.name.as_ref()),
+                    "value" => Some(item.text.as_str()),
+                    "percent" => Some(share.as_str()),
+                    _ => None,
+                })
+                .collect();
+            let middle = (start + part / 2.0) * std::f64::consts::TAU;
+            let radius = if donut { 0.78 } else { 0.65 };
+            let label = (
+                format!("{:.3}", radius * middle.sin()),
+                format!("{:.3}", -radius * middle.cos()),
+                // A sliver has no room for words, the legend still names it.
+                if part < 0.05 { String::new() } else { words.join(" ") },
+            );
             start = end;
             Slice {
+                label,
                 name: item.name,
                 text: item.text,
-                share: format!("{:.1}%", part * 100.0),
+                share,
                 path,
                 style: i % 4,
             }
@@ -464,6 +531,10 @@ struct View<'a> {
     title: &'a str,
     unit: &'a str,
     bars: Vec<Bar<'a>>,
+    look: &'a Look,
+    /// Classes of the gauge list or the pie.
+    layout: String,
+    legend: PieLegend,
     min: String,
     max: String,
     slices: Vec<Slice<'a>>,
@@ -473,6 +544,25 @@ struct View<'a> {
     /// Each state once: name, level class, shade.
     states: Vec<(String, &'static str, usize)>,
     lines: Vec<Line>,
+}
+
+struct PieLegend {
+    hidden: bool,
+    table: bool,
+    right: bool,
+    value: bool,
+    percent: bool,
+}
+
+fn layout(options: &Options) -> String {
+    let look = &options.look;
+    let classes = [
+        (look.stacked == Some(false), " upright"),
+        (look.centered, " centered"),
+        (look.name_left, " name-left"),
+        (look.background, " tinted"),
+    ];
+    classes.iter().filter(|c| c.0).map(|c| c.1).collect()
 }
 
 pub struct Panel<'a> {
@@ -541,6 +631,15 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         title: panel.title,
         unit: panel.unit,
         bars: Vec::new(),
+        look: &options.look,
+        layout: layout(&options),
+        legend: PieLegend {
+            hidden: options.style.legend_hidden,
+            table: options.style.legend_table,
+            right: options.style.legend_right || panel.json["options"]["legend"]["placement"] != "bottom",
+            value: options.look.legend_values.is_empty() || options.look.legend_values.iter().any(|v| v == "value"),
+            percent: options.look.legend_values.is_empty() || options.look.legend_values.iter().any(|v| v == "percent"),
+        },
         min: String::new(),
         max: String::new(),
         slices: Vec::new(),
@@ -621,6 +720,10 @@ mod tests {
         let html = render(json!({ "type": "piechart" }), &data, &[]);
         assert!(html.contains("25.0%") && html.contains("75.0%") && !html.contains(">c<"));
         assert_eq!(html.matches("<path").count(), 2);
+        let hide = json!({ "matcher": { "id": "byName", "options": "b" },
+            "properties": [{ "id": "custom.hideFrom.viz", "value": true }] });
+        let json = json!({ "type": "piechart", "fieldConfig": { "overrides": [hide] } });
+        assert_eq!(render(json, &data, &[]).matches("<path").count(), 1);
         assert_eq!(
             render(json!({ "type": "piechart" }), &data[..1], &[])
                 .matches("<path")
@@ -706,5 +809,45 @@ mod tests {
                 "{kind}"
             );
         }
+    }
+
+    #[test]
+    fn single_values_follow_their_display_options() {
+        let steps = json!([{ "color": "green", "value": null }, { "color": "red", "value": 80 }]);
+        let json = json!({ "type": "bargauge",
+            "fieldConfig": { "defaults": { "thresholds": { "steps": steps } } },
+            "options": { "orientation": "vertical", "displayMode": "lcd", "showUnfilled": false,
+                "text": { "valueSize": 60 }, "reduceOptions": { "values": true, "limit": 2 } } });
+        let html = render(json, &[series("api", &[10.0, 90.0, 30.0])], &[]);
+        for part in [
+            "gauges bargauge upright",
+            "-cells)",
+            "size-xl",
+            ">10<",
+            ">90<",
+            "y=\"10.00%\"",
+        ] {
+            assert!(html.contains(part), "missing {part} in {html}");
+        }
+        assert!(!html.contains(">30<") && !html.contains("class=\"track\""));
+        let json = json!({ "type": "gauge", "fieldConfig": { "defaults": { "thresholds": { "steps": steps } } },
+            "options": { "showThresholdMarkers": false, "showThresholdLabels": true } });
+        let html = render(json, &[series("api", &[10.0])], &[]);
+        assert!(
+            html.contains("Thresholds at 80") && !html.contains("class=\"band"),
+            "{html}"
+        );
+    }
+
+    #[test]
+    fn pie_writes_the_labels_and_legend_asked_for() {
+        let data = [series("a", &[1.0]), series("b", &[3.0])];
+        let json = json!({ "type": "piechart", "options": { "displayLabels": ["name", "percent"],
+            "legend": { "displayMode": "table", "placement": "bottom", "values": ["percent"] } } });
+        let html = render(json, &data, &[]);
+        assert!(html.contains(">b 75.0%</text>") && html.contains("pie below"), "{html}");
+        assert!(html.contains("Share</th>") && !html.contains("Value</th>"));
+        let json = json!({ "type": "piechart", "options": { "legend": { "showLegend": false } } });
+        assert!(render(json, &data, &[]).contains("<ol class=\"sr-only\""));
     }
 }

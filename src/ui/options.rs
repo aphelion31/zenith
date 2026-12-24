@@ -1,8 +1,10 @@
 //! What a panel says about its numbers: the reducer, thresholds, value mappings and bounds.
 //! Dependencies: serde_json, regex. Main: `Options::read`. Side effects: None.
 
-use regex::Regex;
-use serde_json::Value;
+use std::borrow::Cow;
+
+use regex::{Regex, RegexBuilder};
+use serde_json::{Value, json};
 
 use super::chart::number;
 
@@ -44,7 +46,7 @@ impl Level {
     }
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Step {
     /// `None` is the base step, below every other one.
     pub from: Option<f64>,
@@ -86,7 +88,7 @@ pub enum Scale {
 }
 
 /// How a chart over time is drawn.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Style {
     pub draw: Draw,
     pub interpolation: Interpolation,
@@ -181,8 +183,96 @@ impl Style {
     }
 }
 
-#[derive(Default)]
+/// How single values are laid out: stat, gauge, bar gauge and pie.
+#[derive(Clone, Default)]
+pub struct Look {
+    /// A small chart of the period under a stat.
+    pub trend: bool,
+    pub change: bool,
+    /// The level colours the whole block, or nothing at all.
+    pub background: bool,
+    pub plain: bool,
+    pub centered: bool,
+    /// Set only when the panel names a direction: true for one item above the other.
+    pub stacked: Option<bool>,
+    pub hide_name: bool,
+    pub hide_value: bool,
+    /// Every reading as its own item instead of one per series.
+    pub all_values: bool,
+    pub limit: Option<usize>,
+    pub value_size: &'static str,
+    pub title_size: &'static str,
+    /// Threshold bands of a gauge, and their values under it.
+    pub bands: bool,
+    pub band_labels: bool,
+    /// Cells instead of one solid bar.
+    pub segments: bool,
+    pub unfilled: bool,
+    pub name_left: bool,
+    /// What a pie writes on its slices and in its legend.
+    pub slice_labels: Vec<String>,
+    pub legend_values: Vec<String>,
+}
+
+impl Look {
+    fn read(panel: &Value) -> Self {
+        let options = &panel["options"];
+        let word = |v: &Value| v.as_str().unwrap_or_default().to_owned();
+        let words = |v: &Value| -> Vec<String> {
+            v.as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|w| w.as_str().map(str::to_owned))
+                .collect()
+        };
+        // Sizes are named steps, the CSP has no room for a size per panel.
+        let size = |v: &Value| match v.as_f64() {
+            None => "",
+            Some(px) if px <= 18.0 => "size-s",
+            Some(px) if px <= 32.0 => "size-m",
+            Some(px) if px <= 56.0 => "size-l",
+            Some(_) => "size-xl",
+        };
+        let text = word(&options["textMode"]);
+        let shown = word(&options["valueMode"]);
+        let reduce = &options["reduceOptions"];
+        Self {
+            trend: matches!(word(&options["graphMode"]).as_str(), "area" | "line"),
+            change: options["showPercentChange"] == true,
+            background: word(&options["colorMode"]).starts_with("background"),
+            plain: options["colorMode"] == "none" || shown == "text",
+            centered: options["justifyMode"] == "center",
+            stacked: match word(&options["orientation"]).as_str() {
+                "horizontal" => Some(true),
+                "vertical" => Some(false),
+                _ => None,
+            },
+            hide_name: matches!(text.as_str(), "value" | "none") || options["namePlacement"] == "hidden",
+            hide_value: matches!(text.as_str(), "name" | "none") || shown == "hidden",
+            all_values: reduce["values"] == true,
+            limit: reduce["limit"].as_u64().map(|n| n as usize),
+            value_size: size(&options["text"]["valueSize"]),
+            title_size: size(&options["text"]["titleSize"]),
+            bands: options["showThresholdMarkers"] != false,
+            band_labels: options["showThresholdLabels"] == true,
+            segments: options["displayMode"] == "lcd",
+            unfilled: options["showUnfilled"] != false,
+            name_left: options["namePlacement"] == "left",
+            slice_labels: words(&options["displayLabels"]),
+            legend_values: words(&options["legend"]["values"]),
+        }
+    }
+}
+
+#[derive(Clone, Default)]
 pub struct Options {
+    /// The panel as read, to read it again with the overrides of a field.
+    source: Value,
+    /// The name an override or the panel gives a field.
+    pub name: Option<String>,
+    /// The field is kept out of the drawing, its numbers stay in the data table.
+    pub hidden: bool,
+    pub look: Look,
     pub style: Style,
     calc: String,
     pub steps: Vec<Step>,
@@ -221,7 +311,14 @@ impl Options {
             lines: defaults["custom"]["thresholdsStyle"]["mode"]
                 .as_str()
                 .is_some_and(|m| m.contains("line") || m.contains("dashed")),
+            source: json!({ "fieldConfig": panel["fieldConfig"], "options": panel["options"] }),
+            name: defaults["displayName"]
+                .as_str()
+                .filter(|n| !n.is_empty())
+                .map(str::to_owned),
+            hidden: defaults["custom"]["hideFrom"]["viz"] == true,
             style: Style::read(panel),
+            look: Look::read(panel),
             mappings: defaults["mappings"].as_array().cloned().unwrap_or_default(),
             min: defaults["min"].as_f64(),
             max: defaults["max"].as_f64(),
@@ -235,6 +332,30 @@ impl Options {
             Some(decimals) => format!("{value:.decimals$}"),
             None => number(value),
         }
+    }
+
+    /// The options of one field: the defaults with every override that matches it, in order.
+    pub fn field(&self, name: &str, kind: &str, ref_id: &str) -> Cow<'_, Self> {
+        let overrides = self.source["fieldConfig"]["overrides"].as_array().into_iter().flatten();
+        let mut properties = overrides
+            .filter(|o| matches_field(&o["matcher"], name, kind, ref_id))
+            .flat_map(|o| o["properties"].as_array().into_iter().flatten())
+            .peekable();
+        if properties.peek().is_none() {
+            return Cow::Borrowed(self);
+        }
+        let mut source = self.source.clone();
+        for property in properties {
+            let mut at = &mut source["fieldConfig"]["defaults"];
+            for part in property["id"].as_str().unwrap_or_default().split('.') {
+                if !at.is_object() {
+                    *at = json!({});
+                }
+                at = &mut at[part];
+            }
+            *at = property["value"].clone();
+        }
+        Cow::Owned(Self::read(&source))
     }
 
     /// Whether the panel chose a reducer other than the plain latest value.
@@ -301,14 +422,7 @@ impl Options {
                     })
                     .map(|_| shown(&options["result"])),
                 "regex" => value
-                    .filter(|v| {
-                        let pattern = options["pattern"].as_str().unwrap_or_default();
-                        let pattern = pattern
-                            .strip_prefix('/')
-                            .and_then(|p| p.rsplit_once('/'))
-                            .map_or(pattern, |p| p.0);
-                        Regex::new(pattern).is_ok_and(|p| p.is_match(v))
-                    })
+                    .filter(|v| regex(options["pattern"].as_str().unwrap_or_default()).is_some_and(|p| p.is_match(v)))
                     .map(|_| shown(&options["result"])),
                 "special" => {
                     let wanted = options["match"].as_str().unwrap_or_default();
@@ -330,6 +444,33 @@ impl Options {
             }
         }
         None
+    }
+}
+
+/// A pattern written bare or between slashes, with `i` for any case.
+fn regex(pattern: &str) -> Option<Regex> {
+    let (body, flags) = pattern
+        .strip_prefix('/')
+        .and_then(|p| p.rsplit_once('/'))
+        .unwrap_or((pattern, ""));
+    RegexBuilder::new(body)
+        .case_insensitive(flags.contains('i'))
+        .build()
+        .ok()
+}
+
+/// Whether an override speaks about this field.
+fn matches_field(matcher: &Value, name: &str, kind: &str, ref_id: &str) -> bool {
+    let wanted = matcher["options"].as_str().unwrap_or_default();
+    match matcher["id"].as_str().unwrap_or_default() {
+        "byName" => wanted == name,
+        "byNames" => matcher["options"]["names"]
+            .as_array()
+            .is_some_and(|names| names.iter().any(|n| n.as_str() == Some(name))),
+        "byRegexp" => regex(wanted).is_some_and(|p| p.is_match(name)),
+        "byType" => wanted == kind,
+        "byFrameRefID" => wanted == ref_id,
+        _ => false,
     }
 }
 
@@ -445,5 +586,22 @@ mod tests {
         assert_eq!(set.map(None), Some(("Silent".into(), Level::Plain)));
         assert_eq!(set.map(Some("error 2")), Some(("Failed".into(), Level::Bad)));
         assert_eq!(set.map(Some("2")), None);
+    }
+
+    #[test]
+    fn overrides_change_only_the_fields_they_match() {
+        let set = Options::read(&json!({ "fieldConfig": { "defaults": { "max": 10 }, "overrides": [
+            { "matcher": { "id": "byName", "options": "api" }, "properties": [
+                { "id": "max", "value": 50 }, { "id": "displayName", "value": "API" },
+                { "id": "custom.stacking.mode", "value": "normal" }] },
+            { "matcher": { "id": "byRegexp", "options": "/^DB/i" }, "properties": [{ "id": "custom.hideFrom.viz", "value": true }] },
+            { "matcher": { "id": "byType", "options": "string" }, "properties": [{ "id": "max", "value": 1 }] },
+        ] } }));
+        let api = set.field("api", "number", "A");
+        assert_eq!((api.max, api.name.as_deref()), (Some(50.0), Some("API")));
+        assert!(api.style.stack == Stack::Normal);
+        assert!(set.field("db-1", "number", "A").hidden);
+        assert_eq!(set.field("web", "string", "A").max, Some(1.0));
+        assert_eq!(set.field("web", "number", "A").max, Some(10.0));
     }
 }

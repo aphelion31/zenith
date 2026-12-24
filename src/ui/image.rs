@@ -215,7 +215,7 @@ fn body(out: &mut String, picture: &Picture, theme: &Theme, area: (f64, f64, f64
                 }
                 let item = &bar.item;
                 let color = color_of(item.level, theme);
-                text(out, x, top + 12.0, 11, theme.text, "start", item.name);
+                text(out, x, top + 12.0, 11, theme.text, "start", &item.name);
                 let words = format!("{} {}", item.text, item.words);
                 text(out, x + w, top + 12.0, 12, color, "end", words.trim());
                 let thick = (each - 22.0).clamp(4.0, 24.0);

@@ -2,15 +2,18 @@
   <figcaption><h3 id="{{ id }}-h">{{ title }}</h3>{% if !unit.is_empty() %}<span class="unit">Unit: {{ unit }}</span>{% endif %}</figcaption>
   {% if kind == "gauge" || kind == "bargauge" %}
   {% if bars.is_empty() %}<p class="nodata">No data for this period</p>{% else %}
-  <ul class="gauges {{ kind }}">
+  <ul class="gauges {{ kind }}{{ layout }}">
     {% for b in bars %}
-    <li>
-      <p class="reading"><span>{{ b.item.name }}</span> <strong class="{{ b.item.level }}">{{ b.item.text }}</strong>{% if !b.item.words.is_empty() %} <span class="muted">{{ b.item.words }}</span>{% endif %}</p>
+    <li{% if look.background && !b.item.level.is_empty() %} class="tint {{ b.item.level }}"{% endif %}>
+      <p class="reading"><span class="{% if look.hide_name %}sr-only{% else %}{{ look.title_size }}{% endif %}">{{ b.item.name }}</span> <strong class="{% if look.hide_value %}sr-only{% else %}{{ look.value_size }}{% if !look.plain %} {{ b.item.level }}{% endif %}{% endif %}">{{ b.item.text }}</strong>{% if !b.item.words.is_empty() %} <span class="muted">{{ b.item.words }}</span>{% endif %}</p>
       <svg class="meter" aria-hidden="true" focusable="false">
-        <rect class="track" x="0" y="0" width="100%" height="100%" />
-        <rect class="fill {{ b.item.level }}" x="0" y="0" width="{{ b.fill }}" height="100%" />
+        {% if look.segments %}<defs><pattern id="{{ id }}-cells" width="6" height="6" patternUnits="userSpaceOnUse"><path class="cut" d="M5 0V6M0 5H6" /></pattern></defs>{% endif %}
+        {% if look.unfilled %}<rect class="track" x="0" y="0" width="100%" height="100%" />{% endif %}
+        {% if kind == "bargauge" && look.stacked == Some(false) %}<rect class="fill {{ b.item.level }}" x="0" y="{{ b.rise }}" width="100%" height="{{ b.fill }}" />{% else %}<rect class="fill {{ b.item.level }}" x="0" y="0" width="{{ b.fill }}" height="100%" />{% endif %}
+        {% if look.segments %}<rect x="0" y="0" width="100%" height="100%" fill="url(#{{ id }}-cells)" />{% endif %}
         {% if kind == "gauge" %}{% for (x, w, level) in b.bands %}<rect class="band {{ level }}" x="{{ x }}" y="80%" width="{{ w }}" height="20%" />{% endfor %}{% endif %}
       </svg>
+      {% if !b.limits.is_empty() %}<p class="muted limits">Thresholds at {% for l in b.limits %}{% if !loop.first %}, {% endif %}{{ l }}{% endfor %}</p>{% endif %}
     </li>
     {% endfor %}
   </ul>
@@ -18,11 +21,18 @@
   {% endif %}
   {% elif kind == "piechart" %}
   {% if slices.is_empty() %}<p class="nodata">No data for this period</p>{% else %}
-  <div class="pie">
-    <svg viewBox="-1 -1 2 2" aria-hidden="true" focusable="false">{% for s in slices %}<path class="s{{ s.style }}" d="{{ s.path }}" />{% endfor %}</svg>
-    <ol>
-      {% for s in slices %}<li><svg class="key s{{ s.style }}" width="10" height="10" aria-hidden="true" focusable="false"><rect width="10" height="10" /></svg>{{ s.name }}: <strong>{{ s.text }}</strong> <span class="muted">{{ s.share }}</span></li>{% endfor %}
+  <div class="pie{% if !legend.right %} below{% endif %}">
+    <svg viewBox="-1 -1 2 2" aria-hidden="true" focusable="false">{% for s in slices %}<path class="s{{ s.style }}" d="{{ s.path }}" />{% endfor %}{% for s in slices %}{% if !s.label.2.is_empty() %}<text x="{{ s.label.0 }}" y="{{ s.label.1 }}">{{ s.label.2 }}</text>{% endif %}{% endfor %}</svg>
+    {% if legend.table && !legend.hidden %}
+    <table class="table legend-table">
+      <thead><tr><th scope="col">Series</th>{% if legend.value %}<th scope="col">Value</th>{% endif %}{% if legend.percent %}<th scope="col">Share</th>{% endif %}</tr></thead>
+      <tbody>{% for s in slices %}<tr><th scope="row"><svg class="key s{{ s.style }}" width="10" height="10" aria-hidden="true" focusable="false"><rect width="10" height="10" /></svg>{{ s.name }}</th>{% if legend.value %}<td>{{ s.text }}</td>{% endif %}{% if legend.percent %}<td>{{ s.share }}</td>{% endif %}</tr>{% endfor %}</tbody>
+    </table>
+    {% else %}
+    <ol{% if legend.hidden %} class="sr-only"{% endif %}>
+      {% for s in slices %}<li><svg class="key s{{ s.style }}" width="10" height="10" aria-hidden="true" focusable="false"><rect width="10" height="10" /></svg>{{ s.name }}{% if legend.value %}: <strong>{{ s.text }}</strong>{% endif %}{% if legend.percent %} <span class="muted">{{ s.share }}</span>{% endif %}</li>{% endfor %}
     </ol>
+    {% endif %}
   </div>
   <p class="muted zone">Slices run clockwise from the top in the order listed.</p>
   {% endif %}
