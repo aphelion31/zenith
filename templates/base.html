@@ -6,13 +6,13 @@
   <meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"selfRequestsOnly":true,"historyCacheSize":0}'>
   <meta name="color-scheme" content="light dark">
   <meta name="robots" content="noindex, nofollow">
-  <script src="{{ shell.base.asset("theme.js") }}"></script>
+  <script src="{{ shell.base.asset("theme.js") }}"{% if let Some(hash) = shell.base.integrity("theme.js") %} integrity="{{ hash }}" crossorigin="anonymous"{% endif %}></script>
   <title>{% block title %}Zenith{% endblock %}</title>
   <link rel="icon" type="image/svg+xml" href="{{ shell.base.asset("zenith-mark.svg") }}">
-  <link rel="stylesheet" href="{{ shell.base.asset("basecoat.min.css") }}">
-  <link rel="stylesheet" href="{{ shell.base.asset("app.css") }}">
-  <script defer src="{{ shell.base.asset("htmx.min.js") }}"></script>
-  <script defer src="{{ shell.base.asset("app.js") }}"></script>
+  <link rel="stylesheet" href="{{ shell.base.asset("basecoat.min.css") }}"{% if let Some(hash) = shell.base.integrity("basecoat.min.css") %} integrity="{{ hash }}" crossorigin="anonymous"{% endif %}>
+  <link rel="stylesheet" href="{{ shell.base.asset("app.css") }}"{% if let Some(hash) = shell.base.integrity("app.css") %} integrity="{{ hash }}" crossorigin="anonymous"{% endif %}>
+  <script defer src="{{ shell.base.asset("htmx.min.js") }}"{% if let Some(hash) = shell.base.integrity("htmx.min.js") %} integrity="{{ hash }}" crossorigin="anonymous"{% endif %}></script>
+  <script defer src="{{ shell.base.asset("app.js") }}"{% if let Some(hash) = shell.base.integrity("app.js") %} integrity="{{ hash }}" crossorigin="anonymous"{% endif %}></script>
   {% if shell.base.in_orbit() %}
   <script defer src="/api/v1/orbit/session-bar.js"></script>
   {% endif %}
