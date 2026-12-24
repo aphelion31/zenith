@@ -1,0 +1,270 @@
+//! The alert rules of the org with their state, as a list, a count or grouped by labels.
+//! Dependencies: alerting status API, routing matchers. Main: `draw`. Side effects: None.
+
+use std::collections::BTreeMap;
+
+use askama::Template;
+use axum::{
+    Json,
+    extract::{Query, State},
+};
+use serde_json::Value;
+
+use super::listing::{Listing, render};
+use crate::{
+    alerting::{routing::Matcher, status},
+    error::Error,
+    frame::Labels,
+};
+
+const MAX_RULES: usize = 100;
+const MAX_ALERTS: usize = 20;
+
+struct Alert {
+    state: String,
+    labels: String,
+    values: Labels,
+}
+
+struct Rule {
+    name: String,
+    url: String,
+    folder: String,
+    /// The word shown, and how urgent it is.
+    state: &'static str,
+    level: &'static str,
+    /// Larger is more urgent.
+    weight: u8,
+    since: String,
+    alerts: Vec<Alert>,
+}
+
+#[derive(Template)]
+#[template(path = "panel_alertlist.html")]
+struct View<'a> {
+    id: &'a str,
+    title: &'a str,
+    stat: bool,
+    total: usize,
+    rules: Vec<Rule>,
+    /// (label values, alerts in the group), for the grouped view.
+    groups: Option<Vec<(String, usize)>>,
+    cut: bool,
+}
+
+/// Whether the panel wants alerts in this state, `"Alerting (NoData)"` counting as both.
+fn wanted(filter: &Value, state: &str) -> bool {
+    let on = |key: &str, default: bool| filter[key].as_bool().unwrap_or(default);
+    if state.contains("(NoData)") {
+        on("noData", false)
+    } else if state.contains("(Error)") {
+        on("error", true)
+    } else if state.starts_with("Alerting") {
+        on("firing", true)
+    } else if state.starts_with("Pending") {
+        on("pending", true)
+    } else if state.starts_with("Recovering") {
+        on("recovering", false)
+    } else {
+        on("normal", false)
+    }
+}
+
+fn rank(state: &str) -> (u8, &'static str, &'static str) {
+    if state.starts_with("Alerting") {
+        (4, "Firing", "level-bad")
+    } else if state.starts_with("Pending") {
+        (3, "Pending", "level-warn")
+    } else if state.starts_with("Recovering") {
+        (2, "Recovering", "level-warn")
+    } else {
+        (1, "Normal", "level-ok")
+    }
+}
+
+/// The matchers of `{team="db", env!="test"}`.
+fn matchers(text: &str) -> Vec<Matcher> {
+    let inside = text.trim().trim_start_matches('{').trim_end_matches('}');
+    inside.split(',').filter_map(Matcher::parse).collect()
+}
+
+fn pairs(labels: &Labels) -> String {
+    let list: Vec<String> = labels.iter().map(|(k, v)| format!("{k}={v}")).collect();
+    list.join(", ")
+}
+
+/// The rules of the API answer that have at least one alert the panel asks for.
+fn pick(l: &Listing, groups: &Value) -> Vec<Rule> {
+    let name = l.text("alertName").to_lowercase();
+    let matchers = matchers(l.text("alertInstanceLabelFilter"));
+    let filter = l.option("stateFilter");
+    let inactive = filter["normal"] == true || l.flag("showInactiveAlerts", false);
+    let mut rules = Vec::new();
+    for group in groups.as_array().into_iter().flatten() {
+        for rule in group["rules"].as_array().into_iter().flatten() {
+            let title = rule["name"].as_str().unwrap_or_default();
+            if rule["type"] == "recording" || !title.to_lowercase().contains(&name) {
+                continue;
+            }
+            let mut since = String::new();
+            let mut worst = None;
+            let alerts: Vec<Alert> = rule["alerts"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|alert| {
+                    let state = alert["state"].as_str()?;
+                    let values: Labels = serde_json::from_value(alert["labels"].clone()).unwrap_or_default();
+                    if !wanted(filter, state) || !matchers.iter().all(|m| m.accepts(&values)) {
+                        return None;
+                    }
+                    worst = worst.max(Some(rank(state)));
+                    let at = alert["activeAt"].as_str().unwrap_or_default();
+                    since = since.clone().max(at.to_owned());
+                    Some(Alert {
+                        state: state.replace("Alerting", "Firing"),
+                        labels: pairs(&values),
+                        values,
+                    })
+                })
+                .collect();
+            // A rule without alerts is only listed when quiet rules are asked for.
+            let quiet = alerts.is_empty() && inactive && matchers.is_empty();
+            let Some((weight, state, level)) = worst.or_else(|| quiet.then(|| rank("Normal"))) else {
+                continue;
+            };
+            let uid = rule["uid"].as_str().unwrap_or_default();
+            rules.push(Rule {
+                name: title.to_owned(),
+                url: l.url(&format!("/alerting/rules/{uid}")),
+                folder: group["file"].as_str().unwrap_or_default().to_owned(),
+                state,
+                level,
+                weight,
+                since,
+                alerts,
+            });
+        }
+    }
+    let by_name = |a: &Rule, b: &Rule| a.name.to_lowercase().cmp(&b.name.to_lowercase());
+    match l.option("sortOrder").as_u64().unwrap_or(1) {
+        2 => rules.sort_by(|a, b| by_name(b, a)),
+        3 => rules.sort_by(|a, b| b.weight.cmp(&a.weight).then_with(|| by_name(a, b))),
+        4 => rules.sort_by(|a, b| a.since.cmp(&b.since)),
+        5 => rules.sort_by(|a, b| b.since.cmp(&a.since)),
+        _ => rules.sort_by(by_name),
+    }
+    rules
+}
+
+/// How many alerts share each set of the chosen label values.
+fn grouped(rules: &[Rule], by: &[&str]) -> Vec<(String, usize)> {
+    let mut groups: BTreeMap<String, usize> = BTreeMap::new();
+    for alert in rules.iter().flat_map(|r| &r.alerts) {
+        let values: Vec<String> = by
+            .iter()
+            .map(|label| {
+                let value = alert.values.get(*label).map_or("none", String::as_str);
+                format!("{label}={value}")
+            })
+            .collect();
+        *groups.entry(values.join(", ")).or_default() += 1;
+    }
+    groups.into_iter().take(MAX_RULES).collect()
+}
+
+pub async fn draw(l: &Listing<'_>) -> Result<String, Error> {
+    let mut params = Vec::new();
+    if let Some(uid) = l.option("folder")["uid"].as_str().filter(|u| !u.is_empty()) {
+        params.push(("folder_uid".to_owned(), uid.to_owned()));
+    }
+    if l.flag("dashboardAlerts", false) {
+        params.push(("dashboard_uid".to_owned(), l.page("uid").to_owned()));
+    }
+    // The alerting API lists only the folders this viewer may see.
+    let Json(found) = status::rules(l.me.clone(), State(l.pool.clone()), Query(params)).await?;
+    let mut rules = pick(l, &found["data"]["groups"]);
+    let total: usize = rules.iter().map(|r| r.alerts.len()).sum();
+    let by: Vec<&str> = l
+        .option("groupBy")
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    let groups = (l.text("groupMode") == "custom" && !by.is_empty()).then(|| grouped(&rules, &by));
+    let limit = l.count("maxItems", 20, MAX_RULES);
+    let cut = groups.is_none() && rules.len() > limit;
+    rules.truncate(limit);
+    for rule in &mut rules {
+        rule.alerts.truncate(MAX_ALERTS);
+    }
+    render(&View {
+        id: l.id,
+        title: l.title,
+        stat: l.text("viewMode") == "stat",
+        total,
+        rules,
+        groups,
+        cut,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+    use sqlx::PgPool;
+
+    use super::*;
+    use crate::{data::query::Range, session::Session, ui::panels::listing::tests::page_with};
+
+    fn found() -> Value {
+        let alert = |state: &str, team: &str| json!({ "state": state, "labels": { "team": team }, "activeAt": "2026-12-24T00:00:00Z" });
+        json!([{ "file": "Ops", "rules": [
+            { "uid": "a", "name": "Disk", "type": "alerting", "alerts": [alert("Pending", "db")] },
+            { "uid": "b", "name": "Errors", "type": "alerting", "alerts": [alert("Alerting", "web"), alert("Normal", "db")] },
+            { "uid": "c", "name": "Quiet", "type": "alerting", "alerts": [] },
+        ] }])
+    }
+
+    fn picked(pool: &PgPool, options: Value) -> Vec<Rule> {
+        let panel = json!({ "options": options, "__page": { "base": "/tools/zenith" } });
+        let me = Session {
+            account_id: 1,
+            org_id: 1,
+            org_role: "Viewer".into(),
+            is_admin: false,
+            email: String::new(),
+            name: String::new(),
+        };
+        let listing = Listing {
+            pool,
+            me,
+            id: "p",
+            title: "T",
+            panel: &panel,
+            range: Range { from: 0, to: 1 },
+        };
+        pick(&listing, &found())
+    }
+
+    #[sqlx::test]
+    async fn filters_orders_and_groups_alerts(pool: PgPool) {
+        let names = |rules: &[Rule]| rules.iter().map(|r| r.name.clone()).collect::<Vec<_>>();
+        let rules = picked(&pool, json!({ "sortOrder": 3 }));
+        assert_eq!(names(&rules), ["Errors", "Disk"]);
+        assert_eq!((rules[0].state, rules[0].alerts.len()), ("Firing", 1));
+        assert_eq!(rules[0].url, "/tools/zenith/alerting/rules/b");
+        let rules = picked(&pool, json!({ "alertInstanceLabelFilter": "{team=\"db\"}" }));
+        assert_eq!(names(&rules), ["Disk"]);
+        let rules = picked(&pool, json!({ "alertName": "qui", "stateFilter": { "normal": true } }));
+        assert_eq!(names(&rules), ["Quiet"]);
+        let rules = picked(&pool, json!({}));
+        assert_eq!(
+            grouped(&rules, &["team"]),
+            [("team=db".to_owned(), 1), ("team=web".to_owned(), 1)]
+        );
+        let html = page_with(&pool, "user", "alertlist", json!({})).await;
+        assert!(html.contains("No alerts match this panel"));
+    }
+}

@@ -37,6 +37,7 @@
   {% endfor %}
   <label for="content">Text, for text panels</label>
   <textarea class="textarea" id="content" name="content" rows="3">{{ content }}</textarea>
+  {{ options|safe }}
   <div class="actions">
     <button class="btn" type="submit" name="action" value="save">Save panel</button>
     <button class="btn" data-variant="outline" type="submit" name="action" value="preview">Preview</button>

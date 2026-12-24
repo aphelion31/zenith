@@ -352,3 +352,9 @@ select.select[multiple] { height: auto; padding-block: 0.25rem; background-image
 .events li.level-warn { border-left: 3px solid var(--warn); padding-left: 0.5rem; }
 .events li.level-bad { border-left: 3px solid var(--bad); padding-left: 0.5rem; }
 .stack ~ section > h2 { margin-top: 1.5rem; }
+.listing { margin: 0; padding: 0; list-style: none; }
+.listing li { padding: 0.25rem 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.listing li:last-child { border-bottom: 0; }
+.listing .listing { padding-left: 1rem; font-size: 0.875rem; }
+.scroll h4 { font-size: 0.875rem; margin: 0.5rem 0 0; }
+.count strong { font-size: 2rem; font-variant-numeric: tabular-nums; }
