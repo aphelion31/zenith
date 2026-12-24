@@ -118,15 +118,29 @@ struct Web {
     sri: bool,
     /// `security.form_action_additional_hosts`.
     forms: String,
+    /// Where browsers send their errors, empty when they are not collected.
+    log: String,
+    /// Which errors besides uncaught ones: `console`, `csp`.
+    log_kinds: String,
 }
 
 impl Web {
     fn read(settings: &crate::platform::Settings) -> Self {
-        let get = |key| crate::platform::value(settings, key).unwrap_or_default();
+        let get = |key: &str| crate::platform::value(settings, key).unwrap_or_default();
         Self {
             cdn: get("server.cdn_url").trim_end_matches('/').to_owned(),
             sri: get("security.asset_sri_checks_enabled") == "true",
             forms: get("security.form_action_additional_hosts").to_owned(),
+            log: match (get("log.frontend.enabled"), get("log.frontend.custom_endpoint")) {
+                ("true", "") => "/api/frontend-log".to_owned(),
+                ("true", own) => own.to_owned(),
+                _ => String::new(),
+            },
+            log_kinds: ["console", "csp"]
+                .into_iter()
+                .filter(|kind| get(&format!("log.frontend.instrumentations_{kind}_enabled")) != "false")
+                .collect::<Vec<_>>()
+                .join(" "),
         }
     }
 }
@@ -149,6 +163,19 @@ impl Base {
     fn asset(&self, name: &str) -> String {
         let from = if self.1.cdn.is_empty() { &*self.0 } else { &self.1.cdn };
         format!("{from}/static/{name}?v={}", *VERSION)
+    }
+
+    /// The address browsers send errors to, when they should.
+    fn log(&self) -> Option<String> {
+        match self.1.log.as_str() {
+            "" => None,
+            path if path.starts_with('/') => Some(self.url(path)),
+            other => Some(other.to_owned()),
+        }
+    }
+
+    fn log_kinds(&self) -> &str {
+        &self.1.log_kinds
     }
 
     /// What the browser checks an asset against, when it should.
@@ -444,8 +471,13 @@ fn policy(base: &Base) -> String {
     } else {
         format!(" {forms}")
     };
+    // Another server for browser errors has to be allowed by name.
+    let connect = match base.1.log.starts_with("http") {
+        true => format!(" connect-src 'self' {};", base.1.log),
+        false => String::new(),
+    };
     format!(
-        "default-src 'self'; img-src 'self' data:{cdn}; style-src 'self'{inline}{cdn}; script-src 'self'{cdn}; \
+        "default-src 'self';{connect} img-src 'self' data:{cdn}; style-src 'self'{inline}{cdn}; script-src 'self'{cdn}; \
          object-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'{forms}"
     )
 }
@@ -624,6 +656,19 @@ mod tests {
         let policy = policy(&base);
         assert!(policy.contains("script-src 'self' https://cdn.test/a/;"), "{policy}");
         assert!(policy.ends_with("form-action 'self' f.test"), "{policy}");
+        assert_eq!(base.log(), None);
+        let mut log = vec![("log.frontend.enabled", "true".to_owned())];
+        base.1 = Arc::new(Web::read(&log));
+        assert_eq!(base.log().as_deref(), Some("/z/api/frontend-log"));
+        assert_eq!(base.log_kinds(), "console csp");
+        log.push(("log.frontend.custom_endpoint", "https://logs.test/in".to_owned()));
+        log.push(("log.frontend.instrumentations_console_enabled", "false".to_owned()));
+        base.1 = Arc::new(Web::read(&log));
+        assert_eq!(
+            (base.log().as_deref(), base.log_kinds()),
+            (Some("https://logs.test/in"), "csp")
+        );
+        assert!(super::policy(&base).contains("connect-src 'self' https://logs.test/in;"));
     }
 
     #[sqlx::test]

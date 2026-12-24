@@ -14,6 +14,7 @@ repository = "https://github.com/aphelion31/zenith"
 [dependencies]
 resvg = { version = "0.51", default-features = false, features = ["fontdb", "text"] }
 dejavu = "2.37"
+age = "0.11"
 aes-gcm = "0.10"
 anyhow = "1"
 askama = "0.14"

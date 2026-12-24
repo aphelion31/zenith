@@ -164,3 +164,27 @@ const flames = () => {
 };
 flames();
 document.addEventListener('htmx:load', flames);
+
+// Errors go to the address the server names on <html>, when it names one.
+const { log, logKinds = '' } = document.documentElement.dataset;
+if (log) {
+  const send = (kind, message) => fetch(log, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ kind, message: String(message), page: location.pathname }),
+    keepalive: true,
+  }).catch(() => {});
+  window.addEventListener('error', (event) => send('error', event.message));
+  window.addEventListener('unhandledrejection', (event) => send('rejection', event.reason));
+  if (logKinds.includes('csp')) {
+    document.addEventListener('securitypolicyviolation', (event) =>
+      send('csp', `${event.violatedDirective} ${event.blockedURI}`));
+  }
+  if (logKinds.includes('console')) {
+    const write = console.error.bind(console);
+    console.error = (...values) => {
+      send('console', values.join(' '));
+      write(...values);
+    };
+  }
+}
