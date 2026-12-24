@@ -1,0 +1,706 @@
+//! The built-in test source: made-up data of every shape Zenith can draw, without any server.
+//! Scenario ids and option names are the ones dashboard JSON uses. Main function: run.
+//! Side effects: none, `slow_query` waits.
+
+use std::time::Duration;
+
+use serde_json::{Value, json};
+
+use super::query::{Outcome, Range};
+use crate::frame::{Field, Frame, Labels, Values};
+
+const MAX_POINTS: usize = 10_000;
+const MAX_SERIES: usize = 100;
+const MAX_COLUMNS: usize = 100;
+const MAX_WAIT: Duration = Duration::from_secs(30);
+
+const FILES: [(&str, &str); 3] = [
+    (
+        "cities.csv",
+        "city,country,users\nJakarta,Indonesia,4200\nSingapore,Singapore,1200\nTokyo,Japan,3000\nValletta,Malta,300\n",
+    ),
+    (
+        "sales.csv",
+        "month,orders,revenue\nJanuary,120,8400\nFebruary,135,9100\nMarch,162,11800\nApril,158,11200\n",
+    ),
+    (
+        "servers.csv",
+        "host,cpu,memory,up\nweb-1,41,62,true\nweb-2,38,58,true\ndb-1,73,81,true\nbatch-1,5,20,false\n",
+    ),
+];
+
+const STATES: [&str; 51] = [
+    "AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "DC", "FL", "GA", "HI", "ID", "IL", "IN", "IA", "KS", "KY", "LA",
+    "ME", "MD", "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV", "NH", "NJ", "NM", "NY", "NC", "ND", "OH", "OK", "OR",
+    "PA", "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY",
+];
+
+/// Answers one query of the test source.
+pub(super) async fn run(query: &Value, range: Range) -> Outcome {
+    let scenario = query["scenarioId"].as_str().filter(|id| !id.is_empty());
+    match scenario.unwrap_or("random_walk") {
+        "no_data_points" => Ok(vec![]),
+        "random_walk" | "live" | "streaming_client" => Ok(walks(query, range)),
+        "random_walk_with_error" => {
+            let mut frames = walks(query, range);
+            if let Some(frame) = frames.first_mut() {
+                frame.notice = Some("This is an error. It can include URLs http://grafana.com/".into());
+            }
+            Ok(frames)
+        }
+        "random_walk_table" => Ok(vec![walk_table(query, range)]),
+        "csv_metric_values" => {
+            let values = numbers(&text(query, "stringInput"))?;
+            Ok(vec![series(query, spread_times(range, values.len()), values)])
+        }
+        "server_error_500" => {
+            let typed = text(query, "stringInput");
+            if typed.is_empty() {
+                return Err("Test data: internal server error".into());
+            }
+            let values = numbers(&typed)?;
+            Ok(vec![series(query, spread_times(range, values.len()), values)])
+        }
+        "slow_query" => {
+            tokio::time::sleep(wait(&text(query, "stringInput"))?).await;
+            Ok(walks(query, range))
+        }
+        "datapoints_outside_range" => Ok(vec![series(
+            query,
+            vec![Some(range.from - 3_600_000)],
+            vec![Some(10.0)],
+        )]),
+        "steps" => {
+            let count = points(query);
+            let values = (1..=count).map(|i| Some(i as f64)).collect();
+            Ok(vec![series(query, spread_times(range, count), values)])
+        }
+        "manual_entry" => Ok(vec![manual(query)?]),
+        "csv_content" => Ok(vec![csv_frame(&text(query, "csvContent"))?]),
+        "csv_file" => {
+            let name = text(query, "csvFileName");
+            let name = if name.is_empty() { FILES[0].0 } else { &name };
+            let file = FILES.iter().find(|file| file.0 == name);
+            let file = file.ok_or_else(|| format!("Test data has no file '{name}'"))?;
+            Ok(vec![csv_frame(file.1)?])
+        }
+        "predictable_pulse" => Ok(vec![pulse(query, range)]),
+        "predictable_csv_wave" => waves(query, range),
+        "exponential_heatmap_bucket_data" => Ok(vec![heatmap(range, |i| 1u64 << i)]),
+        "linear_heatmap_bucket_data" => Ok(vec![heatmap(range, |i| i as u64 * 10)]),
+        "logs" => Ok(vec![logs(query, range)]),
+        "node_graph" => Ok(node_graph(query)),
+        "flame_graph" => Ok(vec![flame_graph()]),
+        "trace" => Ok(vec![trace(query, range)]),
+        "annotations" => Ok(vec![annotations(query, range)]),
+        "exemplars" => Ok(vec![exemplars(query, range)]),
+        "usa" => Ok(usa(query, range)),
+        "raw_frame" => raw_frames(&text(query, "rawFrameContent")),
+        "table_static" => Ok(vec![static_table(range)]),
+        "variables-query" => {
+            let typed = text(query, "stringInput");
+            let words = typed.split(',').map(str::trim).filter(|w| !w.is_empty());
+            let words = words.take(MAX_POINTS).map(|w| Some(w.to_owned())).collect();
+            Ok(vec![Frame::new(
+                "variables",
+                vec![Field::new("text", Values::Text(words))],
+            )])
+        }
+        "error_with_source" => {
+            let source = text(query, "errorSource");
+            let source = if source.is_empty() { "plugin" } else { &source };
+            Err(format!("This is a test error of the {source}"))
+        }
+        "errors_and_notices" => {
+            let message = text(query, "errorMessage");
+            let message = if message.is_empty() {
+                "This is a test notice".into()
+            } else {
+                message
+            };
+            let mut frames = walks(query, range);
+            if let Some(frame) = frames.first_mut() {
+                frame.notice = Some(message);
+            }
+            Ok(frames)
+        }
+        "flaky_query" => {
+            let chance = number(query, "/errorProbability").unwrap_or(0.5);
+            if rand::random::<f64>() < chance {
+                let message = text(query, "errorMessage");
+                return Err(if message.is_empty() {
+                    "This query fails now and then".into()
+                } else {
+                    message
+                });
+            }
+            Ok(walks(query, range))
+        }
+        other => Err(format!("Unknown test scenario '{other}'")),
+    }
+}
+
+fn text(query: &Value, key: &str) -> String {
+    query[key].as_str().unwrap_or_default().trim().to_owned()
+}
+
+/// A number the editor may have written as text.
+fn number(query: &Value, pointer: &str) -> Option<f64> {
+    let value = query.pointer(pointer)?;
+    let found = value.as_f64().or_else(|| value.as_str()?.trim().parse().ok());
+    found.filter(|n| n.is_finite())
+}
+
+fn count(query: &Value, pointer: &str, unset: usize, most: usize) -> usize {
+    number(query, pointer).map_or(unset, |n| (n.max(0.0) as usize).min(most))
+}
+
+fn points(query: &Value) -> usize {
+    count(query, "/maxDataPoints", 100, MAX_POINTS).max(1)
+}
+
+fn spread_times(range: Range, count: usize) -> Vec<Option<i64>> {
+    let steps = count.saturating_sub(1).max(1) as i64;
+    let span = range.to - range.from;
+    (0..count as i64).map(|i| Some(range.from + span / steps * i)).collect()
+}
+
+/// `a=1, b="two"`, with `$seriesIndex` standing for the number of the series.
+fn labels(written: &str, index: usize) -> Labels {
+    let written = written.trim().trim_start_matches('{').trim_end_matches('}');
+    written
+        .split(',')
+        .filter_map(|pair| pair.split_once('='))
+        .map(|(name, value)| {
+            let value = value
+                .trim()
+                .trim_matches('"')
+                .replace("$seriesIndex", &index.to_string());
+            (name.trim().to_owned(), value)
+        })
+        .filter(|(name, _)| !name.is_empty())
+        .collect()
+}
+
+fn frame_name(query: &Value, index: usize) -> String {
+    let alias = text(query, "alias");
+    if !alias.is_empty() {
+        return alias.replace("$seriesIndex", &index.to_string());
+    }
+    let ref_id = query["refId"].as_str().unwrap_or("A");
+    match index {
+        0 => format!("{ref_id}-series"),
+        n => format!("{ref_id}-series{n}"),
+    }
+}
+
+fn series(query: &Value, times: Vec<Option<i64>>, values: Vec<Option<f64>>) -> Frame {
+    let mut value = Field::new("value", Values::Number(values));
+    value.labels = labels(&text(query, "labels"), 0);
+    let fields = vec![Field::new("time", Values::Time(times)), value];
+    Frame::new(frame_name(query, 0), fields)
+}
+
+fn numbers(typed: &str) -> Result<Vec<Option<f64>>, String> {
+    typed
+        .split(',')
+        .take(MAX_POINTS)
+        .map(|item| match item.trim() {
+            "null" => Ok(None),
+            item => item.parse().map(Some).map_err(|_| format!("'{item}' is not a number")),
+        })
+        .collect()
+}
+
+/// One random walk: a start, steps of at most `spread`, noise on top, bounds and gaps.
+fn walk(query: &Value, count: usize) -> Vec<Option<f64>> {
+    let spread = number(query, "/spread").unwrap_or(1.0);
+    let noise = number(query, "/noise").unwrap_or(0.0);
+    let low = number(query, "/min");
+    let high = number(query, "/max");
+    let drop = number(query, "/dropPercent").unwrap_or(0.0) / 100.0;
+    let mut level = number(query, "/startValue").unwrap_or_else(|| rand::random::<f64>() * 100.0);
+    (0..count)
+        .map(|_| {
+            level += (rand::random::<f64>() - 0.5) * spread;
+            level = low.map_or(level, |low| level.max(low));
+            level = high.map_or(level, |high| level.min(high));
+            let value = level + (rand::random::<f64>() - 0.5) * noise;
+            (rand::random::<f64>() >= drop).then_some(value)
+        })
+        .collect()
+}
+
+fn walks(query: &Value, range: Range) -> Vec<Frame> {
+    let count = points(query);
+    let many = self::count(query, "/seriesCount", 1, MAX_SERIES).max(1);
+    let each = count.min(MAX_POINTS * 2 / many).max(1);
+    (0..many)
+        .map(|index| {
+            let mut value = Field::new("value", Values::Number(walk(query, each)));
+            value.labels = labels(&text(query, "labels"), index);
+            // Several series need something to tell them apart.
+            if many > 1 && value.labels.is_empty() {
+                value.labels.insert("series".into(), index.to_string());
+            }
+            let time = Field::new("time", Values::Time(spread_times(range, each)));
+            Frame::new(frame_name(query, index), vec![time, value])
+        })
+        .collect()
+}
+
+fn walk_table(query: &Value, range: Range) -> Frame {
+    let count = points(query);
+    let value = walk(query, count);
+    let beside = |by: f64| Values::Number(value.iter().map(|v| v.map(|v| v + by)).collect());
+    let info = value
+        .iter()
+        .map(|v| v.map(|v| if v > 50.0 { "up" } else { "down" }.to_owned()));
+    Frame::new(
+        "table",
+        vec![
+            Field::new("Time", Values::Time(spread_times(range, count))),
+            Field::new("Value", Values::Number(value.clone())),
+            Field::new("Min", beside(-2.0)),
+            Field::new("Max", beside(2.0)),
+            Field::new("Info", Values::Text(info.collect())),
+        ],
+    )
+}
+
+fn wait(typed: &str) -> Result<Duration, String> {
+    let typed = if typed.is_empty() { "5s" } else { typed };
+    let (amount, unit) = typed.split_at(typed.find(|c: char| c.is_ascii_alphabetic()).unwrap_or(typed.len()));
+    let amount: u64 = amount
+        .trim()
+        .parse()
+        .map_err(|_| format!("'{typed}' is not a time such as 5s"))?;
+    let wait = match unit {
+        "ms" => Duration::from_millis(amount),
+        "" | "s" => Duration::from_secs(amount),
+        "m" => Duration::from_secs(amount.saturating_mul(60)),
+        _ => return Err(format!("'{typed}' is not a time such as 5s")),
+    };
+    Ok(wait.min(MAX_WAIT))
+}
+
+/// `points` as dashboard JSON writes them, `[value, time]`, or the box with `time,value` lines.
+fn manual(query: &Value) -> Result<Frame, String> {
+    let mut found: Vec<(i64, Option<f64>)> = Vec::new();
+    for point in query["points"].as_array().into_iter().flatten().take(MAX_POINTS) {
+        if let Some(time) = point[1].as_i64() {
+            found.push((time, point[0].as_f64()));
+        }
+    }
+    let typed = text(query, "pointsText");
+    for line in typed.lines().map(str::trim).filter(|l| !l.is_empty()).take(MAX_POINTS) {
+        let bad = || format!("'{line}' is not a time in milliseconds and a value");
+        let (time, value) = line.split_once(',').ok_or_else(bad)?;
+        let time = time.trim().parse().map_err(|_| bad())?;
+        found.push((time, numbers(value)?.first().copied().flatten()));
+    }
+    found.sort_by_key(|p| p.0);
+    let (times, values) = found.into_iter().map(|(t, v)| (Some(t), v)).unzip();
+    Ok(series(query, times, values))
+}
+
+/// A column takes the narrowest type all its filled cells have.
+fn column(name: &str, cells: &[String]) -> Field {
+    let filled = || cells.iter().filter(|c| !c.is_empty() && *c != "null");
+    let values = if name.eq_ignore_ascii_case("time") && filled().all(|c| moment(c).is_some()) {
+        Values::Time(cells.iter().map(|c| moment(c)).collect())
+    } else if filled().next().is_some() && filled().all(|c| c.parse::<f64>().is_ok()) {
+        Values::Number(cells.iter().map(|c| c.parse().ok()).collect())
+    } else if filled().next().is_some() && filled().all(|c| c.parse::<bool>().is_ok()) {
+        Values::Bool(cells.iter().map(|c| c.parse().ok()).collect())
+    } else {
+        Values::Text(cells.iter().map(|c| (c != "null").then(|| c.clone())).collect())
+    };
+    Field::new(name, values)
+}
+
+/// Milliseconds, or a written date and time.
+fn moment(cell: &str) -> Option<i64> {
+    cell.parse()
+        .ok()
+        .or_else(|| Some(chrono::DateTime::parse_from_rfc3339(cell).ok()?.timestamp_millis()))
+}
+
+fn csv_frame(content: &str) -> Result<Frame, String> {
+    let mut reader = csv::ReaderBuilder::new()
+        .flexible(true)
+        .trim(csv::Trim::All)
+        .from_reader(content.as_bytes());
+    let bad = |error: csv::Error| format!("The CSV cannot be read: {error}");
+    let names: Vec<String> = reader.headers().map_err(bad)?.iter().map(str::to_owned).collect();
+    if names.len() > MAX_COLUMNS {
+        return Err("The CSV has more than 100 columns".into());
+    }
+    let mut cells = vec![Vec::new(); names.len()];
+    for row in reader.records().take(MAX_POINTS) {
+        let row = row.map_err(bad)?;
+        for (i, column) in cells.iter_mut().enumerate() {
+            column.push(row.get(i).unwrap_or_default().to_owned());
+        }
+    }
+    let fields = names
+        .iter()
+        .zip(&cells)
+        .map(|(name, cells)| column(name, cells))
+        .collect();
+    Ok(Frame::new("", fields))
+}
+
+/// The times of a signal with one reading every `step` milliseconds, aligned so that the same time
+/// always has the same value.
+fn aligned(range: Range, step: i64) -> impl Iterator<Item = i64> {
+    let first = range.from.div_euclid(step) * step;
+    let first = if first < range.from { first + step } else { first };
+    (0..MAX_POINTS as i64)
+        .map(move |i| first + i * step)
+        .take_while(move |t| *t <= range.to)
+}
+
+fn step_of(query: &Value, pointer: &str, unset: f64) -> i64 {
+    let seconds = number(query, pointer).filter(|s| *s > 0.0).unwrap_or(unset);
+    ((seconds * 1000.0) as i64).max(1)
+}
+
+fn pulse(query: &Value, range: Range) -> Frame {
+    let step = step_of(query, "/pulseWave/timeStep", 60.0);
+    let on = count(query, "/pulseWave/onCount", 3, MAX_POINTS) as i64;
+    let off = count(query, "/pulseWave/offCount", 3, MAX_POINTS) as i64;
+    let high = number(query, "/pulseWave/onValue").unwrap_or(2.0);
+    let low = number(query, "/pulseWave/offValue").unwrap_or(1.0);
+    let cycle = (on + off).max(1);
+    let (times, values) = aligned(range, step)
+        .map(|t| {
+            let value = if t.div_euclid(step).rem_euclid(cycle) < on {
+                high
+            } else {
+                low
+            };
+            (Some(t), Some(value))
+        })
+        .unzip();
+    series(query, times, values)
+}
+
+fn waves(query: &Value, range: Range) -> Outcome {
+    let written = query["csvWave"].as_array().cloned().unwrap_or_default();
+    let written = if written.is_empty() { vec![json!({})] } else { written };
+    written
+        .iter()
+        .take(MAX_SERIES)
+        .enumerate()
+        .map(|(index, wave)| {
+            let typed = text(wave, "valuesCSV");
+            let values = numbers(if typed.is_empty() { "0,0,2,2,1,1" } else { &typed })?;
+            let step = step_of(wave, "/timeStep", 60.0);
+            let (times, values): (Vec<_>, Vec<_>) = aligned(range, step)
+                .map(|t| {
+                    let at = t.div_euclid(step).rem_euclid(values.len() as i64) as usize;
+                    (Some(t), values[at])
+                })
+                .unzip();
+            let mut value = Field::new("value", Values::Number(values));
+            value.labels = labels(&text(wave, "labels"), index);
+            let name = text(wave, "name");
+            let name = if name.is_empty() {
+                frame_name(query, index)
+            } else {
+                name
+            };
+            Ok(Frame::new(name, vec![Field::new("time", Values::Time(times)), value]))
+        })
+        .collect()
+}
+
+/// Ten buckets per time, each field named after the upper bound of its bucket.
+fn heatmap(range: Range, bound: fn(u32) -> u64) -> Frame {
+    let times = spread_times(range, 50);
+    let buckets = (0..10).map(|i| {
+        let values = times.iter().map(|_| Some((rand::random::<f64>() * 100.0).floor()));
+        Field::new(bound(i).to_string(), Values::Number(values.collect()))
+    });
+    let mut fields: Vec<Field> = buckets.collect();
+    fields.insert(0, Field::new("time", Values::Time(times)));
+    Frame::new("data", fields)
+}
+
+const LEVELS: [&str; 6] = ["info", "info", "info", "debug", "warning", "error"];
+const MESSAGES: [&str; 6] = [
+    "request finished path=/api/orders status=200",
+    "user signed in method=password",
+    "payment captured provider=card",
+    "cache miss key=catalogue",
+    "slow query took=1.8s table=orders",
+    "upstream refused the connection service=mailer",
+];
+
+/// Lines in a fixed order, newest last, so a picture of them is the same each time.
+fn logs(query: &Value, range: Range) -> Frame {
+    let count = count(query, "/lines", 10, MAX_POINTS);
+    let times = spread_times(range, count);
+    let lines = (0..count).map(|i| {
+        let kind = i % LEVELS.len();
+        Some(format!("level={} {}", LEVELS[kind], MESSAGES[kind]))
+    });
+    let mut line = Field::new("line", Values::Text(lines.collect()));
+    line.labels = labels(&text(query, "labels"), 0);
+    let mut fields = vec![Field::new("time", Values::Time(times)), line];
+    if query["levelColumn"] == true {
+        let levels = (0..count).map(|i| Some(LEVELS[i % LEVELS.len()].to_owned()));
+        fields.push(Field::new("level", Values::Text(levels.collect())));
+    }
+    Frame::new("logs", fields)
+}
+
+fn words<'a>(values: impl IntoIterator<Item = &'a str>) -> Values {
+    Values::Text(values.into_iter().map(|v| Some(v.to_owned())).collect())
+}
+
+const SERVICES: [&str; 8] = [
+    "gateway", "shop", "search", "orders", "payments", "mailer", "database", "cache",
+];
+/// (caller, callee, requests per second)
+const CALLS: [(usize, usize, u32); 9] = [
+    (0, 1, 320),
+    (0, 2, 140),
+    (1, 3, 96),
+    (1, 7, 210),
+    (2, 7, 130),
+    (3, 4, 42),
+    (3, 6, 96),
+    (3, 5, 38),
+    (4, 6, 42),
+];
+
+fn node_graph(query: &Value) -> Vec<Frame> {
+    let shown = count(query, "/nodes/count", SERVICES.len(), SERVICES.len()).max(1);
+    let ids = &SERVICES[..shown];
+    let failing = |i: usize| if i % 4 == 0 { 0.08 } else { 0.01 };
+    let share = |of: fn(f64) -> f64| Values::Number((0..shown).map(|i| Some(of(failing(i)))).collect());
+    let nodes = Frame::new(
+        "nodes",
+        vec![
+            Field::new("id", words(ids.iter().copied())),
+            Field::new("title", words(ids.iter().copied())),
+            Field::new(
+                "mainstat",
+                Values::Number((0..shown).map(|i| Some((12 + i * 7) as f64)).collect()),
+            ),
+            Field::new("arc__ok", share(|f| 1.0 - f)),
+            Field::new("arc__failed", share(|f| f)),
+        ],
+    );
+    let calls: Vec<_> = CALLS.iter().filter(|c| c.0 < shown && c.1 < shown).collect();
+    let names: Vec<String> = calls
+        .iter()
+        .map(|c| format!("{}-{}", SERVICES[c.0], SERVICES[c.1]))
+        .collect();
+    let edges = Frame::new(
+        "edges",
+        vec![
+            Field::new("id", words(names.iter().map(String::as_str))),
+            Field::new("source", words(calls.iter().map(|c| SERVICES[c.0]))),
+            Field::new("target", words(calls.iter().map(|c| SERVICES[c.1]))),
+            Field::new(
+                "mainstat",
+                Values::Number(calls.iter().map(|c| Some(f64::from(c.2))).collect()),
+            ),
+        ],
+    );
+    vec![nodes, edges]
+}
+
+/// (level, total, self, function), callers before what they call.
+const FLAMES: [(u32, f64, f64, &str); 10] = [
+    (0, 1000.0, 0.0, "total"),
+    (1, 700.0, 20.0, "handle_request"),
+    (2, 430.0, 60.0, "load_orders"),
+    (3, 370.0, 370.0, "query_database"),
+    (2, 250.0, 40.0, "render_page"),
+    (3, 130.0, 130.0, "format_prices"),
+    (3, 80.0, 80.0, "escape_text"),
+    (1, 300.0, 30.0, "background_jobs"),
+    (2, 180.0, 180.0, "send_mail"),
+    (2, 90.0, 90.0, "collect_metrics"),
+];
+
+fn flame_graph() -> Frame {
+    let column = |of: fn(&(u32, f64, f64, &str)) -> f64| Values::Number(FLAMES.iter().map(|f| Some(of(f))).collect());
+    Frame::new(
+        "response",
+        vec![
+            Field::new("level", column(|f| f64::from(f.0))),
+            Field::new("value", column(|f| f.1)),
+            Field::new("self", column(|f| f.2)),
+            Field::new("label", words(FLAMES.iter().map(|f| f.3))),
+        ],
+    )
+}
+
+/// (parent, service, operation, start and length as shares of the trace)
+const SPANS: [(usize, &str, &str, f64, f64); 8] = [
+    (0, "gateway", "GET /checkout", 0.0, 1.0),
+    (0, "shop", "render checkout", 0.02, 0.95),
+    (1, "orders", "load cart", 0.05, 0.3),
+    (2, "database", "SELECT cart", 0.07, 0.22),
+    (1, "payments", "authorise card", 0.38, 0.5),
+    (4, "database", "INSERT payment", 0.72, 0.1),
+    (1, "mailer", "queue receipt", 0.9, 0.05),
+    (1, "cache", "store session", 0.96, 0.01),
+];
+
+fn trace(query: &Value, range: Range) -> Frame {
+    let count = count(query, "/spanCount", SPANS.len(), 1000).max(1);
+    let length = 840.0;
+    let start = (range.to - 60_000) as f64;
+    // Past the written spans, database reads repeat under the first order span.
+    let span = |i: usize| SPANS.get(i).copied().unwrap_or(SPANS[3]);
+    let id = |i: usize| format!("{:016x}", i + 1);
+    let text = |of: &dyn Fn(usize) -> String| Values::Text((0..count).map(|i| Some(of(i))).collect());
+    let amount = |of: &dyn Fn(usize) -> f64| Values::Number((0..count).map(|i| Some(of(i))).collect());
+    Frame::new(
+        "trace",
+        vec![
+            Field::new("traceID", text(&|_| "7f3a9c2e51d84b06a1c4e8f2b9d05a17".into())),
+            Field::new("spanID", text(&id)),
+            Field::new(
+                "parentSpanID",
+                text(&|i| if i == 0 { String::new() } else { id(span(i).0) }),
+            ),
+            Field::new("serviceName", text(&|i| span(i).1.into())),
+            Field::new("operationName", text(&|i| span(i).2.into())),
+            Field::new("startTime", amount(&|i| start + span(i).3 * length)),
+            Field::new("duration", amount(&|i| span(i).4 * length)),
+        ],
+    )
+}
+
+fn annotations(query: &Value, range: Range) -> Frame {
+    let count = count(query, "/lines", 4, 100);
+    let times = spread_times(range, count);
+    let titles = (0..count).map(|i| Some(format!("Deploy {}", i + 1)));
+    Frame::new(
+        "annotations",
+        vec![
+            Field::new("time", Values::Time(times)),
+            Field::new("title", Values::Text(titles.collect())),
+            Field::new("tags", words((0..count).map(|_| "deploy"))),
+        ],
+    )
+}
+
+fn exemplars(query: &Value, range: Range) -> Frame {
+    let count = count(query, "/exemplarCount", 20, 100);
+    let values = (0..count).map(|_| Some(rand::random::<f64>() * 100.0));
+    let ids = (0..count).map(|i| Some(format!("{:032x}", i + 1)));
+    let mut frame = Frame::new(
+        "exemplar",
+        vec![
+            Field::new("time", Values::Time(spread_times(range, count))),
+            Field::new("value", Values::Number(values.collect())),
+            Field::new("traceID", Values::Text(ids.collect())),
+        ],
+    );
+    frame.exemplar = true;
+    frame
+}
+
+fn listed(value: &Value) -> Vec<String> {
+    let list = value.as_array().into_iter().flatten().filter_map(Value::as_str);
+    list.filter(|v| !v.is_empty()).map(str::to_owned).collect()
+}
+
+fn usa(query: &Value, range: Range) -> Vec<Frame> {
+    let mut states = listed(&query["usa"]["states"]);
+    if states.is_empty() {
+        states = STATES.iter().map(|s| (*s).to_owned()).collect();
+    }
+    let mut measures = listed(&query["usa"]["fields"]);
+    if measures.is_empty() {
+        measures = vec!["foo".into(), "bar".into(), "baz".into()];
+    }
+    let period = wait_seconds(query["usa"]["period"].as_str().unwrap_or_default()).unwrap_or(600);
+    let all = states.len() * measures.len();
+    let most = (MAX_POINTS / all.max(1)).max(1);
+    let times: Vec<Option<i64>> = aligned(range, period.saturating_mul(1000).max(1000))
+        .take(most)
+        .map(Some)
+        .collect();
+    let mut frames = Vec::new();
+    for measure in &measures {
+        for state in &states {
+            if frames.len() == MAX_SERIES * 3 {
+                return frames;
+            }
+            let mut value = Field::new(measure.clone(), Values::Number(walk(query, times.len())));
+            value.labels.insert("state".into(), state.clone());
+            let time = Field::new("time", Values::Time(times.clone()));
+            frames.push(Frame::new(measure.clone(), vec![time, value]));
+        }
+    }
+    frames
+}
+
+/// `90s`, `10m`, `2h` as seconds.
+fn wait_seconds(typed: &str) -> Option<i64> {
+    let unit = typed.chars().last()?;
+    let amount: i64 = typed[..typed.len() - unit.len_utf8()].parse().ok()?;
+    let by = match unit {
+        's' => 1,
+        'm' => 60,
+        'h' => 3600,
+        'd' => 86_400,
+        _ => return None,
+    };
+    amount.checked_mul(by).filter(|s| *s > 0)
+}
+
+/// Frames as the query API writes them.
+fn raw_frames(content: &str) -> Outcome {
+    let parsed: Value = serde_json::from_str(content).map_err(|_| "The frames are not valid JSON")?;
+    let list = parsed.as_array().cloned().unwrap_or_else(|| vec![parsed]);
+    list.iter()
+        .take(MAX_SERIES)
+        .map(|frame| {
+            let fields = frame["schema"]["fields"]
+                .as_array()
+                .ok_or("A frame has no schema.fields")?;
+            let fields = fields.iter().take(MAX_COLUMNS).enumerate().map(|(i, field)| {
+                let cells = frame["data"]["values"][i].as_array().map_or(&[][..], Vec::as_slice);
+                let cells = &cells[..cells.len().min(MAX_POINTS)];
+                let values = match field["type"].as_str() {
+                    Some("time") => Values::Time(cells.iter().map(Value::as_i64).collect()),
+                    Some("number") => Values::Number(cells.iter().map(Value::as_f64).collect()),
+                    Some("boolean") => Values::Bool(cells.iter().map(Value::as_bool).collect()),
+                    _ => Values::Text(cells.iter().map(|c| c.as_str().map(str::to_owned)).collect()),
+                };
+                let mut found = Field::new(field["name"].as_str().unwrap_or_default(), values);
+                found.labels = serde_json::from_value(field["labels"].clone()).unwrap_or_default();
+                found
+            });
+            let name = frame["schema"]["name"].as_str().unwrap_or_default();
+            Ok(Frame::new(name, fields.collect()))
+        })
+        .collect()
+}
+
+fn static_table(range: Range) -> Frame {
+    let count = 10;
+    Frame::new(
+        "table",
+        vec![
+            Field::new("Time", Values::Time(spread_times(range, count))),
+            Field::new("Message", words((0..count).map(|_| "This is a message"))),
+            Field::new("Description", words((0..count).map(|_| "Description"))),
+            Field::new("Value", Values::Number(vec![Some(23.1); count])),
+        ],
+    )
+}
+
+#[cfg(test)]
+#[path = "testdata_tests.rs"]
+mod tests;
