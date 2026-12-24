@@ -99,6 +99,25 @@ fn limit(value: &str) -> bool {
     value.parse::<i64>().is_ok_and(|n| n >= -1)
 }
 
+/// A page of Zenith itself, other than the one it would be shown instead of.
+fn local_page(value: &str) -> bool {
+    value.len() > 1
+        && value.starts_with('/')
+        && !value.starts_with("//")
+        && !value.chars().any(|c| c == '\\' || c.is_whitespace() || c.is_control())
+}
+
+/// The `from`, `to` and name of each range in a JSON list, when it is one and names any.
+pub fn quick_ranges(text: &str) -> Option<Vec<(String, String, String)>> {
+    let list: Vec<Value> = serde_json::from_str(text).ok()?;
+    let part = |range: &Value, key: &str| Some(range[key].as_str().filter(|v| !v.is_empty())?.to_owned());
+    let ranges: Vec<_> = list
+        .iter()
+        .map(|range| Some((part(range, "from")?, part(range, "to")?, part(range, "display")?)))
+        .collect::<Option<_>>()?;
+    (!ranges.is_empty()).then_some(ranges)
+}
+
 /// Every optional setting. `section.key` is read from `ZENITH_SECTION_KEY`.
 const SETTINGS: &[(&str, Check)] = &[
     ("emails.content_types", |v| {
@@ -329,6 +348,15 @@ const SETTINGS: &[(&str, Check)] = &[
         crate::alerting::duration(v).is_some()
     }),
     ("users.auto_assign_org", flag),
+    ("users.default_theme", |v| matches!(v, "dark" | "light" | "system")),
+    ("users.home_page", local_page),
+    ("users.last_seen_update_interval", |v| {
+        crate::alerting::duration(v).is_some_and(|seconds| (300..=3600).contains(&seconds))
+    }),
+    ("time_picker.quick_ranges", |v| quick_ranges(v).is_some()),
+    ("short_links.expire_time", |v| {
+        v == "-1" || v.parse::<u16>().is_ok_and(|days| (1..=365).contains(&days))
+    }),
     ("users.auto_assign_org_id", positive),
     ("users.auto_assign_org_role", |v| {
         matches!(v, "Viewer" | "Editor" | "Admin")
@@ -692,6 +720,85 @@ mod tests {
             .1;
         assert!(!shown.to_string().contains("hunter2"), "{shown}");
         assert!(from(&[(url, "http://user:hunter2@loki:3100")]).is_err());
+    }
+
+    /// A signed-in page as a viewer sees it: status, where it sends them and the text.
+    async fn visit(pool: &PgPool, path: &str) -> (u16, String, String) {
+        let now = std::time::SystemTime::UNIX_EPOCH.elapsed().unwrap().as_secs();
+        let mut claims = crate::sso::tests::claims("user", now + 60);
+        claims["email"] = json!("user@example.com");
+        let request = axum::http::Request::get(path)
+            .header(
+                crate::sso::HEADER,
+                crate::sso::tests::sign(crate::sso::tests::SECRET, &claims),
+            )
+            .body(axum::body::Body::empty())
+            .unwrap();
+        let state = AppState {
+            pool: pool.clone(),
+            secret: crate::sso::Secret::new(crate::sso::tests::SECRET).unwrap(),
+        };
+        let response = crate::app(state).oneshot(request).await.unwrap();
+        let status = response.status().as_u16();
+        let to = response.headers().get(header::LOCATION);
+        let to = to.and_then(|to| to.to_str().ok()).unwrap_or_default().to_owned();
+        let body = axum::body::to_bytes(response.into_body(), 1 << 22).await.unwrap();
+        (status, to, String::from_utf8_lossy(&body).into_owned())
+    }
+
+    #[sqlx::test]
+    async fn the_start_page_theme_and_quick_ranges_can_be_set(pool: PgPool) {
+        viewer(&pool).await;
+        let (status, _, html) = visit(&pool, "/").await;
+        assert_eq!(status, 200);
+        assert!(!html.contains("data-default-theme"));
+        configure(&pool, &[("ZENITH_USERS_DEFAULT_THEME", "dark")]).await;
+        assert!(visit(&pool, "/").await.2.contains("data-default-theme=\"dark\""));
+        configure(&pool, &[("ZENITH_USERS_HOME_PAGE", "/explore")]).await;
+        let (status, to, _) = visit(&pool, "/").await;
+        assert_eq!((status, to.as_str()), (303, "/explore"));
+
+        let ranges = r#"[{"from":"now-2m","to":"now","display":"Two minutes"}]"#;
+        configure(&pool, &[("ZENITH_TIME_PICKER_QUICK_RANGES", ranges)]).await;
+        let (status, _, html) = visit(&pool, "/explore").await;
+        assert_eq!(status, 200);
+        assert!(html.contains("Two minutes") && !html.contains("24 hours"), "{html}");
+
+        for (name, bad) in [
+            ("ZENITH_USERS_HOME_PAGE", "//evil.example"),
+            ("ZENITH_USERS_HOME_PAGE", "/"),
+            ("ZENITH_USERS_LAST_SEEN_UPDATE_INTERVAL", "1m"),
+            ("ZENITH_TIME_PICKER_QUICK_RANGES", "[]"),
+            ("ZENITH_SHORT_LINKS_EXPIRE_TIME", "366"),
+        ] {
+            assert!(from(&[(name, bad)]).is_err(), "{name}={bad}");
+        }
+    }
+
+    #[sqlx::test]
+    async fn last_seen_is_written_once_per_interval(pool: PgPool) {
+        viewer(&pool).await;
+        let age = async || -> bool {
+            sqlx::query_scalar(
+                "SELECT last_seen_at < now() - interval '1 minute' FROM account WHERE email = 'user@example.com'",
+            )
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+        };
+        let back = async || {
+            sqlx::query("UPDATE account SET last_seen_at = now() - interval '2 minutes'")
+                .execute(&pool)
+                .await
+                .unwrap();
+        };
+        configure(&pool, &[("ZENITH_USERS_LAST_SEEN_UPDATE_INTERVAL", "5m")]).await;
+        back().await;
+        viewer(&pool).await;
+        assert!(age().await, "written again within the interval");
+        configure(&pool, &[]).await;
+        viewer(&pool).await;
+        assert!(!age().await);
     }
 
     #[sqlx::test]

@@ -522,6 +522,26 @@ async fn short_urls_redirect_inside_zenith_only(pool: PgPool) {
     assert_eq!(response.status(), 302);
     assert_eq!(response.headers()["location"], "../d/cpu?from=now-1h");
 
+    // A link that was followed stays, one that never was goes after the set number of days.
+    let (_, unused) = send(&pool, "POST", "/api/short-urls", new.clone()).await;
+    sqlx::query("UPDATE short_url SET created_at = now() - interval '8 days'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    crate::dashboards::sharing::expire(&pool).await.unwrap();
+    let count = async || -> Vec<String> {
+        sqlx::query_scalar("SELECT uid FROM short_url")
+            .fetch_all(&pool)
+            .await
+            .unwrap()
+    };
+    assert_eq!(count().await.len(), 2);
+    let days = vec![("short_links.expire_time", "7".to_owned())];
+    crate::platform::store(&pool, &days).await.unwrap();
+    crate::dashboards::sharing::expire(&pool).await.unwrap();
+    assert_eq!(count().await, [uid.to_owned()]);
+    assert_ne!(unused["uid"], uid);
+
     assert_eq!(outsider(&pool, "GET", &goto, None).await, 404);
     set_role(&pool, "Viewer").await;
     assert_eq!(send(&pool, "POST", "/api/short-urls", new).await.0, 403);

@@ -401,6 +401,17 @@ pub(super) fn now_ms() -> i64 {
         .map_or(0, |d| d.as_millis() as i64)
 }
 
+/// The `from`, `to` and name of each offered range, from `time_picker.quick_ranges` when set.
+pub(super) async fn quick_ranges(pool: &PgPool) -> Vec<(String, String, String)> {
+    let own = platform::stored(pool, "time_picker.quick_ranges").await;
+    own.and_then(|text| platform::quick_ranges(&text)).unwrap_or_else(|| {
+        QUICK
+            .iter()
+            .map(|(span, label)| (format!("now-{span}"), "now".to_owned(), (*label).to_owned()))
+            .collect()
+    })
+}
+
 /// `now`, `now-6h`, epoch milliseconds, or `YYYY-MM-DDTHH:MM...` read as UTC.
 pub(super) fn instant(value: &str, now: i64) -> Option<i64> {
     if let Some(rest) = value.strip_prefix("now") {
@@ -960,7 +971,7 @@ struct View {
     to: String,
     refresh: &'static str,
     /// (label, address, current)
-    quick: Vec<(&'static str, String, bool)>,
+    quick: Vec<(String, String, bool)>,
     refreshes: Vec<&'static str>,
     /// How often the panels are read again, empty for never.
     every: &'static str,
@@ -1145,6 +1156,7 @@ async fn screen(
         Err(error) => return problem(base, error.status()),
     };
     let mut when = when(&params, board, now, fixed_zone);
+    let ranges = quick_ranges(&pool).await;
     let fastest = platform::stored(&pool, "dashboards.min_refresh_interval").await;
     let fastest = fastest.and_then(|v| crate::alerting::duration(&v)).unwrap_or(5);
     let often_enough = |step: &str| crate::alerting::duration(step).is_some_and(|s| s >= fastest);
@@ -1320,12 +1332,12 @@ async fn screen(
     } else {
         format!("&refresh={}", when.refresh)
     };
-    let quick = QUICK
-        .iter()
-        .map(|(span, label)| {
-            let from = format!("now-{span}");
-            let current = when.from == from && when.to == "now";
-            (*label, format!("{path}?from={from}&to=now{keep}{picked}"), current)
+    let quick = ranges
+        .into_iter()
+        .map(|(from, to, label)| {
+            let current = when.from == from && when.to == to;
+            let url = format!("{path}?from={}&to={}{keep}{picked}", encode(&from), encode(&to));
+            (label, url, current)
         })
         .collect();
     let calendar = [
