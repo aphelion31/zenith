@@ -331,5 +331,3 @@ main p { max-width: 40rem; margin: 0 0 0.75rem; }
 .node { padding: 0.75rem 0 0.75rem 0.75rem; border-left: 3px solid var(--border); margin-bottom: 0.75rem; }
 .stack.wide { max-width: none; }
 .row .short { width: 9rem; }
-.boards li.wrap { flex-wrap: wrap; }
-.row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
