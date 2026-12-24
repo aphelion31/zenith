@@ -80,6 +80,7 @@ done
 echo "image zenith:$rev"
 echo "health $state"
 if [ "$state" != healthy ]; then
+  docker logs --tail 5 zenith >&2 2>&1 || true
   echo 'Zenith did not become healthy. Restore with: docker tag zenith:prev zenith:latest && docker compose up -d --force-recreate --no-deps zenith' >&2
   exit 4
 fi
