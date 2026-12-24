@@ -152,7 +152,7 @@ pub(super) async fn alertmanager(
     let field = |name: &str| form.get(name).map(|v| v.trim()).unwrap_or_default();
     let config = form.get("config").map(String::as_str).unwrap_or_default();
     match alertmanager::import(me.clone(), pool.clone(), config, field("label"), field("value")).await {
-        Ok(()) => Redirect::to(&base.url("/alerting/policies")).into_response(),
+        Ok(_) => Redirect::to(&base.url("/alerting/policies")).into_response(),
         Err(error) => render(base, pool, Ok(me), &form, true, Some(error)).await,
     }
 }

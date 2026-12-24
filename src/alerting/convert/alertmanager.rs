@@ -268,9 +268,12 @@ fn read(file: &str) -> Result<Plan, Error> {
     })
 }
 
+/// The uids of the contact points and the names of the mute timings an import created.
+pub type Made = (Vec<String>, Vec<String>);
+
 /// Creates what the file describes. The route tree is put first under the root policy and only
 /// takes alerts whose `label` is `value`. What was created is removed again when a later part fails.
-pub async fn import(me: Session, pool: PgPool, file: &str, label: &str, value: &str) -> Result<(), Error> {
+pub async fn import(me: Session, pool: PgPool, file: &str, label: &str, value: &str) -> Result<Made, Error> {
     me.require_editor()?;
     if label.is_empty() || value.is_empty() {
         return Err(refuse("Name the label that picks the imported policy"));
@@ -296,14 +299,14 @@ pub async fn import(me: Session, pool: PgPool, file: &str, label: &str, value: &
     let (mut points, mut timings) = (Vec::new(), Vec::new());
     let done = create(&me, &pool, plan, (label, value), &mut points, &mut timings).await;
     if done.is_err() {
-        for uid in points {
+        for uid in std::mem::take(&mut points) {
             let _ = contact_points::remove(me.clone(), State(pool.clone()), Path(uid)).await?;
         }
-        for name in timings {
+        for name in std::mem::take(&mut timings) {
             mute_timings::remove(me.clone(), State(pool.clone()), Path(name)).await?;
         }
     }
-    done
+    done.map(|()| (points, timings))
 }
 
 async fn create(
