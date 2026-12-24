@@ -194,6 +194,38 @@ async fn panels_and_rows_repeat_and_rows_fold(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn dashboard_and_panel_links_are_shown_and_checked(pool: PgPool) {
+    source(&pool).await;
+    save(
+        &pool,
+        json!({ "uid": "other", "title": "Other board", "tags": ["team"] }),
+    )
+    .await;
+    let mut linked = panel(1, "stat", "Latest", "1");
+    linked["links"] = json!([{ "title": "Runbook", "url": "https://example.com/run", "targetBlank": true },
+                             { "title": "Sneaky", "url": "javascript:alert(1)" }]);
+    save(
+        &pool,
+        json!({ "uid": "l", "title": "Linked", "tags": ["team"], "panels": [linked], "links": [
+            { "type": "link", "title": "Detail", "url": "/d/other", "keepTime": true },
+            { "type": "dashboards", "title": "Team", "tags": ["team"], "asDropdown": true },
+        ] }),
+    )
+    .await;
+    let (status, _, html) = send(&pool, "user", "/d/l?from=now-1h&to=now", None).await;
+    assert_eq!(status, 200, "{html}");
+    for part in [
+        "href=\"/d/other?from=now-1h&#38;to=now\"",
+        "<summary>Team</summary>",
+        "Other board",
+        "href=\"https://example.com/run\" target=\"_blank\" rel=\"noopener noreferrer\"",
+    ] {
+        assert!(html.contains(part), "missing {part} in {html}");
+    }
+    assert!(!html.contains("javascript:") && !html.contains("Sneaky"));
+}
+
+#[sqlx::test]
 async fn time_range_and_refresh_come_from_the_address_then_the_dashboard(pool: PgPool) {
     save(
         &pool,

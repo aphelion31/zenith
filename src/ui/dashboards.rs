@@ -21,7 +21,9 @@ use sqlx::PgPool;
 
 use super::{Base, Chart, Kind, Series, Shell, chart::clock, failed, open, page, problem};
 use super::{
-    layout, markdown,
+    layout,
+    links::{self, Link},
+    markdown,
     options::{Level, Options},
     panels,
     variables::{self, Variable},
@@ -351,6 +353,7 @@ pub(super) struct PanelView {
     edit: Option<String>,
     /// A row heading: the address that opens or closes it, and whether it is open.
     row: Option<(String, bool)>,
+    links: Vec<Link>,
 }
 
 #[derive(Template)]
@@ -564,6 +567,7 @@ pub(super) async fn draw(
         notes: Vec::new(),
         edit: None,
         row: None,
+        links: Vec::new(),
     };
     let chart_kind = match kind.as_str() {
         "timeseries" | "graph" => Some(Kind::Line),
@@ -695,6 +699,9 @@ pub(super) async fn draw(
 #[derive(Template)]
 #[template(path = "dashboard.html")]
 struct View {
+    links: Vec<Link>,
+    /// Links to dashboards picked by tag: (title, folded into a menu, links).
+    tagged: Vec<(String, bool, Vec<Link>)>,
     shell: Shell,
     title: String,
     path: String,
@@ -766,6 +773,19 @@ async fn view(
         all.truncate(MAX_PANELS);
     }
     let path = base.url(&format!("/d/{uid}"));
+    let time = format!("from={}&to={}", encode(&when.from), encode(&when.to));
+    let chosen: Vec<String> = pairs
+        .iter()
+        .filter(|(key, _)| key.starts_with("var-"))
+        .map(|(key, value)| format!("{}={}", encode(key), encode(value)))
+        .collect();
+    let chosen = chosen.join("&");
+    let rooted = |path: &str| base.url(path);
+    let here = links::Here {
+        base: &rooted,
+        time: &time,
+        vars: &chosen,
+    };
     let mut running = tokio::task::JoinSet::new();
     for (i, placed) in all.into_iter().enumerate() {
         let layout::Placed { panel, row } = placed;
@@ -775,6 +795,7 @@ async fn view(
             .as_u64()
             .filter(|_| can_edit && row.is_none())
             .map(|id| base.url(&format!("/d/{uid}/panel/{id}")));
+        let panel_links = links::list(&panel["links"], &here);
         // The heading of a row is a link that flips it, keeping the rest of the address.
         let row = row.map(|(key, open)| {
             let mut query: Vec<String> = pairs
@@ -789,10 +810,44 @@ async fn view(
             let mut view = draw(pool, org_id, account, panel, range, format!("p{i}")).await;
             view.edit = edit;
             view.row = row;
+            view.links = panel_links;
             (i, view)
         });
     }
     let mut drawn = running.join_all().await;
+    let (mut direct, mut tagged) = (Vec::new(), Vec::new());
+    for item in board["links"].as_array().into_iter().flatten().take(MAX_PANELS) {
+        let item = vars.apply(item);
+        if item["type"] != "dashboards" {
+            direct.extend(links::link(&item, &here));
+            continue;
+        }
+        let tags = item["tags"].as_array().into_iter().flatten();
+        let mut wanted: Vec<(String, String)> = tags.map(|tag| ("tag".to_owned(), text(tag))).collect();
+        wanted.push(("type".to_owned(), "dash-db".to_owned()));
+        // The search only returns what this account may see.
+        let found = match search::search(me.clone(), State(pool.clone()), Query(wanted)).await {
+            Ok(Json(found)) => found,
+            Err(error) => return problem(base, error.status()),
+        };
+        let found: Vec<Link> = found
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|other| other["uid"] != uid.as_str())
+            .filter_map(|other| {
+                let mut entry = item.clone();
+                entry["url"] = json!(format!("/d/{}", encode(other["uid"].as_str()?)));
+                entry["title"] = other["title"].clone();
+                links::link(&entry, &here)
+            })
+            .collect();
+        if !found.is_empty() {
+            let title = item["title"].as_str().filter(|t| !t.is_empty());
+            let title = title.unwrap_or("Dashboards").to_owned();
+            tagged.push((title, item["asDropdown"] == true, found));
+        }
+    }
     drawn.sort_by_key(|(i, _)| *i);
 
     // Picked variables and opened rows travel with every link of this page.
@@ -824,6 +879,8 @@ async fn view(
         StatusCode::OK,
         &View {
             shell,
+            links: direct,
+            tagged,
             title: vars.title(&text(&board["title"])),
             picked: pairs.iter().filter(|(key, _)| carried(key)).cloned().collect(),
             variables: vars.list.into_iter().filter(|v| !v.hidden).collect(),
