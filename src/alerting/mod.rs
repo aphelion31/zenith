@@ -18,6 +18,7 @@ pub mod notification;
 mod notifier;
 pub mod policies;
 pub mod routing;
+pub mod ruler;
 pub mod rules;
 pub mod screenshot;
 pub mod send;
@@ -67,6 +68,7 @@ pub fn router() -> Router<AppState> {
         .merge(convert::router())
         .merge(export::router())
         .merge(external::router())
+        .merge(ruler::router())
         .merge(groups::router())
         .merge(mute_timings::router())
         .merge(policies::router())
