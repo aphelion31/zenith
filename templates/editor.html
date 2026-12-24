@@ -28,6 +28,9 @@
     <label for="column">Starts at column<input class="input" id="column" name="column" type="number" min="1" max="24" value="{{ column }}"></label>
     <label for="row">Starts at row<input class="input" id="row" name="row" type="number" min="1" value="{{ row }}"></label>
   </fieldset>
+  <label for="tab">Tab</label>
+  <input class="input" id="tab" name="tab" value="{{ tab }}" maxlength="100" aria-describedby="tab-help">
+  <p class="muted" id="tab-help">Panels with the same tab name share a tab. Leave it empty to show the panel on every tab.</p>
   <label for="unit">Unit, such as ms, percent or bytes</label>
   <input class="input" id="unit" name="unit" value="{{ unit }}" maxlength="20">
   <label for="source">Data source</label>

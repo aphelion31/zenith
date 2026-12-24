@@ -1,7 +1,7 @@
   {% if !sheet.is_empty() %}<link rel="stylesheet" href="{{ sheet }}">{% endif %}
-  <div class="grid-panels{% if !sheet.is_empty() %} placed{% endif %}">
+  <div class="grid-panels{% if auto %} auto{% elif !sheet.is_empty() %} placed{% endif %}">
     {% for p in panels %}
-    <section class="panel w{{ p.width }} at{{ loop.index0 }}">
+    <section class="panel{% if !auto %} w{{ p.width }} at{{ loop.index0 }}{% elif p.row.is_some() %} fold-row{% endif %}">
       {% if let Some((url, open)) = p.row %}<h2 class="fold"><a href="{{ url }}" aria-expanded="{{ open }}">{{ p.heading.as_deref().unwrap_or_default() }}</a></h2>
       {% elif let Some(heading) = p.heading %}<h2>{{ heading }}</h2>{% endif %}
       {% for e in p.errors %}<p class="failure">{{ e }}</p>{% endfor %}

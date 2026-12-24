@@ -19,6 +19,7 @@
   <input type="hidden" name="from" value="{{ from }}">
   <input type="hidden" name="to" value="{{ to }}">
   <input type="hidden" name="refresh" value="{{ refresh }}">
+  {% if let Some(tab) = tab %}<input type="hidden" name="dtab" value="{{ tab }}">{% endif %}
   {% for v in variables %}
   <div>
     <label for="var-{{ v.name }}">{{ v.label }}</label>
@@ -88,6 +89,11 @@
     <button class="btn" data-variant="outline" type="submit">Set</button>
   </form>
 </div>
+{% if !tabs.is_empty() %}
+<nav class="tabs" aria-label="Tabs">
+  {% for (name, url, current) in tabs %}<a href="{{ url }}"{% if current %} aria-current="page"{% endif %}>{{ name }}</a>{% endfor %}
+</nav>
+{% endif %}
 {% for note in notes %}<p class="note">{{ note }}</p>{% endfor %}
 <div id="panels"{% if crosshair %} data-crosshair{% endif %}{% if !every.is_empty() %} hx-get="{{ poll }}" hx-trigger="every {{ every }}" hx-select="#panels" hx-swap="outerHTML"{% endif %}>
   <p class="muted">Read at <span data-t="{{ updated }}" data-full>{{ updated_text }}</span></p>
