@@ -689,7 +689,7 @@ fn join(frames: Vec<Frame>, options: &Value) -> Vec<Frame> {
             None => matches!(field.values, Values::Time(_)),
         })
     };
-    let joined: Vec<(&Frame, usize, HashMap<String, usize>)> = frames
+    let joined: Vec<(&Frame, usize, HashMap<String, Vec<usize>>)> = frames
         .iter()
         .filter_map(|frame| {
             let key = key_of(frame)?;
