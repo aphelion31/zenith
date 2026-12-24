@@ -201,3 +201,18 @@ fn unknown_and_disabled_transformations() {
     let off = json!({ "id": "limit", "disabled": true, "options": { "limitField": 1 } });
     assert_eq!(apply(vec![table()], &[off]).unwrap()[0].fields[0].values.len(), 3);
 }
+
+#[test]
+fn grouping_to_nested_tables() {
+    let options = json!({ "fields": {
+        "host": { "operation": "groupby" },
+        "cpu": { "operation": "aggregate", "aggregations": ["sum"] } } });
+    let out = one("groupToNestedTable", options);
+    assert_eq!(out.0, names(&["host", "cpu (sum)", "__nestedFrames"]));
+    assert_eq!(out.1[0], json!(["b", "a"]));
+    assert_eq!(out.1[1], json!([4.0, 2.0]));
+    // Each group keeps the columns that were neither grouped by nor aggregated.
+    let nested = &out.1[2][0][0];
+    assert_eq!(nested["schema"]["fields"][0]["name"], "time");
+    assert_eq!(nested["data"]["values"], json!([[1000, 3000]]));
+}

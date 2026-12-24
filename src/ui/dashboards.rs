@@ -500,6 +500,7 @@ fn rows(id: &str, frame: &Frame, options: &Options) -> askama::Result<String> {
             Values::Number(v) => v.len(),
             Values::Text(v) => v.len(),
             Values::Bool(v) => v.len(),
+            Values::Nested(v) => v.len(),
         })
         .max()
         .unwrap_or(0);
@@ -518,6 +519,7 @@ fn rows(id: &str, frame: &Frame, options: &Options) -> askama::Result<String> {
                 .map(|v| v.to_string()),
             Values::Text(v) => v.get(i).cloned().flatten(),
             Values::Bool(v) => v.get(i).copied().flatten().map(|v| v.to_string()),
+            Values::Nested(v) => v.get(i).map(|v| v.to_string()),
         };
         // Mappings and thresholds speak about numbers and states, not about times.
         let mut level = Level::Plain;

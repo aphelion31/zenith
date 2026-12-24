@@ -999,3 +999,26 @@ async fn pyroscope_profiles_and_series(pool: PgPool) {
     );
     assert!(seen.contains("/querier.v1.QuerierService/SelectSeries"), "{seen}");
 }
+
+#[sqlx::test]
+async fn one_request_may_mix_data_sources(pool: PgPool) {
+    let test = create(&pool, json!({ "name": "T", "type": "testdata" })).await;
+    let (url, _) = stub(
+        json!({ "status": "success", "data": { "resultType": "vector", "result": [
+        { "metric": {}, "value": [1700000000, "7"] }
+    ] } }),
+    )
+    .await;
+    let prom = create(&pool, json!({ "name": "P", "type": "prometheus", "url": url })).await;
+    let (status, out) = query(
+        &pool,
+        json!([
+            { "refId": "A", "datasource": { "uid": test }, "scenarioId": "csv_metric_values", "stringInput": "1" },
+            { "refId": "B", "datasource": { "uid": prom }, "expr": "up", "instant": true },
+        ]),
+    )
+    .await;
+    assert_eq!(status, 200, "{out}");
+    assert_eq!(values(&out, "A")[1], json!([1.0]));
+    assert_eq!(values(&out, "B")[1], json!([7.0]));
+}
