@@ -1350,7 +1350,7 @@ contact-point	configure-webex	done	Markdown message to a room
 contact-point	configure-wechat	done	Application message as text or markdown to users, parties or tags
 contact-point	configure-wecom	done	Group robot as markdown, or text with mentions
 contact-point	pager-duty	done	Events API v2 with severity, class, component, group, client, summary and details
-contact-point	webhook-notifier	todo	POST or PUT, basic or header auth, custom headers, maxAlerts, HMAC signature, TLS options. No custom payload template or OAuth2
+contact-point	webhook-notifier	todo	POST or PUT, basic, header or OAuth2 client credentials auth, custom headers and body template, maxAlerts, HMAC signature, TLS options. No oauth2.proxy_config for the token request
 datasource	alertmanager	done
 datasource	aws-cloudwatch	done
 datasource	azure-monitor	done
