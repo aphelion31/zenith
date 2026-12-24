@@ -1026,7 +1026,7 @@ config	provisioning.min_sync_interval	done
 config	provisioning.public_root_url	done
 config	provisioning.repository_types	done
 config	provisioning.resource_lister_page_size	n/a	Page size between upstream's separate operator processes and its API, and Zenith is one program that reads its database
-config	provisioning.resources	todo
+config	provisioning.resources	done
 config	provisioning.router_client	n/a	Routes upstream's separate operator processes, and Zenith is one program
 config	provisioning.sync_resource_timeout	done
 config	provisioning.webhook_rate_limit_rps	done
