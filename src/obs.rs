@@ -24,6 +24,11 @@ use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
 use sqlx::PgPool;
 use tokio::{io::AsyncWriteExt as _, sync::mpsc};
+use tracing::field::{Field, Visit};
+use tracing_subscriber::{
+    filter::Targets,
+    layer::{Context, Layer},
+};
 
 use crate::{
     AppState,
@@ -393,6 +398,38 @@ fn render(pool: &PgPool) -> impl IntoResponse + use<> {
     ([(header::CONTENT_TYPE, "text/plain; version=0.0.4")], exposition(pool))
 }
 
+/// How many statements ran and how long they took, in microseconds.
+static QUERIES: (AtomicU64, AtomicU64) = (AtomicU64::new(0), AtomicU64::new(0));
+
+/// Counts the statements sqlx reports, for `database.instrument_queries`.
+pub struct Queries;
+
+/// The one event target sqlx reports statements on.
+pub fn statements() -> Targets {
+    Targets::new().with_target("sqlx::query", tracing::Level::DEBUG)
+}
+
+impl<S: tracing::Subscriber> Layer<S> for Queries {
+    fn on_event(&self, event: &tracing::Event<'_>, _: Context<'_, S>) {
+        struct Elapsed(f64);
+        impl Visit for Elapsed {
+            fn record_f64(&mut self, field: &Field, value: f64) {
+                if field.name() == "elapsed_secs" {
+                    self.0 = value;
+                }
+            }
+            fn record_debug(&mut self, _: &Field, _: &dyn std::fmt::Debug) {}
+        }
+        if event.metadata().target() != "sqlx::query" {
+            return;
+        }
+        let mut elapsed = Elapsed(0.0);
+        event.record(&mut elapsed);
+        QUERIES.0.fetch_add(1, Ordering::Relaxed);
+        QUERIES.1.fetch_add((elapsed.0 * 1e6) as u64, Ordering::Relaxed);
+    }
+}
+
 /// Set once from `instance_name`.
 static INSTANCE: OnceLock<String> = OnceLock::new();
 
@@ -409,6 +446,16 @@ fn exposition(pool: &PgPool) -> String {
         env!("CARGO_PKG_VERSION"),
         instance.unwrap_or_default()
     );
+    let (count, micros) = (QUERIES.0.load(Ordering::Relaxed), QUERIES.1.load(Ordering::Relaxed));
+    if count > 0 {
+        let _ = writeln!(out, "# TYPE zenith_database_query_duration_seconds summary");
+        let _ = writeln!(
+            out,
+            "zenith_database_query_duration_seconds_sum {}",
+            micros as f64 / 1e6
+        );
+        let _ = writeln!(out, "zenith_database_query_duration_seconds_count {count}");
+    }
     let _ = writeln!(out, "# TYPE zenith_database_connections gauge");
     let _ = writeln!(out, "zenith_database_connections{{state=\"open\"}} {}", pool.size());
     let _ = writeln!(out, "zenith_database_connections{{state=\"idle\"}} {}", pool.num_idle());
@@ -846,5 +893,24 @@ mod tests {
         drop(spans);
         let body: Value = serde_json::from_str(&received.recv().await.unwrap()).unwrap();
         assert_eq!(body["resourceSpans"][0]["scopeSpans"][0]["spans"][0]["name"], "GET /x");
+    }
+}
+
+#[cfg(test)]
+mod query_tests {
+    use tracing_subscriber::layer::{Layer as _, SubscriberExt as _};
+
+    use super::{Ordering, QUERIES, Queries, statements};
+
+    #[test]
+    fn statements_are_counted_with_their_time() {
+        let subscriber = tracing_subscriber::registry().with(Queries.with_filter(statements()));
+        let before = QUERIES.0.load(Ordering::Relaxed);
+        tracing::subscriber::with_default(subscriber, || {
+            tracing::debug!(target: "sqlx::query", elapsed_secs = 0.5);
+            tracing::debug!(target: "elsewhere", elapsed_secs = 0.5);
+        });
+        assert_eq!(QUERIES.0.load(Ordering::Relaxed) - before, 1);
+        assert!(QUERIES.1.load(Ordering::Relaxed) >= 500_000);
     }
 }

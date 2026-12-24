@@ -681,6 +681,34 @@ pub async fn cloudwatch_health(source: &DataSource, secrets: &Secrets) -> Result
 
 // Azure
 
+/// The token of a data source that signs in to Azure with a client secret, for requests to its own
+/// URL. Sent by itself, as the usual way to send would sign in again for this very request.
+pub(super) async fn source_bearer(source: &DataSource, secrets: &Secrets) -> Result<String, String> {
+    let scope = source.json_data["azureScope"]
+        .as_str()
+        .unwrap_or("https://prometheus.monitor.azure.com/.default");
+    let login = azure_hosts(source)?.login;
+    let tenant = plain(setting(source, "tenantId")?)?;
+    let form = [
+        ("grant_type", "client_credentials"),
+        ("client_id", setting(source, "clientId")?),
+        ("scope", scope),
+        ("client_secret", secret(secrets, "clientSecret")?),
+    ];
+    let response = http::source_client(source, &login)
+        .await?
+        .post(format!("{login}/{tenant}/oauth2/v2.0/token"))
+        .form(&form)
+        .send()
+        .await
+        .map_err(|_| "The token endpoint did not answer")?;
+    let data: Value = response.json().await.map_err(|_| "The token endpoint gave no token")?;
+    Ok(data["access_token"]
+        .as_str()
+        .ok_or("The token endpoint gave no token")?
+        .to_owned())
+}
+
 /// A token for `scope`, signed in the way the data source says.
 // ponytail: one token request per query, cache them if Entra ID ever throttles.
 async fn azure_token(source: &DataSource, secrets: &Secrets, scope: &str) -> Result<String, String> {
