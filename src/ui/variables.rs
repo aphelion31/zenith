@@ -163,8 +163,16 @@ async fn table_query(
     query: &str,
     range: Range,
 ) -> Result<Vec<(String, String)>, String> {
-    let request = json!({ "refId": "A", "datasource": { "uid": uid }, "rawSql": query, "format": "table",
-                          "scenarioId": "csv_metric_values", "stringInput": query });
+    let mut request = json!({ "rawSql": query, "format": "table",
+                              "scenarioId": "csv_metric_values", "stringInput": query });
+    // Sources without a query language of their own take the fields of a query as JSON.
+    if let Ok(Value::Object(own)) = serde_json::from_str(query)
+        && let Some(request) = request.as_object_mut()
+    {
+        request.extend(own);
+    }
+    request["refId"] = json!("A");
+    request["datasource"] = json!({ "uid": uid });
     let mut results = run_queries(pool, org_id, vec![request], range)
         .await
         .map_err(|e| e.to_string())?;

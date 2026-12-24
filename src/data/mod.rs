@@ -7,6 +7,7 @@ mod elastic;
 mod expr;
 pub(crate) mod http;
 mod influx;
+mod lookup;
 mod proxy;
 mod pyroscope;
 pub mod query;
@@ -126,6 +127,7 @@ pub(crate) struct Limits {
     pub aws_assume_role: bool,
     pub aws_external_id: String,
     pub aws_session_seconds: usize,
+    pub aws_list_metrics_pages: usize,
     pub google_machine_identity: bool,
     pub azure_cloud: String,
     pub azure_clouds: String,
@@ -153,6 +155,7 @@ impl Default for Limits {
             aws_assume_role: true,
             aws_external_id: String::new(),
             aws_session_seconds: 900,
+            aws_list_metrics_pages: 500,
             google_machine_identity: false,
             azure_cloud: String::new(),
             azure_clouds: String::new(),
@@ -193,6 +196,7 @@ impl Limits {
                 .unwrap_or_default()
                 .to_owned(),
             google_machine_identity: text("google.machine_identity_enabled") == Some("true"),
+            aws_list_metrics_pages: number("aws.list_metrics_page_limit").unwrap_or(base.aws_list_metrics_pages),
             aws_providers: text("aws.allowed_auth_providers").map_or(base.aws_providers, str::to_owned),
             aws_assume_role: text("aws.assume_role_enabled") != Some("false"),
             aws_external_id: text("aws.external_id").unwrap_or_default().to_owned(),
