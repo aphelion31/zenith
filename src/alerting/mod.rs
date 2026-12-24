@@ -5,6 +5,7 @@ use sqlx::PgPool;
 
 use crate::AppState;
 
+pub mod config_history;
 pub mod contact_points;
 pub mod convert;
 pub mod deliveries;
@@ -69,6 +70,7 @@ pub fn router() -> Router<AppState> {
         .merge(deliveries::router())
         .merge(templates::router())
         .merge(convert::router())
+        .merge(config_history::router())
         .merge(export::router())
         .merge(external::router())
         .merge(ruler::router())
