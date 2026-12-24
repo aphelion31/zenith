@@ -68,7 +68,7 @@ fn geohash(hash: &str) -> Option<(f64, f64)> {
             even = !even;
         }
     }
-    (!hash.is_empty()).then(|| ((lat.0 + lat.1) / 2.0, (lon.0 + lon.1) / 2.0))
+    (!hash.is_empty()).then_some(((lat.0 + lat.1) / 2.0, (lon.0 + lon.1) / 2.0))
 }
 
 /// A country by its two or three letter code or its name, as (latitude, longitude).

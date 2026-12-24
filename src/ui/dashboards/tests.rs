@@ -761,6 +761,32 @@ async fn views_are_counted_and_a_dashboard_exports_as_version_two(pool: PgPool) 
 }
 
 #[sqlx::test]
+async fn views_are_saved_and_a_draft_stays_out_of_search(pool: PgPool) {
+    let (status, to, _) = send(&pool, "superadmin", "/dashboard/new", Some("title=Unready&draft=on")).await;
+    assert_eq!(status, 303);
+    let (_, found) = call(&pool, "GET", "/api/search?query=Unready", ADMIN, None).await;
+    assert_eq!(found.as_array().unwrap().len(), 1, "its maker finds it");
+    let (_, _, html) = send(&pool, "user", "/dashboards", None).await;
+    assert!(!html.contains("Unready"), "{html}");
+    let form = "name=Night&query=from%3Dnow-12h%26to%3Dnow";
+    let views = format!("{to}/views");
+    assert_eq!(send(&pool, "superadmin", &views, Some(form)).await.0, 303);
+    let (_, _, html) = send(&pool, "superadmin", &to, None).await;
+    assert!(
+        html.contains("?from=now-12h&#38;to=now\">Night</a>") || html.contains(">Night</a>"),
+        "{html}"
+    );
+    let form = "name=Bad&query=next%3Dhttps%3A%2F%2Fexample.org";
+    assert_eq!(send(&pool, "superadmin", &views, Some(form)).await.0, 400);
+    assert_eq!(
+        send(&pool, "superadmin", &format!("{to}/publish"), Some("")).await.0,
+        303
+    );
+    let (_, _, html) = send(&pool, "user", "/dashboards", None).await;
+    assert!(html.contains("Unready"), "{html}");
+}
+
+#[sqlx::test]
 async fn another_org_cannot_see_or_edit_a_dashboard(pool: PgPool) {
     save(&pool, json!({ "uid": "mine", "title": "Mine" })).await;
     let (_, org) = call(&pool, "POST", "/api/orgs", ADMIN, Some(json!({ "name": "Other" }))).await;

@@ -76,6 +76,8 @@ pub async fn search(
              FROM dashboard d LEFT JOIN folder f
                  ON f.id = d.folder_id AND access_level(NULL, f.id, $2, $12) > 0
              WHERE d.org_id = $1 AND access_level(d.id, d.folder_id, $2, $12) > 0
+                 -- A draft is listed for the one who made it only.
+                 AND (d.data ->> 'draft' IS DISTINCT FROM 'true' OR d.created_by = $2)
              UNION ALL
              SELECT 'dash-folder', f.id, f.uid, f.title, '{}', '/dashboards/f/' || f.uid,
                  p.id, p.uid, p.title, false, '{}', NULL

@@ -32,7 +32,7 @@ use super::{
     links::{self, Link},
     markdown,
     options::Options,
-    panels,
+    panels, saved_views,
     variables::{self, Variable},
 };
 use crate::platform;
@@ -103,6 +103,7 @@ pub fn router() -> Router<AppState> {
         .route("/d-solo/{uid}/{slug}", get(solo_slug))
         .route("/dashboard/export/{uid}", get(export))
         .route("/d/{uid}/panel/{panel}", get(edit_form).post(edit))
+        .route("/d/{uid}/publish", axum::routing::post(publish))
         .route("/grid.css", get(grid_sheet))
 }
 
@@ -355,9 +356,13 @@ async fn create(
         Ok(variables) => variables,
         Err(error) => return problem(base, Error::from(error).status()),
     };
+    let mut dashboard = json!({ "title": title, "panels": [], "layout": { "kind": "AutoGridLayout" },
+                                "templating": { "list": filtered } });
+    if form.contains_key("draft") {
+        dashboard["draft"] = json!(true);
+    }
     let save = store::Save {
-        dashboard: json!({ "title": title, "panels": [], "layout": { "kind": "AutoGridLayout" },
-                           "templating": { "list": filtered } }),
+        dashboard,
         folder_uid: None,
         folder_id: None,
         message: None,
@@ -399,6 +404,39 @@ async fn default_filters(pool: &PgPool, org_id: i64) -> Result<Vec<Value>, sqlx:
             ]
         })
         .unwrap_or_default())
+}
+
+/// Takes a draft into the lists and the search.
+async fn publish(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+    Path(uid): Path<String>,
+) -> Response {
+    let (_, me) = match open(&base, &pool, me, "dashboards").await {
+        Ok(opened) => opened,
+        Err(status) => return problem(base, status),
+    };
+    let done = async {
+        let mut found = load(&pool, &me, uid.clone()).await?;
+        let mut dashboard = found["dashboard"].take();
+        if let Some(map) = dashboard.as_object_mut() {
+            map.remove("draft");
+        }
+        // The folder stays: a save without one would move the dashboard to the top level.
+        let save = store::Save {
+            dashboard,
+            folder_uid: found["meta"]["folderUid"].as_str().map(str::to_owned),
+            folder_id: None,
+            message: Some("Published".into()),
+            overwrite: false,
+        };
+        store::save(me.clone(), State(pool.clone()), Json(save)).await
+    };
+    match done.await {
+        Ok(_) => Redirect::to(&base.url(&format!("/d/{}", encode(&uid)))).into_response(),
+        Err(error) => problem(base, error.status()),
+    }
 }
 
 // ---- time range
@@ -1002,6 +1040,16 @@ struct View {
     panels: Vec<PanelView>,
     /// Panels the rules hide, as (title, editor address).
     left_out: Vec<(String, String)>,
+    views: Vec<saved_views::View>,
+    views_action: String,
+    chosen_now: String,
+    /// The live socket, its channel and the version this page shows, to tell of saves by others.
+    saves: String,
+    channel: String,
+    version: i64,
+    /// Kept out of lists until published.
+    draft: bool,
+    publish: String,
     can_edit: bool,
     variables: Vec<Variable>,
     /// The `var-` parameters, kept by the range and refresh forms.
@@ -1469,6 +1517,12 @@ async fn screen(
     }
     // Times are fixed in a shared address, so that it shows the same data later.
     let fixed = format!("from={}&to={}{picked}", when.range.from, when.range.to);
+    let views = match saved_views::list(&pool, &me, &uid, &path).await {
+        Ok(views) => views,
+        Err(error) => return problem(base, Error::from(error).status()),
+    };
+    // What the address says now, which is what saving a view keeps.
+    let chosen_now = format!("from={}&to={}{keep}{picked}", encode(&when.from), encode(&when.to));
     let share = Share {
         link: format!("{path}?{fixed}"),
         export: base.url(&format!("/dashboard/export/{uid}")),
@@ -1525,6 +1579,14 @@ async fn screen(
             tabs,
             panels,
             left_out,
+            views,
+            views_action: base.url(&format!("/d/{uid}/views")),
+            chosen_now,
+            saves: base.url("/api/live/ws"),
+            channel: format!("dashboard/{uid}"),
+            version: board["version"].as_i64().unwrap_or_default(),
+            draft: board["draft"] == true && can_edit,
+            publish: base.url(&format!("/d/{uid}/publish")),
             can_edit: offer_edits,
             editor: can_edit,
         },
