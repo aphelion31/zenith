@@ -6,7 +6,7 @@ use std::borrow::Cow;
 use regex::{Regex, RegexBuilder};
 use serde_json::{Value, json};
 
-use super::chart::number;
+use super::units;
 
 /// How urgent a value is. Always shown with words too, never by colour alone.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -332,6 +332,9 @@ pub struct Options {
     pub min: Option<f64>,
     pub max: Option<f64>,
     decimals: Option<usize>,
+    pub unit: String,
+    /// The words for a value that is missing.
+    pub no_value: Option<String>,
 }
 
 impl Options {
@@ -373,15 +376,14 @@ impl Options {
             min: defaults["min"].as_f64(),
             max: defaults["max"].as_f64(),
             decimals: defaults["decimals"].as_u64().map(|d| d.min(12) as usize),
+            unit: defaults["unit"].as_str().unwrap_or_default().to_owned(),
+            no_value: defaults["noValue"].as_str().map(str::to_owned),
         }
     }
 
     /// A value as the panel writes it.
     pub fn number(&self, value: f64) -> String {
-        match self.decimals {
-            Some(decimals) => format!("{value:.decimals$}"),
-            None => number(value),
-        }
+        units::format(&self.unit, self.decimals, value)
     }
 
     /// The options of one field: the defaults with every override that matches it, in order.
@@ -471,9 +473,16 @@ impl Options {
                             && options["to"].as_f64().is_none_or(|to| *n <= to)
                     })
                     .map(|_| shown(&options["result"])),
-                "regex" => value
-                    .filter(|v| regex(options["pattern"].as_str().unwrap_or_default()).is_some_and(|p| p.is_match(v)))
-                    .map(|_| shown(&options["result"])),
+                // A result text can carry what the pattern captured, as `$1`.
+                "regex" => value.and_then(|v| {
+                    let found = regex(options["pattern"].as_str().unwrap_or_default())?.captures(v)?;
+                    let (mut text, level) = shown(&options["result"]);
+                    if let Some(wanted) = options["result"]["text"].as_str().filter(|t| t.contains('$')) {
+                        text.clear();
+                        found.expand(wanted, &mut text);
+                    }
+                    Some((text, level))
+                }),
                 "special" => {
                     let wanted = options["match"].as_str().unwrap_or_default();
                     let matched = match wanted {
