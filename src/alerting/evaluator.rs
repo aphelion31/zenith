@@ -373,7 +373,7 @@ mod tests {
     #[sqlx::test]
     async fn a_recording_rule_stores_its_result_as_a_metric(pool: PgPool) {
         use std::sync::{Arc, Mutex};
-        let written: Arc<Mutex<Vec<(String, Vec<u8>)>>> = Arc::default();
+        let written = Arc::new(Mutex::new(Vec::<(String, Vec<u8>)>::new()));
         let log = written.clone();
         let app = axum::Router::new().fallback(move |uri: axum::http::Uri, body: axum::body::Bytes| {
             log.lock().unwrap().push((uri.to_string(), body.to_vec()));

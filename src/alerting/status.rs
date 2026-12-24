@@ -143,7 +143,7 @@ impl Row {
         } else {
             "ok"
         };
-        let state = Some(self.state()).filter(|_| rule.record.is_none());
+        let state = rule.record.is_none().then(|| self.state());
         let kind = if rule.record.is_some() { "recording" } else { "alerting" };
         let mut totals = BTreeMap::new();
         for one in self.instances.iter() {
