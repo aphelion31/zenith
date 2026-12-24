@@ -621,7 +621,8 @@ fn posted(form: &HashMap<String, String>, old: Option<&Value>) -> Draft {
     for &(key, _, input) in type_of(&kind).map(|t| t.2).unwrap_or_default() {
         let typed = field(&format!("s_{key}"));
         let value = if input == Check {
-            Some(json!(!typed.is_empty()))
+            // An unticked box must not create the `oauth2` object, which switches OAuth on.
+            (!typed.is_empty() || !key.starts_with("oauth2.")).then(|| json!(!typed.is_empty()))
         } else if typed.is_empty() {
             None
         } else if input == Lines {
