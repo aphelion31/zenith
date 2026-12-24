@@ -164,7 +164,7 @@ pub async fn set_role(pool: &PgPool, org_id: i64, email: &str, role: &str) -> Re
     .bind(org_id)
     .fetch_optional(pool)
     .await?;
-    match found.ok_or(not_found("User not found"))? {
+    let _ = match found.ok_or(not_found("User not found"))? {
         (id, true) => set_member(pool, org_id, id, Some(role)).await?,
         _ => {
             let new = NewMember {
