@@ -20,6 +20,7 @@ mod reports;
 mod scopes;
 mod session;
 mod sso;
+mod stars;
 mod storage;
 mod ui;
 mod user_storage;
@@ -57,6 +58,7 @@ fn app(state: AppState) -> Router {
         .merge(compat::router())
         .merge(user_storage::router())
         .merge(logs::router())
+        .merge(stars::router())
         .merge(provision::router())
         .merge(history::router())
         .merge(live::router())

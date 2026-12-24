@@ -320,7 +320,7 @@ api	PUT /v1/sso-settings/{key}	n/a	No SSO providers to configure: Orbit is the o
 app	advisor	done	/admin/advisor and GET /api/advisor/checks
 app	alerting	todo
 app	annotation	done
-app	collections	todo
+app	collections	done	Stars on dashboards, folders and data sources, /api/stars
 app	coregen	n/a	Upstream build tooling, not a product capability
 app	correlations	done
 app	custom	todo

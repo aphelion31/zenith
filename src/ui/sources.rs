@@ -21,6 +21,7 @@ use crate::{
     data::{self, Key, correlations},
     error::Error,
     session::Session,
+    stars,
 };
 
 #[derive(Clone, Copy, PartialEq)]
@@ -191,6 +192,7 @@ struct Row {
     kind: String,
     url: String,
     default: bool,
+    starred: bool,
 }
 
 async fn list(
@@ -207,7 +209,11 @@ async fn list(
         Ok(found) => found,
         Err(error) => return problem(base, error.status()),
     };
-    let sources = found
+    let starred = match stars::starred(&pool, &me, "datasource").await {
+        Ok(starred) => starred,
+        Err(error) => return problem(base, Error::from(error).status()),
+    };
+    let mut sources: Vec<Row> = found
         .iter()
         .map(|s| Row {
             uid: text(&s["uid"]),
@@ -215,8 +221,10 @@ async fn list(
             kind: type_of(&text(&s["type"])).0,
             url: text(&s["url"]),
             default: s["isDefault"] == true,
+            starred: starred.contains(s["uid"].as_str().unwrap_or_default()),
         })
         .collect();
+    sources.sort_by_key(|s| !s.starred);
     let can_edit = me.require_editor().is_ok();
     page(
         StatusCode::OK,

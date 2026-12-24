@@ -169,3 +169,49 @@ async fn correlations_are_added_changed_and_removed(pool: PgPool) {
     );
     assert_eq!(call(&pool, "GET", path, ADMIN, None).await.1, json!([]));
 }
+
+#[sqlx::test]
+async fn folders_and_sources_can_be_starred(pool: PgPool) {
+    let (admin, user) = (ADMIN, Some("user"));
+    for title in ["Alpha", "Beta"] {
+        let folder = json!({ "uid": title.to_lowercase(), "title": title });
+        assert_eq!(call(&pool, "POST", "/api/folders", admin, Some(folder)).await.0, 200);
+        let source = json!({ "uid": title.to_lowercase(), "name": title, "type": "testdata" });
+        assert_eq!(
+            call(&pool, "POST", "/api/datasources", admin, Some(source)).await.0,
+            200
+        );
+    }
+    for path in ["/api/stars/folder/beta", "/api/stars/datasource/beta"] {
+        assert_eq!(call(&pool, "PUT", path, user, None).await.0, 200, "{path}");
+    }
+    for path in [
+        "/api/stars/folder/none",
+        "/api/stars/datasource/none",
+        "/api/stars/x/beta",
+    ] {
+        assert_eq!(call(&pool, "PUT", path, user, None).await.0, 404, "{path}");
+    }
+    let (_, found) = call(&pool, "GET", "/api/stars", user, None).await;
+    assert_eq!(found, json!({ "folder": ["beta"], "datasource": ["beta"] }));
+    assert_eq!(call(&pool, "GET", "/api/stars", admin, None).await.1, json!({}));
+
+    for path in ["/dashboards", "/sources"] {
+        let html = send(&pool, "user", path, None).await.2;
+        let at = |text: &str| html.find(text).unwrap_or_else(|| panic!("no {text} in {html}"));
+        assert!(at(">Beta<") < at(">Alpha<"), "starred ones come first: {html}");
+    }
+    assert!(
+        send(&pool, "user", "/dashboards/f/beta", None)
+            .await
+            .2
+            .contains(">Starred<")
+    );
+    assert_eq!(call(&pool, "DELETE", "/api/stars/folder/beta", user, None).await.0, 200);
+    assert!(
+        !send(&pool, "user", "/dashboards/f/beta", None)
+            .await
+            .2
+            .contains(">Starred<")
+    );
+}
