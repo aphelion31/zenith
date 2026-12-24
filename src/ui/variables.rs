@@ -2,6 +2,8 @@
 //! Dependencies: data (query, lookup), regex.
 //! Main functions: resolve, Variables::apply, Variables::title. Side effects: Queries data sources.
 
+mod adhoc;
+
 use std::sync::LazyLock;
 
 use regex::{Captures, Regex};
@@ -36,8 +38,10 @@ pub struct Variable {
     pub hidden: bool,
     /// (text, value, picked)
     pub options: Vec<(String, String, bool)>,
-    picked: Vec<String>,
+    pub picked: Vec<String>,
     all_value: Option<String>,
+    /// Set on ad hoc filters: the data source they change, empty when they cannot.
+    pub filters: Option<String>,
     pub error: Option<String>,
 }
 
@@ -59,6 +63,7 @@ pub struct Variables {
     builtins: Vec<(&'static str, String)>,
     /// (uid, kind) of the org's data sources.
     sources: Vec<(String, String)>,
+    default_source: String,
 }
 
 fn text(value: &Value) -> String {
@@ -208,6 +213,43 @@ fn step(range: Range, points: i64) -> String {
     }
 }
 
+/// The variable of ad hoc filters. Its `picked` are the filters as typed, the address's over the
+/// stored ones.
+fn filters(entry: &Value, name: String, chosen: &[(String, String)], source: Option<(&String, &String)>) -> Variable {
+    let key = format!("var-{name}");
+    let mut picked: Vec<String> = chosen.iter().filter(|c| c.0 == key).map(|c| c.1.clone()).collect();
+    if picked.is_empty() {
+        let stored = entry["filters"].as_array().into_iter().flatten();
+        picked = stored
+            .map(|f| format!("{}|{}|{}", text(&f["key"]), text(&f["operator"]), text(&f["value"])))
+            .collect();
+    }
+    picked.retain(|typed| !typed.trim().is_empty());
+    picked.truncate(MAX_OPTIONS);
+    let (uid, error) = match source {
+        Some((uid, kind)) if kind == "prometheus" || kind == "loki" => (uid.clone(), None),
+        _ => (
+            String::new(),
+            Some("Filters work on Prometheus and Loki data sources".to_owned()),
+        ),
+    };
+    let refused = picked.iter().find(|typed| adhoc::matcher(typed).is_none());
+    let error = error.or_else(|| refused.map(|typed| format!("Not applied: {typed}. Write it as label=value")));
+    let label = text(&entry["label"]);
+    Variable {
+        label: if label.is_empty() { name.clone() } else { label },
+        name,
+        free: true,
+        multi: true,
+        hidden: entry["hide"].as_u64() == Some(2),
+        options: Vec::new(),
+        picked,
+        all_value: None,
+        filters: Some(uid),
+        error,
+    }
+}
+
 /// Works out every variable of the dashboard. `chosen` holds the `var-<name>` address parameters.
 /// Variables resolve in order, so a later one may use an earlier one in its query.
 pub async fn resolve(
@@ -244,12 +286,28 @@ pub async fn resolve(
         list: Vec::new(),
         builtins,
         sources: sources.iter().map(|s| (s.0.clone(), s.1.clone())).collect(),
+        default_source: sources.iter().find(|s| s.3).map(|s| s.0.clone()).unwrap_or_default(),
     };
     let entries = board["templating"]["list"].as_array().into_iter().flatten();
     for entry in entries.take(MAX_VARIABLES) {
         let name = text(&entry["name"]);
         let kind = entry["type"].as_str().unwrap_or("query");
-        if name.is_empty() || kind == "adhoc" {
+        if name.is_empty() {
+            continue;
+        }
+        if kind == "adhoc" {
+            let uid = if entry["datasource"].is_object() {
+                &entry["datasource"]["uid"]
+            } else {
+                &entry["datasource"]
+            };
+            let named = vars.fill_text(&text(uid));
+            let source = sources
+                .iter()
+                .find(|s| s.0 == named || s.2 == named)
+                .or_else(|| sources.iter().find(|s| s.3 && (named.is_empty() || named == "default")));
+            vars.list
+                .push(filters(entry, name, chosen, source.map(|s| (&s.0, &s.1))));
             continue;
         }
         let query = entry["query"]
@@ -507,6 +565,30 @@ impl Variables {
         }
     }
 
+    /// Writes the ad hoc filters of the query's data source into it. A query naming no source
+    /// reads the default one.
+    fn filter(&self, uid: &str, target: &mut Value) {
+        let Some(expr) = target["expr"].as_str() else {
+            return;
+        };
+        let kind = |uid: &str| self.sources.iter().find(|s| s.0 == uid).map(|s| s.1.as_str());
+        let uid = if uid.is_empty() {
+            self.default_source.as_str()
+        } else {
+            uid
+        };
+        let matchers: Vec<String> = self
+            .list
+            .iter()
+            .filter(|v| v.filters.as_deref() == Some(uid))
+            .flat_map(|v| v.picked.iter().filter_map(|typed| adhoc::matcher(typed)))
+            .collect();
+        if !matchers.is_empty() {
+            let loki = kind(uid) == Some("loki");
+            target["expr"] = Value::String(adhoc::matched(expr, &matchers.join(","), loki));
+        }
+    }
+
     /// The panel as it is to be drawn: every reference replaced, in the way its place needs.
     pub fn apply(&self, panel: &Value) -> Value {
         let mut panel = panel.clone();
@@ -531,6 +613,7 @@ impl Variables {
                             &target["datasource"]
                         };
                         let uid = source.as_str().or_else(|| source["uid"].as_str()).unwrap_or_default();
+                        let uid = uid.to_owned();
                         let style = match self.sources.iter().find(|s| s.0 == uid).map(|s| s.1.as_str()) {
                             Some("prometheus" | "loki") => Style::Pattern,
                             Some("mysql") => Style::Sql { mysql: true },
@@ -538,6 +621,7 @@ impl Variables {
                             _ => Style::Raw,
                         };
                         self.walk(target, style);
+                        self.filter(&uid, target);
                     }
                 }
                 _ => self.walk(value, Style::Text),
@@ -570,10 +654,12 @@ mod tests {
                 options,
                 picked: picked.iter().map(|v| (*v).to_owned()).collect(),
                 all_value: None,
+                filters: None,
                 error: None,
             }],
             builtins: vec![("__range", "60s".into())],
             sources: Vec::new(),
+            default_source: String::new(),
         }
     }
 
@@ -592,6 +678,31 @@ mod tests {
         assert_eq!(vars.fill("$h", Style::Raw), "{a.b,o'k}");
         assert_eq!(vars.title("on $h"), "on a.b, o'k");
         assert_eq!(one(true, &[ALL]).fill("$h", Style::Pattern), r"(a\.b|o'k)");
+    }
+
+    #[test]
+    fn ad_hoc_filters_change_the_queries_of_their_source() {
+        let entry = json!({ "filters": [{ "key": "job", "operator": "=", "value": "old" }] });
+        let (uid, kind) = ("p".to_owned(), "prometheus".to_owned());
+        let chosen = [
+            ("var-f".to_owned(), "env=dev".to_owned()),
+            ("var-f".to_owned(), String::new()),
+        ];
+        let mut vars = one(false, &["a.b"]);
+        vars.sources = vec![(uid.clone(), kind.clone())];
+        vars.default_source = uid.clone();
+        for (chosen, expected) in [
+            (&chosen[..], r#"up{env="dev"}"#),
+            (&[], r#"up{job="old"}"#),
+            (&chosen[1..], "up"),
+        ] {
+            vars.list = vec![filters(&entry, "f".into(), chosen, Some((&uid, &kind)))];
+            let panel = vars.apply(&json!({ "targets": [{ "expr": "up" }] }));
+            assert_eq!(panel["targets"][0]["expr"], expected);
+        }
+        vars.list = vec![filters(&entry, "f".into(), &[], Some((&uid, &kind)))];
+        let other = json!({ "targets": [{ "datasource": { "uid": "other" }, "expr": "up" }] });
+        assert_eq!(vars.apply(&other), other);
     }
 
     #[test]
