@@ -800,3 +800,35 @@ async fn team_admins_and_service_account_editors_manage_only_theirs(pool: PgPool
     let raise = json!({ "role": "Admin" });
     assert_eq!(status(&pool, "PATCH", &account, USER, raise).await, 403);
 }
+
+#[sqlx::test]
+async fn a_global_role_binding_holds_in_every_org(pool: PgPool) {
+    let id = viewer(&pool).await;
+    let new = json!({ "name": "team-reader", "uid": "everywhere", "global": true,
+        "permissions": [{ "action": "teams:read", "scope": "teams:*" }] });
+    root(&pool, "POST", "/api/access-control/roles", new).await;
+    let path = "/api/access-control/roles/everywhere/global-bindings";
+    let body = json!({ "users": [id] });
+    assert_eq!(status(&pool, "PUT", path, USER, body.clone()).await, 403);
+    assert_eq!(
+        status(&pool, "PUT", path, ROOT, json!({ "users": [id, 999] })).await,
+        400
+    );
+    assert_eq!(status(&pool, "GET", "/api/teams/search", USER, Value::Null).await, 403);
+    root(&pool, "PUT", path, body).await;
+    assert_eq!(root(&pool, "GET", path, Value::Null).await, json!({ "users": [id] }));
+    assert_eq!(status(&pool, "GET", "/api/teams/search", USER, Value::Null).await, 200);
+
+    // Another org, joined as a Viewer, gets it too.
+    let org = root(&pool, "POST", "/api/orgs", json!({ "name": "Other" })).await["orgId"].clone();
+    let member = json!({ "loginOrEmail": "user@example.com", "role": "Viewer" });
+    root(&pool, "POST", &format!("/api/orgs/{org}/users"), member).await;
+    let switch = format!("/api/user/using/{org}");
+    assert_eq!(status(&pool, "POST", &switch, USER, Value::Null).await, 200);
+    assert_eq!(status(&pool, "GET", "/api/teams/search", USER, Value::Null).await, 200);
+
+    let role = "/api/access-control/roles/everywhere";
+    assert_eq!(status(&pool, "DELETE", role, ROOT, Value::Null).await, 409);
+    root(&pool, "PUT", path, json!({ "users": [] })).await;
+    assert_eq!(status(&pool, "GET", "/api/teams/search", USER, Value::Null).await, 403);
+}
