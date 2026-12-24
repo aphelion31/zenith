@@ -1,0 +1,277 @@
+//! Git sync: reads dashboard files from the archive a repository host offers over https, on a
+//! schedule. One way only, the repository wins.
+//! Dependencies: data (sealing), dashboards (saving), provision (the account that saves).
+//! Main functions: add, remove, sync, run. Side effects: HTTP requests, saves dashboards.
+
+use std::{collections::BTreeMap, io::Read as _, time::Duration};
+
+use flate2::read::GzDecoder;
+use serde_json::Value;
+use sqlx::PgPool;
+
+use crate::{
+    dashboards,
+    data::{Key, Secrets},
+    error::Error,
+    provision,
+    session::Session,
+};
+
+const MAX_ARCHIVE: usize = 20 << 20;
+const MAX_UNPACKED: u64 = 100 << 20;
+const MAX_FILE: usize = 2 << 20;
+const MAX_FILES: usize = 500;
+
+#[derive(sqlx::FromRow)]
+pub struct Repository {
+    pub id: i64,
+    org_id: i64,
+    pub url: String,
+    token: Vec<u8>,
+    pub path: String,
+    pub folder: String,
+    pub interval_minutes: i32,
+    pub last_run: Option<String>,
+    pub last_result: String,
+}
+
+pub struct New {
+    pub url: String,
+    pub token: String,
+    pub path: String,
+    pub folder: String,
+    pub interval_minutes: i32,
+}
+
+const COLUMNS: &str = "id, org_id, url, token, path, folder, interval_minutes,
+    to_char(last_run AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI \"UTC\"') AS last_run, last_result";
+
+fn bad(message: &'static str) -> Error {
+    Error::new(axum::http::StatusCode::BAD_REQUEST, message)
+}
+
+fn owner(org_id: i64) -> String {
+    format!("git-sync:{org_id}")
+}
+
+pub async fn list(pool: &PgPool, me: &Session) -> Result<Vec<Repository>, Error> {
+    me.require_org_admin()?;
+    let sql = format!("SELECT {COLUMNS} FROM git_sync WHERE org_id = $1 ORDER BY id");
+    Ok(sqlx::query_as(&sql).bind(me.org_id).fetch_all(pool).await?)
+}
+
+pub async fn add(pool: &PgPool, me: &Session, new: New) -> Result<(), Error> {
+    me.require_org_admin()?;
+    // Tests serve their archive over plain http on the loopback address.
+    let secure = new.url.starts_with("https://") || cfg!(test) && new.url.starts_with("http://127.0.0.1");
+    if !secure || new.url.len() > 2000 {
+        return Err(bad("Give the https address of a .tar.gz archive of the repository"));
+    }
+    if !(1..=10_080).contains(&new.interval_minutes) {
+        return Err(bad("Read every 1 to 10080 minutes"));
+    }
+    let secrets = Secrets::from([("token".to_owned(), new.token)]);
+    let sealed = Key::from_env().seal(&owner(me.org_id), &secrets)?;
+    sqlx::query(
+        "INSERT INTO git_sync (org_id, url, token, path, folder, interval_minutes) VALUES ($1, $2, $3, $4, $5, $6)",
+    )
+    .bind(me.org_id)
+    .bind(new.url)
+    .bind(sealed)
+    .bind(new.path.trim_matches('/'))
+    .bind(new.folder)
+    .bind(new.interval_minutes)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+async fn one(pool: &PgPool, me: &Session, id: i64) -> Result<Repository, Error> {
+    me.require_org_admin()?;
+    let sql = format!("SELECT {COLUMNS} FROM git_sync WHERE org_id = $1 AND id = $2");
+    sqlx::query_as(&sql)
+        .bind(me.org_id)
+        .bind(id)
+        .fetch_optional(pool)
+        .await?
+        .ok_or(Error::new(axum::http::StatusCode::NOT_FOUND, "Repository not found"))
+}
+
+/// Dashboards already read stay; they are ordinary dashboards.
+pub async fn remove(pool: &PgPool, me: &Session, id: i64) -> Result<(), Error> {
+    one(pool, me, id).await?;
+    sqlx::query("DELETE FROM git_sync WHERE id = $1")
+        .bind(id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+pub async fn sync_now(pool: &PgPool, me: &Session, id: i64) -> Result<(), Error> {
+    let found = one(pool, me, id).await?;
+    sync(pool, &found).await?;
+    Ok(())
+}
+
+async fn download(sync: &Repository) -> Result<Vec<u8>, String> {
+    let secrets = Key::from_env()
+        .open(&owner(sync.org_id), &sync.token)
+        .map_err(|_| "The stored token cannot be read")?;
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(60))
+        .user_agent("zenith")
+        .build()
+        .map_err(|_| "No HTTP client")?;
+    let mut request = client.get(&sync.url);
+    if let Some(token) = secrets.get("token").filter(|token| !token.is_empty()) {
+        request = request.bearer_auth(token);
+    }
+    // The address may hold a secret, so errors never repeat it.
+    let mut response = request
+        .send()
+        .await
+        .map_err(|_| "The repository host was not reached")?;
+    if !response.status().is_success() {
+        return Err(format!("The repository host answered {}", response.status().as_u16()));
+    }
+    let mut body = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|_| "The download broke off")? {
+        if body.len() + chunk.len() > MAX_ARCHIVE {
+            return Err("The archive is larger than 20 MB".into());
+        }
+        body.extend_from_slice(&chunk);
+    }
+    Ok(body)
+}
+
+/// The `.json` files below `path` in a `.tar.gz`. Repository hosts put everything in one top
+/// folder, which is not part of the path. Only what `git archive` writes is read.
+fn files(archive: &[u8], path: &str) -> Result<BTreeMap<String, Vec<u8>>, String> {
+    let mut tar = Vec::new();
+    GzDecoder::new(archive)
+        .take(MAX_UNPACKED)
+        .read_to_end(&mut tar)
+        .map_err(|_| "That is not a .tar.gz archive")?;
+    let text = |bytes: &[u8]| {
+        let end = bytes.iter().position(|b| *b == 0).unwrap_or(bytes.len());
+        String::from_utf8_lossy(&bytes[..end]).into_owned()
+    };
+    let mut found = BTreeMap::new();
+    let mut at = 0;
+    // A long name comes in a pax record before its file.
+    let mut long: Option<String> = None;
+    while let Some(header) = tar.get(at..at + 512) {
+        if header[0] == 0 {
+            break;
+        }
+        let size = usize::from_str_radix(text(&header[124..136]).trim(), 8).map_err(|_| "The archive is damaged")?;
+        let body = tar.get(at + 512..at + 512 + size).ok_or("The archive is cut short")?;
+        at += 512 + size.div_ceil(512) * 512;
+        match header[156] {
+            b'x' => {
+                long = String::from_utf8_lossy(body)
+                    .lines()
+                    .find_map(|line| Some(line.split_once(" path=")?.1.to_owned()));
+            }
+            b'0' | 0 => {
+                let name = long.take().unwrap_or_else(|| {
+                    let (prefix, name) = (text(&header[345..500]), text(&header[..100]));
+                    if prefix.is_empty() {
+                        name
+                    } else {
+                        format!("{prefix}/{name}")
+                    }
+                });
+                let inside = name.split_once('/').map_or(name.as_str(), |(_, rest)| rest);
+                let wanted = path.is_empty() || inside.strip_prefix(path).is_some_and(|rest| rest.starts_with('/'));
+                if wanted && inside.ends_with(".json") {
+                    if found.len() == MAX_FILES || size > MAX_FILE {
+                        return Err("Too many files, or one larger than 2 MB".into());
+                    }
+                    found.insert(inside.to_owned(), body.to_vec());
+                }
+            }
+            _ => long = None,
+        }
+    }
+    Ok(found)
+}
+
+/// Saves what differs and says in a sentence what happened.
+async fn apply(pool: &PgPool, sync: &Repository) -> Result<String, String> {
+    let found = files(&download(sync).await?, &sync.path)?;
+    let me = provision::system(pool, sync.org_id)
+        .await
+        .map_err(|_| "No account to save with")?;
+    let (mut saved, mut same, mut problems) = (0, 0, Vec::new());
+    for (name, bytes) in found {
+        let Ok(mut board) = serde_json::from_slice::<Value>(&bytes) else {
+            problems.push(format!("{name} is not JSON"));
+            continue;
+        };
+        // Without a uid every read would make another dashboard.
+        let Some(uid) = board["uid"].as_str().filter(|uid| !uid.is_empty()).map(str::to_owned) else {
+            problems.push(format!("{name} has no uid"));
+            continue;
+        };
+        if let Some(map) = board.as_object_mut() {
+            map.remove("id");
+            map.remove("version");
+        }
+        let unchanged: Option<bool> =
+            sqlx::query_scalar("SELECT data - 'id' - 'version' = $3 FROM dashboard WHERE org_id = $1 AND uid = $2")
+                .bind(sync.org_id)
+                .bind(&uid)
+                .bind(&board)
+                .fetch_optional(pool)
+                .await
+                .map_err(|_| "The database did not answer")?;
+        if unchanged == Some(true) {
+            same += 1;
+            continue;
+        }
+        let folder = Some(sync.folder.as_str()).filter(|folder| !folder.is_empty());
+        match dashboards::provision(me.clone(), pool.clone(), board, folder, None).await {
+            Ok(()) => saved += 1,
+            Err(error) => problems.push(format!("{name}: {error}")),
+        }
+    }
+    let mut result = format!("Saved {saved}, unchanged {same}");
+    for problem in problems.iter().take(5) {
+        result = format!("{result}. {problem}");
+    }
+    Ok(result)
+}
+
+/// One read, its outcome kept with the repository.
+async fn sync(pool: &PgPool, found: &Repository) -> Result<(), sqlx::Error> {
+    let result = apply(pool, found).await.unwrap_or_else(|problem| problem);
+    sqlx::query(
+        "UPDATE git_sync SET last_run = now(), last_result = $2,
+             next_run = now() + make_interval(mins => interval_minutes)
+         WHERE id = $1",
+    )
+    .bind(found.id)
+    .bind(result)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+async fn due(pool: &PgPool) -> Result<(), sqlx::Error> {
+    let sql = format!("SELECT {COLUMNS} FROM git_sync WHERE next_run <= now() ORDER BY next_run LIMIT 20");
+    for found in sqlx::query_as::<_, Repository>(&sql).fetch_all(pool).await? {
+        sync(pool, &found).await?;
+    }
+    Ok(())
+}
+
+pub async fn run(pool: PgPool) {
+    let mut every = tokio::time::interval(Duration::from_secs(30));
+    loop {
+        every.tick().await;
+        if let Err(error) = due(&pool).await {
+            tracing::warn!(%error, "reading repositories");
+        }
+    }
+}

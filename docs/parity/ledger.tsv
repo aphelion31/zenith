@@ -1479,7 +1479,7 @@ resource	VizConfig	todo
 route	${CONNECTIONS_URL}/:name/edit	done	/sources/edit/{uid}
 route	${CONNECTIONS_URL}/new	done	/sources/new chooses a type, then its form
 route	${CONNECTIONS_URL}/oauth-callback	todo
-route	${CONNECT_URL}/:type	todo
+route	${CONNECT_URL}/:type	done	/admin/git-sync adds a repository by its https archive address, one way into Zenith
 route	${NOTEBOOKS_BASE_URL}/:uid/:slug?	todo
 route	${path}/*	n/a	Zenith is one binary without plugins
 route	/	done	Home page

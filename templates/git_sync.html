@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Repositories | Zenith{% endblock %}
+{% block content %}
+<h1>Repositories</h1>
+<p class="muted">Dashboard files of a Git repository, read on a schedule. The repository wins: a change made here is overwritten when the file differs.</p>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+{% if repositories.is_empty() %}
+<div class="nodata"><p>No repository is read yet. Add one below.</p></div>
+{% else %}
+<ul class="boards">
+  {% for r in repositories %}
+  <li><div>
+    <h2>{{ r.url }}</h2>
+    <p class="muted"><span>Every {{ r.interval_minutes }} minutes</span>{% if !r.path.is_empty() %}<span>Path {{ r.path }}</span>{% endif %}{% if !r.folder.is_empty() %}<span>Into {{ r.folder }}</span>{% endif %}</p>
+    {% if let Some(when) = r.last_run %}<p>Read {{ when }}: {{ r.last_result }}</p>{% else %}<p>Not read yet.</p>{% endif %}
+    <form class="actions" method="post">
+      <input type="hidden" name="id" value="{{ r.id }}">
+      <button class="btn" type="submit" name="action" value="sync">Read now<span class="sr-only"> {{ r.url }}</span></button>
+      <button class="btn" data-variant="outline" type="submit" name="action" value="remove">Stop reading<span class="sr-only"> {{ r.url }}</span></button>
+    </form>
+  </div></li>
+  {% endfor %}
+</ul>
+{% endif %}
+<h2>Add a repository</h2>
+<form class="stack" method="post">
+  <label for="url">Archive address, https and .tar.gz</label>
+  <input class="input" id="url" name="url" type="url" required placeholder="https://codeload.github.com/team/boards/tar.gz/refs/heads/main">
+  <label for="token">Access token, for a private repository</label>
+  <input class="input" id="token" name="token" type="password" autocomplete="off">
+  <label for="path">Folder in the repository</label>
+  <input class="input" id="path" name="path" placeholder="Empty for all of it">
+  <label for="folder">Put dashboards into the folder</label>
+  <input class="input" id="folder" name="folder" placeholder="Empty for the top level">
+  <label for="minutes">Read every, in minutes</label>
+  <input class="input" id="minutes" name="minutes" type="number" min="1" max="10080" value="5" required>
+  <div class="actions"><button class="btn" type="submit">Add</button></div>
+</form>
+{% endblock %}
