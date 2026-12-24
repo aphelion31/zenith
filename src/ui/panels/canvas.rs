@@ -1,8 +1,10 @@
 //! Shapes and texts placed by hand, each able to show a value from the data.
-//! Dependencies: options. Main: `draw`. Side effects: None.
+//! Dependencies: options. Main: `draw`, `editor`, `edit`. Side effects: None.
+
+use std::collections::HashMap;
 
 use askama::Template;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::Panel;
 use crate::{
@@ -170,6 +172,208 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
     .render()
 }
 
+const KINDS: [&str; 8] = [
+    "rectangle",
+    "ellipse",
+    "text",
+    "metric-value",
+    "server",
+    "image",
+    "icon",
+    "frame",
+];
+
+/// One element as the editor's boxes hold it.
+struct Boxes {
+    new: bool,
+    kind: String,
+    /// The kinds to choose from, with the stored one even when it is not among the usual.
+    kinds: Vec<String>,
+    name: String,
+    text: String,
+    field: String,
+    path: String,
+    left: f64,
+    top: f64,
+    width: f64,
+    height: f64,
+    to: String,
+}
+
+#[derive(Template)]
+#[template(path = "panel_canvas_editor.html")]
+struct Editor {
+    elements: Vec<Boxes>,
+    width: f64,
+    height: f64,
+}
+
+fn word(value: &Value) -> String {
+    value.as_str().unwrap_or_default().to_owned()
+}
+
+fn targets(item: &Value) -> impl Iterator<Item = &str> {
+    let list = item["connections"].as_array().into_iter().flatten();
+    list.filter_map(|c| c["targetName"].as_str())
+}
+
+fn boxes(item: &Value, new: bool) -> Boxes {
+    let side = |key: &str, default: f64| item["placement"][key].as_f64().unwrap_or(default);
+    let kind = word(&item["type"]);
+    let mut kinds: Vec<String> = KINDS.map(str::to_owned).into();
+    if !kind.is_empty() && !kinds.contains(&kind) {
+        kinds.push(kind.clone());
+    }
+    let text = &item["config"]["text"];
+    Boxes {
+        new,
+        kind,
+        kinds,
+        name: word(&item["name"]),
+        text: word(&text["fixed"]),
+        field: match text["mode"] == "field" {
+            true => word(&text["field"]),
+            false => String::new(),
+        },
+        path: word(&item["config"]["path"]["fixed"]),
+        left: side("left", 0.0),
+        top: side("top", 0.0),
+        width: side("width", 120.0),
+        height: side("height", 48.0),
+        to: targets(item).collect::<Vec<_>>().join(", "),
+    }
+}
+
+/// The boxes of the elements, with an empty set to add one.
+pub fn editor(panel: &Value) -> askama::Result<String> {
+    let stored = panel["options"]["root"]["elements"].as_array();
+    let stored = stored.map_or(&[][..], Vec::as_slice);
+    let mut elements: Vec<Boxes> = stored.iter().take(MAX_ELEMENTS).map(|e| boxes(e, false)).collect();
+    let extent = |of: fn(&Boxes) -> f64| elements.iter().map(of).fold(0.0, f64::max).min(MAX_SIDE);
+    // Room to drag into beyond the last element.
+    let width = extent(|e| e.left + e.width).max(360.0) + 120.0;
+    let height = extent(|e| e.top + e.height).max(200.0) + 120.0;
+    if elements.len() < MAX_ELEMENTS {
+        elements.push(boxes(&Value::Null, true));
+    }
+    Editor {
+        elements,
+        width,
+        height,
+    }
+    .render()
+}
+
+/// Puts what was typed for one element into it. What has no box stays as it was.
+fn write(item: &mut Value, typed: impl Fn(&str) -> String) {
+    if !item.is_object() {
+        *item = json!({});
+    }
+    item["type"] = json!(typed("type"));
+    item["name"] = json!(typed("name"));
+    for side in ["left", "top", "width", "height"] {
+        if let Ok(n) = typed(side).parse::<f64>() {
+            item["placement"][side] = json!(n.clamp(0.0, MAX_SIDE));
+        }
+    }
+    let (text, field) = (typed("text"), typed("field"));
+    if !field.is_empty() {
+        item["config"]["text"]["mode"] = json!("field");
+        item["config"]["text"]["field"] = json!(field);
+    } else if !text.is_empty() || !item["config"]["text"].is_null() {
+        item["config"]["text"]["mode"] = json!("fixed");
+    }
+    if !text.is_empty() || !item["config"]["text"]["fixed"].is_null() {
+        item["config"]["text"]["fixed"] = json!(text);
+    }
+    let path = typed("path");
+    if !path.is_empty() || !item["config"]["path"].is_null() {
+        item["config"]["path"]["fixed"] = json!(path);
+    }
+    let to = typed("to");
+    let kept: Vec<Value> = to
+        .split(',')
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .map(|name| {
+            let mut old = item["connections"].as_array().into_iter().flatten();
+            old.find(|c| c["targetName"] == name)
+                .cloned()
+                .unwrap_or_else(|| json!({ "targetName": name }))
+        })
+        .collect();
+    if !kept.is_empty() || !item["connections"].is_null() {
+        item["connections"] = Value::Array(kept);
+    }
+}
+
+/// Writes the editor's boxes into the elements the panel draws.
+pub fn edit(panel: &mut Value, form: &HashMap<String, String>) {
+    if !form.contains_key("o.el.0.type") {
+        return;
+    }
+    let stored = panel["options"]["root"]["elements"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    // (order, element)
+    let mut list: Vec<(i64, Value)> = Vec::new();
+    let mut renamed = Vec::new();
+    for at in 0..MAX_ELEMENTS {
+        let typed = |key: &str| {
+            let value = form.get(&format!("o.el.{at}.{key}"));
+            value.map_or_else(String::new, |v| v.trim().to_owned())
+        };
+        let old = stored.get(at);
+        if !form.contains_key(&format!("o.el.{at}.type")) {
+            break;
+        }
+        // The empty set at the end, left alone.
+        if typed("type").is_empty() || !typed("remove").is_empty() {
+            continue;
+        }
+        let mut item = old.cloned().unwrap_or_else(|| json!({}));
+        write(&mut item, typed);
+        if let Some(was) = old.and_then(|o| o["name"].as_str())
+            && !was.is_empty()
+            && item["name"] != was
+        {
+            renamed.push((was.to_owned(), item["name"].clone()));
+        }
+        let order = typed("order").parse().unwrap_or(i64::MAX);
+        if !typed("copy").is_empty() {
+            let mut copy = item.clone();
+            copy["name"] = json!(format!("{} copy", typed("name")));
+            for side in ["left", "top"] {
+                copy["placement"][side] = json!(copy["placement"][side].as_f64().unwrap_or(0.0) + 20.0);
+            }
+            list.push((order, item));
+            list.push((order, copy));
+        } else {
+            list.push((order, item));
+        }
+    }
+    // Nothing typed into a panel without a list: text that did not parse stays to be fixed.
+    if list.is_empty() && stored.is_empty() {
+        return;
+    }
+    list.sort_by_key(|e| e.0);
+    // Elements the editor did not show stay.
+    list.extend(stored.into_iter().skip(MAX_ELEMENTS).map(|e| (i64::MAX, e)));
+    // Connections follow a renamed element.
+    for (_, item) in &mut list {
+        for link in item["connections"].as_array_mut().into_iter().flatten() {
+            if let Some((_, new)) = renamed.iter().find(|r| link["targetName"] == r.0.as_str()) {
+                link["targetName"] = new.clone();
+            }
+        }
+    }
+    if !panel["options"]["root"].is_object() {
+        panel["options"]["root"] = json!({});
+    }
+    panel["options"]["root"]["elements"] = list.into_iter().map(|e| e.1).collect();
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -187,6 +391,43 @@ mod tests {
             html.contains("Picture from another site") && !html.contains("x.test"),
             "{html}"
         );
+    }
+
+    #[test]
+    fn the_editor_moves_copies_orders_removes_and_follows_renames() {
+        let mut panel = json!({ "type": "canvas", "options": { "root": { "elements": [
+            { "type": "rectangle", "name": "a", "background": 1, "connections": [{ "targetName": "b", "color": 2 }] },
+            { "type": "ellipse", "name": "b" }, { "type": "text", "name": "c" }] } } });
+        let html = editor(&panel).unwrap();
+        assert!(html.contains("name=\"o.el.3.type\"") && html.contains("data-canvas-editor"));
+        let sent: HashMap<String, String> = [
+            ("o.el.0.type", "rectangle"),
+            ("o.el.0.name", "a"),
+            ("o.el.0.to", "b"),
+            ("o.el.0.left", "30"),
+            ("o.el.0.order", "2"),
+            ("o.el.1.type", "ellipse"),
+            ("o.el.1.name", "db"),
+            ("o.el.1.order", "1"),
+            ("o.el.1.copy", "on"),
+            ("o.el.2.type", "text"),
+            ("o.el.2.remove", "on"),
+            ("o.el.3.type", ""),
+        ]
+        .map(|(k, v)| (k.to_owned(), v.to_owned()))
+        .into();
+        edit(&mut panel, &sent);
+        let list = &panel["options"]["root"]["elements"];
+        let names: Vec<&str> = list
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|e| e["name"].as_str())
+            .collect();
+        assert_eq!(names, ["db", "db copy", "a"]);
+        assert_eq!(list[2]["placement"]["left"], 30.0);
+        assert_eq!(list[2]["background"], 1);
+        assert_eq!(list[2]["connections"], json!([{ "targetName": "db", "color": 2 }]));
     }
 
     #[test]

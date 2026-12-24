@@ -593,3 +593,9 @@ pre.scroll { margin: 0; font-size: 0.8125rem; white-space: pre-wrap; overflow-wr
 .tok-c { color: var(--muted-foreground); font-style: italic; }
 .tok-s { color: var(--ok); }
 .tok-n { color: var(--warn); }
+
+/* The canvas editor's drawing surface. */
+.canvas-edit { border: 1px solid var(--foreground); touch-action: none; }
+.canvas-edit .body { fill: var(--background); stroke: var(--foreground); cursor: move; }
+.canvas-edit .grip { fill: var(--foreground); cursor: nwse-resize; }
+.canvas-edit text { fill: var(--foreground); font-size: 12px; pointer-events: none; }
