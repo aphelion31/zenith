@@ -1398,7 +1398,7 @@ panel	state-timeline	todo	Merged states with mappings and thresholds; display op
 panel	status-history	todo
 panel	table	todo	Value mappings and thresholds, first result frame; sorting, filtering and column options not applied yet
 panel	text	todo	Shown as escaped plain text, markdown and HTML are not rendered
-panel	timeseries	todo	Lines, gaps, unit, legend, threshold lines, min and max; stacking, styles and axis options not applied yet
+panel	timeseries	todo	Stacking, fill, line, point and bar styles, linear and log axis, soft limits, legend and hover text; gradients, bar alignment, per-series overrides and colours not applied yet
 panel	traces	todo
 panel	trend	todo
 panel	xychart	todo

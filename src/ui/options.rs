@@ -51,8 +51,139 @@ pub struct Step {
     pub level: Level,
 }
 
+#[derive(Clone, Copy, Default, PartialEq)]
+pub enum Draw {
+    #[default]
+    Line,
+    Bars,
+    Points,
+}
+
+#[derive(Clone, Copy, Default, PartialEq)]
+pub enum Interpolation {
+    #[default]
+    Linear,
+    Smooth,
+    StepBefore,
+    StepAfter,
+}
+
+#[derive(Clone, Copy, Default, PartialEq)]
+pub enum Stack {
+    #[default]
+    None,
+    Normal,
+    Percent,
+}
+
+#[derive(Clone, Copy, Default, PartialEq)]
+pub enum Scale {
+    #[default]
+    Linear,
+    /// Base of the logarithm.
+    Log(f64),
+    SymLog(f64),
+}
+
+/// How a chart over time is drawn.
+#[derive(Default)]
+pub struct Style {
+    pub draw: Draw,
+    pub interpolation: Interpolation,
+    pub stack: Stack,
+    pub scale: Scale,
+    /// Opacity of the area under a line or inside a bar, 0 to 100.
+    pub fill: u8,
+    pub width: Option<f64>,
+    pub dash: Option<&'static str>,
+    /// Marks on every point: `None` decides by the number of points.
+    pub points: Option<bool>,
+    pub point_size: Option<f64>,
+    /// Join the line over missing values.
+    pub span_gaps: bool,
+    pub soft_min: Option<f64>,
+    pub soft_max: Option<f64>,
+    pub centered_zero: bool,
+    pub axis_hidden: bool,
+    pub axis_right: bool,
+    pub axis_label: String,
+    pub legend_hidden: bool,
+    pub legend_table: bool,
+    pub legend_right: bool,
+    /// Reducers shown next to each name in the legend.
+    pub legend_calcs: Vec<String>,
+    pub tooltip_off: bool,
+    pub threshold_area: bool,
+}
+
+impl Style {
+    fn read(panel: &Value) -> Self {
+        let custom = &panel["fieldConfig"]["defaults"]["custom"];
+        let word = |v: &Value| v.as_str().unwrap_or_default().to_owned();
+        let legend = &panel["options"]["legend"];
+        let distribution = &custom["scaleDistribution"];
+        let base = distribution["log"].as_f64().filter(|b| *b > 1.0).unwrap_or(10.0);
+        Self {
+            draw: match word(&custom["drawStyle"]).as_str() {
+                "bars" => Draw::Bars,
+                "points" => Draw::Points,
+                _ => Draw::Line,
+            },
+            interpolation: match word(&custom["lineInterpolation"]).as_str() {
+                "smooth" => Interpolation::Smooth,
+                "stepBefore" => Interpolation::StepBefore,
+                "stepAfter" => Interpolation::StepAfter,
+                _ => Interpolation::Linear,
+            },
+            stack: match word(&custom["stacking"]["mode"]).as_str() {
+                "normal" => Stack::Normal,
+                "percent" => Stack::Percent,
+                _ => Stack::None,
+            },
+            scale: match word(&distribution["type"]).as_str() {
+                "log" => Scale::Log(base),
+                "symlog" => Scale::SymLog(base),
+                _ => Scale::Linear,
+            },
+            fill: custom["fillOpacity"].as_f64().map_or(0, |f| f.clamp(0.0, 100.0) as u8),
+            width: custom["lineWidth"].as_f64().map(|w| w.clamp(0.0, 10.0)),
+            // Solid keeps the pattern of each series, so they differ without colour.
+            dash: match word(&custom["lineStyle"]["fill"]).as_str() {
+                "dash" => Some("10 10"),
+                "dot" => Some("2 6"),
+                _ => None,
+            },
+            points: match word(&custom["showPoints"]).as_str() {
+                "always" => Some(true),
+                "never" => Some(false),
+                _ => None,
+            },
+            point_size: custom["pointSize"].as_f64().map(|s| s.clamp(1.0, 40.0)),
+            span_gaps: custom["spanNulls"] == true || custom["spanNulls"].is_number(),
+            soft_min: custom["axisSoftMin"].as_f64(),
+            soft_max: custom["axisSoftMax"].as_f64(),
+            centered_zero: custom["axisCenteredZero"] == true,
+            axis_hidden: custom["axisPlacement"] == "hidden",
+            axis_right: custom["axisPlacement"] == "right",
+            axis_label: word(&custom["axisLabel"]),
+            legend_hidden: legend["showLegend"] == false || legend["displayMode"] == "hidden",
+            legend_table: legend["displayMode"] == "table",
+            legend_right: legend["placement"] == "right",
+            legend_calcs: legend["calcs"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|c| c.as_str().map(str::to_owned))
+                .collect(),
+            tooltip_off: panel["options"]["tooltip"]["mode"] == "none",
+            threshold_area: word(&custom["thresholdsStyle"]["mode"]).contains("area"),
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct Options {
+    pub style: Style,
     calc: String,
     pub steps: Vec<Step>,
     percentage: bool,
@@ -89,7 +220,8 @@ impl Options {
             percentage: defaults["thresholds"]["mode"] == "percentage",
             lines: defaults["custom"]["thresholdsStyle"]["mode"]
                 .as_str()
-                .is_some_and(|m| m != "off"),
+                .is_some_and(|m| m.contains("line") || m.contains("dashed")),
+            style: Style::read(panel),
             mappings: defaults["mappings"].as_array().cloned().unwrap_or_default(),
             min: defaults["min"].as_f64(),
             max: defaults["max"].as_f64(),
@@ -112,50 +244,12 @@ impl Options {
 
     /// The name of the reducer, when it is not simply the latest value.
     pub fn calc_label(&self) -> Option<&'static str> {
-        Some(match self.calc.as_str() {
-            "first" | "firstNotNull" => "First",
-            "min" => "Lowest",
-            "max" => "Highest",
-            "mean" => "Mean",
-            "median" => "Median",
-            "sum" => "Sum",
-            "count" => "Count",
-            "range" => "Range",
-            "diff" | "delta" => "Change",
-            _ => return None,
-        })
+        label(&self.calc)
     }
 
     /// One number for a series, `None` when it has nothing to say.
     pub fn reduce(&self, values: &[Option<f64>]) -> Option<f64> {
-        let known: Vec<f64> = values.iter().copied().flatten().collect();
-        let (first, last) = (*known.first()?, *known.last()?);
-        let low = known.iter().copied().fold(f64::INFINITY, f64::min);
-        let high = known.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-        let sum: f64 = known.iter().sum();
-        Some(match self.calc.as_str() {
-            "last" => return values.last().copied().flatten(),
-            "first" => return values.first().copied().flatten(),
-            "firstNotNull" => first,
-            "min" => low,
-            "max" => high,
-            "mean" => sum / known.len() as f64,
-            "median" => {
-                let mut sorted = known.clone();
-                sorted.sort_by(f64::total_cmp);
-                let middle = sorted.len() / 2;
-                if sorted.len().is_multiple_of(2) {
-                    (sorted[middle - 1] + sorted[middle]) / 2.0
-                } else {
-                    sorted[middle]
-                }
-            }
-            "sum" => sum,
-            "count" => known.len() as f64,
-            "range" => high - low,
-            "diff" | "delta" => last - first,
-            _ => last,
-        })
+        reduce(&self.calc, values)
     }
 
     /// The threshold value of a step in the units of the data.
@@ -237,6 +331,54 @@ impl Options {
         }
         None
     }
+}
+
+/// The word for a reducer, `None` for the latest value.
+pub fn label(calc: &str) -> Option<&'static str> {
+    Some(match calc {
+        "first" | "firstNotNull" => "First",
+        "min" => "Lowest",
+        "max" => "Highest",
+        "mean" => "Mean",
+        "median" => "Median",
+        "sum" => "Sum",
+        "count" => "Count",
+        "range" => "Range",
+        "diff" | "delta" => "Change",
+        _ => return None,
+    })
+}
+
+/// `calc` applied to a series, the latest known value for a name Zenith does not know.
+pub fn reduce(calc: &str, values: &[Option<f64>]) -> Option<f64> {
+    let known: Vec<f64> = values.iter().copied().flatten().collect();
+    let (first, last) = (*known.first()?, *known.last()?);
+    let low = known.iter().copied().fold(f64::INFINITY, f64::min);
+    let high = known.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    let sum: f64 = known.iter().sum();
+    Some(match calc {
+        "last" => return values.last().copied().flatten(),
+        "first" => return values.first().copied().flatten(),
+        "firstNotNull" => first,
+        "min" => low,
+        "max" => high,
+        "mean" => sum / known.len() as f64,
+        "median" => {
+            let mut sorted = known.clone();
+            sorted.sort_by(f64::total_cmp);
+            let middle = sorted.len() / 2;
+            if sorted.len().is_multiple_of(2) {
+                (sorted[middle - 1] + sorted[middle]) / 2.0
+            } else {
+                sorted[middle]
+            }
+        }
+        "sum" => sum,
+        "count" => known.len() as f64,
+        "range" => high - low,
+        "diff" | "delta" => last - first,
+        _ => last,
+    })
 }
 
 #[cfg(test)]
