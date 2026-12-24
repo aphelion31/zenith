@@ -20,7 +20,7 @@ use crate::{
     data::query::{Range, instant, run_queries},
     error::Error,
     session::Session,
-    ui::{Wanted, board_panels, default_source, panel_queries, render_image},
+    ui::{Wanted, board_panels, default_source, panel_queries, render_image, resolve_variables},
 };
 
 const MAX_DASHBOARDS: usize = 10;
@@ -181,9 +181,7 @@ async fn check(pool: &PgPool, org_id: i64, spec: &Spec) -> Result<(), Error> {
         return Err(bad("A report holds 1 to 10 dashboards"));
     }
     for item in &spec.dashboards {
-        if !item.report_variables.is_null() && item.report_variables != json!({}) {
-            return Err(bad("Zenith cannot set dashboard variables in a report"));
-        }
+        variables(&item.report_variables)?;
         load(pool, org_id, &item.dashboard.uid).await?;
     }
     spec.schedule.parts()?;
@@ -194,6 +192,34 @@ async fn check(pool: &PgPool, org_id: i64, spec: &Spec) -> Result<(), Error> {
         addresses(&spec.reply_to)?;
     }
     Ok(())
+}
+
+/// The `var-` parameters a report sets, from `{"name": "value"}` or `{"name": ["a", "b"]}`.
+fn variables(set: &Value) -> Result<Vec<(String, String)>, Error> {
+    let wrong = || bad("Report variables are a name with a text or a list of texts");
+    let Some(set) = set.as_object() else {
+        return if set.is_null() { Ok(Vec::new()) } else { Err(wrong()) };
+    };
+    let mut pairs = Vec::new();
+    for (name, value) in set {
+        for value in value.as_array().map_or(std::slice::from_ref(value), Vec::as_slice) {
+            let value = value.as_str().ok_or_else(wrong)?;
+            pairs.push((format!("var-{name}"), value.to_owned()));
+        }
+    }
+    Ok(pairs)
+}
+
+/// Who a report reads as: it only runs while its owner is an Admin of the org.
+fn admin(org_id: i64) -> Session {
+    Session {
+        account_id: 0,
+        email: String::new(),
+        name: String::new(),
+        is_admin: false,
+        org_id,
+        org_role: "Admin".into(),
+    }
 }
 
 async fn load(pool: &PgPool, org_id: i64, uid: &str) -> Result<Value, Error> {
@@ -418,7 +444,7 @@ async fn compose(pool: &PgPool, org_id: i64, spec: &Spec, to: &str) -> Result<Ma
                 name: String::new(),
             },
             time_range: range.clone(),
-            report_variables: Value::Null,
+            report_variables: item.report_variables.clone(),
         };
         all.extend(tables(pool, org_id, &item, &settings).await?);
         if let (true, Some(root)) = (spec.enable_dashboard_url, &root) {
@@ -447,11 +473,7 @@ async fn compose(pool: &PgPool, org_id: i64, spec: &Spec, to: &str) -> Result<Ma
                 &item.time_range
             };
             let name = format!("dashboard-{}.png", n + 1);
-            attachments.push((
-                name,
-                "image/png",
-                picture(pool, org_id, &item.dashboard.uid, range).await?,
-            ));
+            attachments.push((name, "image/png", picture(pool, org_id, item, range).await?));
         }
     }
     Ok(Mail {
@@ -465,27 +487,20 @@ async fn compose(pool: &PgPool, org_id: i64, spec: &Spec, to: &str) -> Result<Ma
 }
 
 /// A whole dashboard as PNG, with the permissions a report's tables are read with.
-async fn picture(pool: &PgPool, org_id: i64, uid: &str, range: &Value) -> Result<Vec<u8>, Error> {
-    let admin = Session {
-        account_id: 0,
-        email: String::new(),
-        name: String::new(),
-        is_admin: false,
-        org_id,
-        org_role: "Admin".into(),
-    };
-    let pairs = ["from", "to"].into_iter().filter_map(|key| {
+async fn picture(pool: &PgPool, org_id: i64, item: &Item, range: &Value) -> Result<Vec<u8>, Error> {
+    let mut pairs = variables(&item.report_variables)?;
+    pairs.extend(["from", "to"].into_iter().filter_map(|key| {
         let value = range[key].as_str().filter(|v| !v.is_empty())?;
         Some((key.to_owned(), value.to_owned()))
-    });
+    }));
     let wanted = Wanted {
         width: 1000,
         height: 500,
         scale: 1,
         dark: false,
-        pairs: pairs.collect(),
+        pairs,
     };
-    render_image(pool, &admin, uid, None, &wanted).await
+    render_image(pool, &admin(org_id), &item.dashboard.uid, None, &wanted).await
 }
 
 async fn spec_of(pool: &PgPool, org_id: i64, id: i64) -> Result<Spec, Error> {
@@ -608,8 +623,11 @@ async fn tables(pool: &PgPool, org_id: i64, item: &Item, settings: &Settings) ->
         to: pick("to", now)?,
     };
     let default = default_source(pool, org_id).await?;
+    let chosen = variables(&item.report_variables)?;
+    let vars = resolve_variables(pool, &admin(org_id), &board, &chosen, range).await?;
     let mut found = Vec::new();
     for panel in board_panels(&board) {
+        let panel = &vars.apply(panel);
         let (queries, hidden) = panel_queries(panel, default.as_deref(), range);
         if queries.is_empty() {
             continue;
@@ -1015,6 +1033,31 @@ mod tests {
         );
         other_org(&pool).await;
         assert_eq!(status(&pool, "POST", "/api/reports/email", ROOT, ask).await, 404);
+    }
+
+    #[sqlx::test]
+    async fn a_report_sets_dashboard_variables(pool: PgPool) {
+        board(&pool).await;
+        let panel = json!({ "title": "Load $n", "type": "timeseries", "datasource": { "uid": "t" },
+            "targets": [{ "refId": "A", "scenarioId": "random_walk" }] });
+        let variable = json!({ "name": "n", "type": "custom", "query": "one,two" });
+        let board = json!({ "dashboard": { "uid": "d2", "title": "Board", "panels": [panel],
+            "templating": { "list": [variable] } } });
+        root(&pool, "POST", "/api/dashboards/db", board).await;
+        let report = |set: Value| {
+            json!({ "name": "x", "formats": ["csv"],
+                "dashboards": [{ "dashboard": { "uid": "d2" }, "reportVariables": set }] })
+        };
+        for (set, title) in [(json!({ "n": "two" }), "Load two"), (Value::Null, "Load one")] {
+            let spec: Spec = serde_json::from_value(report(set)).unwrap();
+            let mail = compose(&pool, 1, &spec, "a@example.com").await.unwrap();
+            let csv = String::from_utf8_lossy(&mail.attachments[0].2).into_owned();
+            assert!(csv.contains(title), "{csv}");
+        }
+        assert_eq!(
+            status(&pool, "POST", "/api/reports", ROOT, report(json!({ "n": 1 }))).await,
+            400
+        );
     }
 
     #[test]

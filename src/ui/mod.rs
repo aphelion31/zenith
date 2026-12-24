@@ -24,6 +24,7 @@ mod variables;
 
 pub use dashboards::{default_source, panels as board_panels, queries as panel_queries};
 pub use image::{Wanted, render as render_image};
+pub(crate) use variables::resolve as resolve_variables;
 
 use std::{
     hash::{DefaultHasher, Hash as _, Hasher as _},
