@@ -30,6 +30,7 @@ mod dashlist;
 mod debug;
 mod fields;
 mod flamegraph;
+pub(in crate::ui) mod geolayers;
 mod geomap;
 mod listing;
 mod live;

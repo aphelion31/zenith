@@ -1105,6 +1105,10 @@ async fn draw_marked(
             if let Some(map) = panel.as_object_mut() {
                 map.remove("__logs");
                 map.remove("__tiles");
+                map.remove("__geojson");
+            }
+            if kind == "geomap" {
+                panel["__geojson"] = panels::geolayers::fetch(&panel).await;
             }
             if kind == "geomap"
                 && let Some(root) = page.root.as_deref()
