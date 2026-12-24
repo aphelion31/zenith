@@ -621,7 +621,7 @@ impl Options {
     pub fn paint(&self, name: &str, value: Option<f64>, index: usize) -> Option<&'static str> {
         Some(match &self.scheme {
             Scheme::Thresholds => return None,
-            Scheme::Fixed(class) => class,
+            Scheme::Fixed(class) => *class,
             Scheme::Palette { by_name: false } => TONES[index % TONES.len()],
             Scheme::Palette { by_name: true } => {
                 let sum: usize = name.bytes().map(usize::from).sum();
