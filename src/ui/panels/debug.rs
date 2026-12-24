@@ -52,6 +52,7 @@ fn columns<'a>(query: &'a str, frame: &'a Frame) -> impl Iterator<Item = Column<
             Values::Number(v) => ("number", sample(v, ToString::to_string)),
             Values::Text(v) => ("text", sample(v, |t| t.chars().take(40).collect())),
             Values::Bool(v) => ("true or false", sample(v, ToString::to_string)),
+            Values::Nested(v) => ("results", (v.len(), String::new())),
         };
         Column {
             query,
