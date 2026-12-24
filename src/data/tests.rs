@@ -1513,6 +1513,67 @@ async fn the_socks_proxy_gets_the_client_certificate_and_carries_sql(pool: PgPoo
 }
 
 #[sqlx::test]
+async fn elasticsearch_signs_with_sigv4_and_answers_esql(pool: PgPool) {
+    let (url, seen) = stub(json!({
+        "columns": [{ "name": "@timestamp", "type": "date" }, { "name": "n", "type": "long" }],
+        "values": [["2023-11-14T22:13:20.000Z", 3]]
+    }))
+    .await;
+    let uid = create(
+        &pool,
+        json!({ "name": "E", "type": "elasticsearch", "url": url,
+                "jsonData": { "index": "logs", "sigV4Auth": true, "sigV4Region": "eu-west-1" },
+                "secureJsonData": { "sigV4AccessKey": "AKID", "sigV4SecretKey": "hidden-key" } }),
+    )
+    .await;
+    let own = create(
+        &pool,
+        json!({ "name": "Own", "type": "elasticsearch", "url": url,
+                "jsonData": { "sigV4Auth": true, "sigV4Region": "eu-west-1", "sigV4AuthType": "default" } }),
+    )
+    .await;
+    let ask = |uid: &str| {
+        query(
+            &pool,
+            json!([{ "refId": "A", "datasource": { "uid": uid }, "queryType": "esql",
+                     "query": "FROM $__index | LIMIT 1" }]),
+        )
+    };
+    let (status, out) = ask(&uid).await;
+    assert_eq!(status, 400, "SigV4 is off by default: {out}");
+    let (status, out) = limited(|l| (l.sigv4, l.sigv4_log) = (true, true), ask(&uid)).await;
+    assert_eq!(status, 200, "{out}");
+    assert_eq!(values(&out, "A"), json!([[1700000000000i64], [3.0]]));
+    // The server's own identity is never sent to a host outside AWS.
+    let (status, out) = limited(|l| l.sigv4 = true, ask(&own)).await;
+    assert_eq!(status, 400);
+    assert!(
+        out["results"]["A"]["error"].as_str().unwrap().contains("amazonaws.com"),
+        "{out}"
+    );
+    let seen = seen.lock().unwrap();
+    assert_eq!(seen.len(), 1, "{seen:?}");
+    assert!(
+        seen[0].starts_with("/_query ") && seen[0].contains("FROM logs | LIMIT 1"),
+        "{seen:?}"
+    );
+    assert!(seen[0].contains("auth=AWS4-HMAC-SHA256 Credential=AKID/"), "{seen:?}");
+    assert!(seen[0].contains("/eu-west-1/es/aws4_request"), "{seen:?}");
+    assert!(!seen[0].contains("hidden-key"));
+}
+
+#[sqlx::test]
+async fn the_data_proxy_keeps_to_its_whitelist(pool: PgPool) {
+    let (url, seen) = stub(json!({ "data": [] })).await;
+    let uid = create(&pool, json!({ "name": "P", "type": "prometheus", "url": url })).await;
+    let path = format!("/api/datasources/proxy/uid/{uid}/api/v1/labels");
+    let ask = |list: String| limited(|l| l.proxy_whitelist = list, call(&pool, "GET", &path, ADMIN, None));
+    assert_eq!(ask("other.test:9090".into()).await.0, 502);
+    assert!(seen.lock().unwrap().is_empty());
+    assert_eq!(ask(url.trim_start_matches("http://").to_owned()).await.0, 200);
+}
+
+#[sqlx::test]
 async fn cloudwatch_searches_anomalies_annotations_and_roles(pool: PgPool) {
     let (url, seen) = stub(json!({
         "AssumeRoleResponse": { "AssumeRoleResult": { "Credentials":
