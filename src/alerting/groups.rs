@@ -85,15 +85,15 @@ async fn save(
     if group.rules.is_empty() {
         return Err(refuse("A group needs at least one rule. Delete the group instead"));
     }
+    let mut rules = group.rules;
+    for rule in &mut rules {
+        rule.folder_uid.clone_from(&folder);
+        rule.rule_group.clone_from(&title);
+        rule.admit(&pool, me.org_id).await?;
+    }
     let mut tx = pool.begin().await?;
     let mut kept = HashSet::new();
-    for (position, rule) in (0_i32..).zip(group.rules) {
-        let rule = Rule {
-            folder_uid: folder.clone(),
-            rule_group: title.clone(),
-            ..rule
-        };
-        rule.check()?;
+    for (position, rule) in (0_i32..).zip(&rules) {
         let uid: String = sqlx::query_scalar(
             "INSERT INTO alert_rule
                  (org_id, uid, folder_uid, rule_group, title, is_paused, spec, interval_seconds, position)
@@ -110,7 +110,7 @@ async fn save(
         .bind(&rule.rule_group)
         .bind(rule.title.trim())
         .bind(rule.is_paused)
-        .bind(sqlx::types::Json(&rule))
+        .bind(sqlx::types::Json(rule))
         .bind(group.interval)
         .bind(position)
         .fetch_one(&mut *tx)

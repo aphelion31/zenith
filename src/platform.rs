@@ -39,6 +39,9 @@ const SETTINGS: &[(&str, Check)] = &[
     ("quota.org_api_key", limit),
     ("quota.org_user", limit),
     ("quota.user_org", limit),
+    ("server.root_url", |v| {
+        v.starts_with("https://") || v.starts_with("http://")
+    }),
     ("service_accounts.token_expiration_day_limit", |v| {
         positive(v) && v.len() < 6
     }),

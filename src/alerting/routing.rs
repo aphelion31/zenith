@@ -47,10 +47,24 @@ impl Matcher {
     }
 }
 
+/// A checked policy. What the policy leaves open is already filled in from its parent.
 #[derive(Default)]
 pub struct Route {
-    /// Empty means the receiver of the parent route.
+    /// Tells the groups of different routes apart. Editing the matchers of a route starts new groups.
+    pub id: String,
     pub receiver: String,
+    /// Alerts with the same values for these labels share a message. `...` stands for all labels.
+    pub group_by: Vec<String>,
+    /// Seconds before the first message about a new group.
+    pub wait: i64,
+    /// Seconds between messages when the group changes.
+    pub interval: i64,
+    /// Seconds between messages when it does not.
+    pub repeat: i64,
+    /// Mute timings in which this route sends nothing.
+    pub muted: Vec<String>,
+    /// If any, the only mute timings in which it does send.
+    pub active: Vec<String>,
     pub matchers: Vec<Matcher>,
     /// Also try the routes after this one.
     pub proceed: bool,
@@ -59,29 +73,29 @@ pub struct Route {
 
 impl Route {
     /// The deepest matching routes win. The root takes every alert no child wants, so none is lost.
-    pub fn receivers(&self, labels: &Labels) -> Vec<&str> {
-        self.collect(labels, &self.receiver)
-    }
-
-    fn collect<'a>(&'a self, labels: &Labels, inherited: &'a str) -> Vec<&'a str> {
-        let receiver = if self.receiver.is_empty() {
-            inherited
-        } else {
-            &self.receiver
-        };
+    pub fn matching(&self, labels: &Labels) -> Vec<&Route> {
         let mut found = Vec::new();
         for route in &self.routes {
             if route.matchers.iter().all(|matcher| matcher.accepts(labels)) {
-                found.extend(route.collect(labels, receiver));
+                found.extend(route.matching(labels));
                 if !route.proceed {
                     break;
                 }
             }
         }
         if found.is_empty() {
-            found.push(receiver);
+            found.push(self);
         }
         found
+    }
+
+    /// The labels that name the group this alert belongs to.
+    pub fn group(&self, labels: &Labels) -> Labels {
+        if self.group_by.iter().any(|label| label == "...") {
+            return labels.clone();
+        }
+        let pick = |label: &String| Some((label.clone(), labels.get(label)?.clone()));
+        self.group_by.iter().filter_map(pick).collect()
     }
 }
 
@@ -93,6 +107,14 @@ mod tests {
         pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
     }
 
+    fn receivers<'a>(root: &'a Route, pairs: &[(&str, &str)]) -> Vec<&'a str> {
+        let labels = labels(pairs);
+        root.matching(&labels)
+            .into_iter()
+            .map(|route| route.receiver.as_str())
+            .collect()
+    }
+
     fn route(receiver: &str, matcher: (&str, &str, &str), proceed: bool, routes: Vec<Route>) -> Route {
         let matchers = vec![Matcher::new(matcher.0, matcher.1, matcher.2).unwrap()];
         Route {
@@ -100,29 +122,23 @@ mod tests {
             matchers,
             proceed,
             routes,
+            ..Default::default()
         }
     }
 
     #[test]
     fn the_deepest_match_wins_and_the_root_catches_the_rest() {
         let critical = route("pager", ("severity", "=", "critical"), false, vec![]);
-        let quiet = route("", ("severity", "=", "info"), false, vec![]);
-        let database = route("dba", ("team", "=", "db"), false, vec![critical, quiet]);
+        let database = route("dba", ("team", "=", "db"), false, vec![critical]);
         let root = Route {
             receiver: "ops".into(),
             routes: vec![database],
             ..Default::default()
         };
-        assert_eq!(
-            root.receivers(&labels(&[("team", "db"), ("severity", "critical")])),
-            ["pager"]
-        );
-        assert_eq!(
-            root.receivers(&labels(&[("team", "db"), ("severity", "info")])),
-            ["dba"]
-        );
-        assert_eq!(root.receivers(&labels(&[("team", "db")])), ["dba"]);
-        assert_eq!(root.receivers(&labels(&[("team", "web")])), ["ops"]);
+        assert_eq!(receivers(&root, &[("team", "db"), ("severity", "critical")]), ["pager"]);
+        assert_eq!(receivers(&root, &[("team", "db"), ("severity", "info")]), ["dba"]);
+        assert_eq!(receivers(&root, &[("team", "db")]), ["dba"]);
+        assert_eq!(receivers(&root, &[("team", "web")]), ["ops"]);
     }
 
     #[test]
@@ -134,11 +150,20 @@ mod tests {
             routes: vec![audit, web],
             ..Default::default()
         };
-        assert_eq!(
-            root.receivers(&labels(&[("env", "prod"), ("team", "web")])),
-            ["audit", "web"]
-        );
-        assert_eq!(root.receivers(&labels(&[("env", "preprod"), ("team", "web")])), ["web"]);
+        assert_eq!(receivers(&root, &[("env", "prod"), ("team", "web")]), ["audit", "web"]);
+        assert_eq!(receivers(&root, &[("env", "preprod"), ("team", "web")]), ["web"]);
+    }
+
+    #[test]
+    fn a_group_is_named_by_the_labels_it_shares() {
+        let alert = labels(&[("host", "a"), ("team", "db")]);
+        let by = |names: &[&str]| Route {
+            group_by: names.iter().map(|name| (*name).to_owned()).collect(),
+            ..Default::default()
+        };
+        assert_eq!(by(&["team", "zone"]).group(&alert), labels(&[("team", "db")]));
+        assert_eq!(by(&["..."]).group(&alert), alert);
+        assert_eq!(by(&[]).group(&alert), Labels::new());
     }
 
     #[test]

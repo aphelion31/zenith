@@ -106,7 +106,7 @@ async fn main() -> anyhow::Result<()> {
             tracing::warn!(%problem, "provisioning");
         }
     }
-    tokio::spawn(alerting::run(pool.clone()));
+    alerting::start(&pool);
     obs::start(&settings, &pool, env("ZENITH_METRICS_BIND")).await?;
     let bind = platform::bind_address(env);
     let listener = tokio::net::TcpListener::bind(&bind).await?;

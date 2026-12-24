@@ -2,9 +2,11 @@
 
 use axum::{Json, Router, extract::State, http::StatusCode, routing::get};
 use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
 use sqlx::PgPool;
 
 use super::{
+    contact_points, mute_timings,
     routing::{Matcher, Route},
     rules::seconds,
 };
@@ -12,6 +14,10 @@ use crate::{AppState, error::Error, session::Session};
 
 const DEFAULT_RECEIVER: &str = "default";
 const MAX_DEPTH: usize = 16;
+const GROUP_BY: [&str; 2] = ["grafana_folder", "alertname"];
+const WAIT: i64 = 30;
+const INTERVAL: i64 = 5 * 60;
+const REPEAT: i64 = 4 * 3600;
 
 pub fn router() -> Router<AppState> {
     Router::new().route("/api/v1/provisioning/policies", get(read).put(save).delete(reset))
@@ -20,17 +26,34 @@ pub fn router() -> Router<AppState> {
 #[derive(Debug, Default, Deserialize, Serialize)]
 #[serde(default)]
 pub struct Policy {
+    #[serde(skip_serializing_if = "String::is_empty")]
     pub receiver: String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub group_by: Vec<String>,
     /// Label, operator, value.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub object_matchers: Vec<(String, String, String)>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub mute_time_intervals: Vec<String>,
-    #[serde(rename = "continue")]
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub active_time_intervals: Vec<String>,
+    #[serde(rename = "continue", skip_serializing_if = "std::ops::Not::not")]
     pub proceed: bool,
+    #[serde(skip_serializing_if = "String::is_empty")]
     pub group_wait: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
     pub group_interval: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
     pub repeat_interval: String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub routes: Vec<Policy>,
+    /// Older spellings of `object_matchers`. Refused, because ignoring one would match every alert.
+    #[serde(skip_serializing)]
+    pub matchers: Value,
+    #[serde(skip_serializing, rename = "match")]
+    pub equal: Value,
+    #[serde(skip_serializing)]
+    pub match_re: Value,
 }
 
 impl Policy {
@@ -41,45 +64,116 @@ impl Policy {
         }
     }
 
+    /// The mute timings named anywhere in the tree.
+    pub fn timings(&self) -> Vec<&str> {
+        let own = self.mute_time_intervals.iter().chain(&self.active_time_intervals);
+        let below = self.routes.iter().flat_map(Self::timings);
+        own.map(String::as_str).chain(below).collect()
+    }
+
+    /// The contact points named anywhere in the tree.
+    fn receivers(&self) -> Vec<&str> {
+        let own = (!self.receiver.is_empty()).then_some(self.receiver.as_str());
+        own.into_iter()
+            .chain(self.routes.iter().flat_map(Self::receivers))
+            .collect()
+    }
+
+    /// Refuses contact points and mute timings the org does not have.
+    pub async fn check_names(&self, pool: &PgPool, org_id: i64) -> Result<(), Error> {
+        for name in self.receivers() {
+            // The default tree names this one before anybody has made it.
+            if name != DEFAULT_RECEIVER && !contact_points::exists(pool, org_id, name).await? {
+                return Err(Error::new(StatusCode::BAD_REQUEST, "This contact point does not exist"));
+            }
+        }
+        if !mute_timings::exist(pool, org_id, &self.timings()).await? {
+            return Err(Error::new(StatusCode::BAD_REQUEST, "This mute timing does not exist"));
+        }
+        Ok(())
+    }
+
     /// The matchable form of the tree, or what is wrong with it.
     pub fn compile(&self) -> Result<Route, &'static str> {
         if self.receiver.is_empty() || !self.object_matchers.is_empty() {
             return Err("The top policy needs a contact point and takes no matchers");
         }
-        self.branch(0)
+        let defaults = Route {
+            group_by: GROUP_BY.map(String::from).to_vec(),
+            wait: WAIT,
+            interval: INTERVAL,
+            repeat: REPEAT,
+            ..Route::default()
+        };
+        self.branch(&defaults, 0)
     }
 
-    fn branch(&self, depth: usize) -> Result<Route, &'static str> {
+    /// Everything but the mute timings is taken from the parent when it is left open.
+    fn branch(&self, parent: &Route, depth: usize) -> Result<Route, &'static str> {
         if depth > MAX_DEPTH {
             return Err("Policies are nested too deeply");
         }
-        let timings = [&self.group_wait, &self.group_interval, &self.repeat_interval];
-        if timings.into_iter().any(|text| seconds(text).is_none()) {
-            return Err("Durations look like 30s, 5m or 1h30m");
+        let empty = |value: &Value| match value {
+            Value::Null => true,
+            Value::Array(list) => list.is_empty(),
+            Value::Object(map) => map.is_empty(),
+            _ => false,
+        };
+        if ![&self.matchers, &self.equal, &self.match_re].into_iter().all(empty) {
+            return Err("Write matchers as object_matchers, for example [[\"team\", \"=\", \"db\"]]");
         }
+        let time = |text: &str, inherited: i64| match text {
+            "" => Ok(inherited),
+            text => seconds(text).ok_or("Durations look like 30s, 5m or 1h30m"),
+        };
         let matchers = self.object_matchers.iter().map(|(label, operator, value)| {
             Matcher::new(label, operator, value).ok_or("A matcher has an unknown operator or a broken pattern")
         });
-        Ok(Route {
-            receiver: self.receiver.clone(),
+        let mut route = Route {
+            id: format!("{}/{}", parent.id, json!(self.object_matchers)),
+            receiver: inherit(&self.receiver, &parent.receiver),
+            group_by: match self.group_by.is_empty() {
+                true => parent.group_by.clone(),
+                false => self.group_by.clone(),
+            },
+            wait: time(&self.group_wait, parent.wait)?,
+            interval: time(&self.group_interval, parent.interval)?,
+            repeat: time(&self.repeat_interval, parent.repeat)?,
+            muted: self.mute_time_intervals.clone(),
+            active: self.active_time_intervals.clone(),
             matchers: matchers.collect::<Result<_, _>>()?,
             proceed: self.proceed,
-            routes: self
-                .routes
-                .iter()
-                .map(|route| route.branch(depth + 1))
-                .collect::<Result<_, _>>()?,
-        })
+            routes: Vec::new(),
+        };
+        if route.interval <= 0 || route.repeat <= 0 {
+            return Err("The group interval and the repeat interval must be longer than 0");
+        }
+        let routes: Result<_, _> = self
+            .routes
+            .iter()
+            .map(|child| child.branch(&route, depth + 1))
+            .collect();
+        route.routes = routes?;
+        Ok(route)
     }
 }
 
-async fn read(me: Session, State(pool): State<PgPool>) -> Result<Json<Policy>, Error> {
+fn inherit(own: &str, parent: &str) -> String {
+    if own.is_empty() { parent.into() } else { own.into() }
+}
+
+/// The policy tree of an org, or the default one.
+pub async fn load(pool: &PgPool, org_id: i64) -> Result<Policy, sqlx::Error> {
     let tree: Option<sqlx::types::Json<Policy>> =
         sqlx::query_scalar("SELECT tree FROM notification_policy WHERE org_id = $1")
-            .bind(me.org_id)
-            .fetch_optional(&pool)
+            .bind(org_id)
+            .fetch_optional(pool)
             .await?;
-    Ok(Json(tree.map_or_else(Policy::fallback, |tree| tree.0)))
+    Ok(tree.map_or_else(Policy::fallback, |tree| tree.0))
+}
+
+async fn read(me: Session, State(pool): State<PgPool>) -> Result<Json<Policy>, Error> {
+    Ok(Json(load(&pool, me.org_id).await?))
 }
 
 async fn save(
@@ -91,21 +185,7 @@ async fn save(
     policy
         .compile()
         .map_err(|problem| Error::new(StatusCode::BAD_REQUEST, problem))?;
-    let unknown_timing: bool = sqlx::query_scalar(
-        "SELECT EXISTS (
-             SELECT 1 FROM jsonb_path_query($2::jsonb, '$.**.mute_time_intervals[*]') wanted
-             WHERE NOT EXISTS (SELECT 1 FROM mute_timing WHERE org_id = $1 AND name = wanted #>> '{}'))",
-    )
-    .bind(me.org_id)
-    .bind(sqlx::types::Json(&policy))
-    .fetch_one(&pool)
-    .await?;
-    if unknown_timing {
-        return Err(Error::new(
-            StatusCode::BAD_REQUEST,
-            "A policy names a mute timing that does not exist",
-        ));
-    }
+    policy.check_names(&pool, me.org_id).await?;
     sqlx::query(
         "INSERT INTO notification_policy (org_id, tree) VALUES ($1, $2)
          ON CONFLICT (org_id) DO UPDATE SET tree = excluded.tree, updated_at = now()",
@@ -130,13 +210,14 @@ async fn reset(me: Session, State(pool): State<PgPool>) -> Result<(StatusCode, J
 mod tests {
     use super::*;
     use crate::tests::call;
-    use serde_json::json;
 
     const POLICIES: &str = "/api/v1/provisioning/policies";
     const ADMIN: Option<&str> = Some("superadmin");
 
     #[sqlx::test]
     async fn a_tree_can_be_saved_and_reset(pool: PgPool) {
+        contact_points::webhook(&pool, "ops", "ops").await;
+        contact_points::webhook(&pool, "dba", "dba").await;
         assert_eq!(call(&pool, "GET", POLICIES, ADMIN, None).await.1["receiver"], "default");
         let tree = json!({
             "receiver": "ops", "group_by": ["team"], "group_wait": "30s",
@@ -150,8 +231,27 @@ mod tests {
         assert_eq!(call(&pool, "GET", POLICIES, ADMIN, None).await.1["receiver"], "default");
     }
 
+    #[test]
+    fn a_child_takes_over_what_it_leaves_open() {
+        let tree: Policy = serde_json::from_value(json!({
+            "receiver": "ops", "group_by": ["team"], "group_wait": "10s", "mute_time_intervals": ["night"],
+            "routes": [{ "object_matchers": [["team", "=", "db"]], "repeat_interval": "1h" }]
+        }))
+        .unwrap();
+        let root = tree.compile().unwrap();
+        let child = &root.routes[0];
+        assert_eq!(
+            (child.receiver.as_str(), child.group_by.as_slice()),
+            ("ops", &["team".to_owned()][..])
+        );
+        assert_eq!((child.wait, child.interval, child.repeat), (10, 300, 3600));
+        assert!(child.muted.is_empty() && root.muted == ["night"]);
+        assert_ne!(child.id, root.id);
+    }
+
     #[sqlx::test]
     async fn a_broken_tree_is_refused_and_the_old_one_stays(pool: PgPool) {
+        contact_points::webhook(&pool, "ops", "ops").await;
         assert_eq!(
             call(&pool, "PUT", POLICIES, ADMIN, Some(json!({ "receiver": "ops" })))
                 .await
@@ -162,8 +262,13 @@ mod tests {
             json!({}),
             json!({ "receiver": "ops", "object_matchers": [["team", "=", "db"]] }),
             json!({ "receiver": "ops", "group_wait": "soon" }),
+            json!({ "receiver": "nobody" }),
+            json!({ "receiver": "ops", "routes": [{ "receiver": "nobody" }] }),
+            json!({ "receiver": "ops", "repeat_interval": "0s" }),
             json!({ "receiver": "ops", "routes": [{ "object_matchers": [["team", "=~", "("]] }] }),
             json!({ "receiver": "ops", "routes": [{ "object_matchers": [["team", "like", "db"]] }] }),
+            json!({ "receiver": "ops", "routes": [{ "match": { "team": "db" } }] }),
+            json!({ "receiver": "ops", "routes": [{ "matchers": ["team=db"] }] }),
         ] {
             assert_eq!(
                 call(&pool, "PUT", POLICIES, ADMIN, Some(bad.clone())).await.0,
@@ -176,6 +281,7 @@ mod tests {
 
     #[sqlx::test]
     async fn viewers_cannot_change_it_and_orgs_do_not_share_it(pool: PgPool) {
+        contact_points::webhook(&pool, "ops", "ops").await;
         let tree = Some(json!({ "receiver": "ops" }));
         assert_eq!(call(&pool, "PUT", POLICIES, ADMIN, tree.clone()).await.0, 202);
         assert_eq!(call(&pool, "PUT", POLICIES, Some("user"), tree).await.0, 403);

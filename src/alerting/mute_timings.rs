@@ -1,5 +1,7 @@
 //! Mute timings: recurring periods in which the policies that name them send nothing.
 
+use std::collections::HashSet;
+
 use axum::{
     Json, Router,
     extract::{Path, State},
@@ -11,6 +13,7 @@ use chrono_tz::Tz;
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 
+use super::policies;
 use crate::{AppState, error::Error, session::Session};
 
 const NOT_FOUND: Error = Error::new(StatusCode::NOT_FOUND, "Mute timing not found");
@@ -285,20 +288,49 @@ async fn update(
     Ok((StatusCode::ACCEPTED, Json(timing)))
 }
 
+/// Whether the org has all of these mute timings.
+pub async fn exist(pool: &PgPool, org_id: i64, names: &[&str]) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT NOT EXISTS (SELECT 1 FROM unnest($2::text[]) wanted
+             WHERE NOT EXISTS (SELECT 1 FROM mute_timing WHERE org_id = $1 AND name = wanted))",
+    )
+    .bind(org_id)
+    .bind(names)
+    .fetch_one(pool)
+    .await
+}
+
+/// The mute timings of an org that cover this moment.
+pub async fn covering(pool: &PgPool, org_id: i64, at: DateTime<Utc>) -> Result<HashSet<String>, sqlx::Error> {
+    let rows: Vec<Row> = sqlx::query_as("SELECT name, intervals FROM mute_timing WHERE org_id = $1")
+        .bind(org_id)
+        .fetch_all(pool)
+        .await?;
+    let covers = |interval: &Interval| interval.compile().is_ok_and(|window| window.covers(at));
+    let now = rows.into_iter().filter(|(_, intervals)| intervals.iter().any(covers));
+    Ok(now.map(|(name, _)| name).collect())
+}
+
 async fn remove(me: Session, State(pool): State<PgPool>, Path(name): Path<String>) -> Result<StatusCode, Error> {
     me.require_editor()?;
-    let used: bool = sqlx::query_scalar(
-        "SELECT EXISTS (SELECT 1 FROM notification_policy WHERE org_id = $1 AND jsonb_path_exists(
-             tree, '$.**.mute_time_intervals[*] ? (@ == $name)', jsonb_build_object('name', $2::text)))",
+    let in_a_rule: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM alert_rule WHERE org_id = $1
+             AND (spec -> 'notification_settings' -> 'mute_time_intervals' ? $2
+                 OR spec -> 'notification_settings' -> 'active_time_intervals' ? $2))",
     )
     .bind(me.org_id)
     .bind(&name)
     .fetch_one(&pool)
     .await?;
+    let used = in_a_rule
+        || policies::load(&pool, me.org_id)
+            .await?
+            .timings()
+            .contains(&name.as_str());
     if used {
         return Err(Error::new(
             StatusCode::CONFLICT,
-            "A notification policy still uses this mute timing",
+            "A notification policy or alert rule still uses this mute timing",
         ));
     }
     let done = sqlx::query("DELETE FROM mute_timing WHERE org_id = $1 AND name = $2")
@@ -414,9 +446,10 @@ mod tests {
 
     #[sqlx::test]
     async fn a_policy_only_names_timings_that_exist_and_keeps_them(pool: PgPool) {
+        crate::alerting::contact_points::webhook(&pool, "ops", "ops").await;
         let tree = json!({
             "receiver": "ops",
-            "routes": [{ "routes": [{ "mute_time_intervals": ["night"] }] }]
+            "routes": [{ "routes": [{ "active_time_intervals": ["night"] }] }]
         });
         assert_eq!(call(&pool, "PUT", POLICIES, ADMIN, Some(tree.clone())).await.0, 400);
         let night = json!({ "name": "night", "time_intervals": [{}] });

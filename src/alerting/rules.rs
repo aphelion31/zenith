@@ -12,7 +12,12 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use super::state::{Policy, Reading};
+use super::{
+    policies as notify,
+    routing::{Labels, Route},
+    state::{Policy, Reading},
+    templates,
+};
 use crate::{AppState, error::Error, session::Session};
 
 const MAX_TITLE_CHARS: usize = 190;
@@ -115,6 +120,11 @@ pub struct Rule {
     pub annotations: BTreeMap<String, String>,
     #[serde(default)]
     pub is_paused: bool,
+    /// A contact point of the rule's own, used instead of the policies.
+    #[serde(default, rename = "notification_settings", skip_serializing_if = "Option::is_none")]
+    pub notification_settings: Option<notify::Policy>,
+    #[serde(default, skip_serializing)]
+    pub record: Value,
 }
 
 impl Rule {
@@ -135,7 +145,7 @@ impl Rule {
         }
     }
 
-    pub fn check(&self) -> Result<(), Error> {
+    fn check(&self) -> Result<(), Error> {
         let title = self.title.trim();
         let problem = if title.is_empty() || title.chars().count() > MAX_TITLE_CHARS {
             "Rule title must be 1 to 190 characters"
@@ -145,11 +155,70 @@ impl Rule {
             "The condition must name one of the rule's queries"
         } else if seconds(&self.pending).is_none() || seconds(&self.keep_firing).is_none() {
             "Durations look like 30s, 5m or 1h30m"
+        } else if !self.record.is_null() {
+            "Recording rules are not supported yet"
+        } else if self
+            .notification_settings
+            .as_ref()
+            .is_some_and(|own| !own.routes.is_empty() || own.compile().is_err())
+        {
+            "notification_settings needs a receiver, valid durations and no routes or matchers"
         } else {
             return Ok(());
         };
         Err(Error::new(StatusCode::BAD_REQUEST, problem))
     }
+
+    /// Everything that can be wrong with a rule before it is written.
+    pub async fn admit(&self, pool: &PgPool, org_id: i64) -> Result<(), Error> {
+        self.check()?;
+        match &self.notification_settings {
+            Some(own) => own.check_names(pool, org_id).await,
+            None => Ok(()),
+        }
+    }
+
+    pub fn route(&self) -> Option<Route> {
+        self.notification_settings.as_ref()?.compile().ok()
+    }
+
+    /// The labels and annotations of one alert. Labels are those of its series, then the rule's own,
+    /// then its name and folder. `queries` is what each query said about it.
+    pub fn texts(&self, folder: &str, series: &Labels, queries: &Value) -> (Labels, Labels) {
+        let name = [
+            ("alertname".to_owned(), self.title.trim().to_owned()),
+            ("grafana_folder".to_owned(), folder.to_owned()),
+        ];
+        let mut known = series.clone();
+        known.extend(name.clone());
+        let data = json!({ "Labels": known, "Values": queries, "Value": summary(queries) });
+        let fill = |(name, text): (&String, &String)| {
+            // A broken template must not stop an alert.
+            let text = templates::render(text, &data).unwrap_or_else(|_| text.clone());
+            (name.clone(), text)
+        };
+        let mut labels = series.clone();
+        labels.extend(self.labels.iter().map(fill));
+        labels.extend(name);
+        (labels, self.annotations.iter().map(fill).collect())
+    }
+}
+
+/// All query results in one line, which is what `$value` stands for in templates.
+fn summary(queries: &Value) -> String {
+    let one = |(name, found): (&String, &Value)| {
+        let labels = found["Labels"].as_object().into_iter().flatten();
+        let labels: Vec<String> = labels
+            .map(|(name, value)| format!("{name}={}", value.as_str().unwrap_or_default()))
+            .collect();
+        format!(
+            "[ var='{name}' labels={{{}}} value={} ]",
+            labels.join(", "),
+            found["Value"]
+        )
+    };
+    let all: Vec<String> = queries.as_object().into_iter().flatten().map(one).collect();
+    all.join(", ")
 }
 
 /// `1h30m` to seconds. Empty and `0` mean none.
@@ -219,7 +288,7 @@ async fn create(
     Json(rule): Json<Rule>,
 ) -> Result<(StatusCode, Json<Rule>), Error> {
     me.require_editor()?;
-    rule.check()?;
+    rule.admit(&pool, me.org_id).await?;
     let row: Row = sqlx::query_as(
         "INSERT INTO alert_rule
              (org_id, uid, folder_uid, rule_group, title, is_paused, spec, interval_seconds, position)
@@ -248,7 +317,7 @@ async fn update(
     Json(rule): Json<Rule>,
 ) -> Result<Json<Rule>, Error> {
     me.require_editor()?;
-    rule.check()?;
+    rule.admit(&pool, me.org_id).await?;
     let row: Option<Row> = sqlx::query_as(
         "UPDATE alert_rule SET folder_uid = $3, rule_group = $4, title = $5, is_paused = $6, spec = $7,
              interval_seconds = COALESCE((SELECT min(g.interval_seconds) FROM alert_rule g
@@ -329,6 +398,27 @@ mod tests {
             200
         );
         assert_eq!(call(&pool, "GET", &path, ADMIN, None).await.0, 404);
+    }
+
+    #[test]
+    fn the_texts_of_an_alert_can_mention_its_labels_and_values() {
+        let mut one = rule("full", "Disk full");
+        one["labels"] = json!({ "level": "{{ if gt $values.B.Value 90.0 }}page{{ else }}mail{{ end }}" });
+        one["annotations"] = json!({
+            "summary": "{{ $labels.host }} is {{ $values.B }}% full in {{ $labels.grafana_folder }}",
+            "all": "{{ $value }}", "broken": "{{ if }"
+        });
+        let one: Rule = serde_json::from_value(one).unwrap();
+        let series = Labels::from([("host".into(), "a".into())]);
+        let queries = json!({ "B": { "Labels": series, "Value": 97.5 } });
+        let (labels, annotations) = one.texts("Infra", &series, &queries);
+        assert_eq!(
+            (labels["level"].as_str(), labels["alertname"].as_str()),
+            ("page", "Disk full")
+        );
+        assert_eq!(annotations["summary"], "a is 97.5% full in Infra");
+        assert_eq!(annotations["all"], "[ var='B' labels={host=a} value=97.5 ]");
+        assert_eq!(annotations["broken"], "{{ if }", "shown as it was written");
     }
 
     #[test]
