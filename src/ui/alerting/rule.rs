@@ -757,7 +757,23 @@ async fn editor(
     let trees = choices(&trees, &draft.tree);
 
     let mut targets = vec![("", "The default for recorded metrics")];
-    let prometheus = desk.sources.iter().filter(|s| s.usable && s.kind == "prometheus");
+    let closed: Vec<String> = match sqlx::query_scalar(
+        "SELECT uid FROM data_source WHERE org_id = $1 AND COALESCE(json_data ->> 'allowAsRecordingRulesTarget',
+             (SELECT value FROM server_setting
+              WHERE key = 'datasources.default_allow_recording_rules_target_alerts_ui_toggle'), 'true') = 'false'",
+    )
+    .bind(desk.me.org_id)
+    .fetch_all(pool)
+    .await
+    {
+        Ok(closed) => closed,
+        Err(error) => return problem(base.clone(), Error::from(error).status()),
+    };
+    let prometheus = desk
+        .sources
+        .iter()
+        .filter(|s| s.usable && s.kind == "prometheus")
+        .filter(|s| s.uid == draft.target || !closed.contains(&s.uid));
     targets.extend(prometheus.map(|s| (s.uid.as_str(), s.name.as_str())));
     let targets = choices(&targets, &draft.target);
     let mut sources: Vec<(&str, String)> = vec![("", "Not used".into()), (EXPRESSION, "Expression".into())];

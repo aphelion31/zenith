@@ -1103,3 +1103,22 @@ async fn earlier_notification_settings_are_listed_and_restored(pool: PgPool) {
     let (status, _, html) = send(&pool, "superadmin", "/alerting/config-history", None).await;
     assert!(status == 200 && html.contains("Current"), "{html}");
 }
+
+#[sqlx::test]
+async fn data_source_switches_start_from_the_server_settings(pool: PgPool) {
+    let prom =
+        json!({ "name": "Prom", "uid": "prom", "type": "prometheus", "access": "proxy", "url": "http://x.test" });
+    api(&pool, "POST", "/api/datasources", prom).await;
+    let (_, _, html) = send(&pool, "superadmin", "/sources/edit/prom", None).await;
+    assert!(html.contains("name=\"manageAlerts\" checked"), "{html}");
+    sqlx::query(
+        "INSERT INTO server_setting (key, value) VALUES ('datasources.default_manage_alerts_ui_toggle', 'false')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let (_, _, html) = send(&pool, "superadmin", "/sources/edit/prom", None).await;
+    assert!(html.contains("name=\"manageAlerts\">"), "{html}");
+    let (_, _, html) = send(&pool, "superadmin", "/alerting/sources", None).await;
+    assert!(!html.contains(">Prom<"), "{html}");
+}

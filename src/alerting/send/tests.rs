@@ -204,6 +204,8 @@ async fn mail_reaches_an_smtp_server() {
         starttls: "none".into(),
         skip_verify: false,
         ehlo_identity: "zenith.example".into(),
+        cert_file: String::new(),
+        key_file: String::new(),
     };
     let mail = Mail {
         to: vec!["a@example.com".into()],
@@ -694,4 +696,25 @@ async fn a_broker_behind_its_own_authority_gets_the_client_certificate() {
     let known = json!({ "clientCertificate": client.cert.pem(), "caCertificate": server.cert.pem() });
     sent("mqtt", value(known), Status::Firing).await.unwrap();
     assert_eq!(broker.await.unwrap(), [0x10]);
+}
+
+#[test]
+fn an_own_mail_template_is_filled_and_a_missing_one_is_ignored() {
+    let folder = std::env::temp_dir().join(format!("zenith-mail-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("ng_alert_notification.html"), "<b>{{ .Title }}</b>").unwrap();
+    let note = note(Status::Firing);
+    let message = Message {
+        note: &note,
+        title: "Disk <1".into(),
+        text: "M".into(),
+        payload: None,
+    };
+    let pattern = folder.join("*.html");
+    assert_eq!(
+        own_page(&message, pattern.to_str().unwrap()).as_deref(),
+        Some("<b>Disk &lt;1</b>")
+    );
+    assert_eq!(own_page(&message, ""), None);
+    std::fs::remove_dir_all(folder).unwrap();
 }
