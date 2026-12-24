@@ -21,6 +21,7 @@
   {% endif %}
 </div>
 <p><span class="status is-{{ status.state }}">{{ status.label }}</span> {% if !status.trouble.is_empty() %}<span class="muted">{{ status.trouble }}</span>{% endif %}</p>
+<p><a class="link" href="{{ shell.base.url("/alerting/rules/") }}{{ uid|urlencode_strict }}/versions">Earlier versions</a></p>
 <h2>Alerts of this rule</h2>
 {% if alerts.is_empty() %}
 <p class="muted">{% if paused %}A paused rule is not checked. Resume it to see alerts.{% else %}No alert yet. They appear after the first check.{% endif %}</p>

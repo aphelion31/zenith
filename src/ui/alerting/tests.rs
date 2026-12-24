@@ -613,3 +613,48 @@ async fn sent_notifications_are_listed_only_for_folders_one_may_see(pool: PgPool
         "{html}"
     );
 }
+
+#[sqlx::test]
+async fn rules_go_back_to_a_version_and_come_back_after_deletion(pool: PgPool) {
+    setup(&pool).await;
+    add(&pool, "full", "Disk <full>").await;
+    let mut rule = stored(&pool, "full").await.1;
+    rule["title"] = json!("Renamed");
+    api(&pool, "PUT", &format!("{RULES}/full"), rule).await;
+
+    let path = "/alerting/rules/full/versions";
+    let (status, _, html) = send(&pool, "superadmin", path, None).await;
+    assert!(
+        status == 200 && html.contains("Changed: title") && html.contains("First version"),
+        "{html}"
+    );
+    let (_, _, viewer) = send(&pool, "user", path, None).await;
+    assert!(!viewer.contains("name=\"at\""));
+    let at = |html: &str| {
+        let rest = html.split_once("name=\"at\" value=\"").unwrap().1;
+        rest.split_once('"')
+            .unwrap()
+            .0
+            .replace("&#43;", "+")
+            .replace('+', "%2B")
+    };
+    let form = format!("at={}", at(&html));
+    assert_eq!(send(&pool, "user", path, Some(&form)).await.0, 403);
+    let (status, location, html) = send(&pool, "superadmin", path, Some(&form)).await;
+    assert_eq!((status, location.as_str()), (303, "/alerting/rules/full"), "{html}");
+    assert_eq!(stored(&pool, "full").await.1["title"], "Disk <full>");
+
+    assert_eq!(send(&pool, "user", "/alerting/deleted", None).await.0, 403);
+    let (_, _, html) = send(&pool, "superadmin", "/alerting/deleted", None).await;
+    assert!(html.contains("No deleted rule is kept"));
+    send(&pool, "superadmin", "/alerting/rules/full/delete", Some("")).await;
+    let (_, _, html) = send(&pool, "superadmin", "/alerting/deleted", None).await;
+    assert!(
+        html.contains("Disk &#60;full&#62;") && !html.contains("<full>"),
+        "{html}"
+    );
+    let form = format!("uid=full&at={}", at(&html));
+    let (status, location, html) = send(&pool, "superadmin", "/alerting/deleted", Some(&form)).await;
+    assert_eq!((status, location.as_str()), (303, "/alerting/rules/full"), "{html}");
+    assert_eq!(stored(&pool, "full").await.1["title"], "Disk <full>");
+}

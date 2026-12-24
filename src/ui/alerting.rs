@@ -14,6 +14,7 @@ mod silences;
 #[cfg(test)]
 mod tests;
 mod timings;
+mod versions;
 
 use std::collections::{BTreeSet, HashMap};
 
@@ -53,6 +54,14 @@ pub fn router() -> Router<AppState> {
         .route("/alerting/templates/edit", get(messages::form).post(messages::save))
         .route("/alerting/templates/delete", post(messages::delete))
         .route("/alerting/groups", get(groups::list).post(groups::change))
+        .route(
+            "/alerting/deleted",
+            get(versions::deleted).post(versions::restore_deleted),
+        )
+        .route(
+            "/alerting/rules/{uid}/versions",
+            get(versions::of_rule).post(versions::restore_version),
+        )
         .route("/alerting/history", get(history::page_of))
         .route("/alerting/notifications", get(sent::page_of))
         .route("/alerting/export", get(export))
