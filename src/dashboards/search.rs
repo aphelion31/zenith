@@ -60,13 +60,25 @@ pub async fn search(
                  ARRAY(SELECT t #>> '{}' FROM (
                          SELECT jsonb_path_query(d.data, '$.panels[*].title') AS t
                          UNION ALL SELECT jsonb_path_query(d.data, '$.panels[*].panels[*].title')) p
-                     WHERE $13 AND strpos(lower(t #>> '{}'), lower($3)) > 0 LIMIT 5) AS panels
+                     WHERE $13 AND strpos(lower(t #>> '{}'), lower($3)) > 0 LIMIT 5) AS panels,
+                 (SELECT jsonb_build_object(
+                         'views_total', coalesce(sum(views), 0),
+                         'views_last_1_days', coalesce(sum(views) FILTER (WHERE day > current_date - 1), 0),
+                         'views_last_7_days', coalesce(sum(views) FILTER (WHERE day > current_date - 7), 0),
+                         'views_last_30_days', coalesce(sum(views) FILTER (WHERE day > current_date - 30), 0),
+                         'queries_last_1_days', coalesce(sum(queries) FILTER (WHERE day > current_date - 1), 0),
+                         'queries_last_7_days', coalesce(sum(queries) FILTER (WHERE day > current_date - 7), 0),
+                         'queries_last_30_days', coalesce(sum(queries) FILTER (WHERE day > current_date - 30), 0),
+                         'errors_last_1_days', coalesce(sum(errors) FILTER (WHERE day > current_date - 1), 0),
+                         'errors_last_7_days', coalesce(sum(errors) FILTER (WHERE day > current_date - 7), 0),
+                         'errors_last_30_days', coalesce(sum(errors) FILTER (WHERE day > current_date - 30), 0))
+                     FROM dashboard_usage u WHERE u.dashboard_id = d.id) AS usage
              FROM dashboard d LEFT JOIN folder f
                  ON f.id = d.folder_id AND access_level(NULL, f.id, $2, $12) > 0
              WHERE d.org_id = $1 AND access_level(d.id, d.folder_id, $2, $12) > 0
              UNION ALL
              SELECT 'dash-folder', f.id, f.uid, f.title, '{}', '/dashboards/f/' || f.uid,
-                 p.id, p.uid, p.title, false, '{}'
+                 p.id, p.uid, p.title, false, '{}', NULL
              FROM folder f LEFT JOIN folder p
                  ON p.id = f.parent_id AND access_level(NULL, p.id, $2, $12) > 0
              WHERE f.org_id = $1 AND access_level(NULL, f.id, $2, $12) > 0
@@ -76,14 +88,16 @@ pub async fn search(
                  'id', id, 'uid', uid, 'orgId', $1, 'title', title, 'type', type, 'tags', tags, 'url', url,
                  'isStarred', starred, 'folderId', folder_id, 'folderUid', folder_uid,
                  'folderTitle', folder_title, 'folderUrl', '/dashboards/f/' || folder_uid,
-                 'panels', CASE WHEN $13 THEN to_jsonb(panels) END)) AS hit
+                 'panels', CASE WHEN $13 THEN to_jsonb(panels) END,
+                 'usage', CASE WHEN $14 THEN usage END)) AS hit
              FROM item
              WHERE (strpos(lower(title), lower($3)) > 0 OR cardinality(panels) > 0) AND tags @> $4
                  AND ($5::text IS NULL OR type = $5)
                  AND ($6::text[] IS NULL OR coalesce(folder_uid, 'general') = ANY($6))
                  AND ($7::text[] IS NULL OR uid = ANY($7))
                  AND (starred OR NOT $8)
-             ORDER BY CASE WHEN $9 THEN lower(title) END DESC, lower(title), uid
+             ORDER BY (usage ->> $15)::bigint DESC NULLS LAST,
+                 CASE WHEN $9 THEN lower(title) END DESC, lower(title), uid
              LIMIT $10 OFFSET $11) s",
     )
     .bind(me.org_id)
@@ -99,6 +113,14 @@ pub async fn search(
     .bind(offset)
     .bind(&me.org_role)
     .bind(first("panels").as_deref() == Some("true"))
+    .bind(first("usage").as_deref() == Some("true"))
+    // The counter to sort by, most used first.
+    .bind(match first("sort").as_deref() {
+        Some("views-desc") => Some("views_last_30_days"),
+        Some("queries-desc") => Some("queries_last_30_days"),
+        Some("errors-desc") => Some("errors_last_30_days"),
+        _ => None,
+    })
     .fetch_one(&pool)
     .await?;
     Ok(Json(hits))
@@ -106,7 +128,11 @@ pub async fn search(
 
 async fn sorting(_me: Session) -> Json<Value> {
     let option = |name: &str, label: &str| json!({ "name": name, "displayName": label, "description": "", "meta": "" });
-    Json(json!({ "sortOptions": [option("alpha-asc", "Title A to Z"), option("alpha-desc", "Title Z to A")] }))
+    Json(
+        json!({ "sortOptions": [option("alpha-asc", "Title A to Z"), option("alpha-desc", "Title Z to A"),
+        option("views-desc", "Most viewed, last 30 days"), option("queries-desc", "Most queries, last 30 days"),
+        option("errors-desc", "Most errors, last 30 days")] }),
+    )
 }
 
 async fn tags(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {

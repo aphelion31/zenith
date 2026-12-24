@@ -1,6 +1,6 @@
 //! Dashboards written in the version 2 schema (`elements` placed by a `layout`), or wrapped in
 //! an `apiVersion` envelope, turned into the panels list Zenith stores.
-//! Dependencies: none. Main functions: classic. Side effects: None.
+//! Dependencies: none. Main functions: classic, version_two. Side effects: None.
 
 use serde_json::{Map, Value, json};
 
@@ -38,7 +38,16 @@ fn list(value: &Value) -> impl Iterator<Item = &Value> {
 
 fn convert(spec: &Value) -> Value {
     let mut board = json!({ "schemaVersion": 41 });
-    for key in ["uid", "title", "description", "tags", "editable", "links", "liveNow"] {
+    for key in [
+        "uid",
+        "title",
+        "description",
+        "tags",
+        "editable",
+        "links",
+        "liveNow",
+        "preferences",
+    ] {
         keep(&mut board, key, &spec[key]);
     }
     board["graphTooltip"] = json!(match spec["cursorSync"].as_str() {
@@ -125,6 +134,11 @@ impl Page<'_> {
                     keep(&mut heading, "repeat", &row["repeat"]["value"]);
                     if !tab.is_empty() {
                         heading["tab"] = json!(tab);
+                    }
+                    // A row without a header only groups what stands above the first heading.
+                    if row["hideHeader"] == true && row["collapse"] != true {
+                        self.layout(&row["layout"], tab, depth);
+                        continue;
                     }
                     self.bottom += 1;
                     let at = self.panels.len();
@@ -310,6 +324,276 @@ fn variable(one: &Value) -> Value {
     out
 }
 
+/// The stored dashboard as a version 2 file, in its envelope.
+pub fn version_two(board: &Value) -> Value {
+    let mut spec = json!({ "title": board["title"], "elements": {} });
+    for key in ["description", "tags", "editable", "links", "liveNow", "preferences"] {
+        keep(&mut spec, key, &board[key]);
+    }
+    spec["cursorSync"] = json!(match board["graphTooltip"].as_u64() {
+        Some(1) => "Crosshair",
+        Some(2) => "Tooltip",
+        _ => "Off",
+    });
+    let mut time = json!({});
+    keep(&mut time, "from", &board["time"]["from"]);
+    keep(&mut time, "to", &board["time"]["to"]);
+    keep(&mut time, "timezone", &board["timezone"]);
+    keep(&mut time, "autoRefresh", &board["refresh"]);
+    keep(&mut time, "weekStart", &board["weekStart"]);
+    keep(&mut time, "fiscalYearStartMonth", &board["fiscalYearStartMonth"]);
+    keep(
+        &mut time,
+        "autoRefreshIntervals",
+        &board["timepicker"]["refresh_intervals"],
+    );
+    keep(&mut time, "hideTimepicker", &board["timepicker"]["hidden"]);
+    spec["timeSettings"] = time;
+    spec["variables"] = list(&board["templating"]["list"]).map(variable_out).collect();
+    spec["annotations"] = list(&board["annotations"]["list"]).map(annotation_out).collect();
+
+    let mut panels: Vec<&Value> = list(&board["panels"]).collect();
+    panels.sort_by_key(|p| (p["gridPos"]["y"].as_u64(), p["gridPos"]["x"].as_u64()));
+    let mut tabs: Vec<&str> = Vec::new();
+    for name in panels.iter().filter_map(|p| p["tab"].as_str()) {
+        if !name.is_empty() && !tabs.contains(&name) {
+            tabs.push(name);
+        }
+    }
+    let mut elements = Map::new();
+    let layout = if tabs.is_empty() {
+        section(board, &panels, &mut elements)
+    } else {
+        let tabs: Vec<Value> = tabs
+            .iter()
+            .map(|name| {
+                // What names no tab stands on every tab.
+                let on = |p: &&&Value| p["tab"].as_str().is_none_or(|t| t.is_empty() || t == *name);
+                let inside: Vec<&Value> = panels.iter().filter(on).copied().collect();
+                let mut tab = json!({ "title": name, "layout": section(board, &inside, &mut elements) });
+                keep(&mut tab, "conditionalRendering", &board["tabRules"][*name]);
+                json!({ "kind": "TabsLayoutTab", "spec": tab })
+            })
+            .collect();
+        json!({ "kind": "TabsLayout", "spec": { "tabs": tabs } })
+    };
+    spec["layout"] = layout;
+    spec["elements"] = Value::Object(elements);
+    json!({ "apiVersion": "dashboard.grafana.app/v2", "kind": "Dashboard",
+            "metadata": { "name": board["uid"] }, "spec": spec })
+}
+
+/// The layout of the panels of one tab, or of a dashboard without tabs.
+fn section(board: &Value, panels: &[&Value], elements: &mut Map<String, Value>) -> Value {
+    if !panels.iter().any(|p| p["type"] == "row") {
+        return grid(board, panels, 0, elements);
+    }
+    // A row owns the panels after it, or keeps them inside itself while collapsed.
+    let mut groups: Vec<(Option<&Value>, Vec<&Value>)> = vec![(None, Vec::new())];
+    for &panel in panels {
+        if panel["type"] == "row" {
+            groups.push((Some(panel), list(&panel["panels"]).collect()));
+        } else if let Some(group) = groups.last_mut() {
+            group.1.push(panel);
+        }
+    }
+    let rows: Vec<Value> = groups
+        .into_iter()
+        .filter(|(row, inside)| row.is_some() || !inside.is_empty())
+        .map(|(row, inside)| {
+            let Some(row) = row else {
+                let layout = grid(board, &inside, 0, elements);
+                return json!({ "kind": "RowsLayoutRow", "spec": { "hideHeader": true, "layout": layout } });
+            };
+            let below = row["gridPos"]["y"].as_u64().unwrap_or(0) + 1;
+            let layout = grid(board, &inside, below, elements);
+            let mut spec = json!({ "title": row["title"], "collapse": row["collapsed"] == true, "layout": layout });
+            keep(&mut spec, "conditionalRendering", &row["conditionalRendering"]);
+            if row["repeat"].is_string() {
+                spec["repeat"] = json!({ "mode": "variable", "value": row["repeat"] });
+            }
+            json!({ "kind": "RowsLayoutRow", "spec": spec })
+        })
+        .collect();
+    json!({ "kind": "RowsLayout", "spec": { "rows": rows } })
+}
+
+/// Puts each panel among the elements and places it, counting grid rows from `top`.
+fn grid(board: &Value, panels: &[&Value], top: u64, elements: &mut Map<String, Value>) -> Value {
+    let auto = board["layout"]["kind"] == "AutoGridLayout";
+    let items: Vec<Value> = panels
+        .iter()
+        .map(|panel| {
+            let number = |key: &str| panel["gridPos"][key].as_u64().unwrap_or(0);
+            let id = panel["id"].as_u64();
+            let name = id.map_or_else(|| format!("panel-n{}", elements.len()), |id| format!("panel-{id}"));
+            elements.insert(name.clone(), element(panel));
+            let mut item = json!({ "element": { "kind": "ElementReference", "name": name } });
+            keep(&mut item, "conditionalRendering", &panel["conditionalRendering"]);
+            if panel["repeat"].is_string() {
+                let mut repeat = json!({ "mode": "variable", "value": panel["repeat"] });
+                keep(&mut repeat, "direction", &panel["repeatDirection"]);
+                keep(&mut repeat, "maxPerRow", &panel["maxPerRow"]);
+                item["repeat"] = repeat;
+            }
+            if auto {
+                return json!({ "kind": "AutoGridLayoutItem", "spec": item });
+            }
+            item["x"] = json!(number("x"));
+            item["y"] = json!(number("y").saturating_sub(top));
+            item["width"] = json!(number("w"));
+            item["height"] = json!(number("h"));
+            json!({ "kind": "GridLayoutItem", "spec": item })
+        })
+        .collect();
+    if !auto {
+        return json!({ "kind": "GridLayout", "spec": { "items": items } });
+    }
+    let mut spec = board["layout"]["spec"].clone();
+    if !spec.is_object() {
+        spec = json!({});
+    }
+    spec["items"] = Value::Array(items);
+    json!({ "kind": "AutoGridLayout", "spec": spec })
+}
+
+fn element(panel: &Value) -> Value {
+    let mut spec = json!({ "id": panel["id"], "title": panel["title"].as_str().unwrap_or_default() });
+    if panel["libraryPanel"].is_object() {
+        spec["libraryPanel"] = panel["libraryPanel"].clone();
+        return json!({ "kind": "LibraryPanel", "spec": spec });
+    }
+    for key in ["description", "links", "transparent"] {
+        keep(&mut spec, key, &panel[key]);
+    }
+    let queries: Vec<Value> = list(&panel["targets"])
+        .map(|target| {
+            let mut rest = target.clone();
+            if let Some(map) = rest.as_object_mut() {
+                for key in ["datasource", "refId", "hide"] {
+                    map.remove(key);
+                }
+            }
+            let own = &target["datasource"];
+            let source = if own.is_null() { &panel["datasource"] } else { own };
+            let query = query(source, rest);
+            json!({ "kind": "PanelQuery", "spec": {
+                "refId": target["refId"].as_str().unwrap_or("A"), "hidden": target["hide"] == true, "query": query } })
+        })
+        .collect();
+    let steps: Vec<Value> = list(&panel["transformations"])
+        .map(|step| json!({ "kind": "Transformation", "group": step["id"], "spec": step }))
+        .collect();
+    let mut options = json!({});
+    for key in ["timeFrom", "timeShift", "hideTimeOverride", "interval", "maxDataPoints"] {
+        keep(&mut options, key, &panel[key]);
+    }
+    spec["data"] = json!({ "kind": "QueryGroup",
+        "spec": { "queries": queries, "transformations": steps, "queryOptions": options } });
+    let mut viz = json!({ "options": {}, "fieldConfig": { "defaults": {}, "overrides": [] } });
+    keep(&mut viz, "options", &panel["options"]);
+    keep(&mut viz, "fieldConfig", &panel["fieldConfig"]);
+    spec["vizConfig"] = json!({ "kind": "VizConfig", "group": panel["type"].as_str().unwrap_or("timeseries"),
+        "version": panel["pluginVersion"].as_str().unwrap_or_default(), "spec": viz });
+    json!({ "kind": "Panel", "spec": spec })
+}
+
+/// A `DataQuery` of the source a classic `datasource` value names.
+fn query(source: &Value, spec: Value) -> Value {
+    let mut query = json!({ "kind": "DataQuery", "version": "v0", "group": "", "spec": spec });
+    keep(&mut query, "group", &source["type"]);
+    let uid = source["uid"].as_str().or_else(|| source.as_str());
+    if let Some(uid) = uid {
+        query["datasource"] = json!({ "name": uid });
+    }
+    query
+}
+
+fn annotation_out(one: &Value) -> Value {
+    let mut spec = json!({});
+    let mut rest = one.clone();
+    for key in ["name", "enable", "hide", "iconColor", "builtIn", "filter", "mappings"] {
+        keep(&mut spec, key, &one[key]);
+        if let Some(map) = rest.as_object_mut() {
+            map.remove(key);
+        }
+    }
+    if let Some(map) = rest.as_object_mut() {
+        map.remove("datasource");
+    }
+    spec["query"] = query(&one["datasource"], rest);
+    json!({ "kind": "AnnotationQuery", "spec": spec })
+}
+
+fn variable_out(one: &Value) -> Value {
+    let kind = one["type"].as_str().unwrap_or("query");
+    let name = match kind {
+        "textbox" => "Text",
+        "custom" => "Custom",
+        "constant" => "Constant",
+        "interval" => "Interval",
+        "datasource" => "Datasource",
+        "adhoc" => "Adhoc",
+        "groupby" => "GroupBy",
+        "switch" => "Switch",
+        _ => "Query",
+    };
+    let mut spec = one.clone();
+    if let Some(map) = spec.as_object_mut() {
+        map.remove("type");
+        map.remove("datasource");
+    }
+    spec["hide"] = json!(match one["hide"].as_u64() {
+        Some(1) => "hideLabel",
+        Some(2) => "hideVariable",
+        _ => "dontHide",
+    });
+    if let Some(sort) = one["sort"].as_u64() {
+        spec["sort"] = json!(match sort {
+            1 | 5 => "alphabeticalAsc",
+            2 | 6 => "alphabeticalDesc",
+            3 => "numericalAsc",
+            4 => "numericalDesc",
+            _ => "disabled",
+        });
+    }
+    let mut out = json!({ "kind": format!("{name}Variable") });
+    match name {
+        "Query" => {
+            let inner = match &one["query"] {
+                Value::Object(map) => Value::Object(map.clone()),
+                text => json!({ "__legacyStringValue": text }),
+            };
+            spec["query"] = query(&one["datasource"], inner);
+        }
+        "Switch" => {
+            let value = |at: usize, default: &str| one["options"][at]["value"].as_str().unwrap_or(default).to_owned();
+            spec["enabledValue"] = json!(value(0, "true"));
+            spec["disabledValue"] = json!(value(1, "false"));
+            let current = one["current"]["value"]
+                .as_str()
+                .map_or_else(|| value(1, "false"), str::to_owned);
+            spec["current"] = json!(current);
+            if let Some(map) = spec.as_object_mut() {
+                map.remove("options");
+                map.remove("query");
+            }
+        }
+        "Datasource" => {
+            spec["pluginId"] = one["query"].clone();
+        }
+        "Adhoc" | "GroupBy" => {
+            out["group"] = json!(one["datasource"]["type"].as_str().unwrap_or_default());
+            if let Some(uid) = one["datasource"]["uid"].as_str() {
+                out["datasource"] = json!({ "name": uid });
+            }
+        }
+        _ => {}
+    }
+    out["spec"] = spec;
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -370,6 +654,36 @@ mod tests {
         assert_eq!(list[0]["options"][1]["value"], "n");
         assert_eq!(list[1]["query"], "label_values(job)");
         assert_eq!(list[1]["sort"], 4);
+    }
+
+    #[test]
+    fn a_dashboard_written_as_version_two_reads_back_the_same() {
+        let source = json!({ "type": "prometheus", "uid": "p" });
+        let panel = |id: u64, y: u64, tab: &str| {
+            json!({ "id": id, "type": "stat", "title": "S", "tab": tab, "timeShift": "1d",
+                    "gridPos": { "x": 0, "y": y, "w": 12, "h": 4 }, "options": {}, "fieldConfig": {},
+                    "targets": [{ "refId": "A", "expr": "up", "datasource": source }] })
+        };
+        let row = json!({ "type": "row", "title": "R", "collapsed": false, "tab": "Main",
+                          "gridPos": { "x": 0, "y": 4, "w": 24, "h": 1 } });
+        let board = json!({
+            "uid": "u", "title": "Round", "panels": [panel(1, 0, "Main"), row, panel(2, 5, "Main")],
+            "templating": { "list": [
+                { "name": "s", "type": "switch", "options": [{ "value": "y" }, { "value": "n" }] },
+                { "name": "q", "type": "query", "query": "label_values(job)", "datasource": source },
+            ] },
+        });
+        let back = classic(version_two(&board));
+        assert_eq!(back["uid"], "u");
+        for at in [0, 2] {
+            for key in ["id", "type", "tab", "timeShift", "gridPos", "targets"] {
+                assert_eq!(back["panels"][at][key], board["panels"][at][key], "{key} of {at}");
+            }
+        }
+        assert_eq!(back["panels"][1]["title"], "R");
+        assert_eq!(back["templating"]["list"][0]["options"][0]["value"], "y");
+        assert_eq!(back["templating"]["list"][1]["query"], "label_values(job)");
+        assert_eq!(back["templating"]["list"][1]["datasource"], source);
     }
 
     #[test]
