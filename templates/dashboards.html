@@ -25,6 +25,7 @@
   {% if !tag.is_empty() %}<input type="hidden" name="tag" value="{{ tag }}">{% endif %}
   <button class="btn" data-variant="outline" type="submit">Find</button>
 </form>
+{% if !folder.is_empty() %}<p><a class="link" href="{{ shell.base.url("/dashboards/variables") }}?folder={{ folder }}">Shared variables of this folder</a></p>{% endif %}
 {% if !tag.is_empty() %}<p>Tagged <strong>{{ tag }}</strong>. <a class="link" href="{{ shell.base.url("/dashboards") }}">Show all</a></p>{% endif %}
 {% if !folders.is_empty() %}
 <h2>Folders</h2>
