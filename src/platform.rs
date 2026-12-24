@@ -871,6 +871,17 @@ mod tests {
     use crate::access::testing::*;
     use tower::ServiceExt as _;
 
+    #[test]
+    fn every_setting_is_on_the_configuration_page() {
+        let page = include_str!("../docs/guide/02.CONFIGURATION.md");
+        let missing: Vec<&str> = SETTINGS
+            .iter()
+            .map(|(key, _)| *key)
+            .filter(|key| !page.contains(&format!("| `{key}` |")))
+            .collect();
+        assert!(missing.is_empty(), "not in docs/guide/02.CONFIGURATION.md: {missing:?}");
+    }
+
     #[tokio::test]
     async fn switched_off_features_are_not_found() {
         let status = |pairs: &[(&str, &str)], path: &'static str| {
