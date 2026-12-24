@@ -292,7 +292,7 @@ fn timeline(frames: &[(String, Frame)], options: &Options, (from, to): (i64, i64
                     .collect(),
                 Values::Text(v) => v.clone(),
                 Values::Bool(v) => v.iter().map(|v| v.map(|v| v.to_string())).collect(),
-                Values::Time(_) => continue,
+                Values::Time(_) | Values::Nested(_) => continue,
             };
             let name = match field.labels.values().next() {
                 Some(_) => field.labels.values().cloned().collect::<Vec<_>>().join(", "),
