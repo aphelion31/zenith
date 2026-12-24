@@ -136,7 +136,7 @@ enum Store {
     Setting,
     /// In `jsonData`, one of these values. The first is what an unset source does.
     Choice(&'static [(&'static str, &'static str)]),
-    /// In `jsonData` as true or false, a tick box.
+    /// In `jsonData` as true or false, a tick box. `a.b` is `b` inside the object `a`.
     Flag,
     /// Encrypted, never sent back.
     Secret,
@@ -186,7 +186,7 @@ const SEARCH: &[Setup] = {
 };
 
 fn extras(kind: &str) -> &'static [Setup] {
-    use Store::{Choice, Secret, SecretText, Setting, User};
+    use Store::{Choice, Flag, Secret, SecretText, Setting, User};
     match kind {
         "prometheus" => &[("timeInterval", "Scrape interval, such as 15s", Setting)],
         "influxdb" => &[
@@ -204,6 +204,11 @@ fn extras(kind: &str) -> &'static [Setup] {
             ("token", "Token, for InfluxDB 2 and 3", Secret),
         ],
         "elasticsearch" | "grafana-opensearch-datasource" => SEARCH,
+        "tempo" => &[(
+            "streamingEnabled.search",
+            "Show a search in explore while it still runs",
+            Flag,
+        )],
         "cloudwatch" => &[
             ("authType", "Sign in with", Choice(AWS_PROVIDERS)),
             ("defaultRegion", "Default region, such as eu-west-1", Setting),
@@ -257,7 +262,10 @@ fn extra_of(source: &Value, &(key, label, store): &Setup) -> Extra {
         Store::User => ("text", text(&source["user"]), false),
         Store::Secret => ("secret", String::new(), stored),
         Store::SecretText => ("lines", String::new(), stored),
-        Store::Flag => ("flag", String::new(), json_data[key] == true),
+        Store::Flag => {
+            let path = format!("/{}", key.replace('.', "/"));
+            ("flag", String::new(), json_data.pointer(&path) == Some(&json!(true)))
+        }
         Store::Choice(all) => {
             let value = text(&json_data[key]);
             options = all.iter().map(|&(v, l)| (v.to_owned(), l.to_owned())).collect();
@@ -648,7 +656,15 @@ fn settings(old: &Value, form: &HashMap<String, String>) -> Value {
         }
     }
     for (key, on) in flags {
-        json_data.insert(key.to_owned(), json!(on));
+        let Some((group, name)) = key.split_once('.') else {
+            json_data.insert(key.to_owned(), json!(on));
+            continue;
+        };
+        let group = json_data.entry(group).or_insert_with(|| json!({}));
+        if !group.is_object() {
+            *group = json!({});
+        }
+        group[name] = json!(on);
     }
     // A switch the form did not offer keeps what is stored.
     for key in ["manageAlerts", "allowAsRecordingRulesTarget", "enableSecureSocksProxy"] {
