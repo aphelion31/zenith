@@ -126,6 +126,12 @@ pub struct Style {
     pub bar_width: f64,
     /// Degrees the category names under bars are turned.
     pub turn: i32,
+    /// Where bars sit around their time: before it (-1), on it (0) or after it (1).
+    pub bar_alignment: f64,
+    /// The area under a line fades out.
+    pub fade: bool,
+    /// Line and area take the colours of the thresholds.
+    pub graded: bool,
 }
 
 impl Style {
@@ -189,6 +195,9 @@ impl Style {
                 .collect(),
             tooltip_off: panel["options"]["tooltip"]["mode"] == "none",
             threshold_area: word(&custom["thresholdsStyle"]["mode"]).contains("area"),
+            bar_alignment: custom["barAlignment"].as_f64().map_or(0.0, |a| a.clamp(-1.0, 1.0)),
+            fade: matches!(custom["gradientMode"].as_str(), Some("opacity" | "hue")),
+            graded: custom["gradientMode"] == "scheme",
             group_width: panel["options"]["groupWidth"]
                 .as_f64()
                 .map_or(0.8, |w| w.clamp(0.1, 1.0)),
