@@ -173,7 +173,7 @@ async fn options(_me: Session) -> Json<Value> {
 }
 
 #[derive(Deserialize)]
-struct NewShortUrl {
+pub(crate) struct NewShortUrl {
     path: String,
 }
 
@@ -188,7 +188,11 @@ fn is_local(path: &str) -> bool {
         && !path.chars().any(|c| c == '\\' || c.is_control())
 }
 
-async fn shorten(me: Session, State(pool): State<PgPool>, Json(new): Json<NewShortUrl>) -> Result<Json<Value>, Error> {
+pub(crate) async fn shorten(
+    me: Session,
+    State(pool): State<PgPool>,
+    Json(new): Json<NewShortUrl>,
+) -> Result<Json<Value>, Error> {
     me.require_editor()?;
     if !is_local(&new.path) {
         return Err(bad("path must be a relative path inside Zenith"));
