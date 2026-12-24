@@ -1,17 +1,24 @@
 //! Git sync: reads dashboard files from the archive a repository host offers over https, on a
 //! schedule. One way only, the repository wins.
-//! Dependencies: data (sealing), dashboards (saving), provision (the account that saves).
-//! Main functions: add, remove, sync, run. Side effects: HTTP requests, saves dashboards.
+//! Dependencies: data (sealing, guarded HTTP), dashboards (saving, deleting), provision (the account
+//! that saves), server_setting (the `provisioning.*` limits).
+//! Main functions: add, remove, sync, run. Side effects: HTTP requests, saves dashboards and
+//! deletes those it made whose file is gone.
 
-use std::{collections::BTreeMap, io::Read as _, time::Duration};
+use std::{
+    collections::{BTreeMap, HashMap},
+    io::Read as _,
+    time::Duration,
+};
 
+use axum::extract::{Path, State};
 use flate2::read::GzDecoder;
 use serde_json::Value;
 use sqlx::PgPool;
 
 use crate::{
     dashboards,
-    data::{Key, Secrets},
+    data::{Key, Secrets, http},
     error::Error,
     provision,
     session::Session,
@@ -19,8 +26,65 @@ use crate::{
 
 const MAX_ARCHIVE: usize = 20 << 20;
 const MAX_UNPACKED: u64 = 100 << 20;
-const MAX_FILE: usize = 2 << 20;
-const MAX_FILES: usize = 500;
+
+/// The `provisioning.*` settings. Zero means no limit for the two counts.
+struct Limits {
+    enabled: bool,
+    repositories: usize,
+    file_size: usize,
+    files: usize,
+    /// Seconds.
+    interval: i64,
+    /// Address prefixes, none means any address.
+    allowed: Vec<String>,
+    /// For one dashboard.
+    timeout: Duration,
+}
+
+async fn limits(pool: &PgPool) -> Result<Limits, sqlx::Error> {
+    let rows: Vec<(String, String)> =
+        sqlx::query_as("SELECT key, value FROM server_setting WHERE key LIKE 'provisioning.%'")
+            .fetch_all(pool)
+            .await?;
+    let set: HashMap<String, String> = rows.into_iter().collect();
+    let get = |name: &str| set.get(&format!("provisioning.{name}")).map(String::as_str);
+    let number = |name: &str, default: usize| get(name).and_then(|v| v.parse().ok()).unwrap_or(default);
+    let span = |name: &str| get(name).and_then(crate::alerting::duration);
+    Ok(Limits {
+        enabled: get("enabled") != Some("false"),
+        repositories: number("max_repositories", 10),
+        file_size: number("max_file_size", 2 << 20),
+        files: number("max_resources_per_repository", 500),
+        interval: span("min_sync_interval").unwrap_or(60),
+        allowed: get("allowed_git_urls")
+            .into_iter()
+            .flat_map(|list| list.split(','))
+            .map(|prefix| prefix.trim().trim_end_matches('/').to_owned())
+            .filter(|prefix| !prefix.is_empty())
+            .collect(),
+        timeout: Duration::from_secs(span("sync_resource_timeout").map_or(60, |s| s as u64)),
+    })
+}
+
+/// Compared after parsing, so that `..` cannot leave an allowed path.
+fn allowed(limits: &Limits, url: &str) -> bool {
+    let Ok(url) = reqwest::Url::parse(url) else {
+        return false;
+    };
+    let under = |prefix: &String| url.as_str().starts_with(&format!("{prefix}/"));
+    limits.allowed.is_empty() || limits.allowed.iter().any(under)
+}
+
+async fn switched_on(pool: &PgPool) -> Result<Limits, Error> {
+    let limits = limits(pool).await?;
+    if !limits.enabled {
+        return Err(Error::new(
+            axum::http::StatusCode::FORBIDDEN,
+            "Reading repositories is switched off on this server",
+        ));
+    }
+    Ok(limits)
+}
 
 #[derive(sqlx::FromRow)]
 pub struct Repository {
@@ -70,6 +134,20 @@ pub async fn add(pool: &PgPool, me: &Session, new: New) -> Result<(), Error> {
     if !(1..=10_080).contains(&new.interval_minutes) {
         return Err(bad("Read every 1 to 10080 minutes"));
     }
+    let limits = switched_on(pool).await?;
+    if !allowed(&limits, &new.url) {
+        return Err(bad("This server does not allow that address"));
+    }
+    if i64::from(new.interval_minutes) * 60 < limits.interval {
+        return Err(bad("This server does not allow reading that often"));
+    }
+    let count: i64 = sqlx::query_scalar("SELECT count(*) FROM git_sync WHERE org_id = $1")
+        .bind(me.org_id)
+        .fetch_one(pool)
+        .await?;
+    if limits.repositories > 0 && count as usize >= limits.repositories {
+        return Err(bad("This organization already reads as many repositories as allowed"));
+    }
     let secrets = Secrets::from([("token".to_owned(), new.token)]);
     let sealed = Key::from_env().seal(&owner(me.org_id), &secrets)?;
     sqlx::query(
@@ -109,7 +187,8 @@ pub async fn remove(pool: &PgPool, me: &Session, id: i64) -> Result<(), Error> {
 
 pub async fn sync_now(pool: &PgPool, me: &Session, id: i64) -> Result<(), Error> {
     let found = one(pool, me, id).await?;
-    sync(pool, &found).await?;
+    let limits = switched_on(pool).await?;
+    sync(pool, &found, &limits).await?;
     Ok(())
 }
 
@@ -117,11 +196,7 @@ async fn download(sync: &Repository) -> Result<Vec<u8>, String> {
     let secrets = Key::from_env()
         .open(&owner(sync.org_id), &sync.token)
         .map_err(|_| "The stored token cannot be read")?;
-    let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(60))
-        .user_agent("zenith")
-        .build()
-        .map_err(|_| "No HTTP client")?;
+    let client = http::guarded_client(&sync.url).await?;
     let mut request = client.get(&sync.url);
     if let Some(token) = secrets.get("token").filter(|token| !token.is_empty()) {
         request = request.bearer_auth(token);
@@ -146,7 +221,7 @@ async fn download(sync: &Repository) -> Result<Vec<u8>, String> {
 
 /// The `.json` files below `path` in a `.tar.gz`. Repository hosts put everything in one top
 /// folder, which is not part of the path. Only what `git archive` writes is read.
-fn files(archive: &[u8], path: &str) -> Result<BTreeMap<String, Vec<u8>>, String> {
+fn files(archive: &[u8], path: &str, limits: &Limits) -> Result<BTreeMap<String, Vec<u8>>, String> {
     let mut tar = Vec::new();
     GzDecoder::new(archive)
         .take(MAX_UNPACKED)
@@ -185,8 +260,8 @@ fn files(archive: &[u8], path: &str) -> Result<BTreeMap<String, Vec<u8>>, String
                 let inside = name.split_once('/').map_or(name.as_str(), |(_, rest)| rest);
                 let wanted = path.is_empty() || inside.strip_prefix(path).is_some_and(|rest| rest.starts_with('/'));
                 if wanted && inside.ends_with(".json") {
-                    if found.len() == MAX_FILES || size > MAX_FILE {
-                        return Err("Too many files, or one larger than 2 MB".into());
+                    if (limits.files > 0 && found.len() == limits.files) || size > limits.file_size {
+                        return Err("Too many files, or one that is too large".into());
                     }
                     found.insert(inside.to_owned(), body.to_vec());
                 }
@@ -198,22 +273,30 @@ fn files(archive: &[u8], path: &str) -> Result<BTreeMap<String, Vec<u8>>, String
 }
 
 /// Saves what differs and says in a sentence what happened.
-async fn apply(pool: &PgPool, sync: &Repository) -> Result<String, String> {
-    let found = files(&download(sync).await?, &sync.path)?;
+async fn apply(pool: &PgPool, sync: &Repository, limits: &Limits) -> Result<String, String> {
+    if !allowed(limits, &sync.url) {
+        return Err("This server does not allow that address".into());
+    }
+    let found = files(&download(sync).await?, &sync.path, limits)?;
     let me = provision::system(pool, sync.org_id)
         .await
         .map_err(|_| "No account to save with")?;
     let (mut saved, mut same, mut problems) = (0, 0, Vec::new());
+    // The uids of the files. Unknown while any file cannot be told apart, and then nothing is removed.
+    let (mut uids, mut complete) = (Vec::new(), true);
     for (name, bytes) in found {
         let Ok(mut board) = serde_json::from_slice::<Value>(&bytes) else {
             problems.push(format!("{name} is not JSON"));
+            complete = false;
             continue;
         };
         // Without a uid every read would make another dashboard.
         let Some(uid) = board["uid"].as_str().filter(|uid| !uid.is_empty()).map(str::to_owned) else {
             problems.push(format!("{name} has no uid"));
+            complete = false;
             continue;
         };
+        uids.push(uid.clone());
         if let Some(map) = board.as_object_mut() {
             map.remove("id");
             map.remove("version");
@@ -231,21 +314,76 @@ async fn apply(pool: &PgPool, sync: &Repository) -> Result<String, String> {
             continue;
         }
         let folder = Some(sync.folder.as_str()).filter(|folder| !folder.is_empty());
-        match dashboards::provision(me.clone(), pool.clone(), board, folder, None).await {
-            Ok(()) => saved += 1,
-            Err(error) => problems.push(format!("{name}: {error}")),
+        let save = dashboards::provision(me.clone(), pool.clone(), board, folder, None);
+        match tokio::time::timeout(limits.timeout, save).await {
+            Ok(Ok(())) => saved += 1,
+            Ok(Err(error)) => {
+                problems.push(format!("{name}: {error}"));
+                continue;
+            }
+            Err(_) => {
+                problems.push(format!("{name} took too long"));
+                continue;
+            }
+        }
+        // Only a dashboard that was not there before is this repository's to remove.
+        if unchanged.is_none() {
+            sqlx::query("INSERT INTO git_sync_dashboard (sync_id, uid) VALUES ($1, $2) ON CONFLICT DO NOTHING")
+                .bind(sync.id)
+                .bind(&uid)
+                .execute(pool)
+                .await
+                .map_err(|_| "The database did not answer")?;
         }
     }
-    let mut result = format!("Saved {saved}, unchanged {same}");
+    let removed = if complete {
+        prune(pool, &me, sync.id, &uids).await?
+    } else {
+        0
+    };
+    let mut result = format!("Saved {saved}, unchanged {same}, removed {removed}");
     for problem in problems.iter().take(5) {
         result = format!("{result}. {problem}");
     }
     Ok(result)
 }
 
+/// Deletes the dashboards this repository made and no longer has. They can be restored for 30 days.
+async fn prune(pool: &PgPool, me: &Session, id: i64, keep: &[String]) -> Result<usize, String> {
+    let database = |_| "The database did not answer".to_owned();
+    let gone: Vec<(String, bool)> = sqlx::query_as(
+        "SELECT m.uid, d.id IS NOT NULL FROM git_sync_dashboard m
+         JOIN git_sync s ON s.id = m.sync_id
+         LEFT JOIN dashboard d ON d.org_id = s.org_id AND d.uid = m.uid
+         WHERE m.sync_id = $1 AND NOT m.uid = ANY($2)",
+    )
+    .bind(id)
+    .bind(keep)
+    .fetch_all(pool)
+    .await
+    .map_err(database)?;
+    let mut removed = 0;
+    for (uid, there) in gone {
+        if there {
+            let delete = dashboards::delete(me.clone(), State(pool.clone()), Path(uid.clone()));
+            let _ = delete
+                .await
+                .map_err(|error| format!("{uid} was not removed: {error}"))?;
+            removed += 1;
+        }
+        sqlx::query("DELETE FROM git_sync_dashboard WHERE sync_id = $1 AND uid = $2")
+            .bind(id)
+            .bind(uid)
+            .execute(pool)
+            .await
+            .map_err(database)?;
+    }
+    Ok(removed)
+}
+
 /// One read, its outcome kept with the repository.
-async fn sync(pool: &PgPool, found: &Repository) -> Result<(), sqlx::Error> {
-    let result = apply(pool, found).await.unwrap_or_else(|problem| problem);
+async fn sync(pool: &PgPool, found: &Repository, limits: &Limits) -> Result<(), sqlx::Error> {
+    let result = apply(pool, found, limits).await.unwrap_or_else(|problem| problem);
     sqlx::query(
         "UPDATE git_sync SET last_run = now(), last_result = $2,
              next_run = now() + make_interval(mins => interval_minutes)
@@ -259,9 +397,13 @@ async fn sync(pool: &PgPool, found: &Repository) -> Result<(), sqlx::Error> {
 }
 
 async fn due(pool: &PgPool) -> Result<(), sqlx::Error> {
+    let limits = limits(pool).await?;
+    if !limits.enabled {
+        return Ok(());
+    }
     let sql = format!("SELECT {COLUMNS} FROM git_sync WHERE next_run <= now() ORDER BY next_run LIMIT 20");
     for found in sqlx::query_as::<_, Repository>(&sql).fetch_all(pool).await? {
-        sync(pool, &found).await?;
+        sync(pool, &found, &limits).await?;
     }
     Ok(())
 }

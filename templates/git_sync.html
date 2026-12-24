@@ -2,7 +2,7 @@
 {% block title %}Repositories | Zenith{% endblock %}
 {% block content %}
 <h1>Repositories</h1>
-<p class="muted">Dashboard files of a Git repository, read on a schedule. The repository wins: a change made here is overwritten when the file differs.</p>
+<p class="muted">Dashboard files of a Git repository, read on a schedule. The repository wins: a change made here is overwritten when the file differs. A dashboard it created is deleted when its file is gone, and can be restored for 30 days.</p>
 {% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
 {% if repositories.is_empty() %}
 <div class="nodata"><p>No repository is read yet. Add one below.</p></div>

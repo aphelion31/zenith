@@ -12,3 +12,10 @@ CREATE TABLE git_sync (
     last_run TIMESTAMPTZ,
     last_result TEXT NOT NULL DEFAULT ''
 );
+
+-- The dashboards a repository made, so that only those are removed with their file.
+CREATE TABLE git_sync_dashboard (
+    sync_id BIGINT NOT NULL REFERENCES git_sync (id) ON DELETE CASCADE,
+    uid TEXT NOT NULL,
+    PRIMARY KEY (sync_id, uid)
+);
