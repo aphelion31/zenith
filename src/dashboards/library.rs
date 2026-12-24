@@ -142,7 +142,11 @@ pub(crate) async fn list(
     ))
 }
 
-async fn one(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
+pub(crate) async fn one(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(uid): Path<String>,
+) -> Result<Json<Value>, Error> {
     load(&pool, &me, &uid).await
 }
 
@@ -183,7 +187,7 @@ async fn editable(pool: &PgPool, me: &Session, uid: &str) -> Result<(), Error> {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct NewElement {
+pub(crate) struct NewElement {
     uid: Option<String>,
     name: String,
     kind: i32,
@@ -192,7 +196,11 @@ struct NewElement {
     folder_uid: String,
 }
 
-async fn create(me: Session, State(pool): State<PgPool>, Json(new): Json<NewElement>) -> Result<Json<Value>, Error> {
+pub(crate) async fn create(
+    me: Session,
+    State(pool): State<PgPool>,
+    Json(new): Json<NewElement>,
+) -> Result<Json<Value>, Error> {
     me.require_editor()?;
     if !matches!(new.kind, 1 | 2) || !new.model.is_object() {
         return Err(bad("kind must be 1 or 2 and model an object"));

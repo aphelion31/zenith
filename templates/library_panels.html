@@ -2,6 +2,7 @@
 {% block title %}Library panels | Zenith{% endblock %}
 {% block content %}
 <h1>Library panels</h1>
+<p><a class="link" href="{{ shell.base.url("/dashboards/variables") }}">Shared variables</a></p>
 {% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
 {% if elements.is_empty() %}
 <div class="nodata"><p>No library panels yet. A library panel is one panel shared by several dashboards.</p></div>
