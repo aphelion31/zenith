@@ -219,14 +219,23 @@ async fn download(sync: &Repository) -> Result<Vec<u8>, String> {
     Ok(body)
 }
 
+/// An archive over `most` bytes is refused, because files missing from a cut one would count as removed.
+fn unpack(archive: &[u8], most: u64) -> Result<Vec<u8>, String> {
+    let mut tar = Vec::new();
+    GzDecoder::new(archive)
+        .take(most + 1)
+        .read_to_end(&mut tar)
+        .map_err(|_| "That is not a .tar.gz archive")?;
+    if tar.len() as u64 > most {
+        return Err("The unpacked archive is too large".into());
+    }
+    Ok(tar)
+}
+
 /// The `.json` files below `path` in a `.tar.gz`. Repository hosts put everything in one top
 /// folder, which is not part of the path. Only what `git archive` writes is read.
 fn files(archive: &[u8], path: &str, limits: &Limits) -> Result<BTreeMap<String, Vec<u8>>, String> {
-    let mut tar = Vec::new();
-    GzDecoder::new(archive)
-        .take(MAX_UNPACKED)
-        .read_to_end(&mut tar)
-        .map_err(|_| "That is not a .tar.gz archive")?;
+    let tar = unpack(archive, MAX_UNPACKED)?;
     let text = |bytes: &[u8]| {
         let end = bytes.iter().position(|b| *b == 0).unwrap_or(bytes.len());
         String::from_utf8_lossy(&bytes[..end]).into_owned()
@@ -415,5 +424,19 @@ pub async fn run(pool: PgPool) {
         if let Err(error) = due(&pool).await {
             tracing::warn!(%error, "reading repositories");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::Write;
+
+    #[test]
+    fn an_archive_over_the_limit_is_refused_and_not_cut() {
+        let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+        gz.write_all(&[0; 1024]).unwrap();
+        let archive = gz.finish().unwrap();
+        assert_eq!(super::unpack(&archive, 1024).unwrap().len(), 1024);
+        assert!(super::unpack(&archive, 512).is_err());
     }
 }
