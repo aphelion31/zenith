@@ -80,6 +80,10 @@ fn positive(value: &str) -> bool {
     value.parse::<u32>().is_ok_and(|n| n > 0)
 }
 
+fn span(value: &str) -> bool {
+    crate::alerting::duration(value).is_some_and(|seconds| seconds > 0)
+}
+
 fn limit(value: &str) -> bool {
     value.parse::<i64>().is_ok_and(|n| n >= -1)
 }
@@ -123,6 +127,9 @@ const SETTINGS: &[(&str, Check)] = &[
     ("log.level", |v| v.parse::<tracing::Level>().is_ok()),
     ("paths.provisioning", |v| std::path::Path::new(v).is_absolute()),
     ("quota.alerting_rule_evaluation_results", limit),
+    ("recording_rules.enabled", flag),
+    ("recording_rules.max_write_batch_size", positive),
+    ("recording_rules.timeout", span),
     ("quota.alerting_rule_group_rules", limit),
     ("quota.org_api_key", limit),
     ("quota.org_user", limit),
@@ -135,6 +142,18 @@ const SETTINGS: &[(&str, Check)] = &[
         positive(v) && v.len() < 6
     }),
     ("unified_alerting.allowed_integrations", |v| !v.is_empty()),
+    ("unified_alerting.alertmanager_max_silence_size_bytes", positive),
+    ("unified_alerting.alertmanager_max_silences_count", positive),
+    ("unified_alerting.evaluation_timeout", span),
+    ("unified_alerting.initial_retry_delay", span),
+    ("unified_alerting.limit_email_to_org_members", flag),
+    ("unified_alerting.max_attempts", positive),
+    ("unified_alerting.max_retry_delay", span),
+    ("unified_alerting.min_interval", |v| {
+        crate::alerting::duration(v).is_some_and(|seconds| seconds >= 10 && seconds % 10 == 0)
+    }),
+    ("unified_alerting.state_history.annotations.max_age", span),
+    ("unified_alerting.state_history.enabled", flag),
     ("unified_alerting.disabled_orgs", |v| {
         v.split(',').all(|id| id.trim().parse::<i64>().is_ok())
     }),

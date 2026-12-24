@@ -1062,11 +1062,11 @@ config	rbac.permission_validation_enabled	todo
 config	rbac.plugins_cleanup	n/a	Zenith loads no plugins
 config	rbac.reset_basic_roles	todo
 config	recording_rules.default_datasource_uid	done
-config	recording_rules.enabled	todo
+config	recording_rules.enabled	done
 config	recording_rules.max_tracked_series	todo
-config	recording_rules.max_write_batch_size	todo
+config	recording_rules.max_write_batch_size	done
 config	recording_rules.max_write_concurrency	todo
-config	recording_rules.timeout	todo
+config	recording_rules.timeout	done
 config	remote.alertmanager.password	todo
 config	remote.alertmanager.tenant	todo
 config	remote.alertmanager.timeout	todo
@@ -1218,62 +1218,62 @@ config	tracing.opentelemetry.otlp.propagation	todo
 config	tracing.opentelemetry.sampler_param	todo
 config	tracing.opentelemetry.sampler_type	todo
 config	tracing.opentelemetry.sampling_server_url	todo
-config	unified_alerting.admin_config_poll_interval	todo
-config	unified_alerting.alertmanager_config_poll_interval	todo
-config	unified_alerting.alertmanager_max_silence_size_bytes	todo
-config	unified_alerting.alertmanager_max_silences_count	todo
+config	unified_alerting.admin_config_poll_interval	n/a	Configuration is read from the database each time it is used, nothing is polled
+config	unified_alerting.alertmanager_config_poll_interval	n/a	Configuration is read from the database each time it is used, nothing is polled
+config	unified_alerting.alertmanager_max_silence_size_bytes	done
+config	unified_alerting.alertmanager_max_silences_count	done
 config	unified_alerting.alertmanager_max_template_output_bytes	todo
 config	unified_alerting.allowed_integrations	done
 config	unified_alerting.deleted_rule_retention	todo
 config	unified_alerting.disable_jitter	todo
 config	unified_alerting.disabled_orgs	done
 config	unified_alerting.enabled	todo
-config	unified_alerting.evaluation_timeout	todo
+config	unified_alerting.evaluation_timeout	done
 config	unified_alerting.execute_alerts	done
-config	unified_alerting.ha_advertise_address	n/a	Zenith runs as one process, there is no cluster to coordinate
-config	unified_alerting.ha_gossip_interval	n/a	Zenith runs as one process, there is no cluster to coordinate
-config	unified_alerting.ha_label	n/a	Zenith runs as one process, there is no cluster to coordinate
-config	unified_alerting.ha_listen_address	n/a	Zenith runs as one process, there is no cluster to coordinate
-config	unified_alerting.ha_peer_timeout	n/a	Zenith runs as one process, there is no cluster to coordinate
-config	unified_alerting.ha_peers	n/a	Zenith runs as one process, there is no cluster to coordinate
-config	unified_alerting.ha_push_pull_interval	n/a	Zenith runs as one process, there is no cluster to coordinate
-config	unified_alerting.ha_reconnect_timeout	n/a	Zenith runs as one process, there is no cluster to coordinate
-config	unified_alerting.ha_redis_address	n/a	Zenith runs as one process, there is no cluster to coordinate
-config	unified_alerting.ha_redis_cluster_mode_enabled	n/a	Zenith runs as one process, there is no cluster to coordinate
-config	unified_alerting.ha_redis_db	n/a	Zenith runs as one process, there is no cluster to coordinate
-config	unified_alerting.ha_redis_max_conns	n/a	Zenith runs as one process, there is no cluster to coordinate
-config	unified_alerting.ha_redis_password	n/a	Zenith runs as one process, there is no cluster to coordinate
-config	unified_alerting.ha_redis_peer_name	n/a	Zenith runs as one process, there is no cluster to coordinate
-config	unified_alerting.ha_redis_prefix	n/a	Zenith runs as one process, there is no cluster to coordinate
-config	unified_alerting.ha_redis_sentinel_master_name	n/a	Zenith runs as one process, there is no cluster to coordinate
-config	unified_alerting.ha_redis_sentinel_mode_enabled	n/a	Zenith runs as one process, there is no cluster to coordinate
-config	unified_alerting.ha_redis_sentinel_password	n/a	Zenith runs as one process, there is no cluster to coordinate
-config	unified_alerting.ha_redis_sentinel_username	n/a	Zenith runs as one process, there is no cluster to coordinate
-config	unified_alerting.ha_redis_tls_ca_path	n/a	Zenith runs as one process, there is no cluster to coordinate
-config	unified_alerting.ha_redis_tls_cert_path	n/a	Zenith runs as one process, there is no cluster to coordinate
-config	unified_alerting.ha_redis_tls_cipher_suites	n/a	Zenith runs as one process, there is no cluster to coordinate
-config	unified_alerting.ha_redis_tls_enabled	n/a	Zenith runs as one process, there is no cluster to coordinate
-config	unified_alerting.ha_redis_tls_insecure_skip_verify	n/a	Zenith runs as one process, there is no cluster to coordinate
-config	unified_alerting.ha_redis_tls_key_path	n/a	Zenith runs as one process, there is no cluster to coordinate
-config	unified_alerting.ha_redis_tls_min_version	n/a	Zenith runs as one process, there is no cluster to coordinate
-config	unified_alerting.ha_redis_tls_server_name	n/a	Zenith runs as one process, there is no cluster to coordinate
-config	unified_alerting.ha_redis_username	n/a	Zenith runs as one process, there is no cluster to coordinate
-config	unified_alerting.ha_single_evaluation_alert_broadcast_queue_size	n/a	Zenith runs as one process, there is no cluster to coordinate
-config	unified_alerting.ha_single_node_evaluation	n/a	Zenith runs as one process, there is no cluster to coordinate
-config	unified_alerting.initial_retry_delay	todo
+config	unified_alerting.ha_advertise_address	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_gossip_interval	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_label	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_listen_address	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_peer_timeout	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_peers	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_push_pull_interval	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_reconnect_timeout	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_redis_address	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_redis_cluster_mode_enabled	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_redis_db	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_redis_max_conns	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_redis_password	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_redis_peer_name	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_redis_prefix	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_redis_sentinel_master_name	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_redis_sentinel_mode_enabled	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_redis_sentinel_password	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_redis_sentinel_username	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_redis_tls_ca_path	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_redis_tls_cert_path	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_redis_tls_cipher_suites	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_redis_tls_enabled	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_redis_tls_insecure_skip_verify	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_redis_tls_key_path	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_redis_tls_min_version	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_redis_tls_server_name	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_redis_username	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_single_evaluation_alert_broadcast_queue_size	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_single_node_evaluation	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.initial_retry_delay	done
 config	unified_alerting.initialization_timeout	todo
-config	unified_alerting.limit_email_to_org_members	todo
-config	unified_alerting.max_attempts	todo
-config	unified_alerting.max_retry_delay	todo
-config	unified_alerting.max_state_save_concurrency	todo
-config	unified_alerting.min_interval	todo
+config	unified_alerting.limit_email_to_org_members	done
+config	unified_alerting.max_attempts	done
+config	unified_alerting.max_retry_delay	done
+config	unified_alerting.max_state_save_concurrency	n/a	State is written at the end of every evaluation, there is no periodic save
+config	unified_alerting.min_interval	done
 config	unified_alerting.notification_history.enabled	todo
 config	unified_alerting.notification_history.loki_basic_auth_password	todo
 config	unified_alerting.notification_history.loki_basic_auth_username	todo
 config	unified_alerting.notification_history.loki_inject_user	todo
 config	unified_alerting.notification_history.loki_remote_url	todo
 config	unified_alerting.notification_history.loki_tenant_id	todo
-config	unified_alerting.notification_log_retention	todo
+config	unified_alerting.notification_log_retention	n/a	The last message of a group is stored with the group, there is no log that grows
 config	unified_alerting.prometheus_conversion.default_datasource_uid	done
 config	unified_alerting.prometheus_conversion.max_request_body_bytes	done
 config	unified_alerting.prometheus_conversion.rule_query_offset	done
@@ -1286,26 +1286,26 @@ config	unified_alerting.screenshots.capture_timeout	todo
 config	unified_alerting.screenshots.include_alert_history	todo
 config	unified_alerting.screenshots.max_concurrent_screenshots	todo
 config	unified_alerting.screenshots.upload_external_image_storage	todo
-config	unified_alerting.state_history.annotations.max_age	todo
+config	unified_alerting.state_history.annotations.max_age	done
 config	unified_alerting.state_history.annotations.max_annotations_to_keep	todo
-config	unified_alerting.state_history.backend	todo
-config	unified_alerting.state_history.enabled	todo
-config	unified_alerting.state_history.loki_basic_auth_password	todo
-config	unified_alerting.state_history.loki_basic_auth_username	todo
-config	unified_alerting.state_history.loki_max_query_length	todo
-config	unified_alerting.state_history.loki_max_query_size	todo
-config	unified_alerting.state_history.loki_remote_read_url	todo
-config	unified_alerting.state_history.loki_remote_url	todo
-config	unified_alerting.state_history.loki_remote_write_url	todo
-config	unified_alerting.state_history.loki_tenant_id	todo
-config	unified_alerting.state_history.primary	todo
+config	unified_alerting.state_history.backend	n/a	History is kept in PostgreSQL only
+config	unified_alerting.state_history.enabled	done
+config	unified_alerting.state_history.loki_basic_auth_password	n/a	History is kept in PostgreSQL only
+config	unified_alerting.state_history.loki_basic_auth_username	n/a	History is kept in PostgreSQL only
+config	unified_alerting.state_history.loki_max_query_length	n/a	History is kept in PostgreSQL only
+config	unified_alerting.state_history.loki_max_query_size	n/a	History is kept in PostgreSQL only
+config	unified_alerting.state_history.loki_remote_read_url	n/a	History is kept in PostgreSQL only
+config	unified_alerting.state_history.loki_remote_url	n/a	History is kept in PostgreSQL only
+config	unified_alerting.state_history.loki_remote_write_url	n/a	History is kept in PostgreSQL only
+config	unified_alerting.state_history.loki_tenant_id	n/a	History is kept in PostgreSQL only
+config	unified_alerting.state_history.primary	n/a	History is kept in PostgreSQL only
 config	unified_alerting.state_history.prometheus_metric_name	todo
 config	unified_alerting.state_history.prometheus_target_datasource_uid	todo
 config	unified_alerting.state_history.prometheus_write_timeout	todo
-config	unified_alerting.state_history.secondaries	todo
-config	unified_alerting.state_periodic_save_batch_size	todo
-config	unified_alerting.state_periodic_save_interval	todo
-config	unified_alerting.state_periodic_save_jitter_enabled	todo
+config	unified_alerting.state_history.secondaries	n/a	History is kept in PostgreSQL only
+config	unified_alerting.state_periodic_save_batch_size	n/a	State is written at the end of every evaluation, there is no periodic save
+config	unified_alerting.state_periodic_save_interval	n/a	State is written at the end of every evaluation, there is no periodic save
+config	unified_alerting.state_periodic_save_jitter_enabled	n/a	State is written at the end of every evaluation, there is no periodic save
 config	unified_alerting.validate_template_external_url	todo
 config	unified_storage.blob_garbage_collection_dry_run	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
 config	unified_storage.blob_garbage_collection_enabled	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database

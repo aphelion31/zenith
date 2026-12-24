@@ -1231,6 +1231,22 @@ async fn send(outgoing: Outgoing) -> Result<(), String> {
     }
 }
 
+/// With `unified_alerting.limit_email_to_org_members`, alert mail never leaves the org's members.
+async fn members_only(pool: &PgPool, org_id: i64, mail: &mut Mail) -> Result<(), sqlx::Error> {
+    let members: Option<Vec<String>> = sqlx::query_scalar(
+        "SELECT array(SELECT lower(a.email) FROM org_member m JOIN account a ON a.id = m.account_id
+             WHERE m.org_id = $1)
+         FROM server_setting WHERE key = 'unified_alerting.limit_email_to_org_members' AND value = 'true'",
+    )
+    .bind(org_id)
+    .fetch_optional(pool)
+    .await?;
+    if let Some(members) = members {
+        mail.to.retain(|to| members.contains(&to.to_lowercase()));
+    }
+    Ok(())
+}
+
 /// Sends one note through one integration. One that is gone, or that asked not to hear about
 /// resolved alerts, has nothing to do.
 pub async fn deliver(pool: &PgPool, org_id: i64, uid: &str, note: &Notification) -> Result<(), String> {
@@ -1256,7 +1272,14 @@ pub async fn deliver(pool: &PgPool, org_id: i64, uid: &str, note: &Notification)
         .all_settings(&Key::from_env(), org_id)
         .map_err(|_| failed("Its credentials cannot be read".into()))?;
     let message = message(&settings, &library, note);
-    let outgoing = build(&row.kind, &settings, &message, Utc::now()).map_err(|problem| failed(problem.to_owned()))?;
+    let mut outgoing =
+        build(&row.kind, &settings, &message, Utc::now()).map_err(|problem| failed(problem.to_owned()))?;
+    if let Outgoing::Mail(mail) = &mut outgoing {
+        members_only(pool, org_id, mail).await.map_err(database)?;
+        if mail.to.is_empty() {
+            return Err(failed("None of the addresses belongs to a member of the org".into()));
+        }
+    }
     send(outgoing).await.map_err(failed)
 }
 
