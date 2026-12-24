@@ -13,6 +13,10 @@ use crate::{
 
 /// Land in plate carrée: x is longitude, y is latitude upside down.
 const LAND: &str = include_str!("../../../static/world-land.path");
+/// Middle of each country: two letter code, three letter code, latitude, longitude, name.
+/// From Natural Earth 1:110m, which is in the public domain.
+const COUNTRIES: &str = include_str!("../../../static/countries.tsv");
+const MAX_LAYERS: usize = 8;
 const MAX_PLACES: usize = 500;
 const MAX_ZOOM: f64 = 20.0;
 
@@ -26,6 +30,9 @@ struct Place {
     radius: f64,
     level: &'static str,
     words: String,
+    /// Which layer it belongs to, and that layer's name.
+    style: usize,
+    layer: String,
 }
 
 #[derive(Template)]
@@ -36,6 +43,8 @@ struct View<'a> {
     land: &'a str,
     view: String,
     places: Vec<Place>,
+    /// (style, name) of each layer, when there is more than one.
+    layers: Vec<(usize, String)>,
     cut: bool,
 }
 
@@ -59,6 +68,17 @@ fn geohash(hash: &str) -> Option<(f64, f64)> {
     (!hash.is_empty()).then(|| ((lat.0 + lat.1) / 2.0, (lon.0 + lon.1) / 2.0))
 }
 
+/// A country by its two or three letter code or its name, as (latitude, longitude).
+fn country(wanted: &str) -> Option<(f64, f64)> {
+    let wanted = wanted.trim();
+    COUNTRIES.lines().find_map(|line| {
+        let mut part = line.split('\t');
+        let [a2, a3, lat, lon, name] = std::array::from_fn(|_| part.next().unwrap_or_default());
+        let found = [a2, a3, name].iter().any(|c| c.eq_ignore_ascii_case(wanted));
+        found.then(|| lat.parse().ok().zip(lon.parse().ok())).flatten()
+    })
+}
+
 /// The configured column, else the first one with a usual name.
 fn column<'a>(frame: &'a Frame, chosen: &Value, usual: &[&str]) -> Option<&'a str> {
     let chosen = chosen.as_str().filter(|c| !c.is_empty());
@@ -68,18 +88,20 @@ fn column<'a>(frame: &'a Frame, chosen: &Value, usual: &[&str]) -> Option<&'a st
     })
 }
 
-fn places(panel: &Panel, options: &Options) -> Vec<Place> {
-    let layer = &panel.json["options"]["layers"][0];
+fn places(panel: &Panel, options: &Options, layer: &Value, style: usize, out: &mut Vec<Place>) {
     let at = |part: &str| &layer["location"][part];
-    let mut out = Vec::new();
-    for (_, frame) in panel.frames {
+    let label = layer["name"].as_str().unwrap_or_default();
+    // A layer may show only the answer of one query.
+    let query = layer["filterData"]["options"].as_str();
+    for (_, frame) in panel.frames.iter().filter(|f| query.is_none_or(|q| q == f.0)) {
         let lat = column(frame, at("latitude"), &["latitude", "lat"]);
         let lon = column(frame, at("longitude"), &["longitude", "lon", "lng"]);
         let hash = column(frame, at("geohash"), &["geohash"]);
-        if (lat.is_none() || lon.is_none()) && hash.is_none() {
+        let code = column(frame, at("lookup"), &["country", "country_code"]);
+        if (lat.is_none() || lon.is_none()) && hash.is_none() && code.is_none() {
             continue;
         }
-        let is_place = |n: &str| [lat, lon, hash].contains(&Some(n));
+        let is_place = |n: &str| [lat, lon, hash, code].contains(&Some(n));
         let value = column(frame, &layer["config"]["style"]["size"]["field"], &["value"]).or_else(|| {
             let numbers = |f: &&crate::frame::Field| matches!(f.values, Values::Number(_)) && !is_place(&f.name);
             frame.fields.iter().find(numbers).map(|f| f.name.as_str())
@@ -88,12 +110,13 @@ fn places(panel: &Panel, options: &Options) -> Vec<Place> {
             .fields
             .iter()
             .find(|f| matches!(f.values, Values::Text(_)) && !is_place(&f.name))
-            .map(|f| f.name.as_str());
+            .map(|f| f.name.as_str())
+            .or(code);
         for i in 0..columns::length(frame) {
             let spot = match (lat, lon, hash) {
                 (Some(lat), Some(lon), _) => columns::number(frame, lat, i).zip(columns::number(frame, lon, i)),
                 (_, _, Some(hash)) => geohash(&columns::text(frame, hash, i)),
-                _ => None,
+                _ => code.and_then(|code| country(&columns::text(frame, code, i))),
             };
             let Some((lat, lon)) = spot.filter(|(a, b)| a.abs() <= 90.0 && b.abs() <= 180.0) else {
                 continue;
@@ -110,17 +133,37 @@ fn places(panel: &Panel, options: &Options) -> Vec<Place> {
                 radius: 0.0,
                 level: level.class(),
                 words,
+                style,
+                layer: label.to_owned(),
             });
             if out.len() > MAX_PLACES {
-                return out;
+                return;
             }
         }
     }
-    out
 }
 
 pub fn draw(panel: &Panel) -> askama::Result<String> {
-    let mut places = places(panel, &Options::read(panel.json));
+    let options = Options::read(panel.json);
+    let mut found = Vec::new();
+    let mut layers = Vec::new();
+    let chosen = panel.json["options"]["layers"].as_array();
+    let chosen = chosen
+        .filter(|l| !l.is_empty())
+        .map_or(&[Value::Null][..], Vec::as_slice);
+    for (i, layer) in chosen.iter().take(MAX_LAYERS).enumerate() {
+        places(panel, &options, layer, i % 4, &mut found);
+        layers.push((
+            i % 4,
+            layer["name"]
+                .as_str()
+                .map_or_else(|| format!("Layer {}", i + 1), str::to_owned),
+        ));
+    }
+    if layers.len() < 2 {
+        layers.clear();
+    }
+    let mut places = found;
     let cut = places.len() > MAX_PLACES;
     places.truncate(MAX_PLACES);
     let view = &panel.json["options"]["view"];
@@ -142,6 +185,7 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         land: LAND,
         view: format!("{} {} {width} {}", lon - width / 2.0, -lat - width / 4.0, width / 2.0),
         places,
+        layers,
         cut,
     }
     .render()
@@ -188,5 +232,27 @@ mod tests {
             "{html}"
         );
         assert!(html.contains("&#60;Jakarta&#62;") && !html.contains("style="));
+        assert_eq!(country("idn"), country("Indonesia"));
+        assert!(country("ID").is_some() && country("zz").is_none());
+        let frames = [(
+            "A".to_owned(),
+            Frame::new("", vec![text("country", &["ID", "zz"]), column("n", &[1.0, 2.0])]),
+        )];
+        let json = json!({ "options": { "layers": [{ "name": "Sales" }, { "name": "Other", "filterData": { "options": "B" } }] } });
+        let html = draw(&Panel {
+            id: "p",
+            title: "Map",
+            unit: "",
+            json: &json,
+            series: &[],
+            frames: &frames,
+            range: (0, 1),
+        })
+        .unwrap();
+        assert_eq!(html.matches("<circle").count(), 1);
+        assert!(
+            html.contains("s0\"") && html.contains("Sales") && html.contains("<td>ID</td>"),
+            "{html}"
+        );
     }
 }
