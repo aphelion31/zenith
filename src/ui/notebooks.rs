@@ -13,12 +13,12 @@ use axum::{
     routing::get,
 };
 use serde::{Deserialize, Serialize};
-use serde_json::json;
+use serde_json::{Value, json};
 use sqlx::{PgPool, types::Json};
 
 use super::{
     Base, Shell,
-    dashboards::{PanelView, draw, when},
+    dashboards::{PanelView, draw, when, zone},
     explore::{Asked, Source, VIEWS, sources},
     markdown, open, page, problem,
 };
@@ -176,7 +176,11 @@ async fn shown(
         ("from".to_owned(), "now-1h".to_owned()),
         ("to".to_owned(), "now".to_owned()),
     ]);
-    let range = when(&last_hour, &json!({}), now).range;
+    let fixed = match zone(&pool, &me, &Value::Null).await {
+        Ok(fixed) => fixed,
+        Err(error) => return problem(base, error.status()),
+    };
+    let range = when(&last_hour, &json!({}), now, fixed).range;
     let mut cells = Vec::new();
     for (i, cell) in book.cells.0.into_iter().enumerate() {
         let mut result = None;
