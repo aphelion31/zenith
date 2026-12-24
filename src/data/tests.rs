@@ -1375,3 +1375,61 @@ async fn azure_resource_graph_traces_and_clouds(pool: PgPool) {
     let workload = create(&pool, source("Wl", json!({ "azureAuthType": "workloadidentity" }))).await;
     assert!(ask(workload).await.contains("not allowed"));
 }
+
+#[sqlx::test]
+async fn google_cloud_objectives_and_query_language(pool: PgPool) {
+    let made = std::process::Command::new("openssl")
+        .args(["genpkey", "-algorithm", "RSA", "-pkeyopt", "rsa_keygen_bits:2048"])
+        .output()
+        .expect("openssl is needed for this test");
+    let (url, seen) = stub(json!({
+        "access_token": "tok",
+        "timeSeriesDescriptor": { "labelDescriptors": [{ "key": "zone" }], "pointDescriptors": [{ "key": "cpu" }] },
+        "timeSeriesData": [{ "labelValues": [{ "stringValue": "a" }], "pointData": [
+            { "values": [{ "doubleValue": 2 }], "timeInterval": { "endTime": "2023-11-14T22:13:20Z" } }
+        ] }]
+    }))
+    .await;
+    let uid = create(
+        &pool,
+        json!({ "name": "GCM", "type": "stackdriver", "url": url,
+                "jsonData": { "clientEmail": "a@p.iam.gserviceaccount.com", "defaultProject": "p1" },
+                "secureJsonData": { "privateKey": String::from_utf8(made.stdout).unwrap() } }),
+    )
+    .await;
+    let (status, out) = query(
+        &pool,
+        json!([
+            { "refId": "A", "datasource": { "uid": uid }, "queryType": "slo", "sloQuery": {
+                "serviceId": "s", "sloId": "o", "selectorName": "select_slo_burn_rate", "lookbackPeriod": "3600s" } },
+            { "refId": "B", "datasource": { "uid": uid }, "queryType": "timeSeriesQuery",
+              "timeSeriesQuery": { "query": "fetch gce_instance" } },
+        ]),
+    )
+    .await;
+    assert_eq!(status, 200, "{out}");
+    assert_eq!(values(&out, "B"), json!([[1700000000000i64], [2.0]]));
+    let seen = seen.lock().unwrap().join("\n");
+    assert!(
+        seen.contains("filter=select_slo_burn_rate%28%22projects%2Fp1%2Fservices%2Fs"),
+        "{seen}"
+    );
+    assert!(
+        seen.contains("fetch gce_instance | within d'2023/11/14 22:13:20', d'2023/11/14 22:14:20'"),
+        "{seen}"
+    );
+
+    let machine = create(
+        &pool,
+        json!({ "name": "Gce", "type": "stackdriver",
+                "jsonData": { "authenticationType": "gce", "defaultProject": "p1" } }),
+    )
+    .await;
+    let ask = json!([{ "refId": "A", "datasource": { "uid": machine }, "queryType": "timeSeriesQuery",
+                       "timeSeriesQuery": { "query": "q" } }]);
+    let (_, out) = query(&pool, ask).await;
+    assert!(
+        out["results"]["A"]["error"].as_str().unwrap().contains("not allowed"),
+        "{out}"
+    );
+}

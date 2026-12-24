@@ -126,6 +126,7 @@ pub(crate) struct Limits {
     pub aws_assume_role: bool,
     pub aws_external_id: String,
     pub aws_session_seconds: usize,
+    pub google_machine_identity: bool,
     pub azure_cloud: String,
     pub azure_clouds: String,
     pub azure_managed_identity: bool,
@@ -152,6 +153,7 @@ impl Default for Limits {
             aws_assume_role: true,
             aws_external_id: String::new(),
             aws_session_seconds: 900,
+            google_machine_identity: false,
             azure_cloud: String::new(),
             azure_clouds: String::new(),
             azure_managed_identity: false,
@@ -190,6 +192,7 @@ impl Limits {
             azure_workload_token_file: text("azure.workload_identity_token_file")
                 .unwrap_or_default()
                 .to_owned(),
+            google_machine_identity: text("google.machine_identity_enabled") == Some("true"),
             aws_providers: text("aws.allowed_auth_providers").map_or(base.aws_providers, str::to_owned),
             aws_assume_role: text("aws.assume_role_enabled") != Some("false"),
             aws_external_id: text("aws.external_id").unwrap_or_default().to_owned(),
