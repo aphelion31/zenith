@@ -23,7 +23,7 @@ pub struct Here<'a> {
 
 /// A path of this server, or a web or mail address. Anything that could run script, or that a
 /// browser would read as another host than it seems, is refused.
-fn safe(url: &str, base: &(dyn Fn(&str) -> String + Sync)) -> Option<String> {
+pub fn safe(url: &str, base: &(dyn Fn(&str) -> String + Sync)) -> Option<String> {
     let url = url.trim();
     if url.chars().any(|c| c.is_control() || c == '\\') {
         return None;

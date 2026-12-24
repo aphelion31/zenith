@@ -1,12 +1,32 @@
+{% if !results.is_empty() %}
+<nav class="row results" aria-label="Results">
+  {% for (name, url, current) in results %}<a class="link" href="{{ url }}"{% if *current %} aria-current="page"{% endif %}>{{ name }}</a>{% endfor %}
+</nav>
+{% endif %}
+{% if filtered %}
+<form class="filter" method="get" role="search">
+  {% for (name, value) in hidden %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+  {% for h in heads %}{% if let Some((name, typed)) = h.filter %}<input class="input" type="search" name="{{ name }}" value="{{ typed }}" placeholder="{{ h.name }} contains" aria-label="{{ h.name }} contains">{% endif %}{% endfor %}
+  <button class="btn" data-variant="outline" type="submit">Filter</button>
+</form>
+{% endif %}
 <div class="scroll" role="region" aria-label="Query result" tabindex="0">
-  <table class="table" id="{{ id }}">
-    <thead><tr>{% for name in names %}<th scope="col">{{ name }}</th>{% endfor %}</tr></thead>
+  <table class="table data {{ height }}" id="{{ id }}">
+    <colgroup>{% for h in heads %}<col{% if let Some(width) = h.width %} width="{{ width }}"{% endif %}>{% endfor %}</colgroup>
+    <thead{% if !header %} class="sr-only"{% endif %}><tr>{% for h in heads %}<th scope="col" class="{{ h.align }}"{% if !h.order.is_empty() %} aria-sort="{{ h.order }}"{% endif %}><a href="{{ h.sort }}">{{ h.name }}{% if h.order == "ascending" %} (up){% elif h.order == "descending" %} (down){% endif %}</a></th>{% endfor %}</tr></thead>
     <tbody>
       {% for row in rows %}
-      <tr>{% for cell in row %}{% if let Some(text) = cell.text %}<td class="{{ cell.level }}">{% if let Some(t) = cell.t %}<span data-t="{{ t }}" data-dated>{{ text }}</span>{% else %}{{ text }}{% endif %}</td>{% else %}<td class="missing">No data</td>{% endif %}{% endfor %}</tr>
+      <tr>{% for cell in row %}<td class="{{ heads[loop.index0].align }} {{ heads[loop.index0].kind }}{% if let Some(_) = cell.text %} {{ cell.level }}{% else %} missing{% endif %}">
+        {%- if let Some(text) = cell.text -%}
+        {%- if let Some(t) = cell.t %}<span data-t="{{ t }}" data-dated>{{ text }}</span>{% elif !cell.links.is_empty() %}{% for (url, title, new_tab) in cell.links %}<a class="link" href="{{ url }}" title="{{ title }}"{% if *new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>{% if loop.first %}{{ text }}{% else %}{{ title }}{% endif %}</a> {% endfor %}{% else %}{{ text }}{% endif -%}
+        {%- if let Some(fill) = cell.fill %}<svg class="meter {{ cell.level }}" aria-hidden="true" focusable="false"><rect class="track" width="100%" height="100%" /><rect class="fill" width="{{ fill }}" height="100%" /></svg>{% endif -%}
+        {%- else %}No data{% endif -%}
+      </td>{% endfor %}</tr>
       {% else %}
       <tr><td class="missing">No rows</td></tr>
       {% endfor %}
     </tbody>
+    {% if footer %}<tfoot><tr>{% for h in heads %}<td class="{{ h.align }}">{% for part in h.footer %}<div>{{ part }}</div>{% endfor %}</td>{% endfor %}</tr></tfoot>{% endif %}
   </table>
 </div>
+{% if let Some(total) = cut %}<p class="muted">Showing the first 500 of {{ total }} rows.</p>{% endif %}
