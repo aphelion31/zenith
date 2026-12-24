@@ -721,7 +721,7 @@ async fn rules_of_a_data_source_are_imported_into_a_folder_per_file(pool: PgPool
         (&rule["title"], &rule["ruleGroup"]),
         (&json!("DiskFull"), &json!("disk"))
     );
-    assert_eq!((&rule["for"], &rule["isPaused"]), (&json!("5m"), &json!(true)));
+    assert_eq!((&rule["for"], &rule["isPaused"]), (&json!("300s"), &json!(true)));
     let folders = call(&pool, "GET", "/api/folders", ADMIN, None).await.1;
     assert_eq!(folders[0]["title"], "hosts");
 }
