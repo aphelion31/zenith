@@ -54,7 +54,7 @@
   {% elif kind == "heatmap" %}
   {% if let Some(h) = heat %}
   <div class="scroll" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
-    <table class="heat {{ scheme }}">
+    <table class="heat{% if !scheme.is_empty() %} {{ scheme }}{% endif %}">
       <thead><tr><th scope="col">Series</th>{% for (t, text) in h.times %}<th scope="col"><span class="sr-only" data-t="{{ t }}">{{ text }}</span></th>{% endfor %}</tr></thead>
       <tbody>
         {% for (name, cells) in h.rows %}

@@ -135,7 +135,7 @@ pub fn format(unit: &str, decimals: Option<usize>, v: f64) -> String {
     let with = |suffix: &str| format!("{} {suffix}", digits(v, decimals));
     let prefixed = |base, prefixes: &[&str], first, suffix: &str| {
         let (value, prefix) = scaled(v, base, prefixes, first, decimals);
-        format!("{value} {prefix}{suffix}").trim_end().to_owned()
+        format!("{value} {}{suffix}", prefix.trim_start()).trim_end().to_owned()
     };
     if let Some(date) = date(unit, v, Utc::now()) {
         return date;
