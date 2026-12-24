@@ -861,8 +861,10 @@ async fn publish(stream: impl AsyncRead + AsyncWrite + Unpin, mqtt: &Mqtt) -> Re
     if ack[0] != 0x40 {
         return Err("The broker did not confirm the message".into());
     }
-    stream.write_all(&[0xE0, 0]).await.map_err(io)?;
-    stream.shutdown().await.map_err(io)
+    // The broker has confirmed. Failing to say goodbye must not make the message be sent again.
+    let _ = stream.write_all(&[0xE0, 0]).await;
+    let _ = stream.shutdown().await;
+    Ok(())
 }
 
 async fn mqtt_send(mqtt: Mqtt) -> Result<(), String> {
