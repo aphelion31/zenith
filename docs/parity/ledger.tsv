@@ -1382,7 +1382,7 @@ panel	candlestick	done
 panel	canvas	todo	Text, box and oval elements bound to data, written as JSON; no visual editor, connections, images or icons
 panel	dashlist	done
 panel	debug	todo	Result shapes, panel JSON and a test error; no event or cursor views
-panel	flamegraph	todo	Stacked boxes and a function table; no zoom, search or comparison of two profiles
+panel	flamegraph	todo	Stacked boxes, a function table, search and zoom with script; no comparison of two profiles
 panel	gauge	todo	Scale with threshold bands and labels, reducers, mappings, layout and text size; arc shape, sparkline and field selection not applied yet
 panel	geomap	todo	Markers on a bundled world outline by coordinates or geohash; no other layers, country lookup, pan or zoom in the browser
 panel	heatmap	todo	One row per series over time; bucketing from values and colour schemes not applied yet
@@ -1391,7 +1391,7 @@ panel	live	todo	Shows stream and dashboard channel messages; publishing from the
 panel	logs	todo	Newest first with severity words; search, wrapping and label options not applied yet
 panel	logstable	todo	Columns, order, wrapping, details, download and a row filter with script; no links to a single line
 panel	news	todo	RSS and Atom as text with links; images are not shown, the content security policy blocks them
-panel	nodeGraph	todo	Layered nodes and links with tables; no arcs, colours, zoom or other layouts
+panel	nodeGraph	todo	Layered nodes and links with tables, node colours and arcs; no zoom or other layouts
 panel	piechart	todo	Pie or donut with shares, slice labels, legend modes and values; hover text, field selection and name options not applied yet
 panel	stat	todo	Reducers, thresholds, mappings, trend line, percent change, colour mode, layout, text mode and size; field selection and name options not applied yet
 panel	state-timeline	todo	Merged states with mappings and thresholds; display options not applied yet
@@ -1399,7 +1399,7 @@ panel	status-history	done
 panel	table	todo	Sorting, filtering, column width, alignment, names and hiding, colour and gauge cells, footer reducers, result picking, data links, field overrides; sparkline, image and nested cells, pagination and frozen columns not applied yet
 panel	text	todo	Shown as escaped plain text, markdown and HTML are not rendered
 panel	timeseries	todo	Stacking, fill, line, point and bar styles, linear and log axis, soft limits, legend and hover text; gradients, bar alignment, per-series overrides and colours not applied yet
-panel	traces	todo	One trace as a waterfall with tags and logs; no span filters or critical path
+panel	traces	done
 panel	trend	done
 panel	xychart	done
 resource	AdhocVariable	todo

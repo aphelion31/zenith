@@ -7,6 +7,7 @@ use std::fmt::Write as _;
 use askama::Template as _;
 use serde_json::Value;
 
+use super::plot::tint;
 use super::{
     Panel, pct,
     plot::{Plot, Scale, Shape, Tick, numbers},
@@ -36,22 +37,6 @@ fn column(frame: &Frame, options: &Value, part: &str, usual: &[&str]) -> Option<
         None => usual.iter().any(|u| f.name.eq_ignore_ascii_case(u)),
     })?;
     numbers(field)
-}
-
-/// A class for a chosen colour, by the names dashboards use.
-fn tint(name: &Value) -> &'static str {
-    let name = name.as_str().unwrap_or_default().to_lowercase();
-    [
-        ("green", " tint-ok"),
-        ("red", " tint-bad"),
-        ("orange", " tint-warn"),
-        ("yellow", " tint-warn"),
-        ("blue", " tint-1"),
-        ("purple", " tint-4"),
-    ]
-    .iter()
-    .find(|(word, _)| name.contains(word))
-    .map_or("", |(_, class)| class)
 }
 
 /// The number columns that are no part of a candle, as (name, value per drawn period).

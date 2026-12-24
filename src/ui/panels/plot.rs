@@ -77,6 +77,22 @@ pub struct Shape {
     pub height: String,
 }
 
+/// A class for a chosen colour, by the names dashboards use.
+pub(super) fn tint(name: &Value) -> &'static str {
+    let name = name.as_str().unwrap_or_default().to_lowercase();
+    [
+        ("green", " tint-ok"),
+        ("red", " tint-bad"),
+        ("orange", " tint-warn"),
+        ("yellow", " tint-warn"),
+        ("blue", " tint-1"),
+        ("purple", " tint-4"),
+    ]
+    .iter()
+    .find(|(word, _)| name.contains(word))
+    .map_or("", |(_, class)| class)
+}
+
 #[derive(Template, Default)]
 #[template(path = "panel_plot.html")]
 pub struct Plot {
