@@ -319,37 +319,37 @@ api	PUT /v1/provisioning/templates/{name}	done
 api	PUT /v1/sso-settings/{key}	n/a	No SSO providers to configure: Orbit is the only sign-in
 app	advisor	todo
 app	alerting	todo
-app	annotation	todo
+app	annotation	done
 app	collections	todo
-app	coregen	todo
-app	correlations	todo
+app	coregen	n/a	Upstream build tooling, not a product capability
+app	correlations	done
 app	custom	todo
 app	dashboard	todo
 app	dashvalidator	todo
-app	folder	todo
+app	folder	done
 app	iam	todo
-app	live	todo
+app	live	done
 app	logsdrilldown	todo
-app	playlist	todo
-app	plugins	todo
-app	preferences	todo
+app	playlist	done
+app	plugins	n/a	Zenith loads no plugins
+app	preferences	done
 app	provisioning	todo
-app	quotas	todo
+app	quotas	done
 app	scope	todo
 app	secret	todo
-app	shorturl	todo
+app	shorturl	done
 app	userstorage	todo
-cli	admin	todo
+cli	admin	done
 cli	api-version	todo
 cli	benchmark	todo
 cli	chunk-size	todo
 cli	config	n/a	Zenith is configured by environment variables only
 cli	configOverrides	n/a	Zenith is configured by environment variables only
-cli	consolidate	todo
+cli	consolidate	n/a	Zenith encrypts with one key from the environment, there are no data keys or older secret stores to consolidate or migrate
 cli	cpu-profile-rate	todo
 cli	cpuprofile	todo
 cli	data-migration	n/a	Internal migration of upstream's own database
-cli	db-migrate	todo
+cli	db-migrate	done
 cli	encrypt-datasource-passwords	n/a	Internal migration of upstream's own database
 cli	flush-rbac-seed-assignment	n/a	Internal migration of upstream's own database
 cli	homepath	n/a	Zenith is configured by environment variables only
@@ -361,13 +361,13 @@ cli	memprofile	todo
 cli	output	todo
 cli	password-from-stdin	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 cli	plugins	n/a	No plugin runtime to manage
-cli	re-encrypt	todo
+cli	re-encrypt	done
 cli	re-encrypt-data-keys	done
 cli	reset-admin-password	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 cli	resource-db-migrate	n/a	Internal migration of upstream's own database
 cli	rollback	todo
-cli	secrets-consolidation	todo
-cli	secrets-migration	todo
+cli	secrets-consolidation	n/a	Zenith encrypts with one key from the environment, there are no data keys or older secret stores to consolidate or migrate
+cli	secrets-migration	n/a	Zenith encrypts with one key from the environment, there are no data keys or older secret stores to consolidate or migrate
 cli	threads	todo
 cli	uninstall	n/a	No plugin runtime to manage
 cli	update	n/a	No plugin runtime to manage
@@ -820,30 +820,30 @@ config	explore.enabled	todo
 config	explore.hide_logs_download	todo
 config	expressions.enabled	todo
 config	expressions.math_expression_memory_limit	todo
-config	external_image_storage.azure_blob.account_key	todo
-config	external_image_storage.azure_blob.account_name	todo
-config	external_image_storage.azure_blob.container_name	todo
-config	external_image_storage.azure_blob.sas_token_expiration_days	todo
-config	external_image_storage.gcs.bucket	todo
-config	external_image_storage.gcs.enable_signed_urls	todo
-config	external_image_storage.gcs.key_file	todo
-config	external_image_storage.gcs.path	todo
-config	external_image_storage.gcs.signed_url_expiration	todo
-config	external_image_storage.provider	todo
-config	external_image_storage.s3.access_key	todo
-config	external_image_storage.s3.bucket	todo
-config	external_image_storage.s3.bucket_url	todo
-config	external_image_storage.s3.enable_presigned_urls	todo
-config	external_image_storage.s3.endpoint	todo
-config	external_image_storage.s3.path	todo
-config	external_image_storage.s3.path_style_access	todo
-config	external_image_storage.s3.presigned_url_expiration	todo
-config	external_image_storage.s3.region	todo
-config	external_image_storage.s3.secret_key	todo
-config	external_image_storage.webdav.password	todo
-config	external_image_storage.webdav.public_url	todo
-config	external_image_storage.webdav.url	todo
-config	external_image_storage.webdav.username	todo
+config	external_image_storage.azure_blob.account_key	n/a	Zenith renders no panel images, so there is nothing to upload
+config	external_image_storage.azure_blob.account_name	n/a	Zenith renders no panel images, so there is nothing to upload
+config	external_image_storage.azure_blob.container_name	n/a	Zenith renders no panel images, so there is nothing to upload
+config	external_image_storage.azure_blob.sas_token_expiration_days	n/a	Zenith renders no panel images, so there is nothing to upload
+config	external_image_storage.gcs.bucket	n/a	Zenith renders no panel images, so there is nothing to upload
+config	external_image_storage.gcs.enable_signed_urls	n/a	Zenith renders no panel images, so there is nothing to upload
+config	external_image_storage.gcs.key_file	n/a	Zenith renders no panel images, so there is nothing to upload
+config	external_image_storage.gcs.path	n/a	Zenith renders no panel images, so there is nothing to upload
+config	external_image_storage.gcs.signed_url_expiration	n/a	Zenith renders no panel images, so there is nothing to upload
+config	external_image_storage.provider	n/a	Zenith renders no panel images, so there is nothing to upload
+config	external_image_storage.s3.access_key	n/a	Zenith renders no panel images, so there is nothing to upload
+config	external_image_storage.s3.bucket	n/a	Zenith renders no panel images, so there is nothing to upload
+config	external_image_storage.s3.bucket_url	n/a	Zenith renders no panel images, so there is nothing to upload
+config	external_image_storage.s3.enable_presigned_urls	n/a	Zenith renders no panel images, so there is nothing to upload
+config	external_image_storage.s3.endpoint	n/a	Zenith renders no panel images, so there is nothing to upload
+config	external_image_storage.s3.path	n/a	Zenith renders no panel images, so there is nothing to upload
+config	external_image_storage.s3.path_style_access	n/a	Zenith renders no panel images, so there is nothing to upload
+config	external_image_storage.s3.presigned_url_expiration	n/a	Zenith renders no panel images, so there is nothing to upload
+config	external_image_storage.s3.region	n/a	Zenith renders no panel images, so there is nothing to upload
+config	external_image_storage.s3.secret_key	n/a	Zenith renders no panel images, so there is nothing to upload
+config	external_image_storage.webdav.password	n/a	Zenith renders no panel images, so there is nothing to upload
+config	external_image_storage.webdav.public_url	n/a	Zenith renders no panel images, so there is nothing to upload
+config	external_image_storage.webdav.url	n/a	Zenith renders no panel images, so there is nothing to upload
+config	external_image_storage.webdav.username	n/a	Zenith renders no panel images, so there is nothing to upload
 config	feature_toggles.enable	n/a	Zenith has no feature toggle system
 config	feature_toggles.openfeature.cache_ttl	n/a	Zenith has no feature toggle system
 config	feature_toggles.openfeature.provider	n/a	Zenith has no feature toggle system
@@ -964,25 +964,25 @@ config	paths.plugins	n/a	No plugin runtime: data sources and panels are built in
 config	paths.provisioning	done
 config	paths.temp_data_lifetime	todo
 config	plugin.canvas.as_external	n/a	No plugin runtime: data sources and panels are built into the binary
-config	plugin.grafana-image-renderer.grpc_host	n/a	Zenith draws charts itself and starts no browser or external image renderer
-config	plugin.grafana-image-renderer.grpc_port	n/a	Zenith draws charts itself and starts no browser or external image renderer
-config	plugin.grafana-image-renderer.rendering_args	n/a	Zenith draws charts itself and starts no browser or external image renderer
-config	plugin.grafana-image-renderer.rendering_chrome_bin	n/a	Zenith draws charts itself and starts no browser or external image renderer
-config	plugin.grafana-image-renderer.rendering_clustering_max_concurrency	n/a	Zenith draws charts itself and starts no browser or external image renderer
-config	plugin.grafana-image-renderer.rendering_clustering_mode	n/a	Zenith draws charts itself and starts no browser or external image renderer
-config	plugin.grafana-image-renderer.rendering_clustering_timeout	n/a	Zenith draws charts itself and starts no browser or external image renderer
-config	plugin.grafana-image-renderer.rendering_dumpio	n/a	Zenith draws charts itself and starts no browser or external image renderer
-config	plugin.grafana-image-renderer.rendering_ignore_https_errors	n/a	Zenith draws charts itself and starts no browser or external image renderer
-config	plugin.grafana-image-renderer.rendering_language	n/a	Zenith draws charts itself and starts no browser or external image renderer
-config	plugin.grafana-image-renderer.rendering_mode	n/a	Zenith draws charts itself and starts no browser or external image renderer
-config	plugin.grafana-image-renderer.rendering_timezone	n/a	Zenith draws charts itself and starts no browser or external image renderer
-config	plugin.grafana-image-renderer.rendering_timing_metrics	n/a	Zenith draws charts itself and starts no browser or external image renderer
-config	plugin.grafana-image-renderer.rendering_tracing_url	n/a	Zenith draws charts itself and starts no browser or external image renderer
-config	plugin.grafana-image-renderer.rendering_verbose_logging	n/a	Zenith draws charts itself and starts no browser or external image renderer
-config	plugin.grafana-image-renderer.rendering_viewport_device_scale_factor	n/a	Zenith draws charts itself and starts no browser or external image renderer
-config	plugin.grafana-image-renderer.rendering_viewport_max_device_scale_factor	n/a	Zenith draws charts itself and starts no browser or external image renderer
-config	plugin.grafana-image-renderer.rendering_viewport_max_height	n/a	Zenith draws charts itself and starts no browser or external image renderer
-config	plugin.grafana-image-renderer.rendering_viewport_max_width	n/a	Zenith draws charts itself and starts no browser or external image renderer
+config	plugin.grafana-image-renderer.grpc_host	n/a	Zenith loads no plugins
+config	plugin.grafana-image-renderer.grpc_port	n/a	Zenith loads no plugins
+config	plugin.grafana-image-renderer.rendering_args	n/a	Zenith loads no plugins
+config	plugin.grafana-image-renderer.rendering_chrome_bin	n/a	Zenith loads no plugins
+config	plugin.grafana-image-renderer.rendering_clustering_max_concurrency	n/a	Zenith loads no plugins
+config	plugin.grafana-image-renderer.rendering_clustering_mode	n/a	Zenith loads no plugins
+config	plugin.grafana-image-renderer.rendering_clustering_timeout	n/a	Zenith loads no plugins
+config	plugin.grafana-image-renderer.rendering_dumpio	n/a	Zenith loads no plugins
+config	plugin.grafana-image-renderer.rendering_ignore_https_errors	n/a	Zenith loads no plugins
+config	plugin.grafana-image-renderer.rendering_language	n/a	Zenith loads no plugins
+config	plugin.grafana-image-renderer.rendering_mode	n/a	Zenith loads no plugins
+config	plugin.grafana-image-renderer.rendering_timezone	n/a	Zenith loads no plugins
+config	plugin.grafana-image-renderer.rendering_timing_metrics	n/a	Zenith loads no plugins
+config	plugin.grafana-image-renderer.rendering_tracing_url	n/a	Zenith loads no plugins
+config	plugin.grafana-image-renderer.rendering_verbose_logging	n/a	Zenith loads no plugins
+config	plugin.grafana-image-renderer.rendering_viewport_device_scale_factor	n/a	Zenith loads no plugins
+config	plugin.grafana-image-renderer.rendering_viewport_max_device_scale_factor	n/a	Zenith loads no plugins
+config	plugin.grafana-image-renderer.rendering_viewport_max_height	n/a	Zenith loads no plugins
+config	plugin.grafana-image-renderer.rendering_viewport_max_width	n/a	Zenith loads no plugins
 config	plugins.allow_loading_unsigned_plugins	n/a	No plugin runtime: data sources and panels are built into the binary
 config	plugins.app_tls_skip_verify_insecure	n/a	No plugin runtime: data sources and panels are built into the binary
 config	plugins.arrow_query_data_plugins	n/a	No plugin runtime: data sources and panels are built into the binary
@@ -1071,10 +1071,10 @@ config	remote.alertmanager.password	todo
 config	remote.alertmanager.tenant	todo
 config	remote.alertmanager.timeout	todo
 config	remote.alertmanager.url	todo
-config	remote_cache.connstr	todo
-config	remote_cache.encryption	todo
-config	remote_cache.prefix	todo
-config	remote_cache.type	todo
+config	remote_cache.connstr	n/a	Zenith runs as one process without a shared cache
+config	remote_cache.encryption	n/a	Zenith runs as one process without a shared cache
+config	remote_cache.prefix	n/a	Zenith runs as one process without a shared cache
+config	remote_cache.type	n/a	Zenith runs as one process without a shared cache
 config	rendering.ca_cert_file_path	n/a	Zenith draws charts itself and starts no browser or external image renderer
 config	rendering.callback_url	n/a	Zenith draws charts itself and starts no browser or external image renderer
 config	rendering.concurrent_render_request_limit	n/a	Zenith draws charts itself and starts no browser or external image renderer
@@ -1418,7 +1418,7 @@ resource	ConditionalRenderingTimeRangeSize	todo
 resource	ConditionalRenderingVariable	todo
 resource	Connection	todo
 resource	ConstantVariable	todo
-resource	Correlation	todo
+resource	Correlation	done
 resource	CustomAPI	todo
 resource	CustomKind	todo
 resource	CustomRoutes	todo
@@ -1452,7 +1452,7 @@ resource	NotebookLayoutItem	todo
 resource	Panel	todo
 resource	PanelQuery	todo
 resource	PendingFolderDeletion	todo
-resource	Plugin	todo
+resource	Plugin	n/a	Zenith loads no plugins
 resource	QueryGroup	todo
 resource	QueryVariable	todo
 resource	Repository	todo
@@ -1462,18 +1462,18 @@ resource	RoleBinding	todo
 resource	RowsLayout	todo
 resource	RowsLayoutRow	todo
 resource	SecureValue	todo
-resource	ServiceAccount	todo
+resource	ServiceAccount	done
 resource	ShortURL	done
 resource	Snapshot	done
 resource	SwitchVariable	todo
 resource	TabsLayout	todo
 resource	TabsLayoutTab	todo
-resource	Team	todo
-resource	TeamBinding	todo
+resource	Team	done
+resource	TeamBinding	done
 resource	TeamLBACRule	todo
 resource	TextVariable	todo
 resource	Transformation	todo
-resource	User	todo
+resource	User	done
 resource	Variable	todo
 resource	VizConfig	todo
 route	${CONNECTIONS_URL}/:name/edit	todo
