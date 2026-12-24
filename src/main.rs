@@ -6,6 +6,7 @@ mod dashboards;
 mod data;
 mod error;
 mod frame;
+mod history;
 mod orgs;
 mod platform;
 mod provision;
@@ -36,6 +37,7 @@ fn app(state: AppState) -> Router {
         .merge(data::router())
         .merge(platform::router())
         .merge(provision::router())
+        .merge(history::router())
         .with_state(state)
 }
 

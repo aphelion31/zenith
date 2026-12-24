@@ -24,8 +24,8 @@ api	DELETE /org/users/{user_id}	done
 api	DELETE /orgs/{org_id}	todo
 api	DELETE /orgs/{org_id}/users/{user_id}	done
 api	DELETE /playlists/{uid}	done
-api	DELETE /query-history/star/{query_history_uid}	todo
-api	DELETE /query-history/{query_history_uid}	todo
+api	DELETE /query-history/star/{query_history_uid}	done
+api	DELETE /query-history/{query_history_uid}	done
 api	DELETE /recording-rules/writer	todo
 api	DELETE /recording-rules/{recordingRuleID}	todo
 api	DELETE /reports/{id}	todo
@@ -130,7 +130,7 @@ api	GET /playlists/{uid}	done
 api	GET /playlists/{uid}/items	done
 api	GET /public/dashboards/{accessToken}	done
 api	GET /public/dashboards/{accessToken}/annotations	done
-api	GET /query-history	todo
+api	GET /query-history	done
 api	GET /recording-rules	todo
 api	GET /recording-rules/writer	todo
 api	GET /reports	todo
@@ -195,7 +195,7 @@ api	PATCH /library-elements/{library_element_uid}	done
 api	PATCH /org/preferences	done
 api	PATCH /org/users/{user_id}	done
 api	PATCH /orgs/{org_id}/users/{user_id}	done
-api	PATCH /query-history/{query_history_uid}	todo
+api	PATCH /query-history/{query_history_uid}	done
 api	PATCH /serviceaccounts/{serviceAccountId}	done
 api	PATCH /user/preferences	done
 api	PATCH /v1/sso-settings/{key}	todo
@@ -259,8 +259,8 @@ api	POST /orgs	todo
 api	POST /orgs/{org_id}/users	done
 api	POST /playlists	done
 api	POST /public/dashboards/{accessToken}/panels/{panelId}/query	done
-api	POST /query-history	todo
-api	POST /query-history/star/{query_history_uid}	todo
+api	POST /query-history	done
+api	POST /query-history/star/{query_history_uid}	done
 api	POST /recording-rules	todo
 api	POST /recording-rules/test	todo
 api	POST /recording-rules/writer	todo
