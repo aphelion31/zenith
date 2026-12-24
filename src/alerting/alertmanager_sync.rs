@@ -8,6 +8,7 @@ use axum::{
     Json,
     extract::{Path, State},
 };
+use sha2::{Digest as _, Sha256};
 use sqlx::PgPool;
 
 use super::{config_history, contact_points, convert, mute_timings, policies};
@@ -90,7 +91,9 @@ async fn sync(pool: &PgPool, me: &Session, source: &str) -> Result<(), String> {
             .fetch_one(pool)
             .await
             .map_err(|error| error.to_string())?;
-    if old == file {
+    // The file holds passwords, so only its hash is kept.
+    let mark = hex::encode(Sha256::digest(file));
+    if old == mark {
         return Ok(());
     }
     // The state to go back to when the new configuration cannot be imported.
@@ -109,7 +112,7 @@ async fn sync(pool: &PgPool, me: &Session, source: &str) -> Result<(), String> {
                 "UPDATE alertmanager_sync SET config = $2, points = $3, timings = $4, imported = $5 WHERE org_id = $1",
             )
             .bind(me.org_id)
-            .bind(file)
+            .bind(mark)
             .bind(points)
             .bind(timings)
             .bind(source)
@@ -235,5 +238,10 @@ mod tests {
             .unwrap();
         tick(&pool).await.unwrap();
         assert_eq!(names().await, ["second"]);
+        let kept: String = sqlx::query_scalar("SELECT config FROM alertmanager_sync")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert!(!kept.contains("x.test"), "{kept}");
     }
 }
