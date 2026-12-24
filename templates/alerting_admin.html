@@ -22,6 +22,7 @@
     <div>
       <strong>{{ a.name }}</strong>
       <p class="muted">{{ a.url }}{% if a.receives %}, receives alerts{% endif %}</p>
+      <a class="link" href="{{ shell.base.url("/alerting/admin/config/") }}{{ a.uid }}">Configuration<span class="sr-only"> of {{ a.name }}</span></a>
     </div>
     <form method="post" action="{{ shell.base.url("/alerting/admin/alertmanager") }}">
       <input type="hidden" name="uid" value="{{ a.uid }}">

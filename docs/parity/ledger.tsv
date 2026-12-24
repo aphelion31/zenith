@@ -1525,7 +1525,7 @@ route	/alerting/new/:type?	done
 route	/alerting/notifications	done
 route	/alerting/notifications-history	done	Sent tab, /alerting/notifications, with filters by contact point and outcome
 route	/alerting/notifications-history/view/:uuid	done	Each entry of the Sent tab unfolds to its alerts
-route	/alerting/notifications/global-config	todo	The global settings inside an external Alertmanager cannot be edited from here
+route	/alerting/notifications/global-config	done	The global settings of a Mimir or Cortex Alertmanager are edited from the Alertmanagers page
 route	/alerting/notifications/receivers/:name/edit	done
 route	/alerting/notifications/receivers/new	done
 route	/alerting/notifications/templates	done
@@ -1749,7 +1749,7 @@ toggle	alertingEnrichmentAssistantInvestigations	n/a	Depends on the hosted upstr
 toggle	alertingEnrichmentPerRule	n/a	Alert enrichment belongs to the hosted upstream product, the open source tree has no code that enriches alerts
 toggle	alertingIgnorePendingForNoDataAndError	done	unified_alerting.ignore_pending_for_no_data_and_error
 toggle	alertingImportAlertmanagerAPI	todo	An Alertmanager configuration can be imported on the import page but not through the conversion API
-toggle	alertingJiraIntegration	todo	Contact points of an external Alertmanager cannot be edited, so Jira cannot be set up for one
+toggle	alertingJiraIntegration	done	A Jira receiver can be set up in a Mimir or Cortex Alertmanager
 toggle	alertingListViewV2	n/a	Chooses between two designs of the upstream rule list
 toggle	alertingListViewV2PreviewToggle	n/a	Chooses between two designs of the upstream rule list
 toggle	alertingMigrationWizardUI	done	Import page takes rules from files and data sources and an Alertmanager configuration from a file
