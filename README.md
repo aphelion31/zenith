@@ -15,6 +15,10 @@ lists every capability in scope and whether it is done.
 | `ZENITH_SECRET_KEY` | Required, at least 32 bytes. Encrypts data source credentials, keep it: without it they cannot be read |
 | `ZENITH_BIND` | Listen address, default `127.0.0.1:3000` |
 | `ZENITH_DASHBOARD_VERSIONS_TO_KEEP` | Versions kept per dashboard, default `20` |
+| `ZENITH_SMTP_HOST` | Mail server as `host:port`, needed for email contact points |
+| `ZENITH_SMTP_USER`, `ZENITH_SMTP_PASSWORD` | Mail login, optional |
+| `ZENITH_SMTP_FROM_ADDRESS`, `ZENITH_SMTP_FROM_NAME` | Sender of alert mail |
+| `ZENITH_SMTP_STARTTLS_POLICY` | `mandatory` (default), `opportunistic` or `none`. Port 465 uses TLS from the start |
 | `ZENITH_BASE_PATH` | Path prefix of all links and assets, empty by default, `/tools/zenith` behind Orbit |
 | `ZENITH_LOG_LEVEL` | `error`, `warn`, `info` (default), `debug` or `trace` |
 | `ZENITH_DATABASE_MAX_OPEN_CONN` | Connection pool size, default 10 |

@@ -1,0 +1,361 @@
+//! Contact points over the provisioning API. Credentials are sealed at rest and never sent back.
+
+use axum::{
+    Json, Router,
+    extract::{Path, Query, State},
+    http::StatusCode,
+    routing::{get, put},
+};
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value, json};
+use sqlx::PgPool;
+
+use super::send;
+use crate::{
+    AppState,
+    data::{Key, Secrets},
+    error::Error,
+    session::Session,
+};
+
+const PATH: &str = "/api/v1/provisioning/contact-points";
+const REDACTED: &str = "[REDACTED]";
+const NOT_FOUND: Error = Error::new(StatusCode::NOT_FOUND, "No contact point with this uid");
+const IN_USE: Error = Error::new(
+    StatusCode::CONFLICT,
+    "A notification policy still uses this contact point",
+);
+
+pub fn router() -> Router<AppState> {
+    Router::new()
+        .route(PATH, get(list).post(create))
+        .route(&format!("{PATH}/{{uid}}"), put(update).delete(remove))
+}
+
+/// Whether the org has a contact point of this name.
+#[allow(dead_code)] // for the policy check, which lives in policies.rs
+pub async fn exists(pool: &PgPool, org_id: i64, name: &str) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM contact_point WHERE org_id = $1 AND name = $2)")
+        .bind(org_id)
+        .bind(name)
+        .fetch_one(pool)
+        .await
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ContactPoint {
+    #[serde(default)]
+    uid: String,
+    #[serde(default)]
+    name: String,
+    #[serde(rename = "type")]
+    kind: String,
+    settings: Map<String, Value>,
+    #[serde(default)]
+    disable_resolve_message: bool,
+}
+
+#[derive(sqlx::FromRow)]
+pub struct Row {
+    pub uid: String,
+    pub name: String,
+    pub kind: String,
+    pub settings: Value,
+    pub secrets: Vec<u8>,
+    pub disable_resolve: bool,
+}
+
+/// Ties a sealed blob to one row of one org.
+fn owner(org_id: i64, uid: &str) -> String {
+    format!("contact:{org_id}:{uid}")
+}
+
+impl Row {
+    pub fn secrets(&self, key: &Key, org_id: i64) -> Result<Secrets, Error> {
+        key.open(&owner(org_id, &self.uid), &self.secrets)
+    }
+
+    /// Plain settings and credentials together, as the integrations read them.
+    pub fn all_settings(&self, key: &Key, org_id: i64) -> Result<Map<String, Value>, Error> {
+        let mut settings = self.settings.as_object().cloned().unwrap_or_default();
+        for (name, value) in self.secrets(key, org_id)? {
+            settings.insert(name, Value::String(value));
+        }
+        Ok(settings)
+    }
+}
+
+async fn rows(pool: &PgPool, org_id: i64) -> Result<Vec<Row>, Error> {
+    Ok(sqlx::query_as(
+        "SELECT uid, name, kind, settings, secrets, disable_resolve FROM contact_point
+         WHERE org_id = $1 ORDER BY name, id",
+    )
+    .bind(org_id)
+    .fetch_all(pool)
+    .await?)
+}
+
+#[derive(Deserialize)]
+struct Filter {
+    name: Option<String>,
+}
+
+async fn list(me: Session, State(pool): State<PgPool>, Query(filter): Query<Filter>) -> Result<Json<Value>, Error> {
+    let key = Key::from_env();
+    let mut found = Vec::new();
+    for row in rows(&pool, me.org_id).await? {
+        if filter.name.as_ref().is_some_and(|name| *name != row.name) {
+            continue;
+        }
+        let mut settings = row.settings.as_object().cloned().unwrap_or_default();
+        for name in row.secrets(&key, me.org_id)?.into_keys() {
+            settings.insert(name, json!(REDACTED));
+        }
+        found.push(ContactPoint {
+            uid: row.uid,
+            name: row.name,
+            kind: row.kind,
+            settings,
+            disable_resolve_message: row.disable_resolve,
+        });
+    }
+    Ok(Json(json!(found)))
+}
+
+/// Checks a contact point and splits its settings into the plain part and the credentials.
+/// `stored` fills in the credentials that came back redacted.
+fn split(point: &ContactPoint, stored: &Secrets) -> Result<(Map<String, Value>, Secrets), Error> {
+    let refuse = |problem| Error::new(StatusCode::BAD_REQUEST, problem);
+    if point.name.trim().is_empty() || point.name.len() > 190 {
+        return Err(refuse("A contact point needs a name of at most 190 characters"));
+    }
+    let mut plain = point.settings.clone();
+    let mut secrets = Secrets::new();
+    for name in send::secret_settings(&point.kind) {
+        let Some(value) = plain.remove(*name) else {
+            continue;
+        };
+        let value = match value.as_str() {
+            Some(REDACTED) => stored.get(*name).cloned(),
+            Some(text) => Some(text.to_owned()),
+            None => return Err(refuse("Credentials must be text")),
+        };
+        if let Some(value) = value.filter(|value| !value.is_empty()) {
+            secrets.insert((*name).to_owned(), value);
+        }
+    }
+    let mut whole = plain.clone();
+    whole.extend(secrets.iter().map(|(name, value)| (name.clone(), json!(value))));
+    send::check(&point.kind, &whole).map_err(refuse)?;
+    Ok((plain, secrets))
+}
+
+fn valid_uid(uid: &str) -> bool {
+    uid.len() <= 40 && uid.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
+
+async fn create(
+    me: Session,
+    State(pool): State<PgPool>,
+    Json(mut point): Json<ContactPoint>,
+) -> Result<(StatusCode, Json<Value>), Error> {
+    me.require_editor()?;
+    if !valid_uid(&point.uid) {
+        return Err(Error::new(
+            StatusCode::BAD_REQUEST,
+            "A uid is at most 40 letters, digits, dashes or underscores",
+        ));
+    }
+    if point.uid.is_empty() {
+        point.uid = sqlx::query_scalar("SELECT replace(gen_random_uuid()::text, '-', '')")
+            .fetch_one(&pool)
+            .await?;
+    }
+    let (plain, secrets) = split(&point, &Secrets::new())?;
+    let sealed = Key::from_env().seal(&owner(me.org_id, &point.uid), &secrets)?;
+    let done = sqlx::query(
+        "INSERT INTO contact_point (org_id, uid, name, kind, settings, secrets, disable_resolve)
+         VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT DO NOTHING",
+    )
+    .bind(me.org_id)
+    .bind(&point.uid)
+    .bind(&point.name)
+    .bind(&point.kind)
+    .bind(Value::Object(plain))
+    .bind(sealed)
+    .bind(point.disable_resolve_message)
+    .execute(&pool)
+    .await?;
+    if done.rows_affected() == 0 {
+        return Err(Error::new(StatusCode::CONFLICT, "This uid is already taken"));
+    }
+    for name in secrets.into_keys() {
+        point.settings.insert(name, json!(REDACTED));
+    }
+    Ok((StatusCode::ACCEPTED, Json(json!(point))))
+}
+
+/// Refuses to take away the last integration of a name that the policy tree still routes to.
+async fn keep_routed(pool: &PgPool, org_id: i64, uid: &str, name: &str) -> Result<(), Error> {
+    let orphaned: bool = sqlx::query_scalar(
+        "SELECT NOT EXISTS (SELECT 1 FROM contact_point WHERE org_id = $1 AND name = $3 AND uid <> $2)
+             AND EXISTS (SELECT 1 FROM notification_policy WHERE org_id = $1 AND jsonb_path_exists(
+                 tree, '$.**.receiver ? (@ == $name)', jsonb_build_object('name', $3::text)))",
+    )
+    .bind(org_id)
+    .bind(uid)
+    .bind(name)
+    .fetch_one(pool)
+    .await?;
+    if orphaned {
+        return Err(IN_USE);
+    }
+    Ok(())
+}
+
+async fn find(pool: &PgPool, org_id: i64, uid: &str) -> Result<Row, Error> {
+    rows(pool, org_id)
+        .await?
+        .into_iter()
+        .find(|row| row.uid == uid)
+        .ok_or(NOT_FOUND)
+}
+
+async fn update(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(uid): Path<String>,
+    Json(point): Json<ContactPoint>,
+) -> Result<(StatusCode, Json<Value>), Error> {
+    me.require_editor()?;
+    let old = find(&pool, me.org_id, &uid).await?;
+    if old.name != point.name {
+        keep_routed(&pool, me.org_id, &uid, &old.name).await?;
+    }
+    let key = Key::from_env();
+    // Credentials only carry over within one type, they mean something else in another.
+    let stored = if old.kind == point.kind {
+        old.secrets(&key, me.org_id)?
+    } else {
+        Secrets::new()
+    };
+    let (plain, secrets) = split(&point, &stored)?;
+    let sealed = key.seal(&owner(me.org_id, &uid), &secrets)?;
+    sqlx::query(
+        "UPDATE contact_point SET name = $3, kind = $4, settings = $5, secrets = $6, disable_resolve = $7
+         WHERE org_id = $1 AND uid = $2",
+    )
+    .bind(me.org_id)
+    .bind(&uid)
+    .bind(&point.name)
+    .bind(&point.kind)
+    .bind(Value::Object(plain))
+    .bind(sealed)
+    .bind(point.disable_resolve_message)
+    .execute(&pool)
+    .await?;
+    Ok((
+        StatusCode::ACCEPTED,
+        Json(json!({ "message": "Contact point updated" })),
+    ))
+}
+
+async fn remove(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<StatusCode, Error> {
+    me.require_editor()?;
+    let old = find(&pool, me.org_id, &uid).await?;
+    keep_routed(&pool, me.org_id, &uid, &old.name).await?;
+    sqlx::query("DELETE FROM contact_point WHERE org_id = $1 AND uid = $2")
+        .bind(me.org_id)
+        .bind(&uid)
+        .execute(&pool)
+        .await?;
+    Ok(StatusCode::ACCEPTED)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tests::call;
+
+    const POLICIES: &str = "/api/v1/provisioning/policies";
+    const ADMIN: Option<&str> = Some("superadmin");
+
+    fn hook(uid: &str, name: &str) -> Value {
+        json!({ "uid": uid, "name": name, "type": "webhook",
+            "settings": { "url": "http://127.0.0.1:9/x", "username": "u", "password": "hunter2" } })
+    }
+
+    #[sqlx::test]
+    async fn credentials_are_sealed_redacted_and_kept(pool: PgPool) {
+        let (status, made) = call(&pool, "POST", PATH, ADMIN, Some(hook("a", "ops"))).await;
+        assert_eq!((status, &made["settings"]["password"]), (202, &json!(REDACTED)));
+        assert_eq!(call(&pool, "POST", PATH, ADMIN, Some(hook("a", "ops"))).await.0, 409);
+        let (_, listed) = call(&pool, "GET", PATH, ADMIN, None).await;
+        assert_eq!(listed[0]["settings"]["password"], REDACTED);
+        assert!(!listed.to_string().contains("hunter2"));
+
+        let mut back = listed[0].clone();
+        back["settings"]["username"] = json!("v");
+        let one = format!("{PATH}/a");
+        assert_eq!(call(&pool, "PUT", &one, ADMIN, Some(back)).await.0, 202);
+        let org: i64 = sqlx::query_scalar("SELECT org_id FROM contact_point")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        let row = find(&pool, org, "a").await.unwrap();
+        assert!(!row.settings.to_string().contains("hunter2"));
+        let all = row.all_settings(&Key::from_env(), org).unwrap();
+        assert_eq!((&all["password"], &all["username"]), (&json!("hunter2"), &json!("v")));
+        assert!(exists(&pool, org, "ops").await.unwrap());
+        assert!(!exists(&pool, org + 1, "ops").await.unwrap());
+
+        for bad in [
+            json!({ "name": "x", "type": "pigeon", "settings": {} }),
+            json!({ "name": "x", "type": "webhook", "settings": {} }),
+            json!({ "name": " ", "type": "webhook", "settings": { "url": "http://h" } }),
+            json!({ "name": "x", "type": "webhook", "uid": "a b", "settings": { "url": "http://h" } }),
+        ] {
+            assert_eq!(
+                call(&pool, "POST", PATH, ADMIN, Some(bad.clone())).await.0,
+                400,
+                "{bad}"
+            );
+        }
+    }
+
+    #[sqlx::test]
+    async fn a_receiver_the_policies_name_stays(pool: PgPool) {
+        for uid in ["a", "b"] {
+            assert_eq!(call(&pool, "POST", PATH, ADMIN, Some(hook(uid, "ops"))).await.0, 202);
+        }
+        let tree = json!({ "receiver": "default", "routes": [{ "receiver": "ops" }] });
+        assert_eq!(call(&pool, "PUT", POLICIES, ADMIN, Some(tree)).await.0, 202);
+        let (a, b) = (format!("{PATH}/a"), format!("{PATH}/b"));
+        assert_eq!(call(&pool, "DELETE", &a, ADMIN, None).await.0, 202);
+        assert_eq!(call(&pool, "DELETE", &b, ADMIN, None).await.0, 409);
+        assert_eq!(call(&pool, "PUT", &b, ADMIN, Some(hook("b", "new"))).await.0, 409);
+        assert_eq!(call(&pool, "DELETE", POLICIES, ADMIN, None).await.0, 202);
+        assert_eq!(call(&pool, "DELETE", &b, ADMIN, None).await.0, 202);
+        assert_eq!(call(&pool, "DELETE", &b, ADMIN, None).await.0, 404);
+    }
+
+    #[sqlx::test]
+    async fn viewers_read_only_and_orgs_do_not_share_them(pool: PgPool) {
+        assert_eq!(call(&pool, "POST", PATH, ADMIN, Some(hook("a", "ops"))).await.0, 202);
+        let one = format!("{PATH}/a");
+        assert_eq!(call(&pool, "GET", PATH, Some("user"), None).await.0, 200);
+        for (method, target) in [("POST", PATH), ("PUT", &one), ("DELETE", &one)] {
+            let body = (method != "DELETE").then(|| hook("c", "ops"));
+            assert_eq!(call(&pool, method, target, Some("user"), body).await.0, 403, "{method}");
+        }
+        let org = call(&pool, "POST", "/api/orgs", ADMIN, Some(json!({ "name": "Ops" })))
+            .await
+            .1;
+        let switch = format!("/api/user/using/{}", org["orgId"]);
+        assert_eq!(call(&pool, "POST", &switch, ADMIN, None).await.0, 200);
+        assert_eq!(call(&pool, "GET", PATH, ADMIN, None).await.1, json!([]));
+        assert_eq!(call(&pool, "PUT", &one, ADMIN, Some(hook("a", "x"))).await.0, 404);
+        assert_eq!(call(&pool, "DELETE", &one, ADMIN, None).await.0, 404);
+    }
+}
