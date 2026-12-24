@@ -119,6 +119,7 @@
   {% if let Some((label, all)) = l.chosen %}<p>Only lines with <code>{{ label }}</code>. <a class="link" href="{{ all }}">Show all labels</a></p>{% endif %}
   {% if !l.common.is_empty() %}<p class="muted">Common labels: {% for (k, v) in l.common %}<code>{{ k }}={{ v }}</code> {% endfor %}</p>{% endif %}
   {% if let Some(file) = l.download %}<p><a class="link" href="{{ file }}" download="logs.tsv">Download these lines</a></p>{% endif %}
+  {% if let Some((start, _)) = l.more %}<p><a class="link" data-more="start" href="{{ start.url }}">{{ start.title }}</a></p>{% endif %}
   {% if l.lines.is_empty() %}<p class="nodata">{% if l.find.is_empty() %}No data for this period{% else %}No line contains that{% endif %}</p>{% else %}
   <div class="scroll" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
     <ol class="logs{% if !l.wrap %} nowrap{% endif %}{% if l.small %} small{% endif %}">
@@ -126,6 +127,7 @@
     </ol>
   </div>
   {% endif %}
+  {% if let Some((_, end)) = l.more %}<p><a class="link" data-more="end" href="{{ end.url }}">{{ end.title }}</a></p>{% endif %}
   {% endif %}
   {% endif %}
   {% if let Some(note) = note %}<p class="muted">{{ note }}</p>{% endif %}

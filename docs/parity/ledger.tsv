@@ -1934,7 +1934,7 @@ toggle	grafana.frontendLegacyFeatureToggleHandling	n/a	Internal to the upstream 
 toggle	grafana.geomapProtomapsBasemap	todo	The map panel has no vector basemap
 toggle	grafana.kubernetesAnnotationsClient	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	grafana.logLevelInference	done	Words in a log line mark errors and warnings
-toggle	grafana.logsInfiniteScrollTop	todo	Logs do not load more lines while scrolling
+toggle	grafana.logsInfiniteScrollTop	done
 toggle	grafana.megaMenuPeekAndDock	n/a	Rearranges the upstream navigation menu and top bar, Zenith has its own layout
 toggle	grafana.megaMenuResizable	n/a	Rearranges the upstream navigation menu and top bar, Zenith has its own layout
 toggle	grafana.meticulousAIMode	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
