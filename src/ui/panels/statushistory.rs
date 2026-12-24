@@ -28,8 +28,14 @@ struct View<'a> {
     title: &'a str,
     /// (Unix seconds, text) of each column.
     times: Vec<(i64, String)>,
-    rows: Vec<(String, Vec<Option<Cell>>)>,
+    /// Rows of each page, the first one open.
+    pages: Vec<Vec<(String, Vec<Option<Cell>>)>>,
     values: bool,
+    /// Size of the colour box within its cell, its outline and strength.
+    width: String,
+    height: String,
+    line: u64,
+    opacity: f64,
     cut: bool,
     more_rows: bool,
 }
@@ -64,7 +70,7 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
     let cut = all.len() > MAX_COLUMNS;
     let times: Vec<i64> = all.into_iter().rev().take(MAX_COLUMNS).rev().collect();
     let mut shades: Vec<String> = Vec::new();
-    let rows = series
+    let mut rows: Vec<(String, Vec<Option<Cell>>)> = series
         .into_iter()
         .map(|(name, states)| {
             let cells = times
@@ -91,11 +97,28 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
             (name, cells)
         })
         .collect();
+    let custom = &panel.json["options"];
+    let share = |name: &str| format!("{:.0}%", custom[name].as_f64().unwrap_or(0.9).clamp(0.1, 1.0) * 100.0);
+    let per_page = custom["perPage"]
+        .as_u64()
+        .filter(|n| *n > 0)
+        .map_or(MAX_ROWS, |n| n as usize);
+    let mut pages = Vec::new();
+    while !rows.is_empty() {
+        let rest = rows.split_off(per_page.min(rows.len()));
+        pages.push(std::mem::replace(&mut rows, rest));
+    }
     View {
         id: panel.id,
         title: panel.title,
         times: times.iter().map(|t| (t / 1000, clock(t / 1000, false))).collect(),
-        rows,
+        pages,
+        width: share("colWidth"),
+        height: share("rowHeight"),
+        line: custom["lineWidth"].as_u64().unwrap_or(0).min(10),
+        opacity: custom["fillOpacity"]
+            .as_f64()
+            .map_or(1.0, |v| (v / 100.0).clamp(0.1, 1.0)),
         values: panel.json["options"]["showValue"] != "never",
         cut,
         more_rows,
@@ -118,6 +141,19 @@ mod tests {
             Field::new("time", Values::Time(vec![Some(0), Some(60_000), Some(120_000)])),
             column("api", &[1.0, 1.0, 0.0]),
         ]
+    }
+
+    #[test]
+    fn sizes_boxes_and_splits_rows_into_pages() {
+        let mut two = fields();
+        two.push(column("web", &[1.0, 1.0, 1.0]));
+        let options = json!({ "perPage": 1, "colWidth": 0.5, "lineWidth": 2, "fillOpacity": 40 });
+        let html = drawn(draw, options, two);
+        assert_eq!(html.matches("<table class=\"history\">").count(), 2);
+        assert!(
+            html.contains("width=\"50%\"") && html.contains("stroke-width=\"2\"") && html.contains("opacity=\"0.4\"")
+        );
+        assert!(html.contains("Series 2 to 2"), "{html}");
     }
 
     #[test]
