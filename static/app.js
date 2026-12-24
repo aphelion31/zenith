@@ -405,3 +405,57 @@ document.querySelectorAll('textarea[data-sql]').forEach((box) => {
   });
   colour();
 });
+
+// The canvas editor: drag an element, or its corner to resize it. The number boxes are what is sent.
+const canvasEditor = () => {
+  document.querySelectorAll('[data-canvas-editor]:not([data-ready])').forEach((editor) => {
+    editor.dataset.ready = '';
+    const svg = editor.querySelector('svg');
+    const input = (at, key) => editor.querySelector(`[data-row="${at}"] [data-k="${key}"]`);
+    const read = (at, key) => Number(input(at, key).value) || 0;
+    const draw = (group) => {
+      const at = group.dataset.el;
+      const [x, y, w, h] = ['x', 'y', 'width', 'height'].map((key) => read(at, key));
+      const [body, text, grip] = group.children;
+      for (const [name, value] of [['x', x], ['y', y], ['width', w], ['height', h]]) body.setAttribute(name, value);
+      text.setAttribute('x', x + 4);
+      text.setAttribute('y', y + 14);
+      grip.setAttribute('x', x + w - 10);
+      grip.setAttribute('y', y + h - 10);
+    };
+    editor.addEventListener('input', (event) => {
+      const row = event.target.closest('[data-row]');
+      const group = row && svg.querySelector(`[data-el="${row.dataset.row}"]`);
+      if (group) draw(group);
+    });
+    svg.addEventListener('pointerdown', (event) => {
+      const group = event.target.closest('[data-el]');
+      if (!group) return;
+      event.preventDefault();
+      const point = (e) => new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+      const at = group.dataset.el;
+      const keys = event.target.classList.contains('grip') ? ['width', 'height'] : ['x', 'y'];
+      const from = point(event);
+      const start = keys.map((key) => read(at, key));
+      const move = (e) => {
+        const to = point(e);
+        [to.x - from.x, to.y - from.y].forEach((by, i) => {
+          input(at, keys[i]).value = Math.round(Math.min(4000, Math.max(0, start[i] + by)));
+        });
+        draw(group);
+      };
+      const done = () => {
+        svg.removeEventListener('pointermove', move);
+        svg.removeEventListener('pointerup', done);
+        svg.removeEventListener('pointercancel', done);
+      };
+      svg.setPointerCapture(event.pointerId);
+      svg.addEventListener('pointermove', move);
+      svg.addEventListener('pointerup', done);
+      svg.addEventListener('pointercancel', done);
+      editor.querySelector(`[data-row="${at}"]`).open = true;
+    });
+  });
+};
+canvasEditor();
+document.addEventListener('htmx:load', canvasEditor);
