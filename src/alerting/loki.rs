@@ -28,14 +28,19 @@ pub fn reads(settings: &Settings) -> bool {
             && settings.is("unified_alerting.state_history.primary", "loki"))
 }
 
-/// A request to `path` of the server for this direction, with its tenant and login.
-async fn request(
+/// The settings of the state history server. Other histories have their own under another prefix.
+const STATE: &str = "unified_alerting.state_history";
+
+/// A request to `path` of the server that `{prefix}.loki_*` names, with its tenant and login.
+/// `direction` is `read` or `write`, which may have an address of their own.
+pub async fn request(
     settings: &Settings,
+    prefix: &str,
     direction: &str,
     method: reqwest::Method,
     path: &str,
 ) -> Result<reqwest::RequestBuilder, String> {
-    let key = |name: &str| settings.text(&format!("unified_alerting.state_history.loki_{name}"));
+    let key = |name: &str| settings.text(&format!("{prefix}.loki_{name}"));
     let mut base = key(&format!("remote_{direction}_url"));
     if base.is_empty() {
         base = key("remote_url");
@@ -64,6 +69,59 @@ async fn answer(request: reqwest::RequestBuilder) -> Result<Vec<u8>, String> {
     Ok(response.bytes().await.map_err(failed)?.to_vec())
 }
 
+/// Writes one stream of lines, each with its time in nanoseconds.
+pub async fn push_stream(
+    settings: &Settings,
+    prefix: &str,
+    labels: &Value,
+    lines: &[(i64, Value)],
+) -> Result<(), String> {
+    let values: Vec<Value> = lines
+        .iter()
+        .map(|(at, line)| json!([at.to_string(), line.to_string()]))
+        .collect();
+    let body = json!({ "streams": [{ "stream": labels, "values": values }] });
+    let request = request(settings, prefix, "write", reqwest::Method::POST, "/loki/api/v1/push").await?;
+    answer(request.json(&body)).await.map(drop)
+}
+
+/// The JSON lines a query matches between two times in nanoseconds, the end not included, in no
+/// particular order. Lines that are not JSON are left out.
+pub async fn query_range(
+    settings: &Settings,
+    prefix: &str,
+    query: &str,
+    from: i64,
+    to: i64,
+    limit: i64,
+) -> Result<Vec<(i64, Value)>, String> {
+    let request = request(
+        settings,
+        prefix,
+        "read",
+        reqwest::Method::GET,
+        "/loki/api/v1/query_range",
+    )
+    .await?
+    .query(&[
+        ("query", query.to_owned()),
+        ("start", from.to_string()),
+        ("end", to.to_string()),
+        ("limit", limit.to_string()),
+        ("direction", "backward".to_owned()),
+    ]);
+    let reply: Value =
+        serde_json::from_slice(&answer(request).await?).map_err(|_| "Loki did not answer with JSON".to_owned())?;
+    let streams = reply["data"]["result"].as_array().into_iter().flatten();
+    let entries = streams.flat_map(|stream| stream["values"].as_array().into_iter().flatten());
+    Ok(entries
+        .filter_map(|entry| {
+            let at = entry[0].as_str()?.parse().ok()?;
+            Some((at, serde_json::from_str(entry[1].as_str()?).ok()?))
+        })
+        .collect())
+}
+
 fn named(state: &Value) -> Value {
     state.as_str().map(|state| state.replace("Firing", "Alerting")).into()
 }
@@ -80,8 +138,8 @@ pub async fn push(
     if !uses(settings) || changes.is_empty() {
         return Ok(());
     }
-    let at = now.timestamp_nanos_opt().unwrap_or_default().to_string();
-    let values: Vec<Value> = changes
+    let at = now.timestamp_nanos_opt().unwrap_or_default();
+    let lines: Vec<(i64, Value)> = changes
         .iter()
         .map(|change| {
             let line = json!({
@@ -97,14 +155,12 @@ pub async fn push(
                 "dashboardUID": rule.annotations.get("__dashboardUid__"),
                 "panelID": rule.annotations.get("__panelId__"),
             });
-            json!([at, line.to_string()])
+            (at, line)
         })
         .collect();
     let stream = json!({ "from": "state-history", "orgID": org_id.to_string(), "ruleUID": uid,
         "group": rule.rule_group, "folderUID": rule.folder_uid });
-    let body = json!({ "streams": [{ "stream": stream, "values": values }] });
-    let request = request(settings, "write", reqwest::Method::POST, "/loki/api/v1/push").await?;
-    answer(request.json(&body)).await.map(drop)
+    push_stream(settings, STATE, &stream, &lines).await
 }
 
 /// What to look for. Times are Unix seconds.
@@ -166,29 +222,12 @@ pub async fn read(
         .unwrap_or(DEFAULT_QUERY_SECONDS);
     let to = wanted.to.map_or_else(|| Utc::now().timestamp(), |to| to as i64);
     let from = wanted.from.map_or(to - longest, |from| (from as i64).max(to - longest));
-    let nanos = |seconds: i64| seconds.saturating_mul(1_000_000_000).to_string();
-    let request = request(settings, "read", reqwest::Method::GET, "/loki/api/v1/query_range")
-        .await?
-        .query(&[
-            ("query", query),
-            ("start", nanos(from)),
-            // The end is exclusive.
-            ("end", nanos(to + 1)),
-            ("limit", PAGE.to_string()),
-            ("direction", "backward".to_owned()),
-        ]);
-    let reply: Value =
-        serde_json::from_slice(&answer(request).await?).map_err(|_| "Loki did not answer with JSON".to_owned())?;
+    let nanos = |seconds: i64| seconds.saturating_mul(1_000_000_000);
+    // The end is exclusive.
+    let entries = query_range(settings, STATE, &query, nanos(from), nanos(to + 1), PAGE).await?;
 
     let mut found: BTreeMap<(i64, usize), Value> = BTreeMap::new();
-    let streams = reply["data"]["result"].as_array().into_iter().flatten();
-    let entries = streams.flat_map(|stream| stream["values"].as_array().into_iter().flatten());
-    for (number, entry) in entries.enumerate() {
-        let at = entry[0].as_str().and_then(|at| at.parse::<i64>().ok());
-        let line: Option<Value> = entry[1].as_str().and_then(|line| serde_json::from_str(line).ok());
-        let (Some(at), Some(line)) = (at, line) else {
-            continue;
-        };
+    for (number, (at, line)) in entries.into_iter().enumerate() {
         let seen = admin || line["ruleUID"].as_str().is_some_and(|uid| visible.contains(uid));
         if seen && wanted.matches(&line) {
             found.insert((at, number), line);
