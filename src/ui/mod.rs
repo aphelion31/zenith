@@ -220,11 +220,16 @@ async fn home(Extension(base): Extension<Base>, State(pool): State<PgPool>, me: 
     }
 }
 
+/// A developer page to review the chart component. Not in the navigation, superadmin only.
 async fn charts(Extension(base): Extension<Base>, State(pool): State<PgPool>, me: Result<Session, Error>) -> Response {
+    let hidden = me.as_ref().is_ok_and(|me| !me.is_admin);
     let shell = match open(&base, &pool, me, "charts").await {
         Ok(shell) => shell,
         Err(status) => return problem(base, status),
     };
+    if hidden {
+        return problem(base, StatusCode::NOT_FOUND);
+    }
     match samples().iter().map(Chart::render).collect() {
         Ok(charts) => page(StatusCode::OK, &Charts { shell, charts }),
         Err(error) => failed(error),
@@ -305,7 +310,8 @@ async fn asset(Path(name): Path<String>) -> Response {
 
 async fn security(State(base): State<Base>, request: Request, next: Next) -> Response {
     let mut response = next.run(request).await;
-    // The Orbit session bar styles itself inline, so only styles are relaxed and only there.
+    // 'unsafe-inline' is for styles only and only under Orbit: its session bar (/api/v1/orbit/session-bar.js)
+    // styles itself inline. Zenith's own pages use no inline style, and script-src stays 'self' everywhere.
     let csp = if base.in_orbit() {
         "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'"
     } else {
@@ -359,7 +365,7 @@ mod tests {
     #[sqlx::test]
     async fn pages_link_everything_under_the_base_path(pool: PgPool) {
         for path in ["/", "/charts"] {
-            let (status, _, html) = send(&pool, "/tools/zenith/", "GET", path, Some("user")).await;
+            let (status, _, html) = send(&pool, "/tools/zenith/", "GET", path, Some("superadmin")).await;
             assert_eq!(status, 200);
             for attribute in ["href=\"", "src=\"", "hx-post=\""] {
                 for url in html.split(attribute).skip(1) {
@@ -421,7 +427,7 @@ mod tests {
 
     #[sqlx::test]
     async fn every_page_has_a_strict_csp_and_no_inline_script_or_style(pool: PgPool) {
-        for (path, role) in [("/", Some("user")), ("/charts", Some("user")), ("/nowhere", None)] {
+        for (path, role) in [("/", Some("user")), ("/charts", Some("superadmin")), ("/nowhere", None)] {
             let (_, headers, html) = send(&pool, "", "GET", path, role).await;
             let csp = headers[header::CONTENT_SECURITY_POLICY].to_str().unwrap();
             assert!(csp.contains("script-src 'self';") && !csp.contains("unsafe"), "{csp}");
@@ -443,6 +449,24 @@ mod tests {
             assert!(headers[header::CACHE_CONTROL].to_str().unwrap().contains("immutable") && !body.is_empty());
         }
         assert_eq!(send(&pool, "", "GET", "/static/nope.js", None).await.0, 404);
+    }
+
+    #[sqlx::test]
+    async fn chart_samples_are_for_superadmins_and_not_in_the_navigation(pool: PgPool) {
+        let (status, _, html) = send(&pool, "", "GET", "/charts", Some("user")).await;
+        assert!(status == 404 && !html.contains("<figure"));
+        let (status, _, html) = send(&pool, "", "GET", "/", Some("superadmin")).await;
+        assert!(status == 200 && !html.contains("href=\"/charts\""));
+    }
+
+    #[sqlx::test]
+    async fn only_styles_are_relaxed_under_orbit(pool: PgPool) {
+        let (_, headers, _) = send(&pool, "/tools/zenith", "GET", "/", Some("user")).await;
+        let csp = headers[header::CONTENT_SECURITY_POLICY].to_str().unwrap();
+        assert!(
+            csp.contains("script-src 'self';") && csp.contains("style-src 'self' 'unsafe-inline';"),
+            "{csp}"
+        );
     }
 
     #[test]

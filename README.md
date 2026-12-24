@@ -26,4 +26,5 @@ Zenith is an independent project that targets functional compatibility with
 Labs) at the HTTP API level. Its code is written in Rust from that public
 interface. Zenith is not affiliated with or endorsed by Grafana Labs. Its name,
 logo, interface, icons and texts are its own. Zenith is licensed under
-[AGPL-3.0-only](LICENSE).
+[AGPL-3.0-only](LICENSE). Vendored browser files keep their own licenses, see
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

@@ -67,6 +67,7 @@ body {
   line-height: 1.5;
 }
 :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .muted { color: var(--muted-foreground); font-size: 0.875rem; }
 .skip { position: absolute; left: -999rem; }
 .skip:focus { left: 0.5rem; top: 0.5rem; z-index: 20; padding: 0.5rem 1rem; background: var(--card); }
@@ -138,8 +139,8 @@ main p { max-width: 40rem; margin: 0 0 0.75rem; }
 }
 
 .charts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.5rem; }
-.chart { min-width: 0; margin: 0; }
-.chart figcaption { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1rem; margin-bottom: 0.75rem; }
+.zchart { min-width: 0; margin: 0; }
+.zchart figcaption { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1rem; margin-bottom: 0.75rem; }
 .unit, .zone { color: var(--muted-foreground); font-size: 0.875rem; }
 .plot { display: grid; grid-template-columns: 3.25rem minmax(0, 1fr); column-gap: 0.75rem; padding: 0.5rem 0.5rem 0 0; }
 .plot svg { display: block; overflow: visible; font-family: var(--font-mono); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
@@ -159,7 +160,7 @@ main p { max-width: 40rem; margin: 0 0 0.75rem; }
 .mark, .bar { fill: currentColor; }
 .legend { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin: 0 0 0.5rem; padding: 0; list-style: none; font-size: 0.875rem; }
 .legend li { display: flex; align-items: center; gap: 0.5rem; }
-.chart summary { cursor: pointer; font-size: 0.875rem; padding: 0.25rem 0; }
+.zchart summary { cursor: pointer; font-size: 0.875rem; padding: 0.25rem 0; }
 .scroll { max-height: 20rem; overflow: auto; }
 .scroll table { width: 100%; font-variant-numeric: tabular-nums; }
 .scroll th, .scroll td { text-align: right; white-space: nowrap; }
@@ -169,4 +170,4 @@ main p { max-width: 40rem; margin: 0 0 0.75rem; }
 .stats dd { margin: 0; }
 .stats strong { font-size: 2.5rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .stats strong.missing { font-size: 1.5rem; }
-.empty { padding: 1.5rem; border: 1px dashed var(--input); }
+.nodata { padding: 1.5rem; border: 1px dashed var(--input); }

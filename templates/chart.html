@@ -1,4 +1,4 @@
-<figure class="chart">
+<figure class="zchart">
   <figcaption><h3 id="{{ id }}-h">{{ title }}</h3>{% if !unit.is_empty() %}<span class="unit">Unit: {{ unit }}</span>{% endif %}</figcaption>
   {% if stat %}
   <dl class="stats">
@@ -36,7 +36,7 @@
   </div>
   <p class="muted zone">Times in UTC.{% if !p.gaps.is_empty() %} Hatched areas have no data.{% endif %}</p>
   {% elif folded || table.is_none() %}
-  <p class="empty">No data for this period</p>
+  <p class="nodata">No data for this period</p>
   {% endif %}
   {% if let Some(t) = table %}
   {% if folded %}
