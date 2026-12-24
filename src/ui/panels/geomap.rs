@@ -65,6 +65,8 @@ struct View<'a> {
     debug: Option<String>,
     /// The dashboard variable the view's bounds can be put in.
     variable: Option<&'a str>,
+    /// Moves together with the other maps that share their view.
+    shared: bool,
     /// The world continues east and west of itself.
     repeat: bool,
     /// Empty without a tile address, then the outline that ships with Zenith is drawn.
@@ -328,6 +330,7 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
             .flatten()
             .filter(|n| !n.is_empty()),
         repeat: view["noRepeat"] != true,
+        shared: view["shared"] == true,
         tile_base: base.unwrap_or_default(),
         zoom: panel.json["options"]["controls"]["showZoom"] != false,
         wide: (panel.json["options"]["controls"]["showScale"] == true)
@@ -336,7 +339,10 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         shapes,
         links,
         photos,
-        credit: panel.json["__tiles"]["credit"].as_str().unwrap_or_default(),
+        credit: panel.json["__tiles"]["credit"]
+            .as_str()
+            .filter(|_| panel.json["options"]["controls"]["showAttribution"] != false)
+            .unwrap_or_default(),
         id: panel.id,
         title: panel.title,
         land: LAND,

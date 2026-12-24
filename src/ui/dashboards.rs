@@ -1182,6 +1182,7 @@ async fn draw_marked(
                 series.truncate(most);
             }
             view.heading = None;
+            panels::transformed(&panel, &mut series);
             let facets = panels::faceted(&id, &panel, page, &mut series);
             Chart {
                 id,

@@ -676,3 +676,35 @@ const counted = () => {
   run();
   document.addEventListener('htmx:load', run);
 });
+
+// Maps that share their view move together. A table cell that may be inspected opens in a window.
+const shared = () => {
+  document.querySelectorAll('svg[data-shared]:not([data-linked])').forEach((svg) => {
+    svg.dataset.linked = '';
+    new MutationObserver(() => {
+      const view = svg.getAttribute('viewBox');
+      document.querySelectorAll('svg[data-shared]').forEach((other) => {
+        if (other.getAttribute('viewBox') !== view) other.setAttribute('viewBox', view);
+      });
+    }).observe(svg, { attributes: true, attributeFilter: ['viewBox'] });
+  });
+  document.querySelectorAll('td[data-inspect]:not([data-ready])').forEach((cell) => {
+    cell.dataset.ready = '';
+    const value = cell.textContent.trim();
+    const button = Object.assign(document.createElement('button'), { type: 'button', className: 'btn', textContent: 'Inspect' });
+    button.dataset.variant = 'ghost';
+    button.addEventListener('click', () => {
+      const dialog = document.createElement('dialog');
+      dialog.className = 'inspect';
+      const close = Object.assign(document.createElement('button'), { type: 'button', className: 'btn', textContent: 'Close' });
+      close.addEventListener('click', () => dialog.close());
+      dialog.addEventListener('close', () => dialog.remove());
+      dialog.append(Object.assign(document.createElement('pre'), { textContent: value }), close);
+      document.body.append(dialog);
+      dialog.showModal();
+    });
+    cell.append(' ', button);
+  });
+};
+shared();
+document.addEventListener('htmx:load', shared);

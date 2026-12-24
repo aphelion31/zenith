@@ -311,6 +311,8 @@ fn specs(kind: &str) -> &'static [Spec] {
             ),
         ],
         "geomap" => &[
+            ("controls.showAttribution", "Credit the map", Input::Flag(true)),
+            ("view.shared", "Move with the other shared maps", Input::Flag(false)),
             ("controls.mouseWheelZoom", "The wheel zooms", Input::Flag(true)),
             ("controls.showMeasure", "Measure between two clicks", Input::Flag(false)),
             ("controls.showDebug", "Say the middle and zoom", Input::Flag(false)),
@@ -342,6 +344,15 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("view.zoom", "Zoom, 1 shows the world", Input::Decimal),
         ],
         "timeseries" => &[
+            (
+                "fieldConfig.defaults.custom.transform",
+                "Values are drawn",
+                Input::Choice(&[
+                    ("", "As they are"),
+                    ("negative-Y", "Below zero"),
+                    ("constant", "The first value, held"),
+                ]),
+            ),
             (
                 "legend.enableFacetedFilter",
                 "Filter by label under the chart",
@@ -485,6 +496,15 @@ fn specs(kind: &str) -> &'static [Spec] {
         ],
         "barchart" => &[
             (
+                "fieldConfig.defaults.custom.transform",
+                "Values are drawn",
+                Input::Choice(&[
+                    ("", "As they are"),
+                    ("negative-Y", "Below zero"),
+                    ("constant", "The first value, held"),
+                ]),
+            ),
+            (
                 "fullHighlight",
                 "Mark the whole slot under the pointer",
                 Input::Flag(false),
@@ -621,6 +641,13 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("fieldConfig.defaults.noValue", "Words for a missing value", Input::Text),
         ],
         "gauge" => &[
+            (
+                "shape",
+                "Style",
+                Input::Choice(&[("gauge", "Half ring"), ("circle", "Whole ring")]),
+            ),
+            ("effects.barGlow", "Glow around the bar", Input::Flag(false)),
+            ("effects.centerGlow", "Glow in the middle", Input::Flag(false)),
             (
                 "barShape",
                 "Ends",
@@ -774,6 +801,11 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("fieldConfig.defaults.noValue", "Words for a missing value", Input::Text),
         ],
         "table" => &[
+            (
+                "fieldConfig.defaults.custom.inspect",
+                "Open a cell value in a window",
+                Input::Flag(false),
+            ),
             ("enablePagination", "Pages", Input::Flag(false)),
             (
                 "fieldConfig.defaults.custom.styleField",
@@ -851,6 +883,9 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("fieldConfig.defaults.decimals", "Decimals", Input::Number),
         ],
         "heatmap" => &[
+            ("cellValues.unit", "Unit of the values in the cells", Input::Text),
+            ("cellValues.decimals", "Decimals in the cells", Input::Number),
+            ("exemplars.color", "Colour of the exemplar marks", Input::Text),
             ("cellRadius", "Roundness of cells", Input::Number),
             ("color.exponent", "Curve of the colours, 1 is even", Input::Decimal),
             ("tooltip.maxWidth", "Widest tooltip, in pixels", Input::Number),
@@ -986,6 +1021,11 @@ fn specs(kind: &str) -> &'static [Spec] {
             ),
         ],
         "nodeGraph" => &[
+            (
+                "nodes.arcs",
+                "Arc",
+                Input::Rows(&[("field", "Column", Cell::Text), ("color", "Colour", Cell::Text)]),
+            ),
             (
                 "zoomMode",
                 "The wheel zooms",
