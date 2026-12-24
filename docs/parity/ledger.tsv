@@ -812,7 +812,7 @@ config	date_formats.interval_year	todo
 config	date_formats.use_browser_locale	todo
 config	emails.content_types	todo
 config	emails.templates_pattern	todo
-config	emails.welcome_email_on_sign_up	todo
+config	emails.welcome_email_on_sign_up	n/a	Orbit is the only sign-in, Zenith has no sign-up
 config	enterprise.license_path	n/a	Zenith has no paid licence or marketplace
 config	environment.local_file_system_available	todo
 config	explore.defaultTimeOffset	todo
@@ -876,10 +876,10 @@ config	grpc_server.use_tls	n/a	Upstream platform service: Zenith is one binary w
 config	help.enabled	todo
 config	live.allowed_origins	n/a	The live socket accepts its own origin through Orbit or a service account token, never a listed foreign origin
 config	live.client_queue_max_size	todo
-config	live.ha_engine	todo
-config	live.ha_engine_address	todo
-config	live.ha_engine_password	todo
-config	live.ha_prefix	todo
+config	live.ha_engine	n/a	Zenith runs as one process, there is no cluster to coordinate
+config	live.ha_engine_address	n/a	Zenith runs as one process, there is no cluster to coordinate
+config	live.ha_engine_password	n/a	Zenith runs as one process, there is no cluster to coordinate
+config	live.ha_prefix	n/a	Zenith runs as one process, there is no cluster to coordinate
 config	live.max_connections	done
 config	live.message_size_limit	done
 config	log.console.format	done
@@ -1059,7 +1059,7 @@ config	rbac.leader_election.lease_duration	n/a	Upstream platform service: Zenith
 config	rbac.leader_election.retry_period	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
 config	rbac.permission_cache	todo
 config	rbac.permission_validation_enabled	todo
-config	rbac.plugins_cleanup	todo
+config	rbac.plugins_cleanup	n/a	Zenith loads no plugins
 config	rbac.reset_basic_roles	todo
 config	recording_rules.default_datasource_uid	done
 config	recording_rules.enabled	todo
@@ -1098,11 +1098,11 @@ config	secrets_manager.encryption_provider	n/a	Upstream platform service: Zenith
 config	secrets_manager.register_api_server	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
 config	secrets_manager.run_data_key_migration	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
 config	secrets_manager.run_secrets_db_migrations	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
-config	secretscan.base_url	todo
-config	secretscan.enabled	todo
-config	secretscan.interval	todo
-config	secretscan.oncall_url	todo
-config	secretscan.revoke	todo
+config	secretscan.base_url	n/a	Zenith uses no vendor token scanning service
+config	secretscan.enabled	n/a	Zenith uses no vendor token scanning service
+config	secretscan.interval	n/a	Zenith uses no vendor token scanning service
+config	secretscan.oncall_url	n/a	Zenith uses no vendor token scanning service
+config	secretscan.revoke	n/a	Zenith uses no vendor token scanning service
 config	secure_socks_datasource_proxy.allow_insecure	todo
 config	secure_socks_datasource_proxy.client_cert	todo
 config	secure_socks_datasource_proxy.client_key	todo
@@ -1117,7 +1117,7 @@ config	security.admin_password	n/a	People sign in only through Orbit: Zenith has
 config	security.admin_user	n/a	No built-in admin account: the superadmin comes from the Orbit ticket
 config	security.allow_embedding	done
 config	security.asset_sri_checks_enabled	todo
-config	security.available_encryption_providers	todo
+config	security.available_encryption_providers	n/a	One key from the environment encrypts secrets, there are no providers or data keys
 config	security.brute_force_login_protection_max_attempts	n/a	No login form to protect from guessing
 config	security.content_security_policy	done
 config	security.content_security_policy_report_only	done
@@ -1132,10 +1132,10 @@ config	security.disable_gravatar	n/a	Zenith fetches no third-party avatars
 config	security.disable_initial_admin_creation	n/a	No built-in admin account: the superadmin comes from the Orbit ticket
 config	security.disable_ip_address_login_protection	n/a	No login form to protect from guessing
 config	security.disable_username_login_protection	n/a	No login form to protect from guessing
-config	security.enable_frontend_sandbox_for_plugins	todo
-config	security.encryption.data_keys_cache_cleanup_interval	todo
-config	security.encryption.data_keys_cache_ttl	todo
-config	security.encryption_provider	todo
+config	security.enable_frontend_sandbox_for_plugins	n/a	Zenith loads no plugins
+config	security.encryption.data_keys_cache_cleanup_interval	n/a	One key from the environment encrypts secrets, there are no providers or data keys
+config	security.encryption.data_keys_cache_ttl	n/a	One key from the environment encrypts secrets, there are no providers or data keys
+config	security.encryption_provider	n/a	One key from the environment encrypts secrets, there are no providers or data keys
 config	security.form_action_additional_hosts	todo
 config	security.gravatar_url	n/a	Zenith fetches no third-party avatars
 config	security.secret_key	todo
@@ -1193,25 +1193,25 @@ config	sql_datasources.max_idle_conns_default	todo
 config	sql_datasources.max_open_conns_default	todo
 config	sso_settings.configurable_providers	n/a	No SSO providers to configure: Orbit is the only sign-in
 config	sso_settings.reload_interval	n/a	No SSO providers to configure: Orbit is the only sign-in
-config	storage.allow_unsanitized_svg_upload	todo
+config	storage.allow_unsanitized_svg_upload	n/a	Zenith accepts no file uploads
 config	support_bundles.enabled	todo
 config	support_bundles.public_keys	todo
 config	support_bundles.server_admin_only	todo
 config	time_picker.quick_ranges	todo
-config	tracing.jaeger.address	todo
-config	tracing.jaeger.always_included_tag	todo
-config	tracing.jaeger.disable_shared_zipkin_spans	todo
-config	tracing.jaeger.sampler_param	todo
-config	tracing.jaeger.sampler_type	todo
-config	tracing.jaeger.sampling_server_url	todo
-config	tracing.jaeger.zipkin_propagation	todo
+config	tracing.jaeger.address	n/a	Traces leave Zenith over OTLP only, which Jaeger accepts
+config	tracing.jaeger.always_included_tag	n/a	Traces leave Zenith over OTLP only, which Jaeger accepts
+config	tracing.jaeger.disable_shared_zipkin_spans	n/a	Traces leave Zenith over OTLP only, which Jaeger accepts
+config	tracing.jaeger.sampler_param	n/a	Traces leave Zenith over OTLP only, which Jaeger accepts
+config	tracing.jaeger.sampler_type	n/a	Traces leave Zenith over OTLP only, which Jaeger accepts
+config	tracing.jaeger.sampling_server_url	n/a	Traces leave Zenith over OTLP only, which Jaeger accepts
+config	tracing.jaeger.zipkin_propagation	n/a	Traces leave Zenith over OTLP only, which Jaeger accepts
 config	tracing.opentelemetry.custom_attributes	todo
 config	tracing.opentelemetry.file.capture_duration	todo
 config	tracing.opentelemetry.file.max_file_size_bytes	todo
 config	tracing.opentelemetry.file.path	todo
 config	tracing.opentelemetry.filter_operational_endpoints	todo
-config	tracing.opentelemetry.jaeger.address	todo
-config	tracing.opentelemetry.jaeger.propagation	todo
+config	tracing.opentelemetry.jaeger.address	n/a	Traces leave Zenith over OTLP only, which Jaeger accepts
+config	tracing.opentelemetry.jaeger.propagation	n/a	Traces leave Zenith over OTLP only, which Jaeger accepts
 config	tracing.opentelemetry.otlp.address	done
 config	tracing.opentelemetry.otlp.insecure	todo
 config	tracing.opentelemetry.otlp.propagation	todo
@@ -1230,36 +1230,36 @@ config	unified_alerting.disabled_orgs	todo
 config	unified_alerting.enabled	todo
 config	unified_alerting.evaluation_timeout	todo
 config	unified_alerting.execute_alerts	done
-config	unified_alerting.ha_advertise_address	todo
-config	unified_alerting.ha_gossip_interval	todo
-config	unified_alerting.ha_label	todo
-config	unified_alerting.ha_listen_address	todo
-config	unified_alerting.ha_peer_timeout	todo
-config	unified_alerting.ha_peers	todo
-config	unified_alerting.ha_push_pull_interval	todo
-config	unified_alerting.ha_reconnect_timeout	todo
-config	unified_alerting.ha_redis_address	todo
-config	unified_alerting.ha_redis_cluster_mode_enabled	todo
-config	unified_alerting.ha_redis_db	todo
-config	unified_alerting.ha_redis_max_conns	todo
-config	unified_alerting.ha_redis_password	todo
-config	unified_alerting.ha_redis_peer_name	todo
-config	unified_alerting.ha_redis_prefix	todo
-config	unified_alerting.ha_redis_sentinel_master_name	todo
-config	unified_alerting.ha_redis_sentinel_mode_enabled	todo
-config	unified_alerting.ha_redis_sentinel_password	todo
-config	unified_alerting.ha_redis_sentinel_username	todo
-config	unified_alerting.ha_redis_tls_ca_path	todo
-config	unified_alerting.ha_redis_tls_cert_path	todo
-config	unified_alerting.ha_redis_tls_cipher_suites	todo
-config	unified_alerting.ha_redis_tls_enabled	todo
-config	unified_alerting.ha_redis_tls_insecure_skip_verify	todo
-config	unified_alerting.ha_redis_tls_key_path	todo
-config	unified_alerting.ha_redis_tls_min_version	todo
-config	unified_alerting.ha_redis_tls_server_name	todo
-config	unified_alerting.ha_redis_username	todo
-config	unified_alerting.ha_single_evaluation_alert_broadcast_queue_size	todo
-config	unified_alerting.ha_single_node_evaluation	todo
+config	unified_alerting.ha_advertise_address	n/a	Zenith runs as one process, there is no cluster to coordinate
+config	unified_alerting.ha_gossip_interval	n/a	Zenith runs as one process, there is no cluster to coordinate
+config	unified_alerting.ha_label	n/a	Zenith runs as one process, there is no cluster to coordinate
+config	unified_alerting.ha_listen_address	n/a	Zenith runs as one process, there is no cluster to coordinate
+config	unified_alerting.ha_peer_timeout	n/a	Zenith runs as one process, there is no cluster to coordinate
+config	unified_alerting.ha_peers	n/a	Zenith runs as one process, there is no cluster to coordinate
+config	unified_alerting.ha_push_pull_interval	n/a	Zenith runs as one process, there is no cluster to coordinate
+config	unified_alerting.ha_reconnect_timeout	n/a	Zenith runs as one process, there is no cluster to coordinate
+config	unified_alerting.ha_redis_address	n/a	Zenith runs as one process, there is no cluster to coordinate
+config	unified_alerting.ha_redis_cluster_mode_enabled	n/a	Zenith runs as one process, there is no cluster to coordinate
+config	unified_alerting.ha_redis_db	n/a	Zenith runs as one process, there is no cluster to coordinate
+config	unified_alerting.ha_redis_max_conns	n/a	Zenith runs as one process, there is no cluster to coordinate
+config	unified_alerting.ha_redis_password	n/a	Zenith runs as one process, there is no cluster to coordinate
+config	unified_alerting.ha_redis_peer_name	n/a	Zenith runs as one process, there is no cluster to coordinate
+config	unified_alerting.ha_redis_prefix	n/a	Zenith runs as one process, there is no cluster to coordinate
+config	unified_alerting.ha_redis_sentinel_master_name	n/a	Zenith runs as one process, there is no cluster to coordinate
+config	unified_alerting.ha_redis_sentinel_mode_enabled	n/a	Zenith runs as one process, there is no cluster to coordinate
+config	unified_alerting.ha_redis_sentinel_password	n/a	Zenith runs as one process, there is no cluster to coordinate
+config	unified_alerting.ha_redis_sentinel_username	n/a	Zenith runs as one process, there is no cluster to coordinate
+config	unified_alerting.ha_redis_tls_ca_path	n/a	Zenith runs as one process, there is no cluster to coordinate
+config	unified_alerting.ha_redis_tls_cert_path	n/a	Zenith runs as one process, there is no cluster to coordinate
+config	unified_alerting.ha_redis_tls_cipher_suites	n/a	Zenith runs as one process, there is no cluster to coordinate
+config	unified_alerting.ha_redis_tls_enabled	n/a	Zenith runs as one process, there is no cluster to coordinate
+config	unified_alerting.ha_redis_tls_insecure_skip_verify	n/a	Zenith runs as one process, there is no cluster to coordinate
+config	unified_alerting.ha_redis_tls_key_path	n/a	Zenith runs as one process, there is no cluster to coordinate
+config	unified_alerting.ha_redis_tls_min_version	n/a	Zenith runs as one process, there is no cluster to coordinate
+config	unified_alerting.ha_redis_tls_server_name	n/a	Zenith runs as one process, there is no cluster to coordinate
+config	unified_alerting.ha_redis_username	n/a	Zenith runs as one process, there is no cluster to coordinate
+config	unified_alerting.ha_single_evaluation_alert_broadcast_queue_size	n/a	Zenith runs as one process, there is no cluster to coordinate
+config	unified_alerting.ha_single_node_evaluation	n/a	Zenith runs as one process, there is no cluster to coordinate
 config	unified_alerting.initial_retry_delay	todo
 config	unified_alerting.initialization_timeout	todo
 config	unified_alerting.limit_email_to_org_members	todo
