@@ -948,6 +948,8 @@ pub(super) struct Source {
     pub uid: String,
     pub name: String,
     pub kind: String,
+    /// Whether the caller may query it, and so may pick it.
+    pub usable: bool,
 }
 
 /// The target field that holds the query text of a data source kind.
@@ -984,15 +986,24 @@ struct Editor {
     preview: Option<PanelView>,
 }
 
-pub(super) async fn sources(pool: &PgPool, org_id: i64) -> Result<Vec<Source>, Error> {
-    let rows: Vec<(String, String, String)> =
-        sqlx::query_as("SELECT uid, name, kind FROM data_source WHERE org_id = $1 ORDER BY is_default DESC, name")
-            .bind(org_id)
-            .fetch_all(pool)
-            .await?;
+pub(super) async fn sources(pool: &PgPool, me: &Session) -> Result<Vec<Source>, Error> {
+    let rows: Vec<(String, String, String, bool)> = sqlx::query_as(
+        "SELECT uid, name, kind, resource_level(org_id, 'datasources', id, $2, $3) >= 1
+         FROM data_source WHERE org_id = $1 ORDER BY is_default DESC, name",
+    )
+    .bind(me.org_id)
+    .bind(me.account_id)
+    .bind(&me.org_role)
+    .fetch_all(pool)
+    .await?;
     Ok(rows
         .into_iter()
-        .map(|(uid, name, kind)| Source { uid, name, kind })
+        .map(|(uid, name, kind, usable)| Source {
+            uid,
+            name,
+            kind,
+            usable,
+        })
         .collect())
 }
 
@@ -1046,7 +1057,8 @@ fn apply(panel: &mut Value, form: &HashMap<String, String>, sources: &[Source]) 
         return;
     }
     panel["fieldConfig"]["defaults"]["unit"] = json!(field("unit"));
-    let Some(source) = sources.iter().find(|s| s.uid == field("source")) else {
+    // A source the caller may not query leaves the stored queries as they are.
+    let Some(source) = sources.iter().find(|s| s.usable && s.uid == field("source")) else {
         return;
     };
     let Some(key) = query_key(&source.kind) else { return };
@@ -1112,7 +1124,8 @@ fn editor(
     let uid = text(&found["dashboard"]["uid"]);
     let source = text(&panel["datasource"]["uid"]);
     let source = if source.is_empty() {
-        sources.first().map(|s| s.uid.clone()).unwrap_or_default()
+        let first = sources.iter().find(|s| s.usable);
+        first.map(|s| s.uid.clone()).unwrap_or_default()
     } else {
         source
     };
@@ -1133,7 +1146,9 @@ fn editor(
         Some("expr") => "Query in the language of the data source. Leave a box empty to remove that query.",
         Some("rawSql") => "SQL. Name the time column time. Leave a box empty to remove that query.",
         Some(_) => "Numbers separated by commas, null for a gap. Empty draws a random walk.",
-        None if sources.is_empty() => "No data source yet. An editor adds one through the data source API.",
+        None if !sources.iter().any(|s| s.usable) => {
+            "No data source yet. An editor adds one through the data source API."
+        }
         None => "Zenith cannot edit queries of this data source yet, they are kept as they are.",
     };
     let kind = panel["type"].as_str().unwrap_or("timeseries").to_owned();
@@ -1174,7 +1189,7 @@ async fn editing(
     let (shell, me) = open(base, pool, me, "dashboards").await?;
     me.require_editor().map_err(|e| e.status())?;
     let found = load(pool, &me, uid).await.map_err(|e| e.status())?;
-    let sources = sources(pool, me.org_id).await.map_err(|e| e.status())?;
+    let sources = sources(pool, &me).await.map_err(|e| e.status())?;
     Ok((shell, me, found, sources))
 }
 

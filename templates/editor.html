@@ -28,7 +28,7 @@
   <input class="input" id="unit" name="unit" value="{{ unit }}" maxlength="20">
   <label for="source">Data source</label>
   <select class="select" id="source" name="source">
-    {% for s in sources %}<option value="{{ s.uid }}"{% if s.uid == source %} selected{% endif %}>{{ s.name }} ({{ s.kind }})</option>{% endfor %}
+    {% for s in sources %}{% if s.usable %}<option value="{{ s.uid }}"{% if s.uid == source %} selected{% endif %}>{{ s.name }} ({{ s.kind }})</option>{% elif s.uid == source %}<option value="{{ s.uid }}" selected>{{ s.uid }} (kept as it is)</option>{% endif %}{% endfor %}
   </select>
   <p class="muted" id="query-help">{{ query_help }}</p>
   {% for q in queries %}
