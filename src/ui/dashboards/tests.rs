@@ -853,6 +853,24 @@ async fn one_panel_is_shown_another_way_and_its_queries_downloaded(pool: PgPool)
 }
 
 #[sqlx::test]
+async fn a_sql_expression_is_written_in_the_panel_editor(pool: PgPool) {
+    source(&pool).await;
+    let panel = json!({ "id": 1, "type": "table", "title": "T", "gridPos": {}, "targets": [{ "refId": "A" }] });
+    save(&pool, json!({ "uid": "q", "title": "Q", "panels": [panel] })).await;
+    let form = "version=1&title=T&type=table&width=12&source=test&query0=1&sqlnew=select+*+from+A";
+    assert_eq!(send(&pool, "superadmin", "/d/q/panel/1", Some(form)).await.0, 303);
+    let (status, _, html) = send(&pool, "superadmin", "/d/q/panel/1", None).await;
+    assert_eq!(status, 200, "{html}");
+    assert!(
+        html.contains("SQL expression 2") && html.contains(">select * from A</textarea>"),
+        "{html}"
+    );
+    assert!(html.contains("data-sql=\"/api/ds/query\""), "{html}");
+    let (_, _, app) = send(&pool, "user", "/static/app.js", None).await;
+    assert!(app.contains("textarea[data-sql]"));
+}
+
+#[sqlx::test]
 async fn another_org_cannot_see_or_edit_a_dashboard(pool: PgPool) {
     save(&pool, json!({ "uid": "mine", "title": "Mine" })).await;
     let (_, org) = call(&pool, "POST", "/api/orgs", ADMIN, Some(json!({ "name": "Other" }))).await;

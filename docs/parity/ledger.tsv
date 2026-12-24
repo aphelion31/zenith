@@ -2123,8 +2123,8 @@ toggle	snapshots.kubernetesSnapshots	n/a	Upstream move to Kubernetes-style APIs:
 toggle	splashScreen	n/a	Restyles upstream controls and pages, Zenith has its own interface
 toggle	splunk.useLegacyResultsApi	n/a	Splunk is a plugin that is not among the data sources of Zenith
 toggle	sqlExpressions	done
-toggle	sqlExpressionsCodeMirror	todo	SQL expressions have no code editor with highlighting
-toggle	sqlExpressionsColumnAutoComplete	todo	SQL expressions have no column name completion
+toggle	sqlExpressionsCodeMirror	done
+toggle	sqlExpressionsColumnAutoComplete	done
 toggle	sseExpressionErrorIsolation	done
 toggle	sseGroupByDatasource	n/a	Queries of one request already run side by side
 toggle	stateTimeline.nameAboveBars	todo	The state timeline cannot put series names above the bars
