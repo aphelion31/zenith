@@ -1317,3 +1317,61 @@ async fn cloudwatch_searches_anomalies_annotations_and_roles(pool: PgPool) {
         "{out}"
     );
 }
+
+#[sqlx::test]
+async fn azure_resource_graph_traces_and_clouds(pool: PgPool) {
+    let (url, seen) = stub(json!({
+        "access_token": "tok",
+        "data": { "columns": [{ "name": "name", "type": "string" }], "rows": [["vm1"]] },
+        "tables": [{ "columns": [], "rows": [
+            ["op1", "s1", "op1", "GET /", "web", "2023-11-14T22:13:20Z", 12.5, "True"]
+        ] }]
+    }))
+    .await;
+    let source = |name: &str, extra: Value| {
+        let mut data = json!({ "tenantId": "t1", "clientId": "c1", "subscriptionId": "s1" });
+        data.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+        json!({ "name": name, "type": "grafana-azure-monitor-datasource", "url": url,
+                "jsonData": data, "secureJsonData": { "clientSecret": "shh" } })
+    };
+    let uid = create(&pool, source("Az", json!({}))).await;
+    let (status, out) = query(
+        &pool,
+        json!([
+            { "refId": "A", "datasource": { "uid": uid }, "queryType": "Azure Resource Graph",
+              "azureResourceGraph": { "query": "resources | project name" } },
+            { "refId": "B", "datasource": { "uid": uid }, "queryType": "Azure Traces",
+              "azureTraces": { "resources": ["/subscriptions/s1/x"], "operationId": "op1" } },
+        ]),
+    )
+    .await;
+    assert_eq!(status, 200, "{out}");
+    assert_eq!(values(&out, "A"), json!([["vm1"]]));
+    assert_eq!(values(&out, "B")[2], json!([""]));
+    assert_eq!(values(&out, "B")[7], json!([12.5]));
+    assert!(seen.lock().unwrap().join("\n").contains("\"subscriptions\":[\"s1\"]"));
+
+    let ask = |uid: String| {
+        let pool = pool.clone();
+        async move {
+            let ask = json!([{ "refId": "A", "datasource": { "uid": uid }, "queryType": "Azure Resource Graph",
+                               "azureResourceGraph": { "query": "q" } }]);
+            let out = query(&pool, ask).await.1;
+            out["results"]["A"]["error"].as_str().unwrap_or_default().to_owned()
+        }
+    };
+    let unknown = create(&pool, source("Far", json!({ "cloudName": "far" }))).await;
+    assert!(ask(unknown.clone()).await.contains("no Azure cloud"));
+    let clouds = json!([{ "name": "far", "aadAuthority": "https://login.far.test",
+                          "properties": { "resourceManager": "https://m.far.test", "logAnalytics": "https://l.far.test" } }]);
+    assert_eq!(limited(|l| l.azure_clouds = clouds.to_string(), ask(unknown)).await, "");
+    let machine = create(&pool, source("Msi", json!({ "azureAuthType": "msi" }))).await;
+    assert!(ask(machine.clone()).await.contains("not allowed"));
+    assert!(
+        limited(|l| l.azure_managed_identity = true, ask(machine))
+            .await
+            .contains("own URL")
+    );
+    let workload = create(&pool, source("Wl", json!({ "azureAuthType": "workloadidentity" }))).await;
+    assert!(ask(workload).await.contains("not allowed"));
+}

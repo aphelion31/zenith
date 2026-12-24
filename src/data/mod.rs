@@ -126,6 +126,14 @@ pub(crate) struct Limits {
     pub aws_assume_role: bool,
     pub aws_external_id: String,
     pub aws_session_seconds: usize,
+    pub azure_cloud: String,
+    pub azure_clouds: String,
+    pub azure_managed_identity: bool,
+    pub azure_managed_identity_client: String,
+    pub azure_workload_identity: bool,
+    pub azure_workload_tenant: String,
+    pub azure_workload_client: String,
+    pub azure_workload_token_file: String,
 }
 
 impl Default for Limits {
@@ -144,6 +152,14 @@ impl Default for Limits {
             aws_assume_role: true,
             aws_external_id: String::new(),
             aws_session_seconds: 900,
+            azure_cloud: String::new(),
+            azure_clouds: String::new(),
+            azure_managed_identity: false,
+            azure_managed_identity_client: String::new(),
+            azure_workload_identity: false,
+            azure_workload_tenant: String::new(),
+            azure_workload_client: String::new(),
+            azure_workload_token_file: String::new(),
         }
     }
 }
@@ -164,6 +180,16 @@ impl Limits {
             user_agent: text("dataproxy.user_agent").map_or(base.user_agent, str::to_owned),
             log_requests: text("dataproxy.logging") == Some("true"),
             expressions: text("expressions.enabled") != Some("false"),
+            azure_cloud: text("azure.cloud").unwrap_or_default().to_owned(),
+            azure_clouds: text("azure.clouds_config").unwrap_or_default().to_owned(),
+            azure_managed_identity: text("azure.managed_identity_enabled") == Some("true"),
+            azure_managed_identity_client: text("azure.managed_identity_client_id").unwrap_or_default().to_owned(),
+            azure_workload_identity: text("azure.workload_identity_enabled") == Some("true"),
+            azure_workload_tenant: text("azure.workload_identity_tenant_id").unwrap_or_default().to_owned(),
+            azure_workload_client: text("azure.workload_identity_client_id").unwrap_or_default().to_owned(),
+            azure_workload_token_file: text("azure.workload_identity_token_file")
+                .unwrap_or_default()
+                .to_owned(),
             aws_providers: text("aws.allowed_auth_providers").map_or(base.aws_providers, str::to_owned),
             aws_assume_role: text("aws.assume_role_enabled") != Some("false"),
             aws_external_id: text("aws.external_id").unwrap_or_default().to_owned(),
