@@ -53,14 +53,8 @@ const LOKI: &[Field] = &[
     ),
 ];
 
-const SQL: &[Field] = &[
-    ("rawSql", "SQL", Text),
-    (
-        "format",
-        "Result is",
-        Choice(&[("", "A table"), ("time_series", "Series over time")]),
-    ),
-];
+/// The result format follows the panel, so it has no box.
+const SQL: &[Field] = &[("rawSql", "SQL", Text)];
 
 const TESTDATA: &[Field] = &[("stringInput", "Numbers", Text)];
 
@@ -592,11 +586,11 @@ pub(super) fn inputs(fields: &[Field], target: &Value, prefix: &str) -> Vec<Inpu
         .collect()
 }
 
-/// Whether the form says anything in words for these fields. Choices and ticks always have a
-/// value, so they alone do not make a query.
+/// Whether the form says anything for these fields: a filled box or a choice other than the
+/// default. A tick box always has a value, so it alone does not make a query.
 pub(super) fn said(fields: &[Field], form: &HashMap<String, String>, prefix: &str) -> bool {
     fields.iter().any(|&(path, _, shape)| {
-        !matches!(shape, Tick(_) | Choice(_))
+        !matches!(shape, Tick(_))
             && form
                 .get(&format!("{prefix}{path}"))
                 .is_some_and(|v| !v.trim().is_empty())
