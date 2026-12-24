@@ -339,9 +339,17 @@ fn named(zone: &str) -> Option<Tz> {
 pub(super) async fn zone(pool: &PgPool, me: &Session, board: &Value) -> Result<Option<Tz>, Error> {
     let Json(mine) = preferences::mine(me.clone(), State(pool.clone())).await?;
     let Json(org) = preferences::org(me.clone(), State(pool.clone())).await?;
-    Ok([&board["timezone"], &mine["timezone"], &org["timezone"]]
+    let chosen = [&board["timezone"], &mine["timezone"], &org["timezone"]]
         .into_iter()
-        .find_map(|zone| named(zone.as_str()?)))
+        .find_map(|zone| named(zone.as_str()?));
+    match chosen {
+        Some(zone) => Ok(Some(zone)),
+        // What the server shows people and dashboards that chose nothing.
+        None => {
+            let default = platform::stored(pool, "date_formats.default_timezone").await;
+            Ok(default.and_then(|zone| named(&zone)))
+        }
+    }
 }
 
 /// Where the days, weeks and fiscal years of a dashboard start.
