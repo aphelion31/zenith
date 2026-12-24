@@ -2036,7 +2036,7 @@ toggle	lokiLogsDataplane	done	The query API answers so for sources with jsonData
 toggle	lokiQueryLimitsContext	n/a	Tunes the requests of the upstream Loki plugin without changing results
 toggle	lokiQuerySplitting	done
 toggle	lokiRunQueriesInParallel	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
-toggle	lokiShardSplitting	todo	Loki queries are not split by stream shard
+toggle	lokiShardSplitting	done	Per source with jsonData.shardSplitting
 toggle	managedPluginsV2	n/a	No plugin runtime to switch
 toggle	metricsFromProfiles	done
 toggle	mlExpressions	n/a	Needs the hosted upstream Machine Learning app
