@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Advisor | Zenith{% endblock %}
+{% block content %}
+<div class="heading">
+  <h1>Advisor</h1>
+  <form method="get"><button class="btn" type="submit" name="run" value="1">{% if checks.is_some() %}Run again{% else %}Run checks{% endif %}</button></form>
+</div>
+{% if let Some(checks) = checks %}
+{% for c in checks %}
+<section>
+  <h2>{{ c.title }}</h2>
+  {% if c.findings.is_empty() %}<p class="muted">Nothing to fix.</p>
+  {% else %}
+  <p>{{ c.advice }}</p>
+  <ul class="boards">
+    {% for f in c.findings %}<li><div><a class="board" href="{{ shell.base.url(&f.link) }}">{{ f.what }}</a><p class="muted">{{ f.why }}</p></div></li>{% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% endfor %}
+{% else %}
+<div class="nodata"><p>The checks look for data sources that do not answer, dashboards without their data source, rules that fail, notifications that do not arrive and unused tokens. They change nothing.</p></div>
+{% endif %}
+{% endblock %}
