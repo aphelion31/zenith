@@ -2,6 +2,7 @@
 //! Dependencies: askama (templates/panel_plot.html), ui::chart. Main: `Plot`, `Scale`. Side effects: None.
 
 use askama::Template;
+use serde_json::Value;
 
 use super::pct;
 use crate::{
