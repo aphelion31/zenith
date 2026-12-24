@@ -8,6 +8,7 @@ use axum::{
     Json,
     extract::{Query, State},
 };
+use futures_util::future::join_all;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
@@ -77,7 +78,14 @@ async fn stored(pool: &PgPool, me: &Session, uid: &str, entry: &Value, range: Ra
 }
 
 /// Events from a data source: a time column, and optionally `timeend` and `text`.
-async fn queried(pool: &PgPool, me: &Session, entry: &Value, name: &str, range: Range) -> Result<Vec<Event>, String> {
+async fn queried(
+    pool: &PgPool,
+    me: &Session,
+    entry: &Value,
+    vars: &Variables,
+    name: &str,
+    range: Range,
+) -> Result<Vec<Event>, String> {
     let mut query = entry["target"].as_object().cloned().unwrap_or_default();
     for key in ["rawSql", "rawQuery", "expr", "query"] {
         if !query.contains_key(key) && entry[key].is_string() {
@@ -85,9 +93,12 @@ async fn queried(pool: &PgPool, me: &Session, entry: &Value, name: &str, range: 
         }
     }
     query.insert("refId".into(), json!("A"));
-    query.insert("datasource".into(), entry["datasource"].clone());
     query.insert("format".into(), json!("table"));
-    let queries = vec![Value::Object(query)];
+    // Filled like a panel, so that values are written the way this source needs them.
+    let mut filled = vars.apply(&json!({ "datasource": entry["datasource"], "targets": [query] }));
+    let mut query = filled["targets"][0].take();
+    query["datasource"] = filled["datasource"].take();
+    let queries = vec![query];
     access::require_sources(pool, me.org_id, me.account_id, &me.org_role, &queries)
         .await
         .map_err(|e| e.to_string())?;
@@ -131,12 +142,60 @@ async fn queried(pool: &PgPool, me: &Session, entry: &Value, name: &str, range: 
     Ok(events)
 }
 
-/// Every annotation query of the board with its switch, and the events of those that are on.
+/// One annotation query: its switch, and its events when it is on.
+#[allow(clippy::too_many_arguments)]
+async fn one(
+    pool: &PgPool,
+    me: &Session,
+    uid: &str,
+    entry: &Value,
+    vars: &Variables,
+    range: Range,
+    key: String,
+    chosen: &HashMap<String, String>,
+) -> (Option<Toggle>, Vec<Event>) {
+    let filled = vars.apply(entry);
+    let name = filled["name"].as_str().unwrap_or("Annotations").to_owned();
+    let on = chosen.get(&key).map_or(entry["enable"] != false, |state| state == "on");
+    let (mut events, mut error) = (Vec::new(), None);
+    if on {
+        let source = filled["datasource"]["type"].as_str();
+        let own = entry["builtIn"].as_i64() == Some(1)
+            || filled["datasource"].is_null()
+            || matches!(source, Some("grafana" | "datasource"))
+            || filled["datasource"] == "-- Grafana --";
+        let found = if own {
+            stored(pool, me, uid, &filled, range).await
+        } else {
+            queried(pool, me, entry, vars, &name, range).await
+        };
+        match found {
+            Ok(found) => events = found,
+            Err(message) => error = Some(message),
+        }
+    }
+    let level = Level::of(entry["iconColor"].as_str().unwrap_or_default(), Level::Plain).class();
+    let filter = entry["filter"]["ids"].as_array().map(|ids| {
+        let ids = ids.iter().filter_map(Value::as_i64).collect();
+        (entry["filter"]["exclude"] == true, ids)
+    });
+    for event in &mut events {
+        event.level = level;
+        event.filter.clone_from(&filter);
+    }
+    // Hidden queries still run, they only have no switch.
+    let shown = entry["hide"] != true || error.is_some();
+    (shown.then(|| Toggle { name, key, on, error }), events)
+}
+
+/// Every annotation query of the board with its switch, and the events of those that are on. The
+/// queries run together, the switches keep the order of the dashboard.
 pub async fn load(
     pool: &PgPool,
     me: &Session,
     uid: &str,
     board: &Value,
+    vars: &Variables,
     range: Range,
     chosen: &HashMap<String, String>,
 ) -> (Vec<Toggle>, Vec<Event>) {
@@ -144,33 +203,13 @@ pub async fn load(
     let implied = [json!({ "name": "Notes", "builtIn": 1, "enable": true })];
     let list = board["annotations"]["list"].as_array();
     let list = list.filter(|l| !l.is_empty()).map_or(&implied[..], Vec::as_slice);
-    let (mut toggles, mut events) = (Vec::new(), Vec::new());
-    for (i, entry) in list.iter().take(MAX_QUERIES).enumerate() {
-        let key = format!("ann-{i}");
-        let name = entry["name"].as_str().unwrap_or("Annotations").to_owned();
-        let on = chosen.get(&key).map_or(entry["enable"] != false, |state| state == "on");
-        let mut error = None;
-        if on {
-            let source = entry["datasource"]["type"].as_str();
-            let own = entry["builtIn"].as_i64() == Some(1)
-                || entry["datasource"].is_null()
-                || matches!(source, Some("grafana" | "datasource"))
-                || entry["datasource"] == "-- Grafana --";
-            let found = if own {
-                stored(pool, me, uid, entry, range).await
-            } else {
-                queried(pool, me, entry, &name, range).await
-            };
-            match found {
-                Ok(found) => events.extend(found),
-                Err(message) => error = Some(message),
-            }
-        }
-        // Hidden queries still run, they only have no switch.
-        if entry["hide"] != true || error.is_some() {
-            toggles.push(Toggle { name, key, on, error });
-        }
-    }
+    let queries = list
+        .iter()
+        .take(MAX_QUERIES)
+        .enumerate()
+        .map(|(i, entry)| one(pool, me, uid, entry, vars, range, format!("ann-{i}"), chosen));
+    let (toggles, events): (Vec<_>, Vec<_>) = join_all(queries).await.into_iter().unzip();
+    let mut events: Vec<Event> = events.into_iter().flatten().collect();
     events.sort_by_key(|e| e.from);
-    (toggles, events)
+    (toggles.into_iter().flatten().collect(), events)
 }
