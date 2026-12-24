@@ -56,7 +56,7 @@ pub(super) const QUICK: [(&str, &str); 6] = [
 ];
 pub(super) const REFRESH: [&str; 5] = ["10s", "30s", "1m", "5m", "15m"];
 /// Panel types the editor offers.
-const TYPES: [(&str, &str); 28] = [
+pub(super) const TYPES: [(&str, &str); 28] = [
     ("timeseries", "Line over time"),
     ("barchart", "Bars"),
     ("stat", "Latest value"),
@@ -2165,6 +2165,7 @@ fn apply(panel: &mut Value, form: &HashMap<String, String>, sources: &[Source]) 
         panel["gridPos"]["y"] = json!(row.saturating_sub(1).min(100_000));
     }
     panels::standard::apply(panel, form);
+    panels::apply_options(panel, form);
     if panel["type"] == "text" {
         panel["options"]["content"] = json!(field("content"));
         let mode = field("text_mode");
@@ -2173,7 +2174,6 @@ fn apply(panel: &mut Value, form: &HashMap<String, String>, sources: &[Source]) 
         }
         return;
     }
-    panels::apply_options(panel, form);
     panel["fieldConfig"]["defaults"]["unit"] = json!(field("unit"));
     // A source the caller may not query leaves the stored queries as they are.
     let Some(source) = sources.iter().find(|s| s.usable && s.uid == field("source")) else {
