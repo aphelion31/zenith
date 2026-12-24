@@ -24,6 +24,17 @@ pub struct Series {
     pub points: Vec<(i64, Option<f64>)>,
 }
 
+/// A note on a moment or a span, drawn over line charts and listed under them.
+#[derive(Clone)]
+pub struct Event {
+    /// Unix seconds.
+    pub from: i64,
+    pub to: Option<i64>,
+    pub text: String,
+    /// The panel it was written on, 0 for every panel.
+    pub panel: i64,
+}
+
 pub struct Chart {
     /// Unique on the page, it prefixes element ids.
     pub id: String,
@@ -53,6 +64,8 @@ struct View<'a> {
     stats: Vec<Stat<'a>>,
     table: Option<Table<'a>>,
     folded: bool,
+    /// (Unix seconds, time, text) of the annotations.
+    events: Vec<(i64, String, &'a str)>,
     summary: String,
     dated: bool,
 }
@@ -69,6 +82,8 @@ struct Plot {
     limits: Vec<(String, &'static str, String)>,
     /// Left edge and width in percent of the plot.
     gaps: Vec<(String, String)>,
+    /// (left, width of a span, text) of annotations.
+    events: Vec<(String, Option<String>, String)>,
 }
 
 struct Tick {
@@ -111,6 +126,11 @@ struct Table<'a> {
 impl Chart {
     /// HTML for the chart, safe to insert with `|safe`: every text in it is escaped.
     pub fn render(&self) -> askama::Result<String> {
+        self.render_with(&[])
+    }
+
+    /// The chart with annotations on it.
+    pub fn render_with(&self, events: &[Event]) -> askama::Result<String> {
         let data: Vec<BTreeMap<i64, Option<f64>>> = self
             .series
             .iter()
@@ -185,12 +205,35 @@ impl Chart {
             .chars()
             .filter(|c| c.is_ascii_alphanumeric() || *c == '-')
             .collect();
+        let mut plot = (drawn && !empty).then(|| plot(self.kind == Kind::Bar, &data, &times, dated, &self.options));
+        // Bars sit in equal slots rather than on a time scale, so their notes are only listed.
+        if let (Some(plot), Some(&first), Some(&last)) = (plot.as_mut(), times.first(), times.last())
+            && self.kind == Kind::Line
+            && first < last
+        {
+            let at = |t: i64| (t.clamp(first, last) - first) as f64 / (last - first) as f64 * 100.0;
+            let inside = events
+                .iter()
+                .filter(|e| e.from <= last && e.to.unwrap_or(e.from) >= first);
+            plot.events = inside
+                .map(|e| {
+                    let (left, right) = (at(e.from), at(e.to.unwrap_or(e.from)));
+                    let width = e.to.map(|_| pct(right - left));
+                    (pct(left), width, e.text.as_str().to_owned())
+                })
+                .collect();
+        }
         View {
             id,
+            events: events
+                .iter()
+                .filter(|_| drawn)
+                .map(|e| (e.from, format!("{} UTC", clock(e.from, true)), e.text.as_str()))
+                .collect(),
             title: &self.title,
             unit: &self.unit,
             stat,
-            plot: (drawn && !empty).then(|| plot(self.kind == Kind::Bar, &data, &times, dated, &self.options)),
+            plot,
             stats,
             table: table.filter(|_| !empty || self.kind == Kind::Table),
             folded: drawn,

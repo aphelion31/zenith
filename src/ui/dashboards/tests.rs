@@ -226,6 +226,34 @@ async fn dashboard_and_panel_links_are_shown_and_checked(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn annotations_are_drawn_and_can_be_switched_off(pool: PgPool) {
+    source(&pool).await;
+    save(
+        &pool,
+        json!({ "uid": "n", "title": "Noted", "panels": [panel(1, "timeseries", "Load", "1,2,3"),
+                                                          panel(2, "timeseries", "Other", "1,2,3")] }),
+    )
+    .await;
+    let now = now_ms();
+    for (text, id) in [("Deploy <b>", 0), ("Only on one", 1)] {
+        let note = json!({ "dashboardUID": "n", "panelId": id, "time": now - 3_600_000, "text": text });
+        let (status, out) = call(&pool, "POST", "/api/annotations", ADMIN, Some(note)).await;
+        assert_eq!(status, 200, "{out}");
+    }
+    let (status, _, html) = send(&pool, "user", "/d/n", None).await;
+    assert_eq!(status, 200, "{html}");
+    assert!(html.contains("class=\"event\""), "{html}");
+    assert!(
+        html.contains("Annotations (2)") && html.contains("Annotations (1)"),
+        "{html}"
+    );
+    assert!(!html.contains("Deploy <b>"));
+    assert!(html.contains("href=\"/d/n?ann-0=off\""), "{html}");
+    let (_, _, html) = send(&pool, "user", "/d/n?ann-0=off", None).await;
+    assert!(!html.contains("Only on one") && html.contains("Notes: off"), "{html}");
+}
+
+#[sqlx::test]
 async fn time_range_and_refresh_come_from_the_address_then_the_dashboard(pool: PgPool) {
     save(
         &pool,

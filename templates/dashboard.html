@@ -35,6 +35,12 @@
   <button class="btn" data-variant="outline" type="submit">Apply</button>
 </form>
 {% endif %}
+{% if !annotations.is_empty() %}
+<div class="board-links toggles" role="group" aria-label="Annotations">
+  <span class="muted">Annotations:</span>
+  {% for (t, url) in annotations %}<a class="link" role="button" aria-pressed="{{ t.on }}" href="{{ url }}">{{ t.name }}: {% if t.on %}on{% else %}off{% endif %}</a>{% if let Some(e) = t.error %}<span class="failure">{{ e }}</span>{% endif %}{% endfor %}
+</div>
+{% endif %}
 <nav class="ranges" aria-label="Time range">
   {% for (label, url, current) in quick %}<a href="{{ url }}"{% if current %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
 </nav>

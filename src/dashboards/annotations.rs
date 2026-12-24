@@ -86,7 +86,7 @@ async fn find(pool: &PgPool, me: &Session, filter: Filter) -> Result<Value, Erro
     Ok(found)
 }
 
-async fn list(
+pub(crate) async fn list(
     me: Session,
     State(pool): State<PgPool>,
     Query(params): Query<Vec<(String, String)>>,

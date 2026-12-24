@@ -21,6 +21,8 @@ use sqlx::PgPool;
 
 use super::{Base, Chart, Kind, Series, Shell, chart::clock, failed, open, page, problem};
 use super::{
+    chart::Event,
+    events::{self, Toggle},
     layout,
     links::{self, Link},
     markdown,
@@ -557,6 +559,19 @@ pub(super) async fn draw(
     range: Range,
     id: String,
 ) -> PanelView {
+    draw_marked(pool, org_id, account, panel, range, id, &[]).await
+}
+
+/// `draw` with the annotations that belong on the panel.
+async fn draw_marked(
+    pool: PgPool,
+    org_id: i64,
+    account: (i64, String),
+    panel: Value,
+    range: Range,
+    id: String,
+    events: &[Event],
+) -> PanelView {
     let title = text(&panel["title"]);
     let kind = panel["type"].as_str().unwrap_or("timeseries").to_owned();
     let mut view = PanelView {
@@ -663,7 +678,7 @@ pub(super) async fn draw(
                 series,
                 options: Options::read(&panel),
             }
-            .render()
+            .render_with(events)
         }
         None => match frames.first() {
             Some((_, frame)) => {
@@ -699,6 +714,8 @@ pub(super) async fn draw(
 #[derive(Template)]
 #[template(path = "dashboard.html")]
 struct View {
+    /// Each annotation query with the address that flips it.
+    annotations: Vec<(Toggle, String)>,
     links: Vec<Link>,
     /// Links to dashboards picked by tag: (title, folded into a menu, links).
     tagged: Vec<(String, bool, Vec<Link>)>,
@@ -736,6 +753,17 @@ async fn view_slug(
     Path((uid, _)): Path<(String, String)>,
 ) -> Response {
     view(base, pool, me, params, Path(uid)).await
+}
+
+/// The page's address with one parameter set to `value`.
+fn flip(path: &str, pairs: &[(String, String)], key: &str, value: &str) -> String {
+    let mut query: Vec<String> = pairs
+        .iter()
+        .filter(|(k, _)| k != key)
+        .map(|(k, v)| format!("{}={}", encode(k), encode(v)))
+        .collect();
+    query.push(format!("{key}={value}"));
+    format!("{path}?{}", query.join("&"))
 }
 
 async fn view(
@@ -786,6 +814,14 @@ async fn view(
         time: &time,
         vars: &chosen,
     };
+    let (toggles, found) = events::load(&pool, &me, &uid, board, when.range, &params).await;
+    let annotations = toggles
+        .into_iter()
+        .map(|t| {
+            let url = flip(&path, &pairs, &t.key, if t.on { "off" } else { "on" });
+            (t, url)
+        })
+        .collect();
     let mut running = tokio::task::JoinSet::new();
     for (i, placed) in all.into_iter().enumerate() {
         let layout::Placed { panel, row } = placed;
@@ -798,16 +834,17 @@ async fn view(
         let panel_links = links::list(&panel["links"], &here);
         // The heading of a row is a link that flips it, keeping the rest of the address.
         let row = row.map(|(key, open)| {
-            let mut query: Vec<String> = pairs
-                .iter()
-                .filter(|(k, _)| *k != key)
-                .map(|(k, v)| format!("{}={}", encode(k), encode(v)))
-                .collect();
-            query.push(format!("{key}={}", if open { "closed" } else { "open" }));
-            (format!("{path}?{}", query.join("&")), open)
+            let next = if open { "closed" } else { "open" };
+            (flip(&path, &pairs, &key, next), open)
         });
+        let id = panel["id"].as_i64();
+        let marks: Vec<Event> = found
+            .iter()
+            .filter(|e| e.panel == 0 || Some(e.panel) == id)
+            .cloned()
+            .collect();
         running.spawn(async move {
-            let mut view = draw(pool, org_id, account, panel, range, format!("p{i}")).await;
+            let mut view = draw_marked(pool, org_id, account, panel, range, format!("p{i}"), &marks).await;
             view.edit = edit;
             view.row = row;
             view.links = panel_links;
@@ -851,7 +888,7 @@ async fn view(
     drawn.sort_by_key(|(i, _)| *i);
 
     // Picked variables and opened rows travel with every link of this page.
-    let carried = |key: &str| key.starts_with("var-") || key.starts_with("row-");
+    let carried = |key: &str| ["var-", "row-", "ann-"].iter().any(|p| key.starts_with(p));
     let picked: String = pairs
         .iter()
         .filter(|(key, _)| carried(key))
@@ -880,6 +917,7 @@ async fn view(
         &View {
             shell,
             links: direct,
+            annotations,
             tagged,
             title: vars.title(&text(&board["title"])),
             picked: pairs.iter().filter(|(key, _)| carried(key)).cloned().collect(),
