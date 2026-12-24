@@ -18,7 +18,7 @@
       {% for row in rows %}
       <tr>{% for cell in row %}<td class="{{ heads[loop.index0].align }} {{ heads[loop.index0].kind }}{% if let Some(_) = cell.text %} {{ cell.level }}{% else %} missing{% endif %}">
         {%- if let Some(text) = cell.text -%}
-        {%- if let Some(t) = cell.t %}<span data-t="{{ t }}" data-dated>{{ text }}</span>{% elif !cell.links.is_empty() %}{% for (url, title, new_tab) in cell.links %}<a class="link" href="{{ url }}" title="{{ title }}"{% if *new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>{% if loop.first %}{{ text }}{% else %}{{ title }}{% endif %}</a> {% endfor %}{% else %}{{ text }}{% endif -%}
+        {%- if let Some(t) = cell.t %}<span data-t="{{ t }}" data-dated>{{ text }}</span>{% elif !cell.links.is_empty() %}{% for l in cell.links %}<a class="link" href="{{ l.url }}" title="{{ l.title }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>{% if loop.first %}{{ text }}{% else %}{{ l.title }}{% endif %}</a> {% endfor %}{% else %}{{ text }}{% endif -%}
         {%- if let Some(fill) = cell.fill %}<svg class="meter {{ cell.level }}" aria-hidden="true" focusable="false"><rect class="track" width="100%" height="100%" /><rect class="fill" width="{{ fill }}" height="100%" /></svg>{% endif -%}
         {%- else %}No data{% endif -%}
       </td>{% endfor %}</tr>

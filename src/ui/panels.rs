@@ -13,9 +13,9 @@ use serde_json::Value;
 use super::table::Page;
 use super::{
     chart::{Chart, Kind, Series, clock, number},
-    options::{Level, Look, Options, Stack},
+    options::{Jump, Level, Look, Options, Stack, field_name},
 };
-use crate::frame::{Field, Frame, Values};
+use crate::frame::{Frame, Values};
 
 mod alertlist;
 mod annolist;
@@ -66,17 +66,20 @@ pub(super) struct Item<'a> {
     pub(super) text: String,
     pub(super) level: &'static str,
     pub(super) words: String,
+    pub(super) links: Vec<Jump>,
 }
 
-fn item<'a>(series: &'a Series, options: &Options) -> Item<'a> {
+fn item<'a>(series: &'a Series, options: &Options, index: usize) -> Item<'a> {
     let options = options.field(&series.name, "number", "");
     let values: Vec<Option<f64>> = series.points.iter().map(|p| p.1.filter(|v| v.is_finite())).collect();
     let value = options.reduce(&values);
     let (level, words) = value.map(|v| options.level(v)).unwrap_or_default();
     let mapped = options.map(value.map(|v| v.to_string()).as_deref());
-    let level = mapped
-        .as_ref()
-        .map_or(level, |m| if m.1 == Level::Plain { level } else { m.1 });
+    // A mapping colour wins over the scheme, the scheme over the thresholds.
+    let class = match mapped.as_ref().filter(|m| m.1 != Level::Plain) {
+        Some(mapped) => mapped.1.class(),
+        None => options.paint(&series.name, value, index).unwrap_or(level.class()),
+    };
     let text = mapped.map_or_else(
         || {
             value.map_or_else(
@@ -86,43 +89,78 @@ fn item<'a>(series: &'a Series, options: &Options) -> Item<'a> {
         },
         |m| m.0,
     );
+    let raw = value.map(|v| v.to_string()).unwrap_or_default();
     Item {
-        name: options
-            .name
-            .clone()
-            .map_or(Cow::Borrowed(series.name.as_str()), Cow::Owned),
+        links: options.jumps(&series.name, &raw, &text, &[]),
+        name: match &options.name {
+            Some(_) => Cow::Owned(options.title(&series.name)),
+            None => Cow::Borrowed(series.name.as_str()),
+        },
         value,
         text,
-        level: level.class(),
+        level: class,
         words,
     }
+}
+
+/// A picked text field, shown as it is or as its mapping says.
+fn word<'a>(name: &str, word: &str, options: &Options, index: usize) -> Item<'a> {
+    let own = options.field(name, "string", "");
+    let mapped = own.map(Some(word));
+    let class = match mapped.as_ref().filter(|m| m.1 != Level::Plain) {
+        Some(mapped) => mapped.1.class(),
+        None => own.paint(name, None, index).unwrap_or_default(),
+    };
+    let text = mapped.map_or_else(|| word.to_owned(), |m| m.0);
+    Item {
+        links: own.jumps(name, word, &text, &[]),
+        name: Cow::Owned(own.title(name)),
+        value: None,
+        text,
+        level: class,
+        words: String::new(),
+    }
+}
+
+/// Every value of every series, for bounds the panel does not set.
+fn values(series: &[Series]) -> impl Iterator<Item = f64> {
+    series.iter().flat_map(|s| s.points.iter().filter_map(|p| p.1))
 }
 
 /// The items of a panel: one per series, or one per reading when it lists all values.
 fn items<'a>(series: &'a [Series], options: &Options) -> Vec<Item<'a>> {
     let limit = options.look.limit.unwrap_or(MAX_ITEMS).min(MAX_ITEMS);
-    let series = series.iter().filter(|s| !options.field(&s.name, "number", "").hidden);
+    let texts = options.texts().iter().enumerate();
+    let texts = texts.map(|(i, (name, text))| word(name, text, options, i));
+    let series = series
+        .iter()
+        .filter(|s| options.picks(&s.name) && !options.field(&s.name, "number", "").hidden);
     if !options.look.all_values {
-        return series.take(limit).map(|s| item(s, options)).collect();
+        let numbers = series.enumerate().map(|(i, s)| item(s, options, i));
+        return numbers.chain(texts).take(limit).collect();
     }
-    series
+    let mut out: Vec<Item> = series
         .flat_map(|s| s.points.iter().map(move |point| (s, *point)))
         .take(limit)
-        .map(|(s, point)| {
+        .enumerate()
+        .map(|(i, (s, point))| {
             let one = Series {
                 name: format!("{} {}", s.name, clock(point.0, true)),
                 points: vec![point],
             };
-            let read = item(&one, options);
+            let read = item(&one, options, i);
             Item {
                 name: Cow::Owned(read.name.into_owned()),
                 value: read.value,
                 text: read.text,
                 level: read.level,
                 words: read.words,
+                links: read.links,
             }
         })
-        .collect()
+        .collect();
+    out.extend(texts.take(limit.saturating_sub(out.len())));
+    out
 }
 
 /// Position of `value` between `min` and `max` in percent.
@@ -154,6 +192,7 @@ pub(super) struct Bar<'a> {
 }
 
 pub(super) fn bars<'a>(series: &'a [Series], options: &Options) -> (Vec<Bar<'a>>, String, String) {
+    let options = &*options.spanned(values(series));
     let items = items(series, options);
     let (min, max) = bounds(&items, options);
     let limits: Vec<String> = options
@@ -193,12 +232,16 @@ pub(super) struct Slice<'a> {
     pub(super) share: String,
     pub(super) path: String,
     pub(super) style: usize,
+    /// The class of the colour scheme, over the colour of the style.
+    pub(super) tone: &'static str,
+    pub(super) links: Vec<Jump>,
     /// Text on the slice with its place, empty without labels.
     pub(super) label: (String, String, String),
 }
 
 /// Shares of the positive values, clockwise from the top.
 pub(super) fn slices<'a>(series: &'a [Series], options: &Options, donut: bool) -> Vec<Slice<'a>> {
+    let options = &*options.spanned(values(series));
     let items: Vec<Item> = items(series, options)
         .into_iter()
         .filter(|i| i.value.is_some_and(|v| v > 0.0))
@@ -214,6 +257,8 @@ pub(super) fn slices<'a>(series: &'a [Series], options: &Options, donut: bool) -
         .into_iter()
         .enumerate()
         .map(|(i, item)| {
+            // Without a scheme the slices keep the series colours, thresholds do not repaint them.
+            let tone = options.paint(&item.name, item.value, i).map_or("", |_| item.level);
             // A full circle cannot be one arc, so a lone slice stops just short of it.
             let part = (item.value.unwrap_or_default() / total).min(0.99999);
             let (end, large) = (start + part, u8::from(part > 0.5));
@@ -247,6 +292,8 @@ pub(super) fn slices<'a>(series: &'a [Series], options: &Options, donut: bool) -
             start = end;
             Slice {
                 label,
+                tone,
+                links: item.links,
                 name: item.name,
                 text: item.text,
                 share,
@@ -438,20 +485,12 @@ pub(super) struct Span {
     pub(super) to_text: String,
     pub(super) x: String,
     pub(super) width: String,
+    pub(super) links: Vec<Jump>,
 }
 
 pub(super) struct Track {
     pub(super) name: String,
     pub(super) spans: Vec<Span>,
-}
-
-/// What a column is called in a row of states: its labels, else its name.
-fn field_name(frame: &Frame, field: &Field) -> String {
-    match field.labels.values().next() {
-        Some(_) => field.labels.values().cloned().collect::<Vec<_>>().join(", "),
-        None if field.name.eq_ignore_ascii_case("value") && !frame.name.is_empty() => frame.name.clone(),
-        None => field.name.clone(),
-    }
 }
 
 /// Runs of the same state per field, until the next change or the end of the range.
@@ -477,6 +516,12 @@ pub(super) fn timeline(frames: &[(String, Frame)], options: &Options, (from, to)
                 Values::Time(_) | Values::Nested(_) => continue,
             };
             let name = field_name(frame, field);
+            let numbers = frames.iter().flat_map(|f| &f.1.fields).flat_map(|f| match &f.values {
+                Values::Number(v) => v.as_slice(),
+                _ => &[],
+            });
+            let own = options.field(&name, "number", &frame.ref_id);
+            let own = own.spanned(numbers.filter_map(|v| *v));
             let mut runs: Vec<(Option<String>, i64)> = Vec::new();
             for (t, state) in times.iter().zip(states) {
                 let Some(t) = t else { continue };
@@ -488,21 +533,20 @@ pub(super) fn timeline(frames: &[(String, Frame)], options: &Options, (from, to)
                 .filter_map(|i| {
                     let (raw, start) = (&runs[i].0, runs[i].1);
                     let end = runs.get(i + 1).map_or(to.max(start), |next| next.1);
-                    let mapped = options.map(raw.as_deref());
+                    let mapped = own.map(raw.as_deref());
                     // A missing reading stays a hole unless a mapping names it.
                     let state = match &mapped {
                         Some(mapped) => mapped.0.clone(),
                         None => raw.clone()?,
                     };
-                    let level = mapped.map_or_else(
-                        || {
-                            raw.as_deref()
-                                .and_then(|v| v.parse().ok())
-                                .map(|v| options.level(v).0)
-                                .unwrap_or_default()
-                        },
-                        |m| m.1,
-                    );
+                    let number = raw.as_deref().and_then(|v| v.parse().ok());
+                    let level = match &mapped {
+                        Some(mapped) => mapped.1.class(),
+                        None => own
+                            .paint(&name, number, tracks.len())
+                            .unwrap_or_else(|| number.map(|v| own.level(v).0).unwrap_or_default().class()),
+                    };
+                    let links = own.jumps(&name, raw.as_deref().unwrap_or_default(), &state, &[]);
                     if !shades.contains(&state) {
                         shades.push(state.clone());
                     }
@@ -512,7 +556,8 @@ pub(super) fn timeline(frames: &[(String, Frame)], options: &Options, (from, to)
                     let right = within(end as f64, from as f64, from as f64 + span);
                     Some(Span {
                         state,
-                        level: level.class(),
+                        level,
+                        links,
                         shade,
                         from: start / 1000,
                         to: end / 1000,
@@ -523,7 +568,10 @@ pub(super) fn timeline(frames: &[(String, Frame)], options: &Options, (from, to)
                     })
                 })
                 .collect();
-            tracks.push(Track { name, spans });
+            tracks.push(Track {
+                name: own.title(&name),
+                spans,
+            });
             if tracks.len() == MAX_ITEMS {
                 return tracks;
             }
@@ -615,6 +663,8 @@ struct View<'a> {
     /// Each state once: name, level class, shade.
     states: Vec<(String, &'static str, usize)>,
     logs: Option<Logs>,
+    /// What the panel asked for that is only approximated.
+    note: Option<&'a str>,
 }
 
 /// The names a bar chart puts along its axis: the first text column of a result without times.
@@ -651,6 +701,7 @@ pub fn categories(
     unit: &str,
     json: &Value,
     frames: &[(String, Frame)],
+    mut options: Options,
 ) -> askama::Result<String> {
     let (axis, names) = axis_names(json, frames).unwrap_or(("", &[]));
     let series = frames
@@ -667,7 +718,6 @@ pub fn categories(
         })
         .take(MAX_ITEMS)
         .collect();
-    let mut options = Options::read(json);
     // Bar charts keep stacking in their own options.
     options.style.stack = match json["options"]["stacking"].as_str() {
         Some("normal") => Stack::Normal,
@@ -836,7 +886,7 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         "geomap" => return geomap::draw(panel),
         _ => {}
     }
-    let options = Options::read(panel.json);
+    let options = Options::read(panel.json).with(panel.frames, panel.page.root.as_deref());
     let mut view = View {
         kind,
         id: panel.id,
@@ -861,6 +911,7 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         tracks: Vec::new(),
         states: Vec::new(),
         logs: None,
+        note: options.color_note.as_deref(),
     };
     match kind {
         "gauge" | "bargauge" => (view.bars, view.min, view.max) = bars(panel.series, &options),
@@ -902,6 +953,7 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::frame::Field;
     use serde_json::json;
 
     fn series(name: &str, values: &[f64]) -> Series {
@@ -933,6 +985,34 @@ mod tests {
             "{html}"
         );
         html
+    }
+
+    #[test]
+    fn single_values_take_scheme_field_selection_names_and_links() {
+        let frames = vec![(
+            "A".to_owned(),
+            Frame::new("r", vec![Field::new("state", Values::Text(vec![Some("ok<b>".into())]))]),
+        )];
+        let json = json!({ "type": "bargauge",
+            "options": { "reduceOptions": { "fields": "/^(state|api)$/" } },
+            "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" },
+                "displayName": "[${__field.name}]",
+                "links": [{ "title": "Open", "url": "https://x.test/?v=${__value.raw}" }] } } });
+        let html = render(json.clone(), &[series("api", &[7.0]), series("db", &[9.0])], &frames);
+        for part in [
+            "[api]",
+            "[state]",
+            "fill tone-0",
+            "href=\"https://x.test/?v=7\"",
+            "v=ok%3Cb%3E",
+        ] {
+            assert!(html.contains(part), "missing {part} in {html}");
+        }
+        assert!(!html.contains("[db]"), "{html}");
+        let mut pie = json;
+        pie["type"] = "piechart".into();
+        let html = render(pie, &[series("api", &[7.0])], &frames);
+        assert!(html.contains("s0 tone-0") && html.contains("?v=7"), "{html}");
     }
 
     #[test]
@@ -1092,7 +1172,7 @@ mod tests {
             "A".into(),
             Frame::new("r", vec![Field::new("region", names), Field::new("load", load)]),
         )];
-        let html = categories("p0", "t", "", &json!({}), &frames).unwrap();
+        let html = categories("p0", "t", "", &json!({}), &frames, Options::default()).unwrap();
         assert!(html.contains(">eu</text>") && html.matches("<rect class=\"bar ").count() == 2);
         assert!(!has_categories(&json!({}), &[]));
     }

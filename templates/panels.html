@@ -5,7 +5,7 @@
   <ul class="gauges {{ kind }}{{ layout }}">
     {% for b in bars %}
     <li{% if look.background && !b.item.level.is_empty() %} class="tint {{ b.item.level }}"{% endif %}>
-      <p class="reading"><span class="{% if look.hide_name %}sr-only{% else %}{{ look.title_size }}{% endif %}">{{ b.item.name }}</span> <strong class="{% if look.hide_value %}sr-only{% else %}{{ look.value_size }}{% if !look.plain %} {{ b.item.level }}{% endif %}{% endif %}">{{ b.item.text }}</strong>{% if !b.item.words.is_empty() %} <span class="muted">{{ b.item.words }}</span>{% endif %}</p>
+      <p class="reading"><span class="{% if look.hide_name %}sr-only{% else %}{{ look.title_size }}{% endif %}">{{ b.item.name }}</span> <strong class="{% if look.hide_value %}sr-only{% else %}{{ look.value_size }}{% if !look.plain %} {{ b.item.level }}{% endif %}{% endif %}">{{ b.item.text }}</strong>{% if !b.item.words.is_empty() %} <span class="muted">{{ b.item.words }}</span>{% endif %}{% for l in b.item.links %} <a class="link" href="{{ l.url }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ l.title }}</a>{% endfor %}</p>
       <svg class="meter" aria-hidden="true" focusable="false">
         {% if look.segments %}<defs><pattern id="{{ id }}-cells" width="6" height="6" patternUnits="userSpaceOnUse"><path class="cut" d="M5 0V6M0 5H6" /></pattern></defs>{% endif %}
         {% if look.unfilled %}<rect class="track" x="0" y="0" width="100%" height="100%" />{% endif %}
@@ -22,15 +22,15 @@
   {% elif kind == "piechart" %}
   {% if slices.is_empty() %}<p class="nodata">No data for this period</p>{% else %}
   <div class="pie{% if !legend.right %} below{% endif %}">
-    <svg viewBox="-1 -1 2 2" aria-hidden="true" focusable="false">{% for s in slices %}<path class="s{{ s.style }}" d="{{ s.path }}" />{% endfor %}{% for s in slices %}{% if !s.label.2.is_empty() %}<text x="{{ s.label.0 }}" y="{{ s.label.1 }}">{{ s.label.2 }}</text>{% endif %}{% endfor %}</svg>
+    <svg viewBox="-1 -1 2 2" aria-hidden="true" focusable="false">{% for s in slices %}<path class="s{{ s.style }}{% if !s.tone.is_empty() %} {{ s.tone }}{% endif %}" d="{{ s.path }}" />{% endfor %}{% for s in slices %}{% if !s.label.2.is_empty() %}<text x="{{ s.label.0 }}" y="{{ s.label.1 }}">{{ s.label.2 }}</text>{% endif %}{% endfor %}</svg>
     {% if legend.table && !legend.hidden %}
     <table class="table legend-table">
       <thead><tr><th scope="col">Series</th>{% if legend.value %}<th scope="col">Value</th>{% endif %}{% if legend.percent %}<th scope="col">Share</th>{% endif %}</tr></thead>
-      <tbody>{% for s in slices %}<tr><th scope="row"><svg class="key s{{ s.style }}" width="10" height="10" aria-hidden="true" focusable="false"><rect width="10" height="10" /></svg>{{ s.name }}</th>{% if legend.value %}<td>{{ s.text }}</td>{% endif %}{% if legend.percent %}<td>{{ s.share }}</td>{% endif %}</tr>{% endfor %}</tbody>
+      <tbody>{% for s in slices %}<tr><th scope="row"><svg class="key s{{ s.style }}{% if !s.tone.is_empty() %} {{ s.tone }}{% endif %}" width="10" height="10" aria-hidden="true" focusable="false"><rect width="10" height="10" /></svg>{{ s.name }}{% for l in s.links %} <a class="link" href="{{ l.url }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ l.title }}</a>{% endfor %}</th>{% if legend.value %}<td>{{ s.text }}</td>{% endif %}{% if legend.percent %}<td>{{ s.share }}</td>{% endif %}</tr>{% endfor %}</tbody>
     </table>
     {% else %}
     <ol{% if legend.hidden %} class="sr-only"{% endif %}>
-      {% for s in slices %}<li><svg class="key s{{ s.style }}" width="10" height="10" aria-hidden="true" focusable="false"><rect width="10" height="10" /></svg>{{ s.name }}{% if legend.value %}: <strong>{{ s.text }}</strong>{% endif %}{% if legend.percent %} <span class="muted">{{ s.share }}</span>{% endif %}</li>{% endfor %}
+      {% for s in slices %}<li><svg class="key s{{ s.style }}{% if !s.tone.is_empty() %} {{ s.tone }}{% endif %}" width="10" height="10" aria-hidden="true" focusable="false"><rect width="10" height="10" /></svg>{{ s.name }}{% if legend.value %}: <strong>{{ s.text }}</strong>{% endif %}{% if legend.percent %} <span class="muted">{{ s.share }}</span>{% endif %}{% for l in s.links %} <a class="link" href="{{ l.url }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ l.title }}</a>{% endfor %}</li>{% endfor %}
     </ol>
     {% endif %}
   </div>
@@ -83,7 +83,7 @@
   <details><summary>Data table</summary>
     <div class="scroll" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
       <table class="table"><thead><tr><th scope="col">Series</th><th scope="col">State</th><th scope="col">From</th><th scope="col">To</th></tr></thead>
-        <tbody>{% for track in tracks %}{% for s in track.spans %}<tr><td>{{ track.name }}</td><td class="{{ s.level }}">{{ s.state }}</td><td><span data-t="{{ s.from }}" data-dated>{{ s.from_text }}</span></td><td><span data-t="{{ s.to }}" data-dated>{{ s.to_text }}</span></td></tr>{% endfor %}{% endfor %}</tbody>
+        <tbody>{% for track in tracks %}{% for s in track.spans %}<tr><td>{{ track.name }}</td><td class="{{ s.level }}">{{ s.state }}{% for l in s.links %} <a class="link" href="{{ l.url }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ l.title }}</a>{% endfor %}</td><td><span data-t="{{ s.from }}" data-dated>{{ s.from_text }}</span></td><td><span data-t="{{ s.to }}" data-dated>{{ s.to_text }}</span></td></tr>{% endfor %}{% endfor %}</tbody>
       </table>
     </div>
   </details>
@@ -104,4 +104,5 @@
   {% endif %}
   {% endif %}
   {% endif %}
+  {% if let Some(note) = note %}<p class="muted">{{ note }}</p>{% endif %}
 </figure>
