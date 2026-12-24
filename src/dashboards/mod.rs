@@ -12,6 +12,7 @@ mod sharing;
 pub mod store;
 mod variables;
 
+pub use folders::ensure as ensure_folder;
 pub use store::provision;
 
 use axum::{Router, http::StatusCode};

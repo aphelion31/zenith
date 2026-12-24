@@ -101,7 +101,11 @@ async fn main() -> anyhow::Result<()> {
         pool: pool.clone(),
         secret: secret.clone(),
     });
-    for kind in [provision::Kind::DataSources, provision::Kind::Dashboards] {
+    for kind in [
+        provision::Kind::DataSources,
+        provision::Kind::Dashboards,
+        provision::Kind::Alerting,
+    ] {
         for problem in provision::run(&pool, &secret, kind).await {
             tracing::warn!(%problem, "provisioning");
         }

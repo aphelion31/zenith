@@ -9,6 +9,7 @@ use axum::{
     routing::get,
 };
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use sqlx::{PgConnection, PgPool};
 
 use super::rules::{Row, Rule, from_row, refused, require_folder};
@@ -74,6 +75,13 @@ async fn read(
 ) -> Result<Json<Group>, Error> {
     require_folder(&pool, &me, &folder, VIEW).await?;
     load(&mut *pool.acquire().await?, me.org_id, folder, group).await
+}
+
+/// Saves a group from a provisioning file.
+pub async fn provision(me: Session, pool: PgPool, folder: String, title: String, group: Value) -> anyhow::Result<()> {
+    let group: Group = serde_json::from_value(group)?;
+    let _ = save(me, State(pool), Path((folder, title)), Json(group)).await?;
+    Ok(())
 }
 
 /// Makes the group exactly what is sent: rules left out are deleted, the rest keep their uid and state.

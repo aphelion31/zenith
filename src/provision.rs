@@ -7,18 +7,20 @@ use axum::{Json, Router, extract::State, http::StatusCode, routing::post};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use crate::{AppState, dashboards, data, session::Session, sso::Secret};
+use crate::{AppState, alerting, dashboards, data, session::Session, sso::Secret};
 
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/api/admin/provisioning/datasources/reload", post(reload_datasources))
         .route("/api/admin/provisioning/dashboards/reload", post(reload_dashboards))
+        .route("/api/admin/provisioning/alerting/reload", post(reload_alerting))
 }
 
 #[derive(Clone, Copy)]
 pub enum Kind {
     DataSources,
     Dashboards,
+    Alerting,
 }
 
 impl Kind {
@@ -26,6 +28,7 @@ impl Kind {
         match self {
             Self::DataSources => "datasources",
             Self::Dashboards => "dashboards",
+            Self::Alerting => "alerting",
         }
     }
 }
@@ -46,8 +49,12 @@ pub async fn run(pool: &PgPool, secret: &Secret, kind: Kind) -> Vec<String> {
     let mut problems = Vec::new();
     for file in files(&root.join(kind.folder()), &["yaml", "yml"]) {
         let parsed = std::fs::read_to_string(&file)
-            .map_err(|error| error.to_string())
-            .and_then(|text| serde_yaml_ng::from_str::<Value>(&text).map_err(|error| error.to_string()));
+            .map_err(anyhow::Error::from)
+            .and_then(|text| Ok(serde_yaml_ng::from_str::<Value>(&text)?))
+            .and_then(|mut parsed| {
+                expand(&mut parsed, &|name| std::env::var(name).ok())?;
+                Ok(parsed)
+            });
         let parsed = match parsed {
             Ok(parsed) => parsed,
             Err(error) => {
@@ -55,23 +62,80 @@ pub async fn run(pool: &PgPool, secret: &Secret, kind: Kind) -> Vec<String> {
                 continue;
             }
         };
-        let list = match kind {
-            Kind::DataSources => "datasources",
-            Kind::Dashboards => "providers",
+        // Mute timings come before the policies that name them.
+        let lists: &[&str] = match kind {
+            Kind::DataSources => &["datasources"],
+            Kind::Dashboards => &["providers"],
+            Kind::Alerting => &["muteTimes", "policies", "groups"],
         };
-        for entry in parsed[list].as_array().into_iter().flatten() {
-            let org_id = entry["orgId"].as_i64().unwrap_or(1);
-            match kind {
-                Kind::DataSources => {
-                    if let Err(error) = data_source(pool, secret, org_id, entry).await {
-                        problems.push(format!("{}: {error}", file.display()));
+        for list in lists {
+            for entry in parsed[list].as_array().into_iter().flatten() {
+                let org_id = entry["orgId"].as_i64().unwrap_or(1);
+                let done = match (kind, *list) {
+                    (Kind::DataSources, _) => data_source(pool, secret, org_id, entry).await,
+                    (Kind::Dashboards, _) => {
+                        provider(pool, secret, org_id, &root, entry, &mut problems).await;
+                        Ok(())
                     }
+                    (Kind::Alerting, "muteTimes") => mute_timing(pool, secret, org_id, entry).await,
+                    (Kind::Alerting, "policies") => policy(pool, secret, org_id, entry).await,
+                    (Kind::Alerting, _) => rule_group(pool, secret, org_id, entry).await,
+                };
+                if let Err(error) = done {
+                    problems.push(format!("{}: {error}", file.display()));
                 }
-                Kind::Dashboards => provider(pool, secret, org_id, &root, entry, &mut problems).await,
             }
         }
     }
     problems
+}
+
+/// Replaces `$NAME`, `${NAME}` and `$__env{NAME}` in every string with the environment variable.
+/// A bare `$name` in lower case is left alone, alert templates use `$labels` and `$value`. `$$` is `$`.
+fn expand(value: &mut Value, env: &dyn Fn(&str) -> Option<String>) -> anyhow::Result<()> {
+    match value {
+        Value::Array(items) => items.iter_mut().try_for_each(|item| expand(item, env)),
+        Value::Object(map) => map.values_mut().try_for_each(|item| expand(item, env)),
+        Value::String(text) if text.contains('$') => {
+            *text = expand_text(text, env)?;
+            Ok(())
+        }
+        _ => Ok(()),
+    }
+}
+
+fn expand_text(text: &str, env: &dyn Fn(&str) -> Option<String>) -> anyhow::Result<String> {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(at) = rest.find('$') {
+        out.push_str(&rest[..at]);
+        rest = &rest[at + 1..];
+        if let Some(after) = rest.strip_prefix('$') {
+            out.push('$');
+            rest = after;
+            continue;
+        }
+        let braced = rest.strip_prefix("__env{").or_else(|| rest.strip_prefix('{'));
+        let (name, after) = match braced.and_then(|inner| inner.split_once('}')) {
+            Some(found) => found,
+            None => {
+                let end = rest
+                    .find(|c: char| !(c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_'))
+                    .unwrap_or(rest.len());
+                let bare = &rest[..end];
+                let ends_cleanly = !rest[end..].starts_with(|c: char| c.is_alphanumeric());
+                if !ends_cleanly || !bare.starts_with(|c: char| c.is_ascii_uppercase()) {
+                    out.push('$');
+                    continue;
+                }
+                (bare, &rest[end..])
+            }
+        };
+        out.push_str(&env(name).ok_or_else(|| anyhow::anyhow!("environment variable {name} is not set"))?);
+        rest = after;
+    }
+    out.push_str(rest);
+    Ok(out)
 }
 
 /// The files directly in `folder` with one of the extensions, in name order.
@@ -123,6 +187,14 @@ async fn due(pool: &PgPool, kind: Kind, org_id: i64, uid: &str, tag: &[u8]) -> a
     let exists = match kind {
         Kind::DataSources => "SELECT EXISTS (SELECT 1 FROM data_source WHERE org_id = $1 AND uid = $2)",
         Kind::Dashboards => "SELECT EXISTS (SELECT 1 FROM dashboard WHERE org_id = $1 AND uid = $2)",
+        Kind::Alerting => match uid.split_once(':') {
+            Some(("group", _)) => {
+                "SELECT EXISTS (SELECT 1 FROM alert_rule WHERE org_id = $1 AND 'group:' || folder_uid || '/' || rule_group = $2)"
+            }
+            Some(("rule", _)) => "SELECT EXISTS (SELECT 1 FROM alert_rule WHERE org_id = $1 AND 'rule:' || uid = $2)",
+            Some(("mute", _)) => "SELECT EXISTS (SELECT 1 FROM mute_timing WHERE org_id = $1 AND 'mute:' || name = $2)",
+            _ => "SELECT EXISTS (SELECT 1 FROM notification_policy WHERE org_id = $1 AND $2 = 'policy')",
+        },
     };
     let exists: bool = sqlx::query_scalar(exists)
         .bind(org_id)
@@ -207,6 +279,99 @@ async fn dashboard(pool: &PgPool, secret: &Secret, org_id: i64, entry: &Value, f
     Ok(())
 }
 
+async fn mute_timing(pool: &PgPool, secret: &Secret, org_id: i64, entry: &Value) -> anyhow::Result<()> {
+    let name = entry["name"]
+        .as_str()
+        .ok_or_else(|| anyhow::anyhow!("a mute timing needs a name"))?;
+    let key = format!("mute:{name}");
+    let tag = secret.tag(entry.to_string().as_bytes());
+    if due(pool, Kind::Alerting, org_id, &key, &tag).await? {
+        let exists = sqlx::query("SELECT 1 FROM mute_timing WHERE org_id = $1 AND name = $2")
+            .bind(org_id)
+            .bind(name)
+            .fetch_optional(pool)
+            .await?
+            .is_some();
+        let me = system(pool, org_id).await?;
+        alerting::provision_mute_timing(me, pool.clone(), name, exists, entry.clone()).await?;
+        record(pool, Kind::Alerting, org_id, &key, &tag).await?;
+    }
+    Ok(())
+}
+
+async fn policy(pool: &PgPool, secret: &Secret, org_id: i64, entry: &Value) -> anyhow::Result<()> {
+    let tag = secret.tag(entry.to_string().as_bytes());
+    if due(pool, Kind::Alerting, org_id, "policy", &tag).await? {
+        let me = system(pool, org_id).await?;
+        alerting::provision_policy(me, pool.clone(), entry.clone()).await?;
+        record(pool, Kind::Alerting, org_id, "policy", &tag).await?;
+    }
+    Ok(())
+}
+
+/// A group is written as a whole, so every rule in it, stored or in the file, has to be ours.
+async fn rule_group(pool: &PgPool, secret: &Secret, org_id: i64, entry: &Value) -> anyhow::Result<()> {
+    let text = |key: &str| entry[key].as_str().filter(|value| !value.is_empty());
+    let (Some(folder), Some(name)) = (text("folder"), text("name")) else {
+        anyhow::bail!("a rule group needs a folder and a name");
+    };
+    let rules = entry["rules"]
+        .as_array()
+        .ok_or_else(|| anyhow::anyhow!("a rule group needs rules"))?;
+    let me = system(pool, org_id).await?;
+    let folder_uid = dashboards::ensure_folder(&me, pool, folder, entry["folderUid"].as_str()).await?;
+    let key = format!("group:{folder_uid}/{name}");
+    let tag = secret.tag(entry.to_string().as_bytes());
+    if !due(pool, Kind::Alerting, org_id, &key, &tag).await? {
+        return Ok(());
+    }
+    let mut uids = Vec::new();
+    for rule in rules {
+        let uid = rule["uid"]
+            .as_str()
+            .filter(|uid| !uid.is_empty())
+            .ok_or_else(|| anyhow::anyhow!("every alert rule needs a uid"))?;
+        // Fails for a rule of this uid that somebody else made.
+        due(pool, Kind::Alerting, org_id, &format!("rule:{uid}"), &tag).await?;
+        uids.push(uid);
+    }
+    let strangers: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM alert_rule r WHERE r.org_id = $1 AND r.folder_uid = $2 AND r.rule_group = $3
+         AND NOT EXISTS (SELECT 1 FROM provisioned p
+             WHERE p.org_id = $1 AND p.kind = 'alerting' AND p.uid = 'rule:' || r.uid))",
+    )
+    .bind(org_id)
+    .bind(&folder_uid)
+    .bind(name)
+    .fetch_one(pool)
+    .await?;
+    anyhow::ensure!(!strangers, "group {name} holds rules made by hand, left alone");
+    let interval = seconds(&entry["interval"]).ok_or_else(|| anyhow::anyhow!("interval is like 60, 30s or 5m"))?;
+    let group = json!({ "interval": interval, "rules": rules });
+    alerting::provision_group(me, pool.clone(), folder_uid, name.to_owned(), group).await?;
+    for uid in uids {
+        record(pool, Kind::Alerting, org_id, &format!("rule:{uid}"), &tag).await?;
+    }
+    record(pool, Kind::Alerting, org_id, &key, &tag).await?;
+    Ok(())
+}
+
+/// Seconds, written as a number or with a unit.
+fn seconds(value: &Value) -> Option<i64> {
+    if let Some(number) = value.as_i64() {
+        return Some(number);
+    }
+    let text = value.as_str()?;
+    let (number, unit) = text.split_at(text.len().checked_sub(1)?);
+    let scale = match unit {
+        "s" => 1,
+        "m" => 60,
+        "h" => 3600,
+        _ => return None,
+    };
+    number.parse::<i64>().ok()?.checked_mul(scale)
+}
+
 async fn reload(me: Session, pool: PgPool, secret: Secret, kind: Kind) -> (StatusCode, Json<Value>) {
     if me.require_admin().is_err() {
         let message = json!({ "message": "Only a superadmin can do this" });
@@ -226,6 +391,14 @@ async fn reload_datasources(
     State(secret): State<Secret>,
 ) -> (StatusCode, Json<Value>) {
     reload(me, pool, secret, Kind::DataSources).await
+}
+
+async fn reload_alerting(
+    me: Session,
+    State(pool): State<PgPool>,
+    State(secret): State<Secret>,
+) -> (StatusCode, Json<Value>) {
+    reload(me, pool, secret, Kind::Alerting).await
 }
 
 async fn reload_dashboards(
@@ -250,6 +423,7 @@ mod tests {
         std::fs::create_dir_all(root.join("datasources")).unwrap();
         std::fs::create_dir_all(root.join("dashboards")).unwrap();
         std::fs::create_dir_all(root.join("json")).unwrap();
+        std::fs::create_dir_all(root.join("alerting")).unwrap();
         let path = root.to_str().unwrap().to_owned();
         let settings = platform::read(|name| (name == "ZENITH_PATHS_PROVISIONING").then(|| path.clone())).unwrap();
         platform::store(pool, &settings).await.unwrap();
@@ -348,5 +522,81 @@ mod tests {
         assert_eq!(data::rotate_key(&pool, new, old).await.unwrap(), 1);
         let found = root(&pool, "GET", "/api/datasources/uid/m", Value::Null).await;
         assert_eq!(found["secureJsonFields"]["password"], true);
+    }
+
+    #[test]
+    fn environment_variables_are_expanded_but_templates_are_not() {
+        let env = |name: &str| (name == "TOKEN").then(|| "s3cret".to_owned());
+        for (input, output) in [
+            ("$TOKEN", "s3cret"),
+            ("a-${TOKEN}-b", "a-s3cret-b"),
+            ("$__env{TOKEN}", "s3cret"),
+            (
+                "{{ $labels.instance }} is {{ $value }}",
+                "{{ $labels.instance }} is {{ $value }}",
+            ),
+            ("cost $$5 and $", "cost $5 and $"),
+        ] {
+            assert_eq!(expand_text(input, &env).unwrap(), output, "{input}");
+        }
+        assert!(expand_text("$MISSING", &env).is_err());
+        assert!(expand_text("${missing}", &env).is_err());
+    }
+
+    #[sqlx::test]
+    async fn alerting_files_apply_and_leave_hand_made_rules_alone(pool: PgPool) {
+        let root_dir = folder(&pool, "alerting").await;
+        let path = "/api/admin/provisioning/alerting/reload";
+        let write = |title: &str| {
+            let file = json!({
+                "apiVersion": 1,
+                "muteTimes": [{ "name": "nights", "time_intervals": [{ "times":
+                    [{ "start_time": "00:00", "end_time": "06:00" }] }] }],
+                "policies": [{ "receiver": "default", "mute_time_intervals": [] }],
+                "groups": [{ "folder": "Alerts", "folderUid": "alerts", "name": "cpu", "interval": "1m",
+                    "rules": [{ "uid": "r1", "title": title, "condition": "A", "for": "1m",
+                        "data": [{ "refId": "A", "datasourceUid": "__expr__",
+                            "model": { "type": "math", "expression": "1 > 0" } }] }] }],
+            });
+            std::fs::write(root_dir.join("alerting/a.yaml"), file.to_string()).unwrap();
+        };
+        write("High CPU");
+        assert_eq!(status(&pool, "POST", path, USER, Value::Null).await, 403);
+        root(&pool, "POST", path, Value::Null).await;
+        root(&pool, "POST", path, Value::Null).await;
+        let group = "/api/v1/provisioning/folder/alerts/rule-groups/cpu";
+        let found = root(&pool, "GET", group, Value::Null).await;
+        assert_eq!(
+            (&found["rules"][0]["title"], &found["interval"]),
+            (&json!("High CPU"), &json!(60))
+        );
+        assert_eq!(
+            root(&pool, "GET", "/api/v1/provisioning/mute-timings/nights", Value::Null).await["name"],
+            "nights"
+        );
+        write("Very high CPU");
+        root(&pool, "POST", path, Value::Null).await;
+        assert_eq!(
+            root(&pool, "GET", group, Value::Null).await["rules"][0]["title"],
+            "Very high CPU"
+        );
+
+        // Somebody adds a rule to the group: the file no longer overwrites it.
+        let mut hand = root(&pool, "GET", group, Value::Null).await;
+        let mut extra = hand["rules"][0].clone();
+        extra["uid"] = json!("by-hand");
+        extra["title"] = json!("Mine");
+        hand["rules"].as_array_mut().unwrap().push(extra);
+        root(&pool, "PUT", group, hand).await;
+        write("Again");
+        assert_eq!(status(&pool, "POST", path, ROOT, Value::Null).await, 400);
+        assert_eq!(
+            root(&pool, "GET", group, Value::Null).await["rules"]
+                .as_array()
+                .unwrap()
+                .len(),
+            2
+        );
+        std::fs::remove_dir_all(root_dir).unwrap();
     }
 }

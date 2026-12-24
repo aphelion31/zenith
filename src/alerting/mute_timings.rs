@@ -243,6 +243,23 @@ async fn read(me: Session, State(pool): State<PgPool>, Path(name): Path<String>)
     Ok(Json(from_row(row.ok_or(NOT_FOUND)?)))
 }
 
+/// Creates or replaces the mute timing `name` from a provisioning file.
+pub async fn provision(
+    me: Session,
+    pool: PgPool,
+    name: &str,
+    exists: bool,
+    timing: serde_json::Value,
+) -> anyhow::Result<()> {
+    let timing = Json(serde_json::from_value(timing)?);
+    if exists {
+        let _ = update(me, State(pool), Path(name.to_owned()), timing).await?;
+    } else {
+        let _ = create(me, State(pool), timing).await?;
+    }
+    Ok(())
+}
+
 async fn create(
     me: Session,
     State(pool): State<PgPool>,
