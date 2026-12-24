@@ -17,6 +17,7 @@ mod links;
 mod markdown;
 mod options;
 mod panels;
+mod reports;
 mod sources;
 mod variables;
 
@@ -132,6 +133,7 @@ fn routes(base: Base) -> Router<AppState> {
         .merge(library::router())
         .merge(explore::router())
         .merge(folders::router())
+        .merge(reports::router())
         .fallback(not_found)
         .layer(middleware::from_fn_with_state(base.clone(), security))
         .layer(Extension(base))

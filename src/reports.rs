@@ -49,7 +49,7 @@ fn missing() -> Error {
 
 #[derive(Default, Deserialize, Serialize)]
 #[serde(default, rename_all = "camelCase")]
-struct Spec {
+pub(crate) struct Spec {
     name: String,
     recipients: String,
     reply_to: String,
@@ -241,12 +241,12 @@ async fn rows(pool: &PgPool, org_id: i64, id: Option<i64>) -> Result<Vec<Value>,
     Ok(rows.into_iter().map(Row::view).collect())
 }
 
-async fn list(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
+pub(crate) async fn list(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
     me.require_org_admin()?;
     Ok(Json(rows(&pool, me.org_id, None).await?.into()))
 }
 
-async fn read(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
+pub(crate) async fn read(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
     me.require_org_admin()?;
     let found = rows(&pool, me.org_id, Some(id)).await?.pop();
     Ok(Json(found.ok_or_else(missing)?))
@@ -263,7 +263,11 @@ async fn by_dashboard(me: Session, State(pool): State<PgPool>, Path(uid): Path<S
     Ok(Json(all.into()))
 }
 
-async fn create(me: Session, State(pool): State<PgPool>, Json(spec): Json<Spec>) -> Result<Json<Value>, Error> {
+pub(crate) async fn create(
+    me: Session,
+    State(pool): State<PgPool>,
+    Json(spec): Json<Spec>,
+) -> Result<Json<Value>, Error> {
     me.require_org_admin()?;
     check(&pool, me.org_id, &spec).await?;
     let id: i64 =
@@ -277,7 +281,7 @@ async fn create(me: Session, State(pool): State<PgPool>, Json(spec): Json<Spec>)
     Ok(Json(json!({ "id": id, "message": "Report created" })))
 }
 
-async fn update(
+pub(crate) async fn update(
     me: Session,
     State(pool): State<PgPool>,
     Path(id): Path<i64>,
@@ -303,7 +307,7 @@ async fn update(
     Ok(Json(json!({ "message": "Report updated" })))
 }
 
-async fn remove(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
+pub(crate) async fn remove(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
     me.require_org_admin()?;
     let done = sqlx::query("DELETE FROM report WHERE org_id = $1 AND id = $2")
         .bind(me.org_id)
@@ -316,7 +320,7 @@ async fn remove(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) ->
     Ok(Json(json!({ "message": "Report deleted" })))
 }
 
-async fn settings(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
+pub(crate) async fn settings(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
     me.require_org_admin()?;
     let found: Option<Value> = sqlx::query_scalar("SELECT settings FROM report_setting WHERE org_id = $1")
         .bind(me.org_id)
@@ -331,7 +335,7 @@ async fn settings(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>
 /// Only what the rendering uses is kept.
 #[derive(Deserialize, Serialize)]
 #[serde(default, rename_all = "camelCase")]
-struct Settings {
+pub(crate) struct Settings {
     pdf_dashboard_title_enabled: bool,
     pdf_time_range_enabled: bool,
 }
@@ -345,7 +349,7 @@ impl Default for Settings {
     }
 }
 
-async fn set_settings(
+pub(crate) async fn set_settings(
     me: Session,
     State(pool): State<PgPool>,
     Json(new): Json<Settings>,
@@ -505,13 +509,17 @@ async fn send_now(mail: Mail) -> Result<Json<Value>, Error> {
 #[derive(Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 #[derive(Default)]
-struct Email {
+pub(crate) struct Email {
     id: Value,
     emails: String,
     use_emails_from_report: bool,
 }
 
-async fn email_now(me: Session, State(pool): State<PgPool>, Json(asked): Json<Email>) -> Result<Json<Value>, Error> {
+pub(crate) async fn email_now(
+    me: Session,
+    State(pool): State<PgPool>,
+    Json(asked): Json<Email>,
+) -> Result<Json<Value>, Error> {
     me.require_org_admin()?;
     let id = asked.id.as_i64().or_else(|| asked.id.as_str()?.parse().ok());
     let spec = spec_of(&pool, me.org_id, id.ok_or_else(missing)?).await?;
