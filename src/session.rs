@@ -38,7 +38,6 @@ impl Session {
     }
 
     /// Editors and Admins may change org content. A superadmin always carries the Admin role.
-    #[allow(dead_code)] // the first callers are the data and dashboard areas
     pub fn require_editor(&self) -> Result<(), Error> {
         if matches!(self.org_role.as_str(), "Editor" | "Admin") {
             return Ok(());

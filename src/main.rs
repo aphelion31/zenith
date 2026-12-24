@@ -1,6 +1,7 @@
 //! Zenith entry point: read the environment, migrate the database, serve HTTP, stop on SIGTERM.
 
 mod access;
+mod dashboards;
 mod error;
 mod orgs;
 mod session;
@@ -23,6 +24,7 @@ fn app(state: AppState) -> Router {
         .route("/health", get(health))
         .merge(access::router())
         .merge(orgs::router())
+        .merge(dashboards::router())
         .with_state(state)
 }
 

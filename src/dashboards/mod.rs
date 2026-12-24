@@ -1,0 +1,64 @@
+//! Dashboards area: folders, dashboards and everything organised around them.
+
+mod annotations;
+mod folders;
+mod library;
+mod playlists;
+mod preferences;
+mod public;
+mod search;
+mod sharing;
+mod store;
+
+use axum::{Router, http::StatusCode};
+
+use crate::{AppState, error::Error};
+
+pub fn router() -> Router<AppState> {
+    Router::new()
+        .merge(annotations::router())
+        .merge(folders::router())
+        .merge(library::router())
+        .merge(playlists::router())
+        .merge(preferences::router())
+        .merge(public::router())
+        .merge(search::router())
+        .merge(sharing::router())
+        .merge(store::router())
+}
+
+fn bad(message: &'static str) -> Error {
+    Error::new(StatusCode::BAD_REQUEST, message)
+}
+
+fn not_found(message: &'static str) -> Error {
+    Error::new(StatusCode::NOT_FOUND, message)
+}
+
+fn stale() -> Error {
+    Error::new(StatusCode::PRECONDITION_FAILED, "It was changed by someone else")
+}
+
+/// A title or name: 1 to 190 characters after trimming.
+fn title(value: &str) -> Result<&str, Error> {
+    let value = value.trim();
+    if value.is_empty() || value.chars().count() > 190 {
+        return Err(bad("A title or name must be 1 to 190 characters"));
+    }
+    Ok(value)
+}
+
+/// A uid chosen by the client. Empty means "generate one".
+fn chosen_uid(value: Option<&str>) -> Result<Option<&str>, Error> {
+    let Some(uid) = value.filter(|uid| !uid.is_empty()) else {
+        return Ok(None);
+    };
+    let safe = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
+    if uid.len() > 40 || !uid.chars().all(safe) {
+        return Err(bad("A uid is at most 40 letters, digits, dashes or underscores"));
+    }
+    Ok(Some(uid))
+}
+
+#[cfg(test)]
+mod tests;

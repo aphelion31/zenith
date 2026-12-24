@@ -1,0 +1,117 @@
+//! Search over dashboards and folders, the tag list, and stars.
+
+use axum::{
+    Json, Router,
+    extract::{Path, Query, State},
+    routing::{get, post},
+};
+use serde_json::{Value, json};
+use sqlx::PgPool;
+
+use super::store;
+use crate::{AppState, error::Error, session::Session};
+
+pub fn router() -> Router<AppState> {
+    Router::new()
+        .route("/api/search", get(search))
+        .route("/api/search/sorting", get(sorting))
+        .route("/api/dashboards/tags", get(tags))
+        .route("/api/user/stars/dashboard/uid/{uid}", post(star).delete(unstar))
+}
+
+/// Repeatable parameters such as `tag` rule out a plain struct here.
+async fn search(
+    me: Session,
+    State(pool): State<PgPool>,
+    Query(params): Query<Vec<(String, String)>>,
+) -> Result<Json<Value>, Error> {
+    let all = |name: &str| -> Vec<String> {
+        params
+            .iter()
+            .filter(|(key, value)| key == name && !value.is_empty())
+            .map(|(_, value)| value.clone())
+            .collect()
+    };
+    let first = |name: &str| all(name).into_iter().next();
+    let number = |name: &str, default: i64| first(name).and_then(|v| v.parse().ok()).unwrap_or(default);
+    let any = |name: &str| Some(all(name)).filter(|list| !list.is_empty());
+    let limit = number("limit", 1000).clamp(1, 5000);
+    let offset = (number("page", 1).clamp(1, 1_000_000) - 1) * limit;
+    let hits = sqlx::query_scalar(
+        "WITH item AS (
+             SELECT 'dash-db' AS type, d.id, d.uid, d.title, d.tags, '/d/' || d.uid || '/' || d.slug AS url,
+                 f.id AS folder_id, f.uid AS folder_uid, f.title AS folder_title,
+                 EXISTS (SELECT 1 FROM star s WHERE s.dashboard_id = d.id AND s.account_id = $2) AS starred
+             FROM dashboard d LEFT JOIN folder f ON f.id = d.folder_id WHERE d.org_id = $1
+             UNION ALL
+             SELECT 'dash-folder', f.id, f.uid, f.title, '{}', '/dashboards/f/' || f.uid,
+                 p.id, p.uid, p.title, false
+             FROM folder f LEFT JOIN folder p ON p.id = f.parent_id WHERE f.org_id = $1
+         )
+         SELECT coalesce(jsonb_agg(hit), '[]') FROM (
+             SELECT jsonb_strip_nulls(jsonb_build_object(
+                 'id', id, 'uid', uid, 'orgId', $1, 'title', title, 'type', type, 'tags', tags, 'url', url,
+                 'isStarred', starred, 'folderId', folder_id, 'folderUid', folder_uid,
+                 'folderTitle', folder_title, 'folderUrl', '/dashboards/f/' || folder_uid)) AS hit
+             FROM item
+             WHERE strpos(lower(title), lower($3)) > 0 AND tags @> $4
+                 AND ($5::text IS NULL OR type = $5)
+                 AND ($6::text[] IS NULL OR coalesce(folder_uid, 'general') = ANY($6))
+                 AND ($7::text[] IS NULL OR uid = ANY($7))
+                 AND (starred OR NOT $8)
+             ORDER BY CASE WHEN $9 THEN lower(title) END DESC, lower(title), uid
+             LIMIT $10 OFFSET $11) s",
+    )
+    .bind(me.org_id)
+    .bind(me.account_id)
+    .bind(first("query").unwrap_or_default())
+    .bind(all("tag"))
+    .bind(first("type"))
+    .bind(any("folderUIDs"))
+    .bind(any("dashboardUIDs"))
+    .bind(first("starred").as_deref() == Some("true"))
+    .bind(first("sort").as_deref() == Some("alpha-desc"))
+    .bind(limit)
+    .bind(offset)
+    .fetch_one(&pool)
+    .await?;
+    Ok(Json(hits))
+}
+
+async fn sorting(_me: Session) -> Json<Value> {
+    let option = |name: &str, label: &str| json!({ "name": name, "displayName": label, "description": "", "meta": "" });
+    Json(json!({ "sortOptions": [option("alpha-asc", "Title A to Z"), option("alpha-desc", "Title Z to A")] }))
+}
+
+async fn tags(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
+    let tags = sqlx::query_scalar(
+        "SELECT coalesce(jsonb_agg(jsonb_build_object('term', term, 'count', uses) ORDER BY term), '[]')
+         FROM (SELECT term, count(*) AS uses FROM dashboard, unnest(tags) AS term
+               WHERE org_id = $1 GROUP BY term) s",
+    )
+    .bind(me.org_id)
+    .fetch_one(&pool)
+    .await?;
+    Ok(Json(tags))
+}
+
+/// Stars are personal, so any member may set them.
+async fn star(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
+    let id = store::id_of(&pool, me.org_id, &uid).await?;
+    sqlx::query("INSERT INTO star (account_id, dashboard_id) VALUES ($1, $2) ON CONFLICT DO NOTHING")
+        .bind(me.account_id)
+        .bind(id)
+        .execute(&pool)
+        .await?;
+    Ok(Json(json!({ "message": "Dashboard starred" })))
+}
+
+async fn unstar(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
+    let id = store::id_of(&pool, me.org_id, &uid).await?;
+    sqlx::query("DELETE FROM star WHERE account_id = $1 AND dashboard_id = $2")
+        .bind(me.account_id)
+        .bind(id)
+        .execute(&pool)
+        .await?;
+    Ok(Json(json!({ "message": "Dashboard unstarred" })))
+}
