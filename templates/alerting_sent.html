@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Notifications sent | Zenith{% endblock %}
+{% block content %}
+{% let tab = "sent" %}{% include "alerting_tabs.html" %}
+<h1>Notifications sent</h1>
+<form class="filter" method="get" action="{{ shell.base.url("/alerting/notifications") }}" role="search">
+  <label for="receiver" class="sr-only">Contact point</label>
+  <select class="select" id="receiver" name="receiver">
+    <option value="">Any contact point</option>
+    {% for name in receivers %}<option value="{{ name }}"{% if *name == receiver %} selected{% endif %}>{{ name }}</option>{% endfor %}
+  </select>
+  <label for="outcome" class="sr-only">Outcome</label>
+  <select class="select" id="outcome" name="outcome">
+    <option value="">Any outcome</option>
+    <option value="sent"{% if outcome == "sent" %} selected{% endif %}>Arrived</option>
+    <option value="failed"{% if outcome == "failed" %} selected{% endif %}>Failed</option>
+  </select>
+  <button class="btn" data-variant="outline" type="submit">Filter</button>
+</form>
+{% if entries.is_empty() %}
+<div class="nodata"><p>{% if receiver.is_empty() && outcome.is_empty() %}Nothing was sent in the last 30 days. A message shows up here once an alert reaches a contact point.{% else %}No message matches. <a class="link" href="{{ shell.base.url("/alerting/notifications") }}">Show all</a>{% endif %}</p></div>
+{% else %}
+<ul class="boards">
+  {% for e in entries %}
+  <li>
+    <details>
+      <summary>
+        {% match e.at %}{% when Some with (at) %}<time data-t="{{ at.t }}" data-full>{{ at.text }}</time>{% when None %}{% endmatch %}
+        <strong>{{ e.receiver }}</strong>
+        <span class="muted">{{ e.status }}, {{ e.alerts.len() }} alert{% if e.alerts.len() != 1 %}s{% endif %}</span>
+        {% if !e.error.is_empty() %}<span class="failure">Failed</span>{% endif %}
+      </summary>
+      {% if !e.error.is_empty() %}<p class="failure">{{ e.error }}</p>{% endif %}
+      <ul>
+        {% for (name, labels) in e.alerts %}<li>{{ name }} <span class="muted">{{ labels }}</span></li>{% endfor %}
+      </ul>
+    </details>
+  </li>
+  {% endfor %}
+</ul>
+{% if cut %}<p class="muted">Only the newest 200 messages are listed. Filter to see older ones of one contact point.</p>{% endif %}
+{% endif %}
+{% endblock %}
