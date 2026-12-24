@@ -10,6 +10,7 @@ pub(crate) mod public;
 pub mod search;
 pub(crate) mod sharing;
 pub mod store;
+pub(crate) mod trash;
 mod variables;
 
 pub use folders::ensure as ensure_folder;
@@ -32,6 +33,7 @@ pub fn router() -> Router<AppState> {
         .merge(search::router())
         .merge(sharing::router())
         .merge(store::router())
+        .merge(trash::router())
         .merge(variables::router())
 }
 

@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Recently deleted | Zenith{% endblock %}
+{% block content %}
+<h1>Recently deleted</h1>
+<p class="muted">A deleted dashboard stays here for 30 days. Its history comes back with it, its stars, public link and annotations do not.</p>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+{% if boards.is_empty() %}
+<div class="nodata"><p>Nothing here. A dashboard you delete shows up on this page.</p></div>
+{% else %}
+<ul class="boards">
+  {% for b in boards %}
+  <li><div>
+    <h2>{{ b.title }}</h2>
+    <p class="muted"><span>Deleted {{ b.deleted_at }}{% if let Some(who) = b.deleted_by %} by {{ who }}{% endif %}</span><span>Days left: {{ b.days_left }}</span></p>
+    <form method="post">
+      <input type="hidden" name="uid" value="{{ b.uid }}">
+      <div class="actions"><button class="btn" type="submit" name="action" value="restore">Restore<span class="sr-only"> {{ b.title }}</span></button></div>
+    </form>
+    <details class="custom">
+      <summary>Delete for good<span class="sr-only"> {{ b.title }}</span></summary>
+      <form class="stack" method="post">
+        <input type="hidden" name="uid" value="{{ b.uid }}">
+        <label class="check"><input type="checkbox" name="confirm"> Delete {{ b.title }}, there is no way back</label>
+        <div class="actions"><button class="btn" data-variant="destructive" type="submit" name="action" value="delete">Delete for good</button></div>
+      </form>
+    </details>
+  </div></li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endblock %}
