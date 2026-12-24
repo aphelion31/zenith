@@ -318,7 +318,7 @@ api	PUT /v1/provisioning/policies	done
 api	PUT /v1/provisioning/templates/{name}	done
 api	PUT /v1/sso-settings/{key}	n/a	No SSO providers to configure: Orbit is the only sign-in
 app	advisor	done	/admin/advisor and GET /api/advisor/checks
-app	alerting	todo
+app	alerting	done	Rule search, sequences, ruler sync and required labels are built. One policy tree per org, its top-level policies act as separate routing trees; enrichment is n/a
 app	annotation	done
 app	collections	done	Stars on dashboards, folders and data sources, /api/stars
 app	coregen	n/a	Upstream build tooling, not a product capability

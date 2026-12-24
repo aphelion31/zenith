@@ -210,7 +210,7 @@ impl Rule {
         if self.record.is_none() {
             let required = requirements::read(pool, org_id).await?;
             if let Some(problem) = requirements::missing(&required, &self.labels, &self.annotations) {
-                return Err(Error::new(StatusCode::BAD_REQUEST, problem));
+                return Err(Error::owned(StatusCode::BAD_REQUEST, problem));
             }
         }
         match &self.notification_settings {
