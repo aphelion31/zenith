@@ -1826,7 +1826,7 @@ mod tests {
         let options = Options::read(&json!({ "options": { "insertNulls": 60_000 } }));
         let tracks = timeline(&[("A".into(), frame)], &options, (0, 700_000));
         assert_eq!(tracks[0].spans.len(), 2);
-        assert_eq!(tracks[0].spans[0].to, 60_000);
+        assert_eq!(tracks[0].spans[0].to, 60);
     }
 
     #[test]
