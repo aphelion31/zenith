@@ -184,6 +184,9 @@ struct Report {
     kind: String,
     #[serde(default)]
     page: String,
+    /// The trace id the page's requests carry, when it traces.
+    #[serde(default)]
+    trace: String,
 }
 
 /// Takes an error from a browser and writes it to the log, when `log.frontend.enabled` says so.
@@ -213,7 +216,8 @@ async fn report(
         kind = ?short(&report.kind),
         page = ?short(&report.page),
         message = ?short(&report.message),
-        "browser error"
+        trace = ?short(&report.trace),
+        "browser report"
     );
     Ok(StatusCode::NO_CONTENT)
 }
@@ -408,6 +412,10 @@ const SETTINGS: &[(&str, Check)] = &[
     ("log.frontend.instrumentations_console_enabled", flag),
     ("log.frontend.instrumentations_csp_enabled", flag),
     ("log.frontend.bot_filter_enabled", flag),
+    ("log.frontend.api_key", |v| !v.is_empty()),
+    ("log.frontend.instrumentations_performance_enabled", flag),
+    ("log.frontend.instrumentations_tracing_enabled", flag),
+    ("log.frontend.track_resources", flag),
     ("instance_name", |v| {
         v.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c))
     }),

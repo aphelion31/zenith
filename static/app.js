@@ -206,12 +206,23 @@ flames();
 document.addEventListener('htmx:load', flames);
 
 // Errors go to the address the server names on <html>, when it names one.
-const { log, logKinds = '' } = document.documentElement.dataset;
+const { log, logKinds = '', logKey } = document.documentElement.dataset;
 if (log) {
+  // With tracing on, every htmx request of this page carries one W3C trace id, and so do reports.
+  const hex = (bytes) => Array.from(crypto.getRandomValues(new Uint8Array(bytes)),
+    (byte) => byte.toString(16).padStart(2, '0')).join('');
+  const trace = logKinds.includes('tracing') ? hex(16) : undefined;
+  if (trace) {
+    document.addEventListener('htmx:configRequest', (event) => {
+      event.detail.headers.traceparent = `00-${trace}-${hex(8)}-01`;
+    });
+  }
+  const headers = { 'content-type': 'application/json' };
+  if (logKey) headers['x-api-key'] = logKey;
   const send = (kind, message) => fetch(log, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ kind, message: String(message), page: location.pathname }),
+    headers,
+    body: JSON.stringify({ kind, message: String(message), page: location.pathname, trace }),
     keepalive: true,
   }).catch(() => {});
   window.addEventListener('error', (event) => send('error', event.message));
@@ -219,6 +230,16 @@ if (log) {
   if (logKinds.includes('csp')) {
     document.addEventListener('securitypolicyviolation', (event) =>
       send('csp', `${event.violatedDirective} ${event.blockedURI}`));
+  }
+  if (logKinds.includes('performance')) {
+    // How long the page took, and what it fetched: only scripted requests unless all or none are asked for.
+    window.addEventListener('load', () => setTimeout(() => {
+      const [page] = performance.getEntriesByType('navigation');
+      const fetched = logKinds.includes('no-resources') ? [] : performance.getEntriesByType('resource')
+        .filter((entry) => logKinds.includes('all-resources') || ['fetch', 'xmlhttprequest'].includes(entry.initiatorType))
+        .map((entry) => `${new URL(entry.name).pathname} ${Math.round(entry.duration)}ms`);
+      send('performance', [`load ${Math.round(page?.duration ?? 0)}ms`, ...fetched].join(', '));
+    }));
   }
   if (logKinds.includes('console')) {
     const write = console.error.bind(console);

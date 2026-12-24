@@ -128,6 +128,8 @@ struct Web {
     log: String,
     /// Which errors besides uncaught ones: `console`, `csp`.
     log_kinds: String,
+    /// `log.frontend.api_key`, the key browsers show a `custom_endpoint`. Not a secret of this server.
+    log_key: String,
 }
 
 impl Web {
@@ -142,11 +144,21 @@ impl Web {
                 ("true", own) => own.to_owned(),
                 _ => String::new(),
             },
-            log_kinds: ["console", "csp"]
+            log_kinds: ["console", "csp", "performance", "tracing"]
                 .into_iter()
                 .filter(|kind| get(&format!("log.frontend.instrumentations_{kind}_enabled")) != "false")
+                .chain(match get("log.frontend.track_resources") {
+                    "true" => Some("all-resources"),
+                    "false" => Some("no-resources"),
+                    _ => None,
+                })
                 .collect::<Vec<_>>()
                 .join(" "),
+            log_key: match get("log.frontend.custom_endpoint") {
+                "" => "",
+                _ => get("log.frontend.api_key"),
+            }
+            .to_owned(),
         }
     }
 }
@@ -182,6 +194,10 @@ impl Base {
 
     fn log_kinds(&self) -> &str {
         &self.1.log_kinds
+    }
+
+    fn log_key(&self) -> &str {
+        &self.1.log_key
     }
 
     /// What the browser checks an asset against, when it should.
@@ -695,15 +711,23 @@ mod tests {
         let mut log = vec![("log.frontend.enabled", "true".to_owned())];
         base.1 = Arc::new(Web::read(&log));
         assert_eq!(base.log().as_deref(), Some("/z/api/frontend-log"));
-        assert_eq!(base.log_kinds(), "console csp");
+        assert_eq!(base.log_kinds(), "console csp performance tracing");
         log.push(("log.frontend.custom_endpoint", "https://logs.test/in".to_owned()));
         log.push(("log.frontend.instrumentations_console_enabled", "false".to_owned()));
         base.1 = Arc::new(Web::read(&log));
         assert_eq!(
             (base.log().as_deref(), base.log_kinds()),
-            (Some("https://logs.test/in"), "csp")
+            (Some("https://logs.test/in"), "csp performance tracing")
         );
         assert!(super::policy(&base).contains("connect-src 'self' https://logs.test/in;"));
+        assert_eq!(base.log_key(), "");
+        log.push(("log.frontend.api_key", "k1".to_owned()));
+        log.push(("log.frontend.track_resources", "false".to_owned()));
+        base.1 = Arc::new(Web::read(&log));
+        assert_eq!(
+            (base.log_key(), base.log_kinds()),
+            ("k1", "csp performance tracing no-resources")
+        );
     }
 
     #[sqlx::test]
