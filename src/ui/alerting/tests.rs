@@ -585,6 +585,45 @@ async fn webhook_signing_tls_and_headers_are_set_without_showing_secrets(pool: P
 }
 
 #[sqlx::test]
+async fn webhook_payload_and_oauth2_are_set_without_showing_secrets(pool: PgPool) {
+    let posted = "kind=webhook&name=ops&s_url=https%3A%2F%2Fhooks.example%2Fx\
+                  &s_payload.template=%7B%7B+.Status+%7D%7D&s_payload.vars=team%3A+ops\
+                  &s_oauth2.client_id=zenith&s_oauth2.client_secret=oauth-secret\
+                  &s_oauth2.token_url=https%3A%2F%2Fid.example%2Ftoken&s_oauth2.scopes=a%2C+b\
+                  &s_oauth2.tls_config.clientCertificate=CERT&s_oauth2.tls_config.clientKey=private-key";
+    let (status, _, html) = send(&pool, "superadmin", "/alerting/contacts/new", Some(posted)).await;
+    assert_eq!(status, 303, "{html}");
+    let api_path = "/api/v1/provisioning/contact-points";
+    let saved = call(&pool, "GET", api_path, ADMIN, None).await.1[0].clone();
+    let settings = &saved["settings"];
+    assert_eq!(settings["payload"]["vars"], json!({ "team": "ops" }));
+    assert_eq!(settings["oauth2"]["scopes"], json!(["a", "b"]));
+    assert_eq!(settings["oauth2"]["tls_config"]["clientCertificate"], "CERT");
+    assert_eq!(settings["oauth2.client_secret"], "[REDACTED]");
+    assert_eq!(settings["oauth2.tls_config.clientKey"], "[REDACTED]");
+
+    let path = format!("/alerting/contacts/{}", saved["uid"].as_str().unwrap());
+    let (_, _, html) = send(&pool, "superadmin", &path, None).await;
+    assert!(html.contains("value=\"a, b\"") && html.contains("team: ops"), "{html}");
+    assert!(!html.contains("oauth-secret") && !html.contains("private-key"));
+
+    // The same nested names through the API are sealed too.
+    let nested = json!({ "name": "api", "type": "webhook", "settings": { "url": "https://hooks.example/y",
+        "oauth2": { "client_id": "id", "client_secret": "oauth-secret", "token_url": "https://id.example/token",
+            "tls_config": { "clientCertificate": "CERT", "clientKey": "private-key" } } } });
+    let (status, made) = call(&pool, "POST", api_path, ADMIN, Some(nested)).await;
+    assert_eq!(status, 202, "{made}");
+    let plain: Vec<String> = sqlx::query_scalar("SELECT settings::text FROM contact_point")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert!(
+        !plain.concat().contains("private-key") && !plain.concat().contains("oauth-secret"),
+        "{plain:?}"
+    );
+}
+
+#[sqlx::test]
 async fn sent_notifications_are_listed_only_for_folders_one_may_see(pool: PgPool) {
     editor_with_a_closed_source(&pool).await;
     add(&pool, "full", "Disk full").await;
