@@ -4,8 +4,8 @@ api	DELETE /access-control/teams/{teamId}/roles/{roleUID}	done
 api	DELETE /access-control/users/{userId}/roles/{roleUID}	done
 api	DELETE /admin/users/{user_id}	done
 api	DELETE /annotations/{annotation_id}	done
-api	DELETE /cloudmigration/migration/{uid}	todo
-api	DELETE /cloudmigration/token/{uid}	todo
+api	DELETE /cloudmigration/migration/{uid}	n/a	Zenith has no hosted cloud to migrate to
+api	DELETE /cloudmigration/token/{uid}	n/a	Zenith has no hosted cloud to migrate to
 api	DELETE /convert/api/prom/rules/{NamespaceTitle}	todo
 api	DELETE /convert/api/prom/rules/{NamespaceTitle}/{Group}	todo
 api	DELETE /convert/prometheus/config/v1/rules/{NamespaceTitle}	todo
@@ -18,10 +18,10 @@ api	DELETE /datasources/uid/{uid}	done
 api	DELETE /datasources/uid/{uid}/correlations/{correlationUID}	done
 api	DELETE /folders/{folder_uid}	done
 api	DELETE /library-elements/{library_element_uid}	done
-api	DELETE /licensing/token	todo
-api	DELETE /org/invites/{invitation_code}/revoke	todo
+api	DELETE /licensing/token	n/a	Zenith has no licence or paid tier
+api	DELETE /org/invites/{invitation_code}/revoke	n/a	An invitation is a sign-up link and Zenith has no sign-up: admins add people with /org/users or /admin/users
 api	DELETE /org/users/{user_id}	done
-api	DELETE /orgs/{org_id}	todo
+api	DELETE /orgs/{org_id}	done
 api	DELETE /orgs/{org_id}/users/{user_id}	done
 api	DELETE /playlists/{uid}	done
 api	DELETE /query-history/star/{query_history_uid}	done
@@ -32,7 +32,7 @@ api	DELETE /reports/{id}	todo
 api	DELETE /serviceaccounts/{serviceAccountId}	done
 api	DELETE /serviceaccounts/{serviceAccountId}/tokens/{tokenId}	done
 api	DELETE /snapshots/{key}	done
-api	DELETE /teams/{teamId}/groups	todo
+api	DELETE /teams/{teamId}/groups	n/a	Paid upstream feature: team sync with an identity provider
 api	DELETE /teams/{team_id}	done
 api	DELETE /teams/{team_id}/members/{user_id}	done
 api	DELETE /user/stars/dashboard/uid/{dashboard_uid}	done
@@ -42,7 +42,7 @@ api	DELETE /v1/provisioning/folder/{FolderUID}/rule-groups/{Group}	done
 api	DELETE /v1/provisioning/mute-timings/{name}	done
 api	DELETE /v1/provisioning/policies	done
 api	DELETE /v1/provisioning/templates/{name}	todo
-api	DELETE /v1/sso-settings/{key}	todo
+api	DELETE /v1/sso-settings/{key}	n/a	No SSO providers to configure: Orbit is the only sign-in
 api	GET /access-control/roles	done
 api	GET /access-control/roles/{roleUID}	done
 api	GET /access-control/roles/{roleUID}/assignments	done
@@ -55,7 +55,7 @@ api	GET /admin/ldap-sync-status	n/a	People sign in only through Orbit: Zenith ha
 api	GET /admin/ldap/status	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 api	GET /admin/ldap/{user_name}	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 api	GET /admin/settings	done
-api	GET /admin/stats	todo
+api	GET /admin/stats	done
 api	GET /admin/users/{user_id}/auth-tokens	n/a	Zenith holds no sessions: Orbit owns the session and signs every request
 api	GET /admin/users/{user_id}/quotas	done
 api	GET /annotations	done
@@ -63,12 +63,12 @@ api	GET /annotations/tags	done
 api	GET /annotations/{annotation_id}	done
 api	GET /anonymous/devices	todo
 api	GET /anonymous/search	todo
-api	GET /cloudmigration/migration	todo
-api	GET /cloudmigration/migration/{uid}	todo
-api	GET /cloudmigration/migration/{uid}/snapshot/{snapshotUid}	todo
-api	GET /cloudmigration/migration/{uid}/snapshots	todo
-api	GET /cloudmigration/resources/dependencies	todo
-api	GET /cloudmigration/token	todo
+api	GET /cloudmigration/migration	n/a	Zenith has no hosted cloud to migrate to
+api	GET /cloudmigration/migration/{uid}	n/a	Zenith has no hosted cloud to migrate to
+api	GET /cloudmigration/migration/{uid}/snapshot/{snapshotUid}	n/a	Zenith has no hosted cloud to migrate to
+api	GET /cloudmigration/migration/{uid}/snapshots	n/a	Zenith has no hosted cloud to migrate to
+api	GET /cloudmigration/resources/dependencies	n/a	Zenith has no hosted cloud to migrate to
+api	GET /cloudmigration/token	n/a	Zenith has no hosted cloud to migrate to
 api	GET /convert/api/prom/rules	todo
 api	GET /convert/api/prom/rules/{NamespaceTitle}	todo
 api	GET /convert/api/prom/rules/{NamespaceTitle}/{Group}	todo
@@ -95,7 +95,7 @@ api	GET /datasources/uid/{sourceUID}/correlations	done
 api	GET /datasources/uid/{sourceUID}/correlations/{correlationUID}	done
 api	GET /datasources/uid/{uid}	done
 api	GET /datasources/uid/{uid}/health	done
-api	GET /datasources/uid/{uid}/lbac/teams	todo
+api	GET /datasources/uid/{uid}/lbac/teams	n/a	Paid upstream feature: label based access control per team
 api	GET /datasources/uid/{uid}/resources/{datasource_proxy_route}	done
 api	GET /datasources/{dataSourceUID}/cache	todo
 api	GET /folders	done
@@ -107,21 +107,21 @@ api	GET /library-elements	done
 api	GET /library-elements/name/{library_element_name}	done
 api	GET /library-elements/{library_element_uid}	done
 api	GET /library-elements/{library_element_uid}/connections/	done
-api	GET /licensing/check	todo
-api	GET /licensing/custom-permissions	todo
-api	GET /licensing/custom-permissions-csv	todo
-api	GET /licensing/refresh-stats	todo
-api	GET /licensing/token	todo
+api	GET /licensing/check	n/a	Zenith has no licence or paid tier
+api	GET /licensing/custom-permissions	n/a	Zenith has no licence or paid tier
+api	GET /licensing/custom-permissions-csv	n/a	Zenith has no licence or paid tier
+api	GET /licensing/refresh-stats	n/a	Zenith has no licence or paid tier
+api	GET /licensing/token	n/a	Zenith has no licence or paid tier
 api	GET /logout/saml	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
-api	GET /org	todo
-api	GET /org/invites	todo
+api	GET /org	done
+api	GET /org/invites	n/a	An invitation is a sign-up link and Zenith has no sign-up: admins add people with /org/users or /admin/users
 api	GET /org/preferences	done
 api	GET /org/quotas	done
 api	GET /org/users	done
 api	GET /org/users/lookup	done
-api	GET /orgs	todo
-api	GET /orgs/name/{org_name}	todo
-api	GET /orgs/{org_id}	todo
+api	GET /orgs	done
+api	GET /orgs/name/{org_name}	done
+api	GET /orgs/{org_id}	done
 api	GET /orgs/{org_id}/quotas	done
 api	GET /orgs/{org_id}/users	done
 api	GET /orgs/{org_id}/users/search	done
@@ -147,20 +147,20 @@ api	GET /search/sorting	done
 api	GET /serviceaccounts/search	done
 api	GET /serviceaccounts/{serviceAccountId}	done
 api	GET /serviceaccounts/{serviceAccountId}/tokens	done
-api	GET /signing-keys/keys	todo
+api	GET /signing-keys/keys	n/a	Zenith issues no signed identity tokens, so it has no public keys to publish
 api	GET /snapshot/shared-options	done
 api	GET /snapshots-delete/{deleteKey}	done
 api	GET /snapshots/{key}	done
 api	GET /teams/search	done
-api	GET /teams/{teamId}/groups	todo
-api	GET /teams/{teamId}/groups/search	todo
+api	GET /teams/{teamId}/groups	n/a	Paid upstream feature: team sync with an identity provider
+api	GET /teams/{teamId}/groups/search	n/a	Paid upstream feature: team sync with an identity provider
 api	GET /teams/{team_id}	done
 api	GET /teams/{team_id}/members	done
 api	GET /teams/{team_id}/preferences	done
-api	GET /user	todo
+api	GET /user	done
 api	GET /user/auth-tokens	n/a	Zenith holds no sessions: Orbit owns the session and signs every request
-api	GET /user/email/update	todo
-api	GET /user/orgs	todo
+api	GET /user/email/update	n/a	Orbit supplies verified email addresses, so there is no email change to confirm
+api	GET /user/orgs	done
 api	GET /user/preferences	done
 api	GET /user/quotas	done
 api	GET /user/teams	done
@@ -186,8 +186,8 @@ api	GET /v1/provisioning/policies	done
 api	GET /v1/provisioning/policies/export	todo
 api	GET /v1/provisioning/templates	todo
 api	GET /v1/provisioning/templates/{name}	todo
-api	GET /v1/sso-settings	todo
-api	GET /v1/sso-settings/{key}	todo
+api	GET /v1/sso-settings	n/a	No SSO providers to configure: Orbit is the only sign-in
+api	GET /v1/sso-settings/{key}	n/a	No SSO providers to configure: Orbit is the only sign-in
 api	PATCH /annotations/{annotation_id}	done
 api	PATCH /dashboards/uid/{dashboardUid}/public-dashboards/{uid}	done
 api	PATCH /datasources/uid/{sourceUID}/correlations/{correlationUID}	done
@@ -198,7 +198,7 @@ api	PATCH /orgs/{org_id}/users/{user_id}	done
 api	PATCH /query-history/{query_history_uid}	done
 api	PATCH /serviceaccounts/{serviceAccountId}	done
 api	PATCH /user/preferences	done
-api	PATCH /v1/sso-settings/{key}	todo
+api	PATCH /v1/sso-settings/{key}	n/a	No SSO providers to configure: Orbit is the only sign-in
 api	POST /access-control/roles	done
 api	POST /access-control/teams/roles/search	done
 api	POST /access-control/teams/{teamId}/roles	done
@@ -210,7 +210,7 @@ api	POST /access-control/{resource}/{resourceID}/teams/{teamID}	todo
 api	POST /access-control/{resource}/{resourceID}/users/{userID}	todo
 api	POST /admin/ldap/reload	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 api	POST /admin/ldap/sync/{user_id}	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
-api	POST /admin/provisioning/access-control/reload	todo
+api	POST /admin/provisioning/access-control/reload	n/a	Paid upstream feature: roles provisioned from files
 api	POST /admin/provisioning/dashboards/reload	done
 api	POST /admin/provisioning/datasources/reload	done
 api	POST /admin/provisioning/plugins/reload	n/a	No plugin runtime to provision
@@ -222,11 +222,11 @@ api	POST /admin/users/{user_id}/revoke-auth-token	n/a	Zenith holds no sessions: 
 api	POST /annotations	done
 api	POST /annotations/graphite	done
 api	POST /annotations/mass-delete	done
-api	POST /cloudmigration/migration	todo
-api	POST /cloudmigration/migration/{uid}/snapshot	todo
-api	POST /cloudmigration/migration/{uid}/snapshot/{snapshotUid}/cancel	todo
-api	POST /cloudmigration/migration/{uid}/snapshot/{snapshotUid}/upload	todo
-api	POST /cloudmigration/token	todo
+api	POST /cloudmigration/migration	n/a	Zenith has no hosted cloud to migrate to
+api	POST /cloudmigration/migration/{uid}/snapshot	n/a	Zenith has no hosted cloud to migrate to
+api	POST /cloudmigration/migration/{uid}/snapshot/{snapshotUid}/cancel	n/a	Zenith has no hosted cloud to migrate to
+api	POST /cloudmigration/migration/{uid}/snapshot/{snapshotUid}/upload	n/a	Zenith has no hosted cloud to migrate to
+api	POST /cloudmigration/token	n/a	Zenith has no hosted cloud to migrate to
 api	POST /convert/api/prom/rules	todo
 api	POST /convert/api/prom/rules/{NamespaceTitle}	todo
 api	POST /convert/prometheus/config/v1/rules	todo
@@ -251,11 +251,11 @@ api	POST /folders	done
 api	POST /folders/{folder_uid}/move	done
 api	POST /folders/{folder_uid}/permissions	done
 api	POST /library-elements	done
-api	POST /licensing/token	todo
-api	POST /licensing/token/renew	todo
-api	POST /org/invites	todo
+api	POST /licensing/token	n/a	Zenith has no licence or paid tier
+api	POST /licensing/token/renew	n/a	Zenith has no licence or paid tier
+api	POST /org/invites	n/a	An invitation is a sign-up link and Zenith has no sign-up: admins add people with /org/users or /admin/users
 api	POST /org/users	done
-api	POST /orgs	todo
+api	POST /orgs	done
 api	POST /orgs/{org_id}/users	done
 api	POST /playlists	done
 api	POST /public/dashboards/{accessToken}/panels/{panelId}/query	done
@@ -274,11 +274,11 @@ api	POST /serviceaccounts	done
 api	POST /serviceaccounts/{serviceAccountId}/tokens	done
 api	POST /snapshots	done
 api	POST /teams	done
-api	POST /teams/{teamId}/groups	todo
+api	POST /teams/{teamId}/groups	n/a	Paid upstream feature: team sync with an identity provider
 api	POST /teams/{team_id}/members	done
 api	POST /user/revoke-auth-token	n/a	Zenith holds no sessions: Orbit owns the session and signs every request
 api	POST /user/stars/dashboard/uid/{dashboard_uid}	done
-api	POST /user/using/{org_id}	todo
+api	POST /user/using/{org_id}	done
 api	POST /v1/provisioning/alert-rules	done
 api	POST /v1/provisioning/contact-points	todo
 api	POST /v1/provisioning/mute-timings	done
@@ -291,13 +291,13 @@ api	PUT /admin/users/{user_id}/permissions	n/a	The superadmin flag comes from th
 api	PUT /admin/users/{user_id}/quotas/{quota_target}	done
 api	PUT /annotations/{annotation_id}	done
 api	PUT /datasources/uid/{uid}	done
-api	PUT /datasources/uid/{uid}/lbac/teams	todo
+api	PUT /datasources/uid/{uid}/lbac/teams	n/a	Paid upstream feature: label based access control per team
 api	PUT /folders/{folder_uid}	done
-api	PUT /org	todo
-api	PUT /org/address	todo
+api	PUT /org	done
+api	PUT /org/address	done
 api	PUT /org/preferences	done
-api	PUT /orgs/{org_id}	todo
-api	PUT /orgs/{org_id}/address	todo
+api	PUT /orgs/{org_id}	done
+api	PUT /orgs/{org_id}/address	done
 api	PUT /orgs/{org_id}/quotas/{quota_target}	done
 api	PUT /playlists/{uid}	done
 api	PUT /recording-rules	todo
@@ -306,17 +306,17 @@ api	PUT /teams/{team_id}	done
 api	PUT /teams/{team_id}/members	done
 api	PUT /teams/{team_id}/members/{user_id}	done
 api	PUT /teams/{team_id}/preferences	done
-api	PUT /user	todo
+api	PUT /user	n/a	Name and email come from the Orbit ticket on every request; theme is set with /user/preferences
 api	PUT /user/password	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 api	PUT /user/preferences	done
-api	PUT /users/{user_id}	todo
+api	PUT /users/{user_id}	n/a	Name and email come from the Orbit ticket on every request; theme is set with /user/preferences
 api	PUT /v1/provisioning/alert-rules/{UID}	done
 api	PUT /v1/provisioning/contact-points/{UID}	todo
 api	PUT /v1/provisioning/folder/{FolderUID}/rule-groups/{Group}	done
 api	PUT /v1/provisioning/mute-timings/{name}	done
 api	PUT /v1/provisioning/policies	done
 api	PUT /v1/provisioning/templates/{name}	todo
-api	PUT /v1/sso-settings/{key}	todo
+api	PUT /v1/sso-settings/{key}	n/a	No SSO providers to configure: Orbit is the only sign-in
 app	advisor	todo
 app	alerting	todo
 app	annotation	todo
