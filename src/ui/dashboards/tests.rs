@@ -1445,3 +1445,25 @@ async fn a_snapshot_keeps_what_was_drawn_without_queries(pool: PgPool) {
         "{html}"
     );
 }
+
+#[sqlx::test]
+async fn a_panel_goes_to_the_library_and_comes_back(pool: PgPool) {
+    let panel = json!({ "id": 1, "type": "text", "title": "Rules" });
+    save(&pool, json!({ "uid": "p", "title": "Lib", "panels": [panel] })).await;
+    let form = "version=1&title=Rules&type=text&content=Be+kind&action=library";
+    assert_eq!(send(&pool, "superadmin", "/d/p/panel/1", Some(form)).await.0, 303);
+    let link = stored(&pool, "p").await["panels"][0]["libraryPanel"].clone();
+    let uid = link["uid"].as_str().unwrap().to_owned();
+    let (_, _, html) = send(&pool, "superadmin", "/d/p/panel/new", None).await;
+    assert!(
+        html.contains(&format!("<option value=\"{uid}\">Rules</option>")),
+        "{html}"
+    );
+    let form = "version=2&action=unlink";
+    assert_eq!(send(&pool, "superadmin", "/d/p/panel/1", Some(form)).await.0, 303);
+    let saved = stored(&pool, "p").await["panels"][0].clone();
+    assert!(
+        saved["libraryPanel"].is_null() && saved["options"]["content"] == "Be kind",
+        "{saved}"
+    );
+}
