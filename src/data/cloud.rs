@@ -17,14 +17,14 @@ use super::{
     DataSource, Secrets,
     aws_auth::{self, Keys},
     http::{self, alias},
-    limits,
+    limits, lookup,
     query::{Outcome, Range, duration},
     traces::{Span, trace_frame},
 };
 use crate::frame::{Field, Frame, Labels, Values};
 
 /// The client for one host of a vendor, or for the data source URL when there is one.
-async fn endpoint(source: &DataSource, vendor: &str) -> Result<(Client, String), String> {
+pub(super) async fn endpoint(source: &DataSource, vendor: &str) -> Result<(Client, String), String> {
     let base = match source.url.trim_end_matches('/') {
         "" => vendor,
         own => own,
@@ -47,14 +47,14 @@ fn secret<'a>(secrets: &'a Secrets, name: &str) -> Result<&'a str, String> {
 }
 
 /// A name that becomes part of a host or a path must not be able to change it.
-fn plain(text: &str) -> Result<&str, String> {
+pub(super) fn plain(text: &str) -> Result<&str, String> {
     let ok = !text.is_empty() && text.chars().all(|c| c.is_ascii_alphanumeric() || "-_.:".contains(c));
     (ok && !text.contains(".."))
         .then_some(text)
         .ok_or_else(|| format!("'{text}' is not a valid name"))
 }
 
-fn rfc3339(ms: i64) -> String {
+pub(super) fn rfc3339(ms: i64) -> String {
     DateTime::from_timestamp_millis(ms)
         .unwrap_or_default()
         .to_rfc3339_opts(SecondsFormat::Secs, true)
@@ -208,6 +208,8 @@ async fn aws(
     signed_post(source, &keys, (region, service), kind, Some(target), body.to_string()).await
 }
 
+const MAX_ALARMS: usize = 100;
+const MAX_HISTORY_PAGES: usize = 10;
 const METRICS: &str = "GraniteServiceVersion20100801";
 const LOGS: &str = "Logs_20140328";
 
@@ -316,12 +318,35 @@ fn metric_query(query: &Value, range: Range) -> Result<Value, String> {
 /// Label, times and values of one series while its pages arrive.
 type Partial = (String, Vec<Option<i64>>, Vec<Option<f64>>);
 
+pub(super) async fn metrics_call(
+    source: &DataSource,
+    secrets: &Secrets,
+    region: &str,
+    method: &str,
+    body: &Value,
+) -> Result<Value, String> {
+    let target = format!("{METRICS}.{method}");
+    aws(source, secrets, region, ("monitoring", &target, "1.0"), body).await
+}
+
+/// The resource manager of the configured cloud, with a token for it.
+pub(super) async fn azure_management(
+    source: &DataSource,
+    secrets: &Secrets,
+) -> Result<(Client, String, String), String> {
+    let management = azure_hosts(source)?.management;
+    let bearer = azure_token(source, secrets, &management).await?;
+    let (client, base) = endpoint(source, &management).await?;
+    Ok((client, base, bearer))
+}
+
 pub async fn cloudwatch(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
     let region = query["region"].as_str().unwrap_or_default();
     match query["queryMode"].as_str() {
         Some("Logs") if query["logsMode"] == "Anomalies" => return anomalies(source, secrets, region, query).await,
         Some("Logs") => return cloudwatch_logs(source, secrets, region, query, range).await,
         Some("Annotations") => return annotations(source, secrets, region, query, range).await,
+        Some("Variable") => return lookup::cloudwatch(source, secrets, query).await,
         _ => {}
     }
     let target = format!("{METRICS}.GetMetricData");
@@ -448,8 +473,21 @@ async fn anomalies(source: &DataSource, secrets: &Secrets, region: &str, query: 
         }
     }
     let target = format!("{LOGS}.ListAnomalies");
-    let data = aws(source, secrets, region, ("logs", &target, "1.1"), &body).await?;
-    let all: Vec<&Value> = data["anomalies"].as_array().into_iter().flatten().collect();
+    let mut found = Vec::new();
+    let mut cut = false;
+    for page in 1.. {
+        let data = aws(source, secrets, region, ("logs", &target, "1.1"), &body).await?;
+        found.extend(data["anomalies"].as_array().cloned().unwrap_or_default());
+        if data["nextToken"].is_null() {
+            break;
+        }
+        if page == MAX_HISTORY_PAGES {
+            cut = true;
+            break;
+        }
+        body["nextToken"] = data["nextToken"].clone();
+    }
+    let all: Vec<&Value> = found.iter().collect();
     let column = |key: &str| {
         let cells = all.iter().map(|one| match &one[key] {
             Value::Null => None,
@@ -468,7 +506,11 @@ async fn anomalies(source: &DataSource, secrets: &Secrets, region: &str, query: 
         column("state"),
         column("logGroupArnList"),
     ];
-    Ok(vec![Frame::new("Anomalies", fields)])
+    let mut frame = Frame::new("Anomalies", fields);
+    if cut {
+        frame.notice = Some("There are more anomalies than shown".into());
+    }
+    Ok(vec![frame])
 }
 
 /// The state changes of the alarms on a metric, or of those with a name prefix.
@@ -477,14 +519,31 @@ async fn annotations(source: &DataSource, secrets: &Secrets, region: &str, query
         let target = format!("{METRICS}.{method}");
         aws(source, secrets, region, ("monitoring", &target, "1.0"), &body).await
     };
-    let found = if query["prefixMatching"] == true {
+    let mut names: Vec<String> = Vec::new();
+    let mut cut = false;
+    let mut add = |found: &Value| {
+        let alarms = found["MetricAlarms"].as_array().into_iter().flatten();
+        names.extend(alarms.filter_map(|a| a["AlarmName"].as_str()).map(str::to_owned));
+    };
+    if query["prefixMatching"] == true {
         let mut body = json!({});
         for (from, to) in [("alarmNamePrefix", "AlarmNamePrefix"), ("actionPrefix", "ActionPrefix")] {
             if let Some(value) = query[from].as_str().filter(|v| !v.is_empty()) {
                 body[to] = json!(value);
             }
         }
-        call("DescribeAlarms", body).await?
+        for page in 1.. {
+            let found = call("DescribeAlarms", body.clone()).await?;
+            add(&found);
+            if found["NextToken"].is_null() {
+                break;
+            }
+            if page == MAX_HISTORY_PAGES {
+                cut = true;
+                break;
+            }
+            body["NextToken"] = found["NextToken"].clone();
+        }
     } else {
         let dimensions: Vec<Value> = dimensions(query)
             .into_iter()
@@ -501,23 +560,34 @@ async fn annotations(source: &DataSource, secrets: &Secrets, region: &str, query
         if let Some(period) = query["period"].as_str().and_then(|p| p.parse::<u64>().ok()) {
             body["Period"] = json!(period);
         }
-        call("DescribeAlarmsForMetric", body).await?
-    };
-    let names = found["MetricAlarms"].as_array().into_iter().flatten();
+        add(&call("DescribeAlarmsForMetric", body).await?);
+    }
+    // Each alarm costs at least one request.
+    cut |= names.len() > MAX_ALARMS;
+    names.truncate(MAX_ALARMS);
     let (mut times, mut titles, mut texts) = (Vec::new(), Vec::new(), Vec::new());
-    // Each alarm costs a request.
-    for name in names.filter_map(|alarm| alarm["AlarmName"].as_str()).take(20) {
-        let body = json!({
+    for name in &names {
+        let mut body = json!({
             "AlarmName": name,
             "HistoryItemType": "StateUpdate",
             "StartDate": range.from / 1000,
             "EndDate": range.to / 1000,
         });
-        let history = call("DescribeAlarmHistory", body).await?;
-        for item in history["AlarmHistoryItems"].as_array().into_iter().flatten() {
-            times.push(item["Timestamp"].as_f64().map(|secs| (secs * 1000.0) as i64));
-            titles.push(Some(name.to_owned()));
-            texts.push(item["HistorySummary"].as_str().map(str::to_owned));
+        for page in 1.. {
+            let history = call("DescribeAlarmHistory", body.clone()).await?;
+            for item in history["AlarmHistoryItems"].as_array().into_iter().flatten() {
+                times.push(item["Timestamp"].as_f64().map(|secs| (secs * 1000.0) as i64));
+                titles.push(Some(name.clone()));
+                texts.push(item["HistorySummary"].as_str().map(str::to_owned));
+            }
+            if history["NextToken"].is_null() {
+                break;
+            }
+            if page == MAX_HISTORY_PAGES {
+                cut = true;
+                break;
+            }
+            body["NextToken"] = history["NextToken"].clone();
         }
     }
     let fields = vec![
@@ -525,7 +595,11 @@ async fn annotations(source: &DataSource, secrets: &Secrets, region: &str, query
         Field::new("title", Values::Text(titles)),
         Field::new("text", Values::Text(texts)),
     ];
-    Ok(vec![Frame::new("Annotations", fields)])
+    let mut frame = Frame::new("Annotations", fields);
+    if cut {
+        frame.notice = Some("There are more alarms or state changes than shown".into());
+    }
+    Ok(vec![frame])
 }
 
 pub async fn cloudwatch_health(source: &DataSource, secrets: &Secrets) -> Result<(), String> {
@@ -937,6 +1011,7 @@ pub async fn azure(source: &DataSource, secrets: &Secrets, query: &Value, range:
         Some("Azure Log Analytics") => azure_logs(source, secrets, query, range).await,
         Some("Azure Resource Graph") => resource_graph(source, secrets, query).await,
         Some("Azure Traces") => azure_traces(source, secrets, query, range).await,
+        Some("Variable") => lookup::azure(source, secrets, query).await,
         Some(other) => Err(format!("{other} queries are not supported yet")),
     }
 }
@@ -982,7 +1057,7 @@ async fn machine_token(env: &impl Fn(&str) -> Option<String>) -> Result<String, 
 }
 
 /// Signs in as the service account with a JWT assertion (RFC 7523), or as the machine.
-async fn google_token(source: &DataSource, secrets: &Secrets) -> Result<String, String> {
+pub(super) async fn google_token(source: &DataSource, secrets: &Secrets) -> Result<String, String> {
     if source.json_data["authenticationType"] == "gce" {
         if !limits().google_machine_identity {
             return Err("Signing in as this machine is not allowed on this server".into());
@@ -1024,9 +1099,9 @@ async fn google_token(source: &DataSource, secrets: &Secrets) -> Result<String, 
     token(source, secrets, client.post(format!("{base}/token")).form(&form)).await
 }
 
-const MONITORING: &str = "https://monitoring.googleapis.com";
+pub(super) const MONITORING: &str = "https://monitoring.googleapis.com";
 
-fn project<'a>(source: &'a DataSource, own: &'a Value) -> Result<&'a str, String> {
+pub(super) fn project<'a>(source: &'a DataSource, own: &'a Value) -> Result<&'a str, String> {
     let name = own["projectName"].as_str().filter(|p| !p.is_empty());
     plain(match name {
         Some(name) => name,
@@ -1223,6 +1298,7 @@ pub async fn google(source: &DataSource, secrets: &Secrets, query: &Value, range
     match query["queryType"].as_str() {
         None | Some("timeSeriesList") => time_series(source, secrets, query, range).await,
         Some("slo") => slo(source, secrets, query, range).await,
+        Some("Variable") => lookup::google(source, secrets, query, range).await,
         Some("timeSeriesQuery") => mql(source, secrets, query, range).await,
         // The PromQL API of a project speaks the Prometheus protocol.
         Some("promQL") => {

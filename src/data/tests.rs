@@ -1433,3 +1433,48 @@ async fn google_cloud_objectives_and_query_language(pool: PgPool) {
         "{out}"
     );
 }
+
+#[sqlx::test]
+async fn cloud_lookups_fill_variables(pool: PgPool) {
+    let (url, seen) = stub(json!({
+        "Metrics": [{ "Namespace": "AWS/EC2", "MetricName": "CPU", "Dimensions": [{ "Name": "InstanceId", "Value": "i-1" }] }],
+        "NextToken": "more",
+        "access_token": "tok",
+        "value": [{ "displayName": "Prod", "subscriptionId": "s1" }],
+        "nextLink": "https://elsewhere.test/next"
+    }))
+    .await;
+    let cw = create(
+        &pool,
+        json!({ "name": "CW", "type": "cloudwatch", "url": url, "jsonData": { "defaultRegion": "eu-west-1" },
+                "secureJsonData": { "accessKey": "a", "secretKey": "b" } }),
+    )
+    .await;
+    let az = create(
+        &pool,
+        json!({ "name": "Az", "type": "grafana-azure-monitor-datasource", "url": url,
+                "jsonData": { "tenantId": "t1", "clientId": "c1" }, "secureJsonData": { "clientSecret": "s" } }),
+    )
+    .await;
+    let ask = || {
+        query(
+            &pool,
+            json!([
+                { "refId": "A", "datasource": { "uid": cw }, "queryMode": "Variable", "lookup": "dimensionValues",
+                  "namespace": "AWS/EC2", "dimensionKey": "InstanceId" },
+                { "refId": "B", "datasource": { "uid": az }, "queryType": "Variable", "lookup": "subscriptions" },
+            ]),
+        )
+    };
+    let (status, out) = limited(|l| l.aws_list_metrics_pages = 2, ask()).await;
+    assert_eq!(status, 200, "{out}");
+    assert_eq!(values(&out, "A"), json!([["i-1"], ["i-1"]]));
+    assert_eq!(values(&out, "B"), json!([["Prod"], ["s1"]]));
+    // Both lists were cut: by the page limit, and by a next page somewhere else.
+    for id in ["A", "B"] {
+        let meta = &out["results"][id]["frames"][0]["schema"]["meta"];
+        assert!(meta.to_string().contains("cut short"), "{out}");
+    }
+    let seen = seen.lock().unwrap().join("\n");
+    assert_eq!(seen.matches("\"Namespace\":\"AWS/EC2\"").count(), 2, "{seen}");
+}
