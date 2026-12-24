@@ -107,7 +107,7 @@ async fn load(pool: &PgPool, me: &Session, uid: &str) -> Result<Json<Value>, Err
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Search {
+pub(crate) struct Search {
     search_string: Option<String>,
     kind: Option<i32>,
     sort_direction: Option<String>,
@@ -118,7 +118,11 @@ struct Search {
     page: Option<u32>,
 }
 
-async fn list(me: Session, State(pool): State<PgPool>, Query(q): Query<Search>) -> Result<Json<Value>, Error> {
+pub(crate) async fn list(
+    me: Session,
+    State(pool): State<PgPool>,
+    Query(q): Query<Search>,
+) -> Result<Json<Value>, Error> {
     let per_page = i64::from(q.per_page.unwrap_or(100).clamp(1, 1000));
     let page = i64::from(q.page.unwrap_or(1).max(1));
     let folders = q.folder_filter_uids.filter(|list| !list.is_empty());
@@ -216,14 +220,14 @@ async fn create(me: Session, State(pool): State<PgPool>, Json(new): Json<NewElem
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Patch {
+pub(crate) struct Patch {
     version: i32,
     name: Option<String>,
     model: Option<Value>,
     folder_uid: Option<String>,
 }
 
-async fn update(
+pub(crate) async fn update(
     me: Session,
     State(pool): State<PgPool>,
     Path(uid): Path<String>,
@@ -268,7 +272,11 @@ async fn update(
     load(&pool, &me, &uid).await
 }
 
-async fn remove(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
+pub(crate) async fn remove(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(uid): Path<String>,
+) -> Result<Json<Value>, Error> {
     me.require_editor()?;
     editable(&pool, &me, &uid).await?;
     let deleted = sqlx::query(
@@ -286,7 +294,11 @@ async fn remove(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>
     Ok(Json(json!({ "message": "Library element deleted" })))
 }
 
-async fn connections(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
+pub(crate) async fn connections(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(uid): Path<String>,
+) -> Result<Json<Value>, Error> {
     let _ = load(&pool, &me, &uid).await?;
     let found: Value = sqlx::query_scalar(
         "SELECT coalesce(jsonb_agg(jsonb_build_object(

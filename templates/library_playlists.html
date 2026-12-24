@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Playlists | Zenith{% endblock %}
+{% block content %}
+<h1>Playlists</h1>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+{% if playlists.is_empty() %}
+<div class="nodata"><p>No playlists yet. A playlist shows dashboards one after another, for a screen on the wall.</p></div>
+{% else %}
+<ul class="boards">
+  {% for p in playlists %}
+  <li>
+    <div><a class="board" href="{{ shell.base.url("/playlists/") }}{{ p.uid }}">{{ p.name }}</a><p class="muted">Every {{ p.interval }}</p></div>
+    <a class="btn" data-variant="outline" href="{{ shell.base.url("/playlists/") }}{{ p.uid }}/play">Play<span class="sr-only"> {{ p.name }}</span></a>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% if can_edit %}
+<h2>New playlist</h2>
+<form class="stack" method="post">
+  <label for="name">Name</label>
+  <input class="input" id="name" name="name" maxlength="190" required>
+  <label for="interval">Time on each dashboard, such as 30s or 5m</label>
+  <input class="input" id="interval" name="interval" value="5m" pattern="[0-9]+[smh]" required>
+  {% let lines = "" %}
+  {% include "library_playlist_form.html" %}
+  <div class="actions"><button class="btn" type="submit">Create playlist</button></div>
+</form>
+{% endif %}
+{% endblock %}

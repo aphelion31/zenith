@@ -88,7 +88,7 @@ fn require_org_admin(me: &Session) -> Result<(), Error> {
     Err(Error::new(StatusCode::FORBIDDEN, "Only an org Admin can do this"))
 }
 
-async fn mine(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
+pub(crate) async fn mine(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
     read(&pool, me.org_id, me.account_id).await
 }
 
@@ -96,7 +96,7 @@ async fn put_mine(me: Session, State(pool): State<PgPool>, Json(new): Json<Prefe
     write(&pool, &me, me.account_id, new, false).await
 }
 
-async fn patch_mine(
+pub(crate) async fn patch_mine(
     me: Session,
     State(pool): State<PgPool>,
     Json(new): Json<Preferences>,

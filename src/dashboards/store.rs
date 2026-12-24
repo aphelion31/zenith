@@ -249,7 +249,7 @@ struct Input {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Import {
+pub(crate) struct Import {
     dashboard: Value,
     folder_uid: Option<String>,
     folder_id: Option<i64>,
@@ -279,7 +279,11 @@ async fn interpolate(_me: Session, Json(mut new): Json<Import>) -> Json<Value> {
     Json(new.dashboard)
 }
 
-async fn import(me: Session, State(pool): State<PgPool>, Json(mut new): Json<Import>) -> Result<Json<Value>, Error> {
+pub(crate) async fn import(
+    me: Session,
+    State(pool): State<PgPool>,
+    Json(mut new): Json<Import>,
+) -> Result<Json<Value>, Error> {
     me.require_editor()?;
     fill(&mut new.dashboard, &new.inputs);
     if let Some(map) = new.dashboard.as_object_mut() {

@@ -317,7 +317,7 @@ async fn teams_of(pool: &PgPool, org_id: i64, account_id: i64) -> Result<Json<Va
     Ok(Json(found))
 }
 
-async fn mine(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
+pub(crate) async fn mine(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
     teams_of(&pool, me.org_id, me.account_id).await
 }
 

@@ -62,7 +62,11 @@ async fn create(me: Session, State(pool): State<PgPool>, Json(new): Json<NewSnap
     })))
 }
 
-async fn one(me: Session, State(pool): State<PgPool>, Path(key): Path<String>) -> Result<Json<Value>, Error> {
+pub(crate) async fn one(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(key): Path<String>,
+) -> Result<Json<Value>, Error> {
     let found = sqlx::query_scalar(
         "SELECT jsonb_build_object('dashboard', data, 'meta', jsonb_strip_nulls(jsonb_build_object(
              'isSnapshot', true, 'type', 'snapshot', 'created', created_at, 'expires', expires_at)))
@@ -81,13 +85,17 @@ async fn one(me: Session, State(pool): State<PgPool>, Path(key): Path<String>) -
 }
 
 #[derive(Deserialize)]
-struct Search {
+pub(crate) struct Search {
     #[serde(default)]
     query: String,
     limit: Option<u32>,
 }
 
-async fn list(me: Session, State(pool): State<PgPool>, Query(q): Query<Search>) -> Result<Json<Value>, Error> {
+pub(crate) async fn list(
+    me: Session,
+    State(pool): State<PgPool>,
+    Query(q): Query<Search>,
+) -> Result<Json<Value>, Error> {
     let snapshots = sqlx::query_scalar(
         "SELECT coalesce(jsonb_agg(item), '[]') FROM (
              SELECT jsonb_strip_nulls(jsonb_build_object('key', key, 'name', name, 'external', false,
@@ -122,7 +130,11 @@ async fn delete(pool: &PgPool, sql: &'static str, org_id: i64, key: String) -> R
     Ok(Json(json!({ "message": "Snapshot deleted" })))
 }
 
-async fn remove(me: Session, State(pool): State<PgPool>, Path(key): Path<String>) -> Result<Json<Value>, Error> {
+pub(crate) async fn remove(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(key): Path<String>,
+) -> Result<Json<Value>, Error> {
     me.require_editor()?;
     let sql = "DELETE FROM snapshot WHERE org_id = $1 AND key = $2";
     delete(&pool, sql, me.org_id, key).await

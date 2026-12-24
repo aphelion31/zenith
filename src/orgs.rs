@@ -292,7 +292,11 @@ async fn my_orgs(me: Session, State(pool): State<PgPool>) -> Result<Json<Vec<Mem
     Ok(Json(memberships(&pool, me.account_id, me.is_admin).await?))
 }
 
-async fn switch_org(me: Session, State(pool): State<PgPool>, Path(org_id): Path<i64>) -> Result<Json<Value>, Error> {
+pub(crate) async fn switch_org(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(org_id): Path<i64>,
+) -> Result<Json<Value>, Error> {
     let changed = sqlx::query(
         "UPDATE account SET current_org_id = $2 WHERE id = $1
          AND EXISTS (SELECT 1 FROM org WHERE id = $2)

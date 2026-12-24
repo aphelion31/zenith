@@ -22,7 +22,7 @@ pub fn router() -> Router<AppState> {
 }
 
 #[derive(Deserialize, Serialize)]
-struct Item {
+pub(crate) struct Item {
     r#type: String,
     value: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -33,7 +33,7 @@ struct Item {
 }
 
 #[derive(Deserialize)]
-struct Playlist {
+pub(crate) struct Playlist {
     name: String,
     interval: String,
     #[serde(default)]
@@ -65,13 +65,17 @@ async fn load(pool: &PgPool, org_id: i64, uid: &str) -> Result<Value, Error> {
 }
 
 #[derive(Deserialize)]
-struct Search {
+pub(crate) struct Search {
     #[serde(default)]
     query: String,
     limit: Option<u32>,
 }
 
-async fn list(me: Session, State(pool): State<PgPool>, Query(q): Query<Search>) -> Result<Json<Value>, Error> {
+pub(crate) async fn list(
+    me: Session,
+    State(pool): State<PgPool>,
+    Query(q): Query<Search>,
+) -> Result<Json<Value>, Error> {
     let playlists = sqlx::query_scalar(
         "SELECT coalesce(jsonb_agg(item), '[]') FROM (
              SELECT jsonb_build_object('id', id, 'uid', uid, 'name', name, 'interval', play_interval) AS item
@@ -86,7 +90,11 @@ async fn list(me: Session, State(pool): State<PgPool>, Query(q): Query<Search>) 
     Ok(Json(playlists))
 }
 
-async fn one(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
+pub(crate) async fn one(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(uid): Path<String>,
+) -> Result<Json<Value>, Error> {
     Ok(Json(load(&pool, me.org_id, &uid).await?))
 }
 
@@ -94,7 +102,11 @@ async fn items(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>)
     Ok(Json(load(&pool, me.org_id, &uid).await?["items"].take()))
 }
 
-async fn create(me: Session, State(pool): State<PgPool>, Json(new): Json<Playlist>) -> Result<Json<Value>, Error> {
+pub(crate) async fn create(
+    me: Session,
+    State(pool): State<PgPool>,
+    Json(new): Json<Playlist>,
+) -> Result<Json<Value>, Error> {
     me.require_editor()?;
     let new = new.checked()?;
     let uid: String = sqlx::query_scalar(
@@ -109,7 +121,7 @@ async fn create(me: Session, State(pool): State<PgPool>, Json(new): Json<Playlis
     Ok(Json(load(&pool, me.org_id, &uid).await?))
 }
 
-async fn update(
+pub(crate) async fn update(
     me: Session,
     State(pool): State<PgPool>,
     Path(uid): Path<String>,
@@ -128,7 +140,11 @@ async fn update(
     Ok(Json(load(&pool, me.org_id, &uid).await?))
 }
 
-async fn remove(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
+pub(crate) async fn remove(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(uid): Path<String>,
+) -> Result<Json<Value>, Error> {
     me.require_editor()?;
     let deleted = sqlx::query("DELETE FROM playlist WHERE org_id = $1 AND uid = $2")
         .bind(me.org_id)

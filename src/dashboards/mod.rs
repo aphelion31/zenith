@@ -2,13 +2,13 @@
 
 mod annotations;
 pub mod folders;
-mod library;
+pub(crate) mod library;
 pub mod permissions;
-mod playlists;
+pub(crate) mod playlists;
 pub(crate) mod preferences;
-mod public;
+pub(crate) mod public;
 pub mod search;
-mod sharing;
+pub(crate) mod sharing;
 pub mod store;
 mod variables;
 

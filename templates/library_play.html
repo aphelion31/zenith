@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} | {{ name }} | Zenith{% endblock %}
+{% block content %}
+<meta http-equiv="refresh" content="{{ seconds }};url={{ next }}">
+<div class="heading">
+  <h1>{{ name }}: {{ title }}</h1>
+  <nav class="row" aria-label="Playlist">
+    <span class="muted">{{ at }} of {{ count }}, {{ seconds }} seconds each</span>
+    <a class="btn" data-variant="outline" href="{{ previous }}">Previous</a>
+    <a class="btn" data-variant="outline" href="{{ next }}">Next</a>
+    <a class="btn" data-variant="ghost" href="{{ shell.base.url("/playlists") }}">Stop</a>
+  </nav>
+</div>
+<iframe class="playing" src="{{ frame }}" title="{{ title }}"></iframe>
+{% endblock %}

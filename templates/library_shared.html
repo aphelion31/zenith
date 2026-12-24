@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Public links | Zenith{% endblock %}
+{% block content %}
+<h1>Public links</h1>
+<p>A public link lets someone without an account read one dashboard. Visitors never see its queries.</p>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+{% if links.is_empty() %}
+<div class="nodata"><p>No dashboard is public.</p></div>
+{% else %}
+<ul class="boards">
+  {% for l in links %}
+  <li class="wrap">
+    <div>
+      <a class="board" href="{{ shell.base.url("/d/") }}{{ l.dashboard_uid }}">{{ l.title }}</a>
+      <p class="muted"><span>{% if l.is_enabled %}Open to anyone with the link{% else %}Paused{% endif %}</span></p>
+      <p class="muted mono">{{ shell.base.url("/api/public/dashboards/") }}{{ l.access_token }}</p>
+    </div>
+    {% if can_edit %}
+    <form class="row" method="post">
+      <input type="hidden" name="dashboard" value="{{ l.dashboard_uid }}">
+      <input type="hidden" name="uid" value="{{ l.uid }}">
+      {% if l.is_enabled %}<button class="btn" data-variant="outline" type="submit" name="action" value="disable">Pause<span class="sr-only"> {{ l.title }}</span></button>
+      {% else %}<button class="btn" data-variant="outline" type="submit" name="action" value="enable">Resume<span class="sr-only"> {{ l.title }}</span></button>{% endif %}
+      <button class="btn" data-variant="ghost" type="submit" name="action" value="delete">Delete link<span class="sr-only"> of {{ l.title }}</span></button>
+    </form>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% if !boards.is_empty() %}
+<form class="filter" method="post">
+  <label for="dashboard">Make public</label>
+  <select class="select" id="dashboard" name="dashboard">{% for (uid, title) in boards %}<option value="{{ uid }}">{{ title }}</option>{% endfor %}</select>
+  <button class="btn" type="submit" name="action" value="add">Create link</button>
+</form>
+{% endif %}
+{% endblock %}

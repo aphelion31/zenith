@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Library panels | Zenith{% endblock %}
+{% block content %}
+<h1>Library panels</h1>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+{% if elements.is_empty() %}
+<div class="nodata"><p>No library panels yet. A library panel is one panel shared by several dashboards.</p></div>
+{% else %}
+<ul class="boards">
+  {% for e in elements %}
+  <li><div>
+    <h2>{{ e.name }}</h2>
+    <p class="muted"><span>{{ e.kind }}</span>{% if !e.folder.is_empty() %}<span>In {{ e.folder }}</span>{% endif %}<span>Dashboards using it: {{ e.used }}</span></p>
+    {% if can_edit %}
+    <details class="custom">
+      <summary>Rename or delete<span class="sr-only"> {{ e.name }}</span></summary>
+      <form class="stack" method="post">
+        <input type="hidden" name="uid" value="{{ e.uid }}">
+        <input type="hidden" name="version" value="{{ e.version }}">
+        <label for="name-{{ e.uid }}">Name</label>
+        <input class="input" id="name-{{ e.uid }}" name="name" value="{{ e.name }}" maxlength="190" required>
+        <div class="actions"><button class="btn" type="submit" name="action" value="save">Rename</button></div>
+        {% if e.used == 0 %}
+        <label class="check"><input type="checkbox" name="confirm"> Delete {{ e.name }}</label>
+        <div class="actions"><button class="btn" data-variant="destructive" type="submit" name="action" value="delete">Delete</button></div>
+        {% endif %}
+      </form>
+    </details>
+    {% endif %}
+  </div></li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

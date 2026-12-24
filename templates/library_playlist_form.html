@@ -1,0 +1,8 @@
+<label for="items">Dashboards in order, one per line: a uid, or tag:name</label>
+<textarea class="textarea mono" id="items" name="items" rows="6" spellcheck="false">{{ lines }}</textarea>
+{% if !boards.is_empty() %}
+<details class="custom">
+  <summary>Dashboard uids</summary>
+  <dl class="values">{% for (uid, title) in boards %}<div><dt>{{ title }}</dt><dd class="mono">{{ uid }}</dd></div>{% endfor %}</dl>
+</details>
+{% endif %}
