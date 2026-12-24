@@ -2153,9 +2153,9 @@ toggle	zanzanaNoLegacyClient	n/a	Upstream authorisation engine internals: Zenith
 transformer	calculateField	done
 transformer	concat	done
 transformer	convertFieldType	done
-transformer	convertFrameType	todo	No public documentation of its options and behaviour to write it from
-transformer	ensureColumns	todo	No public documentation of its options and behaviour to write it from
-transformer	filter	todo	No public documentation of its options and behaviour to write it from
+transformer	convertFrameType	todo	Its one target marks a frame as exemplars, and Zenith frames carry no such mark
+transformer	ensureColumns	done
+transformer	filter	done
 transformer	filterByName	done
 transformer	filterByRefId	done
 transformer	filterByValue	done
@@ -2168,7 +2168,7 @@ transformer	histogram	done
 transformer	ids	n/a	Not a transformation: a helper source file of the upstream package
 transformer	joinByField	done
 transformer	joinDataFrames	done
-transformer	joinShared	todo	No public documentation of its options and behaviour to write it from
+transformer	joinShared	done
 transformer	labelsToFields	done
 transformer	limit	done
 transformer	merge	done

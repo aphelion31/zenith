@@ -28,6 +28,50 @@ pub fn apply(mut frames: Vec<Frame>, transformations: &[Value]) -> Result<Vec<Fr
 fn one(mut frames: Vec<Frame>, id: &str, options: &Value) -> Result<Vec<Frame>, String> {
     match id {
         "noop" => {}
+        "ensureColumns" => {
+            // Series that all call their time column the same become one table.
+            let mut times = frames.iter().map(|frame| {
+                let time = frame
+                    .fields
+                    .iter()
+                    .find(|field| matches!(field.values, Values::Time(_)));
+                time.map(|field| field.name.clone())
+            });
+            let first = times.next().flatten();
+            if let Some(name) = first.clone()
+                && frames.len() > 1
+                && times.all(|other| other == first)
+            {
+                frames = join(frames, &json!({ "byField": name }));
+            }
+        }
+        "filterFields" => {
+            let (include, exclude) = (&options["include"], &options["exclude"]);
+            for frame in &mut frames {
+                let mut kept = Vec::new();
+                for field in std::mem::take(&mut frame.fields) {
+                    let out = !exclude.is_null() && matched(exclude, &frame.name, &frame.ref_id, Some(&field))?;
+                    let asked = include.is_null() || matched(include, &frame.name, &frame.ref_id, Some(&field))?;
+                    if !out && asked {
+                        kept.push(field);
+                    }
+                }
+                frame.fields = kept;
+            }
+            frames.retain(|frame| !frame.fields.is_empty());
+        }
+        "filterFrames" => {
+            let (include, exclude) = (&options["include"], &options["exclude"]);
+            let mut kept = Vec::new();
+            for frame in frames {
+                let out = !exclude.is_null() && matched(exclude, &frame.name, &frame.ref_id, None)?;
+                let asked = include.is_null() || matched(include, &frame.name, &frame.ref_id, None)?;
+                if !out && asked {
+                    kept.push(frame);
+                }
+            }
+            frames = kept;
+        }
         "filterFieldsByName" | "filterByName" => {
             let include = Names::new(&options["include"])?;
             let exclude = Names::new(&options["exclude"])?;
@@ -160,6 +204,44 @@ fn one(mut frames: Vec<Frame>, id: &str, options: &Value) -> Result<Vec<Frame>, 
 }
 
 // Cells and columns. A cell is a JSON value, the column says what kind it is.
+
+/// A matcher as dashboards write it, `{ "id": ..., "options": ... }`, on a field or a whole frame.
+fn matched(matcher: &Value, frame: &str, ref_id: &str, field: Option<&Field>) -> Result<bool, String> {
+    let options = &matcher["options"];
+    let name = field.map_or(frame, |field| display(frame, field));
+    let kind = |values: &Values| match values {
+        Values::Time(_) => "time",
+        Values::Number(_) => "number",
+        Values::Text(_) => "string",
+        Values::Bool(_) => "boolean",
+        Values::Nested(_) => "frame",
+    };
+    Ok(match matcher["id"].as_str().unwrap_or_default() {
+        "byName" => options.as_str() == Some(name),
+        "byNames" => {
+            let listed = options["names"]
+                .as_array()
+                .is_some_and(|list| list.iter().any(|n| n == name));
+            listed != (options["mode"] == "exclude")
+        }
+        "byRegexp" => {
+            let pattern = options
+                .as_str()
+                .or_else(|| options["pattern"].as_str())
+                .unwrap_or_default();
+            // `/.../flags` is how dashboards may write it.
+            let pattern = match pattern.strip_prefix('/').and_then(|rest| rest.rsplit_once('/')) {
+                Some((body, flags)) if flags.contains('i') => format!("(?i){body}"),
+                Some((body, _)) => body.to_owned(),
+                None => pattern.to_owned(),
+            };
+            regex(&pattern)?.is_match(name)
+        }
+        "byType" => field.is_some_and(|field| options.as_str() == Some(kind(&field.values))),
+        "byFrameRefID" => options.as_str() == Some(ref_id),
+        other => return Err(format!("Zenith has no '{other}' matcher")),
+    })
+}
 
 fn height(frame: &Frame) -> usize {
     frame.fields.first().map_or(0, |field| field.values.len())
@@ -613,7 +695,8 @@ fn join(frames: Vec<Frame>, options: &Value) -> Vec<Frame> {
             let key = key_of(frame)?;
             let mut rows = HashMap::new();
             for row in 0..height(frame) {
-                rows.entry(cell(&frame.fields[key], row).to_string()).or_insert(row);
+                let found: &mut Vec<usize> = rows.entry(cell(&frame.fields[key], row).to_string()).or_default();
+                found.push(row);
             }
             Some((frame, key, rows))
         })
@@ -630,15 +713,40 @@ fn join(frames: Vec<Frame>, options: &Value) -> Vec<Frame> {
     if options["mode"] == "inner" {
         keys.retain(|key| joined.iter().all(|(.., rows)| rows.contains_key(&key.to_string())));
     }
+    // One output row per key: the key and the row taken from each frame.
+    let tabular = options["mode"] == "outerTabular";
+    let mut lines: Vec<(Value, Vec<Option<usize>>)> = Vec::new();
+    for key in keys {
+        let text = key.to_string();
+        let mut combined = vec![Vec::new()];
+        for (.., rows) in &joined {
+            let found: Vec<Option<usize>> = match rows.get(&text) {
+                // A table keeps every row of a repeated value, a series only the first.
+                Some(found) => found
+                    .iter()
+                    .take(if tabular { found.len() } else { 1 })
+                    .map(|r| Some(*r))
+                    .collect(),
+                None => vec![None],
+            };
+            combined = combined
+                .iter()
+                .flat_map(|line: &Vec<Option<usize>>| found.iter().map(move |row| [line.as_slice(), &[*row]].concat()))
+                .take(MAX_CELLS.saturating_sub(lines.len()))
+                .collect();
+        }
+        lines.extend(combined.into_iter().map(|line| (key.clone(), line)));
+    }
+    let keys: Vec<Value> = lines.iter().map(|line| line.0.clone()).collect();
     let mut fields = vec![like(&head.fields[*head_key], &keys)];
-    for (frame, key, rows) in &joined {
+    for (n, (frame, key, _)) in joined.iter().enumerate() {
         for (i, field) in frame.fields.iter().enumerate() {
             if i == *key {
                 continue;
             }
-            let values: Vec<Value> = keys
+            let values: Vec<Value> = lines
                 .iter()
-                .map(|k| rows.get(&k.to_string()).map_or(Value::Null, |row| cell(field, *row)))
+                .map(|(_, line)| line[n].map_or(Value::Null, |row| cell(field, row)))
                 .collect();
             let mut out = like(field, &values);
             out.name = display(&frame.name, field).to_owned();
