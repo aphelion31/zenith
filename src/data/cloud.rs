@@ -17,7 +17,9 @@ use super::{
     DataSource, Secrets,
     aws_auth::{self, Keys},
     http::{self, alias},
+    limits,
     query::{Outcome, Range, duration},
+    traces::{Span, trace_frame},
 };
 use crate::frame::{Field, Frame, Labels, Values};
 
@@ -536,19 +538,93 @@ pub async fn cloudwatch_health(source: &DataSource, secrets: &Secrets) -> Result
 
 // Azure
 
-/// A token for `scope` from the app registration of the data source.
+/// A token for `scope`, signed in the way the data source says.
 // ponytail: one token request per query, cache them if Entra ID ever throttles.
 async fn azure_token(source: &DataSource, secrets: &Secrets, scope: &str) -> Result<String, String> {
-    let tenant = plain(setting(source, "tenantId")?)?;
-    let form = [
-        ("grant_type", "client_credentials"),
-        ("client_id", setting(source, "clientId")?),
-        ("client_secret", secret(secrets, "clientSecret")?),
-        ("scope", &format!("{scope}/.default")),
+    let limits = limits();
+    let env = |name: &str| std::env::var(name).ok().filter(|v| !v.is_empty());
+    let kind = source.json_data["azureAuthType"].as_str().unwrap_or("clientsecret");
+    let allowed = match kind {
+        "clientsecret" => true,
+        "msi" => limits.azure_managed_identity,
+        "workloadidentity" => limits.azure_workload_identity,
+        _ => return Err(format!("Signing in with '{kind}' is not supported")),
+    };
+    if !allowed {
+        return Err(format!("Signing in with '{kind}' is not allowed on this server"));
+    }
+    // The server's own token must only go to the cloud it is for.
+    if kind != "clientsecret" && !source.url.is_empty() {
+        return Err("A data source that signs in as this server cannot have its own URL".into());
+    }
+    if kind == "msi" {
+        return managed_identity(&env, scope, &limits.azure_managed_identity_client).await;
+    }
+    let own = |limit: &str, variable: &str| {
+        Some(limit.to_owned())
+            .filter(|v| !v.is_empty())
+            .or_else(|| env(variable))
+            .ok_or_else(|| format!("{variable} is not set"))
+    };
+    let (tenant, client_id) = match kind {
+        "clientsecret" => (
+            setting(source, "tenantId")?.to_owned(),
+            setting(source, "clientId")?.to_owned(),
+        ),
+        _ => (
+            own(&limits.azure_workload_tenant, "AZURE_TENANT_ID")?,
+            own(&limits.azure_workload_client, "AZURE_CLIENT_ID")?,
+        ),
+    };
+    let mut form = vec![
+        ("grant_type", "client_credentials".to_owned()),
+        ("client_id", client_id),
+        ("scope", format!("{scope}/.default")),
     ];
-    let (client, base) = endpoint(source, azure_hosts(source).0).await?;
-    let request = client.post(format!("{base}/{tenant}/oauth2/v2.0/token")).form(&form);
+    if kind == "clientsecret" {
+        form.push(("client_secret", secret(secrets, "clientSecret")?.to_owned()));
+    } else {
+        let file = own(&limits.azure_workload_token_file, "AZURE_FEDERATED_TOKEN_FILE")?;
+        let assertion = std::fs::read_to_string(file).map_err(|_| "The federated token cannot be read")?;
+        let kind = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer";
+        form.push(("client_assertion_type", kind.to_owned()));
+        form.push(("client_assertion", assertion.trim().to_owned()));
+    }
+    let (client, base) = endpoint(source, &azure_hosts(source)?.login).await?;
+    let request = client
+        .post(format!("{base}/{}/oauth2/v2.0/token", plain(&tenant)?))
+        .form(&form);
     token(source, secrets, request).await
+}
+
+/// The identity Azure gives this machine or app. The environment names the endpoint on App Service.
+async fn managed_identity(
+    env: &impl Fn(&str) -> Option<String>,
+    scope: &str,
+    client_id: &str,
+) -> Result<String, String> {
+    let client = aws_auth::local()?;
+    let mut request = match (env("IDENTITY_ENDPOINT"), env("IDENTITY_HEADER")) {
+        (Some(url), Some(header)) => client
+            .get(url)
+            .query(&[("api-version", "2019-08-01")])
+            .header("x-identity-header", header),
+        _ => client
+            .get("http://169.254.169.254/metadata/identity/oauth2/token")
+            .query(&[("api-version", "2018-02-01")])
+            .header("metadata", "true"),
+    }
+    .query(&[("resource", scope)]);
+    if !client_id.is_empty() {
+        request = request.query(&[("client_id", client_id)]);
+    }
+    let data = aws_auth::answer(request)
+        .await
+        .map_err(|_| "This machine has no Azure identity")?;
+    Ok(data["access_token"]
+        .as_str()
+        .ok_or("This machine has no Azure identity")?
+        .to_owned())
 }
 
 async fn token(source: &DataSource, secrets: &Secrets, request: RequestBuilder) -> Result<String, String> {
@@ -559,24 +635,51 @@ async fn token(source: &DataSource, secrets: &Secrets, request: RequestBuilder) 
         .to_owned())
 }
 
-/// Sign in, resource manager and log analytics of the configured cloud.
-fn azure_hosts(source: &DataSource) -> (&'static str, &'static str, &'static str) {
-    match source.json_data["cloudName"].as_str() {
-        Some("chinaazuremonitor" | "AzureChinaCloud") => (
-            "https://login.chinacloudapi.cn",
-            "https://management.chinacloudapi.cn",
-            "https://api.loganalytics.azure.cn",
-        ),
-        Some("govazuremonitor" | "AzureUSGovernment") => (
-            "https://login.microsoftonline.us",
-            "https://management.usgovcloudapi.net",
-            "https://api.loganalytics.us",
-        ),
-        _ => (
+/// Sign in, resource manager and log analytics of one cloud.
+struct Hosts {
+    login: String,
+    management: String,
+    analytics: String,
+}
+
+/// The cloud of the data source, or else of the server. Operators may describe further clouds.
+fn azure_hosts(source: &DataSource) -> Result<Hosts, String> {
+    let limits = limits();
+    let name = source.json_data["cloudName"].as_str().unwrap_or(&limits.azure_cloud);
+    let hosts = |login: &str, management: &str, analytics: &str| {
+        Ok(Hosts {
+            login: login.trim_end_matches('/').to_owned(),
+            management: management.trim_end_matches('/').to_owned(),
+            analytics: analytics.trim_end_matches('/').to_owned(),
+        })
+    };
+    match name {
+        "" | "azuremonitor" | "AzureCloud" => hosts(
             "https://login.microsoftonline.com",
             "https://management.azure.com",
             "https://api.loganalytics.io",
         ),
+        "chinaazuremonitor" | "AzureChinaCloud" => hosts(
+            "https://login.chinacloudapi.cn",
+            "https://management.chinacloudapi.cn",
+            "https://api.loganalytics.azure.cn",
+        ),
+        "govazuremonitor" | "AzureUSGovernment" => hosts(
+            "https://login.microsoftonline.us",
+            "https://management.usgovcloudapi.net",
+            "https://api.loganalytics.us",
+        ),
+        custom => {
+            let clouds: Value = serde_json::from_str(&limits.azure_clouds).unwrap_or_default();
+            let found = clouds.as_array().into_iter().flatten().find(|c| c["name"] == custom);
+            let cloud = found.ok_or_else(|| format!("The server knows no Azure cloud named '{custom}'"))?;
+            let text = |value: &Value| value.as_str().map(str::to_owned).ok_or("A cloud lacks an address");
+            hosts(
+                &text(&cloud["aadAuthority"])?,
+                &text(&cloud["properties"]["resourceManager"])?,
+                &text(&cloud["properties"]["logAnalytics"])?,
+            )
+        }
     }
 }
 
@@ -667,9 +770,9 @@ async fn azure_metrics(source: &DataSource, secrets: &Secrets, query: &Value, ra
     if ids.is_empty() {
         return Err("Query has no resource".into());
     }
-    let (_, management, _) = azure_hosts(source);
-    let bearer = azure_token(source, secrets, management).await?;
-    let (client, base) = endpoint(source, management).await?;
+    let management = azure_hosts(source)?.management;
+    let bearer = azure_token(source, secrets, &management).await?;
+    let (client, base) = endpoint(source, &management).await?;
     let field = aggregation.to_lowercase();
     let mut frames = Vec::new();
     for id in ids.iter().take(20) {
@@ -698,62 +801,151 @@ async fn azure_metrics(source: &DataSource, secrets: &Secrets, query: &Value, ra
     Ok(frames)
 }
 
-async fn azure_logs(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
-    let logs = &query["azureLogAnalytics"];
-    let text = logs["query"].as_str().ok_or("Query has no query text")?;
-    let scope = logs["resources"][0].as_str().or_else(|| logs["resource"].as_str());
-    // A workspace resource or any resource id, as the logs API takes both.
-    let path = match (scope, logs["workspace"].as_str()) {
+/// A resource id or workspace as the path of a logs query.
+fn logs_path(scope: Option<&str>, workspace: Option<&str>) -> Result<String, String> {
+    match (scope, workspace) {
         (Some(id), _) if id.starts_with('/') && !id.contains(['?', '#', '%', '\\']) && !id.contains("..") => {
-            format!("/v1{id}")
+            Ok(format!("/v1{id}"))
         }
-        (None, Some(workspace)) => format!("/v1/workspaces/{}", plain(workspace)?),
-        _ => return Err("Query has no workspace or resource".into()),
-    };
-    let (_, _, analytics) = azure_hosts(source);
-    let bearer = azure_token(source, secrets, analytics).await?;
-    let (client, base) = endpoint(source, analytics).await?;
+        (None, Some(workspace)) => Ok(format!("/v1/workspaces/{}", plain(workspace)?)),
+        _ => Err("Query has no workspace or resource".into()),
+    }
+}
+
+async fn log_analytics(
+    source: &DataSource,
+    secrets: &Secrets,
+    path: &str,
+    text: &str,
+    range: Range,
+) -> Result<Value, String> {
+    let analytics = azure_hosts(source)?.analytics;
+    let bearer = azure_token(source, secrets, &analytics).await?;
+    let (client, base) = endpoint(source, &analytics).await?;
     let body = json!({ "query": text, "timespan": format!("{}/{}", rfc3339(range.from), rfc3339(range.to)) });
     let request = client
         .post(format!("{base}{path}/query"))
         .json(&body)
         .bearer_auth(bearer);
-    let data = http::json(source, secrets, request).await?;
-    let tables = data["tables"].as_array().into_iter().flatten();
-    Ok(tables
-        .map(|one| {
-            let columns: Vec<(String, &str)> = one["columns"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .map(|column| {
-                    let kind = match column["type"].as_str() {
-                        Some("datetime") => "time",
-                        Some("int" | "long" | "real" | "decimal") => "number",
-                        _ => "text",
-                    };
-                    (column["name"].as_str().unwrap_or_default().to_owned(), kind)
-                })
-                .collect();
-            let rows = one["rows"].as_array().into_iter().flatten();
-            table(&columns, rows.map(|row| row.as_array().into_iter().flatten().collect()))
+    http::json(source, secrets, request).await
+}
+
+/// The `columns` and `rows` shape of log analytics and resource graph.
+fn azure_table(one: &Value) -> Frame {
+    let columns: Vec<(String, &str)> = one["columns"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|column| {
+            let kind = match column["type"].as_str() {
+                Some("datetime") => "time",
+                Some("int" | "long" | "real" | "decimal" | "integer" | "number") => "number",
+                _ => "text",
+            };
+            (column["name"].as_str().unwrap_or_default().to_owned(), kind)
         })
+        .collect();
+    let rows = one["rows"].as_array().into_iter().flatten();
+    table(&columns, rows.map(|row| row.as_array().into_iter().flatten().collect()))
+}
+
+async fn azure_logs(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
+    let logs = &query["azureLogAnalytics"];
+    let text = logs["query"].as_str().ok_or("Query has no query text")?;
+    let scope = logs["resources"][0].as_str().or_else(|| logs["resource"].as_str());
+    // A workspace resource or any resource id, as the logs API takes both.
+    let path = logs_path(scope, logs["workspace"].as_str())?;
+    let data = log_analytics(source, secrets, &path, text, range).await?;
+    Ok(data["tables"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(azure_table)
         .collect())
+}
+
+/// Application Insights: the spans of one operation, or the latest operations.
+async fn azure_traces(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
+    let traces = &query["azureTraces"];
+    let path = logs_path(traces["resources"][0].as_str(), None)?;
+    let tables = "union isfuzzy=true requests, dependencies";
+    let Some(operation) = traces["operationId"].as_str().filter(|v| !v.is_empty()) else {
+        let text = format!(
+            "{tables} | summarize startTime=min(timestamp), duration=max(duration), spans=count(), \
+             operationName=take_any(name) by traceID=operation_Id | order by startTime desc | take 100"
+        );
+        let data = log_analytics(source, secrets, &path, &text, range).await?;
+        return Ok(vec![azure_table(&data["tables"][0])]);
+    };
+    // The id goes into the query text.
+    let text = format!(
+        "{tables} | where operation_Id == \"{}\" | project operation_Id, id, operation_ParentId, name, \
+         cloud_RoleName, timestamp, duration, success | order by timestamp asc",
+        plain(operation)?
+    );
+    let data = log_analytics(source, secrets, &path, &text, range).await?;
+    let rows = data["tables"][0]["rows"].as_array().into_iter().flatten();
+    let spans: Vec<Span> = rows
+        .map(|row| {
+            let text = |i: usize| row[i].as_str().unwrap_or_default().to_owned();
+            let trace_id = text(0);
+            Span {
+                span_id: text(1),
+                parent_id: Some(text(2)).filter(|parent| *parent != trace_id).unwrap_or_default(),
+                trace_id,
+                name: text(3),
+                service: text(4),
+                start_ms: millis(&row[5]).unwrap_or_default() as f64,
+                duration_ms: row[6].as_f64().unwrap_or_default(),
+                tags: vec![json!({ "key": "success", "value": row[7] })],
+                ..Span::default()
+            }
+        })
+        .collect();
+    Ok(vec![trace_frame(&spans)])
+}
+
+async fn resource_graph(source: &DataSource, secrets: &Secrets, query: &Value) -> Outcome {
+    let text = query["azureResourceGraph"]["query"]
+        .as_str()
+        .ok_or("Query has no query text")?;
+    let mut subscriptions: Vec<&str> = query["subscriptions"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    if subscriptions.is_empty() {
+        subscriptions.push(setting(source, "subscriptionId")?);
+    }
+    let management = azure_hosts(source)?.management;
+    let bearer = azure_token(source, secrets, &management).await?;
+    let (client, base) = endpoint(source, &management).await?;
+    let body = json!({ "query": text, "subscriptions": subscriptions, "options": { "resultFormat": "table" } });
+    let request = client
+        .post(format!("{base}/providers/Microsoft.ResourceGraph/resources"))
+        .query(&[("api-version", "2021-03-01")])
+        .json(&body)
+        .bearer_auth(bearer);
+    let data = http::json(source, secrets, request).await?;
+    Ok(vec![azure_table(&data["data"])])
 }
 
 pub async fn azure(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
     match query["queryType"].as_str() {
         None | Some("Azure Monitor") => azure_metrics(source, secrets, query, range).await,
         Some("Azure Log Analytics") => azure_logs(source, secrets, query, range).await,
+        Some("Azure Resource Graph") => resource_graph(source, secrets, query).await,
+        Some("Azure Traces") => azure_traces(source, secrets, query, range).await,
         Some(other) => Err(format!("{other} queries are not supported yet")),
     }
 }
 
 pub async fn azure_health(source: &DataSource, secrets: &Secrets) -> Result<(), String> {
     let subscription = plain(setting(source, "subscriptionId")?)?;
-    let (_, management, _) = azure_hosts(source);
-    let bearer = azure_token(source, secrets, management).await?;
-    let (client, base) = endpoint(source, management).await?;
+    let management = azure_hosts(source)?.management;
+    let bearer = azure_token(source, secrets, &management).await?;
+    let (client, base) = endpoint(source, &management).await?;
     let request = client
         .get(format!("{base}/subscriptions/{subscription}"))
         .query(&[("api-version", "2022-12-01")])
@@ -981,6 +1173,34 @@ mod tests {
             header.ends_with("Signature=5d672d79c15b13162d9279b0855cfba6789a8edb4c82c400e06b5924a6f2b5d7"),
             "{header}"
         );
+    }
+
+    #[tokio::test]
+    async fn managed_identity_asks_the_endpoint_of_the_environment() {
+        let app = axum::Router::new().fallback(|uri: axum::http::Uri, headers: axum::http::HeaderMap| async move {
+            let token = format!(
+                "{} {:?}",
+                uri.query().unwrap_or_default(),
+                headers.get("x-identity-header")
+            );
+            axum::Json(json!({ "access_token": token }))
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let env = |name: &str| match name {
+            "IDENTITY_ENDPOINT" => Some(url.clone()),
+            "IDENTITY_HEADER" => Some("h".to_owned()),
+            _ => None,
+        };
+        let token = managed_identity(&env, "https://management.azure.com", "c1")
+            .await
+            .unwrap();
+        assert!(
+            token.contains("client_id=c1") && token.contains("resource=https"),
+            "{token}"
+        );
+        assert!(token.ends_with("Some(\"h\")"), "{token}");
     }
 
     #[test]

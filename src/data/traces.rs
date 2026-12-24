@@ -12,17 +12,17 @@ use super::{
 use crate::frame::{Field, Frame, Labels, Values};
 
 #[derive(Default)]
-struct Span {
-    trace_id: String,
-    span_id: String,
-    parent_id: String,
-    name: String,
-    service: String,
-    start_ms: f64,
-    duration_ms: f64,
-    service_tags: Vec<Value>,
-    tags: Vec<Value>,
-    logs: Vec<Value>,
+pub(super) struct Span {
+    pub trace_id: String,
+    pub span_id: String,
+    pub parent_id: String,
+    pub name: String,
+    pub service: String,
+    pub start_ms: f64,
+    pub duration_ms: f64,
+    pub service_tags: Vec<Value>,
+    pub tags: Vec<Value>,
+    pub logs: Vec<Value>,
 }
 
 fn pair(key: &str, value: Value) -> Value {
@@ -30,7 +30,7 @@ fn pair(key: &str, value: Value) -> Value {
 }
 
 /// Lists are sent as JSON text.
-fn trace_frame(spans: &[Span]) -> Frame {
+pub(super) fn trace_frame(spans: &[Span]) -> Frame {
     let text = |name: &str, get: fn(&Span) -> String| {
         Field::new(name, Values::Text(spans.iter().map(|s| Some(get(s))).collect()))
     };

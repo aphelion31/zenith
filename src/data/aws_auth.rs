@@ -187,7 +187,7 @@ async fn instance(env: &impl Fn(&str) -> Option<String>) -> Result<Keys, String>
 }
 
 /// For the addresses the operator's environment names, which the guard for data sources blocks.
-fn local() -> Result<Client, String> {
+pub(super) fn local() -> Result<Client, String> {
     Client::builder()
         .timeout(Duration::from_secs(5))
         .redirect(Policy::none())
@@ -196,7 +196,7 @@ fn local() -> Result<Client, String> {
         .map_err(|error| error.to_string())
 }
 
-async fn answer(request: reqwest::RequestBuilder) -> Result<Value, String> {
+pub(super) async fn answer(request: reqwest::RequestBuilder) -> Result<Value, String> {
     let failed = |_| "AWS gave no credentials".to_owned();
     let response = request.send().await.map_err(failed)?;
     let response = response.error_for_status().map_err(failed)?;
