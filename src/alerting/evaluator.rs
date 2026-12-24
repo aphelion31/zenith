@@ -78,7 +78,15 @@ impl Runs {
 /// takes over does not wait for them to expire.
 pub async fn run(pool: PgPool, stop: impl Future<Output = ()>) {
     let mut runs = Runs::new(AT_ONCE);
-    let mut clock = tokio::time::interval(TICK);
+    let every = match Settings::load(&pool).await {
+        Ok(settings) => settings.duration("unified_alerting.scheduler_tick_interval"),
+        Err(error) => {
+            tracing::warn!(%error, "the settings were not read, rules are looked at every {TICK:?}");
+            None
+        }
+    };
+    let every = every.unwrap_or(TICK);
+    let mut clock = tokio::time::interval(every);
     clock.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     tokio::pin!(stop);
     loop {
@@ -164,8 +172,23 @@ async fn start(pool: &PgPool, now: DateTime<Utc>, runs: &mut Runs) -> Result<(),
     .bind(lease(&settings).as_secs_f64())
     .fetch_all(pool)
     .await?;
+    let spread = if settings.is("unified_alerting.disable_jitter", "true") || cfg!(test) {
+        Duration::ZERO
+    } else {
+        settings
+            .duration("unified_alerting.scheduler_tick_interval")
+            .unwrap_or(TICK)
+    };
+    let writes = settings.number("recording_rules.max_write_concurrency");
+    let writes = writes
+        .and_then(|writes| usize::try_from(writes).ok())
+        .filter(|n| *n > 0);
+    // ponytail: the limit is per tick of one server, share it if slow writes overlap ticks.
+    let writes = Arc::new(Semaphore::new(writes.unwrap_or(AT_ONCE)));
     let shared = Arc::new(settings);
     for due in due {
+        let writes = writes.clone();
+        let wait = jitter(due.org_id, &due.spec.rule_group, spread);
         let (pool, settings, slots) = (pool.clone(), shared.clone(), runs.slots.clone());
         let held = runs.held.clone();
         let key = (due.org_id, due.uid.clone());
@@ -173,8 +196,9 @@ async fn start(pool: &PgPool, now: DateTime<Utc>, runs: &mut Runs) -> Result<(),
         runs.tasks.spawn(async move {
             // The claim covers a short wait only. A rule that gets no slot is left for a later
             // tick, so that none is queued twice.
+            tokio::time::sleep(wait).await;
             let done = match tokio::time::timeout(WAIT, slots.acquire_owned()).await {
-                Ok(Ok(_slot)) => evaluate(&pool, &settings, &due, now)
+                Ok(Ok(_slot)) => evaluate(&pool, &settings, &due, now, &writes)
                     .await
                     .inspect_err(|error| {
                         tracing::error!(%error, org = due.org_id, rule = due.uid, "alert state was not stored");
@@ -229,7 +253,13 @@ fn lease(settings: &Settings) -> Duration {
     WAIT + (timeout + pause).saturating_mul(attempts) + write + Duration::from_secs(60)
 }
 
-async fn evaluate(pool: &PgPool, settings: &Settings, due: &Due, now: DateTime<Utc>) -> Result<(), sqlx::Error> {
+async fn evaluate(
+    pool: &PgPool,
+    settings: &Settings,
+    due: &Due,
+    now: DateTime<Utc>,
+    writes: &Semaphore,
+) -> Result<(), sqlx::Error> {
     let started = Instant::now();
     let timeout = settings
         .duration("unified_alerting.evaluation_timeout")
@@ -267,7 +297,11 @@ async fn evaluate(pool: &PgPool, settings: &Settings, due: &Due, now: DateTime<U
         seen = Err("The rule returns more series than its limit allows".into());
     }
     let done = match (&due.spec.record, seen) {
-        (Some(target), Ok(series)) => record(pool, settings, due, target, series, now).await,
+        (Some(target), Ok(series)) => {
+            // Never closed, so this only waits for a turn.
+            let _turn = writes.acquire().await;
+            record(pool, settings, due, target, series, now).await
+        }
         (Some(_), Err(problem)) => Err(problem),
         (None, seen) => {
             let history = !settings.is("unified_alerting.state_history.enabled", "false");
@@ -275,6 +309,14 @@ async fn evaluate(pool: &PgPool, settings: &Settings, due: &Due, now: DateTime<U
             // Loki being away must not stop the evaluation, PostgreSQL already has the change.
             if let Err(error) = loki::push(settings, due.org_id, &due.uid, &due.spec, &changed, now).await {
                 tracing::warn!(%error, org = due.org_id, rule = due.uid, "state history did not reach Loki");
+            }
+            if let Err(error) = state_metrics(pool, settings, due, now).await {
+                tracing::warn!(
+                    error,
+                    org = due.org_id,
+                    rule = due.uid,
+                    "state history was not written as metrics"
+                );
             }
             seen.map(drop)
         }
@@ -289,6 +331,69 @@ async fn evaluate(pool: &PgPool, settings: &Settings, due: &Due, now: DateTime<U
     .execute(pool)
     .await?;
     Ok(())
+}
+
+/// How long the rules of one group wait within a tick, so that not all groups start at once.
+fn jitter(org_id: i64, group: &str, spread: Duration) -> Duration {
+    let digest = Sha256::digest(json!([org_id, group]).to_string());
+    let mut first = [0; 8];
+    first.copy_from_slice(&digest[..8]);
+    let millis = u64::try_from(spread.as_millis()).unwrap_or(u64::MAX);
+    Duration::from_millis(u64::from_be_bytes(first).checked_rem(millis).unwrap_or(0))
+}
+
+/// Whether the state history is also written as metrics.
+fn keeps_metrics(settings: &Settings) -> bool {
+    let secondaries = settings.text("unified_alerting.state_history.secondaries");
+    settings.is("unified_alerting.state_history.backend", "prometheus")
+        || (settings.is("unified_alerting.state_history.backend", "multiple")
+            && secondaries.split(',').any(|name| name.trim() == "prometheus"))
+}
+
+/// Writes one sample for every alert of the rule that is pending or firing.
+async fn state_metrics(pool: &PgPool, settings: &Settings, due: &Due, now: DateTime<Utc>) -> Result<(), String> {
+    let target = settings.text("unified_alerting.state_history.prometheus_target_datasource_uid");
+    if !keeps_metrics(settings) || target.is_empty() {
+        return Ok(());
+    }
+    let mut metric = settings.text("unified_alerting.state_history.prometheus_metric_name");
+    if metric.is_empty() {
+        metric = "GRAFANA_ALERTS";
+    }
+    let alerts: Vec<(sqlx::types::Json<Labels>, String)> = sqlx::query_as(
+        "SELECT labels, lower(state ->> 'state') FROM alert_instance
+         WHERE org_id = $1 AND rule_uid = $2 AND state ->> 'state' <> 'Normal'",
+    )
+    .bind(due.org_id)
+    .bind(&due.uid)
+    .fetch_all(pool)
+    .await
+    .map_err(|error| error.to_string())?;
+    let samples: Vec<(Labels, f64)> = alerts
+        .into_iter()
+        .map(|(labels, state)| {
+            let mut labels = labels.0;
+            labels.extend(due.spec.labels.clone());
+            let alertstate = if state == "pending" { "pending" } else { "firing" };
+            for (name, value) in [
+                ("__name__", metric),
+                ("alertname", due.spec.title.as_str()),
+                ("alertstate", alertstate),
+                ("grafana_alertstate", state.as_str()),
+                ("grafana_rule_uid", due.uid.as_str()),
+            ] {
+                labels.insert(name.into(), value.into());
+            }
+            (labels, 1.0)
+        })
+        .collect();
+    let timeout = settings
+        .duration("unified_alerting.state_history.prometheus_write_timeout")
+        .unwrap_or(Duration::from_secs(10));
+    let write = remote_write::write(pool, due.org_id, target, &samples, now.timestamp_millis());
+    tokio::time::timeout(timeout, write)
+        .await
+        .map_err(|_| "Writing the metrics took too long".to_owned())?
 }
 
 /// Stores the result of a recording rule under its metric name, with the labels of the rule.
@@ -819,6 +924,15 @@ mod tests {
             .fetch_all(pool)
             .await
             .unwrap()
+    }
+
+    #[test]
+    fn groups_start_at_their_own_moment_within_a_tick() {
+        let tick = Duration::from_secs(10);
+        assert_eq!(jitter(1, "a", tick), jitter(1, "a", tick));
+        assert_ne!(jitter(1, "a", tick), jitter(1, "b", tick));
+        assert!(jitter(1, "a", tick) < tick);
+        assert_eq!(jitter(1, "a", Duration::ZERO), Duration::ZERO);
     }
 
     #[test]

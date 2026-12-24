@@ -415,6 +415,7 @@ const SETTINGS: &[(&str, Check)] = &[
     ("log.level", |v| v.parse::<tracing::Level>().is_ok()),
     ("paths.provisioning", |v| std::path::Path::new(v).is_absolute()),
     ("quota.alerting_rule_evaluation_results", limit),
+    ("recording_rules.max_write_concurrency", positive),
     ("recording_rules.enabled", flag),
     ("recording_rules.max_write_batch_size", positive),
     ("recording_rules.timeout", span),
@@ -436,6 +437,8 @@ const SETTINGS: &[(&str, Check)] = &[
     ("unified_alerting.deleted_rule_retention", |v| {
         crate::alerting::duration(v).is_some()
     }),
+    ("unified_alerting.disable_jitter", flag),
+    ("unified_alerting.enabled", flag),
     ("unified_alerting.evaluation_timeout", span),
     ("unified_alerting.rule_version_record_limit", positive),
     ("unified_alerting.initial_retry_delay", span),
@@ -446,6 +449,17 @@ const SETTINGS: &[(&str, Check)] = &[
         v.parse::<f64>().is_ok_and(|factor| (0.0..=1.0).contains(&factor))
     }),
     ("unified_alerting.reserved_labels.disabled_labels", |v| !v.is_empty()),
+    ("unified_alerting.notification_history.loki_basic_auth_username", |v| {
+        !v.is_empty()
+    }),
+    ("unified_alerting.notification_history.loki_remote_url", web),
+    ("unified_alerting.notification_history.loki_tenant_id", |v| {
+        !v.is_empty()
+    }),
+    ("unified_alerting.resolved_alert_retention", |v| {
+        crate::alerting::duration(v).is_some()
+    }),
+    ("unified_alerting.scheduler_tick_interval", span),
     ("unified_alerting.min_interval", |v| {
         crate::alerting::duration(v).is_some_and(|seconds| seconds >= 10 && seconds % 10 == 0)
     }),
@@ -456,7 +470,7 @@ const SETTINGS: &[(&str, Check)] = &[
     ),
     ("unified_alerting.state_history.enabled", flag),
     ("unified_alerting.state_history.backend", |v| {
-        matches!(v, "annotations" | "loki" | "multiple")
+        matches!(v, "annotations" | "loki" | "prometheus" | "multiple")
     }),
     ("unified_alerting.state_history.loki_basic_auth_username", |v| {
         !v.is_empty()
@@ -467,6 +481,13 @@ const SETTINGS: &[(&str, Check)] = &[
     ("unified_alerting.state_history.loki_remote_url", web),
     ("unified_alerting.state_history.loki_remote_write_url", web),
     ("unified_alerting.state_history.loki_tenant_id", |v| !v.is_empty()),
+    ("unified_alerting.state_history.prometheus_metric_name", |v| {
+        !v.is_empty() && v.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == ':')
+    }),
+    ("unified_alerting.state_history.prometheus_target_datasource_uid", |v| {
+        !v.is_empty()
+    }),
+    ("unified_alerting.state_history.prometheus_write_timeout", span),
     ("unified_alerting.validate_template_external_url", flag),
     ("unified_alerting.state_history.primary", |v| {
         matches!(v, "annotations" | "loki")
@@ -710,6 +731,24 @@ async fn gzip(request: Request, next: Next) -> Response {
 /// Features that a setting can switch off, by the paths that belong to them.
 fn switched_off(path: &str, off: &[&str]) -> bool {
     off.iter().any(|key| match *key {
+        "unified_alerting.enabled" => [
+            "/alerting",
+            "/api/alertmanager/",
+            "/api/prometheus/",
+            "/api/ruler/",
+            "/api/v1/ngalert",
+            "/api/v1/notifications/",
+            "/api/v1/provisioning/alert-rules",
+            "/api/v1/provisioning/contact-points",
+            "/api/v1/provisioning/folder/",
+            "/api/v1/provisioning/mute-timings",
+            "/api/v1/provisioning/policies",
+            "/api/v1/provisioning/templates",
+            "/api/v1/rules",
+            "/convert/",
+        ]
+        .iter()
+        .any(|prefix| path.starts_with(prefix)),
         "public_dashboards.enabled" => path.starts_with("/api/public/") || path.contains("/public-dashboards"),
         "query_history.enabled" => path.starts_with("/api/query-history"),
         "explore.enabled" => path == "/explore" || path.starts_with("/explore/"),

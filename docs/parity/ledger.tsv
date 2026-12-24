@@ -1065,7 +1065,7 @@ config	recording_rules.default_datasource_uid	done
 config	recording_rules.enabled	done
 config	recording_rules.max_tracked_series	todo
 config	recording_rules.max_write_batch_size	done
-config	recording_rules.max_write_concurrency	todo
+config	recording_rules.max_write_concurrency	done
 config	recording_rules.timeout	done
 config	remote.alertmanager.password	todo
 config	remote.alertmanager.tenant	todo
@@ -1225,9 +1225,9 @@ config	unified_alerting.alertmanager_max_silences_count	done
 config	unified_alerting.alertmanager_max_template_output_bytes	done
 config	unified_alerting.allowed_integrations	done
 config	unified_alerting.deleted_rule_retention	done
-config	unified_alerting.disable_jitter	todo
+config	unified_alerting.disable_jitter	done
 config	unified_alerting.disabled_orgs	done
-config	unified_alerting.enabled	todo
+config	unified_alerting.enabled	done
 config	unified_alerting.evaluation_timeout	done
 config	unified_alerting.execute_alerts	done
 config	unified_alerting.ha_advertise_address	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
@@ -1268,18 +1268,18 @@ config	unified_alerting.max_retry_delay	done
 config	unified_alerting.max_state_save_concurrency	n/a	State is written at the end of every evaluation, there is no periodic save
 config	unified_alerting.min_interval	done
 config	unified_alerting.notification_history.enabled	done	Kept in PostgreSQL for 30 days, on unless set to false
-config	unified_alerting.notification_history.loki_basic_auth_password	todo	History is kept in PostgreSQL, sending it to Loki is not built yet
-config	unified_alerting.notification_history.loki_basic_auth_username	todo	History is kept in PostgreSQL, sending it to Loki is not built yet
-config	unified_alerting.notification_history.loki_inject_user	todo	History is kept in PostgreSQL, sending it to Loki is not built yet
-config	unified_alerting.notification_history.loki_remote_url	todo	History is kept in PostgreSQL, sending it to Loki is not built yet
-config	unified_alerting.notification_history.loki_tenant_id	todo	History is kept in PostgreSQL, sending it to Loki is not built yet
+config	unified_alerting.notification_history.loki_basic_auth_password	done
+config	unified_alerting.notification_history.loki_basic_auth_username	done
+config	unified_alerting.notification_history.loki_inject_user	n/a	Sends the stack id of a hosted service as the user name, a self-hosted server has no stacks
+config	unified_alerting.notification_history.loki_remote_url	done
+config	unified_alerting.notification_history.loki_tenant_id	done
 config	unified_alerting.notification_log_retention	n/a	The last message of a group is stored with the group, there is no log that grows
 config	unified_alerting.prometheus_conversion.default_datasource_uid	done
 config	unified_alerting.prometheus_conversion.max_request_body_bytes	done
 config	unified_alerting.prometheus_conversion.rule_query_offset	done
 config	unified_alerting.randomization_factor	done
 config	unified_alerting.reserved_labels.disabled_labels	done
-config	unified_alerting.resolved_alert_retention	todo
+config	unified_alerting.resolved_alert_retention	done
 config	unified_alerting.rule_version_record_limit	done
 config	unified_alerting.screenshots.capture	done
 config	unified_alerting.screenshots.capture_timeout	done
@@ -1299,9 +1299,9 @@ config	unified_alerting.state_history.loki_remote_url	done
 config	unified_alerting.state_history.loki_remote_write_url	done
 config	unified_alerting.state_history.loki_tenant_id	done
 config	unified_alerting.state_history.primary	done
-config	unified_alerting.state_history.prometheus_metric_name	todo
-config	unified_alerting.state_history.prometheus_target_datasource_uid	todo
-config	unified_alerting.state_history.prometheus_write_timeout	todo
+config	unified_alerting.state_history.prometheus_metric_name	done
+config	unified_alerting.state_history.prometheus_target_datasource_uid	done
+config	unified_alerting.state_history.prometheus_write_timeout	done
 config	unified_alerting.state_history.secondaries	done
 config	unified_alerting.state_periodic_save_batch_size	n/a	State is written at the end of every evaluation, there is no periodic save
 config	unified_alerting.state_periodic_save_interval	n/a	State is written at the end of every evaluation, there is no periodic save
@@ -1622,7 +1622,7 @@ table	alert_configuration_history	todo
 table	alert_definition	n/a	Tables of the retired legacy alerting, alert_rule and its companions hold the same in Zenith
 table	alert_definition_version	n/a	Tables of the retired legacy alerting, alert_rule and its companions hold the same in Zenith
 table	alert_heartbeat	n/a	Servers claim work with conditional updates, there are no peers to track
-table	alert_image	todo
+table	alert_image	n/a	Pictures are drawn when a message is sent and uploaded to the image storage, no record of them is needed
 table	alert_instance	done
 table	alert_notification	n/a	Tables of the retired legacy alerting, alert_rule and its companions hold the same in Zenith
 table	alert_notification_journal	n/a	Tables of the retired legacy alerting, alert_rule and its companions hold the same in Zenith
@@ -1814,7 +1814,7 @@ toggle	cloudWatchBatchQueries	done
 toggle	cloudWatchCrossAccountQuerying	done
 toggle	cloudWatchNewLabelParsing	done
 toggle	cloudWatchRoundUpEndTime	done
-toggle	configurableSchedulerTick	todo	The operator cannot set unified_alerting.scheduler_tick_interval
+toggle	configurableSchedulerTick	done	unified_alerting.scheduler_tick_interval is honoured without a toggle
 toggle	connectionsFilterSidebar	todo	The add source page lists every type with no way to filter it
 toggle	crashDetection	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
 toggle	createAlertRuleFromPanel	todo	A panel has no way to start an alert rule from its query
