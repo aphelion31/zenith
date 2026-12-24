@@ -629,6 +629,8 @@ struct Sample {
 struct Preview {
     error: String,
     samples: Vec<Sample>,
+    /// Set for a test against past data: (time, series, from, to).
+    history: Option<Vec<(Moment, String, &'static str, &'static str)>>,
 }
 
 struct Box_ {
@@ -789,10 +791,50 @@ async fn editor(
     )
 }
 
+/// The panel with this id, also inside a collapsed row.
+fn find_panel<'a>(panels: &'a Value, id: &str) -> Option<&'a Value> {
+    items(panels).find_map(|panel| {
+        if panel["id"].as_u64().is_some_and(|found| found.to_string() == id) {
+            Some(panel)
+        } else {
+            find_panel(&panel["panels"], id)
+        }
+    })
+}
+
+/// Fills the form with the first query of a dashboard panel, and remembers where it came from.
+async fn from_panel(pool: &PgPool, desk: &Desk, draft: &mut Draft, uid: &str, id: &str) -> Result<(), Error> {
+    let path = Path(uid.to_owned());
+    let Json(found) = crate::dashboards::store::one(desk.me.clone(), State(pool.clone()), path).await?;
+    let Some(panel) = find_panel(&found["dashboard"]["panels"], id) else {
+        return Ok(());
+    };
+    draft.title = text(&panel["title"]);
+    draft.group = text(&found["dashboard"]["title"]);
+    draft.annotations = format!("__dashboardUid__={uid}\n__panelId__={id}\n");
+    let folder = text(&found["meta"]["folderUid"]);
+    if desk.folders.iter().any(|f| f.uid == folder && f.editable) {
+        draft.folder = folder;
+    }
+    let query = &panel["targets"][0];
+    let named = |value: &Value| {
+        let uid = value["datasource"]["uid"].as_str()?;
+        desk.sources.iter().find(|s| s.usable && s.uid == uid)
+    };
+    // A data source picked by a variable is left for the editor to choose.
+    let source = named(query).or_else(|| named(panel));
+    if let (Some(source), Some(step)) = (source, draft.steps.first_mut()) {
+        step.source = source.uid.clone();
+        step.text = query_key(&source.kind).map(|key| text(&query[key])).unwrap_or_default();
+    }
+    Ok(())
+}
+
 pub(super) async fn new_form(
     Extension(base): Extension<Base>,
     State(pool): State<PgPool>,
     me: Result<Session, Error>,
+    Query(params): Query<HashMap<String, String>>,
 ) -> Response {
     let desk = match desk(&base, &pool, me, None).await {
         Ok(desk) => desk,
@@ -800,7 +842,12 @@ pub(super) async fn new_form(
     };
     let first = desk.folders.iter().find(|f| f.editable);
     let folder = first.map(|f| f.uid.clone()).unwrap_or_default();
-    let draft = Draft::blank(folder, &desk.sources);
+    let mut draft = Draft::blank(folder, &desk.sources);
+    if let (Some(uid), Some(id)) = (params.get("dashboard"), params.get("panel"))
+        && let Err(error) = from_panel(&pool, &desk, &mut draft, uid, id).await
+    {
+        return problem(base, error.status());
+    }
     editor(&base, &pool, desk, draft, String::new(), None, StatusCode::OK).await
 }
 
@@ -859,6 +906,29 @@ async fn try_out(pool: &PgPool, org_id: i64, rule: &Rule) -> Preview {
     Preview {
         error: seen.err().unwrap_or_default(),
         samples,
+        history: None,
+    }
+}
+
+/// What the rule would have done over the last `range` seconds.
+async fn look_back(pool: &PgPool, org_id: i64, rule: &Rule, range: i64, every: i64) -> Preview {
+    let (changes, error) = evaluator::backtest(pool, org_id, rule, Utc::now(), range, every).await;
+    let history = changes
+        .into_iter()
+        .map(|(at, labels, before, after)| {
+            let t = at.timestamp();
+            let moment = Moment {
+                t,
+                text: format!("{} UTC", super::clock(t, true)),
+            };
+            let labels: Vec<String> = labels.iter().map(|(k, v)| format!("{k}={v}")).collect();
+            (moment, labels.join(", "), before, after)
+        })
+        .collect();
+    Preview {
+        error,
+        samples: Vec::new(),
+        history: Some(history),
     }
 }
 
@@ -912,7 +982,21 @@ async fn submit(
         Ok(desk) => desk,
         Err(status) => return problem(base, status),
     };
-    let draft = Draft::posted(&form);
+    let mut draft = Draft::posted(&form);
+    let new_folder = form.get("new_folder").map(|title| title.trim()).unwrap_or_default();
+    if !new_folder.is_empty() && form.get("action").is_none_or(|a| a == "save") {
+        let made = async {
+            desk.me.require_editor()?;
+            crate::dashboards::folders::ensure(&desk.me, &pool, new_folder, None).await
+        };
+        match made.await {
+            Ok(uid) => draft.folder = uid,
+            Err(error) => {
+                let status = error.status();
+                return editor(&base, &pool, desk, draft, error.to_string(), None, status).await;
+            }
+        }
+    }
     let rule = match draft.rule(desk.old.as_ref(), &desk.sources) {
         Ok(rule) => rule,
         Err(problem) => return editor(&base, &pool, desk, draft, problem, None, StatusCode::BAD_REQUEST).await,
@@ -924,7 +1008,8 @@ async fn submit(
         let interval = draft.every.parse().unwrap_or(60);
         return export::unsaved(&rule, folder, interval, format).unwrap_or_else(|error| problem(base, error.status()));
     }
-    if form.get("action").is_some_and(|a| a == "preview") {
+    let action = form.get("action").map(String::as_str);
+    if let Some("preview" | "backtest") = action {
         // Running queries needs the same rights as saving them.
         let allowed = async {
             rules::require_folder(&pool, &desk.me, &rule.folder_uid, EDIT).await?;
@@ -934,7 +1019,14 @@ async fn submit(
             let status = error.status();
             return editor(&base, &pool, desk, draft, error.to_string(), None, status).await;
         }
-        let preview = try_out(&pool, desk.me.org_id, &rule).await;
+        let preview = if action == Some("backtest") {
+            let range = form.get("range").and_then(|range| range.parse().ok());
+            let range = range.unwrap_or(3600).clamp(60, 7 * 86_400);
+            let every = draft.every.parse().unwrap_or(60);
+            look_back(&pool, desk.me.org_id, &rule, range, every).await
+        } else {
+            try_out(&pool, desk.me.org_id, &rule).await
+        };
         return editor(&base, &pool, desk, draft, String::new(), Some(preview), StatusCode::OK).await;
     }
     match save(&pool, desk.me.clone(), desk.old.as_ref(), rule, &draft.every).await {

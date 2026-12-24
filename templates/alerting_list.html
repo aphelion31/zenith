@@ -19,6 +19,12 @@
     <option value="">Any folder</option>
     {% for (value, label) in folders %}<option value="{{ value }}"{% if *value == folder %} selected{% endif %}>{{ label }}</option>{% endfor %}
   </select>
+  <label for="kind" class="sr-only">Kind of rule</label>
+  <select class="select" id="kind" name="kind">
+    {% for (value, label) in [("", "Any kind"), ("alerting", "Alert rules"), ("recording", "Recording rules")] %}
+    <option value="{{ value }}"{% if *value == kind.as_str() %} selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
   <button class="btn" data-variant="outline" type="submit">Filter</button>
 </form>
 <div class="split" id="results">

@@ -599,6 +599,42 @@ fn advance(known: &BTreeMap<Labels, Instance>, seen: &Seen, policy: &Policy, now
     next
 }
 
+/// Steps of one backtest, each runs every query of the rule.
+const BACKTEST_STEPS: i64 = 100;
+
+/// When an alert would have changed, its labels, and the states before and after.
+pub type Change = (DateTime<Utc>, Labels, &'static str, &'static str);
+
+/// Runs the rule over past times as if it had been evaluated then, without storing anything. The
+/// error is that of the last step that failed.
+pub async fn backtest(
+    pool: &PgPool,
+    org_id: i64,
+    rule: &Rule,
+    to: DateTime<Utc>,
+    range_secs: i64,
+    every_secs: i64,
+) -> (Vec<Change>, String) {
+    let step = every_secs.max(range_secs / BACKTEST_STEPS).max(1);
+    let policy = rule.policy();
+    let mut known = BTreeMap::new();
+    let (mut found, mut error) = (Vec::new(), String::new());
+    let mut at = to - chrono::Duration::seconds(range_secs);
+    while at <= to {
+        let (seen, _) = observe(pool, org_id, rule, at, TIMEOUT).await;
+        let next = advance(&known, &seen, &policy, at.timestamp());
+        for (labels, before, after) in changes(&known, &next) {
+            found.push((at, labels.clone(), before.name(), after.state.name()));
+        }
+        if let Err(problem) = seen {
+            error = problem;
+        }
+        known = next;
+        at += chrono::Duration::seconds(step);
+    }
+    (found, error)
+}
+
 /// Instances whose state is no longer what it was, with the state before.
 fn changes<'a>(
     known: &'a BTreeMap<Labels, Instance>,
