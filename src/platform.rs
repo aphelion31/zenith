@@ -105,6 +105,7 @@ const SETTINGS: &[(&str, Check)] = &[
             .all(|p| matches!(p.trim(), "keys" | "default" | "credentials" | "ec2_iam_role"))
     }),
     ("aws.assume_role_enabled", flag),
+    ("google.machine_identity_enabled", flag),
     ("azure.cloud", |v| !v.is_empty()),
     ("azure.clouds_config", |v| !v.is_empty()),
     ("azure.managed_identity_enabled", flag),
