@@ -244,7 +244,7 @@ impl Draft {
     fn posted(form: &HashMap<String, String>) -> Self {
         let field = |name: &str| form.get(name).map(|v| v.trim().to_owned()).unwrap_or_default();
         // Checkboxes come as `mute0`, `mute1` and so on, the unchecked ones are absent.
-        let checked = |name: &str| {
+        let checked = |name: &str| -> Vec<String> {
             let mut found: Vec<(&String, &String)> = form.iter().filter(|(k, _)| k.starts_with(name)).collect();
             found.sort();
             found.into_iter().map(|(_, v)| v.clone()).collect()
