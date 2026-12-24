@@ -126,6 +126,9 @@ struct Options {
     pause_recordings: bool,
     notify: Option<Value>,
     query_offset: i64,
+    /// Added to every imported rule, over the labels of the file.
+    extra_labels: BTreeMap<String, String>,
+    exec_err_state: &'static str,
 }
 
 fn refuse(problem: &'static str) -> Error {
@@ -205,6 +208,27 @@ async fn options(pool: &PgPool, me: &Session, headers: &HeaderMap) -> Result<Opt
             Some(json!(policy))
         }
     };
+    let mut extra_labels = BTreeMap::new();
+    for pair in text(headers, "x-grafana-alerting-extra-labels").split(',') {
+        if pair.trim().is_empty() {
+            continue;
+        }
+        let (name, value) = pair
+            .split_once('=')
+            .ok_or_else(|| refuse("X-Grafana-Alerting-Extra-Labels is name=value pairs split by commas"))?;
+        extra_labels.insert(name.trim().to_owned(), value.trim().to_owned());
+    }
+    let exec_err_state = match text(headers, "x-grafana-alerting-exec-err-state") {
+        "" | "Error" => "Error",
+        "OK" => "OK",
+        "Alerting" => "Alerting",
+        "KeepLast" => "KeepLast",
+        _ => {
+            return Err(refuse(
+                "X-Grafana-Alerting-Exec-Err-State is OK, Alerting, Error or KeepLast",
+            ));
+        }
+    };
     let offset = setting(pool, "rule_query_offset").await?;
     Ok(Options {
         source,
@@ -212,6 +236,8 @@ async fn options(pool: &PgPool, me: &Session, headers: &HeaderMap) -> Result<Opt
         pause_alerts: flag("x-grafana-alerting-alert-rules-paused")?,
         pause_recordings: flag("x-grafana-alerting-recording-rules-paused")?,
         notify,
+        extra_labels,
+        exec_err_state,
         query_offset: offset
             .and_then(|offset| rules::seconds(&offset))
             .unwrap_or(DEFAULT_OFFSET),
@@ -249,6 +275,7 @@ fn rule(group: &Group, from: &PromRule, title: &str, options: &Options) -> Resul
     };
     let mut labels = group.labels.clone();
     labels.extend(from.labels.clone());
+    labels.extend(options.extra_labels.clone());
     let mut data = vec![json!({
         "refId": "A",
         "datasourceUid": options.source,
@@ -261,7 +288,7 @@ fn rule(group: &Group, from: &PromRule, title: &str, options: &Options) -> Resul
         "for": from.pending,
         "keep_firing_for": from.keep_firing_for,
         "noDataState": "OK",
-        "execErrState": "Error",
+        "execErrState": options.exec_err_state,
     });
     if recording {
         spec["isPaused"] = json!(options.pause_recordings);

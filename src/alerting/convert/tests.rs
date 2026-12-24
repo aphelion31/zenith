@@ -129,12 +129,18 @@ async fn headers_choose_the_folder_the_pause_and_the_target(pool: PgPool) {
         ("x-grafana-alerting-folder-uid", "teams"),
         ("x-grafana-alerting-recording-rules-paused", "true"),
         ("x-grafana-alerting-notification-settings", r#"{"receiver":"default"}"#),
+        ("x-grafana-alerting-extra-labels", "team=infra"),
+        ("x-grafana-alerting-exec-err-state", "KeepLast"),
     ];
     let (status, reply) = send(&pool, "POST", &format!("{MIMIR}/infra"), &headers, FILE).await;
     assert_eq!(status, 202, "{reply}");
     let rules = rules_of(&pool).await;
     assert_eq!(rules[0]["isPaused"], false);
     assert_eq!(rules[0]["notification_settings"]["receiver"], "default");
+    assert_eq!(
+        (&rules[0]["labels"]["team"], &rules[0]["execErrState"]),
+        (&json!("infra"), &json!("KeepLast"))
+    );
     assert_eq!(rules[2]["isPaused"], true);
     assert_eq!(rules[2]["record"]["target_datasource_uid"], "long");
     let parent: bool = sqlx::query_scalar(
