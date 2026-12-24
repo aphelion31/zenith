@@ -11,6 +11,7 @@ use lettre::{
     transport::smtp::{
         authentication::Credentials,
         client::{Tls, TlsParameters},
+        extension::ClientId,
     },
 };
 use reqwest::{Method, Url};
@@ -986,11 +987,18 @@ pub struct Smtp {
     pub from_name: String,
     /// `mandatory` (the default), `opportunistic` or `none`.
     pub starttls: String,
+    /// Accept any certificate, for a relay with a self-signed one.
+    pub skip_verify: bool,
+    /// The name given in EHLO, the machine's own when empty.
+    pub ehlo_identity: String,
 }
 
 impl Smtp {
     fn from_env() -> Result<Self, String> {
         let var = |name: &str| std::env::var(format!("ZENITH_SMTP_{name}")).unwrap_or_default();
+        if var("ENABLED") == "false" {
+            return Err("Mail is turned off by ZENITH_SMTP_ENABLED".into());
+        }
         let host = var("HOST");
         let (host, port) = host
             .rsplit_once(':')
@@ -1003,6 +1011,8 @@ impl Smtp {
             from: var("FROM_ADDRESS"),
             from_name: var("FROM_NAME"),
             starttls: var("STARTTLS_POLICY"),
+            skip_verify: var("SKIP_VERIFY") == "true",
+            ehlo_identity: var("EHLO_IDENTITY"),
         })
     }
 }
@@ -1013,7 +1023,12 @@ pub async fn send_from_env(mail: Mail) -> Result<(), String> {
 }
 
 pub async fn send_mail(smtp: &Smtp, mail: Mail) -> Result<(), String> {
-    let parameters = || TlsParameters::new(smtp.host.clone()).map_err(|error| error.to_string());
+    let parameters = || {
+        TlsParameters::builder(smtp.host.clone())
+            .dangerous_accept_invalid_certs(smtp.skip_verify)
+            .build()
+            .map_err(|error| error.to_string())
+    };
     let tls = match smtp.starttls.to_ascii_lowercase().as_str() {
         "none" | "nostarttls" => Tls::None,
         _ if smtp.port == 465 => Tls::Wrapper(parameters()?),
@@ -1024,6 +1039,9 @@ pub async fn send_mail(smtp: &Smtp, mail: Mail) -> Result<(), String> {
         .port(smtp.port)
         .tls(tls)
         .timeout(Some(TIMEOUT));
+    if !smtp.ehlo_identity.is_empty() {
+        builder = builder.hello_name(ClientId::Domain(smtp.ehlo_identity.clone()));
+    }
     if !smtp.user.is_empty() {
         builder = builder.credentials(Credentials::new(smtp.user.clone(), smtp.password.clone()));
     }

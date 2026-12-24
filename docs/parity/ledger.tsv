@@ -1171,15 +1171,15 @@ config	server.static_root_path	todo
 config	service_accounts.token_expiration_day_limit	done
 config	short_links.expire_time	todo
 config	smtp.cert_file	todo
-config	smtp.ehlo_identity	todo
+config	smtp.ehlo_identity	done
 config	smtp.enable_tracing	todo
-config	smtp.enabled	todo
+config	smtp.enabled	done	Mail is on unless ZENITH_SMTP_ENABLED is false
 config	smtp.from_address	done
 config	smtp.from_name	done
 config	smtp.host	done
 config	smtp.key_file	todo
 config	smtp.password	done
-config	smtp.skip_verify	todo
+config	smtp.skip_verify	done
 config	smtp.startTLS_policy	done
 config	smtp.user	done
 config	snapshots.enabled	done
@@ -1223,10 +1223,10 @@ config	unified_alerting.alertmanager_config_poll_interval	todo
 config	unified_alerting.alertmanager_max_silence_size_bytes	todo
 config	unified_alerting.alertmanager_max_silences_count	todo
 config	unified_alerting.alertmanager_max_template_output_bytes	todo
-config	unified_alerting.allowed_integrations	todo
+config	unified_alerting.allowed_integrations	done
 config	unified_alerting.deleted_rule_retention	todo
 config	unified_alerting.disable_jitter	todo
-config	unified_alerting.disabled_orgs	todo
+config	unified_alerting.disabled_orgs	done
 config	unified_alerting.enabled	todo
 config	unified_alerting.evaluation_timeout	todo
 config	unified_alerting.execute_alerts	done

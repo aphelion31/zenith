@@ -127,6 +127,11 @@ const SETTINGS: &[(&str, Check)] = &[
     ("service_accounts.token_expiration_day_limit", |v| {
         positive(v) && v.len() < 6
     }),
+    ("unified_alerting.allowed_integrations", |v| !v.is_empty()),
+    ("unified_alerting.disabled_orgs", |v| {
+        v.split(',').all(|id| id.trim().parse::<i64>().is_ok())
+    }),
+    ("unified_alerting.execute_alerts", flag),
     ("unified_alerting.prometheus_conversion.default_datasource_uid", |v| {
         !v.is_empty()
     }),

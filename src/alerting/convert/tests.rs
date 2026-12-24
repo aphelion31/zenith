@@ -312,3 +312,31 @@ async fn quotas_hold_for_every_way_of_writing_rules(pool: PgPool) {
         "the whole server"
     );
 }
+
+#[sqlx::test]
+async fn evaluation_can_be_turned_off_for_an_org_or_all(pool: PgPool) {
+    source(&pool, "prom", "http://127.0.0.1:9").await;
+    let body = "name: g\nrules: [{ alert: a, expr: up }]";
+    assert_eq!(
+        send(&pool, "POST", &format!("{MIMIR}/infra"), &FROM_PROM, body).await.0,
+        202
+    );
+    let evaluated = async |key: &str, value: &str| {
+        sqlx::query("DELETE FROM server_setting").execute(&pool).await.unwrap();
+        sqlx::query("INSERT INTO server_setting VALUES ($1, $2)")
+            .bind(key)
+            .bind(value)
+            .execute(&pool)
+            .await
+            .unwrap();
+        super::super::evaluator::tick(&pool, Utc::now()).await.unwrap();
+        let done: bool = sqlx::query_scalar("SELECT evaluated_at IS NOT NULL FROM alert_rule")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        done
+    };
+    assert!(!evaluated("unified_alerting.execute_alerts", "false").await);
+    assert!(!evaluated("unified_alerting.disabled_orgs", "7, 1").await);
+    assert!(evaluated("unified_alerting.disabled_orgs", "7").await);
+}

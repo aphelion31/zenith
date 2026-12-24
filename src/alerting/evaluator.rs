@@ -63,6 +63,9 @@ pub(super) async fn tick(pool: &PgPool, now: DateTime<Utc>) -> Result<(), sqlx::
         "UPDATE alert_rule SET evaluated_at = $1
          WHERE NOT is_paused
          AND (evaluated_at IS NULL OR evaluated_at <= $1 - make_interval(secs => interval_seconds))
+         AND NOT EXISTS (SELECT 1 FROM server_setting WHERE key = 'unified_alerting.execute_alerts' AND value = 'false')
+         AND NOT EXISTS (SELECT 1 FROM server_setting WHERE key = 'unified_alerting.disabled_orgs'
+             AND alert_rule.org_id::text = ANY(string_to_array(replace(value, ' ', ''), ',')))
          RETURNING org_id, uid, spec, (prometheus->>'limit')::bigint AS series_limit,
              (SELECT value::bigint FROM server_setting
               WHERE key = 'quota.alerting_rule_evaluation_results') AS result_limit",

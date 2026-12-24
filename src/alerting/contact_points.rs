@@ -183,6 +183,24 @@ fn split(
     Ok((plain, secrets))
 }
 
+/// `unified_alerting.allowed_integrations` names the types that may be set up, all when unset.
+async fn allowed(pool: &PgPool, kind: &str) -> Result<(), Error> {
+    let refused: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM server_setting WHERE key = 'unified_alerting.allowed_integrations'
+             AND lower($1) <> ALL(string_to_array(lower(replace(value, ' ', '')), ',')))",
+    )
+    .bind(kind)
+    .fetch_one(pool)
+    .await?;
+    if refused {
+        return Err(Error::new(
+            StatusCode::BAD_REQUEST,
+            "This server does not allow this type of contact point",
+        ));
+    }
+    Ok(())
+}
+
 fn valid_uid(uid: &str) -> bool {
     uid.len() <= 40 && uid.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
@@ -193,6 +211,7 @@ async fn create(
     Json(mut point): Json<ContactPoint>,
 ) -> Result<(StatusCode, Json<Value>), Error> {
     me.require_editor()?;
+    allowed(&pool, &point.kind).await?;
     if !valid_uid(&point.uid) {
         return Err(Error::new(
             StatusCode::BAD_REQUEST,
@@ -264,6 +283,7 @@ async fn update(
 ) -> Result<(StatusCode, Json<Value>), Error> {
     me.require_editor()?;
     let old = find(&pool, me.org_id, &uid).await?;
+    allowed(&pool, &point.kind).await?;
     if old.name != point.name {
         keep_routed(&pool, me.org_id, &uid, &old.name).await?;
     }
@@ -419,6 +439,17 @@ mod tests {
             call(&pool, "PUT", &one, ADMIN, Some(slack(None, REDACTED))).await.0,
             202
         );
+    }
+
+    #[sqlx::test]
+    async fn the_server_may_allow_only_some_types(pool: PgPool) {
+        sqlx::query("INSERT INTO server_setting VALUES ('unified_alerting.allowed_integrations', 'Email, slack')")
+            .execute(&pool)
+            .await
+            .unwrap();
+        assert_eq!(call(&pool, "POST", PATH, ADMIN, Some(hook("a", "ops"))).await.0, 400);
+        let mail = json!({ "name": "m", "type": "email", "settings": { "addresses": "a@example.com" } });
+        assert_eq!(call(&pool, "POST", PATH, ADMIN, Some(mail)).await.0, 202);
     }
 
     #[sqlx::test]

@@ -200,6 +200,8 @@ async fn mail_reaches_an_smtp_server() {
         from: "zenith@example.com".into(),
         from_name: "Zenith".into(),
         starttls: "none".into(),
+        skip_verify: false,
+        ehlo_identity: "zenith.example".into(),
     };
     let mail = Mail {
         to: vec!["a@example.com".into()],
@@ -211,7 +213,9 @@ async fn mail_reaches_an_smtp_server() {
     send_mail(&smtp, mail).await.unwrap();
     let seen = server.await.unwrap();
     assert!(
-        seen.contains("RCPT TO:<a@example.com>") && seen.contains("Subject: Disk"),
+        seen.contains("EHLO zenith.example")
+            && seen.contains("RCPT TO:<a@example.com>")
+            && seen.contains("Subject: Disk"),
         "{seen}"
     );
 }
