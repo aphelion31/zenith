@@ -602,3 +602,77 @@ const heatmaps = () => {
   run();
   document.addEventListener('htmx:load', run);
 });
+
+// Maps and node graphs: the wheel zooms about the pointer, and two clicks measure a distance.
+const views = () => {
+  document.querySelectorAll('svg[data-wheel]:not([data-wheeled]), svg.map:not([data-wheeled])').forEach((svg) => {
+    svg.dataset.wheeled = '';
+    const at = (event) => new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM().inverse());
+    const box = () => svg.getAttribute('viewBox').split(' ').map(Number);
+    if (svg.dataset.wheel) {
+      svg.addEventListener('wheel', (event) => {
+        if (svg.dataset.wheel !== 'greedy' && !event.ctrlKey && !event.metaKey) return;
+        event.preventDefault();
+        const [x, y, w, h] = box();
+        const by = event.deltaY > 0 ? 1.15 : 1 / 1.15;
+        const point = at(event);
+        svg.setAttribute('viewBox', `${point.x - (point.x - x) * by} ${point.y - (point.y - y) * by} ${w * by} ${h * by}`);
+      }, { passive: false });
+    }
+    if (!svg.classList.contains('map')) return;
+    const figure = svg.closest('figure');
+    const latitude = (y) => ('mercator' in svg.dataset ? (Math.atan(Math.sinh((-y * Math.PI) / 180)) * 180) / Math.PI : -y);
+    new MutationObserver(() => {
+      const [x, y, w, h] = box();
+      const view = figure.querySelector('[data-view]');
+      if (view) view.textContent = `Middle ${latitude(y + h / 2).toFixed(4)}, ${(x + w / 2).toFixed(4)}. Zoom ${(Math.log2(360 / w) + 1).toFixed(2)}.`;
+      const use = figure.querySelector('[data-view-variable]');
+      if (use) {
+        const address = new URL(window.location.href);
+        address.searchParams.set(`var-${use.dataset.viewVariable}`, [x, latitude(y + h), x + w, latitude(y)].map((v) => v.toFixed(5)).join(','));
+        use.href = address;
+        use.hidden = false;
+      }
+    }).observe(svg, { attributes: true, attributeFilter: ['viewBox'] });
+    if (!('measure' in svg.dataset)) return;
+    const said = document.createElement('p');
+    said.className = 'muted zone';
+    said.setAttribute('role', 'status');
+    said.textContent = 'Click two places to measure between them.';
+    svg.after(said);
+    let from = null;
+    svg.addEventListener('click', (event) => {
+      const point = at(event);
+      const here = [latitude(point.y), point.x].map((v) => (v * Math.PI) / 180);
+      if (!from) { from = here; said.textContent = 'Now click the second place.'; return; }
+      const half = Math.sin((here[0] - from[0]) / 2) ** 2 + Math.cos(from[0]) * Math.cos(here[0]) * Math.sin((here[1] - from[1]) / 2) ** 2;
+      said.textContent = `${Math.round(12742 * Math.asin(Math.sqrt(half)))} km between the two places.`;
+      from = null;
+    });
+  });
+};
+// Debug panels count how often this tab drew them and how often what they were given changed.
+const counted = () => {
+  document.querySelectorAll('[data-counters]:not([data-ready])').forEach((list) => {
+    list.dataset.ready = '';
+    const key = `counters ${window.location.pathname} ${list.dataset.counters}`;
+    const table = list.parentElement.querySelector('table');
+    const now = {
+      data: table ? table.tBodies[0].textContent : '',
+      schema: table ? [...table.tBodies[0].rows].map((row) => `${row.cells[2].textContent} ${row.cells[3].textContent}`).join() : '',
+    };
+    const before = JSON.parse(sessionStorage.getItem(key) || 'null');
+    const counts = {
+      render: (before?.counts.render || 0) + 1,
+      dataChanged: (before?.counts.dataChanged || 0) + (before && before.data !== now.data ? 1 : 0),
+      schemaChanged: (before?.counts.schemaChanged || 0) + (before && before.schema !== now.schema ? 1 : 0),
+    };
+    sessionStorage.setItem(key, JSON.stringify({ ...now, counts }));
+    list.querySelectorAll('[data-count]').forEach((count) => { count.textContent = counts[count.dataset.count]; });
+    list.hidden = false;
+  });
+};
+[views, counted].forEach((run) => {
+  run();
+  document.addEventListener('htmx:load', run);
+});

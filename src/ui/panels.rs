@@ -585,6 +585,12 @@ fn bucket_heights(names: &[String], scale: &Value) -> Vec<u32> {
         .collect()
 }
 
+impl Heat {
+    fn height(&self, row: impl std::borrow::Borrow<usize>) -> Option<u32> {
+        self.heights.get(*row.borrow()).copied()
+    }
+}
+
 /// One observation, and the cell it falls in when it has one.
 pub(super) struct Mark {
     /// (row, column) of the heatmap.

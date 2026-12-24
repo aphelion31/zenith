@@ -37,6 +37,8 @@ struct View<'a> {
     cut: bool,
     /// What the browser logs here: `events` or `cursor`, empty for neither.
     watch: &'a str,
+    /// The counts the script keeps: (key, label).
+    counters: Vec<(&'static str, &'static str)>,
 }
 
 fn sample<T>(values: &[Option<T>], show: impl Fn(&T) -> String) -> (usize, String) {
@@ -95,6 +97,14 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
             .collect(),
         json,
         cut,
+        counters: [
+            ("render", "Renders"),
+            ("dataChanged", "Data changed"),
+            ("schemaChanged", "Columns changed"),
+        ]
+        .into_iter()
+        .filter(|(key, _)| mode == "render" && panel.json["options"]["counters"][*key] != false)
+        .collect(),
         watch: match mode {
             "events" | "cursor" => mode,
             _ => "",
