@@ -32,7 +32,13 @@ for line in (root / "conf/defaults.ini").read_text().splitlines():
         rows.add(("config", f"{section}.{m[1]}"))
 
 rows |= {("toggle", n) for n in grep(r'(?m)^\s+Name:\s+"([^"]+)"', "pkg/services/featuremgmt/registry.go")}
-rows |= {("table", n) for n in grep(r'Table\{\s*Name:\s*"(\w+)"', "pkg/services/**/*.go", "pkg/storage/**/*.go")}
+rows |= {("table", n) for n in grep(r'Table\{[^{}]*?Name:\s*"(\w+)"', "pkg/**/*.go")}
+rows |= {("resource", n) for n in grep(r'(?m)^\t?kind:\s+"(\w+)"', "apps/*/kinds/**/*.cue")}
+for kind, folder in (
+    ("datasource", "docs/sources/datasources"),
+    ("contact-point", "docs/sources/alerting/configure-notifications/manage-contact-points/integrations"),
+):
+    rows |= {(kind, f.stem if f.is_file() else f.name) for f in (root / folder).glob("*") if f.stem not in {"_index", "concepts", "troubleshooting"}}
 rows |= {("route", n) for n in grep(r"path: ['\"`]([^'\"`]+)", "public/app/routes/routes.tsx", "public/app/features/**/routes.tsx")}
 rows |= {("cli", n) for n in grep(r'Name:\s+"([a-z][\w-]+)"', "pkg/cmd/grafana-cli/commands/commands.go")}
 for kind, folder in (("panel", "public/app/plugins/panel"), ("datasource", "public/app/plugins/datasource"), ("app", "apps")):

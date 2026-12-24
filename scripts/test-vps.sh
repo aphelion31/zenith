@@ -1,0 +1,39 @@
+#!/bin/sh
+# Purpose: Run format, clippy and tests for a git ref on the VPS, inside Docker, never on the Mac.
+# Caller: Developers and agents, `sh scripts/test-vps.sh [git-ref]`.
+# Dependencies: git, ssh access to the VPS, Docker on the VPS.
+# Main functions: Ship a source archive, guard on free memory, run cargo in a capped container.
+# Side effects: Log in ~/deploy-logs on the VPS, Cargo caches in the zenith-cargo-* Docker volumes.
+set -eu
+
+ref=${1:-HEAD}
+host=${ZENITH_VPS_HOST:-vps-circleit}
+cd "$(git rev-parse --show-toplevel)"
+rev=$(git rev-parse --short "$ref")
+run() { ssh -o ControlMaster=no -o ControlPath=none -o BatchMode=yes "$host" "$@"; }
+
+src=$(run 'mkdir -p "$HOME/.cache" "$HOME/deploy-logs" && mktemp -d "$HOME/.cache/zenith-test.XXXXXX"')
+case "$src" in */.cache/zenith-test.*) ;; *) echo "unexpected remote path" >&2; exit 2 ;; esac
+trap 'run "rm -r -- $src"' EXIT
+git archive --format=tar.gz "$ref" | run "tar -xzf - -C $src"
+
+run sh -s -- "$rev" "$src" <<'REMOTE'
+set -eu
+rev=$1 src=$2 log=$HOME/deploy-logs/zenith-test-$1.log
+free_mb=$(awk '/^MemAvailable:/ {print int($2 / 1024)}' /proc/meminfo)
+[ "$free_mb" -ge 4000 ] || { echo "only ${free_mb} MB available, need 4000 MB" >&2; exit 3; }
+# Low CPU weight and two cores at most, so production containers always win.
+status=0
+docker run --rm --cpus 2 --cpu-shares 128 --memory 3g -e CARGO_BUILD_JOBS=2 \
+  -v "$src:/app:ro" -v zenith-cargo-registry:/usr/local/cargo/registry -v zenith-cargo-target:/target \
+  -e CARGO_TARGET_DIR=/target -w /app rust:1-alpine sh -c '
+    set -e
+    apk add --no-cache musl-dev >/dev/null
+    rustup component add rustfmt clippy >/dev/null 2>&1
+    cargo fmt --all --check
+    cargo clippy --all-targets --locked -- -D warnings
+    cargo test --locked' >"$log" 2>&1 || status=$?
+grep -E '^(error|warning|test |test result)|panicked' "$log" | tail -40 || true
+echo "exit $status, log $log"
+exit "$status"
+REMOTE
