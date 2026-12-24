@@ -15,12 +15,9 @@
     <option value="">Any change</option>
     {% for s in states %}<option value="{{ s }}"{% if *s == state %} selected{% endif %}>To {{ s }}</option>{% endfor %}
   </select>
-  <label for="label">Label</label>
-  <input class="input" id="label" name="label" value="{{ label }}" placeholder="host=db1">
-  <label for="from">From</label>
-  <input class="input" id="from" name="from" value="{{ from }}" placeholder="now-24h">
-  <label for="to">To</label>
-  <input class="input" id="to" name="to" value="{{ to }}" placeholder="now">
+  <span class="pair"><label for="label">Label</label><input class="input" id="label" name="label" value="{{ label }}" placeholder="host=db1"></span>
+  <span class="pair"><label for="from">From</label><input class="input" id="from" name="from" value="{{ from }}" placeholder="now-24h"></span>
+  <span class="pair"><label for="to">To</label><input class="input" id="to" name="to" value="{{ to }}" placeholder="now"></span>
   <button class="btn" data-variant="outline" type="submit">Filter</button>
 </form>
 {% if !strips.is_empty() %}
