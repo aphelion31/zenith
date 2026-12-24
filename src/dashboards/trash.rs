@@ -24,7 +24,10 @@ pub fn router() -> Router<AppState> {
         .route("/api/dashboards/trash/{uid}", delete(remove))
 }
 
-/// Copies dashboards aside before the caller deletes them. Stars and public links are not kept.
+/// Copies dashboards aside before the caller deletes them. Stars, public links and annotations go
+/// with the dashboard and are not kept.
+// ponytail: restoring fills columns added later with NULL, so a migration that adds a NOT NULL
+// column to dashboard or dashboard_version must also backfill the JSON in deleted_dashboard.
 pub(super) async fn keep(conn: &mut PgConnection, ids: &[i64], account_id: i64) -> Result<(), Error> {
     sqlx::query(
         "INSERT INTO deleted_dashboard (id, org_id, uid, title, deleted_by, dashboard, versions, acl)
