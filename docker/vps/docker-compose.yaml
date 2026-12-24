@@ -1,6 +1,6 @@
 # Purpose: Zenith and its own PostgreSQL. Reached only through Orbit at /tools/zenith/.
 # Caller: scripts/deploy-vps.sh and `bun up` in ~/developments/config-docker/orchestrator/zenith on vps-circleit.
-# Dependencies: orbit_orbit-network, image zenith:latest, .env (ZENITH_SSO_SECRET, ZENITH_DATABASE_URL, ZENITH_BASE_PATH, POSTGRES_PASSWORD).
+# Dependencies: orbit_orbit-network, image zenith:latest, .env (ZENITH_SSO_SECRET, ZENITH_SECRET_KEY, ZENITH_DATABASE_URL, ZENITH_BASE_PATH, POSTGRES_PASSWORD).
 # Main functions: Services zenith and postgres. Separate from the Orbit stack, so an Orbit deploy never restarts them.
 # Side effects: Data lives in the zenith-postgres-data volume.
 services:
@@ -17,6 +17,7 @@ services:
         environment:
             ZENITH_SSO_SECRET: ${ZENITH_SSO_SECRET:?}
             ZENITH_DATABASE_URL: ${ZENITH_DATABASE_URL:?}
+            ZENITH_SECRET_KEY: ${ZENITH_SECRET_KEY:?}
             ZENITH_BASE_PATH: ${ZENITH_BASE_PATH:-/tools/zenith}
         depends_on:
             postgres:

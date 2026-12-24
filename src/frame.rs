@@ -1,0 +1,84 @@
+//! The table shape every query returns: named, typed columns of equal length.
+
+use std::collections::BTreeMap;
+
+use serde_json::{Value, json};
+
+pub type Labels = BTreeMap<String, String>;
+
+#[derive(Debug)]
+pub enum Values {
+    /// Milliseconds since the Unix epoch.
+    Time(Vec<Option<i64>>),
+    /// NaN and infinity are sent as null, JSON has no spelling for them.
+    Number(Vec<Option<f64>>),
+    Text(Vec<Option<String>>),
+    Bool(Vec<Option<bool>>),
+}
+
+#[derive(Debug)]
+pub struct Field {
+    pub name: String,
+    pub labels: Labels,
+    pub values: Values,
+}
+
+impl Field {
+    pub fn new(name: impl Into<String>, values: Values) -> Self {
+        Self {
+            name: name.into(),
+            labels: Labels::new(),
+            values,
+        }
+    }
+}
+
+#[derive(Debug, Default)]
+pub struct Frame {
+    pub name: String,
+    pub fields: Vec<Field>,
+    /// A warning shown with the data, for example that rows were cut off.
+    pub notice: Option<String>,
+}
+
+impl Frame {
+    pub fn new(name: impl Into<String>, fields: Vec<Field>) -> Self {
+        Self {
+            name: name.into(),
+            fields,
+            notice: None,
+        }
+    }
+
+    /// The wire format of the query API: a schema and one array of values per column.
+    pub fn to_json(&self, ref_id: &str) -> Value {
+        let fields: Vec<Value> = self
+            .fields
+            .iter()
+            .map(|field| {
+                let kind = match field.values {
+                    Values::Time(_) => "time",
+                    Values::Number(_) => "number",
+                    Values::Text(_) => "string",
+                    Values::Bool(_) => "boolean",
+                };
+                json!({ "name": field.name, "type": kind, "labels": field.labels })
+            })
+            .collect();
+        let values: Vec<Value> = self
+            .fields
+            .iter()
+            .map(|field| match &field.values {
+                Values::Time(v) => json!(v),
+                Values::Number(v) => json!(v),
+                Values::Text(v) => json!(v),
+                Values::Bool(v) => json!(v),
+            })
+            .collect();
+        let mut schema = json!({ "refId": ref_id, "name": self.name, "fields": fields });
+        if let Some(text) = &self.notice {
+            schema["meta"] = json!({ "notices": [{ "severity": "warning", "text": text }] });
+        }
+        json!({ "schema": schema, "data": { "values": values } })
+    }
+}

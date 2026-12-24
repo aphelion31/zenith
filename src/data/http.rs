@@ -1,0 +1,342 @@
+//! Outbound requests: the address guard, the bounded HTTP client, Prometheus and Loki.
+
+use std::{
+    net::{IpAddr, Ipv6Addr, SocketAddr},
+    time::Duration,
+};
+
+use reqwest::{Client, RequestBuilder, Url, redirect::Policy};
+use serde_json::Value;
+
+use super::{
+    DataSource, Secrets,
+    query::{Outcome, Range, duration},
+};
+use crate::frame::{Field, Frame, Labels, Values};
+
+const TIMEOUT: Duration = Duration::from_secs(30);
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
+const MAX_RESPONSE_BYTES: usize = 16 << 20;
+const MAX_POINTS: i64 = 11_000;
+
+/// Link-local, cloud metadata, unspecified and multicast addresses. Private and loopback addresses
+/// stay reachable, that is where data sources usually live.
+fn blocked(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(v4) => {
+            v4.is_link_local() || v4.is_multicast() || v4.is_broadcast() || v4.octets()[0] == 0
+                // Metadata addresses outside the link-local block.
+                || v4.octets() == [100, 100, 100, 200]
+                || v4.octets() == [192, 0, 0, 192]
+        }
+        IpAddr::V6(v6) => match v6.to_ipv4_mapped() {
+            Some(v4) => blocked(v4.into()),
+            None => {
+                v6.is_unicast_link_local()
+                    || v6.is_multicast()
+                    || v6.is_unspecified()
+                    || v6 == Ipv6Addr::new(0xfd00, 0xec2, 0, 0, 0, 0, 0, 0x254)
+            }
+        },
+    }
+}
+
+/// Parses `http://host/path` or, for database servers, `host:port`.
+pub fn parse_url(url: &str) -> Result<Url, &'static str> {
+    let full = if url.contains("://") {
+        url.to_owned()
+    } else {
+        format!("tcp://{url}")
+    };
+    let url = Url::parse(&full).map_err(|_| "Data source URL is not valid")?;
+    if !url.username().is_empty() || url.password().is_some() {
+        return Err("Put credentials in the credential fields, not in the URL");
+    }
+    Ok(url)
+}
+
+fn host(url: &Url) -> Result<&str, &'static str> {
+    let host = url.host_str().ok_or("Data source URL has no host")?;
+    Ok(host.trim_start_matches('[').trim_end_matches(']'))
+}
+
+/// Early refusal when saving. Names are checked again when they are resolved.
+pub fn check_url(url: &str) -> Result<(), &'static str> {
+    let url = parse_url(url)?;
+    match host(&url)?.parse() {
+        Ok(ip) if blocked(ip) => Err("This address is blocked"),
+        _ => Ok(()),
+    }
+}
+
+/// Resolves a host and refuses it if any of its addresses is blocked. Callers connect to the
+/// returned addresses, so a second DNS answer cannot slip in.
+pub async fn resolve(host: &str, port: u16) -> Result<Vec<SocketAddr>, String> {
+    let addrs: Vec<SocketAddr> = tokio::time::timeout(CONNECT_TIMEOUT, tokio::net::lookup_host((host, port)))
+        .await
+        .map_err(|_| format!("Looking up {host} timed out"))?
+        .map_err(|error| format!("Cannot resolve {host}: {error}"))?
+        .collect();
+    if addrs.is_empty() || addrs.iter().any(|addr| blocked(addr.ip())) {
+        return Err(format!("The address of {host} is blocked"));
+    }
+    Ok(addrs)
+}
+
+async fn client(source: &DataSource) -> Result<(Client, String), String> {
+    let url = parse_url(&source.url)?;
+    if !matches!(url.scheme(), "http" | "https") {
+        return Err("Data source URL must start with http:// or https://".into());
+    }
+    let host = host(&url)?;
+    let addrs = resolve(host, url.port_or_known_default().unwrap_or(80)).await?;
+    let client = Client::builder()
+        .timeout(TIMEOUT)
+        .connect_timeout(CONNECT_TIMEOUT)
+        // A redirect or a proxy would reach addresses that were never checked.
+        .redirect(Policy::none())
+        .no_proxy()
+        .resolve_to_addrs(host, &addrs)
+        .build()
+        .map_err(|error| error.to_string())?;
+    Ok((client, source.url.trim_end_matches('/').to_owned()))
+}
+
+/// Adds the configured credentials, sends and returns the `data` of a successful answer.
+async fn send(source: &DataSource, secrets: &Secrets, mut request: RequestBuilder) -> Result<Value, String> {
+    if source.basic_auth {
+        request = request.basic_auth(&source.basic_auth_user, secrets.get("basicAuthPassword"));
+    }
+    for i in 1.. {
+        let Some(name) = source.json_data[format!("httpHeaderName{i}")].as_str() else {
+            break;
+        };
+        if let Some(value) = secrets.get(&format!("httpHeaderValue{i}")) {
+            request = request.header(name, value);
+        }
+    }
+    let failed = |error: reqwest::Error| {
+        let cause = std::error::Error::source(&error).map_or_else(String::new, |cause| format!(": {cause}"));
+        format!("Request failed: {}{cause}", error.without_url())
+    };
+    let mut response = request.send().await.map_err(failed)?;
+    let status = response.status();
+    let mut body = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(failed)? {
+        if body.len() + chunk.len() > MAX_RESPONSE_BYTES {
+            return Err("The response is too large, narrow the query".into());
+        }
+        body.extend_from_slice(&chunk);
+    }
+    let mut json: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
+    if !status.is_success() || json["status"] != "success" {
+        let detail = json["error"]
+            .as_str()
+            .map(str::to_owned)
+            .unwrap_or_else(|| String::from_utf8_lossy(&body).chars().take(300).collect());
+        return Err(format!("Data source answered {status}: {detail}"));
+    }
+    Ok(json["data"].take())
+}
+
+pub async fn health(source: &DataSource, secrets: &Secrets) -> Result<(), String> {
+    let (client, base) = client(source).await?;
+    let request = if source.kind == "loki" {
+        client.get(format!("{base}/loki/api/v1/labels"))
+    } else {
+        client.get(format!("{base}/api/v1/query")).query(&[("query", "1+1")])
+    };
+    send(source, secrets, request).await.map(drop)
+}
+
+/// Seconds between two points of a range query.
+fn step_secs(query: &Value, range: Range) -> i64 {
+    let span = range.to - range.from;
+    let points = query["maxDataPoints"].as_i64().unwrap_or(1000).clamp(1, MAX_POINTS);
+    let wanted = query["intervalMs"].as_i64().unwrap_or(0);
+    (wanted.max(span / points).max(1000) + 999) / 1000
+}
+
+/// Fills in the built-in interval and range variables of a query text.
+fn interpolate(source: &DataSource, text: &str, step: i64, range: Range) -> String {
+    let scrape = source.json_data["timeInterval"]
+        .as_str()
+        .and_then(duration)
+        .map_or(15, |d| d.as_secs() as i64);
+    let span = range.to - range.from;
+    let rate = (step + scrape).max(4 * scrape);
+    [
+        ("$__rate_interval", format!("{rate}s")),
+        ("$__interval_ms", (step * 1000).to_string()),
+        ("$__interval", format!("{step}s")),
+        ("$__range_ms", span.to_string()),
+        ("$__range_s", (span / 1000).to_string()),
+        ("$__range", format!("{}s", span / 1000)),
+    ]
+    .iter()
+    .fold(text.to_owned(), |text, (name, value)| text.replace(name, value))
+}
+
+fn seconds(ms: i64) -> String {
+    format!("{}.{:03}", ms / 1000, ms % 1000)
+}
+
+pub async fn prometheus(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
+    let step = step_secs(query, range);
+    let expr = interpolate(source, query["expr"].as_str().ok_or("Query has no expr")?, step, range);
+    let (client, base) = client(source).await?;
+    let request = if query["instant"] == true && query["range"] != true {
+        let form = [("query", expr), ("time", seconds(range.to))];
+        client.post(format!("{base}/api/v1/query")).form(&form)
+    } else {
+        let form = [
+            ("query", expr),
+            ("start", seconds(range.from)),
+            ("end", seconds(range.to)),
+            ("step", step.to_string()),
+        ];
+        client.post(format!("{base}/api/v1/query_range")).form(&form)
+    };
+    let data = send(source, secrets, request).await?;
+    Ok(samples(&data, query["legendFormat"].as_str().unwrap_or_default()))
+}
+
+fn labels(value: &Value) -> Labels {
+    value
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter_map(|(name, value)| Some((name.clone(), value.as_str()?.to_owned())))
+        .collect()
+}
+
+/// `{{label}}` in the legend format is replaced by the label value.
+fn series_name(legend: &str, labels: &Labels) -> String {
+    if legend.is_empty() || legend == "__auto" {
+        let pairs: Vec<String> = labels
+            .iter()
+            .filter(|(name, _)| *name != "__name__")
+            .map(|(name, value)| format!("{name}=\"{value}\""))
+            .collect();
+        let metric = labels.get("__name__").map_or("", String::as_str);
+        return format!("{metric}{{{}}}", pairs.join(", "));
+    }
+    let mut name = String::new();
+    let mut rest = legend;
+    while let Some((before, after)) = rest.split_once("{{")
+        && let Some((label, after)) = after.split_once("}}")
+    {
+        name.push_str(before);
+        name.push_str(labels.get(label.trim()).map_or("", String::as_str));
+        rest = after;
+    }
+    name + rest
+}
+
+/// The `matrix`, `vector` and `scalar` results of the Prometheus and Loki query APIs.
+fn samples(data: &Value, legend: &str) -> Vec<Frame> {
+    let point = |pair: &Value| {
+        let time = pair[0].as_f64().map(|secs| (secs * 1000.0).round() as i64);
+        (time, pair[1].as_str().and_then(|v| v.parse::<f64>().ok()))
+    };
+    let frame = |labels: Labels, pairs: Vec<&Value>| {
+        let (times, values) = pairs.into_iter().map(point).unzip();
+        let name = series_name(legend, &labels);
+        let mut value = Field::new("Value", Values::Number(values));
+        value.labels = labels;
+        Frame::new(name, vec![Field::new("Time", Values::Time(times)), value])
+    };
+    let result = &data["result"];
+    if matches!(data["resultType"].as_str(), Some("scalar" | "string")) {
+        return vec![frame(Labels::new(), vec![result])];
+    }
+    result
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|series| {
+            let pairs = match series["values"].as_array() {
+                Some(values) => values.iter().collect(),
+                None => vec![&series["value"]],
+            };
+            frame(labels(&series["metric"]), pairs)
+        })
+        .collect()
+}
+
+pub async fn loki(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
+    let step = step_secs(query, range);
+    let expr = interpolate(source, query["expr"].as_str().ok_or("Query has no expr")?, step, range);
+    let limit = query["maxLines"].as_u64().unwrap_or(1000).clamp(1, 5000);
+    let direction = match query["direction"].as_str() {
+        Some("forward") => "forward",
+        _ => "backward",
+    };
+    let (client, base) = client(source).await?;
+    let nanos = |ms: i64| format!("{ms}000000");
+    let request = if query["queryType"] == "instant" {
+        client.get(format!("{base}/loki/api/v1/query")).query(&[
+            ("query", expr),
+            ("time", nanos(range.to)),
+            ("limit", limit.to_string()),
+        ])
+    } else {
+        client.get(format!("{base}/loki/api/v1/query_range")).query(&[
+            ("query", expr),
+            ("start", nanos(range.from)),
+            ("end", nanos(range.to)),
+            ("step", step.to_string()),
+            ("limit", limit.to_string()),
+            ("direction", direction.to_owned()),
+        ])
+    };
+    let data = send(source, secrets, request).await?;
+    if data["resultType"] != "streams" {
+        return Ok(samples(&data, query["legendFormat"].as_str().unwrap_or_default()));
+    }
+    let streams = data["result"].as_array().into_iter().flatten();
+    Ok(streams
+        .map(|stream| {
+            let (times, lines): (Vec<_>, Vec<_>) = stream["values"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|pair| {
+                    let time = pair[0].as_str().and_then(|ns| ns.parse::<i64>().ok());
+                    (time.map(|ns| ns / 1_000_000), pair[1].as_str().map(str::to_owned))
+                })
+                .unzip();
+            let labels = labels(&stream["stream"]);
+            let name = series_name("", &labels);
+            let mut line = Field::new("Line", Values::Text(lines));
+            line.labels = labels;
+            Frame::new(name, vec![Field::new("Time", Values::Time(times)), line])
+        })
+        .collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn link_local_and_metadata_addresses_are_blocked() {
+        for ip in [
+            "169.254.169.254",
+            "::ffff:169.254.169.254",
+            "fe80::1",
+            "fd00:ec2::254",
+            "100.100.100.200",
+            "0.0.0.0",
+            "224.0.0.1",
+        ] {
+            assert!(blocked(ip.parse().unwrap()), "{ip}");
+        }
+        for ip in ["127.0.0.1", "10.0.0.5", "172.16.0.1", "192.168.1.1", "::1", "8.8.8.8"] {
+            assert!(!blocked(ip.parse().unwrap()), "{ip}");
+        }
+        assert!(check_url("http://2852039166/").is_err());
+        assert!(check_url("169.254.169.254:5432").is_err());
+        assert!(check_url("db:5432").is_ok());
+    }
+}
