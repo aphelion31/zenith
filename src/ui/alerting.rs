@@ -2,7 +2,9 @@
 //! Dependencies: alerting (API handlers), dashboards (folders), ui.
 //! Main functions: router. Side effects: Pauses and deletes rules through the rule API.
 
+mod contacts;
 mod firing;
+mod messages;
 mod rule;
 mod silences;
 #[cfg(test)]
@@ -34,6 +36,17 @@ use crate::{
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/alerting", get(list))
+        .route("/alerting/contacts", get(contacts::list))
+        .route("/alerting/contacts/new", get(contacts::new_form).post(contacts::create))
+        .route(
+            "/alerting/contacts/{uid}",
+            get(contacts::edit_form).post(contacts::edit),
+        )
+        .route("/alerting/contacts/{uid}/test", post(contacts::test))
+        .route("/alerting/contacts/{uid}/delete", post(contacts::delete))
+        .route("/alerting/templates", get(messages::list))
+        .route("/alerting/templates/edit", get(messages::form).post(messages::save))
+        .route("/alerting/templates/delete", post(messages::delete))
         .route("/alerting/firing", get(firing::page_of))
         .route("/alerting/silences", get(silences::list))
         .route("/alerting/silences/new", get(silences::new_form).post(silences::create))

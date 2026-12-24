@@ -264,3 +264,99 @@ async fn silences_are_created_changed_and_ended_with_plain_forms(pool: PgPool) {
     let (_, _, html) = send(&pool, "superadmin", "/alerting/silences", None).await;
     assert!(html.contains("Ended") && !html.contains("/end\""));
 }
+
+#[sqlx::test]
+async fn contact_points_have_typed_fields_and_never_show_credentials(pool: PgPool) {
+    let (_, _, html) = send(&pool, "user", "/alerting/contacts", None).await;
+    assert!(html.contains("No contact point yet") && !html.contains("/alerting/contacts/new"));
+    assert_eq!(send(&pool, "user", "/alerting/contacts/new", None).await.0, 403);
+    let (_, _, html) = send(&pool, "superadmin", "/alerting/contacts/new?kind=telegram", None).await;
+    assert!(html.contains("name=\"s_bottoken\"") && html.contains("type=\"password\""));
+
+    let form = "kind=telegram&name=%3Cops%3E&s_bottoken=123%3Asecret&s_chatid=42";
+    assert_eq!(send(&pool, "user", "/alerting/contacts/new", Some(form)).await.0, 403);
+    let (status, _, html) = send(
+        &pool,
+        "superadmin",
+        "/alerting/contacts/new",
+        Some("kind=telegram&name=x"),
+    )
+    .await;
+    assert!(status == 400 && html.contains("Telegram needs a bottoken"));
+    let (status, _, html) = send(&pool, "superadmin", "/alerting/contacts/new", Some(form)).await;
+    assert_eq!(status, 303, "{html}");
+
+    let api = "/api/v1/provisioning/contact-points";
+    let uid = call(&pool, "GET", api, ADMIN, None).await.1[0]["uid"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let path = format!("/alerting/contacts/{uid}");
+    let (_, _, html) = send(&pool, "superadmin", &path, None).await;
+    assert!(html.contains("[REDACTED]") && !html.contains("123:secret"));
+    let (_, _, html) = send(&pool, "user", "/alerting/contacts", None).await;
+    assert!(html.contains("&#60;ops&#62;") && !html.contains("Send test"));
+
+    let changed = "kind=telegram&name=%3Cops%3E&s_bottoken=%5BREDACTED%5D&s_chatid=7&quiet=true";
+    let (status, _, html) = send(&pool, "superadmin", &path, Some(changed)).await;
+    assert_eq!(status, 303, "{html}");
+    let saved = call(&pool, "GET", api, ADMIN, None).await.1[0].clone();
+    assert_eq!(saved["settings"]["chatid"], "7");
+    assert_eq!(saved["settings"]["bottoken"], "[REDACTED]");
+
+    assert_eq!(send(&pool, "user", &format!("{path}/test"), Some("")).await.0, 403);
+    assert_eq!(send(&pool, "user", &format!("{path}/delete"), Some("")).await.0, 403);
+    assert_eq!(
+        send(&pool, "superadmin", &format!("{path}/delete"), Some("")).await.0,
+        303
+    );
+    assert_eq!(call(&pool, "GET", api, ADMIN, None).await.1, json!([]));
+}
+
+#[sqlx::test]
+async fn a_failed_test_message_says_why(pool: PgPool) {
+    let api_path = "/api/v1/provisioning/contact-points";
+    // Port 1 refuses the connection.
+    let point =
+        json!({ "uid": "hook", "name": "ops", "type": "webhook", "settings": { "url": "http://127.0.0.1:1/x" } });
+    api(&pool, "POST", api_path, point).await;
+    let (status, _, html) = send(&pool, "superadmin", "/alerting/contacts/hook/test", Some("")).await;
+    assert!(
+        status == 200 && html.contains("class=\"failure\"") && html.contains("webhook hook:"),
+        "{html}"
+    );
+}
+
+#[sqlx::test]
+async fn templates_are_written_listed_and_removed(pool: PgPool) {
+    let (_, _, html) = send(&pool, "superadmin", "/alerting/templates", None).await;
+    assert!(html.contains("No template yet"));
+    assert_eq!(send(&pool, "user", "/alerting/templates/edit", None).await.0, 403);
+    let new = "stored=&version=&name=short&body=%7B%7B+define+%22short%22+%7D%7D%3Cb%3E%7B%7B+end+%7D%7D";
+    assert_eq!(send(&pool, "user", "/alerting/templates/edit", Some(new)).await.0, 403);
+    assert_eq!(
+        send(&pool, "superadmin", "/alerting/templates/edit", Some(new)).await.0,
+        303
+    );
+    let (status, _, html) = send(&pool, "superadmin", "/alerting/templates/edit", Some(new)).await;
+    assert!(status == 409 && html.contains("exists already"));
+    let broken = "stored=short&version=&body=%7B%7B+if+%7D%7D";
+    let (status, _, html) = send(&pool, "superadmin", "/alerting/templates/edit", Some(broken)).await;
+    assert!(status == 400 && html.contains("cannot be parsed"));
+    let (_, _, html) = send(&pool, "user", "/alerting/templates/edit?name=short", None).await;
+    assert!(html.contains("&#60;b&#62;") && !html.contains("Save template"));
+    assert_eq!(
+        send(&pool, "user", "/alerting/templates/delete?name=short", Some(""))
+            .await
+            .0,
+        403
+    );
+    assert_eq!(
+        send(&pool, "superadmin", "/alerting/templates/delete?name=short", Some(""))
+            .await
+            .0,
+        303
+    );
+    let (_, _, html) = send(&pool, "superadmin", "/alerting/templates", None).await;
+    assert!(html.contains("No template yet"));
+}
