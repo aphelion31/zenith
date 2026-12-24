@@ -1402,80 +1402,80 @@ panel	timeseries	todo	Stacking, fill, line, point and bar styles, linear and log
 panel	traces	done
 panel	trend	done
 panel	xychart	done
-resource	AdhocVariable	todo
+resource	AdhocVariable	done
 resource	Annotation	done
-resource	AnnotationQuery	todo
-resource	AuthInfo	todo
-resource	AutoGridLayout	todo
-resource	AutoGridLayoutItem	todo
-resource	Cell	todo
-resource	Check	todo
-resource	CheckType	todo
-resource	Code	todo
-resource	ConditionalRenderingData	todo
-resource	ConditionalRenderingGroup	todo
-resource	ConditionalRenderingTimeRangeSize	todo
-resource	ConditionalRenderingVariable	todo
-resource	Connection	todo
+resource	AnnotationQuery	done
+resource	AuthInfo	n/a	Records which external identity provider a person came from, people sign in only through Orbit
+resource	AutoGridLayout	todo	There is no auto grid layout
+resource	AutoGridLayoutItem	todo	There is no auto grid layout
+resource	Cell	done
+resource	Check	todo	No advisor checks that report broken data sources or settings
+resource	CheckType	todo	No advisor checks that report broken data sources or settings
+resource	Code	todo	Notebooks have no code cell with a language
+resource	ConditionalRenderingData	todo	Panels and rows cannot be shown or hidden by a rule
+resource	ConditionalRenderingGroup	todo	Panels and rows cannot be shown or hidden by a rule
+resource	ConditionalRenderingTimeRangeSize	todo	Panels and rows cannot be shown or hidden by a rule
+resource	ConditionalRenderingVariable	todo	Panels and rows cannot be shown or hidden by a rule
+resource	Connection	todo	Git sync has no saved connection to a Git provider
 resource	ConstantVariable	done	Edited in dashboard settings and applied on the dashboard
 resource	Correlation	done
-resource	CustomAPI	todo
-resource	CustomKind	todo
-resource	CustomRoutes	todo
+resource	CustomAPI	todo	Clients cannot declare their own resource kinds with an API
+resource	CustomKind	todo	Clients cannot declare their own resource kinds with an API
+resource	CustomRoutes	todo	Clients cannot declare their own resource kinds with an API
 resource	CustomVariable	done	Edited in dashboard settings and applied on the dashboard
-resource	DashboardCompatibilityScore	todo
+resource	DashboardCompatibilityScore	todo	No check of whether the queries of a dashboard fit a data source
 resource	DashboardPreferences	done
-resource	DataQuery	todo
-resource	DatasourceVariable	todo
-resource	ElementReference	todo
-resource	ExternalGroupMapping	todo
+resource	DataQuery	done
+resource	DatasourceVariable	done
+resource	ElementReference	n/a	Links a layout item to its element inside the upstream v2 dashboard schema, Zenith keeps the position on the panel
+resource	ExternalGroupMapping	n/a	Paid upstream feature: team sync with an identity provider
 resource	Folder	done
-resource	GlobalRole	todo
-resource	GlobalRoleBinding	todo
-resource	GridLayout	todo
-resource	GridLayoutItem	todo
-resource	GroupByVariable	todo
-resource	HistoricJob	todo
-resource	IntervalVariable	todo
-resource	Job	todo
-resource	Keeper	todo
+resource	GlobalRole	done
+resource	GlobalRoleBinding	todo	A global role is assigned per org, no binding holds in every org
+resource	GridLayout	todo	Panels keep their order and width but not their height or exact position
+resource	GridLayoutItem	todo	Panels keep their order and width but not their height or exact position
+resource	GroupByVariable	todo	There is no group by variable
+resource	HistoricJob	todo	Git sync shows only its last result, there is no list of jobs
+resource	IntervalVariable	done
+resource	Job	todo	Git sync shows only its last result, there is no list of jobs
+resource	Keeper	todo	No external secret stores (app row secret)
 resource	LibraryPanel	done
-resource	LogsDrilldown	todo
-resource	LogsDrilldownDefaultColumns	todo
-resource	LogsDrilldownDefaultLabels	todo
-resource	LogsDrilldownDefaults	todo
-resource	Markdown	todo
-resource	Meta	todo
-resource	Notebook	todo
-resource	NotebookLayout	todo
-resource	NotebookLayoutItem	todo
-resource	Panel	todo
-resource	PanelQuery	todo
-resource	PendingFolderDeletion	todo
+resource	LogsDrilldown	todo	No logs drilldown and so no settings for it (app row logsdrilldown)
+resource	LogsDrilldownDefaultColumns	todo	No logs drilldown and so no settings for it (app row logsdrilldown)
+resource	LogsDrilldownDefaultLabels	todo	No logs drilldown and so no settings for it (app row logsdrilldown)
+resource	LogsDrilldownDefaults	todo	No logs drilldown and so no settings for it (app row logsdrilldown)
+resource	Markdown	done
+resource	Meta	n/a	Describes installed plugins, Zenith loads no plugins
+resource	Notebook	todo	Notebooks have pages but no API
+resource	NotebookLayout	done
+resource	NotebookLayoutItem	todo	Notebook cells cannot be collapsed
+resource	Panel	done
+resource	PanelQuery	done
+resource	PendingFolderDeletion	n/a	Internal record of the upstream background folder deletion, Zenith deletes a folder in one transaction
 resource	Plugin	n/a	Zenith loads no plugins
-resource	QueryGroup	todo
-resource	QueryVariable	todo
-resource	Repository	todo
-resource	ResourcePermission	todo
-resource	Role	todo
-resource	RoleBinding	todo
-resource	RowsLayout	todo
-resource	RowsLayoutRow	todo
-resource	SecureValue	todo
+resource	QueryGroup	todo	A panel cannot override or shift the time range of the dashboard
+resource	QueryVariable	done
+resource	Repository	todo	Git sync only reads archives over https, with no write back or other repository types
+resource	ResourcePermission	done
+resource	Role	done
+resource	RoleBinding	done
+resource	RowsLayout	done
+resource	RowsLayoutRow	done
+resource	SecureValue	todo	No external secret stores (app row secret)
 resource	ServiceAccount	done
 resource	ShortURL	done
 resource	Snapshot	done
-resource	SwitchVariable	todo
-resource	TabsLayout	todo
-resource	TabsLayoutTab	todo
+resource	SwitchVariable	todo	There is no on and off switch variable
+resource	TabsLayout	todo	Dashboards have no tabs
+resource	TabsLayoutTab	todo	Dashboards have no tabs
 resource	Team	done
 resource	TeamBinding	done
-resource	TeamLBACRule	todo
+resource	TeamLBACRule	n/a	Paid upstream feature: label based access control per team
 resource	TextVariable	done	Edited in dashboard settings and applied on the dashboard
-resource	Transformation	todo
+resource	Transformation	done
 resource	User	done
-resource	Variable	todo
-resource	VizConfig	todo
+resource	Variable	todo	No folder or org variables that appear on dashboards by themselves
+resource	VizConfig	done	Panel options and field config, options still missing are tracked by the panel rows
 route	${CONNECTIONS_URL}/:name/edit	done	/sources/edit/{uid}
 route	${CONNECTIONS_URL}/new	done	/sources/new chooses a type, then its form
 route	${CONNECTIONS_URL}/oauth-callback	todo
