@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Source rules | Zenith{% endblock %}
+{% block content %}
+{% let tab = "sources" %}{% include "alerting_tabs.html" %}
+<h1>Source rules</h1>
+<p class="muted">Rules that Prometheus, Mimir and Loki data sources evaluate themselves.</p>
+{% if sources.is_empty() %}
+<div class="nodata"><p>No Prometheus or Loki data source is open to you.</p></div>
+{% endif %}
+{% for s in sources %}
+<div class="heading">
+  <h2>{{ s.name }}</h2>
+  {% if can_edit %}<a class="btn" data-variant="outline" href="{{ shell.base.url("/alerting") }}/{{ s.safe }}/groups/new">New group<span class="sr-only"> in {{ s.name }}</span></a>{% endif %}
+</div>
+{% if !s.error.is_empty() %}<p class="failure">{{ s.error }}</p>{% elif s.groups.is_empty() %}<p class="muted">No rule groups.</p>{% endif %}
+<ul class="boards">
+  {% for (namespace, group, href) in s.groups %}
+  <li><div><a class="board" href="{{ href }}">{{ group }}</a><p class="muted">{{ namespace }}</p></div></li>
+  {% endfor %}
+</ul>
+{% endfor %}
+{% endblock %}

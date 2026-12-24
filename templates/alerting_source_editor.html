@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}{% if new %}New rule group{% else %}Edit rule group{% endif %} | Zenith{% endblock %}
+{% block content %}
+{% let tab = "sources" %}{% include "alerting_tabs.html" %}
+<h1>{% if new %}New rule group{% else %}Edit rule group{% endif %}</h1>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+<form class="stack" method="post" action="{{ action }}">
+  {% if new %}
+  <label for="namespace">Namespace</label>
+  <input class="input" id="namespace" name="namespace" value="{{ namespace }}" required>
+  {% endif %}
+  <label for="yaml">Rule group, YAML</label>
+  <textarea class="textarea" id="yaml" name="yaml" rows="18" spellcheck="false" required>{{ yaml }}</textarea>
+  <div class="actions"><button class="btn" type="submit">Save group</button></div>
+</form>
+{% if !new %}
+<details class="confirm">
+  <summary class="btn" data-variant="ghost">Delete group</summary>
+  <form method="post" action="{{ action }}/delete">
+    <button class="btn" data-variant="destructive" type="submit">Yes, delete it</button>
+  </form>
+</details>
+{% endif %}
+{% endblock %}
