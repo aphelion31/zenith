@@ -8,6 +8,8 @@ mod evaluator;
 mod groups;
 #[allow(dead_code)] // called by the notifier, the next commit on this branch
 mod mute_timings;
+#[allow(dead_code)] // filled by the notifier, read by the contact points
+pub mod notification;
 mod policies;
 #[allow(dead_code)] // called by the notifier, the next commit on this branch
 mod routing;
