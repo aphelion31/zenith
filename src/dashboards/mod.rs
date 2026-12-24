@@ -1,6 +1,7 @@
 //! Dashboards area: folders, dashboards and everything organised around them.
 
 pub(crate) mod annotations;
+pub(crate) mod defaults;
 pub mod folders;
 pub(crate) mod library;
 pub mod permissions;
@@ -35,6 +36,7 @@ pub fn router() -> Router<AppState> {
         .merge(search::router())
         .merge(sharing::router())
         .merge(store::router())
+        .merge(defaults::router())
         .merge(trash::router())
         .merge(variables::router())
 }

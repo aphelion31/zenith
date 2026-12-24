@@ -1911,13 +1911,13 @@ toggle	grafana.customizableMegaMenu	done	Entries of the header are left out per 
 toggle	grafana.dashboardAutoGridDefault	done
 toggle	grafana.dashboardComposer	n/a	Depends on the hosted upstream assistant service
 toggle	grafana.dashboardGlobalVariables	done
-toggle	grafana.dashboardPreferences	todo	No org, folder or user defaults for new dashboards and panels
+toggle	grafana.dashboardPreferences	done
 toggle	grafana.dashboardPreviewMode	done	Viewing and editing are separate pages
 toggle	grafana.dashboardQuestions	n/a	Only plugins answer the saved questions, Zenith loads no plugins
 toggle	grafana.dashboardSettingsRedesign	n/a	Rearranges the upstream dashboard settings and editor sidebar, Zenith has its own pages
 toggle	grafana.dashboardSidebarExplicitOpen	n/a	Rearranges the upstream dashboard settings and editor sidebar, Zenith has its own pages
 toggle	grafana.dashboardVariablesMigration	done
-toggle	grafana.dashboardsAutoHeightPanels	todo	Panels cannot grow to fit their content
+toggle	grafana.dashboardsAutoHeightPanels	done
 toggle	grafana.dedicatedGrafanaComProxyAPIToken	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	grafana.deprecationsV14	n/a	Switches parts of the upstream plugin catalogue and extension system, Zenith loads no plugins
 toggle	grafana.draftDashboards	done
@@ -2052,7 +2052,7 @@ toggle	otelLogsFormatting	todo	No formatting templates for OpenTelemetry log lin
 toggle	panelTitleSearch	done
 toggle	paneledit.buttonLabels	n/a	Restyles upstream controls and pages, Zenith has its own interface
 toggle	pdfTables	n/a	Scheduled reports are a paid upstream feature
-toggle	perPanelNonApplicableDrilldowns	todo	A panel does not say which ad hoc filters do not apply to it
+toggle	perPanelNonApplicableDrilldowns	done
 toggle	pieChartGradientColorScheme	todo	The pie chart has no gradient colour scheme
 toggle	playlistsRBAC	done	The permission playlists:write of a custom role, for all playlists or one
 toggle	pluginInsights	n/a	No plugin runtime to switch
@@ -2068,7 +2068,7 @@ toggle	plugins.useMTPlugins	n/a	No plugin runtime to switch
 toggle	pluginsAutoUpdate	n/a	No plugin runtime to switch
 toggle	pluginsForceTls13	n/a	No plugin runtime to switch
 toggle	preferLibraryPanelTitle	done
-toggle	preserveDashboardStateWhenNavigating	todo	Time range and variables carry over between dashboards only through links that ask for it
+toggle	preserveDashboardStateWhenNavigating	done
 toggle	profilesHeatmap	todo	Pyroscope profiles cannot be shown as a heatmap
 toggle	prometheusAzureOverrideAudience	todo	Prometheus data sources cannot sign in with Azure, so there is no audience to override
 toggle	prometheusSpecialCharsInLabelValues	done	Ad hoc filters escape quotes and backslashes in values

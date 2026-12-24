@@ -282,7 +282,8 @@ pub fn auto_sheet(spec: &str) -> Option<String> {
         ".grid-panels.auto {{ grid-template-columns: repeat(auto-fill, minmax(max(min({width}px, 100%), \
          (100% - {gaps} * 2rem) / {columns}), 1fr)); }}\n\
          .auto > .panel {{ height: {height}px; overflow: auto; }}\n\
-         .auto > .panel.fold-row {{ grid-column: 1 / -1; height: auto; }}\n"
+         .auto > .panel.fold-row {{ grid-column: 1 / -1; height: auto; }}\n\
+         .auto > .panel.grows {{ height: auto; min-height: {height}px; }}\n"
     ))
 }
 

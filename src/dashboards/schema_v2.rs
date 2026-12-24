@@ -185,6 +185,7 @@ impl Page<'_> {
         self.bottom = self.bottom.max(end);
         panel["gridPos"] = grid;
         keep(&mut panel, "conditionalRendering", &item["conditionalRendering"]);
+        keep(&mut panel, "autoHeight", &item["fitContent"]);
         let repeat = &item["repeat"];
         keep(&mut panel, "repeat", &repeat["value"]);
         keep(&mut panel, "repeatDirection", &repeat["direction"]);
@@ -430,6 +431,7 @@ fn grid(board: &Value, panels: &[&Value], top: u64, elements: &mut Map<String, V
             elements.insert(name.clone(), element(panel));
             let mut item = json!({ "element": { "kind": "ElementReference", "name": name } });
             keep(&mut item, "conditionalRendering", &panel["conditionalRendering"]);
+            keep(&mut item, "fitContent", &panel["autoHeight"]);
             if panel["repeat"].is_string() {
                 let mut repeat = json!({ "mode": "variable", "value": panel["repeat"] });
                 keep(&mut repeat, "direction", &panel["repeatDirection"]);
