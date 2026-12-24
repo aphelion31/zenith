@@ -329,7 +329,7 @@ app	dashvalidator	done	/dashboards/check and POST /api/dashboards/compatibility
 app	folder	done
 app	iam	todo
 app	live	done
-app	logsdrilldown	todo
+app	logsdrilldown	done	/explore/logs, /explore/logs/settings and /api/logs-drilldown
 app	playlist	done
 app	plugins	n/a	Zenith loads no plugins
 app	preferences	done
@@ -1423,7 +1423,7 @@ resource	CustomAPI	todo	Clients cannot declare their own resource kinds with an 
 resource	CustomKind	todo	Clients cannot declare their own resource kinds with an API
 resource	CustomRoutes	todo	Clients cannot declare their own resource kinds with an API
 resource	CustomVariable	done	Edited in dashboard settings and applied on the dashboard
-resource	DashboardCompatibilityScore	todo	No check of whether the queries of a dashboard fit a data source
+resource	DashboardCompatibilityScore	done	/dashboards/check and POST /api/dashboards/compatibility
 resource	DashboardPreferences	done
 resource	DataQuery	done
 resource	DatasourceVariable	done
@@ -1440,10 +1440,10 @@ resource	IntervalVariable	done
 resource	Job	todo	Git sync shows only its last result, there is no list of jobs
 resource	Keeper	todo	No external secret stores (app row secret)
 resource	LibraryPanel	done
-resource	LogsDrilldown	todo	No logs drilldown and so no settings for it (app row logsdrilldown)
-resource	LogsDrilldownDefaultColumns	todo	No logs drilldown and so no settings for it (app row logsdrilldown)
-resource	LogsDrilldownDefaultLabels	todo	No logs drilldown and so no settings for it (app row logsdrilldown)
-resource	LogsDrilldownDefaults	todo	No logs drilldown and so no settings for it (app row logsdrilldown)
+resource	LogsDrilldown	done	/api/logs-drilldown, the look one person chose
+resource	LogsDrilldownDefaultColumns	done	/api/logs-drilldown/defaults, columns by label
+resource	LogsDrilldownDefaultLabels	done	/api/logs-drilldown/defaults, labels and first values
+resource	LogsDrilldownDefaults	done	/api/logs-drilldown/defaults, the look of the org
 resource	Markdown	done
 resource	Meta	n/a	Describes installed plugins, Zenith loads no plugins
 resource	Notebook	todo	Notebooks have pages but no API

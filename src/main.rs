@@ -11,6 +11,7 @@ mod frame;
 mod git_sync;
 mod history;
 mod live;
+mod logs;
 mod obs;
 mod orgs;
 mod platform;
@@ -55,6 +56,7 @@ fn app(state: AppState) -> Router {
         .merge(scopes::router())
         .merge(compat::router())
         .merge(user_storage::router())
+        .merge(logs::router())
         .merge(provision::router())
         .merge(history::router())
         .merge(live::router())
