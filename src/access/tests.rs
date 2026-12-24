@@ -587,3 +587,33 @@ async fn quotas_limit_what_an_org_and_a_user_may_hold(pool: PgPool) {
     root(&pool, "PUT", "/api/orgs/2/quotas/org_user", json!({ "limit": 1 })).await;
     assert_eq!(status(&pool, "POST", "/api/org/users", ROOT, add).await, 403);
 }
+
+#[sqlx::test]
+async fn the_superadmin_reads_and_fills_any_org(pool: PgPool) {
+    let id = viewer(&pool).await;
+    let org = other_org(&pool).await;
+    let users = format!("/api/orgs/{org}/users");
+    let add = json!({ "loginOrEmail": "user@example.com", "role": "Editor" });
+    assert_eq!(status(&pool, "POST", &users, USER, add.clone()).await, 403);
+    assert_eq!(
+        status(&pool, "DELETE", &format!("{users}/{id}"), USER, Value::Null).await,
+        403
+    );
+    root(&pool, "POST", &users, add).await;
+    assert_eq!(
+        root(&pool, "GET", &users, Value::Null).await.as_array().unwrap().len(),
+        2
+    );
+    let found = root(&pool, "GET", "/api/org/users/lookup?query=user@&limit=1", Value::Null).await;
+    assert_eq!(found[0]["userId"], id);
+    let quotas = root(&pool, "GET", &format!("/api/orgs/{org}/quotas"), Value::Null).await;
+    let members = quotas
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|q| q["target"] == "org_user")
+        .unwrap();
+    assert_eq!((&members["limit"], &members["used"]), (&json!(-1), &json!(2)));
+    let mine = root(&pool, "GET", &format!("/api/admin/users/{id}/quotas"), Value::Null).await;
+    assert_eq!(mine[0]["used"], 2);
+}
