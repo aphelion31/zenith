@@ -11,5 +11,7 @@
       </tbody>
     </table>
   </div>
+  {% if cut %}<p class="muted">Only the newest 500 lines are shown.</p>{% endif %}
+  {% if left_out > 0 %}<p class="muted">Label columns left out: {{ left_out }}.</p>{% endif %}
   {% endif %}
 </figure>

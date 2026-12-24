@@ -5,6 +5,7 @@
   {% elif let Some(groups) = groups %}
   {% if groups.is_empty() %}<p class="nodata">No alerts match this panel</p>{% else %}
   <ul class="listing">{% for (name, n) in groups %}<li><span>{{ name }}</span> <strong>{{ n }}</strong> <span class="muted">alerts</span></li>{% endfor %}</ul>
+  {% if more_groups %}<p class="muted">More groups exist than this panel shows.</p>{% endif %}
   {% endif %}
   {% elif rules.is_empty() %}<p class="nodata">No alerts match this panel</p>
   {% else %}
@@ -13,8 +14,9 @@
       {% for r in rules %}
       <li>
         <p><strong class="{{ r.level }}">{{ r.state }}</strong> <a class="link" href="{{ r.url }}">{{ r.name }}</a> <span class="muted">in {{ r.folder }}</span></p>
-        {% if !r.alerts.is_empty() %}<details><summary>Alerts: {{ r.alerts.len() }}</summary>
+        {% if !r.alerts.is_empty() %}<details><summary>Alerts: {{ r.count }}</summary>
           <ul class="listing">{% for a in r.alerts %}<li>{{ a.state }} <span class="muted">{{ a.labels }}</span></li>{% endfor %}</ul>
+          {% if r.count > r.alerts.len() %}<p class="muted">Showing the first {{ r.alerts.len() }}. More exist.</p>{% endif %}
         </details>{% endif %}
       </li>
       {% endfor %}
