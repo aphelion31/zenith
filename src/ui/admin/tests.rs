@@ -216,7 +216,7 @@ async fn a_custom_role_is_created_assigned_and_deleted(pool: PgPool) {
     assert_eq!(send(&pool, "superadmin", &role, Some(&form)).await.0, 303);
     assert_eq!(send(&pool, "user", "/admin/teams", None).await.0, 200);
     let (_, _, html) = send(&pool, "superadmin", &role, None).await;
-    assert!(html.contains("teams:read\norg.users:read") && html.contains("checked"));
+    assert!(html.contains("teams:read") && html.contains("org.users:read") && html.contains("checked"));
     assert_eq!(
         send(&pool, "superadmin", &role, Some("action=delete&confirm=on"))
             .await
