@@ -364,3 +364,6 @@ select.select[multiple] { height: auto; padding-block: 0.25rem; background-image
 .listing .listing { padding-left: 1rem; font-size: 0.875rem; }
 .scroll h4 { font-size: 0.875rem; margin: 0.5rem 0 0; }
 .count strong { font-size: 2rem; font-variant-numeric: tabular-nums; }
+/* Outranks the plain reset of fieldsets in a .stack, and gives summaries their marker back. */
+.stack fieldset.query { margin: 0.5rem 0; padding: 0.75rem 1rem; border: 1px solid var(--border); }
+.stack summary { display: list-item; cursor: pointer; }
