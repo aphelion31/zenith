@@ -1,6 +1,6 @@
 //! Alertmanager data sources that also take the alerts of this server.
 //! Dependencies: data sources and their sealed credentials.
-//! Side effects: posts alerts, switches `jsonData.handleGrafanaManagedAlerts`.
+//! Side effects: posts alerts, rewrites Mimir configurations, switches `jsonData.handleGrafanaManagedAlerts`.
 
 use reqwest::header::CONTENT_TYPE;
 use serde_json::Value;
@@ -42,6 +42,37 @@ pub async fn set_receives(pool: &PgPool, org_id: i64, uid: &str, receives: bool)
     .execute(pool)
     .await?;
     Ok(done.rows_affected() > 0)
+}
+
+/// Reads the stored configuration of a Mimir or Cortex Alertmanager, or replaces it with `new`.
+/// Reading gives nothing when the tenant has none yet.
+pub async fn configuration(
+    pool: &PgPool,
+    org_id: i64,
+    uid: &str,
+    new: Option<String>,
+) -> Result<Option<String>, String> {
+    let source = find_uid(pool, org_id, uid)
+        .await
+        .map_err(|_| "The Alertmanager data source does not exist".to_owned())?;
+    if source.kind != "alertmanager" || !matches!(source.json_data["implementation"].as_str(), Some("mimir" | "cortex"))
+    {
+        return Err("Only a Mimir or Cortex Alertmanager lets its configuration be changed".into());
+    }
+    let secrets = Key::from_env()
+        .open(&source.owner(), &source.secrets)
+        .map_err(|error| error.to_string())?;
+    let (client, base) = http::client(&source).await?;
+    let url = format!("{base}/api/v1/alerts");
+    let request = match new {
+        Some(new) => client.post(url).header(CONTENT_TYPE, "application/yaml").body(new),
+        None => client.get(url),
+    };
+    match http::fetch(&source, &secrets, request).await {
+        Ok(body) => Ok(Some(String::from_utf8_lossy(&body).into_owned())),
+        Err(error) if error.starts_with("Data source answered 404") => Ok(None),
+        Err(error) => Err(error),
+    }
 }
 
 /// Posts alerts in the shape of the v2 API.
