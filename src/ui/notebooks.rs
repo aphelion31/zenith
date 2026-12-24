@@ -206,9 +206,9 @@ struct Written {
     title: String,
     #[serde(default)]
     cells: Vec<Cell>,
-    /// Empty for the top level.
+    /// Empty for the top level. Left out on a replace, the notebook stays where it is.
     #[serde(default, rename = "folderUid")]
-    folder_uid: String,
+    folder_uid: Option<String>,
     /// The version that was read, needed to replace.
     #[serde(default)]
     version: i32,
@@ -236,7 +236,7 @@ async fn api_create(
     me.require_editor()?;
     check(&new.cells)?;
     named(&pool, &mut new.cells).await?;
-    let folder = folder_id(&pool, &me, &new.folder_uid).await?;
+    let folder = folder_id(&pool, &me, new.folder_uid.as_deref().unwrap_or_default()).await?;
     let uid: String = sqlx::query_scalar(
         "INSERT INTO notebook (org_id, title, cells, folder_id) VALUES ($1, $2, $3, $4) RETURNING uid",
     )
@@ -260,8 +260,9 @@ async fn api_replace(
     Body(mut new): Body<Written>,
 ) -> Result<Body<Value>, Error> {
     me.require_editor()?;
-    load(&pool, &me, &uid, permissions::EDIT).await?;
-    let folder = folder_id(&pool, &me, &new.folder_uid).await?;
+    let book = load(&pool, &me, &uid, permissions::EDIT).await?;
+    let wanted = new.folder_uid.or(book.folder).unwrap_or_default();
+    let folder = folder_id(&pool, &me, &wanted).await?;
     save(&pool, &me, &uid, &new.title, folder, &mut new.cells, new.version).await?;
     api_read(me, State(pool), Path(uid)).await
 }
@@ -406,7 +407,7 @@ async fn shown(
     };
     let range = when(&last_hour, &json!({}), now, fixed).range;
     let said: Vec<(i64, String, String, String, bool, String)> = match sqlx::query_as(
-        "SELECT c.id, a.login, to_char(c.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI \"UTC\"'), c.text,
+        "SELECT c.id, a.name, to_char(c.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI \"UTC\"'), c.text,
              c.account_id = $3 OR $4, c.cell
          FROM notebook_comment c JOIN notebook n ON n.id = c.notebook_id JOIN account a ON a.id = c.account_id
          WHERE n.org_id = $1 AND n.uid = $2 ORDER BY c.id LIMIT 1000",
