@@ -599,3 +599,7 @@ pre.scroll { margin: 0; font-size: 0.8125rem; white-space: pre-wrap; overflow-wr
 .canvas-edit .body { fill: var(--background); stroke: var(--foreground); cursor: move; }
 .canvas-edit .grip { fill: var(--foreground); cursor: nwse-resize; }
 .canvas-edit text { fill: var(--foreground); font-size: 12px; pointer-events: none; }
+/* Grouped and stacked bars differ by their outline too, not only by colour. */
+.canvas .bar.s1 { stroke: var(--foreground); stroke-dasharray: 6 3; }
+.canvas .bar.s2 { stroke: var(--foreground); stroke-dasharray: 2 2; }
+.canvas .bar.s3 { stroke: var(--foreground); stroke-width: 2; }

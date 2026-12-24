@@ -1228,6 +1228,61 @@ fn signature(text: &str, strategy: &str) -> String {
     }
 }
 
+/// An OpenTelemetry record on one line: thread, exception, body, then the attributes that are
+/// neither the resource nor the fields of the record. `None` for a line of another kind.
+fn otel_line(body: &str, pairs: &[(String, String)]) -> Option<String> {
+    pairs.iter().find(|p| p.0 == "severity_number")?;
+    const LEAD: [&str; 3] = ["thread_name", "exception_type", "exception_message"];
+    let resource = [
+        "aws",
+        "cloud",
+        "cloudfoundry",
+        "container",
+        "deployment",
+        "faas",
+        "gcp",
+        "host",
+        "k8s",
+        "os",
+        "process",
+        "service",
+        "telemetry",
+        "cluster",
+        "namespace",
+        "pod",
+    ];
+    let record = [
+        "flags",
+        "observed_timestamp",
+        "severity_number",
+        "severity_text",
+        "span_id",
+        "trace_id",
+        "detected_level",
+    ];
+    let led = LEAD
+        .iter()
+        .filter_map(|name| pairs.iter().find(|p| p.0 == *name).map(|p| p.1.clone()));
+    let attributes = pairs
+        .iter()
+        .filter(|(k, v)| {
+            let name = k.replace('.', "_");
+            let of_resource = resource.iter().any(|r| {
+                name.strip_prefix(r).is_some_and(|rest| {
+                    rest.starts_with('_') || rest.is_empty() && matches!(*r, "cluster" | "namespace" | "pod")
+                })
+            });
+            !v.is_empty() && !of_resource && !record.contains(&name.as_str()) && !LEAD.contains(&k.as_str())
+        })
+        .map(|(k, v)| format!("{k}={v}"));
+    Some(
+        led.chain([body.to_owned()])
+            .chain(attributes)
+            .collect::<Vec<_>>()
+            .join(" "),
+    )
+}
+
 fn logs(panel: &Panel) -> Logs {
     let options = &panel.json["options"];
     let name = format!("find-{}", panel.id);
@@ -1298,6 +1353,13 @@ fn logs(panel: &Panel) -> Logs {
             // Without OpenTelemetry names there is one list and no heading.
             if line.filters.iter().filter(|f| !f.0.is_empty()).count() < 2 {
                 line.filters.iter_mut().for_each(|f| f.0 = "");
+            }
+        }
+    }
+    if options["otelFormatting"] == true {
+        for line in &mut found {
+            if let Some(text) = otel_line(&line.text, &line.pairs) {
+                line.text = text;
             }
         }
     }
@@ -1682,6 +1744,21 @@ mod tests {
     fn log_steps_mirror_negative_values_around_zero() {
         let edges = powers(&[series("a", &[-4.0, 0.0, 2.0])], 2.0);
         assert_eq!(edges, [(-8.0, -4.0), (-4.0, -2.0), (-2.0, 2.0), (2.0, 4.0), (4.0, 8.0)]);
+    }
+
+    #[test]
+    fn open_telemetry_lines_follow_their_template() {
+        let pairs: Vec<(String, String)> = [
+            ("severity_number", "17"),
+            ("thread_name", "main"),
+            ("service_name", "shop"),
+            ("k8s.pod.name", "p-1"),
+            ("user", "ada"),
+        ]
+        .map(|(k, v)| (k.to_owned(), v.to_owned()))
+        .into();
+        assert_eq!(otel_line("boom", &pairs).as_deref(), Some("main boom user=ada"));
+        assert_eq!(otel_line("boom", &[]), None);
     }
 
     #[test]

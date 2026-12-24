@@ -385,11 +385,23 @@ enum Scheme {
     #[default]
     Thresholds,
     Fixed(&'static str),
-    Palette {
-        by_name: bool,
-    },
+    Palette(Assign),
     /// Classes from the lowest value to the highest.
-    Ramp(&'static [&'static str]),
+    Ramp(Vec<&'static str>),
+}
+
+/// What decides which colour of a palette a field takes.
+#[derive(Clone, Copy, PartialEq)]
+enum Assign {
+    Index,
+    Name,
+    /// The same value has the same colour wherever it is shown.
+    Value,
+}
+
+fn hashed(text: &str) -> &'static str {
+    let sum: usize = text.bytes().map(usize::from).sum();
+    TONES[sum % TONES.len()]
 }
 
 const TONES: [&str; 4] = ["tone-0", "tone-1", "tone-2", "tone-3"];
@@ -438,19 +450,28 @@ pub const SCHEMES: &[(&str, &str)] = &[
 
 fn scheme(color: &Value) -> (Scheme, Option<String>) {
     let mode = color["mode"].as_str().unwrap_or_default();
-    let ramp: &'static [&'static str] = match mode {
+    let fixed = || tone(color["fixedColor"].as_str().unwrap_or_default());
+    let palette = |usual: Assign| {
+        let assign = match color["assignment"].as_str() {
+            Some("seriesIndex") => Assign::Index,
+            Some("seriesName") => Assign::Name,
+            Some("value") => Assign::Value,
+            _ => usual,
+        };
+        (Scheme::Palette(assign), None)
+    };
+    let ramp: &[&'static str] = match mode {
         "" | "thresholds" => return (Scheme::Thresholds, None),
-        "fixed" => {
-            return (
-                Scheme::Fixed(tone(color["fixedColor"].as_str().unwrap_or_default())),
-                None,
-            );
-        }
-        "palette-classic" | "palette-colorblind" => return (Scheme::Palette { by_name: false }, None),
+        "fixed" | "shades" => return (Scheme::Fixed(fixed()), None),
+        "palette-classic"
+        | "palette-colorblind"
+        | "palette-categorical-next"
+        | "palette-categorical-next-2"
+        | "palette-categorical-next-3" => return palette(Assign::Index),
+        "palette-classic-by-name" => return palette(Assign::Name),
         // Perceptual ramps, safe for colour blindness: each step also differs in lightness.
         "continuous-viridis" | "continuous-cividis" => &["tone-0", "tone-1", "tone-2", "tone-3"],
         "continuous-magma" | "continuous-inferno" | "continuous-plasma" => &["tone-3", "tone-0", "tone-2"],
-        "palette-classic-by-name" => return (Scheme::Palette { by_name: true }, None),
         "continuous-GrYlRd" => &["level-ok", "level-warn", "level-bad"],
         "continuous-RdYlGr" => &["level-bad", "level-warn", "level-ok"],
         "continuous-BlYlRd" => &["tone-1", "level-warn", "level-bad"],
@@ -461,18 +482,24 @@ fn scheme(color: &Value) -> (Scheme, Option<String>) {
         "continuous-greens" => &["level-ok"],
         "continuous-reds" => &["level-bad"],
         "continuous-purples" => &["tone-0"],
-        "shades" => {
-            return (
-                Scheme::Fixed(tone(color["fixedColor"].as_str().unwrap_or_default())),
-                None,
-            );
+        // From the colour of the lowest value to that of the highest.
+        "gradient" => {
+            let to = tone(color["gradientColorTo"].as_str().unwrap_or_default());
+            return (Scheme::Ramp(reversed(vec![to, fixed()], color)), None);
         }
         other => {
             let note = format!("Zenith has no colour scheme {other}, it draws one colour instead.");
             return (Scheme::Fixed(TONES[0]), Some(note));
         }
     };
-    (Scheme::Ramp(ramp), None)
+    (Scheme::Ramp(reversed(ramp.to_vec(), color)), None)
+}
+
+fn reversed(mut ramp: Vec<&'static str>, color: &Value) -> Vec<&'static str> {
+    if color["reverse"] == true {
+        ramp.reverse();
+    }
+    ramp
 }
 
 /// What a panel knows from its results, kept through field overrides.
@@ -705,11 +732,9 @@ impl Options {
         Some(match &self.scheme {
             Scheme::Thresholds => return None,
             Scheme::Fixed(class) => *class,
-            Scheme::Palette { by_name: false } => TONES[index % TONES.len()],
-            Scheme::Palette { by_name: true } => {
-                let sum: usize = name.bytes().map(usize::from).sum();
-                TONES[sum % TONES.len()]
-            }
+            Scheme::Palette(Assign::Name) => hashed(name),
+            Scheme::Palette(Assign::Value) if value.is_some() => hashed(&value.unwrap_or_default().to_string()),
+            Scheme::Palette(_) => TONES[index % TONES.len()],
             Scheme::Ramp(classes) => {
                 let (min, max) = self.range();
                 let part = (value? - min) / (max - min).max(f64::MIN_POSITIVE);
@@ -946,6 +971,26 @@ mod tests {
         Options::read(
             &json!({ "fieldConfig": { "defaults": defaults }, "options": { "reduceOptions": { "calcs": [calc] } } }),
         )
+    }
+
+    #[test]
+    fn schemes_reverse_and_assign_by_value() {
+        let with = |color: Value| {
+            Options::read(&json!({ "fieldConfig": { "defaults": { "min": 0, "max": 90, "color": color } } }))
+        };
+        let turned = with(json!({ "mode": "continuous-GrYlRd", "reverse": true }));
+        assert_eq!(turned.paint("a", Some(1.0), 0), Some("level-bad"));
+        let by_value = with(json!({ "mode": "palette-classic", "assignment": "value" }));
+        assert_eq!(by_value.paint("a", Some(7.0), 0), by_value.paint("b", Some(7.0), 3));
+        // `gradientColorTo` colours the smallest value.
+        let two = with(json!({ "mode": "gradient", "fixedColor": "green", "gradientColorTo": "red" }));
+        assert_eq!(two.paint("a", Some(89.0), 0), Some("level-ok"));
+        assert_eq!(two.paint("a", Some(1.0), 0), Some("level-bad"));
+        assert!(
+            with(json!({ "mode": "palette-categorical-next-2" }))
+                .color_note
+                .is_none()
+        );
     }
 
     #[test]
