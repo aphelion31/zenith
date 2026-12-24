@@ -85,6 +85,7 @@ pub(super) fn of(id: &str) -> Option<Spec> {
             Choice(&[("", "Leave as they are"), ("exemplar", "Exemplars")]),
         )]),
         "filterFields" | "filterFrames" => plain(INCLUDE_EXCLUDE),
+        "smoothing" => plain(&[("resolution", "Points to keep, 1 to 1000, 100 when empty", Number)]),
         "configFromData" => Spec {
             fields: &[
                 ("configRefId", "Query with the options, config when empty", Line),
