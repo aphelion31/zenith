@@ -115,21 +115,32 @@ pub fn words_of(html: &str) -> Vec<String> {
         .collect()
 }
 
-/// The entities the templates write. `&` goes last, so that nothing is decoded twice.
+/// The entities the templates write, each decoded once.
 fn unescape(text: &str) -> String {
-    [
-        ("&#60;", "<"),
-        ("&lt;", "<"),
-        ("&#62;", ">"),
-        ("&gt;", ">"),
-        ("&#34;", "\""),
-        ("&quot;", "\""),
-        ("&#39;", "'"),
-        ("&#38;", "&"),
-        ("&amp;", "&"),
-    ]
-    .iter()
-    .fold(text.to_owned(), |text, (from, to)| text.replace(from, to))
+    const ENTITIES: [(&str, char); 9] = [
+        ("&#60;", '<'),
+        ("&lt;", '<'),
+        ("&#62;", '>'),
+        ("&gt;", '>'),
+        ("&#34;", '"'),
+        ("&quot;", '"'),
+        ("&#39;", '\''),
+        ("&#38;", '&'),
+        ("&amp;", '&'),
+    ];
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find('&') {
+        out.push_str(&rest[..at]);
+        rest = &rest[at..];
+        let (entity, plain) = ENTITIES
+            .into_iter()
+            .find(|(entity, _)| rest.starts_with(entity))
+            .unwrap_or(("&", '&'));
+        out.push(plain);
+        rest = &rest[entity.len()..];
+    }
+    out + rest
 }
 
 /// Text that is safe inside an SVG element.
