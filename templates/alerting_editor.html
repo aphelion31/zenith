@@ -60,6 +60,10 @@
     {% endif %}
     <label for="window{{ loop.index0 }}">Look back, or resample step, such as 10m</label>
     <input class="input" id="window{{ loop.index0 }}" name="window{{ loop.index0 }}" value="{{ c.step.window }}">
+    {% if let Some(until) = &c.step.until %}
+    <label for="until{{ loop.index0 }}">The window ends this long before now, empty for now</label>
+    <input class="input" id="until{{ loop.index0 }}" name="until{{ loop.index0 }}" value="{{ until }}">
+    {% endif %}
     <details{% if c.step.source == "__expr__" %} open{% endif %}>
       <summary>Expression settings</summary>
       <div class="stack">
@@ -148,6 +152,15 @@
   <select class="select" id="receiver" name="receiver">
     {% for (value, label) in receivers %}<option value="{{ value }}"{% if *value == draft.receiver %} selected{% endif %}>{{ label }}</option>{% endfor %}
   </select>
+  <details>
+    <summary>How this contact point is told. Used only with a contact point of the rule's own</summary>
+    <div class="stack">
+      {% for (name, label, value) in timing %}
+      <label for="{{ name }}">{{ label }}</label>
+      <input class="input" id="{{ name }}" name="{{ name }}" value="{{ value }}">
+      {% endfor %}
+    </div>
+  </details>
   <label for="tree">Policy tree, used when the notification policies are followed</label>
   <select class="select" id="tree" name="tree">
     {% for (value, label) in trees %}<option value="{{ value }}"{% if *value == draft.tree %} selected{% endif %}>{{ label }}</option>{% endfor %}
@@ -155,7 +168,7 @@
   <label for="labels">Labels, one name=value per line</label>
   <textarea class="textarea mono" id="labels" name="labels" rows="3" spellcheck="false">{{ draft.labels }}</textarea>
   <label for="summary">Summary</label>
-  <input class="input" id="summary" name="summary" value="{{ draft.summary }}">
+  <textarea class="textarea" id="summary" name="summary" rows="1">{{ draft.summary }}</textarea>
   <label for="description">Description</label>
   <textarea class="textarea" id="description" name="description" rows="3">{{ draft.description }}</textarea>
   <label for="runbook_url">Runbook address</label>
@@ -163,6 +176,11 @@
   <label for="annotations">Other annotations, one name=value per line</label>
   <textarea class="textarea mono" id="annotations" name="annotations" rows="2" spellcheck="false">{{ draft.annotations }}</textarea>
 
+  <label for="dashboard_uid">Dashboard uid of the panel this rule belongs to</label>
+  <input class="input mono" id="dashboard_uid" name="dashboard_uid" value="{{ draft.dashboard.as_deref().unwrap_or_default() }}">
+  <label for="panel_id">Panel id</label>
+  <input class="input" id="panel_id" name="panel_id" value="{{ draft.panel.as_deref().unwrap_or_default() }}" inputmode="numeric">
+  {% if new %}<label class="check"><input type="checkbox" name="paused"{% if draft.paused %} checked{% endif %}> Start paused</label>{% endif %}
   <div class="actions"><button class="btn" type="submit" name="action" value="save">Save rule</button><button class="btn" data-variant="ghost" type="submit" name="action" value="yaml">Download as YAML</button><button class="btn" data-variant="ghost" type="submit" name="action" value="hcl">Download for Terraform</button></div>
 </form>
 {% endblock %}
