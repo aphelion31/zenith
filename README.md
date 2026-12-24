@@ -38,6 +38,12 @@ lists every capability in scope and whether it is done.
 | `ZENITH_DASHBOARDS_MIN_REFRESH_INTERVAL`, `_PANEL_SERIES_LIMIT` | Fastest refresh a dashboard page offers (5s) and series per panel (20) |
 | `ZENITH_DASHBOARD_CLEANUP_INTERVAL`, `_BATCH_SIZE` | How often (1h) and how many at once (100) deleted dashboards are removed |
 | `ZENITH_EXPLORE_ENABLED`, `ZENITH_PROFILE_ENABLED`, `ZENITH_EXPLORE_DEFAULTTIMEOFFSET` | `false` takes the page away, and how far back explore looks (1h) |
+| `ZENITH_LOG_CONSOLE_LEVEL`, `ZENITH_LOG_FILTERS`, `ZENITH_PATHS_LOGS` | Level on the terminal, `target:level` pairs, and a directory that also gets `zenith.log` |
+| `ZENITH_LOG_USER_FACING_DEFAULT_ERROR` | What people are told when something unexpected broke |
+| `ZENITH_METRICS_BASIC_AUTH_USERNAME`, `_PASSWORD` | Sign-in of the metrics port, none unless both are set |
+| `ZENITH_METRICS_GRAPHITE_ADDRESS`, `_PREFIX`, `ZENITH_METRICS_INTERVAL_SECONDS` | Also send the metrics to Graphite (`zenith.`, every 10s) |
+| `ZENITH_METRICS_CLASSIC_HTTP_HISTOGRAM_ENABLED` | `false` leaves only the sum and count of request durations |
+| `ZENITH_PATHS_DATA` | Where local files are kept, `data` by default |
 | `ZENITH_BASE_PATH` | Path prefix of all links and assets, empty by default, `/tools/zenith` behind Orbit |
 | `ZENITH_LOG_LEVEL` | `error`, `warn`, `info` (default), `debug` or `trace` |
 | `ZENITH_DATABASE_MAX_OPEN_CONN` | Connection pool size, default 10 |

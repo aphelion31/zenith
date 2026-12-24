@@ -15,9 +15,11 @@ use axum::{
     response::{IntoResponse, Response},
     routing::get,
 };
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde_json::{Value, json};
+use sha2::{Digest as _, Sha256};
 use sqlx::PgPool;
-use tokio::sync::mpsc;
+use tokio::{io::AsyncWriteExt as _, sync::mpsc};
 
 use crate::{
     AppState,
@@ -57,11 +59,26 @@ pub async fn start(settings: &Settings, pool: &PgPool, metrics_bind: Option<Stri
     });
     let log = platform::value(settings, "server.router_logging") != Some("false");
     let _ = CONFIG.set(Config { log, spans });
-    let enabled = platform::value(settings, "metrics.enabled") != Some("false");
+    let get = |key| platform::value(settings, key);
+    if let Some(message) = get("log.user_facing_default_error") {
+        let _ = crate::error::UNEXPECTED.set(message.to_owned());
+    }
+    if let Some(address) = get("metrics.graphite.address") {
+        let prefix = get("metrics.graphite.prefix").unwrap_or("zenith.");
+        let seconds = get("metrics.interval_seconds")
+            .and_then(|n| n.parse().ok())
+            .unwrap_or(10);
+        tokio::spawn(graphite(address.to_owned(), prefix.to_owned(), seconds, pool.clone()));
+    }
+    if get("metrics.classic_http_histogram_enabled") == Some("false") {
+        let _ = NO_BUCKETS.set(());
+    }
+    let enabled = get("metrics.enabled") != Some("false");
     if let Some(bind) = metrics_bind.filter(|_| enabled) {
         let listener = tokio::net::TcpListener::bind(&bind).await?;
         tracing::info!(%bind, "metrics are listening");
-        let internal = internal(pool.clone());
+        let login = get("metrics.basic_auth_username").zip(get("metrics.basic_auth_password"));
+        let internal = locked(internal(pool.clone()), login);
         tokio::spawn(async move {
             if let Err(error) = axum::serve(listener, internal).await {
                 tracing::error!(%error, "metrics listener stopped");
@@ -79,6 +96,68 @@ fn internal(pool: PgPool) -> Router {
             get(|State(pool): State<PgPool>| async move { render(&pool) }),
         )
         .with_state(pool)
+}
+
+/// Asks for the user and password on every request, when both are set.
+fn locked(router: Router, login: Option<(&str, &str)>) -> Router {
+    let Some((user, password)) = login else {
+        return router;
+    };
+    // Digests are compared, so the time taken says nothing about the password.
+    let wanted = Sha256::digest(format!("Basic {}", STANDARD.encode(format!("{user}:{password}"))));
+    router.layer(axum::middleware::from_fn(
+        move |request: Request, next: Next| async move {
+            let given = request.headers().get(header::AUTHORIZATION);
+            if given.is_some_and(|given| Sha256::digest(given.as_bytes()) == wanted) {
+                next.run(request).await
+            } else {
+                (StatusCode::UNAUTHORIZED, [(header::WWW_AUTHENTICATE, "Basic")]).into_response()
+            }
+        },
+    ))
+}
+
+/// The same numbers as `/metrics`, as lines of Graphite's plain text protocol.
+fn plain(text: &str, prefix: &str, time: u64) -> String {
+    let mut out = String::new();
+    for line in text.lines().filter(|line| !line.starts_with('#')) {
+        let Some((series, value)) = line.rsplit_once(' ') else {
+            continue;
+        };
+        // Graphite splits a name at dots and a line at spaces, so labels become one safe part each.
+        let name: String = series
+            .chars()
+            .filter(|c| !matches!(c, '"' | '}'))
+            .map(|c| match c {
+                '{' | ',' => '.',
+                c if c.is_ascii_alphanumeric() || c == '_' => c,
+                _ => '_',
+            })
+            .collect();
+        let _ = writeln!(out, "{prefix}{name} {value} {time}");
+    }
+    out
+}
+
+async fn graphite(address: String, prefix: String, seconds: u64, pool: PgPool) {
+    let mut every = tokio::time::interval(Duration::from_secs(seconds));
+    loop {
+        every.tick().await;
+        let time = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |since| since.as_secs());
+        let lines = plain(&exposition(&pool), &prefix, time);
+        let sent = async {
+            let mut stream = tokio::net::TcpStream::connect(&address).await?;
+            stream.write_all(lines.as_bytes()).await?;
+            stream.shutdown().await
+        };
+        match tokio::time::timeout(Duration::from_secs(10), sent).await {
+            Ok(Ok(())) => {}
+            Ok(Err(error)) => tracing::warn!(%error, "metrics were not sent to Graphite"),
+            Err(_) => tracing::warn!("Graphite did not take the metrics in time"),
+        }
+    }
 }
 
 /// The public port is the one Orbit proxies, so here `/metrics` is for a superadmin.
@@ -101,6 +180,13 @@ async fn metrics(me: Session, State(pool): State<PgPool>) -> Result<Response, Er
 
 /// The Prometheus text format.
 fn render(pool: &PgPool) -> impl IntoResponse + use<> {
+    ([(header::CONTENT_TYPE, "text/plain; version=0.0.4")], exposition(pool))
+}
+
+/// Set once from `metrics.classic_http_histogram_enabled`, off leaves only sum and count.
+static NO_BUCKETS: OnceLock<()> = OnceLock::new();
+
+fn exposition(pool: &PgPool) -> String {
     let mut out = String::new();
     let _ = writeln!(out, "# TYPE zenith_build_info gauge");
     let _ = writeln!(out, "zenith_build_info{{version=\"{}\"}} 1", env!("CARGO_PKG_VERSION"));
@@ -112,14 +198,17 @@ fn render(pool: &PgPool) -> impl IntoResponse + use<> {
     for ((method, route, status), series) in requests.iter() {
         let labels = format!("method=\"{method}\",route=\"{route}\",status=\"{status}\"");
         let name = "zenith_http_request_duration_seconds";
-        for (bound, count) in BUCKETS.iter().zip(series.buckets) {
+        let buckets = if NO_BUCKETS.get().is_some() { 0 } else { BUCKETS.len() };
+        for (bound, count) in BUCKETS.iter().zip(series.buckets).take(buckets) {
             let _ = writeln!(out, "{name}_bucket{{{labels},le=\"{bound}\"}} {count}");
         }
-        let _ = writeln!(out, "{name}_bucket{{{labels},le=\"+Inf\"}} {}", series.count);
+        if buckets > 0 {
+            let _ = writeln!(out, "{name}_bucket{{{labels},le=\"+Inf\"}} {}", series.count);
+        }
         let _ = writeln!(out, "{name}_sum{{{labels}}} {}", series.seconds);
         let _ = writeln!(out, "{name}_count{{{labels}}} {}", series.count);
     }
-    ([(header::CONTENT_TYPE, "text/plain; version=0.0.4")], out)
+    out
 }
 
 /// Counts, logs and traces one request. Query strings and headers are never recorded.
@@ -274,6 +363,38 @@ mod tests {
         let status = response.status().as_u16();
         let body = axum::body::to_bytes(response.into_body(), 1 << 22).await.unwrap();
         (status, String::from_utf8_lossy(&body).into_owned())
+    }
+
+    #[tokio::test]
+    async fn the_metrics_port_can_ask_for_a_password() {
+        let router = locked(Router::new().route("/", get(|| async { "ok" })), Some(("m", "secret")));
+        let status = |login: Option<&'static str>| {
+            let mut request = axum::http::Request::get("/");
+            if let Some(login) = login {
+                request = request.header(header::AUTHORIZATION, login);
+            }
+            let router = router.clone();
+            async move {
+                router
+                    .oneshot(request.body(Body::empty()).unwrap())
+                    .await
+                    .unwrap()
+                    .status()
+                    .as_u16()
+            }
+        };
+        assert_eq!(status(None).await, 401);
+        assert_eq!(status(Some("Basic bTp3cm9uZw==")).await, 401);
+        assert_eq!(status(Some("Basic bTpzZWNyZXQ=")).await, 200);
+    }
+
+    #[test]
+    fn graphite_gets_one_safe_name_per_series() {
+        let text = "# TYPE a gauge\nzenith_database_connections{state=\"open\"} 2\nx{route=\"/a/{id}\"} 1\n";
+        assert_eq!(
+            plain(text, "z.", 7),
+            "z.zenith_database_connections.state_open 2 7\nz.x.route__a__id 1 7\n"
+        );
     }
 
     #[sqlx::test]

@@ -101,6 +101,16 @@ fn limit(value: &str) -> bool {
 
 /// Every optional setting. `section.key` is read from `ZENITH_SECTION_KEY`.
 const SETTINGS: &[(&str, Check)] = &[
+    ("log.console.level", |v| v.parse::<tracing::Level>().is_ok()),
+    ("log.filters", |v| filters(v).is_some()),
+    ("log.user_facing_default_error", |_| true),
+    ("paths.logs", |v| std::path::Path::new(v).is_absolute()),
+    ("metrics.basic_auth_username", |_| true),
+    ("metrics.basic_auth_password", |_| true),
+    ("metrics.classic_http_histogram_enabled", flag),
+    ("metrics.interval_seconds", positive),
+    ("metrics.graphite.address", |v| v.contains(':')),
+    ("metrics.graphite.prefix", |v| !v.contains(char::is_whitespace)),
     ("dashboard_cleanup.interval", |v| {
         crate::alerting::duration(v).is_some_and(|seconds| seconds >= 10)
     }),
@@ -323,6 +333,17 @@ pub fn value<'a>(settings: &'a Settings, key: &str) -> Option<&'a str> {
 
 pub fn bind_address(env: impl Fn(&str) -> Option<String>) -> String {
     env("ZENITH_BIND").unwrap_or_else(|| "127.0.0.1:3000".into())
+}
+
+/// `name:level` pairs separated by spaces or commas, each the level of one part of the server.
+pub fn filters(text: &str) -> Option<Vec<(String, tracing::Level)>> {
+    text.split([' ', ','])
+        .filter(|pair| !pair.is_empty())
+        .map(|pair| {
+            let (name, level) = pair.rsplit_once(':')?;
+            Some((name.to_owned(), level.parse().ok()?))
+        })
+        .collect()
 }
 
 /// One stored setting, for code that has the database but not the settings read at start.

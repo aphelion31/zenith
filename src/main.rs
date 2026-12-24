@@ -27,7 +27,8 @@ use sqlx::{
     postgres::{PgConnectOptions, PgPoolOptions},
 };
 use sso::Secret;
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
+use tracing_subscriber::{filter::Targets, fmt, layer::SubscriberExt as _, util::SubscriberInitExt as _};
 
 #[derive(Clone, FromRef)]
 pub struct AppState {
@@ -72,19 +73,45 @@ fn required(name: &'static str) -> anyhow::Result<String> {
     std::env::var(name).with_context(|| format!("{name} is not set"))
 }
 
+/// Writes the log to the terminal, and also to `paths.logs/zenith.log` when that is set.
+fn logging(settings: &platform::Settings) -> anyhow::Result<()> {
+    let get = |key| platform::value(settings, key);
+    let level = get("log.console.level").or_else(|| get("log.level"));
+    let level = level
+        .and_then(|level| level.parse().ok())
+        .unwrap_or(tracing::Level::INFO);
+    let mut wanted = Targets::new().with_default(level);
+    if let Some(named) = get("log.filters").and_then(platform::filters) {
+        wanted = wanted.with_targets(named);
+    }
+    let file = match get("paths.logs") {
+        Some(dir) => {
+            std::fs::create_dir_all(dir).with_context(|| format!("creating {dir}"))?;
+            let path = std::path::Path::new(dir).join("zenith.log");
+            let file = std::fs::OpenOptions::new().create(true).append(true).open(path)?;
+            Some(Arc::new(file))
+        }
+        None => None,
+    };
+    let json = get("log.console.format") == Some("json");
+    let out = fmt::layer().with_ansi(file.is_none());
+    let copy = file.map(|file| fmt::layer().with_ansi(false).with_writer(file));
+    let registry = tracing_subscriber::registry().with(wanted);
+    if json {
+        registry.with(out.json()).with(copy.map(|copy| copy.json())).init();
+    } else {
+        registry.with(out).with(copy).init();
+    }
+    Ok(())
+}
+
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let env = |name: &str| std::env::var(name).ok();
     let settings = platform::read(env)?;
-    let level = platform::value(&settings, "log.level").and_then(|level| level.parse().ok());
-    let logs = tracing_subscriber::fmt().with_max_level(level.unwrap_or(tracing::Level::INFO));
-    if platform::value(&settings, "log.console.format") == Some("json") {
-        logs.json().init();
-    } else {
-        logs.init();
-    }
+    logging(&settings)?;
     data::configure(&settings);
     match args.as_slice() {
         [] | ["serve"] => {}
