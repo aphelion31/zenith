@@ -47,6 +47,15 @@ impl Event {
     }
 }
 
+/// A single observation drawn over a line chart.
+pub struct Exemplar {
+    /// Unix seconds.
+    pub at: i64,
+    pub value: f64,
+    pub text: String,
+    pub link: Option<String>,
+}
+
 pub struct Chart {
     /// Unique on the page, it prefixes element ids.
     pub id: String,
@@ -131,6 +140,8 @@ struct Plot {
     /// Scale of the marks.
     scale: String,
     marks: Vec<Mark>,
+    /// (left, top, text, trace link) of the observations.
+    exemplars: Vec<(String, String, String, Option<String>)>,
     bars: Vec<Bar>,
     /// (height, level class, label) of threshold lines.
     limits: Vec<(String, &'static str, String)>,
@@ -210,16 +221,27 @@ impl Chart {
 
     /// The chart with annotations on it.
     pub fn render_with(&self, events: &[Event]) -> askama::Result<String> {
-        self.draw(events, None, &[])
+        self.draw(events, &[], None, &[])
+    }
+
+    /// Annotations and exemplars on the chart.
+    pub fn render_marked(&self, events: &[Event], exemplars: &[Exemplar]) -> askama::Result<String> {
+        self.draw(events, exemplars, None, &[])
     }
 
     /// Bars over named categories instead of time: the time of a point is the index of its name.
     /// `colors` holds a class per category when the bars are coloured by a field.
     pub fn render_categories(&self, names: &[String], colors: &[&'static str]) -> askama::Result<String> {
-        self.draw(&[], Some(names), colors)
+        self.draw(&[], &[], Some(names), colors)
     }
 
-    fn draw(&self, events: &[Event], categories: Option<&[String]>, colors: &[&'static str]) -> askama::Result<String> {
+    fn draw(
+        &self,
+        events: &[Event],
+        exemplars: &[Exemplar],
+        categories: Option<&[String]>,
+        colors: &[&'static str],
+    ) -> askama::Result<String> {
         let name_of = |t: i64| {
             categories.map(|c| {
                 usize::try_from(t)
@@ -402,7 +424,7 @@ impl Chart {
             .collect();
         let bar = self.kind == Kind::Bar;
         let names: Vec<&str> = titles.iter().map(String::as_str).collect();
-        let mut plot = (drawn && !empty).then(|| plot(bar, &shown, &times, dated, options, &fields, &tones));
+        let mut plot = (drawn && !empty).then(|| plot(bar, &shown, &times, dated, options, &fields, &tones, exemplars));
         // One series drawn as bars puts every time in its own slot.
         let bar = plot.as_ref().map_or(bar, |p| p.bar);
         if let Some(plot) = plot.as_mut().filter(|_| !options.style.tooltip_off) {
@@ -857,6 +879,7 @@ fn plot(
     options: &Options,
     fields: &[std::borrow::Cow<'_, Options>],
     tones: &[&'static str],
+    exemplars: &[Exemplar],
 ) -> Plot {
     let style = &options.style;
     let own = |s: usize| fields.get(s).map_or(options, |f| &**f);
@@ -905,6 +928,19 @@ fn plot(
         scale: format!("{:.2}", style.point_size.map_or(1.0, |s| s / MARK_SIZE)),
         ..Plot::default()
     };
+    if let (false, Some(&first), Some(&last)) = (bar, times.first(), times.last())
+        && first < last
+        && matches!(options.style.draw, Draw::Line | Draw::Points)
+    {
+        plot.exemplars = exemplars
+            .iter()
+            .filter(|e| (first..=last).contains(&e.at) && inside(y(e.value)))
+            .map(|e| {
+                let x = (e.at - first) as f64 / (last - first) as f64 * 100.0;
+                (pct(x), pct(y(e.value)), e.text.clone(), e.link.clone())
+            })
+            .collect();
+    }
     if options.lines {
         plot.limits = limits
             .iter()
