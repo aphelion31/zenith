@@ -60,6 +60,8 @@ struct Limits {
     types: String,
     /// For one dashboard.
     connection_types: String,
+    /// Whether `resources` lets repositories manage dashboards.
+    dashboards: bool,
     timeout: Duration,
 }
 
@@ -86,11 +88,21 @@ async fn limits(pool: &PgPool) -> Result<Limits, sqlx::Error> {
             .collect(),
         insecure: get("allow_insecure") == Some("true"),
         targets: get("allowed_targets").unwrap_or("folder|folderless").to_owned(),
+        dashboards: get("resources").is_none_or(managed),
         connection_types: get("connection_types")
             .unwrap_or("github|githubOAuth|gitOAuth")
             .to_owned(),
         types: get("repository_types").unwrap_or("git|github|local").to_owned(),
         timeout: Duration::from_secs(span("sync_resource_timeout").map_or(60, |s| s as u64)),
+    })
+}
+
+/// Entries are `group/Kind`, with `:folder` or `:disabled` behind. Dashboards are the only kind
+/// Zenith reads from and writes to a repository, so the other entries have nothing to act on.
+fn managed(list: &str) -> bool {
+    list.split(',').any(|entry| {
+        let mut parts = entry.trim().split(':');
+        parts.next() == Some("dashboard.grafana.app/Dashboard") && !parts.any(|option| option == "disabled")
     })
 }
 
@@ -381,6 +393,10 @@ fn files(archive: &[u8], path: &str, limits: &Limits) -> Result<BTreeMap<String,
 
 /// The dashboard files of a repository, by their path in it.
 async fn contents(pool: &PgPool, sync: &Repository, limits: &Limits) -> Result<BTreeMap<String, Vec<u8>>, String> {
+    // Reading and writing both start here, so neither touches a dashboard when it is switched off.
+    if !limits.dashboards {
+        return Err("This server does not let repositories manage dashboards".into());
+    }
     if sync.kind == "local" {
         let mut found = hosts::read_folder(pool, &sync.url, limits.files, limits.file_size).await?;
         if !sync.path.is_empty() {
@@ -909,6 +925,15 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(status(&pool, "POST", "/api/git-connections", ROOT, new).await, 400);
+    }
+
+    #[test]
+    fn resources_decides_whether_dashboards_are_managed() {
+        assert!(managed(
+            "folder.grafana.app/Folder:folder, dashboard.grafana.app/Dashboard:folder"
+        ));
+        assert!(!managed("dashboard.grafana.app/Dashboard:folder:disabled"));
+        assert!(!managed("playlist.grafana.app/Playlist"));
     }
 
     #[sqlx::test]
