@@ -3,7 +3,7 @@
 # Dependencies: orbit_orbit-network, image zenith:latest, .env (ZENITH_SSO_SECRET, ZENITH_SECRET_KEY, ZENITH_DATABASE_URL, ZENITH_BASE_PATH, POSTGRES_PASSWORD).
 # Main functions: Services zenith and postgres. Separate from the Orbit stack, so an Orbit deploy never restarts them.
 # Traps: ZENITH_DATABASE_URL must name the host zenith-postgres. `postgres` on the shared Orbit network is Orbit's own server.
-# Side effects: Data lives in the zenith-postgres-data volume.
+# Side effects: Data lives in the zenith-postgres-data volume, local pictures in zenith-images.
 services:
     zenith:
         image: zenith:latest
@@ -20,6 +20,13 @@ services:
             ZENITH_DATABASE_URL: ${ZENITH_DATABASE_URL:?}
             ZENITH_SECRET_KEY: ${ZENITH_SECRET_KEY:?}
             ZENITH_BASE_PATH: ${ZENITH_BASE_PATH:-/tools/zenith}
+            # Pictures of alerts, off while unset. The other storage keys go here too.
+            ZENITH_SERVER_ROOT_URL: ${ZENITH_SERVER_ROOT_URL:-}
+            ZENITH_EXTERNAL_IMAGE_STORAGE_PROVIDER: ${ZENITH_EXTERNAL_IMAGE_STORAGE_PROVIDER:-}
+            ZENITH_UNIFIED_ALERTING_SCREENSHOTS_CAPTURE: ${ZENITH_UNIFIED_ALERTING_SCREENSHOTS_CAPTURE:-}
+            ZENITH_UNIFIED_ALERTING_SCREENSHOTS_UPLOAD_EXTERNAL_IMAGE_STORAGE: ${ZENITH_UNIFIED_ALERTING_SCREENSHOTS_UPLOAD_EXTERNAL_IMAGE_STORAGE:-}
+        volumes:
+            - zenith-images:/var/lib/zenith/images
         depends_on:
             postgres:
                 condition: service_healthy
@@ -65,3 +72,5 @@ networks:
 volumes:
     zenith-postgres-data:
         name: zenith-postgres-data
+    zenith-images:
+        name: zenith-images

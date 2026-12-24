@@ -30,6 +30,8 @@ pub enum Storage {
     Local {
         dir: PathBuf,
         root: String,
+        /// How long a picture stays, `None` for good.
+        keep: Option<std::time::Duration>,
     },
     Webdav {
         url: String,
@@ -139,13 +141,17 @@ impl Presign<'_> {
     }
 }
 
-/// A duration such as `30m`, `12h` or `7d`, at most a week.
-fn lifetime(text: &str) -> anyhow::Result<i64> {
-    let seconds = match text.strip_suffix('d') {
+/// A duration such as `30m`, `12h` or `7d`.
+fn seconds(text: &str) -> Option<i64> {
+    match text.strip_suffix('d') {
         Some(days) => days.parse::<i64>().ok().map(|d| d.saturating_mul(24 * 3600)),
         None => crate::alerting::duration(text),
-    };
-    seconds
+    }
+}
+
+/// The life of a signed link, at most a week.
+fn lifetime(text: &str) -> anyhow::Result<i64> {
+    seconds(text)
         .filter(|s| (1..=WEEK).contains(s))
         .context("a link lives at most 7d, written like 30m, 12h or 7d")
 }
@@ -182,6 +188,17 @@ impl Storage {
                     "ZENITH_SERVER_ROOT_URL",
                     &env("ZENITH_SERVER_ROOT_URL").context("local images need ZENITH_SERVER_ROOT_URL")?,
                 )?,
+                keep: match env("ZENITH_PATHS_TEMP_DATA_LIFETIME").filter(|v| !v.is_empty()) {
+                    None => Some(std::time::Duration::from_secs(24 * 3600)),
+                    Some(text) if text == "0" => None,
+                    Some(text) => Some(
+                        seconds(&text)
+                            .and_then(|s| u64::try_from(s).ok())
+                            .filter(|s| *s > 0)
+                            .map(std::time::Duration::from_secs)
+                            .context("ZENITH_PATHS_TEMP_DATA_LIFETIME is 0 or a duration such as 24h or 7d")?,
+                    ),
+                },
             },
             "webdav" => Self::Webdav {
                 url: web("external_image_storage.webdav.url", &need("webdav.url")?)?,
@@ -454,6 +471,51 @@ impl Storage {
     }
 }
 
+/// Removes local pictures that are older than their lifetime, once an hour.
+pub fn sweep(storage: Option<Arc<Storage>>) {
+    let Some(Storage::Local {
+        dir, keep: Some(keep), ..
+    }) = storage.as_deref()
+    else {
+        return;
+    };
+    let (dir, keep) = (dir.clone(), *keep);
+    tokio::spawn(async move {
+        let mut clock = tokio::time::interval(std::time::Duration::from_secs(3600).min(keep));
+        loop {
+            clock.tick().await;
+            if let Err(error) = remove_old(&dir, keep).await {
+                tracing::warn!(%error, "old pictures were not removed");
+            }
+        }
+    });
+}
+
+async fn remove_old(dir: &std::path::Path, keep: std::time::Duration) -> std::io::Result<()> {
+    let mut files = match tokio::fs::read_dir(dir).await {
+        // Nothing was stored yet.
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        found => found?,
+    };
+    while let Some(file) = files.next_entry().await? {
+        // Only what `upload` made, the directory may hold other files.
+        if !file.file_name().to_str().is_some_and(ours) {
+            continue;
+        }
+        let age = file.metadata().await?.modified()?.elapsed().unwrap_or_default();
+        if age >= keep {
+            tokio::fs::remove_file(file.path()).await?;
+        }
+    }
+    Ok(())
+}
+
+/// Whether `upload` could have made this file name.
+fn ours(name: &str) -> bool {
+    name.strip_suffix(".png")
+        .is_some_and(|n| n.len() == 32 && n.bytes().all(|b| b.is_ascii_hexdigit()))
+}
+
 /// Serves the images of the local provider. Who has the unguessable name may load one,
 /// as chat services fetch them without signing in.
 pub fn router<S: Clone + Send + Sync + 'static>(storage: Option<&Storage>) -> Router<S> {
@@ -467,10 +529,7 @@ pub fn router<S: Clone + Send + Sync + 'static>(storage: Option<&Storage>) -> Ro
 
 async fn attachment(State(dir): State<Arc<PathBuf>>, Path(name): Path<String>) -> Response {
     // Only names that `upload` makes are opened, so no path leaves the directory.
-    let ours = name
-        .strip_suffix(".png")
-        .is_some_and(|n| n.len() == 32 && n.bytes().all(|b| b.is_ascii_hexdigit()));
-    if !ours {
+    if !ours(&name) {
         return StatusCode::NOT_FOUND.into_response();
     }
     match tokio::fs::read(dir.join(&name)).await {
@@ -684,5 +743,35 @@ mod tests {
         // Never opened, or this would read without end.
         assert_eq!(status(format!("{LOCAL_PATH}/%2Fdev%2Fzero")).await, 404);
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn old_local_pictures_are_removed_and_nothing_else() {
+        let dir = std::env::temp_dir().join(format!("zenith-sweep-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let picture = dir.join(format!("{}.png", "a".repeat(32)));
+        let other = dir.join("keep.png");
+        for file in [&picture, &other] {
+            std::fs::write(file, b"x").unwrap();
+        }
+        remove_old(&dir, std::time::Duration::from_secs(3600)).await.unwrap();
+        assert!(picture.exists());
+        remove_old(&dir, std::time::Duration::ZERO).await.unwrap();
+        assert!(!picture.exists() && other.exists());
+        remove_old(&dir.join("none"), std::time::Duration::ZERO).await.unwrap();
+        std::fs::remove_dir_all(dir).unwrap();
+
+        let local = [("provider", "local"), ("ZENITH_SERVER_ROOT_URL", "https://z.test")];
+        let kept = |value: &str| {
+            let pairs = [&local[..], &[("ZENITH_PATHS_TEMP_DATA_LIFETIME", value)]].concat();
+            match storage(&pairs) {
+                Ok(Some(Storage::Local { keep, .. })) => Ok(keep.map(|k| k.as_secs())),
+                _ => Err(()),
+            }
+        };
+        assert_eq!(kept(""), Ok(Some(86400)));
+        assert_eq!(kept("2d"), Ok(Some(172800)));
+        assert_eq!(kept("0"), Ok(None));
+        assert_eq!(kept("soon"), Err(()));
     }
 }
