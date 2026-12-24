@@ -72,9 +72,13 @@ impl State {
         }
     }
 
-    #[allow(dead_code)] // called by the notifier, the next commit on this branch
-    pub fn is_firing(self) -> bool {
-        matches!(self, Self::Firing { .. } | Self::Recovering { .. })
+    /// When the alert began to fire, if it does.
+    pub fn fired(self) -> Option<i64> {
+        match self {
+            Self::Firing { since } => Some(since),
+            Self::Recovering { fired, .. } => Some(fired),
+            Self::Normal | Self::Pending { .. } => None,
+        }
     }
 
     pub fn name(self) -> &'static str {
@@ -123,7 +127,10 @@ mod tests {
         let firing = State::Firing { since: 10 };
         let recovering = firing.next(Outcome::Clear, &POLICY, 100);
         assert_eq!(recovering, State::Recovering { fired: 10, since: 100 });
-        assert!(recovering.is_firing());
+        assert_eq!(
+            (recovering.fired(), State::Pending { since: 1 }.fired()),
+            (Some(10), None)
+        );
         assert_eq!(recovering.next(Outcome::Clear, &POLICY, 219), recovering);
         assert_eq!(recovering.next(Outcome::Clear, &POLICY, 220), State::Normal);
         assert_eq!(recovering.next(Outcome::Breached, &POLICY, 150), firing);

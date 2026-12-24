@@ -12,7 +12,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use super::state::{Policy, Reading};
+use super::{
+    mute_timings, policies as notify,
+    routing::{Labels, Route},
+    state::{Policy, Reading},
+};
 use crate::{AppState, error::Error, session::Session};
 
 const MAX_TITLE_CHARS: usize = 190;
@@ -115,6 +119,11 @@ pub struct Rule {
     pub annotations: BTreeMap<String, String>,
     #[serde(default)]
     pub is_paused: bool,
+    /// A contact point of the rule's own, used instead of the policies.
+    #[serde(default, rename = "notification_settings", skip_serializing_if = "Option::is_none")]
+    pub notification_settings: Option<notify::Policy>,
+    #[serde(default, skip_serializing)]
+    pub record: Value,
 }
 
 impl Rule {
@@ -135,7 +144,7 @@ impl Rule {
         }
     }
 
-    pub fn check(&self) -> Result<(), Error> {
+    fn check(&self) -> Result<(), Error> {
         let title = self.title.trim();
         let problem = if title.is_empty() || title.chars().count() > MAX_TITLE_CHARS {
             "Rule title must be 1 to 190 characters"
@@ -145,10 +154,44 @@ impl Rule {
             "The condition must name one of the rule's queries"
         } else if seconds(&self.pending).is_none() || seconds(&self.keep_firing).is_none() {
             "Durations look like 30s, 5m or 1h30m"
+        } else if !self.record.is_null() {
+            "Recording rules are not supported yet"
+        } else if self
+            .notification_settings
+            .as_ref()
+            .is_some_and(|own| !own.routes.is_empty() || own.compile().is_err())
+        {
+            "notification_settings needs a receiver, valid durations and no routes or matchers"
         } else {
             return Ok(());
         };
         Err(Error::new(StatusCode::BAD_REQUEST, problem))
+    }
+
+    /// Everything that can be wrong with a rule before it is written.
+    pub async fn admit(&self, pool: &PgPool, org_id: i64) -> Result<(), Error> {
+        self.check()?;
+        let timings = self.notification_settings.as_ref().map(notify::Policy::timings);
+        if !mute_timings::exist(pool, org_id, &timings.unwrap_or_default()).await? {
+            return Err(Error::new(
+                StatusCode::BAD_REQUEST,
+                "notification_settings names a mute timing that does not exist",
+            ));
+        }
+        Ok(())
+    }
+
+    pub fn route(&self) -> Option<Route> {
+        self.notification_settings.as_ref()?.compile().ok()
+    }
+
+    /// The labels of one alert: those of its series, then the rule's own, then its name and folder.
+    pub fn labels(&self, folder: &str, series: &Labels) -> Labels {
+        let mut labels = series.clone();
+        labels.extend(self.labels.clone());
+        labels.insert("alertname".into(), self.title.trim().into());
+        labels.insert("grafana_folder".into(), folder.into());
+        labels
     }
 }
 
@@ -219,7 +262,7 @@ async fn create(
     Json(rule): Json<Rule>,
 ) -> Result<(StatusCode, Json<Rule>), Error> {
     me.require_editor()?;
-    rule.check()?;
+    rule.admit(&pool, me.org_id).await?;
     let row: Row = sqlx::query_as(
         "INSERT INTO alert_rule
              (org_id, uid, folder_uid, rule_group, title, is_paused, spec, interval_seconds, position)
@@ -248,7 +291,7 @@ async fn update(
     Json(rule): Json<Rule>,
 ) -> Result<Json<Rule>, Error> {
     me.require_editor()?;
-    rule.check()?;
+    rule.admit(&pool, me.org_id).await?;
     let row: Option<Row> = sqlx::query_as(
         "UPDATE alert_rule SET folder_uid = $3, rule_group = $4, title = $5, is_paused = $6, spec = $7,
              interval_seconds = COALESCE((SELECT min(g.interval_seconds) FROM alert_rule g

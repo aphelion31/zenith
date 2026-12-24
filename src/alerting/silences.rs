@@ -110,6 +110,20 @@ impl Silence {
     }
 }
 
+/// The matchers of every silence in force at `now`.
+pub async fn active(pool: &PgPool, org_id: i64, now: DateTime<Utc>) -> Result<Vec<Vec<Matcher>>, sqlx::Error> {
+    let rows: Vec<sqlx::types::Json<Vec<Condition>>> =
+        sqlx::query_scalar("SELECT matchers FROM silence WHERE org_id = $1 AND starts_at <= $2 AND ends_at > $2")
+            .bind(org_id)
+            .bind(now)
+            .fetch_all(pool)
+            .await?;
+    Ok(rows
+        .iter()
+        .filter_map(|conditions| conditions.iter().map(Condition::compile).collect())
+        .collect())
+}
+
 async fn list(me: Session, State(pool): State<PgPool>) -> Result<Json<Vec<Value>>, Error> {
     let rows: Vec<Silence> = sqlx::query_as("SELECT * FROM silence WHERE org_id = $1 ORDER BY ends_at DESC, id")
         .bind(me.org_id)
