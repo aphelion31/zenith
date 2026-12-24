@@ -20,6 +20,7 @@ mod image_page;
 mod layout;
 mod library;
 pub(crate) mod links;
+mod logs;
 mod markdown;
 mod notebooks;
 mod options;
@@ -213,6 +214,7 @@ fn routes(base: Base) -> Router<AppState> {
         .merge(saved_queries::router())
         .merge(scopes::router())
         .merge(compat::router())
+        .merge(logs::router())
         .merge(explore::router())
         .merge(git_sync::router())
         .merge(folders::router())
