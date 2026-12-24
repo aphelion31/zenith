@@ -62,3 +62,6 @@ fn chosen_uid(value: Option<&str>) -> Result<Option<&str>, Error> {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod access_tests;
