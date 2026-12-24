@@ -449,7 +449,7 @@ async fn spec_of(pool: &PgPool, org_id: i64, id: i64) -> Result<Spec, Error> {
 }
 
 async fn send_now(mail: Mail) -> Result<Json<Value>, Error> {
-    send::deliver(mail).await.map_err(|error| {
+    send::send_from_env(mail).await.map_err(|error| {
         tracing::warn!(%error, "report was not sent");
         Error::new(StatusCode::BAD_GATEWAY, "The mail server did not take the report")
     })?;
@@ -529,7 +529,7 @@ pub async fn run(pool: PgPool) {
     let mut every = tokio::time::interval(std::time::Duration::from_secs(30));
     loop {
         every.tick().await;
-        if send_due(&pool, send::deliver).await.is_err() {
+        if send_due(&pool, send::send_from_env).await.is_err() {
             tracing::warn!("reports could not be checked");
         }
     }
