@@ -131,6 +131,63 @@ mod tests {
     const ADMIN: Option<&str> = Some("superadmin");
 
     #[sqlx::test]
+    async fn state_and_notification_history_reach_their_servers(pool: PgPool) {
+        let got = Arc::new(Mutex::new(Vec::<(String, String)>::new()));
+        let log = got.clone();
+        let app = axum::Router::new().fallback(move |uri: axum::http::Uri, body: axum::body::Bytes| {
+            let body = String::from_utf8_lossy(&body).into_owned();
+            log.lock().unwrap().push((uri.path().to_owned(), body));
+            async {}
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let folder = json!({ "uid": "infra", "title": "Infra" });
+        assert_eq!(call(&pool, "POST", "/api/folders", ADMIN, Some(folder)).await.0, 200);
+        let test = json!({ "name": "Test", "uid": "test", "type": "testdata" });
+        call(&pool, "POST", "/api/datasources", ADMIN, Some(test)).await;
+        let prom = json!({ "name": "Prom", "uid": "prom", "type": "prometheus", "access": "proxy", "url": url });
+        call(&pool, "POST", "/api/datasources", ADMIN, Some(prom)).await;
+        for (key, value) in [
+            ("state_history.backend", "prometheus"),
+            ("state_history.prometheus_target_datasource_uid", "prom"),
+            ("notification_history.loki_remote_url", url.as_str()),
+        ] {
+            sqlx::query("INSERT INTO server_setting (key, value) VALUES ($1, $2)")
+                .bind(format!("unified_alerting.{key}"))
+                .bind(value)
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        let rule = json!({ "title": "Load", "folderUID": "infra", "ruleGroup": "g", "condition": "A",
+            "for": "0", "noDataState": "OK", "execErrState": "Error", "data": [{ "refId": "A",
+                "datasourceUid": "test", "relativeTimeRange": { "from": 60, "to": 0 },
+                "model": { "scenarioId": "csv_metric_values", "stringInput": "5" } }] });
+        let rules = "/api/v1/provisioning/alert-rules";
+        assert_eq!(call(&pool, "POST", rules, ADMIN, Some(rule)).await.0, 201);
+        let contact = json!({ "name": "hook", "type": "webhook", "settings": { "url": format!("{url}/hook") } });
+        let contacts = "/api/v1/provisioning/contact-points";
+        assert_eq!(call(&pool, "POST", contacts, ADMIN, Some(contact)).await.0, 202);
+        let tree = json!({ "receiver": "hook", "group_wait": "0s" });
+        let policies = "/api/v1/provisioning/policies";
+        assert_eq!(call(&pool, "PUT", policies, ADMIN, Some(tree)).await.0, 202);
+
+        let start: DateTime<Utc> = "2026-12-24T07:00:00Z".parse().unwrap();
+        evaluator::tick(&pool, start).await.unwrap();
+        notifier::tick(&pool, start, &|_: i64, _: String, _: Notification| async { Ok(()) })
+            .await
+            .unwrap();
+        let got = got.lock().unwrap();
+        assert!(got.iter().any(|(path, _)| path == "/api/v1/write"), "{got:?}");
+        let pushed = got.iter().find(|(path, _)| path == "/loki/api/v1/push").unwrap();
+        assert!(
+            pushed.1.contains("notify-history") && pushed.1.contains("hook"),
+            "{pushed:?}"
+        );
+    }
+
+    #[sqlx::test]
     async fn alerts_are_handed_to_the_chosen_alertmanager_and_resolved_there(pool: PgPool) {
         let got = Arc::new(Mutex::new(Vec::<(String, Value)>::new()));
         let log = got.clone();
@@ -195,5 +252,10 @@ mod tests {
         evaluator::tick(&pool, after(120)).await.unwrap();
         let sent = send(120).await;
         assert!(sent[0].1[0]["endsAt"].is_string(), "{sent:?}");
+        let again = send(180).await;
+        assert!(
+            again[0].1[0]["endsAt"].is_string(),
+            "the end is repeated for a while: {again:?}"
+        );
     }
 }
