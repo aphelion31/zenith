@@ -37,6 +37,10 @@ pub struct Variable {
     pub free: bool,
     pub multi: bool,
     pub hidden: bool,
+    /// Two values shown as a checkbox: the on one, then the off one.
+    pub switch: bool,
+    /// Picked label names, written as a list such as `by (a,b)` takes.
+    groups: bool,
     /// (text, value, picked)
     pub options: Vec<(String, String, bool)>,
     pub picked: Vec<String>,
@@ -91,6 +95,19 @@ fn custom(list: &str) -> Vec<(String, String)> {
         .collect()
 }
 
+/// The on and off values of a switch: its stored options, else the typed `on, off`, else
+/// `true` and `false`.
+fn switch_values(entry: &Value, query: &str) -> Vec<(String, String)> {
+    let typed = custom(query);
+    let value = |at: usize, default: &str| {
+        let stored = entry["options"][at]["value"].as_str().map(str::to_owned);
+        let found = stored.or_else(|| typed.get(at).map(|o| o.1.clone()));
+        let found = found.unwrap_or_else(|| default.to_owned());
+        (found.clone(), found)
+    };
+    vec![value(0, "true"), value(1, "false")]
+}
+
 /// The variable's `regex` setting keeps matching values, or the first captured group of them.
 fn filtered(values: Vec<(String, String)>, pattern: &str) -> Result<Vec<(String, String)>, String> {
     let pattern = pattern
@@ -132,6 +149,19 @@ async fn label_query(
 ) -> Result<Vec<String>, String> {
     let (uid, kind) = source;
     let inside = |name: &str| query.trim().strip_prefix(name)?.strip_prefix('(')?.strip_suffix(')');
+    let loki = kind == "loki";
+    // Loki counts in nanoseconds, Prometheus in seconds.
+    let (from, to) = if loki {
+        (range.from.saturating_mul(1_000_000), range.to.saturating_mul(1_000_000))
+    } else {
+        (range.from / 1000, range.to / 1000)
+    };
+    let prefix = if loki { "loki/api/v1" } else { "api/v1" };
+    if inside("label_names").is_some() {
+        let answer = lookup(pool, org_id, uid, &format!("{prefix}/labels?start={from}&end={to}")).await?;
+        let names = answer["data"].as_array().into_iter().flatten().map(text);
+        return Ok(names.filter(|name| name != "__name__").collect());
+    }
     let (label, selector, pattern) = if let Some(args) = inside("label_values") {
         match args.rsplit_once(',') {
             Some((selector, label)) => (label.trim(), selector.trim(), ""),
@@ -145,14 +175,6 @@ async fn label_query(
     if label.is_empty() || !label.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
         return Err("That label name is not valid".into());
     }
-    let loki = kind == "loki";
-    // Loki counts in nanoseconds, Prometheus in seconds.
-    let (from, to) = if loki {
-        (range.from.saturating_mul(1_000_000), range.to.saturating_mul(1_000_000))
-    } else {
-        (range.from / 1000, range.to / 1000)
-    };
-    let prefix = if loki { "loki/api/v1" } else { "api/v1" };
     let mut path = format!("{prefix}/label/{label}/values?start={from}&end={to}");
     if !selector.is_empty() {
         let key = if loki { "query" } else { "match%5B%5D" };
@@ -244,6 +266,8 @@ fn filters(entry: &Value, name: String, chosen: &[(String, String)], source: Opt
         name,
         free: true,
         multi: true,
+        switch: false,
+        groups: false,
         hidden: entry["hide"].as_u64() == Some(2),
         options: Vec::new(),
         picked,
@@ -265,6 +289,8 @@ fn scope(all: &[Scope], chosen: &[(String, String)]) -> Option<(Variable, Vec<St
         free: false,
         multi: true,
         hidden: false,
+        switch: false,
+        groups: false,
         options: options.collect(),
         picked,
         all_value: None,
@@ -313,8 +339,33 @@ pub async fn resolve(
         default_source: sources.iter().find(|s| s.3).map(|s| s.0.clone()).unwrap_or_default(),
         scoped: Vec::new(),
     };
-    let entries = board["templating"]["list"].as_array().into_iter().flatten();
-    for entry in entries.take(MAX_VARIABLES) {
+    // Shared variables marked for every dashboard of their folder, or of the org at the top level.
+    let global: Vec<Value> = sqlx::query_scalar(
+        "SELECT e.model FROM library_element e
+         WHERE e.org_id = $1 AND e.kind = 2 AND e.model ->> 'global' = 'true'
+             AND (e.folder_id IS NULL OR e.folder_id =
+                  (SELECT folder_id FROM dashboard WHERE org_id = $1 AND uid = $2))
+             AND access_level(NULL, e.folder_id, $3, $4) > 0
+         ORDER BY e.folder_id IS NOT NULL, e.name",
+    )
+    .bind(me.org_id)
+    .bind(board["uid"].as_str())
+    .bind(me.account_id)
+    .bind(&me.org_role)
+    .fetch_all(pool)
+    .await?;
+    let own: Vec<&Value> = board["templating"]["list"].as_array().into_iter().flatten().collect();
+    // Global ones come first, so the dashboard's own may use them. A same name of its own wins,
+    // and the nearer folder wins over the top level.
+    let taken = |name: &Value| own.iter().any(|entry| entry["name"] == *name);
+    let mut entries: Vec<&Value> = Vec::new();
+    for entry in global.iter().rev().filter(|entry| !taken(&entry["name"])) {
+        if !entries.iter().any(|known| known["name"] == entry["name"]) {
+            entries.insert(0, entry);
+        }
+    }
+    entries.extend(own.iter().copied());
+    for entry in entries.into_iter().take(MAX_VARIABLES) {
         let name = text(&entry["name"]);
         let kind = entry["type"].as_str().unwrap_or("query");
         if name.is_empty() {
@@ -335,11 +386,16 @@ pub async fn resolve(
                 .push(filters(entry, name, chosen, source.map(|s| (&s.0, &s.1))));
             continue;
         }
-        let query = entry["query"]
+        let mut query = entry["query"]
             .as_str()
             .or_else(|| entry["query"]["query"].as_str())
             .or_else(|| entry["query"]["rawSql"].as_str())
             .unwrap_or_default();
+        // Without a list of its own, a group by variable offers the labels of its data source.
+        let groups = kind == "groupby";
+        if groups && query.is_empty() {
+            query = "label_names()";
+        }
         let mut error = None;
         let mut options = match kind {
             "custom" => custom(query),
@@ -359,6 +415,8 @@ pub async fn resolve(
                 .map(|s| (s.2.clone(), s.0.clone()))
                 .collect(),
             "textbox" => Vec::new(),
+            "switch" => switch_values(entry, query),
+            "groupby" if query != "label_names()" => custom(query),
             _ => {
                 let named = vars.fill_text(&text(if entry["datasource"].is_object() {
                     &entry["datasource"]["uid"]
@@ -401,7 +459,8 @@ pub async fn resolve(
         }
 
         let free = kind == "textbox";
-        let multi = entry["multi"].as_bool().unwrap_or_default();
+        let switch = kind == "switch";
+        let multi = !switch && entry["multi"].as_bool().unwrap_or(groups);
         if entry["includeAll"].as_bool().unwrap_or_default() {
             options.insert(0, ("All".into(), ALL.into()));
         }
@@ -421,9 +480,13 @@ pub async fn resolve(
         let stored: Vec<String> = stored.into_iter().filter(allowed).collect();
         let mut picked = if !from_address.is_empty() { from_address } else { stored };
         if picked.is_empty() {
-            picked = match options.first() {
+            // A switch starts off.
+            let start = if switch { options.last() } else { options.first() };
+            picked = match start {
                 Some(first) => vec![first.1.clone()],
                 None if free => vec![query.to_owned()],
+                // Grouping by nothing is a fair start.
+                None if groups => Vec::new(),
                 // The query failed, the saved choice is better than nothing.
                 None => vec![text(&entry["current"]["value"])],
             };
@@ -437,6 +500,8 @@ pub async fn resolve(
             name,
             free,
             multi,
+            switch,
+            groups,
             hidden: kind == "constant" || entry["hide"].as_u64() == Some(2),
             options: options
                 .into_iter()
@@ -529,6 +594,7 @@ impl Variable {
                 .map(|v| format!("\"{}\"", v.replace('"', "\\\"")))
                 .collect::<Vec<_>>()
                 .join(","),
+            ("", _) if self.groups => values.join(","),
             ("json", _) => json!(values).to_string(),
             ("percentencode", _) => percent(&values.join(",")),
             (_, Style::Sql { mysql }) if several => quoted(mysql)
@@ -697,6 +763,8 @@ mod tests {
                 free: false,
                 multi,
                 hidden: false,
+                switch: false,
+                groups: false,
                 options,
                 picked: picked.iter().map(|v| (*v).to_owned()).collect(),
                 all_value: None,
