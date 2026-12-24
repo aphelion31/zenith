@@ -1103,6 +1103,16 @@ async fn draw_marked(
             let mut panel = panel.clone();
             if let Some(map) = panel.as_object_mut() {
                 map.remove("__logs");
+                map.remove("__tiles");
+            }
+            if kind == "geomap"
+                && let Some(root) = page.root.as_deref()
+                && platform::stored(&pool, "geomap.tile_url")
+                    .await
+                    .is_some_and(|url| !url.is_empty())
+            {
+                let credit = platform::stored(&pool, "geomap.tile_attribution").await;
+                panel["__tiles"] = json!({ "base": format!("{root}/api/geomap/tiles"), "credit": credit });
             }
             if kind == "traces"
                 && let Some(root) = page.root.as_deref()

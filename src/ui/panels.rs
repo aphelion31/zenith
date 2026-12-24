@@ -39,6 +39,7 @@ mod nodegraph;
 mod plot;
 pub(in crate::ui) mod standard;
 mod statushistory;
+pub(in crate::ui) mod tiles;
 mod traces;
 mod trend;
 mod xychart;
