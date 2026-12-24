@@ -1354,7 +1354,7 @@ contact-point	webhook-notifier	done	POST or PUT, basic, header or OAuth2 client 
 datasource	alertmanager	done
 datasource	aws-cloudwatch	done
 datasource	azure-monitor	done
-datasource	dashboard	todo	Missing: reusing the results of another panel is done by the interface, not built yet
+datasource	dashboard	done
 datasource	elasticsearch	done
 datasource	google-cloud-monitoring	done
 datasource	grafana	done
@@ -1837,9 +1837,9 @@ toggle	datasource.useNewCRUDAPIs	n/a	Switches which upstream API serves a reques
 toggle	datasourceConnectionsTab	n/a	Switches between upstream page designs, Zenith has its own interface
 toggle	datasourceLegacyIdApi	n/a	Brings back numeric id routes that upstream deprecated and switched off by default, Zenith addresses data sources by uid
 toggle	datasources.apiServerConnectToHostedGrafanaDatabases	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
-toggle	datasources.azureMonitorBatchAPI	todo	Azure metric queries silently stop after 20 resources, upstream takes up to 50
+toggle	datasources.azureMonitorBatchAPI	done
 toggle	datasources.chunkedQueries	n/a	Protocol between the upstream server and its backend plugins, Zenith loads no plugins
-toggle	datasources.chunkedQueryStreaming	todo	Query results cannot be asked for as chunked JSON lines
+toggle	datasources.chunkedQueryStreaming	done	Text/jsonl lines, sent once every query has answered
 toggle	datasources.config.ui.useNewDatasourceCRUDAPIs	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	datasources.gatewayAuditPolicy	n/a	Depends on the hosted upstream query gateway
 toggle	datasources.gatewayGuardrails	n/a	Depends on the hosted upstream query gateway
