@@ -429,8 +429,7 @@ async fn mysql_is_read_only_and_row_limited(pool: PgPool) {
         "SELECT FROM_UNIXTIME(1700000000) AS time, 'a' AS host, 1.5 AS value
          UNION ALL SELECT FROM_UNIXTIME(1700000000), 'b', 2 ORDER BY host",
         &["CREATE TABLE nope (id int)", "SELECT 1; CREATE TABLE nope (id int)"],
-        "WITH RECURSIVE s(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM s WHERE n < 11000)
-         SELECT /*+ SET_VAR(cte_max_recursion_depth = 20000) */ n FROM s",
+        "SELECT 1 AS n FROM information_schema.columns a, information_schema.columns b LIMIT 20000",
     )
     .await;
 }

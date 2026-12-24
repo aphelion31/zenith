@@ -1,11 +1,422 @@
-//! Data sources and queries.
+//! Data sources: per-org connection settings, their encrypted credentials and the health check.
 
-use axum::Router;
+mod expr;
+mod http;
+mod query;
+mod sql;
 
-use crate::AppState;
+use std::collections::BTreeMap;
+
+use aes_gcm::{
+    Aes256Gcm, Nonce,
+    aead::{Aead as _, AeadCore as _, KeyInit as _, OsRng, Payload},
+};
+use axum::{
+    Extension, Json, Router,
+    extract::{Path, State},
+    http::StatusCode,
+    response::{IntoResponse, Response},
+    routing::{get, post},
+};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use sha2::{Digest as _, Sha256};
+use sqlx::PgPool;
+
+use crate::{AppState, error::Error, session::Session};
+
+const NONCE_BYTES: usize = 12;
+const MIN_KEY_BYTES: usize = 32;
 
 pub fn router() -> Router<AppState> {
     Router::new()
+        .route("/api/datasources", get(list).post(create))
+        .route("/api/datasources/uid/{uid}", get(by_uid).put(update).delete(remove_uid))
+        .route("/api/datasources/uid/{uid}/health", get(health))
+        .route("/api/datasources/name/{name}", get(by_name).delete(remove_name))
+        .route("/api/datasources/id/{name}", get(id_by_name))
+        .route("/api/ds/query", post(query::handle))
+        .layer(Extension(Key::from_env()))
+}
+
+/// Encrypts the credentials of a data source, bound to its org and uid.
+#[derive(Clone)]
+pub struct Key(Aes256Gcm);
+
+impl Key {
+    /// Refuses to start without a key. Losing or changing it makes stored credentials unreadable.
+    fn from_env() -> Self {
+        let value = if cfg!(test) {
+            "test-key-test-key-test-key-test-key".to_owned()
+        } else {
+            std::env::var("ZENITH_SECRET_KEY").unwrap_or_default()
+        };
+        assert!(
+            value.len() >= MIN_KEY_BYTES,
+            "ZENITH_SECRET_KEY must be set to at least {MIN_KEY_BYTES} bytes"
+        );
+        Self(Aes256Gcm::new(&Sha256::digest(value.as_bytes())))
+    }
+
+    fn seal(&self, owner: &str, secrets: &Secrets) -> Result<Vec<u8>, Error> {
+        let nonce = Aes256Gcm::generate_nonce(&mut OsRng);
+        let plain = json!(secrets).to_string();
+        let sealed = self
+            .0
+            .encrypt(
+                &nonce,
+                Payload {
+                    msg: plain.as_bytes(),
+                    aad: owner.as_bytes(),
+                },
+            )
+            .map_err(|_| Error::new(StatusCode::INTERNAL_SERVER_ERROR, "Cannot encrypt credentials"))?;
+        Ok([nonce.as_slice(), &sealed].concat())
+    }
+
+    fn open(&self, owner: &str, stored: &[u8]) -> Result<Secrets, Error> {
+        let broken = || {
+            Error::new(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Stored credentials cannot be read with this ZENITH_SECRET_KEY",
+            )
+        };
+        let (nonce, sealed) = stored.split_at_checked(NONCE_BYTES).ok_or_else(broken)?;
+        let payload = Payload {
+            msg: sealed,
+            aad: owner.as_bytes(),
+        };
+        let plain = self
+            .0
+            .decrypt(Nonce::from_slice(nonce), payload)
+            .map_err(|_| broken())?;
+        serde_json::from_slice(&plain).map_err(|_| broken())
+    }
+}
+
+type Secrets = BTreeMap<String, String>;
+
+#[derive(Clone, sqlx::FromRow)]
+pub struct DataSource {
+    id: i64,
+    org_id: i64,
+    uid: String,
+    name: String,
+    kind: String,
+    access: String,
+    url: String,
+    db_user: String,
+    db_name: String,
+    basic_auth: bool,
+    basic_auth_user: String,
+    with_credentials: bool,
+    is_default: bool,
+    json_data: Value,
+    secrets: Vec<u8>,
+    version: i32,
+}
+
+impl DataSource {
+    fn owner(&self) -> String {
+        format!("{}:{}", self.org_id, self.uid)
+    }
+
+    /// The API shape. Secret values never leave, only the names of the ones that are set.
+    fn view(&self, key: &Key) -> Result<Value, Error> {
+        let secrets = key.open(&self.owner(), &self.secrets)?;
+        let set: BTreeMap<&String, bool> = secrets.keys().map(|name| (name, true)).collect();
+        Ok(json!({
+            "id": self.id,
+            "uid": self.uid,
+            "orgId": self.org_id,
+            "name": self.name,
+            "type": self.kind,
+            "typeName": self.kind,
+            "typeLogoUrl": "",
+            "access": self.access,
+            "url": self.url,
+            "user": self.db_user,
+            "database": self.db_name,
+            "basicAuth": self.basic_auth,
+            "basicAuthUser": self.basic_auth_user,
+            "withCredentials": self.with_credentials,
+            "isDefault": self.is_default,
+            "jsonData": self.json_data,
+            "secureJsonFields": set,
+            "version": self.version,
+            "readOnly": false,
+        }))
+    }
+}
+
+/// Both the create and the update body.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+#[derive(Default)]
+struct Settings {
+    uid: String,
+    name: String,
+    #[serde(rename = "type")]
+    kind: String,
+    access: String,
+    url: String,
+    user: String,
+    database: String,
+    basic_auth: bool,
+    basic_auth_user: String,
+    with_credentials: bool,
+    is_default: bool,
+    json_data: Option<serde_json::Map<String, Value>>,
+    secure_json_data: Secrets,
+    version: Option<i32>,
+}
+
+fn bad(message: &'static str) -> Error {
+    Error::new(StatusCode::BAD_REQUEST, message)
+}
+
+fn not_found() -> Error {
+    Error::new(StatusCode::NOT_FOUND, "Data source not found")
+}
+
+fn valid_id(value: &str, max: usize) -> bool {
+    (1..=max).contains(&value.len())
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
+fn check(new: &mut Settings) -> Result<(), Error> {
+    new.name = new.name.trim().to_owned();
+    new.url = new.url.trim().to_owned();
+    if new.name.is_empty() || new.name.chars().count() > 190 {
+        return Err(bad("Data source name must be 1 to 190 characters"));
+    }
+    if !valid_id(&new.kind, 64) {
+        return Err(bad("Data source type is not valid"));
+    }
+    if new.access.is_empty() {
+        new.access = "proxy".into();
+    }
+    if !new.url.is_empty() {
+        http::check_url(&new.url).map_err(bad)?;
+    }
+    Ok(())
+}
+
+fn conflict(error: sqlx::Error) -> Error {
+    match &error {
+        sqlx::Error::Database(db) if db.is_unique_violation() => Error::new(
+            StatusCode::CONFLICT,
+            "A data source with this name or uid already exists",
+        ),
+        _ => error.into(),
+    }
+}
+
+async fn find_uid(pool: &PgPool, org_id: i64, uid: &str) -> Result<DataSource, Error> {
+    sqlx::query_as("SELECT * FROM data_source WHERE org_id = $1 AND uid = $2")
+        .bind(org_id)
+        .bind(uid)
+        .fetch_optional(pool)
+        .await?
+        .ok_or_else(not_found)
+}
+
+async fn find_name(pool: &PgPool, org_id: i64, name: &str) -> Result<DataSource, Error> {
+    sqlx::query_as("SELECT * FROM data_source WHERE org_id = $1 AND name = $2")
+        .bind(org_id)
+        .bind(name)
+        .fetch_optional(pool)
+        .await?
+        .ok_or_else(not_found)
+}
+
+async fn list(me: Session, State(pool): State<PgPool>, Extension(key): Extension<Key>) -> Result<Json<Value>, Error> {
+    let rows: Vec<DataSource> = sqlx::query_as("SELECT * FROM data_source WHERE org_id = $1 ORDER BY name")
+        .bind(me.org_id)
+        .fetch_all(&pool)
+        .await?;
+    let views = rows.iter().map(|row| row.view(&key)).collect::<Result<Vec<_>, _>>()?;
+    Ok(Json(Value::Array(views)))
+}
+
+async fn by_uid(
+    me: Session,
+    State(pool): State<PgPool>,
+    Extension(key): Extension<Key>,
+    Path(uid): Path<String>,
+) -> Result<Json<Value>, Error> {
+    Ok(Json(find_uid(&pool, me.org_id, &uid).await?.view(&key)?))
+}
+
+async fn by_name(
+    me: Session,
+    State(pool): State<PgPool>,
+    Extension(key): Extension<Key>,
+    Path(name): Path<String>,
+) -> Result<Json<Value>, Error> {
+    Ok(Json(find_name(&pool, me.org_id, &name).await?.view(&key)?))
+}
+
+async fn id_by_name(me: Session, State(pool): State<PgPool>, Path(name): Path<String>) -> Result<Json<Value>, Error> {
+    Ok(Json(json!({ "id": find_name(&pool, me.org_id, &name).await?.id })))
+}
+
+fn saved(row: &DataSource, key: &Key, message: &str) -> Result<Json<Value>, Error> {
+    Ok(Json(
+        json!({ "id": row.id, "name": row.name, "message": message, "datasource": row.view(key)? }),
+    ))
+}
+
+async fn create(
+    me: Session,
+    State(pool): State<PgPool>,
+    Extension(key): Extension<Key>,
+    Json(mut new): Json<Settings>,
+) -> Result<Json<Value>, Error> {
+    me.require_editor()?;
+    check(&mut new)?;
+    if new.uid.is_empty() {
+        new.uid = hex::encode(&Aes256Gcm::generate_nonce(&mut OsRng)[..8]);
+    }
+    if !valid_id(&new.uid, 40) || new.uid == "__expr__" || new.uid == "-100" {
+        return Err(bad("Data source uid must be 1 to 40 letters, digits, - or _"));
+    }
+    new.secure_json_data.retain(|_, value| !value.is_empty());
+    let secrets = key.seal(&format!("{}:{}", me.org_id, new.uid), &new.secure_json_data)?;
+    let mut tx = pool.begin().await?;
+    if new.is_default {
+        sqlx::query("UPDATE data_source SET is_default = false WHERE org_id = $1")
+            .bind(me.org_id)
+            .execute(&mut *tx)
+            .await?;
+    }
+    let row: DataSource = sqlx::query_as(
+        "INSERT INTO data_source (org_id, uid, name, kind, access, url, db_user, db_name, basic_auth,
+             basic_auth_user, with_credentials, is_default, json_data, secrets)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING *",
+    )
+    .bind(me.org_id)
+    .bind(&new.uid)
+    .bind(&new.name)
+    .bind(&new.kind)
+    .bind(&new.access)
+    .bind(&new.url)
+    .bind(&new.user)
+    .bind(&new.database)
+    .bind(new.basic_auth)
+    .bind(&new.basic_auth_user)
+    .bind(new.with_credentials)
+    .bind(new.is_default)
+    .bind(Value::Object(new.json_data.unwrap_or_default()))
+    .bind(secrets)
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(conflict)?;
+    tx.commit().await?;
+    saved(&row, &key, "Data source added")
+}
+
+async fn update(
+    me: Session,
+    State(pool): State<PgPool>,
+    Extension(key): Extension<Key>,
+    Path(uid): Path<String>,
+    Json(mut new): Json<Settings>,
+) -> Result<Json<Value>, Error> {
+    me.require_editor()?;
+    let old = find_uid(&pool, me.org_id, &uid).await?;
+    check(&mut new)?;
+    if new.version.is_some_and(|version| version != old.version) {
+        return Err(Error::new(
+            StatusCode::CONFLICT,
+            "Data source was changed by someone else",
+        ));
+    }
+    // Stored credentials stay with the server they were entered for: otherwise an editor who does
+    // not know a password could point the data source at their own server and receive it.
+    let mut secrets = if new.url == old.url && new.kind == old.kind {
+        key.open(&old.owner(), &old.secrets)?
+    } else {
+        Secrets::new()
+    };
+    secrets.append(&mut new.secure_json_data);
+    secrets.retain(|_, value| !value.is_empty());
+    let secrets = key.seal(&old.owner(), &secrets)?;
+    let mut tx = pool.begin().await?;
+    if new.is_default {
+        sqlx::query("UPDATE data_source SET is_default = false WHERE org_id = $1")
+            .bind(me.org_id)
+            .execute(&mut *tx)
+            .await?;
+    }
+    let row: DataSource = sqlx::query_as(
+        "UPDATE data_source SET name = $3, kind = $4, access = $5, url = $6, db_user = $7, db_name = $8,
+             basic_auth = $9, basic_auth_user = $10, with_credentials = $11, is_default = $12,
+             json_data = $13, secrets = $14, version = version + 1
+         WHERE org_id = $1 AND id = $2 AND version = $15 RETURNING *",
+    )
+    .bind(me.org_id)
+    .bind(old.id)
+    .bind(&new.name)
+    .bind(&new.kind)
+    .bind(&new.access)
+    .bind(&new.url)
+    .bind(&new.user)
+    .bind(&new.database)
+    .bind(new.basic_auth)
+    .bind(&new.basic_auth_user)
+    .bind(new.with_credentials)
+    .bind(new.is_default)
+    .bind(new.json_data.map_or(old.json_data, Value::Object))
+    .bind(secrets)
+    .bind(old.version)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(conflict)?
+    .ok_or(Error::new(
+        StatusCode::CONFLICT,
+        "Data source was changed by someone else",
+    ))?;
+    tx.commit().await?;
+    saved(&row, &key, "Data source updated")
+}
+
+async fn remove(pool: &PgPool, row: DataSource) -> Result<Json<Value>, Error> {
+    sqlx::query("DELETE FROM data_source WHERE org_id = $1 AND id = $2")
+        .bind(row.org_id)
+        .bind(row.id)
+        .execute(pool)
+        .await?;
+    Ok(Json(json!({ "message": "Data source deleted", "id": row.id })))
+}
+
+async fn remove_uid(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
+    me.require_editor()?;
+    let row = find_uid(&pool, me.org_id, &uid).await?;
+    remove(&pool, row).await
+}
+
+async fn remove_name(me: Session, State(pool): State<PgPool>, Path(name): Path<String>) -> Result<Json<Value>, Error> {
+    me.require_editor()?;
+    let row = find_name(&pool, me.org_id, &name).await?;
+    remove(&pool, row).await
+}
+
+async fn health(
+    me: Session,
+    State(pool): State<PgPool>,
+    Extension(key): Extension<Key>,
+    Path(uid): Path<String>,
+) -> Result<Response, Error> {
+    let row = find_uid(&pool, me.org_id, &uid).await?;
+    let secrets = key.open(&row.owner(), &row.secrets)?;
+    let (status, state, message) = match query::health(&row, &secrets).await {
+        Ok(()) => (StatusCode::OK, "OK", "Data source is working".to_owned()),
+        Err(message) => (StatusCode::BAD_REQUEST, "ERROR", message),
+    };
+    Ok((status, Json(json!({ "status": state, "message": message }))).into_response())
 }
 
 #[cfg(test)]

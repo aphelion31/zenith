@@ -1,0 +1,212 @@
+//! `POST /api/ds/query`: run the data source queries, then the expressions built on them.
+
+use std::{
+    collections::{BTreeMap, hash_map::RandomState},
+    hash::{BuildHasher as _, Hasher as _},
+    time::{Duration, SystemTime},
+};
+
+use axum::{Extension, Json, extract::State, http::StatusCode};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use sqlx::PgPool;
+
+use super::{DataSource, Key, Secrets, bad, expr, find_uid, http, sql};
+use crate::{
+    error::Error,
+    frame::{Field, Frame, Values},
+    session::Session,
+};
+
+const MAX_QUERIES: usize = 50;
+
+pub type Outcome = Result<Vec<Frame>, String>;
+
+/// Milliseconds since the Unix epoch.
+#[derive(Clone, Copy)]
+pub struct Range {
+    pub from: i64,
+    pub to: i64,
+}
+
+#[derive(Deserialize)]
+pub struct Request {
+    #[serde(default)]
+    from: Value,
+    #[serde(default)]
+    to: Value,
+    queries: Vec<Value>,
+}
+
+/// `90s`, `5m`, `2h`, `1d`, `1w`, `500ms`.
+pub fn duration(text: &str) -> Option<Duration> {
+    let split = text.find(|c: char| !c.is_ascii_digit())?;
+    let count: u64 = text[..split].parse().ok()?;
+    let unit_ms = match &text[split..] {
+        "ms" => 1,
+        "s" => 1_000,
+        "m" => 60_000,
+        "h" => 3_600_000,
+        "d" => 86_400_000,
+        "w" => 604_800_000,
+        "M" => 2_592_000_000,
+        "y" => 31_536_000_000,
+        _ => return None,
+    };
+    count.checked_mul(unit_ms).map(Duration::from_millis)
+}
+
+/// Epoch milliseconds, `now` or `now-<duration>`.
+// ponytail: no calendar rounding (`now/d`), dashboards send epoch milliseconds.
+fn instant(value: &Value, now: i64, default: i64) -> Option<i64> {
+    let text = match value {
+        Value::Null => return Some(default),
+        Value::Number(n) => return n.as_i64(),
+        Value::String(text) => text.as_str(),
+        _ => return None,
+    };
+    match text.strip_prefix("now") {
+        Some("") => Some(now),
+        Some(rest) => {
+            let ago = duration(rest.strip_prefix('-')?)?;
+            now.checked_sub(i64::try_from(ago.as_millis()).ok()?)
+        }
+        None => text.parse().ok(),
+    }
+}
+
+fn source_uid(query: &Value) -> Option<&str> {
+    let source = &query["datasource"];
+    source.as_str().or_else(|| source["uid"].as_str())
+}
+
+fn is_expression(query: &Value) -> bool {
+    matches!(source_uid(query), Some("__expr__" | "-100")) || query["datasource"]["type"] == "__expr__"
+}
+
+pub async fn handle(
+    me: Session,
+    State(pool): State<PgPool>,
+    Extension(key): Extension<Key>,
+    Json(request): Json<Request>,
+) -> Result<(StatusCode, Json<Value>), Error> {
+    let now = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map_or(0, |since| since.as_millis() as i64);
+    let range = instant(&request.from, now, now - 6 * 3_600_000)
+        .zip(instant(&request.to, now, now))
+        .map(|(from, to)| Range { from, to })
+        // Bounded so that later arithmetic on the range cannot overflow.
+        .filter(|r| 0 <= r.from && r.from <= r.to && r.to < 100_000_000_000_000)
+        .ok_or(bad("Time range is not valid"))?;
+    if request.queries.len() > MAX_QUERIES {
+        return Err(bad("Too many queries in one request"));
+    }
+
+    let mut expressions = BTreeMap::new();
+    let mut running = tokio::task::JoinSet::new();
+    let mut seen = std::collections::HashSet::new();
+    let mut results: BTreeMap<String, Outcome> = BTreeMap::new();
+    for query in request.queries {
+        let ref_id = query["refId"].as_str().unwrap_or("A").to_owned();
+        if !seen.insert(ref_id.clone()) {
+            return Err(bad("Every query needs its own refId"));
+        }
+        if is_expression(&query) {
+            expressions.insert(ref_id, query);
+            continue;
+        }
+        let uid = source_uid(&query).ok_or(bad("Query has no datasource uid"))?;
+        let source = find_uid(&pool, me.org_id, uid).await?;
+        let secrets = key.open(&source.owner(), &source.secrets)?;
+        running.spawn(async move {
+            let outcome = run(&source, &secrets, &query, range).await;
+            (ref_id, outcome)
+        });
+    }
+    while let Some(done) = running.join_next().await {
+        let (ref_id, outcome) =
+            done.map_err(|_| Error::new(StatusCode::INTERNAL_SERVER_ERROR, "A query stopped unexpectedly"))?;
+        results.insert(ref_id, outcome);
+    }
+    expr::evaluate(expressions, &mut results, range);
+
+    let mut status = StatusCode::OK;
+    let body: serde_json::Map<String, Value> = results
+        .into_iter()
+        .map(|(ref_id, outcome)| {
+            let value = match outcome {
+                Ok(frames) => {
+                    let frames: Vec<Value> = frames.iter().map(|frame| frame.to_json(&ref_id)).collect();
+                    json!({ "status": 200, "frames": frames })
+                }
+                Err(error) => {
+                    status = StatusCode::BAD_REQUEST;
+                    json!({ "status": 400, "error": error, "errorSource": "downstream" })
+                }
+            };
+            (ref_id, value)
+        })
+        .collect();
+    Ok((status, Json(json!({ "results": body }))))
+}
+
+async fn run(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
+    match source.kind.as_str() {
+        "prometheus" => http::prometheus(source, secrets, query, range).await,
+        "loki" => http::loki(source, secrets, query, range).await,
+        "postgres" | "grafana-postgresql-datasource" | "mysql" => sql::query(source, secrets, query, range).await,
+        "testdata" | "grafana-testdata-datasource" => testdata(query, range),
+        other => Err(format!("Queries on {other} data sources are not supported yet")),
+    }
+}
+
+pub async fn health(source: &DataSource, secrets: &Secrets) -> Result<(), String> {
+    match source.kind.as_str() {
+        "prometheus" | "loki" => http::health(source, secrets).await,
+        "postgres" | "grafana-postgresql-datasource" | "mysql" => sql::health(source, secrets).await,
+        "testdata" | "grafana-testdata-datasource" => Ok(()),
+        other => Err(format!("Health checks for {other} data sources are not supported yet")),
+    }
+}
+
+/// The built-in source: fixed or random data without any server.
+fn testdata(query: &Value, range: Range) -> Outcome {
+    let span = range.to - range.from;
+    let spread = |count: usize| -> Vec<Option<i64>> {
+        let steps = count.saturating_sub(1).max(1) as i64;
+        (0..count as i64).map(|i| Some(range.from + span / steps * i)).collect()
+    };
+    let values: Vec<Option<f64>> = match query["scenarioId"].as_str().unwrap_or("random_walk") {
+        "no_data_points" => return Ok(vec![]),
+        "csv_metric_values" => query["stringInput"]
+            .as_str()
+            .unwrap_or_default()
+            .split(',')
+            .take(10_000)
+            .map(|item| match item.trim() {
+                "null" => Ok(None),
+                item => item.parse().map(Some).map_err(|_| format!("'{item}' is not a number")),
+            })
+            .collect::<Result<_, _>>()?,
+        "random_walk" => {
+            let count = query["maxDataPoints"].as_u64().unwrap_or(100).clamp(1, 10_000);
+            let random = RandomState::new();
+            let mut level = 50.0;
+            (0..count)
+                .map(|i| {
+                    let mut hasher = random.build_hasher();
+                    hasher.write_u64(i);
+                    level += (hasher.finish() % 1000) as f64 / 1000.0 - 0.5;
+                    Some(level)
+                })
+                .collect()
+        }
+        other => return Err(format!("Unknown test scenario '{other}'")),
+    };
+    let fields = vec![
+        Field::new("time", Values::Time(spread(values.len()))),
+        Field::new("value", Values::Number(values)),
+    ];
+    Ok(vec![Frame::new("A-series", fields)])
+}
