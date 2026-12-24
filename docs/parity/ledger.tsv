@@ -1406,8 +1406,8 @@ resource	AdhocVariable	done
 resource	Annotation	done
 resource	AnnotationQuery	done
 resource	AuthInfo	n/a	Records which external identity provider a person came from, people sign in only through Orbit
-resource	AutoGridLayout	todo	There is no auto grid layout
-resource	AutoGridLayoutItem	todo	There is no auto grid layout
+resource	AutoGridLayout	done
+resource	AutoGridLayoutItem	done
 resource	Cell	done
 resource	Check	done	/admin/advisor and GET /api/advisor/checks
 resource	CheckType	done	/admin/advisor and GET /api/advisor/checks
@@ -1466,8 +1466,8 @@ resource	ServiceAccount	done
 resource	ShortURL	done
 resource	Snapshot	done
 resource	SwitchVariable	todo	There is no on and off switch variable
-resource	TabsLayout	todo	Dashboards have no tabs
-resource	TabsLayoutTab	todo	Dashboards have no tabs
+resource	TabsLayout	done
+resource	TabsLayoutTab	done
 resource	Team	done
 resource	TeamBinding	done
 resource	TeamLBACRule	n/a	Paid upstream feature: label based access control per team
@@ -1908,7 +1908,7 @@ toggle	grafana.correlationsSkipLegacy	n/a	Switches a step of an upstream data mi
 toggle	grafana.cujTracking	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
 toggle	grafana.customDashboardTemplates	n/a	Paid upstream feature: custom dashboard templates
 toggle	grafana.customizableMegaMenu	todo	The navigation cannot be customised
-toggle	grafana.dashboardAutoGridDefault	todo	There is no auto grid layout for new dashboards
+toggle	grafana.dashboardAutoGridDefault	done
 toggle	grafana.dashboardComposer	n/a	Depends on the hosted upstream assistant service
 toggle	grafana.dashboardGlobalVariables	todo	Shared variables must be linked into each dashboard, a folder or org variable does not appear by itself
 toggle	grafana.dashboardPreferences	todo	No org, folder or user defaults for new dashboards and panels
