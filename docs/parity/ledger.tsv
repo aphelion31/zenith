@@ -97,7 +97,7 @@ api	GET /datasources/uid/{uid}	done
 api	GET /datasources/uid/{uid}/health	done
 api	GET /datasources/uid/{uid}/lbac/teams	n/a	Paid upstream feature: label based access control per team
 api	GET /datasources/uid/{uid}/resources/{datasource_proxy_route}	done
-api	GET /datasources/{dataSourceUID}/cache	todo
+api	GET /datasources/{dataSourceUID}/cache	done
 api	GET /folders	done
 api	GET /folders/{folder_uid}	done
 api	GET /folders/{folder_uid}/counts	done
@@ -242,10 +242,10 @@ api	POST /dashboards/variables/shared-clusters/rescan	done
 api	POST /datasources	done
 api	POST /datasources/proxy/uid/{uid}/{datasource_proxy_route}	done
 api	POST /datasources/uid/{sourceUID}/correlations	done
-api	POST /datasources/{dataSourceUID}/cache	todo
-api	POST /datasources/{dataSourceUID}/cache/clean	todo
-api	POST /datasources/{dataSourceUID}/cache/disable	todo
-api	POST /datasources/{dataSourceUID}/cache/enable	todo
+api	POST /datasources/{dataSourceUID}/cache	done
+api	POST /datasources/{dataSourceUID}/cache/clean	done
+api	POST /datasources/{dataSourceUID}/cache/disable	done
+api	POST /datasources/{dataSourceUID}/cache/enable	done
 api	POST /ds/query	done
 api	POST /folders	done
 api	POST /folders/{folder_uid}/move	done
