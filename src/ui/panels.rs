@@ -489,16 +489,30 @@ pub(super) struct Heat {
     pub(super) legend: Vec<(usize, String)>,
 }
 
-/// The edges of steps whose bounds are powers of `base`, for the positive values.
+/// The edges of steps whose bounds are powers of `base`: negative values mirror the positive ones
+/// and one step around zero holds what lies closer to it than any other.
 fn powers(series: &[Series], base: f64) -> Vec<(f64, f64)> {
-    let values = || values(series).filter(|v| *v > 0.0 && *v < 1e300);
-    let Some(low) = values().reduce(f64::min) else {
+    let sizes = || values(series).map(f64::abs).filter(|v| *v > 0.0 && *v < 1e300);
+    let Some(low) = sizes().reduce(f64::min) else {
         return Vec::new();
     };
-    let high = values().fold(low, f64::max);
+    let high = sizes().fold(low, f64::max);
     let from = low.log(base).floor() as i32;
     let to = (high.log(base).floor() as i32 + 1).min(from + MAX_BINS as i32);
-    (from..to).map(|e| (base.powi(e), base.powi(e + 1))).collect()
+    let up = || (from..to).map(|e| (base.powi(e), base.powi(e + 1)));
+    let negative = values(series).any(|v| v < 0.0);
+    let mut edges: Vec<(f64, f64)> = Vec::new();
+    if negative {
+        edges.extend(up().rev().map(|(a, b)| (-b, -a)));
+    }
+    if negative || values(series).any(|v| v == 0.0) {
+        let near = base.powi(from);
+        edges.push((if negative { -near } else { 0.0 }, near));
+    }
+    if values(series).any(|v| v > 0.0) {
+        edges.extend(up());
+    }
+    edges
 }
 
 /// The class that gives a heatmap the hue its scheme is named after.
@@ -530,10 +544,7 @@ fn counted(series: &[Series], size: Option<f64>, log: Option<f64>) -> Heat {
     let columns: Vec<&[i64]> = times.chunks(per_column).collect();
     let mut counts = vec![vec![0usize; columns.len()]; edges.len()];
     for (t, v) in series.iter().flat_map(|s| &s.points) {
-        // A logarithm has no step for zero or less.
-        let Some(v) = v.filter(|v| v.is_finite() && (log.is_none() || *v > 0.0)) else {
-            continue;
-        };
+        let Some(v) = v.filter(|v| v.is_finite()) else { continue };
         let column = times.binary_search(t).unwrap_or_default() / per_column;
         let row = edges.iter().rposition(|e| v >= e.0).unwrap_or_default();
         if let Some(cell) = counts.get_mut(row).and_then(|r| r.get_mut(column)) {
@@ -748,8 +759,8 @@ pub(super) struct Line {
     /// Milliseconds, for the address of the line.
     ms: i64,
     pairs: Vec<(String, String)>,
-    /// (label, value, address that shows only lines with it)
-    filters: Vec<(String, String, String)>,
+    /// (heading when a new group starts, label, value, address that shows only lines with it)
+    filters: Vec<(&'static str, String, String, String)>,
 }
 
 /// The word for how bad a line says it is, with its level.
@@ -783,7 +794,11 @@ pub(super) fn lines(frames: &[(String, Frame)]) -> Vec<Line> {
         let labels: Vec<String> = labels.iter().map(|(k, v)| format!("{k}={v}")).collect();
         for (t, line) in times.iter().zip(text) {
             let (Some(t), Some(line)) = (t, line) else { continue };
-            let (severity, level) = severity(line);
+            // OpenTelemetry says how bad a line is in a label, the words of the line come second.
+            let said = ["severity_text", "detected_level", "level"]
+                .iter()
+                .find_map(|k| pairs.iter().find(|p| p.0 == *k));
+            let (severity, level) = severity(said.map_or(line.as_str(), |p| p.1.as_str()));
             out.push(Line {
                 times: 1,
                 t: *t,
@@ -838,6 +853,10 @@ struct View<'a> {
     logs: Option<Logs>,
     /// What the panel asked for that is only approximated.
     note: Option<&'a str>,
+    /// Pie slices shade from the middle out.
+    fade: bool,
+    /// State names stand above their bars.
+    above: bool,
 }
 
 /// The names a bar chart puts along its axis: the first text column of a result without times.
@@ -1080,6 +1099,27 @@ struct Logs {
     download: Option<String>,
 }
 
+/// The part of an OpenTelemetry record a label belongs to.
+fn group(label: &str) -> &'static str {
+    let resource = [
+        "service_",
+        "k8s_",
+        "host_",
+        "deployment_",
+        "cloud_",
+        "container_",
+        "telemetry_",
+        "process_",
+    ];
+    if matches!(label, "trace_id" | "span_id" | "trace_flags") {
+        "Trace"
+    } else if resource.iter().any(|start| label.starts_with(start)) {
+        "Resource"
+    } else {
+        "Attributes"
+    }
+}
+
 /// The labels all lines share.
 fn shared_labels(lines: &[Line]) -> Vec<(String, String)> {
     let mut common = lines.first().map(|l| l.pairs.clone()).unwrap_or_default();
@@ -1173,9 +1213,22 @@ fn logs(panel: &Panel) -> Logs {
                 .iter()
                 .map(|(k, v)| {
                     let address = link_to(panel.page, &label_key, Some(&format!("{k}={v}")));
-                    (k.clone(), v.clone(), address)
+                    (group(k), k.clone(), v.clone(), address)
                 })
                 .collect();
+            line.filters.sort_by_key(|f| f.0);
+            let mut last = "";
+            for filter in &mut line.filters {
+                let new = filter.0 != last;
+                last = filter.0;
+                if !new {
+                    filter.0 = "";
+                }
+            }
+            // Without OpenTelemetry names there is one list and no heading.
+            if line.filters.iter().filter(|f| !f.0.is_empty()).count() < 2 {
+                line.filters.iter_mut().for_each(|f| f.0 = "");
+            }
         }
     }
     if options["prettifyLogMessage"] == true {
@@ -1294,6 +1347,8 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         states: Vec::new(),
         logs: None,
         note: options.color_note.as_deref(),
+        fade: options.style.fade,
+        above: panel.json["options"]["namePlacement"] == "top",
     };
     match kind {
         "gauge" | "bargauge" => (view.bars, view.min, view.max) = bars(panel.series, &options),
@@ -1342,6 +1397,14 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
             view.tips = chosen["tooltip"]["mode"] != "none";
             if chosen["exemplars"].is_object() && panel.frames.iter().any(|f| f.1.name == "exemplar") {
                 view.note = Some("Exemplars are not drawn on this heatmap.");
+            }
+            let mut heat = heat;
+            if chosen["color"]["reverse"] == true {
+                let turn = |s: usize| 4usize.saturating_sub(s);
+                for cell in heat.rows.iter_mut().flat_map(|r| &mut r.1) {
+                    cell.0 = cell.0.map(turn);
+                }
+                heat.legend.iter_mut().for_each(|l| l.0 = turn(l.0));
             }
             view.heat = Some(heat).filter(|h| !h.times.is_empty());
         }
@@ -1538,6 +1601,30 @@ mod tests {
             html.contains(">two<") && !html.contains(">one<") && html.contains("Show all labels"),
             "{html}"
         );
+    }
+
+    #[test]
+    fn log_steps_mirror_negative_values_around_zero() {
+        let edges = powers(&[series("a", &[-4.0, 0.0, 2.0])], 2.0);
+        assert_eq!(edges, [(-8.0, -4.0), (-4.0, -2.0), (-2.0, 2.0), (2.0, 4.0), (4.0, 8.0)]);
+    }
+
+    #[test]
+    fn open_telemetry_labels_give_severity_and_grouped_details() {
+        let mut line = Field::new("line", Values::Text(vec![Some("hello".into())]));
+        for (k, v) in [
+            ("severity_text", "ERROR"),
+            ("service_name", "api"),
+            ("trace_id", "ab12"),
+        ] {
+            line.labels.insert(k.into(), v.into());
+        }
+        let time = Field::new("time", Values::Time(vec![Some(1000)]));
+        let frames = [("A".to_owned(), Frame::new("", vec![time, line]))];
+        let html = render(json!({ "type": "logs" }), &[], &frames);
+        for part in [">Error<", ">Trace<", ">Resource<", ">Attributes<"] {
+            assert!(html.contains(part), "missing {part} in {html}");
+        }
     }
 
     #[test]

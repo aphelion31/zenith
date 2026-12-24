@@ -341,7 +341,8 @@ span.size-xl, dt.size-xl { font-size: 1.5rem; }
 .pie.below { flex-direction: column; align-items: flex-start; }
 .pie text { fill: var(--foreground); stroke: var(--background); stroke-width: 0.04; paint-order: stroke; font-size: 0.1px; text-anchor: middle; dominant-baseline: middle; }
 .pie .legend-table { width: auto; }
-.pie path { fill: currentColor; stroke: var(--background); stroke-width: 0.02; }
+.pie path { stroke: var(--background); stroke-width: 0.02; }
+.pie path:not([fill]) { fill: currentColor; }
 .pie .key { display: inline-block; margin-right: 0.5rem; fill: currentColor; }
 .histogram { display: block; width: 100%; height: 12rem; }
 .ends { display: flex; justify-content: space-between; max-width: none; }
@@ -586,3 +587,8 @@ pre.scroll { margin: 0; font-size: 0.8125rem; white-space: pre-wrap; overflow-wr
 .sql-offers { display: flex; flex-wrap: wrap; gap: 0.25rem; }
 @media (min-width: 56rem) { .split.sidebar { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); } }
 .sidebar [aria-current] { font-weight: 700; }
+.tracks.above li { grid-template-columns: minmax(0, 1fr); gap: 0.125rem; }
+.tok-k { font-weight: 700; }
+.tok-c { color: var(--muted-foreground); font-style: italic; }
+.tok-s { color: var(--ok); }
+.tok-n { color: var(--warn); }
