@@ -182,6 +182,20 @@ async fn editing_keeps_what_the_form_does_not_show(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn a_recording_rule_is_made_marked_and_kept_on_edit(pool: PgPool) {
+    setup(&pool).await;
+    let posted = form("Rate", "1", "save") + "&metric=disk%3Arate&target=";
+    let (status, location, html) = send(&pool, "superadmin", "/alerting/new", Some(&posted)).await;
+    assert_eq!(status, 303, "{html}");
+    let uid = location.strip_prefix("/alerting/rules/").unwrap();
+    assert_eq!(stored(&pool, uid).await.1["record"]["metric"], "disk:rate");
+    let (_, _, html) = send(&pool, "user", "/alerting", None).await;
+    assert!(html.contains("Records a metric"));
+    let (_, _, html) = send(&pool, "superadmin", &format!("{location}/edit"), None).await;
+    assert!(html.contains("value=\"disk:rate\""));
+}
+
+#[sqlx::test]
 async fn firing_alerts_are_listed_with_their_contact_point_and_can_be_silenced(pool: PgPool) {
     setup(&pool).await;
     let (status, _, html) = send(&pool, "user", "/alerting/firing", None).await;

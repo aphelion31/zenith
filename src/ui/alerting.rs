@@ -124,6 +124,7 @@ struct Line {
     title: String,
     status: Status,
     paused: bool,
+    recording: bool,
 }
 
 struct Group {
@@ -226,6 +227,7 @@ async fn listing(
                 title: text(&rule["name"]),
                 status: status_of(rule),
                 paused: rule["isPaused"] == true,
+                recording: rule["type"] == "recording",
             })
             .filter(|line| state.is_empty() || line.status.state == state)
             .collect();

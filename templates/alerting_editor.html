@@ -97,6 +97,18 @@
     {% for (value, label) in failed %}<option value="{{ value }}"{% if *value == draft.failed %} selected{% endif %}>{{ label }}</option>{% endfor %}
   </select>
 
+  <details{% if !draft.metric.is_empty() %} open{% endif %}>
+    <summary>Record the result as a metric instead of alerting</summary>
+    <div class="stack">
+      <label for="metric">Metric name. Leave empty for an alert rule</label>
+      <input class="input mono" id="metric" name="metric" value="{{ draft.metric }}">
+      <label for="target">Store it in</label>
+      <select class="select" id="target" name="target">
+        {% for (value, label) in targets %}<option value="{{ value }}"{% if *value == draft.target %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+  </details>
+
   <h2>Notification</h2>
   <label for="receiver">Contact point</label>
   <select class="select" id="receiver" name="receiver">

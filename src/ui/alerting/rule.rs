@@ -261,6 +261,9 @@ struct Draft {
     runbook_url: String,
     annotations: String,
     receiver: String,
+    /// A metric name makes this a recording rule.
+    metric: String,
+    target: String,
 }
 
 fn lines<'a>(map: impl Iterator<Item = (&'a String, &'a String)>) -> String {
@@ -311,7 +314,13 @@ impl Draft {
             group: rule.rule_group.clone(),
             every: String::new(),
             steps: rule.data.iter().map(|q| Step::of(q, sources)).collect(),
-            condition: rule.condition.clone(),
+            condition: rule.result().to_owned(),
+            metric: rule.record.as_ref().map(|r| r.metric.clone()).unwrap_or_default(),
+            target: rule
+                .record
+                .as_ref()
+                .map(|r| r.target_datasource_uid.clone())
+                .unwrap_or_default(),
             pending: rule.pending.clone(),
             keep_firing: rule.keep_firing.clone(),
             no_data: value(serde_json::to_value(rule.no_data_state)),
@@ -374,6 +383,8 @@ impl Draft {
             runbook_url: field("runbook_url"),
             annotations: field("annotations"),
             receiver: field("receiver"),
+            metric: field("metric"),
+            target: field("target"),
         }
     }
 
@@ -405,17 +416,24 @@ impl Draft {
             Some(own) if own["receiver"] == self.receiver.as_str() => own,
             _ => json!({ "receiver": self.receiver }),
         };
-        let mut rule = json!({
-            "uid": old.map(|r| r.uid.as_str()).unwrap_or_default(),
+        // Starting from the stored rule keeps every field the form does not show.
+        let mut rule = old
+            .and_then(|r| serde_json::to_value(r).ok())
+            .unwrap_or_else(|| json!({}));
+        let typed = json!({
             "title": self.title, "folderUID": self.folder, "ruleGroup": self.group,
             "condition": self.condition, "data": data,
             "noDataState": self.no_data, "execErrState": self.failed,
             "for": self.pending, "keep_firing_for": self.keep_firing,
             "labels": parse_lines(&self.labels, "Labels")?, "annotations": annotations,
-            "isPaused": old.is_some_and(|r| r.is_paused),
+            "notification_settings": notify,
+            "record": match self.metric.as_str() {
+                "" => Value::Null,
+                metric => json!({ "metric": metric, "from": self.condition, "target_datasource_uid": self.target }),
+            },
         });
-        if !notify.is_null() {
-            rule["notification_settings"] = notify;
+        for (name, value) in typed.as_object().into_iter().flatten() {
+            rule[name] = value.clone();
         }
         serde_json::from_value(rule).map_err(|_| "Pick what happens with no data and with a failed query".into())
     }
@@ -493,12 +511,16 @@ pub(super) async fn view(
         ("When the query fails", label(&FAILED, &draft.failed)),
         ("Notifies", or(&draft.receiver, "as the notification policies say")),
     ];
+    let mut facts = facts;
+    if !draft.metric.is_empty() {
+        facts.push(("Records the metric", draft.metric.clone()));
+    }
     let steps = draft
         .steps
         .iter()
         .map(|step| {
             let (what, query) = step.words(&sources);
-            (step.name.clone(), what, query, step.name == rule.condition)
+            (step.name.clone(), what, query, step.name == rule.result())
         })
         .collect();
     let alerts = items(&state["alerts"])
@@ -569,6 +591,7 @@ struct Editor {
     no_data: Choices,
     failed: Choices,
     receivers: Choices,
+    targets: Choices,
     error: String,
     preview: Option<Preview>,
 }
@@ -649,6 +672,10 @@ async fn editor(
         .collect();
     let receivers = choices(&receivers, &draft.receiver);
 
+    let mut targets = vec![("", "The default for recorded metrics")];
+    let prometheus = desk.sources.iter().filter(|s| s.kind == "prometheus");
+    targets.extend(prometheus.map(|s| (s.uid.as_str(), s.name.as_str())));
+    let targets = choices(&targets, &draft.target);
     let mut sources: Vec<(&str, String)> = vec![("", "Not used".into()), (EXPRESSION, "Expression".into())];
     sources.extend(
         desk.sources
@@ -698,6 +725,7 @@ async fn editor(
             groups: names,
             intervals: INTERVALS,
             receivers,
+            targets,
             error,
             preview,
         },
@@ -767,7 +795,7 @@ async fn try_out(pool: &PgPool, org_id: i64, rule: &Rule) -> Preview {
                 .collect::<Vec<_>>()
                 .join(", "),
             value: value.map_or_else(|| "no value".into(), |v| v.to_string()),
-            alerts: *name == rule.condition && value.is_some_and(|v| v != 0.0),
+            alerts: rule.record.is_none() && *name == rule.condition && value.is_some_and(|v| v != 0.0),
         })
         .collect();
     Preview {
@@ -822,8 +850,12 @@ async fn submit(
         Err(problem) => return editor(&base, &pool, desk, draft, problem, None, StatusCode::BAD_REQUEST).await,
     };
     if form.get("action").is_some_and(|a| a == "preview") {
-        // Running queries needs the same right as saving them.
-        if let Err(error) = rules::require_folder(&pool, &desk.me, &rule.folder_uid, EDIT).await {
+        // Running queries needs the same rights as saving them.
+        let allowed = async {
+            rules::require_folder(&pool, &desk.me, &rule.folder_uid, EDIT).await?;
+            rules::require_sources(&pool, &desk.me, &rule).await
+        };
+        if let Err(error) = allowed.await {
             let status = error.status();
             return editor(&base, &pool, desk, draft, error.to_string(), None, status).await;
         }
