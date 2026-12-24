@@ -607,7 +607,7 @@ async fn draw_marked(
         "barchart" => Some(Kind::Bar),
         "stat" => Some(Kind::Stat),
         "table" => None,
-        kind if panels::KINDS.contains(&kind) => None,
+        kind if panels::draws(kind) => None,
         kind if panels::LISTS.contains(&kind) => {
             let listing = panels::Listing {
                 pool: &pool,
@@ -679,7 +679,7 @@ async fn draw_marked(
         return view;
     }
     let rendered = match chart_kind {
-        None if panels::KINDS.contains(&kind.as_str()) => {
+        None if panels::draws(&kind) => {
             let mut series = series_of(&frames, range.to, false);
             if series.len() > MAX_SERIES {
                 view.notes
