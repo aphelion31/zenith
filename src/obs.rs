@@ -267,6 +267,9 @@ pub async fn start(settings: &Settings, pool: &PgPool, metrics_bind: Option<Stri
             .unwrap_or(10);
         tokio::spawn(graphite(address.to_owned(), prefix.to_owned(), seconds, pool.clone()));
     }
+    if let Some(name) = get("instance_name") {
+        let _ = INSTANCE.set(name.to_owned());
+    }
     if get("metrics.classic_http_histogram_enabled") == Some("false") {
         let _ = NO_BUCKETS.set(());
     }
@@ -390,13 +393,22 @@ fn render(pool: &PgPool) -> impl IntoResponse + use<> {
     ([(header::CONTENT_TYPE, "text/plain; version=0.0.4")], exposition(pool))
 }
 
+/// Set once from `instance_name`.
+static INSTANCE: OnceLock<String> = OnceLock::new();
+
 /// Set once from `metrics.classic_http_histogram_enabled`, off leaves only sum and count.
 static NO_BUCKETS: OnceLock<()> = OnceLock::new();
 
 fn exposition(pool: &PgPool) -> String {
     let mut out = String::new();
     let _ = writeln!(out, "# TYPE zenith_build_info gauge");
-    let _ = writeln!(out, "zenith_build_info{{version=\"{}\"}} 1", env!("CARGO_PKG_VERSION"));
+    let instance = INSTANCE.get().map(|name| format!(",instance_name=\"{name}\""));
+    let _ = writeln!(
+        out,
+        "zenith_build_info{{version=\"{}\"{}}} 1",
+        env!("CARGO_PKG_VERSION"),
+        instance.unwrap_or_default()
+    );
     let _ = writeln!(out, "# TYPE zenith_database_connections gauge");
     let _ = writeln!(out, "zenith_database_connections{{state=\"open\"}} {}", pool.size());
     let _ = writeln!(out, "zenith_database_connections{{state=\"idle\"}} {}", pool.num_idle());
@@ -661,6 +673,7 @@ mod tests {
         let settings = settings(&[
             ("ZENITH_LOG_USER_FACING_DEFAULT_ERROR", "Ask the operator"),
             ("ZENITH_METRICS_CLASSIC_HTTP_HISTOGRAM_ENABLED", "false"),
+            ("ZENITH_INSTANCE_NAME", "eu-1"),
         ]);
         start(&settings, &pool, None).await.unwrap();
         let broken = Error::from(sqlx::Error::PoolClosed).into_response();
@@ -670,6 +683,7 @@ mod tests {
         let text = exposition(&pool);
         assert!(text.contains("_count{method=\"GET\",route=\"/histogram\""), "{text}");
         assert!(!text.contains("_bucket{"), "{text}");
+        assert!(text.contains(",instance_name=\"eu-1\"}"), "{text}");
     }
 
     #[sqlx::test]

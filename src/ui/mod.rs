@@ -52,6 +52,8 @@ use axum::{
     response::{Html, IntoResponse, Redirect, Response},
     routing::get,
 };
+use base64::{Engine as _, engine::general_purpose::STANDARD};
+use sha2::{Digest as _, Sha256};
 use sqlx::PgPool;
 
 use crate::{
@@ -105,7 +107,29 @@ static VERSION: LazyLock<String> = LazyLock::new(|| {
 
 /// The path prefix Zenith is reached under, without a trailing slash. Empty when served at the root.
 #[derive(Clone)]
-struct Base(Arc<str>);
+struct Base(Arc<str>, Arc<Web>);
+
+/// Where the assets come from and what pages may post to, from the settings.
+#[derive(Default)]
+struct Web {
+    /// `server.cdn_url`, empty when the assets come from Zenith itself.
+    cdn: String,
+    /// `security.asset_sri_checks_enabled`.
+    sri: bool,
+    /// `security.form_action_additional_hosts`.
+    forms: String,
+}
+
+impl Web {
+    fn read(settings: &crate::platform::Settings) -> Self {
+        let get = |key| crate::platform::value(settings, key).unwrap_or_default();
+        Self {
+            cdn: get("server.cdn_url").trim_end_matches('/').to_owned(),
+            sri: get("security.asset_sri_checks_enabled") == "true",
+            forms: get("security.form_action_additional_hosts").to_owned(),
+        }
+    }
+}
 
 impl Base {
     fn new(value: &str) -> Self {
@@ -115,7 +139,7 @@ impl Base {
         if !valid {
             tracing::warn!("ZENITH_BASE_PATH is not a plain path, ignoring it");
         }
-        Self(if valid { value.into() } else { "".into() })
+        Self(if valid { value.into() } else { "".into() }, Arc::default())
     }
 
     fn url(&self, path: &str) -> String {
@@ -123,7 +147,14 @@ impl Base {
     }
 
     fn asset(&self, name: &str) -> String {
-        format!("{}/static/{name}?v={}", self.0, *VERSION)
+        let from = if self.1.cdn.is_empty() { &*self.0 } else { &self.1.cdn };
+        format!("{from}/static/{name}?v={}", *VERSION)
+    }
+
+    /// What the browser checks an asset against, when it should.
+    fn integrity(&self, name: &str) -> Option<String> {
+        let (_, _, body) = ASSETS.iter().find(|asset| asset.0 == name && self.1.sri)?;
+        Some(format!("sha256-{}", STANDARD.encode(Sha256::digest(body.as_bytes()))))
     }
 
     /// Orbit serves its tools under this prefix and provides its own session bar there.
@@ -133,7 +164,11 @@ impl Base {
 }
 
 pub fn router() -> Router<AppState> {
-    routes(Base::new(&std::env::var("ZENITH_BASE_PATH").unwrap_or_default())).merge(image::router())
+    let mut base = Base::new(&std::env::var("ZENITH_BASE_PATH").unwrap_or_default());
+    // A wrong value has already stopped the server.
+    let settings = crate::platform::read(|name| std::env::var(name).ok()).unwrap_or_default();
+    base.1 = Arc::new(Web::read(&settings));
+    routes(base).merge(image::router())
 }
 
 fn routes(base: Base) -> Router<AppState> {
@@ -396,17 +431,34 @@ async fn asset(Path(name): Path<String>) -> Response {
     ([(header::CONTENT_TYPE, *kind), cache], *body).into_response()
 }
 
+fn policy(base: &Base) -> String {
+    let inline = if base.in_orbit() { " 'unsafe-inline'" } else { "" };
+    let Web { cdn, forms, .. } = &*base.1;
+    let cdn = if cdn.is_empty() {
+        String::new()
+    } else {
+        format!(" {cdn}/")
+    };
+    let forms = if forms.is_empty() {
+        String::new()
+    } else {
+        format!(" {forms}")
+    };
+    format!(
+        "default-src 'self'; img-src 'self' data:{cdn}; style-src 'self'{inline}{cdn}; script-src 'self'{cdn}; \
+         object-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'{forms}"
+    )
+}
+
 async fn security(State(base): State<Base>, request: Request, next: Next) -> Response {
     let mut response = next.run(request).await;
     // 'unsafe-inline' is for styles only and only under Orbit: its session bar (/api/v1/orbit/session-bar.js)
     // styles itself inline. Zenith's own pages use no inline style, and script-src stays 'self' everywhere.
-    let csp = if base.in_orbit() {
-        "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'"
-    } else {
-        "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; object-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'"
-    };
+    let csp = policy(&base);
     let headers = response.headers_mut();
-    headers.insert(header::CONTENT_SECURITY_POLICY, HeaderValue::from_static(csp));
+    if let Ok(csp) = HeaderValue::from_str(&csp) {
+        headers.insert(header::CONTENT_SECURITY_POLICY, csp);
+    }
     headers.insert(header::X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
     headers.insert(header::REFERRER_POLICY, HeaderValue::from_static("no-referrer"));
     headers
@@ -553,6 +605,25 @@ mod tests {
             assert!(headers[header::CACHE_CONTROL].to_str().unwrap().contains("immutable") && !body.is_empty());
         }
         assert_eq!(send(&pool, "", "GET", "/static/nope.js", None).await.0, 404);
+    }
+
+    #[test]
+    fn a_cdn_integrity_and_form_hosts_reach_pages_and_policy() {
+        let mut base = Base::new("/z");
+        assert_eq!(base.integrity("app.js"), None);
+        assert!(base.asset("app.js").starts_with("/z/static/app.js?v="));
+        assert!(policy(&base).ends_with("form-action 'self'"));
+        let settings = vec![
+            ("server.cdn_url", "https://cdn.test/a/".to_owned()),
+            ("security.asset_sri_checks_enabled", "true".to_owned()),
+            ("security.form_action_additional_hosts", "f.test".to_owned()),
+        ];
+        base.1 = Arc::new(Web::read(&settings));
+        assert!(base.asset("app.js").starts_with("https://cdn.test/a/static/app.js?v="));
+        assert!(base.integrity("app.js").unwrap().starts_with("sha256-"));
+        let policy = policy(&base);
+        assert!(policy.contains("script-src 'self' https://cdn.test/a/;"), "{policy}");
+        assert!(policy.ends_with("form-action 'self' f.test"), "{policy}");
     }
 
     #[sqlx::test]

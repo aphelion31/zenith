@@ -16,7 +16,15 @@ type Check = fn(&str) -> bool;
 
 /// A content security policy that can be sent as it is. Placeholders are not filled in.
 fn policy(value: &str) -> bool {
-    !value.contains('$') && HeaderValue::from_str(value).is_ok()
+    !value.replace(FORM_HOSTS, "").contains('$') && HeaderValue::from_str(value).is_ok()
+}
+
+/// The one placeholder a policy may hold, for `security.form_action_additional_hosts`.
+const FORM_HOSTS: &str = "$FORM_ACTION_ADDITIONAL_HOSTS";
+
+/// Host names separated by spaces, with nothing that would start another directive.
+fn hosts(value: &str) -> bool {
+    value.chars().all(|c| c.is_ascii_alphanumeric() || " .-:*/".contains(c))
 }
 
 const DEFAULT_POLICY: &str = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; \
@@ -66,7 +74,9 @@ pub fn security_headers(settings: &Settings) -> Vec<(HeaderName, HeaderValue)> {
         ),
     ] {
         if on(switch, false) {
-            add(name, value(settings, template).unwrap_or(DEFAULT_POLICY));
+            let hosts = value(settings, "security.form_action_additional_hosts").unwrap_or_default();
+            let policy = value(settings, template).unwrap_or(DEFAULT_POLICY);
+            add(name, &policy.replace(FORM_HOSTS, hosts));
         }
     }
     found
@@ -262,6 +272,14 @@ const SETTINGS: &[(&str, Check)] = &[
     ("live.message_size_limit", positive),
     ("log.console.format", |v| matches!(v, "text" | "console" | "json")),
     ("metrics.enabled", flag),
+    ("instance_name", |v| {
+        v.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c))
+    }),
+    ("database.locking_attempt_timeout_sec", count),
+    ("security.asset_sri_checks_enabled", flag),
+    ("security.form_action_additional_hosts", hosts),
+    ("server.cdn_url", web),
+    ("server.enable_gzip", flag),
     ("metrics.disable_total_stats", flag),
     ("metrics.total_stats_collector_interval_seconds", positive),
     ("smtp.enable_tracing", flag),
@@ -544,6 +562,46 @@ pub fn secure(router: Router, headers: Vec<(HeaderName, HeaderValue)>) -> Router
     }))
 }
 
+/// Gzips text for browsers that take it, when `server.enable_gzip` asks for it.
+pub fn compress(router: Router, settings: &Settings) -> Router {
+    if value(settings, "server.enable_gzip") != Some("true") {
+        return router;
+    }
+    router.layer(axum::middleware::from_fn(gzip))
+}
+
+async fn gzip(request: Request, next: Next) -> Response {
+    let taken = request.headers().get(header::ACCEPT_ENCODING);
+    let taken = taken.and_then(|v| v.to_str().ok()).is_some_and(|v| v.contains("gzip"));
+    let response = next.run(request).await;
+    let kind = response.headers().get(header::CONTENT_TYPE);
+    let kind = kind.and_then(|v| v.to_str().ok()).unwrap_or_default();
+    // A stream of events has to arrive as it is written.
+    let text = kind.starts_with("text/") && !kind.starts_with("text/event-stream")
+        || ["json", "javascript", "svg"].iter().any(|part| kind.contains(part));
+    if !taken || !text || response.headers().contains_key(header::CONTENT_ENCODING) {
+        return response;
+    }
+    let (mut parts, body) = response.into_parts();
+    let packed = async {
+        let body = axum::body::to_bytes(body, usize::MAX).await.ok()?;
+        let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+        std::io::Write::write_all(&mut gz, &body).ok()?;
+        gz.finish().ok()
+    };
+    let Some(packed) = packed.await else {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    };
+    parts.headers.remove(header::CONTENT_LENGTH);
+    parts
+        .headers
+        .insert(header::CONTENT_ENCODING, HeaderValue::from_static("gzip"));
+    parts
+        .headers
+        .append(header::VARY, HeaderValue::from_static("accept-encoding"));
+    Response::from_parts(parts, axum::body::Body::from(packed))
+}
+
 /// Features that a setting can switch off, by the paths that belong to them.
 fn switched_off(path: &str, off: &[&str]) -> bool {
     off.iter().any(|key| match *key {
@@ -823,6 +881,52 @@ mod tests {
         configure(&pool, &[]).await;
         viewer(&pool).await;
         assert!(!age().await);
+    }
+
+    #[tokio::test]
+    async fn text_is_gzipped_when_asked_for() {
+        let send = |pairs: &[(&str, &str)], accept: &'static str| {
+            let router = Router::new().route("/", get(|| async { "hello hello hello" }));
+            let router = compress(router, &from(pairs).unwrap());
+            async move {
+                let request = axum::http::Request::get("/")
+                    .header(header::ACCEPT_ENCODING, accept)
+                    .body(axum::body::Body::empty())
+                    .unwrap();
+                let response = router.oneshot(request).await.unwrap();
+                let coded = response.headers().contains_key(header::CONTENT_ENCODING);
+                let body = axum::body::to_bytes(response.into_body(), 1024).await.unwrap();
+                (coded, body)
+            }
+        };
+        let on = [("ZENITH_SERVER_ENABLE_GZIP", "true")];
+        let (coded, body) = send(&on, "br, gzip").await;
+        assert!(coded);
+        let mut plain = String::new();
+        std::io::Read::read_to_string(&mut flate2::read::GzDecoder::new(&body[..]), &mut plain).unwrap();
+        assert_eq!(plain, "hello hello hello");
+        assert!(!send(&on, "br").await.0);
+        assert!(!send(&[], "gzip").await.0);
+    }
+
+    #[test]
+    fn form_hosts_fill_their_place_in_a_policy() {
+        let settings = from(&[
+            ("ZENITH_SECURITY_CONTENT_SECURITY_POLICY", "true"),
+            (
+                "ZENITH_SECURITY_CONTENT_SECURITY_POLICY_TEMPLATE",
+                "form-action 'self' $FORM_ACTION_ADDITIONAL_HOSTS",
+            ),
+            ("ZENITH_SECURITY_FORM_ACTION_ADDITIONAL_HOSTS", "a.test b.test"),
+        ])
+        .unwrap();
+        let headers = security_headers(&settings);
+        assert!(
+            headers
+                .iter()
+                .any(|(_, value)| value == "form-action 'self' a.test b.test")
+        );
+        assert!(from(&[("ZENITH_SECURITY_FORM_ACTION_ADDITIONAL_HOSTS", "a; script-src *")]).is_err());
     }
 
     #[sqlx::test]
