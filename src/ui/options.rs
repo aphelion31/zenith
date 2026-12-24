@@ -411,6 +411,31 @@ fn tone(color: &str) -> &'static str {
 }
 
 /// The scheme of a field, with what to tell the reader when it is only approximated.
+/// Every colour mode `scheme` draws, with the name the panel editor offers it by.
+pub const SCHEMES: &[(&str, &str)] = &[
+    ("thresholds", "From the thresholds"),
+    ("fixed", "One colour"),
+    ("shades", "Shades of one colour"),
+    ("palette-classic", "Palette, by series"),
+    ("palette-classic-by-name", "Palette, by name"),
+    ("palette-colorblind", "Palette, safe for colour blindness"),
+    ("continuous-viridis", "Viridis"),
+    ("continuous-cividis", "Cividis"),
+    ("continuous-magma", "Magma"),
+    ("continuous-inferno", "Inferno"),
+    ("continuous-plasma", "Plasma"),
+    ("continuous-GrYlRd", "Green, yellow, red"),
+    ("continuous-RdYlGr", "Red, yellow, green"),
+    ("continuous-BlYlRd", "Blue, yellow, red"),
+    ("continuous-YlRd", "Yellow, red"),
+    ("continuous-BlPu", "Blue, purple"),
+    ("continuous-YlBl", "Yellow, blue"),
+    ("continuous-blues", "Blues"),
+    ("continuous-greens", "Greens"),
+    ("continuous-reds", "Reds"),
+    ("continuous-purples", "Purples"),
+];
+
 fn scheme(color: &Value) -> (Scheme, Option<String>) {
     let mode = color["mode"].as_str().unwrap_or_default();
     let ramp: &'static [&'static str] = match mode {
@@ -986,6 +1011,9 @@ mod tests {
             [Some("level-ok"), Some("level-warn"), Some("level-bad")]
         );
         assert!(with(json!({ "mode": "continuous-viridis" })).color_note.is_none());
+        for (mode, _) in super::SCHEMES {
+            assert!(with(json!({ "mode": mode })).color_note.is_none(), "{mode}");
+        }
         assert!(with(json!({ "mode": "rainbow" })).color_note.is_some());
     }
 
