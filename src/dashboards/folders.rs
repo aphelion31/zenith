@@ -63,6 +63,7 @@ async fn load(pool: &PgPool, me: &Session, uid: &str) -> Result<Json<Value>, Err
              'version', f.version, 'url', '/dashboards/f/' || f.uid,
              'created', f.created_at, 'updated', f.updated_at, 'createdBy', c.email, 'updatedBy', u.email,
              'parentUid', p.uid,
+             'hasAcl', EXISTS (SELECT 1 FROM dashboard_acl a WHERE a.folder_id = f.id),
              'parents', (SELECT coalesce(jsonb_agg(
                  jsonb_build_object('id', id, 'uid', uid, 'title', title) ORDER BY depth DESC), '[]')
                  FROM up WHERE access_level(NULL, id, $3, $4) > 0))),
@@ -95,6 +96,8 @@ struct Page {
     parent_uid: Option<String>,
     limit: Option<u32>,
     page: Option<u32>,
+    /// `Edit` leaves the folders one may write to.
+    permission: Option<String>,
 }
 
 async fn list(me: Session, State(pool): State<PgPool>, Query(q): Query<Page>) -> Result<Json<Value>, Error> {
@@ -107,7 +110,7 @@ async fn list(me: Session, State(pool): State<PgPool>, Query(q): Query<Page>) ->
              FROM folder f LEFT JOIN folder p
                  ON p.id = f.parent_id AND access_level(NULL, p.id, $5, $6) > 0
              WHERE f.org_id = $1 AND p.uid IS NOT DISTINCT FROM $2
-                 AND access_level(NULL, f.id, $5, $6) > 0
+                 AND access_level(NULL, f.id, $5, $6) >= $7
              ORDER BY lower(f.title), f.id LIMIT $3 OFFSET $4) s",
     )
     .bind(me.org_id)
@@ -116,6 +119,11 @@ async fn list(me: Session, State(pool): State<PgPool>, Query(q): Query<Page>) ->
     .bind(offset)
     .bind(me.account_id)
     .bind(&me.org_role)
+    .bind(if q.permission.as_deref() == Some("Edit") {
+        permissions::EDIT
+    } else {
+        permissions::VIEW
+    })
     .fetch_one(&pool)
     .await?;
     Ok(Json(folders))
@@ -276,13 +284,15 @@ pub(crate) async fn counts(
     let mut conn = pool.acquire().await?;
     permissions::folder(&mut conn, &me, &uid, permissions::VIEW).await?;
     let ids = subtree(&mut conn, me.org_id, &uid).await?;
-    let (folders, dashboards, panels): (i64, i64, i64) = sqlx::query_as(
+    let (folders, dashboards, panels, rules): (i64, i64, i64, i64) = sqlx::query_as(
         "SELECT (SELECT count(*) FROM folder WHERE org_id = $1 AND id = ANY($2)
                     AND access_level(NULL, id, $3, $4) > 0),
                 (SELECT count(*) FROM dashboard WHERE org_id = $1 AND folder_id = ANY($2)
                     AND access_level(id, folder_id, $3, $4) > 0),
                 (SELECT count(*) FROM library_element WHERE org_id = $1 AND folder_id = ANY($2)
-                    AND access_level(NULL, folder_id, $3, $4) > 0)",
+                    AND access_level(NULL, folder_id, $3, $4) > 0),
+                (SELECT count(*) FROM alert_rule r JOIN folder f ON f.org_id = r.org_id AND f.uid = r.folder_uid
+                    WHERE r.org_id = $1 AND f.id = ANY($2) AND access_level(NULL, f.id, $3, $4) > 0)",
     )
     .bind(me.org_id)
     .bind(&ids)
@@ -291,7 +301,7 @@ pub(crate) async fn counts(
     .fetch_one(&mut *conn)
     .await?;
     Ok(Json(
-        json!({ "folder": folders - 1, "dashboard": dashboards, "librarypanel": panels }),
+        json!({ "folder": folders - 1, "dashboard": dashboards, "librarypanel": panels, "alertrule": rules }),
     ))
 }
 

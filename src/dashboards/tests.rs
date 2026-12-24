@@ -131,6 +131,11 @@ async fn a_folder_with_dashboards_is_only_deleted_on_request(pool: PgPool) {
     dashboard(&pool, "d1", Some("b"), &[]).await;
     let (_, counts) = get(&pool, "/api/folders/a/counts").await;
     assert_eq!((&counts["folder"], &counts["dashboard"]), (&json!(1), &json!(1)));
+    assert_eq!(counts["alertrule"], 0);
+    assert_eq!(get(&pool, "/api/folders/a").await.1["hasAcl"], false);
+    set_role(&pool, "Viewer").await;
+    assert_eq!(get(&pool, "/api/folders?permission=Edit").await.1, json!([]));
+    set_role(&pool, "Editor").await;
 
     assert_eq!(delete(&pool, "/api/folders/a").await, 400);
     assert_eq!(get(&pool, "/api/dashboards/uid/d1").await.0, 200);

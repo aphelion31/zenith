@@ -30,6 +30,9 @@ pub(crate) struct Preferences {
     home_dashboard_uid: Option<String>,
     #[serde(rename = "homeURL", skip_serializing_if = "Option::is_none")]
     home_url: Option<String>,
+    /// The older way to name the home dashboard, stored as its uid.
+    #[serde(skip_serializing)]
+    home_dashboard_id: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     theme: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -58,9 +61,19 @@ async fn write(
     pool: &PgPool,
     me: &Session,
     account_id: i64,
-    new: Preferences,
+    mut new: Preferences,
     merge: bool,
 ) -> Result<Json<Value>, Error> {
+    if let Some(id) = new
+        .home_dashboard_id
+        .filter(|id| *id > 0 && new.home_dashboard_uid.is_none())
+    {
+        new.home_dashboard_uid = sqlx::query_scalar("SELECT uid FROM dashboard WHERE org_id = $1 AND id = $2")
+            .bind(me.org_id)
+            .bind(id)
+            .fetch_optional(pool)
+            .await?;
+    }
     if !matches!(new.theme.as_deref(), None | Some("" | "light" | "dark" | "system")) {
         return Err(bad("Unknown theme"));
     }
