@@ -20,7 +20,7 @@
   </div>
   {% endif %}
 </div>
-<p><span class="state {{ status.state }}">{{ status.label }}</span> {% if !status.trouble.is_empty() %}<span class="muted">{{ status.trouble }}</span>{% endif %}</p>
+<p><span class="status {{ status.state }}">{{ status.label }}</span> {% if !status.trouble.is_empty() %}<span class="muted">{{ status.trouble }}</span>{% endif %}</p>
 <h2>Alerts of this rule</h2>
 {% if alerts.is_empty() %}
 <p class="muted">{% if paused %}A paused rule is not checked. Resume it to see alerts.{% else %}No alert yet. They appear after the first check.{% endif %}</p>

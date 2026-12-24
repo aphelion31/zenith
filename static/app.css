@@ -291,10 +291,10 @@ main p { max-width: 40rem; margin: 0 0 0.75rem; }
 .row-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: flex-start; gap: 0.5rem; }
 .confirm summary { list-style: none; cursor: pointer; }
 .confirm form { margin-top: 0.5rem; }
-.state { font-size: 0.875rem; font-weight: 600; }
-.state.firing { color: var(--destructive); }
-.state.pending { color: var(--series-3); }
-.state.paused, .state.unknown { color: var(--muted-foreground); }
+.status { font-size: 0.875rem; font-weight: 600; }
+.status.firing { color: var(--destructive); }
+.status.pending { color: var(--series-3); }
+.status.paused, .status.unknown { color: var(--muted-foreground); }
 .facts { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr); gap: 0.25rem 1.5rem; max-width: 40rem; }
 .facts dt { font-weight: 600; font-size: 0.875rem; }
 .facts dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }

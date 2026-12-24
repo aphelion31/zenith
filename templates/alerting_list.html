@@ -38,7 +38,7 @@
       <li>
         <div>
           <a class="board" href="{{ shell.base.url("/alerting/rules/") }}{{ r.uid|urlencode_strict }}">{{ r.title }}</a>
-          <p><span class="state {{ r.status.state }}">{{ r.status.label }}</span>{% if r.recording %}<span class="tag">Records a metric</span>{% endif %}{% if !r.status.trouble.is_empty() %}<span class="muted">{{ r.status.trouble }}</span>{% endif %}</p>
+          <p><span class="status {{ r.status.state }}">{{ r.status.label }}</span>{% if r.recording %}<span class="tag">Records a metric</span>{% endif %}{% if !r.status.trouble.is_empty() %}<span class="muted">{{ r.status.trouble }}</span>{% endif %}</p>
         </div>
         {% if g.can_edit %}
         <div class="row-actions">
