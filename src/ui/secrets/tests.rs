@@ -12,7 +12,7 @@ async fn secrets_are_added_and_deleted_without_being_shown(pool: PgPool) {
     assert_eq!(send(&pool, "superadmin", page, Some(keeper)).await.0, 303);
     let value = "action=add-value&name=db&value=hunter2";
     assert_eq!(send(&pool, "superadmin", page, Some(value)).await.0, 303);
-    let (status, html) = send(&pool, "superadmin", page, None).await;
+    let (status, _, html) = send(&pool, "superadmin", page, None).await;
     assert_eq!(status, 200);
     assert!(html.contains("vault.example.com") && html.contains(">db<"), "{html}");
     assert!(!html.contains("hunter2") && !html.contains("t0ken"), "{html}");

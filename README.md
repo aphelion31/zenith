@@ -61,6 +61,11 @@ Commands: `zenith` serves, `zenith migrate`, `zenith create-org <name>`,
 `zenith set-role <email> <Viewer|Editor|Admin> [org-id]`, and `zenith rotate-key`
 (stop the server, run it with `ZENITH_NEW_SECRET_KEY` set, then start with the new key).
 
+## Secrets
+
+Org Admins keep secure values on `/admin/secrets` and use them as `$secret:<name>` in secret fields.
+A value can live in HashiCorp Vault (KV version 2). Zenith reads it again every five minutes.
+
 ## Provisioning
 
 Set `ZENITH_PATHS_PROVISIONING` to an absolute folder. Files are applied at start and by
