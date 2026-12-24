@@ -1878,7 +1878,7 @@ toggle	excludeRedundantManagedPermissions	todo
 toggle	exploreLogsAggregatedMetrics	todo
 toggle	exploreLogsShardSplitting	todo
 toggle	externalServiceAccounts	todo
-toggle	externalSnapshotsK8SAPIPush	n/a	External snapshots would send dashboard data to a third-party service
+toggle	externalSnapshotsK8SAPIPush	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	externalSnapshotsSupportLegacyAPI	n/a	External snapshots would send dashboard data to a third-party service
 toggle	faroDatasourceSelector	todo
 toggle	faroSessionReplay	todo
