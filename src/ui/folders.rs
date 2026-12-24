@@ -121,10 +121,13 @@ async fn access(pool: &PgPool, me: &Session, items: Result<Json<Value>, Error>) 
         "SELECT 'team:' || id, 'Team ' || name FROM team WHERE org_id = $1
          UNION ALL
          SELECT 'user:' || a.id, a.email FROM org_member m JOIN account a ON a.id = m.account_id
-         WHERE m.org_id = $1
+         WHERE m.org_id = $1 AND ($2::bigint IS NULL OR a.id = $2 OR NOT a.email = ANY(string_to_array(
+             lower(replace(coalesce((SELECT value FROM server_setting WHERE key = 'users.hidden_users'), ''),
+             ' ', '')), ',')))
          ORDER BY 2 LIMIT 1000",
     )
     .bind(me.org_id)
+    .bind((!me.is_admin).then_some(me.account_id))
     .fetch_all(pool)
     .await?;
     candidates.extend(others);

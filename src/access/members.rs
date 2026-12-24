@@ -39,6 +39,8 @@ macro_rules! members {
            FROM account a JOIN org_member m ON m.account_id = a.id
            WHERE NOT a.is_service AND m.org_id = $1
            AND (strpos(a.email, lower($2)) > 0 OR strpos(lower(a.name), lower($2)) > 0)
+           AND ($4::bigint IS NULL OR a.id = $4 OR NOT a.email = ANY(string_to_array(lower(replace(coalesce(
+               (SELECT value FROM server_setting WHERE key = 'users.hidden_users'), ''), ' ', '')), ',')))
            ORDER BY a.email LIMIT $3"#
     };
 }
@@ -49,11 +51,13 @@ pub(crate) struct Find {
     limit: Option<i64>,
 }
 
-async fn members_of(pool: &PgPool, org_id: i64, find: Find) -> Result<Json<Value>, Error> {
+/// `viewer` is the one whom `users.hidden_users` hides others from, none for a superadmin.
+async fn members_of(pool: &PgPool, org_id: i64, viewer: Option<i64>, find: Find) -> Result<Json<Value>, Error> {
     let Db(found) = sqlx::query_scalar(rows!(members!()))
         .bind(org_id)
         .bind(find.query.unwrap_or_default())
         .bind(find.limit.filter(|limit| *limit > 0))
+        .bind(viewer)
         .fetch_one(pool)
         .await?;
     Ok(Json(found))
@@ -65,7 +69,8 @@ pub(crate) async fn list(
     Query(find): Query<Find>,
 ) -> Result<Json<Value>, Error> {
     require(&me, &pool, "org.users:read").await?;
-    members_of(&pool, me.org_id, find).await
+    let viewer = (!me.is_admin).then_some(me.account_id);
+    members_of(&pool, me.org_id, viewer, find).await
 }
 
 async fn lookup(me: Session, pool: State<PgPool>, find: Query<Find>) -> Result<Json<Value>, Error> {
@@ -79,7 +84,7 @@ pub(crate) async fn list_in(
     Query(find): Query<Find>,
 ) -> Result<Json<Value>, Error> {
     me.require_admin()?;
-    members_of(&pool, org_id, find).await
+    members_of(&pool, org_id, None, find).await
 }
 
 async fn search_in(

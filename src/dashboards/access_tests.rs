@@ -420,3 +420,26 @@ async fn a_public_panel_runs_the_stored_query_only(pool: PgPool) {
     restrict(&pool, "/api/dashboards/uid/d/permissions", json!([])).await;
     assert_eq!(visit(path, json!({})).await.0, 404);
 }
+
+#[sqlx::test]
+async fn a_dashboard_file_is_the_home_of_those_who_chose_none(pool: PgPool) {
+    let path = std::env::temp_dir().join(format!("zenith-home-{}.json", std::process::id()));
+    std::fs::write(&path, r#"{ "title": "Start here", "panels": [] }"#).unwrap();
+    sqlx::query("INSERT INTO server_setting (key, value) VALUES ('dashboards.default_home_dashboard_path', $1)")
+        .bind(path.to_str().unwrap())
+        .execute(&pool)
+        .await
+        .unwrap();
+    for _ in 0..2 {
+        let found = crate::tests::call(&pool, "GET", "/api/dashboards/home", Some("superadmin"), None)
+            .await
+            .1;
+        assert_eq!(found["redirectUri"], "/d/default-home/start-here", "{found}");
+    }
+    let versions: i64 = sqlx::query_scalar("SELECT count(*) FROM dashboard_version")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(versions, 1);
+    std::fs::remove_file(path).unwrap();
+}

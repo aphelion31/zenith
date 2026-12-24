@@ -745,7 +745,7 @@ config	cloud_migration.validate_key_timeout	n/a	Zenith has no hosted cloud to mi
 config	dashboard_cleanup.batch_size	done
 config	dashboard_cleanup.interval	done
 config	dashboards.dashboard_performance_metrics	n/a	It names dashboards whose drawing in the browser is timed, and Zenith draws them on the server
-config	dashboards.default_home_dashboard_path	todo
+config	dashboards.default_home_dashboard_path	done	The dashboard in that file is the home of those who chose none
 config	dashboards.default_preload	n/a	Zenith draws every panel on the server before the page is sent, so there is nothing to preload
 config	dashboards.min_refresh_interval	done
 config	dashboards.panel_series_limit	done
@@ -1322,7 +1322,7 @@ config	users.default_theme	done
 config	users.external_manage_info	n/a	Users are managed in Orbit, Zenith has no invite page to redirect
 config	users.external_manage_link_name	n/a	Users are managed in Orbit, Zenith has no invite page to redirect
 config	users.external_manage_link_url	n/a	Users are managed in Orbit, Zenith has no invite page to redirect
-config	users.hidden_users	todo
+config	users.hidden_users	done	Left out of member lists and permission pickers for everyone but superadmins and themselves
 config	users.home_page	done
 config	users.last_seen_update_interval	done
 config	users.login_default_org_id	n/a	There is no sign-in step to redirect after: every request carries Orbit's ticket
