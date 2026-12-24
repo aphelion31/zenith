@@ -473,6 +473,29 @@ struct Metrics {
     error: String,
     scope: String,
     scopes: Vec<Scope>,
+    /// (prefix, how many names begin with it, address, current), the most common first.
+    prefixes: Vec<(String, usize, String, bool)>,
+    /// (label, address, current)
+    labels: Vec<(String, String, bool)>,
+    prefix: String,
+    label: String,
+}
+
+/// Prefixes and labels listed beside the names.
+const SIDE: usize = 30;
+
+/// The part of a metric name before its first underscore or colon, by convention what made it.
+fn prefix_of(name: &str) -> &str {
+    name.split(['_', ':']).next().unwrap_or(name)
+}
+
+/// The text values of the `data` list of a Prometheus answer.
+fn texts(answer: &Value) -> impl Iterator<Item = &str> {
+    answer["data"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
 }
 
 async fn metrics(
@@ -501,7 +524,13 @@ async fn metrics(
     let filter = field("filter").to_owned();
     let wanted = filter.to_lowercase();
     let mut names = Vec::new();
+    let mut labels = Vec::new();
     let mut error = String::new();
+    // Only a well formed label name reaches the selector.
+    let label = Some(field("label"))
+        .filter(|l| !l.is_empty() && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'))
+        .unwrap_or_default()
+        .to_owned();
     let scopes = match scopes::list(&pool, me.org_id).await {
         Ok(scopes) => scopes,
         Err(error) => return problem(base, Error::from(error).status()),
@@ -511,7 +540,11 @@ async fn metrics(
         .unwrap_or_default();
     if !source.is_empty() {
         let mut path = "api/v1/label/__name__/values".to_owned();
-        let matchers = scopes::narrowing(&scopes, std::slice::from_ref(&scope)).join(",");
+        let mut matchers = scopes::narrowing(&scopes, std::slice::from_ref(&scope));
+        if !label.is_empty() {
+            matchers.push(format!(r#"{label}!="""#));
+        }
+        let matchers = matchers.join(",");
         if !matchers.is_empty() {
             // Prometheus refuses a selector that would also match a series without labels.
             let selector = encode(&format!(r#"{{__name__=~".+",{matchers}}}"#));
@@ -519,16 +552,67 @@ async fn metrics(
         }
         match lookup(&pool, me.org_id, &source, &path).await {
             Ok(answer) => names.extend(
-                answer["data"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .filter_map(Value::as_str)
+                texts(&answer)
                     .filter(|name| name.to_lowercase().contains(&wanted))
                     .map(str::to_owned),
             ),
             Err(message) => error = message,
         }
+        if let Ok(answer) = lookup(&pool, me.org_id, &source, "api/v1/labels").await {
+            labels.extend(
+                texts(&answer)
+                    .filter(|l| *l != "__name__")
+                    .take(SIDE)
+                    .map(str::to_owned),
+            );
+        }
+    }
+    let prefix = field("prefix").to_owned();
+    let here = |prefix: &str, label: &str| {
+        let pairs = [
+            ("source", source.as_str()),
+            ("filter", &filter),
+            ("scope", &scope),
+            ("prefix", prefix),
+            ("label", label),
+        ];
+        let query: Vec<String> = pairs
+            .iter()
+            .filter(|p| !p.1.is_empty())
+            .map(|(name, value)| format!("{name}={}", encode(value)))
+            .collect();
+        base.url(&format!("/explore/metrics?{}", query.join("&")))
+    };
+    let mut counts = std::collections::BTreeMap::<&str, usize>::new();
+    for name in &names {
+        *counts.entry(prefix_of(name)).or_default() += 1;
+    }
+    let mut counts: Vec<(&str, usize)> = counts.into_iter().collect();
+    counts.sort_by_key(|c| std::cmp::Reverse(c.1));
+    // Picking the current one again lets go of it.
+    let prefixes = counts
+        .into_iter()
+        .take(SIDE)
+        .map(|(one, count)| {
+            let current = one == prefix;
+            (
+                one.to_owned(),
+                count,
+                here(if current { "" } else { one }, &label),
+                current,
+            )
+        })
+        .collect();
+    let labels = labels
+        .into_iter()
+        .map(|one| {
+            let current = one == label;
+            let to = here(&prefix, if current { "" } else { &one });
+            (one, to, current)
+        })
+        .collect();
+    if !prefix.is_empty() {
+        names.retain(|name| prefix_of(name) == prefix);
     }
     let total = names.len();
     let names = names
@@ -550,6 +634,10 @@ async fn metrics(
         error,
         scope,
         scopes,
+        prefixes,
+        labels,
+        prefix,
+        label,
     };
     page(StatusCode::OK, &view)
 }

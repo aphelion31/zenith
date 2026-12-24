@@ -1875,7 +1875,7 @@ toggle	enableExtensionsAdminPage	n/a	Zenith loads no plugins
 toggle	enableSCIM	n/a	Identity provider sync: Orbit is the only identity source
 toggle	enableScopesInMetricsExplore	done	Metric names in Explore can be narrowed by a scope
 toggle	excludeRedundantManagedPermissions	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
-toggle	exploreLogsAggregatedMetrics	todo	No logs drilldown that reads the aggregated metrics of Loki (app row logsdrilldown)
+toggle	exploreLogsAggregatedMetrics	done
 toggle	exploreLogsShardSplitting	n/a	Replaced upstream by lokiShardSplitting, which has its own row
 toggle	externalServiceAccounts	n/a	Zenith loads no plugins
 toggle	externalSnapshotsK8SAPIPush	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
@@ -1923,7 +1923,7 @@ toggle	grafana.deprecationsV14	n/a	Switches parts of the upstream plugin catalog
 toggle	grafana.draftDashboards	done
 toggle	grafana.dynamicTraceToLogs	todo	The trace view has no link to the logs of a span
 toggle	grafana.enableScopesFirstMode	done	While an org has a default scope, one always applies
-toggle	grafana.exploreMetricsSidebar	todo	The metrics page filters by name only, with no sidebar of prefixes or labels
+toggle	grafana.exploreMetricsSidebar	done
 toggle	grafana.extensionSidebarFloating	n/a	Depends on the hosted upstream assistant service
 toggle	grafana.extensionSidebarPlacements	n/a	Depends on the hosted upstream assistant service
 toggle	grafana.filterablePanels	todo	A value in a state timeline, status history or histogram tooltip cannot be turned into a filter

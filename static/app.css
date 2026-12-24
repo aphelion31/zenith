@@ -584,3 +584,5 @@ pre.scroll { margin: 0; font-size: 0.8125rem; white-space: pre-wrap; overflow-wr
 .sql-name { text-decoration: underline; }
 .sql-text, .sql-number { color: var(--muted-foreground); }
 .sql-offers { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+@media (min-width: 56rem) { .split.sidebar { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); } }
+.sidebar [aria-current] { font-weight: 700; }
