@@ -9,6 +9,9 @@
   <select class="select" id="{{ f.name }}" name="{{ f.name }}">
     {% for (value, label) in f.choices %}<option value="{{ value }}"{% if *value == f.value %} selected{% endif %}>{{ label }}</option>{% endfor %}
   </select>
+  {% elif f.control == "json" %}
+  <label for="{{ f.name }}">{{ f.label }}</label>
+  <textarea class="textarea mono" id="{{ f.name }}" name="{{ f.name }}" rows="8" maxlength="20000" spellcheck="false">{{ f.value }}</textarea>
   {% else %}
   <label for="{{ f.name }}">{{ f.label }}</label>
   <input class="input" type="{{ f.control }}" id="{{ f.name }}" name="{{ f.name }}" value="{{ f.value }}" maxlength="500">

@@ -119,7 +119,7 @@ async fn view_draws_every_panel_type_from_query_results(pool: PgPool) {
             panel(3, "stat", "Latest", "4,5,6789"),
             panel(4, "table", "Readings", "11,12"),
             { "id": 5, "type": "text", "title": "Notes", "gridPos": { "y": 5 }, "options": { "content": "<b>hi</b>" } },
-            panel(6, "geomap", "Map", "1"),
+            panel(6, "someplugin", "Map", "1"),
             { "id": 7, "type": "timeseries", "title": "Broken", "gridPos": { "y": 7 },
               "targets": [{ "refId": "A", "datasource": { "uid": "gone" } }] },
         ]}),
@@ -135,7 +135,7 @@ async fn view_draws_every_panel_type_from_query_results(pool: PgPool) {
         "6789",
         ">11</td>",
         "&lt;b&gt;hi",
-        "Zenith cannot draw geomap panels yet",
+        "Zenith cannot draw someplugin panels yet",
         "Data source not found",
         "panel w12",
     ] {

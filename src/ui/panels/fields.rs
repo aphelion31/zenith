@@ -10,8 +10,12 @@ enum Input {
     Flag(bool),
     Text,
     Number,
+    /// A number that may have a sign and decimals.
+    Decimal,
     /// Several words, separated by commas.
     List,
+    /// Written as JSON. What does not parse is kept as text, so nothing typed is lost.
+    Json,
     /// (stored value, label). The first is the default.
     Choice(&'static [(&'static str, &'static str)]),
 }
@@ -166,6 +170,16 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("fields.close", "Close column", Input::Text),
             ("fields.volume", "Volume column", Input::Text),
         ],
+        "canvas" => &[(
+            "root.elements",
+            "Elements as a JSON list, each with type, name, config.text and placement",
+            Input::Json,
+        )],
+        "geomap" => &[
+            ("view.lat", "Latitude in the middle", Input::Decimal),
+            ("view.lon", "Longitude in the middle", Input::Decimal),
+            ("view.zoom", "Zoom, 1 shows the world", Input::Decimal),
+        ],
         _ => &[],
     }
 }
@@ -211,13 +225,19 @@ pub fn form(panel: &Value) -> askama::Result<String> {
                 Input::Flag(default) => ("flag", stored.as_bool().unwrap_or(*default), &[][..]),
                 Input::Choice(choices) => ("choice", false, *choices),
                 Input::Number => ("number", false, &[][..]),
-                Input::Text | Input::List => ("text", false, &[][..]),
+                Input::Json => ("json", false, &[][..]),
+                Input::Text | Input::List | Input::Decimal => ("text", false, &[][..]),
             };
             Field {
                 name: format!("o.{path}"),
                 label,
                 control,
-                value: shown(stored),
+                value: match input {
+                    Input::Json if !stored.is_null() && !stored.is_string() => {
+                        serde_json::to_string_pretty(stored).unwrap_or_default()
+                    }
+                    _ => shown(stored),
+                },
                 checked,
                 choices,
             }
@@ -249,6 +269,9 @@ pub fn apply(panel: &mut Value, form: &HashMap<String, String>) {
             ),
             Input::Choice(_) => typed.parse::<u64>().map_or_else(|_| json!(typed), |n| json!(n)),
             Input::Text => json!(typed),
+            Input::Decimal => typed.parse::<f64>().map_or(Value::Null, |n| json!(n)),
+            Input::Json if typed.is_empty() => Value::Null,
+            Input::Json => serde_json::from_str(typed).unwrap_or_else(|_| json!(typed)),
         };
         let mut slot = &mut panel["options"];
         for key in path.split('.') {
