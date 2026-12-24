@@ -9,4 +9,17 @@
   <label class="check"><input type="checkbox" name="draft"> Keep as a draft, out of lists and search until published</label>
   <button class="btn" type="submit">Create</button>
 </form>
+{% if !starters.is_empty() %}
+<h2>Or start from a ready-made one</h2>
+<ul class="boards">
+  {% for (value, name, what, source) in starters %}
+  <li>
+    <form class="filter" method="post">
+      <button class="btn" data-variant="outline" type="submit" name="starter" value="{{ value }}">{{ name }}<span class="sr-only"> on {{ source }}</span></button>
+      <span class="muted">{{ what }} Uses {{ source }}.</span>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
 {% endblock %}
