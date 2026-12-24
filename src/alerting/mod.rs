@@ -17,6 +17,7 @@ mod rules;
 pub mod send;
 mod silences;
 mod state;
+mod status;
 pub mod templates;
 
 /// Evaluates the rules and sends the notifications, for as long as the server runs.
@@ -37,4 +38,5 @@ pub fn router() -> Router<AppState> {
         .merge(mute_timings::router())
         .merge(policies::router())
         .merge(silences::router())
+        .merge(status::router())
 }

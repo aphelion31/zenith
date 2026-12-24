@@ -11,8 +11,13 @@ use axum::{
 use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgPool};
 
-use super::rules::{Row, Rule, from_row, refused};
-use crate::{AppState, error::Error, session::Session};
+use super::rules::{Row, Rule, from_row, refused, require_folder};
+use crate::{
+    AppState,
+    dashboards::permissions::{self, EDIT, VIEW},
+    error::Error,
+    session::Session,
+};
 
 /// The scheduler wakes up this often, so intervals are a multiple of it.
 const TICK_SECONDS: i32 = 10;
@@ -67,6 +72,7 @@ async fn read(
     State(pool): State<PgPool>,
     Path((folder, group)): Path<(String, String)>,
 ) -> Result<Json<Group>, Error> {
+    require_folder(&pool, &me, &folder, VIEW).await?;
     load(&mut *pool.acquire().await?, me.org_id, folder, group).await
 }
 
@@ -77,7 +83,7 @@ async fn save(
     Path((folder, title)): Path<(String, String)>,
     Json(group): Json<Group>,
 ) -> Result<Json<Group>, Error> {
-    me.require_editor()?;
+    require_folder(&pool, &me, &folder, EDIT).await?;
     let refuse = |problem| Error::new(StatusCode::BAD_REQUEST, problem);
     if group.interval <= 0 || group.interval % TICK_SECONDS != 0 {
         return Err(refuse("The interval must be a multiple of 10 seconds"));
@@ -92,6 +98,19 @@ async fn save(
         rule.admit(&pool, me.org_id).await?;
     }
     let mut tx = pool.begin().await?;
+    // A rule sent with the uid of one elsewhere moves here, which changes that folder too.
+    let least: Option<i32> = sqlx::query_scalar(
+        "SELECT min(access_level(NULL, f.id, $3, $4))
+         FROM alert_rule r JOIN folder f ON f.org_id = r.org_id AND f.uid = r.folder_uid
+         WHERE r.org_id = $1 AND r.uid = ANY($2)",
+    )
+    .bind(me.org_id)
+    .bind(rules.iter().map(|rule| rule.uid.as_str()).collect::<Vec<_>>())
+    .bind(me.account_id)
+    .bind(&me.org_role)
+    .fetch_one(&mut *tx)
+    .await?;
+    permissions::need(least.unwrap_or(EDIT), EDIT, "Alert rule not found")?;
     let mut kept = HashSet::new();
     for (position, rule) in (0_i32..).zip(&rules) {
         let uid: String = sqlx::query_scalar(
@@ -138,7 +157,7 @@ async fn remove(
     State(pool): State<PgPool>,
     Path((folder, group)): Path<(String, String)>,
 ) -> Result<StatusCode, Error> {
-    me.require_editor()?;
+    require_folder(&pool, &me, &folder, EDIT).await?;
     let done = sqlx::query("DELETE FROM alert_rule WHERE org_id = $1 AND folder_uid = $2 AND rule_group = $3")
         .bind(me.org_id)
         .bind(folder)

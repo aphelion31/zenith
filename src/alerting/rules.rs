@@ -18,7 +18,12 @@ use super::{
     state::{Policy, Reading},
     templates,
 };
-use crate::{AppState, error::Error, session::Session};
+use crate::{
+    AppState,
+    dashboards::permissions::{self, EDIT, VIEW},
+    error::Error,
+    session::Session,
+};
 
 const MAX_TITLE_CHARS: usize = 190;
 const NOT_FOUND: Error = Error::new(StatusCode::NOT_FOUND, "Alert rule not found");
@@ -265,15 +270,42 @@ pub fn from_row(org_id: i64, (uid, spec): Row) -> Rule {
 
 async fn list(me: Session, State(pool): State<PgPool>) -> Result<Json<Vec<Rule>>, Error> {
     let rows: Vec<Row> = sqlx::query_as(
-        "SELECT uid, spec FROM alert_rule WHERE org_id = $1 ORDER BY folder_uid, rule_group, position, title",
+        "SELECT r.uid, r.spec FROM alert_rule r JOIN folder f ON f.org_id = r.org_id AND f.uid = r.folder_uid
+         WHERE r.org_id = $1 AND access_level(NULL, f.id, $2, $3) > 0
+         ORDER BY r.folder_uid, r.rule_group, r.position, r.title",
     )
     .bind(me.org_id)
+    .bind(me.account_id)
+    .bind(&me.org_role)
     .fetch_all(&pool)
     .await?;
     Ok(Json(rows.into_iter().map(|row| from_row(me.org_id, row)).collect()))
 }
 
+/// A rule follows the permissions of its folder: hidden with it, changed by those who may edit there.
+async fn require(pool: &PgPool, me: &Session, uid: &str, min: i32) -> Result<(), Error> {
+    let level: Option<i32> = sqlx::query_scalar(
+        "SELECT access_level(NULL, f.id, $3, $4)
+         FROM alert_rule r JOIN folder f ON f.org_id = r.org_id AND f.uid = r.folder_uid
+         WHERE r.org_id = $1 AND r.uid = $2",
+    )
+    .bind(me.org_id)
+    .bind(uid)
+    .bind(me.account_id)
+    .bind(&me.org_role)
+    .fetch_optional(pool)
+    .await?;
+    permissions::need(level.unwrap_or(0), min, "Alert rule not found")
+}
+
+/// The same for all rules of a folder.
+pub async fn require_folder(pool: &PgPool, me: &Session, uid: &str, min: i32) -> Result<(), Error> {
+    permissions::folder(&mut *pool.acquire().await?, me, uid, min).await?;
+    Ok(())
+}
+
 async fn read(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Rule>, Error> {
+    require(&pool, &me, &uid, VIEW).await?;
     let row: Option<Row> = sqlx::query_as("SELECT uid, spec FROM alert_rule WHERE org_id = $1 AND uid = $2")
         .bind(me.org_id)
         .bind(uid)
@@ -287,7 +319,8 @@ async fn create(
     State(pool): State<PgPool>,
     Json(rule): Json<Rule>,
 ) -> Result<(StatusCode, Json<Rule>), Error> {
-    me.require_editor()?;
+    rule.check()?;
+    require_folder(&pool, &me, &rule.folder_uid, EDIT).await?;
     rule.admit(&pool, me.org_id).await?;
     let row: Row = sqlx::query_as(
         "INSERT INTO alert_rule
@@ -316,7 +349,9 @@ async fn update(
     Path(uid): Path<String>,
     Json(rule): Json<Rule>,
 ) -> Result<Json<Rule>, Error> {
-    me.require_editor()?;
+    require(&pool, &me, &uid, EDIT).await?;
+    rule.check()?;
+    require_folder(&pool, &me, &rule.folder_uid, EDIT).await?;
     rule.admit(&pool, me.org_id).await?;
     let row: Option<Row> = sqlx::query_as(
         "UPDATE alert_rule SET folder_uid = $3, rule_group = $4, title = $5, is_paused = $6, spec = $7,
@@ -340,7 +375,10 @@ async fn update(
 
 /// Deleting a rule that is already gone succeeds, so a retry is safe.
 async fn remove(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<StatusCode, Error> {
-    me.require_editor()?;
+    match require(&pool, &me, &uid, EDIT).await {
+        Err(error) if error.status() == StatusCode::NOT_FOUND => return Ok(StatusCode::NO_CONTENT),
+        allowed => allowed?,
+    }
     sqlx::query("DELETE FROM alert_rule WHERE org_id = $1 AND uid = $2")
         .bind(me.org_id)
         .bind(uid)
@@ -376,7 +414,7 @@ mod tests {
             call(&pool, "POST", RULES, ADMIN, Some(rule("disk-full", "Disk full")))
                 .await
                 .0,
-            400
+            404
         );
         folder(&pool).await;
         assert_eq!(
@@ -398,6 +436,50 @@ mod tests {
             200
         );
         assert_eq!(call(&pool, "GET", &path, ADMIN, None).await.0, 404);
+    }
+
+    #[sqlx::test]
+    async fn rules_follow_the_permissions_of_their_folder(pool: PgPool) {
+        const USER: Option<&str> = Some("user");
+        folder(&pool).await;
+        let path = format!("{RULES}/disk-full");
+        let new = || Some(rule("disk-full", "Disk full"));
+        assert_eq!(call(&pool, "POST", RULES, ADMIN, new()).await.0, 201);
+        let group = "/api/v1/provisioning/folder/infra/rule-groups/disk";
+        let body = Some(json!({ "interval": 60, "rules": [rule("disk-full", "Disk full")] }));
+        let tries = async || {
+            let mut codes = Vec::new();
+            for (method, path, body) in [
+                ("GET", &*path, None),
+                ("GET", group, None),
+                ("PUT", &path, new()),
+                ("PUT", group, body.clone()),
+            ] {
+                codes.push(call(&pool, method, path, USER, body).await.0);
+            }
+            let seen = call(&pool, "GET", RULES, USER, None).await.1.as_array().unwrap().len();
+            (codes, seen)
+        };
+        assert_eq!(tries().await, (vec![200, 200, 403, 403], 1), "a viewer");
+        let allow = async |items: Value| {
+            let path = "/api/folders/infra/permissions";
+            assert_eq!(call(&pool, "POST", path, ADMIN, Some(items)).await.0, 200);
+        };
+        allow(json!({ "items": [{ "role": "Editor", "permission": 2 }] })).await;
+        assert_eq!(tries().await, (vec![404; 4], 0), "hidden");
+        assert_eq!(call(&pool, "DELETE", &path, USER, None).await.0, 204, "says nothing");
+        assert_eq!(call(&pool, "GET", &path, ADMIN, None).await.0, 200, "and does nothing");
+        allow(json!({ "items": [{ "role": "Viewer", "permission": 2 }] })).await;
+        assert_eq!(tries().await, (vec![200; 4], 1), "trusted here");
+
+        // A group cannot pull in a rule from a folder the caller may not change.
+        let closed = json!({ "uid": "closed", "title": "Closed" });
+        assert_eq!(call(&pool, "POST", "/api/folders", ADMIN, Some(closed)).await.0, 200);
+        let mut other = rule("other", "Other");
+        other["folderUID"] = json!("closed");
+        assert_eq!(call(&pool, "POST", RULES, ADMIN, Some(other)).await.0, 201);
+        let taken = json!({ "interval": 60, "rules": [rule("other", "Mine now")] });
+        assert_eq!(call(&pool, "PUT", group, USER, Some(taken)).await.0, 403);
     }
 
     #[test]

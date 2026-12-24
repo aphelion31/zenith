@@ -3,7 +3,7 @@
 mod annotations;
 pub mod folders;
 mod library;
-mod permissions;
+pub mod permissions;
 mod playlists;
 mod preferences;
 mod public;
