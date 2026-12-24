@@ -64,3 +64,13 @@ async fn it_goes_for_good_by_hand_or_after_30_days(pool: PgPool) {
     assert_eq!(api(&pool, "superadmin", "POST", restore, None).await.0, 404);
     assert_eq!(purge(&pool).await.unwrap(), 2);
 }
+
+#[sqlx::test]
+async fn the_purge_waits_as_long_as_the_setting_says(pool: PgPool) {
+    assert_eq!(super::interval(&pool).await.as_secs(), 3600);
+    sqlx::query("INSERT INTO server_setting (key, value) VALUES ('dashboard_cleanup.interval', '2m')")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(super::interval(&pool).await.as_secs(), 120);
+}

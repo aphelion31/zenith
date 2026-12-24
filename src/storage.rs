@@ -583,6 +583,19 @@ mod tests {
     }
 
     #[test]
+    fn local_images_go_under_the_data_path() {
+        let found = storage(&[
+            ("provider", "local"),
+            ("ZENITH_PATHS_DATA", "/srv/zenith"),
+            ("ZENITH_SERVER_ROOT_URL", "https://z.test"),
+        ]);
+        let Ok(Some(Storage::Local { dir, .. })) = found else {
+            panic!("local storage was not chosen");
+        };
+        assert_eq!(dir, std::path::Path::new("/srv/zenith/images"));
+    }
+
+    #[test]
     fn signature_matches_the_example_of_the_s3_documentation() {
         let url = Presign {
             method: "GET",
