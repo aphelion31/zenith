@@ -68,16 +68,10 @@ pub async fn restore(pool: &PgPool, me: &Session, id: i64) -> Result<(), Error> 
         ("notification_template", "templates"),
     ] {
         // Table names come from the list above.
-        sqlx::query(sqlx::AssertSqlSafe(format!("DELETE FROM {table} WHERE org_id = $1")))
-            .bind(me.org_id)
-            .execute(&mut *tx)
-            .await?;
-        sqlx::query(sqlx::AssertSqlSafe(format!(
-            "INSERT INTO {table} SELECT * FROM jsonb_populate_recordset(NULL::{table}, $1)"
-        )))
-        .bind(&config[key])
-        .execute(&mut *tx)
-        .await?;
+        let delete = format!("DELETE FROM {table} WHERE org_id = $1");
+        sqlx::query(&delete).bind(me.org_id).execute(&mut *tx).await?;
+        let insert = format!("INSERT INTO {table} SELECT * FROM jsonb_populate_recordset(NULL::{table}, $1)");
+        sqlx::query(&insert).bind(&config[key]).execute(&mut *tx).await?;
     }
     let lost: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM alert_rule r WHERE r.org_id = $1 AND (

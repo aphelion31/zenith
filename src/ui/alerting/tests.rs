@@ -1082,7 +1082,13 @@ async fn an_alertmanager_configuration_is_imported_through_the_conversion_api(po
 async fn earlier_notification_settings_are_listed_and_restored(pool: PgPool) {
     let timings = "/api/v1/provisioning/mute-timings";
     for name in ["nights", "weekends"] {
-        api(&pool, "POST", timings, json!({ "name": name, "time_intervals": [] })).await;
+        api(
+            &pool,
+            "POST",
+            timings,
+            json!({ "name": name, "time_intervals": [{ "weekdays": ["monday"] }] }),
+        )
+        .await;
     }
     let path = "/api/alertmanager/grafana/config/history";
     let found = call(&pool, "GET", path, ADMIN, None).await.1;
