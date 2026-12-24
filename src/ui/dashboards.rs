@@ -56,7 +56,7 @@ pub(super) const QUICK: [(&str, &str); 6] = [
 ];
 pub(super) const REFRESH: [&str; 5] = ["10s", "30s", "1m", "5m", "15m"];
 /// Panel types the editor offers.
-pub(super) const TYPES: [(&str, &str); 28] = [
+pub(super) const TYPES: [(&str, &str); 29] = [
     ("timeseries", "Line over time"),
     ("barchart", "Bars"),
     ("stat", "Latest value"),
@@ -85,6 +85,7 @@ pub(super) const TYPES: [(&str, &str); 28] = [
     ("nodeGraph", "Node graph"),
     ("canvas", "Canvas"),
     ("geomap", "Map"),
+    ("row", "Row heading over the panels below"),
 ];
 const MAX_PANELS: usize = 50;
 const MAX_SERIES: usize = 20;
@@ -1912,6 +1913,8 @@ struct Editor {
     auto_height: bool,
     /// The show and hide rule as form fields, `None` when it says more than the form can.
     rule: Option<RuleForm>,
+    /// A row that is closed when the dashboard opens.
+    collapsed: bool,
     /// Drawn from a library panel, so changes to what it shows belong there.
     shared: bool,
     /// The tab the panel stands on.
@@ -2134,6 +2137,15 @@ fn apply(panel: &mut Value, form: &HashMap<String, String>, sources: &[Source]) 
     if let Some(row) = number("row") {
         panel["gridPos"]["y"] = json!(row.saturating_sub(1).min(100_000));
     }
+    // A row is a heading of its own width, it holds no queries.
+    if panel["type"] == "row" {
+        panel["gridPos"]["w"] = json!(24);
+        panel["gridPos"]["h"] = json!(1);
+        if form.contains_key("has_collapsed") {
+            panel["collapsed"] = json!(form.contains_key("collapsed"));
+        }
+        return;
+    }
     panels::standard::apply(panel, form);
     panels::apply_options(panel, form);
     if panel["type"] == "text" {
@@ -2242,6 +2254,7 @@ fn editor(
         height: cell(&panel["gridPos"]["h"], 0),
         column: cell(&panel["gridPos"]["x"], 1),
         row: cell(&panel["gridPos"]["y"], 1),
+        collapsed: panel["collapsed"] == true,
         shared: panel["libraryPanel"]["uid"].is_string(),
         tab: text(&panel["tab"]),
         time_from: text(&panel["timeFrom"]),
