@@ -195,6 +195,8 @@ fn bounds(items: &[Item], options: &Options) -> (f64, f64) {
 }
 
 pub(super) struct Bar<'a> {
+    /// How full the meter is, as a number of 100.
+    pub(super) share: f64,
     pub(super) item: Item<'a>,
     pub(super) fill: String,
     /// Bottom edge to top of an upright bar.
@@ -284,6 +286,7 @@ pub(super) fn bars<'a>(series: &'a [Series], options: &Options) -> (Vec<Bar<'a>>
             }),
             arc_bands: arc_bands.clone(),
             stops: stops.clone(),
+            share: item.value.map_or(0.0, |v| within(v, min, max)),
             fill: pct(item.value.map_or(0.0, |v| within(v, min, max))),
             rise: pct(100.0 - item.value.map_or(0.0, |v| within(v, min, max))),
             limits: limits.clone(),
@@ -752,6 +755,10 @@ fn counted(series: &[Series], size: Option<f64>, log: Option<f64>, power: f64) -
 
 /// One row per series, one column per time, neighbouring times averaged when there are too many.
 pub(super) fn heatmap(series: &[Series], power: f64) -> Heat {
+    heatmap_written(series, power, &number)
+}
+
+fn heatmap_written(series: &[Series], power: f64, write: &dyn Fn(f64) -> String) -> Heat {
     let times: Vec<i64> = series
         .iter()
         .flat_map(|s| s.points.iter().map(|p| p.0))
@@ -792,7 +799,7 @@ pub(super) fn heatmap(series: &[Series], power: f64) -> Heat {
         Some(_) => (0..5)
             .map(|s| {
                 let at = |n: usize| low + (high - low) * (n as f64 / 5.0).powf(1.0 / power);
-                (s, format!("{} to {}", number(at(s)), number(at(s + 1))))
+                (s, format!("{} to {}", write(at(s)), write(at(s + 1))))
             })
             .collect(),
         None => Vec::new(),
@@ -807,7 +814,7 @@ pub(super) fn heatmap(series: &[Series], power: f64) -> Heat {
             .map(|(s, row)| {
                 let row = row
                     .into_iter()
-                    .map(|c| (c.map(strength), c.map_or_else(|| "No data".into(), number)));
+                    .map(|c| (c.map(strength), c.map_or_else(|| "No data".into(), write)));
                 (s.name.clone(), row.collect())
             })
             .collect(),
@@ -1041,6 +1048,7 @@ struct View<'a> {
     /// Opacity of the bars of a histogram.
     fill: Option<String>,
     heat: Option<Heat>,
+    exemplar_tone: &'static str,
     /// Widest and tallest tooltip, and whether it draws the column of values.
     tip: (Option<u64>, Option<u64>, bool),
     axis_width: Option<u64>,
@@ -1115,6 +1123,8 @@ pub fn categories(
         })
         .take(MAX_ITEMS)
         .collect();
+    let mut series = series;
+    transformed(json, &mut series);
     // Bar charts keep stacking in their own options.
     options.style.stack = match json["options"]["stacking"].as_str() {
         Some("normal") => Stack::Normal,
@@ -1555,6 +1565,22 @@ fn escaped(text: &str) -> String {
         .replace('"', "&quot;")
 }
 
+/// The series as `custom.transform` draws them: turned below zero, or their first value held.
+pub fn transformed(panel: &Value, series: &mut [Series]) {
+    let options = Options::read(panel);
+    for s in series {
+        let own = options.field(&s.name, "number", "");
+        match own.style.transform {
+            "negative-Y" => s.points.iter_mut().for_each(|p| p.1 = p.1.map(|v| -v)),
+            "constant" => {
+                let first = s.points.iter().find_map(|p| p.1);
+                s.points.iter_mut().for_each(|p| p.1 = first);
+            }
+            _ => {}
+        }
+    }
+}
+
 fn logs(panel: &Panel) -> Logs {
     let options = &panel.json["options"];
     let name = format!("find-{}", panel.id);
@@ -1823,6 +1849,7 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         tips: !options.style.tooltip_off,
         fill: None,
         heat: None,
+        exemplar_tone: panel.json["options"]["exemplars"]["color"].as_str().map_or("", tone),
         tip: (None, None, false),
         axis_width: None,
         marks: Vec::new(),
@@ -1875,7 +1902,19 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
             let power = chosen["color"]["exponent"].as_f64().map_or(1.0, |e| e.clamp(0.1, 10.0));
             let heat = match calculated {
                 true => counted(&kept, size, log, power),
-                false => heatmap(&kept, power),
+                false => {
+                    let values = &chosen["cellValues"];
+                    let unit = values["unit"].as_str().filter(|u| !u.is_empty());
+                    let decimals = values["decimals"].as_u64();
+                    match unit.is_some() || decimals.is_some() {
+                        true => {
+                            let written = Options::read(&serde_json::json!({ "fieldConfig": { "defaults": {
+                                "unit": unit, "decimals": decimals } } }));
+                            heatmap_written(&kept, power, &|v| written.number(v))
+                        }
+                        false => heatmap(&kept, power),
+                    }
+                }
             };
             let edges = calculated.then(|| steps(&kept, size, log));
             let observed = super::dashboards::observed(panel.frames, panel.page.root.as_deref());
@@ -2481,6 +2520,30 @@ mod tests {
         let names = ["le=1", "le=3", "le=+Inf"].map(str::to_owned);
         assert_eq!(bucket_heights(&names, &json!({ "type": "linear" })), [48, 96, 96]);
         assert!(bucket_heights(&names, &Value::Null).is_empty());
+    }
+
+    #[test]
+    fn series_can_be_turned_below_zero_or_held() {
+        let mut data = [series("a", &[2.0, 3.0]), series("b", &[4.0, 5.0])];
+        let json = json!({ "fieldConfig": { "defaults": { "custom": { "transform": "negative-Y" } },
+            "overrides": [{ "matcher": { "id": "byName", "options": "b" },
+                "properties": [{ "id": "custom.transform", "value": "constant" }] }] } });
+        transformed(&json, &mut data);
+        assert_eq!(data[0].points[1].1, Some(-3.0));
+        assert_eq!(data[1].points[1].1, Some(4.0));
+    }
+
+    #[test]
+    fn a_whole_ring_gauge_and_heat_values_in_their_unit() {
+        let json = json!({ "type": "gauge", "options": { "shape": "circle", "effects": { "barGlow": true } } });
+        let html = render(json, &[series("a", &[50.0])], &[]);
+        assert!(
+            html.contains("stroke-dasharray=\"50 100\"") && html.contains("bar-glow"),
+            "{html}"
+        );
+        let json = json!({ "type": "heatmap", "options": { "cellValues": { "unit": "ms" } } });
+        let html = render(json, &[series("a", &[5.0])], &[]);
+        assert!(html.contains("5 ms"), "{html}");
     }
 }
 

@@ -7,12 +7,17 @@
     <li{% if look.background && !b.item.level.is_empty() %} class="tint {{ b.item.level }}"{% endif %}>
       <p class="reading"><span class="{% if look.hide_name %}sr-only{% else %}{{ look.title_size }}{% endif %}">{{ b.item.name }}</span> <strong class="{% if look.hide_value %}sr-only{% else %}{{ look.value_size }}{% if !look.plain %} {{ b.item.level }}{% endif %}{% endif %}">{{ b.item.text }}</strong>{% if !b.item.words.is_empty() %} <span class="muted">{{ b.item.words }}</span>{% endif %}{% for l in b.item.links %} <a class="link" href="{{ l.url }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ l.title }}</a>{% endfor %}</p>
       {% if kind == "gauge" %}
-      <svg class="arc{% if look.rounded %} rounded{% endif %}{% if let Some(w) = look.thickness %} w{{ w }}{% endif %}" viewBox="-1.3 -1.3 2.6 1.5" aria-hidden="true" focusable="false">
+      <svg class="arc{% if look.rounded %} rounded{% endif %}{% if let Some(w) = look.thickness %} w{{ w }}{% endif %}{{ look.glow }}" viewBox="-1.3 -1.3 2.6 {% if look.circle %}2.6{% else %}1.5{% endif %}" aria-hidden="true" focusable="false">
+        {% if look.circle %}
+        <circle class="track" r="1" />
+        <circle class="fill {{ b.item.level }}" r="1" pathLength="100" stroke-dasharray="{{ b.share }} 100" transform="rotate(-90)" />
+        {% else %}
         <path class="track" d="M-1 0 A1 1 0 0 1 1 0" />
         {% if !b.arc.is_empty() %}<path class="fill {{ b.item.level }}" d="{{ b.arc }}" />{% endif %}
         {% if let Some(cuts) = b.cuts %}<path class="cuts" d="M-1 0 A1 1 0 0 1 1 0" pathLength="100" stroke-dasharray="{{ cuts }}" />{% endif %}
         {% if let Some((x, y)) = b.dot %}<circle class="endpoint" cx="{{ x }}" cy="{{ y }}" r="0.1" />{% endif %}
         {% for (d, level) in b.arc_bands %}{% if !d.is_empty() %}<path class="band {{ level }}" d="{{ d }}" />{% endif %}{% endfor %}
+        {% endif %}
       </svg>
       {% else %}
       <svg class="meter"{% if let Some(h) = look.meter_height %} height="{{ h }}"{% endif %}{% if let Some(w) = look.meter_width %}{% if look.stacked == Some(false) %} width="{{ w }}"{% endif %}{% endif %} aria-hidden="true" focusable="false">
@@ -71,7 +76,7 @@
       <tbody>
         {% for (name, cells) in h.rows %}
         {% let row = loop.index0 %}
-        <tr{% if let Some(px) = h.height(row) %} data-height="{{ px }}"{% endif %}><th scope="row">{{ name }}</th>{% for (strength, text) in cells %}{% let column = loop.index0 %}<td class="{% if let Some(s) = strength %}heat-{{ s }}{% else %}heat-none{% endif %}" {% if tips %} title="{{ text }}"{% endif %}><span class="sr-only">{{ text }}</span>{% for m in marks %}{% if m.falls_in(row, column) %}<a class="exemplar-mark" href="#{{ id }}-ex-{{ loop.index0 }}" title="{{ m.text }}">◆<span class="sr-only">{{ m.text }}</span></a>{% endif %}{% endfor %}</td>{% endfor %}</tr>
+        <tr{% if let Some(px) = h.height(row) %} data-height="{{ px }}"{% endif %}><th scope="row">{{ name }}</th>{% for (strength, text) in cells %}{% let column = loop.index0 %}<td class="{% if let Some(s) = strength %}heat-{{ s }}{% else %}heat-none{% endif %}" {% if tips %} title="{{ text }}"{% endif %}><span class="sr-only">{{ text }}</span>{% for m in marks %}{% if m.falls_in(row, column) %}<a class="exemplar-mark" href="#{{ id }}-ex-{{ loop.index0 }}" title="{{ m.text }}"><span class="{{ exemplar_tone }}">◆</span><span class="sr-only">{{ m.text }}</span></a>{% endif %}{% endfor %}</td>{% endfor %}</tr>
         {% endfor %}
       </tbody>
     </table>

@@ -1,6 +1,6 @@
 <figure class="zchart">
   <figcaption><h3 id="{{ id }}-h">{{ title }}</h3></figcaption>
-  <svg class="map"{% if zoom %} data-zoom{% endif %}{% if wheel %} data-wheel="greedy"{% endif %}{% if measure %} data-measure{% endif %}{% if !tiles.is_empty() %} data-mercator{% endif %}{% if !tile_base.is_empty() %} data-tiles="{{ tile_base }}"{% endif %} viewBox="{{ view }}" role="img" aria-labelledby="{{ id }}-h {{ id }}-d">
+  <svg class="map"{% if zoom %} data-zoom{% endif %}{% if wheel %} data-wheel="greedy"{% endif %}{% if measure %} data-measure{% endif %}{% if shared %} data-shared{% endif %}{% if !tiles.is_empty() %} data-mercator{% endif %}{% if !tile_base.is_empty() %} data-tiles="{{ tile_base }}"{% endif %} viewBox="{{ view }}" role="img" aria-labelledby="{{ id }}-h {{ id }}-d">
     <desc id="{{ id }}-d">World map with {{ places.len() }} places, listed in the table below.</desc>
     {% if tiles.is_empty() %}<path id="{{ id }}-land" class="land" d="{{ land }}" />{% if repeat %}<use href="#{{ id }}-land" x="-360" /><use href="#{{ id }}-land" x="360" />{% endif %}{% endif %}
     {% for t in tiles %}<image class="tile" href="{{ t.href }}" x="{{ t.x }}" y="{{ t.y }}" width="{{ t.size }}" height="{{ t.size }}" preserveAspectRatio="none" />{% endfor %}
