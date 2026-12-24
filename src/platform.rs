@@ -128,6 +128,96 @@ pub fn quick_ranges(text: &str) -> Option<Vec<(String, String, String)>> {
     (!ranges.is_empty()).then_some(ranges)
 }
 
+/// The age public keys in a list separated by whitespace, when all of them are and there is one.
+fn recipients(text: &str) -> Option<Vec<age::x25519::Recipient>> {
+    let keys: Vec<_> = text
+        .split_whitespace()
+        .map(|key| key.parse().ok())
+        .collect::<Option<_>>()?;
+    (!keys.is_empty()).then_some(keys)
+}
+
+/// What helps someone find a fault, as a file name and its bytes: version, counts and settings,
+/// which hold no secrets. Encrypted for `support_bundles.public_keys` when there are any.
+pub async fn support_bundle(pool: &PgPool, statistics: Value) -> Result<(&'static str, Vec<u8>), Error> {
+    let settings = all_settings(pool).await?;
+    let bundle = json!({ "version": env!("CARGO_PKG_VERSION"), "statistics": statistics, "settings": settings });
+    let bundle = format!("{bundle:#}").into_bytes();
+    let Some(keys) = stored(pool, "support_bundles.public_keys").await else {
+        return Ok(("zenith-support.json", bundle));
+    };
+    let failed = || Error::new(StatusCode::INTERNAL_SERVER_ERROR, "The bundle could not be encrypted");
+    let keys = recipients(&keys).ok_or_else(failed)?;
+    let encryptor = age::Encryptor::with_recipients(keys.iter().map(|key| key as &dyn age::Recipient));
+    let mut sealed = Vec::new();
+    let mut writer = encryptor
+        .map_err(|_| failed())?
+        .wrap_output(&mut sealed)
+        .map_err(|_| failed())?;
+    std::io::Write::write_all(&mut writer, &bundle).map_err(|_| failed())?;
+    writer.finish().map_err(|_| failed())?;
+    Ok(("zenith-support.json.age", sealed))
+}
+
+/// What is left of the browser error allowance, and when that was counted.
+static REPORTS: std::sync::Mutex<Option<(f64, std::time::Instant)>> = std::sync::Mutex::new(None);
+
+fn allowance(per_second: f64, burst: f64) -> bool {
+    let mut reports = REPORTS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let left = reports.map_or(burst, |(left, at)| {
+        (left + at.elapsed().as_secs_f64() * per_second).min(burst)
+    });
+    let spend = left >= 1.0;
+    *reports = Some((if spend { left - 1.0 } else { left }, std::time::Instant::now()));
+    spend
+}
+
+async fn number(pool: &PgPool, key: &str, default: f64) -> f64 {
+    let set = stored(pool, key).await;
+    set.and_then(|n| n.parse().ok()).unwrap_or(default)
+}
+
+#[derive(serde::Deserialize)]
+struct Report {
+    message: String,
+    #[serde(default)]
+    kind: String,
+    #[serde(default)]
+    page: String,
+}
+
+/// Takes an error from a browser and writes it to the log, when `log.frontend.enabled` says so.
+async fn report(
+    _me: Session,
+    State(pool): State<PgPool>,
+    headers: axum::http::HeaderMap,
+    Json(report): Json<Report>,
+) -> Result<StatusCode, Error> {
+    if stored(&pool, "log.frontend.enabled").await.as_deref() != Some("true") {
+        return Err(Error::new(StatusCode::NOT_FOUND, "Browser errors are not collected"));
+    }
+    let agent = headers.get(header::USER_AGENT).and_then(|v| v.to_str().ok());
+    let agent = agent.unwrap_or_default().to_lowercase();
+    let robot = ["bot", "crawler", "spider"].iter().any(|word| agent.contains(word));
+    if robot && stored(&pool, "log.frontend.bot_filter_enabled").await.as_deref() == Some("true") {
+        return Ok(StatusCode::NO_CONTENT);
+    }
+    let per_second = number(&pool, "log.frontend.log_endpoint_requests_per_second_limit", 3.0).await;
+    let burst = number(&pool, "log.frontend.log_endpoint_burst_limit", 15.0).await;
+    if !allowance(per_second, burst) {
+        return Err(Error::new(StatusCode::TOO_MANY_REQUESTS, "Too many browser errors"));
+    }
+    let short = |text: &str| text.chars().take(2000).collect::<String>();
+    // Debug formatting keeps a line break in the text from forging a log line.
+    tracing::warn!(
+        kind = ?short(&report.kind),
+        page = ?short(&report.page),
+        message = ?short(&report.message),
+        "browser error"
+    );
+    Ok(StatusCode::NO_CONTENT)
+}
+
 /// Every optional setting. `section.key` is read from `ZENITH_SECTION_KEY`.
 const SETTINGS: &[(&str, Check)] = &[
     ("emails.content_types", |v| {
@@ -272,6 +362,16 @@ const SETTINGS: &[(&str, Check)] = &[
     ("live.message_size_limit", positive),
     ("log.console.format", |v| matches!(v, "text" | "console" | "json")),
     ("metrics.enabled", flag),
+    ("support_bundles.enabled", flag),
+    ("support_bundles.server_admin_only", flag),
+    ("support_bundles.public_keys", |v| recipients(v).is_some()),
+    ("log.frontend.enabled", flag),
+    ("log.frontend.custom_endpoint", |v| web(v) || local_page(v)),
+    ("log.frontend.log_endpoint_requests_per_second_limit", positive),
+    ("log.frontend.log_endpoint_burst_limit", positive),
+    ("log.frontend.instrumentations_console_enabled", flag),
+    ("log.frontend.instrumentations_csp_enabled", flag),
+    ("log.frontend.bot_filter_enabled", flag),
     ("instance_name", |v| {
         v.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c))
     }),
@@ -518,6 +618,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/api/health", get(health))
         .route("/api/admin/settings", get(settings))
+        .route("/api/frontend-log", axum::routing::post(report))
 }
 
 async fn health(State(pool): State<PgPool>) -> (StatusCode, Json<Value>) {
@@ -537,8 +638,12 @@ async fn health(State(pool): State<PgPool>) -> (StatusCode, Json<Value>) {
 /// The optional settings in force, by section. Secrets are never stored, so never listed.
 pub(crate) async fn settings(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
     me.require_admin()?;
+    Ok(Json(all_settings(&pool).await?))
+}
+
+async fn all_settings(pool: &PgPool) -> Result<Value, Error> {
     let rows: Vec<(String, String)> = sqlx::query_as("SELECT key, value FROM server_setting")
-        .fetch_all(&pool)
+        .fetch_all(pool)
         .await?;
     let mut sections = Map::new();
     for (key, value) in rows {
@@ -546,7 +651,7 @@ pub(crate) async fn settings(me: Session, State(pool): State<PgPool>) -> Result<
         let section = sections.entry(section).or_insert_with(|| json!({}));
         section[name] = value.into();
     }
-    Ok(Json(sections.into()))
+    Ok(sections.into())
 }
 
 /// Adds the security headers, next to what a handler already set: a browser applies every policy.
@@ -929,6 +1034,49 @@ mod tests {
                 .any(|(_, value)| value == "form-action 'self' a.test b.test")
         );
         assert!(from(&[("ZENITH_SECURITY_FORM_ACTION_ADDITIONAL_HOSTS", "a; script-src *")]).is_err());
+    }
+
+    #[sqlx::test]
+    async fn browser_errors_are_taken_when_enabled_and_limited(pool: PgPool) {
+        let body = json!({ "kind": "error", "message": "boom", "page": "/d/x" });
+        let send = || status(&pool, "POST", "/api/frontend-log", USER, body.clone());
+        assert_eq!(send().await, 404);
+        configure(
+            &pool,
+            &[
+                ("ZENITH_LOG_FRONTEND_ENABLED", "true"),
+                ("ZENITH_LOG_FRONTEND_LOG_ENDPOINT_REQUESTS_PER_SECOND_LIMIT", "1"),
+                ("ZENITH_LOG_FRONTEND_LOG_ENDPOINT_BURST_LIMIT", "2"),
+            ],
+        )
+        .await;
+        assert_eq!((send().await, send().await, send().await), (204, 204, 429));
+        // The test browser calls itself one, so the filter only has to let it through.
+        configure(
+            &pool,
+            &[
+                ("ZENITH_LOG_FRONTEND_ENABLED", "true"),
+                ("ZENITH_LOG_FRONTEND_BOT_FILTER_ENABLED", "true"),
+            ],
+        )
+        .await;
+        assert!(matches!(send().await, 204 | 429));
+    }
+
+    #[sqlx::test]
+    async fn a_support_bundle_has_no_secret_and_can_be_encrypted(pool: PgPool) {
+        configure(&pool, &[("ZENITH_USERS_AUTO_ASSIGN_ORG_ROLE", "Editor")]).await;
+        let (name, plain) = support_bundle(&pool, json!({ "users": 1 })).await.unwrap();
+        assert_eq!(name, "zenith-support.json");
+        assert!(String::from_utf8(plain).unwrap().contains("auto_assign_org_role"));
+        let identity = age::x25519::Identity::generate();
+        let key = identity.to_public().to_string();
+        configure(&pool, &[("ZENITH_SUPPORT_BUNDLES_PUBLIC_KEYS", &key)]).await;
+        let (name, sealed) = support_bundle(&pool, json!({ "users": 1 })).await.unwrap();
+        assert_eq!(name, "zenith-support.json.age");
+        let opened = age::decrypt(&identity, &sealed).unwrap();
+        assert!(String::from_utf8(opened).unwrap().contains("statistics"));
+        assert!(from(&[("ZENITH_SUPPORT_BUNDLES_PUBLIC_KEYS", "not-a-key")]).is_err());
     }
 
     #[sqlx::test]

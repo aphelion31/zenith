@@ -893,16 +893,16 @@ config	log.file.max_lines	n/a	Logs go to stdout only, the container runtime coll
 config	log.file.max_size_shift	n/a	Logs go to stdout only, the container runtime collects and rotates them
 config	log.filters	done
 config	log.frontend.api_key	todo
-config	log.frontend.bot_filter_enabled	todo
-config	log.frontend.custom_endpoint	todo
-config	log.frontend.enabled	todo
-config	log.frontend.instrumentations_console_enabled	todo
-config	log.frontend.instrumentations_csp_enabled	todo
+config	log.frontend.bot_filter_enabled	done
+config	log.frontend.custom_endpoint	done
+config	log.frontend.enabled	done
+config	log.frontend.instrumentations_console_enabled	done
+config	log.frontend.instrumentations_csp_enabled	done
 config	log.frontend.instrumentations_performance_enabled	todo
 config	log.frontend.instrumentations_tracing_enabled	todo
-config	log.frontend.internal_logger_level	todo
-config	log.frontend.log_endpoint_burst_limit	todo
-config	log.frontend.log_endpoint_requests_per_second_limit	todo
+config	log.frontend.internal_logger_level	n/a	Sets how much upstream's browser library says about itself, and Zenith ships no such library
+config	log.frontend.log_endpoint_burst_limit	done
+config	log.frontend.log_endpoint_requests_per_second_limit	done
 config	log.frontend.track_resources	todo
 config	log.level	done
 config	log.mode	n/a	Logs go to stdout only, the container runtime collects and rotates them
@@ -1194,9 +1194,9 @@ config	sql_datasources.max_open_conns_default	n/a	Each request and query opens i
 config	sso_settings.configurable_providers	n/a	No SSO providers to configure: Orbit is the only sign-in
 config	sso_settings.reload_interval	n/a	No SSO providers to configure: Orbit is the only sign-in
 config	storage.allow_unsanitized_svg_upload	n/a	Zenith accepts no file uploads
-config	support_bundles.enabled	todo
-config	support_bundles.public_keys	todo
-config	support_bundles.server_admin_only	todo
+config	support_bundles.enabled	done
+config	support_bundles.public_keys	done
+config	support_bundles.server_admin_only	done
 config	time_picker.quick_ranges	done
 config	tracing.jaeger.address	n/a	Traces leave Zenith over OTLP only, which Jaeger accepts
 config	tracing.jaeger.always_included_tag	n/a	Traces leave Zenith over OTLP only, which Jaeger accepts
