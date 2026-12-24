@@ -1,11 +1,11 @@
 //! Who may do what: service accounts, org members, users, teams, roles and quotas.
 
-mod members;
+pub(crate) mod members;
 mod quotas;
 mod resources;
 mod roles;
-mod teams;
-mod tokens;
+pub(crate) mod teams;
+pub(crate) mod tokens;
 
 pub use members::set_role;
 pub use resources::{require_sources, source_level};
@@ -51,7 +51,7 @@ macro_rules! paged {
 pub(crate) use {paged, rows};
 
 #[derive(Deserialize)]
-struct Search {
+pub(crate) struct Search {
     query: Option<String>,
     page: Option<i64>,
     perpage: Option<i64>,

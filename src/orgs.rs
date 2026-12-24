@@ -43,7 +43,7 @@ pub struct Membership {
 }
 
 #[derive(Deserialize)]
-struct NewOrg {
+pub(crate) struct NewOrg {
     name: String,
 }
 
@@ -75,7 +75,7 @@ async fn details(pool: &PgPool, id: Option<i64>, name: Option<&str>) -> Result<J
     Ok(Json(found.ok_or_else(not_found)?))
 }
 
-async fn current_org(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
+pub(crate) async fn current_org(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
     details(&pool, Some(me.org_id), None).await
 }
 
@@ -116,7 +116,7 @@ async fn set_name(pool: &PgPool, org_id: i64, name: &str) -> Result<Json<Value>,
     Ok(Json(json!({ "message": "Org updated" })))
 }
 
-async fn rename_current(
+pub(crate) async fn rename_current(
     me: Session,
     State(pool): State<PgPool>,
     Json(new): Json<NewOrg>,
@@ -137,7 +137,7 @@ async fn rename(
 
 #[derive(Default, Deserialize, Serialize)]
 #[serde(default)]
-struct Address {
+pub(crate) struct Address {
     address1: String,
     address2: String,
     city: String,
@@ -159,7 +159,7 @@ async fn set_address(pool: &PgPool, org_id: i64, new: Address) -> Result<Json<Va
     Ok(Json(json!({ "message": "Address updated" })))
 }
 
-async fn address_current(
+pub(crate) async fn address_current(
     me: Session,
     State(pool): State<PgPool>,
     Json(new): Json<Address>,

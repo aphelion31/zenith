@@ -44,7 +44,7 @@ macro_rules! members {
 }
 
 #[derive(Deserialize)]
-struct Find {
+pub(crate) struct Find {
     query: Option<String>,
     limit: Option<i64>,
 }
@@ -59,7 +59,11 @@ async fn members_of(pool: &PgPool, org_id: i64, find: Find) -> Result<Json<Value
     Ok(Json(found))
 }
 
-async fn list(me: Session, State(pool): State<PgPool>, Query(find): Query<Find>) -> Result<Json<Value>, Error> {
+pub(crate) async fn list(
+    me: Session,
+    State(pool): State<PgPool>,
+    Query(find): Query<Find>,
+) -> Result<Json<Value>, Error> {
     require(&me, &pool, "org.users:read").await?;
     members_of(&pool, me.org_id, find).await
 }
@@ -133,7 +137,7 @@ async fn join(tx: &mut PgConnection, org_id: i64, account_id: i64, role: &str) -
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct NewMember {
+pub(crate) struct NewMember {
     login_or_email: String,
     role: String,
 }
@@ -177,7 +181,11 @@ pub async fn set_role(pool: &PgPool, org_id: i64, email: &str, role: &str) -> Re
     Ok(())
 }
 
-async fn add(me: Session, State(pool): State<PgPool>, Json(new): Json<NewMember>) -> Result<Json<Value>, Error> {
+pub(crate) async fn add(
+    me: Session,
+    State(pool): State<PgPool>,
+    Json(new): Json<NewMember>,
+) -> Result<Json<Value>, Error> {
     me.require_org_admin()?;
     add_member(&pool, me.org_id, new).await
 }
@@ -241,11 +249,11 @@ async fn set_member(pool: &PgPool, org_id: i64, account_id: i64, role: Option<&s
 }
 
 #[derive(Deserialize)]
-struct NewRole {
+pub(crate) struct NewRole {
     role: String,
 }
 
-async fn change(
+pub(crate) async fn change(
     me: Session,
     State(pool): State<PgPool>,
     Path(id): Path<i64>,
@@ -265,7 +273,7 @@ async fn change_in(
     set_member(&pool, org_id, id, Some(org_role(&new.role)?)).await
 }
 
-async fn remove(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
+pub(crate) async fn remove(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
     me.require_org_admin()?;
     set_member(&pool, me.org_id, id, None).await
 }

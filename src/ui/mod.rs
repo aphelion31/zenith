@@ -3,6 +3,7 @@
 //! Dependencies: axum, askama, session, orgs, ui::chart, ui::sources.
 //! Main functions: router. Side effects: Reads ZENITH_BASE_PATH.
 
+mod admin;
 mod alerting;
 pub mod chart;
 mod dashboards;
@@ -119,6 +120,7 @@ fn routes(base: Base) -> Router<AppState> {
         .merge(dashboards::router())
         .merge(alerting::router())
         .merge(sources::router())
+        .merge(admin::router())
         .fallback(not_found)
         .layer(middleware::from_fn_with_state(base.clone(), security))
         .layer(Extension(base))
@@ -135,6 +137,8 @@ struct User {
     email: String,
     org_id: i64,
     org_name: String,
+    /// Whether to offer the administration pages.
+    admin: bool,
     orgs: Vec<Membership>,
 }
 
@@ -216,6 +220,7 @@ async fn open(
         email: me.email.clone(),
         org_id: me.org_id,
         org_name,
+        admin: me.org_role == "Admin",
         orgs,
     };
     let shell = Shell {

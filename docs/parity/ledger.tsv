@@ -1487,7 +1487,7 @@ route	/${ROUTE_BASE_ID}/*	todo
 route	/*	todo
 route	/a/:pluginId/*	todo
 route	/adaptive-telemetry	todo
-route	/admin	todo
+route	/admin	done	/admin lists the org pages
 route	/admin/access	todo
 route	/admin/authentication	todo
 route	/admin/authentication/:provider	todo
@@ -1584,17 +1584,17 @@ route	/login	todo
 route	/monitoring	todo
 route	/notifications	todo
 route	/observability	todo
-route	/org	todo
+route	/org	done	/admin/org: name, address and preferences
 route	/org/dashboards	todo
 route	/org/new	todo
-route	/org/serviceaccounts	todo
-route	/org/serviceaccounts/:id	todo
-route	/org/serviceaccounts/create	todo
-route	/org/teams	todo
-route	/org/teams/edit/:uid/:page?	todo
-route	/org/teams/new	todo
-route	/org/users	todo
-route	/org/users/invite	todo
+route	/org/serviceaccounts	done	/admin/service-accounts
+route	/org/serviceaccounts/:id	done	/admin/service-accounts/{id} with tokens
+route	/org/serviceaccounts/create	done	Form on /admin/service-accounts
+route	/org/teams	done	/admin/teams
+route	/org/teams/edit/:uid/:page?	done	/admin/teams/{id}
+route	/org/teams/new	done	Form on /admin/teams
+route	/org/users	done	/admin/users
+route	/org/users/invite	n/a	People sign in only through Orbit: Zenith sends no invitations, add them on /admin/users
 route	/playlists	todo
 route	/playlists/edit/:uid	todo
 route	/playlists/new	todo
