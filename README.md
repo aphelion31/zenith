@@ -64,7 +64,7 @@ Commands: `zenith` serves, `zenith migrate`, `zenith create-org <name>`,
 ## Secrets
 
 Org Admins keep secure values on `/admin/secrets` and use them as `$secret:<name>` in secret fields.
-A value can live in HashiCorp Vault (KV version 2). Zenith reads it again every five minutes.
+A value can live in HashiCorp Vault (KV version 2) or AWS Secrets Manager. Zenith reads it again every five minutes.
 
 ## Provisioning
 

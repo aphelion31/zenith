@@ -2116,7 +2116,7 @@ toggle	scopeSearchAllLevels	done	Find on /scopes looks at the heading and the ti
 toggle	search.elasticsearchPilot	n/a	Changes the search backend of the upstream unified storage
 toggle	search.perResourceFolderTree	n/a	Changes the search backend of the upstream unified storage
 toggle	secretsKeeperUI	done
-toggle	secretsManagementAppPlatformAwsKeeper	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	secretsManagementAppPlatformAwsKeeper	done
 toggle	secretsManagementAppPlatformUI	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	smoothingTransformation	todo	No smoothing transformation
 toggle	snapshots.kubernetesSnapshots	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
