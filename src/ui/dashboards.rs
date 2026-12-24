@@ -4,6 +4,7 @@
 
 use std::{
     collections::{BTreeMap, HashMap},
+    sync::Arc,
     time::SystemTime,
 };
 
@@ -19,7 +20,8 @@ use chrono::{DateTime, Datelike as _, Days, NaiveDate, NaiveDateTime};
 use serde_json::{Map, Value, json};
 use sqlx::PgPool;
 
-use super::{Base, Chart, Kind, Series, Shell, chart::clock, failed, open, page, problem};
+pub(super) use super::table::cells;
+use super::{Base, Chart, Kind, Series, Shell, chart::clock, failed, open, page, problem, table};
 use super::{
     chart::Event,
     events::{self, Toggle},
@@ -27,7 +29,7 @@ use super::{
     layout,
     links::{self, Link},
     markdown,
-    options::{Level, Options},
+    options::Options,
     panels,
     variables::{self, Variable},
 };
@@ -83,7 +85,6 @@ const TYPES: [(&str, &str); 28] = [
 const WIDTHS: [(u64, &str); 4] = [(24, "Full width"), (12, "Half"), (8, "Third"), (6, "Quarter")];
 const MAX_PANELS: usize = 50;
 const MAX_SERIES: usize = 20;
-const MAX_ROWS: usize = 500;
 const MAX_HITS: usize = 200;
 
 pub fn router() -> Router<AppState> {
@@ -458,21 +459,6 @@ pub(super) struct PanelView {
 }
 
 #[derive(Template)]
-#[template(path = "rows.html")]
-struct Rows {
-    id: String,
-    names: Vec<String>,
-    rows: Vec<Vec<Cell>>,
-}
-
-pub(super) struct Cell {
-    /// Unix seconds, for time cells.
-    t: Option<i64>,
-    pub(super) text: Option<String>,
-    pub(super) level: &'static str,
-}
-
-#[derive(Template)]
 #[template(
     source = "<div class=\"prose\">{% if let Some(html) = html %}{{ html|safe }}{% else %}<pre>{{ raw }}</pre>{% endif %}</div>",
     ext = "html"
@@ -590,73 +576,6 @@ pub(super) fn series_of(frames: &[(String, Frame)], at: i64, needs_time: bool) -
     out
 }
 
-fn rows(id: &str, frame: &Frame, options: &Options) -> askama::Result<String> {
-    Rows {
-        id: id.to_owned(),
-        names: frame.fields.iter().map(|f| f.name.clone()).collect(),
-        rows: cells(frame, options),
-    }
-    .render()
-}
-
-/// The rows of a table panel, as the page and the image write them.
-pub(super) fn cells(frame: &Frame, options: &Options) -> Vec<Vec<Cell>> {
-    let length = frame
-        .fields
-        .iter()
-        .map(|f| match &f.values {
-            Values::Time(v) => v.len(),
-            Values::Number(v) => v.len(),
-            Values::Text(v) => v.len(),
-            Values::Bool(v) => v.len(),
-            Values::Nested(v) => v.len(),
-        })
-        .max()
-        .unwrap_or(0);
-    let cell = |values: &Values, i: usize| {
-        let mut t = None;
-        let text = match values {
-            Values::Time(v) => v.get(i).copied().flatten().map(|ms| {
-                t = Some(ms / 1000);
-                clock(ms / 1000, true)
-            }),
-            Values::Number(v) => v
-                .get(i)
-                .copied()
-                .flatten()
-                .filter(|v| v.is_finite())
-                .map(|v| v.to_string()),
-            Values::Text(v) => v.get(i).cloned().flatten(),
-            Values::Bool(v) => v.get(i).copied().flatten().map(|v| v.to_string()),
-            Values::Nested(v) => v.get(i).map(|v| v.to_string()),
-        };
-        // Mappings and thresholds speak about numbers and states, not about times.
-        let mut level = Level::Plain;
-        let text = text.map(|text| {
-            if t.is_some() {
-                return text;
-            }
-            if let Some(mapped) = options.map(Some(&text)) {
-                level = mapped.1;
-                return mapped.0;
-            }
-            if let (Values::Number(_), Ok(number)) = (values, text.parse()) {
-                level = options.level(number).0;
-                return options.number(number);
-            }
-            text
-        });
-        Cell {
-            t,
-            text,
-            level: level.class(),
-        }
-    };
-    (0..length.min(MAX_ROWS))
-        .map(|i| frame.fields.iter().map(|f| cell(&f.values, i)).collect())
-        .collect()
-}
-
 /// Runs a panel's queries and draws it. Whatever cannot be shown is said on the panel.
 pub(super) async fn draw(
     pool: PgPool,
@@ -666,7 +585,8 @@ pub(super) async fn draw(
     range: Range,
     id: String,
 ) -> PanelView {
-    draw_marked(pool, org_id, account, panel, range, id, &[]).await
+    let page = table::Page::default();
+    draw_marked(pool, org_id, account, panel, range, id, (&[], &page)).await
 }
 
 /// `draw` with the annotations that belong on the panel.
@@ -677,7 +597,7 @@ async fn draw_marked(
     panel: Value,
     range: Range,
     id: String,
-    events: &[Event],
+    (events, page): (&[Event], &table::Page),
 ) -> PanelView {
     let title = text(&panel["title"]);
     let kind = panel["type"].as_str().unwrap_or("timeseries").to_owned();
@@ -811,13 +731,7 @@ async fn draw_marked(
             .render_with(events)
         }
         None => match frames.first() {
-            Some((_, frame)) => {
-                if frames.len() > 1 {
-                    view.notes
-                        .push(format!("Showing the first of {} results.", frames.len()));
-                }
-                rows(&id, frame, &Options::read(&panel))
-            }
+            Some(_) => table::draw(&id, &panel, &frames, &Options::read(&panel), page),
             None => Chart {
                 id,
                 title,
@@ -1067,6 +981,11 @@ async fn screen(
             (t, url)
         })
         .collect();
+    let asked = Arc::new(table::Page {
+        query: pairs.clone(),
+        root: Some(base.url("")),
+    });
+    let bare: Vec<(String, String)> = pairs.iter().filter(|(k, _)| !table::owns(k)).cloned().collect();
     let mut running = tokio::task::JoinSet::new();
     // What panels that link elsewhere need to know about this page.
     let about = json!({ "base": base.url(""), "uid": uid, "query": format!("{time}&{chosen}") });
@@ -1088,11 +1007,13 @@ async fn screen(
         let alone = panel["id"]
             .as_u64()
             .filter(|_| one.is_none() && row.is_none())
-            .map(|id| flip(&path, &pairs, "viewPanel", &id.to_string()));
+            .map(|id| flip(&path, &bare, "viewPanel", &id.to_string()));
         let id = panel["id"].as_i64();
         let marks: Vec<Event> = found.iter().filter(|e| e.shows_on(id)).cloned().collect();
+        let asked = asked.clone();
         running.spawn(async move {
-            let mut view = draw_marked(pool, org_id, account, panel, range, format!("p{i}"), &marks).await;
+            let shown = (marks.as_slice(), asked.as_ref());
+            let mut view = draw_marked(pool, org_id, account, panel, range, format!("p{i}"), shown).await;
             view.edit = edit;
             view.row = row;
             view.links = panel_links;
@@ -1138,7 +1059,10 @@ async fn screen(
 
     // Picked variables and opened rows travel with every link of this page.
     let carried = |key: &str| {
-        key == "viewPanel" || key == "panelId" || ["var-", "row-", "ann-"].iter().any(|p| key.starts_with(p))
+        key == "viewPanel"
+            || key == "panelId"
+            || table::owns(key)
+            || ["var-", "row-", "ann-"].iter().any(|p| key.starts_with(p))
     };
     let picked: String = pairs
         .iter()

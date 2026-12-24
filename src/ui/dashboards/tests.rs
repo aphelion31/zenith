@@ -292,7 +292,7 @@ async fn one_panel_can_be_shown_alone_framed_and_the_board_exported(pool: PgPool
         json!({ "uid": "v", "title": "Shared \"><b>", "panels": [panel(1, "stat", "First", "1"), panel(2, "stat", "Second", "2")] }),
     )
     .await;
-    let (_, _, html) = send(&pool, "user", "/d/v", None).await;
+    let (_, _, html) = send(&pool, "user", "/d/v?sort-p1=0", None).await;
     assert!(
         html.contains("href=\"/d/v?viewPanel=2\"") && html.contains("href=\"/dashboard/export/v\""),
         "{html}"
@@ -617,7 +617,7 @@ async fn table_cells_follow_mappings_and_thresholds(pool: PgPool) {
     save(&pool, json!({ "uid": "tm", "title": "TM", "panels": [table] })).await;
     let (_, _, html) = send(&pool, "user", "/d/tm", None).await;
     assert!(
-        html.contains(">Up</td>") && html.contains("<td class=\"level-bad\">90</td>"),
+        html.contains(">Up</td>") && html.contains(" level-bad\">90</td>"),
         "{html}"
     );
 }

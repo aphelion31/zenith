@@ -20,6 +20,7 @@ mod panels;
 mod reports;
 mod settings;
 mod sources;
+mod table;
 mod variables;
 
 pub use dashboards::{default_source, panels as board_panels, queries as panel_queries};
