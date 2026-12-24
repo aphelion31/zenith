@@ -331,3 +331,7 @@ main p { max-width: 40rem; margin: 0 0 0.75rem; }
 .node { padding: 0.75rem 0 0.75rem 0.75rem; border-left: 3px solid var(--border); margin-bottom: 0.75rem; }
 .stack.wide { max-width: none; }
 .row .short { width: 9rem; }
+.panel .fold { border-bottom: 1px solid var(--border); }
+.fold a { display: block; padding-block: 0.25rem; }
+.fold a::before { content: "+ " / ""; }
+.fold a[aria-expanded="true"]::before { content: "\2212  " / ""; }

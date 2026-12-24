@@ -148,6 +148,52 @@ async fn view_draws_every_panel_type_from_query_results(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn panels_and_rows_repeat_and_rows_fold(pool: PgPool) {
+    source(&pool).await;
+    let mut each = panel(2, "stat", "Load on $host", "1");
+    each["repeat"] = json!("host");
+    save(
+        &pool,
+        json!({ "uid": "r", "title": "Repeats",
+            "templating": { "list": [{ "name": "host", "type": "custom", "query": "web,db", "multi": true,
+                                        "includeAll": true, "current": { "value": "$__all" } }] },
+            "panels": [
+                each,
+                { "id": 3, "type": "row", "title": "Folded", "collapsed": true, "gridPos": { "y": 3 },
+                  "panels": [panel(4, "stat", "Hidden away", "1")] },
+                { "id": 5, "type": "row", "title": "About $host", "repeat": "host", "gridPos": { "y": 5 } },
+                panel(6, "stat", "Inside $host", "1"),
+            ] }),
+    )
+    .await;
+
+    let (status, _, html) = send(&pool, "user", "/d/r", None).await;
+    assert_eq!(status, 200, "{html}");
+    for part in [
+        "Load on web",
+        "Load on db",
+        "panel w12",
+        "About web",
+        "About db",
+        "Inside web",
+        "Inside db",
+        "href=\"/d/r?row-1-0=open\" aria-expanded=\"false\"",
+        "href=\"/d/r?row-2-1=closed\" aria-expanded=\"true\"",
+    ] {
+        assert!(html.contains(part), "missing {part} in {html}");
+    }
+    assert!(!html.contains("Hidden away"));
+
+    let (_, _, html) = send(&pool, "user", "/d/r?var-host=db&row-1-0=open&row-2-0=closed", None).await;
+    assert!(html.contains("Hidden away") && html.contains("Load on db") && !html.contains("Load on web"));
+    assert!(!html.contains("Inside db"), "{html}");
+    assert!(
+        html.contains("from=now-1h&#38;to=now&#38;var-host=db&#38;row-1-0=open"),
+        "{html}"
+    );
+}
+
+#[sqlx::test]
 async fn time_range_and_refresh_come_from_the_address_then_the_dashboard(pool: PgPool) {
     save(
         &pool,

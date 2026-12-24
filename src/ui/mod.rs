@@ -8,6 +8,7 @@ mod alerting;
 pub mod chart;
 mod dashboards;
 mod explore;
+mod layout;
 mod library;
 mod markdown;
 mod options;

@@ -21,7 +21,7 @@ use sqlx::PgPool;
 
 use super::{Base, Chart, Kind, Series, Shell, chart::clock, failed, open, page, problem};
 use super::{
-    markdown,
+    layout, markdown,
     options::{Level, Options},
     panels,
     variables::{self, Variable},
@@ -349,6 +349,8 @@ pub(super) struct PanelView {
     pub(super) errors: Vec<String>,
     pub(super) notes: Vec<String>,
     edit: Option<String>,
+    /// A row heading: the address that opens or closes it, and whether it is open.
+    row: Option<(String, bool)>,
 }
 
 #[derive(Template)]
@@ -561,6 +563,7 @@ pub(super) async fn draw(
         errors: Vec::new(),
         notes: Vec::new(),
         edit: None,
+        row: None,
     };
     let chart_kind = match kind.as_str() {
         "timeseries" | "graph" => Some(Kind::Line),
@@ -753,36 +756,50 @@ async fn view(
     };
     let can_edit = me.require_editor().is_ok();
 
-    let all = panels(board);
+    let mut all = layout::arrange(board, &vars, &params, MAX_PANELS + 1);
     let mut notes = Vec::new();
     if when.bad {
         notes.push("That time range is not valid, showing the last 6 hours.");
     }
     if all.len() > MAX_PANELS {
         notes.push("Only the first 50 panels are shown.");
+        all.truncate(MAX_PANELS);
     }
+    let path = base.url(&format!("/d/{uid}"));
     let mut running = tokio::task::JoinSet::new();
-    for (i, panel) in all.into_iter().take(MAX_PANELS).enumerate() {
-        let (pool, org_id, panel, range) = (pool.clone(), me.org_id, vars.apply(panel), when.range);
+    for (i, placed) in all.into_iter().enumerate() {
+        let layout::Placed { panel, row } = placed;
+        let (pool, org_id, range) = (pool.clone(), me.org_id, when.range);
         let account = (me.account_id, me.org_role.clone());
         let edit = panel["id"]
             .as_u64()
-            .filter(|_| can_edit && panel["type"] != "row")
+            .filter(|_| can_edit && row.is_none())
             .map(|id| base.url(&format!("/d/{uid}/panel/{id}")));
+        // The heading of a row is a link that flips it, keeping the rest of the address.
+        let row = row.map(|(key, open)| {
+            let mut query: Vec<String> = pairs
+                .iter()
+                .filter(|(k, _)| *k != key)
+                .map(|(k, v)| format!("{}={}", encode(k), encode(v)))
+                .collect();
+            query.push(format!("{key}={}", if open { "closed" } else { "open" }));
+            (format!("{path}?{}", query.join("&")), open)
+        });
         running.spawn(async move {
             let mut view = draw(pool, org_id, account, panel, range, format!("p{i}")).await;
             view.edit = edit;
+            view.row = row;
             (i, view)
         });
     }
     let mut drawn = running.join_all().await;
     drawn.sort_by_key(|(i, _)| *i);
 
-    let path = base.url(&format!("/d/{uid}"));
-    // Picked variables travel with every link of this page.
+    // Picked variables and opened rows travel with every link of this page.
+    let carried = |key: &str| key.starts_with("var-") || key.starts_with("row-");
     let picked: String = pairs
         .iter()
-        .filter(|(key, _)| key.starts_with("var-"))
+        .filter(|(key, _)| carried(key))
         .map(|(key, value)| format!("&{}={}", encode(key), encode(value)))
         .collect();
     let keep = if when.refresh.is_empty() {
@@ -808,11 +825,7 @@ async fn view(
         &View {
             shell,
             title: vars.title(&text(&board["title"])),
-            picked: pairs
-                .iter()
-                .filter(|(key, _)| key.starts_with("var-"))
-                .cloned()
-                .collect(),
+            picked: pairs.iter().filter(|(key, _)| carried(key)).cloned().collect(),
             variables: vars.list.into_iter().filter(|v| !v.hidden).collect(),
             path,
             from: when.from,
