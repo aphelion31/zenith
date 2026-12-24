@@ -480,3 +480,4 @@ pre.scroll { margin: 0; font-size: 0.8125rem; white-space: pre-wrap; overflow-wr
 .data.taller td { padding-block: 1.25rem; }
 .results { margin-bottom: 0.5rem; font-size: 0.875rem; }
 .results a[aria-current] { font-weight: 600; text-decoration-thickness: 2px; }
+.count.outlined { border: 2px solid currentColor; border-radius: 0.5rem; padding: 0.5rem 0.75rem; }

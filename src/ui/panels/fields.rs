@@ -50,6 +50,22 @@ fn specs(kind: &str) -> &'static [Spec] {
                 Input::Text,
             ),
             ("folder.uid", "Folder uid", Input::Text),
+            ("datasource", "Data source name or uid", Input::Text),
+            (
+                "statColorMode",
+                "Colour of the number",
+                Input::Choice(&[
+                    ("value", "The number"),
+                    ("background", "The number and its box"),
+                    ("none", "No colour"),
+                ]),
+            ),
+            ("statThresholds", "Thresholds of the number, as JSON", Input::Json),
+            (
+                "statValueMappings",
+                "Value mappings of the number, as JSON",
+                Input::Json,
+            ),
             ("dashboardAlerts", "Only alerts of this dashboard", Input::Flag(false)),
             (
                 "groupMode",
@@ -72,6 +88,7 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("showUser", "Show who wrote it", Input::Flag(true)),
             ("showTime", "Show the time", Input::Flag(true)),
             ("showTags", "Show tags", Input::Flag(true)),
+            ("navigateToPanel", "Link opens the panel alone", Input::Flag(true)),
             (
                 "navigateBefore",
                 "Link shows this long before, such as 10m",
@@ -82,6 +99,7 @@ fn specs(kind: &str) -> &'static [Spec] {
         "dashlist" => &[
             ("showStarred", "Starred dashboards", Input::Flag(true)),
             ("showSearch", "Search results", Input::Flag(false)),
+            ("showRecentlyViewed", "Recently viewed", Input::Flag(false)),
             ("showHeadings", "Headings", Input::Flag(true)),
             ("showFolderNames", "Folder names", Input::Flag(true)),
             ("maxItems", "Most dashboards shown", Input::Number),
