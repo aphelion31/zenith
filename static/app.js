@@ -10,6 +10,31 @@ document.addEventListener('htmx:afterRequest', (event) => {
 });
 
 // The server writes UTC, the browser knows the reader's zone.
+// Patterns an operator set, from /dates.js. Anything left unset keeps the form below.
+const dates = window.zenithDates || {};
+const stamp = (ms, pattern) => {
+  const d = new Date(ms);
+  const pad = (n) => String(n).padStart(2, '0');
+  const month = d.toLocaleString('en-GB', { month: 'long' });
+  const values = {
+    YYYY: d.getFullYear(), YY: pad(d.getFullYear() % 100), MMMM: month, MMM: month.slice(0, 3),
+    MM: pad(d.getMonth() + 1), M: d.getMonth() + 1, DD: pad(d.getDate()), D: d.getDate(),
+    HH: pad(d.getHours()), H: d.getHours(), hh: pad(d.getHours() % 12 || 12), h: d.getHours() % 12 || 12,
+    mm: pad(d.getMinutes()), ss: pad(d.getSeconds()), A: d.getHours() < 12 ? 'AM' : 'PM',
+  };
+  return pattern.replace(/\[([^\]]*)\]|YYYY|YY|MMMM|MMM|MM|M|DD|D|HH|H|hh|h|mm|ss|A/g, (token, literal) => literal ?? values[token]);
+};
+// An axis is labelled by how far apart its ticks are and how much time they cover.
+const interval = (el) => {
+  const ticks = [...el.parentElement.querySelectorAll(':scope > [data-t]')].map((t) => Number(t.dataset.t));
+  if (ticks.length < 2) return el.hasAttribute('data-dated') ? 'interval_hour' : 'interval_minute';
+  const step = ticks[1] - ticks[0];
+  if (step < 60) return 'interval_second';
+  if (ticks[ticks.length - 1] - ticks[0] <= 86400) return 'interval_minute';
+  if (step < 86400) return 'interval_hour';
+  if (step < 28 * 86400) return 'interval_day';
+  return step < 365 * 86400 ? 'interval_month' : 'interval_year';
+};
 const localise = () => {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'local time';
   document.querySelectorAll('[data-zone]').forEach((el) => (el.textContent = zone));
@@ -18,7 +43,15 @@ const localise = () => {
     const full = el.hasAttribute('data-full');
     if (full || el.hasAttribute('data-dated')) Object.assign(options, { day: 'numeric', month: 'short' });
     if (full) options.timeZoneName = 'short';
-    el.textContent = new Intl.DateTimeFormat('en-GB', options).format(el.dataset.t * 1000).replace(',', '');
+    const own = dates.use_browser_locale === 'true';
+    const axis = el.tagName === 'text';
+    const pattern = !own && dates[axis ? interval(el) : full || el.hasAttribute('data-dated') ? 'full_date' : 'interval_second'];
+    if (pattern) {
+      el.textContent = stamp(el.dataset.t * 1000, pattern);
+      return;
+    }
+    // With no locale named the browser uses the reader's.
+    el.textContent = new Intl.DateTimeFormat(own ? undefined : 'en-GB', options).format(el.dataset.t * 1000).replace(',', '');
   });
 };
 localise();
