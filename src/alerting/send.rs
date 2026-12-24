@@ -1301,7 +1301,7 @@ fn content(mail: &Mail) -> Result<MultiPart, String> {
     ))
 }
 
-pub async fn send_mail(smtp: &Smtp, mail: Mail) -> Result<(), String> {
+pub async fn send_mail(smtp: &Smtp, mut mail: Mail) -> Result<(), String> {
     let parameters = || {
         TlsParameters::builder(smtp.host.clone())
             .dangerous_accept_invalid_certs(smtp.skip_verify)
@@ -1328,10 +1328,11 @@ pub async fn send_mail(smtp: &Smtp, mail: Mail) -> Result<(), String> {
     let address = smtp.from.parse().map_err(|_| "ZENITH_SMTP_FROM_ADDRESS is not valid")?;
     let name = (!smtp.from_name.is_empty()).then(|| smtp.from_name.clone());
     let from = Mailbox::new(name, address);
+    let to = std::mem::take(&mut mail.to);
     let groups: Vec<Vec<String>> = if mail.single {
-        vec![mail.to]
+        vec![to]
     } else {
-        mail.to.into_iter().map(|to| vec![to]).collect()
+        to.into_iter().map(|to| vec![to]).collect()
     };
     for group in groups {
         let mut message = Mime::builder().from(from.clone()).subject(mail.subject.clone());
