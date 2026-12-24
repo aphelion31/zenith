@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Settings of {{ title }} | Zenith{% endblock %}
+{% block content %}
+<div class="heading">
+  <h1>Settings of {{ title }}</h1>
+  <span class="actions"><a class="btn" data-variant="outline" href="{{ shell.base.url("/dashboard/manage/") }}{{ uid }}">Folder and access</a> <a class="btn" data-variant="outline" href="{{ back }}">Back to dashboard</a></span>
+</div>
+<nav class="ranges" aria-label="Settings">
+  {% for (key, label) in tabs %}<a href="?tab={{ key }}"{% if *key == tab %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+</nav>
+{% if let Some(error) = error %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+{% if tab == "general" %}
+<form class="stack" method="post" action="{{ action }}">
+  <input type="hidden" name="tab" value="general">
+  <input type="hidden" name="version" value="{{ version }}">
+  {% include "settings_fields.html" %}
+  <label for="message">What changed (optional)</label>
+  <input class="input" id="message" name="message">
+  <button class="btn" type="submit">Save</button>
+</form>
+{% elif tab == "json" %}
+<form class="stack wide" method="post" action="{{ action }}">
+  <input type="hidden" name="tab" value="json">
+  <input type="hidden" name="version" value="{{ version }}">
+  <label for="json">Dashboard as JSON</label>
+  <textarea class="textarea mono" id="json" name="json" rows="24" spellcheck="false">{{ json }}</textarea>
+  <button class="btn" type="submit">Save JSON</button>
+</form>
+{% elif tab == "versions" %}
+<p class="muted">Version {{ version }} is current. Times are UTC.</p>
+<div class="scroll" role="region" aria-label="Versions" tabindex="0">
+  <table class="table">
+    <thead><tr><th scope="col">Version</th><th scope="col">Saved</th><th scope="col">By</th><th scope="col">Note</th><th scope="col">Actions</th></tr></thead>
+    <tbody>
+      {% for v in versions %}
+      <tr>
+        <th scope="row">{{ v.number }}</th><td>{{ v.when }}</td><td>{{ v.by }}</td><td>{{ v.message }}</td>
+        <td>{% if v.number != version %}<a class="link" href="?tab=versions&amp;from={{ v.number }}">Compare<span class="sr-only"> version {{ v.number }}</span></a>
+          <form method="post" action="{{ action }}"><input type="hidden" name="tab" value="versions"><button class="btn" data-variant="ghost" type="submit" name="restore" value="{{ v.number }}">Restore<span class="sr-only"> version {{ v.number }}</span></button></form>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if versions.len() == 1000 %}<p class="note">Only the newest 1000 versions are listed.</p>{% endif %}
+{% if from != 0 %}
+<h2>From version {{ from }} to {{ version }}</h2>
+{% if changes.is_empty() %}<p>Nothing differs.</p>{% else %}
+<div class="scroll" role="region" aria-label="Differences" tabindex="0">
+  <table class="table">
+    <thead><tr><th scope="col">Setting</th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
+    <tbody>{% for c in changes %}<tr><th scope="row">{{ c.path }}</th><td><code>{{ c.from }}</code></td><td><code>{{ c.to }}</code></td></tr>{% endfor %}</tbody>
+  </table>
+</div>
+{% endif %}
+{% endif %}
+{% else %}
+{% if items.is_empty() %}<p class="nodata">Nothing here yet.</p>{% else %}
+<ul class="boards">
+  {% for name in items %}
+  <li>
+    <a class="board" href="?tab={{ tab }}&amp;item={{ loop.index0 }}">{{ name }}</a>
+    <form class="actions" method="post" action="{{ action }}">
+      <input type="hidden" name="tab" value="{{ tab }}">
+      <input type="hidden" name="version" value="{{ version }}">
+      <input type="hidden" name="item" value="{{ loop.index0 }}">
+      <button class="btn" data-variant="ghost" type="submit" name="action" value="up">Up<span class="sr-only">, {{ name }}</span></button>
+      <button class="btn" data-variant="ghost" type="submit" name="action" value="down">Down<span class="sr-only">, {{ name }}</span></button>
+      <button class="btn" data-variant="ghost" type="submit" name="action" value="delete">Remove<span class="sr-only"> {{ name }}</span></button>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+<p><a class="btn" data-variant="outline" href="?tab={{ tab }}&amp;item=new">Add</a></p>
+{% if !fields.is_empty() %}
+<form class="stack" method="post" action="{{ action }}">
+  <input type="hidden" name="tab" value="{{ tab }}">
+  <input type="hidden" name="version" value="{{ version }}">
+  <input type="hidden" name="item" value="{% if let Some(i) = item %}{{ i }}{% else %}new{% endif %}">
+  {% include "settings_fields.html" %}
+  <button class="btn" type="submit" name="action" value="save">Save</button>
+</form>
+{% endif %}
+{% endif %}
+{% endblock %}

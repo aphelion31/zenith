@@ -1,0 +1,12 @@
+{% for f in fields %}
+{% if f.kind == Kind::Check %}
+<label class="check"><input type="checkbox" name="{{ f.path }}" value="true"{% if f.value == "true" %} checked{% endif %}> {{ f.label }}</label>
+{% else %}
+<label for="f-{{ f.path }}">{{ f.label }}</label>
+{% if f.kind == Kind::Long %}<textarea class="textarea mono" id="f-{{ f.path }}" name="{{ f.path }}" rows="3" spellcheck="false">{{ f.value }}</textarea>
+{% elif f.kind == Kind::Choice || f.kind == Kind::Number || f.kind == Kind::Source %}<select class="select" id="f-{{ f.path }}" name="{{ f.path }}">
+  {% for (value, label) in f.choices %}<option value="{{ value }}"{% if *value == f.value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+</select>
+{% else %}<input class="input" id="f-{{ f.path }}" name="{{ f.path }}" value="{{ f.value }}">{% endif %}
+{% endif %}
+{% endfor %}

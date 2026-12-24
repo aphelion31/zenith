@@ -18,6 +18,7 @@ mod markdown;
 mod options;
 mod panels;
 mod reports;
+mod settings;
 mod sources;
 mod variables;
 
@@ -127,6 +128,7 @@ fn routes(base: Base) -> Router<AppState> {
         .route("/charts", get(charts))
         .route("/static/{name}", get(asset))
         .merge(dashboards::router())
+        .merge(settings::router())
         .merge(alerting::router())
         .merge(sources::router())
         .merge(admin::router())
