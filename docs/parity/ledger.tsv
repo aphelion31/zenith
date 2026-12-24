@@ -848,12 +848,12 @@ config	feature_toggles.enable	n/a	Zenith has no feature toggle system
 config	feature_toggles.openfeature.cache_ttl	n/a	Zenith has no feature toggle system
 config	feature_toggles.openfeature.provider	n/a	Zenith has no feature toggle system
 config	feature_toggles.openfeature.url	n/a	Zenith has no feature toggle system
-config	folder.deleted_resource_cleanup_interval	todo
-config	folder.pending_deletion_resource_enabled	todo
+config	folder.deleted_resource_cleanup_interval	n/a	Deleting a folder removes what is in it in the same transaction, nothing is left to clean up
+config	folder.pending_deletion_resource_enabled	n/a	Mounts an internal resource of upstream's API server
 config	frontend_dev.fail_tests_on_console	n/a	Upstream frontend test tooling
 config	frontend_dev.server_url	n/a	Upstream frontend test tooling
-config	geomap.default_baselayer_config	todo
-config	geomap.enable_custom_baselayers	todo
+config	geomap.default_baselayer_config	n/a	Maps are drawn on a world outline that ships with Zenith, there are no base layers to choose
+config	geomap.enable_custom_baselayers	n/a	Maps are drawn on a world outline that ships with Zenith, there are no base layers to choose
 config	grafana_com.api_url	n/a	Zenith has no connection to grafana.com
 config	grafana_com.proxy_token	n/a	Zenith has no connection to grafana.com
 config	grafana_com.sso_api_token	n/a	Zenith has no connection to grafana.com
@@ -1051,7 +1051,7 @@ config	quota.org_dashboard	done
 config	quota.org_data_source	done
 config	quota.org_user	done
 config	quota.user_org	done
-config	rbac.global_role_seeding_enabled	todo
+config	rbac.global_role_seeding_enabled	n/a	Belongs to upstream's enterprise build
 config	rbac.iam_client.enabled	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
 config	rbac.leader_election.enabled	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
 config	rbac.leader_election.identity	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
@@ -1060,7 +1060,7 @@ config	rbac.leader_election.retry_period	n/a	Upstream platform service: Zenith i
 config	rbac.permission_cache	n/a	Zenith reads permissions from the database at every check, so there is no cache to switch
 config	rbac.permission_validation_enabled	todo
 config	rbac.plugins_cleanup	n/a	Zenith loads no plugins
-config	rbac.reset_basic_roles	todo
+config	rbac.reset_basic_roles	n/a	The basic roles are fixed, so there is nothing to reset
 config	recording_rules.default_datasource_uid	done
 config	recording_rules.enabled	done
 config	recording_rules.max_tracked_series	todo
@@ -1671,10 +1671,10 @@ table	playlist	done
 table	playlist_item	done
 table	plugin_setting	n/a	Zenith loads no plugins
 table	preferences	done
-table	provenance_type	todo
-table	query_history	todo
-table	query_history_details	todo
-table	query_history_star	todo
+table	provenance_type	done
+table	query_history	done
+table	query_history_details	done
+table	query_history_star	done
 table	quota	done
 table	resource	n/a	Internal storage of the upstream API server, Zenith keeps typed tables
 table	resource_blob	n/a	Internal storage of the upstream API server, Zenith keeps typed tables
@@ -1698,9 +1698,9 @@ table	short_url	done
 table	signing_key	n/a	Orbit is the only sign-in, so Zenith keeps no logins, sessions, invites or signing keys
 table	sso_setting	n/a	Orbit is the only sign-in, so Zenith keeps no logins, sessions, invites or signing keys
 table	star	done
-table	stat	todo
-table	stat_value	todo
-table	tag	todo
+table	stat	n/a	Upstream never creates it, its migration is commented out
+table	stat_value	n/a	Upstream never creates it, its migration is commented out
+table	tag	n/a	Tags are stored as lists on what carries them
 table	team	done
 table	team_member	done
 table	team_role	done
