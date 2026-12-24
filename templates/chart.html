@@ -1,11 +1,13 @@
 <figure class="zchart{% if let Some(l) = legend %}{% if l.right %} legend-right{% endif %}{% endif %}">
   <figcaption><h3 id="{{ id }}-h">{{ title }}</h3>{% if !unit.is_empty() %}<span class="unit">Unit: {{ unit }}</span>{% endif %}</figcaption>
   {% if stat %}
-  <dl class="stats">
+  <dl class="stats{{ layout }}">
     {% for s in stats %}
-    <div>
-      <dt>{{ s.name }}</dt>
-      <dd>{% if let Some(v) = s.value %}<strong class="{{ s.level }}">{{ v }}</strong> {{ unit }}{% else %}<strong class="missing">No data</strong>{% endif %}</dd>
+    <div{% if look.background && !s.level.is_empty() %} class="tint {{ s.level }}"{% endif %}>
+      <dt class="{% if look.hide_name %}sr-only{% else %}{{ look.title_size }}{% endif %}">{{ s.name }}</dt>
+      <dd{% if look.hide_value %} class="sr-only"{% endif %}>{% if let Some(v) = s.value %}<strong class="{{ look.value_size }}{% if !look.plain %} {{ s.level }}{% endif %}">{{ v }}</strong> {{ unit }}{% else %}<strong class="missing">No data</strong>{% endif %}</dd>
+      {% if let Some(change) = s.change %}<dd class="muted">{{ change }} over the period</dd>{% endif %}
+      {% if let Some((line, filled)) = s.trend %}<dd><svg class="spark {{ s.level }}" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Trend of {{ s.name }} over the period"><path class="area" fill-opacity="0.15" d="{{ filled }}" /><path class="line" vector-effect="non-scaling-stroke" d="{{ line }}" /></svg></dd>{% endif %}
       {% if !s.words.is_empty() %}<dd class="muted">{{ s.words }}</dd>{% endif %}
       {% if let Some(calc) = s.calc %}<dd class="muted">{{ calc }} of the period</dd>{% endif %}
       {% if let Some(t) = s.t %}<dd class="muted">at <span data-t="{{ t }}" data-full>{{ s.at }}</span></dd>{% endif %}
