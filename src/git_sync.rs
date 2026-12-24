@@ -8,6 +8,7 @@
 pub(crate) mod connections;
 mod hosts;
 mod jobs;
+mod smart;
 
 use std::{
     collections::{BTreeMap, HashMap},
@@ -106,6 +107,11 @@ fn managed(list: &str) -> bool {
     })
 }
 
+/// A `git` address ending in `.git` speaks the git protocol, any other one is an archive.
+fn is_smart(kind: &str, url: &str) -> bool {
+    kind == "git" && reqwest::Url::parse(url).is_ok_and(|url| url.path().trim_end_matches('/').ends_with(".git"))
+}
+
 fn secure(limits: &Limits, url: &str) -> bool {
     // Tests serve their archive over plain http on the loopback address.
     url.starts_with("https://")
@@ -194,6 +200,9 @@ pub async fn add(pool: &PgPool, me: &Session, new: New) -> Result<(), Error> {
         ("github", "") => "main",
         ("github", branch) if hosts::branch_name(branch) => branch,
         ("github", _) => return Err(bad("That is not a branch name")),
+        ("git", "") if is_smart(kind, &new.url) => "main",
+        ("git", branch) if is_smart(kind, &new.url) && hosts::branch_name(branch) => branch,
+        ("git", _) if is_smart(kind, &new.url) => return Err(bad("That is not a branch name")),
         _ => "",
     };
     if kind == "local" {
@@ -205,7 +214,9 @@ pub async fn add(pool: &PgPool, me: &Session, new: New) -> Result<(), Error> {
             ));
         }
     } else if !secure(&limits, &new.url) || new.url.len() > 2000 {
-        return Err(bad("Give the https address of a .tar.gz archive of the repository"));
+        return Err(bad(
+            "Give the https address of the repository ending in .git, or of a .tar.gz archive of it",
+        ));
     }
     if kind == "github" && hosts::slug(&new.url).is_none() {
         return Err(bad(
@@ -407,6 +418,14 @@ async fn contents(pool: &PgPool, sync: &Repository, limits: &Limits) -> Result<B
     if !secure(limits, &sync.url) || !allowed(limits, &sync.url) {
         return Err("This server does not allow that address".into());
     }
+    if is_smart(&sync.kind, &sync.url) {
+        let token = token(pool, sync).await?;
+        let remote = smart::Remote {
+            url: &sync.url,
+            token: &token,
+        };
+        return smart::files(remote, &sync.branch, &sync.path, limits).await;
+    }
     files(&download(pool, sync).await?, &sync.path, limits)
 }
 
@@ -601,11 +620,12 @@ async fn bootstrap(pool: &PgPool) -> anyhow::Result<()> {
 pub async fn write(pool: &PgPool, me: &Session, id: i64, uid: &str, new: Push) -> Result<Value, Error> {
     let sync = one(pool, me, id).await?;
     let limits = switched_on(pool).await?;
-    if sync.kind == "git" {
+    let plain = is_smart(&sync.kind, &sync.url);
+    if sync.kind == "git" && !plain {
         return Err(bad("An archive address cannot be written to"));
     }
     let branch = new.branch.as_deref().filter(|branch| !branch.is_empty());
-    if branch.is_some_and(|branch| sync.kind != "github" || !hosts::branch_name(branch)) {
+    if branch.is_some_and(|branch| sync.kind == "local" || !hosts::branch_name(branch)) {
         return Err(bad("That branch cannot be written to"));
     }
     let Json(found) = dashboards::store::one(me.clone(), State(pool.clone()), Path(uid.to_owned())).await?;
@@ -635,6 +655,22 @@ pub async fn write(pool: &PgPool, me: &Session, id: i64, uid: &str, new: Push) -
         hosts::write_folder(pool, &sync.url, &path, &content)
             .await
             .map_err(refused)?;
+        None
+    } else if plain {
+        let token = token(pool, &sync).await.map_err(refused)?;
+        let remote = smart::Remote {
+            url: &sync.url,
+            token: &token,
+        };
+        let commit = smart::Commit {
+            path: &path,
+            content: &content,
+            message: &message,
+            base: &sync.branch,
+            branch,
+        };
+        // Plain git has no pull requests, a named branch is only pushed.
+        smart::push(remote, commit).await.map_err(refused)?;
         None
     } else {
         let token = token(pool, &sync).await.map_err(refused)?;
@@ -934,6 +970,116 @@ mod tests {
         ));
         assert!(!managed("dashboard.grafana.app/Dashboard:folder:disabled"));
         assert!(!managed("playlist.grafana.app/Playlist"));
+    }
+
+    /// The smart HTTP side of a bare repository, served by the real `git`.
+    async fn git_host(repository: std::path::PathBuf) -> String {
+        use axum::{body::Bytes, http::Method, http::Uri};
+        let answer = move |method: Method, uri: Uri, body: Bytes| {
+            let advertise = method == Method::GET;
+            let service = match advertise {
+                true => uri
+                    .query()
+                    .unwrap_or_default()
+                    .trim_start_matches("service=")
+                    .to_owned(),
+                false => uri.path().rsplit('/').next().unwrap_or_default().to_owned(),
+            };
+            let mut command = std::process::Command::new("git");
+            command.arg(service.trim_start_matches("git-")).arg("--stateless-rpc");
+            if advertise {
+                command.arg("--advertise-refs");
+            }
+            let mut child = command
+                .arg(&repository)
+                .stdin(std::process::Stdio::piped())
+                .stdout(std::process::Stdio::piped())
+                .spawn()
+                .unwrap();
+            child.stdin.take().unwrap().write_all(&body).unwrap();
+            let output = child.wait_with_output().unwrap().stdout;
+            let mut reply = Vec::new();
+            if advertise {
+                let line = format!("# service={service}\n");
+                reply = format!("{:04x}{line}0000", line.len() + 4).into_bytes();
+            }
+            reply.extend(output);
+            std::future::ready(reply)
+        };
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/team.git", listener.local_addr().unwrap());
+        let app = Router::new().fallback(answer);
+        tokio::spawn(async move { axum::serve(listener, app).await });
+        url
+    }
+
+    #[sqlx::test]
+    async fn any_git_host_is_read_and_written_over_smart_http(pool: PgPool) {
+        let root = std::env::temp_dir().join(format!("zenith-smart-{}", std::process::id()));
+        let (bare, work) = (root.join("team.git"), root.join("work"));
+        std::fs::create_dir_all(work.join("boards")).unwrap();
+        let git = |at: &std::path::Path, args: &[&str]| {
+            let done = std::process::Command::new("git")
+                .args(["-c", "user.name=t", "-c", "user.email=t@t", "-C"])
+                .arg(at)
+                .args(args)
+                .output()
+                .unwrap();
+            assert!(
+                done.status.success(),
+                "{args:?}: {}",
+                String::from_utf8_lossy(&done.stderr)
+            );
+            String::from_utf8_lossy(&done.stdout).into_owned()
+        };
+        git(&root, &["init", "--bare", "-b", "main", "team.git"]);
+        git(&work, &["init", "-b", "main"]);
+        // Two files that differ little, so that the host sends one as a delta of the other.
+        let long: String = (0..400).map(|n| format!("panel {n} ")).collect();
+        for uid in ["one", "two"] {
+            let board = format!(r#"{{"uid":"{uid}","title":"{uid}","description":"{long}"}}"#);
+            std::fs::write(work.join(format!("boards/{uid}.json")), board).unwrap();
+        }
+        git(&work, &["add", "-A"]);
+        git(&work, &["commit", "-m", "boards"]);
+        git(&work, &["push", bare.to_str().unwrap(), "main"]);
+
+        let url = git_host(bare.clone()).await;
+        let me = provision::system(&pool, 1).await.unwrap();
+        let new = New {
+            url,
+            token: String::new(),
+            path: "boards".into(),
+            folder: String::new(),
+            interval_minutes: 5,
+            kind: String::new(),
+            branch: String::new(),
+        };
+        add(&pool, &me, new).await.unwrap();
+        let id = list(&pool, &me).await.unwrap()[0].id;
+        sync_now(&pool, &me, id).await.unwrap();
+        let result = list(&pool, &me).await.unwrap()[0].last_result.clone();
+        assert_eq!(result, "Saved 2, unchanged 0, removed 0");
+
+        sqlx::query("UPDATE dashboard SET data = jsonb_set(data, '{title}', '\"new\"') WHERE uid = 'one'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        write(&pool, &me, id, "one", Push::default()).await.unwrap();
+        assert!(git(&bare, &["show", "main:boards/one.json"]).contains("\"new\""));
+        let branch = Push {
+            message: "Side".into(),
+            branch: Some("side/change".into()),
+        };
+        sqlx::query("UPDATE dashboard SET data = jsonb_set(data, '{title}', '\"side\"') WHERE uid = 'two'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        write(&pool, &me, id, "two", branch).await.unwrap();
+        assert!(git(&bare, &["show", "side/change:boards/two.json"]).contains("\"side\""));
+        assert!(!git(&bare, &["show", "main:boards/two.json"]).contains("\"side\""));
+        git(&bare, &["fsck", "--strict"]);
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[sqlx::test]
