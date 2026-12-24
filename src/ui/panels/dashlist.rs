@@ -165,6 +165,7 @@ mod tests {
         send(&pool, "user", "/d/web", None).await;
         let html = page_with(&pool, "user", "dashlist", options).await;
         let at = |part: &str| html.find(part).unwrap_or_else(|| panic!("{part} in {html}"));
-        assert!(at("/d/web/") < at("/d/db/") && !html.contains("/d/host/"), "{html}");
+        // The dashboard being looked at counts as viewed too, and comes first.
+        assert!(at("/d/host/") < at("/d/web/") && at("/d/web/") < at("/d/db/"), "{html}");
     }
 }
