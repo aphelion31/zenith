@@ -118,6 +118,8 @@ struct Fields {
     multi: bool,
     all: bool,
     version: i64,
+    /// Folder uid, empty for the top level.
+    folder: String,
 }
 
 impl Fields {
@@ -131,6 +133,7 @@ impl Fields {
             multi: form.contains_key("multi"),
             all: form.contains_key("all"),
             version: field("version").parse().unwrap_or_default(),
+            folder: field("folder"),
         }
     }
 
@@ -148,6 +151,7 @@ impl Fields {
             multi: model["multi"] == true,
             all: model["includeAll"] == true,
             version: element["version"].as_i64().unwrap_or_default(),
+            folder: text(&element["meta"]["folderUid"]),
         }
     }
 
@@ -188,6 +192,8 @@ struct Edit {
     types: [(&'static str, &'static str); 6],
     /// (uid, name) of the sources this account may query.
     sources: Vec<(String, String)>,
+    /// (uid, title) of the folders this account may edit.
+    folders: Vec<(String, String)>,
     error: String,
 }
 
@@ -200,6 +206,19 @@ async fn form(
     f: Fields,
     refused: Option<Error>,
 ) -> Response {
+    let folders = sqlx::query_as(
+        "SELECT uid, title FROM folder WHERE org_id = $1 AND access_level(NULL, id, $2, $3) >= 2
+         ORDER BY lower(title)",
+    )
+    .bind(me.org_id)
+    .bind(me.account_id)
+    .bind(&me.org_role)
+    .fetch_all(&pool)
+    .await;
+    let folders = match folders {
+        Ok(folders) => folders,
+        Err(error) => return problem(base, Error::from(error).status()),
+    };
     let Json(found) = match data::list(me, State(pool), Extension(Key::from_env())).await {
         Ok(found) => found,
         Err(error) => return problem(base, error.status()),
@@ -218,6 +237,7 @@ async fn form(
         f,
         types: TYPES,
         sources,
+        folders,
         error,
     };
     page(status, &view)
@@ -254,7 +274,8 @@ async fn create(
     };
     let f = Fields::read(&posted);
     let made = async {
-        let new = json!({ "kind": 2, "name": f.name, "model": f.model(json!({}))? });
+        let model = f.model(json!({}))?;
+        let new = json!({ "kind": 2, "name": f.name, "model": model, "folderUid": f.folder });
         library::create(me.clone(), State(pool.clone()), Json(input(new)?)).await
     };
     match made.await {
@@ -308,7 +329,7 @@ async fn change(
         } else {
             let Json(found) = library::one(me.clone(), state.clone(), Path(uid.clone())).await?;
             let model = f.model(found["result"]["model"].clone())?;
-            let patch = json!({ "version": f.version, "name": f.name, "model": model });
+            let patch = json!({ "version": f.version, "name": f.name, "model": model, "folderUid": f.folder });
             let _ = library::update(me.clone(), state, path, Json(input(patch)?)).await?;
         }
         Ok(())
