@@ -335,7 +335,7 @@ app	plugins	n/a	Zenith loads no plugins
 app	preferences	done
 app	provisioning	todo	Git sync only reads .tar.gz archives over https. Missing: write back, pull requests, webhooks and other repository types
 app	quotas	done
-app	scope	todo
+app	scope	done	/scopes and /api/scopes: label filters, dashboards, links, a heading and a default
 app	secret	todo
 app	shorturl	done
 app	userstorage	todo
@@ -1873,7 +1873,7 @@ toggle	elasticsearchImprovedParsing	n/a	Picks between upstream implementations o
 toggle	enableColorblindSafePanelOptions	todo	No colourblind safe palette or line and fill patterns
 toggle	enableExtensionsAdminPage	n/a	Zenith loads no plugins
 toggle	enableSCIM	n/a	Identity provider sync: Orbit is the only identity source
-toggle	enableScopesInMetricsExplore	todo	Scopes are not supported (app row scope)
+toggle	enableScopesInMetricsExplore	done	Metric names in Explore can be narrowed by a scope
 toggle	excludeRedundantManagedPermissions	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
 toggle	exploreLogsAggregatedMetrics	todo	No logs drilldown that reads the aggregated metrics of Loki (app row logsdrilldown)
 toggle	exploreLogsShardSplitting	n/a	Replaced upstream by lokiShardSplitting, which has its own row
@@ -1922,7 +1922,7 @@ toggle	grafana.dedicatedGrafanaComProxyAPIToken	n/a	Switches which upstream API 
 toggle	grafana.deprecationsV14	n/a	Switches parts of the upstream plugin catalogue and extension system, Zenith loads no plugins
 toggle	grafana.draftDashboards	todo	A new dashboard cannot be kept as a hidden draft until published
 toggle	grafana.dynamicTraceToLogs	todo	The trace view has no link to the logs of a span
-toggle	grafana.enableScopesFirstMode	todo	Scopes are not supported (app row scope)
+toggle	grafana.enableScopesFirstMode	done	While an org has a default scope, one always applies
 toggle	grafana.exploreMetricsSidebar	todo	The metrics page filters by name only, with no sidebar of prefixes or labels
 toggle	grafana.extensionSidebarFloating	n/a	Depends on the hosted upstream assistant service
 toggle	grafana.extensionSidebarPlacements	n/a	Depends on the hosted upstream assistant service
@@ -1966,12 +1966,12 @@ toggle	grafana.savedDashboardViews	todo	A dashboard cannot save named sets of va
 toggle	grafana.savedQueriesPage	done	/explore/saved, kept for oneself or shared with the org
 toggle	grafana.savedQueriesSearch	done	/explore/saved, kept for oneself or shared with the org
 toggle	grafana.scenesFlickeringFix	n/a	Internal to the upstream browser code, nothing for a person to use
-toggle	grafana.scopesDashboardsMegaMenu	todo	Scopes are not supported (app row scope)
+toggle	grafana.scopesDashboardsMegaMenu	done	Dashboards of a scope are listed on its own page, reached from Dashboards
 toggle	grafana.secretsReferenceValueUI	todo	No external secret stores whose secrets can be referenced (app row secret)
 toggle	grafana.smtpSettingsPage	n/a	Edits the mail settings of a hosted stack through its settings service, Zenith reads them from ZENITH_SMTP_*
 toggle	grafana.ssoSettingsToMTSettings	n/a	Tunes the upstream multi tenant control plane, Zenith is one server with its own orgs
 toggle	grafana.thresholdsInterpolation	todo	A dashboard variable used as a threshold value is ignored
-toggle	grafana.useDefaultScopesEndpoint	todo	Scopes are not supported (app row scope)
+toggle	grafana.useDefaultScopesEndpoint	done	The default scope applies where nobody chose one
 toggle	grafana.useRouterMiddleware	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	grafana.viewPanelPane	todo	The single panel view has no pane to change how the panel is shown
 toggle	grafana.visualDesignRefresh	n/a	Restyles upstream controls and pages, Zenith has its own interface
@@ -2027,7 +2027,7 @@ toggle	libraryelements.kubernetesLibraryPanels	n/a	Upstream move to Kubernetes-s
 toggle	live.keepHAPrefixInCloud	n/a	Only meaningful in the hosted upstream cloud
 toggle	live.runAPIServer	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	live.useAPIServerWebsocket	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
-toggle	logQLScope	todo	Scopes are not supported (app row scope)
+toggle	logQLScope	done	Scopes are written into Loki queries
 toggle	logsTablePanelNG	n/a	Swaps in a rewritten upstream table component
 toggle	lokiAlignedQuerySplitting	n/a	Tunes the requests of the upstream Loki plugin without changing results
 toggle	lokiExperimentalStreaming	n/a	Prototype that needs a special Loki build
@@ -2110,9 +2110,9 @@ toggle	resourcePermissionsBulkUserWrites	n/a	Picks between upstream implementati
 toggle	rolePickerDrawer	n/a	Restyles upstream controls and pages, Zenith has its own interface
 toggle	router.registerCoreAPIs	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	saml.gosaml2Provider	n/a	Upstream sign-in internals: Orbit signs people in
-toggle	scopeApi	todo	Scopes are not supported (app row scope)
-toggle	scopeFilters	todo	Scopes are not supported (app row scope)
-toggle	scopeSearchAllLevels	todo	Scopes are not supported (app row scope)
+toggle	scopeApi	done	/api/scopes
+toggle	scopeFilters	done	Scopes on dashboards and in Explore
+toggle	scopeSearchAllLevels	done	Find on /scopes looks at the heading and the title
 toggle	search.elasticsearchPilot	n/a	Changes the search backend of the upstream unified storage
 toggle	search.perResourceFolderTree	n/a	Changes the search backend of the upstream unified storage
 toggle	secretsKeeperUI	todo	No external secret stores whose secrets can be referenced (app row secret)

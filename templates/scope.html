@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}{{ draft.title }} | Zenith{% endblock %}
+{% block content %}
+<p><a class="link" href="{{ shell.base.url("/scopes") }}">Scopes</a></p>
+<h1>{{ draft.name() }}</h1>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+{% if !draft.filters.is_empty() %}<p class="mono">{{ draft.filters|join(", ") }}</p>{% endif %}
+<h2>Dashboards</h2>
+<ul class="boards">
+  {% for (_, title, address, belongs) in boards %}{% if *belongs %}<li><div><a class="board" href="{{ address }}">{{ title }}</a></div></li>{% endif %}{% endfor %}
+</ul>
+{% if draft.dashboards.is_empty() %}<p class="muted">None belong to it yet. The scope can still be chosen on any dashboard.</p>{% endif %}
+{% if !places.is_empty() %}
+<h2>Links</h2>
+<ul class="boards">
+  {% for (title, address) in places %}<li><div><a class="board" href="{{ address }}" rel="noopener noreferrer">{{ title }}</a></div></li>{% endfor %}
+</ul>
+{% endif %}
+{% if can_edit %}
+<h2>Change this scope</h2>
+<form class="stack" method="post">
+  {% include "scope_fields.html" %}
+  <div class="actions"><button class="btn" type="submit" name="action" value="save">Save scope</button></div>
+</form>
+<form class="stack" method="post">
+  <label class="check"><input type="checkbox" name="confirm" required> Delete {{ draft.title }}</label>
+  <div class="actions"><button class="btn" data-variant="destructive" type="submit" name="action" value="delete">Delete scope</button></div>
+</form>
+{% endif %}
+{% endblock %}

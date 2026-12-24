@@ -1,0 +1,18 @@
+<label for="title">Title</label>
+<input class="input" id="title" name="title" maxlength="190" value="{{ draft.title }}" required>
+<label for="section">Listed under</label>
+<input class="input" id="section" name="section" maxlength="190" value="{{ draft.section }}" placeholder="Region">
+<label for="filters">Label filters, one per line</label>
+<textarea class="textarea mono" id="filters" name="filters" rows="3" spellcheck="false" placeholder="env=prod" aria-describedby="filters-help">{% for f in draft.filters %}{{ f }}
+{% endfor %}</textarea>
+<p class="muted" id="filters-help">Added to every Prometheus and Loki query. Use = and !=, or =~ and !~ for a pattern.</p>
+<label class="check"><input type="checkbox" name="default"{% if draft.is_default %} checked{% endif %}> Use it wherever nobody chose a scope</label>
+<label for="links">Other links, one per line</label>
+<textarea class="textarea mono" id="links" name="links" rows="2" spellcheck="false" placeholder="Runbook | https://example.com/runbook">{% for l in draft.links %}{{ l }}
+{% endfor %}</textarea>
+{% if !boards.is_empty() %}
+<label for="dashboard">Dashboards that belong to it</label>
+<select class="select" id="dashboard" name="dashboard" multiple size="8">
+  {% for (uid, title, _, belongs) in boards %}<option value="{{ uid }}"{% if *belongs %} selected{% endif %}>{{ title }}</option>{% endfor %}
+</select>
+{% endif %}
