@@ -1,5 +1,6 @@
 //! Data sources: per-org connection settings, their encrypted credentials and the health check.
 
+mod aws_auth;
 mod cloud;
 pub(crate) mod correlations;
 mod elastic;
@@ -120,6 +121,11 @@ pub(crate) struct Limits {
     pub user_agent: String,
     pub log_requests: bool,
     pub expressions: bool,
+    /// Ways a CloudWatch data source may sign in. All but `keys` use the server's own identity.
+    pub aws_providers: String,
+    pub aws_assume_role: bool,
+    pub aws_external_id: String,
+    pub aws_session_seconds: usize,
 }
 
 impl Default for Limits {
@@ -134,6 +140,10 @@ impl Default for Limits {
             user_agent: "Zenith".into(),
             log_requests: false,
             expressions: true,
+            aws_providers: "keys".into(),
+            aws_assume_role: true,
+            aws_external_id: String::new(),
+            aws_session_seconds: 900,
         }
     }
 }
@@ -154,6 +164,12 @@ impl Limits {
             user_agent: text("dataproxy.user_agent").map_or(base.user_agent, str::to_owned),
             log_requests: text("dataproxy.logging") == Some("true"),
             expressions: text("expressions.enabled") != Some("false"),
+            aws_providers: text("aws.allowed_auth_providers").map_or(base.aws_providers, str::to_owned),
+            aws_assume_role: text("aws.assume_role_enabled") != Some("false"),
+            aws_external_id: text("aws.external_id").unwrap_or_default().to_owned(),
+            aws_session_seconds: text("aws.session_duration")
+                .and_then(crate::alerting::duration)
+                .map_or(base.aws_session_seconds, |seconds| seconds as usize),
         }
     }
 }

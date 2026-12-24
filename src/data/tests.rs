@@ -1233,3 +1233,87 @@ async fn server_limits_apply_to_queries(pool: PgPool) {
     assert_eq!(status, 400);
     assert!(out["message"].as_str().unwrap().contains("disabled"), "{out}");
 }
+
+#[sqlx::test]
+async fn cloudwatch_searches_anomalies_annotations_and_roles(pool: PgPool) {
+    let (url, seen) = stub(json!({
+        "AssumeRoleResponse": { "AssumeRoleResult": { "Credentials":
+            { "AccessKeyId": "TEMP", "SecretAccessKey": "s", "SessionToken": "session" } } },
+        "MetricDataResults": [],
+        "anomalies": [{ "patternString": "boom", "firstSeen": 1700000000000i64, "lastSeen": 1700000000000i64 }],
+        "MetricAlarms": [{ "AlarmName": "high" }],
+        "AlarmHistoryItems": [{ "Timestamp": 1700000000, "HistorySummary": "OK to ALARM" }],
+        "queryId": "q1", "status": "Complete", "results": []
+    }))
+    .await;
+    let uid = create(
+        &pool,
+        json!({ "name": "CW", "type": "cloudwatch", "url": url,
+                "jsonData": { "defaultRegion": "eu-west-1", "assumeRoleArn": "arn:aws:iam::1:role/r",
+                              "externalId": "ext" },
+                "secureJsonData": { "accessKey": "AKID", "secretKey": "hidden-key" } }),
+    )
+    .await;
+    let ds = json!({ "uid": uid });
+    let (status, out) = query(
+        &pool,
+        json!([
+            { "refId": "A", "datasource": ds, "namespace": "AWS/EC2", "metricName": "CPUUtilization",
+              "dimensions": { "InstanceId": ["i-1", "i-2"], "Zone": "*" }, "accountId": "123" },
+            { "refId": "B", "datasource": ds, "queryMode": "Logs", "logsMode": "Anomalies" },
+            { "refId": "C", "datasource": ds, "queryMode": "Annotations", "namespace": "AWS/EC2",
+              "metricName": "CPUUtilization" },
+            { "refId": "D", "datasource": ds, "queryMode": "Logs", "expression": "fields @message",
+              "logGroups": [{ "arn": "arn:aws:logs:eu-west-1:1:log-group:app:*", "name": "app" }] },
+        ]),
+    )
+    .await;
+    assert_eq!(status, 200, "{out}");
+    assert_eq!(values(&out, "B")[2], json!(["boom"]));
+    assert_eq!(
+        values(&out, "C"),
+        json!([[1700000000000i64], ["high"], ["OK to ALARM"]])
+    );
+    let seen = seen.lock().unwrap().join("\n");
+    assert!(
+        seen.contains("Action=AssumeRole") && seen.contains("ExternalId=ext"),
+        "{seen}"
+    );
+    assert!(seen.contains("Credential=TEMP/"), "{seen}");
+    assert!(
+        seen.contains(
+            r#"REMOVE_EMPTY(SEARCH('{\"AWS/EC2\",\"InstanceId\",\"Zone\"} MetricName=\"CPUUtilization\" \"InstanceId\"=(\"i-1\" OR \"i-2\") :aws.AccountId=\"123\"', 'Average', 60))"#
+        ),
+        "{seen}"
+    );
+    assert!(
+        seen.contains("\"logGroupIdentifiers\":[\"arn:aws:logs:eu-west-1:1:log-group:app\"]"),
+        "{seen}"
+    );
+
+    // Signing in as the server is off unless the operator allows it, and never goes to a chosen URL.
+    let own = create(
+        &pool,
+        json!({ "name": "Own", "type": "cloudwatch", "url": url,
+                "jsonData": { "defaultRegion": "eu-west-1", "authType": "default" } }),
+    )
+    .await;
+    let ask = || {
+        query(
+            &pool,
+            json!([{ "refId": "A", "datasource": { "uid": own }, "namespace": "n", "metricName": "m" }]),
+        )
+    };
+    let (status, out) = ask().await;
+    assert_eq!(status, 400);
+    assert!(
+        out["results"]["A"]["error"].as_str().unwrap().contains("not allowed"),
+        "{out}"
+    );
+    let (status, out) = limited(|l| l.aws_providers = "default".into(), ask()).await;
+    assert_eq!(status, 400);
+    assert!(
+        out["results"]["A"]["error"].as_str().unwrap().contains("own URL"),
+        "{out}"
+    );
+}
