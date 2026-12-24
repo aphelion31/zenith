@@ -362,7 +362,6 @@ mod tests {
     use super::*;
     use crate::{access::testing::*, platform, sso};
     use axum::body::Body;
-    use futures_util::{SinkExt as _, StreamExt as _};
     use tokio::net::TcpStream;
     use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async, tungstenite};
     use tower::ServiceExt as _;
@@ -487,11 +486,9 @@ mod tests {
 
     #[sqlx::test]
     async fn no_socket_is_opened_once_live_is_switched_off(pool: PgPool) {
-        sqlx::query("INSERT INTO server_setting (key, value) VALUES ('live.max_connections', '0')")
-            .execute(&pool)
-            .await
-            .unwrap();
-        let server = serve(&pool).await;
+        let settings = platform::read(|name| (name == "ZENITH_LIVE_MAX_CONNECTIONS").then(|| "0".into())).unwrap();
+        platform::store(&pool, &settings).await.unwrap();
+        let server = Server::start(&pool).await;
         assert!(server.open("user", None).await.is_err());
     }
 
