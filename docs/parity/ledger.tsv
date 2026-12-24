@@ -1034,10 +1034,10 @@ config	provisioning.webhook_trusted_ip_header	todo
 config	public_dashboards.enabled	done
 config	query.concurrent_query_limit	todo
 config	query_history.enabled	done
-config	quota.alerting_rule_evaluation_results	todo
-config	quota.alerting_rule_group_rules	todo
+config	quota.alerting_rule_evaluation_results	done
+config	quota.alerting_rule_group_rules	done
 config	quota.enabled	n/a	A limit applies only where one is set, so there is nothing to switch on
-config	quota.global_alert_rule	todo
+config	quota.global_alert_rule	done
 config	quota.global_api_key	todo
 config	quota.global_correlations	todo
 config	quota.global_dashboard	todo
@@ -1045,7 +1045,7 @@ config	quota.global_file	todo
 config	quota.global_org	todo
 config	quota.global_session	n/a	Zenith holds no sessions to count
 config	quota.global_user	todo
-config	quota.org_alert_rule	todo
+config	quota.org_alert_rule	done
 config	quota.org_api_key	done
 config	quota.org_dashboard	todo
 config	quota.org_data_source	todo

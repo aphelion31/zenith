@@ -113,6 +113,10 @@ const SETTINGS: &[(&str, Check)] = &[
     ("database.max_open_conn", positive),
     ("log.level", |v| v.parse::<tracing::Level>().is_ok()),
     ("paths.provisioning", |v| std::path::Path::new(v).is_absolute()),
+    ("quota.alerting_rule_evaluation_results", limit),
+    ("quota.alerting_rule_group_rules", limit),
+    ("quota.global_alert_rule", limit),
+    ("quota.org_alert_rule", limit),
     ("quota.org_api_key", limit),
     ("quota.org_user", limit),
     ("quota.user_org", limit),
@@ -141,7 +145,8 @@ const SETTINGS: &[(&str, Check)] = &[
 ];
 
 /// Settings that are default quotas: key, quota kind, quota target.
-const QUOTAS: [(&str, &str, &str); 3] = [
+const QUOTAS: [(&str, &str, &str); 4] = [
+    ("quota.org_alert_rule", "org", "alert_rule"),
     ("quota.org_api_key", "org", "api_key"),
     ("quota.org_user", "org", "org_user"),
     ("quota.user_org", "user", "org_user"),

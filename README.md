@@ -27,6 +27,8 @@ lists every capability in scope and whether it is done.
 | `ZENITH_USERS_AUTO_ASSIGN_ORG_ROLE` | Their role, default `Viewer` |
 | `ZENITH_SERVICE_ACCOUNTS_TOKEN_EXPIRATION_DAY_LIMIT` | Longest token lifetime in days |
 | `ZENITH_QUOTA_ORG_USER`, `ZENITH_QUOTA_ORG_API_KEY`, `ZENITH_QUOTA_USER_ORG` | Default quotas, `-1` is unlimited |
+| `ZENITH_QUOTA_ORG_ALERT_RULE`, `ZENITH_QUOTA_GLOBAL_ALERT_RULE` | Most alert rules of an org and of the server |
+| `ZENITH_QUOTA_ALERTING_RULE_GROUP_RULES`, `ZENITH_QUOTA_ALERTING_RULE_EVALUATION_RESULTS` | Most rules in a group and most series of one evaluation |
 
 Commands: `zenith` serves, `zenith migrate`, `zenith create-org <name>`,
 `zenith set-role <email> <Viewer|Editor|Admin> [org-id]`, and `zenith rotate-key`

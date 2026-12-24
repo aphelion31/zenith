@@ -244,3 +244,71 @@ async fn every_sample_is_an_alert_up_to_the_limit_of_the_group(pool: PgPool) {
     assert_eq!(states[0], ("all".into(), 2, String::new()));
     assert!(states[1].2.contains("limit"), "{states:?}");
 }
+
+#[sqlx::test]
+async fn quotas_hold_for_every_way_of_writing_rules(pool: PgPool) {
+    source(&pool, "prom", "http://127.0.0.1:9").await;
+    let set = async |key: &str, value: &str| {
+        sqlx::query("INSERT INTO server_setting (key, value) VALUES ($1, $2)")
+            .bind(key)
+            .bind(value)
+            .execute(&pool)
+            .await
+            .unwrap();
+    };
+    set("quota.alerting_rule_group_rules", "2").await;
+    let path = format!("{MIMIR}/infra");
+    let file = |name: &str, rules: &[&str]| {
+        let rules: Vec<Value> = rules
+            .iter()
+            .map(|alert| json!({ "alert": alert, "expr": "up" }))
+            .collect();
+        json!({ "name": name, "rules": rules }).to_string()
+    };
+    let import = async |body: String| send(&pool, "POST", &path, &FROM_PROM, &body).await.0;
+    assert_eq!(import(file("g", &["a", "b", "c"])).await, 403, "a full group");
+    assert_eq!(import(file("g", &["a", "b"])).await, 202);
+
+    let org = json!({ "limit": 3 });
+    let (status, reply) = call(&pool, "PUT", "/api/orgs/1/quotas/alert_rule", ADMIN, Some(org)).await;
+    assert_eq!(status, 200, "{reply}");
+    // Replacing a group counts what remains.
+    assert_eq!(import(file("g", &["a", "c"])).await, 202);
+    assert_eq!(import(file("h", &["d"])).await, 202);
+    assert_eq!(import(file("i", &["e"])).await, 403, "a full org");
+    let mut copy = rules_of(&pool).await[0].clone();
+    copy["uid"] = json!("");
+    copy["title"] = json!("another");
+    copy["ruleGroup"] = json!("j");
+    let rules = "/api/v1/provisioning/alert-rules";
+    assert_eq!(call(&pool, "POST", rules, ADMIN, Some(copy.clone())).await.0, 403);
+    assert_eq!(rules_of(&pool).await.len(), 3);
+    let listed = call(&pool, "GET", "/api/org/quotas", ADMIN, None).await.1;
+    assert!(
+        listed
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|q| q["target"] == "alert_rule" && q["used"] == 3),
+        "{listed}"
+    );
+
+    assert_eq!(
+        call(
+            &pool,
+            "PUT",
+            "/api/orgs/1/quotas/alert_rule",
+            ADMIN,
+            Some(json!({ "limit": -1 }))
+        )
+        .await
+        .0,
+        200
+    );
+    set("quota.global_alert_rule", "3").await;
+    assert_eq!(
+        call(&pool, "POST", rules, ADMIN, Some(copy)).await.0,
+        403,
+        "the whole server"
+    );
+}
