@@ -495,3 +495,15 @@ pre.scroll { margin: 0; font-size: 0.8125rem; white-space: pre-wrap; overflow-wr
 .candle.up.tint-warn, .candle.down.tint-warn { color: var(--warn); }
 .candle.up.tint-1, .candle.down.tint-1 { color: var(--series-1); }
 .candle.up.tint-4, .candle.down.tint-4 { color: var(--series-4); }
+.flame[data-ready] > svg { cursor: pointer; }
+.flame > svg.match .block { stroke: currentColor; stroke-width: 3; stroke-dasharray: 4 2; }
+.graph .node.tint-ok { stroke: var(--ok); }
+.graph .node.tint-bad { stroke: var(--bad); stroke-dasharray: 4 2; }
+.graph .node.tint-warn { stroke: var(--warn); }
+.graph .node.tint-1 { stroke: var(--series-1); }
+.graph .node.tint-4 { stroke: var(--series-4); }
+.graph .arc { fill: none; stroke-width: 4; }
+.graph .arc.s0 { stroke: var(--series-1); }
+.graph .arc.s1 { stroke: var(--series-2); }
+.graph .arc.s2 { stroke: var(--series-3); }
+.graph .arc.s3 { stroke: var(--series-4); }

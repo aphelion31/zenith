@@ -25,6 +25,8 @@ struct Span {
     after: String,
     style: usize,
     failed: bool,
+    /// On the chain of spans that set how long the trace took.
+    critical: bool,
     /// (key, value) of tags, then of log entries.
     details: Vec<(String, String)>,
 }
@@ -63,6 +65,32 @@ fn details(tags: &str, logs: &str) -> (Vec<(String, String)>, bool) {
     (out, failed)
 }
 
+/// From the longest root: the child that ends last, then the child that ends before it began, and so on.
+fn critical(children: &HashMap<String, Vec<usize>>, ids: &[String], times: &[(f64, f64)]) -> HashSet<usize> {
+    let mut path = HashSet::new();
+    let roots = children.get("").into_iter().flatten().copied();
+    let mut todo: Vec<(usize, f64)> = roots
+        .max_by(|a, b| times[*a].1.total_cmp(&times[*b].1))
+        .map(|root| (root, times[root].1))
+        .into_iter()
+        .collect();
+    while let Some((i, end)) = todo.pop() {
+        if !path.insert(i) {
+            continue;
+        }
+        let mut cursor = end.min(times[i].1);
+        let mut below = children.get(&ids[i]).cloned().unwrap_or_default();
+        below.sort_by(|a, b| times[*b].1.total_cmp(&times[*a].1));
+        for c in below {
+            if times[c].1 <= cursor {
+                todo.push((c, cursor));
+                cursor = times[c].0;
+            }
+        }
+    }
+    path
+}
+
 /// Spans in tree order, children by start time.
 fn spans(frame: &Frame) -> Vec<Span> {
     let rows = columns::length(frame).min(MAX_SPANS);
@@ -88,6 +116,15 @@ fn spans(frame: &Frame) -> Vec<Span> {
         .map(|i| start(i) + columns::number(frame, "duration", i).unwrap_or(0.0))
         .fold(first, f64::max);
     let length = (end - first).max(f64::MIN_POSITIVE);
+    let times: Vec<(f64, f64)> = (0..rows)
+        .map(|i| {
+            (
+                start(i),
+                start(i) + columns::number(frame, "duration", i).unwrap_or(0.0),
+            )
+        })
+        .collect();
+    let path = critical(&children, &ids, &times);
     let mut services: Vec<String> = Vec::new();
     let mut open: Vec<(usize, usize)> = children
         .remove("")
@@ -124,6 +161,7 @@ fn spans(frame: &Frame) -> Vec<Span> {
             took: number(duration),
             after: number(start(i) - first),
             failed,
+            critical: path.contains(&i),
             details,
         });
     }
@@ -193,5 +231,7 @@ pub(super) mod tests {
         assert!(at("root &#60;x&#62;") < at("sooner") && at("sooner") < at("later"));
         assert!(html.contains("event=retry") && html.contains("Failed") && html.contains("width=\"50.00%\""));
         assert!(html.contains("depth-1") && !html.contains("style="));
+        // "later" ends the trace after "sooner" is done, so both set its length.
+        assert_eq!(html.matches("Critical path</em>").count(), 3);
     }
 }

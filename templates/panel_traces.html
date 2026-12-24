@@ -1,12 +1,12 @@
 <figure class="zchart">
   <figcaption><h3 id="{{ id }}-h">{{ title }}</h3>{% if !spans.is_empty() %}<span class="unit">{{ spans.len() }} spans, {{ total }} ms</span>{% endif %}</figcaption>
   {% if spans.is_empty() %}<p class="nodata">No trace to draw. Query one trace by its id.</p>{% else %}
-  <div class="scroll tall" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
+  <div class="scroll tall" role="region" aria-labelledby="{{ id }}-h" tabindex="0" data-filter=".spans > li">
     <ol class="spans">
       {% for s in spans %}
       <li class="depth-{{ s.depth }}">
         <details>
-          <summary><span class="span-name">{{ s.name }}</span> <span class="muted">{{ s.service }}</span> <span>{{ s.took }} ms</span>{% if s.failed %} <strong class="level-bad">Failed</strong>{% endif %}</summary>
+          <summary><span class="span-name">{{ s.name }}</span> <span class="muted">{{ s.service }}</span> <span>{{ s.took }} ms</span>{% if s.failed %} <strong class="level-bad">Failed</strong>{% endif %}{% if s.critical %} <em class="muted">Critical path</em>{% endif %}</summary>
           <dl class="pairs"><div><dt>Starts after</dt><dd>{{ s.after }} ms</dd></div>{% for (k, v) in s.details %}<div><dt>{{ k }}</dt><dd>{{ v }}</dd></div>{% endfor %}</dl>
         </details>
         <svg class="track-bar thin" aria-hidden="true" focusable="false"><rect class="bar s{{ s.style }}" x="{{ s.x }}" y="0" width="{{ s.width }}" height="100%" /></svg>
