@@ -10,6 +10,7 @@ pub mod convert;
 pub mod deliveries;
 pub mod evaluator;
 pub mod export;
+pub mod external;
 pub mod groups;
 mod loki;
 pub mod mute_timings;
@@ -46,6 +47,9 @@ pub fn start(
         let pool = contacts.clone();
         let screenshots = screenshots.clone();
         async move {
+            if let Some(uid) = uid.strip_prefix(external::PREFIX) {
+                return external::deliver(&pool, org_id, uid, &note).await;
+            }
             if let Some(screenshots) = screenshots {
                 note.image = screenshots.take(&pool, org_id, &note).await;
             }
@@ -62,6 +66,7 @@ pub fn router() -> Router<AppState> {
         .merge(templates::router())
         .merge(convert::router())
         .merge(export::router())
+        .merge(external::router())
         .merge(groups::router())
         .merge(mute_timings::router())
         .merge(policies::router())

@@ -1,5 +1,6 @@
 //! Data sources: per-org connection settings, their encrypted credentials and the health check.
 
+pub mod alertmanager;
 mod aws_auth;
 mod cloud;
 pub(crate) mod correlations;
