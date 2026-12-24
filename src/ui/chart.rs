@@ -424,7 +424,8 @@ impl Chart {
             .collect();
         let bar = self.kind == Kind::Bar;
         let names: Vec<&str> = titles.iter().map(String::as_str).collect();
-        let mut plot = (drawn && !empty).then(|| plot(bar, &shown, &times, dated, options, &fields, &tones, exemplars));
+        let mut plot =
+            (drawn && !empty).then(|| plot(bar, &shown, &times, dated, options, (&fields, &tones), exemplars));
         // One series drawn as bars puts every time in its own slot.
         let bar = plot.as_ref().map_or(bar, |p| p.bar);
         if let Some(plot) = plot.as_mut().filter(|_| !options.style.tooltip_off) {
@@ -877,8 +878,7 @@ fn plot(
     times: &[i64],
     dated: bool,
     options: &Options,
-    fields: &[std::borrow::Cow<'_, Options>],
-    tones: &[&'static str],
+    (fields, tones): (&[std::borrow::Cow<'_, Options>], &[&'static str]),
     exemplars: &[Exemplar],
 ) -> Plot {
     let style = &options.style;
