@@ -3,12 +3,14 @@
 mod annotations;
 mod folders;
 mod library;
+mod permissions;
 mod playlists;
 mod preferences;
 mod public;
 mod search;
 mod sharing;
 mod store;
+mod variables;
 
 use axum::{Router, http::StatusCode};
 
@@ -19,12 +21,14 @@ pub fn router() -> Router<AppState> {
         .merge(annotations::router())
         .merge(folders::router())
         .merge(library::router())
+        .merge(permissions::router())
         .merge(playlists::router())
         .merge(preferences::router())
         .merge(public::router())
         .merge(search::router())
         .merge(sharing::router())
         .merge(store::router())
+        .merge(variables::router())
 }
 
 fn bad(message: &'static str) -> Error {

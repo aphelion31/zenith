@@ -66,10 +66,14 @@ async fn one(me: Session, State(pool): State<PgPool>, Path(key): Path<String>) -
     let found = sqlx::query_scalar(
         "SELECT jsonb_build_object('dashboard', data, 'meta', jsonb_strip_nulls(jsonb_build_object(
              'isSnapshot', true, 'type', 'snapshot', 'created', created_at, 'expires', expires_at)))
-         FROM snapshot WHERE org_id = $1 AND key = $2 AND (expires_at IS NULL OR expires_at > now())",
+         FROM snapshot WHERE org_id = $1 AND key = $2 AND (expires_at IS NULL OR expires_at > now())
+         AND NOT EXISTS (SELECT 1 FROM dashboard d WHERE d.org_id = snapshot.org_id
+             AND d.uid = snapshot.data ->> 'uid' AND access_level(d.id, d.folder_id, $3, $4) = 0)",
     )
     .bind(me.org_id)
     .bind(key)
+    .bind(me.account_id)
+    .bind(&me.org_role)
     .fetch_optional(&pool)
     .await?
     .ok_or(not_found(NO_SNAPSHOT))?;
@@ -90,11 +94,15 @@ async fn list(me: Session, State(pool): State<PgPool>, Query(q): Query<Search>) 
                  'created', created_at, 'updated', created_at, 'expires', expires_at)) AS item
              FROM snapshot WHERE org_id = $1 AND strpos(lower(name), lower($2)) > 0
                  AND (expires_at IS NULL OR expires_at > now())
+                 AND NOT EXISTS (SELECT 1 FROM dashboard d WHERE d.org_id = snapshot.org_id
+             AND d.uid = snapshot.data ->> 'uid' AND access_level(d.id, d.folder_id, $4, $5) = 0)
              ORDER BY id DESC LIMIT $3) s",
     )
     .bind(me.org_id)
     .bind(q.query)
     .bind(i64::from(q.limit.unwrap_or(1000).min(1000)))
+    .bind(me.account_id)
+    .bind(&me.org_role)
     .fetch_one(&pool)
     .await?;
     Ok(Json(snapshots))

@@ -1,11 +1,16 @@
 //! Preferences of one member, and of the org as the fallback.
 
-use axum::{Json, Router, extract::State, http::StatusCode, routing::get};
+use axum::{
+    Json, Router,
+    extract::{Path, State},
+    http::StatusCode,
+    routing::get,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use super::{bad, store};
+use super::{bad, not_found, permissions};
 use crate::{AppState, error::Error, session::Session};
 
 /// The `account_id` under which the org's own preferences are stored.
@@ -15,6 +20,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/api/user/preferences", get(mine).put(put_mine).patch(patch_mine))
         .route("/api/org/preferences", get(org).put(put_org).patch(patch_org))
+        .route("/api/teams/{id}/preferences", get(team).put(put_team))
 }
 
 #[derive(Deserialize, Serialize)]
@@ -50,7 +56,7 @@ async fn read(pool: &PgPool, org_id: i64, account_id: i64) -> Result<Json<Value>
 /// PUT replaces the stored fields, PATCH (`merge`) only overwrites the ones sent.
 async fn write(
     pool: &PgPool,
-    org_id: i64,
+    me: &Session,
     account_id: i64,
     new: Preferences,
     merge: bool,
@@ -59,14 +65,14 @@ async fn write(
         return Err(bad("Unknown theme"));
     }
     if let Some(uid) = new.home_dashboard_uid.as_deref().filter(|uid| !uid.is_empty()) {
-        store::id_of(pool, org_id, uid).await?;
+        permissions::dashboard(pool, me, uid, permissions::VIEW).await?;
     }
     sqlx::query(
         "INSERT INTO preference (org_id, account_id, data) VALUES ($1, $2, $3)
          ON CONFLICT (org_id, account_id) DO UPDATE
          SET data = CASE WHEN $4 THEN preference.data || excluded.data ELSE excluded.data END",
     )
-    .bind(org_id)
+    .bind(me.org_id)
     .bind(account_id)
     .bind(json!(new))
     .bind(merge)
@@ -87,7 +93,7 @@ async fn mine(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Er
 }
 
 async fn put_mine(me: Session, State(pool): State<PgPool>, Json(new): Json<Preferences>) -> Result<Json<Value>, Error> {
-    write(&pool, me.org_id, me.account_id, new, false).await
+    write(&pool, &me, me.account_id, new, false).await
 }
 
 async fn patch_mine(
@@ -95,7 +101,7 @@ async fn patch_mine(
     State(pool): State<PgPool>,
     Json(new): Json<Preferences>,
 ) -> Result<Json<Value>, Error> {
-    write(&pool, me.org_id, me.account_id, new, true).await
+    write(&pool, &me, me.account_id, new, true).await
 }
 
 async fn org(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
@@ -104,7 +110,7 @@ async fn org(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Err
 
 async fn put_org(me: Session, State(pool): State<PgPool>, Json(new): Json<Preferences>) -> Result<Json<Value>, Error> {
     require_org_admin(&me)?;
-    write(&pool, me.org_id, ORG, new, false).await
+    write(&pool, &me, ORG, new, false).await
 }
 
 async fn patch_org(
@@ -113,5 +119,41 @@ async fn patch_org(
     Json(new): Json<Preferences>,
 ) -> Result<Json<Value>, Error> {
     require_org_admin(&me)?;
-    write(&pool, me.org_id, ORG, new, true).await
+    write(&pool, &me, ORG, new, true).await
+}
+
+/// The session's standing in a team of this org: none, member (0) or team admin (4).
+async fn standing(pool: &PgPool, me: &Session, team: i64) -> Result<Option<i32>, Error> {
+    sqlx::query_scalar(
+        "SELECT m.permission FROM team t
+         LEFT JOIN team_member m ON m.team_id = t.id AND m.account_id = $3
+         WHERE t.org_id = $1 AND t.id = $2",
+    )
+    .bind(me.org_id)
+    .bind(team)
+    .bind(me.account_id)
+    .fetch_optional(pool)
+    .await?
+    .ok_or(not_found("Team not found"))
+}
+
+/// Team preferences share the table, under the negated team id.
+async fn team(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
+    if standing(&pool, &me, id).await?.is_none() {
+        require_org_admin(&me)?;
+    }
+    read(&pool, me.org_id, -id).await
+}
+
+async fn put_team(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(id): Path<i64>,
+    Json(new): Json<Preferences>,
+) -> Result<Json<Value>, Error> {
+    let team_admin = standing(&pool, &me, id).await? == Some(4) && me.require_editor().is_ok();
+    if !team_admin {
+        require_org_admin(&me)?;
+    }
+    write(&pool, &me, -id, new, false).await
 }

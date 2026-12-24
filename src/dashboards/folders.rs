@@ -10,7 +10,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::{PgConnection, PgPool};
 
-use super::{bad, chosen_uid, not_found, stale, title};
+use super::{bad, chosen_uid, not_found, permissions, stale, title};
 use crate::{AppState, error::Error, session::Session};
 
 const MISSING: &str = "Folder not found";
@@ -21,16 +21,6 @@ pub fn router() -> Router<AppState> {
         .route("/api/folders/{uid}", get(one).put(update).delete(remove))
         .route("/api/folders/{uid}/counts", get(counts))
         .route("/api/folders/{uid}/move", post(relocate))
-}
-
-/// The row id of a folder in this org.
-pub(super) async fn id_of(conn: &mut PgConnection, org_id: i64, uid: &str) -> Result<i64, Error> {
-    sqlx::query_scalar("SELECT id FROM folder WHERE org_id = $1 AND uid = $2")
-        .bind(org_id)
-        .bind(uid)
-        .fetch_optional(conn)
-        .await?
-        .ok_or(not_found(MISSING))
 }
 
 /// The folder and everything below it.
@@ -61,7 +51,7 @@ async fn lock_tree(conn: &mut PgConnection, org_id: i64) -> Result<(), Error> {
 }
 
 async fn load(pool: &PgPool, me: &Session, uid: &str) -> Result<Json<Value>, Error> {
-    let mut folder: Value = sqlx::query_scalar(
+    let (mut folder, level): (Value, i32) = sqlx::query_as(
         "WITH RECURSIVE up AS (
              SELECT p.id, p.uid, p.title, p.parent_id, 1 AS depth
              FROM folder f JOIN folder p ON p.id = f.parent_id WHERE f.org_id = $1 AND f.uid = $2
@@ -74,22 +64,28 @@ async fn load(pool: &PgPool, me: &Session, uid: &str) -> Result<Json<Value>, Err
              'created', f.created_at, 'updated', f.updated_at, 'createdBy', c.email, 'updatedBy', u.email,
              'parentUid', p.uid,
              'parents', (SELECT coalesce(jsonb_agg(
-                 jsonb_build_object('id', id, 'uid', uid, 'title', title) ORDER BY depth DESC), '[]') FROM up)))
+                 jsonb_build_object('id', id, 'uid', uid, 'title', title) ORDER BY depth DESC), '[]')
+                 FROM up WHERE access_level(NULL, id, $3, $4) > 0))),
+             access_level(NULL, f.id, $3, $4)
          FROM folder f
-         LEFT JOIN folder p ON p.id = f.parent_id
+         LEFT JOIN folder p ON p.id = f.parent_id AND access_level(NULL, p.id, $3, $4) > 0
          JOIN account c ON c.id = f.created_by
          JOIN account u ON u.id = f.updated_by
          WHERE f.org_id = $1 AND f.uid = $2",
     )
     .bind(me.org_id)
     .bind(uid)
+    .bind(me.account_id)
+    .bind(&me.org_role)
     .fetch_optional(pool)
     .await?
     .ok_or(not_found(MISSING))?;
-    let can_write = me.require_editor().is_ok();
+    permissions::need(level, permissions::VIEW, MISSING)?;
+    let can_write = level >= permissions::EDIT && me.require_editor().is_ok();
     for key in ["canSave", "canEdit", "canDelete"] {
         folder[key] = json!(can_write);
     }
+    folder["canAdmin"] = json!(level >= permissions::ADMIN);
     Ok(Json(folder))
 }
 
@@ -108,14 +104,18 @@ async fn list(me: Session, State(pool): State<PgPool>, Query(q): Query<Page>) ->
         "SELECT coalesce(jsonb_agg(hit), '[]') FROM (
              SELECT jsonb_strip_nulls(jsonb_build_object(
                  'id', f.id, 'uid', f.uid, 'title', f.title, 'parentUid', p.uid)) AS hit
-             FROM folder f LEFT JOIN folder p ON p.id = f.parent_id
+             FROM folder f LEFT JOIN folder p
+                 ON p.id = f.parent_id AND access_level(NULL, p.id, $5, $6) > 0
              WHERE f.org_id = $1 AND p.uid IS NOT DISTINCT FROM $2
+                 AND access_level(NULL, f.id, $5, $6) > 0
              ORDER BY lower(f.title), f.id LIMIT $3 OFFSET $4) s",
     )
     .bind(me.org_id)
     .bind(q.parent_uid.filter(|uid| !uid.is_empty()))
     .bind(limit)
     .bind(offset)
+    .bind(me.account_id)
+    .bind(&me.org_role)
     .fetch_one(&pool)
     .await?;
     Ok(Json(folders))
@@ -140,7 +140,7 @@ async fn create(me: Session, State(pool): State<PgPool>, Json(new): Json<NewFold
     let uid = chosen_uid(new.uid.as_deref())?;
     let mut tx = pool.begin().await?;
     let parent = match new.parent_uid.as_deref().filter(|uid| !uid.is_empty()) {
-        Some(parent) => Some(id_of(&mut tx, me.org_id, parent).await?),
+        Some(parent) => Some(permissions::folder(&mut tx, &me, parent, permissions::EDIT).await?),
         None => None,
     };
     let uid: String = sqlx::query_scalar(
@@ -178,6 +178,7 @@ async fn update(
 ) -> Result<Json<Value>, Error> {
     me.require_editor()?;
     let name = change.title.as_deref().map(title).transpose()?;
+    permissions::folder(&mut *pool.acquire().await?, &me, &uid, permissions::EDIT).await?;
     let changed = sqlx::query(
         "UPDATE folder SET title = coalesce($3, title), description = coalesce($4, description),
              version = version + 1, updated_by = $5, updated_at = now()
@@ -193,7 +194,6 @@ async fn update(
     .execute(&pool)
     .await?;
     if changed.rows_affected() == 0 {
-        id_of(&mut *pool.acquire().await?, me.org_id, &uid).await?;
         return Err(stale());
     }
     load(&pool, &me, &uid).await
@@ -214,9 +214,10 @@ async fn relocate(
     me.require_editor()?;
     let mut tx = pool.begin().await?;
     lock_tree(&mut tx, me.org_id).await?;
+    permissions::folder(&mut tx, &me, &uid, permissions::EDIT).await?;
     let ids = subtree(&mut tx, me.org_id, &uid).await?;
     let parent = match to.parent_uid.as_deref().filter(|uid| !uid.is_empty()) {
-        Some(parent) => Some(id_of(&mut tx, me.org_id, parent).await?),
+        Some(parent) => Some(permissions::folder(&mut tx, &me, parent, permissions::EDIT).await?),
         None => None,
     };
     if parent.is_some_and(|parent| ids.contains(&parent)) {
@@ -238,17 +239,24 @@ async fn relocate(
 
 async fn counts(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
     let mut conn = pool.acquire().await?;
+    permissions::folder(&mut conn, &me, &uid, permissions::VIEW).await?;
     let ids = subtree(&mut conn, me.org_id, &uid).await?;
-    let (dashboards, panels): (i64, i64) = sqlx::query_as(
-        "SELECT (SELECT count(*) FROM dashboard WHERE org_id = $1 AND folder_id = ANY($2)),
-                (SELECT count(*) FROM library_element WHERE org_id = $1 AND folder_id = ANY($2))",
+    let (folders, dashboards, panels): (i64, i64, i64) = sqlx::query_as(
+        "SELECT (SELECT count(*) FROM folder WHERE org_id = $1 AND id = ANY($2)
+                    AND access_level(NULL, id, $3, $4) > 0),
+                (SELECT count(*) FROM dashboard WHERE org_id = $1 AND folder_id = ANY($2)
+                    AND access_level(id, folder_id, $3, $4) > 0),
+                (SELECT count(*) FROM library_element WHERE org_id = $1 AND folder_id = ANY($2)
+                    AND access_level(NULL, folder_id, $3, $4) > 0)",
     )
     .bind(me.org_id)
     .bind(&ids)
+    .bind(me.account_id)
+    .bind(&me.org_role)
     .fetch_one(&mut *conn)
     .await?;
     Ok(Json(
-        json!({ "folder": ids.len() - 1, "dashboard": dashboards, "librarypanel": panels }),
+        json!({ "folder": folders - 1, "dashboard": dashboards, "librarypanel": panels }),
     ))
 }
 
@@ -268,6 +276,7 @@ async fn remove(
     Query(q): Query<Removal>,
 ) -> Result<Json<Value>, Error> {
     me.require_editor()?;
+    permissions::require_removal(&pool, &me, &uid).await?;
     let mut tx = pool.begin().await?;
     lock_tree(&mut tx, me.org_id).await?;
     let ids = subtree(&mut tx, me.org_id, &uid).await?;

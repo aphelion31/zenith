@@ -10,7 +10,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use super::{bad, not_found, store};
+use super::{bad, not_found, permissions};
 use crate::{AppState, error::Error, session::Session};
 
 const MISSING: &str = "This public link does not exist";
@@ -45,6 +45,22 @@ impl Settings {
     }
 }
 
+/// Publishing would undo a custom permission list, so it is refused.
+async fn refuse_restricted(pool: &PgPool, dashboard: i64, new: &Settings) -> Result<(), Error> {
+    if new.is_enabled != Some(true) {
+        return Ok(());
+    }
+    let restricted: bool =
+        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM dashboard d, acl_of(d.id, d.folder_id) WHERE d.id = $1)")
+            .bind(dashboard)
+            .fetch_one(pool)
+            .await?;
+    if restricted {
+        return Err(bad("A dashboard with custom permissions cannot be public"));
+    }
+    Ok(())
+}
+
 async fn load(pool: &PgPool, org_id: i64, dashboard_id: i64) -> Result<Json<Value>, Error> {
     let found = sqlx::query_scalar(
         "SELECT jsonb_build_object(
@@ -65,7 +81,7 @@ async fn load(pool: &PgPool, org_id: i64, dashboard_id: i64) -> Result<Json<Valu
 }
 
 async fn one(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
-    let dashboard = store::id_of(&pool, me.org_id, &uid).await?;
+    let dashboard = permissions::dashboard(&pool, &me, &uid, permissions::VIEW).await?;
     load(&pool, me.org_id, dashboard).await
 }
 
@@ -78,7 +94,8 @@ async fn create(
 ) -> Result<Json<Value>, Error> {
     me.require_editor()?;
     new.check()?;
-    let dashboard = store::id_of(&pool, me.org_id, &uid).await?;
+    let dashboard = permissions::dashboard(&pool, &me, &uid, permissions::EDIT).await?;
+    refuse_restricted(&pool, dashboard, &new).await?;
     let made = sqlx::query(
         "INSERT INTO public_dashboard (org_id, dashboard_id, is_enabled, annotations_enabled,
              time_selection_enabled, created_by, updated_by)
@@ -109,7 +126,8 @@ async fn update(
 ) -> Result<Json<Value>, Error> {
     me.require_editor()?;
     new.check()?;
-    let dashboard = store::id_of(&pool, me.org_id, &uid).await?;
+    let dashboard = permissions::dashboard(&pool, &me, &uid, permissions::EDIT).await?;
+    refuse_restricted(&pool, dashboard, &new).await?;
     let changed = sqlx::query(
         "UPDATE public_dashboard SET is_enabled = coalesce($4, is_enabled),
              annotations_enabled = coalesce($5, annotations_enabled),
@@ -138,7 +156,7 @@ async fn remove(
     Path((uid, link)): Path<(String, String)>,
 ) -> Result<Json<Value>, Error> {
     me.require_editor()?;
-    let dashboard = store::id_of(&pool, me.org_id, &uid).await?;
+    let dashboard = permissions::dashboard(&pool, &me, &uid, permissions::EDIT).await?;
     let deleted = sqlx::query("DELETE FROM public_dashboard WHERE org_id = $1 AND dashboard_id = $2 AND uid = $3")
         .bind(me.org_id)
         .bind(dashboard)
@@ -156,9 +174,12 @@ async fn list(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Er
         "SELECT coalesce(jsonb_agg(jsonb_build_object(
              'uid', p.uid, 'accessToken', p.access_token, 'dashboardUid', d.uid, 'title', d.title,
              'slug', d.slug, 'isEnabled', p.is_enabled) ORDER BY lower(d.title), d.id), '[]')
-         FROM public_dashboard p JOIN dashboard d ON d.id = p.dashboard_id WHERE p.org_id = $1",
+         FROM public_dashboard p JOIN dashboard d ON d.id = p.dashboard_id
+         WHERE p.org_id = $1 AND access_level(d.id, d.folder_id, $2, $3) > 0",
     )
     .bind(me.org_id)
+    .bind(me.account_id)
+    .bind(&me.org_role)
     .fetch_one(&pool)
     .await?;
     let total = links.as_array().map_or(0, Vec::len);
@@ -187,7 +208,8 @@ async fn view(State(pool): State<PgPool>, Path(token): Path<String>) -> Result<J
     let (mut dashboard, slug, version, time_selection): (Value, String, i32, bool) = sqlx::query_as(
         "SELECT d.data, d.slug, d.version, p.time_selection_enabled
          FROM public_dashboard p JOIN dashboard d ON d.id = p.dashboard_id
-         WHERE p.access_token = $1 AND p.is_enabled",
+         WHERE p.access_token = $1 AND p.is_enabled
+             AND NOT EXISTS (SELECT 1 FROM acl_of(d.id, d.folder_id))",
     )
     .bind(token)
     .fetch_optional(&pool)
@@ -213,7 +235,8 @@ async fn view_annotations(State(pool): State<PgPool>, Path(token): Path<String>)
              FROM annotation n WHERE n.org_id = p.org_id AND n.dashboard_id = d.id
          ) ELSE '[]' END
          FROM public_dashboard p JOIN dashboard d ON d.id = p.dashboard_id
-         WHERE p.access_token = $1 AND p.is_enabled",
+         WHERE p.access_token = $1 AND p.is_enabled
+             AND NOT EXISTS (SELECT 1 FROM acl_of(d.id, d.folder_id))",
     )
     .bind(token)
     .fetch_optional(&pool)

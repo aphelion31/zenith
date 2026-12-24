@@ -365,4 +365,8 @@ async fn only_the_newest_versions_are_kept(pool: PgPool) {
     let versions = list["versions"].as_array().unwrap();
     assert_eq!(versions.len(), 20);
     assert_eq!(versions[19]["version"], 4);
+    assert_eq!(super::store::versions_to_keep(None), 20);
+    assert_eq!(super::store::versions_to_keep(Some("5")), 5);
+    assert_eq!(super::store::versions_to_keep(Some("0")), 1);
+    assert_eq!(super::store::versions_to_keep(Some("many")), 20);
 }
