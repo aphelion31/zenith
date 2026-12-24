@@ -1057,7 +1057,7 @@ config	rbac.leader_election.enabled	n/a	Upstream platform service: Zenith is one
 config	rbac.leader_election.identity	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
 config	rbac.leader_election.lease_duration	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
 config	rbac.leader_election.retry_period	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
-config	rbac.permission_cache	todo
+config	rbac.permission_cache	n/a	Zenith reads permissions from the database at every check, so there is no cache to switch
 config	rbac.permission_validation_enabled	todo
 config	rbac.plugins_cleanup	n/a	Zenith loads no plugins
 config	rbac.reset_basic_roles	todo
