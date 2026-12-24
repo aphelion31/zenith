@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Shared variables | Zenith{% endblock %}
+{% block content %}
+<div class="heading">
+  <h1>Shared variables</h1>
+  {% if can_edit %}<a class="btn" href="{{ shell.base.url("/dashboards/variables/new") }}">New variable</a>{% endif %}
+</div>
+{% if variables.is_empty() %}
+<div class="nodata"><p>No shared variables yet. A shared variable is defined once and used by several dashboards.</p></div>
+{% else %}
+<ul class="boards">
+  {% for v in variables %}
+  <li><div>
+    {% if can_edit %}<a class="board" href="{{ shell.base.url("/dashboards/variables/edit/") }}{{ v.uid }}">{{ v.name }}</a>{% else %}<h2>{{ v.name }}</h2>{% endif %}
+    <p class="muted">{% if !v.folder.is_empty() %}<span>In {{ v.folder }}</span>{% endif %}<span>Dashboards using it: {{ v.used }}</span></p>
+  </div></li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endblock %}
