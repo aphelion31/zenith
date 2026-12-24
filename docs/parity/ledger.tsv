@@ -1530,7 +1530,7 @@ route	/alerting/notifications/receivers/:name/edit	done
 route	/alerting/notifications/receivers/new	done
 route	/alerting/notifications/templates	done
 route	/alerting/notifications/templates/*	done
-route	/alerting/recently-deleted/	todo
+route	/alerting/recently-deleted/	done	/alerting/deleted, with restore
 route	/alerting/routes	done
 route	/alerting/routes/mute-timing	done
 route	/alerting/routes/mute-timing/:name/edit	done
@@ -1538,10 +1538,10 @@ route	/alerting/routes/mute-timing/edit	done
 route	/alerting/routes/mute-timing/new	done
 route	/alerting/routes/policy/:name/edit	done
 route	/alerting/rules/alert	done
-route	/alerting/rules/alert/deleted	todo
+route	/alerting/rules/alert/deleted	done	/alerting/deleted lists alert and recording rules
 route	/alerting/rules/alert/legacy-groups	done
 route	/alerting/rules/recording	done
-route	/alerting/rules/recording/deleted	todo
+route	/alerting/rules/recording/deleted	done	/alerting/deleted lists alert and recording rules
 route	/alerting/silence/:id/edit	done
 route	/alerting/silence/:id/view	done
 route	/alerting/silence/new	done

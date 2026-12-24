@@ -66,7 +66,7 @@ async fn versions(pool: &PgPool, me: &Session, uid: Option<&str>) -> Result<Vec<
         .collect())
 }
 
-async fn of_rule(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
+pub async fn of_rule(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
     let found = versions(&pool, &me, Some(&uid)).await?;
     if found.is_empty() {
         return Err(Error::new(StatusCode::NOT_FOUND, "Alert rule not found"));
@@ -74,7 +74,7 @@ async fn of_rule(me: Session, State(pool): State<PgPool>, Path(uid): Path<String
     Ok(Json(json!(found)))
 }
 
-async fn deleted(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
+pub async fn deleted(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
     me.require_editor()?;
     Ok(Json(json!(versions(&pool, &me, None).await?)))
 }

@@ -4,7 +4,7 @@
 {% let tab = "rules" %}{% include "alerting_tabs.html" %}
 <div class="heading">
   <h1>Alerts</h1>
-  {% if can_add %}<a class="btn" href="{{ shell.base.url("/alerting/new") }}">New rule</a>{% endif %}
+  {% if can_add %}<div class="row-actions"><a class="btn" data-variant="ghost" href="{{ shell.base.url("/alerting/deleted") }}">Deleted rules</a><a class="btn" href="{{ shell.base.url("/alerting/new") }}">New rule</a></div>{% endif %}
 </div>
 {% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
 <form class="filter" method="get" action="{{ shell.base.url("/alerting") }}" role="search" hx-get="{{ shell.base.url("/alerting") }}" hx-target="#results" hx-select="#results" hx-swap="outerHTML" hx-push-url="true">

@@ -24,7 +24,7 @@ pub mod silences;
 mod state;
 pub mod status;
 pub mod templates;
-mod versions;
+pub mod versions;
 
 pub use groups::provision as provision_group;
 pub use mute_timings::provision as provision_mute_timing;
