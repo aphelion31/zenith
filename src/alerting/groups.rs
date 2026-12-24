@@ -13,6 +13,7 @@ use serde_json::Value;
 use sqlx::{PgConnection, PgPool};
 
 use super::rules::{Row, Rule, from_row, refused, require_folder, require_sources};
+use super::settings::Settings;
 use crate::{
     AppState,
     dashboards::permissions::{self, EDIT, VIEW},
@@ -95,6 +96,9 @@ pub async fn save(
     let refuse = |problem| Error::new(StatusCode::BAD_REQUEST, problem);
     if group.interval <= 0 || group.interval % TICK_SECONDS != 0 {
         return Err(refuse("The interval must be a multiple of 10 seconds"));
+    }
+    if i64::from(group.interval) < Settings::load(&pool).await?.min_interval() {
+        return Err(refuse("The interval is below the smallest one this server allows"));
     }
     if group.rules.is_empty() {
         return Err(refuse("A group needs at least one rule. Delete the group instead"));

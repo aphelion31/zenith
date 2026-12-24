@@ -19,6 +19,7 @@ use sqlx::{PgConnection, PgPool};
 use super::{
     policies,
     rules::{self, Rule},
+    settings::Settings,
 };
 use crate::{
     AppState,
@@ -331,7 +332,12 @@ async fn save(
         Some(interval) => rules::seconds(interval),
         None => Some(60),
     };
+    let least = Settings::load(pool).await?.min_interval();
+    if group.interval.is_some() && interval.is_some_and(|seconds| seconds < least) {
+        return Err(refuse("The interval is below the smallest one this server allows"));
+    }
     let interval = interval
+        .map(|seconds| seconds.max(least))
         .filter(|seconds| *seconds > 0 && seconds % 10 == 0)
         .and_then(|seconds| i32::try_from(seconds).ok())
         .ok_or_else(|| refuse("The interval must be a multiple of 10 seconds"))?;

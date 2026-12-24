@@ -17,6 +17,7 @@ pub mod policies;
 pub mod routing;
 pub mod rules;
 pub mod send;
+mod settings;
 pub mod silences;
 mod state;
 pub mod status;
