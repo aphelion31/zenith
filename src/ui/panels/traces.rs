@@ -29,6 +29,8 @@ struct Span {
     critical: bool,
     /// (key, value) of tags, then of log entries.
     details: Vec<(String, String)>,
+    /// The lines of this span's service that name the trace, when there are any.
+    logs: Option<String>,
 }
 
 #[derive(Template)]
@@ -163,6 +165,7 @@ fn spans(frame: &Frame) -> Vec<Span> {
             failed,
             critical: path.contains(&i),
             details,
+            logs: None,
         });
     }
     out
@@ -170,7 +173,10 @@ fn spans(frame: &Frame) -> Vec<Span> {
 
 pub fn draw(panel: &Panel) -> askama::Result<String> {
     let frame = columns::find(panel.frames, &["spanID", "startTime", "duration"]);
-    let spans = frame.map(spans).unwrap_or_default();
+    let mut spans = frame.map(spans).unwrap_or_default();
+    for span in &mut spans {
+        span.logs = panel.json["__logs"][&span.service].as_str().map(str::to_owned);
+    }
     let total = spans.iter().map(|s| s.start + s.duration).fold(0.0, f64::max);
     View {
         id: panel.id,
