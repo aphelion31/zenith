@@ -7,19 +7,15 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use axum::{
-    Json,
-    extract::State,
-    http::{HeaderMap, StatusCode, header::USER_AGENT},
-};
+use axum::{Json, extract::State, http::StatusCode};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use tokio::sync::Semaphore;
 
 use super::{
-    CALLER, Caller, DataSource, Key, Secrets, bad, cloud, elastic, expr, find_uid, http, influx, inherit, limits,
-    pyroscope, sql, traces, transform, tsdb,
+    DataSource, Key, Secrets, bad, cloud, elastic, expr, find_uid, http, influx, inherit, limits, pyroscope, sql,
+    traces, transform, tsdb,
 };
 use crate::{
     access,
@@ -124,7 +120,6 @@ fn is_expression(query: &Value) -> bool {
 pub async fn handle(
     me: Session,
     State(pool): State<PgPool>,
-    headers: HeaderMap,
     Json(request): Json<Request>,
 ) -> Result<(StatusCode, Json<Value>), Error> {
     let now = now_ms();
@@ -133,13 +128,7 @@ pub async fn handle(
         .map(|(from, to)| Range { from, to })
         .ok_or(bad("Time range is not valid"))?;
     access::require_sources(&pool, me.org_id, me.account_id, &me.org_role, &request.queries).await?;
-    let agent = headers.get(USER_AGENT).and_then(|v| v.to_str().ok()).map(str::to_owned);
-    let caller = Caller {
-        login: me.email.clone(),
-        agent,
-    };
-    let run = run_queries(&pool, me.org_id, request.queries, range);
-    let mut results = CALLER.scope(caller, run).await?;
+    let mut results = run_queries(&pool, me.org_id, request.queries, range).await?;
     if !request.transformations.is_empty()
         && let Err(message) = transform_results(&mut results, &request.transformations)
     {

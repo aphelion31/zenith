@@ -157,10 +157,14 @@ where
                     "Send a ticket or a token, not both",
                 ));
             }
-            return Self::from_token(&PgPool::from_ref(state), token).await;
+            let session = Self::from_token(&PgPool::from_ref(state), token).await?;
+            crate::data::signed_in(&session.email);
+            return Ok(session);
         }
         let who = Identity::from_request_parts(parts, state).await?;
-        Self::open(&PgPool::from_ref(state), who).await
+        let session = Self::open(&PgPool::from_ref(state), who).await?;
+        crate::data::signed_in(&session.email);
+        Ok(session)
     }
 }
 

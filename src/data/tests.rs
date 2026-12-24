@@ -1525,3 +1525,23 @@ async fn series_limit_caller_headers_and_cloudwatch_label(pool: PgPool) {
     assert!(last.contains("\"Label\":\"${PROP('Dim.InstanceId')}\""), "{last}");
     assert!(last.contains("\"EndTime\":1700000100"), "{last}");
 }
+
+#[sqlx::test]
+async fn pages_and_proxy_requests_say_who_asks(pool: PgPool) {
+    let (url, seen) = stub(json!({ "status": "success", "data": { "resultType": "matrix", "result": [] } })).await;
+    let uid = create(&pool, json!({ "name": "P", "type": "prometheus", "url": url })).await;
+    let page = format!("/explore?source={uid}&q=up");
+    let proxy = format!("/api/datasources/proxy/uid/{uid}/api/v1/query");
+    for path in [page, proxy] {
+        let before = seen.lock().unwrap().len();
+        let change = |l: &mut super::Limits| (l.send_user_header, l.forward_user_agent) = (true, true);
+        assert_eq!(limited(change, call(&pool, "GET", &path, ADMIN, None)).await.0, 200);
+        let log = seen.lock().unwrap();
+        let last = log.last().unwrap();
+        assert!(log.len() > before, "{path} asked nothing");
+        assert!(
+            last.contains("user=superadmin@example.com agent=test-browser/1"),
+            "{path}: {last}"
+        );
+    }
+}

@@ -784,7 +784,7 @@ config	database.user	n/a	PostgreSQL only, configured by one URL in ZENITH_DATABA
 config	database.wal	n/a	PostgreSQL only, configured by one URL in ZENITH_DATABASE_URL
 config	dataproxy.dialTimeout	done
 config	dataproxy.expect_continue_timeout_seconds	n/a	Requests never wait for 100 Continue
-config	dataproxy.forward_user_agent	todo	Missing: requests of the pages and of the proxy routes, only the query API sends it
+config	dataproxy.forward_user_agent	done
 config	dataproxy.idle_conn_timeout_seconds	n/a	Each request and query opens its own connection, there is no pool to size
 config	dataproxy.keep_alive_seconds	done
 config	dataproxy.logging	done
@@ -792,7 +792,7 @@ config	dataproxy.max_conns_per_host	n/a	Each request and query opens its own con
 config	dataproxy.max_idle_connections	n/a	Each request and query opens its own connection, there is no pool to size
 config	dataproxy.response_limit	done
 config	dataproxy.row_limit	done
-config	dataproxy.send_user_header	todo	Missing: requests of the pages and of the proxy routes, only the query API sends it
+config	dataproxy.send_user_header	done
 config	dataproxy.series_limit	done
 config	dataproxy.timeout	done
 config	dataproxy.tls_handshake_timeout_seconds	n/a	Covered by dataproxy.dialTimeout, one limit for connecting including TLS
