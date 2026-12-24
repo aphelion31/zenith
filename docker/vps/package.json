@@ -1,0 +1,11 @@
+{
+  "name": "zenith",
+  "private": true,
+  "scripts": {
+    "up": "sh -c 'if command -v orc >/dev/null 2>&1; then exec orc up --no-pull \"$@\"; else exec docker compose up --detach \"$@\"; fi' --",
+    "down": "sh -c 'if command -v orc >/dev/null 2>&1; then exec orc down \"$@\"; else exec docker compose down \"$@\"; fi' --",
+    "restart": "sh -c 'if command -v orc >/dev/null 2>&1; then exec orc restart \"$@\"; else exec docker compose restart \"$@\"; fi' --",
+    "logs": "sh -c 'if command -v orc >/dev/null 2>&1; then exec orc logs \"$@\"; else exec docker compose logs -f --tail=\"${1:-100}\"; fi' --",
+    "rollback": "sh -c 'if command -v orc >/dev/null 2>&1; then exec orc rollback \"$@\"; else echo \"orc hanya tersedia di VPS\"; exit 1; fi' --"
+  }
+}
