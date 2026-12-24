@@ -205,6 +205,7 @@ fn routes(base: Base) -> Router<AppState> {
         .route("/", get(home))
         .route("/charts", get(charts))
         .route("/static/{name}", get(asset))
+        .route("/dates.js", get(dates))
         .merge(dashboards::router())
         .merge(settings::router())
         .merge(alerting::router())
@@ -370,6 +371,29 @@ async fn start(base: &Base, pool: &PgPool, me: Session, shell: Shell) -> Result<
     let alerts = alerting::firing::now(&shell, me, pool.clone()).await?;
     let home = Home { shell, watched, alerts };
     Ok(page(StatusCode::OK, &home))
+}
+
+/// The `date_formats.*` patterns for static/app.js. Not cached, they change with the settings.
+async fn dates(State(pool): State<PgPool>) -> Response {
+    let found: Vec<(String, String)> =
+        match sqlx::query_as("SELECT substr(key, 14), value FROM server_setting WHERE key LIKE 'date\\_formats.%'")
+            .fetch_all(&pool)
+            .await
+        {
+            Ok(found) => found,
+            Err(error) => return Error::from(error).into_response(),
+        };
+    let formats: serde_json::Map<String, serde_json::Value> =
+        found.into_iter().map(|(key, value)| (key, value.into())).collect();
+    let script = format!("window.zenithDates = {};\n", serde_json::Value::Object(formats));
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, "no-cache"),
+        ],
+        script,
+    )
+        .into_response()
 }
 
 /// A developer page to review the chart component. Not in the navigation, superadmin only.

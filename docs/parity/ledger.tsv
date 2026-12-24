@@ -802,14 +802,14 @@ config	datasources.datasource_limit	done
 config	datasources.default_allow_recording_rules_target_alerts_ui_toggle	todo
 config	datasources.default_manage_alerts_ui_toggle	todo
 config	date_formats.default_timezone	done
-config	date_formats.full_date	todo
-config	date_formats.interval_day	todo
-config	date_formats.interval_hour	todo
-config	date_formats.interval_minute	todo
-config	date_formats.interval_month	todo
-config	date_formats.interval_second	todo
-config	date_formats.interval_year	todo
-config	date_formats.use_browser_locale	todo
+config	date_formats.full_date	done	Times and chart axes in the browser follow it
+config	date_formats.interval_day	done	Times and chart axes in the browser follow it
+config	date_formats.interval_hour	done	Times and chart axes in the browser follow it
+config	date_formats.interval_minute	done	Times and chart axes in the browser follow it
+config	date_formats.interval_month	done	Times and chart axes in the browser follow it
+config	date_formats.interval_second	done	Times and chart axes in the browser follow it
+config	date_formats.interval_year	done	Times and chart axes in the browser follow it
+config	date_formats.use_browser_locale	done	Times and chart axes in the browser follow it
 config	emails.content_types	done
 config	emails.templates_pattern	todo
 config	emails.welcome_email_on_sign_up	n/a	Orbit is the only sign-in, Zenith has no sign-up

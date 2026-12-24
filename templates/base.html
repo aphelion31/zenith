@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="{{ shell.base.asset("basecoat.min.css") }}"{% if let Some(hash) = shell.base.integrity("basecoat.min.css") %} integrity="{{ hash }}" crossorigin="anonymous"{% endif %}>
   <link rel="stylesheet" href="{{ shell.base.asset("app.css") }}"{% if let Some(hash) = shell.base.integrity("app.css") %} integrity="{{ hash }}" crossorigin="anonymous"{% endif %}>
   <script defer src="{{ shell.base.asset("htmx.min.js") }}"{% if let Some(hash) = shell.base.integrity("htmx.min.js") %} integrity="{{ hash }}" crossorigin="anonymous"{% endif %}></script>
+  <script defer src="{{ shell.base.url("/dates.js") }}"></script>
   <script defer src="{{ shell.base.asset("app.js") }}"{% if let Some(hash) = shell.base.integrity("app.js") %} integrity="{{ hash }}" crossorigin="anonymous"{% endif %}></script>
   {% if shell.base.in_orbit() %}
   <script defer src="/api/v1/orbit/session-bar.js"></script>
