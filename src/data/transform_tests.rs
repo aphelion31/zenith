@@ -216,3 +216,20 @@ fn grouping_to_nested_tables() {
     assert_eq!(nested["schema"]["fields"][0]["name"], "time");
     assert_eq!(nested["data"]["values"], json!([[1000, 3000]]));
 }
+
+#[test]
+fn fields_are_matched_tables_joined_and_series_lined_up() {
+    let series = |name: &str| frame(name, vec![("time", times(&[1, 2])), ("v", numbers(&[1.0, 2.0]))]);
+    let out = run(vec![series("A"), series("B")], "ensureColumns", json!({}));
+    assert_eq!(out.len(), 1);
+    assert_eq!(out[0].0.len(), 3);
+    let only = json!({ "include": { "id": "byType", "options": "number" } });
+    assert_eq!(run(vec![series("A")], "filterFields", only)[0].0, names(&["v"]));
+    let frames = json!({ "exclude": { "id": "byFrameRefID", "options": "A" } });
+    assert_eq!(run(vec![series("A"), series("B")], "filterFrames", frames).len(), 1);
+    let twice = frame("A", vec![("host", text(&["a", "a"])), ("x", numbers(&[1.0, 2.0]))]);
+    let one = frame("B", vec![("host", text(&["a"])), ("y", numbers(&[3.0]))]);
+    let tabular = json!({ "byField": "host", "mode": "outerTabular" });
+    let out = run(vec![twice, one], "joinByField", tabular);
+    assert_eq!(out[0].1[0], json!(["a", "a"]));
+}
