@@ -709,7 +709,7 @@ fn pct(v: f64) -> String {
 }
 
 /// The smallest of 1, 2 or 5 times a power of ten that is at least `raw`.
-fn nice(raw: f64) -> f64 {
+pub(super) fn nice(raw: f64) -> f64 {
     let base = 10f64.powf(raw.log10().floor());
     let factor = [1.0, 2.0, 5.0].into_iter().find(|f| f * base >= raw);
     factor.unwrap_or(10.0) * base
