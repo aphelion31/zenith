@@ -39,7 +39,7 @@ use crate::platform;
 use crate::{
     AppState, access,
     dashboards::{defaults, folders, library, preferences, schema_v2, search, store},
-    data::query::{Range, duration, finish_panel, run_queries},
+    data::query::{Range, configure, duration, finish_panel, run_queries},
     error::Error,
     frame::{Frame, Values},
     session::Session,
@@ -990,7 +990,7 @@ async fn draw_marked(
     pool: PgPool,
     org_id: i64,
     account: (i64, String),
-    panel: Value,
+    mut panel: Value,
     range: Range,
     id: String,
     (events, page): (&[Event], &table::Page),
@@ -1065,17 +1065,18 @@ async fn draw_marked(
         let (queries, hidden) = queries(&panel, default.as_deref(), range);
         access::require_sources(&pool, org_id, account.0, &account.1, &queries).await?;
         let mut results = run_queries(&pool, org_id, queries, range).await?;
-        finish_panel(&mut results, &hidden, &panel)
+        let found = finish_panel(&mut results, &hidden, &panel)
             .map_err(|_| Error::new(StatusCode::BAD_REQUEST, "A transformation of this panel failed"))?;
-        Ok::<BTreeMap<_, _>, Error>(results)
+        Ok::<(BTreeMap<_, _>, _), Error>((results, found))
     };
-    let results = match results.await {
+    let (results, found) = match results.await {
         Ok(results) => results,
         Err(error) => {
             view.errors.push(error.to_string());
             return view;
         }
     };
+    configure(&mut panel, found);
     let mut frames = Vec::new();
     for (ref_id, outcome) in results {
         match outcome {
