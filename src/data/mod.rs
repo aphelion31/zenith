@@ -12,6 +12,7 @@ mod proxy;
 mod pyroscope;
 pub mod query;
 pub mod remote_write;
+mod socks;
 mod sql;
 mod sqlexpr;
 mod traces;
@@ -129,6 +130,8 @@ pub(crate) struct Limits {
     pub expressions: bool,
     /// Bytes one math operation between two queries may produce, 0 for no bound.
     pub math_memory: usize,
+    /// The SOCKS proxy that data sources may ask for.
+    pub socks: Option<socks::Server>,
     pub series: usize,
     pub send_user_header: bool,
     pub forward_user_agent: bool,
@@ -162,6 +165,7 @@ impl Default for Limits {
             log_requests: false,
             expressions: true,
             math_memory: 1 << 30,
+            socks: None,
             series: usize::MAX,
             send_user_header: false,
             forward_user_agent: false,
@@ -211,6 +215,20 @@ impl Limits {
             log_requests: text("dataproxy.logging") == Some("true"),
             expressions: text("expressions.enabled") != Some("false"),
             math_memory: number("expressions.math_expression_memory_limit").unwrap_or(base.math_memory),
+            socks: (text("secure_socks_datasource_proxy.enabled") == Some("true")).then(|| {
+                let own = |name: &str| {
+                    let key = format!("secure_socks_datasource_proxy.{name}");
+                    platform::value(settings, &key).map(str::to_owned)
+                };
+                socks::Server {
+                    address: own("proxy_address").unwrap_or_default(),
+                    insecure: own("allow_insecure").is_some_and(|v| v == "true"),
+                    root_ca: own("root_ca_cert"),
+                    certificate: own("client_cert"),
+                    key: own("client_key"),
+                    server_name: own("server_name"),
+                }
+            }),
             azure_cloud: text("azure.cloud").unwrap_or_default().to_owned(),
             azure_clouds: text("azure.clouds_config").unwrap_or_default().to_owned(),
             azure_managed_identity: text("azure.managed_identity_enabled") == Some("true"),

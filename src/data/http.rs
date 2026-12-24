@@ -12,6 +12,7 @@ use serde_json::Value;
 use super::{
     DataSource, Secrets, caller, limits,
     query::{Outcome, Range, duration},
+    socks,
 };
 use crate::frame::{Field, Frame, Labels, Values};
 
@@ -98,13 +99,13 @@ pub struct Tls {
 }
 
 pub(crate) async fn guarded_client_with(url: &str, tls: &Tls) -> Result<Client, String> {
-    build(url, tls, false).await
+    build(url, tls, false, None).await
 }
 
 /// Like `guarded_client`, but only for hosts on the public internet. For addresses that people
 /// without the right to add a data source may choose.
 pub(crate) async fn public_client(url: &str) -> Result<Client, String> {
-    build(url, &Tls::default(), true).await
+    build(url, &Tls::default(), true, None).await
 }
 
 fn private(ip: IpAddr) -> bool {
@@ -120,17 +121,27 @@ fn private(ip: IpAddr) -> bool {
     }
 }
 
-async fn build(url: &str, tls: &Tls, public: bool) -> Result<Client, String> {
+/// `through` is the SOCKS proxy of a data source. It resolves the names itself, so only an address
+/// written in the URL can be checked here.
+async fn build(url: &str, tls: &Tls, public: bool, through: Option<reqwest::Proxy>) -> Result<Client, String> {
+    check_url(url)?;
     let url = parse_url(url)?;
     if !matches!(url.scheme(), "http" | "https") {
         return Err("The URL must start with http:// or https://".into());
     }
     let host = host(&url)?;
-    let addrs = resolve(host, url.port_or_known_default().unwrap_or(80)).await?;
-    if public && addrs.iter().any(|addr| private(addr.ip())) {
-        return Err(format!("{host} is not a public address"));
-    }
-    let mut builder = Client::builder();
+    // A redirect or a system proxy would reach addresses that were never checked.
+    let mut builder = Client::builder().redirect(Policy::none()).no_proxy();
+    builder = match through {
+        Some(proxy) => builder.proxy(proxy),
+        None => {
+            let addrs = resolve(host, url.port_or_known_default().unwrap_or(80)).await?;
+            if public && addrs.iter().any(|addr| private(addr.ip())) {
+                return Err(format!("{host} is not a public address"));
+            }
+            builder.resolve_to_addrs(host, &addrs)
+        }
+    };
     if tls.skip_verify {
         builder = builder.danger_accept_invalid_certs(true);
     }
@@ -149,16 +160,20 @@ async fn build(url: &str, tls: &Tls, public: bool) -> Result<Client, String> {
         .connect_timeout(limits.dial_timeout)
         .tcp_keepalive(limits.keep_alive)
         .user_agent(limits.user_agent)
-        // A redirect or a proxy would reach addresses that were never checked.
-        .redirect(Policy::none())
-        .no_proxy()
-        .resolve_to_addrs(host, &addrs)
         .build()
         .map_err(|error| error.to_string())
 }
 
+/// A client for one address of a data source, through the SOCKS proxy if it asks for that.
+pub(super) async fn source_client(source: &DataSource, url: &str) -> Result<Client, String> {
+    match socks::route(source)? {
+        None => guarded_client(url).await,
+        Some(route) => build(url, &Tls::default(), false, Some(socks::http_proxy(route).await?)).await,
+    }
+}
+
 pub async fn client(source: &DataSource) -> Result<(Client, String), String> {
-    let client = guarded_client(&source.url).await?;
+    let client = source_client(source, &source.url).await?;
     Ok((client, source.url.trim_end_matches('/').to_owned()))
 }
 

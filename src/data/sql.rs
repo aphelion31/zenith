@@ -18,6 +18,7 @@ use sqlx::{
 use super::{
     DataSource, Secrets, http, limits,
     query::{Outcome, Range, duration},
+    socks,
 };
 use crate::frame::{Field, Frame, Labels, Values};
 
@@ -63,8 +64,17 @@ async fn table(source: &DataSource, secrets: &Secrets, sql: &str) -> Result<Fram
             Dialect::Postgres => 5432,
             Dialect::MySql => 3306,
         });
-        // Connect to the checked address, not to the name.
-        let address = http::resolve(host, port).await?[0].ip().to_string();
+        // Connect to the checked address, not to the name. Through the proxy, the name is resolved
+        // on its side and this end only sees the tunnel.
+        let via = socks::route(source)?;
+        let (address, port) = match &via {
+            Some(route) => {
+                http::check_url(&source.url)?;
+                let near = socks::tunnel(route, host, port).await?;
+                (near.ip().to_string(), near.port())
+            }
+            None => (http::resolve(host, port).await?[0].ip().to_string(), port),
+        };
         let password = secrets.get("password").map_or("", String::as_str);
         let failed = |error: sqlx::Error| error.to_string();
         match dialect {
@@ -75,6 +85,9 @@ async fn table(source: &DataSource, secrets: &Secrets, sql: &str) -> Result<Fram
                 };
                 // Verifying the certificate needs the name it was issued for.
                 let verify = matches!(mode, PgSslMode::VerifyFull);
+                if verify && via.is_some() {
+                    return Err("sslmode verify-full cannot be used through the SOCKS proxy, use verify-ca".into());
+                }
                 let mut options = PgConnectOptions::new_without_pgpass()
                     .host(if verify { host } else { &address })
                     .port(port)
