@@ -12,8 +12,8 @@ COPY templates ./templates
 COPY static ./static
 COPY migrations ./migrations
 ARG CARGO_BUILD_JOBS
-RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
-    --mount=type=cache,target=/app/target,sharing=locked \
+RUN --mount=type=cache,id=zenith-cargo-registry,target=/usr/local/cargo/registry,sharing=locked \
+    --mount=type=cache,id=zenith-target,target=/app/target,sharing=locked \
     if [ -n "$CARGO_BUILD_JOBS" ]; then export CARGO_BUILD_JOBS; else unset CARGO_BUILD_JOBS; fi \
  && cargo build --locked --release \
  && install -D target/release/zenith /out/zenith
