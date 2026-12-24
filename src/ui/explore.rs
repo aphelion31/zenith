@@ -90,8 +90,8 @@ pub(super) struct Asked {
     pub(super) source: String,
     pub(super) query: String,
     pub(super) view: String,
-    from: String,
-    to: String,
+    pub(super) from: String,
+    pub(super) to: String,
 }
 
 impl Asked {

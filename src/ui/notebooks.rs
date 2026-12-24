@@ -185,18 +185,20 @@ async fn shown(
     for (i, cell) in book.cells.0.into_iter().enumerate() {
         let mut result = None;
         // Editing runs nothing, so a slow query cannot get in the way of fixing it.
-        if cell.query && !editing && !cell.text.is_empty() {
-            if let Some(source) = sources.iter().find(|s| s.uid == cell.source) {
-                let asked = Asked {
-                    source: cell.source.clone(),
-                    query: cell.text.clone(),
-                    view: cell.view.clone(),
-                    ..Asked::default()
-                };
-                let account = (me.account_id, me.org_role.clone());
-                let panel = asked.panel(source);
-                result = Some(draw(pool.clone(), me.org_id, account, panel, range, format!("cell{i}")).await);
-            }
+        if cell.query
+            && !editing
+            && !cell.text.is_empty()
+            && let Some(source) = sources.iter().find(|s| s.uid == cell.source)
+        {
+            let asked = Asked {
+                source: cell.source.clone(),
+                query: cell.text.clone(),
+                view: cell.view.clone(),
+                ..Asked::default()
+            };
+            let account = (me.account_id, me.org_role.clone());
+            let panel = asked.panel(source);
+            result = Some(draw(pool.clone(), me.org_id, account, panel, range, format!("cell{i}")).await);
         }
         let html = if cell.query {
             String::new()
