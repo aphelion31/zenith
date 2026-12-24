@@ -877,7 +877,10 @@ async fn mqtt_send(mqtt: Mqtt) -> Result<(), String> {
     let roots = RootCertStore {
         roots: webpki_roots::TLS_SERVER_ROOTS.to_vec(),
     };
-    let config = ClientConfig::builder_with_provider(Arc::new(ring::default_provider()))
+    // Named explicitly, the process has no default provider to rely on.
+    #[allow(deprecated)]
+    let provider = ring::default_provider();
+    let config = ClientConfig::builder_with_provider(Arc::new(provider))
         .with_safe_default_protocol_versions()
         .map_err(|error| error.to_string())?
         .with_root_certificates(roots)
@@ -944,57 +947,33 @@ async fn send(outgoing: Outgoing) -> Result<(), String> {
     }
 }
 
-/// Tells every integration of the receiver. The ones that work are not held back by the ones that
-/// fail, whose reasons come back together.
-pub async fn deliver(pool: &PgPool, org_id: i64, note: &Notification) -> Result<(), String> {
-    let database = |_: sqlx::Error| "The contact points could not be read".to_owned();
-    let rows: Vec<Row> = sqlx::query_as(
+/// Sends one note through one integration. One that is gone, or that asked not to hear about
+/// resolved alerts, has nothing to do.
+pub async fn deliver(pool: &PgPool, org_id: i64, uid: &str, note: &Notification) -> Result<(), String> {
+    let database = |_: sqlx::Error| "The contact point could not be read".to_owned();
+    let row: Option<Row> = sqlx::query_as(
         "SELECT uid, name, kind, settings, secrets, disable_resolve FROM contact_point
-         WHERE org_id = $1 AND name = $2 ORDER BY id",
+         WHERE org_id = $1 AND uid = $2",
     )
     .bind(org_id)
-    .bind(&note.receiver)
-    .fetch_all(pool)
+    .bind(uid)
+    .fetch_optional(pool)
     .await
     .map_err(database)?;
-    if rows.is_empty() {
-        // The policy tree starts out naming "default", until then nobody is told.
-        return match note.receiver.as_str() {
-            "default" => Ok(()),
-            name => Err(format!("There is no contact point called {name}")),
-        };
+    let Some(row) = row else {
+        return Ok(());
+    };
+    if row.disable_resolve && note.status == Status::Resolved {
+        return Ok(());
     }
     let library = templates::library(pool, org_id).await.map_err(database)?;
-    let key = Key::from_env();
-    let sending = rows
-        .iter()
-        .filter(|row| !(row.disable_resolve && note.status == Status::Resolved))
-        .map(|row| {
-            let outgoing = row
-                .all_settings(&key, org_id)
-                .map_err(|_| "Its credentials cannot be read".to_owned())
-                .and_then(|settings| {
-                    let message = message(&settings, &library, note);
-                    build(&row.kind, &settings, &message, Utc::now()).map_err(str::to_owned)
-                });
-            async move {
-                let done = match outgoing {
-                    Ok(outgoing) => send(outgoing).await,
-                    Err(problem) => Err(problem),
-                };
-                done.map_err(|problem| format!("{} {}: {problem}", row.kind, row.uid))
-            }
-        });
-    let failures: Vec<String> = futures_util::future::join_all(sending)
-        .await
-        .into_iter()
-        .filter_map(Result::err)
-        .collect();
-    if failures.is_empty() {
-        Ok(())
-    } else {
-        Err(failures.join("; "))
-    }
+    let failed = |problem: String| format!("{} {}: {problem}", row.kind, row.uid);
+    let settings = row
+        .all_settings(&Key::from_env(), org_id)
+        .map_err(|_| failed("Its credentials cannot be read".into()))?;
+    let message = message(&settings, &library, note);
+    let outgoing = build(&row.kind, &settings, &message, Utc::now()).map_err(|problem| failed(problem.to_owned()))?;
+    send(outgoing).await.map_err(failed)
 }
 
 #[cfg(test)]

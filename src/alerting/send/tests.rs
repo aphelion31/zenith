@@ -273,7 +273,7 @@ async fn stub() -> (String, Arc<Mutex<Vec<(String, String)>>>) {
 }
 
 #[sqlx::test]
-async fn deliver_tells_every_integration_and_reports_the_failures(pool: PgPool) {
+async fn deliver_sends_through_one_integration(pool: PgPool) {
     const ADMIN: Option<&str> = Some("superadmin");
     let (url, seen) = stub().await;
     let body = json!({ "template": "{{ define \"mine\" }}{{ .Status }} {{ len .Alerts }}{{ end }}" });
@@ -293,28 +293,20 @@ async fn deliver_tells_every_integration_and_reports_the_failures(pool: PgPool) 
         .fetch_one(&pool)
         .await
         .unwrap();
+    let taken = |seen: &Mutex<Vec<(String, String)>>| seen.lock().unwrap().drain(..).collect::<Vec<_>>();
 
-    let error = deliver(&pool, org, &note(Status::Firing)).await.unwrap_err();
+    assert_eq!(deliver(&pool, org, "good", &note(Status::Firing)).await, Ok(()));
+    let sent = taken(&seen);
+    assert_eq!((sent.len(), sent[0].0.as_str()), (1, "/ok"));
+    assert!(sent[0].1.contains("\"message\":\"firing 1\""), "{}", sent[0].1);
+
+    let error = deliver(&pool, org, "bad", &note(Status::Firing)).await.unwrap_err();
     assert!(error.starts_with("webhook bad: answered 500"), "{error}");
     assert!(!error.contains(&url), "{error}");
-    let paths = |seen: &Mutex<Vec<(String, String)>>| {
-        let mut paths: Vec<String> = seen.lock().unwrap().drain(..).map(|(p, _)| p).collect();
-        paths.sort();
-        paths
-    };
-    assert!(
-        seen.lock()
-            .unwrap()
-            .iter()
-            .all(|(_, body)| body.contains("\"message\":\"firing 1\""))
-    );
-    assert_eq!(paths(&seen), ["/fail", "/ok", "/quiet"]);
-    assert!(deliver(&pool, org, &note(Status::Resolved)).await.is_err());
-    assert_eq!(paths(&seen), ["/fail", "/ok"]);
+    assert_eq!(taken(&seen).len(), 1);
 
-    let mut other = note(Status::Firing);
-    assert!(deliver(&pool, org + 1, &other).await.is_err());
-    other.receiver = "default".into();
-    assert_eq!(deliver(&pool, org, &other).await, Ok(()));
-    assert!(seen.lock().unwrap().is_empty());
+    assert_eq!(deliver(&pool, org, "quiet", &note(Status::Resolved)).await, Ok(()));
+    assert_eq!(deliver(&pool, org, "gone", &note(Status::Firing)).await, Ok(()));
+    assert_eq!(deliver(&pool, org + 1, "good", &note(Status::Firing)).await, Ok(()));
+    assert!(taken(&seen).is_empty());
 }

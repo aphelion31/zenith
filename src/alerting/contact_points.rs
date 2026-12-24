@@ -20,6 +20,8 @@ use crate::{
 
 const PATH: &str = "/api/v1/provisioning/contact-points";
 const REDACTED: &str = "[REDACTED]";
+/// The settings that decide where a credential is sent.
+const ADDRESSES: [&str; 5] = ["url", "apiUrl", "api_url", "endpointUrl", "brokerUrl"];
 const NOT_FOUND: Error = Error::new(StatusCode::NOT_FOUND, "No contact point with this uid");
 const IN_USE: Error = Error::new(
     StatusCode::CONFLICT,
@@ -124,8 +126,13 @@ async fn list(me: Session, State(pool): State<PgPool>, Query(filter): Query<Filt
 }
 
 /// Checks a contact point and splits its settings into the plain part and the credentials.
-/// `stored` fills in the credentials that came back redacted.
-fn split(point: &ContactPoint, stored: &Secrets) -> Result<(Map<String, Value>, Secrets), Error> {
+/// The stored credentials fill in the ones that came back redacted, unless the address changed:
+/// otherwise an editor could point the contact point elsewhere and be sent a password.
+fn split(
+    point: &ContactPoint,
+    old_plain: &Map<String, Value>,
+    stored: &Secrets,
+) -> Result<(Map<String, Value>, Secrets), Error> {
     let refuse = |problem| Error::new(StatusCode::BAD_REQUEST, problem);
     if point.name.trim().is_empty() || point.name.len() > 190 {
         return Err(refuse("A contact point needs a name of at most 190 characters"));
@@ -147,6 +154,24 @@ fn split(point: &ContactPoint, stored: &Secrets) -> Result<(Map<String, Value>, 
     }
     let mut whole = plain.clone();
     whole.extend(secrets.iter().map(|(name, value)| (name.clone(), json!(value))));
+    let carried = point
+        .settings
+        .iter()
+        .any(|(name, value)| value == REDACTED && !ADDRESSES.contains(&name.as_str()) && stored.contains_key(name));
+    let address = |plain: &Map<String, Value>, secrets: &Secrets, name: &str| {
+        let value = secrets.get(name).map(String::as_str);
+        value
+            .or_else(|| plain.get(name).and_then(Value::as_str))
+            .filter(|value| !value.is_empty())
+            .map(str::to_owned)
+    };
+    if carried
+        && ADDRESSES
+            .iter()
+            .any(|name| address(old_plain, stored, name) != address(&plain, &secrets, name))
+    {
+        return Err(refuse("Enter the credentials again when the address changes"));
+    }
     send::check(&point.kind, &whole).map_err(refuse)?;
     Ok((plain, secrets))
 }
@@ -172,7 +197,7 @@ async fn create(
             .fetch_one(&pool)
             .await?;
     }
-    let (plain, secrets) = split(&point, &Secrets::new())?;
+    let (plain, secrets) = split(&point, &Map::new(), &Secrets::new())?;
     let sealed = Key::from_env().seal(&owner(me.org_id, &point.uid), &secrets)?;
     let done = sqlx::query(
         "INSERT INTO contact_point (org_id, uid, name, kind, settings, secrets, disable_resolve)
@@ -240,7 +265,8 @@ async fn update(
     } else {
         Secrets::new()
     };
-    let (plain, secrets) = split(&point, &stored)?;
+    let old_plain = old.settings.as_object().cloned().unwrap_or_default();
+    let (plain, secrets) = split(&point, &old_plain, &stored)?;
     let sealed = key.seal(&owner(me.org_id, &uid), &secrets)?;
     sqlx::query(
         "UPDATE contact_point SET name = $3, kind = $4, settings = $5, secrets = $6, disable_resolve = $7
@@ -322,6 +348,37 @@ mod tests {
                 "{bad}"
             );
         }
+    }
+
+    #[sqlx::test]
+    async fn a_credential_does_not_follow_a_new_address(pool: PgPool) {
+        assert_eq!(call(&pool, "POST", PATH, ADMIN, Some(hook("a", "ops"))).await.0, 202);
+        let one = format!("{PATH}/a");
+        let mut moved = hook("a", "ops");
+        moved["settings"] = json!({ "url": "http://127.0.0.2:9/x", "username": "u", "password": REDACTED });
+        let (status, reply) = call(&pool, "PUT", &one, ADMIN, Some(moved.clone())).await;
+        assert_eq!(status, 400);
+        assert_eq!(reply["message"], "Enter the credentials again when the address changes");
+        moved["settings"]["password"] = json!("new");
+        assert_eq!(call(&pool, "PUT", &one, ADMIN, Some(moved)).await.0, 202);
+
+        // The address is itself a credential here, the token goes to the endpoint.
+        let slack = |endpoint: Option<&str>, token: &str| {
+            let mut body = json!({ "uid": "s", "name": "chat", "type": "slack",
+                "settings": { "token": token, "recipient": "#ops" } });
+            if let Some(endpoint) = endpoint {
+                body["settings"]["endpointUrl"] = json!(endpoint);
+            }
+            body
+        };
+        assert_eq!(call(&pool, "POST", PATH, ADMIN, Some(slack(None, "t"))).await.0, 202);
+        let one = format!("{PATH}/s");
+        let elsewhere = slack(Some("http://127.0.0.2:9/x"), REDACTED);
+        assert_eq!(call(&pool, "PUT", &one, ADMIN, Some(elsewhere)).await.0, 400);
+        assert_eq!(
+            call(&pool, "PUT", &one, ADMIN, Some(slack(None, REDACTED))).await.0,
+            202
+        );
     }
 
     #[sqlx::test]
