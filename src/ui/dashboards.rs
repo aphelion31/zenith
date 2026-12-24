@@ -43,6 +43,7 @@ use crate::{
     error::Error,
     frame::{Frame, Values},
     session::Session,
+    stars,
 };
 
 pub(super) const QUICK: [(&str, &str); 6] = [
@@ -150,6 +151,7 @@ struct List {
     can_edit: bool,
     /// The folder being shown, empty for the whole list.
     folder: String,
+    folder_starred: bool,
 }
 
 #[derive(Default)]
@@ -273,6 +275,11 @@ async fn listing(
     }
     let cut = items.len() > MAX_HITS;
     boards.truncate(MAX_HITS);
+    let starred = match stars::starred(&pool, &me, "folder").await {
+        Ok(starred) => starred,
+        Err(error) => return problem(base, Error::from(error).status()),
+    };
+    folders.sort_by_key(|f| !starred.contains(&f.uid));
     let whole = query.is_empty() && tag.is_empty() && folder.is_none();
     let recent = if whole && boards.len() > RECENT {
         match recent(me, pool).await {
@@ -294,6 +301,7 @@ async fn listing(
             boards,
             cut,
             can_edit,
+            folder_starred: folder.as_ref().is_some_and(|uid| starred.contains(uid)),
             folder: folder.unwrap_or_default(),
         },
     )
