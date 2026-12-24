@@ -24,7 +24,7 @@ use crate::frame::Frame;
 use super::{
     chart::{Series, clock, number, reading},
     dashboards::{cells, default_source, panels as all_panels, queries, series_of, unit, when, zone},
-    layout,
+    image_page, layout,
     options::Options,
     panels, variables,
 };
@@ -81,8 +81,8 @@ struct Picture {
     series: Vec<Series>,
     frames: Vec<(String, Frame)>,
     range: (i64, i64),
-    /// What the page writes, for the kinds that are words rather than a drawing.
-    page: Vec<String>,
+    /// What the page writes, for the kinds drawn from it.
+    page: String,
     /// Said instead of the data.
     error: Option<String>,
 }
@@ -403,55 +403,17 @@ fn body(out: &mut String, picture: &Picture, theme: &Theme, area: (f64, f64, f64
             }
             !rows.is_empty()
         }
-        _ => {
-            for (i, words) in picture.page.iter().take(fits).enumerate() {
-                text(out, x, line(i), 11, theme.text, "start", words);
-            }
-            !picture.page.is_empty()
+        kind => {
+            let paint = image_page::Paint {
+                back: theme.back,
+                text: theme.text,
+                muted: theme.muted,
+                grid: theme.grid,
+                series: [COLORS[0], COLORS[1], COLORS[2], COLORS[3]],
+            };
+            !picture.page.is_empty() && image_page::draw(out, kind, &picture.title, &picture.page, &paint, area)
         }
     }
-}
-
-/// The words of a piece of the page, one line per block or table row.
-fn words_of(html: &str) -> Vec<String> {
-    let mut plain = String::new();
-    for (i, chunk) in html.split('<').enumerate() {
-        let (tag, after) = match chunk.split_once('>') {
-            Some(parts) if i > 0 => parts,
-            _ => ("", chunk),
-        };
-        match tag.split([' ', '\n']).next().unwrap_or_default() {
-            "/td" | "/th" => plain.push_str(" | "),
-            "/tr" | "/li" | "/p" | "/div" | "/h2" | "/h3" | "/h4" | "/caption" | "/summary" | "br" => plain.push('\0'),
-            _ => plain.push(' '),
-        }
-        plain.push_str(after);
-    }
-    plain
-        .split('\0')
-        .map(|line| {
-            let line = line.split_whitespace().collect::<Vec<_>>().join(" ");
-            unescape(line.trim_end_matches([' ', '|']))
-        })
-        .filter(|line| !line.is_empty())
-        .collect()
-}
-
-/// The entities the templates write. `&` goes last, so that nothing is decoded twice.
-fn unescape(text: &str) -> String {
-    [
-        ("&#60;", "<"),
-        ("&lt;", "<"),
-        ("&#62;", ">"),
-        ("&gt;", ">"),
-        ("&#34;", "\""),
-        ("&quot;", "\""),
-        ("&#39;", "'"),
-        ("&#38;", "&"),
-        ("&amp;", "&"),
-    ]
-    .iter()
-    .fold(text.to_owned(), |text, (from, to)| text.replace(from, to))
 }
 
 /// Lines or bars over time, with the bounds and threshold lines of the panel.
@@ -627,7 +589,7 @@ async fn picture(pool: &PgPool, me: &Session, panel: &Value, range: crate::data:
         series: Vec::new(),
         frames: Vec::new(),
         range: (range.from, range.to),
-        page: Vec::new(),
+        page: String::new(),
         error: None,
         kind: if kind == "graph" { "timeseries".into() } else { kind },
     };
@@ -642,7 +604,7 @@ async fn picture(pool: &PgPool, me: &Session, panel: &Value, range: crate::data:
             range,
         };
         match panels::list(&picture.kind, &listing).await {
-            Ok(html) => picture.page = words_of(&html),
+            Ok(html) => picture.page = html,
             Err(error) => picture.error = Some(error.to_string()),
         }
         return picture;
@@ -678,9 +640,11 @@ async fn picture(pool: &PgPool, me: &Session, panel: &Value, range: crate::data:
             picture.series = series_of(&frames, range.to, timed);
             picture.series.truncate(20);
             picture.frames = frames;
-            if matches!(picture.kind.as_str(), "logstable" | "debug") {
+            if !panels::KINDS.contains(&picture.kind.as_str()) && panels::draws(&picture.kind) {
+                // Ids inside a drawing must differ between the panels of one image.
+                let id = format!("image{}", panel["id"].as_u64().unwrap_or_default());
                 let drawn = panels::draw(&panels::Panel {
-                    id: "image",
+                    id: &id,
                     title: &picture.title,
                     unit: &picture.unit,
                     json: &picture.json,
@@ -689,7 +653,7 @@ async fn picture(pool: &PgPool, me: &Session, panel: &Value, range: crate::data:
                     range: picture.range,
                 });
                 match drawn {
-                    Ok(html) => picture.page = words_of(&html),
+                    Ok(html) => picture.page = html,
                     Err(error) => picture.error = Some(error.to_string()),
                 }
             }
@@ -936,7 +900,7 @@ mod tests {
                 series: series_of(&frames, 60_000, false),
                 frames,
                 range: (0, 120_000),
-                page: Vec::new(),
+                page: String::new(),
                 error: None,
             };
             let mut out = String::new();
@@ -964,10 +928,91 @@ mod tests {
     }
 
     #[test]
-    fn words_of_the_page_keep_rows_and_cells() {
-        let html = "<h3>Logs</h3><table><tr><th>Time</th><th>Line</th></tr>\n<tr><td>10:00</td>\
-                    <td>a &#60;b&#62; &#38;amp;</td></tr></table><p></p>";
-        assert_eq!(words_of(html), ["Logs", "Time | Line", "10:00 | a <b> &amp;"]);
+    fn newer_kinds_are_drawn_from_the_page() {
+        let number = |name: &str, v: &[f64]| Field::new(name, Values::Number(v.iter().copied().map(Some).collect()));
+        let words =
+            |name: &str, v: &[&str]| Field::new(name, Values::Text(v.iter().map(|v| Some((*v).to_owned())).collect()));
+        let time = || Field::new("time", Values::Time(vec![Some(0), Some(60_000)]));
+        let prices = vec![
+            time(),
+            number("open", &[1.0, 3.0]),
+            number("high", &[4.0, 5.0]),
+            number("low", &[0.0, 2.0]),
+            number("close", &[3.0, 2.0]),
+        ];
+        let spans = vec![
+            words("spanID", &["a", "b"]),
+            words("parentSpanID", &["", "a"]),
+            words("operationName", &["GET /x", "query"]),
+            number("startTime", &[0.0, 1.0]),
+            number("duration", &[5.0, 2.0]),
+        ];
+        for (kind, fields, said) in [
+            ("candlestick", prices, "class=\"candle"),
+            (
+                "trend",
+                vec![number("x", &[1.0, 2.0]), number("y", &[3.0, 4.0])],
+                "class=\"line",
+            ),
+            (
+                "xychart",
+                vec![number("x", &[1.0, 2.0]), number("y", &[3.0, 4.0])],
+                "class=\"mark",
+            ),
+            ("status-history", vec![time(), words("state", &["up", "down"])], "down"),
+            ("traces", spans, "GET /x"),
+            (
+                "flamegraph",
+                vec![
+                    number("level", &[0.0, 1.0]),
+                    words("label", &["total", "work"]),
+                    number("value", &[10.0, 4.0]),
+                    number("self", &[6.0, 4.0]),
+                ],
+                "class=\"block",
+            ),
+            (
+                "nodeGraph",
+                vec![words("source", &["a"]), words("target", &["b"])],
+                "class=\"node",
+            ),
+            (
+                "geomap",
+                vec![number("latitude", &[1.0]), number("longitude", &[2.0])],
+                "class=\"place",
+            ),
+        ] {
+            let json = json!({ "type": kind });
+            let frames = vec![("A".to_owned(), Frame::new("api", fields))];
+            let html = panels::draw(&panels::Panel {
+                id: "p",
+                title: "T",
+                unit: "",
+                json: &json,
+                series: &[],
+                frames: &frames,
+                range: (0, 120_000),
+            })
+            .unwrap();
+            let picture = Picture {
+                title: "T".into(),
+                unit: String::new(),
+                kind: kind.into(),
+                options: Options::read(&json),
+                json,
+                series: Vec::new(),
+                frames,
+                range: (0, 120_000),
+                page: html,
+                error: None,
+            };
+            let mut out = String::new();
+            draw(&mut out, &picture, &LIGHT, (0.0, 0.0, 600.0, 300.0));
+            assert!(out.contains(said) && !out.contains("NaN"), "{kind}: {out}");
+            // The whole has to be a drawing that rasterizes.
+            let svg = format!(r#"<svg xmlns="http://www.w3.org/2000/svg" width="600" height="300">{out}</svg>"#);
+            assert!(png(&svg, 1).is_ok(), "{kind}: {out}");
+        }
     }
 
     #[sqlx::test]

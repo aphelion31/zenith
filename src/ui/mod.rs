@@ -11,6 +11,7 @@ mod events;
 mod explore;
 mod folders;
 mod image;
+mod image_page;
 mod layout;
 mod library;
 mod links;
