@@ -12,6 +12,8 @@ mod sharing;
 pub mod store;
 mod variables;
 
+pub use store::provision;
+
 use axum::{Router, http::StatusCode};
 
 use crate::{AppState, error::Error};

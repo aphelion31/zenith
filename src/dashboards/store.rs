@@ -9,7 +9,7 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use sqlx::{PgConnection, PgPool};
 
-use super::{bad, chosen_uid, not_found, permissions, stale, title};
+use super::{bad, chosen_uid, folders, not_found, permissions, stale, title};
 use crate::{AppState, error::Error, session::Session};
 
 const MISSING: &str = "Dashboard not found";
@@ -216,6 +216,29 @@ pub async fn save(me: Session, State(pool): State<PgPool>, Json(save): Json<Save
         restored_from: None,
     };
     Ok(Json(write(&pool, &me, draft).await?))
+}
+
+/// Saves a dashboard from a file, replacing the stored one, in the folder named by the provider.
+pub async fn provision(
+    me: Session,
+    pool: PgPool,
+    dashboard: Value,
+    folder: Option<&str>,
+    folder_uid: Option<&str>,
+) -> Result<(), Error> {
+    let folder_uid = match folder {
+        Some(title) => Some(folders::ensure(&me, &pool, title, folder_uid).await?),
+        None => folder_uid.map(str::to_owned),
+    };
+    let new = Save {
+        dashboard,
+        folder_uid,
+        folder_id: None,
+        message: Some("Provisioned from a file".into()),
+        overwrite: true,
+    };
+    let _ = save(me, State(pool), Json(new)).await?;
+    Ok(())
 }
 
 #[derive(Deserialize)]

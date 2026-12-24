@@ -57,11 +57,11 @@ impl Key {
         } else {
             std::env::var("ZENITH_SECRET_KEY").unwrap_or_default()
         };
-        assert!(
-            value.len() >= MIN_KEY_BYTES,
-            "ZENITH_SECRET_KEY must be set to at least {MIN_KEY_BYTES} bytes"
-        );
-        Self(Aes256Gcm::new(&Sha256::digest(value.as_bytes())))
+        Self::new(&value).unwrap_or_else(|| panic!("ZENITH_SECRET_KEY must be set to at least {MIN_KEY_BYTES} bytes"))
+    }
+
+    fn new(value: &str) -> Option<Self> {
+        (value.len() >= MIN_KEY_BYTES).then(|| Self(Aes256Gcm::new(&Sha256::digest(value.as_bytes()))))
     }
 
     pub(crate) fn seal(&self, owner: &str, secrets: &Secrets) -> Result<Vec<u8>, Error> {
@@ -422,6 +422,38 @@ async fn health(
         Err(message) => (StatusCode::BAD_REQUEST, "ERROR", message),
     };
     Ok((status, Json(json!({ "status": state, "message": message }))).into_response())
+}
+
+/// Creates the data source `uid` or replaces its settings, for file provisioning.
+pub async fn provision(me: Session, pool: PgPool, uid: &str, entry: Value) -> anyhow::Result<()> {
+    let mut new: Settings = serde_json::from_value(entry)?;
+    new.version = None;
+    let key = Extension(Key::from_env());
+    let _ = match find_uid(&pool, me.org_id, uid).await {
+        Ok(_) => update(me, State(pool), key, Path(uid.to_owned()), Json(new)).await?,
+        Err(_) => create(me, State(pool), key, Json(new)).await?,
+    };
+    Ok(())
+}
+
+/// Encrypts every stored credential again with another key, all or nothing.
+pub async fn rotate_key(pool: &PgPool, current: &str, next: &str) -> anyhow::Result<usize> {
+    let short = || anyhow::anyhow!("A key has at least {MIN_KEY_BYTES} bytes");
+    let (current, next) = (Key::new(current).ok_or_else(short)?, Key::new(next).ok_or_else(short)?);
+    let mut tx = pool.begin().await?;
+    let rows: Vec<DataSource> = sqlx::query_as("SELECT * FROM data_source FOR UPDATE")
+        .fetch_all(&mut *tx)
+        .await?;
+    for row in &rows {
+        let sealed = next.seal(&row.owner(), &current.open(&row.owner(), &row.secrets)?)?;
+        sqlx::query("UPDATE data_source SET secrets = $2 WHERE id = $1")
+            .bind(row.id)
+            .bind(sealed)
+            .execute(&mut *tx)
+            .await?;
+    }
+    tx.commit().await?;
+    Ok(rows.len())
 }
 
 #[cfg(test)]
