@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}{% if uid.is_empty() %}New variable{% else %}{{ f.name }}{% endif %} | Zenith{% endblock %}
+{% block content %}
+<p><a class="link" href="{{ shell.base.url("/dashboards/variables") }}">All shared variables</a></p>
+<h1>{% if uid.is_empty() %}New variable{% else %}{{ f.name }}{% endif %}</h1>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+<form class="stack" method="post">
+  <input type="hidden" name="version" value="{{ f.version }}">
+  <label for="name">Name, used in queries as $name</label>
+  <input class="input" id="name" name="name" value="{{ f.name }}" maxlength="190" required>
+  <label for="type">Values</label>
+  <select class="select" id="type" name="type">
+    {% for (value, label) in types %}<option value="{{ value }}" {% if f.kind == *value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <label for="query">Query or values</label>
+  <textarea class="textarea" id="query" name="query" rows="3" placeholder="label_values(up, job), or values separated by commas, or a source type">{{ f.query }}</textarea>
+  <label for="source">Data source to ask</label>
+  <select class="select" id="source" name="source">
+    <option value="">The default source</option>
+    {% for s in sources %}<option value="{{ s.0 }}" {% if f.source == s.0 %}selected{% endif %}>{{ s.1 }}</option>{% endfor %}
+  </select>
+  <label class="check"><input type="checkbox" name="multi" {% if f.multi %}checked{% endif %}> Several values can be picked</label>
+  <label class="check"><input type="checkbox" name="all" {% if f.all %}checked{% endif %}> Offer All</label>
+  <div class="actions"><button class="btn" type="submit">{% if uid.is_empty() %}Create{% else %}Save{% endif %}</button></div>
+</form>
+{% if !uid.is_empty() %}
+<details class="custom">
+  <summary>Delete this variable</summary>
+  <form class="stack" method="post">
+    <label class="check"><input type="checkbox" name="confirm"> Delete {{ f.name }}</label>
+    <div class="actions"><button class="btn" data-variant="destructive" type="submit" name="action" value="delete">Delete</button></div>
+  </form>
+</details>
+{% endif %}
+{% endblock %}
