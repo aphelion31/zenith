@@ -5,6 +5,7 @@
 //! Main functions: router, refer, add, replace, remove, run, rotate. Side effects: rewrites the
 //! sealed credentials of users, and calls the keeper.
 
+mod aws;
 pub(crate) mod keepers;
 
 use std::time::Duration;
@@ -433,6 +434,104 @@ mod tests {
         let app = Router::new().fallback(answer);
         tokio::spawn(async move { axum::serve(listener, app).await });
         url
+    }
+
+    /// Secrets Manager and STS, as far as a keeper asks them.
+    async fn secrets_manager(stored: Stored) -> String {
+        use axum::{body::Bytes, http::HeaderMap, response::IntoResponse as _};
+        let answer = move |headers: HeaderMap, body: Bytes| {
+            let mut stored = stored.lock().unwrap();
+            let header = |name: &str| headers.get(name).and_then(|v| v.to_str().ok()).unwrap_or_default();
+            let (target, signed) = (header("x-amz-target"), header("authorization"));
+            let reply = if target.is_empty() && signed.contains("Credential=AKIA/") {
+                let keys = json!({ "AccessKeyId": "ROLE", "SecretAccessKey": "s", "SessionToken": "t" });
+                Json(json!({ "AssumeRoleResponse": { "AssumeRoleResult": { "Credentials": keys } } })).into_response()
+            } else if !signed.contains("Credential=ROLE/")
+                || !signed.contains("/eu-west-1/secretsmanager/aws4_request")
+                || header("x-amz-security-token") != "t"
+            {
+                StatusCode::FORBIDDEN.into_response()
+            } else {
+                let input: Value = serde_json::from_slice(&body).unwrap();
+                let id = input["SecretId"]
+                    .as_str()
+                    .or(input["Name"].as_str())
+                    .unwrap_or_default()
+                    .to_owned();
+                let text = input["SecretString"].as_str().unwrap_or_default().to_owned();
+                let id = input["VersionId"]
+                    .as_str()
+                    .map_or(id.clone(), |version| format!("{id}@{version}"));
+                let missing = || {
+                    let error = json!({ "__type": "ResourceNotFoundException" });
+                    (StatusCode::BAD_REQUEST, Json(error)).into_response()
+                };
+                match target.trim_start_matches("secretsmanager.") {
+                    "GetSecretValue" => match stored.get(&id) {
+                        Some(value) => Json(json!({ "SecretString": value })).into_response(),
+                        None => missing(),
+                    },
+                    "PutSecretValue" if !stored.contains_key(&id) => missing(),
+                    "PutSecretValue" | "CreateSecret" => {
+                        stored.insert(id, text);
+                        Json(json!({})).into_response()
+                    }
+                    "DeleteSecret" => {
+                        stored.remove(&id);
+                        Json(json!({})).into_response()
+                    }
+                    _ => Json(json!({ "SecretList": [] })).into_response(),
+                }
+            };
+            std::future::ready(reply)
+        };
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let app = Router::new().fallback(answer);
+        tokio::spawn(async move { axum::serve(listener, app).await });
+        url
+    }
+
+    #[sqlx::test]
+    async fn a_value_can_live_in_aws_secrets_manager(pool: PgPool) {
+        let stored = Stored::default();
+        let url = secrets_manager(stored.clone()).await;
+        let keeper = json!({ "name": "aws", "type": "aws", "url": url, "region": "eu-west-1",
+            "accessKey": "AKIA", "secretKey": "hush", "assumeRoleArn": "arn:aws:iam::1:role/z" });
+        root(&pool, "POST", "/api/keepers", keeper).await;
+        root(&pool, "POST", "/api/keepers/aws/test", Value::Null).await;
+        let listed = root(&pool, "GET", "/api/keepers", Value::Null).await;
+        assert!(!listed.to_string().contains("hush"), "{listed}");
+
+        let new = json!({ "name": "own", "value": "first", "keeper": "aws" });
+        root(&pool, "POST", "/api/secure-values", new).await;
+        assert_eq!(stored.lock().unwrap().get("zenith/1/own"), Some(&"first".to_owned()));
+        root(
+            &pool,
+            "PUT",
+            "/api/secure-values/own",
+            json!({ "value": "second", "keeper": "aws" }),
+        )
+        .await;
+        assert_eq!(stored.lock().unwrap().get("zenith/1/own"), Some(&"second".to_owned()));
+
+        stored
+            .lock()
+            .unwrap()
+            .insert("team/db".into(), r#"{"password":"now"}"#.into());
+        stored
+            .lock()
+            .unwrap()
+            .insert("team/db@v1".into(), r#"{"password":"before"}"#.into());
+        let new = json!({ "name": "old", "keeper": "aws", "reference": "team/db#password#v1" });
+        root(&pool, "POST", "/api/secure-values", new).await;
+        let source = json!({ "name": "s", "uid": "s", "type": "testdata",
+            "secureJsonData": { "password": "$secret:old" } });
+        root(&pool, "POST", "/api/datasources", source).await;
+        assert_eq!(password(&pool).await, "before");
+
+        root(&pool, "DELETE", "/api/secure-values/own", Value::Null).await;
+        assert!(!stored.lock().unwrap().contains_key("zenith/1/own"));
     }
 
     #[sqlx::test]

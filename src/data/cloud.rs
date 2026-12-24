@@ -107,7 +107,7 @@ fn hmac(key: &[u8], data: &str) -> Vec<u8> {
 /// The `Authorization` header of AWS Signature Version 4. `headers` are lower case and sorted,
 /// `path` and `query` already encoded.
 #[allow(clippy::too_many_arguments)]
-pub(super) fn sigv4(
+pub(crate) fn sigv4(
     (key_id, secret): (&str, &str),
     (region, service): (&str, &str),
     stamp: &str,
