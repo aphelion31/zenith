@@ -23,6 +23,7 @@ use crate::frame::Frame;
 
 use super::{
     chart::{Series, clock, reading},
+    conditions,
     dashboards::{cells, default_source, panels as all_panels, queries, series_of, when, zone},
     image_page, layout, markdown,
     options::Options,
@@ -610,6 +611,7 @@ impl Wanted {
 
 /// Runs a panel's queries with the permissions of the session.
 async fn picture(pool: &PgPool, me: &Session, panel: &Value, range: crate::data::query::Range) -> Picture {
+    let (range, _) = conditions::panel_range(panel, range, chrono::Utc::now().timestamp_millis());
     let kind = panel["type"].as_str().unwrap_or("timeseries").to_owned();
     let mut picture = Picture {
         title: panel["title"].as_str().unwrap_or_default().to_owned(),
@@ -730,7 +732,10 @@ pub async fn render(
         // As the page does: every panel at its place on 24 columns, repeats and rows included.
         let cell = width / 24.0;
         let mut bottom = 0.0f64;
-        for placed in layout::arrange(&board, &vars, &params, MAX_PANELS) {
+        for placed in layout::arrange(&board, &vars, &params, MAX_PANELS, range) {
+            if placed.hidden {
+                continue;
+            }
             let grid = |key: &str| placed.panel["gridPos"][key].as_u64().unwrap_or(0);
             let (x, wide) = (grid("x") as f64 * cell, grid("w") as f64 * cell);
             let top = (grid("y") * u64::from(ROW)) as f64;
@@ -746,6 +751,10 @@ pub async fn render(
                 text(&mut body, x + 12.0, top + 24.0, 16, theme.text, "start", title);
             } else {
                 let picture = picture(pool, me, &placed.panel, range).await;
+                let has_data = !picture.frames.is_empty() || !picture.series.is_empty();
+                if placed.rule.is_some_and(|rule| !rule.shows(Some(has_data))) {
+                    continue;
+                }
                 draw(&mut body, &picture, theme, (x, top, wide, tall));
             }
             bottom = bottom.max(top + tall);

@@ -25,6 +25,7 @@ pub(super) use super::table::cells;
 use super::{Base, Chart, Kind, Series, Shell, chart::clock, failed, open, page, problem, table};
 use super::{
     chart::Event,
+    conditions,
     events::{self, Toggle},
     image::escape,
     layout,
@@ -580,6 +581,7 @@ pub(super) struct PanelView {
     at: [u64; 4],
     /// Charts carry their own heading.
     pub(super) heading: Option<String>,
+    title: String,
     pub(super) html: String,
     pub(super) errors: Vec<String>,
     pub(super) notes: Vec<String>,
@@ -589,6 +591,8 @@ pub(super) struct PanelView {
     links: Vec<Link>,
     /// The address that shows this panel alone.
     alone: Option<String>,
+    /// Whether its queries returned anything, `None` when it asked for nothing.
+    has_data: Option<bool>,
 }
 
 #[derive(Template)]
@@ -643,10 +647,14 @@ pub fn queries(panel: &Value, default: Option<&str>, range: Range) -> (Vec<Value
                 };
                 query.insert("datasource".into(), source);
             }
-            query.entry("maxDataPoints").or_insert(json!(200));
+            // The panel's own query options, then the defaults.
+            let points = panel["maxDataPoints"].as_i64().filter(|n| *n > 0).unwrap_or(200);
+            let least = panel["interval"].as_str().and_then(duration);
+            let least = least.map_or(1000, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX).max(1));
+            query.entry("maxDataPoints").or_insert(json!(points));
             query
                 .entry("intervalMs")
-                .or_insert(json!(((range.to - range.from) / 200).max(1000)));
+                .or_insert(json!(((range.to - range.from) / points).max(least)));
             Some(Value::Object(query))
         })
         .collect();
@@ -728,6 +736,7 @@ async fn draw_marked(
         width: panel["gridPos"]["w"].as_u64().unwrap_or(12).clamp(1, 24),
         at: ["x", "y", "w", "h"].map(|key| panel["gridPos"][key].as_u64().unwrap_or(0)),
         heading: Some(title.clone()),
+        title: title.clone(),
         html: String::new(),
         errors: Vec::new(),
         notes: Vec::new(),
@@ -735,7 +744,10 @@ async fn draw_marked(
         row: None,
         links: Vec::new(),
         alone: None,
+        has_data: None,
     };
+    let (range, moved) = conditions::panel_range(&panel, range, chrono::Utc::now().timestamp_millis());
+    view.notes.extend(moved);
     let chart_kind = match kind.as_str() {
         "timeseries" | "graph" => Some(Kind::Line),
         "barchart" => Some(Kind::Bar),
@@ -805,6 +817,8 @@ async fn draw_marked(
         }
     }
     view.notes.extend(frames.iter().filter_map(|(_, f)| f.notice.clone()));
+    let filled = |f: &Frame| f.fields.first().is_some_and(|c| c.values.len() > 0);
+    view.has_data = Some(frames.iter().any(|(_, f)| filled(f)));
     // A panel whose every query failed has nothing to draw, "no data" would mislead.
     if frames.is_empty() && !view.errors.is_empty() {
         return view;
@@ -879,6 +893,26 @@ async fn draw_marked(
     view
 }
 
+/// Closes the gaps that panels hidden for their data leave.
+fn float_up(panels: &mut [PanelView]) {
+    let mut placed: Vec<layout::Placed> = panels
+        .iter()
+        .map(|view| {
+            let [x, _, w, h] = view.at;
+            layout::Placed {
+                panel: json!({ "gridPos": { "x": x, "w": w, "h": h } }),
+                row: view.row.clone(),
+                rule: None,
+                hidden: false,
+            }
+        })
+        .collect();
+    layout::compact(&mut placed);
+    for (view, placed) in panels.iter_mut().zip(placed) {
+        view.at = ["x", "y", "w", "h"].map(|key| placed.panel["gridPos"][key].as_u64().unwrap_or(0));
+    }
+}
+
 // ---- view
 
 #[derive(Template)]
@@ -922,6 +956,8 @@ struct View {
     tab: Option<String>,
     tabs: Vec<(String, String, bool)>,
     panels: Vec<PanelView>,
+    /// Panels the rules hide, as (title, editor address).
+    left_out: Vec<(String, String)>,
     can_edit: bool,
     variables: Vec<Variable>,
     /// The `var-` parameters, kept by the range and refresh forms.
@@ -1100,7 +1136,7 @@ async fn screen(
     let only = params.get(if solo { "panelId" } else { "viewPanel" });
     let mut all = match only {
         None if solo => return problem(base, StatusCode::NOT_FOUND),
-        None => layout::arrange(board, &vars, &params, MAX_PANELS + 1),
+        None => layout::arrange(board, &vars, &params, MAX_PANELS + 1, when.range),
         Some(only) => {
             let wanted = only.parse::<u64>().ok();
             let found = panels(board)
@@ -1111,7 +1147,13 @@ async fn screen(
             };
             let mut panel = vars.apply(found);
             panel["gridPos"]["w"] = json!(24);
-            vec![layout::Placed { panel, row: None }]
+            // Asked for by itself, a panel shows whatever its rules say.
+            vec![layout::Placed {
+                panel,
+                row: None,
+                rule: None,
+                hidden: false,
+            }]
         }
     };
     let one = only.cloned();
@@ -1123,6 +1165,15 @@ async fn screen(
         notes.push("Only the first 50 panels are shown.");
         all.truncate(MAX_PANELS);
     }
+    // What the rules leave out. Editors still need a way to each of them.
+    let mut left_out = Vec::new();
+    all.retain(|placed| {
+        let id = placed.panel["id"].as_u64().filter(|_| offer_edits && !solo);
+        if let Some(id) = id.filter(|_| placed.hidden) {
+            left_out.push((text(&placed.panel["title"]), base.url(&format!("/d/{uid}/panel/{id}"))));
+        }
+        !placed.hidden
+    });
     let route = if solo { "d-solo" } else { "d" };
     let path = base.url(&format!("/{route}/{uid}"));
     let time = format!("from={}&to={}", encode(&when.from), encode(&when.to));
@@ -1155,7 +1206,9 @@ async fn screen(
     // What panels that link elsewhere need to know about this page.
     let about = json!({ "base": base.url(""), "uid": uid, "query": format!("{time}&{chosen}") });
     for (i, placed) in all.into_iter().enumerate() {
-        let layout::Placed { mut panel, row } = placed;
+        let layout::Placed {
+            mut panel, row, rule, ..
+        } = placed;
         panel["__page"] = about.clone();
         let (pool, org_id, range) = (pool.clone(), me.org_id, when.range);
         let account = (me.account_id, me.org_role.clone());
@@ -1183,7 +1236,7 @@ async fn screen(
             view.row = row;
             view.links = panel_links;
             view.alone = alone;
-            (i, view)
+            (i, view, rule)
         }));
     }
     let mut drawn = running.join_all().await;
@@ -1220,7 +1273,7 @@ async fn screen(
             tagged.push((title, item["asDropdown"] == true, found));
         }
     }
-    drawn.sort_by_key(|(i, _)| *i);
+    drawn.sort_by_key(|(i, ..)| *i);
 
     // Picked variables and opened rows travel with every link of this page.
     let carried = |key: &str| {
@@ -1274,7 +1327,21 @@ async fn screen(
         encode(&when.from),
         encode(&when.to)
     );
-    let panels: Vec<PanelView> = drawn.into_iter().map(|(_, view)| view).collect();
+    let count = drawn.len();
+    let mut panels: Vec<PanelView> = Vec::with_capacity(count);
+    for (_, view, rule) in drawn {
+        match rule {
+            Some(rule) if !rule.shows(view.has_data) => {
+                if let Some(edit) = view.edit {
+                    left_out.push((view.title, edit));
+                }
+            }
+            _ => panels.push(view),
+        }
+    }
+    if panels.len() < count {
+        float_up(&mut panels);
+    }
     // One panel shown alone takes the whole page.
     let auto = layout::auto(board).filter(|_| one.is_none());
     let sheet = match (&one, &auto) {
@@ -1285,7 +1352,7 @@ async fn screen(
     let auto = auto.is_some();
     let names = match one {
         Some(_) => Vec::new(),
-        None => layout::tabs(board),
+        None => layout::tabs(board, &vars, when.range),
     };
     let tab = layout::open_tab(&names, &params).map(str::to_owned);
     let tabs: Vec<(String, String, bool)> = names
@@ -1374,6 +1441,7 @@ async fn screen(
             tab,
             tabs,
             panels,
+            left_out,
             can_edit: offer_edits,
             editor: can_edit,
         },
@@ -1417,6 +1485,11 @@ struct Editor {
     height: String,
     column: String,
     row: String,
+    time_from: String,
+    time_shift: String,
+    hide_time: bool,
+    /// The show and hide rule as form fields, `None` when it says more than the form can.
+    rule: Option<RuleForm>,
     /// The tab the panel stands on.
     tab: String,
     source: String,
@@ -1494,6 +1567,69 @@ fn cell(value: &Value, add: u64) -> String {
     value.as_u64().map(|n| (n + add).to_string()).unwrap_or_default()
 }
 
+/// A show and hide rule with at most one item of each kind, which is what the form edits.
+#[derive(Default)]
+struct RuleForm {
+    /// "show", "hide", or empty for no rule.
+    visibility: String,
+    condition: String,
+    variable: String,
+    operator: String,
+    value: String,
+    range: String,
+    /// "yes", "no" or empty.
+    data: String,
+}
+
+impl RuleForm {
+    fn read(group: &Value) -> Option<Self> {
+        let mut form = Self::default();
+        if group.is_null() {
+            return Some(form);
+        }
+        let spec = &group["spec"];
+        form.visibility = text(&spec["visibility"]);
+        form.condition = text(&spec["condition"]);
+        for item in spec["items"].as_array()? {
+            let spec = &item["spec"];
+            match item["kind"].as_str()? {
+                "ConditionalRenderingVariable" if form.variable.is_empty() => {
+                    form.variable = text(&spec["variable"]);
+                    form.operator = text(&spec["operator"]);
+                    form.value = text(&spec["value"]);
+                }
+                "ConditionalRenderingTimeRangeSize" if form.range.is_empty() => form.range = text(&spec["value"]),
+                "ConditionalRenderingData" if form.data.is_empty() => {
+                    form.data = if spec["value"].as_bool()? { "yes" } else { "no" }.into();
+                }
+                _ => return None,
+            }
+        }
+        Some(form)
+    }
+
+    fn write(&self) -> Option<Value> {
+        if !matches!(self.visibility.as_str(), "show" | "hide") {
+            return None;
+        }
+        let mut items = Vec::new();
+        if !self.variable.is_empty() {
+            let spec = json!({ "variable": self.variable, "operator": self.operator, "value": self.value });
+            items.push(json!({ "kind": "ConditionalRenderingVariable", "spec": spec }));
+        }
+        if !self.range.is_empty() {
+            items.push(json!({ "kind": "ConditionalRenderingTimeRangeSize", "spec": { "value": self.range } }));
+        }
+        if !self.data.is_empty() {
+            let spec = json!({ "value": self.data == "yes" });
+            items.push(json!({ "kind": "ConditionalRenderingData", "spec": spec }));
+        }
+        let condition = if self.condition == "or" { "or" } else { "and" };
+        let spec = json!({ "visibility": self.visibility, "condition": condition, "items": items });
+        (!items.is_empty()).then(|| json!({ "kind": "ConditionalRenderingGroup", "spec": spec }))
+    }
+}
+
 /// Writes the form into the panel. Fields the form does not show are left as they are.
 fn apply(panel: &mut Value, form: &HashMap<String, String>, sources: &[Source]) {
     let field = |name: &str| form.get(name).map(|v| v.trim()).unwrap_or_default();
@@ -1511,6 +1647,36 @@ fn apply(panel: &mut Value, form: &HashMap<String, String>, sources: &[Source]) 
         match (tab.is_empty(), panel.as_object_mut()) {
             (true, Some(map)) => drop(map.remove("tab")),
             _ => panel["tab"] = json!(tab),
+        }
+    }
+    for (name, key) in [("time_from", "timeFrom"), ("time_shift", "timeShift")] {
+        if let Some(value) = form.get(name).map(|v| v.trim()) {
+            match (value.is_empty(), panel.as_object_mut()) {
+                (true, Some(map)) => drop(map.remove(key)),
+                _ => panel[key] = json!(value),
+            }
+        }
+    }
+    if form.contains_key("time_from") {
+        match (field("hide_time").is_empty(), panel.as_object_mut()) {
+            (true, Some(map)) => drop(map.remove("hideTimeOverride")),
+            _ => panel["hideTimeOverride"] = json!(true),
+        }
+    }
+    if form.contains_key("visibility") {
+        let rule = RuleForm {
+            visibility: field("visibility").into(),
+            condition: field("condition").into(),
+            variable: field("rule_variable").into(),
+            operator: field("rule_operator").into(),
+            value: field("rule_value").into(),
+            range: field("rule_range").into(),
+            data: field("rule_data").into(),
+        };
+        match (rule.write(), panel.as_object_mut()) {
+            (None, Some(map)) => drop(map.remove("conditionalRendering")),
+            (Some(group), _) => panel["conditionalRendering"] = group,
+            (None, None) => {}
         }
     }
     // An empty field keeps what the panel has.
@@ -1647,6 +1813,10 @@ fn editor(
         column: cell(&panel["gridPos"]["x"], 1),
         row: cell(&panel["gridPos"]["y"], 1),
         tab: text(&panel["tab"]),
+        time_from: text(&panel["timeFrom"]),
+        time_shift: text(&panel["timeShift"]),
+        hide_time: panel["hideTimeOverride"] == true,
+        rule: RuleForm::read(&panel["conditionalRendering"]),
         content: text(&panel["options"]["content"]),
         modes: markdown::MODES,
         mode: text(&panel["options"]["mode"]),

@@ -318,8 +318,10 @@ async fn query_panel(
     let from = pick(&window.from, &stored["from"], now - 6 * 3_600_000)?.max(to.saturating_sub(MAX_RANGE_MS).max(0));
 
     // Anyone with the link gets what a Viewer may query.
+    // The panel's own time options count for a visitor too.
+    let (range, _) = crate::ui::panel_range(panel, Range { from, to }, now);
     access::require_sources(&pool, org_id, 0, "Viewer", &queries).await?;
-    let mut outcomes = run_queries(&pool, org_id, queries, Range { from, to })
+    let mut outcomes = run_queries(&pool, org_id, queries, range)
         .await
         .map_err(|_| bad("This panel cannot be queried"))?;
     finish_panel(&mut outcomes, &hidden, panel).map_err(|_| bad("This panel cannot be transformed"))?;

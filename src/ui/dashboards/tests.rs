@@ -593,6 +593,84 @@ async fn tabs_are_links_and_an_auto_grid_wraps_its_panels(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn rules_hide_panels_rows_and_tabs_and_a_panel_keeps_its_own_time(pool: PgPool) {
+    let rule = |visibility: &str, kind: &str, spec: Value| {
+        json!({ "kind": "ConditionalRenderingGroup", "spec": { "visibility": visibility, "condition": "and",
+                "items": [{ "kind": kind, "spec": spec }] } })
+    };
+    let env = json!({ "variable": "env", "operator": "equals", "value": "prod" });
+    let text = |id: u64, title: &str| json!({ "id": id, "type": "text", "title": title, "gridPos": { "y": id } });
+    let mut only_prod = text(1, "Only prod");
+    only_prod["conditionalRendering"] = rule("show", "ConditionalRenderingVariable", env.clone());
+    let mut short = text(2, "Short ranges");
+    short["conditionalRendering"] = rule("show", "ConditionalRenderingTimeRangeSize", json!({ "value": "1h" }));
+    let mut later = text(3, "Later");
+    later["timeShift"] = json!("1d");
+    let mut tabbed = text(4, "Secret tab box");
+    tabbed["tab"] = json!("Secret");
+    let board = json!({
+        "uid": "c", "title": "Conditional",
+        "templating": { "list": [{ "name": "env", "type": "custom", "query": "dev,prod" }] },
+        "tabRules": { "Secret": rule("show", "ConditionalRenderingVariable", env) },
+        "panels": [only_prod, short, later, tabbed],
+    });
+    save(&pool, board).await;
+
+    let (status, _, html) = send(&pool, "user", "/d/c", None).await;
+    assert_eq!(status, 200, "{html}");
+    assert!(!html.contains("Only prod") && !html.contains("Short ranges"), "{html}");
+    assert!(
+        !html.contains("Secret") && html.contains("Shifted 1d earlier"),
+        "{html}"
+    );
+    let (_, _, html) = send(&pool, "user", "/d/c?var-env=prod&from=now-30m&to=now", None).await;
+    for shown in ["Only prod", "Short ranges", "Secret"] {
+        assert!(html.contains(shown), "{shown}: {html}");
+    }
+    // An editor still reaches what is hidden, and so does the panel's own address.
+    let (_, _, html) = send(&pool, "superadmin", "/d/c", None).await;
+    assert!(
+        html.contains("Hidden by their rules:") && html.contains("/d/c/panel/1"),
+        "{html}"
+    );
+    let (_, _, html) = send(&pool, "user", "/d/c?viewPanel=1", None).await;
+    assert!(html.contains("Only prod"), "{html}");
+
+    // The editor writes the same shape, and reads it back.
+    let form = "version=1&title=Later&type=text&width=12&action=save&time_from=2h&time_shift=&visibility=hide\
+                &condition=or&rule_variable=env&rule_operator=matches&rule_value=%5Ep&rule_range=&rule_data=no";
+    assert_eq!(send(&pool, "superadmin", "/d/c/panel/3", Some(form)).await.0, 303);
+    let saved = stored(&pool, "c").await;
+    let panel = saved["panels"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["id"] == 3)
+        .unwrap();
+    assert_eq!(panel["timeFrom"], "2h");
+    assert!(panel.get("timeShift").is_none(), "{panel}");
+    assert_eq!(
+        panel["conditionalRendering"]["spec"]["items"][1]["spec"]["value"],
+        false
+    );
+    let (_, _, html) = send(&pool, "superadmin", "/d/c/panel/3", None).await;
+    assert!(html.contains("value=\"^p\"") && html.contains("value=\"2h\""), "{html}");
+
+    // A data rule waits for the queries: test data always answers, so "only when empty" hides.
+    source(&pool).await;
+    let graph = |id: u64, title: &str, wanted: bool| {
+        json!({ "id": id, "type": "timeseries", "title": title, "gridPos": { "x": 0, "y": id * 8, "w": 12, "h": 8 }, "targets": [{}],
+                "conditionalRendering": rule("show", "ConditionalRenderingData", json!({ "value": wanted })) })
+    };
+    let panels = [graph(1, "When empty", false), graph(2, "When full", true)];
+    save(&pool, json!({ "uid": "data", "title": "Data", "panels": panels })).await;
+    let (_, _, html) = send(&pool, "user", "/d/data", None).await;
+    assert!(!html.contains("When empty") && html.contains("When full"), "{html}");
+    // It floats into the place of the hidden one.
+    assert!(html.contains("/grid.css?p=0.0.12.8\""), "{html}");
+}
+
+#[sqlx::test]
 async fn another_org_cannot_see_or_edit_a_dashboard(pool: PgPool) {
     save(&pool, json!({ "uid": "mine", "title": "Mine" })).await;
     let (_, org) = call(&pool, "POST", "/api/orgs", ADMIN, Some(json!({ "name": "Other" }))).await;
