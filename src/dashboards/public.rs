@@ -15,7 +15,7 @@ use sqlx::PgPool;
 use super::{bad, not_found, permissions};
 use crate::{
     AppState, access,
-    data::query::{Range, instant, run_queries},
+    data::query::{Range, finish_panel, instant, run_queries},
     error::Error,
     session::Session,
 };
@@ -319,15 +319,13 @@ async fn query_panel(
 
     // Anyone with the link gets what a Viewer may query.
     access::require_sources(&pool, org_id, 0, "Viewer", &queries).await?;
-    let outcomes = run_queries(&pool, org_id, queries, Range { from, to })
+    let mut outcomes = run_queries(&pool, org_id, queries, Range { from, to })
         .await
         .map_err(|_| bad("This panel cannot be queried"))?;
+    finish_panel(&mut outcomes, &hidden, panel).map_err(|_| bad("This panel cannot be transformed"))?;
     let mut status = StatusCode::OK;
     let mut results = serde_json::Map::new();
     for (ref_id, outcome) in outcomes {
-        if hidden.contains(&ref_id) {
-            continue;
-        }
         let result = match outcome {
             Ok(frames) => {
                 let frames: Vec<Value> = frames.iter().map(|frame| frame.to_json(&ref_id)).collect();

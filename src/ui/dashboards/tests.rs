@@ -661,3 +661,36 @@ async fn table_cells_follow_mappings_and_thresholds(pool: PgPool) {
         "{html}"
     );
 }
+
+#[sqlx::test]
+async fn transformations_are_edited_and_applied(pool: PgPool) {
+    source(&pool).await;
+    save(
+        &pool,
+        json!({ "uid": "t", "title": "Shaped", "panels": [panel(1, "table", "Rows", "11,22,33")] }),
+    )
+    .await;
+    let (_, _, before) = send(&pool, "editor", "/d/t", None).await;
+    assert!(before.contains(">33<"), "{before}");
+
+    let base = "version=1&title=Rows&type=table&width=12&transform0=limit";
+    // Options that are not an object are refused and kept in the box.
+    let bad = format!("{base}&action=save&transform_options0=oops");
+    let (status, _, html) = send(&pool, "editor", "/d/t/panel/1", Some(&bad)).await;
+    assert_eq!(status, 400, "{html}");
+    assert!(
+        html.contains("must be a JSON object") && html.contains(">oops</textarea>"),
+        "{html}"
+    );
+
+    let good = format!("{base}&action=save&transform_options0=%7B%22limitField%22%3A2%7D");
+    let (status, _, html) = send(&pool, "editor", "/d/t/panel/1", Some(&good)).await;
+    assert_eq!(status, 303, "{html}");
+    let (_, _, after) = send(&pool, "editor", "/d/t", None).await;
+    assert!(after.contains(">22<") && !after.contains(">33<"), "{after}");
+    let (_, _, form) = send(&pool, "editor", "/d/t/panel/1", None).await;
+    assert!(
+        form.contains("limitField") && form.contains("Another transformation"),
+        "{form}"
+    );
+}
