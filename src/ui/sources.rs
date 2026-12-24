@@ -17,7 +17,7 @@ use sqlx::PgPool;
 
 use super::{Base, Shell, open, page, problem};
 use crate::{
-    AppState,
+    AppState, access,
     data::{self, Key, correlations},
     error::Error,
     session::Session,
@@ -147,6 +147,13 @@ pub fn router() -> Router<AppState> {
         .route("/sources/edit/{uid}", get(edit_form).post(edit))
         .route("/sources/correlations", get(links).post(change_links))
         .layer(Extension(Key::from_env()))
+}
+
+/// Whether the permissions of the source let this account change it.
+async fn may_change(pool: &PgPool, me: &Session, uid: &str) -> Result<bool, Error> {
+    Ok(access::source_level(pool, me, uid)
+        .await?
+        .is_some_and(|level| level >= 2))
 }
 
 fn text(value: &Value) -> String {
@@ -519,7 +526,11 @@ async fn edit_form(
         Ok(source) => source,
         Err(error) => return problem(base, error.status()),
     };
-    let mut shown = form_of(&base, shell, &source, me.require_editor().is_ok());
+    let can_edit = match may_change(&pool, &me, &uid).await {
+        Ok(can_edit) => can_edit,
+        Err(error) => return problem(base, error.status()),
+    };
+    let mut shown = form_of(&base, shell, &source, can_edit);
     shown.saved = params.contains_key("saved");
     if params.contains_key("test") {
         shown.tested = match data::check_health(&pool, &key, &me, &uid).await {
@@ -543,13 +554,15 @@ async fn edit(
         Ok(opened) => opened,
         Err(status) => return problem(base, status),
     };
-    if me.require_editor().is_err() {
-        return problem(base, StatusCode::FORBIDDEN);
-    }
     let source = match one(&me, &pool, &key, uid.clone()).await {
         Ok(source) => source,
         Err(error) => return problem(base, error.status()),
     };
+    match may_change(&pool, &me, &uid).await {
+        Ok(true) => {}
+        Ok(false) => return problem(base, StatusCode::FORBIDDEN),
+        Err(error) => return problem(base, error.status()),
+    }
     let body = settings(&source, &form);
     let refused = if form.get("action").is_some_and(|a| a == "delete") {
         if !form.contains_key("confirm") {
