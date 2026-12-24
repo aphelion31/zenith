@@ -18,7 +18,10 @@ const KIND: Error = Error::new(
 /// `(uid, name)` of the sources with rules of their own that the caller may query.
 pub async fn sources(pool: &PgPool, me: &Session) -> Result<Vec<(String, String)>, Error> {
     let found: Vec<(String, String)> = sqlx::query_as(
-        "SELECT uid, name FROM data_source WHERE org_id = $1 AND kind IN ('prometheus', 'loki') ORDER BY name",
+        "SELECT uid, name FROM data_source WHERE org_id = $1 AND kind IN ('prometheus', 'loki')
+             AND COALESCE(json_data ->> 'manageAlerts', (SELECT value FROM server_setting
+                 WHERE key = 'datasources.default_manage_alerts_ui_toggle'), 'true') <> 'false'
+         ORDER BY name",
     )
     .bind(me.org_id)
     .fetch_all(pool)

@@ -17,6 +17,10 @@
     <label for="name">Name</label>
     <input class="input" id="name" name="name" value="{{ name }}" maxlength="190" required>
     <label class="check"><input type="checkbox" name="default"{% if default %} checked{% endif %}> Use for new panels</label>
+    {% for (key, label, on) in toggles %}
+    <input type="hidden" name="has_{{ key }}" value="1">
+    <label class="check"><input type="checkbox" name="{{ key }}"{% if *on %} checked{% endif %}> {{ label }}</label>
+    {% endfor %}
     {% if http %}
     <label for="url">Address, such as http://prometheus:9090</label>
     <input class="input" id="url" name="url" type="url" value="{{ url }}" required>

@@ -10,7 +10,7 @@ use lettre::{
     message::{Attachment, Mailbox, MultiPart, SinglePart, header::ContentType},
     transport::smtp::{
         authentication::Credentials,
-        client::{Tls, TlsParameters},
+        client::{Identity, Tls, TlsParameters},
         extension::ClientId,
     },
 };
@@ -1016,6 +1016,30 @@ fn element<'a>(xml: &'a str, name: &str) -> Option<&'a str> {
 
 /// The HTML form of an alert mail.
 fn page(m: &Message) -> String {
+    let pattern = std::env::var("ZENITH_EMAILS_TEMPLATES_PATTERN").unwrap_or_default();
+    own_page(m, &pattern).unwrap_or_else(|| built_page(m))
+}
+
+/// The page from `ng_alert_notification.html` in the folder of `emails.templates_pattern`, with
+/// `.Title`, `.Message`, `.AlertPageUrl` and `.ImageSrc`. Nothing when there is no usable file.
+fn own_page(m: &Message, pattern: &str) -> Option<String> {
+    let folder = std::path::Path::new(pattern)
+        .parent()
+        .filter(|folder| !folder.as_os_str().is_empty())?;
+    let text = std::fs::read_to_string(folder.join("ng_alert_notification.html")).ok()?;
+    let image = m
+        .note
+        .image
+        .as_ref()
+        .map(|image| image.url.as_deref().unwrap_or("cid:alert"));
+    let data = json!({ "Title": markup(&m.title), "Message": markup(&m.text),
+        "AlertPageUrl": markup(&m.note.url), "ImageSrc": markup(image.unwrap_or_default()) });
+    super::templates::render(&text, &data)
+        .inspect_err(|_| tracing::warn!("the mail template could not be filled, the built-in page is sent"))
+        .ok()
+}
+
+fn built_page(m: &Message) -> String {
     let mut page = format!("<h2>{}</h2><p>{}</p>", markup(&m.title), markup(&m.text));
     if let Some(image) = &m.note.image {
         let source = image.url.as_deref().unwrap_or("cid:alert");
@@ -1293,6 +1317,9 @@ pub struct Smtp {
     pub skip_verify: bool,
     /// The name given in EHLO, the machine's own when empty.
     pub ehlo_identity: String,
+    /// PEM files of a certificate to show the server, both empty for none.
+    pub cert_file: String,
+    pub key_file: String,
 }
 
 impl Smtp {
@@ -1315,6 +1342,8 @@ impl Smtp {
             starttls: var("STARTTLS_POLICY"),
             skip_verify: var("SKIP_VERIFY") == "true",
             ehlo_identity: var("EHLO_IDENTITY"),
+            cert_file: var("CERT_FILE"),
+            key_file: var("KEY_FILE"),
         })
     }
 }
@@ -1354,11 +1383,19 @@ fn content(mail: &Mail) -> Result<MultiPart, String> {
 
 pub async fn send_mail(smtp: &Smtp, mut mail: Mail) -> Result<(), String> {
     limit(&mut mail, std::env::var("ZENITH_EMAILS_CONTENT_TYPES").ok().as_deref());
+    let identity = match (smtp.cert_file.as_str(), smtp.key_file.as_str()) {
+        ("", "") => None,
+        (cert, key) => {
+            let read = |path: &str| std::fs::read(path).map_err(|error| format!("The mail certificate: {error}"));
+            Some(Identity::from_pem(&read(cert)?, &read(key)?).map_err(|error| error.to_string())?)
+        }
+    };
     let parameters = || {
-        TlsParameters::builder(smtp.host.clone())
-            .dangerous_accept_invalid_certs(smtp.skip_verify)
-            .build()
-            .map_err(|error| error.to_string())
+        let mut builder = TlsParameters::builder(smtp.host.clone()).dangerous_accept_invalid_certs(smtp.skip_verify);
+        if let Some(identity) = identity.clone() {
+            builder = builder.identify_with(identity);
+        }
+        builder.build().map_err(|error| error.to_string())
     };
     let tls = match smtp.starttls.to_ascii_lowercase().as_str() {
         "none" | "nostarttls" => Tls::None,

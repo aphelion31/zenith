@@ -799,8 +799,8 @@ config	dataproxy.tls_handshake_timeout_seconds	n/a	Covered by dataproxy.dialTime
 config	dataproxy.user_agent	done
 config	datasources.concurrent_query_count	done
 config	datasources.datasource_limit	done
-config	datasources.default_allow_recording_rules_target_alerts_ui_toggle	todo
-config	datasources.default_manage_alerts_ui_toggle	todo
+config	datasources.default_allow_recording_rules_target_alerts_ui_toggle	done	Default of the source switch for recording targets
+config	datasources.default_manage_alerts_ui_toggle	done	Default of the source switch that lists its rules under Alerting
 config	date_formats.default_timezone	done
 config	date_formats.full_date	done	Times and chart axes in the browser follow it
 config	date_formats.interval_day	done	Times and chart axes in the browser follow it
@@ -811,7 +811,7 @@ config	date_formats.interval_second	done	Times and chart axes in the browser fol
 config	date_formats.interval_year	done	Times and chart axes in the browser follow it
 config	date_formats.use_browser_locale	done	Times and chart axes in the browser follow it
 config	emails.content_types	done
-config	emails.templates_pattern	todo
+config	emails.templates_pattern	done	ng_alert_notification.html in that folder is the page of alert mails
 config	emails.welcome_email_on_sign_up	n/a	Orbit is the only sign-in, Zenith has no sign-up
 config	enterprise.license_path	n/a	Zenith has no paid licence or marketplace
 config	environment.local_file_system_available	todo
@@ -1110,7 +1110,7 @@ config	secure_socks_datasource_proxy.enabled	done	PostgreSQL and MySQL refuse ve
 config	secure_socks_datasource_proxy.proxy_address	done
 config	secure_socks_datasource_proxy.root_ca_cert	done
 config	secure_socks_datasource_proxy.server_name	done
-config	secure_socks_datasource_proxy.show_ui	todo
+config	secure_socks_datasource_proxy.show_ui	done	Hides the proxy switch of the source form
 config	security.actions_allow_post_url	todo
 config	security.admin_email	n/a	No built-in admin account: the superadmin comes from the Orbit ticket
 config	security.admin_password	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
@@ -1159,7 +1159,7 @@ config	server.http_addr	done
 config	server.http_port	done
 config	server.min_tls_version	n/a	TLS ends at Orbit: Zenith serves plain HTTP on the private network
 config	server.protocol	n/a	TLS ends at Orbit: Zenith serves plain HTTP on the private network
-config	server.read_timeout	todo
+config	server.read_timeout	done	Limits how long a request body may take
 config	server.root_url	n/a	Orbit strips the /tools/zenith/ prefix and owns the public host name
 config	server.router_logging	done
 config	server.serve_from_sub_path	n/a	Orbit strips the /tools/zenith/ prefix and owns the public host name
@@ -1170,14 +1170,14 @@ config	server.socket_mode	n/a	Zenith listens on TCP only, set with ZENITH_BIND
 config	server.static_root_path	n/a	The assets are part of the program, there is no directory to point at
 config	service_accounts.token_expiration_day_limit	done
 config	short_links.expire_time	done
-config	smtp.cert_file	todo
+config	smtp.cert_file	done	Shown to the mail server as the client certificate
 config	smtp.ehlo_identity	done
 config	smtp.enable_tracing	done
 config	smtp.enabled	done	Mail is on unless ZENITH_SMTP_ENABLED is false
 config	smtp.from_address	done
 config	smtp.from_name	done
 config	smtp.host	done
-config	smtp.key_file	todo
+config	smtp.key_file	done	The key of smtp.cert_file
 config	smtp.password	done
 config	smtp.skip_verify	done
 config	smtp.startTLS_policy	done
@@ -1187,7 +1187,7 @@ config	snapshots.external_enabled	n/a	External snapshots would send dashboard da
 config	snapshots.external_snapshot_name	n/a	External snapshots would send dashboard data to a third-party service
 config	snapshots.external_snapshot_token	n/a	External snapshots would send dashboard data to a third-party service
 config	snapshots.external_snapshot_url	n/a	External snapshots would send dashboard data to a third-party service
-config	snapshots.public_mode	todo
+config	snapshots.public_mode	done	Snapshots are created and deleted by delete key without signing in
 config	sql_datasources.max_conn_lifetime_default	n/a	Each request and query opens its own connection, there is no pool to size
 config	sql_datasources.max_idle_conns_default	n/a	Each request and query opens its own connection, there is no pool to size
 config	sql_datasources.max_open_conns_default	n/a	Each request and query opens its own connection, there is no pool to size
