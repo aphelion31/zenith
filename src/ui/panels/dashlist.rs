@@ -71,7 +71,7 @@ async fn hits(l: &Listing<'_>, mut params: Vec<(String, String)>) -> Result<(Vec
 
 /// The dashboards this person opened last. The search drops what they may no longer see.
 async fn recent(l: &Listing<'_>) -> Result<(Vec<Hit>, bool), Error> {
-    let uids = search::viewed(l.pool, l.me, l.count("maxItems", 10, MAX_HITS) as i64).await?;
+    let uids = search::viewed(l.pool, &l.me, l.count("maxItems", 10, MAX_HITS) as i64).await?;
     if uids.is_empty() {
         return Ok((Vec::new(), false));
     }
