@@ -336,7 +336,7 @@ app	preferences	done
 app	provisioning	todo	Git sync reads archives, GitHub repositories and server folders, writes back, opens pull requests and takes webhooks. Missing: the plain git protocol, saved connections and a list of jobs
 app	quotas	done
 app	scope	done	/scopes and /api/scopes: label filters, dashboards, links, a heading and a default
-app	secret	todo
+app	secret	todo	Secure values are built. Missing: external keepers
 app	shorturl	done
 app	userstorage	done	/api/user/storage/{service}
 cli	admin	done
@@ -1461,7 +1461,7 @@ resource	Role	done
 resource	RoleBinding	done
 resource	RowsLayout	done
 resource	RowsLayoutRow	done
-resource	SecureValue	todo	No external secret stores (app row secret)
+resource	SecureValue	done
 resource	ServiceAccount	done
 resource	ShortURL	done
 resource	Snapshot	done

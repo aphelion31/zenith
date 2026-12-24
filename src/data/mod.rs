@@ -360,7 +360,11 @@ impl DataSource {
     /// The API shape. Secret values never leave, only the names of the ones that are set.
     fn view(&self, key: &Key) -> Result<Value, Error> {
         let secrets = key.open(&self.owner(), &self.secrets)?;
-        let set: BTreeMap<&String, bool> = secrets.keys().map(|name| (name, true)).collect();
+        let set: BTreeMap<&String, bool> = secrets
+            .keys()
+            .filter(|name| !name.ends_with(crate::secure::MARK))
+            .map(|name| (name, true))
+            .collect();
         Ok(json!({
             "id": self.id,
             "uid": self.uid,
@@ -572,6 +576,7 @@ pub(crate) async fn create(
         return Err(bad("Data source uid must be 1 to 40 letters, digits, - or _"));
     }
     new.secure_json_data.retain(|_, value| !value.is_empty());
+    crate::secure::refer(&pool, &me, &Secrets::new(), &mut new.secure_json_data).await?;
     let secrets = key.seal(&format!("{}:{}", me.org_id, new.uid), &new.secure_json_data)?;
     let mut tx = pool.begin().await?;
     // datasources.datasource_limit, per org.
@@ -641,11 +646,20 @@ pub(crate) async fn update(
     // A type that keeps another address in `jsonData` must compare it here too.
     let moved = new.url != old.url || new.kind != old.kind;
     let mut secrets = key.open(&old.owner(), &old.secrets)?;
-    if moved && secrets.keys().any(|name| !new.secure_json_data.contains_key(name)) {
+    let own = |name: &&String| !name.ends_with(crate::secure::MARK);
+    if moved
+        && secrets
+            .keys()
+            .filter(own)
+            .any(|name| !new.secure_json_data.contains_key(name))
+    {
         return Err(bad("Enter the credentials again when the address changes"));
     }
+    let stored = secrets.clone();
+    new.secure_json_data.retain(|name, _| own(&name));
     secrets.append(&mut new.secure_json_data);
     secrets.retain(|_, value| !value.is_empty());
+    crate::secure::refer(&pool, &me, &stored, &mut secrets).await?;
     let secrets = key.seal(&old.owner(), &secrets)?;
     let mut tx = pool.begin().await?;
     if new.is_default {
@@ -778,8 +792,9 @@ pub async fn rotate_key(pool: &PgPool, current: &str, next: &str) -> anyhow::Res
             .execute(&mut *tx)
             .await?;
     }
+    let values = crate::secure::rotate(&mut tx, &current, &next).await?;
     tx.commit().await?;
-    Ok(rows.len() + points.len())
+    Ok(rows.len() + points.len() + values)
 }
 
 /// GET below a data source's URL, for variable options. The caller has checked the org.
