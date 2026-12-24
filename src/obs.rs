@@ -1,6 +1,7 @@
 //! Watching the server: Prometheus metrics, one log line per request and optional OTLP traces.
 
 use std::{
+    cell::RefCell,
     collections::BTreeMap,
     fmt::Write as _,
     path::PathBuf,
@@ -126,13 +127,18 @@ impl Config {
     }
 
     /// Queues the span of one piece of work, when it is one that is traced.
-    fn trace(&self, name: (&str, &str), status: u16, start: SystemTime, took: Duration, headers: &HeaderMap) {
-        let Some(spans) = self.spans.as_ref() else {
-            return;
-        };
+    fn trace(
+        &self,
+        name: (&str, &str),
+        status: u16,
+        start: SystemTime,
+        took: Duration,
+        headers: &HeaderMap,
+    ) -> Option<(Value, Value)> {
+        let spans = self.spans.as_ref()?;
         let operational = matches!(name.1, "/health" | "/api/health" | "/metrics");
         if (self.filter_operational && operational) || !self.sampler.sample() {
-            return;
+            return None;
         }
         let parent = parent(headers).or_else(|| self.jaeger.then(|| jaeger_parent(headers)).flatten());
         let mut span = span(name.0, name.1, status, start, took, parent);
@@ -141,8 +147,20 @@ impl Config {
                 list.push(json!({ "key": key, "value": { "stringValue": value } }));
             }
         }
+        let ids = (span["traceId"].clone(), span["spanId"].clone());
         // A full queue drops the span rather than slow the work.
         let _ = spans.try_send(span);
+        Some(ids)
+    }
+
+    /// The statements of one request, as children of its span.
+    fn trace_statements(&self, parent: (Value, Value), statements: Vec<Statement>) {
+        let Some(spans) = self.spans.as_ref() else {
+            return;
+        };
+        for statement in statements {
+            let _ = spans.try_send(statement.span(&parent));
+        }
     }
 }
 
@@ -401,6 +419,35 @@ fn render(pool: &PgPool) -> impl IntoResponse + use<> {
 /// How many statements ran and how long they took, in microseconds.
 static QUERIES: (AtomicU64, AtomicU64) = (AtomicU64::new(0), AtomicU64::new(0));
 
+/// Spans of one request beyond this say nothing more.
+const MAX_STATEMENTS: usize = 200;
+
+/// A statement one request ran. The text carries placeholders, never values.
+struct Statement {
+    summary: String,
+    end: SystemTime,
+    took: Duration,
+}
+
+impl Statement {
+    fn span(&self, (trace, parent): &(Value, Value)) -> Value {
+        json!({
+            "traceId": trace,
+            "spanId": random_hex::<8>(),
+            "parentSpanId": parent,
+            "name": self.summary,
+            "kind": 3,
+            "startTimeUnixNano": nanos(self.end - self.took),
+            "endTimeUnixNano": nanos(self.end),
+            "attributes": [{ "key": "db.system", "value": { "stringValue": "postgresql" } }],
+        })
+    }
+}
+
+tokio::task_local! {
+    static STATEMENTS: RefCell<Vec<Statement>>;
+}
+
 /// Counts the statements sqlx reports, for `database.instrument_queries`.
 pub struct Queries;
 
@@ -411,11 +458,16 @@ pub fn statements() -> Targets {
 
 impl<S: tracing::Subscriber> Layer<S> for Queries {
     fn on_event(&self, event: &tracing::Event<'_>, _: Context<'_, S>) {
-        struct Elapsed(f64);
+        struct Elapsed(f64, String);
         impl Visit for Elapsed {
             fn record_f64(&mut self, field: &Field, value: f64) {
                 if field.name() == "elapsed_secs" {
                     self.0 = value;
+                }
+            }
+            fn record_str(&mut self, field: &Field, value: &str) {
+                if field.name() == "summary" {
+                    self.1 = value.to_owned();
                 }
             }
             fn record_debug(&mut self, _: &Field, _: &dyn std::fmt::Debug) {}
@@ -423,10 +475,21 @@ impl<S: tracing::Subscriber> Layer<S> for Queries {
         if event.metadata().target() != "sqlx::query" {
             return;
         }
-        let mut elapsed = Elapsed(0.0);
+        let mut elapsed = Elapsed(0.0, String::new());
         event.record(&mut elapsed);
         QUERIES.0.fetch_add(1, Ordering::Relaxed);
         QUERIES.1.fetch_add((elapsed.0 * 1e6) as u64, Ordering::Relaxed);
+        // Outside a request there is no span to hang it on.
+        let _ = STATEMENTS.try_with(|statements| {
+            let mut statements = statements.borrow_mut();
+            if statements.len() < MAX_STATEMENTS {
+                statements.push(Statement {
+                    summary: elapsed.1,
+                    end: SystemTime::now(),
+                    took: Duration::from_secs_f64(elapsed.0.max(0.0)),
+                });
+            }
+        });
     }
 }
 
@@ -495,7 +558,12 @@ pub async fn observe(request: Request, next: Next) -> Response {
         .map_or("unmatched", MatchedPath::as_str)
         .to_owned();
     let headers = request.headers().clone();
-    let response = next.run(request).await;
+    let (response, statements) = STATEMENTS
+        .scope(RefCell::default(), async {
+            let response = next.run(request).await;
+            (response, STATEMENTS.with(RefCell::take))
+        })
+        .await;
     let status = response.status().as_u16();
     let took = started.elapsed();
     record(&method, &route, status, took.as_secs_f64());
@@ -503,8 +571,10 @@ pub async fn observe(request: Request, next: Next) -> Response {
     if config.is_some_and(|config| config.log) && route != "/health" {
         tracing::info!(%method, %route, status, ms = took.as_millis() as u64, "request");
     }
-    if let Some(config) = config {
-        config.trace((method.as_str(), route.as_str()), status, start, took, &headers);
+    if let Some(config) = config
+        && let Some(ids) = config.trace((method.as_str(), route.as_str()), status, start, took, &headers)
+    {
+        config.trace_statements(ids, statements);
     }
     response
 }
@@ -900,7 +970,9 @@ mod tests {
 mod query_tests {
     use tracing_subscriber::layer::{Layer as _, SubscriberExt as _};
 
-    use super::{Ordering, QUERIES, Queries, statements};
+    use std::cell::RefCell;
+
+    use super::{Ordering, QUERIES, Queries, STATEMENTS, statements};
 
     #[test]
     fn statements_are_counted_with_their_time() {
@@ -912,5 +984,21 @@ mod query_tests {
         });
         assert_eq!(QUERIES.0.load(Ordering::Relaxed) - before, 1);
         assert!(QUERIES.1.load(Ordering::Relaxed) >= 500_000);
+    }
+
+    #[test]
+    fn a_statement_of_a_request_becomes_a_child_span() {
+        let subscriber = tracing_subscriber::registry().with(Queries.with_filter(statements()));
+        let run = STATEMENTS.sync_scope(RefCell::default(), || {
+            tracing::subscriber::with_default(subscriber, || {
+                tracing::debug!(target: "sqlx::query", summary = "SELECT 1", elapsed_secs = 0.5);
+            });
+            STATEMENTS.with(RefCell::take)
+        });
+        let span = run[0].span(&("t".into(), "p".into()));
+        assert_eq!(
+            (&span["name"], &span["parentSpanId"]),
+            (&"SELECT 1".into(), &"p".into())
+        );
     }
 }
