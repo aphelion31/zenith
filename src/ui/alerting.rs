@@ -4,6 +4,7 @@
 
 mod contacts;
 mod external;
+mod external_config;
 pub(super) mod firing;
 mod groups;
 mod history;
@@ -46,6 +47,10 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/alerting", get(list))
         .route("/alerting/admin", get(external::page_of).post(external::choose))
+        .route(
+            "/alerting/admin/config/{uid}",
+            get(external_config::page_of).post(external_config::save),
+        )
         .route(
             "/alerting/admin/alertmanager",
             get(external::page_of).post(external::switch),

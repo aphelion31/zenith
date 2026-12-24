@@ -947,3 +947,44 @@ async fn a_rule_is_tested_on_past_data_started_from_a_panel_and_filtered(pool: P
     let (_, _, html) = send(&pool, "superadmin", "/alerting?kind=recording", None).await;
     assert!(!html.contains("Night / disk"), "{html}");
 }
+
+#[sqlx::test]
+async fn the_configuration_of_a_mimir_alertmanager_is_edited_without_showing_secrets(pool: PgPool) {
+    let stored = std::sync::Arc::new(std::sync::Mutex::new(String::from(
+        "alertmanager_config: |\n  global: { smtp_auth_password: hunter2 }\n  route: { receiver: a }\n  receivers: [{ name: a }]\n",
+    )));
+    let kept = stored.clone();
+    let app = axum::Router::new().fallback(move |method: axum::http::Method, body: String| {
+        let mut stored = kept.lock().unwrap();
+        if method == axum::http::Method::POST {
+            *stored = body;
+        }
+        let answer = stored.clone();
+        async move { answer }
+    });
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let am = json!({ "name": "AM", "uid": "am", "type": "alertmanager", "access": "proxy", "url": url,
+        "jsonData": { "implementation": "mimir" } });
+    api(&pool, "POST", "/api/datasources", am).await;
+
+    let path = "/alerting/admin/config/am";
+    let (status, _, html) = send(&pool, "superadmin", path, None).await;
+    assert!(
+        status == 200 && html.contains("leave empty to keep") && !html.contains("hunter2"),
+        "{html}"
+    );
+    let global = "part=global&smtp_from=a%40b.test&smtp_auth_password=";
+    assert_eq!(send(&pool, "superadmin", path, Some(global)).await.0, 303);
+    let jira = "part=jira&name=a&api_url=https%3A%2F%2Fj.test&project=OPS&issue_type=Bug&user=u&token=t0k";
+    assert_eq!(send(&pool, "superadmin", path, Some(jira)).await.0, 303);
+    let now = stored.lock().unwrap().clone();
+    for part in ["hunter2", "a@b.test", "jira_configs", "t0k"] {
+        assert!(now.contains(part), "{part}: {now}");
+    }
+    // The stored token is not sent to another address.
+    let moved = "part=jira&name=a&api_url=https%3A%2F%2Fother.test&project=OPS&issue_type=Bug&token=";
+    assert_eq!(send(&pool, "superadmin", path, Some(moved)).await.0, 400);
+    assert_eq!(send(&pool, "user", path, None).await.0, 403);
+}
