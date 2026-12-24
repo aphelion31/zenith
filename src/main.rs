@@ -123,7 +123,7 @@ async fn main() -> anyhow::Result<()> {
     data::configure(&settings);
     match args.as_slice() {
         [] | ["serve"] => {}
-        ["migrate"] => return migrate(&connect(&settings).await?).await,
+        ["migrate"] => return migrate(&connect(&settings).await?, &settings).await,
         ["create-org", _] | ["set-role", _, _] | ["set-role", _, _, _] => {
             println!("{}", platform::command(&connect(&settings).await?, &args).await?);
             return Ok(());
@@ -142,7 +142,7 @@ async fn main() -> anyhow::Result<()> {
     let pool = connect(&settings).await?;
     // `zenith migrate` still applies them when the server is told not to.
     if platform::value(&settings, "database.skip_migrations") != Some("true") {
-        migrate(&pool).await?;
+        migrate(&pool, &settings).await?;
     }
     platform::store(&pool, &settings).await.context("store the settings")?;
     let images = storage::Storage::read(env)?.map(std::sync::Arc::new);
@@ -153,6 +153,7 @@ async fn main() -> anyhow::Result<()> {
     let router = router.merge(storage::router(images.as_deref()));
     storage::sweep(images.clone());
     let router = platform::switches(router, &settings);
+    let router = platform::compress(router, &settings);
     let router = platform::secure(router, platform::security_headers(&settings));
     for kind in [
         provision::Kind::DataSources,
@@ -216,11 +217,21 @@ fn pool_options(settings: &platform::Settings) -> PgPoolOptions {
     }
 }
 
-async fn migrate(pool: &PgPool) -> anyhow::Result<()> {
+async fn migrate(pool: &PgPool, settings: &platform::Settings) -> anyhow::Result<()> {
     let mut migrator = sqlx::migrate!();
     // An older version has to start on the database a newer one left, or a rollback is impossible.
     migrator.set_ignore_missing(true);
-    migrator.run(pool).await.context("migrate the database")
+    // A connection of its own, so that the time limit does not stay with the pool.
+    let mut connection = pool.acquire().await.context("connect to PostgreSQL")?.detach();
+    let wait = platform::value(settings, "database.locking_attempt_timeout_sec").filter(|wait| *wait != "0");
+    if let Some(wait) = wait {
+        sqlx::query("SELECT set_config('lock_timeout', $1, false)")
+            .bind(format!("{wait}s"))
+            .execute(&mut connection)
+            .await
+            .context("limit the wait for the migration lock")?;
+    }
+    migrator.run(&mut connection).await.context("migrate the database")
 }
 
 #[cfg(test)]
@@ -304,7 +315,17 @@ mod tests {
 
     #[sqlx::test]
     async fn the_migrate_command_can_run_again_on_a_current_database(pool: PgPool) {
-        super::migrate(&pool).await.unwrap();
+        super::migrate(&pool, &Vec::new()).await.unwrap();
+    }
+
+    #[sqlx::test]
+    async fn the_wait_for_the_migration_lock_can_be_limited(pool: PgPool) {
+        use sqlx::migrate::Migrate as _;
+        let mut other = pool.acquire().await.unwrap();
+        other.lock().await.unwrap();
+        let settings = vec![("database.locking_attempt_timeout_sec", "1".to_owned())];
+        let waited = tokio::time::timeout(Duration::from_secs(10), super::migrate(&pool, &settings)).await;
+        assert!(waited.expect("gives up by itself").is_err());
     }
 
     #[sqlx::test]
@@ -316,7 +337,7 @@ mod tests {
         .execute(&pool)
         .await
         .unwrap();
-        super::migrate(&pool).await.unwrap();
+        super::migrate(&pool, &Vec::new()).await.unwrap();
     }
 
     #[sqlx::test]
