@@ -153,6 +153,7 @@ const SETTINGS: &[(&str, Check)] = &[
     ("dataproxy.user_agent", |v| v.bytes().all(|b| (32..127).contains(&b))),
     ("dataproxy.logging", flag),
     ("expressions.enabled", flag),
+    ("expressions.math_expression_memory_limit", |v| v.parse::<u64>().is_ok()),
     ("query.concurrent_query_limit", positive),
     ("dataproxy.series_limit", positive),
     ("dataproxy.send_user_header", flag),

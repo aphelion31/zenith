@@ -1304,6 +1304,30 @@ async fn azure_log_results_are_not_cut_off(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn math_between_queries_stays_within_its_memory_limit(pool: PgPool) {
+    let data = create(&pool, json!({ "name": "T", "type": "testdata" })).await;
+    let ask = || {
+        query(
+            &pool,
+            json!([
+                { "refId": "A", "datasource": { "uid": data }, "scenarioId": "csv_metric_values", "stringInput": "1,2,3" },
+                { "refId": "B", "datasource": { "uid": "__expr__" }, "type": "math", "expression": "$A + $A" },
+            ]),
+        )
+    };
+    let (status, out) = limited(|l| l.math_memory = 10, ask()).await;
+    assert_eq!(status, 400, "{out}");
+    assert!(
+        out["results"]["B"]["error"].as_str().unwrap().contains("labels match"),
+        "{out}"
+    );
+    assert_eq!(limited(|l| l.math_memory = 0, ask()).await.0, 200);
+    let set = |name: &str| (name == "ZENITH_EXPRESSIONS_MATH_EXPRESSION_MEMORY_LIMIT").then(|| "10".into());
+    let settings = crate::platform::read(set).unwrap();
+    assert_eq!(super::Limits::from(&settings).math_memory, 10);
+}
+
+#[sqlx::test]
 async fn cloudwatch_searches_anomalies_annotations_and_roles(pool: PgPool) {
     let (url, seen) = stub(json!({
         "AssumeRoleResponse": { "AssumeRoleResult": { "Credentials":
