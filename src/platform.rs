@@ -100,6 +100,10 @@ const SETTINGS: &[(&str, Check)] = &[
     ("dataproxy.user_agent", |v| v.bytes().all(|b| (32..127).contains(&b))),
     ("dataproxy.logging", flag),
     ("expressions.enabled", flag),
+    ("query.concurrent_query_limit", positive),
+    ("dataproxy.series_limit", positive),
+    ("dataproxy.send_user_header", flag),
+    ("dataproxy.forward_user_agent", flag),
     ("aws.allowed_auth_providers", |v| {
         v.split(',')
             .all(|p| matches!(p.trim(), "keys" | "default" | "credentials" | "ec2_iam_role"))

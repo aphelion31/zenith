@@ -784,7 +784,7 @@ config	database.user	n/a	PostgreSQL only, configured by one URL in ZENITH_DATABA
 config	database.wal	n/a	PostgreSQL only, configured by one URL in ZENITH_DATABASE_URL
 config	dataproxy.dialTimeout	done
 config	dataproxy.expect_continue_timeout_seconds	n/a	Requests never wait for 100 Continue
-config	dataproxy.forward_user_agent	todo
+config	dataproxy.forward_user_agent	done
 config	dataproxy.idle_conn_timeout_seconds	n/a	Each request and query opens its own connection, there is no pool to size
 config	dataproxy.keep_alive_seconds	done
 config	dataproxy.logging	done
@@ -792,8 +792,8 @@ config	dataproxy.max_conns_per_host	n/a	Each request and query opens its own con
 config	dataproxy.max_idle_connections	n/a	Each request and query opens its own connection, there is no pool to size
 config	dataproxy.response_limit	done
 config	dataproxy.row_limit	done
-config	dataproxy.send_user_header	todo
-config	dataproxy.series_limit	todo
+config	dataproxy.send_user_header	done
+config	dataproxy.series_limit	done
 config	dataproxy.timeout	done
 config	dataproxy.tls_handshake_timeout_seconds	n/a	Covered by dataproxy.dialTimeout, one limit for connecting including TLS
 config	dataproxy.user_agent	done
@@ -1032,7 +1032,7 @@ config	provisioning.sync_resource_timeout	todo
 config	provisioning.webhook_rate_limit_rps	todo
 config	provisioning.webhook_trusted_ip_header	todo
 config	public_dashboards.enabled	done
-config	query.concurrent_query_limit	todo
+config	query.concurrent_query_limit	done
 config	query_history.enabled	done
 config	quota.alerting_rule_evaluation_results	done
 config	quota.alerting_rule_group_rules	done
@@ -1795,25 +1795,25 @@ toggle	authz.useLegacyCheck	n/a	Upstream authorisation engine internals: Zenith 
 toggle	authz.useLegacyCheckShadow	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
 toggle	authz.userPermissions	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
 toggle	authzDelegationChecks	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
-toggle	awsAssumeRolePerDatasourceExternalId	todo
-toggle	awsAsyncQueryCaching	todo
+toggle	awsAssumeRolePerDatasourceExternalId	done
+toggle	awsAsyncQueryCaching	n/a	Caches queries of upstream plugins that Zenith does not have
 toggle	awsDatasourcesHttpProxy	todo
-toggle	awsDatasourcesTempCredentials	todo
-toggle	azureMonitorDisableLogLimit	todo
+toggle	awsDatasourcesTempCredentials	n/a	Signs in through the hosted upstream service, Zenith assumes roles directly
+toggle	azureMonitorDisableLogLimit	todo	Missing: a test with a large log result
 toggle	azureMonitorEnableUserAuth	n/a	People sign in through Orbit, which passes no Entra ID token on
 toggle	azureMonitorLogsBuilderEditor	todo
 toggle	azureMonitorPrometheusExemplars	todo
-toggle	azureResourcePickerUpdates	todo
+toggle	azureResourcePickerUpdates	n/a	Switches between upstream page designs, Zenith has its own interface
 toggle	cacheConfigUnifiedStorageMigration	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	canvasPanelNesting	todo
 toggle	canvasPanelPanZoom	todo
 toggle	cdnPluginsLoadFirst	n/a	No plugin runtime to switch
 toggle	clickHouseConfigValidation	todo
 toggle	cloudRBACRoles	n/a	Only meaningful in the hosted upstream cloud
-toggle	cloudWatchBatchQueries	todo
-toggle	cloudWatchCrossAccountQuerying	todo
-toggle	cloudWatchNewLabelParsing	todo
-toggle	cloudWatchRoundUpEndTime	todo
+toggle	cloudWatchBatchQueries	todo	Missing: several queries in one GetMetricData call
+toggle	cloudWatchCrossAccountQuerying	done
+toggle	cloudWatchNewLabelParsing	done
+toggle	cloudWatchRoundUpEndTime	done
 toggle	configurableSchedulerTick	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
 toggle	connectionsFilterSidebar	todo
 toggle	crashDetection	todo
@@ -1834,21 +1834,21 @@ toggle	dashboardValidatorApp	todo
 toggle	dashboards.disableLiveSaveNotices	todo
 toggle	dashboards.disablePublicDashboards	todo
 toggle	datasource.useNewCRUDAPIs	n/a	Switches which upstream API serves a request, Zenith has one API
-toggle	datasourceConnectionsTab	todo
+toggle	datasourceConnectionsTab	n/a	Switches between upstream page designs, Zenith has its own interface
 toggle	datasourceLegacyIdApi	todo
 toggle	datasources.apiServerConnectToHostedGrafanaDatabases	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	datasources.azureMonitorBatchAPI	todo
 toggle	datasources.chunkedQueries	todo
 toggle	datasources.chunkedQueryStreaming	todo
 toggle	datasources.config.ui.useNewDatasourceCRUDAPIs	n/a	Switches which upstream API serves a request, Zenith has one API
-toggle	datasources.gatewayAuditPolicy	todo
-toggle	datasources.gatewayGuardrails	todo
-toggle	datasources.gatewayQueryUsage	todo
-toggle	datasources.gatewayRateLimits	todo
-toggle	datasources.jsonQueryDataFormat	todo
+toggle	datasources.gatewayAuditPolicy	n/a	Depends on the hosted upstream query gateway
+toggle	datasources.gatewayGuardrails	n/a	Depends on the hosted upstream query gateway
+toggle	datasources.gatewayQueryUsage	n/a	Depends on the hosted upstream query gateway
+toggle	datasources.gatewayRateLimits	n/a	Depends on the hosted upstream query gateway
+toggle	datasources.jsonQueryDataFormat	done
 toggle	datasources.loadOpenAPI	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	datasources.querier.newName	n/a	Switches which upstream API serves a request, Zenith has one API
-toggle	datasources.queryGateway	todo
+toggle	datasources.queryGateway	n/a	Depends on the hosted upstream query gateway
 toggle	datasources.queryTypes	todo
 toggle	datasources.rejectProvisionedLBACRules	todo
 toggle	datasources.teamHttpHeadersFromAppPlatformMT	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
@@ -1978,7 +1978,7 @@ toggle	grafana.visualDesignRefresh	todo
 toggle	grafanaAPIServerWithExperimentalAPIs	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	grafanaAssistantInProfilesDrilldown	n/a	Depends on the hosted upstream assistant service
 toggle	grafanaManagedRecordingRules	todo
-toggle	graphiteBackendMode	todo
+toggle	graphiteBackendMode	done
 toggle	groupAttributeSync	n/a	Identity provider sync: Orbit is the only identity source
 toggle	heatmapNegativeLogBuckets	todo
 toggle	iam.onlyStoreDatasourceActionSets	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
@@ -2043,7 +2043,7 @@ toggle	mlExpressions	todo
 toggle	multiTenantTempCredentials	todo
 toggle	newClickhouseConfigPageDesign	todo
 toggle	newDashboardWithFiltersAndGroupBy	todo
-toggle	newInfluxDSConfigPageDesign	todo
+toggle	newInfluxDSConfigPageDesign	n/a	Switches between upstream page designs, Zenith has its own interface
 toggle	newShareReportDrawer	n/a	Scheduled reports are a paid upstream feature
 toggle	oauthRequireSubClaim	n/a	Upstream sign-in internals: Orbit signs people in
 toggle	onlyStoreActionSets	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
@@ -2077,7 +2077,7 @@ toggle	provisioning.performance	todo
 toggle	provisioningExport	todo
 toggle	publicDashboardsEmailSharing	todo
 toggle	pyroscopeUTF8LabelNames	todo
-toggle	queryEditorNext	todo
+toggle	queryEditorNext	n/a	Switches between upstream page designs, Zenith has its own interface
 toggle	queryHistory.localOnly	todo
 toggle	queryHistory.recentQueriesUI	todo
 toggle	queryService	n/a	Switches which upstream API serves a request, Zenith has one API
@@ -2122,11 +2122,11 @@ toggle	smoothingTransformation	todo
 toggle	snapshots.kubernetesSnapshots	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	splashScreen	todo
 toggle	splunk.useLegacyResultsApi	todo
-toggle	sqlExpressions	todo
-toggle	sqlExpressionsCodeMirror	todo
-toggle	sqlExpressionsColumnAutoComplete	todo
-toggle	sseExpressionErrorIsolation	todo
-toggle	sseGroupByDatasource	todo
+toggle	sqlExpressions	done
+toggle	sqlExpressionsCodeMirror	todo	Missing: a code editor for SQL expressions
+toggle	sqlExpressionsColumnAutoComplete	todo	Missing: column completion for SQL expressions
+toggle	sseExpressionErrorIsolation	done
+toggle	sseGroupByDatasource	n/a	Queries of one request already run side by side
 toggle	stateTimeline.nameAboveBars	todo
 toggle	streamingForwardTeamHeadersTempo	todo
 toggle	suggestedDashboards	todo

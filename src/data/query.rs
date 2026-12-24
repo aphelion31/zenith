@@ -7,15 +7,19 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use axum::{Json, extract::State, http::StatusCode};
+use axum::{
+    Json,
+    extract::State,
+    http::{HeaderMap, StatusCode, header::USER_AGENT},
+};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use tokio::sync::Semaphore;
 
 use super::{
-    DataSource, Key, Secrets, bad, cloud, elastic, expr, find_uid, http, influx, inherit, limits, pyroscope, sql,
-    traces, transform, tsdb,
+    CALLER, Caller, DataSource, Key, Secrets, bad, cloud, elastic, expr, find_uid, http, influx, inherit, limits,
+    pyroscope, sql, traces, transform, tsdb,
 };
 use crate::{
     access,
@@ -120,6 +124,7 @@ fn is_expression(query: &Value) -> bool {
 pub async fn handle(
     me: Session,
     State(pool): State<PgPool>,
+    headers: HeaderMap,
     Json(request): Json<Request>,
 ) -> Result<(StatusCode, Json<Value>), Error> {
     let now = now_ms();
@@ -128,7 +133,13 @@ pub async fn handle(
         .map(|(from, to)| Range { from, to })
         .ok_or(bad("Time range is not valid"))?;
     access::require_sources(&pool, me.org_id, me.account_id, &me.org_role, &request.queries).await?;
-    let mut results = run_queries(&pool, me.org_id, request.queries, range).await?;
+    let agent = headers.get(USER_AGENT).and_then(|v| v.to_str().ok()).map(str::to_owned);
+    let caller = Caller {
+        login: me.email.clone(),
+        agent,
+    };
+    let run = run_queries(&pool, me.org_id, request.queries, range);
+    let mut results = CALLER.scope(caller, run).await?;
     if !request.transformations.is_empty()
         && let Err(message) = transform_results(&mut results, &request.transformations)
     {
@@ -229,10 +240,21 @@ pub async fn run_queries(
     while let Some(done) = running.join_next().await {
         let (ref_id, outcome) =
             done.map_err(|_| Error::new(StatusCode::INTERNAL_SERVER_ERROR, "A query stopped unexpectedly"))?;
-        results.insert(ref_id, outcome);
+        results.insert(ref_id, outcome.map(|frames| capped(frames, limits.series)));
     }
     expr::evaluate(expressions, &mut results).await;
     Ok(results)
+}
+
+/// No more series of one query than the operator allows.
+fn capped(mut frames: Vec<Frame>, max: usize) -> Vec<Frame> {
+    if frames.len() > max {
+        frames.truncate(max);
+        if let Some(first) = frames.first_mut() {
+            first.notice = Some(format!("Only the first {max} series are shown"));
+        }
+    }
+    frames
 }
 
 async fn run(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
