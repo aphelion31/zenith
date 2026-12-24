@@ -383,6 +383,8 @@ mod tests {
             "/dashboard/new",
             "/alerting",
             "/alerting/new",
+            "/alerting/firing",
+            "/alerting/silences",
         ] {
             let (status, _, html) = send(&pool, "/tools/zenith/", "GET", path, Some("superadmin")).await;
             assert_eq!(status, 200);
