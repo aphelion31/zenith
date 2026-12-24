@@ -19,12 +19,12 @@ const MAX_BINS: usize = 30;
 const MAX_LINES: usize = 500;
 
 /// One series reduced to a number.
-struct Item<'a> {
-    name: &'a str,
-    value: Option<f64>,
-    text: String,
-    level: &'static str,
-    words: String,
+pub(super) struct Item<'a> {
+    pub(super) name: &'a str,
+    pub(super) value: Option<f64>,
+    pub(super) text: String,
+    pub(super) level: &'static str,
+    pub(super) words: String,
 }
 
 fn item<'a>(series: &'a Series, options: &Options) -> Item<'a> {
@@ -35,7 +35,10 @@ fn item<'a>(series: &'a Series, options: &Options) -> Item<'a> {
     let level = mapped
         .as_ref()
         .map_or(level, |m| if m.1 == Level::Plain { level } else { m.1 });
-    let text = mapped.map_or_else(|| value.map_or_else(|| "No data".into(), number), |m| m.0);
+    let text = mapped.map_or_else(
+        || value.map_or_else(|| "No data".into(), |v| options.number(v)),
+        |m| m.0,
+    );
     Item {
         name: &series.name,
         value,
@@ -62,14 +65,14 @@ fn bounds(items: &[Item], options: &Options) -> (f64, f64) {
     if max > min { (min, max) } else { (min, min + 1.0) }
 }
 
-struct Bar<'a> {
-    item: Item<'a>,
-    fill: String,
+pub(super) struct Bar<'a> {
+    pub(super) item: Item<'a>,
+    pub(super) fill: String,
     /// (left, width, level class) of each threshold band.
-    bands: Vec<(String, String, &'static str)>,
+    pub(super) bands: Vec<(String, String, &'static str)>,
 }
 
-fn bars<'a>(series: &'a [Series], options: &Options) -> (Vec<Bar<'a>>, String, String) {
+pub(super) fn bars<'a>(series: &'a [Series], options: &Options) -> (Vec<Bar<'a>>, String, String) {
     let items: Vec<Item> = series.iter().take(MAX_ITEMS).map(|s| item(s, options)).collect();
     let (min, max) = bounds(&items, options);
     let bands: Vec<(String, String, &'static str)> = options
@@ -95,16 +98,16 @@ fn bars<'a>(series: &'a [Series], options: &Options) -> (Vec<Bar<'a>>, String, S
     (bars, number(min), number(max))
 }
 
-struct Slice<'a> {
-    name: &'a str,
-    text: String,
-    share: String,
-    path: String,
-    style: usize,
+pub(super) struct Slice<'a> {
+    pub(super) name: &'a str,
+    pub(super) text: String,
+    pub(super) share: String,
+    pub(super) path: String,
+    pub(super) style: usize,
 }
 
 /// Shares of the positive values, clockwise from the top.
-fn slices<'a>(series: &'a [Series], options: &Options, donut: bool) -> Vec<Slice<'a>> {
+pub(super) fn slices<'a>(series: &'a [Series], options: &Options, donut: bool) -> Vec<Slice<'a>> {
     let items: Vec<Item> = series
         .iter()
         .take(MAX_ITEMS)
@@ -144,18 +147,18 @@ fn slices<'a>(series: &'a [Series], options: &Options, donut: bool) -> Vec<Slice
         .collect()
 }
 
-struct Bin {
-    from: String,
-    to: String,
-    count: usize,
-    x: String,
-    y: String,
-    width: String,
-    height: String,
+pub(super) struct Bin {
+    pub(super) from: String,
+    pub(super) to: String,
+    pub(super) count: usize,
+    pub(super) x: String,
+    pub(super) y: String,
+    pub(super) width: String,
+    pub(super) height: String,
 }
 
 /// How often values of all series fall into equal steps.
-fn histogram(series: &[Series], size: Option<f64>) -> Vec<Bin> {
+pub(super) fn histogram(series: &[Series], size: Option<f64>) -> Vec<Bin> {
     let values: Vec<f64> = series
         .iter()
         .flat_map(|s| s.points.iter().filter_map(|p| p.1))
@@ -194,15 +197,15 @@ fn histogram(series: &[Series], size: Option<f64>) -> Vec<Bin> {
 }
 
 /// A row name and its cells of (strength 0 to 4 or none, text).
-type HeatRow = (String, Vec<(Option<usize>, String)>);
+pub(super) type HeatRow = (String, Vec<(Option<usize>, String)>);
 
-struct Heat {
-    times: Vec<(i64, String)>,
-    rows: Vec<HeatRow>,
+pub(super) struct Heat {
+    pub(super) times: Vec<(i64, String)>,
+    pub(super) rows: Vec<HeatRow>,
 }
 
 /// One row per series, one column per time, neighbouring times averaged when there are too many.
-fn heatmap(series: &[Series]) -> Heat {
+pub(super) fn heatmap(series: &[Series]) -> Heat {
     let times: Vec<i64> = series
         .iter()
         .flat_map(|s| s.points.iter().map(|p| p.0))
@@ -254,26 +257,26 @@ fn heatmap(series: &[Series]) -> Heat {
     }
 }
 
-struct Span {
-    state: String,
-    level: &'static str,
+pub(super) struct Span {
+    pub(super) state: String,
+    pub(super) level: &'static str,
     /// Tells neighbouring states apart without relying on colour.
-    shade: usize,
-    from: i64,
-    to: i64,
-    from_text: String,
-    to_text: String,
-    x: String,
-    width: String,
+    pub(super) shade: usize,
+    pub(super) from: i64,
+    pub(super) to: i64,
+    pub(super) from_text: String,
+    pub(super) to_text: String,
+    pub(super) x: String,
+    pub(super) width: String,
 }
 
-struct Track {
-    name: String,
-    spans: Vec<Span>,
+pub(super) struct Track {
+    pub(super) name: String,
+    pub(super) spans: Vec<Span>,
 }
 
 /// Runs of the same state per field, until the next change or the end of the range.
-fn timeline(frames: &[(String, Frame)], options: &Options, (from, to): (i64, i64)) -> Vec<Track> {
+pub(super) fn timeline(frames: &[(String, Frame)], options: &Options, (from, to): (i64, i64)) -> Vec<Track> {
     let mut tracks = Vec::new();
     // Shared, so that a state looks the same on every row.
     let mut shades: Vec<String> = Vec::new();
@@ -354,18 +357,18 @@ fn timeline(frames: &[(String, Frame)], options: &Options, (from, to): (i64, i64
     tracks
 }
 
-struct Line {
-    t: i64,
-    at: String,
+pub(super) struct Line {
+    pub(super) t: i64,
+    pub(super) at: String,
     /// The word found in the line, so urgency does not rest on colour.
-    severity: &'static str,
-    level: &'static str,
-    text: String,
-    labels: String,
+    pub(super) severity: &'static str,
+    pub(super) level: &'static str,
+    pub(super) text: String,
+    pub(super) labels: String,
 }
 
 /// Log lines, newest first: the first text column of every frame that has a time.
-fn lines(frames: &[(String, Frame)]) -> Vec<Line> {
+pub(super) fn lines(frames: &[(String, Frame)]) -> Vec<Line> {
     let mut out = Vec::new();
     for (_, frame) in frames {
         let times = frame.fields.iter().find_map(|f| match &f.values {
