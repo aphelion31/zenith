@@ -6,13 +6,15 @@
 use std::{sync::Arc, time::SystemTime};
 
 use axum::{
-    extract::FromRequestParts,
+    extract::{FromRef, FromRequestParts},
     http::{HeaderMap, Method, StatusCode, header, request::Parts},
 };
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use hmac::{Hmac, Mac as _};
 use serde::{Deserialize, Serialize};
 use sha2::Sha256;
+
+use crate::error::Error;
 
 pub const HEADER: &str = "x-orbit-sso";
 const MIN_SECRET_BYTES: usize = 32;
@@ -63,22 +65,25 @@ struct Claims {
     exp: u64,
 }
 
-impl FromRequestParts<Secret> for Identity {
-    type Rejection = StatusCode;
+impl<S: Send + Sync> FromRequestParts<S> for Identity
+where
+    Secret: FromRef<S>,
+{
+    type Rejection = Error;
 
-    async fn from_request_parts(parts: &mut Parts, secret: &Secret) -> Result<Self, StatusCode> {
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Error> {
         let safe = matches!(parts.method, Method::GET | Method::HEAD | Method::OPTIONS)
             && !parts.headers.contains_key(header::UPGRADE);
         if !safe && !same_origin(&parts.headers) {
-            return Err(StatusCode::FORBIDDEN);
+            return Err(Error::new(StatusCode::FORBIDDEN, "Cross-origin request refused"));
         }
         let now = SystemTime::now()
             .duration_since(SystemTime::UNIX_EPOCH)
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+            .map_err(|_| Error::new(StatusCode::INTERNAL_SERVER_ERROR, "System clock is not set"))?
             .as_secs();
         text(&parts.headers, HEADER)
-            .and_then(|ticket| secret.verify(ticket, now))
-            .ok_or(StatusCode::UNAUTHORIZED)
+            .and_then(|ticket| Secret::from_ref(state).verify(ticket, now))
+            .ok_or(Error::new(StatusCode::UNAUTHORIZED, "Sign in through Orbit"))
     }
 }
 

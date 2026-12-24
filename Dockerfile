@@ -1,6 +1,6 @@
 # Purpose: Zenith image: one static Rust binary on Alpine.
 # Caller: scripts/deploy-vps.sh (built on the VPS), CI.
-# Dependencies: Cargo.toml, Cargo.lock, src/.
+# Dependencies: Cargo.toml, Cargo.lock, src/, migrations/ (embedded).
 # Main functions: Compile `zenith` with capped Cargo jobs, run it as a non-root user.
 # Side effects: None.
 FROM rust:1-alpine AS build
@@ -8,6 +8,7 @@ RUN apk add --no-cache musl-dev
 WORKDIR /app
 COPY Cargo.toml Cargo.lock ./
 COPY src ./src
+COPY migrations ./migrations
 ARG CARGO_BUILD_JOBS
 RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     --mount=type=cache,target=/app/target,sharing=locked \
