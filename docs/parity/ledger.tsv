@@ -1268,11 +1268,11 @@ config	unified_alerting.max_retry_delay	done
 config	unified_alerting.max_state_save_concurrency	n/a	State is written at the end of every evaluation, there is no periodic save
 config	unified_alerting.min_interval	done
 config	unified_alerting.notification_history.enabled	done	Kept in PostgreSQL for 30 days, on unless set to false
-config	unified_alerting.notification_history.loki_basic_auth_password	n/a	The notification history is kept in the database of Zenith, not in Loki
-config	unified_alerting.notification_history.loki_basic_auth_username	n/a	The notification history is kept in the database of Zenith, not in Loki
-config	unified_alerting.notification_history.loki_inject_user	n/a	The notification history is kept in the database of Zenith, not in Loki
-config	unified_alerting.notification_history.loki_remote_url	n/a	The notification history is kept in the database of Zenith, not in Loki
-config	unified_alerting.notification_history.loki_tenant_id	n/a	The notification history is kept in the database of Zenith, not in Loki
+config	unified_alerting.notification_history.loki_basic_auth_password	todo	History is kept in PostgreSQL, sending it to Loki is not built yet
+config	unified_alerting.notification_history.loki_basic_auth_username	todo	History is kept in PostgreSQL, sending it to Loki is not built yet
+config	unified_alerting.notification_history.loki_inject_user	todo	History is kept in PostgreSQL, sending it to Loki is not built yet
+config	unified_alerting.notification_history.loki_remote_url	todo	History is kept in PostgreSQL, sending it to Loki is not built yet
+config	unified_alerting.notification_history.loki_tenant_id	todo	History is kept in PostgreSQL, sending it to Loki is not built yet
 config	unified_alerting.notification_log_retention	n/a	The last message of a group is stored with the group, there is no log that grows
 config	unified_alerting.prometheus_conversion.default_datasource_uid	done
 config	unified_alerting.prometheus_conversion.max_request_body_bytes	done

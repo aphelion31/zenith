@@ -425,7 +425,10 @@ where
     .await
     .unwrap_or_else(|_| Err("The contact point did not answer in time".into()));
     let error = outcome.as_ref().err().map_or("", String::as_str);
-    deliveries::record(pool, stored.org_id, &stored.integration, &note, now, error).await?;
+    // The message is out by now: failing here would send it again.
+    if let Err(problem) = deliveries::record(pool, stored.org_id, &stored.integration, &note, now, error).await {
+        tracing::warn!(error = %problem, "notification history was not stored");
+    }
     if let Err(error) = outcome {
         tracing::warn!(
             org_id = stored.org_id,
