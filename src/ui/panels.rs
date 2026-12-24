@@ -882,6 +882,14 @@ pub(super) struct Line {
     pub(super) labels: String,
     /// Milliseconds, for the address of the line.
     ms: i64,
+    /// Nanoseconds, when the source says them.
+    ns: Option<i64>,
+    /// The time in full, when the panel asks for nanoseconds.
+    exact: Option<String>,
+    /// The values shown in place of the line, when fields are chosen.
+    fields: Vec<String>,
+    /// The line cut into (class, words) when it is highlighted.
+    tokens: Vec<(&'static str, String)>,
     pairs: Vec<(String, String)>,
     /// (heading when a new group starts, label, value, address that shows only lines with it)
     filters: Vec<(&'static str, String, String, String)>,
@@ -916,7 +924,11 @@ pub(super) fn lines(frames: &[(String, Frame)]) -> Vec<Line> {
         };
         let pairs: Vec<(String, String)> = labels.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
         let labels: Vec<String> = labels.iter().map(|(k, v)| format!("{k}={v}")).collect();
-        for (t, line) in times.iter().zip(text) {
+        let exact = frame.fields.iter().find_map(|f| match &f.values {
+            Values::Text(v) if f.name == "tsNs" => Some(v),
+            _ => None,
+        });
+        for (row, (t, line)) in times.iter().zip(text).enumerate() {
             let (Some(t), Some(line)) = (t, line) else { continue };
             // OpenTelemetry says how bad a line is in a label, the words of the line come second.
             let said = ["severity_text", "detected_level", "level"]
@@ -932,6 +944,10 @@ pub(super) fn lines(frames: &[(String, Frame)]) -> Vec<Line> {
                 text: line.clone(),
                 labels: labels.join(", "),
                 ms: *t,
+                ns: exact.and_then(|v| v.get(row)?.as_deref()?.parse().ok()),
+                exact: None,
+                fields: Vec::new(),
+                tokens: Vec::new(),
                 pairs: pairs.clone(),
                 filters: Vec::new(),
             });
@@ -1208,6 +1224,11 @@ fn layout(options: &Options) -> String {
 
 /// What the page shows of the log lines: searched, ordered and folded as asked.
 struct Logs {
+    /// (field name, chosen, address that turns it on or off).
+    selector: Vec<(String, bool, String)>,
+    columns: bool,
+    sidebar: bool,
+    infinite: bool,
     level: bool,
     small: bool,
     lines: Vec<Line>,
@@ -1373,6 +1394,43 @@ fn otel_line(body: &str, pairs: &[(String, String)], with_attributes: bool) -> O
     )
 }
 
+/// A time to the nanosecond.
+fn to_the_nanosecond(ns: i64) -> String {
+    let (secs, rest) = (ns.div_euclid(1_000_000_000), ns.rem_euclid(1_000_000_000));
+    format!("{}:{:02}.{rest:09} UTC", clock(secs, true), secs.rem_euclid(60))
+}
+
+/// Cuts a line so that numbers, quoted words and the names of `name=value` pairs can stand out.
+fn highlighted(line: &str) -> Vec<(&'static str, String)> {
+    let mut out: Vec<(&'static str, String)> = Vec::new();
+    let mut rest = line;
+    while let Some(first) = rest.chars().next() {
+        let (class, end) = if first == '"' {
+            ("tok-str", rest[1..].find('"').map_or(rest.len(), |at| at + 2))
+        } else if first.is_alphanumeric() || first == '_' {
+            let end = rest
+                .find(|c: char| !(c.is_alphanumeric() || matches!(c, '_' | '.')))
+                .unwrap_or(rest.len());
+            let class = if rest[end..].starts_with('=') {
+                "tok-key"
+            } else if first.is_ascii_digit() {
+                "tok-num"
+            } else {
+                ""
+            };
+            (class, end)
+        } else {
+            ("", first.len_utf8())
+        };
+        match out.last_mut() {
+            Some(last) if last.0 == class && class.is_empty() => last.1.push_str(&rest[..end]),
+            _ => out.push((class, rest[..end].to_owned())),
+        }
+        rest = &rest[end..];
+    }
+    out
+}
+
 fn logs(panel: &Panel) -> Logs {
     let options = &panel.json["options"];
     let name = format!("find-{}", panel.id);
@@ -1477,7 +1535,68 @@ fn logs(panel: &Panel) -> Logs {
             }
         }
     }
+    // Fields chosen on the page come before those the panel stores.
+    let field_key = format!("field-{}", panel.id);
+    let chosen_fields: Vec<String> = match panel.page.query.iter().find(|p| p.0 == field_key) {
+        Some((_, typed)) => typed.split(',').filter(|f| !f.is_empty()).map(str::to_owned).collect(),
+        None => options["displayedFields"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|f| f.as_str().map(str::to_owned))
+            .collect(),
+    };
+    let mut selector = Vec::new();
+    if options["showFieldSelector"] == true {
+        let names: BTreeSet<&str> = found
+            .iter()
+            .flat_map(|l| l.pairs.iter().map(|p| p.0.as_str()))
+            .collect();
+        selector = names
+            .into_iter()
+            .take(MAX_ITEMS * 4)
+            .map(|name| {
+                let on = chosen_fields.iter().any(|f| f == name);
+                let mut next: Vec<&str> = chosen_fields
+                    .iter()
+                    .map(String::as_str)
+                    .filter(|f| *f != name)
+                    .collect();
+                if !on {
+                    next.push(name);
+                }
+                (
+                    name.to_owned(),
+                    on,
+                    link_to(panel.page, &field_key, Some(&next.join(","))),
+                )
+            })
+            .collect();
+    }
+    let exact = options["timestampResolution"] == "ns";
+    let highlight = options["syntaxHighlighting"] == true;
+    for line in &mut found {
+        line.exact = line.ns.filter(|_| exact).map(to_the_nanosecond);
+        line.fields = chosen_fields
+            .iter()
+            .filter_map(|name| match name.as_str() {
+                "___LOG_LINE_BODY___" => Some(line.text.clone()),
+                name => line
+                    .pairs
+                    .iter()
+                    .find(|p| p.0 == name)
+                    .map(|p| format!("{name}={}", p.1)),
+            })
+            .collect();
+        if highlight && line.fields.is_empty() {
+            line.tokens = highlighted(&line.text);
+        }
+    }
     Logs {
+        selector,
+        columns: options["unwrappedColumns"] == true && options["wrapLogMessage"] == false,
+        sidebar: options["detailsMode"] == "sidebar",
+        infinite: options["enableInfiniteScrolling"] == true,
         lines: found,
         find,
         name,
@@ -2183,6 +2302,21 @@ mod tests {
         for part in ["arc rounded w2", "class=\"endpoint\"", "class=\"cuts\""] {
             assert!(html.contains(part), "missing {part} in {html}");
         }
+    }
+
+    #[test]
+    fn log_lines_are_highlighted_and_timed_to_the_nanosecond() {
+        let found = highlighted("status=500 \"no db\" done");
+        let marked: Vec<(&str, &str)> = found
+            .iter()
+            .filter(|t| !t.0.is_empty())
+            .map(|t| (t.0, t.1.as_str()))
+            .collect();
+        assert_eq!(
+            marked,
+            [("tok-key", "status"), ("tok-num", "500"), ("tok-str", "\"no db\"")]
+        );
+        assert!(to_the_nanosecond(61_000_000_007).ends_with(":01.000000007 UTC"));
     }
 }
 

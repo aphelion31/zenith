@@ -618,3 +618,12 @@ tr.crossed > td { box-shadow: inset 0 2px var(--foreground), inset 0 -2px var(--
 .arc .endpoint { fill: var(--foreground); }
 .stats.wide > div { display: flex; flex-wrap: wrap; gap: 0 0.75rem; align-items: baseline; }
 .heat.round td { border-radius: 0.3rem; }
+.logs .tok-num { color: var(--series-3); }
+.logs .tok-str { color: var(--series-2); }
+.logs .tok-key { font-weight: 600; }
+.logs.columns .field { display: inline-block; min-width: 18ch; }
+@media (min-width: 48rem) {
+  .logs.sidebar details[open] > ul { position: fixed; inset: 4rem 0 0 auto; z-index: 20; width: 24rem; overflow: auto; padding: 1rem; background: var(--background); border-left: 1px solid var(--foreground); }
+}
+.table.overflow td.line code { display: inline-block; max-width: 40ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.table.overflow td.line:hover code { max-width: none; white-space: pre-wrap; }

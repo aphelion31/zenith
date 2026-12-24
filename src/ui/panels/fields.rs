@@ -134,6 +134,11 @@ fn specs(kind: &str) -> &'static [Spec] {
         "logstable" => &[
             ("showCopyLogLink", "Link to each line", Input::Flag(true)),
             (
+                "hoverOverflow",
+                "Show a cut line in full under the pointer",
+                Input::Flag(false),
+            ),
+            (
                 "sortOrder",
                 "Order",
                 Input::Choice(&[("Descending", "Newest first"), ("Ascending", "Oldest first")]),
@@ -881,6 +886,29 @@ fn specs(kind: &str) -> &'static [Spec] {
             ),
             ("enableLogDetails", "Show all labels of a line", Input::Flag(true)),
             ("showCommonLabels", "Write shared labels once", Input::Flag(false)),
+            (
+                "detailsMode",
+                "Labels of a line open",
+                Input::Choice(&[("inline", "Under it"), ("sidebar", "At the side")]),
+            ),
+            (
+                "syntaxHighlighting",
+                "Highlight numbers, words in quotes and names",
+                Input::Flag(false),
+            ),
+            ("showFieldSelector", "Choose the fields shown", Input::Flag(false)),
+            ("displayedFields", "Fields shown in place of the line", Input::List),
+            ("unwrappedColumns", "Line the fields up in columns", Input::Flag(false)),
+            (
+                "enableInfiniteScrolling",
+                "Load older lines while scrolling",
+                Input::Flag(false),
+            ),
+            (
+                "timestampResolution",
+                "Times",
+                Input::Choice(&[("ms", "To the millisecond"), ("ns", "To the nanosecond")]),
+            ),
             ("showLevel", "Write the level", Input::Flag(true)),
             (
                 "fontSize",
