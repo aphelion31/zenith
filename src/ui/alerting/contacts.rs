@@ -261,7 +261,7 @@ fn type_of(kind: &str) -> Option<&'static (&'static str, &'static str, Fields)> 
     TYPES.iter().find(|t| t.0 == kind)
 }
 
-async fn all(pool: &PgPool, me: &Session) -> Result<Vec<Value>, Error> {
+pub(super) async fn all(pool: &PgPool, me: &Session) -> Result<Vec<Value>, Error> {
     let filter = Filter { name: None };
     let Json(found) = contact_points::list(me.clone(), State(pool.clone()), Query(filter)).await?;
     Ok(found.as_array().cloned().unwrap_or_default())

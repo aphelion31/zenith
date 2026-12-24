@@ -291,7 +291,7 @@ pub async fn notified_groups(
 }
 
 /// Changes of state, newest first, as a table of time, change and labels. Times are Unix seconds.
-async fn history(me: Session, Shared(pool): Shared<PgPool>, Params(params): Pairs) -> Result<Json<Value>, Error> {
+pub async fn history(me: Session, Shared(pool): Shared<PgPool>, Params(params): Pairs) -> Result<Json<Value>, Error> {
     let number = |name: &str| one(&params, name).and_then(|value| value.parse::<f64>().ok());
     let labels: Map<String, Value> = params
         .iter()

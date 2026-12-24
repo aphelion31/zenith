@@ -4,11 +4,15 @@
 
 mod contacts;
 mod firing;
+mod groups;
+mod history;
 mod messages;
+mod policies;
 mod rule;
 mod silences;
 #[cfg(test)]
 mod tests;
+mod timings;
 
 use std::collections::{BTreeSet, HashMap};
 
@@ -47,6 +51,15 @@ pub fn router() -> Router<AppState> {
         .route("/alerting/templates", get(messages::list))
         .route("/alerting/templates/edit", get(messages::form).post(messages::save))
         .route("/alerting/templates/delete", post(messages::delete))
+        .route("/alerting/groups", get(groups::list).post(groups::change))
+        .route("/alerting/history", get(history::page_of))
+        .route("/alerting/export", get(export))
+        .route("/alerting/policies", get(policies::list))
+        .route("/alerting/policies/edit", get(policies::form).post(policies::save))
+        .route("/alerting/policies/change", post(policies::change))
+        .route("/alerting/mute-timings", get(timings::list))
+        .route("/alerting/mute-timings/edit", get(timings::form).post(timings::save))
+        .route("/alerting/mute-timings/delete", post(timings::delete))
         .route("/alerting/firing", get(firing::page_of))
         .route("/alerting/silences", get(silences::list))
         .route("/alerting/silences/new", get(silences::new_form).post(silences::create))
@@ -358,4 +371,29 @@ async fn delete(
         Ok(_) => back(&base, &keep),
         Err(error) => listing(base, pool, Ok(me), keep, Some(error)).await,
     }
+}
+
+// ---- export
+
+#[derive(Template)]
+#[template(path = "alerting_export.html")]
+struct Export {
+    shell: Shell,
+    /// (what, address of the file without a format)
+    files: [(&'static str, &'static str); 4],
+}
+
+/// Downloads of the provisioning API, which checks what each caller may read.
+async fn export(Extension(base): Extension<Base>, State(pool): State<PgPool>, me: Result<Session, Error>) -> Response {
+    let shell = match open(&base, &pool, me, "alerts").await {
+        Ok((shell, _)) => shell,
+        Err(status) => return problem(base, status),
+    };
+    let files = [
+        ("Rules", "/api/v1/provisioning/alert-rules/export"),
+        ("Contact points", "/api/v1/provisioning/contact-points/export"),
+        ("Notification policies", "/api/v1/provisioning/policies/export"),
+        ("Mute timings", "/api/v1/provisioning/mute-timings/export"),
+    ];
+    page(StatusCode::OK, &Export { shell, files })
 }

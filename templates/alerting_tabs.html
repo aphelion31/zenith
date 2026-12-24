@@ -1,7 +1,5 @@
 <nav class="tabs" aria-label="Alerting">
-  <a href="{{ shell.base.url("/alerting") }}"{% if tab == "rules" %} aria-current="page"{% endif %}>Rules</a>
-  <a href="{{ shell.base.url("/alerting/firing") }}"{% if tab == "firing" %} aria-current="page"{% endif %}>Firing</a>
-  <a href="{{ shell.base.url("/alerting/silences") }}"{% if tab == "silences" %} aria-current="page"{% endif %}>Silences</a>
-  <a href="{{ shell.base.url("/alerting/contacts") }}"{% if tab == "contacts" %} aria-current="page"{% endif %}>Contact points</a>
-  <a href="{{ shell.base.url("/alerting/templates") }}"{% if tab == "templates" %} aria-current="page"{% endif %}>Templates</a>
+  {% for (id, path, label) in [("rules", "", "Rules"), ("firing", "/firing", "Firing"), ("silences", "/silences", "Silences"), ("groups", "/groups", "Groups"), ("contacts", "/contacts", "Contact points"), ("templates", "/templates", "Templates"), ("policies", "/policies", "Policies"), ("timings", "/mute-timings", "Mute timings"), ("history", "/history", "History"), ("export", "/export", "Export")] %}
+  <a href="{{ shell.base.url("/alerting") }}{{ path }}"{% if *id == tab %} aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
 </nav>

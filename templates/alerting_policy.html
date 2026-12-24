@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}{% if new %}New policy{% else %}Edit policy{% endif %} | Zenith{% endblock %}
+{% block content %}
+{% let tab = "policies" %}{% include "alerting_tabs.html" %}
+<h1>{% if new %}New policy{% elif top %}Edit the top policy{% else %}Edit policy{% endif %}</h1>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+<form class="stack" method="post" action="{{ shell.base.url("/alerting/policies/edit") }}">
+  <input type="hidden" name="version" value="{{ version }}">
+  <input type="hidden" name="at" value="{{ at }}">
+  {% if new %}<input type="hidden" name="new" value="1">{% endif %}
+  {% if !top %}
+  <label for="matchers">Matchers, one per line, such as team="db". All of them must hold</label>
+  <textarea class="textarea mono" id="matchers" name="matchers" rows="3" spellcheck="false">{{ draft.matchers }}</textarea>
+  {% endif %}
+  <label for="receiver">Contact point</label>
+  <select class="select" id="receiver" name="receiver">
+    {% if !top %}<option value="">Same as the policy above</option>{% endif %}
+    {% for r in receivers %}<option value="{{ r }}"{% if *r == draft.receiver %} selected{% endif %}>{{ r }}</option>{% endfor %}
+  </select>
+  <label for="group_by">Group by these labels, separated by commas. Empty inherits</label>
+  <input class="input" id="group_by" name="group_by" value="{{ draft.group_by }}">
+  <label for="wait">Wait before the first message, such as 30s. Empty inherits</label>
+  <input class="input" id="wait" name="wait" value="{{ draft.wait }}">
+  <label for="interval">Wait between messages about changes, such as 5m</label>
+  <input class="input" id="interval" name="interval" value="{{ draft.interval }}">
+  <label for="repeat">Repeat an unchanged message every, such as 4h</label>
+  <input class="input" id="repeat" name="repeat" value="{{ draft.repeat }}">
+  {% if !top && !timings.is_empty() %}
+  <fieldset class="query"><legend>Silent during</legend>
+    {% for (name, muted, _) in timings %}<label><input type="checkbox" name="mute{{ loop.index0 }}" value="{{ name }}"{% if *muted %} checked{% endif %}> {{ name }}</label> {% endfor %}
+  </fieldset>
+  <fieldset class="query"><legend>Sends only during</legend>
+    {% for (name, _, active) in timings %}<label><input type="checkbox" name="active{{ loop.index0 }}" value="{{ name }}"{% if *active %} checked{% endif %}> {{ name }}</label> {% endfor %}
+  </fieldset>
+  {% endif %}
+  {% if !top %}<label><input type="checkbox" name="proceed" value="1"{% if draft.proceed %} checked{% endif %}> Also try the policies below after this one matches</label>{% endif %}
+  <div class="actions"><button class="btn" type="submit">Save policy</button></div>
+</form>
+{% endblock %}
