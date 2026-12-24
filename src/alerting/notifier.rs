@@ -14,7 +14,7 @@ use serde_json::json;
 use sha2::{Digest as _, Sha256};
 use sqlx::{PgPool, types::Json};
 
-use super::deliveries;
+use super::{deliveries, external};
 use super::{
     mute_timings,
     notification::{Alert, Notification, Status},
@@ -134,6 +134,8 @@ pub struct Group<'a> {
     repeat: i64,
     /// A mute timing holds every message back.
     held: bool,
+    /// An external Alertmanager gets every alert, it has its own silences.
+    external: bool,
     pub alerts: BTreeMap<&'a str, &'a Active>,
 }
 
@@ -182,6 +184,7 @@ pub fn grouped<'a>(
                     interval: route.interval,
                     repeat: route.repeat,
                     held: held(route),
+                    external: false,
                     alerts: BTreeMap::new(),
                 });
                 group.alerts.insert(&one.alert.fingerprint, one);
@@ -207,7 +210,7 @@ fn decide(stored: &Stored, group: &Group, burning: &HashSet<&str>, now: DateTime
     let firing: Vec<&Alert> = group
         .alerts
         .values()
-        .filter(|one| one.silences.is_empty())
+        .filter(|one| group.external || one.silences.is_empty())
         .map(|one| &one.alert)
         .collect();
     let resolved: Vec<Alert> = stored
@@ -262,7 +265,7 @@ fn message(group: &Group, alerts: Vec<Alert>, root_url: &str) -> Notification {
     }
 }
 
-async fn tick<F>(
+pub(super) async fn tick<F>(
     pool: &PgPool,
     now: DateTime<Utc>,
     deliver: &impl Fn(i64, String, Notification) -> F,
@@ -328,7 +331,26 @@ async fn plan(
         let own = names.iter().filter(|(name, _)| name == receiver);
         own.map(|(_, uid)| uid.clone()).collect()
     };
-    let mut groups = grouped(alerts, &tree, uids, held);
+    let (internal, externals) = external::targets(pool, org_id).await?;
+    let mut groups = if internal {
+        grouped(alerts, &tree, uids, held)
+    } else {
+        BTreeMap::new()
+    };
+    for one in externals.iter().filter(|_| !alerts.is_empty()) {
+        let group = Group {
+            receiver: one.name.clone(),
+            integration: format!("{}{}", external::PREFIX, one.uid),
+            labels: Labels::new(),
+            wait: 0,
+            interval: 0,
+            repeat: external::RESEND_SECONDS,
+            held: false,
+            external: true,
+            alerts: alerts.iter().map(|one| (one.alert.fingerprint.as_str(), one)).collect(),
+        };
+        groups.insert(digest(&json!(["external", one.uid])), group);
+    }
     for (key, group) in &groups {
         sqlx::query(
             "INSERT INTO notification_group (org_id, key, receiver, integration, labels, interval_seconds, since)
@@ -352,6 +374,13 @@ async fn plan(
     let burning: HashSet<&str> = alerts.iter().map(|one| one.alert.fingerprint.as_str()).collect();
     let mut steps = Vec::new();
     for stored in rows {
+        // An Alertmanager that no longer takes the alerts is not told how they end.
+        if let Some(uid) = stored.integration.strip_prefix(external::PREFIX)
+            && !externals.iter().any(|one| one.uid == uid)
+        {
+            steps.push((stored, None));
+            continue;
+        }
         // All alerts of a stored group can be gone, or its route.
         let group = groups.remove(&stored.key).unwrap_or_else(|| Group {
             receiver: stored.receiver.clone(),
@@ -361,6 +390,7 @@ async fn plan(
             interval: stored.interval_seconds,
             repeat: stored.interval_seconds,
             held: false,
+            external: false,
             alerts: BTreeMap::new(),
         });
         match decide(&stored, &group, &burning, now) {
@@ -402,7 +432,13 @@ async fn send<F>(
 where
     F: Future<Output = Result<(), String>>,
 {
-    let pause = RETRY_SECONDS << stored.attempts.clamp(0, MAX_DOUBLINGS);
+    // Waiting longer would let an Alertmanager resolve what still fires.
+    let doublings = if stored.integration.starts_with(external::PREFIX) {
+        0
+    } else {
+        MAX_DOUBLINGS
+    };
+    let pause = RETRY_SECONDS << stored.attempts.clamp(0, doublings);
     // Claimed before it is sent, so two servers do not send the same message.
     let claimed = sqlx::query(
         "UPDATE notification_group SET attempts = attempts + 1, retry_at = $4
