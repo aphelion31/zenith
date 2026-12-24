@@ -26,8 +26,8 @@ api	DELETE /orgs/{org_id}/users/{user_id}	done
 api	DELETE /playlists/{uid}	done
 api	DELETE /query-history/star/{query_history_uid}	done
 api	DELETE /query-history/{query_history_uid}	done
-api	DELETE /recording-rules/writer	n/a	Paid upstream feature (recorded queries), recording rules store query results as metrics
-api	DELETE /recording-rules/{recordingRuleID}	n/a	Paid upstream feature (recorded queries), recording rules store query results as metrics
+api	DELETE /recording-rules/writer	n/a	Recorded queries are deprecated upstream in favour of recording rules, which Zenith has
+api	DELETE /recording-rules/{recordingRuleID}	n/a	Recorded queries are deprecated upstream in favour of recording rules, which Zenith has
 api	DELETE /reports/{id}	done
 api	DELETE /serviceaccounts/{serviceAccountId}	done
 api	DELETE /serviceaccounts/{serviceAccountId}/tokens/{tokenId}	done
@@ -131,8 +131,8 @@ api	GET /playlists/{uid}/items	done
 api	GET /public/dashboards/{accessToken}	done
 api	GET /public/dashboards/{accessToken}/annotations	done
 api	GET /query-history	done
-api	GET /recording-rules	n/a	Paid upstream feature (recorded queries), recording rules store query results as metrics
-api	GET /recording-rules/writer	n/a	Paid upstream feature (recorded queries), recording rules store query results as metrics
+api	GET /recording-rules	n/a	Recorded queries are deprecated upstream in favour of recording rules, which Zenith has
+api	GET /recording-rules/writer	n/a	Recorded queries are deprecated upstream in favour of recording rules, which Zenith has
 api	GET /reports	done
 api	GET /reports/dashboards/{uid}	done
 api	GET /reports/images/:image	n/a	Zenith reports are text and tables without uploaded branding images
@@ -261,9 +261,9 @@ api	POST /playlists	done
 api	POST /public/dashboards/{accessToken}/panels/{panelId}/query	done
 api	POST /query-history	done
 api	POST /query-history/star/{query_history_uid}	done
-api	POST /recording-rules	n/a	Paid upstream feature (recorded queries), recording rules store query results as metrics
-api	POST /recording-rules/test	n/a	Paid upstream feature (recorded queries), recording rules store query results as metrics
-api	POST /recording-rules/writer	n/a	Paid upstream feature (recorded queries), recording rules store query results as metrics
+api	POST /recording-rules	n/a	Recorded queries are deprecated upstream in favour of recording rules, which Zenith has
+api	POST /recording-rules/test	n/a	Recorded queries are deprecated upstream in favour of recording rules, which Zenith has
+api	POST /recording-rules/writer	n/a	Recorded queries are deprecated upstream in favour of recording rules, which Zenith has
 api	POST /reports	done
 api	POST /reports/email	done
 api	POST /reports/settings	done
@@ -300,7 +300,7 @@ api	PUT /orgs/{org_id}	done
 api	PUT /orgs/{org_id}/address	done
 api	PUT /orgs/{org_id}/quotas/{quota_target}	done
 api	PUT /playlists/{uid}	done
-api	PUT /recording-rules	n/a	Paid upstream feature (recorded queries), recording rules store query results as metrics
+api	PUT /recording-rules	n/a	Recorded queries are deprecated upstream in favour of recording rules, which Zenith has
 api	PUT /reports/{id}	done
 api	PUT /teams/{team_id}	done
 api	PUT /teams/{team_id}/members	done
@@ -1288,21 +1288,21 @@ config	unified_alerting.screenshots.max_concurrent_screenshots	done
 config	unified_alerting.screenshots.upload_external_image_storage	done
 config	unified_alerting.state_history.annotations.max_age	done
 config	unified_alerting.state_history.annotations.max_annotations_to_keep	todo
-config	unified_alerting.state_history.backend	n/a	History is kept in PostgreSQL only
+config	unified_alerting.state_history.backend	todo
 config	unified_alerting.state_history.enabled	done
-config	unified_alerting.state_history.loki_basic_auth_password	n/a	History is kept in PostgreSQL only
-config	unified_alerting.state_history.loki_basic_auth_username	n/a	History is kept in PostgreSQL only
-config	unified_alerting.state_history.loki_max_query_length	n/a	History is kept in PostgreSQL only
-config	unified_alerting.state_history.loki_max_query_size	n/a	History is kept in PostgreSQL only
-config	unified_alerting.state_history.loki_remote_read_url	n/a	History is kept in PostgreSQL only
-config	unified_alerting.state_history.loki_remote_url	n/a	History is kept in PostgreSQL only
-config	unified_alerting.state_history.loki_remote_write_url	n/a	History is kept in PostgreSQL only
-config	unified_alerting.state_history.loki_tenant_id	n/a	History is kept in PostgreSQL only
-config	unified_alerting.state_history.primary	n/a	History is kept in PostgreSQL only
+config	unified_alerting.state_history.loki_basic_auth_password	todo
+config	unified_alerting.state_history.loki_basic_auth_username	todo
+config	unified_alerting.state_history.loki_max_query_length	todo
+config	unified_alerting.state_history.loki_max_query_size	todo
+config	unified_alerting.state_history.loki_remote_read_url	todo
+config	unified_alerting.state_history.loki_remote_url	todo
+config	unified_alerting.state_history.loki_remote_write_url	todo
+config	unified_alerting.state_history.loki_tenant_id	todo
+config	unified_alerting.state_history.primary	todo
 config	unified_alerting.state_history.prometheus_metric_name	todo
 config	unified_alerting.state_history.prometheus_target_datasource_uid	todo
 config	unified_alerting.state_history.prometheus_write_timeout	todo
-config	unified_alerting.state_history.secondaries	n/a	History is kept in PostgreSQL only
+config	unified_alerting.state_history.secondaries	todo
 config	unified_alerting.state_periodic_save_batch_size	n/a	State is written at the end of every evaluation, there is no periodic save
 config	unified_alerting.state_periodic_save_interval	n/a	State is written at the end of every evaluation, there is no periodic save
 config	unified_alerting.state_periodic_save_jitter_enabled	n/a	State is written at the end of every evaluation, there is no periodic save
