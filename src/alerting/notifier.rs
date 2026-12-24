@@ -447,7 +447,7 @@ mod tests {
     use std::sync::Mutex;
 
     use super::*;
-    use crate::tests::call;
+    use crate::{alerting::contact_points, tests::call};
     use serde_json::Value;
 
     const ADMIN: Option<&str> = Some("superadmin");
@@ -471,20 +471,13 @@ mod tests {
         let (status, body) = call(pool, "POST", path, ADMIN, Some(rule)).await;
         assert_eq!(status, 201, "{body}");
         for name in ["ops", "dba", "night"] {
-            contact(pool, name, name).await;
+            contact_points::webhook(pool, name, name).await;
         }
         policy(
             pool,
             json!({ "receiver": "ops", "group_wait": "30s", "group_interval": "5m", "repeat_interval": "4h" }),
         )
         .await;
-    }
-
-    async fn contact(pool: &PgPool, uid: &str, name: &str) {
-        let point = json!({ "uid": uid, "name": name, "type": "webhook", "settings": { "url": "http://hook.test" } });
-        let path = "/api/v1/provisioning/contact-points";
-        let (status, body) = call(pool, "POST", path, ADMIN, Some(point)).await;
-        assert_eq!(status, 202, "{body}");
     }
 
     async fn policy(pool: &PgPool, tree: Value) {
@@ -596,7 +589,7 @@ mod tests {
     #[sqlx::test]
     async fn a_broken_integration_does_not_hold_back_the_others(pool: PgPool) {
         setup(&pool, json!({})).await;
-        contact(&pool, "broken", "ops").await;
+        contact_points::webhook(&pool, "broken", "ops").await;
         let round = async |seconds| {
             let log = Mutex::new(Vec::new());
             let deliver = |_, uid: String, note: Notification| {

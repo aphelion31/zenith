@@ -446,6 +446,7 @@ mod tests {
 
     #[sqlx::test]
     async fn a_policy_only_names_timings_that_exist_and_keeps_them(pool: PgPool) {
+        crate::alerting::contact_points::webhook(&pool, "ops", "ops").await;
         let tree = json!({
             "receiver": "ops",
             "routes": [{ "routes": [{ "active_time_intervals": ["night"] }] }]

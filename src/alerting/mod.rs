@@ -14,7 +14,6 @@ mod notifier;
 mod policies;
 mod routing;
 mod rules;
-#[allow(dead_code)] // deliver() is called by the notifier
 pub mod send;
 mod silences;
 mod state;

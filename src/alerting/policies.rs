@@ -216,6 +216,8 @@ mod tests {
 
     #[sqlx::test]
     async fn a_tree_can_be_saved_and_reset(pool: PgPool) {
+        contact_points::webhook(&pool, "ops", "ops").await;
+        contact_points::webhook(&pool, "dba", "dba").await;
         assert_eq!(call(&pool, "GET", POLICIES, ADMIN, None).await.1["receiver"], "default");
         let tree = json!({
             "receiver": "ops", "group_by": ["team"], "group_wait": "30s",
@@ -249,6 +251,7 @@ mod tests {
 
     #[sqlx::test]
     async fn a_broken_tree_is_refused_and_the_old_one_stays(pool: PgPool) {
+        contact_points::webhook(&pool, "ops", "ops").await;
         assert_eq!(
             call(&pool, "PUT", POLICIES, ADMIN, Some(json!({ "receiver": "ops" })))
                 .await
@@ -259,6 +262,8 @@ mod tests {
             json!({}),
             json!({ "receiver": "ops", "object_matchers": [["team", "=", "db"]] }),
             json!({ "receiver": "ops", "group_wait": "soon" }),
+            json!({ "receiver": "nobody" }),
+            json!({ "receiver": "ops", "routes": [{ "receiver": "nobody" }] }),
             json!({ "receiver": "ops", "repeat_interval": "0s" }),
             json!({ "receiver": "ops", "routes": [{ "object_matchers": [["team", "=~", "("]] }] }),
             json!({ "receiver": "ops", "routes": [{ "object_matchers": [["team", "like", "db"]] }] }),
@@ -276,6 +281,7 @@ mod tests {
 
     #[sqlx::test]
     async fn viewers_cannot_change_it_and_orgs_do_not_share_it(pool: PgPool) {
+        contact_points::webhook(&pool, "ops", "ops").await;
         let tree = Some(json!({ "receiver": "ops" }));
         assert_eq!(call(&pool, "PUT", POLICIES, ADMIN, tree.clone()).await.0, 202);
         assert_eq!(call(&pool, "PUT", POLICIES, Some("user"), tree).await.0, 403);

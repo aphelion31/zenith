@@ -24,7 +24,6 @@ const MAX_SOURCE: usize = 64 << 10;
 
 /// Renders one text against `data`. Used for rule labels and annotations too, where `$labels`,
 /// `$values` and `$value` mean the fields of those names.
-#[allow(dead_code)] // for the evaluator
 pub fn render(text: &str, data: &Value) -> Result<String, String> {
     render_with(&[], text, data)
 }
@@ -374,6 +373,10 @@ fn text(value: &Value) -> String {
             Some(f) if n.is_f64() => f.to_string(),
             _ => n.to_string(),
         },
+        // A query result of a rule, `{{ $values.B }}` means its value.
+        Value::Object(map) if map.len() == 2 && map.contains_key("Labels") && map.contains_key("Value") => {
+            text(&map["Value"])
+        }
         other => other.to_string(),
     }
 }

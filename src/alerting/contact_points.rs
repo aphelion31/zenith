@@ -25,7 +25,7 @@ const ADDRESSES: [&str; 5] = ["url", "apiUrl", "api_url", "endpointUrl", "broker
 const NOT_FOUND: Error = Error::new(StatusCode::NOT_FOUND, "No contact point with this uid");
 const IN_USE: Error = Error::new(
     StatusCode::CONFLICT,
-    "A notification policy still uses this contact point",
+    "A notification policy or alert rule still uses this contact point",
 );
 
 pub fn router() -> Router<AppState> {
@@ -35,7 +35,6 @@ pub fn router() -> Router<AppState> {
 }
 
 /// Whether the org has a contact point of this name.
-#[allow(dead_code)] // for the policy check, which lives in policies.rs
 pub async fn exists(pool: &PgPool, org_id: i64, name: &str) -> Result<bool, sqlx::Error> {
     sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM contact_point WHERE org_id = $1 AND name = $2)")
         .bind(org_id)
@@ -221,12 +220,14 @@ async fn create(
     Ok((StatusCode::ACCEPTED, Json(json!(point))))
 }
 
-/// Refuses to take away the last integration of a name that the policy tree still routes to.
+/// Refuses to take away the last integration of a name that a policy or a rule still sends to.
 async fn keep_routed(pool: &PgPool, org_id: i64, uid: &str, name: &str) -> Result<(), Error> {
     let orphaned: bool = sqlx::query_scalar(
         "SELECT NOT EXISTS (SELECT 1 FROM contact_point WHERE org_id = $1 AND name = $3 AND uid <> $2)
-             AND EXISTS (SELECT 1 FROM notification_policy WHERE org_id = $1 AND jsonb_path_exists(
-                 tree, '$.**.receiver ? (@ == $name)', jsonb_build_object('name', $3::text)))",
+             AND (EXISTS (SELECT 1 FROM notification_policy WHERE org_id = $1 AND jsonb_path_exists(
+                 tree, '$.**.receiver ? (@ == $name)', jsonb_build_object('name', $3::text)))
+             OR EXISTS (SELECT 1 FROM alert_rule WHERE org_id = $1
+                 AND spec -> 'notification_settings' ->> 'receiver' = $3))",
     )
     .bind(org_id)
     .bind(uid)
@@ -297,6 +298,14 @@ async fn remove(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>
         .execute(&pool)
         .await?;
     Ok(StatusCode::ACCEPTED)
+}
+
+/// Makes a contact point with one webhook, for tests that need a name to send to.
+#[cfg(test)]
+pub async fn webhook(pool: &PgPool, uid: &str, name: &str) {
+    let point = json!({ "uid": uid, "name": name, "type": "webhook", "settings": { "url": "http://hook.test" } });
+    let (status, body) = crate::tests::call(pool, "POST", PATH, Some("superadmin"), Some(point)).await;
+    assert_eq!(status, 202, "{body}");
 }
 
 #[cfg(test)]

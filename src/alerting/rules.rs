@@ -401,6 +401,27 @@ mod tests {
     }
 
     #[test]
+    fn the_texts_of_an_alert_can_mention_its_labels_and_values() {
+        let mut one = rule("full", "Disk full");
+        one["labels"] = json!({ "level": "{{ if gt $values.B.Value 90.0 }}page{{ else }}mail{{ end }}" });
+        one["annotations"] = json!({
+            "summary": "{{ $labels.host }} is {{ $values.B }}% full in {{ $labels.grafana_folder }}",
+            "all": "{{ $value }}", "broken": "{{ if }"
+        });
+        let one: Rule = serde_json::from_value(one).unwrap();
+        let series = Labels::from([("host".into(), "a".into())]);
+        let queries = json!({ "B": { "Labels": series, "Value": 97.5 } });
+        let (labels, annotations) = one.texts("Infra", &series, &queries);
+        assert_eq!(
+            (labels["level"].as_str(), labels["alertname"].as_str()),
+            ("page", "Disk full")
+        );
+        assert_eq!(annotations["summary"], "a is 97.5% full in Infra");
+        assert_eq!(annotations["all"], "[ var='B' labels={host=a} value=97.5 ]");
+        assert_eq!(annotations["broken"], "{{ if }", "shown as it was written");
+    }
+
+    #[test]
     fn durations_are_strict() {
         assert_eq!(seconds("1h30m"), Some(5400));
         assert_eq!(seconds(""), Some(0));
