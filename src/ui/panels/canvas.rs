@@ -36,6 +36,7 @@ struct View<'a> {
     width: f64,
     height: f64,
     elements: Vec<Element>,
+    cut: bool,
 }
 
 /// The newest value of the column or series with this name.
@@ -64,17 +65,16 @@ fn element(panel: &Panel, options: &Options, item: &Value) -> Element {
         Some(field) => latest(panel, field),
         None => config["fixed"].as_str().map(str::to_owned),
     };
-    let (mut level, mut words, mut text) = Default::default();
-    if field.is_some() {
-        let value = raw.as_deref().and_then(|v| v.parse::<f64>().ok());
-        (level, words) = value.map(|v| options.level(v)).unwrap_or_default();
-        match options.map(raw.as_deref()) {
-            Some(mapped) => (text, level) = mapped,
-            None => text = value.map(number).or(raw).unwrap_or_else(|| "No data".into()),
+    let value = field.and(raw.as_deref()).and_then(|v| v.parse::<f64>().ok());
+    let (mut level, words) = value.map(|v| options.level(v)).unwrap_or_default();
+    let text = match field.and_then(|_| options.map(raw.as_deref())) {
+        Some(mapped) => {
+            level = mapped.1;
+            mapped.0
         }
-    } else {
-        text = raw.unwrap_or_default();
-    }
+        None if field.is_some() => value.map(number).or(raw).unwrap_or_else(|| "No data".into()),
+        None => raw.unwrap_or_default(),
+    };
     Element {
         name: item["name"].as_str().unwrap_or(kind).to_owned(),
         round: matches!(kind, "ellipse" | "server"),
@@ -111,6 +111,7 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         width: elements.iter().map(|e| e.x + e.width).fold(1.0, f64::max) + 1.0,
         height: elements.iter().map(|e| e.y + e.height).fold(1.0, f64::max) + 1.0,
         elements,
+        cut: stored.as_array().is_some_and(|list| list.len() > MAX_ELEMENTS),
     }
     .render()
 }
@@ -140,6 +141,8 @@ mod tests {
         assert!(html.contains(">7.5</text>") && html.contains("No data") && html.contains("&#60;Pumps&#62;"));
         assert_eq!(html.matches("<ellipse").count(), 1);
         assert!(drawn(draw, json!({}), vec![]).contains("No elements yet"));
+        let many = vec![json!({ "type": "text" }); MAX_ELEMENTS + 1];
+        assert!(drawn(draw, json!({ "root": { "elements": many } }), vec![]).contains("first 100 elements"));
         assert!(drawn(draw, json!({ "root": { "elements": "[{" } }), vec![]).contains("not valid JSON"));
     }
 }
