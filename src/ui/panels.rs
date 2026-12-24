@@ -552,11 +552,11 @@ fn counted(series: &[Series], size: Option<f64>, log: Option<f64>) -> Heat {
             (format!("{} to {}", number(edge.0), number(edge.1)), cells.collect())
         })
         .collect();
+    // The counts each strength covers, none for a strength no count can have.
     let legend = (1..=4)
-        .map(|s| {
-            let (low, high) = ((s - 1) * top / 4 + 1, s * top / 4);
-            (s, format!("{low} to {} readings", high.max(low)))
-        })
+        .map(|s| (s, (s - 1) * top / 4 + 1, s * top / 4))
+        .filter(|(_, low, high)| low <= high)
+        .map(|(s, low, high)| (s, format!("{low} to {high} readings")))
         .collect();
     Heat {
         times: columns.iter().map(|c| (c[0], clock(c[0], false))).collect(),
@@ -1612,7 +1612,8 @@ mod tests {
     fn heatmap_has_a_cell_per_series_and_time_with_its_value() {
         let data = [series("a", &[0.0, 10.0]), series("b", &[5.0])];
         let html = render(json!({ "type": "heatmap" }), &data, &[]);
-        assert_eq!(html.matches("<td").count(), 4);
+        let (cells, _) = html.split_once("heat-key").unwrap();
+        assert_eq!(cells.matches("<td").count(), 4);
         assert!(html.contains("heat-4") && html.contains("heat-0") && html.contains("No data"));
     }
 
