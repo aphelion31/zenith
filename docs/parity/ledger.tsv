@@ -333,7 +333,7 @@ app	logsdrilldown	done	/explore/logs, /explore/logs/settings and /api/logs-drill
 app	playlist	done
 app	plugins	n/a	Zenith loads no plugins
 app	preferences	done
-app	provisioning	todo	Git sync reads, writes back, exports by push job, keeps a job history and takes webhooks. Missing: the plain git protocol and saved connections
+app	provisioning	todo	Git sync reads, writes back, exports by push job, keeps a job history, saved connections and webhooks. Missing: the plain git protocol and OAuth sign-in to a Git host
 app	quotas	done
 app	scope	done	/scopes and /api/scopes: label filters, dashboards, links, a heading and a default
 app	secret	todo	Secure values are built. Missing: external keepers
@@ -1014,7 +1014,7 @@ config	provisioning.allow_insecure	done
 config	provisioning.allowed_git_urls	done
 config	provisioning.allowed_targets	done
 config	provisioning.bootstrap_path	done
-config	provisioning.connection_types	todo
+config	provisioning.connection_types	done
 config	provisioning.enabled	done
 config	provisioning.folder_counts_enabled	n/a	Tells upstream's migration tool whether a separate folder counts service exists, and Zenith is one program with one database
 config	provisioning.max_file_size	done
@@ -1416,7 +1416,7 @@ resource	ConditionalRenderingData	done
 resource	ConditionalRenderingGroup	done
 resource	ConditionalRenderingTimeRangeSize	done
 resource	ConditionalRenderingVariable	done
-resource	Connection	todo	Git sync has no saved connection to a Git provider
+resource	Connection	done
 resource	ConstantVariable	done	Edited in dashboard settings and applied on the dashboard
 resource	Correlation	done
 resource	CustomAPI	done
