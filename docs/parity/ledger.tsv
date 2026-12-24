@@ -1744,7 +1744,7 @@ toggle	alertingAIAnalyzeCentralStateHistory	n/a	Depends on the hosted upstream a
 toggle	alertingAIGenTemplates	n/a	Depends on the hosted upstream assistant service
 toggle	alertingAlertListPanelEnhancements	todo	The single number of an alert list panel does not link to the alert list with its filters
 toggle	alertingBacktesting	todo	A rule cannot be tested against past data
-toggle	alertingDisableSendAlertsExternal	n/a	Switches off forwarding to external Alertmanagers, which Zenith never does; the forwarding itself is tracked by the /alerting/admin routes
+toggle	alertingDisableSendAlertsExternal	done	Each org picks where alerts go on /alerting/admin
 toggle	alertingEnrichmentAssistantInvestigations	n/a	Depends on the hosted upstream assistant service
 toggle	alertingEnrichmentPerRule	n/a	Alert enrichment belongs to the hosted upstream product, the open source tree has no code that enriches alerts
 toggle	alertingIgnorePendingForNoDataAndError	todo	NoData and Error always wait the pending period, there is no option to fire at once
@@ -1814,7 +1814,7 @@ toggle	cloudWatchBatchQueries	done
 toggle	cloudWatchCrossAccountQuerying	done
 toggle	cloudWatchNewLabelParsing	done
 toggle	cloudWatchRoundUpEndTime	done
-toggle	configurableSchedulerTick	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
+toggle	configurableSchedulerTick	todo	The operator cannot set unified_alerting.scheduler_tick_interval
 toggle	connectionsFilterSidebar	todo	The add source page lists every type with no way to filter it
 toggle	crashDetection	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
 toggle	createAlertRuleFromPanel	todo	A panel has no way to start an alert rule from its query
