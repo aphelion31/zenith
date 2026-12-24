@@ -14,7 +14,11 @@ use axum::{
 };
 use sqlx::PgPool;
 
-use super::{Key, bad, find_uid, http};
+use super::{
+    Key, bad,
+    cache::{self, Kept},
+    find_uid, http,
+};
 use crate::{AppState, access, error::Error, session::Session};
 
 pub fn router() -> Router<AppState> {
@@ -78,12 +82,26 @@ async fn handle(
         None => raw.to_owned(),
     };
     let secrets = key.open(&source.owner(), &source.secrets)?;
-    let (status, kind, body) = match http::forward(&source, &secrets, method, &target, &headers, body.into()).await {
-        Ok(answer) => answer,
-        Err(message) => {
-            let body = serde_json::json!({ "message": message });
-            return Ok((StatusCode::BAD_GATEWAY, axum::Json(body)).into_response());
-        }
+    // Only resources are kept: the proxy passes on whatever a client asks for.
+    let resource = method == Method::GET && !uri.path().contains("/proxy/uid/");
+    let cached = match resource {
+        true => cache::slot(&pool, &source, true, |_| target.clone()).await?,
+        false => None,
+    };
+    let (status, kind, body) = match cached.as_ref().and_then(cache::Slot::get) {
+        Some(Kept::Resource(status, kind, body)) => (status, kind, body),
+        _ => match http::forward(&source, &secrets, method, &target, &headers, body.into()).await {
+            Ok((status, kind, body)) => {
+                if let Some(slot) = cached.filter(|_| status.is_success()) {
+                    slot.put(Kept::Resource(status, kind.clone(), body.clone()), body.len());
+                }
+                (status, kind, body)
+            }
+            Err(message) => {
+                let body = serde_json::json!({ "message": message });
+                return Ok((StatusCode::BAD_GATEWAY, axum::Json(body)).into_response());
+            }
+        },
     };
     let status = match status {
         // Would read as "your session ended".
