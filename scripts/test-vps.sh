@@ -2,7 +2,7 @@
 # Purpose: Run format, clippy and tests for a git ref on the VPS, inside Docker, never on the Mac.
 # Caller: Developers and agents, `sh scripts/test-vps.sh [git-ref]`.
 # Dependencies: git, ssh access to the VPS, Docker on the VPS.
-# Main functions: Ship a source archive, guard on free memory, run cargo in a capped container.
+# Main functions: Ship a source archive, guard on free memory, run cargo in a capped container next to a throwaway database.
 # Side effects: Log in ~/deploy-logs, image zenith-ci and zenith-cargo-* cache volumes on the VPS.
 set -eu
 
@@ -25,9 +25,21 @@ free_mb=$(awk '/^MemAvailable:/ {print int($2 / 1024)}' /proc/meminfo)
 # Toolchain image, so rustfmt, clippy and musl-dev are not installed again on every run.
 printf 'FROM rust:1-alpine\nRUN apk add --no-cache musl-dev && rustup component add rustfmt clippy\n' \
   | docker build -q -t zenith-ci - >"$log" 2>&1 || { tail -20 "$log"; exit 5; }
+# Throwaway PostgreSQL in memory on a private network. sqlx gives every test its own database.
+net=zenith-test-$rev-$$
+trap 'docker stop "$net" >/dev/null 2>&1 || true; docker network rm "$net" >/dev/null 2>&1 || true' EXIT
+docker network create "$net" >/dev/null
+docker run -d --rm --name "$net" --network "$net" --network-alias db --cpus 1 --memory 512m \
+  --tmpfs /var/lib/postgresql/data -e POSTGRES_PASSWORD=zenith postgres:17-alpine >/dev/null
+i=0
+until docker exec "$net" pg_isready -q -h 127.0.0.1 -U postgres; do
+  i=$((i + 1)); [ "$i" -lt 60 ] || { echo "test database did not start" >&2; exit 6; }
+  sleep 1
+done
 # Low CPU weight and two cores at most, so production containers always win.
 status=0
 docker run --rm --cpus 2 --cpu-shares 128 --memory 3g -e CARGO_BUILD_JOBS=2 \
+  --network "$net" -e DATABASE_URL=postgres://postgres:zenith@db:5432/postgres \
   -v "$src:/app:ro" -v zenith-cargo-registry:/usr/local/cargo/registry -v zenith-cargo-target:/target \
   -e CARGO_TARGET_DIR=/target -w /app zenith-ci sh -c '
     set -e

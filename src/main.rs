@@ -1,25 +1,31 @@
-//! Zenith entry point: read the environment, serve HTTP, stop cleanly on SIGTERM.
+//! Zenith entry point: read the environment, migrate the database, serve HTTP, stop on SIGTERM.
 
+mod error;
+mod orgs;
+mod session;
 mod sso;
 
 use anyhow::Context as _;
-use axum::{Json, Router, routing::get};
+use axum::{Json, Router, extract::FromRef, routing::get};
 use serde_json::{Value, json};
-use sso::{Identity, Secret};
+use sqlx::{PgPool, postgres::PgPoolOptions};
+use sso::Secret;
 
-fn app(secret: Secret) -> Router {
+#[derive(Clone, FromRef)]
+pub struct AppState {
+    pool: PgPool,
+    secret: Secret,
+}
+
+fn app(state: AppState) -> Router {
     Router::new()
-        .route("/api/user", get(current_user))
         .route("/health", get(health))
-        .with_state(secret)
+        .merge(orgs::router())
+        .with_state(state)
 }
 
 async fn health() -> Json<Value> {
     Json(json!({ "status": "ok", "version": env!("CARGO_PKG_VERSION") }))
-}
-
-async fn current_user(user: Identity) -> Json<Identity> {
-    Json(user)
 }
 
 async fn shutdown() {
@@ -31,14 +37,24 @@ async fn shutdown() {
     }
 }
 
+fn required(name: &'static str) -> anyhow::Result<String> {
+    std::env::var(name).with_context(|| format!("{name} is not set"))
+}
+
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt().init();
-    let secret = Secret::new(&std::env::var("ZENITH_SSO_SECRET").context("ZENITH_SSO_SECRET is not set")?)?;
+    let secret = Secret::new(&required("ZENITH_SSO_SECRET")?)?;
+    let pool = PgPoolOptions::new()
+        .max_connections(10)
+        .connect(&required("ZENITH_DATABASE_URL")?)
+        .await
+        .context("connect to PostgreSQL")?;
+    sqlx::migrate!().run(&pool).await.context("migrate the database")?;
     let bind = std::env::var("ZENITH_BIND").unwrap_or_else(|_| "127.0.0.1:3000".into());
     let listener = tokio::net::TcpListener::bind(&bind).await?;
     tracing::info!(%bind, "zenith is listening");
-    axum::serve(listener, app(secret))
+    axum::serve(listener, app(AppState { pool, secret }))
         .with_graceful_shutdown(shutdown())
         .await?;
     Ok(())
@@ -50,40 +66,42 @@ mod tests {
     use axum::{body::Body, http::Request};
     use tower::ServiceExt as _;
 
-    async fn get(path: &str, ticket: Option<String>) -> (u16, Value) {
-        let mut req = Request::get(path);
-        if let Some(ticket) = ticket {
-            req = req.header(sso::HEADER, ticket);
+    /// Sends one request through the full router. `role` signs a ticket for `<role>@example.com`.
+    pub async fn call(
+        pool: &PgPool,
+        method: &str,
+        path: &str,
+        role: Option<&str>,
+        body: Option<Value>,
+    ) -> (u16, Value) {
+        let mut req = Request::builder().method(method).uri(path);
+        if let Some(role) = role {
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::SystemTime::UNIX_EPOCH)
+                .unwrap()
+                .as_secs();
+            let mut claims = sso::tests::claims(role, now + 60);
+            claims["email"] = json!(format!("{role}@example.com"));
+            req = req.header(sso::HEADER, sso::tests::sign(sso::tests::SECRET, &claims));
         }
-        let app = app(Secret::new(sso::tests::SECRET).unwrap());
-        let res = app.oneshot(req.body(Body::empty()).unwrap()).await.unwrap();
+        let body = body.map_or(Body::empty(), |json| Body::from(json.to_string()));
+        let state = AppState {
+            pool: pool.clone(),
+            secret: Secret::new(sso::tests::SECRET).unwrap(),
+        };
+        let req = req.header("content-type", "application/json").body(body).unwrap();
+        let res = app(state).oneshot(req).await.unwrap();
         let status = res.status().as_u16();
-        let body = axum::body::to_bytes(res.into_body(), 4096).await.unwrap();
-        (status, serde_json::from_slice(&body).unwrap_or(Value::Null))
+        let bytes = axum::body::to_bytes(res.into_body(), 1 << 20).await.unwrap();
+        (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
     }
 
-    #[tokio::test]
-    async fn health_is_public_and_reports_the_version() {
-        let (status, body) = get("/health", None).await;
-        assert_eq!(status, 200);
-        assert_eq!(body["version"], env!("CARGO_PKG_VERSION"));
-    }
-
-    #[tokio::test]
-    async fn the_api_needs_a_valid_orbit_ticket() {
-        assert_eq!(get("/api/user", None).await.0, 401);
-        assert_eq!(get("/api/user", Some("forged.00".into())).await.0, 401);
-
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::SystemTime::UNIX_EPOCH)
-            .unwrap()
-            .as_secs();
-        let ticket = sso::tests::sign(sso::tests::SECRET, &sso::tests::claims("user", now + 60));
-        let (status, body) = get("/api/user", Some(ticket)).await;
-        assert_eq!(status, 200);
-        assert_eq!(
-            body,
-            json!({ "email": "ops@example.com", "name": "Ops", "role": "user" })
-        );
+    #[sqlx::test]
+    async fn health_is_public_and_the_api_is_not(pool: PgPool) {
+        let (status, body) = call(&pool, "GET", "/health", None, None).await;
+        assert_eq!((status, &body["version"]), (200, &json!(env!("CARGO_PKG_VERSION"))));
+        let (status, body) = call(&pool, "GET", "/api/user", None, None).await;
+        assert_eq!(status, 401);
+        assert!(body["message"].is_string());
     }
 }
