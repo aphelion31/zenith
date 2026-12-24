@@ -97,3 +97,29 @@ async fn a_viewer_may_look_but_not_add_to_a_dashboard(pool: PgPool) {
     let saved: Value = call(&pool, "GET", "/api/dashboards/uid/web", ADMIN, None).await.1;
     assert!(saved["dashboard"]["panels"].as_array().is_none_or(Vec::is_empty));
 }
+
+#[sqlx::test]
+async fn metric_names_of_a_source_link_into_explore(pool: PgPool) {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let names = axum::Router::new().fallback(|| async { r#"{"status":"success","data":["up","<b>x","go_info"]}"# });
+    tokio::spawn(async move { axum::serve(listener, names).await });
+    let body = json!({ "name": "P", "uid": "p", "type": "prometheus", "url": url });
+    assert_eq!(call(&pool, "POST", "/api/datasources", ADMIN, Some(body)).await.0, 200);
+
+    let (status, _, html) = send(&pool, "user", "/explore/metrics", None).await;
+    assert!(
+        status == 200 && html.contains("go_info") && !html.contains("<b>x"),
+        "{html}"
+    );
+    let (_, _, html) = send(&pool, "user", "/explore/metrics?source=p&filter=UP", None).await;
+    assert!(html.contains("q=up") && !html.contains("go_info"), "{html}");
+}
+
+#[sqlx::test]
+async fn only_a_superadmin_gets_the_support_bundle(pool: PgPool) {
+    let path = "/admin/server/support-bundle";
+    assert_eq!(send(&pool, "user", path, None).await.0, 403);
+    let (status, _, body) = send(&pool, "superadmin", path, None).await;
+    assert!(status == 200 && body.contains("\"statistics\""), "{body}");
+}
