@@ -8,8 +8,8 @@ use askama::Template;
 use axum::{
     Extension, Form, Json, Router,
     extract::{Path, Query, State},
-    http::StatusCode,
-    response::Response,
+    http::{StatusCode, header},
+    response::{IntoResponse as _, Response},
     routing::get,
 };
 use serde::Deserialize;
@@ -36,6 +36,7 @@ pub fn router() -> Router<AppState> {
         .route("/admin/server/orgs/{id}", get(org).post(change_org))
         .route("/admin/server/stats", get(stats))
         .route("/admin/server/settings", get(settings))
+        .route("/admin/server/support-bundle", get(support_bundle))
         .route("/admin/roles", get(role_list).post(add_role))
         .route("/admin/roles/{uid}", get(role).post(change_role))
 }
@@ -433,6 +434,22 @@ async fn stats(Extension(base): Extension<Base>, State(pool): State<PgPool>, me:
         values,
     };
     page(StatusCode::OK, &shown)
+}
+
+/// What helps someone find a fault: version, counts and settings. The settings hold no secrets.
+async fn support_bundle(Extension(base): Extension<Base>, State(pool): State<PgPool>, me: Me) -> Response {
+    let (_, me) = superadmin!(base, pool, me);
+    let Json(stats) = loaded!(base, orgs::stats(me.clone(), State(pool.clone())).await);
+    let Json(settings) = loaded!(base, platform::settings(me, State(pool)).await);
+    let bundle = json!({ "version": env!("CARGO_PKG_VERSION"), "statistics": stats, "settings": settings });
+    let headers = [
+        (header::CONTENT_TYPE, "application/json"),
+        (
+            header::CONTENT_DISPOSITION,
+            "attachment; filename=\"zenith-support.json\"",
+        ),
+    ];
+    (headers, format!("{bundle:#}")).into_response()
 }
 
 async fn settings(Extension(base): Extension<Base>, State(pool): State<PgPool>, me: Me) -> Response {
