@@ -11,7 +11,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use super::{DataSource, Key, Secrets, bad, expr, find_uid, http, sql, transform};
+use super::{DataSource, Key, Secrets, bad, elastic, expr, find_uid, http, influx, sql, transform, tsdb};
 use crate::{
     error::Error,
     frame::{Field, Frame, Values},
@@ -227,6 +227,10 @@ async fn run(source: &DataSource, secrets: &Secrets, query: &Value, range: Range
         "loki" => http::loki(source, secrets, query, range).await,
         "postgres" | "grafana-postgresql-datasource" | "mysql" => sql::query(source, secrets, query, range).await,
         "testdata" | "grafana-testdata-datasource" => testdata(query, range),
+        "influxdb" => influx::query(source, secrets, query, range).await,
+        "elasticsearch" | "grafana-opensearch-datasource" => elastic::query(source, secrets, query, range).await,
+        "graphite" => tsdb::graphite(source, secrets, query, range).await,
+        "opentsdb" => tsdb::opentsdb(source, secrets, query, range).await,
         other => Err(format!("Queries on {other} data sources are not supported yet")),
     }
 }
@@ -236,6 +240,10 @@ pub async fn health(source: &DataSource, secrets: &Secrets) -> Result<(), String
         "prometheus" | "loki" => http::health(source, secrets).await,
         "postgres" | "grafana-postgresql-datasource" | "mysql" => sql::health(source, secrets).await,
         "testdata" | "grafana-testdata-datasource" => Ok(()),
+        "influxdb" => influx::health(source, secrets).await,
+        "elasticsearch" | "grafana-opensearch-datasource" => elastic::health(source, secrets).await,
+        "graphite" => tsdb::graphite_health(source, secrets).await,
+        "opentsdb" => tsdb::opentsdb_health(source, secrets).await,
         other => Err(format!("Health checks for {other} data sources are not supported yet")),
     }
 }

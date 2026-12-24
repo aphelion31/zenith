@@ -107,7 +107,7 @@ pub(crate) async fn guarded_client(url: &str) -> Result<Client, String> {
         .map_err(|error| error.to_string())
 }
 
-async fn client(source: &DataSource) -> Result<(Client, String), String> {
+pub async fn client(source: &DataSource) -> Result<(Client, String), String> {
     let client = guarded_client(&source.url).await?;
     Ok((client, source.url.trim_end_matches('/').to_owned()))
 }
@@ -168,18 +168,32 @@ pub async fn forward(
     Ok((status, kind, read(response).await?))
 }
 
-/// Sends and returns the `data` of a successful answer.
-async fn send(source: &DataSource, secrets: &Secrets, request: RequestBuilder) -> Result<Value, String> {
+/// Sends with the data source's credentials and returns the body of a successful answer.
+pub async fn fetch(source: &DataSource, secrets: &Secrets, request: RequestBuilder) -> Result<Vec<u8>, String> {
     let response = authorize(source, secrets, request).send().await.map_err(failed)?;
     let status = response.status();
     let body = read(response).await?;
-    let mut json: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
-    if !status.is_success() || json["status"] != "success" {
-        let detail = json["error"]
-            .as_str()
-            .map(str::to_owned)
-            .unwrap_or_else(|| String::from_utf8_lossy(&body).chars().take(300).collect());
-        return Err(format!("Data source answered {status}: {detail}"));
+    if status.is_success() {
+        return Ok(body);
+    }
+    let json: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
+    let detail = json["error"]
+        .as_str()
+        .map(str::to_owned)
+        .unwrap_or_else(|| String::from_utf8_lossy(&body).chars().take(300).collect());
+    Err(format!("Data source answered {status}: {detail}"))
+}
+
+pub async fn json(source: &DataSource, secrets: &Secrets, request: RequestBuilder) -> Result<Value, String> {
+    let body = fetch(source, secrets, request).await?;
+    serde_json::from_slice(&body).map_err(|_| "The data source did not answer with JSON".to_owned())
+}
+
+/// The `data` of the Prometheus and Loki response envelope.
+async fn send(source: &DataSource, secrets: &Secrets, request: RequestBuilder) -> Result<Value, String> {
+    let mut json = json(source, secrets, request).await?;
+    if json["status"] != "success" {
+        return Err(format!("Data source answered: {}", json["error"]));
     }
     Ok(json["data"].take())
 }
@@ -195,7 +209,7 @@ pub async fn health(source: &DataSource, secrets: &Secrets) -> Result<(), String
 }
 
 /// Seconds between two points of a range query.
-fn step_secs(query: &Value, range: Range) -> i64 {
+pub fn step_secs(query: &Value, range: Range) -> i64 {
     let span = range.to - range.from;
     let points = query["maxDataPoints"].as_i64().unwrap_or(1000).clamp(1, MAX_POINTS);
     let wanted = query["intervalMs"].as_i64().unwrap_or(0);
@@ -255,16 +269,38 @@ fn labels(value: &Value) -> Labels {
         .collect()
 }
 
+/// `{a="1", b="2"}`
+pub fn label_text(labels: &Labels) -> String {
+    let pairs: Vec<String> = labels
+        .iter()
+        .filter(|(name, _)| *name != "__name__")
+        .map(|(name, value)| format!("{name}=\"{value}\""))
+        .collect();
+    format!("{{{}}}", pairs.join(", "))
+}
+
+/// An alias pattern of the InfluxDB and OpenTSDB editors: `$measurement`, `$col`, `$tag_x`, `[[x]]`.
+pub fn alias(pattern: Option<&str>, measurement: &str, column: &str, labels: &Labels) -> Option<String> {
+    let mut name = pattern.filter(|p| !p.is_empty())?.to_owned();
+    // Longer names first, so `$tag_hostname` is not read as `$tag_host`.
+    for (tag, value) in labels.iter().rev() {
+        name = name
+            .replace(&format!("$tag_{tag}"), value)
+            .replace(&format!("[[tag_{tag}]]"), value);
+    }
+    for (word, value) in [("measurement", measurement), ("col", column)] {
+        name = name
+            .replace(&format!("${word}"), value)
+            .replace(&format!("[[{word}]]"), value);
+    }
+    Some(name)
+}
+
 /// `{{label}}` in the legend format is replaced by the label value.
 fn series_name(legend: &str, labels: &Labels) -> String {
     if legend.is_empty() || legend == "__auto" {
-        let pairs: Vec<String> = labels
-            .iter()
-            .filter(|(name, _)| *name != "__name__")
-            .map(|(name, value)| format!("{name}=\"{value}\""))
-            .collect();
         let metric = labels.get("__name__").map_or("", String::as_str);
-        return format!("{metric}{{{}}}", pairs.join(", "));
+        return format!("{metric}{}", label_text(labels));
     }
     let mut name = String::new();
     let mut rest = legend;

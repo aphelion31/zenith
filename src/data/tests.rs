@@ -91,10 +91,22 @@ async fn crud_keeps_credentials_encrypted_and_private(pool: PgPool) {
     );
     assert_eq!(out["datasource"]["version"], 2);
 
-    // Pointing it elsewhere drops the secret, so an editor cannot send it to their own server.
+    // Pointing it elsewhere needs the secret again, so an editor cannot send it to their own server.
+    for (key, value) in [("url", "http://10.0.0.2:9090"), ("type", "loki")] {
+        let mut moved = change.clone();
+        moved[key] = json!(value);
+        let (status, out) = call(&pool, "PUT", &path, ADMIN, Some(moved)).await;
+        assert_eq!(status, 400, "{out}");
+        assert_eq!(out["message"], "Enter the credentials again when the address changes");
+    }
     change["url"] = json!("http://10.0.0.2:9090");
-    let out = call(&pool, "PUT", &path, ADMIN, Some(change)).await.1;
-    assert_eq!(out["datasource"]["secureJsonFields"], json!({}));
+    change["secureJsonData"] = json!({ "basicAuthPassword": "again" });
+    let (status, out) = call(&pool, "PUT", &path, ADMIN, Some(change)).await;
+    assert_eq!(status, 200, "{out}");
+    assert_eq!(
+        out["datasource"]["secureJsonFields"],
+        json!({ "basicAuthPassword": true })
+    );
 
     assert_eq!(call(&pool, "DELETE", &path, ADMIN, None).await.0, 200);
     assert_eq!(call(&pool, "GET", &path, ADMIN, None).await.0, 404);
@@ -568,4 +580,269 @@ async fn a_query_may_have_its_own_time_range(pool: PgPool) {
     let mut wrong = csv("A");
     wrong["timeRange"] = json!({ "from": "yesterday" });
     assert_eq!(query(&pool, json!([wrong])).await.0, 400);
+}
+
+async fn text_stub(reply: &'static str) -> String {
+    let app = Router::new().fallback(move || async move { reply });
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    url
+}
+
+/// Creates a source of this type, checks its health and runs one query.
+async fn roundtrip(pool: &PgPool, mut source: Value, query_body: Value) -> Value {
+    source["name"] = source["type"].clone();
+    let uid = create(pool, source).await;
+    let health = call(pool, "GET", &format!("/api/datasources/uid/{uid}/health"), ADMIN, None).await;
+    assert_eq!(health.0, 200, "{}", health.1);
+    let mut body = query_body;
+    body["refId"] = json!("A");
+    body["datasource"] = json!({ "uid": uid });
+    let (status, out) = query(pool, json!([body])).await;
+    assert_eq!(status, 200, "{out}");
+    out
+}
+
+#[sqlx::test]
+async fn graphite_targets(pool: PgPool) {
+    let (url, seen) = stub(json!([{ "target": "cpu", "tags": { "name": "cpu" },
+                                    "datapoints": [[1.5, 1700000000], [null, 1700000010]] }]))
+    .await;
+    let source = json!({ "type": "graphite", "url": url });
+    let out = roundtrip(&pool, source, json!({ "target": "aliasByNode(servers.*.cpu, 1)" })).await;
+    assert_eq!(out["results"]["A"]["frames"][0]["schema"]["name"], "cpu");
+    assert_eq!(
+        values(&out, "A"),
+        json!([[1700000000000_i64, 1700000010000_i64], [1.5, null]])
+    );
+    let seen = seen.lock().unwrap().join("\n");
+    assert!(
+        seen.contains("/render") && seen.contains("from=1700000000&until=1700000060"),
+        "{seen}"
+    );
+}
+
+#[sqlx::test]
+async fn opentsdb_metrics(pool: PgPool) {
+    let (url, seen) = stub(json!([{ "metric": "cpu", "tags": { "host": "a" },
+                                    "dps": { "1700000010": 2, "1700000000": 1 } }]))
+    .await;
+    let out = roundtrip(
+        &pool,
+        json!({ "type": "opentsdb", "url": url }),
+        json!({ "metric": "cpu", "aggregator": "sum", "downsampleInterval": "1m", "downsampleAggregator": "avg",
+                "alias": "cpu on $tag_host", "shouldComputeRate": true, "tags": { "host": "*" } }),
+    )
+    .await;
+    assert_eq!(out["results"]["A"]["frames"][0]["schema"]["name"], "cpu on a");
+    assert_eq!(
+        values(&out, "A"),
+        json!([[1700000000000_i64, 1700000010000_i64], [1.0, 2.0]])
+    );
+    let seen = seen.lock().unwrap().join("\n");
+    assert!(
+        seen.contains("/api/query") && seen.contains(r#""downsample":"1m-avg""#),
+        "{seen}"
+    );
+    assert!(seen.contains(r#""rate":true"#), "{seen}");
+}
+
+#[sqlx::test]
+async fn influxql_from_the_query_builder(pool: PgPool) {
+    let (url, seen) = stub(json!({ "results": [{ "series": [
+        { "name": "cpu", "tags": { "host": "a" }, "columns": ["time", "mean"], "values": [[1700000000000_i64, 3]] }
+    ] }] }))
+    .await;
+    let out = roundtrip(
+        &pool,
+        json!({ "type": "influxdb", "url": url, "jsonData": { "dbName": "metrics" },
+                "secureJsonData": { "token": "tk" } }),
+        json!({ "measurement": "cpu", "policy": "default", "alias": "$measurement $tag_host $col",
+                "select": [[{ "type": "field", "params": ["value"] }, { "type": "mean", "params": [] }]],
+                "tags": [{ "key": "host", "operator": "=", "value": "a'b" }],
+                "groupBy": [{ "type": "time", "params": ["$__interval"] }, { "type": "tag", "params": ["host"] },
+                            { "type": "fill", "params": ["null"] }],
+                "intervalMs": 10000 }),
+    )
+    .await;
+    assert_eq!(out["results"]["A"]["frames"][0]["schema"]["name"], "cpu a mean");
+    assert_eq!(values(&out, "A"), json!([[1700000000000_i64], [3.0]]));
+    let seen = seen.lock().unwrap().join("\n");
+    let sent = reqwest::Url::parse(&format!(
+        "http://x/?{}",
+        seen.lines().last().unwrap().split(' ').nth(1).unwrap()
+    ));
+    let q = sent.unwrap().query_pairs().find(|p| p.0 == "q").unwrap().1.into_owned();
+    assert_eq!(
+        q,
+        "SELECT mean(\"value\") FROM \"cpu\" WHERE (\"host\" = 'a\\'b') AND time >= 1700000000000ms and \
+         time <= 1700000060000ms GROUP BY time(10000ms), \"host\" fill(null)"
+    );
+    assert!(seen.contains("db=metrics") && seen.contains("auth=Token tk"), "{seen}");
+}
+
+#[sqlx::test]
+async fn influxdb_flux_and_sql(pool: PgPool) {
+    let csv = "#datatype,string,long,dateTime:RFC3339,double,string\r\n\
+               #group,false,false,false,false,true\r\n\
+               #default,_result,,,,\r\n\
+               ,result,table,_time,_value,host\r\n\
+               ,,0,2023-11-14T22:13:20Z,4.5,a\r\n\
+               ,,1,2023-11-14T22:13:30Z,5,b\r\n";
+    let url = text_stub(csv).await;
+    let flux = json!({ "type": "influxdb", "url": url, "jsonData": { "version": "Flux", "organization": "o" } });
+    let out = roundtrip(&pool, flux, json!({ "query": "from(bucket: v.defaultBucket)" })).await;
+    let frames = &out["results"]["A"]["frames"];
+    assert_eq!(frames[1]["schema"]["fields"][1]["labels"], json!({ "host": "b" }));
+    assert_eq!(values(&out, "A"), json!([[1700000000000_i64], [4.5]]));
+    call(&pool, "DELETE", "/api/datasources/name/influxdb", ADMIN, None).await;
+
+    let (url, seen) = stub(json!([{ "time": "2023-11-14T22:13:20", "host": "a", "load": 2 }])).await;
+    let sql = json!({ "type": "influxdb", "url": url, "jsonData": { "version": "SQL", "dbName": "d" } });
+    let raw = "SELECT time, host, load FROM cpu WHERE $__timeFilter(time)";
+    let out = roundtrip(&pool, sql, json!({ "rawSql": raw, "format": "table" })).await;
+    assert_eq!(values(&out, "A"), json!([[1700000000000_i64], ["a"], [2.0]]));
+    let seen = seen.lock().unwrap().join("\n");
+    assert!(
+        seen.contains("/api/v3/query_sql") && seen.contains("to_timestamp(1700000000)"),
+        "{seen}"
+    );
+}
+
+#[sqlx::test]
+async fn elasticsearch_aggregations(pool: PgPool) {
+    let (url, seen) = stub(json!({ "aggregations": { "2": { "buckets": [
+        { "key": "web", "doc_count": 3, "3": { "buckets": [
+            { "key": 1700000000000_i64, "doc_count": 3, "1": { "value": 7.5 } }
+        ] } }
+    ] } } }))
+    .await;
+    let out = roundtrip(
+        &pool,
+        json!({ "type": "elasticsearch", "url": url, "jsonData": { "index": "[logs-]YYYY.MM.DD", "timeField": "@ts" },
+                "secureJsonData": { "apiKey": "k" } }),
+        json!({ "query": "status:500",
+                "metrics": [{ "id": "1", "type": "avg", "field": "ms" }, { "id": "4", "type": "count" }],
+                "bucketAggs": [{ "id": "2", "type": "terms", "field": "app", "settings": { "size": "5" } },
+                               { "id": "3", "type": "date_histogram", "field": "@ts" }] }),
+    )
+    .await;
+    let frames = &out["results"]["A"]["frames"];
+    assert_eq!(frames[0]["schema"]["fields"][1]["labels"], json!({ "app": "web" }));
+    assert_eq!(values(&out, "A"), json!([[1700000000000_i64], [7.5]]));
+    assert_eq!(frames[1]["data"]["values"][1], json!([3.0]));
+    let seen = seen.lock().unwrap().join("\n");
+    assert!(
+        seen.contains("/logs-*/_search") && seen.contains("auth=ApiKey k"),
+        "{seen}"
+    );
+    assert!(
+        seen.contains(r#""query":"status:500""#) && seen.contains(r#""size":5"#),
+        "{seen}"
+    );
+}
+
+#[sqlx::test]
+async fn elasticsearch_documents(pool: PgPool) {
+    let (url, _) = stub(json!({ "hits": { "hits": [
+        { "_id": "x", "_index": "logs", "_source": { "@timestamp": "2023-11-14T22:13:20Z", "msg": "boom",
+                                                    "http": { "status": 500 } } }
+    ] } }))
+    .await;
+    let out = roundtrip(
+        &pool,
+        json!({ "type": "elasticsearch", "url": url }),
+        json!({ "metrics": [{ "id": "1", "type": "logs" }] }),
+    )
+    .await;
+    let names: Vec<&Value> = out["results"]["A"]["frames"][0]["schema"]["fields"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| &f["name"])
+        .collect();
+    assert_eq!(names, ["@timestamp", "_id", "_index", "http.status", "msg"]);
+    assert_eq!(values(&out, "A")[0], json!([1700000000000_i64]));
+}
+
+#[sqlx::test]
+async fn classic_conditions_of_old_alert_rules(pool: PgPool) {
+    let uid = create(&pool, json!({ "name": "T", "type": "testdata" })).await;
+    let ds = json!({ "uid": uid });
+    let csv = |ref_id: &str, input: &str| json!({ "refId": ref_id, "datasource": ds, "scenarioId": "csv_metric_values", "stringInput": input });
+    let condition = |query: &str, reducer: &str, kind: &str, limit: i64, operator: &str| {
+        json!({ "query": { "params": [query] }, "reducer": { "type": reducer },
+                "evaluator": { "type": kind, "params": [limit] }, "operator": { "type": operator } })
+    };
+    let classic = |ref_id: &str, conditions: Value| {
+        json!({ "refId": ref_id, "datasource": { "uid": "__expr__" }, "type": "classic_conditions",
+                "conditions": conditions })
+    };
+    let (status, out) = query(
+        &pool,
+        json!([
+            classic(
+                "C",
+                json!([
+                    condition("A", "avg", "gt", 1, "and"),
+                    condition("B", "max", "lt", 5, "and")
+                ])
+            ),
+            csv("A", "1,null,5"),
+            csv("B", "10"),
+            classic(
+                "D",
+                json!([
+                    condition("A", "avg", "gt", 1, "and"),
+                    condition("B", "max", "lt", 5, "or")
+                ])
+            ),
+            classic("E", json!([condition("A", "percent_diff", "gt", 300, "and")])),
+        ]),
+    )
+    .await;
+    assert_eq!(status, 200, "{out}");
+    assert_eq!(values(&out, "C"), json!([[0.0]]));
+    assert_eq!(values(&out, "D"), json!([[1.0]]));
+    assert_eq!(values(&out, "E"), json!([[1.0]]));
+}
+
+#[sqlx::test]
+async fn elasticsearch_calendar_intervals(pool: PgPool) {
+    let (url, seen) = stub(json!({ "aggregations": { "2": { "buckets": [] } } })).await;
+    let uid = create(&pool, json!({ "name": "E", "type": "elasticsearch", "url": url })).await;
+    for (interval, want) in [
+        ("1w", r#""calendar_interval":"1w""#),
+        ("1M", r#""calendar_interval":"1M""#),
+        ("1q", r#""calendar_interval":"1q""#),
+        ("1y", r#""calendar_interval":"1y""#),
+        ("2w", r#""fixed_interval":"14d""#),
+        ("5m", r#""fixed_interval":"5m""#),
+    ] {
+        let (status, out) = query(
+            &pool,
+            json!([{ "refId": "A", "datasource": { "uid": uid }, "metrics": [{ "id": "1", "type": "count" }],
+                     "bucketAggs": [{ "id": "2", "type": "date_histogram", "settings": { "interval": interval } }] }]),
+        )
+        .await;
+        assert_eq!(status, 200, "{out}");
+        let sent = seen.lock().unwrap().pop().unwrap();
+        assert!(sent.contains(want), "{interval}: {sent}");
+    }
+}
+
+#[sqlx::test]
+async fn influxql_interval_in_milliseconds(pool: PgPool) {
+    let (url, seen) = stub(json!({ "results": [{}] })).await;
+    let uid = create(&pool, json!({ "name": "I", "type": "influxdb", "url": url })).await;
+    let raw = "SELECT $__interval_ms, $__interval FROM cpu";
+    let (status, out) = query(
+        &pool,
+        json!([{ "refId": "A", "datasource": { "uid": uid }, "query": raw, "rawQuery": true, "intervalMs": 10000 }]),
+    )
+    .await;
+    assert_eq!(status, 200, "{out}");
+    let seen = seen.lock().unwrap().join("\n");
+    assert!(seen.contains("q=SELECT+10000%2C+10000ms+FROM+cpu"), "{seen}");
 }

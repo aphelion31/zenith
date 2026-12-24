@@ -494,6 +494,89 @@ fn threshold(query: &Value, items: Vec<Item>) -> Result<Vec<Item>, String> {
     Ok(items)
 }
 
+// Classic conditions: the single expression of old alert rules.
+
+fn condition(condition: &Value, items: &[Item]) -> Result<Option<bool>, String> {
+    let evaluator = &condition["evaluator"];
+    let how = condition["reducer"]["type"].as_str().unwrap_or("avg");
+    let test = evaluator["type"].as_str().unwrap_or_default();
+    let mut reduced = Vec::new();
+    for item in items {
+        // Unlike the reduce step, unknown values are skipped.
+        let known: Vec<f64> = item
+            .values
+            .iter()
+            .flatten()
+            .copied()
+            .filter(|v| v.is_finite())
+            .collect();
+        let change = |percent: bool, absolute: bool| {
+            let (first, last) = (*known.first()?, *known.last()?);
+            let mut diff = last - first;
+            if percent {
+                diff = diff / first.abs() * 100.0;
+            }
+            Some(if absolute { diff.abs() } else { diff })
+        };
+        let values: Vec<Option<f64>> = known.iter().copied().map(Some).collect();
+        reduced.push(match how {
+            "avg" => aggregate("mean", &values)?,
+            "last" => known.last().copied(),
+            "count_non_null" => (!known.is_empty()).then_some(known.len() as f64),
+            "diff" => change(false, false),
+            "diff_abs" => change(false, true),
+            "percent_diff" => change(true, false),
+            "percent_diff_abs" => change(true, true),
+            _ if known.is_empty() => None,
+            other => aggregate(other, &values)?,
+        });
+    }
+    if test == "no_value" {
+        return Ok(Some(reduced.iter().all(Option::is_none)));
+    }
+    let mut known = Vec::new();
+    for value in reduced.iter().flatten() {
+        let item = Item {
+            labels: Labels::new(),
+            times: None,
+            values: vec![Some(*value)],
+        };
+        let query = serde_json::json!({ "conditions": [{ "evaluator": evaluator }] });
+        known.push(threshold(&query, vec![item])?[0].values[0] == Some(1.0));
+    }
+    Ok((!known.is_empty()).then(|| known.contains(&true)))
+}
+
+/// Conditions are joined from left to right. The result is 1, 0 or unknown when data is missing.
+fn classic(query: &Value, results: &BTreeMap<String, Outcome>) -> Result<Vec<Item>, String> {
+    let mut total: Option<Option<bool>> = None;
+    for part in query["conditions"].as_array().into_iter().flatten() {
+        let name = part["query"]["params"][0]
+            .as_str()
+            .ok_or("A condition names no query")?;
+        let found = condition(part, &input(results, name)?)?;
+        total = Some(match total {
+            None => found,
+            Some(before) if part["operator"]["type"] == "or" => match (before, found) {
+                (Some(true), _) | (_, Some(true)) => Some(true),
+                (Some(false), Some(false)) => Some(false),
+                _ => None,
+            },
+            Some(before) => match (before, found) {
+                (Some(false), _) | (_, Some(false)) => Some(false),
+                (Some(true), Some(true)) => Some(true),
+                _ => None,
+            },
+        });
+    }
+    let total = total.ok_or("There are no conditions")?;
+    Ok(vec![Item {
+        labels: Labels::new(),
+        times: None,
+        values: vec![total.map(truth)],
+    }])
+}
+
 // Evaluation order.
 
 fn input(results: &BTreeMap<String, Outcome>, name: &str) -> Result<Vec<Item>, String> {
@@ -520,6 +603,9 @@ fn run(query: &Value, node: Option<&Node>, results: &BTreeMap<String, Outcome>, 
                 values: vec![value],
             }]),
         });
+    }
+    if query["type"] == "classic_conditions" {
+        return Ok(frames(classic(query, results)?));
     }
     let items = input(results, source_of(query))?;
     let items = match query["type"].as_str() {
@@ -553,6 +639,10 @@ pub fn evaluate(expressions: BTreeMap<String, (Value, Range)>, results: &mut BTr
             let mut needs = Vec::new();
             match node {
                 Some(node) => variables(node, &mut needs),
+                None if query["type"] == "classic_conditions" => {
+                    let conditions = query["conditions"].as_array().into_iter().flatten();
+                    needs.extend(conditions.filter_map(|c| c["query"]["params"][0].as_str()));
+                }
                 None => needs.push(source_of(query)),
             }
             // A name that is no query at all does not block, running it reports the mistake.
