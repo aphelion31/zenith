@@ -143,6 +143,7 @@ async fn require(me: &Session, pool: &PgPool, action: &str) -> Result<(), Error>
         "SELECT EXISTS (SELECT 1 FROM role_permission
          WHERE action = $3 AND (scope = '' OR right(scope, 1) = '*') AND role_id IN (
            SELECT role_id FROM account_role WHERE org_id = $1 AND account_id = $2
+           UNION SELECT role_id FROM global_role_binding WHERE account_id = $2
            UNION SELECT r.role_id FROM team_role r JOIN team_member t USING (org_id, team_id)
            WHERE r.org_id = $1 AND t.account_id = $2))",
     )

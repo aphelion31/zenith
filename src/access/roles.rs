@@ -23,6 +23,10 @@ pub fn router() -> Router<AppState> {
             "/api/access-control/roles/{uid}/assignments",
             get(assignments).put(assign),
         )
+        .route(
+            "/api/access-control/roles/{uid}/global-bindings",
+            get(bindings).put(bind),
+        )
         .route("/api/access-control/users/roles/search", post(search_users))
         .route("/api/access-control/teams/roles/search", post(search_teams))
         .route(
@@ -271,6 +275,7 @@ pub(crate) async fn remove(
     let id = writable(&me, &mut tx, &uid).await?;
     let held: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM account_role WHERE role_id = $1)
+         OR EXISTS (SELECT 1 FROM global_role_binding WHERE role_id = $1)
          OR EXISTS (SELECT 1 FROM team_role WHERE role_id = $1)",
     )
     .bind(id)
@@ -285,6 +290,64 @@ pub(crate) async fn remove(
         .await?;
     tx.commit().await?;
     Ok(Json(json!({ "message": "Role deleted" })))
+}
+
+/// The global role of that uid. Only the superadmin says who holds it everywhere.
+async fn everywhere(me: &Session, tx: &mut PgConnection, uid: &str) -> Result<i64, Error> {
+    me.require_admin()?;
+    let (role_id, global) = find(tx, me.org_id, uid).await?;
+    if !global {
+        return Err(bad("Only a global role can be held in every org"));
+    }
+    Ok(role_id)
+}
+
+async fn bound(tx: &mut PgConnection, role_id: i64) -> Result<Json<Value>, Error> {
+    let users: Vec<i64> =
+        sqlx::query_scalar("SELECT account_id FROM global_role_binding WHERE role_id = $1 ORDER BY account_id")
+            .bind(role_id)
+            .fetch_all(tx)
+            .await?;
+    Ok(Json(json!({ "users": users })))
+}
+
+async fn bindings(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
+    let mut connection = pool.acquire().await?;
+    let role_id = everywhere(&me, &mut connection, &uid).await?;
+    bound(&mut connection, role_id).await
+}
+
+#[derive(Deserialize)]
+struct Bindings {
+    users: Vec<i64>,
+}
+
+/// Replaces who holds the role in every org.
+async fn bind(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(uid): Path<String>,
+    Json(new): Json<Bindings>,
+) -> Result<Json<Value>, Error> {
+    let mut tx = pool.begin().await?;
+    let role_id = everywhere(&me, &mut tx, &uid).await?;
+    sqlx::query("DELETE FROM global_role_binding WHERE role_id = $1")
+        .bind(role_id)
+        .execute(&mut *tx)
+        .await?;
+    let added = sqlx::query(
+        "INSERT INTO global_role_binding (account_id, role_id) SELECT id, $2 FROM account WHERE id = ANY($1)",
+    )
+    .bind(&new.users)
+    .bind(role_id)
+    .execute(&mut *tx)
+    .await?;
+    if added.rows_affected() != new.users.len() as u64 {
+        return Err(bad("One of the users does not exist, or is named twice"));
+    }
+    let found = bound(&mut tx, role_id).await?;
+    tx.commit().await?;
+    Ok(found)
 }
 
 async fn holders(tx: &mut PgConnection, org_id: i64, uid: &str) -> Result<Json<Value>, Error> {

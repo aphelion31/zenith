@@ -327,7 +327,7 @@ app	custom	done
 app	dashboard	done
 app	dashvalidator	done	/dashboards/check and POST /api/dashboards/compatibility
 app	folder	done
-app	iam	todo
+app	iam	done
 app	live	done
 app	logsdrilldown	done	/explore/logs, /explore/logs/settings and /api/logs-drilldown
 app	playlist	done
@@ -1431,7 +1431,7 @@ resource	ElementReference	n/a	Links a layout item to its element inside the upst
 resource	ExternalGroupMapping	n/a	Paid upstream feature: team sync with an identity provider
 resource	Folder	done
 resource	GlobalRole	done
-resource	GlobalRoleBinding	todo	A global role is assigned per org, no binding holds in every org
+resource	GlobalRoleBinding	done
 resource	GridLayout	done
 resource	GridLayoutItem	done
 resource	GroupByVariable	done
