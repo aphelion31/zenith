@@ -671,6 +671,34 @@ async fn rules_hide_panels_rows_and_tabs_and_a_panel_keeps_its_own_time(pool: Pg
 }
 
 #[sqlx::test]
+async fn switches_group_by_and_folder_wide_variables(pool: PgPool) {
+    let element = json!({ "name": "region", "kind": 2,
+        "model": { "name": "region", "type": "custom", "query": "eu,us", "global": true } });
+    let (status, out) = call(&pool, "POST", "/api/library-elements", ADMIN, Some(element)).await;
+    assert_eq!(status, 200, "{out}");
+    let text = json!({ "id": 1, "type": "text", "gridPos": {},
+        "options": { "content": "debug=$debug by ($by) in $region" } });
+    let list = json!([
+        { "name": "debug", "type": "switch", "query": "on,off" },
+        { "name": "by", "type": "groupby", "query": "host,job,path" },
+    ]);
+    save(
+        &pool,
+        json!({ "uid": "v", "title": "Kinds", "templating": { "list": list }, "panels": [text] }),
+    )
+    .await;
+
+    let (status, _, html) = send(&pool, "user", "/d/v", None).await;
+    assert_eq!(status, 200, "{html}");
+    assert!(html.contains("debug=off by (host) in eu"), "{html}");
+    assert!(html.contains("type=\"checkbox\" id=\"var-debug\""), "{html}");
+    // A ticked box sends both values and the first one counts.
+    let address = "/d/v?var-debug=on&var-debug=off&var-by=host&var-by=job&var-region=us";
+    let (_, _, html) = send(&pool, "user", address, None).await;
+    assert!(html.contains("debug=on by (host, job) in us"), "{html}");
+}
+
+#[sqlx::test]
 async fn another_org_cannot_see_or_edit_a_dashboard(pool: PgPool) {
     save(&pool, json!({ "uid": "mine", "title": "Mine" })).await;
     let (_, org) = call(&pool, "POST", "/api/orgs", ADMIN, Some(json!({ "name": "Other" }))).await;

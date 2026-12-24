@@ -102,9 +102,11 @@ fn list_of(tab: &str) -> Option<(&'static str, Vec<Field>)> {
                         ("interval", "Time step"),
                         ("datasource", "Data source"),
                         ("adhoc", "Ad hoc filters"),
+                        ("switch", "On or off"),
+                        ("groupby", "Group by labels"),
                     ],
                 ),
-                field("query", "Query, list, value or data source kind", Long),
+                field("query", "Query, list, value, on and off, or data source kind", Long),
                 field("datasource", "Data source of a query", Source),
                 field("regex", "Keep values matching", Text),
                 choice(
