@@ -1284,6 +1284,15 @@ pub async fn send_from_env(mail: Mail) -> Result<(), String> {
     send_mail(&Smtp::from_env()?, mail).await
 }
 
+/// Drops the page when `emails.content_types` allows plain text only. Plain text always goes,
+/// so a mail program that shows no pages still has something to show.
+fn limit(mail: &mut Mail, types: Option<&str>) {
+    if types.is_some_and(|types| !types.contains("text/html")) {
+        mail.html.clear();
+        mail.picture.clear();
+    }
+}
+
 /// Plain text and page as alternatives, with the picture the page refers to.
 fn content(mail: &Mail) -> Result<MultiPart, String> {
     let text = MultiPart::alternative().singlepart(SinglePart::plain(mail.body.clone()));
@@ -1300,6 +1309,7 @@ fn content(mail: &Mail) -> Result<MultiPart, String> {
 }
 
 pub async fn send_mail(smtp: &Smtp, mut mail: Mail) -> Result<(), String> {
+    limit(&mut mail, std::env::var("ZENITH_EMAILS_CONTENT_TYPES").ok().as_deref());
     let parameters = || {
         TlsParameters::builder(smtp.host.clone())
             .dangerous_accept_invalid_certs(smtp.skip_verify)
@@ -1715,3 +1725,21 @@ pub async fn deliver(pool: &PgPool, org_id: i64, uid: &str, note: &Notification)
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod content_types {
+    use super::*;
+
+    #[test]
+    fn plain_only_drops_the_page() {
+        let mut mail = Mail {
+            body: "text".into(),
+            html: "<p>page</p>".into(),
+            ..Default::default()
+        };
+        limit(&mut mail, Some("text/html, text/plain"));
+        assert!(!mail.html.is_empty());
+        limit(&mut mail, Some("text/plain"));
+        assert_eq!((mail.body.as_str(), mail.html.as_str()), ("text", ""));
+    }
+}

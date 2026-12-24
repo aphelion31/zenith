@@ -45,6 +45,7 @@ lists every capability in scope and whether it is done.
 | `ZENITH_METRICS_CLASSIC_HTTP_HISTOGRAM_ENABLED` | `false` leaves only the sum and count of request durations |
 | `ZENITH_PATHS_DATA` | Where local files are kept, `data` by default |
 | `ZENITH_DATE_FORMATS_DEFAULT_TIMEZONE` | Zone of dashboards when the dashboard, person and org chose none |
+| `ZENITH_EMAILS_CONTENT_TYPES` | `text/plain` sends mail without the page part, `text/html,text/plain` (default) sends both |
 | `ZENITH_BASE_PATH` | Path prefix of all links and assets, empty by default, `/tools/zenith` behind Orbit |
 | `ZENITH_LOG_LEVEL` | `error`, `warn`, `info` (default), `debug` or `trace` |
 | `ZENITH_DATABASE_MAX_OPEN_CONN` | Connection pool size, default 10 |
