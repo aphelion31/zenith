@@ -1,0 +1,9 @@
+<tbody>
+  {% for (address, id, cells) in rows %}
+  <tr><td><a class="link mono" href="{{ address }}">{{ id }}</a></td>{% for cell in cells %}<td>{{ cell }}</td>{% endfor %}</tr>
+  {% endfor %}
+  {% if let Some(message) = closing %}<tr><td colspan="4" class="muted" role="status">{{ message }}</td></tr>{% endif %}
+</tbody>
+{% if let Some(next) = next %}
+<tbody hx-get="{{ next }}" hx-trigger="load" hx-swap="outerHTML"><tr><td colspan="4" class="muted" role="status">Searching older traces</td></tr></tbody>
+{% endif %}

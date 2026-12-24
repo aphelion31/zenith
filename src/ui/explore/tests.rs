@@ -173,3 +173,18 @@ async fn queries_are_saved_for_oneself_or_shared_with_the_org(pool: PgPool) {
         .unwrap();
     assert_eq!(left, 1);
 }
+
+#[sqlx::test]
+async fn a_streamed_tempo_search_asks_for_one_slice_after_another(pool: PgPool) {
+    let body = json!({ "name": "T", "uid": "t", "type": "tempo", "url": "http://127.0.0.1:1",
+                       "jsonData": { "streamingEnabled": { "search": true } } });
+    assert_eq!(call(&pool, "POST", "/api/datasources", ADMIN, Some(body)).await.0, 200);
+    let (status, _, html) = send(&pool, "superadmin", "/explore?source=t&q=%7B%7D&view=table", None).await;
+    assert_eq!(status, 200);
+    assert!(html.contains("/explore/stream?source=t"), "{html}");
+    // Nothing listens there, so the first slice ends the search with its error.
+    let part = "/explore/stream?source=t&q=%7B%7D&from=0&to=100000&part=0&left=20";
+    let (status, _, html) = send(&pool, "superadmin", part, None).await;
+    assert_eq!(status, 200, "{html}");
+    assert!(!html.contains("hx-get"), "{html}");
+}

@@ -31,6 +31,8 @@ use crate::{
     session::Session,
 };
 
+mod stream;
+
 /// (value, label, panel type)
 pub(super) const VIEWS: [(&str, &str, &str); 3] = [
     ("chart", "Chart", "timeseries"),
@@ -42,6 +44,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/explore", get(explore).post(act))
         .route("/explore/metrics", get(metrics))
+        .route("/explore/stream", get(stream::handle))
 }
 
 /// The field of a query that holds its text, and what to type there.
@@ -199,6 +202,8 @@ struct Explore {
     /// (label, address, current)
     quick: Vec<(String, String, bool)>,
     result: Option<PanelView>,
+    /// Where the first slice of a streamed Tempo search is.
+    stream: Option<String>,
     boards: Vec<(String, String)>,
     can_share: bool,
     history: Vec<Past>,
@@ -279,7 +284,28 @@ async fn shown(
     asked.scope = scopes::chosen(&scopes, [asked.scope.as_str()].into_iter())
         .pop()
         .unwrap_or_default();
-    let result = match source.filter(|_| run) {
+    // A Tempo source set to stream shows a search as it comes in. A bare trace id is not a search.
+    let streamed = match source.filter(|s| run && s.kind == "tempo") {
+        Some(source) if asked.query.is_empty() || !asked.query.bytes().all(|b| b.is_ascii_hexdigit()) => {
+            let set: Result<Option<bool>, sqlx::Error> = sqlx::query_scalar(
+                "SELECT coalesce(json_data->'streamingEnabled'->>'search' = 'true', false)
+                 FROM data_source WHERE org_id = $1 AND uid = $2",
+            )
+            .bind(me.org_id)
+            .bind(&source.uid)
+            .fetch_optional(&pool)
+            .await;
+            match set {
+                Ok(set) => set == Some(true),
+                Err(error) => return problem(base, Error::from(error).status()),
+            }
+        }
+        _ => false,
+    };
+    // Metric queries of TraceQL draw a chart, they are asked for in one piece.
+    let streamed = streamed && !["rate(", "_over_time("].iter().any(|f| asked.query.contains(f));
+    let stream = streamed.then(|| stream::address(&base, &asked, time.range, 0, 20));
+    let result = match source.filter(|_| run && !streamed) {
         Some(source) => {
             let mut panel = asked.panel(source);
             let matchers = scopes::narrowing(&scopes, std::slice::from_ref(&asked.scope)).join(",");
@@ -344,6 +370,7 @@ async fn shown(
         scopes,
         quick,
         result,
+        stream,
         boards,
         can_share,
         history,
