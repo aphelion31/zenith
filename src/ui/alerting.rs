@@ -2,6 +2,7 @@
 //! Dependencies: alerting (API handlers), dashboards (folders), ui.
 //! Main functions: router. Side effects: Pauses and deletes rules through the rule API.
 
+mod config_history;
 mod contacts;
 mod external;
 mod external_config;
@@ -50,6 +51,10 @@ pub fn router() -> Router<AppState> {
         .route(
             "/alerting/requirements",
             get(requirements::page_of).post(requirements::save),
+        )
+        .route(
+            "/alerting/config-history",
+            get(config_history::page_of).post(config_history::restore),
         )
         .route("/alerting/admin", get(external::page_of).post(external::choose))
         .route(

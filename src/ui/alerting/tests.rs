@@ -1066,3 +1066,34 @@ async fn a_rule_names_the_policy_tree_its_alerts_go_through(pool: PgPool) {
     assert_eq!(call(&pool, "DELETE", path, ADMIN, None).await.0, 409);
     assert_eq!(send(&pool, "user", "/alerting/policies/change", Some(add)).await.0, 403);
 }
+
+#[sqlx::test]
+async fn an_alertmanager_configuration_is_imported_through_the_conversion_api(pool: PgPool) {
+    let config = "route: { receiver: team }\nreceivers: [{ name: team, webhook_configs: [{ url: 'http://x.test' }] }]";
+    let body = json!({ "alertmanager_config": config });
+    let path = "/convert/api/v1/alerts";
+    // Without a matcher or a name there is nothing to pick the policy by.
+    assert_eq!(call(&pool, "POST", path, ADMIN, Some(body.clone())).await.0, 400);
+    let request = json!({ "alertmanager_config": config, "template_files": { "a": "b" } });
+    assert_eq!(call(&pool, "POST", path, ADMIN, Some(request)).await.0, 400);
+}
+
+#[sqlx::test]
+async fn earlier_notification_settings_are_listed_and_restored(pool: PgPool) {
+    let timings = "/api/v1/provisioning/mute-timings";
+    for name in ["nights", "weekends"] {
+        api(&pool, "POST", timings, json!({ "name": name, "time_intervals": [] })).await;
+    }
+    let path = "/api/alertmanager/grafana/config/history";
+    let found = call(&pool, "GET", path, ADMIN, None).await.1;
+    assert_eq!(found.as_array().map(Vec::len), Some(2), "{found}");
+    let first = found[1]["id"].as_i64().unwrap();
+    api(&pool, "POST", &format!("{path}/{first}/_activate"), Value::Null).await;
+    let names = call(&pool, "GET", timings, ADMIN, None).await.1;
+    assert_eq!(
+        (names.as_array().map(Vec::len), &names[0]["name"]),
+        (Some(1), &json!("nights"))
+    );
+    let (status, _, html) = send(&pool, "superadmin", "/alerting/config-history", None).await;
+    assert!(status == 200 && html.contains("Current"), "{html}");
+}

@@ -3,6 +3,7 @@
 {% block content %}
 {% let tab = "policies" %}{% include "alerting_tabs.html" %}
 <h1>Notification policies</h1>
+<p><a class="link" href="{{ shell.base.url("/alerting/config-history") }}">Earlier versions of the notification settings</a></p>
 <nav class="ranges" aria-label="Policy trees">
   <a href="{{ shell.base.url("/alerting/policies") }}"{% if name.is_empty() %} aria-current="true"{% endif %}>Default tree</a>
   {% for (link, title) in trees %}<a href="{{ shell.base.url("/alerting/policies") }}?tree={{ link }}"{% if *title == name %} aria-current="true"{% endif %}>{{ title }}</a>{% endfor %}
