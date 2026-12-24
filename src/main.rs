@@ -8,6 +8,7 @@ mod error;
 mod frame;
 mod history;
 mod live;
+mod obs;
 mod orgs;
 mod platform;
 mod provision;
@@ -40,6 +41,8 @@ fn app(state: AppState) -> Router {
         .merge(provision::router())
         .merge(history::router())
         .merge(live::router())
+        .merge(obs::router())
+        .layer(axum::middleware::from_fn(obs::observe))
         .with_state(state)
 }
 
@@ -67,9 +70,12 @@ async fn main() -> anyhow::Result<()> {
     let env = |name: &str| std::env::var(name).ok();
     let settings = platform::read(env)?;
     let level = platform::value(&settings, "log.level").and_then(|level| level.parse().ok());
-    tracing_subscriber::fmt()
-        .with_max_level(level.unwrap_or(tracing::Level::INFO))
-        .init();
+    let logs = tracing_subscriber::fmt().with_max_level(level.unwrap_or(tracing::Level::INFO));
+    if platform::value(&settings, "log.console.format") == Some("json") {
+        logs.json().init();
+    } else {
+        logs.init();
+    }
     let connections = platform::value(&settings, "database.max_open_conn").and_then(|n| n.parse().ok());
     let connections = connections.unwrap_or(10);
     match args.as_slice() {
@@ -101,6 +107,7 @@ async fn main() -> anyhow::Result<()> {
         }
     }
     tokio::spawn(alerting::run(pool.clone()));
+    obs::start(&settings, &pool, env("ZENITH_METRICS_BIND")).await?;
     let bind = platform::bind_address(env);
     let listener = tokio::net::TcpListener::bind(&bind).await?;
     tracing::info!(%bind, "zenith is listening");

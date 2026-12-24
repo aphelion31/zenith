@@ -27,6 +27,12 @@ fn limit(value: &str) -> bool {
 const SETTINGS: &[(&str, Check)] = &[
     ("live.max_connections", positive),
     ("live.message_size_limit", positive),
+    ("log.console.format", |v| matches!(v, "text" | "console" | "json")),
+    ("metrics.enabled", flag),
+    ("server.router_logging", flag),
+    ("tracing.opentelemetry.otlp.address", |v| {
+        v.starts_with("http://") || v.starts_with("https://")
+    }),
     ("database.max_open_conn", positive),
     ("log.level", |v| v.parse::<tracing::Level>().is_ok()),
     ("paths.provisioning", |v| std::path::Path::new(v).is_absolute()),
