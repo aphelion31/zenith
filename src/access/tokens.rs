@@ -79,6 +79,9 @@ pub(crate) async fn managed(pool: &PgPool, me: &Session, id: i64) -> Result<Valu
 pub(crate) struct Filter {
     #[serde(rename = "Disabled", alias = "disabled")]
     disabled: Option<bool>,
+    /// Only accounts that hold a token which no longer works.
+    #[serde(default, rename = "expiredTokens")]
+    expired_tokens: bool,
 }
 
 pub(crate) async fn search(
@@ -92,7 +95,9 @@ pub(crate) async fn search(
         "serviceAccounts",
         accounts!(
             "m.org_id = $3 AND strpos(lower(a.name), lower($4)) > 0
-             AND ($5::boolean IS NULL OR a.is_disabled = $5)"
+             AND ($5::boolean IS NULL OR a.is_disabled = $5)
+             AND (NOT $6 OR EXISTS (SELECT 1 FROM service_token t
+                 WHERE t.account_id = a.id AND t.org_id = m.org_id AND t.expires_at < now()))"
         )
     ))
     .bind(find.page())
@@ -100,6 +105,7 @@ pub(crate) async fn search(
     .bind(me.org_id)
     .bind(find.text())
     .bind(filter.disabled)
+    .bind(filter.expired_tokens)
     .fetch_one(&pool)
     .await?;
     Ok(Json(found))

@@ -909,3 +909,28 @@ async fn a_custom_role_opens_what_a_permission_list_keeps_away(pool: PgPool) {
         400
     );
 }
+
+#[sqlx::test]
+async fn people_and_teams_are_filtered_by_the_documented_parameters(pool: PgPool) {
+    let me = viewer(&pool).await;
+    let users = root(&pool, "GET", &format!("/api/org/users?userId={me}"), Value::Null).await;
+    assert_eq!(users.as_array().map(Vec::len), Some(1), "{users}");
+    assert_eq!(users[0]["uid"], me.to_string());
+    let found = root(&pool, "GET", &format!("/api/users/{me}"), Value::Null).await;
+    assert_eq!(found["authLabels"], json!([]), "{found}");
+    for name in ["Core", "Core two"] {
+        root(&pool, "POST", "/api/teams", json!({ "name": name })).await;
+    }
+    let teams = root(&pool, "GET", "/api/teams/search?name=Core", Value::Null).await;
+    assert_eq!(teams["totalCount"], 1, "{teams}");
+    let teams = root(&pool, "GET", "/api/teams/search?teamId=999999", Value::Null).await;
+    assert_eq!(teams["totalCount"], 0, "{teams}");
+    let accounts = root(
+        &pool,
+        "GET",
+        "/api/serviceaccounts/search?expiredTokens=true",
+        Value::Null,
+    )
+    .await;
+    assert_eq!(accounts["totalCount"], 0, "{accounts}");
+}

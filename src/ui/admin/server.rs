@@ -612,7 +612,8 @@ async fn role_page(
                 holders.push((format!("user_{}", person.user_id), person.email, held));
             }
             let find = input(json!({}))?;
-            let all: Teams = output(teams::search(me.clone(), State(pool.clone()), Query(find)).await?)?;
+            let all: Teams =
+                output(teams::search(me.clone(), State(pool.clone()), Query(find), Query(Vec::new())).await?)?;
             for team in all.teams {
                 let held = held.teams.contains(&team.id);
                 holders.push((format!("team_{}", team.id), format!("Team {}", team.name), held));
