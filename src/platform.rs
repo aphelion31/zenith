@@ -144,7 +144,11 @@ const SETTINGS: &[(&str, Check)] = &[
     ("unified_alerting.allowed_integrations", |v| !v.is_empty()),
     ("unified_alerting.alertmanager_max_silence_size_bytes", positive),
     ("unified_alerting.alertmanager_max_silences_count", positive),
+    ("unified_alerting.deleted_rule_retention", |v| {
+        crate::alerting::duration(v).is_some()
+    }),
     ("unified_alerting.evaluation_timeout", span),
+    ("unified_alerting.rule_version_record_limit", positive),
     ("unified_alerting.initial_retry_delay", span),
     ("unified_alerting.limit_email_to_org_members", flag),
     ("unified_alerting.max_attempts", positive),

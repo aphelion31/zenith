@@ -32,6 +32,11 @@ impl Settings {
             .filter(|seconds| *seconds > 0)
     }
 
+    /// Like `seconds`, but `0` is a value of its own.
+    pub fn zero_or_seconds(&self, key: &str) -> Option<i64> {
+        self.0.get(key).and_then(|text| seconds(text))
+    }
+
     pub fn duration(&self, key: &str) -> Option<Duration> {
         self.seconds(key)
             .and_then(|seconds| u64::try_from(seconds).ok())

@@ -22,6 +22,7 @@ pub mod silences;
 mod state;
 pub mod status;
 pub mod templates;
+mod versions;
 
 pub use groups::provision as provision_group;
 pub use mute_timings::provision as provision_mute_timing;
@@ -50,4 +51,5 @@ pub fn router() -> Router<AppState> {
         .merge(policies::router())
         .merge(silences::router())
         .merge(status::router())
+        .merge(versions::router())
 }
