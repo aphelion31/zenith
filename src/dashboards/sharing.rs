@@ -183,13 +183,26 @@ async fn shorten(me: Session, State(pool): State<PgPool>, Json(new): Json<NewSho
     Ok(Json(json!({ "uid": uid, "url": format!("/goto/{uid}") })))
 }
 
+/// Removes links nobody ever followed, once older than `short_links.expire_time` days.
+pub async fn expire(pool: &PgPool) -> Result<(), sqlx::Error> {
+    let days = crate::platform::stored(pool, "short_links.expire_time").await;
+    if let Some(days) = days.and_then(|n| n.parse::<i32>().ok()).filter(|days| *days > 0) {
+        sqlx::query("DELETE FROM short_url WHERE seen_at IS NULL AND created_at < now() - make_interval(days => $1)")
+            .bind(days)
+            .execute(pool)
+            .await?;
+    }
+    Ok(())
+}
+
 /// The redirect is relative so it keeps the prefix Orbit serves Zenith under.
 async fn follow(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<impl IntoResponse, Error> {
-    let path: String = sqlx::query_scalar("SELECT path FROM short_url WHERE org_id = $1 AND uid = $2")
-        .bind(me.org_id)
-        .bind(uid)
-        .fetch_optional(&pool)
-        .await?
-        .ok_or(not_found("Short URL not found"))?;
+    let path: String =
+        sqlx::query_scalar("UPDATE short_url SET seen_at = now() WHERE org_id = $1 AND uid = $2 RETURNING path")
+            .bind(me.org_id)
+            .bind(uid)
+            .fetch_optional(&pool)
+            .await?
+            .ok_or(not_found("Short URL not found"))?;
     Ok((StatusCode::FOUND, [(header::LOCATION, format!("../{path}"))]))
 }

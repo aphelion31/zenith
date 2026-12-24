@@ -60,7 +60,10 @@ impl Session {
                 WHERE s.key = 'users.auto_assign_org_id'),
                (SELECT min(id) FROM org)))
              ON CONFLICT (email) DO UPDATE
-             SET name = excluded.name, is_admin = excluded.is_admin, last_seen_at = now()
+             SET name = excluded.name, is_admin = excluded.is_admin, last_seen_at = CASE
+               WHEN account.last_seen_at > now() - coalesce(
+                 (SELECT value::interval FROM server_setting WHERE key = 'users.last_seen_update_interval'),
+                 interval '0') THEN account.last_seen_at ELSE now() END
              WHERE NOT account.is_disabled AND NOT account.is_service
              RETURNING id, current_org_id, xmax = 0",
         )
