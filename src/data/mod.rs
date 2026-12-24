@@ -5,6 +5,7 @@ mod arrow;
 mod aws_auth;
 mod cache;
 mod cloud;
+mod dataplane;
 pub(crate) use cloud::sigv4 as aws_signature;
 pub(crate) mod correlations;
 mod elastic;
