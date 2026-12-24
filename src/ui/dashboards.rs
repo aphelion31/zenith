@@ -106,6 +106,7 @@ pub fn router() -> Router<AppState> {
         .route("/d/{uid}/panel/{panel}", get(edit_form).post(edit))
         .route("/d/{uid}/publish", axum::routing::post(publish))
         .route("/grid.css", get(grid_sheet))
+        .merge(snapshot::router())
 }
 
 /// Where the panels of a page stand, as a stylesheet: the page may not carry `style` attributes.
@@ -1292,6 +1293,8 @@ struct Share {
     link: String,
     export: String,
     image: String,
+    /// The page that makes a snapshot, for editors.
+    snapshot: Option<String>,
     /// For a single panel: the code of a frame around it and the address of its picture.
     frame: Option<(String, String)>,
     /// For a single panel: the form of a new alert rule on its query.
@@ -1805,6 +1808,7 @@ async fn screen(
         link: format!("{path}?{fixed}"),
         export: base.url(&format!("/dashboard/export/{uid}")),
         image: base.url(&format!("/render/d/{uid}/dashboard?{fixed}")),
+        snapshot: can_edit.then(|| base.url(&format!("/d/{uid}/snapshot?{fixed}"))),
         rule: one
             .as_ref()
             .filter(|_| can_edit)
@@ -2435,6 +2439,7 @@ async fn edit(
 }
 
 mod queries;
+pub(super) mod snapshot;
 mod transforms;
 
 #[cfg(test)]

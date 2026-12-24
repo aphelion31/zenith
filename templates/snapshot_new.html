@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}New snapshot | Zenith{% endblock %}
+{% block content %}
+<p><a class="link" href="{{ back }}">Back to {{ board }}</a></p>
+<h1>New snapshot</h1>
+<p class="muted">A snapshot keeps the panels as they look now, with the data they show. Queries and variables are not kept.</p>
+{% if let Some((open, remove)) = made %}
+<div role="status">
+  <p>Snapshot made. <a class="link" href="{{ open }}">Open the snapshot</a></p>
+  <p>Keep this link to delete it later: <a class="link" href="{{ remove }}">{{ remove }}</a></p>
+</div>
+{% endif %}
+<form class="stack" method="post" action="{{ action }}">
+  {% for (key, value) in kept %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+  <label for="title">Title</label>
+  <input class="input" id="title" name="title" value="{{ board }}" maxlength="190">
+  <label for="expires">Delete it</label>
+  <select class="select" id="expires" name="expires">{% for (seconds, label) in lifetimes %}<option value="{{ seconds }}">{{ label }}</option>{% endfor %}</select>
+  <div class="actions"><button class="btn" type="submit">Make snapshot</button></div>
+</form>
+{% endblock %}

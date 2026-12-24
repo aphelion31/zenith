@@ -841,7 +841,11 @@ fn switched_off(path: &str, off: &[&str]) -> bool {
         "query_history.enabled" => path.starts_with("/api/query-history"),
         "explore.enabled" => path == "/explore" || path.starts_with("/explore/"),
         "profile.enabled" => path == "/profile",
-        "snapshots.enabled" => path.starts_with("/api/snapshots") || path.starts_with("/api/dashboard/snapshots"),
+        "snapshots.enabled" => {
+            path.starts_with("/api/snapshots")
+                || path.starts_with("/api/dashboard/snapshots")
+                || path.starts_with("/d/") && path.ends_with("/snapshot")
+        }
         _ => false,
     })
 }
