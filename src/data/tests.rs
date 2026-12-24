@@ -2043,3 +2043,36 @@ async fn azure_authentication_signs_requests_once_the_server_allows_it(pool: PgP
     let seen = seen.lock().unwrap();
     assert!(seen.last().unwrap().contains("auth=Bearer azure-token"), "{seen:?}");
 }
+
+#[sqlx::test]
+async fn exemplars_come_with_their_trace_link_and_pass_transformations(pool: PgPool) {
+    let (url, _) = stub(
+        json!({ "status": "success", "data": [{ "seriesLabels": { "job": "api" },
+        "exemplars": [{ "labels": { "traceID": "abc" }, "value": "0.5", "timestamp": 1700000000.5 }] }] }),
+    )
+    .await;
+    let uid = create(
+        &pool,
+        json!({ "name": "P", "type": "prometheus", "url": url,
+                "jsonData": { "exemplarTraceIdDestinations": [{ "name": "traceID", "datasourceUid": "tempo" }] } }),
+    )
+    .await;
+    let source = super::find_uid(&pool, 1, &uid).await.unwrap();
+    let range = super::query::Range {
+        from: 1_699_999_000_000,
+        to: 1_700_001_000_000,
+    };
+    let asked = json!({ "expr": "up", "exemplar": true });
+    let frames = super::http::prometheus(&source, &super::Secrets::default(), &asked, range)
+        .await
+        .unwrap();
+    let frame = frames.iter().find(|frame| frame.exemplar).unwrap();
+    let wire = frame.to_json("A");
+    assert_eq!(wire["schema"]["meta"]["custom"]["resultType"], "exemplar");
+    assert!(
+        wire.to_string().contains("/explore?source=tempo&q=abc&view=table"),
+        "{wire}"
+    );
+    let kept = super::transform::apply(frames, &[json!({ "id": "reduce", "options": {} })]).unwrap();
+    assert!(kept.iter().any(|frame| frame.exemplar));
+}

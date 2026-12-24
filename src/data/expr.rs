@@ -30,7 +30,8 @@ struct Item {
 /// labelled by the text columns.
 fn items(frames: &[Frame]) -> Vec<Item> {
     let mut items = Vec::new();
-    for frame in frames {
+    // Exemplars are single observations, not series to compute or alert on.
+    for frame in frames.iter().filter(|frame| !frame.exemplar) {
         let times = frame.fields.iter().find_map(|f| match &f.values {
             Values::Time(times) => Some(times),
             _ => None,
