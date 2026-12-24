@@ -18,7 +18,7 @@ use super::{
 };
 use crate::{
     alerting::{
-        contact_points, evaluator, groups as rule_groups,
+        contact_points, evaluator, export, groups as rule_groups,
         rules::{self, Rule, seconds},
     },
     dashboards::{permissions::EDIT, search},
@@ -920,6 +920,13 @@ async fn submit(
         Ok(rule) => rule,
         Err(problem) => return editor(&base, &pool, desk, draft, problem, None, StatusCode::BAD_REQUEST).await,
     };
+    // The file of what the form holds, without saving it.
+    if let Some(format @ ("yaml" | "hcl")) = form.get("action").map(String::as_str) {
+        let folder = desk.folders.iter().find(|(uid, _)| *uid == draft.folder);
+        let folder = folder.map(|(_, title)| title.as_str()).unwrap_or_default();
+        let interval = draft.every.parse().unwrap_or(60);
+        return export::unsaved(&rule, folder, interval, format).unwrap_or_else(|error| problem(base, error.status()));
+    }
     if form.get("action").is_some_and(|a| a == "preview") {
         // Running queries needs the same rights as saving them.
         let allowed = async {

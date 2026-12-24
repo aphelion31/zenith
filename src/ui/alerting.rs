@@ -6,6 +6,7 @@ mod contacts;
 mod firing;
 mod groups;
 mod history;
+mod import;
 mod messages;
 mod policies;
 mod rule;
@@ -62,6 +63,7 @@ pub fn router() -> Router<AppState> {
             "/alerting/rules/{uid}/versions",
             get(versions::of_rule).post(versions::restore_version),
         )
+        .route("/alerting/import", get(import::form).post(import::import))
         .route("/alerting/history", get(history::page_of))
         .route("/alerting/notifications", get(sent::page_of))
         .route("/alerting/export", get(export))

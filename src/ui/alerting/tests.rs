@@ -658,3 +658,38 @@ async fn rules_go_back_to_a_version_and_come_back_after_deletion(pool: PgPool) {
     assert_eq!((status, location.as_str()), (303, "/alerting/rules/full"), "{html}");
     assert_eq!(stored(&pool, "full").await.1["title"], "Disk <full>");
 }
+
+#[sqlx::test]
+async fn a_rule_file_is_imported_paused_and_mistakes_keep_what_was_typed(pool: PgPool) {
+    setup(&pool).await;
+    let (_, _, html) = send(&pool, "superadmin", "/alerting/import", None).await;
+    assert!(html.contains("need a Prometheus or Loki data source"), "{html}");
+    assert_eq!(send(&pool, "user", "/alerting/import", None).await.0, 403);
+    let source = json!({ "name": "Prom", "uid": "prom", "type": "prometheus", "url": "http://prom:9090" });
+    api(&pool, "POST", "/api/datasources", source).await;
+
+    let bad = "source=prom&target=&folder=hosts&file=nonsense%3A+%3Cx%3E";
+    let (status, _, html) = send(&pool, "superadmin", "/alerting/import", Some(bad)).await;
+    assert!(status == 400 && html.contains("nonsense: &#60;x&#62;"), "{html}");
+    let file = "source=prom&target=&folder=hosts&paused=true\
+                &file=name%3A+disk%0Arules%3A%0A++-+alert%3A+DiskFull%0A++++expr%3A+up+%3D%3D+0%0A";
+    assert_eq!(send(&pool, "user", "/alerting/import", Some(file)).await.0, 403);
+    let (status, location, html) = send(&pool, "superadmin", "/alerting/import", Some(file)).await;
+    assert_eq!((status, location.as_str()), (303, "/alerting"), "{html}");
+    let rules = call(&pool, "GET", RULES, ADMIN, None).await.1;
+    assert_eq!(
+        (&rules[0]["title"], &rules[0]["isPaused"]),
+        (&json!("DiskFull"), &json!(true))
+    );
+}
+
+#[sqlx::test]
+async fn an_unsaved_rule_is_downloaded_and_not_stored(pool: PgPool) {
+    setup(&pool).await;
+    let (status, _, file) = send(&pool, "superadmin", "/alerting/new", Some(&form("Load", "7", "yaml"))).await;
+    assert!(
+        status == 200 && file.contains("title: Load") && file.contains("folder: Infra"),
+        "{file}"
+    );
+    assert_eq!(call(&pool, "GET", RULES, ADMIN, None).await.1, json!([]));
+}

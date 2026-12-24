@@ -421,7 +421,7 @@ fn success() -> (StatusCode, Json<Value>) {
     (StatusCode::ACCEPTED, Json(json!({ "status": "success" })))
 }
 
-async fn import_namespace(
+pub async fn import_namespace(
     me: Session,
     State(pool): State<PgPool>,
     Path(namespace): Path<String>,

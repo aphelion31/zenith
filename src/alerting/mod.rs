@@ -6,10 +6,10 @@ use sqlx::PgPool;
 use crate::AppState;
 
 pub mod contact_points;
-mod convert;
+pub mod convert;
 pub mod deliveries;
 pub mod evaluator;
-mod export;
+pub mod export;
 pub mod groups;
 pub mod mute_timings;
 pub mod notification;

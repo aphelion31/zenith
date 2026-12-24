@@ -1,5 +1,5 @@
 <nav class="tabs" aria-label="Alerting">
-  {% for (id, path, label) in [("rules", "", "Rules"), ("firing", "/firing", "Firing"), ("silences", "/silences", "Silences"), ("groups", "/groups", "Groups"), ("contacts", "/contacts", "Contact points"), ("templates", "/templates", "Templates"), ("policies", "/policies", "Policies"), ("timings", "/mute-timings", "Mute timings"), ("history", "/history", "History"), ("sent", "/notifications", "Sent"), ("export", "/export", "Export")] %}
+  {% for (id, path, label) in [("rules", "", "Rules"), ("firing", "/firing", "Firing"), ("silences", "/silences", "Silences"), ("groups", "/groups", "Groups"), ("contacts", "/contacts", "Contact points"), ("templates", "/templates", "Templates"), ("policies", "/policies", "Policies"), ("timings", "/mute-timings", "Mute timings"), ("history", "/history", "History"), ("sent", "/notifications", "Sent"), ("export", "/export", "Import and export")] %}
   <a href="{{ shell.base.url("/alerting") }}{{ path }}"{% if *id == tab %} aria-current="page"{% endif %}>{{ label }}</a>
   {% endfor %}
 </nav>
