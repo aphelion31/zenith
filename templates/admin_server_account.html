@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}{{ person.email }} | Zenith{% endblock %}
+{% block content %}
+<p><a class="link" href="{{ shell.base.url("/admin/server/accounts") }}">Back to accounts</a></p>
+<h1>{{ person.email }}</h1>
+<p class="muted">{{ person.name }}{% if person.is_admin %}, superadmin{% endif %}{% if person.is_disabled %}, disabled{% endif %}.{% if let Some(seen) = person.last_seen_at %} Last seen {{ seen }}.{% else %} Never seen.{% endif %}</p>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+<h2>Orgs</h2>
+{% if orgs.is_empty() %}
+<div class="nodata"><p>Not a member of any org. Add this email on an org's page.</p></div>
+{% else %}
+<ul class="boards">
+  {% for o in orgs %}
+  <li><div><a class="board" href="{{ shell.base.url("/admin/server/orgs/") }}{{ o.org_id }}">{{ o.name }}</a><p class="muted">{{ o.role }}</p></div></li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% include "admin_quotas.html" %}
+{% if !own %}
+<h2>Access</h2>
+<form method="post">
+  {% if person.is_disabled %}<button class="btn" data-variant="outline" type="submit" name="action" value="enable">Enable account</button>
+  {% else %}<button class="btn" data-variant="outline" type="submit" name="action" value="disable">Disable account</button>{% endif %}
+</form>
+<details class="custom">
+  <summary>Delete this account</summary>
+  <form class="stack" method="post">
+    <p>It leaves every org. What it created stays.</p>
+    <label class="check"><input type="checkbox" name="confirm" required> Delete {{ person.email }}</label>
+    <div class="actions"><button class="btn" data-variant="destructive" type="submit" name="action" value="delete">Delete account</button></div>
+  </form>
+</details>
+{% endif %}
+{% endblock %}

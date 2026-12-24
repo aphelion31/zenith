@@ -155,3 +155,73 @@ async fn org_name_address_and_defaults_are_saved(pool: PgPool) {
     assert!(html.contains("value=\"Ops\"") && html.contains("Bandung") && !html.contains("<i>Bandung"));
     assert!(html.contains("<option value=\"dark\" selected"));
 }
+
+#[sqlx::test]
+async fn server_pages_are_for_the_superadmin_only(pool: PgPool) {
+    // An org admin who is not the superadmin.
+    send(&pool, "user", "/", None).await;
+    sqlx::query("UPDATE org_member SET role = 'Admin'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    for page in ["accounts", "orgs", "stats", "settings"] {
+        let path = format!("/admin/server/{page}");
+        assert_eq!(send(&pool, "superadmin", &path, None).await.0, 200, "{path}");
+        assert_eq!(send(&pool, "user", &path, None).await.0, 403, "{path}");
+    }
+    assert_eq!(
+        send(&pool, "user", "/admin/server/orgs", Some("name=Mine")).await.0,
+        403
+    );
+    let (_, _, html) = send(&pool, "user", "/admin", None).await;
+    assert!(html.contains("/admin/users") && !html.contains("/admin/server"));
+}
+
+#[sqlx::test]
+async fn an_account_and_an_org_are_managed(pool: PgPool) {
+    let form = "email=new%40example.com&name=%3Cb%3ENew";
+    let (status, account, _) = send(&pool, "superadmin", "/admin/server/accounts", Some(form)).await;
+    assert_eq!(status, 303);
+    let (status, _, _) = send(&pool, "superadmin", &account, Some("action=disable")).await;
+    assert_eq!(status, 303);
+    let (_, _, html) = send(&pool, "superadmin", &account, None).await;
+    assert!(html.contains("Enable account") && !html.contains("<b>New"));
+
+    let (status, org, _) = send(&pool, "superadmin", "/admin/server/orgs", Some("name=Payments")).await;
+    assert_eq!(status, 303);
+    let form = "action=quota&target=data_source&limit=3";
+    assert_eq!(send(&pool, "superadmin", &org, Some(form)).await.0, 303);
+    let form = "action=add&email=new%40example.com&role=Editor";
+    assert_eq!(send(&pool, "superadmin", &org, Some(form)).await.0, 303);
+    let (_, _, html) = send(&pool, "superadmin", &org, None).await;
+    assert!(html.contains("value=\"3\"") && html.contains("new@example.com"));
+    assert_eq!(send(&pool, "superadmin", &org, Some("action=delete")).await.0, 400);
+    assert_eq!(
+        send(&pool, "superadmin", &org, Some("action=delete&confirm=on"))
+            .await
+            .0,
+        303
+    );
+}
+
+#[sqlx::test]
+async fn a_custom_role_is_created_assigned_and_deleted(pool: PgPool) {
+    send(&pool, "user", "/", None).await;
+    let form = "name=readers&displayName=&description=d&permissions=teams%3Aread%0D%0Aorg.users%3Aread";
+    let (status, role, _) = send(&pool, "superadmin", "/admin/roles", Some(form)).await;
+    assert_eq!(status, 303);
+    assert_eq!(send(&pool, "user", "/admin/teams", None).await.0, 403);
+    let user = call(&pool, "GET", "/api/org/users?query=user%40", ADMIN, None).await.1[0]["userId"].clone();
+    let form = format!("user_{user}=on&action=assign");
+    assert_eq!(send(&pool, "superadmin", &role, Some(&form)).await.0, 303);
+    assert_eq!(send(&pool, "user", "/admin/teams", None).await.0, 200);
+    let (_, _, html) = send(&pool, "superadmin", &role, None).await;
+    assert!(html.contains("teams:read\norg.users:read") && html.contains("checked"));
+    assert_eq!(
+        send(&pool, "superadmin", &role, Some("action=delete&confirm=on"))
+            .await
+            .0,
+        303
+    );
+    assert_eq!(send(&pool, "user", "/admin/teams", None).await.0, 403);
+}

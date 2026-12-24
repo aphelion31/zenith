@@ -72,7 +72,7 @@ async fn lookup(me: Session, pool: State<PgPool>, find: Query<Find>) -> Result<J
     list(me, pool, find).await
 }
 
-async fn list_in(
+pub(crate) async fn list_in(
     me: Session,
     State(pool): State<PgPool>,
     Path(org_id): Path<i64>,
@@ -190,7 +190,7 @@ pub(crate) async fn add(
     add_member(&pool, me.org_id, new).await
 }
 
-async fn add_in(
+pub(crate) async fn add_in(
     me: Session,
     State(pool): State<PgPool>,
     Path(org_id): Path<i64>,
@@ -263,7 +263,7 @@ pub(crate) async fn change(
     set_member(&pool, me.org_id, id, Some(org_role(&new.role)?)).await
 }
 
-async fn change_in(
+pub(crate) async fn change_in(
     me: Session,
     State(pool): State<PgPool>,
     Path((org_id, id)): Path<(i64, i64)>,
@@ -278,7 +278,7 @@ pub(crate) async fn remove(me: Session, State(pool): State<PgPool>, Path(id): Pa
     set_member(&pool, me.org_id, id, None).await
 }
 
-async fn remove_in(
+pub(crate) async fn remove_in(
     me: Session,
     State(pool): State<PgPool>,
     Path((org_id, id)): Path<(i64, i64)>,
@@ -308,7 +308,7 @@ async fn users(me: Session, State(pool): State<PgPool>, Query(find): Query<Searc
     Ok(Json(found))
 }
 
-async fn search_users(
+pub(crate) async fn search_users(
     me: Session,
     State(pool): State<PgPool>,
     Query(find): Query<Search>,
@@ -345,7 +345,7 @@ async fn find_user(me: Session, State(pool): State<PgPool>, Query(by): Query<Loo
     Ok(Json(found.ok_or(not_found("User not found"))?.0))
 }
 
-async fn user(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
+pub(crate) async fn user(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
     me.require_admin()?;
     let found: Option<Db<Value>> =
         sqlx::query_scalar(concat!("SELECT row_to_json(q) FROM (", people!("id = $1"), ") q"))
@@ -355,7 +355,11 @@ async fn user(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> R
     Ok(Json(found.ok_or(not_found("User not found"))?.0))
 }
 
-async fn user_orgs(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
+pub(crate) async fn user_orgs(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(id): Path<i64>,
+) -> Result<Json<Value>, Error> {
     me.require_admin()?;
     let Db(found) = sqlx::query_scalar(rows!(
         r#"SELECT o.id AS "orgId", o.name, m.role FROM org_member m JOIN org o ON o.id = m.org_id
@@ -369,7 +373,7 @@ async fn user_orgs(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>)
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct NewUser {
+pub(crate) struct NewUser {
     email: Option<String>,
     login: Option<String>,
     name: Option<String>,
@@ -377,7 +381,11 @@ struct NewUser {
 }
 
 /// Adds a person before their first visit. Orbit signs them in, so there is no password.
-async fn create_user(me: Session, State(pool): State<PgPool>, Json(new): Json<NewUser>) -> Result<Json<Value>, Error> {
+pub(crate) async fn create_user(
+    me: Session,
+    State(pool): State<PgPool>,
+    Json(new): Json<NewUser>,
+) -> Result<Json<Value>, Error> {
     me.require_admin()?;
     let email = new.email.filter(|email| !email.is_empty()).or(new.login);
     let email = email.unwrap_or_default().trim().to_lowercase();
@@ -425,7 +433,11 @@ async fn retire<'a>(me: &Session, pool: &'a PgPool, id: i64) -> Result<sqlx::Tra
     Ok(tx)
 }
 
-async fn delete_user(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
+pub(crate) async fn delete_user(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(id): Path<i64>,
+) -> Result<Json<Value>, Error> {
     me.require_admin()?;
     let mut tx = retire(&me, &pool, id).await?;
     sqlx::query("DELETE FROM quota WHERE kind = 'user' AND subject_id = $1")
@@ -437,7 +449,11 @@ async fn delete_user(me: Session, State(pool): State<PgPool>, Path(id): Path<i64
     Ok(Json(json!({ "message": "User deleted" })))
 }
 
-async fn disable(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
+pub(crate) async fn disable(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(id): Path<i64>,
+) -> Result<Json<Value>, Error> {
     me.require_admin()?;
     let mut tx = retire(&me, &pool, id).await?;
     sqlx::query("UPDATE account SET is_disabled = true WHERE id = $1")
@@ -448,7 +464,7 @@ async fn disable(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -
     Ok(Json(json!({ "message": "User disabled" })))
 }
 
-async fn enable(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
+pub(crate) async fn enable(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
     me.require_admin()?;
     let done = sqlx::query("UPDATE account SET is_disabled = false WHERE id = $1 AND NOT is_service")
         .bind(id)

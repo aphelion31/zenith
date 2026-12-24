@@ -4,6 +4,8 @@
 
 use std::collections::HashMap;
 
+mod server;
+
 use askama::Template;
 use axum::Extension;
 use axum::{
@@ -38,6 +40,7 @@ const LIFETIMES: [(i64, &str); 4] = [
 
 pub fn router() -> Router<AppState> {
     Router::new()
+        .merge(server::router())
         .route("/admin", get(hub))
         .route("/admin/users", get(users).post(change_users))
         .route("/admin/teams", get(team_list).post(add_team))
@@ -112,6 +115,7 @@ macro_rules! loaded {
 #[template(path = "admin.html")]
 struct Hub {
     shell: Shell,
+    server: bool,
 }
 
 async fn hub(Extension(base): Extension<Base>, State(pool): State<PgPool>, me: Me) -> Response {
@@ -119,7 +123,8 @@ async fn hub(Extension(base): Extension<Base>, State(pool): State<PgPool>, me: M
     if let Err(error) = me.require_org_admin() {
         return problem(base, error.status());
     }
-    page(StatusCode::OK, &Hub { shell })
+    let server = me.require_admin().is_ok();
+    page(StatusCode::OK, &Hub { shell, server })
 }
 
 // ---- people

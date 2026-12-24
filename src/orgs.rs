@@ -29,7 +29,7 @@ pub fn router() -> Router<AppState> {
 }
 
 #[derive(Serialize, sqlx::FromRow)]
-struct Org {
+pub(crate) struct Org {
     id: i64,
     name: String,
 }
@@ -79,7 +79,11 @@ pub(crate) async fn current_org(me: Session, State(pool): State<PgPool>) -> Resu
     details(&pool, Some(me.org_id), None).await
 }
 
-async fn by_id(me: Session, State(pool): State<PgPool>, Path(org_id): Path<i64>) -> Result<Json<Value>, Error> {
+pub(crate) async fn by_id(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(org_id): Path<i64>,
+) -> Result<Json<Value>, Error> {
     me.require_admin()?;
     details(&pool, Some(org_id), None).await
 }
@@ -125,7 +129,7 @@ pub(crate) async fn rename_current(
     set_name(&pool, me.org_id, &new.name).await
 }
 
-async fn rename(
+pub(crate) async fn rename(
     me: Session,
     State(pool): State<PgPool>,
     Path(org_id): Path<i64>,
@@ -179,7 +183,11 @@ async fn address(
 }
 
 /// Deletes an org with everything in it. Its people stay, its service accounts do not.
-async fn remove(me: Session, State(pool): State<PgPool>, Path(org_id): Path<i64>) -> Result<Json<Value>, Error> {
+pub(crate) async fn remove(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(org_id): Path<i64>,
+) -> Result<Json<Value>, Error> {
     me.require_admin()?;
     if org_id == me.org_id {
         return Err(Error::new(
@@ -223,7 +231,7 @@ async fn remove(me: Session, State(pool): State<PgPool>, Path(org_id): Path<i64>
 }
 
 /// Counts over the whole server. Zenith holds no sessions or devices, so those are zero.
-async fn stats(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
+pub(crate) async fn stats(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
     me.require_admin()?;
     let found = sqlx::query_scalar(
         "WITH people AS (
@@ -302,7 +310,7 @@ async fn switch_org(me: Session, State(pool): State<PgPool>, Path(org_id): Path<
 }
 
 #[derive(Deserialize)]
-struct Find {
+pub(crate) struct Find {
     page: Option<i64>,
     perpage: Option<i64>,
     name: Option<String>,
@@ -310,7 +318,11 @@ struct Find {
 }
 
 /// `name` is an exact match, `query` a part of the name. Pages count from zero.
-async fn all_orgs(me: Session, State(pool): State<PgPool>, Query(find): Query<Find>) -> Result<Json<Vec<Org>>, Error> {
+pub(crate) async fn all_orgs(
+    me: Session,
+    State(pool): State<PgPool>,
+    Query(find): Query<Find>,
+) -> Result<Json<Vec<Org>>, Error> {
     me.require_admin()?;
     let size = find.perpage.unwrap_or(1000).clamp(1, 1000);
     Ok(Json(
@@ -328,7 +340,11 @@ async fn all_orgs(me: Session, State(pool): State<PgPool>, Query(find): Query<Fi
     ))
 }
 
-async fn create_org(me: Session, State(pool): State<PgPool>, Json(new): Json<NewOrg>) -> Result<Json<Value>, Error> {
+pub(crate) async fn create_org(
+    me: Session,
+    State(pool): State<PgPool>,
+    Json(new): Json<NewOrg>,
+) -> Result<Json<Value>, Error> {
     me.require_admin()?;
     let org_id = create(&pool, &new.name, Some(me.account_id)).await?;
     Ok(Json(json!({ "message": "Org created", "orgId": org_id })))

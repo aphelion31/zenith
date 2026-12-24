@@ -137,7 +137,7 @@ async fn load(pool: &PgPool, id: i64) -> Result<Json<Value>, Error> {
     Ok(Json(role))
 }
 
-async fn list(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
+pub(crate) async fn list(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
     require(&me, &pool, "roles:read").await?;
     let Db(roles) = sqlx::query_scalar(
         "SELECT coalesce(json_agg(role_json(r) ORDER BY r.name), '[]') FROM role r
@@ -149,7 +149,11 @@ async fn list(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Er
     Ok(Json(roles))
 }
 
-async fn one(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
+pub(crate) async fn one(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(uid): Path<String>,
+) -> Result<Json<Value>, Error> {
     require(&me, &pool, "roles:read").await?;
     let (id, _) = find(&mut *pool.acquire().await?, me.org_id, &uid).await?;
     load(&pool, id).await
@@ -158,7 +162,7 @@ async fn one(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 #[derive(Default)]
-struct Form {
+pub(crate) struct Form {
     uid: String,
     name: String,
     display_name: String,
@@ -188,7 +192,11 @@ async fn permit(tx: &mut PgConnection, role_id: i64, permissions: &[Permission])
     Ok(())
 }
 
-async fn create(me: Session, State(pool): State<PgPool>, Json(form): Json<Form>) -> Result<Json<Value>, Error> {
+pub(crate) async fn create(
+    me: Session,
+    State(pool): State<PgPool>,
+    Json(form): Json<Form>,
+) -> Result<Json<Value>, Error> {
     me.require_org_admin()?;
     if form.global {
         me.require_admin()?;
@@ -217,7 +225,7 @@ async fn create(me: Session, State(pool): State<PgPool>, Json(form): Json<Form>)
     load(&pool, id).await
 }
 
-async fn update(
+pub(crate) async fn update(
     me: Session,
     State(pool): State<PgPool>,
     Path(uid): Path<String>,
@@ -248,12 +256,12 @@ async fn update(
 }
 
 #[derive(Deserialize)]
-struct Force {
+pub(crate) struct Force {
     #[serde(default)]
     force: bool,
 }
 
-async fn remove(
+pub(crate) async fn remove(
     me: Session,
     State(pool): State<PgPool>,
     Path(uid): Path<String>,
@@ -300,7 +308,11 @@ async fn holders(tx: &mut PgConnection, org_id: i64, uid: &str) -> Result<Json<V
     Ok(Json(found))
 }
 
-async fn assignments(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
+pub(crate) async fn assignments(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(uid): Path<String>,
+) -> Result<Json<Value>, Error> {
     require(&me, &pool, "roles:read").await?;
     holders(&mut *pool.acquire().await?, me.org_id, &uid).await
 }
@@ -308,14 +320,14 @@ async fn assignments(me: Session, State(pool): State<PgPool>, Path(uid): Path<St
 #[derive(Deserialize)]
 #[serde(default)]
 #[derive(Default)]
-struct Assignments {
+pub(crate) struct Assignments {
     users: Vec<i64>,
     teams: Vec<i64>,
     service_accounts: Vec<i64>,
 }
 
 /// Replaces who holds the role in this org.
-async fn assign(
+pub(crate) async fn assign(
     me: Session,
     State(pool): State<PgPool>,
     Path(uid): Path<String>,

@@ -8,5 +8,15 @@
   <li><div><a class="board" href="{{ shell.base.url("/admin/teams") }}">Teams</a><p class="muted">Groups of people that share access.</p></div></li>
   <li><div><a class="board" href="{{ shell.base.url("/admin/service-accounts") }}">Service accounts</a><p class="muted">Tokens for scripts and other programs.</p></div></li>
   <li><div><a class="board" href="{{ shell.base.url("/admin/org") }}">Org settings</a><p class="muted">Name, address and what people see by default.</p></div></li>
+  <li><div><a class="board" href="{{ shell.base.url("/admin/roles") }}">Custom roles</a><p class="muted">Extra permissions for chosen people and teams.</p></div></li>
 </ul>
+{% if server %}
+<h2>This server</h2>
+<ul class="boards">
+  <li><div><a class="board" href="{{ shell.base.url("/admin/server/accounts") }}">Accounts</a><p class="muted">Everyone who can sign in, their orgs and limits.</p></div></li>
+  <li><div><a class="board" href="{{ shell.base.url("/admin/server/orgs") }}">Orgs</a><p class="muted">Create, rename, fill and delete orgs.</p></div></li>
+  <li><div><a class="board" href="{{ shell.base.url("/admin/server/stats") }}">Statistics</a><p class="muted">How much is stored and who was here.</p></div></li>
+  <li><div><a class="board" href="{{ shell.base.url("/admin/server/settings") }}">Settings</a><p class="muted">What the environment set at start.</p></div></li>
+</ul>
+{% endif %}
 {% endblock %}
