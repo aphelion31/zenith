@@ -522,9 +522,14 @@ async fn jira_resolves_and_reopens_by_transition_name() {
             "resolve_transition": "done", "reopen_transition": "Done" })
     };
     sent("jira", value(&open), Status::Resolved).await.unwrap();
-    let last = asked.lock().unwrap().last().cloned().unwrap();
-    assert!(last.starts_with("POST /rest/api/2/issue/OPS-1/transitions"), "{last}");
-    assert!(last.ends_with(r#"{"transition":{"id":"31"}}"#), "{last}");
+    let asked = asked.lock().unwrap().clone();
+    let [.., moved, noted] = asked.as_slice() else {
+        panic!("{asked:?}")
+    };
+    assert!(moved.starts_with("POST /rest/api/2/issue/OPS-1/transitions"), "{moved}");
+    assert!(moved.ends_with(r#"{"transition":{"id":"31"}}"#), "{moved}");
+    // Last, so that trying a failed transition again does not repeat the comment.
+    assert!(noted.starts_with("POST /rest/api/2/issue/OPS-1/comment"), "{noted}");
 
     let (done, asked) = stand_in(&[
         ("statusCategory+%21%3D", r#"{"issues":[]}"#),

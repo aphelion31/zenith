@@ -1617,11 +1617,11 @@ async fn send(outgoing: Outgoing) -> Result<(), String> {
             };
             let note = json!({ "body": comment });
             if let Some(key) = find("!=").await? {
-                post(format!("issue/{key}/comment"), note).await?;
-                return match resolve {
-                    Some(name) if !create => transition(&key, &name).await,
-                    _ => Ok(()),
-                };
+                // The transition goes first: a failed one is tried again, and would repeat the comment.
+                if let Some(name) = resolve.filter(|_| !create) {
+                    transition(&key, &name).await?;
+                }
+                return post(format!("issue/{key}/comment"), note).await;
             }
             if !create {
                 return Ok(());
