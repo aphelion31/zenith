@@ -1,0 +1,17 @@
+<figure class="zchart" aria-labelledby="{{ id }}-h">
+  <figcaption><h3 id="{{ id }}-h">{{ title }}</h3></figcaption>
+  {% if fails %}<p class="failure">This panel fails on purpose, to test how errors look.</p>
+  {% elif let Some(json) = json %}<pre class="scroll" tabindex="0">{{ json }}</pre>
+  {% else %}
+  <p class="muted">From {{ from }} to {{ to }} UTC. Results: {{ results }}.</p>
+  {% if columns.is_empty() %}<p class="nodata">No data for this period</p>{% else %}
+  <div class="scroll" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
+    <table class="table">
+      <thead><tr><th scope="col">Query</th><th scope="col">Result</th><th scope="col">Column</th><th scope="col">Type</th><th scope="col">Values</th><th scope="col">First values</th></tr></thead>
+      <tbody>{% for c in columns %}<tr><td>{{ c.query }}</td><td>{{ c.frame }}</td><td>{{ c.name }}</td><td>{{ c.kind }}</td><td>{{ c.length }}</td><td>{{ c.sample }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  {% endif %}
+  {% endif %}
+  {% if cut %}<p class="muted">Cut short: only the first 20 results or 20000 characters are shown.</p>{% endif %}
+</figure>

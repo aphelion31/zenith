@@ -98,12 +98,38 @@ pub struct Tls {
 }
 
 pub(crate) async fn guarded_client_with(url: &str, tls: &Tls) -> Result<Client, String> {
+    build(url, tls, false).await
+}
+
+/// Like `guarded_client`, but only for hosts on the public internet. For addresses that people
+/// without the right to add a data source may choose.
+pub(crate) async fn public_client(url: &str) -> Result<Client, String> {
+    build(url, &Tls::default(), true).await
+}
+
+fn private(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(v4) => {
+            let [a, b, ..] = v4.octets();
+            v4.is_private() || v4.is_loopback() || (a == 100 && (64..128).contains(&b))
+        }
+        IpAddr::V6(v6) => match v6.to_ipv4_mapped() {
+            Some(v4) => private(v4.into()),
+            None => v6.is_loopback() || v6.is_unique_local(),
+        },
+    }
+}
+
+async fn build(url: &str, tls: &Tls, public: bool) -> Result<Client, String> {
     let url = parse_url(url)?;
     if !matches!(url.scheme(), "http" | "https") {
         return Err("The URL must start with http:// or https://".into());
     }
     let host = host(&url)?;
     let addrs = resolve(host, url.port_or_known_default().unwrap_or(80)).await?;
+    if public && addrs.iter().any(|addr| private(addr.ip())) {
+        return Err(format!("{host} is not a public address"));
+    }
     let mut builder = Client::builder();
     if tls.skip_verify {
         builder = builder.danger_accept_invalid_certs(true);

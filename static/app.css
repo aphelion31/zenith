@@ -388,3 +388,8 @@ select.select[multiple] { height: auto; padding-block: 0.25rem; background-image
 /* Outranks the plain reset of fieldsets in a .stack, and gives summaries their marker back. */
 .stack fieldset.query { margin: 0.5rem 0; padding: 0.75rem 1rem; border: 1px solid var(--border); }
 .stack summary { display: list-item; cursor: pointer; }
+.logtable td { text-align: left; vertical-align: top; }
+.scroll .logtable th, .scroll .logtable td { text-align: left; }
+.logtable code { font-family: var(--font-mono); font-size: 0.8125rem; }
+.scroll .logtable.wrap td.line { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 16rem; }
+pre.scroll { margin: 0; font-size: 0.8125rem; white-space: pre-wrap; overflow-wrap: anywhere; }

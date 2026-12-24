@@ -16,19 +16,25 @@ use crate::frame::{Frame, Values};
 mod alertlist;
 mod annolist;
 mod dashlist;
+mod debug;
 mod fields;
 mod listing;
+mod live;
+mod logstable;
+mod news;
 
 pub use fields::{apply as apply_options, form as option_boxes};
 pub use listing::Listing;
 
 /// The panel types that list what Zenith holds instead of drawing query results.
-pub const LISTS: [&str; 3] = ["alertlist", "annolist", "dashlist"];
+pub const LISTS: [&str; 5] = ["alertlist", "annolist", "dashlist", "news", "live"];
 
 pub async fn list(kind: &str, l: &Listing<'_>) -> Result<String, crate::error::Error> {
     match kind {
         "alertlist" => alertlist::draw(l).await,
         "annolist" => annolist::draw(l).await,
+        "news" => news::draw(l).await,
+        "live" => live::draw(l).await,
         _ => dashlist::draw(l).await,
     }
 }
@@ -387,6 +393,18 @@ pub(super) struct Line {
     pub(super) labels: String,
 }
 
+/// The word for how bad a line says it is, with its level.
+fn severity(line: &str) -> (&'static str, Level) {
+    let lower = line.to_lowercase();
+    if ["error", "fatal", "panic"].iter().any(|w| lower.contains(w)) {
+        ("Error", Level::Bad)
+    } else if lower.contains("warn") {
+        ("Warning", Level::Warn)
+    } else {
+        ("", Level::Plain)
+    }
+}
+
 /// Log lines, newest first: the first text column of every frame that has a time.
 pub(super) fn lines(frames: &[(String, Frame)]) -> Vec<Line> {
     let mut out = Vec::new();
@@ -405,14 +423,7 @@ pub(super) fn lines(frames: &[(String, Frame)]) -> Vec<Line> {
         let labels: Vec<String> = labels.iter().map(|(k, v)| format!("{k}={v}")).collect();
         for (t, line) in times.iter().zip(text) {
             let (Some(t), Some(line)) = (t, line) else { continue };
-            let lower = line.to_lowercase();
-            let (severity, level) = if ["error", "fatal", "panic"].iter().any(|w| lower.contains(w)) {
-                ("Error", Level::Bad)
-            } else if lower.contains("warn") {
-                ("Warning", Level::Warn)
-            } else {
-                ("", Level::Plain)
-            };
+            let (severity, level) = severity(line);
             out.push(Line {
                 t: *t,
                 at: clock(t / 1000, true),
@@ -471,8 +482,21 @@ pub const KINDS: [&str; 7] = [
     "logs",
 ];
 
+/// Drawn on the page only, the PNG renderer says it cannot draw them.
+const PAGE_ONLY: [&str; 2] = ["logstable", "debug"];
+
+/// Whether `draw` knows the kind.
+pub fn draws(kind: &str) -> bool {
+    KINDS.contains(&kind) || PAGE_ONLY.contains(&kind)
+}
+
 pub fn draw(panel: &Panel) -> askama::Result<String> {
     let kind = panel.json["type"].as_str().unwrap_or_default();
+    match kind {
+        "logstable" => return logstable::draw(panel),
+        "debug" => return debug::draw(panel),
+        _ => {}
+    }
     let options = Options::read(panel.json);
     let mut view = View {
         kind,

@@ -1,0 +1,17 @@
+<figure class="zchart" aria-labelledby="{{ id }}-h">
+  <figcaption><h3 id="{{ id }}-h">{{ title }}</h3></figcaption>
+  {% if let Some(problem) = problem %}<p class="nodata">{{ problem }}</p>
+  {% elif entries.is_empty() %}<p class="nodata">The feed has no entries</p>{% else %}
+  <div class="scroll" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
+    <ol class="listing">
+      {% for e in entries %}
+      <li>
+        <p>{% if let Some(url) = e.url %}<a class="link" href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ e.title }}</a>{% else %}{{ e.title }}{% endif %}{% if let Some(t) = e.t %} <span class="muted" data-t="{{ t }}" data-dated>{{ e.at }}</span>{% endif %}</p>
+        {% if !e.summary.is_empty() %}<p class="muted">{{ e.summary }}</p>{% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+  </div>
+  {% if cut %}<p class="muted">The feed has more entries. The first 20 are shown.</p>{% endif %}
+  {% endif %}
+</figure>

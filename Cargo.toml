@@ -43,6 +43,7 @@ tokio-rustls = { version = "0.26", default-features = false, features = ["ring",
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["json"] }
 webpki-roots = "1"
+roxmltree = "0.21"
 
 [dev-dependencies]
 rand = "0.8"

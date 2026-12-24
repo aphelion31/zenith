@@ -87,6 +87,44 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("keepTime", "Links keep the time range", Input::Flag(false)),
             ("includeVars", "Links keep variables", Input::Flag(false)),
         ],
+        "news" => &[("feedUrl", "Feed address, RSS or Atom", Input::Text)],
+        "logstable" => &[
+            (
+                "sortOrder",
+                "Order",
+                Input::Choice(&[("Descending", "Newest first"), ("Ascending", "Oldest first")]),
+            ),
+            ("displayedFields", "Labels shown as columns", Input::List),
+            ("wrapText", "Wrap long lines", Input::Flag(false)),
+            ("enableLogDetails", "Show all labels of a line", Input::Flag(true)),
+        ],
+        "debug" => &[(
+            "mode",
+            "Show",
+            Input::Choice(&[
+                ("render", "Results"),
+                ("State", "Panel JSON"),
+                ("ThrowError", "A test error"),
+            ]),
+        )],
+        "live" => &[
+            (
+                "channel.scope",
+                "Channel kind",
+                Input::Choice(&[("stream", "Stream"), ("dashboard", "Dashboard changes")]),
+            ),
+            ("channel.namespace", "Stream name", Input::Text),
+            ("channel.path", "Dashboard uid", Input::Text),
+            (
+                "display",
+                "Messages as",
+                Input::Choice(&[
+                    ("raw", "One line each"),
+                    ("json", "Indented JSON"),
+                    ("none", "Count only"),
+                ]),
+            ),
+        ],
         _ => &[],
     }
 }

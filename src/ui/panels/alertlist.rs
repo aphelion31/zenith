@@ -37,6 +37,8 @@ struct Rule {
     weight: u8,
     since: String,
     alerts: Vec<Alert>,
+    /// Alerts of the rule, of which `alerts` may hold only the first.
+    count: usize,
 }
 
 #[derive(Template)]
@@ -50,6 +52,8 @@ struct View<'a> {
     /// (label values, alerts in the group), for the grouped view.
     groups: Option<Vec<(String, usize)>>,
     cut: bool,
+    /// More groups exist than are listed.
+    more_groups: bool,
 }
 
 /// Whether the panel wants alerts in this state, `"Alerting (NoData)"` counting as both.
@@ -142,6 +146,7 @@ fn pick(l: &Listing, groups: &Value) -> Vec<Rule> {
                 level,
                 weight,
                 since,
+                count: alerts.len(),
                 alerts,
             });
         }
@@ -170,7 +175,7 @@ fn grouped(rules: &[Rule], by: &[&str]) -> Vec<(String, usize)> {
             .collect();
         *groups.entry(values.join(", ")).or_default() += 1;
     }
-    groups.into_iter().take(MAX_RULES).collect()
+    groups.into_iter().collect()
 }
 
 pub async fn draw(l: &Listing<'_>) -> Result<String, Error> {
@@ -192,7 +197,11 @@ pub async fn draw(l: &Listing<'_>) -> Result<String, Error> {
         .flatten()
         .filter_map(Value::as_str)
         .collect();
-    let groups = (l.text("groupMode") == "custom" && !by.is_empty()).then(|| grouped(&rules, &by));
+    let mut groups = (l.text("groupMode") == "custom" && !by.is_empty()).then(|| grouped(&rules, &by));
+    let more_groups = groups.as_ref().is_some_and(|g| g.len() > MAX_RULES);
+    if let Some(groups) = &mut groups {
+        groups.truncate(MAX_RULES);
+    }
     let limit = l.count("maxItems", 20, MAX_RULES);
     let cut = groups.is_none() && rules.len() > limit;
     rules.truncate(limit);
@@ -207,6 +216,7 @@ pub async fn draw(l: &Listing<'_>) -> Result<String, Error> {
         rules,
         groups,
         cut,
+        more_groups,
     })
 }
 
@@ -246,6 +256,44 @@ mod tests {
             range: Range { from: 0, to: 1 },
         };
         pick(&listing, &found())
+    }
+
+    #[test]
+    fn a_long_alert_list_says_how_many_there_are() {
+        let alerts = (0..50)
+            .map(|_| Alert {
+                state: "Firing".into(),
+                labels: String::new(),
+                values: Labels::new(),
+            })
+            .take(MAX_ALERTS)
+            .collect();
+        let rule = Rule {
+            name: "Disk".into(),
+            url: String::new(),
+            folder: String::new(),
+            state: "Firing",
+            level: "level-bad",
+            weight: 4,
+            since: String::new(),
+            alerts,
+            count: 50,
+        };
+        let html = render(&View {
+            id: "p",
+            title: "T",
+            stat: false,
+            total: 50,
+            rules: vec![rule],
+            groups: None,
+            cut: false,
+            more_groups: false,
+        })
+        .unwrap();
+        assert!(
+            html.contains("Alerts: 50") && html.contains("Showing the first 20"),
+            "{html}"
+        );
     }
 
     #[sqlx::test]

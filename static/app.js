@@ -40,3 +40,40 @@ document.addEventListener('keydown', (event) => {
 document.addEventListener('click', (event) => {
   if (menu() && !menu().contains(event.target)) menu().open = false;
 });
+
+// Live panels share one socket. Messages are kept per channel, so a reloaded panel shows them again.
+const seen = new Map();
+let socket;
+const panels = () => [...document.querySelectorAll('[data-live]')];
+const paint = (panel) => {
+  const messages = seen.get(panel.dataset.channel) || [];
+  if (!messages.length) return;
+  const { display } = panel.dataset;
+  const text = (data) => (typeof data === 'string' ? data : JSON.stringify(data, null, display === 'json' ? 2 : 0));
+  panel.querySelector('[role=status]').textContent = `Messages received: ${messages.count}${messages.count > 20 ? ', the latest 20 are shown' : ''}`;
+  panel.querySelector('pre').textContent = display === 'none' ? '' : messages.map(text).join('\n');
+};
+const listen = () => {
+  if (!panels().length) return;
+  panels().forEach(paint);
+  const subscribe = () => panels().forEach((p) => socket.send(JSON.stringify({ subscribe: p.dataset.channel })));
+  if (socket?.readyState === WebSocket.OPEN) return subscribe();
+  if (socket?.readyState === WebSocket.CONNECTING) return;
+  const address = new URL(panels()[0].dataset.live, location.href);
+  address.protocol = address.protocol === 'https:' ? 'wss:' : 'ws:';
+  socket = new WebSocket(address);
+  socket.addEventListener('open', subscribe);
+  socket.addEventListener('message', (event) => {
+    const { channel, data, error } = JSON.parse(event.data);
+    if (data === undefined && !error) return;
+    const old = seen.get(channel) || [];
+    const messages = [error || data, ...old].slice(0, 20);
+    messages.count = (old.count || 0) + 1;
+    seen.set(channel, messages);
+    panels().filter((p) => p.dataset.channel === channel).forEach(paint);
+  });
+  socket.addEventListener('close', () =>
+    panels().forEach((p) => (p.querySelector('[role=status]').textContent = 'Disconnected. Reload to listen again.')));
+};
+listen();
+document.addEventListener('htmx:load', listen);

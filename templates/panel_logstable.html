@@ -1,0 +1,17 @@
+<figure class="zchart" aria-labelledby="{{ id }}-h">
+  <figcaption><h3 id="{{ id }}-h">{{ title }}</h3></figcaption>
+  {% if rows.is_empty() %}<p class="nodata">No data for this period</p>{% else %}
+  <div class="scroll" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
+    <table class="table logtable{% if wrap %} wrap{% endif %}">
+      <thead><tr><th scope="col">Time</th><th scope="col">Severity</th>{% for c in columns %}<th scope="col">{{ c }}</th>{% endfor %}<th scope="col">Line</th>{% if details %}<th scope="col">Labels</th>{% endif %}</tr></thead>
+      <tbody>
+        {% for r in rows %}
+        <tr><td><span data-t="{{ r.t }}" data-dated>{{ r.at }}</span></td><td class="{{ r.level }}">{{ r.severity }}</td>{% for c in r.cells %}<td>{{ c }}</td>{% endfor %}<td class="line"><code>{{ r.line }}</code></td>{% if details %}<td>{% if !r.labels.is_empty() %}<details><summary>Show</summary>{% for (k, v) in r.labels %}<div>{{ k }}={{ v }}</div>{% endfor %}</details>{% endif %}</td>{% endif %}</tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if cut %}<p class="muted">Only the newest 500 lines are shown.</p>{% endif %}
+  {% if left_out > 0 %}<p class="muted">Label columns left out: {{ left_out }}.</p>{% endif %}
+  {% endif %}
+</figure>
