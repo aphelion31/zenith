@@ -67,6 +67,11 @@ Set `ZENITH_PATHS_PROVISIONING` to an absolute folder. Files are applied at star
 `POST /api/admin/provisioning/{datasources,dashboards}/reload`. Provisioning only changes what it
 created and never deletes.
 
+Git sync also reads folders of the server. `ZENITH_PROVISIONING_BOOTSTRAP_PATH` registers one as a
+repository of the first organization at start, and deletes its dashboards when the setting is emptied.
+`ZENITH_PATHS_PERMITTED_PROVISIONING_PATHS` lists the other absolute paths, split by `|`, a
+repository may point at.
+
 - `datasources/*.yaml`: a `datasources` list with the fields of the data source API, each with a `uid`.
 - `dashboards/*.yaml`: a `providers` list with `options.path` (a folder of dashboard JSON, each with a
   `uid`), and optionally `folder`, `folderUid` and `orgId`.

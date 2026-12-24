@@ -423,6 +423,10 @@ const SETTINGS: &[(&str, Check)] = &[
     ("database.skip_migrations", flag),
     ("log.level", |v| v.parse::<tracing::Level>().is_ok()),
     ("paths.provisioning", |v| std::path::Path::new(v).is_absolute()),
+    ("paths.permitted_provisioning_paths", |v| {
+        v.split('|').all(|path| std::path::Path::new(path.trim()).is_absolute())
+    }),
+    ("provisioning.bootstrap_path", |v| std::path::Path::new(v).is_absolute()),
     ("quota.alerting_rule_evaluation_results", limit),
     ("recording_rules.max_write_concurrency", positive),
     ("recording_rules.enabled", flag),
