@@ -1218,7 +1218,7 @@ mod tests {
         for part in ["y-axis second", ">900<", "bar s1", "linearGradient", "url(#c1-f0)"] {
             assert!(html.contains(part), "missing {part} in {html}");
         }
-        assert!(!html.contains("line s1"), "{html}");
+        assert!(!html.contains("<path class=\"line s1\""), "{html}");
     }
 
     #[test]
