@@ -59,8 +59,8 @@ async fn tick(pool: &PgPool, now: DateTime<Utc>) -> Result<(), sqlx::Error> {
     .await?;
     futures_util::stream::iter(due)
         .for_each_concurrent(AT_ONCE, |due| async move {
-            let seen = observe(pool, due.org_id, &due.spec, now).await;
-            if let Err(error) = store(pool, &due, &seen, now).await {
+            let (seen, queries) = observe(pool, due.org_id, &due.spec, now).await;
+            if let Err(error) = store(pool, &due, &seen, &queries, now).await {
                 tracing::error!(%error, org = due.org_id, rule = due.uid, "alert state was not stored");
             }
         })
@@ -79,9 +79,11 @@ async fn tick(pool: &PgPool, now: DateTime<Utc>) -> Result<(), sqlx::Error> {
 }
 
 /// The value of the condition per label set, or why the rule could not be evaluated.
-type Seen = Result<BTreeMap<Labels, Option<f64>>, String>;
+type Seen = Result<Series, String>;
+type Series = BTreeMap<Labels, Option<f64>>;
 
-async fn observe(pool: &PgPool, org_id: i64, rule: &Rule, now: DateTime<Utc>) -> Seen {
+/// The condition, and what every query that worked returned.
+async fn observe(pool: &PgPool, org_id: i64, rule: &Rule, now: DateTime<Utc>) -> (Seen, BTreeMap<String, Series>) {
     let to = now.timestamp_millis();
     let longest = rule.data.iter().map(|query| query.relative_time_range.from).max();
     let range = Range {
@@ -89,29 +91,50 @@ async fn observe(pool: &PgPool, org_id: i64, rule: &Rule, now: DateTime<Utc>) ->
         to,
     };
     let queries = rule.data.iter().map(|query| query.request(to)).collect();
-    let mut results = tokio::time::timeout(TIMEOUT, run_queries(pool, org_id, queries, range))
+    let results = tokio::time::timeout(TIMEOUT, run_queries(pool, org_id, queries, range))
         .await
-        .map_err(|_| "The queries took too long".to_owned())?
-        .map_err(|error| error.to_string())?;
-    match results.remove(&rule.condition) {
-        Some(Ok(frames)) => read(&frames),
+        .map_err(|_| "The queries took too long".to_owned())
+        .and_then(|results| results.map_err(|error| error.to_string()));
+    let mut results = match results {
+        Ok(results) => results,
+        Err(problem) => return (Err(problem), BTreeMap::new()),
+    };
+    let queries = results
+        .iter()
+        .filter_map(|(name, result)| Some((name.clone(), latest(result.as_ref().ok()?))))
+        .collect();
+    let seen = match results.remove(&rule.condition) {
+        Some(Ok(frames)) => Ok(latest(&frames)),
         // The query that failed explains more than the expression that needed it.
         Some(Err(error)) => Err(results.into_values().find_map(Result::err).unwrap_or(error)),
         None => Err("The condition has no result".into()),
+    };
+    if seen.as_ref().is_ok_and(|seen| seen.len() > MAX_INSTANCES) {
+        let problem = format!("The condition returns more than {MAX_INSTANCES} series");
+        return (Err(problem), BTreeMap::new());
     }
+    (seen, queries)
 }
 
-fn read(frames: &[Frame]) -> Seen {
-    let mut seen = BTreeMap::new();
-    for field in frames.iter().flat_map(|frame| &frame.fields) {
-        if let Values::Number(values) = &field.values {
-            seen.insert(field.labels.clone(), values.last().copied().flatten());
-        }
-    }
-    if seen.len() > MAX_INSTANCES {
-        return Err(format!("The condition returns more than {MAX_INSTANCES} series"));
-    }
-    Ok(seen)
+fn latest(frames: &[Frame]) -> Series {
+    let fields = frames.iter().flat_map(|frame| &frame.fields);
+    fields
+        .filter_map(|field| match &field.values {
+            Values::Number(values) => Some((field.labels.clone(), values.last().copied().flatten())),
+            _ => None,
+        })
+        .collect()
+}
+
+/// What each query said about one alert. A result without labels is about all of them.
+fn about(queries: &BTreeMap<String, Series>, labels: &Labels) -> BTreeMap<String, Value> {
+    let one = |(name, series): (&String, &Series)| {
+        let (labels, value) = series
+            .get_key_value(labels)
+            .or_else(|| series.get_key_value(&Labels::new()))?;
+        Some((name.clone(), json!({ "Labels": labels, "Value": value })))
+    };
+    queries.iter().filter_map(one).collect()
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -191,7 +214,13 @@ type Row = (
     i32,
 );
 
-async fn store(pool: &PgPool, due: &Due, seen: &Seen, now: DateTime<Utc>) -> Result<(), sqlx::Error> {
+async fn store(
+    pool: &PgPool,
+    due: &Due,
+    seen: &Seen,
+    queries: &BTreeMap<String, Series>,
+    now: DateTime<Utc>,
+) -> Result<(), sqlx::Error> {
     let mut tx = pool.begin().await?;
     // Holds off an edit or delete of the rule until its state is written.
     let rule: Option<i32> = sqlx::query_scalar("SELECT 1 FROM alert_rule WHERE org_id = $1 AND uid = $2 FOR SHARE")
@@ -237,7 +266,7 @@ async fn store(pool: &PgPool, due: &Due, seen: &Seen, now: DateTime<Utc>) -> Res
             json!({
                 "key": hex::encode(Sha256::digest(json!(labels).to_string())), "labels": labels,
                 "state": instance.state, "value": instance.value, "reason": instance.reason,
-                "missed": instance.missed
+                "missed": instance.missed, "queries": about(queries, labels)
             })
         })
         .collect();
@@ -247,9 +276,9 @@ async fn store(pool: &PgPool, due: &Due, seen: &Seen, now: DateTime<Utc>) -> Res
         .execute(&mut *tx)
         .await?;
     sqlx::query(
-        "INSERT INTO alert_instance (org_id, rule_uid, key, labels, state, value, reason, missed)
+        "INSERT INTO alert_instance (org_id, rule_uid, key, labels, state, value, reason, missed, queries)
          SELECT $1, $2, i.* FROM jsonb_to_recordset($3)
-             AS i (key text, labels jsonb, state jsonb, value float8, reason text, missed integer)",
+             AS i (key text, labels jsonb, state jsonb, value float8, reason text, missed integer, queries jsonb)",
     )
     .bind(due.org_id)
     .bind(&due.uid)
@@ -330,6 +359,19 @@ mod tests {
         assert_eq!(first[&Labels::new()].state, State::Firing { since: 20 });
     }
 
+    #[test]
+    fn an_alert_knows_what_the_queries_said_about_it() {
+        let queries = BTreeMap::from([
+            ("A".to_owned(), seen(&[("a", 7.0), ("b", 2.0)]).unwrap()),
+            ("B".to_owned(), Series::from([(Labels::new(), Some(3.0))])),
+            ("C".to_owned(), seen(&[("b", 1.0)]).unwrap()),
+        ]);
+        let found = about(&queries, &host("a"));
+        assert_eq!(found["A"], json!({ "Labels": { "host": "a" }, "Value": 7.0 }));
+        assert_eq!(found["B"]["Value"], 3.0, "one number for all hosts");
+        assert!(!found.contains_key("C"));
+    }
+
     /// A rule that fires when the last of `values` is above 3, checked every minute.
     async fn save(pool: &PgPool, method: &str, path: &str, source: &str, values: &str, paused: bool) {
         let expression = |body: Value| json!({ "refId": body["refId"], "datasourceUid": "__expr__", "model": body });
@@ -369,6 +411,11 @@ mod tests {
         save(&pool, "POST", "/api/v1/provisioning/alert-rules", source, "1,5", false).await;
         tick(&pool, start).await.unwrap();
         assert_eq!(state(&pool).await, is("Firing", ""));
+        let queries: Value = sqlx::query_scalar("SELECT queries FROM alert_instance")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(queries["B"]["Value"], 5.0);
 
         save(&pool, "PUT", RULE, source, "5,1", false).await;
         tick(&pool, after(50)).await.unwrap();

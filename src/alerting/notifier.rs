@@ -1,6 +1,7 @@
 //! Tells contact points about firing and resolved alerts, grouped and paced by the policies.
 //!
-//! What was sent is stored per group, so a restart neither repeats nor forgets a message.
+//! What was sent is stored per group and integration, so a restart neither repeats nor forgets a
+//! message, and an integration that fails is tried again without the others.
 
 use std::{
     collections::{BTreeMap, HashSet},
@@ -30,7 +31,7 @@ const AT_ONCE: usize = 16;
 const RETRY_SECONDS: i64 = 60;
 const MAX_DOUBLINGS: i32 = 5;
 
-pub async fn run<F>(pool: PgPool, deliver: impl Fn(i64, Notification) -> F)
+pub async fn run<F>(pool: PgPool, deliver: impl Fn(i64, String, Notification) -> F)
 where
     F: Future<Output = Result<(), String>>,
 {
@@ -60,11 +61,12 @@ type ActiveRow = (
     Json<State>,
     Option<f64>,
     String,
+    serde_json::Value,
 );
 
 async fn active(pool: &PgPool, root_url: &str) -> Result<BTreeMap<i64, Vec<Active>>, sqlx::Error> {
     let rows: Vec<ActiveRow> = sqlx::query_as(
-        "SELECT r.org_id, r.uid, f.title, r.spec, i.labels, i.state, i.value, i.reason
+        "SELECT r.org_id, r.uid, f.title, r.spec, i.labels, i.state, i.value, i.reason, i.queries
          FROM alert_instance i
          JOIN alert_rule r ON r.org_id = i.org_id AND r.uid = i.rule_uid
          JOIN folder f ON f.org_id = r.org_id AND f.uid = r.folder_uid
@@ -73,18 +75,18 @@ async fn active(pool: &PgPool, root_url: &str) -> Result<BTreeMap<i64, Vec<Activ
     .fetch_all(pool)
     .await?;
     let mut found: BTreeMap<i64, Vec<Active>> = BTreeMap::new();
-    for (org_id, uid, folder, rule, series, state, value, reason) in rows {
+    for (org_id, uid, folder, rule, series, state, value, reason, queries) in rows {
         let Some(since) = state.fired().and_then(|at| DateTime::from_timestamp(at, 0)) else {
             continue;
         };
-        let labels = rule.labels(&folder, &series);
-        let mut annotations = rule.annotations.clone();
+        let (labels, mut annotations) = rule.texts(&folder, &series, &queries);
         if !reason.is_empty() {
             annotations.insert("reason".into(), reason);
         }
         let alert = Alert {
             status: Status::Firing,
-            fingerprint: digest(&json!([uid, labels]))[..16].to_owned(),
+            // Without the rule's own labels, whose templates can change with every value.
+            fingerprint: digest(&json!([uid, series]))[..16].to_owned(),
             labels,
             annotations,
             starts_at: since,
@@ -108,6 +110,7 @@ fn digest(value: &serde_json::Value) -> String {
 /// Alerts that share one message, by fingerprint.
 struct Group<'a> {
     receiver: String,
+    integration: String,
     labels: Labels,
     wait: i64,
     interval: i64,
@@ -123,6 +126,7 @@ struct Stored {
     org_id: i64,
     key: String,
     receiver: String,
+    integration: String,
     labels: Json<Labels>,
     interval_seconds: i64,
     since: DateTime<Utc>,
@@ -132,7 +136,13 @@ struct Stored {
     retry_at: DateTime<Utc>,
 }
 
-fn grouped<'a>(active: &'a [Active], policies: &Route, held: impl Fn(&Route) -> bool) -> BTreeMap<String, Group<'a>> {
+/// `integrations` holds the uids behind each contact point name.
+fn grouped<'a>(
+    active: &'a [Active],
+    policies: &Route,
+    integrations: &BTreeMap<String, Vec<String>>,
+    held: impl Fn(&Route) -> bool,
+) -> BTreeMap<String, Group<'a>> {
     let mut groups: BTreeMap<String, Group> = BTreeMap::new();
     for one in active {
         let routes = match &one.own {
@@ -145,17 +155,20 @@ fn grouped<'a>(active: &'a [Active], policies: &Route, held: impl Fn(&Route) -> 
         };
         for (origin, route) in routes {
             let labels = route.group(&one.alert.labels);
-            let key = digest(&json!([origin, route.id, route.receiver, labels]));
-            let group = groups.entry(key).or_insert_with(|| Group {
-                receiver: route.receiver.clone(),
-                labels,
-                wait: route.wait,
-                interval: route.interval,
-                repeat: route.repeat,
-                held: held(route),
-                alerts: BTreeMap::new(),
-            });
-            group.alerts.insert(&one.alert.fingerprint, one);
+            for uid in integrations.get(&route.receiver).into_iter().flatten() {
+                let key = digest(&json!([origin, route.id, uid, labels]));
+                let group = groups.entry(key).or_insert_with(|| Group {
+                    receiver: route.receiver.clone(),
+                    integration: uid.clone(),
+                    labels: labels.clone(),
+                    wait: route.wait,
+                    interval: route.interval,
+                    repeat: route.repeat,
+                    held: held(route),
+                    alerts: BTreeMap::new(),
+                });
+                group.alerts.insert(&one.alert.fingerprint, one);
+            }
         }
     }
     groups
@@ -234,7 +247,7 @@ fn message(group: &Group, alerts: Vec<Alert>, root_url: &str) -> Notification {
 async fn tick<F>(
     pool: &PgPool,
     now: DateTime<Utc>,
-    deliver: &impl Fn(i64, Notification) -> F,
+    deliver: &impl Fn(i64, String, Notification) -> F,
 ) -> Result<(), sqlx::Error>
 where
     F: Future<Output = Result<(), String>>,
@@ -298,16 +311,25 @@ async fn plan(
         tracing::error!(org_id, problem, "the stored notification policy is broken");
         Route::default()
     });
-    let mut groups = grouped(alerts, &tree, held);
+    let names: Vec<(String, String)> = sqlx::query_as("SELECT name, uid FROM contact_point WHERE org_id = $1")
+        .bind(org_id)
+        .fetch_all(pool)
+        .await?;
+    let mut integrations: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for (name, uid) in names {
+        integrations.entry(name).or_default().push(uid);
+    }
+    let mut groups = grouped(alerts, &tree, &integrations, held);
     for (key, group) in &groups {
         sqlx::query(
-            "INSERT INTO notification_group (org_id, key, receiver, labels, interval_seconds, since)
-             VALUES ($1, $2, $3, $4, $5, $6)
+            "INSERT INTO notification_group (org_id, key, receiver, integration, labels, interval_seconds, since)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)
              ON CONFLICT (org_id, key) DO UPDATE SET interval_seconds = excluded.interval_seconds",
         )
         .bind(org_id)
         .bind(key)
         .bind(&group.receiver)
+        .bind(&group.integration)
         .bind(Json(&group.labels))
         .bind(group.interval)
         .bind(now)
@@ -324,6 +346,7 @@ async fn plan(
         // All alerts of a stored group can be gone, or its route.
         let group = groups.remove(&stored.key).unwrap_or_else(|| Group {
             receiver: stored.receiver.clone(),
+            integration: stored.integration.clone(),
             labels: stored.labels.0.clone(),
             wait: 0,
             interval: stored.interval_seconds,
@@ -365,7 +388,7 @@ async fn send<F>(
     note: Notification,
     keep: Vec<Alert>,
     now: DateTime<Utc>,
-    deliver: &impl Fn(i64, Notification) -> F,
+    deliver: &impl Fn(i64, String, Notification) -> F,
 ) -> Result<(), sqlx::Error>
 where
     F: Future<Output = Result<(), String>>,
@@ -387,13 +410,14 @@ where
         return Ok(());
     }
     let receiver = note.receiver.clone();
-    let outcome = tokio::time::timeout(TIMEOUT, deliver(stored.org_id, note))
+    let outcome = tokio::time::timeout(TIMEOUT, deliver(stored.org_id, stored.integration.clone(), note))
         .await
         .unwrap_or_else(|_| Err("The contact point did not answer in time".into()));
     if let Err(error) = outcome {
         tracing::warn!(
             org_id = stored.org_id,
             receiver,
+            integration = stored.integration,
             error,
             "a notification failed, it is tried again"
         );
@@ -446,11 +470,21 @@ mod tests {
         let path = "/api/v1/provisioning/alert-rules";
         let (status, body) = call(pool, "POST", path, ADMIN, Some(rule)).await;
         assert_eq!(status, 201, "{body}");
+        for name in ["ops", "dba", "night"] {
+            contact(pool, name, name).await;
+        }
         policy(
             pool,
             json!({ "receiver": "ops", "group_wait": "30s", "group_interval": "5m", "repeat_interval": "4h" }),
         )
         .await;
+    }
+
+    async fn contact(pool: &PgPool, uid: &str, name: &str) {
+        let point = json!({ "uid": uid, "name": name, "type": "webhook", "settings": { "url": "http://hook.test" } });
+        let path = "/api/v1/provisioning/contact-points";
+        let (status, body) = call(pool, "POST", path, ADMIN, Some(point)).await;
+        assert_eq!(status, 202, "{body}");
     }
 
     async fn policy(pool: &PgPool, tree: Value) {
@@ -484,7 +518,7 @@ mod tests {
 
     async fn attempt(pool: &PgPool, seconds: i64, outcome: Result<(), String>) -> Vec<(String, Status, Vec<String>)> {
         let log = Mutex::new(Vec::new());
-        let deliver = |_, note: Notification| {
+        let deliver = |_, _, note: Notification| {
             let name = |alert: &Alert| format!("{}:{:?}", alert.labels["host"], alert.status);
             let mut alerts: Vec<String> = note.alerts.iter().map(name).collect();
             alerts.sort();
@@ -557,6 +591,44 @@ mod tests {
         assert_eq!(round(&pool, 150).await, [], "a longer one after the second failure");
         assert_eq!(round(&pool, 210).await, expected);
         assert_eq!(round(&pool, 220).await, []);
+    }
+
+    #[sqlx::test]
+    async fn a_broken_integration_does_not_hold_back_the_others(pool: PgPool) {
+        setup(&pool, json!({})).await;
+        contact(&pool, "broken", "ops").await;
+        let round = async |seconds| {
+            let log = Mutex::new(Vec::new());
+            let deliver = |_, uid: String, note: Notification| {
+                let outcome = if uid == "broken" {
+                    Err("down".to_owned())
+                } else {
+                    Ok(())
+                };
+                log.lock().unwrap().push((uid, note.status));
+                std::future::ready(outcome)
+            };
+            tick(&pool, at(seconds), &deliver).await.unwrap();
+            let mut log = log.into_inner().unwrap();
+            log.sort_by(|a, b| a.0.cmp(&b.0));
+            log
+        };
+        let one = |uid: &str, status| (uid.to_owned(), status);
+        fire(&pool, &["a"]).await;
+        assert_eq!(round(0).await, []);
+        let both = [one("broken", Status::Firing), one("ops", Status::Firing)];
+        assert_eq!(round(30).await, both);
+        assert_eq!(
+            round(90).await,
+            [one("broken", Status::Firing)],
+            "only the broken one again"
+        );
+        fire(&pool, &[]).await;
+        assert_eq!(
+            round(330).await,
+            [one("ops", Status::Resolved)],
+            "it never heard of the start"
+        );
     }
 
     #[sqlx::test]

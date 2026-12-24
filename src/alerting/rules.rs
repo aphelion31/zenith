@@ -13,9 +13,10 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 
 use super::{
-    mute_timings, policies as notify,
+    policies as notify,
     routing::{Labels, Route},
     state::{Policy, Reading},
+    templates,
 };
 use crate::{AppState, error::Error, session::Session};
 
@@ -171,28 +172,53 @@ impl Rule {
     /// Everything that can be wrong with a rule before it is written.
     pub async fn admit(&self, pool: &PgPool, org_id: i64) -> Result<(), Error> {
         self.check()?;
-        let timings = self.notification_settings.as_ref().map(notify::Policy::timings);
-        if !mute_timings::exist(pool, org_id, &timings.unwrap_or_default()).await? {
-            return Err(Error::new(
-                StatusCode::BAD_REQUEST,
-                "notification_settings names a mute timing that does not exist",
-            ));
+        match &self.notification_settings {
+            Some(own) => own.check_names(pool, org_id).await,
+            None => Ok(()),
         }
-        Ok(())
     }
 
     pub fn route(&self) -> Option<Route> {
         self.notification_settings.as_ref()?.compile().ok()
     }
 
-    /// The labels of one alert: those of its series, then the rule's own, then its name and folder.
-    pub fn labels(&self, folder: &str, series: &Labels) -> Labels {
+    /// The labels and annotations of one alert. Labels are those of its series, then the rule's own,
+    /// then its name and folder. `queries` is what each query said about it.
+    pub fn texts(&self, folder: &str, series: &Labels, queries: &Value) -> (Labels, Labels) {
+        let name = [
+            ("alertname".to_owned(), self.title.trim().to_owned()),
+            ("grafana_folder".to_owned(), folder.to_owned()),
+        ];
+        let mut known = series.clone();
+        known.extend(name.clone());
+        let data = json!({ "labels": known, "values": queries, "value": summary(queries) });
+        let fill = |(name, text): (&String, &String)| {
+            // A broken template must not stop an alert.
+            let text = templates::render(text, &data).unwrap_or_else(|_| text.clone());
+            (name.clone(), text)
+        };
         let mut labels = series.clone();
-        labels.extend(self.labels.clone());
-        labels.insert("alertname".into(), self.title.trim().into());
-        labels.insert("grafana_folder".into(), folder.into());
-        labels
+        labels.extend(self.labels.iter().map(fill));
+        labels.extend(name);
+        (labels, self.annotations.iter().map(fill).collect())
     }
+}
+
+/// All query results in one line, which is what `$value` stands for in templates.
+fn summary(queries: &Value) -> String {
+    let one = |(name, found): (&String, &Value)| {
+        let labels = found["Labels"].as_object().into_iter().flatten();
+        let labels: Vec<String> = labels
+            .map(|(name, value)| format!("{name}={}", value.as_str().unwrap_or_default()))
+            .collect();
+        format!(
+            "[ var='{name}' labels={{{}}} value={} ]",
+            labels.join(", "),
+            found["Value"]
+        )
+    };
+    let all: Vec<String> = queries.as_object().into_iter().flatten().map(one).collect();
+    all.join(", ")
 }
 
 /// `1h30m` to seconds. Empty and `0` mean none.

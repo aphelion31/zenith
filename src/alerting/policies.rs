@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 
 use super::{
-    mute_timings,
+    contact_points, mute_timings,
     routing::{Matcher, Route},
     rules::seconds,
 };
@@ -69,6 +69,28 @@ impl Policy {
         let own = self.mute_time_intervals.iter().chain(&self.active_time_intervals);
         let below = self.routes.iter().flat_map(Self::timings);
         own.map(String::as_str).chain(below).collect()
+    }
+
+    /// The contact points named anywhere in the tree.
+    fn receivers(&self) -> Vec<&str> {
+        let own = (!self.receiver.is_empty()).then_some(self.receiver.as_str());
+        own.into_iter()
+            .chain(self.routes.iter().flat_map(Self::receivers))
+            .collect()
+    }
+
+    /// Refuses contact points and mute timings the org does not have.
+    pub async fn check_names(&self, pool: &PgPool, org_id: i64) -> Result<(), Error> {
+        for name in self.receivers() {
+            // The default tree names this one before anybody has made it.
+            if name != DEFAULT_RECEIVER && !contact_points::exists(pool, org_id, name).await? {
+                return Err(Error::new(StatusCode::BAD_REQUEST, "This contact point does not exist"));
+            }
+        }
+        if !mute_timings::exist(pool, org_id, &self.timings()).await? {
+            return Err(Error::new(StatusCode::BAD_REQUEST, "This mute timing does not exist"));
+        }
+        Ok(())
     }
 
     /// The matchable form of the tree, or what is wrong with it.
@@ -163,12 +185,7 @@ async fn save(
     policy
         .compile()
         .map_err(|problem| Error::new(StatusCode::BAD_REQUEST, problem))?;
-    if !mute_timings::exist(&pool, me.org_id, &policy.timings()).await? {
-        return Err(Error::new(
-            StatusCode::BAD_REQUEST,
-            "A policy names a mute timing that does not exist",
-        ));
-    }
+    policy.check_names(&pool, me.org_id).await?;
     sqlx::query(
         "INSERT INTO notification_policy (org_id, tree) VALUES ($1, $2)
          ON CONFLICT (org_id) DO UPDATE SET tree = excluded.tree, updated_at = now()",

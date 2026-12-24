@@ -23,8 +23,10 @@ pub mod templates;
 /// Evaluates the rules and sends the notifications, for as long as the server runs.
 pub fn start(pool: &PgPool) {
     tokio::spawn(evaluator::run(pool.clone()));
-    tokio::spawn(notifier::run(pool.clone(), |_, _| {
-        std::future::ready(Err("Contact points are not available yet".to_owned()))
+    let contacts = pool.clone();
+    tokio::spawn(notifier::run(pool.clone(), move |org_id, uid, note| {
+        let pool = contacts.clone();
+        async move { send::deliver(&pool, org_id, &uid, &note).await }
     }));
 }
 
