@@ -108,7 +108,13 @@ async fn all_orgs(me: Session, State(pool): State<PgPool>) -> Result<Json<Vec<Or
 
 async fn create_org(me: Session, State(pool): State<PgPool>, Json(new): Json<NewOrg>) -> Result<Json<Value>, Error> {
     me.require_admin()?;
-    let name = new.name.trim();
+    let org_id = create(&pool, &new.name, Some(me.account_id)).await?;
+    Ok(Json(json!({ "message": "Org created", "orgId": org_id })))
+}
+
+/// Creates an org, with `owner` as its first Admin when there is one.
+pub async fn create(pool: &PgPool, name: &str, owner: Option<i64>) -> Result<i64, Error> {
+    let name = name.trim();
     if name.is_empty() || name.chars().count() > MAX_NAME_CHARS {
         return Err(Error::new(
             StatusCode::BAD_REQUEST,
@@ -121,13 +127,15 @@ async fn create_org(me: Session, State(pool): State<PgPool>, Json(new): Json<New
         .fetch_optional(&mut *tx)
         .await?
         .ok_or(Error::new(StatusCode::CONFLICT, "Org name is already taken"))?;
-    sqlx::query("INSERT INTO org_member (org_id, account_id, role) VALUES ($1, $2, 'Admin')")
-        .bind(org_id)
-        .bind(me.account_id)
-        .execute(&mut *tx)
-        .await?;
+    if let Some(owner) = owner {
+        sqlx::query("INSERT INTO org_member (org_id, account_id, role) VALUES ($1, $2, 'Admin')")
+            .bind(org_id)
+            .bind(owner)
+            .execute(&mut *tx)
+            .await?;
+    }
     tx.commit().await?;
-    Ok(Json(json!({ "message": "Org created", "orgId": org_id })))
+    Ok(org_id)
 }
 
 #[cfg(test)]

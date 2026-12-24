@@ -29,8 +29,8 @@ pub fn router() -> Router<AppState> {
 /// Refuses when one more `target` would pass the limit. Call with the org locked.
 pub async fn check(tx: &mut PgConnection, kind: &str, subject: i64, target: &str) -> Result<(), Error> {
     let full: Option<bool> = sqlx::query_scalar(
-        "SELECT max >= 0 AND quota_used(kind, subject_id, target) >= max FROM quota
-         WHERE kind = $1 AND subject_id = $2 AND target = $3",
+        "SELECT max >= 0 AND quota_used(kind, $2, target) >= max FROM quota
+         WHERE kind = $1 AND subject_id IN ($2, 0) AND target = $3 ORDER BY subject_id DESC LIMIT 1",
     )
     .bind(kind)
     .bind(subject)
@@ -45,10 +45,11 @@ pub async fn check(tx: &mut PgConnection, kind: &str, subject: i64, target: &str
 
 async fn list(pool: &PgPool, kind: &str, subject: i64, targets: &[&str]) -> Result<Json<Value>, Error> {
     let Db(found) = sqlx::query_scalar(rows!(
-        r#"SELECT t AS target, coalesce(q.max, -1) AS "limit", quota_used($1, $2, t) AS used,
+        r#"SELECT t AS target, coalesce(q.max, d.max, -1) AS "limit", quota_used($1, $2, t) AS used,
            CASE WHEN $1 = 'org' THEN $2 END AS org_id, CASE WHEN $1 = 'user' THEN $2 END AS user_id
            FROM unnest($3::text[]) t
-           LEFT JOIN quota q ON q.kind = $1 AND q.subject_id = $2 AND q.target = t"#
+           LEFT JOIN quota q ON q.kind = $1 AND q.subject_id = $2 AND q.target = t
+           LEFT JOIN quota d ON d.kind = $1 AND d.subject_id = 0 AND d.target = t"#
     ))
     .bind(kind)
     .bind(subject)

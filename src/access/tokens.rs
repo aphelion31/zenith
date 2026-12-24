@@ -225,6 +225,15 @@ async fn create_token(
     if !(0..=3_155_760_000).contains(&ttl) {
         return Err(bad("secondsToLive is out of range"));
     }
+    let longest: Option<i64> = sqlx::query_scalar(
+        "SELECT value::bigint * 86400 FROM server_setting
+         WHERE key = 'service_accounts.token_expiration_day_limit'",
+    )
+    .fetch_optional(&pool)
+    .await?;
+    if longest.is_some_and(|longest| ttl == 0 || ttl > longest) {
+        return Err(bad("secondsToLive is required and must fit the server's limit"));
+    }
     let key = session::new_token()?;
     let mut tx = pool.begin().await?;
     lock_org(&mut tx, me.org_id).await?;

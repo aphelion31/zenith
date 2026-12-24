@@ -45,8 +45,8 @@ impl Session {
         Err(Error::new(StatusCode::FORBIDDEN, "This needs the Editor or Admin role"))
     }
 
-    /// Creates the account on first sight, as a Viewer of the first org. A member removed later is
-    /// not added again.
+    /// Creates the account on first sight, as a Viewer of the first org unless the server settings
+    /// say otherwise. A member removed later is not added again.
     // ponytail: one small write per request, throttle last_seen_at if it shows up in a profile.
     async fn open(pool: &PgPool, who: Identity) -> Result<Self, Error> {
         let is_admin = who.role == Role::Superadmin;
@@ -54,7 +54,10 @@ impl Session {
         let mut tx = pool.begin().await?;
         let (account_id, org_id, created): (i64, i64, bool) = sqlx::query_as(
             "INSERT INTO account (email, name, is_admin, current_org_id)
-             VALUES ($1, $2, $3, (SELECT min(id) FROM org))
+             VALUES ($1, $2, $3, coalesce(
+               (SELECT o.id FROM org o JOIN server_setting s ON s.value = o.id::text
+                WHERE s.key = 'users.auto_assign_org_id'),
+               (SELECT min(id) FROM org)))
              ON CONFLICT (email) DO UPDATE
              SET name = excluded.name, is_admin = excluded.is_admin, last_seen_at = now()
              WHERE NOT account.is_disabled AND NOT account.is_service
@@ -67,11 +70,16 @@ impl Session {
         .await?
         .ok_or(Error::new(StatusCode::FORBIDDEN, "This account is disabled"))?;
         if created {
-            sqlx::query("INSERT INTO org_member (org_id, account_id, role) VALUES ($1, $2, 'Viewer')")
-                .bind(org_id)
-                .bind(account_id)
-                .execute(&mut *tx)
-                .await?;
+            sqlx::query(
+                "INSERT INTO org_member (org_id, account_id, role) SELECT $1, $2, coalesce(
+                 (SELECT value FROM server_setting WHERE key = 'users.auto_assign_org_role'), 'Viewer')
+                 WHERE NOT EXISTS
+                 (SELECT 1 FROM server_setting WHERE key = 'users.auto_assign_org' AND value = 'false')",
+            )
+            .bind(org_id)
+            .bind(account_id)
+            .execute(&mut *tx)
+            .await?;
         }
         let role: Option<String> =
             sqlx::query_scalar("SELECT role FROM org_member WHERE org_id = $1 AND account_id = $2")

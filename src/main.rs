@@ -1,4 +1,4 @@
-//! Zenith entry point: read the environment, migrate the database, serve HTTP, stop on SIGTERM.
+//! Zenith entry point: read the environment, then serve HTTP or run one administration command.
 
 mod access;
 mod dashboards;
@@ -6,6 +6,7 @@ mod data;
 mod error;
 mod frame;
 mod orgs;
+mod platform;
 mod session;
 mod sso;
 mod ui;
@@ -30,6 +31,7 @@ fn app(state: AppState) -> Router {
         .merge(dashboards::router())
         .merge(ui::router())
         .merge(data::router())
+        .merge(platform::router())
         .with_state(state)
 }
 
@@ -52,21 +54,48 @@ fn required(name: &'static str) -> anyhow::Result<String> {
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    tracing_subscriber::fmt().init();
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    let env = |name: &str| std::env::var(name).ok();
+    let settings = platform::read(env)?;
+    let level = platform::value(&settings, "log.level").and_then(|level| level.parse().ok());
+    tracing_subscriber::fmt()
+        .with_max_level(level.unwrap_or(tracing::Level::INFO))
+        .init();
+    let connections = platform::value(&settings, "database.max_open_conn").and_then(|n| n.parse().ok());
+    let connections = connections.unwrap_or(10);
+    match args.as_slice() {
+        [] | ["serve"] => {}
+        ["migrate"] => return migrate(&connect(connections).await?).await,
+        ["create-org", _] | ["set-role", _, _] | ["set-role", _, _, _] => {
+            println!("{}", platform::command(&connect(connections).await?, &args).await?);
+            return Ok(());
+        }
+        _ => anyhow::bail!(platform::USAGE),
+    }
     let secret = Secret::new(&required("ZENITH_SSO_SECRET")?)?;
-    let pool = PgPoolOptions::new()
-        .max_connections(10)
-        .connect(&required("ZENITH_DATABASE_URL")?)
-        .await
-        .context("connect to PostgreSQL")?;
-    sqlx::migrate!().run(&pool).await.context("migrate the database")?;
-    let bind = std::env::var("ZENITH_BIND").unwrap_or_else(|_| "127.0.0.1:3000".into());
+    let pool = connect(connections).await?;
+    migrate(&pool).await?;
+    platform::store(&pool, &settings).await.context("store the settings")?;
+    let bind = platform::bind_address(env);
     let listener = tokio::net::TcpListener::bind(&bind).await?;
     tracing::info!(%bind, "zenith is listening");
     axum::serve(listener, app(AppState { pool, secret }))
         .with_graceful_shutdown(shutdown())
         .await?;
     Ok(())
+}
+
+async fn connect(max: u32) -> anyhow::Result<PgPool> {
+    PgPoolOptions::new()
+        .max_connections(max)
+        .connect(&required("ZENITH_DATABASE_URL")?)
+        .await
+        .context("connect to PostgreSQL")
+}
+
+async fn migrate(pool: &PgPool) -> anyhow::Result<()> {
+    sqlx::migrate!().run(pool).await.context("migrate the database")
 }
 
 #[cfg(test)]
