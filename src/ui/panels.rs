@@ -483,6 +483,20 @@ pub(super) type HeatRow = (String, Vec<(Option<usize>, String)>);
 pub(super) struct Heat {
     pub(super) times: Vec<(i64, String)>,
     pub(super) rows: Vec<HeatRow>,
+    /// (strength, what it stands for), darkest last.
+    pub(super) legend: Vec<(usize, String)>,
+}
+
+/// The edges of steps whose bounds are powers of `base`, for the positive values.
+fn powers(series: &[Series], base: f64) -> Vec<(f64, f64)> {
+    let values = || values(series).filter(|v| *v > 0.0 && *v < 1e300);
+    let Some(low) = values().reduce(f64::min) else {
+        return Vec::new();
+    };
+    let high = values().fold(low, f64::max);
+    let from = low.log(base).floor() as i32;
+    let to = (high.log(base).floor() as i32 + 1).min(from + MAX_BINS as i32);
+    (from..to).map(|e| (base.powi(e), base.powi(e + 1))).collect()
 }
 
 /// The class that gives a heatmap the hue its scheme is named after.
@@ -496,12 +510,14 @@ fn scheme(name: &str) -> &'static str {
 }
 
 /// How many readings of all series fall in each step of value (rows) at each time (columns).
-fn counted(series: &[Series], size: Option<f64>) -> Heat {
-    let bins = buckets(series, size, 0.0, None);
-    let edges: Vec<(f64, f64)> = bins
-        .iter()
-        .filter_map(|b| Some((b.from.parse().ok()?, b.to.parse().ok()?)))
-        .collect();
+fn counted(series: &[Series], size: Option<f64>, log: Option<f64>) -> Heat {
+    let edges: Vec<(f64, f64)> = match log {
+        Some(base) => powers(series, base),
+        None => buckets(series, size, 0.0, None)
+            .iter()
+            .map(|b| (b.start, b.start + b.size))
+            .collect(),
+    };
     let times: Vec<i64> = series
         .iter()
         .flat_map(|s| s.points.iter().map(|p| p.0))
@@ -512,7 +528,10 @@ fn counted(series: &[Series], size: Option<f64>) -> Heat {
     let columns: Vec<&[i64]> = times.chunks(per_column).collect();
     let mut counts = vec![vec![0usize; columns.len()]; edges.len()];
     for (t, v) in series.iter().flat_map(|s| &s.points) {
-        let Some(v) = v.filter(|v| v.is_finite()) else { continue };
+        // A logarithm has no step for zero or less.
+        let Some(v) = v.filter(|v| v.is_finite() && (log.is_none() || *v > 0.0)) else {
+            continue;
+        };
         let column = times.binary_search(t).unwrap_or_default() / per_column;
         let row = edges.iter().rposition(|e| v >= e.0).unwrap_or_default();
         if let Some(cell) = counts.get_mut(row).and_then(|r| r.get_mut(column)) {
@@ -532,9 +551,16 @@ fn counted(series: &[Series], size: Option<f64>) -> Heat {
             (format!("{} to {}", number(edge.0), number(edge.1)), cells.collect())
         })
         .collect();
+    let legend = (1..=4)
+        .map(|s| {
+            let (low, high) = ((s - 1) * top / 4 + 1, s * top / 4);
+            (s, format!("{low} to {} readings", high.max(low)))
+        })
+        .collect();
     Heat {
         times: columns.iter().map(|c| (c[0], clock(c[0], false))).collect(),
         rows,
+        legend,
     }
 }
 
@@ -576,7 +602,17 @@ pub(super) fn heatmap(series: &[Series]) -> Heat {
             2
         }
     };
+    let legend = match known().next() {
+        Some(_) => (0..5)
+            .map(|s| {
+                let at = |n: usize| low + (high - low) * n as f64 / 5.0;
+                (s, format!("{} to {}", number(at(s)), number(at(s + 1))))
+            })
+            .collect(),
+        None => Vec::new(),
+    };
     Heat {
+        legend,
         times: columns.iter().map(|c| (c[0], clock(c[0], false))).collect(),
         rows: series
             .iter()
@@ -782,6 +818,9 @@ struct View<'a> {
     heat: Option<Heat>,
     /// Class of the hue of a heatmap.
     scheme: &'static str,
+    /// Class of the space between heatmap cells, and whether its scale is written under it.
+    gap: &'static str,
+    scale_shown: bool,
     tracks: Vec<Track>,
     /// Each state once: name, level class, shade.
     states: Vec<(String, &'static str, usize)>,
@@ -1163,6 +1202,8 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         fill: None,
         heat: None,
         scheme: "",
+        gap: "",
+        scale_shown: false,
         tracks: Vec::new(),
         states: Vec::new(),
         logs: None,
@@ -1197,11 +1238,25 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         "heatmap" => {
             let chosen = &panel.json["options"];
             let by_value = &chosen["calculation"]["yBuckets"];
+            let scale = &by_value["scale"];
+            let log = (scale["type"] == "log").then(|| scale["log"].as_f64().filter(|b| *b > 1.0).unwrap_or(2.0));
+            let size = by_value["value"].as_str().and_then(|v| v.parse().ok());
             let heat = match chosen["calculate"] == true {
-                true => counted(panel.series, by_value["value"].as_str().and_then(|v| v.parse().ok())),
+                true => counted(panel.series, size, log),
                 false => heatmap(panel.series),
             };
             view.scheme = scheme(chosen["color"]["scheme"].as_str().unwrap_or_default());
+            view.gap = match chosen["cellGap"].as_u64() {
+                Some(0) => "gap-0",
+                Some(2..=3) => "gap-2",
+                Some(4..) => "gap-4",
+                _ => "",
+            };
+            view.scale_shown = chosen["legend"]["show"] != false;
+            view.tips = chosen["tooltip"]["mode"] != "none";
+            if chosen["exemplars"].is_object() && panel.frames.iter().any(|f| f.1.name == "exemplar") {
+                view.note = Some("Exemplars are not drawn on this heatmap.");
+            }
             view.heat = Some(heat).filter(|h| !h.times.is_empty());
         }
         "state-timeline" => {
@@ -1354,6 +1409,43 @@ mod tests {
             turned.contains("rotate(-45)") && turned.contains("width=\"15.00%\""),
             "{turned}"
         );
+    }
+
+    #[test]
+    fn heatmaps_take_log_steps_gaps_and_a_scale() {
+        let data = [series("a", &[1.0, 3.0, 9.0, 0.0])];
+        let json = json!({ "type": "heatmap", "options": { "calculate": true, "cellGap": 4,
+            "calculation": { "yBuckets": { "scale": { "type": "log", "log": 2 } } },
+            "tooltip": { "mode": "none" } } });
+        let html = render(json, &data, &[]);
+        for part in ["8 to 16", "1 to 2", "gap-4", "heat-key"] {
+            assert!(html.contains(part), "missing {part} in {html}");
+        }
+        assert!(!html.contains("title="), "{html}");
+        let json = json!({ "type": "heatmap", "options": { "legend": { "show": false } } });
+        assert!(!render(json, &data, &[]).contains("heat-key"));
+    }
+
+    #[test]
+    fn state_spans_take_height_fill_line_and_alignment() {
+        let frame = Frame::new(
+            "up",
+            vec![
+                Field::new("time", Values::Time(vec![Some(0)])),
+                Field::new("value", Values::Number(vec![Some(1.0)])),
+            ],
+        );
+        let json = json!({ "type": "state-timeline", "options": { "rowHeight": 0.5, "alignValue": "center",
+            "showValue": "always" }, "fieldConfig": { "defaults": { "custom": { "fillOpacity": 60, "lineWidth": 3 } } } });
+        let html = render(json, &[], &[("A".into(), frame)]);
+        for part in [
+            "height=\"14\"",
+            "opacity=\"0.60\"",
+            "stroke-width=\"3\"",
+            "text-anchor=\"middle\"",
+        ] {
+            assert!(html.contains(part), "missing {part} in {html}");
+        }
     }
 
     #[test]
