@@ -1,0 +1,686 @@
+//! What a query of each data source kind is made of, one table for every page that edits queries:
+//! the panel editor, explore, alert rules, annotation queries and query variables.
+//! A form only writes what changed, so a field the table does not know stays in the target.
+//! Dependencies: none. Main functions: fields, inputs, apply, get, set. Side effects: none.
+
+use std::collections::HashMap;
+
+use serde_json::{Map, Value, json};
+
+type Options = &'static [(&'static str, &'static str)];
+
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Shape {
+    Line,
+    Text,
+    Number,
+    /// The first option is the one an unset field means.
+    Choice(Options),
+    /// A tick box, with what an unset field means.
+    Tick(bool),
+    /// Separated by commas, stored as a list.
+    List,
+    /// Separated by spaces, stored as a list.
+    Words,
+    /// `name=value` lines, stored as an object. Several values are separated by commas.
+    Pairs,
+}
+
+/// (path in the target, label, shape)
+pub(super) type Field = (&'static str, &'static str, Shape);
+
+use Shape::{Choice, Line, List, Number, Pairs, Text, Tick, Words};
+
+const PROMETHEUS: &[Field] = &[
+    ("expr", "PromQL", Text),
+    ("legendFormat", "Legend, such as {{instance}}", Line),
+    ("instant", "Instant: the value now, not over time", Tick(false)),
+];
+
+const LOKI: &[Field] = &[
+    ("expr", "LogQL", Text),
+    ("legendFormat", "Legend, such as {{instance}}", Line),
+    (
+        "queryType",
+        "Ask for",
+        Choice(&[("", "A range"), ("instant", "The value now")]),
+    ),
+    ("maxLines", "Most lines", Number),
+    (
+        "direction",
+        "Order",
+        Choice(&[("", "Newest first"), ("forward", "Oldest first")]),
+    ),
+];
+
+const SQL: &[Field] = &[
+    ("rawSql", "SQL", Text),
+    (
+        "format",
+        "Result is",
+        Choice(&[("", "A table"), ("time_series", "Series over time")]),
+    ),
+];
+
+const TESTDATA: &[Field] = &[("stringInput", "Numbers", Text)];
+
+const INFLUXDB: &[Field] = &[
+    ("query", "InfluxQL or Flux", Text),
+    ("rawSql", "SQL, when the source speaks SQL", Text),
+    ("rawQuery", "Use the written InfluxQL, not the builder", Tick(true)),
+    ("measurement", "Builder: measurement", Line),
+    ("policy", "Builder: retention policy", Line),
+    ("alias", "Series name", Line),
+    (
+        "resultFormat",
+        "InfluxQL result is",
+        Choice(&[("", "Series over time"), ("table", "A table")]),
+    ),
+    (
+        "orderByTime",
+        "Order",
+        Choice(&[("", "Oldest first"), ("DESC", "Newest first")]),
+    ),
+    ("limit", "Limit", Number),
+    ("tz", "Time zone", Line),
+];
+
+const METRIC_AGGREGATIONS: Options = &[
+    ("", "Count"),
+    ("avg", "Average"),
+    ("sum", "Sum"),
+    ("max", "Highest"),
+    ("min", "Lowest"),
+    ("cardinality", "Distinct values"),
+    ("percentiles", "Percentiles"),
+    ("logs", "The documents as logs"),
+    ("raw_data", "The documents as a table"),
+];
+
+const BUCKET_AGGREGATIONS: Options = &[
+    ("", "None"),
+    ("date_histogram", "Time"),
+    ("terms", "Values of a field"),
+    ("histogram", "Number ranges of a field"),
+];
+
+const SEARCH: &[Field] = &[
+    ("query", "Lucene search, or ES|QL", Text),
+    ("queryType", "Written in", Choice(&[("", "Lucene"), ("esql", "ES|QL")])),
+    ("metrics.0.type", "Measure", Choice(METRIC_AGGREGATIONS)),
+    ("metrics.0.field", "Measured field", Line),
+    ("bucketAggs.0.type", "Group by", Choice(BUCKET_AGGREGATIONS)),
+    ("bucketAggs.0.field", "Grouping field, the time field when empty", Line),
+    ("bucketAggs.0.settings.interval", "Time step, such as 1m", Line),
+    ("bucketAggs.0.settings.size", "Most groups", Number),
+    ("bucketAggs.1.type", "Then group by", Choice(BUCKET_AGGREGATIONS)),
+    ("bucketAggs.1.field", "Second grouping field", Line),
+];
+
+const GRAPHITE: &[Field] = &[("target", "Target path", Text)];
+
+const OPENTSDB: &[Field] = &[
+    ("metric", "Metric", Line),
+    (
+        "aggregator",
+        "Aggregator",
+        Choice(&[
+            ("", "Sum"),
+            ("avg", "Average"),
+            ("min", "Lowest"),
+            ("max", "Highest"),
+            ("count", "Count"),
+        ]),
+    ),
+    ("tags", "Tags, one name=value per line", Pairs),
+    ("alias", "Series name", Line),
+    ("disableDownsampling", "Do not downsample", Tick(false)),
+    ("downsampleInterval", "Downsample interval, such as 1m", Line),
+    ("downsampleAggregator", "Downsample with, such as avg", Line),
+    ("downsampleFillPolicy", "Fill gaps with, such as zero", Line),
+    ("shouldComputeRate", "Show the rate", Tick(false)),
+    ("isCounter", "The metric is a counter", Tick(false)),
+    ("counterMax", "Counter highest value", Number),
+    ("counterResetValue", "Counter reset value", Number),
+];
+
+const TEMPO: &[Field] = &[
+    ("query", "TraceQL or a trace id", Text),
+    (
+        "queryType",
+        "Query is",
+        Choice(&[("", "TraceQL"), ("traceId", "A trace id")]),
+    ),
+    ("limit", "Most traces", Number),
+    ("spss", "Spans per trace", Number),
+    ("step", "Metrics step, such as 30s", Line),
+];
+
+const JAEGER: &[Field] = &[
+    ("query", "Trace id", Line),
+    (
+        "queryType",
+        "Show",
+        Choice(&[
+            ("", "One trace"),
+            ("search", "A search"),
+            ("dependencyGraph", "The dependencies"),
+        ]),
+    ),
+    ("service", "Search: service", Line),
+    ("operation", "Search: operation", Line),
+    ("tags", "Search: tags, such as error=true", Line),
+    ("minDuration", "Search: at least, such as 100ms", Line),
+    ("maxDuration", "Search: at most", Line),
+    ("limit", "Search: most traces", Number),
+];
+
+const ZIPKIN: &[Field] = &[("query", "Trace id", Line)];
+
+const PYROSCOPE: &[Field] = &[
+    (
+        "profileTypeId",
+        "Profile type, such as process_cpu:cpu:nanoseconds:cpu:nanoseconds",
+        Line,
+    ),
+    ("labelSelector", "Labels, such as {service_name=\"api\"}", Line),
+    (
+        "queryType",
+        "Show",
+        Choice(&[
+            ("", "Flame graph and series"),
+            ("profile", "Flame graph"),
+            ("metrics", "Series"),
+        ]),
+    ),
+    ("groupBy", "Series by labels", List),
+    ("limit", "Most series", Number),
+    ("maxNodes", "Most flame graph nodes", Number),
+];
+
+const CLOUDWATCH: &[Field] = &[
+    ("expression", "Logs Insights query or metric math", Text),
+    (
+        "queryMode",
+        "Read",
+        Choice(&[("", "Metrics"), ("Logs", "Logs"), ("Annotations", "Alarm changes")]),
+    ),
+    ("region", "Region, the source's when empty", Line),
+    ("namespace", "Namespace, such as AWS/EC2", Line),
+    ("metricName", "Metric", Line),
+    ("statistic", "Statistic, Average when empty", Line),
+    ("period", "Period, such as 5m", Line),
+    ("dimensions", "Dimensions, one name=value per line", Pairs),
+    ("matchExact", "Only these dimensions", Tick(true)),
+    ("id", "Id, to use in another expression", Line),
+    ("label", "Series name", Line),
+    ("accountId", "Account id", Line),
+    (
+        "metricQueryType",
+        "Metrics: written as",
+        Choice(&[("", "Builder"), ("1", "Metrics Insights")]),
+    ),
+    ("sqlExpression", "Metrics Insights query", Text),
+    (
+        "metricEditorMode",
+        "Metrics: mode",
+        Choice(&[("", "Builder"), ("1", "Expression above")]),
+    ),
+    ("logGroupNames", "Logs: log groups", List),
+    (
+        "logsMode",
+        "Logs: show",
+        Choice(&[("", "Query results"), ("Anomalies", "Anomalies")]),
+    ),
+    ("prefixMatching", "Alarms: by name prefix", Tick(false)),
+    ("alarmNamePrefix", "Alarms: name prefix", Line),
+    ("actionPrefix", "Alarms: action prefix", Line),
+];
+
+const AZURE: &[Field] = &[
+    ("azureLogAnalytics.query", "Logs query (KQL)", Text),
+    (
+        "queryType",
+        "Read",
+        Choice(&[
+            ("", "Metrics"),
+            ("Azure Log Analytics", "Logs"),
+            ("Azure Resource Graph", "Resource graph"),
+            ("Azure Traces", "Traces"),
+        ]),
+    ),
+    ("subscription", "Subscription id, the source's when empty", Line),
+    (
+        "azureMonitor.resources.0.resourceGroup",
+        "Metrics: resource group",
+        Line,
+    ),
+    ("azureMonitor.resources.0.resourceName", "Metrics: resource name", Line),
+    (
+        "azureMonitor.metricNamespace",
+        "Metrics: resource type, such as Microsoft.Compute/virtualMachines",
+        Line,
+    ),
+    ("azureMonitor.metricName", "Metrics: metric", Line),
+    (
+        "azureMonitor.aggregation",
+        "Metrics: aggregation, Average when empty",
+        Line,
+    ),
+    ("azureMonitor.timeGrain", "Metrics: time grain, such as PT5M", Line),
+    ("azureMonitor.top", "Metrics: most series", Line),
+    ("alias", "Series name", Line),
+    ("azureLogAnalytics.workspace", "Logs: workspace id", Line),
+    ("azureLogAnalytics.resources.0", "Logs: or a resource id", Line),
+    ("azureResourceGraph.query", "Resource graph query", Text),
+    ("subscriptions", "Resource graph: subscriptions", List),
+    (
+        "azureTraces.resources.0",
+        "Traces: Application Insights resource id",
+        Line,
+    ),
+    ("azureTraces.operationId", "Traces: operation id, all when empty", Line),
+];
+
+const GOOGLE: &[Field] = &[
+    ("promQLQuery.expr", "PromQL", Text),
+    (
+        "queryType",
+        "Query is",
+        Choice(&[
+            ("", "Filters"),
+            ("promQL", "PromQL"),
+            ("timeSeriesQuery", "MQL"),
+            ("slo", "An objective"),
+        ]),
+    ),
+    (
+        "timeSeriesList.projectName",
+        "Filters: project, the source's when empty",
+        Line,
+    ),
+    (
+        "timeSeriesList.filters",
+        "Filters, such as metric.type = compute.googleapis.com/instance/cpu/utilization",
+        Words,
+    ),
+    (
+        "timeSeriesList.crossSeriesReducer",
+        "Filters: reducer, such as REDUCE_MEAN",
+        Line,
+    ),
+    (
+        "timeSeriesList.perSeriesAligner",
+        "Filters: aligner, such as ALIGN_MEAN",
+        Line,
+    ),
+    (
+        "timeSeriesList.alignmentPeriod",
+        "Filters: alignment period, such as 60s",
+        Line,
+    ),
+    ("timeSeriesList.groupBys", "Filters: group by", List),
+    ("promQLQuery.projectName", "PromQL: project", Line),
+    ("timeSeriesQuery.query", "MQL query", Text),
+    ("timeSeriesQuery.projectName", "MQL: project", Line),
+    ("sloQuery.projectName", "Objective: project", Line),
+    ("sloQuery.serviceId", "Objective: service id", Line),
+    ("sloQuery.sloId", "Objective: objective id", Line),
+    (
+        "sloQuery.selectorName",
+        "Objective: show",
+        Choice(&[
+            ("", "Choose"),
+            ("select_slo_health", "Service level"),
+            ("select_slo_compliance", "Compliance"),
+            ("select_slo_budget_fraction", "Error budget left"),
+            ("select_slo_burn_rate", "Burn rate"),
+            ("select_slo_counts", "Good and bad counts"),
+        ]),
+    ),
+    (
+        "sloQuery.lookbackPeriod",
+        "Objective: burn rate window, such as 3600s",
+        Line,
+    ),
+];
+
+// What a query variable of a cloud source asks for. Other sources use their query fields.
+
+const CLOUDWATCH_VARIABLE: &[Field] = &[
+    (
+        "lookup",
+        "List",
+        Choice(&[
+            ("", "Choose"),
+            ("regions", "Regions"),
+            ("namespaces", "Namespaces"),
+            ("metrics", "Metrics"),
+            ("dimensionKeys", "Dimension names"),
+            ("dimensionValues", "Dimension values"),
+        ]),
+    ),
+    ("region", "Region", Line),
+    ("namespace", "Namespace", Line),
+    ("metricName", "Metric", Line),
+    ("dimensionKey", "Dimension", Line),
+    ("dimensions", "Only where, one name=value per line", Pairs),
+];
+
+const AZURE_VARIABLE: &[Field] = &[
+    (
+        "lookup",
+        "List",
+        Choice(&[
+            ("", "Choose"),
+            ("subscriptions", "Subscriptions"),
+            ("resourceGroups", "Resource groups"),
+            ("namespaces", "Resource types"),
+            ("resources", "Resources"),
+            ("workspaces", "Workspaces"),
+            ("metricNamespaces", "Metric namespaces"),
+            ("metricNames", "Metrics"),
+        ]),
+    ),
+    ("subscription", "Subscription id", Line),
+    ("resourceGroup", "Resource group", Line),
+    ("metricNamespace", "Resource type", Line),
+    ("resourceUri", "Resource id", Line),
+];
+
+const GOOGLE_VARIABLE: &[Field] = &[
+    ("lookup", "List, such as projects, metricTypes or labelValues", Line),
+    ("projectName", "Project", Line),
+    ("metricType", "Metric type", Line),
+    ("labelKey", "Label", Line),
+];
+
+/// The fields of a kind, the main one first. None for a kind that cannot be queried.
+pub(super) fn fields(kind: &str) -> &'static [Field] {
+    match kind {
+        "prometheus" => PROMETHEUS,
+        "loki" => LOKI,
+        "postgres" | "grafana-postgresql-datasource" | "mysql" => SQL,
+        "testdata" | "grafana-testdata-datasource" => TESTDATA,
+        "influxdb" => INFLUXDB,
+        "elasticsearch" | "grafana-opensearch-datasource" => SEARCH,
+        "graphite" => GRAPHITE,
+        "opentsdb" => OPENTSDB,
+        "tempo" => TEMPO,
+        "jaeger" => JAEGER,
+        "zipkin" => ZIPKIN,
+        "pyroscope" | "grafana-pyroscope-datasource" => PYROSCOPE,
+        "cloudwatch" => CLOUDWATCH,
+        "grafana-azure-monitor-datasource" => AZURE,
+        "stackdriver" => GOOGLE,
+        _ => &[],
+    }
+}
+
+/// The fields of a query variable of this kind. None where its text says it all.
+pub(super) fn variable_fields(kind: &str) -> &'static [Field] {
+    match kind {
+        "prometheus"
+        | "loki"
+        | "postgres"
+        | "grafana-postgresql-datasource"
+        | "mysql"
+        | "testdata"
+        | "grafana-testdata-datasource" => &[],
+        "cloudwatch" => CLOUDWATCH_VARIABLE,
+        "grafana-azure-monitor-datasource" => AZURE_VARIABLE,
+        "stackdriver" => GOOGLE_VARIABLE,
+        other => fields(other),
+    }
+}
+
+/// The path of the text a query is mostly about.
+pub(super) fn main(kind: &str) -> Option<&'static str> {
+    fields(kind).first().map(|f| f.0)
+}
+
+pub(super) fn get<'a>(target: &'a Value, path: &str) -> &'a Value {
+    path.split('.').fold(target, |value, key| match key.parse::<usize>() {
+        Ok(index) => &value[index],
+        Err(_) => &value[key],
+    })
+}
+
+/// Writes at `path`, making what is missing. `null` removes, along with what that leaves empty.
+pub(super) fn set(target: &mut Value, path: &str, value: Value) {
+    let (key, rest) = path.split_once('.').map_or((path, None), |(k, r)| (k, Some(r)));
+    let put = |place: &mut Value| match rest {
+        Some(rest) => set(place, rest, value),
+        None => *place = value,
+    };
+    match key.parse::<usize>() {
+        Ok(index) => {
+            if !target.is_array() {
+                *target = json!([]);
+            }
+            if let Some(list) = target.as_array_mut() {
+                while list.len() <= index {
+                    list.push(Value::Null);
+                }
+                put(&mut list[index]);
+                while list.last().is_some_and(Value::is_null) {
+                    list.pop();
+                }
+            }
+            if target.as_array().is_some_and(Vec::is_empty) {
+                *target = Value::Null;
+            }
+        }
+        Err(_) => {
+            if !target.is_object() {
+                *target = Value::Object(Map::new());
+            }
+            put(&mut target[key]);
+            if let Some(map) = target.as_object_mut() {
+                if map.get(key).is_some_and(Value::is_null) {
+                    map.remove(key);
+                }
+                if map.is_empty() {
+                    *target = Value::Null;
+                }
+            }
+        }
+    }
+}
+
+/// What a box shows for a stored value.
+fn shown(shape: Shape, value: &Value) -> String {
+    let one = |value: &Value| match value {
+        Value::String(text) => text.clone(),
+        Value::Null => String::new(),
+        other => other.to_string(),
+    };
+    let joined = |list: &[Value], with: &str| list.iter().map(one).collect::<Vec<_>>().join(with);
+    match (shape, value) {
+        (Tick(unset), value) => value.as_bool().unwrap_or(unset).to_string(),
+        (List, Value::Array(list)) => joined(list, ", "),
+        (Words, Value::Array(list)) => joined(list, " "),
+        (Pairs, Value::Object(map)) => {
+            let line = |(name, value): (&String, &Value)| match value {
+                Value::Array(list) => format!("{name}={}", joined(list, ",")),
+                other => format!("{name}={}", one(other)),
+            };
+            map.iter().map(line).collect::<Vec<_>>().join("\n")
+        }
+        (_, value) => one(value),
+    }
+}
+
+/// The stored form of what was typed, `null` for an empty box.
+fn typed_value(shape: Shape, typed: &str) -> Value {
+    if typed.is_empty() {
+        return Value::Null;
+    }
+    let split = |by: &dyn Fn(char) -> bool| -> Value {
+        json!(
+            typed
+                .split(by)
+                .map(str::trim)
+                .filter(|w| !w.is_empty())
+                .collect::<Vec<_>>()
+        )
+    };
+    match shape {
+        Number => typed.parse::<i64>().map_or_else(|_| json!(typed), |n| json!(n)),
+        // Numbered choices are numbers to the clients that read them.
+        Choice(_) => typed.parse::<i64>().map_or_else(|_| json!(typed), |n| json!(n)),
+        List => split(&|c| c == ',' || c == '\n'),
+        Words => split(&char::is_whitespace),
+        Pairs => Value::Object(
+            typed
+                .lines()
+                .filter_map(|line| line.split_once('='))
+                .map(|(name, value)| {
+                    let value = value.trim();
+                    let value = match value.contains(',') {
+                        true => json!(value.split(',').map(str::trim).collect::<Vec<_>>()),
+                        false => json!(value),
+                    };
+                    (name.trim().to_owned(), value)
+                })
+                .filter(|(name, _)| !name.is_empty())
+                .collect(),
+        ),
+        Line | Text | Tick(_) => json!(typed),
+    }
+}
+
+/// One box of a query form.
+pub(super) struct Input {
+    pub(super) name: String,
+    pub(super) label: &'static str,
+    /// `line`, `text`, `number`, `choice` or `tick`.
+    pub(super) shape: &'static str,
+    pub(super) value: String,
+    pub(super) options: Vec<(String, String)>,
+}
+
+/// The boxes of `fields` for a stored target, named `prefix` and the path.
+pub(super) fn inputs(fields: &[Field], target: &Value, prefix: &str) -> Vec<Input> {
+    fields
+        .iter()
+        .map(|&(path, label, shape)| {
+            let value = shown(shape, get(target, path));
+            let mut options: Vec<(String, String)> = Vec::new();
+            let name = match shape {
+                Line | List | Words => "line",
+                Text | Pairs => "text",
+                Number => "number",
+                Tick(_) => "tick",
+                Choice(all) => {
+                    options = all.iter().map(|&(v, l)| (v.to_owned(), l.to_owned())).collect();
+                    // A value the list does not know is offered as it is, so saving keeps it.
+                    if !options.iter().any(|o| o.0 == value) {
+                        options.push((value.clone(), value.clone()));
+                    }
+                    "choice"
+                }
+            };
+            Input {
+                name: format!("{prefix}{path}"),
+                label,
+                shape: name,
+                value,
+                options,
+            }
+        })
+        .collect()
+}
+
+/// Whether the form says anything in words for these fields. Choices and ticks always have a
+/// value, so they alone do not make a query.
+pub(super) fn said(fields: &[Field], form: &HashMap<String, String>, prefix: &str) -> bool {
+    fields.iter().any(|&(path, _, shape)| {
+        !matches!(shape, Tick(_) | Choice(_))
+            && form
+                .get(&format!("{prefix}{path}"))
+                .is_some_and(|v| !v.trim().is_empty())
+    })
+}
+
+/// Writes the boxes of `fields` that changed into `target`.
+pub(super) fn apply(fields: &[Field], target: &mut Value, form: &HashMap<String, String>, prefix: &str) {
+    for &(path, _, shape) in fields {
+        let typed = form.get(&format!("{prefix}{path}"));
+        let typed = match (shape, typed) {
+            // An unticked box sends nothing, its marker says it was on the form.
+            (Tick(_), typed) if form.contains_key(&format!("has_{prefix}{path}")) => typed.is_some().to_string(),
+            (Tick(_), _) | (_, None) => continue,
+            (_, Some(typed)) => typed.trim().replace("\r\n", "\n"),
+        };
+        if typed == shown(shape, get(target, path)).trim() {
+            continue;
+        }
+        let value = match shape {
+            Tick(_) => json!(typed == "true"),
+            shape => typed_value(shape, &typed),
+        };
+        set(target, path, value);
+        // Graphite reads the expanded target first, which no longer matches.
+        if path == "target"
+            && let Some(target) = target.as_object_mut()
+        {
+            target.remove("targetFull");
+        }
+    }
+}
+
+/// What a kind needs besides the boxes: Elasticsearch names its aggregations by id and needs one
+/// to group by.
+pub(super) fn finish(kind: &str, target: &mut Value) {
+    if !matches!(kind, "elasticsearch" | "grafana-opensearch-datasource") || target["queryType"] == "esql" {
+        return;
+    }
+    if target["metrics"][0].is_null() {
+        target["metrics"] = json!([{}]);
+    }
+    if target["metrics"][0]["type"].is_null() {
+        target["metrics"][0]["type"] = json!("count");
+    }
+    let documents = ["logs", "raw_data", "raw_document"]
+        .iter()
+        .any(|d| target["metrics"][0]["type"] == *d);
+    let grouped = target["bucketAggs"]
+        .as_array()
+        .is_some_and(|b| b.iter().any(|b| b["type"].is_string()));
+    if !documents && !grouped {
+        target["bucketAggs"] = json!([{ "type": "date_histogram" }]);
+    }
+    for (list, first) in [("metrics", 1), ("bucketAggs", 101)] {
+        if let Some(entries) = target[list].as_array_mut() {
+            entries.retain(|e| e["type"].is_string());
+            for (i, entry) in entries.iter_mut().enumerate() {
+                if entry["id"].is_null() {
+                    entry["id"] = json!((first + i).to_string());
+                }
+            }
+        }
+    }
+}
+
+/// The stored query of a variable as the object its boxes edit. Text that is not one starts empty.
+pub(super) fn variable_query(stored: &Value) -> Value {
+    let parsed = stored.as_str().and_then(|text| serde_json::from_str(text).ok());
+    match parsed.unwrap_or_else(|| stored.clone()) {
+        object @ Value::Object(_) => object,
+        _ => json!({}),
+    }
+}
+
+/// The text a variable keeps for these fields. The variable list reads it as a query of the source.
+pub(super) fn variable_text(kind: &str, mut query: Value) -> Value {
+    match kind {
+        "cloudwatch" => query["queryMode"] = json!("Variable"),
+        "grafana-azure-monitor-datasource" | "stackdriver" => query["queryType"] = json!("Variable"),
+        _ => finish(kind, &mut query),
+    }
+    json!(query.to_string())
+}
+
+#[cfg(test)]
+mod tests;
