@@ -84,6 +84,33 @@ async fn a_playlist_is_made_played_and_deleted(pool: PgPool) {
         403
     );
     assert_eq!(send(&pool, "user", "/playlists", Some(form)).await.0, 403);
+    // A custom role gives a Viewer this one playlist, then all of them.
+    let user = call(&pool, "GET", "/api/user", Some("user"), None).await.1["id"].clone();
+    let uid = found[0]["uid"].as_str().unwrap();
+    for (name, scope, all) in [
+        ("one", format!("playlists:uid:{uid}"), 403),
+        ("all", "playlists:*".to_owned(), 303),
+    ] {
+        let role =
+            json!({ "name": name, "uid": name, "permissions": [{ "action": "playlists:write", "scope": scope }] });
+        assert_eq!(
+            call(&pool, "POST", "/api/access-control/roles", ADMIN, Some(role))
+                .await
+                .0,
+            200
+        );
+        let roles = format!("/api/access-control/users/{user}/roles");
+        assert_eq!(
+            call(&pool, "POST", &roles, ADMIN, Some(json!({ "roleUid": name })))
+                .await
+                .0,
+            200
+        );
+        let change = "name=Hall&interval=1m&items=two&action=save";
+        assert_eq!(send(&pool, "user", &path, Some(change)).await.0, 303);
+        assert!(send(&pool, "user", &path, None).await.2.contains("value=\"save\""));
+        assert_eq!(send(&pool, "user", "/playlists", Some(form)).await.0, all);
+    }
     assert_eq!(
         send(&pool, "superadmin", &path, Some("action=delete&confirm=on"))
             .await
