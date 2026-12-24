@@ -6,8 +6,8 @@
 use std::{
     collections::{HashMap, HashSet, VecDeque},
     sync::{
-        Arc,
-        atomic::{AtomicUsize, LazyLock, Mutex, Ordering, PoisonError},
+        Arc, LazyLock, Mutex, PoisonError,
+        atomic::{AtomicUsize, Ordering},
     },
     time::Duration,
 };
