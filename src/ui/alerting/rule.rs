@@ -164,10 +164,8 @@ impl Step {
             Some(Value::Object(model)) => Value::Object(model.clone()),
             _ => json!({}),
         };
-        let mut from = old.map_or(0, |q| q.relative_time_range.from);
-        let mut to = old.map_or(0, |q| q.relative_time_range.to);
+        let (mut from, mut to) = (0, 0);
         if self.source == EXPRESSION {
-            (from, to) = (0, 0);
             if KINDS.iter().any(|(kind, _)| *kind == self.kind) {
                 model["type"] = json!(self.kind);
                 model["expression"] = json!(self.text);
@@ -189,6 +187,7 @@ impl Step {
                 _ => {}
             }
         } else {
+            to = old.map_or(0, |q| q.relative_time_range.to);
             from = seconds(&self.window)
                 .and_then(|s| u32::try_from(s).ok())
                 .filter(|s| *s > to)
@@ -800,7 +799,7 @@ async fn save(pool: &PgPool, me: Session, old: Option<&Rule>, rule: Rule, every:
         let Json(mut group) = rule_groups::read(me.clone(), State(pool.clone()), Path(place.clone())).await?;
         if group.interval != wanted {
             group.interval = wanted;
-            rule_groups::save(me, State(pool.clone()), Path(place), Json(group)).await?;
+            let _ = rule_groups::save(me, State(pool.clone()), Path(place), Json(group)).await?;
         }
     }
     Ok(uid)

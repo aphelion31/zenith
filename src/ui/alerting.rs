@@ -298,7 +298,7 @@ fn back(base: &Base, keep: &HashMap<String, String>) -> Response {
 async fn set_paused(pool: PgPool, me: Session, uid: String, paused: bool) -> Result<(), Error> {
     let Json(mut rule) = rules::read(me.clone(), State(pool.clone()), Path(uid.clone())).await?;
     rule.is_paused = paused;
-    rules::update(me, State(pool), Path(uid), Json(rule)).await?;
+    let _ = rules::update(me, State(pool), Path(uid), Json(rule)).await?;
     Ok(())
 }
 
