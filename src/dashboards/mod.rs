@@ -1,7 +1,7 @@
 //! Dashboards area: folders, dashboards and everything organised around them.
 
 mod annotations;
-mod folders;
+pub mod folders;
 mod library;
 mod permissions;
 mod playlists;

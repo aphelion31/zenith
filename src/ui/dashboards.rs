@@ -15,13 +15,14 @@ use axum::{
     response::{IntoResponse as _, Redirect, Response},
     routing::get,
 };
+use chrono::{DateTime, NaiveDateTime};
 use serde_json::{Map, Value, json};
 use sqlx::PgPool;
 
 use super::{Base, Chart, Kind, Series, Shell, chart::clock, failed, open, page, problem};
 use crate::{
     AppState,
-    dashboards::{search, store},
+    dashboards::{folders, search, store},
     data::query::{Range, duration, run_queries},
     error::Error,
     frame::{Frame, Values},
@@ -146,17 +147,11 @@ async fn listing(
     ];
     let mut heading = "Dashboards".to_owned();
     if let Some(uid) = &folder {
-        let title: Result<Option<String>, sqlx::Error> =
-            sqlx::query_scalar("SELECT title FROM folder WHERE org_id = $1 AND uid = $2")
-                .bind(me.org_id)
-                .bind(uid)
-                .fetch_optional(&pool)
-                .await;
-        match title {
-            Ok(Some(title)) => heading = title,
-            Ok(None) => return problem(base, StatusCode::NOT_FOUND),
-            Err(error) => return problem(base, Error::from(error).status()),
-        }
+        // The folders handler decides who may see a folder and its title.
+        heading = match folders::one(me.clone(), State(pool.clone()), Path(uid.clone())).await {
+            Ok(Json(found)) => text(&found["title"]),
+            Err(error) => return problem(base, error.status()),
+        };
         wanted.push(("folderUIDs".to_owned(), uid.clone()));
     }
     let found = match search::search(me, State(pool), Query(wanted)).await {
@@ -214,7 +209,7 @@ async fn new_form(
         &New {
             shell,
             title: String::new(),
-            error: "",
+            error: String::new(),
         },
     )
 }
@@ -244,7 +239,7 @@ async fn create(
             &New {
                 shell,
                 title,
-                error: error.message(),
+                error: error.to_string(),
             },
         ),
     }
@@ -271,18 +266,12 @@ fn instant(value: &str, now: i64) -> Option<i64> {
     if let Ok(ms) = value.parse() {
         return Some(ms);
     }
-    let number = |from: usize, to: usize| value.get(from..to)?.parse::<i64>().ok();
-    let (year, month, day) = (number(0, 4)?, number(5, 7)?, number(8, 10)?);
-    let (hour, minute) = (number(11, 13)?, number(14, 16)?);
-    if !(1..=12).contains(&month) || !(1..=31).contains(&day) || hour > 23 || minute > 59 {
-        return None;
+    // A date with a zone, or a bare one from the picker without script, read as UTC.
+    if let Ok(dated) = DateTime::parse_from_rfc3339(value) {
+        return Some(dated.timestamp_millis());
     }
-    // Days since 1970 from a civil date (Howard Hinnant's algorithm, years starting in March).
-    let y = if month <= 2 { year - 1 } else { year };
-    let yoe = y.rem_euclid(400);
-    let doy = (153 * ((month + 9) % 12) + 2) / 5 + day - 1;
-    let days = y.div_euclid(400) * 146_097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719_468;
-    Some((days * 86_400 + hour * 3600 + minute * 60) * 1000)
+    let naive = NaiveDateTime::parse_from_str(value, "%Y-%m-%dT%H:%M").ok()?;
+    Some(naive.and_utc().timestamp_millis())
 }
 
 struct When {
@@ -564,7 +553,7 @@ async fn draw(pool: PgPool, org_id: i64, panel: Value, range: Range, id: String)
     let results = match results.await {
         Ok(results) => results,
         Err(error) => {
-            view.errors.push(error.message().to_owned());
+            view.errors.push(error.to_string());
             return view;
         }
     };
@@ -1079,7 +1068,7 @@ async fn edit(
             Ok(_) => return Redirect::to(&base.url(&format!("/d/{uid}"))).into_response(),
             Err(refused) => {
                 status = refused.status();
-                error = refused.message().to_owned();
+                error = refused.to_string();
                 if status == StatusCode::PRECONDITION_FAILED {
                     error.push_str(". Copy your changes, then reload to see theirs.");
                 }

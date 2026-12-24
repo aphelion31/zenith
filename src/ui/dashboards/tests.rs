@@ -174,7 +174,15 @@ fn instants_read_relative_epoch_and_dates() {
     assert_eq!(instant("123", 0), Some(123));
     assert_eq!(instant("2026-12-24T00:00", 0), Some(1_798_070_400_000));
     assert_eq!(instant("2024-02-29T12:30:00.000Z", 0), Some(1_709_209_800_000));
-    for bad in ["", "now/d", "now-", "2026-13-01T00:00", "é026-12-24T00:00"] {
+    assert_eq!(instant("2026-12-24T07:00:00+07:00", 0), Some(1_798_070_400_000));
+    for bad in [
+        "",
+        "now/d",
+        "now-",
+        "2026-13-01T00:00",
+        "2026-02-31T00:00",
+        "é026-12-24T00:00",
+    ] {
         assert_eq!(instant(bad, 0), None, "{bad}");
     }
 }
@@ -269,4 +277,23 @@ async fn another_org_cannot_see_or_edit_a_dashboard(pool: PgPool) {
             .2
             .contains("/d/mine/")
     );
+}
+
+#[sqlx::test]
+async fn a_restricted_folder_does_not_leak_its_title(pool: PgPool) {
+    let folder = json!({ "uid": "secret", "title": "Payroll" });
+    assert_eq!(call(&pool, "POST", "/api/folders", ADMIN, Some(folder)).await.0, 200);
+    let (_, _, html) = send(&pool, "user", "/dashboards/f/secret", None).await;
+    assert!(html.contains("Payroll"));
+    let nobody = json!({ "items": [] });
+    assert_eq!(
+        call(&pool, "POST", "/api/folders/secret/permissions", ADMIN, Some(nobody))
+            .await
+            .0,
+        200
+    );
+    let (status, _, html) = send(&pool, "user", "/dashboards/f/secret", None).await;
+    assert!(status == 404 && !html.contains("Payroll"), "{status}");
+    assert!(!send(&pool, "user", "/dashboards", None).await.2.contains("Payroll"));
+    assert_eq!(send(&pool, "superadmin", "/dashboards/f/secret", None).await.0, 200);
 }
