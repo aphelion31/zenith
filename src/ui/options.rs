@@ -1,8 +1,10 @@
 //! What a panel says about its numbers: the reducer, thresholds, value mappings and bounds.
 //! Dependencies: serde_json, regex. Main: `Options::read`. Side effects: None.
 
-use regex::Regex;
-use serde_json::Value;
+use std::borrow::Cow;
+
+use regex::{Regex, RegexBuilder};
+use serde_json::{Value, json};
 
 use super::chart::number;
 
@@ -86,7 +88,7 @@ pub enum Scale {
 }
 
 /// How a chart over time is drawn.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Style {
     pub draw: Draw,
     pub interpolation: Interpolation,
@@ -182,7 +184,7 @@ impl Style {
 }
 
 /// How single values are laid out: stat, gauge, bar gauge and pie.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Look {
     /// A small chart of the period under a stat.
     pub trend: bool,
@@ -262,8 +264,14 @@ impl Look {
     }
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Options {
+    /// The panel as read, to read it again with the overrides of a field.
+    source: Value,
+    /// The name an override or the panel gives a field.
+    pub name: Option<String>,
+    /// The field is kept out of the drawing, its numbers stay in the data table.
+    pub hidden: bool,
     pub look: Look,
     pub style: Style,
     calc: String,
@@ -303,6 +311,12 @@ impl Options {
             lines: defaults["custom"]["thresholdsStyle"]["mode"]
                 .as_str()
                 .is_some_and(|m| m.contains("line") || m.contains("dashed")),
+            source: json!({ "fieldConfig": panel["fieldConfig"], "options": panel["options"] }),
+            name: defaults["displayName"]
+                .as_str()
+                .filter(|n| !n.is_empty())
+                .map(str::to_owned),
+            hidden: defaults["custom"]["hideFrom"]["viz"] == true,
             style: Style::read(panel),
             look: Look::read(panel),
             mappings: defaults["mappings"].as_array().cloned().unwrap_or_default(),
@@ -318,6 +332,30 @@ impl Options {
             Some(decimals) => format!("{value:.decimals$}"),
             None => number(value),
         }
+    }
+
+    /// The options of one field: the defaults with every override that matches it, in order.
+    pub fn field(&self, name: &str, kind: &str, ref_id: &str) -> Cow<'_, Self> {
+        let overrides = self.source["fieldConfig"]["overrides"].as_array().into_iter().flatten();
+        let mut properties = overrides
+            .filter(|o| matches_field(&o["matcher"], name, kind, ref_id))
+            .flat_map(|o| o["properties"].as_array().into_iter().flatten())
+            .peekable();
+        if properties.peek().is_none() {
+            return Cow::Borrowed(self);
+        }
+        let mut source = self.source.clone();
+        for property in properties {
+            let mut at = &mut source["fieldConfig"]["defaults"];
+            for part in property["id"].as_str().unwrap_or_default().split('.') {
+                if !at.is_object() {
+                    *at = json!({});
+                }
+                at = &mut at[part];
+            }
+            *at = property["value"].clone();
+        }
+        Cow::Owned(Self::read(&source))
     }
 
     /// Whether the panel chose a reducer other than the plain latest value.
@@ -384,14 +422,7 @@ impl Options {
                     })
                     .map(|_| shown(&options["result"])),
                 "regex" => value
-                    .filter(|v| {
-                        let pattern = options["pattern"].as_str().unwrap_or_default();
-                        let pattern = pattern
-                            .strip_prefix('/')
-                            .and_then(|p| p.rsplit_once('/'))
-                            .map_or(pattern, |p| p.0);
-                        Regex::new(pattern).is_ok_and(|p| p.is_match(v))
-                    })
+                    .filter(|v| regex(options["pattern"].as_str().unwrap_or_default()).is_some_and(|p| p.is_match(v)))
                     .map(|_| shown(&options["result"])),
                 "special" => {
                     let wanted = options["match"].as_str().unwrap_or_default();
@@ -413,6 +444,33 @@ impl Options {
             }
         }
         None
+    }
+}
+
+/// A pattern written bare or between slashes, with `i` for any case.
+fn regex(pattern: &str) -> Option<Regex> {
+    let (body, flags) = pattern
+        .strip_prefix('/')
+        .and_then(|p| p.rsplit_once('/'))
+        .unwrap_or((pattern, ""));
+    RegexBuilder::new(body)
+        .case_insensitive(flags.contains('i'))
+        .build()
+        .ok()
+}
+
+/// Whether an override speaks about this field.
+fn matches_field(matcher: &Value, name: &str, kind: &str, ref_id: &str) -> bool {
+    let wanted = matcher["options"].as_str().unwrap_or_default();
+    match matcher["id"].as_str().unwrap_or_default() {
+        "byName" => wanted == name,
+        "byNames" => matcher["options"]["names"]
+            .as_array()
+            .is_some_and(|names| names.iter().any(|n| n.as_str() == Some(name))),
+        "byRegexp" => regex(wanted).is_some_and(|p| p.is_match(name)),
+        "byType" => wanted == kind,
+        "byFrameRefID" => wanted == ref_id,
+        _ => false,
     }
 }
 
@@ -528,5 +586,22 @@ mod tests {
         assert_eq!(set.map(None), Some(("Silent".into(), Level::Plain)));
         assert_eq!(set.map(Some("error 2")), Some(("Failed".into(), Level::Bad)));
         assert_eq!(set.map(Some("2")), None);
+    }
+
+    #[test]
+    fn overrides_change_only_the_fields_they_match() {
+        let set = Options::read(&json!({ "fieldConfig": { "defaults": { "max": 10 }, "overrides": [
+            { "matcher": { "id": "byName", "options": "api" }, "properties": [
+                { "id": "max", "value": 50 }, { "id": "displayName", "value": "API" },
+                { "id": "custom.stacking.mode", "value": "normal" }] },
+            { "matcher": { "id": "byRegexp", "options": "/^DB/i" }, "properties": [{ "id": "custom.hideFrom.viz", "value": true }] },
+            { "matcher": { "id": "byType", "options": "string" }, "properties": [{ "id": "max", "value": 1 }] },
+        ] } }));
+        let api = set.field("api", "number", "A");
+        assert_eq!((api.max, api.name.as_deref()), (Some(50.0), Some("API")));
+        assert!(api.style.stack == Stack::Normal);
+        assert!(set.field("db-1", "number", "A").hidden);
+        assert_eq!(set.field("web", "string", "A").max, Some(1.0));
+        assert_eq!(set.field("web", "number", "A").max, Some(10.0));
     }
 }

@@ -80,7 +80,7 @@ struct View<'a> {
     layout: String,
     look: &'a Look,
     plot: Option<Plot>,
-    stats: Vec<Stat<'a>>,
+    stats: Vec<Stat>,
     table: Option<Table<'a>>,
     folded: bool,
     /// (Unix seconds, time, text, level class) of the annotations.
@@ -152,8 +152,8 @@ struct Bar {
     height: String,
 }
 
-struct Stat<'a> {
-    name: &'a str,
+struct Stat {
+    name: String,
     value: Option<String>,
     level: &'static str,
     words: String,
@@ -220,10 +220,10 @@ impl Chart {
             .iter()
             .filter(|_| stat)
             .map(|(name, d)| {
+                let own = self.options.field(name, "number", "");
                 let values: Vec<Option<f64>> = d.values().copied().collect();
-                let (value, level, words) = reading(&self.options, &values);
-                let at = self
-                    .options
+                let (value, level, words) = reading(&own, &values);
+                let at = own
                     .calc_label()
                     .is_none()
                     .then(|| d.last_key_value())
@@ -241,11 +241,11 @@ impl Chart {
                 Stat {
                     trend: look.trend.then(|| sparkline(&values)).flatten(),
                     change,
-                    name,
+                    name: own.name.clone().unwrap_or_else(|| name.clone()),
                     value,
                     level: level.class(),
                     words,
-                    calc: self.options.calc_label(),
+                    calc: own.calc_label(),
                     t: at,
                     at: at.map(|t| format!("{} UTC", clock(t, true))).unwrap_or_default(),
                 }
