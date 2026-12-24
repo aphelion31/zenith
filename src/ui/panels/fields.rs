@@ -20,7 +20,7 @@ enum Input {
     Choice(&'static [(&'static str, &'static str)]),
 }
 
-/// (path below `options`, label, input).
+/// (path below `options`, or from the panel when it starts with `fieldConfig.`, label, input).
 type Spec = (&'static str, &'static str, Input);
 
 fn specs(kind: &str) -> &'static [Spec] {
@@ -180,6 +180,378 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("view.lon", "Longitude in the middle", Input::Decimal),
             ("view.zoom", "Zoom, 1 shows the world", Input::Decimal),
         ],
+        "timeseries" => &[
+            (
+                "fieldConfig.defaults.custom.drawStyle",
+                "Draw as",
+                Input::Choice(&[("line", "Lines"), ("bars", "Bars"), ("points", "Points")]),
+            ),
+            (
+                "fieldConfig.defaults.custom.lineInterpolation",
+                "Line shape",
+                Input::Choice(&[
+                    ("linear", "Straight"),
+                    ("smooth", "Smooth"),
+                    ("stepBefore", "Step before"),
+                    ("stepAfter", "Step after"),
+                ]),
+            ),
+            ("fieldConfig.defaults.custom.lineWidth", "Line width", Input::Number),
+            (
+                "fieldConfig.defaults.custom.fillOpacity",
+                "Fill, 0 to 100",
+                Input::Number,
+            ),
+            (
+                "fieldConfig.defaults.custom.showPoints",
+                "Points",
+                Input::Choice(&[("auto", "When there is room"), ("always", "Always"), ("never", "Never")]),
+            ),
+            (
+                "fieldConfig.defaults.custom.spanNulls",
+                "Join over missing values",
+                Input::Flag(false),
+            ),
+            (
+                "fieldConfig.defaults.custom.stacking.mode",
+                "Stacking",
+                Input::Choice(&[("none", "Off"), ("normal", "Added up"), ("percent", "Share of 100")]),
+            ),
+            (
+                "fieldConfig.defaults.custom.scaleDistribution.type",
+                "Scale",
+                Input::Choice(&[
+                    ("linear", "Linear"),
+                    ("log", "Logarithmic"),
+                    ("symlog", "Logarithmic with negatives"),
+                ]),
+            ),
+            (
+                "fieldConfig.defaults.custom.axisSoftMin",
+                "Scale reaches at least down to",
+                Input::Decimal,
+            ),
+            (
+                "fieldConfig.defaults.custom.axisSoftMax",
+                "Scale reaches at least up to",
+                Input::Decimal,
+            ),
+            (
+                "fieldConfig.defaults.custom.axisPlacement",
+                "Axis",
+                Input::Choice(&[("auto", "Left"), ("right", "Right"), ("hidden", "Hidden")]),
+            ),
+            ("fieldConfig.defaults.custom.axisLabel", "Axis label", Input::Text),
+            (
+                "fieldConfig.defaults.custom.thresholdsStyle.mode",
+                "Thresholds",
+                Input::Choice(&[
+                    ("off", "Not drawn"),
+                    ("line", "Lines"),
+                    ("area", "Areas"),
+                    ("line+area", "Lines and areas"),
+                ]),
+            ),
+            (
+                "legend.displayMode",
+                "Legend",
+                Input::Choice(&[("list", "List"), ("table", "Table"), ("hidden", "Hidden")]),
+            ),
+            (
+                "legend.placement",
+                "Legend place",
+                Input::Choice(&[("bottom", "Below"), ("right", "Right")]),
+            ),
+            ("legend.calcs", "Legend values, such as min, max, mean", Input::List),
+            (
+                "tooltip.mode",
+                "Values on hover",
+                Input::Choice(&[("multi", "Shown"), ("none", "Off")]),
+            ),
+            ("fieldConfig.defaults.decimals", "Decimals", Input::Number),
+            ("fieldConfig.defaults.min", "Lowest value of the scale", Input::Decimal),
+            ("fieldConfig.defaults.max", "Highest value of the scale", Input::Decimal),
+            ("fieldConfig.defaults.noValue", "Words for a missing value", Input::Text),
+        ],
+        "barchart" => &[
+            (
+                "stacking",
+                "Stacking",
+                Input::Choice(&[("none", "Off"), ("normal", "Added up"), ("percent", "Share of 100")]),
+            ),
+            (
+                "showValue",
+                "Values written on the drawing",
+                Input::Choice(&[("auto", "When there is room"), ("always", "Always"), ("never", "Never")]),
+            ),
+            (
+                "legend.displayMode",
+                "Legend",
+                Input::Choice(&[("list", "List"), ("table", "Table"), ("hidden", "Hidden")]),
+            ),
+            (
+                "legend.placement",
+                "Legend place",
+                Input::Choice(&[("bottom", "Below"), ("right", "Right")]),
+            ),
+            ("fieldConfig.defaults.decimals", "Decimals", Input::Number),
+            ("fieldConfig.defaults.min", "Lowest value of the scale", Input::Decimal),
+            ("fieldConfig.defaults.max", "Highest value of the scale", Input::Decimal),
+            ("fieldConfig.defaults.noValue", "Words for a missing value", Input::Text),
+        ],
+        "stat" => &[
+            (
+                "reduceOptions.calcs.0",
+                "Value shown",
+                Input::Choice(&[
+                    ("lastNotNull", "Latest"),
+                    ("last", "Latest, even when missing"),
+                    ("first", "First"),
+                    ("min", "Lowest"),
+                    ("max", "Highest"),
+                    ("mean", "Mean"),
+                    ("median", "Median"),
+                    ("sum", "Sum"),
+                    ("count", "Count"),
+                    ("range", "Range"),
+                    ("diff", "Change"),
+                ]),
+            ),
+            (
+                "graphMode",
+                "Trend line",
+                Input::Choice(&[("area", "Shown"), ("none", "Off")]),
+            ),
+            (
+                "colorMode",
+                "Colour",
+                Input::Choice(&[
+                    ("value", "The value"),
+                    ("background", "The background"),
+                    ("none", "None"),
+                ]),
+            ),
+            (
+                "justifyMode",
+                "Alignment",
+                Input::Choice(&[("auto", "Start"), ("center", "Centre")]),
+            ),
+            (
+                "orientation",
+                "Direction",
+                Input::Choice(&[
+                    ("auto", "Automatic"),
+                    ("horizontal", "One above the other"),
+                    ("vertical", "Side by side"),
+                ]),
+            ),
+            (
+                "textMode",
+                "Text",
+                Input::Choice(&[
+                    ("auto", "Name and value"),
+                    ("value", "Value"),
+                    ("name", "Name"),
+                    ("none", "Nothing"),
+                ]),
+            ),
+            ("showPercentChange", "Show the change in percent", Input::Flag(false)),
+            ("fieldConfig.defaults.decimals", "Decimals", Input::Number),
+            ("fieldConfig.defaults.min", "Lowest value of the scale", Input::Decimal),
+            ("fieldConfig.defaults.max", "Highest value of the scale", Input::Decimal),
+            ("fieldConfig.defaults.noValue", "Words for a missing value", Input::Text),
+        ],
+        "gauge" => &[
+            (
+                "reduceOptions.calcs.0",
+                "Value shown",
+                Input::Choice(&[
+                    ("lastNotNull", "Latest"),
+                    ("last", "Latest, even when missing"),
+                    ("first", "First"),
+                    ("min", "Lowest"),
+                    ("max", "Highest"),
+                    ("mean", "Mean"),
+                    ("median", "Median"),
+                    ("sum", "Sum"),
+                    ("count", "Count"),
+                    ("range", "Range"),
+                    ("diff", "Change"),
+                ]),
+            ),
+            (
+                "orientation",
+                "Direction",
+                Input::Choice(&[
+                    ("auto", "Automatic"),
+                    ("horizontal", "One above the other"),
+                    ("vertical", "Side by side"),
+                ]),
+            ),
+            ("showThresholdMarkers", "Show threshold bands", Input::Flag(true)),
+            ("showThresholdLabels", "Write threshold values", Input::Flag(false)),
+            ("fieldConfig.defaults.decimals", "Decimals", Input::Number),
+            ("fieldConfig.defaults.min", "Lowest value of the scale", Input::Decimal),
+            ("fieldConfig.defaults.max", "Highest value of the scale", Input::Decimal),
+            ("fieldConfig.defaults.noValue", "Words for a missing value", Input::Text),
+        ],
+        "bargauge" => &[
+            (
+                "reduceOptions.calcs.0",
+                "Value shown",
+                Input::Choice(&[
+                    ("lastNotNull", "Latest"),
+                    ("last", "Latest, even when missing"),
+                    ("first", "First"),
+                    ("min", "Lowest"),
+                    ("max", "Highest"),
+                    ("mean", "Mean"),
+                    ("median", "Median"),
+                    ("sum", "Sum"),
+                    ("count", "Count"),
+                    ("range", "Range"),
+                    ("diff", "Change"),
+                ]),
+            ),
+            (
+                "orientation",
+                "Direction",
+                Input::Choice(&[
+                    ("auto", "Automatic"),
+                    ("horizontal", "One above the other"),
+                    ("vertical", "Side by side"),
+                ]),
+            ),
+            (
+                "displayMode",
+                "Bar",
+                Input::Choice(&[("basic", "Solid"), ("lcd", "Cells")]),
+            ),
+            ("showUnfilled", "Show the unfilled part", Input::Flag(true)),
+            (
+                "namePlacement",
+                "Name",
+                Input::Choice(&[("auto", "Above"), ("left", "Left"), ("hidden", "Hidden")]),
+            ),
+            ("fieldConfig.defaults.decimals", "Decimals", Input::Number),
+            ("fieldConfig.defaults.min", "Lowest value of the scale", Input::Decimal),
+            ("fieldConfig.defaults.max", "Highest value of the scale", Input::Decimal),
+            ("fieldConfig.defaults.noValue", "Words for a missing value", Input::Text),
+        ],
+        "piechart" => &[
+            (
+                "reduceOptions.calcs.0",
+                "Value shown",
+                Input::Choice(&[
+                    ("lastNotNull", "Latest"),
+                    ("last", "Latest, even when missing"),
+                    ("first", "First"),
+                    ("min", "Lowest"),
+                    ("max", "Highest"),
+                    ("mean", "Mean"),
+                    ("median", "Median"),
+                    ("sum", "Sum"),
+                    ("count", "Count"),
+                    ("range", "Range"),
+                    ("diff", "Change"),
+                ]),
+            ),
+            ("pieType", "Shape", Input::Choice(&[("pie", "Pie"), ("donut", "Donut")])),
+            ("displayLabels", "Words on slices: name, value, percent", Input::List),
+            (
+                "legend.displayMode",
+                "Legend",
+                Input::Choice(&[("list", "List"), ("table", "Table"), ("hidden", "Hidden")]),
+            ),
+            (
+                "legend.placement",
+                "Legend place",
+                Input::Choice(&[("bottom", "Below"), ("right", "Right")]),
+            ),
+            ("fieldConfig.defaults.decimals", "Decimals", Input::Number),
+            ("fieldConfig.defaults.min", "Lowest value of the scale", Input::Decimal),
+            ("fieldConfig.defaults.max", "Highest value of the scale", Input::Decimal),
+            ("fieldConfig.defaults.noValue", "Words for a missing value", Input::Text),
+        ],
+        "table" => &[
+            ("showHeader", "Show the header", Input::Flag(true)),
+            (
+                "fieldConfig.defaults.custom.filterable",
+                "Filter boxes",
+                Input::Flag(false),
+            ),
+            (
+                "fieldConfig.defaults.custom.cellOptions.type",
+                "Cells",
+                Input::Choice(&[
+                    ("auto", "Text"),
+                    ("color-background", "Coloured background"),
+                    ("gauge", "Bar"),
+                    ("json-view", "JSON"),
+                ]),
+            ),
+            (
+                "cellHeight",
+                "Row height",
+                Input::Choice(&[("sm", "Small"), ("md", "Medium"), ("lg", "Large")]),
+            ),
+            ("footer.show", "Footer", Input::Flag(false)),
+            ("footer.reducer", "Footer values, such as sum, mean", Input::List),
+            ("fieldConfig.defaults.decimals", "Decimals", Input::Number),
+            ("fieldConfig.defaults.min", "Lowest value of the scale", Input::Decimal),
+            ("fieldConfig.defaults.max", "Highest value of the scale", Input::Decimal),
+            ("fieldConfig.defaults.noValue", "Words for a missing value", Input::Text),
+        ],
+        "histogram" => &[
+            ("bucketSize", "Step size", Input::Decimal),
+            ("bucketOffset", "Steps start at", Input::Decimal),
+            ("bucketCount", "Number of steps", Input::Number),
+            ("fieldConfig.defaults.decimals", "Decimals", Input::Number),
+        ],
+        "heatmap" => &[
+            ("calculate", "Count readings by value", Input::Flag(false)),
+            (
+                "color.scheme",
+                "Hue",
+                Input::Choice(&[
+                    ("", "Plum"),
+                    ("Blues", "Teal"),
+                    ("Greens", "Green"),
+                    ("Oranges", "Amber"),
+                    ("Reds", "Red"),
+                    ("Greys", "Grey"),
+                ]),
+            ),
+        ],
+        "state-timeline" => &[
+            ("mergeValues", "Join equal states", Input::Flag(true)),
+            (
+                "showValue",
+                "Values written on the drawing",
+                Input::Choice(&[("auto", "When there is room"), ("always", "Always"), ("never", "Never")]),
+            ),
+        ],
+        "logs" => &[
+            ("showTime", "Show the time", Input::Flag(true)),
+            ("showLabels", "Show labels", Input::Flag(true)),
+            ("wrapLogMessage", "Wrap long lines", Input::Flag(true)),
+            ("prettifyLogMessage", "Lay out JSON lines", Input::Flag(false)),
+            (
+                "sortOrder",
+                "Order",
+                Input::Choice(&[("Descending", "Newest first"), ("Ascending", "Oldest first")]),
+            ),
+            (
+                "dedupStrategy",
+                "Fold repeated lines",
+                Input::Choice(&[
+                    ("none", "No"),
+                    ("exact", "Same text"),
+                    ("numbers", "Same apart from numbers"),
+                    ("signature", "Same punctuation"),
+                ]),
+            ),
+        ],
         _ => &[],
     }
 }
@@ -201,8 +573,17 @@ struct View<'a> {
     fields: Vec<Field>,
 }
 
+/// The keys that lead from the panel to a spec's value, a number picks from a list.
+fn keys(path: &str) -> impl Iterator<Item = &str> {
+    let root = (!path.starts_with("fieldConfig.")).then_some("options");
+    root.into_iter().chain(path.split('.'))
+}
+
 fn get<'a>(panel: &'a Value, path: &str) -> &'a Value {
-    path.split('.').fold(&panel["options"], |v, key| &v[key])
+    keys(path).fold(panel, |v, key| match key.parse::<usize>() {
+        Ok(at) => &v[at],
+        Err(_) => &v[key],
+    })
 }
 
 fn shown(value: &Value) -> String {
@@ -257,9 +638,19 @@ pub fn apply(panel: &mut Value, form: &HashMap<String, String>) {
     }
     for (path, _, input) in specs(&kind) {
         let typed = form.get(&format!("o.{path}")).map(|v| v.trim()).unwrap_or_default();
+        // A box left at its default adds nothing to a panel that never had the setting.
+        let default = match input {
+            Input::Flag(on) => typed.is_empty() != *on,
+            Input::Choice(choices) => choices.first().is_some_and(|c| c.0 == typed),
+            _ => typed.is_empty(),
+        };
+        if default && get(panel, path).is_null() {
+            continue;
+        }
         let value = match input {
             Input::Flag(_) => json!(!typed.is_empty()),
             Input::Number => typed.parse::<u64>().map_or(Value::Null, |n| json!(n)),
+            Input::Decimal => typed.parse::<f64>().map_or(Value::Null, |n| json!(n)),
             Input::List => json!(
                 typed
                     .split(',')
@@ -269,16 +660,25 @@ pub fn apply(panel: &mut Value, form: &HashMap<String, String>) {
             ),
             Input::Choice(_) => typed.parse::<u64>().map_or_else(|_| json!(typed), |n| json!(n)),
             Input::Text => json!(typed),
-            Input::Decimal => typed.parse::<f64>().map_or(Value::Null, |n| json!(n)),
             Input::Json if typed.is_empty() => Value::Null,
             Input::Json => serde_json::from_str(typed).unwrap_or_else(|_| json!(typed)),
         };
-        let mut slot = &mut panel["options"];
-        for key in path.split('.') {
-            if !slot.is_object() {
-                *slot = json!({});
-            }
-            slot = &mut slot[key];
+        let mut slot = &mut *panel;
+        for key in keys(path) {
+            slot = match key.parse::<usize>() {
+                Ok(at) => {
+                    if !slot.as_array().is_some_and(|list| list.len() > at) {
+                        *slot = Value::Array(vec![Value::Null; at + 1]);
+                    }
+                    &mut slot[at]
+                }
+                Err(_) => {
+                    if !slot.is_object() {
+                        *slot = json!({});
+                    }
+                    &mut slot[key]
+                }
+            };
         }
         *slot = value;
     }
@@ -321,5 +721,34 @@ mod tests {
         apply(&mut panel, &sent);
         assert_eq!(panel["options"], json!({ "limit": 5 }));
         assert!(form(&json!({ "type": "timeseries" })).unwrap().is_empty());
+    }
+
+    #[test]
+    fn drawing_options_are_offered_and_written_where_panels_keep_them() {
+        let mut panel = json!({ "type": "timeseries" });
+        assert!(
+            form(&panel)
+                .unwrap()
+                .contains("o.fieldConfig.defaults.custom.stacking.mode")
+        );
+        let sent: HashMap<String, String> = [
+            ("o-kind", "timeseries"),
+            ("o.fieldConfig.defaults.custom.stacking.mode", "percent"),
+            ("o.fieldConfig.defaults.custom.drawStyle", "line"),
+            ("o.fieldConfig.defaults.min", "-1.5"),
+        ]
+        .map(|(k, v)| (k.to_owned(), v.to_owned()))
+        .into();
+        apply(&mut panel, &sent);
+        assert_eq!(
+            panel["fieldConfig"]["defaults"],
+            json!({ "custom": { "stacking": { "mode": "percent" } }, "min": -1.5 })
+        );
+        let mut stat = json!({ "type": "stat" });
+        let sent: HashMap<String, String> = [("o-kind", "stat"), ("o.reduceOptions.calcs.0", "max")]
+            .map(|(k, v)| (k.to_owned(), v.to_owned()))
+            .into();
+        apply(&mut stat, &sent);
+        assert_eq!(stat["options"]["reduceOptions"]["calcs"], json!(["max"]));
     }
 }
