@@ -335,3 +335,4 @@ main p { max-width: 40rem; margin: 0 0 0.75rem; }
 .fold a { display: block; padding-block: 0.25rem; }
 .fold a::before { content: "+ " / ""; }
 .fold a[aria-expanded="true"]::before { content: "\2212  " / ""; }
+select.select[multiple] { height: auto; padding-block: 0.25rem; background-image: none; }
