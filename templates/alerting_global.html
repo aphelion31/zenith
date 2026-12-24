@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Alertmanager configuration | Zenith{% endblock %}
+{% block content %}
+{% let tab = "admin" %}{% include "alerting_tabs.html" %}
+<h1>Alertmanager configuration</h1>
+{% if !error.is_empty() %}<p class="failure">{{ error }}</p>{% endif %}
+{% if !fields.is_empty() %}
+<h2>Global settings</h2>
+<form class="stack" method="post" action="{{ shell.base.url("/alerting/admin/config/") }}{{ uid }}">
+  <input type="hidden" name="part" value="global">
+  {% for f in fields %}
+  <label for="{{ f.key }}">{{ f.label }}</label>
+  <input class="input" id="{{ f.key }}" name="{{ f.key }}" value="{{ f.value }}"{% if f.secret %} type="password" autocomplete="new-password"{% if f.stored %} placeholder="Stored, leave empty to keep"{% endif %}{% endif %}>
+  {% endfor %}
+  <button class="btn" type="submit">Save global settings</button>
+</form>
+<h2>Jira receiver</h2>
+<p class="muted">Receivers now: {{ receivers.join(", ") }}. A name in that list gets this Jira integration next to its others.</p>
+<form class="stack" method="post" action="{{ shell.base.url("/alerting/admin/config/") }}{{ uid }}">
+  <input type="hidden" name="part" value="jira">
+  <label for="name">Receiver name</label>
+  <input class="input" id="name" name="name" required>
+  <label for="api_url">Jira address, empty for the global one</label>
+  <input class="input" id="api_url" name="api_url">
+  <label for="project">Project key</label>
+  <input class="input" id="project" name="project" required>
+  <label for="issue_type">Issue type</label>
+  <input class="input" id="issue_type" name="issue_type" value="Bug" required>
+  <label for="user">User</label>
+  <input class="input" id="user" name="user" autocomplete="off">
+  <label for="token">API token</label>
+  <input class="input" id="token" name="token" type="password" autocomplete="new-password">
+  <button class="btn" type="submit">Save Jira receiver</button>
+</form>
+{% endif %}
+{% endblock %}
