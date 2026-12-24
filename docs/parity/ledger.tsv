@@ -1550,7 +1550,7 @@ route	/alerts-and-incidents	todo
 route	/apps	todo
 route	/bookmarks	todo
 route	/d-solo/:uid/:slug?	todo
-route	/d/:uid/:slug?	todo	View with time range, refresh, variables and panel types; repeated panels and rows and dashboard links not applied
+route	/d/:uid/:slug?	todo	View with time range, refresh, variables, rows, repeats, links and annotations; ad hoc filters and data links of fields not applied
 route	/dashboard-solo/:type/:slug	todo
 route	/dashboard/:type/:slug	todo
 route	/dashboard/assistant-preview/*	todo
