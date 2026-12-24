@@ -206,6 +206,7 @@ async fn mail_reaches_an_smtp_server() {
         single: false,
         subject: "Disk".into(),
         body: "almost full".into(),
+        ..Mail::default()
     };
     send_mail(&smtp, mail).await.unwrap();
     let seen = server.await.unwrap();

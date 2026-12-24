@@ -90,7 +90,9 @@ async fn main() -> anyhow::Result<()> {
         ["rotate-key"] => {
             let (current, next) = (required("ZENITH_SECRET_KEY")?, required("ZENITH_NEW_SECRET_KEY")?);
             let count = data::rotate_key(&connect(connections).await?, &current, &next).await?;
-            println!("Encrypted {count} data sources with the new key, now set ZENITH_SECRET_KEY to it");
+            println!(
+                "Encrypted {count} data sources and contact points with the new key, now set ZENITH_SECRET_KEY to it"
+            );
             return Ok(());
         }
         _ => anyhow::bail!(platform::USAGE),
@@ -117,6 +119,7 @@ async fn main() -> anyhow::Result<()> {
     if platform::value(&settings, "unified_alerting.execute_alerts") != Some("false") {
         alerting::start(&pool);
     }
+    tokio::spawn(reports::run(pool.clone()));
     obs::start(&settings, &pool, env("ZENITH_METRICS_BIND")).await?;
     let bind = platform::bind_address(env);
     let listener = tokio::net::TcpListener::bind(&bind).await?;

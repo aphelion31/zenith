@@ -513,13 +513,17 @@ mod tests {
         let body = json!({ "name": "M", "uid": "m", "type": "prometheus", "url": "http://m.example",
             "secureJsonData": { "password": "hidden" } });
         root(&pool, "POST", "/api/datasources", body).await;
+        let point = json!({ "name": "hook", "type": "webhook",
+            "settings": { "url": "https://hook.example", "password": "hidden" } });
+        let made = status(&pool, "POST", "/api/v1/provisioning/contact-points", ROOT, point).await;
+        assert!(made < 300, "{made}");
         let old = "test-key-test-key-test-key-test-key";
         let new = "next-key-next-key-next-key-next-key";
         assert!(data::rotate_key(&pool, new, old).await.is_err(), "wrong current key");
         assert!(data::rotate_key(&pool, old, "short").await.is_err());
-        assert_eq!(data::rotate_key(&pool, old, new).await.unwrap(), 1);
+        assert_eq!(data::rotate_key(&pool, old, new).await.unwrap(), 2);
         assert!(data::rotate_key(&pool, old, new).await.is_err());
-        assert_eq!(data::rotate_key(&pool, new, old).await.unwrap(), 1);
+        assert_eq!(data::rotate_key(&pool, new, old).await.unwrap(), 2);
         let found = root(&pool, "GET", "/api/datasources/uid/m", Value::Null).await;
         assert_eq!(found["secureJsonFields"]["password"], true);
     }

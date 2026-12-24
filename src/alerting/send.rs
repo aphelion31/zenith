@@ -7,7 +7,7 @@ use chrono::{DateTime, Utc};
 use hmac::{Hmac, Mac as _};
 use lettre::{
     AsyncSmtpTransport, AsyncTransport as _, Message as Mime, Tokio1Executor,
-    message::{Mailbox, header::ContentType},
+    message::{Attachment, Mailbox, MultiPart, SinglePart, header::ContentType},
     transport::smtp::{
         authentication::Credentials,
         client::{Tls, TlsParameters},
@@ -46,13 +46,17 @@ pub struct Request {
     pub body: Vec<u8>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct Mail {
     pub to: Vec<String>,
     /// One message to all addresses instead of one each.
     pub single: bool,
     pub subject: String,
     pub body: String,
+    /// Empty for none.
+    pub reply_to: String,
+    /// File name, content type and content.
+    pub attachments: Vec<(String, &'static str, Vec<u8>)>,
 }
 
 #[derive(Debug)]
@@ -535,6 +539,7 @@ fn email(s: &Settings, m: &Message) -> Result<Outgoing, &'static str> {
         single: flag(s, "singleEmail"),
         subject: m.title.replace(['\r', '\n'], " "),
         body: format!("{}\n\n{}\n", m.text, m.note.url),
+        ..Mail::default()
     }))
 }
 
@@ -764,7 +769,12 @@ impl Smtp {
     }
 }
 
-async fn send_mail(smtp: &Smtp, mail: Mail) -> Result<(), String> {
+/// Sends through the server that `ZENITH_SMTP_*` names.
+pub async fn deliver(mail: Mail) -> Result<(), String> {
+    send_mail(&Smtp::from_env()?, mail).await
+}
+
+pub async fn send_mail(smtp: &Smtp, mail: Mail) -> Result<(), String> {
     let parameters = || TlsParameters::new(smtp.host.clone()).map_err(|error| error.to_string());
     let tls = match smtp.starttls.to_ascii_lowercase().as_str() {
         "none" | "nostarttls" => Tls::None,
@@ -789,14 +799,24 @@ async fn send_mail(smtp: &Smtp, mail: Mail) -> Result<(), String> {
         mail.to.into_iter().map(|to| vec![to]).collect()
     };
     for group in groups {
-        let mut message = Mime::builder()
-            .from(from.clone())
-            .subject(mail.subject.clone())
-            .header(ContentType::TEXT_PLAIN);
+        let mut message = Mime::builder().from(from.clone()).subject(mail.subject.clone());
+        if !mail.reply_to.is_empty() {
+            message = message.reply_to(mail.reply_to.parse().map_err(|_| "The reply address is not valid")?);
+        }
         for to in &group {
             message = message.to(to.parse().map_err(|_| "An email address is not valid")?);
         }
-        let message = message.body(mail.body.clone()).map_err(|error| error.to_string())?;
+        let message = if mail.attachments.is_empty() {
+            message.header(ContentType::TEXT_PLAIN).body(mail.body.clone())
+        } else {
+            let mut parts = MultiPart::mixed().singlepart(SinglePart::plain(mail.body.clone()));
+            for (name, kind, content) in &mail.attachments {
+                let kind = ContentType::parse(kind).map_err(|error| error.to_string())?;
+                parts = parts.singlepart(Attachment::new(name.clone()).body(content.clone(), kind));
+            }
+            message.multipart(parts)
+        };
+        let message = message.map_err(|error| error.to_string())?;
         transport.send(message).await.map_err(|error| error.to_string())?;
     }
     Ok(())

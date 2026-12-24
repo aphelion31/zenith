@@ -31,7 +31,7 @@ use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
 use sqlx::PgPool;
 
-use crate::{AppState, access, error::Error, session::Session};
+use crate::{AppState, access, alerting::contact_points, error::Error, session::Session};
 
 const NONCE_BYTES: usize = 12;
 const MIN_KEY_BYTES: usize = 32;
@@ -500,8 +500,21 @@ pub async fn rotate_key(pool: &PgPool, current: &str, next: &str) -> anyhow::Res
             .execute(&mut *tx)
             .await?;
     }
+    let points: Vec<(i64, i64, String, Vec<u8>)> =
+        sqlx::query_as("SELECT id, org_id, uid, secrets FROM contact_point FOR UPDATE")
+            .fetch_all(&mut *tx)
+            .await?;
+    for (id, org_id, uid, secrets) in &points {
+        let owner = contact_points::owner(*org_id, uid);
+        let sealed = next.seal(&owner, &current.open(&owner, secrets)?)?;
+        sqlx::query("UPDATE contact_point SET secrets = $2 WHERE id = $1")
+            .bind(id)
+            .bind(sealed)
+            .execute(&mut *tx)
+            .await?;
+    }
     tx.commit().await?;
-    Ok(rows.len())
+    Ok(rows.len() + points.len())
 }
 
 /// GET below a data source's URL, for variable options. The caller has checked the org.
