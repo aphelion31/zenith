@@ -12,6 +12,7 @@
   {{ p.html|safe }}
 </section>
 {% endif %}
+{% if shared %}<p class="note">This panel follows a library panel. Its size and position are set here, what it shows comes from the library.</p>{% endif %}
 <form class="stack" method="post" action="{{ action }}">
   <input type="hidden" name="version" value="{{ version }}">
   <label for="title">Title</label>
