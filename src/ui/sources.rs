@@ -25,10 +25,8 @@ use crate::{
 
 #[derive(Clone, Copy, PartialEq)]
 enum Fields {
-    /// An HTTP server, with a scrape interval for metrics.
-    Http {
-        interval: bool,
-    },
+    /// An HTTP server.
+    Http,
     /// A database server, `ssl` when the TLS mode can be chosen.
     Sql {
         ssl: bool,
@@ -37,18 +35,37 @@ enum Fields {
 }
 
 /// (type, name, what it reads, settings)
-const TYPES: [(&str, &str, &str, Fields); 5] = [
+const TYPES: [(&str, &str, &str, Fields); 9] = [
     (
         "prometheus",
         "Prometheus",
         "Metrics over time, asked in PromQL.",
-        Fields::Http { interval: true },
+        Fields::Http,
+    ),
+    ("loki", "Loki", "Log lines, asked in LogQL.", Fields::Http),
+    (
+        "influxdb",
+        "InfluxDB",
+        "Time series, asked in InfluxQL, Flux or SQL.",
+        Fields::Http,
     ),
     (
-        "loki",
-        "Loki",
-        "Log lines, asked in LogQL.",
-        Fields::Http { interval: false },
+        "elasticsearch",
+        "Elasticsearch",
+        "Documents and logs in a search index.",
+        Fields::Http,
+    ),
+    (
+        "graphite",
+        "Graphite",
+        "Metrics over time, asked by target path.",
+        Fields::Http,
+    ),
+    (
+        "opentsdb",
+        "OpenTSDB",
+        "Metrics over time, asked by metric and tags.",
+        Fields::Http,
     ),
     (
         "postgres",
@@ -70,6 +87,39 @@ const TYPES: [(&str, &str, &str, Fields); 5] = [
     ),
 ];
 
+/// Where one extra setting of an HTTP source is stored.
+#[derive(Clone, Copy, PartialEq)]
+enum Store {
+    /// In `jsonData`.
+    Setting,
+    /// Encrypted, never sent back.
+    Secret,
+    /// The `user` of the source.
+    User,
+}
+
+fn extras(kind: &str) -> &'static [(&'static str, &'static str, Store)] {
+    use Store::{Secret, Setting, User};
+    match kind {
+        "prometheus" => &[("timeInterval", "Scrape interval, such as 15s", Setting)],
+        "influxdb" => &[
+            ("version", "Query language: InfluxQL, Flux or SQL", Setting),
+            ("dbName", "Database, for InfluxQL and SQL", Setting),
+            ("user", "User, for InfluxDB 1", User),
+            ("password", "Password, for InfluxDB 1", Secret),
+            ("organization", "Organization, for Flux", Setting),
+            ("defaultBucket", "Bucket, for Flux", Setting),
+            ("token", "Token, for InfluxDB 2 and 3", Secret),
+        ],
+        "elasticsearch" => &[
+            ("index", "Index name or pattern, such as logs-*", Setting),
+            ("timeField", "Time field, @timestamp when empty", Setting),
+            ("apiKey", "API key, instead of a user and password", Secret),
+        ],
+        _ => &[],
+    }
+}
+
 const SSL_MODES: [(&str, &str); 4] = [
     ("disable", "Off"),
     ("prefer", "Use it when the server offers it"),
@@ -83,10 +133,10 @@ fn type_of(kind: &str) -> (String, Fields) {
         "grafana-testdata-datasource" => "testdata",
         other => other,
     };
-    TYPES.iter().find(|t| t.0 == kind).map_or_else(
-        || (kind.to_owned(), Fields::Http { interval: false }),
-        |t| (t.1.to_owned(), t.3),
-    )
+    TYPES
+        .iter()
+        .find(|t| t.0 == kind)
+        .map_or_else(|| (kind.to_owned(), Fields::Http), |t| (t.1.to_owned(), t.3))
 }
 
 pub fn router() -> Router<AppState> {
@@ -193,7 +243,6 @@ struct Edit {
     uid: String,
     can_edit: bool,
     http: bool,
-    interval_field: bool,
     sql: bool,
     ssl_field: bool,
     name: String,
@@ -206,7 +255,8 @@ struct Edit {
     basic_password_set: bool,
     /// (number, name, a value is stored)
     headers: Vec<(u32, String, bool)>,
-    interval: String,
+    /// (key, label, value, is secret, a value is stored)
+    extras: Vec<(&'static str, &'static str, String, bool, bool)>,
     sslmode: String,
     ssl_modes: [(&'static str, &'static str); 4],
     default: bool,
@@ -258,8 +308,18 @@ fn form_of(base: &Base, shell: Shell, source: &Value, can_edit: bool) -> Edit {
         kind_name,
         uid,
         can_edit,
-        http: matches!(fields, Fields::Http { .. }),
-        interval_field: fields == Fields::Http { interval: true },
+        http: fields == Fields::Http,
+        extras: extras(&kind)
+            .iter()
+            .map(|&(key, label, store)| {
+                let value = match store {
+                    Store::Setting => text(&json_data[key]),
+                    Store::User => text(&source["user"]),
+                    Store::Secret => String::new(),
+                };
+                (key, label, value, store == Store::Secret, set(key))
+            })
+            .collect(),
         sql: matches!(fields, Fields::Sql { .. }),
         ssl_field: fields == Fields::Sql { ssl: true },
         name,
@@ -271,7 +331,6 @@ fn form_of(base: &Base, shell: Shell, source: &Value, can_edit: bool) -> Edit {
         basic_user: text(&source["basicAuthUser"]),
         basic_password_set: set("basicAuthPassword"),
         headers,
-        interval: text(&json_data["timeInterval"]),
         sslmode: json_data["sslmode"].as_str().unwrap_or("prefer").to_owned(),
         ssl_modes: SSL_MODES,
         default: source["isDefault"] == true,
@@ -316,12 +375,22 @@ fn settings(old: &Value, form: &HashMap<String, String>) -> Value {
         "version": field("version").parse::<i32>().ok(),
     });
     match fields {
-        Fields::Http { interval } => {
+        Fields::Http => {
             body["basicAuth"] = json!(form.contains_key("basic_auth"));
             body["basicAuthUser"] = json!(field("basic_user"));
-            typed(&mut secrets, "basicAuthPassword".into(), "basic_password");
-            if interval {
-                put("timeInterval", field("interval"));
+            if form.contains_key("basic_auth") {
+                typed(&mut secrets, "basicAuthPassword".into(), "basic_password");
+            } else {
+                // Not signing in any more, so the stored password goes.
+                secrets.insert("basicAuthPassword".into(), json!(""));
+            }
+            for &(key, _, store) in extras(&text(&old["type"])) {
+                let name = format!("x_{key}");
+                match store {
+                    Store::Setting => put(key, field(&name)),
+                    Store::User => body["user"] = json!(field(&name)),
+                    Store::Secret => typed(&mut secrets, key.into(), &name),
+                }
             }
             let rows = form
                 .keys()
@@ -542,7 +611,12 @@ fn query_field(kind: &str) -> &'static str {
     match type_of(kind).1 {
         Fields::Sql { .. } => "rawSql",
         Fields::Builtin => "stringInput",
-        Fields::Http { .. } => "expr",
+        Fields::Http => match kind {
+            "influxdb" | "elasticsearch" => "query",
+            "graphite" => "target",
+            "opentsdb" => "metric",
+            _ => "expr",
+        },
     }
 }
 
@@ -569,7 +643,7 @@ async fn links_page(base: Base, shell: Shell, me: Session, pool: PgPool, key: Ke
         .flatten()
         .map(|l| {
             let target = &l["config"]["target"];
-            let query = ["expr", "rawSql", "stringInput", "url"]
+            let query = ["expr", "rawSql", "stringInput", "query", "target", "metric", "url"]
                 .iter()
                 .find_map(|key| target[*key].as_str());
             Link {

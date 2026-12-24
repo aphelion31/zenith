@@ -62,7 +62,7 @@ async fn a_source_is_added_changed_and_removed_with_plain_forms(pool: PgPool) {
     assert!(!html.contains("name=\"basic_auth\""));
 
     let form = "name=%3Cb%3E&url=http%3A%2F%2Fprom.invalid%3A9090&default=on&basic_auth=on&basic_user=ro\
-                &basic_password=s3cret&header_name1=X-Scope&header_value1=tenant&interval=30s&action=save";
+                &basic_password=s3cret&header_name1=X-Scope&header_value1=tenant&x_timeInterval=30s&action=save";
     let (status, location, _) = send(&pool, "superadmin", "/sources/new/prometheus", Some(form)).await;
     let saved = stored(&pool).await;
     let edit = format!("/sources/edit/{}", saved["uid"].as_str().unwrap());
@@ -84,6 +84,11 @@ async fn a_source_is_added_changed_and_removed_with_plain_forms(pool: PgPool) {
     let saved = stored(&pool).await;
     assert_eq!(saved["secureJsonFields"], json!({ "basicAuthPassword": true }));
     assert_eq!(saved["jsonData"], json!({}));
+
+    // Moving to another server asks for the stored password again.
+    let moved = "name=Prom&url=http%3A%2F%2Fother.invalid&basic_auth=on&version=2&action=save";
+    let (status, _, html) = send(&pool, "superadmin", &edit, Some(moved)).await;
+    assert!(status == 400 && html.contains("Enter the credentials again"), "{html}");
 
     // A stale form is refused and keeps what was typed.
     let (status, _, html) = send(&pool, "superadmin", &edit, Some(form)).await;

@@ -52,11 +52,11 @@
     <input class="input" id="header_value{{ number }}" name="header_value{{ number }}" type="password" autocomplete="new-password"{% if *stored %} placeholder="Stored, leave empty to keep it"{% endif %}>
     {% endfor %}
     {% endif %}
-    {% if interval_field %}
-    <label for="interval">Scrape interval, such as 15s</label>
-    <input class="input" id="interval" name="interval" value="{{ interval }}" pattern="[0-9]+(ms|s|m|h)">
-    {% endif %}
-    {% if !uid.is_empty() && (http || sql) %}<p class="muted">Changing the address forgets the stored passwords and header values, type them again.</p>{% endif %}
+    {% for (key, label, value, secret, stored) in extras %}
+    <label for="x_{{ key }}">{{ label }}</label>
+    <input class="input" id="x_{{ key }}" name="x_{{ key }}" value="{{ value }}"{% if *secret %} type="password" autocomplete="new-password"{% else %} autocomplete="off"{% endif %}{% if *secret && *stored %} placeholder="Stored, leave empty to keep it"{% endif %}>
+    {% endfor %}
+    {% if !uid.is_empty() && (http || sql) %}<p class="muted">To change the address, type the stored passwords, keys and header values again.</p>{% endif %}
   </fieldset>
   {% if can_edit %}
   <div class="actions">
