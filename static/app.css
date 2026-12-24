@@ -507,3 +507,7 @@ pre.scroll { margin: 0; font-size: 0.8125rem; white-space: pre-wrap; overflow-wr
 .graph .arc.s1 { stroke: var(--series-2); }
 .graph .arc.s2 { stroke: var(--series-3); }
 .graph .arc.s3 { stroke: var(--series-4); }
+.board-canvas .link-line { stroke: currentColor; stroke-width: 1.5; }
+.map .place.s1 { stroke: var(--series-2); }
+.map .place.s2 { stroke: var(--series-3); }
+.map .place.s3 { stroke: var(--series-4); }

@@ -25,6 +25,8 @@ struct Element {
     text: String,
     level: &'static str,
     words: String,
+    /// Names of the elements it points to.
+    to: Vec<String>,
 }
 
 #[derive(Template)]
@@ -36,6 +38,8 @@ struct View<'a> {
     width: f64,
     height: f64,
     elements: Vec<Element>,
+    /// Lines between the middles of connected elements, as (x1, y1, x2, y2).
+    links: Vec<(f64, f64, f64, f64)>,
     cut: bool,
 }
 
@@ -86,6 +90,12 @@ fn element(panel: &Panel, options: &Options, item: &Value) -> Element {
         level: level.class(),
         text,
         words,
+        to: item["connections"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|c| c["targetName"].as_str().map(str::to_owned))
+            .collect(),
     }
 }
 
@@ -104,7 +114,18 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         .take(MAX_ELEMENTS)
         .map(|item| element(panel, &options, item))
         .collect();
+    let middle = |e: &Element| (e.x + e.width / 2.0, e.y + e.height / 2.0);
+    let links = elements
+        .iter()
+        .flat_map(|e| e.to.iter().map(move |name| (e, name)))
+        .filter_map(|(e, name)| {
+            let (a, b) = (middle(e), middle(elements.iter().find(|t| t.name == *name)?));
+            Some((a.0, a.1, b.0, b.1))
+        })
+        .take(MAX_ELEMENTS)
+        .collect();
     View {
+        links,
         id: panel.id,
         title: panel.title,
         problem,
@@ -127,7 +148,8 @@ mod tests {
     fn places_elements_and_fills_them_from_the_data() {
         let elements = json!([
             { "type": "text", "name": "Head", "config": { "text": { "mode": "fixed", "fixed": "<Pumps>" } },
-              "placement": { "left": 0, "top": 0, "width": 100, "height": 20 } },
+              "placement": { "left": 0, "top": 0, "width": 100, "height": 20 },
+              "connections": [{ "targetName": "Flow" }, { "targetName": "Nobody" }] },
             { "type": "ellipse", "name": "Flow", "config": { "text": { "mode": "field", "field": "flow" } },
               "placement": { "left": 100, "top": 40, "width": 80, "height": 40 } },
             { "type": "rectangle", "name": "Gone", "config": { "text": { "mode": "field", "field": "no" } } },
@@ -140,6 +162,7 @@ mod tests {
         assert!(html.contains("viewBox=\"0 0 181 81\""), "{html}");
         assert!(html.contains(">7.5</text>") && html.contains("No data") && html.contains("&#60;Pumps&#62;"));
         assert_eq!(html.matches("<ellipse").count(), 1);
+        assert_eq!(html.matches("<line").count(), 1);
         assert!(drawn(draw, json!({}), vec![]).contains("No elements yet"));
         let many = vec![json!({ "type": "text" }); MAX_ELEMENTS + 1];
         assert!(drawn(draw, json!({ "root": { "elements": many } }), vec![]).contains("first 100 elements"));

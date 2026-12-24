@@ -1379,12 +1379,12 @@ panel	annolist	done
 panel	barchart	todo	Bars over time; categorical axis and display options not applied yet
 panel	bargauge	todo	Bars with reducers, thresholds, mappings, orientation, cells mode, name and value placement; gradient fill (solid by design) and min size options not applied yet
 panel	candlestick	done
-panel	canvas	todo	Text, box and oval elements bound to data, written as JSON; no visual editor, connections, images or icons
+panel	canvas	todo	Text, box and oval elements bound to data, with connections, written as JSON; no visual editor, images or icons
 panel	dashlist	done
 panel	debug	todo	Result shapes, panel JSON and a test error; no event or cursor views
 panel	flamegraph	todo	Stacked boxes, a function table, search and zoom with script; no comparison of two profiles
 panel	gauge	todo	Scale with threshold bands and labels, reducers, mappings, layout and text size; arc shape, sparkline and field selection not applied yet
-panel	geomap	todo	Markers on a bundled world outline by coordinates or geohash; no other layers, country lookup, pan or zoom in the browser
+panel	geomap	todo	Marker layers on a bundled world outline by coordinates, geohash or country; no other layer types, pan or zoom in the browser
 panel	heatmap	todo	One row per series over time; bucketing from values and colour schemes not applied yet
 panel	histogram	todo	Bucket size and counts; combine and offset options not applied yet
 panel	live	todo	Shows stream and dashboard channel messages; publishing from the panel is missing
