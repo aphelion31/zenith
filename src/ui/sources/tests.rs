@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 use tower::ServiceExt as _;
 
-use super::{extra_of, extras, settings};
+use super::{TYPES, extra_of, extras, settings};
 use crate::{AppState, sso, tests::call};
 
 const ADMIN: Option<&str> = Some("superadmin");
@@ -283,4 +283,12 @@ async fn an_influx_source_needs_the_fields_of_its_language(pool: PgPool) {
     assert!(status == 400 && html.contains("Flux needs"), "{html}");
     assert_eq!(try_it("x_version=InfluxQL").await.0, 400);
     assert_eq!(try_it("x_version=InfluxQL&x_dbName=d").await.0, 303);
+}
+
+#[test]
+fn every_kind_with_query_boxes_has_a_source_form() {
+    for (kind, ..) in TYPES {
+        let queryable = !crate::ui::query_fields::fields(kind).is_empty();
+        assert_eq!(queryable, kind != "alertmanager", "{kind}");
+    }
 }
