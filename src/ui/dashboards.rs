@@ -1899,47 +1899,6 @@ pub(super) fn query_key(kind: &str) -> Option<&'static str> {
     query_fields::main(kind)
 }
 
-/// One query box, with the other boxes its data source kind has.
-struct QueryBox {
-    text: String,
-    sql: bool,
-    /// What the main box holds, as its hint.
-    hint: &'static str,
-    inputs: Vec<query_fields::Input>,
-    open: bool,
-}
-
-impl QueryBox {
-    fn of(kind: &str, target: &Value, number: usize) -> Self {
-        let fields = query_fields::fields(kind);
-        let Some((&(path, hint, _), rest)) = fields.split_first() else {
-            return Self::plain(String::new(), false);
-        };
-        let inputs = query_fields::inputs(rest, target, &format!("q{number}."));
-        let filled = inputs
-            .iter()
-            .any(|x| !matches!(x.shape, "tick" | "choice") && !x.value.is_empty());
-        let textual = matches!(kind, "prometheus" | "loki") || matches!(path, "rawSql" | "stringInput");
-        Self {
-            text: text(query_fields::get(target, path)),
-            sql: false,
-            hint,
-            inputs,
-            open: filled || !textual,
-        }
-    }
-
-    fn plain(text: String, sql: bool) -> Self {
-        Self {
-            text,
-            sql,
-            hint: "",
-            inputs: Vec::new(),
-            open: false,
-        }
-    }
-}
-
 #[derive(Template)]
 #[template(path = "editor.html")]
 struct Editor {
@@ -1973,7 +1932,12 @@ struct Editor {
     mode: String,
     types: Vec<(String, String)>,
     sources: Vec<Source>,
-    queries: Vec<QueryBox>,
+    queries: Vec<queries::QueryBox>,
+    /// Each query names its own source.
+    mixed: bool,
+    /// The panels to borrow queries from, when the panel does that: the chosen one and whether
+    /// with its transformations.
+    borrow: Option<(Vec<(u64, String)>, u64, bool)>,
     /// The other queries, so that the script can ask for their columns. Empty without any.
     columns: String,
     query_url: String,
@@ -1985,6 +1949,12 @@ struct Editor {
     transforms: [(&'static str, &'static str); 31],
     error: String,
     preview: Option<PanelView>,
+}
+
+impl Editor {
+    fn per_query<'a>(&'a self, chosen: &'a str) -> Vec<(&'a str, String)> {
+        queries::per_query(&self.sources, chosen)
+    }
 }
 
 pub(super) async fn sources(pool: &PgPool, me: &Session) -> Result<Vec<Source>, Error> {
@@ -2185,84 +2155,7 @@ fn apply(panel: &mut Value, form: &HashMap<String, String>, sources: &[Source]) 
         return;
     }
     panel["fieldConfig"]["defaults"]["unit"] = json!(field("unit"));
-    // A source the caller may not query leaves the stored queries as they are.
-    let Some(source) = sources.iter().find(|s| s.usable && s.uid == field("source")) else {
-        return;
-    };
-    let Some((&(key, ..), rest)) = query_fields::fields(&source.kind).split_first() else {
-        return;
-    };
-    let reference = json!({ "type": source.kind, "uid": source.uid });
-    panel["datasource"] = reference.clone();
-    let testdata = key == "stringInput";
-    let old = panel["targets"].as_array().cloned().unwrap_or_default();
-    let mut targets = Vec::new();
-    // One box per stored query, then an empty one to add another.
-    for i in 0.. {
-        let Some(typed) = form.get(&format!("query{i}")).map(|v| v.trim()) else {
-            break;
-        };
-        let existing = old.get(i);
-        // Expressions work on other queries, the editor does not touch them.
-        if let Some(expression) = existing.filter(|t| t["datasource"]["type"] == "__expr__") {
-            let mut expression = expression.clone();
-            if expression["type"] == "sql" {
-                if typed.is_empty() {
-                    continue;
-                }
-                expression["expression"] = json!(typed);
-            }
-            targets.push(expression);
-            continue;
-        }
-        let first_of_testdata = testdata && i == 0 && old.is_empty();
-        let prefix = format!("q{i}.");
-        // A query in a language is its text: clearing that removes it, whatever else is set.
-        let said = !matches!(key, "expr" | "rawSql" | "stringInput") && query_fields::said(rest, form, &prefix);
-        if typed.is_empty() && !said && !first_of_testdata && !(testdata && existing.is_some()) {
-            continue;
-        }
-        let mut target = existing.cloned().unwrap_or_else(|| {
-            let used: Vec<&str> = old.iter().chain(&targets).filter_map(|t| t["refId"].as_str()).collect();
-            let free = ('A'..='Z').map(String::from).find(|r| !used.contains(&r.as_str()));
-            json!({ "refId": free.unwrap_or_else(|| "Z".into()) })
-        });
-        target["datasource"] = reference.clone();
-        let value = if typed.is_empty() && !testdata {
-            Value::Null
-        } else {
-            json!(typed)
-        };
-        query_fields::set(&mut target, key, value);
-        query_fields::apply(rest, &mut target, form, &prefix);
-        query_fields::finish(&source.kind, &mut target);
-        if testdata {
-            target["scenarioId"] = json!(if typed.is_empty() {
-                "random_walk"
-            } else {
-                "csv_metric_values"
-            });
-        }
-        if key == "rawSql" {
-            let format = if panel["type"] == "table" {
-                "table"
-            } else {
-                "time_series"
-            };
-            target["format"] = json!(format);
-        }
-        targets.push(target);
-    }
-    if let Some(typed) = form.get("sqlnew").map(|v| v.trim()).filter(|v| !v.is_empty()) {
-        let used: Vec<&str> = targets.iter().filter_map(|t| t["refId"].as_str()).collect();
-        let free = ('A'..='Z').map(String::from).find(|r| !used.contains(&r.as_str()));
-        let reference = json!({ "type": "__expr__", "uid": "__expr__" });
-        targets.push(
-            json!({ "refId": free.unwrap_or_else(|| "Z".into()), "datasource": reference,
-            "type": "sql", "expression": typed }),
-        );
-    }
-    panel["targets"] = Value::Array(targets);
+    queries::apply(panel, form, sources);
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2278,9 +2171,9 @@ fn editor(
     version: i64,
 ) -> Editor {
     let uid = text(&found["dashboard"]["uid"]);
-    let source = text(&panel["datasource"]["uid"]);
+    let source = queries::uid_of(panel);
     let source = if source.is_empty() {
-        let first = sources.iter().find(|s| s.usable);
+        let first = sources.iter().find(|s| s.usable && s.kind != "datasource");
         first.map(|s| s.uid.clone()).unwrap_or_default()
     } else {
         source
@@ -2305,16 +2198,16 @@ fn editor(
     let key = query_key(source_kind);
     let targets = panel["targets"].as_array().map(Vec::as_slice).unwrap_or_default();
     let expression = |t: &Value| t["datasource"]["type"] == "__expr__";
-    let mut queries: Vec<QueryBox> = targets
-        .iter()
-        .enumerate()
-        .map(|(i, t)| match expression(t) {
-            true if t["type"] == "sql" => QueryBox::plain(text(&t["expression"]), true),
-            true => QueryBox::plain(String::new(), false),
-            false => QueryBox::of(source_kind, t, i),
-        })
-        .collect();
-    queries.push(QueryBox::of(source_kind, &json!({}), queries.len()));
+    let boxes = queries::boxes(panel, &source, &sources);
+    let borrow = (source == queries::DASHBOARD).then(|| {
+        let target = &panel["targets"][0];
+        let chosen = target["panelId"].as_u64().unwrap_or(0);
+        let mut lenders = queries::lenders(&found["dashboard"], panel);
+        if chosen != 0 && !lenders.iter().any(|l| l.0 == chosen) {
+            lenders.push((chosen, format!("Panel {chosen} (kept as it is)")));
+        }
+        (lenders, chosen, target["withTransforms"] == true)
+    });
     let columns: Vec<Value> = targets
         .iter()
         .filter(|t| !expression(t))
@@ -2327,11 +2220,16 @@ fn editor(
         })
         .collect();
     let query_help = match key {
+        _ if source == queries::MIXED => {
+            "Each query asks the source picked beside it. Add query keeps the choice without saving."
+        }
+        _ if source == queries::DASHBOARD => "The panel shows what another panel of this dashboard asks for.",
+        _ if source == queries::GRAFANA => "Zenith makes the numbers up itself.",
         Some("expr") => "Query in the language of the data source. Leave a box empty to remove that query.",
         Some("rawSql") => "SQL. Name the time column time. Leave a box empty to remove that query.",
         Some("stringInput") => "Numbers separated by commas, null for a gap. Empty draws a random walk.",
         Some(_) => "Fill the boxes that fit the query. Clear all of them to remove it.",
-        None if !sources.iter().any(|s| s.usable) => {
+        None if !sources.iter().any(|s| s.usable && s.kind != "datasource") => {
             "No data source yet. An editor adds one through the data source API."
         }
         None => "Zenith cannot edit queries of this data source yet, they are kept as they are.",
@@ -2367,8 +2265,10 @@ fn editor(
         kind,
         source,
         types,
+        mixed: source == queries::MIXED,
         sources,
-        queries,
+        queries: boxes,
+        borrow,
         columns: Value::Array(columns).to_string(),
         query_url: base.url("/api/ds/query"),
         query_help,
@@ -2391,6 +2291,7 @@ async fn editing(
     me.require_editor().map_err(|e| e.status())?;
     let found = load(pool, &me, uid).await.map_err(|e| e.status())?;
     let sources = sources(pool, &me).await.map_err(|e| e.status())?;
+    let sources = queries::choices(&found["dashboard"], sources);
     Ok((shell, me, found, sources))
 }
 
@@ -2484,9 +2385,11 @@ async fn edit(
             Err(error) => return problem(base, Error::from(error).status()),
         };
         let account = (me.account_id, me.org_role.clone());
-        let mut shown = vars.apply(&panel);
+        let mut shown = vars.apply(&queries::borrowed(&found["dashboard"], &panel));
         shown["__page"] = json!({ "base": base.url(""), "uid": uid });
         preview = Some(draw(pool.clone(), me.org_id, account, shown, range, "preview".into()).await);
+    } else if action == "add" {
+        // The form is only shown again, with the new query in it.
     } else {
         let mut board = found["dashboard"].clone();
         if action == "delete" {
@@ -2528,6 +2431,7 @@ async fn edit(
     }
 }
 
+mod queries;
 mod transform_fields;
 mod transforms;
 

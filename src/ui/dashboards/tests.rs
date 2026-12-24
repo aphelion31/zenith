@@ -1335,3 +1335,82 @@ async fn a_panel_on_a_variable_source_keeps_its_queries(pool: PgPool) {
     assert_eq!(send(&pool, "superadmin", "/d/v/panel/1", Some(form)).await.0, 303);
     assert_eq!(stored(&pool, "v").await["panels"][0]["targets"], targets);
 }
+
+#[sqlx::test]
+async fn a_mixed_panel_gives_each_query_its_source(pool: PgPool) {
+    for (uid, kind) in [("prom", "prometheus"), ("logs", "loki")] {
+        let body = json!({ "name": uid, "uid": uid, "type": kind, "url": "http://s.test:9090" });
+        assert_eq!(call(&pool, "POST", "/api/datasources", ADMIN, Some(body)).await.0, 200);
+    }
+    let panel = json!({ "id": 1, "type": "timeseries" });
+    save(&pool, json!({ "uid": "x", "title": "Mixed", "panels": [panel] })).await;
+    let head = "version=1&title=T&type=timeseries&source=--+Mixed+--&action=save";
+    let form = format!("{head}&query0=up&ds0=prom");
+    assert_eq!(send(&pool, "superadmin", "/d/x/panel/1", Some(&form)).await.0, 303);
+    let saved = stored(&pool, "x").await["panels"][0].clone();
+    assert_eq!(
+        saved["datasource"],
+        json!({ "type": "datasource", "uid": "-- Mixed --" })
+    );
+    assert_eq!(saved["targets"][0]["datasource"]["uid"], "prom");
+
+    let (_, _, html) = send(&pool, "superadmin", "/d/x/panel/1", None).await;
+    for name in [
+        "name=\"ds0\"",
+        "name=\"ds1\"",
+        "name=\"base0\"",
+        "name=\"ref0\"",
+        "name=\"remove0\"",
+    ] {
+        assert!(html.contains(name), "{name}: {html}");
+    }
+
+    // Add one on the other source, copy the first, rename, hide and move it last.
+    let base = saved["targets"][0].to_string();
+    let base: String = base.bytes().map(|b| format!("%{b:02X}")).collect();
+    let head = head.replace("version=1", "version=2");
+    let form = format!(
+        "{head}&base0={base}&query0=up&ds0=prom&ref0=Main&order0=9&has_hide0=1&hide0=on&copy0=on&query1=%7Bapp%3D%22a%22%7D&ds1=logs"
+    );
+    assert_eq!(send(&pool, "superadmin", "/d/x/panel/1", Some(&form)).await.0, 303);
+    let targets = stored(&pool, "x").await["panels"][0]["targets"].clone();
+    let names: Vec<&str> = targets
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|t| t["refId"].as_str())
+        .collect();
+    assert_eq!(names.len(), 3, "{targets}");
+    assert_eq!(targets[0]["refId"], "Main", "{targets}");
+    assert!(
+        targets[0]["hide"] == true && targets[2]["datasource"]["uid"] == "logs",
+        "{targets}"
+    );
+}
+
+#[sqlx::test]
+async fn a_panel_borrows_another_or_asks_the_built_in_source(pool: PgPool) {
+    let first = json!({ "id": 1, "type": "timeseries", "title": "Lender" });
+    let second = json!({ "id": 2, "type": "timeseries" });
+    save(
+        &pool,
+        json!({ "uid": "b", "title": "Borrow", "panels": [first, second] }),
+    )
+    .await;
+    let head = "title=T&type=timeseries&action=save";
+    let form = format!("{head}&version=1&source=--+Grafana+--&query0=&q0.queryType=randomWalk");
+    assert_eq!(send(&pool, "superadmin", "/d/b/panel/1", Some(&form)).await.0, 303);
+    let target = stored(&pool, "b").await["panels"][0]["targets"][0].clone();
+    assert_eq!(
+        (&target["queryType"], &target["datasource"]["uid"]),
+        (&json!("randomWalk"), &json!("-- Grafana --"))
+    );
+
+    let form = format!("{head}&version=2&source=--+Dashboard+--&borrow=1&has_borrow_transforms=1&borrow_transforms=on");
+    assert_eq!(send(&pool, "superadmin", "/d/b/panel/2", Some(&form)).await.0, 303);
+    let saved = stored(&pool, "b").await["panels"][1].clone();
+    assert_eq!(saved["targets"][0]["panelId"], 1, "{saved}");
+    assert_eq!(saved["targets"][0]["withTransforms"], true, "{saved}");
+    let (_, _, html) = send(&pool, "superadmin", "/d/b/panel/2", None).await;
+    assert!(html.contains("<option value=\"1\" selected>Lender</option>"), "{html}");
+}
