@@ -234,7 +234,7 @@ async fn stats(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, E
                     count(DISTINCT id) FILTER (WHERE last_seen_at > now() - interval '30 days') AS month,
                     count(DISTINCT id) FILTER (WHERE last_seen_at > now() - interval '1 day') AS day
              FROM people GROUP BY ROLLUP (role)),
-         of AS (SELECT r.name, coalesce(s.total, 0) AS total, coalesce(s.month, 0) AS month,
+         by_role AS (SELECT r.name, coalesce(s.total, 0) AS total, coalesce(s.month, 0) AS month,
                     coalesce(s.day, 0) AS day
              FROM (VALUES ('Admin'), ('Editor'), ('Viewer')) r(name) LEFT JOIN seen s ON s.role = r.name),
          everyone AS (SELECT count(DISTINCT id) AS total,
@@ -257,9 +257,9 @@ async fn stats(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, E
              'tags', (SELECT count(DISTINCT tag) FROM dashboard, unnest(tags) tag),
              'activeSessions', 0, 'dailyActiveSessions', 0, 'activeDevices', 0)
          FROM everyone,
-              (SELECT * FROM of WHERE name = 'Admin') admins,
-              (SELECT * FROM of WHERE name = 'Editor') editors,
-              (SELECT * FROM of WHERE name = 'Viewer') viewers",
+              (SELECT * FROM by_role WHERE name = 'Admin') admins,
+              (SELECT * FROM by_role WHERE name = 'Editor') editors,
+              (SELECT * FROM by_role WHERE name = 'Viewer') viewers",
     )
     .fetch_one(&pool)
     .await?;
