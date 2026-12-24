@@ -472,7 +472,7 @@ pub struct Panel<'a> {
 }
 
 /// The panel types drawn here.
-pub const KINDS: [&str; 9] = [
+pub const KINDS: [&str; 7] = [
     "gauge",
     "bargauge",
     "piechart",
@@ -480,9 +480,15 @@ pub const KINDS: [&str; 9] = [
     "heatmap",
     "state-timeline",
     "logs",
-    "logstable",
-    "debug",
 ];
+
+/// Drawn on the page only, the PNG renderer says it cannot draw them.
+const PAGE_ONLY: [&str; 2] = ["logstable", "debug"];
+
+/// Whether `draw` knows the kind.
+pub fn draws(kind: &str) -> bool {
+    KINDS.contains(&kind) || PAGE_ONLY.contains(&kind)
+}
 
 pub fn draw(panel: &Panel) -> askama::Result<String> {
     let kind = panel.json["type"].as_str().unwrap_or_default();
@@ -658,8 +664,7 @@ mod tests {
 
     #[test]
     fn every_kind_says_when_there_is_nothing() {
-        // The debug panel has its own wording test.
-        for kind in KINDS.into_iter().filter(|k| *k != "debug") {
+        for kind in KINDS {
             assert!(
                 render(json!({ "type": kind }), &[], &[]).contains("No data for this period"),
                 "{kind}"
