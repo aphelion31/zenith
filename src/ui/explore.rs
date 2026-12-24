@@ -23,7 +23,7 @@ use super::{
 use crate::{
     AppState,
     dashboards::{search, store},
-    data::{self, Key},
+    data::{self, Key, lookup},
     error::Error,
     history,
     session::Session,
@@ -37,7 +37,9 @@ const VIEWS: [(&str, &str, &str); 3] = [
 ];
 
 pub fn router() -> Router<AppState> {
-    Router::new().route("/explore", get(explore).post(act))
+    Router::new()
+        .route("/explore", get(explore).post(act))
+        .route("/explore/metrics", get(metrics))
 }
 
 /// The field of a query that holds its text, and what to type there.
@@ -402,6 +404,88 @@ async fn act(
         Ok(next) => Redirect::to(&next).into_response(),
         Err(error) => shown(base, shell, me, pool, form, Some(error)).await,
     }
+}
+
+/// More names than anyone reads; the filter narrows them.
+const SHOWN: usize = 500;
+
+#[derive(Template)]
+#[template(path = "explore_metrics.html")]
+struct Metrics {
+    shell: Shell,
+    sources: Vec<Source>,
+    source: String,
+    filter: String,
+    /// (name, address in Explore)
+    names: Vec<(String, String)>,
+    total: usize,
+    error: String,
+}
+
+async fn metrics(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+    Query(params): Query<HashMap<String, String>>,
+) -> Response {
+    let (shell, me) = match open(&base, &pool, me, "explore").await {
+        Ok(opened) => opened,
+        Err(status) => return problem(base, status),
+    };
+    let mut sources = match sources(&me, &pool).await {
+        Ok(sources) => sources,
+        Err(error) => return problem(base, error.status()),
+    };
+    sources.retain(|s| s.kind == "prometheus");
+    let field = |name: &str| params.get(name).map(|v| v.trim()).unwrap_or_default();
+    // Only a source out of the permitted list is ever asked.
+    let source = sources
+        .iter()
+        .find(|s| s.uid == field("source"))
+        .or(sources.first())
+        .map(|s| s.uid.clone())
+        .unwrap_or_default();
+    let filter = field("filter").to_owned();
+    let wanted = filter.to_lowercase();
+    let mut names = Vec::new();
+    let mut error = String::new();
+    if !source.is_empty() {
+        match lookup(&pool, me.org_id, &source, "api/v1/label/__name__/values").await {
+            Ok(answer) => names.extend(
+                answer["data"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                    .filter(|name| name.to_lowercase().contains(&wanted))
+                    .map(str::to_owned),
+            ),
+            Err(message) => error = message,
+        }
+    }
+    let total = names.len();
+    let names = names
+        .into_iter()
+        .take(SHOWN)
+        .map(|name| {
+            let asked = Asked {
+                source: source.clone(),
+                query: name.clone(),
+                ..Asked::read(&HashMap::new())
+            };
+            (name, asked.address(&base))
+        })
+        .collect();
+    let view = Metrics {
+        shell,
+        sources,
+        source,
+        filter,
+        names,
+        total,
+        error,
+    };
+    page(StatusCode::OK, &view)
 }
 
 #[cfg(test)]
