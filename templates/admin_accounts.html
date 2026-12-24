@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Service accounts | Zenith{% endblock %}
+{% block content %}
+<p><a class="link" href="{{ shell.base.url("/admin") }}">Back to admin</a></p>
+<h1>Service accounts</h1>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+{% if accounts.is_empty() %}
+<div class="nodata"><p>No service accounts yet. Create one for each script or program that calls Zenith, then give it a token.</p></div>
+{% else %}
+<ul class="boards">
+  {% for a in accounts %}
+  <li><div>
+    <a class="board" href="{{ shell.base.url("/admin/service-accounts/") }}{{ a.id }}">{{ a.name }}</a>
+    <p class="muted"><span>{{ a.role }}</span><span>Tokens: {{ a.tokens }}</span>{% if a.is_disabled %}<span>Disabled</span>{% endif %}</p>
+  </div></li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% if can_edit %}
+<h2>New service account</h2>
+<form class="stack" method="post">
+  <label for="name">Name</label>
+  <input class="input" id="name" name="name" maxlength="190" required>
+  <label for="role">Role</label>
+  <select class="select" id="role" name="role">{% for r in roles %}<option>{{ r }}</option>{% endfor %}</select>
+  <div class="actions"><button class="btn" type="submit">Create service account</button></div>
+</form>
+{% endif %}
+{% endblock %}

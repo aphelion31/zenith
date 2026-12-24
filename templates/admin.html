@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Admin | Zenith{% endblock %}
+{% block content %}
+<h1>Admin</h1>
+{% if let Some(user) = shell.user %}<h2>{{ user.org_name }}</h2>{% endif %}
+<ul class="boards">
+  <li><div><a class="board" href="{{ shell.base.url("/admin/users") }}">People</a><p class="muted">Who can open this org, and their roles.</p></div></li>
+  <li><div><a class="board" href="{{ shell.base.url("/admin/teams") }}">Teams</a><p class="muted">Groups of people that share access.</p></div></li>
+  <li><div><a class="board" href="{{ shell.base.url("/admin/service-accounts") }}">Service accounts</a><p class="muted">Tokens for scripts and other programs.</p></div></li>
+  <li><div><a class="board" href="{{ shell.base.url("/admin/org") }}">Org settings</a><p class="muted">Name, address and what people see by default.</p></div></li>
+</ul>
+{% endblock %}

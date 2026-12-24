@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}{{ team.name }} | Zenith{% endblock %}
+{% block content %}
+<p><a class="link" href="{{ shell.base.url("/admin/teams") }}">Back to teams</a></p>
+<h1>{{ team.name }}</h1>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+<h2>Members</h2>
+{% if members.is_empty() %}
+<div class="nodata"><p>This team has no members yet.</p></div>
+{% else %}
+<ul class="boards">
+  {% for m in members %}
+  <li class="wrap">
+    <div><strong>{{ m.name }}</strong><p class="muted"><span>{{ m.email }}</span>{% if m.permission == 4 %}<span>Team admin</span>{% endif %}</p></div>
+    {% if can_edit %}
+    <form class="row" method="post">
+      <input type="hidden" name="user" value="{{ m.user_id }}">
+      <input type="hidden" name="permission" value="{% if m.permission == 4 %}0{% else %}4{% endif %}">
+      <button class="btn" data-variant="outline" type="submit" name="action" value="permission">{% if m.permission == 4 %}Make member{% else %}Make team admin{% endif %}<span class="sr-only">, {{ m.email }}</span></button>
+      <button class="btn" data-variant="ghost" type="submit" name="action" value="remove">Remove<span class="sr-only"> {{ m.email }}</span></button>
+    </form>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% if can_edit %}
+{% if !others.is_empty() %}
+<form class="filter" method="post">
+  <label for="user">Add a person of this org</label>
+  <select class="select" id="user" name="user">{% for o in others %}<option value="{{ o.user_id }}">{{ o.email }}</option>{% endfor %}</select>
+  <button class="btn" type="submit" name="action" value="add">Add member</button>
+</form>
+{% endif %}
+<h2>Settings</h2>
+<form class="stack" method="post">
+  <label for="name">Name</label>
+  <input class="input" id="name" name="name" value="{{ team.name }}" maxlength="190" required>
+  <label for="email">Shared email, if it has one</label>
+  <input class="input" id="email" name="email" type="email" value="{{ team.email }}">
+  <div class="actions"><button class="btn" type="submit" name="action" value="save">Save team</button></div>
+</form>
+{% if can_delete %}
+<details class="custom">
+  <summary>Delete this team</summary>
+  <form class="stack" method="post">
+    <p>Its people stay in the org. Access given to the team ends.</p>
+    <label class="check"><input type="checkbox" name="confirm" required> Delete {{ team.name }}</label>
+    <div class="actions"><button class="btn" data-variant="destructive" type="submit" name="action" value="delete">Delete team</button></div>
+  </form>
+</details>
+{% endif %}
+{% endif %}
+{% endblock %}

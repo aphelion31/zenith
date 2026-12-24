@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Teams | Zenith{% endblock %}
+{% block content %}
+<p><a class="link" href="{{ shell.base.url("/admin") }}">Back to admin</a></p>
+<h1>Teams</h1>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+{% if teams.is_empty() %}
+<div class="nodata"><p>No teams yet. A team gives several people the same access to folders and dashboards.</p></div>
+{% else %}
+<ul class="boards">
+  {% for t in teams %}
+  <li><div>
+    <a class="board" href="{{ shell.base.url("/admin/teams/") }}{{ t.id }}">{{ t.name }}</a>
+    <p class="muted"><span>Members: {{ t.member_count }}</span>{% if !t.email.is_empty() %}<span>{{ t.email }}</span>{% endif %}</p>
+  </div></li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% if can_edit %}
+<h2>New team</h2>
+<form class="stack" method="post">
+  <label for="name">Name</label>
+  <input class="input" id="name" name="name" maxlength="190" required>
+  <label for="email">Shared email, if it has one</label>
+  <input class="input" id="email" name="email" type="email">
+  <div class="actions"><button class="btn" type="submit">Create team</button></div>
+</form>
+{% endif %}
+{% endblock %}

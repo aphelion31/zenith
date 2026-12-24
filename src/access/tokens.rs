@@ -57,7 +57,7 @@ fn rank(role: &str) -> u8 {
 
 /// The service account, if the session may manage it: an org Admin, or someone given Edit on it
 /// whose own role is at least the account's, so that a token never raises anyone.
-async fn managed(pool: &PgPool, me: &Session, id: i64) -> Result<Value, Error> {
+pub(crate) async fn managed(pool: &PgPool, me: &Session, id: i64) -> Result<Value, Error> {
     let account = load(pool, me.org_id, id).await?;
     if me.org_role == "Admin" {
         return Ok(account);
@@ -76,12 +76,12 @@ async fn managed(pool: &PgPool, me: &Session, id: i64) -> Result<Value, Error> {
 }
 
 #[derive(Deserialize)]
-struct Filter {
+pub(crate) struct Filter {
     #[serde(rename = "Disabled", alias = "disabled")]
     disabled: Option<bool>,
 }
 
-async fn search(
+pub(crate) async fn search(
     me: Session,
     State(pool): State<PgPool>,
     Query(find): Query<Search>,
@@ -105,7 +105,7 @@ async fn search(
     Ok(Json(found))
 }
 
-async fn one(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
+pub(crate) async fn one(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
     if require(&me, &pool, "serviceaccounts:read").await.is_err() {
         return Ok(Json(managed(&pool, &me, id).await?));
     }
@@ -114,13 +114,17 @@ async fn one(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Re
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Form {
+pub(crate) struct Form {
     name: Option<String>,
     role: Option<String>,
     is_disabled: Option<bool>,
 }
 
-async fn create(me: Session, State(pool): State<PgPool>, Json(form): Json<Form>) -> Result<Json<Value>, Error> {
+pub(crate) async fn create(
+    me: Session,
+    State(pool): State<PgPool>,
+    Json(form): Json<Form>,
+) -> Result<Json<Value>, Error> {
     me.require_org_admin()?;
     let name = name(form.name.as_deref().unwrap_or_default())?;
     let role = org_role(form.role.as_deref().unwrap_or("Viewer"))?;
@@ -154,7 +158,7 @@ async fn create(me: Session, State(pool): State<PgPool>, Json(form): Json<Form>)
     Ok(Json(load(&pool, me.org_id, id).await?))
 }
 
-async fn update(
+pub(crate) async fn update(
     me: Session,
     State(pool): State<PgPool>,
     Path(id): Path<i64>,
@@ -186,7 +190,7 @@ async fn update(
     ))
 }
 
-async fn remove(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
+pub(crate) async fn remove(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
     managed(&pool, &me, id).await?;
     let mut tx = pool.begin().await?;
     delete_account(&mut tx, id).await?;
@@ -194,7 +198,7 @@ async fn remove(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) ->
     Ok(Json(json!({ "message": "Service account deleted" })))
 }
 
-async fn tokens(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
+pub(crate) async fn tokens(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
     if require(&me, &pool, "serviceaccounts:read").await.is_err() {
         managed(&pool, &me, id).await?;
     }
@@ -214,7 +218,7 @@ async fn tokens(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) ->
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct NewToken {
+pub(crate) struct NewToken {
     name: String,
     seconds_to_live: Option<i64>,
 }
@@ -243,7 +247,7 @@ async fn insert_token(
 }
 
 /// The key is in this reply only: the database keeps its hash.
-async fn create_token(
+pub(crate) async fn create_token(
     me: Session,
     State(pool): State<PgPool>,
     Path(id): Path<i64>,
@@ -274,7 +278,7 @@ async fn create_token(
     Ok(Json(json!({ "id": token_id, "name": name, "key": key })))
 }
 
-async fn revoke(
+pub(crate) async fn revoke(
     me: Session,
     State(pool): State<PgPool>,
     Path((id, token_id)): Path<(i64, i64)>,

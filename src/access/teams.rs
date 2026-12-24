@@ -41,7 +41,7 @@ macro_rules! teams {
 }
 
 /// An org Admin, or an admin of this team, which must be in the org.
-async fn manage(pool: &PgPool, me: &Session, id: i64) -> Result<(), Error> {
+pub(crate) async fn manage(pool: &PgPool, me: &Session, id: i64) -> Result<(), Error> {
     exists(pool, me.org_id, id).await?;
     let leads: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM team_member WHERE org_id = $1 AND team_id = $2 AND account_id = $3
@@ -66,7 +66,11 @@ pub async fn exists(db: impl PgExecutor<'_>, org_id: i64, id: i64) -> Result<(),
         .ok_or(not_found("Team not found"))
 }
 
-async fn search(me: Session, State(pool): State<PgPool>, Query(find): Query<Search>) -> Result<Json<Value>, Error> {
+pub(crate) async fn search(
+    me: Session,
+    State(pool): State<PgPool>,
+    Query(find): Query<Search>,
+) -> Result<Json<Value>, Error> {
     require(&me, &pool, "teams:read").await?;
     let Db(found) = sqlx::query_scalar(paged!(
         "teams",
@@ -81,7 +85,7 @@ async fn search(me: Session, State(pool): State<PgPool>, Query(find): Query<Sear
     Ok(Json(found))
 }
 
-async fn one(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
+pub(crate) async fn one(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
     require(&me, &pool, "teams:read").await?;
     let found: Option<Db<Value>> = sqlx::query_scalar(concat!(
         "SELECT row_to_json(q) FROM (",
@@ -96,13 +100,17 @@ async fn one(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Re
 }
 
 #[derive(Deserialize)]
-struct Form {
+pub(crate) struct Form {
     name: String,
     #[serde(default)]
     email: String,
 }
 
-async fn create(me: Session, State(pool): State<PgPool>, Json(form): Json<Form>) -> Result<Json<Value>, Error> {
+pub(crate) async fn create(
+    me: Session,
+    State(pool): State<PgPool>,
+    Json(form): Json<Form>,
+) -> Result<Json<Value>, Error> {
     me.require_org_admin()?;
     let name = name(&form.name)?;
     let mut tx = pool.begin().await?;
@@ -121,7 +129,7 @@ async fn create(me: Session, State(pool): State<PgPool>, Json(form): Json<Form>)
     ))
 }
 
-async fn update(
+pub(crate) async fn update(
     me: Session,
     State(pool): State<PgPool>,
     Path(id): Path<i64>,
@@ -139,7 +147,7 @@ async fn update(
     Ok(Json(json!({ "message": "Team updated" })))
 }
 
-async fn remove(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
+pub(crate) async fn remove(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
     me.require_org_admin()?;
     exists(&pool, me.org_id, id).await?;
     sqlx::query("DELETE FROM team WHERE org_id = $1 AND id = $2")
@@ -150,7 +158,11 @@ async fn remove(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) ->
     Ok(Json(json!({ "message": "Team deleted" })))
 }
 
-async fn members(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
+pub(crate) async fn members(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(id): Path<i64>,
+) -> Result<Json<Value>, Error> {
     require(&me, &pool, "teams:read").await?;
     exists(&pool, me.org_id, id).await?;
     let Db(found) = sqlx::query_scalar(rows!(
@@ -167,11 +179,11 @@ async fn members(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct NewMember {
+pub(crate) struct NewMember {
     user_id: i64,
 }
 
-async fn add_member(
+pub(crate) async fn add_member(
     me: Session,
     State(pool): State<PgPool>,
     Path(id): Path<i64>,
@@ -247,11 +259,11 @@ async fn set_members(
 }
 
 #[derive(Deserialize)]
-struct Permission {
+pub(crate) struct Permission {
     permission: i32,
 }
 
-async fn set_member(
+pub(crate) async fn set_member(
     me: Session,
     State(pool): State<PgPool>,
     Path((id, user_id)): Path<(i64, i64)>,
@@ -275,7 +287,7 @@ async fn set_member(
     Ok(Json(json!({ "message": "Member updated" })))
 }
 
-async fn remove_member(
+pub(crate) async fn remove_member(
     me: Session,
     State(pool): State<PgPool>,
     Path((id, user_id)): Path<(i64, i64)>,

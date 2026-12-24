@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}{{ account.name }} | Zenith{% endblock %}
+{% block content %}
+<p><a class="link" href="{{ shell.base.url("/admin/service-accounts") }}">Back to service accounts</a></p>
+<h1>{{ account.name }}</h1>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+{% if !key.is_empty() %}
+<div class="note" role="status">
+  <label for="key">Copy this token now. Zenith cannot show it again.</label>
+  <input class="input mono" id="key" value="{{ key }}" readonly>
+</div>
+{% endif %}
+<h2>Tokens</h2>
+{% if tokens.is_empty() %}
+<div class="nodata"><p>No tokens, so nothing can sign in as this account.</p></div>
+{% else %}
+<ul class="boards">
+  {% for t in tokens %}
+  <li class="wrap">
+    <div><strong>{{ t.name }}</strong><p class="muted">
+      <span>{% if t.has_expired %}Expired{% elif let Some(end) = t.expiration %}Ends {{ end }}{% else %}No end{% endif %}</span>
+      <span>{% if let Some(used) = t.last_used_at %}Last used {{ used }}{% else %}Never used{% endif %}</span>
+    </p></div>
+    {% if can_edit %}
+    <form method="post">
+      <input type="hidden" name="token" value="{{ t.id }}">
+      <button class="btn" data-variant="ghost" type="submit" name="action" value="revoke">Revoke<span class="sr-only"> {{ t.name }}</span></button>
+    </form>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% if can_edit %}
+<form class="stack" method="post">
+  <label for="token-name">New token name</label>
+  <input class="input" id="token-name" name="name" maxlength="190" required>
+  <label for="lifetime">Works for</label>
+  <select class="select" id="lifetime" name="lifetime">{% for (seconds, label) in lifetimes %}<option value="{{ seconds }}">{{ label }}</option>{% endfor %}</select>
+  <div class="actions"><button class="btn" type="submit" name="action" value="token">Create token</button></div>
+</form>
+<h2>Settings</h2>
+<form class="stack" method="post">
+  <label for="name">Name</label>
+  <input class="input" id="name" name="name" value="{{ account.name }}" maxlength="190" required>
+  <label for="role">Role</label>
+  <select class="select" id="role" name="role">{% for r in roles %}<option{% if *r == account.role %} selected{% endif %}>{{ r }}</option>{% endfor %}</select>
+  <label class="check"><input type="checkbox" name="disabled"{% if account.is_disabled %} checked{% endif %}> Disabled, its tokens stop working</label>
+  <div class="actions"><button class="btn" type="submit" name="action" value="save">Save</button></div>
+</form>
+<details class="custom">
+  <summary>Delete this service account</summary>
+  <form class="stack" method="post">
+    <p>Its tokens stop working at once.</p>
+    <label class="check"><input type="checkbox" name="confirm" required> Delete {{ account.name }}</label>
+    <div class="actions"><button class="btn" data-variant="destructive" type="submit" name="action" value="delete">Delete service account</button></div>
+  </form>
+</details>
+{% endif %}
+{% endblock %}

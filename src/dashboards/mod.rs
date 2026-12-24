@@ -5,7 +5,7 @@ pub mod folders;
 mod library;
 pub mod permissions;
 mod playlists;
-mod preferences;
+pub(crate) mod preferences;
 mod public;
 pub mod search;
 mod sharing;

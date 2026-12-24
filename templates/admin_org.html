@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Org settings | Zenith{% endblock %}
+{% block content %}
+<p><a class="link" href="{{ shell.base.url("/admin") }}">Back to admin</a></p>
+<h1>Org settings</h1>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+<form class="stack" method="post">
+  <label for="name">Org name</label>
+  <input class="input" id="name" name="name" value="{{ name }}" maxlength="190" required>
+  <div class="actions"><button class="btn" type="submit" name="action" value="name">Save name</button></div>
+</form>
+<h2>Defaults for members</h2>
+<form class="stack" method="post">
+  <label for="theme">Theme</label>
+  <select class="select" id="theme" name="theme">{% for (value, label) in themes %}<option value="{{ value }}"{% if *value == preferences.theme %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  <label for="timezone">Time zone, such as utc or Asia/Jakarta</label>
+  <input class="input" id="timezone" name="timezone" value="{{ preferences.timezone }}" maxlength="50">
+  <label for="weekStart">Week starts on</label>
+  <select class="select" id="weekStart" name="weekStart">{% for (value, label) in days %}<option value="{{ value }}"{% if *value == preferences.week_start %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  <label for="home">Home dashboard uid</label>
+  <input class="input" id="home" name="home" value="{{ preferences.home_dashboard_uid }}" maxlength="40">
+  <div class="actions"><button class="btn" type="submit" name="action" value="preferences">Save defaults</button></div>
+</form>
+<h2>Address</h2>
+<form class="stack" method="post">
+  {% for (key, label, value) in address %}
+  <label for="{{ key }}">{{ label }}</label>
+  <input class="input" id="{{ key }}" name="{{ key }}" value="{{ value }}" maxlength="190">
+  {% endfor %}
+  <div class="actions"><button class="btn" type="submit" name="action" value="address">Save address</button></div>
+</form>
+{% endblock %}

@@ -25,7 +25,7 @@ pub fn router() -> Router<AppState> {
 
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Preferences {
+pub(crate) struct Preferences {
     #[serde(rename = "homeDashboardUID", skip_serializing_if = "Option::is_none")]
     home_dashboard_uid: Option<String>,
     #[serde(rename = "homeURL", skip_serializing_if = "Option::is_none")]
@@ -104,7 +104,7 @@ async fn patch_mine(
     write(&pool, &me, me.account_id, new, true).await
 }
 
-async fn org(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
+pub(crate) async fn org(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
     read(&pool, me.org_id, ORG).await
 }
 
@@ -113,7 +113,7 @@ async fn put_org(me: Session, State(pool): State<PgPool>, Json(new): Json<Prefer
     write(&pool, &me, ORG, new, false).await
 }
 
-async fn patch_org(
+pub(crate) async fn patch_org(
     me: Session,
     State(pool): State<PgPool>,
     Json(new): Json<Preferences>,
