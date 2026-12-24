@@ -1799,7 +1799,7 @@ toggle	awsAssumeRolePerDatasourceExternalId	done
 toggle	awsAsyncQueryCaching	n/a	Caches queries of upstream plugins that Zenith does not have
 toggle	awsDatasourcesHttpProxy	todo
 toggle	awsDatasourcesTempCredentials	n/a	Signs in through the hosted upstream service, Zenith assumes roles directly
-toggle	azureMonitorDisableLogLimit	todo	Missing: a test with a large log result
+toggle	azureMonitorDisableLogLimit	done	
 toggle	azureMonitorEnableUserAuth	n/a	People sign in through Orbit, which passes no Entra ID token on
 toggle	azureMonitorLogsBuilderEditor	todo
 toggle	azureMonitorPrometheusExemplars	todo
@@ -1810,7 +1810,7 @@ toggle	canvasPanelPanZoom	todo
 toggle	cdnPluginsLoadFirst	n/a	No plugin runtime to switch
 toggle	clickHouseConfigValidation	todo
 toggle	cloudRBACRoles	n/a	Only meaningful in the hosted upstream cloud
-toggle	cloudWatchBatchQueries	todo	Missing: several queries in one GetMetricData call
+toggle	cloudWatchBatchQueries	done	
 toggle	cloudWatchCrossAccountQuerying	done
 toggle	cloudWatchNewLabelParsing	done
 toggle	cloudWatchRoundUpEndTime	done

@@ -1239,6 +1239,71 @@ async fn server_limits_apply_to_queries(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn cloudwatch_metric_queries_share_one_call(pool: PgPool) {
+    let (url, seen) = stub(json!({ "MetricDataResults": [
+        { "Id": "q0", "Label": "doubled", "Timestamps": [1700000000], "Values": [7.0] },
+        { "Id": "cpu", "Label": "CPU", "Timestamps": [1700000000], "Values": [3.5] }
+    ] }))
+    .await;
+    let uid = create(
+        &pool,
+        json!({ "name": "CW", "type": "cloudwatch", "url": url,
+                "jsonData": { "defaultRegion": "eu-west-1" },
+                "secureJsonData": { "accessKey": "AKID", "secretKey": "s" } }),
+    )
+    .await;
+    let (status, out) = query(
+        &pool,
+        json!([
+            { "refId": "A", "datasource": { "uid": uid }, "id": "cpu", "namespace": "AWS/EC2",
+              "metricName": "CPUUtilization", "dimensions": { "InstanceId": "i-1" } },
+            { "refId": "B", "datasource": { "uid": uid }, "region": "default", "metricEditorMode": 1,
+              "expression": "cpu * 2" },
+            { "refId": "C", "datasource": { "uid": uid }, "namespace": "AWS/EC2" },
+        ]),
+    )
+    .await;
+    assert_eq!(status, 400, "{out}");
+    assert_eq!(values(&out, "A"), json!([[1700000000000i64], [3.5]]));
+    assert_eq!(values(&out, "B"), json!([[1700000000000i64], [7.0]]));
+    assert!(
+        out["results"]["C"]["error"].as_str().unwrap().contains("metricName"),
+        "{out}"
+    );
+    let seen = seen.lock().unwrap();
+    assert_eq!(seen.len(), 1, "{seen:?}");
+    assert!(
+        seen[0].contains("\"Id\":\"cpu\"") && seen[0].contains("cpu * 2"),
+        "{seen:?}"
+    );
+}
+
+#[sqlx::test]
+async fn azure_log_results_are_not_cut_off(pool: PgPool) {
+    let rows: Vec<Value> = (0..40_000).map(|n| json!([n])).collect();
+    let (url, _) = stub(json!({
+        "access_token": "t",
+        "tables": [{ "name": "PrimaryResult", "columns": [{ "name": "n", "type": "long" }], "rows": rows }]
+    }))
+    .await;
+    let uid = create(
+        &pool,
+        json!({ "name": "Az", "type": "grafana-azure-monitor-datasource", "url": url,
+                "jsonData": { "tenantId": "t1", "clientId": "c1", "subscriptionId": "s1" },
+                "secureJsonData": { "clientSecret": "s" } }),
+    )
+    .await;
+    let (status, out) = query(
+        &pool,
+        json!([{ "refId": "A", "datasource": { "uid": uid }, "queryType": "Azure Log Analytics",
+                 "azureLogAnalytics": { "workspace": "w1", "query": "Heartbeat" } }]),
+    )
+    .await;
+    assert_eq!(status, 200, "{}", out["results"]["A"]["error"]);
+    assert_eq!(values(&out, "A")[0].as_array().unwrap().len(), 40_000);
+}
+
+#[sqlx::test]
 async fn cloudwatch_searches_anomalies_annotations_and_roles(pool: PgPool) {
     let (url, seen) = stub(json!({
         "AssumeRoleResponse": { "AssumeRoleResult": { "Credentials":

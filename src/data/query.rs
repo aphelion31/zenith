@@ -217,6 +217,8 @@ pub async fn run_queries(
     let slots = Arc::new(Semaphore::new(limits.concurrent_queries));
     let mut seen = std::collections::HashSet::new();
     let mut results: BTreeMap<String, Outcome> = BTreeMap::new();
+    // CloudWatch metrics of one source, region and window are asked for in one call.
+    let mut batches = BTreeMap::new();
     for query in queries {
         let ref_id = query["refId"].as_str().unwrap_or("A").to_owned();
         if !seen.insert(ref_id.clone()) {
@@ -233,17 +235,35 @@ pub async fn run_queries(
         let uid = source_uid(&query).ok_or(bad("Query has no datasource uid"))?;
         let source = find_uid(pool, org_id, uid).await?;
         let secrets = key.open(&source.owner(), &source.secrets)?;
+        if source.kind == "cloudwatch"
+            && let Some(alone) = cloud::metrics_query(&query)
+        {
+            let region = query["region"].as_str().filter(|r| *r != "default").unwrap_or_default();
+            let own = alone.then(|| ref_id.clone());
+            let key = (source.uid.clone(), region.to_owned(), range.from, range.to, own);
+            let batch = batches.entry(key).or_insert_with(|| (source, secrets, Vec::new()));
+            batch.2.push((ref_id, query));
+            continue;
+        }
         let slots = slots.clone();
         running.spawn(inherit(async move {
             let _slot = slots.acquire_owned().await;
             let outcome = run(&source, &secrets, &query, range).await;
-            (ref_id, outcome)
+            vec![(ref_id, outcome)]
+        }));
+    }
+    for ((_, region, from, to, _), (source, secrets, queries)) in batches {
+        let slots = slots.clone();
+        running.spawn(inherit(async move {
+            let _slot = slots.acquire_owned().await;
+            cloud::cloudwatch_metrics(&source, &secrets, &region, queries, Range { from, to }).await
         }));
     }
     while let Some(done) = running.join_next().await {
-        let (ref_id, outcome) =
-            done.map_err(|_| Error::new(StatusCode::INTERNAL_SERVER_ERROR, "A query stopped unexpectedly"))?;
-        results.insert(ref_id, outcome.map(|frames| capped(frames, limits.series)));
+        let done = done.map_err(|_| Error::new(StatusCode::INTERNAL_SERVER_ERROR, "A query stopped unexpectedly"))?;
+        for (ref_id, outcome) in done {
+            results.insert(ref_id, outcome.map(|frames| capped(frames, limits.series)));
+        }
     }
     expr::evaluate(expressions, &mut results).await;
     Ok(results)
