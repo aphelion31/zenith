@@ -43,11 +43,11 @@ impl Settings {
             .map(Duration::from_secs)
     }
 
-    /// Whether rules of this org are evaluated at all.
-    pub fn evaluates(&self, org_id: i64) -> bool {
-        let skipped = self.0.get("unified_alerting.disabled_orgs");
-        !self.is("unified_alerting.execute_alerts", "false")
-            && !skipped.is_some_and(|orgs| orgs.split(',').any(|org| org.trim().parse() == Ok(org_id)))
+    /// The orgs whose rules are not evaluated.
+    pub fn disabled_orgs(&self) -> Vec<i64> {
+        let listed = self.0.get("unified_alerting.disabled_orgs");
+        let ids = listed.into_iter().flat_map(|ids| ids.split(','));
+        ids.filter_map(|id| id.trim().parse().ok()).collect()
     }
 
     /// The smallest evaluation interval of a rule group, in seconds.

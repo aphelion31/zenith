@@ -64,18 +64,22 @@ struct Due {
 pub(super) async fn tick(pool: &PgPool, now: DateTime<Utc>) -> Result<(), sqlx::Error> {
     let settings = Settings::load(pool).await?;
     let recording = !settings.is("recording_rules.enabled", "false");
-    let mut due: Vec<Due> = sqlx::query_as(
+    // Checked before the claim, so a rule that is skipped does not look evaluated.
+    let execute = !settings.is("unified_alerting.execute_alerts", "false");
+    let due: Vec<Due> = sqlx::query_as(
         "UPDATE alert_rule SET evaluated_at = $1
          WHERE NOT is_paused
          AND (evaluated_at IS NULL OR evaluated_at <= $1 - make_interval(secs => interval_seconds))
          AND ($2 OR NOT spec ? 'record')
+         AND $3 AND org_id <> ALL($4)
          RETURNING org_id, uid, spec, (prometheus->>'limit')::bigint AS series_limit",
     )
     .bind(now)
     .bind(recording)
+    .bind(execute)
+    .bind(settings.disabled_orgs())
     .fetch_all(pool)
     .await?;
-    due.retain(|due| settings.evaluates(due.org_id));
     let settings = &settings;
     futures_util::stream::iter(due)
         .for_each_concurrent(AT_ONCE, |due| async move {
