@@ -126,13 +126,13 @@ mod tests {
         let body =
             json!({ "text": "Spike", "tags": ["spike"], "dashboardUID": "host", "panelId": 1, "time": 3_600_000 });
         call(&pool, "POST", "/api/annotations", Some("superadmin"), Some(body)).await;
-        let html = page_with(&pool, "user", "annolist", json!({ "tags": ["spike"] })).await;
-        assert!(html.contains("&#38;viewPanel=1"), "{html}");
-        let options = json!({ "tags": ["spike"], "navigateToPanel": false });
-        assert!(
-            !page_with(&pool, "user", "annolist", options)
-                .await
-                .contains("viewPanel")
-        );
+        // The dashboard has its own viewPanel links, so look for the one of this note.
+        let around = json!({ "tags": ["spike"], "navigateBefore": "1m", "navigateAfter": "2m" });
+        let html = page_with(&pool, "user", "annolist", around.clone()).await;
+        assert!(html.contains("from=3540000&#38;to=3720000&#38;viewPanel=1"), "{html}");
+        let mut whole = around;
+        whole["navigateToPanel"] = json!(false);
+        let html = page_with(&pool, "user", "annolist", whole).await;
+        assert!(!html.contains("to=3720000&#38;viewPanel"), "{html}");
     }
 }
