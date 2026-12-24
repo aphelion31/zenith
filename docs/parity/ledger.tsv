@@ -2070,7 +2070,7 @@ toggle	pluginsForceTls13	n/a	No plugin runtime to switch
 toggle	preferLibraryPanelTitle	done
 toggle	preserveDashboardStateWhenNavigating	done
 toggle	profilesHeatmap	todo	Needs Pyroscope's heatmap query, whose request and answer are not in our reference checkout
-toggle	prometheusAzureOverrideAudience	todo	Prometheus data sources cannot sign in with Azure, so there is no audience to override
+toggle	prometheusAzureOverrideAudience	done	The Prometheus form signs in to Azure and takes an audience
 toggle	prometheusSpecialCharsInLabelValues	done	Ad hoc filters escape quotes and backslashes in values
 toggle	prometheusTypeMigration	n/a	Switches a step of an upstream data migration, Zenith has no old data to move
 toggle	provisioning.performance	n/a	Load testing job of the upstream provisioning queue
