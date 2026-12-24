@@ -359,7 +359,7 @@ struct Prose<'a> {
 }
 
 /// All panels in reading order, with the ones folded into rows.
-fn panels(board: &Value) -> Vec<&Value> {
+pub fn panels(board: &Value) -> Vec<&Value> {
     let mut top: Vec<&Value> = board["panels"].as_array().into_iter().flatten().collect();
     top.sort_by_key(|p| (p["gridPos"]["y"].as_u64(), p["gridPos"]["x"].as_u64()));
     top.into_iter()
@@ -378,7 +378,7 @@ fn unit(panel: &Value) -> String {
 }
 
 /// The data source a new or unspecified query goes to.
-async fn default_source(pool: &PgPool, org_id: i64) -> Result<Option<String>, Error> {
+pub async fn default_source(pool: &PgPool, org_id: i64) -> Result<Option<String>, Error> {
     let uid = sqlx::query_scalar("SELECT uid FROM data_source WHERE org_id = $1 AND is_default")
         .bind(org_id)
         .fetch_optional(pool)
@@ -387,7 +387,7 @@ async fn default_source(pool: &PgPool, org_id: i64) -> Result<Option<String>, Er
 }
 
 /// The panel's targets as query API objects, and the refIds that are not to be drawn.
-fn queries(panel: &Value, default: Option<&str>, range: Range) -> (Vec<Value>, Vec<String>) {
+pub fn queries(panel: &Value, default: Option<&str>, range: Range) -> (Vec<Value>, Vec<String>) {
     let mut hidden = Vec::new();
     let queries = panel["targets"]
         .as_array()

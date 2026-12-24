@@ -12,6 +12,7 @@ mod obs;
 mod orgs;
 mod platform;
 mod provision;
+mod reports;
 mod session;
 mod sso;
 mod ui;
@@ -38,6 +39,7 @@ fn app(state: AppState) -> Router {
         .merge(ui::router())
         .merge(data::router())
         .merge(platform::router())
+        .merge(reports::router())
         .merge(provision::router())
         .merge(history::router())
         .merge(live::router())
