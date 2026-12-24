@@ -8,7 +8,7 @@ use std::{
 
 use askama::Template;
 
-use super::options::{Level, Options};
+use super::options::{self, Draw, Interpolation, Level, Options, Scale, Stack};
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Kind {
@@ -64,6 +64,8 @@ const MAX_MARKED: usize = 40;
 const LIMIT: f64 = 1e300;
 /// Series styles repeat after this many, the legend and table still name each one.
 const STYLES: usize = 4;
+/// The radius the marks are drawn with in the template.
+const MARK_SIZE: f64 = 7.0;
 
 #[derive(Template)]
 #[template(path = "chart.html")]
@@ -80,6 +82,15 @@ struct View<'a> {
     events: Vec<(i64, String, &'a str, &'static str)>,
     summary: String,
     dated: bool,
+    /// (name of each reducer in the legend, the values per series).
+    legend: Option<Legend<'a>>,
+}
+
+struct Legend<'a> {
+    table: bool,
+    right: bool,
+    calcs: Vec<&'static str>,
+    items: Vec<(usize, &'a str, Vec<Option<String>>)>,
 }
 
 #[derive(Default)]
@@ -88,6 +99,22 @@ struct Plot {
     y: Vec<Tick>,
     x: Vec<Tick>,
     lines: Vec<(usize, String)>,
+    /// (style, path) of the filled areas under lines.
+    areas: Vec<(usize, String)>,
+    /// (top, height, level class) of threshold bands.
+    bands: Vec<(String, String, &'static str)>,
+    /// (left, width, text) of the columns that show their values on hover.
+    hovers: Vec<(String, String, String)>,
+    axis: bool,
+    right: bool,
+    label: String,
+    /// Bounds are fixed, so what lies outside them is cut off.
+    clip: bool,
+    fill: Option<String>,
+    width: Option<f64>,
+    dash: Option<&'static str>,
+    /// Scale of the marks.
+    scale: String,
     marks: Vec<Mark>,
     bars: Vec<Bar>,
     /// (height, level class, label) of threshold lines.
@@ -208,10 +235,15 @@ impl Chart {
             .chars()
             .filter(|c| c.is_ascii_alphanumeric() || *c == '-')
             .collect();
-        let mut plot = (drawn && !empty).then(|| plot(self.kind == Kind::Bar, &data, &times, dated, &self.options));
+        let bar = self.kind == Kind::Bar || self.options.style.draw == Draw::Bars;
+        let names: Vec<&str> = self.series.iter().map(|s| s.name.as_str()).collect();
+        let mut plot = (drawn && !empty).then(|| plot(bar, &data, &times, dated, &self.options));
+        if let Some(plot) = plot.as_mut().filter(|_| !self.options.style.tooltip_off) {
+            plot.hovers = hovers(bar, &names, &data, &times, &self.unit, &self.options);
+        }
         // Bars sit in equal slots rather than on a time scale, so their notes are only listed.
         if let (Some(plot), Some(&first), Some(&last)) = (plot.as_mut(), times.first(), times.last())
-            && self.kind == Kind::Line
+            && !bar
             && first < last
         {
             let at = |t: i64| (t.clamp(first, last) - first) as f64 / (last - first) as f64 * 100.0;
@@ -226,8 +258,29 @@ impl Chart {
                 })
                 .collect();
         }
+        let style = &self.options.style;
+        let calcs: Vec<&str> = style.legend_calcs.iter().map(String::as_str).collect();
+        let legend = (drawn && !style.legend_hidden && !empty).then(|| Legend {
+            table: style.legend_table && !calcs.is_empty(),
+            right: style.legend_right,
+            calcs: calcs.iter().map(|c| options::label(c).unwrap_or("Latest")).collect(),
+            items: self
+                .series
+                .iter()
+                .zip(&data)
+                .enumerate()
+                .map(|(i, (s, d))| {
+                    let values: Vec<Option<f64>> = d.values().copied().collect();
+                    let shown = calcs
+                        .iter()
+                        .map(|c| options::reduce(c, &values).map(|v| self.options.number(v)));
+                    (i % STYLES, s.name.as_str(), shown.collect())
+                })
+                .collect(),
+        });
         View {
             id,
+            legend,
             events: events
                 .iter()
                 .filter(|_| drawn)
@@ -281,69 +334,287 @@ impl Chart {
     }
 }
 
-fn plot(bar: bool, data: &[BTreeMap<i64, Option<f64>>], times: &[i64], dated: bool, options: &Options) -> Plot {
-    let known = || data.iter().flat_map(|d| d.values().flatten().copied());
-    let mut low = known().fold(f64::INFINITY, f64::min);
-    let mut high = known().fold(f64::NEG_INFINITY, f64::max);
+/// Where each time sits, in percent from the left. Bars sit in equal slots, lines are placed by time.
+fn place(bar: bool, times: &[i64], i: usize) -> f64 {
+    let (first, last) = (times[0], times[times.len() - 1]);
     if bar {
+        (i as f64 + 0.5) / times.len() as f64 * 100.0
+    } else if first == last {
+        50.0
+    } else {
+        (times[i] - first) as f64 / (last - first) as f64 * 100.0
+    }
+}
+
+/// The stretch of the plot that belongs to one time: half way to each neighbour.
+fn column(bar: bool, times: &[i64], i: usize) -> (f64, f64) {
+    let slots = times.len() as f64;
+    if bar {
+        return (i as f64 / slots * 100.0, (i as f64 + 1.0) / slots * 100.0);
+    }
+    let here = place(bar, times, i);
+    let left = if i == 0 {
+        here
+    } else {
+        (place(bar, times, i - 1) + here) / 2.0
+    };
+    let right = if i + 1 == times.len() {
+        here
+    } else {
+        (here + place(bar, times, i + 1)) / 2.0
+    };
+    (left, right)
+}
+
+/// What a pointer resting on a moment reads. Without script the whole column answers.
+fn hovers(
+    bar: bool,
+    names: &[&str],
+    data: &[BTreeMap<i64, Option<f64>>],
+    times: &[i64],
+    unit: &str,
+    options: &Options,
+) -> Vec<(String, String, String)> {
+    times
+        .iter()
+        .enumerate()
+        .map(|(i, t)| {
+            let mut text = format!("{} UTC", clock(*t, true));
+            for (name, series) in names.iter().zip(data) {
+                let value = series.get(t).copied().flatten();
+                let value = value.map_or("No data".into(), |v| format!("{} {unit}", options.number(v)));
+                let _ = write!(text, "\n{name}: {}", value.trim_end());
+            }
+            let (left, right) = column(bar, times, i);
+            (pct(left), pct((right - left).max(0.5)), text)
+        })
+        .collect()
+}
+
+/// (base, top) of every value once the series are piled on each other.
+fn stacked(data: &[BTreeMap<i64, Option<f64>>], stack: Stack) -> Vec<BTreeMap<i64, Option<(f64, f64)>>> {
+    let mut totals: BTreeMap<i64, f64> = BTreeMap::new();
+    for series in data {
+        for (t, v) in series {
+            *totals.entry(*t).or_default() += v.map_or(0.0, f64::abs);
+        }
+    }
+    // Positive and negative values pile up on their own side of zero.
+    let mut above: BTreeMap<i64, f64> = BTreeMap::new();
+    let mut below: BTreeMap<i64, f64> = BTreeMap::new();
+    data.iter()
+        .map(|series| {
+            series
+                .iter()
+                .map(|(t, v)| {
+                    let spot = v.map(|v| {
+                        let v = match stack {
+                            Stack::Percent if totals[t] > 0.0 => v / totals[t] * 100.0,
+                            Stack::Percent => 0.0,
+                            _ => v,
+                        };
+                        if stack == Stack::None {
+                            return (0.0, v);
+                        }
+                        let side = if v < 0.0 { &mut below } else { &mut above };
+                        let base = side.entry(*t).or_default();
+                        let from = *base;
+                        *base += v;
+                        (from, *base)
+                    });
+                    (*t, spot)
+                })
+                .collect()
+        })
+        .collect()
+}
+
+/// Draws on from the first point through the others, in the 0 to 1000 box of the plot.
+fn trace(path: &mut String, points: &[(f64, f64)], interpolation: Interpolation) {
+    for pair in points.windows(2) {
+        let ((x0, y0), (x1, y1)) = (pair[0], pair[1]);
+        let _ = match interpolation {
+            Interpolation::Linear => write!(path, "L{x1:.1} {y1:.1}"),
+            // Control points level with their ends, so a curve never passes a reading.
+            Interpolation::Smooth => {
+                let middle = (x0 + x1) / 2.0;
+                write!(path, "C{middle:.1} {y0:.1} {middle:.1} {y1:.1} {x1:.1} {y1:.1}")
+            }
+            Interpolation::StepBefore => write!(path, "L{x0:.1} {y1:.1}L{x1:.1} {y1:.1}"),
+            Interpolation::StepAfter => write!(path, "L{x1:.1} {y0:.1}L{x1:.1} {y1:.1}"),
+        };
+    }
+}
+
+/// The area between a run of values and what lies under it.
+fn area(top: &[(f64, f64)], base: &[(f64, f64)], interpolation: Interpolation) -> String {
+    let mut path = format!("M{:.1} {:.1}", top[0].0, top[0].1);
+    trace(&mut path, top, interpolation);
+    let back: Vec<(f64, f64)> = base.iter().rev().copied().collect();
+    let _ = write!(path, "L{:.1} {:.1}", back[0].0, back[0].1);
+    // A step read backwards turns the other way round.
+    let reversed = match interpolation {
+        Interpolation::StepBefore => Interpolation::StepAfter,
+        Interpolation::StepAfter => Interpolation::StepBefore,
+        other => other,
+    };
+    trace(&mut path, &back, reversed);
+    path.push('Z');
+    path
+}
+
+/// A value as a distance on the axis.
+fn warp(scale: Scale, v: f64) -> f64 {
+    match scale {
+        Scale::Linear => v,
+        Scale::Log(base) => v.log(base),
+        Scale::SymLog(base) => v.signum() * (1.0 + v.abs()).log(base),
+    }
+}
+
+fn unwarp(scale: Scale, v: f64) -> f64 {
+    match scale {
+        Scale::Linear => v,
+        Scale::Log(base) => base.powf(v),
+        Scale::SymLog(base) => v.signum() * (base.powf(v.abs()) - 1.0),
+    }
+}
+
+/// The values the axis runs over, and its tick marks.
+fn axis(
+    bar: bool,
+    spots: impl Iterator<Item = f64>,
+    limits: &[(f64, Level)],
+    options: &Options,
+) -> (f64, f64, Vec<f64>) {
+    let style = &options.style;
+    let scale = style.scale;
+    // A logarithm has no place for zero or less.
+    let drawable = |v: &f64| v.abs() < LIMIT && (!matches!(scale, Scale::Log(_)) || *v > 0.0);
+    let mut low = f64::INFINITY;
+    let mut high = f64::NEG_INFINITY;
+    let extra = limits.iter().map(|l| l.0).chain(style.soft_min).chain(style.soft_max);
+    for v in spots.chain(extra).filter(drawable) {
+        (low, high) = (low.min(v), high.max(v));
+    }
+    if bar && !matches!(scale, Scale::Log(_)) {
         (low, high) = (low.min(0.0), high.max(0.0));
     }
+    let (min, max) = (options.min.filter(drawable), options.max.filter(drawable));
+    (low, high) = (min.unwrap_or(low), max.unwrap_or(high));
+    if !low.is_finite() || !high.is_finite() {
+        (low, high) = if matches!(scale, Scale::Log(_)) {
+            (1.0, 10.0)
+        } else {
+            (0.0, 1.0)
+        };
+    }
+    if style.centered_zero && scale == Scale::Linear {
+        let reach = low.abs().max(high.abs());
+        (low, high) = (-reach, reach);
+    }
+    if high - low <= high.abs().max(low.abs()) * 1e-9 {
+        let pad = if high == 0.0 { 1.0 } else { high.abs() * 0.1 };
+        (low, high) = (if bar { low.min(high - pad) } else { low - pad }, high + pad);
+        if !drawable(&low) {
+            low = high / 10.0;
+        }
+    }
+    let (from, to) = (warp(scale, low), warp(scale, high));
+    if scale != Scale::Linear {
+        // Ticks on whole powers, widely spaced when there are many.
+        let (from, to) = (from.floor(), to.ceil().max(from.floor() + 1.0));
+        let every = ((to - from) / 8.0).ceil().max(1.0) as usize;
+        let ticks = (0..=(to - from) as usize)
+            .step_by(every)
+            .map(|n| unwarp(scale, from + n as f64))
+            .collect();
+        return (unwarp(scale, from), unwarp(scale, to), ticks);
+    }
+    let step = nice((high - low) / TICK_GAPS);
+    let low = min.unwrap_or((low / step).floor() * step);
+    let high = max.unwrap_or((high / step).ceil() * step);
+    let start = (low / step).ceil() * step;
+    let count = ((high - start) / step + 1e-6).floor() as usize;
+    let ticks = (0..=count.min(20)).map(|n| start + step * n as f64).collect();
+    (low, high, ticks)
+}
+
+fn plot(bar: bool, data: &[BTreeMap<i64, Option<f64>>], times: &[i64], dated: bool, options: &Options) -> Plot {
+    let style = &options.style;
+    let spots = stacked(data, style.stack);
     let limits: Vec<(f64, Level)> = options
         .steps
         .iter()
-        .filter(|_| options.lines)
+        .filter(|_| options.lines || style.threshold_area)
         .filter_map(|s| Some((options.bound(s).filter(|v| v.abs() < LIMIT)?, s.level)))
         .collect();
-    for (bound, _) in &limits {
-        (low, high) = (low.min(*bound), high.max(*bound));
-    }
-    low = options.min.filter(|v| v.abs() < LIMIT).map_or(low, |min| min.min(low));
-    high = options
-        .max
-        .filter(|v| v.abs() < LIMIT)
-        .map_or(high, |max| max.max(high));
-    if high - low <= high.abs().max(low.abs()) * 1e-9 {
-        let pad = if high == 0.0 { 1.0 } else { high.abs() * 0.1 };
-        (low, high) = (if bar { low } else { low - pad }, high + pad);
-    }
-    let step = nice((high - low) / TICK_GAPS);
-    let (low, high) = ((low / step).floor() * step, (high / step).ceil() * step);
+    let ends = spots
+        .iter()
+        .flat_map(|d| d.values().flatten())
+        .flat_map(|(base, top)| [Some(*top), (style.stack != Stack::None).then_some(*base)])
+        .flatten();
+    let (low, high, ticks) = axis(bar, ends, &limits, options);
+    let (bottom, top) = (warp(style.scale, low), warp(style.scale, high));
     // Percent from the top of the plot.
-    let y = |v: f64| (high - v) / (high - low) * 100.0;
+    let y = |v: f64| {
+        let v = if matches!(style.scale, Scale::Log(_)) {
+            v.max(low)
+        } else {
+            v
+        };
+        (top - warp(style.scale, v)) / (top - bottom) * 100.0
+    };
+    let inside = |v: f64| (-0.01..=100.01).contains(&v);
 
     let slots = times.len() as f64;
-    let (first, last) = (times[0], times[times.len() - 1]);
-    // Bars sit in equal slots, lines are placed by time.
-    let x = |i: usize| {
-        if bar {
-            (i as f64 + 0.5) / slots * 100.0
-        } else if first == last {
-            50.0
-        } else {
-            (times[i] - first) as f64 / (last - first) as f64 * 100.0
-        }
+    let x = |i: usize| place(bar, times, i);
+    let mut plot = Plot {
+        bar,
+        axis: !style.axis_hidden,
+        right: style.axis_right,
+        label: style.axis_label.clone(),
+        clip: options.min.is_some() || options.max.is_some(),
+        fill: (style.fill > 0).then(|| format!("{:.2}", f64::from(style.fill) / 100.0)),
+        width: style.width,
+        dash: style.dash,
+        scale: format!("{:.2}", style.point_size.map_or(1.0, |s| s / MARK_SIZE)),
+        ..Plot::default()
     };
-
-    let mut plot = Plot { bar, ..Plot::default() };
-    plot.limits = limits
-        .iter()
-        .map(|&(v, level)| (pct(y(v)), level.class(), number(v)))
-        .collect();
-    for n in 0..=((high - low) / step).round() as usize {
-        let v = low + step * n as f64;
+    if options.lines {
+        plot.limits = limits
+            .iter()
+            .filter(|l| inside(y(l.0)))
+            .map(|&(v, level)| (pct(y(v)), level.class(), number(v)))
+            .collect();
+    }
+    if style.threshold_area {
+        for (i, &(from, level)) in limits.iter().enumerate() {
+            let to = limits.get(i + 1).map_or(high, |l| l.0);
+            let (upper, lower) = (y(to).clamp(0.0, 100.0), y(from).clamp(0.0, 100.0));
+            if level != Level::Plain && lower > upper {
+                plot.bands.push((pct(upper), pct(lower - upper), level.class()));
+            }
+        }
+    }
+    let step = ticks.windows(2).map(|w| w[1] - w[0]).next().unwrap_or(1.0);
+    for v in ticks {
         plot.y.push(Tick {
             at: pct(y(v)),
             t: None,
-            label: tick(v, step),
-            anchor: "end",
+            label: match style.scale {
+                Scale::Linear => tick(v, step),
+                _ => tick(v, v.abs().max(1e-9)),
+            },
+            anchor: if style.axis_right { "start" } else { "end" },
         });
     }
-    let mut ticks = vec![(0, "start"), (times.len() / 2, "middle"), (times.len() - 1, "end")];
-    ticks.dedup_by_key(|t| t.0);
-    if ticks.len() == 1 || bar {
-        ticks.iter_mut().for_each(|t| t.1 = "middle");
+    let mut marked = vec![(0, "start"), (times.len() / 2, "middle"), (times.len() - 1, "end")];
+    marked.dedup_by_key(|t| t.0);
+    if marked.len() == 1 || bar {
+        marked.iter_mut().for_each(|t| t.1 = "middle");
     }
-    for (i, anchor) in ticks {
+    for (i, anchor) in marked {
         plot.x.push(Tick {
             at: pct(x(i)),
             t: Some(times[i]),
@@ -353,63 +624,82 @@ fn plot(bar: bool, data: &[BTreeMap<i64, Option<f64>>], times: &[i64], dated: bo
     }
     for (i, t) in times.iter().enumerate() {
         if data.iter().all(|d| d.get(t).copied().flatten().is_none()) {
-            let (left, right) = if bar {
-                (i as f64 / slots * 100.0, (i as f64 + 1.0) / slots * 100.0)
-            } else {
-                let left = if i == 0 { x(i) } else { (x(i - 1) + x(i)) / 2.0 };
-                let right = if i + 1 == times.len() {
-                    x(i)
-                } else {
-                    (x(i) + x(i + 1)) / 2.0
-                };
-                (left, right)
-            };
+            let (left, right) = column(bar, times, i);
             plot.gaps.push((pct(left), pct(right - left)));
         }
     }
-    let width = 80.0 / slots / data.len() as f64;
-    for (s, series) in data.iter().enumerate() {
-        let style = s % STYLES;
+    // Piled bars share one slot, side by side ones split it.
+    let beside = if style.stack == Stack::None { data.len() } else { 1 };
+    let width = 80.0 / slots / beside as f64;
+    let zero = y(if matches!(style.scale, Scale::Log(_)) { low } else { 0.0 }).clamp(0.0, 100.0);
+    for (s, series) in spots.iter().enumerate() {
+        let kind = s % STYLES;
         if bar {
             for (i, t) in times.iter().enumerate() {
-                let Some(v) = series.get(t).copied().flatten() else {
+                let Some((base, value)) = series.get(t).copied().flatten() else {
                     continue;
                 };
+                let from = if style.stack == Stack::None {
+                    zero
+                } else {
+                    y(base).clamp(0.0, 100.0)
+                };
+                let to = y(value).clamp(0.0, 100.0);
+                let offset = if beside == 1 { 0 } else { s };
                 plot.bars.push(Bar {
-                    style,
-                    x: pct(x(i) - 40.0 / slots + width * s as f64),
-                    y: pct(y(v.max(0.0))),
+                    style: kind,
+                    x: pct(x(i) - 40.0 / slots + width * offset as f64),
+                    y: pct(from.min(to)),
                     width: pct(width),
-                    height: pct((y(v.min(0.0)) - y(v.max(0.0))).abs()),
+                    height: pct((from - to).abs()),
                 });
             }
             continue;
         }
-        let points: Vec<Option<(f64, f64)>> = series
-            .iter()
-            .map(|(t, v)| v.map(|v| (x(times.binary_search(t).unwrap_or_default()), y(v))))
-            .collect();
+        // Runs of values without a hole, as (place, top, base) in percent.
+        let mut runs: Vec<Vec<(f64, f64, f64)>> = vec![Vec::new()];
+        for (t, spot) in series {
+            let i = times.binary_search(t).unwrap_or_default();
+            let drawable = spot.filter(|s| !matches!(style.scale, Scale::Log(_)) || s.1 > 0.0);
+            match drawable {
+                Some((base, value)) => {
+                    let under = if style.stack == Stack::None { zero } else { y(base) };
+                    if let Some(run) = runs.last_mut() {
+                        run.push((x(i), y(value), under));
+                    }
+                }
+                None if !style.span_gaps => runs.push(Vec::new()),
+                None => {}
+            }
+        }
         let mut path = String::new();
-        let mut pen_down = false;
-        for (i, point) in points.iter().enumerate() {
-            let Some((px, py)) = *point else {
-                pen_down = false;
-                continue;
-            };
-            let command = if pen_down { 'L' } else { 'M' };
-            let _ = write!(path, "{command}{:.1} {:.1}", px * 10.0, py * 10.0);
-            pen_down = true;
+        for run in runs.iter().filter(|r| !r.is_empty()) {
+            let line: Vec<(f64, f64)> = run.iter().map(|p| (p.0 * 10.0, p.1 * 10.0)).collect();
+            if style.draw != Draw::Points {
+                let _ = write!(path, "M{:.1} {:.1}", line[0].0, line[0].1);
+                trace(&mut path, &line, style.interpolation);
+                if style.fill > 0 && line.len() > 1 {
+                    let base: Vec<(f64, f64)> = run.iter().map(|p| (p.0 * 10.0, p.2 * 10.0)).collect();
+                    plot.areas.push((kind, area(&line, &base, style.interpolation)));
+                }
+            }
             // A lone point has no line segment, so without a marker it would vanish.
-            let alone = (i == 0 || points[i - 1].is_none()) && points.get(i + 1).copied().flatten().is_none();
-            if alone || points.len() <= MAX_MARKED {
+            let marked = match style.points {
+                _ if style.draw == Draw::Points || run.len() == 1 => true,
+                Some(wanted) => wanted,
+                None => series.len() <= MAX_MARKED,
+            };
+            for &(px, py, _) in run.iter().filter(|p| marked && inside(p.1)) {
                 plot.marks.push(Mark {
-                    style,
+                    style: kind,
                     x: pct(px),
                     y: pct(py),
                 });
             }
         }
-        plot.lines.push((style, path));
+        if !path.is_empty() {
+            plot.lines.push((kind, path));
+        }
     }
     plot
 }
@@ -639,6 +929,159 @@ mod tests {
         let html = c.render().unwrap();
         assert!(
             html.contains("class=\"threshold level-bad\"") && html.contains("Threshold 50"),
+            "{html}"
+        );
+    }
+
+    fn styled(kind: Kind, custom: serde_json::Value, options: serde_json::Value) -> String {
+        let mut c = chart(kind, &[Some(10.0), Some(30.0), None, Some(20.0)]);
+        c.series.push(Series {
+            name: "web".into(),
+            points: (0..4).map(|i| (T0 + 60 * i, Some(30.0))).collect(),
+        });
+        c.options = Options::read(&serde_json::json!({
+            "fieldConfig": { "defaults": { "custom": custom } },
+            "options": options,
+        }));
+        let html = c.render().unwrap();
+        assert!(!html.contains("style=") && !html.contains("NaN"), "{html}");
+        html
+    }
+
+    fn paths(html: &str, class: &str) -> Vec<String> {
+        html.split(&format!("<path class=\"{class}"))
+            .skip(1)
+            .map(|p| p.split(" d=\"").nth(1).unwrap().split('"').next().unwrap().into())
+            .collect()
+    }
+
+    #[test]
+    fn stacked_series_pile_up_and_percent_fills_the_plot() {
+        use serde_json::json;
+        let html = styled(
+            Kind::Line,
+            json!({ "stacking": { "mode": "normal" }, "fillOpacity": 20 }),
+            json!({}),
+        );
+        assert!(html.contains("fill-opacity=\"0.20\""), "{html}");
+        // 30 on 30 reaches 60, the top of the axis.
+        assert!(html.contains(">60</text>"), "{html}");
+        // The table keeps the readings as they are.
+        assert!(!html.contains(">60</td>"));
+        let html = styled(Kind::Bar, json!({ "stacking": { "mode": "percent" } }), json!({}));
+        assert!(html.contains(">100</text>"), "{html}");
+        assert_eq!(html.matches("<rect class=\"bar ").count(), 7);
+    }
+
+    #[test]
+    fn lines_bend_step_and_bridge_as_asked() {
+        use serde_json::json;
+        let html = styled(
+            Kind::Line,
+            json!({ "lineInterpolation": "smooth", "spanNulls": true }),
+            json!({}),
+        );
+        let first = &paths(&html, "line s0")[0];
+        assert!(first.contains('C') && first.matches('M').count() == 1, "{first}");
+        let html = styled(
+            Kind::Line,
+            json!({ "lineInterpolation": "stepAfter", "lineWidth": 4, "lineStyle": { "fill": "dot" } }),
+            json!({}),
+        );
+        assert!(html.contains("stroke-width=\"4\"") && html.contains("stroke-dasharray=\"2 6\""));
+        assert!(paths(&html, "line s1")[0].starts_with("M0.0 "));
+        assert_eq!(paths(&html, "line s0")[0].matches('L').count(), 2);
+    }
+
+    #[test]
+    fn points_and_bars_are_draw_styles_of_a_time_series() {
+        use serde_json::json;
+        let html = styled(Kind::Line, json!({ "drawStyle": "points", "pointSize": 14 }), json!({}));
+        assert!(!html.contains("<path class=\"line s0\" vector"), "{html}");
+        assert_eq!(html.matches("transform=\"scale(2.00)\"").count(), 7);
+        let html = styled(Kind::Line, json!({ "drawStyle": "bars" }), json!({}));
+        assert_eq!(html.matches("<rect class=\"bar ").count(), 7);
+        let html = styled(Kind::Line, json!({ "showPoints": "never" }), json!({}));
+        // Only the reading that no line reaches keeps its mark.
+        assert_eq!(html.matches("<svg class=\"mark ").count(), 1, "{html}");
+    }
+
+    #[test]
+    fn axis_takes_scales_bounds_and_a_side() {
+        use serde_json::json;
+        let html = styled(
+            Kind::Line,
+            json!({ "scaleDistribution": { "type": "log", "log": 10 } }),
+            json!({}),
+        );
+        assert!(html.contains(">10</text>") && html.contains(">100</text>"), "{html}");
+        let html = styled(
+            Kind::Line,
+            json!({ "axisSoftMax": 400, "axisPlacement": "right", "axisLabel": "<Load>" }),
+            json!({}),
+        );
+        assert!(html.contains(">400</text>") && html.contains("plot right"), "{html}");
+        assert!(
+            html.contains("&#60;Load&#62;") || html.contains("&lt;Load&gt;"),
+            "{html}"
+        );
+        let html = styled(
+            Kind::Line,
+            json!({ "axisPlacement": "hidden", "axisCenteredZero": true }),
+            json!({}),
+        );
+        assert!(html.contains("plot bare") && !html.contains("class=\"y-axis\""));
+        let mut c = chart(Kind::Line, &[Some(10.0), Some(900.0)]);
+        c.options = Options::read(&serde_json::json!({ "fieldConfig": { "defaults": { "min": 0, "max": 100 } } }));
+        let html = c.render().unwrap();
+        assert!(
+            html.contains(">100</text>") && html.contains("overflow=\"hidden\""),
+            "{html}"
+        );
+        assert!(!html.contains(">1000</text>"));
+    }
+
+    #[test]
+    fn legend_lists_values_or_hides() {
+        use serde_json::json;
+        let html = styled(Kind::Line, json!({}), json!({ "legend": { "calcs": ["max", "mean"] } }));
+        assert!(
+            html.contains("Highest 30</span>") && html.contains("Mean 20</span>"),
+            "{html}"
+        );
+        let html = styled(
+            Kind::Line,
+            json!({}),
+            json!({ "legend": { "displayMode": "table", "placement": "right", "calcs": ["sum"] } }),
+        );
+        assert!(html.contains("legend-table") && html.contains("<th scope=\"col\">Sum</th>"));
+        assert!(
+            html.contains("zchart legend-right") && html.contains("<td>60</td>"),
+            "{html}"
+        );
+        let html = styled(Kind::Line, json!({}), json!({ "legend": { "showLegend": false } }));
+        assert!(!html.contains("class=\"legend\""));
+    }
+
+    #[test]
+    fn a_column_tells_its_values_on_hover_unless_turned_off() {
+        use serde_json::json;
+        let html = styled(Kind::Line, json!({}), json!({}));
+        assert_eq!(html.matches("class=\"hover\"").count(), 4);
+        assert!(html.contains("24 Dec 00:02 UTC\napi: No data\nweb: 30 ms"), "{html}");
+        let html = styled(Kind::Line, json!({}), json!({ "tooltip": { "mode": "none" } }));
+        assert!(!html.contains("class=\"hover\""));
+    }
+
+    #[test]
+    fn threshold_areas_are_shaded() {
+        let mut c = chart(Kind::Line, &[Some(1.0), Some(100.0)]);
+        c.options = Options::read(&serde_json::json!({ "fieldConfig": { "defaults": {
+            "custom": { "thresholdsStyle": { "mode": "area" } },
+            "thresholds": { "steps": [{ "color": "green", "value": null }, { "color": "red", "value": 50 }] } } } }));
+        let html = c.render().unwrap();
+        assert!(
+            html.contains("zone-band level-bad") && !html.contains("class=\"threshold"),
             "{html}"
         );
     }
