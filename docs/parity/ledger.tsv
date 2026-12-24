@@ -1115,14 +1115,14 @@ config	security.actions_allow_post_url	todo
 config	security.admin_email	n/a	No built-in admin account: the superadmin comes from the Orbit ticket
 config	security.admin_password	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 config	security.admin_user	n/a	No built-in admin account: the superadmin comes from the Orbit ticket
-config	security.allow_embedding	todo
+config	security.allow_embedding	done
 config	security.asset_sri_checks_enabled	todo
 config	security.available_encryption_providers	todo
 config	security.brute_force_login_protection_max_attempts	n/a	No login form to protect from guessing
-config	security.content_security_policy	todo
-config	security.content_security_policy_report_only	todo
-config	security.content_security_policy_report_only_template	todo
-config	security.content_security_policy_template	todo
+config	security.content_security_policy	done
+config	security.content_security_policy_report_only	done
+config	security.content_security_policy_report_only_template	done
+config	security.content_security_policy_template	done
 config	security.cookie_samesite	n/a	Zenith sets no cookies
 config	security.cookie_secure	n/a	Zenith sets no cookies
 config	security.csrf_always_check	n/a	Every state change with a ticket is always checked for the same origin
@@ -1141,12 +1141,12 @@ config	security.gravatar_url	n/a	Zenith fetches no third-party avatars
 config	security.secret_key	todo
 config	security.smtp.host_allow_list	todo
 config	security.smtp.host_deny_list	todo
-config	security.strict_transport_security	todo
-config	security.strict_transport_security_max_age_seconds	todo
-config	security.strict_transport_security_preload	todo
-config	security.strict_transport_security_subdomains	todo
-config	security.x_content_type_options	todo
-config	security.x_xss_protection	todo
+config	security.strict_transport_security	done
+config	security.strict_transport_security_max_age_seconds	done
+config	security.strict_transport_security_preload	done
+config	security.strict_transport_security_subdomains	done
+config	security.x_content_type_options	done
+config	security.x_xss_protection	done
 config	server.cdn_url	todo
 config	server.cert_file	n/a	TLS ends at Orbit: Zenith serves plain HTTP on the private network
 config	server.cert_key	n/a	TLS ends at Orbit: Zenith serves plain HTTP on the private network
