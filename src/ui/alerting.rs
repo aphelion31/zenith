@@ -64,6 +64,7 @@ pub fn router() -> Router<AppState> {
             get(versions::of_rule).post(versions::restore_version),
         )
         .route("/alerting/import", get(import::form).post(import::import))
+        .route("/alerting/import/alertmanager", post(import::alertmanager))
         .route("/alerting/history", get(history::page_of))
         .route("/alerting/notifications", get(sent::page_of))
         .route("/alerting/export", get(export))
