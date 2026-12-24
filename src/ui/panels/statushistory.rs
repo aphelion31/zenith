@@ -31,6 +31,7 @@ struct View<'a> {
     rows: Vec<(String, Vec<Option<Cell>>)>,
     values: bool,
     cut: bool,
+    more_rows: bool,
 }
 
 pub fn draw(panel: &Panel) -> askama::Result<String> {
@@ -57,6 +58,7 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
             series.push((field_name(frame, field), known.collect()));
         }
     }
+    let more_rows = series.len() > MAX_ROWS;
     series.truncate(MAX_ROWS);
     let all: BTreeSet<i64> = series.iter().flat_map(|s| s.1.keys().copied()).collect();
     let cut = all.len() > MAX_COLUMNS;
@@ -96,6 +98,7 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         rows,
         values: panel.json["options"]["showValue"] != "never",
         cut,
+        more_rows,
     }
     .render()
 }
@@ -128,5 +131,8 @@ mod tests {
         let html = drawn(draw, json!({ "showValue": "never" }), fields());
         assert_eq!(html.matches("<span class=\"sr-only\">1</span>").count(), 2);
         assert!(drawn(draw, Value::Null, Vec::new()).contains("No data for this period"));
+        let mut many = fields();
+        many.extend((0..MAX_ROWS).map(|i| column(&format!("s{i}"), &[1.0, 1.0, 1.0])));
+        assert!(drawn(draw, Value::Null, many).contains("first 50 series"));
     }
 }

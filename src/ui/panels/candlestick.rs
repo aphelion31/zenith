@@ -36,7 +36,8 @@ fn column(frame: &Frame, options: &Value, part: &str, usual: &[&str]) -> Option<
     numbers(field)
 }
 
-fn candles(frames: &[(String, Frame)], options: &Value) -> Vec<Candle> {
+/// The latest periods, and whether older ones were left out.
+fn candles(frames: &[(String, Frame)], options: &Value) -> (Vec<Candle>, bool) {
     for (_, frame) in frames {
         let Some(times) = frame.fields.iter().find_map(|f| match &f.values {
             Values::Time(t) => Some(t),
@@ -73,15 +74,16 @@ fn candles(frames: &[(String, Frame)], options: &Value) -> Vec<Candle> {
             })
             .collect();
         out.sort_by_key(|c| c.t);
-        out.drain(..out.len().saturating_sub(MAX_CANDLES));
-        return out;
+        let older = out.len().saturating_sub(MAX_CANDLES);
+        out.drain(..older);
+        return (out, older > 0);
     }
-    Vec::new()
+    (Vec::new(), false)
 }
 
 pub fn draw(panel: &Panel) -> askama::Result<String> {
     let options = &panel.json["options"];
-    let candles = candles(panel.frames, options);
+    let (candles, cut) = candles(panel.frames, options);
     let mut plot = Plot {
         id: panel.id.to_owned(),
         title: panel.title.to_owned(),
@@ -164,6 +166,9 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         .collect();
     plot.desc = format!("{} periods. The data table lists each one.", candles.len());
     plot.note = "Times in UTC. Hollow rose, filled fell.".into();
+    if cut {
+        plot.note.push_str(" Only the latest 150 periods are drawn.");
+    }
     plot.heads = ["Time", "Open", "High", "Low", "Close", "Volume"]
         .map(str::to_owned)
         .into();
@@ -215,5 +220,10 @@ mod tests {
         let renamed = json!({ "fields": { "close": "low", "open": "high" } });
         assert!(drawn(draw, renamed, fields()).contains("<td>15</td><td>15</td><td>9</td><td>9</td>"));
         assert!(drawn(draw, json!({}), vec![column("x", &[1.0])]).contains("No close column"));
+        let long = vec![
+            Field::new("time", Values::Time((0..151).map(|i| Some(i * 60_000)).collect())),
+            column("close", &[1.0; 151]),
+        ];
+        assert!(drawn(draw, json!({}), long).contains("latest 150 periods"));
     }
 }
