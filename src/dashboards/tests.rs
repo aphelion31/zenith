@@ -283,6 +283,14 @@ async fn search_filters_by_text_tag_folder_type_and_star(pool: PgPool) {
         tags,
         json!([{ "term": "infra", "count": 2 }, { "term": "prod", "count": 1 }])
     );
+    assert_eq!(get(&pool, "/api/search?folderIds=999999").await.1, json!([]));
+    assert_eq!(get(&pool, "/api/search?dashboardIds=999999").await.1, json!([]));
+    assert_eq!(get(&pool, "/api/search?deleted=true").await.0, 403);
+    let deleted = call(&pool, "GET", "/api/search?deleted=true", Some("superadmin"), None).await;
+    assert_eq!(deleted, (200, json!([])));
+    set_role(&pool, "Viewer").await;
+    assert_eq!(get(&pool, "/api/search?permission=Edit").await.1, json!([]));
+    set_role(&pool, "Editor").await;
     let (_, sorting) = get(&pool, "/api/search/sorting").await;
     assert_eq!(sorting["sortOptions"].as_array().unwrap().len(), 5);
 
