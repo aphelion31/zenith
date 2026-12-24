@@ -7,7 +7,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use super::{notification::Notification, send};
+use super::{notification::Notification, remote, send};
 use crate::{AppState, data::alertmanager, error::Error, session::Session};
 
 /// Marks a notification group that goes to a data source rather than to a contact point.
@@ -41,10 +41,19 @@ pub async fn targets(pool: &PgPool, org_id: i64) -> Result<(bool, Vec<alertmanag
         external = alertmanager::list(pool, org_id).await?;
         external.retain(|one| one.receives);
     }
-    Ok((choice != "external" || external.is_empty(), external))
+    let mut internal = choice != "external" || external.is_empty();
+    // It takes the place of the own policies, whatever the org picked.
+    if let Some(remote) = remote::target(pool).await? {
+        external.push(remote);
+        internal = false;
+    }
+    Ok((internal, external))
 }
 
 pub async fn deliver(pool: &PgPool, org_id: i64, uid: &str, note: &Notification) -> Result<(), String> {
+    if uid == remote::UID {
+        return remote::post(pool, &send::postable(note)).await;
+    }
     alertmanager::post_alerts(pool, org_id, uid, &send::postable(note)).await
 }
 
@@ -257,5 +266,16 @@ mod tests {
             again[0].1[0]["endsAt"].is_string(),
             "the end is repeated for a while: {again:?}"
         );
+    }
+
+    #[sqlx::test]
+    async fn a_remote_alertmanager_replaces_the_own_policies(pool: PgPool) {
+        sqlx::query("INSERT INTO server_setting (key, value) VALUES ('remote.alertmanager.url', 'http://am:9')")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let (internal, external) = targets(&pool, 1).await.unwrap();
+        let uids: Vec<&str> = external.iter().map(|one| one.uid.as_str()).collect();
+        assert_eq!((internal, uids), (false, vec![remote::UID]));
     }
 }

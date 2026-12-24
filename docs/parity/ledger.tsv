@@ -1067,10 +1067,10 @@ config	recording_rules.max_tracked_series	n/a	Zenith writes no stale markers, so
 config	recording_rules.max_write_batch_size	done
 config	recording_rules.max_write_concurrency	done
 config	recording_rules.timeout	done
-config	remote.alertmanager.password	todo
-config	remote.alertmanager.tenant	todo
-config	remote.alertmanager.timeout	todo
-config	remote.alertmanager.url	todo
+config	remote.alertmanager.password	done	Read from ZENITH_REMOTE_ALERTMANAGER_PASSWORD, never stored
+config	remote.alertmanager.tenant	done	Sent as the tenant and basic auth user
+config	remote.alertmanager.timeout	done	Timeout of the posts, 30s when unset
+config	remote.alertmanager.url	done	Set, a remote Alertmanager takes the alerts instead of the own policies
 config	remote_cache.connstr	n/a	Zenith runs as one process without a shared cache
 config	remote_cache.encryption	n/a	Zenith runs as one process without a shared cache
 config	remote_cache.prefix	n/a	Zenith runs as one process without a shared cache
