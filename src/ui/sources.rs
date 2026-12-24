@@ -35,7 +35,7 @@ enum Fields {
 }
 
 /// (type, name, what it reads, settings)
-const TYPES: [(&str, &str, &str, Fields); 9] = [
+const TYPES: [(&str, &str, &str, Fields); 13] = [
     (
         "prometheus",
         "Prometheus",
@@ -65,6 +65,15 @@ const TYPES: [(&str, &str, &str, Fields); 9] = [
         "opentsdb",
         "OpenTSDB",
         "Metrics over time, asked by metric and tags.",
+        Fields::Http,
+    ),
+    ("tempo", "Tempo", "Traces, searched in TraceQL.", Fields::Http),
+    ("jaeger", "Jaeger", "Traces from a Jaeger server.", Fields::Http),
+    ("zipkin", "Zipkin", "Traces from a Zipkin server.", Fields::Http),
+    (
+        "alertmanager",
+        "Alertmanager",
+        "Firing alerts and silences.",
         Fields::Http,
     ),
     (
@@ -625,7 +634,7 @@ fn query_field(kind: &str) -> &'static str {
         Fields::Sql { .. } => "rawSql",
         Fields::Builtin => "stringInput",
         Fields::Http => match kind {
-            "influxdb" | "elasticsearch" => "query",
+            "influxdb" | "elasticsearch" | "tempo" => "query",
             "graphite" => "target",
             "opentsdb" => "metric",
             _ => "expr",
