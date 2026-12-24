@@ -1,12 +1,12 @@
 <figure class="zchart{% if let Some(l) = legend %}{% if l.right %} legend-right{% endif %}{% endif %}">
   <figcaption><h3 id="{{ id }}-h">{{ title }}</h3>{% if !unit.is_empty() %}<span class="unit">Unit: {{ unit }}</span>{% endif %}</figcaption>
   {% if stat %}
-  <dl class="stats{{ layout }}">
+  <dl class="stats{{ layout }}{% if look.wide %} wide{% endif %}">
     {% for s in stats %}
     <div{% if look.background && !s.level.is_empty() %} class="tint {{ s.level }}"{% endif %}>
       <dt class="{% if look.hide_name %}sr-only{% else %}{{ look.title_size }}{% endif %}">{{ s.name }}</dt>
       <dd{% if look.hide_value %} class="sr-only"{% endif %}>{% if let Some(v) = s.value %}<strong class="{{ look.value_size }}{% if !look.plain %} {{ s.level }}{% endif %}">{{ v }}</strong> {{ unit }}{% else %}<strong class="missing">No data</strong>{% endif %}</dd>
-      {% if let Some(change) = s.change %}<dd class="muted">{{ change }} over the period</dd>{% endif %}
+      {% if let Some(change) = s.change %}<dd class="{% if s.change_level.is_empty() %}muted{% else %}{{ s.change_level }}{% endif %}">{{ change }} over the period</dd>{% endif %}
       {% if let Some((line, filled)) = s.trend %}<dd><svg class="spark {{ s.level }}" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Trend of {{ s.name }} over the period"><path class="area" fill-opacity="0.15" d="{{ filled }}" /><path class="line" vector-effect="non-scaling-stroke" d="{{ line }}" /></svg></dd>{% endif %}
       {% if !s.words.is_empty() %}<dd class="muted">{{ s.words }}</dd>{% endif %}
       {% if !s.links.is_empty() %}<dd>{% for l in s.links %} <a class="link" href="{{ l.url }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ l.title }}</a>{% endfor %}</dd>{% endif %}
@@ -32,7 +32,7 @@
       {% for (y, h, level) in p.bands %}<rect class="zone-band {{ level }}" x="0" y="{{ y }}" width="100%" height="{{ h }}" />{% endfor %}
       {% for t in p.y %}<line class="grid" x1="0" x2="100%" y1="{{ t.at }}" y2="{{ t.at }}" />{% endfor %}
       {% for (y, level, label) in p.limits %}<line class="threshold {{ level }}" x1="0" x2="100%" y1="{{ y }}" y2="{{ y }}"><title>Threshold {{ label }}</title></line>{% endfor %}
-      {% for b in p.bars %}<rect class="bar s{{ b.style }}{% if !b.tone.is_empty() %} {{ b.tone }}{% endif %}" x="{{ b.x }}" y="{{ b.y }}" width="{{ b.width }}" height="{{ b.height }}"{% if let Some(fill) = p.fill %} fill-opacity="{{ fill }}" stroke="currentColor"{% endif %} />{% endfor %}
+      {% for b in p.bars %}<rect class="bar s{{ b.style }}{% if !b.tone.is_empty() %} {{ b.tone }}{% endif %}" x="{{ b.x }}" y="{{ b.y }}" width="{{ b.width }}" height="{{ b.height }}"{% if p.radius > 0 %} rx="{{ p.radius }}"{% endif %}{% if let Some(fill) = p.fill %} fill-opacity="{{ fill }}" stroke="currentColor"{% endif %} />{% endfor %}
       {% for b in p.bars %}{% if let Some((text, middle)) = b.label %}<text class="bar-value" x="{{ middle }}" y="{{ b.y }}" dy="-0.3em" text-anchor="middle">{{ text }}</text>{% endif %}{% endfor %}
       {% for (x, w, text) in p.hovers %}<rect class="hover" x="{{ x }}" y="0" width="{{ w }}" height="100%"><title>{{ text }}</title></rect>{% endfor %}
       <svg width="100%" height="100%" viewBox="0 0 1000 1000" preserveAspectRatio="none" overflow="{% if p.clip %}hidden{% else %}visible{% endif %}">

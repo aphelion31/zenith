@@ -117,6 +117,8 @@ struct Legend {
 
 #[derive(Default)]
 struct Plot {
+    /// Corner of the bars in pixels.
+    radius: u32,
     bar: bool,
     y: Vec<Tick>,
     x: Vec<Tick>,
@@ -203,6 +205,7 @@ struct Stat {
     /// Line and filled area of the period, in a 100 by 100 box.
     trend: Option<(String, String)>,
     change: Option<String>,
+    change_level: &'static str,
 }
 
 /// A value of the data table with its data links.
@@ -335,6 +338,13 @@ impl Chart {
                 Stat {
                     links: own.jumps(name, &raw, value.as_deref().unwrap_or_default(), &[]),
                     trend: look.trend.then(|| sparkline(&values)).flatten(),
+                    change_level: change.as_deref().map_or("", |c: &str| {
+                        match (look.change_colors, c.starts_with('-')) {
+                            ("same", _) => class,
+                            ("standard", true) | ("inverted", false) => "level-bad",
+                            _ => "level-ok",
+                        }
+                    }),
                     change,
                     name: own.title(name),
                     value,
@@ -366,6 +376,7 @@ impl Chart {
                     at: String::new(),
                     trend: None,
                     change: None,
+                    change_level: "",
                 });
             }
         }
@@ -446,6 +457,10 @@ impl Chart {
             }
             // Few enough names to stay apart on a phone, the data table has them all.
             let most = if turn == 0 { MAX_NAMES } else { 3 * MAX_NAMES };
+            let most = options
+                .style
+                .label_spacing
+                .map_or(most, |room| most.min(600 / room).max(1));
             let every = all.len().div_ceil(most).max(1);
             plot.x = (0..all.len())
                 .step_by(every)
@@ -454,11 +469,11 @@ impl Chart {
                     t: None,
                     label: shorten(
                         &all[i],
-                        if turn == 0 {
+                        options.style.label_length.unwrap_or(if turn == 0 {
                             40 / all.len().div_ceil(every).max(1)
                         } else {
                             12
-                        },
+                        }),
                     ),
                     anchor: "middle",
                 })
@@ -925,6 +940,7 @@ fn plot(
         label: style.axis_label.clone(),
         clip: options.min.is_some() || options.max.is_some(),
         fill: (style.fill > 0).then(|| format!("{:.2}", f64::from(style.fill) / 100.0)),
+        radius: (options.style.bar_radius * 16.0).round() as u32,
         scale: format!("{:.2}", style.point_size.map_or(1.0, |s| s / MARK_SIZE)),
         ..Plot::default()
     };

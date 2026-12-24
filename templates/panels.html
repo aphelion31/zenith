@@ -7,9 +7,11 @@
     <li{% if look.background && !b.item.level.is_empty() %} class="tint {{ b.item.level }}"{% endif %}>
       <p class="reading"><span class="{% if look.hide_name %}sr-only{% else %}{{ look.title_size }}{% endif %}">{{ b.item.name }}</span> <strong class="{% if look.hide_value %}sr-only{% else %}{{ look.value_size }}{% if !look.plain %} {{ b.item.level }}{% endif %}{% endif %}">{{ b.item.text }}</strong>{% if !b.item.words.is_empty() %} <span class="muted">{{ b.item.words }}</span>{% endif %}{% for l in b.item.links %} <a class="link" href="{{ l.url }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ l.title }}</a>{% endfor %}</p>
       {% if kind == "gauge" %}
-      <svg class="arc" viewBox="-1.3 -1.3 2.6 1.5" aria-hidden="true" focusable="false">
+      <svg class="arc{% if look.rounded %} rounded{% endif %}{% if let Some(w) = look.thickness %} w{{ w }}{% endif %}" viewBox="-1.3 -1.3 2.6 1.5" aria-hidden="true" focusable="false">
         <path class="track" d="M-1 0 A1 1 0 0 1 1 0" />
         {% if !b.arc.is_empty() %}<path class="fill {{ b.item.level }}" d="{{ b.arc }}" />{% endif %}
+        {% if let Some(cuts) = b.cuts %}<path class="cuts" d="M-1 0 A1 1 0 0 1 1 0" pathLength="100" stroke-dasharray="{{ cuts }}" />{% endif %}
+        {% if let Some((x, y)) = b.dot %}<circle class="endpoint" cx="{{ x }}" cy="{{ y }}" r="0.1" />{% endif %}
         {% for (d, level) in b.arc_bands %}{% if !d.is_empty() %}<path class="band {{ level }}" d="{{ d }}" />{% endif %}{% endfor %}
       </svg>
       {% else %}
@@ -64,7 +66,7 @@
   {% elif kind == "heatmap" %}
   {% if let Some(h) = heat %}
   <div class="scroll" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
-    <table class="heat{% if !scheme.is_empty() %} {{ scheme }}{% endif %}{% if !gap.is_empty() %} {{ gap }}{% endif %}">
+    <table class="heat{% if !scheme.is_empty() %} {{ scheme }}{% endif %}{% if !gap.is_empty() %} {{ gap }}{% endif %}{% if round %} round{% endif %}">
       <thead><tr><th scope="col">Series</th>{% for (t, text) in h.times %}<th scope="col"><span class="sr-only" data-t="{{ t }}">{{ text }}</span></th>{% endfor %}</tr></thead>
       <tbody>
         {% for (name, cells) in h.rows %}
