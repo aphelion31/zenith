@@ -429,6 +429,7 @@ fn pictures_are_attached_or_linked() {
             note: &note,
             title: "T".into(),
             text: "M".into(),
+            payload: None,
         };
         let now = "2026-12-24T07:00:00Z".parse().unwrap();
         match build(kind, settings.as_object().unwrap(), &message, now).unwrap() {
@@ -584,12 +585,14 @@ fn email_and_google_chat_show_the_page_and_the_picture() {
         png: vec![1, 2, 3],
         url: None,
     });
-    let message = |note| Message {
-        note,
-        title: "<T>".into(),
-        text: "a\nb".into(),
-        payload: None,
-    };
+    fn message(note: &Notification) -> Message<'_> {
+        Message {
+            note,
+            title: "<T>".into(),
+            text: "a\nb".into(),
+            payload: None,
+        }
+    }
     let built = email(&settings(json!({ "addresses": "a@example.com" })), &message(&note)).unwrap();
     let Outgoing::Mail(mail) = built else {
         panic!("email");
