@@ -49,7 +49,7 @@ fn missing() -> Error {
 
 #[derive(Default, Deserialize, Serialize)]
 #[serde(default, rename_all = "camelCase")]
-struct Spec {
+pub(crate) struct Spec {
     name: String,
     recipients: String,
     reply_to: String,
@@ -335,7 +335,7 @@ pub(crate) async fn settings(me: Session, State(pool): State<PgPool>) -> Result<
 /// Only what the rendering uses is kept.
 #[derive(Deserialize, Serialize)]
 #[serde(default, rename_all = "camelCase")]
-struct Settings {
+pub(crate) struct Settings {
     pdf_dashboard_title_enabled: bool,
     pdf_time_range_enabled: bool,
 }
@@ -509,7 +509,7 @@ async fn send_now(mail: Mail) -> Result<Json<Value>, Error> {
 #[derive(Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 #[derive(Default)]
-struct Email {
+pub(crate) struct Email {
     id: Value,
     emails: String,
     use_emails_from_report: bool,
