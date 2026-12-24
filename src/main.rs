@@ -36,7 +36,12 @@ use sqlx::{
 };
 use sso::Secret;
 use std::{sync::Arc, time::Duration};
-use tracing_subscriber::{filter::Targets, fmt, layer::SubscriberExt as _, util::SubscriberInitExt as _};
+use tracing_subscriber::{
+    filter::Targets,
+    fmt,
+    layer::{Layer as _, SubscriberExt as _},
+    util::SubscriberInitExt as _,
+};
 
 #[derive(Clone, FromRef)]
 pub struct AppState {
@@ -111,14 +116,18 @@ fn logging(settings: &platform::Settings) -> anyhow::Result<Box<dyn tracing::Sub
         None => None,
     };
     let json = get("log.console.format") == Some("json");
-    let registry = tracing_subscriber::registry().with(wanted);
+    let queries =
+        (get("database.instrument_queries") == Some("true")).then(|| obs::Queries.with_filter(obs::statements()));
+    let registry = tracing_subscriber::registry().with(queries);
     let colours = file.is_none();
     Ok(if json {
         let copy = file.map(|file| fmt::layer().json().with_ansi(false).with_writer(file));
-        Box::new(registry.with(fmt::layer().json().with_ansi(colours)).with(copy))
+        let console = fmt::layer().json().with_ansi(colours);
+        Box::new(registry.with(console.and_then(copy).with_filter(wanted)))
     } else {
         let copy = file.map(|file| fmt::layer().with_ansi(false).with_writer(file));
-        Box::new(registry.with(fmt::layer().with_ansi(colours)).with(copy))
+        let console = fmt::layer().with_ansi(colours);
+        Box::new(registry.with(console.and_then(copy).with_filter(wanted)))
     })
 }
 

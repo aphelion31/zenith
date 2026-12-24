@@ -152,6 +152,8 @@ pub(crate) struct Limits {
     pub aws_session_seconds: usize,
     pub aws_list_metrics_pages: usize,
     pub google_machine_identity: bool,
+    /// Lets a data source sign its requests in to Azure.
+    pub azure_auth: bool,
     pub azure_cloud: String,
     pub azure_clouds: String,
     pub azure_managed_identity: bool,
@@ -188,6 +190,7 @@ impl Default for Limits {
             aws_session_seconds: 900,
             aws_list_metrics_pages: 500,
             google_machine_identity: false,
+            azure_auth: false,
             azure_cloud: String::new(),
             azure_clouds: String::new(),
             azure_managed_identity: false,
@@ -247,6 +250,7 @@ impl Limits {
                     server_name: own("server_name"),
                 }
             }),
+            azure_auth: text("auth.azure_auth_enabled") == Some("true"),
             azure_cloud: text("azure.cloud").unwrap_or_default().to_owned(),
             azure_clouds: text("azure.clouds_config").unwrap_or_default().to_owned(),
             azure_managed_identity: text("azure.managed_identity_enabled") == Some("true"),

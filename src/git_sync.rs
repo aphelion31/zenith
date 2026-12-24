@@ -66,6 +66,12 @@ struct Limits {
     timeout: Duration,
 }
 
+/// `environment.local_file_system_available`, off keeps repositories away from the server's disk.
+async fn has_files(pool: &PgPool) -> bool {
+    let setting = crate::platform::stored(pool, "environment.local_file_system_available").await;
+    setting.as_deref() != Some("false")
+}
+
 async fn limits(pool: &PgPool) -> Result<Limits, sqlx::Error> {
     let rows: Vec<(String, String)> =
         sqlx::query_as("SELECT key, value FROM server_setting WHERE key LIKE 'provisioning.%'")
@@ -208,6 +214,9 @@ pub async fn add(pool: &PgPool, me: &Session, new: New) -> Result<(), Error> {
     if kind == "local" {
         // A folder of the server is not one org's to choose.
         me.require_admin()?;
+        if !has_files(pool).await {
+            return Err(bad("This server has no local file system for repositories"));
+        }
         if !hosts::inside(&new.url) && hosts::folder(pool, &new.url).await.is_err() {
             return Err(bad(
                 "Give a folder name below repositories in the provisioning folder, or a permitted path",
@@ -596,8 +605,9 @@ async fn bootstrap(pool: &PgPool) -> anyhow::Result<()> {
             .await?;
     }
     let limits = limits(pool).await?;
+    let files = has_files(pool).await;
     let local = limits.types.split(['|', ',']).any(|kind| kind.trim() == "local");
-    let Some(path) = path.filter(|_| limits.enabled && local) else {
+    let Some(path) = path.filter(|_| limits.enabled && local && files) else {
         return Ok(());
     };
     let sealed = Key::from_env()
@@ -1206,6 +1216,12 @@ mod tests {
             "only a superadmin picks a folder"
         );
         me.is_admin = true;
+        let setting =
+            "INSERT INTO server_setting (key, value) VALUES ('environment.local_file_system_available', 'false')";
+        sqlx::query(setting).execute(&pool).await.unwrap();
+        assert!(add(&pool, &me, new()).await.is_err(), "no local file system");
+        let back = "DELETE FROM server_setting WHERE key = 'environment.local_file_system_available'";
+        sqlx::query(back).execute(&pool).await.unwrap();
         add(&pool, &me, new()).await.unwrap();
         let id = list(&pool, &me).await.unwrap()[0].id;
         sync_now(&pool, &me, id).await.unwrap();
