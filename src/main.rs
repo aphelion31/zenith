@@ -8,6 +8,7 @@ mod error;
 mod frame;
 mod orgs;
 mod platform;
+mod provision;
 mod session;
 mod sso;
 mod ui;
@@ -34,6 +35,7 @@ fn app(state: AppState) -> Router {
         .merge(ui::router())
         .merge(data::router())
         .merge(platform::router())
+        .merge(provision::router())
         .with_state(state)
 }
 
@@ -73,19 +75,32 @@ async fn main() -> anyhow::Result<()> {
             println!("{}", platform::command(&connect(connections).await?, &args).await?);
             return Ok(());
         }
+        ["rotate-key"] => {
+            let (current, next) = (required("ZENITH_SECRET_KEY")?, required("ZENITH_NEW_SECRET_KEY")?);
+            let count = data::rotate_key(&connect(connections).await?, &current, &next).await?;
+            println!("Encrypted {count} data sources with the new key, now set ZENITH_SECRET_KEY to it");
+            return Ok(());
+        }
         _ => anyhow::bail!(platform::USAGE),
     }
     let secret = Secret::new(&required("ZENITH_SSO_SECRET")?)?;
     let pool = connect(connections).await?;
     migrate(&pool).await?;
     platform::store(&pool, &settings).await.context("store the settings")?;
+    let router = app(AppState {
+        pool: pool.clone(),
+        secret: secret.clone(),
+    });
+    for kind in [provision::Kind::DataSources, provision::Kind::Dashboards] {
+        for problem in provision::run(&pool, &secret, kind).await {
+            tracing::warn!(%problem, "provisioning");
+        }
+    }
     tokio::spawn(alerting::run(pool.clone()));
     let bind = platform::bind_address(env);
     let listener = tokio::net::TcpListener::bind(&bind).await?;
     tracing::info!(%bind, "zenith is listening");
-    axum::serve(listener, app(AppState { pool, secret }))
-        .with_graceful_shutdown(shutdown())
-        .await?;
+    axum::serve(listener, router).with_graceful_shutdown(shutdown()).await?;
     Ok(())
 }
 

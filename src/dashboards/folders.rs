@@ -134,6 +134,33 @@ struct NewFolder {
     parent_uid: Option<String>,
 }
 
+/// The uid of the folder with this uid, or else this top-level title. Creates it when missing.
+pub(super) async fn ensure(me: &Session, pool: &PgPool, name: &str, uid: Option<&str>) -> Result<String, Error> {
+    let found: Option<String> = sqlx::query_scalar(
+        "SELECT uid FROM folder WHERE org_id = $1
+         AND (uid = $2 OR ($2::text IS NULL AND title = $3 AND parent_id IS NULL)) ORDER BY id LIMIT 1",
+    )
+    .bind(me.org_id)
+    .bind(uid)
+    .bind(name)
+    .fetch_optional(pool)
+    .await?;
+    if let Some(found) = found {
+        return Ok(found);
+    }
+    sqlx::query_scalar(
+        "INSERT INTO folder (org_id, uid, title, description, created_by, updated_by)
+         VALUES ($1, coalesce($2, replace(gen_random_uuid()::text, '-', '')), $3, '', $4, $4) RETURNING uid",
+    )
+    .bind(me.org_id)
+    .bind(chosen_uid(uid)?)
+    .bind(title(name)?)
+    .bind(me.account_id)
+    .fetch_one(pool)
+    .await
+    .map_err(Error::from)
+}
+
 async fn create(me: Session, State(pool): State<PgPool>, Json(new): Json<NewFolder>) -> Result<Json<Value>, Error> {
     me.require_editor()?;
     let name = title(&new.title)?;

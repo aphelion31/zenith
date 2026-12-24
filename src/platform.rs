@@ -7,8 +7,7 @@ use sqlx::PgPool;
 
 use crate::{AppState, access, error::Error, orgs, session::Session};
 
-pub const USAGE: &str =
-    "usage: zenith [serve | migrate | create-org <name> | set-role <email> <Viewer|Editor|Admin> [org-id]]";
+pub const USAGE: &str = "usage: zenith [serve | migrate | create-org <name> | set-role <email> <Viewer|Editor|Admin> [org-id] | rotate-key]";
 
 type Check = fn(&str) -> bool;
 
@@ -25,9 +24,10 @@ fn limit(value: &str) -> bool {
 }
 
 /// Every optional setting. `section.key` is read from `ZENITH_SECTION_KEY`.
-const SETTINGS: [(&str, Check); 9] = [
+const SETTINGS: [(&str, Check); 10] = [
     ("database.max_open_conn", positive),
     ("log.level", |v| v.parse::<tracing::Level>().is_ok()),
+    ("paths.provisioning", |v| std::path::Path::new(v).is_absolute()),
     ("quota.org_api_key", limit),
     ("quota.org_user", limit),
     ("quota.user_org", limit),

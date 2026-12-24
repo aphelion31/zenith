@@ -211,9 +211,9 @@ api	POST /access-control/{resource}/{resourceID}/users/{userID}	todo
 api	POST /admin/ldap/reload	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 api	POST /admin/ldap/sync/{user_id}	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 api	POST /admin/provisioning/access-control/reload	todo
-api	POST /admin/provisioning/dashboards/reload	todo
-api	POST /admin/provisioning/datasources/reload	todo
-api	POST /admin/provisioning/plugins/reload	todo
+api	POST /admin/provisioning/dashboards/reload	done
+api	POST /admin/provisioning/datasources/reload	done
+api	POST /admin/provisioning/plugins/reload	n/a	No plugin runtime to provision
 api	POST /admin/users	done
 api	POST /admin/users/{user_id}/disable	done
 api	POST /admin/users/{user_id}/enable	done
@@ -362,7 +362,7 @@ cli	output	todo
 cli	password-from-stdin	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 cli	plugins	n/a	No plugin runtime to manage
 cli	re-encrypt	todo
-cli	re-encrypt-data-keys	todo
+cli	re-encrypt-data-keys	done
 cli	reset-admin-password	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 cli	resource-db-migrate	n/a	Internal migration of upstream's own database
 cli	rollback	todo
@@ -961,7 +961,7 @@ config	paths.data	todo
 config	paths.logs	todo
 config	paths.permitted_provisioning_paths	todo
 config	paths.plugins	n/a	No plugin runtime: data sources and panels are built into the binary
-config	paths.provisioning	todo
+config	paths.provisioning	done
 config	paths.temp_data_lifetime	todo
 config	plugin.canvas.as_external	n/a	No plugin runtime: data sources and panels are built into the binary
 config	plugin.grafana-image-renderer.grpc_host	todo

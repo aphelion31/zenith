@@ -25,7 +25,18 @@ lists every capability in scope and whether it is done.
 | `ZENITH_QUOTA_ORG_USER`, `ZENITH_QUOTA_ORG_API_KEY`, `ZENITH_QUOTA_USER_ORG` | Default quotas, `-1` is unlimited |
 
 Commands: `zenith` serves, `zenith migrate`, `zenith create-org <name>`,
-`zenith set-role <email> <Viewer|Editor|Admin> [org-id]`.
+`zenith set-role <email> <Viewer|Editor|Admin> [org-id]`, and `zenith rotate-key`
+(stop the server, run it with `ZENITH_NEW_SECRET_KEY` set, then start with the new key).
+
+## Provisioning
+
+Set `ZENITH_PATHS_PROVISIONING` to an absolute folder. Files are applied at start and by
+`POST /api/admin/provisioning/{datasources,dashboards}/reload`. Provisioning only changes what it
+created and never deletes.
+
+- `datasources/*.yaml`: a `datasources` list with the fields of the data source API, each with a `uid`.
+- `dashboards/*.yaml`: a `providers` list with `options.path` (a folder of dashboard JSON, each with a
+  `uid`), and optionally `folder`, `folderUid` and `orgId`.
 
 ## Tests
 

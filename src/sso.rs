@@ -32,6 +32,14 @@ impl Secret {
         Ok(Self(value.as_bytes().into()))
     }
 
+    /// A keyed hash, to notice a change without storing something a password can be guessed from.
+    pub fn tag(&self, data: &[u8]) -> Vec<u8> {
+        let mut mac = Hmac::<Sha256>::new_from_slice(&self.0).expect("HMAC takes a key of any length");
+        mac.update(b"zenith-tag\0");
+        mac.update(data);
+        mac.finalize().into_bytes().to_vec()
+    }
+
     fn verify(&self, ticket: &str, now: u64) -> Option<Identity> {
         let (payload, signature) = ticket.split_once('.')?;
         let mut mac = Hmac::<Sha256>::new_from_slice(&self.0).ok()?;
