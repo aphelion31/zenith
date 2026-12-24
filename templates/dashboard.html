@@ -63,8 +63,8 @@
 <div class="controls">
   {% if picker %}<details class="custom">
     <summary>Choose dates</summary>
-    <form class="filter" method="get" action="{{ path }}">
-      <label for="from">From, <span data-zone>UTC</span></label>
+    <form class="filter" method="get" action="{{ path }}"{% if zone.is_some() %} data-server-zone{% endif %}>
+      <label for="from">From, {% if let Some(zone) = zone %}{{ zone }}{% else %}<span data-zone>UTC</span>{% endif %}</label>
       <input class="input" id="from" name="from" type="datetime-local" required>
       <label for="to">To</label>
       <input class="input" id="to" name="to" type="datetime-local" required>
