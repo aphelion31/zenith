@@ -421,7 +421,10 @@ fn scheme(color: &Value) -> (Scheme, Option<String>) {
                 None,
             );
         }
-        "palette-classic" => return (Scheme::Palette { by_name: false }, None),
+        "palette-classic" | "palette-colorblind" => return (Scheme::Palette { by_name: false }, None),
+        // Perceptual ramps, safe for colour blindness: each step also differs in lightness.
+        "continuous-viridis" | "continuous-cividis" => &["tone-0", "tone-1", "tone-2", "tone-3"],
+        "continuous-magma" | "continuous-inferno" | "continuous-plasma" => &["tone-3", "tone-0", "tone-2"],
         "palette-classic-by-name" => return (Scheme::Palette { by_name: true }, None),
         "continuous-GrYlRd" => &["level-ok", "level-warn", "level-bad"],
         "continuous-RdYlGr" => &["level-bad", "level-warn", "level-ok"],
@@ -982,7 +985,8 @@ mod tests {
             [at(0.0), at(45.0), at(90.0)],
             [Some("level-ok"), Some("level-warn"), Some("level-bad")]
         );
-        assert!(with(json!({ "mode": "continuous-viridis" })).color_note.is_some());
+        assert!(with(json!({ "mode": "continuous-viridis" })).color_note.is_none());
+        assert!(with(json!({ "mode": "rainbow" })).color_note.is_some());
     }
 
     #[test]

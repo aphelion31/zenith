@@ -50,6 +50,54 @@ struct View<'a> {
     note: Option<String>,
 }
 
+/// Places nodes so that linked ones sit close and the others apart. The same data gives the same
+/// picture, since it starts on a circle and not at random.
+fn forces(count: usize, links: &[(usize, usize)]) -> Vec<(usize, usize)> {
+    let side = (count as f64).sqrt().max(1.0) * COLUMN as f64;
+    let apart = COLUMN as f64 * 0.8;
+    let mut at: Vec<(f64, f64)> = (0..count)
+        .map(|i| {
+            let turn = i as f64 / count as f64 * std::f64::consts::TAU;
+            (turn.cos() * side / 2.0, turn.sin() * side / 2.0)
+        })
+        .collect();
+    // At most MAX_NODES squared times this many steps.
+    for round in 0..150 {
+        let mut push = vec![(0.0, 0.0); count];
+        for a in 0..count {
+            for b in 0..count {
+                if a == b {
+                    continue;
+                }
+                let (dx, dy) = (at[a].0 - at[b].0, at[a].1 - at[b].1);
+                let far = dx.hypot(dy).max(1.0);
+                let by = apart * apart / (far * far);
+                push[a].0 += dx * by;
+                push[a].1 += dy * by;
+            }
+        }
+        for &(a, b) in links {
+            let (dx, dy) = (at[a].0 - at[b].0, at[a].1 - at[b].1);
+            let by = dx.hypot(dy) / apart;
+            push[a].0 -= dx * by;
+            push[a].1 -= dy * by;
+            push[b].0 += dx * by;
+            push[b].1 += dy * by;
+        }
+        let most = apart * (1.0 - f64::from(round) / 150.0) / 4.0;
+        for (spot, push) in at.iter_mut().zip(push) {
+            let length = push.0.hypot(push.1).max(1.0);
+            spot.0 += push.0 / length * length.min(most);
+            spot.1 += push.1 / length * length.min(most);
+        }
+    }
+    let left = at.iter().map(|p| p.0).fold(f64::INFINITY, f64::min);
+    let top = at.iter().map(|p| p.1).fold(f64::INFINITY, f64::min);
+    at.into_iter()
+        .map(|p| ((p.0 - left) as usize + 70, (p.1 - top) as usize + 24))
+        .collect()
+}
+
 /// The column of each node: one right of its furthest caller. Loops stop after a full round.
 fn levels(count: usize, links: &[(usize, usize)]) -> Vec<usize> {
     let mut level = vec![0; count];
@@ -149,7 +197,12 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         }
     }
     let layout = panel.json["options"]["layoutAlgorithm"].as_str().unwrap_or("layered");
-    if layout == "grid" {
+    if layout == "force" {
+        let spots = forces(nodes.len(), &links);
+        for (node, (x, y)) in nodes.iter_mut().zip(spots) {
+            (node.x, node.y) = (x, y);
+        }
+    } else if layout == "grid" {
         let across = (nodes.len() as f64).sqrt().ceil().max(1.0) as usize;
         for (i, node) in nodes.iter_mut().enumerate() {
             (node.x, node.y) = (i % across * COLUMN + 70, i / across * ROW + 24);
@@ -187,7 +240,7 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         nodes,
         edges,
         cut,
-        note: (!matches!(layout, "layered" | "grid"))
+        note: (!matches!(layout, "layered" | "grid" | "force"))
             .then(|| format!("The layout {layout} is not available, the nodes are drawn in layers.")),
     }
     .render()
@@ -254,7 +307,11 @@ mod tests {
         assert_eq!(html.matches("<circle").count(), 3);
         assert_eq!(html.matches("class=\"link-line\"").count(), 2);
         assert!(!html.contains("<db>") && !html.contains("style="), "{html}");
-        for (layout, wanted) in [("grid", "cx=\"70\" cy=\"100\""), ("force", "drawn in layers")] {
+        for (layout, wanted) in [
+            ("grid", "cx=\"70\" cy=\"100\""),
+            ("tree", "drawn in layers"),
+            ("force", "data-zoom"),
+        ] {
             let json = json!({ "options": { "layoutAlgorithm": layout } });
             let html = draw(&Panel {
                 page: &Default::default(),
