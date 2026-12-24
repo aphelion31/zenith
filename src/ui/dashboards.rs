@@ -49,7 +49,7 @@ pub(super) const QUICK: [(&str, &str); 6] = [
 ];
 pub(super) const REFRESH: [&str; 5] = ["10s", "30s", "1m", "5m", "15m"];
 /// Panel types the editor offers.
-const TYPES: [(&str, &str); 15] = [
+const TYPES: [(&str, &str); 19] = [
     ("timeseries", "Line over time"),
     ("barchart", "Bars"),
     ("stat", "Latest value"),
@@ -65,6 +65,10 @@ const TYPES: [(&str, &str); 15] = [
     ("alertlist", "Alert list"),
     ("annolist", "Annotation list"),
     ("dashlist", "Dashboard list"),
+    ("news", "News feed"),
+    ("logstable", "Log table"),
+    ("debug", "Debug"),
+    ("live", "Live messages"),
 ];
 const WIDTHS: [(u64, &str); 4] = [(24, "Full width"), (12, "Half"), (8, "Third"), (6, "Quarter")];
 const MAX_PANELS: usize = 50;

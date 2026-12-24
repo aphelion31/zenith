@@ -1,0 +1,11 @@
+<figure class="zchart" aria-labelledby="{{ id }}-h">
+  <figcaption><h3 id="{{ id }}-h">{{ title }}</h3></figcaption>
+  {% if let Some(channel) = channel %}
+  <p class="muted">Channel {{ channel }}</p>
+  <div data-live="{{ socket }}" data-channel="{{ channel }}" data-display="{{ display }}">
+    <p class="muted" role="status">Waiting for messages</p>
+    <pre class="scroll" tabindex="0" aria-label="Messages"></pre>
+  </div>
+  <noscript><p class="nodata">Live messages need script in the browser.</p></noscript>
+  {% else %}<p class="nodata">No channel yet. Choose a stream or a dashboard in the panel.</p>{% endif %}
+</figure>
