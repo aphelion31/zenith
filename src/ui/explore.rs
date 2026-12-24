@@ -2,6 +2,7 @@
 //! Dependencies: history and dashboards::store (API handlers), ui::dashboards (drawing a panel).
 //! Main functions: router. Side effects: Running a query records it, "add" saves a dashboard.
 
+use std::collections::BTreeMap;
 use std::{collections::HashMap, time::SystemTime};
 
 use askama::Template;
@@ -18,7 +19,7 @@ use sqlx::PgPool;
 use super::{
     Base, Shell,
     dashboards::{PanelView, draw, quick_ranges, when, zone},
-    matcher, open, page, problem, saved_queries,
+    matcher, open, page, problem, query_fields, saved_queries,
 };
 use crate::platform;
 use crate::{
@@ -55,8 +56,17 @@ fn language(kind: &str) -> (&'static str, &'static str) {
         "prometheus" => ("expr", "PromQL."),
         "loki" => ("expr", "LogQL."),
         "influxdb" => ("query", "InfluxQL, Flux or SQL, as the source is set."),
-        "elasticsearch" => ("query", "A Lucene search."),
+        "elasticsearch" | "grafana-opensearch-datasource" => ("query", "A Lucene search."),
         "graphite" => ("target", "A target path."),
+        "tempo" => ("query", "TraceQL or a trace id."),
+        "jaeger" | "zipkin" => ("query", "A trace id."),
+        "pyroscope" | "grafana-pyroscope-datasource" => ("profileTypeId", "A profile type, the labels below."),
+        "cloudwatch" => (
+            "expression",
+            "A Logs Insights query or metric math, or fill the boxes below.",
+        ),
+        "grafana-azure-monitor-datasource" => ("azureLogAnalytics.query", "A logs query, or fill the boxes below."),
+        "stackdriver" => ("promQLQuery.expr", "PromQL, or fill the boxes below."),
         "opentsdb" => ("metric", "A metric name."),
         _ => ("expr", "A query in the language of the source."),
     }
@@ -99,6 +109,8 @@ pub(super) struct Asked {
     pub(super) to: String,
     /// The uid of a scope that narrows the query, empty for none.
     pub(super) scope: String,
+    /// The other boxes of the query, by field path, as the form sends them.
+    pub(super) more: BTreeMap<String, String>,
 }
 
 impl Asked {
@@ -114,6 +126,16 @@ impl Asked {
             from: field("from", "now-1h"),
             to: field("to", "now"),
             scope: field("scope", ""),
+            more: params
+                .iter()
+                .filter_map(|(name, value)| {
+                    let path = match name.strip_prefix("has_f.") {
+                        Some(path) => format!("has_{path}"),
+                        None => name.strip_prefix("f.")?.to_owned(),
+                    };
+                    Some((path, value.clone()))
+                })
+                .collect(),
         }
     }
 
@@ -126,6 +148,7 @@ impl Asked {
             from: "now-1h".to_owned(),
             to: "now".to_owned(),
             scope: String::new(),
+            more: BTreeMap::new(),
         }
     }
 
@@ -141,19 +164,52 @@ impl Asked {
         let given = pairs
             .iter()
             .filter(|(name, value)| *name != "scope" || !value.is_empty());
-        let query: Vec<String> = given.map(|(k, v)| format!("{k}={}", encode(v))).collect();
+        let mut query: Vec<String> = given.map(|(k, v)| format!("{k}={}", encode(v))).collect();
+        query.extend(
+            self.hidden()
+                .into_iter()
+                .map(|(k, v)| format!("{}={}", encode(&k), encode(&v))),
+        );
         base.url(&format!("/explore?{}", query.join("&")))
+    }
+
+    /// The other boxes as form names and values.
+    fn hidden(&self) -> Vec<(String, String)> {
+        let named = |path: &str| match path.strip_prefix("has_") {
+            Some(path) => format!("has_f.{path}"),
+            None => format!("f.{path}"),
+        };
+        let given = self.more.iter().filter(|(_, value)| !value.is_empty());
+        given.map(|(path, value)| (named(path), value.clone())).collect()
+    }
+
+    /// The target this query is, for a data source of this kind.
+    fn target(&self, kind: &str) -> Value {
+        let mut target = json!({});
+        let Some((&(key, ..), rest)) = query_fields::fields(kind).split_first() else {
+            target["expr"] = json!(self.query);
+            return target;
+        };
+        if !self.query.is_empty() || key == "stringInput" {
+            query_fields::set(&mut target, key, json!(self.query));
+        }
+        let form = self.more.clone().into_iter().collect();
+        query_fields::apply(rest, &mut target, &form, "");
+        query_fields::finish(kind, &mut target);
+        target
     }
 
     /// The panel that shows this query, also what "add to a dashboard" stores.
     pub(super) fn panel(&self, source: &Source) -> Value {
         let kind = VIEWS.iter().find(|v| v.0 == self.view).map_or("timeseries", |v| v.2);
         let reference = json!({ "type": source.kind, "uid": source.uid });
-        let (key, _) = language(&source.kind);
-        let mut target = json!({ "refId": "A", "datasource": reference });
-        target[key] = json!(self.query);
+        let key = query_fields::main(&source.kind).unwrap_or("expr");
+        let mut target = self.target(&source.kind);
+        target["refId"] = json!("A");
+        target["datasource"] = reference.clone();
         match key {
             "rawSql" => target["format"] = json!(if kind == "timeseries" { "time_series" } else { "table" }),
+            // Influx speaking SQL keeps its own main box.
             "stringInput" => {
                 target["scenarioId"] = json!(if self.query.is_empty() {
                     "random_walk"
@@ -193,6 +249,9 @@ struct Explore {
     source: String,
     query: String,
     query_help: &'static str,
+    /// The other boxes of the query, and the same as hidden fields of the other forms.
+    inputs: Vec<query_fields::Input>,
+    hidden: Vec<(String, String)>,
     view: String,
     views: [(&'static str, &'static str, &'static str); 3],
     from: String,
@@ -222,9 +281,25 @@ async fn past(base: &Base, me: &Session, pool: &PgPool, sources: &[Source], star
         .filter_map(|entry| {
             let uid = entry["datasourceUid"].as_str()?;
             let source = sources.iter().find(|s| s.uid == uid)?;
-            let (key, _) = language(&source.kind);
-            let query = entry["queries"][0][key].as_str().unwrap_or_default().to_owned();
-            let asked = Asked::of(&source.uid, &query, "chart");
+            let stored = &entry["queries"][0];
+            let fields = query_fields::fields(&source.kind);
+            let key = query_fields::main(&source.kind).unwrap_or("expr");
+            let query = query_fields::get(stored, key).as_str().unwrap_or_default().to_owned();
+            let mut asked = Asked::of(&source.uid, &query, "chart");
+            let rest = fields.get(1..).unwrap_or_default();
+            // Only what differs from an untouched box goes into the address.
+            let untouched = query_fields::inputs(rest, &json!({}), "");
+            for (now, was) in query_fields::inputs(rest, stored, "").into_iter().zip(untouched) {
+                if now.value != was.value {
+                    if now.shape == "tick" {
+                        asked.more.insert(format!("has_{}", now.name), "1".into());
+                        if now.value != "true" {
+                            continue;
+                        }
+                    }
+                    asked.more.insert(now.name, now.value);
+                }
+            }
             Some(Past {
                 uid: entry["uid"].as_str()?.to_owned(),
                 source: source.name.clone(),
@@ -355,13 +430,19 @@ async fn shown(
             (label, range.address(&base), current)
         })
         .collect();
-    let query_help = language(source.map_or("", |s| &s.kind)).1;
+    let kind: &str = source.map_or("", |s| &s.kind);
+    let query_help = language(kind).1;
+    let rest = query_fields::fields(kind).get(1..).unwrap_or_default();
+    let inputs = query_fields::inputs(rest, &asked.target(kind), "f.");
+    let hidden = asked.hidden();
     let status = refused.map_or(StatusCode::OK, |e| e.status());
     let view = Explore {
         shell,
         query_help,
         source: asked.source,
         query: asked.query,
+        inputs,
+        hidden,
         view: asked.view,
         views: VIEWS,
         from: asked.from,

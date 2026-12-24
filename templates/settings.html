@@ -79,6 +79,8 @@
   <input type="hidden" name="version" value="{{ version }}">
   <input type="hidden" name="item" value="{% if let Some(i) = item %}{{ i }}{% else %}new{% endif %}">
   {% include "settings_fields.html" %}
+  {% if tab == "annotations" || tab == "variables" %}<p class="muted">The query boxes follow the data source. Save once after choosing it.</p>{% endif %}
+  {% include "query_fields.html" %}
   <button class="btn" type="submit" name="action" value="save">Save</button>
 </form>
 {% endif %}
