@@ -1513,6 +1513,18 @@ async fn the_socks_proxy_gets_the_client_certificate_and_carries_sql(pool: PgPoo
 }
 
 #[sqlx::test]
+async fn the_built_in_source_needs_no_setup(pool: PgPool) {
+    let (status, out) = query(
+        &pool,
+        json!([{ "refId": "A", "datasource": { "type": "datasource", "uid": "grafana" },
+                 "queryType": "randomWalk", "maxDataPoints": 5 }]),
+    )
+    .await;
+    assert_eq!(status, 200, "{out}");
+    assert_eq!(values(&out, "A")[1].as_array().map(Vec::len), Some(5));
+}
+
+#[sqlx::test]
 async fn elasticsearch_signs_with_sigv4_and_answers_esql(pool: PgPool) {
     let (url, seen) = stub(json!({
         "columns": [{ "name": "@timestamp", "type": "date" }, { "name": "n", "type": "long" }],

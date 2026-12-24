@@ -117,6 +117,16 @@ fn is_expression(query: &Value) -> bool {
     matches!(source_uid(query), Some("__expr__" | "-100")) || query["datasource"]["type"] == "__expr__"
 }
 
+/// The source every dashboard may name without adding it.
+fn is_builtin(query: &Value) -> bool {
+    let kind = query["datasource"]["type"].as_str();
+    match source_uid(query) {
+        Some("-- Grafana --") => true,
+        Some("grafana") => matches!(kind, Some("grafana" | "datasource")),
+        _ => false,
+    }
+}
+
 pub async fn handle(
     me: Session,
     State(pool): State<PgPool>,
@@ -230,6 +240,14 @@ pub async fn run_queries(
                 return Err(bad("Expressions are disabled on this server"));
             }
             expressions.insert(ref_id, (query, range));
+            continue;
+        }
+        if is_builtin(&query) {
+            let outcome = match query["queryType"].as_str() {
+                None | Some("" | "randomWalk") => testdata(&query, range),
+                Some(other) => Err(format!("The built-in source does not answer {other} queries here")),
+            };
+            results.insert(ref_id, outcome);
             continue;
         }
         let uid = source_uid(&query).ok_or(bad("Query has no datasource uid"))?;

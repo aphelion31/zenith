@@ -1357,7 +1357,7 @@ datasource	azure-monitor	done
 datasource	dashboard	todo	Missing: reusing the results of another panel is done by the interface, not built yet
 datasource	elasticsearch	done
 datasource	google-cloud-monitoring	done
-datasource	grafana	todo	Missing: the built-in source with its random walk and annotation queries
+datasource	grafana	done
 datasource	grafana-testdata-datasource	done
 datasource	graphite	done
 datasource	influxdb	todo	Missing: SQL over FlightSQL for InfluxDB Cloud Serverless and Dedicated, only the InfluxDB 3 HTTP API is spoken
