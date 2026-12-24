@@ -435,3 +435,113 @@ async fn mysql_is_read_only_and_row_limited(pool: PgPool) {
     )
     .await;
 }
+
+#[sqlx::test]
+async fn proxy_and_resources_forward_without_the_callers_credentials(pool: PgPool) {
+    let (url, seen) = stub(json!({ "data": ["job"] })).await;
+    let uid = create(
+        &pool,
+        json!({ "name": "P", "type": "prometheus", "url": url, "basicAuth": true, "basicAuthUser": "u",
+                "secureJsonData": { "basicAuthPassword": "p" } }),
+    )
+    .await;
+    let resource = format!("/api/datasources/uid/{uid}/resources/api/v1/labels?match%5B%5D=up");
+    let (status, out) = call(&pool, "GET", &resource, Some("user"), None).await;
+    assert_eq!((status, out), (200, json!({ "data": ["job"] })));
+    let proxy = format!("/api/datasources/proxy/uid/{uid}/api/v1/query");
+    let body = Some(json!({ "q": 1 }));
+    assert_eq!(call(&pool, "POST", &proxy, ADMIN, body.clone()).await.0, 200);
+    assert_eq!(call(&pool, "DELETE", &proxy, ADMIN, None).await.0, 200);
+    assert_eq!(call(&pool, "POST", &proxy, Some("user"), body).await.0, 403);
+    assert_eq!(call(&pool, "DELETE", &proxy, Some("user"), None).await.0, 403);
+    for escape in ["a/../b", "a/%2e%2e/b", "a/..%2fb", "a%5c..%5cb"] {
+        let path = format!("/api/datasources/proxy/uid/{uid}/{escape}");
+        assert_eq!(call(&pool, "GET", &path, ADMIN, None).await.0, 400, "{escape}");
+    }
+    {
+        let seen = seen.lock().unwrap();
+        assert_eq!(seen.len(), 3, "{seen:?}");
+        assert!(seen[0].starts_with("/api/v1/labels?match%5B%5D=up "), "{}", seen[0]);
+        assert!(seen[1].contains(r#"{"q":1}"#), "{}", seen[1]);
+        assert!(seen.iter().all(|line| line.contains("auth=Basic dTpw")), "{seen:?}");
+    }
+    other_org(&pool).await;
+    for (method, path) in [
+        ("GET", &resource),
+        ("GET", &proxy),
+        ("POST", &proxy),
+        ("DELETE", &proxy),
+    ] {
+        assert_eq!(call(&pool, method, path, ADMIN, None).await.0, 404, "{method} {path}");
+    }
+}
+
+#[sqlx::test]
+async fn correlations_link_data_sources_of_one_org(pool: PgPool) {
+    let logs = create(&pool, json!({ "name": "L", "type": "loki" })).await;
+    let traces = create(&pool, json!({ "name": "T", "type": "tempo" })).await;
+    let all = format!("/api/datasources/uid/{logs}/correlations");
+    let new = json!({ "targetUID": traces, "label": "Trace", "config": { "field": "message", "target": {} } });
+    assert_eq!(call(&pool, "POST", &all, Some("user"), Some(new.clone())).await.0, 403);
+    for bad in [
+        json!({ "label": "no target" }),
+        json!({ "targetUID": "missing" }),
+        json!({ "type": "other", "targetUID": traces }),
+    ] {
+        let status = call(&pool, "POST", &all, ADMIN, Some(bad.clone())).await.0;
+        assert!(status == 400 || status == 404, "{bad} {status}");
+    }
+    let (status, made) = call(&pool, "POST", &all, ADMIN, Some(new.clone())).await;
+    assert_eq!(status, 200, "{made}");
+    let uid = made["result"]["uid"].as_str().unwrap().to_owned();
+    let one = format!("{all}/{uid}");
+    let got = call(&pool, "GET", &one, Some("user"), None).await.1;
+    assert_eq!(
+        (&got["sourceUID"], &got["targetUID"], &got["type"]),
+        (&json!(logs), &json!(traces), &json!("query"))
+    );
+    let (status, changed) = call(&pool, "PATCH", &one, ADMIN, Some(json!({ "label": "Spans" }))).await;
+    assert_eq!(status, 200, "{changed}");
+    assert_eq!(changed["result"]["label"], "Spans");
+    assert_eq!(changed["result"]["config"]["field"], "message");
+    for path in [all.as_str(), "/api/datasources/correlations"] {
+        let list = call(&pool, "GET", path, ADMIN, None).await.1;
+        assert_eq!(list[0]["uid"], json!(uid), "{path}");
+    }
+    let remove = format!("/api/datasources/uid/{logs}/correlations/{uid}");
+    assert_eq!(call(&pool, "DELETE", &remove, Some("user"), None).await.0, 403);
+
+    other_org(&pool).await;
+    for (method, path, body) in [
+        ("GET", &all, None),
+        ("POST", &all, Some(new.clone())),
+        ("GET", &one, None),
+        ("PATCH", &one, Some(json!({}))),
+        ("DELETE", &remove, None),
+    ] {
+        assert_eq!(call(&pool, method, path, ADMIN, body).await.0, 404, "{method} {path}");
+    }
+    let list = call(&pool, "GET", "/api/datasources/correlations", ADMIN, None).await.1;
+    assert_eq!(list, json!([]));
+    let main = "/api/user/using/1";
+    assert_eq!(call(&pool, "POST", main, ADMIN, None).await.0, 200);
+    assert_eq!(call(&pool, "DELETE", &remove, ADMIN, None).await.0, 200);
+    assert_eq!(call(&pool, "GET", &one, ADMIN, None).await.0, 404);
+}
+
+#[sqlx::test]
+async fn query_results_can_be_transformed(pool: PgPool) {
+    let uid = create(&pool, json!({ "name": "T", "type": "testdata" })).await;
+    let ds = json!({ "uid": uid });
+    let body = json!({
+        "from": "1700000000000", "to": "1700000060000",
+        "queries": [{ "refId": "A", "datasource": ds, "scenarioId": "csv_metric_values", "stringInput": "1,2,3" }],
+        "transformations": [{ "id": "limit", "options": { "limitField": 2 } }],
+    });
+    let (status, out) = call(&pool, "POST", "/api/ds/query", ADMIN, Some(body.clone())).await;
+    assert_eq!(status, 200, "{out}");
+    assert_eq!(values(&out, "A")[1], json!([1.0, 2.0]));
+    let mut bad = body;
+    bad["transformations"] = json!([{ "id": "nope" }]);
+    assert_eq!(call(&pool, "POST", "/api/ds/query", ADMIN, Some(bad)).await.0, 400);
+}

@@ -4,6 +4,7 @@ mod expr;
 mod http;
 pub mod query;
 mod sql;
+pub mod transform;
 
 use std::collections::BTreeMap;
 
