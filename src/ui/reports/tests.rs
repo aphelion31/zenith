@@ -80,3 +80,37 @@ async fn a_report_is_made_scheduled_changed_and_deleted_without_script(pool: PgP
     let form = "action=delete&confirm=on";
     assert_eq!(send(&pool, "superadmin", &path, Some(form)).await.0, 303);
 }
+
+#[sqlx::test]
+async fn editing_keeps_what_the_form_does_not_show(pool: PgPool) {
+    let body = json!({ "dashboard": { "uid": "one", "title": "One" } });
+    assert_eq!(
+        call(&pool, "POST", "/api/dashboards/db", ADMIN, Some(body)).await.0,
+        200
+    );
+    let range = json!({ "from": "now-1h", "to": "now" });
+    let body = json!({ "name": "Weekly", "dashboards": [{ "dashboard": { "uid": "one" }, "timeRange": range }] });
+    let made = call(&pool, "POST", "/api/reports", ADMIN, Some(body)).await.1;
+    let api = format!("/api/reports/{}", made["id"]);
+    let path = format!("/reports/{}", made["id"]);
+
+    let form = "name=Renamed&dashboard=one";
+    assert_eq!(send(&pool, "superadmin", &path, Some(form)).await.0, 303);
+    let found = call(&pool, "GET", &api, ADMIN, None).await.1;
+    assert_eq!(found["dashboards"][0]["timeRange"], range);
+
+    // A refused edit shows what was typed, not what is stored.
+    let (status, _, html) = send(&pool, "superadmin", &path, Some("name=Typed&start=2030-01-02T08%3A00")).await;
+    assert!(status == 400 && html.contains("value=\"Typed\""), "{html}");
+    let form = "name=Typed&dashboard=one&time_zone=Mars";
+    let (status, _, html) = send(&pool, "superadmin", &path, Some(form)).await;
+    assert!(status == 400 && html.contains("value=\"Mars\""), "{html}");
+
+    // A stored dashboard that is gone stays ticked, so saving cannot drop it unseen.
+    assert_eq!(
+        call(&pool, "DELETE", "/api/dashboards/uid/one", ADMIN, None).await.0,
+        200
+    );
+    let (_, _, html) = send(&pool, "superadmin", &path, None).await;
+    assert!(html.contains("value=\"one\" checked"), "{html}");
+}

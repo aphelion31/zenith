@@ -61,8 +61,8 @@ api	GET /admin/users/{user_id}/quotas	done
 api	GET /annotations	done
 api	GET /annotations/tags	done
 api	GET /annotations/{annotation_id}	done
-api	GET /anonymous/devices	n/a	Zenith has no anonymous access, everyone signs in through Orbit
-api	GET /anonymous/search	n/a	Zenith has no anonymous access, everyone signs in through Orbit
+api	GET /anonymous/devices	n/a	No anonymous or basic access: every request needs an Orbit ticket or a token
+api	GET /anonymous/search	n/a	No anonymous or basic access: every request needs an Orbit ticket or a token
 api	GET /cloudmigration/migration	n/a	Zenith has no hosted cloud to migrate to
 api	GET /cloudmigration/migration/{uid}	n/a	Zenith has no hosted cloud to migrate to
 api	GET /cloudmigration/migration/{uid}/snapshot/{snapshotUid}	n/a	Zenith has no hosted cloud to migrate to
@@ -1582,7 +1582,7 @@ route	/invite/:code	n/a	People sign in only through Orbit, Zenith sends no invit
 route	/library-panels	done	/library-panels lists, renames and deletes
 route	/login	n/a	People sign in only through Orbit
 route	/monitoring	n/a	Menu section for hosted products and plugins that Zenith does not have
-route	/notifications	n/a	Zenith has no in-app notification inbox
+route	/notifications	n/a	Upstream lists the pop-up messages of its browser app there, Zenith shows the outcome on the page itself
 route	/observability	n/a	Menu section for hosted products and plugins that Zenith does not have
 route	/org	done	/admin/org: name, address and preferences
 route	/org/dashboards	todo
