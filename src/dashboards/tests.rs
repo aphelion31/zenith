@@ -205,6 +205,18 @@ async fn versions_are_listed_compared_and_restored(pool: PgPool) {
         (&versions[0]["version"], &versions[0]["message"]),
         (&json!(2), &json!("rename"))
     );
+    let (_, first) = get(&pool, "/api/dashboards/uid/d1/versions?limit=1").await;
+    assert_eq!(first["continueToken"], "1", "{first}");
+    let (_, rest) = get(&pool, "/api/dashboards/uid/d1/versions?limit=1&continueToken=1").await;
+    assert_eq!(
+        (&rest["versions"][0]["version"], &rest["continueToken"]),
+        (&json!(1), &json!("")),
+    );
+    let meta = get(&pool, "/api/dashboards/uid/d1").await.1["meta"].clone();
+    assert_eq!(
+        (&meta["isStarred"], &meta["provisioned"], &meta["hasAcl"]),
+        (&json!(false), &json!(false), &json!(false))
+    );
     let (_, one) = get(&pool, "/api/dashboards/uid/d1/versions/1").await;
     assert_eq!(one["data"]["title"], "d1");
 
