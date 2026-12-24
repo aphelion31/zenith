@@ -212,6 +212,10 @@ pub struct Look {
     /// What a pie writes on its slices and in its legend.
     pub slice_labels: Vec<String>,
     pub legend_values: Vec<String>,
+    /// Values written on bars and state spans: `None` when there is room.
+    pub show_values: Option<bool>,
+    /// Neighbouring equal states become one span.
+    pub merge: bool,
 }
 
 impl Look {
@@ -260,6 +264,12 @@ impl Look {
             name_left: options["namePlacement"] == "left",
             slice_labels: words(&options["displayLabels"]),
             legend_values: words(&options["legend"]["values"]),
+            show_values: match word(&options["showValue"]).as_str() {
+                "always" => Some(true),
+                "never" => Some(false),
+                _ => None,
+            },
+            merge: options["mergeValues"] != false,
         }
     }
 }
