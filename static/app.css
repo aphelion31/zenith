@@ -532,3 +532,12 @@ pre.scroll { margin: 0; font-size: 0.8125rem; white-space: pre-wrap; overflow-wr
 .map .place.s1 { stroke: var(--series-2); }
 .map .place.s2 { stroke: var(--series-3); }
 .map .place.s3 { stroke: var(--series-4); }
+
+/* Colour schemes of fields, after the series colours so that they win. */
+.tone-0 { color: var(--series-1); }
+.tone-1 { color: var(--series-2); }
+.tone-2 { color: var(--series-3); }
+.tone-3 { color: var(--series-4); }
+.line.level-ok, .mark.level-ok, .bar.level-ok, .key.level-ok { color: var(--ok); }
+.line.level-warn, .mark.level-warn, .bar.level-warn, .key.level-warn { color: var(--warn); }
+.line.level-bad, .mark.level-bad, .bar.level-bad, .key.level-bad { color: var(--bad); }

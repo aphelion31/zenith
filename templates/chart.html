@@ -9,6 +9,7 @@
       {% if let Some(change) = s.change %}<dd class="muted">{{ change }} over the period</dd>{% endif %}
       {% if let Some((line, filled)) = s.trend %}<dd><svg class="spark {{ s.level }}" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Trend of {{ s.name }} over the period"><path class="area" fill-opacity="0.15" d="{{ filled }}" /><path class="line" vector-effect="non-scaling-stroke" d="{{ line }}" /></svg></dd>{% endif %}
       {% if !s.words.is_empty() %}<dd class="muted">{{ s.words }}</dd>{% endif %}
+      {% if !s.links.is_empty() %}<dd>{% for l in s.links %} <a class="link" href="{{ l.url }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ l.title }}</a>{% endfor %}</dd>{% endif %}
       {% if let Some(calc) = s.calc %}<dd class="muted">{{ calc }} of the period</dd>{% endif %}
       {% if let Some(t) = s.t %}<dd class="muted">at <span data-t="{{ t }}" data-full>{{ s.at }}</span></dd>{% endif %}
     </div>
@@ -31,15 +32,15 @@
       {% for (y, h, level) in p.bands %}<rect class="zone-band {{ level }}" x="0" y="{{ y }}" width="100%" height="{{ h }}" />{% endfor %}
       {% for t in p.y %}<line class="grid" x1="0" x2="100%" y1="{{ t.at }}" y2="{{ t.at }}" />{% endfor %}
       {% for (y, level, label) in p.limits %}<line class="threshold {{ level }}" x1="0" x2="100%" y1="{{ y }}" y2="{{ y }}"><title>Threshold {{ label }}</title></line>{% endfor %}
-      {% for b in p.bars %}<rect class="bar s{{ b.style }}" x="{{ b.x }}" y="{{ b.y }}" width="{{ b.width }}" height="{{ b.height }}"{% if let Some(fill) = p.fill %} fill-opacity="{{ fill }}" stroke="currentColor"{% endif %} />{% endfor %}
+      {% for b in p.bars %}<rect class="bar s{{ b.style }}{% if !b.tone.is_empty() %} {{ b.tone }}{% endif %}" x="{{ b.x }}" y="{{ b.y }}" width="{{ b.width }}" height="{{ b.height }}"{% if let Some(fill) = p.fill %} fill-opacity="{{ fill }}" stroke="currentColor"{% endif %} />{% endfor %}
       {% for b in p.bars %}{% if let Some((text, middle)) = b.label %}<text class="bar-value" x="{{ middle }}" y="{{ b.y }}" dy="-0.3em" text-anchor="middle">{{ text }}</text>{% endif %}{% endfor %}
       {% for (x, w, text) in p.hovers %}<rect class="hover" x="{{ x }}" y="0" width="{{ w }}" height="100%"><title>{{ text }}</title></rect>{% endfor %}
       <svg width="100%" height="100%" viewBox="0 0 1000 1000" preserveAspectRatio="none" overflow="{% if p.clip %}hidden{% else %}visible{% endif %}">
-      {% for (style, d) in p.areas %}<path class="area s{{ style }}" {% if let Some(fill) = p.fill %} fill-opacity="{{ fill }}"{% endif %} d="{{ d }}" />{% endfor %}
+      {% for (style, tone, d) in p.areas %}<path class="area s{{ style }}{% if !tone.is_empty() %} {{ tone }}{% endif %}" {% if let Some(fill) = p.fill %} fill-opacity="{{ fill }}"{% endif %} d="{{ d }}" />{% endfor %}
         {% for (x, width, text, level) in p.events %}{% if let Some(width) = width %}<rect class="event-span{% if !level.is_empty() %} {{ level }}{% endif %}" x="{{ x }}" y="0" width="{{ width }}" height="100%"><title>{{ text }}</title></rect>{% endif %}<line class="event{% if !level.is_empty() %} {{ level }}{% endif %}" x1="{{ x }}" x2="{{ x }}" y1="0" y2="100%"><title>{{ text }}</title></line>{% endfor %}
-      {% for (style, d) in p.lines %}<path class="line s{{ style }}" vector-effect="non-scaling-stroke"{% if let Some(w) = p.width %} stroke-width="{{ w }}"{% endif %}{% if let Some(dash) = p.dash %} stroke-dasharray="{{ dash }}"{% endif %} d="{{ d }}" />{% endfor %}
+      {% for (style, tone, d) in p.lines %}<path class="line s{{ style }}{% if !tone.is_empty() %} {{ tone }}{% endif %}" vector-effect="non-scaling-stroke"{% if let Some(w) = p.width %} stroke-width="{{ w }}"{% endif %}{% if let Some(dash) = p.dash %} stroke-dasharray="{{ dash }}"{% endif %} d="{{ d }}" />{% endfor %}
       </svg>
-      {% for m in p.marks %}<svg class="mark s{{ m.style }}" x="{{ m.x }}" y="{{ m.y }}" overflow="visible"><g transform="scale({{ p.scale }})">{% if m.style == 0 %}<circle r="3.5" />{% elif m.style == 1 %}<rect x="-3.5" y="-3.5" width="7" height="7" />{% elif m.style == 2 %}<path d="M0-4.5 4.5 3.5h-9z" />{% else %}<path d="M0-5 5 0 0 5-5 0z" />{% endif %}</g></svg>{% endfor %}
+      {% for m in p.marks %}<svg class="mark s{{ m.style }}{% if !m.tone.is_empty() %} {{ m.tone }}{% endif %}" x="{{ m.x }}" y="{{ m.y }}" overflow="visible"><g transform="scale({{ p.scale }})">{% if m.style == 0 %}<circle r="3.5" />{% elif m.style == 1 %}<rect x="-3.5" y="-3.5" width="7" height="7" />{% elif m.style == 2 %}<path d="M0-4.5 4.5 3.5h-9z" />{% else %}<path d="M0-5 5 0 0 5-5 0z" />{% endif %}</g></svg>{% endfor %}
     </svg>
     <svg class="x-axis" aria-hidden="true" focusable="false">
       {% for t in p.x %}<text x="{{ t.at }}" y="14" text-anchor="{{ t.anchor }}"{% if let Some(secs) = t.t %} data-t="{{ secs }}"{% if dated %} data-dated{% endif %}{% endif %}>{{ t.label }}</text>{% endfor %}
@@ -54,12 +55,12 @@
   <div class="scroll" role="region" aria-label="Legend" tabindex="0">
     <table class="table legend-table">
       <thead><tr><th scope="col">Series</th>{% for c in l.calcs %}<th scope="col">{{ c }}</th>{% endfor %}</tr></thead>
-      <tbody>{% for (style, name, values) in l.items %}<tr><th scope="row"><svg class="key s{{ style }}" width="28" height="10" aria-hidden="true" focusable="false"><line class="line s{{ style }}" x1="0" x2="28" y1="5" y2="5" /></svg> {{ name }}</th>{% for value in values %}{% if let Some(v) = value %}<td>{{ v }}</td>{% else %}<td class="missing">No data</td>{% endif %}{% endfor %}</tr>{% endfor %}</tbody>
+      <tbody>{% for (style, tone, name, values) in l.items %}<tr><th scope="row"><svg class="key s{{ style }}{% if !tone.is_empty() %} {{ tone }}{% endif %}" width="28" height="10" aria-hidden="true" focusable="false"><line class="line s{{ style }}{% if !tone.is_empty() %} {{ tone }}{% endif %}" x1="0" x2="28" y1="5" y2="5" /></svg> {{ name }}</th>{% for value in values %}{% if let Some(v) = value %}<td>{{ v }}</td>{% else %}<td class="missing">No data</td>{% endif %}{% endfor %}</tr>{% endfor %}</tbody>
     </table>
   </div>
   {% else %}
   <ul class="legend">
-    {% for (style, name, values) in l.items %}<li><svg class="key s{{ style }}" width="28" height="10" aria-hidden="true" focusable="false"><line class="line s{{ style }}" x1="0" x2="28" y1="5" y2="5" /></svg>{{ name }}{% for value in values %} <span class="muted">{{ l.calcs[loop.index0] }} {% if let Some(v) = value %}{{ v }}{% else %}no data{% endif %}</span>{% endfor %}</li>{% endfor %}
+    {% for (style, tone, name, values) in l.items %}<li><svg class="key s{{ style }}{% if !tone.is_empty() %} {{ tone }}{% endif %}" width="28" height="10" aria-hidden="true" focusable="false"><line class="line s{{ style }}{% if !tone.is_empty() %} {{ tone }}{% endif %}" x1="0" x2="28" y1="5" y2="5" /></svg>{{ name }}{% for value in values %} <span class="muted">{{ l.calcs[loop.index0] }} {% if let Some(v) = value %}{{ v }}{% else %}no data{% endif %}</span>{% endfor %}</li>{% endfor %}
   </ul>
   {% endif %}
   {% endif %}
@@ -74,10 +75,10 @@
   {% endif %}
   <div class="scroll" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
     <table class="table">
-      <thead><tr><th scope="col">{% if categorical %}Category{% else %}Time (<span data-zone>UTC</span>){% endif %}</th>{% for (_, name) in t.names %}<th scope="col">{{ name }}{% if !unit.is_empty() %} ({{ unit }}){% endif %}</th>{% endfor %}</tr></thead>
+      <thead><tr><th scope="col">{% if categorical %}Category{% else %}Time (<span data-zone>UTC</span>){% endif %}</th>{% for (_, _, name) in t.names %}<th scope="col">{{ name }}{% if !unit.is_empty() %} ({{ unit }}){% endif %}</th>{% endfor %}</tr></thead>
       <tbody>
         {% for (secs, time, cells) in t.rows %}
-        <tr><th scope="row">{% if categorical %}{{ time }}{% else %}<span data-t="{{ secs }}"{% if dated %} data-dated{% endif %}>{{ time }}</span>{% endif %}</th>{% for cell in cells %}{% if let Some(v) = cell %}<td>{{ v }}</td>{% else %}<td class="missing">No data</td>{% endif %}{% endfor %}</tr>
+        <tr><th scope="row">{% if categorical %}{{ time }}{% else %}<span data-t="{{ secs }}"{% if dated %} data-dated{% endif %}>{{ time }}</span>{% endif %}</th>{% for cell in cells %}{% if let Some((v, links)) = cell %}<td>{{ v }}{% for l in links %} <a class="link" href="{{ l.url }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ l.title }}</a>{% endfor %}</td>{% else %}<td class="missing">No data</td>{% endif %}{% endfor %}</tr>
         {% endfor %}
       </tbody>
     </table>
@@ -85,4 +86,5 @@
   {% if folded %}</details>{% endif %}
   {% endif %}
   {% endif %}
+  {% if let Some(note) = note %}<p class="muted">{{ note }}</p>{% endif %}
 </figure>

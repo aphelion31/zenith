@@ -11,8 +11,7 @@ use serde_json::Value;
 use super::{
     chart::clock,
     dashboards::encode,
-    links,
-    options::{self, Level, Options},
+    options::{self, Jump, Level, Options},
     units,
 };
 use crate::frame::{Field, Frame, Values};
@@ -42,8 +41,7 @@ pub(super) struct Cell {
     number: Option<f64>,
     /// Width of the bar of a gauge cell.
     fill: Option<String>,
-    /// (address, title, new tab)
-    links: Vec<(String, String, bool)>,
+    links: Vec<Jump>,
 }
 
 fn length(values: &Values) -> usize {
@@ -110,7 +108,14 @@ fn cell(field: &Field, own: &Options, i: usize, span: (f64, f64)) -> Cell {
     } else {
         value
     });
-    cell.level = level.class();
+    let painted = match level {
+        Level::Plain => None,
+        _ if own.map(raw(&field.values, i).as_deref()).is_some() => Some(level.class()),
+        _ => None,
+    };
+    cell.level = painted
+        .or_else(|| own.paint(&field.name, number, 0))
+        .unwrap_or_else(|| level.class());
     if own.column.kind.contains("gauge") {
         let (low, high) = (own.min.unwrap_or(span.0.min(0.0)), own.max.unwrap_or(span.1));
         cell.fill = number
@@ -128,11 +133,12 @@ fn column<'a>(frame: &'a Frame, field: &'a Field, options: &'a Options, rows: us
         Values::Bool(_) => "boolean",
         _ => "string",
     };
-    let own = options.field(&field.name, kind, &frame.ref_id).into_owned();
+    let own = options.field(&field.name, kind, &frame.ref_id);
     let numbers = || match &field.values {
         Values::Number(v) => v.iter().copied().flatten().filter(|v| v.is_finite()).collect(),
         _ => Vec::new(),
     };
+    let own = own.spanned(numbers().into_iter()).into_owned();
     let low = numbers().into_iter().fold(f64::INFINITY, f64::min);
     let high = numbers().into_iter().fold(f64::NEG_INFINITY, f64::max);
     let cells = (0..rows).map(|i| cell(field, &own, i, (low, high))).collect();
@@ -156,38 +162,19 @@ pub(super) fn cells(frame: &Frame, options: &Options) -> Vec<Vec<Cell>> {
         .collect()
 }
 
-/// A link of a data cell with the values of its row written into it.
-fn data_link(
-    link: &Value,
-    frame: &Frame,
-    field: &Field,
-    text: &str,
-    i: usize,
-    page: &Page,
-) -> Option<(String, String, bool)> {
-    let value = raw(&field.values, i).unwrap_or_default();
-    let fill = |template: &str, escape: &dyn Fn(&str) -> String| {
-        let mut out = template
-            .replace("${__value.raw}", &escape(&value))
-            .replace("${__value.text}", &escape(text))
-            .replace("${__field.name}", &escape(&field.name));
-        for other in &frame.fields {
-            let found = escape(&raw(&other.values, i).unwrap_or_default());
-            out = out
-                .replace(&format!("${{__data.fields.{}}}", other.name), &found)
-                .replace(&format!("${{__data.fields[\"{}\"]}}", other.name), &found);
-        }
-        out
-    };
-    // Values are encoded, so a row can fill an address in but never change where it leads.
-    let url = fill(link["url"].as_str()?, &|v| encode(v));
-    let root = |path: &str| format!("{}{path}", page.root.as_deref().unwrap_or_default());
-    if url.starts_with('/') && page.root.is_none() {
-        return None;
-    }
-    let url = links::safe(&url, &root)?;
-    let title = link["title"].as_str().filter(|t| !t.is_empty()).unwrap_or("Link");
-    Some((url, fill(title, &str::to_owned), link["targetBlank"] == true))
+/// The other values of a row, for the data links of one of its cells.
+fn row_fields(frame: &Frame, i: usize) -> Vec<(String, String)> {
+    frame
+        .fields
+        .iter()
+        .flat_map(|field| {
+            let value = raw(&field.values, i).unwrap_or_default();
+            [
+                (format!("__data.fields.{}", field.name), value.clone()),
+                (format!("__data.fields[\"{}\"]", field.name), value),
+            ]
+        })
+        .collect()
 }
 
 struct Head {
@@ -278,7 +265,7 @@ pub fn draw(
         .iter()
         .map(|field| {
             let (own, cells) = column(frame, field, options, count);
-            (field, own, cells)
+            (field, own.with(&[], page.root.as_deref()), cells)
         })
         .filter(|c| !c.1.column.hidden)
         .collect();
@@ -303,7 +290,7 @@ pub fn draw(
             })
         })
         .collect();
-    let shown_name = |field: &Field, own: &Options| own.name.clone().unwrap_or_else(|| field.name.clone());
+    let shown_name = |field: &Field, own: &Options| own.title(&field.name);
     let sort_key = format!("sort-{id}");
     let chosen = param(&sort_key).map(str::to_owned).or_else(|| {
         let by = &panel["options"]["sortBy"][0];
@@ -407,13 +394,10 @@ pub fn draw(
                 .filter_map(|(field, own, cells)| {
                     let mut cell = cells[i].take()?;
                     let text = cell.text.clone().unwrap_or_default();
-                    cell.links = own
-                        .column
-                        .links
-                        .iter()
-                        .filter(|_| cell.text.is_some())
-                        .filter_map(|l| data_link(l, frame, field, &text, i, page))
-                        .collect();
+                    if cell.text.is_some() && own.linked() {
+                        let value = raw(&field.values, i).unwrap_or_default();
+                        cell.links = own.jumps(&field.name, &value, &text, &row_fields(frame, i));
+                    }
                     Some(cell)
                 })
                 .collect()
