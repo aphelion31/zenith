@@ -21,6 +21,7 @@ struct Group {
     every: i64,
     rules: Vec<(String, String)>,
     can_edit: bool,
+    sequence: bool,
 }
 
 #[derive(Template)]
@@ -36,6 +37,10 @@ async fn listing(base: Base, pool: PgPool, me: Session, shell: Shell, refused: O
         Ok(found) => found,
         Err(error) => return problem(base, error.status()),
     };
+    let sequences = match groups::sequences(&pool, me.org_id).await {
+        Ok(found) => found,
+        Err(error) => return problem(base, Error::from(error).status()),
+    };
     let mut groups = Vec::new();
     for group in &found {
         let folder_uid = text(&group["folderUid"]);
@@ -47,6 +52,7 @@ async fn listing(base: Base, pool: PgPool, me: Session, shell: Shell, refused: O
                 .map(|r| (text(&r["uid"]), text(&r["name"])))
                 .collect(),
             can_edit: may_edit(&pool, &me, &folder_uid).await,
+            sequence: sequences.contains(&(folder_uid.clone(), text(&group["name"]))),
             folder_uid,
         });
     }
@@ -71,6 +77,16 @@ async fn apply(pool: PgPool, me: Session, form: &HashMap<String, String>) -> Res
     let place = (field("folder"), field("group"));
     if field("action") == "delete" {
         groups::remove(me, State(pool), Path(place)).await?;
+        return Ok(());
+    }
+    if field("action") == "sequence" {
+        if !may_edit(&pool, &me, &place.0).await {
+            return Err(Error::new(
+                StatusCode::FORBIDDEN,
+                "You may not change the rules of this folder",
+            ));
+        }
+        groups::set_sequence(&pool, me.org_id, &place.0, &place.1, field("on") == "true").await?;
         return Ok(());
     }
     let Json(mut group) = groups::read(me.clone(), State(pool.clone()), Path(place.clone())).await?;
