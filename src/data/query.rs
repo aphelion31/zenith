@@ -21,7 +21,7 @@ use tokio::sync::Semaphore;
 use super::{
     DataSource, Key, Secrets, bad,
     cache::{self, Kept},
-    cloud, elastic, expr, find_uid, http, influx, inherit, limits, pyroscope, sql, traces, transform, tsdb,
+    cloud, elastic, expr, find_uid, http, influx, inherit, limits, parca, pyroscope, sql, traces, transform, tsdb,
 };
 use crate::{
     access,
@@ -462,6 +462,7 @@ async fn run(source: &DataSource, secrets: &Secrets, query: &Value, range: Range
         "jaeger" => traces::jaeger(source, secrets, query, range).await,
         "zipkin" => traces::zipkin(source, secrets, query).await,
         "grafana-pyroscope-datasource" | "pyroscope" => pyroscope::query(source, secrets, query, range).await,
+        "parca" => parca::query(source, secrets, query, range).await,
         "cloudwatch" => cloud::cloudwatch(source, secrets, query, range).await,
         "grafana-azure-monitor-datasource" => cloud::azure(source, secrets, query, range).await,
         "stackdriver" => cloud::google(source, secrets, query, range).await,
@@ -481,6 +482,7 @@ pub async fn health(source: &DataSource, secrets: &Secrets) -> Result<(), String
         "tempo" | "jaeger" | "zipkin" => traces::health(source, secrets).await,
         "alertmanager" => http::alertmanager_health(source, secrets).await,
         "grafana-pyroscope-datasource" | "pyroscope" => pyroscope::health(source, secrets).await,
+        "parca" => parca::health(source, secrets).await,
         "cloudwatch" => cloud::cloudwatch_health(source, secrets).await,
         "grafana-azure-monitor-datasource" => cloud::azure_health(source, secrets).await,
         "stackdriver" => cloud::google_health(source, secrets).await,
