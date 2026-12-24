@@ -1417,12 +1417,12 @@ resource	ConditionalRenderingGroup	todo
 resource	ConditionalRenderingTimeRangeSize	todo
 resource	ConditionalRenderingVariable	todo
 resource	Connection	todo
-resource	ConstantVariable	todo
+resource	ConstantVariable	done	Edited in dashboard settings and applied on the dashboard
 resource	Correlation	done
 resource	CustomAPI	todo
 resource	CustomKind	todo
 resource	CustomRoutes	todo
-resource	CustomVariable	todo
+resource	CustomVariable	done	Edited in dashboard settings and applied on the dashboard
 resource	DashboardCompatibilityScore	todo
 resource	DashboardPreferences	done
 resource	DataQuery	todo
@@ -1471,7 +1471,7 @@ resource	TabsLayoutTab	todo
 resource	Team	done
 resource	TeamBinding	done
 resource	TeamLBACRule	todo
-resource	TextVariable	todo
+resource	TextVariable	done	Edited in dashboard settings and applied on the dashboard
 resource	Transformation	todo
 resource	User	done
 resource	Variable	todo

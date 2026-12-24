@@ -1,0 +1,603 @@
+//! Dashboard settings: general, variables, annotations, links, JSON and versions.
+//! Dependencies: dashboards::store (API handlers).
+//! Main functions: router. Side effects: Saves new versions of dashboards through the API.
+
+use std::collections::HashMap;
+
+use askama::Template;
+use axum::{
+    Extension, Form, Json, Router,
+    extract::{Path, Query, State},
+    http::StatusCode,
+    response::{IntoResponse as _, Redirect, Response},
+    routing::get,
+};
+use serde_json::{Map, Value, json};
+use sqlx::PgPool;
+
+use super::{Base, Shell, open, page, problem};
+use crate::{AppState, dashboards::store, error::Error, session::Session};
+
+const TABS: [(&str, &str); 6] = [
+    ("general", "General"),
+    ("variables", "Variables"),
+    ("annotations", "Annotations"),
+    ("links", "Links"),
+    ("versions", "Versions"),
+    ("json", "JSON"),
+];
+const MAX_ITEMS: usize = 100;
+const MAX_SHOWN: usize = 200;
+
+pub fn router() -> Router<AppState> {
+    Router::new().route("/dashboard/settings/{uid}", get(show).post(change))
+}
+
+/// How a setting is typed in and stored.
+#[derive(Clone, Copy, PartialEq)]
+enum Kind {
+    Text,
+    Long,
+    Check,
+    Choice,
+    /// A choice stored as a number.
+    Number,
+    /// Words separated by commas, stored as a list.
+    Words,
+    /// Panel ids separated by commas, stored as a list of numbers.
+    Ids,
+    /// A data source by uid.
+    Source,
+}
+
+struct Field {
+    /// Dot path inside the object, also the form field name.
+    path: &'static str,
+    label: &'static str,
+    kind: Kind,
+    choices: Vec<(String, String)>,
+    value: String,
+}
+
+fn field(path: &'static str, label: &'static str, kind: Kind) -> Field {
+    Field {
+        path,
+        label,
+        kind,
+        choices: Vec::new(),
+        value: String::new(),
+    }
+}
+
+fn choice(path: &'static str, label: &'static str, kind: Kind, choices: &[(&str, &str)]) -> Field {
+    let choices = choices.iter().map(|(v, l)| ((*v).into(), (*l).into())).collect();
+    Field {
+        choices,
+        ..field(path, label, kind)
+    }
+}
+
+/// Where the list of a tab lives, and the settings of one entry.
+fn list_of(tab: &str) -> Option<(&'static str, Vec<Field>)> {
+    use Kind::*;
+    let found = match tab {
+        "variables" => (
+            "/templating/list",
+            vec![
+                field("name", "Name", Text),
+                field("label", "Shown as", Text),
+                choice(
+                    "type",
+                    "Type",
+                    Choice,
+                    &[
+                        ("query", "Query"),
+                        ("custom", "Custom list"),
+                        ("textbox", "Free text"),
+                        ("constant", "Constant"),
+                        ("interval", "Time step"),
+                        ("datasource", "Data source"),
+                        ("adhoc", "Ad hoc filters"),
+                    ],
+                ),
+                field("query", "Query, list, value or data source kind", Long),
+                field("datasource", "Data source of a query", Source),
+                field("regex", "Keep values matching", Text),
+                choice(
+                    "sort",
+                    "Order",
+                    Number,
+                    &[
+                        ("0", "As returned"),
+                        ("1", "A to Z"),
+                        ("2", "Z to A"),
+                        ("3", "Numbers rising"),
+                        ("4", "Numbers falling"),
+                    ],
+                ),
+                field("multi", "Several values at once", Check),
+                field("includeAll", "Offer All", Check),
+                field("allValue", "Text All stands for", Text),
+                choice(
+                    "hide",
+                    "On the dashboard",
+                    Number,
+                    &[("0", "Shown"), ("1", "Shown without name"), ("2", "Hidden")],
+                ),
+            ],
+        ),
+        "annotations" => (
+            "/annotations/list",
+            vec![
+                field("name", "Name", Text),
+                field("enable", "On when the dashboard opens", Check),
+                field("hide", "Without a switch", Check),
+                field("datasource", "Data source, empty for notes kept in Zenith", Source),
+                choice(
+                    "target.type",
+                    "Which notes",
+                    Choice,
+                    &[("dashboard", "Of this dashboard"), ("tags", "With these tags")],
+                ),
+                field("target.tags", "Tags", Words),
+                field("target.rawSql", "SQL", Long),
+                field("target.expr", "Expression", Long),
+                choice(
+                    "iconColor",
+                    "Colour",
+                    Choice,
+                    &[("", "Plain"), ("green", "Green"), ("orange", "Orange"), ("red", "Red")],
+                ),
+                field("filter.ids", "Only these panel ids", Ids),
+                field("filter.exclude", "All panels except those", Check),
+            ],
+        ),
+        "links" => (
+            "/links",
+            vec![
+                field("title", "Title", Text),
+                choice(
+                    "type",
+                    "Leads to",
+                    Choice,
+                    &[("link", "An address"), ("dashboards", "Dashboards with these tags")],
+                ),
+                field("url", "Address", Text),
+                field("tags", "Tags", Words),
+                field("tooltip", "Hint", Text),
+                field("targetBlank", "Open in a new tab", Check),
+                field("asDropdown", "Fold the list into a menu", Check),
+                field("keepTime", "Keep the time range", Check),
+                field("includeVars", "Keep the variables", Check),
+            ],
+        ),
+        _ => return None,
+    };
+    Some(found)
+}
+
+fn general() -> Vec<Field> {
+    use Kind::*;
+    vec![
+        field("title", "Title", Text),
+        field("description", "Description", Long),
+        field("tags", "Tags, separated by commas", Words),
+        field("timezone", "Time zone, empty for the browser's", Text),
+        field("time.from", "Time range from", Text),
+        field("time.to", "Time range to", Text),
+        choice(
+            "refresh",
+            "Refresh",
+            Choice,
+            &[
+                ("", "Off"),
+                ("10s", "10s"),
+                ("30s", "30s"),
+                ("1m", "1m"),
+                ("5m", "5m"),
+                ("15m", "15m"),
+            ],
+        ),
+    ]
+}
+
+fn text(value: &Value) -> String {
+    value.as_str().unwrap_or_default().to_owned()
+}
+
+fn at<'a>(item: &'a Value, path: &str) -> &'a Value {
+    path.split('.').fold(item, |value, key| &value[key])
+}
+
+/// What the form shows for a stored value.
+fn shown(kind: Kind, value: &Value) -> String {
+    match (kind, value) {
+        (Kind::Check, value) => (*value == true).to_string(),
+        (Kind::Words | Kind::Ids, Value::Array(list)) => {
+            let words: Vec<String> = list.iter().map(|v| shown(Kind::Text, v)).collect();
+            words.join(", ")
+        }
+        (Kind::Source, Value::Object(source)) => source.get("uid").map(text).unwrap_or_default(),
+        (_, Value::String(s)) => s.clone(),
+        (_, Value::Number(n)) => n.to_string(),
+        // Some query variables keep their query inside an object.
+        (_, Value::Object(map)) => map.get("query").map(text).unwrap_or_default(),
+        _ => String::new(),
+    }
+}
+
+/// Writes what changed. Settings the form left alone keep their stored shape.
+fn apply(item: &mut Value, fields: &[Field], form: &HashMap<String, String>, sources: &[(String, String, String)]) {
+    for field in fields {
+        let typed = match form.get(field.path) {
+            Some(typed) => typed.trim().replace("\r\n", "\n"),
+            None if field.kind == Kind::Check => "false".into(),
+            None => continue,
+        };
+        let typed = if field.kind == Kind::Check && typed == "on" {
+            "true".into()
+        } else {
+            typed
+        };
+        if typed == shown(field.kind, at(item, field.path)).trim() {
+            continue;
+        }
+        let words = || typed.split(',').map(str::trim).filter(|w| !w.is_empty());
+        let value = match field.kind {
+            Kind::Check => json!(typed == "true"),
+            Kind::Number => json!(typed.parse::<i64>().unwrap_or(0)),
+            Kind::Words => json!(words().collect::<Vec<_>>()),
+            Kind::Ids => json!(words().filter_map(|w| w.parse::<i64>().ok()).collect::<Vec<_>>()),
+            Kind::Source => match sources.iter().find(|s| s.0 == typed) {
+                Some(source) => json!({ "uid": source.0, "type": source.2 }),
+                None => Value::Null,
+            },
+            Kind::Text | Kind::Long | Kind::Choice => json!(typed),
+        };
+        let mut place = &mut *item;
+        for key in field.path.split('.') {
+            if !place.is_object() {
+                *place = Value::Object(Map::new());
+            }
+            place = &mut place[key];
+        }
+        *place = value;
+    }
+}
+
+struct Change {
+    path: String,
+    from: String,
+    to: String,
+}
+
+struct Version {
+    number: i64,
+    by: String,
+    message: String,
+    when: String,
+}
+
+#[derive(Template)]
+#[template(path = "settings.html")]
+struct Page {
+    shell: Shell,
+    uid: String,
+    title: String,
+    back: String,
+    action: String,
+    tabs: [(&'static str, &'static str); 6],
+    tab: String,
+    version: i64,
+    /// The form of the general tab, or of the entry being edited.
+    fields: Vec<Field>,
+    /// Names of the entries of a list tab.
+    items: Vec<String>,
+    /// Which entry `fields` belongs to.
+    item: Option<usize>,
+    adding: bool,
+    versions: Vec<Version>,
+    from: i64,
+    changes: Vec<Change>,
+    json: String,
+    error: Option<String>,
+}
+
+async fn sources(pool: &PgPool, org_id: i64) -> Result<Vec<(String, String, String)>, Error> {
+    let found = sqlx::query_as("SELECT uid, name, kind FROM data_source WHERE org_id = $1 ORDER BY name")
+        .bind(org_id)
+        .fetch_all(pool)
+        .await?;
+    Ok(found)
+}
+
+async fn editor(base: &Base, pool: &PgPool, me: Result<Session, Error>) -> Result<(Shell, Session), StatusCode> {
+    let (shell, me) = open(base, pool, me, "dashboards").await?;
+    me.require_editor().map_err(|e| e.status())?;
+    Ok((shell, me))
+}
+
+fn clip(value: &Value) -> String {
+    let text = if value.is_null() {
+        "(not set)".to_owned()
+    } else {
+        value.to_string()
+    };
+    match text.char_indices().nth(MAX_SHOWN) {
+        Some((end, _)) => format!("{}...", &text[..end]),
+        None => text,
+    }
+}
+
+async fn render(
+    base: Base,
+    pool: PgPool,
+    me: Result<Session, Error>,
+    uid: String,
+    params: HashMap<String, String>,
+    error: Option<Error>,
+) -> Response {
+    let (shell, me) = match editor(&base, &pool, me).await {
+        Ok(opened) => opened,
+        Err(status) => return problem(base, status),
+    };
+    let tab = params.get("tab").map_or("general", String::as_str);
+    let tab = TABS.iter().find(|t| t.0 == tab).map_or("general", |t| t.0);
+    let number = |name: &str| params.get(name).and_then(|v| v.parse::<i64>().ok());
+    let data = async {
+        let Json(found) = store::one(me.clone(), State(pool.clone()), Path(uid.clone())).await?;
+        let board = &found["dashboard"];
+        let version = board["version"].as_i64().unwrap_or_default();
+        let mut view = Page {
+            shell,
+            title: text(&board["title"]),
+            back: base.url(&format!("/d/{uid}")),
+            action: base.url(&format!("/dashboard/settings/{uid}")),
+            tabs: TABS,
+            tab: tab.to_owned(),
+            version,
+            fields: Vec::new(),
+            items: Vec::new(),
+            item: None,
+            adding: params.get("item").is_some_and(|i| i == "new"),
+            versions: Vec::new(),
+            from: 0,
+            changes: Vec::new(),
+            json: String::new(),
+            error: None,
+            uid: uid.clone(),
+        };
+        let mut shown_item = None;
+        if tab == "general" {
+            view.fields = general();
+            shown_item = Some(board.clone());
+        } else if let Some((place, fields)) = list_of(tab) {
+            let list = board.pointer(place).and_then(Value::as_array);
+            let list = list.map(Vec::as_slice).unwrap_or_default();
+            view.items = list
+                .iter()
+                .map(|item| {
+                    let name = item["name"].as_str().or(item["title"].as_str());
+                    name.filter(|n| !n.is_empty()).unwrap_or("(no name)").to_owned()
+                })
+                .collect();
+            view.item = number("item").map(|i| i as usize).filter(|i| *i < list.len());
+            if let Some(i) = view.item {
+                shown_item = Some(list[i].clone());
+                view.fields = fields;
+            } else if view.adding {
+                shown_item = Some(json!({ "enable": true }));
+                view.fields = fields;
+            }
+        } else if tab == "json" {
+            view.json = serde_json::to_string_pretty(board).unwrap_or_default();
+        } else {
+            let wanted = serde_json::from_value(json!({ "limit": 1000 }))
+                .map_err(|_| Error::new(StatusCode::INTERNAL_SERVER_ERROR, "Bad version query"))?;
+            let Json(listed) =
+                store::versions(me.clone(), State(pool.clone()), Path(uid.clone()), Query(wanted)).await?;
+            view.versions = listed["versions"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|v| Version {
+                    number: v["version"].as_i64().unwrap_or_default(),
+                    by: text(&v["createdBy"]),
+                    message: text(&v["message"]),
+                    when: text(&v["created"])
+                        .chars()
+                        .take(16)
+                        .collect::<String>()
+                        .replace('T', " "),
+                })
+                .collect();
+            if let Some(from) = number("from") {
+                let path = Path((uid.clone(), from as i32, version as i32));
+                let Json(found) = store::diff(me.clone(), State(pool.clone()), path).await?;
+                view.from = from;
+                view.changes = found["changes"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(|c| Change {
+                        path: text(&c["path"]),
+                        from: clip(&c["from"]),
+                        to: clip(&c["to"]),
+                    })
+                    .collect();
+            }
+        }
+        if let Some(item) = shown_item {
+            let sources = sources(&pool, me.org_id).await?;
+            for field in &mut view.fields {
+                field.value = shown(field.kind, at(&item, field.path));
+                if field.kind == Kind::Source {
+                    field.choices = std::iter::once((String::new(), "Default".to_owned()))
+                        .chain(sources.iter().map(|s| (s.0.clone(), s.1.clone())))
+                        .collect();
+                }
+                // A value the list does not know is offered as it is, so saving keeps it.
+                if matches!(field.kind, Kind::Choice | Kind::Number | Kind::Source)
+                    && !field.value.is_empty()
+                    && !field.choices.iter().any(|c| c.0 == field.value)
+                {
+                    field.choices.push((field.value.clone(), field.value.clone()));
+                }
+            }
+        }
+        Ok::<_, Error>(view)
+    };
+    let mut view = match data.await {
+        Ok(view) => view,
+        Err(error) => return problem(base, error.status()),
+    };
+    let status = error.as_ref().map_or(StatusCode::OK, Error::status);
+    view.error = error.map(|e| e.to_string());
+    page(status, &view)
+}
+
+async fn show(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+    Path(uid): Path<String>,
+    Query(params): Query<HashMap<String, String>>,
+) -> Response {
+    render(base, pool, me, uid, params, None).await
+}
+
+fn refused(message: &'static str) -> Error {
+    Error::new(StatusCode::BAD_REQUEST, message)
+}
+
+/// Applies one form to the dashboard. Returns the dashboard to save.
+fn edited(
+    mut board: Value,
+    form: &HashMap<String, String>,
+    sources: &[(String, String, String)],
+) -> Result<Value, Error> {
+    let field = |name: &str| form.get(name).map(String::as_str).unwrap_or_default();
+    let tab = field("tab");
+    if tab == "general" {
+        if field("title").trim().is_empty() {
+            return Err(refused("A dashboard needs a title"));
+        }
+        apply(&mut board, &general(), form, sources);
+        return Ok(board);
+    }
+    if tab == "json" {
+        let mut typed: Value = serde_json::from_str(field("json")).map_err(|_| refused("That is not valid JSON"))?;
+        if !typed.is_object() {
+            return Err(refused("A dashboard is a JSON object"));
+        }
+        // The address decides which dashboard this is, not the text.
+        typed["uid"] = board["uid"].take();
+        typed["id"] = board["id"].take();
+        return Ok(typed);
+    }
+    let (place, fields) = list_of(tab).ok_or_else(|| refused("Unknown settings"))?;
+    if board.pointer(place).and_then(Value::as_array).is_none() {
+        let mut spot = &mut board;
+        for key in place.split('/').skip(1) {
+            if !spot.is_object() {
+                *spot = json!({});
+            }
+            spot = &mut spot[key];
+        }
+        *spot = json!([]);
+    }
+    let Some(list) = board.pointer_mut(place).and_then(Value::as_array_mut) else {
+        return Err(refused("That list cannot be changed"));
+    };
+    let index = field("item").parse::<usize>().ok().filter(|i| *i < list.len());
+    match (field("action"), index) {
+        ("delete", Some(i)) => {
+            list.remove(i);
+        }
+        ("up", Some(i)) if i > 0 => list.swap(i, i - 1),
+        ("down", Some(i)) if i + 1 < list.len() => list.swap(i, i + 1),
+        ("save", index) => {
+            if tab == "variables" {
+                let name = field("name");
+                if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+                    return Err(refused("A variable name takes letters, digits and _"));
+                }
+                let taken = list
+                    .iter()
+                    .enumerate()
+                    .any(|(i, v)| Some(i) != index && v["name"] == name);
+                if taken {
+                    return Err(refused("Another variable has that name"));
+                }
+            }
+            let i = match index {
+                Some(i) => i,
+                None if list.len() < MAX_ITEMS => {
+                    list.push(json!({}));
+                    list.len() - 1
+                }
+                None => return Err(refused("That is too many entries")),
+            };
+            apply(&mut list[i], &fields, form, sources);
+        }
+        _ => return Err(refused("Nothing to do")),
+    }
+    Ok(board)
+}
+
+async fn change(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+    Path(uid): Path<String>,
+    Form(form): Form<HashMap<String, String>>,
+) -> Response {
+    let me = match me {
+        Ok(me) => me,
+        Err(error) => return problem(base, error.status()),
+    };
+    let field = |name: &str| form.get(name).cloned().unwrap_or_default();
+    let tab = field("tab");
+    let done = async {
+        me.require_editor()?;
+        let (who, state) = (me.clone(), State(pool.clone()));
+        if tab == "versions" {
+            let wanted = serde_json::from_value(json!({ "version": field("restore").parse::<i32>().ok() }))
+                .map_err(|_| refused("Which version?"))?;
+            let _ = store::restore(who, state, Path(uid.clone()), Json(wanted)).await?;
+            return Ok(());
+        }
+        let Json(found) = store::one(who.clone(), state.clone(), Path(uid.clone())).await?;
+        let sources = sources(&pool, me.org_id).await?;
+        let mut dashboard = edited(found["dashboard"].clone(), &form, &sources)?;
+        // The version the form was filled from, so a newer save is not overwritten.
+        dashboard["version"] = json!(field("version").parse::<i64>().ok());
+        let save = store::Save {
+            dashboard,
+            folder_uid: Some(text(&found["meta"]["folderUid"])),
+            folder_id: None,
+            message: Some(field("message")),
+            overwrite: false,
+        };
+        let _ = store::save(who, state, Json(save)).await?;
+        Ok::<_, Error>(())
+    };
+    match done.await {
+        Ok(()) => Redirect::to(&base.url(&format!("/dashboard/settings/{uid}?tab={}", tab_name(&tab)))).into_response(),
+        Err(error) => {
+            let mut params = HashMap::from([("tab".to_owned(), tab)]);
+            if let Some(item) = form.get("item") {
+                params.insert("item".into(), item.clone());
+            }
+            render(base, pool, Ok(me), uid, params, Some(error)).await
+        }
+    }
+}
+
+/// Only a known tab goes back into an address.
+fn tab_name(tab: &str) -> &'static str {
+    TABS.iter().find(|t| t.0 == tab).map_or("general", |t| t.0)
+}
+
+#[cfg(test)]
+mod tests;

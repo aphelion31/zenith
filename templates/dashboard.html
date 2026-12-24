@@ -3,7 +3,7 @@
 {% block content %}
 <div class="heading">
   <h1>{{ title }}</h1>
-  {% if can_edit %}<span class="actions"><a class="btn" data-variant="outline" href="{{ manage }}">Manage</a> <a class="btn" data-variant="outline" href="{{ path }}/panel/new">Add panel</a></span>{% endif %}
+  {% if can_edit %}<span class="actions"><a class="btn" data-variant="outline" href="{{ settings }}">Settings</a> <a class="btn" data-variant="outline" href="{{ manage }}">Manage</a> <a class="btn" data-variant="outline" href="{{ path }}/panel/new">Add panel</a></span>{% endif %}
 </div>
 {% if !links.is_empty() || !tagged.is_empty() %}
 <nav class="board-links" aria-label="Links">

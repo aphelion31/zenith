@@ -750,6 +750,7 @@ async fn draw_marked(
 #[derive(Template)]
 #[template(path = "dashboard.html")]
 struct View {
+    settings: String,
     /// Each annotation query with the address that flips it.
     annotations: Vec<(Toggle, String)>,
     links: Vec<Link>,
@@ -952,6 +953,7 @@ async fn view(
         StatusCode::OK,
         &View {
             shell,
+            settings: base.url(&format!("/dashboard/settings/{uid}")),
             links: direct,
             annotations,
             tagged,
