@@ -213,6 +213,7 @@ struct List {
     query: String,
     state: String,
     folder: String,
+    kind: String,
     states: [(&'static str, &'static str); 6],
     folders: Vec<(String, String)>,
     groups: Vec<Group>,
@@ -267,6 +268,7 @@ async fn listing(
     let param = |name: &str| params.get(name).map(|v| v.trim().to_owned()).unwrap_or_default();
     let (query, state, folder) = (param("q"), param("state"), param("folder"));
     let needle = query.to_lowercase();
+    let kind = param("kind");
 
     let mut folders = BTreeSet::new();
     let mut groups = Vec::new();
@@ -294,6 +296,7 @@ async fn listing(
                 recording: rule["type"] == "recording",
             })
             .filter(|line| state.is_empty() || line.status.state == state)
+            .filter(|line| kind.is_empty() || line.recording == (kind == "recording"))
             .collect();
         if lines.is_empty() {
             continue;
@@ -325,7 +328,7 @@ async fn listing(
             break;
         }
     }
-    let keep = [("q", &query), ("state", &state), ("folder", &folder)]
+    let keep = [("q", &query), ("state", &state), ("folder", &folder), ("kind", &kind)]
         .iter()
         .filter(|(_, value)| !value.is_empty())
         .map(|(name, value)| format!("{name}={}", encode(value)))
@@ -339,6 +342,7 @@ async fn listing(
             query,
             state,
             folder,
+            kind,
             states: [
                 ("", "Any state"),
                 ("firing", "Firing"),

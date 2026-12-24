@@ -1006,6 +1006,8 @@ struct Share {
     image: String,
     /// For a single panel: the code of a frame around it and the address of its picture.
     frame: Option<(String, String)>,
+    /// For a single panel: the form of a new alert rule on its query.
+    rule: Option<String>,
 }
 
 #[derive(Template)]
@@ -1433,6 +1435,10 @@ async fn screen(
         link: format!("{path}?{fixed}"),
         export: base.url(&format!("/dashboard/export/{uid}")),
         image: base.url(&format!("/render/d/{uid}/dashboard?{fixed}")),
+        rule: one
+            .as_ref()
+            .filter(|_| can_edit)
+            .map(|id| base.url(&format!("/alerting/new?dashboard={uid}&panel={}", encode(id)))),
         // The panel goes in as `panelId`, the page's own `viewPanel` is left out.
         frame: one.map(|id| {
             let viewing = format!("&viewPanel={}", encode(&id));

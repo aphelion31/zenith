@@ -1723,7 +1723,7 @@ toggle	alertEnrichmentPreview	n/a	Alert enrichment belongs to the hosted upstrea
 toggle	alertRuleRestore	done
 toggle	alerting.dataSourceManagedRouteProxy	n/a	Hands the pages of data source alerting to an upstream app plugin, Zenith loads no plugins
 toggle	alerting.folderHasRulesLabel	n/a	Labels folder objects for the upstream Kubernetes-style search, Zenith reads rules of a folder from PostgreSQL
-toggle	alerting.gmaOnlyListView	todo	The rule list mixes alert and recording rules, with no separate page or filter by kind
+toggle	alerting.gmaOnlyListView	done	The rule list filters by alert or recording rules
 toggle	alerting.hybridSearch	n/a	Semantic search over the upstream unified storage with an embedding model, Zenith searches rules in PostgreSQL by title and label
 toggle	alerting.legacyGroupsMigration	n/a	Switches a step of an upstream data migration, Zenith has no old data to move
 toggle	alerting.manualAssistantInvestigation	n/a	Depends on the hosted upstream assistant service
@@ -1743,7 +1743,7 @@ toggle	alerting.syncExternalAlertmanager	todo	Imported notification settings are
 toggle	alertingAIAnalyzeCentralStateHistory	n/a	Depends on the hosted upstream assistant service
 toggle	alertingAIGenTemplates	n/a	Depends on the hosted upstream assistant service
 toggle	alertingAlertListPanelEnhancements	todo	The single number of an alert list panel does not link to the alert list with its filters
-toggle	alertingBacktesting	todo	A rule cannot be tested against past data
+toggle	alertingBacktesting	done	The rule editor tests a rule against past data
 toggle	alertingDisableSendAlertsExternal	done	Each org picks where alerts go on /alerting/admin
 toggle	alertingEnrichmentAssistantInvestigations	n/a	Depends on the hosted upstream assistant service
 toggle	alertingEnrichmentPerRule	n/a	Alert enrichment belongs to the hosted upstream product, the open source tree has no code that enriches alerts
@@ -1817,7 +1817,7 @@ toggle	cloudWatchRoundUpEndTime	done
 toggle	configurableSchedulerTick	done	unified_alerting.scheduler_tick_interval is honoured without a toggle
 toggle	connectionsFilterSidebar	todo	The add source page lists every type with no way to filter it
 toggle	crashDetection	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
-toggle	createAlertRuleFromPanel	todo	A panel has no way to start an alert rule from its query
+toggle	createAlertRuleFromPanel	done	A panel shown on its own starts a rule from its first query
 toggle	cujTracking	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
 toggle	dashboard.notebookAnnotations	todo	A dashboard panel cannot be added to a notebook, so its annotations are not copied either
 toggle	dashboard.notebookComments	todo	Notebook cells cannot be commented on

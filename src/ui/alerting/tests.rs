@@ -921,3 +921,29 @@ async fn oauth2_takes_the_api_shape_and_a_proxy(pool: PgPool) {
     let path = format!("{api_path}/{}", made["uid"].as_str().unwrap());
     assert_eq!(call(&pool, "PUT", &path, ADMIN, Some(moved)).await.0, 400);
 }
+
+#[sqlx::test]
+async fn a_rule_is_tested_on_past_data_started_from_a_panel_and_filtered(pool: PgPool) {
+    setup(&pool).await;
+    let posted = form("Load", "0", "backtest");
+    let (status, _, html) = send(&pool, "superadmin", "/alerting/new", Some(&posted)).await;
+    assert!(status == 200 && html.contains("Pending to Firing"), "{html}");
+    assert_eq!(call(&pool, "GET", RULES, ADMIN, None).await.1, json!([]));
+
+    let board = json!({ "dashboard": { "uid": "d1", "title": "Hosts", "panels": [{ "id": 4, "title": "CPU load",
+        "type": "timeseries", "datasource": { "uid": "test" }, "targets": [{ "refId": "A", "stringInput": "7,8" }] }] } });
+    api(&pool, "POST", "/api/dashboards/db", board).await;
+    let (status, _, html) = send(&pool, "superadmin", "/alerting/new?dashboard=d1&panel=4", None).await;
+    assert!(
+        status == 200 && html.contains("value=\"CPU load\"") && html.contains("7,8"),
+        "{html}"
+    );
+
+    let saved = form("Fresh", "0", "save").replace("folder=infra", "folder=&new_folder=Night");
+    let (status, _, html) = send(&pool, "superadmin", "/alerting/new", Some(&saved)).await;
+    assert_eq!(status, 303, "{html}");
+    let (_, _, html) = send(&pool, "superadmin", "/alerting?kind=alerting", None).await;
+    assert!(html.contains("Night / disk") && html.contains("Fresh"), "{html}");
+    let (_, _, html) = send(&pool, "superadmin", "/alerting?kind=recording", None).await;
+    assert!(!html.contains("Night / disk"), "{html}");
+}
