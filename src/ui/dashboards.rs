@@ -343,8 +343,13 @@ async fn create(
         Err(status) => return problem(base, status),
     };
     let title = form.get("title").cloned().unwrap_or_default();
+    let filtered = match default_filters(&pool, me.org_id).await {
+        Ok(variables) => variables,
+        Err(error) => return problem(base, Error::from(error).status()),
+    };
     let save = store::Save {
-        dashboard: json!({ "title": title, "panels": [], "layout": { "kind": "AutoGridLayout" } }),
+        dashboard: json!({ "title": title, "panels": [], "layout": { "kind": "AutoGridLayout" },
+                           "templating": { "list": filtered } }),
         folder_uid: None,
         folder_id: None,
         message: None,
@@ -367,6 +372,25 @@ async fn create(
             },
         ),
     }
+}
+
+/// What a new dashboard starts with when its default source can filter and group.
+async fn default_filters(pool: &PgPool, org_id: i64) -> Result<Vec<Value>, sqlx::Error> {
+    let found: Option<(String, String)> =
+        sqlx::query_as("SELECT uid, kind FROM data_source WHERE org_id = $1 AND is_default")
+            .bind(org_id)
+            .fetch_optional(pool)
+            .await?;
+    Ok(found
+        .filter(|(_, kind)| kind == "prometheus" || kind == "loki")
+        .map(|(uid, kind)| {
+            let source = json!({ "uid": uid, "type": kind });
+            vec![
+                json!({ "name": "filters", "label": "Filters", "type": "adhoc", "datasource": source }),
+                json!({ "name": "groupby", "label": "Group by", "type": "groupby", "datasource": source }),
+            ]
+        })
+        .unwrap_or_default())
 }
 
 // ---- time range

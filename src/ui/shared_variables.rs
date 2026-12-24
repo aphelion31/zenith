@@ -26,13 +26,15 @@ use crate::{
 };
 
 /// (type, label)
-const TYPES: [(&str, &str); 6] = [
+const TYPES: [(&str, &str); 8] = [
     ("query", "Asked from a data source"),
     ("custom", "A list of values"),
     ("constant", "One fixed value"),
     ("textbox", "Typed by the reader"),
     ("interval", "A list of time steps"),
     ("datasource", "The data sources of one type"),
+    ("switch", "On or off"),
+    ("groupby", "Labels to group by"),
 ];
 const LIST: &str = "/dashboards/variables";
 
@@ -117,6 +119,8 @@ struct Fields {
     source: String,
     multi: bool,
     all: bool,
+    /// Appears on every dashboard of its folder without being linked.
+    global: bool,
     version: i64,
     /// Folder uid, empty for the top level.
     folder: String,
@@ -132,6 +136,7 @@ impl Fields {
             source: field("source"),
             multi: form.contains_key("multi"),
             all: form.contains_key("all"),
+            global: form.contains_key("global"),
             version: field("version").parse().unwrap_or_default(),
             folder: field("folder"),
         }
@@ -150,6 +155,7 @@ impl Fields {
             source: text(&model["datasource"]["uid"]),
             multi: model["multi"] == true,
             all: model["includeAll"] == true,
+            global: model["global"] == true,
             version: element["version"].as_i64().unwrap_or_default(),
             folder: text(&element["meta"]["folderUid"]),
         }
@@ -175,7 +181,8 @@ impl Fields {
         model["type"] = json!(self.kind);
         model["multi"] = json!(self.multi);
         model["includeAll"] = json!(self.all);
-        if self.kind == "query" && !self.source.is_empty() {
+        model["global"] = json!(self.global);
+        if matches!(self.kind.as_str(), "query" | "groupby") && !self.source.is_empty() {
             model["datasource"] = json!({ "uid": self.source });
         }
         Ok(model)
@@ -189,7 +196,7 @@ struct Edit {
     /// Empty for a new variable.
     uid: String,
     f: Fields,
-    types: [(&'static str, &'static str); 6],
+    types: [(&'static str, &'static str); 8],
     /// (uid, name) of the sources this account may query.
     sources: Vec<(String, String)>,
     folders: Vec<folders::Choice>,

@@ -1434,7 +1434,7 @@ resource	GlobalRole	done
 resource	GlobalRoleBinding	todo	A global role is assigned per org, no binding holds in every org
 resource	GridLayout	done
 resource	GridLayoutItem	done
-resource	GroupByVariable	todo	There is no group by variable
+resource	GroupByVariable	done
 resource	HistoricJob	todo	Git sync shows only its last result, there is no list of jobs
 resource	IntervalVariable	done
 resource	Job	todo	Git sync shows only its last result, there is no list of jobs
@@ -1465,7 +1465,7 @@ resource	SecureValue	todo	No external secret stores (app row secret)
 resource	ServiceAccount	done
 resource	ShortURL	done
 resource	Snapshot	done
-resource	SwitchVariable	todo	There is no on and off switch variable
+resource	SwitchVariable	done
 resource	TabsLayout	done
 resource	TabsLayoutTab	done
 resource	Team	done
@@ -1474,7 +1474,7 @@ resource	TeamLBACRule	n/a	Paid upstream feature: label based access control per 
 resource	TextVariable	done	Edited in dashboard settings and applied on the dashboard
 resource	Transformation	done
 resource	User	done
-resource	Variable	todo	No folder or org variables that appear on dashboards by themselves
+resource	Variable	done
 resource	VizConfig	done	Panel options and field config, options still missing are tracked by the panel rows
 route	${CONNECTIONS_URL}/:name/edit	done	/sources/edit/{uid}
 route	${CONNECTIONS_URL}/new	done	/sources/new chooses a type, then its form
@@ -1894,7 +1894,7 @@ toggle	folderPickerCreatePermission	n/a	Splits a create-only permission from edi
 toggle	folders.parallelDashboardDeleteConcurrency	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
 toggle	frontend.disableGrafanaLive	todo	Live cannot be switched off, ZENITH_LIVE_MAX_CONNECTIONS must be at least 1
 toggle	frontendService.reducedBootDataAPI	n/a	Switches which upstream API serves a request, Zenith has one API
-toggle	globalDashboardVariables	todo	Shared variables must be linked into each dashboard, a folder or org variable does not appear by itself
+toggle	globalDashboardVariables	done
 toggle	grafana.annotationsProxyAPIVersion	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	grafana.announcementBannerDismissible	n/a	Paid upstream feature: announcement banners are not in the open source tree
 toggle	grafana.assistantPageCanvas	n/a	Depends on the hosted upstream assistant service
@@ -1910,7 +1910,7 @@ toggle	grafana.customDashboardTemplates	n/a	Paid upstream feature: custom dashbo
 toggle	grafana.customizableMegaMenu	todo	The navigation cannot be customised
 toggle	grafana.dashboardAutoGridDefault	done
 toggle	grafana.dashboardComposer	n/a	Depends on the hosted upstream assistant service
-toggle	grafana.dashboardGlobalVariables	todo	Shared variables must be linked into each dashboard, a folder or org variable does not appear by itself
+toggle	grafana.dashboardGlobalVariables	done
 toggle	grafana.dashboardPreferences	todo	No org, folder or user defaults for new dashboards and panels
 toggle	grafana.dashboardPreviewMode	done	Viewing and editing are separate pages
 toggle	grafana.dashboardQuestions	n/a	Only plugins answer the saved questions, Zenith loads no plugins
@@ -2042,7 +2042,7 @@ toggle	metricsFromProfiles	todo	Metrics cannot be created from profiles
 toggle	mlExpressions	n/a	Needs the hosted upstream Machine Learning app
 toggle	multiTenantTempCredentials	n/a	Signs in through the hosted upstream service, Zenith assumes roles directly
 toggle	newClickhouseConfigPageDesign	n/a	ClickHouse is a plugin that is not among the data sources of Zenith
-toggle	newDashboardWithFiltersAndGroupBy	todo	New dashboards do not get filter and group by variables
+toggle	newDashboardWithFiltersAndGroupBy	done
 toggle	newInfluxDSConfigPageDesign	n/a	Switches between upstream page designs, Zenith has its own interface
 toggle	newShareReportDrawer	n/a	Scheduled reports are a paid upstream feature
 toggle	oauthRequireSubClaim	n/a	Upstream sign-in internals: Orbit signs people in
