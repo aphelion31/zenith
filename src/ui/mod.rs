@@ -7,6 +7,7 @@ mod admin;
 mod alerting;
 pub mod chart;
 mod dashboards;
+mod explore;
 mod library;
 mod markdown;
 mod options;
@@ -123,6 +124,7 @@ fn routes(base: Base) -> Router<AppState> {
         .merge(sources::router())
         .merge(admin::router())
         .merge(library::router())
+        .merge(explore::router())
         .fallback(not_found)
         .layer(middleware::from_fn_with_state(base.clone(), security))
         .layer(Extension(base))

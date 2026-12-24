@@ -1572,7 +1572,7 @@ route	/dashboards/variables/edit/:name	todo
 route	/dashboards/variables/new	todo
 route	/datasources/correlations	done	/sources/correlations lists, adds, changes and removes
 route	/drilldown	todo
-route	/explore	todo
+route	/explore	done	One query at a time: chart, table or log lines, history with stars, add to a dashboard
 route	/explore/metrics/*	todo
 route	/femt	todo
 route	/frontend	todo

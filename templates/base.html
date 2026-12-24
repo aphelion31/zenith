@@ -29,6 +29,7 @@
     <a href="{{ shell.base.url("/") }}" {% if shell.section == "now" %}aria-current="page"{% endif %}>Now</a>
     <a href="{{ shell.base.url("/dashboards") }}" {% if shell.section == "dashboards" %}aria-current="page"{% endif %}>Dashboards</a>
     <a href="{{ shell.base.url("/alerting") }}" {% if shell.section == "alerts" %}aria-current="page"{% endif %}>Alerts</a>
+    <a href="{{ shell.base.url("/explore") }}" {% if shell.section == "explore" %}aria-current="page"{% endif %}>Explore</a>
     <a href="{{ shell.base.url("/sources") }}" {% if shell.section == "sources" %}aria-current="page"{% endif %}>Sources</a>
     {% if user.admin %}<a href="{{ shell.base.url("/admin") }}" {% if shell.section == "admin" %}aria-current="page"{% endif %}>Admin</a>{% endif %}
   </nav>
