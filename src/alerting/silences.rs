@@ -54,7 +54,7 @@ impl Condition {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Draft {
+pub struct Draft {
     #[serde(default)]
     id: String,
     matchers: Vec<Condition>,
@@ -134,7 +134,7 @@ pub async fn apply(pool: &PgPool, org_id: i64, now: DateTime<Utc>, alerts: &mut 
     Ok(())
 }
 
-async fn list(me: Session, State(pool): State<PgPool>) -> Result<Json<Vec<Value>>, Error> {
+pub async fn list(me: Session, State(pool): State<PgPool>) -> Result<Json<Vec<Value>>, Error> {
     let rows: Vec<Silence> = sqlx::query_as("SELECT * FROM silence WHERE org_id = $1 ORDER BY ends_at DESC, id")
         .bind(me.org_id)
         .fetch_all(&pool)
@@ -143,7 +143,7 @@ async fn list(me: Session, State(pool): State<PgPool>) -> Result<Json<Vec<Value>
     Ok(Json(rows.iter().map(|row| row.view(now)).collect()))
 }
 
-async fn read(me: Session, State(pool): State<PgPool>, Path(id): Path<String>) -> Result<Json<Value>, Error> {
+pub async fn read(me: Session, State(pool): State<PgPool>, Path(id): Path<String>) -> Result<Json<Value>, Error> {
     let row: Option<Silence> = sqlx::query_as("SELECT * FROM silence WHERE org_id = $1 AND id = $2")
         .bind(me.org_id)
         .bind(id)
@@ -153,7 +153,7 @@ async fn read(me: Session, State(pool): State<PgPool>, Path(id): Path<String>) -
 }
 
 /// Creates a silence, or changes the one named by `id`. The author is always the signed-in account.
-async fn save(me: Session, State(pool): State<PgPool>, Json(draft): Json<Draft>) -> Result<Json<Value>, Error> {
+pub async fn save(me: Session, State(pool): State<PgPool>, Json(draft): Json<Draft>) -> Result<Json<Value>, Error> {
     me.require_editor()?;
     draft.check()?;
     let sql = if draft.id.is_empty() {
@@ -177,7 +177,7 @@ async fn save(me: Session, State(pool): State<PgPool>, Json(draft): Json<Draft>)
 }
 
 /// Ends a silence now and keeps it as history.
-async fn end(me: Session, State(pool): State<PgPool>, Path(id): Path<String>) -> Result<Json<Value>, Error> {
+pub async fn end(me: Session, State(pool): State<PgPool>, Path(id): Path<String>) -> Result<Json<Value>, Error> {
     me.require_editor()?;
     let ended = sqlx::query(
         "UPDATE silence SET starts_at = LEAST(starts_at, now()), ends_at = LEAST(ends_at, now())

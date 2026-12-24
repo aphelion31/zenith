@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}{% if id.is_empty() %}New silence{% else %}Silence{% endif %} | Zenith{% endblock %}
+{% block content %}
+{% let tab = "silences" %}{% include "alerting_tabs.html" %}
+<h1>{% if id.is_empty() %}New silence{% else %}Silence{% endif %}</h1>
+{% if state == "expired" %}<p class="note">This silence has ended. Saving it with a later end starts it again.</p>{% endif %}
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+<form class="stack" method="post" action="{{ action }}">
+  <label for="matchers">Matchers, one per line, such as team="db" or host=~"web.*"</label>
+  <textarea class="textarea mono" id="matchers" name="matchers" rows="4" spellcheck="false" required>{{ draft.matchers }}</textarea>
+  <label for="starts">Starts, UTC. Empty means now</label>
+  <input class="input" id="starts" name="starts" value="{{ draft.starts }}" placeholder="2026-12-24T15:00">
+  <label for="ends">Ends, UTC. Empty uses the duration</label>
+  <input class="input" id="ends" name="ends" value="{{ draft.ends }}" placeholder="2026-12-24T17:00">
+  <label for="duration">Duration, such as 2h or 1d</label>
+  <input class="input" id="duration" name="duration" value="{{ draft.duration }}">
+  <label for="comment">Why</label>
+  <input class="input" id="comment" name="comment" value="{{ draft.comment }}" required>
+  <div class="actions">
+    {% if can_edit %}<button class="btn" type="submit" name="action" value="save">Save silence</button>
+    <button class="btn" data-variant="outline" type="submit" name="action" value="preview" formnovalidate>Show matching alerts</button>{% endif %}
+  </div>
+</form>
+{% if let Some(alerts) = caught %}
+<h2>Firing alerts it matches now</h2>
+{% if alerts.is_empty() %}<p class="muted">None. It still applies to alerts that start later.</p>
+{% else %}
+<ul class="boards">
+  {% for a in alerts %}<li><div><strong>{{ a.name }}</strong><p class="muted">{{ a.labels }}</p></div></li>{% endfor %}
+</ul>
+{% endif %}
+{% endif %}
+{% endblock %}

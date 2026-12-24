@@ -180,3 +180,73 @@ async fn editing_keeps_what_the_form_does_not_show(pool: PgPool) {
     assert_eq!(rule["data"][0]["relativeTimeRange"]["from"], 300);
     assert_eq!(rule["annotations"]["__panelId__"], "3");
 }
+
+#[sqlx::test]
+async fn firing_alerts_are_listed_with_their_contact_point_and_can_be_silenced(pool: PgPool) {
+    setup(&pool).await;
+    let (status, _, html) = send(&pool, "user", "/alerting/firing", None).await;
+    assert!(status == 200 && html.contains("Nothing fires right now"));
+    add(&pool, "full", "Disk <full>").await;
+    sqlx::query(
+        "INSERT INTO alert_instance (org_id, rule_uid, key, labels, state, value, reason, missed, queries)
+         SELECT org_id, uid, 'a', '{\"host\": \"a\"}', '{\"state\": \"Firing\", \"since\": 1798092000}', 1, '', 0, '{}'
+         FROM alert_rule WHERE uid = 'full'",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let (_, _, html) = send(&pool, "superadmin", "/alerting/firing", None).await;
+    assert!(html.contains("sent to default") && html.contains("/alerting/silences/new?matchers="));
+    assert!(html.contains("host=a") && !html.contains("<full>"));
+    let (_, _, html) = send(&pool, "user", "/alerting/firing", None).await;
+    assert!(!html.contains("/alerting/silences/new"));
+    let (status, _, html) = send(&pool, "user", "/alerting/firing?filter=broken", None).await;
+    assert!(status == 400 && html.contains("A filter looks like"));
+    let (_, _, html) = send(&pool, "user", "/alerting/firing?filter=host%3Db", None).await;
+    assert!(html.contains("No firing alert matches"));
+    let (_, _, html) = send(&pool, "superadmin", "/alerting/silences/new?matchers=host%3Da", None).await;
+    assert!(html.contains(">host=a</textarea>") && html.contains("Disk &#60;full&#62;"));
+}
+
+#[sqlx::test]
+async fn silences_are_created_changed_and_ended_with_plain_forms(pool: PgPool) {
+    let (_, _, html) = send(&pool, "user", "/alerting/silences", None).await;
+    assert!(html.contains("No silence yet") && !html.contains("/alerting/silences/new"));
+    let form = "matchers=team%3D%22db%22%0Ahost%21~%22a.*%22&starts=&ends=&duration=2h&comment=%3Cwork%3E&action=save";
+    assert_eq!(send(&pool, "user", "/alerting/silences/new", Some(form)).await.0, 403);
+    for (bad, said) in [
+        ("matchers=team&duration=2h&comment=x", "a matcher looks like"),
+        ("matchers=team%3Ddb&duration=&comment=x", "Give an end time"),
+        (
+            "matchers=team%3Ddb&starts=soon&duration=1h&comment=x",
+            "a time looks like",
+        ),
+        ("matchers=team%3Ddb&duration=1h&comment=", "Say why"),
+    ] {
+        let (status, _, html) = send(&pool, "superadmin", "/alerting/silences/new", Some(bad)).await;
+        assert!(status == 400 && html.contains(said), "{said}");
+    }
+    let (status, location, html) = send(&pool, "superadmin", "/alerting/silences/new", Some(form)).await;
+    assert_eq!((status, location.as_str()), (303, "/alerting/silences"), "{html}");
+
+    let api = "/api/alertmanager/grafana/api/v2/silences";
+    let saved = call(&pool, "GET", api, ADMIN, None).await.1[0].clone();
+    assert_eq!(saved["matchers"][1]["isRegex"], true);
+    assert_eq!(saved["matchers"][1]["isEqual"], false);
+    let path = format!("/alerting/silences/{}", saved["id"].as_str().unwrap());
+    let (_, _, html) = send(&pool, "superadmin", "/alerting/silences", None).await;
+    assert!(html.contains("Active") && html.contains("&#60;work&#62;") && html.contains("/end"));
+
+    let (status, _, html) = send(&pool, "user", &path, None).await;
+    assert!(status == 200 && !html.contains("Save silence"));
+    let changed = "matchers=team%3Dweb&starts=&ends=2999-01-01T00%3A00&duration=&comment=later";
+    assert_eq!(send(&pool, "superadmin", &path, Some(changed)).await.0, 303);
+    assert_eq!(call(&pool, "GET", api, ADMIN, None).await.1[0]["comment"], "later");
+
+    assert_eq!(send(&pool, "user", &format!("{path}/end"), Some("")).await.0, 403);
+    assert_eq!(send(&pool, "superadmin", &format!("{path}/end"), Some("")).await.0, 303);
+    let ended = call(&pool, "GET", api, ADMIN, None).await.1[0].clone();
+    assert_eq!(ended["status"]["state"], "expired");
+    let (_, _, html) = send(&pool, "superadmin", "/alerting/silences", None).await;
+    assert!(html.contains("Ended") && !html.contains("/end\""));
+}

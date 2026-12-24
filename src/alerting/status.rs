@@ -276,7 +276,7 @@ pub async fn notified(
     Ok(Json(alerts.iter().map(|one| notified_view(one, &groups)).collect()))
 }
 
-async fn notified_groups(
+pub async fn notified_groups(
     me: Session,
     Shared(pool): Shared<PgPool>,
     Params(params): Pairs,

@@ -1,0 +1,5 @@
+<nav class="tabs" aria-label="Alerting">
+  <a href="{{ shell.base.url("/alerting") }}"{% if tab == "rules" %} aria-current="page"{% endif %}>Rules</a>
+  <a href="{{ shell.base.url("/alerting/firing") }}"{% if tab == "firing" %} aria-current="page"{% endif %}>Firing</a>
+  <a href="{{ shell.base.url("/alerting/silences") }}"{% if tab == "silences" %} aria-current="page"{% endif %}>Silences</a>
+</nav>

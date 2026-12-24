@@ -260,7 +260,7 @@ async fn create(
 
 // ---- time range
 
-fn now_ms() -> i64 {
+pub(super) fn now_ms() -> i64 {
     SystemTime::now()
         .duration_since(SystemTime::UNIX_EPOCH)
         .map_or(0, |d| d.as_millis() as i64)
@@ -268,7 +268,7 @@ fn now_ms() -> i64 {
 
 /// `now`, `now-6h`, epoch milliseconds, or `YYYY-MM-DDTHH:MM...` read as UTC (the picker without
 /// script, and absolute times saved in a dashboard).
-fn instant(value: &str, now: i64) -> Option<i64> {
+pub(super) fn instant(value: &str, now: i64) -> Option<i64> {
     if let Some(rest) = value.strip_prefix("now") {
         if rest.is_empty() {
             return Some(now);

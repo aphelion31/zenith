@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Alerts | Zenith{% endblock %}
 {% block content %}
+{% let tab = "rules" %}{% include "alerting_tabs.html" %}
 <div class="heading">
   <h1>Alerts</h1>
   {% if can_add %}<a class="btn" href="{{ shell.base.url("/alerting/new") }}">New rule</a>{% endif %}

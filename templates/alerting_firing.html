@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Firing alerts | Zenith{% endblock %}
+{% block content %}
+{% let tab = "firing" %}{% include "alerting_tabs.html" %}
+<h1>Firing alerts</h1>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+<form class="filter" method="get" action="{{ shell.base.url("/alerting/firing") }}" role="search">
+  <label for="filter">Label matcher</label>
+  <input class="input mono" id="filter" name="filter" type="search" value="{{ filter }}" placeholder='team="db"'>
+  <label><input type="checkbox" name="hide" value="1"{% if hide %} checked{% endif %}> Hide silenced</label>
+  <button class="btn" data-variant="outline" type="submit">Filter</button>
+</form>
+{% if groups.is_empty() %}
+<div class="nodata">
+  {% if !filter.is_empty() || hide %}<p>No firing alert matches. <a class="link" href="{{ shell.base.url("/alerting/firing") }}">Show all</a></p>
+  {% else %}<p>Nothing fires right now. Alerts show up here when a rule's condition holds for its waiting time.</p>{% endif %}
+</div>
+{% endif %}
+{% for g in groups %}
+<h2 class="group">{{ g.labels }} <span class="muted">sent to {{ g.receiver }}</span></h2>
+<ul class="boards">
+  {% for a in g.alerts %}
+  <li>
+    <div>
+      <strong>{{ a.name }}</strong>
+      {% if !a.summary.is_empty() %}<p>{{ a.summary }}</p>{% endif %}
+      <p class="muted">{{ a.labels }}</p>
+      <p class="muted">{% if let Some(since) = a.since %}<span>Since <time data-t="{{ since.t }}" data-full>{{ since.text }}</time></span>{% endif %}{% for id in a.silences %}<a class="tag" href="{{ shell.base.url("/alerting/silences/") }}{{ id|urlencode_strict }}">Silenced</a>{% endfor %}</p>
+    </div>
+    {% if can_silence && a.silences.is_empty() %}<a class="btn" data-variant="outline" href="{{ shell.base.url("/alerting/silences/new") }}?{{ a.silence }}">Silence<span class="sr-only"> {{ a.name }}</span></a>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endfor %}
+{% endblock %}
