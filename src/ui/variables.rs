@@ -178,6 +178,7 @@ async fn table_query(
             Values::Number(v) => v.iter().flatten().map(f64::to_string).collect(),
             Values::Bool(v) => v.iter().flatten().map(bool::to_string).collect(),
             Values::Time(v) => v.iter().flatten().map(i64::to_string).collect(),
+            Values::Nested(_) => Vec::new(),
         }
     };
     let named = |name: &str| frame.fields.iter().find(|f| f.name == name).map(|f| column(&f.values));

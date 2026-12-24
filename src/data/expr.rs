@@ -6,7 +6,10 @@ use std::collections::{BTreeMap, HashMap};
 
 use serde_json::Value;
 
-use super::query::{Outcome, Range, duration};
+use super::{
+    query::{Outcome, Range, duration},
+    sqlexpr,
+};
 use crate::frame::{Field, Frame, Labels, Values};
 
 const MAX_TEXT: usize = 1000;
@@ -617,8 +620,32 @@ fn run(query: &Value, node: Option<&Node>, results: &BTreeMap<String, Outcome>, 
     Ok(frames(items))
 }
 
+/// The words of a SQL expression, those naming a query are the tables it reads.
+fn words(query: &Value) -> impl Iterator<Item = &str> {
+    let text = query["expression"].as_str().unwrap_or_default();
+    text.split(|c: char| !c.is_alphanumeric() && c != '_')
+}
+
+async fn sql_expression(query: &Value, results: &BTreeMap<String, Outcome>) -> Outcome {
+    let mut inputs: Vec<(&str, &[Frame])> = Vec::new();
+    for word in words(query) {
+        let Some((name, outcome)) = results.get_key_value(word) else {
+            continue;
+        };
+        if inputs.iter().any(|(seen, _)| seen.eq_ignore_ascii_case(name)) {
+            continue;
+        }
+        match outcome {
+            Ok(frames) => inputs.push((name, frames)),
+            Err(_) => return Err(format!("Query {name} failed")),
+        }
+    }
+    let statement = query["expression"].as_str().unwrap_or_default();
+    sqlexpr::run(statement, &inputs).await
+}
+
 /// Runs every expression after the queries and expressions it reads, each over its own window.
-pub fn evaluate(expressions: BTreeMap<String, (Value, Range)>, results: &mut BTreeMap<String, Outcome>) {
+pub async fn evaluate(expressions: BTreeMap<String, (Value, Range)>, results: &mut BTreeMap<String, Outcome>) {
     let mut pending = Vec::new();
     for (ref_id, (query, range)) in expressions {
         let node = if query["type"] == "math" {
@@ -635,7 +662,7 @@ pub fn evaluate(expressions: BTreeMap<String, (Value, Range)>, results: &mut BTr
         pending.push((ref_id, query, range, node));
     }
     loop {
-        let ready = pending.iter().position(|(_, query, _, node)| {
+        let ready = pending.iter().position(|(id, query, _, node)| {
             let mut needs = Vec::new();
             match node {
                 Some(node) => variables(node, &mut needs),
@@ -645,12 +672,21 @@ pub fn evaluate(expressions: BTreeMap<String, (Value, Range)>, results: &mut BTr
                 }
                 None => needs.push(source_of(query)),
             }
+            if query["type"] == "sql" {
+                needs = words(query).collect();
+            }
             // A name that is no query at all does not block, running it reports the mistake.
-            needs.iter().all(|name| !pending.iter().any(|(id, ..)| id == name))
+            needs
+                .iter()
+                .all(|name| *id == *name || !pending.iter().any(|(other, ..)| other == name))
         });
         let Some(ready) = ready else { break };
         let (ref_id, query, range, node) = pending.remove(ready);
-        let outcome = run(&query, node.as_ref(), results, range);
+        let outcome = if query["type"] == "sql" {
+            sql_expression(&query, results).await
+        } else {
+            run(&query, node.as_ref(), results, range)
+        };
         results.insert(ref_id, outcome);
     }
     for (ref_id, ..) in pending {

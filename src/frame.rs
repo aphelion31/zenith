@@ -14,6 +14,8 @@ pub enum Values {
     Number(Vec<Option<f64>>),
     Text(Vec<Option<String>>),
     Bool(Vec<Option<bool>>),
+    /// A list of frames in every row, each already in the wire format.
+    Nested(Vec<Value>),
 }
 
 impl Values {
@@ -23,6 +25,7 @@ impl Values {
             Self::Number(v) => v.len(),
             Self::Text(v) => v.len(),
             Self::Bool(v) => v.len(),
+            Self::Nested(v) => v.len(),
         }
     }
 }
@@ -75,6 +78,7 @@ impl Frame {
                     Values::Number(_) => "number",
                     Values::Text(_) => "string",
                     Values::Bool(_) => "boolean",
+                    Values::Nested(_) => "nestedFrames",
                 };
                 json!({ "name": field.name, "type": kind, "labels": field.labels })
             })
@@ -87,6 +91,7 @@ impl Frame {
                 Values::Number(v) => json!(v),
                 Values::Text(v) => json!(v),
                 Values::Bool(v) => json!(v),
+                Values::Nested(v) => json!(v),
             })
             .collect();
         let mut schema = json!({ "refId": ref_id, "name": self.name, "fields": fields });

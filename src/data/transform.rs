@@ -105,6 +105,12 @@ fn one(mut frames: Vec<Frame>, id: &str, options: &Value) -> Result<Vec<Frame>, 
                 .map(|frame| group_by(frame, options))
                 .collect::<Result<_, _>>()?;
         }
+        "groupToNestedTable" => {
+            frames = frames
+                .into_iter()
+                .map(|frame| nest(frame, options))
+                .collect::<Result<_, _>>()?;
+        }
         "reduce" => frames = reduce(frames, options)?,
         "histogram" => frames = histogram(frames, options)?,
         "joinByField" | "seriesToColumns" => frames = join(frames, options),
@@ -165,6 +171,7 @@ fn cell(field: &Field, row: usize) -> Value {
         Values::Number(v) => json!(v.get(row).copied().flatten()),
         Values::Text(v) => json!(v.get(row).cloned().flatten()),
         Values::Bool(v) => json!(v.get(row).copied().flatten()),
+        Values::Nested(v) => v.get(row).cloned().unwrap_or_default(),
     }
 }
 
@@ -178,6 +185,7 @@ fn values_like(like: &Values, cells: &[Value]) -> Values {
         Values::Number(_) => numbers(cells),
         Values::Text(_) => Values::Text(cells.iter().map(|c| c.as_str().map(str::to_owned)).collect()),
         Values::Bool(_) => Values::Bool(cells.iter().map(Value::as_bool).collect()),
+        Values::Nested(_) => Values::Nested(cells.to_vec()),
     }
 }
 
@@ -434,6 +442,41 @@ fn group_by(frame: Frame, options: &Value) -> Result<Frame, String> {
         }
     }
     Ok(with_fields(&frame, fields))
+}
+
+/// Like `groupBy`, with the other columns of each group as a table inside its row.
+fn nest(frame: Frame, options: &Value) -> Result<Frame, String> {
+    let operation = |field: &Field| options["fields"][&field.name]["operation"].as_str();
+    let by: Vec<&Field> = frame
+        .fields
+        .iter()
+        .filter(|f| operation(f) == Some("groupby"))
+        .collect();
+    if by.is_empty() {
+        return Ok(frame);
+    }
+    let kept: Vec<&Field> = frame
+        .fields
+        .iter()
+        .filter(|f| !matches!(operation(f), Some("groupby" | "aggregate")))
+        .collect();
+    let rows = groups((0..height(&frame)).map(|row| {
+        let key: Vec<Value> = by.iter().map(|field| cell(field, row)).collect();
+        json!(key).to_string()
+    }));
+    let tables = rows
+        .iter()
+        .map(|group| {
+            let fields = kept
+                .iter()
+                .map(|field| like(field, &group.iter().map(|row| cell(field, *row)).collect::<Vec<_>>()))
+                .collect();
+            json!([with_fields(&frame, fields).to_json(&frame.ref_id)])
+        })
+        .collect();
+    let mut out = group_by(frame, options)?;
+    out.fields.push(Field::new("__nestedFrames", Values::Nested(tables)));
+    Ok(out)
 }
 
 fn reduce(frames: Vec<Frame>, options: &Value) -> Result<Vec<Frame>, String> {
@@ -911,6 +954,7 @@ fn convert(values: &Values, to: &str) -> Result<Values, String> {
         Values::Number(v) => v.iter().map(|c| json!(c)).collect(),
         Values::Text(v) => v.iter().map(|c| json!(c)).collect(),
         Values::Bool(v) => v.iter().map(|c| json!(c)).collect(),
+        Values::Nested(v) => v.clone(),
     };
     let number = |c: &Value| match c {
         Value::Bool(b) => Some(f64::from(u8::from(*b))),
