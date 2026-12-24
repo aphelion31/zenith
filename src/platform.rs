@@ -424,6 +424,9 @@ const SETTINGS: &[(&str, Check)] = &[
     ("quota.org_user", limit),
     ("quota.user_org", limit),
     ("recording_rules.default_datasource_uid", |v| !v.is_empty()),
+    ("remote.alertmanager.tenant", |v| !v.is_empty()),
+    ("remote.alertmanager.timeout", span),
+    ("remote.alertmanager.url", web),
     ("server.root_url", |v| {
         v.starts_with("https://") || v.starts_with("http://")
     }),
