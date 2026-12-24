@@ -42,6 +42,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route(LIST, get(list))
         .route("/dashboards/variables/new", get(new).post(create))
+        .route("/dashboards/variables/promote", axum::routing::post(promote))
         .route("/dashboards/variables/edit/{uid}", get(edit).post(change))
 }
 
@@ -69,6 +70,19 @@ struct List {
     shell: Shell,
     variables: Vec<Entry>,
     can_edit: bool,
+    /// Local variables defined alike in several dashboards, for who may share them.
+    repeated: Vec<(String, String, String)>,
+}
+
+async fn promote(Extension(base): Extension<Base>, State(pool): State<PgPool>, me: Me, Form(form): Posted) -> Response {
+    let done = async {
+        let id = form.get("cluster").cloned().unwrap_or_default();
+        crate::dashboards::variables::share(me?, pool, id).await
+    };
+    match done.await {
+        Ok(()) => axum::response::Redirect::to(&base.url(LIST)).into_response(),
+        Err(error) => problem(base, error.status()),
+    }
 }
 
 async fn list(
@@ -85,10 +99,14 @@ async fn list(
     let found = async {
         let folder = params.get("folder").map_or("", String::as_str);
         let wanted = json!({ "kind": 2, "perPage": 500, "folderFilterUIDs": folder });
-        let Json(found) = library::list(me, State(pool), Query(input(wanted)?)).await?;
-        Ok::<_, Error>(found)
+        let repeated = match can_edit && folder.is_empty() {
+            true => crate::dashboards::variables::repeated(&pool, &me).await?,
+            false => Vec::new(),
+        };
+        let Json(found) = library::list(me, State(pool.clone()), Query(input(wanted)?)).await?;
+        Ok::<_, Error>((found, repeated))
     };
-    let found = match found.await {
+    let (found, repeated) = match found.await {
         Ok(found) => found,
         Err(error) => return problem(base, error.status()),
     };
@@ -107,6 +125,7 @@ async fn list(
         shell,
         variables,
         can_edit,
+        repeated,
     };
     page(StatusCode::OK, &view)
 }
