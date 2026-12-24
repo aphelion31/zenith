@@ -34,7 +34,7 @@ found=no
 for id in $(gh run list --workflow ci.yml --commit "$sha" --limit 5 --json databaseId --jq '.[].databaseId'); do
   if gh run download "$id" --name zenith-image --dir "$tmp" 2>/dev/null; then found=yes; break; fi
 done
-[ "$found" = yes ] || { echo "CI keeps no image for $sha (yet), push it and wait for the image job" >&2; exit 3; }
+[ "$found" = yes ] || { echo "CI keeps no image for $sha (yet), start one with: gh workflow run ci.yml --ref <branch>" >&2; exit 3; }
 echo "sending the image to $host"
 gzip -c "$tmp/zenith.tar" | run 'gunzip | docker load' >/dev/null
 
