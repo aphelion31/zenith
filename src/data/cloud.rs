@@ -29,7 +29,7 @@ pub(super) async fn endpoint(source: &DataSource, vendor: &str) -> Result<(Clien
         "" => vendor,
         own => own,
     };
-    Ok((http::guarded_client(base).await?, base.to_owned()))
+    Ok((http::source_client(source, base).await?, base.to_owned()))
 }
 
 fn setting<'a>(source: &'a DataSource, name: &str) -> Result<&'a str, String> {

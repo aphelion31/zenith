@@ -1327,6 +1327,191 @@ async fn math_between_queries_stays_within_its_memory_limit(pool: PgPool) {
     assert_eq!(super::Limits::from(&settings).math_memory, 10);
 }
 
+/// A SOCKS5 proxy that leads every connection to `to`, and notes the user and the address asked for.
+async fn socks_proxy(
+    to: String,
+    tls: Option<tokio_rustls::TlsAcceptor>,
+) -> (String, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
+    use tokio::io::{AsyncRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _};
+
+    async fn serve(mut near: impl AsyncRead + AsyncWrite + Unpin, to: String, seen: &std::sync::Mutex<Vec<String>>) {
+        let mut head = [0; 2];
+        near.read_exact(&mut head).await.unwrap();
+        let mut methods = vec![0; usize::from(head[1])];
+        near.read_exact(&mut methods).await.unwrap();
+        let mut note = String::new();
+        if methods.contains(&2) {
+            near.write_all(&[5, 2]).await.unwrap();
+            near.read_exact(&mut head).await.unwrap();
+            let mut user = vec![0; usize::from(head[1])];
+            near.read_exact(&mut user).await.unwrap();
+            let mut password = vec![0; usize::from(near.read_u8().await.unwrap())];
+            near.read_exact(&mut password).await.unwrap();
+            note = format!(
+                "{}:{} ",
+                String::from_utf8_lossy(&user),
+                String::from_utf8_lossy(&password)
+            );
+            near.write_all(&[1, 0]).await.unwrap();
+        } else {
+            near.write_all(&[5, 0]).await.unwrap();
+        }
+        let mut request = [0; 4];
+        near.read_exact(&mut request).await.unwrap();
+        assert_eq!(request[3], 3, "the name is left to the proxy");
+        let mut name = vec![0; usize::from(near.read_u8().await.unwrap())];
+        near.read_exact(&mut name).await.unwrap();
+        let port = near.read_u16().await.unwrap();
+        note += &format!("{}:{port}", String::from_utf8_lossy(&name));
+        seen.lock().unwrap().push(note);
+        let mut far = tokio::net::TcpStream::connect(to).await.unwrap();
+        near.write_all(&[5, 0, 0, 1, 0, 0, 0, 0, 0, 0]).await.unwrap();
+        let _ = tokio::io::copy_bidirectional(&mut near, &mut far).await;
+    }
+
+    let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let log = seen.clone();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap().to_string();
+    tokio::spawn(async move {
+        loop {
+            let (stream, _) = listener.accept().await.unwrap();
+            let (to, log, tls) = (to.clone(), log.clone(), tls.clone());
+            tokio::spawn(async move {
+                match tls {
+                    Some(tls) => {
+                        if let Ok(stream) = tls.accept(stream).await {
+                            serve(stream, to, &log).await;
+                        }
+                    }
+                    None => serve(stream, to, &log).await,
+                }
+            });
+        }
+    });
+    (address, seen)
+}
+
+#[sqlx::test]
+async fn data_sources_connect_through_the_socks_proxy(pool: PgPool) {
+    let (url, _) = stub(
+        json!({ "status": "success", "data": { "resultType": "vector", "result": [
+        { "metric": {}, "value": [1700000000, "7"] }
+    ] } }),
+    )
+    .await;
+    let (address, seen) = socks_proxy(url.trim_start_matches("http://").to_owned(), None).await;
+    let uid = create(
+        &pool,
+        json!({ "name": "P", "type": "prometheus", "url": "http://metrics.internal:9090",
+                "jsonData": { "enableSecureSocksProxy": true },
+                "secureJsonData": { "secureSocksProxyPassword": "p@ss word" } }),
+    )
+    .await;
+    let ask = || {
+        query(
+            &pool,
+            json!([{ "refId": "A", "datasource": { "uid": uid }, "expr": "up", "instant": true }]),
+        )
+    };
+    // Without a proxy on the server, the source is refused rather than reached directly.
+    let (status, out) = ask().await;
+    assert_eq!(status, 400);
+    assert!(
+        out["results"]["A"]["error"].as_str().unwrap().contains("SOCKS"),
+        "{out}"
+    );
+
+    let settings = crate::platform::read(|name| match name {
+        "ZENITH_SECURE_SOCKS_DATASOURCE_PROXY_ENABLED" => Some("true".into()),
+        "ZENITH_SECURE_SOCKS_DATASOURCE_PROXY_ALLOW_INSECURE" => Some("true".into()),
+        "ZENITH_SECURE_SOCKS_DATASOURCE_PROXY_PROXY_ADDRESS" => Some(address.clone()),
+        _ => None,
+    })
+    .unwrap();
+    let server = super::Limits::from(&settings).socks;
+    let (status, out) = limited(|l| l.socks = server, ask()).await;
+    assert_eq!(status, 200, "{out}");
+    assert_eq!(
+        *seen.lock().unwrap(),
+        [format!("{uid}:p@ss word metrics.internal:9090")]
+    );
+}
+
+#[sqlx::test]
+async fn the_socks_proxy_gets_the_client_certificate_and_carries_sql(pool: PgPool) {
+    use tokio_rustls::{
+        TlsAcceptor,
+        rustls::{
+            RootCertStore, ServerConfig,
+            crypto::ring,
+            pki_types::{PrivateKeyDer, PrivatePkcs8KeyDer},
+            server::WebPkiClientVerifier,
+        },
+    };
+    let own = |name: &str| rcgen::generate_simple_self_signed(vec![name.to_owned()]).unwrap();
+    let (server, client) = (own("proxy.internal"), own("client"));
+    #[allow(deprecated)]
+    let provider = std::sync::Arc::new(ring::default_provider());
+    let mut trusted = RootCertStore::empty();
+    trusted.add(client.cert.der().clone()).unwrap();
+    let verifier = WebPkiClientVerifier::builder_with_provider(std::sync::Arc::new(trusted), provider.clone())
+        .build()
+        .unwrap();
+    let key = PrivateKeyDer::from(PrivatePkcs8KeyDer::from(server.signing_key.serialize_der()));
+    let config = ServerConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .unwrap()
+        .with_client_cert_verifier(verifier)
+        .with_single_cert(vec![server.cert.der().clone()], key)
+        .unwrap();
+    let folder = std::env::temp_dir().join(format!("zenith-socks-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let file = |name: &str, text: String| {
+        let path = folder.join(name);
+        std::fs::write(&path, text).unwrap();
+        path.to_str().unwrap().to_owned()
+    };
+
+    // The test database server, under a name only the proxy knows.
+    let database = reqwest::Url::parse(&std::env::var("DATABASE_URL").unwrap()).unwrap();
+    let real = format!("{}:{}", database.host_str().unwrap(), database.port().unwrap());
+    let tls = TlsAcceptor::from(std::sync::Arc::new(config));
+    let (address, seen) = socks_proxy(real, Some(tls)).await;
+    let uid = create(
+        &pool,
+        json!({ "name": "Db", "type": "postgres", "url": "db.internal:5432",
+                "user": database.username(), "database": database.path().trim_start_matches('/'),
+                "jsonData": { "enableSecureSocksProxy": true, "sslmode": "disable" },
+                "secureJsonData": { "password": database.password().unwrap_or("") } }),
+    )
+    .await;
+    let proxy = super::socks::Server {
+        address,
+        insecure: false,
+        root_ca: Some(file("ca.pem", server.cert.pem())),
+        certificate: Some(file("client.pem", client.cert.pem())),
+        key: Some(file("client.key", client.signing_key.serialize_pem())),
+        server_name: Some("proxy.internal".into()),
+    };
+    let ask = || {
+        query(
+            &pool,
+            json!([{ "refId": "A", "datasource": { "uid": uid }, "rawSql": "SELECT 41 + 1 AS n" }]),
+        )
+    };
+    let (status, out) = limited(|l| l.socks = Some(proxy.clone()), ask()).await;
+    assert_eq!(status, 200, "{out}");
+    assert_eq!(values(&out, "A"), json!([[42.0]]));
+    assert_eq!(*seen.lock().unwrap(), ["db.internal:5432"]);
+    let anonymous = super::socks::Server {
+        certificate: None,
+        ..proxy.clone()
+    };
+    assert_eq!(limited(|l| l.socks = Some(anonymous), ask()).await.0, 400);
+    std::fs::remove_dir_all(folder).unwrap();
+}
+
 #[sqlx::test]
 async fn cloudwatch_searches_anomalies_annotations_and_roles(pool: PgPool) {
     let (url, seen) = stub(json!({
