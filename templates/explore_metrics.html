@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Metric names | Zenith{% endblock %}
+{% block content %}
+<p><a class="link" href="{{ shell.base.url("/explore") }}">Back to Explore</a></p>
+<h1>Metric names</h1>
+{% if sources.is_empty() %}
+<div class="nodata"><p>No Prometheus source to ask. Add one under Sources.</p></div>
+{% else %}
+<form class="filter" method="get" role="search">
+  <label for="source">Source</label>
+  <select class="select" id="source" name="source">
+    {% for s in sources %}<option value="{{ s.uid }}" {% if s.uid == *source %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
+  </select>
+  <label for="filter">Name holds</label>
+  <input class="input" id="filter" name="filter" type="search" value="{{ filter }}">
+  <button class="btn" data-variant="outline" type="submit">Show</button>
+</form>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>
+{% elif names.is_empty() %}<div class="nodata"><p>No metric name matches.</p></div>
+{% else %}
+<p class="muted">{{ names.len() }} of {{ total }} names.</p>
+<ul class="boards">
+  {% for n in names %}<li><div><a class="board" href="{{ n.1 }}">{{ n.0 }}</a></div></li>{% endfor %}
+</ul>
+{% endif %}
+{% endif %}
+{% endblock %}

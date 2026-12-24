@@ -1481,10 +1481,10 @@ route	${CONNECTIONS_URL}/new	done	/sources/new chooses a type, then its form
 route	${CONNECTIONS_URL}/oauth-callback	todo
 route	${CONNECT_URL}/:type	todo
 route	${NOTEBOOKS_BASE_URL}/:uid/:slug?	todo
-route	${path}/*	todo
+route	${path}/*	n/a	Zenith is one binary without plugins
 route	/	done	Home page
-route	/${ROUTE_BASE_ID}/*	todo
-route	/*	todo
+route	/${ROUTE_BASE_ID}/*	done	/sources lists the sources and adds one of each type
+route	/*	done	Unknown addresses get the not found page
 route	/a/:pluginId/*	n/a	Zenith is one binary without plugins
 route	/adaptive-telemetry	n/a	Menu section for hosted products and plugins that Zenith does not have
 route	/admin	done	/admin lists the org pages
@@ -1548,12 +1548,12 @@ route	/alerting/silence/new	done
 route	/alerting/silences	done
 route	/alerts-and-incidents	n/a	Menu section for hosted products and plugins that Zenith does not have
 route	/apps	n/a	Zenith is one binary without plugins
-route	/bookmarks	todo
+route	/bookmarks	n/a	The navigation has a handful of entries, there is nothing to pin to it
 route	/d-solo/:uid/:slug?	done	One panel without the page around it, /d-solo/{uid}?panelId=
 route	/d/:uid/:slug?	todo	View with time range, refresh, variables, rows, repeats, links and annotations; ad hoc filters and data links of fields not applied
 route	/dashboard-solo/:type/:slug	todo
-route	/dashboard/:type/:slug	todo
-route	/dashboard/assistant-preview/*	todo
+route	/dashboard/:type/:slug	n/a	Old address form of upstream that no Zenith link ever had
+route	/dashboard/assistant-preview/*	n/a	Preview screen of an upstream hosted assistant product
 route	/dashboard/import	done	/dashboard/import with data source placeholders
 route	/dashboard/new	done	Creates an empty dashboard, then panels are added in the editor
 route	/dashboard/new-with-ds/:datasourceUid	todo
@@ -1573,7 +1573,7 @@ route	/dashboards/variables/new	todo
 route	/datasources/correlations	done	/sources/correlations lists, adds, changes and removes
 route	/drilldown	n/a	Menu section for hosted products and plugins that Zenith does not have
 route	/explore	done	One query at a time: chart, table or log lines, history with stars, add to a dashboard
-route	/explore/metrics/*	todo
+route	/explore/metrics/*	done	/explore/metrics lists the metric names of a Prometheus source and opens one in Explore
 route	/femt	n/a	A page for upstream developers to try their own interface code
 route	/frontend	n/a	Menu section for hosted products and plugins that Zenith does not have
 route	/goto/*	done	/goto/{uid} follows a short link
@@ -1585,7 +1585,7 @@ route	/monitoring	n/a	Menu section for hosted products and plugins that Zenith d
 route	/notifications	n/a	Upstream lists the pop-up messages of its browser app there, Zenith shows the outcome on the page itself
 route	/observability	n/a	Menu section for hosted products and plugins that Zenith does not have
 route	/org	done	/admin/org: name, address and preferences
-route	/org/dashboards	todo
+route	/org/dashboards	done	/admin/org sets the home dashboard and defaults
 route	/org/new	done	Form on /admin/server/orgs
 route	/org/serviceaccounts	done	/admin/service-accounts
 route	/org/serviceaccounts/:id	done	/admin/service-accounts/{id} with tokens
@@ -1609,8 +1609,8 @@ route	/profile/select-org	done	Switch on /profile
 route	/sandbox/benchmarks	n/a	A page for upstream developers to try their own interface code
 route	/sandbox/test	n/a	A page for upstream developers to try their own interface code
 route	/signup	n/a	People sign in only through Orbit, which creates the account on first visit
-route	/support-bundles	todo
-route	/support-bundles/create	todo
+route	/support-bundles	done	/admin/server/support-bundle downloads version, statistics and settings
+route	/support-bundles/create	done	Made on request, nothing is stored
 route	/testing-and-synthetics	n/a	Menu section for hosted products and plugins that Zenith does not have
 route	/theme-playground	n/a	A page for upstream developers to try their own interface code
 route	/user/password/reset	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
