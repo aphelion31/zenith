@@ -242,11 +242,15 @@ mod tests {
         // Many large rows, then one value larger than the whole result may be.
         for statement in [
             "SELECT printf('%*c', 1000000, 'x') FROM a, a AS b",
-            "SELECT printf('%*c', 100000000, 'x')",
             "SELECT zeroblob(100000000)",
         ] {
-            let error = run(statement, &input).await.err().unwrap();
+            let error = run(statement, &input).await.err().expect(statement);
             assert!(error.contains("too"), "{statement}: {error}");
+        }
+        // `printf` answers an over-long result with an error or with nothing, never with the text.
+        if let Ok(frames) = run("SELECT printf('%*c', 100000000, 'x') AS t", &input).await {
+            let size = frames[0].to_json("A").to_string().len();
+            assert!(size < 1000, "{size}");
         }
     }
 }
