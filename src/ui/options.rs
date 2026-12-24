@@ -46,7 +46,7 @@ impl Level {
     }
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Step {
     /// `None` is the base step, below every other one.
     pub from: Option<f64>,
