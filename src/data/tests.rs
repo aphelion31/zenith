@@ -91,10 +91,22 @@ async fn crud_keeps_credentials_encrypted_and_private(pool: PgPool) {
     );
     assert_eq!(out["datasource"]["version"], 2);
 
-    // Pointing it elsewhere drops the secret, so an editor cannot send it to their own server.
+    // Pointing it elsewhere needs the secret again, so an editor cannot send it to their own server.
+    for (key, value) in [("url", "http://10.0.0.2:9090"), ("type", "loki")] {
+        let mut moved = change.clone();
+        moved[key] = json!(value);
+        let (status, out) = call(&pool, "PUT", &path, ADMIN, Some(moved)).await;
+        assert_eq!(status, 400, "{out}");
+        assert_eq!(out["message"], "Enter the credentials again when the address changes");
+    }
     change["url"] = json!("http://10.0.0.2:9090");
-    let out = call(&pool, "PUT", &path, ADMIN, Some(change)).await.1;
-    assert_eq!(out["datasource"]["secureJsonFields"], json!({}));
+    change["secureJsonData"] = json!({ "basicAuthPassword": "again" });
+    let (status, out) = call(&pool, "PUT", &path, ADMIN, Some(change)).await;
+    assert_eq!(status, 200, "{out}");
+    assert_eq!(
+        out["datasource"]["secureJsonFields"],
+        json!({ "basicAuthPassword": true })
+    );
 
     assert_eq!(call(&pool, "DELETE", &path, ADMIN, None).await.0, 200);
     assert_eq!(call(&pool, "GET", &path, ADMIN, None).await.0, 404);

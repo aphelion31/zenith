@@ -344,11 +344,12 @@ async fn update(
     }
     // Stored credentials stay with the server they were entered for: otherwise an editor who does
     // not know a password could point the data source at their own server and receive it.
-    let mut secrets = if new.url == old.url && new.kind == old.kind {
-        key.open(&old.owner(), &old.secrets)?
-    } else {
-        Secrets::new()
-    };
+    // A type that keeps another address in `jsonData` must compare it here too.
+    let moved = new.url != old.url || new.kind != old.kind;
+    let mut secrets = key.open(&old.owner(), &old.secrets)?;
+    if moved && secrets.keys().any(|name| !new.secure_json_data.contains_key(name)) {
+        return Err(bad("Enter the credentials again when the address changes"));
+    }
     secrets.append(&mut new.secure_json_data);
     secrets.retain(|_, value| !value.is_empty());
     let secrets = key.seal(&old.owner(), &secrets)?;
