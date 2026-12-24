@@ -751,6 +751,7 @@ async fn draw_marked(
             }
             view.heading = None;
             panels::draw(&panels::Panel {
+                page,
                 id: &id,
                 title: &title,
                 unit: &unit(&panel),
@@ -759,6 +760,10 @@ async fn draw_marked(
                 frames: &frames,
                 range: (range.from, range.to),
             })
+        }
+        Some(Kind::Bar) if let Some(drawn) = panels::categories(&id, &title, &unit(&panel), &panel, &frames) => {
+            view.heading = None;
+            drawn
         }
         Some(chart_kind) => {
             let timed = matches!(chart_kind, Kind::Line | Kind::Bar);
