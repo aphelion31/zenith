@@ -14,6 +14,7 @@ use serde_json::json;
 use sha2::{Digest as _, Sha256};
 use sqlx::{PgPool, types::Json};
 
+use super::deliveries;
 use super::{
     mute_timings,
     notification::{Alert, Notification, Status},
@@ -417,9 +418,17 @@ where
         return Ok(());
     }
     let receiver = note.receiver.clone();
-    let outcome = tokio::time::timeout(TIMEOUT, deliver(stored.org_id, stored.integration.clone(), note))
-        .await
-        .unwrap_or_else(|_| Err("The contact point did not answer in time".into()));
+    let outcome = tokio::time::timeout(
+        TIMEOUT,
+        deliver(stored.org_id, stored.integration.clone(), note.clone()),
+    )
+    .await
+    .unwrap_or_else(|_| Err("The contact point did not answer in time".into()));
+    let error = outcome.as_ref().err().map_or("", String::as_str);
+    // The message is out by now: failing here would send it again.
+    if let Err(problem) = deliveries::record(pool, stored.org_id, &stored.integration, &note, now, error).await {
+        tracing::warn!(error = %problem, "notification history was not stored");
+    }
     if let Err(error) = outcome {
         tracing::warn!(
             org_id = stored.org_id,
@@ -591,6 +600,36 @@ mod tests {
         assert_eq!(round(&pool, 150).await, [], "a longer one after the second failure");
         assert_eq!(round(&pool, 210).await, expected);
         assert_eq!(round(&pool, 220).await, []);
+    }
+
+    #[sqlx::test]
+    async fn every_attempt_is_kept_for_thirty_days(pool: PgPool) {
+        setup(&pool, json!({})).await;
+        fire(&pool, &["a"]).await;
+        round(&pool, 0).await;
+        attempt(&pool, 30, Err("down".into())).await;
+        round(&pool, 90).await;
+        let kept = async || -> Vec<(String, String, String)> {
+            sqlx::query_as("SELECT receiver, status, error FROM notification_history ORDER BY at")
+                .fetch_all(&pool)
+                .await
+                .unwrap()
+        };
+        let one = |status: &str, error: &str| ("ops".to_owned(), status.to_owned(), error.to_owned());
+        assert_eq!(kept().await, [one("firing", "down"), one("firing", "")]);
+
+        let history = "/api/v1/notifications/history";
+        let (status, all) = call(&pool, "GET", history, ADMIN, None).await;
+        assert_eq!((status, all.as_array().map(Vec::len)), (200, Some(2)), "{all}");
+        assert_eq!(all[1]["alerts"][0]["labels"]["host"], "a");
+        let failed = call(&pool, "GET", &format!("{history}?outcome=failed"), ADMIN, None)
+            .await
+            .1;
+        assert_eq!(failed.as_array().map(Vec::len), Some(1), "{failed}");
+
+        fire(&pool, &[]).await;
+        round(&pool, 31 * 24 * 3600).await;
+        assert_eq!(kept().await, [one("resolved", "")]);
     }
 
     #[sqlx::test]

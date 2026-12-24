@@ -1,0 +1,107 @@
+//! What was sent to the contact points, and whether it arrived.
+//! Dependencies: notification, session. Main functions: record, router.
+//! Side effects: writes and prunes notification_history.
+
+use axum::{
+    Json, Router,
+    extract::{Query, State},
+    routing::get,
+};
+use chrono::{DateTime, Utc};
+use serde_json::{Value, json};
+use sqlx::PgPool;
+
+use super::notification::{Notification, Status};
+use crate::{AppState, error::Error, session::Session};
+
+/// The most entries one request lists.
+pub const LIMIT: i64 = 200;
+
+pub fn router() -> Router<AppState> {
+    Router::new().route("/api/v1/notifications/history", get(list))
+}
+
+/// Stores one attempt and drops the entries that are too old. A contact point that is gone, or that
+/// does not want to hear of resolved alerts, was sent nothing, so nothing is stored for it.
+pub async fn record(
+    pool: &PgPool,
+    org_id: i64,
+    integration: &str,
+    note: &Notification,
+    now: DateTime<Utc>,
+    error: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO notification_history (org_id, at, receiver, integration, status, alerts, error)
+         SELECT $1, $2, $3, $4, $5, $6, $7 FROM contact_point
+         WHERE org_id = $1 AND uid = $4 AND NOT (disable_resolve AND $5 = 'resolved')
+         AND NOT EXISTS (SELECT 1 FROM server_setting
+             WHERE key = 'unified_alerting.notification_history.enabled' AND value = 'false')",
+    )
+    .bind(org_id)
+    .bind(now)
+    .bind(&note.receiver)
+    .bind(integration)
+    .bind(if note.status == Status::Firing {
+        "firing"
+    } else {
+        "resolved"
+    })
+    .bind(sqlx::types::Json(&note.alerts))
+    .bind(error)
+    .execute(pool)
+    .await?;
+    sqlx::query("DELETE FROM notification_history WHERE at < $1 - interval '30 days'")
+        .bind(now)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+/// Newest first. `receiver` and `outcome` (`sent` or `failed`) narrow the list. Only the alerts of
+/// rules in folders the caller may see are listed, admins also see those of deleted rules.
+pub async fn list(
+    me: Session,
+    State(pool): State<PgPool>,
+    Query(params): Query<Vec<(String, String)>>,
+) -> Result<Json<Value>, Error> {
+    let one = |name: &str| {
+        let found = params.iter().find(|(key, value)| key == name && !value.is_empty());
+        found.map(|(_, value)| value.as_str())
+    };
+    type Row = (DateTime<Utc>, String, String, Value, String);
+    let rows: Vec<Row> = sqlx::query_as(
+        "WITH seen AS (
+             SELECT r.uid FROM alert_rule r JOIN folder f ON f.org_id = r.org_id AND f.uid = r.folder_uid
+             WHERE r.org_id = $1 AND access_level(NULL, f.id, $2, $3) > 0
+         )
+         SELECT h.at, h.receiver, h.status, a.alerts, h.error
+         FROM notification_history h
+         CROSS JOIN LATERAL (
+             SELECT jsonb_agg(x) AS alerts FROM jsonb_array_elements(h.alerts) x
+             WHERE $3 = 'Admin' OR split_part(x ->> 'url', '/alerting/rules/', 2) IN (SELECT uid FROM seen)
+         ) a
+         WHERE h.org_id = $1 AND a.alerts IS NOT NULL
+         AND ($4::text IS NULL OR h.receiver = $4)
+         AND ($5::text IS NULL OR (h.error = '') = ($5 = 'sent'))
+         ORDER BY h.at DESC, h.id DESC LIMIT $6",
+    )
+    .bind(me.org_id)
+    .bind(me.account_id)
+    .bind(&me.org_role)
+    .bind(one("receiver"))
+    .bind(one("outcome"))
+    .bind(LIMIT)
+    .fetch_all(&pool)
+    .await?;
+    // What a contact point answered can name its address, which is for those who may edit it.
+    let editor = me.require_editor().is_ok();
+    let entry = |(at, receiver, status, alerts, error): Row| {
+        let error = match error {
+            error if error.is_empty() || editor => error,
+            _ => "It did not arrive".into(),
+        };
+        json!({ "at": at, "receiver": receiver, "status": status, "alerts": alerts, "error": error })
+    };
+    Ok(Json(rows.into_iter().map(entry).collect()))
+}

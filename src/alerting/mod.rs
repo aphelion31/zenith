@@ -7,6 +7,7 @@ use crate::AppState;
 
 pub mod contact_points;
 mod convert;
+pub mod deliveries;
 pub mod evaluator;
 mod export;
 pub mod groups;
@@ -43,6 +44,7 @@ pub fn start(pool: &PgPool) {
 pub fn router() -> Router<AppState> {
     rules::router()
         .merge(contact_points::router())
+        .merge(deliveries::router())
         .merge(templates::router())
         .merge(convert::router())
         .merge(export::router())

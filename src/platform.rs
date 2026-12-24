@@ -162,6 +162,7 @@ const SETTINGS: &[(&str, Check)] = &[
         v.split(',').all(|id| id.trim().parse::<i64>().is_ok())
     }),
     ("unified_alerting.execute_alerts", flag),
+    ("unified_alerting.notification_history.enabled", flag),
     ("unified_alerting.prometheus_conversion.default_datasource_uid", |v| {
         !v.is_empty()
     }),
