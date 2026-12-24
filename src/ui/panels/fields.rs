@@ -301,9 +301,14 @@ fn specs(kind: &str) -> &'static [Spec] {
                 "layers",
                 "Layer",
                 Input::Rows(&[
-                    ("type", "Kind: markers, route or heatmap", Cell::Text),
+                    (
+                        "type",
+                        "Kind: markers, route, heatmap, geojson, dayNight, network or photos",
+                        Cell::Text,
+                    ),
                     ("name", "Name", Cell::Text),
                     ("filterData.options", "Query", Cell::Text),
+                    ("config.src", "GeoJSON address, or the column of the photos", Cell::Text),
                 ]),
             ),
             ("view.lat", "Latitude in the middle", Input::Decimal),
