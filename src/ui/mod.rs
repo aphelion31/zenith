@@ -10,6 +10,7 @@ mod dashboards;
 mod events;
 mod explore;
 mod folders;
+mod git_sync;
 mod image;
 mod layout;
 mod library;
@@ -137,6 +138,7 @@ fn routes(base: Base) -> Router<AppState> {
         .merge(admin::router())
         .merge(library::router())
         .merge(explore::router())
+        .merge(git_sync::router())
         .merge(folders::router())
         .merge(reports::router())
         .merge(shared_variables::router())

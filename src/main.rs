@@ -6,6 +6,7 @@ mod dashboards;
 mod data;
 mod error;
 mod frame;
+mod git_sync;
 mod history;
 mod live;
 mod obs;
@@ -125,6 +126,7 @@ async fn main() -> anyhow::Result<()> {
         alerting::start(&pool, alerting::screenshot::Screenshots::read(&settings, images));
     }
     tokio::spawn(reports::run(pool.clone()));
+    tokio::spawn(git_sync::run(pool.clone()));
     tokio::spawn(dashboards::trash::run(pool.clone()));
     obs::start(&settings, &pool, env("ZENITH_METRICS_BIND")).await?;
     let bind = platform::bind_address(env);
