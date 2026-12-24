@@ -149,10 +149,31 @@ main p { max-width: 40rem; margin: 0 0 0.75rem; }
 .x-axis { grid-column: 2; width: 100%; height: 1.5rem; }
 .grid { stroke: var(--border); }
 .canvas pattern line { stroke: var(--muted-foreground); stroke-width: 1; }
-.line { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
-.line.s1 { stroke-dasharray: 7 4; }
-.line.s2 { stroke-dasharray: 2 3; }
-.line.s3 { stroke-dasharray: 10 3 2 3; }
+.line { fill: none; stroke: currentColor; stroke-linejoin: round; }
+/* A stylesheet beats the attributes of a panel, so these only fill in what the panel leaves out. */
+.line:not([stroke-width]) { stroke-width: 2; }
+.line.s1:not([stroke-dasharray]) { stroke-dasharray: 7 4; }
+.line.s2:not([stroke-dasharray]) { stroke-dasharray: 2 3; }
+.line.s3:not([stroke-dasharray]) { stroke-dasharray: 10 3 2 3; }
+.area { fill: currentColor; stroke: none; }
+.hover { fill: transparent; }
+.hover:hover { fill: var(--muted-foreground); fill-opacity: 0.15; }
+.canvas .line, .canvas .area, .canvas .grid, .canvas .gap, .canvas .bar, .canvas .mark, .canvas .zone-band { pointer-events: none; }
+.zone-band { fill: currentColor; fill-opacity: 0.12; }
+.plot.bare { grid-template-columns: minmax(0, 1fr); }
+.plot.bare .x-axis { grid-column: 1; }
+.plot.right { grid-template-columns: minmax(0, 1fr) 3.25rem; }
+.plot.right .y-axis { grid-column: 2; grid-row: 1; }
+.plot.right .canvas { grid-column: 1; grid-row: 1; }
+.plot.right .x-axis { grid-column: 1; }
+.axis-label.right { max-width: none; text-align: right; }
+.legend-table th:first-child { white-space: normal; }
+@media (min-width: 40rem) {
+  .zchart.legend-right { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(40%); column-gap: 1.5rem; align-content: start; }
+  .legend-right > * { grid-column: 1 / -1; }
+  .legend-right > .plot { grid-column: 1; }
+  .legend-right > .legend, .legend-right > .plot ~ .scroll { grid-column: 2; grid-row: 2 / span 3; flex-direction: column; align-self: start; }
+}
 .s0 { color: var(--series-1); }
 .s1 { color: var(--series-2); }
 .s2 { color: var(--series-3); }

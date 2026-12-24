@@ -1,4 +1,4 @@
-<figure class="zchart">
+<figure class="zchart{% if let Some(l) = legend %}{% if l.right %} legend-right{% endif %}{% endif %}">
   <figcaption><h3 id="{{ id }}-h">{{ title }}</h3>{% if !unit.is_empty() %}<span class="unit">Unit: {{ unit }}</span>{% endif %}</figcaption>
   {% if stat %}
   <dl class="stats">
@@ -16,23 +16,27 @@
   </dl>
   {% else %}
   {% if let Some(p) = plot %}
-  <div class="plot">
-    <svg class="y-axis" aria-hidden="true" focusable="false">
-      {% for t in p.y %}<text x="100%" y="{{ t.at }}" dy="0.35em" text-anchor="{{ t.anchor }}">{{ t.label }}</text>{% endfor %}
-    </svg>
+  {% if !p.label.is_empty() %}<p class="axis-label muted{% if p.right %} right{% endif %}">{{ p.label }}</p>{% endif %}
+  <div class="plot{% if !p.axis %} bare{% elif p.right %} right{% endif %}">
+    {% if p.axis %}<svg class="y-axis" aria-hidden="true" focusable="false">
+      {% for t in p.y %}<text x="{% if p.right %}0{% else %}100%{% endif %}" y="{{ t.at }}" dy="0.35em" text-anchor="{{ t.anchor }}">{{ t.label }}</text>{% endfor %}
+    </svg>{% endif %}
     <svg class="canvas" role="img" aria-labelledby="{{ id }}-t {{ id }}-d">
       <title id="{{ id }}-t">{{ title }}{% if p.bar %}, bar chart{% else %}, line chart{% endif %}</title>
       <desc id="{{ id }}-d">{{ summary }}</desc>
       <defs><pattern id="{{ id }}-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" /></pattern></defs>
       {% for (x, w) in p.gaps %}<rect class="gap" x="{{ x }}" y="0" width="{{ w }}" height="100%" fill="url(#{{ id }}-hatch)" />{% endfor %}
+      {% for (y, h, level) in p.bands %}<rect class="zone-band {{ level }}" x="0" y="{{ y }}" width="100%" height="{{ h }}" />{% endfor %}
       {% for t in p.y %}<line class="grid" x1="0" x2="100%" y1="{{ t.at }}" y2="{{ t.at }}" />{% endfor %}
       {% for (y, level, label) in p.limits %}<line class="threshold {{ level }}" x1="0" x2="100%" y1="{{ y }}" y2="{{ y }}"><title>Threshold {{ label }}</title></line>{% endfor %}
-      {% for b in p.bars %}<rect class="bar s{{ b.style }}" x="{{ b.x }}" y="{{ b.y }}" width="{{ b.width }}" height="{{ b.height }}" />{% endfor %}
-      <svg width="100%" height="100%" viewBox="0 0 1000 1000" preserveAspectRatio="none" overflow="visible">
+      {% for b in p.bars %}<rect class="bar s{{ b.style }}" x="{{ b.x }}" y="{{ b.y }}" width="{{ b.width }}" height="{{ b.height }}"{% if let Some(fill) = p.fill %} fill-opacity="{{ fill }}" stroke="currentColor"{% endif %} />{% endfor %}
+      {% for (x, w, text) in p.hovers %}<rect class="hover" x="{{ x }}" y="0" width="{{ w }}" height="100%"><title>{{ text }}</title></rect>{% endfor %}
+      <svg width="100%" height="100%" viewBox="0 0 1000 1000" preserveAspectRatio="none" overflow="{% if p.clip %}hidden{% else %}visible{% endif %}">
+      {% for (style, d) in p.areas %}<path class="area s{{ style }}" {% if let Some(fill) = p.fill %} fill-opacity="{{ fill }}"{% endif %} d="{{ d }}" />{% endfor %}
         {% for (x, width, text, level) in p.events %}{% if let Some(width) = width %}<rect class="event-span{% if !level.is_empty() %} {{ level }}{% endif %}" x="{{ x }}" y="0" width="{{ width }}" height="100%"><title>{{ text }}</title></rect>{% endif %}<line class="event{% if !level.is_empty() %} {{ level }}{% endif %}" x1="{{ x }}" x2="{{ x }}" y1="0" y2="100%"><title>{{ text }}</title></line>{% endfor %}
-      {% for (style, d) in p.lines %}<path class="line s{{ style }}" vector-effect="non-scaling-stroke" d="{{ d }}" />{% endfor %}
+      {% for (style, d) in p.lines %}<path class="line s{{ style }}" vector-effect="non-scaling-stroke"{% if let Some(w) = p.width %} stroke-width="{{ w }}"{% endif %}{% if let Some(dash) = p.dash %} stroke-dasharray="{{ dash }}"{% endif %} d="{{ d }}" />{% endfor %}
       </svg>
-      {% for m in p.marks %}<svg class="mark s{{ m.style }}" x="{{ m.x }}" y="{{ m.y }}" overflow="visible">{% if m.style == 0 %}<circle r="3.5" />{% elif m.style == 1 %}<rect x="-3.5" y="-3.5" width="7" height="7" />{% elif m.style == 2 %}<path d="M0-4.5 4.5 3.5h-9z" />{% else %}<path d="M0-5 5 0 0 5-5 0z" />{% endif %}</svg>{% endfor %}
+      {% for m in p.marks %}<svg class="mark s{{ m.style }}" x="{{ m.x }}" y="{{ m.y }}" overflow="visible"><g transform="scale({{ p.scale }})">{% if m.style == 0 %}<circle r="3.5" />{% elif m.style == 1 %}<rect x="-3.5" y="-3.5" width="7" height="7" />{% elif m.style == 2 %}<path d="M0-4.5 4.5 3.5h-9z" />{% else %}<path d="M0-5 5 0 0 5-5 0z" />{% endif %}</g></svg>{% endfor %}
     </svg>
     <svg class="x-axis" aria-hidden="true" focusable="false">
       {% for t in p.x %}<text x="{{ t.at }}" y="14" text-anchor="{{ t.anchor }}"{% if let Some(secs) = t.t %} data-t="{{ secs }}"{% if dated %} data-dated{% endif %}{% endif %}>{{ t.label }}</text>{% endfor %}
@@ -42,6 +46,20 @@
   {% elif folded || table.is_none() %}
   <p class="nodata">No data for this period</p>
   {% endif %}
+  {% if let Some(l) = legend %}
+  {% if l.table %}
+  <div class="scroll" role="region" aria-label="Legend" tabindex="0">
+    <table class="table legend-table">
+      <thead><tr><th scope="col">Series</th>{% for c in l.calcs %}<th scope="col">{{ c }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for (style, name, values) in l.items %}<tr><th scope="row"><svg class="key s{{ style }}" width="28" height="10" aria-hidden="true" focusable="false"><line class="line s{{ style }}" x1="0" x2="28" y1="5" y2="5" /></svg> {{ name }}</th>{% for value in values %}{% if let Some(v) = value %}<td>{{ v }}</td>{% else %}<td class="missing">No data</td>{% endif %}{% endfor %}</tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  {% else %}
+  <ul class="legend">
+    {% for (style, name, values) in l.items %}<li><svg class="key s{{ style }}" width="28" height="10" aria-hidden="true" focusable="false"><line class="line s{{ style }}" x1="0" x2="28" y1="5" y2="5" /></svg>{{ name }}{% for value in values %} <span class="muted">{{ l.calcs[loop.index0] }} {% if let Some(v) = value %}{{ v }}{% else %}no data{% endif %}</span>{% endfor %}</li>{% endfor %}
+  </ul>
+  {% endif %}
+  {% endif %}
   {% if !events.is_empty() %}
   <details><summary>Annotations ({{ events.len() }})</summary>
     <ul class="events">{% for (secs, at, text, level) in events %}<li class="{{ level }}"><span class="muted" data-t="{{ secs }}" data-full>{{ at }}</span> {{ text }}</li>{% endfor %}</ul>
@@ -49,9 +67,6 @@
   {% endif %}
   {% if let Some(t) = table %}
   {% if folded %}
-  <ul class="legend">
-    {% for (style, name) in t.names %}<li><svg class="key s{{ style }}" width="28" height="10" aria-hidden="true" focusable="false"><line class="line s{{ style }}" x1="0" x2="28" y1="5" y2="5" /></svg>{{ name }}</li>{% endfor %}
-  </ul>
   <details><summary>Data table</summary>
   {% endif %}
   <div class="scroll" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
