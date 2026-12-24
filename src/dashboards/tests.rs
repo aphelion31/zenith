@@ -704,6 +704,10 @@ async fn public_links_are_off_by_default_random_and_read_only(pool: PgPool) {
     assert_eq!(send(&pool, "PATCH", &one, show).await.0, 200);
     assert_eq!(anonymous(notes).await.1[0]["text"], "note");
 
+    let (_, none) = get(&pool, "/api/dashboards/public-dashboards?query=zzz").await;
+    assert_eq!(none["totalCount"], 0, "{none}");
+    let (_, past) = get(&pool, "/api/dashboards/public-dashboards?page=2&perpage=5").await;
+    assert_eq!(past["publicDashboards"], json!([]), "{past}");
     let (_, listed) = get(&pool, "/api/dashboards/public-dashboards").await;
     assert_eq!(
         (&listed["totalCount"], &listed["publicDashboards"][0]["title"]),
