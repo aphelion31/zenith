@@ -606,3 +606,14 @@ pre.scroll { margin: 0; font-size: 0.8125rem; white-space: pre-wrap; overflow-wr
 .map .shape { fill: none; stroke: var(--series-2); stroke-width: 2; stroke-linecap: round; }
 .map .night { fill: var(--foreground); fill-opacity: 0.25; }
 .logs.small { font-size: 0.75rem; }
+.arc.w1 path { stroke-width: 0.12; }
+.arc.w2 path { stroke-width: 0.22; }
+.arc.w3 path { stroke-width: 0.3; }
+.arc.w4 path { stroke-width: 0.42; }
+.arc.w5 path { stroke-width: 0.55; }
+.arc.rounded path.fill { stroke-linecap: round; }
+.arc path.cuts { stroke: var(--background); }
+.arc path.band { stroke-width: 0.08; }
+.arc .endpoint { fill: var(--foreground); }
+.stats.wide > div { display: flex; flex-wrap: wrap; gap: 0 0.75rem; align-items: baseline; }
+.heat.round td { border-radius: 0.3rem; }

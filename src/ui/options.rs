@@ -126,6 +126,10 @@ pub struct Style {
     pub bar_width: f64,
     /// Degrees the category names under bars are turned.
     pub turn: i32,
+    /// Longest name under a bar, the least room between two, and the roundness of bars.
+    pub label_length: Option<usize>,
+    pub label_spacing: Option<usize>,
+    pub bar_radius: f64,
     /// Where bars sit around their time: before it (-1), on it (0) or after it (1).
     pub bar_alignment: f64,
     /// The area under a line fades out.
@@ -204,6 +208,17 @@ impl Style {
             bar_width: panel["options"]["barWidth"]
                 .as_f64()
                 .map_or(1.0, |w| w.clamp(0.05, 1.0)),
+            label_length: panel["options"]["xTickLabelMaxLength"]
+                .as_u64()
+                .filter(|n| *n > 0)
+                .map(|n| n.min(200) as usize),
+            label_spacing: panel["options"]["xTickLabelSpacing"]
+                .as_u64()
+                .filter(|n| *n > 0)
+                .map(|n| n.min(1000) as usize),
+            bar_radius: panel["options"]["barRadius"]
+                .as_f64()
+                .map_or(0.0, |r| r.clamp(0.0, 0.5)),
             turn: panel["options"]["xTickLabelRotation"]
                 .as_i64()
                 .map_or(0, |t| t.clamp(-90, 90) as i32),
@@ -217,6 +232,17 @@ pub struct Look {
     /// A small chart of the period under a stat.
     pub trend: bool,
     pub change: bool,
+    /// How the change is coloured: `standard`, `inverted` or as the value.
+    pub change_colors: &'static str,
+    /// Name and value side by side.
+    pub wide: bool,
+    /// The round gauge: ends, thickness in fifths, mark at the value, where its fill starts and the
+    /// pieces it is cut into.
+    pub rounded: bool,
+    pub thickness: Option<u8>,
+    pub marker: bool,
+    pub neutral: Option<f64>,
+    pub pieces: Option<(u32, f64)>,
     /// The level colours the whole block, or nothing at all.
     pub background: bool,
     pub plain: bool,
@@ -285,6 +311,23 @@ impl Look {
         Self {
             trend: matches!(word(&options["graphMode"]).as_str(), "area" | "line") || options["sparkline"] == true,
             change: options["showPercentChange"] == true,
+            change_colors: match options["percentChangeColorMode"].as_str() {
+                Some("inverted") => "inverted",
+                Some("same_as_value") => "same",
+                _ => "standard",
+            },
+            wide: options["wideLayout"] == true,
+            rounded: options["barShape"] == "rounded",
+            thickness: options["barWidthFactor"]
+                .as_f64()
+                .map(|f| (f.clamp(0.1, 1.0) * 5.0).round().max(1.0) as u8),
+            marker: matches!(options["endpointMarker"].as_str(), Some("point" | "glow")),
+            neutral: options["neutral"].as_f64(),
+            pieces: options["segmentCount"].as_u64().filter(|n| *n > 1).map(|n| {
+                let n = n.min(100) as u32;
+                let spacing = options["segmentSpacing"].as_f64().unwrap_or(0.3).clamp(0.0, 1.0);
+                (n, spacing)
+            }),
             background: word(&options["colorMode"]).starts_with("background"),
             plain: options["colorMode"] == "none" || shown == "text",
             centered: options["justifyMode"] == "center",
@@ -304,11 +347,16 @@ impl Look {
             segments: options["displayMode"] == "lcd",
             unfilled: options["showUnfilled"] != false,
             gradient: options["displayMode"] == "gradient",
+            // "auto" sizing leaves the meters to the page.
             meter_height: match (options["minVizHeight"].as_f64(), options["maxVizHeight"].as_f64()) {
+                _ if options["sizing"] == "auto" => None,
                 (None, None) => None,
                 (least, most) => Some(least.unwrap_or(16.0).min(most.unwrap_or(300.0)).clamp(8.0, 200.0) as u32),
             },
-            meter_width: options["minVizWidth"].as_f64().map(|w| w.clamp(8.0, 400.0) as u32),
+            meter_width: options["minVizWidth"]
+                .as_f64()
+                .filter(|_| options["sizing"] != "auto")
+                .map(|w| w.clamp(8.0, 400.0) as u32),
             name_left: options["namePlacement"] == "left",
             slice_labels: words(&options["displayLabels"]),
             legend_values: words(&options["legend"]["values"]),
