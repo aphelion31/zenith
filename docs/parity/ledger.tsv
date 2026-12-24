@@ -1063,7 +1063,7 @@ config	rbac.plugins_cleanup	n/a	Zenith loads no plugins
 config	rbac.reset_basic_roles	n/a	The basic roles are fixed, so there is nothing to reset
 config	recording_rules.default_datasource_uid	done
 config	recording_rules.enabled	done
-config	recording_rules.max_tracked_series	todo
+config	recording_rules.max_tracked_series	n/a	Zenith writes no stale markers, so it remembers no series
 config	recording_rules.max_write_batch_size	done
 config	recording_rules.max_write_concurrency	done
 config	recording_rules.timeout	done
@@ -1283,7 +1283,7 @@ config	unified_alerting.resolved_alert_retention	done
 config	unified_alerting.rule_version_record_limit	done
 config	unified_alerting.screenshots.capture	done
 config	unified_alerting.screenshots.capture_timeout	done
-config	unified_alerting.screenshots.include_alert_history	todo
+config	unified_alerting.screenshots.include_alert_history	n/a	Pictures in notifications draw no annotations
 config	unified_alerting.screenshots.max_concurrent_screenshots	done
 config	unified_alerting.screenshots.upload_external_image_storage	done
 config	unified_alerting.state_history.annotations.max_age	done
@@ -1618,7 +1618,7 @@ route	/user/password/send-reset-email	n/a	People sign in only through Orbit: Zen
 route	/verify	n/a	People sign in only through Orbit, Zenith sends no email verification
 table	alert	n/a	Tables of the retired legacy alerting, alert_rule and its companions hold the same in Zenith
 table	alert_configuration	done	Kept as the contact_point, notification_policy, mute_timing and template rows
-table	alert_configuration_history	todo
+table	alert_configuration_history	done	Every change of the notification settings is kept, listed and can be restored
 table	alert_definition	n/a	Tables of the retired legacy alerting, alert_rule and its companions hold the same in Zenith
 table	alert_definition_version	n/a	Tables of the retired legacy alerting, alert_rule and its companions hold the same in Zenith
 table	alert_heartbeat	n/a	Servers claim work with conditional updates, there are no peers to track
@@ -1748,7 +1748,7 @@ toggle	alertingDisableSendAlertsExternal	done	Each org picks where alerts go on 
 toggle	alertingEnrichmentAssistantInvestigations	n/a	Depends on the hosted upstream assistant service
 toggle	alertingEnrichmentPerRule	n/a	Alert enrichment belongs to the hosted upstream product, the open source tree has no code that enriches alerts
 toggle	alertingIgnorePendingForNoDataAndError	done	unified_alerting.ignore_pending_for_no_data_and_error
-toggle	alertingImportAlertmanagerAPI	todo	An Alertmanager configuration can be imported on the import page but not through the conversion API
+toggle	alertingImportAlertmanagerAPI	done	An Alertmanager configuration is also imported through the conversion API
 toggle	alertingJiraIntegration	done	A Jira receiver can be set up in a Mimir or Cortex Alertmanager
 toggle	alertingListViewV2	n/a	Chooses between two designs of the upstream rule list
 toggle	alertingListViewV2PreviewToggle	n/a	Chooses between two designs of the upstream rule list

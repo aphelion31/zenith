@@ -9,7 +9,7 @@ use axum::{
     extract::{Path, State},
     http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Response},
-    routing::get,
+    routing::{get, post},
 };
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
@@ -36,8 +36,41 @@ const DEFAULT_OFFSET: i64 = 60;
 /// Every sample an alert expression returns is an alert, whatever its value.
 const ANY_SAMPLE: &str = "is_number($A) || is_nan($A) || is_inf($A) || is_null($A)";
 
+/// Imports an Alertmanager configuration, as `mimirtool alertmanager load` sends it.
+async fn import_alertmanager(
+    me: Session,
+    State(pool): State<PgPool>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<(StatusCode, Json<Value>), Error> {
+    let sent = document(&pool, &body).await?;
+    if sent["template_files"]
+        .as_object()
+        .is_some_and(|files| !files.is_empty())
+    {
+        return Err(refuse(
+            "Template files are not imported, add them as notification templates",
+        ));
+    }
+    let Some(config) = sent["alertmanager_config"].as_str() else {
+        return Err(refuse("The body needs alertmanager_config"));
+    };
+    // One label pair picks the imported policy, by default the name of the configuration.
+    let matcher = text(&headers, "x-grafana-alerting-merge-matchers");
+    let (label, value) = match matcher.split_once('=') {
+        Some(pair) => pair,
+        None => (
+            "__grafana_managed_route__",
+            text(&headers, "x-grafana-alerting-config-identifier"),
+        ),
+    };
+    alertmanager::import(me, pool.clone(), config, label.trim(), value.trim()).await?;
+    Ok(success())
+}
+
 pub fn router() -> Router<AppState> {
-    PREFIXES.iter().fold(Router::new(), |router, prefix| {
+    let base = Router::new().route("/convert/api/v1/alerts", post(import_alertmanager));
+    PREFIXES.iter().fold(base, |router, prefix| {
         router
             .route(prefix, get(list_all).post(import_all))
             .route(
