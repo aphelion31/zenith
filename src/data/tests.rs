@@ -1532,7 +1532,15 @@ async fn pages_and_proxy_requests_say_who_asks(pool: PgPool) {
     let uid = create(&pool, json!({ "name": "P", "type": "prometheus", "url": url })).await;
     let page = format!("/explore?source={uid}&q=up");
     let proxy = format!("/api/datasources/proxy/uid/{uid}/api/v1/query");
-    for path in [page, proxy] {
+    let board = json!({ "dashboard": { "uid": "who", "title": "Who", "panels": [
+        { "id": 1, "type": "timeseries", "title": "Up", "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+          "datasource": { "uid": uid }, "targets": [{ "refId": "A", "expr": "up" }] }
+    ] } });
+    assert_eq!(
+        call(&pool, "POST", "/api/dashboards/db", ADMIN, Some(board)).await.0,
+        200
+    );
+    for path in [page, proxy, "/d/who".to_owned()] {
         let before = seen.lock().unwrap().len();
         let change = |l: &mut super::Limits| (l.send_user_header, l.forward_user_agent) = (true, true);
         assert_eq!(limited(change, call(&pool, "GET", &path, ADMIN, None)).await.0, 200);

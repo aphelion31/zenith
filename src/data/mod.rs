@@ -282,7 +282,7 @@ pub(crate) fn caller() -> Caller {
 }
 
 /// A spawned query runs for the caller, and under the limits, of its request.
-fn inherit<F: Future>(work: F) -> impl Future<Output = F::Output> {
+pub(crate) fn inherit<F: Future>(work: F) -> impl Future<Output = F::Output> {
     let work = CALLER.scope(caller(), work);
     #[cfg(test)]
     return TEST_LIMITS.scope(limits(), work);
