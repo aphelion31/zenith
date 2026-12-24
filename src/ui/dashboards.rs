@@ -50,7 +50,7 @@ pub(super) const QUICK: [(&str, &str); 6] = [
 ];
 pub(super) const REFRESH: [&str; 5] = ["10s", "30s", "1m", "5m", "15m"];
 /// Panel types the editor offers.
-const TYPES: [(&str, &str); 26] = [
+const TYPES: [(&str, &str); 28] = [
     ("timeseries", "Line over time"),
     ("barchart", "Bars"),
     ("stat", "Latest value"),
@@ -77,6 +77,8 @@ const TYPES: [(&str, &str); 26] = [
     ("traces", "Trace"),
     ("flamegraph", "Flame graph"),
     ("nodeGraph", "Node graph"),
+    ("canvas", "Canvas"),
+    ("geomap", "Map"),
 ];
 const WIDTHS: [(u64, &str); 4] = [(24, "Full width"), (12, "Half"), (8, "Third"), (6, "Quarter")];
 const MAX_PANELS: usize = 50;
