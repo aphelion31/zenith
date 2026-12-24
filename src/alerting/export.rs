@@ -170,6 +170,20 @@ fn exported(rule: &rules::Rule) -> Value {
     out
 }
 
+/// The file of one rule that is not saved.
+pub fn unsaved(rule: &rules::Rule, folder: &str, interval: i32, format: &str) -> Result<Response, Error> {
+    let group = json!({
+        "orgId": 1,
+        "name": rule.rule_group,
+        "folder": folder,
+        "folderUid": rule.folder_uid,
+        "interval": format!("{interval}s"),
+        "rules": [exported(rule)],
+    });
+    let options = parse(&[("format".into(), format.into()), ("download".into(), "true".into())])?;
+    found(vec![group])?.reply(&options)
+}
+
 fn found(groups: Vec<Value>) -> Result<File, Error> {
     if groups.is_empty() {
         return Err(Error::new(StatusCode::NOT_FOUND, "No alert rule to export"));

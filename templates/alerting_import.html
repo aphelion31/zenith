@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Import rules | Zenith{% endblock %}
+{% block content %}
+<p><a class="link" href="{{ shell.base.url("/alerting") }}">All alerts</a></p>
+<h1>Import rules</h1>
+<p>Paste a Prometheus or Mimir rule file. Its groups become rules in the folder you name, which is created when it does not exist. Nothing is imported when one rule cannot be.</p>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+{% if readable.is_empty() %}
+<div class="nodata"><p>The rules need a Prometheus or Loki data source to read from. Ask an admin to add one.</p></div>
+{% else %}
+<form class="stack" method="post" action="{{ shell.base.url("/alerting/import") }}">
+  <label for="source">Data source the rules read</label>
+  <select class="select" id="source" name="source">
+    {% for (uid, name) in readable %}<option value="{{ uid }}"{% if *uid == source %} selected{% endif %}>{{ name }}</option>{% endfor %}
+  </select>
+  <label for="target">Data source recorded metrics are written to</label>
+  <select class="select" id="target" name="target">
+    <option value="">The same one</option>
+    {% for (uid, name) in writable %}<option value="{{ uid }}"{% if *uid == target %} selected{% endif %}>{{ name }}</option>{% endfor %}
+  </select>
+  <label for="folder">Folder name</label>
+  <input class="input" id="folder" name="folder" value="{{ folder }}" maxlength="189" required>
+  <label for="file">Rule file, YAML or JSON</label>
+  <textarea class="textarea mono" id="file" name="file" rows="16" spellcheck="false" required>{{ file }}</textarea>
+  <label class="check"><input type="checkbox" name="paused" value="true"{% if paused %} checked{% endif %}> Import paused, so nothing fires before you have looked</label>
+  <div class="actions"><button class="btn" type="submit">Import</button></div>
+</form>
+{% endif %}
+{% endblock %}
