@@ -1692,6 +1692,22 @@ async fn members_only(pool: &PgPool, org_id: i64, mail: &mut Mail) -> Result<(),
     Ok(())
 }
 
+const TEMPLATE_OUTPUT_BYTES: i64 = 10 << 20;
+
+/// Cuts what the templates made to `most` bytes, 0 for no limit.
+fn truncate(message: &mut Message, most: i64) {
+    let Ok(most @ 1..) = usize::try_from(most) else {
+        return;
+    };
+    for text in [&mut message.title, &mut message.text]
+        .into_iter()
+        .chain(&mut message.payload)
+    {
+        let kept = cut(text, most).len();
+        text.truncate(kept);
+    }
+}
+
 /// Sends one note through one integration. One that is gone, or that asked not to hear about
 /// resolved alerts, has nothing to do.
 pub async fn deliver(pool: &PgPool, org_id: i64, uid: &str, note: &Notification) -> Result<(), String> {
@@ -1716,7 +1732,10 @@ pub async fn deliver(pool: &PgPool, org_id: i64, uid: &str, note: &Notification)
     let settings = row
         .all_settings(&Key::from_env(), org_id)
         .map_err(|_| failed("Its credentials cannot be read".into()))?;
-    let message = message(&settings, &library, note);
+    let mut message = message(&settings, &library, note);
+    let limits = super::settings::Settings::load(pool).await.map_err(database)?;
+    let most = limits.number("unified_alerting.alertmanager_max_template_output_bytes");
+    truncate(&mut message, most.unwrap_or(TEMPLATE_OUTPUT_BYTES));
     let mut outgoing =
         build(&row.kind, &settings, &message, Utc::now()).map_err(|problem| failed(problem.to_owned()))?;
     if let Outgoing::Mail(mail) = &mut outgoing {

@@ -247,6 +247,7 @@ const SETTINGS: &[(&str, Check)] = &[
     ("unified_alerting.allowed_integrations", |v| !v.is_empty()),
     ("unified_alerting.alertmanager_max_silence_size_bytes", positive),
     ("unified_alerting.alertmanager_max_silences_count", positive),
+    ("unified_alerting.alertmanager_max_template_output_bytes", count),
     ("unified_alerting.deleted_rule_retention", |v| {
         crate::alerting::duration(v).is_some()
     }),
@@ -256,10 +257,18 @@ const SETTINGS: &[(&str, Check)] = &[
     ("unified_alerting.limit_email_to_org_members", flag),
     ("unified_alerting.max_attempts", positive),
     ("unified_alerting.max_retry_delay", span),
+    ("unified_alerting.randomization_factor", |v| {
+        v.parse::<f64>().is_ok_and(|factor| (0.0..=1.0).contains(&factor))
+    }),
+    ("unified_alerting.reserved_labels.disabled_labels", |v| !v.is_empty()),
     ("unified_alerting.min_interval", |v| {
         crate::alerting::duration(v).is_some_and(|seconds| seconds >= 10 && seconds % 10 == 0)
     }),
     ("unified_alerting.state_history.annotations.max_age", span),
+    (
+        "unified_alerting.state_history.annotations.max_annotations_to_keep",
+        count,
+    ),
     ("unified_alerting.state_history.enabled", flag),
     ("unified_alerting.state_history.backend", |v| {
         matches!(v, "annotations" | "loki" | "multiple")
@@ -273,6 +282,7 @@ const SETTINGS: &[(&str, Check)] = &[
     ("unified_alerting.state_history.loki_remote_url", web),
     ("unified_alerting.state_history.loki_remote_write_url", web),
     ("unified_alerting.state_history.loki_tenant_id", |v| !v.is_empty()),
+    ("unified_alerting.validate_template_external_url", flag),
     ("unified_alerting.state_history.primary", |v| {
         matches!(v, "annotations" | "loki")
     }),
