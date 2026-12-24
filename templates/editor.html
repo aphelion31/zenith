@@ -22,6 +22,8 @@
   <select class="select" id="type" name="type">
     {% for (value, label) in types %}<option value="{{ value }}"{% if *value == kind %} selected{% endif %}>{{ label }}</option>{% endfor %}
   </select>
+  <input type="hidden" name="has_collapsed" value="1">
+  <label class="check"><input type="checkbox" name="collapsed" value="on"{% if collapsed %} checked{% endif %}> For a row: closed when the dashboard opens</label>
   <fieldset class="place">
     <legend>Size and position</legend>
     <p class="muted" id="place-help">The grid is 24 columns wide and its rows are 30 pixels high. Panels move up into free space. On narrow screens they follow each other in reading order.</p>
