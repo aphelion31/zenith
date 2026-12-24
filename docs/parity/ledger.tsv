@@ -882,7 +882,7 @@ config	live.ha_engine_password	todo
 config	live.ha_prefix	todo
 config	live.max_connections	done
 config	live.message_size_limit	done
-config	log.console.format	todo
+config	log.console.format	done
 config	log.console.level	todo
 config	log.file.daily_rotate	n/a	Logs go to stdout only, the container runtime collects and rotates them
 config	log.file.format	n/a	Logs go to stdout only, the container runtime collects and rotates them
@@ -917,7 +917,7 @@ config	metrics.basic_auth_password	todo
 config	metrics.basic_auth_username	todo
 config	metrics.classic_http_histogram_enabled	todo
 config	metrics.disable_total_stats	todo
-config	metrics.enabled	todo
+config	metrics.enabled	done
 config	metrics.graphite.address	todo
 config	metrics.graphite.prefix	todo
 config	metrics.interval_seconds	todo
@@ -1161,7 +1161,7 @@ config	server.min_tls_version	n/a	TLS ends at Orbit: Zenith serves plain HTTP on
 config	server.protocol	n/a	TLS ends at Orbit: Zenith serves plain HTTP on the private network
 config	server.read_timeout	todo
 config	server.root_url	n/a	Orbit strips the /tools/zenith/ prefix and owns the public host name
-config	server.router_logging	todo
+config	server.router_logging	done
 config	server.serve_from_sub_path	n/a	Orbit strips the /tools/zenith/ prefix and owns the public host name
 config	server.serve_on_socket	n/a	Zenith listens on TCP only, set with ZENITH_BIND
 config	server.socket	n/a	Zenith listens on TCP only, set with ZENITH_BIND
@@ -1212,7 +1212,7 @@ config	tracing.opentelemetry.file.path	todo
 config	tracing.opentelemetry.filter_operational_endpoints	todo
 config	tracing.opentelemetry.jaeger.address	todo
 config	tracing.opentelemetry.jaeger.propagation	todo
-config	tracing.opentelemetry.otlp.address	todo
+config	tracing.opentelemetry.otlp.address	done
 config	tracing.opentelemetry.otlp.insecure	todo
 config	tracing.opentelemetry.otlp.propagation	todo
 config	tracing.opentelemetry.sampler_param	todo

@@ -43,6 +43,13 @@ created and never deletes.
 
 Live updates: open a WebSocket at `/api/live/ws` and send `{"subscribe": "dashboard/<uid>"}` or
 `{"subscribe": "stream/<name>"}`. Publish to a stream with `POST /api/live/push/<name>`.
+| `ZENITH_LOG_CONSOLE_FORMAT` | `text` (default) or `json` |
+| `ZENITH_SERVER_ROUTER_LOGGING` | `false` stops the log line per request |
+| `ZENITH_METRICS_BIND` | Internal address that serves `/metrics` without sign-in, never publish it |
+| `ZENITH_METRICS_ENABLED` | `false` switches metrics off |
+| `ZENITH_TRACING_OPENTELEMETRY_OTLP_ADDRESS` | OTLP over HTTP collector, such as `http://collector:4318` |
+
+On the public port `/metrics` needs a superadmin.
 
 ## Tests
 
