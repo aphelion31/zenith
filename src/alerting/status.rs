@@ -113,7 +113,12 @@ async fn load(pool: &PgPool, me: &Session) -> Result<Vec<Row>, sqlx::Error> {
                  WHERE i.org_id = r.org_id AND i.rule_uid = r.uid), '[]') AS instances
          FROM alert_rule r JOIN folder f ON f.org_id = r.org_id AND f.uid = r.folder_uid
          WHERE r.org_id = $1 AND access_level(NULL, f.id, $2, $3) > 0
-         ORDER BY f.title, f.uid, r.rule_group, r.position, r.title",
+         ORDER BY (
+             WITH RECURSIVE up AS (
+                 SELECT g.parent_id, g.title AS path FROM folder g WHERE g.id = f.id
+                 UNION ALL SELECT p.parent_id, p.title || '/' || up.path FROM folder p JOIN up ON p.id = up.parent_id
+             ) SELECT path FROM up WHERE parent_id IS NULL
+         ), f.uid, r.rule_group, r.position, r.title",
     )
     .bind(me.org_id)
     .bind(me.account_id)

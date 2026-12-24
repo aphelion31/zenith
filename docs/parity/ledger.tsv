@@ -1729,7 +1729,7 @@ toggle	alerting.legacyGroupsMigration	n/a	Switches a step of an upstream data mi
 toggle	alerting.manualAssistantInvestigation	n/a	Depends on the hosted upstream assistant service
 toggle	alerting.notificationsAPIV1Beta1	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	alerting.optimizer	n/a	The alert quality page is not in the open source tree, it belongs to the hosted upstream product
-toggle	alerting.prometheusConversionRuleSequences	todo	Rules of an imported group are evaluated independently, so an alert cannot rely on a recording rule of its group having just run
+toggle	alerting.prometheusConversionRuleSequences	done	Rules of an imported group are evaluated one after another
 toggle	alerting.remoteSmtpDisabled	n/a	Configures the upstream remote Alertmanager service, Zenith sends its own notifications
 toggle	alerting.ruleQuality	n/a	The alert quality page is not in the open source tree, it belongs to the hosted upstream product
 toggle	alerting.ruleQualityBackendChecks	n/a	The alert quality page is not in the open source tree, it belongs to the hosted upstream product
@@ -1747,7 +1747,7 @@ toggle	alertingBacktesting	todo	A rule cannot be tested against past data
 toggle	alertingDisableSendAlertsExternal	done	Each org picks where alerts go on /alerting/admin
 toggle	alertingEnrichmentAssistantInvestigations	n/a	Depends on the hosted upstream assistant service
 toggle	alertingEnrichmentPerRule	n/a	Alert enrichment belongs to the hosted upstream product, the open source tree has no code that enriches alerts
-toggle	alertingIgnorePendingForNoDataAndError	todo	NoData and Error always wait the pending period, there is no option to fire at once
+toggle	alertingIgnorePendingForNoDataAndError	done	unified_alerting.ignore_pending_for_no_data_and_error
 toggle	alertingImportAlertmanagerAPI	todo	An Alertmanager configuration can be imported on the import page but not through the conversion API
 toggle	alertingJiraIntegration	todo	Contact points of an external Alertmanager cannot be edited, so Jira cannot be set up for one
 toggle	alertingListViewV2	n/a	Chooses between two designs of the upstream rule list
@@ -1758,7 +1758,7 @@ toggle	alertingPolicyRoutingSettings	n/a	Chooses whether the upstream editor sto
 toggle	alertingPrometheusRulesPrimary	n/a	Chooses which upstream source the data source rule list is assembled from
 toggle	alertingProvenanceLockWrites	n/a	Works around write locking of an upstream MySQL table, Zenith uses PostgreSQL only
 toggle	alertingQueryOptimization	n/a	Rewrites some range queries into instant ones to save load, the results are the same
-toggle	alertingRuleGroupSortByFolderFullpath	todo	The Prometheus rules API orders groups by folder title, not by the full path of nested folders
+toggle	alertingRuleGroupSortByFolderFullpath	done	The rules API orders groups by the full folder path
 toggle	alertingRuleRecoverDeleted	done
 toggle	alertingSaveStatePeriodic	n/a	Changes when the upstream ruler writes its state, not what anyone sees
 toggle	alertingSyncDispatchTimer	n/a	Lines up timers of upstream Alertmanager replicas, Zenith replicas claim work in PostgreSQL
