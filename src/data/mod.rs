@@ -150,9 +150,8 @@ impl DataSource {
 }
 
 /// Both the create and the update body.
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
-#[derive(Default)]
 struct Settings {
     uid: String,
     name: String,
