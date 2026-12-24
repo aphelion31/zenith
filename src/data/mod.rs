@@ -2,7 +2,7 @@
 
 mod correlations;
 mod expr;
-mod http;
+pub(crate) mod http;
 mod proxy;
 pub mod query;
 mod sql;
@@ -44,13 +44,14 @@ pub fn router() -> Router<AppState> {
         .layer(Extension(Key::from_env()))
 }
 
-/// Encrypts the credentials of a data source, bound to its org and uid.
+/// Encrypts stored credentials. `owner` is bound into the ciphertext, so a blob moved to another
+/// row does not open. Data sources use `org_id:uid`, other areas must add their own prefix.
 #[derive(Clone)]
 pub struct Key(Aes256Gcm);
 
 impl Key {
     /// Refuses to start without a key. Losing or changing it makes stored credentials unreadable.
-    fn from_env() -> Self {
+    pub(crate) fn from_env() -> Self {
         let value = if cfg!(test) {
             "test-key-test-key-test-key-test-key".to_owned()
         } else {
@@ -63,7 +64,7 @@ impl Key {
         Self(Aes256Gcm::new(&Sha256::digest(value.as_bytes())))
     }
 
-    fn seal(&self, owner: &str, secrets: &Secrets) -> Result<Vec<u8>, Error> {
+    pub(crate) fn seal(&self, owner: &str, secrets: &Secrets) -> Result<Vec<u8>, Error> {
         let nonce = Aes256Gcm::generate_nonce(&mut OsRng);
         let plain = json!(secrets).to_string();
         let sealed = self
@@ -79,7 +80,7 @@ impl Key {
         Ok([nonce.as_slice(), &sealed].concat())
     }
 
-    fn open(&self, owner: &str, stored: &[u8]) -> Result<Secrets, Error> {
+    pub(crate) fn open(&self, owner: &str, stored: &[u8]) -> Result<Secrets, Error> {
         let broken = || {
             Error::new(
                 StatusCode::INTERNAL_SERVER_ERROR,
@@ -99,7 +100,7 @@ impl Key {
     }
 }
 
-type Secrets = BTreeMap<String, String>;
+pub(crate) type Secrets = BTreeMap<String, String>;
 
 #[derive(Clone, sqlx::FromRow)]
 pub struct DataSource {

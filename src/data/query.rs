@@ -78,6 +78,30 @@ fn instant(value: &Value, now: i64, default: i64) -> Option<i64> {
     }
 }
 
+fn now_ms() -> i64 {
+    SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map_or(0, |since| since.as_millis() as i64)
+}
+
+/// Bounded so that later arithmetic on the range cannot overflow.
+fn valid(range: &Range) -> bool {
+    0 <= range.from && range.from <= range.to && range.to < 100_000_000_000_000
+}
+
+/// The window of one query: its own `timeRange`, else the shared one.
+fn window(query: &Value, shared: Range, now: i64) -> Result<Range, Error> {
+    let own = &query["timeRange"];
+    if own.is_null() {
+        return Ok(shared);
+    }
+    instant(&own["from"], now, shared.from)
+        .zip(instant(&own["to"], now, shared.to))
+        .map(|(from, to)| Range { from, to })
+        .filter(valid)
+        .ok_or(bad("Time range of a query is not valid"))
+}
+
 fn source_uid(query: &Value) -> Option<&str> {
     let source = &query["datasource"];
     source.as_str().or_else(|| source["uid"].as_str())
@@ -92,9 +116,7 @@ pub async fn handle(
     State(pool): State<PgPool>,
     Json(request): Json<Request>,
 ) -> Result<(StatusCode, Json<Value>), Error> {
-    let now = SystemTime::now()
-        .duration_since(SystemTime::UNIX_EPOCH)
-        .map_or(0, |since| since.as_millis() as i64);
+    let now = now_ms();
     let range = instant(&request.from, now, now - 6 * 3_600_000)
         .zip(instant(&request.to, now, now))
         .map(|(from, to)| Range { from, to })
@@ -149,6 +171,9 @@ fn transform_results(results: &mut BTreeMap<String, Outcome>, steps: &[Value]) -
 /// Runs data source queries and expressions for one org, keyed by refId. Each query is the JSON
 /// object of the query API. The caller has already checked that it may read this org.
 ///
+/// A query with a `timeRange` object (`from`, `to`, spelled like the request's) uses that window
+/// instead of `range`.
+///
 /// The outer error refuses the whole request, for example a data source the org does not have.
 /// A query that fails on its own carries its message in its `Outcome`.
 pub async fn run_queries(
@@ -157,14 +182,14 @@ pub async fn run_queries(
     queries: Vec<Value>,
     range: Range,
 ) -> Result<BTreeMap<String, Outcome>, Error> {
-    // Bounded so that later arithmetic on the range cannot overflow.
-    if !(0 <= range.from && range.from <= range.to && range.to < 100_000_000_000_000) {
+    if !valid(&range) {
         return Err(bad("Time range is not valid"));
     }
     if queries.len() > MAX_QUERIES {
         return Err(bad("Too many queries in one request"));
     }
     let key = Key::from_env();
+    let now = now_ms();
     let mut expressions = BTreeMap::new();
     let mut running = tokio::task::JoinSet::new();
     let mut seen = std::collections::HashSet::new();
@@ -174,8 +199,9 @@ pub async fn run_queries(
         if !seen.insert(ref_id.clone()) {
             return Err(bad("Every query needs its own refId"));
         }
+        let range = window(&query, range, now)?;
         if is_expression(&query) {
-            expressions.insert(ref_id, query);
+            expressions.insert(ref_id, (query, range));
             continue;
         }
         let uid = source_uid(&query).ok_or(bad("Query has no datasource uid"))?;
@@ -191,7 +217,7 @@ pub async fn run_queries(
             done.map_err(|_| Error::new(StatusCode::INTERNAL_SERVER_ERROR, "A query stopped unexpectedly"))?;
         results.insert(ref_id, outcome);
     }
-    expr::evaluate(expressions, &mut results, range);
+    expr::evaluate(expressions, &mut results);
     Ok(results)
 }
 

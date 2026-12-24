@@ -87,14 +87,16 @@ pub async fn resolve(host: &str, port: u16) -> Result<Vec<SocketAddr>, String> {
     Ok(addrs)
 }
 
-async fn client(source: &DataSource) -> Result<(Client, String), String> {
-    let url = parse_url(&source.url)?;
+/// The only way to make an outbound HTTP client: the host is checked and pinned to the checked
+/// addresses, with no redirects, no proxy and a timeout. Use it for requests to this URL's host.
+pub(crate) async fn guarded_client(url: &str) -> Result<Client, String> {
+    let url = parse_url(url)?;
     if !matches!(url.scheme(), "http" | "https") {
-        return Err("Data source URL must start with http:// or https://".into());
+        return Err("The URL must start with http:// or https://".into());
     }
     let host = host(&url)?;
     let addrs = resolve(host, url.port_or_known_default().unwrap_or(80)).await?;
-    let client = Client::builder()
+    Client::builder()
         .timeout(TIMEOUT)
         .connect_timeout(CONNECT_TIMEOUT)
         // A redirect or a proxy would reach addresses that were never checked.
@@ -102,7 +104,11 @@ async fn client(source: &DataSource) -> Result<(Client, String), String> {
         .no_proxy()
         .resolve_to_addrs(host, &addrs)
         .build()
-        .map_err(|error| error.to_string())?;
+        .map_err(|error| error.to_string())
+}
+
+async fn client(source: &DataSource) -> Result<(Client, String), String> {
+    let client = guarded_client(&source.url).await?;
     Ok((client, source.url.trim_end_matches('/').to_owned()))
 }
 

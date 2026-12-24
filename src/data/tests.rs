@@ -545,3 +545,27 @@ async fn query_results_can_be_transformed(pool: PgPool) {
     bad["transformations"] = json!([{ "id": "nope" }]);
     assert_eq!(call(&pool, "POST", "/api/ds/query", ADMIN, Some(bad)).await.0, 400);
 }
+
+#[sqlx::test]
+async fn a_query_may_have_its_own_time_range(pool: PgPool) {
+    let uid = create(&pool, json!({ "name": "T", "type": "testdata" })).await;
+    let ds = json!({ "uid": uid });
+    let csv = |ref_id: &str| json!({ "refId": ref_id, "datasource": ds, "scenarioId": "csv_metric_values", "stringInput": "1,2" });
+    let mut own = csv("B");
+    own["timeRange"] = json!({ "from": "1600000000000", "to": 1600000030000_i64 });
+    let mut relative = csv("C");
+    relative["timeRange"] = json!({ "from": "now-1h", "to": "now" });
+    let resample = json!({ "refId": "D", "datasource": { "uid": "__expr__" }, "type": "resample", "expression": "B",
+                           "window": "30s", "timeRange": own["timeRange"] });
+    let (status, out) = query(&pool, json!([csv("A"), own, relative, resample])).await;
+    assert_eq!(status, 200, "{out}");
+    assert_eq!(values(&out, "A")[0], json!([1700000000000_i64, 1700000060000_i64]));
+    assert_eq!(values(&out, "B")[0], json!([1600000000000_i64, 1600000030000_i64]));
+    assert_eq!(values(&out, "D")[0], values(&out, "B")[0]);
+    let times = values(&out, "C")[0].clone();
+    assert_eq!(times[1].as_i64().unwrap() - times[0].as_i64().unwrap(), 3_600_000);
+
+    let mut wrong = csv("A");
+    wrong["timeRange"] = json!({ "from": "yesterday" });
+    assert_eq!(query(&pool, json!([wrong])).await.0, 400);
+}
