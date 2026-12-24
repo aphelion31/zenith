@@ -29,11 +29,14 @@ enum Input {
     Text,
     Area,
     Check,
+    /// An object typed as `name: value` lines.
+    Lines,
 }
 
-use Input::{Area, Check, Text};
+use Input::{Area, Check, Lines, Text};
 
-/// The settings of a type: name, label and input. Credentials are those `send` names as such.
+/// The settings of a type: name, label and input. Credentials are those `send` names as such, and a
+/// dot in a name is a field inside an object.
 type Fields = &'static [(&'static str, &'static str, Input)];
 
 const TITLE: (&str, &str, Input) = ("title", "Title template", Text);
@@ -111,6 +114,23 @@ const TYPES: &[(&str, &str, Fields)] = &[
             ("authorization_credentials", "Authorization credentials", Text),
             TITLE,
             MESSAGE,
+            ("maxAlerts", "Most alerts in one call, all when empty", Text),
+            ("headers", "Extra headers, one per line as name: value", Lines),
+            ("hmacConfig.secret", "Signing secret (HMAC SHA-256)", Text),
+            ("hmacConfig.header", "Signature header, if not the default", Text),
+            (
+                "hmacConfig.timestampHeader",
+                "Timestamp header, signs the time with the body",
+                Text,
+            ),
+            ("tlsConfig.caCertificate", "CA certificate, PEM", Area),
+            ("tlsConfig.clientCertificate", "Client certificate, PEM", Area),
+            ("tlsConfig.clientKey", "Client key, PEM", Area),
+            (
+                "tlsConfig.insecureSkipVerify",
+                "Do not verify the server certificate",
+                Check,
+            ),
         ],
     ),
     (
@@ -424,6 +444,41 @@ struct Editor {
     error: String,
 }
 
+/// Credentials are stored under their dotted name, everything else inside its object.
+fn setting<'a>(settings: &'a Map<String, Value>, key: &str) -> Option<&'a Value> {
+    settings.get(key).or_else(|| {
+        let (outer, inner) = key.split_once('.')?;
+        settings.get(outer)?.get(inner)
+    })
+}
+
+fn put(settings: &mut Map<String, Value>, kind: &str, key: &str, value: Option<Value>) {
+    let nested = key
+        .split_once('.')
+        .filter(|_| !send::secret_settings(kind).contains(&key));
+    let Some((outer, inner)) = nested else {
+        match value {
+            Some(value) => settings.insert(key.into(), value),
+            None => settings.remove(key),
+        };
+        return;
+    };
+    let mut object = settings
+        .get(outer)
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default();
+    match value {
+        Some(value) => object.insert(inner.into(), value),
+        None => object.remove(inner),
+    };
+    if object.is_empty() {
+        settings.remove(outer);
+    } else {
+        settings.insert(outer.into(), Value::Object(object));
+    }
+}
+
 /// What the form holds, whether it comes from the store or was just posted.
 struct Draft {
     name: String,
@@ -442,12 +497,16 @@ fn editor(base: &Base, shell: Shell, uid: Option<&str>, draft: Draft, error: Str
         .map(|&(key, label, input)| Field {
             key,
             label,
-            value: match &draft.settings.get(key) {
+            value: match setting(&draft.settings, key) {
                 Some(Value::String(v)) => v.clone(),
+                Some(Value::Object(map)) => map
+                    .iter()
+                    .map(|(name, value)| format!("{name}: {}\n", value.as_str().unwrap_or_default()))
+                    .collect(),
                 Some(Value::Null) | None => String::new(),
                 Some(other) => other.to_string(),
             },
-            area: input == Area,
+            area: input == Area || input == Lines,
             check: input == Check,
             secret: secrets.contains(&key),
         })
@@ -528,14 +587,24 @@ fn posted(form: &HashMap<String, String>, old: Option<&Value>) -> Draft {
     let mut settings = old.map(|p| stored(p).settings).unwrap_or_default();
     for &(key, _, input) in type_of(&kind).map(|t| t.2).unwrap_or_default() {
         let typed = field(&format!("s_{key}"));
-        if input == Check {
-            settings.insert(key.into(), json!(!typed.is_empty()));
+        let value = if input == Check {
+            Some(json!(!typed.is_empty()))
         } else if typed.is_empty() {
-            settings.remove(key);
-        } else if !serde_json::from_str(&typed).is_ok_and(|n| settings.get(key) == Some(&Value::Number(n))) {
+            None
+        } else if input == Lines {
+            let pair = |line: &str| {
+                let (name, value) = line.split_once(':').unwrap_or((line, ""));
+                (name.trim().to_owned(), json!(value.trim()))
+            };
+            let lines = typed.lines().map(str::trim).filter(|line| !line.is_empty());
+            Some(Value::Object(lines.map(pair).collect()))
+        } else if serde_json::from_str(&typed).is_ok_and(|n| setting(&settings, key) == Some(&Value::Number(n))) {
             // An untouched number stays a number.
-            settings.insert(key.into(), json!(typed));
-        }
+            continue;
+        } else {
+            Some(json!(typed))
+        };
+        put(&mut settings, &kind, key, value);
     }
     Draft {
         name: field("name"),

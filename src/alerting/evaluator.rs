@@ -154,7 +154,27 @@ pub async fn observe(pool: &PgPool, org_id: i64, rule: &Rule, now: DateTime<Utc>
         from: to - i64::from(longest.unwrap_or(0)) * 1000,
         to,
     };
-    let queries = rule.data.iter().map(|query| query.request(to)).collect();
+    let mut queries: Vec<Value> = rule.data.iter().map(|query| query.request(to)).collect();
+    // A recovery threshold needs to know which series fire already.
+    let holds = |query: &&mut Value| query["conditions"][0]["unloadEvaluator"].is_object();
+    let mut held: Vec<&mut Value> = queries.iter_mut().filter(holds).collect();
+    if !held.is_empty() {
+        let firing: Result<Vec<sqlx::types::Json<Labels>>, _> = sqlx::query_scalar(
+            "SELECT labels FROM alert_instance
+             WHERE org_id = $1 AND rule_uid = $2 AND state->>'state' <> 'Normal'",
+        )
+        .bind(org_id)
+        .bind(&rule.uid)
+        .fetch_all(pool)
+        .await;
+        let firing = match firing {
+            Ok(firing) => json!(firing.into_iter().map(|labels| labels.0).collect::<Vec<_>>()),
+            Err(error) => return (Err(error.to_string()), BTreeMap::new()),
+        };
+        for query in &mut held {
+            query["loadedDimensions"] = firing.clone();
+        }
+    }
     let results = tokio::time::timeout(TIMEOUT, run_queries(pool, org_id, queries, range))
         .await
         .map_err(|_| "The queries took too long".to_owned())
@@ -485,6 +505,47 @@ mod tests {
         assert_eq!(failed[&host("a")].reason, "down");
         let first = advance(&BTreeMap::new(), &Err("down".into()), &POLICY, 20);
         assert_eq!(first[&Labels::new()].state, State::Firing { since: 20 });
+    }
+
+    #[sqlx::test]
+    async fn a_firing_series_recovers_only_past_the_recovery_threshold(pool: PgPool) {
+        let folder = json!({ "uid": "infra", "title": "Infra" });
+        assert_eq!(call(&pool, "POST", "/api/folders", ADMIN, Some(folder)).await.0, 200);
+        let source = json!({ "name": "Test", "uid": "test", "type": "testdata" });
+        call(&pool, "POST", "/api/datasources", ADMIN, Some(source)).await;
+        let start: DateTime<Utc> = "2026-12-24T07:00:00Z".parse().unwrap();
+        let mut method = "POST";
+        let mut path = "/api/v1/provisioning/alert-rules";
+        for (minute, value, expected) in [
+            (0, "85", "Normal"),
+            (1, "95", "Firing"),
+            (2, "85", "Firing"),
+            (3, "75", "Normal"),
+            (4, "85", "Normal"),
+        ] {
+            let rule = json!({
+                "uid": "load", "folderUID": "infra", "ruleGroup": "cpu", "title": "Load", "condition": "C",
+                "data": [
+                    { "refId": "A", "datasourceUid": "test", "relativeTimeRange": { "from": 600, "to": 0 },
+                      "model": { "scenarioId": "csv_metric_values", "stringInput": value } },
+                    { "refId": "B", "datasourceUid": "__expr__",
+                      "model": { "type": "reduce", "expression": "A", "reducer": "last" } },
+                    { "refId": "C", "datasourceUid": "__expr__", "model": { "type": "threshold", "expression": "B",
+                        "conditions": [{ "evaluator": { "type": "gt", "params": [90] },
+                            "unloadEvaluator": { "type": "lt", "params": [80] } }] } },
+                ],
+                "noDataState": "OK", "execErrState": "Error", "for": "0"
+            });
+            let (status, body) = call(&pool, method, path, ADMIN, Some(rule)).await;
+            assert!(matches!(status, 200 | 201), "{status} {body}");
+            (method, path) = ("PUT", RULE);
+            tick(&pool, start + chrono::Duration::minutes(minute)).await.unwrap();
+            let found: String = sqlx::query_scalar("SELECT state->>'state' FROM alert_instance")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+            assert_eq!(found, expected, "minute {minute}, value {value}");
+        }
     }
 
     #[test]
