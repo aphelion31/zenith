@@ -38,3 +38,32 @@ async fn a_notebook_holds_text_and_queries_and_only_editors_change_it(pool: PgPo
     assert_eq!(send(&pool, "superadmin", &path, Some(form)).await.0, 303);
     assert_eq!(send(&pool, "superadmin", &path, None).await.0, 404);
 }
+
+#[sqlx::test]
+async fn the_api_keeps_code_cells_and_folded_ones(pool: PgPool) {
+    let cells = json!([
+        { "language": "sql", "text": "select <1>" },
+        { "text": "# Folded note\nbody", "collapsed": true },
+    ]);
+    let new = json!({ "title": "Api", "cells": cells });
+    let (status, out) = call(&pool, "POST", "/api/notebooks", ADMIN, Some(new)).await;
+    assert_eq!(status, 200, "{out}");
+    let path = format!("/api/notebooks/{}", out["uid"].as_str().unwrap());
+    let (_, found) = call(&pool, "GET", &path, ADMIN, None).await;
+    assert_eq!(
+        (found["cells"][0]["language"].as_str(), found["version"].as_i64()),
+        (Some("sql"), Some(1))
+    );
+
+    let page = path.strip_prefix("/api").unwrap();
+    let (_, _, html) = send(&pool, "user", page, None).await;
+    assert!(html.contains("<code>select &#60;1&#62;</code>"), "{html}");
+    assert!(html.contains("<summary>Folded note</summary>"), "{html}");
+
+    let stale = json!({ "title": "Api", "cells": [], "version": 9 });
+    assert_eq!(call(&pool, "PUT", &path, ADMIN, Some(stale)).await.0, 412);
+    let many = json!({ "title": "Api", "cells": vec![json!({}); 51], "version": 1 });
+    assert_eq!(call(&pool, "PUT", &path, ADMIN, Some(many)).await.0, 400);
+    assert_eq!(call(&pool, "DELETE", &path, ADMIN, None).await.0, 200);
+    assert_eq!(call(&pool, "GET", &path, ADMIN, None).await.0, 404);
+}
