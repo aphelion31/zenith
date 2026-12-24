@@ -1321,7 +1321,11 @@ impl Smtp {
 
 /// Sends through the server that `ZENITH_SMTP_*` names.
 pub async fn send_from_env(mail: Mail) -> Result<(), String> {
-    send_mail(&Smtp::from_env()?, mail).await
+    let smtp = Smtp::from_env()?;
+    let start = std::time::SystemTime::now();
+    let sent = send_mail(&smtp, mail).await;
+    crate::obs::mail(start, sent.is_ok());
+    sent
 }
 
 /// Drops the page when `emails.content_types` allows plain text only. Plain text always goes,

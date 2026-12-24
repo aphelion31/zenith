@@ -3,7 +3,11 @@
 use std::{
     collections::BTreeMap,
     fmt::Write as _,
-    sync::{Mutex, OnceLock},
+    path::PathBuf,
+    sync::{
+        Arc, Mutex, OnceLock,
+        atomic::{AtomicU64, Ordering},
+    },
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
@@ -46,20 +50,213 @@ static REQUESTS: Mutex<BTreeMap<(String, String, u16), Series>> = Mutex::new(BTr
 struct Config {
     log: bool,
     spans: Option<mpsc::Sender<Value>>,
+    sampler: Sampler,
+    /// Leaves health checks and scrapes out of the traces.
+    filter_operational: bool,
+    /// Reads Jaeger's header as well as the W3C one.
+    jaeger: bool,
+    /// Added to every span.
+    attributes: Vec<(String, String)>,
+    mail: bool,
+}
+
+/// Which requests are traced.
+enum Sampler {
+    /// This share of them, as the bits of an `f64` so that a sampling server can change it.
+    Ratio(Arc<AtomicU64>),
+    /// So many a second, with what is left to spend and when that was counted.
+    Rate(f64, Mutex<(f64, Instant)>),
+}
+
+impl Sampler {
+    fn read(settings: &Settings) -> Self {
+        let get = |name| platform::value(settings, name);
+        let param: Option<f64> = get("tracing.opentelemetry.sampler_param").and_then(|v| v.parse().ok());
+        match get("tracing.opentelemetry.sampler_type") {
+            Some("rateLimiting") => {
+                let per_second = param.unwrap_or(1.0);
+                Self::Rate(per_second, Mutex::new((per_second.min(1.0).ceil(), Instant::now())))
+            }
+            _ => Self::Ratio(Arc::new(AtomicU64::new(param.unwrap_or(1.0).to_bits()))),
+        }
+    }
+
+    fn sample(&self) -> bool {
+        match self {
+            Self::Ratio(share) => {
+                let share = f64::from_bits(share.load(Ordering::Relaxed));
+                let mut bytes = [0u8; 4];
+                let _ = getrandom::fill(&mut bytes);
+                share >= 1.0 || f64::from(u32::from_le_bytes(bytes)) / f64::from(u32::MAX) < share
+            }
+            Self::Rate(per_second, budget) => {
+                let mut budget = budget.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+                let (left, at) = *budget;
+                let left = (left + at.elapsed().as_secs_f64() * per_second).min(per_second.max(1.0));
+                let spend = left >= 1.0;
+                *budget = (if spend { left - 1.0 } else { left }, Instant::now());
+                spend
+            }
+        }
+    }
+}
+
+impl Config {
+    fn read(settings: &Settings, spans: Option<mpsc::Sender<Value>>) -> Self {
+        let get = |key| platform::value(settings, key);
+        let attributes = get("tracing.opentelemetry.custom_attributes").unwrap_or_default();
+        Self {
+            log: get("server.router_logging") != Some("false"),
+            spans,
+            sampler: Sampler::read(settings),
+            filter_operational: get("tracing.opentelemetry.filter_operational_endpoints") == Some("true"),
+            jaeger: get("tracing.opentelemetry.otlp.propagation").is_some_and(|v| v.contains("jaeger")),
+            attributes: attributes
+                .split(',')
+                .filter_map(|pair| pair.split_once(':'))
+                .map(|(key, value)| (key.trim().to_owned(), value.trim().to_owned()))
+                .collect(),
+            mail: get("smtp.enable_tracing") == Some("true"),
+        }
+    }
+
+    /// Queues the span of one piece of work, when it is one that is traced.
+    fn trace(&self, name: (&str, &str), status: u16, start: SystemTime, took: Duration, headers: &HeaderMap) {
+        let Some(spans) = self.spans.as_ref() else {
+            return;
+        };
+        let operational = matches!(name.1, "/health" | "/api/health" | "/metrics");
+        if (self.filter_operational && operational) || !self.sampler.sample() {
+            return;
+        }
+        let parent = parent(headers).or_else(|| self.jaeger.then(|| jaeger_parent(headers)).flatten());
+        let mut span = span(name.0, name.1, status, start, took, parent);
+        if let Some(list) = span["attributes"].as_array_mut() {
+            for (key, value) in &self.attributes {
+                list.push(json!({ "key": key, "value": { "stringValue": value } }));
+            }
+        }
+        // A full queue drops the span rather than slow the work.
+        let _ = spans.try_send(span);
+    }
+}
+
+/// Where finished spans go.
+enum Sink {
+    Collector(String),
+    /// One line of OTLP JSON a batch, until the file is full or the time is up.
+    File {
+        path: PathBuf,
+        most: u64,
+        until: Instant,
+    },
+}
+
+impl Sink {
+    fn read(settings: &Settings) -> Option<Self> {
+        let get = |key| platform::value(settings, key);
+        if let Some(address) = get("tracing.opentelemetry.otlp.address") {
+            return Some(Self::Collector(format!("{}/v1/traces", address.trim_end_matches('/'))));
+        }
+        let path = get("tracing.opentelemetry.file.path")?.into();
+        let most = get("tracing.opentelemetry.file.max_file_size_bytes").and_then(|v| v.parse().ok());
+        let seconds = get("tracing.opentelemetry.file.capture_duration").and_then(crate::alerting::duration);
+        let seconds = seconds.and_then(|s| u64::try_from(s).ok()).unwrap_or(600);
+        Some(Self::File {
+            path,
+            most: most.unwrap_or(100 << 20),
+            until: Instant::now() + Duration::from_secs(seconds),
+        })
+    }
+}
+
+/// The span of one mail, when `smtp.enable_tracing` asks for it.
+pub fn mail(start: SystemTime, sent: bool) {
+    if let Some(config) = CONFIG.get().filter(|config| config.mail) {
+        let took = start.elapsed().unwrap_or_default();
+        let status = if sent { 200 } else { 500 };
+        config.trace(("SEND", "mail"), status, start, took, &HeaderMap::new());
+    }
+}
+
+/// Follows the share that a sampling server names.
+async fn follow_sampling(url: String, share: Arc<AtomicU64>) {
+    let client = reqwest::Client::new();
+    let mut every = tokio::time::interval(Duration::from_secs(60));
+    loop {
+        every.tick().await;
+        let answer = client
+            .get(&url)
+            .query(&[("service", "zenith")])
+            .timeout(FLUSH)
+            .send()
+            .await;
+        let answer = match answer.and_then(reqwest::Response::error_for_status) {
+            Ok(answer) => answer.json::<Value>().await,
+            Err(error) => Err(error),
+        };
+        match answer {
+            Ok(answer) => {
+                if let Some(rate) = answer["probabilisticSampling"]["samplingRate"].as_f64() {
+                    share.store(rate.to_bits(), Ordering::Relaxed);
+                }
+            }
+            Err(error) => tracing::warn!(%error, "the sampling server did not answer"),
+        }
+    }
+}
+
+/// What the server holds, counted now and then for the metrics.
+static TOTALS: Mutex<Vec<(String, i64)>> = Mutex::new(Vec::new());
+
+async fn count_totals(pool: &PgPool) -> sqlx::Result<()> {
+    let totals: Vec<(String, i64)> = sqlx::query_as(
+        "SELECT 'users', count(*) FROM account WHERE NOT is_service
+         UNION ALL SELECT 'orgs', count(*) FROM org
+         UNION ALL SELECT 'dashboards', count(*) FROM dashboard
+         UNION ALL SELECT 'datasources', count(*) FROM data_source
+         UNION ALL SELECT 'alert_rules', count(*) FROM alert_rule",
+    )
+    .fetch_all(pool)
+    .await?;
+    *TOTALS.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = totals;
+    Ok(())
 }
 
 static CONFIG: OnceLock<Config> = OnceLock::new();
 
 /// Starts the trace exporter and the internal metrics listener that the settings ask for.
 pub async fn start(settings: &Settings, pool: &PgPool, metrics_bind: Option<String>) -> anyhow::Result<()> {
-    let spans = platform::value(settings, "tracing.opentelemetry.otlp.address").map(|address| {
+    let spans = Sink::read(settings).map(|sink| {
         let (sender, receiver) = mpsc::channel(BATCH * 5);
-        tokio::spawn(export(address.to_owned(), receiver));
+        tokio::spawn(export(sink, receiver));
         sender
     });
-    let log = platform::value(settings, "server.router_logging") != Some("false");
-    let _ = CONFIG.set(Config { log, spans });
+    let config = Config::read(settings, spans);
     let get = |key| platform::value(settings, key);
+    if let (Some("remote"), Some(url), Sampler::Ratio(share)) = (
+        get("tracing.opentelemetry.sampler_type"),
+        get("tracing.opentelemetry.sampling_server_url"),
+        &config.sampler,
+    ) {
+        tokio::spawn(follow_sampling(url.to_owned(), share.clone()));
+    }
+    let _ = CONFIG.set(config);
+    if get("metrics.enabled") != Some("false") && get("metrics.disable_total_stats") != Some("true") {
+        let seconds = get("metrics.total_stats_collector_interval_seconds")
+            .and_then(|n| n.parse().ok())
+            .unwrap_or(1800);
+        let pool = pool.clone();
+        tokio::spawn(async move {
+            let mut every = tokio::time::interval(Duration::from_secs(seconds));
+            loop {
+                every.tick().await;
+                if let Err(error) = count_totals(&pool).await {
+                    tracing::warn!(%error, "the totals were not counted");
+                }
+            }
+        });
+    }
     if let Some(message) = get("log.user_facing_default_error") {
         let _ = crate::error::UNEXPECTED.set(message.to_owned());
     }
@@ -203,6 +400,10 @@ fn exposition(pool: &PgPool) -> String {
     let _ = writeln!(out, "# TYPE zenith_database_connections gauge");
     let _ = writeln!(out, "zenith_database_connections{{state=\"open\"}} {}", pool.size());
     let _ = writeln!(out, "zenith_database_connections{{state=\"idle\"}} {}", pool.num_idle());
+    for (name, total) in TOTALS.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).iter() {
+        let _ = writeln!(out, "# TYPE zenith_stat_totals_{name} gauge");
+        let _ = writeln!(out, "zenith_stat_totals_{name} {total}");
+    }
     let _ = writeln!(out, "# TYPE zenith_http_request_duration_seconds histogram");
     let requests = REQUESTS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     for ((method, route, status), series) in requests.iter() {
@@ -234,7 +435,7 @@ pub async fn observe(request: Request, next: Next) -> Response {
         .get::<MatchedPath>()
         .map_or("unmatched", MatchedPath::as_str)
         .to_owned();
-    let parent = parent(request.headers());
+    let headers = request.headers().clone();
     let response = next.run(request).await;
     let status = response.status().as_u16();
     let took = started.elapsed();
@@ -243,9 +444,8 @@ pub async fn observe(request: Request, next: Next) -> Response {
     if config.is_some_and(|config| config.log) && route != "/health" {
         tracing::info!(%method, %route, status, ms = took.as_millis() as u64, "request");
     }
-    if let Some(spans) = config.and_then(|config| config.spans.as_ref()) {
-        // A full queue drops the span rather than slow the request.
-        let _ = spans.try_send(span(&method, &route, status, start, took, parent));
+    if let Some(config) = config {
+        config.trace((method.as_str(), route.as_str()), status, start, took, &headers);
     }
     response
 }
@@ -270,6 +470,15 @@ fn parent(headers: &HeaderMap) -> Option<(String, String)> {
         id.len() == length && id.bytes().all(|b| b.is_ascii_hexdigit()) && id.bytes().any(|b| b != b'0')
     };
     (valid(trace, 32) && valid(span, 16)).then(|| (trace.to_owned(), span.to_owned()))
+}
+
+/// The same from Jaeger's `uber-trace-id`, whose ids may leave leading zeros out.
+fn jaeger_parent(headers: &HeaderMap) -> Option<(String, String)> {
+    let mut parts = headers.get("uber-trace-id")?.to_str().ok()?.split(':');
+    let (trace, span) = (parts.next()?, parts.next()?);
+    let valid =
+        |id: &str, length: usize| !id.is_empty() && id.len() <= length && id.bytes().all(|b| b.is_ascii_hexdigit());
+    (valid(trace, 32) && valid(span, 16)).then(|| (format!("{trace:0>32}"), format!("{span:0>16}")))
 }
 
 fn random_hex<const N: usize>() -> String {
@@ -317,10 +526,9 @@ fn span(
     })
 }
 
-/// Sends spans to `<address>/v1/traces` in batches.
+/// Hands spans to the collector or the file in batches.
 // ponytail: spans still queued at shutdown are lost, flush them if that ever matters.
-async fn export(address: String, mut spans: mpsc::Receiver<Value>) {
-    let url = format!("{}/v1/traces", address.trim_end_matches('/'));
+async fn export(sink: Sink, mut spans: mpsc::Receiver<Value>) {
     let client = reqwest::Client::new();
     let mut batch = Vec::new();
     let mut tick = tokio::time::interval(FLUSH);
@@ -343,15 +551,38 @@ async fn export(address: String, mut spans: mpsc::Receiver<Value>) {
                 "resource": { "attributes": [{ "key": "service.name", "value": { "stringValue": "zenith" } }] },
                 "scopeSpans": [{ "scope": { "name": "zenith" }, "spans": std::mem::take(&mut batch) }],
             }] });
-            let sent = client
-                .post(&url)
-                .timeout(FLUSH)
-                .header(header::CONTENT_TYPE, "application/json")
-                .body(body.to_string())
-                .send()
-                .await;
-            if let Err(error) = sent.and_then(reqwest::Response::error_for_status) {
-                tracing::warn!(%error, "traces were not accepted");
+            match &sink {
+                Sink::Collector(url) => {
+                    let sent = client
+                        .post(url)
+                        .timeout(FLUSH)
+                        .header(header::CONTENT_TYPE, "application/json")
+                        .body(body.to_string())
+                        .send()
+                        .await;
+                    if let Err(error) = sent.and_then(reqwest::Response::error_for_status) {
+                        tracing::warn!(%error, "traces were not accepted");
+                    }
+                }
+                Sink::File { path, most, until } => {
+                    let written = tokio::fs::metadata(path).await.map_or(0, |file| file.len());
+                    if written >= *most || Instant::now() >= *until {
+                        return;
+                    }
+                    let line = format!("{body}\n");
+                    let done = async {
+                        let mut file = tokio::fs::OpenOptions::new()
+                            .create(true)
+                            .append(true)
+                            .open(path)
+                            .await?;
+                        file.write_all(line.as_bytes()).await?;
+                        file.flush().await
+                    };
+                    if let Err(error) = done.await {
+                        tracing::warn!(%error, "traces were not written");
+                    }
+                }
             }
         }
         if !open {
@@ -500,6 +731,87 @@ mod tests {
         }
     }
 
+    /// What one request becomes under these settings.
+    fn traced(set: &[(&str, &str)], route: &str, header: (&'static str, &str)) -> Option<Value> {
+        let (sender, mut queue) = mpsc::channel(1);
+        let mut headers = HeaderMap::new();
+        headers.insert(header.0, header.1.parse().unwrap());
+        let config = Config::read(&settings(set), Some(sender));
+        config.trace(("GET", route), 200, UNIX_EPOCH, Duration::ZERO, &headers);
+        queue.try_recv().ok()
+    }
+
+    #[test]
+    fn tracing_settings_choose_and_shape_the_spans() {
+        let none = ("x-none", "1");
+        assert!(traced(&[], "/health", none).is_some());
+        let filtered = [("ZENITH_TRACING_OPENTELEMETRY_FILTER_OPERATIONAL_ENDPOINTS", "true")];
+        assert!(traced(&filtered, "/health", none).is_none());
+        assert!(traced(&filtered, "/x", none).is_some());
+        for (kind, share, kept) in [
+            ("const", "0", false),
+            ("const", "1", true),
+            ("probabilistic", "0", false),
+        ] {
+            let set = [
+                ("ZENITH_TRACING_OPENTELEMETRY_SAMPLER_TYPE", kind),
+                ("ZENITH_TRACING_OPENTELEMETRY_SAMPLER_PARAM", share),
+            ];
+            assert_eq!(traced(&set, "/x", none).is_some(), kept, "{kind} {share}");
+        }
+        let limited = Sampler::read(&settings(&[
+            ("ZENITH_TRACING_OPENTELEMETRY_SAMPLER_TYPE", "rateLimiting"),
+            ("ZENITH_TRACING_OPENTELEMETRY_SAMPLER_PARAM", "2"),
+        ]));
+        assert!(limited.sample());
+        assert!(!limited.sample());
+
+        let set = [("ZENITH_TRACING_OPENTELEMETRY_CUSTOM_ATTRIBUTES", "env:prod, team:ops")];
+        let span = traced(&set, "/x", none).unwrap().to_string();
+        assert!(
+            span.contains(r#"{"key":"team","value":{"stringValue":"ops"}}"#),
+            "{span}"
+        );
+
+        let jaeger = ("uber-trace-id", "abc:12:0:1");
+        assert_eq!(traced(&[], "/x", jaeger).unwrap()["parentSpanId"], "");
+        let set = [("ZENITH_TRACING_OPENTELEMETRY_OTLP_PROPAGATION", "jaeger")];
+        let span = traced(&set, "/x", jaeger).unwrap();
+        assert_eq!(span["traceId"], format!("{:0>32}", "abc"));
+        assert_eq!(span["parentSpanId"], format!("{:0>16}", "12"));
+    }
+
+    #[tokio::test]
+    async fn spans_can_be_captured_in_a_file_up_to_its_size() {
+        let path = std::env::temp_dir().join(format!("zenith-spans-{}.json", std::process::id()));
+        let set = settings(&[
+            ("ZENITH_TRACING_OPENTELEMETRY_FILE_PATH", path.to_str().unwrap()),
+            ("ZENITH_TRACING_OPENTELEMETRY_FILE_MAX_FILE_SIZE_BYTES", "1"),
+        ]);
+        // The first batch fills the file, so a second capture adds nothing.
+        for name in ["/first", "/second"] {
+            let (spans, queue) = mpsc::channel(1);
+            spans
+                .send(span("GET", name, 200, UNIX_EPOCH, Duration::ZERO, None))
+                .await
+                .unwrap();
+            drop(spans);
+            export(Sink::read(&set).unwrap(), queue).await;
+        }
+        let written = std::fs::read_to_string(&path).unwrap();
+        std::fs::remove_file(path).unwrap();
+        assert!(written.contains("/first") && !written.contains("/second"), "{written}");
+    }
+
+    #[sqlx::test]
+    async fn the_metrics_carry_the_totals(pool: PgPool) {
+        viewer(&pool).await;
+        count_totals(&pool).await.unwrap();
+        let text = exposition(&pool);
+        assert!(text.contains("\nzenith_stat_totals_orgs 1\n"), "{text}");
+        assert!(text.contains("\nzenith_stat_totals_users 1\n"), "{text}");
+    }
+
     #[tokio::test]
     async fn spans_reach_the_collector() {
         let (seen, mut received) = mpsc::channel::<String>(1);
@@ -513,7 +825,8 @@ mod tests {
         let address = format!("http://{}/", listener.local_addr().unwrap());
         tokio::spawn(async move { axum::serve(listener, collector).await });
         let (spans, queue) = mpsc::channel(1);
-        tokio::spawn(export(address, queue));
+        let set = vec![("tracing.opentelemetry.otlp.address", address)];
+        tokio::spawn(export(Sink::read(&set).unwrap(), queue));
         let one = span("GET", "/x", 200, UNIX_EPOCH, Duration::ZERO, None);
         spans.send(one).await.unwrap();
         drop(spans);

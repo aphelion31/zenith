@@ -262,6 +262,30 @@ const SETTINGS: &[(&str, Check)] = &[
     ("live.message_size_limit", positive),
     ("log.console.format", |v| matches!(v, "text" | "console" | "json")),
     ("metrics.enabled", flag),
+    ("metrics.disable_total_stats", flag),
+    ("metrics.total_stats_collector_interval_seconds", positive),
+    ("smtp.enable_tracing", flag),
+    ("tracing.opentelemetry.custom_attributes", |v| {
+        v.split(',').all(|pair| pair.contains(':'))
+    }),
+    ("tracing.opentelemetry.sampler_type", |v| {
+        matches!(v, "const" | "probabilistic" | "rateLimiting" | "remote")
+    }),
+    ("tracing.opentelemetry.sampler_param", |v| {
+        v.parse::<f64>().is_ok_and(|n| n.is_finite() && n >= 0.0)
+    }),
+    ("tracing.opentelemetry.sampling_server_url", web),
+    ("tracing.opentelemetry.filter_operational_endpoints", flag),
+    ("tracing.opentelemetry.otlp.propagation", |v| {
+        v.split(',').all(|name| matches!(name.trim(), "w3c" | "jaeger"))
+    }),
+    ("tracing.opentelemetry.file.path", |v| {
+        std::path::Path::new(v).is_absolute()
+    }),
+    ("tracing.opentelemetry.file.max_file_size_bytes", |v| {
+        v.parse::<u64>().is_ok_and(|n| n > 0)
+    }),
+    ("tracing.opentelemetry.file.capture_duration", span),
     ("server.router_logging", flag),
     ("tracing.opentelemetry.otlp.address", |v| {
         v.starts_with("http://") || v.starts_with("https://")

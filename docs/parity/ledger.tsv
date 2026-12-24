@@ -916,12 +916,12 @@ config	log.user_facing_default_error	done
 config	metrics.basic_auth_password	done
 config	metrics.basic_auth_username	done
 config	metrics.classic_http_histogram_enabled	done
-config	metrics.disable_total_stats	todo
+config	metrics.disable_total_stats	done
 config	metrics.enabled	done
 config	metrics.graphite.address	done
 config	metrics.graphite.prefix	done
 config	metrics.interval_seconds	done
-config	metrics.total_stats_collector_interval_seconds	todo
+config	metrics.total_stats_collector_interval_seconds	done
 config	nats.advertise_address	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
 config	nats.auth_mode	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
 config	nats.client_listen	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
@@ -1172,7 +1172,7 @@ config	service_accounts.token_expiration_day_limit	done
 config	short_links.expire_time	done
 config	smtp.cert_file	todo
 config	smtp.ehlo_identity	done
-config	smtp.enable_tracing	todo
+config	smtp.enable_tracing	done
 config	smtp.enabled	done	Mail is on unless ZENITH_SMTP_ENABLED is false
 config	smtp.from_address	done
 config	smtp.from_name	done
@@ -1205,19 +1205,19 @@ config	tracing.jaeger.sampler_param	n/a	Traces leave Zenith over OTLP only, whic
 config	tracing.jaeger.sampler_type	n/a	Traces leave Zenith over OTLP only, which Jaeger accepts
 config	tracing.jaeger.sampling_server_url	n/a	Traces leave Zenith over OTLP only, which Jaeger accepts
 config	tracing.jaeger.zipkin_propagation	n/a	Traces leave Zenith over OTLP only, which Jaeger accepts
-config	tracing.opentelemetry.custom_attributes	todo
-config	tracing.opentelemetry.file.capture_duration	todo
-config	tracing.opentelemetry.file.max_file_size_bytes	todo
-config	tracing.opentelemetry.file.path	todo
-config	tracing.opentelemetry.filter_operational_endpoints	todo
+config	tracing.opentelemetry.custom_attributes	done
+config	tracing.opentelemetry.file.capture_duration	done
+config	tracing.opentelemetry.file.max_file_size_bytes	done
+config	tracing.opentelemetry.file.path	done
+config	tracing.opentelemetry.filter_operational_endpoints	done
 config	tracing.opentelemetry.jaeger.address	n/a	Traces leave Zenith over OTLP only, which Jaeger accepts
 config	tracing.opentelemetry.jaeger.propagation	n/a	Traces leave Zenith over OTLP only, which Jaeger accepts
 config	tracing.opentelemetry.otlp.address	done
-config	tracing.opentelemetry.otlp.insecure	todo
-config	tracing.opentelemetry.otlp.propagation	todo
-config	tracing.opentelemetry.sampler_param	todo
-config	tracing.opentelemetry.sampler_type	todo
-config	tracing.opentelemetry.sampling_server_url	todo
+config	tracing.opentelemetry.otlp.insecure	n/a	The collector address names http or https itself
+config	tracing.opentelemetry.otlp.propagation	done
+config	tracing.opentelemetry.sampler_param	done
+config	tracing.opentelemetry.sampler_type	done
+config	tracing.opentelemetry.sampling_server_url	done
 config	unified_alerting.admin_config_poll_interval	n/a	Configuration is read from the database each time it is used, nothing is polled
 config	unified_alerting.alertmanager_config_poll_interval	n/a	Configuration is read from the database each time it is used, nothing is polled
 config	unified_alerting.alertmanager_max_silence_size_bytes	done
