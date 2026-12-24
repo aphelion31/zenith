@@ -323,7 +323,7 @@ app	annotation	done
 app	collections	done	Stars on dashboards, folders and data sources, /api/stars
 app	coregen	n/a	Upstream build tooling, not a product capability
 app	correlations	done
-app	custom	todo
+app	custom	done
 app	dashboard	done
 app	dashvalidator	done	/dashboards/check and POST /api/dashboards/compatibility
 app	folder	done
@@ -1419,9 +1419,9 @@ resource	ConditionalRenderingVariable	done
 resource	Connection	todo	Git sync has no saved connection to a Git provider
 resource	ConstantVariable	done	Edited in dashboard settings and applied on the dashboard
 resource	Correlation	done
-resource	CustomAPI	todo	Clients cannot declare their own resource kinds with an API
-resource	CustomKind	todo	Clients cannot declare their own resource kinds with an API
-resource	CustomRoutes	todo	Clients cannot declare their own resource kinds with an API
+resource	CustomAPI	done
+resource	CustomKind	done
+resource	CustomRoutes	n/a	Routes of their own need code behind them, and Zenith runs none for an org
 resource	CustomVariable	done	Edited in dashboard settings and applied on the dashboard
 resource	DashboardCompatibilityScore	done	/dashboards/check and POST /api/dashboards/compatibility
 resource	DashboardPreferences	done

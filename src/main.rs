@@ -4,6 +4,7 @@ mod access;
 mod advisor;
 mod alerting;
 mod compat;
+mod custom;
 mod dashboards;
 mod data;
 mod error;
@@ -50,6 +51,7 @@ fn app(state: AppState) -> Router {
         .merge(alerting::router())
         .merge(orgs::router())
         .merge(dashboards::router())
+        .merge(custom::router())
         .merge(ui::router())
         .merge(data::router())
         .merge(platform::router())
