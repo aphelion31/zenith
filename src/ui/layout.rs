@@ -25,8 +25,8 @@ fn sorted(panels: &Value) -> Vec<&Value> {
 }
 
 /// The variables to draw `item` with: one set per picked value when it repeats.
-fn scopes(item: &Value, vars: &Variables) -> Vec<Variables> {
-    let repeated = item["repeat"].as_str().map(|name| vars.each(name));
+fn scopes(item: &Value, vars: &Variables, limit: usize) -> Vec<Variables> {
+    let repeated = item["repeat"].as_str().map(|name| vars.each(name, limit));
     repeated
         .filter(|list| !list.is_empty())
         .unwrap_or_else(|| vec![vars.clone()])
@@ -34,7 +34,10 @@ fn scopes(item: &Value, vars: &Variables) -> Vec<Variables> {
 
 fn place(panels: &[&Value], vars: &Variables, out: &mut Vec<Placed>, limit: usize) {
     for item in panels {
-        let copies = scopes(item, vars);
+        if out.len() >= limit {
+            return;
+        }
+        let copies = scopes(item, vars, limit - out.len());
         let across = item["maxPerRow"].as_u64().unwrap_or(PER_LINE).max(1);
         let side_by_side = copies.len() > 1 && item["repeatDirection"] != "v";
         for scope in &copies {
@@ -67,7 +70,8 @@ pub fn arrange(board: &Value, vars: &Variables, chosen: &HashMap<String, String>
             place(&inside, vars, &mut out, limit);
             continue;
         };
-        for (n, scope) in scopes(row, vars).iter().enumerate() {
+        let left = limit.saturating_sub(out.len()).max(1);
+        for (n, scope) in scopes(row, vars, left).iter().enumerate() {
             if out.len() >= limit {
                 return out;
             }

@@ -447,8 +447,9 @@ impl Variable {
 }
 
 impl Variables {
-    /// One copy of the variables for each picked value of `name`, for repeated panels and rows.
-    pub fn each(&self, name: &str) -> Vec<Self> {
+    /// One copy of the variables for each picked value of `name`, at most `limit` of them, for
+    /// repeated panels and rows.
+    pub fn each(&self, name: &str, limit: usize) -> Vec<Self> {
         let Some(at) = self.list.iter().position(|v| v.name == name) else {
             return Vec::new();
         };
@@ -456,6 +457,7 @@ impl Variables {
         let all = variable.picked.iter().any(|v| v == ALL);
         let values = variable.options.iter().filter(|o| o.1 != ALL && (all || o.2));
         values
+            .take(limit)
             .map(|(_, value, _)| {
                 let mut copy = self.clone();
                 let variable = &mut copy.list[at];
@@ -582,6 +584,12 @@ mod tests {
         assert_eq!(vars.fill("$h", Style::Raw), "{a.b,o'k}");
         assert_eq!(vars.title("on $h"), "on a.b, o'k");
         assert_eq!(one(true, &[ALL]).fill("$h", Style::Pattern), r"(a\.b|o'k)");
+    }
+
+    #[test]
+    fn a_repeat_copies_no_more_than_asked() {
+        assert_eq!(one(true, &[ALL]).each("h", 1).len(), 1);
+        assert_eq!(one(true, &[ALL]).each("h", 9).len(), 2);
     }
 
     #[test]

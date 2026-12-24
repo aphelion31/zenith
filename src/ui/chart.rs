@@ -33,6 +33,18 @@ pub struct Event {
     pub text: String,
     /// The panel it was written on, 0 for every panel.
     pub panel: i64,
+    /// Class of the colour the annotation query asks for.
+    pub level: &'static str,
+    /// (all but these, panel ids) when the query is limited to some panels.
+    pub filter: Option<(bool, Vec<i64>)>,
+}
+
+impl Event {
+    pub fn shows_on(&self, panel: Option<i64>) -> bool {
+        let written_there = self.panel == 0 || Some(self.panel) == panel;
+        let wanted = self.filter.as_ref();
+        written_there && wanted.is_none_or(|(exclude, ids)| panel.is_some_and(|p| ids.contains(&p)) != *exclude)
+    }
 }
 
 pub struct Chart {
@@ -64,8 +76,8 @@ struct View<'a> {
     stats: Vec<Stat<'a>>,
     table: Option<Table<'a>>,
     folded: bool,
-    /// (Unix seconds, time, text) of the annotations.
-    events: Vec<(i64, String, &'a str)>,
+    /// (Unix seconds, time, text, level class) of the annotations.
+    events: Vec<(i64, String, &'a str, &'static str)>,
     summary: String,
     dated: bool,
 }
@@ -82,8 +94,8 @@ struct Plot {
     limits: Vec<(String, &'static str, String)>,
     /// Left edge and width in percent of the plot.
     gaps: Vec<(String, String)>,
-    /// (left, width of a span, text) of annotations.
-    events: Vec<(String, Option<String>, String)>,
+    /// (left, width of a span, text, level class) of annotations.
+    events: Vec<(String, Option<String>, String, &'static str)>,
 }
 
 struct Tick {
@@ -219,7 +231,7 @@ impl Chart {
                 .map(|e| {
                     let (left, right) = (at(e.from), at(e.to.unwrap_or(e.from)));
                     let width = e.to.map(|_| pct(right - left));
-                    (pct(left), width, e.text.as_str().to_owned())
+                    (pct(left), width, e.text.clone(), e.level)
                 })
                 .collect();
         }
@@ -228,7 +240,7 @@ impl Chart {
             events: events
                 .iter()
                 .filter(|_| drawn)
-                .map(|e| (e.from, format!("{} UTC", clock(e.from, true)), e.text.as_str()))
+                .map(|e| (e.from, format!("{} UTC", clock(e.from, true)), e.text.as_str(), e.level))
                 .collect(),
             title: &self.title,
             unit: &self.unit,

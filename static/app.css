@@ -342,3 +342,12 @@ select.select[multiple] { height: auto; padding-block: 0.25rem; background-image
 .event-span { fill: var(--foreground); fill-opacity: 0.08; }
 .events { margin: 0.25rem 0; padding: 0; list-style: none; font-size: 0.875rem; overflow-wrap: anywhere; }
 .toggles a[aria-pressed="true"] { font-weight: 600; }
+.event.level-ok { stroke: var(--ok); }
+.event.level-warn { stroke: var(--warn); }
+.event.level-bad { stroke: var(--bad); }
+.event-span.level-ok { fill: var(--ok); }
+.event-span.level-warn { fill: var(--warn); }
+.event-span.level-bad { fill: var(--bad); }
+.events li.level-ok { border-left: 3px solid var(--ok); padding-left: 0.5rem; }
+.events li.level-warn { border-left: 3px solid var(--warn); padding-left: 0.5rem; }
+.events li.level-bad { border-left: 3px solid var(--bad); padding-left: 0.5rem; }

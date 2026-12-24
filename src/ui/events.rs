@@ -11,7 +11,7 @@ use axum::{
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use super::chart::Event;
+use super::{chart::Event, options::Level, variables::Variables};
 use crate::{
     access,
     dashboards::annotations,
@@ -63,6 +63,8 @@ async fn stored(pool: &PgPool, me: &Session, uid: &str, entry: &Value, range: Ra
                 from: from / 1000,
                 to: item["timeEnd"].as_i64().filter(|to| *to > from).map(|to| to / 1000),
                 text: item["text"].as_str().unwrap_or_default().to_owned(),
+                level: "",
+                filter: None,
                 // A tag query may bring notes of other dashboards, whose panel ids mean nothing here.
                 panel: if by_tags {
                     0
@@ -118,6 +120,8 @@ async fn queried(pool: &PgPool, me: &Session, entry: &Value, name: &str, range: 
                 to: to.filter(|to| *to > from).map(|to| to / 1000),
                 text: text.unwrap_or_else(|| name.to_owned()),
                 panel: 0,
+                level: "",
+                filter: None,
             });
             if events.len() == MAX_EVENTS {
                 return Ok(events);

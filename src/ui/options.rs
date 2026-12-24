@@ -25,7 +25,7 @@ impl Level {
     }
 
     /// Dashboard JSON names colours, Zenith reads them as urgency.
-    fn of(color: &str, fallback: Self) -> Self {
+    pub fn of(color: &str, fallback: Self) -> Self {
         let color = color.to_ascii_lowercase();
         let has = |part: &str| color.contains(part);
         if has("red") {
