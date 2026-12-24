@@ -26,6 +26,8 @@ async fn a_notebook_holds_text_and_queries_and_only_editors_change_it(pool: PgPo
     let (_, _, html) = send(&pool, "user", &path, None).await;
     assert!(html.contains("<h1>Notes</h1>") && !html.contains("<script>"), "{html}");
     assert!(html.contains("<table"), "{html}");
+    // Cells are drawn in the order they were written.
+    assert!(html.find("<h1>Notes</h1>") < html.find("<table"), "{html}");
 
     // The first version is gone, so the same form is refused and keeps what was typed.
     let (status, _, html) = send(&pool, "superadmin", &path, Some(form)).await;
