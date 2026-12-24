@@ -109,6 +109,13 @@ async fn each_part_is_written_as_a_provisioning_file(pool: PgPool) {
     ] {
         assert_eq!(file(&pool, path).await["muteTimes"][0]["name"], "nights");
     }
+    let missing = "/api/v1/provisioning/policies/export?routeName=nobody";
+    assert_eq!(
+        crate::tests::call(&pool, "GET", missing, Some("superadmin"), None)
+            .await
+            .0,
+        404
+    );
     let tree = file(&pool, "/policies/export?format=json").await;
     assert_eq!(tree["policies"][0]["routes"][0]["receiver"], "ops");
 
