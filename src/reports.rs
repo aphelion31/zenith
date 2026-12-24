@@ -492,8 +492,9 @@ where
     F: Future<Output = Result<(), String>>,
 {
     let due: Vec<(i64, i64, sqlx::types::Json<Spec>, bool)> = sqlx::query_as(
-        "SELECT r.id, r.org_id, r.spec, EXISTS (SELECT 1 FROM org_member m JOIN account a ON a.id = m.account_id
-             WHERE m.org_id = r.org_id AND m.account_id = r.user_id AND m.role = 'Admin' AND NOT a.is_disabled)
+        "SELECT r.id, r.org_id, r.spec, EXISTS (SELECT 1 FROM account a WHERE a.id = r.user_id
+             AND NOT a.is_disabled AND (a.is_admin OR EXISTS (SELECT 1 FROM org_member m
+             WHERE m.org_id = r.org_id AND m.account_id = a.id AND m.role = 'Admin')))
          FROM report r WHERE r.next_run <= now() ORDER BY r.next_run LIMIT 20",
     )
     .fetch_all(pool)
@@ -921,6 +922,10 @@ mod tests {
         }
         // An owner who lost the Admin role sends nothing.
         sqlx::query("UPDATE org_member SET role = 'Viewer'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query("UPDATE account SET is_admin = false")
             .execute(&pool)
             .await
             .unwrap();
