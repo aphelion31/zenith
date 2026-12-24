@@ -1,8 +1,6 @@
 //! AWS Signature Version 4 for the HTTP data sources that ask for it, such as Amazon OpenSearch
 //! Service and Amazon Managed Service for Prometheus.
 
-use std::pin::Pin;
-
 use chrono::Utc;
 use reqwest::{
     Request,
@@ -11,11 +9,7 @@ use reqwest::{
 use serde_json::json;
 use sha2::{Digest as _, Sha256};
 
-use super::{
-    DataSource, Secrets,
-    aws_auth::{self, Keys},
-    cloud, limits,
-};
+use super::{DataSource, Secrets, aws_auth, cloud, limits};
 
 /// Signs `request` in place if the data source and the server ask for it.
 pub(super) async fn sign(source: &DataSource, secrets: &Secrets, request: &mut Request) -> Result<(), String> {
@@ -57,10 +51,7 @@ pub(super) async fn sign(source: &DataSource, secrets: &Secrets, request: &mut R
         .into_iter()
         .filter_map(|(as_name, name)| Some((as_name.to_owned(), secrets.get(name)?.clone())))
         .collect();
-    // Boxed: assuming a role is itself a request of a data source, which comes back here.
-    let asked: Pin<Box<dyn Future<Output = Result<Keys, String>> + Send + '_>> =
-        Box::pin(aws_auth::keys(&signer, &stored, region));
-    let keys = asked.await?;
+    let keys = aws_auth::keys(&signer, &stored, region).await?;
 
     let url = request.url_mut();
     let mut pairs: Vec<String> = url
