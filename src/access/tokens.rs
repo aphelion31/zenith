@@ -9,7 +9,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::{PgConnection, PgPool, types::Json as Db};
 
-use super::{Search, bad, conflict, lock_org, name, not_found, org_role, paged, quotas, require, rows};
+use super::{Search, bad, conflict, delete_account, lock_org, name, not_found, org_role, paged, quotas, require, rows};
 use crate::{AppState, error::Error, session, session::Session};
 
 pub fn router() -> Router<AppState> {
@@ -157,10 +157,9 @@ async fn update(
 async fn remove(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
     me.require_org_admin()?;
     load(&pool, me.org_id, id).await?;
-    sqlx::query("DELETE FROM account WHERE id = $1 AND is_service")
-        .bind(id)
-        .execute(&pool)
-        .await?;
+    let mut tx = pool.begin().await?;
+    delete_account(&mut tx, id).await?;
+    tx.commit().await?;
     Ok(Json(json!({ "message": "Service account deleted" })))
 }
 

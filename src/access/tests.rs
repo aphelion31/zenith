@@ -617,3 +617,43 @@ async fn the_superadmin_reads_and_fills_any_org(pool: PgPool) {
     let mine = root(&pool, "GET", &format!("/api/admin/users/{id}/quotas"), Value::Null).await;
     assert_eq!(mine[0]["used"], 2);
 }
+
+#[sqlx::test]
+async fn accounts_that_made_content_can_still_be_deleted(pool: PgPool) {
+    let id = viewer(&pool).await;
+    root(
+        &pool,
+        "PATCH",
+        &format!("/api/org/users/{id}"),
+        json!({ "role": "Editor" }),
+    )
+    .await;
+    let folder = json!({ "title": "Mine", "uid": "mine" });
+    assert_eq!(status(&pool, "POST", "/api/folders", USER, folder).await, 200);
+    let (bot, _, key) = service_account(&pool, "Editor").await;
+    let headers = [
+        ("authorization", &*format!("Bearer {key}")),
+        ("content-type", "application/json"),
+    ];
+    assert_eq!(send(&pool, "GET", "/api/user", &headers).await.0, 200);
+    sqlx::query("UPDATE folder SET updated_by = $1")
+        .bind(bot)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    root(&pool, "DELETE", &format!("/api/serviceaccounts/{bot}"), Value::Null).await;
+    assert_eq!(bearer(&pool, "GET", "/api/user", &key).await.0, 401);
+    root(&pool, "DELETE", &format!("/api/admin/users/{id}"), Value::Null).await;
+    assert_eq!(
+        status(&pool, "GET", &format!("/api/users/{id}"), ROOT, Value::Null).await,
+        404
+    );
+    // The content and its author stay, and both logins are free again.
+    assert_eq!(
+        root(&pool, "GET", "/api/folders/mine", Value::Null).await["title"],
+        "Mine"
+    );
+    assert_ne!(viewer(&pool).await, id);
+    service_account(&pool, "Editor").await;
+}
