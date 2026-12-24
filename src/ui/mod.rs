@@ -9,6 +9,7 @@ pub mod chart;
 mod dashboards;
 mod events;
 mod explore;
+mod image;
 mod layout;
 mod library;
 mod links;
@@ -114,7 +115,7 @@ impl Base {
 }
 
 pub fn router() -> Router<AppState> {
-    routes(Base::new(&std::env::var("ZENITH_BASE_PATH").unwrap_or_default()))
+    routes(Base::new(&std::env::var("ZENITH_BASE_PATH").unwrap_or_default())).merge(image::router())
 }
 
 fn routes(base: Base) -> Router<AppState> {

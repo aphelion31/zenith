@@ -88,3 +88,7 @@ interface. Zenith is not affiliated with or endorsed by Grafana Labs. Its name,
 logo, interface, icons and texts are its own. Zenith is licensed under
 [AGPL-3.0-only](LICENSE). Vendored browser files keep their own licenses, see
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+## Panel images
+
+`/render/d-solo/{uid}/{slug}?panelId=1` and `/render/d/{uid}/{slug}` return PNG (`width`, `height`, `scale`, `theme`, `from`, `to`, `var-*`). Text is drawn with the bundled DejaVu Sans font, under its Bitstream Vera derived license.
