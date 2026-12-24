@@ -432,6 +432,70 @@ pub async fn import_namespace(
     import(&pool, &me, &headers, vec![(namespace, groups)]).await
 }
 
+/// A group as the rules endpoint of a ruler lists it, in the form of a rule file.
+fn listed(group: &Value) -> Result<Group, Error> {
+    let text = |value: &Value| value.as_str().unwrap_or_default().to_owned();
+    let seconds = |value: &Value| match value.as_f64() {
+        Some(seconds) if seconds >= 1.0 => format!("{}s", seconds as u64),
+        _ => String::new(),
+    };
+    let rules: Vec<Value> = group["rules"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|rule| {
+            let kind = if rule["type"] == "recording" { "record" } else { "alert" };
+            let mut out = json!({
+                "expr": text(&rule["query"]),
+                "for": seconds(&rule["duration"]),
+                "keep_firing_for": seconds(&rule["keepFiringFor"]),
+            });
+            out[kind] = json!(text(&rule["name"]));
+            for name in ["labels", "annotations"] {
+                if rule[name].is_object() {
+                    out[name] = rule[name].clone();
+                }
+            }
+            out
+        })
+        .collect();
+    let mut out = json!({ "name": text(&group["name"]), "rules": rules });
+    let interval = seconds(&group["interval"]);
+    if !interval.is_empty() {
+        out["interval"] = json!(interval);
+    }
+    if let Some(limit @ 1..) = group["limit"].as_u64() {
+        out["limit"] = json!(limit);
+    }
+    parse(out)
+}
+
+/// Imports the rules a data source evaluates itself, the one the headers name. Each rule file
+/// becomes a folder.
+pub async fn import_from_source(
+    me: Session,
+    State(pool): State<PgPool>,
+    headers: HeaderMap,
+) -> Result<(StatusCode, Json<Value>), Error> {
+    me.require_editor()?;
+    let uid = text(&headers, "x-grafana-alerting-datasource-uid");
+    let found = crate::data::ruler_groups(&pool, &me, uid).await?;
+    let mut namespaces: BTreeMap<String, Vec<Group>> = BTreeMap::new();
+    for group in found.as_array().into_iter().flatten() {
+        let file = group["file"].as_str().unwrap_or_default();
+        let file = file.rsplit('/').next().unwrap_or_default();
+        let name = [".yaml", ".yml"]
+            .iter()
+            .find_map(|end| file.strip_suffix(end))
+            .unwrap_or(file);
+        namespaces.entry(name.to_owned()).or_default().push(listed(group)?);
+    }
+    if namespaces.is_empty() {
+        return Err(refuse("The data source has no rule of its own"));
+    }
+    import(&pool, &me, &headers, namespaces.into_iter().collect()).await
+}
+
 /// The body maps each namespace to its groups.
 async fn import_all(
     me: Session,

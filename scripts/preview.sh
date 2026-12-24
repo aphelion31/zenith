@@ -23,7 +23,8 @@ tunnel=''
 cleanup() {
   trap - EXIT INT TERM HUP
   [ -z "$tunnel" ] || kill "$tunnel" 2>/dev/null || true
-  run "docker rm -f $name $name-db; docker network rm $name; docker rmi $name:image" >/dev/null 2>&1 || true
+  # The bracket keeps pkill from matching the shell that runs it.
+  run "pkill -f '[s]leep 14400; docker rm -f $name '; docker rm -f $name $name-db; docker network rm $name; docker rmi $name:image" >/dev/null 2>&1 || true
   rm -rf "$tmp"
 }
 trap cleanup EXIT

@@ -693,3 +693,35 @@ async fn an_unsaved_rule_is_downloaded_and_not_stored(pool: PgPool) {
     );
     assert_eq!(call(&pool, "GET", RULES, ADMIN, None).await.1, json!([]));
 }
+
+#[sqlx::test]
+async fn rules_of_a_data_source_are_imported_into_a_folder_per_file(pool: PgPool) {
+    let ruler = axum::Router::new().route(
+        "/api/v1/rules",
+        axum::routing::get(|| async {
+            axum::Json(json!({ "status": "success", "data": { "groups": [{
+                "name": "disk", "file": "/etc/prometheus/hosts.yml", "interval": 120.0,
+                "rules": [{ "type": "alerting", "name": "DiskFull", "query": "up == 0", "duration": 300.0,
+                    "labels": { "team": "ops" }, "annotations": {} }]
+            }] } }))
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, ruler).await.unwrap() });
+    let source = json!({ "name": "Prom", "uid": "prom", "type": "prometheus", "url": url });
+    api(&pool, "POST", "/api/datasources", source).await;
+
+    let posted = "source=prom&target=&folder=&file=&paused=true&from=source";
+    assert_eq!(send(&pool, "user", "/alerting/import", Some(posted)).await.0, 403);
+    let (status, _, html) = send(&pool, "superadmin", "/alerting/import", Some(posted)).await;
+    assert_eq!(status, 303, "{html}");
+    let rule = call(&pool, "GET", RULES, ADMIN, None).await.1[0].clone();
+    assert_eq!(
+        (&rule["title"], &rule["ruleGroup"]),
+        (&json!("DiskFull"), &json!("disk"))
+    );
+    assert_eq!((&rule["for"], &rule["isPaused"]), (&json!("300s"), &json!(true)));
+    let folders = call(&pool, "GET", "/api/folders", ADMIN, None).await.1;
+    assert_eq!(folders[0]["title"], "hosts");
+}
