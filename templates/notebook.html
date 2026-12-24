@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} | Zenith{% endblock %}
+{% block content %}
+<p><a class="link" href="{{ shell.base.url("/notebooks") }}">All notebooks</a></p>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+{% if editing %}
+<h1>Edit notebook</h1>
+<form class="stack wide" method="post">
+  <input type="hidden" name="version" value="{{ version }}">
+  <label for="title">Title</label>
+  <input class="input" id="title" name="title" value="{{ title }}" maxlength="190" required>
+  {# Enter in a field presses the first button, which must not remove anything. #}
+  <button class="sr-only" type="submit" name="action" value="save" tabindex="-1">Save</button>
+  {% for c in cells %}
+  <fieldset>
+    <legend>Cell {{ loop.index }}, {% if c.cell.query %}query{% else %}text{% endif %}</legend>
+    <input type="hidden" name="kind-{{ loop.index0 }}" value="{% if c.cell.query %}query{% else %}text{% endif %}">
+    {% if c.cell.query %}
+    <label for="source-{{ loop.index0 }}">Data source</label>
+    <select class="select" id="source-{{ loop.index0 }}" name="source-{{ loop.index0 }}">
+      {% for s in sources %}<option value="{{ s.uid }}" {% if s.uid == c.cell.source %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
+    </select>
+    <label for="view-{{ loop.index0 }}">Show as</label>
+    <select class="select" id="view-{{ loop.index0 }}" name="view-{{ loop.index0 }}">
+      {% for (value, label, _) in views %}<option value="{{ value }}" {% if c.cell.view == *value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    {% endif %}
+    <label for="text-{{ loop.index0 }}">{% if c.cell.query %}Query{% else %}Markdown{% endif %}</label>
+    <textarea class="textarea" id="text-{{ loop.index0 }}" name="text-{{ loop.index0 }}" rows="4">{{ c.cell.text }}</textarea>
+    <div class="actions">
+      {% if !loop.first %}<button class="btn" data-variant="outline" type="submit" name="action" value="up-{{ loop.index0 }}">Move up</button>{% endif %}
+      <button class="btn" data-variant="outline" type="submit" name="action" value="remove-{{ loop.index0 }}">Remove cell {{ loop.index }}</button>
+    </div>
+  </fieldset>
+  {% endfor %}
+  <div class="actions">
+    <button class="btn" data-variant="outline" type="submit" name="action" value="add-text">Add text</button>
+    <button class="btn" data-variant="outline" type="submit" name="action" value="add-query">Add query</button>
+    <button class="btn" type="submit" name="action" value="done">Save and read</button>
+  </div>
+</form>
+<details class="custom">
+  <summary>Delete this notebook</summary>
+  <form class="stack" method="post">
+    <label class="check"><input type="checkbox" name="confirm"> Delete {{ title }}</label>
+    <div class="actions"><button class="btn" data-variant="destructive" type="submit" name="action" value="delete">Delete</button></div>
+  </form>
+</details>
+{% else %}
+<div class="heading">
+  <h1>{{ title }}</h1>
+  {% if can_edit %}<a class="btn" data-variant="outline" href="{{ shell.base.url("/notebooks/") }}{{ uid }}?edit=1">Edit</a>{% endif %}
+</div>
+{% if cells.is_empty() %}<div class="nodata"><p>This notebook is empty.</p></div>{% endif %}
+{% for c in cells %}
+  {% if !c.cell.query %}
+  <div class="markdown">{{ c.html|safe }}</div>
+  {% else %}
+  <section class="panel preview" aria-label="Query {{ loop.index }}">
+    <p class="muted"><code>{{ c.cell.text }}</code></p>
+    {% if let Some(p) = c.result %}
+      {% for e in p.errors %}<p class="failure">{{ e }}</p>{% endfor %}
+      {{ p.html|safe }}
+    {% else %}
+      <p class="muted">Nothing to run: the query is empty or its source is not open to you.</p>
+    {% endif %}
+  </section>
+  {% endif %}
+{% endfor %}
+{% endif %}
+{% endblock %}

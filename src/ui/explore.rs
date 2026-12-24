@@ -30,7 +30,7 @@ use crate::{
 };
 
 /// (value, label, panel type)
-const VIEWS: [(&str, &str, &str); 3] = [
+pub(super) const VIEWS: [(&str, &str, &str); 3] = [
     ("chart", "Chart", "timeseries"),
     ("table", "Table", "table"),
     ("logs", "Log lines", "logs"),
@@ -57,15 +57,15 @@ fn language(kind: &str) -> (&'static str, &'static str) {
     }
 }
 
-struct Source {
-    uid: String,
-    name: String,
+pub(super) struct Source {
+    pub(super) uid: String,
+    pub(super) name: String,
     kind: String,
     default: bool,
 }
 
 /// The sources this account may query, the default one first.
-async fn sources(me: &Session, pool: &PgPool) -> Result<Vec<Source>, Error> {
+pub(super) async fn sources(me: &Session, pool: &PgPool) -> Result<Vec<Source>, Error> {
     let key = Extension(Key::from_env());
     let Json(found) = data::list(me.clone(), State(pool.clone()), key).await?;
     let text = |v: &Value| v.as_str().unwrap_or_default().to_owned();
@@ -86,12 +86,12 @@ async fn sources(me: &Session, pool: &PgPool) -> Result<Vec<Source>, Error> {
 
 /// What the form holds, from the address or from a posted form.
 #[derive(Clone, Default)]
-struct Asked {
-    source: String,
-    query: String,
-    view: String,
-    from: String,
-    to: String,
+pub(super) struct Asked {
+    pub(super) source: String,
+    pub(super) query: String,
+    pub(super) view: String,
+    pub(super) from: String,
+    pub(super) to: String,
 }
 
 impl Asked {
@@ -122,7 +122,7 @@ impl Asked {
     }
 
     /// The panel that shows this query, also what "add to a dashboard" stores.
-    fn panel(&self, source: &Source) -> Value {
+    pub(super) fn panel(&self, source: &Source) -> Value {
         let kind = VIEWS.iter().find(|v| v.0 == self.view).map_or("timeseries", |v| v.2);
         let reference = json!({ "type": source.kind, "uid": source.uid });
         let (key, _) = language(&source.kind);
