@@ -21,7 +21,7 @@ use sqlx::PgPool;
 use crate::{
     AppState,
     alerting::send::{self, Mail},
-    data::query::{Range, instant, run_queries},
+    data::query::{Range, finish_panel, instant, run_queries},
     error::Error,
     session::Session,
     ui::{Wanted, board_panels, default_source, panel_queries, render_image, resolve_variables},
@@ -658,17 +658,18 @@ async fn tables(pool: &PgPool, org_id: i64, item: &Item, settings: &Settings) ->
         if settings.pdf_time_range_enabled {
             title = format!("{title} ({} to {})", time(range.from), time(range.to));
         }
-        let results = match run_queries(pool, org_id, queries, range).await {
+        let mut results = match run_queries(pool, org_id, queries, range).await {
             Ok(results) => results,
             Err(_) => {
                 found.push(failed(title, "This panel cannot be queried"));
                 continue;
             }
         };
+        if finish_panel(&mut results, &hidden, panel).is_err() {
+            found.push(failed(title, "This panel cannot be transformed"));
+            continue;
+        }
         for (ref_id, outcome) in results {
-            if hidden.contains(&ref_id) {
-                continue;
-            }
             match outcome {
                 Ok(frames) => {
                     for frame in frames {
