@@ -49,8 +49,8 @@ api	GET /access-control/roles/{roleUID}/assignments	done
 api	GET /access-control/status	done
 api	GET /access-control/teams/{teamId}/roles	done
 api	GET /access-control/users/{userId}/roles	done
-api	GET /access-control/{resource}/description	todo
-api	GET /access-control/{resource}/{resourceID}	todo
+api	GET /access-control/{resource}/description	done
+api	GET /access-control/{resource}/{resourceID}	done
 api	GET /admin/ldap-sync-status	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 api	GET /admin/ldap/status	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 api	GET /admin/ldap/{user_name}	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
@@ -204,10 +204,10 @@ api	POST /access-control/teams/roles/search	done
 api	POST /access-control/teams/{teamId}/roles	done
 api	POST /access-control/users/roles/search	done
 api	POST /access-control/users/{userId}/roles	done
-api	POST /access-control/{resource}/{resourceID}	todo
-api	POST /access-control/{resource}/{resourceID}/builtInRoles/{builtInRole}	todo
-api	POST /access-control/{resource}/{resourceID}/teams/{teamID}	todo
-api	POST /access-control/{resource}/{resourceID}/users/{userID}	todo
+api	POST /access-control/{resource}/{resourceID}	done
+api	POST /access-control/{resource}/{resourceID}/builtInRoles/{builtInRole}	done
+api	POST /access-control/{resource}/{resourceID}/teams/{teamID}	done
+api	POST /access-control/{resource}/{resourceID}/users/{userID}	done
 api	POST /admin/ldap/reload	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 api	POST /admin/ldap/sync/{user_id}	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 api	POST /admin/provisioning/access-control/reload	n/a	Paid upstream feature: roles provisioned from files

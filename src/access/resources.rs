@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 
 use super::{bad, not_found};
-use crate::{AppState, dashboards, error::Error, session::Session};
+use crate::{AppState, dashboards, data::query, error::Error, session::Session};
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -224,12 +224,11 @@ async fn inherited(pool: &PgPool, target: &Target) -> Result<Vec<Grant>, Error> 
     Ok(lists.into_iter().flat_map(|list| list.0).collect())
 }
 
-async fn description(me: Session, Path(resource): Path<String>) -> Result<Json<Value>, Error> {
+async fn description(_: Session, Path(resource): Path<String>) -> Result<Json<Value>, Error> {
     let kind = Kind::parse(&resource)?;
     let teams = kind != Kind::Teams;
     let names: Vec<&str> = kind.levels().iter().map(|level| level.0).collect();
     let builtin = matches!(kind, Kind::Folders | Kind::Dashboards | Kind::DataSources);
-    let _ = me;
     Ok(Json(json!({
         "assignments": { "users": true, "serviceAccounts": teams, "teams": teams, "builtInRoles": builtin },
         "permissions": names,
@@ -524,14 +523,14 @@ pub async fn source_level(pool: &PgPool, me: &Session, uid: &str) -> Result<Opti
 
 /// Refuses when the account may not query one of the data sources. Unknown uids pass, the query
 /// itself reports them.
-pub async fn require_sources<'a>(
+pub async fn require_sources(
     pool: &PgPool,
     org_id: i64,
     account_id: i64,
     role: &str,
-    uids: impl IntoIterator<Item = &'a str>,
+    queries: &[Value],
 ) -> Result<(), Error> {
-    let uids: Vec<&str> = uids.into_iter().collect();
+    let uids: Vec<&str> = queries.iter().filter_map(query::source_uid).collect();
     let closed: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM data_source WHERE org_id = $1 AND uid = ANY($2)
          AND resource_level(org_id, 'datasources', id, $3, $4) < 1)",

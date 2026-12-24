@@ -14,7 +14,7 @@ use sqlx::PgPool;
 
 use super::{bad, not_found, permissions};
 use crate::{
-    AppState,
+    AppState, access,
     data::query::{Range, instant, run_queries},
     error::Error,
     session::Session,
@@ -317,6 +317,8 @@ async fn query_panel(
     let to = pick(&window.to, &stored["to"], now)?;
     let from = pick(&window.from, &stored["from"], now - 6 * 3_600_000)?.max(to.saturating_sub(MAX_RANGE_MS).max(0));
 
+    // Anyone with the link gets what a Viewer may query.
+    access::require_sources(&pool, org_id, 0, "Viewer", &queries).await?;
     let outcomes = run_queries(&pool, org_id, queries, Range { from, to })
         .await
         .map_err(|_| bad("This panel cannot be queried"))?;

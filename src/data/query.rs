@@ -103,7 +103,7 @@ fn window(query: &Value, shared: Range, now: i64) -> Result<Range, Error> {
         .ok_or(bad("Time range of a query is not valid"))
 }
 
-fn source_uid(query: &Value) -> Option<&str> {
+pub fn source_uid(query: &Value) -> Option<&str> {
     let source = &query["datasource"];
     source.as_str().or_else(|| source["uid"].as_str())
 }
@@ -122,8 +122,7 @@ pub async fn handle(
         .zip(instant(&request.to, now, now))
         .map(|(from, to)| Range { from, to })
         .ok_or(bad("Time range is not valid"))?;
-    let used = request.queries.iter().filter_map(source_uid);
-    access::require_sources(&pool, me.org_id, me.account_id, &me.org_role, used).await?;
+    access::require_sources(&pool, me.org_id, me.account_id, &me.org_role, &request.queries).await?;
     let mut results = run_queries(&pool, me.org_id, request.queries, range).await?;
     if !request.transformations.is_empty()
         && let Err(message) = transform_results(&mut results, &request.transformations)
