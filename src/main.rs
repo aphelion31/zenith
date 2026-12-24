@@ -3,6 +3,7 @@
 mod access;
 mod advisor;
 mod alerting;
+mod compat;
 mod dashboards;
 mod data;
 mod error;
@@ -20,6 +21,7 @@ mod session;
 mod sso;
 mod storage;
 mod ui;
+mod user_storage;
 
 use anyhow::Context as _;
 use axum::{Json, Router, extract::FromRef, routing::get};
@@ -51,6 +53,8 @@ fn app(state: AppState) -> Router {
         .merge(platform::router())
         .merge(reports::router())
         .merge(scopes::router())
+        .merge(compat::router())
+        .merge(user_storage::router())
         .merge(provision::router())
         .merge(history::router())
         .merge(live::router())

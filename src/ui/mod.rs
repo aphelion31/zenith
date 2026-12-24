@@ -7,6 +7,7 @@ mod admin;
 mod alerting;
 mod bookmarks;
 pub mod chart;
+mod compat;
 mod dashboards;
 mod events;
 mod explore;
@@ -147,6 +148,7 @@ fn routes(base: Base) -> Router<AppState> {
         .merge(notebooks::router())
         .merge(saved_queries::router())
         .merge(scopes::router())
+        .merge(compat::router())
         .merge(explore::router())
         .merge(git_sync::router())
         .merge(folders::router())
