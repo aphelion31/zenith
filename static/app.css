@@ -309,11 +309,17 @@ main p { max-width: 40rem; margin: 0 0 0.75rem; }
 .facts dt { font-weight: 600; font-size: 0.875rem; }
 .facts dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .query { margin: 0 0 1rem; padding: 0.75rem 1rem; border: 1px solid var(--border); max-width: 40rem; min-width: 0; }
+.filter .pair { display: inline-flex; align-items: center; gap: 0.5rem; }
+/* The rule form offers only the settings of the picked operation, everything where :has is unknown. */
+.query:has(option[value="reduce"]:checked) .only-threshold,
+.query:has(option[value="threshold"]:checked) .only-reduce,
+.query:has(option[value="math"]:checked) :is(.only-reduce, .only-threshold),
+.query:has(option[value="resample"]:checked) :is(.only-reduce, .only-threshold) { display: none; }
 .query legend { font-weight: 600; font-size: 0.875rem; }
 .query pre { margin: 0.25rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font-mono); font-size: 0.875rem; }
 .table-scroll { overflow-x: auto; margin-bottom: 1.5rem; }
 .table-scroll th, .table-scroll td { padding: 0.25rem 1rem 0.25rem 0; text-align: left; vertical-align: top; }
-.tabs { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin-bottom: 1.25rem; border-bottom: 1px solid var(--border); }
+.tabs { display: flex; flex-direction: row; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin-bottom: 1.25rem; border-bottom: 1px solid var(--border); }
 .tabs a { padding: 0.375rem 0; color: var(--muted-foreground); border-bottom: 2px solid transparent; }
 .tabs a:hover { color: var(--foreground); }
 .tabs a[aria-current] { color: var(--foreground); border-bottom-color: var(--primary); }
