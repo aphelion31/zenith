@@ -119,3 +119,44 @@ const filters = () => {
 };
 filters();
 document.addEventListener('htmx:load', filters);
+
+// Flame graphs: type to mark functions, press a box to widen it, press the top box to go back.
+const flames = () => {
+  document.querySelectorAll('svg[data-flame]:not([data-ready])').forEach((graph) => {
+    graph.dataset.ready = '';
+    const boxes = [...graph.querySelectorAll(':scope > svg')].map((el) => ({
+      el,
+      x: parseFloat(el.getAttribute('x')),
+      y: Number(el.getAttribute('y')),
+      w: parseFloat(el.getAttribute('width')),
+    }));
+    const zoom = (to) => boxes.forEach((b) => {
+      const left = Math.max(0, ((b.x - to.x) / to.w) * 100);
+      const right = Math.min(100, ((b.x + b.w - to.x) / to.w) * 100);
+      // Rounding leaves neighbours a hair inside the range.
+      b.el.style.display = right - left > 0.05 ? '' : 'none';
+      b.el.setAttribute('x', `${left}%`);
+      b.el.setAttribute('width', `${Math.max(0, right - left)}%`);
+    });
+    boxes.forEach((b) => {
+      b.el.setAttribute('tabindex', '0');
+      b.el.setAttribute('role', 'button');
+      b.el.addEventListener('click', () => zoom(b));
+      b.el.addEventListener('keydown', (event) => event.key === 'Enter' && zoom(b));
+    });
+    // Buttons inside an image would be hidden from screen readers.
+    graph.setAttribute('role', 'group');
+    const search = document.createElement('input');
+    search.type = 'search';
+    search.className = 'input filter-box';
+    search.placeholder = 'Mark functions';
+    search.setAttribute('aria-label', 'Mark functions');
+    search.addEventListener('input', () => {
+      const wanted = search.value.toLowerCase();
+      boxes.forEach((b) => b.el.classList.toggle('match', wanted !== '' && b.el.querySelector('title').textContent.toLowerCase().includes(wanted)));
+    });
+    graph.parentElement.before(search);
+  });
+};
+flames();
+document.addEventListener('htmx:load', flames);

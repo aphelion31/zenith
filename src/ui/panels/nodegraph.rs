@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use askama::Template;
 
-use super::{Panel, columns};
+use super::{Panel, columns, plot::tint};
 
 const MAX_NODES: usize = 100;
 const MAX_EDGES: usize = 300;
@@ -17,6 +17,11 @@ struct Node {
     subtitle: String,
     main: String,
     second: String,
+    tint: &'static str,
+    /// (series style, length, start) of each share around the circle, out of 100.
+    arcs: Vec<(usize, f64, f64)>,
+    /// The shares as text.
+    shares: String,
     x: usize,
     y: usize,
 }
@@ -76,6 +81,9 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         subtitle: String::new(),
         main: String::new(),
         second: String::new(),
+        tint: "",
+        arcs: Vec::new(),
+        shares: String::new(),
         x: 0,
         y: 0,
     };
@@ -98,6 +106,18 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
             found.subtitle = columns::text(frame, "subtitle", i);
             found.main = columns::text(frame, "mainstat", i);
             found.second = columns::text(frame, "secondarystat", i);
+            found.tint = tint(&columns::text(frame, "color", i).into());
+            let mut used = 0.0;
+            let mut shares = Vec::new();
+            let arcs = frame.fields.iter().filter(|f| f.name.starts_with("arc__"));
+            for (n, field) in arcs.enumerate() {
+                let share = columns::number(frame, &field.name, i).unwrap_or(0.0).clamp(0.0, 1.0) * 100.0;
+                let share = share.min(100.0 - used);
+                found.arcs.push((n % 4, share, used));
+                shares.push(format!("{} {share:.0}%", field.name.trim_start_matches("arc__")));
+                used += share;
+            }
+            found.shares = shares.join(", ");
             nodes.push(found);
         }
     }
@@ -166,7 +186,10 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::{frame::Frame, ui::panels::traces::tests::text};
+    use crate::{
+        frame::{Field, Frame, Values},
+        ui::panels::traces::tests::text,
+    };
 
     #[test]
     fn puts_callers_left_of_what_they_call() {
@@ -180,6 +203,29 @@ mod tests {
                 vec![text("source", &["web", "web"]), text("target", &["<db>", "cache"])],
             ),
         )];
+        let number = |name: &str, v: f64| Field::new(name, Values::Number(vec![Some(v)]));
+        let nodes = vec![
+            text("id", &["a"]),
+            text("color", &["red"]),
+            number("arc__ok", 0.25),
+            number("arc__bad", 2.0),
+        ];
+        let with_arcs = [("B".to_owned(), Frame::new("nodes", nodes))];
+        let json = json!({});
+        let drawn = draw(&Panel {
+            id: "n",
+            title: "Nodes",
+            unit: "",
+            json: &json,
+            series: &[],
+            frames: &with_arcs,
+            range: (0, 1),
+        })
+        .unwrap();
+        assert!(
+            drawn.contains("tint-bad") && drawn.contains("ok 25%, bad 75%"),
+            "{drawn}"
+        );
         let json = json!({});
         let html = draw(&Panel {
             id: "p",

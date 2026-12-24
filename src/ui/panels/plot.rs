@@ -2,6 +2,7 @@
 //! Dependencies: askama (templates/panel_plot.html), ui::chart. Main: `Plot`, `Scale`. Side effects: None.
 
 use askama::Template;
+use serde_json::Value;
 
 use super::pct;
 use crate::{
@@ -75,6 +76,22 @@ pub struct Shape {
     pub y: String,
     pub width: String,
     pub height: String,
+}
+
+/// A class for a chosen colour, by the names dashboards use.
+pub(super) fn tint(name: &Value) -> &'static str {
+    let name = name.as_str().unwrap_or_default().to_lowercase();
+    [
+        ("green", " tint-ok"),
+        ("red", " tint-bad"),
+        ("orange", " tint-warn"),
+        ("yellow", " tint-warn"),
+        ("blue", " tint-1"),
+        ("purple", " tint-4"),
+    ]
+    .iter()
+    .find(|(word, _)| name.contains(word))
+    .map_or("", |(_, class)| class)
 }
 
 #[derive(Template, Default)]
