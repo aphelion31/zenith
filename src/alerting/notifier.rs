@@ -21,6 +21,7 @@ use super::{
     policies,
     routing::{Labels, Route},
     rules::Rule,
+    settings::Settings,
     silences,
     state::State,
 };
@@ -78,6 +79,7 @@ async fn root_url(pool: &PgPool) -> Result<String, sqlx::Error> {
 /// The alerts that fire, by org: all of them, or those `viewer` may see.
 pub async fn active(pool: &PgPool, viewer: Option<&Session>) -> Result<BTreeMap<i64, Vec<Active>>, sqlx::Error> {
     let root_url = root_url(pool).await?;
+    let settings = Settings::load(pool).await?;
     let rows: Vec<ActiveRow> = sqlx::query_as(
         "SELECT r.org_id, r.uid, f.title, r.spec, i.labels, i.state, i.value, i.reason, i.queries
          FROM alert_instance i
@@ -96,7 +98,7 @@ pub async fn active(pool: &PgPool, viewer: Option<&Session>) -> Result<BTreeMap<
         let Some(since) = state.fired().and_then(|at| DateTime::from_timestamp(at, 0)) else {
             continue;
         };
-        let (labels, mut annotations) = rule.texts(&folder, &series, &queries);
+        let (labels, mut annotations) = rule.texts(settings.folder_label(&folder), &series, &queries);
         if !reason.is_empty() {
             annotations.insert("reason".into(), reason);
         }

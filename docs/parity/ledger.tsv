@@ -1222,7 +1222,7 @@ config	unified_alerting.admin_config_poll_interval	n/a	Configuration is read fro
 config	unified_alerting.alertmanager_config_poll_interval	n/a	Configuration is read from the database each time it is used, nothing is polled
 config	unified_alerting.alertmanager_max_silence_size_bytes	done
 config	unified_alerting.alertmanager_max_silences_count	done
-config	unified_alerting.alertmanager_max_template_output_bytes	todo
+config	unified_alerting.alertmanager_max_template_output_bytes	done
 config	unified_alerting.allowed_integrations	done
 config	unified_alerting.deleted_rule_retention	done
 config	unified_alerting.disable_jitter	todo
@@ -1261,7 +1261,7 @@ config	unified_alerting.ha_redis_username	n/a	Servers share state and claim work
 config	unified_alerting.ha_single_evaluation_alert_broadcast_queue_size	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
 config	unified_alerting.ha_single_node_evaluation	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
 config	unified_alerting.initial_retry_delay	done
-config	unified_alerting.initialization_timeout	todo
+config	unified_alerting.initialization_timeout	n/a	Alerting has no startup phase to time out: it reads everything from PostgreSQL on each tick
 config	unified_alerting.limit_email_to_org_members	done
 config	unified_alerting.max_attempts	done
 config	unified_alerting.max_retry_delay	done
@@ -1277,8 +1277,8 @@ config	unified_alerting.notification_log_retention	n/a	The last message of a gro
 config	unified_alerting.prometheus_conversion.default_datasource_uid	done
 config	unified_alerting.prometheus_conversion.max_request_body_bytes	done
 config	unified_alerting.prometheus_conversion.rule_query_offset	done
-config	unified_alerting.randomization_factor	todo
-config	unified_alerting.reserved_labels.disabled_labels	todo
+config	unified_alerting.randomization_factor	done
+config	unified_alerting.reserved_labels.disabled_labels	done
 config	unified_alerting.resolved_alert_retention	todo
 config	unified_alerting.rule_version_record_limit	done
 config	unified_alerting.screenshots.capture	done
@@ -1287,7 +1287,7 @@ config	unified_alerting.screenshots.include_alert_history	todo
 config	unified_alerting.screenshots.max_concurrent_screenshots	done
 config	unified_alerting.screenshots.upload_external_image_storage	done
 config	unified_alerting.state_history.annotations.max_age	done
-config	unified_alerting.state_history.annotations.max_annotations_to_keep	todo
+config	unified_alerting.state_history.annotations.max_annotations_to_keep	done
 config	unified_alerting.state_history.backend	done
 config	unified_alerting.state_history.enabled	done
 config	unified_alerting.state_history.loki_basic_auth_password	done
@@ -1306,7 +1306,7 @@ config	unified_alerting.state_history.secondaries	done
 config	unified_alerting.state_periodic_save_batch_size	n/a	State is written at the end of every evaluation, there is no periodic save
 config	unified_alerting.state_periodic_save_interval	n/a	State is written at the end of every evaluation, there is no periodic save
 config	unified_alerting.state_periodic_save_jitter_enabled	n/a	State is written at the end of every evaluation, there is no periodic save
-config	unified_alerting.validate_template_external_url	todo
+config	unified_alerting.validate_template_external_url	done
 config	unified_storage.blob_garbage_collection_dry_run	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
 config	unified_storage.blob_garbage_collection_enabled	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
 config	unified_storage.index_path	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
@@ -1333,13 +1333,13 @@ config	users.verification_email_max_lifetime_duration	n/a	No sign-up, invitation
 config	users.verify_email_enabled	n/a	No sign-up, invitation or email verification: Orbit supplies verified identities
 config	users.viewers_can_edit	n/a	Viewers never edit in Zenith
 contact-point	configure-alertmanager	done	Alerts to the v2 API with basic auth
-contact-point	configure-amazon-sns	todo	Publish to a topic with SigV4, title as subject, message attributes. No assume-role, phone or target ARN
+contact-point	configure-amazon-sns	done	Topic, target ARN or phone with SigV4, assumed role and message attributes
 contact-point	configure-discord	done
-contact-point	configure-email	todo	SMTP from ZENITH_SMTP_*, several addresses, single message, templated subject and message. No images or HTML
-contact-point	configure-google-chat	todo	Incoming webhook text with templated title and message. No cards or images
+contact-point	configure-email	done	SMTP from ZENITH_SMTP_*, several addresses, single message, templated subject and message, HTML with the panel picture
+contact-point	configure-google-chat	done	Incoming webhook card with templated title and message, picture and link
 contact-point	configure-irm	done	OnCall formatted webhook
-contact-point	configure-jira	todo	Creates and comments issues with priority, labels, components and custom fields. No status transitions
-contact-point	configure-mqtt	todo	MQTT 3.1.1 over TCP or TLS, QoS 0 or 1, retain, json or text. No custom CA or client certificate
+contact-point	configure-jira	done	Creates, comments and moves issues with priority, labels, components and custom fields
+contact-point	configure-mqtt	done	MQTT 3.1.1 over TCP or TLS with own CA and client certificate, QoS 0 or 1, retain, json or text
 contact-point	configure-opsgenie	done	Create and close, tags or details, og_priority, responders, autoClose
 contact-point	configure-pushover	done
 contact-point	configure-slack	done
