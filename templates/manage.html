@@ -27,6 +27,21 @@
   </select>
   <button class="btn" data-variant="outline" type="submit">Move dashboard</button>
 </form>
+<form class="stack" method="post" action="{{ action }}">
+  <input type="hidden" name="action" value="shorten">
+  {% if let Some(link) = short %}<p role="status">Short link: <a class="link" href="{{ link }}">{{ link }}</a></p>{% endif %}
+  <button class="btn" data-variant="outline" type="submit">Make a short link</button>
+</form>
+<form class="stack" method="post" action="{{ action }}">
+  <input type="hidden" name="action" value="annotate">
+  <label for="text">New annotation</label>
+  <input class="input" id="text" name="text" required>
+  <label for="note-tags">Its tags, separated by commas</label>
+  <input class="input" id="note-tags" name="tags">
+  <label for="time">When, in UTC. Empty is now.</label>
+  <input class="input" id="time" name="time" type="datetime-local">
+  <button class="btn" data-variant="outline" type="submit">Add annotation</button>
+</form>
 {% if let Some(a) = access %}{% include "permissions.html" %}{% endif %}
 <section aria-labelledby="delete-h">
   <h2 id="delete-h">Delete dashboard</h2>

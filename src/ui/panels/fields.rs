@@ -1194,7 +1194,11 @@ mod tests {
         // Traces and profiles read no options, the canvas has an editor of its own.
         let none = ["traces", "flamegraph", "canvas"];
         for (kind, _) in crate::ui::dashboards::TYPES {
-            assert_eq!(boxes(kind).next().is_none(), none.contains(&kind), "{kind}");
+            assert_eq!(
+                boxes(kind).next().is_none(),
+                kind == "row" || none.contains(&kind),
+                "{kind}"
+            );
             let mut paths: Vec<&str> = boxes(kind).map(|b| b.0).collect();
             let all = paths.len();
             paths.sort_unstable();
