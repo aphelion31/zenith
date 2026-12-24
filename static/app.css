@@ -440,3 +440,4 @@ pre.scroll { margin: 0; font-size: 0.8125rem; white-space: pre-wrap; overflow-wr
 .board-canvas { display: block; max-width: none; height: auto; font-size: 0.875rem; }
 .board-canvas rect, .board-canvas ellipse { fill: var(--background); stroke: currentColor; stroke-width: 1.5; }
 .board-canvas text { fill: var(--foreground); }
+.count.outlined { border: 2px solid currentColor; border-radius: 0.5rem; padding: 0.5rem 0.75rem; }

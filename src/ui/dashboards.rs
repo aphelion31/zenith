@@ -1005,6 +1005,22 @@ async fn screen(
         Ok(found) => found,
         Err(error) => return problem(base, error.status()),
     };
+    if !solo {
+        // For the recently viewed list. A lost note must not take the page down with it.
+        let noted = sqlx::query(
+            "INSERT INTO dashboard_view (account_id, dashboard_id)
+             SELECT $1, id FROM dashboard WHERE org_id = $2 AND uid = $3
+             ON CONFLICT (account_id, dashboard_id) DO UPDATE SET viewed_at = now()",
+        )
+        .bind(me.account_id)
+        .bind(me.org_id)
+        .bind(&uid)
+        .execute(&pool)
+        .await;
+        if let Err(error) = noted {
+            tracing::warn!(%error, "could not note the dashboard view");
+        }
+    }
     let board = &found["dashboard"];
     let now = now_ms();
     let params: HashMap<String, String> = pairs.iter().cloned().collect();

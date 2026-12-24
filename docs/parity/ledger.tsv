@@ -1374,13 +1374,13 @@ datasource	pyroscope	done
 datasource	tempo	todo	Missing: service map from the linked Prometheus source and streaming search
 datasource	testdata	done
 datasource	zipkin	done
-panel	alertlist	todo	List, count and label grouping with name, label, folder, state and order filters; data source filter and stat colours not applied
-panel	annolist	todo	Tags, scope, range, shown parts and links to the moment; the link opens the dashboard, not the single panel
+panel	alertlist	done
+panel	annolist	done
 panel	barchart	todo	Bars over time; categorical axis and display options not applied yet
 panel	bargauge	todo	Bars with reducers, thresholds, mappings; orientation and display modes not applied yet
 panel	candlestick	todo	Candles, OHLC bars and volume; custom up and down colours and extra columns not drawn
 panel	canvas	todo	Text, box and oval elements bound to data, written as JSON; no visual editor, connections, images or icons
-panel	dashlist	todo	Starred and search by title, tags and folder, links keep time and variables; recently viewed is not recorded
+panel	dashlist	done
 panel	debug	todo	Result shapes, panel JSON and a test error; no event or cursor views
 panel	flamegraph	todo	Stacked boxes and a function table; no zoom, search or comparison of two profiles
 panel	gauge	todo	Scale with threshold bands, reducers, mappings; display options not applied yet

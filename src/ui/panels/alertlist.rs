@@ -8,13 +8,14 @@ use axum::{
     Json,
     extract::{Query, State},
 };
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::listing::{Listing, render};
 use crate::{
     alerting::{routing::Matcher, status},
     error::Error,
     frame::Labels,
+    ui::options::{Level, Options},
 };
 
 const MAX_RULES: usize = 100;
@@ -48,6 +49,8 @@ struct View<'a> {
     title: &'a str,
     stat: bool,
     total: usize,
+    /// The count as shown, its urgency, the words for it, and whether the box is outlined.
+    count: (String, &'static str, String, bool),
     rules: Vec<Rule>,
     /// (label values, alerts in the group), for the grouped view.
     groups: Option<Vec<(String, usize)>>,
@@ -178,6 +181,50 @@ fn grouped(rules: &[Rule], by: &[&str]) -> Vec<(String, usize)> {
     groups.into_iter().collect()
 }
 
+/// The count in the single number view, coloured by the panel's own thresholds and mappings.
+fn counted(l: &Listing, total: usize) -> (String, &'static str, String, bool) {
+    let mode = l.text("statColorMode");
+    let defaults = json!({ "thresholds": l.option("statThresholds"), "mappings": l.option("statValueMappings") });
+    let options = Options::read(&json!({ "fieldConfig": { "defaults": defaults } }));
+    let (mut level, words) = options.level(total as f64);
+    let mut shown = total.to_string();
+    if let Some((text, mapped)) = options.map(Some(&shown)) {
+        shown = text;
+        if mapped != Level::Plain {
+            level = mapped;
+        }
+    }
+    let class = if mode == "none" { "" } else { level.class() };
+    (shown, class, words, mode.starts_with("background"))
+}
+
+/// Keeps the rules that query the named data source.
+async fn of_source(l: &Listing<'_>, groups: &mut Value) -> Result<(), Error> {
+    let wanted = l.text("datasource");
+    if wanted.is_empty() {
+        return Ok(());
+    }
+    let uid: Option<String> =
+        sqlx::query_scalar("SELECT uid FROM data_source WHERE org_id = $1 AND (uid = $2 OR name = $2)")
+            .bind(l.me.org_id)
+            .bind(wanted)
+            .fetch_optional(l.pool)
+            .await?;
+    for group in groups.as_array_mut().into_iter().flatten() {
+        if let Some(rules) = group["rules"].as_array_mut() {
+            rules.retain(|rule| uid.as_deref().is_some_and(|uid| queries(rule, uid)));
+        }
+    }
+    Ok(())
+}
+
+/// Whether a rule of the alerting API asks this data source.
+fn queries(rule: &Value, uid: &str) -> bool {
+    let text = rule["query"].as_str().unwrap_or_default();
+    let list: Vec<Value> = serde_json::from_str(text).unwrap_or_default();
+    list.iter().any(|query| query["datasourceUid"] == uid)
+}
+
 pub async fn draw(l: &Listing<'_>) -> Result<String, Error> {
     let mut params = Vec::new();
     if let Some(uid) = l.option("folder")["uid"].as_str().filter(|u| !u.is_empty()) {
@@ -187,7 +234,8 @@ pub async fn draw(l: &Listing<'_>) -> Result<String, Error> {
         params.push(("dashboard_uid".to_owned(), l.page("uid").to_owned()));
     }
     // The alerting API lists only the folders this viewer may see.
-    let Json(found) = status::rules(l.me.clone(), State(l.pool.clone()), Query(params)).await?;
+    let Json(mut found) = status::rules(l.me.clone(), State(l.pool.clone()), Query(params)).await?;
+    of_source(l, &mut found["data"]["groups"]).await?;
     let mut rules = pick(l, &found["data"]["groups"]);
     let total: usize = rules.iter().map(|r| r.alerts.len()).sum();
     let by: Vec<&str> = l
@@ -213,6 +261,7 @@ pub async fn draw(l: &Listing<'_>) -> Result<String, Error> {
         title: l.title,
         stat: l.text("viewMode") == "stat",
         total,
+        count: counted(l, total),
         rules,
         groups,
         cut,
@@ -222,7 +271,6 @@ pub async fn draw(l: &Listing<'_>) -> Result<String, Error> {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
     use sqlx::PgPool;
 
     use super::*;
@@ -284,6 +332,7 @@ mod tests {
             title: "T",
             stat: false,
             total: 50,
+            count: (String::new(), "", String::new(), false),
             rules: vec![rule],
             groups: None,
             cut: false,
@@ -292,6 +341,19 @@ mod tests {
         .unwrap();
         assert!(
             html.contains("Alerts: 50") && html.contains("Showing the first 20"),
+            "{html}"
+        );
+    }
+
+    #[sqlx::test]
+    async fn colours_the_count_and_reads_the_data_source_of_a_rule(pool: PgPool) {
+        let rule = json!({ "query": "[{\"refId\":\"A\",\"datasourceUid\":\"prom\"}]" });
+        assert!(queries(&rule, "prom") && !queries(&rule, "other"));
+        let options = json!({ "viewMode": "stat", "statColorMode": "background",
+            "statThresholds": { "steps": [{ "color": "green", "value": null }, { "color": "red", "value": 0 }] } });
+        let html = page_with(&pool, "user", "alertlist", options).await;
+        assert!(
+            html.contains("level-bad") && html.contains("at or above 0") && html.contains("outlined"),
             "{html}"
         );
     }
