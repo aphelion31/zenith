@@ -1319,3 +1319,19 @@ async fn a_panel_action_runs_only_as_saved_and_confirmed(pool: PgPool) {
         404
     );
 }
+
+#[sqlx::test]
+async fn a_panel_on_a_variable_source_keeps_its_queries(pool: PgPool) {
+    let targets = json!([{ "refId": "A", "expr": "up", "datasource": { "uid": "${ds}" } }]);
+    let panel = json!({ "id": 1, "type": "timeseries", "datasource": { "type": "prometheus", "uid": "${ds}" },
+                        "targets": targets.clone() });
+    save(&pool, json!({ "uid": "v", "title": "By variable", "panels": [panel] })).await;
+    let (_, _, html) = send(&pool, "superadmin", "/d/v/panel/1", None).await;
+    assert!(
+        html.contains("<option value=\"${ds}\" selected>${ds} (kept as it is)"),
+        "{html}"
+    );
+    let form = "version=1&title=T&type=timeseries&source=%24%7Bds%7D&action=save";
+    assert_eq!(send(&pool, "superadmin", "/d/v/panel/1", Some(form)).await.0, 303);
+    assert_eq!(stored(&pool, "v").await["panels"][0]["targets"], targets);
+}
