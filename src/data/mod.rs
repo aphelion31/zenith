@@ -13,6 +13,7 @@ mod proxy;
 mod pyroscope;
 pub mod query;
 pub mod remote_write;
+pub mod ruler;
 mod sigv4;
 mod socks;
 mod sql;

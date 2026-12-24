@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} | Zenith{% endblock %}
+{% block content %}
+{% let tab = "sources" %}{% include "alerting_tabs.html" %}
+<div class="heading">
+  <h1>{{ title }}</h1>
+  {% if !edit.is_empty() %}<a class="btn" href="{{ edit }}">Edit group</a>{% endif %}
+</div>
+<ul class="boards">
+  {% for r in rules %}
+  <li><div><strong>{{ r.name }}</strong><p class="muted">{{ r.state }}</p><pre><code>{{ r.query }}</code></pre></div></li>
+  {% endfor %}
+</ul>
+{% endblock %}

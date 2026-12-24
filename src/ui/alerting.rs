@@ -13,6 +13,7 @@ mod policies;
 mod rule;
 mod sent;
 mod silences;
+mod source_rules;
 #[cfg(test)]
 mod tests;
 mod timings;
@@ -48,6 +49,23 @@ pub fn router() -> Router<AppState> {
         .route(
             "/alerting/admin/alertmanager",
             get(external::page_of).post(external::switch),
+        )
+        .route("/alerting/sources", get(source_rules::list))
+        .route(
+            "/alerting/{uid}/groups/new",
+            get(source_rules::new_form).post(source_rules::create),
+        )
+        .route(
+            "/alerting/{uid}/namespaces/{namespace}/groups/{group}/view",
+            get(source_rules::view),
+        )
+        .route(
+            "/alerting/{uid}/namespaces/{namespace}/groups/{group}/edit",
+            get(source_rules::edit_form).post(source_rules::edit),
+        )
+        .route(
+            "/alerting/{uid}/namespaces/{namespace}/groups/{group}/edit/delete",
+            post(source_rules::delete),
         )
         .route("/alerting/contacts", get(contacts::list))
         .route("/alerting/contacts/new", get(contacts::new_form).post(contacts::create))
