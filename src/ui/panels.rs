@@ -17,7 +17,7 @@ use super::dashboards::encode;
 use super::table::{Page, link_to};
 use super::{
     chart::{Chart, Kind, Series, clock, number, sparkline},
-    options::{Jump, Level, Look, Options, Stack, field_name},
+    options::{Jump, Level, Look, Options, Stack, field_name, tone},
 };
 use crate::frame::{Frame, Values};
 
