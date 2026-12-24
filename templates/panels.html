@@ -68,13 +68,21 @@
       <thead><tr><th scope="col">Series</th>{% for (t, text) in h.times %}<th scope="col"><span class="sr-only" data-t="{{ t }}">{{ text }}</span></th>{% endfor %}</tr></thead>
       <tbody>
         {% for (name, cells) in h.rows %}
-        <tr><th scope="row">{{ name }}</th>{% for (strength, text) in cells %}<td class="{% if let Some(s) = strength %}heat-{{ s }}{% else %}heat-none{% endif %}" {% if tips %} title="{{ text }}"{% endif %}><span class="sr-only">{{ text }}</span></td>{% endfor %}</tr>
+        {% let row = loop.index0 %}
+        <tr><th scope="row">{{ name }}</th>{% for (strength, text) in cells %}{% let column = loop.index0 %}<td class="{% if let Some(s) = strength %}heat-{{ s }}{% else %}heat-none{% endif %}" {% if tips %} title="{{ text }}"{% endif %}><span class="sr-only">{{ text }}</span>{% for m in marks %}{% if m.at == Some((row, column)) %}<a class="exemplar-mark" href="#{{ id }}-ex-{{ loop.index0 }}" title="{{ m.text }}">◆<span class="sr-only">{{ m.text }}</span></a>{% endif %}{% endfor %}</td>{% endfor %}</tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
   {% if scale_shown %}<table class="heat heat-key{% if !scheme.is_empty() %} {{ scheme }}{% endif %}"><caption class="sr-only">What the strengths stand for</caption><tbody>{% for (strength, text) in h.legend %}<tr><td class="heat-{{ strength }}"></td><th scope="row">{{ text }}</th></tr>{% endfor %}</tbody></table>{% endif %}
   <p class="muted zone">Darker means higher. Hatched cells have no data.</p>
+  {% if !marks.is_empty() %}
+  <details><summary>Exemplars (◆ on the map)</summary>
+    <table class="table"><thead><tr><th scope="col">Time</th><th scope="col">Exemplar</th></tr></thead><tbody>
+      {% for m in marks %}<tr id="{{ id }}-ex-{{ loop.index0 }}"><td><time data-t="{{ m.time }}">{{ m.clock }}</time></td><td>{% if let Some(link) = m.link %}<a href="{{ link }}">{{ m.text }}</a>{% else %}{{ m.text }}{% endif %}{% if m.at.is_none() %} (fits no cell){% endif %}</td></tr>{% endfor %}
+    </tbody></table>
+  </details>
+  {% endif %}
   {% else %}<p class="nodata">No data for this period</p>{% endif %}
   {% elif kind == "state-timeline" %}
   {% if tracks.is_empty() %}<p class="nodata">No data for this period</p>{% else %}

@@ -349,6 +349,7 @@ span.size-xl, dt.size-xl { font-size: 1.5rem; }
 .heat { width: 100%; table-layout: fixed; border-spacing: 1px; font-size: 0.875rem; }
 .heat th:first-child { width: 7rem; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
 .heat td { height: 1.5rem; background: var(--series-1); }
+.heat .exemplar-mark { display: block; text-align: center; color: var(--foreground); text-shadow: 0 0 2px var(--background), 0 0 2px var(--background); text-decoration: none; }
 .heat.hue-2 td { background: var(--series-2); }
 .heat.hue-3 td { background: var(--series-3); }
 .heat.hue-4 td { background: var(--series-4); }

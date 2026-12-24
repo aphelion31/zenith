@@ -12,6 +12,7 @@ use askama::Template;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde_json::Value;
 
+use super::chart::Exemplar;
 use super::table::{Page, link_to};
 use super::{
     chart::{Chart, Kind, Series, clock, number, sparkline},
@@ -490,6 +491,61 @@ pub(super) struct Heat {
     pub(super) legend: Vec<(usize, String)>,
 }
 
+/// One observation, and the cell it falls in when it has one.
+pub(super) struct Mark {
+    /// (row, column) of the heatmap.
+    at: Option<(usize, usize)>,
+    time: i64,
+    clock: String,
+    text: String,
+    link: Option<String>,
+}
+
+const MAX_MARKS: usize = 100;
+
+/// Places observations on a heatmap. A counted one has its value `steps`, otherwise each series is
+/// a bucket named by its upper bound.
+fn marks(heat: &Heat, series: &[Series], steps: Option<&[(f64, f64)]>, observed: Vec<Exemplar>) -> Vec<Mark> {
+    let bounds: Vec<(f64, usize)> = series
+        .iter()
+        .take(MAX_ITEMS)
+        .enumerate()
+        .filter_map(|(row, s)| {
+            let bound = s
+                .name
+                .split(", ")
+                .find_map(|l| l.strip_prefix("le="))
+                .unwrap_or(&s.name);
+            Some((bound.trim_matches('"').parse().ok()?, row))
+        })
+        .collect();
+    let row = |value: f64| match steps {
+        Some(steps) => steps
+            .iter()
+            .rposition(|step| value >= step.0)
+            .map(|at| steps.len() - 1 - at),
+        None => bounds
+            .iter()
+            .filter(|b| b.0 >= value)
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|b| b.1),
+    };
+    observed
+        .into_iter()
+        .take(MAX_MARKS)
+        .map(|e| {
+            let column = heat.times.iter().rposition(|t| t.0 <= e.at);
+            Mark {
+                at: row(e.value).zip(column),
+                time: e.at,
+                clock: clock(e.at, false),
+                text: e.text,
+                link: e.link,
+            }
+        })
+        .collect()
+}
+
 /// The edges of steps whose bounds are powers of `base`: negative values mirror the positive ones
 /// and one step around zero holds what lies closer to it than any other.
 fn powers(series: &[Series], base: f64) -> Vec<(f64, f64)> {
@@ -527,14 +583,19 @@ fn scheme(name: &str) -> &'static str {
 }
 
 /// How many readings of all series fall in each step of value (rows) at each time (columns).
-fn counted(series: &[Series], size: Option<f64>, log: Option<f64>) -> Heat {
-    let edges: Vec<(f64, f64)> = match log {
+/// The value steps a calculated heatmap counts into, lowest first.
+fn steps(series: &[Series], size: Option<f64>, log: Option<f64>) -> Vec<(f64, f64)> {
+    match log {
         Some(base) => powers(series, base),
         None => buckets(series, size, 0.0, None)
             .iter()
             .map(|b| (b.start, b.start + b.size))
             .collect(),
-    };
+    }
+}
+
+fn counted(series: &[Series], size: Option<f64>, log: Option<f64>) -> Heat {
+    let edges = steps(series, size, log);
     let times: Vec<i64> = series
         .iter()
         .flat_map(|s| s.points.iter().map(|p| p.0))
@@ -843,6 +904,7 @@ struct View<'a> {
     /// Opacity of the bars of a histogram.
     fill: Option<String>,
     heat: Option<Heat>,
+    marks: Vec<Mark>,
     /// Class of the hue of a heatmap.
     scheme: &'static str,
     /// Class of the space between heatmap cells, and whether its scale is written under it.
@@ -1341,6 +1403,7 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         tips: !options.style.tooltip_off,
         fill: None,
         heat: None,
+        marks: Vec::new(),
         scheme: "",
         gap: "",
         scale_shown: false,
@@ -1383,10 +1446,17 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
             let scale = &by_value["scale"];
             let log = (scale["type"] == "log").then(|| scale["log"].as_f64().filter(|b| *b > 1.0).unwrap_or(2.0));
             let size = by_value["value"].as_str().and_then(|v| v.parse().ok());
-            let heat = match chosen["calculate"] == true {
+            let calculated = chosen["calculate"] == true;
+            let heat = match calculated {
                 true => counted(panel.series, size, log),
                 false => heatmap(panel.series),
             };
+            let edges = calculated.then(|| steps(panel.series, size, log));
+            let observed = super::dashboards::observed(panel.frames, panel.page.root.as_deref());
+            if observed.len() > MAX_MARKS {
+                view.note = Some("Only the first 100 exemplars are shown.");
+            }
+            view.marks = marks(&heat, panel.series, edges.as_deref(), observed);
             view.scheme = scheme(chosen["color"]["scheme"].as_str().unwrap_or_default());
             view.gap = match chosen["cellGap"].as_u64() {
                 Some(0) => "gap-0",
@@ -1396,9 +1466,6 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
             };
             view.scale_shown = chosen["legend"]["show"] != false;
             view.tips = chosen["tooltip"]["mode"] != "none";
-            if chosen["exemplars"].is_object() && panel.frames.iter().any(|f| f.1.name == "exemplar") {
-                view.note = Some("Exemplars are not drawn on this heatmap.");
-            }
             let mut heat = heat;
             if chosen["color"]["reverse"] == true {
                 let turn = |s: usize| 4usize.saturating_sub(s);
@@ -1626,6 +1693,25 @@ mod tests {
         for part in [">Error<", ">Trace<", ">Resource<", ">Attributes<"] {
             assert!(html.contains(part), "missing {part} in {html}");
         }
+    }
+
+    #[test]
+    fn exemplars_land_in_the_bucket_and_time_they_belong_to() {
+        let data = [series("le=1", &[2.0, 2.0]), series("le=+Inf", &[3.0, 4.0])];
+        let seen = |at, value| Exemplar {
+            at,
+            value,
+            text: "x".into(),
+            link: None,
+        };
+        let heat = heatmap(&data);
+        let last = heat.times[1].0;
+        let found = marks(&heat, &data, None, vec![seen(last, 0.5), seen(last, 7.0)]);
+        assert_eq!(found[0].at, Some((0, 1)));
+        assert_eq!(found[1].at, Some((1, 1)));
+        let steps = [(0.0, 5.0), (5.0, 10.0)];
+        let found = marks(&heat, &data, Some(&steps), vec![seen(last, 7.0)]);
+        assert_eq!(found[0].at, Some((0, 1)));
     }
 
     #[test]
