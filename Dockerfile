@@ -21,6 +21,9 @@ RUN --mount=type=cache,id=zenith-cargo-registry,target=/usr/local/cargo/registry
 FROM alpine:3
 RUN apk add --no-cache ca-certificates tzdata
 COPY --from=build /out/zenith /usr/local/bin/zenith
+# A volume mounted here takes this owner, so the server can store pictures in it.
+RUN install -d -o 1000 -g 1000 /var/lib/zenith/images
+ENV ZENITH_EXTERNAL_IMAGE_STORAGE_LOCAL_PATH=/var/lib/zenith/images
 ENV ZENITH_BIND=0.0.0.0:3000
 USER 1000:1000
 EXPOSE 3000
