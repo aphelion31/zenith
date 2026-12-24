@@ -17,6 +17,7 @@ pub mod mute_timings;
 pub mod notification;
 mod notifier;
 pub mod policies;
+pub mod requirements;
 pub mod routing;
 pub mod ruler;
 pub mod ruler_sync;

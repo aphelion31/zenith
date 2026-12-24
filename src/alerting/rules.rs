@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 
 use super::{
-    policies as notify,
+    policies as notify, requirements,
     routing::{Labels, Route},
     settings::Settings,
     state::{Policy, Reading},
@@ -206,6 +206,13 @@ impl Rule {
     /// Everything that can be wrong with a rule before it is written.
     pub async fn admit(&self, pool: &PgPool, org_id: i64) -> Result<(), Error> {
         self.check()?;
+        // A recording rule raises no alert for anyone to read.
+        if self.record.is_none() {
+            let required = requirements::read(pool, org_id).await?;
+            if let Some(problem) = requirements::missing(&required, &self.labels, &self.annotations) {
+                return Err(Error::owned(StatusCode::BAD_REQUEST, problem));
+            }
+        }
         match &self.notification_settings {
             Some(own) => own.check_names(pool, org_id).await,
             None => Ok(()),

@@ -11,6 +11,7 @@ mod history;
 mod import;
 mod messages;
 mod policies;
+mod requirements;
 mod rule;
 mod sent;
 mod silences;
@@ -46,6 +47,10 @@ use crate::{
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/alerting", get(list))
+        .route(
+            "/alerting/requirements",
+            get(requirements::page_of).post(requirements::save),
+        )
         .route("/alerting/admin", get(external::page_of).post(external::choose))
         .route(
             "/alerting/admin/config/{uid}",

@@ -3,6 +3,7 @@
 {% block content %}
 {% let tab = "groups" %}{% include "alerting_tabs.html" %}
 <h1>Rule groups</h1>
+<p><a class="link" href="{{ shell.base.url("/alerting/requirements") }}">Required labels and annotations</a></p>
 {% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
 {% if groups.is_empty() %}<div class="nodata"><p>No group yet. A group is made when you add a rule and name its group.</p></div>{% endif %}
 {% for g in groups %}
