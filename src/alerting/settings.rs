@@ -48,6 +48,16 @@ impl Settings {
             .map(Duration::from_secs)
     }
 
+    /// The folder title for the `grafana_folder` label, empty when the server leaves that label out.
+    pub fn folder_label<'a>(&self, title: &'a str) -> &'a str {
+        let disabled = self.text("unified_alerting.reserved_labels.disabled_labels");
+        if disabled.split(',').any(|label| label.trim() == "grafana_folder") {
+            ""
+        } else {
+            title
+        }
+    }
+
     /// The orgs whose rules are not evaluated.
     pub fn disabled_orgs(&self) -> Vec<i64> {
         let listed = self.0.get("unified_alerting.disabled_orgs");
@@ -153,5 +163,54 @@ mod tests {
         set(&pool, "unified_alerting.alertmanager_max_silences_count", "1").await;
         assert_eq!(post("one").await, 200);
         assert_eq!(post("two").await, 400);
+    }
+
+    #[sqlx::test]
+    async fn history_count_folder_label_and_template_rules_are_settings(pool: PgPool) {
+        set(
+            &pool,
+            "unified_alerting.state_history.annotations.max_annotations_to_keep",
+            "1",
+        )
+        .await;
+        set(
+            &pool,
+            "unified_alerting.reserved_labels.disabled_labels",
+            "grafana_folder",
+        )
+        .await;
+        set(&pool, "unified_alerting.validate_template_external_url", "true").await;
+        let rule = rule(&pool).await;
+        assert_eq!(call(&pool, "POST", RULES, ADMIN, Some(rule)).await.0, 201);
+        sqlx::query(
+            "INSERT INTO alert_history (org_id, rule_uid, at, labels, previous, current, reason)
+             SELECT org_id, uid, now(), '{}', 'Normal', 'Firing', '' FROM alert_rule, generate_series(1, 3)",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        super::super::evaluator::tick(&pool, Utc::now()).await.unwrap();
+        // One kept by the tick, which may then add the change it saw itself.
+        let kept: i64 = sqlx::query_scalar("SELECT count(*) FROM alert_history WHERE reason = ''")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert!(kept <= 2, "{kept}");
+        let alerts = call(&pool, "GET", "/api/prometheus/grafana/api/v1/alerts", ADMIN, None)
+            .await
+            .1;
+        let labels = &alerts["data"]["alerts"][0]["labels"];
+        assert!(
+            labels["alertname"].is_string() && labels["grafana_folder"].is_null(),
+            "{alerts}"
+        );
+
+        let path = "/api/v1/provisioning/templates/link";
+        let template = |after: &str| json!({ "template": format!("{{{{ define \"l\" }}}}{{{{ .ExternalURL }}}}{after}{{{{ end }}}}") });
+        assert_eq!(
+            call(&pool, "PUT", path, ADMIN, Some(template("/alerting"))).await.0,
+            400
+        );
+        assert_eq!(call(&pool, "PUT", path, ADMIN, Some(template("alerting"))).await.0, 202);
     }
 }

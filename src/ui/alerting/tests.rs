@@ -893,3 +893,31 @@ async fn rules_of_a_source_are_listed_changed_and_deleted(pool: PgPool) {
     assert!(seen.contains("POST /config/v1/rules/infra name: memory"), "{seen}");
     assert!(seen.contains("DELETE /config/v1/rules/infra/cpu"), "{seen}");
 }
+
+#[sqlx::test]
+async fn oauth2_takes_the_api_shape_and_a_proxy(pool: PgPool) {
+    let api_path = "/api/v1/provisioning/contact-points";
+    let point = |proxy: &str| {
+        json!({ "name": "api", "type": "webhook", "settings": { "url": "https://hooks.example/y", "http_config": {
+            "oauth2": { "client_id": "id", "client_secret": "oauth-secret", "token_url": "https://id.example/token",
+                "proxy_config": { "proxy_url": proxy, "no_proxy": "example.com" } } } } })
+    };
+    let bad = call(
+        &pool,
+        "POST",
+        api_path,
+        ADMIN,
+        Some(point("http://me:pw@proxy.example")),
+    )
+    .await;
+    assert_eq!(bad.0, 400, "{}", bad.1);
+    let (status, made) = call(&pool, "POST", api_path, ADMIN, Some(point("http://proxy.example:3128"))).await;
+    assert_eq!(status, 202, "{made}");
+    assert_eq!(made["settings"]["oauth2"]["proxy_config"]["no_proxy"], "example.com");
+    assert_eq!(made["settings"]["oauth2.client_secret"], "[REDACTED]");
+    // A new proxy would be handed the stored secret.
+    let mut moved = made.clone();
+    moved["settings"]["oauth2"]["proxy_config"]["proxy_url"] = json!("http://other.example:3128");
+    let path = format!("{api_path}/{}", made["uid"].as_str().unwrap());
+    assert_eq!(call(&pool, "PUT", &path, ADMIN, Some(moved)).await.0, 400);
+}

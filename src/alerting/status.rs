@@ -91,6 +91,9 @@ struct Row {
     uid: String,
     folder_uid: String,
     folder: String,
+    /// The server leaves the `grafana_folder` label out.
+    #[sqlx(default)]
+    off_label: bool,
     rule_group: String,
     interval_seconds: i32,
     evaluated_at: Option<DateTime<Utc>>,
@@ -102,7 +105,8 @@ struct Row {
 
 /// The rules in the folders the caller may see.
 async fn load(pool: &PgPool, me: &Session) -> Result<Vec<Row>, sqlx::Error> {
-    sqlx::query_as(
+    let settings = Settings::load(pool).await?;
+    let mut rows: Vec<Row> = sqlx::query_as(
         "SELECT r.uid, r.folder_uid, f.title AS folder, r.rule_group, r.interval_seconds, r.evaluated_at,
              r.error, r.took_seconds, r.spec,
              coalesce((SELECT jsonb_agg(to_jsonb(i) ORDER BY i.key) FROM alert_instance i
@@ -115,10 +119,21 @@ async fn load(pool: &PgPool, me: &Session) -> Result<Vec<Row>, sqlx::Error> {
     .bind(me.account_id)
     .bind(&me.org_role)
     .fetch_all(pool)
-    .await
+    .await?;
+    for row in &mut rows {
+        if settings.folder_label(&row.folder).is_empty() {
+            row.off_label = true;
+        }
+    }
+    Ok(rows)
 }
 
 impl Row {
+    /// What goes into the `grafana_folder` label.
+    fn folder_label(&self) -> &str {
+        if self.off_label { "" } else { &self.folder }
+    }
+
     /// `firing` beats `pending` beats `inactive`. A recording rule raises no alerts.
     fn state(&self) -> &'static str {
         if self.spec.record.is_some() {
@@ -151,7 +166,11 @@ impl Row {
         for one in self.instances.iter() {
             *totals.entry(shown(one.state.name()).to_lowercase()).or_insert(0) += 1;
         }
-        let alerts: Vec<Value> = self.instances.iter().map(|one| one.view(rule, &self.folder)).collect();
+        let alerts: Vec<Value> = self
+            .instances
+            .iter()
+            .map(|one| one.view(rule, self.folder_label()))
+            .collect();
         json!({
             "uid": self.uid, "name": rule.title, "folderUid": self.folder_uid, "type": kind,
             "state": state, "health": health, "lastError": self.error,
@@ -211,7 +230,7 @@ async fn alerts(me: Session, Shared(pool): Shared<PgPool>) -> Result<Json<Value>
         .iter()
         .flat_map(|row| row.instances.iter().map(move |one| (row, one)))
         .filter(|(_, one)| one.state != State::Normal)
-        .map(|(row, one)| one.view(&row.spec, &row.folder))
+        .map(|(row, one)| one.view(&row.spec, row.folder_label()))
         .collect();
     Ok(Json(json!({ "status": "success", "data": { "alerts": found } })))
 }

@@ -42,6 +42,13 @@ const RETRY_DELAY: Duration = Duration::from_secs(1);
 const MAX_RETRY_DELAY: Duration = Duration::from_secs(4);
 const HISTORY_SECONDS: i64 = 30 * 86_400;
 const ATTEMPTS: i64 = 3;
+const JITTER: f64 = 0.1;
+
+/// A pause somewhere within `factor` of `pause`, so failed rules do not return all at once.
+/// `random` is between 0 and 1.
+fn jittered(pause: Duration, factor: f64, random: f64) -> Duration {
+    pause.mul_f64((1.0 + factor * (2.0 * random - 1.0)).max(0.0))
+}
 
 /// How long a claimed rule waits for a free slot before it is given up.
 const WAIT: Duration = Duration::from_secs(if cfg!(test) { 1 } else { 60 });
@@ -194,6 +201,16 @@ async fn start(pool: &PgPool, now: DateTime<Utc>, runs: &mut Runs) -> Result<(),
         .bind(kept.unwrap_or(HISTORY_SECONDS) as f64)
         .execute(pool)
         .await?;
+    let most = settings.number("unified_alerting.state_history.annotations.max_annotations_to_keep");
+    if let Some(most @ 1..) = most {
+        sqlx::query(
+            "DELETE FROM alert_history WHERE id <=
+                 (SELECT id FROM alert_history ORDER BY id DESC OFFSET $1 LIMIT 1)",
+        )
+        .bind(most)
+        .execute(pool)
+        .await?;
+    }
     versions::prune(pool, settings, now).await?;
     Ok(())
 }
@@ -231,7 +248,12 @@ async fn evaluate(pool: &PgPool, settings: &Settings, due: &Due, now: DateTime<U
             break observed;
         }
         attempt += 1;
-        tokio::time::sleep(pause.min(longest)).await;
+        let factor = settings
+            .text("unified_alerting.randomization_factor")
+            .parse()
+            .unwrap_or(JITTER);
+        let random = getrandom::u32().map_or(0.5, |n| f64::from(n) / f64::from(u32::MAX));
+        tokio::time::sleep(jittered(pause.min(longest), factor, random)).await;
         pause = pause.saturating_mul(2);
     };
     let results = settings.number("quota.alerting_rule_evaluation_results");
@@ -762,6 +784,14 @@ mod tests {
             .fetch_all(pool)
             .await
             .unwrap()
+    }
+
+    #[test]
+    fn retry_pauses_vary_within_the_factor() {
+        let second = Duration::from_secs(1);
+        assert_eq!(jittered(second, 0.5, 0.0), Duration::from_millis(500));
+        assert_eq!(jittered(second, 0.5, 1.0), Duration::from_millis(1500));
+        assert_eq!(jittered(second, 0.0, 0.9), second);
     }
 
     #[sqlx::test]

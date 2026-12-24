@@ -229,6 +229,11 @@ impl Rule {
             ),
             ("grafana_folder".to_owned(), folder.to_owned()),
         ];
+        // No title means the label is switched off, folders always have one.
+        let name = name
+            .into_iter()
+            .filter(|(_, value)| !value.is_empty())
+            .collect::<Vec<_>>();
         let mut known = series.clone();
         known.extend(name.clone());
         let data = json!({ "Labels": known, "Values": queries, "Value": summary(queries) });

@@ -377,7 +377,39 @@ fn certificates(config: Option<&Value>, key: Option<String>) -> Result<http::Tls
         skip_verify: config["insecureSkipVerify"] == true,
         ca: pem("caCertificate").map(str::to_owned),
         identity,
+        proxy: None,
     })
+}
+
+/// The `proxy_config` of an OAuth 2 token request.
+fn proxy(config: &Value) -> Result<Option<http::Proxy>, &'static str> {
+    let from_environment = config["proxy_from_environment"] == true;
+    let url = config["proxy_url"].as_str().unwrap_or_default();
+    if url.is_empty() && !from_environment {
+        return Ok(None);
+    }
+    if !url.is_empty() {
+        let parsed = Url::parse(url).map_err(|_| "The proxy address is not valid")?;
+        if !parsed.username().is_empty() || parsed.password().is_some() {
+            return Err("A proxy address cannot hold a password");
+        }
+        web(url)?;
+    }
+    let mut headers = Vec::new();
+    for (name, value) in config["proxy_connect_header"].as_object().into_iter().flatten() {
+        // One value, or a list of them.
+        let values = value.as_array().map_or(std::slice::from_ref(value), Vec::as_slice);
+        for value in values {
+            let value = value.as_str().ok_or("Proxy header values are text")?;
+            headers.push((name.clone(), value.to_owned()));
+        }
+    }
+    Ok(Some(http::Proxy {
+        url: url.to_owned(),
+        no_proxy: config["no_proxy"].as_str().unwrap_or_default().to_owned(),
+        from_environment,
+        headers,
+    }))
 }
 
 /// The OAuth 2 client credentials grant.
@@ -407,7 +439,10 @@ fn token_request(s: &Settings, oauth: &Value) -> Result<Request, &'static str> {
             ("accept", "application/json".into()),
         ],
         body,
-        tls: certificates(oauth.get("tls_config"), get(s, "oauth2.tls_config.clientKey"))?,
+        tls: http::Tls {
+            proxy: proxy(&oauth["proxy_config"])?,
+            ..certificates(oauth.get("tls_config"), get(s, "oauth2.tls_config.clientKey"))?
+        },
         ..Request::default()
     })
 }
@@ -1692,6 +1727,22 @@ async fn members_only(pool: &PgPool, org_id: i64, mail: &mut Mail) -> Result<(),
     Ok(())
 }
 
+const TEMPLATE_OUTPUT_BYTES: i64 = 10 << 20;
+
+/// Cuts what the templates made to `most` bytes, 0 for no limit.
+fn truncate(message: &mut Message, most: i64) {
+    let Ok(most @ 1..) = usize::try_from(most) else {
+        return;
+    };
+    for text in [&mut message.title, &mut message.text]
+        .into_iter()
+        .chain(&mut message.payload)
+    {
+        let kept = cut(text, most).len();
+        text.truncate(kept);
+    }
+}
+
 /// Sends one note through one integration. One that is gone, or that asked not to hear about
 /// resolved alerts, has nothing to do.
 pub async fn deliver(pool: &PgPool, org_id: i64, uid: &str, note: &Notification) -> Result<(), String> {
@@ -1716,7 +1767,10 @@ pub async fn deliver(pool: &PgPool, org_id: i64, uid: &str, note: &Notification)
     let settings = row
         .all_settings(&Key::from_env(), org_id)
         .map_err(|_| failed("Its credentials cannot be read".into()))?;
-    let message = message(&settings, &library, note);
+    let mut message = message(&settings, &library, note);
+    let limits = super::settings::Settings::load(pool).await.map_err(database)?;
+    let most = limits.number("unified_alerting.alertmanager_max_template_output_bytes");
+    truncate(&mut message, most.unwrap_or(TEMPLATE_OUTPUT_BYTES));
     let mut outgoing =
         build(&row.kind, &settings, &message, Utc::now()).map_err(|problem| failed(problem.to_owned()))?;
     if let Outgoing::Mail(mail) = &mut outgoing {
