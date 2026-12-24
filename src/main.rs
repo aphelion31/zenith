@@ -73,8 +73,8 @@ fn required(name: &'static str) -> anyhow::Result<String> {
     std::env::var(name).with_context(|| format!("{name} is not set"))
 }
 
-/// Writes the log to the terminal, and also to `paths.logs/zenith.log` when that is set.
-fn logging(settings: &platform::Settings) -> anyhow::Result<()> {
+/// The log, written to the terminal, and also to `paths.logs/zenith.log` when that is set.
+fn logging(settings: &platform::Settings) -> anyhow::Result<Box<dyn tracing::Subscriber + Send + Sync>> {
     let get = |key| platform::value(settings, key);
     let level = get("log.console.level").or_else(|| get("log.level"));
     let level = level
@@ -94,15 +94,15 @@ fn logging(settings: &platform::Settings) -> anyhow::Result<()> {
         None => None,
     };
     let json = get("log.console.format") == Some("json");
-    let out = fmt::layer().with_ansi(file.is_none());
-    let copy = file.map(|file| fmt::layer().with_ansi(false).with_writer(file));
     let registry = tracing_subscriber::registry().with(wanted);
-    if json {
-        registry.with(out.json()).with(copy.map(|copy| copy.json())).init();
+    let colours = file.is_none();
+    Ok(if json {
+        let copy = file.map(|file| fmt::layer().json().with_ansi(false).with_writer(file));
+        Box::new(registry.with(fmt::layer().json().with_ansi(colours)).with(copy))
     } else {
-        registry.with(out).with(copy).init();
-    }
-    Ok(())
+        let copy = file.map(|file| fmt::layer().with_ansi(false).with_writer(file));
+        Box::new(registry.with(fmt::layer().with_ansi(colours)).with(copy))
+    })
 }
 
 #[tokio::main]
@@ -111,7 +111,7 @@ async fn main() -> anyhow::Result<()> {
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let env = |name: &str| std::env::var(name).ok();
     let settings = platform::read(env)?;
-    logging(&settings)?;
+    logging(&settings)?.init();
     data::configure(&settings);
     match args.as_slice() {
         [] | ["serve"] => {}
