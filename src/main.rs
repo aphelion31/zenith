@@ -15,6 +15,7 @@ mod provision;
 mod reports;
 mod session;
 mod sso;
+mod storage;
 mod ui;
 
 use anyhow::Context as _;
