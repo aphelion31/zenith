@@ -782,22 +782,22 @@ config	database.type	n/a	PostgreSQL only, configured by one URL in ZENITH_DATABA
 config	database.url	todo
 config	database.user	n/a	PostgreSQL only, configured by one URL in ZENITH_DATABASE_URL
 config	database.wal	n/a	PostgreSQL only, configured by one URL in ZENITH_DATABASE_URL
-config	dataproxy.dialTimeout	todo
-config	dataproxy.expect_continue_timeout_seconds	todo
+config	dataproxy.dialTimeout	done
+config	dataproxy.expect_continue_timeout_seconds	n/a	Requests never wait for 100 Continue
 config	dataproxy.forward_user_agent	todo
-config	dataproxy.idle_conn_timeout_seconds	todo
-config	dataproxy.keep_alive_seconds	todo
-config	dataproxy.logging	todo
-config	dataproxy.max_conns_per_host	todo
-config	dataproxy.max_idle_connections	todo
-config	dataproxy.response_limit	todo
-config	dataproxy.row_limit	todo
+config	dataproxy.idle_conn_timeout_seconds	n/a	Each request and query opens its own connection, there is no pool to size
+config	dataproxy.keep_alive_seconds	done
+config	dataproxy.logging	done
+config	dataproxy.max_conns_per_host	n/a	Each request and query opens its own connection, there is no pool to size
+config	dataproxy.max_idle_connections	n/a	Each request and query opens its own connection, there is no pool to size
+config	dataproxy.response_limit	done
+config	dataproxy.row_limit	done
 config	dataproxy.send_user_header	todo
 config	dataproxy.series_limit	todo
-config	dataproxy.timeout	todo
-config	dataproxy.tls_handshake_timeout_seconds	todo
-config	dataproxy.user_agent	todo
-config	datasources.concurrent_query_count	todo
+config	dataproxy.timeout	done
+config	dataproxy.tls_handshake_timeout_seconds	n/a	Covered by dataproxy.dialTimeout, one limit for connecting including TLS
+config	dataproxy.user_agent	done
+config	datasources.concurrent_query_count	done
 config	datasources.datasource_limit	done
 config	datasources.default_allow_recording_rules_target_alerts_ui_toggle	todo
 config	datasources.default_manage_alerts_ui_toggle	todo
@@ -818,7 +818,7 @@ config	environment.local_file_system_available	todo
 config	explore.defaultTimeOffset	todo
 config	explore.enabled	todo
 config	explore.hide_logs_download	todo
-config	expressions.enabled	todo
+config	expressions.enabled	done
 config	expressions.math_expression_memory_limit	todo
 config	external_image_storage.azure_blob.account_key	todo
 config	external_image_storage.azure_blob.account_name	todo
@@ -1188,9 +1188,9 @@ config	snapshots.external_snapshot_name	n/a	External snapshots would send dashbo
 config	snapshots.external_snapshot_token	n/a	External snapshots would send dashboard data to a third-party service
 config	snapshots.external_snapshot_url	n/a	External snapshots would send dashboard data to a third-party service
 config	snapshots.public_mode	todo
-config	sql_datasources.max_conn_lifetime_default	todo
-config	sql_datasources.max_idle_conns_default	todo
-config	sql_datasources.max_open_conns_default	todo
+config	sql_datasources.max_conn_lifetime_default	n/a	Each request and query opens its own connection, there is no pool to size
+config	sql_datasources.max_idle_conns_default	n/a	Each request and query opens its own connection, there is no pool to size
+config	sql_datasources.max_open_conns_default	n/a	Each request and query opens its own connection, there is no pool to size
 config	sso_settings.configurable_providers	n/a	No SSO providers to configure: Orbit is the only sign-in
 config	sso_settings.reload_interval	n/a	No SSO providers to configure: Orbit is the only sign-in
 config	storage.allow_unsanitized_svg_upload	n/a	Zenith accepts no file uploads
