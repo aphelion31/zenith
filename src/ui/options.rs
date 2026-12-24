@@ -181,8 +181,90 @@ impl Style {
     }
 }
 
+/// How single values are laid out: stat, gauge, bar gauge and pie.
+#[derive(Default)]
+pub struct Look {
+    /// A small chart of the period under a stat.
+    pub trend: bool,
+    pub change: bool,
+    /// The level colours the whole block, or nothing at all.
+    pub background: bool,
+    pub plain: bool,
+    pub centered: bool,
+    /// Set only when the panel names a direction: true for one item above the other.
+    pub stacked: Option<bool>,
+    pub hide_name: bool,
+    pub hide_value: bool,
+    /// Every reading as its own item instead of one per series.
+    pub all_values: bool,
+    pub limit: Option<usize>,
+    pub value_size: &'static str,
+    pub title_size: &'static str,
+    /// Threshold bands of a gauge, and their values under it.
+    pub bands: bool,
+    pub band_labels: bool,
+    /// Cells instead of one solid bar.
+    pub segments: bool,
+    pub unfilled: bool,
+    pub name_left: bool,
+    /// What a pie writes on its slices and in its legend.
+    pub slice_labels: Vec<String>,
+    pub legend_values: Vec<String>,
+}
+
+impl Look {
+    fn read(panel: &Value) -> Self {
+        let options = &panel["options"];
+        let word = |v: &Value| v.as_str().unwrap_or_default().to_owned();
+        let words = |v: &Value| -> Vec<String> {
+            v.as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|w| w.as_str().map(str::to_owned))
+                .collect()
+        };
+        // Sizes are named steps, the CSP has no room for a size per panel.
+        let size = |v: &Value| match v.as_f64() {
+            None => "",
+            Some(px) if px <= 18.0 => "size-s",
+            Some(px) if px <= 32.0 => "size-m",
+            Some(px) if px <= 56.0 => "size-l",
+            Some(_) => "size-xl",
+        };
+        let text = word(&options["textMode"]);
+        let shown = word(&options["valueMode"]);
+        let reduce = &options["reduceOptions"];
+        Self {
+            trend: matches!(word(&options["graphMode"]).as_str(), "area" | "line"),
+            change: options["showPercentChange"] == true,
+            background: word(&options["colorMode"]).starts_with("background"),
+            plain: options["colorMode"] == "none" || shown == "text",
+            centered: options["justifyMode"] == "center",
+            stacked: match word(&options["orientation"]).as_str() {
+                "horizontal" => Some(true),
+                "vertical" => Some(false),
+                _ => None,
+            },
+            hide_name: matches!(text.as_str(), "value" | "none") || options["namePlacement"] == "hidden",
+            hide_value: matches!(text.as_str(), "name" | "none") || shown == "hidden",
+            all_values: reduce["values"] == true,
+            limit: reduce["limit"].as_u64().map(|n| n as usize),
+            value_size: size(&options["text"]["valueSize"]),
+            title_size: size(&options["text"]["titleSize"]),
+            bands: options["showThresholdMarkers"] != false,
+            band_labels: options["showThresholdLabels"] == true,
+            segments: options["displayMode"] == "lcd",
+            unfilled: options["showUnfilled"] != false,
+            name_left: options["namePlacement"] == "left",
+            slice_labels: words(&options["displayLabels"]),
+            legend_values: words(&options["legend"]["values"]),
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct Options {
+    pub look: Look,
     pub style: Style,
     calc: String,
     pub steps: Vec<Step>,
@@ -222,6 +304,7 @@ impl Options {
                 .as_str()
                 .is_some_and(|m| m.contains("line") || m.contains("dashed")),
             style: Style::read(panel),
+            look: Look::read(panel),
             mappings: defaults["mappings"].as_array().cloned().unwrap_or_default(),
             min: defaults["min"].as_f64(),
             max: defaults["max"].as_f64(),

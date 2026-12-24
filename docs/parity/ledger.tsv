@@ -1377,13 +1377,13 @@ datasource	zipkin	done
 panel	alertlist	todo	List, count and label grouping with name, label, folder, state and order filters; data source filter and stat colours not applied
 panel	annolist	todo	Tags, scope, range, shown parts and links to the moment; the link opens the dashboard, not the single panel
 panel	barchart	todo	Bars over time; categorical axis and display options not applied yet
-panel	bargauge	todo	Bars with reducers, thresholds, mappings; orientation and display modes not applied yet
+panel	bargauge	todo	Bars with reducers, thresholds, mappings, orientation, cells mode, name and value placement; gradient fill (solid by design) and min size options not applied yet
 panel	candlestick	todo	Candles, OHLC bars and volume; custom up and down colours and extra columns not drawn
 panel	canvas	todo	Text, box and oval elements bound to data, written as JSON; no visual editor, connections, images or icons
 panel	dashlist	todo	Starred and search by title, tags and folder, links keep time and variables; recently viewed is not recorded
 panel	debug	todo	Result shapes, panel JSON and a test error; no event or cursor views
 panel	flamegraph	todo	Stacked boxes and a function table; no zoom, search or comparison of two profiles
-panel	gauge	todo	Scale with threshold bands, reducers, mappings; display options not applied yet
+panel	gauge	todo	Scale with threshold bands and labels, reducers, mappings, layout and text size; arc shape, sparkline and field selection not applied yet
 panel	geomap	todo	Markers on a bundled world outline by coordinates or geohash; no other layers, country lookup, pan or zoom in the browser
 panel	heatmap	todo	One row per series over time; bucketing from values and colour schemes not applied yet
 panel	histogram	todo	Bucket size and counts; combine and offset options not applied yet
@@ -1392,8 +1392,8 @@ panel	logs	todo	Newest first with severity words; search, wrapping and label opt
 panel	logstable	todo	Labels as columns, order, wrapping and label details; no download, line links or in-table filtering
 panel	news	todo	RSS and Atom as text with links; images are not shown, the content security policy blocks them
 panel	nodeGraph	todo	Layered nodes and links with tables; no arcs, colours, zoom or other layouts
-panel	piechart	todo	Pie or donut with shares; legend and label options not applied yet
-panel	stat	todo	Reducers, thresholds, value mappings; sparkline and layout options not applied yet
+panel	piechart	todo	Pie or donut with shares, slice labels, legend modes and values; hover text, field selection and name options not applied yet
+panel	stat	todo	Reducers, thresholds, mappings, trend line, percent change, colour mode, layout, text mode and size; field selection and name options not applied yet
 panel	state-timeline	todo	Merged states with mappings and thresholds; display options not applied yet
 panel	status-history	todo	One cell per reading with mappings and thresholds; row height, column width, fill and paging options not applied
 panel	table	todo	Value mappings and thresholds, first result frame; sorting, filtering and column options not applied yet

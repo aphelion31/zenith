@@ -8,7 +8,7 @@ use std::{
 
 use askama::Template;
 
-use super::options::{self, Draw, Interpolation, Level, Options, Scale, Stack};
+use super::options::{self, Draw, Interpolation, Level, Look, Options, Scale, Stack};
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Kind {
@@ -66,6 +66,8 @@ const LIMIT: f64 = 1e300;
 const STYLES: usize = 4;
 /// The radius the marks are drawn with in the template.
 const MARK_SIZE: f64 = 7.0;
+/// Most items a panel shows when it lists every reading.
+const MAX_READINGS: usize = 50;
 
 #[derive(Template)]
 #[template(path = "chart.html")]
@@ -74,6 +76,9 @@ struct View<'a> {
     title: &'a str,
     unit: &'a str,
     stat: bool,
+    /// Classes of the list of stats.
+    layout: String,
+    look: &'a Look,
     plot: Option<Plot>,
     stats: Vec<Stat<'a>>,
     table: Option<Table<'a>>,
@@ -155,6 +160,9 @@ struct Stat<'a> {
     calc: Option<&'static str>,
     t: Option<i64>,
     at: String,
+    /// Line and filled area of the period, in a 100 by 100 box.
+    trend: Option<(String, String)>,
+    change: Option<String>,
 }
 
 struct Table<'a> {
@@ -189,12 +197,29 @@ impl Chart {
         let stat = self.kind == Kind::Stat;
         let drawn = matches!(self.kind, Kind::Line | Kind::Bar);
 
-        let stats = self
-            .series
+        let look = &self.options.look;
+        let readings: Vec<(String, BTreeMap<i64, Option<f64>>)> = match look.all_values {
+            true => self
+                .series
+                .iter()
+                .zip(&data)
+                .flat_map(|(s, d)| {
+                    d.iter()
+                        .map(|(t, v)| (format!("{} {}", s.name, clock(*t, dated)), BTreeMap::from([(*t, *v)])))
+                })
+                .take(look.limit.unwrap_or(MAX_READINGS).min(MAX_READINGS))
+                .collect(),
+            false => self
+                .series
+                .iter()
+                .zip(&data)
+                .map(|(s, d)| (s.name.clone(), d.clone()))
+                .collect(),
+        };
+        let stats = readings
             .iter()
-            .zip(&data)
             .filter(|_| stat)
-            .map(|(s, d)| {
+            .map(|(name, d)| {
                 let values: Vec<Option<f64>> = d.values().copied().collect();
                 let (value, level, words) = reading(&self.options, &values);
                 let at = self
@@ -204,8 +229,19 @@ impl Chart {
                     .then(|| d.last_key_value())
                     .flatten()
                     .map(|l| *l.0);
+                let known: Vec<f64> = values.iter().copied().flatten().collect();
+                let change = match (known.first(), known.last()) {
+                    (Some(&first), Some(&last)) if look.change && first != 0.0 => {
+                        let change = (last - first) / first.abs() * 100.0;
+                        let sign = if change > 0.0 { "+" } else { "" };
+                        Some(format!("{sign}{}%", number(change)))
+                    }
+                    _ => None,
+                };
                 Stat {
-                    name: &s.name,
+                    trend: look.trend.then(|| sparkline(&values)).flatten(),
+                    change,
+                    name,
                     value,
                     level: level.class(),
                     words,
@@ -289,6 +325,14 @@ impl Chart {
             title: &self.title,
             unit: &self.unit,
             stat,
+            layout: format!(
+                "{}{}{}{}",
+                if look.stacked == Some(true) { " stacked" } else { "" },
+                if look.centered { " centered" } else { "" },
+                if look.background { " tinted" } else { "" },
+                if look.plain { " plain" } else { "" },
+            ),
+            look,
             plot,
             stats,
             table: table.filter(|_| !empty || self.kind == Kind::Table),
@@ -332,6 +376,31 @@ impl Chart {
             .collect();
         parts.join(". ")
     }
+}
+
+/// The shape of a series in a 100 by 100 box, `None` with fewer than two readings to join.
+fn sparkline(values: &[Option<f64>]) -> Option<(String, String)> {
+    let known = || values.iter().copied().flatten();
+    let low = known().fold(f64::INFINITY, f64::min);
+    let high = known().fold(f64::NEG_INFINITY, f64::max);
+    let span = if high > low { high - low } else { 1.0 };
+    let (mut line, mut filled) = (String::new(), String::new());
+    let mut run: Vec<(f64, f64)> = Vec::new();
+    for (i, value) in values.iter().copied().chain([None]).enumerate() {
+        if let Some(v) = value {
+            let x = i as f64 / (values.len().max(2) - 1) as f64 * 100.0;
+            run.push((x, 95.0 - (v - low) / span * 90.0));
+            continue;
+        }
+        if run.len() > 1 {
+            let _ = write!(line, "M{:.1} {:.1}", run[0].0, run[0].1);
+            trace(&mut line, &run, Interpolation::Linear);
+            let base: Vec<(f64, f64)> = run.iter().map(|p| (p.0, 100.0)).collect();
+            filled.push_str(&area(&run, &base, Interpolation::Linear));
+        }
+        run.clear();
+    }
+    (!line.is_empty()).then_some((line, filled))
 }
 
 /// Where each time sits, in percent from the left. Bars sit in equal slots, lines are placed by time.
@@ -1084,5 +1153,25 @@ mod tests {
             html.contains("zone-band level-bad") && !html.contains("class=\"threshold"),
             "{html}"
         );
+    }
+
+    #[test]
+    fn stats_take_a_trend_a_layout_and_a_text_mode() {
+        let mut c = chart(Kind::Stat, &[Some(10.0), Some(30.0), Some(15.0)]);
+        c.options = Options::read(&serde_json::json!({ "options": {
+            "graphMode": "area", "showPercentChange": true, "colorMode": "background",
+            "justifyMode": "center", "orientation": "horizontal", "textMode": "value" } }));
+        let html = c.render().unwrap();
+        for part in [
+            "class=\"spark ",
+            "+50% over the period",
+            "stats stacked centered tinted",
+            "<dt class=\"sr-only\">api",
+        ] {
+            assert!(html.contains(part), "missing {part} in {html}");
+        }
+        c.options = Options::read(&serde_json::json!({ "options": { "reduceOptions": { "values": true } } }));
+        assert_eq!(c.render().unwrap().matches("<dt").count(), 3);
+        assert!(sparkline(&[Some(1.0), None, Some(2.0)]).is_none());
     }
 }
