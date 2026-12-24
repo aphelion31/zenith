@@ -151,13 +151,15 @@ main p { max-width: 40rem; margin: 0 0 0.75rem; }
 .x-axis { grid-column: 2; width: 100%; height: 1.5rem; }
 .grid { stroke: var(--border); }
 .canvas pattern line { stroke: var(--muted-foreground); stroke-width: 1; }
-.line { fill: none; stroke: currentColor; stroke-linejoin: round; }
+.line { fill: none; stroke-linejoin: round; }
+.line:not([stroke]) { stroke: currentColor; }
 /* A stylesheet beats the attributes of a panel, so these only fill in what the panel leaves out. */
 .line:not([stroke-width]) { stroke-width: 2; }
 .line.s1:not([stroke-dasharray]) { stroke-dasharray: 7 4; }
 .line.s2:not([stroke-dasharray]) { stroke-dasharray: 2 3; }
 .line.s3:not([stroke-dasharray]) { stroke-dasharray: 10 3 2 3; }
-.area { fill: currentColor; stroke: none; }
+.area { stroke: none; }
+.area:not([fill]) { fill: currentColor; }
 .hover { fill: transparent; }
 .hover:hover { fill: var(--muted-foreground); fill-opacity: 0.15; }
 .canvas .line, .canvas .area, .canvas .grid, .canvas .gap, .canvas .bar, .canvas .mark, .canvas .zone-band { pointer-events: none; }
@@ -553,3 +555,4 @@ pre.scroll { margin: 0; font-size: 0.8125rem; white-space: pre-wrap; overflow-wr
 .line.level-warn, .mark.level-warn, .bar.level-warn, .key.level-warn { color: var(--warn); }
 .line.level-bad, .mark.level-bad, .bar.level-bad, .key.level-bad { color: var(--bad); }
 .x-axis.turned { height: 5rem; }
+.plot.dual { grid-template-columns: 3.25rem minmax(0, 1fr) 3.25rem; }
