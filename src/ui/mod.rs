@@ -179,7 +179,7 @@ fn problem(base: Base, status: StatusCode) -> Response {
         ),
         StatusCode::FORBIDDEN => (
             "No access to this org",
-            "Your account is not a member of it. Ask an admin to add you.",
+            "Your role in it does not allow this, or you are not a member. Ask an admin of the org.",
         ),
         StatusCode::NOT_FOUND => ("Page not found", "Nothing lives at this address."),
         _ => (
