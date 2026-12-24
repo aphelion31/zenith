@@ -1,6 +1,8 @@
 //! Reports: stored definitions and their rendering as CSV or PDF. A report sends data out of the
 //! server, so only org Admins work with them.
 
+use std::io::Write as _;
+
 use axum::{
     Json, Router,
     extract::{Path, Query, State},
@@ -10,6 +12,8 @@ use axum::{
 };
 use chrono::{DateTime, Datelike, Days, Months, NaiveDate, SecondsFormat, TimeDelta, TimeZone, Utc, Weekday};
 use chrono_tz::Tz;
+use flate2::{Compression, write::ZlibEncoder};
+use resvg::tiny_skia;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -459,21 +463,34 @@ async fn compose(pool: &PgPool, org_id: i64, spec: &Spec, to: &str) -> Result<Ma
     let landscape = spec.options["orientation"] == "landscape";
     let formats: &[String] = &spec.formats;
     let mut attachments = Vec::new();
-    if formats.is_empty() || formats.iter().any(|f| f == "pdf") {
-        attachments.push(("report.pdf".into(), "application/pdf", pdf(&spec.name, &all, landscape)));
-    }
-    if formats.iter().any(|f| f == "csv") {
-        attachments.push(("report.csv".into(), "text/csv; charset=utf-8", csv(&all).into_bytes()));
-    }
-    if formats.iter().any(|f| f == "image") {
-        for (n, item) in spec.dashboards.iter().enumerate() {
+    let wants = |format: &str| formats.iter().any(|f| f == format);
+    let (as_pdf, as_image) = (formats.is_empty() || wants("pdf"), wants("image"));
+    let mut pictures = Vec::new();
+    if as_pdf || as_image {
+        for item in &spec.dashboards {
             let range = if item.time_range.is_null() {
                 &spec.options["timeRange"]
             } else {
                 &item.time_range
             };
-            let name = format!("dashboard-{}.png", n + 1);
-            attachments.push((name, "image/png", picture(pool, org_id, item, range).await?));
+            match picture(pool, org_id, item, range).await {
+                Ok(png) => pictures.push(png),
+                // The PDF still has the numbers, and says why the drawing is missing.
+                Err(error) if !as_image => all.push(failed(item.dashboard.uid.clone(), &error.to_string())),
+                Err(error) => return Err(error),
+            }
+        }
+    }
+    if as_pdf {
+        let file = pdf(&spec.name, &pictures, &all, landscape)?;
+        attachments.push(("report.pdf".into(), "application/pdf", file));
+    }
+    if wants("csv") {
+        attachments.push(("report.csv".into(), "text/csv; charset=utf-8", csv(&all).into_bytes()));
+    }
+    if as_image {
+        for (n, png) in pictures.into_iter().enumerate() {
+            attachments.push((format!("dashboard-{}.png", n + 1), "image/png", png));
         }
     }
     Ok(Mail {
@@ -725,8 +742,21 @@ fn csv(tables: &[Table]) -> String {
         .join("\r\n")
 }
 
-/// A text-only PDF in a built-in fixed width font. Characters outside ASCII show as `?`.
-fn pdf(title: &str, tables: &[Table], landscape: bool) -> Vec<u8> {
+/// A picture as PDF takes it: width, height and the compressed RGB pixels.
+fn pixels(png: &[u8]) -> Result<(u32, u32, Vec<u8>), Error> {
+    let failed = || Error::new(StatusCode::INTERNAL_SERVER_ERROR, "The PDF could not be drawn");
+    let map = tiny_skia::Pixmap::decode_png(png).map_err(|_| failed())?;
+    let mut packed = ZlibEncoder::new(Vec::new(), Compression::default());
+    // The background is opaque, so the alpha channel says nothing.
+    for pixel in map.data().chunks_exact(4) {
+        packed.write_all(&pixel[..3]).map_err(|_| failed())?;
+    }
+    Ok((map.width(), map.height(), packed.finish().map_err(|_| failed())?))
+}
+
+/// The drawn dashboards, each over as many pages as it needs, then the numbers as text in a
+/// built-in fixed width font. Characters outside ASCII show as `?`.
+fn pdf(title: &str, pictures: &[Vec<u8>], tables: &[Table], landscape: bool) -> Result<Vec<u8>, Error> {
     let mut lines = vec![title.to_owned()];
     for table in tables {
         lines.extend([String::new(), table.title.clone(), table.head.join(" | ")]);
@@ -746,38 +776,70 @@ fn pdf(title: &str, tables: &[Table], landscape: bool) -> Vec<u8> {
         }
         text
     };
-    let pages: Vec<&[String]> = lines.chunks(per_page).collect();
-    // Objects: 1 catalog, 2 page list, 3 font, then a page and its content for each page.
-    let kids: Vec<String> = (0..pages.len()).map(|i| format!("{} 0 R", 4 + i * 2)).collect();
-    let mut objects = vec![
-        "<< /Type /Catalog /Pages 2 0 R >>".to_owned(),
-        format!("<< /Type /Pages /Kids [{}] /Count {} >>", kids.join(" "), pages.len()),
-        "<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>".to_owned(),
+    // Objects: 1 catalog, 2 page list, 3 font, then whatever the pages need.
+    let mut objects: Vec<Vec<u8>> = vec![
+        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+        Vec::new(),
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>".to_vec(),
     ];
-    for (i, page) in pages.iter().enumerate() {
-        objects.push(format!(
+    let mut kids = Vec::new();
+    let mut page = |objects: &mut Vec<Vec<u8>>, resources: &str, content: &str| {
+        let id = objects.len() + 1;
+        kids.push(format!("{id} 0 R"));
+        let head = format!(
             "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {width} {height}] \
-             /Resources << /Font << /F 3 0 R >> >> /Contents {} 0 R >>",
-            5 + i * 2
-        ));
-        let text: String = page.iter().map(|line| format!("({}) '\n", escape(line))).collect();
-        let stream = format!("BT /F 7 Tf 11 TL 36 {} Td\n{text}ET", height - 30);
-        objects.push(format!("<< /Length {} >>\nstream\n{stream}\nendstream", stream.len()));
+             /Resources << {resources} >> /Contents {} 0 R >>",
+            id + 1
+        );
+        objects.push(head.into_bytes());
+        let stream = format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len());
+        objects.push(stream.into_bytes());
+    };
+    for png in pictures {
+        let (w, h, data) = pixels(png)?;
+        let image = objects.len() + 1;
+        let mut object = format!(
+            "<< /Type /XObject /Subtype /Image /Width {w} /Height {h} /ColorSpace /DeviceRGB \
+             /BitsPerComponent 8 /Filter /FlateDecode /Length {} >>\nstream\n",
+            data.len()
+        )
+        .into_bytes();
+        object.extend(data);
+        object.extend(b"\nendstream");
+        objects.push(object);
+        // As wide as the page inside its margins. A tall one continues on the next page.
+        let (inner, usable) = (f64::from(width) - 48.0, f64::from(height) - 48.0);
+        let tall = inner * f64::from(h) / f64::from(w);
+        for part in 0..(tall / usable).ceil() as usize {
+            let bottom = f64::from(height) - 24.0 - tall + part as f64 * usable;
+            let content = format!("q 24 24 {inner} {usable} re W n {inner} 0 0 {tall:.2} 24 {bottom:.2} cm /P Do Q");
+            page(&mut objects, &format!("/XObject << /P {image} 0 R >>"), &content);
+        }
     }
-    let mut out = String::from("%PDF-1.4\n");
+    for lines in lines.chunks(per_page) {
+        let text: String = lines.iter().map(|line| format!("({}) '\n", escape(line))).collect();
+        let content = format!("BT /F 7 Tf 11 TL 36 {} Td\n{text}ET", height - 30);
+        page(&mut objects, "/Font << /F 3 0 R >>", &content);
+    }
+    let count = kids.len();
+    objects[1] = format!("<< /Type /Pages /Kids [{}] /Count {count} >>", kids.join(" ")).into_bytes();
+    let mut out = b"%PDF-1.4\n".to_vec();
     let mut offsets = Vec::new();
     for (i, object) in objects.iter().enumerate() {
         offsets.push(out.len());
-        out += &format!("{} 0 obj\n{object}\nendobj\n", i + 1);
+        out.extend(format!("{} 0 obj\n", i + 1).into_bytes());
+        out.extend(object);
+        out.extend(b"\nendobj\n");
     }
     let start = out.len();
-    out += &format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1);
-    out.extend(offsets.iter().map(|offset| format!("{offset:010} 00000 n \n")));
-    out += &format!(
+    let mut tail = format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1);
+    tail.extend(offsets.iter().map(|offset| format!("{offset:010} 00000 n \n")));
+    tail += &format!(
         "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{start}\n%%EOF\n",
         objects.len() + 1
     );
-    out.into_bytes()
+    out.extend(tail.into_bytes());
+    Ok(out)
 }
 
 #[derive(Deserialize)]
@@ -841,13 +903,28 @@ async fn csvs(me: Session, State(pool): State<PgPool>, Query(asked): Query<Rende
 }
 
 async fn pdfs(me: Session, State(pool): State<PgPool>, Query(asked): Query<Render>) -> Result<Response, Error> {
-    let tables = render(&pool, &me, &asked).await?;
+    let mut tables = render(&pool, &me, &asked).await?;
+    let mut pictures = Vec::new();
+    for uid in asked.dashboards.split(',').filter(|uid| !uid.is_empty()) {
+        let item = Item {
+            dashboard: Board {
+                uid: uid.to_owned(),
+                name: String::new(),
+            },
+            time_range: Value::Null,
+            report_variables: Value::Null,
+        };
+        match picture(&pool, me.org_id, &item, &Value::Null).await {
+            Ok(png) => pictures.push(png),
+            Err(error) => tables.push(failed(uid.to_owned(), &error.to_string())),
+        }
+    }
     let title = asked.title.as_deref().unwrap_or("Report");
     let landscape = asked.orientation.as_deref() == Some("landscape");
     Ok(download(
         "application/pdf",
         "report.pdf",
-        pdf(title, &tables, landscape),
+        pdf(title, &pictures, &tables, landscape)?,
     ))
 }
 
@@ -930,6 +1007,8 @@ mod tests {
         assert!(status == 200 && csv.starts_with("Board / Load (=1) ("), "{csv}");
         assert!(csv.lines().count() > 3, "{csv}");
         let (status, pdf) = text(&pool, "/api/reports/render/pdfs?dashboards=d1&title=(x)").await;
+        // The dashboard is drawn, not only listed.
+        assert!(pdf.contains("/Subtype /Image /Width 1000") && pdf.contains("/P Do"));
         assert!(status == 200 && pdf.starts_with("%PDF-1.4") && pdf.ends_with("%%EOF\n"));
         assert!(pdf.contains("(\\(x\\)) '"), "{pdf}");
         let off = json!({ "pdfDashboardTitleEnabled": false, "pdfTimeRangeEnabled": false });
