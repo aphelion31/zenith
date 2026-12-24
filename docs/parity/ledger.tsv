@@ -819,7 +819,7 @@ config	explore.defaultTimeOffset	done
 config	explore.enabled	done
 config	explore.hide_logs_download	todo
 config	expressions.enabled	done
-config	expressions.math_expression_memory_limit	todo
+config	expressions.math_expression_memory_limit	done
 config	external_image_storage.azure_blob.account_key	done
 config	external_image_storage.azure_blob.account_name	done
 config	external_image_storage.azure_blob.container_name	done
@@ -1799,7 +1799,7 @@ toggle	awsAssumeRolePerDatasourceExternalId	done
 toggle	awsAsyncQueryCaching	n/a	Caches queries of upstream plugins that Zenith does not have
 toggle	awsDatasourcesHttpProxy	todo
 toggle	awsDatasourcesTempCredentials	n/a	Signs in through the hosted upstream service, Zenith assumes roles directly
-toggle	azureMonitorDisableLogLimit	done	
+toggle	azureMonitorDisableLogLimit	done
 toggle	azureMonitorEnableUserAuth	n/a	People sign in through Orbit, which passes no Entra ID token on
 toggle	azureMonitorLogsBuilderEditor	todo
 toggle	azureMonitorPrometheusExemplars	todo
@@ -1810,7 +1810,7 @@ toggle	canvasPanelPanZoom	todo
 toggle	cdnPluginsLoadFirst	n/a	No plugin runtime to switch
 toggle	clickHouseConfigValidation	todo
 toggle	cloudRBACRoles	n/a	Only meaningful in the hosted upstream cloud
-toggle	cloudWatchBatchQueries	done	
+toggle	cloudWatchBatchQueries	done
 toggle	cloudWatchCrossAccountQuerying	done
 toggle	cloudWatchNewLabelParsing	done
 toggle	cloudWatchRoundUpEndTime	done
