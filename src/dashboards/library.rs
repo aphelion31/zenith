@@ -187,7 +187,7 @@ async fn editable(pool: &PgPool, me: &Session, uid: &str) -> Result<(), Error> {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct NewElement {
+pub(crate) struct NewElement {
     uid: Option<String>,
     name: String,
     kind: i32,
