@@ -2067,7 +2067,7 @@ toggle	plugins.useMTPluginSettings	n/a	No plugin runtime to switch
 toggle	plugins.useMTPlugins	n/a	No plugin runtime to switch
 toggle	pluginsAutoUpdate	n/a	No plugin runtime to switch
 toggle	pluginsForceTls13	n/a	No plugin runtime to switch
-toggle	preferLibraryPanelTitle	todo	A dashboard panel that only links to a library panel is not drawn from the shared definition, so neither title applies
+toggle	preferLibraryPanelTitle	done
 toggle	preserveDashboardStateWhenNavigating	todo	Time range and variables carry over between dashboards only through links that ask for it
 toggle	profilesHeatmap	todo	Pyroscope profiles cannot be shown as a heatmap
 toggle	prometheusAzureOverrideAudience	todo	Prometheus data sources cannot sign in with Azure, so there is no audience to override

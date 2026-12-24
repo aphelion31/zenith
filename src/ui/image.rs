@@ -29,6 +29,7 @@ use super::{
     options::Options,
     panels, variables,
 };
+use crate::dashboards::library;
 use crate::{
     AppState, access,
     dashboards::require_dashboard,
@@ -705,11 +706,12 @@ pub async fn render(
     wanted: &Wanted,
 ) -> Result<Vec<u8>, Error> {
     require_dashboard(pool, me, uid, 1).await?;
-    let board: Value = sqlx::query_scalar("SELECT data FROM dashboard WHERE org_id = $1 AND uid = $2")
+    let mut board: Value = sqlx::query_scalar("SELECT data FROM dashboard WHERE org_id = $1 AND uid = $2")
         .bind(me.org_id)
         .bind(uid)
         .fetch_one(pool)
         .await?;
+    library::expand(pool, me, &mut board).await?;
     let turn = RENDERS
         .try_acquire()
         .map_err(|_| Error::new(StatusCode::TOO_MANY_REQUESTS, "Too many images are being drawn"))?;

@@ -196,6 +196,58 @@ pub(crate) struct NewElement {
     folder_uid: String,
 }
 
+/// What a dashboard panel keeps of its own when it takes its definition from a library panel.
+const PLACE: [&str; 9] = [
+    "id",
+    "gridPos",
+    "libraryPanel",
+    "tab",
+    "conditionalRendering",
+    "repeat",
+    "repeatDirection",
+    "maxPerRow",
+    "panels",
+];
+
+/// Draws every linked panel of `dashboard` from the shared definition the viewer may see, the ones
+/// folded into rows too. One that is gone or closed to them stays as the dashboard has it.
+pub(crate) async fn expand(pool: &PgPool, me: &Session, dashboard: &mut Value) -> Result<(), sqlx::Error> {
+    let Some(panels) = dashboard["panels"].as_array_mut() else {
+        return Ok(());
+    };
+    let mut waiting: Vec<&mut Value> = panels.iter_mut().collect();
+    while let Some(panel) = waiting.pop() {
+        if let Some(uid) = panel["libraryPanel"]["uid"].as_str() {
+            let model: Option<Value> = sqlx::query_scalar(
+                "SELECT model FROM library_element
+                 WHERE org_id = $1 AND uid = $2 AND kind = 1 AND access_level(NULL, folder_id, $3, $4) > 0",
+            )
+            .bind(me.org_id)
+            .bind(uid)
+            .bind(me.account_id)
+            .bind(&me.org_role)
+            .fetch_optional(pool)
+            .await?;
+            if let Some(Value::Object(mut model)) = model {
+                for key in PLACE {
+                    match panel.get_mut(key) {
+                        Some(own) => drop(model.insert(key.to_owned(), own.take())),
+                        None => drop(model.remove(key)),
+                    }
+                }
+                // The shared title wins, the dashboard's stands in for a definition without one.
+                if model.get("title").and_then(Value::as_str).is_none_or(str::is_empty) {
+                    model.insert("title".to_owned(), panel["title"].take());
+                }
+                *panel = Value::Object(model);
+            }
+        } else if let Some(inside) = panel["panels"].as_array_mut() {
+            waiting.extend(inside.iter_mut());
+        }
+    }
+    Ok(())
+}
+
 pub(crate) async fn create(
     me: Session,
     State(pool): State<PgPool>,

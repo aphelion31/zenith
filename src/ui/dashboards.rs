@@ -38,7 +38,7 @@ use super::{
 use crate::platform;
 use crate::{
     AppState, access,
-    dashboards::{folders, preferences, search, store},
+    dashboards::{folders, library, preferences, search, store},
     data::query::{Range, duration, finish_panel, run_queries},
     error::Error,
     frame::{Frame, Values},
@@ -1114,10 +1114,13 @@ async fn screen(
         Ok(opened) => opened,
         Err(status) => return problem(base, status),
     };
-    let found = match load(&pool, &me, uid.clone()).await {
+    let mut found = match load(&pool, &me, uid.clone()).await {
         Ok(found) => found,
         Err(error) => return problem(base, error.status()),
     };
+    if let Err(error) = library::expand(&pool, &me, &mut found["dashboard"]).await {
+        return problem(base, Error::from(error).status());
+    }
     if !solo {
         // For the recently viewed list. A lost note must not take the page down with it.
         let noted = sqlx::query(
@@ -1514,6 +1517,8 @@ struct Editor {
     hide_time: bool,
     /// The show and hide rule as form fields, `None` when it says more than the form can.
     rule: Option<RuleForm>,
+    /// Drawn from a library panel, so changes to what it shows belong there.
+    shared: bool,
     /// The tab the panel stands on.
     tab: String,
     source: String,
@@ -1836,6 +1841,7 @@ fn editor(
         height: cell(&panel["gridPos"]["h"], 0),
         column: cell(&panel["gridPos"]["x"], 1),
         row: cell(&panel["gridPos"]["y"], 1),
+        shared: panel["libraryPanel"]["uid"].is_string(),
         tab: text(&panel["tab"]),
         time_from: text(&panel["timeFrom"]),
         time_shift: text(&panel["timeShift"]),
