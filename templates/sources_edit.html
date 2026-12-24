@@ -60,6 +60,26 @@
     <input class="input" id="header_value{{ number }}" name="header_value{{ number }}" type="password" autocomplete="new-password"{% if *stored %} placeholder="Stored, leave empty to keep it"{% endif %}>
     {% endfor %}
     {% endif %}
+    {% if http %}
+    <h2>TLS</h2>
+    <label class="check"><input type="checkbox" name="tls_skip"{% if tls_skip %} checked{% endif %}> Accept any server certificate</label>
+    <label class="check"><input type="checkbox" name="tls_ca"{% if tls_ca %} checked{% endif %}> Trust one more certificate authority</label>
+    <label for="tls_ca_cert">Authority certificate, PEM{% if tls_ca_set %}, stored, leave empty to keep it{% endif %}</label>
+    <textarea class="input mono" id="tls_ca_cert" name="tls_ca_cert" rows="3"></textarea>
+    <label class="check"><input type="checkbox" name="tls_auth"{% if tls_auth %} checked{% endif %}> Sign in with a client certificate</label>
+    <label for="tls_client_cert">Client certificate, PEM{% if tls_key_set %}, stored, leave empty to keep it{% endif %}</label>
+    <textarea class="input mono" id="tls_client_cert" name="tls_client_cert" rows="3"></textarea>
+    <label for="tls_client_key">Client key, PEM{% if tls_key_set %}, stored, leave empty to keep it{% endif %}</label>
+    <textarea class="input mono" id="tls_client_key" name="tls_client_key" rows="3"></textarea>
+    {% endif %}
+    {% if socks_ui %}
+    <h2>SOCKS proxy sign-in</h2>
+    <input type="hidden" name="socks_offered" value="1">
+    <label for="socks_user">Proxy user, the source uid when empty</label>
+    <input class="input" id="socks_user" name="socks_user" value="{{ socks_user }}" autocomplete="off">
+    <label for="socks_password">Proxy password</label>
+    <input class="input" id="socks_password" name="socks_password" type="password" autocomplete="new-password"{% if socks_password_set %} placeholder="Stored, leave empty to keep it"{% endif %}>
+    {% endif %}
     {% for x in extras %}
     {% if x.shape == "flag" %}
     <input type="hidden" name="has_x_{{ x.key }}" value="1">
