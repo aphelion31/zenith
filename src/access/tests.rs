@@ -1,0 +1,619 @@
+use serde_json::{Value, json};
+use sqlx::PgPool;
+
+use super::testing::*;
+use crate::{sso, tests::call};
+
+async fn service_account(pool: &PgPool, role: &str) -> (i64, i64, String) {
+    let body = json!({ "name": "CI bot", "role": role });
+    let id = root(pool, "POST", "/api/serviceaccounts", body).await["id"]
+        .as_i64()
+        .unwrap();
+    let path = format!("/api/serviceaccounts/{id}/tokens");
+    let token = root(pool, "POST", &path, json!({ "name": "one" })).await;
+    let key = token["key"].as_str().unwrap().to_owned();
+    (id, token["id"].as_i64().unwrap(), key)
+}
+
+#[sqlx::test]
+async fn a_token_signs_in_as_its_service_account_and_is_stored_hashed(pool: PgPool) {
+    let (id, _, key) = service_account(&pool, "Editor").await;
+    assert!(key.starts_with("zth_") && key.len() == 4 + 64, "{key}");
+    let (status, me) = bearer(&pool, "GET", "/api/user", &key).await;
+    assert_eq!((status, &me["id"], &me["orgRole"]), (200, &json!(id), &json!("Editor")));
+    assert_eq!(me["isGrafanaAdmin"], false);
+    let stored: Vec<u8> = sqlx::query_scalar("SELECT token_hash FROM service_token")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(stored, <sha2::Sha256 as sha2::Digest>::digest(&key).to_vec());
+    let path = format!("/api/serviceaccounts/{id}/tokens");
+    let listed = root(&pool, "GET", &path, Value::Null).await;
+    assert!(listed[0]["lastUsedAt"].is_string() && !listed.to_string().contains(&key));
+    // No same-origin check without a cookie.
+    let headers = [
+        ("authorization", &*format!("Bearer {key}")),
+        ("origin", "https://elsewhere.example"),
+    ];
+    assert_eq!(send(&pool, "POST", "/api/user/using/1", &headers).await.0, 200);
+}
+
+#[sqlx::test]
+async fn bad_expired_revoked_and_disabled_tokens_are_refused(pool: PgPool) {
+    let (id, token_id, key) = service_account(&pool, "Viewer").await;
+    assert_eq!(bearer(&pool, "GET", "/api/user", "zth_nope").await.0, 401);
+    let account = format!("/api/serviceaccounts/{id}");
+    root(&pool, "PATCH", &account, json!({ "isDisabled": true })).await;
+    assert_eq!(bearer(&pool, "GET", "/api/user", &key).await.0, 401);
+    root(&pool, "PATCH", &account, json!({ "isDisabled": false })).await;
+    assert_eq!(bearer(&pool, "GET", "/api/user", &key).await.0, 200);
+    sqlx::query("UPDATE service_token SET expires_at = now()")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(bearer(&pool, "GET", "/api/user", &key).await.0, 401);
+    sqlx::query("UPDATE service_token SET expires_at = NULL")
+        .execute(&pool)
+        .await
+        .unwrap();
+    root(&pool, "DELETE", &format!("{account}/tokens/{token_id}"), Value::Null).await;
+    assert_eq!(bearer(&pool, "GET", "/api/user", &key).await.0, 401);
+    let body = json!({ "name": "soon", "secondsToLive": 60 });
+    root(&pool, "POST", &format!("{account}/tokens"), body).await;
+    let listed = root(&pool, "GET", &format!("{account}/tokens"), Value::Null).await;
+    assert!(listed[0]["expiration"].is_string() && listed[0]["hasExpired"] == false);
+}
+
+#[sqlx::test]
+async fn a_ticket_and_a_token_together_are_refused(pool: PgPool) {
+    let (_, _, key) = service_account(&pool, "Admin").await;
+    let now = std::time::SystemTime::UNIX_EPOCH.elapsed().unwrap().as_secs();
+    let ticket = sso::tests::sign(sso::tests::SECRET, &sso::tests::claims("superadmin", now + 60));
+    let headers = [("authorization", &*format!("Bearer {key}")), (sso::HEADER, &*ticket)];
+    assert_eq!(send(&pool, "GET", "/api/user", &headers).await.0, 400);
+}
+
+#[sqlx::test]
+async fn service_accounts_are_managed_by_admins_of_their_org_only(pool: PgPool) {
+    let (id, token_id, _) = service_account(&pool, "Viewer").await;
+    viewer(&pool).await;
+    let account = format!("/api/serviceaccounts/{id}");
+    let tokens = format!("{account}/tokens");
+    let token = format!("{tokens}/{token_id}");
+    let found = root(&pool, "GET", "/api/serviceaccounts/search?query=ci", Value::Null).await;
+    assert_eq!(
+        (&found["totalCount"], &found["serviceAccounts"][0]["tokens"]),
+        (&json!(1), &json!(1))
+    );
+    let routes = [
+        ("GET", "/api/serviceaccounts/search", Value::Null),
+        ("POST", "/api/serviceaccounts", json!({ "name": "x" })),
+        ("GET", &account, Value::Null),
+        ("PATCH", &account, json!({ "role": "Admin" })),
+        ("DELETE", &account, Value::Null),
+        ("GET", &tokens, Value::Null),
+        ("POST", &tokens, json!({ "name": "x" })),
+        ("DELETE", &token, Value::Null),
+    ];
+    for (method, path, body) in &routes {
+        assert_eq!(
+            status(&pool, method, path, USER, body.clone()).await,
+            403,
+            "{method} {path}"
+        );
+    }
+    other_org(&pool).await;
+    for (method, path, body) in &routes[2..] {
+        assert_eq!(
+            status(&pool, method, path, ROOT, body.clone()).await,
+            404,
+            "{method} {path}"
+        );
+    }
+    assert_eq!(
+        root(&pool, "GET", "/api/serviceaccounts/search", Value::Null).await["totalCount"],
+        0
+    );
+}
+
+#[sqlx::test]
+async fn members_are_listed_changed_and_removed_by_admins_only(pool: PgPool) {
+    let id = viewer(&pool).await;
+    service_account(&pool, "Admin").await;
+    let member = format!("/api/org/users/{id}");
+    for (method, path, body) in [
+        ("GET", "/api/org/users", Value::Null),
+        ("GET", "/api/org/users/lookup", Value::Null),
+        (
+            "POST",
+            "/api/org/users",
+            json!({ "loginOrEmail": "user@example.com", "role": "Admin" }),
+        ),
+        ("PATCH", &member, json!({ "role": "Admin" })),
+        ("DELETE", &member, Value::Null),
+        ("GET", "/api/orgs/1/users", Value::Null),
+        ("PATCH", &format!("/api/orgs/1/users/{id}"), json!({ "role": "Admin" })),
+    ] {
+        assert_eq!(status(&pool, method, path, USER, body).await, 403, "{method} {path}");
+    }
+    let listed = root(&pool, "GET", "/api/org/users?query=user@", Value::Null).await;
+    assert_eq!(
+        (&listed[0]["userId"], &listed[0]["role"]),
+        (&json!(id), &json!("Viewer"))
+    );
+    let all = root(&pool, "GET", "/api/org/users", Value::Null).await;
+    assert_eq!(
+        all.as_array().unwrap().len(),
+        2,
+        "service accounts are not members: {all}"
+    );
+    let paged = root(&pool, "GET", "/api/orgs/1/users/search?perpage=1&page=2", Value::Null).await;
+    assert_eq!(
+        (&paged["totalCount"], paged["orgUsers"].as_array().unwrap().len()),
+        (&json!(2), 1)
+    );
+    root(&pool, "PATCH", &member, json!({ "role": "Editor" })).await;
+    assert_eq!(
+        status(&pool, "PATCH", &member, ROOT, json!({ "role": "Owner" })).await,
+        400
+    );
+    root(&pool, "DELETE", &member, Value::Null).await;
+    assert_eq!(status(&pool, "GET", "/api/user", USER, Value::Null).await, 403);
+    let add = json!({ "loginOrEmail": "user@example.com", "role": "Viewer" });
+    root(&pool, "POST", "/api/org/users", add.clone()).await;
+    assert_eq!(status(&pool, "POST", "/api/org/users", ROOT, add).await, 409);
+    let ghost = json!({ "loginOrEmail": "ghost@example.com", "role": "Viewer" });
+    assert_eq!(status(&pool, "POST", "/api/org/users", ROOT, ghost).await, 404);
+    other_org(&pool).await;
+    assert_eq!(
+        status(&pool, "PATCH", &member, ROOT, json!({ "role": "Admin" })).await,
+        404
+    );
+    assert_eq!(status(&pool, "DELETE", &member, ROOT, Value::Null).await, 404);
+}
+
+#[sqlx::test]
+async fn an_org_never_loses_its_last_admin(pool: PgPool) {
+    let id = viewer(&pool).await;
+    let member = format!("/api/orgs/1/users/{id}");
+    root(&pool, "PATCH", &member, json!({ "role": "Admin" })).await;
+    // A service account with the Admin role does not count.
+    service_account(&pool, "Admin").await;
+    for (method, path, body) in [
+        ("PATCH", member.clone(), json!({ "role": "Viewer" })),
+        ("DELETE", member.clone(), Value::Null),
+        ("DELETE", format!("/api/org/users/{id}"), Value::Null),
+        ("POST", format!("/api/admin/users/{id}/disable"), Value::Null),
+        ("DELETE", format!("/api/admin/users/{id}"), Value::Null),
+    ] {
+        assert_eq!(status(&pool, method, &path, ROOT, body).await, 409, "{method} {path}");
+    }
+    let second = json!({ "email": "Two@example.com", "name": "Two" });
+    let two = root(&pool, "POST", "/api/admin/users", second).await["id"]
+        .as_i64()
+        .unwrap();
+    root(
+        &pool,
+        "PATCH",
+        &format!("/api/orgs/1/users/{two}"),
+        json!({ "role": "Admin" }),
+    )
+    .await;
+    root(&pool, "DELETE", &member, Value::Null).await;
+}
+
+#[sqlx::test]
+async fn the_superadmin_manages_users(pool: PgPool) {
+    let id = viewer(&pool).await;
+    let one = format!("/api/admin/users/{id}");
+    let new = json!({ "email": "new@example.com" });
+    for (method, path, body) in [
+        ("POST", "/api/admin/users", new.clone()),
+        ("DELETE", &one, Value::Null),
+        ("POST", &format!("{one}/disable"), Value::Null),
+        ("POST", &format!("{one}/enable"), Value::Null),
+        ("GET", "/api/users", Value::Null),
+        ("GET", "/api/users/search", Value::Null),
+        ("GET", "/api/users/lookup?loginOrEmail=user@example.com", Value::Null),
+        ("GET", &format!("/api/users/{id}"), Value::Null),
+        ("GET", &format!("/api/users/{id}/orgs"), Value::Null),
+        ("GET", &format!("/api/users/{id}/teams"), Value::Null),
+    ] {
+        assert_eq!(status(&pool, method, path, USER, body).await, 403, "{method} {path}");
+    }
+    root(&pool, "POST", "/api/admin/users", new.clone()).await;
+    assert_eq!(status(&pool, "POST", "/api/admin/users", ROOT, new).await, 409);
+    assert_eq!(
+        root(&pool, "GET", "/api/users", Value::Null)
+            .await
+            .as_array()
+            .unwrap()
+            .len(),
+        3
+    );
+    assert_eq!(
+        root(&pool, "GET", "/api/users/search?query=new", Value::Null).await["totalCount"],
+        1
+    );
+    let found = root(
+        &pool,
+        "GET",
+        "/api/users/lookup?loginOrEmail=user@example.com",
+        Value::Null,
+    )
+    .await;
+    assert_eq!(found["id"], id);
+    assert_eq!(
+        root(&pool, "GET", &format!("/api/users/{id}/orgs"), Value::Null).await[0]["role"],
+        "Viewer"
+    );
+    root(&pool, "POST", &format!("{one}/disable"), Value::Null).await;
+    assert_eq!(status(&pool, "GET", "/api/user", USER, Value::Null).await, 403);
+    assert_eq!(
+        root(&pool, "GET", &format!("/api/users/{id}"), Value::Null).await["isDisabled"],
+        true
+    );
+    root(&pool, "POST", &format!("{one}/enable"), Value::Null).await;
+    assert_eq!(status(&pool, "GET", "/api/user", USER, Value::Null).await, 200);
+    let own = call(&pool, "GET", "/api/user", ROOT, None).await.1["id"]
+        .as_i64()
+        .unwrap();
+    let path = format!("/api/admin/users/{own}");
+    assert_eq!(status(&pool, "DELETE", &path, ROOT, Value::Null).await, 400);
+    root(&pool, "DELETE", &one, Value::Null).await;
+    assert_eq!(
+        status(&pool, "GET", &format!("/api/users/{id}"), ROOT, Value::Null).await,
+        404
+    );
+}
+
+#[sqlx::test]
+async fn teams_and_their_members(pool: PgPool) {
+    let id = viewer(&pool).await;
+    let new = json!({ "name": "SRE", "email": "sre@example.com" });
+    let team = root(&pool, "POST", "/api/teams", new.clone()).await["teamId"]
+        .as_i64()
+        .unwrap();
+    assert_eq!(status(&pool, "POST", "/api/teams", ROOT, new).await, 409);
+    let one = format!("/api/teams/{team}");
+    let members = format!("{one}/members");
+    let member = format!("{members}/{id}");
+    let routes = [
+        ("GET", one.clone(), Value::Null),
+        ("PUT", one.clone(), json!({ "name": "Ops" })),
+        ("DELETE", one.clone(), Value::Null),
+        ("GET", members.clone(), Value::Null),
+        ("POST", members.clone(), json!({ "userId": id })),
+        (
+            "PUT",
+            members.clone(),
+            json!({ "members": ["user@example.com"], "admins": [] }),
+        ),
+        ("PUT", member.clone(), json!({ "permission": 4 })),
+        ("DELETE", member.clone(), Value::Null),
+    ];
+    for (method, path, body) in &routes {
+        assert_eq!(
+            status(&pool, method, path, USER, body.clone()).await,
+            403,
+            "{method} {path}"
+        );
+    }
+    for path in ["/api/teams/search", "/api/teams"] {
+        let method = if path == "/api/teams" { "POST" } else { "GET" };
+        assert_eq!(status(&pool, method, path, USER, json!({ "name": "x" })).await, 403);
+    }
+    root(&pool, "POST", &members, json!({ "userId": id })).await;
+    assert_eq!(
+        status(&pool, "POST", &members, ROOT, json!({ "userId": id })).await,
+        409
+    );
+    assert_eq!(
+        status(&pool, "POST", &members, ROOT, json!({ "userId": 999 })).await,
+        404
+    );
+    root(&pool, "PUT", &member, json!({ "permission": 4 })).await;
+    assert_eq!(root(&pool, "GET", &members, Value::Null).await[0]["permission"], 4);
+    let found = root(&pool, "GET", "/api/teams/search?query=sr", Value::Null).await;
+    assert_eq!(
+        (&found["totalCount"], &found["teams"][0]["memberCount"]),
+        (&json!(1), &json!(1))
+    );
+    let mine = call(&pool, "GET", "/api/user/teams", USER, None).await.1;
+    assert_eq!(mine[0]["name"], "SRE");
+    assert_eq!(
+        root(&pool, "GET", &format!("/api/users/{id}/teams"), Value::Null).await[0]["id"],
+        team
+    );
+    root(
+        &pool,
+        "PUT",
+        &members,
+        json!({ "members": [], "admins": ["user@example.com"] }),
+    )
+    .await;
+    assert_eq!(root(&pool, "GET", &members, Value::Null).await[0]["permission"], 4);
+    root(&pool, "DELETE", &member, Value::Null).await;
+    assert_eq!(status(&pool, "DELETE", &member, ROOT, Value::Null).await, 404);
+    root(&pool, "PUT", &one, json!({ "name": "Ops" })).await;
+    assert_eq!(root(&pool, "GET", &one, Value::Null).await["name"], "Ops");
+    // Leaving the org leaves the team.
+    root(&pool, "POST", &members, json!({ "userId": id })).await;
+    root(&pool, "DELETE", &format!("/api/org/users/{id}"), Value::Null).await;
+    assert_eq!(root(&pool, "GET", &members, Value::Null).await, json!([]));
+    other_org(&pool).await;
+    for (method, path, body) in &routes {
+        assert_eq!(
+            status(&pool, method, path, ROOT, body.clone()).await,
+            404,
+            "{method} {path}"
+        );
+    }
+}
+
+#[sqlx::test]
+async fn custom_roles_are_assigned_to_users_teams_and_service_accounts(pool: PgPool) {
+    let id = viewer(&pool).await;
+    let (bot, _, key) = service_account(&pool, "Viewer").await;
+    let team = root(&pool, "POST", "/api/teams", json!({ "name": "SRE" })).await["teamId"]
+        .as_i64()
+        .unwrap();
+    let new = json!({ "name": "team-reader", "uid": "reader",
+        "permissions": [{ "action": "teams:read", "scope": "teams:*" }] });
+    root(&pool, "POST", "/api/access-control/roles", new.clone()).await;
+    assert_eq!(
+        status(&pool, "POST", "/api/access-control/roles", ROOT, new.clone()).await,
+        409
+    );
+    let role = "/api/access-control/roles/reader";
+    let assignments = format!("{role}/assignments");
+    let user_roles = format!("/api/access-control/users/{id}/roles");
+    let team_roles = format!("/api/access-control/teams/{team}/roles");
+    let writes = [
+        ("POST", "/api/access-control/roles".to_owned(), new),
+        ("PUT", role.to_owned(), json!({ "name": "r" })),
+        ("DELETE", role.to_owned(), Value::Null),
+        ("PUT", assignments.clone(), json!({ "users": [id] })),
+        ("POST", user_roles.clone(), json!({ "roleUid": "reader" })),
+        ("PUT", user_roles.clone(), json!({ "roleUids": ["reader"] })),
+        ("DELETE", format!("{user_roles}/reader"), Value::Null),
+        ("POST", team_roles.clone(), json!({ "roleUid": "reader" })),
+        ("PUT", team_roles.clone(), json!({ "roleUids": ["reader"] })),
+        ("DELETE", format!("{team_roles}/reader"), Value::Null),
+    ];
+    for (method, path, body) in &writes {
+        assert_eq!(
+            status(&pool, method, path, USER, body.clone()).await,
+            403,
+            "{method} {path}"
+        );
+    }
+    assert_eq!(status(&pool, "GET", "/api/teams/search", USER, Value::Null).await, 403);
+
+    // Through the user.
+    root(&pool, "POST", &user_roles, json!({ "roleUid": "reader" })).await;
+    assert_eq!(status(&pool, "GET", "/api/teams/search", USER, Value::Null).await, 200);
+    assert_eq!(
+        status(&pool, "POST", "/api/teams", USER, json!({ "name": "x" })).await,
+        403
+    );
+    assert_eq!(root(&pool, "GET", &user_roles, Value::Null).await[0]["uid"], "reader");
+    let search = json!({ "userIds": [id] });
+    let found = root(&pool, "POST", "/api/access-control/users/roles/search", search).await;
+    assert_eq!(found[id.to_string()][0]["name"], "team-reader");
+    root(&pool, "DELETE", &format!("{user_roles}/reader"), Value::Null).await;
+    assert_eq!(status(&pool, "GET", "/api/teams/search", USER, Value::Null).await, 403);
+
+    // Through a team.
+    root(&pool, "PUT", &team_roles, json!({ "roleUids": ["reader"] })).await;
+    root(
+        &pool,
+        "POST",
+        &format!("/api/teams/{team}/members"),
+        json!({ "userId": id }),
+    )
+    .await;
+    assert_eq!(status(&pool, "GET", "/api/teams/search", USER, Value::Null).await, 200);
+    assert_eq!(root(&pool, "GET", &team_roles, Value::Null).await[0]["uid"], "reader");
+    let search = json!({ "teamIds": [team] });
+    let found = root(&pool, "POST", "/api/access-control/teams/roles/search", search).await;
+    assert_eq!(found[team.to_string()][0]["uid"], "reader");
+    root(&pool, "DELETE", &format!("{team_roles}/reader"), Value::Null).await;
+
+    // On a service account.
+    assert_eq!(bearer(&pool, "GET", "/api/teams/search", &key).await.0, 403);
+    root(
+        &pool,
+        "PUT",
+        &assignments,
+        json!({ "service_accounts": [bot], "teams": [team] }),
+    )
+    .await;
+    assert_eq!(bearer(&pool, "GET", "/api/teams/search", &key).await.0, 200);
+    let held = root(&pool, "GET", &assignments, Value::Null).await;
+    assert_eq!(
+        (&held["service_accounts"], &held["teams"], &held["users"]),
+        (&json!([bot]), &json!([team]), &json!([]))
+    );
+    assert_eq!(
+        status(&pool, "PUT", &assignments, ROOT, json!({ "users": [999] })).await,
+        404
+    );
+
+    root(
+        &pool,
+        "PUT",
+        role,
+        json!({ "name": "team-reader", "displayName": "Readers", "permissions": [] }),
+    )
+    .await;
+    let read = root(&pool, "GET", role, Value::Null).await;
+    assert_eq!(
+        (&read["displayName"], &read["version"], &read["permissions"]),
+        (&json!("Readers"), &json!(2), &json!([]))
+    );
+    assert_eq!(
+        root(&pool, "GET", "/api/access-control/status", Value::Null).await["enabled"],
+        true
+    );
+
+    other_org(&pool).await;
+    assert_eq!(
+        root(&pool, "GET", "/api/access-control/roles", Value::Null).await,
+        json!([])
+    );
+    for (method, path) in [
+        ("GET", role),
+        ("GET", &assignments),
+        ("DELETE", role),
+        ("GET", &user_roles),
+        ("GET", &team_roles),
+    ] {
+        assert_eq!(
+            status(&pool, method, path, ROOT, Value::Null).await,
+            404,
+            "{method} {path}"
+        );
+    }
+    assert_eq!(status(&pool, "PUT", role, ROOT, json!({ "name": "r" })).await, 404);
+}
+
+#[sqlx::test]
+async fn only_a_superadmin_makes_global_roles_and_assigned_roles_need_force(pool: PgPool) {
+    let id = viewer(&pool).await;
+    root(
+        &pool,
+        "PATCH",
+        &format!("/api/org/users/{id}"),
+        json!({ "role": "Admin" }),
+    )
+    .await;
+    let global = json!({ "name": "g", "uid": "g", "global": true });
+    assert_eq!(
+        status(&pool, "POST", "/api/access-control/roles", USER, global.clone()).await,
+        403
+    );
+    root(&pool, "POST", "/api/access-control/roles", global).await;
+    let role = "/api/access-control/roles/g";
+    assert_eq!(status(&pool, "PUT", role, USER, json!({ "name": "g" })).await, 403);
+    assert_eq!(status(&pool, "DELETE", role, USER, Value::Null).await, 403);
+    root(
+        &pool,
+        "POST",
+        &format!("/api/access-control/users/{id}/roles"),
+        json!({ "roleUid": "g" }),
+    )
+    .await;
+    assert_eq!(status(&pool, "DELETE", role, ROOT, Value::Null).await, 409);
+    root(&pool, "DELETE", &format!("{role}?force=true"), Value::Null).await;
+}
+
+#[sqlx::test]
+async fn quotas_limit_what_an_org_and_a_user_may_hold(pool: PgPool) {
+    let id = viewer(&pool).await;
+    for (method, path, body) in [
+        ("GET", "/api/org/quotas".to_owned(), Value::Null),
+        ("GET", "/api/orgs/1/quotas".to_owned(), Value::Null),
+        ("PUT", "/api/orgs/1/quotas/team".to_owned(), json!({ "limit": 1 })),
+        ("GET", format!("/api/admin/users/{id}/quotas"), Value::Null),
+        (
+            "PUT",
+            format!("/api/admin/users/{id}/quotas/org_user"),
+            json!({ "limit": 1 }),
+        ),
+    ] {
+        assert_eq!(status(&pool, method, &path, USER, body).await, 403, "{method} {path}");
+    }
+    assert_eq!(
+        status(&pool, "PUT", "/api/orgs/1/quotas/unknown", ROOT, json!({ "limit": 1 })).await,
+        404
+    );
+    assert_eq!(
+        status(&pool, "PUT", "/api/orgs/999/quotas/team", ROOT, json!({ "limit": 1 })).await,
+        404
+    );
+    for target in ["team", "service_account", "api_key"] {
+        root(
+            &pool,
+            "PUT",
+            &format!("/api/orgs/1/quotas/{target}"),
+            json!({ "limit": 1 }),
+        )
+        .await;
+    }
+    root(&pool, "POST", "/api/teams", json!({ "name": "one" })).await;
+    assert_eq!(
+        status(&pool, "POST", "/api/teams", ROOT, json!({ "name": "two" })).await,
+        403
+    );
+    let (bot, _, _) = service_account(&pool, "Viewer").await;
+    assert_eq!(
+        status(&pool, "POST", "/api/serviceaccounts", ROOT, json!({ "name": "b" })).await,
+        403
+    );
+    let tokens = format!("/api/serviceaccounts/{bot}/tokens");
+    assert_eq!(
+        status(&pool, "POST", &tokens, ROOT, json!({ "name": "two" })).await,
+        403
+    );
+    let listed = root(&pool, "GET", "/api/org/quotas", Value::Null).await;
+    let team = listed
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|q| q["target"] == "team")
+        .unwrap();
+    assert_eq!((&team["limit"], &team["used"]), (&json!(1), &json!(1)));
+
+    other_org(&pool).await;
+    let add = json!({ "loginOrEmail": "user@example.com", "role": "Viewer" });
+    root(
+        &pool,
+        "PUT",
+        &format!("/api/admin/users/{id}/quotas/org_user"),
+        json!({ "limit": 1 }),
+    )
+    .await;
+    assert_eq!(status(&pool, "POST", "/api/org/users", ROOT, add.clone()).await, 403);
+    let mine = call(&pool, "GET", "/api/user/quotas", USER, None).await.1;
+    assert_eq!((&mine[0]["limit"], &mine[0]["used"]), (&json!(1), &json!(1)));
+    root(
+        &pool,
+        "PUT",
+        &format!("/api/admin/users/{id}/quotas/org_user"),
+        json!({ "limit": -1 }),
+    )
+    .await;
+    root(&pool, "PUT", "/api/orgs/2/quotas/org_user", json!({ "limit": 1 })).await;
+    assert_eq!(status(&pool, "POST", "/api/org/users", ROOT, add).await, 403);
+}
+
+#[sqlx::test]
+async fn the_superadmin_reads_and_fills_any_org(pool: PgPool) {
+    let id = viewer(&pool).await;
+    let org = other_org(&pool).await;
+    let users = format!("/api/orgs/{org}/users");
+    let add = json!({ "loginOrEmail": "user@example.com", "role": "Editor" });
+    assert_eq!(status(&pool, "POST", &users, USER, add.clone()).await, 403);
+    assert_eq!(
+        status(&pool, "DELETE", &format!("{users}/{id}"), USER, Value::Null).await,
+        403
+    );
+    root(&pool, "POST", &users, add).await;
+    assert_eq!(
+        root(&pool, "GET", &users, Value::Null).await.as_array().unwrap().len(),
+        2
+    );
+    let found = root(&pool, "GET", "/api/org/users/lookup?query=user@&limit=1", Value::Null).await;
+    assert_eq!(found[0]["userId"], id);
+    let quotas = root(&pool, "GET", &format!("/api/orgs/{org}/quotas"), Value::Null).await;
+    let members = quotas
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|q| q["target"] == "org_user")
+        .unwrap();
+    assert_eq!((&members["limit"], &members["used"]), (&json!(-1), &json!(2)));
+    let mine = root(&pool, "GET", &format!("/api/admin/users/{id}/quotas"), Value::Null).await;
+    assert_eq!(mine[0]["used"], 2);
+}

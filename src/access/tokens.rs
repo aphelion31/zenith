@@ -1,0 +1,253 @@
+//! Service accounts and the tokens they sign in with.
+
+use axum::{
+    Json, Router,
+    extract::{Path, Query, State},
+    routing::{delete, get, post},
+};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use sqlx::{PgConnection, PgPool, types::Json as Db};
+
+use super::{Search, bad, conflict, lock_org, name, not_found, org_role, paged, quotas, require, rows};
+use crate::{AppState, error::Error, session, session::Session};
+
+pub fn router() -> Router<AppState> {
+    Router::new()
+        .route("/api/serviceaccounts", post(create))
+        .route("/api/serviceaccounts/search", get(search))
+        .route("/api/serviceaccounts/{id}", get(one).patch(update).delete(remove))
+        .route("/api/serviceaccounts/{id}/tokens", get(tokens).post(create_token))
+        .route("/api/serviceaccounts/{id}/tokens/{token_id}", delete(revoke))
+}
+
+macro_rules! accounts {
+    ($filter:literal) => {
+        concat!(
+            r#"SELECT a.id, a.id::text AS uid, m.org_id AS "orgId", a.name, a.email AS login, m.role,
+               a.is_disabled AS "isDisabled", false AS "isExternal",
+               (SELECT count(*) FROM service_token t WHERE t.account_id = a.id) AS tokens
+               FROM account a JOIN org_member m ON m.account_id = a.id
+               WHERE a.is_service AND "#,
+            $filter
+        )
+    };
+}
+
+async fn load(pool: &PgPool, org_id: i64, id: i64) -> Result<Value, Error> {
+    let found: Option<Db<Value>> = sqlx::query_scalar(concat!(
+        "SELECT row_to_json(q) FROM (",
+        accounts!("m.org_id = $1 AND a.id = $2"),
+        ") q"
+    ))
+    .bind(org_id)
+    .bind(id)
+    .fetch_optional(pool)
+    .await?;
+    Ok(found.ok_or(not_found("Service account not found"))?.0)
+}
+
+#[derive(Deserialize)]
+struct Filter {
+    #[serde(rename = "Disabled", alias = "disabled")]
+    disabled: Option<bool>,
+}
+
+async fn search(
+    me: Session,
+    State(pool): State<PgPool>,
+    Query(find): Query<Search>,
+    Query(filter): Query<Filter>,
+) -> Result<Json<Value>, Error> {
+    require(&me, &pool, "serviceaccounts:read").await?;
+    let Db(found) = sqlx::query_scalar(paged!(
+        "serviceAccounts",
+        accounts!(
+            "m.org_id = $3 AND strpos(lower(a.name), lower($4)) > 0
+             AND ($5::boolean IS NULL OR a.is_disabled = $5)"
+        )
+    ))
+    .bind(find.page())
+    .bind(find.size())
+    .bind(me.org_id)
+    .bind(find.text())
+    .bind(filter.disabled)
+    .fetch_one(&pool)
+    .await?;
+    Ok(Json(found))
+}
+
+async fn one(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
+    require(&me, &pool, "serviceaccounts:read").await?;
+    Ok(Json(load(&pool, me.org_id, id).await?))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Form {
+    name: Option<String>,
+    role: Option<String>,
+    is_disabled: Option<bool>,
+}
+
+async fn create(me: Session, State(pool): State<PgPool>, Json(form): Json<Form>) -> Result<Json<Value>, Error> {
+    me.require_org_admin()?;
+    let name = name(form.name.as_deref().unwrap_or_default())?;
+    let role = org_role(form.role.as_deref().unwrap_or("Viewer"))?;
+    // No "@", so a login can never collide with the email in an Orbit ticket.
+    let slug: String = name
+        .to_lowercase()
+        .chars()
+        .map(|c| if c.is_alphanumeric() { c } else { '-' })
+        .collect();
+    let mut tx = pool.begin().await?;
+    lock_org(&mut tx, me.org_id).await?;
+    quotas::check(&mut tx, "org", me.org_id, "service_account").await?;
+    let id: i64 = sqlx::query_scalar(
+        "INSERT INTO account (email, name, is_admin, current_org_id, is_service, is_disabled)
+         VALUES ($1, $2, false, $3, true, $4) ON CONFLICT DO NOTHING RETURNING id",
+    )
+    .bind(format!("sa-{}-{slug}", me.org_id))
+    .bind(name)
+    .bind(me.org_id)
+    .bind(form.is_disabled.unwrap_or(false))
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(conflict("A service account with that name exists"))?;
+    sqlx::query("INSERT INTO org_member (org_id, account_id, role) VALUES ($1, $2, $3)")
+        .bind(me.org_id)
+        .bind(id)
+        .bind(role)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(Json(load(&pool, me.org_id, id).await?))
+}
+
+async fn update(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(id): Path<i64>,
+    Json(form): Json<Form>,
+) -> Result<Json<Value>, Error> {
+    me.require_org_admin()?;
+    load(&pool, me.org_id, id).await?;
+    let new_name = form.name.as_deref().map(name).transpose()?;
+    let role = form.role.as_deref().map(org_role).transpose()?;
+    let mut tx = pool.begin().await?;
+    sqlx::query("UPDATE account SET name = coalesce($2, name), is_disabled = coalesce($3, is_disabled) WHERE id = $1")
+        .bind(id)
+        .bind(new_name)
+        .bind(form.is_disabled)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("UPDATE org_member SET role = coalesce($3, role) WHERE org_id = $1 AND account_id = $2")
+        .bind(me.org_id)
+        .bind(id)
+        .bind(role)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    let account = load(&pool, me.org_id, id).await?;
+    Ok(Json(
+        json!({ "message": "Service account updated", "serviceaccount": account }),
+    ))
+}
+
+async fn remove(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
+    me.require_org_admin()?;
+    load(&pool, me.org_id, id).await?;
+    sqlx::query("DELETE FROM account WHERE id = $1 AND is_service")
+        .bind(id)
+        .execute(&pool)
+        .await?;
+    Ok(Json(json!({ "message": "Service account deleted" })))
+}
+
+async fn tokens(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
+    require(&me, &pool, "serviceaccounts:read").await?;
+    load(&pool, me.org_id, id).await?;
+    let Db(found) = sqlx::query_scalar(rows!(
+        r#"SELECT id, name, created_at AS created, expires_at AS expiration, last_used_at AS "lastUsedAt",
+           coalesce(expires_at <= now(), false) AS "hasExpired", false AS "isRevoked",
+           coalesce(greatest(extract(epoch FROM expires_at - now()), 0), 0) AS "secondsUntilExpiration"
+           FROM service_token WHERE org_id = $1 AND account_id = $2 ORDER BY id"#
+    ))
+    .bind(me.org_id)
+    .bind(id)
+    .fetch_one(&pool)
+    .await?;
+    Ok(Json(found))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct NewToken {
+    name: String,
+    seconds_to_live: Option<i64>,
+}
+
+async fn insert_token(
+    tx: &mut PgConnection,
+    org_id: i64,
+    account_id: i64,
+    name: &str,
+    ttl: i64,
+    key: &str,
+) -> Result<i64, Error> {
+    sqlx::query_scalar(
+        "INSERT INTO service_token (org_id, account_id, name, token_hash, expires_at)
+         VALUES ($1, $2, $3, $4, CASE WHEN $5 > 0 THEN now() + make_interval(secs => $5) END)
+         ON CONFLICT DO NOTHING RETURNING id",
+    )
+    .bind(org_id)
+    .bind(account_id)
+    .bind(name)
+    .bind(session::token_hash(key))
+    .bind(ttl as f64)
+    .fetch_optional(tx)
+    .await?
+    .ok_or(conflict("A token with that name exists"))
+}
+
+/// The key is in this reply only: the database keeps its hash.
+async fn create_token(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(id): Path<i64>,
+    Json(new): Json<NewToken>,
+) -> Result<Json<Value>, Error> {
+    me.require_org_admin()?;
+    load(&pool, me.org_id, id).await?;
+    let name = name(&new.name)?;
+    let ttl = new.seconds_to_live.unwrap_or(0);
+    // A hundred years keeps the timestamp in range.
+    if !(0..=3_155_760_000).contains(&ttl) {
+        return Err(bad("secondsToLive is out of range"));
+    }
+    let key = session::new_token()?;
+    let mut tx = pool.begin().await?;
+    lock_org(&mut tx, me.org_id).await?;
+    quotas::check(&mut tx, "org", me.org_id, "api_key").await?;
+    let token_id = insert_token(&mut tx, me.org_id, id, name, ttl, &key).await?;
+    tx.commit().await?;
+    Ok(Json(json!({ "id": token_id, "name": name, "key": key })))
+}
+
+async fn revoke(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path((id, token_id)): Path<(i64, i64)>,
+) -> Result<Json<Value>, Error> {
+    me.require_org_admin()?;
+    let gone = sqlx::query("DELETE FROM service_token WHERE org_id = $1 AND account_id = $2 AND id = $3")
+        .bind(me.org_id)
+        .bind(id)
+        .bind(token_id)
+        .execute(&pool)
+        .await?;
+    if gone.rows_affected() == 0 {
+        return Err(not_found("Token not found"));
+    }
+    Ok(Json(json!({ "message": "Token revoked" })))
+}

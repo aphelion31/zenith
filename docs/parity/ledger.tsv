@@ -1,8 +1,8 @@
 kind	id	status
-api	DELETE /access-control/roles/{roleUID}	todo
-api	DELETE /access-control/teams/{teamId}/roles/{roleUID}	todo
-api	DELETE /access-control/users/{userId}/roles/{roleUID}	todo
-api	DELETE /admin/users/{user_id}	todo
+api	DELETE /access-control/roles/{roleUID}	done
+api	DELETE /access-control/teams/{teamId}/roles/{roleUID}	done
+api	DELETE /access-control/users/{userId}/roles/{roleUID}	done
+api	DELETE /admin/users/{user_id}	done
 api	DELETE /annotations/{annotation_id}	todo
 api	DELETE /cloudmigration/migration/{uid}	todo
 api	DELETE /cloudmigration/token/{uid}	todo
@@ -20,21 +20,21 @@ api	DELETE /folders/{folder_uid}	todo
 api	DELETE /library-elements/{library_element_uid}	todo
 api	DELETE /licensing/token	todo
 api	DELETE /org/invites/{invitation_code}/revoke	todo
-api	DELETE /org/users/{user_id}	todo
+api	DELETE /org/users/{user_id}	done
 api	DELETE /orgs/{org_id}	todo
-api	DELETE /orgs/{org_id}/users/{user_id}	todo
+api	DELETE /orgs/{org_id}/users/{user_id}	done
 api	DELETE /playlists/{uid}	todo
 api	DELETE /query-history/star/{query_history_uid}	todo
 api	DELETE /query-history/{query_history_uid}	todo
 api	DELETE /recording-rules/writer	todo
 api	DELETE /recording-rules/{recordingRuleID}	todo
 api	DELETE /reports/{id}	todo
-api	DELETE /serviceaccounts/{serviceAccountId}	todo
-api	DELETE /serviceaccounts/{serviceAccountId}/tokens/{tokenId}	todo
+api	DELETE /serviceaccounts/{serviceAccountId}	done
+api	DELETE /serviceaccounts/{serviceAccountId}/tokens/{tokenId}	done
 api	DELETE /snapshots/{key}	todo
 api	DELETE /teams/{teamId}/groups	todo
-api	DELETE /teams/{team_id}	todo
-api	DELETE /teams/{team_id}/members/{user_id}	todo
+api	DELETE /teams/{team_id}	done
+api	DELETE /teams/{team_id}/members/{user_id}	done
 api	DELETE /user/stars/dashboard/uid/{dashboard_uid}	todo
 api	DELETE /v1/provisioning/alert-rules/{UID}	todo
 api	DELETE /v1/provisioning/contact-points/{UID}	todo
@@ -43,21 +43,21 @@ api	DELETE /v1/provisioning/mute-timings/{name}	todo
 api	DELETE /v1/provisioning/policies	todo
 api	DELETE /v1/provisioning/templates/{name}	todo
 api	DELETE /v1/sso-settings/{key}	todo
-api	GET /access-control/roles	todo
-api	GET /access-control/roles/{roleUID}	todo
-api	GET /access-control/roles/{roleUID}/assignments	todo
-api	GET /access-control/status	todo
-api	GET /access-control/teams/{teamId}/roles	todo
-api	GET /access-control/users/{userId}/roles	todo
+api	GET /access-control/roles	done
+api	GET /access-control/roles/{roleUID}	done
+api	GET /access-control/roles/{roleUID}/assignments	done
+api	GET /access-control/status	done
+api	GET /access-control/teams/{teamId}/roles	done
+api	GET /access-control/users/{userId}/roles	done
 api	GET /access-control/{resource}/description	todo
 api	GET /access-control/{resource}/{resourceID}	todo
-api	GET /admin/ldap-sync-status	todo
-api	GET /admin/ldap/status	todo
-api	GET /admin/ldap/{user_name}	todo
+api	GET /admin/ldap-sync-status	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
+api	GET /admin/ldap/status	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
+api	GET /admin/ldap/{user_name}	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 api	GET /admin/settings	todo
 api	GET /admin/stats	todo
 api	GET /admin/users/{user_id}/auth-tokens	todo
-api	GET /admin/users/{user_id}/quotas	todo
+api	GET /admin/users/{user_id}/quotas	done
 api	GET /annotations	todo
 api	GET /annotations/tags	todo
 api	GET /annotations/{annotation_id}	todo
@@ -112,19 +112,19 @@ api	GET /licensing/custom-permissions	todo
 api	GET /licensing/custom-permissions-csv	todo
 api	GET /licensing/refresh-stats	todo
 api	GET /licensing/token	todo
-api	GET /logout/saml	todo
+api	GET /logout/saml	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 api	GET /org	todo
 api	GET /org/invites	todo
 api	GET /org/preferences	todo
-api	GET /org/quotas	todo
-api	GET /org/users	todo
-api	GET /org/users/lookup	todo
+api	GET /org/quotas	done
+api	GET /org/users	done
+api	GET /org/users/lookup	done
 api	GET /orgs	todo
 api	GET /orgs/name/{org_name}	todo
 api	GET /orgs/{org_id}	todo
-api	GET /orgs/{org_id}/quotas	todo
-api	GET /orgs/{org_id}/users	todo
-api	GET /orgs/{org_id}/users/search	todo
+api	GET /orgs/{org_id}/quotas	done
+api	GET /orgs/{org_id}/users	done
+api	GET /orgs/{org_id}/users/search	done
 api	GET /playlists	todo
 api	GET /playlists/{uid}	todo
 api	GET /playlists/{uid}/items	todo
@@ -140,36 +140,36 @@ api	GET /reports/render/csvs	todo
 api	GET /reports/render/pdfs	todo
 api	GET /reports/settings	todo
 api	GET /reports/{id}	todo
-api	GET /saml/metadata	todo
-api	GET /saml/slo	todo
+api	GET /saml/metadata	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
+api	GET /saml/slo	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 api	GET /search	todo
 api	GET /search/sorting	todo
-api	GET /serviceaccounts/search	todo
-api	GET /serviceaccounts/{serviceAccountId}	todo
-api	GET /serviceaccounts/{serviceAccountId}/tokens	todo
+api	GET /serviceaccounts/search	done
+api	GET /serviceaccounts/{serviceAccountId}	done
+api	GET /serviceaccounts/{serviceAccountId}/tokens	done
 api	GET /signing-keys/keys	todo
 api	GET /snapshot/shared-options	todo
 api	GET /snapshots-delete/{deleteKey}	todo
 api	GET /snapshots/{key}	todo
-api	GET /teams/search	todo
+api	GET /teams/search	done
 api	GET /teams/{teamId}/groups	todo
 api	GET /teams/{teamId}/groups/search	todo
-api	GET /teams/{team_id}	todo
-api	GET /teams/{team_id}/members	todo
+api	GET /teams/{team_id}	done
+api	GET /teams/{team_id}/members	done
 api	GET /teams/{team_id}/preferences	todo
 api	GET /user	todo
 api	GET /user/auth-tokens	todo
 api	GET /user/email/update	todo
 api	GET /user/orgs	todo
 api	GET /user/preferences	todo
-api	GET /user/quotas	todo
-api	GET /user/teams	todo
-api	GET /users	todo
-api	GET /users/lookup	todo
-api	GET /users/search	todo
-api	GET /users/{user_id}	todo
-api	GET /users/{user_id}/orgs	todo
-api	GET /users/{user_id}/teams	todo
+api	GET /user/quotas	done
+api	GET /user/teams	done
+api	GET /users	done
+api	GET /users/lookup	done
+api	GET /users/search	done
+api	GET /users/{user_id}	done
+api	GET /users/{user_id}/orgs	done
+api	GET /users/{user_id}/teams	done
 api	GET /v1/provisioning/alert-rules	todo
 api	GET /v1/provisioning/alert-rules/export	todo
 api	GET /v1/provisioning/alert-rules/{UID}	todo
@@ -193,30 +193,30 @@ api	PATCH /dashboards/uid/{dashboardUid}/public-dashboards/{uid}	todo
 api	PATCH /datasources/uid/{sourceUID}/correlations/{correlationUID}	todo
 api	PATCH /library-elements/{library_element_uid}	todo
 api	PATCH /org/preferences	todo
-api	PATCH /org/users/{user_id}	todo
-api	PATCH /orgs/{org_id}/users/{user_id}	todo
+api	PATCH /org/users/{user_id}	done
+api	PATCH /orgs/{org_id}/users/{user_id}	done
 api	PATCH /query-history/{query_history_uid}	todo
-api	PATCH /serviceaccounts/{serviceAccountId}	todo
+api	PATCH /serviceaccounts/{serviceAccountId}	done
 api	PATCH /user/preferences	todo
 api	PATCH /v1/sso-settings/{key}	todo
-api	POST /access-control/roles	todo
-api	POST /access-control/teams/roles/search	todo
-api	POST /access-control/teams/{teamId}/roles	todo
-api	POST /access-control/users/roles/search	todo
-api	POST /access-control/users/{userId}/roles	todo
+api	POST /access-control/roles	done
+api	POST /access-control/teams/roles/search	done
+api	POST /access-control/teams/{teamId}/roles	done
+api	POST /access-control/users/roles/search	done
+api	POST /access-control/users/{userId}/roles	done
 api	POST /access-control/{resource}/{resourceID}	todo
 api	POST /access-control/{resource}/{resourceID}/builtInRoles/{builtInRole}	todo
 api	POST /access-control/{resource}/{resourceID}/teams/{teamID}	todo
 api	POST /access-control/{resource}/{resourceID}/users/{userID}	todo
-api	POST /admin/ldap/reload	todo
-api	POST /admin/ldap/sync/{user_id}	todo
+api	POST /admin/ldap/reload	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
+api	POST /admin/ldap/sync/{user_id}	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 api	POST /admin/provisioning/access-control/reload	todo
 api	POST /admin/provisioning/dashboards/reload	todo
 api	POST /admin/provisioning/datasources/reload	todo
 api	POST /admin/provisioning/plugins/reload	todo
-api	POST /admin/users	todo
-api	POST /admin/users/{user_id}/disable	todo
-api	POST /admin/users/{user_id}/enable	todo
+api	POST /admin/users	done
+api	POST /admin/users/{user_id}/disable	done
+api	POST /admin/users/{user_id}/enable	done
 api	POST /admin/users/{user_id}/logout	todo
 api	POST /admin/users/{user_id}/revoke-auth-token	todo
 api	POST /annotations	todo
@@ -254,9 +254,9 @@ api	POST /library-elements	todo
 api	POST /licensing/token	todo
 api	POST /licensing/token/renew	todo
 api	POST /org/invites	todo
-api	POST /org/users	todo
+api	POST /org/users	done
 api	POST /orgs	todo
-api	POST /orgs/{org_id}/users	todo
+api	POST /orgs/{org_id}/users	done
 api	POST /playlists	todo
 api	POST /public/dashboards/{accessToken}/panels/{panelId}/query	todo
 api	POST /query-history	todo
@@ -268,27 +268,27 @@ api	POST /reports	todo
 api	POST /reports/email	todo
 api	POST /reports/settings	todo
 api	POST /reports/test-email	todo
-api	POST /saml/acs	todo
-api	POST /saml/slo	todo
-api	POST /serviceaccounts	todo
-api	POST /serviceaccounts/{serviceAccountId}/tokens	todo
+api	POST /saml/acs	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
+api	POST /saml/slo	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
+api	POST /serviceaccounts	done
+api	POST /serviceaccounts/{serviceAccountId}/tokens	done
 api	POST /snapshots	todo
-api	POST /teams	todo
+api	POST /teams	done
 api	POST /teams/{teamId}/groups	todo
-api	POST /teams/{team_id}/members	todo
+api	POST /teams/{team_id}/members	done
 api	POST /user/revoke-auth-token	todo
 api	POST /user/stars/dashboard/uid/{dashboard_uid}	todo
 api	POST /user/using/{org_id}	todo
 api	POST /v1/provisioning/alert-rules	todo
 api	POST /v1/provisioning/contact-points	todo
 api	POST /v1/provisioning/mute-timings	todo
-api	PUT /access-control/roles/{roleUID}	todo
-api	PUT /access-control/roles/{roleUID}/assignments	todo
-api	PUT /access-control/teams/{teamId}/roles	todo
-api	PUT /access-control/users/{userId}/roles	todo
-api	PUT /admin/users/{user_id}/password	todo
+api	PUT /access-control/roles/{roleUID}	done
+api	PUT /access-control/roles/{roleUID}/assignments	done
+api	PUT /access-control/teams/{teamId}/roles	done
+api	PUT /access-control/users/{userId}/roles	done
+api	PUT /admin/users/{user_id}/password	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 api	PUT /admin/users/{user_id}/permissions	todo
-api	PUT /admin/users/{user_id}/quotas/{quota_target}	todo
+api	PUT /admin/users/{user_id}/quotas/{quota_target}	done
 api	PUT /annotations/{annotation_id}	todo
 api	PUT /datasources/uid/{uid}	todo
 api	PUT /datasources/uid/{uid}/lbac/teams	todo
@@ -298,16 +298,16 @@ api	PUT /org/address	todo
 api	PUT /org/preferences	todo
 api	PUT /orgs/{org_id}	todo
 api	PUT /orgs/{org_id}/address	todo
-api	PUT /orgs/{org_id}/quotas/{quota_target}	todo
+api	PUT /orgs/{org_id}/quotas/{quota_target}	done
 api	PUT /playlists/{uid}	todo
 api	PUT /recording-rules	todo
 api	PUT /reports/{id}	todo
-api	PUT /teams/{team_id}	todo
-api	PUT /teams/{team_id}/members	todo
-api	PUT /teams/{team_id}/members/{user_id}	todo
+api	PUT /teams/{team_id}	done
+api	PUT /teams/{team_id}/members	done
+api	PUT /teams/{team_id}/members/{user_id}	done
 api	PUT /teams/{team_id}/preferences	todo
 api	PUT /user	todo
-api	PUT /user/password	todo
+api	PUT /user/password	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 api	PUT /user/preferences	todo
 api	PUT /users/{user_id}	todo
 api	PUT /v1/provisioning/alert-rules/{UID}	todo
@@ -359,11 +359,11 @@ cli	list-versions	todo
 cli	ls	todo
 cli	memprofile	todo
 cli	output	todo
-cli	password-from-stdin	todo
+cli	password-from-stdin	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 cli	plugins	todo
 cli	re-encrypt	todo
 cli	re-encrypt-data-keys	todo
-cli	reset-admin-password	todo
+cli	reset-admin-password	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 cli	resource-db-migrate	todo
 cli	rollback	todo
 cli	secrets-consolidation	todo
@@ -465,7 +465,7 @@ config	auth.azuread.use_pkce	todo
 config	auth.azuread.use_refresh_token	todo
 config	auth.azuread.workload_identity_token_file	todo
 config	auth.basic.enabled	todo
-config	auth.basic.password_policy	todo
+config	auth.basic.password_policy	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 config	auth.disable_login	todo
 config	auth.disable_login_form	todo
 config	auth.disable_signout_menu	todo
@@ -641,12 +641,12 @@ config	auth.jwt.tls_skip_verify_insecure	todo
 config	auth.jwt.url_login	todo
 config	auth.jwt.username_attribute_path	todo
 config	auth.jwt.username_claim	todo
-config	auth.ldap.active_sync_enabled	todo
-config	auth.ldap.allow_sign_up	todo
-config	auth.ldap.config_file	todo
-config	auth.ldap.enabled	todo
-config	auth.ldap.skip_org_role_sync	todo
-config	auth.ldap.sync_cron	todo
+config	auth.ldap.active_sync_enabled	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
+config	auth.ldap.allow_sign_up	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
+config	auth.ldap.config_file	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
+config	auth.ldap.enabled	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
+config	auth.ldap.skip_org_role_sync	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
+config	auth.ldap.sync_cron	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 config	auth.login_cookie_name	todo
 config	auth.login_maximum_inactive_lifetime_duration	todo
 config	auth.login_maximum_lifetime_duration	todo
@@ -1113,7 +1113,7 @@ config	secure_socks_datasource_proxy.server_name	todo
 config	secure_socks_datasource_proxy.show_ui	todo
 config	security.actions_allow_post_url	todo
 config	security.admin_email	todo
-config	security.admin_password	todo
+config	security.admin_password	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 config	security.admin_user	todo
 config	security.allow_embedding	todo
 config	security.asset_sri_checks_enabled	todo
@@ -1327,7 +1327,7 @@ config	users.home_page	todo
 config	users.last_seen_update_interval	todo
 config	users.login_default_org_id	todo
 config	users.login_hint	todo
-config	users.password_hint	todo
+config	users.password_hint	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 config	users.user_invite_max_lifetime_duration	todo
 config	users.verification_email_max_lifetime_duration	todo
 config	users.verify_email_enabled	todo
@@ -1491,7 +1491,7 @@ route	/admin	todo
 route	/admin/access	todo
 route	/admin/authentication	todo
 route	/admin/authentication/:provider	todo
-route	/admin/authentication/ldap	todo
+route	/admin/authentication/ldap	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 route	/admin/extensions	todo
 route	/admin/general	todo
 route	/admin/migrate-to-cloud	todo
@@ -1604,7 +1604,7 @@ route	/plugins/:pluginId/	todo
 route	/plugins/browse	todo
 route	/profile	todo
 route	/profile/notifications	todo
-route	/profile/password	todo
+route	/profile/password	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 route	/profile/select-org	todo
 route	/sandbox/benchmarks	todo
 route	/sandbox/test	todo
@@ -1613,8 +1613,8 @@ route	/support-bundles	todo
 route	/support-bundles/create	todo
 route	/testing-and-synthetics	todo
 route	/theme-playground	todo
-route	/user/password/reset	todo
-route	/user/password/send-reset-email	todo
+route	/user/password/reset	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
+route	/user/password/send-reset-email	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 route	/verify	todo
 table	alert	todo
 table	alert_configuration	todo
