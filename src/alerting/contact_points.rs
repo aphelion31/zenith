@@ -233,7 +233,7 @@ async fn create(
     .bind(&point.uid)
     .bind(&point.name)
     .bind(&point.kind)
-    .bind(Value::Object(plain))
+    .bind(Value::Object(plain.clone()))
     .bind(sealed)
     .bind(point.disable_resolve_message)
     .execute(&pool)
@@ -241,6 +241,8 @@ async fn create(
     if done.rows_affected() == 0 {
         return Err(Error::new(StatusCode::CONFLICT, "This uid is already taken"));
     }
+    // What was stored, not what was sent: a credential inside an object is not echoed either.
+    point.settings = plain;
     for name in secrets.into_keys() {
         point.settings.insert(name, json!(REDACTED));
     }
