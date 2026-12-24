@@ -532,7 +532,7 @@ fn posted(form: &HashMap<String, String>, old: Option<&Value>) -> Draft {
             settings.insert(key.into(), json!(!typed.is_empty()));
         } else if typed.is_empty() {
             settings.remove(key);
-        } else if settings.get(key).is_none_or(|v| v.to_string() != typed) {
+        } else if !serde_json::from_str(&typed).is_ok_and(|n| settings.get(key) == Some(&Value::Number(n))) {
             // An untouched number stays a number.
             settings.insert(key.into(), json!(typed));
         }
