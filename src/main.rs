@@ -7,6 +7,7 @@ mod data;
 mod error;
 mod frame;
 mod history;
+mod live;
 mod orgs;
 mod platform;
 mod provision;
@@ -38,6 +39,7 @@ fn app(state: AppState) -> Router {
         .merge(platform::router())
         .merge(provision::router())
         .merge(history::router())
+        .merge(live::router())
         .with_state(state)
 }
 

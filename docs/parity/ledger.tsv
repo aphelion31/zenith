@@ -874,14 +874,14 @@ config	grpc_server.max_send_msg_size	n/a	Upstream platform service: Zenith is on
 config	grpc_server.network	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
 config	grpc_server.use_tls	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
 config	help.enabled	todo
-config	live.allowed_origins	todo
+config	live.allowed_origins	n/a	The live socket accepts its own origin through Orbit or a service account token, never a listed foreign origin
 config	live.client_queue_max_size	todo
 config	live.ha_engine	todo
 config	live.ha_engine_address	todo
 config	live.ha_engine_password	todo
 config	live.ha_prefix	todo
-config	live.max_connections	todo
-config	live.message_size_limit	todo
+config	live.max_connections	done
+config	live.message_size_limit	done
 config	log.console.format	todo
 config	log.console.level	todo
 config	log.file.daily_rotate	n/a	Logs go to stdout only, the container runtime collects and rotates them

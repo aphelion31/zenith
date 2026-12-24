@@ -24,7 +24,9 @@ fn limit(value: &str) -> bool {
 }
 
 /// Every optional setting. `section.key` is read from `ZENITH_SECTION_KEY`.
-const SETTINGS: [(&str, Check); 10] = [
+const SETTINGS: &[(&str, Check)] = &[
+    ("live.max_connections", positive),
+    ("live.message_size_limit", positive),
     ("database.max_open_conn", positive),
     ("log.level", |v| v.parse::<tracing::Level>().is_ok()),
     ("paths.provisioning", |v| std::path::Path::new(v).is_absolute()),
@@ -53,7 +55,7 @@ pub type Settings = Vec<(&'static str, String)>;
 /// Reads the settings that are set. A wrong value stops the server instead of being ignored.
 pub fn read(env: impl Fn(&str) -> Option<String>) -> anyhow::Result<Settings> {
     let mut found = Vec::new();
-    for (key, valid) in SETTINGS {
+    for &(key, valid) in SETTINGS {
         let name = format!("ZENITH_{}", key.replace('.', "_").to_uppercase());
         let Some(value) = env(&name).filter(|value| !value.is_empty()) else {
             continue;
