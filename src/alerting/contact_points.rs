@@ -90,7 +90,9 @@ impl Row {
     pub fn all_settings(&self, key: &Key, org_id: i64) -> Result<Map<String, Value>, Error> {
         let mut settings = self.settings.as_object().cloned().unwrap_or_default();
         for (name, value) in self.secrets(key, org_id)? {
-            settings.insert(name, Value::String(value));
+            if !name.ends_with(crate::secure::MARK) {
+                settings.insert(name, Value::String(value));
+            }
         }
         Ok(settings)
     }
@@ -119,7 +121,8 @@ pub async fn list(me: Session, State(pool): State<PgPool>, Query(filter): Query<
             continue;
         }
         let mut settings = row.settings.as_object().cloned().unwrap_or_default();
-        for name in row.secrets(&key, me.org_id)?.into_keys() {
+        let secrets = row.secrets(&key, me.org_id)?.into_keys();
+        for name in secrets.filter(|name| !name.ends_with(crate::secure::MARK)) {
             settings.insert(name, json!(REDACTED));
         }
         found.push(ContactPoint {
@@ -259,7 +262,8 @@ pub async fn create(
             .fetch_one(&pool)
             .await?;
     }
-    let (plain, secrets) = split(&point, &Map::new(), &Secrets::new())?;
+    let (plain, mut secrets) = split(&point, &Map::new(), &Secrets::new())?;
+    crate::secure::refer(&pool, &me, &Secrets::new(), &mut secrets).await?;
     let sealed = Key::from_env().seal(&owner(me.org_id, &point.uid), &secrets)?;
     let done = sqlx::query(
         "INSERT INTO contact_point (org_id, uid, name, kind, settings, secrets, disable_resolve)
@@ -335,7 +339,8 @@ pub async fn update(
         Secrets::new()
     };
     let old_plain = old.settings.as_object().cloned().unwrap_or_default();
-    let (plain, secrets) = split(&point, &old_plain, &stored)?;
+    let (plain, mut secrets) = split(&point, &old_plain, &stored)?;
+    crate::secure::refer(&pool, &me, &stored, &mut secrets).await?;
     let sealed = key.seal(&owner(me.org_id, &uid), &secrets)?;
     sqlx::query(
         "UPDATE contact_point SET name = $3, kind = $4, settings = $5, secrets = $6, disable_resolve = $7

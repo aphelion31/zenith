@@ -285,7 +285,8 @@ async fn contact_points(
     for row in rows {
         let mut settings = row.all_settings(&key, me.org_id)?;
         if !options.decrypt {
-            for name in row.secrets(&key, me.org_id)?.into_keys() {
+            let secrets = row.secrets(&key, me.org_id)?.into_keys();
+            for name in secrets.filter(|name| !name.ends_with(crate::secure::MARK)) {
                 settings.insert(name, json!("[REDACTED]"));
             }
         }

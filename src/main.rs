@@ -19,6 +19,7 @@ mod platform;
 mod provision;
 mod reports;
 mod scopes;
+mod secure;
 mod session;
 mod sso;
 mod stars;
@@ -61,6 +62,7 @@ fn app(state: AppState) -> Router {
         .merge(user_storage::router())
         .merge(logs::router())
         .merge(stars::router())
+        .merge(secure::router())
         .merge(provision::router())
         .merge(git_sync::router())
         .merge(history::router())
