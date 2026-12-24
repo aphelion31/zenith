@@ -794,6 +794,11 @@ pub async fn rotate_key(pool: &PgPool, current: &str, next: &str) -> anyhow::Res
     }
     let values = crate::secure::rotate(&mut tx, &current, &next).await?;
     let git = crate::git_sync::connections::rotate(&mut tx, &current, &next).await?;
+    // Kept settings hold credentials sealed with the old key. They go, and the trigger of the
+    // updates above keeps one new copy of each org's settings at commit.
+    sqlx::query("DELETE FROM alert_configuration_history")
+        .execute(&mut *tx)
+        .await?;
     tx.commit().await?;
     Ok(rows.len() + points.len() + values + git)
 }
