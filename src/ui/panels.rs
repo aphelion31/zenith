@@ -13,6 +13,26 @@ use super::{
 };
 use crate::frame::{Frame, Values};
 
+mod alertlist;
+mod annolist;
+mod dashlist;
+mod fields;
+mod listing;
+
+pub use fields::{apply as apply_options, form as option_boxes};
+pub use listing::Listing;
+
+/// The panel types that list what Zenith holds instead of drawing query results.
+pub const LISTS: [&str; 3] = ["alertlist", "annolist", "dashlist"];
+
+pub async fn list(kind: &str, l: &Listing<'_>) -> Result<String, crate::error::Error> {
+    match kind {
+        "alertlist" => alertlist::draw(l).await,
+        "annolist" => annolist::draw(l).await,
+        _ => dashlist::draw(l).await,
+    }
+}
+
 const MAX_ITEMS: usize = 50;
 const MAX_COLUMNS: usize = 60;
 const MAX_BINS: usize = 30;
