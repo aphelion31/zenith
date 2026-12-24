@@ -194,7 +194,7 @@ async fn table_query(
     range: Range,
 ) -> Result<Vec<(String, String)>, String> {
     let mut request = json!({ "rawSql": query, "format": "table",
-                              "scenarioId": "csv_metric_values", "stringInput": query });
+                              "scenarioId": "variables-query", "stringInput": query });
     // Sources without a query language of their own take the fields of a query as JSON.
     if let Ok(Value::Object(own)) = serde_json::from_str(query)
         && let Some(request) = request.as_object_mut()

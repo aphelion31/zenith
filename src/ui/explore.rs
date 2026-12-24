@@ -212,7 +212,7 @@ impl Asked {
         match key {
             "rawSql" => target["format"] = json!(if kind == "timeseries" { "time_series" } else { "table" }),
             // Influx speaking SQL keeps its own main box.
-            "stringInput" => {
+            "stringInput" if target["scenarioId"].is_null() => {
                 target["scenarioId"] = json!(if self.query.is_empty() {
                     "random_walk"
                 } else {

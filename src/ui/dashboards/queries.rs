@@ -246,7 +246,7 @@ impl Request<'_> {
         };
         let testdata = key == "stringInput";
         // A query in a language is its text: clearing that removes it, whatever else is set.
-        let said = !matches!(key, "expr" | "rawSql" | "stringInput") && query_fields::said(rest, form, prefix);
+        let said = !matches!(key, "expr" | "rawSql") && query_fields::said(rest, form, prefix);
         let stands = self.adding || (testdata && (existing.is_some() || self.only));
         if typed.is_empty() && !said && !stands {
             return None;
@@ -262,8 +262,11 @@ impl Request<'_> {
         query_fields::set(&mut target, key, value);
         query_fields::apply(rest, &mut target, form, prefix);
         query_fields::finish(&source.kind, &mut target);
-        // Another scenario, set as JSON, stays until the numbers change.
-        if testdata && (target["scenarioId"].is_null() || before.trim() != typed) {
+        // A chosen scenario stays. The two that follow from the box follow it when it changes.
+        let follows = ["random_walk", "csv_metric_values"]
+            .iter()
+            .any(|s| target["scenarioId"] == *s);
+        if testdata && (target["scenarioId"].is_null() || (follows && before.trim() != typed)) {
             target["scenarioId"] = json!(if typed.is_empty() {
                 "random_walk"
             } else {

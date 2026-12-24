@@ -1358,7 +1358,7 @@ datasource	dashboard	done	Panel editor chooses the panel to borrow from, with or
 datasource	elasticsearch	done	Source form and query boxes on the pages
 datasource	google-cloud-monitoring	done	Source form and query boxes on the pages
 datasource	grafana	done	Panel editor offers the built-in source and its random walk
-datasource	grafana-testdata-datasource	done
+datasource	grafana-testdata-datasource	done	Every scenario that needs no plugin or browser code, chosen and set with query boxes; arrow, simulation, grafana_api and query_meta are left out
 datasource	graphite	done	Source form and query boxes on the pages
 datasource	influxdb	done
 datasource	jaeger	done	Source form and query boxes on the pages

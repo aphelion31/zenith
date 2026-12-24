@@ -26,6 +26,7 @@ mod sigv4;
 mod socks;
 mod sql;
 mod sqlexpr;
+mod testdata;
 mod traces;
 pub mod transform;
 mod tsdb;

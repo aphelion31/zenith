@@ -1,8 +1,7 @@
 //! `POST /api/ds/query`: run the data source queries, then the expressions built on them.
 
 use std::{
-    collections::{BTreeMap, hash_map::RandomState},
-    hash::{BuildHasher as _, Hasher as _},
+    collections::BTreeMap,
     sync::Arc,
     time::{Duration, SystemTime},
 };
@@ -21,8 +20,8 @@ use tokio::sync::Semaphore;
 use super::{
     DataSource, Key, Secrets, bad,
     cache::{self, Kept},
-    cloud, dataplane, elastic, expr, find_uid, http, influx, inherit, limits, parca, pyroscope, sql, traces, transform,
-    tsdb,
+    cloud, dataplane, elastic, expr, find_uid, http, influx, inherit, limits, parca, pyroscope, sql, testdata, traces,
+    transform, tsdb,
 };
 use crate::{
     access,
@@ -390,7 +389,7 @@ pub async fn run_queries(
         }
         if is_builtin(&query) {
             let outcome = match query["queryType"].as_str() {
-                None | Some("" | "randomWalk") => testdata(&query, range),
+                None | Some("" | "randomWalk") => testdata::run(&query, range).await,
                 Some(other) => Err(format!("The built-in source does not answer {other} queries here")),
             };
             results.insert(ref_id, outcome);
@@ -476,7 +475,7 @@ async fn run(source: &DataSource, secrets: &Secrets, query: &Value, range: Range
         "prometheus" => http::prometheus(source, secrets, query, range).await,
         "loki" => http::loki(source, secrets, query, range).await,
         "postgres" | "grafana-postgresql-datasource" | "mysql" => sql::query(source, secrets, query, range).await,
-        "testdata" | "grafana-testdata-datasource" => testdata(query, range),
+        "testdata" | "grafana-testdata-datasource" => testdata::run(query, range).await,
         "influxdb" => influx::query(source, secrets, query, range).await,
         "elasticsearch" | "grafana-opensearch-datasource" => elastic::query(source, secrets, query, range).await,
         "graphite" => tsdb::graphite(source, secrets, query, range).await,
@@ -511,45 +510,4 @@ pub async fn health(source: &DataSource, secrets: &Secrets) -> Result<(), String
         "stackdriver" => cloud::google_health(source, secrets).await,
         other => Err(format!("Health checks for {other} data sources are not supported yet")),
     }
-}
-
-/// The built-in source: fixed or random data without any server.
-fn testdata(query: &Value, range: Range) -> Outcome {
-    let span = range.to - range.from;
-    let spread = |count: usize| -> Vec<Option<i64>> {
-        let steps = count.saturating_sub(1).max(1) as i64;
-        (0..count as i64).map(|i| Some(range.from + span / steps * i)).collect()
-    };
-    let values: Vec<Option<f64>> = match query["scenarioId"].as_str().unwrap_or("random_walk") {
-        "no_data_points" => return Ok(vec![]),
-        "csv_metric_values" => query["stringInput"]
-            .as_str()
-            .unwrap_or_default()
-            .split(',')
-            .take(10_000)
-            .map(|item| match item.trim() {
-                "null" => Ok(None),
-                item => item.parse().map(Some).map_err(|_| format!("'{item}' is not a number")),
-            })
-            .collect::<Result<_, _>>()?,
-        "random_walk" => {
-            let count = query["maxDataPoints"].as_u64().unwrap_or(100).clamp(1, 10_000);
-            let random = RandomState::new();
-            let mut level = 50.0;
-            (0..count)
-                .map(|i| {
-                    let mut hasher = random.build_hasher();
-                    hasher.write_u64(i);
-                    level += (hasher.finish() % 1000) as f64 / 1000.0 - 0.5;
-                    Some(level)
-                })
-                .collect()
-        }
-        other => return Err(format!("Unknown test scenario '{other}'")),
-    };
-    let fields = vec![
-        Field::new("time", Values::Time(spread(values.len()))),
-        Field::new("value", Values::Number(values)),
-    ];
-    Ok(vec![Frame::new("A-series", fields)])
 }
