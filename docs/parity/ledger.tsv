@@ -820,30 +820,30 @@ config	explore.enabled	todo
 config	explore.hide_logs_download	todo
 config	expressions.enabled	todo
 config	expressions.math_expression_memory_limit	todo
-config	external_image_storage.azure_blob.account_key	n/a	Zenith renders no panel images, so there is nothing to upload
-config	external_image_storage.azure_blob.account_name	n/a	Zenith renders no panel images, so there is nothing to upload
-config	external_image_storage.azure_blob.container_name	n/a	Zenith renders no panel images, so there is nothing to upload
-config	external_image_storage.azure_blob.sas_token_expiration_days	n/a	Zenith renders no panel images, so there is nothing to upload
-config	external_image_storage.gcs.bucket	n/a	Zenith renders no panel images, so there is nothing to upload
-config	external_image_storage.gcs.enable_signed_urls	n/a	Zenith renders no panel images, so there is nothing to upload
-config	external_image_storage.gcs.key_file	n/a	Zenith renders no panel images, so there is nothing to upload
-config	external_image_storage.gcs.path	n/a	Zenith renders no panel images, so there is nothing to upload
-config	external_image_storage.gcs.signed_url_expiration	n/a	Zenith renders no panel images, so there is nothing to upload
-config	external_image_storage.provider	n/a	Zenith renders no panel images, so there is nothing to upload
-config	external_image_storage.s3.access_key	n/a	Zenith renders no panel images, so there is nothing to upload
-config	external_image_storage.s3.bucket	n/a	Zenith renders no panel images, so there is nothing to upload
-config	external_image_storage.s3.bucket_url	n/a	Zenith renders no panel images, so there is nothing to upload
-config	external_image_storage.s3.enable_presigned_urls	n/a	Zenith renders no panel images, so there is nothing to upload
-config	external_image_storage.s3.endpoint	n/a	Zenith renders no panel images, so there is nothing to upload
-config	external_image_storage.s3.path	n/a	Zenith renders no panel images, so there is nothing to upload
-config	external_image_storage.s3.path_style_access	n/a	Zenith renders no panel images, so there is nothing to upload
-config	external_image_storage.s3.presigned_url_expiration	n/a	Zenith renders no panel images, so there is nothing to upload
-config	external_image_storage.s3.region	n/a	Zenith renders no panel images, so there is nothing to upload
-config	external_image_storage.s3.secret_key	n/a	Zenith renders no panel images, so there is nothing to upload
-config	external_image_storage.webdav.password	n/a	Zenith renders no panel images, so there is nothing to upload
-config	external_image_storage.webdav.public_url	n/a	Zenith renders no panel images, so there is nothing to upload
-config	external_image_storage.webdav.url	n/a	Zenith renders no panel images, so there is nothing to upload
-config	external_image_storage.webdav.username	n/a	Zenith renders no panel images, so there is nothing to upload
+config	external_image_storage.azure_blob.account_key	todo
+config	external_image_storage.azure_blob.account_name	todo
+config	external_image_storage.azure_blob.container_name	todo
+config	external_image_storage.azure_blob.sas_token_expiration_days	todo
+config	external_image_storage.gcs.bucket	todo
+config	external_image_storage.gcs.enable_signed_urls	todo
+config	external_image_storage.gcs.key_file	todo
+config	external_image_storage.gcs.path	todo
+config	external_image_storage.gcs.signed_url_expiration	todo
+config	external_image_storage.provider	todo
+config	external_image_storage.s3.access_key	todo
+config	external_image_storage.s3.bucket	todo
+config	external_image_storage.s3.bucket_url	todo
+config	external_image_storage.s3.enable_presigned_urls	todo
+config	external_image_storage.s3.endpoint	todo
+config	external_image_storage.s3.path	todo
+config	external_image_storage.s3.path_style_access	todo
+config	external_image_storage.s3.presigned_url_expiration	todo
+config	external_image_storage.s3.region	todo
+config	external_image_storage.s3.secret_key	todo
+config	external_image_storage.webdav.password	todo
+config	external_image_storage.webdav.public_url	todo
+config	external_image_storage.webdav.url	todo
+config	external_image_storage.webdav.username	todo
 config	feature_toggles.enable	n/a	Zenith has no feature toggle system
 config	feature_toggles.openfeature.cache_ttl	n/a	Zenith has no feature toggle system
 config	feature_toggles.openfeature.provider	n/a	Zenith has no feature toggle system
