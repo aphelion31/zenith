@@ -6,7 +6,12 @@ use std::borrow::Cow;
 use regex::{Regex, RegexBuilder};
 use serde_json::{Value, json};
 
-use super::units;
+use super::{dashboards::encode, links, units};
+use crate::frame::{Frame, Values};
+
+/// Most data links shown for one value, and most text fields a panel reads.
+const MAX_LINKS: usize = 5;
+const MAX_TEXTS: usize = 50;
 
 /// How urgent a value is. Always shown with words too, never by colour alone.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -216,6 +221,8 @@ pub struct Look {
     pub show_values: Option<bool>,
     /// Neighbouring equal states become one span.
     pub merge: bool,
+    /// The fields single values are read from: a pattern, empty for every numeric one.
+    fields: String,
 }
 
 impl Look {
@@ -270,6 +277,7 @@ impl Look {
                 _ => None,
             },
             merge: options["mergeValues"] != false,
+            fields: word(&reduce["fields"]),
         }
     }
 }
@@ -285,7 +293,6 @@ pub struct Column {
     pub kind: String,
     /// Reducers under the column.
     pub footer: Vec<String>,
-    pub links: Vec<Value>,
 }
 
 impl Column {
@@ -307,13 +314,141 @@ impl Column {
                 .flatten()
                 .filter_map(|r| r.as_str().map(str::to_owned))
                 .collect(),
-            links: defaults["links"].as_array().cloned().unwrap_or_default(),
         }
+    }
+}
+
+/// A data link of a field, filled in for one value.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Jump {
+    pub url: String,
+    pub title: String,
+    pub new_tab: bool,
+}
+
+/// What the colour scheme of a field says.
+#[derive(Clone, Default, PartialEq)]
+enum Scheme {
+    /// By thresholds, as when nothing is chosen.
+    #[default]
+    Thresholds,
+    Fixed(&'static str),
+    Palette {
+        by_name: bool,
+    },
+    /// Classes from the lowest value to the highest.
+    Ramp(&'static [&'static str]),
+}
+
+const TONES: [&str; 4] = ["tone-0", "tone-1", "tone-2", "tone-3"];
+
+/// The class closest to a colour name.
+fn tone(color: &str) -> &'static str {
+    let level = Level::of(color, Level::Plain);
+    if level != Level::Plain {
+        return level.class();
+    }
+    let color = color.to_ascii_lowercase();
+    if color.contains("purple") {
+        TONES[0]
+    } else if color.contains("blue") {
+        TONES[1]
+    } else {
+        TONES[3]
+    }
+}
+
+/// The scheme of a field, with what to tell the reader when it is only approximated.
+fn scheme(color: &Value) -> (Scheme, Option<String>) {
+    let mode = color["mode"].as_str().unwrap_or_default();
+    let ramp: &'static [&'static str] = match mode {
+        "" | "thresholds" => return (Scheme::Thresholds, None),
+        "fixed" => {
+            return (
+                Scheme::Fixed(tone(color["fixedColor"].as_str().unwrap_or_default())),
+                None,
+            );
+        }
+        "palette-classic" => return (Scheme::Palette { by_name: false }, None),
+        "palette-classic-by-name" => return (Scheme::Palette { by_name: true }, None),
+        "continuous-GrYlRd" => &["level-ok", "level-warn", "level-bad"],
+        "continuous-RdYlGr" => &["level-bad", "level-warn", "level-ok"],
+        "continuous-BlYlRd" => &["tone-1", "level-warn", "level-bad"],
+        "continuous-YlRd" => &["level-warn", "level-bad"],
+        "continuous-BlPu" => &["tone-1", "tone-0"],
+        "continuous-YlBl" => &["level-warn", "tone-1"],
+        "continuous-blues" => &["tone-1"],
+        "continuous-greens" => &["level-ok"],
+        "continuous-reds" => &["level-bad"],
+        "continuous-purples" => &["tone-0"],
+        "shades" => {
+            return (
+                Scheme::Fixed(tone(color["fixedColor"].as_str().unwrap_or_default())),
+                None,
+            );
+        }
+        other => {
+            let note = format!("Zenith has no colour scheme {other}, it draws one colour instead.");
+            return (Scheme::Fixed(TONES[0]), Some(note));
+        }
+    };
+    (Scheme::Ramp(ramp), None)
+}
+
+/// What a panel knows from its results, kept through field overrides.
+#[derive(Clone, Default)]
+struct Found {
+    /// Lowest and highest value, for bounds the panel does not set.
+    span: Option<(f64, f64)>,
+    /// Turns a path of this server into an address.
+    root: Option<String>,
+    /// (field name, value) of the text fields the panel picks.
+    texts: Vec<(String, String)>,
+}
+
+/// `${name}` replaced once by what `vars` knows, so that a value is never read as a template.
+fn fill(template: &str, vars: &[(&str, &str)], escape: impl Fn(&str) -> String) -> String {
+    let labels = vars.iter().find(|v| v.0 == "__series.name").map_or("", |v| v.1);
+    // ponytail: labels are read back from the series name, a value holding ", " is cut there.
+    let labels = labels.split_once(": ").map_or(labels, |p| p.1);
+    let mut out = String::new();
+    let mut rest = template;
+    while let Some((before, after)) = rest.split_once("${")
+        && let Some((key, after)) = after.split_once('}')
+    {
+        out.push_str(before);
+        let found = vars.iter().find(|v| v.0 == key).map(|v| v.1).or_else(|| {
+            let label = key.strip_prefix("__field.labels.")?;
+            labels
+                .split(", ")
+                .find_map(|pair| pair.split_once('=').filter(|p| p.0 == label).map(|p| p.1))
+        });
+        match found {
+            Some(value) => out.push_str(&escape(value)),
+            None => out.push_str(&format!("${{{key}}}")),
+        }
+        rest = after;
+    }
+    out + rest
+}
+
+/// What a column is called in a list of fields: its labels, else its name.
+pub fn field_name(frame: &Frame, field: &crate::frame::Field) -> String {
+    match field.labels.values().next() {
+        Some(_) => field.labels.values().cloned().collect::<Vec<_>>().join(", "),
+        None if field.name.eq_ignore_ascii_case("value") && !frame.name.is_empty() => frame.name.clone(),
+        None => field.name.clone(),
     }
 }
 
 #[derive(Clone, Default)]
 pub struct Options {
+    found: Found,
+    scheme: Scheme,
+    /// What the reader is told about a colour scheme Zenith only approximates.
+    pub color_note: Option<String>,
+    /// The data links of the field, as written.
+    links: Vec<Value>,
     pub column: Column,
     /// The panel as read, to read it again with the overrides of a field.
     source: Value,
@@ -353,7 +488,12 @@ impl Options {
                 }
             })
             .collect();
+        let (scheme, color_note) = scheme(&defaults["color"]);
         Self {
+            found: Found::default(),
+            scheme,
+            color_note,
+            links: defaults["links"].as_array().cloned().unwrap_or_default(),
             calc: panel["options"]["reduceOptions"]["calcs"][0]
                 .as_str()
                 .unwrap_or_default()
@@ -407,7 +547,138 @@ impl Options {
             }
             *at = property["value"].clone();
         }
-        Cow::Owned(Self::read(&source))
+        let mut own = Self::read(&source);
+        own.found = self.found.clone();
+        Cow::Owned(own)
+    }
+
+    /// Adds what the results say: where this server is, and the text fields the panel picks.
+    pub fn with(mut self, frames: &[(String, Frame)], root: Option<&str>) -> Self {
+        self.found.root = root.map(str::to_owned);
+        if self.look.fields.is_empty() {
+            return self;
+        }
+        let first = self.calc.starts_with("first");
+        for (_, frame) in frames {
+            for field in &frame.fields {
+                let name = field_name(frame, field);
+                if !self.picks(&name) && !self.picks(&field.name) {
+                    continue;
+                }
+                let words: Vec<String> = match &field.values {
+                    Values::Text(v) => v.iter().flatten().cloned().collect(),
+                    Values::Bool(v) => v.iter().flatten().map(bool::to_string).collect(),
+                    _ => continue,
+                };
+                let word = if first { words.first() } else { words.last() };
+                if let Some(word) = word.filter(|_| self.found.texts.len() < MAX_TEXTS) {
+                    self.found.texts.push((name, word.clone()));
+                }
+            }
+        }
+        self
+    }
+
+    /// (field name, value) of the picked text fields.
+    pub fn texts(&self) -> &[(String, String)] {
+        &self.found.texts
+    }
+
+    /// Whether single values are read from this field.
+    pub fn picks(&self, name: &str) -> bool {
+        let wanted = self.look.fields.as_str();
+        if wanted.is_empty() {
+            return true;
+        }
+        let bare = name.split_once(": ").map_or(name, |p| p.1);
+        regex(wanted).is_some_and(|p| p.is_match(name) || p.is_match(bare))
+    }
+
+    /// The same options knowing the values they stand next to, for thresholds in percent and
+    /// colour ramps of a panel that sets no bounds.
+    pub fn spanned(&self, values: impl Iterator<Item = f64>) -> Cow<'_, Self> {
+        let needed = self.percentage || matches!(self.scheme, Scheme::Ramp(_));
+        if !needed || (self.min.is_some() && self.max.is_some()) {
+            return Cow::Borrowed(self);
+        }
+        let span = values.filter(|v| v.is_finite()).fold(None, |span, v| {
+            let (low, high) = span.unwrap_or((v, v));
+            Some((f64::min(low, v), f64::max(high, v)))
+        });
+        let mut own = self.clone();
+        own.found.span = span;
+        Cow::Owned(own)
+    }
+
+    fn range(&self) -> (f64, f64) {
+        let span = self.found.span;
+        let min = self.min.or(span.map(|s| s.0)).unwrap_or(0.0);
+        let max = self.max.or(span.map(|s| s.1)).unwrap_or(100.0);
+        (min, max)
+    }
+
+    /// The colour class the scheme gives the `index`th field, `None` when thresholds decide.
+    pub fn paint(&self, name: &str, value: Option<f64>, index: usize) -> Option<&'static str> {
+        Some(match &self.scheme {
+            Scheme::Thresholds => return None,
+            Scheme::Fixed(class) => class,
+            Scheme::Palette { by_name: false } => TONES[index % TONES.len()],
+            Scheme::Palette { by_name: true } => {
+                let sum: usize = name.bytes().map(usize::from).sum();
+                TONES[sum % TONES.len()]
+            }
+            Scheme::Ramp(classes) => {
+                let (min, max) = self.range();
+                let part = (value? - min) / (max - min).max(f64::MIN_POSITIVE);
+                classes[((part.clamp(0.0, 1.0) * classes.len() as f64) as usize).min(classes.len() - 1)]
+            }
+        })
+    }
+
+    /// The name a field is shown with, the display name may hold variables.
+    pub fn title(&self, series: &str) -> String {
+        let Some(template) = &self.name else {
+            return series.to_owned();
+        };
+        let vars = [("__series.name", series), ("__field.name", series)];
+        fill(template, &vars, str::to_owned)
+    }
+
+    pub fn linked(&self) -> bool {
+        !self.links.is_empty()
+    }
+
+    /// The data links of one value. `more` adds variables, `__data.fields.x` of a table row.
+    pub fn jumps(&self, field: &str, raw: &str, text: &str, more: &[(String, String)]) -> Vec<Jump> {
+        if self.links.is_empty() {
+            return Vec::new();
+        }
+        let mut vars = vec![
+            ("__value.raw", raw),
+            ("__value.numeric", raw),
+            ("__value.text", text),
+            ("__field.name", field),
+            ("__series.name", field),
+        ];
+        vars.extend(more.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+        let root = |path: &str| format!("{}{path}", self.found.root.as_deref().unwrap_or_default());
+        self.links
+            .iter()
+            .filter_map(|link| {
+                // Values are encoded, so data can fill an address in but never change where it leads.
+                let url = fill(link["url"].as_str()?, &vars, |v| encode(v));
+                if url.starts_with('/') && self.found.root.is_none() {
+                    return None;
+                }
+                let title = link["title"].as_str().filter(|t| !t.is_empty()).unwrap_or("Link");
+                Some(Jump {
+                    url: links::safe(&url, &root)?,
+                    title: fill(title, &vars, str::to_owned),
+                    new_tab: link["targetBlank"] == true,
+                })
+            })
+            .take(MAX_LINKS)
+            .collect()
     }
 
     /// Whether the panel chose a reducer other than the plain latest value.
@@ -431,7 +702,7 @@ impl Options {
         if !self.percentage {
             return Some(value);
         }
-        let (min, max) = (self.min.unwrap_or(0.0), self.max.unwrap_or(100.0));
+        let (min, max) = self.range();
         Some(min + (max - min) * value / 100.0)
     }
 
@@ -627,6 +898,73 @@ mod tests {
         );
         assert_eq!(percent.level(120.0).0, Level::Warn);
         assert_eq!(options(json!({}), "").level(1.0).0, Level::Plain);
+    }
+
+    #[test]
+    fn percent_thresholds_follow_the_data_without_bounds() {
+        let steps = json!([{ "color": "green", "value": null }, { "color": "red", "value": 50 }]);
+        let set = options(json!({ "thresholds": { "mode": "percentage", "steps": steps } }), "");
+        assert_eq!(set.level(60.0).0, Level::Bad);
+        let set = set.spanned([0.0, 1000.0].into_iter());
+        assert_eq!(set.level(60.0).0, Level::Ok);
+        assert_eq!(set.level(600.0), (Level::Bad, "at or above 500".into()));
+        assert_eq!(set.field("a", "number", "A").level(600.0).0, Level::Bad);
+    }
+
+    #[test]
+    fn colour_schemes_become_classes() {
+        let with = |color: Value| options(json!({ "color": color, "min": 0, "max": 90 }), "");
+        assert_eq!(with(json!({})).paint("a", Some(1.0), 0), None);
+        let fixed = with(json!({ "mode": "fixed", "fixedColor": "dark-red" }));
+        assert_eq!(fixed.paint("a", None, 0), Some("level-bad"));
+        let palette = with(json!({ "mode": "palette-classic" }));
+        assert_eq!(palette.paint("a", None, 5), Some("tone-1"));
+        let ramp = with(json!({ "mode": "continuous-GrYlRd" }));
+        let at = |v| ramp.paint("a", Some(v), 0);
+        assert_eq!(
+            [at(0.0), at(45.0), at(90.0)],
+            [Some("level-ok"), Some("level-warn"), Some("level-bad")]
+        );
+        assert!(with(json!({ "mode": "continuous-viridis" })).color_note.is_some());
+    }
+
+    #[test]
+    fn names_and_data_links_are_filled_from_the_field() {
+        let set = options(
+            json!({ "displayName": "${__field.labels.host} load", "links": [
+                { "title": "Open ${__value.text}", "url": "/d/x?h=${__field.labels.host}&v=${__value.raw}&${nope}" },
+                { "title": "bad", "url": "javascript:alert(1)" }] }),
+            "",
+        );
+        assert_eq!(set.title("A: host=db 1, job=n"), "db 1 load");
+        // A path needs to know where the server is.
+        assert!(set.jumps("host=a&b", "5", "5 ms", &[]).is_empty());
+        let set = set.with(&[], Some("/z"));
+        let links = set.jumps("host=a&b", "5", "5 ms", &[]);
+        assert_eq!(links.len(), 1);
+        assert_eq!(links[0].url, "/z/d/x?h=a%26b&v=5&${nope}");
+        assert_eq!(links[0].title, "Open 5 ms");
+    }
+
+    #[test]
+    fn field_selection_picks_numbers_and_reads_text_fields() {
+        let frames = vec![(
+            "A".to_owned(),
+            Frame::new(
+                "r",
+                vec![
+                    crate::frame::Field::new("host", Values::Text(vec![Some("a".into()), Some("b".into())])),
+                    crate::frame::Field::new("load", Values::Number(vec![Some(1.0), Some(2.0)])),
+                ],
+            ),
+        )];
+        let read = |fields: &str| {
+            Options::read(&json!({ "options": { "reduceOptions": { "fields": fields } } })).with(&frames, None)
+        };
+        assert!(read("").texts().is_empty() && read("").picks("host"));
+        assert_eq!(read("/.*/").texts(), [("host".to_owned(), "b".to_owned())]);
+        let load = read("/^load$/");
+        assert!(load.texts().is_empty() && load.picks("A: load") && !load.picks("host"));
     }
 
     #[test]

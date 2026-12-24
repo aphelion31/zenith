@@ -8,7 +8,7 @@ use std::{
 
 use askama::Template;
 
-use super::options::{self, Draw, Interpolation, Level, Look, Options, Scale, Stack};
+use super::options::{self, Draw, Interpolation, Jump, Level, Look, Options, Scale, Stack};
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Kind {
@@ -68,6 +68,8 @@ const STYLES: usize = 4;
 const MARK_SIZE: f64 = 7.0;
 /// Most items a panel shows when it lists every reading.
 const MAX_READINGS: usize = 50;
+/// Rows of the data table that carry data links.
+const MAX_LINKED_ROWS: usize = 200;
 /// Most category names written under the bars.
 const MAX_NAMES: usize = 8;
 
@@ -84,7 +86,8 @@ struct View<'a> {
     look: &'a Look,
     plot: Option<Plot>,
     stats: Vec<Stat>,
-    table: Option<Table<'a>>,
+    table: Option<Table>,
+    note: Option<&'a str>,
     folded: bool,
     /// (Unix seconds, time, text, level class) of the annotations.
     events: Vec<(i64, String, &'a str, &'static str)>,
@@ -98,7 +101,7 @@ struct Legend<'a> {
     table: bool,
     right: bool,
     calcs: Vec<&'static str>,
-    items: Vec<(usize, &'a str, Vec<Option<String>>)>,
+    items: Vec<(usize, &'static str, String, Vec<Option<String>>)>,
 }
 
 #[derive(Default)]
@@ -106,9 +109,9 @@ struct Plot {
     bar: bool,
     y: Vec<Tick>,
     x: Vec<Tick>,
-    lines: Vec<(usize, String)>,
-    /// (style, path) of the filled areas under lines.
-    areas: Vec<(usize, String)>,
+    lines: Vec<(usize, &'static str, String)>,
+    /// (style, colour class, path) of the filled areas under lines.
+    areas: Vec<(usize, &'static str, String)>,
     /// (top, height, level class) of threshold bands.
     bands: Vec<(String, String, &'static str)>,
     /// (left, width, text) of the columns that show their values on hover.
@@ -143,12 +146,14 @@ struct Tick {
 
 struct Mark {
     style: usize,
+    tone: &'static str,
     x: String,
     y: String,
 }
 
 struct Bar {
     style: usize,
+    tone: &'static str,
     x: String,
     y: String,
     width: String,
@@ -159,6 +164,7 @@ struct Bar {
 
 struct Stat {
     name: String,
+    links: Vec<Jump>,
     value: Option<String>,
     level: &'static str,
     words: String,
@@ -170,9 +176,9 @@ struct Stat {
     change: Option<String>,
 }
 
-struct Table<'a> {
-    names: Vec<(usize, &'a str)>,
-    rows: Vec<(i64, String, Vec<Option<String>>)>,
+struct Table {
+    names: Vec<(usize, &'static str, String)>,
+    rows: Vec<(i64, String, Vec<Option<(String, Vec<Jump>)>>)>,
 }
 
 impl Chart {
@@ -228,7 +234,9 @@ impl Chart {
         let stat = self.kind == Kind::Stat;
         let drawn = matches!(self.kind, Kind::Line | Kind::Bar);
 
-        let look = &self.options.look;
+        let known = data.iter().flat_map(|d| d.values().copied().flatten());
+        let options = &*self.options.spanned(known);
+        let look = &options.look;
         let readings: Vec<(String, BTreeMap<i64, Option<f64>>)> = match look.all_values {
             true => self
                 .series
@@ -247,11 +255,12 @@ impl Chart {
                 .map(|(s, d)| (s.name.clone(), d.clone()))
                 .collect(),
         };
-        let stats = readings
+        let mut stats: Vec<Stat> = readings
             .iter()
-            .filter(|(name, _)| stat && !hidden(name))
-            .map(|(name, d)| {
-                let own = self.options.field(name, "number", "");
+            .filter(|(name, _)| stat && options.picks(name) && !hidden(name))
+            .enumerate()
+            .map(|(i, (name, d))| {
+                let own = options.field(name, "number", "");
                 let values: Vec<Option<f64>> = d.values().copied().collect();
                 let (value, level, words) = reading(&own, &values);
                 let at = own
@@ -269,12 +278,21 @@ impl Chart {
                     }
                     _ => None,
                 };
+                let last = values.iter().copied().flatten().next_back();
+                let raw = last.map(|v| v.to_string()).unwrap_or_default();
+                // A mapping colour wins over the scheme, the scheme over the thresholds.
+                let mapped = own.map(last.map(|v| v.to_string()).as_deref());
+                let class = match mapped.filter(|m| m.1 != Level::Plain) {
+                    Some(mapped) => mapped.1.class(),
+                    None => own.paint(name, last, i).unwrap_or(level.class()),
+                };
                 Stat {
+                    links: own.jumps(name, &raw, value.as_deref().unwrap_or_default(), &[]),
                     trend: look.trend.then(|| sparkline(&values)).flatten(),
                     change,
-                    name: own.name.clone().unwrap_or_else(|| name.clone()),
+                    name: own.title(name),
                     value,
-                    level: level.class(),
+                    level: class,
                     words,
                     calc: own.calc_label(),
                     t: at,
@@ -282,25 +300,73 @@ impl Chart {
                 }
             })
             .collect();
+        if stat {
+            for (i, (name, word)) in options.texts().iter().enumerate() {
+                let own = options.field(name, "string", "");
+                let mapped = own.map(Some(word));
+                let class = match mapped.as_ref().filter(|m| m.1 != Level::Plain) {
+                    Some(mapped) => mapped.1.class(),
+                    None => own.paint(name, None, i).unwrap_or_default(),
+                };
+                let value = mapped.map_or_else(|| word.clone(), |m| m.0);
+                stats.push(Stat {
+                    links: own.jumps(name, word, &value, &[]),
+                    name: own.title(name),
+                    value: Some(value),
+                    level: class,
+                    words: String::new(),
+                    calc: None,
+                    t: None,
+                    at: String::new(),
+                    trend: None,
+                    change: None,
+                });
+            }
+        }
         let fields: Vec<_> = self
             .series
             .iter()
-            .map(|s| self.options.field(&s.name, "number", ""))
+            .map(|s| options.field(&s.name, "number", ""))
+            .collect();
+        let titles: Vec<String> = self
+            .series
+            .iter()
+            .zip(&fields)
+            .map(|(s, own)| own.title(&s.name))
+            .collect();
+        // A line takes the colour of its latest reading.
+        let tones: Vec<&'static str> = self
+            .series
+            .iter()
+            .zip(&data)
+            .zip(&fields)
+            .enumerate()
+            .map(|(i, ((s, d), own))| {
+                let last = d.values().copied().flatten().next_back();
+                own.paint(&s.name, last, i).unwrap_or_default()
+            })
             .collect();
         let table = (!stat && !times.is_empty()).then(|| Table {
-            names: self
-                .series
+            names: titles
                 .iter()
                 .enumerate()
-                .map(|(i, s)| (i % STYLES, s.name.as_str()))
+                .map(|(i, title)| (i % STYLES, tones[i], title.clone()))
                 .collect(),
             rows: times
                 .iter()
-                .map(|t| {
-                    let cells = data
-                        .iter()
-                        .zip(&fields)
-                        .map(|(d, own)| d.get(t).copied().flatten().map(|v| own.number(v)));
+                .enumerate()
+                .map(|(row, t)| {
+                    let cells = data.iter().zip(&fields).zip(&self.series).map(|((d, own), s)| {
+                        d.get(t).copied().flatten().map(|v| {
+                            let text = own.number(v);
+                            // Links only on the first rows, a long table would double in size.
+                            let links = match row < MAX_LINKED_ROWS {
+                                true => own.jumps(&s.name, &v.to_string(), &text, &[]),
+                                false => Vec::new(),
+                            };
+                            (text, links)
+                        })
+                    });
                     (*t, name_of(*t).unwrap_or_else(|| clock(*t, dated)), cells.collect())
                 })
                 .collect(),
@@ -310,11 +376,19 @@ impl Chart {
             .chars()
             .filter(|c| c.is_ascii_alphanumeric() || *c == '-')
             .collect();
-        let bar = self.kind == Kind::Bar || self.options.style.draw == Draw::Bars;
-        let names: Vec<&str> = self.series.iter().map(|s| s.name.as_str()).collect();
-        let mut plot = (drawn && !empty).then(|| plot(bar, &shown, &times, dated, &self.options));
-        if let Some(plot) = plot.as_mut().filter(|_| !self.options.style.tooltip_off) {
-            plot.hovers = hovers(bar, &names, &shown, &times, &self.unit, &self.options);
+        let bar = self.kind == Kind::Bar || options.style.draw == Draw::Bars;
+        let names: Vec<&str> = titles.iter().map(String::as_str).collect();
+        let mut plot = (drawn && !empty).then(|| plot(bar, &shown, &times, dated, options));
+        if let Some(plot) = plot.as_mut() {
+            let tone = |style: usize| tones.get(style).copied().unwrap_or_default();
+            // ponytail: styles repeat after four series, so their colour class does too.
+            plot.lines.iter_mut().for_each(|l| l.1 = tone(l.0));
+            plot.areas.iter_mut().for_each(|a| a.1 = tone(a.0));
+            plot.bars.iter_mut().for_each(|b| b.tone = tone(b.style));
+            plot.marks.iter_mut().for_each(|m| m.tone = tone(m.style));
+        }
+        if let Some(plot) = plot.as_mut().filter(|_| !options.style.tooltip_off) {
+            plot.hovers = hovers(bar, &names, &shown, &times, &self.unit, options);
             if categories.is_some() {
                 for (hover, t) in plot.hovers.iter_mut().zip(&times) {
                     let values = hover.2.split_once('\n').map_or("", |p| p.1);
@@ -352,24 +426,22 @@ impl Chart {
                 })
                 .collect();
         }
-        let style = &self.options.style;
+        let style = &options.style;
         let calcs: Vec<&str> = style.legend_calcs.iter().map(String::as_str).collect();
         let legend = (drawn && !style.legend_hidden && !empty).then(|| Legend {
             table: style.legend_table && !calcs.is_empty(),
             right: style.legend_right,
             calcs: calcs.iter().map(|c| options::label(c).unwrap_or("Latest")).collect(),
-            items: self
-                .series
+            items: data
                 .iter()
-                .zip(&data)
                 .enumerate()
                 .filter(|(i, _)| !fields[*i].hidden)
-                .map(|(i, (s, d))| {
+                .map(|(i, d)| {
                     let values: Vec<Option<f64>> = d.values().copied().collect();
                     let shown = calcs
                         .iter()
                         .map(|c| options::reduce(c, &values).map(|v| fields[i].number(v)));
-                    (i % STYLES, s.name.as_str(), shown.collect())
+                    (i % STYLES, tones[i], titles[i].clone(), shown.collect())
                 })
                 .collect(),
         });
@@ -396,24 +468,26 @@ impl Chart {
             plot,
             stats,
             table: table.filter(|_| !empty || self.kind == Kind::Table),
+            note: options.color_note.as_deref(),
             folded: drawn,
-            summary: self.summary(&data),
+            summary: self.summary(&data, &titles),
             dated,
         }
         .render()
     }
 
     /// What a reader who cannot see the drawing needs: range, latest value and gaps per series.
-    fn summary(&self, data: &[BTreeMap<i64, Option<f64>>]) -> String {
+    fn summary(&self, data: &[BTreeMap<i64, Option<f64>>], titles: &[String]) -> String {
         let unit = &self.unit;
         let parts: Vec<String> = self
             .series
             .iter()
             .zip(data)
-            .map(|(s, d)| {
+            .zip(titles)
+            .map(|((s, d), title)| {
                 let known: Vec<f64> = d.values().flatten().copied().collect();
                 if known.is_empty() {
-                    return format!("{}: no data", s.name);
+                    return format!("{title}: no data");
                 }
                 let own = self.options.field(&s.name, "number", "");
                 let low = own.number(known.iter().copied().fold(f64::INFINITY, f64::min));
@@ -430,8 +504,7 @@ impl Chart {
                     n => format!(", {n} gaps without data"),
                 };
                 format!(
-                    "{}: lowest {}, highest {}, latest {latest}{gaps}",
-                    s.name,
+                    "{title}: lowest {}, highest {}, latest {latest}{gaps}",
                     with_unit(low, unit),
                     with_unit(high, unit)
                 )
@@ -798,6 +871,7 @@ fn plot(bar: bool, data: &[BTreeMap<i64, Option<f64>>], times: &[i64], dated: bo
                 let offset = if beside == 1 { 0 } else { s };
                 plot.bars.push(Bar {
                     style: kind,
+                    tone: "",
                     x: pct(x(i) - 40.0 / slots + width * offset as f64),
                     y: pct(from.min(to)),
                     width: pct(width),
@@ -839,7 +913,7 @@ fn plot(bar: bool, data: &[BTreeMap<i64, Option<f64>>], times: &[i64], dated: bo
                 trace(&mut path, &line, style.interpolation);
                 if style.fill > 0 && line.len() > 1 {
                     let base: Vec<(f64, f64)> = run.iter().map(|p| (p.0 * 10.0, p.2 * 10.0)).collect();
-                    plot.areas.push((kind, area(&line, &base, style.interpolation)));
+                    plot.areas.push((kind, "", area(&line, &base, style.interpolation)));
                 }
             }
             // A lone point has no line segment, so without a marker it would vanish.
@@ -851,13 +925,14 @@ fn plot(bar: bool, data: &[BTreeMap<i64, Option<f64>>], times: &[i64], dated: bo
             for &(px, py, _) in run.iter().filter(|p| marked && inside(p.1)) {
                 plot.marks.push(Mark {
                     style: kind,
+                    tone: "",
                     x: pct(px),
                     y: pct(py),
                 });
             }
         }
         if !path.is_empty() {
-            plot.lines.push((kind, path));
+            plot.lines.push((kind, "", path));
         }
     }
     plot
@@ -974,6 +1049,23 @@ mod tests {
                     .map(|(i, v)| (T0 + 60 * i as i64, *v))
                     .collect(),
             }],
+        }
+    }
+
+    #[test]
+    fn series_take_scheme_names_and_links() {
+        let mut c = chart(Kind::Line, &[Some(1.0), Some(2.0)]);
+        c.options = Options::read(&json!({ "fieldConfig": { "defaults": {
+            "color": { "mode": "fixed", "fixedColor": "red" }, "displayName": "${__series.name} latency",
+            "links": [{ "title": "Trace", "url": "https://x.test/?at=${__value.raw}" }] } } }));
+        let html = c.render().unwrap();
+        for part in ["line s0 level-bad", "api latency", "href=\"https://x.test/?at=2\""] {
+            assert!(html.contains(part), "missing {part} in {html}");
+        }
+        c.kind = Kind::Stat;
+        let html = c.render().unwrap();
+        for part in ["level-bad", "api latency", ">Trace</a>"] {
+            assert!(html.contains(part), "missing {part} in {html}");
         }
     }
 
