@@ -333,7 +333,7 @@ app	logsdrilldown	done	/explore/logs, /explore/logs/settings and /api/logs-drill
 app	playlist	done
 app	plugins	n/a	Zenith loads no plugins
 app	preferences	done
-app	provisioning	todo	Git sync reads and writes over the git protocol, GitHub, archives and server folders. Missing: OAuth sign-in to a Git host
+app	provisioning	done
 app	quotas	done
 app	scope	done	/scopes and /api/scopes: label filters, dashboards, links, a heading and a default
 app	secret	done
@@ -1478,7 +1478,7 @@ resource	Variable	done
 resource	VizConfig	done	Panel options and field config, options still missing are tracked by the panel rows
 route	${CONNECTIONS_URL}/:name/edit	done	/sources/edit/{uid}
 route	${CONNECTIONS_URL}/new	done	/sources/new chooses a type, then its form
-route	${CONNECTIONS_URL}/oauth-callback	todo
+route	${CONNECTIONS_URL}/oauth-callback	done	/admin/git-connections/oauth-callback
 route	${CONNECT_URL}/:type	done	/admin/git-sync adds a repository by its https archive address, one way into Zenith
 route	${NOTEBOOKS_BASE_URL}/:uid/:slug?	done	/notebooks/{uid}: markdown and query cells
 route	${path}/*	n/a	Zenith is one binary without plugins

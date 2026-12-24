@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use askama::Template;
 use axum::{
     Extension, Form, Router,
-    extract::State,
+    extract::{Query, State},
     http::StatusCode,
     response::{IntoResponse as _, Redirect, Response},
     routing::get,
@@ -15,10 +15,12 @@ use axum::{
 use sqlx::PgPool;
 
 use super::{Base, Shell, open, page, problem};
-use crate::{AppState, error::Error, git_sync, session::Session};
+use crate::{AppState, error::Error, git_sync, session::Session, sso::Secret};
 
 pub fn router() -> Router<AppState> {
-    Router::new().route("/admin/git-sync", get(list).post(change))
+    Router::new()
+        .route("/admin/git-sync", get(list).post(change))
+        .route("/admin/git-connections/oauth-callback", get(authorized))
 }
 
 #[derive(Template)]
@@ -50,6 +52,25 @@ async fn list(Extension(base): Extension<Base>, State(pool): State<PgPool>, me: 
     match open(&base, &pool, me, "admin").await {
         Ok((shell, me)) => shown(base, shell, me, pool, None).await,
         Err(status) => problem(base, status),
+    }
+}
+
+/// The Git host sends the person here after they allowed an OAuth connection.
+async fn authorized(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    State(secret): State<Secret>,
+    me: Result<Session, Error>,
+    Query(back): Query<HashMap<String, String>>,
+) -> Response {
+    let (shell, me) = match open(&base, &pool, me, "admin").await {
+        Ok(opened) => opened,
+        Err(status) => return problem(base, status),
+    };
+    let field = |name: &str| back.get(name).map(String::as_str).unwrap_or_default();
+    match git_sync::connections::authorized(&pool, &me, &secret, field("code"), field("state")).await {
+        Ok(()) => Redirect::to(&base.url("/admin/git-sync")).into_response(),
+        Err(error) => shown(base, shell, me, pool, Some(error)).await,
     }
 }
 
