@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, HashMap};
 use serde_json::Value;
 
 use super::{
+    limits,
     query::{Outcome, Range, duration},
     sqlexpr,
 };
@@ -280,6 +281,7 @@ fn join(op: &str, left: &[Item], right: &[Item]) -> Result<Vec<Item>, String> {
     let subset = |a: &Labels, b: &Labels| a.iter().all(|(k, v)| b.get(k) == Some(v));
     let mut out = Vec::new();
     let mut points = 0;
+    let (limit, mut memory) = (limits().math_memory, 0_usize);
     for a in left {
         for b in right {
             let labels = if subset(&a.labels, &b.labels) {
@@ -289,6 +291,17 @@ fn join(op: &str, left: &[Item], right: &[Item]) -> Result<Vec<Item>, String> {
             } else {
                 continue;
             };
+            // Known before anything is built, so queries whose labels stopped matching cannot
+            // fill the memory with pairs.
+            let name_bytes: usize = labels.iter().map(|(k, v)| k.len() + v.len()).sum();
+            memory += a.values.len().max(b.values.len()) * size_of::<(i64, Option<f64>)>() + name_bytes;
+            if limit > 0 && memory > limit {
+                return Err(format!(
+                    "Combining {} and {} series needs more than {limit} bytes, check that their labels match",
+                    left.len(),
+                    right.len()
+                ));
+            }
             let (times, values) = match (&a.times, &b.times) {
                 (Some(at), Some(bt)) => {
                     let other: HashMap<i64, Option<f64>> = bt.iter().copied().zip(b.values.iter().copied()).collect();
