@@ -2,7 +2,7 @@
 //! Dependencies: ui::explore (sources, addresses). Main functions: router, save.
 //! Side effects: Changes the saved_query table.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use askama::Template;
 use axum::{
@@ -12,7 +12,7 @@ use axum::{
     response::{IntoResponse as _, Redirect, Response},
     routing::get,
 };
-use sqlx::PgPool;
+use sqlx::{PgPool, types::Json};
 
 use super::{
     Base, Shell,
@@ -54,12 +54,13 @@ fn typed<'a>(me: &Session, form: &'a Fields) -> Result<(&'a str, &'a str, bool),
 /// Keeps the query of the Explore form under the title typed there.
 pub(super) async fn save(pool: &PgPool, me: &Session, asked: &Asked, form: &Fields) -> Result<(), Error> {
     let (title, description, shared) = typed(me, form)?;
-    if asked.query.is_empty() {
+    // Some sources are asked through the other boxes alone.
+    if asked.query.is_empty() && asked.more.values().all(String::is_empty) {
         return Err(bad("There is no query to save"));
     }
     let done = sqlx::query(
-        "INSERT INTO saved_query (org_id, account_id, datasource_uid, title, description, query, view, shared)
-         SELECT $1, $2, $3, $4, $5, $6, $7, $8
+        "INSERT INTO saved_query (org_id, account_id, datasource_uid, title, description, query, view, shared, more)
+         SELECT $1, $2, $3, $4, $5, $6, $7, $8, $10
          WHERE (SELECT count(*) FROM saved_query WHERE org_id = $1 AND account_id = $2) < $9",
     )
     .bind(me.org_id)
@@ -71,6 +72,7 @@ pub(super) async fn save(pool: &PgPool, me: &Session, asked: &Asked, form: &Fiel
     .bind(&asked.view)
     .bind(shared)
     .bind(MOST)
+    .bind(Json(&asked.more))
     .execute(pool)
     .await?;
     if done.rows_affected() == 0 {
@@ -86,6 +88,7 @@ struct Saved {
     description: String,
     datasource_uid: String,
     query: String,
+    more: Json<BTreeMap<String, String>>,
     view: String,
     shared: bool,
     /// Empty when the account is gone.
@@ -134,7 +137,7 @@ async fn list_page(
         .filter(|uid| field("source").is_empty() || *uid == field("source"))
         .collect();
     let found = sqlx::query_as(
-        "SELECT q.uid, q.title, q.description, q.datasource_uid, q.query, q.view, q.shared,
+        "SELECT q.uid, q.title, q.description, q.datasource_uid, q.query, q.more, q.view, q.shared,
              coalesce(nullif(a.name, ''), a.email, '') AS author, q.account_id IS NOT DISTINCT FROM $2 AS mine
          FROM saved_query q LEFT JOIN account a ON a.id = q.account_id
          WHERE q.org_id = $1 AND (q.shared OR q.account_id = $2) AND q.datasource_uid = ANY($3)
@@ -158,7 +161,8 @@ async fn list_page(
     let found = found
         .into_iter()
         .map(|saved| {
-            let asked = Asked::of(&saved.datasource_uid, &saved.query, &saved.view);
+            let mut asked = Asked::of(&saved.datasource_uid, &saved.query, &saved.view);
+            asked.more.clone_from(&saved.more.0);
             let source = sources.iter().find(|s| s.uid == saved.datasource_uid);
             Shown {
                 source: source.map(|s| s.name.clone()).unwrap_or_default(),
