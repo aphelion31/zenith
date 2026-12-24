@@ -282,6 +282,11 @@ impl Chart {
                 }
             })
             .collect();
+        let fields: Vec<_> = self
+            .series
+            .iter()
+            .map(|s| self.options.field(&s.name, "number", ""))
+            .collect();
         let table = (!stat && !times.is_empty()).then(|| Table {
             names: self
                 .series
@@ -292,7 +297,10 @@ impl Chart {
             rows: times
                 .iter()
                 .map(|t| {
-                    let cells = data.iter().map(|d| d.get(t).copied().flatten().map(number));
+                    let cells = data
+                        .iter()
+                        .zip(&fields)
+                        .map(|(d, own)| d.get(t).copied().flatten().map(|v| own.number(v)));
                     (*t, name_of(*t).unwrap_or_else(|| clock(*t, dated)), cells.collect())
                 })
                 .collect(),
@@ -359,7 +367,7 @@ impl Chart {
                     let values: Vec<Option<f64>> = d.values().copied().collect();
                     let shown = calcs
                         .iter()
-                        .map(|c| options::reduce(c, &values).map(|v| self.options.number(v)));
+                        .map(|c| options::reduce(c, &values).map(|v| fields[i].number(v)));
                     (i % STYLES, s.name.as_str(), shown.collect())
                 })
                 .collect(),
@@ -406,10 +414,11 @@ impl Chart {
                 if known.is_empty() {
                     return format!("{}: no data", s.name);
                 }
-                let low = number(known.iter().copied().fold(f64::INFINITY, f64::min));
-                let high = number(known.iter().copied().fold(f64::NEG_INFINITY, f64::max));
+                let own = self.options.field(&s.name, "number", "");
+                let low = own.number(known.iter().copied().fold(f64::INFINITY, f64::min));
+                let high = own.number(known.iter().copied().fold(f64::NEG_INFINITY, f64::max));
                 let latest = d.values().next_back().copied().flatten();
-                let latest = latest.map_or("missing".into(), |v| format!("{} {unit}", number(v)));
+                let latest = latest.map_or("missing".into(), |v| with_unit(own.number(v), unit));
                 let gaps = d
                     .values()
                     .map(Option::is_none)
@@ -420,8 +429,10 @@ impl Chart {
                     n => format!(", {n} gaps without data"),
                 };
                 format!(
-                    "{}: lowest {low} {unit}, highest {high} {unit}, latest {latest}{gaps}",
-                    s.name
+                    "{}: lowest {}, highest {}, latest {latest}{gaps}",
+                    s.name,
+                    with_unit(low, unit),
+                    with_unit(high, unit)
                 )
             })
             .collect();
@@ -461,6 +472,14 @@ fn shorten(name: &str, most: usize) -> String {
     }
     let start: String = name.chars().take(most - 2).collect();
     format!("{start}..")
+}
+
+/// A unit the caller gave apart from the options follows its number.
+fn with_unit(value: String, unit: &str) -> String {
+    match unit {
+        "" => value,
+        _ => format!("{value} {unit}"),
+    }
 }
 
 /// Where each time sits, in percent from the left. Bars sit in equal slots, lines are placed by time.
@@ -511,8 +530,8 @@ fn hovers(
             let mut text = format!("{} UTC", clock(*t, true));
             for (name, series) in names.iter().zip(data).filter(|(_, d)| !d.is_empty()) {
                 let value = series.get(t).copied().flatten();
-                let value = value.map_or("No data".into(), |v| format!("{} {unit}", options.number(v)));
-                let _ = write!(text, "\n{name}: {}", value.trim_end());
+                let value = value.map_or("No data".into(), |v| with_unit(options.number(v), unit));
+                let _ = write!(text, "\n{name}: {}", value);
             }
             let (left, right) = column(bar, times, i);
             (pct(left), pct((right - left).max(0.5)), text)
@@ -714,7 +733,7 @@ fn plot(bar: bool, data: &[BTreeMap<i64, Option<f64>>], times: &[i64], dated: bo
         plot.limits = limits
             .iter()
             .filter(|l| inside(y(l.0)))
-            .map(|&(v, level)| (pct(y(v)), level.class(), number(v)))
+            .map(|&(v, level)| (pct(y(v)), level.class(), options.number(v)))
             .collect();
     }
     if style.threshold_area {
@@ -732,6 +751,7 @@ fn plot(bar: bool, data: &[BTreeMap<i64, Option<f64>>], times: &[i64], dated: bo
             at: pct(y(v)),
             t: None,
             label: match style.scale {
+                _ if !matches!(options.unit.as_str(), "" | "none") => options.number(v),
                 Scale::Linear => tick(v, step),
                 _ => tick(v, v.abs().max(1e-9)),
             },
