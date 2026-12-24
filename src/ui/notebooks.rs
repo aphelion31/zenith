@@ -1,12 +1,12 @@
-//! Notebooks: a page of markdown and query cells that everyone in the org reads and editors change.
+//! Notebooks: a page of markdown, code and query cells that everyone in the org reads and editors change.
 //! Dependencies: ui::explore (query cells), ui::dashboards (drawing), ui::markdown.
-//! Main functions: router. Side effects: Saves notebooks, viewing runs their queries.
+//! Main functions: router (pages and /api/notebooks). Side effects: Saves notebooks, viewing runs their queries.
 
 use std::{collections::HashMap, time::SystemTime};
 
 use askama::Template;
 use axum::{
-    Extension, Form, Router,
+    Extension, Form, Json as Body, Router,
     extract::{Path, Query, State},
     http::StatusCode,
     response::{IntoResponse as _, Redirect, Response},
@@ -25,14 +25,21 @@ use super::{
 use crate::{AppState, error::Error, session::Session};
 
 const MAX_CELLS: usize = 50;
+/// Bytes in one cell.
+const MAX_TEXT: usize = 100_000;
 
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/notebooks", get(list).post(create))
         .route("/notebooks/{uid}", get(view).post(change))
+        .route("/api/notebooks", get(api_list).post(api_create))
+        .route(
+            "/api/notebooks/{uid}",
+            get(api_read).put(api_replace).delete(api_delete),
+        )
 }
 
-/// Text when `source` is empty, else a query.
+/// A query, code when `language` is set, else markdown.
 #[derive(Clone, Default, Deserialize, Serialize)]
 #[serde(default)]
 struct Cell {
@@ -40,9 +47,38 @@ struct Cell {
     text: String,
     source: String,
     view: String,
+    /// Code cells only, such as `sql`. It names the block, nothing is run.
+    language: String,
+    /// Folded until the reader opens it.
+    collapsed: bool,
 }
 
-#[derive(sqlx::FromRow)]
+impl Cell {
+    fn kind(&self) -> &'static str {
+        match (self.query, self.language.is_empty()) {
+            (true, _) => "query",
+            (false, false) => "code",
+            (false, true) => "text",
+        }
+    }
+
+    /// What the folded cell is called.
+    fn name(&self) -> String {
+        let first = self
+            .text
+            .lines()
+            .find(|line| !line.trim().is_empty())
+            .unwrap_or_default();
+        let first: String = first.trim_start_matches(['#', ' ']).chars().take(80).collect();
+        if first.is_empty() {
+            format!("Empty {} cell", self.kind())
+        } else {
+            first
+        }
+    }
+}
+
+#[derive(sqlx::FromRow, Serialize)]
 struct Notebook {
     uid: String,
     title: String,
@@ -69,6 +105,114 @@ async fn load(pool: &PgPool, me: &Session, uid: &str) -> Result<Notebook, Error>
         .await?
         .ok_or_else(missing)
 }
+
+fn check(cells: &[Cell]) -> Result<(), Error> {
+    if cells.len() > MAX_CELLS {
+        return Err(bad("A notebook has at most 50 cells"));
+    }
+    let long = |c: &Cell| c.text.len() > MAX_TEXT || c.language.len() > 40;
+    if cells.iter().any(long) {
+        return Err(bad("A cell is too long"));
+    }
+    Ok(())
+}
+
+/// Saves over the version that was read.
+async fn save(pool: &PgPool, me: &Session, uid: &str, name: &str, cells: &[Cell], version: i32) -> Result<(), Error> {
+    check(cells)?;
+    let done = sqlx::query(
+        "UPDATE notebook SET title = $3, cells = $4, version = version + 1, updated_at = now()
+         WHERE org_id = $1 AND uid = $2 AND version = $5",
+    )
+    .bind(me.org_id)
+    .bind(uid)
+    .bind(title(name)?)
+    .bind(Json(cells))
+    .bind(version)
+    .execute(pool)
+    .await?;
+    if done.rows_affected() == 0 {
+        return Err(Error::new(
+            StatusCode::PRECONDITION_FAILED,
+            "It was changed by someone else, copy your text and open it again",
+        ));
+    }
+    Ok(())
+}
+
+async fn remove(pool: &PgPool, me: &Session, uid: &str) -> Result<(), Error> {
+    let gone = sqlx::query("DELETE FROM notebook WHERE org_id = $1 AND uid = $2")
+        .bind(me.org_id)
+        .bind(uid)
+        .execute(pool)
+        .await?;
+    if gone.rows_affected() == 0 {
+        return Err(missing());
+    }
+    Ok(())
+}
+
+// ---- API
+
+/// A notebook as a client writes it.
+#[derive(Deserialize)]
+struct Written {
+    title: String,
+    #[serde(default)]
+    cells: Vec<Cell>,
+    /// The version that was read, needed to replace.
+    #[serde(default)]
+    version: i32,
+}
+
+async fn api_list(me: Session, State(pool): State<PgPool>) -> Result<Body<Value>, Error> {
+    let found = sqlx::query_scalar(
+        "SELECT coalesce(jsonb_agg(jsonb_build_object('uid', uid, 'title', title, 'version', version)
+                                   ORDER BY lower(title), id), '[]')
+         FROM notebook WHERE org_id = $1",
+    )
+    .bind(me.org_id)
+    .fetch_one(&pool)
+    .await?;
+    Ok(Body(found))
+}
+
+async fn api_create(me: Session, State(pool): State<PgPool>, Body(new): Body<Written>) -> Result<Body<Value>, Error> {
+    me.require_editor()?;
+    check(&new.cells)?;
+    let uid: String =
+        sqlx::query_scalar("INSERT INTO notebook (org_id, title, cells) VALUES ($1, $2, $3) RETURNING uid")
+            .bind(me.org_id)
+            .bind(title(&new.title)?)
+            .bind(Json(&new.cells))
+            .fetch_one(&pool)
+            .await?;
+    Ok(Body(json!({ "uid": uid, "version": 1 })))
+}
+
+async fn api_read(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Body<Value>, Error> {
+    Ok(Body(json!(load(&pool, &me, &uid).await?)))
+}
+
+async fn api_replace(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(uid): Path<String>,
+    Body(new): Body<Written>,
+) -> Result<Body<Value>, Error> {
+    me.require_editor()?;
+    load(&pool, &me, &uid).await?;
+    save(&pool, &me, &uid, &new.title, &new.cells, new.version).await?;
+    api_read(me, State(pool), Path(uid)).await
+}
+
+async fn api_delete(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Body<Value>, Error> {
+    me.require_editor()?;
+    remove(&pool, &me, &uid).await?;
+    Ok(Body(json!({ "message": "Notebook deleted" })))
+}
+
+// ---- pages
 
 fn title(typed: &str) -> Result<&str, Error> {
     let typed = typed.trim();
@@ -200,7 +344,7 @@ async fn shown(
             let panel = asked.panel(source);
             result = Some(draw(pool.clone(), me.org_id, account, panel, range, format!("cell{i}")).await);
         }
-        let html = if cell.query {
+        let html = if cell.kind() != "text" {
             String::new()
         } else {
             markdown::render(&cell.text)
@@ -248,11 +392,22 @@ fn edited(form: &HashMap<String, String>) -> Vec<Cell> {
     let field = |name: String| form.get(&name).cloned().unwrap_or_default();
     let mut cells: Vec<Cell> = (0..MAX_CELLS)
         .take_while(|i| form.contains_key(&format!("kind-{i}")))
-        .map(|i| Cell {
-            query: field(format!("kind-{i}")) == "query",
-            text: field(format!("text-{i}")).replace("\r\n", "\n"),
-            source: field(format!("source-{i}")),
-            view: field(format!("view-{i}")),
+        .map(|i| {
+            let kind = field(format!("kind-{i}"));
+            let language = field(format!("language-{i}")).trim().to_owned();
+            Cell {
+                query: kind == "query",
+                text: field(format!("text-{i}")).replace("\r\n", "\n"),
+                source: field(format!("source-{i}")),
+                view: field(format!("view-{i}")),
+                // A code cell stays one when its language box is cleared.
+                language: match kind.as_str() {
+                    "code" if language.is_empty() => "text".to_owned(),
+                    "code" => language,
+                    _ => String::new(),
+                },
+                collapsed: form.contains_key(&format!("collapsed-{i}")),
+            }
         })
         .collect();
     let action = field("action".into());
@@ -261,6 +416,7 @@ fn edited(form: &HashMap<String, String>) -> Vec<Cell> {
     match (verb, at) {
         ("add", None) if cells.len() < MAX_CELLS => cells.push(Cell {
             query: action == "add-query",
+            language: if action == "add-code" { "text" } else { "" }.to_owned(),
             ..Cell::default()
         }),
         ("remove", Some(i)) => {
@@ -293,14 +449,9 @@ async fn change(
     let field = |name: &str| form.get(name).map(|v| v.trim()).unwrap_or_default();
     let action = field("action");
     if action == "delete" && form.contains_key("confirm") {
-        let gone = sqlx::query("DELETE FROM notebook WHERE org_id = $1 AND uid = $2")
-            .bind(me.org_id)
-            .bind(&uid)
-            .execute(&pool)
-            .await;
-        return match gone {
-            Ok(_) => Redirect::to(&base.url("/notebooks")).into_response(),
-            Err(error) => problem(base, Error::from(error).status()),
+        return match remove(&pool, &me, &uid).await {
+            Ok(()) => Redirect::to(&base.url("/notebooks")).into_response(),
+            Err(error) => problem(base, error.status()),
         };
     }
     let cells = edited(&form);
@@ -309,24 +460,7 @@ async fn change(
         if action == "delete" {
             return Err(bad("Tick the box to confirm the removal"));
         }
-        let done = sqlx::query(
-            "UPDATE notebook SET title = $3, cells = $4, version = version + 1, updated_at = now()
-             WHERE org_id = $1 AND uid = $2 AND version = $5",
-        )
-        .bind(me.org_id)
-        .bind(&uid)
-        .bind(title(field("title"))?)
-        .bind(Json(&cells))
-        .bind(version)
-        .execute(&pool)
-        .await?;
-        if done.rows_affected() == 0 {
-            return Err(Error::new(
-                StatusCode::PRECONDITION_FAILED,
-                "It was changed by someone else, copy your text and open it again",
-            ));
-        }
-        Ok(())
+        save(&pool, &me, &uid, field("title"), &cells, version).await
     };
     match saved.await {
         Ok(()) => {
