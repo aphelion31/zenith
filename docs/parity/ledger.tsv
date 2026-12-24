@@ -1500,7 +1500,7 @@ route	/admin/orgs/edit/:id	done	/admin/server/orgs/{id}: name, members, limits, 
 route	/admin/plugins	n/a	Zenith is one binary without plugins
 route	/admin/settings	done	/admin/server/settings, read only
 route	/admin/stats	done	/admin/server/stats
-route	/admin/upgrading	todo
+route	/admin/upgrading	n/a	Zenith has one edition, there is nothing to upgrade to
 route	/admin/users	done	/admin/server/accounts
 route	/admin/users/create	done	Form on /admin/server/accounts
 route	/admin/users/edit/:id/:page?	done	/admin/server/accounts/{id}: orgs, limits, disable, delete
@@ -1564,7 +1564,7 @@ route	/dashboards/embedding-test	todo
 route	/dashboards/f/:uid	done	Folder listing
 route	/dashboards/f/:uid/:slug	todo
 route	/dashboards/f/:uid/:slug/alerting	done
-route	/dashboards/f/:uid/:slug/library-panels	todo
+route	/dashboards/f/:uid/:slug/library-panels	done	/library-panels?folder={uid} lists the panels of one folder
 route	/dashboards/f/:uid/:slug/variables	todo
 route	/dashboards/f/:uid/variables	todo
 route	/dashboards/variables	todo
@@ -1572,7 +1572,7 @@ route	/dashboards/variables/edit/:name	todo
 route	/dashboards/variables/new	todo
 route	/datasources/correlations	done	/sources/correlations lists, adds, changes and removes
 route	/drilldown	todo
-route	/explore	todo
+route	/explore	done	One query at a time: chart, table or log lines, history with stars, add to a dashboard
 route	/explore/metrics/*	todo
 route	/femt	todo
 route	/frontend	todo

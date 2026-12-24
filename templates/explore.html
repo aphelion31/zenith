@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Explore | Zenith{% endblock %}
+{% block content %}
+<h1>Explore</h1>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+{% if sources.is_empty() %}
+<div class="nodata"><p>No source to ask yet. An editor adds one first, on the Sources page or through the data source API.</p></div>
+{% else %}
+<form class="stack wide" method="post">
+  <label for="source">Source</label>
+  <select class="select" id="source" name="source">
+    {% for s in sources %}<option value="{{ s.uid }}"{% if s.uid == source %} selected{% endif %}>{{ s.name }} ({{ s.kind }})</option>{% endfor %}
+  </select>
+  <label for="q">Query</label>
+  <textarea class="textarea mono" id="q" name="q" rows="3" aria-describedby="query-help" spellcheck="false">{{ query }}</textarea>
+  <p class="muted" id="query-help">{{ query_help }}</p>
+  <div class="row">
+    <label for="from">From</label>
+    <input class="input short" id="from" name="from" value="{{ from }}">
+    <label for="to">To</label>
+    <input class="input short" id="to" name="to" value="{{ to }}">
+    <label for="view">Show as</label>
+    <select class="select short" id="view" name="view">
+      {% for (value, label, _) in views %}<option value="{{ value }}"{% if *value == view %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <button class="btn" type="submit" name="action" value="run">Run query</button>
+  </div>
+</form>
+{% if let Some(p) = result %}
+<nav class="ranges" aria-label="Time range">
+  {% for (label, address, current) in quick %}<a href="{{ address }}"{% if *current %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
+</nav>
+<section class="panel preview" aria-label="Result">
+  {% if let Some(heading) = p.heading %}<h2>{{ heading }}</h2>{% endif %}
+  {% for e in p.errors %}<p class="failure">{{ e }}</p>{% endfor %}
+  {% for n in p.notes %}<p class="note">{{ n }}</p>{% endfor %}
+  {{ p.html|safe }}
+</section>
+{% if !boards.is_empty() %}
+<details class="custom">
+  <summary>Add to a dashboard</summary>
+  <form class="stack" method="post">
+    <input type="hidden" name="source" value="{{ source }}">
+    <input type="hidden" name="q" value="{{ query }}">
+    <input type="hidden" name="view" value="{{ view }}">
+    <label for="dashboard">Dashboard</label>
+    <select class="select" id="dashboard" name="dashboard">{% for (uid, title) in boards %}<option value="{{ uid }}">{{ title }}</option>{% endfor %}</select>
+    <label for="title">Panel title</label>
+    <input class="input" id="title" name="title" maxlength="190">
+    <div class="actions"><button class="btn" type="submit" name="action" value="add">Add panel</button></div>
+  </form>
+</details>
+{% endif %}
+{% endif %}
+<div class="heading">
+  <h2>Your earlier queries</h2>
+  {% if only_starred %}<a class="link" href="{{ shell.base.url("/explore") }}">Show all</a>
+  {% else %}<a class="link" href="{{ shell.base.url("/explore") }}?starred=1">Starred only</a>{% endif %}
+</div>
+{% if history.is_empty() %}
+<p class="muted">{% if only_starred %}Nothing starred yet. Star a query to keep it at hand.{% else %}Queries you run appear here.{% endif %}</p>
+{% else %}
+<ul class="boards">
+  {% for h in history %}
+  <li class="wrap">
+    <div>
+      <a class="board mono" href="{{ h.address }}">{% if h.query.is_empty() %}(empty query){% else %}{{ h.query }}{% endif %}</a>
+      <p class="muted">{{ h.source }}</p>
+    </div>
+    <form class="row" method="post">
+      <input type="hidden" name="uid" value="{{ h.uid }}">
+      {% if h.starred %}<button class="btn" data-variant="secondary" type="submit" name="action" value="unstar">Starred<span class="sr-only">, remove star</span></button>
+      {% else %}<button class="btn" data-variant="ghost" type="submit" name="action" value="star">Star</button>{% endif %}
+      <button class="btn" data-variant="ghost" type="submit" name="action" value="forget">Forget</button>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endif %}
+{% endblock %}

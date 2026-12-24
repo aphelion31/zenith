@@ -1,0 +1,408 @@
+//! Explore: try one query on a data source, look back at earlier ones, keep the good ones.
+//! Dependencies: history and dashboards::store (API handlers), ui::dashboards (drawing a panel).
+//! Main functions: router. Side effects: Running a query records it, "add" saves a dashboard.
+
+use std::{collections::HashMap, time::SystemTime};
+
+use askama::Template;
+use axum::{
+    Extension, Form, Json, Router,
+    extract::{Path, Query, State},
+    http::StatusCode,
+    response::{IntoResponse as _, Redirect, Response},
+    routing::get,
+};
+use serde_json::{Value, json};
+use sqlx::PgPool;
+
+use super::{
+    Base, Shell,
+    dashboards::{PanelView, QUICK, draw, when},
+    open, page, problem,
+};
+use crate::{
+    AppState,
+    dashboards::{search, store},
+    data::{self, Key},
+    error::Error,
+    history,
+    session::Session,
+};
+
+/// (value, label, panel type)
+const VIEWS: [(&str, &str, &str); 3] = [
+    ("chart", "Chart", "timeseries"),
+    ("table", "Table", "table"),
+    ("logs", "Log lines", "logs"),
+];
+
+pub fn router() -> Router<AppState> {
+    Router::new().route("/explore", get(explore).post(act))
+}
+
+/// The field of a query that holds its text, and what to type there.
+fn language(kind: &str) -> (&'static str, &'static str) {
+    match kind {
+        "postgres" | "grafana-postgresql-datasource" | "mysql" => ("rawSql", "SQL. Name the time column time."),
+        "testdata" | "grafana-testdata-datasource" => ("stringInput", "Numbers separated by commas, null for a gap."),
+        "prometheus" => ("expr", "PromQL."),
+        "loki" => ("expr", "LogQL."),
+        "influxdb" => ("query", "InfluxQL, Flux or SQL, as the source is set."),
+        "elasticsearch" => ("query", "A Lucene search."),
+        "graphite" => ("target", "A target path."),
+        "opentsdb" => ("metric", "A metric name."),
+        _ => ("expr", "A query in the language of the source."),
+    }
+}
+
+struct Source {
+    uid: String,
+    name: String,
+    kind: String,
+    default: bool,
+}
+
+/// The sources this account may query, the default one first.
+async fn sources(me: &Session, pool: &PgPool) -> Result<Vec<Source>, Error> {
+    let key = Extension(Key::from_env());
+    let Json(found) = data::list(me.clone(), State(pool.clone()), key).await?;
+    let text = |v: &Value| v.as_str().unwrap_or_default().to_owned();
+    let mut sources: Vec<Source> = found
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|s| Source {
+            uid: text(&s["uid"]),
+            name: text(&s["name"]),
+            kind: text(&s["type"]),
+            default: s["isDefault"] == true,
+        })
+        .collect();
+    sources.sort_by_key(|s| !s.default);
+    Ok(sources)
+}
+
+/// What the form holds, from the address or from a posted form.
+#[derive(Clone, Default)]
+struct Asked {
+    source: String,
+    query: String,
+    view: String,
+    from: String,
+    to: String,
+}
+
+impl Asked {
+    fn read(params: &HashMap<String, String>) -> Self {
+        let field = |name: &str, default: &str| {
+            let given = params.get(name).map(|v| v.trim()).unwrap_or_default();
+            if given.is_empty() { default } else { given }.to_owned()
+        };
+        Self {
+            source: field("source", ""),
+            query: field("q", ""),
+            view: field("view", "chart"),
+            from: field("from", "now-1h"),
+            to: field("to", "now"),
+        }
+    }
+
+    fn address(&self, base: &Base) -> String {
+        let pairs = [
+            ("source", &self.source),
+            ("q", &self.query),
+            ("view", &self.view),
+            ("from", &self.from),
+            ("to", &self.to),
+        ];
+        let query: Vec<String> = pairs.iter().map(|(k, v)| format!("{k}={}", encode(v))).collect();
+        base.url(&format!("/explore?{}", query.join("&")))
+    }
+
+    /// The panel that shows this query, also what "add to a dashboard" stores.
+    fn panel(&self, source: &Source) -> Value {
+        let kind = VIEWS.iter().find(|v| v.0 == self.view).map_or("timeseries", |v| v.2);
+        let reference = json!({ "type": source.kind, "uid": source.uid });
+        let (key, _) = language(&source.kind);
+        let mut target = json!({ "refId": "A", "datasource": reference });
+        target[key] = json!(self.query);
+        match key {
+            "rawSql" => target["format"] = json!(if kind == "timeseries" { "time_series" } else { "table" }),
+            "stringInput" => {
+                target["scenarioId"] = json!(if self.query.is_empty() {
+                    "random_walk"
+                } else {
+                    "csv_metric_values"
+                });
+            }
+            _ => {}
+        }
+        json!({ "type": kind, "title": "Result", "datasource": reference, "targets": [target] })
+    }
+}
+
+fn encode(value: &str) -> String {
+    value
+        .bytes()
+        .map(|b| match b {
+            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'-' | b'.' | b'_' => char::from(b).to_string(),
+            _ => format!("%{b:02X}"),
+        })
+        .collect()
+}
+
+struct Past {
+    uid: String,
+    source: String,
+    query: String,
+    address: String,
+    starred: bool,
+}
+
+#[derive(Template)]
+#[template(path = "explore.html")]
+struct Explore {
+    shell: Shell,
+    sources: Vec<Source>,
+    source: String,
+    query: String,
+    query_help: &'static str,
+    view: String,
+    views: [(&'static str, &'static str, &'static str); 3],
+    from: String,
+    to: String,
+    /// (label, address, current)
+    quick: Vec<(&'static str, String, bool)>,
+    result: Option<PanelView>,
+    boards: Vec<(String, String)>,
+    history: Vec<Past>,
+    only_starred: bool,
+    error: String,
+}
+
+async fn past(base: &Base, me: &Session, pool: &PgPool, sources: &[Source], starred: bool) -> Result<Vec<Past>, Error> {
+    let mut wanted = vec![("limit".to_owned(), "20".to_owned())];
+    if starred {
+        wanted.push(("onlyStarred".to_owned(), "true".to_owned()));
+    }
+    let Json(found) = history::search(me.clone(), State(pool.clone()), Query(wanted)).await?;
+    let entries = found["result"]["queryHistory"].as_array().into_iter().flatten();
+    Ok(entries
+        .filter_map(|entry| {
+            let uid = entry["datasourceUid"].as_str()?;
+            let source = sources.iter().find(|s| s.uid == uid)?;
+            let (key, _) = language(&source.kind);
+            let query = entry["queries"][0][key].as_str().unwrap_or_default().to_owned();
+            let asked = Asked {
+                source: source.uid.clone(),
+                query: query.clone(),
+                ..Asked::read(&HashMap::new())
+            };
+            Some(Past {
+                uid: entry["uid"].as_str()?.to_owned(),
+                source: source.name.clone(),
+                query,
+                address: asked.address(base),
+                starred: entry["starred"] == true,
+            })
+        })
+        .collect())
+}
+
+async fn shown(
+    base: Base,
+    shell: Shell,
+    me: Session,
+    pool: PgPool,
+    params: HashMap<String, String>,
+    refused: Option<Error>,
+) -> Response {
+    let sources = match sources(&me, &pool).await {
+        Ok(sources) => sources,
+        Err(error) => return problem(base, error.status()),
+    };
+    let mut asked = Asked::read(&params);
+    // A bare visit only shows the form, an address with a source runs it.
+    let run = !asked.source.is_empty();
+    if !sources.iter().any(|s| s.uid == asked.source) {
+        asked.source = sources
+            .iter()
+            .find(|s| s.default)
+            .or(sources.first())
+            .map(|s| s.uid.clone())
+            .unwrap_or_default();
+    }
+    let source = sources.iter().find(|s| s.uid == asked.source);
+    let now = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as i64);
+    let range = HashMap::from([
+        ("from".to_owned(), asked.from.clone()),
+        ("to".to_owned(), asked.to.clone()),
+    ]);
+    let time = when(&range, &json!({}), now);
+    let mut error = refused.as_ref().map(ToString::to_string).unwrap_or_default();
+    if time.bad {
+        error = "That time range is not valid, showing the last 6 hours.".into();
+    }
+    (asked.from, asked.to) = (time.from, time.to);
+    let result = match source.filter(|_| run) {
+        Some(source) => {
+            let panel = asked.panel(source);
+            let account = (me.account_id, me.org_role.clone());
+            Some(draw(pool.clone(), me.org_id, account, panel, time.range, "explore".into()).await)
+        }
+        None => None,
+    };
+    let only_starred = params.contains_key("starred");
+    let history = match past(&base, &me, &pool, &sources, only_starred).await {
+        Ok(history) => history,
+        Err(error) => return problem(base, error.status()),
+    };
+    let mut boards = Vec::new();
+    if run && me.require_editor().is_ok() {
+        let wanted = vec![("type".to_owned(), "dash-db".to_owned())];
+        let Json(found) = match search::search(me.clone(), State(pool), Query(wanted)).await {
+            Ok(found) => found,
+            Err(error) => return problem(base, error.status()),
+        };
+        let text = |v: &Value| v.as_str().unwrap_or_default().to_owned();
+        boards = found
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|d| (text(&d["uid"]), text(&d["title"])))
+            .collect();
+    }
+    let quick = QUICK
+        .iter()
+        .map(|(span, label)| {
+            let from = format!("now-{span}");
+            let current = asked.from == from && asked.to == "now";
+            let to = Asked {
+                from,
+                to: "now".into(),
+                ..asked.clone()
+            };
+            (*label, to.address(&base), current)
+        })
+        .collect();
+    let query_help = language(source.map_or("", |s| &s.kind)).1;
+    let status = refused.map_or(StatusCode::OK, |e| e.status());
+    let view = Explore {
+        shell,
+        query_help,
+        source: asked.source,
+        query: asked.query,
+        view: asked.view,
+        views: VIEWS,
+        from: asked.from,
+        to: asked.to,
+        quick,
+        result,
+        boards,
+        history,
+        only_starred,
+        error,
+        sources,
+    };
+    page(status, &view)
+}
+
+async fn explore(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+    Query(params): Query<HashMap<String, String>>,
+) -> Response {
+    match open(&base, &pool, me, "explore").await {
+        Ok((shell, me)) => shown(base, shell, me, pool, params, None).await,
+        Err(status) => problem(base, status),
+    }
+}
+
+fn input<T: serde::de::DeserializeOwned>(value: Value) -> Result<T, Error> {
+    serde_json::from_value(value).map_err(|_| Error::new(StatusCode::BAD_REQUEST, "The form is not complete"))
+}
+
+/// Does what the form asks and says where to go next.
+async fn done(base: &Base, me: Session, pool: PgPool, form: &HashMap<String, String>) -> Result<String, Error> {
+    let field = |name: &str| form.get(name).map(|v| v.trim()).unwrap_or_default();
+    let asked = Asked::read(form);
+    let all = sources(&me, &pool).await?;
+    let source = || {
+        all.iter()
+            .find(|s| s.uid == asked.source)
+            .ok_or(Error::new(StatusCode::NOT_FOUND, "Data source not found"))
+    };
+    let pool = State(pool);
+    let past = Path(field("uid").to_owned());
+    match field("action") {
+        "star" => {
+            let _ = history::star(me, pool, past).await?;
+        }
+        "unstar" => {
+            let _ = history::unstar(me, pool, past).await?;
+        }
+        "forget" => {
+            let _ = history::remove(me, pool, past).await?;
+        }
+        "add" => {
+            let source = source()?;
+            let board = field("dashboard").to_owned();
+            let Json(found) = store::one(me.clone(), pool.clone(), Path(board.clone())).await?;
+            let mut dashboard = found["dashboard"].clone();
+            let mut panel = asked.panel(source);
+            let title = field("title");
+            panel["title"] = json!(if title.is_empty() { "From Explore" } else { title });
+            let panels = dashboard["panels"].as_array().cloned().unwrap_or_default();
+            let number = |p: &Value, a: &str, b: &str| p[a][b].as_u64();
+            let id = panels.iter().filter_map(|p| p["id"].as_u64()).max().unwrap_or(0) + 1;
+            let y = panels
+                .iter()
+                .map(|p| number(p, "gridPos", "y").unwrap_or(0) + number(p, "gridPos", "h").unwrap_or(8))
+                .max()
+                .unwrap_or(0);
+            panel["id"] = json!(id);
+            panel["gridPos"] = json!({ "x": 0, "y": y, "w": 12, "h": 8 });
+            let mut panels = panels;
+            panels.push(panel);
+            dashboard["panels"] = Value::Array(panels);
+            let save = store::Save {
+                dashboard,
+                folder_uid: found["meta"]["folderUid"].as_str().map(str::to_owned),
+                folder_id: None,
+                message: None,
+                overwrite: false,
+            };
+            let _ = store::save(me, pool, Json(save)).await?;
+            return Ok(base.url(&format!("/d/{board}")));
+        }
+        _ => {
+            let source = source()?;
+            let queries = asked.panel(source)["targets"].clone();
+            let new = input(json!({ "datasourceUid": source.uid, "queries": queries }))?;
+            let _ = history::add(me, pool, Json(new)).await?;
+        }
+    }
+    Ok(asked.address(base))
+}
+
+async fn act(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+    Form(form): Form<HashMap<String, String>>,
+) -> Response {
+    let (shell, me) = match open(&base, &pool, me, "explore").await {
+        Ok(opened) => opened,
+        Err(status) => return problem(base, status),
+    };
+    match done(&base, me.clone(), pool.clone(), &form).await {
+        Ok(next) => Redirect::to(&next).into_response(),
+        Err(error) => shown(base, shell, me, pool, form, Some(error)).await,
+    }
+}
+
+#[cfg(test)]
+mod tests;

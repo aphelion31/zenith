@@ -37,12 +37,12 @@ fn reply(found: Option<Value>) -> Result<Json<Value>, Error> {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct New {
+pub(crate) struct New {
     datasource_uid: String,
     queries: Value,
 }
 
-async fn add(me: Session, State(pool): State<PgPool>, Json(new): Json<New>) -> Result<Json<Value>, Error> {
+pub(crate) async fn add(me: Session, State(pool): State<PgPool>, Json(new): Json<New>) -> Result<Json<Value>, Error> {
     if new.datasource_uid.is_empty() || new.queries.is_null() {
         return Err(Error::new(
             StatusCode::BAD_REQUEST,
@@ -69,7 +69,7 @@ fn seconds(value: Option<&str>) -> Option<f64> {
     Some(if value > 1e11 { value / 1000.0 } else { value })
 }
 
-async fn search(
+pub(crate) async fn search(
     me: Session,
     State(pool): State<PgPool>,
     Query(params): Query<Vec<(String, String)>>,
@@ -117,11 +117,11 @@ async fn search(
 }
 
 #[derive(Deserialize)]
-struct Comment {
+pub(crate) struct Comment {
     comment: String,
 }
 
-async fn comment(
+pub(crate) async fn comment(
     me: Session,
     State(pool): State<PgPool>,
     Path(uid): Path<String>,
@@ -154,15 +154,27 @@ async fn set_star(me: Session, pool: PgPool, uid: String, starred: bool) -> Resu
     reply(found)
 }
 
-async fn star(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
+pub(crate) async fn star(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(uid): Path<String>,
+) -> Result<Json<Value>, Error> {
     set_star(me, pool, uid, true).await
 }
 
-async fn unstar(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
+pub(crate) async fn unstar(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(uid): Path<String>,
+) -> Result<Json<Value>, Error> {
     set_star(me, pool, uid, false).await
 }
 
-async fn remove(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
+pub(crate) async fn remove(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(uid): Path<String>,
+) -> Result<Json<Value>, Error> {
     let id: i64 =
         sqlx::query_scalar("DELETE FROM query_history WHERE org_id = $1 AND account_id = $2 AND uid = $3 RETURNING id")
             .bind(me.org_id)
