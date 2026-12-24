@@ -2,6 +2,7 @@
 
 pub mod alertmanager;
 mod aws_auth;
+mod cache;
 mod cloud;
 pub(crate) mod correlations;
 mod elastic;
@@ -59,6 +60,7 @@ pub fn router() -> Router<AppState> {
         .route("/api/datasources/id/{name}", get(id_by_name))
         .route("/api/ds/query", post(query::handle))
         .merge(proxy::router())
+        .merge(cache::router())
         .merge(correlations::router())
         .layer(Extension(Key::from_env()))
 }
