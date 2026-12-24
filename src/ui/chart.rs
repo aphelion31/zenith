@@ -363,6 +363,7 @@ impl Chart {
                 .iter()
                 .zip(&data)
                 .enumerate()
+                .filter(|(i, _)| !fields[*i].hidden)
                 .map(|(i, (s, d))| {
                     let values: Vec<Option<f64>> = d.values().copied().collect();
                     let shown = calcs
@@ -1287,5 +1288,16 @@ mod tests {
         assert_eq!(html.matches("<rect class=\"bar ").count(), 2);
         assert!(html.contains("Category</th>") && html.contains(">us</text>") && html.contains("us\napi: 9 ms"));
         assert!(html.contains("class=\"bar-value\"") && !html.contains("data-t=") && !html.contains("<eu>"));
+    }
+
+    #[test]
+    fn a_hidden_series_stays_in_the_table_only() {
+        let mut c = chart(Kind::Line, &[Some(1.0), Some(2.0)]);
+        c.options = Options::read(&serde_json::json!({ "fieldConfig": { "overrides": [
+            { "matcher": { "id": "byName", "options": "api" },
+              "properties": [{ "id": "custom.hideFrom.viz", "value": true }] }] } }));
+        let html = c.render().unwrap();
+        assert!(!html.contains("<path class=\"line") && !html.contains("<li>"), "{html}");
+        assert!(html.contains("<td>2</td>"));
     }
 }
