@@ -1907,7 +1907,7 @@ toggle	grafana.configFromQueryDynamicName	todo	There is no transformation that s
 toggle	grafana.correlationsSkipLegacy	n/a	Switches a step of an upstream data migration, Zenith has no old data to move
 toggle	grafana.cujTracking	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
 toggle	grafana.customDashboardTemplates	n/a	Paid upstream feature: custom dashboard templates
-toggle	grafana.customizableMegaMenu	todo	The navigation cannot be customised
+toggle	grafana.customizableMegaMenu	done	Entries of the header are left out per person on /bookmarks
 toggle	grafana.dashboardAutoGridDefault	done
 toggle	grafana.dashboardComposer	n/a	Depends on the hosted upstream assistant service
 toggle	grafana.dashboardGlobalVariables	done

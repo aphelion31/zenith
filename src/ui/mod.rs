@@ -241,8 +241,7 @@ struct User {
     email: String,
     org_id: i64,
     org_name: String,
-    /// Whether to offer the administration pages.
-    admin: bool,
+    menu: Vec<bookmarks::Entry>,
     orgs: Vec<Membership>,
     /// Pinned pages as (address, name).
     pins: Vec<(String, String)>,
@@ -332,7 +331,7 @@ async fn open(
         email: me.email.clone(),
         org_id: me.org_id,
         org_name,
-        admin: me.org_role == "Admin",
+        menu: bookmarks::menu(&chosen, me.org_role == "Admin"),
         orgs,
         pins: bookmarks::pins(&chosen),
     };

@@ -1,5 +1,5 @@
-//! Pages an account keeps at hand: linked under the header of every page, chosen on /bookmarks.
-//! Dependencies: dashboards::preferences. Main: router, pins. Side effects: Writes the account's preferences.
+//! The menu of an account: which entries it shows, and the pages linked under it. Chosen on /bookmarks.
+//! Dependencies: dashboards::preferences. Main: router, menu, pins. Side effects: Writes the account's preferences.
 
 use askama::Template;
 use axum::{
@@ -16,6 +16,15 @@ use super::{Base, Shell, open, page, problem};
 use crate::{AppState, dashboards::preferences, error::Error, session::Session};
 
 const MOST: usize = 20;
+/// The header as (address, name, section). Only an org Admin gets the last one.
+const MENU: [(&str, &str, &str); 6] = [
+    ("/", "Now", "now"),
+    ("/dashboards", "Dashboards", "dashboards"),
+    ("/alerting", "Alerts", "alerts"),
+    ("/explore", "Explore", "explore"),
+    ("/sources", "Sources", "sources"),
+    ("/admin", "Admin", "admin"),
+];
 pub(super) const PAGES: [(&str, &str); 23] = [
     ("/dashboards", "Dashboards"),
     ("/dashboards/shared", "Shared dashboards"),
@@ -44,6 +53,26 @@ pub(super) const PAGES: [(&str, &str); 23] = [
 
 pub(super) fn router() -> Router<AppState> {
     Router::new().route("/bookmarks", get(show).post(save))
+}
+
+/// One entry of the header.
+pub(super) struct Entry {
+    pub url: &'static str,
+    pub name: &'static str,
+    pub section: &'static str,
+    pub hidden: bool,
+}
+
+pub(super) fn menu(preferences: &Value, is_admin: bool) -> Vec<Entry> {
+    let hidden = preferences["navbar"]["hiddenUrls"].as_array();
+    let entries = MENU.into_iter().filter(|entry| is_admin || entry.0 != "/admin");
+    let entry = |(url, name, section)| Entry {
+        url,
+        name,
+        section,
+        hidden: hidden.is_some_and(|hidden| hidden.iter().any(|h| h == url)),
+    };
+    entries.map(entry).collect()
 }
 
 /// The pinned pages as (address, name). The API stores any text, so only addresses inside Zenith count.
@@ -100,9 +129,10 @@ async fn save(
         Ok(opened) => opened,
         Err(status) => return problem(base, status),
     };
-    let urls: Vec<String> = form.into_iter().filter(|f| f.0 == "page").map(|f| f.1).collect();
+    let chosen = |name: &str| -> Vec<&str> { form.iter().filter(|f| f.0 == name).map(|f| f.1.as_str()).collect() };
+    let navbar = json!({ "bookmarkUrls": chosen("page"), "hiddenUrls": chosen("hide") });
     let saved = async {
-        let new = serde_json::from_value(json!({ "navbar": { "bookmarkUrls": urls } }))
+        let new = serde_json::from_value(json!({ "navbar": navbar }))
             .map_err(|_| Error::new(StatusCode::BAD_REQUEST, "The form is not complete"))?;
         preferences::patch_mine(me, State(pool), axum::Json(new)).await
     };
