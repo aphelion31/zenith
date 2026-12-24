@@ -14,15 +14,29 @@
   <label for="filter">Name holds</label>
   <input class="input" id="filter" name="filter" type="search" value="{{ filter }}">
   {% include "scope_pick.html" %}
+  {% if !prefix.is_empty() %}<input type="hidden" name="prefix" value="{{ prefix }}">{% endif %}
+  {% if !label.is_empty() %}<input type="hidden" name="label" value="{{ label }}">{% endif %}
   <button class="btn" data-variant="outline" type="submit">Show</button>
 </form>
 {% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>
-{% elif names.is_empty() %}<div class="nodata"><p>No metric name matches.</p></div>
+{% else %}
+<div class="split sidebar">
+<nav aria-label="Narrow the names">
+  <h2>Prefixes</h2>
+  <ul class="boards">{% for p in prefixes %}<li><a class="link" href="{{ p.2 }}"{% if p.3 %} aria-current="true"{% endif %}>{{ p.0 }}</a> <span class="muted">{{ p.1 }}</span></li>{% endfor %}</ul>
+  <h2>Has the label</h2>
+  <ul class="boards">{% for l in labels %}<li><a class="link" href="{{ l.1 }}"{% if l.2 %} aria-current="true"{% endif %}>{{ l.0 }}</a></li>{% endfor %}</ul>
+</nav>
+<div>
+{% if names.is_empty() %}<div class="nodata"><p>No metric name matches.</p></div>
 {% else %}
 <p class="muted">{{ names.len() }} of {{ total }} names.</p>
 <ul class="boards">
   {% for n in names %}<li><div><a class="board" href="{{ n.1 }}">{{ n.0 }}</a></div></li>{% endfor %}
 </ul>
+{% endif %}
+</div>
+</div>
 {% endif %}
 {% endif %}
 {% endblock %}

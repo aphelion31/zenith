@@ -113,7 +113,10 @@ async fn metric_names_of_a_source_link_into_explore(pool: PgPool) {
         "{html}"
     );
     let (_, _, html) = send(&pool, "user", "/explore/metrics?source=p&filter=UP", None).await;
-    assert!(html.contains("q=up") && !html.contains("go_info"), "{html}");
+    assert!(html.contains("q=up") && !html.contains("q=go_info"), "{html}");
+    let (_, _, html) = send(&pool, "user", "/explore/metrics?source=p&prefix=go", None).await;
+    assert!(html.contains("q=go_info") && !html.contains("q=up"), "{html}");
+    assert!(html.contains("Prefixes") && html.contains("prefix=up"), "{html}");
 }
 
 #[sqlx::test]

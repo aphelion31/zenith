@@ -32,6 +32,8 @@ use crate::{
 /// The label a service usually puts its name in, asked for when the org chose no other.
 const FIRST_LABEL: &str = "service_name";
 const SHOWN: usize = 500;
+/// The stream label under which Loki keeps the line counts of each service.
+const AGGREGATED: &str = "__aggregated_metric__";
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -126,17 +128,25 @@ async fn names(pool: &PgPool, me: &Session, source: &str, path: &str, range: Ran
 }
 
 /// The lines, and above them how many there were over time.
-fn panels(wanted: &Wanted, look: &Look, columns: Option<&[String]>) -> [Value; 2] {
+fn panels(wanted: &Wanted, look: &Look, columns: Option<&[String]>, counted: bool) -> [Value; 2] {
     let selector = wanted.selector();
     let source = json!({ "type": "loki", "uid": wanted.source });
     let target = |expr: &str| json!([{ "refId": "A", "datasource": source, "expr": expr, "legendFormat": "Lines" }]);
     let fields = columns.unwrap_or(&look.default_fields);
     let kind = if fields.is_empty() { "logs" } else { "logstable" };
+    // Loki's own counts answer without reading every line.
+    let volume = match counted {
+        true => format!(
+            r#"sum(sum_over_time({{{}}} | logfmt | unwrap count | __error__="" [$__interval]))"#,
+            matcher::written(AGGREGATED, "=", &wanted.value)
+        ),
+        false => format!("sum(count_over_time({selector}[$__interval]))"),
+    };
     [
         json!({ "type": "timeseries", "title": "Lines over time", "datasource": source,
             "gridPos": { "w": 24, "h": 5 },
             "fieldConfig": { "defaults": { "custom": { "drawStyle": "bars", "fillOpacity": 60 } } },
-            "targets": target(&format!("sum(count_over_time({selector}[$__interval]))")) }),
+            "targets": target(&volume) }),
         json!({ "type": kind, "title": "Lines", "datasource": source, "targets": target(&selector),
             "options": { "displayedFields": fields, "showTime": true, "showLabels": fields.is_empty(),
                 "wrapLogMessage": look.wrap_log_message, "prettifyLogMessage": look.prettify_json,
@@ -199,6 +209,9 @@ async fn browse(
             Err(problem) => error = problem,
         }
     }
+    // Never offered as a label to browse by, it holds no lines.
+    let aggregated = labels.iter().any(|l| l == AGGREGATED);
+    labels.retain(|l| l != AGGREGATED);
     if !labels.contains(&wanted.label) {
         // An address can be older than the label it names.
         wanted.value.clear();
@@ -210,7 +223,14 @@ async fn browse(
     let mut drawn = Vec::new();
     if !wanted.value.is_empty() {
         let account = (me.account_id, me.org_role.clone());
-        for (panel, id) in panels(&wanted, &look, defaults.columns_of(&wanted.picked()))
+        // The counts are kept per service and know no other label or text.
+        let mut counted = false;
+        if aggregated && wanted.label == FIRST_LABEL && wanted.filter.is_empty() && wanted.find.is_empty() {
+            let path = format!("label/{AGGREGATED}/values");
+            let services = names(&pool, &me, &wanted.source, &path, time.range).await;
+            counted = services.is_ok_and(|s| s.contains(&wanted.value));
+        }
+        for (panel, id) in panels(&wanted, &look, defaults.columns_of(&wanted.picked()), counted)
             .into_iter()
             .zip(["volume", "lines"])
         {
@@ -477,5 +497,23 @@ mod tests {
         let (_, kept) = call(&pool, "GET", path, Some("user"), None).await;
         assert_eq!(kept["labels"][0]["label"], "app");
         assert_eq!(call(&pool, "PUT", path, Some("user"), Some(kept)).await.0, 403);
+    }
+
+    #[test]
+    fn the_counts_of_loki_stand_in_for_counting_lines() {
+        let wanted = super::Wanted {
+            label: "service_name".into(),
+            value: "api".into(),
+            ..Default::default()
+        };
+        let volume =
+            |counted| super::panels(&wanted, &Default::default(), None, counted)[0]["targets"][0]["expr"].clone();
+        assert!(
+            volume(true)
+                .as_str()
+                .unwrap()
+                .contains(r#"{__aggregated_metric__="api"} | logfmt | unwrap count"#)
+        );
+        assert!(volume(false).as_str().unwrap().starts_with("sum(count_over_time("));
     }
 }
