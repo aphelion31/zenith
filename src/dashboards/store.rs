@@ -446,12 +446,12 @@ pub(crate) async fn remove(
 }
 
 #[derive(Deserialize)]
-struct Page {
+pub(crate) struct Page {
     limit: Option<u32>,
     start: Option<u32>,
 }
 
-async fn versions(
+pub(crate) async fn versions(
     me: Session,
     State(pool): State<PgPool>,
     Path(uid): Path<String>,
@@ -527,7 +527,7 @@ fn compare(path: &str, from: &Value, to: &Value, changes: &mut Vec<Value>) {
     }
 }
 
-async fn diff(
+pub(crate) async fn diff(
     me: Session,
     State(pool): State<PgPool>,
     Path((uid, from, to)): Path<(String, i32, i32)>,
@@ -545,12 +545,12 @@ async fn diff(
 }
 
 #[derive(Deserialize)]
-struct Restore {
+pub(crate) struct Restore {
     version: i32,
 }
 
 /// Restoring saves the old content as a new version, in the folder the dashboard is in now.
-async fn restore(
+pub(crate) async fn restore(
     me: Session,
     State(pool): State<PgPool>,
     Path(uid): Path<String>,
