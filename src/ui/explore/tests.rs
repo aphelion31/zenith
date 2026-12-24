@@ -175,6 +175,21 @@ async fn queries_are_saved_for_oneself_or_shared_with_the_org(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn a_saved_query_keeps_every_box(pool: PgPool) {
+    let body = json!({ "name": "J", "uid": "j", "type": "jaeger", "url": "http://127.0.0.1:1" });
+    assert_eq!(call(&pool, "POST", "/api/datasources", ADMIN, Some(body)).await.0, 200);
+    let form = "source=j&q=&view=table&action=save&title=Slow&f.queryType=search&f.service=api";
+    let (status, _, html) = send(&pool, "superadmin", "/explore", Some(form)).await;
+    assert_eq!(status, 303, "{html}");
+    let (_, _, html) = send(&pool, "superadmin", "/explore/saved", None).await;
+    assert!(
+        html.contains("f%2EqueryType") || html.contains("f.queryType=search"),
+        "{html}"
+    );
+    assert!(html.contains("service=api"), "{html}");
+}
+
+#[sqlx::test]
 async fn a_streamed_tempo_search_asks_for_one_slice_after_another(pool: PgPool) {
     let body = json!({ "name": "T", "uid": "t", "type": "tempo", "url": "http://127.0.0.1:1",
                        "jsonData": { "streamingEnabled": { "search": true } } });
