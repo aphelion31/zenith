@@ -1802,7 +1802,7 @@ toggle	awsDatasourcesTempCredentials	n/a	Signs in through the hosted upstream se
 toggle	azureMonitorDisableLogLimit	done
 toggle	azureMonitorEnableUserAuth	n/a	People sign in through Orbit, which passes no Entra ID token on
 toggle	azureMonitorLogsBuilderEditor	todo	Azure Monitor log queries have no visual builder
-toggle	azureMonitorPrometheusExemplars	todo	Exemplars are not shown, for Azure Monitor backed Prometheus or any other source
+toggle	azureMonitorPrometheusExemplars	done	Prometheus targets with exemplar show points with trace links on time series panels
 toggle	azureResourcePickerUpdates	n/a	Switches between upstream page designs, Zenith has its own interface
 toggle	cacheConfigUnifiedStorageMigration	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	canvasPanelNesting	todo	Canvas elements cannot be nested in groups
