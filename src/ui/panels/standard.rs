@@ -8,31 +8,20 @@ use std::collections::HashMap;
 use askama::Template;
 use serde_json::{Map, Value, json};
 
-type Choices = &'static [(&'static str, &'static str)];
+use super::fields;
+use crate::ui::options;
 
-const MODES: Choices = &[("absolute", "Values"), ("percentage", "Percent of the range")];
-const MAPPINGS: Choices = &[
+type Choices<'a> = &'a [(&'a str, &'a str)];
+
+const MODES: Choices<'static> = &[("absolute", "Values"), ("percentage", "Percent of the range")];
+const MAPPINGS: Choices<'static> = &[
     ("value", "A value"),
     ("range", "A range"),
     ("regex", "A regular expression"),
     ("special", "Special: null, nan, null+nan, true, false, empty"),
 ];
-const COLORS: Choices = &[
-    ("", "Not set"),
-    ("thresholds", "From the thresholds"),
-    ("fixed", "One colour"),
-    ("shades", "Shades of one colour"),
-    ("palette-classic", "Palette, by series"),
-    ("palette-classic-by-name", "Palette, by name"),
-    ("continuous-GrYlRd", "Green, yellow, red"),
-    ("continuous-RdYlGr", "Red, yellow, green"),
-    ("continuous-BlYlRd", "Blue, yellow, red"),
-    ("continuous-YlRd", "Yellow, red"),
-    ("continuous-BlPu", "Blue, purple"),
-    ("continuous-YlBl", "Yellow, blue"),
-];
-const DIRECTIONS: Choices = &[("h", "Side by side"), ("v", "Below each other")];
-const MATCHERS: Choices = &[
+const DIRECTIONS: Choices<'static> = &[("h", "Side by side"), ("v", "Below each other")];
+const MATCHERS: Choices<'static> = &[
     ("byName", "Field with the name"),
     ("byNames", "Fields with the names, separated by commas"),
     ("byRegexp", "Fields matching the expression"),
@@ -40,7 +29,7 @@ const MATCHERS: Choices = &[
     ("byFrameRefID", "Fields of the query"),
 ];
 /// What an override can set here, the same as the defaults offer.
-const PROPERTIES: Choices = &[
+const PROPERTIES: Choices<'static> = &[
     ("", "Nothing"),
     ("displayName", "Display name"),
     ("unit", "Unit"),
@@ -91,7 +80,7 @@ fn colour(name: String, value: String) -> Input {
     }
 }
 
-fn choice(name: String, label: &'static str, choices: Choices, value: String) -> Input {
+fn choice(name: String, label: &'static str, choices: Choices<'_>, value: String) -> Input {
     let mut options: Vec<(String, String)> = choices.iter().map(|&(v, l)| (v.into(), l.into())).collect();
     // A value the list does not know is offered as it is, so saving keeps it.
     if !options.iter().any(|o| o.0 == value) {
@@ -392,11 +381,13 @@ fn matcher_of(id: &str, typed: &str) -> Value {
     json!({ "id": id, "options": options })
 }
 
-/// The properties of an override that have boxes.
-fn editable(one: &Value) -> Vec<&Value> {
+/// The properties of an override that have boxes: the ones every panel has and the drawing
+/// settings of its kind.
+fn editable<'a>(one: &'a Value, drawing: &[(&str, String)]) -> Vec<&'a Value> {
+    let offered = |id: &str| known(id) || drawing.iter().any(|d| d.0 == id);
     list(&one["properties"])
         .iter()
-        .filter(|p| p["id"].as_str().is_some_and(known))
+        .filter(|p| p["id"].as_str().is_some_and(offered))
         .collect()
 }
 
@@ -458,6 +449,12 @@ fn sections(panel: &Value) -> Vec<Section> {
         })
         .collect();
 
+    let mut colors = vec![("", "Not set")];
+    colors.extend_from_slice(options::SCHEMES);
+    let kind = panel["type"].as_str().unwrap_or("timeseries");
+    let drawing = fields::drawing(kind);
+    let mut settable: Vec<(&str, &str)> = PROPERTIES.to_vec();
+    settable.extend(drawing.iter().map(|(id, label)| (*id, label.as_str())));
     let display = vec![group(
         "Name and colour".into(),
         vec![
@@ -465,7 +462,7 @@ fn sections(panel: &Value) -> Vec<Section> {
             choice(
                 "std.color.mode".into(),
                 "Colour mode",
-                COLORS,
+                &colors,
                 text(&defaults["color"]["mode"]),
             ),
             colour("std.color.fixed".into(), text(&defaults["color"]["fixedColor"])),
@@ -552,12 +549,12 @@ fn sections(panel: &Value) -> Vec<Section> {
                 choice(format!("std.ov{i}.matcher"), "Applies to", MATCHERS, id.into()),
                 line(format!("std.ov{i}.options"), "Matching", matcher_text(&one["matcher"])),
             ];
-            let properties = editable(one);
+            let properties = editable(one, &drawing);
             for j in 0..=properties.len() {
                 let property = properties.get(j).copied().unwrap_or(&Value::Null);
                 let id = text(&property["id"]);
                 let value = property_text(&id, &property["value"]);
-                inputs.push(choice(format!("std.ov{i}.p{j}.id"), "Set", PROPERTIES, id));
+                inputs.push(choice(format!("std.ov{i}.p{j}.id"), "Set", &settable, id));
                 inputs.push(input(format!("std.ov{i}.p{j}.value"), "To", "text", value));
             }
             let legend = if i == stored.len() {
@@ -754,6 +751,8 @@ pub(in crate::ui) fn apply(panel: &mut Value, form: &HashMap<String, String>) {
     }
     if changed("std.ov") {
         let old: Vec<Value> = list(&panel["fieldConfig"]["overrides"]).to_vec();
+        let kind = panel["type"].as_str().unwrap_or("timeseries").to_owned();
+        let drawing = fields::drawing(&kind);
         let mut overrides = Vec::new();
         for i in 0..rows("std.ov", "matcher") {
             let one = old.get(i).cloned().unwrap_or(Value::Null);
@@ -761,7 +760,8 @@ pub(in crate::ui) fn apply(panel: &mut Value, form: &HashMap<String, String>) {
                 typed(&format!("std.ov{i}.matcher")),
                 typed(&format!("std.ov{i}.options")),
             );
-            let was = editable(&one);
+            let was = editable(&one, &drawing);
+            let mut sent = Vec::new();
             let mut properties = Vec::new();
             for j in 0.. {
                 let Some(set) = form.get(&format!("std.ov{i}.p{j}.id")) else {
@@ -771,18 +771,28 @@ pub(in crate::ui) fn apply(panel: &mut Value, form: &HashMap<String, String>) {
                 if set.is_empty() {
                     continue;
                 }
+                sent.push(set.clone());
                 let before = was.get(j).copied().filter(|p| p["id"] == set.as_str());
-                properties.push(match before {
-                    Some(same) if property_text(set, &same["value"]).trim() == value => same.clone(),
-                    _ => {
-                        let old = before.map_or(&Value::Null, |p| &p["value"]);
-                        json!({ "id": set, "value": property_value(set, &value, old) })
+                // A property keeps what it is stored as while its box says the same.
+                let stored = before.or_else(|| list(&one["properties"]).iter().find(|p| p["id"] == set.as_str()));
+                if let Some(same) = stored.filter(|p| property_text(set, &p["value"]).trim() == value) {
+                    properties.push(same.clone());
+                } else if drawing.iter().any(|d| d.0 == set.as_str()) {
+                    // What the setting cannot take leaves the stored value.
+                    match fields::drawn_value(&kind, set, &value) {
+                        Some(value) => properties.push(json!({ "id": set, "value": value })),
+                        None => properties.extend(stored.cloned()),
                     }
-                });
+                } else {
+                    let old = stored.map_or(&Value::Null, |p| &p["value"]);
+                    properties.push(json!({ "id": set, "value": property_value(set, &value, old) }));
+                }
             }
-            let others = list(&one["properties"])
-                .iter()
-                .filter(|p| !p["id"].as_str().is_some_and(known));
+            // Properties without boxes stay.
+            let others = list(&one["properties"]).iter().filter(|p| {
+                let id = p["id"].as_str().unwrap_or_default();
+                !known(id) && !drawing.iter().any(|d| d.0 == id) && !sent.iter().any(|s| s == id)
+            });
             properties.extend(others.cloned());
             if matched.is_empty() && properties.is_empty() {
                 continue;
@@ -880,6 +890,31 @@ mod tests {
         assert_eq!(properties[0], json!({ "id": "unit", "value": "s" }));
         assert_eq!(properties[1]["value"][0]["onClick"], 1);
         assert_eq!(properties[2], json!({ "id": "custom.width", "value": 90 }));
+    }
+
+    #[test]
+    fn an_override_sets_the_drawing_of_one_series() {
+        let mut after = json!({ "type": "timeseries" });
+        let mut form = posted(&after);
+        for (name, value) in [
+            ("std.ov0.options", "api"),
+            ("std.ov0.p0.id", "custom.lineWidth"),
+            ("std.ov0.p0.value", "4"),
+        ] {
+            form.insert(name.into(), value.into());
+        }
+        apply(&mut after, &form);
+        let properties = &after["fieldConfig"]["overrides"][0]["properties"];
+        assert_eq!(properties[0], json!({ "id": "custom.lineWidth", "value": 4 }));
+        let mut form = posted(&after);
+        form.insert("std.ov0.p0.value".into(), "wide".into());
+        apply(&mut after, &form);
+        assert_eq!(after["fieldConfig"]["overrides"][0]["properties"][0]["value"], 4);
+        assert_eq!(
+            fields::drawn_value("timeseries", "custom.drawStyle", "bars"),
+            Some(json!("bars"))
+        );
+        assert_eq!(fields::drawn_value("timeseries", "custom.drawStyle", "ovals"), None);
     }
 
     #[test]
