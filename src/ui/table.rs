@@ -11,7 +11,6 @@ use serde_json::Value;
 use super::{
     chart::clock,
     dashboards::encode,
-    links,
     options::{self, Jump, Level, Options},
     units,
 };

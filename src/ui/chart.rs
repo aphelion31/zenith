@@ -94,10 +94,10 @@ struct View<'a> {
     summary: String,
     dated: bool,
     /// (name of each reducer in the legend, the values per series).
-    legend: Option<Legend<'a>>,
+    legend: Option<Legend>,
 }
 
-struct Legend<'a> {
+struct Legend {
     table: bool,
     right: bool,
     calcs: Vec<&'static str>,
@@ -176,9 +176,12 @@ struct Stat {
     change: Option<String>,
 }
 
+/// A value of the data table with its data links.
+type Linked = Option<(String, Vec<Jump>)>;
+
 struct Table {
     names: Vec<(usize, &'static str, String)>,
-    rows: Vec<(i64, String, Vec<Option<(String, Vec<Jump>)>>)>,
+    rows: Vec<(i64, String, Vec<Linked>)>,
 }
 
 impl Chart {
