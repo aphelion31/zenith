@@ -20,7 +20,7 @@ use crate::{
     data::query::{Range, instant, run_queries},
     error::Error,
     session::Session,
-    ui::{board_panels, default_source, panel_queries},
+    ui::{Wanted, board_panels, default_source, panel_queries, render_image},
 };
 
 const MAX_DASHBOARDS: usize = 10;
@@ -170,7 +170,11 @@ async fn check(pool: &PgPool, org_id: i64, spec: &Spec) -> Result<(), Error> {
     if spec.name.trim().is_empty() || spec.name.len() > 200 {
         return Err(bad("A report needs a name of at most 200 characters"));
     }
-    if spec.formats.iter().any(|f| !matches!(f.as_str(), "pdf" | "csv")) {
+    if spec
+        .formats
+        .iter()
+        .any(|f| !matches!(f.as_str(), "pdf" | "csv" | "image"))
+    {
         return Err(bad("Formats are pdf and csv"));
     }
     if spec.dashboards.is_empty() || spec.dashboards.len() > MAX_DASHBOARDS {
@@ -431,6 +435,21 @@ async fn compose(pool: &PgPool, org_id: i64, spec: &Spec, to: &str) -> Result<Ma
     if formats.iter().any(|f| f == "csv") {
         attachments.push(("report.csv".into(), "text/csv; charset=utf-8", csv(&all).into_bytes()));
     }
+    if formats.iter().any(|f| f == "image") {
+        for (n, item) in spec.dashboards.iter().enumerate() {
+            let range = if item.time_range.is_null() {
+                &spec.options["timeRange"]
+            } else {
+                &item.time_range
+            };
+            let name = format!("dashboard-{}.png", n + 1);
+            attachments.push((
+                name,
+                "image/png",
+                picture(pool, org_id, &item.dashboard.uid, range).await?,
+            ));
+        }
+    }
     Ok(Mail {
         to,
         single: false,
@@ -439,6 +458,30 @@ async fn compose(pool: &PgPool, org_id: i64, spec: &Spec, to: &str) -> Result<Ma
         reply_to: spec.reply_to.clone(),
         attachments,
     })
+}
+
+/// A whole dashboard as PNG, with the permissions a report's tables are read with.
+async fn picture(pool: &PgPool, org_id: i64, uid: &str, range: &Value) -> Result<Vec<u8>, Error> {
+    let admin = Session {
+        account_id: 0,
+        email: String::new(),
+        name: String::new(),
+        is_admin: false,
+        org_id,
+        org_role: "Admin".into(),
+    };
+    let pairs = ["from", "to"].into_iter().filter_map(|key| {
+        let value = range[key].as_str().filter(|v| !v.is_empty())?;
+        Some((key.to_owned(), value.to_owned()))
+    });
+    let wanted = Wanted {
+        width: 1000,
+        height: 500,
+        scale: 1,
+        dark: false,
+        pairs: pairs.collect(),
+    };
+    render_image(pool, &admin, uid, None, &wanted).await
 }
 
 async fn spec_of(pool: &PgPool, org_id: i64, id: i64) -> Result<Spec, Error> {
@@ -896,7 +939,7 @@ mod tests {
     #[sqlx::test]
     async fn due_reports_are_sent_once_with_their_files(pool: PgPool) {
         board(&pool).await;
-        let report = json!({ "name": "Weekly", "recipients": "a@example.com", "formats": ["pdf", "csv"],
+        let report = json!({ "name": "Weekly", "recipients": "a@example.com", "formats": ["pdf", "csv", "image"],
             "dashboards": [{ "dashboard": { "uid": "d1" } }],
             "schedule": { "frequency": "weekly", "startDate": "2030-01-01T00:00:00Z" } });
         root(&pool, "POST", "/api/reports", report).await;
@@ -917,7 +960,7 @@ mod tests {
             let names: Vec<&str> = sent[0].attachments.iter().map(|a| a.0.as_str()).collect();
             assert_eq!(
                 (sent[0].subject.as_str(), names),
-                ("Weekly", vec!["report.pdf", "report.csv"])
+                ("Weekly", vec!["report.pdf", "report.csv", "dashboard-1.png"])
             );
         }
         // An owner who lost the Admin role sends nothing.
