@@ -21,7 +21,15 @@ use crate::{
 const PATH: &str = "/api/v1/provisioning/contact-points";
 const REDACTED: &str = "[REDACTED]";
 /// The settings that decide where a credential is sent.
-const ADDRESSES: [&str; 5] = ["url", "apiUrl", "api_url", "endpointUrl", "brokerUrl"];
+const ADDRESSES: [&str; 7] = [
+    "url",
+    "apiUrl",
+    "api_url",
+    "endpointUrl",
+    "brokerUrl",
+    "sts_url",
+    "oauth2.token_url",
+];
 const NOT_FOUND: Error = Error::new(StatusCode::NOT_FOUND, "No contact point with this uid");
 const IN_USE: Error = Error::new(
     StatusCode::CONFLICT,
@@ -168,7 +176,10 @@ fn split(
     let address = |plain: &Map<String, Value>, secrets: &Secrets, name: &str| {
         let value = secrets.get(name).map(String::as_str);
         value
-            .or_else(|| plain.get(name).and_then(Value::as_str))
+            .or_else(|| match name.split_once('.') {
+                Some((outer, inner)) => plain.get(outer)?.get(inner)?.as_str(),
+                None => plain.get(name)?.as_str(),
+            })
             .filter(|value| !value.is_empty())
             .map(str::to_owned)
     };

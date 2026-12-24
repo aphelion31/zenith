@@ -34,6 +34,7 @@ fn built(kind: &str, settings: Value, status: Status) -> Outgoing {
         note: &note,
         title: "T".into(),
         text: "M".into(),
+        payload: None,
     };
     let now = "2026-12-24T07:00:00Z".parse().unwrap();
     build(kind, settings.as_object().unwrap(), &message, now).unwrap_or_else(|e| panic!("{kind}: {e}"))
@@ -66,7 +67,7 @@ fn every_http_integration_builds_its_documented_request() {
         ("discord", json!({ "url": url }), url, "/content", "**T**\nM"),
         ("telegram", json!({ "bottoken": "1:ab", "chatid": -5 }), "https://api.telegram.org/bot1:ab/sendMessage", "/chat_id", "-5"),
         ("teams", json!({ "url": url }), url, "/attachments/0/content/body/0/text", "T"),
-        ("googlechat", json!({ "url": url }), url, "/text", "*T*\nM"),
+        ("googlechat", json!({ "url": url }), url, "/cardsV2/0/card/header/title", "T"),
         ("pagerduty", json!({ "integrationKey": "k" }), "https://events.pagerduty.com/v2/enqueue", "/event_action", "trigger"),
         ("opsgenie", json!({ "apiKey": "k" }), "https://api.opsgenie.com/v2/alerts", "/message", "T"),
         ("pushover", json!({ "apiToken": "a", "userKey": "u" }), "https://api.pushover.net/1/messages.json", "/user", "u"),
@@ -240,6 +241,7 @@ async fn mqtt_publishes_once_and_waits_for_the_broker() {
     let mqtt = Mqtt {
         qos: 1,
         retain: false,
+        certificates: Default::default(),
         host: "b".into(),
         port: 1883,
         tls: false,
@@ -427,6 +429,7 @@ fn pictures_are_attached_or_linked() {
             note: &note,
             title: "T".into(),
             text: "M".into(),
+            payload: None,
         };
         let now = "2026-12-24T07:00:00Z".parse().unwrap();
         match build(kind, settings.as_object().unwrap(), &message, now).unwrap() {
@@ -447,4 +450,248 @@ fn pictures_are_attached_or_linked() {
     let pushover = json!({ "apiToken": "a", "userKey": "u" });
     assert!(built("pushover", pushover, None).1.contains("name=\"attachment\""));
     assert!(built("discord", hook, None).1.contains("name=\"files[0]\""));
+}
+
+/// A server that answers each path with its text and remembers what was asked.
+async fn stand_in(replies: &'static [(&'static str, &'static str)]) -> (String, Arc<Mutex<Vec<String>>>) {
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let log = asked.clone();
+    let app = Router::new().fallback(move |request: Incoming| {
+        let log = log.clone();
+        async move {
+            let (head, body) = request.into_parts();
+            let body = axum::body::to_bytes(body, 1 << 20).await.unwrap();
+            let target = head.uri.to_string();
+            let auth = head.headers.get("authorization").and_then(|value| value.to_str().ok());
+            let line = format!(
+                "{} {target} {} {}",
+                head.method,
+                auth.unwrap_or_default(),
+                String::from_utf8_lossy(&body)
+            );
+            log.lock().unwrap().push(line);
+            let found = replies.iter().find(|(part, _)| target.contains(part));
+            (StatusCode::OK, found.map_or("{}", |(_, reply)| reply))
+        }
+    });
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    (url, asked)
+}
+
+fn settings(value: Value) -> Settings {
+    value.as_object().cloned().unwrap()
+}
+
+async fn sent(kind: &str, value: Value, status: Status) -> Result<(), String> {
+    let note = note(status);
+    let library = Vec::new();
+    let settings = settings(value);
+    let message = message(&settings, &library, &note);
+    send(build(kind, &settings, &message, Utc::now()).map_err(str::to_owned)?).await
+}
+
+#[tokio::test]
+async fn a_webhook_sends_its_own_payload_with_a_client_credentials_token() {
+    let (url, asked) = stand_in(&[("/token", r#"{"access_token":"t0k"}"#)]).await;
+    let value = json!({
+        "url": format!("{url}/hook"),
+        "payload": { "template": "{{ .Status }} for {{ .Vars.team }}", "vars": { "team": "ops" } },
+        "oauth2": { "client_id": "id", "token_url": format!("{url}/token"), "scopes": ["a", "b"] },
+        "oauth2.client_secret": "s"
+    });
+    sent("webhook", value, Status::Firing).await.unwrap();
+    let asked = asked.lock().unwrap();
+    assert_eq!(
+        asked[0],
+        "POST /token Basic aWQ6cw== grant_type=client_credentials&scope=a+b"
+    );
+    assert_eq!(asked[1], "POST /hook Bearer t0k firing for ops");
+}
+
+#[tokio::test]
+async fn jira_resolves_and_reopens_by_transition_name() {
+    let (open, asked) = stand_in(&[
+        ("statusCategory+%21%3D", r#"{"issues":[{"key":"OPS-1"}]}"#),
+        ("/transitions", r#"{"transitions":[{"id":"31","name":"Done"}]}"#),
+    ])
+    .await;
+    let value = |url: &str| {
+        json!({ "api_url": url, "api_token": "p", "project": "OPS",
+            "resolve_transition": "done", "reopen_transition": "Done" })
+    };
+    sent("jira", value(&open), Status::Resolved).await.unwrap();
+    let asked = asked.lock().unwrap().clone();
+    let [.., moved, noted] = asked.as_slice() else {
+        panic!("{asked:?}")
+    };
+    assert!(moved.starts_with("POST /rest/api/2/issue/OPS-1/transitions"), "{moved}");
+    assert!(moved.ends_with(r#"{"transition":{"id":"31"}}"#), "{moved}");
+    // Last, so that trying a failed transition again does not repeat the comment.
+    assert!(noted.starts_with("POST /rest/api/2/issue/OPS-1/comment"), "{noted}");
+
+    let (done, asked) = stand_in(&[
+        ("statusCategory+%21%3D", r#"{"issues":[]}"#),
+        ("statusCategory+%3D", r#"{"issues":[{"key":"OPS-2"}]}"#),
+        ("/transitions", r#"{"transitions":[{"id":"11","name":"Done"}]}"#),
+    ])
+    .await;
+    sent("jira", value(&done), Status::Firing).await.unwrap();
+    let asked = asked.lock().unwrap();
+    assert!(
+        asked
+            .iter()
+            .any(|line| line.starts_with("POST /rest/api/2/issue/OPS-2/transitions")),
+        "{asked:?}"
+    );
+    assert!(
+        !asked.iter().any(|line| line.starts_with("POST /rest/api/2/issue ")),
+        "{asked:?}"
+    );
+}
+
+#[tokio::test]
+async fn sns_publishes_with_the_credentials_of_an_assumed_role() {
+    const ROLE: &str = "<AssumeRoleResponse><AccessKeyId>TEMP</AccessKeyId>\
+        <SecretAccessKey>s2</SecretAccessKey><SessionToken>tok</SessionToken></AssumeRoleResponse>";
+    let (url, asked) = stand_in(&[("/sts", ROLE)]).await;
+    let value = json!({ "region": "eu-west-1", "access_key": "AKID", "secret_key": "S",
+        "phone_number": "+620000", "role_arn": "arn:aws:iam::1:role/r",
+        "api_url": format!("{url}/sns"), "sts_url": format!("{url}/sts") });
+    sent("sns", value, Status::Firing).await.unwrap();
+    let asked = asked.lock().unwrap();
+    assert!(
+        asked[0].contains("Credential=AKID/") && asked[0].contains("/sts/aws4_request"),
+        "{asked:?}"
+    );
+    assert!(
+        asked[0].contains("Action=AssumeRole") && asked[0].contains("role%2Fr"),
+        "{asked:?}"
+    );
+    assert!(
+        asked[1].contains("Credential=TEMP/") && asked[1].contains("x-amz-security-token"),
+        "{asked:?}"
+    );
+    assert!(asked[1].contains("PhoneNumber=%2B620000"), "{asked:?}");
+
+    for bad in [
+        json!({ "region": "eu-west-1", "access_key": "A", "secret_key": "S" }),
+        json!({ "region": "eu-west-1", "access_key": "A", "secret_key": "S", "topic_arn": "t", "target_arn": "u" }),
+    ] {
+        assert!(check("sns", &settings(bad.clone())).is_err(), "{bad}");
+    }
+}
+
+#[test]
+fn email_and_google_chat_show_the_page_and_the_picture() {
+    let mut note = note(Status::Firing);
+    note.image = Some(super::super::notification::Image {
+        png: vec![1, 2, 3],
+        url: None,
+    });
+    fn message(note: &Notification) -> Message<'_> {
+        Message {
+            note,
+            title: "<T>".into(),
+            text: "a\nb".into(),
+            payload: None,
+        }
+    }
+    let built = email(&settings(json!({ "addresses": "a@example.com" })), &message(&note)).unwrap();
+    let Outgoing::Mail(mail) = built else {
+        panic!("email");
+    };
+    assert!(mail.html.contains("<h2>&lt;T&gt;</h2><p>a<br>b</p>"), "{}", mail.html);
+    assert!(mail.html.contains("src=\"cid:alert\""), "{}", mail.html);
+    assert_eq!(mail.picture, [1, 2, 3]);
+    let shown = String::from_utf8(
+        Mime::builder()
+            .from("a@example.com".parse().unwrap())
+            .to("a@example.com".parse().unwrap())
+            .multipart(content(&mail).unwrap())
+            .unwrap()
+            .formatted(),
+    )
+    .unwrap();
+    assert!(
+        shown.contains("multipart/related") && shown.contains("Content-ID: <alert>"),
+        "{shown}"
+    );
+
+    note.image = Some(super::super::notification::Image {
+        png: Vec::new(),
+        url: Some("https://img.example/a.png".into()),
+    });
+    let built = googlechat(&settings(json!({ "url": "https://chat.example" })), &message(&note)).unwrap();
+    let Outgoing::Http(request) = built else {
+        panic!("googlechat");
+    };
+    let body: Value = serde_json::from_slice(&request.body).unwrap();
+    let widgets = &body["cardsV2"][0]["card"]["sections"][0]["widgets"];
+    assert_eq!(widgets[0]["textParagraph"]["text"], "a<br>b");
+    assert_eq!(widgets[1]["image"]["imageUrl"], "https://img.example/a.png");
+}
+
+#[tokio::test]
+async fn a_broker_behind_its_own_authority_gets_the_client_certificate() {
+    use tokio_rustls::{
+        TlsAcceptor,
+        rustls::{
+            RootCertStore, ServerConfig,
+            crypto::ring,
+            pki_types::{PrivateKeyDer, PrivatePkcs8KeyDer},
+            server::WebPkiClientVerifier,
+        },
+    };
+    let own = |name: &str| rcgen::generate_simple_self_signed(vec![name.to_owned()]).unwrap();
+    let (server, client) = (own("127.0.0.1"), own("client"));
+    #[allow(deprecated)]
+    let provider = Arc::new(ring::default_provider());
+    let mut trusted = RootCertStore::empty();
+    trusted.add(client.cert.der().clone()).unwrap();
+    let verifier = WebPkiClientVerifier::builder_with_provider(Arc::new(trusted), provider.clone())
+        .build()
+        .unwrap();
+    let key = PrivateKeyDer::from(PrivatePkcs8KeyDer::from(server.signing_key.serialize_der()));
+    let config = ServerConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .unwrap()
+        .with_client_cert_verifier(verifier)
+        .with_single_cert(vec![server.cert.der().clone()], key)
+        .unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let acceptor = TlsAcceptor::from(Arc::new(config));
+    let broker = tokio::spawn(async move {
+        let mut greeted = Vec::new();
+        for _ in 0..2 {
+            let (stream, _) = listener.accept().await.unwrap();
+            let Ok(mut stream) = acceptor.accept(stream).await else {
+                continue;
+            };
+            let mut head = [0; 2];
+            stream.read_exact(&mut head).await.unwrap();
+            greeted.push(head[0]);
+            let mut rest = vec![0; usize::from(head[1])];
+            stream.read_exact(&mut rest).await.unwrap();
+            stream.write_all(&[0x20, 2, 0, 0]).await.unwrap();
+            // Quality 0 needs no answer.
+            let mut left = Vec::new();
+            let _ = stream.read_to_end(&mut left).await;
+        }
+        greeted
+    });
+    let value = |tls: Value| {
+        json!({ "brokerUrl": format!("ssl://127.0.0.1:{port}"), "topic": "t", "qos": "0",
+            "tlsConfig": tls, "tlsConfig.clientKey": client.signing_key.serialize_pem() })
+    };
+    let unknown = json!({ "clientCertificate": client.cert.pem() });
+    assert!(
+        sent("mqtt", value(unknown), Status::Firing).await.is_err(),
+        "unknown authority"
+    );
+    let known = json!({ "clientCertificate": client.cert.pem(), "caCertificate": server.cert.pem() });
+    sent("mqtt", value(known), Status::Firing).await.unwrap();
+    assert_eq!(broker.await.unwrap(), [0x10]);
 }
