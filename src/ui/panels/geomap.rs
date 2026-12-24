@@ -78,6 +78,7 @@ struct View<'a> {
     shapes: Vec<String>,
     links: String,
     photos: Vec<geolayers::Photo>,
+    areas: Vec<geolayers::Area>,
     credit: &'a str,
 }
 
@@ -235,6 +236,7 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
     let mut shapes = Vec::new();
     let mut links = String::new();
     let mut photos = Vec::new();
+    let mut areas = Vec::new();
     for (i, layer) in chosen.iter().take(MAX_LAYERS).enumerate() {
         match layer["type"].as_str().unwrap_or_default() {
             // The night at the end of the range.
@@ -262,6 +264,20 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
                 }
                 continue;
             }
+            "dynamic-geojson" => {
+                let src = layer["config"]["src"].as_str().unwrap_or_default();
+                let column = layer["config"]["idField"]
+                    .as_str()
+                    .filter(|c| !c.is_empty())
+                    .unwrap_or("id");
+                areas = geolayers::areas(panel, &panel.json["__geojson"][src], column, &options, project);
+                if areas.is_empty() {
+                    notes.push(
+                        "A GeoJSON layer could not be read. It takes an http or https address of a public host.".into(),
+                    );
+                }
+                continue;
+            }
             "photos" => {
                 let column = layer["config"]["src"]
                     .as_str()
@@ -278,8 +294,12 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         let before = found.len();
         lost += places(panel, &options, layer, i % 4, &mut found);
         found[before..].iter_mut().for_each(|p| p.y = project(p.lat));
+        // Only where it was last.
+        if layer["type"] == "last-point-tracker" && found.len() > before + 1 {
+            found.drain(before..found.len() - 1);
+        }
         match layer["type"].as_str().unwrap_or("markers") {
-            "markers" | "heatmap" | "network" => {}
+            "markers" | "heatmap" | "network" | "last-point-tracker" => {}
             "route" => {
                 let path: Vec<String> = found[before..]
                     .iter()
@@ -339,6 +359,7 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         shapes,
         links,
         photos,
+        areas,
         credit: panel.json["__tiles"]["credit"]
             .as_str()
             .filter(|_| panel.json["options"]["controls"]["showAttribution"] != false)
