@@ -48,7 +48,6 @@ struct View<'a> {
     id: &'a str,
     title: &'a str,
     stat: bool,
-    total: usize,
     /// The count as shown, its urgency, the words for it, and whether the box is outlined.
     count: (String, &'static str, String, bool),
     rules: Vec<Rule>,
@@ -260,7 +259,6 @@ pub async fn draw(l: &Listing<'_>) -> Result<String, Error> {
         id: l.id,
         title: l.title,
         stat: l.text("viewMode") == "stat",
-        total,
         count: counted(l, total),
         rules,
         groups,
@@ -331,7 +329,6 @@ mod tests {
             id: "p",
             title: "T",
             stat: false,
-            total: 50,
             count: (String::new(), "", String::new(), false),
             rules: vec![rule],
             groups: None,
