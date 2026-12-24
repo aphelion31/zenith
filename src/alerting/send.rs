@@ -11,6 +11,7 @@ use lettre::{
     transport::smtp::{
         authentication::Credentials,
         client::{Tls, TlsParameters},
+        extension::ClientId,
     },
 };
 use reqwest::{Method, Url};
@@ -44,6 +45,22 @@ pub struct Request {
     pub url: String,
     pub headers: Vec<(&'static str, String)>,
     pub body: Vec<u8>,
+    /// Headers named by the settings.
+    pub extra: Vec<(String, String)>,
+    pub tls: http::Tls,
+}
+
+impl Default for Request {
+    fn default() -> Self {
+        Self {
+            method: Method::POST,
+            url: String::new(),
+            headers: Vec::new(),
+            body: Vec::new(),
+            extra: Vec::new(),
+            tls: http::Tls::default(),
+        }
+    }
 }
 
 #[derive(Debug, Default)]
@@ -69,6 +86,9 @@ pub struct Mqtt {
     pub password: Option<String>,
     pub topic: String,
     pub payload: Vec<u8>,
+    /// 0 sends without waiting, 1 waits for the broker to confirm.
+    pub qos: u8,
+    pub retain: bool,
 }
 
 #[derive(Debug)]
@@ -96,7 +116,13 @@ pub enum Outgoing {
 /// The settings of each type that are credentials.
 pub fn secret_settings(kind: &str) -> &'static [&'static str] {
     match kind {
-        "webhook" | "oncall" => &["password", "authorization_credentials"],
+        "webhook" => &[
+            "password",
+            "authorization_credentials",
+            "hmacConfig.secret",
+            "tlsConfig.clientKey",
+        ],
+        "oncall" => &["password", "authorization_credentials"],
         "slack" => &["url", "token"],
         "discord" | "teams" | "googlechat" | "victorops" => &["url"],
         "telegram" => &["bottoken"],
@@ -164,7 +190,31 @@ fn post(url: String, mut headers: Vec<(&'static str, String)>, body: &Value) -> 
         url,
         headers,
         body: body.to_string().into_bytes(),
+        ..Request::default()
     })
+}
+
+/// Copies the settings that are set under the names the service uses.
+fn copy(settings: &Settings, body: &mut Value, names: &[(&str, &str)]) {
+    for (setting, field) in names {
+        if let Some(value) = get(settings, setting) {
+            body[*field] = json!(value);
+        }
+    }
+}
+
+/// A setting that is a list, or a text separated by commas.
+fn list(settings: &Settings, name: &str) -> Vec<String> {
+    match settings.get(name) {
+        Some(Value::Array(items)) => items.iter().filter_map(Value::as_str).map(str::to_owned).collect(),
+        _ => get(settings, name)
+            .unwrap_or_default()
+            .split(',')
+            .map(str::trim)
+            .filter(|item| !item.is_empty())
+            .map(str::to_owned)
+            .collect(),
+    }
 }
 
 fn firing(message: &Message) -> bool {
@@ -198,7 +248,7 @@ fn full_json(message: &Message) -> Value {
     body
 }
 
-fn webhook(s: &Settings, m: &Message) -> Result<Outgoing, &'static str> {
+fn webhook(s: &Settings, m: &Message, now: DateTime<Utc>) -> Result<Outgoing, &'static str> {
     let method = match get(s, "httpMethod").as_deref() {
         None | Some("POST") => Method::POST,
         Some("PUT") => Method::PUT,
@@ -206,11 +256,56 @@ fn webhook(s: &Settings, m: &Message) -> Result<Outgoing, &'static str> {
     };
     let mut headers = authorization(s);
     headers.push(("content-type", "application/json".into()));
+    let mut body = full_json(m);
+    let most = get(s, "maxAlerts").and_then(|most| most.parse::<usize>().ok());
+    if let (Some(most @ 1..), Some(alerts)) = (most, body["alerts"].as_array_mut()) {
+        let cut = alerts.len().saturating_sub(most);
+        alerts.truncate(most);
+        body["truncatedAlerts"] = json!(cut);
+    }
+    let body = body.to_string();
+
+    let mut extra = Vec::new();
+    for (name, value) in s.get("headers").and_then(Value::as_object).into_iter().flatten() {
+        let value = value.as_str().ok_or("Header values are text")?;
+        if ["host", "content-length", "content-type", "authorization"].contains(&&*name.to_ascii_lowercase()) {
+            return Err("headers cannot replace Host, Content-Length, Content-Type or Authorization");
+        }
+        extra.push((name.clone(), value.to_owned()));
+    }
+    if let Some(secret) = get(s, "hmacConfig.secret") {
+        let config = &s.get("hmacConfig").cloned().unwrap_or_default();
+        let named = |name: &str| config[name].as_str().filter(|name| !name.is_empty()).map(str::to_owned);
+        let signed = match named("timestampHeader") {
+            Some(header) => {
+                let time = now.timestamp().to_string();
+                extra.push((header, time.clone()));
+                format!("{time}:{body}")
+            }
+            None => body.clone(),
+        };
+        let header = named("header").unwrap_or_else(|| "X-Grafana-Alerting-Signature".into());
+        extra.push((header, hex::encode(hmac(secret.as_bytes(), &signed))));
+    }
+
+    let config = s.get("tlsConfig").cloned().unwrap_or_default();
+    let pem = |name: &str| config[name].as_str().filter(|pem| !pem.is_empty());
+    let identity = match (pem("clientCertificate"), get(s, "tlsConfig.clientKey")) {
+        (Some(certificate), Some(key)) => Some(format!("{certificate}\n{key}")),
+        (None, None) => None,
+        _ => return Err("A client certificate needs both clientCertificate and clientKey"),
+    };
     Ok(Outgoing::Http(Request {
         method,
         url: web(&need(s, "url", "A webhook needs a url")?)?,
         headers,
-        body: full_json(m).to_string().into_bytes(),
+        body: body.into_bytes(),
+        extra,
+        tls: http::Tls {
+            skip_verify: config["insecureSkipVerify"] == true,
+            ca: pem("caCertificate").map(str::to_owned),
+            identity,
+        },
     }))
 }
 
@@ -225,16 +320,33 @@ fn oncall(s: &Settings, m: &Message) -> Result<Outgoing, &'static str> {
 }
 
 fn slack(s: &Settings, m: &Message) -> Result<Outgoing, &'static str> {
-    let mut body = json!({ "text": format!("*{}*\n{}", m.title, m.text) });
-    for (setting, field) in [
-        ("username", "username"),
-        ("icon_emoji", "icon_emoji"),
-        ("recipient", "channel"),
-    ] {
-        if let Some(value) = get(s, setting) {
-            body[field] = json!(value);
-        }
+    let color = get(s, "color").unwrap_or_else(|| if firing(m) { "#d63232".into() } else { "#2e9e5b".into() });
+    let mut card = json!({ "color": color, "title": m.title, "text": m.text, "fallback": m.title });
+    if !m.note.url.is_empty() {
+        card["title_link"] = json!(m.note.url);
     }
+    let mut mentions: Vec<String> = Vec::new();
+    match get(s, "mentionChannel").as_deref() {
+        None => {}
+        Some(who @ ("here" | "channel")) => mentions.push(format!("<!{who}>")),
+        Some(_) => return Err("mentionChannel is here or channel"),
+    }
+    mentions.extend(list(s, "mentionUsers").iter().map(|id| format!("<@{id}>")));
+    mentions.extend(list(s, "mentionGroups").iter().map(|id| format!("<!subteam^{id}>")));
+    let mut body = json!({ "attachments": [card] });
+    if !mentions.is_empty() {
+        body["text"] = json!(mentions.join(" "));
+    }
+    copy(
+        s,
+        &mut body,
+        &[
+            ("username", "username"),
+            ("icon_emoji", "icon_emoji"),
+            ("icon_url", "icon_url"),
+            ("recipient", "channel"),
+        ],
+    );
     if let Some(token) = get(s, "token") {
         if body["channel"].is_null() {
             return Err("Slack with a token needs a recipient");
@@ -249,10 +361,10 @@ fn slack(s: &Settings, m: &Message) -> Result<Outgoing, &'static str> {
 fn discord(s: &Settings, m: &Message) -> Result<Outgoing, &'static str> {
     let content = format!("**{}**\n{}", m.title, m.text);
     let mut body = json!({ "content": cut(&content, 2000), "allowed_mentions": { "parse": [] } });
-    for name in ["username", "avatar_url"] {
-        if let Some(value) = get(s, name) {
-            body[name] = json!(value);
-        }
+    copy(s, &mut body, &[("username", "username"), ("avatar_url", "avatar_url")]);
+    // The webhook has its own name, this keeps it.
+    if flag(s, "use_discord_username") {
+        body.as_object_mut().map(|body| body.remove("username"));
     }
     let url = web(&need(s, "url", "Discord needs a webhook url")?)?;
     Ok(post(url, Vec::new(), &body))
@@ -265,9 +377,18 @@ fn telegram(s: &Settings, m: &Message) -> Result<Outgoing, &'static str> {
     }
     let text = format!("{}\n{}", m.title, m.text);
     let mut body = json!({ "chat_id": need(s, "chatid", "Telegram needs a chatid")?, "text": cut(&text, 4096) });
-    for name in ["message_thread_id", "parse_mode"] {
-        if let Some(value) = get(s, name) {
-            body[name] = json!(value);
+    copy(
+        s,
+        &mut body,
+        &[("message_thread_id", "message_thread_id"), ("parse_mode", "parse_mode")],
+    );
+    for (setting, field) in [
+        ("disable_notifications", "disable_notification"),
+        ("protect_content", "protect_content"),
+        ("disable_web_page_preview", "disable_web_page_preview"),
+    ] {
+        if flag(s, setting) {
+            body[field] = json!(true);
         }
     }
     let base = endpoint(s, "apiUrl", "https://api.telegram.org")?;
@@ -279,9 +400,19 @@ fn teams(s: &Settings, m: &Message) -> Result<Outgoing, &'static str> {
     let block = |text: &str| json!({ "type": "TextBlock", "text": text, "wrap": true });
     let mut title = block(&m.title);
     title["weight"] = json!("Bolder");
+    let mut blocks = vec![title];
+    if let Some(section) = get(s, "sectiontitle") {
+        let mut section = block(&section);
+        section["weight"] = json!("Bolder");
+        blocks.push(section);
+    }
+    blocks.push(block(&m.text));
+    let mut card = json!({ "type": "AdaptiveCard", "version": "1.4", "body": blocks });
+    if !m.note.url.is_empty() {
+        card["actions"] = json!([{ "type": "Action.OpenUrl", "title": "Alerts", "url": m.note.url }]);
+    }
     let body = json!({ "type": "message", "attachments": [{
-        "contentType": "application/vnd.microsoft.card.adaptive",
-        "content": { "type": "AdaptiveCard", "version": "1.4", "body": [title, block(&m.text)] },
+        "contentType": "application/vnd.microsoft.card.adaptive", "content": card,
     }] });
     let url = web(&need(s, "url", "Teams needs a webhook url")?)?;
     Ok(post(url, Vec::new(), &body))
@@ -299,7 +430,7 @@ fn pagerduty(s: &Settings, m: &Message) -> Result<Outgoing, &'static str> {
     if !["critical", "error", "warning", "info"].contains(&severity.as_str()) {
         return Err("severity is critical, error, warning or info");
     }
-    let body = json!({
+    let mut body = json!({
         "routing_key": need(s, "integrationKey", "PagerDuty needs an integrationKey")?,
         "event_action": if firing(m) { "trigger" } else { "resolve" },
         "dedup_key": group_key(m.note),
@@ -310,6 +441,19 @@ fn pagerduty(s: &Settings, m: &Message) -> Result<Outgoing, &'static str> {
         },
         "links": [{ "href": m.note.url, "text": "Alerts" }],
     });
+    copy(s, &mut body, &[("client", "client"), ("client_url", "client_url")]);
+    let payload = &mut body["payload"];
+    copy(
+        s,
+        payload,
+        &[("class", "class"), ("component", "component"), ("group", "group")],
+    );
+    if let Some(summary) = get(s, "summary") {
+        payload["summary"] = json!(cut(&summary, 1024));
+    }
+    for (name, value) in s.get("details").and_then(Value::as_object).into_iter().flatten() {
+        payload["custom_details"][name] = value.clone();
+    }
     let url = endpoint(s, "url", "https://events.pagerduty.com/v2/enqueue")?;
     Ok(post(url, Vec::new(), &body))
 }
@@ -320,14 +464,50 @@ fn opsgenie(s: &Settings, m: &Message) -> Result<Outgoing, &'static str> {
     let headers = vec![("authorization", format!("GenieKey {key}"))];
     let alias = group_key(m.note);
     if !firing(m) {
-        let url = format!("{base}/{alias}/close?identifierType=alias");
-        return Ok(post(url, headers, &json!({ "source": "zenith" })));
+        // Without autoClose the alert stays open and only learns that it resolved.
+        let close = settings_allow(s, "autoClose");
+        let (action, note) = if close {
+            ("close", None)
+        } else {
+            ("notes", Some("Resolved"))
+        };
+        let url = format!("{base}/{alias}/{action}?identifierType=alias");
+        let mut body = json!({ "source": "zenith" });
+        if let Some(note) = note {
+            body["note"] = json!(note);
+        }
+        return Ok(post(url, headers, &body));
     }
-    let body = json!({
-        "message": cut(&m.title, 130), "alias": alias, "description": cut(&m.text, 15000),
-        "details": m.note.common_labels, "source": "zenith",
+    let mut body = json!({
+        "message": cut(&m.title, 130), "alias": alias, "description": cut(&m.text, 15000), "source": "zenith",
     });
+    let labels = &m.note.common_labels;
+    let send_as = get(s, "sendTagsAs").unwrap_or_else(|| "tags".into());
+    if !["tags", "details", "both"].contains(&send_as.as_str()) {
+        return Err("sendTagsAs is tags, details or both");
+    }
+    if send_as != "details" {
+        let tags: Vec<String> = labels.iter().map(|(name, value)| format!("{name}:{value}")).collect();
+        body["tags"] = json!(tags);
+    }
+    if send_as != "tags" {
+        body["details"] = json!(labels);
+    }
+    if settings_allow(s, "overridePriority")
+        && let Some(priority) = labels.get("og_priority")
+        && matches!(priority.as_str(), "P1" | "P2" | "P3" | "P4" | "P5")
+    {
+        body["priority"] = json!(priority);
+    }
+    if let Some(responders) = s.get("responders").filter(|responders| responders.is_array()) {
+        body["responders"] = responders.clone();
+    }
     Ok(post(base, headers, &body))
+}
+
+/// A switch that is on unless the settings turn it off.
+fn settings_allow(settings: &Settings, name: &str) -> bool {
+    !matches!(settings.get(name), Some(Value::Bool(false))) && get(settings, name).as_deref() != Some("false")
 }
 
 fn pushover(s: &Settings, m: &Message) -> Result<Outgoing, &'static str> {
@@ -336,10 +516,19 @@ fn pushover(s: &Settings, m: &Message) -> Result<Outgoing, &'static str> {
         "user": need(s, "userKey", "Pushover needs a userKey")?,
         "title": cut(&m.title, 250), "message": cut(&m.text, 1024), "url": m.note.url,
     });
-    for name in ["priority", "device", "sound"] {
-        if let Some(value) = get(s, name) {
-            body[name] = json!(value);
-        }
+    copy(
+        s,
+        &mut body,
+        &[("device", "device"), ("retry", "retry"), ("expire", "expire")],
+    );
+    let (priority, sound) = if firing(m) {
+        ("priority", "sound")
+    } else {
+        ("okPriority", "okSound")
+    };
+    copy(s, &mut body, &[(priority, "priority"), (sound, "sound")]);
+    if flag(s, "html") {
+        body["html"] = json!(1);
     }
     let url = endpoint(s, "apiUrl", "https://api.pushover.net/1/messages.json")?;
     Ok(post(url, Vec::new(), &body))
@@ -368,7 +557,16 @@ fn webex(s: &Settings, m: &Message) -> Result<Outgoing, &'static str> {
 /// A WeCom group robot.
 fn wecom(s: &Settings, m: &Message) -> Result<Outgoing, &'static str> {
     let text = format!("**{}**\n{}", m.title, m.text);
-    let body = json!({ "msgtype": "markdown", "markdown": { "content": cut(&text, 4096) } });
+    let body = match get(s, "msgtype").as_deref() {
+        None | Some("markdown") => json!({ "msgtype": "markdown", "markdown": { "content": cut(&text, 4096) } }),
+        // Only plain text can mention people.
+        Some("text") => json!({ "msgtype": "text", "text": {
+            "content": cut(&format!("{}\n{}", m.title, m.text), 2048),
+            "mentioned_list": list(s, "mentioned_list"),
+            "mentioned_mobile_list": list(s, "mentioned_mobile_list"),
+        } }),
+        _ => return Err("msgtype is markdown or text"),
+    };
     let url = web(&need(s, "url", "WeCom needs the robot webhook url")?)?;
     Ok(post(url, Vec::new(), &body))
 }
@@ -381,8 +579,12 @@ fn wechat(s: &Settings, m: &Message) -> Result<Outgoing, &'static str> {
     let token_url = Url::parse_with_params(&format!("{base}/gettoken"), [("corpid", corp), ("corpsecret", secret)])
         .map_err(|_| "The URL is not valid")?;
     let text = format!("{}\n{}", m.title, m.text);
+    let kind = get(s, "msgtype").unwrap_or_else(|| "text".into());
+    if kind != "text" && kind != "markdown" {
+        return Err("msgtype is text or markdown");
+    }
     let mut body = json!({
-        "msgtype": "text", "text": { "content": cut(&text, 2048) },
+        "msgtype": kind, kind.as_str(): { "content": cut(&text, 2048) },
         "agentid": need(s, "agent_id", "WeChat needs an agent_id")?,
     });
     for name in ["touser", "toparty", "totag"] {
@@ -410,11 +612,28 @@ fn jira(s: &Settings, m: &Message) -> Result<Outgoing, &'static str> {
         _ => return Err("Jira needs an api_token, or a user and password"),
     };
     let label = format!("zenith-{}", group_key(m.note));
-    let issue = json!({ "fields": {
+    let mut issue = json!({ "fields": {
         "project": { "key": need(s, "project", "Jira needs a project key")? },
         "issuetype": { "name": get(s, "issue_type").unwrap_or_else(|| "Task".into()) },
-        "summary": cut(&m.title, 255), "description": cut(&m.text, 30000), "labels": [label],
+        "summary": cut(&m.title, 255), "description": cut(&m.text, 30000),
     } });
+    let fields = &mut issue["fields"];
+    let mut labels = vec![label.clone()];
+    labels.extend(list(s, "labels"));
+    fields["labels"] = json!(labels);
+    if let Some(priority) = get(s, "priority") {
+        fields["priority"] = json!({ "name": priority });
+    }
+    let components: Vec<Value> = list(s, "components")
+        .iter()
+        .map(|name| json!({ "name": name }))
+        .collect();
+    if !components.is_empty() {
+        fields["components"] = json!(components);
+    }
+    for (name, value) in s.get("fields").and_then(Value::as_object).into_iter().flatten() {
+        fields[name] = value.clone();
+    }
     Ok(Outgoing::Jira {
         base,
         auth,
@@ -487,6 +706,15 @@ fn sns(s: &Settings, m: &Message, now: DateTime<Utc>) -> Result<Outgoing, &'stat
             cut(&m.title.replace(|c: char| !c.is_ascii() || c.is_control(), " "), 100),
         )
         .append_pair("Message", cut(&m.text, 256 << 10));
+    let attributes = s.get("attributes").and_then(Value::as_object).into_iter().flatten();
+    for (number, (name, value)) in (1..).zip(attributes) {
+        let value = value.as_str().ok_or("Message attributes are text")?;
+        let entry = format!("MessageAttributes.entry.{number}");
+        form.query_pairs_mut()
+            .append_pair(&format!("{entry}.Name"), name)
+            .append_pair(&format!("{entry}.Value.DataType"), "String")
+            .append_pair(&format!("{entry}.Value.StringValue"), value);
+    }
     let body = form.query().unwrap_or_default().to_owned();
 
     let time = now.format("%Y%m%dT%H%M%SZ").to_string();
@@ -520,6 +748,7 @@ fn sns(s: &Settings, m: &Message, now: DateTime<Utc>) -> Result<Outgoing, &'stat
             ),
         ],
         body: body.into_bytes(),
+        ..Request::default()
     }))
 }
 
@@ -573,12 +802,18 @@ fn mqtt(s: &Settings, m: &Message) -> Result<Outgoing, &'static str> {
         password: get(s, "password"),
         topic,
         payload,
+        qos: match get(s, "qos").as_deref() {
+            Some("0") => 0,
+            None | Some("1") => 1,
+            _ => return Err("qos is 0 or 1"),
+        },
+        retain: flag(s, "retain"),
     }))
 }
 
 pub fn build(kind: &str, s: &Settings, m: &Message, now: DateTime<Utc>) -> Result<Outgoing, &'static str> {
     match kind {
-        "webhook" => webhook(s, m),
+        "webhook" => webhook(s, m, now),
         "oncall" => oncall(s, m),
         "slack" => slack(s, m),
         "discord" => discord(s, m),
@@ -682,7 +917,7 @@ fn template_data(note: &Notification) -> Value {
 /// A broken custom template falls back to the default text, an alert must still arrive.
 fn message<'a>(settings: &Settings, library: &[(String, String)], note: &'a Notification) -> Message<'a> {
     let data = template_data(note);
-    let custom = |names: [&str; 2], fallback: String| {
+    let custom = |names: &[&str], fallback: String| {
         let Some(source) = names.iter().find_map(|name| get(settings, name)) else {
             return fallback;
         };
@@ -693,16 +928,19 @@ fn message<'a>(settings: &Settings, library: &[(String, String)], note: &'a Noti
     };
     Message {
         note,
-        title: custom(["title", "subject"], default_title(note)),
-        text: custom(["message", "text"], default_text(note)),
+        title: custom(&["title", "subject"], default_title(note)),
+        text: custom(&["message", "text", "description"], default_text(note)),
     }
 }
 
 /// Sends through the guarded client. Errors never carry the URL, it can hold a credential.
 async fn http_send(request: Request) -> Result<Value, String> {
-    let client = http::guarded_client(&request.url).await?;
+    let client = http::guarded_client_with(&request.url, &request.tls).await?;
     let mut call = client.request(request.method, &request.url).timeout(TIMEOUT);
     for (name, value) in request.headers {
+        call = call.header(name, value);
+    }
+    for (name, value) in request.extra {
         call = call.header(name, value);
     }
     let failed = |error: reqwest::Error| error.without_url().to_string();
@@ -735,6 +973,7 @@ fn json_request(method: Method, url: String, auth: Option<&str>, body: Option<&V
         url,
         headers,
         body: body.map_or_else(Vec::new, |body| body.to_string().into_bytes()),
+        ..Request::default()
     }
 }
 
@@ -748,11 +987,18 @@ pub struct Smtp {
     pub from_name: String,
     /// `mandatory` (the default), `opportunistic` or `none`.
     pub starttls: String,
+    /// Accept any certificate, for a relay with a self-signed one.
+    pub skip_verify: bool,
+    /// The name given in EHLO, the machine's own when empty.
+    pub ehlo_identity: String,
 }
 
 impl Smtp {
     fn from_env() -> Result<Self, String> {
         let var = |name: &str| std::env::var(format!("ZENITH_SMTP_{name}")).unwrap_or_default();
+        if var("ENABLED") == "false" {
+            return Err("Mail is turned off by ZENITH_SMTP_ENABLED".into());
+        }
         let host = var("HOST");
         let (host, port) = host
             .rsplit_once(':')
@@ -765,6 +1011,8 @@ impl Smtp {
             from: var("FROM_ADDRESS"),
             from_name: var("FROM_NAME"),
             starttls: var("STARTTLS_POLICY"),
+            skip_verify: var("SKIP_VERIFY") == "true",
+            ehlo_identity: var("EHLO_IDENTITY"),
         })
     }
 }
@@ -775,7 +1023,12 @@ pub async fn send_from_env(mail: Mail) -> Result<(), String> {
 }
 
 pub async fn send_mail(smtp: &Smtp, mail: Mail) -> Result<(), String> {
-    let parameters = || TlsParameters::new(smtp.host.clone()).map_err(|error| error.to_string());
+    let parameters = || {
+        TlsParameters::builder(smtp.host.clone())
+            .dangerous_accept_invalid_certs(smtp.skip_verify)
+            .build()
+            .map_err(|error| error.to_string())
+    };
     let tls = match smtp.starttls.to_ascii_lowercase().as_str() {
         "none" | "nostarttls" => Tls::None,
         _ if smtp.port == 465 => Tls::Wrapper(parameters()?),
@@ -786,6 +1039,9 @@ pub async fn send_mail(smtp: &Smtp, mail: Mail) -> Result<(), String> {
         .port(smtp.port)
         .tls(tls)
         .timeout(Some(TIMEOUT));
+    if !smtp.ehlo_identity.is_empty() {
+        builder = builder.hello_name(ClientId::Domain(smtp.ehlo_identity.clone()));
+    }
     if !smtp.user.is_empty() {
         builder = builder.credentials(Credentials::new(smtp.user.clone(), smtp.password.clone()));
     }
@@ -874,12 +1130,18 @@ async fn publish(stream: impl AsyncRead + AsyncWrite + Unpin, mqtt: &Mqtt) -> Re
     }
     let mut message = Vec::new();
     mqtt_string(&mut message, mqtt.topic.as_bytes());
-    message.extend_from_slice(&[0, 1]);
+    if mqtt.qos > 0 {
+        // The packet id, the only one of this connection.
+        message.extend_from_slice(&[0, 1]);
+    }
     message.extend_from_slice(&mqtt.payload);
-    stream.write_all(&mqtt_packet(0x32, message)).await.map_err(io)?;
-    stream.read_exact(&mut ack).await.map_err(io)?;
-    if ack[0] != 0x40 {
-        return Err("The broker did not confirm the message".into());
+    let kind = 0x30 | (mqtt.qos << 1) | u8::from(mqtt.retain);
+    stream.write_all(&mqtt_packet(kind, message)).await.map_err(io)?;
+    if mqtt.qos > 0 {
+        stream.read_exact(&mut ack).await.map_err(io)?;
+        if ack[0] != 0x40 {
+            return Err("The broker did not confirm the message".into());
+        }
     }
     // The broker has confirmed. Failing to say goodbye must not make the message be sent again.
     let _ = stream.write_all(&[0xE0, 0]).await;

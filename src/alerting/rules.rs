@@ -218,7 +218,14 @@ impl Rule {
     /// then its name and folder. `queries` is what each query said about it.
     pub fn texts(&self, folder: &str, series: &Labels, queries: &Value) -> (Labels, Labels) {
         let name = [
-            ("alertname".to_owned(), self.title.trim().to_owned()),
+            // A rule may name its alerts, for imported rules that share a name and so not a title.
+            (
+                "alertname".to_owned(),
+                self.labels
+                    .get("alertname")
+                    .map_or(self.title.trim(), String::as_str)
+                    .to_owned(),
+            ),
             ("grafana_folder".to_owned(), folder.to_owned()),
         ];
         let mut known = series.clone();
@@ -282,6 +289,9 @@ pub fn seconds(text: &str) -> Option<i64> {
 pub fn refused(error: sqlx::Error) -> Error {
     match &error {
         sqlx::Error::Database(db) if db.is_unique_violation() => TITLE_TAKEN,
+        sqlx::Error::Database(db) if db.constraint() == Some("alert_rule_quota") => {
+            Error::new(StatusCode::FORBIDDEN, "The quota of alert rules is reached")
+        }
         sqlx::Error::Database(db) if db.is_foreign_key_violation() => {
             Error::new(StatusCode::BAD_REQUEST, "The rule's folder does not exist")
         }
@@ -357,6 +367,7 @@ async fn create(
     require_folder(&pool, &me, &rule.folder_uid, EDIT).await?;
     rule.admit(&pool, me.org_id).await?;
     require_sources(&pool, &me, &rule).await?;
+    let mut tx = pool.begin().await?;
     let row: Row = sqlx::query_as(
         "INSERT INTO alert_rule
              (org_id, uid, folder_uid, rule_group, title, is_paused, spec, interval_seconds, position)
@@ -372,9 +383,10 @@ async fn create(
     .bind(rule.title.trim())
     .bind(rule.is_paused)
     .bind(sqlx::types::Json(&rule))
-    .fetch_one(&pool)
+    .fetch_one(&mut *tx)
     .await
     .map_err(refused)?;
+    tx.commit().await.map_err(refused)?;
     Ok((StatusCode::CREATED, Json(from_row(me.org_id, row))))
 }
 
@@ -389,6 +401,7 @@ async fn update(
     require_folder(&pool, &me, &rule.folder_uid, EDIT).await?;
     rule.admit(&pool, me.org_id).await?;
     require_sources(&pool, &me, &rule).await?;
+    let mut tx = pool.begin().await?;
     let row: Option<Row> = sqlx::query_as(
         "UPDATE alert_rule SET folder_uid = $3, rule_group = $4, title = $5, is_paused = $6, spec = $7,
              interval_seconds = COALESCE((SELECT min(g.interval_seconds) FROM alert_rule g
@@ -403,9 +416,10 @@ async fn update(
     .bind(rule.title.trim())
     .bind(rule.is_paused)
     .bind(sqlx::types::Json(&rule))
-    .fetch_optional(&pool)
+    .fetch_optional(&mut *tx)
     .await
     .map_err(refused)?;
+    tx.commit().await.map_err(refused)?;
     Ok(Json(from_row(me.org_id, row.ok_or(NOT_FOUND)?)))
 }
 

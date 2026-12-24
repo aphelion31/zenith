@@ -1,0 +1,577 @@
+//! Imports Prometheus and Mimir rule groups as alert and recording rules, and lists and deletes them
+//! the way the Mimir ruler API does. A namespace is a folder, named by its title.
+
+use std::collections::{BTreeMap, HashSet};
+
+use axum::{
+    Json, Router,
+    body::Bytes,
+    extract::{Path, State},
+    http::{HeaderMap, StatusCode, header},
+    response::{IntoResponse, Response},
+    routing::get,
+};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use serde_json::{Value, json};
+use sha2::{Digest as _, Sha256};
+use sqlx::{PgConnection, PgPool};
+
+use super::{
+    policies,
+    rules::{self, Rule},
+};
+use crate::{
+    AppState,
+    dashboards::permissions::{self, EDIT},
+    error::Error,
+    session::Session,
+};
+
+const PREFIXES: [&str; 2] = ["/convert/prometheus/config/v1/rules", "/convert/api/prom/rules"];
+const MAX_BODY: usize = 1 << 20;
+/// Seconds a query reads back from its evaluation time. Instant queries only need its end.
+const WINDOW: i64 = 600;
+const DEFAULT_OFFSET: i64 = 60;
+/// Every sample an alert expression returns is an alert, whatever its value.
+const ANY_SAMPLE: &str = "is_number($A) || is_nan($A) || is_inf($A) || is_null($A)";
+
+pub fn router() -> Router<AppState> {
+    PREFIXES.iter().fold(Router::new(), |router, prefix| {
+        router
+            .route(prefix, get(list_all).post(import_all))
+            .route(
+                &format!("{prefix}/{{namespace}}"),
+                get(list_namespace).post(import_namespace).delete(delete_namespace),
+            )
+            .route(
+                &format!("{prefix}/{{namespace}}/{{group}}"),
+                get(read_group).delete(delete_group),
+            )
+    })
+}
+
+/// Unknown fields are refused, so that nothing of a file is dropped without a word.
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Group {
+    name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    interval: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    query_offset: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    limit: Option<u32>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    labels: BTreeMap<String, String>,
+    rules: Vec<PromRule>,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct PromRule {
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    record: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    alert: String,
+    expr: String,
+    #[serde(default, rename = "for", skip_serializing_if = "String::is_empty")]
+    pending: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    keep_firing_for: String,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    labels: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    annotations: BTreeMap<String, String>,
+}
+
+/// What the request headers say about every imported rule.
+struct Options {
+    source: String,
+    target: String,
+    pause_alerts: bool,
+    pause_recordings: bool,
+    notify: Option<Value>,
+    query_offset: i64,
+}
+
+fn refuse(problem: &'static str) -> Error {
+    Error::new(StatusCode::BAD_REQUEST, problem)
+}
+
+fn parse<T: DeserializeOwned>(value: Value) -> Result<T, Error> {
+    serde_json::from_value(value).map_err(|_| refuse("The body is not a Prometheus rule group"))
+}
+
+fn text<'a>(headers: &'a HeaderMap, name: &str) -> &'a str {
+    let value = headers.get(name).and_then(|value| value.to_str().ok());
+    value.unwrap_or_default().trim()
+}
+
+async fn setting(pool: &PgPool, key: &str) -> Result<Option<String>, sqlx::Error> {
+    sqlx::query_scalar("SELECT value FROM server_setting WHERE key = $1")
+        .bind(format!("unified_alerting.prometheus_conversion.{key}"))
+        .fetch_optional(pool)
+        .await
+}
+
+/// The YAML or JSON of a request, within the size limit.
+async fn document(pool: &PgPool, body: &Bytes) -> Result<Value, Error> {
+    let limit = setting(pool, "max_request_body_bytes").await?;
+    let limit = limit.and_then(|bytes| bytes.parse().ok()).unwrap_or(MAX_BODY);
+    if body.len() > limit {
+        return Err(Error::new(StatusCode::PAYLOAD_TOO_LARGE, "The rule file is too large"));
+    }
+    serde_yaml_ng::from_slice(body).map_err(|_| refuse("The body is neither YAML nor JSON"))
+}
+
+/// One group, or a rule file with its `groups` list.
+fn groups(mut document: Value) -> Result<Vec<Group>, Error> {
+    if let Some(groups) = document.get_mut("groups") {
+        return parse(groups.take());
+    }
+    if document.is_array() {
+        return parse(document);
+    }
+    Ok(vec![parse(document)?])
+}
+
+async fn options(pool: &PgPool, me: &Session, headers: &HeaderMap) -> Result<Options, Error> {
+    let mut source = text(headers, "x-grafana-alerting-datasource-uid").to_owned();
+    if source.is_empty() {
+        source = setting(pool, "default_datasource_uid")
+            .await?
+            .ok_or_else(|| refuse("Name the data source in X-Grafana-Alerting-Datasource-Uid"))?;
+    }
+    let mut target = text(headers, "x-grafana-alerting-target-datasource-uid").to_owned();
+    if target.is_empty() {
+        target.clone_from(&source);
+    }
+    for (uid, kinds) in [(&source, &["prometheus", "loki"][..]), (&target, &["prometheus"][..])] {
+        let kind: Option<String> = sqlx::query_scalar("SELECT kind FROM data_source WHERE org_id = $1 AND uid = $2")
+            .bind(me.org_id)
+            .bind(uid)
+            .fetch_optional(pool)
+            .await?;
+        if !kind.is_some_and(|kind| kinds.contains(&kind.as_str())) {
+            return Err(refuse(
+                "Rules read from a Prometheus or Loki data source and record into a Prometheus one",
+            ));
+        }
+    }
+    let flag = |name| match text(headers, name) {
+        "" | "false" => Ok(false),
+        "true" => Ok(true),
+        _ => Err(refuse("The paused headers are true or false")),
+    };
+    let notify = match text(headers, "x-grafana-alerting-notification-settings") {
+        "" => None,
+        given => {
+            let policy: policies::Policy = serde_json::from_str(given)
+                .map_err(|_| refuse("X-Grafana-Alerting-Notification-Settings is a JSON object"))?;
+            Some(json!(policy))
+        }
+    };
+    let offset = setting(pool, "rule_query_offset").await?;
+    Ok(Options {
+        source,
+        target,
+        pause_alerts: flag("x-grafana-alerting-alert-rules-paused")?,
+        pause_recordings: flag("x-grafana-alerting-recording-rules-paused")?,
+        notify,
+        query_offset: offset
+            .and_then(|offset| rules::seconds(&offset))
+            .unwrap_or(DEFAULT_OFFSET),
+    })
+}
+
+/// Prometheus means the sample by `$value`, Zenith means a summary of every query by it.
+fn templates(texts: &BTreeMap<String, String>) -> BTreeMap<String, String> {
+    let convert = |text: &str| {
+        let mut parts = text.split("$value");
+        let mut out = parts.next().unwrap_or_default().to_owned();
+        for part in parts {
+            // `$values` and longer names stay.
+            let longer = part.starts_with(|c: char| c.is_alphanumeric() || c == '_');
+            out += if longer { "$value" } else { "$values.A.Value" };
+            out += part;
+        }
+        out
+    };
+    texts.iter().map(|(name, text)| (name.clone(), convert(text))).collect()
+}
+
+/// The Zenith rule for one Prometheus rule. `title` is unique in its folder, the folder is set later.
+fn rule(group: &Group, from: &PromRule, title: &str, options: &Options) -> Result<Rule, Error> {
+    let recording = !from.record.is_empty();
+    if recording == !from.alert.is_empty() {
+        return Err(refuse("Every rule has either alert or record"));
+    }
+    if recording && !(from.pending.is_empty() && from.keep_firing_for.is_empty() && from.annotations.is_empty()) {
+        return Err(refuse("A recording rule has no for, keep_firing_for or annotations"));
+    }
+    let offset = match &group.query_offset {
+        Some(offset) => rules::seconds(offset).ok_or_else(|| refuse("query_offset is a duration such as 1m"))?,
+        None => options.query_offset,
+    };
+    let mut labels = group.labels.clone();
+    labels.extend(from.labels.clone());
+    let mut data = vec![json!({
+        "refId": "A",
+        "datasourceUid": options.source,
+        "relativeTimeRange": { "from": offset + WINDOW, "to": offset },
+        "model": { "expr": from.expr, "instant": true, "range": false },
+    })];
+    let mut spec = json!({
+        "title": title,
+        "ruleGroup": group.name,
+        "for": from.pending,
+        "keep_firing_for": from.keep_firing_for,
+        "noDataState": "OK",
+        "execErrState": "Error",
+    });
+    if recording {
+        spec["isPaused"] = json!(options.pause_recordings);
+        spec["record"] = json!({ "metric": from.record, "from": "A", "target_datasource_uid": options.target });
+    } else {
+        data.push(json!({
+            "refId": "B",
+            "datasourceUid": "__expr__",
+            "model": { "type": "math", "expression": ANY_SAMPLE },
+        }));
+        spec["isPaused"] = json!(options.pause_alerts);
+        spec["condition"] = json!("B");
+        if let Some(notify) = &options.notify {
+            spec["notification_settings"] = notify.clone();
+        }
+        if title != from.alert {
+            labels.insert("alertname".into(), from.alert.clone());
+        }
+    }
+    spec["labels"] = json!(templates(&labels));
+    spec["annotations"] = json!(templates(&from.annotations));
+    spec["data"] = json!(data);
+    serde_json::from_value(spec).map_err(|_| refuse("A rule of the file cannot be read"))
+}
+
+/// The folder a namespace names below `parent`, if there is one.
+async fn folder(
+    conn: &mut PgConnection,
+    org_id: i64,
+    parent: Option<i64>,
+    title: &str,
+) -> sqlx::Result<Option<String>> {
+    sqlx::query_scalar(
+        "SELECT uid FROM folder WHERE org_id = $1 AND parent_id IS NOT DISTINCT FROM $2 AND title = $3
+         ORDER BY id LIMIT 1",
+    )
+    .bind(org_id)
+    .bind(parent)
+    .bind(title)
+    .fetch_optional(conn)
+    .await
+}
+
+/// Writes the groups of the namespaces, replacing what was imported under the same names.
+/// Everything is checked and written in one transaction, so a refused file changes nothing.
+async fn import(
+    pool: &PgPool,
+    me: &Session,
+    headers: &HeaderMap,
+    namespaces: Vec<(String, Vec<Group>)>,
+) -> Result<(StatusCode, Json<Value>), Error> {
+    me.require_editor()?;
+    let options = options(pool, me, headers).await?;
+    let mut tx = pool.begin().await?;
+    let parent = match text(headers, "x-grafana-alerting-folder-uid") {
+        "" => None,
+        uid => Some(permissions::folder(&mut tx, me, uid, EDIT).await?),
+    };
+    for (namespace, groups) in namespaces {
+        if namespace.trim().is_empty() {
+            return Err(refuse("A namespace needs a name"));
+        }
+        let uid = match folder(&mut tx, me.org_id, parent, &namespace).await? {
+            Some(uid) => {
+                permissions::folder(&mut tx, me, &uid, EDIT).await?;
+                uid
+            }
+            None => {
+                sqlx::query_scalar(
+                    "INSERT INTO folder (org_id, uid, parent_id, title, description, created_by, updated_by)
+                     VALUES ($1, replace(gen_random_uuid()::text, '-', ''), $2, $3, '', $4, $4) RETURNING uid",
+                )
+                .bind(me.org_id)
+                .bind(parent)
+                .bind(&namespace)
+                .bind(me.account_id)
+                .fetch_one(&mut *tx)
+                .await?
+            }
+        };
+        for group in groups {
+            save(pool, &mut tx, me, &uid, &group, &options).await?;
+        }
+    }
+    tx.commit().await.map_err(rules::refused)?;
+    Ok(success())
+}
+
+async fn save(
+    pool: &PgPool,
+    tx: &mut PgConnection,
+    me: &Session,
+    folder_uid: &str,
+    group: &Group,
+    options: &Options,
+) -> Result<(), Error> {
+    if group.name.trim().is_empty() || group.rules.is_empty() {
+        return Err(refuse("A group needs a name and at least one rule"));
+    }
+    let interval = match &group.interval {
+        Some(interval) => rules::seconds(interval),
+        None => Some(60),
+    };
+    let interval = interval
+        .filter(|seconds| *seconds > 0 && seconds % 10 == 0)
+        .and_then(|seconds| i32::try_from(seconds).ok())
+        .ok_or_else(|| refuse("The interval must be a multiple of 10 seconds"))?;
+    let by_hand: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM alert_rule
+         WHERE org_id = $1 AND folder_uid = $2 AND rule_group = $3 AND prometheus IS NULL)",
+    )
+    .bind(me.org_id)
+    .bind(folder_uid)
+    .bind(&group.name)
+    .fetch_one(&mut *tx)
+    .await?;
+    if by_hand {
+        return Err(Error::new(
+            StatusCode::CONFLICT,
+            "The group holds rules that were not imported",
+        ));
+    }
+    sqlx::query("DELETE FROM alert_rule WHERE org_id = $1 AND folder_uid = $2 AND rule_group = $3")
+        .bind(me.org_id)
+        .bind(folder_uid)
+        .bind(&group.name)
+        .execute(&mut *tx)
+        .await?;
+    let taken: Vec<String> = sqlx::query_scalar("SELECT title FROM alert_rule WHERE org_id = $1 AND folder_uid = $2")
+        .bind(me.org_id)
+        .bind(folder_uid)
+        .fetch_all(&mut *tx)
+        .await?;
+    let mut taken: HashSet<String> = taken.into_iter().collect();
+    for (position, from) in (0_i32..).zip(&group.rules) {
+        let name = if from.alert.is_empty() {
+            &from.record
+        } else {
+            &from.alert
+        };
+        // Prometheus lets rules share a name, a folder does not.
+        let mut title = name.clone();
+        let mut number = 1;
+        while !taken.insert(title.clone()) {
+            number += 1;
+            title = format!("{name} ({number})");
+        }
+        let mut rule = rule(group, from, &title, options)?;
+        rule.folder_uid = folder_uid.to_owned();
+        rule.admit(pool, me.org_id).await?;
+        rules::require_sources(pool, me, &rule).await?;
+        // The same rule keeps its uid, and so its state, when the file is imported again.
+        let identity = json!([me.org_id, folder_uid, group.name, title]).to_string();
+        let uid = hex::encode(&Sha256::digest(identity)[..20]);
+        let original = json!({
+            "interval": group.interval,
+            "query_offset": group.query_offset,
+            "limit": group.limit,
+            "labels": group.labels,
+            "rule": from,
+        });
+        sqlx::query(
+            "INSERT INTO alert_rule
+                 (org_id, uid, folder_uid, rule_group, title, is_paused, spec, interval_seconds, position, prometheus)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
+        )
+        .bind(me.org_id)
+        .bind(uid)
+        .bind(folder_uid)
+        .bind(&group.name)
+        .bind(&title)
+        .bind(rule.is_paused)
+        .bind(sqlx::types::Json(&rule))
+        .bind(interval)
+        .bind(position)
+        .bind(original)
+        .execute(&mut *tx)
+        .await
+        .map_err(rules::refused)?;
+    }
+    Ok(())
+}
+
+fn success() -> (StatusCode, Json<Value>) {
+    (StatusCode::ACCEPTED, Json(json!({ "status": "success" })))
+}
+
+async fn import_namespace(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(namespace): Path<String>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<(StatusCode, Json<Value>), Error> {
+    let groups = groups(document(&pool, &body).await?)?;
+    import(&pool, &me, &headers, vec![(namespace, groups)]).await
+}
+
+/// The body maps each namespace to its groups.
+async fn import_all(
+    me: Session,
+    State(pool): State<PgPool>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<(StatusCode, Json<Value>), Error> {
+    let namespaces: BTreeMap<String, Value> = parse(document(&pool, &body).await?)?;
+    let namespaces = namespaces
+        .into_iter()
+        .map(|(namespace, document)| Ok((namespace, groups(document)?)))
+        .collect::<Result<_, Error>>()?;
+    import(&pool, &me, &headers, namespaces).await
+}
+
+type Namespaces = BTreeMap<String, Vec<Group>>;
+
+/// The imported groups the caller may see.
+async fn stored(
+    pool: &PgPool,
+    me: &Session,
+    namespace: Option<&str>,
+    group: Option<&str>,
+) -> Result<Namespaces, Error> {
+    let rows: Vec<(String, String, Value)> = sqlx::query_as(
+        "SELECT f.title, r.rule_group, r.prometheus
+         FROM alert_rule r JOIN folder f ON f.org_id = r.org_id AND f.uid = r.folder_uid
+         WHERE r.org_id = $1 AND r.prometheus IS NOT NULL AND access_level(NULL, f.id, $2, $3) > 0
+           AND ($4::text IS NULL OR f.title = $4) AND ($5::text IS NULL OR r.rule_group = $5)
+         ORDER BY f.title, f.id, r.rule_group, r.position",
+    )
+    .bind(me.org_id)
+    .bind(me.account_id)
+    .bind(&me.org_role)
+    .bind(namespace)
+    .bind(group)
+    .fetch_all(pool)
+    .await?;
+    let mut found = Namespaces::new();
+    for (title, name, mut original) in rows {
+        let rule: PromRule = parse(original["rule"].take())?;
+        let groups = found.entry(title).or_default();
+        match groups.last_mut().filter(|last| last.name == name) {
+            Some(last) => last.rules.push(rule),
+            None => {
+                if let Some(fields) = original.as_object_mut() {
+                    fields.retain(|_, value| !value.is_null());
+                    fields.insert("name".into(), json!(name));
+                    fields.insert("rules".into(), json!([]));
+                }
+                let mut group: Group = parse(original)?;
+                group.rules.push(rule);
+                groups.push(group);
+            }
+        }
+    }
+    Ok(found)
+}
+
+fn yaml(value: &impl Serialize) -> Result<Response, Error> {
+    let body = serde_yaml_ng::to_string(value)
+        .map_err(|_| Error::new(StatusCode::INTERNAL_SERVER_ERROR, "The rules could not be written"))?;
+    Ok(([(header::CONTENT_TYPE, "application/yaml")], body).into_response())
+}
+
+const NO_SUCH_RULES: Error = Error::new(StatusCode::NOT_FOUND, "No imported rules under this name");
+
+async fn list_all(me: Session, State(pool): State<PgPool>) -> Result<Response, Error> {
+    yaml(&stored(&pool, &me, None, None).await?)
+}
+
+async fn list_namespace(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(namespace): Path<String>,
+) -> Result<Response, Error> {
+    let found = stored(&pool, &me, Some(&namespace), None).await?;
+    if found.is_empty() {
+        return Err(NO_SUCH_RULES);
+    }
+    yaml(&found)
+}
+
+async fn read_group(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path((namespace, group)): Path<(String, String)>,
+) -> Result<Response, Error> {
+    let found = stored(&pool, &me, Some(&namespace), Some(&group)).await?;
+    let group = found.into_values().flatten().next().ok_or(NO_SUCH_RULES)?;
+    yaml(&group)
+}
+
+/// Removes imported rules only. Rules made by hand in the same folder stay.
+async fn delete(
+    pool: &PgPool,
+    me: &Session,
+    namespace: &str,
+    group: Option<&str>,
+) -> Result<(StatusCode, Json<Value>), Error> {
+    me.require_editor()?;
+    let folders: Vec<String> = sqlx::query_scalar(
+        "SELECT DISTINCT f.uid FROM alert_rule r JOIN folder f ON f.org_id = r.org_id AND f.uid = r.folder_uid
+         WHERE r.org_id = $1 AND r.prometheus IS NOT NULL AND access_level(NULL, f.id, $2, $3) > 0
+           AND f.title = $4 AND ($5::text IS NULL OR r.rule_group = $5)",
+    )
+    .bind(me.org_id)
+    .bind(me.account_id)
+    .bind(&me.org_role)
+    .bind(namespace)
+    .bind(group)
+    .fetch_all(pool)
+    .await?;
+    if folders.is_empty() {
+        return Err(NO_SUCH_RULES);
+    }
+    for folder in &folders {
+        rules::require_folder(pool, me, folder, EDIT).await?;
+    }
+    sqlx::query(
+        "DELETE FROM alert_rule WHERE org_id = $1 AND prometheus IS NOT NULL AND folder_uid = ANY($2)
+         AND ($3::text IS NULL OR rule_group = $3)",
+    )
+    .bind(me.org_id)
+    .bind(folders)
+    .bind(group)
+    .execute(pool)
+    .await?;
+    Ok(success())
+}
+
+async fn delete_namespace(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(namespace): Path<String>,
+) -> Result<(StatusCode, Json<Value>), Error> {
+    delete(&pool, &me, &namespace, None).await
+}
+
+async fn delete_group(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path((namespace, group)): Path<(String, String)>,
+) -> Result<(StatusCode, Json<Value>), Error> {
+    delete(&pool, &me, &namespace, Some(&group)).await
+}
+
+#[cfg(test)]
+mod tests;

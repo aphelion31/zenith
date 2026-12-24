@@ -6,10 +6,10 @@ api	DELETE /admin/users/{user_id}	done
 api	DELETE /annotations/{annotation_id}	done
 api	DELETE /cloudmigration/migration/{uid}	n/a	Zenith has no hosted cloud to migrate to
 api	DELETE /cloudmigration/token/{uid}	n/a	Zenith has no hosted cloud to migrate to
-api	DELETE /convert/api/prom/rules/{NamespaceTitle}	todo
-api	DELETE /convert/api/prom/rules/{NamespaceTitle}/{Group}	todo
-api	DELETE /convert/prometheus/config/v1/rules/{NamespaceTitle}	todo
-api	DELETE /convert/prometheus/config/v1/rules/{NamespaceTitle}/{Group}	todo
+api	DELETE /convert/api/prom/rules/{NamespaceTitle}	done
+api	DELETE /convert/api/prom/rules/{NamespaceTitle}/{Group}	done
+api	DELETE /convert/prometheus/config/v1/rules/{NamespaceTitle}	done
+api	DELETE /convert/prometheus/config/v1/rules/{NamespaceTitle}/{Group}	done
 api	DELETE /dashboards/uid/{dashboardUid}/public-dashboards/{uid}	done
 api	DELETE /dashboards/uid/{uid}	done
 api	DELETE /datasources/name/{name}	done
@@ -69,12 +69,12 @@ api	GET /cloudmigration/migration/{uid}/snapshot/{snapshotUid}	n/a	Zenith has no
 api	GET /cloudmigration/migration/{uid}/snapshots	n/a	Zenith has no hosted cloud to migrate to
 api	GET /cloudmigration/resources/dependencies	n/a	Zenith has no hosted cloud to migrate to
 api	GET /cloudmigration/token	n/a	Zenith has no hosted cloud to migrate to
-api	GET /convert/api/prom/rules	todo
-api	GET /convert/api/prom/rules/{NamespaceTitle}	todo
-api	GET /convert/api/prom/rules/{NamespaceTitle}/{Group}	todo
-api	GET /convert/prometheus/config/v1/rules	todo
-api	GET /convert/prometheus/config/v1/rules/{NamespaceTitle}	todo
-api	GET /convert/prometheus/config/v1/rules/{NamespaceTitle}/{Group}	todo
+api	GET /convert/api/prom/rules	done
+api	GET /convert/api/prom/rules/{NamespaceTitle}	done
+api	GET /convert/api/prom/rules/{NamespaceTitle}/{Group}	done
+api	GET /convert/prometheus/config/v1/rules	done
+api	GET /convert/prometheus/config/v1/rules/{NamespaceTitle}	done
+api	GET /convert/prometheus/config/v1/rules/{NamespaceTitle}/{Group}	done
 api	GET /dashboard/snapshots	done
 api	GET /dashboards/home	done
 api	GET /dashboards/public-dashboards	done
@@ -227,10 +227,10 @@ api	POST /cloudmigration/migration/{uid}/snapshot	n/a	Zenith has no hosted cloud
 api	POST /cloudmigration/migration/{uid}/snapshot/{snapshotUid}/cancel	n/a	Zenith has no hosted cloud to migrate to
 api	POST /cloudmigration/migration/{uid}/snapshot/{snapshotUid}/upload	n/a	Zenith has no hosted cloud to migrate to
 api	POST /cloudmigration/token	n/a	Zenith has no hosted cloud to migrate to
-api	POST /convert/api/prom/rules	todo
-api	POST /convert/api/prom/rules/{NamespaceTitle}	todo
-api	POST /convert/prometheus/config/v1/rules	todo
-api	POST /convert/prometheus/config/v1/rules/{NamespaceTitle}	todo
+api	POST /convert/api/prom/rules	done
+api	POST /convert/api/prom/rules/{NamespaceTitle}	done
+api	POST /convert/prometheus/config/v1/rules	done
+api	POST /convert/prometheus/config/v1/rules/{NamespaceTitle}	done
 api	POST /dashboards/db	done
 api	POST /dashboards/import	done
 api	POST /dashboards/interpolate	done
@@ -1034,10 +1034,10 @@ config	provisioning.webhook_trusted_ip_header	todo
 config	public_dashboards.enabled	done
 config	query.concurrent_query_limit	todo
 config	query_history.enabled	done
-config	quota.alerting_rule_evaluation_results	todo
-config	quota.alerting_rule_group_rules	todo
+config	quota.alerting_rule_evaluation_results	done
+config	quota.alerting_rule_group_rules	done
 config	quota.enabled	n/a	A limit applies only where one is set, so there is nothing to switch on
-config	quota.global_alert_rule	todo
+config	quota.global_alert_rule	done
 config	quota.global_api_key	todo
 config	quota.global_correlations	todo
 config	quota.global_dashboard	todo
@@ -1045,7 +1045,7 @@ config	quota.global_file	todo
 config	quota.global_org	todo
 config	quota.global_session	n/a	Zenith holds no sessions to count
 config	quota.global_user	todo
-config	quota.org_alert_rule	todo
+config	quota.org_alert_rule	done
 config	quota.org_api_key	done
 config	quota.org_dashboard	todo
 config	quota.org_data_source	todo
@@ -1171,15 +1171,15 @@ config	server.static_root_path	todo
 config	service_accounts.token_expiration_day_limit	done
 config	short_links.expire_time	todo
 config	smtp.cert_file	todo
-config	smtp.ehlo_identity	todo
+config	smtp.ehlo_identity	done
 config	smtp.enable_tracing	todo
-config	smtp.enabled	todo
+config	smtp.enabled	done	Mail is on unless ZENITH_SMTP_ENABLED is false
 config	smtp.from_address	done
 config	smtp.from_name	done
 config	smtp.host	done
 config	smtp.key_file	todo
 config	smtp.password	done
-config	smtp.skip_verify	todo
+config	smtp.skip_verify	done
 config	smtp.startTLS_policy	done
 config	smtp.user	done
 config	snapshots.enabled	done
@@ -1223,10 +1223,10 @@ config	unified_alerting.alertmanager_config_poll_interval	todo
 config	unified_alerting.alertmanager_max_silence_size_bytes	todo
 config	unified_alerting.alertmanager_max_silences_count	todo
 config	unified_alerting.alertmanager_max_template_output_bytes	todo
-config	unified_alerting.allowed_integrations	todo
+config	unified_alerting.allowed_integrations	done
 config	unified_alerting.deleted_rule_retention	todo
 config	unified_alerting.disable_jitter	todo
-config	unified_alerting.disabled_orgs	todo
+config	unified_alerting.disabled_orgs	done
 config	unified_alerting.enabled	todo
 config	unified_alerting.evaluation_timeout	todo
 config	unified_alerting.execute_alerts	done
@@ -1274,9 +1274,9 @@ config	unified_alerting.notification_history.loki_inject_user	todo
 config	unified_alerting.notification_history.loki_remote_url	todo
 config	unified_alerting.notification_history.loki_tenant_id	todo
 config	unified_alerting.notification_log_retention	todo
-config	unified_alerting.prometheus_conversion.default_datasource_uid	todo
-config	unified_alerting.prometheus_conversion.max_request_body_bytes	todo
-config	unified_alerting.prometheus_conversion.rule_query_offset	todo
+config	unified_alerting.prometheus_conversion.default_datasource_uid	done
+config	unified_alerting.prometheus_conversion.max_request_body_bytes	done
+config	unified_alerting.prometheus_conversion.rule_query_offset	done
 config	unified_alerting.randomization_factor	todo
 config	unified_alerting.reserved_labels.disabled_labels	todo
 config	unified_alerting.resolved_alert_retention	todo
@@ -1332,25 +1332,25 @@ config	users.user_invite_max_lifetime_duration	n/a	No sign-up, invitation or ema
 config	users.verification_email_max_lifetime_duration	n/a	No sign-up, invitation or email verification: Orbit supplies verified identities
 config	users.verify_email_enabled	n/a	No sign-up, invitation or email verification: Orbit supplies verified identities
 config	users.viewers_can_edit	n/a	Viewers never edit in Zenith
-contact-point	configure-alertmanager	done
-contact-point	configure-amazon-sns	done
-contact-point	configure-discord	done
-contact-point	configure-email	done
-contact-point	configure-google-chat	done
-contact-point	configure-irm	done
-contact-point	configure-jira	done
-contact-point	configure-mqtt	done
-contact-point	configure-opsgenie	done
-contact-point	configure-pushover	done
-contact-point	configure-slack	done
-contact-point	configure-teams	done
-contact-point	configure-telegram	done
-contact-point	configure-victorops	done
-contact-point	configure-webex	done
-contact-point	configure-wechat	done
-contact-point	configure-wecom	done
-contact-point	pager-duty	done
-contact-point	webhook-notifier	done
+contact-point	configure-alertmanager	done	Alerts to the v2 API with basic auth
+contact-point	configure-amazon-sns	done	Publish to a topic with SigV4, title as subject, message attributes. No assume-role, phone or target ARN
+contact-point	configure-discord	done	Webhook with title and message, own name and avatar. No image attachments
+contact-point	configure-email	done	SMTP from ZENITH_SMTP_*, several addresses, single message, templated subject and message. No images or HTML
+contact-point	configure-google-chat	done	Incoming webhook text with templated title and message. No cards or images
+contact-point	configure-irm	done	OnCall formatted webhook
+contact-point	configure-jira	done	Creates and comments issues with priority, labels, components and custom fields. No status transitions
+contact-point	configure-mqtt	done	MQTT 3.1.1 over TCP or TLS, QoS 0 or 1, retain, json or text. No custom CA or client certificate
+contact-point	configure-opsgenie	done	Create and close, tags or details, og_priority, responders, autoClose
+contact-point	configure-pushover	done	Priority and sound per state, device, retry, expire, html. No images
+contact-point	configure-slack	done	Webhook or bot token, coloured attachment with link, channel, here and user and group mentions. No images
+contact-point	configure-teams	done	Workflow webhook Adaptive Card with section title and link button. No images
+contact-point	configure-telegram	done	Bot message with thread, parse mode, silent, protected and preview options. No images
+contact-point	configure-victorops	done	REST endpoint with message type and recovery
+contact-point	configure-webex	done	Markdown message to a room
+contact-point	configure-wechat	done	Application message as text or markdown to users, parties or tags
+contact-point	configure-wecom	done	Group robot as markdown, or text with mentions
+contact-point	pager-duty	done	Events API v2 with severity, class, component, group, client, summary and details
+contact-point	webhook-notifier	done	POST or PUT, basic or header auth, custom headers, maxAlerts, HMAC signature, TLS options. No custom payload template or OAuth2
 datasource	alertmanager	done
 datasource	aws-cloudwatch	todo
 datasource	azure-monitor	todo

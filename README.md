@@ -19,6 +19,9 @@ lists every capability in scope and whether it is done.
 | `ZENITH_SMTP_USER`, `ZENITH_SMTP_PASSWORD` | Mail login, optional |
 | `ZENITH_SMTP_FROM_ADDRESS`, `ZENITH_SMTP_FROM_NAME` | Sender of alert mail |
 | `ZENITH_SMTP_STARTTLS_POLICY` | `mandatory` (default), `opportunistic` or `none`. Port 465 uses TLS from the start |
+| `ZENITH_SMTP_ENABLED`, `ZENITH_SMTP_SKIP_VERIFY`, `ZENITH_SMTP_EHLO_IDENTITY` | `false` turns mail off, `true` accepts any certificate, and the EHLO name |
+| `ZENITH_UNIFIED_ALERTING_EXECUTE_ALERTS`, `ZENITH_UNIFIED_ALERTING_DISABLED_ORGS` | `false` stops evaluating rules, or the org ids to skip |
+| `ZENITH_UNIFIED_ALERTING_ALLOWED_INTEGRATIONS` | Contact point types that may be set up, all when unset |
 | `ZENITH_BASE_PATH` | Path prefix of all links and assets, empty by default, `/tools/zenith` behind Orbit |
 | `ZENITH_LOG_LEVEL` | `error`, `warn`, `info` (default), `debug` or `trace` |
 | `ZENITH_DATABASE_MAX_OPEN_CONN` | Connection pool size, default 10 |
@@ -27,6 +30,8 @@ lists every capability in scope and whether it is done.
 | `ZENITH_USERS_AUTO_ASSIGN_ORG_ROLE` | Their role, default `Viewer` |
 | `ZENITH_SERVICE_ACCOUNTS_TOKEN_EXPIRATION_DAY_LIMIT` | Longest token lifetime in days |
 | `ZENITH_QUOTA_ORG_USER`, `ZENITH_QUOTA_ORG_API_KEY`, `ZENITH_QUOTA_USER_ORG` | Default quotas, `-1` is unlimited |
+| `ZENITH_QUOTA_ORG_ALERT_RULE`, `ZENITH_QUOTA_GLOBAL_ALERT_RULE` | Most alert rules of an org and of the server |
+| `ZENITH_QUOTA_ALERTING_RULE_GROUP_RULES`, `ZENITH_QUOTA_ALERTING_RULE_EVALUATION_RESULTS` | Most rules in a group and most series of one evaluation |
 
 Commands: `zenith` serves, `zenith migrate`, `zenith create-org <name>`,
 `zenith set-role <email> <Viewer|Editor|Admin> [org-id]`, and `zenith rotate-key`
@@ -45,6 +50,9 @@ created and never deletes.
 | `ZENITH_LIVE_MAX_CONNECTIONS` | Open live sockets allowed, default 100 |
 | `ZENITH_LIVE_MESSAGE_SIZE_LIMIT` | Bytes per live message, default 65536 |
 | `ZENITH_RECORDING_RULES_DEFAULT_DATASOURCE_UID` | Prometheus data source for recording rules that name none |
+| `ZENITH_UNIFIED_ALERTING_PROMETHEUS_CONVERSION_DEFAULT_DATASOURCE_UID` | Data source of imported rules when no header names one |
+| `ZENITH_UNIFIED_ALERTING_PROMETHEUS_CONVERSION_MAX_REQUEST_BODY_BYTES` | Largest rule file accepted, 1 MiB when unset |
+| `ZENITH_UNIFIED_ALERTING_PROMETHEUS_CONVERSION_RULE_QUERY_OFFSET` | How far back imported rules look when the group sets no `query_offset`, 1m when unset |
 
 Live updates: open a WebSocket at `/api/live/ws` and send `{"subscribe": "dashboard/<uid>"}` or
 `{"subscribe": "stream/<name>"}`. Publish to a stream with `POST /api/live/push/<name>`.

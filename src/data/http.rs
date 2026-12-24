@@ -90,13 +90,40 @@ pub async fn resolve(host: &str, port: u16) -> Result<Vec<SocketAddr>, String> {
 /// The only way to make an outbound HTTP client: the host is checked and pinned to the checked
 /// addresses, with no redirects, no proxy and a timeout. Use it for requests to this URL's host.
 pub(crate) async fn guarded_client(url: &str) -> Result<Client, String> {
+    guarded_client_with(url, &Tls::default()).await
+}
+
+/// What a connection may change about TLS, everything else stays guarded.
+#[derive(Debug, Default, PartialEq)]
+pub struct Tls {
+    pub skip_verify: bool,
+    /// PEM of one more authority to trust.
+    pub ca: Option<String>,
+    /// PEM of a client certificate followed by its key.
+    pub identity: Option<String>,
+}
+
+pub(crate) async fn guarded_client_with(url: &str, tls: &Tls) -> Result<Client, String> {
     let url = parse_url(url)?;
     if !matches!(url.scheme(), "http" | "https") {
         return Err("The URL must start with http:// or https://".into());
     }
     let host = host(&url)?;
     let addrs = resolve(host, url.port_or_known_default().unwrap_or(80)).await?;
-    Client::builder()
+    let mut builder = Client::builder();
+    if tls.skip_verify {
+        builder = builder.danger_accept_invalid_certs(true);
+    }
+    if let Some(ca) = &tls.ca {
+        let ca = reqwest::Certificate::from_pem(ca.as_bytes()).map_err(|_| "The CA certificate is not valid PEM")?;
+        builder = builder.add_root_certificate(ca);
+    }
+    if let Some(identity) = &tls.identity {
+        let identity =
+            reqwest::Identity::from_pem(identity.as_bytes()).map_err(|_| "The client certificate is not valid PEM")?;
+        builder = builder.identity(identity);
+    }
+    builder
         .timeout(TIMEOUT)
         .connect_timeout(CONNECT_TIMEOUT)
         // A redirect or a proxy would reach addresses that were never checked.

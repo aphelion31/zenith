@@ -138,12 +138,24 @@ fn split(
     }
     let mut plain = point.settings.clone();
     let mut secrets = Secrets::new();
+    // Whether a stored credential came back redacted and is used again.
+    let mut carried = false;
+    // A credential inside an object, such as `tlsConfig.clientKey`, is stored under its dotted name.
     for name in send::secret_settings(&point.kind) {
+        if let Some((outer, inner)) = name.split_once('.')
+            && let Some(value) = plain.get_mut(outer).and_then(Value::as_object_mut)
+            && let Some(value) = value.remove(inner)
+        {
+            plain.insert((*name).to_owned(), value);
+        }
         let Some(value) = plain.remove(*name) else {
             continue;
         };
         let value = match value.as_str() {
-            Some(REDACTED) => stored.get(*name).cloned(),
+            Some(REDACTED) => {
+                carried |= !ADDRESSES.contains(name) && stored.contains_key(*name);
+                stored.get(*name).cloned()
+            }
             Some(text) => Some(text.to_owned()),
             None => return Err(refuse("Credentials must be text")),
         };
@@ -153,10 +165,6 @@ fn split(
     }
     let mut whole = plain.clone();
     whole.extend(secrets.iter().map(|(name, value)| (name.clone(), json!(value))));
-    let carried = point
-        .settings
-        .iter()
-        .any(|(name, value)| value == REDACTED && !ADDRESSES.contains(&name.as_str()) && stored.contains_key(name));
     let address = |plain: &Map<String, Value>, secrets: &Secrets, name: &str| {
         let value = secrets.get(name).map(String::as_str);
         value
@@ -175,6 +183,24 @@ fn split(
     Ok((plain, secrets))
 }
 
+/// `unified_alerting.allowed_integrations` names the types that may be set up, all when unset.
+async fn allowed(pool: &PgPool, kind: &str) -> Result<(), Error> {
+    let refused: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM server_setting WHERE key = 'unified_alerting.allowed_integrations'
+             AND lower($1) <> ALL(string_to_array(lower(replace(value, ' ', '')), ',')))",
+    )
+    .bind(kind)
+    .fetch_one(pool)
+    .await?;
+    if refused {
+        return Err(Error::new(
+            StatusCode::BAD_REQUEST,
+            "This server does not allow this type of contact point",
+        ));
+    }
+    Ok(())
+}
+
 fn valid_uid(uid: &str) -> bool {
     uid.len() <= 40 && uid.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
@@ -185,6 +211,7 @@ async fn create(
     Json(mut point): Json<ContactPoint>,
 ) -> Result<(StatusCode, Json<Value>), Error> {
     me.require_editor()?;
+    allowed(&pool, &point.kind).await?;
     if !valid_uid(&point.uid) {
         return Err(Error::new(
             StatusCode::BAD_REQUEST,
@@ -206,7 +233,7 @@ async fn create(
     .bind(&point.uid)
     .bind(&point.name)
     .bind(&point.kind)
-    .bind(Value::Object(plain))
+    .bind(Value::Object(plain.clone()))
     .bind(sealed)
     .bind(point.disable_resolve_message)
     .execute(&pool)
@@ -214,6 +241,8 @@ async fn create(
     if done.rows_affected() == 0 {
         return Err(Error::new(StatusCode::CONFLICT, "This uid is already taken"));
     }
+    // What was stored, not what was sent: a credential inside an object is not echoed either.
+    point.settings = plain;
     for name in secrets.into_keys() {
         point.settings.insert(name, json!(REDACTED));
     }
@@ -256,6 +285,7 @@ async fn update(
 ) -> Result<(StatusCode, Json<Value>), Error> {
     me.require_editor()?;
     let old = find(&pool, me.org_id, &uid).await?;
+    allowed(&pool, &point.kind).await?;
     if old.name != point.name {
         keep_routed(&pool, me.org_id, &uid, &old.name).await?;
     }
@@ -360,6 +390,29 @@ mod tests {
     }
 
     #[sqlx::test]
+    async fn a_credential_inside_an_object_is_sealed_too(pool: PgPool) {
+        let mut point = hook("a", "ops");
+        point["settings"] = json!({ "url": "http://127.0.0.1:9/x", "hmacConfig": { "secret": "s3cret" } });
+        let (status, made) = call(&pool, "POST", PATH, ADMIN, Some(point)).await;
+        assert_eq!(status, 202, "{made}");
+        assert!(!made.to_string().contains("s3cret"));
+        let plain: String = sqlx::query_scalar("SELECT settings::text FROM contact_point")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert!(!plain.contains("s3cret"), "{plain}");
+        // What was read can be written back and keeps the secret.
+        let back = call(&pool, "GET", PATH, ADMIN, None).await.1[0].clone();
+        assert_eq!(back["settings"]["hmacConfig.secret"], REDACTED);
+        let one = format!("{PATH}/a");
+        assert_eq!(call(&pool, "PUT", &one, ADMIN, Some(back.clone())).await.0, 202);
+        // Written inside its object again, it still does not follow a new address.
+        let mut moved = back;
+        moved["settings"] = json!({ "url": "http://127.0.0.2:9/x", "hmacConfig": { "secret": REDACTED } });
+        assert_eq!(call(&pool, "PUT", &one, ADMIN, Some(moved)).await.0, 400);
+    }
+
+    #[sqlx::test]
     async fn a_credential_does_not_follow_a_new_address(pool: PgPool) {
         assert_eq!(call(&pool, "POST", PATH, ADMIN, Some(hook("a", "ops"))).await.0, 202);
         let one = format!("{PATH}/a");
@@ -388,6 +441,17 @@ mod tests {
             call(&pool, "PUT", &one, ADMIN, Some(slack(None, REDACTED))).await.0,
             202
         );
+    }
+
+    #[sqlx::test]
+    async fn the_server_may_allow_only_some_types(pool: PgPool) {
+        sqlx::query("INSERT INTO server_setting VALUES ('unified_alerting.allowed_integrations', 'Email, slack')")
+            .execute(&pool)
+            .await
+            .unwrap();
+        assert_eq!(call(&pool, "POST", PATH, ADMIN, Some(hook("a", "ops"))).await.0, 400);
+        let mail = json!({ "name": "m", "type": "email", "settings": { "addresses": "a@example.com" } });
+        assert_eq!(call(&pool, "POST", PATH, ADMIN, Some(mail)).await.0, 202);
     }
 
     #[sqlx::test]
