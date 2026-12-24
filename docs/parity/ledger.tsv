@@ -1412,10 +1412,10 @@ resource	Cell	done
 resource	Check	done	/admin/advisor and GET /api/advisor/checks
 resource	CheckType	done	/admin/advisor and GET /api/advisor/checks
 resource	Code	todo	Notebooks have no code cell with a language
-resource	ConditionalRenderingData	todo	Panels and rows cannot be shown or hidden by a rule
-resource	ConditionalRenderingGroup	todo	Panels and rows cannot be shown or hidden by a rule
-resource	ConditionalRenderingTimeRangeSize	todo	Panels and rows cannot be shown or hidden by a rule
-resource	ConditionalRenderingVariable	todo	Panels and rows cannot be shown or hidden by a rule
+resource	ConditionalRenderingData	done
+resource	ConditionalRenderingGroup	done
+resource	ConditionalRenderingTimeRangeSize	done
+resource	ConditionalRenderingVariable	done
 resource	Connection	todo	Git sync has no saved connection to a Git provider
 resource	ConstantVariable	done	Edited in dashboard settings and applied on the dashboard
 resource	Correlation	done
@@ -1453,7 +1453,7 @@ resource	Panel	done
 resource	PanelQuery	done
 resource	PendingFolderDeletion	n/a	Internal record of the upstream background folder deletion, Zenith deletes a folder in one transaction
 resource	Plugin	n/a	Zenith loads no plugins
-resource	QueryGroup	todo	A panel cannot override or shift the time range of the dashboard
+resource	QueryGroup	done
 resource	QueryVariable	done
 resource	Repository	todo	Git sync only reads archives over https, with no write back or other repository types
 resource	ResourcePermission	done
@@ -1827,7 +1827,7 @@ toggle	dashboard.notebooks	todo	Notebooks have pages but no API, code cells or p
 toggle	dashboard.vectorSearch	n/a	Semantic ranking by the upstream unified storage and its embedding model, Zenith searches dashboards in PostgreSQL
 toggle	dashboardLevelTimeMacros	done	__from and __to always follow the dashboard time range
 toggle	dashboardLibrary	todo	A data source offers no ready-made dashboards after it is set up
-toggle	dashboardNewLayouts	todo	Tabs, auto grid layout and show or hide rules for panels are missing
+toggle	dashboardNewLayouts	done
 toggle	dashboardTemplates	todo	A new dashboard cannot start from a template
 toggle	dashboardTemplatesAssistantButton	n/a	Depends on the hosted upstream assistant service
 toggle	dashboardValidatorApp	todo	No check of whether the queries of a dashboard fit a data source

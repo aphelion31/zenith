@@ -6,7 +6,8 @@ use std::collections::HashMap;
 
 use serde_json::{Value, json};
 
-use super::variables::Variables;
+use super::{conditions::Rule, variables::Variables};
+use crate::data::query::Range;
 
 /// Panels one stylesheet may place.
 const MAX_PLACED: usize = 100;
@@ -18,6 +19,10 @@ pub struct Placed {
     pub panel: Value,
     /// Set for a row heading: the address parameter of the row and whether it is open.
     pub row: Option<(String, bool)>,
+    /// Set on a panel whose rules wait for its data.
+    pub rule: Option<Rule>,
+    /// Left out by its show and hide rules.
+    pub hidden: bool,
 }
 
 fn sorted(panels: &Value) -> Vec<&Value> {
@@ -34,7 +39,7 @@ fn scopes(item: &Value, vars: &Variables, limit: usize) -> Vec<Variables> {
         .unwrap_or_else(|| vec![vars.clone()])
 }
 
-fn place(panels: &[&Value], vars: &Variables, out: &mut Vec<Placed>, limit: usize) {
+fn place(panels: &[&Value], vars: &Variables, out: &mut Vec<Placed>, limit: usize, range: Range) {
     for item in panels {
         if out.len() >= limit {
             return;
@@ -52,7 +57,14 @@ fn place(panels: &[&Value], vars: &Variables, out: &mut Vec<Placed>, limit: usiz
                 panel["gridPos"]["w"] = json!(24 / per_line);
                 panel["gridPos"]["x"] = json!((i as u64 % per_line) * (24 / per_line));
             }
-            out.push(Placed { panel, row: None });
+            let rule = Rule::read(&panel["conditionalRendering"], scope, range);
+            let hidden = rule.as_ref().is_some_and(|r| !r.waits_for_data() && !r.shows(None));
+            out.push(Placed {
+                panel,
+                row: None,
+                rule: rule.filter(Rule::waits_for_data),
+                hidden,
+            });
         }
     }
 }
@@ -102,7 +114,7 @@ pub fn auto(board: &Value) -> Option<Auto> {
 }
 
 /// The tabs of a dashboard: every `tab` its panels and rows name, in reading order.
-pub fn tabs(board: &Value) -> Vec<String> {
+pub fn tabs(board: &Value, vars: &Variables, range: Range) -> Vec<String> {
     let mut names: Vec<String> = Vec::new();
     for panel in sorted(&board["panels"]) {
         if let Some(name) = panel["tab"].as_str().filter(|n| !n.is_empty())
@@ -111,6 +123,10 @@ pub fn tabs(board: &Value) -> Vec<String> {
             names.push(name.to_owned());
         }
     }
+    names.retain(|name| {
+        let rule = Rule::read(&board["tabRules"][name.as_str()], vars, range);
+        rule.is_none_or(|r| r.shows(None))
+    });
     names
 }
 
@@ -121,8 +137,14 @@ pub fn open_tab<'a>(tabs: &'a [String], chosen: &HashMap<String, String>) -> Opt
     found.or(tabs.first()).map(String::as_str)
 }
 
-/// At most `limit` headings and panels. `chosen` holds the `row-<n>` and `dtab` address parameters.
-pub fn arrange(board: &Value, vars: &Variables, chosen: &HashMap<String, String>, limit: usize) -> Vec<Placed> {
+/// At most `limit` headings and panels, the hidden ones included. `chosen` holds the `row-<n>` and `dtab` address parameters.
+pub fn arrange(
+    board: &Value,
+    vars: &Variables,
+    chosen: &HashMap<String, String>,
+    limit: usize,
+    range: Range,
+) -> Vec<Placed> {
     // A row owns the panels after it, or keeps them inside itself while collapsed.
     let mut groups: Vec<(Option<&Value>, Vec<&Value>)> = vec![(None, Vec::new())];
     for panel in sorted(&board["panels"]) {
@@ -132,7 +154,7 @@ pub fn arrange(board: &Value, vars: &Variables, chosen: &HashMap<String, String>
             group.1.push(panel);
         }
     }
-    let tabs = tabs(board);
+    let tabs = tabs(board, vars, range);
     let open_tab = open_tab(&tabs, chosen);
     // What names no tab stands on every tab. A row decides for the panels it owns.
     let shown = |item: &Value| item["tab"].as_str().is_none_or(|t| t.is_empty() || Some(t) == open_tab);
@@ -140,7 +162,7 @@ pub fn arrange(board: &Value, vars: &Variables, chosen: &HashMap<String, String>
     for (i, (row, mut inside)) in groups.into_iter().enumerate() {
         let Some(row) = row else {
             inside.retain(|panel| shown(panel));
-            place(&inside, vars, &mut out, limit);
+            place(&inside, vars, &mut out, limit, range);
             continue;
         };
         if !shown(row) {
@@ -152,6 +174,11 @@ pub fn arrange(board: &Value, vars: &Variables, chosen: &HashMap<String, String>
                 break;
             }
             let key = format!("row-{i}-{n}");
+            // A row has no data of its own.
+            let rule = Rule::read(&row["conditionalRendering"], scope, range);
+            if rule.is_some_and(|r| !r.shows(None)) {
+                continue;
+            }
             let open = chosen
                 .get(&key)
                 .map_or(row["collapsed"] != true, |state| state == "open");
@@ -160,9 +187,11 @@ pub fn arrange(board: &Value, vars: &Variables, chosen: &HashMap<String, String>
             out.push(Placed {
                 panel,
                 row: Some((key, open)),
+                rule: None,
+                hidden: false,
             });
             if open {
-                place(&inside, scope, &mut out, limit);
+                place(&inside, scope, &mut out, limit, range);
             }
         }
     }
@@ -179,10 +208,10 @@ pub fn arrange(board: &Value, vars: &Variables, chosen: &HashMap<String, String>
 
 /// Writes each panel's final place into its `gridPos`. Panels float up as far as the ones before
 /// them allow, so closed rows and repeats leave no holes. One without `x` takes the highest gap.
-fn compact(placed: &mut [Placed]) {
+pub fn compact(placed: &mut [Placed]) {
     // The first free grid row under each of the 24 columns.
     let mut free = [0u64; 24];
-    for item in placed {
+    for item in placed.iter_mut().filter(|item| !item.hidden) {
         if !item.panel.is_object() {
             item.panel = json!({});
         }
@@ -261,6 +290,8 @@ mod tests {
             .map(|panel| Placed {
                 panel: panel.clone(),
                 row: None,
+                rule: None,
+                hidden: false,
             })
             .collect();
         compact(&mut list);
