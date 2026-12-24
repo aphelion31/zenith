@@ -787,6 +787,19 @@ async fn views_are_saved_and_a_draft_stays_out_of_search(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn a_ready_made_dashboard_is_offered_for_its_source(pool: PgPool) {
+    let body = json!({ "name": "Metrics", "uid": "prom", "type": "prometheus", "url": "http://127.0.0.1:1" });
+    assert_eq!(call(&pool, "POST", "/api/datasources", ADMIN, Some(body)).await.0, 200);
+    let (_, _, html) = send(&pool, "superadmin", "/dashboard/new-with-ds/prom", None).await;
+    assert!(html.contains("value=\"node:prom\""), "{html}");
+    let (status, to, _) = send(&pool, "superadmin", "/dashboard/new", Some("starter=node%3Aprom")).await;
+    assert_eq!(status, 303);
+    let saved = stored(&pool, to.strip_prefix("/d/").unwrap()).await;
+    assert_eq!(saved["title"], "Server overview");
+    assert_eq!(saved["panels"][1]["targets"][0]["datasource"]["uid"], "prom");
+}
+
+#[sqlx::test]
 async fn another_org_cannot_see_or_edit_a_dashboard(pool: PgPool) {
     save(&pool, json!({ "uid": "mine", "title": "Mine" })).await;
     let (_, org) = call(&pool, "POST", "/api/orgs", ADMIN, Some(json!({ "name": "Other" }))).await;
