@@ -855,3 +855,57 @@ async fn hidden_users_are_left_out_of_member_lists(pool: PgPool) {
     let all = root(&pool, "GET", "/api/org/users", Value::Null).await;
     assert!(all.to_string().contains("superadmin@example.com"), "{all}");
 }
+
+#[sqlx::test]
+async fn a_custom_role_opens_what_a_permission_list_keeps_away(pool: PgPool) {
+    let id = viewer(&pool).await;
+    source(&pool, "closed").await;
+    let only_admins = json!({ "permissions": [
+        { "builtInRole": "Viewer", "permission": "" }, { "builtInRole": "Editor", "permission": "" }
+    ] });
+    root(&pool, "POST", "/api/access-control/datasources/closed", only_admins).await;
+    for (uid, parent) in [("top", None), ("below", Some("top"))] {
+        let folder = json!({ "uid": uid, "title": uid, "parentUid": parent });
+        root(&pool, "POST", "/api/folders", folder).await;
+    }
+    let nobody = json!({ "items": [] });
+    root(&pool, "POST", "/api/folders/top/permissions", nobody).await;
+    let board = json!({ "dashboard": { "uid": "board", "title": "Board" }, "folderUid": "below" });
+    root(&pool, "POST", "/api/dashboards/db", board).await;
+
+    let sees = async || {
+        [
+            status(&pool, "POST", "/api/ds/query", USER, query("closed")).await == 200,
+            status(&pool, "GET", "/api/folders/below", USER, Value::Null).await == 200,
+            status(&pool, "GET", "/api/dashboards/uid/board", USER, Value::Null).await == 200,
+        ]
+    };
+    assert_eq!(sees().await, [false; 3]);
+    let roles = format!("/api/access-control/users/{id}/roles");
+    for (action, scope, expected) in [
+        ("datasources:query", "datasources:uid:other", [false; 3]),
+        ("datasources:query", "datasources:uid:closed", [true, false, false]),
+        ("folders:read", "folders:uid:top", [false, true, false]),
+        ("dashboards:read", "folders:uid:top", [false, false, true]),
+        ("dashboards:read", "dashboards:uid:board", [false, false, true]),
+    ] {
+        let role = json!({ "name": "opener", "uid": "opener", "permissions": [{ "action": action, "scope": scope }] });
+        root(&pool, "POST", "/api/access-control/roles", role).await;
+        root(&pool, "POST", &roles, json!({ "roleUid": "opener" })).await;
+        assert_eq!(sees().await, expected, "{action} {scope}");
+        root(
+            &pool,
+            "DELETE",
+            "/api/access-control/roles/opener?force=true",
+            Value::Null,
+        )
+        .await;
+    }
+    let board = json!({ "dashboard": { "uid": "board", "title": "Mine" }, "folderUid": "below", "overwrite": true });
+    assert_ne!(status(&pool, "POST", "/api/dashboards/db", USER, board).await, 200);
+    let role = json!({ "name": "w", "permissions": [{ "action": "dashboards:write" }] });
+    assert_eq!(
+        status(&pool, "POST", "/api/access-control/roles", ROOT, role).await,
+        400
+    );
+}
