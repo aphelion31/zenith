@@ -40,15 +40,5 @@ pub fn number(frame: &Frame, name: &str, row: usize) -> Option<f64> {
 }
 
 pub fn length(frame: &Frame) -> usize {
-    frame
-        .fields
-        .iter()
-        .map(|f| match &f.values {
-            Values::Time(v) => v.len(),
-            Values::Number(v) => v.len(),
-            Values::Text(v) => v.len(),
-            Values::Bool(v) => v.len(),
-        })
-        .max()
-        .unwrap_or(0)
+    frame.fields.iter().map(|f| f.values.len()).max().unwrap_or(0)
 }
