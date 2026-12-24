@@ -266,7 +266,22 @@ pub async fn forward(
 
 /// Sends with the data source's credentials and returns the body of a successful answer.
 pub async fn fetch(source: &DataSource, secrets: &Secrets, request: RequestBuilder) -> Result<Vec<u8>, String> {
-    let response = dispatch(source, secrets, request).await?;
+    body_of(source, dispatch(source, secrets, request).await?).await
+}
+
+/// `json` for a request that carries its own AWS signature. Signing one may first ask AWS for a
+/// role with such a request, so it must not come back through the signing in `dispatch`.
+pub(super) async fn presigned_json(
+    source: &DataSource,
+    secrets: &Secrets,
+    request: RequestBuilder,
+) -> Result<Value, String> {
+    let response = authorize(source, secrets, request).send().await.map_err(failed)?;
+    parsed(&body_of(source, response).await?)
+}
+
+/// The body of a successful answer.
+async fn body_of(source: &DataSource, response: Response) -> Result<Vec<u8>, String> {
     let status = response.status();
     if limits().log_requests {
         // Without the query string, which may carry what was asked for.
@@ -286,8 +301,11 @@ pub async fn fetch(source: &DataSource, secrets: &Secrets, request: RequestBuild
 }
 
 pub async fn json(source: &DataSource, secrets: &Secrets, request: RequestBuilder) -> Result<Value, String> {
-    let body = fetch(source, secrets, request).await?;
-    serde_json::from_slice(&body).map_err(|_| "The data source did not answer with JSON".to_owned())
+    parsed(&fetch(source, secrets, request).await?)
+}
+
+fn parsed(body: &[u8]) -> Result<Value, String> {
+    serde_json::from_slice(body).map_err(|_| "The data source did not answer with JSON".to_owned())
 }
 
 /// The `data` of the Prometheus and Loki response envelope.

@@ -186,7 +186,7 @@ pub(super) async fn signed_post(
         json_data: Value::Null,
         ..source.clone()
     };
-    http::json(&bare, &Secrets::new(), request.body(body)).await
+    http::presigned_json(&bare, &Secrets::new(), request.body(body)).await
 }
 
 /// One call of the AWS JSON protocol. `service` is the signing name and the host prefix.
