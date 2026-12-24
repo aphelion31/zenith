@@ -37,7 +37,7 @@ async fn folders_are_made_renamed_moved_shared_and_deleted(pool: PgPool) {
     );
     assert_eq!(api(&pool, &format!("/api/folders/{ops}")).await.1["parentUid"], "team");
 
-    let form = "action=permissions&who0=role%3AViewer&level0=1&who1=role%3AEditor&level1=0";
+    let form = "action=permissions&who250=role%3AViewer&level250=1&who1=role%3AEditor&level1=0";
     assert_eq!(send(&pool, "superadmin", &page, Some(form)).await.0, 303);
     let (_, list) = api(&pool, &format!("/api/folders/{ops}/permissions")).await;
     assert_eq!(list.as_array().unwrap().len(), 1, "{list}");

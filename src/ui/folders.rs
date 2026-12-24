@@ -113,12 +113,11 @@ async fn access(pool: &PgPool, me: &Session, items: Result<Json<Value>, Error>) 
 
 /// The list the form describes: the rows kept, then the one added.
 fn grants(form: &HashMap<String, String>) -> Value {
-    let field = |name: String| form.get(&name).map(String::as_str).unwrap_or_default();
-    let rows = (0..200)
-        .map(|i| (field(format!("who{i}")), field(format!("level{i}"))))
-        .chain([(field("who_new".into()), field("level_new".into()))]);
-    let items: Vec<Value> = rows
-        .filter_map(|(who, level)| {
+    // Every row the form sent, however long the list: a row left out here loses its access.
+    let items: Vec<Value> = form
+        .iter()
+        .filter_map(|(name, who)| {
+            let level = form.get(&format!("level{}", name.strip_prefix("who")?))?;
             let level: i64 = level.parse().ok().filter(|level| *level > 0)?;
             let (kind, id) = who.split_once(':')?;
             Some(match kind {
