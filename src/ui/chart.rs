@@ -1218,7 +1218,8 @@ mod tests {
         for part in ["y-axis second", ">900<", "bar s1", "linearGradient", "url(#c1-f0)"] {
             assert!(html.contains(part), "missing {part} in {html}");
         }
-        assert!(!html.contains("line s1"), "{html}");
+        // Only the key of the legend, no line is drawn.
+        assert_eq!(html.matches("line s1").count(), 1, "{html}");
     }
 
     #[test]
