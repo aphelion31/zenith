@@ -145,6 +145,7 @@ pub fn secret_settings(kind: &str) -> &'static [&'static str] {
             "hmacConfig.secret",
             "tlsConfig.clientKey",
             "oauth2.client_secret",
+            "oauth2.tls_config.clientKey",
         ],
         "oncall" => &["password", "authorization_credentials"],
         "slack" => &["url", "token"],
@@ -352,7 +353,7 @@ fn webhook(s: &Settings, m: &Message, now: DateTime<Utc>) -> Result<Outgoing, &'
         headers,
         body: body.into_bytes(),
         extra,
-        tls: certificates(s)?,
+        tls: certificates(s.get("tlsConfig"), get(s, "tlsConfig.clientKey"))?,
     };
     let Some(oauth) = oauth else {
         return Ok(Outgoing::Http(request));
@@ -363,11 +364,11 @@ fn webhook(s: &Settings, m: &Message, now: DateTime<Utc>) -> Result<Outgoing, &'
     })
 }
 
-/// The `tlsConfig` of a webhook or a broker.
-fn certificates(s: &Settings) -> Result<http::Tls, &'static str> {
-    let config = s.get("tlsConfig").cloned().unwrap_or_default();
+/// A `tlsConfig` object and the client key that is stored sealed next to it.
+fn certificates(config: Option<&Value>, key: Option<String>) -> Result<http::Tls, &'static str> {
+    let config = config.cloned().unwrap_or_default();
     let pem = |name: &str| config[name].as_str().filter(|pem| !pem.is_empty());
-    let identity = match (pem("clientCertificate"), get(s, "tlsConfig.clientKey")) {
+    let identity = match (pem("clientCertificate"), key) {
         (Some(certificate), Some(key)) => Some(format!("{certificate}\n{key}")),
         (None, None) => None,
         _ => return Err("A client certificate needs both clientCertificate and clientKey"),
@@ -406,6 +407,7 @@ fn token_request(s: &Settings, oauth: &Value) -> Result<Request, &'static str> {
             ("accept", "application/json".into()),
         ],
         body,
+        tls: certificates(oauth.get("tls_config"), get(s, "oauth2.tls_config.clientKey"))?,
         ..Request::default()
     })
 }
@@ -1054,7 +1056,7 @@ fn mqtt(s: &Settings, m: &Message) -> Result<Outgoing, &'static str> {
             _ => return Err("qos is 0 or 1"),
         },
         retain: flag(s, "retain"),
-        certificates: certificates(s)?,
+        certificates: certificates(s.get("tlsConfig"), get(s, "tlsConfig.clientKey"))?,
     }))
 }
 
