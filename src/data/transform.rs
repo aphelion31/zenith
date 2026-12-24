@@ -60,11 +60,13 @@ fn one(mut frames: Vec<Frame>, id: &str, options: &Value) -> Result<Vec<Frame>, 
         }
         "renameByRegex" => {
             let pattern = regex(options["regex"].as_str().unwrap_or_default())?;
+            // Dashboards write `$1ores` for group 1 followed by "ores", which needs braces here.
             let with = options["renamePattern"].as_str().unwrap_or_default();
+            let with = regex(r"\$(\d+)")?.replace_all(with, "$${${1}}").into_owned();
             for frame in &mut frames {
-                frame.name = pattern.replace(&frame.name, with).into_owned();
+                frame.name = pattern.replace(&frame.name, &with).into_owned();
                 for field in &mut frame.fields {
-                    field.name = pattern.replace(&field.name, with).into_owned();
+                    field.name = pattern.replace(&field.name, &with).into_owned();
                 }
             }
         }
