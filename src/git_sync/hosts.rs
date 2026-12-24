@@ -94,12 +94,16 @@ impl Api {
 pub(super) async fn tarball(address: &str, token: &str, branch: &str) -> Result<Response, String> {
     let api = Api::open(address, token).await?;
     let response = api.send(Method::GET, &format!("tarball/{branch}"), None).await?;
-    let location = response.headers().get(header::LOCATION).and_then(|to| to.to_str().ok());
+    let location = response
+        .headers()
+        .get(header::LOCATION)
+        .and_then(|to| to.to_str().ok())
+        .map(str::to_owned);
     let Some(location) = location.filter(|_| response.status().is_redirection()) else {
         return Ok(response);
     };
     let from = response.url().clone();
-    let to = from.join(location).map_err(|_| "The redirect leads nowhere")?;
+    let to = from.join(&location).map_err(|_| "The redirect leads nowhere")?;
     let mut request = http::guarded_client(to.as_str()).await?.get(to.clone());
     if to.origin() == from.origin() && !token.is_empty() {
         request = request.bearer_auth(token);
