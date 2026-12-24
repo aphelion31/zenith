@@ -2,8 +2,8 @@
 # Purpose: Put a Zenith image on the VPS and swap it into the running stack.
 # Caller: Operators on a workstation, `sh scripts/deploy-vps.sh [git-ref]`.
 # Dependencies: git, gh, ssh access to the VPS, Docker with BuildKit on the VPS.
-# Main functions: Load the image CI built for that commit. Without one, or with ZENITH_BUILD_ON_VPS=1, ship the source, guard on free memory and build zenith:<rev> there (Cargo jobs capped, log in ~/deploy-logs). Keep zenith:prev, recreate, health check.
-# Side effects: Retags zenith:latest on the VPS (previous image at zenith:prev) and recreates the zenith container.
+# Main functions: Load the image CI built for that commit. Without one, or with ZENITH_BUILD_ON_VPS=1, ship the source, guard on free memory and build zenith:<rev> there (Cargo jobs capped, log in ~/deploy-logs). Dump the database, keep zenith:prev, recreate, health check.
+# Side effects: Writes ~/backups/zenith-pre-<rev>-<time>.dump, retags zenith:latest on the VPS (previous image at zenith:prev) and recreates the zenith container.
 set -eu
 
 ref=${1:-HEAD}
@@ -61,13 +61,24 @@ else
   DOCKER_BUILDKIT=1 docker build --build-arg CARGO_BUILD_JOBS="$jobs" --tag "zenith:$rev" . >"$HOME/deploy-logs/zenith-build-$rev.log" 2>&1 \
     || { echo "build failed, see ~/deploy-logs/zenith-build-$rev.log" >&2; exit 5; }
 fi
+cd "$stack"
+docker compose up --detach --no-recreate postgres >/dev/null 2>&1
+
+# The new version changes the database when it starts, so without a dump nothing is swapped.
+mkdir -p "$HOME/backups"
+dump=$HOME/backups/zenith-pre-$rev-$(date +%Y%m%d-%H%M).dump
+# This script arrives on standard input, which exec would swallow.
+if ! (umask 077 && docker compose exec -T postgres sh -c 'pg_dump -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB"' </dev/null >"$dump"); then
+  rm -f "$dump"
+  echo 'The database could not be dumped. The running version was not changed.' >&2
+  exit 6
+fi
+echo "dump $dump"
+
 if docker image inspect zenith:latest >/dev/null 2>&1; then
   docker tag zenith:latest zenith:prev
 fi
 docker tag "zenith:$rev" zenith:latest
-
-cd "$stack"
-docker compose up --detach --no-recreate postgres >/dev/null 2>&1
 docker compose up --detach --force-recreate --no-deps zenith >/dev/null 2>&1
 state=starting
 i=0

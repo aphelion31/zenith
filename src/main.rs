@@ -148,7 +148,10 @@ async fn connect(max: u32) -> anyhow::Result<PgPool> {
 }
 
 async fn migrate(pool: &PgPool) -> anyhow::Result<()> {
-    sqlx::migrate!().run(pool).await.context("migrate the database")
+    let mut migrator = sqlx::migrate!();
+    // An older version has to start on the database a newer one left, or a rollback is impossible.
+    migrator.set_ignore_missing(true);
+    migrator.run(pool).await.context("migrate the database")
 }
 
 #[cfg(test)]
@@ -189,6 +192,18 @@ mod tests {
 
     #[sqlx::test]
     async fn the_migrate_command_can_run_again_on_a_current_database(pool: PgPool) {
+        super::migrate(&pool).await.unwrap();
+    }
+
+    #[sqlx::test]
+    async fn an_older_version_starts_on_a_newer_database(pool: PgPool) {
+        sqlx::query(
+            "INSERT INTO _sqlx_migrations (version, description, success, checksum, execution_time)
+             VALUES (9999, 'from a newer version', true, '', 0)",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
         super::migrate(&pool).await.unwrap();
     }
 
