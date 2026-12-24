@@ -1371,7 +1371,7 @@ datasource	parca	todo	Missing: client, Parca is queried over gRPC
 datasource	postgres	done
 datasource	prometheus	done
 datasource	pyroscope	done
-datasource	tempo	todo	Missing: streaming search
+datasource	tempo	done	Search streams in Explore with jsonData.streamingEnabled.search, a slice of the range at a time over HTTP
 datasource	testdata	done
 datasource	zipkin	done
 panel	alertlist	done
