@@ -6,7 +6,7 @@
     <div>
       <dt>{{ s.name }}</dt>
       <dd>{% if let Some(v) = s.value %}<strong>{{ v }}</strong> {{ unit }}{% else %}<strong class="missing">No data</strong>{% endif %}</dd>
-      {% if !s.at.is_empty() %}<dd class="muted">at {{ s.at }}</dd>{% endif %}
+      {% if let Some(t) = s.t %}<dd class="muted">at <span data-t="{{ t }}" data-full>{{ s.at }}</span></dd>{% endif %}
     </div>
     {% else %}
     <div><dt>No data for this period</dt></div>
@@ -31,10 +31,10 @@
       {% for m in p.marks %}<svg class="mark s{{ m.style }}" x="{{ m.x }}" y="{{ m.y }}" overflow="visible">{% if m.style == 0 %}<circle r="3.5" />{% elif m.style == 1 %}<rect x="-3.5" y="-3.5" width="7" height="7" />{% elif m.style == 2 %}<path d="M0-4.5 4.5 3.5h-9z" />{% else %}<path d="M0-5 5 0 0 5-5 0z" />{% endif %}</svg>{% endfor %}
     </svg>
     <svg class="x-axis" aria-hidden="true" focusable="false">
-      {% for t in p.x %}<text x="{{ t.at }}" y="14" text-anchor="{{ t.anchor }}">{{ t.label }}</text>{% endfor %}
+      {% for t in p.x %}<text x="{{ t.at }}" y="14" text-anchor="{{ t.anchor }}"{% if let Some(secs) = t.t %} data-t="{{ secs }}"{% if dated %} data-dated{% endif %}{% endif %}>{{ t.label }}</text>{% endfor %}
     </svg>
   </div>
-  <p class="muted zone">Times in UTC.{% if !p.gaps.is_empty() %} Hatched areas have no data.{% endif %}</p>
+  <p class="muted zone">Times in <span data-zone>UTC</span>.{% if !p.gaps.is_empty() %} Hatched areas have no data.{% endif %}</p>
   {% elif folded || table.is_none() %}
   <p class="nodata">No data for this period</p>
   {% endif %}
@@ -47,10 +47,10 @@
   {% endif %}
   <div class="scroll" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
     <table class="table">
-      <thead><tr><th scope="col">Time (UTC)</th>{% for (_, name) in t.names %}<th scope="col">{{ name }}{% if !unit.is_empty() %} ({{ unit }}){% endif %}</th>{% endfor %}</tr></thead>
+      <thead><tr><th scope="col">Time (<span data-zone>UTC</span>)</th>{% for (_, name) in t.names %}<th scope="col">{{ name }}{% if !unit.is_empty() %} ({{ unit }}){% endif %}</th>{% endfor %}</tr></thead>
       <tbody>
-        {% for (time, cells) in t.rows %}
-        <tr><th scope="row">{{ time }}</th>{% for cell in cells %}{% if let Some(v) = cell %}<td>{{ v }}</td>{% else %}<td class="missing">No data</td>{% endif %}{% endfor %}</tr>
+        {% for (secs, time, cells) in t.rows %}
+        <tr><th scope="row"><span data-t="{{ secs }}"{% if dated %} data-dated{% endif %}>{{ time }}</span></th>{% for cell in cells %}{% if let Some(v) = cell %}<td>{{ v }}</td>{% else %}<td class="missing">No data</td>{% endif %}{% endfor %}</tr>
         {% endfor %}
       </tbody>
     </table>

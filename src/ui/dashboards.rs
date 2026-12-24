@@ -1,0 +1,1086 @@
+//! Dashboard pages: the list, one dashboard over a time range, and the panel editor.
+//! Dependencies: dashboards (API handlers), data::query (panel data), ui::chart.
+//! Main functions: router. Side effects: The editor saves dashboards through the dashboard API.
+
+use std::{
+    collections::{BTreeMap, HashMap},
+    time::SystemTime,
+};
+
+use askama::Template;
+use axum::{
+    Extension, Form, Json, Router,
+    extract::{Path, Query, State},
+    http::StatusCode,
+    response::{IntoResponse as _, Redirect, Response},
+    routing::get,
+};
+use chrono::{DateTime, NaiveDateTime};
+use serde_json::{Map, Value, json};
+use sqlx::PgPool;
+
+use super::{Base, Chart, Kind, Series, Shell, chart::clock, failed, open, page, problem};
+use crate::{
+    AppState,
+    dashboards::{folders, search, store},
+    data::query::{Range, duration, run_queries},
+    error::Error,
+    frame::{Frame, Values},
+    session::Session,
+};
+
+const QUICK: [(&str, &str); 6] = [
+    ("15m", "15 min"),
+    ("1h", "1 hour"),
+    ("6h", "6 hours"),
+    ("24h", "24 hours"),
+    ("7d", "7 days"),
+    ("30d", "30 days"),
+];
+const REFRESH: [&str; 5] = ["10s", "30s", "1m", "5m", "15m"];
+/// Panel types the editor offers.
+const TYPES: [(&str, &str); 5] = [
+    ("timeseries", "Line over time"),
+    ("barchart", "Bars"),
+    ("stat", "Latest value"),
+    ("table", "Table"),
+    ("text", "Text"),
+];
+const WIDTHS: [(u64, &str); 4] = [(24, "Full width"), (12, "Half"), (8, "Third"), (6, "Quarter")];
+const MAX_PANELS: usize = 50;
+const MAX_SERIES: usize = 20;
+const MAX_ROWS: usize = 500;
+const MAX_HITS: usize = 200;
+
+pub fn router() -> Router<AppState> {
+    Router::new()
+        .route("/dashboards", get(list))
+        .route("/dashboards/f/{folder}", get(folder))
+        .route("/dashboard/new", get(new_form).post(create))
+        .route("/d/{uid}", get(view))
+        .route("/d/{uid}/{slug}", get(view_slug))
+        .route("/d/{uid}/panel/{panel}", get(edit_form).post(edit))
+}
+
+// ---- list
+
+#[derive(Template)]
+#[template(path = "dashboards.html")]
+struct List {
+    shell: Shell,
+    query: String,
+    tag: String,
+    heading: String,
+    folders: Vec<Hit>,
+    boards: Vec<Hit>,
+    cut: bool,
+    can_edit: bool,
+}
+
+#[derive(Default)]
+struct Hit {
+    uid: String,
+    title: String,
+    url: String,
+    folder: String,
+    folder_url: String,
+    tags: Vec<String>,
+    starred: bool,
+}
+
+fn text(value: &Value) -> String {
+    value.as_str().unwrap_or_default().to_owned()
+}
+
+fn hit(item: &Value) -> Hit {
+    Hit {
+        uid: text(&item["uid"]),
+        title: text(&item["title"]),
+        url: text(&item["url"]),
+        folder: text(&item["folderTitle"]),
+        folder_url: item["folderUid"]
+            .as_str()
+            .map(|uid| format!("/dashboards/f/{uid}"))
+            .unwrap_or_default(),
+        tags: item["tags"].as_array().into_iter().flatten().map(text).collect(),
+        starred: item["isStarred"].as_bool().unwrap_or_default(),
+    }
+}
+
+async fn list(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+    Query(params): Query<HashMap<String, String>>,
+) -> Response {
+    listing(base, pool, me, params, None).await
+}
+
+async fn folder(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+    Query(params): Query<HashMap<String, String>>,
+    Path(folder): Path<String>,
+) -> Response {
+    listing(base, pool, me, params, Some(folder)).await
+}
+
+async fn listing(
+    base: Base,
+    pool: PgPool,
+    me: Result<Session, Error>,
+    params: HashMap<String, String>,
+    folder: Option<String>,
+) -> Response {
+    let (shell, me) = match open(&base, &pool, me, "dashboards").await {
+        Ok(opened) => opened,
+        Err(status) => return problem(base, status),
+    };
+    let param = |name: &str| params.get(name).map(|v| v.trim().to_owned()).unwrap_or_default();
+    let (query, tag) = (param("query"), param("tag"));
+    let can_edit = me.require_editor().is_ok();
+    let mut wanted = vec![
+        ("query".to_owned(), query.clone()),
+        ("tag".to_owned(), tag.clone()),
+        ("limit".to_owned(), (MAX_HITS + 1).to_string()),
+    ];
+    let mut heading = "Dashboards".to_owned();
+    if let Some(uid) = &folder {
+        // The folders handler decides who may see a folder and its title.
+        heading = match folders::one(me.clone(), State(pool.clone()), Path(uid.clone())).await {
+            Ok(Json(found)) => text(&found["title"]),
+            Err(error) => return problem(base, error.status()),
+        };
+        wanted.push(("folderUIDs".to_owned(), uid.clone()));
+    }
+    let found = match search::search(me, State(pool), Query(wanted)).await {
+        Ok(Json(found)) => found,
+        Err(error) => return problem(base, error.status()),
+    };
+    let items = found.as_array().map(Vec::as_slice).unwrap_or_default();
+    let of = |kind: &str| items.iter().filter(|i| i["type"] == kind).map(hit).collect::<Vec<_>>();
+    let (mut folders, mut boards) = (of("dash-folder"), of("dash-db"));
+    // Folders are navigation, a tag filter is about dashboards.
+    if !tag.is_empty() {
+        folders.clear();
+    }
+    let cut = items.len() > MAX_HITS;
+    boards.truncate(MAX_HITS);
+    page(
+        StatusCode::OK,
+        &List {
+            shell,
+            query,
+            tag,
+            heading,
+            folders,
+            boards,
+            cut,
+            can_edit,
+        },
+    )
+}
+
+// ---- new dashboard
+
+#[derive(Template)]
+#[template(path = "new.html")]
+struct New {
+    shell: Shell,
+    title: String,
+    error: String,
+}
+
+async fn new_form(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+) -> Response {
+    let (shell, me) = match open(&base, &pool, me, "dashboards").await {
+        Ok(opened) => opened,
+        Err(status) => return problem(base, status),
+    };
+    if me.require_editor().is_err() {
+        return problem(base, StatusCode::FORBIDDEN);
+    }
+    page(
+        StatusCode::OK,
+        &New {
+            shell,
+            title: String::new(),
+            error: String::new(),
+        },
+    )
+}
+
+async fn create(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+    Form(form): Form<HashMap<String, String>>,
+) -> Response {
+    let (shell, me) = match open(&base, &pool, me, "dashboards").await {
+        Ok(opened) => opened,
+        Err(status) => return problem(base, status),
+    };
+    let title = form.get("title").cloned().unwrap_or_default();
+    let save = store::Save {
+        dashboard: json!({ "title": title, "panels": [] }),
+        folder_uid: None,
+        folder_id: None,
+        message: None,
+        overwrite: false,
+    };
+    match store::save(me, State(pool), Json(save)).await {
+        Ok(Json(saved)) => Redirect::to(&base.url(&format!("/d/{}", text(&saved["uid"])))).into_response(),
+        Err(error) => page(
+            error.status(),
+            &New {
+                shell,
+                title,
+                error: error.to_string(),
+            },
+        ),
+    }
+}
+
+// ---- time range
+
+fn now_ms() -> i64 {
+    SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as i64)
+}
+
+/// `now`, `now-6h`, epoch milliseconds, or `YYYY-MM-DDTHH:MM...` read as UTC (the picker without
+/// script, and absolute times saved in a dashboard).
+fn instant(value: &str, now: i64) -> Option<i64> {
+    if let Some(rest) = value.strip_prefix("now") {
+        if rest.is_empty() {
+            return Some(now);
+        }
+        let ago = duration(rest.strip_prefix('-')?)?;
+        return now.checked_sub(i64::try_from(ago.as_millis()).ok()?);
+    }
+    if let Ok(ms) = value.parse() {
+        return Some(ms);
+    }
+    // A date with a zone, or a bare one from the picker without script, read as UTC.
+    if let Ok(dated) = DateTime::parse_from_rfc3339(value) {
+        return Some(dated.timestamp_millis());
+    }
+    let naive = NaiveDateTime::parse_from_str(value, "%Y-%m-%dT%H:%M").ok()?;
+    Some(naive.and_utc().timestamp_millis())
+}
+
+struct When {
+    from: String,
+    to: String,
+    range: Range,
+    refresh: &'static str,
+    bad: bool,
+}
+
+/// The address wins over what the dashboard stores, which wins over the last 6 hours.
+fn when(params: &HashMap<String, String>, board: &Value, now: i64) -> When {
+    let pick = |name: &str, stored: &Value, default: &str| {
+        let given = params.get(name).filter(|v| !v.is_empty()).cloned();
+        given
+            .or_else(|| stored.as_str().map(str::to_owned))
+            .unwrap_or_else(|| default.to_owned())
+    };
+    let mut from = pick("from", &board["time"]["from"], "now-6h");
+    let mut to = pick("to", &board["time"]["to"], "now");
+    let parsed = instant(&from, now).zip(instant(&to, now));
+    // The query layer refuses anything outside this.
+    let valid = parsed.filter(|&(a, b)| 0 <= a && a < b && b < 100_000_000_000_000);
+    let bad = valid.is_none();
+    if bad {
+        (from, to) = ("now-6h".into(), "now".into());
+    }
+    let (a, b) = valid.unwrap_or((now - 6 * 3_600_000, now));
+    let wanted = match params.get("refresh") {
+        Some(value) => value.as_str(),
+        None => board["refresh"].as_str().unwrap_or_default(),
+    };
+    let refresh = REFRESH.into_iter().find(|r| *r == wanted).unwrap_or_default();
+    When {
+        from,
+        to,
+        range: Range { from: a, to: b },
+        refresh,
+        bad,
+    }
+}
+
+/// Keeps values that are safe inside a query string.
+fn encode(value: &str) -> String {
+    value
+        .bytes()
+        .map(|b| match b {
+            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'-' | b'.' | b'_' => char::from(b).to_string(),
+            _ => format!("%{b:02X}"),
+        })
+        .collect()
+}
+
+// ---- panels
+
+/// One panel ready to draw: `html` is escaped by the template that made it.
+struct PanelView {
+    width: u64,
+    /// Charts carry their own heading.
+    heading: Option<String>,
+    html: String,
+    errors: Vec<String>,
+    notes: Vec<String>,
+    edit: Option<String>,
+}
+
+#[derive(Template)]
+#[template(path = "rows.html")]
+struct Rows {
+    id: String,
+    names: Vec<String>,
+    rows: Vec<Vec<Cell>>,
+}
+
+struct Cell {
+    /// Unix seconds, for time cells.
+    t: Option<i64>,
+    text: Option<String>,
+}
+
+#[derive(Template)]
+#[template(source = "<p class=\"prose\">{{ content }}</p>", ext = "html")]
+struct Prose<'a> {
+    content: &'a str,
+}
+
+/// All panels in reading order, with the ones folded into rows.
+fn panels(board: &Value) -> Vec<&Value> {
+    let mut top: Vec<&Value> = board["panels"].as_array().into_iter().flatten().collect();
+    top.sort_by_key(|p| (p["gridPos"]["y"].as_u64(), p["gridPos"]["x"].as_u64()));
+    top.into_iter()
+        .flat_map(|p| std::iter::once(p).chain(p["panels"].as_array().into_iter().flatten()))
+        .collect()
+}
+
+fn unit(panel: &Value) -> String {
+    match panel["fieldConfig"]["defaults"]["unit"].as_str().unwrap_or_default() {
+        "percent" => "%".into(),
+        "bytes" | "decbytes" => "B".into(),
+        "reqps" => "req/s".into(),
+        "none" | "short" => String::new(),
+        other => other.into(),
+    }
+}
+
+/// The data source a new or unspecified query goes to.
+async fn default_source(pool: &PgPool, org_id: i64) -> Result<Option<String>, Error> {
+    let uid = sqlx::query_scalar("SELECT uid FROM data_source WHERE org_id = $1 AND is_default")
+        .bind(org_id)
+        .fetch_optional(pool)
+        .await?;
+    Ok(uid)
+}
+
+/// The panel's targets as query API objects, and the refIds that are not to be drawn.
+fn queries(panel: &Value, default: Option<&str>, range: Range) -> (Vec<Value>, Vec<String>) {
+    let mut hidden = Vec::new();
+    let queries = panel["targets"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .enumerate()
+        .filter_map(|(i, target)| {
+            let mut query = target.as_object()?.clone();
+            let ref_id = query
+                .entry("refId")
+                .or_insert_with(|| json!(char::from(b'A' + (i % 26) as u8).to_string()));
+            if query_hidden(target) {
+                hidden.push(text(ref_id));
+            }
+            if !query.get("datasource").is_some_and(|d| !d.is_null()) {
+                let source = match &panel["datasource"] {
+                    Value::Null => json!({ "uid": default }),
+                    source => source.clone(),
+                };
+                query.insert("datasource".into(), source);
+            }
+            query.entry("maxDataPoints").or_insert(json!(200));
+            query
+                .entry("intervalMs")
+                .or_insert(json!(((range.to - range.from) / 200).max(1000)));
+            Some(Value::Object(query))
+        })
+        .collect();
+    (queries, hidden)
+}
+
+fn query_hidden(target: &Value) -> bool {
+    target["hide"].as_bool().unwrap_or_default()
+}
+
+fn series_of(frames: &[(String, Frame)], at: i64, needs_time: bool) -> Vec<Series> {
+    let several = frames.windows(2).any(|w| w[0].0 != w[1].0);
+    let mut out = Vec::new();
+    for (ref_id, frame) in frames {
+        let times = frame.fields.iter().find_map(|f| match &f.values {
+            Values::Time(t) => Some(t),
+            _ => None,
+        });
+        if times.is_none() && needs_time {
+            continue;
+        }
+        for field in &frame.fields {
+            let Values::Number(values) = &field.values else {
+                continue;
+            };
+            let labels: Vec<String> = field.labels.iter().map(|(k, v)| format!("{k}={v}")).collect();
+            let generic = field.name.eq_ignore_ascii_case("value");
+            let mut name = if !labels.is_empty() {
+                labels.join(", ")
+            } else if generic && !frame.name.is_empty() {
+                frame.name.clone()
+            } else {
+                field.name.clone()
+            };
+            if several {
+                name = format!("{ref_id}: {name}");
+            }
+            let points = match times {
+                Some(times) => times
+                    .iter()
+                    .zip(values)
+                    .filter_map(|(t, v)| Some(((*t)? / 1000, *v)))
+                    .collect(),
+                // A reduced value has no time of its own, it stands for the end of the range.
+                None => values.last().map(|v| (at / 1000, *v)).into_iter().collect(),
+            };
+            out.push(Series { name, points });
+        }
+    }
+    out
+}
+
+fn rows(id: &str, frame: &Frame) -> askama::Result<String> {
+    let length = frame
+        .fields
+        .iter()
+        .map(|f| match &f.values {
+            Values::Time(v) => v.len(),
+            Values::Number(v) => v.len(),
+            Values::Text(v) => v.len(),
+            Values::Bool(v) => v.len(),
+        })
+        .max()
+        .unwrap_or(0);
+    let cell = |values: &Values, i: usize| {
+        let mut t = None;
+        let text = match values {
+            Values::Time(v) => v.get(i).copied().flatten().map(|ms| {
+                t = Some(ms / 1000);
+                clock(ms / 1000, true)
+            }),
+            Values::Number(v) => v
+                .get(i)
+                .copied()
+                .flatten()
+                .filter(|v| v.is_finite())
+                .map(|v| v.to_string()),
+            Values::Text(v) => v.get(i).cloned().flatten(),
+            Values::Bool(v) => v.get(i).copied().flatten().map(|v| v.to_string()),
+        };
+        Cell { t, text }
+    };
+    Rows {
+        id: id.to_owned(),
+        names: frame.fields.iter().map(|f| f.name.clone()).collect(),
+        rows: (0..length.min(MAX_ROWS))
+            .map(|i| frame.fields.iter().map(|f| cell(&f.values, i)).collect())
+            .collect(),
+    }
+    .render()
+}
+
+/// Runs a panel's queries and draws it. Whatever cannot be shown is said on the panel.
+async fn draw(pool: PgPool, org_id: i64, panel: Value, range: Range, id: String) -> PanelView {
+    let title = text(&panel["title"]);
+    let kind = panel["type"].as_str().unwrap_or("timeseries").to_owned();
+    let mut view = PanelView {
+        width: panel["gridPos"]["w"].as_u64().unwrap_or(12).clamp(1, 24),
+        heading: Some(title.clone()),
+        html: String::new(),
+        errors: Vec::new(),
+        notes: Vec::new(),
+        edit: None,
+    };
+    let chart_kind = match kind.as_str() {
+        "timeseries" | "graph" => Some(Kind::Line),
+        "barchart" => Some(Kind::Bar),
+        "stat" => Some(Kind::Stat),
+        "table" => None,
+        "row" => {
+            view.width = 24;
+            return view;
+        }
+        "text" => {
+            let content = panel["options"]["content"].as_str().or(panel["content"].as_str());
+            match (Prose {
+                content: content.unwrap_or_default(),
+            })
+            .render()
+            {
+                Ok(html) => view.html = html,
+                Err(error) => view.errors.push(error.to_string()),
+            }
+            return view;
+        }
+        other => {
+            view.errors.push(format!("Zenith cannot draw {other} panels yet."));
+            return view;
+        }
+    };
+    let results = async {
+        let default = default_source(&pool, org_id).await?;
+        let (queries, hidden) = queries(&panel, default.as_deref(), range);
+        let mut results = run_queries(&pool, org_id, queries, range).await?;
+        results.retain(|ref_id, _| !hidden.contains(ref_id));
+        Ok::<BTreeMap<_, _>, Error>(results)
+    };
+    let results = match results.await {
+        Ok(results) => results,
+        Err(error) => {
+            view.errors.push(error.to_string());
+            return view;
+        }
+    };
+    let mut frames = Vec::new();
+    for (ref_id, outcome) in results {
+        match outcome {
+            Ok(list) => frames.extend(list.into_iter().map(|frame| (ref_id.clone(), frame))),
+            Err(error) => view.errors.push(format!("Query {ref_id}: {error}")),
+        }
+    }
+    view.notes.extend(frames.iter().filter_map(|(_, f)| f.notice.clone()));
+    // A panel whose every query failed has nothing to draw, "no data" would mislead.
+    if frames.is_empty() && !view.errors.is_empty() {
+        return view;
+    }
+    let rendered = match chart_kind {
+        Some(chart_kind) => {
+            let timed = matches!(chart_kind, Kind::Line | Kind::Bar);
+            let mut series = series_of(&frames, range.to, timed);
+            if series.is_empty() && timed && !frames.is_empty() {
+                view.notes
+                    .push("No time and number columns to plot, a table panel can show this.".into());
+            }
+            if series.len() > MAX_SERIES {
+                view.notes
+                    .push(format!("Showing {MAX_SERIES} of {} series.", series.len()));
+                series.truncate(MAX_SERIES);
+            }
+            view.heading = None;
+            Chart {
+                id,
+                title,
+                unit: unit(&panel),
+                kind: chart_kind,
+                series,
+            }
+            .render()
+        }
+        None => match frames.first() {
+            Some((_, frame)) => {
+                if frames.len() > 1 {
+                    view.notes
+                        .push(format!("Showing the first of {} results.", frames.len()));
+                }
+                rows(&id, frame)
+            }
+            None => Chart {
+                id,
+                title,
+                unit: unit(&panel),
+                kind: Kind::Table,
+                series: vec![],
+            }
+            .render()
+            .inspect(|_| {
+                view.heading = None;
+            }),
+        },
+    };
+    match rendered {
+        Ok(html) => view.html = html,
+        Err(error) => view.errors.push(error.to_string()),
+    }
+    view
+}
+
+// ---- view
+
+#[derive(Template)]
+#[template(path = "dashboard.html")]
+struct View {
+    shell: Shell,
+    title: String,
+    path: String,
+    from: String,
+    to: String,
+    refresh: &'static str,
+    /// (label, address, current)
+    quick: Vec<(&'static str, String, bool)>,
+    refreshes: [&'static str; 5],
+    poll: String,
+    updated: i64,
+    updated_text: String,
+    notes: Vec<&'static str>,
+    panels: Vec<PanelView>,
+    can_edit: bool,
+}
+
+/// The dashboard JSON and its meta, through the API handler so it is read the same way.
+async fn load(pool: &PgPool, me: &Session, uid: String) -> Result<Value, Error> {
+    let Json(found) = store::one(me.clone(), State(pool.clone()), Path(uid)).await?;
+    Ok(found)
+}
+
+async fn view_slug(
+    base: Extension<Base>,
+    pool: State<PgPool>,
+    me: Result<Session, Error>,
+    params: Query<HashMap<String, String>>,
+    Path((uid, _)): Path<(String, String)>,
+) -> Response {
+    view(base, pool, me, params, Path(uid)).await
+}
+
+async fn view(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+    Query(params): Query<HashMap<String, String>>,
+    Path(uid): Path<String>,
+) -> Response {
+    let (shell, me) = match open(&base, &pool, me, "dashboards").await {
+        Ok(opened) => opened,
+        Err(status) => return problem(base, status),
+    };
+    let found = match load(&pool, &me, uid.clone()).await {
+        Ok(found) => found,
+        Err(error) => return problem(base, error.status()),
+    };
+    let board = &found["dashboard"];
+    let now = now_ms();
+    let when = when(&params, board, now);
+    let can_edit = me.require_editor().is_ok();
+
+    let all = panels(board);
+    let mut notes = Vec::new();
+    if when.bad {
+        notes.push("That time range is not valid, showing the last 6 hours.");
+    }
+    if board["templating"]["list"]
+        .as_array()
+        .is_some_and(|list| !list.is_empty())
+    {
+        notes.push("This dashboard uses variables, which Zenith does not apply yet.");
+    }
+    if all.len() > MAX_PANELS {
+        notes.push("Only the first 50 panels are shown.");
+    }
+    let mut running = tokio::task::JoinSet::new();
+    for (i, panel) in all.into_iter().take(MAX_PANELS).enumerate() {
+        let (pool, org_id, panel, range) = (pool.clone(), me.org_id, panel.clone(), when.range);
+        let edit = panel["id"]
+            .as_u64()
+            .filter(|_| can_edit && panel["type"] != "row")
+            .map(|id| base.url(&format!("/d/{uid}/panel/{id}")));
+        running.spawn(async move {
+            let mut view = draw(pool, org_id, panel, range, format!("p{i}")).await;
+            view.edit = edit;
+            (i, view)
+        });
+    }
+    let mut drawn = running.join_all().await;
+    drawn.sort_by_key(|(i, _)| *i);
+
+    let path = base.url(&format!("/d/{uid}"));
+    let keep = if when.refresh.is_empty() {
+        String::new()
+    } else {
+        format!("&refresh={}", when.refresh)
+    };
+    let quick = QUICK
+        .iter()
+        .map(|(span, label)| {
+            let from = format!("now-{span}");
+            let current = when.from == from && when.to == "now";
+            (*label, format!("{path}?from={from}&to=now{keep}"), current)
+        })
+        .collect();
+    let poll = format!("{path}?from={}&to={}{keep}", encode(&when.from), encode(&when.to));
+    page(
+        StatusCode::OK,
+        &View {
+            shell,
+            title: text(&board["title"]),
+            path,
+            from: when.from,
+            to: when.to,
+            refresh: when.refresh,
+            quick,
+            refreshes: REFRESH,
+            poll,
+            updated: now / 1000,
+            updated_text: format!("{} UTC", clock(now / 1000, true)),
+            notes,
+            panels: drawn.into_iter().map(|(_, view)| view).collect(),
+            can_edit,
+        },
+    )
+}
+
+// ---- panel editor
+
+struct Source {
+    uid: String,
+    name: String,
+    kind: String,
+}
+
+/// The target field that holds the query text of a data source kind.
+fn query_key(kind: &str) -> Option<&'static str> {
+    match kind {
+        "prometheus" | "loki" => Some("expr"),
+        "postgres" | "grafana-postgresql-datasource" | "mysql" => Some("rawSql"),
+        "testdata" | "grafana-testdata-datasource" => Some("stringInput"),
+        _ => None,
+    }
+}
+
+#[derive(Template)]
+#[template(path = "editor.html")]
+struct Editor {
+    shell: Shell,
+    board: String,
+    back: String,
+    action: String,
+    version: i64,
+    new: bool,
+    title: String,
+    kind: String,
+    unit: String,
+    width: u64,
+    source: String,
+    content: String,
+    types: Vec<(String, String)>,
+    widths: [(u64, &'static str); 4],
+    sources: Vec<Source>,
+    queries: Vec<String>,
+    query_help: &'static str,
+    error: String,
+    preview: Option<PanelView>,
+}
+
+async fn sources(pool: &PgPool, org_id: i64) -> Result<Vec<Source>, Error> {
+    let rows: Vec<(String, String, String)> =
+        sqlx::query_as("SELECT uid, name, kind FROM data_source WHERE org_id = $1 ORDER BY is_default DESC, name")
+            .bind(org_id)
+            .fetch_all(pool)
+            .await?;
+    Ok(rows
+        .into_iter()
+        .map(|(uid, name, kind)| Source { uid, name, kind })
+        .collect())
+}
+
+fn find_mut(panels: &mut Value, id: u64) -> Option<&mut Value> {
+    for panel in panels.as_array_mut()? {
+        if panel["id"].as_u64() == Some(id) {
+            return Some(panel);
+        }
+        if let Some(found) = panel.get_mut("panels").and_then(|nested| find_mut(nested, id)) {
+            return Some(found);
+        }
+    }
+    None
+}
+
+fn remove_panel(panels: &mut Value, id: u64) {
+    if let Some(list) = panels.as_array_mut() {
+        list.retain(|p| p["id"].as_u64() != Some(id));
+        list.iter_mut()
+            .filter_map(|p| p.get_mut("panels"))
+            .for_each(|nested| remove_panel(nested, id));
+    }
+}
+
+fn blank(board: &Value) -> Value {
+    let all = panels(board);
+    let id = all.iter().filter_map(|p| p["id"].as_u64()).max().unwrap_or(0) + 1;
+    let y = all
+        .iter()
+        .map(|p| p["gridPos"]["y"].as_u64().unwrap_or(0) + p["gridPos"]["h"].as_u64().unwrap_or(8))
+        .max()
+        .unwrap_or(0);
+    json!({ "id": id, "type": "timeseries", "title": "", "gridPos": { "x": 0, "y": y, "w": 12, "h": 8 }, "targets": [] })
+}
+
+/// Writes the form into the panel. Fields the form does not show are left as they are.
+fn apply(panel: &mut Value, form: &HashMap<String, String>, sources: &[Source]) {
+    let field = |name: &str| form.get(name).map(|v| v.trim()).unwrap_or_default();
+    if !panel.is_object() {
+        *panel = Value::Object(Map::new());
+    }
+    panel["title"] = json!(field("title"));
+    let kind = field("type");
+    if !kind.is_empty() {
+        panel["type"] = json!(kind);
+    }
+    let width = field("width").parse::<u64>().unwrap_or(12).clamp(1, 24);
+    panel["gridPos"]["w"] = json!(width);
+    if panel["type"] == "text" {
+        panel["options"]["content"] = json!(field("content"));
+        return;
+    }
+    panel["fieldConfig"]["defaults"]["unit"] = json!(field("unit"));
+    let Some(source) = sources.iter().find(|s| s.uid == field("source")) else {
+        return;
+    };
+    let Some(key) = query_key(&source.kind) else { return };
+    let reference = json!({ "type": source.kind, "uid": source.uid });
+    panel["datasource"] = reference.clone();
+    let testdata = key == "stringInput";
+    let old = panel["targets"].as_array().cloned().unwrap_or_default();
+    let mut targets = Vec::new();
+    // One box per stored query, then an empty one to add another.
+    for i in 0.. {
+        let Some(typed) = form.get(&format!("query{i}")).map(|v| v.trim()) else {
+            break;
+        };
+        let existing = old.get(i);
+        // Expressions work on other queries, the editor does not touch them.
+        if let Some(expression) = existing.filter(|t| t["datasource"]["type"] == "__expr__") {
+            targets.push(expression.clone());
+            continue;
+        }
+        let first_of_testdata = testdata && i == 0 && old.is_empty();
+        if typed.is_empty() && !first_of_testdata && !(testdata && existing.is_some()) {
+            continue;
+        }
+        let mut target = existing.cloned().unwrap_or_else(|| {
+            let used: Vec<&str> = old.iter().chain(&targets).filter_map(|t| t["refId"].as_str()).collect();
+            let free = ('A'..='Z').map(String::from).find(|r| !used.contains(&r.as_str()));
+            json!({ "refId": free.unwrap_or_else(|| "Z".into()) })
+        });
+        target["datasource"] = reference.clone();
+        target[key] = json!(typed);
+        if testdata {
+            target["scenarioId"] = json!(if typed.is_empty() {
+                "random_walk"
+            } else {
+                "csv_metric_values"
+            });
+        }
+        if key == "rawSql" {
+            let format = if panel["type"] == "table" {
+                "table"
+            } else {
+                "time_series"
+            };
+            target["format"] = json!(format);
+        }
+        targets.push(target);
+    }
+    panel["targets"] = Value::Array(targets);
+}
+
+#[allow(clippy::too_many_arguments)]
+fn editor(
+    base: &Base,
+    shell: Shell,
+    found: &Value,
+    panel: &Value,
+    segment: &str,
+    sources: Vec<Source>,
+    error: String,
+    preview: Option<PanelView>,
+    version: i64,
+) -> Editor {
+    let uid = text(&found["dashboard"]["uid"]);
+    let source = text(&panel["datasource"]["uid"]);
+    let source = if source.is_empty() {
+        sources.first().map(|s| s.uid.clone()).unwrap_or_default()
+    } else {
+        source
+    };
+    let source_kind = sources
+        .iter()
+        .find(|s| s.uid == source)
+        .map(|s| s.kind.as_str())
+        .unwrap_or_default();
+    let key = query_key(source_kind);
+    let mut queries: Vec<String> = panel["targets"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|t| key.map(|k| text(&t[k])).unwrap_or_default())
+        .collect();
+    queries.push(String::new());
+    let query_help = match key {
+        Some("expr") => "Query in the language of the data source. Leave a box empty to remove that query.",
+        Some("rawSql") => "SQL. Name the time column time. Leave a box empty to remove that query.",
+        Some(_) => "Numbers separated by commas, null for a gap. Empty draws a random walk.",
+        None if sources.is_empty() => "No data source yet. An editor adds one through the data source API.",
+        None => "Zenith cannot edit queries of this data source yet, they are kept as they are.",
+    };
+    let kind = panel["type"].as_str().unwrap_or("timeseries").to_owned();
+    let mut types: Vec<(String, String)> = TYPES.iter().map(|(v, l)| ((*v).into(), (*l).into())).collect();
+    if !types.iter().any(|t| t.0 == kind) {
+        types.push((kind.clone(), format!("{kind} (kept, not drawn yet)")));
+    }
+    Editor {
+        shell,
+        board: text(&found["dashboard"]["title"]),
+        back: base.url(&format!("/d/{uid}")),
+        action: base.url(&format!("/d/{uid}/panel/{segment}")),
+        version,
+        new: segment == "new",
+        title: text(&panel["title"]),
+        unit: text(&panel["fieldConfig"]["defaults"]["unit"]),
+        width: panel["gridPos"]["w"].as_u64().unwrap_or(12),
+        content: text(&panel["options"]["content"]),
+        kind,
+        source,
+        types,
+        widths: WIDTHS,
+        sources,
+        queries,
+        query_help,
+        error,
+        preview,
+    }
+}
+
+/// What both editor requests need: the page shell, the dashboard, the data sources.
+async fn editing(
+    base: &Base,
+    pool: &PgPool,
+    me: Result<Session, Error>,
+    uid: String,
+) -> Result<(Shell, Session, Value, Vec<Source>), StatusCode> {
+    let (shell, me) = open(base, pool, me, "dashboards").await?;
+    me.require_editor().map_err(|e| e.status())?;
+    let found = load(pool, &me, uid).await.map_err(|e| e.status())?;
+    let sources = sources(pool, me.org_id).await.map_err(|e| e.status())?;
+    Ok((shell, me, found, sources))
+}
+
+/// The stored panel, or a blank one for `new`.
+fn panel_of(board: &mut Value, segment: &str) -> Option<Value> {
+    if segment == "new" {
+        return Some(blank(board));
+    }
+    find_mut(&mut board["panels"], segment.parse().ok()?).map(|p| p.clone())
+}
+
+async fn edit_form(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+    Path((uid, segment)): Path<(String, String)>,
+) -> Response {
+    let (shell, _, mut found, sources) = match editing(&base, &pool, me, uid).await {
+        Ok(ready) => ready,
+        Err(status) => return problem(base, status),
+    };
+    let Some(panel) = panel_of(&mut found["dashboard"], &segment) else {
+        return problem(base, StatusCode::NOT_FOUND);
+    };
+    let version = found["meta"]["version"].as_i64().unwrap_or(0);
+    let form = editor(
+        &base,
+        shell,
+        &found,
+        &panel,
+        &segment,
+        sources,
+        String::new(),
+        None,
+        version,
+    );
+    page(StatusCode::OK, &form)
+}
+
+async fn edit(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+    Path((uid, segment)): Path<(String, String)>,
+    Form(form): Form<HashMap<String, String>>,
+) -> Response {
+    let (shell, me, mut found, sources) = match editing(&base, &pool, me, uid.clone()).await {
+        Ok(ready) => ready,
+        Err(status) => return problem(base, status),
+    };
+    let Some(mut panel) = panel_of(&mut found["dashboard"], &segment) else {
+        return problem(base, StatusCode::NOT_FOUND);
+    };
+    apply(&mut panel, &form, &sources);
+    let id = panel["id"].as_u64().unwrap_or(0);
+    let version = form.get("version").and_then(|v| v.parse().ok()).unwrap_or(0);
+    let action = form.get("action").map(String::as_str).unwrap_or_default();
+
+    let mut error = String::new();
+    let mut preview = None;
+    let mut status = StatusCode::OK;
+    if action == "preview" {
+        let range = when(&HashMap::new(), &found["dashboard"], now_ms()).range;
+        preview = Some(draw(pool.clone(), me.org_id, panel.clone(), range, "preview".into()).await);
+    } else {
+        let mut board = found["dashboard"].clone();
+        if action == "delete" {
+            remove_panel(&mut board["panels"], id);
+        } else if let Some(stored) = find_mut(&mut board["panels"], id) {
+            *stored = panel.clone();
+        } else {
+            if !board["panels"].is_array() {
+                board["panels"] = json!([]);
+            }
+            if let Some(list) = board["panels"].as_array_mut() {
+                list.push(panel.clone());
+            }
+        }
+        // The version the form was loaded with, so a change made meanwhile is not overwritten.
+        board["version"] = json!(version);
+        let save = store::Save {
+            dashboard: board,
+            folder_uid: found["meta"]["folderUid"].as_str().map(str::to_owned),
+            folder_id: None,
+            message: None,
+            overwrite: false,
+        };
+        match store::save(me, State(pool), Json(save)).await {
+            Ok(_) => return Redirect::to(&base.url(&format!("/d/{uid}"))).into_response(),
+            Err(refused) => {
+                status = refused.status();
+                error = refused.to_string();
+                if status == StatusCode::PRECONDITION_FAILED {
+                    error.push_str(". Copy your changes, then reload to see theirs.");
+                }
+            }
+        }
+    }
+    let form = editor(&base, shell, &found, &panel, &segment, sources, error, preview, version);
+    match form.render() {
+        Ok(html) => (status, axum::response::Html(html)).into_response(),
+        Err(error) => failed(error),
+    }
+}
+
+#[cfg(test)]
+mod tests;

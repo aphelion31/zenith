@@ -51,6 +51,7 @@ struct View<'a> {
     table: Option<Table<'a>>,
     folded: bool,
     summary: String,
+    dated: bool,
 }
 
 #[derive(Default)]
@@ -67,6 +68,8 @@ struct Plot {
 
 struct Tick {
     at: String,
+    /// Unix seconds of a time tick, for the browser to show in its own zone.
+    t: Option<i64>,
     label: String,
     anchor: &'static str,
 }
@@ -88,12 +91,13 @@ struct Bar {
 struct Stat<'a> {
     name: &'a str,
     value: Option<String>,
+    t: Option<i64>,
     at: String,
 }
 
 struct Table<'a> {
     names: Vec<(usize, &'a str)>,
-    rows: Vec<(String, Vec<Option<String>>)>,
+    rows: Vec<(i64, String, Vec<Option<String>>)>,
 }
 
 impl Chart {
@@ -128,6 +132,7 @@ impl Chart {
                 Stat {
                     name: &s.name,
                     value: latest.and_then(|(_, v)| *v).map(number),
+                    t: latest.map(|(t, _)| *t),
                     at: latest
                         .map(|(t, _)| format!("{} UTC", clock(*t, true)))
                         .unwrap_or_default(),
@@ -145,7 +150,7 @@ impl Chart {
                 .iter()
                 .map(|t| {
                     let cells = data.iter().map(|d| d.get(t).copied().flatten().map(number));
-                    (clock(*t, dated), cells.collect())
+                    (*t, clock(*t, dated), cells.collect())
                 })
                 .collect(),
         });
@@ -164,6 +169,7 @@ impl Chart {
             table: table.filter(|_| !empty || self.kind == Kind::Table),
             folded: drawn,
             summary: self.summary(&data),
+            dated,
         }
         .render()
     }
@@ -237,6 +243,7 @@ fn plot(bar: bool, data: &[BTreeMap<i64, Option<f64>>], times: &[i64], dated: bo
         let v = low + step * n as f64;
         plot.y.push(Tick {
             at: pct(y(v)),
+            t: None,
             label: tick(v, step),
             anchor: "end",
         });
@@ -249,6 +256,7 @@ fn plot(bar: bool, data: &[BTreeMap<i64, Option<f64>>], times: &[i64], dated: bo
     for (i, anchor) in ticks {
         plot.x.push(Tick {
             at: pct(x(i)),
+            t: Some(times[i]),
             label: clock(times[i], dated),
             anchor,
         });
@@ -368,7 +376,7 @@ fn tick(v: f64, step: f64) -> String {
 
 /// UTC time of day, with the day and month in front when `dated`.
 // ponytail: UTC only, take the viewer's zone when preferences exist.
-fn clock(t: i64, dated: bool) -> String {
+pub fn clock(t: i64, dated: bool) -> String {
     let secs = t.rem_euclid(86_400);
     let time = format!("{:02}:{:02}", secs / 3600, secs / 60 % 60);
     if !dated {

@@ -1,0 +1,299 @@
+//! Dashboard pages through the full router, with the built-in test data source.
+
+use axum::{
+    body::Body,
+    http::{Request, header},
+};
+use serde_json::{Value, json};
+use sqlx::PgPool;
+use tower::ServiceExt as _;
+
+use super::*;
+use crate::{sso, tests::call};
+
+const ADMIN: Option<&str> = Some("superadmin");
+const VIEWER: Option<&str> = Some("user");
+
+/// GET, or POST of a form when `form` is given. Returns status, `location` and body.
+async fn send(pool: &PgPool, role: &str, path: &str, form: Option<&str>) -> (u16, String, String) {
+    let now = now_ms() as u64 / 1000;
+    let mut claims = sso::tests::claims(role, now + 60);
+    claims["email"] = json!(format!("{role}@example.com"));
+    let mut req = Request::builder()
+        .uri(path)
+        .header(sso::HEADER, sso::tests::sign(sso::tests::SECRET, &claims));
+    if form.is_some() {
+        req = req
+            .method("POST")
+            .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded");
+    }
+    let state = AppState {
+        pool: pool.clone(),
+        secret: sso::Secret::new(sso::tests::SECRET).unwrap(),
+    };
+    let req = req.body(Body::from(form.unwrap_or_default().to_owned())).unwrap();
+    let res = crate::app(state).oneshot(req).await.unwrap();
+    let status = res.status().as_u16();
+    let location = res
+        .headers()
+        .get(header::LOCATION)
+        .map(|v| v.to_str().unwrap().to_owned());
+    let body = axum::body::to_bytes(res.into_body(), 1 << 22).await.unwrap();
+    (
+        status,
+        location.unwrap_or_default(),
+        String::from_utf8_lossy(&body).into_owned(),
+    )
+}
+
+async fn source(pool: &PgPool) {
+    let body = json!({ "name": "Test data", "uid": "test", "type": "testdata", "isDefault": true });
+    let (status, out) = call(pool, "POST", "/api/datasources", ADMIN, Some(body)).await;
+    assert_eq!(status, 200, "{out}");
+}
+
+async fn save(pool: &PgPool, dashboard: Value) {
+    let body = json!({ "dashboard": dashboard });
+    let (status, out) = call(pool, "POST", "/api/dashboards/db", ADMIN, Some(body)).await;
+    assert_eq!(status, 200, "{out}");
+}
+
+async fn stored(pool: &PgPool, uid: &str) -> Value {
+    let path = format!("/api/dashboards/uid/{uid}");
+    call(pool, "GET", &path, ADMIN, None).await.1["dashboard"].clone()
+}
+
+fn panel(id: u64, kind: &str, title: &str, numbers: &str) -> Value {
+    json!({ "id": id, "type": kind, "title": title, "gridPos": { "x": 0, "y": id, "w": 12, "h": 8 },
+            "targets": [{ "refId": "A", "scenarioId": "csv_metric_values", "stringInput": numbers }] })
+}
+
+#[sqlx::test]
+async fn list_searches_tags_and_hides_editing_from_viewers(pool: PgPool) {
+    let (_, _, html) = send(&pool, "user", "/dashboards", None).await;
+    assert!(html.contains("No dashboards here yet") && !html.contains("/dashboard/new"));
+    save(
+        &pool,
+        json!({ "uid": "web", "title": "Web <traffic>", "tags": ["edge"] }),
+    )
+    .await;
+    save(&pool, json!({ "uid": "db", "title": "Database" })).await;
+
+    let (status, _, html) = send(&pool, "superadmin", "/dashboards", None).await;
+    assert_eq!(status, 200);
+    assert!(html.contains("href=\"/d/db/database\"") && html.contains("Database"));
+    assert!(!html.contains("<traffic>") && html.contains("href=\"/dashboard/new\""));
+    assert!(html.contains("hx-post=\"/api/user/stars/dashboard/uid/web\""));
+
+    let (_, _, html) = send(&pool, "user", "/dashboards?query=traf", None).await;
+    assert!(html.contains("/d/web/") && !html.contains("/d/db/"));
+    let (_, _, html) = send(&pool, "user", "/dashboards?tag=edge", None).await;
+    assert!(html.contains("/d/web/") && !html.contains("/d/db/"));
+    let (_, _, html) = send(&pool, "user", "/dashboards?query=nothing", None).await;
+    assert!(html.contains("No dashboard matches"));
+}
+
+#[sqlx::test]
+async fn a_folder_page_lists_only_its_dashboards_and_an_unknown_one_is_404(pool: PgPool) {
+    let folder = json!({ "uid": "ops", "title": "Operations" });
+    assert_eq!(call(&pool, "POST", "/api/folders", ADMIN, Some(folder)).await.0, 200);
+    let body = json!({ "dashboard": { "uid": "in", "title": "Inside" }, "folderUid": "ops" });
+    assert_eq!(
+        call(&pool, "POST", "/api/dashboards/db", ADMIN, Some(body)).await.0,
+        200
+    );
+    save(&pool, json!({ "uid": "out", "title": "Outside" })).await;
+    let (_, _, html) = send(&pool, "user", "/dashboards/f/ops", None).await;
+    assert!(html.contains("Operations") && html.contains("/d/in/") && !html.contains("/d/out/"));
+    assert_eq!(send(&pool, "user", "/dashboards/f/none", None).await.0, 404);
+}
+
+#[sqlx::test]
+async fn view_draws_every_panel_type_from_query_results(pool: PgPool) {
+    source(&pool).await;
+    save(
+        &pool,
+        json!({ "uid": "all", "title": "All kinds", "panels": [
+            panel(1, "timeseries", "Over time", "10,null,30"),
+            panel(2, "barchart", "Per step", "1,2,3"),
+            panel(3, "stat", "Latest", "4,5,6789"),
+            panel(4, "table", "Readings", "11,12"),
+            { "id": 5, "type": "text", "title": "Notes", "gridPos": { "y": 5 }, "options": { "content": "<b>hi</b>" } },
+            panel(6, "geomap", "Map", "1"),
+            { "id": 7, "type": "timeseries", "title": "Broken", "gridPos": { "y": 7 },
+              "targets": [{ "refId": "A", "datasource": { "uid": "gone" } }] },
+        ]}),
+    )
+    .await;
+
+    let (status, _, html) = send(&pool, "user", "/d/all/all-kinds", None).await;
+    assert_eq!(status, 200);
+    for part in [
+        "Over time, line chart",
+        "1 gap without data",
+        "Per step, bar chart",
+        "6789",
+        "<td>11</td>",
+        "&#60;b&#62;hi",
+        "Zenith cannot draw geomap panels yet",
+        "Data source not found",
+        "panel w12",
+    ] {
+        assert!(html.contains(part), "missing {part} in {html}");
+    }
+    assert!(!html.contains("<b>hi") && !html.contains("style="));
+    assert!(!html.contains("/panel/"), "a viewer gets no edit links");
+    let (_, _, html) = send(&pool, "superadmin", "/d/all", None).await;
+    assert!(html.contains("href=\"/d/all/panel/1\"") && html.contains("href=\"/d/all/panel/new\""));
+}
+
+#[sqlx::test]
+async fn time_range_and_refresh_come_from_the_address_then_the_dashboard(pool: PgPool) {
+    save(
+        &pool,
+        json!({ "uid": "t", "title": "Times", "time": { "from": "now-24h", "to": "now" }, "refresh": "1m" }),
+    )
+    .await;
+    let (_, _, html) = send(&pool, "user", "/d/t", None).await;
+    assert!(
+        html.contains("href=\"/d/t?from=now-24h&#38;to=now&#38;refresh=1m\" aria-current"),
+        "{html}"
+    );
+    assert!(html.contains("hx-trigger=\"every 1m\""));
+
+    let (_, _, html) = send(&pool, "user", "/d/t?from=now-1h&to=now&refresh=", None).await;
+    assert!(html.contains("from=now-1h&#38;to=now\" aria-current") && !html.contains("hx-trigger"));
+    let (_, _, html) = send(&pool, "user", "/d/t?from=yesterday&refresh=1ms", None).await;
+    assert!(html.contains("not valid") && !html.contains("hx-trigger"));
+    assert_eq!(send(&pool, "user", "/d/none", None).await.0, 404);
+}
+
+#[test]
+fn instants_read_relative_epoch_and_dates() {
+    assert_eq!(instant("now-1h", 4_000_000), Some(400_000));
+    assert_eq!(instant("123", 0), Some(123));
+    assert_eq!(instant("2026-12-24T00:00", 0), Some(1_798_070_400_000));
+    assert_eq!(instant("2024-02-29T12:30:00.000Z", 0), Some(1_709_209_800_000));
+    assert_eq!(instant("2026-12-24T07:00:00+07:00", 0), Some(1_798_070_400_000));
+    for bad in [
+        "",
+        "now/d",
+        "now-",
+        "2026-13-01T00:00",
+        "2026-02-31T00:00",
+        "é026-12-24T00:00",
+    ] {
+        assert_eq!(instant(bad, 0), None, "{bad}");
+    }
+}
+
+#[sqlx::test]
+async fn times_carry_their_instant_for_the_browser_zone(pool: PgPool) {
+    source(&pool).await;
+    save(
+        &pool,
+        json!({ "uid": "z", "title": "Zones", "panels": [panel(1, "timeseries", "T", "1,2")] }),
+    )
+    .await;
+    let (_, _, html) = send(&pool, "user", "/d/z?from=1798070400000&to=1798074000000", None).await;
+    assert!(html.contains("data-t=\"1798070400\"") && html.contains("data-zone"));
+    let (_, _, script) = send(&pool, "user", "/static/app.js", None).await;
+    assert!(script.contains("resolvedOptions().timeZone") && script.contains("datetime-local"));
+}
+
+#[sqlx::test]
+async fn a_new_dashboard_is_created_from_the_form(pool: PgPool) {
+    assert_eq!(send(&pool, "user", "/dashboard/new", None).await.0, 403);
+    assert_eq!(send(&pool, "user", "/dashboard/new", Some("title=No")).await.0, 403);
+    let (status, location, _) = send(&pool, "superadmin", "/dashboard/new", Some("title=Fresh+one")).await;
+    assert_eq!(status, 303);
+    let uid = location.strip_prefix("/d/").unwrap();
+    assert_eq!(stored(&pool, uid).await["title"], "Fresh one");
+    assert_eq!(send(&pool, "superadmin", "/dashboard/new", Some("title=")).await.0, 400);
+}
+
+#[sqlx::test]
+async fn the_editor_adds_previews_changes_and_removes_a_panel(pool: PgPool) {
+    source(&pool).await;
+    save(&pool, json!({ "uid": "e", "title": "Edit me", "custom": 1 })).await;
+    assert_eq!(send(&pool, "user", "/d/e/panel/new", None).await.0, 403);
+    let (status, _, html) = send(&pool, "superadmin", "/d/e/panel/new", None).await;
+    assert!(status == 200 && html.contains("name=\"query0\"") && html.contains("Test data"));
+
+    let form = "version=1&title=CPU&type=timeseries&width=24&unit=percent&source=test&query0=1%2C2%2C3";
+    let (status, _, html) = send(
+        &pool,
+        "superadmin",
+        "/d/e/panel/new",
+        Some(&format!("{form}&action=preview")),
+    )
+    .await;
+    assert!(status == 200 && html.contains("CPU, line chart"), "{html}");
+    assert!(stored(&pool, "e").await["panels"].is_null(), "a preview saves nothing");
+
+    let (status, location, _) = send(
+        &pool,
+        "superadmin",
+        "/d/e/panel/new",
+        Some(&format!("{form}&action=save")),
+    )
+    .await;
+    assert_eq!((status, location.as_str()), (303, "/d/e"));
+    let board = stored(&pool, "e").await;
+    assert_eq!(board["custom"], 1, "unknown fields survive");
+    let saved = &board["panels"][0];
+    assert_eq!(saved["gridPos"]["w"], 24);
+    assert_eq!(saved["targets"][0]["stringInput"], "1,2,3");
+    assert_eq!(saved["datasource"], json!({ "type": "testdata", "uid": "test" }));
+
+    // The form was loaded before that save, so it must not overwrite it.
+    let (status, _, html) = send(
+        &pool,
+        "superadmin",
+        "/d/e/panel/1",
+        Some(&format!("{form}&action=save")),
+    )
+    .await;
+    assert!(status == 412 && html.contains("changed by someone else"), "{status}");
+
+    let remove = form.replace("version=1", "version=2") + "&action=delete";
+    assert_eq!(send(&pool, "superadmin", "/d/e/panel/1", Some(&remove)).await.0, 303);
+    assert_eq!(stored(&pool, "e").await["panels"], json!([]));
+    assert_eq!(send(&pool, "superadmin", "/d/e/panel/99", None).await.0, 404);
+}
+
+#[sqlx::test]
+async fn another_org_cannot_see_or_edit_a_dashboard(pool: PgPool) {
+    save(&pool, json!({ "uid": "mine", "title": "Mine" })).await;
+    let (_, org) = call(&pool, "POST", "/api/orgs", ADMIN, Some(json!({ "name": "Other" }))).await;
+    let path = format!("/api/user/using/{}", org["orgId"]);
+    assert_eq!(call(&pool, "POST", &path, ADMIN, None).await.0, 200);
+    assert_eq!(send(&pool, "superadmin", "/d/mine", None).await.0, 404);
+    assert_eq!(send(&pool, "superadmin", "/d/mine/panel/new", None).await.0, 404);
+    assert_eq!(call(&pool, "GET", "/api/user", VIEWER, None).await.0, 200);
+    assert!(
+        !send(&pool, "superadmin", "/dashboards", None)
+            .await
+            .2
+            .contains("/d/mine/")
+    );
+}
+
+#[sqlx::test]
+async fn a_restricted_folder_does_not_leak_its_title(pool: PgPool) {
+    let folder = json!({ "uid": "secret", "title": "Payroll" });
+    assert_eq!(call(&pool, "POST", "/api/folders", ADMIN, Some(folder)).await.0, 200);
+    let (_, _, html) = send(&pool, "user", "/dashboards/f/secret", None).await;
+    assert!(html.contains("Payroll"));
+    let nobody = json!({ "items": [] });
+    assert_eq!(
+        call(&pool, "POST", "/api/folders/secret/permissions", ADMIN, Some(nobody))
+            .await
+            .0,
+        200
+    );
+    let (status, _, html) = send(&pool, "user", "/dashboards/f/secret", None).await;
+    assert!(status == 404 && !html.contains("Payroll"), "{status}");
+    assert!(!send(&pool, "user", "/dashboards", None).await.2.contains("Payroll"));
+    assert_eq!(send(&pool, "superadmin", "/dashboards/f/secret", None).await.0, 200);
+}

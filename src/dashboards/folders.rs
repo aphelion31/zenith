@@ -121,7 +121,7 @@ async fn list(me: Session, State(pool): State<PgPool>, Query(q): Query<Page>) ->
     Ok(Json(folders))
 }
 
-async fn one(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
+pub async fn one(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
     load(&pool, &me, &uid).await
 }
 

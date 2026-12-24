@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }} | Zenith{% endblock %}
+{% block content %}
+<div class="heading">
+  <h1>{{ heading }}</h1>
+  {% if can_edit %}<a class="btn" href="{{ shell.base.url("/dashboard/new") }}">New dashboard</a>{% endif %}
+</div>
+<form class="filter" method="get" role="search">
+  <label for="query">Find by title</label>
+  <input class="input" id="query" name="query" type="search" value="{{ query }}">
+  {% if !tag.is_empty() %}<input type="hidden" name="tag" value="{{ tag }}">{% endif %}
+  <button class="btn" data-variant="outline" type="submit">Find</button>
+</form>
+{% if !tag.is_empty() %}<p>Tagged <strong>{{ tag }}</strong>. <a class="link" href="{{ shell.base.url("/dashboards") }}">Show all</a></p>{% endif %}
+{% if !folders.is_empty() %}
+<h2>Folders</h2>
+<ul class="folders">
+  {% for f in folders %}<li><a class="link" href="{{ shell.base.url("") }}{{ f.url }}">{{ f.title }}</a></li>{% endfor %}
+</ul>
+{% endif %}
+{% if boards.is_empty() %}
+<div class="nodata">
+  {% if !query.is_empty() || !tag.is_empty() %}<p>No dashboard matches.</p>
+  {% else %}<p>No dashboards here yet.{% if !can_edit %} An editor of this org can add one.{% endif %}</p>{% endif %}
+</div>
+{% else %}
+<ul class="boards">
+  {% for b in boards %}
+  <li>
+    <div>
+      <a class="board" href="{{ shell.base.url("") }}{{ b.url }}">{{ b.title }}</a>
+      <p class="muted">
+        {% if !b.folder.is_empty() %}In <a class="link" href="{{ shell.base.url("") }}{{ b.folder_url }}">{{ b.folder }}</a>{% endif %}
+        {% for t in b.tags %}<a class="tag" href="{{ shell.base.url("/dashboards") }}?tag={{ t|urlencode_strict }}">{{ t }}</a>{% endfor %}
+      </p>
+    </div>
+    {% if b.starred %}
+    <button class="btn" data-variant="secondary" type="button" hx-delete="{{ shell.base.url("/api/user/stars/dashboard/uid/") }}{{ b.uid }}" hx-swap="none" data-reload>Starred<span class="sr-only">, remove star from {{ b.title }}</span></button>
+    {% else %}
+    <button class="btn" data-variant="ghost" type="button" hx-post="{{ shell.base.url("/api/user/stars/dashboard/uid/") }}{{ b.uid }}" hx-swap="none" data-reload>Star<span class="sr-only"> {{ b.title }}</span></button>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% if cut %}<p class="muted">Only the first 200 are listed. Find by title to narrow them down.</p>{% endif %}
+{% endif %}
+{% endblock %}

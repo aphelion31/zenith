@@ -13,6 +13,7 @@ use crate::{
     sso::{self, Identity, Role, Secret},
 };
 
+#[derive(Clone)]
 pub struct Session {
     pub account_id: i64,
     pub email: String,

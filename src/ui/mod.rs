@@ -4,6 +4,7 @@
 //! Main functions: router. Side effects: Reads ZENITH_BASE_PATH.
 
 pub mod chart;
+mod dashboards;
 
 use std::{
     hash::{DefaultHasher, Hash as _, Hasher as _},
@@ -107,6 +108,7 @@ fn routes(base: Base) -> Router<AppState> {
         .route("/", get(home))
         .route("/charts", get(charts))
         .route("/static/{name}", get(asset))
+        .merge(dashboards::router())
         .fallback(not_found)
         .layer(middleware::from_fn_with_state(base.clone(), security))
         .layer(Extension(base))
@@ -189,7 +191,7 @@ async fn open(
     pool: &PgPool,
     me: Result<Session, Error>,
     section: &'static str,
-) -> Result<Shell, StatusCode> {
+) -> Result<(Shell, Session), StatusCode> {
     let fail = |error: Error| error.into_response().status();
     let me = me.map_err(fail)?;
     let orgs = orgs::memberships(pool, me.account_id, me.is_admin)
@@ -201,21 +203,22 @@ async fn open(
         .map(|o| o.name.clone())
         .unwrap_or_default();
     let user = User {
-        email: me.email,
+        email: me.email.clone(),
         org_id: me.org_id,
         org_name,
         orgs,
     };
-    Ok(Shell {
+    let shell = Shell {
         base: base.clone(),
         section,
         user: Some(user),
-    })
+    };
+    Ok((shell, me))
 }
 
 async fn home(Extension(base): Extension<Base>, State(pool): State<PgPool>, me: Result<Session, Error>) -> Response {
     match open(&base, &pool, me, "now").await {
-        Ok(shell) => page(StatusCode::OK, &Home { shell }),
+        Ok((shell, _)) => page(StatusCode::OK, &Home { shell }),
         Err(status) => problem(base, status),
     }
 }
@@ -224,7 +227,7 @@ async fn home(Extension(base): Extension<Base>, State(pool): State<PgPool>, me: 
 async fn charts(Extension(base): Extension<Base>, State(pool): State<PgPool>, me: Result<Session, Error>) -> Response {
     let hidden = me.as_ref().is_ok_and(|me| !me.is_admin);
     let shell = match open(&base, &pool, me, "charts").await {
-        Ok(shell) => shell,
+        Ok((shell, _)) => shell,
         Err(status) => return problem(base, status),
     };
     if hidden {
@@ -364,7 +367,7 @@ mod tests {
 
     #[sqlx::test]
     async fn pages_link_everything_under_the_base_path(pool: PgPool) {
-        for path in ["/", "/charts"] {
+        for path in ["/", "/charts", "/dashboards", "/dashboard/new"] {
             let (status, _, html) = send(&pool, "/tools/zenith/", "GET", path, Some("superadmin")).await;
             assert_eq!(status, 200);
             for attribute in ["href=\"", "src=\"", "hx-post=\""] {

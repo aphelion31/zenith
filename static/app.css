@@ -164,10 +164,69 @@ main p { max-width: 40rem; margin: 0 0 0.75rem; }
 .scroll { max-height: 20rem; overflow: auto; }
 .scroll table { width: 100%; font-variant-numeric: tabular-nums; }
 .scroll th, .scroll td { text-align: right; white-space: nowrap; }
-.scroll th:first-child { text-align: left; }
+.scroll th:first-child, .scroll td:first-child { text-align: left; }
 .missing { color: var(--muted-foreground); }
 .stats { display: flex; flex-wrap: wrap; gap: 1rem 3rem; margin: 0; }
 .stats dd { margin: 0; }
 .stats strong { font-size: 2.5rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .stats strong.missing { font-size: 1.5rem; }
 .nodata { padding: 1.5rem; border: 1px dashed var(--input); }
+
+.heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 1rem; }
+.heading h1 { margin: 0; }
+.link { text-decoration: underline; text-underline-offset: 0.2em; }
+.filter { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 1rem; }
+.filter .input { width: min(18rem, 100%); }
+.stack { display: grid; gap: 0.5rem; max-width: 40rem; }
+.stack label { margin-top: 0.5rem; font-weight: 600; font-size: 0.875rem; }
+.stack .input, .stack .select, .stack .textarea { width: 100%; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
+.mono { font-family: var(--font-mono); }
+.folders, .boards { margin: 0 0 1.5rem; padding: 0; list-style: none; }
+.folders { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
+.boards li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.75rem 0; border-bottom: 1px solid var(--border); }
+.boards li > div { min-width: 0; overflow-wrap: anywhere; }
+.boards p { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; }
+.board { font-weight: 600; }
+.board:hover { color: var(--primary); text-decoration: underline; }
+.tag { padding: 0 0.375rem; border: 1px solid var(--input); border-radius: var(--radius); }
+.ranges { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.ranges a { padding: 0.25rem 0.625rem; border: 1px solid var(--input); border-radius: var(--radius); font-size: 0.875rem; }
+.ranges a[aria-current] { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
+.controls { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.5rem 1.5rem; margin-top: 0.75rem; }
+.controls .filter { margin: 0; }
+.custom summary { cursor: pointer; padding: 0.5rem 0; font-size: 0.875rem; }
+.note { padding-left: 0.75rem; border-left: 3px solid var(--input); font-size: 0.875rem; }
+.failure { padding-left: 0.75rem; border-left: 3px solid var(--destructive); color: var(--destructive); overflow-wrap: anywhere; }
+.prose { white-space: pre-wrap; overflow-wrap: anywhere; }
+.grid-panels { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem; }
+.panel { min-width: 0; }
+.preview { margin-bottom: 1.5rem; padding: 1rem; border: 1px solid var(--border); }
+.edit { margin: 0.5rem 0 0; font-size: 0.875rem; }
+@media (min-width: 56rem) {
+  .grid-panels { grid-template-columns: repeat(24, minmax(0, 1fr)); column-gap: 1.5rem; }
+  .panel.w1 { grid-column: span 1; }
+  .panel.w2 { grid-column: span 2; }
+  .panel.w3 { grid-column: span 3; }
+  .panel.w4 { grid-column: span 4; }
+  .panel.w5 { grid-column: span 5; }
+  .panel.w6 { grid-column: span 6; }
+  .panel.w7 { grid-column: span 7; }
+  .panel.w8 { grid-column: span 8; }
+  .panel.w9 { grid-column: span 9; }
+  .panel.w10 { grid-column: span 10; }
+  .panel.w11 { grid-column: span 11; }
+  .panel.w12 { grid-column: span 12; }
+  .panel.w13 { grid-column: span 13; }
+  .panel.w14 { grid-column: span 14; }
+  .panel.w15 { grid-column: span 15; }
+  .panel.w16 { grid-column: span 16; }
+  .panel.w17 { grid-column: span 17; }
+  .panel.w18 { grid-column: span 18; }
+  .panel.w19 { grid-column: span 19; }
+  .panel.w20 { grid-column: span 20; }
+  .panel.w21 { grid-column: span 21; }
+  .panel.w22 { grid-column: span 22; }
+  .panel.w23 { grid-column: span 23; }
+  .panel.w24 { grid-column: span 24; }
+}

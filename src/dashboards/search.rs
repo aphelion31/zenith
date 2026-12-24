@@ -20,7 +20,7 @@ pub fn router() -> Router<AppState> {
 }
 
 /// Repeatable parameters such as `tag` rule out a plain struct here.
-async fn search(
+pub async fn search(
     me: Session,
     State(pool): State<PgPool>,
     Query(params): Query<Vec<(String, String)>>,

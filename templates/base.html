@@ -27,12 +27,13 @@
   {% if let Some(user) = shell.user %}
   <nav aria-label="Main">
     <a href="{{ shell.base.url("/") }}" {% if shell.section == "now" %}aria-current="page"{% endif %}>Now</a>
+    <a href="{{ shell.base.url("/dashboards") }}" {% if shell.section == "dashboards" %}aria-current="page"{% endif %}>Dashboards</a>
   </nav>
   <details class="orgs">
     <summary class="btn" data-variant="outline"><span class="sr-only">Switch org, current: </span><span class="name">{{ user.org_name }}</span></summary>
     <ul>
       {% for org in user.orgs %}
-      <li><button type="button" hx-post="{{ shell.base.url("/api/user/using/") }}{{ org.org_id }}" hx-swap="none"{% if org.org_id == user.org_id %} aria-current="true"{% endif %}><span class="name">{{ org.name }}</span><span class="muted">{{ org.role }}</span></button></li>
+      <li><button type="button" hx-post="{{ shell.base.url("/api/user/using/") }}{{ org.org_id }}" hx-swap="none" data-reload{% if org.org_id == user.org_id %} aria-current="true"{% endif %}><span class="name">{{ org.name }}</span><span class="muted">{{ org.role }}</span></button></li>
       {% endfor %}
     </ul>
   </details>

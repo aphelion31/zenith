@@ -1,15 +1,15 @@
 //! Dashboards area: folders, dashboards and everything organised around them.
 
 mod annotations;
-mod folders;
+pub mod folders;
 mod library;
 mod permissions;
 mod playlists;
 mod preferences;
 mod public;
-mod search;
+pub mod search;
 mod sharing;
-mod store;
+pub mod store;
 mod variables;
 
 use axum::{Router, http::StatusCode};

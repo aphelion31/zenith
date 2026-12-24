@@ -1376,7 +1376,7 @@ datasource	testdata	done
 datasource	zipkin	todo
 panel	alertlist	todo
 panel	annolist	todo
-panel	barchart	todo
+panel	barchart	todo	Bars over time; categorical axis and display options not applied yet
 panel	bargauge	todo
 panel	candlestick	todo
 panel	canvas	todo
@@ -1393,12 +1393,12 @@ panel	logstable	todo
 panel	news	todo
 panel	nodeGraph	todo
 panel	piechart	todo
-panel	stat	todo
+panel	stat	todo	Latest value per series; reducers and thresholds not applied yet
 panel	state-timeline	todo
 panel	status-history	todo
-panel	table	todo
-panel	text	todo
-panel	timeseries	todo
+panel	table	todo	First result frame, 500 rows; sorting and column options not applied yet
+panel	text	todo	Shown as escaped plain text, markdown and HTML are not rendered
+panel	timeseries	todo	Lines, gaps, unit, legend; other display options not applied yet
 panel	traces	todo
 panel	trend	todo
 panel	xychart	todo
@@ -1550,18 +1550,18 @@ route	/alerts-and-incidents	todo
 route	/apps	todo
 route	/bookmarks	todo
 route	/d-solo/:uid/:slug?	todo
-route	/d/:uid/:slug?	todo
+route	/d/:uid/:slug?	todo	View with time range and refresh; variables not applied yet
 route	/dashboard-solo/:type/:slug	todo
 route	/dashboard/:type/:slug	todo
 route	/dashboard/assistant-preview/*	todo
 route	/dashboard/import	todo
-route	/dashboard/new	todo
+route	/dashboard/new	done	Creates an empty dashboard, then panels are added in the editor
 route	/dashboard/new-with-ds/:datasourceUid	todo
 route	/dashboard/recently-deleted	todo
 route	/dashboard/snapshots	todo
-route	/dashboards	todo
+route	/dashboards	done	List with title search, tags, folders and stars
 route	/dashboards/embedding-test	todo
-route	/dashboards/f/:uid	todo
+route	/dashboards/f/:uid	done	Folder listing
 route	/dashboards/f/:uid/:slug	todo
 route	/dashboards/f/:uid/:slug/alerting	todo
 route	/dashboards/f/:uid/:slug/library-panels	todo
