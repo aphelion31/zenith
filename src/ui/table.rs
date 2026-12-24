@@ -125,7 +125,7 @@ fn spark_values(value: &str) -> Vec<Option<f64>> {
 }
 
 /// Images the content security policy lets the page load: its own and inline ones.
-fn image_source(value: &str, root: Option<&str>) -> Option<String> {
+pub(super) fn image_source(value: &str, root: Option<&str>) -> Option<String> {
     if value.starts_with("data:image/") {
         return (value.len() <= 100_000).then(|| value.to_owned());
     }
