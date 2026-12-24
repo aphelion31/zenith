@@ -172,6 +172,7 @@ mod tests {
         assert!(!html.contains("<details") && !html.contains("Only the newest"));
         let many = json!({ "displayedFields": ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"] });
         assert!(drawn(many).contains("Label columns left out: 2"));
+        assert!(drawn(json!({})).contains("href=\"#p-l2000\""));
         assert!(!drawn(json!({})).contains("download="));
         assert!(drawn(json!({ "allowDownload": true })).contains("data:text/tab-separated-values"));
     }
