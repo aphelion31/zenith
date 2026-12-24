@@ -460,7 +460,24 @@ async fn snapshots_are_read_by_key_and_expire(pool: PgPool) {
         (&one["dashboard"]["title"], &one["meta"]["isSnapshot"]),
         (&json!("Then"), &json!(true))
     );
-    assert_eq!(get(&pool, "/api/dashboard/snapshots").await.1[0]["name"], "incident");
+    let (_, listed) = get(&pool, "/api/dashboard/snapshots").await;
+    assert_eq!(
+        (&listed[0]["name"], &listed[0]["externalUrl"]),
+        (&json!("incident"), &json!(""))
+    );
+    // A caller may choose the keys, once.
+    let chosen = json!({ "dashboard": {}, "key": "mine", "deleteKey": "gone" });
+    assert_eq!(
+        send(&pool, "POST", "/api/snapshots", chosen.clone()).await.1["key"],
+        "mine"
+    );
+    assert_eq!(send(&pool, "POST", "/api/snapshots", chosen).await.0, 400);
+    assert_eq!(
+        get(&pool, "/api/snapshots-delete/gone").await.1["id"]
+            .as_i64()
+            .map(|id| id > 0),
+        Some(true)
+    );
     assert_eq!(
         get(&pool, "/api/snapshot/shared-options").await.1["externalEnabled"],
         false
