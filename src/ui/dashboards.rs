@@ -34,6 +34,7 @@ use super::{
     panels,
     variables::{self, Variable},
 };
+use crate::platform;
 use crate::{
     AppState, access,
     dashboards::{folders, preferences, search, store},
@@ -731,13 +732,14 @@ async fn draw_marked(
     if frames.is_empty() && !view.errors.is_empty() {
         return view;
     }
+    let most = platform::stored(&pool, "dashboards.panel_series_limit").await;
+    let most = most.and_then(|n| n.parse().ok()).unwrap_or(MAX_SERIES);
     let rendered = match chart_kind {
         None if panels::draws(&kind) => {
             let mut series = series_of(&frames, range.to, false);
-            if series.len() > MAX_SERIES {
-                view.notes
-                    .push(format!("Showing {MAX_SERIES} of {} series.", series.len()));
-                series.truncate(MAX_SERIES);
+            if series.len() > most {
+                view.notes.push(format!("Showing {most} of {} series.", series.len()));
+                series.truncate(most);
             }
             view.heading = None;
             panels::draw(&panels::Panel {
@@ -757,10 +759,9 @@ async fn draw_marked(
                 view.notes
                     .push("No time and number columns to plot, a table panel can show this.".into());
             }
-            if series.len() > MAX_SERIES {
-                view.notes
-                    .push(format!("Showing {MAX_SERIES} of {} series.", series.len()));
-                series.truncate(MAX_SERIES);
+            if series.len() > most {
+                view.notes.push(format!("Showing {most} of {} series.", series.len()));
+                series.truncate(most);
             }
             view.heading = None;
             Chart {
@@ -987,7 +988,13 @@ async fn screen(
         Ok(zone) => zone,
         Err(error) => return problem(base, error.status()),
     };
-    let when = when(&params, board, now, fixed_zone);
+    let mut when = when(&params, board, now, fixed_zone);
+    let fastest = platform::stored(&pool, "dashboards.min_refresh_interval").await;
+    let fastest = fastest.and_then(|v| crate::alerting::duration(&v)).unwrap_or(5);
+    let often_enough = |step: &str| crate::alerting::duration(step).is_some_and(|s| s >= fastest);
+    if !often_enough(when.refresh) {
+        when.refresh = "";
+    }
     let vars = match variables::resolve(&pool, &me, board, &pairs, when.range).await {
         Ok(vars) => vars,
         Err(error) => return problem(base, Error::from(error).status()),
@@ -1167,6 +1174,7 @@ async fn screen(
             .collect(),
         None => REFRESH.to_vec(),
     };
+    let refreshes: Vec<&'static str> = refreshes.into_iter().filter(|step| often_enough(step)).collect();
     let poll = format!(
         "{path}?from={}&to={}{keep}{picked}",
         encode(&when.from),
@@ -1175,7 +1183,7 @@ async fn screen(
     let panels = drawn.into_iter().map(|(_, view)| view).collect();
     // A moving time axis needs the data read again even when no refresh is chosen.
     let every = match when.refresh {
-        "" if board["liveNow"] == true && when.to == "now" => "10s",
+        "" if board["liveNow"] == true && when.to == "now" && often_enough("10s") => "10s",
         chosen => chosen,
     };
     let updated_text = format!("{} UTC", clock(now / 1000, true));

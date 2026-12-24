@@ -101,6 +101,19 @@ fn limit(value: &str) -> bool {
 
 /// Every optional setting. `section.key` is read from `ZENITH_SECTION_KEY`.
 const SETTINGS: &[(&str, Check)] = &[
+    ("dashboard_cleanup.interval", |v| {
+        crate::alerting::duration(v).is_some_and(|seconds| seconds >= 10)
+    }),
+    ("dashboard_cleanup.batch_size", positive),
+    ("dashboards.min_refresh_interval", |v| {
+        crate::alerting::duration(v).is_some()
+    }),
+    ("dashboards.panel_series_limit", positive),
+    ("explore.enabled", flag),
+    ("explore.defaultTimeOffset", |v| {
+        crate::alerting::duration(v).is_some_and(|seconds| seconds > 0)
+    }),
+    ("profile.enabled", flag),
     ("annotations.tags_length", |v| {
         positive(v) && v.parse::<u32>().is_ok_and(|n| n <= 4096)
     }),
@@ -312,6 +325,18 @@ pub fn bind_address(env: impl Fn(&str) -> Option<String>) -> String {
     env("ZENITH_BIND").unwrap_or_else(|| "127.0.0.1:3000".into())
 }
 
+/// One stored setting, for code that has the database but not the settings read at start.
+pub async fn stored(pool: &PgPool, key: &str) -> Option<String> {
+    sqlx::query_scalar("SELECT value FROM server_setting WHERE key = $1")
+        .bind(key)
+        .fetch_optional(pool)
+        .await
+        .unwrap_or_else(|error| {
+            tracing::warn!(%error, key, "a setting could not be read");
+            None
+        })
+}
+
 /// Replaces the stored settings, so that removing a variable restores the default.
 pub async fn store(pool: &PgPool, settings: &Settings) -> sqlx::Result<()> {
     let mut tx = pool.begin().await?;
@@ -410,6 +435,8 @@ fn switched_off(path: &str, off: &[&str]) -> bool {
     off.iter().any(|key| match *key {
         "public_dashboards.enabled" => path.starts_with("/api/public/") || path.contains("/public-dashboards"),
         "query_history.enabled" => path.starts_with("/api/query-history"),
+        "explore.enabled" => path == "/explore" || path.starts_with("/explore/"),
+        "profile.enabled" => path == "/profile",
         "snapshots.enabled" => path.starts_with("/api/snapshots") || path.starts_with("/api/dashboard/snapshots"),
         _ => false,
     })
@@ -457,6 +484,8 @@ mod tests {
                 "/api/dashboards/uid/d/public-dashboards",
             ),
             ("ZENITH_QUERY_HISTORY_ENABLED", "/api/query-history"),
+            ("ZENITH_EXPLORE_ENABLED", "/explore/metrics"),
+            ("ZENITH_PROFILE_ENABLED", "/profile"),
             ("ZENITH_SNAPSHOTS_ENABLED", "/api/snapshots"),
             ("ZENITH_SNAPSHOTS_ENABLED", "/api/dashboard/snapshots"),
         ] {
