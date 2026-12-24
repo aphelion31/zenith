@@ -1396,7 +1396,7 @@ panel	piechart	todo	Pie or donut with shares, slice labels, legend modes and val
 panel	stat	todo	Reducers, thresholds, mappings, trend line, percent change, colour mode, layout, text mode and size; field selection and name options not applied yet
 panel	state-timeline	todo	Merged states with mappings and thresholds; display options not applied yet
 panel	status-history	todo	One cell per reading with mappings and thresholds; row height, column width, fill and paging options not applied
-panel	table	todo	Value mappings and thresholds, first result frame; sorting, filtering and column options not applied yet
+panel	table	todo	Sorting, filtering, column width, alignment, names and hiding, colour and gauge cells, footer reducers, result picking, data links, field overrides; sparkline, image and nested cells, pagination and frozen columns not applied yet
 panel	text	todo	Shown as escaped plain text, markdown and HTML are not rendered
 panel	timeseries	todo	Stacking, fill, line, point and bar styles, linear and log axis, soft limits, legend and hover text; gradients, bar alignment, per-series overrides and colours not applied yet
 panel	traces	todo	One trace as a waterfall with tags and logs; no span filters or critical path
