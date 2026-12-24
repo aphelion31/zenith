@@ -515,7 +515,7 @@ pub(super) struct PanelView {
     ext = "html"
 )]
 struct Prose<'a> {
-    /// Rendered markdown.
+    /// Safe markup, code has none.
     html: Option<String>,
     raw: &'a str,
 }
@@ -686,11 +686,7 @@ async fn draw_marked(
             return view;
         }
         "text" => {
-            let content = panel["options"]["content"].as_str().or(panel["content"].as_str());
-            let raw = content.unwrap_or_default();
-            // HTML and code modes are shown as written.
-            let mode = panel["options"]["mode"].as_str().unwrap_or("markdown");
-            let html = (mode == "markdown").then(|| markdown::render(raw));
+            let (raw, html) = markdown::panel(&panel);
             match (Prose { html, raw }).render() {
                 Ok(html) => view.html = html,
                 Err(error) => view.errors.push(error.to_string()),
@@ -1297,6 +1293,8 @@ struct Editor {
     width: u64,
     source: String,
     content: String,
+    modes: [(&'static str, &'static str); 3],
+    mode: String,
     types: Vec<(String, String)>,
     widths: [(u64, &'static str); 4],
     sources: Vec<Source>,
@@ -1379,6 +1377,10 @@ fn apply(panel: &mut Value, form: &HashMap<String, String>, sources: &[Source]) 
     panel["gridPos"]["w"] = json!(width);
     if panel["type"] == "text" {
         panel["options"]["content"] = json!(field("content"));
+        let mode = field("text_mode");
+        if markdown::MODES.iter().any(|(known, _)| *known == mode) {
+            panel["options"]["mode"] = json!(mode);
+        }
         return;
     }
     panels::apply_options(panel, form);
@@ -1493,6 +1495,8 @@ fn editor(
         unit: text(&panel["fieldConfig"]["defaults"]["unit"]),
         width: panel["gridPos"]["w"].as_u64().unwrap_or(12),
         content: text(&panel["options"]["content"]),
+        modes: markdown::MODES,
+        mode: text(&panel["options"]["mode"]),
         kind,
         source,
         types,

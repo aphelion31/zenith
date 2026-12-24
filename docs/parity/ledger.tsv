@@ -954,7 +954,7 @@ config	nats.tls_server_name	n/a	Upstream platform service: Zenith is one binary 
 config	nats.token	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
 config	nats.token_exchange_audiences	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
 config	news.news_feed_enabled	n/a	Zenith has no news feed
-config	panels.disable_sanitize_html	n/a	Zenith shows the HTML of a text panel as text, so there is no sanitizing to switch off
+config	panels.disable_sanitize_html	n/a	Zenith always sanitizes the HTML of a text panel, because scripts and forms in it would act for the reader
 config	panels.enable_alpha	n/a	Zenith has no alpha panel types
 config	paths.bundled_plugins	n/a	No plugin runtime: data sources and panels are built into the binary
 config	paths.data	done
@@ -1397,7 +1397,7 @@ panel	stat	todo	Reducers, thresholds, mappings, trend line, percent change, colo
 panel	state-timeline	todo	Merged or separate states, values on spans, legend hiding, mappings and thresholds; row height, alignment, fill and line width not applied yet
 panel	status-history	done
 panel	table	todo	Sorting, filtering, column width, alignment, names and hiding, colour and gauge cells, footer reducers, result picking, data links, field overrides; sparkline, image and nested cells, pagination and frozen columns not applied yet
-panel	text	todo	Shown as escaped plain text, markdown and HTML are not rendered
+panel	text	todo	Markdown, sanitized HTML and code; code has no line numbers or highlighting
 panel	timeseries	todo	Stacking, fill, line, point and bar styles, linear and log axis, soft limits, legend and hover text; gradients, bar alignment, per-series overrides and colours not applied yet
 panel	traces	done
 panel	trend	done
