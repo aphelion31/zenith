@@ -17,7 +17,7 @@ use sqlx::PgPool;
 
 use super::{
     Base, Shell,
-    dashboards::{PanelView, QUICK, draw, when},
+    dashboards::{PanelView, QUICK, draw, when, zone},
     open, page, problem,
 };
 use crate::{
@@ -240,7 +240,11 @@ async fn shown(
         ("from".to_owned(), asked.from.clone()),
         ("to".to_owned(), asked.to.clone()),
     ]);
-    let time = when(&range, &json!({}), now);
+    let fixed = match zone(&pool, &me, &Value::Null).await {
+        Ok(fixed) => fixed,
+        Err(error) => return problem(base, error.status()),
+    };
+    let time = when(&range, &json!({}), now, fixed);
     let mut error = refused.as_ref().map(ToString::to_string).unwrap_or_default();
     if time.bad {
         error = "That time range is not valid, showing the last 6 hours.".into();

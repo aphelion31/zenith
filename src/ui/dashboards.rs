@@ -15,7 +15,8 @@ use axum::{
     response::{IntoResponse as _, Redirect, Response},
     routing::get,
 };
-use chrono::{DateTime, Datelike as _, Days, NaiveDate, NaiveDateTime};
+use chrono::{DateTime, Datelike as _, Days, NaiveDate, NaiveDateTime, TimeDelta, TimeZone as _, Timelike as _};
+use chrono_tz::Tz;
 use serde_json::{Map, Value, json};
 use sqlx::PgPool;
 
@@ -33,7 +34,7 @@ use super::{
 };
 use crate::{
     AppState, access,
-    dashboards::{folders, search, store},
+    dashboards::{folders, preferences, search, store},
     data::query::{Range, duration, run_queries},
     error::Error,
     frame::{Frame, Values},
@@ -284,8 +285,7 @@ pub(super) fn now_ms() -> i64 {
         .map_or(0, |d| d.as_millis() as i64)
 }
 
-/// `now`, `now-6h`, epoch milliseconds, or `YYYY-MM-DDTHH:MM...` read as UTC (the picker without
-/// script, and absolute times saved in a dashboard).
+/// `now`, `now-6h`, epoch milliseconds, or `YYYY-MM-DDTHH:MM...` read as UTC.
 pub(super) fn instant(value: &str, now: i64) -> Option<i64> {
     if let Some(rest) = value.strip_prefix("now") {
         if rest.is_empty() {
@@ -297,7 +297,7 @@ pub(super) fn instant(value: &str, now: i64) -> Option<i64> {
     if let Ok(ms) = value.parse() {
         return Some(ms);
     }
-    // A date with a zone, or a bare one from the picker without script, read as UTC.
+    // A date with a zone, or a bare one read as UTC.
     if let Ok(dated) = DateTime::parse_from_rfc3339(value) {
         return Some(dated.timestamp_millis());
     }
@@ -316,9 +316,27 @@ pub(super) struct When {
 /// Refresh steps a dashboard may offer.
 const STEPS: [&str; 10] = ["5s", "10s", "30s", "1m", "5m", "15m", "30m", "1h", "2h", "1d"];
 
-/// Where the weeks and fiscal years of a dashboard start.
-#[derive(Clone, Copy, Default)]
+fn named(zone: &str) -> Option<Tz> {
+    if zone.eq_ignore_ascii_case("utc") {
+        return Some(Tz::UTC);
+    }
+    // "browser" and "" name no zone the server knows.
+    zone.parse().ok()
+}
+
+/// The zone calendar times are counted in: the dashboard's, else the user's, else the org's.
+pub(super) async fn zone(pool: &PgPool, me: &Session, board: &Value) -> Result<Option<Tz>, Error> {
+    let Json(mine) = preferences::mine(me.clone(), State(pool.clone())).await?;
+    let Json(org) = preferences::org(me.clone(), State(pool.clone())).await?;
+    Ok([&board["timezone"], &mine["timezone"], &org["timezone"]]
+        .into_iter()
+        .find_map(|zone| named(zone.as_str()?)))
+}
+
+/// Where the days, weeks and fiscal years of a dashboard start.
+#[derive(Clone, Copy)]
 pub(super) struct Calendar {
+    zone: Tz,
     /// Days after Monday.
     week_start: u32,
     /// Months after January.
@@ -326,8 +344,9 @@ pub(super) struct Calendar {
 }
 
 impl Calendar {
-    fn of(board: &Value) -> Self {
+    fn of(board: &Value, zone: Tz) -> Self {
         Self {
+            zone,
             week_start: match board["weekStart"].as_str() {
                 Some("saturday") => 5,
                 Some("sunday") => 6,
@@ -337,9 +356,21 @@ impl Calendar {
         }
     }
 
-    /// The first moment of the `unit` holding `ms`, or with `end` its last one. Counted in UTC.
+    /// A wall clock time of the zone as epoch milliseconds.
+    fn at(self, local: NaiveDateTime) -> Option<i64> {
+        // A clock change can skip the time itself, then the hour after it counts.
+        let later = || local.checked_add_signed(TimeDelta::hours(1));
+        let found = self.zone.from_local_datetime(&local).earliest();
+        let found = found.or_else(|| self.zone.from_local_datetime(&later()?).earliest());
+        Some(found?.timestamp_millis())
+    }
+
+    /// The first moment of the `unit` holding `ms`, or with `end` its last one.
     fn round(self, ms: i64, unit: &str, end: bool) -> Option<i64> {
-        let day = DateTime::from_timestamp_millis(ms)?.date_naive();
+        let local = DateTime::from_timestamp_millis(ms)?
+            .with_timezone(&self.zone)
+            .naive_local();
+        let day = local.date();
         let month_start = |months: i64| {
             let (year, month) = (months.div_euclid(12), months.rem_euclid(12));
             NaiveDate::from_ymd_opt(i32::try_from(year).ok()?, month as u32 + 1, 1)
@@ -351,16 +382,23 @@ impl Calendar {
             let first = (months - shift).div_euclid(length) * length + shift;
             Some((month_start(first)?, month_start(first + length)?))
         };
-        let at_midnight = |date: NaiveDate| Some(date.and_hms_opt(0, 0, 0)?.and_utc().timestamp_millis());
-        let fixed = |length: i64| Some((ms.div_euclid(length) * length, ms.div_euclid(length) * length + length));
+        let midnight = |date: NaiveDate| date.and_hms_opt(0, 0, 0);
         let (from, next) = match unit {
-            "m" => fixed(60_000)?,
-            "h" => fixed(3_600_000)?,
-            "d" => fixed(86_400_000)?,
+            "m" | "h" => {
+                let minute = if unit == "m" { local.minute() } else { 0 };
+                let from = day.and_hms_opt(local.hour(), minute, 0)?;
+                let length = if unit == "m" {
+                    TimeDelta::minutes(1)
+                } else {
+                    TimeDelta::hours(1)
+                };
+                (from, from.checked_add_signed(length)?)
+            }
+            "d" => (midnight(day)?, midnight(day.succ_opt()?)?),
             "w" => {
                 let into = (day.weekday().num_days_from_monday() + 7 - self.week_start) % 7;
                 let first = day.checked_sub_days(Days::new(into.into()))?;
-                (at_midnight(first)?, at_midnight(first.checked_add_days(Days::new(7))?)?)
+                (midnight(first)?, midnight(first.checked_add_days(Days::new(7))?)?)
             }
             _ => {
                 let (first, next) = span(match unit {
@@ -369,23 +407,27 @@ impl Calendar {
                     "y" | "fy" => 12,
                     _ => return None,
                 })?;
-                (at_midnight(first)?, at_midnight(next)?)
+                (midnight(first)?, midnight(next)?)
             }
         };
-        Some(if end { next - 1 } else { from })
+        if end { Some(self.at(next)? - 1) } else { self.at(from) }
     }
 
     /// `instant`, with `/unit` rounding such as `now/w` or `now-1y/fy`.
     fn instant(self, value: &str, now: i64, end: bool) -> Option<i64> {
         match value.split_once('/') {
             Some((base, unit)) if base.starts_with("now") => self.round(instant(base, now)?, unit, end),
-            _ => instant(value, now),
+            // A typed date without a zone is a time of the dashboard's zone.
+            _ => match NaiveDateTime::parse_from_str(value, "%Y-%m-%dT%H:%M") {
+                Ok(local) => self.at(local),
+                Err(_) => instant(value, now),
+            },
         }
     }
 }
 
 /// The address wins over what the dashboard stores, which wins over the last 6 hours.
-pub(super) fn when(params: &HashMap<String, String>, board: &Value, now: i64) -> When {
+pub(super) fn when(params: &HashMap<String, String>, board: &Value, now: i64, zone: Option<Tz>) -> When {
     let pick = |name: &str, stored: &Value, default: &str| {
         let given = params.get(name).filter(|v| !v.is_empty()).cloned();
         given
@@ -394,7 +436,7 @@ pub(super) fn when(params: &HashMap<String, String>, board: &Value, now: i64) ->
     };
     let mut from = pick("from", &board["time"]["from"], "now-6h");
     let mut to = pick("to", &board["time"]["to"], "now");
-    let calendar = Calendar::of(board);
+    let calendar = Calendar::of(board, zone.unwrap_or(Tz::UTC));
     let parsed = calendar
         .instant(&from, now, false)
         .zip(calendar.instant(&to, now, true));
@@ -835,6 +877,8 @@ async fn draw_marked(
 #[derive(Template)]
 #[template(path = "dashboard.html")]
 struct View {
+    /// The zone typed dates are read in, the browser's own when nothing names one.
+    zone: Option<&'static str>,
     editor: bool,
     share: Share,
     settings: String,
@@ -999,7 +1043,11 @@ async fn screen(
     let board = &found["dashboard"];
     let now = now_ms();
     let params: HashMap<String, String> = pairs.iter().cloned().collect();
-    let when = when(&params, board, now);
+    let fixed_zone = match zone(&pool, &me, board).await {
+        Ok(zone) => zone,
+        Err(error) => return problem(base, error.status()),
+    };
+    let when = when(&params, board, now, fixed_zone);
     let vars = match variables::resolve(&pool, &me, board, &pairs, when.range).await {
         Ok(vars) => vars,
         Err(error) => return problem(base, Error::from(error).status()),
@@ -1222,6 +1270,7 @@ async fn screen(
         StatusCode::OK,
         &View {
             shell,
+            zone: fixed_zone.map(|zone| zone.name()),
             share,
             settings: base.url(&format!("/dashboard/settings/{uid}")),
             links: direct,
@@ -1566,7 +1615,11 @@ async fn edit(
     let mut preview = None;
     let mut status = StatusCode::OK;
     if action == "preview" {
-        let range = when(&HashMap::new(), &found["dashboard"], now_ms()).range;
+        let zone = match zone(&pool, &me, &found["dashboard"]).await {
+            Ok(zone) => zone,
+            Err(error) => return problem(base, error.status()),
+        };
+        let range = when(&HashMap::new(), &found["dashboard"], now_ms(), zone).range;
         let vars = match variables::resolve(&pool, &me, &found["dashboard"], &[], range).await {
             Ok(vars) => vars,
             Err(error) => return problem(base, Error::from(error).status()),
