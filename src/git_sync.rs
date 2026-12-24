@@ -37,6 +37,10 @@ struct Limits {
     interval: i64,
     /// Address prefixes, none means any address.
     allowed: Vec<String>,
+    /// Plain http, which sends the token in cleartext.
+    insecure: bool,
+    /// `folder`, `folderless` or both.
+    targets: String,
     /// For one dashboard.
     timeout: Duration,
 }
@@ -62,8 +66,17 @@ async fn limits(pool: &PgPool) -> Result<Limits, sqlx::Error> {
             .map(|prefix| prefix.trim().trim_end_matches('/').to_owned())
             .filter(|prefix| !prefix.is_empty())
             .collect(),
+        insecure: get("allow_insecure") == Some("true"),
+        targets: get("allowed_targets").unwrap_or("folder|folderless").to_owned(),
         timeout: Duration::from_secs(span("sync_resource_timeout").map_or(60, |s| s as u64)),
     })
+}
+
+fn secure(limits: &Limits, url: &str) -> bool {
+    // Tests serve their archive over plain http on the loopback address.
+    url.starts_with("https://")
+        || limits.insecure && url.starts_with("http://")
+        || cfg!(test) && url.starts_with("http://127.0.0.1")
 }
 
 /// Compared after parsing, so that `..` cannot leave an allowed path.
@@ -126,17 +139,23 @@ pub async fn list(pool: &PgPool, me: &Session) -> Result<Vec<Repository>, Error>
 
 pub async fn add(pool: &PgPool, me: &Session, new: New) -> Result<(), Error> {
     me.require_org_admin()?;
-    // Tests serve their archive over plain http on the loopback address.
-    let secure = new.url.starts_with("https://") || cfg!(test) && new.url.starts_with("http://127.0.0.1");
-    if !secure || new.url.len() > 2000 {
+    let limits = switched_on(pool).await?;
+    if !secure(&limits, &new.url) || new.url.len() > 2000 {
         return Err(bad("Give the https address of a .tar.gz archive of the repository"));
     }
     if !(1..=10_080).contains(&new.interval_minutes) {
         return Err(bad("Read every 1 to 10080 minutes"));
     }
-    let limits = switched_on(pool).await?;
     if !allowed(&limits, &new.url) {
         return Err(bad("This server does not allow that address"));
+    }
+    let target = if new.folder.is_empty() { "folderless" } else { "folder" };
+    if !limits.targets.split(['|', ',']).any(|allowed| allowed.trim() == target) {
+        return Err(bad(if target == "folder" {
+            "This server does not allow reading into a folder"
+        } else {
+            "This server asks for a folder to read into"
+        }));
     }
     if i64::from(new.interval_minutes) * 60 < limits.interval {
         return Err(bad("This server does not allow reading that often"));
@@ -283,7 +302,7 @@ fn files(archive: &[u8], path: &str, limits: &Limits) -> Result<BTreeMap<String,
 
 /// Saves what differs and says in a sentence what happened.
 async fn apply(pool: &PgPool, sync: &Repository, limits: &Limits) -> Result<String, String> {
-    if !allowed(limits, &sync.url) {
+    if !secure(limits, &sync.url) || !allowed(limits, &sync.url) {
         return Err("This server does not allow that address".into());
     }
     let found = files(&download(sync).await?, &sync.path, limits)?;
@@ -430,6 +449,45 @@ pub async fn run(pool: PgPool) {
 #[cfg(test)]
 mod tests {
     use std::io::Write;
+
+    use sqlx::PgPool;
+
+    use super::*;
+
+    #[sqlx::test]
+    async fn plain_http_and_targets_follow_the_settings(pool: PgPool) {
+        let me = provision::system(&pool, 1).await.unwrap();
+        let new = |url: &str, folder: &str| New {
+            url: url.into(),
+            token: String::new(),
+            path: String::new(),
+            folder: folder.into(),
+            interval_minutes: 5,
+        };
+        let set = async |name: &str, value: &str| {
+            let pairs = crate::platform::read(|key| (key == name).then(|| value.to_owned())).unwrap();
+            crate::platform::store(&pool, &pairs).await.unwrap();
+        };
+        let plain = "http://git.example.com/a.tar.gz";
+        let secure = "https://git.example.com/a.tar.gz";
+        assert!(add(&pool, &me, new(plain, "")).await.is_err());
+        set("ZENITH_PROVISIONING_ALLOW_INSECURE", "true").await;
+        add(&pool, &me, new(plain, "")).await.unwrap();
+        // Switched off again, what was added is not read any more.
+        set("ZENITH_PROVISIONING_ALLOW_INSECURE", "false").await;
+        let id = list(&pool, &me).await.unwrap()[0].id;
+        sync_now(&pool, &me, id).await.unwrap();
+        let result = list(&pool, &me).await.unwrap()[0].last_result.clone();
+        assert_eq!(result, "This server does not allow that address");
+
+        set("ZENITH_PROVISIONING_ALLOWED_TARGETS", "folder").await;
+        assert!(add(&pool, &me, new(secure, "")).await.is_err());
+        add(&pool, &me, new(secure, "Ops")).await.unwrap();
+        set("ZENITH_PROVISIONING_ALLOWED_TARGETS", "folderless").await;
+        assert!(add(&pool, &me, new(secure, "Ops")).await.is_err());
+        add(&pool, &me, new(secure, "")).await.unwrap();
+        assert!(crate::platform::read(|key| key.ends_with("ALLOWED_TARGETS").then(|| "instance".into())).is_err());
+    }
 
     #[test]
     fn an_archive_over_the_limit_is_refused_and_not_cut() {
