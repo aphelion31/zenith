@@ -119,6 +119,7 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("displayedFields", "Labels shown as columns", Input::List),
             ("wrapText", "Wrap long lines", Input::Flag(false)),
             ("enableLogDetails", "Show all labels of a line", Input::Flag(true)),
+            ("allowDownload", "Offer the lines as a file", Input::Flag(false)),
         ],
         "debug" => &[(
             "mode",
@@ -147,12 +148,32 @@ fn specs(kind: &str) -> &'static [Spec] {
                 ]),
             ),
         ],
-        "status-history" => &[(
-            "showValue",
-            "Text in cells",
-            Input::Choice(&[("auto", "Shown"), ("never", "Hidden")]),
-        )],
-        "trend" => &[("xField", "Column along the bottom", Input::Text)],
+        "status-history" => &[
+            (
+                "showValue",
+                "Text in cells",
+                Input::Choice(&[("auto", "Shown"), ("never", "Hidden")]),
+            ),
+            ("rowHeight", "Box height, 0.1 to 1", Input::Decimal),
+            ("colWidth", "Box width, 0.1 to 1", Input::Decimal),
+            ("lineWidth", "Outline width", Input::Number),
+            ("fillOpacity", "Fill strength, 10 to 100", Input::Number),
+            ("perPage", "Series per page", Input::Number),
+        ],
+        "trend" => &[
+            ("xField", "Column along the bottom", Input::Text),
+            (
+                "lineStyle.fill",
+                "Line style",
+                Input::Choice(&[
+                    ("", "One per series"),
+                    ("solid", "Solid"),
+                    ("dash", "Dashed"),
+                    ("dot", "Dotted"),
+                ]),
+            ),
+            ("lineWidth", "Line width, 1 to 6", Input::Number),
+        ],
         "xychart" => &[
             ("xField", "Column along the bottom", Input::Text),
             (
@@ -161,6 +182,31 @@ fn specs(kind: &str) -> &'static [Spec] {
                 Input::Choice(&[("points", "Points"), ("lines", "Lines"), ("points+lines", "Both")]),
             ),
             ("pointSize.fixed", "Point size", Input::Number),
+            ("sizeField", "Column that sizes the points", Input::Text),
+            ("pointSize.min", "Smallest point", Input::Number),
+            ("pointSize.max", "Largest point", Input::Number),
+            (
+                "pointShape",
+                "Point shape",
+                Input::Choice(&[
+                    ("", "One per series"),
+                    ("circle", "Circle"),
+                    ("square", "Square"),
+                    ("triangle", "Triangle"),
+                    ("diamond", "Diamond"),
+                ]),
+            ),
+            (
+                "lineStyle.fill",
+                "Line style",
+                Input::Choice(&[
+                    ("", "One per series"),
+                    ("solid", "Solid"),
+                    ("dash", "Dashed"),
+                    ("dot", "Dotted"),
+                ]),
+            ),
+            ("lineWidth", "Line width, 1 to 6", Input::Number),
         ],
         "candlestick" => &[
             (
@@ -187,6 +233,33 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("fields.low", "Low column", Input::Text),
             ("fields.close", "Close column", Input::Text),
             ("fields.volume", "Volume column", Input::Text),
+            (
+                "colors.up",
+                "Colour when rose",
+                Input::Choice(&[
+                    ("", "Green"),
+                    ("blue", "Blue"),
+                    ("purple", "Purple"),
+                    ("orange", "Orange"),
+                    ("red", "Red"),
+                ]),
+            ),
+            (
+                "colors.down",
+                "Colour when fell",
+                Input::Choice(&[
+                    ("", "Red"),
+                    ("orange", "Orange"),
+                    ("purple", "Purple"),
+                    ("blue", "Blue"),
+                    ("green", "Green"),
+                ]),
+            ),
+            (
+                "includeAllFields",
+                "Draw the other number columns as lines",
+                Input::Flag(false),
+            ),
         ],
         "canvas" => &[(
             "root.elements",

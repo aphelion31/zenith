@@ -1,7 +1,8 @@
 <figure class="zchart" aria-labelledby="{{ id }}-h">
   <figcaption><h3 id="{{ id }}-h">{{ title }}</h3></figcaption>
   {% if rows.is_empty() %}<p class="nodata">No data for this period</p>{% else %}
-  <div class="scroll" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
+  {% if let Some(file) = download %}<p><a class="link" href="{{ file }}" download="logs.tsv">Download these lines</a></p>{% endif %}
+  <div class="scroll" data-filter="tbody tr" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
     <table class="table logtable{% if wrap %} wrap{% endif %}">
       <thead><tr><th scope="col">Time</th><th scope="col">Severity</th>{% for c in columns %}<th scope="col">{{ c }}</th>{% endfor %}<th scope="col">Line</th>{% if details %}<th scope="col">Labels</th>{% endif %}</tr></thead>
       <tbody>
