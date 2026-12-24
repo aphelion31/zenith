@@ -1122,3 +1122,20 @@ async fn data_source_switches_start_from_the_server_settings(pool: PgPool) {
     let (_, _, html) = send(&pool, "superadmin", "/alerting/sources", None).await;
     assert!(!html.contains(">Prom<"), "{html}");
 }
+
+#[sqlx::test]
+async fn a_key_rotation_leaves_no_settings_sealed_with_the_old_key(pool: PgPool) {
+    let contacts = "/api/v1/provisioning/contact-points";
+    let hook = json!({ "name": "hook", "type": "webhook", "settings": { "url": "http://x.test", "password": "p" } });
+    api(&pool, "POST", contacts, hook).await;
+    let timing = json!({ "name": "nights", "time_intervals": [{ "weekdays": ["monday"] }] });
+    api(&pool, "POST", "/api/v1/provisioning/mute-timings", timing).await;
+    let count = "SELECT count(*) FROM alert_configuration_history";
+    let before: i64 = sqlx::query_scalar(count).fetch_one(&pool).await.unwrap();
+    assert_eq!(before, 2);
+    // The key the tests seal with.
+    let current = "test-key-test-key-test-key-test-key";
+    crate::data::rotate_key(&pool, current, &"n".repeat(40)).await.unwrap();
+    let after: i64 = sqlx::query_scalar(count).fetch_one(&pool).await.unwrap();
+    assert_eq!(after, 1);
+}
