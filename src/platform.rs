@@ -80,6 +80,10 @@ fn positive(value: &str) -> bool {
     value.parse::<u32>().is_ok_and(|n| n > 0)
 }
 
+fn web(value: &str) -> bool {
+    value.starts_with("http://") || value.starts_with("https://")
+}
+
 fn span(value: &str) -> bool {
     crate::alerting::duration(value).is_some_and(|seconds| seconds > 0)
 }
@@ -196,6 +200,27 @@ const SETTINGS: &[(&str, Check)] = &[
     }),
     ("unified_alerting.state_history.annotations.max_age", span),
     ("unified_alerting.state_history.enabled", flag),
+    ("unified_alerting.state_history.backend", |v| {
+        matches!(v, "annotations" | "loki" | "multiple")
+    }),
+    ("unified_alerting.state_history.loki_basic_auth_password", |v| {
+        !v.is_empty()
+    }),
+    ("unified_alerting.state_history.loki_basic_auth_username", |v| {
+        !v.is_empty()
+    }),
+    ("unified_alerting.state_history.loki_max_query_length", span),
+    ("unified_alerting.state_history.loki_max_query_size", positive),
+    ("unified_alerting.state_history.loki_remote_read_url", web),
+    ("unified_alerting.state_history.loki_remote_url", web),
+    ("unified_alerting.state_history.loki_remote_write_url", web),
+    ("unified_alerting.state_history.loki_tenant_id", |v| !v.is_empty()),
+    ("unified_alerting.state_history.primary", |v| {
+        matches!(v, "annotations" | "loki")
+    }),
+    ("unified_alerting.state_history.secondaries", |v| {
+        v.split(',').all(|name| matches!(name.trim(), "annotations" | "loki"))
+    }),
     ("unified_alerting.disabled_orgs", |v| {
         v.split(',').all(|id| id.trim().parse::<i64>().is_ok())
     }),
