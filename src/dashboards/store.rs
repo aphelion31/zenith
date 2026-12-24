@@ -424,7 +424,11 @@ pub async fn one(me: Session, State(pool): State<PgPool>, Path(uid): Path<String
     Ok(Json(found))
 }
 
-async fn remove(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
+pub(crate) async fn remove(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(uid): Path<String>,
+) -> Result<Json<Value>, Error> {
     me.require_editor()?;
     permissions::dashboard(&pool, &me, &uid, permissions::EDIT).await?;
     let (id, name): (i64, String) =

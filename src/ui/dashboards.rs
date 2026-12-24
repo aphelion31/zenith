@@ -92,6 +92,8 @@ struct List {
     boards: Vec<Hit>,
     cut: bool,
     can_edit: bool,
+    /// The folder being shown, empty for the whole list.
+    folder: String,
 }
 
 #[derive(Default)]
@@ -195,6 +197,7 @@ async fn listing(
             boards,
             cut,
             can_edit,
+            folder: folder.unwrap_or_default(),
         },
     )
 }
@@ -727,6 +730,7 @@ struct View {
     links: Vec<Link>,
     /// Links to dashboards picked by tag: (title, folded into a menu, links).
     tagged: Vec<(String, bool, Vec<Link>)>,
+    manage: String,
     shell: Shell,
     title: String,
     path: String,
@@ -923,6 +927,7 @@ async fn view(
             links: direct,
             annotations,
             tagged,
+            manage: base.url(&format!("/dashboard/manage/{uid}")),
             title: vars.title(&text(&board["title"])),
             picked: pairs.iter().filter(|(key, _)| carried(key)).cloned().collect(),
             variables: vars.list.into_iter().filter(|v| !v.hidden).collect(),

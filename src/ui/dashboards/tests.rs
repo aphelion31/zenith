@@ -52,7 +52,7 @@ async fn source(pool: &PgPool) {
     assert_eq!(status, 200, "{out}");
 }
 
-async fn save(pool: &PgPool, dashboard: Value) {
+pub(crate) async fn save(pool: &PgPool, dashboard: Value) {
     let body = json!({ "dashboard": dashboard });
     let (status, out) = call(pool, "POST", "/api/dashboards/db", ADMIN, Some(body)).await;
     assert_eq!(status, 200, "{out}");

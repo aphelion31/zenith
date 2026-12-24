@@ -3,7 +3,13 @@
 {% block content %}
 <div class="heading">
   <h1>{{ heading }}</h1>
-  {% if can_edit %}<a class="btn" href="{{ shell.base.url("/dashboard/new") }}">New dashboard</a>{% endif %}
+  {% if can_edit %}
+  <span class="actions">
+    {% if folder.is_empty() %}<a class="btn" data-variant="outline" href="{{ shell.base.url("/dashboard/folder/new") }}">New folder</a>
+    {% else %}<a class="btn" data-variant="outline" href="{{ shell.base.url("/dashboard/folder/") }}{{ folder }}">Manage folder</a>{% endif %}
+    <a class="btn" href="{{ shell.base.url("/dashboard/new") }}">New dashboard</a>
+  </span>
+  {% endif %}
 </div>
 <form class="filter" method="get" role="search">
   <label for="query">Find by title</label>

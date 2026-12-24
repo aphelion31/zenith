@@ -127,7 +127,7 @@ pub async fn one(me: Session, State(pool): State<PgPool>, Path(uid): Path<String
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct NewFolder {
+pub(crate) struct NewFolder {
     uid: Option<String>,
     title: String,
     description: Option<String>,
@@ -161,7 +161,11 @@ pub async fn ensure(me: &Session, pool: &PgPool, name: &str, uid: Option<&str>) 
     .map_err(Error::from)
 }
 
-async fn create(me: Session, State(pool): State<PgPool>, Json(new): Json<NewFolder>) -> Result<Json<Value>, Error> {
+pub(crate) async fn create(
+    me: Session,
+    State(pool): State<PgPool>,
+    Json(new): Json<NewFolder>,
+) -> Result<Json<Value>, Error> {
     me.require_editor()?;
     let name = title(&new.title)?;
     let uid = chosen_uid(new.uid.as_deref())?;
@@ -189,7 +193,7 @@ async fn create(me: Session, State(pool): State<PgPool>, Json(new): Json<NewFold
 }
 
 #[derive(Deserialize)]
-struct Change {
+pub(crate) struct Change {
     title: Option<String>,
     description: Option<String>,
     version: Option<i32>,
@@ -197,7 +201,7 @@ struct Change {
     overwrite: bool,
 }
 
-async fn update(
+pub(crate) async fn update(
     me: Session,
     State(pool): State<PgPool>,
     Path(uid): Path<String>,
@@ -228,11 +232,11 @@ async fn update(
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Move {
+pub(crate) struct Move {
     parent_uid: Option<String>,
 }
 
-async fn relocate(
+pub(crate) async fn relocate(
     me: Session,
     State(pool): State<PgPool>,
     Path(uid): Path<String>,
@@ -264,7 +268,11 @@ async fn relocate(
     load(&pool, &me, &uid).await
 }
 
-async fn counts(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
+pub(crate) async fn counts(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(uid): Path<String>,
+) -> Result<Json<Value>, Error> {
     let mut conn = pool.acquire().await?;
     permissions::folder(&mut conn, &me, &uid, permissions::VIEW).await?;
     let ids = subtree(&mut conn, me.org_id, &uid).await?;
@@ -289,7 +297,7 @@ async fn counts(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Removal {
+pub(crate) struct Removal {
     #[serde(default)]
     force_delete_dashboards: bool,
     #[serde(default)]
@@ -299,7 +307,7 @@ struct Removal {
 /// Empty subfolders go with their parent. Dashboards and library panels only go with
 /// `forceDeleteDashboards=true`, and a panel still used elsewhere blocks even that. Alert rules only
 /// go with `forceDeleteRules=true`.
-async fn remove(
+pub(crate) async fn remove(
     me: Session,
     State(pool): State<PgPool>,
     Path(uid): Path<String>,
