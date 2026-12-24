@@ -65,6 +65,19 @@
   <button class="btn" data-variant="outline" type="submit">Add to notebook</button>
 </form>
 {% endif %}
+{% if let Some(pane) = pane %}
+<form class="filter" method="get" action="{{ path }}" aria-label="How this panel is shown">
+  {% for (key, value) in pane.kept %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+  <label for="show-type">Show as</label>
+  <select class="select" id="show-type" name="show-type"><option value="">As saved</option><option value="timeseries"{% if pane.kind == "timeseries" %} selected{% endif %}>Lines</option><option value="barchart"{% if pane.kind == "barchart" %} selected{% endif %}>Bars</option><option value="stat"{% if pane.kind == "stat" %} selected{% endif %}>One value</option><option value="table"{% if pane.kind == "table" %} selected{% endif %}>Table</option></select>
+  <label for="show-legend">Legend</label>
+  <select class="select" id="show-legend" name="show-legend"><option value="">As saved</option><option value="bottom"{% if pane.legend == "bottom" %} selected{% endif %}>Below</option><option value="right"{% if pane.legend == "right" %} selected{% endif %}>Beside</option><option value="hidden"{% if pane.legend == "hidden" %} selected{% endif %}>Hidden</option></select>
+  <label for="show-stack">Stacking</label>
+  <select class="select" id="show-stack" name="show-stack"><option value="">As saved</option><option value="none"{% if pane.stack == "none" %} selected{% endif %}>Off</option><option value="normal"{% if pane.stack == "normal" %} selected{% endif %}>Added up</option><option value="percent"{% if pane.stack == "percent" %} selected{% endif %}>Share of the whole</option></select>
+  <button class="btn" data-variant="outline" type="submit">Apply</button>
+  {% if can_edit %}<a class="link" href="{{ pane.diagnostics }}" download>Diagnostics of this panel</a>{% endif %}
+</form>
+{% endif %}
 <details class="share">
   <summary>Views</summary>
   <ul>
@@ -88,6 +101,7 @@
     <li><a class="link" href="{{ share.link }}">Link to this time range</a></li>
     <li><a class="link" href="{{ share.export }}" download>Export as JSON</a></li>
     <li><a class="link" href="{{ share.export }}?schema=v2" download>Export in the version 2 schema</a></li>
+    {% if can_edit %}<li><a class="link" href="{{ diagnostics }}" download>Diagnostics: queries, timings and errors</a></li>{% endif %}
     <li><a class="link" href="{{ share.image }}">Picture of the dashboard</a></li>
     {% if let Some(rule) = share.rule %}<li><a class="link" href="{{ rule }}">New alert rule from this panel</a></li>{% endif %}
     {% if let Some((frame, picture)) = share.frame %}
