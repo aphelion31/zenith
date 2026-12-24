@@ -343,11 +343,13 @@ async fn upstream_failures_are_reported_without_following_redirects(pool: PgPool
         let error = out["results"]["A"]["error"].as_str().unwrap();
         assert!(error.contains(want), "{error}");
     }
-    let uid = create(
-        &pool,
-        json!({ "name": "meta", "type": "postgres", "url": "[fe80::1]:5432" }),
-    )
-    .await;
+    // Saving refuses a blocked address, so plant one to check the guard that runs at connect time.
+    let uid = create(&pool, json!({ "name": "meta", "type": "postgres" })).await;
+    sqlx::query("UPDATE data_source SET url = '[fe80::1]:5432' WHERE uid = $1")
+        .bind(&uid)
+        .execute(&pool)
+        .await
+        .unwrap();
     let health = call(&pool, "GET", &format!("/api/datasources/uid/{uid}/health"), ADMIN, None).await;
     assert_eq!((health.0, &health.1["status"]), (400, &json!("ERROR")));
     assert!(

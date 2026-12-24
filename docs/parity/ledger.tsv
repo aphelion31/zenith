@@ -12,9 +12,9 @@ api	DELETE /convert/prometheus/config/v1/rules/{NamespaceTitle}	todo
 api	DELETE /convert/prometheus/config/v1/rules/{NamespaceTitle}/{Group}	todo
 api	DELETE /dashboards/uid/{dashboardUid}/public-dashboards/{uid}	done
 api	DELETE /dashboards/uid/{uid}	done
-api	DELETE /datasources/name/{name}	todo
+api	DELETE /datasources/name/{name}	done
 api	DELETE /datasources/proxy/uid/{uid}/{datasource_proxy_route}	todo
-api	DELETE /datasources/uid/{uid}	todo
+api	DELETE /datasources/uid/{uid}	done
 api	DELETE /datasources/uid/{uid}/correlations/{correlationUID}	todo
 api	DELETE /folders/{folder_uid}	done
 api	DELETE /library-elements/{library_element_uid}	done
@@ -86,15 +86,15 @@ api	GET /dashboards/uid/{uid}/versions	done
 api	GET /dashboards/uid/{uid}/versions/{DashboardVersionID}	done
 api	GET /dashboards/variables/shared-clusters	todo
 api	GET /dashboards/variables/shared-clusters/occurrences	todo
-api	GET /datasources	todo
+api	GET /datasources	done
 api	GET /datasources/correlations	todo
-api	GET /datasources/id/{name}	todo
-api	GET /datasources/name/{name}	todo
+api	GET /datasources/id/{name}	done
+api	GET /datasources/name/{name}	done
 api	GET /datasources/proxy/uid/{uid}/{datasource_proxy_route}	todo
 api	GET /datasources/uid/{sourceUID}/correlations	todo
 api	GET /datasources/uid/{sourceUID}/correlations/{correlationUID}	todo
-api	GET /datasources/uid/{uid}	todo
-api	GET /datasources/uid/{uid}/health	todo
+api	GET /datasources/uid/{uid}	done
+api	GET /datasources/uid/{uid}/health	done
 api	GET /datasources/uid/{uid}/lbac/teams	todo
 api	GET /datasources/uid/{uid}/resources/{datasource_proxy_route}	todo
 api	GET /datasources/{dataSourceUID}/cache	todo
@@ -239,14 +239,14 @@ api	POST /dashboards/uid/{uid}/permissions	todo
 api	POST /dashboards/uid/{uid}/restore	done
 api	POST /dashboards/variables/promote	todo
 api	POST /dashboards/variables/shared-clusters/rescan	todo
-api	POST /datasources	todo
+api	POST /datasources	done
 api	POST /datasources/proxy/uid/{uid}/{datasource_proxy_route}	todo
 api	POST /datasources/uid/{sourceUID}/correlations	todo
 api	POST /datasources/{dataSourceUID}/cache	todo
 api	POST /datasources/{dataSourceUID}/cache/clean	todo
 api	POST /datasources/{dataSourceUID}/cache/disable	todo
 api	POST /datasources/{dataSourceUID}/cache/enable	todo
-api	POST /ds/query	todo
+api	POST /ds/query	done
 api	POST /folders	done
 api	POST /folders/{folder_uid}/move	done
 api	POST /folders/{folder_uid}/permissions	todo
@@ -290,7 +290,7 @@ api	PUT /admin/users/{user_id}/password	n/a	People sign in only through Orbit: Z
 api	PUT /admin/users/{user_id}/permissions	todo
 api	PUT /admin/users/{user_id}/quotas/{quota_target}	done
 api	PUT /annotations/{annotation_id}	done
-api	PUT /datasources/uid/{uid}	todo
+api	PUT /datasources/uid/{uid}	done
 api	PUT /datasources/uid/{uid}/lbac/teams	todo
 api	PUT /folders/{folder_uid}	done
 api	PUT /org	todo
@@ -1358,21 +1358,21 @@ datasource	dashboard	todo
 datasource	elasticsearch	todo
 datasource	google-cloud-monitoring	todo
 datasource	grafana	todo
-datasource	grafana-testdata-datasource	todo
+datasource	grafana-testdata-datasource	done
 datasource	graphite	todo
 datasource	influxdb	todo
 datasource	jaeger	todo
-datasource	loki	todo
+datasource	loki	done
 datasource	mixed	todo
 datasource	mssql	todo
-datasource	mysql	todo
+datasource	mysql	done
 datasource	opentsdb	todo
 datasource	parca	todo
-datasource	postgres	todo
-datasource	prometheus	todo
+datasource	postgres	done
+datasource	prometheus	done
 datasource	pyroscope	todo
 datasource	tempo	todo
-datasource	testdata	todo
+datasource	testdata	done
 datasource	zipkin	todo
 panel	alertlist	todo
 panel	annolist	todo
@@ -1652,7 +1652,7 @@ table	dashboard_snapshot	done
 table	dashboard_tag	done
 table	dashboard_version	done
 table	data_keys	todo
-table	data_source	todo
+table	data_source	done
 table	embedding_collections	todo
 table	file	todo
 table	file_meta	todo
