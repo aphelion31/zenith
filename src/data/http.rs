@@ -5,7 +5,11 @@ use std::{
     time::Duration,
 };
 
-use reqwest::{Client, RequestBuilder, Url, redirect::Policy};
+use reqwest::{
+    Client, Method, RequestBuilder, Response, StatusCode, Url,
+    header::{ACCEPT, CONTENT_TYPE, HeaderMap, HeaderValue},
+    redirect::Policy,
+};
 use serde_json::Value;
 
 use super::{
@@ -83,14 +87,16 @@ pub async fn resolve(host: &str, port: u16) -> Result<Vec<SocketAddr>, String> {
     Ok(addrs)
 }
 
-async fn client(source: &DataSource) -> Result<(Client, String), String> {
-    let url = parse_url(&source.url)?;
+/// The only way to make an outbound HTTP client: the host is checked and pinned to the checked
+/// addresses, with no redirects, no proxy and a timeout. Use it for requests to this URL's host.
+pub(crate) async fn guarded_client(url: &str) -> Result<Client, String> {
+    let url = parse_url(url)?;
     if !matches!(url.scheme(), "http" | "https") {
-        return Err("Data source URL must start with http:// or https://".into());
+        return Err("The URL must start with http:// or https://".into());
     }
     let host = host(&url)?;
     let addrs = resolve(host, url.port_or_known_default().unwrap_or(80)).await?;
-    let client = Client::builder()
+    Client::builder()
         .timeout(TIMEOUT)
         .connect_timeout(CONNECT_TIMEOUT)
         // A redirect or a proxy would reach addresses that were never checked.
@@ -98,12 +104,16 @@ async fn client(source: &DataSource) -> Result<(Client, String), String> {
         .no_proxy()
         .resolve_to_addrs(host, &addrs)
         .build()
-        .map_err(|error| error.to_string())?;
+        .map_err(|error| error.to_string())
+}
+
+async fn client(source: &DataSource) -> Result<(Client, String), String> {
+    let client = guarded_client(&source.url).await?;
     Ok((client, source.url.trim_end_matches('/').to_owned()))
 }
 
-/// Adds the configured credentials, sends and returns the `data` of a successful answer.
-async fn send(source: &DataSource, secrets: &Secrets, mut request: RequestBuilder) -> Result<Value, String> {
+/// The credentials and headers configured on the data source, the only ones ever sent.
+fn authorize(source: &DataSource, secrets: &Secrets, mut request: RequestBuilder) -> RequestBuilder {
     if source.basic_auth {
         request = request.basic_auth(&source.basic_auth_user, secrets.get("basicAuthPassword"));
     }
@@ -115,12 +125,16 @@ async fn send(source: &DataSource, secrets: &Secrets, mut request: RequestBuilde
             request = request.header(name, value);
         }
     }
-    let failed = |error: reqwest::Error| {
-        let cause = std::error::Error::source(&error).map_or_else(String::new, |cause| format!(": {cause}"));
-        format!("Request failed: {}{cause}", error.without_url())
-    };
-    let mut response = request.send().await.map_err(failed)?;
-    let status = response.status();
+    request
+}
+
+fn failed(error: reqwest::Error) -> String {
+    let cause = std::error::Error::source(&error).map_or_else(String::new, |cause| format!(": {cause}"));
+    format!("Request failed: {}{cause}", error.without_url())
+}
+
+/// Reads a response body up to the size limit.
+async fn read(mut response: Response) -> Result<Vec<u8>, String> {
     let mut body = Vec::new();
     while let Some(chunk) = response.chunk().await.map_err(failed)? {
         if body.len() + chunk.len() > MAX_RESPONSE_BYTES {
@@ -128,6 +142,37 @@ async fn send(source: &DataSource, secrets: &Secrets, mut request: RequestBuilde
         }
         body.extend_from_slice(&chunk);
     }
+    Ok(body)
+}
+
+/// Passes one request on to the data source. The caller's headers stay here, except the two that
+/// describe the content.
+pub async fn forward(
+    source: &DataSource,
+    secrets: &Secrets,
+    method: Method,
+    path: &str,
+    headers: &HeaderMap,
+    body: Vec<u8>,
+) -> Result<(StatusCode, Option<HeaderValue>, Vec<u8>), String> {
+    let (client, base) = client(source).await?;
+    let mut request = client.request(method, format!("{base}/{path}")).body(body);
+    for name in [CONTENT_TYPE, ACCEPT] {
+        if let Some(value) = headers.get(&name) {
+            request = request.header(name, value);
+        }
+    }
+    let response = authorize(source, secrets, request).send().await.map_err(failed)?;
+    let status = response.status();
+    let kind = response.headers().get(CONTENT_TYPE).cloned();
+    Ok((status, kind, read(response).await?))
+}
+
+/// Sends and returns the `data` of a successful answer.
+async fn send(source: &DataSource, secrets: &Secrets, request: RequestBuilder) -> Result<Value, String> {
+    let response = authorize(source, secrets, request).send().await.map_err(failed)?;
+    let status = response.status();
+    let body = read(response).await?;
     let mut json: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
     if !status.is_success() || json["status"] != "success" {
         let detail = json["error"]

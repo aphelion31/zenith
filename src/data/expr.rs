@@ -531,10 +531,10 @@ fn run(query: &Value, node: Option<&Node>, results: &BTreeMap<String, Outcome>, 
     Ok(frames(items))
 }
 
-/// Runs every expression after the queries and expressions it reads.
-pub fn evaluate(expressions: BTreeMap<String, Value>, results: &mut BTreeMap<String, Outcome>, range: Range) {
+/// Runs every expression after the queries and expressions it reads, each over its own window.
+pub fn evaluate(expressions: BTreeMap<String, (Value, Range)>, results: &mut BTreeMap<String, Outcome>) {
     let mut pending = Vec::new();
-    for (ref_id, query) in expressions {
+    for (ref_id, (query, range)) in expressions {
         let node = if query["type"] == "math" {
             match parse(query["expression"].as_str().unwrap_or_default()) {
                 Ok(node) => Some(node),
@@ -546,10 +546,10 @@ pub fn evaluate(expressions: BTreeMap<String, Value>, results: &mut BTreeMap<Str
         } else {
             None
         };
-        pending.push((ref_id, query, node));
+        pending.push((ref_id, query, range, node));
     }
     loop {
-        let ready = pending.iter().position(|(_, query, node)| {
+        let ready = pending.iter().position(|(_, query, _, node)| {
             let mut needs = Vec::new();
             match node {
                 Some(node) => variables(node, &mut needs),
@@ -559,7 +559,7 @@ pub fn evaluate(expressions: BTreeMap<String, Value>, results: &mut BTreeMap<Str
             needs.iter().all(|name| !pending.iter().any(|(id, ..)| id == name))
         });
         let Some(ready) = ready else { break };
-        let (ref_id, query, node) = pending.remove(ready);
+        let (ref_id, query, range, node) = pending.remove(ready);
         let outcome = run(&query, node.as_ref(), results, range);
         results.insert(ref_id, outcome);
     }

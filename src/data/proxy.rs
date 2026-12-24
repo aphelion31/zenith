@@ -1,0 +1,102 @@
+//! The proxy and resource routes: a request passed on to the data source's HTTP API with the data
+//! source's credentials.
+//!
+//! The answer comes from another server but is shown on our origin, so it is sandboxed and only its
+//! status, content type and body are kept.
+
+use axum::{
+    Extension, Router,
+    body::Bytes,
+    extract::{Path, State},
+    http::{HeaderMap, Method, StatusCode, Uri, header},
+    response::{IntoResponse, Response},
+    routing::get,
+};
+use sqlx::PgPool;
+
+use super::{Key, bad, find_uid, http};
+use crate::{AppState, error::Error, session::Session};
+
+pub fn router() -> Router<AppState> {
+    Router::new()
+        .route(
+            "/api/datasources/proxy/uid/{uid}/{*path}",
+            get(handle).post(handle).delete(handle),
+        )
+        .route("/api/datasources/uid/{uid}/resources/{*path}", get(handle))
+}
+
+/// A path that climbs out of the configured base URL, however it is spelled.
+fn escapes(path: &str) -> bool {
+    let decoded = path
+        .to_ascii_lowercase()
+        .replace("%2e", ".")
+        .replace("%2f", "/")
+        .replace("%5c", "/")
+        .replace('\\', "/");
+    decoded.split('/').any(|part| part == "." || part == "..")
+}
+
+#[allow(clippy::too_many_arguments)] // one extractor per part of the request
+async fn handle(
+    me: Session,
+    State(pool): State<PgPool>,
+    Extension(key): Extension<Key>,
+    Path((uid, _)): Path<(String, String)>,
+    method: Method,
+    uri: Uri,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Response, Error> {
+    let source = find_uid(&pool, me.org_id, &uid).await?;
+    // Anything but reading can change or delete data on the other side.
+    if method != Method::GET {
+        me.require_editor()?;
+    }
+    // The path as it was sent, so that its encoding reaches the data source unchanged.
+    let raw = match uri.path().split_once("/resources/") {
+        Some((before, rest)) if !before.contains("/proxy/uid/") => rest,
+        _ => uri
+            .path()
+            .split_once("/proxy/uid/")
+            .and_then(|(_, rest)| rest.split_once('/'))
+            .map_or("", |(_, rest)| rest),
+    };
+    if escapes(raw) {
+        return Err(bad("The path must stay below the data source URL"));
+    }
+    let target = match uri.query() {
+        Some(query) => format!("{raw}?{query}"),
+        None => raw.to_owned(),
+    };
+    let secrets = key.open(&source.owner(), &source.secrets)?;
+    let (status, kind, body) = match http::forward(&source, &secrets, method, &target, &headers, body.into()).await {
+        Ok(answer) => answer,
+        Err(message) => {
+            let body = serde_json::json!({ "message": message });
+            return Ok((StatusCode::BAD_GATEWAY, axum::Json(body)).into_response());
+        }
+    };
+    let status = match status {
+        // Would read as "your session ended".
+        StatusCode::UNAUTHORIZED => StatusCode::BAD_REQUEST,
+        // Redirects are not followed and their target is not passed on.
+        status if status.is_redirection() => StatusCode::BAD_GATEWAY,
+        status => status,
+    };
+    let mut response = (status, body).into_response();
+    let out = response.headers_mut();
+    match kind {
+        Some(kind) => out.insert(header::CONTENT_TYPE, kind),
+        None => out.remove(header::CONTENT_TYPE),
+    };
+    out.insert(
+        header::CONTENT_SECURITY_POLICY,
+        header::HeaderValue::from_static("sandbox"),
+    );
+    out.insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        header::HeaderValue::from_static("nosniff"),
+    );
+    Ok(response)
+}

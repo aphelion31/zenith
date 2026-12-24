@@ -16,6 +16,17 @@ pub enum Values {
     Bool(Vec<Option<bool>>),
 }
 
+impl Values {
+    pub fn len(&self) -> usize {
+        match self {
+            Self::Time(v) => v.len(),
+            Self::Number(v) => v.len(),
+            Self::Text(v) => v.len(),
+            Self::Bool(v) => v.len(),
+        }
+    }
+}
+
 #[derive(Debug)]
 pub struct Field {
     pub name: String,
@@ -35,6 +46,8 @@ impl Field {
 
 #[derive(Debug, Default)]
 pub struct Frame {
+    /// The query that produced the frame.
+    pub ref_id: String,
     pub name: String,
     pub fields: Vec<Field>,
     /// A warning shown with the data, for example that rows were cut off.
@@ -44,6 +57,7 @@ pub struct Frame {
 impl Frame {
     pub fn new(name: impl Into<String>, fields: Vec<Field>) -> Self {
         Self {
+            ref_id: String::new(),
             name: name.into(),
             fields,
             notice: None,
