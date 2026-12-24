@@ -58,6 +58,15 @@ struct View<'a> {
     zoom: bool,
     /// How many kilometres the saved view is wide at its middle.
     wide: Option<u32>,
+    /// The wheel zooms, two clicks measure.
+    wheel: bool,
+    measure: bool,
+    /// The middle and zoom of the saved view, for those who ask to see them.
+    debug: Option<String>,
+    /// The dashboard variable the view's bounds can be put in.
+    variable: Option<&'a str>,
+    /// The world continues east and west of itself.
+    repeat: bool,
     /// Empty without a tile address, then the outline that ships with Zenith is drawn.
     tiles: Vec<Tile>,
     /// Where the script asks for more tiles as the view moves.
@@ -310,6 +319,15 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
     let (left, top) = (lon - width / 2.0, middle - width / 4.0);
     View {
         tiles: base.map_or_else(Vec::new, |base| tiles(base, zoom, left, top, width)),
+        wheel: panel.json["options"]["controls"]["mouseWheelZoom"] != false,
+        measure: panel.json["options"]["controls"]["showMeasure"] == true,
+        debug: (panel.json["options"]["controls"]["showDebug"] == true)
+            .then(|| format!("Middle {lat:.4}, {lon:.4}. Zoom {zoom:.2}.")),
+        variable: (view["dashboardVariable"] == true)
+            .then(|| view["dashboardVariableName"].as_str())
+            .flatten()
+            .filter(|n| !n.is_empty()),
+        repeat: view["noRepeat"] != true,
         tile_base: base.unwrap_or_default(),
         zoom: panel.json["options"]["controls"]["showZoom"] != false,
         wide: (panel.json["options"]["controls"]["showScale"] == true)
@@ -426,5 +444,16 @@ mod tests {
         for part in ["class=\"route", "spot", "Layer type fog", "data-zoom"] {
             assert!(html.contains(part), "missing {part} in {html}");
         }
+    }
+
+    #[test]
+    fn map_controls_reach_the_page() {
+        let json = json!({ "options": { "controls": { "showMeasure": true, "showDebug": true, "mouseWheelZoom": false },
+            "view": { "dashboardVariable": true, "dashboardVariableName": "area" } } });
+        let html = crate::ui::panels::xychart::tests::drawn(draw, json["options"].clone(), vec![]);
+        for part in ["data-measure", "Zoom 1.00", "data-view-variable=\"area\""] {
+            assert!(html.contains(part), "missing {part} in {html}");
+        }
+        assert!(!html.contains("data-wheel"), "{html}");
     }
 }

@@ -148,15 +148,20 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("enableLogDetails", "Show all labels of a line", Input::Flag(true)),
             ("allowDownload", "Offer the lines as a file", Input::Flag(false)),
         ],
-        "debug" => &[(
-            "mode",
-            "Show",
-            Input::Choice(&[
-                ("render", "Results"),
-                ("State", "Panel JSON"),
-                ("ThrowError", "A test error"),
-            ]),
-        )],
+        "debug" => &[
+            ("counters.render", "Count renders", Input::Flag(true)),
+            ("counters.dataChanged", "Count changes of data", Input::Flag(true)),
+            ("counters.schemaChanged", "Count changes of columns", Input::Flag(true)),
+            (
+                "mode",
+                "Show",
+                Input::Choice(&[
+                    ("render", "Results"),
+                    ("State", "Panel JSON"),
+                    ("ThrowError", "A test error"),
+                ]),
+            ),
+        ],
         "live" => &[
             ("publish", "Offer to send a message", Input::Flag(false)),
             (
@@ -306,6 +311,16 @@ fn specs(kind: &str) -> &'static [Spec] {
             ),
         ],
         "geomap" => &[
+            ("controls.mouseWheelZoom", "The wheel zooms", Input::Flag(true)),
+            ("controls.showMeasure", "Measure between two clicks", Input::Flag(false)),
+            ("controls.showDebug", "Say the middle and zoom", Input::Flag(false)),
+            (
+                "view.dashboardVariable",
+                "Put the view in a variable",
+                Input::Flag(false),
+            ),
+            ("view.dashboardVariableName", "That variable", Input::Text),
+            ("view.noRepeat", "Show the world only once", Input::Flag(false)),
             (
                 "layers",
                 "Layer",
@@ -469,6 +484,11 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("fieldConfig.defaults.noValue", "Words for a missing value", Input::Text),
         ],
         "barchart" => &[
+            (
+                "fullHighlight",
+                "Mark the whole slot under the pointer",
+                Input::Flag(false),
+            ),
             (
                 "legend.enableFacetedFilter",
                 "Filter by label under the chart",
@@ -966,6 +986,11 @@ fn specs(kind: &str) -> &'static [Spec] {
             ),
         ],
         "nodeGraph" => &[
+            (
+                "zoomMode",
+                "The wheel zooms",
+                Input::Choice(&[("cooperative", "With Ctrl held"), ("greedy", "Always")]),
+            ),
             ("nodes.mainStatUnit", "Unit of the first number", Input::Text),
             ("nodes.secondaryStatUnit", "Unit of the second number", Input::Text),
             (

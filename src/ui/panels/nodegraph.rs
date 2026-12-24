@@ -40,6 +40,8 @@ struct Edge {
 #[derive(Template)]
 #[template(path = "panel_nodegraph.html")]
 struct View<'a> {
+    /// How the wheel zooms: `cooperative` with a key held, `greedy` always.
+    wheel: &'static str,
     id: &'a str,
     title: &'a str,
     nodes: Vec<Node>,
@@ -242,6 +244,10 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         })
         .collect();
     View {
+        wheel: match panel.json["options"]["zoomMode"] == "greedy" {
+            true => "greedy",
+            false => "cooperative",
+        },
         id: panel.id,
         title: panel.title,
         width: nodes.iter().map(|n| n.x + 120).max().unwrap_or(0),

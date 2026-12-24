@@ -121,6 +121,7 @@ struct Plot {
     radius: u32,
     /// First and last time of a timed line chart, in Unix seconds, for the shared crosshair.
     span: Option<String>,
+    highlight: bool,
     bar: bool,
     y: Vec<Tick>,
     x: Vec<Tick>,
@@ -945,6 +946,7 @@ fn plot(
         clip: options.min.is_some() || options.max.is_some(),
         fill: (style.fill > 0).then(|| format!("{:.2}", f64::from(style.fill) / 100.0)),
         radius: (options.style.bar_radius * 16.0).round() as u32,
+        highlight: options.style.full_highlight,
         scale: format!("{:.2}", style.point_size.map_or(1.0, |s| s / MARK_SIZE)),
         ..Plot::default()
     };

@@ -130,6 +130,8 @@ pub struct Style {
     pub label_length: Option<usize>,
     pub label_spacing: Option<usize>,
     pub bar_radius: f64,
+    /// The whole slot under the pointer is marked.
+    pub full_highlight: bool,
     /// Where bars sit around their time: before it (-1), on it (0) or after it (1).
     pub bar_alignment: f64,
     /// The area under a line fades out.
@@ -216,6 +218,7 @@ impl Style {
                 .as_u64()
                 .filter(|n| *n > 0)
                 .map(|n| n.min(1000) as usize),
+            full_highlight: panel["options"]["fullHighlight"] == true,
             bar_radius: panel["options"]["barRadius"]
                 .as_f64()
                 .map_or(0.0, |r| r.clamp(0.0, 0.5)),

@@ -24,7 +24,7 @@
     {% if p.axis %}<svg class="y-axis" aria-hidden="true" focusable="false">
       {% for t in p.y %}<text x="{% if p.right %}0{% else %}100%{% endif %}" y="{{ t.at }}" dy="0.35em" text-anchor="{{ t.anchor }}">{{ t.label }}</text>{% endfor %}
     </svg>{% endif %}
-    <svg class="canvas"{% if let Some(span) = p.span %} data-span="{{ span }}"{% endif %} role="img" aria-labelledby="{{ id }}-t {{ id }}-d">
+    <svg class="canvas{% if p.highlight %} highlight{% endif %}"{% if let Some(span) = p.span %} data-span="{{ span }}"{% endif %} role="img" aria-labelledby="{{ id }}-t {{ id }}-d">
       <title id="{{ id }}-t">{{ title }}{% if p.bar %}, bar chart{% else %}, line chart{% endif %}</title>
       <desc id="{{ id }}-d">{{ summary }}</desc>
       <defs><pattern id="{{ id }}-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" /></pattern></defs>
