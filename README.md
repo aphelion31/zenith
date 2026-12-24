@@ -20,6 +20,8 @@ lists every capability in scope and whether it is done.
 | `ZENITH_SMTP_FROM_ADDRESS`, `ZENITH_SMTP_FROM_NAME` | Sender of alert mail |
 | `ZENITH_SMTP_STARTTLS_POLICY` | `mandatory` (default), `opportunistic` or `none`. Port 465 uses TLS from the start |
 | `ZENITH_SMTP_ENABLED`, `ZENITH_SMTP_SKIP_VERIFY`, `ZENITH_SMTP_EHLO_IDENTITY` | `false` turns mail off, `true` accepts any certificate, and the EHLO name |
+| `ZENITH_UNIFIED_ALERTING_SCREENSHOTS_CAPTURE` | `true` draws the panel an alert names. `_CAPTURE_TIMEOUT` (10s, at most 30s), `_MAX_CONCURRENT_SCREENSHOTS` (5) and `_UPLOAD_EXTERNAL_IMAGE_STORAGE` go with it |
+| `ZENITH_EXTERNAL_IMAGE_STORAGE_PROVIDER` | `local`, `webdav`, `s3`, `azure_blob` or `gcs`. The keys of each follow the same prefix, such as `_S3_BUCKET` or `_WEBDAV_URL`. `local` keeps files in `_LOCAL_PATH` (`data/images`) and serves them without sign-in under an unguessable name, so it needs `ZENITH_SERVER_ROOT_URL` to be reachable by the receiver |
 | `ZENITH_UNIFIED_ALERTING_EXECUTE_ALERTS`, `ZENITH_UNIFIED_ALERTING_DISABLED_ORGS` | `false` stops evaluating rules, or the org ids to skip |
 | `ZENITH_UNIFIED_ALERTING_ALLOWED_INTEGRATIONS` | Contact point types that may be set up, all when unset |
 | `ZENITH_UNIFIED_ALERTING_MIN_INTERVAL`, `_EVALUATION_TIMEOUT`, `_MAX_ATTEMPTS`, `_INITIAL_RETRY_DELAY`, `_MAX_RETRY_DELAY` | Evaluation pace and retries |
