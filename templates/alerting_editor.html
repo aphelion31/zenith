@@ -51,22 +51,26 @@
         <select class="select" id="kind{{ loop.index0 }}" name="kind{{ loop.index0 }}">
           {% for (value, label) in c.kinds %}<option value="{{ value }}"{% if *value == c.step.kind %} selected{% endif %}>{{ label }}</option>{% endfor %}
         </select>
-        <label for="reducer{{ loop.index0 }}">Reduce with</label>
-        <select class="select" id="reducer{{ loop.index0 }}" name="reducer{{ loop.index0 }}">
-          {% for (value, label) in c.reducers %}<option value="{{ value }}"{% if *value == c.step.reducer %} selected{% endif %}>{{ label }}</option>{% endfor %}
-        </select>
-        <label for="test{{ loop.index0 }}">Threshold is met when the value is</label>
-        <select class="select" id="test{{ loop.index0 }}" name="test{{ loop.index0 }}">
-          {% for (value, label) in c.tests %}<option value="{{ value }}"{% if *value == c.step.test %} selected{% endif %}>{{ label }}</option>{% endfor %}
-        </select>
-        <label for="value{{ loop.index0 }}">Threshold</label>
-        <input class="input" id="value{{ loop.index0 }}" name="value{{ loop.index0 }}" value="{{ c.step.value }}" inputmode="decimal">
-        <label for="value2{{ loop.index0 }}">Second threshold, for ranges</label>
-        <input class="input" id="value2{{ loop.index0 }}" name="value2{{ loop.index0 }}" value="{{ c.step.value2 }}" inputmode="decimal">
-        <label for="unload{{ loop.index0 }}">Recovery threshold, optional. Once firing, it recovers only past this</label>
-        <input class="input" id="unload{{ loop.index0 }}" name="unload{{ loop.index0 }}" value="{{ c.step.unload }}" inputmode="decimal">
-        <label for="unload2{{ loop.index0 }}">Second recovery threshold, for ranges</label>
-        <input class="input" id="unload2{{ loop.index0 }}" name="unload2{{ loop.index0 }}" value="{{ c.step.unload2 }}" inputmode="decimal">
+        <div class="stack only-reduce">
+          <label for="reducer{{ loop.index0 }}">Reduce with</label>
+          <select class="select" id="reducer{{ loop.index0 }}" name="reducer{{ loop.index0 }}">
+            {% for (value, label) in c.reducers %}<option value="{{ value }}"{% if *value == c.step.reducer %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="stack only-threshold">
+          <label for="test{{ loop.index0 }}">Threshold is met when the value is</label>
+          <select class="select" id="test{{ loop.index0 }}" name="test{{ loop.index0 }}">
+            {% for (value, label) in c.tests %}<option value="{{ value }}"{% if *value == c.step.test %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+          <label for="value{{ loop.index0 }}">Threshold</label>
+          <input class="input" id="value{{ loop.index0 }}" name="value{{ loop.index0 }}" value="{{ c.step.value }}" inputmode="decimal">
+          <label for="value2{{ loop.index0 }}">Second threshold, for ranges</label>
+          <input class="input" id="value2{{ loop.index0 }}" name="value2{{ loop.index0 }}" value="{{ c.step.value2 }}" inputmode="decimal">
+          <label for="unload{{ loop.index0 }}">Recovery threshold, optional. Once firing, it recovers only past this</label>
+          <input class="input" id="unload{{ loop.index0 }}" name="unload{{ loop.index0 }}" value="{{ c.step.unload }}" inputmode="decimal">
+          <label for="unload2{{ loop.index0 }}">Second recovery threshold, for ranges</label>
+          <input class="input" id="unload2{{ loop.index0 }}" name="unload2{{ loop.index0 }}" value="{{ c.step.unload2 }}" inputmode="decimal">
+        </div>
       </div>
     </details>
   </fieldset>
