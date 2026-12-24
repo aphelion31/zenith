@@ -1033,6 +1033,46 @@ pub fn form(panel: &Value) -> askama::Result<String> {
     View { kind, fields }.render()
 }
 
+/// The drawing settings of a kind that an override can set for some of its fields, as the property
+/// id and its label with the words it takes.
+pub(super) fn drawing(kind: &str) -> Vec<(&'static str, String)> {
+    specs(kind)
+        .iter()
+        .filter(|(_, _, input)| !matches!(input, Input::Rows(_)))
+        .filter_map(|(path, label, input)| {
+            let id = path.strip_prefix("fieldConfig.defaults.")?;
+            let words = match input {
+                Input::Flag(_) => " (true, false)".to_owned(),
+                Input::Choice(choices) => {
+                    let values: Vec<&str> = choices.iter().map(|c| c.0).filter(|v| !v.is_empty()).collect();
+                    format!(" ({})", values.join(", "))
+                }
+                _ => String::new(),
+            };
+            id.starts_with("custom.").then(|| (id, format!("{label}{words}")))
+        })
+        .collect()
+}
+
+/// The stored value of what was typed for such a property, `None` when the setting cannot take it.
+pub(super) fn drawn_value(kind: &str, id: &str, typed: &str) -> Option<Value> {
+    let (_, _, input) = specs(kind)
+        .iter()
+        .find(|(path, _, _)| path.strip_prefix("fieldConfig.defaults.") == Some(id))?;
+    match input {
+        Input::Flag(_) => typed.parse::<bool>().ok().map(Value::Bool),
+        Input::Number => typed.parse::<u64>().ok().map(|n| json!(n)),
+        Input::Signed => typed.parse::<i64>().ok().map(|n| json!(n)),
+        Input::Decimal => typed.parse::<f64>().ok().map(|n| json!(n)),
+        Input::Choice(choices) => choices
+            .iter()
+            .any(|c| c.0 == typed)
+            .then(|| typed.parse::<i64>().map_or_else(|_| json!(typed), |n| json!(n))),
+        Input::Rows(_) => None,
+        Input::Text | Input::List | Input::Json => Some(json!(typed)),
+    }
+}
+
 /// Writes the boxes into `options`, only when they were drawn for the kind now chosen.
 pub fn apply(panel: &mut Value, form: &HashMap<String, String>) {
     let kind = panel["type"].as_str().unwrap_or_default().to_owned();
