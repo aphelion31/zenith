@@ -192,6 +192,26 @@ const PYROSCOPE: &[Field] = &[
     ("maxNodes", "Most flame graph nodes", Number),
 ];
 
+const PARCA: &[Field] = &[
+    (
+        "profileTypeId",
+        "Profile type, such as process_cpu:cpu:nanoseconds:cpu:nanoseconds",
+        Line,
+    ),
+    ("labelSelector", "Labels, such as {service_name=\"api\"}", Line),
+    (
+        "queryType",
+        "Show",
+        Choice(&[
+            ("", "Flame graph and series"),
+            ("profile", "Flame graph"),
+            ("metrics", "Series"),
+        ]),
+    ),
+    ("groupBy", "Series by labels", List),
+    ("limit", "Most series", Number),
+];
+
 const CLOUDWATCH: &[Field] = &[
     ("expression", "Logs Insights query or metric math", Text),
     (
@@ -421,6 +441,7 @@ pub(super) fn fields(kind: &str) -> &'static [Field] {
         "jaeger" => JAEGER,
         "zipkin" => ZIPKIN,
         "pyroscope" | "grafana-pyroscope-datasource" => PYROSCOPE,
+        "parca" => PARCA,
         "cloudwatch" => CLOUDWATCH,
         "grafana-azure-monitor-datasource" => AZURE,
         "stackdriver" => GOOGLE,
