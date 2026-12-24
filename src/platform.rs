@@ -90,6 +90,18 @@ fn limit(value: &str) -> bool {
 
 /// Every optional setting. `section.key` is read from `ZENITH_SECTION_KEY`.
 const SETTINGS: &[(&str, Check)] = &[
+    ("annotations.tags_length", |v| {
+        positive(v) && v.parse::<u32>().is_ok_and(|n| n <= 4096)
+    }),
+    ("annotations.cleanupjob_batchsize", positive),
+    ("annotations.api.max_age", |v| crate::alerting::duration(v).is_some()),
+    ("annotations.api.max_annotations_to_keep", |v| v.parse::<u32>().is_ok()),
+    ("annotations.dashboard.max_age", |v| {
+        crate::alerting::duration(v).is_some()
+    }),
+    ("annotations.dashboard.max_annotations_to_keep", |v| {
+        v.parse::<u32>().is_ok()
+    }),
     ("datasources.datasource_limit", positive),
     ("datasources.concurrent_query_count", positive),
     ("dataproxy.timeout", positive),

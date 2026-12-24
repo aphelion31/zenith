@@ -30,6 +30,8 @@ lists every capability in scope and whether it is done.
 | `ZENITH_UNIFIED_ALERTING_LIMIT_EMAIL_TO_ORG_MEMBERS` | `true` sends alert mail only to members of the org |
 | `ZENITH_RECORDING_RULES_ENABLED`, `_TIMEOUT`, `_MAX_WRITE_BATCH_SIZE` | Recording rule evaluation and writes |
 | `ZENITH_UNIFIED_ALERTING_DELETED_RULE_RETENTION`, `_RULE_VERSION_RECORD_LIMIT` | How long deleted rules stay (30d, `0` not at all) and how many versions a rule keeps |
+| `ZENITH_ANNOTATIONS_API_MAX_AGE`, `_API_MAX_ANNOTATIONS_TO_KEEP`, `_DASHBOARD_MAX_AGE`, `_DASHBOARD_MAX_ANNOTATIONS_TO_KEEP` | How long and how many annotations stay per organisation, without and with a dashboard. All stay when unset |
+| `ZENITH_ANNOTATIONS_TAGS_LENGTH`, `_CLEANUPJOB_BATCHSIZE` | Longest tags of one annotation together (500), and rows removed at once (100) |
 | `ZENITH_BASE_PATH` | Path prefix of all links and assets, empty by default, `/tools/zenith` behind Orbit |
 | `ZENITH_LOG_LEVEL` | `error`, `warn`, `info` (default), `debug` or `trace` |
 | `ZENITH_DATABASE_MAX_OPEN_CONN` | Connection pool size, default 10 |

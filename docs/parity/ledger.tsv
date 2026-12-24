@@ -401,8 +401,8 @@ config	analytics.rudderstack_integrations_url	n/a	Zenith sends no telemetry, che
 config	analytics.rudderstack_sdk_url	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
 config	analytics.rudderstack_v3_sdk_url	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
 config	analytics.rudderstack_write_key	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
-config	annotations.api.max_age	todo
-config	annotations.api.max_annotations_to_keep	todo
+config	annotations.api.max_age	done
+config	annotations.api.max_annotations_to_keep	done
 config	annotations.app_platform.api_migration_phase	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
 config	annotations.app_platform.api_server_url	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
 config	annotations.app_platform.enable_legacy_id	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
@@ -423,10 +423,10 @@ config	annotations.app_platform.postgres_tag_cache_size	n/a	Upstream platform se
 config	annotations.app_platform.postgres_tag_cache_ttl	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
 config	annotations.app_platform.retention_ttl	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
 config	annotations.app_platform.store_backend	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
-config	annotations.cleanupjob_batchsize	todo
-config	annotations.dashboard.max_age	todo
-config	annotations.dashboard.max_annotations_to_keep	todo
-config	annotations.tags_length	todo
+config	annotations.cleanupjob_batchsize	done
+config	annotations.dashboard.max_age	done
+config	annotations.dashboard.max_annotations_to_keep	done
+config	annotations.tags_length	done
 config	auth.anonymous.device_limit	n/a	No anonymous or basic access: every request needs an Orbit ticket or a token
 config	auth.anonymous.enabled	n/a	No anonymous or basic access: every request needs an Orbit ticket or a token
 config	auth.anonymous.hide_version	n/a	No anonymous or basic access: every request needs an Orbit ticket or a token
