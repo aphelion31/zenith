@@ -13,8 +13,12 @@
   <button class="sr-only" type="submit" name="action" value="save" tabindex="-1">Save</button>
   {% for c in cells %}
   <fieldset>
-    <legend>Cell {{ loop.index }}, {% if c.cell.query %}query{% else %}text{% endif %}</legend>
-    <input type="hidden" name="kind-{{ loop.index0 }}" value="{% if c.cell.query %}query{% else %}text{% endif %}">
+    <legend>Cell {{ loop.index }}, {{ c.cell.kind() }}</legend>
+    <input type="hidden" name="kind-{{ loop.index0 }}" value="{{ c.cell.kind() }}">
+    {% if c.cell.kind() == "code" %}
+    <label for="language-{{ loop.index0 }}">Language</label>
+    <input class="input" id="language-{{ loop.index0 }}" name="language-{{ loop.index0 }}" value="{{ c.cell.language }}" maxlength="40">
+    {% endif %}
     {% if c.cell.query %}
     <label for="source-{{ loop.index0 }}">Data source</label>
     <select class="select" id="source-{{ loop.index0 }}" name="source-{{ loop.index0 }}">
@@ -25,8 +29,9 @@
       {% for (value, label, _) in views %}<option value="{{ value }}" {% if c.cell.view == *value %}selected{% endif %}>{{ label }}</option>{% endfor %}
     </select>
     {% endif %}
-    <label for="text-{{ loop.index0 }}">{% if c.cell.query %}Query{% else %}Markdown{% endif %}</label>
+    <label for="text-{{ loop.index0 }}">{% if c.cell.query %}Query{% elif c.cell.kind() == "code" %}Code{% else %}Markdown{% endif %}</label>
     <textarea class="textarea" id="text-{{ loop.index0 }}" name="text-{{ loop.index0 }}" rows="4">{{ c.cell.text }}</textarea>
+    <label class="check"><input type="checkbox" name="collapsed-{{ loop.index0 }}" {% if c.cell.collapsed %}checked{% endif %}> Folded when read</label>
     <div class="actions">
       {% if !loop.first %}<button class="btn" data-variant="outline" type="submit" name="action" value="up-{{ loop.index0 }}">Move up</button>{% endif %}
       <button class="btn" data-variant="outline" type="submit" name="action" value="remove-{{ loop.index0 }}">Remove cell {{ loop.index }}</button>
@@ -36,6 +41,7 @@
   <div class="actions">
     <button class="btn" data-variant="outline" type="submit" name="action" value="add-text">Add text</button>
     <button class="btn" data-variant="outline" type="submit" name="action" value="add-query">Add query</button>
+    <button class="btn" data-variant="outline" type="submit" name="action" value="add-code">Add code</button>
     <button class="btn" type="submit" name="action" value="done">Save and read</button>
   </div>
 </form>
@@ -53,7 +59,13 @@
 </div>
 {% if cells.is_empty() %}<div class="nodata"><p>This notebook is empty.</p></div>{% endif %}
 {% for c in cells %}
-  {% if !c.cell.query %}
+  {% if c.cell.collapsed %}<details class="custom"><summary>{{ c.cell.name() }}</summary>{% endif %}
+  {% if c.cell.kind() == "code" %}
+  <figure>
+    <figcaption class="muted">{{ c.cell.language }}</figcaption>
+    <pre class="scroll" tabindex="0"><code>{{ c.cell.text }}</code></pre>
+  </figure>
+  {% elif !c.cell.query %}
   <div class="markdown">{{ c.html|safe }}</div>
   {% else %}
   <section class="panel preview" aria-label="Query {{ loop.index }}">
@@ -66,6 +78,7 @@
     {% endif %}
   </section>
   {% endif %}
+  {% if c.cell.collapsed %}</details>{% endif %}
 {% endfor %}
 {% endif %}
 {% endblock %}

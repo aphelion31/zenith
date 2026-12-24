@@ -1411,7 +1411,7 @@ resource	AutoGridLayoutItem	done
 resource	Cell	done
 resource	Check	done	/admin/advisor and GET /api/advisor/checks
 resource	CheckType	done	/admin/advisor and GET /api/advisor/checks
-resource	Code	todo	Notebooks have no code cell with a language
+resource	Code	done
 resource	ConditionalRenderingData	done
 resource	ConditionalRenderingGroup	done
 resource	ConditionalRenderingTimeRangeSize	done
@@ -1446,9 +1446,9 @@ resource	LogsDrilldownDefaultLabels	done	/api/logs-drilldown/defaults, labels an
 resource	LogsDrilldownDefaults	done	/api/logs-drilldown/defaults, the look of the org
 resource	Markdown	done
 resource	Meta	n/a	Describes installed plugins, Zenith loads no plugins
-resource	Notebook	todo	Notebooks have pages but no API
+resource	Notebook	done
 resource	NotebookLayout	done
-resource	NotebookLayoutItem	todo	Notebook cells cannot be collapsed
+resource	NotebookLayoutItem	done
 resource	Panel	done
 resource	PanelQuery	done
 resource	PendingFolderDeletion	n/a	Internal record of the upstream background folder deletion, Zenith deletes a folder in one transaction
