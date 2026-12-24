@@ -1970,3 +1970,25 @@ async fn pages_and_proxy_requests_say_who_asks(pool: PgPool) {
         );
     }
 }
+
+#[sqlx::test]
+async fn azure_authentication_signs_requests_once_the_server_allows_it(pool: PgPool) {
+    let (url, seen) = stub(json!({ "access_token": "azure-token", "data": [] })).await;
+    let uid = create(
+        &pool,
+        json!({ "name": "P", "type": "prometheus", "url": url,
+                "jsonData": { "azureAuth": true, "cloudName": "near", "tenantId": "t1", "clientId": "c1" },
+                "secureJsonData": { "clientSecret": "hidden-secret" } }),
+    )
+    .await;
+    let path = format!("/api/datasources/proxy/uid/{uid}/api/v1/labels");
+    let clouds = json!([{ "name": "near", "aadAuthority": url,
+                          "properties": { "resourceManager": url, "logAnalytics": url } }])
+    .to_string();
+    call(&pool, "GET", &path, ADMIN, None).await;
+    assert!(!seen.lock().unwrap().concat().contains("azure-token"));
+    let allowed = |l: &mut super::Limits| (l.azure_auth, l.azure_clouds) = (true, clouds);
+    assert_eq!(limited(allowed, call(&pool, "GET", &path, ADMIN, None)).await.0, 200);
+    let seen = seen.lock().unwrap();
+    assert!(seen.last().unwrap().contains("auth=Bearer azure-token"), "{seen:?}");
+}
