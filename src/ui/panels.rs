@@ -462,7 +462,7 @@ fn buckets(series: &[Series], size: Option<f64>, offset: f64, count: Option<usiz
         .map(|(i, n)| {
             let height = n as f64 / top * 100.0;
             Bin {
-                start,
+                start: start + size * i as f64,
                 size,
                 parts: Vec::new(),
                 from: number(start + size * i as f64),
