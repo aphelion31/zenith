@@ -164,7 +164,7 @@ main p { max-width: 40rem; margin: 0 0 0.75rem; }
 .scroll { max-height: 20rem; overflow: auto; }
 .scroll table { width: 100%; font-variant-numeric: tabular-nums; }
 .scroll th, .scroll td { text-align: right; white-space: nowrap; }
-.scroll th:first-child { text-align: left; }
+.scroll th:first-child, .scroll td:first-child { text-align: left; }
 .missing { color: var(--muted-foreground); }
 .stats { display: flex; flex-wrap: wrap; gap: 1rem 3rem; margin: 0; }
 .stats dd { margin: 0; }
@@ -199,11 +199,12 @@ main p { max-width: 40rem; margin: 0 0 0.75rem; }
 .note { padding-left: 0.75rem; border-left: 3px solid var(--input); font-size: 0.875rem; }
 .failure { padding-left: 0.75rem; border-left: 3px solid var(--destructive); color: var(--destructive); overflow-wrap: anywhere; }
 .prose { white-space: pre-wrap; overflow-wrap: anywhere; }
-.grid-panels { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 2rem 1.5rem; }
-.panel { min-width: 0; grid-column: 1 / -1; }
+.grid-panels { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem; }
+.panel { min-width: 0; }
 .preview { margin-bottom: 1.5rem; padding: 1rem; border: 1px solid var(--border); }
 .edit { margin: 0.5rem 0 0; font-size: 0.875rem; }
 @media (min-width: 56rem) {
+  .grid-panels { grid-template-columns: repeat(24, minmax(0, 1fr)); column-gap: 1.5rem; }
   .panel.w1 { grid-column: span 1; }
   .panel.w2 { grid-column: span 2; }
   .panel.w3 { grid-column: span 3; }
