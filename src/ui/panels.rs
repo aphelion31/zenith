@@ -19,6 +19,7 @@ use super::{
 };
 use crate::frame::{Frame, Values};
 
+pub(in crate::ui) mod actions;
 mod alertlist;
 mod annolist;
 mod candlestick;
