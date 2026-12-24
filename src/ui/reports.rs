@@ -218,7 +218,6 @@ struct List {
 #[template(path = "report.html")]
 struct Edit {
     shell: Shell,
-    id: i64,
     f: Fields,
     frequencies: [(&'static str, &'static str); 7],
     units: [&'static str; 4],
@@ -299,7 +298,6 @@ async fn edit_page(
     let (status, error) = refusal(refused);
     let view = Edit {
         shell,
-        id,
         f,
         frequencies: FREQUENCIES,
         units: UNITS,
