@@ -9,7 +9,7 @@
   <label for="parent">Inside</label>
   <select class="select" id="parent" name="parent">
     <option value="">No folder</option>
-    {% for (value, name) in folders %}<option value="{{ value }}"{% if *value == parent %} selected{% endif %}>{{ name }}</option>{% endfor %}
+    {% let chosen = parent.as_str() %}{% include "folder_options.html" %}
   </select>
   <button class="btn" type="submit">Create folder</button>
 </form>

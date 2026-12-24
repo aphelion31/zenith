@@ -1,0 +1,1 @@
+{% for d in folders %}<option value="{{ d.uid }}"{% if d.uid == chosen %} selected{% elif !d.editable %} disabled{% endif %}>{{ d.path }}{% if !d.editable %} (view only){% endif %}</option>{% endfor %}

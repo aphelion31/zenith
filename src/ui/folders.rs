@@ -19,7 +19,7 @@ use sqlx::PgPool;
 use super::{Base, Shell, open, page, problem};
 use crate::{
     AppState,
-    dashboards::{folders, permissions, search, store},
+    dashboards::{folders, permissions, store},
     error::Error,
     session::Session,
 };
@@ -56,16 +56,36 @@ fn parsed<T: DeserializeOwned>(value: Value) -> Result<T, Error> {
     serde_json::from_value(value).map_err(|_| Error::new(StatusCode::BAD_REQUEST, "The form is not complete"))
 }
 
-/// Every folder the account can see, as (uid, title).
-async fn choices(pool: &PgPool, me: &Session) -> Result<Vec<(String, String)>, Error> {
-    let wanted = vec![("type".to_owned(), "dash-folder".to_owned())];
-    let Json(found) = search::search(me.clone(), State(pool.clone()), Query(wanted)).await?;
-    Ok(found
-        .as_array()
-        .into_iter()
-        .flatten()
-        .map(|f| (text(&f["uid"]), text(&f["title"])))
-        .collect())
+/// A folder to pick, drawn by `folder_options.html`.
+#[derive(sqlx::FromRow)]
+pub(super) struct Choice {
+    pub uid: String,
+    pub title: String,
+    /// The titles from the top down, without folders the account cannot see.
+    pub path: String,
+    /// One that is only viewed is listed, so its absence does not puzzle anyone, but cannot be picked.
+    pub editable: bool,
+}
+
+/// Every folder the account can see.
+pub(super) async fn choices(pool: &PgPool, me: &Session) -> Result<Vec<Choice>, Error> {
+    let found = sqlx::query_as(
+        "WITH RECURSIVE tree AS (
+             SELECT id, uid, title, title AS path, access_level(NULL, id, $2, $3) AS level
+             FROM folder WHERE org_id = $1 AND parent_id IS NULL
+             UNION ALL
+             SELECT f.id, f.uid, f.title, CASE WHEN t.level > 0 THEN t.path || ' / ' || f.title ELSE f.title END,
+                 access_level(NULL, f.id, $2, $3)
+             FROM folder f JOIN tree t ON f.parent_id = t.id
+         )
+         SELECT uid, title, path, level >= 2 AS editable FROM tree WHERE level > 0 ORDER BY lower(path), uid",
+    )
+    .bind(me.org_id)
+    .bind(me.account_id)
+    .bind(&me.org_role)
+    .fetch_all(pool)
+    .await?;
+    Ok(found)
 }
 
 /// The permission list as the page shows it, `None` when this account may not manage it.
@@ -138,7 +158,7 @@ fn grants(form: &HashMap<String, String>) -> Value {
 struct NewPage {
     shell: Shell,
     parent: String,
-    folders: Vec<(String, String)>,
+    folders: Vec<Choice>,
     error: Option<String>,
 }
 
@@ -151,7 +171,7 @@ struct FolderPage {
     description: String,
     version: i64,
     parent: String,
-    folders: Vec<(String, String)>,
+    folders: Vec<Choice>,
     dashboards: i64,
     subfolders: i64,
     access: Option<Access>,
@@ -241,7 +261,7 @@ async fn folder_page(
         let listed = permissions::folder_list(me.clone(), State(pool.clone()), path()).await;
         let access = access(&pool, &me, listed).await?;
         let mut folders = choices(&pool, &me).await?;
-        folders.retain(|f| f.0 != uid);
+        folders.retain(|f| f.uid != uid);
         Ok::<_, Error>((found, counts, access, folders))
     };
     let (found, counts, access, folders) = match data.await {
@@ -332,7 +352,7 @@ struct BoardPage {
     tags: String,
     version: i64,
     folder: String,
-    folders: Vec<(String, String)>,
+    folders: Vec<Choice>,
     access: Option<Access>,
     levels: [(i64, &'static str); 3],
     action: String,

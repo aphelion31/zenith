@@ -91,3 +91,38 @@ async fn a_dashboard_is_tagged_and_deleted(pool: PgPool) {
     );
     assert_eq!(api(&pool, "/api/dashboards/uid/d").await.0, 404);
 }
+
+#[sqlx::test]
+async fn folders_to_pick_show_their_path_and_the_ones_that_are_only_viewed(pool: PgPool) {
+    for body in [
+        json!({ "title": "Ops", "uid": "ops" }),
+        json!({ "title": "Mail", "uid": "mail", "parentUid": "ops" }),
+        json!({ "title": "Night", "uid": "night", "parentUid": "mail" }),
+    ] {
+        assert_eq!(call(&pool, "POST", "/api/folders", ADMIN, Some(body)).await.0, 200);
+    }
+    let page = "/dashboard/folder/new?parent=night";
+    let (_, _, html) = send(&pool, "superadmin", page, None).await;
+    assert!(
+        html.contains("<option value=\"night\" selected>Ops / Mail / Night</option>"),
+        "{html}"
+    );
+
+    // One a person may not see is not named in the path of another.
+    let admin = &crate::provision::system(&pool, 1).await.unwrap();
+    let mut editor = admin.clone();
+    editor.account_id = 0;
+    editor.org_role = "Editor".into();
+    let grant = async |uid: &str, items: Value| {
+        let path = format!("/api/folders/{uid}/permissions");
+        let code = call(&pool, "POST", &path, ADMIN, Some(json!({ "items": items })))
+            .await
+            .0;
+        assert_eq!(code, 200);
+    };
+    grant("mail", json!([])).await;
+    grant("night", json!([{ "role": "Editor", "permission": 1 }])).await;
+    let found = super::choices(&pool, &editor).await.unwrap();
+    let found: Vec<(&str, bool)> = found.iter().map(|f| (f.path.as_str(), f.editable)).collect();
+    assert_eq!(found, [("Night", false), ("Ops", true)]);
+}

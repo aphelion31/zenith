@@ -24,7 +24,10 @@ use crate::{
     dashboards::{permissions::EDIT, search},
     error::Error,
     session::Session,
-    ui::dashboards::{Source, query_key, sources},
+    ui::{
+        dashboards::{Source, query_key, sources},
+        folders,
+    },
 };
 
 const EXPRESSION: &str = "__expr__";
@@ -91,7 +94,7 @@ fn choices(known: &[(&str, &str)], current: &str) -> Choices {
 }
 
 /// Every folder the caller may see, as the search API lists them.
-pub(super) async fn folders(pool: &PgPool, me: &Session) -> Result<Json<Value>, Error> {
+pub(super) async fn found_folders(pool: &PgPool, me: &Session) -> Result<Json<Value>, Error> {
     let wanted = vec![("type".to_owned(), "dash-folder".to_owned())];
     search::search(me.clone(), State(pool.clone()), Query(wanted)).await
 }
@@ -645,7 +648,7 @@ struct Editor {
     new: bool,
     draft: Draft,
     boxes: Vec<Box_>,
-    folders: Choices,
+    folders: Vec<folders::Choice>,
     groups: Vec<String>,
     intervals: [(&'static str, &'static str); 7],
     no_data: Choices,
@@ -663,7 +666,7 @@ struct Desk {
     me: Session,
     old: Option<Rule>,
     sources: Vec<Source>,
-    folders: Choices,
+    folders: Vec<folders::Choice>,
 }
 
 async fn desk(base: &Base, pool: &PgPool, me: Result<Session, Error>, uid: Option<String>) -> Result<Desk, StatusCode> {
@@ -681,15 +684,8 @@ async fn desk(base: &Base, pool: &PgPool, me: Result<Session, Error>, uid: Optio
         }
         None => None,
     };
-    let Json(found) = folders(pool, &me).await.map_err(fail)?;
-    let mut folders = Choices::new();
-    for folder in items(&found) {
-        let uid = text(&folder["uid"]);
-        if may_edit(pool, &me, &uid).await {
-            folders.push((uid, text(&folder["title"])));
-        }
-    }
-    if old.is_none() && folders.is_empty() && me.require_editor().is_err() {
+    let folders = folders::choices(pool, &me).await.map_err(fail)?;
+    if old.is_none() && !folders.iter().any(|f| f.editable) && me.require_editor().is_err() {
         return Err(StatusCode::FORBIDDEN);
     }
     let sources = sources(pool, &me).await.map_err(fail)?;
@@ -802,7 +798,8 @@ pub(super) async fn new_form(
         Ok(desk) => desk,
         Err(status) => return problem(base, status),
     };
-    let folder = desk.folders.first().map(|f| f.0.clone()).unwrap_or_default();
+    let first = desk.folders.iter().find(|f| f.editable);
+    let folder = first.map(|f| f.uid.clone()).unwrap_or_default();
     let draft = Draft::blank(folder, &desk.sources);
     editor(&base, &pool, desk, draft, String::new(), None, StatusCode::OK).await
 }
@@ -922,8 +919,8 @@ async fn submit(
     };
     // The file of what the form holds, without saving it.
     if let Some(format @ ("yaml" | "hcl")) = form.get("action").map(String::as_str) {
-        let folder = desk.folders.iter().find(|(uid, _)| *uid == draft.folder);
-        let folder = folder.map(|(_, title)| title.as_str()).unwrap_or_default();
+        let folder = desk.folders.iter().find(|f| f.uid == draft.folder);
+        let folder = folder.map(|f| f.title.as_str()).unwrap_or_default();
         let interval = draft.every.parse().unwrap_or(60);
         return export::unsaved(&rule, folder, interval, format).unwrap_or_else(|error| problem(base, error.status()));
     }
