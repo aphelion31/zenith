@@ -133,8 +133,8 @@ async fn view_draws_every_panel_type_from_query_results(pool: PgPool) {
         "1 gap without data",
         "Per step, bar chart",
         "6789",
-        "<td>11</td>",
-        "&#60;b&#62;hi",
+        ">11</td>",
+        "&lt;b&gt;hi",
         "Zenith cannot draw geomap panels yet",
         "Data source not found",
         "panel w12",
@@ -296,4 +296,139 @@ async fn a_restricted_folder_does_not_leak_its_title(pool: PgPool) {
     assert!(status == 404 && !html.contains("Payroll"), "{status}");
     assert!(!send(&pool, "user", "/dashboards", None).await.2.contains("Payroll"));
     assert_eq!(send(&pool, "superadmin", "/dashboards/f/secret", None).await.0, 200);
+}
+
+#[sqlx::test]
+async fn variables_fill_titles_queries_and_text_and_follow_the_links(pool: PgPool) {
+    source(&pool).await;
+    let variables = json!([
+        { "name": "env", "label": "Environment", "type": "custom", "query": "prod,staging" },
+        { "name": "n", "type": "textbox", "query": "7" },
+        { "name": "step", "type": "interval", "query": "1m,5m" },
+        { "name": "fixed", "type": "constant", "query": "k" },
+    ]);
+    save(
+        &pool,
+        json!({ "uid": "v", "title": "Board $env", "templating": { "list": variables }, "panels": [
+            panel(1, "stat", "Value in ${env}", "$n"),
+            { "id": 2, "type": "text", "gridPos": { "y": 9 }, "options": { "content": "every $step, $fixed" } },
+        ]}),
+    )
+    .await;
+    let (status, _, html) = send(&pool, "user", "/d/v", None).await;
+    assert_eq!(status, 200);
+    for part in [
+        "Board prod",
+        "Value in prod",
+        ">7</strong>",
+        "every 1m, k",
+        "Environment",
+        "name=\"var-n\" value=\"7\"",
+    ] {
+        assert!(html.contains(part), "missing {part} in {html}");
+    }
+    assert!(!html.contains("var-fixed"));
+    let (_, _, html) = send(&pool, "user", "/d/v?var-env=staging&var-n=41&var-step=5m", None).await;
+    assert!(html.contains("Value in staging") && html.contains(">41</strong>") && html.contains("every 5m"));
+    assert!(
+        html.contains("from=now-1h&#38;to=now&#38;var-env=staging&#38;var-n=41"),
+        "{html}"
+    );
+    // A value that is not an option is ignored.
+    let (_, _, html) = send(&pool, "user", "/d/v?var-env=%27drop", None).await;
+    assert!(html.contains("Value in prod") && !html.contains("Value in &#39;drop"));
+}
+
+#[sqlx::test]
+async fn query_variables_read_label_values_from_the_data_source(pool: PgPool) {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let stub = axum::Router::new().fallback(|uri: axum::http::Uri| async move {
+        let data = if uri.path() == "/api/v1/label/instance/values" {
+            json!(["a:1", "b:2"])
+        } else {
+            json!([])
+        };
+        axum::Json(json!({ "status": "success", "data": data }))
+    });
+    tokio::spawn(async move { axum::serve(listener, stub).await.unwrap() });
+    let body = json!({ "name": "P", "uid": "prom", "type": "prometheus", "url": url, "isDefault": true });
+    assert_eq!(call(&pool, "POST", "/api/datasources", ADMIN, Some(body)).await.0, 200);
+    let variables = json!([
+        { "name": "host", "type": "query", "query": "label_values(up, instance)", "includeAll": true, "multi": true },
+        { "name": "bad", "type": "query", "query": "query_result(up)" },
+        { "name": "ds", "type": "datasource", "query": "prometheus" },
+    ]);
+    save(
+        &pool,
+        json!({ "uid": "q", "title": "Q", "templating": { "list": variables } }),
+    )
+    .await;
+    let (_, _, html) = send(&pool, "user", "/d/q?var-host=a%3A1&var-host=b%3A2", None).await;
+    for part in [
+        "<option value=\"a:1\" selected>",
+        "<option value=\"b:2\" selected>",
+        ">All</option>",
+        "label_values(...)",
+        ">P</option>",
+    ] {
+        assert!(html.contains(part), "missing {part} in {html}");
+    }
+    // A closed data source gives nothing away through the options of a variable.
+    let only_admins = json!({ "permissions": [
+        { "builtInRole": "Viewer", "permission": "" }, { "builtInRole": "Editor", "permission": "" }
+    ] });
+    let path = "/api/access-control/datasources/prom";
+    assert_eq!(call(&pool, "POST", path, ADMIN, Some(only_admins)).await.0, 200);
+    let (_, _, html) = send(&pool, "user", "/d/q", None).await;
+    assert!(!html.contains("a:1") && html.contains("was not found"), "{html}");
+}
+
+#[sqlx::test]
+async fn further_panel_types_draw_from_query_results(pool: PgPool) {
+    source(&pool).await;
+    let kinds = [
+        "gauge",
+        "bargauge",
+        "piechart",
+        "histogram",
+        "heatmap",
+        "state-timeline",
+        "logs",
+    ];
+    let panels: Vec<Value> = kinds
+        .iter()
+        .enumerate()
+        .map(|(i, k)| panel(i as u64 + 1, k, k, "3,9,27"))
+        .collect();
+    save(&pool, json!({ "uid": "more", "title": "More", "panels": panels })).await;
+    let (status, _, html) = send(&pool, "superadmin", "/d/more", None).await;
+    assert_eq!(status, 200);
+    assert!(!html.contains("cannot draw") && !html.contains("style="), "{html}");
+    for part in [
+        "class=\"meter\"",
+        "Slices run clockwise",
+        "class=\"histogram\"",
+        "class=\"heat\"",
+        "class=\"track-bar\"",
+    ] {
+        assert!(html.contains(part), "missing {part} in {html}");
+    }
+    let (_, _, editor) = send(&pool, "superadmin", "/d/more/panel/1", None).await;
+    assert!(editor.contains("value=\"gauge\" selected"));
+}
+
+#[sqlx::test]
+async fn table_cells_follow_mappings_and_thresholds(pool: PgPool) {
+    source(&pool).await;
+    let mut table = panel(1, "table", "T", "1,90");
+    table["fieldConfig"] = json!({ "defaults": {
+        "mappings": [{ "type": "value", "options": { "1": { "text": "Up" } } }],
+        "thresholds": { "steps": [{ "color": "green", "value": null }, { "color": "red", "value": 80 }] } } });
+    save(&pool, json!({ "uid": "tm", "title": "TM", "panels": [table] })).await;
+    let (_, _, html) = send(&pool, "user", "/d/tm", None).await;
+    assert!(
+        html.contains(">Up</td>") && html.contains("<td class=\"level-bad\">90</td>"),
+        "{html}"
+    );
 }

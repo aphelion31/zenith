@@ -5,7 +5,9 @@
     {% for s in stats %}
     <div>
       <dt>{{ s.name }}</dt>
-      <dd>{% if let Some(v) = s.value %}<strong>{{ v }}</strong> {{ unit }}{% else %}<strong class="missing">No data</strong>{% endif %}</dd>
+      <dd>{% if let Some(v) = s.value %}<strong class="{{ s.level }}">{{ v }}</strong> {{ unit }}{% else %}<strong class="missing">No data</strong>{% endif %}</dd>
+      {% if !s.words.is_empty() %}<dd class="muted">{{ s.words }}</dd>{% endif %}
+      {% if let Some(calc) = s.calc %}<dd class="muted">{{ calc }} of the period</dd>{% endif %}
       {% if let Some(t) = s.t %}<dd class="muted">at <span data-t="{{ t }}" data-full>{{ s.at }}</span></dd>{% endif %}
     </div>
     {% else %}
@@ -24,6 +26,7 @@
       <defs><pattern id="{{ id }}-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" /></pattern></defs>
       {% for (x, w) in p.gaps %}<rect class="gap" x="{{ x }}" y="0" width="{{ w }}" height="100%" fill="url(#{{ id }}-hatch)" />{% endfor %}
       {% for t in p.y %}<line class="grid" x1="0" x2="100%" y1="{{ t.at }}" y2="{{ t.at }}" />{% endfor %}
+      {% for (y, level, label) in p.limits %}<line class="threshold {{ level }}" x1="0" x2="100%" y1="{{ y }}" y2="{{ y }}"><title>Threshold {{ label }}</title></line>{% endfor %}
       {% for b in p.bars %}<rect class="bar s{{ b.style }}" x="{{ b.x }}" y="{{ b.y }}" width="{{ b.width }}" height="{{ b.height }}" />{% endfor %}
       <svg width="100%" height="100%" viewBox="0 0 1000 1000" preserveAspectRatio="none" overflow="visible">
         {% for (style, d) in p.lines %}<path class="line s{{ style }}" vector-effect="non-scaling-stroke" d="{{ d }}" />{% endfor %}

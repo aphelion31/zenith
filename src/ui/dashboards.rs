@@ -20,6 +20,12 @@ use serde_json::{Map, Value, json};
 use sqlx::PgPool;
 
 use super::{Base, Chart, Kind, Series, Shell, chart::clock, failed, open, page, problem};
+use super::{
+    markdown,
+    options::{Level, Options},
+    panels,
+    variables::{self, Variable},
+};
 use crate::{
     AppState, access,
     dashboards::{folders, search, store},
@@ -29,7 +35,7 @@ use crate::{
     session::Session,
 };
 
-const QUICK: [(&str, &str); 6] = [
+pub(super) const QUICK: [(&str, &str); 6] = [
     ("15m", "15 min"),
     ("1h", "1 hour"),
     ("6h", "6 hours"),
@@ -37,14 +43,21 @@ const QUICK: [(&str, &str); 6] = [
     ("7d", "7 days"),
     ("30d", "30 days"),
 ];
-const REFRESH: [&str; 5] = ["10s", "30s", "1m", "5m", "15m"];
+pub(super) const REFRESH: [&str; 5] = ["10s", "30s", "1m", "5m", "15m"];
 /// Panel types the editor offers.
-const TYPES: [(&str, &str); 5] = [
+const TYPES: [(&str, &str); 12] = [
     ("timeseries", "Line over time"),
     ("barchart", "Bars"),
     ("stat", "Latest value"),
     ("table", "Table"),
     ("text", "Text"),
+    ("gauge", "Gauge"),
+    ("bargauge", "Bar gauge"),
+    ("piechart", "Pie chart"),
+    ("histogram", "Histogram"),
+    ("heatmap", "Heatmap"),
+    ("state-timeline", "State timeline"),
+    ("logs", "Logs"),
 ];
 const WIDTHS: [(u64, &str); 4] = [(24, "Full width"), (12, "Half"), (8, "Third"), (6, "Quarter")];
 const MAX_PANELS: usize = 50;
@@ -274,16 +287,16 @@ fn instant(value: &str, now: i64) -> Option<i64> {
     Some(naive.and_utc().timestamp_millis())
 }
 
-struct When {
-    from: String,
-    to: String,
-    range: Range,
-    refresh: &'static str,
-    bad: bool,
+pub(super) struct When {
+    pub(super) from: String,
+    pub(super) to: String,
+    pub(super) range: Range,
+    pub(super) refresh: &'static str,
+    pub(super) bad: bool,
 }
 
 /// The address wins over what the dashboard stores, which wins over the last 6 hours.
-fn when(params: &HashMap<String, String>, board: &Value, now: i64) -> When {
+pub(super) fn when(params: &HashMap<String, String>, board: &Value, now: i64) -> When {
     let pick = |name: &str, stored: &Value, default: &str| {
         let given = params.get(name).filter(|v| !v.is_empty()).cloned();
         given
@@ -328,13 +341,13 @@ fn encode(value: &str) -> String {
 // ---- panels
 
 /// One panel ready to draw: `html` is escaped by the template that made it.
-struct PanelView {
-    width: u64,
+pub(super) struct PanelView {
+    pub(super) width: u64,
     /// Charts carry their own heading.
-    heading: Option<String>,
-    html: String,
-    errors: Vec<String>,
-    notes: Vec<String>,
+    pub(super) heading: Option<String>,
+    pub(super) html: String,
+    pub(super) errors: Vec<String>,
+    pub(super) notes: Vec<String>,
     edit: Option<String>,
 }
 
@@ -350,12 +363,18 @@ struct Cell {
     /// Unix seconds, for time cells.
     t: Option<i64>,
     text: Option<String>,
+    level: &'static str,
 }
 
 #[derive(Template)]
-#[template(source = "<p class=\"prose\">{{ content }}</p>", ext = "html")]
+#[template(
+    source = "<div class=\"prose\">{% if let Some(html) = html %}{{ html|safe }}{% else %}<pre>{{ raw }}</pre>{% endif %}</div>",
+    ext = "html"
+)]
 struct Prose<'a> {
-    content: &'a str,
+    /// Rendered markdown.
+    html: Option<String>,
+    raw: &'a str,
 }
 
 /// All panels in reading order, with the ones folded into rows.
@@ -465,7 +484,7 @@ fn series_of(frames: &[(String, Frame)], at: i64, needs_time: bool) -> Vec<Serie
     out
 }
 
-fn rows(id: &str, frame: &Frame) -> askama::Result<String> {
+fn rows(id: &str, frame: &Frame, options: &Options) -> askama::Result<String> {
     let length = frame
         .fields
         .iter()
@@ -493,7 +512,26 @@ fn rows(id: &str, frame: &Frame) -> askama::Result<String> {
             Values::Text(v) => v.get(i).cloned().flatten(),
             Values::Bool(v) => v.get(i).copied().flatten().map(|v| v.to_string()),
         };
-        Cell { t, text }
+        // Mappings and thresholds speak about numbers and states, not about times.
+        let mut level = Level::Plain;
+        let text = text.map(|text| {
+            if t.is_some() {
+                return text;
+            }
+            if let Some(mapped) = options.map(Some(&text)) {
+                level = mapped.1;
+                return mapped.0;
+            }
+            if let (Values::Number(_), Ok(number)) = (values, text.parse()) {
+                level = options.level(number).0;
+            }
+            text
+        });
+        Cell {
+            t,
+            text,
+            level: level.class(),
+        }
     };
     Rows {
         id: id.to_owned(),
@@ -506,7 +544,14 @@ fn rows(id: &str, frame: &Frame) -> askama::Result<String> {
 }
 
 /// Runs a panel's queries and draws it. Whatever cannot be shown is said on the panel.
-async fn draw(pool: PgPool, org_id: i64, account: (i64, String), panel: Value, range: Range, id: String) -> PanelView {
+pub(super) async fn draw(
+    pool: PgPool,
+    org_id: i64,
+    account: (i64, String),
+    panel: Value,
+    range: Range,
+    id: String,
+) -> PanelView {
     let title = text(&panel["title"]);
     let kind = panel["type"].as_str().unwrap_or("timeseries").to_owned();
     let mut view = PanelView {
@@ -522,17 +567,18 @@ async fn draw(pool: PgPool, org_id: i64, account: (i64, String), panel: Value, r
         "barchart" => Some(Kind::Bar),
         "stat" => Some(Kind::Stat),
         "table" => None,
+        kind if panels::KINDS.contains(&kind) => None,
         "row" => {
             view.width = 24;
             return view;
         }
         "text" => {
             let content = panel["options"]["content"].as_str().or(panel["content"].as_str());
-            match (Prose {
-                content: content.unwrap_or_default(),
-            })
-            .render()
-            {
+            let raw = content.unwrap_or_default();
+            // HTML and code modes are shown as written.
+            let mode = panel["options"]["mode"].as_str().unwrap_or("markdown");
+            let html = (mode == "markdown").then(|| markdown::render(raw));
+            match (Prose { html, raw }).render() {
                 Ok(html) => view.html = html,
                 Err(error) => view.errors.push(error.to_string()),
             }
@@ -571,6 +617,24 @@ async fn draw(pool: PgPool, org_id: i64, account: (i64, String), panel: Value, r
         return view;
     }
     let rendered = match chart_kind {
+        None if panels::KINDS.contains(&kind.as_str()) => {
+            let mut series = series_of(&frames, range.to, false);
+            if series.len() > MAX_SERIES {
+                view.notes
+                    .push(format!("Showing {MAX_SERIES} of {} series.", series.len()));
+                series.truncate(MAX_SERIES);
+            }
+            view.heading = None;
+            panels::draw(&panels::Panel {
+                id: &id,
+                title: &title,
+                unit: &unit(&panel),
+                json: &panel,
+                series: &series,
+                frames: &frames,
+                range: (range.from, range.to),
+            })
+        }
         Some(chart_kind) => {
             let timed = matches!(chart_kind, Kind::Line | Kind::Bar);
             let mut series = series_of(&frames, range.to, timed);
@@ -590,6 +654,7 @@ async fn draw(pool: PgPool, org_id: i64, account: (i64, String), panel: Value, r
                 unit: unit(&panel),
                 kind: chart_kind,
                 series,
+                options: Options::read(&panel),
             }
             .render()
         }
@@ -599,7 +664,7 @@ async fn draw(pool: PgPool, org_id: i64, account: (i64, String), panel: Value, r
                     view.notes
                         .push(format!("Showing the first of {} results.", frames.len()));
                 }
-                rows(&id, frame)
+                rows(&id, frame, &Options::read(&panel))
             }
             None => Chart {
                 id,
@@ -607,6 +672,7 @@ async fn draw(pool: PgPool, org_id: i64, account: (i64, String), panel: Value, r
                 unit: unit(&panel),
                 kind: Kind::Table,
                 series: vec![],
+                options: Options::default(),
             }
             .render()
             .inspect(|_| {
@@ -641,6 +707,9 @@ struct View {
     notes: Vec<&'static str>,
     panels: Vec<PanelView>,
     can_edit: bool,
+    variables: Vec<Variable>,
+    /// The `var-` parameters, kept by the range and refresh forms.
+    picked: Vec<(String, String)>,
 }
 
 /// The dashboard JSON and its meta, through the API handler so it is read the same way.
@@ -653,7 +722,7 @@ async fn view_slug(
     base: Extension<Base>,
     pool: State<PgPool>,
     me: Result<Session, Error>,
-    params: Query<HashMap<String, String>>,
+    params: Query<Vec<(String, String)>>,
     Path((uid, _)): Path<(String, String)>,
 ) -> Response {
     view(base, pool, me, params, Path(uid)).await
@@ -663,7 +732,7 @@ async fn view(
     Extension(base): Extension<Base>,
     State(pool): State<PgPool>,
     me: Result<Session, Error>,
-    Query(params): Query<HashMap<String, String>>,
+    Query(pairs): Query<Vec<(String, String)>>,
     Path(uid): Path<String>,
 ) -> Response {
     let (shell, me) = match open(&base, &pool, me, "dashboards").await {
@@ -676,7 +745,12 @@ async fn view(
     };
     let board = &found["dashboard"];
     let now = now_ms();
+    let params: HashMap<String, String> = pairs.iter().cloned().collect();
     let when = when(&params, board, now);
+    let vars = match variables::resolve(&pool, &me, board, &pairs, when.range).await {
+        Ok(vars) => vars,
+        Err(error) => return problem(base, Error::from(error).status()),
+    };
     let can_edit = me.require_editor().is_ok();
 
     let all = panels(board);
@@ -684,18 +758,12 @@ async fn view(
     if when.bad {
         notes.push("That time range is not valid, showing the last 6 hours.");
     }
-    if board["templating"]["list"]
-        .as_array()
-        .is_some_and(|list| !list.is_empty())
-    {
-        notes.push("This dashboard uses variables, which Zenith does not apply yet.");
-    }
     if all.len() > MAX_PANELS {
         notes.push("Only the first 50 panels are shown.");
     }
     let mut running = tokio::task::JoinSet::new();
     for (i, panel) in all.into_iter().take(MAX_PANELS).enumerate() {
-        let (pool, org_id, panel, range) = (pool.clone(), me.org_id, panel.clone(), when.range);
+        let (pool, org_id, panel, range) = (pool.clone(), me.org_id, vars.apply(panel), when.range);
         let account = (me.account_id, me.org_role.clone());
         let edit = panel["id"]
             .as_u64()
@@ -711,6 +779,12 @@ async fn view(
     drawn.sort_by_key(|(i, _)| *i);
 
     let path = base.url(&format!("/d/{uid}"));
+    // Picked variables travel with every link of this page.
+    let picked: String = pairs
+        .iter()
+        .filter(|(key, _)| key.starts_with("var-"))
+        .map(|(key, value)| format!("&{}={}", encode(key), encode(value)))
+        .collect();
     let keep = if when.refresh.is_empty() {
         String::new()
     } else {
@@ -721,15 +795,25 @@ async fn view(
         .map(|(span, label)| {
             let from = format!("now-{span}");
             let current = when.from == from && when.to == "now";
-            (*label, format!("{path}?from={from}&to=now{keep}"), current)
+            (*label, format!("{path}?from={from}&to=now{keep}{picked}"), current)
         })
         .collect();
-    let poll = format!("{path}?from={}&to={}{keep}", encode(&when.from), encode(&when.to));
+    let poll = format!(
+        "{path}?from={}&to={}{keep}{picked}",
+        encode(&when.from),
+        encode(&when.to)
+    );
     page(
         StatusCode::OK,
         &View {
             shell,
-            title: text(&board["title"]),
+            title: vars.title(&text(&board["title"])),
+            picked: pairs
+                .iter()
+                .filter(|(key, _)| key.starts_with("var-"))
+                .cloned()
+                .collect(),
+            variables: vars.list.into_iter().filter(|v| !v.hidden).collect(),
             path,
             from: when.from,
             to: when.to,
@@ -1042,12 +1126,17 @@ async fn edit(
     let mut status = StatusCode::OK;
     if action == "preview" {
         let range = when(&HashMap::new(), &found["dashboard"], now_ms()).range;
+        let vars = match variables::resolve(&pool, &me, &found["dashboard"], &[], range).await {
+            Ok(vars) => vars,
+            Err(error) => return problem(base, Error::from(error).status()),
+        };
+        let account = (me.account_id, me.org_role.clone());
         preview = Some(
             draw(
                 pool.clone(),
                 me.org_id,
-                (me.account_id, me.org_role.clone()),
-                panel.clone(),
+                account,
+                vars.apply(&panel),
                 range,
                 "preview".into(),
             )

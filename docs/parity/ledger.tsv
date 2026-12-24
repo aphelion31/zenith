@@ -1377,28 +1377,28 @@ datasource	zipkin	done
 panel	alertlist	todo
 panel	annolist	todo
 panel	barchart	todo	Bars over time; categorical axis and display options not applied yet
-panel	bargauge	todo
+panel	bargauge	todo	Bars with reducers, thresholds, mappings; orientation and display modes not applied yet
 panel	candlestick	todo
 panel	canvas	todo
 panel	dashlist	todo
 panel	debug	todo
 panel	flamegraph	todo
-panel	gauge	todo
+panel	gauge	todo	Scale with threshold bands, reducers, mappings; display options not applied yet
 panel	geomap	todo
-panel	heatmap	todo
-panel	histogram	todo
+panel	heatmap	todo	One row per series over time; bucketing from values and colour schemes not applied yet
+panel	histogram	todo	Bucket size and counts; combine and offset options not applied yet
 panel	live	todo
-panel	logs	todo
+panel	logs	todo	Newest first with severity words; search, wrapping and label options not applied yet
 panel	logstable	todo
 panel	news	todo
 panel	nodeGraph	todo
-panel	piechart	todo
-panel	stat	todo	Latest value per series; reducers and thresholds not applied yet
-panel	state-timeline	todo
+panel	piechart	todo	Pie or donut with shares; legend and label options not applied yet
+panel	stat	todo	Reducers, thresholds, value mappings; sparkline and layout options not applied yet
+panel	state-timeline	todo	Merged states with mappings and thresholds; display options not applied yet
 panel	status-history	todo
-panel	table	todo	First result frame, 500 rows; sorting and column options not applied yet
+panel	table	todo	Value mappings and thresholds, first result frame; sorting, filtering and column options not applied yet
 panel	text	todo	Shown as escaped plain text, markdown and HTML are not rendered
-panel	timeseries	todo	Lines, gaps, unit, legend; other display options not applied yet
+panel	timeseries	todo	Lines, gaps, unit, legend, threshold lines, min and max; stacking, styles and axis options not applied yet
 panel	traces	todo
 panel	trend	todo
 panel	xychart	todo
@@ -1550,7 +1550,7 @@ route	/alerts-and-incidents	todo
 route	/apps	todo
 route	/bookmarks	todo
 route	/d-solo/:uid/:slug?	todo
-route	/d/:uid/:slug?	todo	View with time range and refresh; variables not applied yet
+route	/d/:uid/:slug?	todo	View with time range, refresh, variables and panel types; repeated panels and rows and dashboard links not applied
 route	/dashboard-solo/:type/:slug	todo
 route	/dashboard/:type/:slug	todo
 route	/dashboard/assistant-preview/*	todo

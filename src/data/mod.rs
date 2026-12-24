@@ -490,5 +490,18 @@ pub async fn rotate_key(pool: &PgPool, current: &str, next: &str) -> anyhow::Res
     Ok(rows.len())
 }
 
+/// GET below a data source's URL, for variable options. The caller has checked the org.
+pub async fn lookup(pool: &PgPool, org_id: i64, uid: &str, path: &str) -> Result<Value, String> {
+    let text = |error: Error| error.to_string();
+    let source = find_uid(pool, org_id, uid).await.map_err(text)?;
+    let secrets = Key::from_env().open(&source.owner(), &source.secrets).map_err(text)?;
+    let headers = reqwest::header::HeaderMap::new();
+    let (status, _, body) = http::forward(&source, &secrets, reqwest::Method::GET, path, &headers, Vec::new()).await?;
+    if !status.is_success() {
+        return Err(format!("Data source answered {status}"));
+    }
+    serde_json::from_slice(&body).map_err(|_| "Data source did not answer with JSON".into())
+}
+
 #[cfg(test)]
 mod tests;

@@ -1,0 +1,90 @@
+<figure class="zchart">
+  <figcaption><h3 id="{{ id }}-h">{{ title }}</h3>{% if !unit.is_empty() %}<span class="unit">Unit: {{ unit }}</span>{% endif %}</figcaption>
+  {% if kind == "gauge" || kind == "bargauge" %}
+  {% if bars.is_empty() %}<p class="nodata">No data for this period</p>{% else %}
+  <ul class="gauges {{ kind }}">
+    {% for b in bars %}
+    <li>
+      <p class="reading"><span>{{ b.item.name }}</span> <strong class="{{ b.item.level }}">{{ b.item.text }}</strong>{% if !b.item.words.is_empty() %} <span class="muted">{{ b.item.words }}</span>{% endif %}</p>
+      <svg class="meter" aria-hidden="true" focusable="false">
+        <rect class="track" x="0" y="0" width="100%" height="100%" />
+        <rect class="fill {{ b.item.level }}" x="0" y="0" width="{{ b.fill }}" height="100%" />
+        {% if kind == "gauge" %}{% for (x, w, level) in b.bands %}<rect class="band {{ level }}" x="{{ x }}" y="80%" width="{{ w }}" height="20%" />{% endfor %}{% endif %}
+      </svg>
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="muted zone">Scale from {{ min }} to {{ max }}.</p>
+  {% endif %}
+  {% elif kind == "piechart" %}
+  {% if slices.is_empty() %}<p class="nodata">No data for this period</p>{% else %}
+  <div class="pie">
+    <svg viewBox="-1 -1 2 2" aria-hidden="true" focusable="false">{% for s in slices %}<path class="s{{ s.style }}" d="{{ s.path }}" />{% endfor %}</svg>
+    <ol>
+      {% for s in slices %}<li><svg class="key s{{ s.style }}" width="10" height="10" aria-hidden="true" focusable="false"><rect width="10" height="10" /></svg>{{ s.name }}: <strong>{{ s.text }}</strong> <span class="muted">{{ s.share }}</span></li>{% endfor %}
+    </ol>
+  </div>
+  <p class="muted zone">Slices run clockwise from the top in the order listed.</p>
+  {% endif %}
+  {% elif kind == "histogram" %}
+  {% if bins.is_empty() %}<p class="nodata">No data for this period</p>{% else %}
+  <svg class="histogram" role="img" aria-labelledby="{{ id }}-h {{ id }}-d">
+    <desc id="{{ id }}-d">How many readings fall in each step. The data table lists them.</desc>
+    {% for b in bins %}<rect class="bar s0" x="{{ b.x }}" y="{{ b.y }}" width="{{ b.width }}" height="{{ b.height }}" />{% endfor %}
+  </svg>
+  <p class="ends muted">{% for b in bins %}{% if loop.first %}<span>{{ b.from }}</span>{% endif %}{% endfor %}{% for b in bins %}{% if loop.last %}<span>{{ b.to }}</span>{% endif %}{% endfor %}</p>
+  <details><summary>Data table</summary>
+    <div class="scroll" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
+      <table class="table"><thead><tr><th scope="col">From</th><th scope="col">Up to</th><th scope="col">Readings</th></tr></thead>
+        <tbody>{% for b in bins %}<tr><td>{{ b.from }}</td><td>{{ b.to }}</td><td>{{ b.count }}</td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+  </details>
+  {% endif %}
+  {% elif kind == "heatmap" %}
+  {% if let Some(h) = heat %}
+  <div class="scroll" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
+    <table class="heat">
+      <thead><tr><th scope="col">Series</th>{% for (t, text) in h.times %}<th scope="col"><span class="sr-only" data-t="{{ t }}">{{ text }}</span></th>{% endfor %}</tr></thead>
+      <tbody>
+        {% for (name, cells) in h.rows %}
+        <tr><th scope="row">{{ name }}</th>{% for (strength, text) in cells %}<td class="{% if let Some(s) = strength %}heat-{{ s }}{% else %}heat-none{% endif %}" title="{{ text }}"><span class="sr-only">{{ text }}</span></td>{% endfor %}</tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="muted zone">Darker means higher. Hatched cells have no data.</p>
+  {% else %}<p class="nodata">No data for this period</p>{% endif %}
+  {% elif kind == "state-timeline" %}
+  {% if tracks.is_empty() %}<p class="nodata">No data for this period</p>{% else %}
+  <ul class="tracks">
+    {% for track in tracks %}
+    <li>
+      <span>{{ track.name }}</span>
+      <svg class="track-bar" aria-hidden="true" focusable="false">
+        {% for s in track.spans %}<rect class="state shade-{{ s.shade }} {{ s.level }}" x="{{ s.x }}" y="0" width="{{ s.width }}" height="100%"><title>{{ s.state }}</title></rect>{% endfor %}
+      </svg>
+    </li>
+    {% endfor %}
+  </ul>
+  <ul class="legend">
+    {% for (state, level, shade) in states %}<li><svg class="swatch" aria-hidden="true" focusable="false"><rect class="state shade-{{ shade }} {{ level }}" width="100%" height="100%"></rect></svg>{{ state }}</li>{% endfor %}
+  </ul>
+  <details><summary>Data table</summary>
+    <div class="scroll" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
+      <table class="table"><thead><tr><th scope="col">Series</th><th scope="col">State</th><th scope="col">From</th><th scope="col">To</th></tr></thead>
+        <tbody>{% for track in tracks %}{% for s in track.spans %}<tr><td>{{ track.name }}</td><td class="{{ s.level }}">{{ s.state }}</td><td><span data-t="{{ s.from }}" data-dated>{{ s.from_text }}</span></td><td><span data-t="{{ s.to }}" data-dated>{{ s.to_text }}</span></td></tr>{% endfor %}{% endfor %}</tbody>
+      </table>
+    </div>
+  </details>
+  {% endif %}
+  {% else %}
+  {% if lines.is_empty() %}<p class="nodata">No data for this period</p>{% else %}
+  <div class="scroll" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
+    <ol class="logs">
+      {% for l in lines %}<li class="{{ l.level }}"><span class="muted" data-t="{{ l.t }}" data-dated>{{ l.at }}</span>{% if !l.severity.is_empty() %} <strong>{{ l.severity }}</strong>{% endif %} <code>{{ l.text }}</code>{% if !l.labels.is_empty() %} <span class="muted">{{ l.labels }}</span>{% endif %}</li>{% endfor %}
+    </ol>
+  </div>
+  {% endif %}
+  {% endif %}
+</figure>

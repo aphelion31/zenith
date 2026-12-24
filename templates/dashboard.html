@@ -5,6 +5,27 @@
   <h1>{{ title }}</h1>
   {% if can_edit %}<a class="btn" data-variant="outline" href="{{ path }}/panel/new">Add panel</a>{% endif %}
 </div>
+{% if !variables.is_empty() %}
+<form class="filter variables" method="get" action="{{ path }}" aria-label="Variables">
+  <input type="hidden" name="from" value="{{ from }}">
+  <input type="hidden" name="to" value="{{ to }}">
+  <input type="hidden" name="refresh" value="{{ refresh }}">
+  {% for v in variables %}
+  <div>
+    <label for="var-{{ v.name }}">{{ v.label }}</label>
+    {% if v.free %}
+    <input class="input" id="var-{{ v.name }}" name="var-{{ v.name }}" value="{{ v.value() }}">
+    {% else %}
+    <select class="select" id="var-{{ v.name }}" name="var-{{ v.name }}"{% if v.multi %} multiple size="4"{% endif %}>
+      {% for (text, value, on) in v.options %}<option value="{{ value }}"{% if *on %} selected{% endif %}>{{ text }}</option>{% endfor %}
+    </select>
+    {% endif %}
+    {% if let Some(error) = v.error %}<p class="failure">{{ error }}</p>{% endif %}
+  </div>
+  {% endfor %}
+  <button class="btn" data-variant="outline" type="submit">Apply</button>
+</form>
+{% endif %}
 <nav class="ranges" aria-label="Time range">
   {% for (label, url, current) in quick %}<a href="{{ url }}"{% if current %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
 </nav>
@@ -17,12 +38,14 @@
       <label for="to">To</label>
       <input class="input" id="to" name="to" type="datetime-local" required>
       <input type="hidden" name="refresh" value="{{ refresh }}">
+      {% for (key, value) in picked %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
       <button class="btn" data-variant="outline" type="submit">Show</button>
     </form>
   </details>
   <form class="filter" method="get" action="{{ path }}">
     <input type="hidden" name="from" value="{{ from }}">
     <input type="hidden" name="to" value="{{ to }}">
+    {% for (key, value) in picked %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
     <label for="refresh">Refresh</label>
     <select class="select" id="refresh" name="refresh">
       <option value="">Off</option>

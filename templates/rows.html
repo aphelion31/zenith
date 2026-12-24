@@ -3,7 +3,7 @@
     <thead><tr>{% for name in names %}<th scope="col">{{ name }}</th>{% endfor %}</tr></thead>
     <tbody>
       {% for row in rows %}
-      <tr>{% for cell in row %}{% if let Some(text) = cell.text %}<td>{% if let Some(t) = cell.t %}<span data-t="{{ t }}" data-dated>{{ text }}</span>{% else %}{{ text }}{% endif %}</td>{% else %}<td class="missing">No data</td>{% endif %}{% endfor %}</tr>
+      <tr>{% for cell in row %}{% if let Some(text) = cell.text %}<td class="{{ cell.level }}">{% if let Some(t) = cell.t %}<span data-t="{{ t }}" data-dated>{{ text }}</span>{% else %}{{ text }}{% endif %}</td>{% else %}<td class="missing">No data</td>{% endif %}{% endfor %}</tr>
       {% else %}
       <tr><td class="missing">No rows</td></tr>
       {% endfor %}
