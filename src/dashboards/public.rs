@@ -12,7 +12,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use super::{bad, not_found, permissions};
+use super::{bad, library, not_found, permissions};
 use crate::{
     AppState, access,
     data::query::{Range, finish_panel, instant, run_queries},
@@ -215,8 +215,8 @@ fn redact(value: &mut Value) {
 
 /// No session: the random token is the permission. Disabled links look like missing ones.
 async fn view(State(pool): State<PgPool>, Path(token): Path<String>) -> Result<Json<Value>, Error> {
-    let (mut dashboard, slug, version, time_selection): (Value, String, i32, bool) = sqlx::query_as(
-        "SELECT d.data, d.slug, d.version, p.time_selection_enabled
+    let (mut dashboard, slug, version, time_selection, org_id): (Value, String, i32, bool, i64) = sqlx::query_as(
+        "SELECT d.data, d.slug, d.version, p.time_selection_enabled, p.org_id
          FROM public_dashboard p JOIN dashboard d ON d.id = p.dashboard_id
          WHERE p.access_token = $1 AND p.is_enabled
              AND NOT EXISTS (SELECT 1 FROM acl_of(d.id, d.folder_id))",
@@ -225,6 +225,7 @@ async fn view(State(pool): State<PgPool>, Path(token): Path<String>) -> Result<J
     .fetch_optional(&pool)
     .await?
     .ok_or(not_found(MISSING))?;
+    library::expand_for_visitor(&pool, org_id, &mut dashboard).await?;
     redact(&mut dashboard);
     Ok(Json(json!({
         "dashboard": dashboard,
@@ -291,6 +292,7 @@ async fn query_panel(
     .fetch_optional(&pool)
     .await?
     .ok_or(not_found(MISSING))?;
+    library::expand_for_visitor(&pool, org_id, &mut dashboard).await?;
     crate::data::query::borrow_panels(&mut dashboard);
     let panel = find_panel(&dashboard, panel).ok_or(not_found("No such panel"))?;
 

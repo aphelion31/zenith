@@ -248,6 +248,19 @@ pub(crate) async fn expand(pool: &PgPool, me: &Session, dashboard: &mut Value) -
     Ok(())
 }
 
+/// `expand` for someone who came by a public link: what any Viewer of the org may see.
+pub(crate) async fn expand_for_visitor(pool: &PgPool, org_id: i64, dashboard: &mut Value) -> Result<(), sqlx::Error> {
+    let visitor = Session {
+        account_id: 0,
+        email: String::new(),
+        name: String::new(),
+        is_admin: false,
+        org_id,
+        org_role: "Viewer".to_owned(),
+    };
+    expand(pool, &visitor, dashboard).await
+}
+
 pub(crate) async fn create(
     me: Session,
     State(pool): State<PgPool>,
