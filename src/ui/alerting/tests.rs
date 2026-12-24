@@ -578,3 +578,38 @@ async fn webhook_signing_tls_and_headers_are_set_without_showing_secrets(pool: P
     let again = call(&pool, "GET", api_path, ADMIN, None).await.1[0].clone();
     assert_eq!(again["settings"], saved["settings"]);
 }
+
+#[sqlx::test]
+async fn sent_notifications_are_listed_only_for_folders_one_may_see(pool: PgPool) {
+    editor_with_a_closed_source(&pool).await;
+    add(&pool, "full", "Disk full").await;
+    let (_, _, html) = send(&pool, "superadmin", "/alerting/notifications", None).await;
+    assert!(html.contains("Nothing was sent"), "{html}");
+
+    let hook = json!({ "uid": "hook", "name": "ops", "type": "webhook", "settings": { "url": "http://h" } });
+    api(&pool, "POST", "/api/v1/provisioning/contact-points", hook).await;
+    sqlx::query(
+        "INSERT INTO notification_history (org_id, at, receiver, integration, status, alerts, error)
+         SELECT org_id, now(), 'ops', 'hook', 'firing', $1, 'refused by 10.0.0.1' FROM contact_point",
+    )
+    .bind(json!([{ "status": "firing", "labels": { "alertname": "Disk <full>" }, "url": "/alerting/rules/full" }]))
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let (_, _, html) = send(&pool, "superadmin", "/alerting/notifications", None).await;
+    assert!(
+        html.contains("Disk &#60;full&#62;") && html.contains("refused by 10.0.0.1"),
+        "{html}"
+    );
+    let (_, _, html) = send(&pool, "superadmin", "/alerting/notifications?outcome=sent", None).await;
+    assert!(html.contains("No message matches"));
+
+    let permissions = "/api/folders/infra/permissions";
+    api(&pool, "POST", permissions, json!({ "items": [] })).await;
+    let (_, _, html) = send(&pool, "user", "/alerting/notifications", None).await;
+    assert!(
+        html.contains("Nothing was sent") && !html.contains("10.0.0.1"),
+        "{html}"
+    );
+}

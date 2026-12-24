@@ -9,6 +9,7 @@ mod history;
 mod messages;
 mod policies;
 mod rule;
+mod sent;
 mod silences;
 #[cfg(test)]
 mod tests;
@@ -53,6 +54,7 @@ pub fn router() -> Router<AppState> {
         .route("/alerting/templates/delete", post(messages::delete))
         .route("/alerting/groups", get(groups::list).post(groups::change))
         .route("/alerting/history", get(history::page_of))
+        .route("/alerting/notifications", get(sent::page_of))
         .route("/alerting/export", get(export))
         .route("/alerting/policies", get(policies::list))
         .route("/alerting/policies/edit", get(policies::form).post(policies::save))
