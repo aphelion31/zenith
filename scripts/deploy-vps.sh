@@ -1,8 +1,8 @@
 #!/bin/sh
-# Purpose: Build the Zenith image on the VPS in Docker and swap it into the running stack.
+# Purpose: Put a Zenith image on the VPS and swap it into the running stack.
 # Caller: Operators on a workstation, `sh scripts/deploy-vps.sh [git-ref]`.
-# Dependencies: git, ssh access to the VPS, Docker with BuildKit on the VPS.
-# Main functions: Ship a source archive, guard on free memory, build zenith:<rev> (Cargo jobs capped, log in ~/deploy-logs), keep zenith:prev, recreate, health check.
+# Dependencies: git, gh, ssh access to the VPS, Docker with BuildKit on the VPS.
+# Main functions: Load the image CI built for that commit. Without one, or with ZENITH_BUILD_ON_VPS=1, ship the source, guard on free memory and build zenith:<rev> there (Cargo jobs capped, log in ~/deploy-logs). Keep zenith:prev, recreate, health check.
 # Side effects: Retags zenith:latest on the VPS (previous image at zenith:prev) and recreates the zenith container.
 set -eu
 
@@ -21,24 +21,46 @@ cd "$(git rev-parse --show-toplevel)"
 rev=$(git rev-parse --short "$ref")
 run() { ssh -o ControlMaster=no -o ControlPath=none -o BatchMode=yes "$host" "$@"; }
 
-echo "shipping $rev to $host"
-git archive --format=tar.gz "$ref" | run 'rm -rf "$HOME/.cache/zenith-build/src" && mkdir -p "$HOME/.cache/zenith-build/src" && tar -xzf - -C "$HOME/.cache/zenith-build/src"'
-
-run sh -s -- "$rev" "$min_free_mb" "$stack" "$jobs" <<'REMOTE'
-set -eu
-rev=$1 min_free_mb=$2 stack=$3 jobs=$4
-
-free_mb=$(awk '/^MemAvailable:/ {print int($2 / 1024)}' /proc/meminfo)
-if [ "$free_mb" -lt "$min_free_mb" ]; then
-  echo "only ${free_mb} MB of memory available, need ${min_free_mb} MB. Nothing was changed." >&2
-  exit 3
+# The image of the last three days of pushes to develop and master is kept by CI.
+loaded=no
+if [ -z "${ZENITH_BUILD_ON_VPS:-}" ]; then
+  run_id=$(gh run list --workflow ci.yml --event push --status success --commit "$(git rev-parse "$ref^{commit}")" \
+    --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+  if [ -n "$run_id" ]; then
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    echo "sending the image of CI run $run_id to $host"
+    gh run download "$run_id" --name zenith-image --dir "$tmp"
+    gzip -c "$tmp/zenith.tar" | run 'gunzip | docker load' >/dev/null
+    loaded=yes
+  fi
 fi
 
-cd "$HOME/.cache/zenith-build/src"
-# Capped Cargo jobs so the build never starves the other stacks on the VPS.
-mkdir -p "$HOME/deploy-logs"
-DOCKER_BUILDKIT=1 docker build --build-arg CARGO_BUILD_JOBS="$jobs" --tag "zenith:$rev" . >"$HOME/deploy-logs/zenith-build-$rev.log" 2>&1 \
-  || { echo "build failed, see ~/deploy-logs/zenith-build-$rev.log" >&2; exit 5; }
+if [ "$loaded" = no ]; then
+  echo "shipping the source of $rev to $host"
+  git archive --format=tar.gz "$ref" | run 'rm -rf "$HOME/.cache/zenith-build/src" && mkdir -p "$HOME/.cache/zenith-build/src" && tar -xzf - -C "$HOME/.cache/zenith-build/src"'
+fi
+
+run sh -s -- "$rev" "$min_free_mb" "$stack" "$jobs" "$loaded" <<'REMOTE'
+set -eu
+rev=$1 min_free_mb=$2 stack=$3 jobs=$4 loaded=$5
+
+if [ "$loaded" = yes ]; then
+  docker tag zenith:ci "zenith:$rev"
+  docker rmi zenith:ci >/dev/null
+else
+  free_mb=$(awk '/^MemAvailable:/ {print int($2 / 1024)}' /proc/meminfo)
+  if [ "$free_mb" -lt "$min_free_mb" ]; then
+    echo "only ${free_mb} MB of memory available, need ${min_free_mb} MB. Nothing was changed." >&2
+    exit 3
+  fi
+
+  cd "$HOME/.cache/zenith-build/src"
+  # Capped Cargo jobs so the build never starves the other stacks on the VPS.
+  mkdir -p "$HOME/deploy-logs"
+  DOCKER_BUILDKIT=1 docker build --build-arg CARGO_BUILD_JOBS="$jobs" --tag "zenith:$rev" . >"$HOME/deploy-logs/zenith-build-$rev.log" 2>&1 \
+    || { echo "build failed, see ~/deploy-logs/zenith-build-$rev.log" >&2; exit 5; }
+fi
 if docker image inspect zenith:latest >/dev/null 2>&1; then
   docker tag zenith:latest zenith:prev
 fi

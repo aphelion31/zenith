@@ -1,8 +1,8 @@
 # Purpose: CI for Zenith: format, clippy with warnings denied, tests, and a Docker build.
 # Caller: GitHub Actions on push and pull_request to master and develop.
 # Dependencies: Rust stable toolchain, Swatinem/rust-cache, Docker Buildx.
-# Main functions: Format, lint, test, build the image.
-# Side effects: None on the repository; uses the GitHub Actions cache.
+# Main functions: Format, lint, test, build the image and keep it as an artifact for scripts/deploy-vps.sh.
+# Side effects: None on the repository; uses the GitHub Actions cache and artifact storage (3 days).
 
 name: ci
 
@@ -70,7 +70,14 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          push: false
+          outputs: type=docker,dest=${{ runner.temp }}/zenith.tar
           tags: zenith:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      - name: Keep the image for deploy-vps.sh
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: zenith-image
+          path: ${{ runner.temp }}/zenith.tar
+          retention-days: 3
