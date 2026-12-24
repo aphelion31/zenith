@@ -28,6 +28,15 @@ pub fn apply(mut frames: Vec<Frame>, transformations: &[Value]) -> Result<Vec<Fr
 fn one(mut frames: Vec<Frame>, id: &str, options: &Value) -> Result<Vec<Frame>, String> {
     match id {
         "noop" => {}
+        "convertFrameType" => {
+            // Its one target: series become exemplars, points drawn over a chart.
+            if options["targetType"] == "exemplar" {
+                for frame in &mut frames {
+                    frame.name = "exemplar".into();
+                    frame.exemplar = true;
+                }
+            }
+        }
         "ensureColumns" => {
             // Series that all call their time column the same become one table.
             let mut times = frames.iter().map(|frame| {

@@ -2153,7 +2153,7 @@ toggle	zanzanaNoLegacyClient	n/a	Upstream authorisation engine internals: Zenith
 transformer	calculateField	done
 transformer	concat	done
 transformer	convertFieldType	done
-transformer	convertFrameType	todo	Its one target marks a frame as exemplars, and Zenith frames carry no such mark
+transformer	convertFrameType	done
 transformer	ensureColumns	done
 transformer	filter	done
 transformer	filterByName	done
