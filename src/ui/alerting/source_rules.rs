@@ -1,5 +1,7 @@
 //! Rule groups that data sources keep themselves, listed and edited as their YAML.
 
+use std::collections::HashMap;
+
 use askama::Template;
 use axum::{
     Extension, Form,
@@ -13,7 +15,7 @@ use sqlx::PgPool;
 
 use super::{Base, Shell, encode, items, open, page, problem, text};
 use crate::{
-    alerting::ruler as api,
+    alerting::{ruler as api, ruler_sync},
     data::{self, ruler},
     error::Error,
     session::Session,
@@ -33,6 +35,19 @@ struct List {
     shell: Shell,
     sources: Vec<Source>,
     can_edit: bool,
+    /// Set for an Admin: the choices and state of the sync.
+    sync: Option<Syncing>,
+}
+
+struct Syncing {
+    source: String,
+    folder: String,
+    /// (uid, name)
+    sources: Vec<(String, String)>,
+    /// (uid, title)
+    folders: Vec<(String, String)>,
+    at: Option<i64>,
+    error: String,
 }
 
 fn link(base: &Base, uid: &str, namespace: &str, group: &str, action: &str) -> String {
@@ -73,6 +88,34 @@ pub(super) async fn list(
         Ok(found) => found,
         Err(error) => return problem(base, error.status()),
     };
+    let sync = match me.require_org_admin() {
+        Ok(()) => {
+            let read = async {
+                let current = ruler_sync::read(&pool, me.org_id).await?;
+                let folders: Vec<(String, String)> =
+                    sqlx::query_as("SELECT uid, title FROM folder WHERE org_id = $1 ORDER BY title")
+                        .bind(me.org_id)
+                        .fetch_all(&pool)
+                        .await?;
+                Ok::<_, sqlx::Error>((current, folders))
+            };
+            match read.await {
+                Ok((current, folders)) => {
+                    let (source, folder, at, error) = current.unwrap_or_default();
+                    Some(Syncing {
+                        source,
+                        folder,
+                        sources: found.clone(),
+                        folders,
+                        at,
+                        error,
+                    })
+                }
+                Err(error) => return problem(base, Error::from(error).status()),
+            }
+        }
+        Err(_) => None,
+    };
     // Side by side, so one dead source does not hold up the others.
     let asked = found
         .into_iter()
@@ -85,8 +128,29 @@ pub(super) async fn list(
             shell,
             sources,
             can_edit,
+            sync,
         },
     )
+}
+
+pub(super) async fn keep(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+    Form(form): Form<HashMap<String, String>>,
+) -> Response {
+    let me = match open(&base, &pool, me, "alerts").await {
+        Ok((_, me)) => me,
+        Err(status) => return problem(base, status),
+    };
+    if let Err(error) = me.require_org_admin() {
+        return problem(base, error.status());
+    }
+    let field = |name: &str| form.get(name).map(String::as_str).unwrap_or_default();
+    match ruler_sync::set(&pool, &me, field("source"), field("folder")).await {
+        Ok(()) => Redirect::to(&base.url("/alerting/sources")).into_response(),
+        Err(error) => problem(base, Error::from(error).status()),
+    }
 }
 
 struct Shown {

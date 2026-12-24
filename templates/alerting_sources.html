@@ -19,4 +19,21 @@
   {% endfor %}
 </ul>
 {% endfor %}
+{% if let Some(k) = sync %}
+<h2>Keep a copy that Zenith evaluates</h2>
+<p class="muted">Every 5 minutes the rules of one data source are imported below a folder. Imported groups there that the source no longer has are removed, so use a folder only for this.</p>
+{% if !k.error.is_empty() %}<p class="failure">{{ k.error }}</p>{% elif let Some(at) = k.at %}<p class="muted">Last synced <time data-t="{{ at }}" data-full>{{ at }}</time></p>{% endif %}
+<form class="filter" method="post" action="{{ shell.base.url("/alerting/sources") }}">
+  <label for="source">Data source</label>
+  <select class="select" id="source" name="source">
+    <option value="">None, do not sync</option>
+    {% for (uid, name) in k.sources %}<option value="{{ uid }}"{% if *uid == k.source %} selected{% endif %}>{{ name }}</option>{% endfor %}
+  </select>
+  <label for="folder">Folder</label>
+  <select class="select" id="folder" name="folder" required>
+    {% for (uid, title) in k.folders %}<option value="{{ uid }}"{% if *uid == k.folder %} selected{% endif %}>{{ title }}</option>{% endfor %}
+  </select>
+  <button class="btn" type="submit">Save</button>
+</form>
+{% endif %}
 {% endblock %}
