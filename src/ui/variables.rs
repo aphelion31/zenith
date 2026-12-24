@@ -422,6 +422,7 @@ pub async fn resolve(
                 .collect(),
             picked,
             all_value: entry["allValue"].as_str().filter(|v| !v.is_empty()).map(str::to_owned),
+            filters: None,
             error,
         });
     }
