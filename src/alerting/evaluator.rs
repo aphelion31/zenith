@@ -613,12 +613,16 @@ fn advance(known: &BTreeMap<Labels, Instance>, seen: &Seen, policy: &Policy, now
 
 /// Steps of one backtest, each runs every query of the rule.
 const BACKTEST_STEPS: i64 = 100;
+/// The longest one backtest may take altogether.
+const BACKTEST_TIME: Duration = Duration::from_secs(60);
+/// Backtests that run at once on this server, so they cannot take all database connections.
+static BACKTESTS: Semaphore = Semaphore::const_new(2);
 
 /// When an alert would have changed, its labels, and the states before and after.
 pub type Change = (DateTime<Utc>, Labels, &'static str, &'static str);
 
 /// Runs the rule over past times as if it had been evaluated then, without storing anything. The
-/// error is that of the last step that failed.
+/// error is that of the last step that failed, or says why the test stopped early.
 pub async fn backtest(
     pool: &PgPool,
     org_id: i64,
@@ -627,13 +631,23 @@ pub async fn backtest(
     range_secs: i64,
     every_secs: i64,
 ) -> (Vec<Change>, String) {
+    let Ok(_slot) = BACKTESTS.try_acquire() else {
+        return (Vec::new(), "Other tests are running, try again in a minute".to_owned());
+    };
+    let started = std::time::Instant::now();
     let step = every_secs.max(range_secs / BACKTEST_STEPS).max(1);
     let policy = rule.policy();
     let mut known = BTreeMap::new();
     let (mut found, mut error) = (Vec::new(), String::new());
     let mut at = to - chrono::Duration::seconds(range_secs);
     while at <= to {
-        let (seen, _) = observe(pool, org_id, rule, at, TIMEOUT).await;
+        let left = BACKTEST_TIME.saturating_sub(started.elapsed());
+        if left.is_zero() {
+            let until = at.format("%Y-%m-%d %H:%M");
+            error = format!("The test took too long and stopped at {until} UTC");
+            break;
+        }
+        let (seen, _) = observe(pool, org_id, rule, at, TIMEOUT.min(left)).await;
         let next = advance(&known, &seen, &policy, at.timestamp());
         for (labels, before, after) in changes(&known, &next) {
             found.push((at, labels.clone(), before.name(), after.state.name()));
