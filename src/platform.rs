@@ -327,6 +327,7 @@ const SETTINGS: &[(&str, Check)] = &[
         v.split(['|', ','])
             .all(|target| matches!(target.trim(), "folder" | "folderless"))
     }),
+    ("provisioning.max_job_body_size", count),
     ("provisioning.max_repositories", count),
     ("provisioning.max_file_size", positive),
     ("provisioning.max_resources_per_repository", count),

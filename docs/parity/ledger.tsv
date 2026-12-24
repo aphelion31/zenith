@@ -333,7 +333,7 @@ app	logsdrilldown	done	/explore/logs, /explore/logs/settings and /api/logs-drill
 app	playlist	done
 app	plugins	n/a	Zenith loads no plugins
 app	preferences	done
-app	provisioning	todo	Git sync reads archives, GitHub repositories and server folders, writes back, opens pull requests and takes webhooks. Missing: the plain git protocol, saved connections and a list of jobs
+app	provisioning	todo	Git sync reads, writes back, exports by push job, keeps a job history and takes webhooks. Missing: the plain git protocol and saved connections
 app	quotas	done
 app	scope	done	/scopes and /api/scopes: label filters, dashboards, links, a heading and a default
 app	secret	todo	Secure values are built. Missing: external keepers
@@ -1019,7 +1019,7 @@ config	provisioning.enabled	done
 config	provisioning.folder_counts_enabled	n/a	Tells upstream's migration tool whether a separate folder counts service exists, and Zenith is one program with one database
 config	provisioning.max_file_size	done
 config	provisioning.max_incremental_changes	n/a	Zenith compares every file on each read, so there is no incremental sync to fall back from
-config	provisioning.max_job_body_size	todo
+config	provisioning.max_job_body_size	done
 config	provisioning.max_repositories	done
 config	provisioning.max_resources_per_repository	done
 config	provisioning.min_sync_interval	done
@@ -1435,9 +1435,9 @@ resource	GlobalRoleBinding	done
 resource	GridLayout	done
 resource	GridLayoutItem	done
 resource	GroupByVariable	done
-resource	HistoricJob	todo	Git sync shows only its last result, there is no list of jobs
+resource	HistoricJob	done
 resource	IntervalVariable	done
-resource	Job	todo	Git sync shows only its last result, there is no list of jobs
+resource	Job	done
 resource	Keeper	todo	No external secret stores (app row secret)
 resource	LibraryPanel	done
 resource	LogsDrilldown	done	/api/logs-drilldown, the look one person chose
@@ -2074,7 +2074,7 @@ toggle	prometheusAzureOverrideAudience	todo	Prometheus data sources cannot sign 
 toggle	prometheusSpecialCharsInLabelValues	done	Ad hoc filters escape quotes and backslashes in values
 toggle	prometheusTypeMigration	n/a	Switches a step of an upstream data migration, Zenith has no old data to move
 toggle	provisioning.performance	n/a	Load testing job of the upstream provisioning queue
-toggle	provisioningExport	todo	Provisioned resources cannot be exported back to a Git repository
+toggle	provisioningExport	done
 toggle	publicDashboardsEmailSharing	n/a	Paid upstream feature: sharing public dashboards with named email addresses
 toggle	pyroscopeUTF8LabelNames	n/a	Lets the upstream selector builder offer UTF-8 label names, Zenith sends the typed selector to Pyroscope unchanged
 toggle	queryEditorNext	n/a	Switches between upstream page designs, Zenith has its own interface
