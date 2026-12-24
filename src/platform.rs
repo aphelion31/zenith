@@ -100,6 +100,13 @@ const SETTINGS: &[(&str, Check)] = &[
     ("dataproxy.user_agent", |v| v.bytes().all(|b| (32..127).contains(&b))),
     ("dataproxy.logging", flag),
     ("expressions.enabled", flag),
+    ("aws.allowed_auth_providers", |v| {
+        v.split(',')
+            .all(|p| matches!(p.trim(), "keys" | "default" | "credentials" | "ec2_iam_role"))
+    }),
+    ("aws.assume_role_enabled", flag),
+    ("aws.external_id", |v| !v.is_empty()),
+    ("aws.session_duration", |v| crate::alerting::duration(v).is_some()),
     ("public_dashboards.enabled", flag),
     ("query_history.enabled", flag),
     ("snapshots.enabled", flag),

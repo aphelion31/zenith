@@ -699,12 +699,12 @@ config	auth.signout_redirect_url	n/a	No login form, cookie or session of its own
 config	auth.sigv4_auth_enabled	todo
 config	auth.sigv4_verbose_logging	todo
 config	auth.token_rotation_interval_minutes	n/a	No login form, cookie or session of its own: Orbit owns sign-in and sign-out
-config	aws.allowed_auth_providers	todo
-config	aws.assume_role_enabled	todo
-config	aws.external_id	todo
-config	aws.forward_settings_to_plugins	todo
-config	aws.list_metrics_page_limit	todo
-config	aws.session_duration	todo
+config	aws.allowed_auth_providers	done
+config	aws.assume_role_enabled	done
+config	aws.external_id	done
+config	aws.forward_settings_to_plugins	n/a	There are no external plugins to forward settings to
+config	aws.list_metrics_page_limit	todo	Missing: metric listing for template variables
+config	aws.session_duration	done
 config	azure.azure_entra_password_credentials_enabled	todo
 config	azure.cloud	todo
 config	azure.clouds_config	todo
@@ -1352,7 +1352,7 @@ contact-point	configure-wecom	done	Group robot as markdown, or text with mention
 contact-point	pager-duty	done	Events API v2 with severity, class, component, group, client, summary and details
 contact-point	webhook-notifier	todo	POST or PUT, basic or header auth, custom headers, maxAlerts, HMAC signature, TLS options. No custom payload template or OAuth2
 datasource	alertmanager	done
-datasource	aws-cloudwatch	todo	Missing: wildcard and multi value dimensions, IAM role and default chain sign in, cross account, log anomalies and annotation queries
+datasource	aws-cloudwatch	todo	Missing: resource lookups for template variables
 datasource	azure-monitor	todo	Missing: resource graph and trace queries, managed and workload identity sign in, template variable lookups
 datasource	dashboard	todo	Missing: reusing the results of another panel is done by the interface, not built yet
 datasource	elasticsearch	todo	Missing: AWS SigV4 signing and ES|QL queries

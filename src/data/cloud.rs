@@ -15,6 +15,7 @@ use sha2::{Digest, Sha256};
 
 use super::{
     DataSource, Secrets,
+    aws_auth::{self, Keys},
     http::{self, alias},
     query::{Outcome, Range, duration},
 };
@@ -137,20 +138,15 @@ fn sigv4(
     format!("AWS4-HMAC-SHA256 Credential={key_id}/{scope}, SignedHeaders={names}, Signature={signature}")
 }
 
-/// One call of the AWS JSON protocol. `service` is the signing name and the host prefix.
-async fn aws(
+/// A signed POST to an AWS service. The data source URL, when set, replaces the public host.
+pub(super) async fn signed_post(
     source: &DataSource,
-    secrets: &Secrets,
-    region: &str,
-    (service, target, version): (&str, &str, &str),
-    body: &Value,
+    keys: &Keys,
+    (region, service): (&str, &str),
+    (content, accept): (&str, &str),
+    target: Option<&str>,
+    body: String,
 ) -> Result<Value, String> {
-    let keys = (secret(secrets, "accessKey")?, secret(secrets, "secretKey")?);
-    let region = match region {
-        "" | "default" => setting(source, "defaultRegion")?,
-        region => region,
-    };
-    let region = plain(region)?;
     let suffix = if region.starts_with("cn-") { ".cn" } else { "" };
     let (client, base) = endpoint(source, &format!("https://{service}.{region}.amazonaws.com{suffix}")).await?;
     let url = reqwest::Url::parse(&base).map_err(|_| "Data source URL is not valid")?;
@@ -159,35 +155,73 @@ async fn aws(
         (host, None) => host.to_owned(),
     };
     let path = format!("{}/", url.path().trim_end_matches('/'));
-    let body = body.to_string();
     let stamp = Utc::now().format("%Y%m%dT%H%M%SZ").to_string();
-    let content = format!("application/x-amz-json-{version}");
-    let headers = [
-        ("content-type", content.as_str()),
-        ("host", host.as_str()),
-        ("x-amz-date", stamp.as_str()),
-        ("x-amz-target", target),
-    ];
+    let mut headers = vec![("content-type", content), ("host", &host), ("x-amz-date", &stamp)];
+    if let Some(token) = &keys.token {
+        headers.push(("x-amz-security-token", token));
+    }
+    if let Some(target) = target {
+        headers.push(("x-amz-target", target));
+    }
     let signed = sigv4(
-        keys,
+        (&keys.id, &keys.secret),
         (region, service),
         &stamp,
         ("POST", &path, ""),
         &headers,
         body.as_bytes(),
     );
-    let request = client
+    let mut request = client
         .post(format!("{base}/"))
-        .header("content-type", &content)
-        .header("x-amz-date", &stamp)
-        .header("x-amz-target", target)
-        .header("authorization", signed)
-        .body(body);
-    http::json(source, secrets, request).await
+        .header("accept", accept)
+        .header("authorization", signed);
+    for (name, value) in headers.into_iter().filter(|h| h.0 != "host") {
+        request = request.header(name, value);
+    }
+    // The data source's own headers and basic authentication are not for AWS.
+    let bare = DataSource {
+        basic_auth: false,
+        json_data: Value::Null,
+        ..source.clone()
+    };
+    http::json(&bare, &Secrets::new(), request.body(body)).await
+}
+
+/// One call of the AWS JSON protocol. `service` is the signing name and the host prefix.
+async fn aws(
+    source: &DataSource,
+    secrets: &Secrets,
+    region: &str,
+    (service, target, version): (&str, &str, &str),
+    body: &Value,
+) -> Result<Value, String> {
+    let region = match region {
+        "" | "default" => setting(source, "defaultRegion")?,
+        region => region,
+    };
+    let region = plain(region)?;
+    let keys = aws_auth::keys(source, secrets, region).await?;
+    let content = format!("application/x-amz-json-{version}");
+    let kind = (content.as_str(), "application/json");
+    signed_post(source, &keys, (region, service), kind, Some(target), body.to_string()).await
 }
 
 const METRICS: &str = "GraniteServiceVersion20100801";
 const LOGS: &str = "Logs_20140328";
+
+/// The chosen values of each dimension.
+fn dimensions(query: &Value) -> Vec<(String, Vec<String>)> {
+    let all = query["dimensions"].as_object().into_iter().flatten();
+    all.map(|(name, value)| {
+        let values: Vec<String> = match value {
+            Value::Array(values) => values.iter().filter_map(Value::as_str).map(str::to_owned).collect(),
+            other => other.as_str().map(str::to_owned).into_iter().collect(),
+        };
+        (name.clone(), values)
+    })
+    .filter(|(_, values)| !values.is_empty())
+    .collect()
+}
 
 /// One `MetricDataQueries` entry from the fields of the query editor.
 fn metric_query(query: &Value, range: Range) -> Result<Value, String> {
@@ -206,6 +240,10 @@ fn metric_query(query: &Value, range: Range) -> Result<Value, String> {
     if let Some(label) = text("label") {
         out["Label"] = json!(label);
     }
+    let account = text("accountId").filter(|a| *a != "all");
+    if let Some(account) = account {
+        out["AccountId"] = json!(account);
+    }
     // A code query is Metrics Insights SQL or a metric math expression.
     let code = match query["metricQueryType"].as_i64() {
         Some(1) => text("sqlExpression"),
@@ -217,26 +255,59 @@ fn metric_query(query: &Value, range: Range) -> Result<Value, String> {
         out["Period"] = json!(period);
         return Ok(out);
     }
-    let mut dimensions = Vec::new();
-    for (name, value) in query["dimensions"].as_object().into_iter().flatten() {
-        let value = value.as_str().or_else(|| match value.as_array()?.as_slice() {
-            [only] => only.as_str(),
-            _ => None,
+    let namespace = text("namespace").ok_or("Query has no namespace")?;
+    let metric = text("metricName").ok_or("Query has no metricName")?;
+    let statistic = text("statistic").unwrap_or("Average");
+    let dimensions = dimensions(query);
+    let exact = query["matchExact"] != false;
+    if exact
+        && dimensions
+            .iter()
+            .all(|(_, values)| values.len() == 1 && values[0] != "*")
+    {
+        let dimensions: Vec<Value> = dimensions
+            .iter()
+            .map(|(name, values)| json!({ "Name": name, "Value": values[0] }))
+            .collect();
+        out["MetricStat"] = json!({
+            "Metric": { "Namespace": namespace, "MetricName": metric, "Dimensions": dimensions },
+            "Period": period,
+            "Stat": statistic,
         });
-        match value {
-            Some("*") | None => return Err(format!("Dimension {name} needs exactly one value")),
-            Some(value) => dimensions.push(json!({ "Name": name, "Value": value })),
-        }
+        return Ok(out);
     }
-    out["MetricStat"] = json!({
-        "Metric": {
-            "Namespace": text("namespace").ok_or("Query has no namespace")?,
-            "MetricName": text("metricName").ok_or("Query has no metricName")?,
-            "Dimensions": dimensions,
-        },
-        "Period": period,
-        "Stat": text("statistic").unwrap_or("Average"),
-    });
+    // Several series at once: a metric search, one series per match.
+    let quoted = |value: &str| {
+        if value.contains(['"', '\'', '\\']) {
+            return Err(format!("'{value}' cannot be searched for"));
+        }
+        Ok(format!("\"{value}\""))
+    };
+    let mut search = if exact {
+        let mut schema = vec![quoted(namespace)?];
+        for (name, _) in &dimensions {
+            schema.push(quoted(name)?);
+        }
+        format!("{{{}}} MetricName={}", schema.join(","), quoted(metric)?)
+    } else {
+        format!("Namespace={} MetricName={}", quoted(namespace)?, quoted(metric)?)
+    };
+    for (name, values) in &dimensions {
+        if values.iter().any(|v| v == "*") {
+            continue;
+        }
+        let values = values.iter().map(|v| quoted(v)).collect::<Result<Vec<_>, _>>()?;
+        search.push_str(&format!(" {}=({})", quoted(name)?, values.join(" OR ")));
+    }
+    if let Some(account) = account {
+        search.push_str(&format!(" :aws.AccountId={}", quoted(account)?));
+    }
+    // The account is part of the search itself.
+    out.as_object_mut().map(|o| o.remove("AccountId"));
+    out["Expression"] = json!(format!(
+        "REMOVE_EMPTY(SEARCH('{search}', '{}', {period}))",
+        plain(statistic)?
+    ));
     Ok(out)
 }
 
@@ -245,8 +316,11 @@ type Partial = (String, Vec<Option<i64>>, Vec<Option<f64>>);
 
 pub async fn cloudwatch(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
     let region = query["region"].as_str().unwrap_or_default();
-    if query["queryMode"] == "Logs" {
-        return cloudwatch_logs(source, secrets, region, query, range).await;
+    match query["queryMode"].as_str() {
+        Some("Logs") if query["logsMode"] == "Anomalies" => return anomalies(source, secrets, region, query).await,
+        Some("Logs") => return cloudwatch_logs(source, secrets, region, query, range).await,
+        Some("Annotations") => return annotations(source, secrets, region, query, range).await,
+        _ => {}
     }
     let target = format!("{METRICS}.GetMetricData");
     let mut body = json!({
@@ -285,19 +359,24 @@ pub async fn cloudwatch(source: &DataSource, secrets: &Secrets, query: &Value, r
 
 /// A Logs Insights query: start it, then ask until it is complete.
 async fn cloudwatch_logs(source: &DataSource, secrets: &Secrets, region: &str, query: &Value, range: Range) -> Outcome {
-    let groups: Vec<&str> = match query["logGroups"].as_array() {
-        Some(groups) => groups.iter().filter_map(|g| g["name"].as_str()).collect(),
-        None => {
-            let names = query["logGroupNames"].as_array().into_iter().flatten();
-            names.filter_map(Value::as_str).collect()
-        }
-    };
-    let start = json!({
-        "logGroupNames": groups,
+    let mut start = json!({
         "queryString": query["expression"].as_str().ok_or("Query has no expression")?,
         "startTime": range.from / 1000,
         "endTime": range.to / 1000,
     });
+    let groups: Vec<&Value> = query["logGroups"].as_array().into_iter().flatten().collect();
+    // Groups of another account can only be named by their ARN.
+    let arns: Vec<&str> = groups
+        .iter()
+        .filter_map(|g| Some(g["arn"].as_str()?.trim_end_matches(":*")))
+        .collect();
+    if !arns.is_empty() {
+        start["logGroupIdentifiers"] = json!(arns);
+    } else if query["logGroups"].is_array() {
+        start["logGroupNames"] = json!(groups.iter().filter_map(|g| g["name"].as_str()).collect::<Vec<_>>());
+    } else {
+        start["logGroupNames"] = json!(query["logGroupNames"].as_array().cloned().unwrap_or_default());
+    }
     let target = format!("{LOGS}.StartQuery");
     let started = aws(source, secrets, region, ("logs", &target, "1.1"), &start).await?;
     let id = json!({ "queryId": started["queryId"] });
@@ -353,6 +432,98 @@ fn log_rows(results: &Value) -> Frame {
         })
         .collect();
     Frame::new("Logs", fields)
+}
+
+/// What the log anomaly detectors found.
+async fn anomalies(source: &DataSource, secrets: &Secrets, region: &str, query: &Value) -> Outcome {
+    let mut body = json!({});
+    for (from, to) in [
+        ("anomalyDetectionARN", "anomalyDetectorArn"),
+        ("suppressionState", "suppressionState"),
+    ] {
+        if let Some(value) = query[from].as_str().filter(|v| !v.is_empty()) {
+            body[to] = json!(value);
+        }
+    }
+    let target = format!("{LOGS}.ListAnomalies");
+    let data = aws(source, secrets, region, ("logs", &target, "1.1"), &body).await?;
+    let all: Vec<&Value> = data["anomalies"].as_array().into_iter().flatten().collect();
+    let column = |key: &str| {
+        let cells = all.iter().map(|one| match &one[key] {
+            Value::Null => None,
+            Value::String(text) => Some(text.clone()),
+            other => Some(other.to_string()),
+        });
+        Field::new(key, Values::Text(cells.collect()))
+    };
+    let time = |key: &str| Field::new(key, Values::Time(all.iter().map(|one| one[key].as_i64()).collect()));
+    let fields = vec![
+        time("firstSeen"),
+        time("lastSeen"),
+        column("patternString"),
+        column("description"),
+        column("priority"),
+        column("state"),
+        column("logGroupArnList"),
+    ];
+    Ok(vec![Frame::new("Anomalies", fields)])
+}
+
+/// The state changes of the alarms on a metric, or of those with a name prefix.
+async fn annotations(source: &DataSource, secrets: &Secrets, region: &str, query: &Value, range: Range) -> Outcome {
+    let call = async |method: &str, body: Value| {
+        let target = format!("{METRICS}.{method}");
+        aws(source, secrets, region, ("monitoring", &target, "1.0"), &body).await
+    };
+    let found = if query["prefixMatching"] == true {
+        let mut body = json!({});
+        for (from, to) in [("alarmNamePrefix", "AlarmNamePrefix"), ("actionPrefix", "ActionPrefix")] {
+            if let Some(value) = query[from].as_str().filter(|v| !v.is_empty()) {
+                body[to] = json!(value);
+            }
+        }
+        call("DescribeAlarms", body).await?
+    } else {
+        let dimensions: Vec<Value> = dimensions(query)
+            .into_iter()
+            .map(|(name, values)| json!({ "Name": name, "Value": values[0] }))
+            .collect();
+        let mut body = json!({
+            "Namespace": query["namespace"],
+            "MetricName": query["metricName"],
+            "Dimensions": dimensions,
+        });
+        if let Some(statistic) = query["statistic"].as_str().filter(|v| !v.is_empty()) {
+            body["Statistic"] = json!(statistic);
+        }
+        if let Some(period) = query["period"].as_str().and_then(|p| p.parse::<u64>().ok()) {
+            body["Period"] = json!(period);
+        }
+        call("DescribeAlarmsForMetric", body).await?
+    };
+    let names = found["MetricAlarms"].as_array().into_iter().flatten();
+    let (mut times, mut titles, mut texts) = (Vec::new(), Vec::new(), Vec::new());
+    // Each alarm costs a request.
+    for name in names.filter_map(|alarm| alarm["AlarmName"].as_str()).take(20) {
+        let body = json!({
+            "AlarmName": name,
+            "HistoryItemType": "StateUpdate",
+            "StartDate": range.from / 1000,
+            "EndDate": range.to / 1000,
+        });
+        let history = call("DescribeAlarmHistory", body).await?;
+        for item in history["AlarmHistoryItems"].as_array().into_iter().flatten() {
+            times.push(item["Timestamp"].as_f64().map(|secs| (secs * 1000.0) as i64));
+            titles.push(Some(name.to_owned()));
+            texts.push(item["HistorySummary"].as_str().map(str::to_owned));
+        }
+    }
+    let fields = vec![
+        Field::new("time", Values::Time(times)),
+        Field::new("title", Values::Text(titles)),
+        Field::new("text", Values::Text(texts)),
+    ];
+    Ok(vec![Frame::new("Annotations", fields)])
 }
 
 pub async fn cloudwatch_health(source: &DataSource, secrets: &Secrets) -> Result<(), String> {
