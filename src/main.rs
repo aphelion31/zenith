@@ -229,6 +229,33 @@ mod tests {
         assert_eq!(super::pool_options(&Vec::new()).get_max_connections(), 10);
     }
 
+    #[test]
+    fn log_settings_choose_what_reaches_the_log_file() {
+        let dir = std::env::temp_dir().join(format!("zenith-logs-{}", std::process::id()));
+        let settings = vec![
+            ("paths.logs", dir.to_str().unwrap().to_owned()),
+            ("log.level", "debug".to_owned()),
+            ("log.console.level", "warn".to_owned()),
+            ("log.filters", "noisy:error chatty:debug".to_owned()),
+        ];
+        tracing::subscriber::with_default(super::logging(&settings).unwrap(), || {
+            tracing::info!("below the console level");
+            tracing::warn!("at the console level");
+            tracing::warn!(target: "noisy", "filtered out");
+            tracing::debug!(target: "chatty", "filtered in");
+        });
+        let log = std::fs::read_to_string(dir.join("zenith.log")).unwrap();
+        std::fs::remove_dir_all(dir).unwrap();
+        assert!(
+            log.contains("at the console level") && log.contains("filtered in"),
+            "{log}"
+        );
+        assert!(
+            !log.contains("below the console level") && !log.contains("filtered out"),
+            "{log}"
+        );
+    }
+
     use super::*;
     use axum::{body::Body, http::Request};
     use tower::ServiceExt as _;

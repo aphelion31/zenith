@@ -420,6 +420,53 @@ mod tests {
         assert!(!body.contains("/api/users/77"), "raw paths would make unbounded series");
     }
 
+    fn settings(pairs: &[(&str, &str)]) -> Settings {
+        platform::read(|name| pairs.iter().find(|p| p.0 == name).map(|p| p.1.to_owned())).unwrap()
+    }
+
+    // `start` sets process-wide values once, so no other test may rely on their defaults.
+    #[sqlx::test]
+    async fn the_default_error_text_and_histogram_can_be_changed(pool: PgPool) {
+        let settings = settings(&[
+            ("ZENITH_LOG_USER_FACING_DEFAULT_ERROR", "Ask the operator"),
+            ("ZENITH_METRICS_CLASSIC_HTTP_HISTOGRAM_ENABLED", "false"),
+        ]);
+        start(&settings, &pool, None).await.unwrap();
+        let broken = Error::from(sqlx::Error::PoolClosed).into_response();
+        let body = axum::body::to_bytes(broken.into_body(), 1024).await.unwrap();
+        assert_eq!(&body[..], br#"{"message":"Ask the operator"}"#);
+        record("GET", "/histogram", 200, 0.1);
+        let text = exposition(&pool);
+        assert!(text.contains("_count{method=\"GET\",route=\"/histogram\""), "{text}");
+        assert!(!text.contains("_bucket{"), "{text}");
+    }
+
+    #[sqlx::test]
+    async fn graphite_gets_the_metrics_under_the_prefix_at_every_interval(pool: PgPool) {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap().to_string();
+        let settings = settings(&[
+            ("ZENITH_METRICS_GRAPHITE_ADDRESS", &address),
+            ("ZENITH_METRICS_GRAPHITE_PREFIX", "ops."),
+            ("ZENITH_METRICS_INTERVAL_SECONDS", "1"),
+        ]);
+        start(&settings, &pool, None).await.unwrap();
+        // The second push would take 10 seconds without the interval.
+        for _ in 0..2 {
+            let lines = tokio::time::timeout(Duration::from_secs(5), async {
+                let (mut stream, _) = listener.accept().await.unwrap();
+                let mut lines = String::new();
+                tokio::io::AsyncReadExt::read_to_string(&mut stream, &mut lines)
+                    .await
+                    .unwrap();
+                lines
+            })
+            .await
+            .expect("metrics arrive");
+            assert!(lines.starts_with("ops.zenith_build_info"), "{lines}");
+        }
+    }
+
     #[sqlx::test]
     async fn the_public_port_shows_metrics_to_a_superadmin_only(pool: PgPool) {
         assert_eq!(status(&pool, "GET", "/metrics", None, Value::Null).await, 401);
