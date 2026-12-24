@@ -626,7 +626,8 @@ pub async fn run(pool: PgPool) {
 
 /// Runs the panels of one dashboard with the permissions of `account`, an Admin of the org.
 async fn tables(pool: &PgPool, org_id: i64, item: &Item, settings: &Settings) -> Result<Vec<Table>, Error> {
-    let board = load(pool, org_id, &item.dashboard.uid).await?;
+    let mut board = load(pool, org_id, &item.dashboard.uid).await?;
+    crate::data::query::borrow_panels(&mut board);
     let now = chrono::Utc::now().timestamp_millis();
     let pick = |key: &str, default: i64| {
         let asked = &item.time_range[key];

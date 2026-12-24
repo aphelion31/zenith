@@ -1150,7 +1150,9 @@ async fn screen(
             tracing::warn!(%error, "could not note the dashboard view");
         }
     }
-    let board = &found["dashboard"];
+    let mut drawn = found["dashboard"].clone();
+    crate::data::query::borrow_panels(&mut drawn);
+    let board = &drawn;
     let now = now_ms();
     let params: HashMap<String, String> = pairs.iter().cloned().collect();
     let fixed_zone = match zone(&pool, &me, board).await {
