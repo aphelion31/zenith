@@ -12,6 +12,7 @@ use axum::{
 };
 use chrono::{DateTime, NaiveDateTime, SecondsFormat, TimeZone as _};
 use chrono_tz::Tz;
+use reqwest::Url;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -88,11 +89,23 @@ fn local(stored: &str, zone: Tz) -> String {
     )
 }
 
+/// The query string of an address, which knows how to write a value that holds `&` or `=`.
+fn query(typed: Option<&str>) -> Url {
+    let mut url = Url::parse("http://zenith").expect("a constant address");
+    url.set_query(typed);
+    url
+}
+
 /// `name=value&name=other`, as in a dashboard address, to what the API takes.
 fn variables(typed: &str) -> Value {
     let mut set = serde_json::Map::new();
-    for (name, value) in typed.split('&').filter_map(|pair| pair.split_once('=')) {
-        let values = set.entry(name.trim()).or_insert_with(|| json!([]));
+    for (name, value) in query(Some(typed)).query_pairs() {
+        let name = name.trim();
+        if name.is_empty() {
+            continue;
+        }
+        let name = name.strip_prefix("var-").unwrap_or(name);
+        let values = set.entry(name).or_insert_with(|| json!([]));
         if let Some(values) = values.as_array_mut() {
             values.push(json!(value.trim()));
         }
@@ -101,11 +114,13 @@ fn variables(typed: &str) -> Value {
 }
 
 fn written(set: &Value) -> String {
-    let pairs = set.as_object().into_iter().flatten().flat_map(|(name, value)| {
-        let values = value.as_array().map_or(std::slice::from_ref(value), Vec::as_slice);
-        values.iter().map(move |value| format!("{name}={}", text(value)))
-    });
-    pairs.collect::<Vec<_>>().join("&")
+    let mut url = query(None);
+    for (name, value) in set.as_object().into_iter().flatten() {
+        for value in value.as_array().map_or(std::slice::from_ref(value), Vec::as_slice) {
+            url.query_pairs_mut().append_pair(name, &text(value));
+        }
+    }
+    url.query().unwrap_or_default().to_owned()
 }
 
 /// A dashboard that can be ticked, with the variables the report sets on it once it is.
