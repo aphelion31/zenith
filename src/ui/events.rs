@@ -185,7 +185,7 @@ async fn one(
     }
     // Hidden queries still run, they only have no switch.
     let shown = entry["hide"] != true || error.is_some();
-    (shown.then(|| Toggle { name, key, on, error }), events)
+    (shown.then_some(Toggle { name, key, on, error }), events)
 }
 
 /// Every annotation query of the board with its switch, and the events of those that are on. The
