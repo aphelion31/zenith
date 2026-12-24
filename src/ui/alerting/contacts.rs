@@ -386,6 +386,7 @@ pub(super) async fn test(
         common_labels: labels.clone(),
         common_annotations: annotations.clone(),
         url: String::new(),
+        image: None,
         alerts: vec![Alert {
             status: Status::Firing,
             labels,

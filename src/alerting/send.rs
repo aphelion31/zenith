@@ -22,7 +22,7 @@ use tokio::io::{AsyncRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _};
 
 use super::{
     contact_points::Row,
-    notification::{Alert, Notification, Status},
+    notification::{Alert, Image, Notification, Status},
     templates,
 };
 use crate::data::{Key, http};
@@ -194,6 +194,36 @@ fn post(url: String, mut headers: Vec<(&'static str, String)>, body: &Value) -> 
     })
 }
 
+/// A form with one PNG file, for the services that take the picture itself.
+fn upload(url: String, fields: &Value, file: &str, png: &[u8]) -> Outgoing {
+    let boundary = hex::encode(&Sha256::digest(png)[..16]);
+    let mut body = Vec::new();
+    for (name, value) in fields.as_object().into_iter().flatten() {
+        let value = value.as_str().map_or_else(|| value.to_string(), str::to_owned);
+        let part = format!("--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n");
+        body.extend_from_slice(part.as_bytes());
+    }
+    let head = format!(
+        "--{boundary}\r\nContent-Disposition: form-data; name=\"{file}\"; filename=\"panel.png\"\r\n\
+         Content-Type: image/png\r\n\r\n"
+    );
+    body.extend_from_slice(head.as_bytes());
+    body.extend_from_slice(png);
+    body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+    Outgoing::Http(Request {
+        method: Method::POST,
+        url,
+        headers: vec![("content-type", format!("multipart/form-data; boundary={boundary}"))],
+        body,
+        ..Request::default()
+    })
+}
+
+/// The address of the uploaded picture, for services that only take a link.
+fn picture_url<'a>(message: &Message<'a>) -> Option<&'a str> {
+    message.note.image.as_ref()?.url.as_deref()
+}
+
 /// Copies the settings that are set under the names the service uses.
 fn copy(settings: &Settings, body: &mut Value, names: &[(&str, &str)]) {
     for (setting, field) in names {
@@ -325,6 +355,9 @@ fn slack(s: &Settings, m: &Message) -> Result<Outgoing, &'static str> {
     if !m.note.url.is_empty() {
         card["title_link"] = json!(m.note.url);
     }
+    if let Some(url) = picture_url(m) {
+        card["image_url"] = json!(url);
+    }
     let mut mentions: Vec<String> = Vec::new();
     match get(s, "mentionChannel").as_deref() {
         None => {}
@@ -367,6 +400,11 @@ fn discord(s: &Settings, m: &Message) -> Result<Outgoing, &'static str> {
         body.as_object_mut().map(|body| body.remove("username"));
     }
     let url = web(&need(s, "url", "Discord needs a webhook url")?)?;
+    match &m.note.image {
+        Some(Image { url: Some(link), .. }) => body["embeds"] = json!([{ "image": { "url": link } }]),
+        Some(Image { png, url: None }) => return Ok(upload(url, &json!({ "payload_json": body }), "files[0]", png)),
+        None => {}
+    }
     Ok(post(url, Vec::new(), &body))
 }
 
@@ -392,6 +430,20 @@ fn telegram(s: &Settings, m: &Message) -> Result<Outgoing, &'static str> {
         }
     }
     let base = endpoint(s, "apiUrl", "https://api.telegram.org")?;
+    if let Some(image) = &m.note.image {
+        // A photo carries its words as a caption, which is shorter than a message.
+        if let Some(fields) = body.as_object_mut() {
+            fields.remove("text");
+            fields.remove("disable_web_page_preview");
+        }
+        body["caption"] = json!(cut(&text, 1024));
+        return Ok(upload(
+            format!("{base}/bot{token}/sendPhoto"),
+            &body,
+            "photo",
+            &image.png,
+        ));
+    }
     Ok(post(format!("{base}/bot{token}/sendMessage"), Vec::new(), &body))
 }
 
@@ -407,6 +459,9 @@ fn teams(s: &Settings, m: &Message) -> Result<Outgoing, &'static str> {
         blocks.push(section);
     }
     blocks.push(block(&m.text));
+    if let Some(url) = picture_url(m) {
+        blocks.push(json!({ "type": "Image", "url": url, "altText": "The panel of the alert" }));
+    }
     let mut card = json!({ "type": "AdaptiveCard", "version": "1.4", "body": blocks });
     if !m.note.url.is_empty() {
         card["actions"] = json!([{ "type": "Action.OpenUrl", "title": "Alerts", "url": m.note.url }]);
@@ -531,6 +586,9 @@ fn pushover(s: &Settings, m: &Message) -> Result<Outgoing, &'static str> {
         body["html"] = json!(1);
     }
     let url = endpoint(s, "apiUrl", "https://api.pushover.net/1/messages.json")?;
+    if let Some(image) = &m.note.image {
+        return Ok(upload(url, &body, "attachment", &image.png));
+    }
     Ok(post(url, Vec::new(), &body))
 }
 
@@ -846,6 +904,7 @@ pub fn check(kind: &str, settings: &Settings) -> Result<(), &'static str> {
         common_annotations: Default::default(),
         alerts: Vec::new(),
         url: String::new(),
+        image: None,
     };
     let message = Message {
         note: &note,

@@ -111,6 +111,14 @@ const SETTINGS: &[(&str, Check)] = &[
     ("query_history.enabled", flag),
     ("snapshots.enabled", flag),
     ("unified_alerting.execute_alerts", flag),
+    ("unified_alerting.screenshots.capture", flag),
+    ("unified_alerting.screenshots.capture_timeout", |v| {
+        crate::alerting::duration(v).is_some_and(|seconds| (1..=30).contains(&seconds))
+    }),
+    ("unified_alerting.screenshots.max_concurrent_screenshots", |v| {
+        positive(v) && v.len() < 3
+    }),
+    ("unified_alerting.screenshots.upload_external_image_storage", flag),
     ("security.allow_embedding", flag),
     ("security.content_security_policy", flag),
     ("security.content_security_policy_template", policy),
