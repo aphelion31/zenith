@@ -1554,11 +1554,11 @@ route	/d/:uid/:slug?	todo	View with time range, refresh, variables and panel typ
 route	/dashboard-solo/:type/:slug	todo
 route	/dashboard/:type/:slug	todo
 route	/dashboard/assistant-preview/*	todo
-route	/dashboard/import	todo
+route	/dashboard/import	done	/dashboard/import with data source placeholders
 route	/dashboard/new	done	Creates an empty dashboard, then panels are added in the editor
 route	/dashboard/new-with-ds/:datasourceUid	todo
 route	/dashboard/recently-deleted	todo
-route	/dashboard/snapshots	todo
+route	/dashboard/snapshots	done	/dashboard/snapshots lists, opens the stored copy and deletes
 route	/dashboards	done	List with title search, tags, folders and stars
 route	/dashboards/embedding-test	todo
 route	/dashboards/f/:uid	done	Folder listing
@@ -1579,7 +1579,7 @@ route	/frontend	todo
 route	/goto/*	todo
 route	/infrastructure	todo
 route	/invite/:code	n/a	People sign in only through Orbit, Zenith sends no invitations
-route	/library-panels	todo
+route	/library-panels	done	/library-panels lists, renames and deletes
 route	/login	n/a	People sign in only through Orbit
 route	/monitoring	todo
 route	/notifications	todo
@@ -1595,17 +1595,17 @@ route	/org/teams/edit/:uid/:page?	done	/admin/teams/{id}
 route	/org/teams/new	done	Form on /admin/teams
 route	/org/users	done	/admin/users
 route	/org/users/invite	n/a	People sign in only through Orbit: Zenith sends no invitations, add them on /admin/users
-route	/playlists	todo
-route	/playlists/edit/:uid	todo
-route	/playlists/new	todo
-route	/playlists/play/:uid	todo
+route	/playlists	done	/playlists
+route	/playlists/edit/:uid	done	/playlists/{uid}
+route	/playlists/new	done	Form on /playlists
+route	/playlists/play/:uid	done	/playlists/{uid}/play
 route	/plugins	n/a	Zenith is one binary without plugins
 route	/plugins/:pluginId/	n/a	Zenith is one binary without plugins
 route	/plugins/browse	n/a	Zenith is one binary without plugins
-route	/profile	todo
-route	/profile/notifications	todo
+route	/profile	done	/profile: orgs, teams, preferences, limits
+route	/profile/notifications	n/a	Zenith has no in-app notification inbox
 route	/profile/password	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
-route	/profile/select-org	todo
+route	/profile/select-org	done	Switch on /profile
 route	/sandbox/benchmarks	todo
 route	/sandbox/test	todo
 route	/signup	n/a	People sign in only through Orbit, which creates the account on first visit

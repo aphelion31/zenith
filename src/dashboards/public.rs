@@ -39,7 +39,7 @@ pub fn router() -> Router<AppState> {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Settings {
+pub(crate) struct Settings {
     is_enabled: Option<bool>,
     annotations_enabled: Option<bool>,
     time_selection_enabled: Option<bool>,
@@ -96,7 +96,7 @@ async fn one(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -
 }
 
 /// The token is always generated here, never taken from the request.
-async fn create(
+pub(crate) async fn create(
     me: Session,
     State(pool): State<PgPool>,
     Path(uid): Path<String>,
@@ -128,7 +128,7 @@ async fn create(
     load(&pool, me.org_id, dashboard).await
 }
 
-async fn update(
+pub(crate) async fn update(
     me: Session,
     State(pool): State<PgPool>,
     Path((uid, link)): Path<(String, String)>,
@@ -160,7 +160,7 @@ async fn update(
     load(&pool, me.org_id, dashboard).await
 }
 
-async fn remove(
+pub(crate) async fn remove(
     me: Session,
     State(pool): State<PgPool>,
     Path((uid, link)): Path<(String, String)>,
@@ -179,7 +179,7 @@ async fn remove(
     Ok(Json(json!({ "message": "Public link deleted" })))
 }
 
-async fn list(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
+pub(crate) async fn list(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
     let links: Value = sqlx::query_scalar(
         "SELECT coalesce(jsonb_agg(jsonb_build_object(
              'uid', p.uid, 'accessToken', p.access_token, 'dashboardUid', d.uid, 'title', d.title,

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Snapshots | Zenith{% endblock %}
+{% block content %}
+<h1>Snapshots</h1>
+{% if snapshots.is_empty() %}
+<div class="nodata"><p>No snapshots yet. A snapshot is a copy of a dashboard as it was, made through the snapshot API.</p></div>
+{% else %}
+<ul class="boards">
+  {% for s in snapshots %}
+  <li><div>
+    <a class="board" href="{{ shell.base.url("/dashboard/snapshot/") }}{{ s.key }}">{% if s.name.is_empty() %}Unnamed snapshot{% else %}{{ s.name }}{% endif %}</a>
+    <p class="muted"><span>Taken {{ s.created }}</span>{% if let Some(end) = s.expires %}<span>Ends {{ end }}</span>{% endif %}</p>
+  </div></li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

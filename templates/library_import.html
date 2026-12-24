@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Import dashboard | Zenith{% endblock %}
+{% block content %}
+<h1>Import a dashboard</h1>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+<form class="stack" method="post">
+  <label for="json">Dashboard JSON</label>
+  <textarea class="textarea mono" id="json" name="json" rows="12" spellcheck="false" required>{{ json }}</textarea>
+  {% if !inputs.is_empty() %}
+  <p>This file was exported with placeholders. Choose the source for each.</p>
+  {% for (name, label, kind) in inputs %}
+  <label for="input_{{ name }}">{{ label }} ({{ kind }})</label>
+  <select class="select" id="input_{{ name }}" name="input_{{ name }}" required>
+    {% for (uid, source, source_kind) in sources %}{% if source_kind == kind %}<option value="{{ uid }}">{{ source }}</option>{% endif %}{% endfor %}
+  </select>
+  {% endfor %}
+  {% endif %}
+  <label class="check"><input type="checkbox" name="overwrite"{% if overwrite %} checked{% endif %}> Replace a dashboard with the same uid or title</label>
+  <div class="actions"><button class="btn" type="submit">Import</button></div>
+</form>
+{% endblock %}

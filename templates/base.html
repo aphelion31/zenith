@@ -48,7 +48,7 @@
   {% block content %}{% endblock %}
 </main>
 {% if let Some(user) = shell.user %}
-<footer class="muted">Signed in as {{ user.email }}</footer>
+<footer class="muted">Signed in as <a class="link" href="{{ shell.base.url("/profile") }}">{{ user.email }}</a></footer>
 {% endif %}
 </body>
 </html>

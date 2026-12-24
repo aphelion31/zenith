@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Profile | Zenith{% endblock %}
+{% block content %}
+<h1>Profile</h1>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+{% if let Some(user) = shell.user %}
+<p>{{ name }}, {{ user.email }}. Your name and email come from Orbit.</p>
+<h2>Orgs</h2>
+<ul class="boards">
+  {% for o in user.orgs %}
+  <li>
+    <div><strong>{{ o.name }}</strong><p class="muted">{{ o.role }}</p></div>
+    {% if o.org_id == user.org_id %}<span class="tag">Current</span>{% else %}
+    <form method="post">
+      <input type="hidden" name="org" value="{{ o.org_id }}">
+      <button class="btn" data-variant="outline" type="submit" name="action" value="org">Switch<span class="sr-only"> to {{ o.name }}</span></button>
+    </form>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+<h2>Teams</h2>
+{% if teams.is_empty() %}<p class="muted">You are in no team of this org.</p>{% else %}<ul>{% for t in teams %}<li>{{ t }}</li>{% endfor %}</ul>{% endif %}
+<h2>Preferences</h2>
+<form class="stack" method="post">
+  <label for="theme">Theme</label>
+  <select class="select" id="theme" name="theme">{% for (value, label) in themes %}<option value="{{ value }}"{% if *value == theme %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  <label for="timezone">Time zone, such as utc or Asia/Jakarta</label>
+  <input class="input" id="timezone" name="timezone" value="{{ timezone }}" maxlength="50">
+  <label for="weekStart">Week starts on</label>
+  <select class="select" id="weekStart" name="weekStart">{% for (value, label) in days %}<option value="{{ value }}"{% if *value == week_start %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  <label for="home">Home dashboard uid</label>
+  <input class="input" id="home" name="home" value="{{ home }}" maxlength="40">
+  <div class="actions"><button class="btn" type="submit">Save preferences</button></div>
+</form>
+{% if !quotas.is_empty() %}
+<h2>Limits</h2>
+<dl class="values">{% for (what, used, limit) in quotas %}<div><dt>{{ what }}</dt><dd>{{ used }} used, {% if *limit < 0 %}no limit{% else %}limit {{ limit }}{% endif %}</dd></div>{% endfor %}</dl>
+{% endif %}
+{% endblock %}

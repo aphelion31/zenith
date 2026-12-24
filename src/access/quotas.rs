@@ -64,7 +64,7 @@ async fn current(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>,
     list(&pool, "org", me.org_id, &ORG_TARGETS).await
 }
 
-async fn mine(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
+pub(crate) async fn mine(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
     list(&pool, "user", me.account_id, &USER_TARGETS).await
 }
 

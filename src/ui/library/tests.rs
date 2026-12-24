@@ -1,0 +1,139 @@
+//! Content pages through the full router, forms posted without script.
+
+use axum::{
+    body::Body,
+    http::{Request, header},
+};
+use serde_json::json;
+use sqlx::PgPool;
+use tower::ServiceExt as _;
+
+use crate::{AppState, sso, tests::call};
+
+/// GET, or POST of a form when `form` is given. Returns status, `location` and body.
+async fn send(pool: &PgPool, role: &str, path: &str, form: Option<&str>) -> (u16, String, String) {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::SystemTime::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    let mut claims = sso::tests::claims(role, now + 60);
+    claims["email"] = json!(format!("{role}@example.com"));
+    let mut req = Request::builder()
+        .uri(path)
+        .header(sso::HEADER, sso::tests::sign(sso::tests::SECRET, &claims));
+    if form.is_some() {
+        req = req
+            .method("POST")
+            .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded");
+    }
+    let state = AppState {
+        pool: pool.clone(),
+        secret: sso::Secret::new(sso::tests::SECRET).unwrap(),
+    };
+    let req = req.body(Body::from(form.unwrap_or_default().to_owned())).unwrap();
+    let res = crate::app(state).oneshot(req).await.unwrap();
+    let status = res.status().as_u16();
+    let location = res
+        .headers()
+        .get(header::LOCATION)
+        .map(|v| v.to_str().unwrap().to_owned());
+    let body = axum::body::to_bytes(res.into_body(), 1 << 22).await.unwrap();
+    (
+        status,
+        location.unwrap_or_default(),
+        String::from_utf8_lossy(&body).into_owned(),
+    )
+}
+
+const ADMIN: Option<&str> = Some("superadmin");
+
+async fn board(pool: &PgPool, uid: &str, title: &str) {
+    let body = json!({ "dashboard": { "uid": uid, "title": title, "tags": ["wall"] } });
+    assert_eq!(call(pool, "POST", "/api/dashboards/db", ADMIN, Some(body)).await.0, 200);
+}
+
+#[sqlx::test]
+async fn profile_saves_preferences_and_switches_org_without_script(pool: PgPool) {
+    let (status, _, html) = send(&pool, "superadmin", "/profile", None).await;
+    assert!(status == 200 && html.contains("superadmin@example.com"));
+    let form = "theme=dark&timezone=utc&weekStart=&home=";
+    assert_eq!(send(&pool, "superadmin", "/profile", Some(form)).await.0, 303);
+    let made = call(&pool, "POST", "/api/orgs", ADMIN, Some(json!({ "name": "Ops" })))
+        .await
+        .1;
+    let form = format!("org={}&action=org", made["orgId"]);
+    assert_eq!(send(&pool, "superadmin", "/profile", Some(&form)).await.0, 303);
+    let (_, _, html) = send(&pool, "superadmin", "/profile", None).await;
+    assert!(html.contains("Switch<span class=\"sr-only\"> to Main"), "{html}");
+    let (status, _, _) = send(&pool, "user", "/profile", Some(&form)).await;
+    assert_eq!(status, 404);
+}
+
+#[sqlx::test]
+async fn a_playlist_is_made_played_and_deleted(pool: PgPool) {
+    board(&pool, "one", "<b>One").await;
+    board(&pool, "two", "Two").await;
+    let form = "name=Wall&interval=30s&items=one%0D%0Atag%3Awall";
+    assert_eq!(send(&pool, "superadmin", "/playlists", Some(form)).await.0, 303);
+    let found = call(&pool, "GET", "/api/playlists", ADMIN, None).await.1;
+    let path = format!("/playlists/{}", found[0]["uid"].as_str().unwrap());
+    let (_, _, html) = send(&pool, "user", &format!("{path}/play?at=1"), None).await;
+    assert!(html.contains("content=\"30;url=") && html.contains("?at=2") && !html.contains("<b>"));
+    assert_eq!(
+        send(&pool, "user", &path, Some("action=delete&confirm=on")).await.0,
+        403
+    );
+    assert_eq!(send(&pool, "user", "/playlists", Some(form)).await.0, 403);
+    assert_eq!(
+        send(&pool, "superadmin", &path, Some("action=delete&confirm=on"))
+            .await
+            .0,
+        303
+    );
+}
+
+#[sqlx::test]
+async fn a_dashboard_is_imported_and_made_public(pool: PgPool) {
+    assert_eq!(send(&pool, "user", "/dashboard/import", None).await.0, 403);
+    let (status, _, html) = send(&pool, "superadmin", "/dashboard/import", Some("json=nope")).await;
+    assert!(status == 400 && html.contains("not a dashboard"));
+    let (status, location, _) = send(
+        &pool,
+        "superadmin",
+        "/dashboard/import",
+        Some("json=%7B%22uid%22%3A%22imp%22%2C%22title%22%3A%22In%22%7D"),
+    )
+    .await;
+    assert_eq!((status, location.as_str()), (303, "/d/imp"));
+
+    let form = "dashboard=imp&action=add";
+    assert_eq!(send(&pool, "user", "/dashboards/shared", Some(form)).await.0, 403);
+    assert_eq!(send(&pool, "superadmin", "/dashboards/shared", Some(form)).await.0, 303);
+    let (_, _, html) = send(&pool, "superadmin", "/dashboards/shared", None).await;
+    assert!(html.contains("Open to anyone") && html.contains("value=\"disable\""));
+}
+
+#[sqlx::test]
+async fn snapshots_and_library_panels_are_listed_and_deleted(pool: PgPool) {
+    let (_, _, html) = send(&pool, "user", "/dashboard/snapshots", None).await;
+    assert!(html.contains("No snapshots yet"));
+    let body = json!({ "name": "<i>Then", "dashboard": { "title": "Then" } });
+    let made = call(&pool, "POST", "/api/snapshots", ADMIN, Some(body)).await.1;
+    let path = format!("/dashboard/snapshot/{}", made["key"].as_str().unwrap());
+    let (_, _, html) = send(&pool, "user", "/dashboard/snapshots", None).await;
+    assert!(html.contains(&path) && !html.contains("<i>"));
+    assert_eq!(send(&pool, "user", &path, Some("confirm=on")).await.0, 403);
+    assert_eq!(send(&pool, "superadmin", &path, Some("confirm=on")).await.0, 303);
+
+    let body = json!({ "name": "Shared", "kind": 1, "uid": "lib", "model": {} });
+    assert_eq!(
+        call(&pool, "POST", "/api/library-elements", ADMIN, Some(body)).await.0,
+        200
+    );
+    let form = "uid=lib&version=1&name=Renamed&action=save";
+    assert_eq!(send(&pool, "superadmin", "/library-panels", Some(form)).await.0, 303);
+    let (_, _, html) = send(&pool, "user", "/library-panels", None).await;
+    assert!(html.contains("Renamed") && !html.contains("name=\"uid\""));
+    let form = "uid=lib&action=delete&confirm=on";
+    assert_eq!(send(&pool, "superadmin", "/library-panels", Some(form)).await.0, 303);
+}
