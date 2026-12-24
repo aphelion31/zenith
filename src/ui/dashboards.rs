@@ -106,7 +106,11 @@ pub fn router() -> Router<AppState> {
 
 /// Where the panels of a page stand, as a stylesheet: the page may not carry `style` attributes.
 async fn grid_sheet(Query(asked): Query<HashMap<String, String>>) -> Response {
-    match layout::sheet(asked.get("p").map_or("", String::as_str)) {
+    let css = match asked.get("auto") {
+        Some(spec) => layout::auto_sheet(spec),
+        None => layout::sheet(asked.get("p").map_or("", String::as_str)),
+    };
+    match css {
         Some(css) => (
             [
                 (header::CONTENT_TYPE, "text/css; charset=utf-8"),
@@ -339,7 +343,7 @@ async fn create(
     };
     let title = form.get("title").cloned().unwrap_or_default();
     let save = store::Save {
-        dashboard: json!({ "title": title, "panels": [] }),
+        dashboard: json!({ "title": title, "panels": [], "layout": { "kind": "AutoGridLayout" } }),
         folder_uid: None,
         folder_id: None,
         message: None,
@@ -912,6 +916,11 @@ struct View {
     notes: Vec<&'static str>,
     /// The stylesheet that places the panels, empty when they just follow each other.
     sheet: String,
+    /// The panels wrap as equal boxes.
+    auto: bool,
+    /// The open tab, and every tab as (name, address, open).
+    tab: Option<String>,
+    tabs: Vec<(String, String, bool)>,
     panels: Vec<PanelView>,
     can_edit: bool,
     variables: Vec<Variable>,
@@ -941,6 +950,8 @@ struct Solo {
     notes: Vec<&'static str>,
     /// The stylesheet that places the panels, empty when they just follow each other.
     sheet: String,
+    /// The panels wrap as equal boxes.
+    auto: bool,
     panels: Vec<PanelView>,
 }
 
@@ -1215,6 +1226,7 @@ async fn screen(
     let carried = |key: &str| {
         key == "viewPanel"
             || key == "panelId"
+            || key == "dtab"
             || table::owns(key)
             || ["var-", "row-", "ann-"].iter().any(|p| key.starts_with(p))
     };
@@ -1264,10 +1276,26 @@ async fn screen(
     );
     let panels: Vec<PanelView> = drawn.into_iter().map(|(_, view)| view).collect();
     // One panel shown alone takes the whole page.
-    let sheet = match one {
-        Some(_) => String::new(),
-        None => placing(&base, &panels),
+    let auto = layout::auto(board).filter(|_| one.is_none());
+    let sheet = match (&one, &auto) {
+        (Some(_), _) => String::new(),
+        (None, Some(auto)) => base.url(&format!("/grid.css?auto={}", auto.spec())),
+        (None, None) => placing(&base, &panels),
     };
+    let auto = auto.is_some();
+    let names = match one {
+        Some(_) => Vec::new(),
+        None => layout::tabs(board),
+    };
+    let tab = layout::open_tab(&names, &params).map(str::to_owned);
+    let tabs: Vec<(String, String, bool)> = names
+        .into_iter()
+        .map(|name| {
+            let url = flip(&path, &pairs, "dtab", &encode(&name));
+            let current = tab.as_deref() == Some(&name);
+            (name, url, current)
+        })
+        .collect();
     // A moving time axis needs the data read again even when no refresh is chosen.
     let every = match when.refresh {
         "" if board["liveNow"] == true && when.to == "now" && often_enough("10s") => "10s",
@@ -1288,6 +1316,7 @@ async fn screen(
                 updated_text,
                 notes,
                 sheet,
+                auto,
                 panels,
             },
         );
@@ -1341,6 +1370,9 @@ async fn screen(
             updated_text,
             notes,
             sheet,
+            auto,
+            tab,
+            tabs,
             panels,
             can_edit: offer_edits,
             editor: can_edit,
@@ -1385,6 +1417,8 @@ struct Editor {
     height: String,
     column: String,
     row: String,
+    /// The tab the panel stands on.
+    tab: String,
     source: String,
     content: String,
     modes: [(&'static str, &'static str); 3],
@@ -1473,6 +1507,12 @@ fn apply(panel: &mut Value, form: &HashMap<String, String>, sources: &[Source]) 
     }
     let width = field("width").parse::<u64>().unwrap_or(12).clamp(1, 24);
     panel["gridPos"]["w"] = json!(width);
+    if let Some(tab) = form.get("tab").map(|t| t.trim()) {
+        match (tab.is_empty(), panel.as_object_mut()) {
+            (true, Some(map)) => drop(map.remove("tab")),
+            _ => panel["tab"] = json!(tab),
+        }
+    }
     // An empty field keeps what the panel has.
     let number = |name: &str| field(name).parse::<u64>().ok();
     if let Some(height) = number("height") {
@@ -1606,6 +1646,7 @@ fn editor(
         height: cell(&panel["gridPos"]["h"], 0),
         column: cell(&panel["gridPos"]["x"], 1),
         row: cell(&panel["gridPos"]["y"], 1),
+        tab: text(&panel["tab"]),
         content: text(&panel["options"]["content"]),
         modes: markdown::MODES,
         mode: text(&panel["options"]["mode"]),
