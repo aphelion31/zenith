@@ -1,14 +1,18 @@
 <figure class="zchart">
   <figcaption><h3 id="{{ id }}-h">{{ title }}</h3></figcaption>
-  <svg class="map" data-zoom viewBox="{{ view }}" role="img" aria-labelledby="{{ id }}-h {{ id }}-d">
+  <svg class="map" data-zoom{% if !tile_base.is_empty() %} data-tiles="{{ tile_base }}"{% endif %} viewBox="{{ view }}" role="img" aria-labelledby="{{ id }}-h {{ id }}-d">
     <desc id="{{ id }}-d">World map with {{ places.len() }} places, listed in the table below.</desc>
     {% if tiles.is_empty() %}<path class="land" d="{{ land }}" />{% endif %}
-    {% for t in tiles %}<image href="{{ t.href }}" x="{{ t.x }}" y="{{ t.y }}" width="{{ t.size }}" height="{{ t.size }}" preserveAspectRatio="none" />{% endfor %}
+    {% for t in tiles %}<image class="tile" href="{{ t.href }}" x="{{ t.x }}" y="{{ t.y }}" width="{{ t.size }}" height="{{ t.size }}" preserveAspectRatio="none" />{% endfor %}
+    {% for d in shapes %}<path class="shape" d="{{ d }}" vector-effect="non-scaling-stroke" />{% endfor %}
+    {% if !night.is_empty() %}<path class="night" d="{{ night }}"><title>Night at the end of the range</title></path>{% endif %}
+    {% if !links.is_empty() %}<path class="route" d="{{ links }}" vector-effect="non-scaling-stroke" />{% endif %}
+    {% for p in photos %}<image href="{{ p.href }}" x="{{ p.lon - 5.0 }}" y="{{ p.y - 5.0 }}" width="10" height="10" />{% endfor %}
     {% for (style, d) in routes %}<path class="route s{{ style }}" d="{{ d }}" vector-effect="non-scaling-stroke" />{% endfor %}
     {% for p in places %}<circle class="place s{{ p.style }} {{ p.level }}{% if p.spot %} spot{% endif %}" cx="{{ p.lon }}" cy="{{ p.y }}" r="{{ p.radius }}"><title>{{ p.name }} {{ p.text }} {{ p.words }}</title></circle>{% endfor %}
   </svg>
   {% if !layers.is_empty() %}<ul class="listing">{% for (style, name) in layers %}<li><span class="s{{ style }}">●</span> {{ name }}</li>{% endfor %}</ul>{% endif %}
-  {% if !tiles.is_empty() %}<p class="muted zone">{% if !credit.is_empty() %}Map: {{ credit }}. {% endif %}Tiles cover the saved view.</p>{% endif %}
+  {% if !tiles.is_empty() %}<p class="muted zone">{% if !credit.is_empty() %}Map: {{ credit }}. {% endif %}Without script the tiles cover the saved view only.</p>{% endif %}
   {% for note in notes %}<p class="muted zone">{{ note }}</p>{% endfor %}
   {% if lost > 0 %}<p class="muted zone">Not on the map: {{ lost }}. Their position or country is not known.</p>{% endif %}
   {% if places.is_empty() %}<p class="nodata">No places for this period. The query needs latitude and longitude, a geohash, or a country.</p>{% else %}
