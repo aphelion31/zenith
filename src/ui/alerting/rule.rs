@@ -104,7 +104,7 @@ fn duration(seconds: u32) -> String {
 }
 
 fn is_profiles(kind: &str) -> bool {
-    matches!(kind, "pyroscope" | "grafana-pyroscope-datasource")
+    matches!(kind, "parca" | "pyroscope" | "grafana-pyroscope-datasource")
 }
 
 #[derive(Clone, Default)]

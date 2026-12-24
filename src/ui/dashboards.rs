@@ -2275,6 +2275,18 @@ fn editor(
     } else {
         source
     };
+    // A source that is not a stored one, such as a variable or a built-in one, stays chosen.
+    // Without its own option the browser would choose another, and saving would rewrite the queries.
+    let mut sources = sources;
+    if !source.is_empty() && !sources.iter().any(|s| s.uid == source) {
+        let name = source.clone();
+        sources.push(Source {
+            uid: source.clone(),
+            name,
+            kind: String::new(),
+            usable: false,
+        });
+    }
     let source_kind = sources
         .iter()
         .find(|s| s.uid == source)

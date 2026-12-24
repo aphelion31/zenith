@@ -38,7 +38,7 @@ enum Fields {
 }
 
 /// (type, name, what it reads, settings)
-const TYPES: [(&str, &str, &str, Fields); 18] = [
+const TYPES: [(&str, &str, &str, Fields); 19] = [
     (
         "prometheus",
         "Prometheus",
@@ -103,6 +103,7 @@ const TYPES: [(&str, &str, &str, Fields); 18] = [
         "Profiles from a Pyroscope server.",
         Fields::Http,
     ),
+    ("parca", "Parca", "Profiles from a Parca server.", Fields::Http),
     (
         "cloudwatch",
         "CloudWatch",
@@ -205,6 +206,21 @@ fn extras(kind: &str) -> &'static [Setup] {
                 "Azure audience, when not the usual one",
                 Setting,
             ),
+            (
+                "exemplarTraceIdDestinations.0.name",
+                "Exemplars: label that holds the trace id",
+                Setting,
+            ),
+            (
+                "exemplarTraceIdDestinations.0.datasourceUid",
+                "Exemplars: uid of the trace source",
+                Setting,
+            ),
+            (
+                "exemplarTraceIdDestinations.0.url",
+                "Exemplars: or an address, ${__value.raw} is the id",
+                Setting,
+            ),
         ],
         "influxdb" => &[
             (
@@ -223,13 +239,44 @@ fn extras(kind: &str) -> &'static [Setup] {
             ("organization", "Organization, for Flux", Setting),
             ("defaultBucket", "Bucket, for Flux", Setting),
             ("token", "Token, for InfluxDB 2 and 3", Secret),
+            ("insecureGrpc", "Connect to FlightSQL without TLS", Flag),
         ],
         "elasticsearch" | "grafana-opensearch-datasource" => SEARCH,
-        "tempo" => &[(
-            "streamingEnabled.search",
-            "Show a search in explore while it still runs",
-            Flag,
+        "loki" => &[
+            (
+                "splitDuration",
+                "Ask long ranges in parts this long, such as 1d",
+                Setting,
+            ),
+            ("shardSplitting", "Ask large queries one stream shard at a time", Flag),
+            (
+                "logsDataplane",
+                "Answer the query API in the log data plane shape",
+                Flag,
+            ),
+        ],
+        "alertmanager" => &[(
+            "implementation",
+            "Kind of Alertmanager",
+            Choice(&[("", "Prometheus"), ("mimir", "Mimir"), ("cortex", "Cortex")]),
         )],
+        "tempo" => &[
+            (
+                "streamingEnabled.search",
+                "Show a search in explore while it still runs",
+                Flag,
+            ),
+            (
+                "serviceMap.datasourceUid",
+                "Service graph: uid of the Prometheus source",
+                Setting,
+            ),
+            (
+                "tracesToLogsV2.datasourceUid",
+                "Trace to logs: uid of the Loki source",
+                Setting,
+            ),
+        ],
         "cloudwatch" => &[
             ("authType", "Sign in with", Choice(AWS_PROVIDERS)),
             ("defaultRegion", "Default region, such as eu-west-1", Setting),
@@ -283,7 +330,10 @@ fn extra_of(source: &Value, &(key, label, store): &Setup) -> Extra {
     let stored = source["secureJsonFields"][key] == true;
     let mut options: Vec<(String, String)> = Vec::new();
     let (shape, value, on) = match store {
-        Store::Setting => ("text", text(&json_data[key]), false),
+        Store::Setting => {
+            let path = format!("/{}", key.replace('.', "/"));
+            ("text", json_data.pointer(&path).map(text).unwrap_or_default(), false)
+        }
         Store::User => ("text", text(&source["user"]), false),
         Store::Secret => ("secret", String::new(), stored),
         Store::SecretText => ("lines", String::new(), stored),
@@ -608,6 +658,44 @@ fn form_of(base: &Base, shell: Shell, source: &Value, can_edit: bool, server: &S
     }
 }
 
+/// Writes `value` at a path such as `0.name` inside `at`, where a number is a place in a list.
+/// An empty value removes it, and with it whatever is left empty.
+fn set_path(at: &mut Value, path: &str, value: &str) {
+    let (key, rest) = path.split_once('.').map_or((path, None), |(k, r)| (k, Some(r)));
+    let index = key.parse::<usize>().ok();
+    if at.is_null() {
+        if value.is_empty() {
+            return;
+        }
+        *at = if index.is_some() { json!([]) } else { json!({}) };
+    }
+    let mut child = match (index, &*at) {
+        (Some(i), Value::Array(list)) => list.get(i).cloned().unwrap_or_default(),
+        (None, Value::Object(map)) => map.get(key).cloned().unwrap_or_default(),
+        // Stored as something else, set through the API. It stays.
+        _ => return,
+    };
+    match rest {
+        Some(rest) => set_path(&mut child, rest, value),
+        None if value.is_empty() => child = Value::Null,
+        None => child = json!(value),
+    }
+    match (index, &mut *at) {
+        (Some(i), Value::Array(list)) => match (i < list.len(), child.is_null()) {
+            (true, true) => drop(list.remove(i)),
+            (true, false) => list[i] = child,
+            (false, false) => list.push(child),
+            (false, true) => {}
+        },
+        (None, Value::Object(map)) if child.is_null() => drop(map.remove(key)),
+        (None, Value::Object(map)) => drop(map.insert(key.to_owned(), child)),
+        _ => {}
+    }
+    if at.as_array().is_some_and(Vec::is_empty) || at.as_object().is_some_and(Map::is_empty) {
+        *at = Value::Null;
+    }
+}
+
 /// The API request body: what is stored, with what the form shows written over it.
 fn settings(old: &Value, form: &HashMap<String, String>) -> Value {
     let field = |name: &str| form.get(name).map(|v| v.trim()).unwrap_or_default();
@@ -620,11 +708,15 @@ fn settings(old: &Value, form: &HashMap<String, String>) -> Value {
             secrets.insert(secret, json!(value));
         }
     };
-    let mut put = |key: &str, value: &str| {
-        if value.is_empty() {
-            json_data.remove(key);
-        } else {
-            json_data.insert(key.to_owned(), json!(value));
+    let mut put = |key: &str, value: &str| match key.split_once('.') {
+        None if value.is_empty() => drop(json_data.remove(key)),
+        None => drop(json_data.insert(key.to_owned(), json!(value))),
+        Some((first, rest)) => {
+            let mut group = json_data.remove(first).unwrap_or(Value::Null);
+            set_path(&mut group, rest, value);
+            if !group.is_null() {
+                json_data.insert(first.to_owned(), group);
+            }
         }
     };
     let mut body = json!({

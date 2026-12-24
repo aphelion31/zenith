@@ -421,6 +421,8 @@ pub(super) fn fields(kind: &str) -> &'static [Field] {
         "jaeger" => JAEGER,
         "zipkin" => ZIPKIN,
         "pyroscope" | "grafana-pyroscope-datasource" => PYROSCOPE,
+        // The same boxes, without the flame graph node limit it does not read.
+        "parca" => &PYROSCOPE[..PYROSCOPE.len() - 1],
         "cloudwatch" => CLOUDWATCH,
         "grafana-azure-monitor-datasource" => AZURE,
         "stackdriver" => GOOGLE,

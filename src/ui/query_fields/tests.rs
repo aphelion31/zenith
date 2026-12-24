@@ -28,6 +28,7 @@ fn every_queryable_kind_has_fields() {
         "zipkin",
         "pyroscope",
         "grafana-pyroscope-datasource",
+        "parca",
         "cloudwatch",
         "grafana-azure-monitor-datasource",
         "stackdriver",

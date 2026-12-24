@@ -292,3 +292,35 @@ fn every_kind_with_query_boxes_has_a_source_form() {
         assert_eq!(queryable, kind != "alertmanager", "{kind}");
     }
 }
+
+#[test]
+fn settings_inside_objects_and_lists_come_back_unchanged() {
+    for (kind, stored) in [
+        (
+            "prometheus",
+            json!({ "exemplarTraceIdDestinations": [{ "name": "traceID", "datasourceUid": "tempo", "urlDisplayLabel": "Trace" }] }),
+        ),
+        (
+            "tempo",
+            json!({ "serviceMap": { "datasourceUid": "prom" }, "tracesToLogsV2": { "datasourceUid": "loki", "spanStartTimeShift": "1m" } }),
+        ),
+        ("loki", json!({ "splitDuration": "1d" })),
+    ] {
+        let old = json!({ "type": kind, "jsonData": stored });
+        let form: HashMap<String, String> = extras(kind)
+            .iter()
+            .map(|setup| (format!("x_{}", setup.0), extra_of(&old, setup).value))
+            .collect();
+        assert_eq!(settings(&old, &form)["jsonData"], stored, "{kind}");
+    }
+    let old = json!({ "type": "tempo", "jsonData": {} });
+    let form = HashMap::from([("x_serviceMap.datasourceUid".to_owned(), "prom".to_owned())]);
+    assert_eq!(settings(&old, &form)["jsonData"]["serviceMap"]["datasourceUid"], "prom");
+    let cleared = HashMap::from([("x_exemplarTraceIdDestinations.0.name".to_owned(), String::new())]);
+    let old = json!({ "type": "prometheus", "jsonData": { "exemplarTraceIdDestinations": [{ "name": "traceID" }] } });
+    assert!(
+        settings(&old, &cleared)["jsonData"]
+            .get("exemplarTraceIdDestinations")
+            .is_none()
+    );
+}
