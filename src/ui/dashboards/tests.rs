@@ -1228,3 +1228,25 @@ async fn the_date_patterns_reach_the_browser(pool: PgPool) {
     let (_, _, app) = send(&pool, "user", "/static/app.js", None).await;
     assert!(app.contains("window.zenithDates"));
 }
+
+#[sqlx::test]
+async fn a_panel_action_runs_only_as_saved_and_confirmed(pool: PgPool) {
+    let action = json!({ "title": "Silence", "type": "fetch", "confirmation": "Really?",
+        "fetch": { "method": "POST", "url": "/api/org" } });
+    let board = json!({ "uid": "act", "title": "Act", "panels": [
+        { "id": 1, "type": "text", "fieldConfig": { "defaults": { "actions": [action] } } }] });
+    root(&pool, "POST", "/api/dashboards/db", json!({ "dashboard": board })).await;
+    let (_, _, shown) = send(&pool, "user", "/d/act", None).await;
+    assert!(
+        shown.contains("/d/act/action/1/0?") && shown.contains("Really?"),
+        "{shown}"
+    );
+    let (status, _, said) = send(&pool, "user", "/d/act/action/1/0", Some("")).await;
+    assert_eq!(status, 400, "{said}");
+    let (status, _, said) = send(&pool, "user", "/d/act/action/1/0", Some("confirm=on")).await;
+    assert!(status == 502 && said.contains("actions_allow_post_url"), "{said}");
+    assert_eq!(
+        send(&pool, "user", "/d/act/action/1/1", Some("confirm=on")).await.0,
+        404
+    );
+}

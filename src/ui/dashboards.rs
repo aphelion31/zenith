@@ -728,6 +728,7 @@ pub(super) struct PanelView {
     grows: bool,
     /// Whether its queries returned anything, `None` when it asked for nothing.
     has_data: Option<bool>,
+    actions: Vec<panels::actions::Button>,
 }
 
 #[derive(Template)]
@@ -881,6 +882,7 @@ async fn draw_marked(
         alone: None,
         grows: false,
         has_data: None,
+        actions: Vec::new(),
     };
     let (range, moved) = conditions::panel_range(&panel, range, chrono::Utc::now().timestamp_millis());
     view.notes.extend(moved);
@@ -1428,6 +1430,7 @@ async fn screen(
             .as_u64()
             .filter(|_| one.is_none() && row.is_none())
             .map(|id| flip(&path, &bare, "viewPanel", &id.to_string()));
+        let actions = panels::actions::buttons(&panel, &base.url(&format!("/d/{uid}")), &chosen);
         let id = panel["id"].as_i64();
         let marks: Vec<Event> = found.iter().filter(|e| e.shows_on(id)).cloned().collect();
         let asked = asked.clone();
@@ -1440,6 +1443,7 @@ async fn screen(
             view.alone = alone;
             view.grows = grows;
             view.notes.extend(skipped);
+            view.actions = actions;
             (i, view, rule)
         }));
     }
