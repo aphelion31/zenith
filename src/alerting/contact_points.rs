@@ -68,7 +68,7 @@ pub struct Row {
 }
 
 /// Ties a sealed blob to one row of one org.
-fn owner(org_id: i64, uid: &str) -> String {
+pub fn owner(org_id: i64, uid: &str) -> String {
     format!("contact:{org_id}:{uid}")
 }
 

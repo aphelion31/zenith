@@ -264,10 +264,10 @@ api	POST /query-history/star/{query_history_uid}	done
 api	POST /recording-rules	todo
 api	POST /recording-rules/test	todo
 api	POST /recording-rules/writer	todo
-api	POST /reports	todo
-api	POST /reports/email	todo
+api	POST /reports	done
+api	POST /reports/email	done
 api	POST /reports/settings	done
-api	POST /reports/test-email	todo
+api	POST /reports/test-email	done
 api	POST /saml/acs	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 api	POST /saml/slo	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 api	POST /serviceaccounts	done
@@ -301,7 +301,7 @@ api	PUT /orgs/{org_id}/address	done
 api	PUT /orgs/{org_id}/quotas/{quota_target}	done
 api	PUT /playlists/{uid}	done
 api	PUT /recording-rules	todo
-api	PUT /reports/{id}	todo
+api	PUT /reports/{id}	done
 api	PUT /teams/{team_id}	done
 api	PUT /teams/{team_id}/members	done
 api	PUT /teams/{team_id}/members/{user_id}	done

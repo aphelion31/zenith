@@ -6,15 +6,17 @@ use axum::{
     extract::{Path, Query, State},
     http::{StatusCode, header},
     response::{IntoResponse, Response},
-    routing::get,
+    routing::{get, post},
 };
-use chrono::{DateTime, SecondsFormat};
+use chrono::{DateTime, Datelike, Days, Months, NaiveDate, SecondsFormat, TimeDelta, TimeZone, Utc, Weekday};
+use chrono_tz::Tz;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
 use crate::{
     AppState,
+    alerting::send::{self, Mail},
     data::query::{Range, instant, run_queries},
     error::Error,
     session::Session,
@@ -33,6 +35,8 @@ pub fn router() -> Router<AppState> {
         .route("/api/reports/render/csvs", get(csvs))
         .route("/api/reports/render/pdfs", get(pdfs))
         .route("/api/reports/{id}", get(read).put(update).delete(remove))
+        .route("/api/reports/email", post(email_now))
+        .route("/api/reports/test-email", post(test_email))
 }
 
 fn bad(message: &'static str) -> Error {
@@ -53,7 +57,7 @@ struct Spec {
     message: String,
     formats: Vec<String>,
     dashboards: Vec<Item>,
-    schedule: Value,
+    schedule: Schedule,
     options: Value,
     state: String,
     enable_dashboard_url: bool,
@@ -64,6 +68,95 @@ struct Spec {
 struct Item {
     dashboard: Board,
     time_range: Value,
+    report_variables: Value,
+}
+
+#[derive(Default, Deserialize, Serialize)]
+#[serde(default, rename_all = "camelCase")]
+struct Schedule {
+    /// never, once, hourly, daily, weekly, monthly or custom.
+    frequency: String,
+    start_date: String,
+    end_date: String,
+    time_zone: String,
+    workdays_only: bool,
+    /// `last` sends a monthly report on the last day of each month.
+    day_of_month: String,
+    interval_amount: u32,
+    /// hours, days, weeks or months, for a custom frequency.
+    interval_frequency: String,
+}
+
+/// First send, last send and the zone whose clock the schedule follows.
+type Window = (DateTime<Utc>, Option<DateTime<Utc>>, Tz);
+
+impl Schedule {
+    fn parts(&self) -> Result<Option<Window>, Error> {
+        let date = |text: &str| DateTime::parse_from_rfc3339(text).map(|date| date.to_utc());
+        match self.frequency.as_str() {
+            "" | "never" => return Ok(None),
+            "once" | "hourly" | "daily" | "weekly" | "monthly" => {}
+            "custom"
+                if self.interval_amount > 0
+                    && self.interval_amount <= 1000
+                    && matches!(self.interval_frequency.as_str(), "hours" | "days" | "weeks" | "months") => {}
+            _ => return Err(bad("The schedule frequency is not valid")),
+        }
+        let start = date(&self.start_date).map_err(|_| bad("A schedule needs a startDate"))?;
+        let end = match self.end_date.as_str() {
+            "" => None,
+            text => Some(date(text).map_err(|_| bad("The endDate is not valid"))?),
+        };
+        let zone = match self.time_zone.as_str() {
+            "" => Tz::UTC,
+            name => name.parse().map_err(|_| bad("Unknown time zone"))?,
+        };
+        Ok(Some((start, end, zone)))
+    }
+
+    /// The first send after `after`. Times of day follow the clock of the time zone.
+    fn next(&self, after: DateTime<Utc>) -> Option<DateTime<Utc>> {
+        let (start, end, zone) = self.parts().ok()??;
+        let (unit, amount) = match self.frequency.as_str() {
+            "once" => return (start > after).then_some(start),
+            "hourly" => ("hours", 1),
+            "daily" => ("days", 1),
+            "weekly" => ("weeks", 1),
+            "monthly" => ("months", 1),
+            _ => (self.interval_frequency.as_str(), self.interval_amount),
+        };
+        let local = start.with_timezone(&zone).naive_local();
+        let at = |step: u32| -> Option<DateTime<Utc>> {
+            let count = step.checked_mul(amount)?;
+            let date: NaiveDate = match unit {
+                "hours" => return start.checked_add_signed(TimeDelta::try_hours(count.into())?),
+                "days" => local.date().checked_add_days(Days::new(count.into()))?,
+                "weeks" => local.date().checked_add_days(Days::new(u64::from(count) * 7))?,
+                _ => {
+                    let date = local.date().checked_add_months(Months::new(count))?;
+                    if self.day_of_month == "last" {
+                        date.with_day(1)?.checked_add_months(Months::new(1))?.pred_opt()?
+                    } else {
+                        date
+                    }
+                }
+            };
+            let wanted = date.and_time(local.time());
+            // A time that the clock skips is sent an hour later.
+            zone.from_local_datetime(&wanted)
+                .earliest()
+                .or_else(|| zone.from_local_datetime(&(wanted + TimeDelta::hours(1))).earliest())
+                .map(|time| time.to_utc())
+        };
+        // ponytail: walks from the start date, a few thousand steps even for hourly over years.
+        (0..1_000_000)
+            .map_while(at)
+            .take_while(|time| end.is_none_or(|end| *time <= end))
+            .find(|time| {
+                let weekend = matches!(time.with_timezone(&zone).weekday(), Weekday::Sat | Weekday::Sun);
+                *time > after && *time >= start && !(self.workdays_only && weekend)
+            })
+    }
 }
 
 #[derive(Default, Deserialize, Serialize)]
@@ -84,7 +177,17 @@ async fn check(pool: &PgPool, org_id: i64, spec: &Spec) -> Result<(), Error> {
         return Err(bad("A report holds 1 to 10 dashboards"));
     }
     for item in &spec.dashboards {
+        if !item.report_variables.is_null() && item.report_variables != json!({}) {
+            return Err(bad("Zenith cannot set dashboard variables in a report"));
+        }
         load(pool, org_id, &item.dashboard.uid).await?;
+    }
+    spec.schedule.parts()?;
+    if !spec.recipients.is_empty() {
+        addresses(&spec.recipients)?;
+    }
+    if !spec.reply_to.is_empty() {
+        addresses(&spec.reply_to)?;
     }
     Ok(())
 }
@@ -159,12 +262,14 @@ async fn by_dashboard(me: Session, State(pool): State<PgPool>, Path(uid): Path<S
 async fn create(me: Session, State(pool): State<PgPool>, Json(spec): Json<Spec>) -> Result<Json<Value>, Error> {
     me.require_org_admin()?;
     check(&pool, me.org_id, &spec).await?;
-    let id: i64 = sqlx::query_scalar("INSERT INTO report (org_id, user_id, spec) VALUES ($1, $2, $3) RETURNING id")
-        .bind(me.org_id)
-        .bind(me.account_id)
-        .bind(sqlx::types::Json(&spec))
-        .fetch_one(&pool)
-        .await?;
+    let id: i64 =
+        sqlx::query_scalar("INSERT INTO report (org_id, user_id, spec, next_run) VALUES ($1, $2, $3, $4) RETURNING id")
+            .bind(me.org_id)
+            .bind(me.account_id)
+            .bind(sqlx::types::Json(&spec))
+            .bind(upcoming(&spec, Utc::now()))
+            .fetch_one(&pool)
+            .await?;
     Ok(Json(json!({ "id": id, "message": "Report created" })))
 }
 
@@ -177,14 +282,17 @@ async fn update(
     me.require_org_admin()?;
     check(&pool, me.org_id, &spec).await?;
     // The one who saves it becomes the one whose permissions it runs with.
-    let done =
-        sqlx::query("UPDATE report SET user_id = $3, spec = $4, updated_at = now() WHERE org_id = $1 AND id = $2")
-            .bind(me.org_id)
-            .bind(id)
-            .bind(me.account_id)
-            .bind(sqlx::types::Json(&spec))
-            .execute(&pool)
-            .await?;
+    let done = sqlx::query(
+        "UPDATE report SET user_id = $3, spec = $4, next_run = $5, last_error = NULL, updated_at = now()
+         WHERE org_id = $1 AND id = $2",
+    )
+    .bind(me.org_id)
+    .bind(id)
+    .bind(me.account_id)
+    .bind(sqlx::types::Json(&spec))
+    .bind(upcoming(&spec, Utc::now()))
+    .execute(&pool)
+    .await?;
     if done.rows_affected() == 0 {
         return Err(missing());
     }
@@ -255,6 +363,180 @@ struct Table {
     title: String,
     head: Vec<String>,
     rows: Vec<Vec<String>>,
+}
+
+fn upcoming(spec: &Spec, after: DateTime<Utc>) -> Option<DateTime<Utc>> {
+    if matches!(spec.state.as_str(), "paused" | "draft") {
+        return None;
+    }
+    spec.schedule.next(after)
+}
+
+/// Splits a list of mail addresses and refuses what is none.
+fn addresses(text: &str) -> Result<Vec<String>, Error> {
+    let found: Vec<String> = text
+        .split([';', ',', '\n'])
+        .map(str::trim)
+        .filter(|address| !address.is_empty())
+        .map(str::to_owned)
+        .collect();
+    if found.len() > 50 || found.iter().any(|a| a.parse::<lettre::message::Mailbox>().is_err()) {
+        return Err(bad("Give at most 50 valid mail addresses"));
+    }
+    Ok(found)
+}
+
+/// The mail of one report, with the data as it is now.
+async fn compose(pool: &PgPool, org_id: i64, spec: &Spec, to: &str) -> Result<Mail, Error> {
+    let to = addresses(to)?;
+    if to.is_empty() {
+        return Err(bad("The report has no recipients"));
+    }
+    let settings = stored_settings(pool, org_id).await?;
+    let root: Option<String> = sqlx::query_scalar("SELECT value FROM server_setting WHERE key = 'server.root_url'")
+        .fetch_optional(pool)
+        .await?;
+    let mut all = Vec::new();
+    let mut body = spec.message.clone();
+    for item in &spec.dashboards {
+        let range = if item.time_range.is_null() {
+            &spec.options["timeRange"]
+        } else {
+            &item.time_range
+        };
+        let item = Item {
+            dashboard: Board {
+                uid: item.dashboard.uid.clone(),
+                name: String::new(),
+            },
+            time_range: range.clone(),
+            report_variables: Value::Null,
+        };
+        all.extend(tables(pool, org_id, &item, &settings).await?);
+        if let (true, Some(root)) = (spec.enable_dashboard_url, &root) {
+            body += &format!("\n{}/d/{}", root.trim_end_matches('/'), item.dashboard.uid);
+        }
+    }
+    let subject = if spec.subject.is_empty() {
+        &spec.name
+    } else {
+        &spec.subject
+    };
+    let landscape = spec.options["orientation"] == "landscape";
+    let formats: &[String] = &spec.formats;
+    let mut attachments = Vec::new();
+    if formats.is_empty() || formats.iter().any(|f| f == "pdf") {
+        attachments.push(("report.pdf".into(), "application/pdf", pdf(&spec.name, &all, landscape)));
+    }
+    if formats.iter().any(|f| f == "csv") {
+        attachments.push(("report.csv".into(), "text/csv; charset=utf-8", csv(&all).into_bytes()));
+    }
+    Ok(Mail {
+        to,
+        single: false,
+        subject: subject.replace(['\r', '\n'], " "),
+        body,
+        reply_to: spec.reply_to.clone(),
+        attachments,
+    })
+}
+
+async fn spec_of(pool: &PgPool, org_id: i64, id: i64) -> Result<Spec, Error> {
+    let found: Option<sqlx::types::Json<Spec>> =
+        sqlx::query_scalar("SELECT spec FROM report WHERE org_id = $1 AND id = $2")
+            .bind(org_id)
+            .bind(id)
+            .fetch_optional(pool)
+            .await?;
+    Ok(found.ok_or_else(missing)?.0)
+}
+
+async fn send_now(mail: Mail) -> Result<Json<Value>, Error> {
+    send::send_from_env(mail).await.map_err(|error| {
+        tracing::warn!(%error, "report was not sent");
+        Error::new(StatusCode::BAD_GATEWAY, "The mail server did not take the report")
+    })?;
+    Ok(Json(json!({ "message": "Report sent" })))
+}
+
+#[derive(Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+#[derive(Default)]
+struct Email {
+    id: Value,
+    emails: String,
+    use_emails_from_report: bool,
+}
+
+async fn email_now(me: Session, State(pool): State<PgPool>, Json(asked): Json<Email>) -> Result<Json<Value>, Error> {
+    me.require_org_admin()?;
+    let id = asked.id.as_i64().or_else(|| asked.id.as_str()?.parse().ok());
+    let spec = spec_of(&pool, me.org_id, id.ok_or_else(missing)?).await?;
+    let to = if asked.use_emails_from_report {
+        &spec.recipients
+    } else {
+        &asked.emails
+    };
+    send_now(compose(&pool, me.org_id, &spec, to).await?).await
+}
+
+async fn test_email(me: Session, State(pool): State<PgPool>, Json(spec): Json<Spec>) -> Result<Json<Value>, Error> {
+    me.require_org_admin()?;
+    check(&pool, me.org_id, &spec).await?;
+    send_now(compose(&pool, me.org_id, &spec, &spec.recipients).await?).await
+}
+
+/// Sends the reports that are due. Each one runs only while its owner is still an Admin of the org.
+async fn send_due<F>(pool: &PgPool, deliver: impl Fn(Mail) -> F) -> Result<(), Error>
+where
+    F: Future<Output = Result<(), String>>,
+{
+    let due: Vec<(i64, i64, sqlx::types::Json<Spec>, bool)> = sqlx::query_as(
+        "SELECT r.id, r.org_id, r.spec, EXISTS (SELECT 1 FROM account a WHERE a.id = r.user_id
+             AND NOT a.is_disabled AND (a.is_admin OR EXISTS (SELECT 1 FROM org_member m
+             WHERE m.org_id = r.org_id AND m.account_id = a.id AND m.role = 'Admin')))
+         FROM report r WHERE r.next_run <= now() ORDER BY r.next_run LIMIT 20",
+    )
+    .fetch_all(pool)
+    .await?;
+    for (id, org_id, spec, allowed) in due {
+        // Moving the time on first claims the report, so it is sent once.
+        let claimed = sqlx::query("UPDATE report SET next_run = $2 WHERE id = $1 AND next_run <= now()")
+            .bind(id)
+            .bind(upcoming(&spec, Utc::now()))
+            .execute(pool)
+            .await?;
+        if claimed.rows_affected() == 0 {
+            continue;
+        }
+        let sent = if !allowed {
+            Err("The owner of this report is no longer an Admin".to_owned())
+        } else {
+            match compose(pool, org_id, &spec, &spec.recipients).await {
+                Ok(mail) => deliver(mail).await,
+                Err(_) => Err("The report could not be rendered".to_owned()),
+            }
+        };
+        if let Err(error) = &sent {
+            tracing::warn!(report = id, %error, "report was not sent");
+        }
+        sqlx::query("UPDATE report SET last_error = $2 WHERE id = $1")
+            .bind(id)
+            .bind(sent.err())
+            .execute(pool)
+            .await?;
+    }
+    Ok(())
+}
+
+pub async fn run(pool: PgPool) {
+    let mut every = tokio::time::interval(std::time::Duration::from_secs(30));
+    loop {
+        every.tick().await;
+        if send_due(&pool, send::send_from_env).await.is_err() {
+            tracing::warn!("reports could not be checked");
+        }
+    }
 }
 
 /// Runs the panels of one dashboard with the permissions of `account`, an Admin of the org.
@@ -437,19 +719,22 @@ struct Render {
     orientation: Option<String>,
 }
 
+async fn stored_settings(pool: &PgPool, org_id: i64) -> Result<Settings, Error> {
+    let found: Option<sqlx::types::Json<Settings>> =
+        sqlx::query_scalar("SELECT settings FROM report_setting WHERE org_id = $1")
+            .bind(org_id)
+            .fetch_optional(pool)
+            .await?;
+    Ok(found.map(|found| found.0).unwrap_or_default())
+}
+
 async fn render(pool: &PgPool, me: &Session, asked: &Render) -> Result<Vec<Table>, Error> {
     me.require_org_admin()?;
     let uids: Vec<&str> = asked.dashboards.split(',').filter(|uid| !uid.is_empty()).collect();
     if uids.is_empty() || uids.len() > MAX_DASHBOARDS {
         return Err(bad("Name 1 to 10 dashboards"));
     }
-    let found: Option<Settings> =
-        sqlx::query_scalar::<_, sqlx::types::Json<Settings>>("SELECT settings FROM report_setting WHERE org_id = $1")
-            .bind(me.org_id)
-            .fetch_optional(pool)
-            .await?
-            .map(|found| found.0);
-    let settings = found.unwrap_or_default();
+    let settings = stored_settings(pool, me.org_id).await?;
     let mut all = Vec::new();
     for uid in uids {
         let item = Item {
@@ -458,6 +743,7 @@ async fn render(pool: &PgPool, me: &Session, asked: &Render) -> Result<Vec<Table
                 name: String::new(),
             },
             time_range: Value::Null,
+            report_variables: Value::Null,
         };
         all.extend(tables(pool, me.org_id, &item, &settings).await?);
     }
@@ -583,6 +869,101 @@ mod tests {
         assert_eq!(found["pdfTimeRangeEnabled"], false);
         let (_, csv) = text(&pool, "/api/reports/render/csvs?dashboards=d1").await;
         assert!(csv.starts_with("Load (=1)\r\n"), "{csv}");
+    }
+
+    #[test]
+    fn schedules_follow_the_clock_of_their_zone() {
+        let at = |text: &str| DateTime::parse_from_rfc3339(text).unwrap().to_utc();
+        let schedule = |body: Value| serde_json::from_value::<Schedule>(body).unwrap();
+        let next = |body: &Value, after: &str| schedule(body.clone()).next(at(after));
+        let daily = json!({ "frequency": "daily", "startDate": "2026-03-27T08:00:00+01:00",
+            "timeZone": "Europe/Berlin", "workdaysOnly": true });
+        // Friday, then over the weekend with the clock change to Monday 08:00 summer time.
+        assert_eq!(next(&daily, "2026-01-01T00:00:00Z"), Some(at("2026-03-27T07:00:00Z")));
+        assert_eq!(next(&daily, "2026-03-27T07:00:00Z"), Some(at("2026-03-30T06:00:00Z")));
+        let monthly = json!({ "frequency": "monthly", "startDate": "2026-01-15T10:00:00Z", "dayOfMonth": "last",
+            "endDate": "2026-03-01T00:00:00Z" });
+        assert_eq!(next(&monthly, "2026-01-31T10:00:00Z"), Some(at("2026-02-28T10:00:00Z")));
+        assert_eq!(next(&monthly, "2026-02-28T10:00:00Z"), None);
+        let custom = json!({ "frequency": "custom", "intervalAmount": 6, "intervalFrequency": "hours",
+            "startDate": "2026-01-01T00:00:00Z" });
+        assert_eq!(next(&custom, "2026-01-01T07:00:00Z"), Some(at("2026-01-01T12:00:00Z")));
+        let once = json!({ "frequency": "once", "startDate": "2026-01-01T00:00:00Z" });
+        assert_eq!(next(&once, "2026-01-02T00:00:00Z"), None);
+        assert!(schedule(json!({ "frequency": "yearly" })).parts().is_err());
+    }
+
+    #[sqlx::test]
+    async fn due_reports_are_sent_once_with_their_files(pool: PgPool) {
+        board(&pool).await;
+        let report = json!({ "name": "Weekly", "recipients": "a@example.com", "formats": ["pdf", "csv"],
+            "dashboards": [{ "dashboard": { "uid": "d1" } }],
+            "schedule": { "frequency": "weekly", "startDate": "2030-01-01T00:00:00Z" } });
+        root(&pool, "POST", "/api/reports", report).await;
+        let due = || sqlx::query("UPDATE report SET next_run = now() - interval '1 minute'").execute(&pool);
+        let sent = std::sync::Mutex::new(Vec::new());
+        let deliver = |mail: Mail| {
+            sent.lock().unwrap().push(mail);
+            async { Ok(()) }
+        };
+        send_due(&pool, deliver).await.unwrap();
+        assert!(sent.lock().unwrap().is_empty());
+        due().await.unwrap();
+        send_due(&pool, deliver).await.unwrap();
+        send_due(&pool, deliver).await.unwrap();
+        {
+            let sent = sent.lock().unwrap();
+            assert_eq!(sent.len(), 1);
+            let names: Vec<&str> = sent[0].attachments.iter().map(|a| a.0.as_str()).collect();
+            assert_eq!(
+                (sent[0].subject.as_str(), names),
+                ("Weekly", vec!["report.pdf", "report.csv"])
+            );
+        }
+        // An owner who lost the Admin role sends nothing.
+        sqlx::query("UPDATE org_member SET role = 'Viewer'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query("UPDATE account SET is_admin = false")
+            .execute(&pool)
+            .await
+            .unwrap();
+        due().await.unwrap();
+        send_due(&pool, deliver).await.unwrap();
+        assert_eq!(sent.lock().unwrap().len(), 1);
+        let error: Option<String> = sqlx::query_scalar("SELECT last_error FROM report")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert!(error.is_some());
+    }
+
+    #[sqlx::test]
+    async fn mail_requests_are_checked_before_anything_is_sent(pool: PgPool) {
+        board(&pool).await;
+        viewer(&pool).await;
+        let report = json!({ "name": "x", "dashboards": [{ "dashboard": { "uid": "d1" } }] });
+        for path in ["/api/reports/test-email", "/api/reports/email"] {
+            assert_eq!(status(&pool, "POST", path, USER, report.clone()).await, 403);
+        }
+        assert_eq!(
+            status(&pool, "POST", "/api/reports/test-email", ROOT, report.clone()).await,
+            400
+        );
+        let id = root(&pool, "POST", "/api/reports", report.clone()).await["id"]
+            .as_i64()
+            .unwrap();
+        let mut bad = report.clone();
+        bad["recipients"] = json!("nobody");
+        assert_eq!(status(&pool, "POST", "/api/reports", ROOT, bad).await, 400);
+        let ask = json!({ "id": id.to_string(), "emails": "" });
+        assert_eq!(
+            status(&pool, "POST", "/api/reports/email", ROOT, ask.clone()).await,
+            400
+        );
+        other_org(&pool).await;
+        assert_eq!(status(&pool, "POST", "/api/reports/email", ROOT, ask).await, 404);
     }
 
     #[test]
