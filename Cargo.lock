@@ -3485,6 +3485,7 @@ dependencies = [
  "hex",
  "hmac",
  "lettre",
+ "libsqlite3-sys",
  "pulldown-cmark",
  "regex",
  "reqwest",

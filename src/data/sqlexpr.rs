@@ -16,6 +16,7 @@ use crate::frame::{Field, Frame, Values};
 const TIMEOUT: Duration = Duration::from_secs(5);
 const MAX_ROWS: usize = 10_000;
 const MAX_INPUT_CELLS: usize = 200_000;
+const MAX_TEXT_BYTES: usize = 16 << 20;
 
 #[derive(Clone)]
 enum Cell {
@@ -151,16 +152,26 @@ pub async fn run(statement: &str, inputs: &[(&str, &[Frame])]) -> Result<Vec<Fra
         load(&mut conn, name, &columns, rows).await.map_err(failed)?;
     }
     let deadline = Instant::now() + TIMEOUT;
-    conn.lock_handle()
-        .await
-        .map_err(failed)?
-        .set_progress_handler(1000, move || Instant::now() < deadline);
+    {
+        let mut handle = conn.lock_handle().await.map_err(failed)?;
+        handle.set_progress_handler(1000, move || Instant::now() < deadline);
+        // No single value or row may be longer than the whole result.
+        // SAFETY: the handle is an open connection, locked for this call.
+        unsafe {
+            libsqlite3_sys::sqlite3_limit(
+                handle.as_raw_handle().as_ptr(),
+                libsqlite3_sys::SQLITE_LIMIT_LENGTH,
+                MAX_TEXT_BYTES as i32,
+            );
+        }
+    }
 
     let wrapped = format!("SELECT * FROM (\n{statement}\n)");
     let mut rows = sqlx::query(&wrapped).fetch(&mut conn);
     let mut names = Vec::new();
     let mut columns: Vec<Vec<Cell>> = Vec::new();
     let mut count = 0;
+    let mut bytes = 0;
     while let Some(row) = rows.try_next().await.map_err(failed)? {
         if count == MAX_ROWS {
             break;
@@ -170,7 +181,14 @@ pub async fn run(statement: &str, inputs: &[(&str, &[Frame])]) -> Result<Vec<Fra
             columns = vec![Vec::new(); names.len()];
         }
         for (i, column) in columns.iter_mut().enumerate() {
-            column.push(read(&row, i).map_err(failed)?);
+            let cell = read(&row, i).map_err(failed)?;
+            if let Cell::Text(text) = &cell {
+                bytes += text.len();
+            }
+            if bytes > MAX_TEXT_BYTES {
+                return Err("The result is too large, select less".into());
+            }
+            column.push(cell);
         }
         count += 1;
     }
@@ -205,4 +223,30 @@ pub async fn run(statement: &str, inputs: &[(&str, &[Frame])]) -> Result<Vec<Fra
         })
         .collect();
     Ok(vec![Frame::new("", fields)])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn large_results_are_refused() {
+        let frame = Frame::new(
+            "a",
+            vec![Field::new(
+                "n",
+                Values::Number((0..100).map(|n| Some(n.into())).collect()),
+            )],
+        );
+        let input = [("a", std::slice::from_ref(&frame))];
+        // Many large rows, then one value larger than the whole result may be.
+        for statement in [
+            "SELECT printf('%*c', 1000000, 'x') FROM a, a AS b",
+            "SELECT printf('%*c', 100000000, 'x')",
+            "SELECT zeroblob(100000000)",
+        ] {
+            let error = run(statement, &input).await.err().unwrap();
+            assert!(error.contains("too"), "{statement}: {error}");
+        }
+    }
 }
