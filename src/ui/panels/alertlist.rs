@@ -15,7 +15,10 @@ use crate::{
     alerting::{routing::Matcher, status},
     error::Error,
     frame::Labels,
-    ui::options::{Level, Options},
+    ui::{
+        dashboards::encode,
+        options::{Level, Options},
+    },
 };
 
 const MAX_RULES: usize = 100;
@@ -48,6 +51,8 @@ struct View<'a> {
     id: &'a str,
     title: &'a str,
     stat: bool,
+    /// The alert list with the filters of this panel that it also has.
+    link: String,
     /// The count as shown, its urgency, the words for it, and whether the box is outlined.
     count: (String, &'static str, String, bool),
     rules: Vec<Rule>,
@@ -73,6 +78,17 @@ fn wanted(filter: &Value, state: &str) -> bool {
         on("recovering", false)
     } else {
         on("normal", false)
+    }
+}
+
+/// The list filters one state, so none is picked when the panel wants several.
+fn only_state(filter: &Value) -> &'static str {
+    let firing = filter["firing"].as_bool().unwrap_or(true);
+    let pending = filter["pending"].as_bool().unwrap_or(true);
+    match (firing, pending) {
+        (true, false) => "firing",
+        (false, true) => "pending",
+        _ => "",
     }
 }
 
@@ -255,7 +271,14 @@ pub async fn draw(l: &Listing<'_>) -> Result<String, Error> {
     for rule in &mut rules {
         rule.alerts.truncate(MAX_ALERTS);
     }
+    let filtered = format!(
+        "q={}&folder={}&state={}",
+        encode(l.text("alertName")),
+        encode(l.option("folder")["title"].as_str().unwrap_or_default()),
+        only_state(l.option("stateFilter"))
+    );
     render(&View {
+        link: l.url(&format!("/alerting?{filtered}")),
         id: l.id,
         title: l.title,
         stat: l.text("viewMode") == "stat",
@@ -329,6 +352,7 @@ mod tests {
             id: "p",
             title: "T",
             stat: false,
+            link: String::new(),
             count: (String::new(), "", String::new(), false),
             rules: vec![rule],
             groups: None,

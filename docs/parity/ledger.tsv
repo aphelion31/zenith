@@ -1742,7 +1742,7 @@ toggle	alerting.stateManagerRequireWarm	n/a	Protects an upstream multi tenant ru
 toggle	alerting.syncExternalAlertmanager	todo	Imported notification settings are not kept in step with a Mimir or Cortex Alertmanager
 toggle	alertingAIAnalyzeCentralStateHistory	n/a	Depends on the hosted upstream assistant service
 toggle	alertingAIGenTemplates	n/a	Depends on the hosted upstream assistant service
-toggle	alertingAlertListPanelEnhancements	todo	The single number of an alert list panel does not link to the alert list with its filters
+toggle	alertingAlertListPanelEnhancements	done	The single number of an alert list panel links to the alert list with its filters
 toggle	alertingBacktesting	done	The rule editor tests a rule against past data
 toggle	alertingDisableSendAlertsExternal	done	Each org picks where alerts go on /alerting/admin
 toggle	alertingEnrichmentAssistantInvestigations	n/a	Depends on the hosted upstream assistant service
@@ -1763,7 +1763,7 @@ toggle	alertingRuleRecoverDeleted	done
 toggle	alertingSaveStatePeriodic	n/a	Changes when the upstream ruler writes its state, not what anyone sees
 toggle	alertingSyncDispatchTimer	n/a	Lines up timers of upstream Alertmanager replicas, Zenith replicas claim work in PostgreSQL
 toggle	alertingSyncNotifiersApiMigration	n/a	Switches a step of an upstream data migration, Zenith has no old data to move
-toggle	alertingTriage	todo	No activity view that groups firing and pending instances by chosen labels over time
+toggle	alertingTriage	done	The alert history groups firing and pending alerts by chosen labels over time
 toggle	alertingUIUseBackendFilters	n/a	Chooses whether the upstream page or its backend filters the rule list, Zenith filters on the server
 toggle	alertingUIUseFullyCompatBackendFilters	n/a	Chooses whether the upstream page or its backend filters the rule list, Zenith filters on the server
 toggle	alertingUseNewSimplifiedRoutingHashAlgorithm	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently

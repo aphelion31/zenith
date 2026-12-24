@@ -32,6 +32,7 @@ struct Event {
     uid: String,
     rule: String,
     labels: String,
+    pairs: Vec<(String, String)>,
     previous: String,
     current: String,
     value: String,
@@ -42,6 +43,13 @@ struct Span {
     x: i64,
     width: i64,
     state: String,
+}
+
+/// A group of the activity view: most alerts firing or pending at once, and its timeline.
+struct Group {
+    name: String,
+    alerts: usize,
+    spans: Vec<Span>,
 }
 
 struct Strip {
@@ -62,6 +70,8 @@ struct History {
     /// (uid, title)
     rules: Vec<(String, String)>,
     strips: Vec<Strip>,
+    group: String,
+    groups: Vec<Group>,
     events: Vec<Event>,
     cut: bool,
     error: &'static str,
@@ -80,12 +90,12 @@ fn moment(ms: i64) -> Moment {
 }
 
 /// One strip per label set. `events` are newest first, as the history lists them.
-fn strips(events: &[Event], from: Option<i64>, to: i64) -> Vec<Strip> {
-    let start = from.unwrap_or_else(|| events.last().map_or(to, |e| e.at.t * 1000));
+fn strips<'a>(events: impl DoubleEndedIterator<Item = &'a Event> + Clone, from: Option<i64>, to: i64) -> Vec<Strip> {
+    let start = from.unwrap_or_else(|| events.clone().next_back().map_or(to, |e| e.at.t * 1000));
     let length = (to - start).max(1);
     let at = |ms: i64| (ms - start).clamp(0, length) * WIDTH / length;
     let mut series: BTreeMap<&str, Vec<&Event>> = BTreeMap::new();
-    for event in events.iter().rev() {
+    for event in events.rev() {
         series.entry(&event.labels).or_default().push(event);
     }
     series
@@ -112,6 +122,74 @@ fn strips(events: &[Event], from: Option<i64>, to: i64) -> Vec<Strip> {
                 labels: labels.to_owned(),
                 spans,
             }
+        })
+        .collect()
+}
+
+fn urgency(state: &str) -> u8 {
+    match plain(state).as_str() {
+        "Alerting" => 2,
+        "Pending" => 1,
+        _ => 0,
+    }
+}
+
+/// Groups the alerts by the values of the chosen labels. A group shows the worst state any of its
+/// alerts has at each moment, groups that were never pending or firing are left out.
+fn activity(events: &[Event], by: &[&str], from: Option<i64>, to: i64) -> Vec<Group> {
+    let start = from.or_else(|| events.last().map(|e| e.at.t * 1000));
+    let mut series: BTreeMap<String, BTreeMap<String, Vec<&Event>>> = BTreeMap::new();
+    for event in events {
+        let values: Vec<String> = by
+            .iter()
+            .map(|name| {
+                let value = event.pairs.iter().find(|(k, _)| k == name).map_or("none", |(_, v)| v);
+                format!("{name}={value}")
+            })
+            .collect();
+        let alert = format!("{} {}", event.uid, event.labels);
+        series
+            .entry(values.join(", "))
+            .or_default()
+            .entry(alert)
+            .or_default()
+            .push(event);
+    }
+    series
+        .into_iter()
+        .filter_map(|(name, alerts)| {
+            let lines: Vec<Vec<Span>> = alerts
+                .values()
+                .flat_map(|changes| strips(changes.iter().copied(), start, to))
+                .map(|strip| strip.spans)
+                .collect();
+            let mut edges: Vec<i64> = lines.iter().flatten().map(|s| s.x).chain([WIDTH]).collect();
+            edges.sort_unstable();
+            edges.dedup();
+            let mut most = 0;
+            let spans: Vec<Span> = edges
+                .windows(2)
+                .map(|edge| {
+                    let now: Vec<&str> = lines
+                        .iter()
+                        .flatten()
+                        .filter(|s| s.x <= edge[0] && edge[0] < s.x + s.width)
+                        .map(|s| s.state.as_str())
+                        .collect();
+                    most = most.max(now.iter().filter(|state| urgency(state) > 0).count());
+                    let worst = now.iter().max_by_key(|state| urgency(state));
+                    Span {
+                        x: edge[0],
+                        width: edge[1] - edge[0],
+                        state: worst.map_or_else(|| "Normal".into(), |state| plain(state)),
+                    }
+                })
+                .collect();
+            (most > 0).then_some(Group {
+                name,
+                alerts: most,
+                spans,
+            })
         })
         .collect()
 }
@@ -171,12 +249,14 @@ pub(super) async fn page_of(
     let mut events: Vec<Event> = items(&values[0])
         .zip(items(&values[1]))
         .filter_map(|(at, line)| {
-            let labels: Vec<String> = pairs(&line["labels"]).iter().map(|(k, v)| format!("{k}={v}")).collect();
+            let pairs = pairs(&line["labels"]);
+            let labels: Vec<String> = pairs.iter().map(|(k, v)| format!("{k}={v}")).collect();
             Some(Event {
                 at: moment(at.as_i64()?),
                 uid: text(&line["ruleUID"]),
                 rule: text(&line["ruleTitle"]),
                 labels: labels.join(", "),
+                pairs,
                 previous: text(&line["previous"]),
                 current: text(&line["current"]),
                 value: match &line["value"] {
@@ -193,12 +273,23 @@ pub(super) async fn page_of(
     let strips = match rule.is_empty() || !state.is_empty() {
         true => Vec::new(),
         false => {
-            let mut strips = strips(&events, start.filter(|_| !cut), end.unwrap_or(now));
+            let mut strips = strips(events.iter(), start.filter(|_| !cut), end.unwrap_or(now));
             for span in strips.iter_mut().flat_map(|s| &mut s.spans) {
                 span.state = plain(&span.state);
             }
             strips
         }
+    };
+    let group = param("group");
+    let by: Vec<&str> = group
+        .split(',')
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .collect();
+    // Like the strips, groups need every change, not only those to one state.
+    let groups = match by.is_empty() || !state.is_empty() {
+        true => Vec::new(),
+        false => activity(&events, &by, start.filter(|_| !cut), end.unwrap_or(now)),
     };
     let status = if error.is_empty() {
         StatusCode::OK
@@ -217,9 +308,47 @@ pub(super) async fn page_of(
             states: ["Alerting", "Pending", "Normal"],
             rules,
             strips,
+            group,
+            groups,
             events,
             cut,
             error,
         },
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn event(t: i64, host: &str, previous: &str, current: &str) -> Event {
+        Event {
+            at: moment(t * 1000),
+            uid: "r".into(),
+            rule: "R".into(),
+            labels: format!("host={host}"),
+            pairs: vec![("team".into(), "db".into()), ("host".into(), host.into())],
+            previous: previous.into(),
+            current: current.into(),
+            value: String::new(),
+            error: String::new(),
+        }
+    }
+
+    #[test]
+    fn a_group_shows_the_worst_state_of_its_alerts() {
+        // Newest first, as the history lists them.
+        let events = [
+            event(75, "a", "Alerting", "Normal"),
+            event(50, "b", "Normal", "Pending"),
+            event(25, "a", "Normal", "Alerting"),
+        ];
+        let groups = activity(&events, &["team"], Some(0), 100_000);
+        assert_eq!(
+            (groups.len(), groups[0].name.as_str(), groups[0].alerts),
+            (1, "team=db", 2)
+        );
+        let states: Vec<&str> = groups[0].spans.iter().map(|s| s.state.as_str()).collect();
+        assert_eq!(states, ["Normal", "Alerting", "Alerting", "Pending"]);
+    }
 }
