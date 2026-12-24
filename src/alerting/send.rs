@@ -870,8 +870,6 @@ fn sns(s: &Settings, m: &Message, now: DateTime<Utc>) -> Result<Outgoing, &'stat
             .append_pair(&format!("{entry}.Value.DataType"), "String")
             .append_pair(&format!("{entry}.Value.StringValue"), value);
     }
-    let body = form.query().unwrap_or_default().to_owned();
-
     let form = form.query().unwrap_or_default().to_owned();
 
     let Some(role) = get(s, "role_arn") else {
