@@ -9,6 +9,7 @@ mod proxy;
 pub mod query;
 pub mod remote_write;
 mod sql;
+mod traces;
 pub mod transform;
 mod tsdb;
 

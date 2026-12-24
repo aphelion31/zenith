@@ -208,6 +208,18 @@ pub async fn health(source: &DataSource, secrets: &Secrets) -> Result<(), String
     send(source, secrets, request).await.map(drop)
 }
 
+/// Alertmanager is read through the proxy routes, so checking it is all there is to do here.
+/// Mimir and Cortex serve it below `/alertmanager`.
+pub async fn alertmanager_health(source: &DataSource, secrets: &Secrets) -> Result<(), String> {
+    let (client, base) = client(source).await?;
+    let prefix = match source.json_data["implementation"].as_str() {
+        Some("mimir" | "cortex") => "/alertmanager",
+        _ => "",
+    };
+    let request = client.get(format!("{base}{prefix}/api/v2/status"));
+    json(source, secrets, request).await.map(drop)
+}
+
 /// Seconds between two points of a range query.
 pub fn step_secs(query: &Value, range: Range) -> i64 {
     let span = range.to - range.from;

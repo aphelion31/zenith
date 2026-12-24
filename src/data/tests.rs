@@ -846,3 +846,84 @@ async fn influxql_interval_in_milliseconds(pool: PgPool) {
     let seen = seen.lock().unwrap().join("\n");
     assert!(seen.contains("q=SELECT+10000%2C+10000ms+FROM+cpu"), "{seen}");
 }
+
+#[sqlx::test]
+async fn tempo_search_trace_and_metrics(pool: PgPool) {
+    let (url, seen) = stub(json!({
+        "traces": [{ "traceID": "ab12", "rootServiceName": "web", "rootTraceName": "GET /",
+                     "startTimeUnixNano": "1700000000000000000", "durationMs": 12 }],
+        "batches": [{ "resource": { "attributes": [{ "key": "service.name", "value": { "stringValue": "web" } }] },
+                      "scopeSpans": [{ "spans": [{ "traceId": "AAAAAAAAAAAAAAAAAAAAAQ==", "spanId": "AAAAAAAAAAI=",
+                          "name": "GET /", "startTimeUnixNano": "1700000000000000000",
+                          "endTimeUnixNano": "1700000000005000000" }] }] }]
+    }))
+    .await;
+    let out = roundtrip(
+        &pool,
+        json!({ "type": "tempo", "url": url }),
+        json!({ "queryType": "traceqlSearch",
+                "filters": [{ "tag": "service.name", "scope": "resource", "operator": "=", "value": ["web"] }] }),
+    )
+    .await;
+    assert_eq!(values(&out, "A")[1], json!(["web: GET /"]));
+    let uid = call(&pool, "GET", "/api/datasources/name/tempo", ADMIN, None).await.1["uid"].clone();
+    let (_, out) = query(
+        &pool,
+        json!([{ "refId": "A", "datasource": { "uid": uid }, "query": "ab12" }]),
+    )
+    .await;
+    assert_eq!(values(&out, "A")[1], json!(["0000000000000002"]));
+    assert_eq!(values(&out, "A")[7], json!([5.0]));
+    let seen = seen.lock().unwrap().join("\n");
+    assert!(
+        seen.contains("/api/search?q=%7Bresource.service.name%3D%22web%22%7D"),
+        "{seen}"
+    );
+    assert!(seen.contains("/api/traces/ab12"), "{seen}");
+}
+
+#[sqlx::test]
+async fn jaeger_and_zipkin_traces(pool: PgPool) {
+    let (url, seen) = stub(
+        json!({ "data": [{ "traceID": "ab", "processes": { "p1": { "serviceName": "api" } },
+        "spans": [{ "spanID": "1", "operationName": "get", "processID": "p1", "startTime": 1700000000000000_i64,
+                    "duration": 2500 }] }] }),
+    )
+    .await;
+    let out = roundtrip(
+        &pool,
+        json!({ "type": "jaeger", "url": url }),
+        json!({ "queryType": "search", "service": "api", "tags": "error=true" }),
+    )
+    .await;
+    assert_eq!(
+        values(&out, "A"),
+        json!([["ab"], ["api: get"], [1700000000000_i64], [2.5]])
+    );
+    assert!(
+        seen.lock()
+            .unwrap()
+            .join("\n")
+            .contains("tags=%7B%22error%22%3A%22true%22%7D")
+    );
+
+    let (url, _) = stub(json!([{ "traceId": "cd", "id": "2", "parentId": "1", "name": "q",
+        "timestamp": 1700000000000000_i64, "duration": 1000, "localEndpoint": { "serviceName": "db" } }]))
+    .await;
+    let out = roundtrip(&pool, json!({ "type": "zipkin", "url": url }), json!({ "query": "cd" })).await;
+    assert_eq!(values(&out, "A")[2], json!(["1"]));
+    assert_eq!(values(&out, "A")[4], json!(["db"]));
+    let uid = call(&pool, "GET", "/api/datasources/name/zipkin", ADMIN, None).await.1["uid"].clone();
+    let bad = json!([{ "refId": "A", "datasource": { "uid": uid }, "query": "../x" }]);
+    assert_eq!(query(&pool, bad).await.0, 400);
+}
+
+#[sqlx::test]
+async fn alertmanager_health(pool: PgPool) {
+    let (url, seen) = stub(json!({ "cluster": {} })).await;
+    let body = json!({ "name": "am", "type": "alertmanager", "url": url, "jsonData": { "implementation": "mimir" } });
+    let uid = create(&pool, body).await;
+    let health = call(&pool, "GET", &format!("/api/datasources/uid/{uid}/health"), ADMIN, None).await;
+    assert_eq!(health.0, 200, "{}", health.1);
+    assert!(seen.lock().unwrap()[0].starts_with("/alertmanager/api/v2/status"));
+}

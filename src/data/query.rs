@@ -11,7 +11,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use super::{DataSource, Key, Secrets, bad, elastic, expr, find_uid, http, influx, sql, transform, tsdb};
+use super::{DataSource, Key, Secrets, bad, elastic, expr, find_uid, http, influx, sql, traces, transform, tsdb};
 use crate::{
     access,
     error::Error,
@@ -233,6 +233,9 @@ async fn run(source: &DataSource, secrets: &Secrets, query: &Value, range: Range
         "elasticsearch" | "grafana-opensearch-datasource" => elastic::query(source, secrets, query, range).await,
         "graphite" => tsdb::graphite(source, secrets, query, range).await,
         "opentsdb" => tsdb::opentsdb(source, secrets, query, range).await,
+        "tempo" => traces::tempo(source, secrets, query, range).await,
+        "jaeger" => traces::jaeger(source, secrets, query, range).await,
+        "zipkin" => traces::zipkin(source, secrets, query).await,
         other => Err(format!("Queries on {other} data sources are not supported yet")),
     }
 }
@@ -246,6 +249,8 @@ pub async fn health(source: &DataSource, secrets: &Secrets) -> Result<(), String
         "elasticsearch" | "grafana-opensearch-datasource" => elastic::health(source, secrets).await,
         "graphite" => tsdb::graphite_health(source, secrets).await,
         "opentsdb" => tsdb::opentsdb_health(source, secrets).await,
+        "tempo" | "jaeger" | "zipkin" => traces::health(source, secrets).await,
+        "alertmanager" => http::alertmanager_health(source, secrets).await,
         other => Err(format!("Health checks for {other} data sources are not supported yet")),
     }
 }
