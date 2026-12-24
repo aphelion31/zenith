@@ -194,16 +194,16 @@ async fn write(pool: &PgPool, me: &Session, mut draft: Draft) -> Result<Value, E
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Save {
-    dashboard: Value,
-    folder_uid: Option<String>,
-    folder_id: Option<i64>,
-    message: Option<String>,
+pub struct Save {
+    pub dashboard: Value,
+    pub folder_uid: Option<String>,
+    pub folder_id: Option<i64>,
+    pub message: Option<String>,
     #[serde(default)]
-    overwrite: bool,
+    pub overwrite: bool,
 }
 
-async fn save(me: Session, State(pool): State<PgPool>, Json(save): Json<Save>) -> Result<Json<Value>, Error> {
+pub async fn save(me: Session, State(pool): State<PgPool>, Json(save): Json<Save>) -> Result<Json<Value>, Error> {
     me.require_editor()?;
     let mut conn = pool.acquire().await?;
     let folder = folder_id(&mut conn, me.org_id, save.folder_uid.as_deref(), save.folder_id).await?;
@@ -363,7 +363,7 @@ pub(super) async fn link_variable(
     write(pool, me, draft).await.map(drop)
 }
 
-async fn one(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
+pub async fn one(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
     let (mut found, level): (Value, i32) = sqlx::query_as(
         "SELECT jsonb_build_object('dashboard', d.data, 'meta', jsonb_strip_nulls(jsonb_build_object(
              'type', 'db', 'slug', d.slug, 'url', '/d/' || d.uid || '/' || d.slug, 'version', d.version,

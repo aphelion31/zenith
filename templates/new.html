@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}New dashboard | Zenith{% endblock %}
+{% block content %}
+<h1>New dashboard</h1>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+<form class="stack" method="post">
+  <label for="title">Title</label>
+  <input class="input" id="title" name="title" value="{{ title }}" maxlength="190" required>
+  <button class="btn" type="submit">Create</button>
+</form>
+{% endblock %}

@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} | Zenith{% endblock %}
+{% block content %}
+<div class="heading">
+  <h1>{{ title }}</h1>
+  {% if can_edit %}<a class="btn" data-variant="outline" href="{{ path }}/panel/new">Add panel</a>{% endif %}
+</div>
+<nav class="ranges" aria-label="Time range">
+  {% for (label, url, current) in quick %}<a href="{{ url }}"{% if current %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
+</nav>
+<div class="controls">
+  <details class="custom">
+    <summary>Choose dates</summary>
+    <form class="filter" method="get" action="{{ path }}">
+      <label for="from">From, <span data-zone>UTC</span></label>
+      <input class="input" id="from" name="from" type="datetime-local" required>
+      <label for="to">To</label>
+      <input class="input" id="to" name="to" type="datetime-local" required>
+      <input type="hidden" name="refresh" value="{{ refresh }}">
+      <button class="btn" data-variant="outline" type="submit">Show</button>
+    </form>
+  </details>
+  <form class="filter" method="get" action="{{ path }}">
+    <input type="hidden" name="from" value="{{ from }}">
+    <input type="hidden" name="to" value="{{ to }}">
+    <label for="refresh">Refresh</label>
+    <select class="select" id="refresh" name="refresh">
+      <option value="">Off</option>
+      {% for r in refreshes %}<option value="{{ r }}"{% if *r == refresh %} selected{% endif %}>Every {{ r }}</option>{% endfor %}
+    </select>
+    <button class="btn" data-variant="outline" type="submit">Set</button>
+  </form>
+</div>
+{% for note in notes %}<p class="note">{{ note }}</p>{% endfor %}
+<div id="panels"{% if !refresh.is_empty() %} hx-get="{{ poll }}" hx-trigger="every {{ refresh }}" hx-select="#panels" hx-swap="outerHTML"{% endif %}>
+  <p class="muted">Read at <span data-t="{{ updated }}" data-full>{{ updated_text }}</span></p>
+  {% if panels.is_empty() %}
+  <div class="nodata"><p>This dashboard has no panels yet.{% if can_edit %} Add one to see data here.{% endif %}</p></div>
+  {% endif %}
+  <div class="grid-panels">
+    {% for p in panels %}
+    <section class="panel w{{ p.width }}">
+      {% if let Some(heading) = p.heading %}<h2>{{ heading }}</h2>{% endif %}
+      {% for e in p.errors %}<p class="failure">{{ e }}</p>{% endfor %}
+      {% for n in p.notes %}<p class="note">{{ n }}</p>{% endfor %}
+      {{ p.html|safe }}
+      {% if let Some(edit) = p.edit %}<p class="edit"><a class="link" href="{{ edit }}">Edit panel</a></p>{% endif %}
+    </section>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

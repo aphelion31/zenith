@@ -15,6 +15,16 @@ impl Error {
     }
 }
 
+impl Error {
+    pub const fn status(&self) -> StatusCode {
+        self.0
+    }
+
+    pub const fn message(&self) -> &'static str {
+        self.1
+    }
+}
+
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(self.1)
