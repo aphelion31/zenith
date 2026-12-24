@@ -167,6 +167,8 @@ struct Shell {
     base: Base,
     section: &'static str,
     user: Option<User>,
+    /// What `users.default_theme` says, for a browser that has not chosen.
+    theme: Option<String>,
 }
 
 struct User {
@@ -237,6 +239,7 @@ fn problem(base: Base, status: StatusCode) -> Response {
         base,
         section: "",
         user: None,
+        theme: None,
     };
     page(status, &Problem { shell, title, detail })
 }
@@ -271,6 +274,7 @@ async fn open(
         base: base.clone(),
         section,
         user: Some(user),
+        theme: crate::platform::stored(pool, "users.default_theme").await,
     };
     Ok((shell, me))
 }
@@ -286,10 +290,13 @@ async fn home(Extension(base): Extension<Base>, State(pool): State<PgPool>, me: 
     }
 }
 
-/// The dashboard chosen to start on, else what fires now.
+/// The dashboard chosen to start on, else `users.home_page`, else what fires now.
 async fn start(base: &Base, pool: &PgPool, me: Session, shell: Shell) -> Result<Response, Error> {
     if let Some(url) = crate::dashboards::store::home_of(pool, &me).await? {
         return Ok(Redirect::to(&base.url(&url)).into_response());
+    }
+    if let Some(path) = crate::platform::stored(pool, "users.home_page").await {
+        return Ok(Redirect::to(&base.url(&path)).into_response());
     }
     let watched = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM alert_rule WHERE org_id = $1 AND NOT is_paused)")
         .bind(me.org_id)
