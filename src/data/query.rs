@@ -12,7 +12,8 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 
 use super::{
-    DataSource, Key, Secrets, bad, elastic, expr, find_uid, http, influx, pyroscope, sql, traces, transform, tsdb,
+    DataSource, Key, Secrets, bad, cloud, elastic, expr, find_uid, http, influx, pyroscope, sql, traces, transform,
+    tsdb,
 };
 use crate::{
     access,
@@ -239,6 +240,9 @@ async fn run(source: &DataSource, secrets: &Secrets, query: &Value, range: Range
         "jaeger" => traces::jaeger(source, secrets, query, range).await,
         "zipkin" => traces::zipkin(source, secrets, query).await,
         "grafana-pyroscope-datasource" | "pyroscope" => pyroscope::query(source, secrets, query, range).await,
+        "cloudwatch" => cloud::cloudwatch(source, secrets, query, range).await,
+        "grafana-azure-monitor-datasource" => cloud::azure(source, secrets, query, range).await,
+        "stackdriver" => cloud::google(source, secrets, query, range).await,
         other => Err(format!("Queries on {other} data sources are not supported yet")),
     }
 }
@@ -255,6 +259,9 @@ pub async fn health(source: &DataSource, secrets: &Secrets) -> Result<(), String
         "tempo" | "jaeger" | "zipkin" => traces::health(source, secrets).await,
         "alertmanager" => http::alertmanager_health(source, secrets).await,
         "grafana-pyroscope-datasource" | "pyroscope" => pyroscope::health(source, secrets).await,
+        "cloudwatch" => cloud::cloudwatch_health(source, secrets).await,
+        "grafana-azure-monitor-datasource" => cloud::azure_health(source, secrets).await,
+        "stackdriver" => cloud::google_health(source, secrets).await,
         other => Err(format!("Health checks for {other} data sources are not supported yet")),
     }
 }
