@@ -125,6 +125,47 @@ fn specs(kind: &str) -> &'static [Spec] {
                 ]),
             ),
         ],
+        "status-history" => &[(
+            "showValue",
+            "Text in cells",
+            Input::Choice(&[("auto", "Shown"), ("never", "Hidden")]),
+        )],
+        "trend" => &[("xField", "Column along the bottom", Input::Text)],
+        "xychart" => &[
+            ("xField", "Column along the bottom", Input::Text),
+            (
+                "show",
+                "Draw",
+                Input::Choice(&[("points", "Points"), ("lines", "Lines"), ("points+lines", "Both")]),
+            ),
+            ("pointSize.fixed", "Point size", Input::Number),
+        ],
+        "candlestick" => &[
+            (
+                "mode",
+                "Show",
+                Input::Choice(&[
+                    ("candles+volume", "Prices and volume"),
+                    ("candles", "Prices"),
+                    ("volume", "Volume"),
+                ]),
+            ),
+            (
+                "candleStyle",
+                "Style",
+                Input::Choice(&[("candles", "Candles"), ("ohlcbars", "Bars with ticks")]),
+            ),
+            (
+                "colorStrategy",
+                "Rose or fell compared with",
+                Input::Choice(&[("open-close", "The open"), ("close-close", "The close before")]),
+            ),
+            ("fields.open", "Open column", Input::Text),
+            ("fields.high", "High column", Input::Text),
+            ("fields.low", "Low column", Input::Text),
+            ("fields.close", "Close column", Input::Text),
+            ("fields.volume", "Volume column", Input::Text),
+        ],
         _ => &[],
     }
 }

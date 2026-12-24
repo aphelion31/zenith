@@ -396,3 +396,12 @@ pre.scroll { margin: 0; font-size: 0.8125rem; white-space: pre-wrap; overflow-wr
 .share ul { margin: 0.5rem 0; padding: 0; list-style: none; display: grid; gap: 0.5rem; max-width: 40rem; }
 .share textarea { width: 100%; }
 .crosshair { stroke: var(--foreground); stroke-width: 1; pointer-events: none; }
+.candle { stroke: currentColor; stroke-width: 1.5; }
+.candle.up { color: var(--ok); fill: none; }
+.candle.down { color: var(--bad); fill: currentColor; }
+.candle.volume { stroke-width: 1; }
+.candle.down.volume { fill-opacity: 0.5; }
+.history th, .history td { padding: 0.25rem 0.375rem; font-size: 0.8125rem; }
+.history tbody th { text-align: left; position: sticky; left: 0; background: var(--background); }
+.history td { text-align: center; }
+.history .swatch { display: block; width: 100%; min-width: 1.5rem; height: 0.75rem; }

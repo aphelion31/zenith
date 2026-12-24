@@ -11,10 +11,11 @@ use super::{
     chart::{Series, clock, number},
     options::{Level, Options},
 };
-use crate::frame::{Frame, Values};
+use crate::frame::{Field, Frame, Values};
 
 mod alertlist;
 mod annolist;
+mod candlestick;
 mod dashlist;
 mod debug;
 mod fields;
@@ -22,6 +23,10 @@ mod listing;
 mod live;
 mod logstable;
 mod news;
+mod plot;
+mod statushistory;
+mod trend;
+mod xychart;
 
 pub use fields::{apply as apply_options, form as option_boxes};
 pub use listing::Listing;
@@ -301,6 +306,15 @@ pub(super) struct Track {
     pub(super) spans: Vec<Span>,
 }
 
+/// What a column is called in a row of states: its labels, else its name.
+fn field_name(frame: &Frame, field: &Field) -> String {
+    match field.labels.values().next() {
+        Some(_) => field.labels.values().cloned().collect::<Vec<_>>().join(", "),
+        None if field.name.eq_ignore_ascii_case("value") && !frame.name.is_empty() => frame.name.clone(),
+        None => field.name.clone(),
+    }
+}
+
 /// Runs of the same state per field, until the next change or the end of the range.
 pub(super) fn timeline(frames: &[(String, Frame)], options: &Options, (from, to): (i64, i64)) -> Vec<Track> {
     let mut tracks = Vec::new();
@@ -323,11 +337,7 @@ pub(super) fn timeline(frames: &[(String, Frame)], options: &Options, (from, to)
                 Values::Bool(v) => v.iter().map(|v| v.map(|v| v.to_string())).collect(),
                 Values::Time(_) | Values::Nested(_) => continue,
             };
-            let name = match field.labels.values().next() {
-                Some(_) => field.labels.values().cloned().collect::<Vec<_>>().join(", "),
-                None if field.name.eq_ignore_ascii_case("value") && !frame.name.is_empty() => frame.name.clone(),
-                None => field.name.clone(),
-            };
+            let name = field_name(frame, field);
             let mut runs: Vec<(Option<String>, i64)> = Vec::new();
             for (t, state) in times.iter().zip(states) {
                 let Some(t) = t else { continue };
@@ -483,7 +493,14 @@ pub const KINDS: [&str; 7] = [
 ];
 
 /// Drawn on the page only, the PNG renderer says it cannot draw them.
-const PAGE_ONLY: [&str; 2] = ["logstable", "debug"];
+const PAGE_ONLY: [&str; 6] = [
+    "logstable",
+    "debug",
+    "status-history",
+    "trend",
+    "candlestick",
+    "xychart",
+];
 
 /// Whether `draw` knows the kind.
 pub fn draws(kind: &str) -> bool {
@@ -495,6 +512,10 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
     match kind {
         "logstable" => return logstable::draw(panel),
         "debug" => return debug::draw(panel),
+        "status-history" => return statushistory::draw(panel),
+        "trend" => return trend::draw(panel),
+        "candlestick" => return candlestick::draw(panel),
+        "xychart" => return xychart::draw(panel),
         _ => {}
     }
     let options = Options::read(panel.json);
@@ -535,7 +556,6 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::frame::Field;
     use serde_json::json;
 
     fn series(name: &str, values: &[f64]) -> Series {

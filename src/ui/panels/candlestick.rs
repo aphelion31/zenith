@@ -1,0 +1,219 @@
+//! Open, high, low and close per moment, with volume below. A rising candle is hollow and a
+//! falling one filled, so direction never rests on colour.
+//! Dependencies: plot. Main: `draw`. Side effects: None.
+
+use askama::Template as _;
+use serde_json::Value;
+
+use super::{
+    Panel, pct,
+    plot::{Plot, Scale, Shape, Tick, numbers},
+};
+use crate::{
+    frame::{Frame, Values},
+    ui::chart::{clock, number},
+};
+
+const MAX_CANDLES: usize = 150;
+
+struct Candle {
+    /// Milliseconds.
+    t: i64,
+    open: f64,
+    high: f64,
+    low: f64,
+    close: f64,
+    volume: Option<f64>,
+}
+
+/// The column a part is read from: the configured name, else a usual one.
+fn column(frame: &Frame, options: &Value, part: &str, usual: &[&str]) -> Option<Vec<Option<f64>>> {
+    let chosen = options["fields"][part].as_str().filter(|n| !n.is_empty());
+    let field = frame.fields.iter().find(|f| match chosen {
+        Some(name) => f.name == name,
+        None => usual.iter().any(|u| f.name.eq_ignore_ascii_case(u)),
+    })?;
+    numbers(field)
+}
+
+fn candles(frames: &[(String, Frame)], options: &Value) -> Vec<Candle> {
+    for (_, frame) in frames {
+        let Some(times) = frame.fields.iter().find_map(|f| match &f.values {
+            Values::Time(t) => Some(t),
+            _ => None,
+        }) else {
+            continue;
+        };
+        let open = column(frame, options, "open", &["open", "o"]);
+        let high = column(frame, options, "high", &["high", "h", "max"]);
+        let low = column(frame, options, "low", &["low", "l", "min"]);
+        let Some(close) = column(frame, options, "close", &["close", "c"]) else {
+            continue;
+        };
+        let volume = column(frame, options, "volume", &["volume", "v"]);
+        let get =
+            |column: &Option<Vec<Option<f64>>>, i: usize| column.as_ref().and_then(|c| c.get(i).copied().flatten());
+        let mut before = None;
+        let mut out: Vec<Candle> = times
+            .iter()
+            .enumerate()
+            .filter_map(|(i, t)| {
+                let (t, close) = ((*t)?, close.get(i).copied().flatten()?);
+                // Without an open column a period starts where the one before it ended.
+                let open = get(&open, i).or(before).unwrap_or(close);
+                before = Some(close);
+                Some(Candle {
+                    t,
+                    open,
+                    close,
+                    high: get(&high, i).unwrap_or(open.max(close)),
+                    low: get(&low, i).unwrap_or(open.min(close)),
+                    volume: get(&volume, i),
+                })
+            })
+            .collect();
+        out.sort_by_key(|c| c.t);
+        out.drain(..out.len().saturating_sub(MAX_CANDLES));
+        return out;
+    }
+    Vec::new()
+}
+
+pub fn draw(panel: &Panel) -> askama::Result<String> {
+    let options = &panel.json["options"];
+    let candles = candles(panel.frames, options);
+    let mut plot = Plot {
+        id: panel.id.to_owned(),
+        title: panel.title.to_owned(),
+        unit: panel.unit.to_owned(),
+        ..Plot::default()
+    };
+    let mode = options["mode"].as_str().unwrap_or("candles+volume");
+    let prices = mode != "volume";
+    let top = candles.iter().filter_map(|c| c.volume).fold(0.0, f64::max);
+    let volume = mode != "candles" && top > 0.0;
+    let scale = if prices {
+        Scale::of(candles.iter().flat_map(|c| [c.low, c.high]))
+    } else {
+        Scale::of(candles.iter().filter_map(|c| c.volume).chain([0.0]))
+    };
+    let Some(scale) = scale.filter(|_| prices || volume) else {
+        plot.note = "No close column, or no volume, to draw".into();
+        return plot.render();
+    };
+    plot.y_axis(&scale);
+    let slot = 100.0 / candles.len() as f64;
+    let bars = options["candleStyle"] == "ohlcbars";
+    let close_to_close = options["colorStrategy"] == "close-close";
+    let mut before = None;
+    let y = |v: f64| 100.0 - scale.at(v);
+    for (i, c) in candles.iter().enumerate() {
+        let up = if close_to_close {
+            c.close >= before.unwrap_or(c.open)
+        } else {
+            c.close >= c.open
+        };
+        before = Some(c.close);
+        let direction = if up { "candle up" } else { "candle down" };
+        let (left, middle) = (i as f64 * slot, (i as f64 + 0.5) * slot);
+        if let Some(v) = c.volume.filter(|v| volume && *v > 0.0) {
+            // Under the candles volume keeps to the bottom fifth.
+            let height = if prices { v / top * 20.0 } else { scale.at(v) };
+            plot.boxes.push(Shape {
+                class: format!("{direction} volume"),
+                x: pct(left + slot * 0.2),
+                y: pct(100.0 - height),
+                width: pct(slot * 0.6),
+                height: pct(height),
+            });
+        }
+        if !prices {
+            continue;
+        }
+        let mut line = |x1: f64, y1: f64, x2: f64, y2: f64| {
+            plot.segments
+                .push((direction.to_owned(), pct(x1), pct(y1), pct(x2), pct(y2)));
+        };
+        if bars {
+            line(middle, y(c.high), middle, y(c.low));
+            line(left + slot * 0.2, y(c.open), middle, y(c.open));
+            line(middle, y(c.close), left + slot * 0.8, y(c.close));
+            continue;
+        }
+        // Two wicks, so none shows through a hollow body.
+        line(middle, y(c.high), middle, y(c.open.max(c.close)));
+        line(middle, y(c.open.min(c.close)), middle, y(c.low));
+        plot.boxes.push(Shape {
+            class: direction.to_owned(),
+            x: pct(left + slot * 0.2),
+            y: pct(y(c.open.max(c.close))),
+            width: pct(slot * 0.6),
+            height: pct((y(c.open.min(c.close)) - y(c.open.max(c.close))).max(0.5)),
+        });
+    }
+    let dated = candles.first().map(|c| c.t / 86_400_000) != candles.last().map(|c| c.t / 86_400_000);
+    let mut ticks = vec![(0, "start"), (candles.len() / 2, "middle"), (candles.len() - 1, "end")];
+    ticks.dedup_by_key(|t| t.0);
+    plot.x = ticks
+        .into_iter()
+        .map(|(i, anchor)| Tick {
+            at: pct((i as f64 + 0.5) * slot),
+            label: clock(candles[i].t / 1000, dated),
+            anchor,
+        })
+        .collect();
+    plot.desc = format!("{} periods. The data table lists each one.", candles.len());
+    plot.note = "Times in UTC. Hollow rose, filled fell.".into();
+    plot.heads = ["Time", "Open", "High", "Low", "Close", "Volume"]
+        .map(str::to_owned)
+        .into();
+    plot.rows = candles
+        .iter()
+        .map(|c| {
+            let mut row = vec![clock(c.t / 1000, true)];
+            row.extend([c.open, c.high, c.low, c.close].map(number));
+            row.push(c.volume.map_or_else(|| "No data".into(), number));
+            row
+        })
+        .collect();
+    plot.render()
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::{
+        frame::Field,
+        ui::panels::xychart::tests::{column, drawn},
+    };
+
+    fn fields() -> Vec<Field> {
+        vec![
+            Field::new("time", Values::Time(vec![Some(0), Some(60_000)])),
+            column("open", &[10.0, 14.0]),
+            column("high", &[15.0, 16.0]),
+            column("low", &[9.0, 11.0]),
+            column("close", &[14.0, 12.0]),
+            column("volume", &[5.0, 10.0]),
+        ]
+    }
+
+    #[test]
+    fn rising_is_hollow_falling_filled_and_every_period_is_in_the_table() {
+        let html = drawn(draw, json!({}), fields());
+        assert_eq!(html.matches("<rect class=\"candle up\"").count(), 1);
+        assert_eq!(html.matches("<rect class=\"candle down\"").count(), 1);
+        assert_eq!(html.matches(" volume\"").count(), 2);
+        assert!(
+            html.contains("<td>14</td><td>16</td><td>11</td><td>12</td><td>10</td>"),
+            "{html}"
+        );
+        let html = drawn(draw, json!({ "candleStyle": "ohlcbars", "mode": "candles" }), fields());
+        assert!(!html.contains("<rect class=\"candle") && html.matches("<line class=\"candle").count() == 6);
+        let renamed = json!({ "fields": { "close": "low", "open": "high" } });
+        assert!(drawn(draw, renamed, fields()).contains("<td>15</td><td>15</td><td>9</td><td>9</td>"));
+        assert!(drawn(draw, json!({}), vec![column("x", &[1.0])]).contains("No close column"));
+    }
+}
