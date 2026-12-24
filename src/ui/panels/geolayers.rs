@@ -8,7 +8,11 @@ use std::{collections::HashMap, fmt::Write as _, time::Duration};
 use serde_json::{Map, Value};
 
 use super::{Panel, columns};
-use crate::{data::http::public_client, ui::table::image_source};
+use crate::{
+    data::http::public_client,
+    frame::Values,
+    ui::{options::Options, table::image_source},
+};
 
 const MAX_POINTS: usize = 20_000;
 const MAX_BYTES: usize = 2 * 1024 * 1024;
@@ -109,6 +113,64 @@ pub(super) fn shapes(document: &Value, project: impl Fn(f64) -> f64) -> (String,
     (out, left > 0)
 }
 
+/// One GeoJSON feature that the data speaks about, or not.
+pub(super) struct Area {
+    pub path: String,
+    pub level: &'static str,
+    pub title: String,
+}
+
+/// The features of a GeoJSON document, each coloured by the value of the row whose `column`
+/// holds its id. A feature without a row stays plain.
+pub(super) fn areas(
+    panel: &Panel,
+    document: &Value,
+    column: &str,
+    options: &Options,
+    project: impl Fn(f64) -> f64,
+) -> Vec<Area> {
+    let mut values = HashMap::new();
+    for (_, frame) in panel
+        .frames
+        .iter()
+        .filter(|(_, f)| f.fields.iter().any(|c| c.name == column))
+    {
+        let number = frame
+            .fields
+            .iter()
+            .find(|f| f.name != column && matches!(f.values, Values::Number(_)));
+        let Some(number) = number else { continue };
+        for row in 0..columns::length(frame).min(MAX_POINTS) {
+            if let Some(value) = columns::number(frame, &number.name, row) {
+                values.insert(columns::text(frame, column, row), value);
+            }
+        }
+    }
+    let mut left = MAX_POINTS;
+    let mut out = Vec::new();
+    for feature in document["features"].as_array().into_iter().flatten() {
+        let id = match &feature["id"] {
+            Value::String(id) => id.clone(),
+            Value::Number(id) => id.to_string(),
+            _ => String::new(),
+        };
+        let mut path = String::new();
+        geometry(feature, 0, &project, &mut left, &mut path);
+        if path.is_empty() {
+            continue;
+        }
+        let value = values.get(&id);
+        let (level, words) = value.map(|v| options.level(*v)).unwrap_or_default();
+        let title = value.map_or_else(|| id.clone(), |v| format!("{id}: {} {words}", options.number(*v)));
+        out.push(Area {
+            path,
+            level: level.class(),
+            title,
+        });
+    }
+    out
+}
+
 /// Lines between the nodes a result names in `source` and `target`. Nodes are the rows of the
 /// other results, found by `id` and placed by their latitude and longitude.
 pub(super) fn links(panel: &Panel, project: impl Fn(f64) -> f64) -> String {
@@ -200,7 +262,10 @@ pub(in crate::ui) async fn fetch(panel: &Value) -> Value {
         let Some(url) = layer["config"]["src"].as_str() else {
             continue;
         };
-        if layer["type"] == "geojson" && url.starts_with("http") && found.len() < MAX_FILES && !found.contains_key(url)
+        if matches!(layer["type"].as_str(), Some("geojson" | "dynamic-geojson"))
+            && url.starts_with("http")
+            && found.len() < MAX_FILES
+            && !found.contains_key(url)
         {
             found.insert(url.to_owned(), document(url).await.unwrap_or_default());
         }
@@ -221,6 +286,34 @@ mod tests {
         assert!(path.starts_with("M-180 90") && path.ends_with("L180 90 Z"), "{path}");
         let greenwich = path.split(" L0 ").nth(1).unwrap().split(' ').next().unwrap();
         assert!((greenwich.parse::<f64>().unwrap() - 66.5).abs() < 1.5, "{greenwich}");
+    }
+
+    #[test]
+    fn features_take_the_value_of_the_row_with_their_id() {
+        use crate::ui::panels::{traces::tests::text, xychart::tests::column};
+        let frames = [(
+            "A".to_owned(),
+            crate::frame::Frame::new("", vec![text("code", &["ID"]), column("users", &[5.0])]),
+        )];
+        let panel = json!({});
+        let panel = Panel {
+            page: &Default::default(),
+            id: "p",
+            title: "",
+            unit: "",
+            json: &panel,
+            series: &[],
+            frames: &frames,
+            range: (0, 0),
+        };
+        let square = |id: &str| {
+            json!({ "type": "Feature", "id": id,
+                "geometry": { "type": "Polygon", "coordinates": [[[0, 0], [1, 0], [1, 1]]] } })
+        };
+        let document = json!({ "features": [square("ID"), square("SG")] });
+        let found = areas(&panel, &document, "code", &Options::read(&json!({})), |lat| -lat);
+        assert_eq!(found[0].title.trim(), "ID: 5");
+        assert_eq!(found[1].title, "SG");
     }
 
     #[test]

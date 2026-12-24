@@ -12,8 +12,11 @@ const SEVERITY: [&str; 3] = ["level", "detected_level", "severity"];
 
 /// The wire form of a frame, `None` when it is not a frame of log lines.
 pub(super) fn logs(frame: &Frame, ref_id: &str) -> Option<Value> {
-    let [time, line] = frame.fields.as_slice() else {
-        return None;
+    let (time, line) = match frame.fields.as_slice() {
+        [time, line] => (time, line),
+        // The id below holds the time, so the column with the time in full is left out.
+        [time, line, exact] if exact.name == "tsNs" => (time, line),
+        _ => return None,
     };
     let (Values::Time(times), Values::Text(lines)) = (&time.values, &line.values) else {
         return None;

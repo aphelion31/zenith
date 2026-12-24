@@ -4,6 +4,7 @@
     <desc id="{{ id }}-d">World map with {{ places.len() }} places, listed in the table below.</desc>
     {% if tiles.is_empty() %}<path id="{{ id }}-land" class="land" d="{{ land }}" />{% if repeat %}<use href="#{{ id }}-land" x="-360" /><use href="#{{ id }}-land" x="360" />{% endif %}{% endif %}
     {% for t in tiles %}<image class="tile" href="{{ t.href }}" x="{{ t.x }}" y="{{ t.y }}" width="{{ t.size }}" height="{{ t.size }}" preserveAspectRatio="none" />{% endfor %}
+    {% for a in areas %}<path class="shape area {{ a.level }}" d="{{ a.path }}" vector-effect="non-scaling-stroke"><title>{{ a.title }}</title></path>{% endfor %}
     {% for d in shapes %}<path class="shape" d="{{ d }}" vector-effect="non-scaling-stroke" />{% endfor %}
     {% if !night.is_empty() %}<path class="night" d="{{ night }}"><title>Night at the end of the range</title></path>{% endif %}
     {% if !links.is_empty() %}<path class="route" d="{{ links }}" vector-effect="non-scaling-stroke" />{% endif %}
