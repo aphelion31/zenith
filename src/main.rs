@@ -15,6 +15,7 @@ mod orgs;
 mod platform;
 mod provision;
 mod reports;
+mod scopes;
 mod session;
 mod sso;
 mod storage;
@@ -49,6 +50,7 @@ fn app(state: AppState) -> Router {
         .merge(data::router())
         .merge(platform::router())
         .merge(reports::router())
+        .merge(scopes::router())
         .merge(provision::router())
         .merge(history::router())
         .merge(live::router())

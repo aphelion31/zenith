@@ -1,8 +1,8 @@
 //! Ad hoc filters: label matchers a viewer adds, written into every selector of the Prometheus and
 //! Loki queries of one data source.
 
-/// `job=api`, `job=~"a.*"` or `job|=~|a.*` as the matcher `job="api"`, quoted and escaped.
-pub(super) fn matcher(typed: &str) -> Option<String> {
+/// `job=api`, `job=~"a.*"` or `job|=~|a.*` as label, operator and value.
+pub(crate) fn parse(typed: &str) -> Option<(String, &'static str, String)> {
     let typed = typed.trim();
     let end = typed.find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))?;
     let (label, rest) = typed.split_at(end);
@@ -23,8 +23,17 @@ pub(super) fn matcher(typed: &str) -> Option<String> {
             .and_then(|v| v.strip_suffix('"'))
             .unwrap_or(value);
     }
+    Some((label.to_owned(), operator, value.to_owned()))
+}
+
+/// The matcher `job="api"`, quoted and escaped.
+pub(crate) fn written(label: &str, operator: &str, value: &str) -> String {
     let value = value.replace('\\', r"\\").replace('"', "\\\"").replace('\n', r"\n");
-    Some(format!("{label}{operator}\"{value}\""))
+    format!("{label}{operator}\"{value}\"")
+}
+
+pub(super) fn matcher(typed: &str) -> Option<String> {
+    parse(typed).map(|(label, operator, value)| written(&label, operator, &value))
 }
 
 const LISTS: [&str; 6] = ["by", "without", "on", "ignoring", "group_left", "group_right"];
@@ -60,7 +69,7 @@ fn skip(text: &[u8], from: usize) -> usize {
 
 /// Adds `matchers` (comma separated) to every selector. Loki selectors always have braces, a
 /// Prometheus metric may be a bare name.
-pub(super) fn matched(expr: &str, matchers: &str, loki: bool) -> String {
+pub(crate) fn matched(expr: &str, matchers: &str, loki: bool) -> String {
     let text = expr.as_bytes();
     let next = |from: usize| (from..text.len()).find(|&i| !text[i].is_ascii_whitespace());
     let mut out = String::new();
