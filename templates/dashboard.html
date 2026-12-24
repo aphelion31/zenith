@@ -22,7 +22,10 @@
   {% for v in variables %}
   <div>
     <label for="var-{{ v.name }}">{{ v.label }}</label>
-    {% if v.free %}
+    {% if v.filters.is_some() %}
+    {% for typed in v.picked %}<input class="input mono" name="var-{{ v.name }}" value="{{ typed }}" aria-label="{{ v.label }}, filter {{ loop.index }}">{% endfor %}
+    <input class="input mono" id="var-{{ v.name }}" name="var-{{ v.name }}" placeholder="label=value">
+    {% elif v.free %}
     <input class="input" id="var-{{ v.name }}" name="var-{{ v.name }}" value="{{ v.value() }}">
     {% else %}
     <select class="select" id="var-{{ v.name }}" name="var-{{ v.name }}"{% if v.multi %} multiple size="4"{% endif %}>
