@@ -26,8 +26,8 @@ struct View<'a> {
     title: &'a str,
     headings: bool,
     folders: bool,
-    /// (heading, dashboards).
-    sections: Vec<(&'static str, Vec<Hit>)>,
+    /// (heading, dashboards and whether more match).
+    sections: Vec<(&'static str, (Vec<Hit>, bool))>,
 }
 
 /// The parts of the dashboard address a link takes along.
@@ -46,13 +46,15 @@ fn carried(l: &Listing) -> String {
 }
 
 /// The dashboards of one search, read with the viewer's permissions.
-async fn hits(l: &Listing<'_>, mut params: Vec<(String, String)>) -> Result<Vec<Hit>, Error> {
+async fn hits(l: &Listing<'_>, mut params: Vec<(String, String)>) -> Result<(Vec<Hit>, bool), Error> {
     params.push(("type".to_owned(), "dash-db".to_owned()));
-    params.push(("limit".to_owned(), l.count("maxItems", 10, MAX_HITS).to_string()));
+    // One more than shown, to know whether any are left out.
+    let limit = l.count("maxItems", 10, MAX_HITS);
+    params.push(("limit".to_owned(), (limit + 1).to_string()));
     let Json(found) = search::search(l.me.clone(), State(l.pool.clone()), Query(params)).await?;
     let carried = carried(l);
     let text = |value: &Value| value.as_str().unwrap_or_default().to_owned();
-    Ok(found
+    let mut hits: Vec<Hit> = found
         .as_array()
         .into_iter()
         .flatten()
@@ -61,7 +63,10 @@ async fn hits(l: &Listing<'_>, mut params: Vec<(String, String)>) -> Result<Vec<
             folder: text(&item["folderTitle"]),
             url: l.url(&format!("{}{carried}", text(&item["url"]))),
         })
-        .collect())
+        .collect();
+    let cut = hits.len() > limit;
+    hits.truncate(limit);
+    Ok((hits, cut))
 }
 
 pub async fn draw(l: &Listing<'_>) -> Result<String, Error> {
@@ -113,5 +118,8 @@ mod tests {
         );
         let html = page_with(&pool, "user", "dashlist", json!({})).await;
         assert!(html.contains("No dashboards") && html.contains("Starred"));
+        let options = json!({ "showStarred": false, "showSearch": true, "maxItems": 1 });
+        let html = page_with(&pool, "user", "dashlist", options).await;
+        assert!(html.contains("More dashboards match"), "{html}");
     }
 }

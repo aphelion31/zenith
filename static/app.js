@@ -50,7 +50,7 @@ const paint = (panel) => {
   if (!messages.length) return;
   const { display } = panel.dataset;
   const text = (data) => (typeof data === 'string' ? data : JSON.stringify(data, null, display === 'json' ? 2 : 0));
-  panel.querySelector('[role=status]').textContent = `Messages received: ${messages.count}`;
+  panel.querySelector('[role=status]').textContent = `Messages received: ${messages.count}${messages.count > 20 ? ', the latest 20 are shown' : ''}`;
   panel.querySelector('pre').textContent = display === 'none' ? '' : messages.map(text).join('\n');
 };
 const listen = () => {

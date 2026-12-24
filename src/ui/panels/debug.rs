@@ -34,6 +34,7 @@ struct View<'a> {
     columns: Vec<Column<'a>>,
     /// The panel JSON, when the whole of it is asked for.
     json: Option<String>,
+    cut: bool,
 }
 
 fn sample<T>(values: &[Option<T>], show: impl Fn(&T) -> String) -> (usize, String) {
@@ -67,12 +68,14 @@ fn columns<'a>(query: &'a str, frame: &'a Frame) -> impl Iterator<Item = Column<
 
 pub fn draw(panel: &Panel) -> askama::Result<String> {
     let mode = panel.json["options"]["mode"].as_str().unwrap_or("render");
+    let mut cut = panel.frames.len() > MAX_FRAMES;
     let json = (mode == "State").then(|| {
         let mut own = panel.json.clone();
         if let Some(own) = own.as_object_mut() {
             own.remove("__page");
         }
         let text = serde_json::to_string_pretty(&own).unwrap_or_default();
+        cut = text.chars().count() > MAX_JSON;
         text.chars().take(MAX_JSON).collect()
     });
     View {
@@ -89,6 +92,7 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
             .flat_map(|(query, frame)| columns(query, frame))
             .collect(),
         json,
+        cut,
     }
     .render()
 }

@@ -90,7 +90,8 @@ fn parse(xml: &str) -> Result<Vec<Entry>, &'static str> {
     Ok(feed
         .descendants()
         .filter(|n| matches!(n.tag_name().name(), "item" | "entry"))
-        .take(MAX_ITEMS)
+        // One more than shown, to know whether any are left out.
+        .take(MAX_ITEMS + 1)
         .map(|item| {
             let atom = item
                 .children()
@@ -158,6 +159,7 @@ struct View<'a> {
     title: &'a str,
     problem: Option<String>,
     entries: &'a [Entry],
+    cut: bool,
 }
 
 pub async fn draw(l: &Listing<'_>) -> Result<String, Error> {
@@ -177,7 +179,8 @@ pub async fn draw(l: &Listing<'_>) -> Result<String, Error> {
         id: l.id,
         title: l.title,
         problem,
-        entries: &found,
+        entries: &found[..found.len().min(MAX_ITEMS)],
+        cut: found.len() > MAX_ITEMS,
     })
 }
 
@@ -206,6 +209,8 @@ mod tests {
         let found = parse(atom).unwrap();
         assert_eq!(found[0].url.as_deref(), Some("https://example.com/a"));
         assert_eq!(found[0].summary, "s");
+        let long = format!("<rss>{}</rss>", "<item><title>t</title></item>".repeat(30));
+        assert_eq!(parse(&long).unwrap().len(), MAX_ITEMS + 1);
         assert!(parse("<html></html>").is_err() && parse("nonsense").is_err());
         assert!(parse(r#"<!DOCTYPE r [<!ENTITY a "a">]><rss>&a;</rss>"#).is_err());
     }

@@ -30,6 +30,7 @@ struct View<'a> {
     title: &'a str,
     time: bool,
     notes: Vec<Note>,
+    cut: bool,
 }
 
 fn around(l: &Listing, name: &str) -> i64 {
@@ -39,7 +40,8 @@ fn around(l: &Listing, name: &str) -> i64 {
 
 pub async fn draw(l: &Listing<'_>) -> Result<String, Error> {
     let limit = l.count("limit", 10, MAX_NOTES);
-    let mut params = vec![("limit".to_owned(), limit.to_string())];
+    // One more than shown, to know whether any are left out.
+    let mut params = vec![("limit".to_owned(), (limit + 1).to_string())];
     let tags = l.option("tags").as_array().into_iter().flatten();
     params.extend(
         tags.filter_map(Value::as_str)
@@ -56,7 +58,7 @@ pub async fn draw(l: &Listing<'_>) -> Result<String, Error> {
     let Json(found) = annotations::list(l.me.clone(), State(l.pool.clone()), Query(params)).await?;
     let (before, after) = (around(l, "navigateBefore"), around(l, "navigateAfter"));
     let (user, tagged) = (l.flag("showUser", true), l.flag("showTags", true));
-    let notes = found
+    let mut notes: Vec<Note> = found
         .as_array()
         .into_iter()
         .flatten()
@@ -82,11 +84,14 @@ pub async fn draw(l: &Listing<'_>) -> Result<String, Error> {
             }
         })
         .collect();
+    let cut = notes.len() > limit;
+    notes.truncate(limit);
     render(&View {
         id: l.id,
         title: l.title,
         time: l.flag("showTime", true),
         notes,
+        cut,
     })
 }
 
@@ -113,5 +118,7 @@ mod tests {
             "{html}"
         );
         assert!(html.contains("/d/host?from=3540000&#38;to=3720000"), "{html}");
+        let html = page_with(&pool, "user", "annolist", json!({ "limit": 1 })).await;
+        assert!(html.contains("More annotations match"), "{html}");
     }
 }

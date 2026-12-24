@@ -33,6 +33,9 @@ struct View<'a> {
     rows: Vec<Row<'a>>,
     wrap: bool,
     details: bool,
+    cut: bool,
+    /// Labels asked for as columns that do not fit.
+    left_out: usize,
 }
 
 pub fn draw(panel: &Panel) -> askama::Result<String> {
@@ -42,8 +45,9 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         .into_iter()
         .flatten()
         .filter_map(|c| c.as_str())
-        .take(MAX_COLUMNS)
         .collect();
+    let left_out = columns.len().saturating_sub(MAX_COLUMNS);
+    let columns: Vec<&str> = columns.into_iter().take(MAX_COLUMNS).collect();
     let mut rows = Vec::new();
     for (_, frame) in panel.frames {
         let times = frame.fields.iter().find_map(|f| match &f.values {
@@ -79,6 +83,7 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
     }
     // The newest lines are kept, whichever way they are then shown.
     rows.sort_by_key(|r| std::cmp::Reverse(r.ms));
+    let cut = rows.len() > MAX_ROWS;
     rows.truncate(MAX_ROWS);
     if options["sortOrder"] == "Ascending" {
         rows.reverse();
@@ -90,6 +95,8 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         rows,
         wrap: options["wrapText"].as_bool().unwrap_or(false),
         details: options["enableLogDetails"].as_bool().unwrap_or(true),
+        cut,
+        left_out,
     }
     .render()
 }
@@ -133,6 +140,8 @@ mod tests {
         assert!(html.find("boom").unwrap() < html.find("fine").unwrap());
         let html = drawn(json!({ "sortOrder": "Ascending", "enableLogDetails": false }));
         assert!(html.find("boom").unwrap() > html.find("fine").unwrap());
-        assert!(!html.contains("<details"));
+        assert!(!html.contains("<details") && !html.contains("Only the newest"));
+        let many = json!({ "displayedFields": ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"] });
+        assert!(drawn(many).contains("Label columns left out: 2"));
     }
 }
