@@ -194,7 +194,7 @@ async fn listing(
 struct New {
     shell: Shell,
     title: String,
-    error: &'static str,
+    error: String,
 }
 
 async fn new_form(

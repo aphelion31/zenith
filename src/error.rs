@@ -13,15 +13,9 @@ impl Error {
     pub const fn new(status: StatusCode, message: &'static str) -> Self {
         Self(status, message)
     }
-}
 
-impl Error {
     pub const fn status(&self) -> StatusCode {
         self.0
-    }
-
-    pub const fn message(&self) -> &'static str {
-        self.1
     }
 }
 
