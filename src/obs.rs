@@ -132,11 +132,14 @@ fn plain(text: &str, prefix: &str, time: u64) -> String {
             continue;
         };
         // Graphite splits a name at dots and a line at spaces, so labels become one safe part each.
+        // Only the first brace opens the labels, a later one belongs to a route.
+        let mut labels = false;
         let name: String = series
             .chars()
             .filter(|c| !matches!(c, '"' | '}'))
             .map(|c| match c {
-                '{' | ',' => '.',
+                '{' if !std::mem::replace(&mut labels, true) => '.',
+                ',' => '.',
                 c if c.is_ascii_alphanumeric() || c == '_' => c,
                 _ => '_',
             })
