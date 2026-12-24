@@ -1103,13 +1103,13 @@ config	secretscan.enabled	n/a	Zenith uses no vendor token scanning service
 config	secretscan.interval	n/a	Zenith uses no vendor token scanning service
 config	secretscan.oncall_url	n/a	Zenith uses no vendor token scanning service
 config	secretscan.revoke	n/a	Zenith uses no vendor token scanning service
-config	secure_socks_datasource_proxy.allow_insecure	todo
-config	secure_socks_datasource_proxy.client_cert	todo
-config	secure_socks_datasource_proxy.client_key	todo
-config	secure_socks_datasource_proxy.enabled	todo
-config	secure_socks_datasource_proxy.proxy_address	todo
-config	secure_socks_datasource_proxy.root_ca_cert	todo
-config	secure_socks_datasource_proxy.server_name	todo
+config	secure_socks_datasource_proxy.allow_insecure	done
+config	secure_socks_datasource_proxy.client_cert	done
+config	secure_socks_datasource_proxy.client_key	done
+config	secure_socks_datasource_proxy.enabled	done
+config	secure_socks_datasource_proxy.proxy_address	done
+config	secure_socks_datasource_proxy.root_ca_cert	done
+config	secure_socks_datasource_proxy.server_name	done
 config	secure_socks_datasource_proxy.show_ui	todo
 config	security.actions_allow_post_url	todo
 config	security.admin_email	n/a	No built-in admin account: the superadmin comes from the Orbit ticket

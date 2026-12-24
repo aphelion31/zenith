@@ -158,6 +158,19 @@ const SETTINGS: &[(&str, Check)] = &[
     ("dataproxy.series_limit", positive),
     ("dataproxy.send_user_header", flag),
     ("dataproxy.forward_user_agent", flag),
+    ("secure_socks_datasource_proxy.enabled", flag),
+    ("secure_socks_datasource_proxy.allow_insecure", flag),
+    ("secure_socks_datasource_proxy.proxy_address", |v| v.contains(':')),
+    ("secure_socks_datasource_proxy.server_name", |v| !v.is_empty()),
+    ("secure_socks_datasource_proxy.root_ca_cert", |v| {
+        std::path::Path::new(v).is_absolute()
+    }),
+    ("secure_socks_datasource_proxy.client_cert", |v| {
+        std::path::Path::new(v).is_absolute()
+    }),
+    ("secure_socks_datasource_proxy.client_key", |v| {
+        std::path::Path::new(v).is_absolute()
+    }),
     ("aws.allowed_auth_providers", |v| {
         v.split(',')
             .all(|p| matches!(p.trim(), "keys" | "default" | "credentials" | "ec2_iam_role"))
