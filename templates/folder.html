@@ -28,7 +28,7 @@
 {% if let Some(a) = access %}{% include "permissions.html" %}{% endif %}
 <section aria-labelledby="delete-h">
   <h2 id="delete-h">Delete folder</h2>
-  <p>It holds {{ dashboards }} dashboards and {{ subfolders }} folders. This cannot be undone.</p>
+  <p>It holds {{ dashboards }} dashboards and {{ subfolders }} folders. Deleted dashboards stay in <a class="link" href="{{ shell.base.url("/dashboard/recently-deleted") }}">Recently deleted</a> for 30 days, folders do not.</p>
   <form class="stack" method="post" action="{{ action }}">
     <input type="hidden" name="action" value="delete">
     <label class="check"><input type="checkbox" name="contents" value="yes"> Delete the dashboards inside too</label>
