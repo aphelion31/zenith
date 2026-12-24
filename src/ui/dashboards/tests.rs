@@ -694,3 +694,21 @@ async fn transformations_are_edited_and_applied(pool: PgPool) {
         "{form}"
     );
 }
+
+#[sqlx::test]
+async fn ad_hoc_filters_have_a_box_each(pool: PgPool) {
+    source(&pool).await;
+    let filters = json!([{ "name": "f", "type": "adhoc", "label": "Filters" }]);
+    save(
+        &pool,
+        json!({ "uid": "h", "title": "Filtered", "templating": { "list": filters }, "panels": [] }),
+    )
+    .await;
+    let (status, _, html) = send(&pool, "user", "/d/h?var-f=env%3Ddev&var-f=oops", None).await;
+    assert_eq!(status, 200, "{html}");
+    assert!(
+        html.contains(r#"value="env=dev""#) && html.contains(r#"placeholder="label=value""#),
+        "{html}"
+    );
+    assert!(html.contains("Filters work on Prometheus and Loki"), "{html}");
+}
