@@ -2,7 +2,9 @@
 
 mod access;
 mod dashboards;
+mod data;
 mod error;
+mod frame;
 mod orgs;
 mod session;
 mod sso;
@@ -27,6 +29,7 @@ fn app(state: AppState) -> Router {
         .merge(orgs::router())
         .merge(dashboards::router())
         .merge(ui::router())
+        .merge(data::router())
         .with_state(state)
 }
 

@@ -33,8 +33,21 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 10
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: zenith
+          MYSQL_DATABASE: zenith
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -pzenith"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 20
     env:
       DATABASE_URL: postgres://postgres:zenith@127.0.0.1:5432/postgres
+      ZENITH_TEST_MYSQL_URL: mysql://root:zenith@127.0.0.1:3306/zenith
     steps:
       - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
