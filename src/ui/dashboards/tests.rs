@@ -254,6 +254,37 @@ async fn annotations_are_drawn_and_can_be_switched_off(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn annotation_queries_take_variables_filters_and_colours(pool: PgPool) {
+    source(&pool).await;
+    let query = |name: &str, numbers: &str, more: Value| {
+        let mut entry = json!({ "name": name, "datasource": { "uid": "$src" }, "enable": true,
+                                "target": { "scenarioId": "csv_metric_values", "stringInput": numbers } });
+        entry.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        entry
+    };
+    save(
+        &pool,
+        json!({ "uid": "q", "title": "Queries",
+            "templating": { "list": [{ "name": "src", "type": "constant", "query": "test" },
+                                     { "name": "n", "type": "constant", "query": "1,2,3" }] },
+            "annotations": { "list": [
+                query("Only one", "$n", json!({ "filter": { "ids": [1] }, "iconColor": "red" })),
+                query("All but one", "1", json!({ "filter": { "ids": [1], "exclude": true } })),
+            ] },
+            "panels": [panel(1, "timeseries", "First", "1,2,3"), panel(2, "timeseries", "Second", "1,2,3")] }),
+    )
+    .await;
+    let (status, _, html) = send(&pool, "user", "/d/q", None).await;
+    assert_eq!(status, 200, "{html}");
+    // Three events from the filled variable on panel 1, one from the second query on panel 2.
+    let (first, second) = html.split_once(">Second<").unwrap();
+    assert!(first.contains("Annotations (3)"), "{html}");
+    assert!(second.contains("Annotations (1)") && !second.contains("class=\"event level-bad\""));
+    assert!(first.contains("class=\"event level-bad\""));
+    assert!(html.find("Only one: on").unwrap() < html.find("All but one: on").unwrap());
+}
+
+#[sqlx::test]
 async fn time_range_and_refresh_come_from_the_address_then_the_dashboard(pool: PgPool) {
     save(
         &pool,

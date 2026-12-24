@@ -816,7 +816,7 @@ async fn view(
         time: &time,
         vars: &chosen,
     };
-    let (toggles, found) = events::load(&pool, &me, &uid, board, when.range, &params).await;
+    let (toggles, found) = events::load(&pool, &me, &uid, board, &vars, when.range, &params).await;
     let annotations = toggles
         .into_iter()
         .map(|t| {
@@ -840,11 +840,7 @@ async fn view(
             (flip(&path, &pairs, &key, next), open)
         });
         let id = panel["id"].as_i64();
-        let marks: Vec<Event> = found
-            .iter()
-            .filter(|e| e.panel == 0 || Some(e.panel) == id)
-            .cloned()
-            .collect();
+        let marks: Vec<Event> = found.iter().filter(|e| e.shows_on(id)).cloned().collect();
         running.spawn(async move {
             let mut view = draw_marked(pool, org_id, account, panel, range, format!("p{i}"), &marks).await;
             view.edit = edit;

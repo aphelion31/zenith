@@ -29,7 +29,7 @@
       {% for (y, level, label) in p.limits %}<line class="threshold {{ level }}" x1="0" x2="100%" y1="{{ y }}" y2="{{ y }}"><title>Threshold {{ label }}</title></line>{% endfor %}
       {% for b in p.bars %}<rect class="bar s{{ b.style }}" x="{{ b.x }}" y="{{ b.y }}" width="{{ b.width }}" height="{{ b.height }}" />{% endfor %}
       <svg width="100%" height="100%" viewBox="0 0 1000 1000" preserveAspectRatio="none" overflow="visible">
-        {% for (x, width, text) in p.events %}{% if let Some(width) = width %}<rect class="event-span" x="{{ x }}" y="0" width="{{ width }}" height="100%"><title>{{ text }}</title></rect>{% endif %}<line class="event" x1="{{ x }}" x2="{{ x }}" y1="0" y2="100%"><title>{{ text }}</title></line>{% endfor %}
+        {% for (x, width, text, level) in p.events %}{% if let Some(width) = width %}<rect class="event-span{% if !level.is_empty() %} {{ level }}{% endif %}" x="{{ x }}" y="0" width="{{ width }}" height="100%"><title>{{ text }}</title></rect>{% endif %}<line class="event{% if !level.is_empty() %} {{ level }}{% endif %}" x1="{{ x }}" x2="{{ x }}" y1="0" y2="100%"><title>{{ text }}</title></line>{% endfor %}
       {% for (style, d) in p.lines %}<path class="line s{{ style }}" vector-effect="non-scaling-stroke" d="{{ d }}" />{% endfor %}
       </svg>
       {% for m in p.marks %}<svg class="mark s{{ m.style }}" x="{{ m.x }}" y="{{ m.y }}" overflow="visible">{% if m.style == 0 %}<circle r="3.5" />{% elif m.style == 1 %}<rect x="-3.5" y="-3.5" width="7" height="7" />{% elif m.style == 2 %}<path d="M0-4.5 4.5 3.5h-9z" />{% else %}<path d="M0-5 5 0 0 5-5 0z" />{% endif %}</svg>{% endfor %}
@@ -44,7 +44,7 @@
   {% endif %}
   {% if !events.is_empty() %}
   <details><summary>Annotations ({{ events.len() }})</summary>
-    <ul class="events">{% for (secs, at, text) in events %}<li><span class="muted" data-t="{{ secs }}" data-full>{{ at }}</span> {{ text }}</li>{% endfor %}</ul>
+    <ul class="events">{% for (secs, at, text, level) in events %}<li class="{{ level }}"><span class="muted" data-t="{{ secs }}" data-full>{{ at }}</span> {{ text }}</li>{% endfor %}</ul>
   </details>
   {% endif %}
   {% if let Some(t) = table %}
