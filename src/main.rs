@@ -6,6 +6,7 @@ mod error;
 mod orgs;
 mod session;
 mod sso;
+mod ui;
 
 use anyhow::Context as _;
 use axum::{Json, Router, extract::FromRef, routing::get};
