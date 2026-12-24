@@ -2032,7 +2032,7 @@ toggle	logsTablePanelNG	n/a	Swaps in a rewritten upstream table component
 toggle	lokiAlignedQuerySplitting	n/a	Tunes the requests of the upstream Loki plugin without changing results
 toggle	lokiExperimentalStreaming	n/a	Prototype that needs a special Loki build
 toggle	lokiLabelNamesQueryApi	n/a	Tunes the requests of the upstream Loki plugin without changing results
-toggle	lokiLogsDataplane	todo	Loki log results have no dataplane form with timestamp, body and labels columns
+toggle	lokiLogsDataplane	done	The query API answers so for sources with jsonData.logsDataplane, the pages read logs as before
 toggle	lokiQueryLimitsContext	n/a	Tunes the requests of the upstream Loki plugin without changing results
 toggle	lokiQuerySplitting	done
 toggle	lokiRunQueriesInParallel	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
