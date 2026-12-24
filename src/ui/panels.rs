@@ -589,8 +589,8 @@ fn bucket_heights(names: &[String], scale: &Value) -> Vec<u32> {
 }
 
 impl Heat {
-    fn height(&self, row: impl std::borrow::Borrow<usize>) -> Option<u32> {
-        self.heights.get(*row.borrow()).copied()
+    fn height(&self, row: &usize) -> Option<u32> {
+        self.heights.get(*row).copied()
     }
 }
 

@@ -637,3 +637,4 @@ tr.crossed > td { box-shadow: inset 0 2px var(--foreground), inset 0 -2px var(--
 .arc.center-glow { background: radial-gradient(circle, var(--muted), transparent 60%); }
 dialog.inspect { max-width: min(48rem, 90vw); margin: auto; padding: 1rem; background: var(--background); color: var(--foreground); }
 dialog.inspect pre { max-height: 60vh; overflow: auto; white-space: pre-wrap; }
+.map .shape.area { fill: currentColor; fill-opacity: 0.3; stroke: var(--foreground); stroke-width: 1; }

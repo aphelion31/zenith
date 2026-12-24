@@ -1379,13 +1379,13 @@ panel	annolist	done
 panel	barchart	done
 panel	bargauge	done
 panel	candlestick	done
-panel	canvas	todo	Text, box, oval, image and icon elements bound to data, nested frames, connections, pan and zoom, written as JSON; no visual editor
+panel	canvas	done	Elements bound to data, nested frames, connections, pan and zoom, and a visual editor
 panel	dashlist	done
 panel	debug	done
 panel	flamegraph	done
 panel	gauge	done
-panel	geomap	todo	Marker, heatmap and route layers on a bundled world outline, pan and zoom with script; no tiles or other layer types
-panel	heatmap	todo	Rows per series or counted value steps (linear or log), gap, scale legend, hue from the scheme name; exemplars are not drawn
+panel	geomap	done	Markers, heatmap, route, last point, GeoJSON (plain and by data), night, network and photo layers, server-fetched tiles, map controls; vector basemaps are their own toggle, GeoJSON style rules are not drawn
+panel	heatmap	done	Rows per series or counted value steps, exemplars, colour scale, bucket row heights and tooltip
 panel	histogram	done
 panel	live	done
 panel	logs	done
@@ -1805,8 +1805,8 @@ toggle	azureMonitorLogsBuilderEditor	done	Table, columns, conditions, count-by a
 toggle	azureMonitorPrometheusExemplars	done	Prometheus targets with exemplar show points with trace links on time series panels
 toggle	azureResourcePickerUpdates	n/a	Switches between upstream page designs, Zenith has its own interface
 toggle	cacheConfigUnifiedStorageMigration	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
-toggle	canvasPanelNesting	todo	Canvas elements cannot be nested in groups
-toggle	canvasPanelPanZoom	todo	The canvas panel cannot be panned or zoomed
+toggle	canvasPanelNesting	done	Frames hold nested elements
+toggle	canvasPanelPanZoom	done	The canvas is panned and zoomed with script
 toggle	cdnPluginsLoadFirst	n/a	No plugin runtime to switch
 toggle	clickHouseConfigValidation	n/a	ClickHouse is a plugin that is not among the data sources of Zenith
 toggle	cloudRBACRoles	n/a	Only meaningful in the hosted upstream cloud
@@ -1860,9 +1860,9 @@ toggle	datasourcesApiServerEnableProxyEndpoint	n/a	Upstream move to Kubernetes-s
 toggle	datasourcesApiServerEnableResourceEndpoint	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	datasourcesApiserverEnableResourceEndpointRedirect	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	datasourcesRerouteLegacyCRUDAPIs	n/a	Switches which upstream API serves a request, Zenith has one API
-toggle	dataviz.colorByValue	todo	Panels ignore the colour mode of a field, so categorical palettes cannot colour by value
-toggle	dataviz.experimentalColorSchemes	todo	Panels ignore the colour mode of a field, so there is no choice of colour scheme
-toggle	dataviz.reverseColorScheme	todo	Panels ignore the colour mode of a field, so a by value scheme cannot be reversed
+toggle	dataviz.colorByValue	done	Palettes assign colours by series, name or value
+toggle	dataviz.experimentalColorSchemes	done	The categorical palettes are offered
+toggle	dataviz.reverseColorScheme	done	By value schemes can be reversed
 toggle	dataviz.statRefresh	n/a	Swaps in the rewritten upstream stat panel, the options of the stat panel are tracked by its panel row
 toggle	dataviz.tabularNums	done	Legends, tables and axes use tabular numerals
 toggle	deletedFolderResourceCleanup	n/a	Cleans up after the separate upstream folder service, Zenith foreign keys keep a folder from leaving rules or library panels behind
@@ -1870,7 +1870,7 @@ toggle	disableNumericMetricsSortingInExpressions	n/a	Opts out of an upstream re-
 toggle	disableSSEDataplane	n/a	Opts out of an upstream internal data format step inside expressions
 toggle	disableScriptedDashboards	n/a	Scripted dashboards run user JavaScript, upstream is removing them and the content security policy of Zenith forbids it
 toggle	elasticsearchImprovedParsing	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
-toggle	enableColorblindSafePanelOptions	todo	No colourblind safe palette or line and fill patterns
+toggle	enableColorblindSafePanelOptions	done	Colourblind safe palette, line patterns per series and bar outlines
 toggle	enableExtensionsAdminPage	n/a	Zenith loads no plugins
 toggle	enableSCIM	n/a	Identity provider sync: Orbit is the only identity source
 toggle	enableScopesInMetricsExplore	done	Metric names in Explore can be narrowed by a scope
@@ -1931,7 +1931,7 @@ toggle	grafana.folderPickerFolderEditAccess	done
 toggle	grafana.folderPickerSearchFullPath	done
 toggle	grafana.frontendLegacyAPIHandling	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	grafana.frontendLegacyFeatureToggleHandling	n/a	Internal to the upstream browser code, nothing for a person to use
-toggle	grafana.geomapProtomapsBasemap	todo	The map panel has no vector basemap
+toggle	grafana.geomapProtomapsBasemap	todo	No vector basemap: a PMTiles archive needs a vector tile decoder and map styling
 toggle	grafana.kubernetesAnnotationsClient	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	grafana.logLevelInference	done	Words in a log line mark errors and warnings
 toggle	grafana.logsInfiniteScrollTop	done
@@ -1947,7 +1947,7 @@ toggle	grafana.navigationInfoArchRefresh	n/a	Rearranges the upstream navigation 
 toggle	grafana.newPanelQueryErrorsUI	n/a	Restyles upstream controls and pages, Zenith has its own interface
 toggle	grafana.newTextPanel	n/a	Swaps in the rewritten upstream text panel, markdown and HTML are tracked by the text panel row
 toggle	grafana.onDemandDiagnostics	done
-toggle	grafana.otelLogDetails	todo	Log lines have no detail view shaped for OpenTelemetry logs
+toggle	grafana.otelLogDetails	done	Line details group OpenTelemetry attributes
 toggle	grafana.panelActionsPopover	n/a	Restyles upstream controls and pages, Zenith has its own interface
 toggle	grafana.panelEditNextFeedbackEvent	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
 toggle	grafana.panelOptionInterpolation	done
@@ -1980,7 +1980,7 @@ toggle	grafanaAssistantInProfilesDrilldown	n/a	Depends on the hosted upstream as
 toggle	grafanaManagedRecordingRules	done
 toggle	graphiteBackendMode	done
 toggle	groupAttributeSync	n/a	Identity provider sync: Orbit is the only identity source
-toggle	heatmapNegativeLogBuckets	todo	Heatmaps have no logarithmic buckets, so negative and zero native histogram buckets are not laid out on them
+toggle	heatmapNegativeLogBuckets	done	Logarithmic steps mirror negative values around a zero step
 toggle	iam.onlyStoreDatasourceActionSets	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
 toggle	iam.useKubernetesUsersReadApi	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	idTokenCacheDisabled	n/a	Upstream sign-in internals: Orbit signs people in
@@ -2048,12 +2048,12 @@ toggle	newShareReportDrawer	n/a	Scheduled reports are a paid upstream feature
 toggle	oauthRequireSubClaim	n/a	Upstream sign-in internals: Orbit signs people in
 toggle	onlyStoreActionSets	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
 toggle	onlyStoreServiceAccountActionSets	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
-toggle	otelLogsFormatting	todo	No formatting templates for OpenTelemetry log lines
+toggle	otelLogsFormatting	done	OpenTelemetry records are laid out by a template when the panel asks
 toggle	panelTitleSearch	done
 toggle	paneledit.buttonLabels	n/a	Restyles upstream controls and pages, Zenith has its own interface
 toggle	pdfTables	n/a	Scheduled reports are a paid upstream feature
 toggle	perPanelNonApplicableDrilldowns	done
-toggle	pieChartGradientColorScheme	todo	The pie chart has no gradient colour scheme
+toggle	pieChartGradientColorScheme	done	The gradient colour mode and fading slices
 toggle	playlistsRBAC	done	The permission playlists:write of a custom role, for all playlists or one
 toggle	pluginInsights	n/a	No plugin runtime to switch
 toggle	pluginInstallAPISync	n/a	No plugin runtime to switch
@@ -2127,7 +2127,7 @@ toggle	sqlExpressionsCodeMirror	done
 toggle	sqlExpressionsColumnAutoComplete	done
 toggle	sseExpressionErrorIsolation	done
 toggle	sseGroupByDatasource	n/a	Queries of one request already run side by side
-toggle	stateTimeline.nameAboveBars	todo	The state timeline cannot put series names above the bars
+toggle	stateTimeline.nameAboveBars	done	Series names can sit above the bars
 toggle	streamingForwardTeamHeadersTempo	n/a	Paid upstream feature: label based access control per team
 toggle	suggestedDashboards	done
 toggle	suggestedDashboardsAssistantButton	n/a	Depends on the hosted upstream assistant service

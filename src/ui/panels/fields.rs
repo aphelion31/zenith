@@ -329,12 +329,13 @@ fn specs(kind: &str) -> &'static [Spec] {
                 Input::Rows(&[
                     (
                         "type",
-                        "Kind: markers, route, heatmap, geojson, dayNight, network or photos",
+                        "Kind: markers, route, heatmap, geojson, dynamic-geojson, last-point-tracker, dayNight, network or photos",
                         Cell::Text,
                     ),
                     ("name", "Name", Cell::Text),
                     ("filterData.options", "Query", Cell::Text),
                     ("config.src", "GeoJSON address, or the column of the photos", Cell::Text),
+                    ("config.idField", "Column that names the GeoJSON features", Cell::Text),
                 ]),
             ),
             ("controls.showZoom", "Zoom buttons", Input::Flag(true)),
