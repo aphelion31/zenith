@@ -60,7 +60,9 @@ fn language(kind: &str) -> (&'static str, &'static str) {
         "graphite" => ("target", "A target path."),
         "tempo" => ("query", "TraceQL or a trace id."),
         "jaeger" | "zipkin" => ("query", "A trace id."),
-        "pyroscope" | "grafana-pyroscope-datasource" => ("profileTypeId", "A profile type, the labels below."),
+        "pyroscope" | "grafana-pyroscope-datasource" | "parca" => {
+            ("profileTypeId", "A profile type, the labels below.")
+        }
         "cloudwatch" => (
             "expression",
             "A Logs Insights query or metric math, or fill the boxes below.",
