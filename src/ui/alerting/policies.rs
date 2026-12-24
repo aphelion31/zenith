@@ -9,14 +9,14 @@ use std::{
 use askama::Template;
 use axum::{
     Extension, Form, Json,
-    extract::{Query, State},
+    extract::{Path, Query, State},
     http::StatusCode,
     response::{IntoResponse as _, Redirect, Response},
 };
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use super::{Base, Shell, contacts, every, open, page, problem, text, timings};
+use super::{Base, Shell, contacts, encode, every, open, page, problem, text, timings};
 use crate::{
     alerting::{
         policies::{self, Policy},
@@ -53,6 +53,10 @@ struct Node {
 #[template(path = "alerting_policies.html")]
 struct Tree {
     shell: Shell,
+    /// (for an address, name) of the named trees.
+    trees: Vec<(String, String)>,
+    name: String,
+    query: String,
     nodes: Vec<Node>,
     version: String,
     can_edit: bool,
@@ -106,8 +110,12 @@ fn version(tree: &Value) -> String {
     format!("{:x}", hasher.finish())
 }
 
-async fn tree(pool: &PgPool, me: &Session) -> Result<(Policy, Value), Error> {
-    let Json(tree) = policies::read(me.clone(), State(pool.clone())).await?;
+/// The tree with this name, empty for the default one.
+async fn tree(pool: &PgPool, me: &Session, name: &str) -> Result<(Policy, Value), Error> {
+    let Json(tree) = match name {
+        "" => policies::read(me.clone(), State(pool.clone())).await?,
+        name => policies::read_named(me.clone(), State(pool.clone()), Path(name.to_owned())).await?,
+    };
     let value = serde_json::to_value(&tree).unwrap_or_default();
     Ok((tree, value))
 }
@@ -120,8 +128,27 @@ fn node<'a>(tree: &'a mut Value, at: &str) -> Option<&'a mut Value> {
         })
 }
 
-async fn listing(base: Base, pool: PgPool, me: Session, shell: Shell, refused: Option<Error>) -> Response {
-    let (policy, value) = match tree(&pool, &me).await {
+/// The page of the tree with this name.
+fn address(base: &Base, name: &str) -> String {
+    match name {
+        "" => base.url("/alerting/policies"),
+        name => base.url(&format!("/alerting/policies?tree={}", encode(name))),
+    }
+}
+
+async fn listing(
+    base: Base,
+    pool: PgPool,
+    me: Session,
+    shell: Shell,
+    name: String,
+    refused: Option<Error>,
+) -> Response {
+    let trees = match policies::named(&pool, me.org_id).await {
+        Ok(found) => found.into_iter().map(|(name, _)| (encode(&name), name)).collect(),
+        Err(error) => return problem(base, Error::from(error).status()),
+    };
+    let (policy, value) = match tree(&pool, &me, &name).await {
         Ok(tree) => tree,
         Err(error) => return problem(base, error.status()),
     };
@@ -135,6 +162,9 @@ async fn listing(base: Base, pool: PgPool, me: Session, shell: Shell, refused: O
         status,
         &Tree {
             shell,
+            trees,
+            query: encode(&name),
+            name,
             nodes,
             version: version(&value),
             can_edit: me.require_editor().is_ok(),
@@ -147,25 +177,50 @@ pub(super) async fn list(
     Extension(base): Extension<Base>,
     State(pool): State<PgPool>,
     me: Result<Session, Error>,
+    Query(params): Query<HashMap<String, String>>,
 ) -> Response {
+    let name = params.get("tree").cloned().unwrap_or_default();
     match open(&base, &pool, me, "alerts").await {
-        Ok((shell, me)) => listing(base, pool, me, shell, None).await,
+        Ok((shell, me)) => listing(base, pool, me, shell, name, None).await,
         Err(status) => problem(base, status),
     }
 }
 
 /// Writes a changed tree through the API, which checks it.
-async fn store(pool: PgPool, me: Session, tree: Value) -> Result<(), Error> {
+async fn store(pool: PgPool, me: Session, name: &str, tree: Value) -> Result<(), Error> {
     let tree: Policy = serde_json::from_value(tree)
         .map_err(|_| Error::new(StatusCode::BAD_REQUEST, "The policy could not be read"))?;
-    let _ = policies::save(me, State(pool), Json(tree)).await?;
+    let _ = match name {
+        "" => policies::save(me, State(pool), Json(tree)).await?,
+        name => policies::save_named(me, State(pool), Path(name.to_owned()), Json(tree)).await?,
+    };
     Ok(())
 }
 
 /// Delete, move among its siblings, or reset the whole tree.
 async fn apply(pool: PgPool, me: Session, form: &HashMap<String, String>) -> Result<(), Error> {
     let field = |name: &str| form.get(name).map(String::as_str).unwrap_or_default();
-    let (_, mut value) = tree(&pool, &me).await?;
+    let name = field("tree");
+    match field("action") {
+        // A new tree starts with the contact point of the default one.
+        "add" => {
+            let new = field("new_tree").trim();
+            let (default, _) = tree(&pool, &me, "").await?;
+            if policies::read_named(me.clone(), State(pool.clone()), Path(new.to_owned()))
+                .await
+                .is_ok()
+            {
+                return Err(Error::new(StatusCode::CONFLICT, "A tree with this name exists"));
+            }
+            return store(pool, me, new, json!({ "receiver": default.receiver })).await;
+        }
+        "remove" => {
+            policies::remove_named(me, State(pool), Path(name.to_owned())).await?;
+            return Ok(());
+        }
+        _ => {}
+    }
+    let (_, mut value) = tree(&pool, &me, name).await?;
     if version(&value) != field("version") {
         return Err(CHANGED);
     }
@@ -188,7 +243,7 @@ async fn apply(pool: PgPool, me: Session, form: &HashMap<String, String>) -> Res
         "down" if i + 1 < routes.len() => routes.swap(i, i + 1),
         _ => return Err(CHANGED),
     }
-    store(pool, me, value).await
+    store(pool, me, name, value).await
 }
 
 pub(super) async fn change(
@@ -204,9 +259,16 @@ pub(super) async fn change(
     if me.require_editor().is_err() {
         return problem(base, StatusCode::FORBIDDEN);
     }
+    let field = |name: &str| form.get(name).map(|v| v.trim().to_owned()).unwrap_or_default();
+    // Where to go back to: the new tree, the default one after a removal, else the same.
+    let (name, after) = match field("action").as_str() {
+        "add" => (String::new(), field("new_tree")),
+        "remove" => (field("tree"), String::new()),
+        _ => (field("tree"), field("tree")),
+    };
     match apply(pool.clone(), me.clone(), &form).await {
-        Ok(()) => Redirect::to(&base.url("/alerting/policies")).into_response(),
-        Err(error) => listing(base, pool, me, shell, Some(error)).await,
+        Ok(()) => Redirect::to(&address(&base, &after)).into_response(),
+        Err(error) => listing(base, pool, me, shell, name, Some(error)).await,
     }
 }
 
@@ -300,6 +362,7 @@ impl Draft {
 
 /// Where the form points: an existing policy, or a new child of one.
 struct Target {
+    tree: String,
     at: String,
     new: bool,
 }
@@ -308,6 +371,7 @@ struct Target {
 #[template(path = "alerting_policy.html")]
 struct Editor {
     shell: Shell,
+    tree: String,
     at: String,
     new: bool,
     top: bool,
@@ -358,6 +422,7 @@ async fn editor(
         status,
         &Editor {
             shell,
+            tree: target.tree,
             at: target.at,
             new: target.new,
             top,
@@ -386,17 +451,20 @@ pub(super) async fn form(
         Ok(ready) => ready,
         Err(status) => return problem(base, status),
     };
-    let (_, mut value) = match tree(&pool, &me).await {
+    let name = params.get("tree").cloned().unwrap_or_default();
+    let (_, mut value) = match tree(&pool, &me, &name).await {
         Ok(tree) => tree,
         Err(error) => return problem(base, error.status()),
     };
     let version = version(&value);
     let target = match params.get("parent") {
         Some(parent) => Target {
+            tree: name,
             at: parent.clone(),
             new: true,
         },
         None => Target {
+            tree: name,
             at: params.get("at").cloned().unwrap_or_default(),
             new: false,
         },
@@ -432,12 +500,14 @@ pub(super) async fn save(
         Ok(ready) => ready,
         Err(status) => return problem(base, status),
     };
-    let (_, mut value) = match tree(&pool, &me).await {
+    let field = |name: &str| form.get(name).cloned().unwrap_or_default();
+    let name = field("tree");
+    let (_, mut value) = match tree(&pool, &me, &name).await {
         Ok(tree) => tree,
         Err(error) => return problem(base, error.status()),
     };
-    let field = |name: &str| form.get(name).cloned().unwrap_or_default();
     let target = Target {
+        tree: name.clone(),
         at: field("at"),
         new: form.contains_key("new"),
     };
@@ -461,12 +531,12 @@ pub(super) async fn save(
         } else {
             draft.write(found).map_err(bad)?;
         }
-        store(pool.clone(), me.clone(), value)
+        store(pool.clone(), me.clone(), &name, value)
             .await
             .map_err(|e| (e.status(), e.to_string()))
     };
     match done.await {
-        Ok(()) => Redirect::to(&base.url("/alerting/policies")).into_response(),
+        Ok(()) => Redirect::to(&address(&base, &name)).into_response(),
         Err((status, said)) => editor(base, pool, me, shell, target, loaded, draft, said, status).await,
     }
 }
