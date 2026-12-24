@@ -42,8 +42,8 @@
       </svg>
       {% for m in p.marks %}<svg class="mark s{{ m.style }}{% if !m.tone.is_empty() %} {{ m.tone }}{% endif %}" x="{{ m.x }}" y="{{ m.y }}" overflow="visible"><g transform="scale({{ p.scale }})">{% if m.style == 0 %}<circle r="3.5" />{% elif m.style == 1 %}<rect x="-3.5" y="-3.5" width="7" height="7" />{% elif m.style == 2 %}<path d="M0-4.5 4.5 3.5h-9z" />{% else %}<path d="M0-5 5 0 0 5-5 0z" />{% endif %}</g></svg>{% endfor %}
     </svg>
-    <svg class="x-axis" aria-hidden="true" focusable="false">
-      {% for t in p.x %}<text x="{{ t.at }}" y="14" text-anchor="{{ t.anchor }}"{% if let Some(secs) = t.t %} data-t="{{ secs }}"{% if dated %} data-dated{% endif %}{% endif %}>{{ t.label }}</text>{% endfor %}
+    <svg class="x-axis{% if turn != 0 %} turned{% endif %}" aria-hidden="true" focusable="false">
+      {% for t in p.x %}{% if turn != 0 %}<svg x="{{ t.at }}" y="10" overflow="visible"><text transform="rotate({{ turn }})" text-anchor="{% if turn < 0 %}end{% else %}start{% endif %}">{{ t.label }}</text></svg>{% else %}<text x="{{ t.at }}" y="14" text-anchor="{{ t.anchor }}"{% if let Some(secs) = t.t %} data-t="{{ secs }}"{% if dated %} data-dated{% endif %}{% endif %}>{{ t.label }}</text>{% endif %}{% endfor %}
     </svg>
   </div>
   {% if !categorical %}<p class="muted zone">Times in <span data-zone>UTC</span>.{% if !p.gaps.is_empty() %} Hatched areas have no data.{% endif %}</p>{% endif %}
