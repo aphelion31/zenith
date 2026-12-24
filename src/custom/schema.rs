@@ -10,16 +10,16 @@ const DEPTH: usize = 16;
 const TYPES: [&str; 7] = ["object", "array", "string", "number", "integer", "boolean", "null"];
 
 /// Why `schema` cannot be used.
-pub fn supported(schema: &Value) -> Result<(), String> {
+pub fn supported(schema: &Value) -> Result<(), &'static str> {
     walk(schema, DEPTH)
 }
 
-fn walk(schema: &Value, depth: usize) -> Result<(), String> {
+fn walk(schema: &Value, depth: usize) -> Result<(), &'static str> {
     let Some(depth) = depth.checked_sub(1) else {
-        return Err("The schema is nested too deeply".into());
+        return Err("The schema is nested too deeply");
     };
     let Some(map) = schema.as_object() else {
-        return Err("A schema is a JSON object".into());
+        return Err("A schema is a JSON object");
     };
     for (key, value) in map {
         let valid = match key.as_str() {
@@ -41,22 +41,21 @@ fn walk(schema: &Value, depth: usize) -> Result<(), String> {
                 }
                 None => false,
             },
-            _ => return Err(format!("The schema keyword {key} is not supported")),
+            _ => return Err("The schema uses a keyword that is not supported"),
         };
         if !valid {
-            return Err(format!("The schema keyword {key} has a value that does not fit it"));
+            return Err("A schema keyword has a value that does not fit it");
         }
     }
     Ok(())
 }
 
-fn return_walk(schema: &Value, depth: usize) -> Result<bool, String> {
+fn return_walk(schema: &Value, depth: usize) -> Result<bool, &'static str> {
     walk(schema, depth).map(|()| true)
 }
 
-/// The first way `value` breaks a `supported` schema. `at` names the value in the message.
-pub fn check(schema: &Value, value: &Value, at: &str) -> Result<(), String> {
-    let fail = |what: &str| Err(format!("{at} {what}"));
+/// The first way `value` breaks a `supported` schema.
+pub fn check(schema: &Value, value: &Value) -> Result<(), &'static str> {
     if let Some(wanted) = schema["type"].as_str() {
         let fits = match wanted {
             "object" => value.is_object(),
@@ -68,60 +67,57 @@ pub fn check(schema: &Value, value: &Value, at: &str) -> Result<(), String> {
             _ => value.is_null(),
         };
         if !fits {
-            return fail(&format!("must be of type {wanted}"));
+            return Err("A value of the spec has the wrong type");
         }
     }
     if let Some(allowed) = schema["enum"].as_array()
         && !allowed.contains(value)
     {
-        return fail("is not one of the allowed values");
+        return Err("A value of the spec is not one of the allowed ones");
     }
     let outside = |low: &str, high: &str, found: f64| {
         schema[low].as_f64().is_some_and(|n| found < n) || schema[high].as_f64().is_some_and(|n| found > n)
     };
     match value {
         Value::Number(n) if outside("minimum", "maximum", n.as_f64().unwrap_or_default()) => {
-            return fail("is out of range");
+            return Err("A number of the spec is out of range");
         }
         Value::String(text) => {
             if outside("minLength", "maxLength", text.chars().count() as f64) {
-                return fail("has a length out of range");
+                return Err("A text of the spec has a length out of range");
             }
             let pattern = schema["pattern"].as_str().and_then(|p| Regex::new(p).ok());
             if pattern.is_some_and(|p| !p.is_match(text)) {
-                return fail("does not match the pattern");
+                return Err("A text of the spec does not match its pattern");
             }
         }
         Value::Array(items) => {
             if outside("minItems", "maxItems", items.len() as f64) {
-                return fail("has too few or too many items");
+                return Err("A list of the spec has too few or too many items");
             }
             if schema["items"].is_object() {
-                for (i, item) in items.iter().enumerate() {
-                    check(&schema["items"], item, &format!("{at}[{i}]"))?;
+                for item in items {
+                    check(&schema["items"], item)?;
                 }
             }
         }
         Value::Object(map) => {
-            for name in schema["required"]
+            let mut required = schema["required"]
                 .as_array()
                 .into_iter()
                 .flatten()
-                .filter_map(Value::as_str)
-            {
-                if !map.contains_key(name) {
-                    return fail(&format!("lacks {name}"));
-                }
+                .filter_map(Value::as_str);
+            if !required.all(|name| map.contains_key(name)) {
+                return Err("The spec lacks a required field");
             }
             for (name, field) in map {
-                let inner = format!("{at}.{name}");
                 match schema["properties"].get(name) {
-                    Some(own) => check(own, field, &inner)?,
+                    Some(own) => check(own, field)?,
                     None if schema["additionalProperties"] == false => {
-                        return fail(&format!("may not have {name}"));
+                        return Err("The spec has a field its schema does not allow");
                     }
                     None if schema["additionalProperties"].is_object() => {
-                        check(&schema["additionalProperties"], field, &inner)?;
+                        check(&schema["additionalProperties"], field)?;
                     }
                     None => {}
                 }
@@ -147,7 +143,7 @@ mod tests {
                 "tags": { "type": "array", "items": { "enum": ["a", "b"] } },
             } });
         supported(&schema).unwrap();
-        check(&schema, &json!({ "name": "x", "count": 3, "tags": ["a"] }), "spec").unwrap();
+        check(&schema, &json!({ "name": "x", "count": 3, "tags": ["a"] })).unwrap();
         for bad in [
             json!({}),
             json!({ "name": "" }),
@@ -157,7 +153,7 @@ mod tests {
             json!({ "name": "x", "tags": ["c"] }),
             json!({ "name": "x", "more": 1 }),
         ] {
-            assert!(check(&schema, &bad, "spec").is_err(), "{bad}");
+            assert!(check(&schema, &bad).is_err(), "{bad}");
         }
         for refused in [json!({ "oneOf": [] }), json!({ "type": "text" }), json!({ "items": 1 })] {
             assert!(supported(&refused).is_err(), "{refused}");

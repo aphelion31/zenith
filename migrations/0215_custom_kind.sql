@@ -26,5 +26,5 @@ CREATE TABLE custom_object (
     version INTEGER NOT NULL DEFAULT 1,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (org_id, api, resource, name),
-    FOREIGN KEY (org_id, api, resource) REFERENCES custom_kind (org_id, api, resource)
+    FOREIGN KEY (org_id, api, resource) REFERENCES custom_kind (org_id, api, resource) ON DELETE CASCADE
 );
