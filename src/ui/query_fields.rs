@@ -266,6 +266,23 @@ const AZURE: &[Field] = &[
     ("alias", "Series name", Line),
     ("azureLogAnalytics.workspace", "Logs: workspace id", Line),
     ("azureLogAnalytics.resources.0", "Logs: or a resource id", Line),
+    (
+        "azureLogAnalytics.builder.table",
+        "Logs builder: table, such as Heartbeat (when set, the builder writes the query)",
+        Line,
+    ),
+    (
+        "azureLogAnalytics.builder.columns",
+        "Logs builder: columns, all when empty",
+        List,
+    ),
+    (
+        "azureLogAnalytics.builder.filters",
+        "Logs builder: conditions, one per line, such as Level == \"Error\"",
+        Text,
+    ),
+    ("azureLogAnalytics.builder.groupBy", "Logs builder: count rows by", List),
+    ("azureLogAnalytics.builder.limit", "Logs builder: most rows", Number),
     ("azureResourceGraph.query", "Resource graph query", Text),
     ("subscriptions", "Resource graph: subscriptions", List),
     (
@@ -624,9 +641,36 @@ pub(super) fn apply(fields: &[Field], target: &mut Value, form: &HashMap<String,
     }
 }
 
+/// The KQL of the logs builder, `None` while no table is chosen. The conditions are KQL as typed:
+/// whoever edits the query could write any other.
+fn built_kql(builder: &Value) -> Option<String> {
+    let table = builder["table"].as_str()?;
+    let names = |key: &str| shown(List, &builder[key]);
+    let mut query = table.to_owned();
+    let conditions = builder["filters"].as_str().unwrap_or_default();
+    for condition in conditions.lines().map(str::trim).filter(|line| !line.is_empty()) {
+        query.push_str(&format!("\n| where {condition}"));
+    }
+    let group = names("groupBy");
+    if !group.is_empty() {
+        query.push_str(&format!("\n| summarize count() by {group}"));
+    } else if !names("columns").is_empty() {
+        query.push_str(&format!("\n| project {}", names("columns")));
+    }
+    if let Some(limit) = builder["limit"].as_i64() {
+        query.push_str(&format!("\n| take {limit}"));
+    }
+    Some(query)
+}
+
 /// What a kind needs besides the boxes: Elasticsearch names its aggregations by id and needs one
 /// to group by.
 pub(super) fn finish(kind: &str, target: &mut Value) {
+    if kind == "grafana-azure-monitor-datasource"
+        && let Some(query) = built_kql(&target["azureLogAnalytics"]["builder"])
+    {
+        target["azureLogAnalytics"]["query"] = json!(query);
+    }
     if !matches!(kind, "elasticsearch" | "grafana-opensearch-datasource") || target["queryType"] == "esql" {
         return;
     }
