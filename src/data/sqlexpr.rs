@@ -244,7 +244,9 @@ mod tests {
             "SELECT printf('%*c', 1000000, 'x') FROM a, a AS b",
             "SELECT zeroblob(100000000)",
         ] {
-            let error = run(statement, &input).await.err().expect(statement);
+            let Err(error) = run(statement, &input).await else {
+                panic!("{statement} was answered");
+            };
             assert!(error.contains("too"), "{statement}: {error}");
         }
         // `printf` answers an over-long result with an error or with nothing, never with the text.
