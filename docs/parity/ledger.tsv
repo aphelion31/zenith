@@ -1518,7 +1518,7 @@ route	/alerting/export-new-rule	done	Download buttons on the new rule form, with
 route	/alerting/groups/	done
 route	/alerting/history/	done
 route	/alerting/home	done
-route	/alerting/import-datasource-managed-rules	todo	Rule files are pasted at /alerting/import, reading them from a data source is not built
+route	/alerting/import-datasource-managed-rules	done	/alerting/import reads the rules of a Prometheus or Loki source, or a pasted rule file
 route	/alerting/import-to-gma	todo	Prometheus rule files are pasted at /alerting/import, an Alertmanager configuration cannot be imported in the pages
 route	/alerting/list	done
 route	/alerting/new/:type?	done

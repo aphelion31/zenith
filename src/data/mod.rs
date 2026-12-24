@@ -305,6 +305,28 @@ pub(crate) struct Settings {
     version: Option<i32>,
 }
 
+/// The rule groups a Prometheus or Loki source evaluates itself, for someone who may query it.
+pub async fn ruler_groups(pool: &PgPool, me: &crate::session::Session, uid: &str) -> Result<serde_json::Value, Error> {
+    let source = find_uid(pool, me.org_id, uid).await?;
+    let asked = [serde_json::json!({ "datasource": uid })];
+    crate::access::require_sources(pool, me.org_id, me.account_id, &me.org_role, &asked).await?;
+    let path = match source.kind.as_str() {
+        "prometheus" => "api/v1/rules",
+        "loki" => "prometheus/api/v1/rules",
+        _ => return Err(bad("Rules are read from a Prometheus or Loki data source")),
+    };
+    let secrets = Key::from_env().open(&source.owner(), &source.secrets)?;
+    let listed = async {
+        let (client, base) = http::client(&source).await?;
+        http::json(&source, &secrets, client.get(format!("{base}/{path}"))).await
+    };
+    let mut listed = listed.await.map_err(|error| {
+        tracing::warn!(source = %source.uid, error, "the rules of a data source were not read");
+        Error::new(StatusCode::BAD_GATEWAY, "The data source did not list its rules")
+    })?;
+    Ok(listed["data"]["groups"].take())
+}
+
 fn bad(message: &'static str) -> Error {
     Error::new(StatusCode::BAD_REQUEST, message)
 }
