@@ -77,3 +77,24 @@ const listen = () => {
 };
 listen();
 document.addEventListener('htmx:load', listen);
+// A dashboard with a shared pointer marks the same place on every chart.
+const mark = (at) => {
+  document.querySelectorAll('[data-crosshair] .canvas').forEach((canvas) => {
+    let line = canvas.querySelector('.crosshair');
+    if (!line) {
+      line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      line.setAttribute('class', 'crosshair');
+      line.setAttribute('y1', '0');
+      line.setAttribute('y2', '100%');
+      canvas.append(line);
+    }
+    line.setAttribute('x1', at);
+    line.setAttribute('x2', at);
+  });
+};
+document.addEventListener('pointermove', (event) => {
+  const canvas = event.target.closest?.('[data-crosshair] .canvas');
+  if (!canvas) return;
+  const box = canvas.getBoundingClientRect();
+  mark(`${((event.clientX - box.left) / box.width) * 100}%`);
+});

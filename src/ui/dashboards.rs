@@ -15,7 +15,7 @@ use axum::{
     response::{IntoResponse as _, Redirect, Response},
     routing::get,
 };
-use chrono::{DateTime, NaiveDateTime};
+use chrono::{DateTime, Datelike as _, Days, NaiveDate, NaiveDateTime};
 use serde_json::{Map, Value, json};
 use sqlx::PgPool;
 
@@ -23,6 +23,7 @@ use super::{Base, Chart, Kind, Series, Shell, chart::clock, failed, open, page, 
 use super::{
     chart::Event,
     events::{self, Toggle},
+    image::escape,
     layout,
     links::{self, Link},
     markdown,
@@ -312,6 +313,77 @@ pub(super) struct When {
     pub(super) bad: bool,
 }
 
+/// Refresh steps a dashboard may offer.
+const STEPS: [&str; 10] = ["5s", "10s", "30s", "1m", "5m", "15m", "30m", "1h", "2h", "1d"];
+
+/// Where the weeks and fiscal years of a dashboard start.
+#[derive(Clone, Copy, Default)]
+pub(super) struct Calendar {
+    /// Days after Monday.
+    week_start: u32,
+    /// Months after January.
+    fiscal_start: u32,
+}
+
+impl Calendar {
+    fn of(board: &Value) -> Self {
+        Self {
+            week_start: match board["weekStart"].as_str() {
+                Some("saturday") => 5,
+                Some("sunday") => 6,
+                _ => 0,
+            },
+            fiscal_start: (board["fiscalYearStartMonth"].as_u64().unwrap_or(0) % 12) as u32,
+        }
+    }
+
+    /// The first moment of the `unit` holding `ms`, or with `end` its last one. Counted in UTC.
+    fn round(self, ms: i64, unit: &str, end: bool) -> Option<i64> {
+        let day = DateTime::from_timestamp_millis(ms)?.date_naive();
+        let month_start = |months: i64| {
+            let (year, month) = (months.div_euclid(12), months.rem_euclid(12));
+            NaiveDate::from_ymd_opt(i32::try_from(year).ok()?, month as u32 + 1, 1)
+        };
+        let months = i64::from(day.year()) * 12 + i64::from(day.month0());
+        let fiscal = i64::from(self.fiscal_start);
+        let span = |length: i64| {
+            let shift = if unit.starts_with('f') { fiscal } else { 0 };
+            let first = (months - shift).div_euclid(length) * length + shift;
+            Some((month_start(first)?, month_start(first + length)?))
+        };
+        let at_midnight = |date: NaiveDate| Some(date.and_hms_opt(0, 0, 0)?.and_utc().timestamp_millis());
+        let fixed = |length: i64| Some((ms.div_euclid(length) * length, ms.div_euclid(length) * length + length));
+        let (from, next) = match unit {
+            "m" => fixed(60_000)?,
+            "h" => fixed(3_600_000)?,
+            "d" => fixed(86_400_000)?,
+            "w" => {
+                let into = (day.weekday().num_days_from_monday() + 7 - self.week_start) % 7;
+                let first = day.checked_sub_days(Days::new(into.into()))?;
+                (at_midnight(first)?, at_midnight(first.checked_add_days(Days::new(7))?)?)
+            }
+            _ => {
+                let (first, next) = span(match unit {
+                    "M" => 1,
+                    "Q" | "fQ" => 3,
+                    "y" | "fy" => 12,
+                    _ => return None,
+                })?;
+                (at_midnight(first)?, at_midnight(next)?)
+            }
+        };
+        Some(if end { next - 1 } else { from })
+    }
+
+    /// `instant`, with `/unit` rounding such as `now/w` or `now-1y/fy`.
+    fn instant(self, value: &str, now: i64, end: bool) -> Option<i64> {
+        match value.split_once('/') {
+            Some((base, unit)) if base.starts_with("now") => self.round(instant(base, now)?, unit, end),
+            _ => instant(value, now),
+        }
+    }
+}
+
 /// The address wins over what the dashboard stores, which wins over the last 6 hours.
 pub(super) fn when(params: &HashMap<String, String>, board: &Value, now: i64) -> When {
     let pick = |name: &str, stored: &Value, default: &str| {
@@ -322,7 +394,10 @@ pub(super) fn when(params: &HashMap<String, String>, board: &Value, now: i64) ->
     };
     let mut from = pick("from", &board["time"]["from"], "now-6h");
     let mut to = pick("to", &board["time"]["to"], "now");
-    let parsed = instant(&from, now).zip(instant(&to, now));
+    let calendar = Calendar::of(board);
+    let parsed = calendar
+        .instant(&from, now, false)
+        .zip(calendar.instant(&to, now, true));
     // The query layer refuses anything outside this.
     let valid = parsed.filter(|&(a, b)| 0 <= a && a < b && b < 100_000_000_000_000);
     let bad = valid.is_none();
@@ -334,7 +409,7 @@ pub(super) fn when(params: &HashMap<String, String>, board: &Value, now: i64) ->
         Some(value) => value.as_str(),
         None => board["refresh"].as_str().unwrap_or_default(),
     };
-    let refresh = REFRESH.into_iter().find(|r| *r == wanted).unwrap_or_default();
+    let refresh = STEPS.into_iter().find(|r| *r == wanted).unwrap_or_default();
     When {
         from,
         to,
@@ -760,6 +835,7 @@ async fn draw_marked(
 #[derive(Template)]
 #[template(path = "dashboard.html")]
 struct View {
+    editor: bool,
     share: Share,
     settings: String,
     /// Each annotation query with the address that flips it.
@@ -776,7 +852,13 @@ struct View {
     refresh: &'static str,
     /// (label, address, current)
     quick: Vec<(&'static str, String, bool)>,
-    refreshes: [&'static str; 5],
+    refreshes: Vec<&'static str>,
+    /// How often the panels are read again, empty for never.
+    every: &'static str,
+    /// Calendar ranges: (label, address, current).
+    calendar: Vec<(&'static str, String, bool)>,
+    picker: bool,
+    crosshair: bool,
     poll: String,
     updated: i64,
     updated_text: String,
@@ -793,7 +875,7 @@ struct Share {
     link: String,
     export: String,
     image: String,
-    /// For a single panel: the address of the frame and of its picture.
+    /// For a single panel: the code of a frame around it and the address of its picture.
     frame: Option<(String, String)>,
 }
 
@@ -804,7 +886,7 @@ struct Solo {
     title: String,
     full: String,
     poll: String,
-    refresh: &'static str,
+    every: &'static str,
     updated: i64,
     updated_text: String,
     notes: Vec<&'static str>,
@@ -923,6 +1005,8 @@ async fn screen(
         Err(error) => return problem(base, Error::from(error).status()),
     };
     let can_edit = me.require_editor().is_ok();
+    // A dashboard may ask not to offer editing, its settings stay reachable to undo that.
+    let offer_edits = can_edit && board["editable"] != false;
 
     // `viewPanel` shows one panel of the page, `panelId` is what a frame asks for.
     let only = params.get(if solo { "panelId" } else { "viewPanel" });
@@ -984,7 +1068,7 @@ async fn screen(
         let account = (me.account_id, me.org_role.clone());
         let edit = panel["id"]
             .as_u64()
-            .filter(|_| can_edit && !solo && row.is_none())
+            .filter(|_| offer_edits && !solo && row.is_none())
             .map(|id| base.url(&format!("/d/{uid}/panel/{id}")));
         let panel_links = links::list(&panel["links"], &here);
         // The heading of a row is a link that flips it, keeping the rest of the address.
@@ -1065,12 +1149,37 @@ async fn screen(
             (*label, format!("{path}?from={from}&to=now{keep}{picked}"), current)
         })
         .collect();
+    let calendar = [
+        ("Today", "now/d"),
+        ("This week", "now/w"),
+        ("This fiscal year", "now/fy"),
+    ]
+    .into_iter()
+    .map(|(label, span)| {
+        let current = when.from == span && when.to == span;
+        let url = format!("{path}?from={span}&to={span}{keep}{picked}");
+        (label, url, current)
+    })
+    .collect();
+    let offered = &board["timepicker"]["refresh_intervals"];
+    let refreshes = match offered.as_array().filter(|list| !list.is_empty()) {
+        Some(list) => STEPS
+            .into_iter()
+            .filter(|step| list.iter().any(|v| v == step))
+            .collect(),
+        None => REFRESH.to_vec(),
+    };
     let poll = format!(
         "{path}?from={}&to={}{keep}{picked}",
         encode(&when.from),
         encode(&when.to)
     );
     let panels = drawn.into_iter().map(|(_, view)| view).collect();
+    // A moving time axis needs the data read again even when no refresh is chosen.
+    let every = match when.refresh {
+        "" if board["liveNow"] == true && when.to == "now" => "10s",
+        chosen => chosen,
+    };
     let updated_text = format!("{} UTC", clock(now / 1000, true));
     if solo {
         let shell = Shell { user: None, ..shell };
@@ -1081,7 +1190,7 @@ async fn screen(
                 title: vars.title(&text(&board["title"])),
                 full: base.url(&format!("/d/{uid}")),
                 poll,
-                refresh: when.refresh,
+                every,
                 updated: now / 1000,
                 updated_text,
                 notes,
@@ -1090,10 +1199,7 @@ async fn screen(
         );
     }
     // Times are fixed in a shared address, so that it shows the same data later.
-    let fixed = match (instant(&when.from, now), instant(&when.to, now)) {
-        (Some(from), Some(to)) => format!("from={from}&to={to}{picked}"),
-        _ => format!("from=now-6h&to=now{picked}"),
-    };
+    let fixed = format!("from={}&to={}{picked}", when.range.from, when.range.to);
     let share = Share {
         link: format!("{path}?{fixed}"),
         export: base.url(&format!("/dashboard/export/{uid}")),
@@ -1102,10 +1208,14 @@ async fn screen(
         frame: one.map(|id| {
             let viewing = format!("&viewPanel={}", encode(&id));
             let query = format!("{}&panelId={}", fixed.replace(&viewing, ""), encode(&id));
-            (
-                base.url(&format!("/d-solo/{uid}?{query}")),
-                base.url(&format!("/render/d-solo/{uid}/panel?{query}")),
-            )
+            let address = base.url(&format!("/d-solo/{uid}?{query}"));
+            // The page escapes this once more to show it, so a title cannot add markup where it is pasted.
+            let code = format!(
+                r#"<iframe src="{}" width="600" height="360" title="{}"></iframe>"#,
+                escape(&address),
+                escape(&vars.title(&text(&board["title"])))
+            );
+            (code, base.url(&format!("/render/d-solo/{uid}/panel?{query}")))
         }),
     };
     page(
@@ -1126,13 +1236,18 @@ async fn screen(
             to: when.to,
             refresh: when.refresh,
             quick,
-            refreshes: REFRESH,
+            refreshes,
+            every,
+            calendar,
+            picker: board["timepicker"]["hidden"] != true,
+            crosshair: board["graphTooltip"].as_u64().is_some_and(|mode| mode > 0),
             poll,
             updated: now / 1000,
             updated_text,
             notes,
             panels,
-            can_edit,
+            can_edit: offer_edits,
+            editor: can_edit,
         },
     )
 }
