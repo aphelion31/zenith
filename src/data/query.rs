@@ -3,6 +3,7 @@
 use std::{
     collections::{BTreeMap, hash_map::RandomState},
     hash::{BuildHasher as _, Hasher as _},
+    sync::Arc,
     time::{Duration, SystemTime},
 };
 

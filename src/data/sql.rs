@@ -3,7 +3,7 @@
 //! The session stops writes, not everything a privileged account can call. Give a data source a
 //! database account that can only read.
 
-use std::{collections::BTreeMap, time::Duration};
+use std::collections::BTreeMap;
 
 use chrono::{DateTime, NaiveDate, NaiveDateTime, Utc};
 use futures_util::{Stream, TryStreamExt as _};
