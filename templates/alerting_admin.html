@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Alertmanagers | Zenith{% endblock %}
+{% block content %}
+{% let tab = "admin" %}{% include "alerting_tabs.html" %}
+<h1>Alertmanagers</h1>
+<form class="filter" method="post" action="{{ shell.base.url("/alerting/admin") }}">
+  <label for="choice">Alerts are handled by</label>
+  <select class="select" id="choice" name="choice">
+    {% for (value, label) in [("internal", "Zenith's policies"), ("external", "External Alertmanagers only"), ("all", "Both")] %}
+    <option value="{{ value }}"{% if *value == choice.as_str() %} selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <button class="btn" type="submit">Save</button>
+</form>
+<p class="muted">With external only and no Alertmanager switched on, Zenith's policies keep notifying.</p>
+{% if alertmanagers.is_empty() %}
+<div class="nodata"><p>No Alertmanager data source yet. Add one under data sources, then switch it on here.</p></div>
+{% endif %}
+<ul class="boards">
+  {% for a in alertmanagers %}
+  <li>
+    <div>
+      <strong>{{ a.name }}</strong>
+      <p class="muted">{{ a.url }}{% if a.receives %}, receives alerts{% endif %}</p>
+    </div>
+    <form method="post" action="{{ shell.base.url("/alerting/admin/alertmanager") }}">
+      <input type="hidden" name="uid" value="{{ a.uid }}">
+      {% if a.receives %}
+      <button class="btn" data-variant="outline" type="submit">Stop sending<span class="sr-only"> to {{ a.name }}</span></button>
+      {% else %}
+      <input type="hidden" name="receives" value="true">
+      <button class="btn" type="submit">Send alerts<span class="sr-only"> to {{ a.name }}</span></button>
+      {% endif %}
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+{% endblock %}

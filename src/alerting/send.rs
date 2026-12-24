@@ -794,12 +794,9 @@ fn jira(s: &Settings, m: &Message) -> Result<Outgoing, &'static str> {
     })
 }
 
-/// The v2 API of an Alertmanager, which takes alerts rather than a message.
-fn alertmanager(s: &Settings, m: &Message) -> Result<Outgoing, &'static str> {
-    let base = web(&need(s, "url", "Alertmanager needs a url")?)?;
-    let alerts: Vec<Value> = m
-        .note
-        .alerts
+/// The alerts as the v2 API of an Alertmanager takes them.
+pub fn postable(note: &Notification) -> Vec<Value> {
+    note.alerts
         .iter()
         .map(|alert| {
             let mut body = json!({
@@ -811,7 +808,13 @@ fn alertmanager(s: &Settings, m: &Message) -> Result<Outgoing, &'static str> {
             }
             body
         })
-        .collect();
+        .collect()
+}
+
+/// The v2 API of an Alertmanager, which takes alerts rather than a message.
+fn alertmanager(s: &Settings, m: &Message) -> Result<Outgoing, &'static str> {
+    let base = web(&need(s, "url", "Alertmanager needs a url")?)?;
+    let alerts = postable(m.note);
     let headers = get(s, "basicAuthUser").map_or_else(Vec::new, |user| {
         let password = get(s, "basicAuthPassword").unwrap_or_default();
         vec![("authorization", basic(&user, &password))]
