@@ -477,7 +477,6 @@ async fn snapshots(Extension(base): Extension<Base>, State(pool): State<PgPool>,
 #[template(path = "library_snapshot.html")]
 struct SnapshotPage {
     shell: Shell,
-    key: String,
     title: String,
     created: String,
     json: String,
@@ -494,12 +493,11 @@ async fn snapshot_page(
     refused: Option<Error>,
 ) -> Response {
     let can_edit = me.require_editor().is_ok();
-    let found = sharing::one(me, State(pool), Path(key.clone())).await;
+    let found = sharing::one(me, State(pool), Path(key)).await;
     let Json(found) = loaded!(base, found);
     let (status, error) = refusal(refused);
     let shown = SnapshotPage {
         shell,
-        key,
         title: text(&found["dashboard"]["title"]),
         created: text(&found["meta"]["created"]),
         json: serde_json::to_string_pretty(&found["dashboard"]).unwrap_or_default(),
