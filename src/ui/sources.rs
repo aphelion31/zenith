@@ -192,6 +192,11 @@ fn extras(kind: &str) -> &'static [Setup] {
         "influxdb" => &[
             ("version", "Query language: InfluxQL, Flux or SQL", Setting),
             ("dbName", "Database, for InfluxQL and SQL", Setting),
+            (
+                "product",
+                "Product, such as InfluxDB Cloud Serverless, for SQL over FlightSQL",
+                Setting,
+            ),
             ("user", "User, for InfluxDB 1", User),
             ("password", "Password, for InfluxDB 1", Secret),
             ("organization", "Organization, for Flux", Setting),

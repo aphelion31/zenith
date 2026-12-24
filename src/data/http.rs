@@ -113,13 +113,13 @@ pub struct Proxy {
 }
 
 pub(crate) async fn guarded_client_with(url: &str, tls: &Tls) -> Result<Client, String> {
-    build(url, tls, false, None).await
+    build(url, tls, false, None, false).await
 }
 
 /// Like `guarded_client`, but only for hosts on the public internet. For addresses that people
 /// without the right to add a data source may choose.
 pub(crate) async fn public_client(url: &str) -> Result<Client, String> {
-    build(url, &Tls::default(), true, None).await
+    build(url, &Tls::default(), true, None, false).await
 }
 
 fn private(ip: IpAddr) -> bool {
@@ -137,7 +137,13 @@ fn private(ip: IpAddr) -> bool {
 
 /// `tunnel` is the SOCKS proxy of a data source. It resolves the names itself, so only an address
 /// written in the URL can be checked here.
-async fn build(url: &str, tls: &Tls, public: bool, tunnel: Option<reqwest::Proxy>) -> Result<Client, String> {
+async fn build(
+    url: &str,
+    tls: &Tls,
+    public: bool,
+    tunnel: Option<reqwest::Proxy>,
+    grpc: bool,
+) -> Result<Client, String> {
     check_url(url)?;
     let url = parse_url(url)?;
     if !matches!(url.scheme(), "http" | "https") {
@@ -172,6 +178,10 @@ async fn build(url: &str, tls: &Tls, public: bool, tunnel: Option<reqwest::Proxy
         let identity =
             reqwest::Identity::from_pem(identity.as_bytes()).map_err(|_| "The client certificate is not valid PEM")?;
         builder = builder.identity(identity);
+    }
+    // gRPC is HTTP/2 only, without TLS there is no handshake that could agree on it.
+    if grpc && url.scheme() == "http" {
+        builder = builder.http2_prior_knowledge();
     }
     let limits = limits();
     builder
@@ -208,8 +218,17 @@ pub(super) async fn source_client(source: &DataSource, url: &str) -> Result<Clie
     let tls = tls_of(source)?;
     match socks::route(source)? {
         None => guarded_client_with(url, &tls).await,
-        Some(route) => build(url, &tls, false, Some(socks::http_proxy(route).await?)).await,
+        Some(route) => build(url, &tls, false, Some(socks::http_proxy(route).await?), false).await,
     }
+}
+
+/// `source_client` for a gRPC service.
+pub(super) async fn grpc_client(source: &DataSource, url: &str) -> Result<Client, String> {
+    let tunnel = match socks::route(source)? {
+        Some(route) => Some(socks::http_proxy(route).await?),
+        None => None,
+    };
+    build(url, &tls_of(source)?, false, tunnel, true).await
 }
 
 /// The TLS settings of an HTTP data source.
@@ -267,7 +286,11 @@ fn authorize(source: &DataSource, secrets: &Secrets, mut request: RequestBuilder
 }
 
 /// The one place a request of a data source leaves from: its credentials, then its signature.
-async fn dispatch(source: &DataSource, secrets: &Secrets, request: RequestBuilder) -> Result<Response, String> {
+pub(super) async fn dispatch(
+    source: &DataSource,
+    secrets: &Secrets,
+    request: RequestBuilder,
+) -> Result<Response, String> {
     let (client, request) = authorize(source, secrets, request).build_split();
     let mut request = request.map_err(failed)?;
     sigv4::sign(source, secrets, &mut request).await?;
