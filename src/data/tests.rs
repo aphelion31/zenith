@@ -42,9 +42,10 @@ async fn stub(reply: Value) -> (String, std::sync::Arc<std::sync::Mutex<Vec<Stri
         let auth = headers.get("authorization").and_then(|v| v.to_str().ok()).unwrap_or("");
         let tenant = headers.get("x-scope-orgid").and_then(|v| v.to_str().ok()).unwrap_or("");
         let body = String::from_utf8_lossy(&body);
+        let agent = headers.get("user-agent").and_then(|v| v.to_str().ok()).unwrap_or("");
         log.lock()
             .unwrap()
-            .push(format!("{uri} {body} auth={auth} tenant={tenant}"));
+            .push(format!("{uri} {body} auth={auth} tenant={tenant} agent={agent}"));
         let reply = reply.clone();
         async move { axum::Json(reply) }
     });
@@ -1172,4 +1173,63 @@ async fn google_cloud_time_series_and_promql(pool: PgPool) {
         seen.contains("/v1/projects/p1/location/global/prometheus/api/v1/query_range"),
         "{seen}"
     );
+}
+
+#[test]
+fn limits_come_from_the_server_settings() {
+    let settings = crate::platform::read(|name| match name {
+        "ZENITH_DATAPROXY_DIALTIMEOUT" => Some("2".into()),
+        "ZENITH_DATAPROXY_TIMEOUT" => Some("7".into()),
+        "ZENITH_DATAPROXY_KEEP_ALIVE_SECONDS" => Some("9".into()),
+        "ZENITH_DATAPROXY_ROW_LIMIT" => Some("3".into()),
+        _ => None,
+    })
+    .unwrap();
+    let limits = super::Limits::from(&settings);
+    assert_eq!(limits.dial_timeout.as_secs(), 2);
+    assert_eq!(limits.timeout.as_secs(), 7);
+    assert_eq!(limits.keep_alive.as_secs(), 9);
+    assert_eq!((limits.rows, limits.response_bytes), (3, 16 << 20));
+    assert!(limits.expressions && !limits.log_requests);
+}
+
+/// Runs one request with other limits than the defaults.
+async fn limited<T>(change: impl FnOnce(&mut super::Limits), work: impl Future<Output = T>) -> T {
+    let mut limits = super::Limits::default();
+    change(&mut limits);
+    super::TEST_LIMITS.scope(limits, work).await
+}
+
+#[sqlx::test]
+async fn server_limits_apply_to_queries(pool: PgPool) {
+    let (url, seen) = stub(
+        json!({ "status": "success", "data": { "resultType": "vector", "result": [
+        { "metric": {}, "value": [1700000000, "7"] }
+    ] } }),
+    )
+    .await;
+    let uid = create(&pool, json!({ "name": "P", "type": "prometheus", "url": url })).await;
+    let ask = || {
+        query(
+            &pool,
+            json!([{ "refId": "A", "datasource": { "uid": uid }, "expr": "up", "instant": true }]),
+        )
+    };
+
+    let (status, out) = limited(|l| l.response_bytes = 10, ask()).await;
+    assert_eq!(status, 400);
+    assert!(
+        out["results"]["A"]["error"].as_str().unwrap().contains("too large"),
+        "{out}"
+    );
+    let (status, out) = limited(|l| (l.concurrent_queries, l.log_requests) = (1, true), ask()).await;
+    assert_eq!(status, 200, "{out}");
+    let (status, _) = limited(|l| l.user_agent = "probe/1".into(), ask()).await;
+    assert_eq!(status, 200);
+    assert!(seen.lock().unwrap().last().unwrap().contains("agent=probe/1"));
+
+    let expression = json!([{ "refId": "B", "datasource": { "uid": "__expr__" }, "type": "math", "expression": "1" }]);
+    let (status, out) = limited(|l| l.expressions = false, query(&pool, expression)).await;
+    assert_eq!(status, 400);
+    assert!(out["message"].as_str().unwrap().contains("disabled"), "{out}");
 }

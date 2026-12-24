@@ -1,9 +1,6 @@
 //! Outbound requests: the address guard, the bounded HTTP client, Prometheus and Loki.
 
-use std::{
-    net::{IpAddr, Ipv6Addr, SocketAddr},
-    time::Duration,
-};
+use std::net::{IpAddr, Ipv6Addr, SocketAddr};
 
 use reqwest::{
     Client, Method, RequestBuilder, Response, StatusCode, Url,
@@ -13,14 +10,11 @@ use reqwest::{
 use serde_json::Value;
 
 use super::{
-    DataSource, Secrets,
+    DataSource, Secrets, limits,
     query::{Outcome, Range, duration},
 };
 use crate::frame::{Field, Frame, Labels, Values};
 
-const TIMEOUT: Duration = Duration::from_secs(30);
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
-const MAX_RESPONSE_BYTES: usize = 16 << 20;
 const MAX_POINTS: i64 = 11_000;
 
 /// Link-local, cloud metadata, unspecified and multicast addresses. Private and loopback addresses
@@ -76,7 +70,7 @@ pub fn check_url(url: &str) -> Result<(), &'static str> {
 /// Resolves a host and refuses it if any of its addresses is blocked. Callers connect to the
 /// returned addresses, so a second DNS answer cannot slip in.
 pub async fn resolve(host: &str, port: u16) -> Result<Vec<SocketAddr>, String> {
-    let addrs: Vec<SocketAddr> = tokio::time::timeout(CONNECT_TIMEOUT, tokio::net::lookup_host((host, port)))
+    let addrs: Vec<SocketAddr> = tokio::time::timeout(limits().dial_timeout, tokio::net::lookup_host((host, port)))
         .await
         .map_err(|_| format!("Looking up {host} timed out"))?
         .map_err(|error| format!("Cannot resolve {host}: {error}"))?
@@ -123,9 +117,12 @@ pub(crate) async fn guarded_client_with(url: &str, tls: &Tls) -> Result<Client, 
             reqwest::Identity::from_pem(identity.as_bytes()).map_err(|_| "The client certificate is not valid PEM")?;
         builder = builder.identity(identity);
     }
+    let limits = limits();
     builder
-        .timeout(TIMEOUT)
-        .connect_timeout(CONNECT_TIMEOUT)
+        .timeout(limits.timeout)
+        .connect_timeout(limits.dial_timeout)
+        .tcp_keepalive(limits.keep_alive)
+        .user_agent(limits.user_agent)
         // A redirect or a proxy would reach addresses that were never checked.
         .redirect(Policy::none())
         .no_proxy()
@@ -162,9 +159,10 @@ fn failed(error: reqwest::Error) -> String {
 
 /// Reads a response body up to the size limit.
 async fn read(mut response: Response) -> Result<Vec<u8>, String> {
+    let max = limits().response_bytes;
     let mut body = Vec::new();
     while let Some(chunk) = response.chunk().await.map_err(failed)? {
-        if body.len() + chunk.len() > MAX_RESPONSE_BYTES {
+        if body.len() + chunk.len() > max {
             return Err("The response is too large, narrow the query".into());
         }
         body.extend_from_slice(&chunk);
@@ -199,6 +197,11 @@ pub async fn forward(
 pub async fn fetch(source: &DataSource, secrets: &Secrets, request: RequestBuilder) -> Result<Vec<u8>, String> {
     let response = authorize(source, secrets, request).send().await.map_err(failed)?;
     let status = response.status();
+    if limits().log_requests {
+        // Without the query string, which may carry what was asked for.
+        let url = response.url();
+        tracing::info!(source = %source.uid, %status, host = url.host_str(), path = url.path(), "data source request");
+    }
     let body = read(response).await?;
     if status.is_success() {
         return Ok(body);

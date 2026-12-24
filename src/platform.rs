@@ -91,6 +91,15 @@ fn limit(value: &str) -> bool {
 /// Every optional setting. `section.key` is read from `ZENITH_SECTION_KEY`.
 const SETTINGS: &[(&str, Check)] = &[
     ("datasources.datasource_limit", positive),
+    ("datasources.concurrent_query_count", positive),
+    ("dataproxy.timeout", positive),
+    ("dataproxy.dialTimeout", positive),
+    ("dataproxy.keep_alive_seconds", positive),
+    ("dataproxy.response_limit", positive),
+    ("dataproxy.row_limit", positive),
+    ("dataproxy.user_agent", |v| v.bytes().all(|b| (32..127).contains(&b))),
+    ("dataproxy.logging", flag),
+    ("expressions.enabled", flag),
     ("public_dashboards.enabled", flag),
     ("query_history.enabled", flag),
     ("snapshots.enabled", flag),
