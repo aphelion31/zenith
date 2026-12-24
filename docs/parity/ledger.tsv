@@ -1367,7 +1367,7 @@ datasource	mixed	done
 datasource	mssql	todo	Missing: client, testing it needs the owner to accept the SQL Server container licence
 datasource	mysql	done	Source form and query boxes on the pages
 datasource	opentsdb	done	Source form and query boxes on the pages
-datasource	parca	todo	Missing: client, Parca is queried over gRPC
+datasource	parca	done
 datasource	postgres	done	Source form and query boxes on the pages
 datasource	prometheus	done	Source form and query boxes on the pages
 datasource	pyroscope	done	Source form and query boxes on the pages

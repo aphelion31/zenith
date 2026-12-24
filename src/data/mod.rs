@@ -14,6 +14,7 @@ mod grpc;
 pub(crate) mod http;
 mod influx;
 mod lookup;
+mod parca;
 mod proxy;
 mod pyroscope;
 pub mod query;

@@ -17,7 +17,7 @@ use sqlx::PgPool;
 use super::{
     Key, bad,
     cache::{self, Kept},
-    find_uid, http,
+    find_uid, http, parca,
 };
 use crate::{AppState, access, error::Error, session::Session};
 
@@ -82,6 +82,23 @@ async fn handle(
         None => raw.to_owned(),
     };
     let secrets = key.open(&source.owner(), &source.secrets)?;
+    // Parca speaks gRPC, so its resources are asked here and not passed on.
+    if source.kind == "parca" && method == Method::GET && !uri.path().contains("/proxy/uid/") {
+        let label = uri
+            .query()
+            .unwrap_or_default()
+            .split('&')
+            .find_map(|pair| pair.strip_prefix("label="));
+        return Ok(
+            match parca::resource(&source, &secrets, raw, label.unwrap_or_default()).await {
+                Ok(found) => axum::Json(found).into_response(),
+                Err(message) => {
+                    let body = serde_json::json!({ "message": message });
+                    (StatusCode::BAD_GATEWAY, axum::Json(body)).into_response()
+                }
+            },
+        );
+    }
     // Only resources are kept: the proxy passes on whatever a client asks for.
     let resource = method == Method::GET && !uri.path().contains("/proxy/uid/");
     let cached = match resource {
