@@ -194,6 +194,9 @@ const SETTINGS: &[(&str, Check)] = &[
         v.starts_with("http://") || v.starts_with("https://")
     }),
     ("database.max_open_conn", positive),
+    ("database.conn_max_lifetime", positive),
+    ("database.log_queries", flag),
+    ("database.skip_migrations", flag),
     ("log.level", |v| v.parse::<tracing::Level>().is_ok()),
     ("paths.provisioning", |v| std::path::Path::new(v).is_absolute()),
     ("quota.alerting_rule_evaluation_results", limit),
