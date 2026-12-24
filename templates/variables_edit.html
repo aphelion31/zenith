@@ -26,6 +26,7 @@
   </select>
   <label class="check"><input type="checkbox" name="multi" {% if f.multi %}checked{% endif %}> Several values can be picked</label>
   <label class="check"><input type="checkbox" name="all" {% if f.all %}checked{% endif %}> Offer All</label>
+  <label class="check"><input type="checkbox" name="global" {% if f.global %}checked{% endif %}> Show on every dashboard in this folder. With no folder, on every dashboard.</label>
   <div class="actions"><button class="btn" type="submit">{% if uid.is_empty() %}Create{% else %}Save{% endif %}</button></div>
 </form>
 {% if !uid.is_empty() %}
