@@ -1982,7 +1982,7 @@ struct Editor {
     options: String,
     /// The stored transformations, then an empty one to add another.
     steps: Vec<transforms::Step>,
-    transforms: [(&'static str, &'static str); 27],
+    transforms: [(&'static str, &'static str); 31],
     error: String,
     preview: Option<PanelView>,
 }
@@ -2516,6 +2516,7 @@ async fn edit(
     }
 }
 
+mod transform_fields;
 mod transforms;
 
 #[cfg(test)]
