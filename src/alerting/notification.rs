@@ -42,4 +42,14 @@ pub struct Notification {
     pub alerts: Vec<Alert>,
     /// The page that lists the alerts.
     pub url: String,
+    /// The panel picture, for the senders that show one. Not part of the JSON.
+    #[serde(skip)]
+    pub image: Option<Image>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Image {
+    pub png: Vec<u8>,
+    /// Set when the picture was uploaded to a storage.
+    pub url: Option<String>,
 }

@@ -258,6 +258,7 @@ fn message(group: &Group, alerts: Vec<Alert>, root_url: &str) -> Notification {
         common_annotations: shared(alerts.iter().map(|alert| &alert.annotations)),
         alerts,
         url: format!("{root_url}/alerting/alerts"),
+        image: None,
     }
 }
 

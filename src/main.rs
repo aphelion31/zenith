@@ -121,7 +121,7 @@ async fn main() -> anyhow::Result<()> {
         }
     }
     if platform::value(&settings, "unified_alerting.execute_alerts") != Some("false") {
-        alerting::start(&pool);
+        alerting::start(&pool, alerting::screenshot::Screenshots::read(&settings, images));
     }
     tokio::spawn(reports::run(pool.clone()));
     tokio::spawn(dashboards::trash::run(pool.clone()));

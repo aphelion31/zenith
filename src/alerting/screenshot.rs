@@ -6,7 +6,7 @@ use std::{sync::Arc, time::Duration};
 use sqlx::PgPool;
 use tokio::sync::Semaphore;
 
-use super::notification::Notification;
+use super::notification::{Image, Notification};
 use crate::{
     platform::{self, Settings},
     session::Session,
@@ -40,7 +40,7 @@ impl Screenshots {
 
     /// The picture of the first alert that names a panel, with its address when uploaded.
     /// A message goes out without one rather than not at all.
-    pub async fn take(&self, pool: &PgPool, org_id: i64, note: &Notification) -> Option<(Vec<u8>, Option<String>)> {
+    pub async fn take(&self, pool: &PgPool, org_id: i64, note: &Notification) -> Option<Image> {
         let (uid, panel) = note.alerts.iter().find_map(|alert| {
             let uid = alert.annotations.get("__dashboardUid__")?;
             let panel: u64 = alert.annotations.get("__panelId__")?.parse().ok()?;
@@ -78,7 +78,7 @@ impl Screenshots {
                 .ok(),
             None => None,
         };
-        Some((png, url))
+        Some(Image { png, url })
     }
 }
 
@@ -110,6 +110,7 @@ mod tests {
                 url: String::new(),
             }],
             url: String::new(),
+            image: None,
         }
     }
 
@@ -125,7 +126,7 @@ mod tests {
             .fetch_one(&pool)
             .await
             .unwrap();
-        let (png, url) = screenshots.take(&pool, org, &note("d1")).await.unwrap();
+        let Image { png, url } = screenshots.take(&pool, org, &note("d1")).await.unwrap();
         assert!(png.starts_with(b"\x89PNG") && url.is_none());
         assert!(screenshots.take(&pool, org + 1, &note("d1")).await.is_none());
         assert!(screenshots.take(&pool, org, &note("gone")).await.is_none());
