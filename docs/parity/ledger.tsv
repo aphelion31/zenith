@@ -1110,7 +1110,7 @@ config	secure_socks_datasource_proxy.enabled	done	PostgreSQL and MySQL refuse ve
 config	secure_socks_datasource_proxy.proxy_address	done
 config	secure_socks_datasource_proxy.root_ca_cert	done
 config	secure_socks_datasource_proxy.server_name	done
-config	secure_socks_datasource_proxy.show_ui	todo
+config	secure_socks_datasource_proxy.show_ui	done
 config	security.actions_allow_post_url	todo
 config	security.admin_email	n/a	No built-in admin account: the superadmin comes from the Orbit ticket
 config	security.admin_password	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in

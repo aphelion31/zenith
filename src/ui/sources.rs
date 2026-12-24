@@ -273,6 +273,16 @@ struct Edit {
     headers: Vec<(u32, String, bool)>,
     /// (key, label, value, is secret, a value is stored)
     extras: Vec<(&'static str, &'static str, String, bool, bool)>,
+    /// Offer the SOCKS proxy.
+    socks_ui: bool,
+    socks: bool,
+    socks_user: String,
+    socks_password_set: bool,
+    tls_skip: bool,
+    tls_ca: bool,
+    tls_ca_set: bool,
+    tls_auth: bool,
+    tls_key_set: bool,
     sslmode: String,
     ssl_modes: [(&'static str, &'static str); 4],
     default: bool,
@@ -347,6 +357,15 @@ fn form_of(base: &Base, shell: Shell, source: &Value, can_edit: bool) -> Edit {
         basic_user: text(&source["basicAuthUser"]),
         basic_password_set: set("basicAuthPassword"),
         headers,
+        socks_ui: fields != Fields::Builtin && data::limits().socks_ui,
+        socks: json_data["enableSecureSocksProxy"] == true,
+        socks_user: text(&json_data["secureSocksProxyUsername"]),
+        socks_password_set: set("secureSocksProxyPassword"),
+        tls_skip: json_data["tlsSkipVerify"] == true,
+        tls_ca: json_data["tlsAuthWithCACert"] == true,
+        tls_ca_set: set("tlsCACert"),
+        tls_auth: json_data["tlsAuth"] == true,
+        tls_key_set: set("tlsClientKey"),
         sslmode: json_data["sslmode"].as_str().unwrap_or("prefer").to_owned(),
         ssl_modes: SSL_MODES,
         default: source["isDefault"] == true,
@@ -431,6 +450,31 @@ fn settings(old: &Value, form: &HashMap<String, String>) -> Value {
             }
         }
         Fields::Builtin => body["url"] = json!(""),
+    }
+    // A box that is off is stored as nothing at all.
+    let mut toggle = |key: &str, name: &str| {
+        if form.contains_key(name) {
+            json_data.insert(key.to_owned(), json!(true));
+        } else {
+            json_data.remove(key);
+        }
+    };
+    if fields == Fields::Http {
+        toggle("tlsSkipVerify", "tls_skip");
+        toggle("tlsAuthWithCACert", "tls_ca");
+        toggle("tlsAuth", "tls_auth");
+        typed(&mut secrets, "tlsCACert".into(), "tls_ca_cert");
+        typed(&mut secrets, "tlsClientCert".into(), "tls_client_cert");
+        typed(&mut secrets, "tlsClientKey".into(), "tls_client_key");
+    }
+    // Only a form that offered the proxy may change it.
+    if form.contains_key("socks_offered") {
+        toggle("enableSecureSocksProxy", "socks");
+        match field("socks_user") {
+            "" => json_data.remove("secureSocksProxyUsername"),
+            user => json_data.insert("secureSocksProxyUsername".into(), json!(user)),
+        };
+        typed(&mut secrets, "secureSocksProxyPassword".into(), "socks_password");
     }
     body["jsonData"] = Value::Object(json_data);
     body["secureJsonData"] = Value::Object(secrets);

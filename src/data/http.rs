@@ -10,7 +10,7 @@ use reqwest::{
 use serde_json::Value;
 
 use super::{
-    DataSource, Secrets, caller, limits,
+    DataSource, Key, Secrets, caller, limits,
     query::{Outcome, Range, duration},
     sigv4, socks,
 };
@@ -205,10 +205,37 @@ async fn through(builder: reqwest::ClientBuilder, proxy: &Proxy) -> Result<reqwe
 
 /// A client for one address of a data source, through the SOCKS proxy if it asks for that.
 pub(super) async fn source_client(source: &DataSource, url: &str) -> Result<Client, String> {
+    let tls = tls_of(source)?;
     match socks::route(source)? {
-        None => guarded_client(url).await,
-        Some(route) => build(url, &Tls::default(), false, Some(socks::http_proxy(route).await?)).await,
+        None => guarded_client_with(url, &tls).await,
+        Some(route) => build(url, &tls, false, Some(socks::http_proxy(route).await?)).await,
     }
+}
+
+/// The TLS settings of an HTTP data source.
+fn tls_of(source: &DataSource) -> Result<Tls, String> {
+    let on = |name: &str| source.json_data[name] == true;
+    let mut tls = Tls {
+        skip_verify: on("tlsSkipVerify"),
+        ..Tls::default()
+    };
+    if !on("tlsAuth") && !on("tlsAuthWithCACert") {
+        return Ok(tls);
+    }
+    let secrets = Key::from_env()
+        .open(&source.owner(), &source.secrets)
+        .map_err(|_| "Stored credentials cannot be read")?;
+    let pem = |name: &str| secrets.get(name).filter(|value| !value.is_empty());
+    if on("tlsAuthWithCACert") {
+        tls.ca = pem("tlsCACert").cloned();
+    }
+    if on("tlsAuth") {
+        let (Some(certificate), Some(key)) = (pem("tlsClientCert"), pem("tlsClientKey")) else {
+            return Err("The data source has no client certificate and key".into());
+        };
+        tls.identity = Some(format!("{certificate}\n{key}"));
+    }
+    Ok(tls)
 }
 
 pub async fn client(source: &DataSource) -> Result<(Client, String), String> {

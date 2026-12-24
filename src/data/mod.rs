@@ -137,6 +137,8 @@ pub(crate) struct Limits {
     pub math_memory: usize,
     /// The SOCKS proxy that data sources may ask for.
     pub socks: Option<socks::Server>,
+    /// Whether the source form offers the proxy.
+    pub socks_ui: bool,
     /// Whether HTTP data sources may sign with AWS Signature Version 4, and whether that is logged.
     pub sigv4: bool,
     pub sigv4_log: bool,
@@ -176,6 +178,7 @@ impl Default for Limits {
             expressions: true,
             math_memory: 1 << 30,
             socks: None,
+            socks_ui: false,
             sigv4: false,
             sigv4_log: false,
             proxy_whitelist: String::new(),
@@ -233,6 +236,8 @@ impl Limits {
             proxy_whitelist: text("security.data_source_proxy_whitelist")
                 .unwrap_or_default()
                 .to_owned(),
+            socks_ui: text("secure_socks_datasource_proxy.enabled") == Some("true")
+                && text("secure_socks_datasource_proxy.show_ui") != Some("false"),
             socks: (text("secure_socks_datasource_proxy.enabled") == Some("true")).then(|| {
                 let own = |name: &str| {
                     let key = format!("secure_socks_datasource_proxy.{name}");

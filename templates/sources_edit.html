@@ -52,6 +52,27 @@
     <input class="input" id="header_value{{ number }}" name="header_value{{ number }}" type="password" autocomplete="new-password"{% if *stored %} placeholder="Stored, leave empty to keep it"{% endif %}>
     {% endfor %}
     {% endif %}
+    {% if http %}
+    <h2>TLS</h2>
+    <label class="check"><input type="checkbox" name="tls_skip"{% if tls_skip %} checked{% endif %}> Accept any server certificate</label>
+    <label class="check"><input type="checkbox" name="tls_ca"{% if tls_ca %} checked{% endif %}> Trust one more certificate authority</label>
+    <label for="tls_ca_cert">Authority certificate, PEM{% if tls_ca_set %}, stored, leave empty to keep it{% endif %}</label>
+    <textarea class="input mono" id="tls_ca_cert" name="tls_ca_cert" rows="3"></textarea>
+    <label class="check"><input type="checkbox" name="tls_auth"{% if tls_auth %} checked{% endif %}> Sign in with a client certificate</label>
+    <label for="tls_client_cert">Client certificate, PEM{% if tls_key_set %}, stored, leave empty to keep it{% endif %}</label>
+    <textarea class="input mono" id="tls_client_cert" name="tls_client_cert" rows="3"></textarea>
+    <label for="tls_client_key">Client key, PEM{% if tls_key_set %}, stored, leave empty to keep it{% endif %}</label>
+    <textarea class="input mono" id="tls_client_key" name="tls_client_key" rows="3"></textarea>
+    {% endif %}
+    {% if socks_ui %}
+    <h2>SOCKS proxy</h2>
+    <input type="hidden" name="socks_offered" value="1">
+    <label class="check"><input type="checkbox" name="socks"{% if socks %} checked{% endif %}> Connect through the SOCKS proxy</label>
+    <label for="socks_user">Proxy user, the source uid when empty</label>
+    <input class="input" id="socks_user" name="socks_user" value="{{ socks_user }}" autocomplete="off">
+    <label for="socks_password">Proxy password</label>
+    <input class="input" id="socks_password" name="socks_password" type="password" autocomplete="new-password"{% if socks_password_set %} placeholder="Stored, leave empty to keep it"{% endif %}>
+    {% endif %}
     {% for (key, label, value, secret, stored) in extras %}
     <label for="x_{{ key }}">{{ label }}</label>
     <input class="input" id="x_{{ key }}" name="x_{{ key }}" value="{{ value }}"{% if *secret %} type="password" autocomplete="new-password"{% else %} autocomplete="off"{% endif %}{% if *secret && *stored %} placeholder="Stored, leave empty to keep it"{% endif %}>

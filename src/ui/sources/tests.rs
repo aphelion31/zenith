@@ -169,3 +169,14 @@ async fn correlations_are_added_changed_and_removed(pool: PgPool) {
     );
     assert_eq!(call(&pool, "GET", path, ADMIN, None).await.1, json!([]));
 }
+
+#[sqlx::test]
+async fn tls_boxes_are_stored_on_the_source(pool: PgPool) {
+    let body = json!({ "name": "P", "uid": "p", "type": "prometheus", "url": "http://p.test:9090" });
+    assert_eq!(call(&pool, "POST", "/api/datasources", ADMIN, Some(body)).await.0, 200);
+    let form = "name=P&url=http%3A%2F%2Fp.test%3A9090&tls_skip=on&version=1&action=save";
+    let (status, _, html) = send(&pool, "superadmin", "/sources/edit/p", Some(form)).await;
+    assert_eq!(status, 303, "{html}");
+    let (_, source) = call(&pool, "GET", "/api/datasources/uid/p", ADMIN, None).await;
+    assert_eq!(source["jsonData"]["tlsSkipVerify"], true, "{source}");
+}
