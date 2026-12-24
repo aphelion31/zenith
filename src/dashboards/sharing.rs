@@ -37,6 +37,11 @@ struct NewSnapshot {
     expires: u32,
     #[serde(default)]
     external: bool,
+    /// Chosen by a caller that wants to know the addresses beforehand, made up when empty.
+    #[serde(default)]
+    key: String,
+    #[serde(default, rename = "deleteKey")]
+    delete_key: String,
 }
 
 /// The org a snapshot request acts in: the caller's, who must be an editor, or with
@@ -63,16 +68,21 @@ async fn create(
         return Err(bad("Send a dashboard object, external snapshots are not supported"));
     }
     let (id, key, delete_key): (i64, String, String) = sqlx::query_as(
-        "INSERT INTO snapshot (org_id, name, data, expires_at)
-         VALUES ($1, $2, $3, CASE WHEN $4 > 0 THEN now() + make_interval(secs => $4) END)
-         RETURNING id, key, delete_key",
+        "INSERT INTO snapshot (org_id, name, data, expires_at, key, delete_key)
+         VALUES ($1, $2, $3, CASE WHEN $4 > 0 THEN now() + make_interval(secs => $4) END,
+             coalesce(nullif($5, ''), replace(gen_random_uuid()::text, '-', '')),
+             coalesce(nullif($6, ''), replace(gen_random_uuid()::text, '-', '')))
+         ON CONFLICT DO NOTHING RETURNING id, key, delete_key",
     )
     .bind(org_id)
     .bind(new.name)
     .bind(new.dashboard)
     .bind(f64::from(new.expires))
-    .fetch_one(&pool)
-    .await?;
+    .bind(new.key)
+    .bind(new.delete_key)
+    .fetch_optional(&pool)
+    .await?
+    .ok_or(bad("This key or deleteKey is taken"))?;
     Ok(Json(json!({
         "id": id, "key": key, "deleteKey": delete_key,
         "url": format!("/dashboard/snapshot/{key}"),
@@ -117,7 +127,7 @@ pub(crate) async fn list(
     let snapshots = sqlx::query_scalar(
         "SELECT coalesce(jsonb_agg(item), '[]') FROM (
              SELECT jsonb_strip_nulls(jsonb_build_object('key', key, 'name', name, 'external', false,
-                 'created', created_at, 'updated', created_at, 'expires', expires_at)) AS item
+                 'externalUrl', '', 'created', created_at, 'updated', created_at, 'expires', expires_at)) AS item
              FROM snapshot WHERE org_id = $1 AND strpos(lower(name), lower($2)) > 0
                  AND (expires_at IS NULL OR expires_at > now())
                  AND NOT EXISTS (SELECT 1 FROM dashboard d WHERE d.org_id = snapshot.org_id
@@ -135,17 +145,13 @@ pub(crate) async fn list(
 }
 
 async fn delete(pool: &PgPool, sql: &'static str, org_id: i64, key: String) -> Result<Json<Value>, Error> {
-    if sqlx::query(sql)
+    let id: i64 = sqlx::query_scalar(sql)
         .bind(org_id)
         .bind(key)
-        .execute(pool)
+        .fetch_optional(pool)
         .await?
-        .rows_affected()
-        == 0
-    {
-        return Err(not_found(NO_SNAPSHOT));
-    }
-    Ok(Json(json!({ "message": "Snapshot deleted" })))
+        .ok_or(not_found(NO_SNAPSHOT))?;
+    Ok(Json(json!({ "message": "Snapshot deleted", "id": id })))
 }
 
 pub(crate) async fn remove(
@@ -154,7 +160,21 @@ pub(crate) async fn remove(
     Path(key): Path<String>,
 ) -> Result<Json<Value>, Error> {
     me.require_editor()?;
-    let sql = "DELETE FROM snapshot WHERE org_id = $1 AND key = $2";
+    // Whoever may not edit the dashboard it is a copy of may not remove it either.
+    let locked: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM snapshot s JOIN dashboard d ON d.org_id = s.org_id AND d.uid = s.data ->> 'uid'
+             WHERE s.org_id = $1 AND s.key = $2 AND access_level(d.id, d.folder_id, $3, $4) < 2)",
+    )
+    .bind(me.org_id)
+    .bind(&key)
+    .bind(me.account_id)
+    .bind(&me.org_role)
+    .fetch_one(&pool)
+    .await?;
+    if locked {
+        return Err(Error::new(StatusCode::FORBIDDEN, "Access denied to this snapshot"));
+    }
+    let sql = "DELETE FROM snapshot WHERE org_id = $1 AND key = $2 RETURNING id";
     delete(&pool, sql, me.org_id, key).await
 }
 
@@ -164,7 +184,7 @@ async fn remove_by_delete_key(
     Path(key): Path<String>,
 ) -> Result<Json<Value>, Error> {
     let org_id = snapshot_org(&pool, me).await?;
-    let sql = "DELETE FROM snapshot WHERE org_id = $1 AND delete_key = $2";
+    let sql = "DELETE FROM snapshot WHERE org_id = $1 AND delete_key = $2 RETURNING id";
     delete(&pool, sql, org_id, key).await
 }
 
