@@ -1356,7 +1356,7 @@ datasource	aws-cloudwatch	todo	Missing: resource lookups for template variables
 datasource	azure-monitor	todo	Missing: user identity (on behalf of the signed in user) and template variable lookups
 datasource	dashboard	todo	Missing: reusing the results of another panel is done by the interface, not built yet
 datasource	elasticsearch	todo	Missing: AWS SigV4 signing and ES|QL queries
-datasource	google-cloud-monitoring	todo	Missing: SLO and MQL queries, sign in with the machine identity, template variable lookups
+datasource	google-cloud-monitoring	todo	Missing: template variable lookups
 datasource	grafana	todo	Missing: the built-in source with its random walk and annotation queries
 datasource	grafana-testdata-datasource	done
 datasource	graphite	done

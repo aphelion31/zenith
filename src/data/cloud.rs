@@ -967,8 +967,31 @@ fn der(pem: &str) -> Option<Vec<u8>> {
     general_purpose::STANDARD.decode(body).ok()
 }
 
-/// Signs in as the service account with a JWT assertion (RFC 7523).
+/// The token of the account the machine runs as, from the metadata server.
+async fn machine_token(env: &impl Fn(&str) -> Option<String>) -> Result<String, String> {
+    let host = env("GCE_METADATA_HOST").unwrap_or_else(|| "metadata.google.internal".into());
+    let url = format!("http://{host}/computeMetadata/v1/instance/service-accounts/default/token");
+    let request = aws_auth::local()?.get(url).header("metadata-flavor", "Google");
+    let data = aws_auth::answer(request)
+        .await
+        .map_err(|_| "This machine has no Google account")?;
+    Ok(data["access_token"]
+        .as_str()
+        .ok_or("This machine has no Google account")?
+        .to_owned())
+}
+
+/// Signs in as the service account with a JWT assertion (RFC 7523), or as the machine.
 async fn google_token(source: &DataSource, secrets: &Secrets) -> Result<String, String> {
+    if source.json_data["authenticationType"] == "gce" {
+        if !limits().google_machine_identity {
+            return Err("Signing in as this machine is not allowed on this server".into());
+        }
+        if !source.url.is_empty() {
+            return Err("A data source that signs in as this server cannot have its own URL".into());
+        }
+        return machine_token(&|name| std::env::var(name).ok().filter(|v| !v.is_empty())).await;
+    }
     const AUDIENCE: &str = "https://oauth2.googleapis.com/token";
     let key = der(secret(secrets, "privateKey")?)
         .and_then(|der| ring::signature::RsaKeyPair::from_pkcs8(&der).ok())
@@ -1037,24 +1060,29 @@ fn filter_text(parts: &Value) -> Result<String, String> {
     Ok(terms.join(" AND "))
 }
 
-async fn time_series(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
-    let list = &query["timeSeriesList"];
+/// The parameters of `timeSeries.list` that the builder and the SLO editor share.
+fn aggregation(list: &Value, query: &Value, range: Range, aligner: &str) -> Vec<(&'static str, String)> {
     let text = |key: &str| list[key].as_str().filter(|v| !v.is_empty());
     let period = match text("alignmentPeriod").filter(|p| !p.ends_with("-auto") && *p != "auto") {
-        Some(period) => period.to_owned(),
-        None => format!("+{}s", http::step_secs(query, range).max(60)),
+        Some(period) => period.trim_start_matches('+').to_owned(),
+        None => format!("{}s", http::step_secs(query, range).max(60)),
     };
-    let mut parameters = vec![
-        ("filter", filter_text(&list["filters"])?),
+    vec![
         ("interval.startTime", rfc3339(range.from)),
         ("interval.endTime", rfc3339(range.to)),
-        ("aggregation.alignmentPeriod", period.trim_start_matches('+').to_owned()),
+        ("aggregation.alignmentPeriod", period),
         (
             "aggregation.perSeriesAligner",
-            text("perSeriesAligner").unwrap_or("ALIGN_MEAN").to_owned(),
+            text("perSeriesAligner").unwrap_or(aligner).to_owned(),
         ),
-    ];
-    if let Some(reducer) = text("crossSeriesReducer") {
+    ]
+}
+
+async fn time_series(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
+    let list = &query["timeSeriesList"];
+    let mut parameters = aggregation(list, query, range, "ALIGN_MEAN");
+    parameters.push(("filter", filter_text(&list["filters"])?));
+    if let Some(reducer) = list["crossSeriesReducer"].as_str().filter(|v| !v.is_empty()) {
         parameters.push(("aggregation.crossSeriesReducer", reducer.to_owned()));
     }
     for group in list["groupBys"]
@@ -1065,7 +1093,94 @@ async fn time_series(source: &DataSource, secrets: &Secrets, query: &Value, rang
     {
         parameters.push(("aggregation.groupByFields", group.to_owned()));
     }
-    let url = format!("/v3/projects/{}/timeSeries", project(source, list)?);
+    list_series(source, secrets, project(source, list)?, parameters).await
+}
+
+/// A service level objective, through the time series selector the editor names.
+async fn slo(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
+    let slo = &query["sloQuery"];
+    let part = |key: &str| plain(slo[key].as_str().ok_or_else(|| format!("Query has no {key}"))?);
+    let project = project(source, slo)?;
+    let name = format!(
+        "projects/{project}/services/{}/serviceLevelObjectives/{}",
+        part("serviceId")?,
+        part("sloId")?
+    );
+    let selector = part("selectorName")?;
+    let filter = match selector {
+        "select_slo_burn_rate" => format!("{selector}(\"{name}\", \"{}\")", part("lookbackPeriod")?),
+        _ => format!("{selector}(\"{name}\")"),
+    };
+    let aligner = match selector {
+        "select_slo_counts" => "ALIGN_SUM",
+        _ => "ALIGN_MEAN",
+    };
+    let mut parameters = aggregation(slo, query, range, aligner);
+    parameters.push(("filter", filter));
+    list_series(source, secrets, project, parameters).await
+}
+
+/// A Monitoring Query Language query.
+async fn mql(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
+    let own = &query["timeSeriesQuery"];
+    let mut text = own["query"].as_str().ok_or("Query has no query text")?.to_owned();
+    if !text.contains("within") {
+        let date = |ms: i64| {
+            let at = DateTime::from_timestamp_millis(ms).unwrap_or_default();
+            at.format("d'%Y/%m/%d %H:%M:%S'").to_string()
+        };
+        text = format!("{text} | within {}, {}", date(range.from), date(range.to));
+    }
+    let url = format!("/v3/projects/{}/timeSeries:query", project(source, own)?);
+    let bearer = google_token(source, secrets).await?;
+    let (client, base) = endpoint(source, MONITORING).await?;
+    let request = client
+        .post(format!("{base}{url}"))
+        .json(&json!({ "query": text }))
+        .bearer_auth(bearer);
+    let data = http::json(source, secrets, request).await?;
+    let keys = |list: &str| -> Vec<String> {
+        let all = data["timeSeriesDescriptor"][list].as_array().into_iter().flatten();
+        all.map(|d| d["key"].as_str().unwrap_or_default().to_owned()).collect()
+    };
+    let (label_keys, value_keys) = (keys("labelDescriptors"), keys("pointDescriptors"));
+    let mut frames = Vec::new();
+    for one in data["timeSeriesData"].as_array().into_iter().flatten() {
+        let values = one["labelValues"].as_array().into_iter().flatten();
+        let labels: Labels = label_keys
+            .iter()
+            .zip(values)
+            .map(|(key, v)| (key.clone(), v["stringValue"].as_str().unwrap_or_default().to_owned()))
+            .collect();
+        // The newest point comes first, each with one value per column.
+        for (i, column) in value_keys.iter().enumerate() {
+            let points = one["pointData"].as_array().into_iter().flatten().rev();
+            let (times, values) = points
+                .map(|p| (millis(&p["timeInterval"]["endTime"]), number(&p["values"][i])))
+                .unzip();
+            let name = format!("{column} {}", http::label_text(&labels));
+            frames.push(series(name, labels.clone(), times, values));
+        }
+    }
+    Ok(frames)
+}
+
+/// A typed value of the monitoring API.
+fn number(value: &Value) -> Option<f64> {
+    value["doubleValue"]
+        .as_f64()
+        .or_else(|| value["int64Value"].as_str()?.parse().ok())
+        .or_else(|| value["boolValue"].as_bool().map(f64::from))
+        .or_else(|| value["distributionValue"]["mean"].as_f64())
+}
+
+async fn list_series(
+    source: &DataSource,
+    secrets: &Secrets,
+    project: &str,
+    parameters: Vec<(&'static str, String)>,
+) -> Outcome {
+    let url = format!("/v3/projects/{project}/timeSeries");
     let bearer = google_token(source, secrets).await?;
     let (client, base) = endpoint(source, MONITORING).await?;
     let mut frames = Vec::new();
@@ -1091,15 +1206,7 @@ async fn time_series(source: &DataSource, secrets: &Secrets, query: &Value, rang
             // The newest point comes first.
             let points = one["points"].as_array().into_iter().flatten().rev();
             let (times, values) = points
-                .map(|point| {
-                    let value = &point["value"];
-                    let number = value["doubleValue"]
-                        .as_f64()
-                        .or_else(|| value["int64Value"].as_str()?.parse().ok())
-                        .or_else(|| value["boolValue"].as_bool().map(f64::from))
-                        .or_else(|| value["distributionValue"]["mean"].as_f64());
-                    (millis(&point["interval"]["endTime"]), number)
-                })
+                .map(|point| (millis(&point["interval"]["endTime"]), number(&point["value"])))
                 .unzip();
             let name = format!("{kind} {}", http::label_text(&labels));
             frames.push(series(name, labels, times, values));
@@ -1115,6 +1222,8 @@ async fn time_series(source: &DataSource, secrets: &Secrets, query: &Value, rang
 pub async fn google(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
     match query["queryType"].as_str() {
         None | Some("timeSeriesList") => time_series(source, secrets, query, range).await,
+        Some("slo") => slo(source, secrets, query, range).await,
+        Some("timeSeriesQuery") => mql(source, secrets, query, range).await,
         // The PromQL API of a project speaks the Prometheus protocol.
         Some("promQL") => {
             let own = &query["promQLQuery"];
@@ -1201,6 +1310,19 @@ mod tests {
             "{token}"
         );
         assert!(token.ends_with("Some(\"h\")"), "{token}");
+    }
+
+    #[tokio::test]
+    async fn the_machine_token_comes_from_the_metadata_server() {
+        let app = axum::Router::new().fallback(|headers: axum::http::HeaderMap| async move {
+            let flavor = headers.get("metadata-flavor").and_then(|v| v.to_str().ok());
+            axum::Json(json!({ "access_token": flavor }))
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let host = listener.local_addr().unwrap().to_string();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let token = machine_token(&|_| Some(host.clone())).await;
+        assert_eq!(token, Ok("Google".to_owned()));
     }
 
     #[test]
