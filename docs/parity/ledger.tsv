@@ -333,7 +333,7 @@ app	logsdrilldown	done	/explore/logs, /explore/logs/settings and /api/logs-drill
 app	playlist	done
 app	plugins	n/a	Zenith loads no plugins
 app	preferences	done
-app	provisioning	todo	Git sync reads, writes back, exports by push job, keeps a job history, saved connections and webhooks. Missing: the plain git protocol and OAuth sign-in to a Git host
+app	provisioning	todo	Git sync reads and writes over the git protocol, GitHub, archives and server folders. Missing: OAuth sign-in to a Git host
 app	quotas	done
 app	scope	done	/scopes and /api/scopes: label filters, dashboards, links, a heading and a default
 app	secret	done

@@ -26,13 +26,13 @@
 <form class="stack" method="post">
   <label for="kind">Kind</label>
   <select class="select" id="kind" name="kind">
-    <option value="git">Archive address, read only</option>
+    <option value="git">Git address ending in .git, or an archive address to read only</option>
     <option value="github">GitHub repository, read and write</option>
     <option value="local">Folder of the server, superadmin only</option>
   </select>
-  <label for="url">Address of the .tar.gz archive or the repository, or the folder name</label>
+  <label for="url">Address of the repository or .tar.gz archive, or the folder name</label>
   <input class="input" id="url" name="url" required placeholder="https://codeload.github.com/team/boards/tar.gz/refs/heads/main">
-  <label for="branch">Branch of a GitHub repository</label>
+  <label for="branch">Branch of a repository</label>
   <input class="input" id="branch" name="branch" placeholder="main">
   <label for="token">Access token, for a private repository</label>
   <input class="input" id="token" name="token" type="password" autocomplete="off">
