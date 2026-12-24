@@ -136,12 +136,17 @@ async fn delete_account(tx: &mut PgConnection, id: i64) -> Result<(), Error> {
 /// Lets an org Admin through, and anyone holding `action` through a custom role.
 // ponytail: only reads honour custom roles here, so a role can never be used to gain more access.
 async fn require(me: &Session, pool: &PgPool, action: &str) -> Result<(), Error> {
-    if me.require_org_admin().is_ok() {
+    if me.require_org_admin().is_ok() || granted(me, pool, action, "").await? {
         return Ok(());
     }
-    let granted: bool = sqlx::query_scalar(
+    me.require_org_admin()
+}
+
+/// Whether a custom role of the session, or of one of its teams, allows `action` on everything or on `scope`.
+pub async fn granted(me: &Session, pool: &PgPool, action: &str, scope: &str) -> Result<bool, Error> {
+    let granted = sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM role_permission
-         WHERE action = $3 AND (scope = '' OR right(scope, 1) = '*') AND role_id IN (
+         WHERE action = $3 AND (scope IN ('', $4) OR right(scope, 1) = '*') AND role_id IN (
            SELECT role_id FROM account_role WHERE org_id = $1 AND account_id = $2
            UNION SELECT role_id FROM global_role_binding WHERE account_id = $2
            UNION SELECT r.role_id FROM team_role r JOIN team_member t USING (org_id, team_id)
@@ -150,12 +155,10 @@ async fn require(me: &Session, pool: &PgPool, action: &str) -> Result<(), Error>
     .bind(me.org_id)
     .bind(me.account_id)
     .bind(action)
+    .bind(scope)
     .fetch_one(pool)
     .await?;
-    if granted {
-        return Ok(());
-    }
-    me.require_org_admin()
+    Ok(granted)
 }
 
 #[cfg(test)]

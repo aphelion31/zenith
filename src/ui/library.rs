@@ -252,7 +252,7 @@ fn playlist_body(form: &HashMap<String, String>) -> Value {
 }
 
 async fn playlists_page(base: Base, shell: Shell, me: Session, pool: PgPool, refused: Option<Error>) -> Response {
-    let can_edit = me.require_editor().is_ok();
+    let can_edit = playlists::may_write(&me, &pool, "").await.is_ok();
     let found = async {
         let Json(found) = playlists::list(me.clone(), State(pool.clone()), Query(input(json!({}))?)).await?;
         let boards = if can_edit {
@@ -322,7 +322,7 @@ async fn playlist_page(
     uid: String,
     refused: Option<Error>,
 ) -> Response {
-    let can_edit = me.require_editor().is_ok();
+    let can_edit = playlists::may_write(&me, &pool, &uid).await.is_ok();
     let found = async {
         let playlist = load_playlist(&me, &pool, &uid).await?;
         Ok::<_, Error>((playlist, dashboards(&me, &pool, None).await?))

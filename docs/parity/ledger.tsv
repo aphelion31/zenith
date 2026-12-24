@@ -1769,7 +1769,7 @@ toggle	alertingUIUseFullyCompatBackendFilters	n/a	Chooses whether the upstream p
 toggle	alertingUseNewSimplifiedRoutingHashAlgorithm	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
 toggle	alertmanagerRemotePrimary	n/a	Configures the upstream remote Alertmanager service, Zenith sends its own notifications
 toggle	analyticsFramework	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
-toggle	annotationPermissionUpdate	todo	An org Viewer with edit rights on a dashboard or folder cannot add or change its annotations
+toggle	annotationPermissionUpdate	done	Edit rights on a dashboard or its folder are enough to annotate it, whatever the org role
 toggle	appPlatform.sdkNatsInformers	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	appPlatformGrpcClientAuth	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	appplugins.handleProxyRequests	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
@@ -2054,7 +2054,7 @@ toggle	paneledit.buttonLabels	n/a	Restyles upstream controls and pages, Zenith h
 toggle	pdfTables	n/a	Scheduled reports are a paid upstream feature
 toggle	perPanelNonApplicableDrilldowns	todo	A panel does not say which ad hoc filters do not apply to it
 toggle	pieChartGradientColorScheme	todo	The pie chart has no gradient colour scheme
-toggle	playlistsRBAC	todo	Custom roles cannot grant or withhold playlist permissions
+toggle	playlistsRBAC	done	The permission playlists:write of a custom role, for all playlists or one
 toggle	pluginInsights	n/a	No plugin runtime to switch
 toggle	pluginInstallAPISync	n/a	No plugin runtime to switch
 toggle	pluginProxyPreserveTrailingSlash	n/a	No plugin runtime to switch

@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 
 use super::{bad, not_found, title};
-use crate::{AppState, error::Error, session::Session};
+use crate::{AppState, access, error::Error, session::Session};
 
 const MISSING: &str = "Playlist not found";
 
@@ -50,6 +50,16 @@ impl Playlist {
         self.items.sort_by_key(|item| item.order);
         Ok(self)
     }
+}
+
+/// Editors change every playlist, others the ones a custom role gives them. A new one has no `uid` yet.
+pub(crate) async fn may_write(me: &Session, pool: &PgPool, uid: &str) -> Result<(), Error> {
+    if me.require_editor().is_ok()
+        || access::granted(me, pool, "playlists:write", &format!("playlists:uid:{uid}")).await?
+    {
+        return Ok(());
+    }
+    me.require_editor()
 }
 
 async fn load(pool: &PgPool, org_id: i64, uid: &str) -> Result<Value, Error> {
@@ -107,7 +117,7 @@ pub(crate) async fn create(
     State(pool): State<PgPool>,
     Json(new): Json<Playlist>,
 ) -> Result<Json<Value>, Error> {
-    me.require_editor()?;
+    may_write(&me, &pool, "").await?;
     let new = new.checked()?;
     let uid: String = sqlx::query_scalar(
         "INSERT INTO playlist (org_id, name, play_interval, items) VALUES ($1, $2, $3, $4) RETURNING uid",
@@ -127,7 +137,7 @@ pub(crate) async fn update(
     Path(uid): Path<String>,
     Json(new): Json<Playlist>,
 ) -> Result<Json<Value>, Error> {
-    me.require_editor()?;
+    may_write(&me, &pool, &uid).await?;
     let new = new.checked()?;
     sqlx::query("UPDATE playlist SET name = $3, play_interval = $4, items = $5 WHERE org_id = $1 AND uid = $2")
         .bind(me.org_id)
@@ -145,7 +155,7 @@ pub(crate) async fn remove(
     State(pool): State<PgPool>,
     Path(uid): Path<String>,
 ) -> Result<Json<Value>, Error> {
-    me.require_editor()?;
+    may_write(&me, &pool, &uid).await?;
     let deleted = sqlx::query("DELETE FROM playlist WHERE org_id = $1 AND uid = $2")
         .bind(me.org_id)
         .bind(&uid)
