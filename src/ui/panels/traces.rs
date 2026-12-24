@@ -27,6 +27,8 @@ struct Span {
     failed: bool,
     /// On the chain of spans that set how long the trace took.
     critical: bool,
+    /// Passes the panel's span filter.
+    matched: bool,
     /// (key, value) of tags, then of log entries.
     details: Vec<(String, String)>,
     /// The lines of this span's service that name the trace, when there are any.
@@ -166,9 +168,38 @@ fn spans(frame: &Frame) -> Vec<Span> {
             critical: path.contains(&i),
             details,
             logs: None,
+            matched: false,
         });
     }
     out
+}
+
+/// Marks the spans the panel's filter asks for, and keeps only those when it says so.
+fn filtered(mut spans: Vec<Span>, filter: &Value) -> Vec<Span> {
+    let part = |key: &str| filter[key].as_str().unwrap_or_default().to_lowercase();
+    let (service, name, query) = (part("serviceName"), part("spanName"), part("query"));
+    if filter["criticalPathOnly"] == true {
+        spans.retain(|s| s.critical);
+    }
+    if service.is_empty() && name.is_empty() && query.is_empty() {
+        return spans;
+    }
+    // `!=` asks for every span but that one.
+    let is = |wanted: &str, found: &str, operator: &str| {
+        wanted.is_empty() || (found.to_lowercase() == wanted) != (filter[operator] == "!=")
+    };
+    for span in &mut spans {
+        let words = std::iter::once(&span.name)
+            .chain([&span.service])
+            .chain(span.details.iter().flat_map(|(k, v)| [k, v]));
+        span.matched = is(&service, &span.service, "serviceNameOperator")
+            && is(&name, &span.name, "spanNameOperator")
+            && (query.is_empty() || words.into_iter().any(|w| w.to_lowercase().contains(&query)));
+    }
+    if filter["matchesOnly"] == true {
+        spans.retain(|s| s.matched);
+    }
+    spans
 }
 
 pub fn draw(panel: &Panel) -> askama::Result<String> {
@@ -178,6 +209,7 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         span.logs = panel.json["__logs"][&span.service].as_str().map(str::to_owned);
     }
     let total = spans.iter().map(|s| s.start + s.duration).fold(0.0, f64::max);
+    let spans = filtered(spans, &panel.json["options"]["spanFilters"]);
     View {
         id: panel.id,
         title: panel.title,
@@ -200,6 +232,25 @@ pub(super) mod tests {
             name,
             Values::Text(values.iter().map(|v| Some((*v).to_owned())).collect()),
         )
+    }
+
+    #[test]
+    fn a_span_filter_marks_or_keeps_what_matches() {
+        let number = |name: &str, v: &[f64]| Field::new(name, Values::Number(v.iter().copied().map(Some).collect()));
+        let frame = Frame::new(
+            "Trace",
+            vec![
+                text("spanID", &["a", "b"]),
+                text("operationName", &["root", "query"]),
+                text("serviceName", &["web", "db"]),
+                number("startTime", &[0.0, 1.0]),
+                number("duration", &[5.0, 1.0]),
+            ],
+        );
+        let found = filtered(spans(&frame), &serde_json::json!({ "serviceName": "DB" }));
+        assert_eq!(found.iter().map(|s| s.matched).collect::<Vec<_>>(), [false, true]);
+        let only = serde_json::json!({ "serviceName": "db", "serviceNameOperator": "!=", "matchesOnly": true });
+        assert_eq!(filtered(spans(&frame), &only)[0].service, "web");
     }
 
     #[test]

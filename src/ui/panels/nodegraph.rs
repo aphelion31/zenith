@@ -260,7 +260,6 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::ui::options::Options;
     use crate::{
         frame::{Field, Frame, Values},
         ui::panels::traces::tests::text,

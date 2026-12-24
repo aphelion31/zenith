@@ -95,7 +95,7 @@ fn geometry(shape: &Value, depth: usize, project: &impl Fn(f64) -> f64, left: &m
         "Polygon" => each(inside).iter().for_each(|l| line(l, true, project, left, out)),
         "MultiPolygon" => each(inside)
             .iter()
-            .flat_map(|p| each(p))
+            .flat_map(each)
             .for_each(|l| line(&l, true, project, left, out)),
         _ => {}
     }

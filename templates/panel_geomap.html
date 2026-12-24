@@ -1,6 +1,6 @@
 <figure class="zchart">
   <figcaption><h3 id="{{ id }}-h">{{ title }}</h3></figcaption>
-  <svg class="map" data-zoom{% if !tile_base.is_empty() %} data-tiles="{{ tile_base }}"{% endif %} viewBox="{{ view }}" role="img" aria-labelledby="{{ id }}-h {{ id }}-d">
+  <svg class="map"{% if zoom %} data-zoom{% endif %}{% if !tile_base.is_empty() %} data-tiles="{{ tile_base }}"{% endif %} viewBox="{{ view }}" role="img" aria-labelledby="{{ id }}-h {{ id }}-d">
     <desc id="{{ id }}-d">World map with {{ places.len() }} places, listed in the table below.</desc>
     {% if tiles.is_empty() %}<path class="land" d="{{ land }}" />{% endif %}
     {% for t in tiles %}<image class="tile" href="{{ t.href }}" x="{{ t.x }}" y="{{ t.y }}" width="{{ t.size }}" height="{{ t.size }}" preserveAspectRatio="none" />{% endfor %}
@@ -13,6 +13,7 @@
   </svg>
   {% if !layers.is_empty() %}<ul class="listing">{% for (style, name) in layers %}<li><span class="s{{ style }}">●</span> {{ name }}</li>{% endfor %}</ul>{% endif %}
   {% if !tiles.is_empty() %}<p class="muted zone">{% if !credit.is_empty() %}Map: {{ credit }}. {% endif %}Without script the tiles cover the saved view only.</p>{% endif %}
+  {% if let Some(km) = wide %}<p class="muted zone">The saved view is about {{ km }} km wide at its middle.</p>{% endif %}
   {% for note in notes %}<p class="muted zone">{{ note }}</p>{% endfor %}
   {% if lost > 0 %}<p class="muted zone">Not on the map: {{ lost }}. Their position or country is not known.</p>{% endif %}
   {% if places.is_empty() %}<p class="nodata">No places for this period. The query needs latitude and longitude, a geohash, or a country.</p>{% else %}

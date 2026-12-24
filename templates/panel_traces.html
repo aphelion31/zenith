@@ -6,7 +6,7 @@
       {% for s in spans %}
       <li class="depth-{{ s.depth }}">
         <details>
-          <summary><span class="span-name">{{ s.name }}</span> <span class="muted">{{ s.service }}</span> <span>{{ s.took }} ms</span>{% if s.failed %} <strong class="level-bad">Failed</strong>{% endif %}{% if s.critical %} <em class="muted">Critical path</em>{% endif %}</summary>
+          <summary><span class="span-name">{{ s.name }}</span> <span class="muted">{{ s.service }}</span> <span>{{ s.took }} ms</span>{% if s.failed %} <strong class="level-bad">Failed</strong>{% endif %}{% if s.critical %} <em class="muted">Critical path</em>{% endif %}{% if s.matched %} <mark>Matches the filter</mark>{% endif %}</summary>
           <dl class="pairs"><div><dt>Starts after</dt><dd>{{ s.after }} ms</dd></div>{% for (k, v) in s.details %}<div><dt>{{ k }}</dt><dd>{{ v }}</dd></div>{% endfor %}</dl>
           {% if let Some(url) = s.logs %}<p><a class="link" href="{{ url }}">Logs of {{ s.service }} for this trace</a></p>{% endif %}
         </details>
