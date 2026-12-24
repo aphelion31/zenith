@@ -9,7 +9,7 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use sqlx::{PgConnection, PgPool};
 
-use super::{bad, chosen_uid, folders, not_found, permissions, stale, title, trash};
+use super::{bad, chosen_uid, folders, not_found, permissions, schema_v2, stale, title, trash};
 use crate::{AppState, error::Error, session::Session};
 
 const MISSING: &str = "Dashboard not found";
@@ -83,6 +83,7 @@ struct Draft {
 
 /// Creates or updates a dashboard. An update needs the stored version unless `overwrite` is set.
 async fn write(pool: &PgPool, me: &Session, mut draft: Draft) -> Result<Value, Error> {
+    draft.data = schema_v2::classic(draft.data);
     let data = draft.data.as_object_mut().ok_or(bad("dashboard must be an object"))?;
     let name = title(data.get("title").and_then(Value::as_str).unwrap_or_default())?.to_owned();
     let uid = chosen_uid(data.get("uid").and_then(Value::as_str))?.map(str::to_owned);
@@ -285,6 +286,7 @@ pub(crate) async fn import(
     Json(mut new): Json<Import>,
 ) -> Result<Json<Value>, Error> {
     me.require_editor()?;
+    new.dashboard = schema_v2::classic(new.dashboard);
     fill(&mut new.dashboard, &new.inputs);
     if let Some(map) = new.dashboard.as_object_mut() {
         map.remove("id");

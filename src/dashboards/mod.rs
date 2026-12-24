@@ -7,6 +7,7 @@ pub mod permissions;
 pub(crate) mod playlists;
 pub(crate) mod preferences;
 pub(crate) mod public;
+mod schema_v2;
 pub mod search;
 pub(crate) mod sharing;
 pub mod store;

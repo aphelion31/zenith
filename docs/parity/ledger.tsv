@@ -324,7 +324,7 @@ app	collections	todo
 app	coregen	n/a	Upstream build tooling, not a product capability
 app	correlations	done
 app	custom	todo
-app	dashboard	todo
+app	dashboard	todo	Reads the version 2 schema but does not write it. No per dashboard default layout preference, and search has no usage counters
 app	dashvalidator	done	/dashboards/check and POST /api/dashboards/compatibility
 app	folder	done
 app	iam	todo
