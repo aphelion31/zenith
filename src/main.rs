@@ -1,6 +1,7 @@
 //! Zenith entry point: read the environment, then serve HTTP or run one administration command.
 
 mod access;
+mod advisor;
 mod alerting;
 mod dashboards;
 mod data;
@@ -40,6 +41,7 @@ fn app(state: AppState) -> Router {
     Router::new()
         .route("/health", get(health))
         .merge(access::router())
+        .merge(advisor::router())
         .merge(alerting::router())
         .merge(orgs::router())
         .merge(dashboards::router())
