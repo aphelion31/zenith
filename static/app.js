@@ -164,3 +164,55 @@ const flames = () => {
 };
 flames();
 document.addEventListener('htmx:load', flames);
+
+// Graphs and maps: buttons move and scale the view. Without script the whole drawing is shown.
+const zoomable = () => {
+  document.querySelectorAll('svg[data-zoom]:not([data-ready])').forEach((svg) => {
+    svg.dataset.ready = '';
+    const home = svg.getAttribute('viewBox');
+    const bar = document.createElement('div');
+    bar.className = 'row';
+    const steps = { 'Zoom in': [0, 0, 0.8], 'Zoom out': [0, 0, 1.25], Left: [-0.2, 0, 1], Right: [0.2, 0, 1], Up: [0, -0.2, 1], Down: [0, 0.2, 1], Reset: null };
+    Object.entries(steps).forEach(([name, step]) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn';
+      button.dataset.variant = 'outline';
+      button.textContent = name;
+      button.addEventListener('click', () => {
+        if (!step) return svg.setAttribute('viewBox', home);
+        const [x, y, w, h] = svg.getAttribute('viewBox').split(' ').map(Number);
+        const [dx, dy, by] = step;
+        svg.setAttribute('viewBox', `${x + w * dx + (w * (1 - by)) / 2} ${y + h * dy + (h * (1 - by)) / 2} ${w * by} ${h * by}`);
+      });
+      bar.append(button);
+    });
+    svg.before(bar);
+  });
+};
+zoomable();
+document.addEventListener('htmx:load', zoomable);
+
+// Debug panels list what the browser does, the latest first.
+const note = (kind, text) => document.querySelectorAll(`[data-debug="${kind}"]`).forEach((list) => {
+  const item = document.createElement('li');
+  item.textContent = `${new Date().toLocaleTimeString()} ${text}`;
+  list.prepend(item);
+  while (list.children.length > 20) list.lastElementChild.remove();
+});
+['htmx:load', 'htmx:afterRequest', 'resize', 'visibilitychange'].forEach((name) =>
+  (name === 'resize' ? window : document).addEventListener(name, () => note('events', name)));
+document.addEventListener('pointerover', (event) => {
+  const title = event.target.closest?.('.hover, .state')?.querySelector('title');
+  if (title) note('cursor', title.textContent);
+});
+
+// Live panels may publish to their stream.
+document.addEventListener('submit', async (event) => {
+  const form = event.target.closest('form[data-publish]');
+  if (!form) return;
+  event.preventDefault();
+  const answer = await fetch(form.dataset.publish, { method: 'POST', body: form.querySelector('textarea').value }).catch(() => null);
+  form.querySelector('[role=status]').textContent = answer?.ok ? 'Published' : 'Not published. Publishing needs the editor role.';
+  if (answer?.ok) form.querySelector('textarea').value = '';
+});

@@ -1379,25 +1379,25 @@ panel	annolist	done
 panel	barchart	done
 panel	bargauge	done
 panel	candlestick	done
-panel	canvas	todo	Text, box and oval elements bound to data, with connections, written as JSON; no visual editor, images or icons
+panel	canvas	todo	Text, box, oval, image and icon elements bound to data, with connections, written as JSON; no visual editor
 panel	dashlist	done
-panel	debug	todo	Result shapes, panel JSON and a test error; no event or cursor views
-panel	flamegraph	todo	Stacked boxes, a function table, search and zoom with script; no comparison of two profiles
+panel	debug	done
+panel	flamegraph	done
 panel	gauge	done
-panel	geomap	todo	Marker layers on a bundled world outline by coordinates, geohash or country; no other layer types, pan or zoom in the browser
+panel	geomap	todo	Marker, heatmap and route layers on a bundled world outline, pan and zoom with script; no tiles or other layer types
 panel	heatmap	todo	Rows per series or counted value steps (linear or log), gap, scale legend, hue from the scheme name; exemplars are not drawn
 panel	histogram	done
-panel	live	todo	Shows stream and dashboard channel messages; publishing from the panel is missing
+panel	live	done
 panel	logs	done
 panel	logstable	done
-panel	news	todo	RSS and Atom as text with links; images are not shown, the content security policy blocks them
-panel	nodeGraph	todo	Layered nodes and links with tables, node colours and arcs; no zoom or other layouts
+panel	news	done
+panel	nodeGraph	todo	Layered or grid layout, node colours and arcs, zoom with script; no force layout
 panel	piechart	done
 panel	stat	done
 panel	state-timeline	done
 panel	status-history	done
 panel	table	done
-panel	text	todo	Markdown, sanitized HTML and code; code has no line numbers or highlighting
+panel	text	todo	Markdown, sanitized HTML and code with optional line numbers; no syntax highlighting
 panel	timeseries	done
 panel	traces	done
 panel	trend	done
