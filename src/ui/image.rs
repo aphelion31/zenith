@@ -24,7 +24,7 @@ use crate::frame::Frame;
 use super::{
     chart::{Series, clock, number, reading},
     dashboards::{cells, default_source, panels as all_panels, queries, series_of, unit, when, zone},
-    layout,
+    image_page, layout,
     options::Options,
     panels, variables,
 };
@@ -81,6 +81,8 @@ struct Picture {
     series: Vec<Series>,
     frames: Vec<(String, Frame)>,
     range: (i64, i64),
+    /// What the page writes, for the kinds drawn from it.
+    page: String,
     /// Said instead of the data.
     error: Option<String>,
 }
@@ -401,7 +403,16 @@ fn body(out: &mut String, picture: &Picture, theme: &Theme, area: (f64, f64, f64
             }
             !rows.is_empty()
         }
-        _ => false,
+        kind => {
+            let paint = image_page::Paint {
+                back: theme.back,
+                text: theme.text,
+                muted: theme.muted,
+                grid: theme.grid,
+                series: [COLORS[0], COLORS[1], COLORS[2], COLORS[3]],
+            };
+            !picture.page.is_empty() && image_page::draw(out, kind, &picture.title, &picture.page, &paint, area)
+        }
     }
 }
 
@@ -578,11 +589,28 @@ async fn picture(pool: &PgPool, me: &Session, panel: &Value, range: crate::data:
         series: Vec::new(),
         frames: Vec::new(),
         range: (range.from, range.to),
+        page: String::new(),
         error: None,
         kind: if kind == "graph" { "timeseries".into() } else { kind },
     };
-    let queried = matches!(picture.kind.as_str(), "timeseries" | "barchart" | "stat" | "table")
-        || panels::KINDS.contains(&picture.kind.as_str());
+    if panels::LISTS.contains(&picture.kind.as_str()) {
+        // Drawn by the code of the page, with the same permissions.
+        let listing = panels::Listing {
+            pool,
+            me: me.clone(),
+            id: "image",
+            title: &picture.title,
+            panel,
+            range,
+        };
+        match panels::list(&picture.kind, &listing).await {
+            Ok(html) => picture.page = html,
+            Err(error) => picture.error = Some(error.to_string()),
+        }
+        return picture;
+    }
+    let queried =
+        matches!(picture.kind.as_str(), "timeseries" | "barchart" | "stat" | "table") || panels::draws(&picture.kind);
     if !queried {
         if picture.kind != "text" {
             picture.error = Some(format!("Zenith cannot draw {} panels yet.", picture.kind));
@@ -612,6 +640,23 @@ async fn picture(pool: &PgPool, me: &Session, panel: &Value, range: crate::data:
             picture.series = series_of(&frames, range.to, timed);
             picture.series.truncate(20);
             picture.frames = frames;
+            if !panels::KINDS.contains(&picture.kind.as_str()) && panels::draws(&picture.kind) {
+                // Ids inside a drawing must differ between the panels of one image.
+                let id = format!("image{}", panel["id"].as_u64().unwrap_or_default());
+                let drawn = panels::draw(&panels::Panel {
+                    id: &id,
+                    title: &picture.title,
+                    unit: &picture.unit,
+                    json: &picture.json,
+                    series: &picture.series,
+                    frames: &picture.frames,
+                    range: picture.range,
+                });
+                match drawn {
+                    Ok(html) => picture.page = html,
+                    Err(error) => picture.error = Some(error.to_string()),
+                }
+            }
         }
         Err(error) => picture.error = Some(error.to_string()),
     }
@@ -855,6 +900,7 @@ mod tests {
                 series: series_of(&frames, 60_000, false),
                 frames,
                 range: (0, 120_000),
+                page: String::new(),
                 error: None,
             };
             let mut out = String::new();
@@ -878,6 +924,133 @@ mod tests {
         ] {
             let out = drawn(kind);
             assert!(out.contains(said), "{kind} missing {said}: {out}");
+        }
+    }
+
+    #[test]
+    fn newer_kinds_are_drawn_from_the_page() {
+        let number = |name: &str, v: &[f64]| Field::new(name, Values::Number(v.iter().copied().map(Some).collect()));
+        let words =
+            |name: &str, v: &[&str]| Field::new(name, Values::Text(v.iter().map(|v| Some((*v).to_owned())).collect()));
+        let time = || Field::new("time", Values::Time(vec![Some(0), Some(60_000)]));
+        let prices = vec![
+            time(),
+            number("open", &[1.0, 3.0]),
+            number("high", &[4.0, 5.0]),
+            number("low", &[0.0, 2.0]),
+            number("close", &[3.0, 2.0]),
+        ];
+        let spans = vec![
+            words("spanID", &["a", "b"]),
+            words("parentSpanID", &["", "a"]),
+            words("operationName", &["GET /x", "query"]),
+            number("startTime", &[0.0, 1.0]),
+            number("duration", &[5.0, 2.0]),
+        ];
+        for (kind, fields, said) in [
+            ("candlestick", prices, "class=\"candle"),
+            (
+                "trend",
+                vec![number("x", &[1.0, 2.0]), number("y", &[3.0, 4.0])],
+                "class=\"line",
+            ),
+            (
+                "xychart",
+                vec![number("x", &[1.0, 2.0]), number("y", &[3.0, 4.0])],
+                "class=\"mark",
+            ),
+            ("status-history", vec![time(), words("state", &["up", "down"])], "down"),
+            ("traces", spans, "GET /x"),
+            (
+                "flamegraph",
+                vec![
+                    number("level", &[0.0, 1.0]),
+                    words("label", &["total", "work"]),
+                    number("value", &[10.0, 4.0]),
+                    number("self", &[6.0, 4.0]),
+                ],
+                "class=\"block",
+            ),
+            (
+                "nodeGraph",
+                vec![words("source", &["a"]), words("target", &["b"])],
+                "class=\"node",
+            ),
+            (
+                "geomap",
+                vec![number("latitude", &[1.0]), number("longitude", &[2.0])],
+                "class=\"place",
+            ),
+        ] {
+            let json = json!({ "type": kind });
+            let frames = vec![("A".to_owned(), Frame::new("api", fields))];
+            let html = panels::draw(&panels::Panel {
+                id: "p",
+                title: "T",
+                unit: "",
+                json: &json,
+                series: &[],
+                frames: &frames,
+                range: (0, 120_000),
+            })
+            .unwrap();
+            let picture = Picture {
+                title: "T".into(),
+                unit: String::new(),
+                kind: kind.into(),
+                options: Options::read(&json),
+                json,
+                series: Vec::new(),
+                frames,
+                range: (0, 120_000),
+                page: html,
+                error: None,
+            };
+            let mut out = String::new();
+            draw(&mut out, &picture, &LIGHT, (0.0, 0.0, 600.0, 300.0));
+            assert!(out.contains(said) && !out.contains("NaN"), "{kind}: {out}");
+            // The whole has to be a drawing that rasterizes.
+            let svg = format!(r#"<svg xmlns="http://www.w3.org/2000/svg" width="600" height="300">{out}</svg>"#);
+            assert!(png(&svg, 1).is_ok(), "{kind}: {out}");
+        }
+    }
+
+    #[sqlx::test]
+    async fn list_and_log_panels_are_drawn(pool: PgPool) {
+        let source = json!({ "name": "t", "uid": "t", "type": "testdata" });
+        root(&pool, "POST", "/api/datasources", source).await;
+        for kind in [
+            "alertlist",
+            "annolist",
+            "dashlist",
+            "news",
+            "logstable",
+            "debug",
+            "live",
+        ] {
+            let panel = json!({ "id": 1, "type": kind, "title": "P", "datasource": { "uid": "t" },
+                "targets": [{ "refId": "A", "scenarioId": "random_walk" }],
+                "gridPos": { "x": 0, "y": 0, "w": 24, "h": 8 } });
+            let board = json!({ "dashboard": { "uid": "k", "title": "K", "panels": [panel] }, "overwrite": true });
+            root(&pool, "POST", "/api/dashboards/db", board).await;
+            let org: i64 = sqlx::query_scalar("SELECT org_id FROM dashboard WHERE uid = 'k'")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+            let me = Session {
+                account_id: 0,
+                email: String::new(),
+                name: String::new(),
+                is_admin: false,
+                org_id: org,
+                org_role: "Admin".into(),
+            };
+            let range = crate::data::query::Range { from: 0, to: 60_000 };
+            let drawn = picture(&pool, &me, &panel, range).await;
+            assert_eq!(drawn.error, None, "{kind}");
+            let mut out = String::new();
+            draw(&mut out, &drawn, &LIGHT, (0.0, 0.0, 600.0, 300.0));
+            assert!(!out.contains("cannot draw"), "{kind}: {out}");
         }
     }
 
