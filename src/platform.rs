@@ -266,6 +266,10 @@ const SETTINGS: &[(&str, Check)] = &[
         crate::alerting::duration(v).is_some()
     }),
     ("dashboards.panel_series_limit", positive),
+    ("geomap.tile_url", |v| {
+        web(v) && ["{z}", "{x}", "{y}"].iter().all(|part| v.contains(part))
+    }),
+    ("geomap.tile_attribution", |v| v.len() <= 200),
     ("explore.enabled", flag),
     ("explore.defaultTimeOffset", |v| {
         crate::alerting::duration(v).is_some_and(|seconds| seconds > 0)
