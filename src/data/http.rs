@@ -515,6 +515,45 @@ fn samples(data: &Value, legend: &str) -> Vec<Frame> {
         .collect()
 }
 
+/// Long ranges are asked for piece by piece, so that no single Loki query has to cover them all.
+/// Loki includes both ends of a metric query and only the start of a log query.
+fn split(range: Range, step_ms: i64, chunk_ms: i64, metric: bool) -> Vec<(i64, i64)> {
+    // At most 100 pieces, whole steps long so that the points stay where one query would put them.
+    let chunk = chunk_ms.max((range.to - range.from) / 100 + 1).max(step_ms);
+    let chunk = chunk / step_ms.max(1) * step_ms.max(1);
+    let gap = if metric { step_ms } else { 0 };
+    let mut windows = Vec::new();
+    let mut start = range.from;
+    loop {
+        let next = start + chunk.max(1);
+        if next > range.to {
+            windows.push((start, range.to));
+            return windows;
+        }
+        windows.push((start, next - gap));
+        start = next;
+    }
+}
+
+/// Appends the series of one window to those of the windows before it.
+fn join(merged: &mut Value, mut data: Value) {
+    let Some(known) = merged["result"].as_array_mut() else {
+        *merged = data;
+        return;
+    };
+    for item in data["result"].as_array_mut().into_iter().flat_map(std::mem::take) {
+        let same = |other: &&mut Value| other["stream"] == item["stream"] && other["metric"] == item["metric"];
+        match known.iter_mut().find(same) {
+            Some(other) => {
+                if let (Some(values), Some(more)) = (other["values"].as_array_mut(), item["values"].as_array()) {
+                    values.extend_from_slice(more);
+                }
+            }
+            None => known.push(item),
+        }
+    }
+}
+
 pub async fn loki(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
     let step = step_secs(query, range);
     let expr = interpolate(source, query["expr"].as_str().ok_or("Query has no expr")?, step, range);
@@ -525,23 +564,49 @@ pub async fn loki(source: &DataSource, secrets: &Secrets, query: &Value, range: 
     };
     let (client, base) = client(source).await?;
     let nanos = |ms: i64| format!("{ms}000000");
-    let request = if query["queryType"] == "instant" {
-        client.get(format!("{base}/loki/api/v1/query")).query(&[
+    let data = if query["queryType"] == "instant" {
+        let request = client.get(format!("{base}/loki/api/v1/query")).query(&[
             ("query", expr),
             ("time", nanos(range.to)),
             ("limit", limit.to_string()),
-        ])
+        ]);
+        send(source, secrets, request).await?
     } else {
-        client.get(format!("{base}/loki/api/v1/query_range")).query(&[
-            ("query", expr),
-            ("start", nanos(range.from)),
-            ("end", nanos(range.to)),
-            ("step", step.to_string()),
-            ("limit", limit.to_string()),
-            ("direction", direction.to_owned()),
-        ])
+        let chunk = source.json_data["splitDuration"].as_str().and_then(duration);
+        let chunk = chunk.map_or(86_400_000, |d| d.as_millis() as i64);
+        // Metric queries start with a function, log queries with their selector.
+        let metric = !expr.trim_start().starts_with('{');
+        let mut windows = split(range, step * 1000, chunk, metric);
+        if !metric && direction == "backward" {
+            windows.reverse();
+        }
+        let mut merged = Value::Null;
+        let mut left = limit;
+        for (start, end) in windows {
+            let request = client.get(format!("{base}/loki/api/v1/query_range")).query(&[
+                ("query", expr.clone()),
+                ("start", nanos(start)),
+                ("end", nanos(end)),
+                ("step", step.to_string()),
+                ("limit", left.to_string()),
+                ("direction", direction.to_owned()),
+            ]);
+            let data = send(source, secrets, request).await?;
+            let lines = if data["resultType"] == "streams" {
+                let results = data["result"].as_array().into_iter().flatten();
+                results.map(|r| r["values"].as_array().map_or(0, Vec::len) as u64).sum()
+            } else {
+                0
+            };
+            join(&mut merged, data);
+            // Enough lines: older or newer windows would be cut off anyway.
+            left = left.saturating_sub(lines);
+            if left == 0 {
+                break;
+            }
+        }
+        merged
     };
-    let data = send(source, secrets, request).await?;
     if data["resultType"] != "streams" {
         return Ok(samples(&data, query["legendFormat"].as_str().unwrap_or_default()));
     }
@@ -569,6 +634,25 @@ pub async fn loki(source: &DataSource, secrets: &Secrets, query: &Value, range: 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn long_loki_ranges_are_split_and_joined() {
+        let day = 86_400_000;
+        let range = Range {
+            from: 0,
+            to: 2 * day + 5,
+        };
+        assert_eq!(
+            split(range, 1000, day, false),
+            [(0, day), (day, 2 * day), (2 * day, range.to)]
+        );
+        assert_eq!(split(range, 1000, day, true)[0], (0, day - 1000));
+        let part = |t: &str| serde_json::json!({ "result": [{ "metric": {}, "values": [[t, "1"]] }] });
+        let mut merged = Value::Null;
+        join(&mut merged, part("1"));
+        join(&mut merged, part("2"));
+        assert_eq!(merged["result"][0]["values"].as_array().map(Vec::len), Some(2));
+    }
 
     #[test]
     fn link_local_and_metadata_addresses_are_blocked() {
