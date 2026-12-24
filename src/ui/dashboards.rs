@@ -802,7 +802,7 @@ fn query_hidden(target: &Value) -> bool {
 }
 
 /// The exemplars among the frames, as points of a chart.
-fn observed(frames: &[(String, Frame)], root: Option<&str>) -> Vec<Exemplar> {
+pub(super) fn observed(frames: &[(String, Frame)], root: Option<&str>) -> Vec<Exemplar> {
     let mut out = Vec::new();
     for (_, frame) in frames.iter().filter(|(_, frame)| frame.exemplar) {
         // A series turned into exemplars has its own column names.
