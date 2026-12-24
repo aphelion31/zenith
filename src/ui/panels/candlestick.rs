@@ -11,7 +11,10 @@ use super::{
 };
 use crate::{
     frame::{Frame, Values},
-    ui::chart::{clock, number},
+    ui::{
+        chart::{clock, number},
+        options::Options,
+    },
 };
 
 const MAX_CANDLES: usize = 150;
@@ -82,6 +85,7 @@ fn candles(frames: &[(String, Frame)], options: &Value) -> (Vec<Candle>, bool) {
 }
 
 pub fn draw(panel: &Panel) -> askama::Result<String> {
+    let written = Options::read(panel.json);
     let options = &panel.json["options"];
     let (candles, cut) = candles(panel.frames, options);
     let mut plot = Plot {
@@ -103,7 +107,11 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         plot.note = "No close column, or no volume, to draw".into();
         return plot.render();
     };
-    plot.y_axis(&scale);
+    // Prices carry the unit of the panel, a volume is a plain count.
+    match prices {
+        true => plot.y_axis(&scale, &|v| written.number(v)),
+        false => plot.y_axis(&scale, &number),
+    }
     let slot = 100.0 / candles.len() as f64;
     let bars = options["candleStyle"] == "ohlcbars";
     let close_to_close = options["colorStrategy"] == "close-close";
@@ -176,7 +184,7 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         .iter()
         .map(|c| {
             let mut row = vec![clock(c.t / 1000, true)];
-            row.extend([c.open, c.high, c.low, c.close].map(number));
+            row.extend([c.open, c.high, c.low, c.close].map(|v| written.number(v)));
             row.push(c.volume.map_or_else(|| "No data".into(), number));
             row
         })

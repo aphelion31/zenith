@@ -8,7 +8,7 @@ use serde_json::Value;
 use super::{Panel, columns};
 use crate::{
     frame::{Frame, Values},
-    ui::{chart::number, options::Options},
+    ui::options::Options,
 };
 
 /// Land in plate carrée: x is longitude, y is latitude upside down.
@@ -106,7 +106,7 @@ fn places(panel: &Panel, options: &Options) -> Vec<Place> {
                 lon,
                 y: -lat,
                 value,
-                text: value.map_or_else(String::new, number),
+                text: value.map_or_else(String::new, |v| options.number(v)),
                 radius: 0.0,
                 level: level.class(),
                 words,
@@ -173,6 +173,7 @@ mod tests {
         )];
         let json = json!({ "options": { "view": { "zoom": 2 } } });
         let html = draw(&Panel {
+            page: &Default::default(),
             id: "p",
             title: "Map",
             unit: "",

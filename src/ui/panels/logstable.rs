@@ -118,6 +118,7 @@ mod tests {
         let frames = [("A".to_owned(), Frame::new("", vec![time, line]))];
         let json = json!({ "type": "logstable", "options": options });
         draw(&Panel {
+            page: &Default::default(),
             id: "p",
             title: "Logs",
             unit: "",

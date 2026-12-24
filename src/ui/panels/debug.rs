@@ -111,6 +111,7 @@ mod tests {
         )];
         let json = json!({ "type": "debug", "options": { "mode": mode }, "__page": { "uid": "secretpage" } });
         draw(&Panel {
+            page: &Default::default(),
             id: "p",
             title: "Debug",
             unit: "",

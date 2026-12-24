@@ -652,6 +652,7 @@ async fn picture(pool: &PgPool, me: &Session, panel: &Value, range: crate::data:
                 // Ids inside a drawing must differ between the panels of one image.
                 let id = format!("image{}", panel["id"].as_u64().unwrap_or_default());
                 let drawn = panels::draw(&panels::Panel {
+                    page: &Default::default(),
                     id: &id,
                     title: &picture.title,
                     unit: &picture.unit,
@@ -993,6 +994,7 @@ mod tests {
             let json = json!({ "type": kind });
             let frames = vec![("A".to_owned(), Frame::new("api", fields))];
             let html = panels::draw(&panels::Panel {
+                page: &Default::default(),
                 id: "p",
                 title: "T",
                 unit: "",

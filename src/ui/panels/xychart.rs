@@ -9,7 +9,10 @@ use super::{
     Panel, pct,
     plot::{Plot, Scale, Tick, numbers},
 };
-use crate::{frame::Frame, ui::chart::number};
+use crate::{
+    frame::Frame,
+    ui::{chart::number, options::Options},
+};
 use askama::Template as _;
 
 const MAX_SERIES: usize = 8;
@@ -98,8 +101,9 @@ pub fn render(panel: &Panel, lines: bool, marks: Option<f64>) -> askama::Result<
     if cut {
         plot.note = "Some are left out: at most 8 series of 1000 points are drawn.".into();
     }
-    plot.y_axis(&y);
-    let ticks = x.ticks();
+    let written = Options::read(panel.json);
+    plot.y_axis(&y, &|v| written.number(v));
+    let ticks = x.ticks(&number);
     let last = ticks.len() - 1;
     plot.x = ticks
         .into_iter()
@@ -119,6 +123,7 @@ pub fn render(panel: &Panel, lines: bool, marks: Option<f64>) -> askama::Result<
     plot.heads = vec!["Series".into(), along, "Value".into()];
     for (n, line) in series.iter().enumerate() {
         let style = n % 4;
+        let own = written.field(&line.name, "number", "");
         plot.legend.push((style, line.name.clone()));
         let mut path = String::new();
         for (i, (px, py)) in line.points.iter().enumerate() {
@@ -130,7 +135,7 @@ pub fn render(panel: &Panel, lines: bool, marks: Option<f64>) -> askama::Result<
             if let Some(r) = marks {
                 plot.marks.push((style, pct(left), pct(top), r));
             }
-            plot.rows.push(vec![line.name.clone(), number(*px), number(*py)]);
+            plot.rows.push(vec![line.name.clone(), number(*px), own.number(*py)]);
         }
         if lines {
             plot.paths.push((style, path));
@@ -162,6 +167,7 @@ pub(super) mod tests {
         let frames = [("A".to_owned(), Frame::new("", fields))];
         let json = json!({ "options": options });
         let html = draw(&Panel {
+            page: &Default::default(),
             id: "p",
             title: "<T>",
             unit: "",

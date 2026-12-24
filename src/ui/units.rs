@@ -59,26 +59,39 @@ fn clock_face(seconds: f64, millis: bool) -> String {
     }
 }
 
-/// Words written the way dashboards spell date patterns, turned into chrono's.
+/// Words written the way dashboards spell date patterns, turned into chrono's. Read once from
+/// the left, the longest word first, so nothing already turned is read again.
 fn pattern(wanted: &str) -> String {
-    let mut out = wanted.replace('%', "%%");
-    for (theirs, ours) in [
+    const WORDS: [(&str, &str); 15] = [
         ("YYYY", "%Y"),
-        ("YY", "%y"),
         ("MMMM", "%B"),
+        ("dddd", "%A"),
         ("MMM", "%b"),
+        ("ddd", "%a"),
+        ("SSS", "%3f"),
+        ("YY", "%y"),
         ("MM", "%m"),
         ("DD", "%d"),
-        ("dddd", "%A"),
-        ("ddd", "%a"),
         ("HH", "%H"),
         ("hh", "%I"),
         ("mm", "%M"),
         ("ss", "%S"),
-        ("SSS", "%3f"),
         ("A", "%p"),
-    ] {
-        out = out.replace(theirs, ours);
+        ("%", "%%"),
+    ];
+    let mut out = String::new();
+    let mut rest = wanted;
+    while let Some(next) = rest.chars().next() {
+        match WORDS.iter().find(|w| rest.starts_with(w.0)) {
+            Some((theirs, ours)) => {
+                out.push_str(ours);
+                rest = &rest[theirs.len()..];
+            }
+            None => {
+                out.push(next);
+                rest = &rest[next.len_utf8()..];
+            }
+        }
     }
     out
 }
@@ -320,6 +333,8 @@ mod tests {
         assert_eq!(date("dateTimeAsIso", at, now).unwrap(), "2026-12-24 00:00:00 UTC");
         assert_eq!(date("time:DD/MM/YYYY HH:mm", at, now).unwrap(), "24/12/2026 00:00 UTC");
         assert_eq!(date("dateTimeFromNow", at, now).unwrap(), "2 h ago");
+        let long = date("time:dddd DD MMM YYYY hh:mm A", at, now).unwrap();
+        assert_eq!(long, "Thursday 24 Dec 2026 12:00 AM UTC");
         assert_eq!(date("ms", at, now), None);
         assert!(date("time:%", at, now).is_some());
     }

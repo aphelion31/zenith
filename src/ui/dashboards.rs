@@ -1024,7 +1024,7 @@ async fn screen(
             (t, url)
         })
         .collect();
-    let page = Arc::new(table::Page {
+    let asked = Arc::new(table::Page {
         query: pairs.clone(),
         root: Some(base.url("")),
     });
@@ -1053,9 +1053,9 @@ async fn screen(
             .map(|id| flip(&path, &bare, "viewPanel", &id.to_string()));
         let id = panel["id"].as_i64();
         let marks: Vec<Event> = found.iter().filter(|e| e.shows_on(id)).cloned().collect();
-        let page = page.clone();
+        let asked = asked.clone();
         running.spawn(async move {
-            let shown = (marks.as_slice(), page.as_ref());
+            let shown = (marks.as_slice(), asked.as_ref());
             let mut view = draw_marked(pool, org_id, account, panel, range, format!("p{i}"), shown).await;
             view.edit = edit;
             view.row = row;

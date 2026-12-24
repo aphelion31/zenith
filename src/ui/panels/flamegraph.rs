@@ -216,6 +216,7 @@ mod tests {
         let frames = [("A".to_owned(), frame)];
         let json = json!({});
         let html = draw(&Panel {
+            page: &Default::default(),
             id: "p",
             title: "Profile",
             unit: "",
