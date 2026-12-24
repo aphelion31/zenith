@@ -9,7 +9,7 @@ use axum::{
     Extension, Form, Json, Router,
     extract::{Path, Query, State},
     http::StatusCode,
-    response::{IntoResponse as _, Response},
+    response::Response,
     routing::get,
 };
 use serde::Deserialize;
