@@ -57,6 +57,7 @@ pub fn router() -> Router<AppState> {
             get(config_history::page_of).post(config_history::restore),
         )
         .route("/alerting/admin", get(external::page_of).post(external::choose))
+        .route("/alerting/admin/sync", post(external::keep))
         .route(
             "/alerting/admin/config/{uid}",
             get(external_config::page_of).post(external_config::save),

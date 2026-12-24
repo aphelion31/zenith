@@ -13,7 +13,10 @@ use sqlx::PgPool;
 
 use super::{Base, Shell, open, page, problem};
 use crate::{
-    alerting::external::{self, Configuration},
+    alerting::{
+        alertmanager_sync,
+        external::{self, Configuration},
+    },
     data::alertmanager::{self, Alertmanager},
     error::Error,
     session::Session,
@@ -25,6 +28,8 @@ struct Admin {
     shell: Shell,
     choice: String,
     alertmanagers: Vec<Alertmanager>,
+    /// The data source whose settings are kept in step, and the last error.
+    synced: (String, String),
 }
 
 async fn admin_of(base: &Base, pool: &PgPool, me: Result<Session, Error>) -> Result<(Shell, Session), StatusCode> {
@@ -45,15 +50,17 @@ pub(super) async fn page_of(
     let found = async {
         let choice = external::choice(&pool, me.org_id).await?;
         let alertmanagers = alertmanager::list(&pool, me.org_id).await?;
-        Ok::<_, sqlx::Error>((choice, alertmanagers))
+        let synced = alertmanager_sync::read(&pool, me.org_id).await?.unwrap_or_default();
+        Ok::<_, sqlx::Error>((choice, alertmanagers, synced))
     };
     match found.await {
-        Ok((choice, alertmanagers)) => page(
+        Ok((choice, alertmanagers, synced)) => page(
             StatusCode::OK,
             &Admin {
                 shell,
                 choice: choice.unwrap_or_else(|| "internal".into()),
                 alertmanagers,
+                synced,
             },
         ),
         Err(error) => problem(base, Error::from(error).status()),
@@ -76,6 +83,23 @@ pub(super) async fn choose(
     match external::save(me, State(pool), Json(configuration)).await {
         Ok(_) => Redirect::to(&base.url("/alerting/admin")).into_response(),
         Err(error) => problem(base, error.status()),
+    }
+}
+
+pub(super) async fn keep(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+    Form(form): Form<HashMap<String, String>>,
+) -> Response {
+    let me = match admin_of(&base, &pool, me).await {
+        Ok((_, me)) => me,
+        Err(status) => return problem(base, status),
+    };
+    let source = form.get("source").map(String::as_str).unwrap_or_default();
+    match alertmanager_sync::set(&pool, &me, source).await {
+        Ok(()) => Redirect::to(&base.url("/alerting/admin")).into_response(),
+        Err(error) => problem(base, Error::from(error).status()),
     }
 }
 
