@@ -101,6 +101,11 @@ fn limit(value: &str) -> bool {
 
 /// Every optional setting. `section.key` is read from `ZENITH_SECTION_KEY`.
 const SETTINGS: &[(&str, Check)] = &[
+    ("emails.content_types", |v| {
+        v.split(',')
+            .all(|kind| matches!(kind.trim(), "text/html" | "text/plain"))
+            && v.contains("text/plain")
+    }),
     ("date_formats.default_timezone", |v| {
         v == "browser" || v.eq_ignore_ascii_case("utc") || v.parse::<chrono_tz::Tz>().is_ok()
     }),

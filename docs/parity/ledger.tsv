@@ -810,7 +810,7 @@ config	date_formats.interval_month	todo
 config	date_formats.interval_second	todo
 config	date_formats.interval_year	todo
 config	date_formats.use_browser_locale	todo
-config	emails.content_types	todo
+config	emails.content_types	done
 config	emails.templates_pattern	todo
 config	emails.welcome_email_on_sign_up	n/a	Orbit is the only sign-in, Zenith has no sign-up
 config	enterprise.license_path	n/a	Zenith has no paid licence or marketplace
