@@ -518,7 +518,20 @@ fn chart(out: &mut String, picture: &Picture, theme: &Theme, (x, y, w, h): (f64,
     true
 }
 
-fn png(svg: &str, scale: u32) -> Result<Vec<u8>, Error> {
+/// Pictures inside a drawing come with it as `data:` URLs. Nothing is read from disk.
+fn embedded() -> usvg::ImageHrefResolver<'static> {
+    usvg::ImageHrefResolver {
+        resolve_data: Box::new(|mime, data, _, _| match mime {
+            "image/png" => Some(usvg::ImageKind::PNG(data)),
+            "image/jpeg" | "image/jpg" => Some(usvg::ImageKind::JPEG(data)),
+            "image/gif" => Some(usvg::ImageKind::GIF(data)),
+            _ => None,
+        }),
+        resolve_string: Box::new(|_, _, _| None),
+    }
+}
+
+fn parse(svg: &str) -> Result<usvg::Tree, usvg::Error> {
     static FONTS: LazyLock<usvg::FontdbResolver> = LazyLock::new(|| {
         usvg::FontdbResolver::new(|| {
             let mut fonts = usvg::fontdb::Database::new();
@@ -526,12 +539,16 @@ fn png(svg: &str, scale: u32) -> Result<Vec<u8>, Error> {
             fonts
         })
     });
-    let failed = || Error::new(StatusCode::INTERNAL_SERVER_ERROR, "The image could not be drawn");
     let resolvers = usvg::Resolvers {
         font: &*FONTS,
-        ..usvg::Resolvers::default()
+        image_href: embedded(),
     };
-    let tree = usvg::Tree::from_str(svg, &usvg::Options::default(), &resolvers).map_err(|_| failed())?;
+    usvg::Tree::from_str(svg, &usvg::Options::default(), &resolvers)
+}
+
+fn png(svg: &str, scale: u32) -> Result<Vec<u8>, Error> {
+    let failed = || Error::new(StatusCode::INTERNAL_SERVER_ERROR, "The image could not be drawn");
+    let tree = parse(svg).map_err(|_| failed())?;
     let size = tree.size().to_int_size();
     let mut pixels = tiny_skia::Pixmap::new(size.width() * scale, size.height() * scale).ok_or_else(failed)?;
     let zoom = tiny_skia::Transform::from_scale(scale as f32, scale as f32);
@@ -785,6 +802,7 @@ async fn board(
 #[cfg(test)]
 mod tests {
     use axum::{body::Body, http::Request};
+    use base64::{Engine as _, engine::general_purpose::STANDARD};
     use serde_json::json;
     use tower::ServiceExt as _;
 
@@ -1052,6 +1070,26 @@ mod tests {
             draw(&mut out, &drawn, &LIGHT, (0.0, 0.0, 600.0, 300.0));
             assert!(!out.contains("cannot draw"), "{kind}: {out}");
         }
+    }
+
+    #[test]
+    fn a_drawing_cannot_read_files() {
+        let holds = |href: &str| {
+            let svg = format!(
+                r#"<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"><image href="{href}" width="9" height="9"/></svg>"#
+            );
+            parse(&svg).unwrap().root().has_children()
+        };
+        let dot = tiny_skia::Pixmap::new(1, 1).unwrap().encode_png().unwrap();
+        let file = std::env::temp_dir().join(format!("zenith-href-{}.png", std::process::id()));
+        std::fs::write(&file, &dot).unwrap();
+        assert!(!holds(file.to_str().unwrap()));
+        assert!(!holds("/etc/hosts"));
+        assert!(!holds("https://example.com/a.png"));
+        // A drawing inside a drawing could name files again.
+        assert!(!holds("data:image/svg+xml;base64,PHN2Zy8+"));
+        assert!(holds(&format!("data:image/png;base64,{}", STANDARD.encode(&dot))));
+        std::fs::remove_file(file).unwrap();
     }
 
     #[test]
