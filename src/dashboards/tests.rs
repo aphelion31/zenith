@@ -190,7 +190,7 @@ async fn saving_a_dashboard_checks_the_version(pool: PgPool) {
 async fn versions_are_listed_compared_and_restored(pool: PgPool) {
     setup(&pool).await;
     dashboard(&pool, "d1", None, &[]).await;
-    let next = json!({ "dashboard": { "uid": "d1", "title": "Two", "version": 1 }, "message": "rename" });
+    let next = json!({ "dashboard": { "uid": "d1", "title": "Two", "tags": [], "version": 1 }, "message": "rename" });
     assert_eq!(send(&pool, "POST", "/api/dashboards/db", next).await.0, 200);
 
     let (_, list) = get(&pool, "/api/dashboards/uid/d1/versions").await;

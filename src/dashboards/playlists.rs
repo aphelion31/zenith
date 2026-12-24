@@ -1,0 +1,142 @@
+//! Playlists: an ordered list of dashboards or tags to rotate through.
+
+use axum::{
+    Json, Router,
+    extract::{Path, Query, State},
+    routing::get,
+};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use sqlx::PgPool;
+
+use super::{bad, not_found, title};
+use crate::{AppState, error::Error, session::Session};
+
+const MISSING: &str = "Playlist not found";
+
+pub fn router() -> Router<AppState> {
+    Router::new()
+        .route("/api/playlists", get(list).post(create))
+        .route("/api/playlists/{uid}", get(one).put(update).delete(remove))
+        .route("/api/playlists/{uid}/items", get(items))
+}
+
+#[derive(Deserialize, Serialize)]
+struct Item {
+    r#type: String,
+    value: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    title: Option<String>,
+    /// Only used to sort on the way in, the stored list is the order.
+    #[serde(default, skip_serializing)]
+    order: i64,
+}
+
+#[derive(Deserialize)]
+struct Playlist {
+    name: String,
+    interval: String,
+    #[serde(default)]
+    items: Vec<Item>,
+}
+
+impl Playlist {
+    fn checked(mut self) -> Result<Self, Error> {
+        self.name = title(&self.name)?.to_owned();
+        let count = self.interval.strip_suffix(['s', 'm', 'h']);
+        if !count.is_some_and(|n| n.parse::<u32>().is_ok_and(|n| n > 0)) {
+            return Err(bad("interval must look like 30s, 5m or 1h"));
+        }
+        self.items.sort_by_key(|item| item.order);
+        Ok(self)
+    }
+}
+
+async fn load(pool: &PgPool, org_id: i64, uid: &str) -> Result<Value, Error> {
+    sqlx::query_scalar(
+        "SELECT jsonb_build_object('id', id, 'uid', uid, 'name', name, 'interval', play_interval, 'items', items)
+         FROM playlist WHERE org_id = $1 AND uid = $2",
+    )
+    .bind(org_id)
+    .bind(uid)
+    .fetch_optional(pool)
+    .await?
+    .ok_or(not_found(MISSING))
+}
+
+#[derive(Deserialize)]
+struct Search {
+    #[serde(default)]
+    query: String,
+    limit: Option<u32>,
+}
+
+async fn list(me: Session, State(pool): State<PgPool>, Query(q): Query<Search>) -> Result<Json<Value>, Error> {
+    let playlists = sqlx::query_scalar(
+        "SELECT coalesce(jsonb_agg(item), '[]') FROM (
+             SELECT jsonb_build_object('id', id, 'uid', uid, 'name', name, 'interval', play_interval) AS item
+             FROM playlist WHERE org_id = $1 AND strpos(lower(name), lower($2)) > 0
+             ORDER BY lower(name), id LIMIT $3) s",
+    )
+    .bind(me.org_id)
+    .bind(q.query)
+    .bind(i64::from(q.limit.unwrap_or(1000).min(1000)))
+    .fetch_one(&pool)
+    .await?;
+    Ok(Json(playlists))
+}
+
+async fn one(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
+    Ok(Json(load(&pool, me.org_id, &uid).await?))
+}
+
+async fn items(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
+    Ok(Json(load(&pool, me.org_id, &uid).await?["items"].take()))
+}
+
+async fn create(me: Session, State(pool): State<PgPool>, Json(new): Json<Playlist>) -> Result<Json<Value>, Error> {
+    me.require_editor()?;
+    let new = new.checked()?;
+    let uid: String = sqlx::query_scalar(
+        "INSERT INTO playlist (org_id, name, play_interval, items) VALUES ($1, $2, $3, $4) RETURNING uid",
+    )
+    .bind(me.org_id)
+    .bind(&new.name)
+    .bind(&new.interval)
+    .bind(json!(new.items))
+    .fetch_one(&pool)
+    .await?;
+    Ok(Json(load(&pool, me.org_id, &uid).await?))
+}
+
+async fn update(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(uid): Path<String>,
+    Json(new): Json<Playlist>,
+) -> Result<Json<Value>, Error> {
+    me.require_editor()?;
+    let new = new.checked()?;
+    sqlx::query("UPDATE playlist SET name = $3, play_interval = $4, items = $5 WHERE org_id = $1 AND uid = $2")
+        .bind(me.org_id)
+        .bind(&uid)
+        .bind(&new.name)
+        .bind(&new.interval)
+        .bind(json!(new.items))
+        .execute(&pool)
+        .await?;
+    Ok(Json(load(&pool, me.org_id, &uid).await?))
+}
+
+async fn remove(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
+    me.require_editor()?;
+    let deleted = sqlx::query("DELETE FROM playlist WHERE org_id = $1 AND uid = $2")
+        .bind(me.org_id)
+        .bind(&uid)
+        .execute(&pool)
+        .await?;
+    if deleted.rows_affected() == 0 {
+        return Err(not_found(MISSING));
+    }
+    Ok(Json(json!({ "message": "Playlist deleted" })))
+}

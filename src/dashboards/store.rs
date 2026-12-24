@@ -1,0 +1,447 @@
+//! Dashboards stored as JSON, saved with an optimistic version check and kept as history.
+
+use axum::{
+    Json, Router,
+    extract::{Path, Query, State},
+    routing::{get, post},
+};
+use serde::Deserialize;
+use serde_json::{Map, Value, json};
+use sqlx::{PgConnection, PgPool};
+
+use super::{bad, chosen_uid, folders, not_found, stale, title};
+use crate::{AppState, error::Error, session::Session};
+
+const MISSING: &str = "Dashboard not found";
+
+pub fn router() -> Router<AppState> {
+    Router::new()
+        .route("/api/dashboards/db", post(save))
+        .route("/api/dashboards/import", post(import))
+        .route("/api/dashboards/home", get(home))
+        .route("/api/dashboards/uid/{uid}", get(one).delete(remove))
+        .route("/api/dashboards/uid/{uid}/versions", get(versions))
+        .route("/api/dashboards/uid/{uid}/versions/{version}", get(version))
+        .route("/api/dashboards/uid/{uid}/versions/{version}/diff/{other}", get(diff))
+        .route("/api/dashboards/uid/{uid}/restore", post(restore))
+}
+
+/// The row id of a dashboard in this org.
+pub(super) async fn id_of(pool: &PgPool, org_id: i64, uid: &str) -> Result<i64, Error> {
+    sqlx::query_scalar("SELECT id FROM dashboard WHERE org_id = $1 AND uid = $2")
+        .bind(org_id)
+        .bind(uid)
+        .fetch_optional(pool)
+        .await?
+        .ok_or(not_found(MISSING))
+}
+
+/// The folder a save names by uid or id. None is the top level.
+async fn folder_id(
+    conn: &mut PgConnection,
+    org_id: i64,
+    uid: Option<&str>,
+    id: Option<i64>,
+) -> Result<Option<i64>, Error> {
+    if let Some(uid) = uid.filter(|uid| !uid.is_empty() && *uid != "general") {
+        return Ok(Some(folders::id_of(conn, org_id, uid).await?));
+    }
+    let Some(id) = id.filter(|id| *id > 0) else {
+        return Ok(None);
+    };
+    let found: Option<i64> = sqlx::query_scalar("SELECT id FROM folder WHERE org_id = $1 AND id = $2")
+        .bind(org_id)
+        .bind(id)
+        .fetch_optional(conn)
+        .await?;
+    Ok(Some(found.ok_or(not_found("Folder not found"))?))
+}
+
+fn slug(title: &str) -> String {
+    let lower = title.to_lowercase();
+    let words: Vec<&str> = lower
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .collect();
+    if words.is_empty() {
+        "dashboard".into()
+    } else {
+        words.join("-")
+    }
+}
+
+struct Draft {
+    data: Value,
+    folder: Option<i64>,
+    message: String,
+    overwrite: bool,
+    restored_from: Option<i32>,
+}
+
+/// Creates or updates a dashboard. An update needs the stored version unless `overwrite` is set.
+async fn write(pool: &PgPool, me: &Session, mut draft: Draft) -> Result<Value, Error> {
+    let data = draft.data.as_object_mut().ok_or(bad("dashboard must be an object"))?;
+    let name = title(data.get("title").and_then(Value::as_str).unwrap_or_default())?.to_owned();
+    let uid = chosen_uid(data.get("uid").and_then(Value::as_str))?.map(str::to_owned);
+    let expected = data.get("version").and_then(Value::as_i64);
+    let mut tags: Vec<String> = data
+        .get("tags")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|tag| tag.as_str().map(str::to_owned))
+        .collect();
+    tags.sort();
+    tags.dedup();
+
+    let mut tx = pool.begin().await?;
+    let existing: Option<(i64, i32)> =
+        sqlx::query_as("SELECT id, version FROM dashboard WHERE org_id = $1 AND uid = $2 FOR UPDATE")
+            .bind(me.org_id)
+            .bind(&uid)
+            .fetch_optional(&mut *tx)
+            .await?;
+    let (id, parent, uid) = match (existing, uid) {
+        (Some((id, stored)), Some(uid)) => {
+            if !draft.overwrite && expected != Some(i64::from(stored)) {
+                return Err(stale());
+            }
+            (id, stored, uid)
+        }
+        (_, uid) => {
+            let (id, uid): (i64, String) = sqlx::query_as(
+                "SELECT nextval('dashboard_id_seq'), coalesce($1, replace(gen_random_uuid()::text, '-', ''))",
+            )
+            .bind(uid)
+            .fetch_one(&mut *tx)
+            .await?;
+            (id, 0, uid)
+        }
+    };
+    let version = parent + 1;
+    let slug = slug(&name);
+    data.insert("id".into(), json!(id));
+    data.insert("uid".into(), json!(uid));
+    data.insert("version".into(), json!(version));
+    let sql = if parent == 0 {
+        "INSERT INTO dashboard
+             (id, org_id, uid, folder_id, title, slug, tags, data, version, created_by, updated_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10) ON CONFLICT DO NOTHING"
+    } else {
+        "UPDATE dashboard SET folder_id = $4, title = $5, slug = $6, tags = $7, data = $8,
+             version = $9, updated_by = $10, updated_at = now()
+         WHERE id = $1 AND org_id = $2 AND uid = $3"
+    };
+    let written = sqlx::query(sql)
+        .bind(id)
+        .bind(me.org_id)
+        .bind(&uid)
+        .bind(draft.folder)
+        .bind(&name)
+        .bind(&slug)
+        .bind(&tags)
+        .bind(&draft.data)
+        .bind(version)
+        .bind(me.account_id)
+        .execute(&mut *tx)
+        .await?;
+    // Someone else created the same uid in the meantime.
+    if written.rows_affected() == 0 {
+        return Err(stale());
+    }
+    sqlx::query(
+        "INSERT INTO dashboard_version
+             (dashboard_id, version, parent_version, restored_from, message, data, created_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)",
+    )
+    .bind(id)
+    .bind(version)
+    .bind(parent)
+    .bind(draft.restored_from)
+    .bind(&draft.message)
+    .bind(&draft.data)
+    .bind(me.account_id)
+    .execute(&mut *tx)
+    .await?;
+    let folder_uid: Option<String> = sqlx::query_scalar("SELECT uid FROM folder WHERE id = $1")
+        .bind(draft.folder)
+        .fetch_optional(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(json!({
+        "id": id, "uid": uid, "url": format!("/d/{uid}/{slug}"), "status": "success",
+        "version": version, "slug": slug, "folderUid": folder_uid.unwrap_or_default(),
+    }))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Save {
+    dashboard: Value,
+    folder_uid: Option<String>,
+    folder_id: Option<i64>,
+    message: Option<String>,
+    #[serde(default)]
+    overwrite: bool,
+}
+
+async fn save(me: Session, State(pool): State<PgPool>, Json(save): Json<Save>) -> Result<Json<Value>, Error> {
+    me.require_editor()?;
+    let mut conn = pool.acquire().await?;
+    let folder = folder_id(&mut conn, me.org_id, save.folder_uid.as_deref(), save.folder_id).await?;
+    drop(conn);
+    let draft = Draft {
+        data: save.dashboard,
+        folder,
+        message: save.message.unwrap_or_default(),
+        overwrite: save.overwrite,
+        restored_from: None,
+    };
+    Ok(Json(write(&pool, &me, draft).await?))
+}
+
+#[derive(Deserialize)]
+struct Input {
+    name: String,
+    value: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Import {
+    dashboard: Value,
+    folder_uid: Option<String>,
+    folder_id: Option<i64>,
+    #[serde(default)]
+    inputs: Vec<Input>,
+    #[serde(default)]
+    overwrite: bool,
+}
+
+/// Replaces every `${NAME}` in the strings of an exported dashboard.
+fn fill(value: &mut Value, inputs: &[Input]) {
+    match value {
+        Value::String(text) => {
+            for input in inputs {
+                *text = text.replace(&format!("${{{}}}", input.name), &input.value);
+            }
+        }
+        Value::Array(items) => items.iter_mut().for_each(|item| fill(item, inputs)),
+        Value::Object(map) => map.values_mut().for_each(|item| fill(item, inputs)),
+        _ => {}
+    }
+}
+
+async fn import(me: Session, State(pool): State<PgPool>, Json(mut new): Json<Import>) -> Result<Json<Value>, Error> {
+    me.require_editor()?;
+    fill(&mut new.dashboard, &new.inputs);
+    if let Some(map) = new.dashboard.as_object_mut() {
+        map.remove("id");
+        map.remove("version");
+    }
+    let name = new.dashboard["title"].clone();
+    let mut conn = pool.acquire().await?;
+    let folder = folder_id(&mut conn, me.org_id, new.folder_uid.as_deref(), new.folder_id).await?;
+    drop(conn);
+    let draft = Draft {
+        data: new.dashboard,
+        folder,
+        message: String::new(),
+        overwrite: new.overwrite,
+        restored_from: None,
+    };
+    let saved = write(&pool, &me, draft).await?;
+    Ok(Json(json!({
+        "imported": true, "title": name, "uid": saved["uid"], "dashboardId": saved["id"],
+        "slug": saved["slug"], "folderUid": saved["folderUid"], "revision": saved["version"],
+        "importedUrl": saved["url"],
+    })))
+}
+
+async fn home(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
+    let url: Option<String> = sqlx::query_scalar(
+        "SELECT '/d/' || d.uid || '/' || d.slug FROM preference p
+         JOIN dashboard d ON d.org_id = p.org_id AND d.uid = p.data ->> 'homeDashboardUID'
+         WHERE p.org_id = $1 AND p.account_id IN (0, $2) ORDER BY p.account_id DESC LIMIT 1",
+    )
+    .bind(me.org_id)
+    .bind(me.account_id)
+    .fetch_optional(&pool)
+    .await?;
+    Ok(Json(match url {
+        Some(url) => json!({ "redirectUri": url }),
+        None => json!({ "dashboard": { "title": "Home", "panels": [] }, "meta": { "isHome": true } }),
+    }))
+}
+
+async fn one(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
+    let mut found: Value = sqlx::query_scalar(
+        "SELECT jsonb_build_object('dashboard', d.data, 'meta', jsonb_strip_nulls(jsonb_build_object(
+             'type', 'db', 'slug', d.slug, 'url', '/d/' || d.uid || '/' || d.slug, 'version', d.version,
+             'created', d.created_at, 'updated', d.updated_at, 'createdBy', c.email, 'updatedBy', u.email,
+             'folderId', coalesce(f.id, 0), 'folderUid', f.uid, 'folderTitle', f.title,
+             'folderUrl', '/dashboards/f/' || f.uid,
+             'publicDashboardEnabled', coalesce(p.is_enabled, false))))
+         FROM dashboard d
+         JOIN account c ON c.id = d.created_by
+         JOIN account u ON u.id = d.updated_by
+         LEFT JOIN folder f ON f.id = d.folder_id
+         LEFT JOIN public_dashboard p ON p.dashboard_id = d.id
+         WHERE d.org_id = $1 AND d.uid = $2",
+    )
+    .bind(me.org_id)
+    .bind(&uid)
+    .fetch_optional(&pool)
+    .await?
+    .ok_or(not_found(MISSING))?;
+    let can_write = me.require_editor().is_ok();
+    for key in ["canSave", "canEdit", "canDelete"] {
+        found["meta"][key] = json!(can_write);
+    }
+    found["meta"]["canStar"] = json!(true);
+    Ok(Json(found))
+}
+
+async fn remove(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
+    me.require_editor()?;
+    let (id, name): (i64, String) =
+        sqlx::query_as("DELETE FROM dashboard WHERE org_id = $1 AND uid = $2 RETURNING id, title")
+            .bind(me.org_id)
+            .bind(&uid)
+            .fetch_optional(&pool)
+            .await?
+            .ok_or(not_found(MISSING))?;
+    Ok(Json(
+        json!({ "id": id, "uid": uid, "title": name, "message": "Dashboard deleted" }),
+    ))
+}
+
+#[derive(Deserialize)]
+struct Page {
+    limit: Option<u32>,
+    start: Option<u32>,
+}
+
+async fn versions(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(uid): Path<String>,
+    Query(q): Query<Page>,
+) -> Result<Json<Value>, Error> {
+    let id = id_of(&pool, me.org_id, &uid).await?;
+    let versions: Value = sqlx::query_scalar(
+        "SELECT coalesce(jsonb_agg(item), '[]') FROM (
+             SELECT jsonb_build_object('id', v.version, 'dashboardId', v.dashboard_id, 'uid', $2,
+                 'version', v.version, 'parentVersion', v.parent_version,
+                 'restoredFrom', coalesce(v.restored_from, 0), 'message', v.message,
+                 'created', v.created_at, 'createdBy', a.email) AS item
+             FROM dashboard_version v JOIN account a ON a.id = v.created_by
+             WHERE v.dashboard_id = $1 ORDER BY v.version DESC LIMIT $3 OFFSET $4) s",
+    )
+    .bind(id)
+    .bind(&uid)
+    .bind(i64::from(q.limit.unwrap_or(1000).min(1000)))
+    .bind(i64::from(q.start.unwrap_or(0)))
+    .fetch_one(&pool)
+    .await?;
+    Ok(Json(json!({ "continueToken": "", "versions": versions })))
+}
+
+/// One stored version of a dashboard of this org.
+async fn stored(pool: &PgPool, org_id: i64, uid: &str, version: i32) -> Result<Value, Error> {
+    sqlx::query_scalar(
+        "SELECT jsonb_build_object('id', v.version, 'dashboardId', d.id, 'uid', d.uid,
+             'version', v.version, 'parentVersion', v.parent_version,
+             'restoredFrom', coalesce(v.restored_from, 0), 'message', v.message,
+             'created', v.created_at, 'createdBy', a.email, 'data', v.data)
+         FROM dashboard_version v
+         JOIN dashboard d ON d.id = v.dashboard_id
+         JOIN account a ON a.id = v.created_by
+         WHERE d.org_id = $1 AND d.uid = $2 AND v.version = $3",
+    )
+    .bind(org_id)
+    .bind(uid)
+    .bind(version)
+    .fetch_optional(pool)
+    .await?
+    .ok_or(not_found("Dashboard version not found"))
+}
+
+async fn version(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path((uid, version)): Path<(String, i32)>,
+) -> Result<Json<Value>, Error> {
+    Ok(Json(stored(&pool, me.org_id, &uid, version).await?))
+}
+
+/// Appends one entry per differing value, addressed by JSON pointer. A missing side is null.
+fn compare(path: &str, from: &Value, to: &Value, changes: &mut Vec<Value>) {
+    let child = |key: &str| format!("{path}/{}", key.replace('~', "~0").replace('/', "~1"));
+    match (from, to) {
+        (Value::Object(a), Value::Object(b)) => {
+            let keys: Map<String, Value> = a.iter().chain(b).map(|(k, _)| (k.clone(), Value::Null)).collect();
+            for key in keys.keys() {
+                let at = |map: &Map<String, Value>| map.get(key).cloned().unwrap_or_default();
+                compare(&child(key), &at(a), &at(b), changes);
+            }
+        }
+        (Value::Array(a), Value::Array(b)) => {
+            for i in 0..a.len().max(b.len()) {
+                let at = |list: &[Value]| list.get(i).cloned().unwrap_or_default();
+                compare(&child(&i.to_string()), &at(a), &at(b), changes);
+            }
+        }
+        _ if from != to => changes.push(json!({ "path": path, "from": from, "to": to })),
+        _ => {}
+    }
+}
+
+async fn diff(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path((uid, from, to)): Path<(String, i32, i32)>,
+) -> Result<Json<Value>, Error> {
+    let mut from = stored(&pool, me.org_id, &uid, from).await?["data"].take();
+    let mut to = stored(&pool, me.org_id, &uid, to).await?["data"].take();
+    for side in [&mut from, &mut to] {
+        if let Some(map) = side.as_object_mut() {
+            map.remove("version");
+        }
+    }
+    let mut changes = Vec::new();
+    compare("", &from, &to, &mut changes);
+    Ok(Json(json!({ "changes": changes })))
+}
+
+#[derive(Deserialize)]
+struct Restore {
+    version: i32,
+}
+
+/// Restoring saves the old content as a new version, in the folder the dashboard is in now.
+async fn restore(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(uid): Path<String>,
+    Json(restore): Json<Restore>,
+) -> Result<Json<Value>, Error> {
+    me.require_editor()?;
+    let mut data = stored(&pool, me.org_id, &uid, restore.version).await?["data"].take();
+    let (folder, current): (Option<i64>, i32) =
+        sqlx::query_as("SELECT folder_id, version FROM dashboard WHERE org_id = $1 AND uid = $2")
+            .bind(me.org_id)
+            .bind(&uid)
+            .fetch_optional(&pool)
+            .await?
+            .ok_or(not_found(MISSING))?;
+    data["version"] = json!(current);
+    let draft = Draft {
+        data,
+        folder,
+        message: format!("Restored from version {}", restore.version),
+        overwrite: false,
+        restored_from: Some(restore.version),
+    };
+    Ok(Json(write(&pool, &me, draft).await?))
+}
