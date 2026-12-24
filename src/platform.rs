@@ -80,6 +80,13 @@ fn positive(value: &str) -> bool {
     value.parse::<u32>().is_ok_and(|n| n > 0)
 }
 
+fn web(value: &str) -> bool {
+    // A login in the address would be stored and shown with it.
+    reqwest::Url::parse(value).is_ok_and(|url| {
+        matches!(url.scheme(), "http" | "https") && url.username().is_empty() && url.password().is_none()
+    })
+}
+
 fn span(value: &str) -> bool {
     crate::alerting::duration(value).is_some_and(|seconds| seconds > 0)
 }
@@ -196,6 +203,24 @@ const SETTINGS: &[(&str, Check)] = &[
     }),
     ("unified_alerting.state_history.annotations.max_age", span),
     ("unified_alerting.state_history.enabled", flag),
+    ("unified_alerting.state_history.backend", |v| {
+        matches!(v, "annotations" | "loki" | "multiple")
+    }),
+    ("unified_alerting.state_history.loki_basic_auth_username", |v| {
+        !v.is_empty()
+    }),
+    ("unified_alerting.state_history.loki_max_query_length", span),
+    ("unified_alerting.state_history.loki_max_query_size", positive),
+    ("unified_alerting.state_history.loki_remote_read_url", web),
+    ("unified_alerting.state_history.loki_remote_url", web),
+    ("unified_alerting.state_history.loki_remote_write_url", web),
+    ("unified_alerting.state_history.loki_tenant_id", |v| !v.is_empty()),
+    ("unified_alerting.state_history.primary", |v| {
+        matches!(v, "annotations" | "loki")
+    }),
+    ("unified_alerting.state_history.secondaries", |v| {
+        v.split(',').all(|name| matches!(name.trim(), "annotations" | "loki"))
+    }),
     ("unified_alerting.disabled_orgs", |v| {
         v.split(',').all(|id| id.trim().parse::<i64>().is_ok())
     }),
@@ -517,6 +542,32 @@ mod tests {
         .await;
         let me = crate::tests::call(&pool, "GET", "/api/user", USER, None).await.1;
         assert_eq!((&me["orgId"], &me["orgRole"]), (&json!(2), &json!("Editor")));
+    }
+
+    #[sqlx::test]
+    async fn passwords_are_never_stored_with_the_settings(pool: PgPool) {
+        let url = "ZENITH_UNIFIED_ALERTING_STATE_HISTORY_LOKI_REMOTE_URL";
+        configure(
+            &pool,
+            &[
+                (url, "http://loki:3100"),
+                (
+                    "ZENITH_UNIFIED_ALERTING_STATE_HISTORY_LOKI_BASIC_AUTH_PASSWORD",
+                    "hunter2",
+                ),
+            ],
+        )
+        .await;
+        let stored: Vec<String> = sqlx::query_scalar("SELECT value FROM server_setting")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+        assert_eq!(stored, ["http://loki:3100"]);
+        let shown = crate::tests::call(&pool, "GET", "/api/admin/settings", ROOT, None)
+            .await
+            .1;
+        assert!(!shown.to_string().contains("hunter2"), "{shown}");
+        assert!(from(&[(url, "http://user:hunter2@loki:3100")]).is_err());
     }
 
     #[sqlx::test]

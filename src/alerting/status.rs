@@ -14,10 +14,12 @@ use serde_json::{Map, Value, json};
 use sqlx::PgPool;
 
 use super::{
+    loki,
     notifier::{self, Active, Group},
     policies,
     routing::{Labels, Matcher},
     rules::{Rule, seconds},
+    settings::Settings,
     silences,
     state::State,
 };
@@ -297,6 +299,26 @@ pub async fn history(me: Session, Shared(pool): Shared<PgPool>, Params(params): 
         .iter()
         .filter_map(|(name, value)| Some((name.strip_prefix("labels_")?.to_owned(), json!(value))))
         .collect();
+    let limit = number("limit").map_or(DEFAULT_HISTORY, |limit| (limit as i64).clamp(1, DEFAULT_HISTORY));
+    let settings = Settings::load(&pool).await?;
+    if loki::reads(&settings) {
+        let wanted = loki::Wanted {
+            from: number("from"),
+            to: number("to"),
+            rule: one(&params, "ruleUID"),
+            dashboard: one(&params, "dashboardUID"),
+            panel: one(&params, "panelID"),
+            previous: one(&params, "previous"),
+            current: one(&params, "current"),
+            labels,
+            limit,
+        };
+        let rows = loki::read(&pool, &settings, &me, &wanted).await.map_err(|error| {
+            tracing::warn!(%error, "state history could not be read from Loki");
+            Error::new(StatusCode::BAD_GATEWAY, "The history could not be read from Loki")
+        })?;
+        return Ok(history_table(rows));
+    }
     // Without its rule nobody knows whose folder an entry was in, so only admins still see it.
     let rows: Vec<(DateTime<Utc>, Value, Value)> = sqlx::query_as(
         "SELECT h.at, h.labels, jsonb_build_object('schemaVersion', 1,
@@ -331,21 +353,26 @@ pub async fn history(me: Session, Shared(pool): Shared<PgPool>, Params(params): 
     .bind(one(&params, "previous"))
     .bind(one(&params, "current"))
     .bind(Value::Object(labels))
-    .bind(number("limit").map_or(DEFAULT_HISTORY, |limit| (limit as i64).clamp(1, DEFAULT_HISTORY)))
+    .bind(limit)
     .fetch_all(&pool)
     .await?;
+    Ok(history_table(rows))
+}
+
+/// Time, line and labels as the columns of a table.
+fn history_table(rows: Vec<(DateTime<Utc>, Value, Value)>) -> Json<Value> {
     let (mut times, mut series, mut lines) = (Vec::new(), Vec::new(), Vec::new());
     for (at, labels, line) in rows {
         times.push(at.timestamp_millis());
         series.push(labels);
         lines.push(line);
     }
-    Ok(Json(json!({
+    Json(json!({
         "schema": { "name": "states", "fields": [
             { "name": "time", "type": "time" }, { "name": "line", "type": "other" }, { "name": "labels", "type": "other" },
         ] },
         "data": { "values": [times, lines, series] },
-    })))
+    }))
 }
 
 #[cfg(test)]

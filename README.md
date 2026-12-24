@@ -27,6 +27,8 @@ lists every capability in scope and whether it is done.
 | `ZENITH_UNIFIED_ALERTING_MIN_INTERVAL`, `_EVALUATION_TIMEOUT`, `_MAX_ATTEMPTS`, `_INITIAL_RETRY_DELAY`, `_MAX_RETRY_DELAY` | Evaluation pace and retries |
 | `ZENITH_UNIFIED_ALERTING_ALERTMANAGER_MAX_SILENCES_COUNT`, `_MAX_SILENCE_SIZE_BYTES` | Limits on silences |
 | `ZENITH_UNIFIED_ALERTING_STATE_HISTORY_ENABLED`, `_ANNOTATIONS_MAX_AGE` | Whether state history is kept and for how long, 30d when unset |
+| `ZENITH_UNIFIED_ALERTING_STATE_HISTORY_BACKEND`, `_PRIMARY`, `_SECONDARIES` | `annotations` (PostgreSQL, default), `loki` or `multiple` |
+| `ZENITH_UNIFIED_ALERTING_STATE_HISTORY_LOKI_REMOTE_URL` | Loki for state history, with `_REMOTE_READ_URL`, `_REMOTE_WRITE_URL`, `_TENANT_ID`, `_BASIC_AUTH_USERNAME`, `_BASIC_AUTH_PASSWORD` (the password is read from the environment and never stored, addresses must not carry a login) |
 | `ZENITH_UNIFIED_ALERTING_LIMIT_EMAIL_TO_ORG_MEMBERS` | `true` sends alert mail only to members of the org |
 | `ZENITH_RECORDING_RULES_ENABLED`, `_TIMEOUT`, `_MAX_WRITE_BATCH_SIZE` | Recording rule evaluation and writes |
 | `ZENITH_UNIFIED_ALERTING_DELETED_RULE_RETENTION`, `_RULE_VERSION_RECORD_LIMIT` | How long deleted rules stay (30d, `0` not at all) and how many versions a rule keeps |

@@ -3,18 +3,20 @@
 //! An instance is one label set of a rule's condition, for example one host out of many.
 
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, HashSet},
     mem::discriminant,
+    sync::{Arc, Mutex, PoisonError},
     time::{Duration, Instant},
 };
 
 use chrono::{DateTime, Utc};
-use futures_util::StreamExt as _;
 use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
 use sqlx::PgPool;
+use tokio::{sync::Semaphore, task::JoinSet};
 
 use super::{
+    loki,
     routing::Labels,
     rules::{Record, Rule},
     settings::Settings,
@@ -31,23 +33,86 @@ use crate::{
 
 const TICK: Duration = Duration::from_secs(10);
 pub const TIMEOUT: Duration = Duration::from_secs(30);
-// ponytail: a tick waits for its slowest rule. Give every org its own loop if that ever delays others.
-const AT_ONCE: usize = 16;
+// ponytail: one pool of slots for all orgs. Give every org its own if hanging sources fill it.
+const AT_ONCE: usize = 256;
 const MAX_INSTANCES: usize = 10_000;
 /// Evaluations in a row a series may be missing before its alert resolves.
 const MAX_MISSED: i32 = 2;
 const RETRY_DELAY: Duration = Duration::from_secs(1);
 const MAX_RETRY_DELAY: Duration = Duration::from_secs(4);
 const HISTORY_SECONDS: i64 = 30 * 86_400;
+const ATTEMPTS: i64 = 3;
 
-pub async fn run(pool: PgPool) {
+/// How long a claimed rule waits for a free slot before it is given up.
+const WAIT: Duration = Duration::from_secs(if cfg!(test) { 1 } else { 60 });
+/// How long a server that stops lets its evaluations finish.
+const GRACE: Duration = Duration::from_secs(if cfg!(test) { 1 } else { 5 });
+
+/// The evaluations of this process. They outlive the tick that started them, so a slow data source
+/// holds up only its own rules.
+struct Runs {
+    tasks: JoinSet<()>,
+    slots: Arc<Semaphore>,
+    /// The rules whose claim this process holds.
+    held: Arc<Mutex<HashSet<(i64, String)>>>,
+}
+
+impl Runs {
+    fn new(slots: usize) -> Self {
+        Self {
+            tasks: JoinSet::new(),
+            slots: Arc::new(Semaphore::new(slots)),
+            held: Arc::default(),
+        }
+    }
+}
+
+/// Evaluates until `stop` resolves, then gives back the claims it still holds, so the server that
+/// takes over does not wait for them to expire.
+pub async fn run(pool: PgPool, stop: impl Future<Output = ()>) {
+    let mut runs = Runs::new(AT_ONCE);
     let mut clock = tokio::time::interval(TICK);
     clock.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    tokio::pin!(stop);
     loop {
-        clock.tick().await;
-        if let Err(error) = tick(&pool, Utc::now()).await {
+        tokio::select! {
+            biased;
+            () = &mut stop => break,
+            _ = clock.tick() => {}
+        }
+        while runs.tasks.try_join_next().is_some() {}
+        if let Err(error) = start(&pool, Utc::now(), &mut runs).await {
             tracing::error!(%error, "alert rules were not evaluated");
         }
+    }
+    // Those still waiting for a slot do not start anymore.
+    runs.slots.close();
+    let finish = async { while runs.tasks.join_next().await.is_some() {} };
+    // What is not done by then is cancelled.
+    let _ = tokio::time::timeout(GRACE, finish).await;
+    runs.tasks.shutdown().await;
+    let held: Vec<(i64, String)> = runs
+        .held
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .drain()
+        .collect();
+    release(&pool, &held).await;
+}
+
+/// Gives up claims without an evaluation that would have done it.
+async fn release(pool: &PgPool, rules: &[(i64, String)]) {
+    let (orgs, uids): (Vec<i64>, Vec<&str>) = rules.iter().map(|(org, uid)| (*org, uid.as_str())).unzip();
+    let released = sqlx::query(
+        "UPDATE alert_rule SET running_until = NULL
+         WHERE (org_id, uid) IN (SELECT * FROM unnest($1::bigint[], $2::text[]))",
+    )
+    .bind(orgs)
+    .bind(uids)
+    .execute(pool)
+    .await;
+    if let Err(error) = released {
+        tracing::warn!(%error, "claims of alert rules stay until they expire");
     }
 }
 
@@ -60,15 +125,26 @@ struct Due {
     series_limit: Option<i64>,
 }
 
-/// Claims the due rules in one statement, so two servers never evaluate the same one.
+/// One tick that also waits for its evaluations.
+#[cfg(test)]
 pub(super) async fn tick(pool: &PgPool, now: DateTime<Utc>) -> Result<(), sqlx::Error> {
+    let mut runs = Runs::new(AT_ONCE);
+    start(pool, now, &mut runs).await?;
+    while runs.tasks.join_next().await.is_some() {}
+    Ok(())
+}
+
+/// Claims the due rules in one statement, so two servers never evaluate the same one, and starts
+/// their evaluations. A rule whose last evaluation still runs is left for a later tick.
+async fn start(pool: &PgPool, now: DateTime<Utc>, runs: &mut Runs) -> Result<(), sqlx::Error> {
     let settings = Settings::load(pool).await?;
     let recording = !settings.is("recording_rules.enabled", "false");
     // Checked before the claim, so a rule that is skipped does not look evaluated.
     let execute = !settings.is("unified_alerting.execute_alerts", "false");
     let due: Vec<Due> = sqlx::query_as(
-        "UPDATE alert_rule SET evaluated_at = $1
+        "UPDATE alert_rule SET evaluated_at = $1, running_until = $1 + make_interval(secs => $5)
          WHERE NOT is_paused
+         AND (running_until IS NULL OR running_until <= $1)
          AND (evaluated_at IS NULL OR evaluated_at <= $1 - make_interval(secs => interval_seconds))
          AND ($2 OR NOT spec ? 'record')
          AND $3 AND org_id <> ALL($4)
@@ -78,16 +154,34 @@ pub(super) async fn tick(pool: &PgPool, now: DateTime<Utc>) -> Result<(), sqlx::
     .bind(recording)
     .bind(execute)
     .bind(settings.disabled_orgs())
+    .bind(lease(&settings).as_secs_f64())
     .fetch_all(pool)
     .await?;
-    let settings = &settings;
-    futures_util::stream::iter(due)
-        .for_each_concurrent(AT_ONCE, |due| async move {
-            if let Err(error) = evaluate(pool, settings, &due, now).await {
-                tracing::error!(%error, org = due.org_id, rule = due.uid, "alert state was not stored");
+    let shared = Arc::new(settings);
+    for due in due {
+        let (pool, settings, slots) = (pool.clone(), shared.clone(), runs.slots.clone());
+        let held = runs.held.clone();
+        let key = (due.org_id, due.uid.clone());
+        held.lock().unwrap_or_else(PoisonError::into_inner).insert(key.clone());
+        runs.tasks.spawn(async move {
+            // The claim covers a short wait only. A rule that gets no slot is left for a later
+            // tick, so that none is queued twice.
+            let done = match tokio::time::timeout(WAIT, slots.acquire_owned()).await {
+                Ok(Ok(_slot)) => evaluate(&pool, &settings, &due, now)
+                    .await
+                    .inspect_err(|error| {
+                        tracing::error!(%error, org = due.org_id, rule = due.uid, "alert state was not stored");
+                    })
+                    .is_ok(),
+                _ => false,
+            };
+            if !done {
+                release(&pool, std::slice::from_ref(&key)).await;
             }
-        })
-        .await;
+            held.lock().unwrap_or_else(PoisonError::into_inner).remove(&key);
+        });
+    }
+    let settings = shared.as_ref();
     sqlx::query(
         "DELETE FROM alert_instance i USING alert_rule r
          WHERE r.org_id = i.org_id AND r.uid = i.rule_uid AND (r.is_paused OR r.spec ? 'record')",
@@ -104,12 +198,26 @@ pub(super) async fn tick(pool: &PgPool, now: DateTime<Utc>) -> Result<(), sqlx::
     Ok(())
 }
 
+/// Longer than any evaluation can take: every attempt, the pauses between them and the writing.
+fn lease(settings: &Settings) -> Duration {
+    let timeout = settings
+        .duration("unified_alerting.evaluation_timeout")
+        .unwrap_or(TIMEOUT);
+    let pause = settings
+        .duration("unified_alerting.max_retry_delay")
+        .unwrap_or(MAX_RETRY_DELAY);
+    let attempts = settings.number("unified_alerting.max_attempts").unwrap_or(ATTEMPTS);
+    let attempts = u32::try_from(attempts).unwrap_or(1).max(1);
+    let write = settings.duration("recording_rules.timeout").unwrap_or(TIMEOUT);
+    WAIT + (timeout + pause).saturating_mul(attempts) + write + Duration::from_secs(60)
+}
+
 async fn evaluate(pool: &PgPool, settings: &Settings, due: &Due, now: DateTime<Utc>) -> Result<(), sqlx::Error> {
     let started = Instant::now();
     let timeout = settings
         .duration("unified_alerting.evaluation_timeout")
         .unwrap_or(TIMEOUT);
-    let attempts = settings.number("unified_alerting.max_attempts").unwrap_or(1);
+    let attempts = settings.number("unified_alerting.max_attempts").unwrap_or(ATTEMPTS);
     let longest = settings
         .duration("unified_alerting.max_retry_delay")
         .unwrap_or(MAX_RETRY_DELAY);
@@ -141,17 +249,23 @@ async fn evaluate(pool: &PgPool, settings: &Settings, due: &Due, now: DateTime<U
         (Some(_), Err(problem)) => Err(problem),
         (None, seen) => {
             let history = !settings.is("unified_alerting.state_history.enabled", "false");
-            store(pool, due, &seen, &queries, now, history).await?;
+            let changed = store(pool, due, &seen, &queries, now, history).await?;
+            // Loki being away must not stop the evaluation, PostgreSQL already has the change.
+            if let Err(error) = loki::push(settings, due.org_id, &due.uid, &due.spec, &changed, now).await {
+                tracing::warn!(%error, org = due.org_id, rule = due.uid, "state history did not reach Loki");
+            }
             seen.map(drop)
         }
     };
-    sqlx::query("UPDATE alert_rule SET error = $3, took_seconds = $4 WHERE org_id = $1 AND uid = $2")
-        .bind(due.org_id)
-        .bind(&due.uid)
-        .bind(done.err().unwrap_or_default())
-        .bind(started.elapsed().as_secs_f64())
-        .execute(pool)
-        .await?;
+    sqlx::query(
+        "UPDATE alert_rule SET error = $3, took_seconds = $4, running_until = NULL WHERE org_id = $1 AND uid = $2",
+    )
+    .bind(due.org_id)
+    .bind(&due.uid)
+    .bind(done.err().unwrap_or_default())
+    .bind(started.elapsed().as_secs_f64())
+    .execute(pool)
+    .await?;
     Ok(())
 }
 
@@ -364,7 +478,7 @@ async fn store(
     queries: &BTreeMap<String, Series>,
     now: DateTime<Utc>,
     keep_history: bool,
-) -> Result<(), sqlx::Error> {
+) -> Result<Vec<Value>, sqlx::Error> {
     let mut tx = pool.begin().await?;
     // Holds off an edit or delete of the rule until its state is written.
     let rule: Option<i32> = sqlx::query_scalar("SELECT 1 FROM alert_rule WHERE org_id = $1 AND uid = $2 FOR SHARE")
@@ -373,7 +487,7 @@ async fn store(
         .fetch_optional(&mut *tx)
         .await?;
     if rule.is_none() {
-        return Ok(());
+        return Ok(Vec::new());
     }
     let rows: Vec<Row> = sqlx::query_as(
         "SELECT labels, state, value, reason, missed FROM alert_instance WHERE org_id = $1 AND rule_uid = $2",
@@ -396,7 +510,7 @@ async fn store(
         .collect();
     let next = advance(&known, seen, &due.spec.policy(), now.timestamp());
 
-    let history: Vec<Value> = changes(&known, &next)
+    let mut history: Vec<Value> = changes(&known, &next)
         .map(|(labels, before, after)| {
             json!({
                 "labels": labels, "previous": before.name(), "current": after.state.name(),
@@ -404,6 +518,9 @@ async fn store(
             })
         })
         .collect();
+    if !keep_history {
+        history.clear();
+    }
     let instances: Vec<Value> = next
         .iter()
         .map(|(labels, instance)| {
@@ -437,10 +554,11 @@ async fn store(
     .bind(due.org_id)
     .bind(&due.uid)
     .bind(now)
-    .bind(Value::from(if keep_history { history } else { Vec::new() }))
+    .bind(Value::from(history.clone()))
     .execute(&mut *tx)
     .await?;
-    tx.commit().await
+    tx.commit().await?;
+    Ok(history)
 }
 
 #[cfg(test)]
@@ -695,5 +813,115 @@ mod tests {
                 step("Normal", "Firing")
             ]
         );
+    }
+
+    #[sqlx::test]
+    async fn a_hanging_source_holds_up_only_its_own_rule(pool: PgPool) {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let never = axum::Router::new().fallback(std::future::pending::<()>);
+        tokio::spawn(async move { axum::serve(listener, never).await.unwrap() });
+        let folder = json!({ "uid": "infra", "title": "Infra" });
+        assert_eq!(call(&pool, "POST", "/api/folders", ADMIN, Some(folder)).await.0, 200);
+        let mut uids = Vec::new();
+        for source in [
+            json!({ "name": "Test", "type": "testdata", "access": "proxy" }),
+            json!({ "name": "Slow", "type": "prometheus", "access": "proxy", "url": url }),
+        ] {
+            let created = call(&pool, "POST", "/api/datasources", ADMIN, Some(source)).await.1;
+            uids.push(created["datasource"]["uid"].as_str().unwrap().to_owned());
+        }
+        for (title, source) in [("fast", &uids[0]), ("slow", &uids[1])] {
+            let rule = json!({ "title": title, "folderUID": "infra", "ruleGroup": "g", "condition": "A",
+                "for": "0", "noDataState": "OK", "execErrState": "Error", "data": [{ "refId": "A",
+                    "datasourceUid": source, "relativeTimeRange": { "from": 60, "to": 0 },
+                    "model": { "expr": "up", "scenarioId": "csv_metric_values", "stringInput": "5" } }] });
+            let path = "/api/v1/provisioning/alert-rules";
+            assert_eq!(call(&pool, "POST", path, ADMIN, Some(rule)).await.0, 201);
+        }
+
+        let start_at: DateTime<Utc> = "2026-12-24T07:00:00Z".parse().unwrap();
+        let mut runs = Runs::new(AT_ONCE);
+        start(&pool, start_at, &mut runs).await.unwrap();
+        assert_eq!(runs.tasks.len(), 2);
+        runs.tasks.join_next().await.unwrap().unwrap();
+        assert_eq!(state(&pool).await, [("Firing".to_owned(), String::new())]);
+        // A minute later both are due, but the hanging one is still running.
+        let later = start_at + chrono::Duration::seconds(60);
+        start(&pool, later, &mut runs).await.unwrap();
+        assert_eq!(runs.tasks.len(), 2, "one hanging and one new");
+        runs.tasks.join_next().await.unwrap().unwrap();
+        let evaluated: Vec<(String, DateTime<Utc>)> =
+            sqlx::query_as("SELECT title, evaluated_at FROM alert_rule ORDER BY title")
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+        assert_eq!(evaluated, [("fast".to_owned(), later), ("slow".to_owned(), start_at)]);
+    }
+
+    async fn claims(pool: &PgPool) -> i64 {
+        sqlx::query_scalar("SELECT count(*) FROM alert_rule WHERE running_until IS NOT NULL")
+            .fetch_one(pool)
+            .await
+            .unwrap()
+    }
+
+    /// One rule on a data source that never answers.
+    async fn hanging(pool: &PgPool) {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let never = axum::Router::new().fallback(std::future::pending::<()>);
+        tokio::spawn(async move { axum::serve(listener, never).await.unwrap() });
+        let folder = json!({ "uid": "infra", "title": "Infra" });
+        assert_eq!(call(pool, "POST", "/api/folders", ADMIN, Some(folder)).await.0, 200);
+        let source = json!({ "name": "Slow", "type": "prometheus", "access": "proxy", "url": url });
+        let source = call(pool, "POST", "/api/datasources", ADMIN, Some(source)).await.1;
+        let rule = json!({ "title": "slow", "folderUID": "infra", "ruleGroup": "g", "condition": "A",
+            "for": "0", "noDataState": "OK", "execErrState": "Error", "data": [{ "refId": "A",
+                "datasourceUid": source["datasource"]["uid"], "relativeTimeRange": { "from": 60, "to": 0 },
+                "model": { "expr": "up" } }] });
+        let path = "/api/v1/provisioning/alert-rules";
+        assert_eq!(call(pool, "POST", path, ADMIN, Some(rule)).await.0, 201);
+    }
+
+    #[sqlx::test]
+    async fn a_rule_without_a_slot_or_a_stored_result_is_given_back(pool: PgPool) {
+        hanging(&pool).await;
+        let mut runs = Runs::new(0);
+        start(&pool, Utc::now(), &mut runs).await.unwrap();
+        assert_eq!(claims(&pool).await, 1);
+        runs.tasks.join_next().await.unwrap().unwrap();
+        assert_eq!(claims(&pool).await, 0);
+
+        // Writing the result fails.
+        sqlx::query("ALTER TABLE alert_instance RENAME COLUMN labels TO gone")
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query("UPDATE alert_rule SET evaluated_at = NULL")
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query("UPDATE data_source SET url = 'http://127.0.0.1:1'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        tick(&pool, Utc::now()).await.unwrap();
+        assert_eq!(claims(&pool).await, 0);
+    }
+
+    #[sqlx::test]
+    async fn a_server_that_stops_gives_back_its_claims(pool: PgPool) {
+        hanging(&pool).await;
+        let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
+        let server = tokio::spawn(run(pool.clone(), async {
+            let _ = stopped.await;
+        }));
+        while claims(&pool).await == 0 {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        stop.send(()).unwrap();
+        server.await.unwrap();
+        assert_eq!(claims(&pool).await, 0);
     }
 }
