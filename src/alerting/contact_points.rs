@@ -21,7 +21,7 @@ use crate::{
 const PATH: &str = "/api/v1/provisioning/contact-points";
 const REDACTED: &str = "[REDACTED]";
 /// The settings that decide where a credential is sent.
-const ADDRESSES: [&str; 7] = [
+const ADDRESSES: [&str; 8] = [
     "url",
     "apiUrl",
     "api_url",
@@ -29,6 +29,7 @@ const ADDRESSES: [&str; 7] = [
     "brokerUrl",
     "sts_url",
     "oauth2.token_url",
+    "oauth2.proxy_config.proxy_url",
 ];
 const NOT_FOUND: Error = Error::new(StatusCode::NOT_FOUND, "No contact point with this uid");
 const IN_USE: Error = Error::new(
@@ -132,6 +133,23 @@ pub async fn list(me: Session, State(pool): State<PgPool>, Query(filter): Query<
     Ok(Json(json!(found)))
 }
 
+/// The public API nests OAuth 2 under `http_config`, it is kept one level up.
+fn lift_oauth2(settings: &mut Map<String, Value>) {
+    if let Some(config) = settings.get_mut("http_config").and_then(Value::as_object_mut)
+        && let Some(oauth) = config.remove("oauth2")
+    {
+        if config.is_empty() {
+            settings.remove("http_config");
+        }
+        settings.insert("oauth2".into(), oauth);
+    }
+    for name in ["oauth2.client_secret", "oauth2.tls_config.clientKey"] {
+        if let Some(secret) = settings.remove(&format!("http_config.{name}")) {
+            settings.insert(name.into(), secret);
+        }
+    }
+}
+
 /// Checks a contact point and splits its settings into the plain part and the credentials.
 /// The stored credentials fill in the ones that came back redacted, unless the address changed:
 /// otherwise an editor could point the contact point elsewhere and be sent a password.
@@ -145,6 +163,7 @@ fn split(
         return Err(refuse("A contact point needs a name of at most 190 characters"));
     }
     let mut plain = point.settings.clone();
+    lift_oauth2(&mut plain);
     let mut secrets = Secrets::new();
     // Whether a stored credential came back redacted and is used again.
     let mut carried = false;
@@ -181,9 +200,10 @@ fn split(
     let address = |plain: &Map<String, Value>, secrets: &Secrets, name: &str| {
         let value = secrets.get(name).map(String::as_str);
         value
-            .or_else(|| match name.split_once('.') {
-                Some((outer, inner)) => plain.get(outer)?.get(inner)?.as_str(),
-                None => plain.get(name)?.as_str(),
+            .or_else(|| {
+                let mut path = name.split('.');
+                let first = plain.get(path.next()?)?;
+                path.try_fold(first, |value, field| value.get(field))?.as_str()
             })
             .filter(|value| !value.is_empty())
             .map(str::to_owned)

@@ -42,6 +42,24 @@ fn link(base: &Base, uid: &str, namespace: &str, group: &str, action: &str) -> S
     ))
 }
 
+async fn source(base: &Base, pool: &PgPool, me: &Session, uid: String, name: String) -> Source {
+    let listed = data::ruler_groups(pool, me, &uid).await;
+    let error = listed.as_ref().err().map(ToString::to_string).unwrap_or_default();
+    let groups = items(&listed.unwrap_or_default())
+        .map(|group| {
+            let (namespace, name) = (text(&group["file"]), text(&group["name"]));
+            let href = link(base, &uid, &namespace, &name, "view");
+            (namespace, name, href)
+        })
+        .collect();
+    Source {
+        name,
+        safe: encode(&uid),
+        groups,
+        error,
+    }
+}
+
 pub(super) async fn list(
     Extension(base): Extension<Base>,
     State(pool): State<PgPool>,
@@ -55,24 +73,11 @@ pub(super) async fn list(
         Ok(found) => found,
         Err(error) => return problem(base, error.status()),
     };
-    let mut sources = Vec::new();
-    for (uid, name) in found {
-        let listed = data::ruler_groups(&pool, &me, &uid).await;
-        let error = listed.as_ref().err().map(ToString::to_string).unwrap_or_default();
-        let groups = items(&listed.unwrap_or_default())
-            .map(|group| {
-                let (namespace, name) = (text(&group["file"]), text(&group["name"]));
-                let href = link(&base, &uid, &namespace, &name, "view");
-                (namespace, name, href)
-            })
-            .collect();
-        sources.push(Source {
-            name,
-            safe: encode(&uid),
-            groups,
-            error,
-        });
-    }
+    // Side by side, so one dead source does not hold up the others.
+    let asked = found
+        .into_iter()
+        .map(|(uid, name)| source(&base, &pool, &me, uid, name));
+    let sources = futures_util::future::join_all(asked).await;
     let can_edit = me.require_editor().is_ok();
     page(
         StatusCode::OK,

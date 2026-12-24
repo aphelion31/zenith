@@ -164,6 +164,22 @@ const TYPES: &[(&str, &str, Fields)] = &[
                 "Do not verify the token server certificate",
                 Check,
             ),
+            ("oauth2.proxy_config.proxy_url", "Proxy for the token request", Text),
+            (
+                "oauth2.proxy_config.no_proxy",
+                "Hosts reached without the proxy, separated by commas",
+                Text,
+            ),
+            (
+                "oauth2.proxy_config.proxy_from_environment",
+                "Use the proxy of the server's environment",
+                Check,
+            ),
+            (
+                "oauth2.proxy_config.proxy_connect_header",
+                "Headers for the proxy, one per line as name: value",
+                Lines,
+            ),
         ],
     ),
     (
