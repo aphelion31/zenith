@@ -16,10 +16,13 @@
     document.documentElement.classList.toggle('dark', dark);
     document.querySelector('[data-theme-toggle]')?.setAttribute('aria-pressed', String(dark));
   };
+  // The server can name a theme for browsers that have not chosen one.
+  const preset = document.documentElement.dataset.defaultTheme;
+  const preferred = () => preset === 'dark' || (preset !== 'light' && system.matches);
   const choice = stored();
-  apply(choice ? choice === 'dark' : system.matches);
-  system.addEventListener('change', (event) => {
-    if (!stored()) apply(event.matches);
+  apply(choice ? choice === 'dark' : preferred());
+  system.addEventListener('change', () => {
+    if (!stored()) apply(preferred());
   });
   // The toggle is parsed after this script.
   document.addEventListener('DOMContentLoaded', () =>

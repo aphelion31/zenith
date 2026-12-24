@@ -817,7 +817,7 @@ config	enterprise.license_path	n/a	Zenith has no paid licence or marketplace
 config	environment.local_file_system_available	todo
 config	explore.defaultTimeOffset	done
 config	explore.enabled	done
-config	explore.hide_logs_download	todo
+config	explore.hide_logs_download	n/a	Explore offers no log download to hide
 config	expressions.enabled	done
 config	expressions.math_expression_memory_limit	done
 config	external_image_storage.azure_blob.account_key	done
@@ -873,7 +873,7 @@ config	grpc_server.max_recv_msg_size	n/a	Upstream platform service: Zenith is on
 config	grpc_server.max_send_msg_size	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
 config	grpc_server.network	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
 config	grpc_server.use_tls	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
-config	help.enabled	todo
+config	help.enabled	n/a	Zenith has no help section to switch off
 config	live.allowed_origins	n/a	The live socket accepts its own origin through Orbit or a service account token, never a listed foreign origin
 config	live.client_queue_max_size	todo
 config	live.ha_engine	n/a	Zenith runs as one process, there is no cluster to coordinate
@@ -1169,7 +1169,7 @@ config	server.socket_gid	n/a	Zenith listens on TCP only, set with ZENITH_BIND
 config	server.socket_mode	n/a	Zenith listens on TCP only, set with ZENITH_BIND
 config	server.static_root_path	todo
 config	service_accounts.token_expiration_day_limit	done
-config	short_links.expire_time	todo
+config	short_links.expire_time	done
 config	smtp.cert_file	todo
 config	smtp.ehlo_identity	done
 config	smtp.enable_tracing	todo
@@ -1197,7 +1197,7 @@ config	storage.allow_unsanitized_svg_upload	n/a	Zenith accepts no file uploads
 config	support_bundles.enabled	todo
 config	support_bundles.public_keys	todo
 config	support_bundles.server_admin_only	todo
-config	time_picker.quick_ranges	todo
+config	time_picker.quick_ranges	done
 config	tracing.jaeger.address	n/a	Traces leave Zenith over OTLP only, which Jaeger accepts
 config	tracing.jaeger.always_included_tag	n/a	Traces leave Zenith over OTLP only, which Jaeger accepts
 config	tracing.jaeger.disable_shared_zipkin_spans	n/a	Traces leave Zenith over OTLP only, which Jaeger accepts
@@ -1317,15 +1317,15 @@ config	users.allow_sign_up	n/a	No sign-up, invitation or email verification: Orb
 config	users.auto_assign_org	done
 config	users.auto_assign_org_id	done
 config	users.auto_assign_org_role	done
-config	users.default_language	todo
-config	users.default_theme	todo
+config	users.default_language	n/a	The interface has one language, so there is none to choose
+config	users.default_theme	done
 config	users.external_manage_info	n/a	Users are managed in Orbit, Zenith has no invite page to redirect
 config	users.external_manage_link_name	n/a	Users are managed in Orbit, Zenith has no invite page to redirect
 config	users.external_manage_link_url	n/a	Users are managed in Orbit, Zenith has no invite page to redirect
 config	users.hidden_users	todo
-config	users.home_page	todo
-config	users.last_seen_update_interval	todo
-config	users.login_default_org_id	todo
+config	users.home_page	done
+config	users.last_seen_update_interval	done
+config	users.login_default_org_id	n/a	There is no sign-in step to redirect after: every request carries Orbit's ticket
 config	users.login_hint	n/a	No sign-up, invitation or email verification: Orbit supplies verified identities
 config	users.password_hint	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 config	users.user_invite_max_lifetime_duration	n/a	No sign-up, invitation or email verification: Orbit supplies verified identities

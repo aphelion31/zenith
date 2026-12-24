@@ -17,7 +17,7 @@ use sqlx::PgPool;
 
 use super::{
     Base, Shell,
-    dashboards::{PanelView, QUICK, draw, when, zone},
+    dashboards::{PanelView, draw, quick_ranges, when, zone},
     matcher, open, page, problem, saved_queries,
 };
 use crate::platform;
@@ -197,7 +197,7 @@ struct Explore {
     scope: String,
     scopes: Vec<Scope>,
     /// (label, address, current)
-    quick: Vec<(&'static str, String, bool)>,
+    quick: Vec<(String, String, bool)>,
     result: Option<PanelView>,
     boards: Vec<(String, String)>,
     can_share: bool,
@@ -302,6 +302,7 @@ async fn shown(
     };
     let can_share = me.require_editor().is_ok();
     let mut boards = Vec::new();
+    let ranges = quick_ranges(&pool).await;
     if run && can_share {
         let wanted = vec![("type".to_owned(), "dash-db".to_owned())];
         let Json(found) = match search::search(me.clone(), State(pool), Query(wanted)).await {
@@ -316,17 +317,16 @@ async fn shown(
             .map(|d| (text(&d["uid"]), text(&d["title"])))
             .collect();
     }
-    let quick = QUICK
-        .iter()
-        .map(|(span, label)| {
-            let from = format!("now-{span}");
-            let current = asked.from == from && asked.to == "now";
-            let to = Asked {
+    let quick = ranges
+        .into_iter()
+        .map(|(from, to, label)| {
+            let current = asked.from == from && asked.to == to;
+            let range = Asked {
                 from,
-                to: "now".into(),
+                to,
                 ..asked.clone()
             };
-            (*label, to.address(&base), current)
+            (label, range.address(&base), current)
         })
         .collect();
     let query_help = language(source.map_or("", |s| &s.kind)).1;

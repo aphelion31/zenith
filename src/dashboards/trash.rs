@@ -175,6 +175,9 @@ pub async fn run(pool: PgPool) {
         if let Err(error) = purge(&pool).await {
             tracing::warn!(%error, "removing old deleted dashboards");
         }
+        if let Err(error) = super::sharing::expire(&pool).await {
+            tracing::warn!(%error, "removing expired short links");
+        }
         tokio::time::sleep(interval(&pool).await).await;
     }
 }
