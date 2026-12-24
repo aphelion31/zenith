@@ -96,3 +96,44 @@ async fn settings_save_new_versions_that_can_be_compared_and_restored(pool: PgPo
     assert_eq!(send(&pool, "user", PAGE, None).await.0, 403);
     assert_eq!(send(&pool, "user", PAGE, Some("tab=versions&restore=1")).await.0, 403);
 }
+
+#[sqlx::test]
+async fn a_refused_save_shows_what_was_typed(pool: PgPool) {
+    save(&pool, json!({ "uid": "s", "title": "Stored" })).await;
+    let (status, html) = post(&pool, "tab=json&version=1&json=%7Bnot+json+typed").await;
+    assert!(status == 400 && html.contains("{not json typed"), "{html}");
+    let form = "tab=variables&version=1&item=new&action=save&name=a+b&type=custom&query=typed-list";
+    let (status, html) = post(&pool, form).await;
+    assert!(
+        status == 400 && html.contains("value=\"a b\"") && html.contains("typed-list"),
+        "{html}"
+    );
+    assert_eq!(post(&pool, "tab=general&version=1&title=Second").await.0, 303);
+    let (status, html) = post(&pool, "tab=general&version=1&title=Mine+typed").await;
+    assert!(
+        status >= 400 && html.contains("Mine typed") && html.contains("saved meanwhile"),
+        "{html}"
+    );
+    // Only a data source that exists and may be queried can be picked.
+    let form = "tab=variables&version=2&item=new&action=save&name=v&datasource=gone";
+    assert_eq!(post(&pool, form).await.0, 400);
+}
+
+#[sqlx::test]
+async fn general_settings_change_the_dashboard_page(pool: PgPool) {
+    save(&pool, json!({ "uid": "s", "title": "Stored" })).await;
+    let form = "tab=general&version=1&title=Stored&timepicker.hidden=true&liveNow=true&graphTooltip=1\
+                &timepicker.refresh_intervals=30s%2C+1h&weekStart=sunday&fiscalYearStartMonth=3";
+    let (status, html) = post(&pool, form).await;
+    assert_eq!(status, 303, "{html}");
+    let (_, _, html) = send(&pool, "superadmin", "/d/s", None).await;
+    for part in ["data-crosshair", "hx-trigger=\"every 10s\"", "Every 1h"] {
+        assert!(html.contains(part), "missing {part} in {html}");
+    }
+    assert!(
+        !html.contains("Every 15m") && !html.contains("aria-label=\"Time range\""),
+        "{html}"
+    );
+    // The box was left unticked, so editing is no longer offered.
+    assert!(!html.contains("Add panel") && html.contains("Settings"), "{html}");
+}

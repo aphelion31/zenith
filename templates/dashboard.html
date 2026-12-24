@@ -3,7 +3,7 @@
 {% block content %}
 <div class="heading">
   <h1>{{ title }}</h1>
-  {% if can_edit %}<span class="actions"><a class="btn" data-variant="outline" href="{{ settings }}">Settings</a> <a class="btn" data-variant="outline" href="{{ manage }}">Manage</a> <a class="btn" data-variant="outline" href="{{ path }}/panel/new">Add panel</a></span>{% endif %}
+  {% if editor %}<span class="actions"><a class="btn" data-variant="outline" href="{{ settings }}">Settings</a> <a class="btn" data-variant="outline" href="{{ manage }}">Manage</a> {% if can_edit %}<a class="btn" data-variant="outline" href="{{ path }}/panel/new">Add panel</a>{% endif %}</span>{% endif %}
 </div>
 {% if !links.is_empty() || !tagged.is_empty() %}
 <nav class="board-links" aria-label="Links">
@@ -50,15 +50,18 @@
     {% if let Some((frame, picture)) = share.frame %}
     <li><a class="link" href="{{ picture }}">Picture of this panel</a></li>
     <li><label for="embed">Embed this panel in a page on the same site</label>
-      <textarea class="textarea mono" id="embed" rows="3" readonly spellcheck="false">&lt;iframe src="{{ frame }}" width="600" height="360" title="{{ title }}"&gt;&lt;/iframe&gt;</textarea></li>
+      <textarea class="textarea mono" id="embed" rows="3" readonly spellcheck="false">{{ frame }}</textarea></li>
     {% endif %}
   </ul>
 </details>
+{% if picker %}
 <nav class="ranges" aria-label="Time range">
   {% for (label, url, current) in quick %}<a href="{{ url }}"{% if current %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
+  {% for (label, url, current) in calendar %}<a href="{{ url }}"{% if current %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
 </nav>
+{% endif %}
 <div class="controls">
-  <details class="custom">
+  {% if picker %}<details class="custom">
     <summary>Choose dates</summary>
     <form class="filter" method="get" action="{{ path }}">
       <label for="from">From, <span data-zone>UTC</span></label>
@@ -69,7 +72,7 @@
       {% for (key, value) in picked %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
       <button class="btn" data-variant="outline" type="submit">Show</button>
     </form>
-  </details>
+  </details>{% endif %}
   <form class="filter" method="get" action="{{ path }}">
     <input type="hidden" name="from" value="{{ from }}">
     <input type="hidden" name="to" value="{{ to }}">
@@ -83,7 +86,7 @@
   </form>
 </div>
 {% for note in notes %}<p class="note">{{ note }}</p>{% endfor %}
-<div id="panels"{% if !refresh.is_empty() %} hx-get="{{ poll }}" hx-trigger="every {{ refresh }}" hx-select="#panels" hx-swap="outerHTML"{% endif %}>
+<div id="panels"{% if crosshair %} data-crosshair{% endif %}{% if !every.is_empty() %} hx-get="{{ poll }}" hx-trigger="every {{ every }}" hx-select="#panels" hx-swap="outerHTML"{% endif %}>
   <p class="muted">Read at <span data-t="{{ updated }}" data-full>{{ updated_text }}</span></p>
   {% if panels.is_empty() %}
   <div class="nodata"><p>This dashboard has no panels yet.{% if can_edit %} Add one to see data here.{% endif %}</p></div>

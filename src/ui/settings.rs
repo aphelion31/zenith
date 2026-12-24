@@ -15,7 +15,11 @@ use axum::{
 use serde_json::{Map, Value, json};
 use sqlx::PgPool;
 
-use super::{Base, Shell, open, page, problem};
+use super::{
+    Base, Shell,
+    dashboards::{Source, sources},
+    open, page, problem,
+};
 use crate::{AppState, dashboards::store, error::Error, session::Session};
 
 const TABS: [(&str, &str); 6] = [
@@ -198,6 +202,48 @@ fn general() -> Vec<Field> {
                 ("15m", "15m"),
             ],
         ),
+        field(
+            "timepicker.refresh_intervals",
+            "Refresh choices offered, such as 10s, 1m",
+            Words,
+        ),
+        field("timepicker.hidden", "Hide the time controls", Check),
+        field("liveNow", "Keep the time axis moving", Check),
+        choice(
+            "weekStart",
+            "Week starts on",
+            Choice,
+            &[("", "Monday"), ("saturday", "Saturday"), ("sunday", "Sunday")],
+        ),
+        choice(
+            "fiscalYearStartMonth",
+            "Fiscal year starts in",
+            Number,
+            &[
+                ("0", "January"),
+                ("1", "February"),
+                ("2", "March"),
+                ("3", "April"),
+                ("4", "May"),
+                ("5", "June"),
+                ("6", "July"),
+                ("7", "August"),
+                ("8", "September"),
+                ("9", "October"),
+                ("10", "November"),
+                ("11", "December"),
+            ],
+        ),
+        choice(
+            "graphTooltip",
+            "Pointer on a chart",
+            Number,
+            &[
+                ("0", "Marks that chart only"),
+                ("1", "Marks the same moment on every chart"),
+            ],
+        ),
+        field("editable", "Offer editing on the dashboard", Check),
     ]
 }
 
@@ -227,7 +273,7 @@ fn shown(kind: Kind, value: &Value) -> String {
 }
 
 /// Writes what changed. Settings the form left alone keep their stored shape.
-fn apply(item: &mut Value, fields: &[Field], form: &HashMap<String, String>, sources: &[(String, String, String)]) {
+fn apply(item: &mut Value, fields: &[Field], form: &HashMap<String, String>, sources: &[Source]) -> Result<(), Error> {
     for field in fields {
         let typed = match form.get(field.path) {
             Some(typed) => typed.trim().replace("\r\n", "\n"),
@@ -248,9 +294,10 @@ fn apply(item: &mut Value, fields: &[Field], form: &HashMap<String, String>, sou
             Kind::Number => json!(typed.parse::<i64>().unwrap_or(0)),
             Kind::Words => json!(words().collect::<Vec<_>>()),
             Kind::Ids => json!(words().filter_map(|w| w.parse::<i64>().ok()).collect::<Vec<_>>()),
-            Kind::Source => match sources.iter().find(|s| s.0 == typed) {
-                Some(source) => json!({ "uid": source.0, "type": source.2 }),
-                None => Value::Null,
+            Kind::Source if typed.is_empty() => Value::Null,
+            Kind::Source => match sources.iter().find(|s| s.uid == typed && s.usable) {
+                Some(source) => json!({ "uid": source.uid, "type": source.kind }),
+                None => return Err(refused("You cannot query that data source")),
             },
             Kind::Text | Kind::Long | Kind::Choice => json!(typed),
         };
@@ -263,6 +310,7 @@ fn apply(item: &mut Value, fields: &[Field], form: &HashMap<String, String>, sou
         }
         *place = value;
     }
+    Ok(())
 }
 
 struct Change {
@@ -303,14 +351,6 @@ struct Page {
     error: Option<String>,
 }
 
-async fn sources(pool: &PgPool, org_id: i64) -> Result<Vec<(String, String, String)>, Error> {
-    let found = sqlx::query_as("SELECT uid, name, kind FROM data_source WHERE org_id = $1 ORDER BY name")
-        .bind(org_id)
-        .fetch_all(pool)
-        .await?;
-    Ok(found)
-}
-
 async fn editor(base: &Base, pool: &PgPool, me: Result<Session, Error>) -> Result<(Shell, Session), StatusCode> {
     let (shell, me) = open(base, pool, me, "dashboards").await?;
     me.require_editor().map_err(|e| e.status())?;
@@ -335,7 +375,8 @@ async fn render(
     me: Result<Session, Error>,
     uid: String,
     params: HashMap<String, String>,
-    error: Option<Error>,
+    // What was refused and why: the form is shown as typed, not as stored.
+    refusal: Option<(Error, HashMap<String, String>)>,
 ) -> Response {
     let (shell, me) = match editor(&base, &pool, me).await {
         Ok(opened) => opened,
@@ -370,7 +411,12 @@ async fn render(
         let mut shown_item = None;
         if tab == "general" {
             view.fields = general();
-            shown_item = Some(board.clone());
+            let mut item = board.clone();
+            // Editing is offered unless the dashboard says otherwise.
+            if item["editable"].is_null() {
+                item["editable"] = json!(true);
+            }
+            shown_item = Some(item);
         } else if let Some((place, fields)) = list_of(tab) {
             let list = board.pointer(place).and_then(Value::as_array);
             let list = list.map(Vec::as_slice).unwrap_or_default();
@@ -428,12 +474,18 @@ async fn render(
             }
         }
         if let Some(item) = shown_item {
-            let sources = sources(&pool, me.org_id).await?;
+            let sources = sources(&pool, &me).await?;
             for field in &mut view.fields {
                 field.value = shown(field.kind, at(&item, field.path));
                 if field.kind == Kind::Source {
                     field.choices = std::iter::once((String::new(), "Default".to_owned()))
-                        .chain(sources.iter().map(|s| (s.0.clone(), s.1.clone())))
+                        .chain(
+                            sources
+                                .iter()
+                                // A stored source stays listed, so saving keeps it.
+                                .filter(|s| s.usable || s.uid == field.value)
+                                .map(|s| (s.uid.clone(), s.name.clone())),
+                        )
                         .collect();
                 }
                 // A value the list does not know is offered as it is, so saving keeps it.
@@ -451,8 +503,28 @@ async fn render(
         Ok(view) => view,
         Err(error) => return problem(base, error.status()),
     };
-    let status = error.as_ref().map_or(StatusCode::OK, Error::status);
-    view.error = error.map(|e| e.to_string());
+    let mut status = StatusCode::OK;
+    if let Some((error, typed)) = refusal {
+        status = error.status();
+        view.error = Some(error.to_string());
+        // Saving again after a clash is a choice made with the newer version named.
+        if typed.get("version").and_then(|v| v.parse().ok()) != Some(view.version) {
+            view.error = Some(format!(
+                "{error}. Version {} was saved meanwhile, saving again replaces it.",
+                view.version
+            ));
+        }
+        for field in &mut view.fields {
+            match typed.get(field.path) {
+                Some(value) => field.value.clone_from(value),
+                None if field.kind == Kind::Check => field.value = "false".into(),
+                None => {}
+            }
+        }
+        if let Some(json) = typed.get("json") {
+            view.json.clone_from(json);
+        }
+    }
     page(status, &view)
 }
 
@@ -471,18 +543,18 @@ fn refused(message: &'static str) -> Error {
 }
 
 /// Applies one form to the dashboard. Returns the dashboard to save.
-fn edited(
-    mut board: Value,
-    form: &HashMap<String, String>,
-    sources: &[(String, String, String)],
-) -> Result<Value, Error> {
+fn edited(mut board: Value, form: &HashMap<String, String>, sources: &[Source]) -> Result<Value, Error> {
     let field = |name: &str| form.get(name).map(String::as_str).unwrap_or_default();
     let tab = field("tab");
     if tab == "general" {
         if field("title").trim().is_empty() {
             return Err(refused("A dashboard needs a title"));
         }
-        apply(&mut board, &general(), form, sources);
+        // As shown: editing is offered unless the dashboard says otherwise.
+        if board["editable"].is_null() {
+            board["editable"] = json!(true);
+        }
+        apply(&mut board, &general(), form, sources)?;
         return Ok(board);
     }
     if tab == "json" {
@@ -538,7 +610,7 @@ fn edited(
                 }
                 None => return Err(refused("That is too many entries")),
             };
-            apply(&mut list[i], &fields, form, sources);
+            apply(&mut list[i], &fields, form, sources)?;
         }
         _ => return Err(refused("Nothing to do")),
     }
@@ -568,7 +640,7 @@ async fn change(
             return Ok(());
         }
         let Json(found) = store::one(who.clone(), state.clone(), Path(uid.clone())).await?;
-        let sources = sources(&pool, me.org_id).await?;
+        let sources = sources(&pool, &me).await?;
         let mut dashboard = edited(found["dashboard"].clone(), &form, &sources)?;
         // The version the form was filled from, so a newer save is not overwritten.
         dashboard["version"] = json!(field("version").parse::<i64>().ok());
@@ -589,7 +661,7 @@ async fn change(
             if let Some(item) = form.get("item") {
                 params.insert("item".into(), item.clone());
             }
-            render(base, pool, Ok(me), uid, params, Some(error)).await
+            render(base, pool, Ok(me), uid, params, Some((error, form))).await
         }
     }
 }
