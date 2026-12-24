@@ -291,6 +291,8 @@ async fn keep_routed(pool: &PgPool, org_id: i64, uid: &str, name: &str) -> Resul
         "SELECT NOT EXISTS (SELECT 1 FROM contact_point WHERE org_id = $1 AND name = $3 AND uid <> $2)
              AND (EXISTS (SELECT 1 FROM notification_policy WHERE org_id = $1 AND jsonb_path_exists(
                  tree, '$.**.receiver ? (@ == $name)', jsonb_build_object('name', $3::text)))
+             OR EXISTS (SELECT 1 FROM policy_tree WHERE org_id = $1 AND jsonb_path_exists(
+                 tree, '$.**.receiver ? (@ == $name)', jsonb_build_object('name', $3::text)))
              OR EXISTS (SELECT 1 FROM alert_rule WHERE org_id = $1
                  AND spec -> 'notification_settings' ->> 'receiver' = $3))",
     )

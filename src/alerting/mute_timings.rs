@@ -339,7 +339,12 @@ pub async fn remove(me: Session, State(pool): State<PgPool>, Path(name): Path<St
     .bind(&name)
     .fetch_one(&pool)
     .await?;
+    let in_a_tree = policies::named(&pool, me.org_id)
+        .await?
+        .iter()
+        .any(|(_, tree)| tree.timings().contains(&name.as_str()));
     let used = in_a_rule
+        || in_a_tree
         || policies::load(&pool, me.org_id)
             .await?
             .timings()

@@ -3,6 +3,17 @@
 {% block content %}
 {% let tab = "policies" %}{% include "alerting_tabs.html" %}
 <h1>Notification policies</h1>
+<nav class="ranges" aria-label="Policy trees">
+  <a href="{{ shell.base.url("/alerting/policies") }}"{% if name.is_empty() %} aria-current="true"{% endif %}>Default tree</a>
+  {% for (link, title) in trees %}<a href="{{ shell.base.url("/alerting/policies") }}?tree={{ link }}"{% if *title == name %} aria-current="true"{% endif %}>{{ title }}</a>{% endfor %}
+</nav>
+{% if can_edit %}
+<form class="filter" method="post" action="{{ shell.base.url("/alerting/policies/change") }}">
+  <span class="pair"><label for="new_tree">New tree</label><input class="input" id="new_tree" name="new_tree" maxlength="190" required></span>
+  <button class="btn" data-variant="outline" type="submit" name="action" value="add">Add tree</button>
+</form>
+{% endif %}
+{% if !name.is_empty() %}<p class="muted">Only alerts of rules that name the tree {{ name }} go through it.</p>{% endif %}
 <p class="muted">An alert goes down the tree to the first policy whose matchers it meets. What a policy leaves open it takes from the one above.</p>
 {% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
 {% for n in nodes %}
@@ -18,11 +29,12 @@
   </dl>
   {% if can_edit %}
   <div class="row-actions start">
-    <a class="btn" data-variant="outline" href="{{ shell.base.url("/alerting/policies/edit") }}?at={{ n.at }}">Edit</a>
-    <a class="btn" data-variant="outline" href="{{ shell.base.url("/alerting/policies/edit") }}?parent={{ n.at }}">Add policy inside</a>
+    <a class="btn" data-variant="outline" href="{{ shell.base.url("/alerting/policies/edit") }}?at={{ n.at }}&amp;tree={{ query }}">Edit</a>
+    <a class="btn" data-variant="outline" href="{{ shell.base.url("/alerting/policies/edit") }}?parent={{ n.at }}&amp;tree={{ query }}">Add policy inside</a>
     {% if !n.at.is_empty() %}
     <form method="post" action="{{ shell.base.url("/alerting/policies/change") }}">
       <input type="hidden" name="version" value="{{ version }}">
+      <input type="hidden" name="tree" value="{{ name }}">
       <input type="hidden" name="at" value="{{ n.at }}">
       {% if !n.first %}<button class="btn" data-variant="ghost" type="submit" name="action" value="up">Move up</button>{% endif %}
       {% if !n.last %}<button class="btn" data-variant="ghost" type="submit" name="action" value="down">Move down</button>{% endif %}
@@ -31,6 +43,7 @@
       <summary class="btn" data-variant="ghost">Delete</summary>
       <form method="post" action="{{ shell.base.url("/alerting/policies/change") }}">
         <input type="hidden" name="version" value="{{ version }}">
+      <input type="hidden" name="tree" value="{{ name }}">
         <input type="hidden" name="at" value="{{ n.at }}">
         <button class="btn" data-variant="destructive" type="submit" name="action" value="delete">Yes, delete it and what is inside</button>
       </form>
@@ -40,11 +53,20 @@
   {% endif %}
 </section>
 {% endfor %}
-{% if can_edit %}
+{% if can_edit && !name.is_empty() %}
+<details class="confirm">
+  <summary class="btn" data-variant="ghost">Delete tree</summary>
+  <form method="post" action="{{ shell.base.url("/alerting/policies/change") }}">
+    <input type="hidden" name="tree" value="{{ name }}">
+    <button class="btn" data-variant="destructive" type="submit" name="action" value="remove">Yes, delete the tree {{ name }}</button>
+  </form>
+</details>
+{% elif can_edit %}
 <details class="confirm">
   <summary class="btn" data-variant="ghost">Reset all policies</summary>
   <form method="post" action="{{ shell.base.url("/alerting/policies/change") }}">
     <input type="hidden" name="version" value="{{ version }}">
+      <input type="hidden" name="tree" value="{{ name }}">
     <button class="btn" data-variant="destructive" type="submit" name="action" value="reset">Yes, go back to the default policy</button>
   </form>
 </details>

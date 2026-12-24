@@ -267,8 +267,9 @@ async fn grouped<'a>(pool: &PgPool, me: &Session, alerts: &'a [Active]) -> Resul
     let tree = tree
         .compile()
         .map_err(|problem| Error::new(StatusCode::INTERNAL_SERVER_ERROR, problem))?;
+    let named = policies::compiled(pool, me.org_id).await?;
     // One group per contact point here, however many integrations it has.
-    let groups = notifier::grouped(alerts, &tree, |receiver| vec![receiver.to_owned()], |_| false);
+    let groups = notifier::grouped(alerts, &tree, &named, |receiver| vec![receiver.to_owned()], |_| false);
     Ok(groups.into_values().collect())
 }
 

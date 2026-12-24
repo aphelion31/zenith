@@ -321,6 +321,7 @@ struct Draft {
     runbook_url: String,
     annotations: String,
     receiver: String,
+    tree: String,
     /// A metric name makes this a recording rule.
     metric: String,
     target: String,
@@ -402,6 +403,12 @@ impl Draft {
                 .and_then(|own| serde_json::to_value(own).ok())
                 .map(|own| text(&own["receiver"]))
                 .unwrap_or_default(),
+            tree: rule
+                .notification_settings
+                .as_ref()
+                .and_then(|own| serde_json::to_value(own).ok())
+                .map(|own| text(&own["policy"]))
+                .unwrap_or_default(),
         }
     }
 
@@ -446,6 +453,7 @@ impl Draft {
             runbook_url: field("runbook_url"),
             annotations: field("annotations"),
             receiver: field("receiver"),
+            tree: field("tree"),
             metric: field("metric"),
             target: field("target"),
         }
@@ -475,6 +483,8 @@ impl Draft {
         let own = old.and_then(|r| r.notification_settings.as_ref());
         let own = own.and_then(|own| serde_json::to_value(own).ok());
         let notify = match own {
+            Some(own) if self.receiver.is_empty() && own["policy"] == self.tree.as_str() => own,
+            _ if self.receiver.is_empty() && !self.tree.is_empty() => json!({ "policy": self.tree }),
             _ if self.receiver.is_empty() => Value::Null,
             Some(own) if own["receiver"] == self.receiver.as_str() => own,
             _ => json!({ "receiver": self.receiver }),
@@ -572,7 +582,14 @@ pub(super) async fn view(
         ("Keeps firing after recovery", or(&rule.keep_firing, "no")),
         ("With no data", label(&NO_DATA, &draft.no_data)),
         ("When the query fails", label(&FAILED, &draft.failed)),
-        ("Notifies", or(&draft.receiver, "as the notification policies say")),
+        (
+            "Notifies",
+            match (draft.receiver.as_str(), draft.tree.as_str()) {
+                ("", "") => "as the notification policies say".to_owned(),
+                ("", tree) => format!("as the policy tree {tree} says"),
+                (receiver, _) => receiver.to_owned(),
+            },
+        ),
     ];
     let mut facts = facts;
     if !draft.metric.is_empty() {
@@ -656,6 +673,7 @@ struct Editor {
     no_data: Choices,
     failed: Choices,
     receivers: Choices,
+    trees: Choices,
     targets: Choices,
     error: String,
     preview: Option<Preview>,
@@ -729,6 +747,14 @@ async fn editor(
         .chain(receivers.iter().map(|name| (name.as_str(), name.as_str())))
         .collect();
     let receivers = choices(&receivers, &draft.receiver);
+    let trees = match crate::alerting::policies::named(pool, desk.me.org_id).await {
+        Ok(found) => found,
+        Err(error) => return problem(base.clone(), Error::from(error).status()),
+    };
+    let trees: Vec<(&str, &str)> = std::iter::once(("", "Default"))
+        .chain(trees.iter().map(|(name, _)| (name.as_str(), name.as_str())))
+        .collect();
+    let trees = choices(&trees, &draft.tree);
 
     let mut targets = vec![("", "The default for recorded metrics")];
     let prometheus = desk.sources.iter().filter(|s| s.usable && s.kind == "prometheus");
@@ -784,6 +810,7 @@ async fn editor(
             groups: names,
             intervals: INTERVALS,
             receivers,
+            trees,
             targets,
             error,
             preview,

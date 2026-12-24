@@ -191,12 +191,14 @@ impl Rule {
             "Durations look like 30s, 5m or 1h30m"
         } else if self.record.as_ref().is_some_and(|record| !is_metric(&record.metric)) {
             "A metric name has letters, digits, _ and :, and does not start with a digit"
-        } else if self
-            .notification_settings
-            .as_ref()
-            .is_some_and(|own| !own.routes.is_empty() || own.compile().is_err())
-        {
-            "notification_settings needs a receiver, valid durations and no routes or matchers"
+        } else if self.notification_settings.as_ref().is_some_and(|own| {
+            let unusable = match own.policy.is_empty() {
+                true => own.compile().is_err(),
+                false => !own.receiver.is_empty(),
+            };
+            !own.routes.is_empty() || unusable
+        }) {
+            "notification_settings needs a receiver or a policy tree, valid durations and no routes or matchers"
         } else {
             return Ok(());
         };
@@ -217,6 +219,11 @@ impl Rule {
             Some(own) => own.check_names(pool, org_id).await,
             None => Ok(()),
         }
+    }
+
+    /// The named policy tree, empty for the default one.
+    pub fn tree(&self) -> &str {
+        self.notification_settings.as_ref().map_or("", |own| &own.policy)
     }
 
     pub fn route(&self) -> Option<Route> {
