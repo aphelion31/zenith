@@ -11,7 +11,11 @@ use chrono::{DateTime, Utc};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use super::notification::{Notification, Status};
+use super::{
+    loki,
+    notification::{Notification, Status},
+    settings::Settings,
+};
 use crate::{AppState, error::Error, session::Session};
 
 /// The most entries one request lists.
@@ -56,6 +60,34 @@ pub async fn record(
         .execute(pool)
         .await?;
     Ok(())
+}
+
+/// Sends one attempt to the Loki of the notification history, when one is configured.
+pub async fn push(
+    pool: &PgPool,
+    org_id: i64,
+    integration: &str,
+    note: &Notification,
+    now: DateTime<Utc>,
+    error: &str,
+) -> Result<(), String> {
+    const PREFIX: &str = "unified_alerting.notification_history";
+    let settings = Settings::load(pool).await.map_err(|error| error.to_string())?;
+    let off = settings.is("unified_alerting.notification_history.enabled", "false");
+    if off
+        || settings
+            .text("unified_alerting.notification_history.loki_remote_url")
+            .is_empty()
+    {
+        return Ok(());
+    }
+    let line = json!({
+        "schemaVersion": 1, "receiver": note.receiver, "integration": integration,
+        "status": note.status, "groupLabels": note.group_labels, "alerts": note.alerts, "error": error,
+    });
+    let stream = json!({ "from": "notify-history", "orgID": org_id.to_string() });
+    let at = now.timestamp_nanos_opt().unwrap_or_default();
+    loki::push_stream(&settings, PREFIX, &stream, &[(at, line)]).await
 }
 
 /// Newest first. `receiver` and `outcome` (`sent` or `failed`) narrow the list. Only the alerts of
