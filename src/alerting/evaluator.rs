@@ -140,13 +140,16 @@ struct Due {
     series_limit: Option<i64>,
     folder_uid: String,
     position: i32,
-    /// Imported groups run their rules one after another, a rule may rely on the one before it.
+    /// Imported groups and sequences run their rules one after another, a rule may rely on the one
+    /// before it.
     ordered: bool,
+    /// Whether this is a sequence, where recording rules go first.
+    sequence: bool,
 }
 
 /// One tick that also waits for its evaluations.
 #[cfg(test)]
-pub(super) async fn tick(pool: &PgPool, now: DateTime<Utc>) -> Result<(), sqlx::Error> {
+pub(crate) async fn tick(pool: &PgPool, now: DateTime<Utc>) -> Result<(), sqlx::Error> {
     let mut runs = Runs::new(AT_ONCE);
     start(pool, now, &mut runs).await?;
     while runs.tasks.join_next().await.is_some() {}
@@ -162,7 +165,8 @@ async fn start(pool: &PgPool, now: DateTime<Utc>, runs: &mut Runs) -> Result<(),
     let execute = !settings.is("unified_alerting.execute_alerts", "false");
     let due: Vec<Due> = sqlx::query_as(
         "UPDATE alert_rule r SET evaluated_at = $1, running_until = $1 + make_interval(secs => $5 *
-             CASE WHEN r.prometheus IS NULL THEN 1 ELSE (SELECT count(*) FROM alert_rule o
+             CASE WHEN r.prometheus IS NULL AND NOT EXISTS (SELECT 1 FROM rule_sequence s
+                 WHERE s.org_id = r.org_id AND s.folder_uid = r.folder_uid AND s.rule_group = r.rule_group) THEN 1 ELSE (SELECT count(*) FROM alert_rule o
                  WHERE o.org_id = r.org_id AND o.folder_uid = r.folder_uid AND o.rule_group = r.rule_group) END)
          WHERE NOT is_paused
          AND (running_until IS NULL OR running_until <= $1)
@@ -170,7 +174,10 @@ async fn start(pool: &PgPool, now: DateTime<Utc>, runs: &mut Runs) -> Result<(),
          AND ($2 OR NOT spec ? 'record')
          AND $3 AND org_id <> ALL($4)
          RETURNING org_id, uid, spec, (prometheus->>'limit')::bigint AS series_limit, folder_uid, position,
-             prometheus IS NOT NULL AS ordered",
+             prometheus IS NOT NULL OR EXISTS (SELECT 1 FROM rule_sequence s WHERE s.org_id = r.org_id
+                 AND s.folder_uid = r.folder_uid AND s.rule_group = r.rule_group) AS ordered,
+             EXISTS (SELECT 1 FROM rule_sequence s WHERE s.org_id = r.org_id
+                 AND s.folder_uid = r.folder_uid AND s.rule_group = r.rule_group) AS sequence",
     )
     .bind(now)
     .bind(recording)
@@ -204,7 +211,7 @@ async fn start(pool: &PgPool, now: DateTime<Utc>, runs: &mut Runs) -> Result<(),
         batches.entry(key).or_default().push(due);
     }
     for mut batch in batches.into_values() {
-        batch.sort_by_key(|due| due.position);
+        batch.sort_by_key(|due| (due.sequence && due.spec.record.is_none(), due.position));
         let (pool, settings, slots) = (pool.clone(), shared.clone(), runs.slots.clone());
         let (held, writes) = (runs.held.clone(), writes.clone());
         let wait = jitter(batch[0].org_id, &batch[0].spec.rule_group, spread);

@@ -183,6 +183,30 @@ pub async fn remove(
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// The groups of an org that run as a sequence, as (folder uid, group).
+pub async fn sequences(pool: &PgPool, org_id: i64) -> Result<Vec<(String, String)>, sqlx::Error> {
+    sqlx::query_as("SELECT folder_uid, rule_group FROM rule_sequence WHERE org_id = $1")
+        .bind(org_id)
+        .fetch_all(pool)
+        .await
+}
+
+/// Makes a group a sequence or ends that. The caller checks that the folder may be edited.
+pub async fn set_sequence(pool: &PgPool, org_id: i64, folder: &str, group: &str, on: bool) -> Result<(), sqlx::Error> {
+    let query = if on {
+        "INSERT INTO rule_sequence (org_id, folder_uid, rule_group) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING"
+    } else {
+        "DELETE FROM rule_sequence WHERE org_id = $1 AND folder_uid = $2 AND rule_group = $3"
+    };
+    sqlx::query(query)
+        .bind(org_id)
+        .bind(folder)
+        .bind(group)
+        .execute(pool)
+        .await
+        .map(drop)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

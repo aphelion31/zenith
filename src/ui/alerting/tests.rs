@@ -988,3 +988,17 @@ async fn the_configuration_of_a_mimir_alertmanager_is_edited_without_showing_sec
     assert_eq!(send(&pool, "superadmin", path, Some(moved)).await.0, 400);
     assert_eq!(send(&pool, "user", path, None).await.0, 403);
 }
+
+#[sqlx::test]
+async fn a_group_is_made_to_run_one_rule_after_another(pool: PgPool) {
+    setup(&pool).await;
+    add(&pool, "one", "One").await;
+    let posted = "folder=infra&group=disk&action=sequence&on=true";
+    assert_eq!(send(&pool, "superadmin", "/alerting/groups", Some(posted)).await.0, 303);
+    let (_, _, html) = send(&pool, "superadmin", "/alerting/groups", None).await;
+    assert!(html.contains("recording rules first"), "{html}");
+    crate::alerting::evaluator::tick(&pool, chrono::Utc::now())
+        .await
+        .unwrap();
+    assert_eq!(send(&pool, "user", "/alerting/groups", Some(posted)).await.0, 403);
+}
