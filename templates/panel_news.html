@@ -6,7 +6,7 @@
     <ol class="listing">
       {% for e in entries %}
       <li>
-        <p>{% if let Some(url) = e.url %}<a class="link" href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ e.title }}</a>{% else %}{{ e.title }}{% endif %}{% if let Some(t) = e.t %} <span class="muted" data-t="{{ t }}" data-dated>{{ e.at }}</span>{% endif %}{% if let Some(picture) = e.image %} <a class="link" href="{{ picture }}" target="_blank" rel="noopener noreferrer">Picture</a>{% endif %}</p>
+        <p>{% if let Some(url) = e.url %}<a class="link" href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ e.title }}</a>{% else %}{{ e.title }}{% endif %}{% if let Some(t) = e.t %} <span class="muted" data-t="{{ t }}" data-dated>{{ e.at }}</span>{% endif %}{% if pictures %}{% if let Some(picture) = e.image %} <a class="link" href="{{ picture }}" target="_blank" rel="noopener noreferrer">Picture</a>{% endif %}{% endif %}</p>
         {% if !e.summary.is_empty() %}<p class="muted">{{ e.summary }}</p>{% endif %}
       </li>
       {% endfor %}

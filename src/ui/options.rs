@@ -249,6 +249,8 @@ pub struct Look {
     pub show_values: Option<bool>,
     /// Neighbouring equal states become one span.
     pub merge: bool,
+    /// Milliseconds after which a state no longer counts as held.
+    pub gap_after: Option<i64>,
     /// Height in pixels, opacity and outline of state spans, and where their words sit.
     pub row_height: u32,
     pub span_opacity: String,
@@ -316,6 +318,7 @@ impl Look {
                 _ => None,
             },
             merge: options["mergeValues"] != false,
+            gap_after: options["insertNulls"].as_i64().filter(|ms| *ms > 0),
             row_height: (options["rowHeight"].as_f64().unwrap_or(0.9).clamp(0.1, 1.0) * 27.0).round() as u32,
             span_opacity: panel["fieldConfig"]["defaults"]["custom"]["fillOpacity"]
                 .as_f64()

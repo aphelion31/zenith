@@ -172,6 +172,7 @@ struct View<'a> {
     problem: Option<String>,
     entries: &'a [Entry],
     cut: bool,
+    pictures: bool,
 }
 
 pub async fn draw(l: &Listing<'_>) -> Result<String, Error> {
@@ -193,6 +194,7 @@ pub async fn draw(l: &Listing<'_>) -> Result<String, Error> {
         problem,
         entries: &found[..found.len().min(MAX_ITEMS)],
         cut: found.len() > MAX_ITEMS,
+        pictures: l.flag("showImage", true),
     })
 }
 
