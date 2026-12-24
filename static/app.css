@@ -467,3 +467,16 @@ pre.scroll { margin: 0; font-size: 0.8125rem; white-space: pre-wrap; overflow-wr
 .board-canvas { display: block; max-width: none; height: auto; font-size: 0.875rem; }
 .board-canvas rect, .board-canvas ellipse { fill: var(--background); stroke: currentColor; stroke-width: 1.5; }
 .board-canvas text { fill: var(--foreground); }
+
+/* Table panels */
+.scroll .data th, .scroll .data td { text-align: left; }
+.scroll .data .a-right { text-align: right; }
+.scroll .data .a-center { text-align: center; }
+.data thead a:hover { text-decoration: underline; }
+.data td.tint:not([class*="level-"]) { background: var(--muted); }
+.data td.tint.level-ok, .data td.tint.level-warn, .data td.tint.level-bad { background: color-mix(in srgb, currentColor 14%, transparent); }
+.data td .meter { min-width: 4rem; height: 0.5rem; }
+.data.tall td { padding-block: 0.75rem; }
+.data.taller td { padding-block: 1.25rem; }
+.results { margin-bottom: 0.5rem; font-size: 0.875rem; }
+.results a[aria-current] { font-weight: 600; text-decoration-thickness: 2px; }
