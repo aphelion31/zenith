@@ -254,6 +254,15 @@ fn general() -> Vec<Field> {
                 ("AutoGridLayout", "As equal boxes that wrap"),
             ],
         ),
+        choice(
+            "preferences.layout.kind",
+            "Default layout, used when none is chosen above",
+            Choice,
+            &[
+                ("", "Where each one is placed"),
+                ("AutoGridLayout", "As equal boxes that wrap"),
+            ],
+        ),
         field(
             "layout.spec.maxColumnCount",
             "Equal boxes: most side by side, 1 to 10",

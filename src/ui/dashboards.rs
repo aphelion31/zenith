@@ -12,7 +12,7 @@ use askama::Template;
 use axum::{
     Extension, Form, Json, Router,
     extract::{Path, Query, State},
-    http::{StatusCode, header},
+    http::{HeaderMap, StatusCode, header},
     response::{IntoResponse as _, Redirect, Response},
     routing::get,
 };
@@ -38,7 +38,7 @@ use super::{
 use crate::platform;
 use crate::{
     AppState, access,
-    dashboards::{folders, library, preferences, search, store},
+    dashboards::{folders, library, preferences, schema_v2, search, store},
     data::query::{Range, duration, finish_panel, run_queries},
     error::Error,
     frame::{Frame, Values},
@@ -1049,8 +1049,9 @@ async fn view_slug(
     me: Result<Session, Error>,
     params: Query<Vec<(String, String)>>,
     Path((uid, _)): Path<(String, String)>,
+    headers: HeaderMap,
 ) -> Response {
-    view(base, pool, me, params, Path(uid)).await
+    view(base, pool, me, params, Path(uid), headers).await
 }
 
 /// The page's address with one parameter set to `value`.
@@ -1070,8 +1071,9 @@ async fn view(
     me: Result<Session, Error>,
     Query(pairs): Query<Vec<(String, String)>>,
     Path(uid): Path<String>,
+    headers: HeaderMap,
 ) -> Response {
-    screen(base, pool, me, pairs, uid, false).await
+    screen(base, pool, me, pairs, uid, false, headers.contains_key("hx-request")).await
 }
 
 /// One panel without the page around it, for a frame or a wall screen.
@@ -1082,7 +1084,7 @@ async fn solo(
     Query(pairs): Query<Vec<(String, String)>>,
     Path(uid): Path<String>,
 ) -> Response {
-    screen(base, pool, me, pairs, uid, true).await
+    screen(base, pool, me, pairs, uid, true, true).await
 }
 
 async fn solo_slug(
@@ -1101,6 +1103,7 @@ async fn export(
     State(pool): State<PgPool>,
     me: Result<Session, Error>,
     Path(uid): Path<String>,
+    Query(asked): Query<HashMap<String, String>>,
 ) -> Response {
     let found = match me {
         Ok(me) => load(&pool, &me, uid).await,
@@ -1117,6 +1120,9 @@ async fn export(
         .chars()
         .filter(|c| c.is_ascii_alphanumeric() || "-_".contains(*c))
         .collect();
+    if asked.get("schema").is_some_and(|s| s == "v2") {
+        board = schema_v2::version_two(&board);
+    }
     let headers = [(
         header::CONTENT_DISPOSITION,
         format!("attachment; filename=\"{name}.json\""),
@@ -1131,6 +1137,8 @@ async fn screen(
     pairs: Vec<(String, String)>,
     uid: String,
     solo: bool,
+    // A refresh of an open page or a frame, which is not another view.
+    polled: bool,
 ) -> Response {
     let (shell, me) = match open(&base, &pool, me, "dashboards").await {
         Ok(opened) => opened,
@@ -1254,6 +1262,7 @@ async fn screen(
         root: Some(base.url("")),
     });
     let bare: Vec<(String, String)> = pairs.iter().filter(|(k, _)| !table::owns(k)).cloned().collect();
+    let mut queried = 0;
     let mut running = tokio::task::JoinSet::new();
     // What panels that link elsewhere need to know about this page.
     let about = json!({ "base": base.url(""), "uid": uid, "query": format!("{time}&{chosen}") });
@@ -1262,6 +1271,7 @@ async fn screen(
             mut panel, row, rule, ..
         } = placed;
         panel["__page"] = about.clone();
+        queried += panel["targets"].as_array().map_or(0, Vec::len);
         let (pool, org_id, range) = (pool.clone(), me.org_id, when.range);
         let account = (me.account_id, me.org_role.clone());
         let edit = panel["id"]
@@ -1326,6 +1336,23 @@ async fn screen(
         }
     }
     drawn.sort_by_key(|(i, ..)| *i);
+    let failed_panels = drawn.iter().filter(|(_, view, _)| !view.errors.is_empty()).count();
+    let used = sqlx::query(
+        "INSERT INTO dashboard_usage (dashboard_id, day, views, queries, errors)
+         SELECT id, current_date, $3, $4, $5 FROM dashboard WHERE org_id = $1 AND uid = $2
+         ON CONFLICT (dashboard_id, day) DO UPDATE SET views = dashboard_usage.views + excluded.views,
+             queries = dashboard_usage.queries + excluded.queries, errors = dashboard_usage.errors + excluded.errors",
+    )
+    .bind(me.org_id)
+    .bind(&uid)
+    .bind(i64::from(!polled))
+    .bind(queried as i64)
+    .bind(failed_panels as i64)
+    .execute(&pool)
+    .await;
+    if let Err(error) = used {
+        tracing::warn!(%error, "could not count the use of the dashboard");
+    }
 
     // Picked variables and opened rows travel with every link of this page.
     let carried = |key: &str| {

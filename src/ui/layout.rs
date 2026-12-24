@@ -87,7 +87,13 @@ impl Auto {
 
 /// `layout` in the shape of the dashboard schema, `None` for the free grid.
 pub fn auto(board: &Value) -> Option<Auto> {
-    let layout = &board["layout"];
+    // A dashboard that says nothing about its layout follows its own default.
+    let own = &board["layout"];
+    let layout = if own["kind"].is_string() {
+        own
+    } else {
+        &board["preferences"]["layout"]
+    };
     if layout["kind"] != "AutoGridLayout" {
         return None;
     }

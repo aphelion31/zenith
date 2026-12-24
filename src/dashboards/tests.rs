@@ -284,7 +284,7 @@ async fn search_filters_by_text_tag_folder_type_and_star(pool: PgPool) {
         json!([{ "term": "infra", "count": 2 }, { "term": "prod", "count": 1 }])
     );
     let (_, sorting) = get(&pool, "/api/search/sorting").await;
-    assert_eq!(sorting["sortOptions"].as_array().unwrap().len(), 2);
+    assert_eq!(sorting["sortOptions"].as_array().unwrap().len(), 5);
 
     let star = "/api/user/stars/dashboard/uid/disk";
     assert_eq!(outsider(&pool, "POST", star, None).await, 404);
