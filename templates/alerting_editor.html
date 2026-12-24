@@ -63,6 +63,10 @@
         <input class="input" id="value{{ loop.index0 }}" name="value{{ loop.index0 }}" value="{{ c.step.value }}" inputmode="decimal">
         <label for="value2{{ loop.index0 }}">Second threshold, for ranges</label>
         <input class="input" id="value2{{ loop.index0 }}" name="value2{{ loop.index0 }}" value="{{ c.step.value2 }}" inputmode="decimal">
+        <label for="unload{{ loop.index0 }}">Recovery threshold, optional. Once firing, it recovers only past this</label>
+        <input class="input" id="unload{{ loop.index0 }}" name="unload{{ loop.index0 }}" value="{{ c.step.unload }}" inputmode="decimal">
+        <label for="unload2{{ loop.index0 }}">Second recovery threshold, for ranges</label>
+        <input class="input" id="unload2{{ loop.index0 }}" name="unload2{{ loop.index0 }}" value="{{ c.step.unload2 }}" inputmode="decimal">
       </div>
     </details>
   </fieldset>

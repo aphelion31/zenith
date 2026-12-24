@@ -112,6 +112,25 @@ struct Step {
     test: String,
     value: String,
     value2: String,
+    /// The recovery threshold, empty for none.
+    unload: String,
+    unload2: String,
+}
+
+/// The test a recovery threshold starts from: the mirror of the threshold's own.
+fn mirrored(test: &str) -> &'static str {
+    match test {
+        "gt" => "lt",
+        "lt" => "gt",
+        "gte" => "lte",
+        "lte" => "gte",
+        "eq" => "ne",
+        "ne" => "eq",
+        "within_range" => "outside_range",
+        "outside_range" => "within_range",
+        "within_range_included" => "outside_range_included",
+        _ => "within_range_included",
+    }
 }
 
 impl Step {
@@ -138,6 +157,10 @@ impl Step {
         if step.source == EXPRESSION || step.source == "-100" {
             let evaluator = &model["conditions"][0]["evaluator"];
             let number = |i: usize| evaluator["params"][i].as_f64().map(|v| v.to_string());
+            let unload = &model["conditions"][0]["unloadEvaluator"]["params"];
+            let held = |i: usize| unload[i].as_f64().map(|v| v.to_string()).unwrap_or_default();
+            step.unload = held(0);
+            step.unload2 = held(1);
             step.source = EXPRESSION.into();
             step.kind = text(&model["type"]);
             step.text = text(&model["expression"]);
@@ -178,11 +201,38 @@ impl Step {
                         v.parse::<f64>()
                             .map_err(|_| format!("{name}: the threshold needs a number"))
                     };
-                    let mut params = vec![number(&self.value)?];
-                    if self.test.contains("range") {
-                        params.push(number(&self.value2)?);
+                    let bounds = |first: &str, second: &str| {
+                        let mut params = vec![number(first)?];
+                        if self.test.contains("range") {
+                            params.push(number(second)?);
+                        }
+                        Ok::<_, String>(params)
+                    };
+                    let params = bounds(&self.value, &self.value2)?;
+                    // Only the first condition is on the form, everything else in the list stays.
+                    let mut conditions = model["conditions"].as_array().cloned().unwrap_or_default();
+                    if !conditions.first().is_some_and(Value::is_object) {
+                        conditions = vec![json!({})];
                     }
-                    model["conditions"] = json!([{ "evaluator": { "type": self.test, "params": params } }]);
+                    let first = &mut conditions[0];
+                    let same = first["evaluator"]["type"] == self.test.as_str();
+                    if !first["evaluator"].is_object() {
+                        first["evaluator"] = json!({});
+                    }
+                    first["evaluator"]["type"] = json!(self.test);
+                    first["evaluator"]["params"] = json!(params);
+                    if self.unload.is_empty() {
+                        if let Some(first) = first.as_object_mut() {
+                            first.remove("unloadEvaluator");
+                        }
+                    } else {
+                        let params = bounds(&self.unload, &self.unload2)?;
+                        if !(same && first["unloadEvaluator"].is_object()) {
+                            first["unloadEvaluator"] = json!({ "type": mirrored(&self.test) });
+                        }
+                        first["unloadEvaluator"]["params"] = json!(params);
+                    }
+                    model["conditions"] = json!(conditions);
                 }
                 _ => {}
             }
@@ -234,7 +284,14 @@ impl Step {
                 if self.test.contains("range") {
                     bound = format!("{bound} and {}", self.value2);
                 }
-                let what = format!("{} is {} {bound}", self.text, label(&TESTS, &self.test));
+                let mut what = format!("{} is {} {bound}", self.text, label(&TESTS, &self.test));
+                if !self.unload.is_empty() {
+                    let mut bound = self.unload.clone();
+                    if self.test.contains("range") {
+                        bound = format!("{bound} and {}", self.unload2);
+                    }
+                    what = format!("{what}, recovery threshold {bound}");
+                }
                 ("Threshold".into(), what)
             }
             kind => (label(&KINDS, kind), self.text.clone()),
@@ -284,7 +341,8 @@ fn parse_lines(typed: &str, what: &str) -> Result<BTreeMap<String, String>, Stri
 
 impl Draft {
     fn blank(folder: String, sources: &[Source]) -> Self {
-        let source = sources.first().map(|s| s.uid.clone()).unwrap_or_default();
+        let source = sources.iter().find(|s| s.usable);
+        let source = source.map(|s| s.uid.clone()).unwrap_or_default();
         Self {
             folder,
             condition: "C".into(),
@@ -360,6 +418,8 @@ impl Draft {
                         test: of("test"),
                         value: of("value"),
                         value2: of("value2"),
+                        unload: of("unload"),
+                        unload2: of("unload2"),
                     }
                 })
             })
@@ -484,7 +544,7 @@ pub(super) async fn view(
     let found = async {
         let Json(rule) = rules::read(me.clone(), State(pool.clone()), Path(uid.clone())).await?;
         let groups = groups(&pool, &me, Some(&uid)).await?;
-        let sources = sources(&pool, me.org_id).await?;
+        let sources = sources(&pool, &me).await?;
         Ok::<_, Error>((rule, groups, sources))
     };
     let (rule, found, sources) = match found.await {
@@ -632,7 +692,7 @@ async fn desk(base: &Base, pool: &PgPool, me: Result<Session, Error>, uid: Optio
     if old.is_none() && folders.is_empty() && me.require_editor().is_err() {
         return Err(StatusCode::FORBIDDEN);
     }
-    let sources = sources(pool, me.org_id).await.map_err(fail)?;
+    let sources = sources(pool, &me).await.map_err(fail)?;
     Ok(Desk {
         shell,
         me,
@@ -673,13 +733,14 @@ async fn editor(
     let receivers = choices(&receivers, &draft.receiver);
 
     let mut targets = vec![("", "The default for recorded metrics")];
-    let prometheus = desk.sources.iter().filter(|s| s.kind == "prometheus");
+    let prometheus = desk.sources.iter().filter(|s| s.usable && s.kind == "prometheus");
     targets.extend(prometheus.map(|s| (s.uid.as_str(), s.name.as_str())));
     let targets = choices(&targets, &draft.target);
     let mut sources: Vec<(&str, String)> = vec![("", "Not used".into()), (EXPRESSION, "Expression".into())];
     sources.extend(
         desk.sources
             .iter()
+            .filter(|s| s.usable)
             .map(|s| (s.uid.as_str(), format!("{} ({})", s.name, s.kind))),
     );
     let sources: Vec<(&str, &str)> = sources.iter().map(|(v, l)| (*v, l.as_str())).collect();
@@ -823,14 +884,24 @@ async fn save(pool: &PgPool, me: Session, old: Option<&Rule>, rule: Rule, every:
                 .uid
         }
     };
-    if let Ok(wanted) = every.parse() {
-        let Json(mut group) = rule_groups::read(me.clone(), State(pool.clone()), Path(place.clone())).await?;
-        if group.interval != wanted {
-            group.interval = wanted;
-            let _ = rule_groups::save(me, State(pool.clone()), Path(place), Json(group)).await?;
+    if let Err(error) = set_interval(pool, me.clone(), place, every).await {
+        // A new rule must not stay behind a form that says it failed: saving again would collide.
+        if old.is_none() {
+            rules::remove(me, State(pool.clone()), Path(uid)).await?;
         }
+        return Err(error);
     }
     Ok(uid)
+}
+
+async fn set_interval(pool: &PgPool, me: Session, place: (String, String), every: &str) -> Result<(), Error> {
+    let Ok(wanted) = every.parse() else { return Ok(()) };
+    let Json(mut group) = rule_groups::read(me.clone(), State(pool.clone()), Path(place.clone())).await?;
+    if group.interval != wanted {
+        group.interval = wanted;
+        let _ = rule_groups::save(me, State(pool.clone()), Path(place), Json(group)).await?;
+    }
+    Ok(())
 }
 
 async fn submit(

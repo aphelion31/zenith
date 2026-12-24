@@ -478,3 +478,103 @@ async fn the_export_page_links_every_file(pool: PgPool) {
     let (status, _, html) = send(&pool, "user", "/alerting/export", None).await;
     assert!(status == 200 && html.contains("/api/v1/provisioning/policies/export?format=hcl&download=true"));
 }
+
+#[sqlx::test]
+async fn a_recovery_threshold_is_shown_and_unknown_condition_fields_stay(pool: PgPool) {
+    setup(&pool).await;
+    let posted = form("Load", "90", "save") + "&unload1=80";
+    let (status, location, html) = send(&pool, "superadmin", "/alerting/new", Some(&posted)).await;
+    assert_eq!(status, 303, "{html}");
+    let uid = location.strip_prefix("/alerting/rules/").unwrap();
+    let mut rule = stored(&pool, uid).await.1;
+    let condition = &mut rule["data"][1]["model"]["conditions"][0];
+    assert_eq!(condition["unloadEvaluator"], json!({ "type": "lt", "params": [80.0] }));
+    condition["operator"] = json!({ "type": "and" });
+    api(&pool, "PUT", &format!("{RULES}/{uid}"), rule).await;
+
+    let edit = format!("{location}/edit");
+    let (_, _, html) = send(&pool, "superadmin", &edit, None).await;
+    assert!(html.contains("name=\"unload1\" value=\"80\""), "{html}");
+    let (status, _, html) = send(&pool, "superadmin", &edit, Some(&posted)).await;
+    assert_eq!(status, 303, "{html}");
+    let condition = stored(&pool, uid).await.1["data"][1]["model"]["conditions"][0].clone();
+    assert_eq!(condition["operator"]["type"], "and");
+    assert_eq!(condition["unloadEvaluator"]["params"], json!([80.0]));
+
+    let cleared = form("Load", "90", "save");
+    assert_eq!(send(&pool, "superadmin", &edit, Some(&cleared)).await.0, 303);
+    let condition = stored(&pool, uid).await.1["data"][1]["model"]["conditions"][0].clone();
+    assert!(condition["unloadEvaluator"].is_null() && condition["operator"].is_object());
+}
+
+/// Makes `user` an Editor and closes the data source `closed` to everyone but admins.
+async fn editor_with_a_closed_source(pool: &PgPool) {
+    setup(pool).await;
+    send(pool, "user", "/alerting", None).await;
+    let found = call(pool, "GET", "/api/org/users?query=user@", ADMIN, None).await.1;
+    let member = format!("/api/org/users/{}", found[0]["userId"]);
+    api(pool, "PATCH", &member, json!({ "role": "Editor" })).await;
+    let source = json!({ "name": "Payroll numbers", "uid": "closed", "type": "testdata" });
+    api(pool, "POST", "/api/datasources", source).await;
+    let only_admins = json!({ "permissions": [
+        { "builtInRole": "Viewer", "permission": "" }, { "builtInRole": "Editor", "permission": "" }
+    ] });
+    api(pool, "POST", "/api/access-control/datasources/closed", only_admins).await;
+}
+
+#[sqlx::test]
+async fn editors_are_offered_only_data_sources_they_may_query(pool: PgPool) {
+    editor_with_a_closed_source(&pool).await;
+    let (status, _, html) = send(&pool, "user", "/alerting/new", None).await;
+    assert!(
+        status == 200 && html.contains("Test data") && !html.contains("Payroll numbers"),
+        "{html}"
+    );
+    let (_, _, html) = send(&pool, "superadmin", "/alerting/new", None).await;
+    assert!(html.contains("Payroll numbers"));
+}
+
+#[sqlx::test]
+async fn a_refused_group_interval_leaves_no_new_rule_behind(pool: PgPool) {
+    editor_with_a_closed_source(&pool).await;
+    add(&pool, "full", "Disk full").await;
+    let mut other = stored(&pool, "full").await.1;
+    other["data"][0]["datasourceUid"] = json!("closed");
+    api(&pool, "PUT", &format!("{RULES}/full"), other).await;
+
+    // Changing the interval rewrites the whole group, which this editor may not do.
+    let (status, _, html) = send(&pool, "user", "/alerting/new", Some(&form("Load", "7", "save"))).await;
+    assert_eq!(status, 403, "{html}");
+    let rules = call(&pool, "GET", RULES, ADMIN, None).await.1;
+    assert_eq!(rules.as_array().map(Vec::len), Some(1), "{rules}");
+}
+
+#[sqlx::test]
+async fn webhook_signing_tls_and_headers_are_set_without_showing_secrets(pool: PgPool) {
+    let posted = "kind=webhook&name=ops&s_url=https%3A%2F%2Fhooks.example%2Fx&s_headers=X-Team%3A+ops\
+                  &s_hmacConfig.secret=signing-key&s_hmacConfig.timestampHeader=X-Time\
+                  &s_tlsConfig.caCertificate=CA&s_tlsConfig.clientCertificate=CERT&s_tlsConfig.clientKey=private-key";
+    let (status, _, html) = send(&pool, "superadmin", "/alerting/contacts/new", Some(posted)).await;
+    assert_eq!(status, 303, "{html}");
+    let api_path = "/api/v1/provisioning/contact-points";
+    let saved = call(&pool, "GET", api_path, ADMIN, None).await.1[0].clone();
+    assert_eq!(saved["settings"]["headers"], json!({ "X-Team": "ops" }));
+    assert_eq!(saved["settings"]["hmacConfig"]["timestampHeader"], "X-Time");
+    assert_eq!(saved["settings"]["tlsConfig"]["clientCertificate"], "CERT");
+
+    let path = format!("/alerting/contacts/{}", saved["uid"].as_str().unwrap());
+    let (_, _, html) = send(&pool, "superadmin", &path, None).await;
+    assert!(
+        html.contains("X-Team: ops") && html.contains("value=\"X-Time\""),
+        "{html}"
+    );
+    assert!(!html.contains("signing-key") && !html.contains("private-key"));
+
+    let kept = posted
+        .replace("signing-key", "%5BREDACTED%5D")
+        .replace("private-key", "%5BREDACTED%5D");
+    let (status, _, html) = send(&pool, "superadmin", &path, Some(&kept)).await;
+    assert_eq!(status, 303, "{html}");
+    let again = call(&pool, "GET", api_path, ADMIN, None).await.1[0].clone();
+    assert_eq!(again["settings"], saved["settings"]);
+}

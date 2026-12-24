@@ -466,9 +466,28 @@ fn resample(query: &Value, items: Vec<Item>, range: Range) -> Result<Vec<Item>, 
         .collect()
 }
 
-/// 1 where the condition holds, 0 where it does not.
+/// 1 where the condition holds, 0 where it does not. With an `unloadEvaluator`, a series named in
+/// `loadedDimensions` is already firing and stays 1 until that one is met.
 fn threshold(query: &Value, items: Vec<Item>) -> Result<Vec<Item>, String> {
-    let evaluator = &query["conditions"][0]["evaluator"];
+    let condition = &query["conditions"][0];
+    let start = evaluation(&condition["evaluator"])?;
+    let stop = match &condition["unloadEvaluator"] {
+        Value::Null => None,
+        unload => Some(evaluation(unload)?),
+    };
+    let loaded: Vec<Labels> = serde_json::from_value(query["loadedDimensions"].clone()).unwrap_or_default();
+    let judge = |item: Item| {
+        let stop = stop.as_ref().filter(|_| loaded.contains(&item.labels));
+        let test = |v: f64| stop.map_or_else(|| start(v), |stop| !stop(v));
+        let Operand::Items(mut judged) = map(Operand::Items(vec![item]), |v| v.map(|v| truth(test(v)))) else {
+            unreachable!("map keeps the shape of its operand");
+        };
+        judged.remove(0)
+    };
+    Ok(items.into_iter().map(judge).collect())
+}
+
+fn evaluation(evaluator: &Value) -> Result<Box<dyn Fn(f64) -> bool>, String> {
     let param = |i: usize| {
         evaluator["params"][i]
             .as_f64()
@@ -491,10 +510,7 @@ fn threshold(query: &Value, items: Vec<Item>) -> Result<Vec<Item>, String> {
         "outside_range_included" => Box::new(move |v| v <= low || v >= high),
         other => return Err(format!("Unknown threshold type '{other}'")),
     };
-    let Operand::Items(items) = map(Operand::Items(items), |v| v.map(|v| truth(test(v)))) else {
-        unreachable!("map keeps the shape of its operand");
-    };
-    Ok(items)
+    Ok(test)
 }
 
 // Classic conditions: the single expression of old alert rules.
