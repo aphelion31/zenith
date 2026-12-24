@@ -4,6 +4,7 @@ use anyhow::{Context as _, bail};
 use axum::http::{HeaderName, HeaderValue, header};
 use axum::response::Response;
 use axum::{Json, Router, extract::State, http::StatusCode, routing::get};
+use axum::{extract::Request, middleware::Next, response::IntoResponse as _};
 use serde_json::{Map, Value, json};
 use sqlx::PgPool;
 
@@ -85,6 +86,11 @@ fn limit(value: &str) -> bool {
 
 /// Every optional setting. `section.key` is read from `ZENITH_SECTION_KEY`.
 const SETTINGS: &[(&str, Check)] = &[
+    ("datasources.datasource_limit", positive),
+    ("public_dashboards.enabled", flag),
+    ("query_history.enabled", flag),
+    ("snapshots.enabled", flag),
+    ("unified_alerting.execute_alerts", flag),
     ("security.allow_embedding", flag),
     ("security.content_security_policy", flag),
     ("security.content_security_policy_template", policy),
@@ -250,11 +256,66 @@ pub fn secure(router: Router, headers: Vec<(HeaderName, HeaderValue)>) -> Router
     }))
 }
 
+/// Features that a setting can switch off, by the paths that belong to them.
+fn switched_off(path: &str, off: &[&str]) -> bool {
+    off.iter().any(|key| match *key {
+        "public_dashboards.enabled" => path.starts_with("/api/public/") || path.contains("/public-dashboards"),
+        "query_history.enabled" => path.starts_with("/api/query-history"),
+        "snapshots.enabled" => path.starts_with("/api/snapshots") || path.starts_with("/api/dashboard/snapshots"),
+        _ => false,
+    })
+}
+
+/// Answers 404 on the paths of features that are switched off.
+pub fn switches(router: Router, settings: &Settings) -> Router {
+    let off: Vec<&'static str> = settings
+        .iter()
+        .filter(|(_, value)| value == "false")
+        .map(|(key, _)| *key)
+        .collect();
+    router.layer(axum::middleware::from_fn(move |request: Request, next: Next| {
+        let gone = switched_off(request.uri().path(), &off);
+        async move {
+            if gone {
+                Error::new(StatusCode::NOT_FOUND, "This feature is switched off").into_response()
+            } else {
+                next.run(request).await
+            }
+        }
+    }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::access::testing::*;
     use tower::ServiceExt as _;
+
+    #[tokio::test]
+    async fn switched_off_features_are_not_found() {
+        let status = |pairs: &[(&str, &str)], path: &'static str| {
+            let router = Router::new().route("/{*path}", get(|| async { "ok" }));
+            let router = switches(router, &from(pairs).unwrap());
+            async move {
+                let request = axum::http::Request::get(path).body(axum::body::Body::empty()).unwrap();
+                router.oneshot(request).await.unwrap().status().as_u16()
+            }
+        };
+        for (key, path) in [
+            ("ZENITH_PUBLIC_DASHBOARDS_ENABLED", "/api/public/dashboards/t"),
+            (
+                "ZENITH_PUBLIC_DASHBOARDS_ENABLED",
+                "/api/dashboards/uid/d/public-dashboards",
+            ),
+            ("ZENITH_QUERY_HISTORY_ENABLED", "/api/query-history"),
+            ("ZENITH_SNAPSHOTS_ENABLED", "/api/snapshots"),
+            ("ZENITH_SNAPSHOTS_ENABLED", "/api/dashboard/snapshots"),
+        ] {
+            assert_eq!(status(&[(key, "false")], path).await, 404, "{path}");
+            assert_eq!(status(&[(key, "true")], path).await, 200, "{path}");
+            assert_eq!(status(&[(key, "false")], "/api/dashboards/uid/d").await, 200);
+        }
+    }
 
     #[tokio::test]
     async fn security_settings_become_response_headers() {

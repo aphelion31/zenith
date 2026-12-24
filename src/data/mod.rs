@@ -323,6 +323,20 @@ async fn create(
     new.secure_json_data.retain(|_, value| !value.is_empty());
     let secrets = key.seal(&format!("{}:{}", me.org_id, new.uid), &new.secure_json_data)?;
     let mut tx = pool.begin().await?;
+    // datasources.datasource_limit, per org.
+    let full: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM server_setting WHERE key = 'datasources.datasource_limit'
+         AND value::bigint <= (SELECT count(*) FROM data_source WHERE org_id = $1))",
+    )
+    .bind(me.org_id)
+    .fetch_one(&mut *tx)
+    .await?;
+    if full {
+        return Err(Error::new(
+            StatusCode::FORBIDDEN,
+            "This org has its full number of data sources",
+        ));
+    }
     if new.is_default {
         sqlx::query("UPDATE data_source SET is_default = false WHERE org_id = $1")
             .bind(me.org_id)

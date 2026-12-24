@@ -927,3 +927,16 @@ async fn alertmanager_health(pool: PgPool) {
     assert_eq!(health.0, 200, "{}", health.1);
     assert!(seen.lock().unwrap()[0].starts_with("/alertmanager/api/v2/status"));
 }
+
+#[sqlx::test]
+async fn an_org_holds_no_more_data_sources_than_the_limit(pool: PgPool) {
+    sqlx::query("INSERT INTO server_setting (key, value) VALUES ('datasources.datasource_limit', '1')")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let add = |uid: &'static str| {
+        let body = json!({ "name": uid, "uid": uid, "type": "testdata" });
+        crate::access::testing::status(&pool, "POST", "/api/datasources", crate::access::testing::ROOT, body)
+    };
+    assert_eq!((add("one").await, add("two").await), (200, 403));
+}
