@@ -1921,7 +1921,7 @@ toggle	grafana.dashboardsAutoHeightPanels	done
 toggle	grafana.dedicatedGrafanaComProxyAPIToken	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	grafana.deprecationsV14	n/a	Switches parts of the upstream plugin catalogue and extension system, Zenith loads no plugins
 toggle	grafana.draftDashboards	done
-toggle	grafana.dynamicTraceToLogs	todo	The trace view has no link to the logs of a span
+toggle	grafana.dynamicTraceToLogs	done
 toggle	grafana.enableScopesFirstMode	done	While an org has a default scope, one always applies
 toggle	grafana.exploreMetricsSidebar	done
 toggle	grafana.extensionSidebarFloating	n/a	Depends on the hosted upstream assistant service
@@ -2038,7 +2038,7 @@ toggle	lokiQuerySplitting	done
 toggle	lokiRunQueriesInParallel	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
 toggle	lokiShardSplitting	todo	Loki queries are not split by stream shard
 toggle	managedPluginsV2	n/a	No plugin runtime to switch
-toggle	metricsFromProfiles	todo	Metrics cannot be created from profiles
+toggle	metricsFromProfiles	done
 toggle	mlExpressions	n/a	Needs the hosted upstream Machine Learning app
 toggle	multiTenantTempCredentials	n/a	Signs in through the hosted upstream service, Zenith assumes roles directly
 toggle	newClickhouseConfigPageDesign	n/a	ClickHouse is a plugin that is not among the data sources of Zenith
@@ -2069,7 +2069,7 @@ toggle	pluginsAutoUpdate	n/a	No plugin runtime to switch
 toggle	pluginsForceTls13	n/a	No plugin runtime to switch
 toggle	preferLibraryPanelTitle	done
 toggle	preserveDashboardStateWhenNavigating	done
-toggle	profilesHeatmap	todo	Pyroscope profiles cannot be shown as a heatmap
+toggle	profilesHeatmap	todo	Needs Pyroscope's heatmap query, whose request and answer are not in our reference checkout
 toggle	prometheusAzureOverrideAudience	todo	Prometheus data sources cannot sign in with Azure, so there is no audience to override
 toggle	prometheusSpecialCharsInLabelValues	done	Ad hoc filters escape quotes and backslashes in values
 toggle	prometheusTypeMigration	n/a	Switches a step of an upstream data migration, Zenith has no old data to move

@@ -104,6 +104,10 @@ fn duration(seconds: u32) -> String {
 }
 
 /// One query or expression as the form holds it.
+fn is_profiles(kind: &str) -> bool {
+    matches!(kind, "pyroscope" | "grafana-pyroscope-datasource")
+}
+
 #[derive(Clone, Default)]
 struct Step {
     name: String,
@@ -175,7 +179,9 @@ impl Step {
         } else {
             step.window = duration(query.relative_time_range.from);
             let kind = sources.iter().find(|s| s.uid == step.source);
-            if let Some(key) = kind.and_then(|s| query_key(&s.kind)) {
+            if kind.is_some_and(|s| is_profiles(&s.kind)) {
+                step.text = format!("{}{}", text(&model["profileTypeId"]), text(&model["labelSelector"]));
+            } else if let Some(key) = kind.and_then(|s| query_key(&s.kind)) {
                 step.text = text(&model[key]);
             }
         }
@@ -246,7 +252,13 @@ impl Step {
                 .filter(|s| *s > to)
                 .ok_or_else(|| format!("{name}: look back looks like 10m or 1h"))?;
             let kind = sources.iter().find(|s| s.uid == self.source).map(|s| s.kind.as_str());
-            if let Some(key) = kind.and_then(query_key) {
+            if kind.is_some_and(is_profiles) {
+                // A rule records numbers over time, never the flame graph.
+                let at = self.text.find('{').unwrap_or(self.text.len());
+                model["profileTypeId"] = json!(self.text[..at].trim());
+                model["labelSelector"] = json!(&self.text[at..]);
+                model["queryType"] = json!("metrics");
+            } else if let Some(key) = kind.and_then(query_key) {
                 model[key] = json!(self.text);
                 if key == "stringInput" {
                     let scenario = if self.text.is_empty() {
@@ -1078,5 +1090,31 @@ async fn submit(
             let status = error.status();
             editor(&base, &pool, desk, draft, error.to_string(), None, status).await
         }
+    }
+}
+
+#[cfg(test)]
+mod profile_tests {
+    use super::*;
+
+    #[test]
+    fn a_profile_query_is_written_as_its_type_and_selector() {
+        let sources = [Source {
+            uid: "p".into(),
+            name: "P".into(),
+            kind: "pyroscope".into(),
+            usable: true,
+        }];
+        let step = Step {
+            name: "A".into(),
+            source: "p".into(),
+            window: "10m".into(),
+            text: r#"cpu:nanoseconds{service_name="api"}"#.into(),
+            ..Step::default()
+        };
+        let model = &step.query(None, &sources).unwrap()["model"];
+        assert_eq!(model["profileTypeId"], "cpu:nanoseconds");
+        assert_eq!(model["labelSelector"], r#"{service_name="api"}"#);
+        assert_eq!(model["queryType"], "metrics");
     }
 }

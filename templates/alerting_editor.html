@@ -51,7 +51,7 @@
     <select class="select" id="source{{ loop.index0 }}" name="source{{ loop.index0 }}">
       {% for (value, label) in c.sources %}<option value="{{ value }}"{% if *value == c.step.source %} selected{% endif %}>{{ label }}</option>{% endfor %}
     </select>
-    <label for="text{{ loop.index0 }}">Query, formula or input box</label>
+    <label for="text{{ loop.index0 }}">Query, formula or input box. Profiles are written as type{labels}</label>
     <textarea class="textarea mono" id="text{{ loop.index0 }}" name="text{{ loop.index0 }}" rows="2" spellcheck="false">{{ c.step.text }}</textarea>
     <label for="window{{ loop.index0 }}">Look back, or resample step, such as 10m</label>
     <input class="input" id="window{{ loop.index0 }}" name="window{{ loop.index0 }}" value="{{ c.step.window }}">
