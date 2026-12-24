@@ -175,6 +175,20 @@ fn transform_results(results: &mut BTreeMap<String, Outcome>, steps: &[Value]) -
     Ok(())
 }
 
+/// What a stored panel shows of its results: hidden queries only feed expressions, then the panel's
+/// transformations run.
+pub(crate) fn finish_panel(
+    results: &mut BTreeMap<String, Outcome>,
+    hidden: &[String],
+    panel: &Value,
+) -> Result<(), String> {
+    results.retain(|ref_id, _| !hidden.contains(ref_id));
+    match panel["transformations"].as_array() {
+        Some(steps) if !steps.is_empty() => transform_results(results, steps),
+        _ => Ok(()),
+    }
+}
+
 /// Runs data source queries and expressions for one org, keyed by refId. Each query is the JSON
 /// object of the query API. The caller has already checked that it may read this org.
 ///
