@@ -801,7 +801,8 @@ async fn draw_marked(
         }
         Some(Kind::Bar) if panels::has_categories(&panel, &frames) => {
             view.heading = None;
-            panels::categories(&id, &title, "", &panel, &frames)
+            let options = Options::read(&panel).with(&frames, page.root.as_deref());
+            panels::categories(&id, &title, "", &panel, &frames, options)
         }
         Some(chart_kind) => {
             let timed = matches!(chart_kind, Kind::Line | Kind::Bar);
@@ -821,7 +822,7 @@ async fn draw_marked(
                 unit: String::new(),
                 kind: chart_kind,
                 series,
-                options: Options::read(&panel),
+                options: Options::read(&panel).with(&frames, page.root.as_deref()),
             }
             .render_with(events)
         }
