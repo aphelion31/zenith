@@ -130,7 +130,7 @@ fn image_source(value: &str, root: Option<&str>) -> Option<String> {
         return (value.len() <= 100_000).then(|| value.to_owned());
     }
     let own = value.starts_with('/') && !value.starts_with("//") && !value.contains('\\');
-    Some(format!("{}{value}", root?)).filter(|_| own)
+    root.filter(|_| own).map(|root| format!("{root}{value}"))
 }
 
 fn length(values: &Values) -> usize {
