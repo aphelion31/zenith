@@ -149,6 +149,15 @@ async fn main() -> anyhow::Result<()> {
     }
     let secret = Secret::new(&required("ZENITH_SSO_SECRET")?)?;
     let pool = connect(&settings).await?;
+    if let Some(most) = platform::value(&settings, "database.max_idle_conn").and_then(|n| n.parse().ok()) {
+        let pool = pool.clone();
+        tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(Duration::from_secs(10)).await;
+                trim_idle(&pool, most).await;
+            }
+        });
+    }
     // `zenith migrate` still applies them when the server is told not to.
     if platform::value(&settings, "database.skip_migrations") != Some("true") {
         migrate(&pool, &settings).await?;
@@ -230,6 +239,16 @@ fn pool_options(settings: &platform::Settings) -> PgPoolOptions {
     match number("database.conn_max_lifetime") {
         Some(seconds) => pool.max_lifetime(Duration::from_secs(seconds.into())),
         None => pool,
+    }
+}
+
+/// Closes idle connections beyond `most`. sqlx has no such limit of its own.
+async fn trim_idle(pool: &PgPool, most: usize) {
+    while pool.num_idle() > most {
+        let Some(extra) = pool.try_acquire() else { return };
+        if let Err(error) = extra.close().await {
+            tracing::warn!(%error, "closing an idle database connection");
+        }
     }
 }
 
@@ -363,5 +382,15 @@ mod tests {
         let (status, body) = call(&pool, "GET", "/api/user", None, None).await;
         assert_eq!(status, 401);
         assert!(body["message"].is_string());
+    }
+
+    #[sqlx::test]
+    async fn only_so_many_connections_stay_idle(pool: sqlx::PgPool) {
+        let (a, b, c) = (pool.acquire().await, pool.acquire().await, pool.acquire().await);
+        drop((a.unwrap(), b.unwrap(), c.unwrap()));
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        assert_eq!(pool.num_idle(), 3);
+        super::trim_idle(&pool, 1).await;
+        assert_eq!(pool.num_idle(), 1);
     }
 }

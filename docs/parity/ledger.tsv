@@ -764,7 +764,7 @@ config	database.instrument_queries	todo
 config	database.isolation_level	n/a	The setting applies to MySQL only and Zenith stores its data in PostgreSQL
 config	database.locking_attempt_timeout_sec	done
 config	database.log_queries	done
-config	database.max_idle_conn	todo
+config	database.max_idle_conn	done	Idle connections beyond it are closed every ten seconds
 config	database.max_open_conn	done
 config	database.migration_locking	n/a	Migrations always take a database lock
 config	database.mysql_interpolate_params	n/a	PostgreSQL only, configured by one URL in ZENITH_DATABASE_URL

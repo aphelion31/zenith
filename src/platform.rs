@@ -444,6 +444,7 @@ const SETTINGS: &[(&str, Check)] = &[
     ("tracing.opentelemetry.otlp.address", |v| {
         v.starts_with("http://") || v.starts_with("https://")
     }),
+    ("database.max_idle_conn", count),
     ("database.max_open_conn", positive),
     ("database.conn_max_lifetime", positive),
     ("database.log_queries", flag),
