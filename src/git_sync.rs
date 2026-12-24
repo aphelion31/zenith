@@ -181,8 +181,10 @@ pub async fn add(pool: &PgPool, me: &Session, new: New) -> Result<(), Error> {
     if kind == "local" {
         // A folder of the server is not one org's to choose.
         me.require_admin()?;
-        if !hosts::inside(&new.url) {
-            return Err(bad("Give a folder name below repositories in the provisioning folder"));
+        if !hosts::inside(&new.url) && hosts::folder(pool, &new.url).await.is_err() {
+            return Err(bad(
+                "Give a folder name below repositories in the provisioning folder, or a permitted path",
+            ));
         }
     } else if !secure(&limits, &new.url) || new.url.len() > 2000 {
         return Err(bad("Give the https address of a .tar.gz archive of the repository"));
@@ -249,10 +251,13 @@ async fn one(pool: &PgPool, me: &Session, id: i64) -> Result<Repository, Error> 
 /// Dashboards already read stay; they are ordinary dashboards.
 pub async fn remove(pool: &PgPool, me: &Session, id: i64) -> Result<(), Error> {
     one(pool, me, id).await?;
-    sqlx::query("DELETE FROM git_sync WHERE id = $1")
+    let done = sqlx::query("DELETE FROM git_sync WHERE id = $1 AND NOT bootstrap")
         .bind(id)
         .execute(pool)
         .await?;
+    if done.rows_affected() == 0 {
+        return Err(bad("This repository comes from provisioning.bootstrap_path"));
+    }
     Ok(())
 }
 
@@ -513,10 +518,50 @@ pub async fn run(pool: PgPool) {
     let mut every = tokio::time::interval(Duration::from_secs(30));
     loop {
         every.tick().await;
+        if let Err(error) = bootstrap(&pool).await {
+            tracing::warn!(%error, "registering the bootstrap repository");
+        }
         if let Err(error) = due(&pool).await {
             tracing::warn!(%error, "reading repositories");
         }
     }
+}
+
+/// Keeps the local repository of `provisioning.bootstrap_path` registered in the first org.
+/// When the setting is emptied or changed, the old one goes with the dashboards it made.
+async fn bootstrap(pool: &PgPool) -> anyhow::Result<()> {
+    let path = crate::platform::stored(pool, "provisioning.bootstrap_path").await;
+    let old: Option<(i64, i64)> =
+        sqlx::query_as("SELECT id, org_id FROM git_sync WHERE bootstrap AND url IS DISTINCT FROM $1")
+            .bind(&path)
+            .fetch_optional(pool)
+            .await?;
+    if let Some((id, org_id)) = old {
+        let me = provision::system(pool, org_id).await?;
+        prune(pool, &me, id, &[]).await.map_err(anyhow::Error::msg)?;
+        sqlx::query("DELETE FROM git_sync WHERE id = $1")
+            .bind(id)
+            .execute(pool)
+            .await?;
+    }
+    let limits = limits(pool).await?;
+    let local = limits.types.split(['|', ',']).any(|kind| kind.trim() == "local");
+    let Some(path) = path.filter(|_| limits.enabled && local) else {
+        return Ok(());
+    };
+    let sealed = Key::from_env()
+        .seal(&owner(1), &Secrets::from([("token".to_owned(), String::new())]))
+        .map_err(|error| anyhow::anyhow!("{error}"))?;
+    sqlx::query(
+        "INSERT INTO git_sync (org_id, url, token, path, folder, interval_minutes, kind, bootstrap)
+         SELECT id, $1, $2, '', '', $3, 'local', true FROM org WHERE id = 1 ON CONFLICT DO NOTHING",
+    )
+    .bind(path)
+    .bind(sealed)
+    .bind(((limits.interval + 59) / 60).clamp(1, 10_080) as i32)
+    .execute(pool)
+    .await?;
+    Ok(())
 }
 
 /// Writes a dashboard into the repository: into its file, or a new one named after its uid.
@@ -806,6 +851,47 @@ mod tests {
         ] {
             assert!(calls.contains(call), "{calls}");
         }
+    }
+
+    #[sqlx::test]
+    async fn the_bootstrap_folder_is_registered_and_only_permitted_paths_are_read(pool: PgPool) {
+        let root = std::env::temp_dir().join(format!("zenith-bootstrap-{}", std::process::id()));
+        std::fs::create_dir_all(root.join("mounted")).unwrap();
+        std::fs::create_dir_all(root.join("other")).unwrap();
+        std::fs::write(root.join("mounted/a.json"), r#"{"uid":"mounted","title":"Mounted"}"#).unwrap();
+        let set = async |name: &str, path: &str| {
+            let pairs = crate::platform::read(|key| (key == name).then(|| path.to_owned())).unwrap();
+            crate::platform::store(&pool, &pairs).await.unwrap();
+        };
+        let mounted = root.join("mounted").to_str().unwrap().to_owned();
+        let other = root.join("other").to_str().unwrap().to_owned();
+        set("ZENITH_PROVISIONING_BOOTSTRAP_PATH", &mounted).await;
+        bootstrap(&pool).await.unwrap();
+        bootstrap(&pool).await.unwrap();
+        let mut me = provision::system(&pool, 1).await.unwrap();
+        me.is_admin = true;
+        let found = list(&pool, &me).await.unwrap();
+        assert_eq!(found.len(), 1);
+        assert!(remove(&pool, &me, found[0].id).await.is_err());
+        sync_now(&pool, &me, found[0].id).await.unwrap();
+        let boards = async || -> i64 {
+            sqlx::query_scalar("SELECT count(*) FROM dashboard WHERE uid = 'mounted'")
+                .fetch_one(&pool)
+                .await
+                .unwrap()
+        };
+        assert_eq!(boards().await, 1);
+
+        // Emptying the setting takes the repository and its dashboards away.
+        set("ZENITH_PATHS_PERMITTED_PROVISIONING_PATHS", &other).await;
+        bootstrap(&pool).await.unwrap();
+        assert!(list(&pool, &me).await.unwrap().is_empty());
+        assert_eq!(boards().await, 0);
+
+        assert!(hosts::folder(&pool, &other).await.is_ok());
+        assert!(hosts::folder(&pool, &mounted).await.is_err());
+        assert!(hosts::folder(&pool, &format!("{other}/../mounted")).await.is_err());
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[sqlx::test]

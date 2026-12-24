@@ -169,7 +169,25 @@ pub(super) fn inside(name: &str) -> bool {
             .all(|part| matches!(part, Component::Normal(_)))
 }
 
-async fn folder(pool: &PgPool, name: &str) -> Result<PathBuf, String> {
+/// A folder name below `repositories` in the provisioning folder, or a whole path inside one of
+/// `paths.permitted_provisioning_paths` or `provisioning.bootstrap_path`. Links are followed
+/// before the comparison, so none leads outside.
+pub(super) async fn folder(pool: &PgPool, name: &str) -> Result<PathBuf, String> {
+    if Path::new(name).is_absolute() {
+        let refused = || "That folder may not be read".to_owned();
+        let real = std::fs::canonicalize(name).map_err(|_| refused())?;
+        let listed = platform::stored(pool, "paths.permitted_provisioning_paths").await;
+        let bootstrap = platform::stored(pool, "provisioning.bootstrap_path").await;
+        let mut permitted = listed
+            .iter()
+            .flat_map(|list| list.split('|'))
+            .chain(bootstrap.as_deref());
+        let holds = |root: &str| {
+            Path::new(root.trim()).is_absolute()
+                && std::fs::canonicalize(root.trim()).is_ok_and(|root| real.starts_with(root))
+        };
+        return if permitted.any(holds) { Ok(real) } else { Err(refused()) };
+    }
     let root = platform::stored(pool, "paths.provisioning")
         .await
         .ok_or("paths.provisioning is not set")?;
