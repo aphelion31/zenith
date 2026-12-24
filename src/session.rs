@@ -28,6 +28,15 @@ impl Session {
         Err(Error::new(StatusCode::FORBIDDEN, "Only a superadmin can do this"))
     }
 
+    /// Editors and Admins may change org content. A superadmin always carries the Admin role.
+    #[allow(dead_code)] // the first callers are the data and dashboard areas
+    pub fn require_editor(&self) -> Result<(), Error> {
+        if matches!(self.org_role.as_str(), "Editor" | "Admin") {
+            return Ok(());
+        }
+        Err(Error::new(StatusCode::FORBIDDEN, "This needs the Editor or Admin role"))
+    }
+
     /// Creates the account on first sight, as a Viewer of the first org. A member removed later is
     /// not added again.
     // ponytail: one small write per request, throttle last_seen_at if it shows up in a profile.
@@ -83,5 +92,27 @@ where
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Error> {
         let who = Identity::from_request_parts(parts, state).await?;
         Self::open(&PgPool::from_ref(state), who).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_editors_and_admins_may_edit() {
+        let may = |role: &str| {
+            let me = Session {
+                account_id: 1,
+                email: "a@example.com".into(),
+                name: "A".into(),
+                is_admin: false,
+                org_id: 1,
+                org_role: role.into(),
+            };
+            me.require_editor().is_ok()
+        };
+        assert!(may("Editor") && may("Admin"));
+        assert!(!may("Viewer") && !may(""));
     }
 }
