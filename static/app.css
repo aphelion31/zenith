@@ -434,3 +434,9 @@ pre.scroll { margin: 0; font-size: 0.8125rem; white-space: pre-wrap; overflow-wr
 .graph .link-line { stroke: var(--muted-foreground); }
 .graph marker path { fill: var(--muted-foreground); }
 .graph text.stat { fill: var(--muted-foreground); }
+.map { display: block; width: 100%; height: auto; }
+.map .land { fill: var(--muted); stroke: var(--muted-foreground); stroke-width: 0.5; vector-effect: non-scaling-stroke; }
+.map .place { fill: currentColor; fill-opacity: 0.6; stroke: currentColor; vector-effect: non-scaling-stroke; }
+.board-canvas { display: block; max-width: none; height: auto; font-size: 0.875rem; }
+.board-canvas rect, .board-canvas ellipse { fill: var(--background); stroke: currentColor; stroke-width: 1.5; }
+.board-canvas text { fill: var(--foreground); }
