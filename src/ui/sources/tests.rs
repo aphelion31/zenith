@@ -1,5 +1,7 @@
 //! Data source pages through the full router, forms posted as a browser without script does.
 
+use std::collections::HashMap;
+
 use axum::{
     body::Body,
     http::{Request, header},
@@ -8,6 +10,7 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 use tower::ServiceExt as _;
 
+use super::{extra_of, extras, settings};
 use crate::{AppState, sso, tests::call};
 
 const ADMIN: Option<&str> = Some("superadmin");
@@ -214,4 +217,38 @@ async fn folders_and_sources_can_be_starred(pool: PgPool) {
             .2
             .contains(">Starred<")
     );
+}
+
+#[test]
+fn cloud_settings_are_saved_in_the_shape_their_clients_read() {
+    let old = json!({ "type": "stackdriver" });
+    let form = HashMap::from([
+        ("name".to_owned(), "G".to_owned()),
+        ("x_authenticationType".to_owned(), "jwt".to_owned()),
+        ("x_defaultProject".to_owned(), "p1".to_owned()),
+        (
+            "x_privateKey".to_owned(),
+            "-----BEGIN-----\nabc\n-----END-----".to_owned(),
+        ),
+    ]);
+    let body = settings(&old, &form);
+    assert_eq!(
+        body["jsonData"],
+        json!({ "authenticationType": "jwt", "defaultProject": "p1" })
+    );
+    assert_eq!(
+        body["secureJsonData"]["privateKey"],
+        "-----BEGIN-----\nabc\n-----END-----"
+    );
+
+    // A tick box is true or false, and one that was not offered keeps what is stored.
+    let old = json!({ "type": "grafana-opensearch-datasource", "jsonData": { "sigV4Auth": true } });
+    assert_eq!(settings(&old, &HashMap::new())["jsonData"]["sigV4Auth"], true);
+    let off = HashMap::from([("has_x_sigV4Auth".to_owned(), "1".to_owned())]);
+    assert_eq!(settings(&old, &off)["jsonData"]["sigV4Auth"], false);
+
+    // A cloud set through the API stays in the list of choices.
+    let source = json!({ "type": "cloudwatch", "jsonData": { "authType": "arn" } });
+    let extra = extra_of(&source, &extras("cloudwatch")[0]);
+    assert!(extra.options.iter().any(|o| o.0 == "arn") && extra.value == "arn");
 }
