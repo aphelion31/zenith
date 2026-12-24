@@ -1096,6 +1096,10 @@ struct View {
     /// Panels the rules hide, as (title, editor address).
     left_out: Vec<(String, String)>,
     views: Vec<saved_views::View>,
+    /// (uid, title) of the notebooks the panel shown alone can go into.
+    notebooks: Vec<(String, String)>,
+    /// That panel's id and where to send it.
+    take: Option<(String, String)>,
     views_action: String,
     chosen_now: String,
     /// The live socket, its channel and the version this page shows, to tell of saves by others.
@@ -1582,6 +1586,22 @@ async fn screen(
     };
     // What the address says now, which is what saving a view keeps.
     let chosen_now = format!("from={}&to={}{keep}{picked}", encode(&when.from), encode(&when.to));
+    // One panel shown alone can be copied into a notebook.
+    let notebooks: Vec<(String, String)> = match &one {
+        Some(_) if can_edit => sqlx::query_as(
+            "SELECT uid, title FROM notebook WHERE org_id = $1
+                 AND (folder_id IS NULL OR access_level(NULL, folder_id, $2, $3) >= 2) ORDER BY lower(title) LIMIT 200",
+        )
+        .bind(me.org_id)
+        .bind(me.account_id)
+        .bind(&me.org_role)
+        .fetch_all(&pool)
+        .await
+        .unwrap_or_default(),
+        _ => Vec::new(),
+    };
+    let take = one.clone().filter(|_| !notebooks.is_empty());
+    let take = take.map(|panel| (panel, base.url(&format!("/d/{uid}/notebook"))));
     let share = Share {
         link: format!("{path}?{fixed}"),
         export: base.url(&format!("/dashboard/export/{uid}")),
@@ -1639,6 +1659,8 @@ async fn screen(
             panels,
             left_out,
             views,
+            notebooks,
+            take,
             views_action: base.url(&format!("/d/{uid}/views")),
             chosen_now,
             saves: base.url("/api/live/ws"),

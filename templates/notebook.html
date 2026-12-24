@@ -9,12 +9,15 @@
   <input type="hidden" name="version" value="{{ version }}">
   <label for="title">Title</label>
   <input class="input" id="title" name="title" value="{{ title }}" maxlength="190" required>
+  <label for="folder">Folder</label>
+  <select class="select" id="folder" name="folder"><option value="">No folder</option>{% let chosen = folder.as_str() %}{% include "folder_options.html" %}</select>
   {# Enter in a field presses the first button, which must not remove anything. #}
   <button class="sr-only" type="submit" name="action" value="save" tabindex="-1">Save</button>
   {% for c in cells %}
   <fieldset>
     <legend>Cell {{ loop.index }}, {{ c.cell.kind() }}</legend>
     <input type="hidden" name="kind-{{ loop.index0 }}" value="{{ c.cell.kind() }}">
+    <input type="hidden" name="id-{{ loop.index0 }}" value="{{ c.cell.id }}">
     {% if c.cell.kind() == "code" %}
     <label for="language-{{ loop.index0 }}">Language</label>
     <input class="input" id="language-{{ loop.index0 }}" name="language-{{ loop.index0 }}" value="{{ c.cell.language }}" maxlength="40">
@@ -77,6 +80,23 @@
       <p class="muted">Nothing to run: the query is empty or its source is not open to you.</p>
     {% endif %}
   </section>
+  {% endif %}
+  {% if !c.cell.id.is_empty() %}
+  <details class="custom">
+    <summary>Comments ({{ c.comments.len() }})</summary>
+    <ul>
+      {% for (id, who, at, text, removable) in c.comments %}
+      <li><p>{{ text }}</p><p class="muted">{{ who }}, {{ at }}</p>
+        {% if *removable %}<form method="post" action="{{ shell.base.url("/notebooks/") }}{{ uid }}/comments"><button class="btn" data-variant="ghost" type="submit" name="delete" value="{{ id }}">Remove comment</button></form>{% endif %}</li>
+      {% endfor %}
+    </ul>
+    <form class="stack" method="post" action="{{ shell.base.url("/notebooks/") }}{{ uid }}/comments">
+      <input type="hidden" name="cell" value="{{ c.cell.id }}">
+      <label for="comment-{{ c.cell.id }}">Comment</label>
+      <textarea class="textarea" id="comment-{{ c.cell.id }}" name="text" rows="2" maxlength="4000" required></textarea>
+      <button class="btn" data-variant="outline" type="submit">Add comment</button>
+    </form>
+  </details>
   {% endif %}
   {% if c.cell.collapsed %}</details>{% endif %}
 {% endfor %}
