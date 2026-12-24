@@ -537,7 +537,11 @@ fn typed_value(shape: Shape, typed: &str) -> Value {
         )
     };
     match shape {
-        Number => typed.parse::<i64>().map_or_else(|_| json!(typed), |n| json!(n)),
+        Number => typed
+            .parse::<i64>()
+            .map(|n| json!(n))
+            .or_else(|_| typed.parse::<f64>().map(|n| json!(n)))
+            .unwrap_or_else(|_| json!(typed)),
         // Numbered choices are numbers to the clients that read them.
         Choice(_) => typed.parse::<i64>().map_or_else(|_| json!(typed), |n| json!(n)),
         List => split(&|c| c == ',' || c == '\n'),
@@ -616,6 +620,18 @@ pub(super) fn said(fields: &[Field], form: &HashMap<String, String>, prefix: &st
 
 /// Writes the boxes of `fields` that changed into `target`.
 pub(super) fn apply(fields: &[Field], target: &mut Value, form: &HashMap<String, String>, prefix: &str) {
+    let before = target.clone();
+    apply_since(fields, &before, target, form, prefix);
+}
+
+/// Like `apply`, for a target that was changed since the boxes showed `before`.
+pub(super) fn apply_since(
+    fields: &[Field],
+    before: &Value,
+    target: &mut Value,
+    form: &HashMap<String, String>,
+    prefix: &str,
+) {
     for &(path, _, shape) in fields {
         let typed = form.get(&format!("{prefix}{path}"));
         let typed = match (shape, typed) {
@@ -624,7 +640,7 @@ pub(super) fn apply(fields: &[Field], target: &mut Value, form: &HashMap<String,
             (Tick(_), _) | (_, None) => continue,
             (_, Some(typed)) => typed.trim().replace("\r\n", "\n"),
         };
-        if typed == shown(shape, get(target, path)).trim() {
+        if typed == shown(shape, get(before, path)).trim() {
             continue;
         }
         let value = match shape {

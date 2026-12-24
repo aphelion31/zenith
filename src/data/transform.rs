@@ -169,7 +169,7 @@ fn one(mut frames: Vec<Frame>, id: &str, options: &Value) -> Result<Vec<Frame>, 
         }
         "reduce" => frames = reduce(frames, options)?,
         "histogram" => frames = histogram(frames, options)?,
-        "joinByField" | "seriesToColumns" => frames = join(frames, options),
+        "joinByField" | "seriesToColumns" | "joinDataFrames" => frames = join(frames, options),
         "merge" => frames = merge(frames),
         "concatenate" | "concat" => frames = concatenate(frames, options),
         "seriesToRows" => frames = series_to_rows(frames),
