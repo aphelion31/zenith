@@ -30,7 +30,7 @@ fn scaled(v: f64, base: f64, prefixes: &[&str], first: usize, decimals: Option<u
 fn duration(seconds: f64, decimals: Option<usize>) -> String {
     let size = seconds.abs();
     let (factor, suffix) = match size {
-        s if s == 0.0 => (1.0, "s"),
+        0.0 => (1.0, "s"),
         s if s < 1e-6 => (1e9, "ns"),
         s if s < 1e-3 => (1e6, "µs"),
         s if s < 1.0 => (1e3, "ms"),

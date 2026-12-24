@@ -22,7 +22,7 @@ use tokio::sync::Semaphore;
 use crate::frame::Frame;
 
 use super::{
-    chart::{Series, clock, number, reading},
+    chart::{Series, clock, reading},
     dashboards::{cells, default_source, panels as all_panels, queries, series_of, when, zone},
     image_page, layout,
     options::Options,

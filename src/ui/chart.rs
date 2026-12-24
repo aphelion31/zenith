@@ -304,7 +304,13 @@ impl Chart {
             .collect();
         let bar = self.kind == Kind::Bar || self.options.style.draw == Draw::Bars;
         let names: Vec<&str> = self.series.iter().map(|s| s.name.as_str()).collect();
-        let mut plot = (drawn && !empty).then(|| plot(bar, &data, &times, dated, &self.options));
+        // A hidden series keeps its place, so the others keep their line style, but draws nothing.
+        let visible: Vec<BTreeMap<i64, Option<f64>>> = data
+            .iter()
+            .zip(&fields)
+            .map(|(d, own)| if own.hidden { BTreeMap::new() } else { d.clone() })
+            .collect();
+        let mut plot = (drawn && !empty).then(|| plot(bar, &visible, &times, dated, &self.options));
         if let Some(plot) = plot.as_mut().filter(|_| !self.options.style.tooltip_off) {
             plot.hovers = hovers(bar, &names, &data, &times, &self.unit, &self.options);
             if categories.is_some() {
@@ -355,6 +361,7 @@ impl Chart {
                 .iter()
                 .zip(&data)
                 .enumerate()
+                .filter(|(i, _)| !fields[*i].hidden)
                 .map(|(i, (s, d))| {
                     let values: Vec<Option<f64>> = d.values().copied().collect();
                     let shown = calcs
@@ -1265,5 +1272,16 @@ mod tests {
         assert_eq!(html.matches("<rect class=\"bar ").count(), 2);
         assert!(html.contains("Category</th>") && html.contains(">us</text>") && html.contains("us\napi: 9 ms"));
         assert!(html.contains("class=\"bar-value\"") && !html.contains("data-t=") && !html.contains("<eu>"));
+    }
+
+    #[test]
+    fn a_hidden_series_stays_in_the_table_only() {
+        let mut c = chart(Kind::Line, &[Some(1.0), Some(2.0)]);
+        c.options = Options::read(&serde_json::json!({ "fieldConfig": { "overrides": [
+            { "matcher": { "id": "byName", "options": "api" },
+              "properties": [{ "id": "custom.hideFrom.viz", "value": true }] }] } }));
+        let html = c.render().unwrap();
+        assert!(!html.contains("<path class=\"line") && !html.contains("<li>"), "{html}");
+        assert!(html.contains("<td>2</td>"));
     }
 }

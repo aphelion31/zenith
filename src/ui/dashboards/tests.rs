@@ -342,9 +342,12 @@ async fn today_starts_at_midnight_of_the_named_zone(pool: PgPool) {
     assert!(html.contains("From, Asia/Jakarta"), "{html}");
     // The picture counts the day the same way.
     let to = from + 86_400_000 - 1;
-    let picture = |query: String| async move {
-        let path = format!("/render/d/z/zoned?{query}");
-        send(&pool.clone(), "user", &path, None).await
+    let picture = |query: String| {
+        let pool = pool.clone();
+        async move {
+            let path = format!("/render/d/z/zoned?{query}");
+            send(&pool, "user", &path, None).await
+        }
     };
     let (status, _, by_name) = picture("from=now/d&to=now/d".into()).await;
     assert_eq!(status, 200, "{by_name}");
