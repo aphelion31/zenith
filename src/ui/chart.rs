@@ -193,6 +193,14 @@ impl Chart {
             .into_iter()
             .collect();
         let empty = data.iter().all(|d| d.values().all(Option::is_none));
+        // Hidden fields leave the drawing, the data table keeps them.
+        let hidden = |name: &str| self.options.field(name, "number", "").hidden;
+        let mut shown = data.clone();
+        for (s, d) in self.series.iter().zip(&mut shown) {
+            if hidden(&s.name) {
+                d.clear();
+            }
+        }
         let dated = times.first().map(|t| t.div_euclid(86_400)) != times.last().map(|t| t.div_euclid(86_400));
         let stat = self.kind == Kind::Stat;
         let drawn = matches!(self.kind, Kind::Line | Kind::Bar);
@@ -218,7 +226,7 @@ impl Chart {
         };
         let stats = readings
             .iter()
-            .filter(|_| stat)
+            .filter(|(name, _)| stat && !hidden(name))
             .map(|(name, d)| {
                 let own = self.options.field(name, "number", "");
                 let values: Vec<Option<f64>> = d.values().copied().collect();
@@ -273,9 +281,9 @@ impl Chart {
             .collect();
         let bar = self.kind == Kind::Bar || self.options.style.draw == Draw::Bars;
         let names: Vec<&str> = self.series.iter().map(|s| s.name.as_str()).collect();
-        let mut plot = (drawn && !empty).then(|| plot(bar, &data, &times, dated, &self.options));
+        let mut plot = (drawn && !empty).then(|| plot(bar, &shown, &times, dated, &self.options));
         if let Some(plot) = plot.as_mut().filter(|_| !self.options.style.tooltip_off) {
-            plot.hovers = hovers(bar, &names, &data, &times, &self.unit, &self.options);
+            plot.hovers = hovers(bar, &names, &shown, &times, &self.unit, &self.options);
         }
         // Bars sit in equal slots rather than on a time scale, so their notes are only listed.
         if let (Some(plot), Some(&first), Some(&last)) = (plot.as_mut(), times.first(), times.last())
@@ -449,7 +457,7 @@ fn hovers(
         .enumerate()
         .map(|(i, t)| {
             let mut text = format!("{} UTC", clock(*t, true));
-            for (name, series) in names.iter().zip(data) {
+            for (name, series) in names.iter().zip(data).filter(|(_, d)| !d.is_empty()) {
                 let value = series.get(t).copied().flatten();
                 let value = value.map_or("No data".into(), |v| format!("{} {unit}", options.number(v)));
                 let _ = write!(text, "\n{name}: {}", value.trim_end());
@@ -862,6 +870,8 @@ pub fn clock(t: i64, dated: bool) -> String {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
     /// 2026-12-24 00:00:00 UTC.
@@ -907,6 +917,24 @@ mod tests {
             assert!(html.contains(part), "missing {part} in {html}");
         }
         assert!(!html.contains("style="), "the CSP forbids inline style");
+    }
+
+    #[test]
+    fn a_hidden_field_stays_in_the_data_table_only() {
+        let hide = json!({ "matcher": { "id": "byName", "options": "web" },
+            "properties": [{ "id": "custom.hideFrom.viz", "value": true }] });
+        for kind in [Kind::Line, Kind::Bar, Kind::Stat] {
+            let mut c = chart(kind, &[Some(1.0), Some(2.0)]);
+            c.series.push(Series {
+                name: "web".into(),
+                points: vec![(T0, Some(7000.0)), (T0 + 60, Some(8000.0))],
+            });
+            c.options = Options::read(&json!({ "fieldConfig": { "overrides": [hide] } }));
+            let html = c.render().unwrap();
+            assert!(!html.contains("web: 7000") && !html.contains("8000</strong>"), "{html}");
+            assert!(!html.contains(">8000</text>"), "the scale ignores it: {html}");
+            assert_eq!(html.contains("8000</td>"), kind != Kind::Stat, "{html}");
+        }
     }
 
     #[test]
@@ -978,7 +1006,7 @@ mod tests {
     #[test]
     fn stat_applies_reducer_thresholds_and_mappings() {
         let mut c = chart(Kind::Stat, &[Some(90.0), Some(10.0)]);
-        c.options = Options::read(&serde_json::json!({
+        c.options = Options::read(&json!({
             "options": { "reduceOptions": { "calcs": ["max"] } },
             "fieldConfig": { "defaults": { "thresholds": { "steps": [
                 { "color": "green", "value": null }, { "color": "red", "value": 80 }] } } },
@@ -992,7 +1020,7 @@ mod tests {
     #[test]
     fn threshold_lines_are_drawn_when_the_panel_asks() {
         let mut c = chart(Kind::Line, &[Some(1.0), Some(2.0)]);
-        c.options = Options::read(&serde_json::json!({ "fieldConfig": { "defaults": {
+        c.options = Options::read(&json!({ "fieldConfig": { "defaults": {
             "custom": { "thresholdsStyle": { "mode": "line" } },
             "thresholds": { "steps": [{ "color": "green", "value": null }, { "color": "red", "value": 50 }] } } } }));
         let html = c.render().unwrap();
@@ -1008,7 +1036,7 @@ mod tests {
             name: "web".into(),
             points: (0..4).map(|i| (T0 + 60 * i, Some(30.0))).collect(),
         });
-        c.options = Options::read(&serde_json::json!({
+        c.options = Options::read(&json!({
             "fieldConfig": { "defaults": { "custom": custom } },
             "options": options,
         }));
@@ -1026,7 +1054,6 @@ mod tests {
 
     #[test]
     fn stacked_series_pile_up_and_percent_fills_the_plot() {
-        use serde_json::json;
         let html = styled(
             Kind::Line,
             json!({ "stacking": { "mode": "normal" }, "fillOpacity": 20 }),
@@ -1044,7 +1071,6 @@ mod tests {
 
     #[test]
     fn lines_bend_step_and_bridge_as_asked() {
-        use serde_json::json;
         let html = styled(
             Kind::Line,
             json!({ "lineInterpolation": "smooth", "spanNulls": true }),
@@ -1064,7 +1090,6 @@ mod tests {
 
     #[test]
     fn points_and_bars_are_draw_styles_of_a_time_series() {
-        use serde_json::json;
         let html = styled(Kind::Line, json!({ "drawStyle": "points", "pointSize": 14 }), json!({}));
         assert!(!html.contains("<path class=\"line s0\" vector"), "{html}");
         assert_eq!(html.matches("transform=\"scale(2.00)\"").count(), 7);
@@ -1077,7 +1102,6 @@ mod tests {
 
     #[test]
     fn axis_takes_scales_bounds_and_a_side() {
-        use serde_json::json;
         let html = styled(
             Kind::Line,
             json!({ "scaleDistribution": { "type": "log", "log": 10 } }),
@@ -1101,7 +1125,7 @@ mod tests {
         );
         assert!(html.contains("plot bare") && !html.contains("class=\"y-axis\""));
         let mut c = chart(Kind::Line, &[Some(10.0), Some(900.0)]);
-        c.options = Options::read(&serde_json::json!({ "fieldConfig": { "defaults": { "min": 0, "max": 100 } } }));
+        c.options = Options::read(&json!({ "fieldConfig": { "defaults": { "min": 0, "max": 100 } } }));
         let html = c.render().unwrap();
         assert!(
             html.contains(">100</text>") && html.contains("overflow=\"hidden\""),
@@ -1112,7 +1136,6 @@ mod tests {
 
     #[test]
     fn legend_lists_values_or_hides() {
-        use serde_json::json;
         let html = styled(Kind::Line, json!({}), json!({ "legend": { "calcs": ["max", "mean"] } }));
         assert!(
             html.contains("Highest 30</span>") && html.contains("Mean 20</span>"),
@@ -1134,7 +1157,6 @@ mod tests {
 
     #[test]
     fn a_column_tells_its_values_on_hover_unless_turned_off() {
-        use serde_json::json;
         let html = styled(Kind::Line, json!({}), json!({}));
         assert_eq!(html.matches("class=\"hover\"").count(), 4);
         assert!(html.contains("24 Dec 00:02 UTC\napi: No data\nweb: 30 ms"), "{html}");
@@ -1145,7 +1167,7 @@ mod tests {
     #[test]
     fn threshold_areas_are_shaded() {
         let mut c = chart(Kind::Line, &[Some(1.0), Some(100.0)]);
-        c.options = Options::read(&serde_json::json!({ "fieldConfig": { "defaults": {
+        c.options = Options::read(&json!({ "fieldConfig": { "defaults": {
             "custom": { "thresholdsStyle": { "mode": "area" } },
             "thresholds": { "steps": [{ "color": "green", "value": null }, { "color": "red", "value": 50 }] } } } }));
         let html = c.render().unwrap();
@@ -1158,7 +1180,7 @@ mod tests {
     #[test]
     fn stats_take_a_trend_a_layout_and_a_text_mode() {
         let mut c = chart(Kind::Stat, &[Some(10.0), Some(30.0), Some(15.0)]);
-        c.options = Options::read(&serde_json::json!({ "options": {
+        c.options = Options::read(&json!({ "options": {
             "graphMode": "area", "showPercentChange": true, "colorMode": "background",
             "justifyMode": "center", "orientation": "horizontal", "textMode": "value" } }));
         let html = c.render().unwrap();
@@ -1170,7 +1192,7 @@ mod tests {
         ] {
             assert!(html.contains(part), "missing {part} in {html}");
         }
-        c.options = Options::read(&serde_json::json!({ "options": { "reduceOptions": { "values": true } } }));
+        c.options = Options::read(&json!({ "options": { "reduceOptions": { "values": true } } }));
         assert_eq!(c.render().unwrap().matches("<dt").count(), 3);
         assert!(sparkline(&[Some(1.0), None, Some(2.0)]).is_none());
     }
