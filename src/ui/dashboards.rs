@@ -49,7 +49,7 @@ pub(super) const QUICK: [(&str, &str); 6] = [
 ];
 pub(super) const REFRESH: [&str; 5] = ["10s", "30s", "1m", "5m", "15m"];
 /// Panel types the editor offers.
-const TYPES: [(&str, &str); 12] = [
+const TYPES: [(&str, &str); 15] = [
     ("timeseries", "Line over time"),
     ("barchart", "Bars"),
     ("stat", "Latest value"),
@@ -62,6 +62,9 @@ const TYPES: [(&str, &str); 12] = [
     ("heatmap", "Heatmap"),
     ("state-timeline", "State timeline"),
     ("logs", "Logs"),
+    ("alertlist", "Alert list"),
+    ("annolist", "Annotation list"),
+    ("dashlist", "Dashboard list"),
 ];
 const WIDTHS: [(u64, &str); 4] = [(24, "Full width"), (12, "Half"), (8, "Third"), (6, "Quarter")];
 const MAX_PANELS: usize = 50;
@@ -601,6 +604,28 @@ async fn draw_marked(
         "stat" => Some(Kind::Stat),
         "table" => None,
         kind if panels::KINDS.contains(&kind) => None,
+        kind if panels::LISTS.contains(&kind) => {
+            let listing = panels::Listing {
+                pool: &pool,
+                me: Session {
+                    account_id: account.0,
+                    org_role: account.1,
+                    org_id,
+                    is_admin: false,
+                    email: String::new(),
+                    name: String::new(),
+                },
+                id: &id,
+                title: &title,
+                panel: &panel,
+                range,
+            };
+            match panels::list(kind, &listing).await {
+                Ok(html) => (view.heading, view.html) = (None, html),
+                Err(error) => view.errors.push(error.to_string()),
+            }
+            return view;
+        }
         "row" => {
             view.width = 24;
             return view;
@@ -835,8 +860,11 @@ async fn view(
         })
         .collect();
     let mut running = tokio::task::JoinSet::new();
+    // What panels that link elsewhere need to know about this page.
+    let about = json!({ "base": base.url(""), "uid": uid, "query": format!("{time}&{chosen}") });
     for (i, placed) in all.into_iter().enumerate() {
-        let layout::Placed { panel, row } = placed;
+        let layout::Placed { mut panel, row } = placed;
+        panel["__page"] = about.clone();
         let (pool, org_id, range) = (pool.clone(), me.org_id, when.range);
         let account = (me.account_id, me.org_role.clone());
         let edit = panel["id"]
@@ -987,6 +1015,8 @@ struct Editor {
     sources: Vec<Source>,
     queries: Vec<String>,
     query_help: &'static str,
+    /// The option boxes of the panel's kind.
+    options: String,
     error: String,
     preview: Option<PanelView>,
 }
@@ -1061,6 +1091,7 @@ fn apply(panel: &mut Value, form: &HashMap<String, String>, sources: &[Source]) 
         panel["options"]["content"] = json!(field("content"));
         return;
     }
+    panels::apply_options(panel, form);
     panel["fieldConfig"]["defaults"]["unit"] = json!(field("unit"));
     // A source the caller may not query leaves the stored queries as they are.
     let Some(source) = sources.iter().find(|s| s.usable && s.uid == field("source")) else {
@@ -1179,6 +1210,7 @@ fn editor(
         sources,
         queries,
         query_help,
+        options: panels::option_boxes(panel).unwrap_or_default(),
         error,
         preview,
     }
@@ -1263,17 +1295,9 @@ async fn edit(
             Err(error) => return problem(base, Error::from(error).status()),
         };
         let account = (me.account_id, me.org_role.clone());
-        preview = Some(
-            draw(
-                pool.clone(),
-                me.org_id,
-                account,
-                vars.apply(&panel),
-                range,
-                "preview".into(),
-            )
-            .await,
-        );
+        let mut shown = vars.apply(&panel);
+        shown["__page"] = json!({ "base": base.url(""), "uid": uid });
+        preview = Some(draw(pool.clone(), me.org_id, account, shown, range, "preview".into()).await);
     } else {
         let mut board = found["dashboard"].clone();
         if action == "delete" {
