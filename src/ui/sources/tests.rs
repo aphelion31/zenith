@@ -247,6 +247,15 @@ fn cloud_settings_are_saved_in_the_shape_their_clients_read() {
     let off = HashMap::from([("has_x_sigV4Auth".to_owned(), "1".to_owned())]);
     assert_eq!(settings(&old, &off)["jsonData"]["sigV4Auth"], false);
 
+    let old = json!({ "type": "tempo", "jsonData": { "streamingEnabled": { "metrics": true } } });
+    let on = HashMap::from(["has_x_", "x_"].map(|p| (format!("{p}streamingEnabled.search"), "on".to_owned())));
+    let body = settings(&old, &on);
+    assert_eq!(
+        body["jsonData"]["streamingEnabled"],
+        json!({ "metrics": true, "search": true })
+    );
+    assert!(extra_of(&body, &extras("tempo")[0]).on);
+
     // A cloud set through the API stays in the list of choices.
     let source = json!({ "type": "cloudwatch", "jsonData": { "authType": "arn" } });
     let extra = extra_of(&source, &extras("cloudwatch")[0]);
