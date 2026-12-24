@@ -801,7 +801,7 @@ config	datasources.concurrent_query_count	done
 config	datasources.datasource_limit	done
 config	datasources.default_allow_recording_rules_target_alerts_ui_toggle	todo
 config	datasources.default_manage_alerts_ui_toggle	todo
-config	date_formats.default_timezone	todo
+config	date_formats.default_timezone	done
 config	date_formats.full_date	todo
 config	date_formats.interval_day	todo
 config	date_formats.interval_hour	todo
@@ -1084,9 +1084,9 @@ config	rendering.default_image_width	n/a	Zenith draws charts itself and starts n
 config	rendering.render_key_lifetime	n/a	Zenith draws charts itself and starts no browser or external image renderer
 config	rendering.renderer_token	n/a	Zenith draws charts itself and starts no browser or external image renderer
 config	rendering.server_url	n/a	Zenith draws charts itself and starts no browser or external image renderer
-config	search.dashboard_loading_batch_size	todo
-config	search.full_reindex_interval	todo
-config	search.index_update_interval	todo
+config	search.dashboard_loading_batch_size	n/a	Zenith searches the database itself, so dashboards are never loaded into an index in batches
+config	search.full_reindex_interval	n/a	Zenith searches the database itself, so there is no search index to rebuild
+config	search.index_update_interval	n/a	Zenith searches the database itself, so a saved dashboard is found at once
 config	secrets_manager.data_keys_cache_cleanup_interval	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
 config	secrets_manager.data_keys_cache_encryption_key	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
 config	secrets_manager.data_keys_cache_ttl	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database

@@ -90,6 +90,9 @@ fn limit(value: &str) -> bool {
 
 /// Every optional setting. `section.key` is read from `ZENITH_SECTION_KEY`.
 const SETTINGS: &[(&str, Check)] = &[
+    ("date_formats.default_timezone", |v| {
+        v == "browser" || v.eq_ignore_ascii_case("utc") || v.parse::<chrono_tz::Tz>().is_ok()
+    }),
     ("log.console.level", |v| v.parse::<tracing::Level>().is_ok()),
     ("log.filters", |v| filters(v).is_some()),
     ("log.user_facing_default_error", |_| true),
