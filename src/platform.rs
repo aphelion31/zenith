@@ -629,6 +629,10 @@ mod tests {
         ] {
             assert!(from(&[(name, bad)]).is_err(), "{name}={bad}");
         }
+        assert!(from(&[("ZENITH_EMAILS_CONTENT_TYPES", "text/html, text/plain")]).is_ok());
+        for bad in ["text/html", "text/plain, image/png"] {
+            assert!(from(&[("ZENITH_EMAILS_CONTENT_TYPES", bad)]).is_err(), "{bad}");
+        }
         assert_eq!(bind_address(|_| None), "127.0.0.1:3000");
         assert_eq!(bind_address(|_| Some("0.0.0.0:80".into())), "0.0.0.0:80");
     }

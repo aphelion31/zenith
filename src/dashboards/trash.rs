@@ -175,13 +175,15 @@ pub async fn run(pool: PgPool) {
         if let Err(error) = purge(&pool).await {
             tracing::warn!(%error, "removing old deleted dashboards");
         }
-        let every = platform::stored(&pool, "dashboard_cleanup.interval").await;
-        let every = every.and_then(|v| crate::alerting::duration(&v));
-        tokio::time::sleep(Duration::from_secs(
-            every.and_then(|s| u64::try_from(s).ok()).unwrap_or(3600),
-        ))
-        .await;
+        tokio::time::sleep(interval(&pool).await).await;
     }
+}
+
+/// The wait between two purges, an hour unless `dashboard_cleanup.interval` says otherwise.
+async fn interval(pool: &PgPool) -> Duration {
+    let every = platform::stored(pool, "dashboard_cleanup.interval").await;
+    let every = every.and_then(|v| crate::alerting::duration(&v));
+    Duration::from_secs(every.and_then(|s| u64::try_from(s).ok()).unwrap_or(3600))
 }
 
 #[cfg(test)]
