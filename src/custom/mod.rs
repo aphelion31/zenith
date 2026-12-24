@@ -39,8 +39,8 @@ pub fn router() -> Router<AppState> {
 
 type Answer = Result<Json<Value>, Error>;
 
-fn refused(message: impl Into<String>) -> Error {
-    Error::new(StatusCode::BAD_REQUEST, message.into())
+fn refused(message: &'static str) -> Error {
+    Error::new(StatusCode::BAD_REQUEST, message)
 }
 
 fn missing() -> Error {
@@ -64,9 +64,17 @@ fn name(given: &str) -> Result<&str, Error> {
 
 fn room(used: i64, most: i64) -> Result<(), Error> {
     if used >= most {
-        return Err(Error::new(StatusCode::FORBIDDEN, format!("At most {most} are allowed")));
+        return Err(Error::new(StatusCode::FORBIDDEN, "The limit of this is reached"));
     }
     Ok(())
+}
+
+/// Declaring is for the org's Admins.
+fn require_org_admin(me: &Session) -> Result<(), Error> {
+    if me.org_role == "Admin" || me.is_admin {
+        return Ok(());
+    }
+    Err(Error::new(StatusCode::FORBIDDEN, "Only an org Admin can do this"))
 }
 
 #[derive(Deserialize)]
@@ -90,7 +98,7 @@ async fn apis(me: Session, State(pool): State<PgPool>) -> Answer {
 }
 
 async fn declare_api(me: Session, State(pool): State<PgPool>, Json(api): Json<Api>) -> Answer {
-    me.require_admin()?;
+    require_org_admin(&me)?;
     let title = api.title.trim();
     if title.is_empty() || title.len() > 190 || api.description.len() > 2000 {
         return Err(refused("A title is 1 to 190 characters and a description at most 2000"));
@@ -117,7 +125,7 @@ async fn declare_api(me: Session, State(pool): State<PgPool>, Json(api): Json<Ap
 }
 
 async fn drop_api(me: Session, State(pool): State<PgPool>, Path(api): Path<String>) -> Answer {
-    me.require_admin()?;
+    require_org_admin(&me)?;
     let done = sqlx::query(
         "DELETE FROM custom_api a WHERE org_id = $1 AND name = $2
              AND NOT EXISTS (SELECT 1 FROM custom_kind k WHERE k.org_id = a.org_id AND k.api = a.name)",
@@ -159,7 +167,7 @@ async fn declare_kind(
     Path(api): Path<String>,
     Json(new): Json<Kind>,
 ) -> Answer {
-    me.require_admin()?;
+    require_org_admin(&me)?;
     if new.kind.is_empty() || new.kind.len() > 63 || !new.kind.chars().all(|c| c.is_ascii_alphanumeric()) {
         return Err(refused("A kind is 1 to 63 letters or digits"));
     }
@@ -197,7 +205,7 @@ async fn declare_kind(
 }
 
 async fn drop_kind(me: Session, State(pool): State<PgPool>, Path((api, resource)): Path<(String, String)>) -> Answer {
-    me.require_admin()?;
+    require_org_admin(&me)?;
     let done = sqlx::query(
         "DELETE FROM custom_kind k WHERE org_id = $1 AND api = $2 AND resource = $3
              AND NOT EXISTS (SELECT 1 FROM custom_object o
@@ -230,7 +238,7 @@ fn fits(schema: &Value, spec: &Value) -> Result<(), Error> {
     if spec.to_string().len() > MAX_SPEC {
         return Err(refused("The spec is too large"));
     }
-    schema::check(schema, spec, "spec").map_err(refused)
+    schema::check(schema, spec).map_err(refused)
 }
 
 #[derive(Deserialize)]
