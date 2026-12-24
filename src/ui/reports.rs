@@ -259,6 +259,9 @@ fn refusal(refused: Option<Error>) -> (StatusCode, String) {
     refused.map_or((StatusCode::OK, String::new()), |e| (e.status(), e.to_string()))
 }
 
+/// What the edit page shows after a post: what was typed, whether it was sent, why it was refused.
+type After = (Option<Value>, bool, Option<Error>);
+
 /// `typed` is the refused form of a new report, so nothing has to be typed twice.
 async fn list_page(
     base: Base,
@@ -314,9 +317,7 @@ async fn edit_page(
     me: Session,
     pool: PgPool,
     id: i64,
-    typed: Option<Value>,
-    sent: bool,
-    refused: Option<Error>,
+    (typed, sent, refused): After,
 ) -> Response {
     let found = async {
         let Json(stored) = reports::read(me.clone(), State(pool.clone()), Path(id)).await?;
@@ -382,7 +383,7 @@ async fn change_list(
 
 async fn one(Extension(base): Extension<Base>, State(pool): State<PgPool>, me: Me, Path(id): Path<i64>) -> Response {
     match open(&base, &pool, me, "admin").await {
-        Ok((shell, me)) => edit_page(base, shell, me, pool, id, None, false, None).await,
+        Ok((shell, me)) => edit_page(base, shell, me, pool, id, (None, false, None)).await,
         Err(status) => problem(base, status),
     }
 }
@@ -429,8 +430,8 @@ async fn change_one(
     };
     match changed.await {
         Ok(Some(next)) => Redirect::to(&base.url(&next)).into_response(),
-        Ok(None) => edit_page(base, shell, me, pool, id, None, true, None).await,
-        Err(error) => edit_page(base, shell, me, pool, id, typed, false, Some(error)).await,
+        Ok(None) => edit_page(base, shell, me, pool, id, (None, true, None)).await,
+        Err(error) => edit_page(base, shell, me, pool, id, (typed, false, Some(error))).await,
     }
 }
 
