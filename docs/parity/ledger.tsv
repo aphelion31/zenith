@@ -1797,7 +1797,7 @@ toggle	authz.userPermissions	n/a	Upstream authorisation engine internals: Zenith
 toggle	authzDelegationChecks	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
 toggle	awsAssumeRolePerDatasourceExternalId	done
 toggle	awsAsyncQueryCaching	n/a	Caches queries of upstream plugins that Zenith does not have
-toggle	awsDatasourcesHttpProxy	todo	AWS data sources have no HTTP proxy settings
+toggle	awsDatasourcesHttpProxy	done	CloudWatch and SigV4 sources connect through the server's or a named HTTP proxy
 toggle	awsDatasourcesTempCredentials	n/a	Signs in through the hosted upstream service, Zenith assumes roles directly
 toggle	azureMonitorDisableLogLimit	done
 toggle	azureMonitorEnableUserAuth	n/a	People sign in through Orbit, which passes no Entra ID token on
@@ -1985,7 +1985,7 @@ toggle	iam.onlyStoreDatasourceActionSets	n/a	Upstream authorisation engine inter
 toggle	iam.useKubernetesUsersReadApi	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	idTokenCacheDisabled	n/a	Upstream sign-in internals: Orbit signs people in
 toggle	infinityRunQueriesInParallel	n/a	Infinity is a plugin that is not among the data sources of Zenith
-toggle	influxDBConfigValidation	todo	The InfluxDB form does not check that the fields of the chosen query language are filled in
+toggle	influxDBConfigValidation	done	A new InfluxDB source and a changed one need the fields of their query language
 toggle	influxdbRunQueriesInParallel	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
 toggle	influxqlStreamingParser	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
 toggle	inlineLogDetailsNoScrolls	n/a	Restyles upstream controls and pages, Zenith has its own interface

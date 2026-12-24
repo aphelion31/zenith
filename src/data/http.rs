@@ -2,6 +2,7 @@
 
 use std::net::{IpAddr, Ipv6Addr, SocketAddr};
 
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 use reqwest::{
     Client, Method, RequestBuilder, Response, StatusCode, Url,
     header::{ACCEPT, CONTENT_TYPE, HeaderMap, HeaderValue},
@@ -213,11 +214,43 @@ async fn through(builder: reqwest::ClientBuilder, proxy: &Proxy) -> Result<reqwe
     Ok(builder.resolve_to_addrs(name, &addrs).proxy(through))
 }
 
+/// The HTTP proxy of a source that signs its requests for AWS: `proxyType` is `env` for the
+/// server's own, `url` for `proxyUrl`, and anything else connects directly.
+fn aws_proxy(source: &DataSource) -> Result<Option<Proxy>, String> {
+    let text = |name: &str| source.json_data[name].as_str().unwrap_or_default();
+    if source.kind != "cloudwatch" && source.json_data["sigV4Auth"] != true {
+        return Ok(None);
+    }
+    let from_environment = text("proxyType") == "env";
+    if !from_environment && text("proxyType") != "url" {
+        return Ok(None);
+    }
+    let mut headers = Vec::new();
+    let user = text("proxyUsername");
+    if !from_environment && !user.is_empty() {
+        let secrets = Key::from_env()
+            .open(&source.owner(), &source.secrets)
+            .map_err(|error| error.to_string())?;
+        let password = secrets.get("proxyPassword").map_or("", String::as_str);
+        let both = STANDARD.encode(format!("{user}:{password}"));
+        headers.push(("proxy-authorization".to_owned(), format!("Basic {both}")));
+    }
+    Ok(Some(Proxy {
+        url: text("proxyUrl").to_owned(),
+        no_proxy: String::new(),
+        from_environment,
+        headers,
+    }))
+}
+
 /// A client for one address of a data source, through the SOCKS proxy if it asks for that.
 pub(super) async fn source_client(source: &DataSource, url: &str) -> Result<Client, String> {
-    let tls = tls_of(source)?;
+    let mut tls = tls_of(source)?;
     match socks::route(source)? {
-        None => guarded_client_with(url, &tls).await,
+        None => {
+            tls.proxy = aws_proxy(source)?;
+            guarded_client_with(url, &tls).await
+        }
         Some(route) => build(url, &tls, false, Some(socks::http_proxy(route).await?), false).await,
     }
 }
