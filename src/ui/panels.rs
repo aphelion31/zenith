@@ -16,15 +16,19 @@ use crate::frame::{Field, Frame, Values};
 mod alertlist;
 mod annolist;
 mod candlestick;
+mod columns;
 mod dashlist;
 mod debug;
 mod fields;
+mod flamegraph;
 mod listing;
 mod live;
 mod logstable;
 mod news;
+mod nodegraph;
 mod plot;
 mod statushistory;
+mod traces;
 mod trend;
 mod xychart;
 
@@ -493,13 +497,16 @@ pub const KINDS: [&str; 7] = [
 ];
 
 /// Drawn on the page only, the PNG renderer says it cannot draw them.
-const PAGE_ONLY: [&str; 6] = [
+const PAGE_ONLY: [&str; 9] = [
     "logstable",
     "debug",
     "status-history",
     "trend",
     "candlestick",
     "xychart",
+    "traces",
+    "flamegraph",
+    "nodeGraph",
 ];
 
 /// Whether `draw` knows the kind.
@@ -516,6 +523,9 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         "trend" => return trend::draw(panel),
         "candlestick" => return candlestick::draw(panel),
         "xychart" => return xychart::draw(panel),
+        "traces" => return traces::draw(panel),
+        "flamegraph" => return flamegraph::draw(panel),
+        "nodeGraph" => return nodegraph::draw(panel),
         _ => {}
     }
     let options = Options::read(panel.json);

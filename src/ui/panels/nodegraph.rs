@@ -1,0 +1,200 @@
+//! Things and what connects them: nodes in columns, callers left of what they call.
+//! Dependencies: columns, askama. Main: `draw`. Side effects: None.
+
+use std::collections::HashMap;
+
+use askama::Template;
+
+use super::{Panel, columns};
+
+const MAX_NODES: usize = 100;
+const MAX_EDGES: usize = 300;
+const COLUMN: usize = 190;
+const ROW: usize = 76;
+
+struct Node {
+    id: String,
+    title: String,
+    subtitle: String,
+    main: String,
+    second: String,
+    x: usize,
+    y: usize,
+}
+
+struct Edge {
+    from: String,
+    to: String,
+    stat: String,
+    x1: usize,
+    y1: usize,
+    x2: usize,
+    y2: usize,
+}
+
+#[derive(Template)]
+#[template(path = "panel_nodegraph.html")]
+struct View<'a> {
+    id: &'a str,
+    title: &'a str,
+    nodes: Vec<Node>,
+    edges: Vec<Edge>,
+    width: usize,
+    height: usize,
+    cut: bool,
+}
+
+/// The column of each node: one right of its furthest caller. Loops stop after a full round.
+fn levels(count: usize, links: &[(usize, usize)]) -> Vec<usize> {
+    let mut level = vec![0; count];
+    // ponytail: at most 20 rounds, enough for any graph this size can draw.
+    for _ in 0..count.min(20) {
+        let mut moved = false;
+        for &(a, b) in links {
+            if a != b && level[b] < level[a] + 1 && level[a] + 1 < count {
+                level[b] = level[a] + 1;
+                moved = true;
+            }
+        }
+        if !moved {
+            break;
+        }
+    }
+    level
+}
+
+pub fn draw(panel: &Panel) -> askama::Result<String> {
+    let edge_frame = columns::find(panel.frames, &["source", "target"]);
+    let node_frame = panel.frames.iter().map(|f| &f.1).find(|f| {
+        let has = |n: &str| f.fields.iter().any(|x| x.name.eq_ignore_ascii_case(n));
+        has("id") && !has("source")
+    });
+    let mut nodes: Vec<Node> = Vec::new();
+    let mut index: HashMap<String, usize> = HashMap::new();
+    let mut cut = false;
+    let node = |id: String| Node {
+        title: id.clone(),
+        id,
+        subtitle: String::new(),
+        main: String::new(),
+        second: String::new(),
+        x: 0,
+        y: 0,
+    };
+    if let Some(frame) = node_frame {
+        for i in 0..columns::length(frame) {
+            let id = columns::text(frame, "id", i);
+            if id.is_empty() || index.contains_key(&id) {
+                continue;
+            }
+            if nodes.len() == MAX_NODES {
+                cut = true;
+                break;
+            }
+            index.insert(id.clone(), nodes.len());
+            let mut found = node(id);
+            let title = columns::text(frame, "title", i);
+            if !title.is_empty() {
+                found.title = title;
+            }
+            found.subtitle = columns::text(frame, "subtitle", i);
+            found.main = columns::text(frame, "mainstat", i);
+            found.second = columns::text(frame, "secondarystat", i);
+            nodes.push(found);
+        }
+    }
+    let mut links = Vec::new();
+    let mut stats = Vec::new();
+    if let Some(frame) = edge_frame {
+        for i in 0..columns::length(frame) {
+            if links.len() == MAX_EDGES {
+                cut = true;
+                break;
+            }
+            let ends = ["source", "target"].map(|end| {
+                let id = columns::text(frame, end, i);
+                // Without a list of nodes the edges name them.
+                if !id.is_empty() && !index.contains_key(&id) && node_frame.is_none() && nodes.len() < MAX_NODES {
+                    index.insert(id.clone(), nodes.len());
+                    nodes.push(node(id.clone()));
+                }
+                index.get(&id).copied()
+            });
+            let [Some(a), Some(b)] = ends else {
+                cut |= nodes.len() == MAX_NODES;
+                continue;
+            };
+            links.push((a, b));
+            stats.push(columns::text(frame, "mainstat", i));
+        }
+    }
+    let level = levels(nodes.len(), &links);
+    let mut filled: HashMap<usize, usize> = HashMap::new();
+    for (node, level) in nodes.iter_mut().zip(level) {
+        let row = filled.entry(level).or_default();
+        (node.x, node.y) = (level * COLUMN + 70, *row * ROW + 24);
+        *row += 1;
+    }
+    let edges = links
+        .iter()
+        .zip(stats)
+        .map(|(&(a, b), stat)| {
+            let (a, b) = (&nodes[a], &nodes[b]);
+            Edge {
+                from: a.title.clone(),
+                to: b.title.clone(),
+                stat,
+                x1: a.x,
+                y1: a.y,
+                x2: b.x,
+                y2: b.y,
+            }
+        })
+        .collect();
+    View {
+        id: panel.id,
+        title: panel.title,
+        width: nodes.iter().map(|n| n.x + 120).max().unwrap_or(0),
+        height: nodes.iter().map(|n| n.y + 52).max().unwrap_or(0),
+        nodes,
+        edges,
+        cut,
+    }
+    .render()
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::{frame::Frame, ui::panels::traces::tests::text};
+
+    #[test]
+    fn puts_callers_left_of_what_they_call() {
+        assert_eq!(levels(3, &[(1, 2), (0, 1)]), [0, 1, 2]);
+        // A loop must end.
+        assert!(levels(2, &[(0, 1), (1, 0)]).iter().all(|l| *l < 2));
+        let frames = [(
+            "A".to_owned(),
+            Frame::new(
+                "edges",
+                vec![text("source", &["web", "web"]), text("target", &["<db>", "cache"])],
+            ),
+        )];
+        let json = json!({});
+        let html = draw(&Panel {
+            id: "p",
+            title: "Services",
+            unit: "",
+            json: &json,
+            series: &[],
+            frames: &frames,
+            range: (0, 1),
+        })
+        .unwrap();
+        assert_eq!(html.matches("<circle").count(), 3);
+        assert_eq!(html.matches("class=\"link-line\"").count(), 2);
+        assert!(!html.contains("<db>") && !html.contains("style="), "{html}");
+    }
+}
