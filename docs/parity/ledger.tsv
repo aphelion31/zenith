@@ -374,9 +374,9 @@ cli	update	n/a	No plugin runtime to manage
 cli	update-all	n/a	No plugin runtime to manage
 cli	user-id	n/a	Option of the password reset command, and Zenith has no passwords
 cli	write-openapi	n/a	Writes the API description of an upstream plugin manifest, and Zenith has no plugin runtime
-config	.app_mode	todo
-config	.instance_name	todo
-config	.target	todo
+config	.app_mode	n/a	Zenith is one compiled program without a development mode
+config	.instance_name	done
+config	.target	n/a	Zenith is one program, there are no modules to run apart
 config	analytics.application_insights_auto_route_tracking	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
 config	analytics.application_insights_connection_string	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
 config	analytics.application_insights_endpoint_url	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
@@ -755,14 +755,14 @@ config	database.cache_mode	n/a	PostgreSQL only, configured by one URL in ZENITH_
 config	database.client_cert_path	n/a	TLS options are parameters of the ZENITH_DATABASE_URL connection URL
 config	database.client_key_path	n/a	TLS options are parameters of the ZENITH_DATABASE_URL connection URL
 config	database.conn_max_lifetime	done
-config	database.delete_auto_gen_ids	todo
+config	database.delete_auto_gen_ids	n/a	Changes upstream's own migrations
 config	database.ensure_default_org_and_user	n/a	The first migration always creates the Main org, and there is no default user
-config	database.force_dashboard_title_index	todo
+config	database.force_dashboard_title_index	n/a	A MySQL query hint, and Zenith stores its data in PostgreSQL only
 config	database.high_availability	todo
 config	database.host	n/a	PostgreSQL only, configured by one URL in ZENITH_DATABASE_URL
 config	database.instrument_queries	todo
 config	database.isolation_level	n/a	The setting applies to MySQL only and Zenith stores its data in PostgreSQL
-config	database.locking_attempt_timeout_sec	todo
+config	database.locking_attempt_timeout_sec	done
 config	database.log_queries	done
 config	database.max_idle_conn	todo
 config	database.max_open_conn	done
@@ -1116,7 +1116,7 @@ config	security.admin_email	n/a	No built-in admin account: the superadmin comes 
 config	security.admin_password	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 config	security.admin_user	n/a	No built-in admin account: the superadmin comes from the Orbit ticket
 config	security.allow_embedding	done
-config	security.asset_sri_checks_enabled	todo
+config	security.asset_sri_checks_enabled	done
 config	security.available_encryption_providers	n/a	One key from the environment encrypts secrets, there are no providers or data keys
 config	security.brute_force_login_protection_max_attempts	n/a	No login form to protect from guessing
 config	security.content_security_policy	done
@@ -1136,24 +1136,24 @@ config	security.enable_frontend_sandbox_for_plugins	n/a	Zenith loads no plugins
 config	security.encryption.data_keys_cache_cleanup_interval	n/a	One key from the environment encrypts secrets, there are no providers or data keys
 config	security.encryption.data_keys_cache_ttl	n/a	One key from the environment encrypts secrets, there are no providers or data keys
 config	security.encryption_provider	n/a	One key from the environment encrypts secrets, there are no providers or data keys
-config	security.form_action_additional_hosts	todo
+config	security.form_action_additional_hosts	done
 config	security.gravatar_url	n/a	Zenith fetches no third-party avatars
-config	security.secret_key	todo
-config	security.smtp.host_allow_list	todo
-config	security.smtp.host_deny_list	todo
+config	security.secret_key	done
+config	security.smtp.host_allow_list	n/a	Only the operator names the mail server, so there is no host someone else chooses
+config	security.smtp.host_deny_list	n/a	Only the operator names the mail server, so there is no host someone else chooses
 config	security.strict_transport_security	done
 config	security.strict_transport_security_max_age_seconds	done
 config	security.strict_transport_security_preload	done
 config	security.strict_transport_security_subdomains	done
 config	security.x_content_type_options	done
 config	security.x_xss_protection	done
-config	server.cdn_url	todo
+config	server.cdn_url	done
 config	server.cert_file	n/a	TLS ends at Orbit: Zenith serves plain HTTP on the private network
 config	server.cert_key	n/a	TLS ends at Orbit: Zenith serves plain HTTP on the private network
 config	server.cert_pass	n/a	TLS ends at Orbit: Zenith serves plain HTTP on the private network
 config	server.certs_watch_interval	n/a	TLS ends at Orbit: Zenith serves plain HTTP on the private network
 config	server.domain	n/a	Orbit strips the /tools/zenith/ prefix and owns the public host name
-config	server.enable_gzip	todo
+config	server.enable_gzip	done
 config	server.enforce_domain	n/a	Orbit strips the /tools/zenith/ prefix and owns the public host name
 config	server.http_addr	done
 config	server.http_port	done
@@ -1167,7 +1167,7 @@ config	server.serve_on_socket	n/a	Zenith listens on TCP only, set with ZENITH_BI
 config	server.socket	n/a	Zenith listens on TCP only, set with ZENITH_BIND
 config	server.socket_gid	n/a	Zenith listens on TCP only, set with ZENITH_BIND
 config	server.socket_mode	n/a	Zenith listens on TCP only, set with ZENITH_BIND
-config	server.static_root_path	todo
+config	server.static_root_path	n/a	The assets are part of the program, there is no directory to point at
 config	service_accounts.token_expiration_day_limit	done
 config	short_links.expire_time	done
 config	smtp.cert_file	todo
