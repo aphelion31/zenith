@@ -50,7 +50,17 @@ async fn it_goes_for_good_by_hand_or_after_30_days(pool: PgPool) {
         .execute(&pool)
         .await
         .unwrap();
+    gone(&pool, "three").await;
+    sqlx::query("UPDATE deleted_dashboard SET deleted_at = now() - interval '31 days'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    // One row at a time still removes all that are due.
+    sqlx::query("INSERT INTO server_setting (key, value) VALUES ('dashboard_cleanup.batch_size', '1')")
+        .execute(&pool)
+        .await
+        .unwrap();
     let restore = "/api/dashboards/trash/two/restore";
     assert_eq!(api(&pool, "superadmin", "POST", restore, None).await.0, 404);
-    assert_eq!(purge(&pool).await.unwrap(), 1);
+    assert_eq!(purge(&pool).await.unwrap(), 2);
 }

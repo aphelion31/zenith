@@ -742,13 +742,13 @@ config	cloud_migration.resource_storage_type	n/a	Zenith has no hosted cloud to m
 config	cloud_migration.snapshot_folder	n/a	Zenith has no hosted cloud to migrate to
 config	cloud_migration.start_snapshot_timeout	n/a	Zenith has no hosted cloud to migrate to
 config	cloud_migration.validate_key_timeout	n/a	Zenith has no hosted cloud to migrate to
-config	dashboard_cleanup.batch_size	todo
-config	dashboard_cleanup.interval	todo
-config	dashboards.dashboard_performance_metrics	todo
+config	dashboard_cleanup.batch_size	done
+config	dashboard_cleanup.interval	done
+config	dashboards.dashboard_performance_metrics	n/a	It names dashboards whose drawing in the browser is timed, and Zenith draws them on the server
 config	dashboards.default_home_dashboard_path	todo
-config	dashboards.default_preload	todo
-config	dashboards.min_refresh_interval	todo
-config	dashboards.panel_series_limit	todo
+config	dashboards.default_preload	n/a	Zenith draws every panel on the server before the page is sent, so there is nothing to preload
+config	dashboards.min_refresh_interval	done
+config	dashboards.panel_series_limit	done
 config	dashboards.versions_to_keep	done
 config	database.ca_cert_path	n/a	TLS options are parameters of the ZENITH_DATABASE_URL connection URL
 config	database.cache_mode	n/a	PostgreSQL only, configured by one URL in ZENITH_DATABASE_URL
@@ -815,8 +815,8 @@ config	emails.templates_pattern	todo
 config	emails.welcome_email_on_sign_up	n/a	Orbit is the only sign-in, Zenith has no sign-up
 config	enterprise.license_path	n/a	Zenith has no paid licence or marketplace
 config	environment.local_file_system_available	todo
-config	explore.defaultTimeOffset	todo
-config	explore.enabled	todo
+config	explore.defaultTimeOffset	done
+config	explore.enabled	done
 config	explore.hide_logs_download	todo
 config	expressions.enabled	done
 config	expressions.math_expression_memory_limit	todo
@@ -954,8 +954,8 @@ config	nats.tls_server_name	n/a	Upstream platform service: Zenith is one binary 
 config	nats.token	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
 config	nats.token_exchange_audiences	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
 config	news.news_feed_enabled	n/a	Zenith has no news feed
-config	panels.disable_sanitize_html	todo
-config	panels.enable_alpha	todo
+config	panels.disable_sanitize_html	n/a	Zenith shows the HTML of a text panel as text, so there is no sanitizing to switch off
+config	panels.enable_alpha	n/a	Zenith has no alpha panel types
 config	paths.bundled_plugins	n/a	No plugin runtime: data sources and panels are built into the binary
 config	paths.data	todo
 config	paths.logs	todo
@@ -1008,7 +1008,7 @@ config	plugins.restricted_apis_allowlist.extensionSidebar	n/a	No plugin runtime:
 config	plugins.restricted_apis_allowlist.queryCoauthoring	n/a	No plugin runtime: data sources and panels are built into the binary
 config	plugins.update_strategy	n/a	No plugin runtime: data sources and panels are built into the binary
 config	plugins_marketplace.license_directory	n/a	Zenith has no paid licence or marketplace
-config	profile.enabled	todo
+config	profile.enabled	done
 config	provisioning.allow_image_rendering	n/a	Zenith draws charts itself and starts no browser or external image renderer
 config	provisioning.allow_insecure	todo
 config	provisioning.allowed_git_urls	todo
