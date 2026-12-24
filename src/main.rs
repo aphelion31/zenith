@@ -121,9 +121,11 @@ async fn main() -> anyhow::Result<()> {
             tracing::warn!(%problem, "provisioning");
         }
     }
-    if platform::value(&settings, "unified_alerting.execute_alerts") != Some("false") {
-        alerting::start(&pool, alerting::screenshot::Screenshots::read(&settings, images));
-    }
+    let execute = platform::value(&settings, "unified_alerting.execute_alerts") != Some("false");
+    let alerts = execute.then(|| {
+        let screenshots = alerting::screenshot::Screenshots::read(&settings, images);
+        alerting::start(&pool, screenshots, shutdown())
+    });
     tokio::spawn(reports::run(pool.clone()));
     tokio::spawn(dashboards::trash::run(pool.clone()));
     obs::start(&settings, &pool, env("ZENITH_METRICS_BIND")).await?;
@@ -131,6 +133,9 @@ async fn main() -> anyhow::Result<()> {
     let listener = tokio::net::TcpListener::bind(&bind).await?;
     tracing::info!(%bind, "zenith is listening");
     axum::serve(listener, router).with_graceful_shutdown(shutdown()).await?;
+    if let Some(alerts) = alerts {
+        alerts.await?;
+    }
     Ok(())
 }
 

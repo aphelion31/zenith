@@ -34,8 +34,13 @@ pub use policies::provision as provision_policy;
 pub use rules::seconds as duration;
 
 /// Evaluates the rules and sends the notifications, for as long as the server runs.
-pub fn start(pool: &PgPool, screenshots: Option<screenshot::Screenshots>) {
-    tokio::spawn(evaluator::run(pool.clone()));
+/// The handle ends once `stop` has resolved and the evaluations are wound up.
+pub fn start(
+    pool: &PgPool,
+    screenshots: Option<screenshot::Screenshots>,
+    stop: impl Future<Output = ()> + Send + 'static,
+) -> tokio::task::JoinHandle<()> {
+    let evaluator = tokio::spawn(evaluator::run(pool.clone(), stop));
     let contacts = pool.clone();
     tokio::spawn(notifier::run(pool.clone(), move |org_id, uid, mut note| {
         let pool = contacts.clone();
@@ -47,6 +52,7 @@ pub fn start(pool: &PgPool, screenshots: Option<screenshot::Screenshots>) {
             send::deliver(&pool, org_id, &uid, &note).await
         }
     }));
+    evaluator
 }
 
 pub fn router() -> Router<AppState> {
