@@ -67,6 +67,7 @@ fn layout(frame: &Frame) -> Drawing {
     let mut slivers = false;
     // (own, total) per function.
     let mut by_name: HashMap<String, (f64, f64)> = HashMap::new();
+    let mut callers: Vec<String> = Vec::new();
     for i in 0..rows.min(MAX_ROWS) {
         let level = columns::number(frame, "level", i).unwrap_or(0.0).max(0.0) as usize;
         let value = columns::number(frame, "value", i).unwrap_or(0.0).max(0.0);
@@ -83,7 +84,12 @@ fn layout(frame: &Frame) -> Drawing {
         }
         let entry = by_name.entry(name.clone()).or_default();
         entry.0 += own;
-        entry.1 = entry.1.max(value);
+        callers.truncate(level);
+        // A function that calls itself already has this time in its outer box.
+        if !callers.contains(&name) {
+            entry.1 += value;
+        }
+        callers.push(name.clone());
         if total <= 0.0 {
             continue;
         }
@@ -157,6 +163,25 @@ mod tests {
         frame::{Field, Values},
         ui::panels::traces::tests::text,
     };
+
+    #[test]
+    fn a_function_counts_everywhere_it_is_called_but_not_inside_itself() {
+        let number = |name: &str, v: &[f64]| Field::new(name, Values::Number(v.iter().copied().map(Some).collect()));
+        let top = layout(&Frame::new(
+            "",
+            vec![
+                number("level", &[0.0, 1.0, 2.0, 1.0, 2.0]),
+                number("value", &[100.0, 60.0, 50.0, 40.0, 30.0]),
+                number("self", &[0.0, 10.0, 50.0, 10.0, 30.0]),
+                text("label", &["total", "f", "f", "g", "f"]),
+            ],
+        ))
+        .top;
+        assert_eq!(
+            (top[0].name.as_str(), top[0].own.as_str(), top[0].total.as_str()),
+            ("f", "90", "90")
+        );
+    }
 
     #[test]
     fn places_callees_under_their_caller_side_by_side() {
