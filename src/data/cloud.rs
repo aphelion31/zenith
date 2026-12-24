@@ -352,7 +352,8 @@ pub async fn cloudwatch(source: &DataSource, secrets: &Secrets, query: &Value, r
     let target = format!("{METRICS}.GetMetricData");
     let mut body = json!({
         "StartTime": range.from / 1000,
-        "EndTime": range.to / 1000,
+        // Up to the next minute, so that the latest data point is not left out.
+        "EndTime": (range.to / 1000 + 59) / 60 * 60,
         "ScanBy": "TimestampAscending",
         "MetricDataQueries": [metric_query(query, range)?],
     });

@@ -43,9 +43,13 @@ async fn stub(reply: Value) -> (String, std::sync::Arc<std::sync::Mutex<Vec<Stri
         let tenant = headers.get("x-scope-orgid").and_then(|v| v.to_str().ok()).unwrap_or("");
         let body = String::from_utf8_lossy(&body);
         let agent = headers.get("user-agent").and_then(|v| v.to_str().ok()).unwrap_or("");
-        log.lock()
-            .unwrap()
-            .push(format!("{uri} {body} auth={auth} tenant={tenant} agent={agent}"));
+        let user = headers
+            .get("x-grafana-user")
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("");
+        log.lock().unwrap().push(format!(
+            "{uri} {body} auth={auth} tenant={tenant} user={user} agent={agent}"
+        ));
         let reply = reply.clone();
         async move { axum::Json(reply) }
     });
@@ -1477,4 +1481,47 @@ async fn cloud_lookups_fill_variables(pool: PgPool) {
     }
     let seen = seen.lock().unwrap().join("\n");
     assert_eq!(seen.matches("\"Namespace\":\"AWS/EC2\"").count(), 2, "{seen}");
+}
+
+#[sqlx::test]
+async fn series_limit_caller_headers_and_cloudwatch_label(pool: PgPool) {
+    let (url, seen) = stub(
+        json!({ "status": "success", "data": { "resultType": "vector", "result": [
+        { "metric": { "a": "1" }, "value": [1700000000, "1"] },
+        { "metric": { "a": "2" }, "value": [1700000000, "2"] }
+    ] }, "MetricDataResults": [] }),
+    )
+    .await;
+    let uid = create(&pool, json!({ "name": "P", "type": "prometheus", "url": url })).await;
+    let ask = || {
+        query(
+            &pool,
+            json!([{ "refId": "A", "datasource": { "uid": uid }, "expr": "up", "instant": true }]),
+        )
+    };
+    let (_, out) = ask().await;
+    assert_eq!(out["results"]["A"]["frames"].as_array().unwrap().len(), 2);
+    assert!(seen.lock().unwrap().last().unwrap().contains("user= "));
+    let (_, out) = limited(|l| (l.series, l.send_user_header) = (1, true), ask()).await;
+    let frames = out["results"]["A"]["frames"].as_array().unwrap();
+    assert_eq!(frames.len(), 1, "{out}");
+    assert!(
+        frames[0]["schema"]["meta"].to_string().contains("first 1 series"),
+        "{out}"
+    );
+    let last = seen.lock().unwrap().last().unwrap().clone();
+    assert!(!last.contains("user= ") && last.contains("user="), "{last}");
+
+    let cw = create(
+        &pool,
+        json!({ "name": "CW", "type": "cloudwatch", "url": url, "jsonData": { "defaultRegion": "eu-west-1" },
+                "secureJsonData": { "accessKey": "a", "secretKey": "b" } }),
+    )
+    .await;
+    let metric = json!([{ "refId": "A", "datasource": { "uid": cw }, "namespace": "n", "metricName": "m",
+                          "label": "${PROP('Dim.InstanceId')}" }]);
+    assert_eq!(query(&pool, metric).await.0, 200);
+    let last = seen.lock().unwrap().last().unwrap().clone();
+    assert!(last.contains("\"Label\":\"${PROP('Dim.InstanceId')}\""), "{last}");
+    assert!(last.contains("\"EndTime\":1700000100"), "{last}");
 }
