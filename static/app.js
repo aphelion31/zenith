@@ -553,3 +553,52 @@ document.addEventListener('scroll', async (event) => {
   }
   delete link.dataset.busy;
 }, true);
+
+// Styling a table takes from its data, only the properties on this list.
+const STYLED = ['color', 'backgroundColor', 'fontWeight', 'fontStyle', 'textDecoration', 'textAlign'];
+const styledCells = () => {
+  document.querySelectorAll('[data-style]:not([data-styled])').forEach((cell) => {
+    cell.dataset.styled = '';
+    let wanted;
+    try { wanted = JSON.parse(cell.dataset.style); } catch { return; }
+    STYLED.filter((name) => typeof wanted[name] === 'string').forEach((name) => { cell.style[name] = wanted[name]; });
+  });
+};
+// Heatmaps: the sizes the panel asks for, and a tooltip with the values of the column.
+const heatmaps = () => {
+  document.querySelectorAll('table.heat:not(.heat-key):not([data-ready])').forEach((table) => {
+    table.dataset.ready = '';
+    const { axisWidth, tipWidth, tipHeight } = table.dataset;
+    if (axisWidth) table.querySelectorAll('tr > th:first-child').forEach((head) => { head.style.width = `${axisWidth}px`; });
+    table.querySelectorAll('tr[data-height] td').forEach((cell) => { cell.style.height = `${cell.parentElement.dataset.height}px`; });
+    if (!('tip' in table.dataset)) return;
+    const tip = document.createElement('div');
+    tip.className = 'heat-tip';
+    tip.hidden = true;
+    if (tipWidth) tip.style.maxWidth = `${tipWidth}px`;
+    if (tipHeight) tip.style.maxHeight = `${tipHeight}px`;
+    table.after(tip);
+    table.addEventListener('pointerover', (event) => {
+      const cell = event.target.closest('td');
+      if (!cell) return;
+      // The browser's own tooltip would cover this one.
+      if (cell.title) { cell.dataset.text = cell.title; cell.removeAttribute('title'); }
+      const rows = [...table.tBodies[0].rows];
+      const line = (text) => Object.assign(document.createElement('p'), { textContent: text });
+      tip.replaceChildren(line(`${cell.parentElement.cells[0].textContent}: ${cell.dataset.text || ''}`));
+      if ('tipHistogram' in table.dataset) {
+        rows.forEach((row) => {
+          const other = row.cells[cell.cellIndex];
+          const strength = /heat-(\d)/.exec(other.className);
+          tip.append(line(`${strength ? '▮'.repeat(Number(strength[1]) + 1) : '·'} ${row.cells[0].textContent}`));
+        });
+      }
+      tip.hidden = false;
+    });
+    table.addEventListener('pointerleave', () => { tip.hidden = true; });
+  });
+};
+[styledCells, heatmaps].forEach((run) => {
+  run();
+  document.addEventListener('htmx:load', run);
+});

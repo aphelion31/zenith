@@ -66,12 +66,12 @@
   {% elif kind == "heatmap" %}
   {% if let Some(h) = heat %}
   <div class="scroll" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
-    <table class="heat{% if !scheme.is_empty() %} {{ scheme }}{% endif %}{% if !gap.is_empty() %} {{ gap }}{% endif %}{% if round %} round{% endif %}">
+    <table class="heat{% if !scheme.is_empty() %} {{ scheme }}{% endif %}{% if !gap.is_empty() %} {{ gap }}{% endif %}{% if round %} round{% endif %}"{% if tips %} data-tip{% if let Some(w) = tip.0 %} data-tip-width="{{ w }}"{% endif %}{% if let Some(h) = tip.1 %} data-tip-height="{{ h }}"{% endif %}{% if tip.2 %} data-tip-histogram{% endif %}{% endif %}{% if let Some(w) = axis_width %} data-axis-width="{{ w }}"{% endif %}>
       <thead><tr><th scope="col">Series</th>{% for (t, text) in h.times %}<th scope="col"><span class="sr-only" data-t="{{ t }}">{{ text }}</span></th>{% endfor %}</tr></thead>
       <tbody>
         {% for (name, cells) in h.rows %}
         {% let row = loop.index0 %}
-        <tr><th scope="row">{{ name }}</th>{% for (strength, text) in cells %}{% let column = loop.index0 %}<td class="{% if let Some(s) = strength %}heat-{{ s }}{% else %}heat-none{% endif %}" {% if tips %} title="{{ text }}"{% endif %}><span class="sr-only">{{ text }}</span>{% for m in marks %}{% if m.falls_in(row, column) %}<a class="exemplar-mark" href="#{{ id }}-ex-{{ loop.index0 }}" title="{{ m.text }}">◆<span class="sr-only">{{ m.text }}</span></a>{% endif %}{% endfor %}</td>{% endfor %}</tr>
+        <tr{% if let Some(px) = h.heights.get(row) %} data-height="{{ px }}"{% endif %}><th scope="row">{{ name }}</th>{% for (strength, text) in cells %}{% let column = loop.index0 %}<td class="{% if let Some(s) = strength %}heat-{{ s }}{% else %}heat-none{% endif %}" {% if tips %} title="{{ text }}"{% endif %}><span class="sr-only">{{ text }}</span>{% for m in marks %}{% if m.falls_in(row, column) %}<a class="exemplar-mark" href="#{{ id }}-ex-{{ loop.index0 }}" title="{{ m.text }}">◆<span class="sr-only">{{ m.text }}</span></a>{% endif %}{% endfor %}</td>{% endfor %}</tr>
         {% endfor %}
       </tbody>
     </table>
