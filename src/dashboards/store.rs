@@ -475,7 +475,12 @@ pub async fn one(me: Session, State(pool): State<PgPool>, Path(uid): Path<String
              'created', d.created_at, 'updated', d.updated_at, 'createdBy', c.email, 'updatedBy', u.email,
              'folderId', coalesce(f.id, 0), 'folderUid', f.uid, 'folderTitle', f.title,
              'folderUrl', '/dashboards/f/' || f.uid,
-             'publicDashboardEnabled', coalesce(p.is_enabled, false)))),
+             'publicDashboardEnabled', coalesce(p.is_enabled, false),
+             'isFolder', false, 'isSnapshot', false,
+             'isStarred', EXISTS (SELECT 1 FROM star s WHERE s.dashboard_id = d.id AND s.account_id = $3),
+             'hasAcl', EXISTS (SELECT 1 FROM dashboard_acl a WHERE a.dashboard_id = d.id),
+             'provisioned', EXISTS (SELECT 1 FROM provisioned m
+                 WHERE m.org_id = d.org_id AND m.kind = 'dashboards' AND m.uid = d.uid)))),
              access_level(d.id, d.folder_id, $3, $4)
          FROM dashboard d
          JOIN account c ON c.id = d.created_by
@@ -499,6 +504,12 @@ pub async fn one(me: Session, State(pool): State<PgPool>, Path(uid): Path<String
     }
     found["meta"]["canAdmin"] = json!(level >= permissions::ADMIN);
     found["meta"]["canStar"] = json!(true);
+    // Who may write annotations: those of the board go by it, those of the org by the role.
+    let org = me.require_editor().is_ok();
+    found["meta"]["annotationsPermissions"] = json!({
+        "dashboard": { "canAdd": can_write, "canEdit": can_write, "canDelete": can_write },
+        "organization": { "canAdd": org, "canEdit": org, "canDelete": org },
+    });
     Ok(Json(found))
 }
 
@@ -527,6 +538,9 @@ pub(crate) async fn remove(
 pub(crate) struct Page {
     limit: Option<u32>,
     start: Option<u32>,
+    /// Where the page before ended, in place of `start`.
+    #[serde(rename = "continueToken")]
+    continue_token: Option<String>,
 }
 
 pub(crate) async fn versions(
@@ -536,6 +550,9 @@ pub(crate) async fn versions(
     Query(q): Query<Page>,
 ) -> Result<Json<Value>, Error> {
     let id = permissions::dashboard(&pool, &me, &uid, permissions::VIEW).await?;
+    let limit = i64::from(q.limit.unwrap_or(1000).clamp(1, 1000));
+    let start = q.continue_token.and_then(|token| token.parse().ok()).or(q.start);
+    let start = i64::from(start.unwrap_or(0));
     let versions: Value = sqlx::query_scalar(
         "SELECT coalesce(jsonb_agg(item), '[]') FROM (
              SELECT jsonb_build_object('id', v.version, 'dashboardId', v.dashboard_id, 'uid', $2,
@@ -547,11 +564,21 @@ pub(crate) async fn versions(
     )
     .bind(id)
     .bind(&uid)
-    .bind(i64::from(q.limit.unwrap_or(1000).min(1000)))
-    .bind(i64::from(q.start.unwrap_or(0)))
+    .bind(limit)
+    .bind(start)
     .fetch_one(&pool)
     .await?;
-    Ok(Json(json!({ "continueToken": "", "versions": versions })))
+    let more: bool = sqlx::query_scalar("SELECT count(*) > $2 FROM dashboard_version WHERE dashboard_id = $1")
+        .bind(id)
+        .bind(start + limit)
+        .fetch_one(&pool)
+        .await?;
+    let token = if more {
+        (start + limit).to_string()
+    } else {
+        String::new()
+    };
+    Ok(Json(json!({ "continueToken": token, "versions": versions })))
 }
 
 /// One stored version of a dashboard the session may see.
