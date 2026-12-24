@@ -16,6 +16,7 @@ mod layout;
 mod library;
 mod links;
 mod markdown;
+mod notebooks;
 mod options;
 mod panels;
 mod reports;
@@ -137,6 +138,7 @@ fn routes(base: Base) -> Router<AppState> {
         .merge(sources::router())
         .merge(admin::router())
         .merge(library::router())
+        .merge(notebooks::router())
         .merge(explore::router())
         .merge(git_sync::router())
         .merge(folders::router())
