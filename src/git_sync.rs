@@ -6,6 +6,7 @@
 //! deletes those it made whose file is gone.
 
 mod hosts;
+mod jobs;
 
 use std::{
     collections::{BTreeMap, HashMap},
@@ -489,7 +490,10 @@ async fn prune(pool: &PgPool, me: &Session, id: i64, keep: &[String]) -> Result<
 
 /// One read, its outcome kept with the repository.
 async fn sync(pool: &PgPool, found: &Repository, limits: &Limits) -> Result<(), sqlx::Error> {
-    let result = apply(pool, found, limits).await.unwrap_or_else(|problem| problem);
+    let job = jobs::start(pool, found.id, "pull").await?;
+    let done = apply(pool, found, limits).await;
+    jobs::finish(pool, job, &done).await?;
+    let result = done.unwrap_or_else(|problem| problem);
     sqlx::query(
         "UPDATE git_sync SET last_run = now(), last_result = $2,
              next_run = now() + make_interval(mins => interval_minutes)
@@ -629,6 +633,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/api/git-sync/{id}/write/{uid}", post(write_back))
         .route("/api/git-sync/{id}/webhook", get(webhook).post(hook))
+        .route("/api/git-sync/{id}/jobs", get(jobs::list).post(jobs::create))
 }
 
 async fn write_back(
@@ -928,6 +933,30 @@ mod tests {
         let id = list(&pool, &me).await.unwrap()[0].id;
         sync_now(&pool, &me, id).await.unwrap();
         write(&pool, &me, id, "on-disk", Push::default()).await.unwrap();
+        let run = async |body: &'static str| {
+            let body = Bytes::from_static(body.as_bytes());
+            let done = jobs::create(me.clone(), State(pool.clone()), Path(id), body).await;
+            done.map(|Json(job)| job["state"].clone())
+                .map_err(|error| error.status())
+        };
+        assert_eq!(
+            run(r#"{"action":"push","uids":["on-disk"]}"#).await,
+            Ok("success".into())
+        );
+        assert_eq!(run(r#"{"action":"push","uids":["gone"]}"#).await, Ok("error".into()));
+        assert_eq!(run(r#"{"action":"pull"}"#).await, Ok("success".into()));
+        let pairs =
+            crate::platform::read(|name| (name == "ZENITH_PROVISIONING_MAX_JOB_BODY_SIZE").then(|| "10".to_owned()));
+        let pairs = pairs.unwrap();
+        sqlx::query("INSERT INTO server_setting (key, value) VALUES ($1, $2)")
+            .bind(pairs[0].0)
+            .bind(&pairs[0].1)
+            .execute(&pool)
+            .await
+            .unwrap();
+        assert_eq!(run(r#"{"action":"pull"}"#).await, Err(StatusCode::PAYLOAD_TOO_LARGE));
+        let Json(history) = jobs::list(me.clone(), State(pool.clone()), Path(id)).await.unwrap();
+        assert_eq!(history.as_array().map(Vec::len), Some(4), "{history}");
         let written = std::fs::read_to_string(folder.join("a.json")).unwrap();
         std::fs::remove_dir_all(root).unwrap();
         assert!(written.contains("\"title\": \"Disk\""), "{written}");
