@@ -192,6 +192,7 @@ async fn main() -> anyhow::Result<()> {
     });
     tokio::spawn(reports::run(pool.clone()));
     tokio::spawn(git_sync::run(pool.clone()));
+    tokio::spawn(secure::run(pool.clone()));
     let (notes, kept) = (pool.clone(), settings.clone());
     tokio::spawn(async move {
         let mut clock = tokio::time::interval(std::time::Duration::from_secs(600));
