@@ -26,6 +26,7 @@ static REFERENCE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"\$\{(\w+)(?::(\w+))?\}|\[\[(\w+)(?::(\w+))?\]\]|\$(\w+)").expect("variable pattern compiles")
 });
 
+#[derive(Clone)]
 pub struct Variable {
     pub name: String,
     pub label: String,
@@ -52,6 +53,7 @@ enum Style {
     },
 }
 
+#[derive(Clone)]
 pub struct Variables {
     pub list: Vec<Variable>,
     builtins: Vec<(&'static str, String)>,
@@ -444,6 +446,25 @@ impl Variable {
 }
 
 impl Variables {
+    /// One copy of the variables for each picked value of `name`, for repeated panels and rows.
+    pub fn each(&self, name: &str) -> Vec<Self> {
+        let Some(at) = self.list.iter().position(|v| v.name == name) else {
+            return Vec::new();
+        };
+        let variable = &self.list[at];
+        let all = variable.picked.iter().any(|v| v == ALL);
+        let values = variable.options.iter().filter(|o| o.1 != ALL && (all || o.2));
+        values
+            .map(|(_, value, _)| {
+                let mut copy = self.clone();
+                let variable = &mut copy.list[at];
+                variable.picked = vec![value.clone()];
+                variable.options.iter_mut().for_each(|o| o.2 = o.1 == *value);
+                copy
+            })
+            .collect()
+    }
+
     fn fill(&self, template: &str, style: Style) -> String {
         REFERENCE
             .replace_all(template, |found: &Captures| {
