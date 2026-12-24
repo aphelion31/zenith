@@ -359,9 +359,11 @@ span.size-xl, dt.size-xl { font-size: 1.5rem; }
 .heat-3 { opacity: 0.72; }
 .heat td.heat-none { background: repeating-linear-gradient(45deg, var(--muted-foreground) 0 1px, transparent 1px 5px); }
 .tracks li { display: grid; grid-template-columns: minmax(4rem, 8rem) minmax(0, 1fr); align-items: center; gap: 0.75rem; margin-bottom: 0.25rem; overflow-wrap: anywhere; }
-.track-bar { display: block; width: 100%; height: 1.5rem; }
+.track-bar { display: block; width: 100%; }
+.track-bar:not([height]) { height: 1.5rem; }
 .swatch { width: 0.875rem; height: 0.875rem; flex: none; }
-.state { fill: currentColor; stroke: var(--background); stroke-width: 1; color: var(--series-1); }
+.state { fill: currentColor; stroke: var(--background); color: var(--series-1); }
+.state:not([stroke-width]) { stroke-width: 1; }
 .state.level-ok { color: var(--ok); }
 .state.level-warn { color: var(--warn); }
 .state.level-bad { color: var(--bad); }
@@ -556,3 +558,12 @@ pre.scroll { margin: 0; font-size: 0.8125rem; white-space: pre-wrap; overflow-wr
 .line.level-bad, .mark.level-bad, .bar.level-bad, .key.level-bad { color: var(--bad); }
 .x-axis.turned { height: 5rem; }
 .plot.dual { grid-template-columns: 3.25rem minmax(0, 1fr) 3.25rem; }
+.heat.gap-0 { border-spacing: 0; }
+.heat.gap-2 { border-spacing: 3px; }
+.heat.gap-4 { border-spacing: 6px; }
+.heat.heat-key { width: auto; table-layout: auto; margin-top: 0.5rem; }
+.heat.heat-key td { width: 1.5rem; }
+.heat.heat-key th { width: auto; font-weight: 400; }
+.data td .spark { display: inline-block; width: 8rem; height: 1.5rem; margin-right: 0.5rem; vertical-align: middle; }
+.cell-image { display: block; max-height: 2.5rem; max-width: 10rem; }
+.data.frozen th:first-child, .data.frozen td:first-child { position: sticky; left: 0; background: var(--background); }
