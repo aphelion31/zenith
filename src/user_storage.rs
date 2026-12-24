@@ -1,0 +1,145 @@
+//! Small texts a program keeps for the person it works for, by service and key.
+//! Dependencies: sqlx, session. Main functions: router. Side effects: changes the user_storage table.
+
+use std::collections::BTreeMap;
+
+use axum::{
+    Json, Router,
+    extract::{Path, State},
+    http::StatusCode,
+    routing::get,
+};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use sqlx::{PgPool, types::Json as Stored};
+
+use crate::{AppState, error::Error, session::Session};
+
+/// What one service may keep for one person, in bytes, and for how many services.
+const LARGEST: usize = 64 * 1024;
+const SERVICES: i64 = 50;
+
+pub fn router() -> Router<AppState> {
+    Router::new().route(
+        "/api/user/storage/{service}",
+        get(read).put(write).patch(merge).delete(remove),
+    )
+}
+
+#[derive(Default, Deserialize, Serialize)]
+struct Kept {
+    data: BTreeMap<String, String>,
+}
+
+async fn stored(pool: &PgPool, me: &Session, service: &str) -> Result<Option<Kept>, Error> {
+    let found: Option<Stored<BTreeMap<String, String>>> =
+        sqlx::query_scalar("SELECT data FROM user_storage WHERE org_id = $1 AND account_id = $2 AND service = $3")
+            .bind(me.org_id)
+            .bind(me.account_id)
+            .bind(service)
+            .fetch_optional(pool)
+            .await?;
+    Ok(found.map(|data| Kept { data: data.0 }))
+}
+
+async fn store(pool: &PgPool, me: &Session, service: &str, kept: Kept) -> Result<Json<Kept>, Error> {
+    let named = |c: char| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.');
+    if service.len() > 100 || !service.chars().all(named) {
+        return Err(Error::new(
+            StatusCode::BAD_REQUEST,
+            "The name of the service is not valid",
+        ));
+    }
+    let size: usize = kept.data.iter().map(|(key, value)| key.len() + value.len()).sum();
+    if size > LARGEST {
+        return Err(Error::new(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "A service may keep 64 KiB for each person",
+        ));
+    }
+    let done = sqlx::query(
+        "INSERT INTO user_storage (org_id, account_id, service, data)
+         SELECT $1, $2, $3, $4
+         WHERE (SELECT count(*) FROM user_storage WHERE org_id = $1 AND account_id = $2 AND service <> $3) < $5
+         ON CONFLICT (org_id, account_id, service) DO UPDATE SET data = excluded.data",
+    )
+    .bind(me.org_id)
+    .bind(me.account_id)
+    .bind(service)
+    .bind(Stored(&kept.data))
+    .bind(SERVICES)
+    .execute(pool)
+    .await?;
+    match done.rows_affected() {
+        0 => Err(Error::new(
+            StatusCode::BAD_REQUEST,
+            "Too many services keep something for you",
+        )),
+        _ => Ok(Json(kept)),
+    }
+}
+
+async fn read(me: Session, State(pool): State<PgPool>, Path(service): Path<String>) -> Result<Json<Kept>, Error> {
+    let found = stored(&pool, &me, &service).await?;
+    found
+        .map(Json)
+        .ok_or(Error::new(StatusCode::NOT_FOUND, "Nothing is kept under this name"))
+}
+
+async fn write(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(service): Path<String>,
+    Json(new): Json<Kept>,
+) -> Result<Json<Kept>, Error> {
+    store(&pool, &me, &service, new).await
+}
+
+/// Changes the given keys and leaves the others.
+async fn merge(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(service): Path<String>,
+    Json(new): Json<Kept>,
+) -> Result<Json<Kept>, Error> {
+    // ponytail: two changes at the same moment keep the last one, lock the row if that ever matters.
+    let mut kept = stored(&pool, &me, &service).await?.unwrap_or_default();
+    kept.data.extend(new.data);
+    store(&pool, &me, &service, kept).await
+}
+
+async fn remove(me: Session, State(pool): State<PgPool>, Path(service): Path<String>) -> Result<Json<Value>, Error> {
+    sqlx::query("DELETE FROM user_storage WHERE org_id = $1 AND account_id = $2 AND service = $3")
+        .bind(me.org_id)
+        .bind(me.account_id)
+        .bind(service)
+        .execute(&pool)
+        .await?;
+    Ok(Json(json!({ "message": "Removed" })))
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+    use sqlx::PgPool;
+
+    use crate::tests::call;
+
+    #[sqlx::test]
+    async fn everyone_has_their_own_storage(pool: PgPool) {
+        let path = "/api/user/storage/notes";
+        let user = Some("user");
+        assert_eq!(call(&pool, "GET", path, user, None).await.0, 404);
+        let new = json!({ "data": { "a": "1", "b": "2" } });
+        assert_eq!(call(&pool, "PUT", path, user, Some(new)).await.0, 200);
+        let (_, kept) = call(&pool, "PATCH", path, user, Some(json!({ "data": { "b": "3" } }))).await;
+        assert_eq!(kept, json!({ "data": { "a": "1", "b": "3" } }));
+        assert_eq!(call(&pool, "GET", path, user, None).await.1, kept);
+        assert_eq!(call(&pool, "GET", path, Some("superadmin"), None).await.0, 404);
+        let large = json!({ "data": { "a": "x".repeat(70_000) } });
+        assert_eq!(call(&pool, "PUT", path, user, Some(large)).await.0, 413);
+        assert_eq!(call(&pool, "DELETE", path, user, None).await.0, 200);
+        assert_eq!(call(&pool, "GET", path, user, None).await.0, 404);
+        assert_eq!(call(&pool, "GET", path, None, None).await.0, 401);
+    }
+}

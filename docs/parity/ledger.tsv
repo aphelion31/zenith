@@ -325,7 +325,7 @@ app	coregen	n/a	Upstream build tooling, not a product capability
 app	correlations	done
 app	custom	todo
 app	dashboard	todo
-app	dashvalidator	todo
+app	dashvalidator	done	/dashboards/check and POST /api/dashboards/compatibility
 app	folder	done
 app	iam	todo
 app	live	done
@@ -338,7 +338,7 @@ app	quotas	done
 app	scope	done	/scopes and /api/scopes: label filters, dashboards, links, a heading and a default
 app	secret	todo
 app	shorturl	done
-app	userstorage	todo
+app	userstorage	done	/api/user/storage/{service}
 cli	admin	done
 cli	api-version	n/a	Option of write-openapi: writes the API description of an upstream plugin manifest, and Zenith has no plugin runtime
 cli	benchmark	n/a	Option of consolidating data keys, and Zenith encrypts with one key from the environment, without data keys
