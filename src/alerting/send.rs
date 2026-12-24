@@ -770,7 +770,7 @@ impl Smtp {
 }
 
 /// Sends through the server that `ZENITH_SMTP_*` names.
-pub async fn deliver(mail: Mail) -> Result<(), String> {
+pub async fn send_from_env(mail: Mail) -> Result<(), String> {
     send_mail(&Smtp::from_env()?, mail).await
 }
 
