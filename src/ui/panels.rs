@@ -68,6 +68,7 @@ pub(super) struct Item<'a> {
 }
 
 fn item<'a>(series: &'a Series, options: &Options) -> Item<'a> {
+    let options = options.field(&series.name, "number", "");
     let values: Vec<Option<f64>> = series.points.iter().map(|p| p.1.filter(|v| v.is_finite())).collect();
     let value = options.reduce(&values);
     let (level, words) = value.map(|v| options.level(v)).unwrap_or_default();
@@ -80,7 +81,10 @@ fn item<'a>(series: &'a Series, options: &Options) -> Item<'a> {
         |m| m.0,
     );
     Item {
-        name: Cow::Borrowed(&series.name),
+        name: options
+            .name
+            .clone()
+            .map_or(Cow::Borrowed(series.name.as_str()), Cow::Owned),
         value,
         text,
         level: level.class(),
@@ -105,7 +109,7 @@ fn items<'a>(series: &'a [Series], options: &Options) -> Vec<Item<'a>> {
             };
             let read = item(&one, options);
             Item {
-                name: Cow::Owned(one.name.clone()),
+                name: Cow::Owned(read.name.into_owned()),
                 value: read.value,
                 text: read.text,
                 level: read.level,
