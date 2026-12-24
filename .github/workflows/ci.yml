@@ -12,14 +12,17 @@ on:
     branches: [master, develop, "ZTH-*/ci-stack-*"]
   pull_request:
     branches: [master, develop]
+  # Tests a branch and builds its image, for preview.sh.
+  workflow_dispatch:
 
 permissions:
   contents: read
 
-# A newer commit makes the run of the older one pointless.
+# A newer commit makes the run of the older one pointless. On develop the running one finishes, so
+# that a row of merges still leaves an image to deploy.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref_name != 'develop' }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -68,6 +71,8 @@ jobs:
         run: cargo test --locked
 
   image:
+    # Takes a runner for several minutes, and nothing uses the image of a pull request.
+    if: github.event_name == 'workflow_dispatch' || github.ref_name == 'develop' || github.ref_name == 'master'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -85,4 +90,4 @@ jobs:
         with:
           name: zenith-image
           path: ${{ runner.temp }}/zenith.tar
-          retention-days: ${{ github.event_name == 'push' && 3 || 1 }}
+          retention-days: 3
