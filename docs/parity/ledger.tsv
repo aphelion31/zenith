@@ -705,21 +705,21 @@ config	aws.external_id	done
 config	aws.forward_settings_to_plugins	n/a	There are no external plugins to forward settings to
 config	aws.list_metrics_page_limit	done
 config	aws.session_duration	done
-config	azure.azure_entra_password_credentials_enabled	todo	Missing: needs people to sign in with Entra ID, they sign in through Orbit
+config	azure.azure_entra_password_credentials_enabled	n/a	People sign in through Orbit, which passes no Entra ID token on
 config	azure.cloud	done
 config	azure.clouds_config	done
 config	azure.forward_settings_to_plugins	n/a	There are no external plugins to forward settings to
 config	azure.managed_identity_client_id	done
 config	azure.managed_identity_enabled	done
-config	azure.user_identity_client_authentication	todo	Missing: needs people to sign in with Entra ID, they sign in through Orbit
-config	azure.user_identity_client_id	todo	Missing: needs people to sign in with Entra ID, they sign in through Orbit
-config	azure.user_identity_client_secret	todo	Missing: needs people to sign in with Entra ID, they sign in through Orbit
-config	azure.user_identity_enabled	todo	Missing: needs people to sign in with Entra ID, they sign in through Orbit
-config	azure.user_identity_fallback_credentials_enabled	todo	Missing: needs people to sign in with Entra ID, they sign in through Orbit
-config	azure.user_identity_federated_credential_audience	todo	Missing: needs people to sign in with Entra ID, they sign in through Orbit
-config	azure.user_identity_managed_identity_client_id	todo	Missing: needs people to sign in with Entra ID, they sign in through Orbit
-config	azure.user_identity_token_url	todo	Missing: needs people to sign in with Entra ID, they sign in through Orbit
-config	azure.username_assertion	todo	Missing: needs people to sign in with Entra ID, they sign in through Orbit
+config	azure.user_identity_client_authentication	n/a	People sign in through Orbit, which passes no Entra ID token on
+config	azure.user_identity_client_id	n/a	People sign in through Orbit, which passes no Entra ID token on
+config	azure.user_identity_client_secret	n/a	People sign in through Orbit, which passes no Entra ID token on
+config	azure.user_identity_enabled	n/a	People sign in through Orbit, which passes no Entra ID token on
+config	azure.user_identity_fallback_credentials_enabled	n/a	People sign in through Orbit, which passes no Entra ID token on
+config	azure.user_identity_federated_credential_audience	n/a	People sign in through Orbit, which passes no Entra ID token on
+config	azure.user_identity_managed_identity_client_id	n/a	People sign in through Orbit, which passes no Entra ID token on
+config	azure.user_identity_token_url	n/a	People sign in through Orbit, which passes no Entra ID token on
+config	azure.username_assertion	n/a	People sign in through Orbit, which passes no Entra ID token on
 config	azure.workload_identity_client_id	done
 config	azure.workload_identity_enabled	done
 config	azure.workload_identity_tenant_id	done
@@ -1353,7 +1353,7 @@ contact-point	pager-duty	done	Events API v2 with severity, class, component, gro
 contact-point	webhook-notifier	todo	POST or PUT, basic or header auth, custom headers, maxAlerts, HMAC signature, TLS options. No custom payload template or OAuth2
 datasource	alertmanager	done
 datasource	aws-cloudwatch	done
-datasource	azure-monitor	todo	Missing: user identity, querying on behalf of the signed in user
+datasource	azure-monitor	done
 datasource	dashboard	todo	Missing: reusing the results of another panel is done by the interface, not built yet
 datasource	elasticsearch	todo	Missing: AWS SigV4 signing and ES|QL queries
 datasource	google-cloud-monitoring	done
@@ -1800,7 +1800,7 @@ toggle	awsAsyncQueryCaching	todo
 toggle	awsDatasourcesHttpProxy	todo
 toggle	awsDatasourcesTempCredentials	todo
 toggle	azureMonitorDisableLogLimit	todo
-toggle	azureMonitorEnableUserAuth	todo
+toggle	azureMonitorEnableUserAuth	n/a	People sign in through Orbit, which passes no Entra ID token on
 toggle	azureMonitorLogsBuilderEditor	todo
 toggle	azureMonitorPrometheusExemplars	todo
 toggle	azureResourcePickerUpdates	todo
