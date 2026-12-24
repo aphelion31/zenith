@@ -81,6 +81,21 @@ const FAILED: [(&str, &str); 4] = [
 ];
 /// Annotations with a field of their own.
 const NOTES: [&str; 3] = ["summary", "description", "runbook_url"];
+/// The settings of a rule's own contact point: (name, label).
+const TIMING: [(&str, &str); 6] = [
+    ("group_by", "Group alerts by these labels, separated by commas"),
+    ("group_wait", "Wait before the first message of a group, such as 30s"),
+    ("group_interval", "Wait before the next message of a group, such as 5m"),
+    ("repeat_interval", "Repeat a message still firing after, such as 4h"),
+    (
+        "mute_time_intervals",
+        "Silent during these mute timings, separated by commas",
+    ),
+    (
+        "active_time_intervals",
+        "Only sent during these time intervals, separated by commas",
+    ),
+];
 
 type Choices = Vec<(String, String)>;
 
@@ -112,6 +127,8 @@ struct Step {
     name: String,
     source: String,
     window: String,
+    /// How long before now the window ends, empty for now. `None` when the form did not say.
+    until: Option<String>,
     text: String,
     kind: String,
     reducer: String,
@@ -182,6 +199,8 @@ impl Step {
             step.value2 = number(1).unwrap_or_default();
         } else {
             step.window = duration(query.relative_time_range.from);
+            let to = query.relative_time_range.to;
+            step.until = Some(if to == 0 { String::new() } else { duration(to) });
             let kind = sources.iter().find(|s| s.uid == step.source);
             if let Some(key) = kind.and_then(|s| query_key(&s.kind)) {
                 step.text = text(query_fields::get(model, key));
@@ -248,7 +267,13 @@ impl Step {
                 _ => {}
             }
         } else {
-            to = old.map_or(0, |q| q.relative_time_range.to);
+            to = match self.until.as_deref() {
+                None => old.map_or(0, |q| q.relative_time_range.to),
+                Some("") => 0,
+                Some(typed) => seconds(typed)
+                    .and_then(|s| u32::try_from(s).ok())
+                    .ok_or_else(|| format!("{name}: the end of the window looks like 1m or 1h"))?,
+            };
             from = seconds(&self.window)
                 .and_then(|s| u32::try_from(s).ok())
                 .filter(|s| *s > to)
@@ -272,7 +297,9 @@ impl Step {
                     // A rule records numbers over time, never the flame graph.
                     model["queryType"] = json!("metrics");
                 }
-                if key == "stringInput" {
+                // Another scenario, set through the API, stays until the numbers change.
+                let changed = old.is_none_or(|q| text(&q.model["stringInput"]) != self.text);
+                if key == "stringInput" && (model["scenarioId"].is_null() || changed) {
                     let scenario = if self.text.is_empty() {
                         "random_walk"
                     } else {
@@ -346,6 +373,12 @@ struct Draft {
     annotations: String,
     receiver: String,
     tree: String,
+    /// How the rule's own contact point is told, by setting, as far as the form says.
+    timing: HashMap<&'static str, String>,
+    /// The dashboard panel the rule belongs to, `None` when the form did not say.
+    dashboard: Option<String>,
+    panel: Option<String>,
+    paused: bool,
     /// A metric name makes this a recording rule.
     metric: String,
     target: String,
@@ -420,7 +453,26 @@ impl Draft {
     fn of(rule: &Rule, sources: &[Source]) -> Self {
         let note = |name: &str| rule.annotations.get(name).cloned().unwrap_or_default();
         let value = |v: serde_json::Result<Value>| v.map(|v| text(&v)).unwrap_or_default();
+        let own = rule
+            .notification_settings
+            .as_ref()
+            .and_then(|own| serde_json::to_value(own).ok());
+        let timing = TIMING
+            .iter()
+            .filter_map(|&(key, _)| {
+                let held = &own.as_ref()?[key];
+                let held = match held.as_array() {
+                    Some(list) => list.iter().map(text).collect::<Vec<_>>().join(", "),
+                    None => held.as_str()?.to_owned(),
+                };
+                Some((key, held))
+            })
+            .collect();
         Self {
+            timing,
+            dashboard: Some(note("__dashboardUid__")),
+            panel: Some(note("__panelId__")),
+            paused: rule.is_paused,
             title: rule.title.clone(),
             folder: rule.folder_uid.clone(),
             group: rule.rule_group.clone(),
@@ -463,7 +515,12 @@ impl Draft {
     }
 
     fn posted(form: &HashMap<String, String>) -> Self {
-        let field = |name: &str| form.get(name).map(|v| v.trim().to_owned()).unwrap_or_default();
+        // A browser sends the lines of a box with a carriage return each.
+        let field = |name: &str| {
+            let typed = form.get(name).map(|v| v.trim().replace("\r\n", "\n"));
+            typed.unwrap_or_default()
+        };
+        let asked = |name: &str| form.contains_key(name).then(|| field(name));
         let steps = (0..)
             .map_while(|i| {
                 form.contains_key(&format!("source{i}")).then(|| {
@@ -472,6 +529,7 @@ impl Draft {
                         name: of("name"),
                         source: of("source"),
                         window: of("window"),
+                        until: form.contains_key(&format!("until{i}")).then(|| of("until")),
                         text: of("text"),
                         kind: of("kind"),
                         reducer: of("reducer"),
@@ -506,6 +564,10 @@ impl Draft {
             annotations: field("annotations"),
             receiver: field("receiver"),
             tree: field("tree"),
+            timing: TIMING.iter().filter_map(|&(key, _)| Some((key, asked(key)?))).collect(),
+            dashboard: asked("dashboard_uid"),
+            panel: asked("panel_id"),
+            paused: form.contains_key("paused"),
             metric: field("metric"),
             target: field("target"),
         }
@@ -521,7 +583,22 @@ impl Draft {
                 step.query(before, sources)
             })
             .collect::<Result<_, _>>()?;
-        let mut annotations = parse_lines(&self.annotations, "Annotations")?;
+        // A box nobody touched keeps the stored map, also values of several lines.
+        let unless_same = |typed: &str, stored: BTreeMap<String, String>, what: &str| {
+            let shown = lines(stored.iter()).replace("\r\n", "\n");
+            if typed.trim() == shown.trim() {
+                Ok(stored)
+            } else {
+                parse_lines(typed, what)
+            }
+        };
+        let others = old
+            .into_iter()
+            .flat_map(|r| &r.annotations)
+            .filter(|(k, _)| !NOTES.contains(&k.as_str()) && !k.starts_with("__"))
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect();
+        let mut annotations = unless_same(&self.annotations, others, "Annotations")?;
         for (name, value) in NOTES.iter().zip([&self.summary, &self.description, &self.runbook_url]) {
             if !value.is_empty() {
                 annotations.insert((*name).into(), value.clone());
@@ -529,7 +606,14 @@ impl Draft {
         }
         for (name, value) in old.into_iter().flat_map(|r| &r.annotations) {
             if name.starts_with("__") {
-                annotations.insert(name.clone(), value.clone());
+                annotations.entry(name.clone()).or_insert_with(|| value.clone());
+            }
+        }
+        for (name, typed) in [("__dashboardUid__", &self.dashboard), ("__panelId__", &self.panel)] {
+            match typed.as_deref() {
+                Some("") => drop(annotations.remove(name)),
+                Some(typed) => drop(annotations.insert(name.into(), typed.into())),
+                None => {}
             }
         }
         let own = old.and_then(|r| r.notification_settings.as_ref());
@@ -541,6 +625,18 @@ impl Draft {
             Some(own) if own["receiver"] == self.receiver.as_str() => own,
             _ => json!({ "receiver": self.receiver }),
         };
+        let mut notify = notify;
+        if let Some(settings) = notify.as_object_mut().filter(|_| !self.receiver.is_empty()) {
+            for (&key, typed) in &self.timing {
+                let list = matches!(key, "group_by" | "mute_time_intervals" | "active_time_intervals");
+                let words: Vec<&str> = typed.split(',').map(str::trim).filter(|w| !w.is_empty()).collect();
+                if typed.is_empty() {
+                    settings.remove(key);
+                } else {
+                    settings.insert(key.into(), if list { json!(words) } else { json!(typed) });
+                }
+            }
+        }
         // Starting from the stored rule keeps every field the form does not show.
         let mut rule = old
             .and_then(|r| serde_json::to_value(r).ok())
@@ -550,7 +646,8 @@ impl Draft {
             "condition": self.condition, "data": data,
             "noDataState": self.no_data, "execErrState": self.failed,
             "for": self.pending, "keep_firing_for": self.keep_firing,
-            "labels": parse_lines(&self.labels, "Labels")?, "annotations": annotations,
+            "labels": unless_same(&self.labels, old.map(|r| r.labels.clone()).unwrap_or_default(), "Labels")?,
+            "annotations": annotations,
             "notification_settings": notify,
             "record": match self.metric.as_str() {
                 "" => Value::Null,
@@ -559,6 +656,9 @@ impl Draft {
         });
         for (name, value) in typed.as_object().into_iter().flatten() {
             rule[name] = value.clone();
+        }
+        if old.is_none() && self.paused {
+            rule["isPaused"] = json!(true);
         }
         serde_json::from_value(rule).map_err(|_| "Pick what happens with no data and with a failed query".into())
     }
@@ -727,6 +827,8 @@ struct Editor {
     no_data: Choices,
     failed: Choices,
     receivers: Choices,
+    /// (name, label, what is typed) of the settings of the rule's own contact point.
+    timing: [(&'static str, &'static str, String); 6],
     trees: Choices,
     targets: Choices,
     error: String,
@@ -876,6 +978,7 @@ async fn editor(
             new: desk.old.is_none(),
             no_data: choices(&NO_DATA, &draft.no_data),
             failed: choices(&FAILED, &draft.failed),
+            timing: TIMING.map(|(key, label)| (key, label, draft.timing.get(key).cloned().unwrap_or_default())),
             draft,
             boxes,
             folders: desk.folders,
