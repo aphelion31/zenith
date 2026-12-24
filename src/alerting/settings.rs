@@ -20,6 +20,11 @@ impl Settings {
         self.0.get(key).is_some_and(|found| found == value)
     }
 
+    /// The value, empty when unset.
+    pub fn text(&self, key: &str) -> &str {
+        self.0.get(key).map_or("", String::as_str)
+    }
+
     pub fn number(&self, key: &str) -> Option<i64> {
         self.0.get(key)?.parse().ok()
     }

@@ -16,6 +16,7 @@ use sqlx::PgPool;
 use tokio::{sync::Semaphore, task::JoinSet};
 
 use super::{
+    loki,
     routing::Labels,
     rules::{Record, Rule},
     settings::Settings,
@@ -182,7 +183,11 @@ async fn evaluate(pool: &PgPool, settings: &Settings, due: &Due, now: DateTime<U
         (Some(_), Err(problem)) => Err(problem),
         (None, seen) => {
             let history = !settings.is("unified_alerting.state_history.enabled", "false");
-            store(pool, due, &seen, &queries, now, history).await?;
+            let changed = store(pool, due, &seen, &queries, now, history).await?;
+            // Loki being away must not stop the evaluation, PostgreSQL already has the change.
+            if let Err(error) = loki::push(settings, due.org_id, &due.uid, &due.spec, &changed, now).await {
+                tracing::warn!(%error, org = due.org_id, rule = due.uid, "state history did not reach Loki");
+            }
             seen.map(drop)
         }
     };
@@ -407,7 +412,7 @@ async fn store(
     queries: &BTreeMap<String, Series>,
     now: DateTime<Utc>,
     keep_history: bool,
-) -> Result<(), sqlx::Error> {
+) -> Result<Vec<Value>, sqlx::Error> {
     let mut tx = pool.begin().await?;
     // Holds off an edit or delete of the rule until its state is written.
     let rule: Option<i32> = sqlx::query_scalar("SELECT 1 FROM alert_rule WHERE org_id = $1 AND uid = $2 FOR SHARE")
@@ -416,7 +421,7 @@ async fn store(
         .fetch_optional(&mut *tx)
         .await?;
     if rule.is_none() {
-        return Ok(());
+        return Ok(Vec::new());
     }
     let rows: Vec<Row> = sqlx::query_as(
         "SELECT labels, state, value, reason, missed FROM alert_instance WHERE org_id = $1 AND rule_uid = $2",
@@ -439,7 +444,7 @@ async fn store(
         .collect();
     let next = advance(&known, seen, &due.spec.policy(), now.timestamp());
 
-    let history: Vec<Value> = changes(&known, &next)
+    let mut history: Vec<Value> = changes(&known, &next)
         .map(|(labels, before, after)| {
             json!({
                 "labels": labels, "previous": before.name(), "current": after.state.name(),
@@ -447,6 +452,9 @@ async fn store(
             })
         })
         .collect();
+    if !keep_history {
+        history.clear();
+    }
     let instances: Vec<Value> = next
         .iter()
         .map(|(labels, instance)| {
@@ -480,10 +488,11 @@ async fn store(
     .bind(due.org_id)
     .bind(&due.uid)
     .bind(now)
-    .bind(Value::from(if keep_history { history } else { Vec::new() }))
+    .bind(Value::from(history.clone()))
     .execute(&mut *tx)
     .await?;
-    tx.commit().await
+    tx.commit().await?;
+    Ok(history)
 }
 
 #[cfg(test)]
