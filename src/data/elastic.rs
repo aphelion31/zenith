@@ -291,10 +291,13 @@ fn columns(metric: &Value) -> Vec<(String, &Value, String)> {
     }
 }
 
+/// Labels, the times and one value list per column.
+type Series = (Labels, Vec<Option<i64>>, Vec<Vec<Option<f64>>>);
+
 #[derive(Default)]
 struct Found {
     /// Set when the last bucket level is a date histogram: the result is time series.
-    series: Vec<(Labels, Vec<Option<i64>>, Vec<Vec<Option<f64>>>)>,
+    series: Vec<Series>,
     rows: Vec<(Labels, Vec<Option<f64>>)>,
 }
 
