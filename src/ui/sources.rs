@@ -617,7 +617,7 @@ async fn change_link(me: Session, pool: &PgPool, key: &Key, form: &HashMap<Strin
     let pool = State(pool.clone());
     let action = field("action");
     if action == "delete" {
-        correlations::remove(me, pool, path).await?;
+        let _ = correlations::remove(me, pool, path).await?;
         return Ok(());
     }
     let external = field("type") == "external";
@@ -645,10 +645,10 @@ async fn change_link(me: Session, pool: &PgPool, key: &Key, form: &HashMap<Strin
             body["targetUID"] = json!(field("target"));
         }
         let new = serde_json::from_value(body).map_err(bad)?;
-        correlations::create(me, pool, Path(field("source").to_owned()), Json(new)).await?;
+        let _ = correlations::create(me, pool, Path(field("source").to_owned()), Json(new)).await?;
     } else {
         let change = serde_json::from_value(body).map_err(bad)?;
-        correlations::update(me, pool, path, Json(change)).await?;
+        let _ = correlations::update(me, pool, path, Json(change)).await?;
     }
     Ok(())
 }
