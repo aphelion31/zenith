@@ -4,14 +4,15 @@
   <div class="scroll tall" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
     <svg class="board-canvas" viewBox="0 0 {{ width }} {{ height }}" width="{{ width }}" role="img" aria-labelledby="{{ id }}-h {{ id }}-d">
       <desc id="{{ id }}-d">{{ elements.len() }} elements, listed in the table below.</desc>
+      {% for (x1, y1, x2, y2) in links %}<line class="link-line" x1="{{ x1 }}" y1="{{ y1 }}" x2="{{ x2 }}" y2="{{ y2 }}" />{% endfor %}
       {% for e in elements %}<g><title>{{ e.name }} {{ e.words }}</title>{% if e.shape %}{% if e.round %}<ellipse class="{{ e.level }}" cx="{{ e.x + e.width / 2.0 }}" cy="{{ e.y + e.height / 2.0 }}" rx="{{ e.width / 2.0 }}" ry="{{ e.height / 2.0 }}" />{% else %}<rect class="{{ e.level }}" x="{{ e.x }}" y="{{ e.y }}" width="{{ e.width }}" height="{{ e.height }}" />{% endif %}{% endif %}<text x="{{ e.x + e.width / 2.0 }}" y="{{ e.y + e.height / 2.0 }}" dy="0.35em" text-anchor="middle">{{ e.text }}</text></g>{% endfor %}
     </svg>
   </div>
   {% if cut %}<p class="muted zone">Only the first 100 elements are drawn.</p>{% endif %}
   <details><summary>Data table</summary>
     <div class="scroll" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
-      <table class="table"><thead><tr><th scope="col">Element</th><th scope="col">Shows</th></tr></thead>
-        <tbody>{% for e in elements %}<tr><td>{{ e.name }}</td><td class="{{ e.level }}">{{ e.text }}{% if !e.words.is_empty() %} {{ e.words }}{% endif %}</td></tr>{% endfor %}</tbody>
+      <table class="table"><thead><tr><th scope="col">Element</th><th scope="col">Shows</th><th scope="col">Connects to</th></tr></thead>
+        <tbody>{% for e in elements %}<tr><td>{{ e.name }}</td><td class="{{ e.level }}">{{ e.text }}{% if !e.words.is_empty() %} {{ e.words }}{% endif %}</td><td>{% for t in e.to %}{% if !loop.first %}, {% endif %}{{ t }}{% endfor %}</td></tr>{% endfor %}</tbody>
       </table>
     </div>
   </details>
