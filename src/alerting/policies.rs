@@ -172,7 +172,7 @@ pub async fn load(pool: &PgPool, org_id: i64) -> Result<Policy, sqlx::Error> {
     Ok(tree.map_or_else(Policy::fallback, |tree| tree.0))
 }
 
-async fn read(me: Session, State(pool): State<PgPool>) -> Result<Json<Policy>, Error> {
+pub async fn read(me: Session, State(pool): State<PgPool>) -> Result<Json<Policy>, Error> {
     Ok(Json(load(&pool, me.org_id).await?))
 }
 
@@ -182,7 +182,7 @@ pub async fn provision(me: Session, pool: PgPool, tree: serde_json::Value) -> an
     Ok(())
 }
 
-async fn save(
+pub async fn save(
     me: Session,
     State(pool): State<PgPool>,
     Json(policy): Json<Policy>,
@@ -203,7 +203,7 @@ async fn save(
     Ok((StatusCode::ACCEPTED, Json(policy)))
 }
 
-async fn reset(me: Session, State(pool): State<PgPool>) -> Result<(StatusCode, Json<Policy>), Error> {
+pub async fn reset(me: Session, State(pool): State<PgPool>) -> Result<(StatusCode, Json<Policy>), Error> {
     me.require_editor()?;
     sqlx::query("DELETE FROM notification_policy WHERE org_id = $1")
         .bind(me.org_id)

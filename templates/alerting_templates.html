@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Message templates | Zenith{% endblock %}
+{% block content %}
+{% let tab = "templates" %}{% include "alerting_tabs.html" %}
+<div class="heading">
+  <h1>Message templates</h1>
+  {% if can_edit %}<a class="btn" href="{{ shell.base.url("/alerting/templates/edit") }}">New template</a>{% endif %}
+</div>
+{% if templates.is_empty() %}
+<div class="nodata"><p>No template yet. Contact points use a standard title and text.{% if can_edit %} Add a template to write your own.{% endif %}</p></div>
+{% endif %}
+<ul class="boards">
+  {% for (name, safe, body) in templates %}
+  <li>
+    <div>
+      <a class="board" href="{{ shell.base.url("/alerting/templates/edit") }}?name={{ safe }}">{{ name }}</a>
+      <p class="muted mono">{{ body|truncate(120) }}</p>
+    </div>
+    {% if can_edit %}
+    <details class="confirm">
+      <summary class="btn" data-variant="ghost">Delete<span class="sr-only"> {{ name }}</span></summary>
+      <form method="post" action="{{ shell.base.url("/alerting/templates/delete") }}?name={{ safe }}">
+        <button class="btn" data-variant="destructive" type="submit">Yes, delete it</button>
+      </form>
+    </details>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endblock %}

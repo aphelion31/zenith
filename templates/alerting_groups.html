@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Rule groups | Zenith{% endblock %}
+{% block content %}
+{% let tab = "groups" %}{% include "alerting_tabs.html" %}
+<h1>Rule groups</h1>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+{% if groups.is_empty() %}<div class="nodata"><p>No group yet. A group is made when you add a rule and name its group.</p></div>{% endif %}
+{% for g in groups %}
+<h2 class="group">{{ g.folder }} / {{ g.name }}</h2>
+<ul>
+  {% for (uid, title) in g.rules %}<li><a class="link" href="{{ shell.base.url("/alerting/rules/") }}{{ uid|urlencode_strict }}">{{ title }}</a></li>{% endfor %}
+</ul>
+{% if g.can_edit %}
+<div class="row-actions start">
+  <form class="filter" method="post" action="{{ shell.base.url("/alerting/groups") }}">
+    <input type="hidden" name="folder" value="{{ g.folder_uid }}">
+    <input type="hidden" name="group" value="{{ g.name }}">
+    <label for="every{{ loop.index0 }}">Check every, in seconds</label>
+    <input class="input short" id="every{{ loop.index0 }}" name="every" type="number" min="10" step="10" value="{{ g.every }}" required>
+    <button class="btn" data-variant="outline" type="submit">Save interval</button>
+  </form>
+  <details class="confirm">
+    <summary class="btn" data-variant="ghost">Delete group<span class="sr-only"> {{ g.name }}</span></summary>
+    <form method="post" action="{{ shell.base.url("/alerting/groups") }}">
+      <input type="hidden" name="folder" value="{{ g.folder_uid }}">
+      <input type="hidden" name="group" value="{{ g.name }}">
+      <button class="btn" data-variant="destructive" type="submit" name="action" value="delete">Yes, delete the group and its rules</button>
+    </form>
+  </details>
+</div>
+{% else %}<p class="muted">Checked every {{ g.every }} seconds.</p>{% endif %}
+{% endfor %}
+{% endblock %}

@@ -264,3 +264,217 @@ async fn silences_are_created_changed_and_ended_with_plain_forms(pool: PgPool) {
     let (_, _, html) = send(&pool, "superadmin", "/alerting/silences", None).await;
     assert!(html.contains("Ended") && !html.contains("/end\""));
 }
+
+#[sqlx::test]
+async fn contact_points_have_typed_fields_and_never_show_credentials(pool: PgPool) {
+    let (_, _, html) = send(&pool, "user", "/alerting/contacts", None).await;
+    assert!(html.contains("No contact point yet") && !html.contains("/alerting/contacts/new"));
+    assert_eq!(send(&pool, "user", "/alerting/contacts/new", None).await.0, 403);
+    let (_, _, html) = send(&pool, "superadmin", "/alerting/contacts/new?kind=telegram", None).await;
+    assert!(html.contains("name=\"s_bottoken\"") && html.contains("type=\"password\""));
+
+    let form = "kind=telegram&name=%3Cops%3E&s_bottoken=123%3Asecret&s_chatid=42";
+    assert_eq!(send(&pool, "user", "/alerting/contacts/new", Some(form)).await.0, 403);
+    let (status, _, html) = send(
+        &pool,
+        "superadmin",
+        "/alerting/contacts/new",
+        Some("kind=telegram&name=x"),
+    )
+    .await;
+    assert!(status == 400 && html.contains("Telegram needs a bottoken"));
+    let (status, _, html) = send(&pool, "superadmin", "/alerting/contacts/new", Some(form)).await;
+    assert_eq!(status, 303, "{html}");
+
+    let api = "/api/v1/provisioning/contact-points";
+    let uid = call(&pool, "GET", api, ADMIN, None).await.1[0]["uid"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let path = format!("/alerting/contacts/{uid}");
+    let (_, _, html) = send(&pool, "superadmin", &path, None).await;
+    assert!(html.contains("[REDACTED]") && !html.contains("123:secret"));
+    let (_, _, html) = send(&pool, "user", "/alerting/contacts", None).await;
+    assert!(html.contains("&#60;ops&#62;") && !html.contains("Send test"));
+
+    let changed = "kind=telegram&name=%3Cops%3E&s_bottoken=%5BREDACTED%5D&s_chatid=7&quiet=true";
+    let (status, _, html) = send(&pool, "superadmin", &path, Some(changed)).await;
+    assert_eq!(status, 303, "{html}");
+    let saved = call(&pool, "GET", api, ADMIN, None).await.1[0].clone();
+    assert_eq!(saved["settings"]["chatid"], "7");
+    assert_eq!(saved["settings"]["bottoken"], "[REDACTED]");
+
+    assert_eq!(send(&pool, "user", &format!("{path}/test"), Some("")).await.0, 403);
+    assert_eq!(send(&pool, "user", &format!("{path}/delete"), Some("")).await.0, 403);
+    assert_eq!(
+        send(&pool, "superadmin", &format!("{path}/delete"), Some("")).await.0,
+        303
+    );
+    assert_eq!(call(&pool, "GET", api, ADMIN, None).await.1, json!([]));
+}
+
+#[sqlx::test]
+async fn a_failed_test_message_says_why(pool: PgPool) {
+    let api_path = "/api/v1/provisioning/contact-points";
+    // Port 1 refuses the connection.
+    let point =
+        json!({ "uid": "hook", "name": "ops", "type": "webhook", "settings": { "url": "http://127.0.0.1:1/x" } });
+    api(&pool, "POST", api_path, point).await;
+    let (status, _, html) = send(&pool, "superadmin", "/alerting/contacts/hook/test", Some("")).await;
+    assert!(
+        status == 200 && html.contains("class=\"failure\"") && html.contains("webhook hook:"),
+        "{html}"
+    );
+}
+
+#[sqlx::test]
+async fn templates_are_written_listed_and_removed(pool: PgPool) {
+    let (_, _, html) = send(&pool, "superadmin", "/alerting/templates", None).await;
+    assert!(html.contains("No template yet"));
+    assert_eq!(send(&pool, "user", "/alerting/templates/edit", None).await.0, 403);
+    let new = "stored=&version=&name=short&body=%7B%7B+define+%22short%22+%7D%7D%3Cb%3E%7B%7B+end+%7D%7D";
+    assert_eq!(send(&pool, "user", "/alerting/templates/edit", Some(new)).await.0, 403);
+    assert_eq!(
+        send(&pool, "superadmin", "/alerting/templates/edit", Some(new)).await.0,
+        303
+    );
+    let (status, _, html) = send(&pool, "superadmin", "/alerting/templates/edit", Some(new)).await;
+    assert!(status == 409 && html.contains("exists already"));
+    let broken = "stored=short&version=&body=%7B%7B+if+%7D%7D";
+    let (status, _, html) = send(&pool, "superadmin", "/alerting/templates/edit", Some(broken)).await;
+    assert!(status == 400 && html.contains("cannot be parsed"));
+    let (_, _, html) = send(&pool, "user", "/alerting/templates/edit?name=short", None).await;
+    assert!(html.contains("&#60;b&#62;") && !html.contains("Save template"));
+    assert_eq!(
+        send(&pool, "user", "/alerting/templates/delete?name=short", Some(""))
+            .await
+            .0,
+        403
+    );
+    assert_eq!(
+        send(&pool, "superadmin", "/alerting/templates/delete?name=short", Some(""))
+            .await
+            .0,
+        303
+    );
+    let (_, _, html) = send(&pool, "superadmin", "/alerting/templates", None).await;
+    assert!(html.contains("No template yet"));
+}
+
+#[sqlx::test]
+async fn groups_change_their_interval_and_can_be_deleted(pool: PgPool) {
+    let (_, _, html) = send(&pool, "user", "/alerting/groups", None).await;
+    assert!(html.contains("No group yet"));
+    setup(&pool).await;
+    add(&pool, "full", "Disk <full>").await;
+    let (_, _, html) = send(&pool, "user", "/alerting/groups", None).await;
+    assert!(html.contains("Infra / disk") && !html.contains("Save interval") && !html.contains("<full>"));
+    let save = "folder=infra&group=disk&every=120";
+    assert_eq!(send(&pool, "user", "/alerting/groups", Some(save)).await.0, 403);
+    let (status, _, html) = send(
+        &pool,
+        "superadmin",
+        "/alerting/groups",
+        Some("folder=infra&group=disk&every=7"),
+    )
+    .await;
+    assert!(status == 400 && html.contains("multiple of 10"));
+    assert_eq!(send(&pool, "superadmin", "/alerting/groups", Some(save)).await.0, 303);
+    let group = "/api/v1/provisioning/folder/infra/rule-groups/disk";
+    assert_eq!(call(&pool, "GET", group, ADMIN, None).await.1["interval"], 120);
+    let delete = "folder=infra&group=disk&action=delete";
+    assert_eq!(send(&pool, "superadmin", "/alerting/groups", Some(delete)).await.0, 303);
+    assert_eq!(stored(&pool, "full").await.0, 404);
+}
+
+#[sqlx::test]
+async fn mute_timings_are_written_from_typed_lists(pool: PgPool) {
+    let path = "/alerting/mute-timings/edit";
+    assert_eq!(send(&pool, "user", path, None).await.0, 403);
+    let bad = "stored=&name=nights&times0=17%3A00&weekdays0=";
+    let (status, _, html) = send(&pool, "superadmin", path, Some(bad)).await;
+    assert!(status == 400 && html.contains("a time range looks like"));
+    let new = "stored=&name=%3Cnights%3E&times0=00%3A00-09%3A00&weekdays0=saturday%2C+sunday&times1=&weekdays1=";
+    assert_eq!(send(&pool, "user", path, Some(new)).await.0, 403);
+    let (status, _, html) = send(&pool, "superadmin", path, Some(new)).await;
+    assert_eq!(status, 303, "{html}");
+    let api = "/api/v1/provisioning/mute-timings";
+    let saved = call(&pool, "GET", api, ADMIN, None).await.1[0].clone();
+    assert_eq!(saved["time_intervals"].as_array().unwrap().len(), 1);
+    assert_eq!(saved["time_intervals"][0]["weekdays"], json!(["saturday", "sunday"]));
+    let (_, _, html) = send(&pool, "user", "/alerting/mute-timings", None).await;
+    assert!(html.contains("&#60;nights&#62;") && html.contains("00:00-09:00") && !html.contains("/delete"));
+    let delete = "/alerting/mute-timings/delete?name=%3Cnights%3E";
+    assert_eq!(send(&pool, "superadmin", delete, Some("")).await.0, 303);
+    assert_eq!(call(&pool, "GET", api, ADMIN, None).await.1, json!([]));
+}
+
+#[sqlx::test]
+async fn policies_show_what_they_inherit_and_can_be_edited(pool: PgPool) {
+    let (_, _, html) = send(&pool, "user", "/alerting/policies", None).await;
+    assert!(html.contains("Every alert") && html.contains("default") && !html.contains("Add policy inside"));
+    assert_eq!(send(&pool, "user", "/alerting/policies/edit?at=", None).await.0, 403);
+    api(
+        &pool,
+        "POST",
+        "/api/v1/provisioning/contact-points",
+        json!({ "name": "ops", "type": "webhook", "settings": { "url": "http://hook.test" } }),
+    )
+    .await;
+    let version = |html: &str| {
+        let rest = html.split("name=\"version\" value=\"").nth(1).unwrap();
+        rest.split('"').next().unwrap().to_owned()
+    };
+    let (_, _, html) = send(&pool, "superadmin", "/alerting/policies/edit?parent=", None).await;
+    let loaded = version(&html);
+    let add = |team: &str, loaded: &str| {
+        format!("version={loaded}&at=&new=1&matchers=team%3D{team}&receiver=ops&group_by=&wait=&interval=&repeat=1h")
+    };
+    let edit = "/alerting/policies/edit";
+    assert_eq!(send(&pool, "user", edit, Some(&add("db", &loaded))).await.0, 403);
+    let (status, _, html) = send(&pool, "superadmin", edit, Some(&add("db", &loaded))).await;
+    assert_eq!(status, 303, "{html}");
+    let (status, _, html) = send(&pool, "superadmin", edit, Some(&add("web", &loaded))).await;
+    assert!(
+        status == 409 && html.contains("changed meanwhile"),
+        "an old form must not overwrite"
+    );
+
+    let (_, _, html) = send(&pool, "superadmin", "/alerting/policies", None).await;
+    assert!(html.contains("team=&#34;db&#34;") && html.contains("inherited") && html.contains("1h"));
+    let delete = format!("version={}&at=0&action=delete", version(&html));
+    let change = "/alerting/policies/change";
+    assert_eq!(send(&pool, "user", change, Some(&delete)).await.0, 403);
+    assert_eq!(send(&pool, "superadmin", change, Some(&delete)).await.0, 303);
+    let tree = call(&pool, "GET", "/api/v1/provisioning/policies", ADMIN, None).await.1;
+    assert!(tree["routes"].is_null(), "{tree}");
+}
+
+#[sqlx::test]
+async fn the_history_is_filtered_and_drawn_per_alert(pool: PgPool) {
+    let (_, _, html) = send(&pool, "user", "/alerting/history", None).await;
+    assert!(html.contains("No change of state"));
+    setup(&pool).await;
+    add(&pool, "full", "Disk <full>").await;
+    sqlx::query(
+        "INSERT INTO alert_history (org_id, rule_uid, at, labels, previous, current, value, reason)
+         SELECT org_id, uid, to_timestamp(1798092000), '{\"host\": \"a\"}', 'Normal', 'Firing', 1, '' FROM alert_rule",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let (_, _, html) = send(&pool, "user", "/alerting/history", None).await;
+    assert!(html.contains("host=a") && html.contains("Disk &#60;full&#62;") && !html.contains("<svg class"));
+    let (_, _, html) = send(&pool, "user", "/alerting/history?rule=full", None).await;
+    assert!(html.contains("<svg class=\"timeline\"") && html.contains("class=\"span Alerting\""));
+    let (_, _, html) = send(&pool, "user", "/alerting/history?label=host%3Db", None).await;
+    assert!(html.contains("No change of state matches"));
+    let (status, _, _) = send(&pool, "user", "/alerting/history?from=yesterday", None).await;
+    assert_eq!(status, 400);
+}
+
+#[sqlx::test]
+async fn the_export_page_links_every_file(pool: PgPool) {
+    let (status, _, html) = send(&pool, "user", "/alerting/export", None).await;
+    assert!(status == 200 && html.contains("/api/v1/provisioning/policies/export?format=hcl&download=true"));
+}

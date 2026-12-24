@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Export alerting | Zenith{% endblock %}
+{% block content %}
+{% let tab = "export" %}{% include "alerting_tabs.html" %}
+<h1>Export</h1>
+<p>Download the setup as a file. YAML and JSON files can be loaded again through provisioning, HCL is for Terraform. Credentials are left out.</p>
+<ul class="boards">
+  {% for (what, address) in files %}
+  <li>
+    <div>{{ what }}</div>
+    <div class="row-actions">
+      {% for (format, label) in [("yaml", "YAML"), ("json", "JSON"), ("hcl", "HCL")] %}
+      <a class="btn" data-variant="outline" href="{{ shell.base.url(address) }}?format={{ format }}&download=true" download>{{ label }}<span class="sr-only"> of {{ what }}</span></a>
+      {% endfor %}
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% endblock %}

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}{% if new %}New contact point{% else %}Edit contact point{% endif %} | Zenith{% endblock %}
+{% block content %}
+{% let tab = "contacts" %}{% include "alerting_tabs.html" %}
+<h1>{% if new %}New contact point{% else %}Edit contact point{% endif %}</h1>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+{% if new %}
+<form class="filter" method="get" action="{{ action }}">
+  <label for="kind">Type</label>
+  <select class="select" id="kind" name="kind">
+    {% for (value, label) in types %}<option value="{{ value }}"{% if *value == kind %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <input type="hidden" name="name" value="{{ name }}">
+  <button class="btn" data-variant="outline" type="submit">Show fields</button>
+</form>
+{% endif %}
+{% if !kind.is_empty() %}
+<h2>{{ kind_name }}</h2>
+<form class="stack" method="post" action="{{ action }}">
+  <input type="hidden" name="kind" value="{{ kind }}">
+  <label for="name">Name</label>
+  <input class="input" id="name" name="name" value="{{ name }}" maxlength="190" required>
+  {% for f in fields %}
+  {% if f.check %}
+  <label><input type="checkbox" name="s_{{ f.key }}" value="true"{% if f.value == "true" %} checked{% endif %}> {{ f.label }}</label>
+  {% elif f.area %}
+  <label for="s_{{ f.key }}">{{ f.label }}</label>
+  <textarea class="textarea" id="s_{{ f.key }}" name="s_{{ f.key }}" rows="3">{{ f.value }}</textarea>
+  {% else %}
+  <label for="s_{{ f.key }}">{{ f.label }}</label>
+  <input class="input" id="s_{{ f.key }}" name="s_{{ f.key }}" value="{{ f.value }}" type="{% if f.secret %}password{% else %}text{% endif %}" autocomplete="off">
+  {% endif %}
+  {% endfor %}
+  {% if !new %}<p class="muted">A stored credential shows as hidden characters. Leave it to keep it, type to replace it.</p>{% endif %}
+  <label><input type="checkbox" name="quiet" value="true"{% if quiet %} checked{% endif %}> Do not send a message when the alert resolves</label>
+  <div class="actions"><button class="btn" type="submit">Save contact point</button></div>
+</form>
+{% endif %}
+{% endblock %}

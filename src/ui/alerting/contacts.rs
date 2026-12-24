@@ -1,0 +1,607 @@
+//! Contact points: where notifications go. Each type has its own fields.
+
+use std::collections::{BTreeMap, HashMap};
+
+use askama::Template;
+use axum::{
+    Extension, Form, Json,
+    extract::{Path, Query, State},
+    http::StatusCode,
+    response::{IntoResponse as _, Redirect, Response},
+};
+use chrono::Utc;
+use serde_json::{Map, Value, json};
+use sqlx::PgPool;
+
+use super::{Base, Shell, items, open, page, problem, text};
+use crate::{
+    alerting::{
+        contact_points::{self, ContactPoint, Filter},
+        notification::{Alert, Notification, Status},
+        send,
+    },
+    error::Error,
+    session::Session,
+};
+
+#[derive(Clone, Copy, PartialEq)]
+enum Input {
+    Text,
+    Area,
+    Check,
+}
+
+use Input::{Area, Check, Text};
+
+/// The settings of a type: name, label and input. Credentials are those `send` names as such.
+type Fields = &'static [(&'static str, &'static str, Input)];
+
+const TITLE: (&str, &str, Input) = ("title", "Title template", Text);
+const MESSAGE: (&str, &str, Input) = ("message", "Message template", Area);
+
+/// (type, name shown, settings)
+const TYPES: &[(&str, &str, Fields)] = &[
+    (
+        "email",
+        "Email",
+        &[
+            ("addresses", "Addresses, separated by commas", Area),
+            ("singleEmail", "Send one mail to all addresses", Check),
+            ("subject", "Subject template", Text),
+            MESSAGE,
+        ],
+    ),
+    (
+        "slack",
+        "Slack",
+        &[
+            ("url", "Webhook URL, or leave empty and use a token", Text),
+            ("token", "Bot token", Text),
+            ("recipient", "Channel, needed with a token", Text),
+            ("username", "Sender name", Text),
+            ("icon_emoji", "Sender icon code", Text),
+            ("endpointUrl", "API address, if not the default", Text),
+            TITLE,
+            ("text", "Message template", Area),
+        ],
+    ),
+    (
+        "teams",
+        "Microsoft Teams",
+        &[("url", "Workflow webhook URL", Text), TITLE, MESSAGE],
+    ),
+    (
+        "discord",
+        "Discord",
+        &[
+            ("url", "Webhook URL", Text),
+            ("username", "Sender name", Text),
+            ("avatar_url", "Avatar address", Text),
+            TITLE,
+            MESSAGE,
+        ],
+    ),
+    (
+        "googlechat",
+        "Google Chat",
+        &[("url", "Webhook URL", Text), TITLE, MESSAGE],
+    ),
+    (
+        "telegram",
+        "Telegram",
+        &[
+            ("bottoken", "Bot token", Text),
+            ("chatid", "Chat id", Text),
+            ("message_thread_id", "Thread id", Text),
+            ("parse_mode", "Parse mode", Text),
+            ("apiUrl", "API address, if not the default", Text),
+            TITLE,
+            MESSAGE,
+        ],
+    ),
+    (
+        "webhook",
+        "Webhook",
+        &[
+            ("url", "URL", Text),
+            ("httpMethod", "Method, POST or PUT", Text),
+            ("username", "User name", Text),
+            ("password", "Password", Text),
+            ("authorization_scheme", "Authorization scheme, Bearer if empty", Text),
+            ("authorization_credentials", "Authorization credentials", Text),
+            TITLE,
+            MESSAGE,
+        ],
+    ),
+    (
+        "pagerduty",
+        "PagerDuty",
+        &[
+            ("integrationKey", "Integration key", Text),
+            ("severity", "Severity: critical, error, warning or info", Text),
+            ("source", "Source", Text),
+            ("url", "Events address, if not the default", Text),
+            TITLE,
+            MESSAGE,
+        ],
+    ),
+    (
+        "opsgenie",
+        "Opsgenie",
+        &[
+            ("apiKey", "API key", Text),
+            ("apiUrl", "API address, if not the default", Text),
+            TITLE,
+            MESSAGE,
+        ],
+    ),
+    (
+        "victorops",
+        "Splunk On-Call (VictorOps)",
+        &[
+            ("url", "REST endpoint URL", Text),
+            ("messageType", "Message type, CRITICAL if empty", Text),
+            TITLE,
+            MESSAGE,
+        ],
+    ),
+    (
+        "oncall",
+        "IRM webhook",
+        &[
+            ("url", "Integration URL", Text),
+            ("username", "User name", Text),
+            ("password", "Password", Text),
+            ("authorization_scheme", "Authorization scheme", Text),
+            ("authorization_credentials", "Authorization credentials", Text),
+            TITLE,
+            MESSAGE,
+        ],
+    ),
+    (
+        "pushover",
+        "Pushover",
+        &[
+            ("apiToken", "API token", Text),
+            ("userKey", "User key", Text),
+            ("priority", "Priority", Text),
+            ("device", "Device", Text),
+            ("sound", "Sound", Text),
+            ("apiUrl", "API address, if not the default", Text),
+            TITLE,
+            MESSAGE,
+        ],
+    ),
+    (
+        "webex",
+        "Webex",
+        &[
+            ("bot_token", "Bot token", Text),
+            ("room_id", "Room id", Text),
+            ("api_url", "API address, if not the default", Text),
+            TITLE,
+            MESSAGE,
+        ],
+    ),
+    ("wecom", "WeCom", &[("url", "Robot webhook URL", Text), TITLE, MESSAGE]),
+    (
+        "wechat",
+        "WeChat Work",
+        &[
+            ("corp_id", "Corp id", Text),
+            ("api_secret", "API secret", Text),
+            ("agent_id", "Agent id", Text),
+            ("touser", "To users", Text),
+            ("toparty", "To departments", Text),
+            ("totag", "To tags", Text),
+            ("api_url", "API address, if not the default", Text),
+            TITLE,
+            MESSAGE,
+        ],
+    ),
+    (
+        "jira",
+        "Jira",
+        &[
+            ("api_url", "API address", Text),
+            ("project", "Project key", Text),
+            ("issue_type", "Issue type, Task if empty", Text),
+            ("user", "User", Text),
+            ("api_token", "API token", Text),
+            ("password", "Password", Text),
+            TITLE,
+            MESSAGE,
+        ],
+    ),
+    (
+        "prometheus-alertmanager",
+        "Alertmanager",
+        &[
+            ("url", "Alertmanager address", Text),
+            ("basicAuthUser", "User name", Text),
+            ("basicAuthPassword", "Password", Text),
+        ],
+    ),
+    (
+        "sns",
+        "Amazon SNS",
+        &[
+            ("topic_arn", "Topic ARN", Text),
+            ("region", "Region", Text),
+            ("access_key", "Access key", Text),
+            ("secret_key", "Secret key", Text),
+            ("api_url", "API address, if not the default", Text),
+            TITLE,
+            MESSAGE,
+        ],
+    ),
+    (
+        "mqtt",
+        "MQTT",
+        &[
+            ("brokerUrl", "Broker, such as tcp://host:1883", Text),
+            ("topic", "Topic", Text),
+            ("username", "User name", Text),
+            ("password", "Password", Text),
+            ("clientId", "Client id", Text),
+            ("messageFormat", "Format, json or text", Text),
+            TITLE,
+            MESSAGE,
+        ],
+    ),
+];
+
+fn type_of(kind: &str) -> Option<&'static (&'static str, &'static str, Fields)> {
+    // Both spellings are accepted by the API.
+    let kind = if kind == "alertmanager" {
+        "prometheus-alertmanager"
+    } else {
+        kind
+    };
+    TYPES.iter().find(|t| t.0 == kind)
+}
+
+pub(super) async fn all(pool: &PgPool, me: &Session) -> Result<Vec<Value>, Error> {
+    let filter = Filter { name: None };
+    let Json(found) = contact_points::list(me.clone(), State(pool.clone()), Query(filter)).await?;
+    Ok(found.as_array().cloned().unwrap_or_default())
+}
+
+struct Integration {
+    uid: String,
+    kind: String,
+}
+
+#[derive(Template)]
+#[template(path = "alerting_contacts.html")]
+struct List {
+    shell: Shell,
+    points: BTreeMap<String, Vec<Integration>>,
+    can_edit: bool,
+    /// The outcome of a test or of a refused delete.
+    notice: String,
+    failed: bool,
+}
+
+async fn listing(
+    base: Base,
+    pool: PgPool,
+    me: Session,
+    shell: Shell,
+    outcome: Option<Result<&str, String>>,
+) -> Response {
+    let found = match all(&pool, &me).await {
+        Ok(found) => found,
+        Err(error) => return problem(base, error.status()),
+    };
+    let mut points: BTreeMap<String, Vec<Integration>> = BTreeMap::new();
+    for point in &found {
+        let kind = text(&point["type"]);
+        points.entry(text(&point["name"])).or_default().push(Integration {
+            uid: text(&point["uid"]),
+            kind: type_of(&kind).map_or(kind.clone(), |t| t.1.into()),
+        });
+    }
+    let failed = matches!(outcome, Some(Err(_)));
+    let notice = match outcome {
+        Some(Ok(notice)) => notice.to_owned(),
+        Some(Err(notice)) => notice,
+        None => String::new(),
+    };
+    page(
+        StatusCode::OK,
+        &List {
+            shell,
+            points,
+            can_edit: me.require_editor().is_ok(),
+            notice,
+            failed,
+        },
+    )
+}
+
+/// The page shell and session of an editor, or the error page.
+async fn editor_of(base: &Base, pool: &PgPool, me: Result<Session, Error>) -> Result<(Shell, Session), StatusCode> {
+    let (shell, me) = open(base, pool, me, "alerts").await?;
+    me.require_editor().map_err(|e| e.status())?;
+    Ok((shell, me))
+}
+
+pub(super) async fn list(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+) -> Response {
+    match open(&base, &pool, me, "alerts").await {
+        Ok((shell, me)) => listing(base, pool, me, shell, None).await,
+        Err(status) => problem(base, status),
+    }
+}
+
+/// Sends one made-up alert through a saved integration.
+pub(super) async fn test(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+    Path(uid): Path<String>,
+) -> Response {
+    let (shell, me) = match editor_of(&base, &pool, me).await {
+        Ok(ready) => ready,
+        Err(status) => return problem(base, status),
+    };
+    let found = match all(&pool, &me).await {
+        Ok(found) => found,
+        Err(error) => return problem(base, error.status()),
+    };
+    let Some(point) = found.iter().find(|p| p["uid"] == uid.as_str()) else {
+        return problem(base, StatusCode::NOT_FOUND);
+    };
+    let labels: BTreeMap<String, String> = [("alertname".to_owned(), "Test alert".to_owned())].into();
+    let annotations: BTreeMap<String, String> =
+        [("summary".to_owned(), format!("{} sent this test from Zenith", me.email))].into();
+    let note = Notification {
+        receiver: text(&point["name"]),
+        status: Status::Firing,
+        group_labels: labels.clone(),
+        common_labels: labels.clone(),
+        common_annotations: annotations.clone(),
+        url: String::new(),
+        alerts: vec![Alert {
+            status: Status::Firing,
+            labels,
+            annotations,
+            starts_at: Utc::now(),
+            ends_at: None,
+            value: None,
+            fingerprint: "test".into(),
+            url: String::new(),
+        }],
+    };
+    let outcome = send::deliver(&pool, me.org_id, &uid, &note).await;
+    let outcome = outcome.map(|()| "Test sent. Check that it arrived.");
+    listing(base, pool, me, shell, Some(outcome)).await
+}
+
+pub(super) async fn delete(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+    Path(uid): Path<String>,
+) -> Response {
+    let (shell, me) = match editor_of(&base, &pool, me).await {
+        Ok(ready) => ready,
+        Err(status) => return problem(base, status),
+    };
+    match contact_points::remove(me.clone(), State(pool.clone()), Path(uid)).await {
+        Ok(_) => Redirect::to(&base.url("/alerting/contacts")).into_response(),
+        Err(error) => listing(base, pool, me, shell, Some(Err(error.to_string()))).await,
+    }
+}
+
+struct Field {
+    key: &'static str,
+    label: &'static str,
+    value: String,
+    area: bool,
+    check: bool,
+    secret: bool,
+}
+
+#[derive(Template)]
+#[template(path = "alerting_contact.html")]
+struct Editor {
+    shell: Shell,
+    action: String,
+    new: bool,
+    name: String,
+    /// (type, name shown)
+    types: Vec<(&'static str, &'static str)>,
+    /// Empty until a type is picked.
+    kind: &'static str,
+    kind_name: &'static str,
+    fields: Vec<Field>,
+    quiet: bool,
+    error: String,
+}
+
+/// What the form holds, whether it comes from the store or was just posted.
+struct Draft {
+    name: String,
+    kind: String,
+    settings: Map<String, Value>,
+    quiet: bool,
+}
+
+fn editor(base: &Base, shell: Shell, uid: Option<&str>, draft: Draft, error: String, status: StatusCode) -> Response {
+    let found = type_of(&draft.kind);
+    let secrets = send::secret_settings(&draft.kind);
+    let fields = found
+        .map(|t| t.2)
+        .unwrap_or_default()
+        .iter()
+        .map(|&(key, label, input)| Field {
+            key,
+            label,
+            value: match &draft.settings.get(key) {
+                Some(Value::String(v)) => v.clone(),
+                Some(Value::Null) | None => String::new(),
+                Some(other) => other.to_string(),
+            },
+            area: input == Area,
+            check: input == Check,
+            secret: secrets.contains(&key),
+        })
+        .collect();
+    let action = match uid {
+        Some(uid) => base.url(&format!("/alerting/contacts/{}", super::encode(uid))),
+        None => base.url("/alerting/contacts/new"),
+    };
+    page(
+        status,
+        &Editor {
+            shell,
+            action,
+            new: uid.is_none(),
+            name: draft.name,
+            types: TYPES.iter().map(|t| (t.0, t.1)).collect(),
+            kind: found.map_or("", |t| t.0),
+            kind_name: found.map_or("", |t| t.1),
+            fields,
+            quiet: draft.quiet,
+            error,
+        },
+    )
+}
+
+pub(super) async fn new_form(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+    Query(params): Query<HashMap<String, String>>,
+) -> Response {
+    let shell = match editor_of(&base, &pool, me).await {
+        Ok((shell, _)) => shell,
+        Err(status) => return problem(base, status),
+    };
+    let draft = Draft {
+        name: params.get("name").cloned().unwrap_or_default(),
+        kind: params.get("kind").cloned().unwrap_or_default(),
+        settings: Map::new(),
+        quiet: false,
+    };
+    editor(&base, shell, None, draft, String::new(), StatusCode::OK)
+}
+
+fn stored(point: &Value) -> Draft {
+    Draft {
+        name: text(&point["name"]),
+        kind: text(&point["type"]),
+        settings: point["settings"].as_object().cloned().unwrap_or_default(),
+        quiet: point["disableResolveMessage"] == true,
+    }
+}
+
+pub(super) async fn edit_form(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+    Path(uid): Path<String>,
+) -> Response {
+    let (shell, me) = match editor_of(&base, &pool, me).await {
+        Ok(ready) => ready,
+        Err(status) => return problem(base, status),
+    };
+    let found = match all(&pool, &me).await {
+        Ok(found) => found,
+        Err(error) => return problem(base, error.status()),
+    };
+    match items(&Value::Array(found)).find(|p| p["uid"] == uid.as_str()) {
+        Some(point) => editor(&base, shell, Some(&uid), stored(point), String::new(), StatusCode::OK),
+        None => problem(base, StatusCode::NOT_FOUND),
+    }
+}
+
+/// Writes the posted fields over the stored settings, which keep what the form does not show.
+fn posted(form: &HashMap<String, String>, old: Option<&Value>) -> Draft {
+    let field = |name: &str| form.get(name).map(|v| v.trim().to_owned()).unwrap_or_default();
+    let kind = old.map_or_else(|| field("kind"), |p| text(&p["type"]));
+    let mut settings = old.map(|p| stored(p).settings).unwrap_or_default();
+    for &(key, _, input) in type_of(&kind).map(|t| t.2).unwrap_or_default() {
+        let typed = field(&format!("s_{key}"));
+        if input == Check {
+            settings.insert(key.into(), json!(!typed.is_empty()));
+        } else if typed.is_empty() {
+            settings.remove(key);
+        } else if !serde_json::from_str(&typed).is_ok_and(|n| settings.get(key) == Some(&Value::Number(n))) {
+            // An untouched number stays a number.
+            settings.insert(key.into(), json!(typed));
+        }
+    }
+    Draft {
+        name: field("name"),
+        kind,
+        settings,
+        quiet: form.contains_key("quiet"),
+    }
+}
+
+async fn submit(
+    base: Base,
+    pool: PgPool,
+    me: Result<Session, Error>,
+    uid: Option<String>,
+    form: HashMap<String, String>,
+) -> Response {
+    let (shell, me) = match editor_of(&base, &pool, me).await {
+        Ok(ready) => ready,
+        Err(status) => return problem(base, status),
+    };
+    let found = match all(&pool, &me).await {
+        Ok(found) => found,
+        Err(error) => return problem(base, error.status()),
+    };
+    let old = uid.as_deref().and_then(|uid| found.iter().find(|p| p["uid"] == uid));
+    if uid.is_some() && old.is_none() {
+        return problem(base, StatusCode::NOT_FOUND);
+    }
+    let draft = posted(&form, old);
+    let point: Result<ContactPoint, _> = serde_json::from_value(json!({
+        "uid": uid.as_deref().unwrap_or_default(), "name": draft.name, "type": draft.kind,
+        "settings": draft.settings, "disableResolveMessage": draft.quiet,
+    }));
+    let Ok(point) = point else {
+        return problem(base, StatusCode::BAD_REQUEST);
+    };
+    let done = match &uid {
+        Some(uid) => contact_points::update(me, State(pool), Path(uid.clone()), Json(point))
+            .await
+            .map(drop),
+        None => contact_points::create(me, State(pool), Json(point)).await.map(drop),
+    };
+    match done {
+        Ok(()) => Redirect::to(&base.url("/alerting/contacts")).into_response(),
+        Err(error) => {
+            let (status, said) = (error.status(), error.to_string());
+            editor(&base, shell, uid.as_deref(), draft, said, status)
+        }
+    }
+}
+
+pub(super) async fn create(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+    Form(form): Form<HashMap<String, String>>,
+) -> Response {
+    submit(base, pool, me, None, form).await
+}
+
+pub(super) async fn edit(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+    Path(uid): Path<String>,
+    Form(form): Form<HashMap<String, String>>,
+) -> Response {
+    submit(base, pool, me, Some(uid), form).await
+}

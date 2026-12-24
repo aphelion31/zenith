@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Alert history | Zenith{% endblock %}
+{% block content %}
+{% let tab = "history" %}{% include "alerting_tabs.html" %}
+<h1>Alert history</h1>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+<form class="filter" method="get" action="{{ shell.base.url("/alerting/history") }}" role="search">
+  <label for="rule" class="sr-only">Rule</label>
+  <select class="select" id="rule" name="rule">
+    <option value="">Any rule</option>
+    {% for (value, title) in rules %}<option value="{{ value }}"{% if *value == rule %} selected{% endif %}>{{ title }}</option>{% endfor %}
+  </select>
+  <label for="state" class="sr-only">Changed to</label>
+  <select class="select" id="state" name="state">
+    <option value="">Any change</option>
+    {% for s in states %}<option value="{{ s }}"{% if *s == state %} selected{% endif %}>To {{ s }}</option>{% endfor %}
+  </select>
+  <label for="label">Label</label>
+  <input class="input" id="label" name="label" value="{{ label }}" placeholder="host=db1">
+  <label for="from">From</label>
+  <input class="input" id="from" name="from" value="{{ from }}" placeholder="now-24h">
+  <label for="to">To</label>
+  <input class="input" id="to" name="to" value="{{ to }}" placeholder="now">
+  <button class="btn" data-variant="outline" type="submit">Filter</button>
+</form>
+{% if !strips.is_empty() %}
+<h2>Timeline</h2>
+<p class="muted">Filled means alerting, striped means pending. The table below says the same in words.</p>
+{% for s in strips %}
+<p class="muted timeline-name">{{ s.labels }}</p>
+<svg class="timeline" viewBox="0 0 1000 12" preserveAspectRatio="none" aria-hidden="true">
+  <defs><pattern id="pending{{ loop.index0 }}" width="8" height="12" patternUnits="userSpaceOnUse"><rect width="4" height="12"></rect></pattern></defs>
+  {% for span in s.spans %}<rect class="span {{ span.state }}" x="{{ span.x }}" width="{{ span.width }}" height="12"{% if span.state == "Pending" %} fill="url(#pending{{ loop.index0 }})"{% endif %}></rect>{% endfor %}
+</svg>
+{% endfor %}
+{% endif %}
+{% if events.is_empty() %}
+<div class="nodata"><p>No change of state {% if rule.is_empty() && state.is_empty() && label.is_empty() && from.is_empty() && to.is_empty() %}yet. It shows up here when an alert starts or stops.{% else %}matches. <a class="link" href="{{ shell.base.url("/alerting/history") }}">Show all</a>{% endif %}</p></div>
+{% else %}
+<div class="table-scroll">
+  <table>
+    <thead><tr><th scope="col">Time</th><th scope="col">Rule</th><th scope="col">Labels</th><th scope="col">Was</th><th scope="col">Became</th><th scope="col">Value</th></tr></thead>
+    <tbody>
+      {% for e in events %}
+      <tr>
+        <td><time data-t="{{ e.at.t }}" data-full>{{ e.at.text }}</time></td>
+        <td>{% if e.rule.is_empty() %}<span class="muted">Deleted rule</span>{% else %}<a class="link" href="{{ shell.base.url("/alerting/rules/") }}{{ e.uid|urlencode_strict }}">{{ e.rule }}</a>{% endif %}</td>
+        <td>{{ e.labels }}</td><td>{{ e.previous }}</td><td>{{ e.current }}{% if !e.error.is_empty() %} <span class="muted">{{ e.error }}</span>{% endif %}</td><td>{{ e.value }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if cut %}<p class="muted">Only the newest 500 changes are listed. Narrow the time to see older ones.</p>{% endif %}
+{% endif %}
+{% endblock %}

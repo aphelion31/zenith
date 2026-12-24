@@ -703,7 +703,7 @@ fn view(name: &str, body: &str) -> Value {
     json!({ "name": name, "template": body, "version": version })
 }
 
-async fn list(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
+pub async fn list(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
     let found = library(&pool, me.org_id).await?;
     Ok(Json(found.iter().map(|(name, body)| view(name, body)).collect()))
 }
@@ -724,13 +724,13 @@ async fn read(me: Session, State(pool): State<PgPool>, Path(name): Path<String>)
 }
 
 #[derive(Deserialize)]
-struct Content {
+pub struct Content {
     template: String,
     #[serde(default)]
     version: String,
 }
 
-async fn save(
+pub async fn save(
     me: Session,
     State(pool): State<PgPool>,
     Path(name): Path<String>,
@@ -759,7 +759,7 @@ async fn save(
     Ok((StatusCode::ACCEPTED, Json(view(&name, &new.template))))
 }
 
-async fn remove(me: Session, State(pool): State<PgPool>, Path(name): Path<String>) -> Result<StatusCode, Error> {
+pub async fn remove(me: Session, State(pool): State<PgPool>, Path(name): Path<String>) -> Result<StatusCode, Error> {
     me.require_editor()?;
     let done = sqlx::query("DELETE FROM notification_template WHERE org_id = $1 AND name = $2")
         .bind(me.org_id)

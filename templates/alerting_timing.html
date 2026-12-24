@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}{% if stored.is_empty() %}New mute timing{% else %}{{ stored }}{% endif %} | Zenith{% endblock %}
+{% block content %}
+{% let tab = "timings" %}{% include "alerting_tabs.html" %}
+<h1>{% if stored.is_empty() %}New mute timing{% else %}{{ stored }}{% endif %}</h1>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+<form class="stack" method="post" action="{{ shell.base.url("/alerting/mute-timings/edit") }}">
+  <input type="hidden" name="stored" value="{{ stored }}">
+  {% if stored.is_empty() %}
+  <label for="name">Name</label>
+  <input class="input" id="name" name="name" value="{{ name }}" required>
+  {% endif %}
+  <p class="muted">It mutes when any box matches. Inside a box every filled field must match, an empty field matches always.</p>
+  {% for i in intervals %}
+  <fieldset class="query stack">
+    <legend>{% if loop.last %}Another interval{% else %}Interval {{ loop.index }}{% endif %}</legend>
+    <label for="times{{ loop.index0 }}">Times, such as 00:00-09:00, 17:00-24:00</label>
+    <input class="input" id="times{{ loop.index0 }}" name="times{{ loop.index0 }}" value="{{ i.times }}">
+    <label for="weekdays{{ loop.index0 }}">Weekdays, such as saturday, monday:friday</label>
+    <input class="input" id="weekdays{{ loop.index0 }}" name="weekdays{{ loop.index0 }}" value="{{ i.weekdays }}">
+    <label for="days_of_month{{ loop.index0 }}">Days of the month, such as 1:7 or -3:-1</label>
+    <input class="input" id="days_of_month{{ loop.index0 }}" name="days_of_month{{ loop.index0 }}" value="{{ i.days_of_month }}">
+    <label for="months{{ loop.index0 }}">Months, such as may:august</label>
+    <input class="input" id="months{{ loop.index0 }}" name="months{{ loop.index0 }}" value="{{ i.months }}">
+    <label for="years{{ loop.index0 }}">Years, such as 2026:2028</label>
+    <input class="input" id="years{{ loop.index0 }}" name="years{{ loop.index0 }}" value="{{ i.years }}">
+    <label for="location{{ loop.index0 }}">Time zone, such as Asia/Jakarta. Empty means UTC</label>
+    <input class="input" id="location{{ loop.index0 }}" name="location{{ loop.index0 }}" value="{{ i.location }}">
+  </fieldset>
+  {% endfor %}
+  <div class="actions"><button class="btn" type="submit">Save mute timing</button></div>
+</form>
+{% endblock %}

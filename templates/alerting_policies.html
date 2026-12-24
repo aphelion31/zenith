@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Notification policies | Zenith{% endblock %}
+{% block content %}
+{% let tab = "policies" %}{% include "alerting_tabs.html" %}
+<h1>Notification policies</h1>
+<p class="muted">An alert goes down the tree to the first policy whose matchers it meets. What a policy leaves open it takes from the one above.</p>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+{% for n in nodes %}
+<section class="node depth{{ n.depth }}" aria-label="Policy, level {{ n.depth }}">
+  <h2>{% if n.at.is_empty() %}Every alert{% elif n.matchers.is_empty() %}Every remaining alert{% else %}{% for m in n.matchers %}<span class="tag mono">{{ m }}</span> {% endfor %}{% endif %}</h2>
+  <dl class="facts">
+    <dt>Contact point</dt><dd>{{ n.receiver }}{% if !n.own_receiver %} <span class="muted">inherited</span>{% endif %}</dd>
+    <dt>Grouped by</dt><dd>{{ n.group_by }}{% if !n.own_group %} <span class="muted">inherited</span>{% endif %}</dd>
+    {% for (name, value, own) in n.timings %}<dt>{{ name }}</dt><dd>{{ value }}{% if !*own %} <span class="muted">inherited</span>{% endif %}</dd>{% endfor %}
+    {% if !n.muted.is_empty() %}<dt>Silent during</dt><dd>{{ n.muted }}</dd>{% endif %}
+    {% if !n.active.is_empty() %}<dt>Sends only during</dt><dd>{{ n.active }}</dd>{% endif %}
+    {% if n.proceed %}<dt>After a match</dt><dd>the policies below it in the list are tried too</dd>{% endif %}
+  </dl>
+  {% if can_edit %}
+  <div class="row-actions start">
+    <a class="btn" data-variant="outline" href="{{ shell.base.url("/alerting/policies/edit") }}?at={{ n.at }}">Edit</a>
+    <a class="btn" data-variant="outline" href="{{ shell.base.url("/alerting/policies/edit") }}?parent={{ n.at }}">Add policy inside</a>
+    {% if !n.at.is_empty() %}
+    <form method="post" action="{{ shell.base.url("/alerting/policies/change") }}">
+      <input type="hidden" name="version" value="{{ version }}">
+      <input type="hidden" name="at" value="{{ n.at }}">
+      {% if !n.first %}<button class="btn" data-variant="ghost" type="submit" name="action" value="up">Move up</button>{% endif %}
+      {% if !n.last %}<button class="btn" data-variant="ghost" type="submit" name="action" value="down">Move down</button>{% endif %}
+    </form>
+    <details class="confirm">
+      <summary class="btn" data-variant="ghost">Delete</summary>
+      <form method="post" action="{{ shell.base.url("/alerting/policies/change") }}">
+        <input type="hidden" name="version" value="{{ version }}">
+        <input type="hidden" name="at" value="{{ n.at }}">
+        <button class="btn" data-variant="destructive" type="submit" name="action" value="delete">Yes, delete it and what is inside</button>
+      </form>
+    </details>
+    {% endif %}
+  </div>
+  {% endif %}
+</section>
+{% endfor %}
+{% if can_edit %}
+<details class="confirm">
+  <summary class="btn" data-variant="ghost">Reset all policies</summary>
+  <form method="post" action="{{ shell.base.url("/alerting/policies/change") }}">
+    <input type="hidden" name="version" value="{{ version }}">
+    <button class="btn" data-variant="destructive" type="submit" name="action" value="reset">Yes, go back to the default policy</button>
+  </form>
+</details>
+{% endif %}
+{% endblock %}

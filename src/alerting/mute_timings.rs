@@ -51,7 +51,7 @@ pub fn router() -> Router<AppState> {
 }
 
 #[derive(Debug, Deserialize, Serialize)]
-struct MuteTiming {
+pub struct MuteTiming {
     #[serde(default)]
     name: String,
     time_intervals: Vec<Interval>,
@@ -226,7 +226,7 @@ fn from_row((name, intervals): Row) -> MuteTiming {
     }
 }
 
-async fn list(me: Session, State(pool): State<PgPool>) -> Result<Json<Vec<MuteTiming>>, Error> {
+pub async fn list(me: Session, State(pool): State<PgPool>) -> Result<Json<Vec<MuteTiming>>, Error> {
     let rows: Vec<Row> = sqlx::query_as("SELECT name, intervals FROM mute_timing WHERE org_id = $1 ORDER BY name")
         .bind(me.org_id)
         .fetch_all(&pool)
@@ -260,7 +260,7 @@ pub async fn provision(
     Ok(())
 }
 
-async fn create(
+pub async fn create(
     me: Session,
     State(pool): State<PgPool>,
     Json(timing): Json<MuteTiming>,
@@ -284,7 +284,7 @@ async fn create(
 }
 
 /// The name in the path wins, because policies refer to it.
-async fn update(
+pub async fn update(
     me: Session,
     State(pool): State<PgPool>,
     Path(name): Path<String>,
@@ -328,7 +328,7 @@ pub async fn covering(pool: &PgPool, org_id: i64, at: DateTime<Utc>) -> Result<H
     Ok(now.map(|(name, _)| name).collect())
 }
 
-async fn remove(me: Session, State(pool): State<PgPool>, Path(name): Path<String>) -> Result<StatusCode, Error> {
+pub async fn remove(me: Session, State(pool): State<PgPool>, Path(name): Path<String>) -> Result<StatusCode, Error> {
     me.require_editor()?;
     let in_a_rule: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM alert_rule WHERE org_id = $1

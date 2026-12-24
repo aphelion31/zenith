@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Mute timings | Zenith{% endblock %}
+{% block content %}
+{% let tab = "timings" %}{% include "alerting_tabs.html" %}
+<div class="heading">
+  <h1>Mute timings</h1>
+  {% if can_edit %}<a class="btn" href="{{ shell.base.url("/alerting/mute-timings/edit") }}">New mute timing</a>{% endif %}
+</div>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+{% if timings.is_empty() %}
+<div class="nodata"><p>No mute timing yet. Add one for nights or weekends, then pick it in a notification policy.</p></div>
+{% endif %}
+<ul class="boards">
+  {% for t in timings %}
+  <li>
+    <div>
+      {% if can_edit %}<a class="board" href="{{ shell.base.url("/alerting/mute-timings/edit") }}?name={{ t.safe }}">{{ t.name }}</a>{% else %}<strong>{{ t.name }}</strong>{% endif %}
+      {% for i in t.intervals %}<p class="muted">{{ i }}</p>{% endfor %}
+    </div>
+    {% if can_edit %}
+    <details class="confirm">
+      <summary class="btn" data-variant="ghost">Delete<span class="sr-only"> {{ t.name }}</span></summary>
+      <form method="post" action="{{ shell.base.url("/alerting/mute-timings/delete") }}?name={{ t.safe }}">
+        <button class="btn" data-variant="destructive" type="submit">Yes, delete it</button>
+      </form>
+    </details>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endblock %}

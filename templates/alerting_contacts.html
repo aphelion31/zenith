@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Contact points | Zenith{% endblock %}
+{% block content %}
+{% let tab = "contacts" %}{% include "alerting_tabs.html" %}
+<div class="heading">
+  <h1>Contact points</h1>
+  {% if can_edit %}<a class="btn" href="{{ shell.base.url("/alerting/contacts/new") }}">New contact point</a>{% endif %}
+</div>
+{% if !notice.is_empty() %}<p class="{% if failed %}failure{% else %}note{% endif %}" role="alert">{{ notice }}</p>{% endif %}
+{% if points.is_empty() %}
+<div class="nodata"><p>No contact point yet, so alerts have nowhere to go.{% if can_edit %} Add one, then pick it in a rule or a notification policy.{% else %} An editor of this org can add one.{% endif %}</p></div>
+{% endif %}
+{% for (name, integrations) in points %}
+<h2 class="group">{{ name }}</h2>
+<ul class="boards">
+  {% for i in integrations %}
+  <li>
+    <div>{{ i.kind }}</div>
+    {% if can_edit %}
+    <div class="row-actions">
+      <a class="btn" data-variant="outline" href="{{ shell.base.url("/alerting/contacts/") }}{{ i.uid|urlencode_strict }}">Edit<span class="sr-only"> {{ i.kind }} of {{ name }}</span></a>
+      <form method="post" action="{{ shell.base.url("/alerting/contacts/") }}{{ i.uid|urlencode_strict }}/test">
+        <button class="btn" data-variant="outline" type="submit">Send test<span class="sr-only"> to {{ i.kind }} of {{ name }}</span></button>
+      </form>
+      <details class="confirm">
+        <summary class="btn" data-variant="ghost">Delete<span class="sr-only"> {{ i.kind }} of {{ name }}</span></summary>
+        <form method="post" action="{{ shell.base.url("/alerting/contacts/") }}{{ i.uid|urlencode_strict }}/delete">
+          <button class="btn" data-variant="destructive" type="submit">Yes, delete it</button>
+        </form>
+      </details>
+    </div>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% if can_edit %}<p><a class="link" href="{{ shell.base.url("/alerting/contacts/new") }}?name={{ name|urlencode_strict }}">Add another destination to {{ name }}</a></p>{% endif %}
+{% endfor %}
+{% endblock %}

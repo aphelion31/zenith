@@ -45,7 +45,7 @@ pub async fn exists(pool: &PgPool, org_id: i64, name: &str) -> Result<bool, sqlx
 
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct ContactPoint {
+pub struct ContactPoint {
     #[serde(default)]
     uid: String,
     #[serde(default)]
@@ -205,7 +205,7 @@ fn valid_uid(uid: &str) -> bool {
     uid.len() <= 40 && uid.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
-async fn create(
+pub async fn create(
     me: Session,
     State(pool): State<PgPool>,
     Json(mut point): Json<ContactPoint>,
@@ -277,7 +277,7 @@ async fn find(pool: &PgPool, org_id: i64, uid: &str) -> Result<Row, Error> {
         .ok_or(NOT_FOUND)
 }
 
-async fn update(
+pub async fn update(
     me: Session,
     State(pool): State<PgPool>,
     Path(uid): Path<String>,
@@ -318,7 +318,7 @@ async fn update(
     ))
 }
 
-async fn remove(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<StatusCode, Error> {
+pub async fn remove(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<StatusCode, Error> {
     me.require_editor()?;
     let old = find(&pool, me.org_id, &uid).await?;
     keep_routed(&pool, me.org_id, &uid, &old.name).await?;

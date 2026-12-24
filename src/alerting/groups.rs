@@ -161,7 +161,7 @@ pub async fn save(
     Ok(saved)
 }
 
-async fn remove(
+pub async fn remove(
     me: Session,
     State(pool): State<PgPool>,
     Path((folder, group)): Path<(String, String)>,
