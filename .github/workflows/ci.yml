@@ -8,12 +8,18 @@ name: ci
 
 on:
   push:
-    branches: [master, develop]
+    # ZTH-<n>/ci-stack-<pr> tests a PR that waits for others: GitHub starts no run while it conflicts.
+    branches: [master, develop, "ZTH-*/ci-stack-*"]
   pull_request:
     branches: [master, develop]
 
 permissions:
   contents: read
+
+# A newer commit makes the run of the older one pointless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   CARGO_TERM_COLOR: always
