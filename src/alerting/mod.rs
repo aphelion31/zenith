@@ -33,12 +33,18 @@ pub use policies::provision as provision_policy;
 pub use rules::seconds as duration;
 
 /// Evaluates the rules and sends the notifications, for as long as the server runs.
-pub fn start(pool: &PgPool) {
+pub fn start(pool: &PgPool, screenshots: Option<screenshot::Screenshots>) {
     tokio::spawn(evaluator::run(pool.clone()));
     let contacts = pool.clone();
-    tokio::spawn(notifier::run(pool.clone(), move |org_id, uid, note| {
+    tokio::spawn(notifier::run(pool.clone(), move |org_id, uid, mut note| {
         let pool = contacts.clone();
-        async move { send::deliver(&pool, org_id, &uid, &note).await }
+        let screenshots = screenshots.clone();
+        async move {
+            if let Some(screenshots) = screenshots {
+                note.image = screenshots.take(&pool, org_id, &note).await;
+            }
+            send::deliver(&pool, org_id, &uid, &note).await
+        }
     }));
 }
 

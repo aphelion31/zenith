@@ -24,6 +24,7 @@ fn note(status: Status) -> Notification {
             url: "https://z/rule".into(),
         }],
         url: "https://z/alerts".into(),
+        image: None,
     }
 }
 
@@ -412,4 +413,38 @@ fn a_webhook_can_be_signed_shortened_and_use_its_own_tls() {
     ] {
         assert!(check("webhook", bad.as_object().unwrap()).is_err(), "{bad}");
     }
+}
+
+#[test]
+fn pictures_are_attached_or_linked() {
+    let built = |kind: &str, settings: Value, url: Option<&str>| {
+        let mut note = note(Status::Firing);
+        note.image = Some(super::super::notification::Image {
+            png: b"PNGDATA".to_vec(),
+            url: url.map(str::to_owned),
+        });
+        let message = Message {
+            note: &note,
+            title: "T".into(),
+            text: "M".into(),
+        };
+        let now = "2026-12-24T07:00:00Z".parse().unwrap();
+        match build(kind, settings.as_object().unwrap(), &message, now).unwrap() {
+            Outgoing::Http(request) => (request.url, String::from_utf8(request.body).unwrap()),
+            other => panic!("{kind}: {other:?}"),
+        }
+    };
+    let hook = json!({ "url": "https://hooks.example/x" });
+    let link = Some("https://img.example/a.png");
+    for kind in ["slack", "teams", "discord"] {
+        let (_, body) = built(kind, hook.clone(), link);
+        assert!(body.contains("https://img.example/a.png"), "{kind}: {body}");
+    }
+    assert!(!built("webhook", hook.clone(), link).1.contains("PNGDATA"));
+    let telegram = json!({ "bottoken": "1:ab", "chatid": -5 });
+    let (url, body) = built("telegram", telegram, None);
+    assert!(url.ends_with("/sendPhoto") && body.contains("name=\"caption\"") && body.contains("PNGDATA"));
+    let pushover = json!({ "apiToken": "a", "userKey": "u" });
+    assert!(built("pushover", pushover, None).1.contains("name=\"attachment\""));
+    assert!(built("discord", hook, None).1.contains("name=\"files[0]\""));
 }
