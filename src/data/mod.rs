@@ -1,7 +1,9 @@
 //! Data sources: per-org connection settings, their encrypted credentials and the health check.
 
+mod correlations;
 mod expr;
 mod http;
+mod proxy;
 pub mod query;
 mod sql;
 pub mod transform;
@@ -37,6 +39,8 @@ pub fn router() -> Router<AppState> {
         .route("/api/datasources/name/{name}", get(by_name).delete(remove_name))
         .route("/api/datasources/id/{name}", get(id_by_name))
         .route("/api/ds/query", post(query::handle))
+        .merge(proxy::router())
+        .merge(correlations::router())
         .layer(Extension(Key::from_env()))
 }
 

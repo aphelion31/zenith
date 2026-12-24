@@ -11,7 +11,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use super::{DataSource, Key, Secrets, bad, expr, find_uid, http, sql};
+use super::{DataSource, Key, Secrets, bad, expr, find_uid, http, sql, transform};
 use crate::{
     error::Error,
     frame::{Field, Frame, Values},
@@ -36,6 +36,9 @@ pub struct Request {
     #[serde(default)]
     to: Value,
     queries: Vec<Value>,
+    /// Zenith extension: transformations applied to the frames of all queries, in order.
+    #[serde(default)]
+    transformations: Vec<Value>,
 }
 
 /// `90s`, `5m`, `2h`, `1d`, `1w`, `500ms`.
@@ -96,7 +99,12 @@ pub async fn handle(
         .zip(instant(&request.to, now, now))
         .map(|(from, to)| Range { from, to })
         .ok_or(bad("Time range is not valid"))?;
-    let results = run_queries(&pool, me.org_id, request.queries, range).await?;
+    let mut results = run_queries(&pool, me.org_id, request.queries, range).await?;
+    if !request.transformations.is_empty()
+        && let Err(message) = transform_results(&mut results, &request.transformations)
+    {
+        return Ok((StatusCode::BAD_REQUEST, Json(json!({ "message": message }))));
+    }
 
     let mut status = StatusCode::OK;
     let body: serde_json::Map<String, Value> = results
@@ -116,6 +124,26 @@ pub async fn handle(
         })
         .collect();
     Ok((status, Json(json!({ "results": body }))))
+}
+
+/// Transformations may combine queries, so they see all frames at once. A combined frame is listed
+/// under the query of its first input.
+fn transform_results(results: &mut BTreeMap<String, Outcome>, steps: &[Value]) -> Result<(), String> {
+    let mut frames = Vec::new();
+    for (ref_id, outcome) in results.iter_mut() {
+        if let Ok(found) = outcome {
+            frames.extend(found.drain(..).map(|mut frame| {
+                frame.ref_id.clone_from(ref_id);
+                frame
+            }));
+        }
+    }
+    for frame in transform::apply(frames, steps)? {
+        if let Some(Ok(list)) = results.get_mut(&frame.ref_id) {
+            list.push(frame);
+        }
+    }
+    Ok(())
 }
 
 /// Runs data source queries and expressions for one org, keyed by refId. Each query is the JSON

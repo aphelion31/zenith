@@ -76,6 +76,8 @@ fn choosing_renaming_and_ordering_columns() {
     )
     .0;
     assert_eq!(renamed, names(&["time", "host", "cores"]));
+    let ordered = one("order", json!({ "indexByName": { "cpu": 0 } })).0;
+    assert_eq!(ordered, names(&["cpu", "time", "host"]));
     assert_eq!(one("noop", json!({})).0, names(&["time", "host", "cpu"]));
 }
 
