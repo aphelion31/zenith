@@ -1725,9 +1725,9 @@ toggle	alerting.dataSourceManagedRouteProxy	todo
 toggle	alerting.folderHasRulesLabel	todo
 toggle	alerting.gmaOnlyListView	todo
 toggle	alerting.hybridSearch	todo
-toggle	alerting.legacyGroupsMigration	todo
+toggle	alerting.legacyGroupsMigration	n/a	Switches a step of an upstream data migration, Zenith has no old data to move
 toggle	alerting.manualAssistantInvestigation	n/a	Depends on the hosted upstream assistant service
-toggle	alerting.notificationsAPIV1Beta1	todo
+toggle	alerting.notificationsAPIV1Beta1	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	alerting.optimizer	todo
 toggle	alerting.prometheusConversionRuleSequences	todo
 toggle	alerting.remoteSmtpDisabled	todo
@@ -1737,7 +1737,7 @@ toggle	alerting.ruleQualityFix	todo
 toggle	alerting.ruleQualityFixAll	todo
 toggle	alerting.ruleReviews	todo
 toggle	alerting.ruleStatusSync	todo
-toggle	alerting.rulesAPIV2	todo
+toggle	alerting.rulesAPIV2	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	alerting.stateManagerRequireWarm	todo
 toggle	alerting.syncExternalAlertmanager	todo
 toggle	alertingAIAnalyzeCentralStateHistory	n/a	Depends on the hosted upstream assistant service
@@ -1762,11 +1762,11 @@ toggle	alertingRuleGroupSortByFolderFullpath	todo
 toggle	alertingRuleRecoverDeleted	todo
 toggle	alertingSaveStatePeriodic	todo
 toggle	alertingSyncDispatchTimer	todo
-toggle	alertingSyncNotifiersApiMigration	todo
+toggle	alertingSyncNotifiersApiMigration	n/a	Switches a step of an upstream data migration, Zenith has no old data to move
 toggle	alertingTriage	todo
 toggle	alertingUIUseBackendFilters	todo
 toggle	alertingUIUseFullyCompatBackendFilters	todo
-toggle	alertingUseNewSimplifiedRoutingHashAlgorithm	todo
+toggle	alertingUseNewSimplifiedRoutingHashAlgorithm	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
 toggle	alertmanagerRemotePrimary	todo
 toggle	analyticsFramework	todo
 toggle	annotationPermissionUpdate	todo
@@ -1814,7 +1814,7 @@ toggle	cloudWatchBatchQueries	todo
 toggle	cloudWatchCrossAccountQuerying	todo
 toggle	cloudWatchNewLabelParsing	todo
 toggle	cloudWatchRoundUpEndTime	todo
-toggle	configurableSchedulerTick	todo
+toggle	configurableSchedulerTick	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
 toggle	connectionsFilterSidebar	todo
 toggle	crashDetection	todo
 toggle	createAlertRuleFromPanel	todo
@@ -1833,21 +1833,21 @@ toggle	dashboardTemplatesAssistantButton	n/a	Depends on the hosted upstream assi
 toggle	dashboardValidatorApp	todo
 toggle	dashboards.disableLiveSaveNotices	todo
 toggle	dashboards.disablePublicDashboards	todo
-toggle	datasource.useNewCRUDAPIs	todo
+toggle	datasource.useNewCRUDAPIs	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	datasourceConnectionsTab	todo
 toggle	datasourceLegacyIdApi	todo
 toggle	datasources.apiServerConnectToHostedGrafanaDatabases	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	datasources.azureMonitorBatchAPI	todo
 toggle	datasources.chunkedQueries	todo
 toggle	datasources.chunkedQueryStreaming	todo
-toggle	datasources.config.ui.useNewDatasourceCRUDAPIs	todo
+toggle	datasources.config.ui.useNewDatasourceCRUDAPIs	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	datasources.gatewayAuditPolicy	todo
 toggle	datasources.gatewayGuardrails	todo
 toggle	datasources.gatewayQueryUsage	todo
 toggle	datasources.gatewayRateLimits	todo
 toggle	datasources.jsonQueryDataFormat	todo
-toggle	datasources.loadOpenAPI	todo
-toggle	datasources.querier.newName	todo
+toggle	datasources.loadOpenAPI	n/a	Switches which upstream API serves a request, Zenith has one API
+toggle	datasources.querier.newName	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	datasources.queryGateway	todo
 toggle	datasources.queryTypes	todo
 toggle	datasources.rejectProvisionedLBACRules	todo
@@ -1859,7 +1859,7 @@ toggle	datasourcesApiServerEnableHealthEndpointRedirect	n/a	Upstream move to Kub
 toggle	datasourcesApiServerEnableProxyEndpoint	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	datasourcesApiServerEnableResourceEndpoint	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	datasourcesApiserverEnableResourceEndpointRedirect	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
-toggle	datasourcesRerouteLegacyCRUDAPIs	todo
+toggle	datasourcesRerouteLegacyCRUDAPIs	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	dataviz.colorByValue	todo
 toggle	dataviz.experimentalColorSchemes	todo
 toggle	dataviz.reverseColorScheme	todo
@@ -1869,12 +1869,12 @@ toggle	deletedFolderResourceCleanup	todo
 toggle	disableNumericMetricsSortingInExpressions	todo
 toggle	disableSSEDataplane	todo
 toggle	disableScriptedDashboards	todo
-toggle	elasticsearchImprovedParsing	todo
+toggle	elasticsearchImprovedParsing	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
 toggle	enableColorblindSafePanelOptions	todo
 toggle	enableExtensionsAdminPage	todo
 toggle	enableSCIM	n/a	Identity provider sync: Orbit is the only identity source
 toggle	enableScopesInMetricsExplore	todo
-toggle	excludeRedundantManagedPermissions	todo
+toggle	excludeRedundantManagedPermissions	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
 toggle	exploreLogsAggregatedMetrics	todo
 toggle	exploreLogsShardSplitting	todo
 toggle	externalServiceAccounts	todo
@@ -1888,14 +1888,14 @@ toggle	feedbackButton	todo
 toggle	fetchRulesInCompactMode	todo
 toggle	fetchRulesUsingPost	todo
 toggle	flameGraph.tableNg	todo
-toggle	folder.asyncCascadeDeleteThroughController	todo
-toggle	folder.pendingDeletionWrites	todo
+toggle	folder.asyncCascadeDeleteThroughController	n/a	Tunes the upstream multi tenant control plane, Zenith is one server with its own orgs
+toggle	folder.pendingDeletionWrites	n/a	Tunes the upstream multi tenant control plane, Zenith is one server with its own orgs
 toggle	folderPickerCreatePermission	todo
-toggle	folders.parallelDashboardDeleteConcurrency	todo
+toggle	folders.parallelDashboardDeleteConcurrency	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
 toggle	frontend.disableGrafanaLive	todo
-toggle	frontendService.reducedBootDataAPI	todo
+toggle	frontendService.reducedBootDataAPI	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	globalDashboardVariables	todo
-toggle	grafana.annotationsProxyAPIVersion	todo
+toggle	grafana.annotationsProxyAPIVersion	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	grafana.announcementBannerDismissible	todo
 toggle	grafana.assistantPageCanvas	n/a	Depends on the hosted upstream assistant service
 toggle	grafana.bootdataAnalytics	todo
@@ -1904,7 +1904,7 @@ toggle	grafana.cmdkDashboardTags	todo
 toggle	grafana.cmdkHybridSearch	todo
 toggle	grafana.cmdkHybridSearchSkipRerank	todo
 toggle	grafana.configFromQueryDynamicName	todo
-toggle	grafana.correlationsSkipLegacy	todo
+toggle	grafana.correlationsSkipLegacy	n/a	Switches a step of an upstream data migration, Zenith has no old data to move
 toggle	grafana.cujTracking	todo
 toggle	grafana.customDashboardTemplates	todo
 toggle	grafana.customizableMegaMenu	todo
@@ -1918,7 +1918,7 @@ toggle	grafana.dashboardSettingsRedesign	todo
 toggle	grafana.dashboardSidebarExplicitOpen	todo
 toggle	grafana.dashboardVariablesMigration	todo
 toggle	grafana.dashboardsAutoHeightPanels	todo
-toggle	grafana.dedicatedGrafanaComProxyAPIToken	todo
+toggle	grafana.dedicatedGrafanaComProxyAPIToken	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	grafana.deprecationsV14	todo
 toggle	grafana.draftDashboards	todo
 toggle	grafana.dynamicTraceToLogs	todo
@@ -1929,7 +1929,7 @@ toggle	grafana.extensionSidebarPlacements	todo
 toggle	grafana.filterablePanels	todo
 toggle	grafana.folderPickerFolderEditAccess	todo
 toggle	grafana.folderPickerSearchFullPath	todo
-toggle	grafana.frontendLegacyAPIHandling	todo
+toggle	grafana.frontendLegacyAPIHandling	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	grafana.frontendLegacyFeatureToggleHandling	todo
 toggle	grafana.geomapProtomapsBasemap	todo
 toggle	grafana.kubernetesAnnotationsClient	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
@@ -1938,10 +1938,10 @@ toggle	grafana.logsInfiniteScrollTop	todo
 toggle	grafana.megaMenuPeekAndDock	todo
 toggle	grafana.megaMenuResizable	todo
 toggle	grafana.meticulousAIMode	todo
-toggle	grafana.mtFallback	todo
-toggle	grafana.multiTenantHomepage	todo
-toggle	grafana.multiTenantNavTree	todo
-toggle	grafana.multiTenantUserPermissions	todo
+toggle	grafana.mtFallback	n/a	Tunes the upstream multi tenant control plane, Zenith is one server with its own orgs
+toggle	grafana.multiTenantHomepage	n/a	Tunes the upstream multi tenant control plane, Zenith is one server with its own orgs
+toggle	grafana.multiTenantNavTree	n/a	Tunes the upstream multi tenant control plane, Zenith is one server with its own orgs
+toggle	grafana.multiTenantUserPermissions	n/a	Tunes the upstream multi tenant control plane, Zenith is one server with its own orgs
 toggle	grafana.navigationAdminSubNav	todo
 toggle	grafana.navigationInfoArchRefresh	todo
 toggle	grafana.newPanelQueryErrorsUI	todo
@@ -1958,10 +1958,10 @@ toggle	grafana.pluginExtensionReactElementProps	todo
 toggle	grafana.pluginPathNesting	todo
 toggle	grafana.preserveDashboardLoginTabTitle	todo
 toggle	grafana.preserveLoginTabTitle	todo
-toggle	grafana.publishLegacySQLEvents	todo
+toggle	grafana.publishLegacySQLEvents	n/a	Switches a step of an upstream data migration, Zenith has no old data to move
 toggle	grafana.recordedQueriesDisableCreate	todo
 toggle	grafana.responsiveTimePickerTabs	todo
-toggle	grafana.restrictWatchToServiceIdentities	todo
+toggle	grafana.restrictWatchToServiceIdentities	n/a	Tunes the upstream multi tenant control plane, Zenith is one server with its own orgs
 toggle	grafana.savedDashboardViews	todo
 toggle	grafana.savedQueriesPage	todo
 toggle	grafana.savedQueriesSearch	todo
@@ -1969,10 +1969,10 @@ toggle	grafana.scenesFlickeringFix	todo
 toggle	grafana.scopesDashboardsMegaMenu	todo
 toggle	grafana.secretsReferenceValueUI	todo
 toggle	grafana.smtpSettingsPage	todo
-toggle	grafana.ssoSettingsToMTSettings	todo
+toggle	grafana.ssoSettingsToMTSettings	n/a	Tunes the upstream multi tenant control plane, Zenith is one server with its own orgs
 toggle	grafana.thresholdsInterpolation	todo
 toggle	grafana.useDefaultScopesEndpoint	todo
-toggle	grafana.useRouterMiddleware	todo
+toggle	grafana.useRouterMiddleware	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	grafana.viewPanelPane	todo
 toggle	grafana.visualDesignRefresh	todo
 toggle	grafanaAPIServerWithExperimentalAPIs	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
@@ -1986,8 +1986,8 @@ toggle	iam.useKubernetesUsersReadApi	n/a	Upstream move to Kubernetes-style APIs:
 toggle	idTokenCacheDisabled	n/a	Upstream sign-in internals: Orbit signs people in
 toggle	infinityRunQueriesInParallel	todo
 toggle	influxDBConfigValidation	todo
-toggle	influxdbRunQueriesInParallel	todo
-toggle	influxqlStreamingParser	todo
+toggle	influxdbRunQueriesInParallel	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
+toggle	influxqlStreamingParser	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
 toggle	inlineLogDetailsNoScrolls	todo
 toggle	interactiveLearning	todo
 toggle	jaegerEnableGrpcEndpoint	todo
@@ -2021,7 +2021,7 @@ toggle	kubernetesUsersDeterministicUID	n/a	Upstream move to Kubernetes-style API
 toggle	kubernetesUsersReadApi	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	kubernetesUsersRedirect	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	kubernetesUsersRedirectNoFallback	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
-toggle	libraryElementFolderUIDRepair	todo
+toggle	libraryElementFolderUIDRepair	n/a	Switches a step of an upstream data migration, Zenith has no old data to move
 toggle	libraryElements.folderTreeViaSearch	todo
 toggle	libraryelements.kubernetesLibraryPanels	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	live.keepHAPrefixInCloud	n/a	Only meaningful in the hosted upstream cloud
@@ -2035,7 +2035,7 @@ toggle	lokiLabelNamesQueryApi	todo
 toggle	lokiLogsDataplane	todo
 toggle	lokiQueryLimitsContext	todo
 toggle	lokiQuerySplitting	todo
-toggle	lokiRunQueriesInParallel	todo
+toggle	lokiRunQueriesInParallel	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
 toggle	lokiShardSplitting	todo
 toggle	managedPluginsV2	n/a	No plugin runtime to switch
 toggle	metricsFromProfiles	todo
@@ -2072,7 +2072,7 @@ toggle	preserveDashboardStateWhenNavigating	todo
 toggle	profilesHeatmap	todo
 toggle	prometheusAzureOverrideAudience	todo
 toggle	prometheusSpecialCharsInLabelValues	todo
-toggle	prometheusTypeMigration	todo
+toggle	prometheusTypeMigration	n/a	Switches a step of an upstream data migration, Zenith has no old data to move
 toggle	provisioning.performance	todo
 toggle	provisioningExport	todo
 toggle	publicDashboardsEmailSharing	todo
@@ -2080,13 +2080,13 @@ toggle	pyroscopeUTF8LabelNames	todo
 toggle	queryEditorNext	todo
 toggle	queryHistory.localOnly	todo
 toggle	queryHistory.recentQueriesUI	todo
-toggle	queryService	todo
-toggle	queryServiceRewrite	todo
-toggle	queryServiceWithConnections	todo
+toggle	queryService	n/a	Switches which upstream API serves a request, Zenith has one API
+toggle	queryServiceRewrite	n/a	Switches which upstream API serves a request, Zenith has one API
+toggle	queryServiceWithConnections	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	queryWithAssistant	n/a	Depends on the hosted upstream assistant service
-toggle	querycaching.enableConnectionsClient	todo
+toggle	querycaching.enableConnectionsClient	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	querycaching.redirectToK8SApi	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
-toggle	querycaching.useInQueryService	todo
+toggle	querycaching.useInQueryService	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	queryeditor.coauthoringUi	todo
 toggle	rawPrometheus.tableNg	todo
 toggle	recentlyViewedDashboards	todo
@@ -2105,10 +2105,10 @@ toggle	reporting.removeLogoUrlField	n/a	Scheduled reports are a paid upstream fe
 toggle	reportingFooterSettings	n/a	Scheduled reports are a paid upstream feature
 toggle	reportingHeaderSettings	n/a	Scheduled reports are a paid upstream feature
 toggle	reportingV2Layouts	n/a	Scheduled reports are a paid upstream feature
-toggle	resourcePermissionsBulkUserValidation	todo
-toggle	resourcePermissionsBulkUserWrites	todo
+toggle	resourcePermissionsBulkUserValidation	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
+toggle	resourcePermissionsBulkUserWrites	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
 toggle	rolePickerDrawer	todo
-toggle	router.registerCoreAPIs	todo
+toggle	router.registerCoreAPIs	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	saml.gosaml2Provider	n/a	Upstream sign-in internals: Orbit signs people in
 toggle	scopeApi	todo
 toggle	scopeFilters	todo
@@ -2144,7 +2144,7 @@ toggle	tracesDrilldownTimeSeeker	todo
 toggle	ttlPluginInstanceManager	todo
 toggle	unifiedNavbars	todo
 toggle	useKubernetesShortURLsAPI	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
-toggle	useNewAPIsForDatasourceCRUD	todo
+toggle	useNewAPIsForDatasourceCRUD	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	useSessionStorageForRedirection	todo
 toggle	vizActionsAuth	todo
 toggle	zanzana	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
