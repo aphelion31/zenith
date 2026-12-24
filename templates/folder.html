@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Manage {{ title }} | Zenith{% endblock %}
+{% block content %}
+<div class="heading">
+  <h1>Manage {{ title }}</h1>
+  <a class="btn" data-variant="outline" href="{{ shell.base.url("/dashboards/f/") }}{{ uid }}">Back to folder</a>
+</div>
+{% if let Some(error) = error %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+<p><a class="link" href="{{ shell.base.url("/dashboard/folder/new") }}?parent={{ uid|urlencode_strict }}">New folder inside this one</a></p>
+<form class="stack" method="post" action="{{ action }}">
+  <input type="hidden" name="action" value="rename">
+  <input type="hidden" name="version" value="{{ version }}">
+  <label for="title">Name</label>
+  <input class="input" id="title" name="title" value="{{ title }}" required maxlength="189">
+  <label for="description">Description</label>
+  <input class="input" id="description" name="description" value="{{ description }}">
+  <button class="btn" data-variant="outline" type="submit">Rename</button>
+</form>
+<form class="stack" method="post" action="{{ action }}">
+  <input type="hidden" name="action" value="move">
+  <label for="parent">Inside</label>
+  <select class="select" id="parent" name="parent">
+    <option value="">No folder</option>
+    {% for (value, name) in folders %}<option value="{{ value }}"{% if *value == parent %} selected{% endif %}>{{ name }}</option>{% endfor %}
+  </select>
+  <button class="btn" data-variant="outline" type="submit">Move folder</button>
+</form>
+{% if let Some(a) = access %}{% include "permissions.html" %}{% endif %}
+<section aria-labelledby="delete-h">
+  <h2 id="delete-h">Delete folder</h2>
+  <p>It holds {{ dashboards }} dashboards and {{ subfolders }} folders. This cannot be undone.</p>
+  <form class="stack" method="post" action="{{ action }}">
+    <input type="hidden" name="action" value="delete">
+    <label class="check"><input type="checkbox" name="contents" value="yes"> Delete the dashboards inside too</label>
+    <label class="check"><input type="checkbox" name="confirm" value="yes" required> I want to delete {{ title }}</label>
+    <button class="btn" data-variant="destructive" type="submit">Delete folder</button>
+  </form>
+</section>
+{% endblock %}

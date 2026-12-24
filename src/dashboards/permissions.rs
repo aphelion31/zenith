@@ -195,7 +195,7 @@ async fn list(pool: &PgPool, me: &Session, node: Node) -> Result<Json<Value>, Er
 }
 
 #[derive(Deserialize)]
-struct NewList {
+pub(crate) struct NewList {
     items: Vec<Grant>,
 }
 
@@ -250,12 +250,16 @@ async fn set(pool: &PgPool, me: &Session, node: Node, new: NewList) -> Result<Js
     Ok(Json(json!({ "message": "Permissions saved" })))
 }
 
-async fn folder_list(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
+pub(crate) async fn folder_list(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(uid): Path<String>,
+) -> Result<Json<Value>, Error> {
     let node = folder_node(&pool, &me, uid).await?;
     list(&pool, &me, node).await
 }
 
-async fn folder_set(
+pub(crate) async fn folder_set(
     me: Session,
     State(pool): State<PgPool>,
     Path(uid): Path<String>,
@@ -266,7 +270,7 @@ async fn folder_set(
     set(&pool, &me, node, new).await
 }
 
-async fn dashboard_list(
+pub(crate) async fn dashboard_list(
     me: Session,
     State(pool): State<PgPool>,
     Path(uid): Path<String>,
@@ -275,7 +279,7 @@ async fn dashboard_list(
     list(&pool, &me, node).await
 }
 
-async fn dashboard_set(
+pub(crate) async fn dashboard_set(
     me: Session,
     State(pool): State<PgPool>,
     Path(uid): Path<String>,

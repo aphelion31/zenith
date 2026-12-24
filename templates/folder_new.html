@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}New folder | Zenith{% endblock %}
+{% block content %}
+<h1>New folder</h1>
+{% if let Some(error) = error %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+<form class="stack" method="post" action="{{ shell.base.url("/dashboard/folder/new") }}">
+  <label for="title">Name</label>
+  <input class="input" id="title" name="title" required maxlength="189">
+  <label for="parent">Inside</label>
+  <select class="select" id="parent" name="parent">
+    <option value="">No folder</option>
+    {% for (value, name) in folders %}<option value="{{ value }}"{% if *value == parent %} selected{% endif %}>{{ name }}</option>{% endfor %}
+  </select>
+  <button class="btn" type="submit">Create folder</button>
+</form>
+{% endblock %}

@@ -351,3 +351,4 @@ select.select[multiple] { height: auto; padding-block: 0.25rem; background-image
 .events li.level-ok { border-left: 3px solid var(--ok); padding-left: 0.5rem; }
 .events li.level-warn { border-left: 3px solid var(--warn); padding-left: 0.5rem; }
 .events li.level-bad { border-left: 3px solid var(--bad); padding-left: 0.5rem; }
+.stack ~ section > h2 { margin-top: 1.5rem; }
