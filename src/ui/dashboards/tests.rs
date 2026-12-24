@@ -1072,6 +1072,29 @@ async fn a_new_dashboard_starts_on_the_named_source(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn a_person_leaves_entries_out_of_their_own_menu(pool: PgPool) {
+    let menu = |html: &str| {
+        let after = html.split("aria-label=\"Main\"").nth(1).unwrap();
+        after.split("</nav>").next().unwrap().to_owned()
+    };
+    let (_, _, html) = send(&pool, "superadmin", "/profile", None).await;
+    assert_eq!(menu(&html).matches("<a ").count(), 6, "{html}");
+    let form = "hide=%2Falerting&hide=%2Fadmin&page=%2Fexplore";
+    assert_eq!(send(&pool, "superadmin", "/bookmarks", Some(form)).await.0, 303);
+    let (_, _, html) = send(&pool, "superadmin", "/bookmarks", None).await;
+    let left = menu(&html);
+    assert_eq!(left.matches("<a ").count(), 4, "{left}");
+    assert!(!left.contains("/alerting") && !left.contains("/admin"), "{left}");
+    assert!(html.contains("value=\"/alerting\" checked"), "{html}");
+    assert_eq!(send(&pool, "superadmin", "/alerting", None).await.0, 200);
+    let (_, _, html) = send(&pool, "user", "/bookmarks", None).await;
+    assert!(
+        menu(&html).contains("/alerting") && !html.contains("value=\"/admin\""),
+        "{html}"
+    );
+}
+
+#[sqlx::test]
 async fn bookmarks_are_linked_on_every_page_and_stay_inside_zenith(pool: PgPool) {
     let (status, _, html) = send(&pool, "user", "/bookmarks", None).await;
     assert!(status == 200 && !html.contains("aria-label=\"Bookmarks\""), "{html}");
