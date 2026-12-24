@@ -51,7 +51,7 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
                     .collect(),
                 Values::Text(v) => v.clone(),
                 Values::Bool(v) => v.iter().map(|v| v.map(|v| v.to_string())).collect(),
-                Values::Time(_) => continue,
+                Values::Time(_) | Values::Nested(_) => continue,
             };
             let known = times.iter().zip(states).filter_map(|(t, s)| Some(((*t)?, s?)));
             series.push((field_name(frame, field), known.collect()));
