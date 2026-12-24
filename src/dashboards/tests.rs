@@ -688,3 +688,23 @@ async fn public_links_are_off_by_default_random_and_read_only(pool: PgPool) {
     assert_eq!(delete(&pool, &one).await, 200);
     assert_eq!(anonymous(public).await.0, 404);
 }
+
+#[sqlx::test]
+async fn a_public_link_draws_library_panels_without_their_queries(pool: PgPool) {
+    setup(&pool).await;
+    let element = json!({ "uid": "lp", "name": "Note", "kind": 1,
+        "model": { "type": "text", "title": "Shared", "targets": [{ "expr": "secret" }] } });
+    assert_eq!(send(&pool, "POST", "/api/library-elements", element).await.0, 200);
+    let body = json!({ "dashboard": { "uid": "p1", "title": "Public",
+        "panels": [{ "id": 1, "libraryPanel": { "uid": "lp" } }] } });
+    assert_eq!(send(&pool, "POST", "/api/dashboards/db", body).await.0, 200);
+    let base = "/api/dashboards/uid/p1/public-dashboards";
+    let (status, link) = send(&pool, "POST", base, json!({ "isEnabled": true })).await;
+    assert_eq!(status, 200, "{link}");
+    let public = format!("/api/public/dashboards/{}", link["accessToken"].as_str().unwrap());
+    let (status, found) = call(&pool, "GET", &public, None, None).await;
+    assert_eq!(status, 200, "{found}");
+    let panel = &found["dashboard"]["panels"][0];
+    assert_eq!(panel["title"], "Shared", "{found}");
+    assert!(panel.get("targets").is_none(), "{panel}");
+}
