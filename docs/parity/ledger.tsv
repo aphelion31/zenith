@@ -883,7 +883,7 @@ config	live.ha_prefix	n/a	Zenith runs as one process, there is no cluster to coo
 config	live.max_connections	done
 config	live.message_size_limit	done
 config	log.console.format	done
-config	log.console.level	todo
+config	log.console.level	done
 config	log.file.daily_rotate	n/a	Logs go to stdout only, the container runtime collects and rotates them
 config	log.file.format	n/a	Logs go to stdout only, the container runtime collects and rotates them
 config	log.file.level	n/a	Logs go to stdout only, the container runtime collects and rotates them
@@ -891,7 +891,7 @@ config	log.file.log_rotate	n/a	Logs go to stdout only, the container runtime col
 config	log.file.max_days	n/a	Logs go to stdout only, the container runtime collects and rotates them
 config	log.file.max_lines	n/a	Logs go to stdout only, the container runtime collects and rotates them
 config	log.file.max_size_shift	n/a	Logs go to stdout only, the container runtime collects and rotates them
-config	log.filters	todo
+config	log.filters	done
 config	log.frontend.api_key	todo
 config	log.frontend.bot_filter_enabled	todo
 config	log.frontend.custom_endpoint	todo
@@ -912,15 +912,15 @@ config	log.syslog.format	n/a	Logs go to stdout only, the container runtime colle
 config	log.syslog.level	n/a	Logs go to stdout only, the container runtime collects and rotates them
 config	log.syslog.network	n/a	Logs go to stdout only, the container runtime collects and rotates them
 config	log.syslog.tag	n/a	Logs go to stdout only, the container runtime collects and rotates them
-config	log.user_facing_default_error	todo
-config	metrics.basic_auth_password	todo
-config	metrics.basic_auth_username	todo
-config	metrics.classic_http_histogram_enabled	todo
+config	log.user_facing_default_error	done
+config	metrics.basic_auth_password	done
+config	metrics.basic_auth_username	done
+config	metrics.classic_http_histogram_enabled	done
 config	metrics.disable_total_stats	todo
 config	metrics.enabled	done
-config	metrics.graphite.address	todo
-config	metrics.graphite.prefix	todo
-config	metrics.interval_seconds	todo
+config	metrics.graphite.address	done
+config	metrics.graphite.prefix	done
+config	metrics.interval_seconds	done
 config	metrics.total_stats_collector_interval_seconds	todo
 config	nats.advertise_address	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
 config	nats.auth_mode	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
@@ -957,8 +957,8 @@ config	news.news_feed_enabled	n/a	Zenith has no news feed
 config	panels.disable_sanitize_html	n/a	Zenith shows the HTML of a text panel as text, so there is no sanitizing to switch off
 config	panels.enable_alpha	n/a	Zenith has no alpha panel types
 config	paths.bundled_plugins	n/a	No plugin runtime: data sources and panels are built into the binary
-config	paths.data	todo
-config	paths.logs	todo
+config	paths.data	done
+config	paths.logs	done
 config	paths.permitted_provisioning_paths	todo
 config	paths.plugins	n/a	No plugin runtime: data sources and panels are built into the binary
 config	paths.provisioning	done
