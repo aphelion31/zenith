@@ -1574,6 +1574,27 @@ async fn a_cached_source_is_asked_once_until_cleaned(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn tempo_draws_its_service_map_from_prometheus(pool: PgPool) {
+    let (url, _) = stub(
+        json!({ "status": "success", "data": { "resultType": "vector", "result": [
+        { "metric": { "client": "web", "server": "db" }, "value": [1700000000, "4"] }
+    ] } }),
+    )
+    .await;
+    let prom = create(&pool, json!({ "name": "P", "type": "prometheus", "url": url })).await;
+    let tempo = create(
+        &pool,
+        json!({ "name": "T", "type": "tempo", "url": url,
+                "jsonData": { "serviceMap": { "datasourceUid": prom } } }),
+    )
+    .await;
+    let asked = json!([{ "refId": "A", "datasource": { "uid": tempo }, "queryType": "serviceMap" }]);
+    let (status, out) = query(&pool, asked).await;
+    assert_eq!(status, 200, "{out}");
+    assert_eq!(out["results"]["A"]["frames"].as_array().map(Vec::len), Some(2), "{out}");
+}
+
+#[sqlx::test]
 async fn elasticsearch_signs_with_sigv4_and_answers_esql(pool: PgPool) {
     let (url, seen) = stub(json!({
         "columns": [{ "name": "@timestamp", "type": "date" }, { "name": "n", "type": "long" }],
