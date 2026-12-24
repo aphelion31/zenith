@@ -16,18 +16,22 @@ use super::{Base, Shell, open, page, problem};
 use crate::{AppState, dashboards::preferences, error::Error, session::Session};
 
 const MOST: usize = 20;
-const PAGES: [(&str, &str); 19] = [
+pub(super) const PAGES: [(&str, &str); 23] = [
     ("/dashboards", "Dashboards"),
     ("/dashboards/shared", "Shared dashboards"),
     ("/dashboards/variables", "Shared variables"),
     ("/dashboard/snapshots", "Snapshots"),
     ("/dashboard/recently-deleted", "Deleted dashboards"),
+    ("/dashboards/check", "Check a dashboard"),
+    ("/scopes", "Scopes"),
     ("/library-panels", "Library panels"),
     ("/playlists", "Playlists"),
     ("/reports", "Reports"),
     ("/notebooks", "Notebooks"),
     ("/explore", "Explore"),
     ("/explore/metrics", "Metrics"),
+    ("/explore/logs", "Logs"),
+    ("/explore/saved", "Saved queries"),
     ("/alerting", "Alert rules"),
     ("/alerting/firing", "Firing alerts"),
     ("/alerting/silences", "Silences"),

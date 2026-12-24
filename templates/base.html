@@ -43,6 +43,7 @@
     </ul>
   </details>
   {% endif %}
+  {% if shell.user.is_some() %}<a class="btn" data-variant="ghost" data-find href="{{ shell.base.url("/find") }}" aria-keyshortcuts="Control+K Meta+K">Find</a>{% endif %}
   <button type="button" class="btn theme" data-variant="ghost" data-theme-toggle aria-pressed="false">Dark theme</button>
 </header>
 {% if let Some(user) = shell.user %}{% if !user.pins.is_empty() %}
