@@ -1927,8 +1927,8 @@ toggle	grafana.exploreMetricsSidebar	todo	The metrics page filters by name only,
 toggle	grafana.extensionSidebarFloating	n/a	Depends on the hosted upstream assistant service
 toggle	grafana.extensionSidebarPlacements	n/a	Depends on the hosted upstream assistant service
 toggle	grafana.filterablePanels	todo	A value in a state timeline, status history or histogram tooltip cannot be turned into a filter
-toggle	grafana.folderPickerFolderEditAccess	todo	Folder choices leave out folders one cannot edit instead of showing them as read only
-toggle	grafana.folderPickerSearchFullPath	todo	Folder choices show only the folder title, not its full path
+toggle	grafana.folderPickerFolderEditAccess	done
+toggle	grafana.folderPickerSearchFullPath	done
 toggle	grafana.frontendLegacyAPIHandling	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	grafana.frontendLegacyFeatureToggleHandling	n/a	Internal to the upstream browser code, nothing for a person to use
 toggle	grafana.geomapProtomapsBasemap	todo	The map panel has no vector basemap
@@ -2049,7 +2049,7 @@ toggle	oauthRequireSubClaim	n/a	Upstream sign-in internals: Orbit signs people i
 toggle	onlyStoreActionSets	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
 toggle	onlyStoreServiceAccountActionSets	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
 toggle	otelLogsFormatting	todo	No formatting templates for OpenTelemetry log lines
-toggle	panelTitleSearch	todo	Dashboard search does not look at panel titles
+toggle	panelTitleSearch	done
 toggle	paneledit.buttonLabels	n/a	Restyles upstream controls and pages, Zenith has its own interface
 toggle	pdfTables	n/a	Scheduled reports are a paid upstream feature
 toggle	perPanelNonApplicableDrilldowns	todo	A panel does not say which ad hoc filters do not apply to it
@@ -2089,7 +2089,7 @@ toggle	querycaching.redirectToK8SApi	n/a	Upstream move to Kubernetes-style APIs:
 toggle	querycaching.useInQueryService	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	queryeditor.coauthoringUi	n/a	Depends on the hosted upstream assistant service
 toggle	rawPrometheus.tableNg	n/a	Swaps in a rewritten upstream table component
-toggle	recentlyViewedDashboards	todo	Recently viewed dashboards are only in the dashboard list panel, not on the dashboards page
+toggle	recentlyViewedDashboards	done
 toggle	refreshTokenRequired	n/a	Upstream sign-in internals: Orbit signs people in
 toggle	reloadDashboardsOnParamsChange	n/a	Refreshes dashboards that upstream plugins generate per scope, Zenith reads the dashboard again on every change already
 toggle	rememberUserOrgForSso	n/a	Upstream sign-in internals: Orbit signs people in

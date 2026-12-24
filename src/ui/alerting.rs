@@ -257,7 +257,7 @@ async fn listing(
     let found = async {
         let groups = groups(&pool, &me, None).await?;
         let Json(firing) = status::notified(me.clone(), State(pool.clone()), Query(Vec::new())).await?;
-        let Json(folders) = rule::folders(&pool, &me).await?;
+        let Json(folders) = rule::found_folders(&pool, &me).await?;
         Ok::<_, Error>((groups, firing, folders))
     };
     let (found, firing, all_folders) = match found.await {

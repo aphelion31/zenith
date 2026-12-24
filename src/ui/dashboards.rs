@@ -114,6 +114,8 @@ struct List {
     tag: String,
     heading: String,
     folders: Vec<Hit>,
+    /// Opened last by this person, only where the list is long enough to need it.
+    recent: Vec<Hit>,
     boards: Vec<Hit>,
     cut: bool,
     can_edit: bool,
@@ -130,6 +132,8 @@ struct Hit {
     folder_url: String,
     tags: Vec<String>,
     starred: bool,
+    /// Titles of panels that made it a match.
+    panels: Vec<String>,
 }
 
 fn text(value: &Value) -> String {
@@ -148,7 +152,23 @@ fn hit(item: &Value) -> Hit {
             .unwrap_or_default(),
         tags: item["tags"].as_array().into_iter().flatten().map(text).collect(),
         starred: item["isStarred"].as_bool().unwrap_or_default(),
+        panels: item["panels"].as_array().into_iter().flatten().map(text).collect(),
     }
+}
+
+const RECENT: usize = 5;
+
+/// The dashboards this person opened last, newest first.
+async fn recent(me: Session, pool: PgPool) -> Result<Vec<Hit>, Error> {
+    let uids = search::viewed(&pool, &me, RECENT as i64).await?;
+    if uids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let wanted = uids.iter().map(|uid| ("dashboardUIDs".to_owned(), uid.clone()));
+    let Json(found) = search::search(me, State(pool), Query(wanted.collect())).await?;
+    let mut hits: Vec<Hit> = found.as_array().into_iter().flatten().map(hit).collect();
+    hits.sort_by_key(|hit| uids.iter().position(|uid| *uid == hit.uid));
+    Ok(hits)
 }
 
 async fn list(
@@ -208,7 +228,10 @@ async fn listing(
         };
         wanted.push(("folderUIDs".to_owned(), uid.clone()));
     }
-    let found = match search::search(me, State(pool), Query(wanted)).await {
+    if !query.is_empty() {
+        wanted.push(("panels".to_owned(), "true".to_owned()));
+    }
+    let found = match search::search(me.clone(), State(pool.clone()), Query(wanted)).await {
         Ok(Json(found)) => found,
         Err(error) => return problem(base, error.status()),
     };
@@ -221,6 +244,15 @@ async fn listing(
     }
     let cut = items.len() > MAX_HITS;
     boards.truncate(MAX_HITS);
+    let whole = query.is_empty() && tag.is_empty() && folder.is_none();
+    let recent = if whole && boards.len() > RECENT {
+        match recent(me, pool).await {
+            Ok(recent) => recent,
+            Err(error) => return problem(base, error.status()),
+        }
+    } else {
+        Vec::new()
+    };
     page(
         StatusCode::OK,
         &List {
@@ -229,6 +261,7 @@ async fn listing(
             tag,
             heading,
             folders,
+            recent,
             boards,
             cut,
             can_edit,

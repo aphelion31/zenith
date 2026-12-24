@@ -23,7 +23,7 @@
   <label for="folder">Folder</label>
   <select class="select" id="folder" name="folder">
     <option value="">No folder</option>
-    {% for (value, name) in folders %}<option value="{{ value }}"{% if *value == folder %} selected{% endif %}>{{ name }}</option>{% endfor %}
+    {% let chosen = folder.as_str() %}{% include "folder_options.html" %}
   </select>
   <button class="btn" data-variant="outline" type="submit">Move dashboard</button>
 </form>
