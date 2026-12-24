@@ -138,12 +138,24 @@ fn split(
     }
     let mut plain = point.settings.clone();
     let mut secrets = Secrets::new();
+    // Whether a stored credential came back redacted and is used again.
+    let mut carried = false;
+    // A credential inside an object, such as `tlsConfig.clientKey`, is stored under its dotted name.
     for name in send::secret_settings(&point.kind) {
+        if let Some((outer, inner)) = name.split_once('.')
+            && let Some(value) = plain.get_mut(outer).and_then(Value::as_object_mut)
+            && let Some(value) = value.remove(inner)
+        {
+            plain.insert((*name).to_owned(), value);
+        }
         let Some(value) = plain.remove(*name) else {
             continue;
         };
         let value = match value.as_str() {
-            Some(REDACTED) => stored.get(*name).cloned(),
+            Some(REDACTED) => {
+                carried |= !ADDRESSES.contains(name) && stored.contains_key(*name);
+                stored.get(*name).cloned()
+            }
             Some(text) => Some(text.to_owned()),
             None => return Err(refuse("Credentials must be text")),
         };
@@ -153,10 +165,6 @@ fn split(
     }
     let mut whole = plain.clone();
     whole.extend(secrets.iter().map(|(name, value)| (name.clone(), json!(value))));
-    let carried = point
-        .settings
-        .iter()
-        .any(|(name, value)| value == REDACTED && !ADDRESSES.contains(&name.as_str()) && stored.contains_key(name));
     let address = |plain: &Map<String, Value>, secrets: &Secrets, name: &str| {
         let value = secrets.get(name).map(String::as_str);
         value
@@ -357,6 +365,29 @@ mod tests {
                 "{bad}"
             );
         }
+    }
+
+    #[sqlx::test]
+    async fn a_credential_inside_an_object_is_sealed_too(pool: PgPool) {
+        let mut point = hook("a", "ops");
+        point["settings"] = json!({ "url": "http://127.0.0.1:9/x", "hmacConfig": { "secret": "s3cret" } });
+        let (status, made) = call(&pool, "POST", PATH, ADMIN, Some(point)).await;
+        assert_eq!(status, 202, "{made}");
+        assert!(!made.to_string().contains("s3cret"));
+        let plain: String = sqlx::query_scalar("SELECT settings::text FROM contact_point")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert!(!plain.contains("s3cret"), "{plain}");
+        // What was read can be written back and keeps the secret.
+        let back = call(&pool, "GET", PATH, ADMIN, None).await.1[0].clone();
+        assert_eq!(back["settings"]["hmacConfig.secret"], REDACTED);
+        let one = format!("{PATH}/a");
+        assert_eq!(call(&pool, "PUT", &one, ADMIN, Some(back.clone())).await.0, 202);
+        // Written inside its object again, it still does not follow a new address.
+        let mut moved = back;
+        moved["settings"] = json!({ "url": "http://127.0.0.2:9/x", "hmacConfig": { "secret": REDACTED } });
+        assert_eq!(call(&pool, "PUT", &one, ADMIN, Some(moved)).await.0, 400);
     }
 
     #[sqlx::test]

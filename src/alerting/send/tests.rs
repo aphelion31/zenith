@@ -60,7 +60,7 @@ fn every_http_integration_builds_its_documented_request() {
     let table = [
         ("webhook", json!({ "url": url }), url, "/alerts/0/labels/alertname", "Disk"),
         ("oncall", json!({ "url": url }), url, "/state", "alerting"),
-        ("slack", json!({ "url": url }), url, "/text", "*T*\nM"),
+        ("slack", json!({ "url": url }), url, "/attachments/0/title", "T"),
         ("slack", json!({ "token": "x", "recipient": "#ops" }), "https://slack.com/api/chat.postMessage", "/channel", "#ops"),
         ("discord", json!({ "url": url }), url, "/content", "**T**\nM"),
         ("telegram", json!({ "bottoken": "1:ab", "chatid": -5 }), "https://api.telegram.org/bot1:ab/sendMessage", "/chat_id", "-5"),
@@ -233,6 +233,8 @@ async fn mqtt_publishes_once_and_waits_for_the_broker() {
         (connect[0], head[0], publish)
     });
     let mqtt = Mqtt {
+        qos: 1,
+        retain: false,
         host: "b".into(),
         port: 1883,
         tls: false,
@@ -310,4 +312,100 @@ async fn deliver_sends_through_one_integration(pool: PgPool) {
     assert_eq!(deliver(&pool, org, "gone", &note(Status::Firing)).await, Ok(()));
     assert_eq!(deliver(&pool, org + 1, "good", &note(Status::Firing)).await, Ok(()));
     assert!(taken(&seen).is_empty());
+}
+
+#[test]
+fn the_options_of_each_integration_reach_its_request() {
+    let url = "https://hooks.example/x";
+    let slack = json!({ "url": url, "mentionChannel": "here", "mentionUsers": "U1, U2", "mentionGroups": "G" });
+    let (_, body) = request("slack", slack, Status::Resolved);
+    assert_eq!(body["text"], "<!here> <@U1> <@U2> <!subteam^G>");
+    assert_eq!(body["attachments"][0]["color"], "#2e9e5b");
+
+    let telegram = json!({ "bottoken": "1:a", "chatid": "1", "disable_notifications": true, "protect_content": true });
+    let (_, body) = request("telegram", telegram, Status::Firing);
+    assert_eq!(
+        (&body["disable_notification"], &body["protect_content"]),
+        (&json!(true), &json!(true))
+    );
+
+    let pager = json!({ "integrationKey": "k", "class": "c", "component": "d", "group": "g",
+        "client": "z", "summary": "S", "details": { "team": "ops" } });
+    let (_, body) = request("pagerduty", pager, Status::Firing);
+    assert_eq!(body["client"], "z");
+    assert_eq!(
+        (&body["payload"]["group"], &body["payload"]["summary"]),
+        (&json!("g"), &json!("S"))
+    );
+    assert_eq!(body["payload"]["custom_details"]["team"], "ops");
+
+    let genie = json!({ "apiKey": "k", "sendTagsAs": "both", "responders": [{ "type": "team", "name": "ops" }] });
+    let (_, body) = request("opsgenie", genie, Status::Firing);
+    assert_eq!(body["tags"], json!(["alertname:Disk"]));
+    assert_eq!(body["details"]["alertname"], "Disk");
+    assert_eq!(body["responders"][0]["name"], "ops");
+    let (kept, body) = request(
+        "opsgenie",
+        json!({ "apiKey": "k", "autoClose": false }),
+        Status::Resolved,
+    );
+    assert!(kept.url.ends_with("/notes?identifierType=alias"), "{}", kept.url);
+    assert_eq!(body["note"], "Resolved");
+
+    let push = json!({ "apiToken": "a", "userKey": "u", "priority": 2, "okPriority": 0, "html": true });
+    let (_, body) = request("pushover", push, Status::Resolved);
+    assert_eq!((&body["priority"], &body["html"]), (&json!("0"), &json!(1)));
+
+    let jira = json!({ "api_url": "https://j.example", "api_token": "p", "project": "OPS",
+        "priority": "High", "labels": ["a"], "components": "db", "fields": { "customfield_1": 7 } });
+    let Outgoing::Jira { issue, .. } = built("jira", jira, Status::Firing) else {
+        panic!("jira");
+    };
+    let fields = &issue["fields"];
+    assert_eq!(
+        (&fields["priority"]["name"], &fields["labels"][1]),
+        (&json!("High"), &json!("a"))
+    );
+    assert_eq!(
+        (&fields["components"][0]["name"], &fields["customfield_1"]),
+        (&json!("db"), &json!(7))
+    );
+
+    let wecom = json!({ "url": url, "msgtype": "text", "mentioned_list": "@all" });
+    let (_, body) = request("wecom", wecom, Status::Firing);
+    assert_eq!(body["text"]["mentioned_list"], json!(["@all"]));
+
+    let sns = json!({ "region": "eu-west-1", "access_key": "A", "secret_key": "S", "topic_arn": "t",
+        "attributes": { "team": "ops" } });
+    let (request_, _) = request("sns", sns, Status::Firing);
+    assert!(String::from_utf8_lossy(&request_.body).contains("MessageAttributes.entry.1.Value.StringValue=ops"));
+}
+
+#[test]
+fn a_webhook_can_be_signed_shortened_and_use_its_own_tls() {
+    let settings = json!({
+        "url": "https://hooks.example/x", "maxAlerts": 1, "headers": { "X-Team": "ops" },
+        "hmacConfig": { "timestampHeader": "X-Time" }, "hmacConfig.secret": "k",
+        "tlsConfig": { "insecureSkipVerify": true, "caCertificate": "CA", "clientCertificate": "CERT" },
+        "tlsConfig.clientKey": "KEY"
+    });
+    let (request, body) = request("webhook", settings, Status::Firing);
+    assert_eq!(body["truncatedAlerts"], 0);
+    assert_eq!(request.extra[0], ("X-Team".into(), "ops".into()));
+    let time = "1798095600";
+    assert_eq!(request.extra[1], ("X-Time".into(), time.into()));
+    let signed = format!("{time}:{}", String::from_utf8_lossy(&request.body));
+    assert_eq!(
+        request.extra[2],
+        ("X-Grafana-Alerting-Signature".into(), hex::encode(hmac(b"k", &signed)))
+    );
+    assert!(request.tls.skip_verify);
+    assert_eq!(request.tls.identity.as_deref(), Some("CERT\nKEY"));
+
+    for bad in [
+        json!({ "url": "https://h", "headers": { "Authorization": "x" } }),
+        json!({ "url": "https://h", "tlsConfig": { "clientCertificate": "CERT" } }),
+    ] {
+        assert!(check("webhook", bad.as_object().unwrap()).is_err(), "{bad}");
+    }
 }

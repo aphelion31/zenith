@@ -1332,25 +1332,25 @@ config	users.user_invite_max_lifetime_duration	n/a	No sign-up, invitation or ema
 config	users.verification_email_max_lifetime_duration	n/a	No sign-up, invitation or email verification: Orbit supplies verified identities
 config	users.verify_email_enabled	n/a	No sign-up, invitation or email verification: Orbit supplies verified identities
 config	users.viewers_can_edit	n/a	Viewers never edit in Zenith
-contact-point	configure-alertmanager	done
-contact-point	configure-amazon-sns	done
-contact-point	configure-discord	done
-contact-point	configure-email	done
-contact-point	configure-google-chat	done
-contact-point	configure-irm	done
-contact-point	configure-jira	done
-contact-point	configure-mqtt	done
-contact-point	configure-opsgenie	done
-contact-point	configure-pushover	done
-contact-point	configure-slack	done
-contact-point	configure-teams	done
-contact-point	configure-telegram	done
-contact-point	configure-victorops	done
-contact-point	configure-webex	done
-contact-point	configure-wechat	done
-contact-point	configure-wecom	done
-contact-point	pager-duty	done
-contact-point	webhook-notifier	done
+contact-point	configure-alertmanager	done	Alerts to the v2 API with basic auth
+contact-point	configure-amazon-sns	done	Publish to a topic with SigV4, title as subject, message attributes. No assume-role, phone or target ARN
+contact-point	configure-discord	done	Webhook with title and message, own name and avatar. No image attachments
+contact-point	configure-email	done	SMTP from ZENITH_SMTP_*, several addresses, single message, templated subject and message. No images or HTML
+contact-point	configure-google-chat	done	Incoming webhook text with templated title and message. No cards or images
+contact-point	configure-irm	done	OnCall formatted webhook
+contact-point	configure-jira	done	Creates and comments issues with priority, labels, components and custom fields. No status transitions
+contact-point	configure-mqtt	done	MQTT 3.1.1 over TCP or TLS, QoS 0 or 1, retain, json or text. No custom CA or client certificate
+contact-point	configure-opsgenie	done	Create and close, tags or details, og_priority, responders, autoClose
+contact-point	configure-pushover	done	Priority and sound per state, device, retry, expire, html. No images
+contact-point	configure-slack	done	Webhook or bot token, coloured attachment with link, channel, here and user and group mentions. No images
+contact-point	configure-teams	done	Workflow webhook Adaptive Card with section title and link button. No images
+contact-point	configure-telegram	done	Bot message with thread, parse mode, silent, protected and preview options. No images
+contact-point	configure-victorops	done	REST endpoint with message type and recovery
+contact-point	configure-webex	done	Markdown message to a room
+contact-point	configure-wechat	done	Application message as text or markdown to users, parties or tags
+contact-point	configure-wecom	done	Group robot as markdown, or text with mentions
+contact-point	pager-duty	done	Events API v2 with severity, class, component, group, client, summary and details
+contact-point	webhook-notifier	done	POST or PUT, basic or header auth, custom headers, maxAlerts, HMAC signature, TLS options. No custom payload template or OAuth2
 datasource	alertmanager	done
 datasource	aws-cloudwatch	todo
 datasource	azure-monitor	todo
