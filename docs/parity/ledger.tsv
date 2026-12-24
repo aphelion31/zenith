@@ -1432,8 +1432,8 @@ resource	ExternalGroupMapping	n/a	Paid upstream feature: team sync with an ident
 resource	Folder	done
 resource	GlobalRole	done
 resource	GlobalRoleBinding	todo	A global role is assigned per org, no binding holds in every org
-resource	GridLayout	todo	Panels keep their order and width but not their height or exact position
-resource	GridLayoutItem	todo	Panels keep their order and width but not their height or exact position
+resource	GridLayout	done
+resource	GridLayoutItem	done
 resource	GroupByVariable	todo	There is no group by variable
 resource	HistoricJob	todo	Git sync shows only its last result, there is no list of jobs
 resource	IntervalVariable	done

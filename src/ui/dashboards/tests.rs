@@ -177,11 +177,15 @@ async fn view_draws_every_panel_type_from_query_results(pool: PgPool) {
         "&lt;b&gt;hi",
         "Zenith cannot draw someplugin panels yet",
         "Data source not found",
-        "panel w12",
+        "panel w12 at0",
+        "href=\"/grid.css?p=0.0.12.8-",
     ] {
         assert!(html.contains(part), "missing {part} in {html}");
     }
     assert!(!html.contains("<b>hi") && !html.contains("style="));
+    let (status, _, css) = send(&pool, "user", "/grid.css?p=0.0.12.8-12.0.12.4", None).await;
+    assert!(status == 200 && css.contains("grid-column: 13 / span 12"), "{css}");
+    assert_eq!(send(&pool, "user", "/grid.css?p=body", None).await.0, 400);
     assert!(!html.contains("/panel/"), "a viewer gets no edit links");
     let (_, _, html) = send(&pool, "superadmin", "/d/all", None).await;
     assert!(html.contains("href=\"/d/all/panel/1\"") && html.contains("href=\"/d/all/panel/new\""));
@@ -529,6 +533,25 @@ async fn the_editor_adds_previews_changes_and_removes_a_panel(pool: PgPool) {
     assert_eq!(send(&pool, "superadmin", "/d/e/panel/1", Some(&remove)).await.0, 303);
     assert_eq!(stored(&pool, "e").await["panels"], json!([]));
     assert_eq!(send(&pool, "superadmin", "/d/e/panel/99", None).await.0, 404);
+}
+
+#[sqlx::test]
+async fn a_panel_is_moved_and_resized_with_plain_fields(pool: PgPool) {
+    let text = json!({ "id": 1, "type": "text", "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 } });
+    save(&pool, json!({ "uid": "m", "title": "Move me", "panels": [text] })).await;
+    let form = "version=1&title=Note&type=text&width=10&height=5&column=20&row=3&action=save";
+    assert_eq!(send(&pool, "superadmin", "/d/m/panel/1", Some(form)).await.0, 303);
+    // Column 20 leaves no room for 10 columns, so the panel ends at the edge.
+    let grid = stored(&pool, "m").await["panels"][0]["gridPos"].clone();
+    assert_eq!(grid, json!({ "x": 14, "y": 2, "w": 10, "h": 5 }));
+    let (_, _, html) = send(&pool, "superadmin", "/d/m/panel/1", None).await;
+    let column = "name=\"column\" type=\"number\" min=\"1\" max=\"24\" value=\"15\"";
+    assert!(html.contains(column), "{html}");
+    // On the page it floats to the top, and alone it takes the whole width.
+    let (_, _, html) = send(&pool, "user", "/d/m", None).await;
+    assert!(html.contains("/grid.css?p=14.0.10.5\""), "{html}");
+    let (_, _, html) = send(&pool, "user", "/d/m?viewPanel=1", None).await;
+    assert!(!html.contains("/grid.css"), "{html}");
 }
 
 #[sqlx::test]

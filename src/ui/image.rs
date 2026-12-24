@@ -727,43 +727,30 @@ pub async fn render(
         let picture = picture(pool, me, &vars.apply(panel), range).await;
         draw(&mut body, &picture, theme, (0.0, 0.0, width, height));
     } else {
-        // As the page does: panels follow each other across 24 columns, repeats and rows included.
+        // As the page does: every panel at its place on 24 columns, repeats and rows included.
         let cell = width / 24.0;
-        let (mut column, mut top, mut line) = (0u64, 0.0f64, 0.0f64);
+        let mut bottom = 0.0f64;
         for placed in layout::arrange(&board, &vars, &params, MAX_PANELS) {
-            let heading = placed.row.is_some();
-            let wide = if heading {
-                24
-            } else {
-                placed.panel["gridPos"]["w"].as_u64().unwrap_or(12).clamp(1, 24)
-            };
-            let tall = if heading {
-                1
-            } else {
-                placed.panel["gridPos"]["h"].as_u64().unwrap_or(8).clamp(1, 100)
-            };
-            let tall = (tall * u64::from(ROW)) as f64;
-            if column + wide > 24 {
-                (column, top, line) = (0, top + line, 0.0);
-            }
+            let grid = |key: &str| placed.panel["gridPos"][key].as_u64().unwrap_or(0);
+            let (x, wide) = (grid("x") as f64 * cell, grid("w") as f64 * cell);
+            let top = (grid("y") * u64::from(ROW)) as f64;
+            let tall = (grid("h") * u64::from(ROW)) as f64;
             if (top + tall) * width > MAX_PIXELS as f64 / f64::from(wanted.scale.pow(2)) {
                 return Err(Error::new(
                     StatusCode::BAD_REQUEST,
                     "This dashboard is too large for one image",
                 ));
             }
-            let x = column as f64 * cell;
-            if heading {
+            if placed.row.is_some() {
                 let title = placed.panel["title"].as_str().unwrap_or_default();
                 text(&mut body, x + 12.0, top + 24.0, 16, theme.text, "start", title);
             } else {
                 let picture = picture(pool, me, &placed.panel, range).await;
-                draw(&mut body, &picture, theme, (x, top, wide as f64 * cell, tall));
+                draw(&mut body, &picture, theme, (x, top, wide, tall));
             }
-            column += wide;
-            line = line.max(tall);
+            bottom = bottom.max(top + tall);
         }
-        height = (top + line).max(100.0);
+        height = bottom.max(100.0);
     }
     let svg = format!(
         r#"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><rect width="100%" height="100%" fill="{}"/>{body}</svg>"#,
