@@ -101,8 +101,14 @@ pub(super) fn int_field(out: &mut Vec<u8>, number: u32, value: u64) {
     varint(out, value);
 }
 
-/// Every length-delimited field of a message with this number. Stops at anything malformed.
-pub(super) fn fields(mut message: &[u8], number: u64) -> Vec<&[u8]> {
+/// One field of a message as it lies on the wire.
+enum Wire<'a> {
+    Int(u64),
+    Bytes(&'a [u8]),
+}
+
+/// The fields of a message in their order. Stops at anything malformed.
+fn parse(mut message: &[u8]) -> Vec<(u64, Wire<'_>)> {
     fn read(bytes: &mut &[u8]) -> Option<u64> {
         let mut value = 0;
         for shift in (0..64).step_by(7) {
@@ -118,7 +124,13 @@ pub(super) fn fields(mut message: &[u8], number: u64) -> Vec<&[u8]> {
     let mut found = Vec::new();
     while let Some(tag) = read(&mut message) {
         let skip = match tag & 7 {
-            0 => read(&mut message).map(|_| 0),
+            0 => {
+                let Some(value) = read(&mut message) else {
+                    break;
+                };
+                found.push((tag >> 3, Wire::Int(value)));
+                continue;
+            }
             1 => Some(8),
             2 => read(&mut message).map(|length| length as usize),
             5 => Some(4),
@@ -127,12 +139,39 @@ pub(super) fn fields(mut message: &[u8], number: u64) -> Vec<&[u8]> {
         let Some((value, rest)) = skip.and_then(|length| message.split_at_checked(length)) else {
             break;
         };
-        if tag & 7 == 2 && tag >> 3 == number {
-            found.push(value);
+        if tag & 7 == 2 {
+            found.push((tag >> 3, Wire::Bytes(value)));
         }
         message = rest;
     }
     found
+}
+
+/// Every length-delimited field of a message with this number.
+pub(super) fn fields(message: &[u8], number: u64) -> Vec<&[u8]> {
+    parse(message)
+        .into_iter()
+        .filter_map(|field| match field {
+            (found, Wire::Bytes(bytes)) if found == number => Some(bytes),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The first field with this number, empty when it is left out.
+pub(super) fn field(message: &[u8], number: u64) -> &[u8] {
+    fields(message, number).first().copied().unwrap_or_default()
+}
+
+/// A number, 0 when it is left out.
+pub(super) fn int(message: &[u8], number: u64) -> u64 {
+    parse(message)
+        .into_iter()
+        .find_map(|field| match field {
+            (found, Wire::Int(value)) if found == number => Some(value),
+            _ => None,
+        })
+        .unwrap_or_default()
 }
 
 #[cfg(test)]
