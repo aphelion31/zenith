@@ -9,7 +9,7 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use sqlx::{PgConnection, PgPool};
 
-use super::{bad, chosen_uid, not_found, permissions, stale, title};
+use super::{bad, chosen_uid, folders, not_found, permissions, stale, title};
 use crate::{AppState, error::Error, session::Session};
 
 const MISSING: &str = "Dashboard not found";
