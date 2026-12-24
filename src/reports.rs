@@ -748,7 +748,7 @@ fn pixels(png: &[u8]) -> Result<(u32, u32, Vec<u8>), Error> {
     let map = tiny_skia::Pixmap::decode_png(png).map_err(|_| failed())?;
     let mut packed = ZlibEncoder::new(Vec::new(), Compression::default());
     // The background is opaque, so the alpha channel says nothing.
-    for pixel in map.data().chunks_exact(4) {
+    for pixel in map.data().as_chunks::<4>().0 {
         packed.write_all(&pixel[..3]).map_err(|_| failed())?;
     }
     Ok((map.width(), map.height(), packed.finish().map_err(|_| failed())?))
