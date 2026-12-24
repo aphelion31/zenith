@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 use crate::frame::{Field, Frame, Labels, Values};
 
 mod config;
+mod smoothing;
 
 const MAX_STEPS: usize = 20;
 const MAX_CELLS: usize = 1_000_000;
@@ -50,6 +51,10 @@ pub fn apply_with(
 fn one(mut frames: Vec<Frame>, id: &str, options: &Value) -> Result<Vec<Frame>, String> {
     match id {
         "noop" => {}
+        "smoothing" => {
+            let copies = smoothing::smoothed(&frames, options);
+            frames.extend(copies);
+        }
         "convertFrameType" => {
             // Its one target: series become exemplars, points drawn over a chart.
             if options["targetType"] == "exemplar" {

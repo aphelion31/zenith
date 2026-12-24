@@ -282,3 +282,22 @@ fn a_config_query_can_name_the_field_of_each_row() {
     assert_eq!(found[1]["matcher"], json!({ "id": "byName", "options": "host" }));
     assert_eq!(found[1]["properties"], json!([{ "id": "min", "value": 2.0 }]));
 }
+
+#[test]
+fn smoothing_adds_a_calmer_copy_of_every_series() {
+    let ms: Vec<i64> = (0..200).map(|i| i * 1000).collect();
+    // A slow rise with a saw tooth on it.
+    let noisy: Vec<f64> = (0..200)
+        .map(|i| f64::from(i) + if i % 2 == 0 { 5.0 } else { -5.0 })
+        .collect();
+    let series = frame("A", vec![("time", times(&ms)), ("Value", numbers(&noisy))]);
+    let out = apply(vec![series], &[json!({ "id": "smoothing", "options": {} })]).unwrap();
+    assert_eq!(out.len(), 2);
+    assert_eq!((out[1].name.as_str(), out[1].ref_id.as_str()), ("Smoothed", "A"));
+    let Values::Number(smooth) = &out[1].fields[1].values else {
+        panic!("numbers expected");
+    };
+    assert_eq!(smooth.len(), 200);
+    let jump = (smooth[101].unwrap() - smooth[100].unwrap()).abs();
+    assert!(jump < 3.0, "{jump}");
+}
