@@ -95,11 +95,11 @@ fn item<'a>(series: &'a Series, options: &Options) -> Item<'a> {
 /// The items of a panel: one per series, or one per reading when it lists all values.
 fn items<'a>(series: &'a [Series], options: &Options) -> Vec<Item<'a>> {
     let limit = options.look.limit.unwrap_or(MAX_ITEMS).min(MAX_ITEMS);
+    let series = series.iter().filter(|s| !options.field(&s.name, "number", "").hidden);
     if !options.look.all_values {
-        return series.iter().take(limit).map(|s| item(s, options)).collect();
+        return series.take(limit).map(|s| item(s, options)).collect();
     }
     series
-        .iter()
         .flat_map(|s| s.points.iter().map(move |point| (s, *point)))
         .take(limit)
         .map(|(s, point)| {
@@ -720,6 +720,10 @@ mod tests {
         let html = render(json!({ "type": "piechart" }), &data, &[]);
         assert!(html.contains("25.0%") && html.contains("75.0%") && !html.contains(">c<"));
         assert_eq!(html.matches("<path").count(), 2);
+        let hide = json!({ "matcher": { "id": "byName", "options": "b" },
+            "properties": [{ "id": "custom.hideFrom.viz", "value": true }] });
+        let json = json!({ "type": "piechart", "fieldConfig": { "overrides": [hide] } });
+        assert_eq!(render(json, &data, &[]).matches("<path").count(), 1);
         assert_eq!(
             render(json!({ "type": "piechart" }), &data[..1], &[])
                 .matches("<path")
