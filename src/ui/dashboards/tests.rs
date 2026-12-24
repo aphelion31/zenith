@@ -699,6 +699,27 @@ async fn switches_group_by_and_folder_wide_variables(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn a_linked_panel_is_drawn_from_its_library_panel(pool: PgPool) {
+    let element = json!({ "uid": "shared", "name": "Notice", "kind": 1,
+        "model": { "type": "text", "title": "Shared notice", "options": { "content": "From the library" } } });
+    let (status, out) = call(&pool, "POST", "/api/library-elements", ADMIN, Some(element)).await;
+    assert_eq!(status, 200, "{out}");
+    let linked = json!({ "id": 1, "title": "Stale", "gridPos": { "x": 0, "y": 0, "w": 8, "h": 4 },
+        "libraryPanel": { "uid": "shared" } });
+    save(&pool, json!({ "uid": "l", "title": "Linked", "panels": [linked] })).await;
+    let (status, _, html) = send(&pool, "user", "/d/l", None).await;
+    assert_eq!(status, 200, "{html}");
+    assert!(
+        html.contains("From the library") && html.contains("Shared notice"),
+        "{html}"
+    );
+    assert!(
+        !html.contains("Stale") && html.contains("/grid.css?p=0.0.8.4\""),
+        "{html}"
+    );
+}
+
+#[sqlx::test]
 async fn another_org_cannot_see_or_edit_a_dashboard(pool: PgPool) {
     save(&pool, json!({ "uid": "mine", "title": "Mine" })).await;
     let (_, org) = call(&pool, "POST", "/api/orgs", ADMIN, Some(json!({ "name": "Other" }))).await;
