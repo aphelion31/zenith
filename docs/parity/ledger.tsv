@@ -333,7 +333,7 @@ app	logsdrilldown	done	/explore/logs, /explore/logs/settings and /api/logs-drill
 app	playlist	done
 app	plugins	n/a	Zenith loads no plugins
 app	preferences	done
-app	provisioning	todo	Git sync only reads .tar.gz archives over https. Missing: write back, pull requests, webhooks and other repository types
+app	provisioning	todo	Git sync reads archives, GitHub repositories and server folders, writes back, opens pull requests and takes webhooks. Missing: the plain git protocol, saved connections and a list of jobs
 app	quotas	done
 app	scope	done	/scopes and /api/scopes: label filters, dashboards, links, a heading and a default
 app	secret	todo
@@ -1023,14 +1023,14 @@ config	provisioning.max_job_body_size	todo
 config	provisioning.max_repositories	done
 config	provisioning.max_resources_per_repository	done
 config	provisioning.min_sync_interval	done
-config	provisioning.public_root_url	todo
-config	provisioning.repository_types	todo
+config	provisioning.public_root_url	done
+config	provisioning.repository_types	done
 config	provisioning.resource_lister_page_size	n/a	Page size between upstream's separate operator processes and its API, and Zenith is one program that reads its database
 config	provisioning.resources	todo
 config	provisioning.router_client	n/a	Routes upstream's separate operator processes, and Zenith is one program
 config	provisioning.sync_resource_timeout	done
-config	provisioning.webhook_rate_limit_rps	todo
-config	provisioning.webhook_trusted_ip_header	todo
+config	provisioning.webhook_rate_limit_rps	done
+config	provisioning.webhook_trusted_ip_header	done
 config	public_dashboards.enabled	done
 config	query.concurrent_query_limit	done
 config	query_history.enabled	done
@@ -1455,7 +1455,7 @@ resource	PendingFolderDeletion	n/a	Internal record of the upstream background fo
 resource	Plugin	n/a	Zenith loads no plugins
 resource	QueryGroup	done
 resource	QueryVariable	done
-resource	Repository	todo	Git sync only reads archives over https, with no write back or other repository types
+resource	Repository	done
 resource	ResourcePermission	done
 resource	Role	done
 resource	RoleBinding	done

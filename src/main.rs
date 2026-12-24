@@ -62,6 +62,7 @@ fn app(state: AppState) -> Router {
         .merge(logs::router())
         .merge(stars::router())
         .merge(provision::router())
+        .merge(git_sync::router())
         .merge(history::router())
         .merge(live::router())
         .merge(obs::router())
@@ -194,7 +195,11 @@ async fn main() -> anyhow::Result<()> {
     let bind = platform::bind_address(env);
     let listener = tokio::net::TcpListener::bind(&bind).await?;
     tracing::info!(%bind, "zenith is listening");
-    axum::serve(listener, router).with_graceful_shutdown(shutdown()).await?;
+    // Webhooks are rate limited by the address they come from.
+    let service = router.into_make_service_with_connect_info::<std::net::SocketAddr>();
+    axum::serve(listener, service)
+        .with_graceful_shutdown(shutdown())
+        .await?;
     if let Some(alerts) = alerts {
         alerts.await?;
     }
