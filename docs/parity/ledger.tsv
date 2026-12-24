@@ -798,7 +798,7 @@ config	dataproxy.timeout	todo
 config	dataproxy.tls_handshake_timeout_seconds	todo
 config	dataproxy.user_agent	todo
 config	datasources.concurrent_query_count	todo
-config	datasources.datasource_limit	todo
+config	datasources.datasource_limit	done
 config	datasources.default_allow_recording_rules_target_alerts_ui_toggle	todo
 config	datasources.default_manage_alerts_ui_toggle	todo
 config	date_formats.default_timezone	todo
@@ -1031,9 +1031,9 @@ config	provisioning.router_client	todo
 config	provisioning.sync_resource_timeout	todo
 config	provisioning.webhook_rate_limit_rps	todo
 config	provisioning.webhook_trusted_ip_header	todo
-config	public_dashboards.enabled	todo
+config	public_dashboards.enabled	done
 config	query.concurrent_query_limit	todo
-config	query_history.enabled	todo
+config	query_history.enabled	done
 config	quota.alerting_rule_evaluation_results	todo
 config	quota.alerting_rule_group_rules	todo
 config	quota.enabled	n/a	A limit applies only where one is set, so there is nothing to switch on
@@ -1182,7 +1182,7 @@ config	smtp.password	done
 config	smtp.skip_verify	todo
 config	smtp.startTLS_policy	done
 config	smtp.user	done
-config	snapshots.enabled	todo
+config	snapshots.enabled	done
 config	snapshots.external_enabled	n/a	External snapshots would send dashboard data to a third-party service
 config	snapshots.external_snapshot_name	n/a	External snapshots would send dashboard data to a third-party service
 config	snapshots.external_snapshot_token	n/a	External snapshots would send dashboard data to a third-party service
@@ -1229,7 +1229,7 @@ config	unified_alerting.disable_jitter	todo
 config	unified_alerting.disabled_orgs	todo
 config	unified_alerting.enabled	todo
 config	unified_alerting.evaluation_timeout	todo
-config	unified_alerting.execute_alerts	todo
+config	unified_alerting.execute_alerts	done
 config	unified_alerting.ha_advertise_address	todo
 config	unified_alerting.ha_gossip_interval	todo
 config	unified_alerting.ha_label	todo
