@@ -260,7 +260,8 @@ async fn start(pool: &PgPool, now: DateTime<Utc>, runs: &mut Runs) -> Result<(),
     Ok(())
 }
 
-/// Longer than any evaluation can take: every attempt, the pauses between them and the writing.
+/// Longer than a claim can be held: the jitter sleep, every attempt, the pauses between them and
+/// the writing.
 fn lease(settings: &Settings) -> Duration {
     let timeout = settings
         .duration("unified_alerting.evaluation_timeout")
@@ -271,7 +272,11 @@ fn lease(settings: &Settings) -> Duration {
     let attempts = settings.number("unified_alerting.max_attempts").unwrap_or(ATTEMPTS);
     let attempts = u32::try_from(attempts).unwrap_or(1).max(1);
     let write = settings.duration("recording_rules.timeout").unwrap_or(TIMEOUT);
-    WAIT + (timeout + pause).saturating_mul(attempts) + write + Duration::from_secs(60)
+    // The jitter sleep is shorter than one tick.
+    let spread = settings
+        .duration("unified_alerting.scheduler_tick_interval")
+        .unwrap_or(TICK);
+    spread + WAIT + (timeout + pause).saturating_mul(attempts) + write + Duration::from_secs(60)
 }
 
 async fn evaluate(
