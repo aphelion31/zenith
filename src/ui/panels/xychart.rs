@@ -48,19 +48,21 @@ fn columns(frame: &Frame, options: &Value) -> Vec<(usize, usize)> {
     all.iter().copied().filter(|i| *i != x).map(|y| (x, y)).collect()
 }
 
-fn series(panel: &Panel, sorted: bool) -> Vec<Line> {
+/// The series to draw, and whether any series or point had to be left out.
+fn series(panel: &Panel, sorted: bool) -> (Vec<Line>, bool) {
     let mut out = Vec::new();
+    let mut cut = false;
     for (_, frame) in panel.frames {
         for (x, y) in columns(frame, &panel.json["options"]) {
             let (Some(xs), Some(ys)) = (numbers(&frame.fields[x]), numbers(&frame.fields[y])) else {
                 continue;
             };
-            let mut points: Vec<(f64, f64)> = xs
-                .iter()
-                .zip(ys)
-                .filter_map(|(x, y)| Some(((*x)?, y?)))
-                .take(MAX_POINTS)
-                .collect();
+            if out.len() == MAX_SERIES {
+                return (out, true);
+            }
+            let mut points: Vec<(f64, f64)> = xs.iter().zip(ys).filter_map(|(x, y)| Some(((*x)?, y?))).collect();
+            cut |= points.len() > MAX_POINTS;
+            points.truncate(MAX_POINTS);
             if sorted {
                 points.sort_by(|a, b| a.0.total_cmp(&b.0));
             }
@@ -74,17 +76,14 @@ fn series(panel: &Panel, sorted: bool) -> Vec<Line> {
                 },
                 points,
             });
-            if out.len() == MAX_SERIES {
-                return out;
-            }
         }
     }
-    out
+    (out, cut)
 }
 
 /// `lines` joins the points, `marks` is the radius of the points when they are drawn.
 pub fn render(panel: &Panel, lines: bool, marks: Option<f64>) -> askama::Result<String> {
-    let series = series(panel, lines);
+    let (series, cut) = series(panel, lines);
     let points = || series.iter().flat_map(|s| &s.points);
     let mut plot = Plot {
         id: panel.id.to_owned(),
@@ -96,6 +95,9 @@ pub fn render(panel: &Panel, lines: bool, marks: Option<f64>) -> askama::Result<
         plot.note = "No two number columns to draw against each other".into();
         return plot.render();
     };
+    if cut {
+        plot.note = "Some are left out: at most 8 series of 1000 points are drawn.".into();
+    }
     plot.y_axis(&y);
     let ticks = x.ticks();
     let last = ticks.len() - 1;
@@ -196,5 +198,7 @@ pub(super) mod tests {
             { "x": { "matcher": { "options": "ms" } }, "y": { "matcher": { "options": "load" } } }] });
         assert!(drawn(draw, manual, fields()).contains("<td>load</td><td>30</td><td>3</td>"));
         assert!(drawn(draw, json!({}), vec![column("only", &[1.0])]).contains("No two number columns"));
+        let long = vec![column("x", &[1.0; 1001]), column("y", &[2.0; 1001])];
+        assert!(drawn(draw, json!({}), long).contains("Some are left out"));
     }
 }
