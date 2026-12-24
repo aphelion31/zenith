@@ -959,7 +959,7 @@ config	panels.enable_alpha	n/a	Zenith has no alpha panel types
 config	paths.bundled_plugins	n/a	No plugin runtime: data sources and panels are built into the binary
 config	paths.data	done
 config	paths.logs	done
-config	paths.permitted_provisioning_paths	todo
+config	paths.permitted_provisioning_paths	done
 config	paths.plugins	n/a	No plugin runtime: data sources and panels are built into the binary
 config	paths.provisioning	done
 config	paths.temp_data_lifetime	done
@@ -1013,7 +1013,7 @@ config	provisioning.allow_image_rendering	n/a	Zenith draws charts itself and sta
 config	provisioning.allow_insecure	done
 config	provisioning.allowed_git_urls	done
 config	provisioning.allowed_targets	done
-config	provisioning.bootstrap_path	todo
+config	provisioning.bootstrap_path	done
 config	provisioning.connection_types	todo
 config	provisioning.enabled	done
 config	provisioning.folder_counts_enabled	n/a	Tells upstream's migration tool whether a separate folder counts service exists, and Zenith is one program with one database
