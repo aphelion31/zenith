@@ -370,3 +370,53 @@ async fn only_the_newest_versions_are_kept(pool: PgPool) {
     assert_eq!(super::store::versions_to_keep(Some("0")), 1);
     assert_eq!(super::store::versions_to_keep(Some("many")), 20);
 }
+
+#[sqlx::test]
+async fn a_public_panel_runs_the_stored_query_only(pool: PgPool) {
+    setup(&pool).await;
+    let source = json!({ "name": "T", "type": "testdata", "uid": "t1" });
+    as_admin(&pool, "POST", "/api/datasources", source).await;
+    let target = |id: &str, scenario: &str, hide: bool| json!({ "refId": id, "datasource": { "uid": "t1" }, "scenarioId": scenario, "stringInput": "1,2,3", "hide": hide });
+    let body = json!({ "dashboard": {
+        "uid": "d", "title": "d", "time": { "from": "1000000", "to": "2000000" },
+        "panels": [{ "id": 1, "type": "row", "panels": [{ "id": 2, "targets": [
+            target("A", "csv_metric_values", false),
+            target("B", "csv_metric_values", true),
+            target("C", "no-such-scenario", false),
+        ] }] }],
+    } });
+    assert_eq!(send(&pool, "POST", "/api/dashboards/db", body).await.0, 200);
+    let base = "/api/dashboards/uid/d/public-dashboards";
+    let (_, link) = send(&pool, "POST", base, json!({})).await;
+    let token = link["accessToken"].as_str().unwrap().to_owned();
+    let one = format!("{base}/{}", link["uid"].as_str().unwrap());
+    let path = format!("/api/public/dashboards/{token}/panels/2/query");
+    let visit = |path: String, body: Value| {
+        let pool = pool.clone();
+        async move { call(&pool, "POST", &path, None, Some(body)).await }
+    };
+    let forged = json!({ "from": "0", "to": "3000000000", "queries": [{ "refId": "Z", "scenarioId": "random_walk" }] });
+    assert_eq!(visit(path.clone(), forged.clone()).await.0, 404);
+    assert_eq!(send(&pool, "PATCH", &one, json!({ "isEnabled": true })).await.0, 200);
+
+    let (status, reply) = visit(path.clone(), forged.clone()).await;
+    assert_eq!(status, 400, "{reply}");
+    let results = reply["results"].as_object().unwrap();
+    assert_eq!(results.keys().collect::<Vec<_>>(), ["A", "C"]);
+    let values = &results["A"]["frames"][0]["data"]["values"];
+    assert_eq!(values[0], json!([1_000_000, 1_500_000, 2_000_000]));
+    assert_eq!(values[1], json!([1.0, 2.0, 3.0]));
+    assert_eq!(results["C"]["error"], "The query failed");
+    assert!(!reply.to_string().contains("no-such-scenario"), "{reply}");
+
+    let choose = json!({ "timeSelectionEnabled": true });
+    assert_eq!(send(&pool, "PATCH", &one, choose).await.0, 200);
+    let (_, reply) = visit(path.clone(), forged.clone()).await;
+    // 31 days before `to`, not the whole range that was asked for.
+    assert_eq!(reply["results"]["A"]["frames"][0]["data"]["values"][0][0], 321_600_000);
+
+    let missing = format!("/api/public/dashboards/{token}/panels/9/query");
+    assert_eq!(visit(missing, json!({})).await.0, 404);
+    restrict(&pool, "/api/dashboards/uid/d/permissions", json!([])).await;
+    assert_eq!(visit(path, json!({})).await.0, 404);
+}
