@@ -313,6 +313,15 @@ const SETTINGS: &[(&str, Check)] = &[
     ("aws.external_id", |v| !v.is_empty()),
     ("aws.session_duration", |v| crate::alerting::duration(v).is_some()),
     ("provisioning.enabled", flag),
+    ("provisioning.repository_types", |v| {
+        v.split(['|', ','])
+            .all(|kind| matches!(kind.trim(), "git" | "github" | "local"))
+    }),
+    ("provisioning.public_root_url", web),
+    ("provisioning.webhook_rate_limit_rps", count),
+    ("provisioning.webhook_trusted_ip_header", |v| {
+        v.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+    }),
     ("provisioning.allow_insecure", flag),
     ("provisioning.allowed_targets", |v| {
         v.split(['|', ','])

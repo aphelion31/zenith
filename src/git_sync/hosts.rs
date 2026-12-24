@@ -1,0 +1,226 @@
+//! Where repository files come from and go to besides an archive address: the GitHub API and a
+//! folder under `paths.provisioning`.
+//! Dependencies: data (guarded HTTP), server_setting (`paths.provisioning`).
+//! Main functions: slug, tarball, put, read_folder, write_folder. Side effects: HTTP requests,
+//! reads and writes files below `paths.provisioning/repositories`.
+
+use std::{
+    collections::BTreeMap,
+    path::{Component, Path, PathBuf},
+};
+
+use base64::{Engine as _, engine::general_purpose::STANDARD};
+use reqwest::{Client, Method, Response, Url, header};
+use serde_json::{Value, json};
+use sqlx::PgPool;
+
+use crate::{data::http, platform};
+
+/// The API root and `owner/name` of a repository address such as `https://github.com/owner/name`.
+/// Other hosts are GitHub Enterprise, whose API is below `/api/v3`.
+pub(super) fn slug(address: &str) -> Option<(String, String)> {
+    let url = Url::parse(address).ok()?;
+    let parts: Vec<&str> = url.path_segments()?.filter(|part| !part.is_empty()).collect();
+    let [owner, name] = parts[..] else {
+        return None;
+    };
+    let api = match url.host_str()? {
+        "github.com" => "https://api.github.com".to_owned(),
+        _ => format!("{}/api/v3", url.origin().ascii_serialization()),
+    };
+    Some((api, format!("{owner}/{}", name.trim_end_matches(".git"))))
+}
+
+/// A branch name that cannot leave its place in an API address.
+pub(super) fn branch_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= 200
+        && !name.starts_with('/')
+        && !name.ends_with('/')
+        && !name.contains("..")
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || "-_./".contains(c))
+}
+
+struct Api {
+    client: Client,
+    repository: String,
+    token: String,
+}
+
+impl Api {
+    async fn open(address: &str, token: &str) -> Result<Self, String> {
+        let (api, name) = slug(address).ok_or("That is not the address of a repository")?;
+        Ok(Self {
+            client: http::guarded_client(&api).await?,
+            repository: format!("{api}/repos/{name}"),
+            token: token.to_owned(),
+        })
+    }
+
+    async fn send(&self, method: Method, rest: &str, body: Option<Value>) -> Result<Response, String> {
+        let mut request = self
+            .client
+            .request(method, format!("{}/{rest}", self.repository))
+            .header(header::ACCEPT, "application/vnd.github+json");
+        if !self.token.is_empty() {
+            request = request.bearer_auth(&self.token);
+        }
+        if let Some(body) = body {
+            request = request
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(body.to_string());
+        }
+        request
+            .send()
+            .await
+            .map_err(|_| "The repository host was not reached".into())
+    }
+
+    /// The answer of a request that has to succeed.
+    async fn ask(&self, method: Method, rest: &str, body: Option<Value>) -> Result<Value, String> {
+        let response = self.send(method, rest, body).await?;
+        if !response.status().is_success() {
+            return Err(format!("The repository host answered {}", response.status().as_u16()));
+        }
+        response
+            .json()
+            .await
+            .map_err(|_| "The repository host sent no JSON".into())
+    }
+}
+
+/// The request for the archive of a branch. The API redirects to where the archive is, once, and
+/// the token does not travel to another host.
+pub(super) async fn tarball(address: &str, token: &str, branch: &str) -> Result<Response, String> {
+    let api = Api::open(address, token).await?;
+    let response = api.send(Method::GET, &format!("tarball/{branch}"), None).await?;
+    let location = response
+        .headers()
+        .get(header::LOCATION)
+        .and_then(|to| to.to_str().ok())
+        .map(str::to_owned);
+    let Some(location) = location.filter(|_| response.status().is_redirection()) else {
+        return Ok(response);
+    };
+    let from = response.url().clone();
+    let to = from.join(&location).map_err(|_| "The redirect leads nowhere")?;
+    let mut request = http::guarded_client(to.as_str()).await?.get(to.clone());
+    if to.origin() == from.origin() && !token.is_empty() {
+        request = request.bearer_auth(token);
+    }
+    request
+        .send()
+        .await
+        .map_err(|_| "The repository host was not reached".into())
+}
+
+/// What one write is: the file, its new content and where it goes.
+pub(super) struct Change<'a> {
+    pub path: &'a str,
+    pub content: &'a str,
+    pub message: &'a str,
+    /// The branch that is read.
+    pub base: &'a str,
+    /// Another branch to write to, made from `base` and offered as a pull request.
+    pub branch: Option<&'a str>,
+}
+
+/// Commits one file and returns the address of the pull request, when one was asked for.
+pub(super) async fn put(address: &str, token: &str, change: Change<'_>) -> Result<Option<String>, String> {
+    let api = Api::open(address, token).await?;
+    let branch = change.branch.filter(|branch| *branch != change.base);
+    if let Some(branch) = branch {
+        let base = api
+            .ask(Method::GET, &format!("git/ref/heads/{}", change.base), None)
+            .await?;
+        let new = json!({ "ref": format!("refs/heads/{branch}"), "sha": base["object"]["sha"] });
+        api.ask(Method::POST, "git/refs", Some(new)).await?;
+    }
+    let target = branch.unwrap_or(change.base);
+    let mut file = Url::parse("http://path").map_err(|_| "Not an address")?;
+    file.path_segments_mut()
+        .map_err(|()| "Not an address")?
+        .extend(change.path.split('/'));
+    let contents = format!("contents{}", file.path());
+    let found = api.send(Method::GET, &format!("{contents}?ref={target}"), None).await?;
+    let mut body = json!({
+        "message": change.message,
+        "content": STANDARD.encode(change.content),
+        "branch": target,
+    });
+    if found.status().is_success() {
+        let found: Value = found.json().await.map_err(|_| "The repository host sent no JSON")?;
+        body["sha"] = found["sha"].clone();
+    }
+    api.ask(Method::PUT, &contents, Some(body)).await?;
+    let Some(branch) = branch else {
+        return Ok(None);
+    };
+    let request = json!({ "title": change.message, "head": branch, "base": change.base });
+    let opened = api.ask(Method::POST, "pulls", Some(request)).await?;
+    Ok(opened["html_url"].as_str().map(str::to_owned))
+}
+
+/// Only plain names, so that nothing outside the folder can be named.
+pub(super) fn inside(name: &str) -> bool {
+    !name.is_empty()
+        && Path::new(name)
+            .components()
+            .all(|part| matches!(part, Component::Normal(_)))
+}
+
+async fn folder(pool: &PgPool, name: &str) -> Result<PathBuf, String> {
+    let root = platform::stored(pool, "paths.provisioning")
+        .await
+        .ok_or("paths.provisioning is not set")?;
+    if !inside(name) {
+        return Err("That is not a folder name".into());
+    }
+    Ok(Path::new(&root).join("repositories").join(name))
+}
+
+/// Every `.json` file below the folder, by its path in it. Links are not followed.
+pub(super) async fn read_folder(
+    pool: &PgPool,
+    name: &str,
+    most: usize,
+    size: usize,
+) -> Result<BTreeMap<String, Vec<u8>>, String> {
+    let root = folder(pool, name).await?;
+    let unread = |_| "The folder cannot be read".to_owned();
+    let mut found = BTreeMap::new();
+    let mut open = vec![root.clone()];
+    while let Some(directory) = open.pop() {
+        for entry in std::fs::read_dir(directory).map_err(unread)? {
+            let entry = entry.map_err(unread)?;
+            let kind = entry.file_type().map_err(unread)?;
+            let path = entry.path();
+            if kind.is_dir() {
+                open.push(path);
+            } else if kind.is_file() && path.extension().is_some_and(|extension| extension == "json") {
+                let too_large = entry.metadata().map_err(unread)?.len() > size as u64;
+                if (most > 0 && found.len() == most) || too_large {
+                    return Err("Too many files, or one that is too large".into());
+                }
+                let Some(relative) = path.strip_prefix(&root).ok().and_then(Path::to_str) else {
+                    continue;
+                };
+                found.insert(relative.to_owned(), std::fs::read(&path).map_err(unread)?);
+            }
+        }
+    }
+    Ok(found)
+}
+
+pub(super) async fn write_folder(pool: &PgPool, name: &str, file: &str, content: &str) -> Result<(), String> {
+    let root = folder(pool, name).await?;
+    if !inside(file) {
+        return Err("That is not a file name".into());
+    }
+    let path = root.join(file);
+    let written = path
+        .parent()
+        .map_or(Ok(()), std::fs::create_dir_all)
+        .and_then(|()| std::fs::write(&path, content));
+    written.map_err(|_| "The file cannot be written".into())
+}

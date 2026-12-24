@@ -5,23 +5,36 @@
 //! Main functions: add, remove, sync, run. Side effects: HTTP requests, saves dashboards and
 //! deletes those it made whose file is gone.
 
+mod hosts;
+
 use std::{
     collections::{BTreeMap, HashMap},
     io::Read as _,
-    time::Duration,
+    sync::{LazyLock, Mutex},
+    time::{Duration, Instant},
 };
 
-use axum::extract::{Path, State};
+use axum::{
+    Json, Router,
+    body::Bytes,
+    extract::{ConnectInfo, Extension, Path, State},
+    http::{HeaderMap, StatusCode},
+    routing::{get, post},
+};
 use flate2::read::GzDecoder;
-use serde_json::Value;
+use hmac::{Hmac, Mac as _};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use sha2::Sha256;
 use sqlx::PgPool;
 
 use crate::{
-    dashboards,
+    AppState, dashboards,
     data::{Key, Secrets, http},
     error::Error,
     provision,
     session::Session,
+    sso::Secret,
 };
 
 const MAX_ARCHIVE: usize = 20 << 20;
@@ -41,6 +54,8 @@ struct Limits {
     insecure: bool,
     /// `folder`, `folderless` or both.
     targets: String,
+    /// The kinds of repository that may be added.
+    types: String,
     /// For one dashboard.
     timeout: Duration,
 }
@@ -68,6 +83,7 @@ async fn limits(pool: &PgPool) -> Result<Limits, sqlx::Error> {
             .collect(),
         insecure: get("allow_insecure") == Some("true"),
         targets: get("allowed_targets").unwrap_or("folder|folderless").to_owned(),
+        types: get("repository_types").unwrap_or("git|github|local").to_owned(),
         timeout: Duration::from_secs(span("sync_resource_timeout").map_or(60, |s| s as u64)),
     })
 }
@@ -110,6 +126,9 @@ pub struct Repository {
     pub interval_minutes: i32,
     pub last_run: Option<String>,
     pub last_result: String,
+    /// `git`, `github` or `local`.
+    pub kind: String,
+    pub branch: String,
 }
 
 pub struct New {
@@ -118,10 +137,15 @@ pub struct New {
     pub path: String,
     pub folder: String,
     pub interval_minutes: i32,
+    /// Empty means `git`.
+    pub kind: String,
+    /// For `github`, empty means `main`.
+    pub branch: String,
 }
 
 const COLUMNS: &str = "id, org_id, url, token, path, folder, interval_minutes,
-    to_char(last_run AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI \"UTC\"') AS last_run, last_result";
+    to_char(last_run AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI \"UTC\"') AS last_run, last_result,
+    kind, branch";
 
 fn bad(message: &'static str) -> Error {
     Error::new(axum::http::StatusCode::BAD_REQUEST, message)
@@ -140,13 +164,38 @@ pub async fn list(pool: &PgPool, me: &Session) -> Result<Vec<Repository>, Error>
 pub async fn add(pool: &PgPool, me: &Session, new: New) -> Result<(), Error> {
     me.require_org_admin()?;
     let limits = switched_on(pool).await?;
-    if !secure(&limits, &new.url) || new.url.len() > 2000 {
+    let kind = match new.kind.as_str() {
+        "" => "git",
+        kind @ ("git" | "github" | "local") => kind,
+        _ => return Err(bad("A repository is git, github or local")),
+    };
+    if !limits.types.split(['|', ',']).any(|allowed| allowed.trim() == kind) {
+        return Err(bad("This server does not allow that kind of repository"));
+    }
+    let branch = match (kind, new.branch.as_str()) {
+        ("github", "") => "main",
+        ("github", branch) if hosts::branch_name(branch) => branch,
+        ("github", _) => return Err(bad("That is not a branch name")),
+        _ => "",
+    };
+    if kind == "local" {
+        // A folder of the server is not one org's to choose.
+        me.require_admin()?;
+        if !hosts::inside(&new.url) {
+            return Err(bad("Give a folder name below repositories in the provisioning folder"));
+        }
+    } else if !secure(&limits, &new.url) || new.url.len() > 2000 {
         return Err(bad("Give the https address of a .tar.gz archive of the repository"));
+    }
+    if kind == "github" && hosts::slug(&new.url).is_none() {
+        return Err(bad(
+            "Give the address of the repository, like https://github.com/owner/name",
+        ));
     }
     if !(1..=10_080).contains(&new.interval_minutes) {
         return Err(bad("Read every 1 to 10080 minutes"));
     }
-    if !allowed(&limits, &new.url) {
+    if kind != "local" && !allowed(&limits, &new.url) {
         return Err(bad("This server does not allow that address"));
     }
     let target = if new.folder.is_empty() { "folderless" } else { "folder" };
@@ -170,7 +219,8 @@ pub async fn add(pool: &PgPool, me: &Session, new: New) -> Result<(), Error> {
     let secrets = Secrets::from([("token".to_owned(), new.token)]);
     let sealed = Key::from_env().seal(&owner(me.org_id), &secrets)?;
     sqlx::query(
-        "INSERT INTO git_sync (org_id, url, token, path, folder, interval_minutes) VALUES ($1, $2, $3, $4, $5, $6)",
+        "INSERT INTO git_sync (org_id, url, token, path, folder, interval_minutes, kind, branch)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
     )
     .bind(me.org_id)
     .bind(new.url)
@@ -178,6 +228,8 @@ pub async fn add(pool: &PgPool, me: &Session, new: New) -> Result<(), Error> {
     .bind(new.path.trim_matches('/'))
     .bind(new.folder)
     .bind(new.interval_minutes)
+    .bind(kind)
+    .bind(branch)
     .execute(pool)
     .await?;
     Ok(())
@@ -211,20 +263,29 @@ pub async fn sync_now(pool: &PgPool, me: &Session, id: i64) -> Result<(), Error>
     Ok(())
 }
 
-async fn download(sync: &Repository) -> Result<Vec<u8>, String> {
-    let secrets = Key::from_env()
+fn token(sync: &Repository) -> Result<String, String> {
+    let mut secrets = Key::from_env()
         .open(&owner(sync.org_id), &sync.token)
         .map_err(|_| "The stored token cannot be read")?;
-    let client = http::guarded_client(&sync.url).await?;
-    let mut request = client.get(&sync.url);
-    if let Some(token) = secrets.get("token").filter(|token| !token.is_empty()) {
-        request = request.bearer_auth(token);
-    }
+    Ok(secrets.remove("token").unwrap_or_default())
+}
+
+async fn download(sync: &Repository) -> Result<Vec<u8>, String> {
+    let token = token(sync)?;
     // The address may hold a secret, so errors never repeat it.
-    let mut response = request
-        .send()
-        .await
-        .map_err(|_| "The repository host was not reached")?;
+    let mut response = if sync.kind == "github" {
+        hosts::tarball(&sync.url, &token, &sync.branch).await?
+    } else {
+        let client = http::guarded_client(&sync.url).await?;
+        let mut request = client.get(&sync.url);
+        if !token.is_empty() {
+            request = request.bearer_auth(token);
+        }
+        request
+            .send()
+            .await
+            .map_err(|_| "The repository host was not reached")?
+    };
     if !response.status().is_success() {
         return Err(format!("The repository host answered {}", response.status().as_u16()));
     }
@@ -300,12 +361,24 @@ fn files(archive: &[u8], path: &str, limits: &Limits) -> Result<BTreeMap<String,
     Ok(found)
 }
 
-/// Saves what differs and says in a sentence what happened.
-async fn apply(pool: &PgPool, sync: &Repository, limits: &Limits) -> Result<String, String> {
+/// The dashboard files of a repository, by their path in it.
+async fn contents(pool: &PgPool, sync: &Repository, limits: &Limits) -> Result<BTreeMap<String, Vec<u8>>, String> {
+    if sync.kind == "local" {
+        let mut found = hosts::read_folder(pool, &sync.url, limits.files, limits.file_size).await?;
+        if !sync.path.is_empty() {
+            found.retain(|name, _| name.strip_prefix(&sync.path).is_some_and(|rest| rest.starts_with('/')));
+        }
+        return Ok(found);
+    }
     if !secure(limits, &sync.url) || !allowed(limits, &sync.url) {
         return Err("This server does not allow that address".into());
     }
-    let found = files(&download(sync).await?, &sync.path, limits)?;
+    files(&download(sync).await?, &sync.path, limits)
+}
+
+/// Saves what differs and says in a sentence what happened.
+async fn apply(pool: &PgPool, sync: &Repository, limits: &Limits) -> Result<String, String> {
+    let found = contents(pool, sync, limits).await?;
     let me = provision::system(pool, sync.org_id)
         .await
         .map_err(|_| "No account to save with")?;
@@ -446,6 +519,162 @@ pub async fn run(pool: PgPool) {
     }
 }
 
+/// Writes a dashboard into the repository: into its file, or a new one named after its uid.
+/// With a branch of its own the change is offered as a pull request.
+pub async fn write(pool: &PgPool, me: &Session, id: i64, uid: &str, new: Push) -> Result<Value, Error> {
+    let sync = one(pool, me, id).await?;
+    let limits = switched_on(pool).await?;
+    if sync.kind == "git" {
+        return Err(bad("An archive address cannot be written to"));
+    }
+    let branch = new.branch.as_deref().filter(|branch| !branch.is_empty());
+    if branch.is_some_and(|branch| sync.kind != "github" || !hosts::branch_name(branch)) {
+        return Err(bad("That branch cannot be written to"));
+    }
+    let Json(found) = dashboards::store::one(me.clone(), State(pool.clone()), Path(uid.to_owned())).await?;
+    let mut board = found["dashboard"].clone();
+    if let Some(map) = board.as_object_mut() {
+        map.remove("id");
+        map.remove("version");
+    }
+    let content = format!("{board:#}\n");
+    let refused = |problem: String| {
+        tracing::warn!(%problem, "writing to a repository");
+        Error::new(StatusCode::BAD_GATEWAY, "The repository did not take the change")
+    };
+    let existing = contents(pool, &sync, &limits).await.map_err(refused)?;
+    let of_this = |bytes: &Vec<u8>| serde_json::from_slice::<Value>(bytes).is_ok_and(|file| file["uid"] == uid);
+    let path = match existing.iter().find(|(_, bytes)| of_this(bytes)) {
+        Some((name, _)) => name.clone(),
+        None if !hosts::inside(uid) => return Err(bad("This uid cannot name a file")),
+        None if sync.path.is_empty() => format!("{uid}.json"),
+        None => format!("{}/{uid}.json", sync.path),
+    };
+    let message = match new.message.trim() {
+        "" => format!("Update dashboard {uid}"),
+        message => message.to_owned(),
+    };
+    let pull_request = if sync.kind == "local" {
+        hosts::write_folder(pool, &sync.url, &path, &content)
+            .await
+            .map_err(refused)?;
+        None
+    } else {
+        let token = token(&sync).map_err(refused)?;
+        let change = hosts::Change {
+            path: &path,
+            content: &content,
+            message: &message,
+            base: &sync.branch,
+            branch,
+        };
+        hosts::put(&sync.url, &token, change).await.map_err(refused)?
+    };
+    Ok(json!({ "path": path, "pullRequest": pull_request }))
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+pub struct Push {
+    message: String,
+    branch: Option<String>,
+}
+
+pub fn router() -> Router<AppState> {
+    Router::new()
+        .route("/api/git-sync/{id}/write/{uid}", post(write_back))
+        .route("/api/git-sync/{id}/webhook", get(webhook).post(hook))
+}
+
+async fn write_back(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path((id, uid)): Path<(i64, String)>,
+    Json(new): Json<Push>,
+) -> Result<Json<Value>, Error> {
+    Ok(Json(write(&pool, &me, id, &uid, new).await?))
+}
+
+/// What the repository host signs its calls with. Derived, so there is nothing more to store.
+fn webhook_secret(secret: &Secret, id: i64) -> String {
+    hex::encode(secret.tag(format!("git-webhook:{id}").as_bytes()))
+}
+
+/// Where the repository host has to call, and with which secret.
+async fn webhook(
+    me: Session,
+    State(pool): State<PgPool>,
+    State(secret): State<Secret>,
+    Path(id): Path<i64>,
+) -> Result<Json<Value>, Error> {
+    one(&pool, &me, id).await?;
+    let root = match crate::platform::stored(&pool, "provisioning.public_root_url").await {
+        Some(root) => root,
+        None => crate::platform::stored(&pool, "server.root_url")
+            .await
+            .unwrap_or_default(),
+    };
+    let url = format!("{}/api/git-sync/{id}/webhook", root.trim_end_matches('/'));
+    Ok(Json(json!({ "url": url, "secret": webhook_secret(&secret, id) })))
+}
+
+/// What is left of each caller's allowance, and when that was counted.
+static CALLERS: LazyLock<Mutex<HashMap<String, (f64, Instant)>>> = LazyLock::new(Default::default);
+
+fn within(caller: String, per_second: f64) -> bool {
+    let mut callers = CALLERS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    // Forgetting everyone is better than growing without end.
+    if callers.len() > 10_000 {
+        callers.clear();
+    }
+    let burst = per_second * 2.0;
+    let (left, at) = callers.entry(caller).or_insert((burst, Instant::now()));
+    *left = (*left + at.elapsed().as_secs_f64() * per_second).min(burst);
+    *at = Instant::now();
+    let spend = *left >= 1.0;
+    if spend {
+        *left -= 1.0;
+    }
+    spend
+}
+
+/// A push told by the repository host, signed as GitHub does. The repository is read right after.
+async fn hook(
+    State(pool): State<PgPool>,
+    State(secret): State<Secret>,
+    peer: Option<Extension<ConnectInfo<std::net::SocketAddr>>>,
+    Path(id): Path<i64>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<StatusCode, Error> {
+    let limit = crate::platform::stored(&pool, "provisioning.webhook_rate_limit_rps").await;
+    if let Some(limit) = limit.and_then(|n| n.parse::<u32>().ok()).filter(|n| *n > 0) {
+        let header = crate::platform::stored(&pool, "provisioning.webhook_trusted_ip_header").await;
+        let named = header.and_then(|name| Some(headers.get(name)?.to_str().ok()?.to_owned()));
+        let caller = named
+            .or_else(|| peer.map(|Extension(ConnectInfo(address))| address.ip().to_string()))
+            .unwrap_or_default();
+        if !within(caller, f64::from(limit)) {
+            return Err(Error::new(StatusCode::TOO_MANY_REQUESTS, "Too many calls"));
+        }
+    }
+    let signed = headers
+        .get("x-hub-signature-256")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("sha256="))
+        .and_then(|v| hex::decode(v).ok());
+    let wrong = || Error::new(StatusCode::UNAUTHORIZED, "The signature does not match");
+    let mut mac = <Hmac<Sha256>>::new_from_slice(webhook_secret(&secret, id).as_bytes()).map_err(|_| wrong())?;
+    mac.update(&body);
+    mac.verify_slice(&signed.ok_or_else(wrong)?).map_err(|_| wrong())?;
+    // The scheduler takes what is due, so a burst of pushes is one read.
+    sqlx::query("UPDATE git_sync SET next_run = now() WHERE id = $1")
+        .bind(id)
+        .execute(&pool)
+        .await?;
+    Ok(StatusCode::ACCEPTED)
+}
+
 #[cfg(test)]
 mod tests {
     use std::io::Write;
@@ -463,6 +692,8 @@ mod tests {
             path: String::new(),
             folder: folder.into(),
             interval_minutes: 5,
+            kind: String::new(),
+            branch: String::new(),
         };
         let set = async |name: &str, value: &str| {
             let pairs = crate::platform::read(|key| (key == name).then(|| value.to_owned())).unwrap();
@@ -496,5 +727,150 @@ mod tests {
         let archive = gz.finish().unwrap();
         assert_eq!(super::unpack(&archive, 1024).unwrap().len(), 1024);
         assert!(super::unpack(&archive, 512).is_err());
+    }
+
+    /// A `.tar.gz` as repository hosts write it, with everything in one top folder.
+    fn archive(files: &[(&str, &str)]) -> Vec<u8> {
+        let mut tar = Vec::new();
+        for (name, content) in files {
+            let mut header = [0u8; 512];
+            let name = format!("top/{name}");
+            header[..name.len()].copy_from_slice(name.as_bytes());
+            header[124..135].copy_from_slice(format!("{:011o}", content.len()).as_bytes());
+            header[156] = b'0';
+            tar.extend_from_slice(&header);
+            tar.extend_from_slice(content.as_bytes());
+            tar.resize(tar.len().div_ceil(512) * 512, 0);
+        }
+        tar.resize(tar.len() + 1024, 0);
+        let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+        gz.write_all(&tar).unwrap();
+        gz.finish().unwrap()
+    }
+
+    #[sqlx::test]
+    async fn a_github_repository_is_read_and_written_with_a_pull_request(pool: PgPool) {
+        let calls = std::sync::Arc::new(Mutex::new(Vec::<String>::new()));
+        let seen = calls.clone();
+        let file = archive(&[("boards/a.json", r#"{"uid":"from-hub","title":"Hub"}"#)]);
+        let api = Router::new().fallback(move |request: axum::extract::Request| {
+            let (seen, file) = (seen.clone(), file.clone());
+            async move {
+                use axum::response::IntoResponse as _;
+                let path = request.uri().path().to_owned();
+                seen.lock().unwrap().push(format!("{} {path}", request.method()));
+                match path.rsplit_once("/repos/o/r/").map(|(_, rest)| rest) {
+                    Some("tarball/main") => axum::response::Redirect::temporary("/blob").into_response(),
+                    Some("git/ref/heads/main") => Json(json!({ "object": { "sha": "abc" } })).into_response(),
+                    Some("pulls") => Json(json!({ "html_url": "https://hub/pr/1" })).into_response(),
+                    Some(rest) if rest.starts_with("contents/") => Json(json!({ "sha": "f1" })).into_response(),
+                    Some("git/refs") => Json(json!({})).into_response(),
+                    _ if path == "/blob" => file.into_response(),
+                    _ => StatusCode::NOT_FOUND.into_response(),
+                }
+            }
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/o/r", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, api).await });
+        let me = provision::system(&pool, 1).await.unwrap();
+        let new = New {
+            url,
+            token: "t".into(),
+            path: "boards".into(),
+            folder: String::new(),
+            interval_minutes: 5,
+            kind: "github".into(),
+            branch: String::new(),
+        };
+        add(&pool, &me, new).await.unwrap();
+        let id = list(&pool, &me).await.unwrap()[0].id;
+        sync_now(&pool, &me, id).await.unwrap();
+        let result = list(&pool, &me).await.unwrap()[0].last_result.clone();
+        assert!(result.starts_with("Saved 1"), "{result}");
+
+        let change = Push {
+            message: "Retitle".into(),
+            branch: Some("retitle".into()),
+        };
+        let written = write(&pool, &me, id, "from-hub", change).await.unwrap();
+        assert_eq!(
+            written,
+            json!({ "path": "boards/a.json", "pullRequest": "https://hub/pr/1" })
+        );
+        let calls = calls.lock().unwrap().join("\n");
+        for call in [
+            "POST /api/v3/repos/o/r/git/refs",
+            "PUT /api/v3/repos/o/r/contents/boards/a.json",
+            "POST /api/v3/repos/o/r/pulls",
+        ] {
+            assert!(calls.contains(call), "{calls}");
+        }
+    }
+
+    #[sqlx::test]
+    async fn a_local_folder_is_read_and_written_and_a_signed_push_makes_it_due(pool: PgPool) {
+        let root = std::env::temp_dir().join(format!("zenith-repos-{}", std::process::id()));
+        let folder = root.join("repositories/team");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("a.json"), r#"{"uid":"on-disk","title":"Disk"}"#).unwrap();
+        let settings = crate::platform::read(|name| match name {
+            "ZENITH_PATHS_PROVISIONING" => Some(root.to_str().unwrap().to_owned()),
+            "ZENITH_PROVISIONING_WEBHOOK_RATE_LIMIT_RPS" => Some("1".to_owned()),
+            "ZENITH_PROVISIONING_PUBLIC_ROOT_URL" => Some("https://z.test/".to_owned()),
+            "ZENITH_PROVISIONING_WEBHOOK_TRUSTED_IP_HEADER" => Some("x-real-ip".to_owned()),
+            _ => None,
+        })
+        .unwrap();
+        crate::platform::store(&pool, &settings).await.unwrap();
+        let mut me = provision::system(&pool, 1).await.unwrap();
+        let new = || New {
+            url: "team".into(),
+            token: String::new(),
+            path: String::new(),
+            folder: String::new(),
+            interval_minutes: 5,
+            kind: "local".into(),
+            branch: String::new(),
+        };
+        assert!(
+            add(&pool, &me, new()).await.is_err(),
+            "only a superadmin picks a folder"
+        );
+        me.is_admin = true;
+        add(&pool, &me, new()).await.unwrap();
+        let id = list(&pool, &me).await.unwrap()[0].id;
+        sync_now(&pool, &me, id).await.unwrap();
+        write(&pool, &me, id, "on-disk", Push::default()).await.unwrap();
+        let written = std::fs::read_to_string(folder.join("a.json")).unwrap();
+        std::fs::remove_dir_all(root).unwrap();
+        assert!(written.contains("\"title\": \"Disk\""), "{written}");
+
+        let secret = Secret::new(crate::sso::tests::SECRET).unwrap();
+        let Json(told) = webhook(me, State(pool.clone()), State(secret.clone()), Path(id))
+            .await
+            .unwrap();
+        assert_eq!(told["url"], format!("https://z.test/api/git-sync/{id}/webhook"));
+        let mut mac = <Hmac<Sha256>>::new_from_slice(told["secret"].as_str().unwrap().as_bytes()).unwrap();
+        mac.update(b"{}");
+        let good = format!("sha256={}", hex::encode(mac.finalize().into_bytes()));
+        let push = async |signature: &str, from: &'static str| {
+            let mut headers = HeaderMap::new();
+            headers.insert("x-hub-signature-256", signature.parse().unwrap());
+            headers.insert("x-real-ip", from.parse().unwrap());
+            let state = (State(pool.clone()), State(secret.clone()));
+            hook(state.0, state.1, None, Path(id), headers, Bytes::from_static(b"{}"))
+                .await
+                .unwrap_or_else(|error| error.status())
+        };
+        assert_eq!(push("sha256=00", "10.0.0.1").await, StatusCode::UNAUTHORIZED);
+        assert_eq!(push(&good, "10.0.0.2").await, StatusCode::ACCEPTED);
+        let due: bool = sqlx::query_scalar("SELECT next_run <= now() FROM git_sync")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert!(due);
+        assert_eq!(push(&good, "10.0.0.2").await, StatusCode::ACCEPTED);
+        assert_eq!(push(&good, "10.0.0.2").await, StatusCode::TOO_MANY_REQUESTS);
     }
 }
