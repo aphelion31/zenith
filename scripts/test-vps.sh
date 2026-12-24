@@ -3,7 +3,7 @@
 # Caller: Developers and agents, `sh scripts/test-vps.sh [git-ref]`.
 # Dependencies: git, ssh access to the VPS, Docker on the VPS.
 # Main functions: Ship a source archive, guard on free memory, run cargo in a capped container.
-# Side effects: Log in ~/deploy-logs on the VPS, Cargo caches in the zenith-cargo-* Docker volumes.
+# Side effects: Log in ~/deploy-logs, image zenith-ci and zenith-cargo-* cache volumes on the VPS.
 set -eu
 
 ref=${1:-HEAD}
@@ -22,17 +22,18 @@ set -eu
 rev=$1 src=$2 log=$HOME/deploy-logs/zenith-test-$1.log
 free_mb=$(awk '/^MemAvailable:/ {print int($2 / 1024)}' /proc/meminfo)
 [ "$free_mb" -ge 4000 ] || { echo "only ${free_mb} MB available, need 4000 MB" >&2; exit 3; }
+# Toolchain image, so rustfmt, clippy and musl-dev are not installed again on every run.
+printf 'FROM rust:1-alpine\nRUN apk add --no-cache musl-dev && rustup component add rustfmt clippy\n' \
+  | docker build -q -t zenith-ci - >"$log" 2>&1 || { tail -20 "$log"; exit 5; }
 # Low CPU weight and two cores at most, so production containers always win.
 status=0
 docker run --rm --cpus 2 --cpu-shares 128 --memory 3g -e CARGO_BUILD_JOBS=2 \
   -v "$src:/app:ro" -v zenith-cargo-registry:/usr/local/cargo/registry -v zenith-cargo-target:/target \
-  -e CARGO_TARGET_DIR=/target -w /app rust:1-alpine sh -c '
+  -e CARGO_TARGET_DIR=/target -w /app zenith-ci sh -c '
     set -e
-    apk add --no-cache musl-dev >/dev/null
-    rustup component add rustfmt clippy >/dev/null 2>&1
     cargo fmt --all --check
     cargo clippy --all-targets --locked -- -D warnings
-    cargo test --locked' >"$log" 2>&1 || status=$?
+    cargo test --locked' >>"$log" 2>&1 || status=$?
 grep -E '^(error|warning|test |test result)|panicked' "$log" | tail -40 || true
 echo "exit $status, log $log"
 exit "$status"
