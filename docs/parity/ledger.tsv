@@ -1917,80 +1917,80 @@ toggle	grafana.dashboardQuestions	n/a	Only plugins answer the saved questions, Z
 toggle	grafana.dashboardSettingsRedesign	n/a	Rearranges the upstream dashboard settings and editor sidebar, Zenith has its own pages
 toggle	grafana.dashboardSidebarExplicitOpen	n/a	Rearranges the upstream dashboard settings and editor sidebar, Zenith has its own pages
 toggle	grafana.dashboardVariablesMigration	done
-toggle	grafana.dashboardsAutoHeightPanels	todo
+toggle	grafana.dashboardsAutoHeightPanels	todo	Panels cannot grow to fit their content
 toggle	grafana.dedicatedGrafanaComProxyAPIToken	n/a	Switches which upstream API serves a request, Zenith has one API
-toggle	grafana.deprecationsV14	todo
-toggle	grafana.draftDashboards	todo
-toggle	grafana.dynamicTraceToLogs	todo
-toggle	grafana.enableScopesFirstMode	todo
-toggle	grafana.exploreMetricsSidebar	todo
-toggle	grafana.extensionSidebarFloating	todo
-toggle	grafana.extensionSidebarPlacements	todo
-toggle	grafana.filterablePanels	todo
-toggle	grafana.folderPickerFolderEditAccess	todo
-toggle	grafana.folderPickerSearchFullPath	todo
+toggle	grafana.deprecationsV14	n/a	Switches parts of the upstream plugin catalogue and extension system, Zenith loads no plugins
+toggle	grafana.draftDashboards	todo	A new dashboard cannot be kept as a hidden draft until published
+toggle	grafana.dynamicTraceToLogs	todo	The trace view has no link to the logs of a span
+toggle	grafana.enableScopesFirstMode	todo	Scopes are not supported (app row scope)
+toggle	grafana.exploreMetricsSidebar	todo	The metrics page filters by name only, with no sidebar of prefixes or labels
+toggle	grafana.extensionSidebarFloating	n/a	Depends on the hosted upstream assistant service
+toggle	grafana.extensionSidebarPlacements	n/a	Depends on the hosted upstream assistant service
+toggle	grafana.filterablePanels	todo	A value in a state timeline, status history or histogram tooltip cannot be turned into a filter
+toggle	grafana.folderPickerFolderEditAccess	todo	Folder choices leave out folders one cannot edit instead of showing them as read only
+toggle	grafana.folderPickerSearchFullPath	todo	Folder choices show only the folder title, not its full path
 toggle	grafana.frontendLegacyAPIHandling	n/a	Switches which upstream API serves a request, Zenith has one API
-toggle	grafana.frontendLegacyFeatureToggleHandling	todo
-toggle	grafana.geomapProtomapsBasemap	todo
+toggle	grafana.frontendLegacyFeatureToggleHandling	n/a	Internal to the upstream browser code, nothing for a person to use
+toggle	grafana.geomapProtomapsBasemap	todo	The map panel has no vector basemap
 toggle	grafana.kubernetesAnnotationsClient	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
-toggle	grafana.logLevelInference	todo
-toggle	grafana.logsInfiniteScrollTop	todo
-toggle	grafana.megaMenuPeekAndDock	todo
-toggle	grafana.megaMenuResizable	todo
-toggle	grafana.meticulousAIMode	todo
+toggle	grafana.logLevelInference	done	Words in a log line mark errors and warnings
+toggle	grafana.logsInfiniteScrollTop	todo	Logs do not load more lines while scrolling
+toggle	grafana.megaMenuPeekAndDock	n/a	Rearranges the upstream navigation menu and top bar, Zenith has its own layout
+toggle	grafana.megaMenuResizable	n/a	Rearranges the upstream navigation menu and top bar, Zenith has its own layout
+toggle	grafana.meticulousAIMode	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
 toggle	grafana.mtFallback	n/a	Tunes the upstream multi tenant control plane, Zenith is one server with its own orgs
 toggle	grafana.multiTenantHomepage	n/a	Tunes the upstream multi tenant control plane, Zenith is one server with its own orgs
 toggle	grafana.multiTenantNavTree	n/a	Tunes the upstream multi tenant control plane, Zenith is one server with its own orgs
 toggle	grafana.multiTenantUserPermissions	n/a	Tunes the upstream multi tenant control plane, Zenith is one server with its own orgs
-toggle	grafana.navigationAdminSubNav	todo
-toggle	grafana.navigationInfoArchRefresh	todo
-toggle	grafana.newPanelQueryErrorsUI	todo
-toggle	grafana.newTextPanel	todo
-toggle	grafana.onDemandDiagnostics	todo
-toggle	grafana.otelLogDetails	todo
-toggle	grafana.panelActionsPopover	todo
-toggle	grafana.panelEditNextFeedbackEvent	todo
-toggle	grafana.panelOptionInterpolation	todo
-toggle	grafana.panelPluginTransformations	todo
-toggle	grafana.panelQuickEdits	todo
-toggle	grafana.pluginCatalogDocs	todo
-toggle	grafana.pluginExtensionReactElementProps	todo
-toggle	grafana.pluginPathNesting	todo
-toggle	grafana.preserveDashboardLoginTabTitle	todo
-toggle	grafana.preserveLoginTabTitle	todo
+toggle	grafana.navigationAdminSubNav	n/a	Rearranges the upstream navigation menu and top bar, Zenith has its own layout
+toggle	grafana.navigationInfoArchRefresh	n/a	Rearranges the upstream navigation menu and top bar, Zenith has its own layout
+toggle	grafana.newPanelQueryErrorsUI	n/a	Restyles upstream controls and pages, Zenith has its own interface
+toggle	grafana.newTextPanel	n/a	Swaps in the rewritten upstream text panel, markdown and HTML are tracked by the text panel row
+toggle	grafana.onDemandDiagnostics	todo	No download of diagnostics for one dashboard or panel
+toggle	grafana.otelLogDetails	todo	Log lines have no detail view shaped for OpenTelemetry logs
+toggle	grafana.panelActionsPopover	n/a	Restyles upstream controls and pages, Zenith has its own interface
+toggle	grafana.panelEditNextFeedbackEvent	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+toggle	grafana.panelOptionInterpolation	todo	Variables in numeric field options such as min, max and decimals are ignored
+toggle	grafana.panelPluginTransformations	n/a	Switches parts of the upstream plugin catalogue and extension system, Zenith loads no plugins
+toggle	grafana.panelQuickEdits	n/a	A shortcut in the upstream edit popover to options that the panel editor of Zenith edits
+toggle	grafana.pluginCatalogDocs	n/a	Switches parts of the upstream plugin catalogue and extension system, Zenith loads no plugins
+toggle	grafana.pluginExtensionReactElementProps	n/a	Switches parts of the upstream plugin catalogue and extension system, Zenith loads no plugins
+toggle	grafana.pluginPathNesting	n/a	Switches parts of the upstream plugin catalogue and extension system, Zenith loads no plugins
+toggle	grafana.preserveDashboardLoginTabTitle	n/a	Keeps the tab title across the upstream login page, sign-in belongs to Orbit
+toggle	grafana.preserveLoginTabTitle	n/a	Keeps the tab title across the upstream login page, sign-in belongs to Orbit
 toggle	grafana.publishLegacySQLEvents	n/a	Switches a step of an upstream data migration, Zenith has no old data to move
-toggle	grafana.recordedQueriesDisableCreate	todo
-toggle	grafana.responsiveTimePickerTabs	todo
+toggle	grafana.recordedQueriesDisableCreate	n/a	Recorded queries are deprecated upstream in favour of recording rules, which Zenith has
+toggle	grafana.responsiveTimePickerTabs	n/a	Restyles upstream controls and pages, Zenith has its own interface
 toggle	grafana.restrictWatchToServiceIdentities	n/a	Tunes the upstream multi tenant control plane, Zenith is one server with its own orgs
-toggle	grafana.savedDashboardViews	todo
-toggle	grafana.savedQueriesPage	todo
-toggle	grafana.savedQueriesSearch	todo
-toggle	grafana.scenesFlickeringFix	todo
-toggle	grafana.scopesDashboardsMegaMenu	todo
-toggle	grafana.secretsReferenceValueUI	todo
-toggle	grafana.smtpSettingsPage	todo
+toggle	grafana.savedDashboardViews	todo	A dashboard cannot save named sets of variables, filters and time range
+toggle	grafana.savedQueriesPage	todo	No named saved queries, only the query history with stars
+toggle	grafana.savedQueriesSearch	todo	No named saved queries, only the query history with stars
+toggle	grafana.scenesFlickeringFix	n/a	Internal to the upstream browser code, nothing for a person to use
+toggle	grafana.scopesDashboardsMegaMenu	todo	Scopes are not supported (app row scope)
+toggle	grafana.secretsReferenceValueUI	todo	No external secret stores whose secrets can be referenced (app row secret)
+toggle	grafana.smtpSettingsPage	n/a	Edits the mail settings of a hosted stack through its settings service, Zenith reads them from ZENITH_SMTP_*
 toggle	grafana.ssoSettingsToMTSettings	n/a	Tunes the upstream multi tenant control plane, Zenith is one server with its own orgs
-toggle	grafana.thresholdsInterpolation	todo
-toggle	grafana.useDefaultScopesEndpoint	todo
+toggle	grafana.thresholdsInterpolation	todo	A dashboard variable used as a threshold value is ignored
+toggle	grafana.useDefaultScopesEndpoint	todo	Scopes are not supported (app row scope)
 toggle	grafana.useRouterMiddleware	n/a	Switches which upstream API serves a request, Zenith has one API
-toggle	grafana.viewPanelPane	todo
-toggle	grafana.visualDesignRefresh	todo
+toggle	grafana.viewPanelPane	todo	The single panel view has no pane to change how the panel is shown
+toggle	grafana.visualDesignRefresh	n/a	Restyles upstream controls and pages, Zenith has its own interface
 toggle	grafanaAPIServerWithExperimentalAPIs	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	grafanaAssistantInProfilesDrilldown	n/a	Depends on the hosted upstream assistant service
-toggle	grafanaManagedRecordingRules	todo
+toggle	grafanaManagedRecordingRules	done
 toggle	graphiteBackendMode	done
 toggle	groupAttributeSync	n/a	Identity provider sync: Orbit is the only identity source
-toggle	heatmapNegativeLogBuckets	todo
+toggle	heatmapNegativeLogBuckets	todo	Heatmaps have no logarithmic buckets, so negative and zero native histogram buckets are not laid out on them
 toggle	iam.onlyStoreDatasourceActionSets	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
 toggle	iam.useKubernetesUsersReadApi	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	idTokenCacheDisabled	n/a	Upstream sign-in internals: Orbit signs people in
-toggle	infinityRunQueriesInParallel	todo
-toggle	influxDBConfigValidation	todo
+toggle	infinityRunQueriesInParallel	n/a	Infinity is a plugin that is not among the data sources of Zenith
+toggle	influxDBConfigValidation	todo	The InfluxDB form does not check that the fields of the chosen query language are filled in
 toggle	influxdbRunQueriesInParallel	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
 toggle	influxqlStreamingParser	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
-toggle	inlineLogDetailsNoScrolls	todo
-toggle	interactiveLearning	todo
-toggle	jaegerEnableGrpcEndpoint	todo
+toggle	inlineLogDetailsNoScrolls	n/a	Restyles upstream controls and pages, Zenith has its own interface
+toggle	interactiveLearning	n/a	Belongs to the upstream interactive learning app plugin
+toggle	jaegerEnableGrpcEndpoint	n/a	Chooses which Jaeger API the upstream plugin calls, Zenith asks Jaeger over its HTTP query API
 toggle	kubernetesAuthInfoApi	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	kubernetesAuthInfoRedirect	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	kubernetesAuthZResourcePermissionsRedirect	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
@@ -2022,39 +2022,39 @@ toggle	kubernetesUsersReadApi	n/a	Upstream move to Kubernetes-style APIs: Zenith
 toggle	kubernetesUsersRedirect	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	kubernetesUsersRedirectNoFallback	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	libraryElementFolderUIDRepair	n/a	Switches a step of an upstream data migration, Zenith has no old data to move
-toggle	libraryElements.folderTreeViaSearch	todo
+toggle	libraryElements.folderTreeViaSearch	n/a	Changes how the upstream server builds its library folder tree, not what it returns
 toggle	libraryelements.kubernetesLibraryPanels	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	live.keepHAPrefixInCloud	n/a	Only meaningful in the hosted upstream cloud
 toggle	live.runAPIServer	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	live.useAPIServerWebsocket	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
-toggle	logQLScope	todo
-toggle	logsTablePanelNG	todo
-toggle	lokiAlignedQuerySplitting	todo
-toggle	lokiExperimentalStreaming	todo
-toggle	lokiLabelNamesQueryApi	todo
-toggle	lokiLogsDataplane	todo
-toggle	lokiQueryLimitsContext	todo
-toggle	lokiQuerySplitting	todo
+toggle	logQLScope	todo	Scopes are not supported (app row scope)
+toggle	logsTablePanelNG	n/a	Swaps in a rewritten upstream table component
+toggle	lokiAlignedQuerySplitting	n/a	Tunes the requests of the upstream Loki plugin without changing results
+toggle	lokiExperimentalStreaming	n/a	Prototype that needs a special Loki build
+toggle	lokiLabelNamesQueryApi	n/a	Tunes the requests of the upstream Loki plugin without changing results
+toggle	lokiLogsDataplane	todo	Loki log results have no dataplane form with timestamp, body and labels columns
+toggle	lokiQueryLimitsContext	n/a	Tunes the requests of the upstream Loki plugin without changing results
+toggle	lokiQuerySplitting	todo	A long Loki range is sent as one query, not split into smaller intervals
 toggle	lokiRunQueriesInParallel	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
-toggle	lokiShardSplitting	todo
+toggle	lokiShardSplitting	todo	Loki queries are not split by stream shard
 toggle	managedPluginsV2	n/a	No plugin runtime to switch
-toggle	metricsFromProfiles	todo
-toggle	mlExpressions	todo
-toggle	multiTenantTempCredentials	todo
-toggle	newClickhouseConfigPageDesign	todo
-toggle	newDashboardWithFiltersAndGroupBy	todo
+toggle	metricsFromProfiles	todo	Metrics cannot be created from profiles
+toggle	mlExpressions	n/a	Needs the hosted upstream Machine Learning app
+toggle	multiTenantTempCredentials	n/a	Signs in through the hosted upstream service, Zenith assumes roles directly
+toggle	newClickhouseConfigPageDesign	n/a	ClickHouse is a plugin that is not among the data sources of Zenith
+toggle	newDashboardWithFiltersAndGroupBy	todo	New dashboards do not get filter and group by variables
 toggle	newInfluxDSConfigPageDesign	n/a	Switches between upstream page designs, Zenith has its own interface
 toggle	newShareReportDrawer	n/a	Scheduled reports are a paid upstream feature
 toggle	oauthRequireSubClaim	n/a	Upstream sign-in internals: Orbit signs people in
 toggle	onlyStoreActionSets	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
 toggle	onlyStoreServiceAccountActionSets	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
-toggle	otelLogsFormatting	todo
-toggle	panelTitleSearch	todo
-toggle	paneledit.buttonLabels	todo
+toggle	otelLogsFormatting	todo	No formatting templates for OpenTelemetry log lines
+toggle	panelTitleSearch	todo	Dashboard search does not look at panel titles
+toggle	paneledit.buttonLabels	n/a	Restyles upstream controls and pages, Zenith has its own interface
 toggle	pdfTables	n/a	Scheduled reports are a paid upstream feature
-toggle	perPanelNonApplicableDrilldowns	todo
-toggle	pieChartGradientColorScheme	todo
-toggle	playlistsRBAC	todo
+toggle	perPanelNonApplicableDrilldowns	todo	A panel does not say which ad hoc filters do not apply to it
+toggle	pieChartGradientColorScheme	todo	The pie chart has no gradient colour scheme
+toggle	playlistsRBAC	todo	Custom roles cannot grant or withhold playlist permissions
 toggle	pluginInsights	n/a	No plugin runtime to switch
 toggle	pluginInstallAPISync	n/a	No plugin runtime to switch
 toggle	pluginProxyPreserveTrailingSlash	n/a	No plugin runtime to switch
@@ -2067,19 +2067,19 @@ toggle	plugins.useMTPluginSettings	n/a	No plugin runtime to switch
 toggle	plugins.useMTPlugins	n/a	No plugin runtime to switch
 toggle	pluginsAutoUpdate	n/a	No plugin runtime to switch
 toggle	pluginsForceTls13	n/a	No plugin runtime to switch
-toggle	preferLibraryPanelTitle	todo
-toggle	preserveDashboardStateWhenNavigating	todo
-toggle	profilesHeatmap	todo
-toggle	prometheusAzureOverrideAudience	todo
-toggle	prometheusSpecialCharsInLabelValues	todo
+toggle	preferLibraryPanelTitle	todo	A dashboard panel that only links to a library panel is not drawn from the shared definition, so neither title applies
+toggle	preserveDashboardStateWhenNavigating	todo	Time range and variables carry over between dashboards only through links that ask for it
+toggle	profilesHeatmap	todo	Pyroscope profiles cannot be shown as a heatmap
+toggle	prometheusAzureOverrideAudience	todo	Prometheus data sources cannot sign in with Azure, so there is no audience to override
+toggle	prometheusSpecialCharsInLabelValues	done	Ad hoc filters escape quotes and backslashes in values
 toggle	prometheusTypeMigration	n/a	Switches a step of an upstream data migration, Zenith has no old data to move
-toggle	provisioning.performance	todo
-toggle	provisioningExport	todo
-toggle	publicDashboardsEmailSharing	todo
-toggle	pyroscopeUTF8LabelNames	todo
+toggle	provisioning.performance	n/a	Load testing job of the upstream provisioning queue
+toggle	provisioningExport	todo	Provisioned resources cannot be exported back to a Git repository
+toggle	publicDashboardsEmailSharing	n/a	Paid upstream feature: sharing public dashboards with named email addresses
+toggle	pyroscopeUTF8LabelNames	n/a	Lets the upstream selector builder offer UTF-8 label names, Zenith sends the typed selector to Pyroscope unchanged
 toggle	queryEditorNext	n/a	Switches between upstream page designs, Zenith has its own interface
-toggle	queryHistory.localOnly	todo
-toggle	queryHistory.recentQueriesUI	todo
+toggle	queryHistory.localOnly	n/a	Chooses where the upstream page stores query history, Zenith keeps it in PostgreSQL
+toggle	queryHistory.recentQueriesUI	n/a	Restyles upstream controls and pages, Zenith has its own interface
 toggle	queryService	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	queryServiceRewrite	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	queryServiceWithConnections	n/a	Switches which upstream API serves a request, Zenith has one API
@@ -2087,11 +2087,11 @@ toggle	queryWithAssistant	n/a	Depends on the hosted upstream assistant service
 toggle	querycaching.enableConnectionsClient	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	querycaching.redirectToK8SApi	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	querycaching.useInQueryService	n/a	Switches which upstream API serves a request, Zenith has one API
-toggle	queryeditor.coauthoringUi	todo
-toggle	rawPrometheus.tableNg	todo
-toggle	recentlyViewedDashboards	todo
+toggle	queryeditor.coauthoringUi	n/a	Depends on the hosted upstream assistant service
+toggle	rawPrometheus.tableNg	n/a	Swaps in a rewritten upstream table component
+toggle	recentlyViewedDashboards	todo	Recently viewed dashboards are only in the dashboard list panel, not on the dashboards page
 toggle	refreshTokenRequired	n/a	Upstream sign-in internals: Orbit signs people in
-toggle	reloadDashboardsOnParamsChange	todo
+toggle	reloadDashboardsOnParamsChange	n/a	Refreshes dashboards that upstream plugins generate per scope, Zenith reads the dashboard again on every change already
 toggle	rememberUserOrgForSso	n/a	Upstream sign-in internals: Orbit signs people in
 toggle	renderAuthJWT	n/a	Upstream sign-in internals: Orbit signs people in
 toggle	reportRenderBinding	n/a	Scheduled reports are a paid upstream feature
@@ -2107,46 +2107,46 @@ toggle	reportingHeaderSettings	n/a	Scheduled reports are a paid upstream feature
 toggle	reportingV2Layouts	n/a	Scheduled reports are a paid upstream feature
 toggle	resourcePermissionsBulkUserValidation	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
 toggle	resourcePermissionsBulkUserWrites	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
-toggle	rolePickerDrawer	todo
+toggle	rolePickerDrawer	n/a	Restyles upstream controls and pages, Zenith has its own interface
 toggle	router.registerCoreAPIs	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	saml.gosaml2Provider	n/a	Upstream sign-in internals: Orbit signs people in
-toggle	scopeApi	todo
-toggle	scopeFilters	todo
-toggle	scopeSearchAllLevels	todo
-toggle	search.elasticsearchPilot	todo
-toggle	search.perResourceFolderTree	todo
-toggle	secretsKeeperUI	todo
+toggle	scopeApi	todo	Scopes are not supported (app row scope)
+toggle	scopeFilters	todo	Scopes are not supported (app row scope)
+toggle	scopeSearchAllLevels	todo	Scopes are not supported (app row scope)
+toggle	search.elasticsearchPilot	n/a	Changes the search backend of the upstream unified storage
+toggle	search.perResourceFolderTree	n/a	Changes the search backend of the upstream unified storage
+toggle	secretsKeeperUI	todo	No external secret stores whose secrets can be referenced (app row secret)
 toggle	secretsManagementAppPlatformAwsKeeper	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	secretsManagementAppPlatformUI	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
-toggle	smoothingTransformation	todo
+toggle	smoothingTransformation	todo	No smoothing transformation
 toggle	snapshots.kubernetesSnapshots	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
-toggle	splashScreen	todo
-toggle	splunk.useLegacyResultsApi	todo
+toggle	splashScreen	n/a	Restyles upstream controls and pages, Zenith has its own interface
+toggle	splunk.useLegacyResultsApi	n/a	Splunk is a plugin that is not among the data sources of Zenith
 toggle	sqlExpressions	done
-toggle	sqlExpressionsCodeMirror	todo	Missing: a code editor for SQL expressions
-toggle	sqlExpressionsColumnAutoComplete	todo	Missing: column completion for SQL expressions
+toggle	sqlExpressionsCodeMirror	todo	SQL expressions have no code editor with highlighting
+toggle	sqlExpressionsColumnAutoComplete	todo	SQL expressions have no column name completion
 toggle	sseExpressionErrorIsolation	done
 toggle	sseGroupByDatasource	n/a	Queries of one request already run side by side
-toggle	stateTimeline.nameAboveBars	todo
-toggle	streamingForwardTeamHeadersTempo	todo
-toggle	suggestedDashboards	todo
+toggle	stateTimeline.nameAboveBars	todo	The state timeline cannot put series names above the bars
+toggle	streamingForwardTeamHeadersTempo	n/a	Paid upstream feature: label based access control per team
+toggle	suggestedDashboards	todo	A data source offers no ready-made or community dashboards after it is set up
 toggle	suggestedDashboardsAssistantButton	n/a	Depends on the hosted upstream assistant service
-toggle	table.inspectDataTableNG	todo
-toggle	table.refresh	todo
-toggle	tableSharedCrosshair	todo
+toggle	table.inspectDataTableNG	n/a	Swaps in a rewritten upstream table component
+toggle	table.refresh	n/a	Restyles upstream controls and pages, Zenith has its own interface
+toggle	tableSharedCrosshair	todo	The shared crosshair does not mark the matching row in table panels
 toggle	teamHttpHeadersFromAppPlatform	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
-toggle	teamHttpHeadersTempo	todo
-toggle	teamlbac.apiNoFallback	todo
+toggle	teamHttpHeadersTempo	n/a	Paid upstream feature: label based access control per team
+toggle	teamlbac.apiNoFallback	n/a	Paid upstream feature: label based access control per team
 toggle	teamlbac.usageFromAppPlatform	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
-toggle	tempoAlerting	todo
-toggle	text.newFeatures	todo
-toggle	tracesDrilldownTimeSeeker	todo
-toggle	ttlPluginInstanceManager	todo
-toggle	unifiedNavbars	todo
+toggle	tempoAlerting	done
+toggle	text.newFeatures	n/a	Deprecated upstream and has no effect
+toggle	tracesDrilldownTimeSeeker	n/a	Traces Drilldown is a separate upstream app plugin, Zenith loads no plugins
+toggle	ttlPluginInstanceManager	n/a	Switches parts of the upstream plugin catalogue and extension system, Zenith loads no plugins
+toggle	unifiedNavbars	n/a	Rearranges the upstream navigation menu and top bar, Zenith has its own layout
 toggle	useKubernetesShortURLsAPI	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	useNewAPIsForDatasourceCRUD	n/a	Switches which upstream API serves a request, Zenith has one API
-toggle	useSessionStorageForRedirection	todo
-toggle	vizActionsAuth	todo
+toggle	useSessionStorageForRedirection	n/a	Keeps the tab title across the upstream login page, sign-in belongs to Orbit
+toggle	vizActionsAuth	todo	Panels have no actions that call an API
 toggle	zanzana	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
 toggle	zanzanaMergeUserPermissions	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
 toggle	zanzanaNoLegacyClient	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
