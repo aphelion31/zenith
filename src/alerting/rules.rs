@@ -175,6 +175,7 @@ impl Rule {
                 OnError::Ok => Reading::Clear,
                 OnError::KeepLast => Reading::Keep,
             },
+            urgent: false,
         }
     }
 

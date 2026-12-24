@@ -43,6 +43,8 @@ pub struct Policy {
     pub keep_firing_secs: i64,
     pub no_data: Reading,
     pub failed: Reading,
+    /// Missing data and errors fire at once, without a pending period.
+    pub urgent: bool,
 }
 
 impl State {
@@ -57,10 +59,12 @@ impl State {
             return self;
         }
         let breached = reading == Reading::Breached;
+        let urgent = policy.urgent && matches!(outcome, Outcome::NoData | Outcome::Failed);
+        let pending_secs = if urgent { 0 } else { policy.pending_secs };
         match (self, breached) {
-            (Self::Normal, true) if policy.pending_secs > 0 => Self::Pending { since: now },
+            (Self::Normal, true) if pending_secs > 0 => Self::Pending { since: now },
             (Self::Normal, true) => Self::Firing { since: now },
-            (Self::Pending { since }, true) if now - since >= policy.pending_secs => Self::Firing { since: now },
+            (Self::Pending { since }, true) if now - since >= pending_secs => Self::Firing { since: now },
             (Self::Recovering { fired, .. }, true) => Self::Firing { since: fired },
             (Self::Pending { .. } | Self::Firing { .. }, true) => self,
             (Self::Firing { since }, false) if policy.keep_firing_secs > 0 => Self::Recovering {
@@ -109,7 +113,21 @@ mod tests {
         keep_firing_secs: 120,
         no_data: Reading::Clear,
         failed: Reading::Breached,
+        urgent: false,
     };
+
+    #[test]
+    fn urgent_missing_data_skips_the_pending_period() {
+        let urgent = Policy {
+            urgent: true,
+            no_data: Reading::Breached,
+            ..POLICY
+        };
+        let fired = State::Normal.next(Outcome::NoData, &urgent, 0);
+        assert_eq!(fired, State::Firing { since: 0 });
+        let waits = State::Normal.next(Outcome::Breached, &urgent, 0);
+        assert_eq!(waits, State::Pending { since: 0 });
+    }
 
     #[test]
     fn a_breach_waits_out_the_pending_period() {
