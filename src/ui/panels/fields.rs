@@ -731,8 +731,9 @@ pub fn apply(panel: &mut Value, form: &HashMap<String, String>) {
         let typed = form.get(&format!("o.{path}")).map(|v| v.trim()).unwrap_or_default();
         // A box left at its default adds nothing to a panel that never had the setting.
         let default = match input {
-            Input::Flag(on) => typed.is_empty() != *on,
-            Input::Choice(choices) => choices.first().is_some_and(|c| c.0 == typed),
+            // A cleared checkbox is an answer, so it is always written.
+            Input::Flag(_) => false,
+            Input::Choice(choices) => typed.is_empty() || choices.first().is_some_and(|c| c.0 == typed),
             _ => typed.is_empty(),
         };
         if default && get(panel, path).is_null() {
@@ -811,7 +812,7 @@ mod tests {
         let mut panel = json!({ "type": "annolist", "options": { "limit": 5 } });
         apply(&mut panel, &sent);
         assert_eq!(panel["options"], json!({ "limit": 5 }));
-        assert!(form(&json!({ "type": "timeseries" })).unwrap().is_empty());
+        assert!(form(&json!({ "type": "text" })).unwrap().is_empty());
     }
 
     #[test]
@@ -833,7 +834,7 @@ mod tests {
         apply(&mut panel, &sent);
         assert_eq!(
             panel["fieldConfig"]["defaults"],
-            json!({ "custom": { "stacking": { "mode": "percent" } }, "min": -1.5 })
+            json!({ "custom": { "spanNulls": false, "stacking": { "mode": "percent" } }, "min": -1.5 })
         );
         let mut stat = json!({ "type": "stat" });
         let sent: HashMap<String, String> = [("o-kind", "stat"), ("o.reduceOptions.calcs.0", "max")]
