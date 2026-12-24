@@ -310,8 +310,16 @@ pub(crate) async fn import(
 }
 
 async fn home(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
+    Ok(Json(match home_of(&pool, &me).await? {
+        Some(url) => json!({ "redirectUri": url }),
+        None => json!({ "dashboard": { "title": "Home", "panels": [] }, "meta": { "isHome": true } }),
+    }))
+}
+
+/// The address of the dashboard this account starts on, if one is chosen and may be seen.
+pub(crate) async fn home_of(pool: &PgPool, me: &Session) -> Result<Option<String>, Error> {
     // Own choice first, then a team's, then the org's. Team preferences use the negated team id.
-    let url: Option<String> = sqlx::query_scalar(
+    let url = sqlx::query_scalar(
         "SELECT '/d/' || d.uid || '/' || d.slug FROM preference p
          JOIN dashboard d ON d.org_id = p.org_id AND d.uid = p.data ->> 'homeDashboardUID'
          WHERE p.org_id = $1 AND access_level(d.id, d.folder_id, $2, $3) > 0
@@ -323,12 +331,9 @@ async fn home(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Er
     .bind(me.org_id)
     .bind(me.account_id)
     .bind(&me.org_role)
-    .fetch_optional(&pool)
+    .fetch_optional(pool)
     .await?;
-    Ok(Json(match url {
-        Some(url) => json!({ "redirectUri": url }),
-        None => json!({ "dashboard": { "title": "Home", "panels": [] }, "meta": { "isHome": true } }),
-    }))
+    Ok(url)
 }
 
 /// Puts the current shared definition over each linked variable the viewer may see.

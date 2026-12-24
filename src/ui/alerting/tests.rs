@@ -214,12 +214,17 @@ async fn firing_alerts_are_listed_with_their_contact_point_and_can_be_silenced(p
     assert!(html.contains("host=a") && !html.contains("<full>"));
     let (_, _, html) = send(&pool, "user", "/alerting/firing", None).await;
     assert!(!html.contains("/alerting/silences/new"));
+    let (_, _, html) = send(&pool, "superadmin", "/alerting/silences/new?matchers=host%3Da", None).await;
+    assert!(html.contains(">host=a</textarea>") && html.contains("Disk &#60;full&#62;"));
+    let (_, _, html) = send(&pool, "user", "/", None).await;
+    assert!(html.contains("Broken now") && html.contains("host=a"), "{html}");
+    sqlx::query("DELETE FROM alert_instance").execute(&pool).await.unwrap();
+    let (_, _, html) = send(&pool, "user", "/", None).await;
+    assert!(html.contains("Nothing fires right now"), "{html}");
     let (status, _, html) = send(&pool, "user", "/alerting/firing?filter=broken", None).await;
     assert!(status == 400 && html.contains("A filter looks like"));
     let (_, _, html) = send(&pool, "user", "/alerting/firing?filter=host%3Db", None).await;
     assert!(html.contains("No firing alert matches"));
-    let (_, _, html) = send(&pool, "superadmin", "/alerting/silences/new?matchers=host%3Da", None).await;
-    assert!(html.contains(">host=a</textarea>") && html.contains("Disk &#60;full&#62;"));
 }
 
 #[sqlx::test]

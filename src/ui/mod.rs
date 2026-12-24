@@ -43,7 +43,7 @@ use axum::{
     extract::{Path, Request, State},
     http::{HeaderValue, StatusCode, Uri, header},
     middleware::{self, Next},
-    response::{Html, IntoResponse, Response},
+    response::{Html, IntoResponse, Redirect, Response},
     routing::get,
 };
 use sqlx::PgPool;
@@ -171,6 +171,10 @@ struct User {
 #[template(path = "home.html")]
 struct Home {
     shell: Shell,
+    /// False while no rule runs, because then an empty list says nothing.
+    watched: bool,
+    /// The firing alerts as a piece of a page.
+    alerts: String,
 }
 
 #[derive(Template)]
@@ -257,10 +261,28 @@ async fn open(
 }
 
 async fn home(Extension(base): Extension<Base>, State(pool): State<PgPool>, me: Result<Session, Error>) -> Response {
-    match open(&base, &pool, me, "now").await {
-        Ok((shell, _)) => page(StatusCode::OK, &Home { shell }),
-        Err(status) => problem(base, status),
+    let (shell, me) = match open(&base, &pool, me, "now").await {
+        Ok(opened) => opened,
+        Err(status) => return problem(base, status),
+    };
+    match start(&base, &pool, me, shell).await {
+        Ok(response) => response,
+        Err(error) => problem(base, error.status()),
     }
+}
+
+/// The dashboard chosen to start on, else what fires now.
+async fn start(base: &Base, pool: &PgPool, me: Session, shell: Shell) -> Result<Response, Error> {
+    if let Some(url) = crate::dashboards::store::home_of(pool, &me).await? {
+        return Ok(Redirect::to(&base.url(&url)).into_response());
+    }
+    let watched = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM alert_rule WHERE org_id = $1 AND NOT is_paused)")
+        .bind(me.org_id)
+        .fetch_one(pool)
+        .await?;
+    let alerts = alerting::firing::now(&shell, me, pool.clone()).await?;
+    let home = Home { shell, watched, alerts };
+    Ok(page(StatusCode::OK, &home))
 }
 
 /// A developer page to review the chart component. Not in the navigation, superadmin only.

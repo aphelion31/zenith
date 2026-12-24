@@ -63,6 +63,38 @@ fn alert(found: &Value) -> Alert {
     }
 }
 
+fn grouped(found: &[Value]) -> Vec<Group> {
+    let group = |group: &Value| Group {
+        receiver: text(&group["receiver"]["name"]),
+        labels: line(&group["labels"]),
+        alerts: items(&group["alerts"]).map(alert).collect(),
+    };
+    found.iter().map(group).collect()
+}
+
+/// The list alone, for the start page.
+#[derive(Template)]
+#[template(path = "alerting_alerts.html")]
+struct Alerts<'a> {
+    shell: &'a Shell,
+    groups: Vec<Group>,
+    can_silence: bool,
+}
+
+/// Everything that fires and that this account may see, as a piece of a page. Empty when nothing does.
+pub(in crate::ui) async fn now(shell: &Shell, me: Session, pool: PgPool) -> Result<String, Error> {
+    let can_silence = me.require_editor().is_ok();
+    let found = status::notified_groups(me, State(pool), Query(Vec::new())).await?;
+    let groups = grouped(&found.0);
+    let alerts = Alerts {
+        shell,
+        groups,
+        can_silence,
+    };
+    let html = alerts.render();
+    html.map_err(|_| Error::new(StatusCode::INTERNAL_SERVER_ERROR, "The alerts could not be shown"))
+}
+
 pub(super) async fn page_of(
     Extension(base): Extension<Base>,
     State(pool): State<PgPool>,
@@ -86,21 +118,13 @@ pub(super) async fn page_of(
         Err(error) if error.status() == StatusCode::BAD_REQUEST => (error.status(), Vec::new(), error.to_string()),
         Err(error) => return problem(base, error.status()),
     };
-    let groups = found
-        .iter()
-        .map(|group| Group {
-            receiver: text(&group["receiver"]["name"]),
-            labels: line(&group["labels"]),
-            alerts: items(&group["alerts"]).map(alert).collect(),
-        })
-        .collect();
     page(
         status,
         &Firing {
             shell,
             filter,
             hide,
-            groups,
+            groups: grouped(&found),
             can_silence,
             error,
         },

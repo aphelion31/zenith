@@ -3,7 +3,7 @@
 //! Main functions: router. Side effects: Pauses and deletes rules through the rule API.
 
 mod contacts;
-mod firing;
+pub(super) mod firing;
 mod groups;
 mod history;
 mod import;
