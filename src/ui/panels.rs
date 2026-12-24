@@ -35,6 +35,7 @@ mod geomap;
 mod listing;
 mod live;
 mod logstable;
+pub mod narrow;
 mod news;
 mod nodegraph;
 mod plot;
