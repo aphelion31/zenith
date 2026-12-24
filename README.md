@@ -11,7 +11,7 @@ lists every capability in scope and whether it is done.
 | Variable | Meaning |
 | --- | --- |
 | `ZENITH_SSO_SECRET` | Required, at least 32 bytes. Shared with Orbit, signs the `x-orbit-sso` ticket |
-| `ZENITH_DATABASE_URL` | Required. PostgreSQL database owned by Zenith, migrated on start |
+| `ZENITH_DATABASE_URL` | Required. PostgreSQL database owned by Zenith, migrated on start. On the VPS its host is `zenith-postgres` |
 | `ZENITH_SECRET_KEY` | Required, at least 32 bytes. Encrypts data source credentials, keep it: without it they cannot be read |
 | `ZENITH_BIND` | Listen address, default `127.0.0.1:3000` |
 | `ZENITH_DASHBOARD_VERSIONS_TO_KEEP` | Versions kept per dashboard, default `20` |
