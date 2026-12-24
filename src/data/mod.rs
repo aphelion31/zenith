@@ -21,6 +21,7 @@ mod pyroscope;
 pub mod query;
 pub mod remote_write;
 pub mod ruler;
+mod shards;
 mod sigv4;
 mod socks;
 mod sql;
