@@ -805,8 +805,11 @@ fn query_hidden(target: &Value) -> bool {
 fn observed(frames: &[(String, Frame)], root: Option<&str>) -> Vec<Exemplar> {
     let mut out = Vec::new();
     for (_, frame) in frames.iter().filter(|(_, frame)| frame.exemplar) {
-        let column = |name: &str| frame.fields.iter().find(|f| f.name == name).map(|f| &f.values);
-        let (Some(Values::Time(times)), Some(Values::Number(values))) = (column("Time"), column("Value")) else {
+        // A series turned into exemplars has its own column names.
+        let columns = || frame.fields.iter().map(|f| &f.values);
+        let times = columns().find_map(|v| if let Values::Time(v) = v { Some(v) } else { None });
+        let values = columns().find_map(|v| if let Values::Number(v) = v { Some(v) } else { None });
+        let (Some(times), Some(values)) = (times, values) else {
             continue;
         };
         for (row, (time, value)) in times.iter().zip(values).enumerate() {

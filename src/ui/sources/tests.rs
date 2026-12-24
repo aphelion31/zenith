@@ -272,3 +272,15 @@ async fn tls_boxes_are_stored_on_the_source(pool: PgPool) {
     let (_, source) = call(&pool, "GET", "/api/datasources/uid/p", ADMIN, None).await;
     assert_eq!(source["jsonData"]["tlsSkipVerify"], true, "{source}");
 }
+
+#[sqlx::test]
+async fn an_influx_source_needs_the_fields_of_its_language(pool: PgPool) {
+    let try_it = async |fields: &str| {
+        let form = format!("name=I&url=http%3A%2F%2Finflux%3A8086&{fields}");
+        send(&pool, "superadmin", "/sources/new/influxdb", Some(&form)).await
+    };
+    let (status, _, html) = try_it("x_version=Flux&x_organization=o").await;
+    assert!(status == 400 && html.contains("Flux needs"), "{html}");
+    assert_eq!(try_it("x_version=InfluxQL").await.0, 400);
+    assert_eq!(try_it("x_version=InfluxQL&x_dbName=d").await.0, 303);
+}
