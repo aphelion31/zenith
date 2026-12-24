@@ -319,6 +319,7 @@ fn with_fields(frame: &Frame, fields: Vec<Field>) -> Frame {
         ref_id: frame.ref_id.clone(),
         name: frame.name.clone(),
         notice: frame.notice.clone(),
+        exemplar: frame.exemplar,
         fields,
     }
 }

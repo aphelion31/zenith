@@ -55,6 +55,8 @@ pub struct Frame {
     pub fields: Vec<Field>,
     /// A warning shown with the data, for example that rows were cut off.
     pub notice: Option<String>,
+    /// The rows are exemplars, single observations drawn as points over a chart.
+    pub exemplar: bool,
 }
 
 impl Frame {
@@ -64,6 +66,7 @@ impl Frame {
             name: name.into(),
             fields,
             notice: None,
+            exemplar: false,
         }
     }
 
@@ -97,6 +100,9 @@ impl Frame {
         let mut schema = json!({ "refId": ref_id, "name": self.name, "fields": fields });
         if let Some(text) = &self.notice {
             schema["meta"] = json!({ "notices": [{ "severity": "warning", "text": text }] });
+        }
+        if self.exemplar {
+            schema["meta"]["custom"] = json!({ "resultType": "exemplar" });
         }
         json!({ "schema": schema, "data": { "values": values } })
     }
