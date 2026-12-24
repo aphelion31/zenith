@@ -176,6 +176,12 @@ async fn read(me: Session, State(pool): State<PgPool>) -> Result<Json<Policy>, E
     Ok(Json(load(&pool, me.org_id).await?))
 }
 
+/// Replaces the policy tree with the one from a provisioning file.
+pub async fn provision(me: Session, pool: PgPool, tree: serde_json::Value) -> anyhow::Result<()> {
+    let _ = save(me, State(pool), Json(serde_json::from_value(tree)?)).await?;
+    Ok(())
+}
+
 async fn save(
     me: Session,
     State(pool): State<PgPool>,

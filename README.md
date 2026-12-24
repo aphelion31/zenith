@@ -55,6 +55,11 @@ Live updates: open a WebSocket at `/api/live/ws` and send `{"subscribe": "dashbo
 | `ZENITH_TRACING_OPENTELEMETRY_OTLP_ADDRESS` | OTLP over HTTP collector, such as `http://collector:4318` |
 
 On the public port `/metrics` needs a superadmin.
+- `alerting/*.yaml`: `groups` (`folder`, `name`, `interval`, `rules` with a `uid` each), `policies` and
+  `muteTimes`, in the shapes of the alerting provisioning API.
+
+Strings in the YAML files may use `$NAME`, `${NAME}` or `$__env{NAME}` for environment variables, and
+`$$` for a dollar sign.
 
 ## Tests
 

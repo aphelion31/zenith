@@ -135,7 +135,7 @@ struct NewFolder {
 }
 
 /// The uid of the folder with this uid, or else this top-level title. Creates it when missing.
-pub(super) async fn ensure(me: &Session, pool: &PgPool, name: &str, uid: Option<&str>) -> Result<String, Error> {
+pub async fn ensure(me: &Session, pool: &PgPool, name: &str, uid: Option<&str>) -> Result<String, Error> {
     let found: Option<String> = sqlx::query_scalar(
         "SELECT uid FROM folder WHERE org_id = $1
          AND (uid = $2 OR ($2::text IS NULL AND title = $3 AND parent_id IS NULL)) ORDER BY id LIMIT 1",
