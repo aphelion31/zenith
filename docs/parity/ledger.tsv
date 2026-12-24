@@ -1819,11 +1819,11 @@ toggle	connectionsFilterSidebar	done	The add source page has a box that narrows 
 toggle	crashDetection	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
 toggle	createAlertRuleFromPanel	done	A panel shown on its own starts a rule from its first query
 toggle	cujTracking	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
-toggle	dashboard.notebookAnnotations	todo	A dashboard panel cannot be added to a notebook, so its annotations are not copied either
-toggle	dashboard.notebookComments	todo	Notebook cells cannot be commented on
+toggle	dashboard.notebookAnnotations	done
+toggle	dashboard.notebookComments	done
 toggle	dashboard.notebookCreatePage	n/a	Depends on the hosted upstream assistant service
-toggle	dashboard.notebookFolders	todo	Notebooks cannot be organised in folders
-toggle	dashboard.notebooks	todo	Notebooks have pages but no API, code cells or panels taken from dashboards
+toggle	dashboard.notebookFolders	done
+toggle	dashboard.notebooks	done
 toggle	dashboard.vectorSearch	n/a	Semantic ranking by the upstream unified storage and its embedding model, Zenith searches dashboards in PostgreSQL
 toggle	dashboardLevelTimeMacros	done	__from and __to always follow the dashboard time range
 toggle	dashboardLibrary	done
