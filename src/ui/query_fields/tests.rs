@@ -98,3 +98,24 @@ fn an_elasticsearch_query_gets_ids_and_something_to_group_by() {
     finish("elasticsearch", &mut logs);
     assert!(logs["bucketAggs"].is_null());
 }
+
+#[test]
+fn the_logs_builder_writes_the_kql() {
+    let mut target = json!({ "azureLogAnalytics": { "query": "kept" } });
+    finish("grafana-azure-monitor-datasource", &mut target);
+    assert_eq!(target["azureLogAnalytics"]["query"], "kept");
+    target["azureLogAnalytics"]["builder"] = json!({ "table": "Heartbeat", "columns": ["Computer"],
+        "filters": "Level == \"Error\"\n\nValue > 1", "limit": 5 });
+    finish("grafana-azure-monitor-datasource", &mut target);
+    assert_eq!(
+        target["azureLogAnalytics"]["query"],
+        "Heartbeat\n| where Level == \"Error\"\n| where Value > 1\n| project Computer\n| take 5"
+    );
+    target["azureLogAnalytics"]["builder"]["groupBy"] = json!(["Computer", "Level"]);
+    finish("grafana-azure-monitor-datasource", &mut target);
+    let query = target["azureLogAnalytics"]["query"].as_str().unwrap();
+    assert!(
+        query.contains("summarize count() by Computer, Level") && !query.contains("project"),
+        "{query}"
+    );
+}
