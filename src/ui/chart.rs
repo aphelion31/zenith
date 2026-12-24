@@ -8,6 +8,8 @@ use std::{
 
 use askama::Template;
 
+use super::options::{Level, Options};
+
 #[derive(Clone, Copy, PartialEq)]
 pub enum Kind {
     Line,
@@ -29,6 +31,7 @@ pub struct Chart {
     pub unit: String,
     pub kind: Kind,
     pub series: Vec<Series>,
+    pub options: Options,
 }
 
 const TICK_GAPS: f64 = 4.0;
@@ -62,6 +65,8 @@ struct Plot {
     lines: Vec<(usize, String)>,
     marks: Vec<Mark>,
     bars: Vec<Bar>,
+    /// (height, level class, label) of threshold lines.
+    limits: Vec<(String, &'static str, String)>,
     /// Left edge and width in percent of the plot.
     gaps: Vec<(String, String)>,
 }
@@ -91,6 +96,9 @@ struct Bar {
 struct Stat<'a> {
     name: &'a str,
     value: Option<String>,
+    level: &'static str,
+    words: String,
+    calc: Option<&'static str>,
     t: Option<i64>,
     at: String,
 }
@@ -128,14 +136,32 @@ impl Chart {
             .zip(&data)
             .filter(|_| stat)
             .map(|(s, d)| {
-                let latest = d.last_key_value();
+                let values: Vec<Option<f64>> = d.values().copied().collect();
+                // The latest reading stands even when it is missing, unless the panel asks otherwise.
+                let value = match self.options.calc_label() {
+                    None if !self.options.named_calc() => values.last().copied().flatten(),
+                    _ => self.options.reduce(&values),
+                };
+                let (level, words) = value.map(|v| self.options.level(v)).unwrap_or_default();
+                let mapped = self.options.map(value.map(|v| v.to_string()).as_deref());
+                let level = mapped
+                    .as_ref()
+                    .map_or(level, |m| if m.1 == Level::Plain { level } else { m.1 });
+                let at = self
+                    .options
+                    .calc_label()
+                    .is_none()
+                    .then(|| d.last_key_value())
+                    .flatten()
+                    .map(|l| *l.0);
                 Stat {
                     name: &s.name,
-                    value: latest.and_then(|(_, v)| *v).map(number),
-                    t: latest.map(|(t, _)| *t),
-                    at: latest
-                        .map(|(t, _)| format!("{} UTC", clock(*t, true)))
-                        .unwrap_or_default(),
+                    value: mapped.map(|m| m.0).or_else(|| value.map(number)),
+                    level: level.class(),
+                    words,
+                    calc: self.options.calc_label(),
+                    t: at,
+                    at: at.map(|t| format!("{} UTC", clock(t, true))).unwrap_or_default(),
                 }
             })
             .collect();
@@ -164,7 +190,7 @@ impl Chart {
             title: &self.title,
             unit: &self.unit,
             stat,
-            plot: (drawn && !empty).then(|| plot(self.kind == Kind::Bar, &data, &times, dated)),
+            plot: (drawn && !empty).then(|| plot(self.kind == Kind::Bar, &data, &times, dated, &self.options)),
             stats,
             table: table.filter(|_| !empty || self.kind == Kind::Table),
             folded: drawn,
@@ -209,13 +235,27 @@ impl Chart {
     }
 }
 
-fn plot(bar: bool, data: &[BTreeMap<i64, Option<f64>>], times: &[i64], dated: bool) -> Plot {
+fn plot(bar: bool, data: &[BTreeMap<i64, Option<f64>>], times: &[i64], dated: bool, options: &Options) -> Plot {
     let known = || data.iter().flat_map(|d| d.values().flatten().copied());
     let mut low = known().fold(f64::INFINITY, f64::min);
     let mut high = known().fold(f64::NEG_INFINITY, f64::max);
     if bar {
         (low, high) = (low.min(0.0), high.max(0.0));
     }
+    let limits: Vec<(f64, Level)> = options
+        .steps
+        .iter()
+        .filter(|_| options.lines)
+        .filter_map(|s| Some((options.bound(s).filter(|v| v.abs() < LIMIT)?, s.level)))
+        .collect();
+    for (bound, _) in &limits {
+        (low, high) = (low.min(*bound), high.max(*bound));
+    }
+    low = options.min.filter(|v| v.abs() < LIMIT).map_or(low, |min| min.min(low));
+    high = options
+        .max
+        .filter(|v| v.abs() < LIMIT)
+        .map_or(high, |max| max.max(high));
     if high - low <= high.abs().max(low.abs()) * 1e-9 {
         let pad = if high == 0.0 { 1.0 } else { high.abs() * 0.1 };
         (low, high) = (if bar { low } else { low - pad }, high + pad);
@@ -239,6 +279,10 @@ fn plot(bar: bool, data: &[BTreeMap<i64, Option<f64>>], times: &[i64], dated: bo
     };
 
     let mut plot = Plot { bar, ..Plot::default() };
+    plot.limits = limits
+        .iter()
+        .map(|&(v, level)| (pct(y(v)), level.class(), number(v)))
+        .collect();
     for n in 0..=((high - low) / step).round() as usize {
         let v = low + step * n as f64;
         plot.y.push(Tick {
@@ -358,7 +402,7 @@ fn trimmed(v: f64, decimals: usize) -> String {
 }
 
 /// A measured value: up to two decimals, more for small numbers.
-fn number(v: f64) -> String {
+pub fn number(v: f64) -> String {
     let decimals = if v == 0.0 || v.abs() >= 1.0 {
         2
     } else {
@@ -408,6 +452,7 @@ mod tests {
             title: "Response time".into(),
             unit: "ms".into(),
             kind,
+            options: Options::default(),
             series: vec![Series {
                 name: "api".into(),
                 points: values
@@ -507,5 +552,32 @@ mod tests {
         c.id = "a\"b)".into();
         let html = c.render().unwrap();
         assert!(!html.contains("<script>") && !html.contains("<img>") && !html.contains("a\"b)"));
+    }
+
+    #[test]
+    fn stat_applies_reducer_thresholds_and_mappings() {
+        let mut c = chart(Kind::Stat, &[Some(90.0), Some(10.0)]);
+        c.options = Options::read(&serde_json::json!({
+            "options": { "reduceOptions": { "calcs": ["max"] } },
+            "fieldConfig": { "defaults": { "thresholds": { "steps": [
+                { "color": "green", "value": null }, { "color": "red", "value": 80 }] } } },
+        }));
+        let html = c.render().unwrap();
+        for part in [">90</strong>", "Highest", "at or above 80", "level-bad"] {
+            assert!(html.contains(part), "missing {part} in {html}");
+        }
+    }
+
+    #[test]
+    fn threshold_lines_are_drawn_when_the_panel_asks() {
+        let mut c = chart(Kind::Line, &[Some(1.0), Some(2.0)]);
+        c.options = Options::read(&serde_json::json!({ "fieldConfig": { "defaults": {
+            "custom": { "thresholdsStyle": { "mode": "line" } },
+            "thresholds": { "steps": [{ "color": "green", "value": null }, { "color": "red", "value": 50 }] } } } }));
+        let html = c.render().unwrap();
+        assert!(
+            html.contains("class=\"threshold level-bad\"") && html.contains("Threshold 50"),
+            "{html}"
+        );
     }
 }

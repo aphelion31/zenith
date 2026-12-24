@@ -1,0 +1,575 @@
+//! Dashboard variables: their options, what is picked, and their substitution into panels.
+//! Dependencies: data (query, lookup), regex.
+//! Main functions: resolve, Variables::apply, Variables::title. Side effects: Queries data sources.
+
+use std::sync::LazyLock;
+
+use regex::{Captures, Regex};
+use serde_json::{Value, json};
+use sqlx::PgPool;
+
+use crate::{
+    data::{
+        lookup,
+        query::{Range, duration, run_queries},
+    },
+    frame::Values,
+    session::Session,
+};
+
+/// The value the "All" option travels as.
+pub const ALL: &str = "$__all";
+const MAX_VARIABLES: usize = 30;
+const MAX_OPTIONS: usize = 1000;
+
+static REFERENCE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"\$\{(\w+)(?::(\w+))?\}|\[\[(\w+)(?::(\w+))?\]\]|\$(\w+)").expect("variable pattern compiles")
+});
+
+pub struct Variable {
+    pub name: String,
+    pub label: String,
+    /// Free text instead of a list.
+    pub free: bool,
+    pub multi: bool,
+    pub hidden: bool,
+    /// (text, value, picked)
+    pub options: Vec<(String, String, bool)>,
+    picked: Vec<String>,
+    all_value: Option<String>,
+    pub error: Option<String>,
+}
+
+/// How a value is written into the place that names it.
+#[derive(Clone, Copy, PartialEq)]
+enum Style {
+    Text,
+    Raw,
+    /// Prometheus and Loki, where several values become a regular expression.
+    Pattern,
+    Sql {
+        mysql: bool,
+    },
+}
+
+pub struct Variables {
+    pub list: Vec<Variable>,
+    builtins: Vec<(&'static str, String)>,
+    /// (uid, kind) of the org's data sources.
+    sources: Vec<(String, String)>,
+}
+
+fn text(value: &Value) -> String {
+    match value {
+        Value::String(s) => s.clone(),
+        Value::Number(n) => n.to_string(),
+        Value::Bool(b) => b.to_string(),
+        _ => String::new(),
+    }
+}
+
+/// `a, b, Shown : c` into (text, value) pairs. `\,` is a literal comma.
+fn custom(list: &str) -> Vec<(String, String)> {
+    list.replace("\\,", "\u{1}")
+        .split(',')
+        .map(|item| item.replace('\u{1}', ",").trim().to_owned())
+        .filter(|item| !item.is_empty())
+        .map(|item| match item.split_once(" : ") {
+            Some((text, value)) => (text.trim().to_owned(), value.trim().to_owned()),
+            None => (item.clone(), item),
+        })
+        .collect()
+}
+
+/// The variable's `regex` setting keeps matching values, or the first captured group of them.
+fn filtered(values: Vec<(String, String)>, pattern: &str) -> Result<Vec<(String, String)>, String> {
+    let pattern = pattern
+        .strip_prefix('/')
+        .map_or(pattern, |p| p.rsplit_once('/').map_or(p, |p| p.0));
+    if pattern.is_empty() {
+        return Ok(values);
+    }
+    let pattern = Regex::new(pattern).map_err(|_| "The filter pattern of this variable is not valid")?;
+    Ok(values
+        .into_iter()
+        .filter_map(|(text, value)| {
+            let found = pattern.captures(&value)?;
+            Some(match found.get(1) {
+                Some(group) => (group.as_str().to_owned(), group.as_str().to_owned()),
+                None => (text, value),
+            })
+        })
+        .collect())
+}
+
+fn percent(value: &str) -> String {
+    value
+        .bytes()
+        .map(|b| match b {
+            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'-' | b'.' | b'_' => char::from(b).to_string(),
+            _ => format!("%{b:02X}"),
+        })
+        .collect()
+}
+
+/// `label_values(label)`, `label_values(selector, label)` and `metrics(pattern)`.
+async fn label_query(
+    pool: &PgPool,
+    org_id: i64,
+    source: (&str, &str),
+    query: &str,
+    range: Range,
+) -> Result<Vec<String>, String> {
+    let (uid, kind) = source;
+    let inside = |name: &str| query.trim().strip_prefix(name)?.strip_prefix('(')?.strip_suffix(')');
+    let (label, selector, pattern) = if let Some(args) = inside("label_values") {
+        match args.rsplit_once(',') {
+            Some((selector, label)) => (label.trim(), selector.trim(), ""),
+            None => (args.trim(), "", ""),
+        }
+    } else if let Some(pattern) = inside("metrics") {
+        ("__name__", "", pattern.trim())
+    } else {
+        return Err("Zenith reads label_values(...) and metrics(...) queries for this data source".into());
+    };
+    if label.is_empty() || !label.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+        return Err("That label name is not valid".into());
+    }
+    let loki = kind == "loki";
+    // Loki counts in nanoseconds, Prometheus in seconds.
+    let (from, to) = if loki {
+        (range.from.saturating_mul(1_000_000), range.to.saturating_mul(1_000_000))
+    } else {
+        (range.from / 1000, range.to / 1000)
+    };
+    let prefix = if loki { "loki/api/v1" } else { "api/v1" };
+    let mut path = format!("{prefix}/label/{label}/values?start={from}&end={to}");
+    if !selector.is_empty() {
+        let key = if loki { "query" } else { "match%5B%5D" };
+        path.push_str(&format!("&{key}={}", percent(selector)));
+    }
+    let answer = lookup(pool, org_id, uid, &path).await?;
+    let values = answer["data"].as_array().into_iter().flatten().map(text);
+    filtered(values.map(|v| (v.clone(), v)).collect(), pattern).map(|v| v.into_iter().map(|v| v.1).collect())
+}
+
+/// SQL and other query sources: the first text column, or `__text` and `__value`.
+async fn table_query(
+    pool: &PgPool,
+    org_id: i64,
+    uid: &str,
+    query: &str,
+    range: Range,
+) -> Result<Vec<(String, String)>, String> {
+    let request = json!({ "refId": "A", "datasource": { "uid": uid }, "rawSql": query, "format": "table",
+                          "scenarioId": "csv_metric_values", "stringInput": query });
+    let mut results = run_queries(pool, org_id, vec![request], range)
+        .await
+        .map_err(|e| e.to_string())?;
+    let frames = results.remove("A").unwrap_or_else(|| Ok(Vec::new()))?;
+    let Some(frame) = frames.first() else {
+        return Ok(Vec::new());
+    };
+    let column = |values: &Values| -> Vec<String> {
+        match values {
+            Values::Text(v) => v.iter().flatten().cloned().collect(),
+            Values::Number(v) => v.iter().flatten().map(f64::to_string).collect(),
+            Values::Bool(v) => v.iter().flatten().map(bool::to_string).collect(),
+            Values::Time(v) => v.iter().flatten().map(i64::to_string).collect(),
+        }
+    };
+    let named = |name: &str| frame.fields.iter().find(|f| f.name == name).map(|f| column(&f.values));
+    let first = frame.fields.iter().find(|f| !matches!(f.values, Values::Time(_)));
+    let values = named("__value")
+        .or_else(|| first.map(|f| column(&f.values)))
+        .unwrap_or_default();
+    let texts = named("__text").unwrap_or_else(|| values.clone());
+    Ok(texts.into_iter().zip(values).collect())
+}
+
+/// A step that gives about `points` points over the range, at least ten seconds.
+fn step(range: Range, points: i64) -> String {
+    let secs = ((range.to - range.from) / 1000 / points.max(1)).max(10);
+    match secs {
+        s if s % 3600 == 0 => format!("{}h", s / 3600),
+        s if s % 60 == 0 => format!("{}m", s / 60),
+        s => format!("{s}s"),
+    }
+}
+
+/// Works out every variable of the dashboard. `chosen` holds the `var-<name>` address parameters.
+/// Variables resolve in order, so a later one may use an earlier one in its query.
+pub async fn resolve(
+    pool: &PgPool,
+    me: &Session,
+    board: &Value,
+    chosen: &[(String, String)],
+    range: Range,
+) -> Result<Variables, sqlx::Error> {
+    let sources: Vec<(String, String, String, bool)> =
+        // Only sources the viewer may query, else a variable would show what is behind a closed one.
+        sqlx::query_as(
+            "SELECT uid, kind, name, is_default FROM data_source
+             WHERE org_id = $1 AND resource_level(org_id, 'datasources', id, $2, $3) >= 1 ORDER BY name",
+        )
+        .bind(me.org_id)
+        .bind(me.account_id)
+        .bind(&me.org_role)
+        .fetch_all(pool)
+        .await?;
+    let span = (range.to - range.from).max(1000);
+    let interval = (span / 200).max(1000);
+    let builtins = vec![
+        ("__interval_ms", interval.to_string()),
+        ("__interval", format!("{}s", interval / 1000)),
+        ("__rate_interval", format!("{}s", (interval / 1000 + 15).max(60))),
+        ("__range_ms", span.to_string()),
+        ("__range_s", (span / 1000).to_string()),
+        ("__range", format!("{}s", span / 1000)),
+        ("__from", range.from.to_string()),
+        ("__to", range.to.to_string()),
+    ];
+    let mut vars = Variables {
+        list: Vec::new(),
+        builtins,
+        sources: sources.iter().map(|s| (s.0.clone(), s.1.clone())).collect(),
+    };
+    let entries = board["templating"]["list"].as_array().into_iter().flatten();
+    for entry in entries.take(MAX_VARIABLES) {
+        let name = text(&entry["name"]);
+        let kind = entry["type"].as_str().unwrap_or("query");
+        if name.is_empty() || kind == "adhoc" {
+            continue;
+        }
+        let query = entry["query"]
+            .as_str()
+            .or_else(|| entry["query"]["query"].as_str())
+            .or_else(|| entry["query"]["rawSql"].as_str())
+            .unwrap_or_default();
+        let mut error = None;
+        let mut options = match kind {
+            "custom" => custom(query),
+            "constant" => vec![(query.to_owned(), query.to_owned())],
+            "interval" => {
+                let mut list = custom(query);
+                if entry["auto"].as_bool().unwrap_or_default() {
+                    let points = entry["auto_count"].as_i64().unwrap_or(30);
+                    list.insert(0, ("auto".into(), step(range, points)));
+                }
+                list.retain(|(_, value)| duration(value).is_some());
+                list
+            }
+            "datasource" => sources
+                .iter()
+                .filter(|s| s.1 == query)
+                .map(|s| (s.2.clone(), s.0.clone()))
+                .collect(),
+            "textbox" => Vec::new(),
+            _ => {
+                let named = vars.fill_text(&text(if entry["datasource"].is_object() {
+                    &entry["datasource"]["uid"]
+                } else {
+                    &entry["datasource"]
+                }));
+                let source = sources
+                    .iter()
+                    .find(|s| s.0 == named || s.2 == named)
+                    .or_else(|| sources.iter().find(|s| s.3 && (named.is_empty() || named == "default")));
+                let found = match source {
+                    None => Err("Its data source was not found".into()),
+                    Some(s) if s.1 == "prometheus" || s.1 == "loki" => {
+                        let query = vars.fill(query, Style::Raw);
+                        label_query(pool, me.org_id, (&s.0, &s.1), &query, range)
+                            .await
+                            .map(|v| v.into_iter().map(|v| (v.clone(), v)).collect())
+                    }
+                    Some(s) => {
+                        let style = Style::Sql { mysql: s.1 == "mysql" };
+                        table_query(pool, me.org_id, &s.0, &vars.fill(query, style), range).await
+                    }
+                };
+                found
+                    .and_then(|list| filtered(list, entry["regex"].as_str().unwrap_or_default()))
+                    .unwrap_or_else(|message| {
+                        error = Some(message);
+                        Vec::new()
+                    })
+            }
+        };
+        options.dedup_by(|a, b| a.1 == b.1);
+        options.truncate(MAX_OPTIONS);
+        match entry["sort"].as_u64() {
+            Some(1 | 5) => options.sort_by_key(|o| o.0.to_lowercase()),
+            Some(2 | 6) => options.sort_by_key(|o| std::cmp::Reverse(o.0.to_lowercase())),
+            Some(3) => options.sort_by_key(|o| o.0.parse::<i64>().unwrap_or(i64::MAX)),
+            Some(4) => options.sort_by_key(|o| std::cmp::Reverse(o.0.parse::<i64>().unwrap_or(i64::MIN))),
+            _ => {}
+        }
+
+        let free = kind == "textbox";
+        let multi = entry["multi"].as_bool().unwrap_or_default();
+        if entry["includeAll"].as_bool().unwrap_or_default() {
+            options.insert(0, ("All".into(), ALL.into()));
+        }
+        // Only listed values are accepted, so an address cannot put arbitrary text into a query.
+        let allowed = |value: &String| free || options.iter().any(|o| &o.1 == value);
+        let from_address: Vec<String> = chosen
+            .iter()
+            .filter(|(key, _)| key.strip_prefix("var-") == Some(name.as_str()))
+            .map(|(_, value)| value.clone())
+            .filter(allowed)
+            .collect();
+        let stored = match &entry["current"]["value"] {
+            Value::Array(list) => list.iter().map(text).collect(),
+            Value::Null => Vec::new(),
+            value => vec![text(value)],
+        };
+        let stored: Vec<String> = stored.into_iter().filter(allowed).collect();
+        let mut picked = if !from_address.is_empty() { from_address } else { stored };
+        if picked.is_empty() {
+            picked = match options.first() {
+                Some(first) => vec![first.1.clone()],
+                None if free => vec![query.to_owned()],
+                // The query failed, the saved choice is better than nothing.
+                None => vec![text(&entry["current"]["value"])],
+            };
+        }
+        if !multi {
+            picked.truncate(1);
+        }
+        let label = text(&entry["label"]);
+        vars.list.push(Variable {
+            label: if label.is_empty() { name.clone() } else { label },
+            name,
+            free,
+            multi,
+            hidden: kind == "constant" || entry["hide"].as_u64() == Some(2),
+            options: options
+                .into_iter()
+                .map(|(text, value)| {
+                    let on = picked.contains(&value);
+                    (text, value, on)
+                })
+                .collect(),
+            picked,
+            all_value: entry["allValue"].as_str().filter(|v| !v.is_empty()).map(str::to_owned),
+            error,
+        });
+    }
+    Ok(vars)
+}
+
+impl Variable {
+    /// The text of a free variable.
+    pub fn value(&self) -> &str {
+        self.picked.first().map(String::as_str).unwrap_or_default()
+    }
+
+    fn written(&self, format: &str, style: Style) -> String {
+        let all = self.picked.iter().any(|v| v == ALL);
+        if all && let Some(value) = &self.all_value {
+            return value.clone();
+        }
+        let values: Vec<&str> = if all {
+            self.options
+                .iter()
+                .filter(|o| o.1 != ALL)
+                .map(|o| o.1.as_str())
+                .collect()
+        } else {
+            self.picked.iter().map(String::as_str).collect()
+        };
+        let shown = || {
+            let texts = self.options.iter().filter(|o| o.2).map(|o| o.0.as_str());
+            let texts: Vec<&str> = texts.collect();
+            if texts.is_empty() {
+                values.join(", ")
+            } else {
+                texts.join(", ")
+            }
+        };
+        let several = self.multi || all;
+        let quoted = |mysql: bool| {
+            let escape = |v: &&str| {
+                let v = if mysql {
+                    v.replace('\\', "\\\\")
+                } else {
+                    (*v).to_owned()
+                };
+                v.replace('\'', "''")
+            };
+            values.iter().map(escape).collect::<Vec<_>>()
+        };
+        let pattern = || {
+            let escaped: Vec<String> = values.iter().map(|v| regex::escape(v)).collect();
+            if several && escaped.len() > 1 {
+                format!("({})", escaped.join("|"))
+            } else {
+                escaped.concat()
+            }
+        };
+        match (format, style) {
+            ("text", _) | ("", Style::Text) => shown(),
+            ("raw" | "csv", _) => values.join(","),
+            ("pipe", _) => values.join("|"),
+            ("regex", _) => pattern(),
+            ("singlequote", _) => quoted(false)
+                .iter()
+                .map(|v| format!("'{v}'"))
+                .collect::<Vec<_>>()
+                .join(","),
+            ("sqlstring", Style::Sql { mysql }) => quoted(mysql)
+                .iter()
+                .map(|v| format!("'{v}'"))
+                .collect::<Vec<_>>()
+                .join(","),
+            ("doublequote", _) => values
+                .iter()
+                .map(|v| format!("\"{}\"", v.replace('"', "\\\"")))
+                .collect::<Vec<_>>()
+                .join(","),
+            ("json", _) => json!(values).to_string(),
+            ("percentencode", _) => percent(&values.join(",")),
+            (_, Style::Sql { mysql }) if several => quoted(mysql)
+                .iter()
+                .map(|v| format!("'{v}'"))
+                .collect::<Vec<_>>()
+                .join(","),
+            (_, Style::Sql { mysql }) => quoted(mysql).concat(),
+            (_, Style::Pattern) if several => pattern(),
+            _ if several && values.len() > 1 => format!("{{{}}}", values.join(",")),
+            _ => values.concat(),
+        }
+    }
+}
+
+impl Variables {
+    fn fill(&self, template: &str, style: Style) -> String {
+        REFERENCE
+            .replace_all(template, |found: &Captures| {
+                let group = |i: usize| found.get(i).map(|m| m.as_str());
+                let name = group(1).or(group(3)).or(group(5)).unwrap_or_default();
+                let format = group(2).or(group(4)).unwrap_or_default();
+                if let Some(variable) = self.list.iter().find(|v| v.name == name) {
+                    return variable.written(format, style);
+                }
+                match self.builtins.iter().find(|b| b.0 == name) {
+                    Some(builtin) => builtin.1.clone(),
+                    // Not ours, such as a data source macro.
+                    None => found[0].to_owned(),
+                }
+            })
+            .into_owned()
+    }
+
+    fn fill_text(&self, template: &str) -> String {
+        self.fill(template, Style::Raw)
+    }
+
+    fn walk(&self, value: &mut Value, style: Style) {
+        match value {
+            Value::String(s) if s.contains('$') || s.contains("[[") => *s = self.fill(s, style),
+            Value::Array(items) => items.iter_mut().for_each(|item| self.walk(item, style)),
+            Value::Object(map) => map.values_mut().for_each(|item| self.walk(item, style)),
+            _ => {}
+        }
+    }
+
+    /// The panel as it is to be drawn: every reference replaced, in the way its place needs.
+    pub fn apply(&self, panel: &Value) -> Value {
+        let mut panel = panel.clone();
+        let Some(map) = panel.as_object_mut() else {
+            return panel;
+        };
+        if let Some(source) = map.get_mut("datasource") {
+            self.walk(source, Style::Raw);
+        }
+        let inherited = map.get("datasource").cloned().unwrap_or_default();
+        for (key, value) in map.iter_mut() {
+            match key.as_str() {
+                "datasource" => {}
+                "targets" => {
+                    for target in value.as_array_mut().into_iter().flatten() {
+                        if let Some(source) = target.get_mut("datasource") {
+                            self.walk(source, Style::Raw);
+                        }
+                        let source = if target["datasource"].is_null() {
+                            &inherited
+                        } else {
+                            &target["datasource"]
+                        };
+                        let uid = source.as_str().or_else(|| source["uid"].as_str()).unwrap_or_default();
+                        let style = match self.sources.iter().find(|s| s.0 == uid).map(|s| s.1.as_str()) {
+                            Some("prometheus" | "loki") => Style::Pattern,
+                            Some("mysql") => Style::Sql { mysql: true },
+                            Some("postgres" | "grafana-postgresql-datasource") => Style::Sql { mysql: false },
+                            _ => Style::Raw,
+                        };
+                        self.walk(target, style);
+                    }
+                }
+                _ => self.walk(value, Style::Text),
+            }
+        }
+        panel
+    }
+
+    pub fn title(&self, template: &str) -> String {
+        self.fill(template, Style::Text)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn one(multi: bool, picked: &[&str]) -> Variables {
+        let options = ["a.b", "o'k", ALL]
+            .iter()
+            .map(|v| ((*v).to_owned(), (*v).to_owned(), picked.contains(v)))
+            .collect();
+        Variables {
+            list: vec![Variable {
+                name: "h".into(),
+                label: "h".into(),
+                free: false,
+                multi,
+                hidden: false,
+                options,
+                picked: picked.iter().map(|v| (*v).to_owned()).collect(),
+                all_value: None,
+                error: None,
+            }],
+            builtins: vec![("__range", "60s".into())],
+            sources: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn values_are_written_the_way_their_place_needs() {
+        let sql = Style::Sql { mysql: false };
+        let vars = one(false, &["o'k"]);
+        assert_eq!(vars.fill("x='$h'", sql), "x='o''k'");
+        assert_eq!(
+            vars.fill("${h} [[h]] ${h:csv} $__range $other", Style::Raw),
+            "o'k o'k o'k 60s $other"
+        );
+        let vars = one(true, &["a.b", "o'k"]);
+        assert_eq!(vars.fill("$h", sql), "'a.b','o''k'");
+        assert_eq!(vars.fill("$h", Style::Pattern), r"(a\.b|o'k)");
+        assert_eq!(vars.fill("$h", Style::Raw), "{a.b,o'k}");
+        assert_eq!(vars.title("on $h"), "on a.b, o'k");
+        assert_eq!(one(true, &[ALL]).fill("$h", Style::Pattern), r"(a\.b|o'k)");
+    }
+
+    #[test]
+    fn custom_lists_and_filters_parse() {
+        let pairs = custom(r"a, Two : 2 ,x\,y,");
+        let values: Vec<&str> = pairs.iter().map(|p| p.1.as_str()).collect();
+        assert_eq!(values, ["a", "2", "x,y"]);
+        assert_eq!(pairs[1].0, "Two");
+        let kept = filtered(custom("web-1,web-2,db-1"), "/web-(\\d)/").unwrap();
+        assert_eq!(kept.iter().map(|p| p.1.as_str()).collect::<Vec<_>>(), ["1", "2"]);
+        assert!(filtered(custom("a"), "(").is_err());
+    }
+}

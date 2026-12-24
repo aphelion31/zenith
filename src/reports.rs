@@ -18,7 +18,7 @@ use crate::{
     data::query::{Range, instant, run_queries},
     error::Error,
     session::Session,
-    ui::{default_source, panel_queries, panels},
+    ui::{board_panels, default_source, panel_queries},
 };
 
 const MAX_DASHBOARDS: usize = 10;
@@ -276,7 +276,7 @@ async fn tables(pool: &PgPool, org_id: i64, item: &Item, settings: &Settings) ->
     };
     let default = default_source(pool, org_id).await?;
     let mut found = Vec::new();
-    for panel in panels(&board) {
+    for panel in board_panels(&board) {
         let (queries, hidden) = panel_queries(panel, default.as_deref(), range);
         if queries.is_empty() {
             continue;

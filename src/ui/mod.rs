@@ -5,7 +5,12 @@
 
 pub mod chart;
 mod dashboards;
-pub use dashboards::{default_source, panels, queries as panel_queries};
+mod markdown;
+mod options;
+mod panels;
+mod variables;
+
+pub use dashboards::{default_source, panels as board_panels, queries as panel_queries};
 
 use std::{
     hash::{DefaultHasher, Hash as _, Hasher as _},
@@ -259,6 +264,7 @@ fn samples() -> [Chart; 4] {
         unit: unit.into(),
         kind,
         series,
+        options: Default::default(),
     };
     let api = [
         120.0, 132.0, 128.0, 190.0, 410.0, 388.0, 0.0, 0.0, 160.0, 141.0, 133.0, 127.0,

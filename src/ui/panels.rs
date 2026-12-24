@@ -1,0 +1,627 @@
+//! Panel types beyond the plain chart: gauge, bar gauge, pie, histogram, heatmap, state timeline and
+//! logs. All server-rendered, each with its numbers as text.
+//! Dependencies: askama (templates/panels.html), options, frame. Main: draw. Side effects: None.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use askama::Template;
+use serde_json::Value;
+
+use super::{
+    chart::{Series, clock, number},
+    options::{Level, Options},
+};
+use crate::frame::{Frame, Values};
+
+const MAX_ITEMS: usize = 50;
+const MAX_COLUMNS: usize = 60;
+const MAX_BINS: usize = 30;
+const MAX_LINES: usize = 500;
+
+/// One series reduced to a number.
+struct Item<'a> {
+    name: &'a str,
+    value: Option<f64>,
+    text: String,
+    level: &'static str,
+    words: String,
+}
+
+fn item<'a>(series: &'a Series, options: &Options) -> Item<'a> {
+    let values: Vec<Option<f64>> = series.points.iter().map(|p| p.1.filter(|v| v.is_finite())).collect();
+    let value = options.reduce(&values);
+    let (level, words) = value.map(|v| options.level(v)).unwrap_or_default();
+    let mapped = options.map(value.map(|v| v.to_string()).as_deref());
+    let level = mapped
+        .as_ref()
+        .map_or(level, |m| if m.1 == Level::Plain { level } else { m.1 });
+    let text = mapped.map_or_else(|| value.map_or_else(|| "No data".into(), number), |m| m.0);
+    Item {
+        name: &series.name,
+        value,
+        text,
+        level: level.class(),
+        words,
+    }
+}
+
+/// Position of `value` between `min` and `max` in percent.
+fn within(value: f64, min: f64, max: f64) -> f64 {
+    ((value - min) / (max - min) * 100.0).clamp(0.0, 100.0)
+}
+
+fn pct(value: f64) -> String {
+    format!("{value:.2}%")
+}
+
+/// The scale of gauges: the configured bounds, else 0 to 100, widened to hold every value.
+fn bounds(items: &[Item], options: &Options) -> (f64, f64) {
+    let values = || items.iter().filter_map(|i| i.value);
+    let min = options.min.unwrap_or_else(|| values().fold(0.0, f64::min));
+    let max = options.max.unwrap_or_else(|| values().fold(100.0, f64::max));
+    if max > min { (min, max) } else { (min, min + 1.0) }
+}
+
+struct Bar<'a> {
+    item: Item<'a>,
+    fill: String,
+    /// (left, width, level class) of each threshold band.
+    bands: Vec<(String, String, &'static str)>,
+}
+
+fn bars<'a>(series: &'a [Series], options: &Options) -> (Vec<Bar<'a>>, String, String) {
+    let items: Vec<Item> = series.iter().take(MAX_ITEMS).map(|s| item(s, options)).collect();
+    let (min, max) = bounds(&items, options);
+    let bands: Vec<(String, String, &'static str)> = options
+        .steps
+        .iter()
+        .enumerate()
+        .filter(|_| options.steps.len() > 1)
+        .map(|(i, step)| {
+            let left = options.bound(step).map_or(0.0, |v| within(v, min, max));
+            let next = options.steps.get(i + 1).and_then(|s| options.bound(s));
+            let right = next.map_or(100.0, |v| within(v, min, max));
+            (pct(left), pct((right - left).max(0.0)), step.level.class())
+        })
+        .collect();
+    let bars = items
+        .into_iter()
+        .map(|item| Bar {
+            fill: pct(item.value.map_or(0.0, |v| within(v, min, max))),
+            bands: bands.clone(),
+            item,
+        })
+        .collect();
+    (bars, number(min), number(max))
+}
+
+struct Slice<'a> {
+    name: &'a str,
+    text: String,
+    share: String,
+    path: String,
+    style: usize,
+}
+
+/// Shares of the positive values, clockwise from the top.
+fn slices<'a>(series: &'a [Series], options: &Options, donut: bool) -> Vec<Slice<'a>> {
+    let items: Vec<Item> = series
+        .iter()
+        .take(MAX_ITEMS)
+        .map(|s| item(s, options))
+        .filter(|i| i.value.is_some_and(|v| v > 0.0))
+        .collect();
+    let total: f64 = items.iter().filter_map(|i| i.value).sum();
+    let inner = if donut { 0.55 } else { 0.0 };
+    let point = |turn: f64, radius: f64| {
+        let angle = turn * std::f64::consts::TAU;
+        format!("{:.4} {:.4}", radius * angle.sin(), -radius * angle.cos())
+    };
+    let mut start = 0.0;
+    items
+        .into_iter()
+        .enumerate()
+        .map(|(i, item)| {
+            // A full circle cannot be one arc, so a lone slice stops just short of it.
+            let part = (item.value.unwrap_or_default() / total).min(0.99999);
+            let (end, large) = (start + part, u8::from(part > 0.5));
+            let path = format!(
+                "M{} A1 1 0 {large} 1 {} L{} A{inner} {inner} 0 {large} 0 {}Z",
+                point(start, 1.0),
+                point(end, 1.0),
+                point(end, inner),
+                point(start, inner),
+            );
+            start = end;
+            Slice {
+                name: item.name,
+                text: item.text,
+                share: format!("{:.1}%", part * 100.0),
+                path,
+                style: i % 4,
+            }
+        })
+        .collect()
+}
+
+struct Bin {
+    from: String,
+    to: String,
+    count: usize,
+    x: String,
+    y: String,
+    width: String,
+    height: String,
+}
+
+/// How often values of all series fall into equal steps.
+fn histogram(series: &[Series], size: Option<f64>) -> Vec<Bin> {
+    let values: Vec<f64> = series
+        .iter()
+        .flat_map(|s| s.points.iter().filter_map(|p| p.1))
+        .filter(|v| v.is_finite() && v.abs() < 1e300)
+        .collect();
+    let Some(low) = values.iter().copied().reduce(f64::min) else {
+        return Vec::new();
+    };
+    let high = values.iter().copied().fold(low, f64::max);
+    let wanted = (values.len() as f64).sqrt().ceil().clamp(1.0, MAX_BINS as f64);
+    let size = size.filter(|s| *s > 0.0).unwrap_or((high - low) / wanted);
+    let size = if size > 0.0 { size } else { 1.0 };
+    let start = (low / size).floor() * size;
+    let count = (((high - start) / size).floor() as usize + 1).min(MAX_BINS * 4);
+    let mut counts = vec![0usize; count];
+    for v in &values {
+        counts[(((v - start) / size) as usize).min(count - 1)] += 1;
+    }
+    let top = counts.iter().copied().max().unwrap_or(1).max(1) as f64;
+    counts
+        .into_iter()
+        .enumerate()
+        .map(|(i, n)| {
+            let height = n as f64 / top * 100.0;
+            Bin {
+                from: number(start + size * i as f64),
+                to: number(start + size * (i + 1) as f64),
+                count: n,
+                x: pct(i as f64 / count as f64 * 100.0),
+                y: pct(100.0 - height),
+                width: pct(100.0 / count as f64 * 0.92),
+                height: pct(height),
+            }
+        })
+        .collect()
+}
+
+/// A row name and its cells of (strength 0 to 4 or none, text).
+type HeatRow = (String, Vec<(Option<usize>, String)>);
+
+struct Heat {
+    times: Vec<(i64, String)>,
+    rows: Vec<HeatRow>,
+}
+
+/// One row per series, one column per time, neighbouring times averaged when there are too many.
+fn heatmap(series: &[Series]) -> Heat {
+    let times: Vec<i64> = series
+        .iter()
+        .flat_map(|s| s.points.iter().map(|p| p.0))
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    let per_column = times.len().div_ceil(MAX_COLUMNS).max(1);
+    let columns: Vec<&[i64]> = times.chunks(per_column).collect();
+    let cells: Vec<Vec<Option<f64>>> = series
+        .iter()
+        .take(MAX_ITEMS)
+        .map(|s| {
+            let points: BTreeMap<i64, f64> = s
+                .points
+                .iter()
+                .filter_map(|p| Some((p.0, p.1.filter(|v| v.is_finite())?)))
+                .collect();
+            columns
+                .iter()
+                .map(|column| {
+                    let known: Vec<f64> = column.iter().filter_map(|t| points.get(t).copied()).collect();
+                    (!known.is_empty()).then(|| known.iter().sum::<f64>() / known.len() as f64)
+                })
+                .collect()
+        })
+        .collect();
+    let known = || cells.iter().flatten().flatten().copied();
+    let low = known().fold(f64::INFINITY, f64::min);
+    let high = known().fold(f64::NEG_INFINITY, f64::max);
+    let strength = |v: f64| {
+        if high > low {
+            (((v - low) / (high - low)) * 4.999) as usize
+        } else {
+            2
+        }
+    };
+    Heat {
+        times: columns.iter().map(|c| (c[0], clock(c[0], false))).collect(),
+        rows: series
+            .iter()
+            .zip(cells)
+            .map(|(s, row)| {
+                let row = row
+                    .into_iter()
+                    .map(|c| (c.map(strength), c.map_or_else(|| "No data".into(), number)));
+                (s.name.clone(), row.collect())
+            })
+            .collect(),
+    }
+}
+
+struct Span {
+    state: String,
+    level: &'static str,
+    /// Tells neighbouring states apart without relying on colour.
+    shade: usize,
+    from: i64,
+    to: i64,
+    from_text: String,
+    to_text: String,
+    x: String,
+    width: String,
+}
+
+struct Track {
+    name: String,
+    spans: Vec<Span>,
+}
+
+/// Runs of the same state per field, until the next change or the end of the range.
+fn timeline(frames: &[(String, Frame)], options: &Options, (from, to): (i64, i64)) -> Vec<Track> {
+    let mut tracks = Vec::new();
+    // Shared, so that a state looks the same on every row.
+    let mut shades: Vec<String> = Vec::new();
+    for (_, frame) in frames {
+        let Some(times) = frame.fields.iter().find_map(|f| match &f.values {
+            Values::Time(t) => Some(t),
+            _ => None,
+        }) else {
+            continue;
+        };
+        for field in &frame.fields {
+            let states: Vec<Option<String>> = match &field.values {
+                Values::Number(v) => v
+                    .iter()
+                    .map(|v| v.filter(|v| v.is_finite()).map(|v| v.to_string()))
+                    .collect(),
+                Values::Text(v) => v.clone(),
+                Values::Bool(v) => v.iter().map(|v| v.map(|v| v.to_string())).collect(),
+                Values::Time(_) => continue,
+            };
+            let name = match field.labels.values().next() {
+                Some(_) => field.labels.values().cloned().collect::<Vec<_>>().join(", "),
+                None if field.name.eq_ignore_ascii_case("value") && !frame.name.is_empty() => frame.name.clone(),
+                None => field.name.clone(),
+            };
+            let mut runs: Vec<(Option<String>, i64)> = Vec::new();
+            for (t, state) in times.iter().zip(states) {
+                let Some(t) = t else { continue };
+                if runs.last().is_none_or(|run| run.0 != state) {
+                    runs.push((state, *t));
+                }
+            }
+            let spans = (0..runs.len())
+                .filter_map(|i| {
+                    let (raw, start) = (&runs[i].0, runs[i].1);
+                    let end = runs.get(i + 1).map_or(to.max(start), |next| next.1);
+                    let mapped = options.map(raw.as_deref());
+                    // A missing reading stays a hole unless a mapping names it.
+                    let state = match &mapped {
+                        Some(mapped) => mapped.0.clone(),
+                        None => raw.clone()?,
+                    };
+                    let level = mapped.map_or_else(
+                        || {
+                            raw.as_deref()
+                                .and_then(|v| v.parse().ok())
+                                .map(|v| options.level(v).0)
+                                .unwrap_or_default()
+                        },
+                        |m| m.1,
+                    );
+                    if !shades.contains(&state) {
+                        shades.push(state.clone());
+                    }
+                    let shade = shades.iter().position(|s| *s == state).unwrap_or_default() % 4;
+                    let span = (to - from).max(1) as f64;
+                    let left = within(start as f64, from as f64, from as f64 + span);
+                    let right = within(end as f64, from as f64, from as f64 + span);
+                    Some(Span {
+                        state,
+                        level: level.class(),
+                        shade,
+                        from: start / 1000,
+                        to: end / 1000,
+                        from_text: clock(start / 1000, true),
+                        to_text: clock(end / 1000, true),
+                        x: pct(left),
+                        width: pct(right - left),
+                    })
+                })
+                .collect();
+            tracks.push(Track { name, spans });
+            if tracks.len() == MAX_ITEMS {
+                return tracks;
+            }
+        }
+    }
+    tracks
+}
+
+struct Line {
+    t: i64,
+    at: String,
+    /// The word found in the line, so urgency does not rest on colour.
+    severity: &'static str,
+    level: &'static str,
+    text: String,
+    labels: String,
+}
+
+/// Log lines, newest first: the first text column of every frame that has a time.
+fn lines(frames: &[(String, Frame)]) -> Vec<Line> {
+    let mut out = Vec::new();
+    for (_, frame) in frames {
+        let times = frame.fields.iter().find_map(|f| match &f.values {
+            Values::Time(t) => Some(t),
+            _ => None,
+        });
+        let text = frame.fields.iter().find_map(|f| match &f.values {
+            Values::Text(v) => Some((v, &f.labels)),
+            _ => None,
+        });
+        let (Some(times), Some((text, labels))) = (times, text) else {
+            continue;
+        };
+        let labels: Vec<String> = labels.iter().map(|(k, v)| format!("{k}={v}")).collect();
+        for (t, line) in times.iter().zip(text) {
+            let (Some(t), Some(line)) = (t, line) else { continue };
+            let lower = line.to_lowercase();
+            let (severity, level) = if ["error", "fatal", "panic"].iter().any(|w| lower.contains(w)) {
+                ("Error", Level::Bad)
+            } else if lower.contains("warn") {
+                ("Warning", Level::Warn)
+            } else {
+                ("", Level::Plain)
+            };
+            out.push(Line {
+                t: *t,
+                at: clock(t / 1000, true),
+                severity,
+                level: level.class(),
+                text: line.clone(),
+                labels: labels.join(", "),
+            });
+        }
+    }
+    out.sort_by_key(|l| std::cmp::Reverse(l.t));
+    out.truncate(MAX_LINES);
+    out.iter_mut().for_each(|l| l.t /= 1000);
+    out
+}
+
+#[derive(Template)]
+#[template(path = "panels.html")]
+struct View<'a> {
+    kind: &'a str,
+    id: &'a str,
+    title: &'a str,
+    unit: &'a str,
+    bars: Vec<Bar<'a>>,
+    min: String,
+    max: String,
+    slices: Vec<Slice<'a>>,
+    bins: Vec<Bin>,
+    heat: Option<Heat>,
+    tracks: Vec<Track>,
+    /// Each state once: name, level class, shade.
+    states: Vec<(String, &'static str, usize)>,
+    lines: Vec<Line>,
+}
+
+pub struct Panel<'a> {
+    pub id: &'a str,
+    pub title: &'a str,
+    pub unit: &'a str,
+    /// The panel JSON, for its options.
+    pub json: &'a Value,
+    pub series: &'a [Series],
+    pub frames: &'a [(String, Frame)],
+    /// Milliseconds.
+    pub range: (i64, i64),
+}
+
+/// The panel types drawn here.
+pub const KINDS: [&str; 7] = [
+    "gauge",
+    "bargauge",
+    "piechart",
+    "histogram",
+    "heatmap",
+    "state-timeline",
+    "logs",
+];
+
+pub fn draw(panel: &Panel) -> askama::Result<String> {
+    let kind = panel.json["type"].as_str().unwrap_or_default();
+    let options = Options::read(panel.json);
+    let mut view = View {
+        kind,
+        id: panel.id,
+        title: panel.title,
+        unit: panel.unit,
+        bars: Vec::new(),
+        min: String::new(),
+        max: String::new(),
+        slices: Vec::new(),
+        bins: Vec::new(),
+        heat: None,
+        tracks: Vec::new(),
+        states: Vec::new(),
+        lines: Vec::new(),
+    };
+    match kind {
+        "gauge" | "bargauge" => (view.bars, view.min, view.max) = bars(panel.series, &options),
+        "piechart" => view.slices = slices(panel.series, &options, panel.json["options"]["pieType"] == "donut"),
+        "histogram" => view.bins = histogram(panel.series, panel.json["options"]["bucketSize"].as_f64()),
+        "heatmap" => view.heat = Some(heatmap(panel.series)).filter(|h| !h.times.is_empty()),
+        "state-timeline" => {
+            view.tracks = timeline(panel.frames, &options, panel.range);
+            for s in view.tracks.iter().flat_map(|t| &t.spans) {
+                if !view.states.iter().any(|known| known.0 == s.state) {
+                    view.states.push((s.state.clone(), s.level, s.shade));
+                }
+            }
+        }
+        "logs" => view.lines = lines(panel.frames),
+        _ => {}
+    }
+    view.render()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::frame::Field;
+    use serde_json::json;
+
+    fn series(name: &str, values: &[f64]) -> Series {
+        Series {
+            name: name.into(),
+            points: values
+                .iter()
+                .enumerate()
+                .map(|(i, v)| (60 * i as i64, Some(*v)))
+                .collect(),
+        }
+    }
+
+    fn render(json: Value, series: &[Series], frames: &[(String, Frame)]) -> String {
+        let panel = Panel {
+            id: "p",
+            title: "<T>",
+            unit: "ms",
+            json: &json,
+            series,
+            frames,
+            range: (0, 180_000),
+        };
+        let html = draw(&panel).unwrap();
+        assert!(
+            !html.contains("style=") && !html.contains("<T>") && !html.contains("NaN"),
+            "{html}"
+        );
+        html
+    }
+
+    #[test]
+    fn gauges_show_value_scale_and_threshold_words() {
+        let steps = json!([{ "color": "green", "value": null }, { "color": "red", "value": 80 }]);
+        for kind in ["gauge", "bargauge"] {
+            let json = json!({ "type": kind, "fieldConfig": { "defaults": { "thresholds": { "steps": steps } } } });
+            let html = render(json, &[series("api", &[10.0, 90.0])], &[]);
+            for part in ["api", ">90<", "at or above 80", "level-bad", "width=\"90.00%\""] {
+                assert!(html.contains(part), "{kind} missing {part} in {html}");
+            }
+        }
+    }
+
+    #[test]
+    fn pie_shares_add_up_and_skip_what_has_none() {
+        let data = [series("a", &[1.0]), series("b", &[3.0]), series("c", &[0.0])];
+        let html = render(json!({ "type": "piechart" }), &data, &[]);
+        assert!(html.contains("25.0%") && html.contains("75.0%") && !html.contains(">c<"));
+        assert_eq!(html.matches("<path").count(), 2);
+        assert_eq!(
+            render(json!({ "type": "piechart" }), &data[..1], &[])
+                .matches("<path")
+                .count(),
+            1
+        );
+    }
+
+    #[test]
+    fn histogram_counts_every_value_once() {
+        let bins = histogram(&[series("a", &[1.0, 1.0, 2.0, 9.0])], Some(5.0));
+        assert_eq!(bins.iter().map(|b| b.count).collect::<Vec<_>>(), [3, 1]);
+        assert_eq!(histogram(&[series("a", &[4.0, 4.0])], None).len(), 1);
+        assert!(histogram(&[], None).is_empty());
+    }
+
+    #[test]
+    fn heatmap_has_a_cell_per_series_and_time_with_its_value() {
+        let data = [series("a", &[0.0, 10.0]), series("b", &[5.0])];
+        let html = render(json!({ "type": "heatmap" }), &data, &[]);
+        assert_eq!(html.matches("<td").count(), 4);
+        assert!(html.contains("heat-4") && html.contains("heat-0") && html.contains("No data"));
+    }
+
+    #[test]
+    fn state_timeline_merges_runs_and_names_them() {
+        let frame = Frame::new(
+            "up",
+            vec![
+                Field::new("time", Values::Time(vec![Some(0), Some(60_000), Some(120_000)])),
+                Field::new("value", Values::Number(vec![Some(1.0), Some(1.0), Some(0.0)])),
+            ],
+        );
+        let json = json!({ "type": "state-timeline", "fieldConfig": { "defaults": { "mappings": [
+            { "type": "value", "options": { "1": { "text": "Up" }, "0": { "text": "Down", "color": "red" } } }] } } });
+        let html = render(json, &[], &[("A".into(), frame)]);
+        assert_eq!(html.matches("<title>").count(), 2);
+        assert!(
+            html.contains("Up") && html.contains("Down") && html.contains("width=\"66.67%\""),
+            "{html}"
+        );
+        // One legend entry per state.
+        assert_eq!(html.matches("<li><svg").count(), 2, "{html}");
+    }
+
+    #[test]
+    fn a_state_keeps_its_shade_on_every_row() {
+        let frame = |name: &str, values: [f64; 2]| {
+            let fields = vec![
+                Field::new("time", Values::Time(vec![Some(0), Some(60_000)])),
+                Field::new("value", Values::Number(values.map(Some).to_vec())),
+            ];
+            ("A".to_owned(), Frame::new(name, fields))
+        };
+        let frames = [frame("a", [1.0, 2.0]), frame("b", [2.0, 1.0])];
+        let tracks = timeline(&frames, &Options::read(&Value::Null), (0, 120_000));
+        assert_eq!(tracks[0].spans[0].shade, tracks[1].spans[1].shade);
+        assert_eq!(tracks[0].spans[1].shade, tracks[1].spans[0].shade);
+    }
+
+    #[test]
+    fn logs_are_newest_first_escaped_and_marked() {
+        let frame = Frame::new(
+            "",
+            vec![
+                Field::new("time", Values::Time(vec![Some(1000), Some(2000)])),
+                Field::new(
+                    "line",
+                    Values::Text(vec![Some("fine <b>".into()), Some("ERROR boom".into())]),
+                ),
+            ],
+        );
+        let html = render(json!({ "type": "logs" }), &[], &[("A".into(), frame)]);
+        assert!(html.find("boom").unwrap() < html.find("fine").unwrap());
+        assert!(html.contains(">Error<") && !html.contains("<b>"));
+    }
+
+    #[test]
+    fn every_kind_says_when_there_is_nothing() {
+        for kind in KINDS {
+            assert!(
+                render(json!({ "type": kind }), &[], &[]).contains("No data for this period"),
+                "{kind}"
+            );
+        }
+    }
+}

@@ -198,7 +198,14 @@ main p { max-width: 40rem; margin: 0 0 0.75rem; }
 .custom summary { cursor: pointer; padding: 0.5rem 0; font-size: 0.875rem; }
 .note { padding-left: 0.75rem; border-left: 3px solid var(--input); font-size: 0.875rem; }
 .failure { padding-left: 0.75rem; border-left: 3px solid var(--destructive); color: var(--destructive); overflow-wrap: anywhere; }
-.prose { white-space: pre-wrap; overflow-wrap: anywhere; }
+.prose { overflow-wrap: anywhere; }
+.prose h1, .prose h2, .prose h3 { margin: 0.75rem 0 0.5rem; font-size: 1.125rem; font-weight: 600; }
+.prose a { text-decoration: underline; }
+.prose p, .prose ul, .prose ol, .prose pre, .prose table { margin-block: 0.5rem; }
+.prose th, .prose td { padding: 0.25rem 0.75rem; border: 1px solid var(--input); text-align: left; }
+.prose ul { padding-left: 1.25rem; list-style: disc; }
+.prose ol { padding-left: 1.25rem; list-style: decimal; }
+.prose pre { white-space: pre-wrap; font-family: var(--font-mono); font-size: 0.875rem; }
 .grid-panels { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem; }
 .panel { min-width: 0; }
 .preview { margin-bottom: 1.5rem; padding: 1rem; border: 1px solid var(--border); }
@@ -230,3 +237,50 @@ main p { max-width: 40rem; margin: 0 0 0.75rem; }
   .panel.w23 { grid-column: span 23; }
   .panel.w24 { grid-column: span 24; }
 }
+.variables { align-items: flex-end; }
+.variables label { display: block; font-size: 0.875rem; font-weight: 600; }
+
+/* Urgency, always next to words. */
+:root { --ok: #1d6460; --warn: #8a4b0f; --bad: #a3231f; }
+.dark { --ok: #6fc6bf; --warn: #e3a75c; --bad: #ff8a80; }
+.level-ok { color: var(--ok); }
+.level-warn { color: var(--warn); }
+.level-bad { color: var(--bad); }
+.threshold { stroke: currentColor; stroke-width: 1.5; stroke-dasharray: 6 4; }
+.gauges, .tracks, .logs, .pie ol { margin: 0; padding: 0; list-style: none; }
+.gauges li { margin-bottom: 0.75rem; }
+.reading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.75rem; margin: 0 0 0.25rem; }
+.gauge strong { font-size: 2rem; font-variant-numeric: tabular-nums; }
+.meter { display: block; width: 100%; height: 0.75rem; color: var(--series-1); }
+.gauge .meter { height: 1.5rem; }
+.meter .track { fill: var(--muted); }
+.meter .fill, .meter .band { fill: currentColor; }
+.pie { display: flex; flex-wrap: wrap; align-items: center; gap: 1.5rem; }
+.pie > svg { width: min(12rem, 100%); aspect-ratio: 1; }
+.pie path { fill: currentColor; stroke: var(--background); stroke-width: 0.02; }
+.pie .key { display: inline-block; margin-right: 0.5rem; fill: currentColor; }
+.histogram { display: block; width: 100%; height: 12rem; }
+.ends { display: flex; justify-content: space-between; max-width: none; }
+.heat { width: 100%; table-layout: fixed; border-spacing: 1px; font-size: 0.875rem; }
+.heat th:first-child { width: 7rem; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.heat td { height: 1.5rem; background: var(--series-1); }
+.heat-0 { opacity: 0.12; }
+.heat-1 { opacity: 0.3; }
+.heat-2 { opacity: 0.5; }
+.heat-3 { opacity: 0.72; }
+.heat td.heat-none { background: repeating-linear-gradient(45deg, var(--muted-foreground) 0 1px, transparent 1px 5px); }
+.tracks li { display: grid; grid-template-columns: minmax(4rem, 8rem) minmax(0, 1fr); align-items: center; gap: 0.75rem; margin-bottom: 0.25rem; overflow-wrap: anywhere; }
+.track-bar { display: block; width: 100%; height: 1.5rem; }
+.swatch { width: 0.875rem; height: 0.875rem; flex: none; }
+.state { fill: currentColor; stroke: var(--background); stroke-width: 1; color: var(--series-1); }
+.state.level-ok { color: var(--ok); }
+.state.level-warn { color: var(--warn); }
+.state.level-bad { color: var(--bad); }
+.shade-1 { fill-opacity: 0.7; }
+.shade-2 { fill-opacity: 0.45; }
+.shade-3 { fill-opacity: 0.25; }
+.logs li { padding: 0.25rem 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.logs li.level-bad, .logs li.level-warn { color: var(--foreground); }
+.logs li.level-bad strong { color: var(--bad); }
+.logs li.level-warn strong { color: var(--warn); }
+.logs code { font-family: var(--font-mono); font-size: 0.8125rem; white-space: pre-wrap; }
