@@ -11,6 +11,7 @@ mod compat;
 mod conditions;
 pub(crate) use conditions::panel_range;
 mod dashboards;
+mod diagnostics;
 mod events;
 mod explore;
 mod finder;
@@ -216,6 +217,7 @@ fn routes(base: Base) -> Router<AppState> {
         .merge(library::router())
         .merge(notebooks::router())
         .merge(saved_views::router())
+        .merge(diagnostics::router())
         .merge(saved_queries::router())
         .merge(scopes::router())
         .merge(compat::router())

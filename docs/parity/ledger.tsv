@@ -1946,7 +1946,7 @@ toggle	grafana.navigationAdminSubNav	n/a	Rearranges the upstream navigation menu
 toggle	grafana.navigationInfoArchRefresh	n/a	Rearranges the upstream navigation menu and top bar, Zenith has its own layout
 toggle	grafana.newPanelQueryErrorsUI	n/a	Restyles upstream controls and pages, Zenith has its own interface
 toggle	grafana.newTextPanel	n/a	Swaps in the rewritten upstream text panel, markdown and HTML are tracked by the text panel row
-toggle	grafana.onDemandDiagnostics	todo	No download of diagnostics for one dashboard or panel
+toggle	grafana.onDemandDiagnostics	done
 toggle	grafana.otelLogDetails	todo	Log lines have no detail view shaped for OpenTelemetry logs
 toggle	grafana.panelActionsPopover	n/a	Restyles upstream controls and pages, Zenith has its own interface
 toggle	grafana.panelEditNextFeedbackEvent	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
@@ -1973,7 +1973,7 @@ toggle	grafana.ssoSettingsToMTSettings	n/a	Tunes the upstream multi tenant contr
 toggle	grafana.thresholdsInterpolation	todo	A dashboard variable used as a threshold value is ignored
 toggle	grafana.useDefaultScopesEndpoint	done	The default scope applies where nobody chose one
 toggle	grafana.useRouterMiddleware	n/a	Switches which upstream API serves a request, Zenith has one API
-toggle	grafana.viewPanelPane	todo	The single panel view has no pane to change how the panel is shown
+toggle	grafana.viewPanelPane	done
 toggle	grafana.visualDesignRefresh	n/a	Restyles upstream controls and pages, Zenith has its own interface
 toggle	grafanaAPIServerWithExperimentalAPIs	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	grafanaAssistantInProfilesDrilldown	n/a	Depends on the hosted upstream assistant service
