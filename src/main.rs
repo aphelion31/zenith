@@ -103,10 +103,12 @@ async fn main() -> anyhow::Result<()> {
     let pool = connect(connections).await?;
     migrate(&pool).await?;
     platform::store(&pool, &settings).await.context("store the settings")?;
+    let images = storage::Storage::read(env)?.map(std::sync::Arc::new);
     let router = app(AppState {
         pool: pool.clone(),
         secret: secret.clone(),
     });
+    let router = router.merge(storage::router(images.as_deref()));
     let router = platform::switches(router, &settings);
     let router = platform::secure(router, platform::security_headers(&settings));
     for kind in [

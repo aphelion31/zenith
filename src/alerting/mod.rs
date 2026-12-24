@@ -17,6 +17,7 @@ mod notifier;
 pub mod policies;
 pub mod routing;
 pub mod rules;
+pub mod screenshot;
 pub mod send;
 mod settings;
 pub mod silences;
