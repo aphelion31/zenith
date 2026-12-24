@@ -42,8 +42,8 @@ fn flame(graph: &Value) -> Frame {
         .map(|level| {
             let values: Vec<f64> = level["values"].as_array().into_iter().flatten().map(number).collect();
             let mut end = 0.0;
-            values
-                .chunks_exact(4)
+            let (bars, _) = values.as_chunks::<4>();
+            bars.iter()
                 .map(|bar| {
                     // The first number is the gap after the bar to the left.
                     let start = end + bar[0];

@@ -42,7 +42,7 @@ fn quoted(name: &str) -> String {
 fn table(frames: &[Frame]) -> (Vec<String>, Vec<String>, Vec<Vec<Cell>>) {
     let mut columns: Vec<String> = Vec::new();
     let mut times: Vec<String> = Vec::new();
-    let mut add = |columns: &mut Vec<String>, name: &str| {
+    let add = |columns: &mut Vec<String>, name: &str| {
         // SQLite does not tell names apart by case.
         columns
             .iter()
