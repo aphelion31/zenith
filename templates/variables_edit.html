@@ -22,7 +22,7 @@
   <label for="folder">Folder</label>
   <select class="select" id="folder" name="folder">
     <option value="">No folder</option>
-    {% for d in folders %}<option value="{{ d.0 }}" {% if f.folder == d.0 %}selected{% endif %}>{{ d.1 }}</option>{% endfor %}
+    {% let chosen = f.folder.as_str() %}{% include "folder_options.html" %}
   </select>
   <label class="check"><input type="checkbox" name="multi" {% if f.multi %}checked{% endif %}> Several values can be picked</label>
   <label class="check"><input type="checkbox" name="all" {% if f.all %}checked{% endif %}> Offer All</label>

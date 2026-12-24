@@ -71,15 +71,7 @@ async fn hits(l: &Listing<'_>, mut params: Vec<(String, String)>) -> Result<(Vec
 
 /// The dashboards this person opened last. The search drops what they may no longer see.
 async fn recent(l: &Listing<'_>) -> Result<(Vec<Hit>, bool), Error> {
-    let uids: Vec<String> = sqlx::query_scalar(
-        "SELECT d.uid FROM dashboard_view v JOIN dashboard d ON d.id = v.dashboard_id
-         WHERE v.account_id = $1 AND d.org_id = $2 ORDER BY v.viewed_at DESC LIMIT $3",
-    )
-    .bind(l.me.account_id)
-    .bind(l.me.org_id)
-    .bind(l.count("maxItems", 10, MAX_HITS) as i64)
-    .fetch_all(l.pool)
-    .await?;
+    let uids = search::viewed(l.pool, &l.me, l.count("maxItems", 10, MAX_HITS) as i64).await?;
     if uids.is_empty() {
         return Ok((Vec::new(), false));
     }

@@ -20,7 +20,7 @@
   <a class="link" href="{{ shell.base.url("/dashboard/recently-deleted") }}">Recently deleted</a>{% endif %}
 </nav>
 <form class="filter" method="get" role="search">
-  <label for="query">Find by title</label>
+  <label for="query">Find by title or panel</label>
   <input class="input" id="query" name="query" type="search" value="{{ query }}">
   {% if !tag.is_empty() %}<input type="hidden" name="tag" value="{{ tag }}">{% endif %}
   <button class="btn" data-variant="outline" type="submit">Find</button>
@@ -32,6 +32,13 @@
 <ul class="folders">
   {% for f in folders %}<li><a class="link" href="{{ shell.base.url("") }}{{ f.url }}">{{ f.title }}</a></li>{% endfor %}
 </ul>
+{% endif %}
+{% if !recent.is_empty() %}
+<h2>Recently viewed</h2>
+<ul class="folders">
+  {% for r in recent %}<li><a class="link" href="{{ shell.base.url("") }}{{ r.url }}">{{ r.title }}</a></li>{% endfor %}
+</ul>
+<h2>All dashboards</h2>
 {% endif %}
 {% if boards.is_empty() %}
 <div class="nodata">
@@ -48,6 +55,7 @@
         {% if !b.folder.is_empty() %}In <a class="link" href="{{ shell.base.url("") }}{{ b.folder_url }}">{{ b.folder }}</a>{% endif %}
         {% for t in b.tags %}<a class="tag" href="{{ shell.base.url("/dashboards") }}?tag={{ t|urlencode_strict }}">{{ t }}</a>{% endfor %}
       </p>
+      {% if !b.panels.is_empty() %}<p class="muted">With the panel{% if b.panels.len() > 1 %}s{% endif %} {{ b.panels|join(", ") }}</p>{% endif %}
     </div>
     {% if b.starred %}
     <button class="btn" data-variant="secondary" type="button" hx-delete="{{ shell.base.url("/api/user/stars/dashboard/uid/") }}{{ b.uid }}" hx-swap="none" data-reload>Starred<span class="sr-only">, remove star from {{ b.title }}</span></button>

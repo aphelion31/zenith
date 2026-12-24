@@ -18,7 +18,7 @@ use sqlx::PgPool;
 use super::{
     Base, Shell,
     dashboards::{PanelView, QUICK, draw, when, zone},
-    open, page, problem,
+    open, page, problem, saved_queries,
 };
 use crate::platform;
 use crate::{
@@ -110,7 +110,18 @@ impl Asked {
         }
     }
 
-    fn address(&self, base: &Base) -> String {
+    /// A stored query over the last hour.
+    pub(super) fn of(source: &str, query: &str, view: &str) -> Self {
+        Self {
+            source: source.to_owned(),
+            query: query.to_owned(),
+            view: view.to_owned(),
+            from: "now-1h".to_owned(),
+            to: "now".to_owned(),
+        }
+    }
+
+    pub(super) fn address(&self, base: &Base) -> String {
         let pairs = [
             ("source", &self.source),
             ("q", &self.query),
@@ -178,6 +189,7 @@ struct Explore {
     quick: Vec<(&'static str, String, bool)>,
     result: Option<PanelView>,
     boards: Vec<(String, String)>,
+    can_share: bool,
     history: Vec<Past>,
     only_starred: bool,
     error: String,
@@ -196,11 +208,7 @@ async fn past(base: &Base, me: &Session, pool: &PgPool, sources: &[Source], star
             let source = sources.iter().find(|s| s.uid == uid)?;
             let (key, _) = language(&source.kind);
             let query = entry["queries"][0][key].as_str().unwrap_or_default().to_owned();
-            let asked = Asked {
-                source: source.uid.clone(),
-                query: query.clone(),
-                ..Asked::read(&HashMap::new())
-            };
+            let asked = Asked::of(&source.uid, &query, "chart");
             Some(Past {
                 uid: entry["uid"].as_str()?.to_owned(),
                 source: source.name.clone(),
@@ -266,8 +274,9 @@ async fn shown(
         Ok(history) => history,
         Err(error) => return problem(base, error.status()),
     };
+    let can_share = me.require_editor().is_ok();
     let mut boards = Vec::new();
-    if run && me.require_editor().is_ok() {
+    if run && can_share {
         let wanted = vec![("type".to_owned(), "dash-db".to_owned())];
         let Json(found) = match search::search(me.clone(), State(pool), Query(wanted)).await {
             Ok(found) => found,
@@ -308,6 +317,7 @@ async fn shown(
         quick,
         result,
         boards,
+        can_share,
         history,
         only_starred,
         error,
@@ -356,6 +366,11 @@ async fn done(base: &Base, me: Session, pool: PgPool, form: &HashMap<String, Str
         }
         "forget" => {
             let _ = history::remove(me, pool, past).await?;
+        }
+        "save" => {
+            source()?;
+            saved_queries::save(&pool, &me, &asked, form).await?;
+            return Ok(base.url("/explore/saved"));
         }
         "add" => {
             let source = source()?;
@@ -476,11 +491,7 @@ async fn metrics(
         .into_iter()
         .take(SHOWN)
         .map(|name| {
-            let asked = Asked {
-                source: source.clone(),
-                query: name.clone(),
-                ..Asked::read(&HashMap::new())
-            };
+            let asked = Asked::of(&source, &name, "chart");
             (name, asked.address(&base))
         })
         .collect();

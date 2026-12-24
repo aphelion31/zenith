@@ -95,6 +95,45 @@ async fn list_searches_tags_and_hides_editing_from_viewers(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn the_list_finds_panel_titles_and_starts_with_what_was_opened_last(pool: PgPool) {
+    let inside = json!([{ "id": 2, "type": "stat", "title": "Queue <depth>" }]);
+    let panels = json!([
+        { "id": 1, "type": "row", "title": "Mail", "collapsed": true, "panels": inside },
+        { "id": 3, "type": "stat", "title": "Load" }
+    ]);
+    save(&pool, json!({ "uid": "b0", "title": "Board 0", "panels": panels })).await;
+    let (_, _, html) = send(&pool, "user", "/dashboards?query=DEPTH", None).await;
+    assert!(
+        html.contains("/d/b0/") && html.contains("With the panel Queue &#60;depth&#62;"),
+        "{html}"
+    );
+    // The search API keeps to the titles of dashboards unless asked.
+    let api = async |more: &str| {
+        call(&pool, "GET", &format!("/api/search?query=load{more}"), ADMIN, None)
+            .await
+            .1
+    };
+    assert_eq!(api("").await, json!([]));
+    assert_eq!(api("&panels=true").await[0]["panels"], json!(["Load"]));
+
+    for n in 1..6 {
+        save(&pool, json!({ "uid": format!("b{n}"), "title": format!("Board {n}") })).await;
+    }
+    let (_, _, html) = send(&pool, "user", "/dashboards", None).await;
+    assert!(!html.contains("Recently viewed"));
+    for uid in ["b4", "b2"] {
+        assert_eq!(send(&pool, "user", &format!("/d/{uid}"), None).await.0, 200);
+    }
+    let (_, _, html) = send(&pool, "user", "/dashboards", None).await;
+    let recent = html.split("Recently viewed").nth(1).unwrap();
+    let recent = recent.split("All dashboards").next().unwrap();
+    assert!(recent.find("/d/b2/") < recent.find("/d/b4/"), "{recent}");
+    assert!(recent.contains("/d/b4/") && !recent.contains("/d/b1/"), "{recent}");
+    let (_, _, html) = send(&pool, "user", "/dashboards?query=board", None).await;
+    assert!(!html.contains("Recently viewed"));
+}
+
+#[sqlx::test]
 async fn a_folder_page_lists_only_its_dashboards_and_an_unknown_one_is_404(pool: PgPool) {
     let folder = json!({ "uid": "ops", "title": "Operations" });
     assert_eq!(call(&pool, "POST", "/api/folders", ADMIN, Some(folder)).await.0, 200);

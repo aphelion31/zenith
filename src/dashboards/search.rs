@@ -19,7 +19,22 @@ pub fn router() -> Router<AppState> {
         .route("/api/user/stars/dashboard/uid/{uid}", post(star).delete(unstar))
 }
 
-/// Repeatable parameters such as `tag` rule out a plain struct here.
+/// The dashboards this person opened last, newest first, as uids. The search knows which of them
+/// they may still see.
+pub async fn viewed(pool: &PgPool, me: &Session, limit: i64) -> Result<Vec<String>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT d.uid FROM dashboard_view v JOIN dashboard d ON d.id = v.dashboard_id
+         WHERE v.account_id = $1 AND d.org_id = $2 ORDER BY v.viewed_at DESC LIMIT $3",
+    )
+    .bind(me.account_id)
+    .bind(me.org_id)
+    .bind(limit)
+    .fetch_all(pool)
+    .await
+}
+
+/// Repeatable parameters such as `tag` rule out a plain struct here. With `panels=true` the text may
+/// also be in the title of a panel, and the hit names those panels.
 pub async fn search(
     me: Session,
     State(pool): State<PgPool>,
@@ -41,13 +56,17 @@ pub async fn search(
         "WITH item AS (
              SELECT 'dash-db' AS type, d.id, d.uid, d.title, d.tags, '/d/' || d.uid || '/' || d.slug AS url,
                  f.id AS folder_id, f.uid AS folder_uid, f.title AS folder_title,
-                 EXISTS (SELECT 1 FROM star s WHERE s.dashboard_id = d.id AND s.account_id = $2) AS starred
+                 EXISTS (SELECT 1 FROM star s WHERE s.dashboard_id = d.id AND s.account_id = $2) AS starred,
+                 ARRAY(SELECT t #>> '{}' FROM (
+                         SELECT jsonb_path_query(d.data, '$.panels[*].title') AS t
+                         UNION ALL SELECT jsonb_path_query(d.data, '$.panels[*].panels[*].title')) p
+                     WHERE $13 AND strpos(lower(t #>> '{}'), lower($3)) > 0 LIMIT 5) AS panels
              FROM dashboard d LEFT JOIN folder f
                  ON f.id = d.folder_id AND access_level(NULL, f.id, $2, $12) > 0
              WHERE d.org_id = $1 AND access_level(d.id, d.folder_id, $2, $12) > 0
              UNION ALL
              SELECT 'dash-folder', f.id, f.uid, f.title, '{}', '/dashboards/f/' || f.uid,
-                 p.id, p.uid, p.title, false
+                 p.id, p.uid, p.title, false, '{}'
              FROM folder f LEFT JOIN folder p
                  ON p.id = f.parent_id AND access_level(NULL, p.id, $2, $12) > 0
              WHERE f.org_id = $1 AND access_level(NULL, f.id, $2, $12) > 0
@@ -56,9 +75,10 @@ pub async fn search(
              SELECT jsonb_strip_nulls(jsonb_build_object(
                  'id', id, 'uid', uid, 'orgId', $1, 'title', title, 'type', type, 'tags', tags, 'url', url,
                  'isStarred', starred, 'folderId', folder_id, 'folderUid', folder_uid,
-                 'folderTitle', folder_title, 'folderUrl', '/dashboards/f/' || folder_uid)) AS hit
+                 'folderTitle', folder_title, 'folderUrl', '/dashboards/f/' || folder_uid,
+                 'panels', CASE WHEN $13 THEN to_jsonb(panels) END)) AS hit
              FROM item
-             WHERE strpos(lower(title), lower($3)) > 0 AND tags @> $4
+             WHERE (strpos(lower(title), lower($3)) > 0 OR cardinality(panels) > 0) AND tags @> $4
                  AND ($5::text IS NULL OR type = $5)
                  AND ($6::text[] IS NULL OR coalesce(folder_uid, 'general') = ANY($6))
                  AND ($7::text[] IS NULL OR uid = ANY($7))
@@ -78,6 +98,7 @@ pub async fn search(
     .bind(limit)
     .bind(offset)
     .bind(&me.org_role)
+    .bind(first("panels").as_deref() == Some("true"))
     .fetch_one(&pool)
     .await?;
     Ok(Json(hits))

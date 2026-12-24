@@ -82,7 +82,7 @@
   <h2>Evaluation</h2>
   <label for="folder">Folder</label>
   <select class="select" id="folder" name="folder">
-    {% for (value, label) in folders %}<option value="{{ value }}"{% if *value == draft.folder %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    {% let chosen = draft.folder.as_str() %}{% include "folder_options.html" %}
   </select>
   <label for="group">Group. Rules of one group are checked together</label>
   <input class="input" id="group" name="group" value="{{ draft.group }}" list="groups" required>

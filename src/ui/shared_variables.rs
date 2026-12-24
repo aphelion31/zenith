@@ -16,7 +16,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use super::{Base, Shell, open, page, problem};
+use super::{Base, Shell, folders, open, page, problem};
 use crate::{
     AppState,
     dashboards::library,
@@ -192,8 +192,7 @@ struct Edit {
     types: [(&'static str, &'static str); 6],
     /// (uid, name) of the sources this account may query.
     sources: Vec<(String, String)>,
-    /// (uid, title) of the folders this account may edit.
-    folders: Vec<(String, String)>,
+    folders: Vec<folders::Choice>,
     error: String,
 }
 
@@ -206,18 +205,9 @@ async fn form(
     f: Fields,
     refused: Option<Error>,
 ) -> Response {
-    let folders = sqlx::query_as(
-        "SELECT uid, title FROM folder WHERE org_id = $1 AND access_level(NULL, id, $2, $3) >= 2
-         ORDER BY lower(title)",
-    )
-    .bind(me.org_id)
-    .bind(me.account_id)
-    .bind(&me.org_role)
-    .fetch_all(&pool)
-    .await;
-    let folders = match folders {
+    let folders = match folders::choices(&pool, &me).await {
         Ok(folders) => folders,
-        Err(error) => return problem(base, Error::from(error).status()),
+        Err(error) => return problem(base, error.status()),
     };
     let Json(found) = match data::list(me, State(pool), Extension(Key::from_env())).await {
         Ok(found) => found,
