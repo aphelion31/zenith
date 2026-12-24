@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} | Zenith{% endblock %}
+{% block header %}{% endblock %}
+{% block content %}
+<h1 class="sr-only">{{ title }}</h1>
+{% for note in notes %}<p class="note">{{ note }}</p>{% endfor %}
+<div id="panels"{% if !every.is_empty() %} hx-get="{{ poll }}" hx-trigger="every {{ every }}" hx-select="#panels" hx-swap="outerHTML"{% endif %}>
+  <p class="muted">Read at <span data-t="{{ updated }}" data-full>{{ updated_text }}</span>. <a class="link" href="{{ full }}" target="_blank" rel="noopener">Open the dashboard<span class="sr-only"> (opens in a new tab)</span></a></p>
+  {% include "grid.html" %}
+</div>
+{% endblock %}

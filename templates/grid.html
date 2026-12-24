@@ -1,0 +1,14 @@
+  <div class="grid-panels">
+    {% for p in panels %}
+    <section class="panel w{{ p.width }}">
+      {% if let Some((url, open)) = p.row %}<h2 class="fold"><a href="{{ url }}" aria-expanded="{{ open }}">{{ p.heading.as_deref().unwrap_or_default() }}</a></h2>
+      {% elif let Some(heading) = p.heading %}<h2>{{ heading }}</h2>{% endif %}
+      {% for e in p.errors %}<p class="failure">{{ e }}</p>{% endfor %}
+      {% for n in p.notes %}<p class="note">{{ n }}</p>{% endfor %}
+      {{ p.html|safe }}
+      {% if !p.links.is_empty() %}<p class="board-links">{% for l in p.links %}{% include "links.html" %}{% endfor %}</p>{% endif %}
+      {% if let Some(alone) = p.alone %}<p class="edit"><a class="link" href="{{ alone }}">View alone</a></p>{% endif %}
+      {% if let Some(edit) = p.edit %}<p class="edit"><a class="link" href="{{ edit }}">Edit panel</a></p>{% endif %}
+    </section>
+    {% endfor %}
+  </div>

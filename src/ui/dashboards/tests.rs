@@ -285,6 +285,43 @@ async fn annotation_queries_take_variables_filters_and_colours(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn one_panel_can_be_shown_alone_framed_and_the_board_exported(pool: PgPool) {
+    source(&pool).await;
+    save(
+        &pool,
+        json!({ "uid": "v", "title": "Shared \"><b>", "panels": [panel(1, "stat", "First", "1"), panel(2, "stat", "Second", "2")] }),
+    )
+    .await;
+    let (_, _, html) = send(&pool, "user", "/d/v", None).await;
+    assert!(
+        html.contains("href=\"/d/v?viewPanel=2\"") && html.contains("href=\"/dashboard/export/v\""),
+        "{html}"
+    );
+
+    let (status, _, html) = send(&pool, "user", "/d/v?viewPanel=2", None).await;
+    assert_eq!(status, 200);
+    assert!(html.contains("Second") && !html.contains(">First<"), "{html}");
+    assert!(html.contains("/d-solo/v?from=") && html.contains("panelId=2"), "{html}");
+    // The embed code holds the title as text, also after it is pasted.
+    assert!(html.contains("Shared &#38;quot;&#38;gt;&#38;lt;b"), "{html}");
+
+    let (status, _, html) = send(&pool, "superadmin", "/d-solo/v/shared?panelId=1", None).await;
+    assert_eq!(status, 200);
+    assert!(
+        html.contains("First") && !html.contains("<header") && !html.contains(">Second<"),
+        "{html}"
+    );
+    assert!(!html.contains("Edit panel"));
+    assert_eq!(send(&pool, "user", "/d-solo/v", None).await.0, 404);
+    assert_eq!(send(&pool, "user", "/d-solo/v?panelId=9", None).await.0, 404);
+
+    let (status, _, body) = send(&pool, "user", "/dashboard/export/v", None).await;
+    let board: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!((status, &board["uid"], board.get("id")), (200, &json!("v"), None));
+    assert_eq!(send(&pool, "user", "/dashboard/export/none", None).await.0, 404);
+}
+
+#[sqlx::test]
 async fn time_range_and_refresh_come_from_the_address_then_the_dashboard(pool: PgPool) {
     save(
         &pool,
@@ -303,6 +340,21 @@ async fn time_range_and_refresh_come_from_the_address_then_the_dashboard(pool: P
     let (_, _, html) = send(&pool, "user", "/d/t?from=yesterday&refresh=1ms", None).await;
     assert!(html.contains("not valid") && !html.contains("hx-trigger"));
     assert_eq!(send(&pool, "user", "/d/none", None).await.0, 404);
+}
+
+#[test]
+fn rounded_times_follow_the_week_and_fiscal_year_of_the_dashboard() {
+    // Thursday 2026-12-24 09:00 UTC.
+    let now = 1_798_102_800_000;
+    let day = |ms: i64| DateTime::from_timestamp_millis(ms).unwrap().to_rfc3339();
+    let at = |board: Value, value: &str, end| day(Calendar::of(&board).instant(value, now, end).unwrap());
+    assert!(at(json!({}), "now/w", false).starts_with("2026-12-21T00:00:00"));
+    assert!(at(json!({ "weekStart": "sunday" }), "now/w", false).starts_with("2026-12-20"));
+    assert!(at(json!({ "weekStart": "sunday" }), "now/w", true).starts_with("2026-12-26T23:59:59"));
+    assert!(at(json!({ "fiscalYearStartMonth": 3 }), "now/fy", false).starts_with("2026-04-01"));
+    assert!(at(json!({ "fiscalYearStartMonth": 3 }), "now/fQ", true).starts_with("2026-12-31"));
+    assert!(at(json!({}), "now/M", true).starts_with("2026-12-31T23:59:59"));
+    assert_eq!(Calendar::default().instant("now/x", now, false), None);
 }
 
 #[test]

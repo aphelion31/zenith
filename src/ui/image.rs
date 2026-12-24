@@ -85,7 +85,7 @@ struct Picture {
     error: Option<String>,
 }
 
-fn escape(text: &str) -> String {
+pub(super) fn escape(text: &str) -> String {
     text.chars()
         .filter(|c| !c.is_control())
         .fold(String::new(), |mut out, c| {
