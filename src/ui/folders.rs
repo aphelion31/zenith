@@ -1,0 +1,454 @@
+//! Folder pages and the page that moves, tags and deletes a dashboard. Permissions for both.
+//! Dependencies: dashboards (API handlers).
+//! Main functions: router. Side effects: Changes folders, dashboards and permissions through the API.
+
+use std::collections::HashMap;
+
+use askama::Template;
+use axum::{
+    Extension, Form, Json, Router,
+    extract::{Path, Query, State},
+    http::StatusCode,
+    response::{IntoResponse as _, Redirect, Response},
+    routing::get,
+};
+use serde::de::DeserializeOwned;
+use serde_json::{Value, json};
+use sqlx::PgPool;
+
+use super::{Base, Shell, open, page, problem};
+use crate::{
+    AppState,
+    dashboards::{folders, permissions, search, store},
+    error::Error,
+    session::Session,
+};
+
+pub fn router() -> Router<AppState> {
+    Router::new()
+        .route("/dashboard/folder/new", get(new_form).post(create))
+        .route("/dashboard/folder/{uid}", get(folder).post(change_folder))
+        .route("/dashboard/manage/{uid}", get(board).post(change_board))
+}
+
+/// One line of a permission list.
+struct Grant {
+    /// `role:Editor`, `team:4` or `user:7`, what the form sends back.
+    who: String,
+    name: String,
+    permission: i64,
+    inherited: bool,
+}
+
+struct Access {
+    grants: Vec<Grant>,
+    /// (value, label) of everyone who can be added.
+    candidates: Vec<(String, String)>,
+}
+
+const LEVELS: [(i64, &str); 3] = [(1, "View"), (2, "Edit"), (4, "Admin")];
+
+fn text(value: &Value) -> String {
+    value.as_str().unwrap_or_default().to_owned()
+}
+
+fn parsed<T: DeserializeOwned>(value: Value) -> Result<T, Error> {
+    serde_json::from_value(value).map_err(|_| Error::new(StatusCode::BAD_REQUEST, "The form is not complete"))
+}
+
+/// Every folder the account can see, as (uid, title).
+async fn choices(pool: &PgPool, me: &Session) -> Result<Vec<(String, String)>, Error> {
+    let wanted = vec![("type".to_owned(), "dash-folder".to_owned())];
+    let Json(found) = search::search(me.clone(), State(pool.clone()), Query(wanted)).await?;
+    Ok(found
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|f| (text(&f["uid"]), text(&f["title"])))
+        .collect())
+}
+
+/// The permission list as the page shows it, `None` when this account may not manage it.
+async fn access(pool: &PgPool, me: &Session, items: Result<Json<Value>, Error>) -> Result<Option<Access>, Error> {
+    let Ok(Json(items)) = items else {
+        return Ok(None);
+    };
+    let grants = items
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|item| {
+            let (who, name) = if let Some(role) = item["role"].as_str() {
+                (format!("role:{role}"), format!("Everyone with the {role} role"))
+            } else if let Some(id) = item["teamId"].as_i64() {
+                (format!("team:{id}"), format!("Team {}", text(&item["team"])))
+            } else {
+                let id = item["userId"].as_i64().unwrap_or_default();
+                (format!("user:{id}"), text(&item["userEmail"]))
+            };
+            Grant {
+                who,
+                name,
+                permission: item["permission"].as_i64().unwrap_or(1),
+                inherited: item["inherited"] == true,
+            }
+        })
+        .collect();
+    let mut candidates: Vec<(String, String)> = ["Viewer", "Editor"]
+        .map(|role| (format!("role:{role}"), format!("{role} role")))
+        .into();
+    let others: Vec<(String, String)> = sqlx::query_as(
+        "SELECT 'team:' || id, 'Team ' || name FROM team WHERE org_id = $1
+         UNION ALL
+         SELECT 'user:' || a.id, a.email FROM org_member m JOIN account a ON a.id = m.account_id
+         WHERE m.org_id = $1
+         ORDER BY 2 LIMIT 1000",
+    )
+    .bind(me.org_id)
+    .fetch_all(pool)
+    .await?;
+    candidates.extend(others);
+    Ok(Some(Access { grants, candidates }))
+}
+
+/// The list the form describes: the rows kept, then the one added.
+fn grants(form: &HashMap<String, String>) -> Value {
+    let field = |name: String| form.get(&name).map(String::as_str).unwrap_or_default();
+    let rows = (0..200)
+        .map(|i| (field(format!("who{i}")), field(format!("level{i}"))))
+        .chain([(field("who_new".into()), field("level_new".into()))]);
+    let items: Vec<Value> = rows
+        .filter_map(|(who, level)| {
+            let level: i64 = level.parse().ok().filter(|level| *level > 0)?;
+            let (kind, id) = who.split_once(':')?;
+            Some(match kind {
+                "role" => json!({ "role": id, "permission": level }),
+                "team" => json!({ "teamId": id.parse::<i64>().ok()?, "permission": level }),
+                "user" => json!({ "userId": id.parse::<i64>().ok()?, "permission": level }),
+                _ => return None,
+            })
+        })
+        .collect();
+    json!({ "items": items })
+}
+
+// ---- folders
+
+#[derive(Template)]
+#[template(path = "folder_new.html")]
+struct NewPage {
+    shell: Shell,
+    parent: String,
+    folders: Vec<(String, String)>,
+    error: Option<String>,
+}
+
+#[derive(Template)]
+#[template(path = "folder.html")]
+struct FolderPage {
+    shell: Shell,
+    uid: String,
+    title: String,
+    description: String,
+    version: i64,
+    parent: String,
+    folders: Vec<(String, String)>,
+    dashboards: i64,
+    subfolders: i64,
+    access: Option<Access>,
+    levels: [(i64, &'static str); 3],
+    action: String,
+    error: Option<String>,
+}
+
+async fn editor(base: &Base, pool: &PgPool, me: Result<Session, Error>) -> Result<(Shell, Session), StatusCode> {
+    let (shell, me) = open(base, pool, me, "dashboards").await?;
+    me.require_editor().map_err(|e| e.status())?;
+    Ok((shell, me))
+}
+
+async fn new_page(
+    base: Base,
+    pool: PgPool,
+    me: Result<Session, Error>,
+    parent: String,
+    error: Option<Error>,
+) -> Response {
+    let (shell, me) = match editor(&base, &pool, me).await {
+        Ok(opened) => opened,
+        Err(status) => return problem(base, status),
+    };
+    let folders = match choices(&pool, &me).await {
+        Ok(folders) => folders,
+        Err(error) => return problem(base, error.status()),
+    };
+    let status = error.as_ref().map_or(StatusCode::OK, Error::status);
+    let error = error.map(|e| e.to_string());
+    page(
+        status,
+        &NewPage {
+            shell,
+            parent,
+            folders,
+            error,
+        },
+    )
+}
+
+async fn new_form(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+    Query(params): Query<HashMap<String, String>>,
+) -> Response {
+    let parent = params.get("parent").cloned().unwrap_or_default();
+    new_page(base, pool, me, parent, None).await
+}
+
+async fn create(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+    Form(form): Form<HashMap<String, String>>,
+) -> Response {
+    let me = match me {
+        Ok(me) => me,
+        Err(error) => return problem(base, error.status()),
+    };
+    let field = |name: &str| form.get(name).cloned().unwrap_or_default();
+    let new = json!({ "title": field("title"), "parentUid": field("parent") });
+    let made = async { folders::create(me.clone(), State(pool.clone()), Json(parsed(new)?)).await };
+    match made.await {
+        Ok(Json(folder)) => Redirect::to(&base.url(&format!("/dashboards/f/{}", text(&folder["uid"])))).into_response(),
+        Err(error) => new_page(base, pool, Ok(me), field("parent"), Some(error)).await,
+    }
+}
+
+async fn folder_page(
+    base: Base,
+    pool: PgPool,
+    me: Result<Session, Error>,
+    uid: String,
+    error: Option<Error>,
+) -> Response {
+    let (shell, me) = match editor(&base, &pool, me).await {
+        Ok(opened) => opened,
+        Err(status) => return problem(base, status),
+    };
+    let data = async {
+        let path = || Path(uid.clone());
+        let Json(found) = folders::one(me.clone(), State(pool.clone()), path()).await?;
+        let Json(counts) = folders::counts(me.clone(), State(pool.clone()), path()).await?;
+        let listed = permissions::folder_list(me.clone(), State(pool.clone()), path()).await;
+        let access = access(&pool, &me, listed).await?;
+        let mut folders = choices(&pool, &me).await?;
+        folders.retain(|f| f.0 != uid);
+        Ok::<_, Error>((found, counts, access, folders))
+    };
+    let (found, counts, access, folders) = match data.await {
+        Ok(data) => data,
+        Err(error) => return problem(base, error.status()),
+    };
+    let status = error.as_ref().map_or(StatusCode::OK, Error::status);
+    page(
+        status,
+        &FolderPage {
+            action: base.url(&format!("/dashboard/folder/{uid}")),
+            shell,
+            title: text(&found["title"]),
+            description: text(&found["description"]),
+            version: found["version"].as_i64().unwrap_or_default(),
+            parent: text(&found["parentUid"]),
+            folders,
+            dashboards: counts["dashboard"].as_i64().unwrap_or_default(),
+            subfolders: counts["folder"].as_i64().unwrap_or_default(),
+            access,
+            levels: LEVELS,
+            error: error.map(|e| e.to_string()),
+            uid,
+        },
+    )
+}
+
+async fn folder(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+    Path(uid): Path<String>,
+) -> Response {
+    folder_page(base, pool, me, uid, None).await
+}
+
+async fn change_folder(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+    Path(uid): Path<String>,
+    Form(form): Form<HashMap<String, String>>,
+) -> Response {
+    let me = match me {
+        Ok(me) => me,
+        Err(error) => return problem(base, error.status()),
+    };
+    let field = |name: &str| form.get(name).cloned().unwrap_or_default();
+    let here = format!("/dashboard/folder/{uid}");
+    let done = async {
+        let (who, state, path) = (me.clone(), State(pool.clone()), Path(uid.clone()));
+        match field("action").as_str() {
+            "rename" => {
+                let change = json!({ "title": field("title"), "description": field("description"),
+                                     "version": field("version").parse::<i32>().ok() });
+                folders::update(who, state, path, Json(parsed(change)?)).await?;
+            }
+            "move" => {
+                let to = json!({ "parentUid": field("parent") });
+                folders::relocate(who, state, path, Json(parsed(to)?)).await?;
+            }
+            "permissions" => {
+                permissions::folder_set(who, state, path, Json(parsed(grants(&form))?)).await?;
+            }
+            "delete" if field("confirm") == "yes" => {
+                let how = json!({ "forceDeleteDashboards": field("contents") == "yes" });
+                folders::remove(who, state, path, Query(parsed(how)?)).await?;
+                return Ok("/dashboards".to_owned());
+            }
+            _ => return Err(Error::new(StatusCode::BAD_REQUEST, "Tick the box to confirm")),
+        }
+        Ok(here)
+    };
+    match done.await {
+        Ok(next) => Redirect::to(&base.url(&next)).into_response(),
+        Err(error) => folder_page(base, pool, Ok(me), uid, Some(error)).await,
+    }
+}
+
+// ---- one dashboard
+
+#[derive(Template)]
+#[template(path = "manage.html")]
+struct BoardPage {
+    shell: Shell,
+    uid: String,
+    title: String,
+    tags: String,
+    version: i64,
+    folder: String,
+    folders: Vec<(String, String)>,
+    access: Option<Access>,
+    levels: [(i64, &'static str); 3],
+    action: String,
+    back: String,
+    error: Option<String>,
+}
+
+async fn board_page(
+    base: Base,
+    pool: PgPool,
+    me: Result<Session, Error>,
+    uid: String,
+    error: Option<Error>,
+) -> Response {
+    let (shell, me) = match editor(&base, &pool, me).await {
+        Ok(opened) => opened,
+        Err(status) => return problem(base, status),
+    };
+    let data = async {
+        let path = || Path(uid.clone());
+        let Json(found) = store::one(me.clone(), State(pool.clone()), path()).await?;
+        let listed = permissions::dashboard_list(me.clone(), State(pool.clone()), path()).await;
+        let access = access(&pool, &me, listed).await?;
+        Ok::<_, Error>((found, access, choices(&pool, &me).await?))
+    };
+    let (found, access, folders) = match data.await {
+        Ok(data) => data,
+        Err(error) => return problem(base, error.status()),
+    };
+    let board = &found["dashboard"];
+    let tags: Vec<String> = board["tags"].as_array().into_iter().flatten().map(text).collect();
+    let status = error.as_ref().map_or(StatusCode::OK, Error::status);
+    page(
+        status,
+        &BoardPage {
+            action: base.url(&format!("/dashboard/manage/{uid}")),
+            back: base.url(&format!("/d/{uid}")),
+            shell,
+            title: text(&board["title"]),
+            tags: tags.join(", "),
+            version: board["version"].as_i64().unwrap_or_default(),
+            folder: text(&found["meta"]["folderUid"]),
+            folders,
+            access,
+            levels: LEVELS,
+            error: error.map(|e| e.to_string()),
+            uid,
+        },
+    )
+}
+
+async fn board(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+    Path(uid): Path<String>,
+) -> Response {
+    board_page(base, pool, me, uid, None).await
+}
+
+async fn change_board(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+    Path(uid): Path<String>,
+    Form(form): Form<HashMap<String, String>>,
+) -> Response {
+    let me = match me {
+        Ok(me) => me,
+        Err(error) => return problem(base, error.status()),
+    };
+    let field = |name: &str| form.get(name).cloned().unwrap_or_default();
+    let here = format!("/dashboard/manage/{uid}");
+    let done = async {
+        let (who, state, path) = (me.clone(), State(pool.clone()), Path(uid.clone()));
+        let action = field("action");
+        match action.as_str() {
+            // Both are a new version of the dashboard, and refuse to overwrite a newer one.
+            "move" | "tags" => {
+                let Json(found) = store::one(who.clone(), state.clone(), path).await?;
+                let mut dashboard = found["dashboard"].clone();
+                dashboard["version"] = json!(field("version").parse::<i64>().ok());
+                let folder = if action == "move" {
+                    field("folder")
+                } else {
+                    let tags = field("tags");
+                    let tags: Vec<&str> = tags.split(',').map(str::trim).filter(|t| !t.is_empty()).collect();
+                    dashboard["tags"] = json!(tags);
+                    text(&found["meta"]["folderUid"])
+                };
+                let save = store::Save {
+                    dashboard,
+                    folder_uid: Some(folder),
+                    folder_id: None,
+                    message: None,
+                    overwrite: false,
+                };
+                store::save(who, state, Json(save)).await?;
+            }
+            "permissions" => {
+                permissions::dashboard_set(who, state, path, Json(parsed(grants(&form))?)).await?;
+            }
+            "delete" if field("confirm") == "yes" => {
+                store::remove(who, state, path).await?;
+                return Ok("/dashboards".to_owned());
+            }
+            _ => return Err(Error::new(StatusCode::BAD_REQUEST, "Tick the box to confirm")),
+        }
+        Ok(here)
+    };
+    match done.await {
+        Ok(next) => Redirect::to(&base.url(&next)).into_response(),
+        Err(error) => board_page(base, pool, Ok(me), uid, Some(error)).await,
+    }
+}
+
+#[cfg(test)]
+mod tests;

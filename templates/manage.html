@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Manage {{ title }} | Zenith{% endblock %}
+{% block content %}
+<div class="heading">
+  <h1>Manage {{ title }}</h1>
+  <a class="btn" data-variant="outline" href="{{ back }}">Back to dashboard</a>
+</div>
+{% if let Some(error) = error %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+<p>
+  <button class="btn" data-variant="secondary" type="button" hx-post="{{ shell.base.url("/api/user/stars/dashboard/uid/") }}{{ uid }}" hx-swap="none" data-reload>Add to starred</button>
+  <button class="btn" data-variant="ghost" type="button" hx-delete="{{ shell.base.url("/api/user/stars/dashboard/uid/") }}{{ uid }}" hx-swap="none" data-reload>Remove from starred</button>
+</p>
+<form class="stack" method="post" action="{{ action }}">
+  <input type="hidden" name="action" value="tags">
+  <input type="hidden" name="version" value="{{ version }}">
+  <label for="tags">Tags, separated by commas</label>
+  <input class="input" id="tags" name="tags" value="{{ tags }}">
+  <button class="btn" data-variant="outline" type="submit">Save tags</button>
+</form>
+<form class="stack" method="post" action="{{ action }}">
+  <input type="hidden" name="action" value="move">
+  <input type="hidden" name="version" value="{{ version }}">
+  <label for="folder">Folder</label>
+  <select class="select" id="folder" name="folder">
+    <option value="">No folder</option>
+    {% for (value, name) in folders %}<option value="{{ value }}"{% if *value == folder %} selected{% endif %}>{{ name }}</option>{% endfor %}
+  </select>
+  <button class="btn" data-variant="outline" type="submit">Move dashboard</button>
+</form>
+{% if let Some(a) = access %}{% include "permissions.html" %}{% endif %}
+<section aria-labelledby="delete-h">
+  <h2 id="delete-h">Delete dashboard</h2>
+  <p>Its versions go with it. This cannot be undone.</p>
+  <form class="stack" method="post" action="{{ action }}">
+    <input type="hidden" name="action" value="delete">
+    <label class="check"><input type="checkbox" name="confirm" value="yes" required> I want to delete {{ title }}</label>
+    <button class="btn" data-variant="destructive" type="submit">Delete dashboard</button>
+  </form>
+</section>
+{% endblock %}
