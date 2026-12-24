@@ -361,6 +361,8 @@ struct BoardPage {
     action: String,
     back: String,
     error: Option<String>,
+    /// The newest annotations of the dashboard, as (id, text).
+    notes: Vec<(i64, String)>,
     /// The short link just made.
     short: Option<String>,
 }
@@ -382,9 +384,12 @@ async fn board_page(
         let Json(found) = store::one(me.clone(), State(pool.clone()), path()).await?;
         let listed = permissions::dashboard_list(me.clone(), State(pool.clone()), path()).await;
         let access = access(&pool, &me, listed).await?;
-        Ok::<_, Error>((found, access, choices(&pool, &me).await?))
+        let wanted = [("dashboardUID", uid.as_str()), ("limit", "50"), ("type", "annotation")];
+        let wanted = wanted.map(|(key, value)| (key.to_owned(), value.to_owned()));
+        let Json(notes) = annotations::list(me.clone(), State(pool.clone()), Query(wanted.to_vec())).await?;
+        Ok::<_, Error>((found, access, choices(&pool, &me).await?, notes))
     };
-    let (found, access, folders) = match data.await {
+    let (found, access, folders, notes) = match data.await {
         Ok(data) => data,
         Err(error) => return problem(base, error.status()),
     };
@@ -406,6 +411,12 @@ async fn board_page(
             levels: LEVELS,
             error: error.map(|e| e.to_string()),
             short: short.map(|code| base.url(&format!("/goto/{code}"))),
+            notes: notes
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|n| Some((n["id"].as_i64()?, text(&n["text"]))))
+                .collect(),
             uid,
         },
     )
@@ -475,6 +486,17 @@ async fn change_board(
                 let new = json!({ "path": format!("d/{uid}") });
                 let Json(made) = sharing::shorten(who, state, Json(parsed(new)?)).await?;
                 return Ok(format!("{here}?short={}", text(&made["uid"])));
+            }
+            "note-save" | "note-delete" => {
+                let id = field("note")
+                    .parse::<i64>()
+                    .map_err(|_| Error::new(StatusCode::BAD_REQUEST, "No such annotation"))?;
+                if action == "note-delete" {
+                    let _ = annotations::remove(who, state, Path(id)).await?;
+                } else {
+                    let note = json!({ "text": field("text") });
+                    let _ = annotations::patch(who, state, Path(id), Json(parsed(note)?)).await?;
+                }
             }
             "annotate" => {
                 let time = field("time");
