@@ -298,18 +298,18 @@ async fn change_folder(
             "rename" => {
                 let change = json!({ "title": field("title"), "description": field("description"),
                                      "version": field("version").parse::<i32>().ok() });
-                folders::update(who, state, path, Json(parsed(change)?)).await?;
+                let _ = folders::update(who, state, path, Json(parsed(change)?)).await?;
             }
             "move" => {
                 let to = json!({ "parentUid": field("parent") });
-                folders::relocate(who, state, path, Json(parsed(to)?)).await?;
+                let _ = folders::relocate(who, state, path, Json(parsed(to)?)).await?;
             }
             "permissions" => {
-                permissions::folder_set(who, state, path, Json(parsed(grants(&form))?)).await?;
+                let _ = permissions::folder_set(who, state, path, Json(parsed(grants(&form))?)).await?;
             }
             "delete" if field("confirm") == "yes" => {
                 let how = json!({ "forceDeleteDashboards": field("contents") == "yes" });
-                folders::remove(who, state, path, Query(parsed(how)?)).await?;
+                let _ = folders::remove(who, state, path, Query(parsed(how)?)).await?;
                 return Ok("/dashboards".to_owned());
             }
             _ => return Err(Error::new(StatusCode::BAD_REQUEST, "Tick the box to confirm")),
@@ -431,13 +431,13 @@ async fn change_board(
                     message: None,
                     overwrite: false,
                 };
-                store::save(who, state, Json(save)).await?;
+                let _ = store::save(who, state, Json(save)).await?;
             }
             "permissions" => {
-                permissions::dashboard_set(who, state, path, Json(parsed(grants(&form))?)).await?;
+                let _ = permissions::dashboard_set(who, state, path, Json(parsed(grants(&form))?)).await?;
             }
             "delete" if field("confirm") == "yes" => {
-                store::remove(who, state, path).await?;
+                let _ = store::remove(who, state, path).await?;
                 return Ok("/dashboards".to_owned());
             }
             _ => return Err(Error::new(StatusCode::BAD_REQUEST, "Tick the box to confirm")),
