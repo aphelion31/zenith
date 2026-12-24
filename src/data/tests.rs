@@ -2076,3 +2076,24 @@ async fn exemplars_come_with_their_trace_link_and_pass_transformations(pool: PgP
     let kept = super::transform::apply(frames, &[json!({ "id": "reduce", "options": {} })]).unwrap();
     assert!(kept.iter().any(|frame| frame.exemplar));
 }
+
+#[sqlx::test]
+async fn an_azure_audience_replaces_the_usual_one(pool: PgPool) {
+    let (url, seen) = stub(json!({ "access_token": "t", "data": [] })).await;
+    let uid = create(
+        &pool,
+        json!({ "name": "P", "type": "prometheus", "url": url,
+                "jsonData": { "azureAuth": true, "cloudName": "near", "tenantId": "t1", "clientId": "c1",
+                              "azureEndpointResourceId": "https://own.test/" },
+                "secureJsonData": { "clientSecret": "hidden-secret" } }),
+    )
+    .await;
+    let clouds = json!([{ "name": "near", "aadAuthority": url,
+                          "properties": { "resourceManager": url, "logAnalytics": url } }])
+    .to_string();
+    let path = format!("/api/datasources/proxy/uid/{uid}/api/v1/labels");
+    let allowed = |l: &mut super::Limits| (l.azure_auth, l.azure_clouds) = (true, clouds);
+    limited(allowed, call(&pool, "GET", &path, ADMIN, None)).await;
+    let seen = seen.lock().unwrap().concat();
+    assert!(seen.contains("scope=https%3A%2F%2Fown.test%2F.default"), "{seen}");
+}
