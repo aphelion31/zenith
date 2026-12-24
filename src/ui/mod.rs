@@ -229,6 +229,7 @@ fn routes(base: Base) -> Router<AppState> {
         .route("/dates.js", get(dates))
         .merge(dashboards::router())
         .merge(panels::actions::router())
+        .merge(panels::tiles::router())
         .merge(settings::router())
         .merge(alerting::router())
         .merge(sources::router())

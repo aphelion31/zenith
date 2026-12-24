@@ -54,6 +54,44 @@ struct View<'a> {
     /// (style, path) of the route layers.
     routes: Vec<(usize, String)>,
     notes: Vec<String>,
+    /// Empty without a tile address, then the outline that ships with Zenith is drawn.
+    tiles: Vec<Tile>,
+    credit: &'a str,
+}
+
+struct Tile {
+    href: String,
+    x: f64,
+    y: f64,
+    size: f64,
+}
+
+const MAX_TILES: usize = 32;
+
+/// Web Mercator in the same units as the longitude, which web tiles are drawn in.
+fn mercator(lat: f64) -> f64 {
+    let lat = lat.clamp(-85.0511, 85.0511).to_radians();
+    (std::f64::consts::FRAC_PI_4 + lat / 2.0).tan().ln().to_degrees()
+}
+
+/// The tiles under the box at `left`, `top` that is `width` wide and half as high.
+fn tiles(base: &str, zoom: f64, left: f64, top: f64, width: f64) -> Vec<Tile> {
+    // About four tiles across.
+    let z = (zoom.round() as u32 + 1).min(super::tiles::DEEPEST);
+    let count = 1u32 << z;
+    let size = 360.0 / f64::from(count);
+    let at = |v: f64| ((v + 180.0) / size).floor().clamp(0.0, f64::from(count - 1)) as u32;
+    let rows = at(top)..=at(top + width / 2.0);
+    let columns = at(left)..=at(left + width);
+    rows.flat_map(|row| columns.clone().map(move |column| (row, column)))
+        .take(MAX_TILES)
+        .map(|(row, column)| Tile {
+            href: format!("{base}/{z}/{column}/{row}"),
+            x: f64::from(column) * size - 180.0,
+            y: f64::from(row) * size - 180.0,
+            size,
+        })
+        .collect()
 }
 
 /// The middle of a geohash cell, as (latitude, longitude).
@@ -170,6 +208,9 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
     for (i, layer) in chosen.iter().take(MAX_LAYERS).enumerate() {
         let before = found.len();
         lost += places(panel, &options, layer, i % 4, &mut found);
+        if panel.json["__tiles"]["base"].is_string() {
+            found[before..].iter_mut().for_each(|p| p.y = -mercator(p.lat));
+        }
         match layer["type"].as_str().unwrap_or("markers") {
             "markers" | "heatmap" => {}
             "route" => {
@@ -192,6 +233,8 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
     if layers.len() < 2 {
         layers.clear();
     }
+    // Never stored in the panel, the server adds it when an admin set a tile address.
+    let base = panel.json["__tiles"]["base"].as_str();
     let mut places = found;
     let cut = places.len() > MAX_PLACES;
     places.truncate(MAX_PLACES);
@@ -209,11 +252,15 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         let size = if place.spot { 4.0 } else { 1.0 };
         place.radius = size * width / 360.0 * (2.0 + 4.0 * share.sqrt());
     }
+    let middle = if base.is_some() { -mercator(lat) } else { -lat };
+    let (left, top) = (lon - width / 2.0, middle - width / 4.0);
     View {
+        tiles: base.map_or_else(Vec::new, |base| tiles(base, zoom, left, top, width)),
+        credit: panel.json["__tiles"]["credit"].as_str().unwrap_or_default(),
         id: panel.id,
         title: panel.title,
         land: LAND,
-        view: format!("{} {} {width} {}", lon - width / 2.0, -lat - width / 4.0, width / 2.0),
+        view: format!("{left} {top} {width} {}", width / 2.0),
         places,
         layers,
         cut,
@@ -230,6 +277,14 @@ mod tests {
 
     use super::*;
     use crate::ui::panels::{traces::tests::text, xychart::tests::column};
+
+    #[test]
+    fn tiles_cover_the_view_and_no_more_than_the_world() {
+        assert!(mercator(0.0).abs() < 1e-9 && (mercator(85.0511) - 180.0).abs() < 0.01);
+        let found = tiles("/z/api/geomap/tiles", 1.0, -180.0, -90.0, 360.0);
+        assert_eq!(found.len(), 8);
+        assert_eq!(found[0].href, "/z/api/geomap/tiles/2/0/1");
+    }
 
     #[test]
     fn places_marks_by_coordinates_or_geohash() {
