@@ -1551,6 +1551,29 @@ fn a_panel_borrows_the_queries_of_another() {
 }
 
 #[sqlx::test]
+async fn a_cached_source_is_asked_once_until_cleaned(pool: PgPool) {
+    let (url, seen) = stub(json!({ "status": "success", "data": { "resultType": "matrix", "result": [] } })).await;
+    let uid = create(&pool, json!({ "name": "P", "type": "prometheus", "url": url })).await;
+    let ask = || {
+        query(
+            &pool,
+            json!([{ "refId": "A", "datasource": { "uid": uid }, "expr": "up" }]),
+        )
+    };
+    let cache = format!("/api/datasources/{uid}/cache");
+    let (status, out) = call(&pool, "POST", &format!("{cache}/enable"), ADMIN, None).await;
+    assert_eq!((status, &out["enabled"]), (200, &json!(true)), "{out}");
+    ask().await;
+    ask().await;
+    assert_eq!(seen.lock().unwrap().len(), 1);
+    call(&pool, "POST", &format!("{cache}/clean"), ADMIN, None).await;
+    ask().await;
+    assert_eq!(seen.lock().unwrap().len(), 2);
+    let (status, _) = call(&pool, "POST", &cache, ADMIN, Some(json!({ "ttlQueriesMs": 0 }))).await;
+    assert_eq!(status, 400);
+}
+
+#[sqlx::test]
 async fn elasticsearch_signs_with_sigv4_and_answers_esql(pool: PgPool) {
     let (url, seen) = stub(json!({
         "columns": [{ "name": "@timestamp", "type": "date" }, { "name": "n", "type": "long" }],

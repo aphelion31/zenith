@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 pub type Labels = BTreeMap<String, String>;
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub enum Values {
     /// Milliseconds since the Unix epoch.
     Time(Vec<Option<i64>>),
@@ -30,7 +30,7 @@ impl Values {
     }
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Field {
     pub name: String,
     pub labels: Labels,
@@ -47,7 +47,7 @@ impl Field {
     }
 }
 
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Frame {
     /// The query that produced the frame.
     pub ref_id: String,
