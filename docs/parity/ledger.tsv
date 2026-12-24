@@ -1360,7 +1360,7 @@ datasource	google-cloud-monitoring	done
 datasource	grafana	done
 datasource	grafana-testdata-datasource	done
 datasource	graphite	done
-datasource	influxdb	todo	Missing: SQL over FlightSQL for InfluxDB Cloud Serverless and Dedicated, only the InfluxDB 3 HTTP API is spoken
+datasource	influxdb	done
 datasource	jaeger	done
 datasource	loki	done
 datasource	mixed	done
