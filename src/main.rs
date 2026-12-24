@@ -174,6 +174,11 @@ mod tests {
     }
 
     #[sqlx::test]
+    async fn the_migrate_command_can_run_again_on_a_current_database(pool: PgPool) {
+        super::migrate(&pool).await.unwrap();
+    }
+
+    #[sqlx::test]
     async fn health_is_public_and_the_api_is_not(pool: PgPool) {
         let (status, body) = call(&pool, "GET", "/health", None, None).await;
         assert_eq!((status, &body["version"]), (200, &json!(env!("CARGO_PKG_VERSION"))));
