@@ -71,7 +71,7 @@ fn series(name: String, labels: Labels, times: Vec<Option<i64>>, values: Vec<Opt
 }
 
 /// A result table with a type per column: `time`, `number`, anything else is text.
-fn table<'a>(columns: &[(String, &str)], rows: impl Iterator<Item = Vec<&'a Value>> + Clone) -> Frame {
+pub(super) fn table<'a>(columns: &[(String, &str)], rows: impl Iterator<Item = Vec<&'a Value>> + Clone) -> Frame {
     let fields = columns
         .iter()
         .enumerate()
@@ -107,7 +107,7 @@ fn hmac(key: &[u8], data: &str) -> Vec<u8> {
 /// The `Authorization` header of AWS Signature Version 4. `headers` are lower case and sorted,
 /// `path` and `query` already encoded.
 #[allow(clippy::too_many_arguments)]
-fn sigv4(
+pub(super) fn sigv4(
     (key_id, secret): (&str, &str),
     (region, service): (&str, &str),
     stamp: &str,
@@ -186,7 +186,7 @@ pub(super) async fn signed_post(
         json_data: Value::Null,
         ..source.clone()
     };
-    http::json(&bare, &Secrets::new(), request.body(body)).await
+    http::presigned_json(&bare, &Secrets::new(), request.body(body)).await
 }
 
 /// One call of the AWS JSON protocol. `service` is the signing name and the host prefix.

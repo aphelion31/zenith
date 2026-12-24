@@ -6,7 +6,7 @@ use chrono::DateTime;
 use serde_json::{Map, Value, json};
 
 use super::{
-    DataSource, Secrets,
+    DataSource, Secrets, cloud,
     http::{self, label_text},
     query::{Outcome, Range},
 };
@@ -52,6 +52,45 @@ async fn search(source: &DataSource, secrets: &Secrets, body: &Value) -> Result<
         request = request.header("authorization", format!("ApiKey {key}"));
     }
     http::json(source, secrets, request).await
+}
+
+/// An ES|QL query: the text goes to `_query`, the answer is a table. `$__index` is the index of
+/// the data source.
+async fn esql(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
+    let text = query["query"].as_str().filter(|v| !v.trim().is_empty());
+    let text = text
+        .ok_or("Query has no query text")?
+        .replace("$__index", &index(source));
+    let time = time_field(source);
+    let body = json!({
+        "query": text,
+        "filter": { "range": { time: { "gte": range.from, "lte": range.to, "format": "epoch_millis" } } },
+    });
+    let (client, base) = http::client(source).await?;
+    let mut request = client.post(format!("{base}/_query")).json(&body);
+    if let Some(key) = secrets.get("apiKey") {
+        request = request.header("authorization", format!("ApiKey {key}"));
+    }
+    let data = http::json(source, secrets, request).await?;
+    let columns: Vec<(String, &str)> = data["columns"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|column| {
+            let kind = match column["type"].as_str() {
+                Some("date" | "date_nanos") => "time",
+                Some(
+                    "long" | "integer" | "short" | "byte" | "double" | "float" | "half_float" | "scaled_float"
+                    | "unsigned_long" | "counter_long" | "counter_integer" | "counter_double",
+                ) => "number",
+                _ => "text",
+            };
+            (column["name"].as_str().unwrap_or_default().to_owned(), kind)
+        })
+        .collect();
+    let rows = data["values"].as_array().into_iter().flatten();
+    let rows = rows.map(|row| row.as_array().into_iter().flatten().collect());
+    Ok(vec![cloud::table(&columns, rows)])
 }
 
 pub async fn health(source: &DataSource, secrets: &Secrets) -> Result<(), String> {
@@ -212,6 +251,9 @@ fn bucket_aggregation(source: &DataSource, bucket: &Value, step: i64, range: Ran
 }
 
 pub async fn query(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
+    if query["queryType"] == "esql" {
+        return esql(source, secrets, query, range).await;
+    }
     let metrics = query["metrics"].as_array().cloned().unwrap_or_default();
     let buckets = query["bucketAggs"].as_array().cloned().unwrap_or_default();
     let text = query["query"].as_str().filter(|q| !q.is_empty()).unwrap_or("*");

@@ -696,8 +696,8 @@ config	auth.proxy.headers_encoded	n/a	No proxy header sign-in: identity arrives 
 config	auth.proxy.sync_ttl	n/a	No proxy header sign-in: identity arrives only in the signed Orbit ticket
 config	auth.proxy.whitelist	n/a	No proxy header sign-in: identity arrives only in the signed Orbit ticket
 config	auth.signout_redirect_url	n/a	No login form, cookie or session of its own: Orbit owns sign-in and sign-out
-config	auth.sigv4_auth_enabled	todo
-config	auth.sigv4_verbose_logging	todo
+config	auth.sigv4_auth_enabled	done
+config	auth.sigv4_verbose_logging	done
 config	auth.token_rotation_interval_minutes	n/a	No login form, cookie or session of its own: Orbit owns sign-in and sign-out
 config	aws.allowed_auth_providers	done
 config	aws.assume_role_enabled	done
@@ -1126,7 +1126,7 @@ config	security.content_security_policy_template	done
 config	security.cookie_samesite	n/a	Zenith sets no cookies
 config	security.cookie_secure	n/a	Zenith sets no cookies
 config	security.csrf_always_check	n/a	Every state change with a ticket is always checked for the same origin
-config	security.data_source_proxy_whitelist	todo
+config	security.data_source_proxy_whitelist	done
 config	security.disable_brute_force_login_protection	n/a	No login form to protect from guessing
 config	security.disable_gravatar	n/a	Zenith fetches no third-party avatars
 config	security.disable_initial_admin_creation	n/a	No built-in admin account: the superadmin comes from the Orbit ticket
@@ -1355,7 +1355,7 @@ datasource	alertmanager	done
 datasource	aws-cloudwatch	done
 datasource	azure-monitor	done
 datasource	dashboard	todo	Missing: reusing the results of another panel is done by the interface, not built yet
-datasource	elasticsearch	todo	Missing: AWS SigV4 signing and ES|QL queries
+datasource	elasticsearch	done
 datasource	google-cloud-monitoring	done
 datasource	grafana	todo	Missing: the built-in source with its random walk and annotation queries
 datasource	grafana-testdata-datasource	done

@@ -12,6 +12,7 @@ mod proxy;
 mod pyroscope;
 pub mod query;
 pub mod remote_write;
+mod sigv4;
 mod socks;
 mod sql;
 mod sqlexpr;
@@ -132,6 +133,11 @@ pub(crate) struct Limits {
     pub math_memory: usize,
     /// The SOCKS proxy that data sources may ask for.
     pub socks: Option<socks::Server>,
+    /// Whether HTTP data sources may sign with AWS Signature Version 4, and whether that is logged.
+    pub sigv4: bool,
+    pub sigv4_log: bool,
+    /// `host:port` pairs, the only ones the data source proxy passes requests to. Empty for all.
+    pub proxy_whitelist: String,
     pub series: usize,
     pub send_user_header: bool,
     pub forward_user_agent: bool,
@@ -166,6 +172,9 @@ impl Default for Limits {
             expressions: true,
             math_memory: 1 << 30,
             socks: None,
+            sigv4: false,
+            sigv4_log: false,
+            proxy_whitelist: String::new(),
             series: usize::MAX,
             send_user_header: false,
             forward_user_agent: false,
@@ -215,6 +224,11 @@ impl Limits {
             log_requests: text("dataproxy.logging") == Some("true"),
             expressions: text("expressions.enabled") != Some("false"),
             math_memory: number("expressions.math_expression_memory_limit").unwrap_or(base.math_memory),
+            sigv4: text("auth.sigv4_auth_enabled") == Some("true"),
+            sigv4_log: text("auth.sigv4_verbose_logging") == Some("true"),
+            proxy_whitelist: text("security.data_source_proxy_whitelist")
+                .unwrap_or_default()
+                .to_owned(),
             socks: (text("secure_socks_datasource_proxy.enabled") == Some("true")).then(|| {
                 let own = |name: &str| {
                     let key = format!("secure_socks_datasource_proxy.{name}");

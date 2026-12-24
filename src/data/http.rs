@@ -12,7 +12,7 @@ use serde_json::Value;
 use super::{
     DataSource, Secrets, caller, limits,
     query::{Outcome, Range, duration},
-    socks,
+    sigv4, socks,
 };
 use crate::frame::{Field, Frame, Labels, Values};
 
@@ -200,6 +200,14 @@ fn authorize(source: &DataSource, secrets: &Secrets, mut request: RequestBuilder
     request
 }
 
+/// The one place a request of a data source leaves from: its credentials, then its signature.
+async fn dispatch(source: &DataSource, secrets: &Secrets, request: RequestBuilder) -> Result<Response, String> {
+    let (client, request) = authorize(source, secrets, request).build_split();
+    let mut request = request.map_err(failed)?;
+    sigv4::sign(source, secrets, &mut request).await?;
+    client.execute(request).await.map_err(failed)
+}
+
 fn failed(error: reqwest::Error) -> String {
     let cause = std::error::Error::source(&error).map_or_else(String::new, |cause| format!(": {cause}"));
     format!("Request failed: {}{cause}", error.without_url())
@@ -216,6 +224,20 @@ async fn read(mut response: Response) -> Result<Vec<u8>, String> {
         body.extend_from_slice(&chunk);
     }
     Ok(body)
+}
+
+/// The operator may name the only `host:port` pairs that requests are passed on to.
+fn allowed(url: Url) -> Result<(), String> {
+    let list = limits().proxy_whitelist;
+    if list.trim().is_empty() {
+        return Ok(());
+    }
+    let host = url.host_str().unwrap_or_default();
+    let target = format!("{host}:{}", url.port_or_known_default().unwrap_or(80));
+    match list.split_whitespace().any(|entry| entry.eq_ignore_ascii_case(&target)) {
+        true => Ok(()),
+        false => Err(format!("{target} is not on the data source proxy whitelist")),
+    }
 }
 
 /// Passes one request on to the data source. The caller's headers stay here, except the two that
@@ -235,7 +257,8 @@ pub async fn forward(
             request = request.header(name, value);
         }
     }
-    let response = authorize(source, secrets, request).send().await.map_err(failed)?;
+    allowed(parse_url(&base)?)?;
+    let response = dispatch(source, secrets, request).await?;
     let status = response.status();
     let kind = response.headers().get(CONTENT_TYPE).cloned();
     Ok((status, kind, read(response).await?))
@@ -243,7 +266,22 @@ pub async fn forward(
 
 /// Sends with the data source's credentials and returns the body of a successful answer.
 pub async fn fetch(source: &DataSource, secrets: &Secrets, request: RequestBuilder) -> Result<Vec<u8>, String> {
+    body_of(source, dispatch(source, secrets, request).await?).await
+}
+
+/// `json` for a request that carries its own AWS signature. Signing one may first ask AWS for a
+/// role with such a request, so it must not come back through the signing in `dispatch`.
+pub(super) async fn presigned_json(
+    source: &DataSource,
+    secrets: &Secrets,
+    request: RequestBuilder,
+) -> Result<Value, String> {
     let response = authorize(source, secrets, request).send().await.map_err(failed)?;
+    parsed(&body_of(source, response).await?)
+}
+
+/// The body of a successful answer.
+async fn body_of(source: &DataSource, response: Response) -> Result<Vec<u8>, String> {
     let status = response.status();
     if limits().log_requests {
         // Without the query string, which may carry what was asked for.
@@ -263,8 +301,11 @@ pub async fn fetch(source: &DataSource, secrets: &Secrets, request: RequestBuild
 }
 
 pub async fn json(source: &DataSource, secrets: &Secrets, request: RequestBuilder) -> Result<Value, String> {
-    let body = fetch(source, secrets, request).await?;
-    serde_json::from_slice(&body).map_err(|_| "The data source did not answer with JSON".to_owned())
+    parsed(&fetch(source, secrets, request).await?)
+}
+
+fn parsed(body: &[u8]) -> Result<Value, String> {
+    serde_json::from_slice(body).map_err(|_| "The data source did not answer with JSON".to_owned())
 }
 
 /// The `data` of the Prometheus and Loki response envelope.

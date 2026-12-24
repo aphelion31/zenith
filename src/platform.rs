@@ -158,6 +158,11 @@ const SETTINGS: &[(&str, Check)] = &[
     ("dataproxy.series_limit", positive),
     ("dataproxy.send_user_header", flag),
     ("dataproxy.forward_user_agent", flag),
+    ("auth.sigv4_auth_enabled", flag),
+    ("auth.sigv4_verbose_logging", flag),
+    ("security.data_source_proxy_whitelist", |v| {
+        v.split_whitespace().all(|entry| entry.contains(':'))
+    }),
     ("secure_socks_datasource_proxy.enabled", flag),
     ("secure_socks_datasource_proxy.allow_insecure", flag),
     ("secure_socks_datasource_proxy.proxy_address", |v| v.contains(':')),
