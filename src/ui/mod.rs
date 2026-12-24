@@ -8,6 +8,8 @@ mod alerting;
 mod bookmarks;
 pub mod chart;
 mod compat;
+mod conditions;
+pub(crate) use conditions::panel_range;
 mod dashboards;
 mod events;
 mod explore;
