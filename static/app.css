@@ -567,3 +567,4 @@ pre.scroll { margin: 0; font-size: 0.8125rem; white-space: pre-wrap; overflow-wr
 .data td .spark { display: inline-block; width: 8rem; height: 1.5rem; margin-right: 0.5rem; vertical-align: middle; }
 .cell-image { display: block; max-height: 2.5rem; max-width: 10rem; }
 .data.frozen th:first-child, .data.frozen td:first-child { position: sticky; left: 0; background: var(--background); }
+.logs li:target, .logtable tr:target { background: var(--muted); }

@@ -106,10 +106,13 @@
     <input class="input" type="search" name="{{ l.name }}" value="{{ l.find }}" aria-label="Lines containing">
     <button class="btn" data-variant="outline" type="submit">Search</button>
   </form>
+  {% if let Some((label, all)) = l.chosen %}<p>Only lines with <code>{{ label }}</code>. <a class="link" href="{{ all }}">Show all labels</a></p>{% endif %}
+  {% if !l.common.is_empty() %}<p class="muted">Common labels: {% for (k, v) in l.common %}<code>{{ k }}={{ v }}</code> {% endfor %}</p>{% endif %}
+  {% if let Some(file) = l.download %}<p><a class="link" href="{{ file }}" download="logs.tsv">Download these lines</a></p>{% endif %}
   {% if l.lines.is_empty() %}<p class="nodata">{% if l.find.is_empty() %}No data for this period{% else %}No line contains that{% endif %}</p>{% else %}
   <div class="scroll" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
     <ol class="logs{% if !l.wrap %} nowrap{% endif %}">
-      {% for line in l.lines %}<li class="{{ line.level }}">{% if l.time %}<span class="muted" data-t="{{ line.t }}" data-dated>{{ line.at }}</span>{% endif %}{% if !line.severity.is_empty() %} <strong>{{ line.severity }}</strong>{% endif %} <code>{{ line.text }}</code>{% if line.times > 1 %} <span class="muted">{{ line.times }} times</span>{% endif %}{% if l.labels && !line.labels.is_empty() %} <span class="muted">{{ line.labels }}</span>{% endif %}</li>{% endfor %}
+      {% for line in l.lines %}<li class="{{ line.level }}" id="{{ id }}-l{{ line.ms }}">{% if l.time %}<a class="muted" href="#{{ id }}-l{{ line.ms }}" title="Link to this line"><span data-t="{{ line.t }}" data-dated>{{ line.at }}</span></a>{% endif %}{% if !line.severity.is_empty() %} <strong>{{ line.severity }}</strong>{% endif %} <code>{{ line.text }}</code>{% if line.times > 1 %} <span class="muted">{{ line.times }} times</span>{% endif %}{% if l.labels && !line.labels.is_empty() %} <span class="muted">{{ line.labels }}</span>{% endif %}{% if l.details && !line.filters.is_empty() %}<details><summary>Details</summary><ul>{% for (k, v, url) in line.filters %}<li><code>{{ k }}={{ v }}</code> <a class="link" href="{{ url }}">Only lines with this</a></li>{% endfor %}</ul></details>{% endif %}</li>{% endfor %}
     </ol>
   </div>
   {% endif %}
