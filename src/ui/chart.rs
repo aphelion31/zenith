@@ -119,6 +119,8 @@ struct Legend {
 struct Plot {
     /// Corner of the bars in pixels.
     radius: u32,
+    /// First and last time of a timed line chart, in Unix seconds, for the shared crosshair.
+    span: Option<String>,
     bar: bool,
     y: Vec<Tick>,
     x: Vec<Tick>,
@@ -488,6 +490,7 @@ impl Chart {
             let inside = events
                 .iter()
                 .filter(|e| e.from <= last && e.to.unwrap_or(e.from) >= first);
+            plot.span = Some(format!("{first} {last}"));
             plot.events = inside
                 .map(|e| {
                     let (left, right) = (at(e.from), at(e.to.unwrap_or(e.from)));
@@ -934,6 +937,7 @@ fn plot(
     let slots = times.len() as f64;
     let x = |i: usize| place(bar, times, i);
     let mut plot = Plot {
+        span: None,
         bar,
         axis: !style.axis_hidden,
         right: style.axis_right,
@@ -1623,5 +1627,11 @@ mod tests {
         let html = c.render().unwrap();
         assert!(!html.contains("<path class=\"line") && !html.contains("<li>"), "{html}");
         assert!(html.contains("<td>2</td>"));
+    }
+
+    #[test]
+    fn a_timed_line_chart_says_what_times_it_spans() {
+        let c = chart(Kind::Line, &[Some(1.0), Some(2.0)]);
+        assert!(c.render().unwrap().contains("data-span=\""));
     }
 }

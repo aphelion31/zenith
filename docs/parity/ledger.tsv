@@ -2133,7 +2133,7 @@ toggle	suggestedDashboards	done
 toggle	suggestedDashboardsAssistantButton	n/a	Depends on the hosted upstream assistant service
 toggle	table.inspectDataTableNG	n/a	Swaps in a rewritten upstream table component
 toggle	table.refresh	n/a	Restyles upstream controls and pages, Zenith has its own interface
-toggle	tableSharedCrosshair	todo	The shared crosshair does not mark the matching row in table panels
+toggle	tableSharedCrosshair	done
 toggle	teamHttpHeadersFromAppPlatform	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	teamHttpHeadersTempo	n/a	Paid upstream feature: label based access control per team
 toggle	teamlbac.apiNoFallback	n/a	Paid upstream feature: label based access control per team
