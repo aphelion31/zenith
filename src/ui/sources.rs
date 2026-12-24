@@ -155,6 +155,12 @@ const AWS_PROVIDERS: &[(&str, &str)] = &[
     ("ec2_iam_role", "The role of the machine"),
 ];
 
+const PROXIES: &[(&str, &str)] = &[
+    ("", "None"),
+    ("env", "The one of this server"),
+    ("url", "The address below"),
+];
+
 const AZURE_SIGN_IN: &[(&str, &str)] = &[
     ("clientsecret", "Client secret"),
     ("msi", "Managed identity of this server"),
@@ -201,7 +207,11 @@ fn extras(kind: &str) -> &'static [Setup] {
             ),
         ],
         "influxdb" => &[
-            ("version", "Query language: InfluxQL, Flux or SQL", Setting),
+            (
+                "version",
+                "Query language",
+                Choice(&[("InfluxQL", "InfluxQL"), ("Flux", "Flux"), ("SQL", "SQL")]),
+            ),
             ("dbName", "Database, for InfluxQL and SQL", Setting),
             (
                 "product",
@@ -229,6 +239,10 @@ fn extras(kind: &str) -> &'static [Setup] {
             ("profile", "Credentials profile", Setting),
             ("assumeRoleArn", "Role to assume", Setting),
             ("externalId", "External id of the role", Setting),
+            ("proxyType", "HTTP proxy", Choice(PROXIES)),
+            ("proxyUrl", "Proxy address", Setting),
+            ("proxyUsername", "Proxy user", Setting),
+            ("proxyPassword", "Proxy password", Secret),
         ],
         "grafana-azure-monitor-datasource" => &[
             ("azureAuthType", "Sign in with", Choice(AZURE_SIGN_IN)),
@@ -725,6 +739,26 @@ fn settings(old: &Value, form: &HashMap<String, String>) -> Value {
     body
 }
 
+/// The fields the chosen InfluxDB query language cannot do without, when one is empty.
+fn unfilled(old: &Value, body: &Value) -> Option<Error> {
+    if body["type"] != "influxdb" {
+        return None;
+    }
+    let language = text(&body["jsonData"]["version"]).to_ascii_lowercase();
+    let filled = |name: &str| !text(&body["jsonData"][name]).is_empty();
+    let token = body["secureJsonData"]["token"].is_string() || old["secureJsonFields"]["token"] == true;
+    let missing = match language.as_str() {
+        "flux" if !(filled("organization") && filled("defaultBucket") && token) => {
+            "Flux needs the organization, the bucket and a token"
+        }
+        "sql" if !(filled("dbName") && token) => "SQL needs the database and a token",
+        "" | "influxql" if !filled("dbName") => "InfluxQL needs the database",
+        "" | "influxql" | "flux" | "sql" => return None,
+        _ => "The query language is InfluxQL, Flux or SQL",
+    };
+    Some(Error::new(StatusCode::BAD_REQUEST, missing))
+}
+
 /// What the person typed, put over the stored source so a refused save loses nothing but secrets.
 fn retyped(mut shown: Value, body: &Value) -> Value {
     for key in [
@@ -792,7 +826,10 @@ async fn create(
     let mut body = settings(&blank, &form);
     body["uid"] = json!("");
     let saved = match serde_json::from_value(body.clone()) {
-        Ok(new) => data::create(me, State(pool.clone()), Extension(key), Json(new)).await,
+        Ok(new) => match unfilled(&blank, &body) {
+            Some(refused) => Err(refused),
+            None => data::create(me, State(pool.clone()), Extension(key), Json(new)).await,
+        },
         Err(_) => return problem(base, StatusCode::BAD_REQUEST),
     };
     match saved {
@@ -877,7 +914,11 @@ async fn edit(
         let Ok(new) = serde_json::from_value(body.clone()) else {
             return problem(base, StatusCode::BAD_REQUEST);
         };
-        match data::update(me, State(pool.clone()), Extension(key), Path(uid.clone()), Json(new)).await {
+        let saved = match unfilled(&source, &body) {
+            Some(refused) => Err(refused),
+            None => data::update(me, State(pool.clone()), Extension(key), Path(uid.clone()), Json(new)).await,
+        };
+        match saved {
             Ok(_) => return after_save(&base, &uid, &form),
             Err(error) => error,
         }
