@@ -150,11 +150,16 @@ fn split(
     let mut carried = false;
     // A credential inside an object, such as `tlsConfig.clientKey`, is stored under its dotted name.
     for name in send::secret_settings(&point.kind) {
-        if let Some((outer, inner)) = name.split_once('.')
-            && let Some(value) = plain.get_mut(outer).and_then(Value::as_object_mut)
-            && let Some(value) = value.remove(inner)
-        {
-            plain.insert((*name).to_owned(), value);
+        if let Some((outer, path)) = name.split_once('.') {
+            let (parent, field) = match path.rsplit_once('.') {
+                Some((parent, field)) => (format!("/{}", parent.replace('.', "/")), field),
+                None => (String::new(), path),
+            };
+            if let Some(object) = plain.get_mut(outer).and_then(|value| value.pointer_mut(&parent))
+                && let Some(value) = object.as_object_mut().and_then(|object| object.remove(field))
+            {
+                plain.insert((*name).to_owned(), value);
+            }
         }
         let Some(value) = plain.remove(*name) else {
             continue;

@@ -31,9 +31,11 @@ enum Input {
     Check,
     /// An object typed as `name: value` lines.
     Lines,
+    /// A list typed with commas between its items.
+    Commas,
 }
 
-use Input::{Area, Check, Lines, Text};
+use Input::{Area, Check, Commas, Lines, Text};
 
 /// The settings of a type: name, label and input. Credentials are those `send` names as such, and a
 /// dot in a name is a field inside an object.
@@ -129,6 +131,37 @@ const TYPES: &[(&str, &str, Fields)] = &[
             (
                 "tlsConfig.insecureSkipVerify",
                 "Do not verify the server certificate",
+                Check,
+            ),
+            ("payload.template", "Body template, the usual JSON when empty", Area),
+            (
+                "payload.vars",
+                "Values for the body template, one per line as name: value",
+                Lines,
+            ),
+            ("oauth2.client_id", "OAuth 2 client id", Text),
+            ("oauth2.client_secret", "OAuth 2 client secret", Text),
+            ("oauth2.token_url", "OAuth 2 token URL", Text),
+            ("oauth2.scopes", "OAuth 2 scopes, separated by commas", Commas),
+            (
+                "oauth2.endpoint_params",
+                "Extra token request values, one per line as name: value",
+                Lines,
+            ),
+            (
+                "oauth2.tls_config.caCertificate",
+                "Token server CA certificate, PEM",
+                Area,
+            ),
+            (
+                "oauth2.tls_config.clientCertificate",
+                "Token server client certificate, PEM",
+                Area,
+            ),
+            ("oauth2.tls_config.clientKey", "Token server client key, PEM", Area),
+            (
+                "oauth2.tls_config.insecureSkipVerify",
+                "Do not verify the token server certificate",
                 Check,
             ),
         ],
@@ -449,7 +482,7 @@ struct Editor {
 fn setting<'a>(settings: &'a Map<String, Value>, key: &str) -> Option<&'a Value> {
     settings.get(key).or_else(|| {
         let (outer, inner) = key.split_once('.')?;
-        settings.get(outer)?.get(inner)
+        setting(settings.get(outer)?.as_object()?, inner)
     })
 }
 
@@ -469,10 +502,8 @@ fn put(settings: &mut Map<String, Value>, kind: &str, key: &str, value: Option<V
         .and_then(Value::as_object)
         .cloned()
         .unwrap_or_default();
-    match value {
-        Some(value) => object.insert(inner.into(), value),
-        None => object.remove(inner),
-    };
+    // Deeper names have no credentials of their own.
+    put(&mut object, "", inner, value);
     if object.is_empty() {
         settings.remove(outer);
     } else {
@@ -504,6 +535,7 @@ fn editor(base: &Base, shell: Shell, uid: Option<&str>, draft: Draft, error: Str
                     .iter()
                     .map(|(name, value)| format!("{name}: {}\n", value.as_str().unwrap_or_default()))
                     .collect(),
+                Some(Value::Array(items)) => items.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", "),
                 Some(Value::Null) | None => String::new(),
                 Some(other) => other.to_string(),
             },
@@ -589,7 +621,8 @@ fn posted(form: &HashMap<String, String>, old: Option<&Value>) -> Draft {
     for &(key, _, input) in type_of(&kind).map(|t| t.2).unwrap_or_default() {
         let typed = field(&format!("s_{key}"));
         let value = if input == Check {
-            Some(json!(!typed.is_empty()))
+            // An unticked box must not create the `oauth2` object, which switches OAuth on.
+            (!typed.is_empty() || !key.starts_with("oauth2.")).then(|| json!(!typed.is_empty()))
         } else if typed.is_empty() {
             None
         } else if input == Lines {
@@ -599,6 +632,9 @@ fn posted(form: &HashMap<String, String>, old: Option<&Value>) -> Draft {
             };
             let lines = typed.lines().map(str::trim).filter(|line| !line.is_empty());
             Some(Value::Object(lines.map(pair).collect()))
+        } else if input == Commas {
+            let items = typed.split(',').map(str::trim).filter(|item| !item.is_empty());
+            Some(json!(items.collect::<Vec<_>>()))
         } else if serde_json::from_str(&typed).is_ok_and(|n| setting(&settings, key) == Some(&Value::Number(n))) {
             // An untouched number stays a number.
             continue;
