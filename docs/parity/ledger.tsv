@@ -1364,7 +1364,7 @@ datasource	influxdb	todo	Missing: SQL over FlightSQL for InfluxDB Cloud Serverle
 datasource	jaeger	done
 datasource	loki	done
 datasource	mixed	todo
-datasource	mssql	todo
+datasource	mssql	todo	Missing: client, testing it needs the owner to accept the SQL Server container licence
 datasource	mysql	done
 datasource	opentsdb	done
 datasource	parca	todo	Missing: client, Parca is queried over gRPC

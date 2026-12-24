@@ -678,7 +678,7 @@ pub async fn evaluate(expressions: BTreeMap<String, (Value, Range)>, results: &m
             // A name that is no query at all does not block, running it reports the mistake.
             needs
                 .iter()
-                .all(|name| *name == id || !pending.iter().any(|(other, ..)| other == name))
+                .all(|name| *id == *name || !pending.iter().any(|(other, ..)| other == name))
         });
         let Some(ready) = ready else { break };
         let (ref_id, query, range, node) = pending.remove(ready);
