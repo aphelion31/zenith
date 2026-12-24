@@ -19,8 +19,9 @@ use sqlx::PgPool;
 use tokio::sync::Semaphore;
 
 use super::{
-    DataSource, Key, Secrets, bad, cloud, elastic, expr, find_uid, http, influx, inherit, limits, pyroscope, sql,
-    traces, transform, tsdb,
+    DataSource, Key, Secrets, bad,
+    cache::{self, Kept},
+    cloud, elastic, expr, find_uid, http, influx, inherit, limits, pyroscope, sql, traces, transform, tsdb,
 };
 use crate::{
     access,
@@ -385,10 +386,25 @@ pub async fn run_queries(
             batch.2.push((ref_id, query));
             continue;
         }
+        // Times are rounded to the time to live, so that a moving window can be found again.
+        let cached = cache::slot(pool, &source, false, |ttl| {
+            format!("{query}\n{}\n{}", range.from / ttl, range.to / ttl)
+        })
+        .await?;
+        if let Some(Kept::Frames(frames)) = cached.as_ref().and_then(cache::Slot::get) {
+            results.insert(ref_id, Ok(frames));
+            continue;
+        }
         let slots = slots.clone();
+        let limits_series = limits.series;
         running.spawn(inherit(async move {
             let _slot = slots.acquire_owned().await;
             let outcome = run(&source, &secrets, &query, range).await;
+            let outcome = outcome.map(|frames| capped(frames, limits_series));
+            if let (Some(slot), Ok(frames)) = (cached, &outcome) {
+                let bytes = frames.iter().map(|frame| frame.to_json("A").to_string().len()).sum();
+                slot.put(Kept::Frames(frames.clone()), bytes);
+            }
             vec![(ref_id, outcome)]
         }));
     }
