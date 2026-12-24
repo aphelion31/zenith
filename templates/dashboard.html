@@ -5,6 +5,15 @@
   <h1>{{ title }}</h1>
   {% if can_edit %}<a class="btn" data-variant="outline" href="{{ path }}/panel/new">Add panel</a>{% endif %}
 </div>
+{% if !links.is_empty() || !tagged.is_empty() %}
+<nav class="board-links" aria-label="Links">
+  {% for l in links %}{% include "links.html" %}{% endfor %}
+  {% for (heading, folded, list) in tagged %}
+  {% if *folded %}<details><summary>{{ heading }}</summary><ul>{% for l in list %}<li>{% include "links.html" %}</li>{% endfor %}</ul></details>
+  {% else %}{% for l in list %}{% include "links.html" %}{% endfor %}{% endif %}
+  {% endfor %}
+</nav>
+{% endif %}
 {% if !variables.is_empty() %}
 <form class="filter variables" method="get" action="{{ path }}" aria-label="Variables">
   <input type="hidden" name="from" value="{{ from }}">
@@ -68,6 +77,7 @@
       {% for e in p.errors %}<p class="failure">{{ e }}</p>{% endfor %}
       {% for n in p.notes %}<p class="note">{{ n }}</p>{% endfor %}
       {{ p.html|safe }}
+      {% if !p.links.is_empty() %}<p class="board-links">{% for l in p.links %}{% include "links.html" %}{% endfor %}</p>{% endif %}
       {% if let Some(edit) = p.edit %}<p class="edit"><a class="link" href="{{ edit }}">Edit panel</a></p>{% endif %}
     </section>
     {% endfor %}

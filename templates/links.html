@@ -1,0 +1,1 @@
+<a class="link" href="{{ l.url }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}{% if !l.tip.is_empty() %} title="{{ l.tip }}"{% endif %}>{{ l.title }}{% if l.new_tab %}<span class="sr-only"> (opens in a new tab)</span>{% endif %}</a>

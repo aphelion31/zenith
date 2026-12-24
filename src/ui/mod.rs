@@ -10,6 +10,7 @@ mod dashboards;
 mod explore;
 mod layout;
 mod library;
+mod links;
 mod markdown;
 mod options;
 mod panels;
