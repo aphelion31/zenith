@@ -23,7 +23,9 @@ use super::{Base, Shell, open, page, problem};
 use crate::{
     AppState,
     access::{members, teams, tokens},
+    advisor,
     dashboards::preferences,
+    data::Key,
     error::Error,
     orgs,
     session::Session,
@@ -42,6 +44,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .merge(server::router())
         .route("/admin", get(hub))
+        .route("/admin/advisor", get(advice))
         .route("/admin/users", get(users).post(change_users))
         .route("/admin/teams", get(team_list).post(add_team))
         .route("/admin/teams/{id}", get(team).post(change_team))
@@ -125,6 +128,29 @@ async fn hub(Extension(base): Extension<Base>, State(pool): State<PgPool>, me: M
     }
     let server = me.require_admin().is_ok();
     page(StatusCode::OK, &Hub { shell, server })
+}
+
+#[derive(Template)]
+#[template(path = "admin_advisor.html")]
+struct Advice {
+    shell: Shell,
+    /// Nothing before the checks were asked for: they call every data source.
+    checks: Option<Vec<advisor::Check>>,
+}
+
+async fn advice(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Me,
+    Query(params): Query<HashMap<String, String>>,
+) -> Response {
+    let (shell, me) = opened!(base, pool, me);
+    loaded!(base, me.require_org_admin());
+    let checks = match params.contains_key("run") {
+        true => Some(loaded!(base, advisor::run(&pool, &Key::from_env(), &me).await)),
+        false => None,
+    };
+    page(StatusCode::OK, &Advice { shell, checks })
 }
 
 // ---- people
