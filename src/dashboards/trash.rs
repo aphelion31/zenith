@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 use sqlx::{PgConnection, PgPool};
 
 use super::{not_found, permissions};
+use crate::platform;
 use crate::{AppState, error::Error, session::Session};
 
 const MISSING: &str = "Deleted dashboard not found";
@@ -151,19 +152,35 @@ pub(crate) async fn remove(
 
 /// Removes what was deleted more than 30 days ago.
 async fn purge(pool: &PgPool) -> Result<u64, sqlx::Error> {
-    let done = sqlx::query("DELETE FROM deleted_dashboard WHERE deleted_at <= now() - interval '30 days'")
+    let batch = platform::stored(pool, "dashboard_cleanup.batch_size").await;
+    let batch: i64 = batch.and_then(|n| n.parse().ok()).unwrap_or(100);
+    let mut removed = 0;
+    loop {
+        let done = sqlx::query(
+            "DELETE FROM deleted_dashboard WHERE ctid = ANY(ARRAY(
+                 SELECT ctid FROM deleted_dashboard WHERE deleted_at <= now() - interval '30 days' LIMIT $1))",
+        )
+        .bind(batch)
         .execute(pool)
         .await?;
-    Ok(done.rows_affected())
+        removed += done.rows_affected();
+        if done.rows_affected() == 0 {
+            return Ok(removed);
+        }
+    }
 }
 
 pub async fn run(pool: PgPool) {
-    let mut every = tokio::time::interval(Duration::from_secs(3600));
     loop {
-        every.tick().await;
         if let Err(error) = purge(&pool).await {
             tracing::warn!(%error, "removing old deleted dashboards");
         }
+        let every = platform::stored(&pool, "dashboard_cleanup.interval").await;
+        let every = every.and_then(|v| crate::alerting::duration(&v));
+        tokio::time::sleep(Duration::from_secs(
+            every.and_then(|s| u64::try_from(s).ok()).unwrap_or(3600),
+        ))
+        .await;
     }
 }
 

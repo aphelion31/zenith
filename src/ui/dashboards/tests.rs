@@ -9,6 +9,7 @@ use sqlx::PgPool;
 use tower::ServiceExt as _;
 
 use super::*;
+use crate::access::testing::root;
 use crate::{sso, tests::call};
 
 const ADMIN: Option<&str> = Some("superadmin");
@@ -711,4 +712,35 @@ async fn ad_hoc_filters_have_a_box_each(pool: PgPool) {
         "{html}"
     );
     assert!(html.contains("Filters work on Prometheus and Loki"), "{html}");
+}
+
+#[sqlx::test]
+async fn settings_bound_refresh_series_and_the_explore_range(pool: PgPool) {
+    let source = json!({ "name": "t", "uid": "t", "type": "testdata" });
+    root(&pool, "POST", "/api/datasources", source).await;
+    let panel = json!({ "id": 1, "type": "timeseries", "title": "Load", "datasource": { "uid": "t" },
+        "targets": [{ "refId": "A", "scenarioId": "random_walk" }, { "refId": "B", "scenarioId": "random_walk" },
+            { "refId": "C", "scenarioId": "random_walk" }] });
+    let board = json!({ "dashboard": { "uid": "d1", "title": "Board", "refresh": "5s", "panels": [panel] } });
+    root(&pool, "POST", "/api/dashboards/db", board).await;
+    for (key, value) in [
+        ("dashboards.min_refresh_interval", "1m"),
+        ("dashboards.panel_series_limit", "2"),
+        ("explore.defaultTimeOffset", "3h"),
+    ] {
+        sqlx::query("INSERT INTO server_setting (key, value) VALUES ($1, $2)")
+            .bind(key)
+            .bind(value)
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
+    let (_, _, html) = send(&pool, "superadmin", "/d/d1", None).await;
+    assert!(html.contains("Showing 2 of 3 series."), "{html}");
+    assert!(
+        !html.contains("value=\"5s\"") && !html.contains("value=\"10s\""),
+        "{html}"
+    );
+    let (_, _, html) = send(&pool, "superadmin", "/explore", None).await;
+    assert!(html.contains("now-3h"), "{html}");
 }

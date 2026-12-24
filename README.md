@@ -35,6 +35,9 @@ lists every capability in scope and whether it is done.
 | `ZENITH_ANNOTATIONS_API_MAX_AGE`, `_API_MAX_ANNOTATIONS_TO_KEEP`, `_DASHBOARD_MAX_AGE`, `_DASHBOARD_MAX_ANNOTATIONS_TO_KEEP` | How long and how many annotations stay per organisation, without and with a dashboard. All stay when unset |
 | `ZENITH_ANNOTATIONS_TAGS_LENGTH`, `_CLEANUPJOB_BATCHSIZE` | Longest tags of one annotation together (500), and rows removed at once (100) |
 | `ZENITH_DATABASE_CONN_MAX_LIFETIME`, `_LOG_QUERIES`, `_SKIP_MIGRATIONS` | Seconds a connection lives, `true` logs every statement without its values, and `true` leaves migrating to `zenith migrate` |
+| `ZENITH_DASHBOARDS_MIN_REFRESH_INTERVAL`, `_PANEL_SERIES_LIMIT` | Fastest refresh a dashboard page offers (5s) and series per panel (20) |
+| `ZENITH_DASHBOARD_CLEANUP_INTERVAL`, `_BATCH_SIZE` | How often (1h) and how many at once (100) deleted dashboards are removed |
+| `ZENITH_EXPLORE_ENABLED`, `ZENITH_PROFILE_ENABLED`, `ZENITH_EXPLORE_DEFAULTTIMEOFFSET` | `false` takes the page away, and how far back explore looks (1h) |
 | `ZENITH_BASE_PATH` | Path prefix of all links and assets, empty by default, `/tools/zenith` behind Orbit |
 | `ZENITH_LOG_LEVEL` | `error`, `warn`, `info` (default), `debug` or `trace` |
 | `ZENITH_DATABASE_MAX_OPEN_CONN` | Connection pool size, default 10 |

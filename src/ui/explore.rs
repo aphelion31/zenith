@@ -20,6 +20,7 @@ use super::{
     dashboards::{PanelView, QUICK, draw, when, zone},
     open, page, problem,
 };
+use crate::platform;
 use crate::{
     AppState,
     dashboards::{search, store},
@@ -319,8 +320,11 @@ async fn explore(
     Extension(base): Extension<Base>,
     State(pool): State<PgPool>,
     me: Result<Session, Error>,
-    Query(params): Query<HashMap<String, String>>,
+    Query(mut params): Query<HashMap<String, String>>,
 ) -> Response {
+    if let Some(back) = platform::stored(&pool, "explore.defaultTimeOffset").await {
+        params.entry("from".into()).or_insert(format!("now-{back}"));
+    }
     match open(&base, &pool, me, "explore").await {
         Ok((shell, me)) => shown(base, shell, me, pool, params, None).await,
         Err(status) => problem(base, status),
