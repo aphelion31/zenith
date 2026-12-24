@@ -875,7 +875,7 @@ config	grpc_server.network	n/a	Upstream platform service: Zenith is one binary w
 config	grpc_server.use_tls	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
 config	help.enabled	n/a	Zenith has no help section to switch off
 config	live.allowed_origins	n/a	The live socket accepts its own origin through Orbit or a service account token, never a listed foreign origin
-config	live.client_queue_max_size	todo
+config	live.client_queue_max_size	done	A client with more bytes waiting is disconnected
 config	live.ha_engine	n/a	Zenith runs as one process, there is no cluster to coordinate
 config	live.ha_engine_address	n/a	Zenith runs as one process, there is no cluster to coordinate
 config	live.ha_engine_password	n/a	Zenith runs as one process, there is no cluster to coordinate
@@ -1892,7 +1892,7 @@ toggle	folder.asyncCascadeDeleteThroughController	n/a	Tunes the upstream multi t
 toggle	folder.pendingDeletionWrites	n/a	Tunes the upstream multi tenant control plane, Zenith is one server with its own orgs
 toggle	folderPickerCreatePermission	n/a	Splits a create-only permission from edit in the folder search; Zenith grants view, edit or admin on a folder and creating needs edit
 toggle	folders.parallelDashboardDeleteConcurrency	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
-toggle	frontend.disableGrafanaLive	todo	Live cannot be switched off, ZENITH_LIVE_MAX_CONNECTIONS must be at least 1
+toggle	frontend.disableGrafanaLive	done	ZENITH_LIVE_MAX_CONNECTIONS=0 switches live updates off
 toggle	frontendService.reducedBootDataAPI	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	globalDashboardVariables	done
 toggle	grafana.annotationsProxyAPIVersion	n/a	Switches which upstream API serves a request, Zenith has one API
