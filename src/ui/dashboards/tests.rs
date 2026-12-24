@@ -322,6 +322,37 @@ async fn one_panel_can_be_shown_alone_framed_and_the_board_exported(pool: PgPool
 }
 
 #[sqlx::test]
+async fn today_starts_at_midnight_of_the_named_zone(pool: PgPool) {
+    source(&pool).await;
+    save(
+        &pool,
+        json!({ "uid": "z", "title": "Zoned", "panels": [panel(1, "timeseries", "Load", "1,2,3")] }),
+    )
+    .await;
+    // Nothing on the dashboard, so the org's preference decides.
+    let body = json!({ "timezone": "Asia/Jakarta" });
+    let (status, out) = call(&pool, "PATCH", "/api/org/preferences", ADMIN, Some(body)).await;
+    assert_eq!(status, 200, "{out}");
+    let (_, _, html) = send(&pool, "user", "/d/z?from=now/d&to=now/d", None).await;
+    let link = html
+        .split("/d/z?from=")
+        .find(|part| part.starts_with(|c: char| c.is_ascii_digit()));
+    let from: i64 = link.unwrap().split('&').next().unwrap().parse().unwrap();
+    assert_eq!(from.rem_euclid(86_400_000), 17 * 3_600_000, "{html}");
+    assert!(html.contains("From, Asia/Jakarta"), "{html}");
+    // The picture counts the day the same way.
+    let to = from + 86_400_000 - 1;
+    let picture = |query: String| async move {
+        let path = format!("/render/d/z/zoned?{query}");
+        send(&pool.clone(), "user", &path, None).await
+    };
+    let (status, _, by_name) = picture("from=now/d&to=now/d".into()).await;
+    assert_eq!(status, 200, "{by_name}");
+    let (_, _, by_time) = picture(format!("from={from}&to={to}")).await;
+    assert!(by_name == by_time);
+}
+
+#[sqlx::test]
 async fn time_range_and_refresh_come_from_the_address_then_the_dashboard(pool: PgPool) {
     save(
         &pool,
@@ -347,14 +378,23 @@ fn rounded_times_follow_the_week_and_fiscal_year_of_the_dashboard() {
     // Thursday 2026-12-24 09:00 UTC.
     let now = 1_798_102_800_000;
     let day = |ms: i64| DateTime::from_timestamp_millis(ms).unwrap().to_rfc3339();
-    let at = |board: Value, value: &str, end| day(Calendar::of(&board).instant(value, now, end).unwrap());
+    let at = |board: Value, value: &str, end| day(Calendar::of(&board, Tz::UTC).instant(value, now, end).unwrap());
+    let jakarta = Calendar::of(&json!({}), Tz::Asia__Jakarta);
+    assert_eq!(
+        day(jakarta.instant("now/d", now, false).unwrap()),
+        "2026-12-23T17:00:00+00:00"
+    );
+    assert_eq!(
+        day(jakarta.instant("2026-12-24T07:00", now, false).unwrap()),
+        "2026-12-24T00:00:00+00:00"
+    );
     assert!(at(json!({}), "now/w", false).starts_with("2026-12-21T00:00:00"));
     assert!(at(json!({ "weekStart": "sunday" }), "now/w", false).starts_with("2026-12-20"));
     assert!(at(json!({ "weekStart": "sunday" }), "now/w", true).starts_with("2026-12-26T23:59:59"));
     assert!(at(json!({ "fiscalYearStartMonth": 3 }), "now/fy", false).starts_with("2026-04-01"));
     assert!(at(json!({ "fiscalYearStartMonth": 3 }), "now/fQ", true).starts_with("2026-12-31"));
     assert!(at(json!({}), "now/M", true).starts_with("2026-12-31T23:59:59"));
-    assert_eq!(Calendar::default().instant("now/x", now, false), None);
+    assert_eq!(jakarta.instant("now/x", now, false), None);
 }
 
 #[test]
