@@ -113,7 +113,7 @@ const SETTINGS: &[(&str, Check)] = &[
     ("unified_alerting.execute_alerts", flag),
     ("unified_alerting.screenshots.capture", flag),
     ("unified_alerting.screenshots.capture_timeout", |v| {
-        crate::alerting::duration(v).is_some_and(|d| d.as_secs() <= 30)
+        crate::alerting::duration(v).is_some_and(|seconds| (1..=30).contains(&seconds))
     }),
     ("unified_alerting.screenshots.max_concurrent_screenshots", |v| {
         positive(v) && v.len() < 3

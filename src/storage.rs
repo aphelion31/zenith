@@ -143,7 +143,7 @@ impl Presign<'_> {
 fn lifetime(text: &str) -> anyhow::Result<i64> {
     let seconds = match text.strip_suffix('d') {
         Some(days) => days.parse::<i64>().ok().map(|d| d.saturating_mul(24 * 3600)),
-        None => crate::alerting::duration(text).and_then(|d| i64::try_from(d.as_secs()).ok()),
+        None => crate::alerting::duration(text),
     };
     seconds
         .filter(|s| (1..=WEEK).contains(s))
