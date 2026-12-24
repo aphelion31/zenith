@@ -18,7 +18,11 @@ mod traces;
 pub mod transform;
 mod tsdb;
 
-use std::{collections::BTreeMap, sync::OnceLock, time::Duration};
+use std::{
+    collections::BTreeMap,
+    sync::{Arc, OnceLock},
+    time::Duration,
+};
 
 use aes_gcm::{
     Aes256Gcm, Nonce,
@@ -26,8 +30,9 @@ use aes_gcm::{
 };
 use axum::{
     Extension, Json, Router,
-    extract::{Path, State},
-    http::StatusCode,
+    extract::{Path, Request, State},
+    http::{StatusCode, header},
+    middleware::Next,
     response::{IntoResponse, Response},
     routing::{get, post},
 };
@@ -248,12 +253,28 @@ pub(crate) fn limits() -> Limits {
 /// Who a request is made for, for the servers that the operator lets know it.
 #[derive(Clone, Default)]
 pub(crate) struct Caller {
-    pub login: String,
+    /// Filled once the session of the request is known.
+    pub login: Arc<OnceLock<String>>,
     pub agent: Option<String>,
 }
 
 tokio::task_local! {
     static CALLER: Caller;
+}
+
+/// Every request has a caller, so no route has to remember to say who asks.
+pub async fn calling(request: Request, next: Next) -> Response {
+    let agent = request.headers().get(header::USER_AGENT).and_then(|v| v.to_str().ok());
+    let caller = Caller {
+        login: Arc::default(),
+        agent: agent.map(str::to_owned),
+    };
+    CALLER.scope(caller, next.run(request)).await
+}
+
+/// Called by the session extractor.
+pub(crate) fn signed_in(login: &str) {
+    let _ = CALLER.try_with(|caller| caller.login.set(login.to_owned()));
 }
 
 pub(crate) fn caller() -> Caller {

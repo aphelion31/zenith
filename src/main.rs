@@ -45,6 +45,7 @@ fn app(state: AppState) -> Router {
         .merge(history::router())
         .merge(live::router())
         .merge(obs::router())
+        .layer(axum::middleware::from_fn(data::calling))
         .layer(axum::middleware::from_fn(obs::observe))
         .with_state(state)
 }
@@ -183,7 +184,11 @@ mod tests {
             pool: pool.clone(),
             secret: Secret::new(sso::tests::SECRET).unwrap(),
         };
-        let req = req.header("content-type", "application/json").body(body).unwrap();
+        let req = req
+            .header("content-type", "application/json")
+            .header("user-agent", "test-browser/1")
+            .body(body)
+            .unwrap();
         let res = app(state).oneshot(req).await.unwrap();
         let status = res.status().as_u16();
         let bytes = axum::body::to_bytes(res.into_body(), 1 << 20).await.unwrap();

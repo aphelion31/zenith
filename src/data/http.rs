@@ -165,8 +165,8 @@ pub async fn client(source: &DataSource) -> Result<(Client, String), String> {
 /// The credentials and headers configured on the data source, the only ones ever sent.
 fn authorize(source: &DataSource, secrets: &Secrets, mut request: RequestBuilder) -> RequestBuilder {
     let (limits, caller) = (limits(), caller());
-    if limits.send_user_header && !caller.login.is_empty() {
-        request = request.header("x-grafana-user", caller.login);
+    if let (true, Some(login)) = (limits.send_user_header, caller.login.get()) {
+        request = request.header("x-grafana-user", login);
     }
     if let (true, Some(agent)) = (limits.forward_user_agent, caller.agent) {
         request = request.header("user-agent", agent);
