@@ -1,0 +1,197 @@
+//! One trace as a waterfall: each span under its parent, with its bar, time, tags and logs.
+//! Dependencies: columns, askama. Main: `draw`. Side effects: None.
+
+use std::collections::{HashMap, HashSet};
+
+use askama::Template;
+use serde_json::Value;
+
+use super::{Panel, columns, pct};
+use crate::{frame::Frame, ui::chart::number};
+
+const MAX_SPANS: usize = 500;
+/// Deeper spans keep this indent.
+const MAX_DEPTH: usize = 8;
+
+struct Span {
+    name: String,
+    service: String,
+    start: f64,
+    duration: f64,
+    depth: usize,
+    x: String,
+    width: String,
+    took: String,
+    after: String,
+    style: usize,
+    failed: bool,
+    /// (key, value) of tags, then of log entries.
+    details: Vec<(String, String)>,
+}
+
+#[derive(Template)]
+#[template(path = "panel_traces.html")]
+struct View<'a> {
+    id: &'a str,
+    title: &'a str,
+    spans: Vec<Span>,
+    total: String,
+    cut: bool,
+}
+
+fn show(value: &Value) -> String {
+    value.as_str().map_or_else(|| value.to_string(), str::to_owned)
+}
+
+/// Tags and log entries travel as JSON text.
+fn details(tags: &str, logs: &str) -> (Vec<(String, String)>, bool) {
+    let read = |text: &str| serde_json::from_str::<Vec<Value>>(text).unwrap_or_default();
+    let mut out: Vec<(String, String)> = read(tags)
+        .iter()
+        .map(|t| (show(&t["key"]), show(&t["value"])))
+        .collect();
+    let failed = out
+        .iter()
+        .any(|(k, v)| (k == "error" && v == "true") || (k.ends_with("status_code") && v.eq_ignore_ascii_case("error")));
+    for log in read(logs) {
+        let fields = log["fields"].as_array().into_iter().flatten();
+        let text: Vec<String> = fields
+            .map(|f| format!("{}={}", show(&f["key"]), show(&f["value"])))
+            .collect();
+        out.push(("log".into(), text.join(", ")));
+    }
+    (out, failed)
+}
+
+/// Spans in tree order, children by start time.
+fn spans(frame: &Frame) -> Vec<Span> {
+    let rows = columns::length(frame).min(MAX_SPANS);
+    let ids: Vec<String> = (0..rows).map(|i| columns::text(frame, "spanID", i)).collect();
+    let known: HashSet<&str> = ids.iter().map(String::as_str).collect();
+    let start = |i: usize| columns::number(frame, "startTime", i).unwrap_or(0.0);
+    let mut children: HashMap<String, Vec<usize>> = HashMap::new();
+    for (i, id) in ids.iter().enumerate() {
+        let parent = columns::text(frame, "parentSpanID", i);
+        // A span whose parent is not here stands on its own.
+        let parent = if known.contains(parent.as_str()) && parent != *id {
+            parent
+        } else {
+            String::new()
+        };
+        children.entry(parent).or_default().push(i);
+    }
+    for list in children.values_mut() {
+        list.sort_by(|a, b| start(*b).total_cmp(&start(*a)));
+    }
+    let first = (0..rows).map(start).fold(f64::INFINITY, f64::min);
+    let end = (0..rows)
+        .map(|i| start(i) + columns::number(frame, "duration", i).unwrap_or(0.0))
+        .fold(first, f64::max);
+    let length = (end - first).max(f64::MIN_POSITIVE);
+    let mut services: Vec<String> = Vec::new();
+    let mut open: Vec<(usize, usize)> = children
+        .remove("")
+        .unwrap_or_default()
+        .into_iter()
+        .map(|i| (i, 0))
+        .collect();
+    let mut out = Vec::new();
+    while let Some((i, depth)) = open.pop() {
+        // Removing the list means a loop in the parents cannot go round twice.
+        open.extend(
+            children
+                .remove(&ids[i])
+                .unwrap_or_default()
+                .into_iter()
+                .map(|c| (c, depth + 1)),
+        );
+        let service = columns::text(frame, "serviceName", i);
+        if !services.contains(&service) {
+            services.push(service.clone());
+        }
+        let duration = columns::number(frame, "duration", i).unwrap_or(0.0).max(0.0);
+        let (details, failed) = details(&columns::text(frame, "tags", i), &columns::text(frame, "logs", i));
+        out.push(Span {
+            name: columns::text(frame, "operationName", i),
+            style: services.iter().position(|s| *s == service).unwrap_or(0) % 4,
+            service,
+            start: start(i) - first,
+            duration,
+            depth: depth.min(MAX_DEPTH),
+            x: pct((start(i) - first) / length * 100.0),
+            // Short spans stay visible.
+            width: pct((duration / length * 100.0).max(0.3)),
+            took: number(duration),
+            after: number(start(i) - first),
+            failed,
+            details,
+        });
+    }
+    out
+}
+
+pub fn draw(panel: &Panel) -> askama::Result<String> {
+    let frame = columns::find(panel.frames, &["spanID", "startTime", "duration"]);
+    let spans = frame.map(spans).unwrap_or_default();
+    let total = spans.iter().map(|s| s.start + s.duration).fold(0.0, f64::max);
+    View {
+        id: panel.id,
+        title: panel.title,
+        total: number(total),
+        cut: frame.is_some_and(|f| columns::length(f) > MAX_SPANS),
+        spans,
+    }
+    .render()
+}
+
+#[cfg(test)]
+pub(super) mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::frame::{Field, Values};
+
+    pub fn text(name: &str, values: &[&str]) -> Field {
+        Field::new(
+            name,
+            Values::Text(values.iter().map(|v| Some((*v).to_owned())).collect()),
+        )
+    }
+
+    #[test]
+    fn orders_spans_as_a_tree_and_marks_failures() {
+        let number = |name: &str, v: &[f64]| Field::new(name, Values::Number(v.iter().copied().map(Some).collect()));
+        let frame = Frame::new(
+            "Trace",
+            vec![
+                text("spanID", &["c", "a", "b"]),
+                text("parentSpanID", &["a", "", "a"]),
+                text("operationName", &["later", "root <x>", "sooner"]),
+                text("serviceName", &["db", "web", "db"]),
+                number("startTime", &[1050.0, 1000.0, 1010.0]),
+                number("duration", &[50.0, 100.0, 20.0]),
+                text("tags", &["[{\"key\":\"error\",\"value\":true}]", "[]", "[]"]),
+                text(
+                    "logs",
+                    &["[]", "[{\"fields\":[{\"key\":\"event\",\"value\":\"retry\"}]}]", "[]"],
+                ),
+            ],
+        );
+        let frames = [("A".to_owned(), frame)];
+        let json = json!({});
+        let html = draw(&Panel {
+            id: "p",
+            title: "Trace",
+            unit: "",
+            json: &json,
+            series: &[],
+            frames: &frames,
+            range: (0, 1),
+        })
+        .unwrap();
+        let at = |part: &str| html.find(part).unwrap_or_else(|| panic!("{part} in {html}"));
+        assert!(at("root &#60;x&#62;") < at("sooner") && at("sooner") < at("later"));
+        assert!(html.contains("event=retry") && html.contains("Failed") && html.contains("width=\"50.00%\""));
+        assert!(html.contains("depth-1") && !html.contains("style="));
+    }
+}

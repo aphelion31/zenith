@@ -1382,7 +1382,7 @@ panel	candlestick	todo	Candles, OHLC bars and volume; custom up and down colours
 panel	canvas	todo
 panel	dashlist	todo	Starred and search by title, tags and folder, links keep time and variables; recently viewed is not recorded
 panel	debug	todo	Result shapes, panel JSON and a test error; no event or cursor views
-panel	flamegraph	todo
+panel	flamegraph	todo	Stacked boxes and a function table; no zoom, search or comparison of two profiles
 panel	gauge	todo	Scale with threshold bands, reducers, mappings; display options not applied yet
 panel	geomap	todo
 panel	heatmap	todo	One row per series over time; bucketing from values and colour schemes not applied yet
@@ -1391,7 +1391,7 @@ panel	live	todo	Shows stream and dashboard channel messages; publishing from the
 panel	logs	todo	Newest first with severity words; search, wrapping and label options not applied yet
 panel	logstable	todo	Labels as columns, order, wrapping and label details; no download, line links or in-table filtering
 panel	news	todo	RSS and Atom as text with links; images are not shown, the content security policy blocks them
-panel	nodeGraph	todo
+panel	nodeGraph	todo	Layered nodes and links with tables; no arcs, colours, zoom or other layouts
 panel	piechart	todo	Pie or donut with shares; legend and label options not applied yet
 panel	stat	todo	Reducers, thresholds, value mappings; sparkline and layout options not applied yet
 panel	state-timeline	todo	Merged states with mappings and thresholds; display options not applied yet
@@ -1399,7 +1399,7 @@ panel	status-history	todo	One cell per reading with mappings and thresholds; row
 panel	table	todo	Value mappings and thresholds, first result frame; sorting, filtering and column options not applied yet
 panel	text	todo	Shown as escaped plain text, markdown and HTML are not rendered
 panel	timeseries	todo	Stacking, fill, line, point and bar styles, linear and log axis, soft limits, legend and hover text; gradients, bar alignment, per-series overrides and colours not applied yet
-panel	traces	todo
+panel	traces	todo	One trace as a waterfall with tags and logs; no span filters or critical path
 panel	trend	todo	Lines over a number column; line style and axis options not applied
 panel	xychart	todo	Points and lines, automatic or manual columns; size by value, shapes and line styles not applied
 resource	AdhocVariable	todo
