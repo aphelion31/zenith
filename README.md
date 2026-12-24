@@ -37,6 +37,12 @@ created and never deletes.
 - `datasources/*.yaml`: a `datasources` list with the fields of the data source API, each with a `uid`.
 - `dashboards/*.yaml`: a `providers` list with `options.path` (a folder of dashboard JSON, each with a
   `uid`), and optionally `folder`, `folderUid` and `orgId`.
+`zenith set-role <email> <Viewer|Editor|Admin> [org-id]`.
+| `ZENITH_LIVE_MAX_CONNECTIONS` | Open live sockets allowed, default 100 |
+| `ZENITH_LIVE_MESSAGE_SIZE_LIMIT` | Bytes per live message, default 65536 |
+
+Live updates: open a WebSocket at `/api/live/ws` and send `{"subscribe": "dashboard/<uid>"}` or
+`{"subscribe": "stream/<name>"}`. Publish to a stream with `POST /api/live/push/<name>`.
 
 ## Tests
 
