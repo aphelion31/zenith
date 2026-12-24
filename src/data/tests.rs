@@ -940,3 +940,62 @@ async fn an_org_holds_no_more_data_sources_than_the_limit(pool: PgPool) {
     };
     assert_eq!((add("one").await, add("two").await), (200, 403));
 }
+
+#[sqlx::test]
+async fn sql_expressions_join_query_results(pool: PgPool) {
+    let uid = create(&pool, json!({ "name": "T", "type": "testdata" })).await;
+    let ds = json!({ "uid": uid });
+    let csv = |ref_id: &str, input: &str| json!({ "refId": ref_id, "datasource": ds, "scenarioId": "csv_metric_values", "stringInput": input });
+    let sql = |ref_id: &str, text: &str| json!({ "refId": ref_id, "datasource": { "uid": "__expr__" }, "type": "sql", "expression": text });
+    let join = "SELECT A.time, A.value + B.value AS total, 'x' AS tag FROM A JOIN B ON A.time = B.time;";
+    let (status, out) = query(&pool, json!([sql("C", join), csv("A", "1,2"), csv("B", "10,20")])).await;
+    assert_eq!(status, 200, "{out}");
+    let fields = &out["results"]["C"]["frames"][0]["schema"]["fields"];
+    assert_eq!(fields[0]["type"], "time");
+    assert_eq!(
+        values(&out, "C"),
+        json!([[1700000000000_i64, 1700000060000_i64], [11.0, 22.0], ["x", "x"]])
+    );
+
+    for bad in [
+        "SELECT 1; SELECT 2",
+        "SELECT 1); ATTACH 'x' AS y; SELECT (1",
+        "PRAGMA database_list",
+        "DELETE FROM A",
+        "SELECT count(*) FROM (WITH RECURSIVE s(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM s) SELECT n FROM s)",
+    ] {
+        let (status, out) = query(&pool, json!([csv("A", "1"), sql("C", bad)])).await;
+        assert_eq!(status, 400, "{bad} {out}");
+    }
+}
+
+#[sqlx::test]
+async fn pyroscope_profiles_and_series(pool: PgPool) {
+    // One root of 10 with two children of 6 and 4. Each bar is offset, total, self, name.
+    let (url, seen) = stub(json!({
+        "flamegraph": { "names": ["total", "a", "b"],
+                        "levels": [{ "values": ["0", "10", "0", "0"] },
+                                   { "values": ["0", "6", "6", "1", "0", "4", "4", "2"] }] },
+        "series": [{ "labels": [{ "name": "pod", "value": "p1" }],
+                     "points": [{ "value": 3, "timestamp": "1700000000000" }] }]
+    }))
+    .await;
+    let out = roundtrip(
+        &pool,
+        json!({ "type": "grafana-pyroscope-datasource", "url": url }),
+        json!({ "queryType": "both", "profileTypeId": "cpu", "labelSelector": "{}", "groupBy": ["pod"] }),
+    )
+    .await;
+    assert_eq!(
+        values(&out, "A"),
+        json!([[0.0, 1.0, 1.0], [10.0, 6.0, 4.0], [0.0, 6.0, 4.0], ["total", "a", "b"]])
+    );
+    let series = &out["results"]["A"]["frames"][1];
+    assert_eq!(series["schema"]["fields"][1]["labels"], json!({ "pod": "p1" }));
+    let seen = seen.lock().unwrap().join("\n");
+    assert!(
+        seen.contains("/querier.v1.QuerierService/SelectMergeStacktraces"),
+        "{seen}"
+    );
+    assert!(seen.contains("/querier.v1.QuerierService/SelectSeries"), "{seen}");
+}

@@ -11,7 +11,9 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use super::{DataSource, Key, Secrets, bad, elastic, expr, find_uid, http, influx, sql, traces, transform, tsdb};
+use super::{
+    DataSource, Key, Secrets, bad, elastic, expr, find_uid, http, influx, pyroscope, sql, traces, transform, tsdb,
+};
 use crate::{
     access,
     error::Error,
@@ -219,7 +221,7 @@ pub async fn run_queries(
             done.map_err(|_| Error::new(StatusCode::INTERNAL_SERVER_ERROR, "A query stopped unexpectedly"))?;
         results.insert(ref_id, outcome);
     }
-    expr::evaluate(expressions, &mut results);
+    expr::evaluate(expressions, &mut results).await;
     Ok(results)
 }
 
@@ -236,6 +238,7 @@ async fn run(source: &DataSource, secrets: &Secrets, query: &Value, range: Range
         "tempo" => traces::tempo(source, secrets, query, range).await,
         "jaeger" => traces::jaeger(source, secrets, query, range).await,
         "zipkin" => traces::zipkin(source, secrets, query).await,
+        "grafana-pyroscope-datasource" | "pyroscope" => pyroscope::query(source, secrets, query, range).await,
         other => Err(format!("Queries on {other} data sources are not supported yet")),
     }
 }
@@ -251,6 +254,7 @@ pub async fn health(source: &DataSource, secrets: &Secrets) -> Result<(), String
         "opentsdb" => tsdb::opentsdb_health(source, secrets).await,
         "tempo" | "jaeger" | "zipkin" => traces::health(source, secrets).await,
         "alertmanager" => http::alertmanager_health(source, secrets).await,
+        "grafana-pyroscope-datasource" | "pyroscope" => pyroscope::health(source, secrets).await,
         other => Err(format!("Health checks for {other} data sources are not supported yet")),
     }
 }

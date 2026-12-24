@@ -1367,10 +1367,10 @@ datasource	mixed	todo
 datasource	mssql	todo
 datasource	mysql	done
 datasource	opentsdb	done
-datasource	parca	todo
+datasource	parca	todo	Missing: client, Parca is queried over gRPC
 datasource	postgres	done
 datasource	prometheus	done
-datasource	pyroscope	todo
+datasource	pyroscope	done
 datasource	tempo	todo	Missing: service map from the linked Prometheus source and streaming search
 datasource	testdata	done
 datasource	zipkin	done
@@ -2153,22 +2153,22 @@ toggle	zanzanaNoLegacyClient	n/a	Upstream authorisation engine internals: Zenith
 transformer	calculateField	done
 transformer	concat	done
 transformer	convertFieldType	done
-transformer	convertFrameType	todo
-transformer	ensureColumns	todo
-transformer	filter	todo
+transformer	convertFrameType	todo	No public documentation of its options and behaviour to write it from
+transformer	ensureColumns	todo	No public documentation of its options and behaviour to write it from
+transformer	filter	todo	No public documentation of its options and behaviour to write it from
 transformer	filterByName	done
 transformer	filterByRefId	done
 transformer	filterByValue	done
 transformer	formatString	done
 transformer	formatTime	done
 transformer	groupBy	done
-transformer	groupToNestedTable	todo
+transformer	groupToNestedTable	todo	Missing: frames have no nested frame column yet
 transformer	groupingToMatrix	done
 transformer	histogram	done
-transformer	ids	todo
+transformer	ids	n/a	Not a transformation: a helper source file of the upstream package
 transformer	joinByField	done
 transformer	joinDataFrames	done
-transformer	joinShared	todo
+transformer	joinShared	todo	No public documentation of its options and behaviour to write it from
 transformer	labelsToFields	done
 transformer	limit	done
 transformer	merge	done
@@ -2181,4 +2181,4 @@ transformer	renameByRegex	done
 transformer	seriesToRows	done
 transformer	sortBy	done
 transformer	transpose	done
-transformer	utils	todo
+transformer	utils	n/a	Not a transformation: a helper source file of the upstream package
