@@ -2,7 +2,7 @@
 
 mod expr;
 mod http;
-mod query;
+pub mod query;
 mod sql;
 
 use std::collections::BTreeMap;

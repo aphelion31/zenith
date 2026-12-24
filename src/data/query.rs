@@ -6,7 +6,7 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use axum::{Extension, Json, extract::State, http::StatusCode};
+use axum::{Json, extract::State, http::StatusCode};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -87,7 +87,6 @@ fn is_expression(query: &Value) -> bool {
 pub async fn handle(
     me: Session,
     State(pool): State<PgPool>,
-    Extension(key): Extension<Key>,
     Json(request): Json<Request>,
 ) -> Result<(StatusCode, Json<Value>), Error> {
     let now = SystemTime::now()
@@ -96,40 +95,8 @@ pub async fn handle(
     let range = instant(&request.from, now, now - 6 * 3_600_000)
         .zip(instant(&request.to, now, now))
         .map(|(from, to)| Range { from, to })
-        // Bounded so that later arithmetic on the range cannot overflow.
-        .filter(|r| 0 <= r.from && r.from <= r.to && r.to < 100_000_000_000_000)
         .ok_or(bad("Time range is not valid"))?;
-    if request.queries.len() > MAX_QUERIES {
-        return Err(bad("Too many queries in one request"));
-    }
-
-    let mut expressions = BTreeMap::new();
-    let mut running = tokio::task::JoinSet::new();
-    let mut seen = std::collections::HashSet::new();
-    let mut results: BTreeMap<String, Outcome> = BTreeMap::new();
-    for query in request.queries {
-        let ref_id = query["refId"].as_str().unwrap_or("A").to_owned();
-        if !seen.insert(ref_id.clone()) {
-            return Err(bad("Every query needs its own refId"));
-        }
-        if is_expression(&query) {
-            expressions.insert(ref_id, query);
-            continue;
-        }
-        let uid = source_uid(&query).ok_or(bad("Query has no datasource uid"))?;
-        let source = find_uid(&pool, me.org_id, uid).await?;
-        let secrets = key.open(&source.owner(), &source.secrets)?;
-        running.spawn(async move {
-            let outcome = run(&source, &secrets, &query, range).await;
-            (ref_id, outcome)
-        });
-    }
-    while let Some(done) = running.join_next().await {
-        let (ref_id, outcome) =
-            done.map_err(|_| Error::new(StatusCode::INTERNAL_SERVER_ERROR, "A query stopped unexpectedly"))?;
-        results.insert(ref_id, outcome);
-    }
-    expr::evaluate(expressions, &mut results, range);
+    let results = run_queries(&pool, me.org_id, request.queries, range).await?;
 
     let mut status = StatusCode::OK;
     let body: serde_json::Map<String, Value> = results
@@ -149,6 +116,55 @@ pub async fn handle(
         })
         .collect();
     Ok((status, Json(json!({ "results": body }))))
+}
+
+/// Runs data source queries and expressions for one org, keyed by refId. Each query is the JSON
+/// object of the query API. The caller has already checked that it may read this org.
+///
+/// The outer error refuses the whole request, for example a data source the org does not have.
+/// A query that fails on its own carries its message in its `Outcome`.
+pub async fn run_queries(
+    pool: &PgPool,
+    org_id: i64,
+    queries: Vec<Value>,
+    range: Range,
+) -> Result<BTreeMap<String, Outcome>, Error> {
+    // Bounded so that later arithmetic on the range cannot overflow.
+    if !(0 <= range.from && range.from <= range.to && range.to < 100_000_000_000_000) {
+        return Err(bad("Time range is not valid"));
+    }
+    if queries.len() > MAX_QUERIES {
+        return Err(bad("Too many queries in one request"));
+    }
+    let key = Key::from_env();
+    let mut expressions = BTreeMap::new();
+    let mut running = tokio::task::JoinSet::new();
+    let mut seen = std::collections::HashSet::new();
+    let mut results: BTreeMap<String, Outcome> = BTreeMap::new();
+    for query in queries {
+        let ref_id = query["refId"].as_str().unwrap_or("A").to_owned();
+        if !seen.insert(ref_id.clone()) {
+            return Err(bad("Every query needs its own refId"));
+        }
+        if is_expression(&query) {
+            expressions.insert(ref_id, query);
+            continue;
+        }
+        let uid = source_uid(&query).ok_or(bad("Query has no datasource uid"))?;
+        let source = find_uid(pool, org_id, uid).await?;
+        let secrets = key.open(&source.owner(), &source.secrets)?;
+        running.spawn(async move {
+            let outcome = run(&source, &secrets, &query, range).await;
+            (ref_id, outcome)
+        });
+    }
+    while let Some(done) = running.join_next().await {
+        let (ref_id, outcome) =
+            done.map_err(|_| Error::new(StatusCode::INTERNAL_SERVER_ERROR, "A query stopped unexpectedly"))?;
+        results.insert(ref_id, outcome);
+    }
+    expr::evaluate(expressions, &mut results, range);
+    Ok(results)
 }
 
 async fn run(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {

@@ -88,10 +88,13 @@ async fn table(source: &DataSource, secrets: &Secrets, sql: &str) -> Result<Fram
                 }
                 let mut conn = options.connect().await.map_err(failed)?;
                 // The SELECT makes the read-only mode final for this transaction.
-                sqlx::raw_sql("SET statement_timeout = '30s'; BEGIN TRANSACTION READ ONLY; SELECT 1")
-                    .execute(&mut conn)
-                    .await
-                    .map_err(failed)?;
+                for statement in [
+                    "SET statement_timeout = '30s'",
+                    "BEGIN TRANSACTION READ ONLY",
+                    "SELECT 1",
+                ] {
+                    sqlx::query(statement).execute(&mut conn).await.map_err(failed)?;
+                }
                 collect(sqlx::query(&sql).persistent(false).fetch(&mut conn), pg_cell).await
             }
             Dialect::MySql => {
@@ -104,7 +107,7 @@ async fn table(source: &DataSource, secrets: &Secrets, sql: &str) -> Result<Fram
                     options = options.database(&source.db_name);
                 }
                 let mut conn = options.connect().await.map_err(failed)?;
-                sqlx::raw_sql("SET SESSION TRANSACTION READ ONLY")
+                sqlx::query("SET SESSION TRANSACTION READ ONLY")
                     .execute(&mut conn)
                     .await
                     .map_err(failed)?;
