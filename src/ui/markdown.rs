@@ -15,19 +15,83 @@ pub fn panel(panel: &Value) -> (&str, Option<String>) {
     let html = match panel["options"]["mode"].as_str().unwrap_or(MODES[0].0) {
         "markdown" => Some(render(raw)),
         "html" => Some(ammonia::clean(raw)),
-        _ if panel["options"]["code"]["showLineNumbers"] == true => Some(numbered(raw)),
-        _ => None,
+        _ => {
+            let code = &panel["options"]["code"];
+            let language = code["language"].as_str().filter(|l| *l != "plaintext");
+            let numbers = code["showLineNumbers"] == true;
+            (numbers || language.is_some()).then(|| listing(raw, language, numbers))
+        }
     };
     (raw, html)
 }
 
-/// Code with a number in front of every line, as an ordered list.
-fn numbered(source: &str) -> String {
-    let lines: String = source
-        .lines()
-        .map(|line| format!("<li><code>{}</code></li>", ammonia::clean_text(line)))
-        .collect();
-    format!("<ol class=\"code-lines\">{lines}</ol>")
+/// Code with its words marked, and numbered lines when asked.
+fn listing(source: &str, language: Option<&str>, numbers: bool) -> String {
+    let lines = source.lines().map(|line| match language {
+        Some(language) => highlight(line, language),
+        None => ammonia::clean_text(line),
+    });
+    if numbers {
+        let lines: String = lines.map(|line| format!("<li><code>{line}</code></li>")).collect();
+        format!("<ol class=\"code-lines\">{lines}</ol>")
+    } else {
+        format!("<pre><code>{}</code></pre>", lines.collect::<Vec<_>>().join("\n"))
+    }
+}
+
+const KEYWORDS: &str = " and as async await break by case class const continue def default else enum export \
+     false fn for from func function group if impl import in interface let match mod new nil not null or order pub \
+     return select static struct switch this throw true try type use var where while SELECT FROM WHERE GROUP BY ORDER \
+     AND OR NOT AS JOIN ON LIMIT INSERT UPDATE DELETE ";
+
+/// One line with comments, strings, numbers and keywords wrapped in spans.
+// ponytail: line by line and one keyword list for all languages, so block comments stay plain.
+fn highlight(line: &str, language: &str) -> String {
+    let comment = match language {
+        "sql" => "--",
+        "yaml" | "yml" | "shell" | "bash" | "python" | "toml" => "#",
+        "json" | "xml" | "html" | "markdown" => "",
+        _ => "//",
+    };
+    let span = |class: &str, text: &str| format!("<span class=\"{class}\">{}</span>", ammonia::clean_text(text));
+    let mut out = String::new();
+    let mut rest = line;
+    while let Some(first) = rest.chars().next() {
+        let (class, end) = if !comment.is_empty() && rest.starts_with(comment) {
+            ("tok-c", rest.len())
+        } else if matches!(first, '"' | '\'' | '`') {
+            let mut skip = false;
+            let close = rest.char_indices().skip(1).find(|&(_, c)| {
+                let found = c == first && !skip;
+                skip = c == '\\' && !skip;
+                found
+            });
+            ("tok-s", close.map_or(rest.len(), |(i, c)| i + c.len_utf8()))
+        } else if first.is_alphanumeric() || first == '_' {
+            let end = rest
+                .find(|c: char| !(c.is_alphanumeric() || c == '_'))
+                .unwrap_or(rest.len());
+            let word = &rest[..end];
+            let class = if first.is_ascii_digit() {
+                "tok-n"
+            } else if KEYWORDS.split_ascii_whitespace().any(|k| k == word) {
+                "tok-k"
+            } else {
+                ""
+            };
+            (class, end)
+        } else {
+            ("", first.len_utf8())
+        };
+        let text = &rest[..end];
+        out.push_str(&if class.is_empty() {
+            ammonia::clean_text(text)
+        } else {
+            span(class, text)
+        });
+        rest = &rest[end..];
+    }
+    out
 }
 
 fn safe(url: CowStr) -> CowStr {
@@ -86,6 +150,21 @@ mod tests {
         let html = render("[a](javascript:alert(1)) [b](DATA:text/html,x) ![pic](vbscript:x)");
         assert_eq!(html.matches("href=\"#\"").count(), 3, "{html}");
         assert!(!render("![pic](https://example.com/a.png)").contains("<img"));
+    }
+
+    #[test]
+    fn code_of_a_named_language_is_marked() {
+        let json = serde_json::json!({ "options": { "mode": "code", "content": "let a = \"<\\\"b>\"; // é 1",
+            "code": { "language": "rust" } } });
+        let html = panel(&json).1.unwrap();
+        assert!(
+            html.starts_with("<pre><code><span class=\"tok-k\">let</span>"),
+            "{html}"
+        );
+        assert!(
+            html.contains("tok-s") && html.contains("tok-c") && !html.contains("<b>"),
+            "{html}"
+        );
     }
 
     #[test]
