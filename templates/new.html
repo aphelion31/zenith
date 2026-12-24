@@ -6,6 +6,7 @@
 <form class="stack" method="post">
   <label for="title">Title</label>
   <input class="input" id="title" name="title" value="{{ title }}" maxlength="190" required>
+  <label class="check"><input type="checkbox" name="draft"> Keep as a draft, out of lists and search until published</label>
   <button class="btn" type="submit">Create</button>
 </form>
 {% endblock %}

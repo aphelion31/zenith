@@ -28,6 +28,7 @@ mod options;
 mod panels;
 mod reports;
 mod saved_queries;
+mod saved_views;
 mod scopes;
 mod settings;
 mod shared_variables;
@@ -213,6 +214,7 @@ fn routes(base: Base) -> Router<AppState> {
         .merge(admin::router())
         .merge(library::router())
         .merge(notebooks::router())
+        .merge(saved_views::router())
         .merge(saved_queries::router())
         .merge(scopes::router())
         .merge(compat::router())
