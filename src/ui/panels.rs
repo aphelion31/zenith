@@ -506,6 +506,8 @@ fn buckets(series: &[Series], size: Option<f64>, offset: f64, count: Option<usiz
 pub(super) type HeatRow = (String, Vec<(Option<usize>, String)>);
 
 pub(super) struct Heat {
+    /// Pixel height of each row when the panel scales them by their bounds, else empty.
+    pub(super) heights: Vec<u32>,
     pub(super) times: Vec<(i64, String)>,
     pub(super) rows: Vec<HeatRow>,
     /// (strength, what it stands for), darkest last.
@@ -530,6 +532,55 @@ fn kept(series: &[Series], filter: &Value) -> Vec<Series> {
                     )
                 })
                 .collect(),
+        })
+        .collect()
+}
+
+/// The height of each bucket row in proportion to the range it covers, on the scale asked for.
+/// Series that are not named by an upper bound leave the rows even.
+fn bucket_heights(names: &[String], scale: &Value) -> Vec<u32> {
+    let log = scale["type"] == "log";
+    if !log && scale["type"] != "linear" {
+        return Vec::new();
+    }
+    let at = |bound: f64| {
+        if log {
+            bound.max(f64::MIN_POSITIVE).log10()
+        } else {
+            bound
+        }
+    };
+    let bounds: Option<Vec<f64>> = names
+        .iter()
+        .map(|n| {
+            let bound = series_labels(n).find(|l| l.0 == "le").map_or(n.as_str(), |l| l.1);
+            bound.trim_matches('"').parse::<f64>().ok()
+        })
+        .collect();
+    let Some(bounds) = bounds else { return Vec::new() };
+    let spans: Vec<f64> = bounds
+        .iter()
+        .enumerate()
+        .map(|(i, &high)| {
+            let low = match i {
+                0 if log => high / 10.0,
+                0 => 0.0,
+                _ => bounds[i - 1],
+            };
+            let span = at(high) - at(low);
+            if span.is_finite() { span.abs() } else { 0.0 }
+        })
+        .collect();
+    let widest = spans.iter().copied().fold(0.0, f64::max);
+    if widest <= 0.0 {
+        return Vec::new();
+    }
+    // The open last bucket is as tall as the one before it.
+    let last = spans.len().saturating_sub(2);
+    (0..spans.len())
+        .map(|i| {
+            let span = if bounds[i].is_infinite() { spans[last] } else { spans[i] };
+            (span / widest * 96.0).round().max(8.0) as u32
         })
         .collect()
 }
@@ -686,6 +737,7 @@ fn counted(series: &[Series], size: Option<f64>, log: Option<f64>, power: f64) -
         .map(|(s, low, high)| (s, format!("{low} to {high} readings")))
         .collect();
     Heat {
+        heights: Vec::new(),
         times: columns.iter().map(|c| (c[0], clock(c[0], false))).collect(),
         rows,
         legend,
@@ -740,6 +792,7 @@ pub(super) fn heatmap(series: &[Series], power: f64) -> Heat {
         None => Vec::new(),
     };
     Heat {
+        heights: Vec::new(),
         legend,
         times: columns.iter().map(|c| (c[0], clock(c[0], false))).collect(),
         rows: series
@@ -982,6 +1035,9 @@ struct View<'a> {
     /// Opacity of the bars of a histogram.
     fill: Option<String>,
     heat: Option<Heat>,
+    /// Widest and tallest tooltip, and whether it draws the column of values.
+    tip: (Option<u64>, Option<u64>, bool),
+    axis_width: Option<u64>,
     marks: Vec<Mark>,
     /// Class of the hue of a heatmap.
     scheme: &'static str,
@@ -1431,6 +1487,68 @@ fn highlighted(line: &str) -> Vec<(&'static str, String)> {
     out
 }
 
+/// The `name=value` labels a series is named by.
+fn series_labels(name: &str) -> impl Iterator<Item = (&str, &str)> {
+    let name = name.split_once(": ").map_or(name, |p| p.1);
+    name.split(", ").filter_map(|pair| pair.split_once('='))
+}
+
+/// The legend filter by labels: keeps the series the page asks for and returns the links that
+/// choose them. Values of one label widen the choice, another label narrows it.
+pub fn faceted(id: &str, panel: &Value, page: &Page, series: &mut Vec<Series>) -> Option<String> {
+    if panel["options"]["legend"]["enableFacetedFilter"] != true {
+        return None;
+    }
+    let key = format!("facet-{id}");
+    let chosen: Vec<(&str, &str)> = page
+        .query
+        .iter()
+        .find(|p| p.0 == key)
+        .map(|p| p.1.split(',').filter_map(|pair| pair.split_once('=')).collect())
+        .unwrap_or_default();
+    let mut all: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    for (name, value) in series.iter().flat_map(|s| series_labels(&s.name)) {
+        all.entry(name).or_default().insert(value);
+    }
+    let mut out = String::from("<details class=\"facets\"><summary>Filter by label</summary>");
+    for (name, values) in all.iter().take(MAX_ITEMS) {
+        let _ = write!(out, "<p><span class=\"muted\">{}</span>", escaped(name));
+        for value in values.iter().take(MAX_ITEMS) {
+            let on = chosen.contains(&(*name, *value));
+            let mut next: Vec<(&str, &str)> = chosen.iter().copied().filter(|c| *c != (*name, *value)).collect();
+            if !on {
+                next.push((name, value));
+            }
+            let next: Vec<String> = next.iter().map(|(k, v)| format!("{k}={v}")).collect();
+            let _ = write!(
+                out,
+                " <a class=\"link\" href=\"{}\">{}{}</a>",
+                escaped(&link_to(page, &key, Some(&next.join(",")))),
+                if on { "Only: " } else { "" },
+                escaped(value)
+            );
+        }
+        out.push_str("</p>");
+    }
+    out.push_str("</details>");
+    series.retain(|s| {
+        chosen.iter().all(|wanted| {
+            chosen
+                .iter()
+                .filter(|c| c.0 == wanted.0)
+                .any(|c| series_labels(&s.name).any(|label| label == *c))
+        })
+    });
+    Some(out)
+}
+
+fn escaped(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+}
+
 fn logs(panel: &Panel) -> Logs {
     let options = &panel.json["options"];
     let name = format!("find-{}", panel.id);
@@ -1699,6 +1817,8 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         tips: !options.style.tooltip_off,
         fill: None,
         heat: None,
+        tip: (None, None, false),
+        axis_width: None,
         marks: Vec::new(),
         scheme: "",
         gap: "",
@@ -1757,6 +1877,13 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
                 view.note = Some("Only the first 100 exemplars are shown.");
             }
             view.marks = marks(&heat, panel.series, edges.as_deref(), observed);
+            let tooltip = &chosen["tooltip"];
+            view.tip = (
+                tooltip["maxWidth"].as_u64().map(|n| n.clamp(80, 800)),
+                tooltip["maxHeight"].as_u64().map(|n| n.clamp(40, 800)),
+                tooltip["yHistogram"] == true,
+            );
+            view.axis_width = chosen["yAxis"]["axisWidth"].as_u64().map(|n| n.clamp(5, 600));
             view.scheme = scheme(chosen["color"]["scheme"].as_str().unwrap_or_default());
             view.gap = match chosen["cellGap"].as_u64() {
                 Some(0) => "gap-0",
@@ -1767,6 +1894,10 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
             view.scale_shown = chosen["legend"]["show"] != false;
             view.tips = chosen["tooltip"]["mode"] != "none";
             let mut heat = heat;
+            if !calculated {
+                let names: Vec<String> = heat.rows.iter().map(|r| r.0.clone()).collect();
+                heat.heights = bucket_heights(&names, &chosen["rowsFrame"]["yBucketScale"]);
+            }
             if chosen["color"]["reverse"] == true {
                 let turn = |s: usize| 4usize.saturating_sub(s);
                 for cell in heat.rows.iter_mut().flat_map(|r| &mut r.1) {
@@ -2317,6 +2448,33 @@ mod tests {
             [("tok-key", "status"), ("tok-num", "500"), ("tok-str", "\"no db\"")]
         );
         assert!(to_the_nanosecond(61_000_000_007).ends_with(":01.000000007 UTC"));
+    }
+
+    #[test]
+    fn the_legend_filters_series_by_their_labels() {
+        let panel = json!({ "options": { "legend": { "enableFacetedFilter": true } } });
+        let page = Page {
+            query: vec![("facet-p".into(), "job=a,job=b,env=prod".into())],
+            ..Page::default()
+        };
+        let mut data = vec![
+            series("job=a, env=prod", &[1.0]),
+            series("job=b, env=dev", &[1.0]),
+            series("job=c, env=prod", &[1.0]),
+        ];
+        let html = faceted("p", &panel, &page, &mut data).unwrap();
+        assert_eq!(
+            data.iter().map(|s| s.name.as_str()).collect::<Vec<_>>(),
+            ["job=a, env=prod"]
+        );
+        assert!(html.contains("Only: prod") && html.contains(">c</a>"), "{html}");
+    }
+
+    #[test]
+    fn bucket_rows_are_as_tall_as_their_range() {
+        let names = ["le=1", "le=3", "le=+Inf"].map(str::to_owned);
+        assert_eq!(bucket_heights(&names, &json!({ "type": "linear" })), [48, 96, 96]);
+        assert!(bucket_heights(&names, &Value::Null).is_empty());
     }
 }
 

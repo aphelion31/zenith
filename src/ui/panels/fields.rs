@@ -328,6 +328,11 @@ fn specs(kind: &str) -> &'static [Spec] {
         ],
         "timeseries" => &[
             (
+                "legend.enableFacetedFilter",
+                "Filter by label under the chart",
+                Input::Flag(false),
+            ),
+            (
                 "fieldConfig.defaults.custom.pointSize",
                 "Point size, 1 to 40",
                 Input::Number,
@@ -464,6 +469,11 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("fieldConfig.defaults.noValue", "Words for a missing value", Input::Text),
         ],
         "barchart" => &[
+            (
+                "legend.enableFacetedFilter",
+                "Filter by label under the chart",
+                Input::Flag(false),
+            ),
             ("barRadius", "Roundness of bars, 0 to 0.5", Input::Decimal),
             ("xTickLabelMaxLength", "Longest name under a bar", Input::Number),
             ("xTickLabelSpacing", "Room between names, in pixels", Input::Number),
@@ -745,6 +755,11 @@ fn specs(kind: &str) -> &'static [Spec] {
         ],
         "table" => &[
             ("enablePagination", "Pages", Input::Flag(false)),
+            (
+                "fieldConfig.defaults.custom.styleField",
+                "Column whose JSON styles the cells",
+                Input::Text,
+            ),
             ("frameIndex", "Result shown first, from 0", Input::Number),
             ("sortBy.0.displayName", "Sorted by column", Input::Text),
             ("sortBy.0.desc", "Sorted downwards", Input::Flag(false)),
@@ -818,6 +833,19 @@ fn specs(kind: &str) -> &'static [Spec] {
         "heatmap" => &[
             ("cellRadius", "Roundness of cells", Input::Number),
             ("color.exponent", "Curve of the colours, 1 is even", Input::Decimal),
+            ("tooltip.maxWidth", "Widest tooltip, in pixels", Input::Number),
+            ("tooltip.maxHeight", "Tallest tooltip, in pixels", Input::Number),
+            (
+                "tooltip.yHistogram",
+                "Draw the column in the tooltip",
+                Input::Flag(false),
+            ),
+            ("yAxis.axisWidth", "Width of the names, in pixels", Input::Number),
+            (
+                "rowsFrame.yBucketScale.type",
+                "Row heights by bucket",
+                Input::Choice(&[("", "Even"), ("linear", "By range"), ("log", "By range, logarithmic")]),
+            ),
             ("calculation.yBuckets.value", "Size of a value step", Input::Text),
             (
                 "calculation.yBuckets.scale.type",

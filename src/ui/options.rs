@@ -390,6 +390,8 @@ impl Look {
 pub struct Column {
     pub hidden: bool,
     pub filterable: bool,
+    /// The column whose JSON styles the cells.
+    pub style_field: String,
     pub width: Option<u64>,
     pub align: String,
     /// The cell type: colour, gauge or JSON.
@@ -405,6 +407,7 @@ impl Column {
         Self {
             hidden: custom["hidden"] == true,
             filterable: custom["filterable"] == true,
+            style_field: word(&custom["styleField"]),
             width: custom["width"].as_u64().filter(|w| (1..=2000).contains(w)),
             align: word(&custom["align"]),
             kind: word(match &custom["cellOptions"]["type"] {
