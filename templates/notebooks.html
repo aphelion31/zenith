@@ -7,13 +7,15 @@
 <div class="nodata"><p>No notebooks yet. A notebook mixes notes and queries on one page, for example to work through an incident.</p></div>
 {% else %}
 <ul class="boards">
-  {% for n in notebooks %}<li><div><a class="board" href="{{ shell.base.url("/notebooks/") }}{{ n.0 }}">{{ n.1 }}</a></div></li>{% endfor %}
+  {% for n in notebooks %}<li><div><a class="board" href="{{ shell.base.url("/notebooks/") }}{{ n.0 }}">{{ n.1 }}</a>{% if !n.2.is_empty() %} <span class="muted">{{ n.2 }}</span>{% endif %}</div></li>{% endfor %}
 </ul>
 {% endif %}
 {% if can_edit %}
 <form class="filter" method="post">
   <label for="title">New notebook</label>
   <input class="input" id="title" name="title" maxlength="190" required>
+  <label for="folder">Folder</label>
+  <select class="select" id="folder" name="folder"><option value="">No folder</option>{% let chosen = "" %}{% include "folder_options.html" %}</select>
   <button class="btn" type="submit">Create</button>
 </form>
 {% endif %}

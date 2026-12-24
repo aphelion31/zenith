@@ -3,7 +3,10 @@
 use serde_json::json;
 use sqlx::PgPool;
 
-use crate::{tests::call, ui::dashboards::tests::send};
+use crate::{
+    tests::call,
+    ui::dashboards::tests::{save, send},
+};
 
 const ADMIN: Option<&str> = Some("superadmin");
 
@@ -66,4 +69,33 @@ async fn the_api_keeps_code_cells_and_folded_ones(pool: PgPool) {
     assert_eq!(call(&pool, "PUT", &path, ADMIN, Some(many)).await.0, 400);
     assert_eq!(call(&pool, "DELETE", &path, ADMIN, None).await.0, 200);
     assert_eq!(call(&pool, "GET", &path, ADMIN, None).await.0, 404);
+}
+
+#[sqlx::test]
+async fn a_panel_goes_into_a_notebook_and_cells_take_comments(pool: PgPool) {
+    let new = json!({ "title": "Case", "cells": [] });
+    let (status, out) = call(&pool, "POST", "/api/notebooks", ADMIN, Some(new)).await;
+    assert_eq!(status, 200, "{out}");
+    let uid = out["uid"].as_str().unwrap().to_owned();
+    let panel = json!({ "id": 1, "type": "table", "title": "Load", "datasource": { "uid": "x" },
+        "targets": [{ "expr": "up" }] });
+    save(&pool, json!({ "uid": "d", "title": "D", "panels": [panel] })).await;
+    let form = format!("panel=1&notebook={uid}");
+    assert_eq!(send(&pool, "superadmin", "/d/d/notebook", Some(&form)).await.0, 303);
+    let path = format!("/api/notebooks/{uid}");
+    let (_, found) = call(&pool, "GET", &path, ADMIN, None).await;
+    assert_eq!(found["cells"][1]["text"], "up", "{found}");
+
+    let cell = found["cells"][0]["id"].as_str().unwrap();
+    let page = format!("/notebooks/{uid}");
+    let form = format!("cell={cell}&text=Looked+at+this");
+    assert_eq!(
+        send(&pool, "user", &format!("{page}/comments"), Some(&form)).await.0,
+        303
+    );
+    let (_, _, html) = send(&pool, "user", &page, None).await;
+    assert!(
+        html.contains("Looked at this") && html.contains("Comments (1)"),
+        "{html}"
+    );
 }

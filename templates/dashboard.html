@@ -57,6 +57,14 @@
 <div data-saves="{{ saves }}" data-channel="{{ channel }}" data-version="{{ version }}" role="status" hidden>
   <p class="note">This dashboard was saved elsewhere. <a class="link" href="">Reload to see it</a></p>
 </div>
+{% if let Some((panel, action)) = take %}
+<form class="filter" method="post" action="{{ action }}">
+  <input type="hidden" name="panel" value="{{ panel }}">
+  <label for="notebook">Add this panel to</label>
+  <select class="select" id="notebook" name="notebook">{% for (uid, title) in notebooks %}<option value="{{ uid }}">{{ title }}</option>{% endfor %}</select>
+  <button class="btn" data-variant="outline" type="submit">Add to notebook</button>
+</form>
+{% endif %}
 <details class="share">
   <summary>Views</summary>
   <ul>
