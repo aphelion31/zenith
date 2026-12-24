@@ -1381,16 +1381,16 @@ panel	bargauge	todo	Bars with reducers, thresholds, mappings; orientation and di
 panel	candlestick	todo
 panel	canvas	todo
 panel	dashlist	todo	Starred and search by title, tags and folder, links keep time and variables; recently viewed is not recorded
-panel	debug	todo
+panel	debug	todo	Result shapes, panel JSON and a test error; no event or cursor views
 panel	flamegraph	todo
 panel	gauge	todo	Scale with threshold bands, reducers, mappings; display options not applied yet
 panel	geomap	todo
 panel	heatmap	todo	One row per series over time; bucketing from values and colour schemes not applied yet
 panel	histogram	todo	Bucket size and counts; combine and offset options not applied yet
-panel	live	todo
+panel	live	todo	Shows stream and dashboard channel messages; publishing from the panel is missing
 panel	logs	todo	Newest first with severity words; search, wrapping and label options not applied yet
-panel	logstable	todo
-panel	news	todo
+panel	logstable	todo	Labels as columns, order, wrapping and label details; no download, line links or in-table filtering
+panel	news	todo	RSS and Atom as text with links; images are not shown, the content security policy blocks them
 panel	nodeGraph	todo
 panel	piechart	todo	Pie or donut with shares; legend and label options not applied yet
 panel	stat	todo	Reducers, thresholds, value mappings; sparkline and layout options not applied yet
