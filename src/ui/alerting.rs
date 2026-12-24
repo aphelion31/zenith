@@ -3,6 +3,7 @@
 //! Main functions: router. Side effects: Pauses and deletes rules through the rule API.
 
 mod contacts;
+mod external;
 mod firing;
 mod groups;
 mod history;
@@ -43,6 +44,11 @@ use crate::{
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/alerting", get(list))
+        .route("/alerting/admin", get(external::page_of).post(external::choose))
+        .route(
+            "/alerting/admin/alertmanager",
+            get(external::page_of).post(external::switch),
+        )
         .route("/alerting/contacts", get(contacts::list))
         .route("/alerting/contacts/new", get(contacts::new_form).post(contacts::create))
         .route(

@@ -1511,8 +1511,8 @@ route	/alerting/:id/edit	done
 route	/alerting/:id/modify-export	done	Download buttons on the rule form, without saving
 route	/alerting/:sourceName/:id/view	done
 route	/alerting/:sourceName/:name/find	done
-route	/alerting/admin	todo	Alerts cannot be handed to external Alertmanagers yet
-route	/alerting/admin/alertmanager	todo	Alerts cannot be handed to external Alertmanagers yet
+route	/alerting/admin	done	/alerting/admin picks where alerts go and which Alertmanager data sources take them
+route	/alerting/admin/alertmanager	done	/alerting/admin picks where alerts go and which Alertmanager data sources take them
 route	/alerting/alerts	done
 route	/alerting/export-new-rule	done	Download buttons on the new rule form, without saving
 route	/alerting/groups/	done
@@ -1525,7 +1525,7 @@ route	/alerting/new/:type?	done
 route	/alerting/notifications	done
 route	/alerting/notifications-history	done	Sent tab, /alerting/notifications, with filters by contact point and outcome
 route	/alerting/notifications-history/view/:uuid	done	Each entry of the Sent tab unfolds to its alerts
-route	/alerting/notifications/global-config	todo	Alerts cannot be handed to external Alertmanagers yet
+route	/alerting/notifications/global-config	todo	The global settings inside an external Alertmanager cannot be edited from here
 route	/alerting/notifications/receivers/:name/edit	done
 route	/alerting/notifications/receivers/new	done
 route	/alerting/notifications/templates	done
@@ -1662,7 +1662,7 @@ table	kv_store	n/a	Zenith runs as one process with typed tables, without cluster
 table	library_element	done
 table	login_attempt	n/a	Orbit is the only sign-in, so Zenith keeps no logins, sessions, invites or signing keys
 table	nats_discovery_peers	n/a	Zenith runs as one process with typed tables, without cluster locks or a key value store
-table	ngalert_configuration	todo
+table	ngalert_configuration	done
 table	org	done
 table	org_user	done
 table	pending_tenant_deletions	n/a	Internal storage of the upstream API server, Zenith keeps typed tables
