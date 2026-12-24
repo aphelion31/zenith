@@ -466,13 +466,16 @@ pub fn router<S: Clone + Send + Sync + 'static>(storage: Option<&Storage>) -> Ro
 }
 
 async fn attachment(State(dir): State<Arc<PathBuf>>, Path(name): Path<String>) -> Response {
-    // Only names that `upload` makes, so no path leaves the directory.
+    // Only names that `upload` makes are opened, so no path leaves the directory.
     let ours = name
         .strip_suffix(".png")
         .is_some_and(|n| n.len() == 32 && n.bytes().all(|b| b.is_ascii_hexdigit()));
+    if !ours {
+        return StatusCode::NOT_FOUND.into_response();
+    }
     match tokio::fs::read(dir.join(&name)).await {
-        Ok(bytes) if ours => ([(header::CONTENT_TYPE, "image/png")], bytes).into_response(),
-        _ => StatusCode::NOT_FOUND.into_response(),
+        Ok(bytes) => ([(header::CONTENT_TYPE, "image/png")], bytes).into_response(),
+        Err(_) => StatusCode::NOT_FOUND.into_response(),
     }
 }
 
@@ -678,6 +681,8 @@ mod tests {
         };
         assert_eq!(status(path).await, 200);
         assert_eq!(status(format!("{LOCAL_PATH}/..%2Fsecret.png")).await, 404);
+        // Never opened, or this would read without end.
+        assert_eq!(status(format!("{LOCAL_PATH}/%2Fdev%2Fzero")).await, 404);
         std::fs::remove_dir_all(dir).unwrap();
     }
 }
