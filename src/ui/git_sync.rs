@@ -75,6 +75,8 @@ async fn change(
                 path: field("path"),
                 folder: field("folder"),
                 interval_minutes: field("minutes").parse().unwrap_or_default(),
+                kind: field("kind"),
+                branch: field("branch"),
             };
             git_sync::add(&pool, &me, new).await
         }
