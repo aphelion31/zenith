@@ -188,7 +188,18 @@ const SEARCH: &[Setup] = {
 fn extras(kind: &str) -> &'static [Setup] {
     use Store::{Choice, Flag, Secret, SecretText, Setting, User};
     match kind {
-        "prometheus" => &[("timeInterval", "Scrape interval, such as 15s", Setting)],
+        "prometheus" => &[
+            ("timeInterval", "Scrape interval, such as 15s", Setting),
+            ("cloudName", "Azure cloud, the public one when empty", Setting),
+            ("tenantId", "Azure tenant", Setting),
+            ("clientId", "Azure application (client) id", Setting),
+            ("clientSecret", "Azure client secret", Secret),
+            (
+                "azureEndpointResourceId",
+                "Azure audience, when not the usual one",
+                Setting,
+            ),
+        ],
         "influxdb" => &[
             ("version", "Query language: InfluxQL, Flux or SQL", Setting),
             ("dbName", "Database, for InfluxQL and SQL", Setting),
@@ -476,6 +487,7 @@ struct Switches {
     manage_alerts: bool,
     record_target: bool,
     socks: bool,
+    azure: bool,
 }
 
 async fn switches(pool: &PgPool) -> Switches {
@@ -484,6 +496,10 @@ async fn switches(pool: &PgPool) -> Switches {
     Switches {
         manage_alerts: is_not("datasources.default_manage_alerts_ui_toggle").await,
         record_target: is_not("datasources.default_allow_recording_rules_target_alerts_ui_toggle").await,
+        azure: crate::platform::stored(pool, "auth.azure_auth_enabled")
+            .await
+            .as_deref()
+            == Some("true"),
         socks: proxied.as_deref() == Some("true") && is_not("secure_socks_datasource_proxy.show_ui").await,
     }
 }
@@ -527,6 +543,9 @@ fn form_of(base: &Base, shell: Shell, source: &Value, can_edit: bool, server: &S
             "Recording rules may write to it",
             server.record_target,
         );
+    }
+    if server.azure && kind == "prometheus" {
+        offer("azureAuth", "Sign in to Azure with the client secret below", false);
     }
     if server.socks && fields != Fields::Builtin {
         offer(
@@ -667,7 +686,12 @@ fn settings(old: &Value, form: &HashMap<String, String>) -> Value {
         group[name] = json!(on);
     }
     // A switch the form did not offer keeps what is stored.
-    for key in ["manageAlerts", "allowAsRecordingRulesTarget", "enableSecureSocksProxy"] {
+    for key in [
+        "manageAlerts",
+        "allowAsRecordingRulesTarget",
+        "enableSecureSocksProxy",
+        "azureAuth",
+    ] {
         if form.contains_key(&format!("has_{key}")) {
             json_data.insert(key.to_owned(), json!(form.contains_key(key)));
         }
