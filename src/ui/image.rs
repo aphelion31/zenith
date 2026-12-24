@@ -81,6 +81,8 @@ struct Picture {
     series: Vec<Series>,
     frames: Vec<(String, Frame)>,
     range: (i64, i64),
+    /// What the page writes, for the kinds that are words rather than a drawing.
+    page: Vec<String>,
     /// Said instead of the data.
     error: Option<String>,
 }
@@ -401,8 +403,55 @@ fn body(out: &mut String, picture: &Picture, theme: &Theme, area: (f64, f64, f64
             }
             !rows.is_empty()
         }
-        _ => false,
+        _ => {
+            for (i, words) in picture.page.iter().take(fits).enumerate() {
+                text(out, x, line(i), 11, theme.text, "start", words);
+            }
+            !picture.page.is_empty()
+        }
     }
+}
+
+/// The words of a piece of the page, one line per block or table row.
+fn words_of(html: &str) -> Vec<String> {
+    let mut plain = String::new();
+    for (i, chunk) in html.split('<').enumerate() {
+        let (tag, after) = match chunk.split_once('>') {
+            Some(parts) if i > 0 => parts,
+            _ => ("", chunk),
+        };
+        match tag.split([' ', '\n']).next().unwrap_or_default() {
+            "/td" | "/th" => plain.push_str(" | "),
+            "/tr" | "/li" | "/p" | "/div" | "/h2" | "/h3" | "/h4" | "/caption" | "/summary" | "br" => plain.push('\0'),
+            _ => plain.push(' '),
+        }
+        plain.push_str(after);
+    }
+    plain
+        .split('\0')
+        .map(|line| {
+            let line = line.split_whitespace().collect::<Vec<_>>().join(" ");
+            unescape(line.trim_end_matches([' ', '|']))
+        })
+        .filter(|line| !line.is_empty())
+        .collect()
+}
+
+/// The entities the templates write. `&` goes last, so that nothing is decoded twice.
+fn unescape(text: &str) -> String {
+    [
+        ("&#60;", "<"),
+        ("&lt;", "<"),
+        ("&#62;", ">"),
+        ("&gt;", ">"),
+        ("&#34;", "\""),
+        ("&quot;", "\""),
+        ("&#39;", "'"),
+        ("&#38;", "&"),
+        ("&amp;", "&"),
+    ]
+    .iter()
+    .fold(text.to_owned(), |text, (from, to)| text.replace(from, to))
 }
 
 /// Lines or bars over time, with the bounds and threshold lines of the panel.
@@ -578,11 +627,28 @@ async fn picture(pool: &PgPool, me: &Session, panel: &Value, range: crate::data:
         series: Vec::new(),
         frames: Vec::new(),
         range: (range.from, range.to),
+        page: Vec::new(),
         error: None,
         kind: if kind == "graph" { "timeseries".into() } else { kind },
     };
-    let queried = matches!(picture.kind.as_str(), "timeseries" | "barchart" | "stat" | "table")
-        || panels::KINDS.contains(&picture.kind.as_str());
+    if panels::LISTS.contains(&picture.kind.as_str()) {
+        // Drawn by the code of the page, with the same permissions.
+        let listing = panels::Listing {
+            pool,
+            me: me.clone(),
+            id: "image",
+            title: &picture.title,
+            panel,
+            range,
+        };
+        match panels::list(&picture.kind, &listing).await {
+            Ok(html) => picture.page = words_of(&html),
+            Err(error) => picture.error = Some(error.to_string()),
+        }
+        return picture;
+    }
+    let queried =
+        matches!(picture.kind.as_str(), "timeseries" | "barchart" | "stat" | "table") || panels::draws(&picture.kind);
     if !queried {
         if picture.kind != "text" {
             picture.error = Some(format!("Zenith cannot draw {} panels yet.", picture.kind));
@@ -612,6 +678,21 @@ async fn picture(pool: &PgPool, me: &Session, panel: &Value, range: crate::data:
             picture.series = series_of(&frames, range.to, timed);
             picture.series.truncate(20);
             picture.frames = frames;
+            if matches!(picture.kind.as_str(), "logstable" | "debug") {
+                let drawn = panels::draw(&panels::Panel {
+                    id: "image",
+                    title: &picture.title,
+                    unit: &picture.unit,
+                    json: &picture.json,
+                    series: &picture.series,
+                    frames: &picture.frames,
+                    range: picture.range,
+                });
+                match drawn {
+                    Ok(html) => picture.page = words_of(&html),
+                    Err(error) => picture.error = Some(error.to_string()),
+                }
+            }
         }
         Err(error) => picture.error = Some(error.to_string()),
     }
@@ -854,6 +935,7 @@ mod tests {
                 series: series_of(&frames, 60_000, false),
                 frames,
                 range: (0, 120_000),
+                page: Vec::new(),
                 error: None,
             };
             let mut out = String::new();
@@ -877,6 +959,52 @@ mod tests {
         ] {
             let out = drawn(kind);
             assert!(out.contains(said), "{kind} missing {said}: {out}");
+        }
+    }
+
+    #[test]
+    fn words_of_the_page_keep_rows_and_cells() {
+        let html = "<h3>Logs</h3><table><tr><th>Time</th><th>Line</th></tr>\n<tr><td>10:00</td>\
+                    <td>a &#60;b&#62; &#38;amp;</td></tr></table><p></p>";
+        assert_eq!(words_of(html), ["Logs", "Time | Line", "10:00 | a <b> &amp;"]);
+    }
+
+    #[sqlx::test]
+    async fn list_and_log_panels_are_drawn(pool: PgPool) {
+        let source = json!({ "name": "t", "uid": "t", "type": "testdata" });
+        root(&pool, "POST", "/api/datasources", source).await;
+        for kind in [
+            "alertlist",
+            "annolist",
+            "dashlist",
+            "news",
+            "logstable",
+            "debug",
+            "live",
+        ] {
+            let panel = json!({ "id": 1, "type": kind, "title": "P", "datasource": { "uid": "t" },
+                "targets": [{ "refId": "A", "scenarioId": "random_walk" }],
+                "gridPos": { "x": 0, "y": 0, "w": 24, "h": 8 } });
+            let board = json!({ "dashboard": { "uid": "k", "title": "K", "panels": [panel] }, "overwrite": true });
+            root(&pool, "POST", "/api/dashboards/db", board).await;
+            let org: i64 = sqlx::query_scalar("SELECT org_id FROM dashboard WHERE uid = 'k'")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+            let me = Session {
+                account_id: 0,
+                email: String::new(),
+                name: String::new(),
+                is_admin: false,
+                org_id: org,
+                org_role: "Admin".into(),
+            };
+            let range = crate::data::query::Range { from: 0, to: 60_000 };
+            let drawn = picture(&pool, &me, &panel, range).await;
+            assert_eq!(drawn.error, None, "{kind}");
+            let mut out = String::new();
+            draw(&mut out, &drawn, &LIGHT, (0.0, 0.0, 600.0, 300.0));
+            assert!(!out.contains("cannot draw"), "{kind}: {out}");
         }
     }
 
