@@ -334,10 +334,10 @@ async fn change_list(
                 "pdfDashboardTitleEnabled": form.iter().any(|f| f.0 == "titled"),
                 "pdfTimeRangeEnabled": form.iter().any(|f| f.0 == "ranged"),
             });
-            reports::set_settings(me.clone(), state, Json(input(new)?)).await?;
+            let _ = reports::set_settings(me.clone(), state, Json(input(new)?)).await?;
         } else {
             typed = spec(&form, json!({}))?;
-            reports::create(me.clone(), state, Json(input(typed.clone())?)).await?;
+            let _ = reports::create(me.clone(), state, Json(input(typed.clone())?)).await?;
         }
         Ok::<_, Error>(())
     };
@@ -370,20 +370,20 @@ async fn change_one(
         match field(&form, "action") {
             "send" => {
                 let asked = json!({ "id": id, "useEmailsFromReport": true });
-                reports::email_now(me.clone(), state, Json(input(asked)?)).await?;
+                let _ = reports::email_now(me.clone(), state, Json(input(asked)?)).await?;
                 return Ok(None);
             }
             "delete" => {
                 if !form.iter().any(|f| f.0 == "confirm") {
                     return Err(bad("Tick the box to confirm the removal"));
                 }
-                reports::remove(me.clone(), state, Path(id)).await?;
+                let _ = reports::remove(me.clone(), state, Path(id)).await?;
                 return Ok(Some("/reports".to_owned()));
             }
             _ => {
                 let Json(stored) = reports::read(me.clone(), state.clone(), Path(id)).await?;
                 let new = input(spec(&form, stored)?)?;
-                reports::update(me.clone(), state, Path(id), Json(new)).await?;
+                let _ = reports::update(me.clone(), state, Path(id), Json(new)).await?;
             }
         }
         Ok::<_, Error>(Some(format!("/reports/{id}")))
