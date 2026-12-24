@@ -4,14 +4,25 @@
 <p><a class="link" href="{{ back }}">{% if new %}All alerts{% else %}Back to the rule{% endif %}</a></p>
 <h1>{% if new %}New rule{% else %}Edit rule{% endif %}</h1>
 {% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
-{% if folders.is_empty() %}
-<div class="nodata"><p>Rules live in folders and there is none you can change. Ask an admin to create one.</p></div>
-{% else %}
 {% if let Some(p) = preview %}
 <section class="preview" aria-label="Preview">
-  <h2>Preview</h2>
+  <h2>{% if p.history.is_some() %}Past data{% else %}Preview{% endif %}</h2>
   {% if !p.error.is_empty() %}<p class="failure">{{ p.error }}</p>{% endif %}
-  {% if p.samples.is_empty() %}<p class="muted">The queries returned nothing.</p>
+  {% if let Some(history) = &p.history %}
+  {% if history.is_empty() %}<p class="muted">The alert state would not have changed.</p>
+  {% else %}
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th scope="col">Time</th><th scope="col">Series</th><th scope="col">Change</th></tr></thead>
+      <tbody>
+        {% for (at, series, before, after) in history %}
+        <tr><td><time data-t="{{ at.t }}" data-full>{{ at.text }}</time></td><td>{{ series }}</td><td>{{ before }} to {{ after }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+  {% elif p.samples.is_empty() %}<p class="muted">The queries returned nothing.</p>
   {% else %}
   <div class="table-scroll">
     <table>
@@ -77,13 +88,23 @@
   {% endfor %}
   <label for="condition">Condition: the box whose result raises the alert when it is not zero</label>
   <input class="input" id="condition" name="condition" value="{{ draft.condition }}" maxlength="10" required>
-  <div class="actions"><button class="btn" data-variant="outline" type="submit" name="action" value="preview" formnovalidate>Preview</button></div>
+  <div class="actions"><button class="btn" data-variant="outline" type="submit" name="action" value="preview" formnovalidate>Preview</button>
+    <label for="range" class="sr-only">How far back to test</label>
+    <select class="select" id="range" name="range">
+      <option value="3600">Last hour</option>
+      <option value="21600">Last 6 hours</option>
+      <option value="86400">Last day</option>
+      <option value="604800">Last 7 days</option>
+    </select>
+    <button class="btn" data-variant="outline" type="submit" name="action" value="backtest" formnovalidate>Test against past data</button></div>
 
   <h2>Evaluation</h2>
   <label for="folder">Folder</label>
   <select class="select" id="folder" name="folder">
     {% let chosen = draft.folder.as_str() %}{% include "folder_options.html" %}
   </select>
+  <label for="new_folder">Or save into a new folder with this name</label>
+  <input class="input" id="new_folder" name="new_folder" maxlength="190">
   <label for="group">Group. Rules of one group are checked together</label>
   <input class="input" id="group" name="group" value="{{ draft.group }}" list="groups" required>
   <datalist id="groups">{% for g in groups %}<option value="{{ g }}">{% endfor %}</datalist>
@@ -135,5 +156,4 @@
 
   <div class="actions"><button class="btn" type="submit" name="action" value="save">Save rule</button><button class="btn" data-variant="ghost" type="submit" name="action" value="yaml">Download as YAML</button><button class="btn" data-variant="ghost" type="submit" name="action" value="hcl">Download for Terraform</button></div>
 </form>
-{% endif %}
 {% endblock %}
