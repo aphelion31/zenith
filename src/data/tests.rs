@@ -361,6 +361,22 @@ async fn loki_answers_in_dataplane_form_when_asked(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn loki_asks_for_the_shard_names_before_it_splits(pool: PgPool) {
+    let (url, seen) = stub(json!({ "status": "success", "data": { "resultType": "streams", "result": [] } })).await;
+    let uid = create(
+        &pool,
+        json!({ "name": "L", "type": "loki", "url": url, "jsonData": { "shardSplitting": true } }),
+    )
+    .await;
+    let asked = json!([{ "refId": "A", "datasource": { "uid": uid }, "expr": "{app=\"web\"}" }]);
+    let (status, out) = query(&pool, asked).await;
+    assert_eq!(status, 200, "{out}");
+    // The stub names no shards, so the query stays whole.
+    let seen = seen.lock().unwrap().join("\n");
+    assert!(seen.contains("__stream_shard__/values"), "{seen}");
+}
+
+#[sqlx::test]
 async fn upstream_failures_are_reported_without_following_redirects(pool: PgPool) {
     let app = Router::new()
         .route(
