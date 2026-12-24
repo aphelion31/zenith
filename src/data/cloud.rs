@@ -343,25 +343,92 @@ pub(super) async fn azure_management(
 pub async fn cloudwatch(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
     let region = query["region"].as_str().unwrap_or_default();
     match query["queryMode"].as_str() {
-        Some("Logs") if query["logsMode"] == "Anomalies" => return anomalies(source, secrets, region, query).await,
-        Some("Logs") => return cloudwatch_logs(source, secrets, region, query, range).await,
-        Some("Annotations") => return annotations(source, secrets, region, query, range).await,
-        Some("Variable") => return lookup::cloudwatch(source, secrets, query).await,
-        _ => {}
+        Some("Logs") if query["logsMode"] == "Anomalies" => anomalies(source, secrets, region, query).await,
+        Some("Logs") => cloudwatch_logs(source, secrets, region, query, range).await,
+        Some("Annotations") => annotations(source, secrets, region, query, range).await,
+        Some("Variable") => lookup::cloudwatch(source, secrets, query).await,
+        _ => Err("Metric queries are sent in batches".into()),
     }
+}
+
+/// `None` unless the query reads metrics. `true` when it cannot share a call: AWS takes one
+/// Metrics Insights query per request.
+pub(super) fn metrics_query(query: &Value) -> Option<bool> {
+    match query["queryMode"].as_str() {
+        Some("Logs" | "Annotations" | "Variable") => None,
+        _ => Some(query["metricQueryType"] == 1),
+    }
+}
+
+/// Several metric queries in one `GetMetricData` call, so that an expression may use the others by
+/// their id.
+pub(super) async fn cloudwatch_metrics(
+    source: &DataSource,
+    secrets: &Secrets,
+    region: &str,
+    queries: Vec<(String, Value)>,
+    range: Range,
+) -> Vec<(String, Outcome)> {
+    let mut done = Vec::new();
+    // The ref id and the call's id of each query, and what is sent for it.
+    let mut sent: Vec<(String, String)> = Vec::new();
+    let mut entries = Vec::new();
+    let taken: Vec<&str> = queries.iter().filter_map(|(_, q)| q["id"].as_str()).collect();
+    let mut spare = (0..).map(|n| format!("q{n}"));
+    for (ref_id, query) in &queries {
+        match metric_query(query, range) {
+            Ok(mut entry) => {
+                let own = query["id"].as_str().filter(|id| !id.is_empty());
+                let id = own
+                    .filter(|id| sent.iter().all(|(_, used)| used != id))
+                    .map(str::to_owned)
+                    .or_else(|| spare.find(|id| !taken.contains(&id.as_str())))
+                    .unwrap_or_default();
+                entry["Id"] = json!(id);
+                entries.push(entry);
+                sent.push((ref_id.clone(), id));
+            }
+            Err(error) => done.push((ref_id.clone(), Err(error))),
+        }
+    }
+    if entries.is_empty() {
+        return done;
+    }
+    match metric_data(source, secrets, region, entries, &sent, range).await {
+        Ok(frames) => done.extend(sent.into_iter().zip(frames).map(|((ref_id, _), f)| (ref_id, Ok(f)))),
+        Err(error) => done.extend(sent.into_iter().map(|(ref_id, _)| (ref_id, Err(error.clone())))),
+    }
+    done
+}
+
+/// The frames of each entry of `sent`, in its order.
+async fn metric_data(
+    source: &DataSource,
+    secrets: &Secrets,
+    region: &str,
+    entries: Vec<Value>,
+    sent: &[(String, String)],
+    range: Range,
+) -> Result<Vec<Vec<Frame>>, String> {
     let target = format!("{METRICS}.GetMetricData");
     let mut body = json!({
         "StartTime": range.from / 1000,
         // Up to the next minute, so that the latest data point is not left out.
         "EndTime": (range.to / 1000 + 59) / 60 * 60,
         "ScanBy": "TimestampAscending",
-        "MetricDataQueries": [metric_query(query, range)?],
+        "MetricDataQueries": entries,
     });
     // Long answers come in pages, each with the next part of the same series.
-    let mut found: Vec<Partial> = Vec::new();
-    for _ in 0..10 {
+    let mut found: Vec<Vec<Partial>> = sent.iter().map(|_| Vec::new()).collect();
+    // Each query may add a page.
+    for _ in 0..9 + sent.len() {
         let data = aws(source, secrets, region, ("monitoring", &target, "1.0"), &body).await?;
         for result in data["MetricDataResults"].as_array().into_iter().flatten() {
+            let asked = sent.iter().position(|(_, id)| result["Id"] == id.as_str());
+            let Some(asked) = asked.or((sent.len() == 1).then_some(0)) else {
+                continue;
+            };
+            let found = &mut found[asked];
             let label = result["Label"].as_str().unwrap_or_default();
             let at = found.iter().position(|f| f.0 == label).unwrap_or_else(|| {
                 found.push((label.to_owned(), vec![], vec![]));
@@ -379,10 +446,11 @@ pub async fn cloudwatch(source: &DataSource, secrets: &Secrets, query: &Value, r
         }
         body["NextToken"] = data["NextToken"].clone();
     }
-    Ok(found
-        .into_iter()
-        .map(|(label, times, values)| series(label, Labels::new(), times, values))
-        .collect())
+    let frames = |list: Vec<Partial>| {
+        let one = |(label, times, values)| series(label, Labels::new(), times, values);
+        list.into_iter().map(one).collect()
+    };
+    Ok(found.into_iter().map(frames).collect())
 }
 
 /// A Logs Insights query: start it, then ask until it is complete.
