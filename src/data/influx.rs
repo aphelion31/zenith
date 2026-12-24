@@ -5,7 +5,7 @@ use reqwest::RequestBuilder;
 use serde_json::{Value, json};
 
 use super::{
-    DataSource, Secrets,
+    DataSource, Secrets, flight,
     http::{self, alias},
     query::{Outcome, Range},
     sql,
@@ -33,6 +33,9 @@ fn signed(source: &DataSource, secrets: &Secrets, request: RequestBuilder, schem
 pub async fn health(source: &DataSource, secrets: &Secrets) -> Result<(), String> {
     match language(source) {
         "Flux" => flux_text(source, secrets, "buckets() |> limit(n: 1)").await.map(drop),
+        "SQL" if flies(source) => flight::query(source, secrets, database(source), "SELECT 1")
+            .await
+            .map(drop),
         "SQL" => sql_rows(source, secrets, "SELECT 1").await.map(drop),
         _ => influxql_results(source, secrets, "SHOW MEASUREMENTS LIMIT 1")
             .await
@@ -363,6 +366,14 @@ fn timestamp(text: &str) -> Option<i64> {
 
 // SQL.
 
+/// InfluxDB's cloud products and clusters answer SQL over FlightSQL only.
+fn flies(source: &DataSource) -> bool {
+    let product = source.json_data["product"].as_str().unwrap_or_default();
+    ["Serverless", "Dedicated", "Clustered"]
+        .iter()
+        .any(|name| product.contains(name))
+}
+
 async fn sql_rows(source: &DataSource, secrets: &Secrets, statement: &str) -> Result<Vec<Value>, String> {
     let (client, base) = http::client(source).await?;
     let body = json!({ "db": database(source), "q": statement, "format": "json" });
@@ -377,7 +388,20 @@ async fn sql_query(source: &DataSource, secrets: &Secrets, query: &Value, range:
     let statement = query["rawSql"].as_str().ok_or("Query has no rawSql")?;
     let step = http::step_secs(query, range);
     let statement = sql::expand_influx(statement, step, range)?;
-    let rows = sql_rows(source, secrets, &statement).await?;
+    let fields = if flies(source) {
+        flight::query(source, secrets, database(source), &statement).await?
+    } else {
+        http_fields(source, secrets, &statement).await?
+    };
+    let frame = Frame::new("", fields);
+    if query["format"] == "time_series" {
+        return Ok(sql::to_series(frame));
+    }
+    Ok(vec![frame])
+}
+
+async fn http_fields(source: &DataSource, secrets: &Secrets, statement: &str) -> Result<Vec<Field>, String> {
+    let rows = sql_rows(source, secrets, statement).await?;
     // Rows leave out null columns, so the columns are collected from all of them.
     let mut names: Vec<&String> = Vec::new();
     for row in rows.iter().filter_map(Value::as_object) {
@@ -398,9 +422,5 @@ async fn sql_query(source: &DataSource, secrets: &Secrets, query: &Value, range:
             Field::new(name, values)
         })
         .collect();
-    let frame = Frame::new("", fields);
-    if query["format"] == "time_series" {
-        return Ok(sql::to_series(frame));
-    }
-    Ok(vec![frame])
+    Ok(fields)
 }
