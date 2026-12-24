@@ -40,6 +40,8 @@ struct Options {
     name: Option<String>,
     group: Option<String>,
     rule_uid: Option<String>,
+    /// The named policy tree to export, in place of the default one.
+    route_name: Option<String>,
 }
 
 /// The sections of one file. A section is left out when it is empty.
@@ -357,7 +359,15 @@ async fn one_timing(
 }
 
 async fn policy(me: Session, State(pool): State<PgPool>, Query(options): Query<Options>) -> Result<Response, Error> {
-    let mut tree = json!(policies::load(&pool, me.org_id).await?);
+    let mut tree = match options.route_name.as_deref().filter(|name| !name.is_empty()) {
+        Some(name) => {
+            let named = policies::named(&pool, me.org_id).await?;
+            let found = named.into_iter().find(|(own, _)| own == name);
+            let (_, tree) = found.ok_or(Error::new(StatusCode::NOT_FOUND, "No policy tree of this name"))?;
+            json!(tree)
+        }
+        None => json!(policies::load(&pool, me.org_id).await?),
+    };
     tree["orgId"] = json!(me.org_id);
     File {
         policies: vec![tree],

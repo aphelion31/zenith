@@ -179,7 +179,7 @@ pub(super) async fn delete(
 ) -> Response {
     let name = params.get("name").cloned().unwrap_or_default();
     let done = match me {
-        Ok(me) => templates::remove(me, State(pool), Path(name)).await,
+        Ok(me) => templates::remove(me, State(pool), Path(name), Query(Default::default())).await,
         Err(error) => Err(error),
     };
     match done {

@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 use axum::{
     Json, Router,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::StatusCode,
     routing::get,
 };
@@ -777,8 +777,29 @@ pub async fn save(
     Ok((StatusCode::ACCEPTED, Json(view(&name, &new.template))))
 }
 
-pub async fn remove(me: Session, State(pool): State<PgPool>, Path(name): Path<String>) -> Result<StatusCode, Error> {
+/// `version`, when given, must be the one the template has now.
+#[derive(Default, Deserialize)]
+pub struct Expected {
+    #[serde(default)]
+    version: String,
+}
+
+pub async fn remove(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(name): Path<String>,
+    Query(expected): Query<Expected>,
+) -> Result<StatusCode, Error> {
     me.require_editor()?;
+    if !expected.version.is_empty() {
+        let old = body_of(&pool, me.org_id, &name).await?.ok_or(NOT_FOUND)?;
+        if view(&name, &old)["version"] != expected.version {
+            return Err(Error::new(
+                StatusCode::CONFLICT,
+                "The template was changed by someone else",
+            ));
+        }
+    }
     let done = sqlx::query("DELETE FROM notification_template WHERE org_id = $1 AND name = $2")
         .bind(me.org_id)
         .bind(&name)
