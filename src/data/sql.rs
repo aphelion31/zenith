@@ -255,7 +255,10 @@ fn arguments(text: &str) -> Option<(Vec<&str>, &str)> {
 
 /// The macros of InfluxDB SQL, whose functions are close to PostgreSQL's.
 pub fn expand_influx(sql: &str, step: i64, range: Range) -> Result<String, String> {
-    let mut sql = sql.replace("$__interval", &format!("interval '{step} seconds'"));
+    // The `_ms` name first, it starts with the shorter one.
+    let mut sql = sql
+        .replace("$__interval_ms", &(step * 1000).to_string())
+        .replace("$__interval", &format!("interval '{step} seconds'"));
     while let Some((before, after)) = sql.split_once("$__dateBin") {
         let alias = after.strip_prefix("Alias");
         let (args, tail) = arguments(alias.unwrap_or(after)).ok_or("$__dateBin needs brackets")?;
@@ -398,6 +401,10 @@ mod tests {
             "t >= 60 AND t <= 120"
         );
         assert!(expand("$__nope()", Dialect::MySql, range).is_err());
+        assert_eq!(
+            expand_influx("$__interval_ms $__interval", 10, range).unwrap(),
+            "10000 interval '10 seconds'"
+        );
         assert!(expand("$__timeFilter", Dialect::MySql, range).is_err());
     }
 }

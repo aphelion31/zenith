@@ -807,3 +807,42 @@ async fn classic_conditions_of_old_alert_rules(pool: PgPool) {
     assert_eq!(values(&out, "D"), json!([[1.0]]));
     assert_eq!(values(&out, "E"), json!([[1.0]]));
 }
+
+#[sqlx::test]
+async fn elasticsearch_calendar_intervals(pool: PgPool) {
+    let (url, seen) = stub(json!({ "aggregations": { "2": { "buckets": [] } } })).await;
+    let uid = create(&pool, json!({ "name": "E", "type": "elasticsearch", "url": url })).await;
+    for (interval, want) in [
+        ("1w", r#""calendar_interval":"1w""#),
+        ("1M", r#""calendar_interval":"1M""#),
+        ("1q", r#""calendar_interval":"1q""#),
+        ("1y", r#""calendar_interval":"1y""#),
+        ("2w", r#""fixed_interval":"14d""#),
+        ("5m", r#""fixed_interval":"5m""#),
+    ] {
+        let (status, out) = query(
+            &pool,
+            json!([{ "refId": "A", "datasource": { "uid": uid }, "metrics": [{ "id": "1", "type": "count" }],
+                     "bucketAggs": [{ "id": "2", "type": "date_histogram", "settings": { "interval": interval } }] }]),
+        )
+        .await;
+        assert_eq!(status, 200, "{out}");
+        let sent = seen.lock().unwrap().pop().unwrap();
+        assert!(sent.contains(want), "{interval}: {sent}");
+    }
+}
+
+#[sqlx::test]
+async fn influxql_interval_in_milliseconds(pool: PgPool) {
+    let (url, seen) = stub(json!({ "results": [{}] })).await;
+    let uid = create(&pool, json!({ "name": "I", "type": "influxdb", "url": url })).await;
+    let raw = "SELECT $__interval_ms, $__interval FROM cpu";
+    let (status, out) = query(
+        &pool,
+        json!([{ "refId": "A", "datasource": { "uid": uid }, "query": raw, "rawQuery": true, "intervalMs": 10000 }]),
+    )
+    .await;
+    assert_eq!(status, 200, "{out}");
+    let seen = seen.lock().unwrap().join("\n");
+    assert!(seen.contains("q=SELECT+10000%2C+10000ms+FROM+cpu"), "{seen}");
+}

@@ -1355,18 +1355,18 @@ datasource	alertmanager	todo
 datasource	aws-cloudwatch	todo
 datasource	azure-monitor	todo
 datasource	dashboard	todo
-datasource	elasticsearch	todo
+datasource	elasticsearch	todo	Missing: AWS SigV4 signing and ES|QL queries
 datasource	google-cloud-monitoring	todo
 datasource	grafana	todo
 datasource	grafana-testdata-datasource	done
-datasource	graphite	todo
-datasource	influxdb	todo
+datasource	graphite	done
+datasource	influxdb	todo	Missing: SQL over FlightSQL for InfluxDB Cloud Serverless and Dedicated, only the InfluxDB 3 HTTP API is spoken
 datasource	jaeger	todo
 datasource	loki	done
 datasource	mixed	todo
 datasource	mssql	todo
 datasource	mysql	done
-datasource	opentsdb	todo
+datasource	opentsdb	done
 datasource	parca	todo
 datasource	postgres	done
 datasource	prometheus	done

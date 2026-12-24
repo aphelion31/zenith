@@ -175,8 +175,10 @@ async fn influxql(source: &DataSource, secrets: &Secrets, query: &Value, range: 
     };
     let interval = format!("{}ms", http::step_secs(query, range) * 1000);
     let filter = format!("time >= {}ms and time <= {}ms", range.from, range.to);
+    // The `_ms` name first, it starts with the shorter one.
     let statement = statement
         .replace("$timeFilter", &filter)
+        .replace("$__interval_ms", &(http::step_secs(query, range) * 1000).to_string())
         .replace("$__interval", &interval)
         .replace("$interval", &interval);
     let data = influxql_results(source, secrets, &statement).await?;

@@ -119,13 +119,25 @@ fn metric_aggregation(metric: &Value, metrics: &[Value]) -> Option<Value> {
             .filter_map(|p| p.as_f64().or_else(|| p.as_str()?.parse().ok()))
             .collect();
     }
-    if kind == "moving_fn"
-        && let Some(script) = body.get("script").cloned()
-    {
+    if kind == "moving_fn" {
         body.entry("window").or_insert(json!(5));
-        body.insert("script".into(), script);
     }
     Some(json!({ kind: body }))
+}
+
+/// Weeks and longer have no fixed length, Elasticsearch takes them only as one calendar unit.
+/// Several weeks are still a fixed number of days.
+fn interval_setting(interval: &str) -> (&'static str, String) {
+    let unit = interval.trim_start_matches(|c: char| c.is_ascii_digit());
+    let count = &interval[..interval.len() - unit.len()];
+    match unit {
+        "w" if count != "1" => match count.parse::<u32>() {
+            Ok(weeks) => ("fixed_interval", format!("{}d", u64::from(weeks) * 7)),
+            Err(_) => ("calendar_interval", interval.to_owned()),
+        },
+        "w" | "M" | "q" | "y" => ("calendar_interval", interval.to_owned()),
+        _ => ("fixed_interval", interval.to_owned()),
+    }
 }
 
 fn bucket_aggregation(source: &DataSource, bucket: &Value, step: i64, range: Range) -> Result<Value, String> {
@@ -140,11 +152,12 @@ fn bucket_aggregation(source: &DataSource, bucket: &Value, step: i64, range: Ran
             };
             let mut body = json!({
                 "field": field,
-                "fixed_interval": interval,
                 "min_doc_count": get("min_doc_count").unwrap_or(json!(0)),
                 "extended_bounds": { "min": range.from, "max": range.to },
                 "format": "epoch_millis",
             });
+            let (key, interval) = interval_setting(&interval);
+            body[key] = json!(interval);
             for (from, to) in [("timeZone", "time_zone"), ("offset", "offset")] {
                 if let Some(value) = get(from).filter(|v| v != "utc") {
                     body[to] = value;
