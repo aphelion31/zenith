@@ -742,6 +742,25 @@ async fn a_version_two_dashboard_is_imported_and_drawn(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn views_are_counted_and_a_dashboard_exports_as_version_two(pool: PgPool) {
+    let text = json!({ "id": 1, "type": "text", "gridPos": { "x": 0, "y": 0, "w": 8, "h": 4 } });
+    save(&pool, json!({ "uid": "a", "title": "A quiet one", "panels": [] })).await;
+    save(&pool, json!({ "uid": "b", "title": "B read one", "panels": [text] })).await;
+    assert_eq!(send(&pool, "user", "/d/b", None).await.0, 200);
+    let (_, found) = call(&pool, "GET", "/api/search?sort=views-desc&usage=true", ADMIN, None).await;
+    assert_eq!(found[0]["uid"], "b", "{found}");
+    assert_eq!(found[0]["usage"]["views_total"], 1, "{found}");
+    let (status, _, file) = send(&pool, "user", "/dashboard/export/b?schema=v2", None).await;
+    assert_eq!(status, 200, "{file}");
+    let file: Value = serde_json::from_str(&file).unwrap();
+    assert_eq!(file["spec"]["layout"]["kind"], "GridLayout");
+    assert_eq!(
+        file["spec"]["elements"]["panel-1"]["spec"]["vizConfig"]["group"],
+        "text"
+    );
+}
+
+#[sqlx::test]
 async fn another_org_cannot_see_or_edit_a_dashboard(pool: PgPool) {
     save(&pool, json!({ "uid": "mine", "title": "Mine" })).await;
     let (_, org) = call(&pool, "POST", "/api/orgs", ADMIN, Some(json!({ "name": "Other" }))).await;
