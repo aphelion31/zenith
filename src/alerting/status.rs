@@ -92,6 +92,8 @@ struct Row {
     rule_group: String,
     interval_seconds: i32,
     evaluated_at: Option<DateTime<Utc>>,
+    error: String,
+    took_seconds: f64,
     spec: sqlx::types::Json<Rule>,
     instances: sqlx::types::Json<Vec<Instance>>,
 }
@@ -99,7 +101,8 @@ struct Row {
 /// The rules in the folders the caller may see.
 async fn load(pool: &PgPool, me: &Session) -> Result<Vec<Row>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT r.uid, r.folder_uid, f.title AS folder, r.rule_group, r.interval_seconds, r.evaluated_at, r.spec,
+        "SELECT r.uid, r.folder_uid, f.title AS folder, r.rule_group, r.interval_seconds, r.evaluated_at,
+             r.error, r.took_seconds, r.spec,
              coalesce((SELECT jsonb_agg(to_jsonb(i) ORDER BY i.key) FROM alert_instance i
                  WHERE i.org_id = r.org_id AND i.rule_uid = r.uid), '[]') AS instances
          FROM alert_rule r JOIN folder f ON f.org_id = r.org_id AND f.uid = r.folder_uid
@@ -114,8 +117,11 @@ async fn load(pool: &PgPool, me: &Session) -> Result<Vec<Row>, sqlx::Error> {
 }
 
 impl Row {
-    /// `firing` beats `pending` beats `inactive`.
+    /// `firing` beats `pending` beats `inactive`. A recording rule raises no alerts.
     fn state(&self) -> &'static str {
+        if self.spec.record.is_some() {
+            return "recording";
+        }
         let any = |test: fn(&State) -> bool| self.instances.iter().any(|one| test(&one.state));
         if any(|state| state.fired().is_some()) {
             "firing"
@@ -128,26 +134,29 @@ impl Row {
 
     fn view(&self) -> Value {
         let rule = &self.spec.0;
-        let trouble = self.instances.iter().find(|one| one.trouble().is_some());
-        let health = match trouble.and_then(Instance::trouble) {
-            _ if self.evaluated_at.is_none() => "unknown",
-            None => "ok",
-            Some("NoData") => "nodata",
-            Some(_) => "error",
+        let health = if self.evaluated_at.is_none() {
+            "unknown"
+        } else if !self.error.is_empty() {
+            "error"
+        } else if self.instances.iter().any(|one| one.trouble() == Some("NoData")) {
+            "nodata"
+        } else {
+            "ok"
         };
+        let state = rule.record.is_none().then(|| self.state());
+        let kind = if rule.record.is_some() { "recording" } else { "alerting" };
         let mut totals = BTreeMap::new();
         for one in self.instances.iter() {
             *totals.entry(shown(one.state.name()).to_lowercase()).or_insert(0) += 1;
         }
         let alerts: Vec<Value> = self.instances.iter().map(|one| one.view(rule, &self.folder)).collect();
         json!({
-            "uid": self.uid, "name": rule.title, "folderUid": self.folder_uid, "type": "alerting",
-            "state": self.state(), "health": health,
-            "lastError": trouble.filter(|_| health == "error").map(|one| &one.reason),
+            "uid": self.uid, "name": rule.title, "folderUid": self.folder_uid, "type": kind,
+            "state": state, "health": health, "lastError": self.error,
             "query": json!(rule.data).to_string(), "isPaused": rule.is_paused,
             "duration": seconds(&rule.pending), "keepFiringFor": seconds(&rule.keep_firing),
             "labels": rule.labels, "annotations": rule.annotations,
-            "lastEvaluation": self.evaluated_at, "evaluationTime": 0, "alerts": alerts, "totals": totals,
+            "lastEvaluation": self.evaluated_at, "evaluationTime": self.took_seconds, "alerts": alerts, "totals": totals,
         })
     }
 
@@ -182,7 +191,8 @@ async fn rules(me: Session, Shared(pool): Shared<PgPool>, Params(params): Pairs)
         }
         groups.push(json!({
             "name": group[0].rule_group, "file": group[0].folder, "folderUid": group[0].folder_uid,
-            "interval": group[0].interval_seconds, "evaluationTime": 0,
+            "interval": group[0].interval_seconds,
+            "evaluationTime": group.iter().map(|row| row.took_seconds).sum::<f64>(),
             "lastEvaluation": group.iter().filter_map(|row| row.evaluated_at).max(),
             "rules": group.iter().map(Row::view).collect::<Vec<_>>(),
         }));

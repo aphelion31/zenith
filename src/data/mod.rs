@@ -7,6 +7,7 @@ pub(crate) mod http;
 mod influx;
 mod proxy;
 pub mod query;
+pub mod remote_write;
 mod sql;
 pub mod transform;
 mod tsdb;

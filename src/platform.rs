@@ -39,6 +39,7 @@ const SETTINGS: &[(&str, Check)] = &[
     ("quota.org_api_key", limit),
     ("quota.org_user", limit),
     ("quota.user_org", limit),
+    ("recording_rules.default_datasource_uid", |v| !v.is_empty()),
     ("server.root_url", |v| {
         v.starts_with("https://") || v.starts_with("http://")
     }),

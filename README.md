@@ -44,6 +44,7 @@ created and never deletes.
 `zenith set-role <email> <Viewer|Editor|Admin> [org-id]`.
 | `ZENITH_LIVE_MAX_CONNECTIONS` | Open live sockets allowed, default 100 |
 | `ZENITH_LIVE_MESSAGE_SIZE_LIMIT` | Bytes per live message, default 65536 |
+| `ZENITH_RECORDING_RULES_DEFAULT_DATASOURCE_UID` | Prometheus data source for recording rules that name none |
 
 Live updates: open a WebSocket at `/api/live/ws` and send `{"subscribe": "dashboard/<uid>"}` or
 `{"subscribe": "stream/<name>"}`. Publish to a stream with `POST /api/live/push/<name>`.
