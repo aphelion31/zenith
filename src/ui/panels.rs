@@ -36,6 +36,7 @@ mod logstable;
 mod news;
 mod nodegraph;
 mod plot;
+pub(in crate::ui) mod standard;
 mod statushistory;
 mod traces;
 mod trend;
