@@ -194,6 +194,11 @@ const SETTINGS: &[(&str, Check)] = &[
     ("aws.external_id", |v| !v.is_empty()),
     ("aws.session_duration", |v| crate::alerting::duration(v).is_some()),
     ("provisioning.enabled", flag),
+    ("provisioning.allow_insecure", flag),
+    ("provisioning.allowed_targets", |v| {
+        v.split(['|', ','])
+            .all(|target| matches!(target.trim(), "folder" | "folderless"))
+    }),
     ("provisioning.max_repositories", count),
     ("provisioning.max_file_size", positive),
     ("provisioning.max_resources_per_repository", count),
