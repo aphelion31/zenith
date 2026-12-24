@@ -18,16 +18,28 @@
   <span class="pair"><label for="label">Label</label><input class="input" id="label" name="label" value="{{ label }}" placeholder="host=db1"></span>
   <span class="pair"><label for="from">From</label><input class="input" id="from" name="from" value="{{ from }}" placeholder="now-24h"></span>
   <span class="pair"><label for="to">To</label><input class="input" id="to" name="to" value="{{ to }}" placeholder="now"></span>
+  <span class="pair"><label for="group">Group by</label><input class="input" id="group" name="group" value="{{ group }}" placeholder="team, host"></span>
   <button class="btn" data-variant="outline" type="submit">Filter</button>
 </form>
+{% if !groups.is_empty() %}
+<h2>Activity by group</h2>
+<p class="muted">Filled means at least one alert is firing, striped means pending. Only alerts that changed state in this time are counted.</p>
+{% for g in groups %}{% let n = loop.index0 %}
+<p class="muted timeline-name">{{ g.name }}, up to {{ g.alerts }} active at once</p>
+<svg class="timeline" viewBox="0 0 1000 12" preserveAspectRatio="none" aria-hidden="true">
+  <defs><pattern id="waiting{{ n }}" width="8" height="12" patternUnits="userSpaceOnUse"><rect width="4" height="12"></rect></pattern></defs>
+  {% for span in g.spans %}<rect class="span {{ span.state }}" x="{{ span.x }}" width="{{ span.width }}" height="12"{% if span.state == "Pending" %} fill="url(#waiting{{ n }})"{% endif %}></rect>{% endfor %}
+</svg>
+{% endfor %}
+{% endif %}
 {% if !strips.is_empty() %}
 <h2>Timeline</h2>
 <p class="muted">Filled means alerting, striped means pending. The table below says the same in words.</p>
-{% for s in strips %}
+{% for s in strips %}{% let row = loop.index0 %}
 <p class="muted timeline-name">{{ s.labels }}</p>
 <svg class="timeline" viewBox="0 0 1000 12" preserveAspectRatio="none" aria-hidden="true">
   <defs><pattern id="pending{{ loop.index0 }}" width="8" height="12" patternUnits="userSpaceOnUse"><rect width="4" height="12"></rect></pattern></defs>
-  {% for span in s.spans %}<rect class="span {{ span.state }}" x="{{ span.x }}" width="{{ span.width }}" height="12"{% if span.state == "Pending" %} fill="url(#pending{{ loop.index0 }})"{% endif %}></rect>{% endfor %}
+  {% for span in s.spans %}<rect class="span {{ span.state }}" x="{{ span.x }}" width="{{ span.width }}" height="12"{% if span.state == "Pending" %} fill="url(#pending{{ row }})"{% endif %}></rect>{% endfor %}
 </svg>
 {% endfor %}
 {% endif %}
