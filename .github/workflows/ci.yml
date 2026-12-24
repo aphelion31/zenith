@@ -1,0 +1,49 @@
+# Purpose: CI for Zenith: format, clippy with warnings denied, tests, and a Docker build.
+# Caller: GitHub Actions on push and pull_request to master and develop.
+# Dependencies: Rust stable toolchain, Swatinem/rust-cache, Docker Buildx.
+# Main functions: Format, lint, test, build the image.
+# Side effects: None on the repository; uses the GitHub Actions cache.
+
+name: ci
+
+on:
+  push:
+    branches: [master, develop]
+  pull_request:
+    branches: [master, develop]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Clippy
+        run: cargo clippy --all-targets --locked -- -D warnings
+      - name: Test
+        run: cargo test --locked
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: docker/setup-buildx-action@v3
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          tags: zenith:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
