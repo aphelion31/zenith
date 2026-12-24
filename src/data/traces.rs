@@ -1,6 +1,8 @@
 //! Tracing back ends: Tempo, Jaeger and Zipkin. A single trace becomes one row per span, a search
 //! becomes a table of traces.
 
+use std::collections::BTreeMap;
+
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde_json::{Map, Value, json};
 
@@ -408,6 +410,69 @@ fn traceql(filters: &Value) -> Result<String, String> {
         });
     }
     Ok(format!("{{{}}}", parts.join(" && ")))
+}
+
+/// Which services call which, read from the metrics Tempo writes to the linked Prometheus source.
+pub(super) async fn service_map(prometheus: &DataSource, secrets: &Secrets, range: Range) -> Outcome {
+    let seconds = ((range.to - range.from) / 1000).max(1);
+    let mut sums: [BTreeMap<(String, String), f64>; 3] = Default::default();
+    let metrics = ["request_total", "request_failed_total", "request_server_seconds_sum"];
+    for (metric, found) in metrics.into_iter().zip(&mut sums) {
+        let expr = format!("sum by (client, server) (increase(traces_service_graph_{metric}[{seconds}s]))");
+        let query = json!({ "expr": expr, "instant": true });
+        for frame in http::prometheus(prometheus, secrets, &query, range).await? {
+            let Some(field) = frame.fields.iter().find(|field| !field.labels.is_empty()) else {
+                continue;
+            };
+            let Values::Number(values) = &field.values else {
+                continue;
+            };
+            let end = |name: &str| field.labels.get(name).cloned().unwrap_or_default();
+            if let Some(Some(value)) = values.last() {
+                found.insert((end("client"), end("server")), *value);
+            }
+        }
+    }
+    let [total, failed, spent] = sums;
+    // Incoming requests, failures and time of each service.
+    let mut services: BTreeMap<&str, [f64; 3]> = BTreeMap::new();
+    let mut edges = Vec::new();
+    for (pair, &requests) in total.iter().filter(|(_, requests)| **requests > 0.0) {
+        let time = spent.get(pair).copied().unwrap_or_default();
+        services.entry(&pair.0).or_default();
+        let into = services.entry(&pair.1).or_default();
+        into[0] += requests;
+        into[1] += failed.get(pair).copied().unwrap_or_default();
+        into[2] += time;
+        edges.push((pair, time * 1000.0 / requests, requests / seconds as f64));
+    }
+    let text = |name: &str, values: Vec<String>| Field::new(name, Values::Text(values.into_iter().map(Some).collect()));
+    let number =
+        |name: &str, values: Vec<f64>| Field::new(name, Values::Number(values.into_iter().map(Some).collect()));
+    let each = |of: fn(&[f64; 3]) -> f64| services.values().map(of).collect::<Vec<_>>();
+    let names: Vec<String> = services.keys().map(|name| (*name).to_owned()).collect();
+    let nodes = vec![
+        text("id", names.clone()),
+        text("title", names),
+        number(
+            "mainstat",
+            each(|s| if s[0] > 0.0 { s[2] * 1000.0 / s[0] } else { 0.0 }),
+        ),
+        number(
+            "secondarystat",
+            services.values().map(|s| s[0] / seconds as f64).collect(),
+        ),
+        number("arc__failed", each(|s| if s[0] > 0.0 { s[1] / s[0] } else { 0.0 })),
+        number("arc__ok", each(|s| if s[0] > 0.0 { 1.0 - s[1] / s[0] } else { 1.0 })),
+    ];
+    let edges = vec![
+        text("id", edges.iter().map(|e| format!("{}_{}", e.0.0, e.0.1)).collect()),
+        text("source", edges.iter().map(|e| e.0.0.clone()).collect()),
+        text("target", edges.iter().map(|e| e.0.1.clone()).collect()),
+        number("mainstat", edges.iter().map(|e| e.1).collect()),
+        number("secondarystat", edges.iter().map(|e| e.2).collect()),
+    ];
+    Ok(vec![Frame::new("nodes", nodes), Frame::new("edges", edges)])
 }
 
 pub async fn tempo(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {

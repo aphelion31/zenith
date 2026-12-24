@@ -386,6 +386,18 @@ pub async fn run_queries(
             batch.2.push((ref_id, query));
             continue;
         }
+        if source.kind == "tempo" && query["queryType"] == "serviceMap" {
+            let outcome = match source.json_data["serviceMap"]["datasourceUid"].as_str() {
+                Some(uid) => {
+                    let linked = find_uid(pool, org_id, uid).await?;
+                    let secrets = key.open(&linked.owner(), &linked.secrets)?;
+                    traces::service_map(&linked, &secrets, range).await
+                }
+                None => Err("The data source has no Prometheus source for its service map".into()),
+            };
+            results.insert(ref_id, outcome);
+            continue;
+        }
         // Times are rounded to the time to live, so that a moving window can be found again.
         let cached = cache::slot(pool, &source, false, |ttl| {
             format!("{query}\n{}\n{}", range.from / ttl, range.to / ttl)
