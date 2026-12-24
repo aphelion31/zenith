@@ -64,9 +64,17 @@
     {% for s in sources %}{% if s.usable %}<option value="{{ s.uid }}"{% if s.uid == source %} selected{% endif %}>{{ s.name }} ({{ s.kind }})</option>{% elif s.uid == source %}<option value="{{ s.uid }}" selected>{{ s.uid }} (kept as it is)</option>{% endif %}{% endfor %}
   </select>
   <p class="muted" id="query-help">{{ query_help }}</p>
-  {% for (q, sql) in queries %}
-  <label for="query{{ loop.index0 }}">{% if *sql %}SQL expression {{ loop.index }}{% elif loop.last %}Another query{% else %}Query {{ loop.index }}{% endif %}</label>
-  <textarea class="textarea mono" id="query{{ loop.index0 }}" name="query{{ loop.index0 }}" rows="3"{% if *sql %} data-sql="{{ query_url }}" data-queries="{{ columns }}"{% else %} aria-describedby="query-help"{% endif %} spellcheck="false">{{ q }}</textarea>
+  {% for q in queries %}
+  <label for="query{{ loop.index0 }}">{% if q.sql %}SQL expression {{ loop.index }}{% elif loop.last %}Another query{% else %}Query {{ loop.index }}{% endif %}</label>
+  <textarea class="textarea mono" id="query{{ loop.index0 }}" name="query{{ loop.index0 }}" rows="3"{% if q.sql %} data-sql="{{ query_url }}" data-queries="{{ columns }}"{% else %} aria-describedby="query-help" placeholder="{{ q.hint }}"{% endif %} spellcheck="false">{{ q.text }}</textarea>
+  {% if !q.inputs.is_empty() %}
+  <details class="custom"{% if q.open %} open{% endif %}>
+    <summary>More of this query<span class="sr-only">, {{ loop.index }}</span></summary>
+    <div class="stack">
+      {% let inputs = &q.inputs %}{% include "query_fields.html" %}
+    </div>
+  </details>
+  {% endif %}
   {% endfor %}
   <label for="sqlnew">New SQL expression, reading the queries above as tables A, B and so on</label>
   <textarea class="textarea mono" id="sqlnew" name="sqlnew" rows="3" data-sql="{{ query_url }}" data-queries="{{ columns }}" spellcheck="false"></textarea>
