@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}{{ f.name }} | Zenith{% endblock %}
+{% block content %}
+<p><a class="link" href="{{ shell.base.url("/reports") }}">All reports</a></p>
+<h1>{{ f.name }}</h1>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+{% if sent %}<p role="status">The report was sent.</p>{% endif %}
+<form method="post">
+  <div class="actions"><button class="btn" data-variant="outline" type="submit" name="action" value="send">Send it now</button></div>
+  <p class="muted">Goes to the saved recipients, with the data as it is now.</p>
+</form>
+<form class="stack" method="post">
+  {% include "report_fields.html" %}
+  <div class="actions"><button class="btn" type="submit">Save</button></div>
+</form>
+<details class="custom">
+  <summary>Delete this report</summary>
+  <form class="stack" method="post">
+    <label class="check"><input type="checkbox" name="confirm"> Delete {{ f.name }}</label>
+    <div class="actions"><button class="btn" data-variant="destructive" type="submit" name="action" value="delete">Delete</button></div>
+  </form>
+</details>
+{% endblock %}

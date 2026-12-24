@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Reports | Zenith{% endblock %}
+{% block content %}
+<h1>Reports</h1>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+{% if reports.is_empty() %}
+<div class="nodata"><p>No reports yet. A report mails the data of chosen dashboards to chosen people.</p></div>
+{% else %}
+<ul class="boards">
+  {% for r in reports %}
+  <li><div>
+    <a class="board" href="{{ shell.base.url("/reports/") }}{{ r.id }}">{{ r.name }}</a>
+    <p class="muted"><span>{% if r.paused %}Paused{% else %}Sends: {{ r.schedule }}{% endif %}</span>{% if !r.recipients.is_empty() %}<span>To {{ r.recipients }}</span>{% endif %}</p>
+  </div></li>
+  {% endfor %}
+</ul>
+{% endif %}
+<details class="custom" {% if !error.is_empty() %}open{% endif %}>
+  <summary>New report</summary>
+  <form class="stack" method="post">
+    {% include "report_fields.html" %}
+    <div class="actions"><button class="btn" type="submit">Create</button></div>
+  </form>
+</details>
+<details class="custom">
+  <summary>What every PDF shows</summary>
+  <form class="stack" method="post">
+    <label class="check"><input type="checkbox" name="titled" {% if titled %}checked{% endif %}> The dashboard title before each panel title</label>
+    <label class="check"><input type="checkbox" name="ranged" {% if ranged %}checked{% endif %}> The time range of the data</label>
+    <div class="actions"><button class="btn" type="submit" name="action" value="settings">Save</button></div>
+  </form>
+</details>
+{% endblock %}
