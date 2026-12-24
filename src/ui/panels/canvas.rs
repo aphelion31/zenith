@@ -112,6 +112,21 @@ fn element(panel: &Panel, options: &Options, item: &Value) -> Element {
     }
 }
 
+/// Every element with the corner of the frames around it, outer ones first.
+fn flatten<'a>(list: &'a Value, at: (f64, f64), depth: usize, out: &mut Vec<(&'a Value, (f64, f64))>) {
+    for item in list.as_array().into_iter().flatten() {
+        if out.len() > MAX_ELEMENTS {
+            return;
+        }
+        out.push((item, at));
+        let side = |key: &str| item["placement"][key].as_f64().unwrap_or(0.0).clamp(0.0, MAX_SIDE);
+        if depth < 5 {
+            let inner = (at.0 + side("left"), at.1 + side("top"));
+            flatten(&item["elements"], inner, depth + 1, out);
+        }
+    }
+}
+
 pub fn draw(panel: &Panel) -> askama::Result<String> {
     let options = Options::read(panel.json);
     let stored = &panel.json["options"]["root"]["elements"];
@@ -120,12 +135,17 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
     } else {
         "No elements yet. Add them in the panel."
     };
-    let elements: Vec<Element> = stored
-        .as_array()
-        .into_iter()
-        .flatten()
+    let mut all = Vec::new();
+    flatten(stored, (0.0, 0.0), 0, &mut all);
+    let elements: Vec<Element> = all
+        .iter()
         .take(MAX_ELEMENTS)
-        .map(|item| element(panel, &options, item))
+        .map(|(item, (left, top))| {
+            let mut found = element(panel, &options, item);
+            found.x += left;
+            found.y += top;
+            found
+        })
         .collect();
     let middle = |e: &Element| (e.x + e.width / 2.0, e.y + e.height / 2.0);
     let links = elements
@@ -145,7 +165,7 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         width: elements.iter().map(|e| e.x + e.width).fold(1.0, f64::max) + 1.0,
         height: elements.iter().map(|e| e.y + e.height).fold(1.0, f64::max) + 1.0,
         elements,
-        cut: stored.as_array().is_some_and(|list| list.len() > MAX_ELEMENTS),
+        cut: all.len() > MAX_ELEMENTS,
     }
     .render()
 }
@@ -165,6 +185,17 @@ mod tests {
         assert_eq!(html.matches("<image").count(), 1);
         assert!(
             html.contains("Picture from another site") && !html.contains("x.test"),
+            "{html}"
+        );
+    }
+
+    #[test]
+    fn frames_place_their_elements_inside_themselves() {
+        let elements = json!([{ "type": "frame", "placement": { "left": 100, "top": 50 }, "elements": [
+            { "type": "text", "placement": { "left": 10, "top": 5, "width": 20, "height": 10 } }] }]);
+        let html = drawn(draw, json!({ "root": { "elements": elements } }), vec![]);
+        assert!(
+            html.contains("x=\"120\" y=\"60\"") && html.contains("data-zoom"),
             "{html}"
         );
     }
