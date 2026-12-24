@@ -442,7 +442,8 @@ fn resources(source: &DataSource, query: &Value) -> Result<Vec<String>, String> 
     if let Some(id) = metrics["resourceUri"].as_str() {
         ids.push(id.to_owned());
     }
-    let valid = |id: &String| id.starts_with("/subscriptions/") && !id.contains(['?', '#']) && !id.contains("..");
+    let valid =
+        |id: &String| id.starts_with("/subscriptions/") && !id.contains(['?', '#', '%', '\\']) && !id.contains("..");
     match ids.iter().all(valid) {
         true => Ok(ids),
         false => Err("A resource id is not valid".into()),
@@ -532,7 +533,9 @@ async fn azure_logs(source: &DataSource, secrets: &Secrets, query: &Value, range
     let scope = logs["resources"][0].as_str().or_else(|| logs["resource"].as_str());
     // A workspace resource or any resource id, as the logs API takes both.
     let path = match (scope, logs["workspace"].as_str()) {
-        (Some(id), _) if id.starts_with('/') && !id.contains(['?', '#']) && !id.contains("..") => format!("/v1{id}"),
+        (Some(id), _) if id.starts_with('/') && !id.contains(['?', '#', '%', '\\']) && !id.contains("..") => {
+            format!("/v1{id}")
+        }
         (None, Some(workspace)) => format!("/v1/workspaces/{}", plain(workspace)?),
         _ => return Err("Query has no workspace or resource".into()),
     };
