@@ -643,5 +643,6 @@ async fn delete_group(
     delete(&pool, &me, &namespace, Some(&group)).await
 }
 
+pub mod alertmanager;
 #[cfg(test)]
 mod tests;
