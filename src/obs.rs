@@ -77,8 +77,15 @@ pub async fn start(settings: &Settings, pool: &PgPool, metrics_bind: Option<Stri
     if let Some(bind) = metrics_bind.filter(|_| enabled) {
         let listener = tokio::net::TcpListener::bind(&bind).await?;
         tracing::info!(%bind, "metrics are listening");
-        let login = get("metrics.basic_auth_username").zip(get("metrics.basic_auth_password"));
-        let internal = locked(internal(pool.clone()), login);
+        let user = get("metrics.basic_auth_username");
+        // Not one of the settings, because those are stored and shown to superadmins.
+        let password = std::env::var("ZENITH_METRICS_BASIC_AUTH_PASSWORD").ok();
+        let password = password.as_deref().filter(|password| !password.is_empty());
+        anyhow::ensure!(
+            user.is_some() == password.is_some(),
+            "set both ZENITH_METRICS_BASIC_AUTH_USERNAME and _PASSWORD, or neither"
+        );
+        let internal = locked(internal(pool.clone()), user.zip(password));
         tokio::spawn(async move {
             if let Err(error) = axum::serve(listener, internal).await {
                 tracing::error!(%error, "metrics listener stopped");

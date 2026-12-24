@@ -40,7 +40,7 @@ lists every capability in scope and whether it is done.
 | `ZENITH_EXPLORE_ENABLED`, `ZENITH_PROFILE_ENABLED`, `ZENITH_EXPLORE_DEFAULTTIMEOFFSET` | `false` takes the page away, and how far back explore looks (1h) |
 | `ZENITH_LOG_CONSOLE_LEVEL`, `ZENITH_LOG_FILTERS`, `ZENITH_PATHS_LOGS` | Level on the terminal, `target:level` pairs, and a directory that also gets `zenith.log` |
 | `ZENITH_LOG_USER_FACING_DEFAULT_ERROR` | What people are told when something unexpected broke |
-| `ZENITH_METRICS_BASIC_AUTH_USERNAME`, `_PASSWORD` | Sign-in of the metrics port, none unless both are set |
+| `ZENITH_METRICS_BASIC_AUTH_USERNAME`, `_PASSWORD` | Sign-in of the metrics port, both or neither |
 | `ZENITH_METRICS_GRAPHITE_ADDRESS`, `_PREFIX`, `ZENITH_METRICS_INTERVAL_SECONDS` | Also send the metrics to Graphite (`zenith.`, every 10s) |
 | `ZENITH_METRICS_CLASSIC_HTTP_HISTOGRAM_ENABLED` | `false` leaves only the sum and count of request durations |
 | `ZENITH_PATHS_DATA` | Where local files are kept, `data` by default |

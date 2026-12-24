@@ -109,7 +109,6 @@ const SETTINGS: &[(&str, Check)] = &[
     ("log.user_facing_default_error", |_| true),
     ("paths.logs", |v| std::path::Path::new(v).is_absolute()),
     ("metrics.basic_auth_username", |_| true),
-    ("metrics.basic_auth_password", |_| true),
     ("metrics.classic_http_histogram_enabled", flag),
     ("metrics.interval_seconds", positive),
     ("metrics.graphite.address", |v| v.contains(':')),
@@ -636,6 +635,7 @@ mod tests {
                     "ZENITH_UNIFIED_ALERTING_STATE_HISTORY_LOKI_BASIC_AUTH_PASSWORD",
                     "hunter2",
                 ),
+                ("ZENITH_METRICS_BASIC_AUTH_PASSWORD", "hunter2"),
             ],
         )
         .await;
