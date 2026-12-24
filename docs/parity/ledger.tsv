@@ -1815,7 +1815,7 @@ toggle	cloudWatchCrossAccountQuerying	done
 toggle	cloudWatchNewLabelParsing	done
 toggle	cloudWatchRoundUpEndTime	done
 toggle	configurableSchedulerTick	done	unified_alerting.scheduler_tick_interval is honoured without a toggle
-toggle	connectionsFilterSidebar	todo	The add source page lists every type with no way to filter it
+toggle	connectionsFilterSidebar	done	The add source page has a box that narrows the list
 toggle	crashDetection	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
 toggle	createAlertRuleFromPanel	done	A panel shown on its own starts a rule from its first query
 toggle	cujTracking	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
@@ -1830,7 +1830,7 @@ toggle	dashboardLibrary	todo	A data source offers no ready-made dashboards after
 toggle	dashboardNewLayouts	done
 toggle	dashboardTemplates	todo	A new dashboard cannot start from a template
 toggle	dashboardTemplatesAssistantButton	n/a	Depends on the hosted upstream assistant service
-toggle	dashboardValidatorApp	todo	No check of whether the queries of a dashboard fit a data source
+toggle	dashboardValidatorApp	done	/dashboards/check
 toggle	dashboards.disableLiveSaveNotices	todo	An open dashboard is not told when someone else saves it
 toggle	dashboards.disablePublicDashboards	done	ZENITH_PUBLIC_DASHBOARDS_ENABLED=false
 toggle	datasource.useNewCRUDAPIs	n/a	Switches which upstream API serves a request, Zenith has one API
@@ -1882,7 +1882,7 @@ toggle	externalSnapshotsK8SAPIPush	n/a	Upstream move to Kubernetes-style APIs: Z
 toggle	externalSnapshotsSupportLegacyAPI	n/a	External snapshots would send dashboard data to a third-party service
 toggle	faroDatasourceSelector	n/a	Frontend Observability is a hosted upstream product
 toggle	faroSessionReplay	n/a	Frontend Observability is a hosted upstream product
-toggle	favoriteDatasources	todo	Data sources cannot be marked as favourites
+toggle	favoriteDatasources	done	Star on /sources, starred ones come first
 toggle	features.legacyOverrideLookupBypass	n/a	Internal to the upstream feature flag system
 toggle	feedbackButton	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
 toggle	fetchRulesInCompactMode	n/a	Changes only the request the upstream page sends to list rules
@@ -1900,7 +1900,7 @@ toggle	grafana.announcementBannerDismissible	n/a	Paid upstream feature: announce
 toggle	grafana.assistantPageCanvas	n/a	Depends on the hosted upstream assistant service
 toggle	grafana.bootdataAnalytics	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
 toggle	grafana.browseResourcesRedirect	n/a	Redirects to an upstream app plugin, Zenith loads no plugins
-toggle	grafana.cmdkDashboardTags	todo	There is no command palette, so dashboard tags are not shown in one
+toggle	grafana.cmdkDashboardTags	done	/find, opened with Ctrl K, lists dashboards with their tags and finds them by tag
 toggle	grafana.cmdkHybridSearch	n/a	Semantic ranking by the upstream unified storage and its embedding model, Zenith searches dashboards in PostgreSQL
 toggle	grafana.cmdkHybridSearchSkipRerank	n/a	Semantic ranking by the upstream unified storage and its embedding model, Zenith searches dashboards in PostgreSQL
 toggle	grafana.configFromQueryDynamicName	todo	There is no transformation that sets field options from query results

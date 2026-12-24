@@ -3,7 +3,7 @@
 {% block content %}
 <p><a class="link" href="{{ shell.base.url("/sources") }}">Back to sources</a></p>
 <h1>What should Zenith read?</h1>
-<ul class="boards">
+<ul class="boards" data-filter="li">
   {% for (kind, name, about) in types %}
   <li><div>
     <a class="board" href="{{ shell.base.url("/sources/new/") }}{{ kind }}">{{ name }}</a>
