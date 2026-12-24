@@ -31,6 +31,30 @@ pub fn router() -> Router<AppState> {
         .route("/api/dashboards/variables/promote", post(promote))
 }
 
+/// The variables defined alike in several dashboards: (id, name, titles of the dashboards).
+pub(crate) async fn repeated(pool: &PgPool, me: &Session) -> Result<Vec<(String, String, String)>, Error> {
+    let (found, _) = scan(pool, me).await?;
+    Ok(found
+        .into_iter()
+        .map(|(id, cluster)| {
+            let name = cluster.spec["name"].as_str().unwrap_or_default().to_owned();
+            let titles: Vec<&str> = cluster.dashboards.iter().map(|d| d.title.as_str()).collect();
+            (id, name, titles.join(", "))
+        })
+        .collect())
+}
+
+/// Makes one shared variable of a group and links its dashboards to it.
+pub(crate) async fn share(me: Session, pool: PgPool, cluster_id: String) -> Result<(), Error> {
+    let new = Promotion {
+        cluster_id,
+        dashboard_uids: Vec::new(),
+        folder_uid: None,
+    };
+    promote(me, State(pool), Json(new)).await?;
+    Ok(())
+}
+
 /// A definition without the parts that follow what someone last picked.
 fn definition(entry: &Value) -> Value {
     let mut spec = entry.clone();

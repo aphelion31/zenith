@@ -17,4 +17,19 @@
   {% endfor %}
 </ul>
 {% endif %}
+{% if !repeated.is_empty() %}
+<h2>The same variable in several dashboards</h2>
+<ul class="boards">
+  {% for (id, name, titles) in repeated %}
+  <li><div>
+    <h3>{{ name }}</h3>
+    <p class="muted">{{ titles }}</p>
+    <form method="post" action="{{ shell.base.url("/dashboards/variables/promote") }}">
+      <input type="hidden" name="cluster" value="{{ id }}">
+      <button class="btn" data-variant="outline" type="submit">Share it<span class="sr-only">, {{ name }}</span></button>
+    </form>
+  </div></li>
+  {% endfor %}
+</ul>
+{% endif %}
 {% endblock %}

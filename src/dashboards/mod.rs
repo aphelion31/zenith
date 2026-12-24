@@ -14,7 +14,7 @@ pub mod search;
 pub(crate) mod sharing;
 pub mod store;
 pub(crate) mod trash;
-mod variables;
+pub(crate) mod variables;
 
 pub use folders::ensure as ensure_folder;
 pub use store::provision;
