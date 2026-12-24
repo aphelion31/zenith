@@ -3,7 +3,13 @@
 <fieldset>
   <legend>Dashboards, 1 to 10</legend>
   {% if f.boards.is_empty() %}<p class="muted">There is no dashboard to report yet.</p>{% endif %}
-  {% for b in f.boards %}<label class="check"><input type="checkbox" name="dashboard" value="{{ b.0 }}" {% if b.2 %}checked{% endif %}> {{ b.1 }}</label>{% endfor %}
+  {% for b in f.boards %}
+  <label class="check"><input type="checkbox" name="dashboard" value="{{ b.uid }}" {% if b.chosen %}checked{% endif %}> {{ b.title }}</label>
+  {% if b.chosen %}
+  <label for="vars-{{ b.uid }}">Variables of {{ b.title }}</label>
+  <input class="input" id="vars-{{ b.uid }}" name="vars-{{ b.uid }}" value="{{ b.variables }}" placeholder="name=value&amp;name=other, empty keeps the dashboard's own">
+  {% endif %}
+  {% endfor %}
 </fieldset>
 <label for="from">Data from</label>
 <input class="input" id="from" name="from" value="{{ f.from }}" placeholder="now-24h, empty for the dashboard's own range">

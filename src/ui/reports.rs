@@ -88,6 +88,34 @@ fn local(stored: &str, zone: Tz) -> String {
     )
 }
 
+/// `name=value&name=other`, as in a dashboard address, to what the API takes.
+fn variables(typed: &str) -> Value {
+    let mut set = serde_json::Map::new();
+    for (name, value) in typed.split('&').filter_map(|pair| pair.split_once('=')) {
+        let values = set.entry(name.trim()).or_insert_with(|| json!([]));
+        if let Some(values) = values.as_array_mut() {
+            values.push(json!(value.trim()));
+        }
+    }
+    Value::Object(set)
+}
+
+fn written(set: &Value) -> String {
+    let pairs = set.as_object().into_iter().flatten().flat_map(|(name, value)| {
+        let values = value.as_array().map_or(std::slice::from_ref(value), Vec::as_slice);
+        values.iter().map(move |value| format!("{name}={}", text(value)))
+    });
+    pairs.collect::<Vec<_>>().join("&")
+}
+
+/// A dashboard that can be ticked, with the variables the report sets on it once it is.
+struct Choice {
+    uid: String,
+    title: String,
+    chosen: bool,
+    variables: String,
+}
+
 /// The report a form describes, laid over what is stored so that other fields stay. A refused
 /// entry is kept as typed, next to the reason, so the form can show it again.
 fn spec(form: &[(String, String)], mut report: Value) -> (Value, Option<Error>) {
@@ -114,9 +142,15 @@ fn spec(form: &[(String, String)], mut report: Value) -> (Value, Option<Error>) 
     report["dashboards"] = every(form, "dashboard")
         .map(|uid| {
             let stored = kept.iter().find(|item| item["dashboard"]["uid"] == uid);
-            stored
+            let mut item = stored
                 .cloned()
-                .unwrap_or_else(|| json!({ "dashboard": { "uid": uid } }))
+                .unwrap_or_else(|| json!({ "dashboard": { "uid": uid } }));
+            // The field is only there once the dashboard is saved as part of the report.
+            let typed = format!("vars-{uid}");
+            if form.iter().any(|f| f.0 == typed) {
+                item["reportVariables"] = variables(field(form, &typed));
+            }
+            item
         })
         .collect();
     report["state"] = json!(if form.iter().any(|f| f.0 == "paused") {
@@ -163,28 +197,34 @@ struct Fields {
     last_day: bool,
     amount: u64,
     unit: String,
-    /// (uid, title, chosen)
-    boards: Vec<(String, String, bool)>,
+    boards: Vec<Choice>,
 }
 
 async fn fields(me: &Session, pool: &PgPool, report: &Value) -> Result<Fields, Error> {
     let wanted = vec![("type".to_owned(), "dash-db".to_owned())];
     let Json(found) = search::search(me.clone(), State(pool.clone()), Query(wanted)).await?;
-    let chosen = |uid: &str| {
-        let mut items = report["dashboards"].as_array().into_iter().flatten();
-        items.any(|item| item["dashboard"]["uid"] == uid)
+    let items = report["dashboards"].as_array().map(Vec::as_slice).unwrap_or_default();
+    let choice = |uid: String, title: String| {
+        let item = items.iter().find(|item| item["dashboard"]["uid"] == uid.as_str());
+        Choice {
+            chosen: item.is_some(),
+            variables: item.map_or_else(String::new, |item| written(&item["reportVariables"])),
+            uid,
+            title,
+        }
     };
-    let mut boards: Vec<(String, String, bool)> = found
+    let mut boards: Vec<Choice> = found
         .as_array()
         .into_iter()
         .flatten()
-        .map(|d| (text(&d["uid"]), text(&d["title"]), chosen(&text(&d["uid"]))))
+        .map(|d| choice(text(&d["uid"]), text(&d["title"])))
         .collect();
     // Past the search limit, deleted or closed: still ticked, so a save cannot drop it unseen.
-    for item in report["dashboards"].as_array().into_iter().flatten() {
+    for item in items {
         let uid = text(&item["dashboard"]["uid"]);
-        if !boards.iter().any(|b| b.0 == uid) {
-            boards.push((uid.clone(), format!("Not in the list: {uid}"), true));
+        if !boards.iter().any(|b| b.uid == uid) {
+            let title = format!("Not in the list: {uid}");
+            boards.push(choice(uid, title));
         }
     }
     let schedule = &report["schedule"];
