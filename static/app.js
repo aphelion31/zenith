@@ -228,3 +228,14 @@ if (log) {
     };
   }
 }
+// An open dashboard is told when someone saves it.
+document.querySelectorAll('[data-saves]').forEach((notice) => {
+  const address = new URL(notice.dataset.saves, location.href);
+  address.protocol = address.protocol === 'https:' ? 'wss:' : 'ws:';
+  const saves = new WebSocket(address);
+  saves.addEventListener('open', () => saves.send(JSON.stringify({ subscribe: notice.dataset.channel })));
+  saves.addEventListener('message', (event) => {
+    const { data } = JSON.parse(event.data);
+    if (data?.version > Number(notice.dataset.version) || data?.action === 'delete') notice.hidden = false;
+  });
+});
