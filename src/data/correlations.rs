@@ -60,7 +60,7 @@ impl Correlation {
 }
 
 #[derive(Deserialize)]
-struct Create {
+pub(crate) struct Create {
     #[serde(rename = "targetUID")]
     target_uid: Option<String>,
     #[serde(default)]
@@ -76,7 +76,7 @@ struct Create {
 }
 
 #[derive(Deserialize)]
-struct Update {
+pub(crate) struct Update {
     label: Option<String>,
     description: Option<String>,
     #[serde(rename = "type")]
@@ -86,7 +86,7 @@ struct Update {
 }
 
 #[derive(Deserialize)]
-struct Page {
+pub(crate) struct Page {
     limit: Option<i64>,
     page: Option<i64>,
     #[serde(rename = "sourceUID")]
@@ -128,7 +128,11 @@ async fn page(pool: &PgPool, org_id: i64, page: Page) -> Result<Json<Value>, Err
     Ok(Json(rows.iter().map(Correlation::view).collect()))
 }
 
-async fn list_all(me: Session, State(pool): State<PgPool>, Query(query): Query<Page>) -> Result<Json<Value>, Error> {
+pub(crate) async fn list_all(
+    me: Session,
+    State(pool): State<PgPool>,
+    Query(query): Query<Page>,
+) -> Result<Json<Value>, Error> {
     page(&pool, me.org_id, query).await
 }
 
@@ -151,7 +155,7 @@ async fn one(
     Ok(Json(find(&pool, me.org_id, &source, &uid).await?.view()))
 }
 
-async fn create(
+pub(crate) async fn create(
     me: Session,
     State(pool): State<PgPool>,
     Path(source): Path<String>,
@@ -198,7 +202,7 @@ fn editable(row: &Correlation) -> Result<(), Error> {
     Ok(())
 }
 
-async fn update(
+pub(crate) async fn update(
     me: Session,
     State(pool): State<PgPool>,
     Path((source, uid)): Path<(String, String)>,
@@ -226,7 +230,7 @@ async fn update(
     Ok(Json(json!({ "message": "Correlation saved", "result": row.view() })))
 }
 
-async fn remove(
+pub(crate) async fn remove(
     me: Session,
     State(pool): State<PgPool>,
     Path((source, uid)): Path<(String, String)>,

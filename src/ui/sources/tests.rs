@@ -1,0 +1,171 @@
+//! Data source pages through the full router, forms posted as a browser without script does.
+
+use axum::{
+    body::Body,
+    http::{Request, header},
+};
+use serde_json::{Value, json};
+use sqlx::PgPool;
+use tower::ServiceExt as _;
+
+use crate::{AppState, sso, tests::call};
+
+const ADMIN: Option<&str> = Some("superadmin");
+
+/// GET, or POST of a form when `form` is given. Returns status, `location` and body.
+async fn send(pool: &PgPool, role: &str, path: &str, form: Option<&str>) -> (u16, String, String) {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::SystemTime::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    let mut claims = sso::tests::claims(role, now + 60);
+    claims["email"] = json!(format!("{role}@example.com"));
+    let mut req = Request::builder()
+        .uri(path)
+        .header(sso::HEADER, sso::tests::sign(sso::tests::SECRET, &claims));
+    if form.is_some() {
+        req = req
+            .method("POST")
+            .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded");
+    }
+    let state = AppState {
+        pool: pool.clone(),
+        secret: sso::Secret::new(sso::tests::SECRET).unwrap(),
+    };
+    let req = req.body(Body::from(form.unwrap_or_default().to_owned())).unwrap();
+    let res = crate::app(state).oneshot(req).await.unwrap();
+    let status = res.status().as_u16();
+    let location = res
+        .headers()
+        .get(header::LOCATION)
+        .map(|v| v.to_str().unwrap().to_owned());
+    let body = axum::body::to_bytes(res.into_body(), 1 << 22).await.unwrap();
+    (
+        status,
+        location.unwrap_or_default(),
+        String::from_utf8_lossy(&body).into_owned(),
+    )
+}
+
+async fn stored(pool: &PgPool) -> Value {
+    call(pool, "GET", "/api/datasources", ADMIN, None).await.1[0].clone()
+}
+
+#[sqlx::test]
+async fn a_source_is_added_changed_and_removed_with_plain_forms(pool: PgPool) {
+    let (status, _, html) = send(&pool, "superadmin", "/sources", None).await;
+    assert!(status == 200 && html.contains("No sources yet") && html.contains("href=\"/sources/new\""));
+    let (_, _, html) = send(&pool, "superadmin", "/sources/new", None).await;
+    assert!(html.contains("href=\"/sources/new/prometheus\"") && html.contains("href=\"/sources/new/mysql\""));
+    let (_, _, html) = send(&pool, "superadmin", "/sources/new/postgres", None).await;
+    assert!(html.contains("name=\"database\"") && html.contains("name=\"sslmode\""));
+    assert!(!html.contains("name=\"basic_auth\""));
+
+    let form = "name=%3Cb%3E&url=http%3A%2F%2Fprom.invalid%3A9090&default=on&basic_auth=on&basic_user=ro\
+                &basic_password=s3cret&header_name1=X-Scope&header_value1=tenant&x_timeInterval=30s&action=save";
+    let (status, location, _) = send(&pool, "superadmin", "/sources/new/prometheus", Some(form)).await;
+    let saved = stored(&pool).await;
+    let edit = format!("/sources/edit/{}", saved["uid"].as_str().unwrap());
+    assert_eq!((status, location), (303, format!("{edit}?saved=1")));
+    assert_eq!(
+        saved["jsonData"],
+        json!({ "httpHeaderName1": "X-Scope", "timeInterval": "30s" })
+    );
+
+    let (_, _, html) = send(&pool, "superadmin", &edit, None).await;
+    assert!(!html.contains("s3cret") && !html.contains("value=\"tenant\"") && !html.contains("<b>"));
+    assert!(html.contains("Stored, leave empty to keep it") && html.contains("name=\"header_name2\""));
+
+    // Empty password boxes keep the secrets, an emptied header name removes that header.
+    let form = "name=Prom&url=http%3A%2F%2Fprom.invalid%3A9090&basic_auth=on&basic_user=ro&basic_password=\
+                &header_name1=&header_value1=&version=1&action=save";
+    let (status, _, html) = send(&pool, "superadmin", &edit, Some(form)).await;
+    assert_eq!(status, 303, "{html}");
+    let saved = stored(&pool).await;
+    assert_eq!(saved["secureJsonFields"], json!({ "basicAuthPassword": true }));
+    assert_eq!(saved["jsonData"], json!({}));
+
+    // Moving to another server asks for the stored password again.
+    let moved = "name=Prom&url=http%3A%2F%2Fother.invalid&basic_auth=on&version=2&action=save";
+    let (status, _, html) = send(&pool, "superadmin", &edit, Some(moved)).await;
+    assert!(status == 400 && html.contains("Enter the credentials again"), "{html}");
+
+    // A stale form is refused and keeps what was typed.
+    let (status, _, html) = send(&pool, "superadmin", &edit, Some(form)).await;
+    assert!(status == 409 && html.contains("changed by someone else"));
+
+    let (status, _, _) = send(&pool, "superadmin", &edit, Some("action=delete")).await;
+    assert_eq!(status, 400);
+    let (status, location, _) = send(&pool, "superadmin", &edit, Some("action=delete&confirm=on")).await;
+    assert_eq!((status, location.as_str()), (303, "/sources"));
+    assert_eq!(stored(&pool).await, Value::Null);
+}
+
+#[sqlx::test]
+async fn save_and_test_says_what_the_source_answered(pool: PgPool) {
+    let (_, location, _) = send(
+        &pool,
+        "superadmin",
+        "/sources/new/testdata",
+        Some("name=Demo&action=test"),
+    )
+    .await;
+    let (_, _, html) = send(&pool, "superadmin", &location, None).await;
+    assert!(location.ends_with("?test=1") && html.contains("Connected, the source answered"));
+}
+
+#[sqlx::test]
+async fn viewers_read_but_cannot_change_sources(pool: PgPool) {
+    let body = json!({ "name": "Demo", "uid": "demo", "type": "testdata" });
+    assert_eq!(call(&pool, "POST", "/api/datasources", ADMIN, Some(body)).await.0, 200);
+    let (_, _, html) = send(&pool, "user", "/sources", None).await;
+    assert!(html.contains("Demo") && !html.contains("/sources/new"));
+    let (_, _, html) = send(&pool, "user", "/sources/edit/demo", None).await;
+    assert!(html.contains("<fieldset class=\"stack\" disabled") && !html.contains("value=\"delete\""));
+    for (path, form) in [
+        ("/sources/new", None),
+        ("/sources/new/testdata", Some("name=x")),
+        ("/sources/edit/demo", Some("action=delete&confirm=on")),
+    ] {
+        assert_eq!(send(&pool, "user", path, form).await.0, 403, "{path}");
+    }
+    let form = "source=demo&target=demo&type=query&label=L&field=f&query=1&action=add";
+    assert_eq!(send(&pool, "user", "/sources/correlations", Some(form)).await.0, 403);
+    assert_eq!(send(&pool, "user", "/sources/edit/nope", None).await.0, 404);
+}
+
+#[sqlx::test]
+async fn correlations_are_added_changed_and_removed(pool: PgPool) {
+    for (uid, kind) in [("demo", "testdata"), ("db", "mysql")] {
+        let body = json!({ "name": uid, "uid": uid, "type": kind });
+        assert_eq!(call(&pool, "POST", "/api/datasources", ADMIN, Some(body)).await.0, 200);
+    }
+    let form = "source=demo&target=db&type=query&label=%3Ci%3EOrders&field=id&query=SELECT+1&action=add";
+    let (status, _, html) = send(&pool, "superadmin", "/sources/correlations", Some(form)).await;
+    assert_eq!(status, 303, "{html}");
+    let path = "/api/datasources/correlations";
+    let link = call(&pool, "GET", path, ADMIN, None).await.1[0].clone();
+    assert_eq!(
+        link["config"],
+        json!({ "field": "id", "target": { "rawSql": "SELECT 1" } })
+    );
+    let (_, _, html) = send(&pool, "user", "/sources/correlations", None).await;
+    assert!(html.contains("SELECT 1") && !html.contains("<i>") && !html.contains("value=\"delete\""));
+
+    let uid = link["uid"].as_str().unwrap();
+    let form =
+        format!("source=demo&uid={uid}&target_uid=db&type=query&label=Orders&field=id&query=SELECT+2&action=save");
+    assert_eq!(
+        send(&pool, "superadmin", "/sources/correlations", Some(&form)).await.0,
+        303
+    );
+    let link = call(&pool, "GET", path, ADMIN, None).await.1[0].clone();
+    assert_eq!(link["config"]["target"]["rawSql"], "SELECT 2");
+
+    let form = format!("source=demo&uid={uid}&action=delete");
+    assert_eq!(
+        send(&pool, "superadmin", "/sources/correlations", Some(&form)).await.0,
+        303
+    );
+    assert_eq!(call(&pool, "GET", path, ADMIN, None).await.1, json!([]));
+}

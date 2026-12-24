@@ -180,6 +180,8 @@ main p { max-width: 40rem; margin: 0 0 0.75rem; }
 .stack { display: grid; gap: 0.5rem; max-width: 40rem; }
 .stack label { margin-top: 0.5rem; font-weight: 600; font-size: 0.875rem; }
 .stack .input, .stack .select, .stack .textarea { width: 100%; }
+.stack fieldset, fieldset.stack { min-width: 0; margin: 0; padding: 0; border: 0; }
+.stack label.check { display: flex; align-items: center; gap: 0.5rem; }
 .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
 .mono { font-family: var(--font-mono); }
 .folders, .boards { margin: 0 0 1.5rem; padding: 0; list-style: none; }

@@ -144,11 +144,11 @@ fn authorize(source: &DataSource, secrets: &Secrets, mut request: RequestBuilder
     if source.basic_auth {
         request = request.basic_auth(&source.basic_auth_user, secrets.get("basicAuthPassword"));
     }
-    for i in 1.. {
-        let Some(name) = source.json_data[format!("httpHeaderName{i}")].as_str() else {
-            break;
+    for (key, name) in source.json_data.as_object().into_iter().flatten() {
+        let Some(i) = key.strip_prefix("httpHeaderName") else {
+            continue;
         };
-        if let Some(value) = secrets.get(&format!("httpHeaderValue{i}")) {
+        if let (Some(name), Some(value)) = (name.as_str(), secrets.get(&format!("httpHeaderValue{i}"))) {
             request = request.header(name, value);
         }
     }

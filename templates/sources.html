@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Sources | Zenith{% endblock %}
+{% block content %}
+<div class="heading">
+  <h1>Sources</h1>
+  {% if can_edit %}<a class="btn" href="{{ shell.base.url("/sources/new") }}">Add source</a>{% endif %}
+</div>
+<p><a class="link" href="{{ shell.base.url("/sources/correlations") }}">Correlations between sources</a></p>
+{% if sources.is_empty() %}
+<div class="nodata"><p>No sources yet, so there is nothing to chart. {% if can_edit %}Add the server that holds your metrics, logs or rows.{% else %}An editor of this org can add one.{% endif %}</p></div>
+{% else %}
+<ul class="boards">
+  {% for s in sources %}
+  <li>
+    <div>
+      <a class="board" href="{{ shell.base.url("/sources/edit/") }}{{ s.uid }}">{{ s.name }}</a>
+      <p class="muted"><span>{{ s.kind }}</span>{% if !s.url.is_empty() %}<span>{{ s.url }}</span>{% endif %}</p>
+    </div>
+    {% if s.default %}<span class="tag">Default</span>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

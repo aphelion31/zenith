@@ -1,6 +1,6 @@
 //! The Zenith interface: page shell, home, chart samples, error pages, embedded assets and the
 //! security headers of everything a browser renders.
-//! Dependencies: axum, askama, session, orgs, ui::chart.
+//! Dependencies: axum, askama, session, orgs, ui::chart, ui::sources.
 //! Main functions: router. Side effects: Reads ZENITH_BASE_PATH.
 
 mod alerting;
@@ -9,6 +9,7 @@ mod dashboards;
 mod markdown;
 mod options;
 mod panels;
+mod sources;
 mod variables;
 
 pub use dashboards::{default_source, panels as board_panels, queries as panel_queries};
@@ -117,6 +118,7 @@ fn routes(base: Base) -> Router<AppState> {
         .route("/static/{name}", get(asset))
         .merge(dashboards::router())
         .merge(alerting::router())
+        .merge(sources::router())
         .fallback(not_found)
         .layer(middleware::from_fn_with_state(base.clone(), security))
         .layer(Extension(base))
@@ -177,7 +179,7 @@ fn problem(base: Base, status: StatusCode) -> Response {
         ),
         StatusCode::FORBIDDEN => (
             "No access to this org",
-            "Your account is not a member of it. Ask an admin to add you.",
+            "Your role in it does not allow this, or you are not a member. Ask an admin of the org.",
         ),
         StatusCode::NOT_FOUND => ("Page not found", "Nothing lives at this address."),
         _ => (
