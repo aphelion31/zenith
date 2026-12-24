@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Notebooks | Zenith{% endblock %}
+{% block content %}
+<h1>Notebooks</h1>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+{% if notebooks.is_empty() %}
+<div class="nodata"><p>No notebooks yet. A notebook mixes notes and queries on one page, for example to work through an incident.</p></div>
+{% else %}
+<ul class="boards">
+  {% for n in notebooks %}<li><div><a class="board" href="{{ shell.base.url("/notebooks/") }}{{ n.0 }}">{{ n.1 }}</a></div></li>{% endfor %}
+</ul>
+{% endif %}
+{% if can_edit %}
+<form class="filter" method="post">
+  <label for="title">New notebook</label>
+  <input class="input" id="title" name="title" maxlength="190" required>
+  <button class="btn" type="submit">Create</button>
+</form>
+{% endif %}
+{% endblock %}
