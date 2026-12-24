@@ -340,14 +340,14 @@ app	secret	todo
 app	shorturl	done
 app	userstorage	todo
 cli	admin	done
-cli	api-version	todo
-cli	benchmark	todo
-cli	chunk-size	todo
+cli	api-version	n/a	Option of write-openapi: writes the API description of an upstream plugin manifest, and Zenith has no plugin runtime
+cli	benchmark	n/a	Option of consolidating data keys, and Zenith encrypts with one key from the environment, without data keys
+cli	chunk-size	n/a	Option of consolidating data keys, and Zenith encrypts with one key from the environment, without data keys
 cli	config	n/a	Zenith is configured by environment variables only
 cli	configOverrides	n/a	Zenith is configured by environment variables only
 cli	consolidate	n/a	Zenith encrypts with one key from the environment, there are no data keys or older secret stores to consolidate or migrate
-cli	cpu-profile-rate	todo
-cli	cpuprofile	todo
+cli	cpu-profile-rate	n/a	Option of consolidating data keys, and Zenith encrypts with one key from the environment, without data keys
+cli	cpuprofile	n/a	Option of consolidating data keys, and Zenith encrypts with one key from the environment, without data keys
 cli	data-migration	n/a	Internal migration of upstream's own database
 cli	db-migrate	done
 cli	encrypt-datasource-passwords	n/a	Internal migration of upstream's own database
@@ -357,23 +357,23 @@ cli	install	n/a	No plugin runtime to manage
 cli	list-remote	n/a	No plugin runtime to manage
 cli	list-versions	n/a	No plugin runtime to manage
 cli	ls	n/a	No plugin runtime to manage
-cli	memprofile	todo
-cli	output	todo
+cli	memprofile	n/a	Option of consolidating data keys, and Zenith encrypts with one key from the environment, without data keys
+cli	output	n/a	Option of write-openapi: writes the API description of an upstream plugin manifest, and Zenith has no plugin runtime
 cli	password-from-stdin	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 cli	plugins	n/a	No plugin runtime to manage
 cli	re-encrypt	done
 cli	re-encrypt-data-keys	done
 cli	reset-admin-password	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 cli	resource-db-migrate	n/a	Internal migration of upstream's own database
-cli	rollback	todo
+cli	rollback	n/a	Returns secrets to an older encryption of upstream, and Zenith only ever had one; rotate-key changes the key
 cli	secrets-consolidation	n/a	Zenith encrypts with one key from the environment, there are no data keys or older secret stores to consolidate or migrate
 cli	secrets-migration	n/a	Zenith encrypts with one key from the environment, there are no data keys or older secret stores to consolidate or migrate
-cli	threads	todo
+cli	threads	n/a	Option of consolidating data keys, and Zenith encrypts with one key from the environment, without data keys
 cli	uninstall	n/a	No plugin runtime to manage
 cli	update	n/a	No plugin runtime to manage
 cli	update-all	n/a	No plugin runtime to manage
 cli	user-id	n/a	Option of the password reset command, and Zenith has no passwords
-cli	write-openapi	todo
+cli	write-openapi	n/a	Writes the API description of an upstream plugin manifest, and Zenith has no plugin runtime
 config	.app_mode	todo
 config	.instance_name	todo
 config	.target	todo
