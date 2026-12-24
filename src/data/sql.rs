@@ -16,13 +16,11 @@ use sqlx::{
 };
 
 use super::{
-    DataSource, Secrets, http,
+    DataSource, Secrets, http, limits,
     query::{Outcome, Range, duration},
 };
 use crate::frame::{Field, Frame, Labels, Values};
 
-const TIMEOUT: Duration = Duration::from_secs(30);
-const MAX_ROWS: usize = 10_000;
 const MAX_BYTES: usize = 16 << 20;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -56,7 +54,7 @@ async fn table(source: &DataSource, secrets: &Secrets, sql: &str) -> Result<Fram
     // A query is only ever read as a subquery, which rules out COPY, SET, INTO OUTFILE and friends.
     let sql = sql.trim().trim_end_matches(';');
     let sql = format!("SELECT * FROM (\n{sql}\n) AS zenith_query");
-    tokio::time::timeout(TIMEOUT, async {
+    tokio::time::timeout(limits().timeout, async {
         let url = http::parse_url(&source.url)?;
         let host = url.host_str().ok_or("Data source URL has no host")?;
         let host = host.trim_start_matches('[').trim_end_matches(']');
@@ -132,10 +130,11 @@ async fn collect<R: Row>(
     mut rows: impl Stream<Item = Result<R, sqlx::Error>> + Unpin,
     cell: fn(&R, usize) -> Result<Cell, String>,
 ) -> Result<Frame, String> {
+    let max_rows = limits().rows;
     let mut frame = Frame::default();
     let (mut count, mut bytes) = (0, 0);
     while let Some(row) = rows.try_next().await.map_err(|error| error.to_string())? {
-        if count == MAX_ROWS || bytes > MAX_BYTES {
+        if count == max_rows || bytes > MAX_BYTES {
             frame.notice = Some(format!("Only the first {count} rows are shown"));
             break;
         }

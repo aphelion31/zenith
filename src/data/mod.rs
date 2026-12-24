@@ -16,7 +16,7 @@ mod traces;
 pub mod transform;
 mod tsdb;
 
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, sync::OnceLock, time::Duration};
 
 use aes_gcm::{
     Aes256Gcm, Nonce,
@@ -34,7 +34,7 @@ use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
 use sqlx::PgPool;
 
-use crate::{AppState, access, alerting::contact_points, error::Error, session::Session};
+use crate::{AppState, access, alerting::contact_points, error::Error, platform, session::Session};
 
 const NONCE_BYTES: usize = 12;
 const MIN_KEY_BYTES: usize = 32;
@@ -106,6 +106,85 @@ impl Key {
             .map_err(|_| broken())?;
         serde_json::from_slice(&plain).map_err(|_| broken())
     }
+}
+
+/// What the operator may change about queries and outbound requests.
+#[derive(Clone)]
+pub(crate) struct Limits {
+    pub timeout: Duration,
+    pub dial_timeout: Duration,
+    pub keep_alive: Duration,
+    pub response_bytes: usize,
+    pub rows: usize,
+    pub concurrent_queries: usize,
+    pub user_agent: String,
+    pub log_requests: bool,
+    pub expressions: bool,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self {
+            timeout: Duration::from_secs(30),
+            dial_timeout: Duration::from_secs(5),
+            keep_alive: Duration::from_secs(30),
+            response_bytes: 16 << 20,
+            rows: 10_000,
+            concurrent_queries: 10,
+            user_agent: "Zenith".into(),
+            log_requests: false,
+            expressions: true,
+        }
+    }
+}
+
+impl Limits {
+    fn from(settings: &platform::Settings) -> Self {
+        let text = |key| platform::value(settings, key);
+        let number = |key| text(key).and_then(|v| v.parse::<usize>().ok());
+        let seconds = |key, or| number(key).map_or(or, |n| Duration::from_secs(n as u64));
+        let base = Self::default();
+        Self {
+            timeout: seconds("dataproxy.timeout", base.timeout),
+            dial_timeout: seconds("dataproxy.dialTimeout", base.dial_timeout),
+            keep_alive: seconds("dataproxy.keep_alive_seconds", base.keep_alive),
+            response_bytes: number("dataproxy.response_limit").unwrap_or(base.response_bytes),
+            rows: number("dataproxy.row_limit").unwrap_or(base.rows),
+            concurrent_queries: number("datasources.concurrent_query_count").unwrap_or(base.concurrent_queries),
+            user_agent: text("dataproxy.user_agent").map_or(base.user_agent, str::to_owned),
+            log_requests: text("dataproxy.logging") == Some("true"),
+            expressions: text("expressions.enabled") != Some("false"),
+        }
+    }
+}
+
+static LIMITS: OnceLock<Limits> = OnceLock::new();
+
+#[cfg(test)]
+tokio::task_local! {
+    /// Lets one test run under other limits than the rest.
+    static TEST_LIMITS: Limits;
+}
+
+/// Called once at startup.
+pub fn configure(settings: &platform::Settings) {
+    let _ = LIMITS.set(Limits::from(settings));
+}
+
+pub(crate) fn limits() -> Limits {
+    #[cfg(test)]
+    if let Ok(limits) = TEST_LIMITS.try_with(Clone::clone) {
+        return limits;
+    }
+    LIMITS.get().cloned().unwrap_or_default()
+}
+
+/// A spawned query runs under the limits of its request.
+fn inherit<F: Future>(work: F) -> impl Future<Output = F::Output> {
+    #[cfg(test)]
+    return TEST_LIMITS.scope(limits(), work);
+    #[cfg(not(test))]
+    work
 }
 
 pub(crate) type Secrets = BTreeMap<String, String>;

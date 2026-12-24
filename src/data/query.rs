@@ -10,10 +10,11 @@ use axum::{Json, extract::State, http::StatusCode};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::PgPool;
+use tokio::sync::Semaphore;
 
 use super::{
-    DataSource, Key, Secrets, bad, cloud, elastic, expr, find_uid, http, influx, pyroscope, sql, traces, transform,
-    tsdb,
+    DataSource, Key, Secrets, bad, cloud, elastic, expr, find_uid, http, influx, inherit, limits, pyroscope, sql,
+    traces, transform, tsdb,
 };
 use crate::{
     access,
@@ -197,6 +198,8 @@ pub async fn run_queries(
     let now = now_ms();
     let mut expressions = BTreeMap::new();
     let mut running = tokio::task::JoinSet::new();
+    let limits = limits();
+    let slots = Arc::new(Semaphore::new(limits.concurrent_queries));
     let mut seen = std::collections::HashSet::new();
     let mut results: BTreeMap<String, Outcome> = BTreeMap::new();
     for query in queries {
@@ -206,16 +209,21 @@ pub async fn run_queries(
         }
         let range = window(&query, range, now)?;
         if is_expression(&query) {
+            if !limits.expressions {
+                return Err(bad("Expressions are disabled on this server"));
+            }
             expressions.insert(ref_id, (query, range));
             continue;
         }
         let uid = source_uid(&query).ok_or(bad("Query has no datasource uid"))?;
         let source = find_uid(pool, org_id, uid).await?;
         let secrets = key.open(&source.owner(), &source.secrets)?;
-        running.spawn(async move {
+        let slots = slots.clone();
+        running.spawn(inherit(async move {
+            let _slot = slots.acquire_owned().await;
             let outcome = run(&source, &secrets, &query, range).await;
             (ref_id, outcome)
-        });
+        }));
     }
     while let Some(done) = running.join_next().await {
         let (ref_id, outcome) =

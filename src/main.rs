@@ -78,6 +78,7 @@ async fn main() -> anyhow::Result<()> {
     } else {
         logs.init();
     }
+    data::configure(&settings);
     let connections = platform::value(&settings, "database.max_open_conn").and_then(|n| n.parse().ok());
     let connections = connections.unwrap_or(10);
     match args.as_slice() {
