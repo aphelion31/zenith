@@ -80,6 +80,10 @@ fn positive(value: &str) -> bool {
     value.parse::<u32>().is_ok_and(|n| n > 0)
 }
 
+fn count(value: &str) -> bool {
+    value.parse::<u32>().is_ok()
+}
+
 fn web(value: &str) -> bool {
     // A login in the address would be stored and shown with it.
     reqwest::Url::parse(value).is_ok_and(|url| {
@@ -128,6 +132,15 @@ const SETTINGS: &[(&str, Check)] = &[
     ("azure.workload_identity_token_file", |v| !v.is_empty()),
     ("aws.external_id", |v| !v.is_empty()),
     ("aws.session_duration", |v| crate::alerting::duration(v).is_some()),
+    ("provisioning.enabled", flag),
+    ("provisioning.max_repositories", count),
+    ("provisioning.max_file_size", positive),
+    ("provisioning.max_resources_per_repository", count),
+    ("provisioning.min_sync_interval", span),
+    ("provisioning.allowed_git_urls", |v| {
+        v.split(',').all(|url| web(url.trim()))
+    }),
+    ("provisioning.sync_resource_timeout", span),
     ("public_dashboards.enabled", flag),
     ("query_history.enabled", flag),
     ("snapshots.enabled", flag),

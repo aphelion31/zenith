@@ -155,7 +155,7 @@ fn files(folder: &Path, extensions: &[&str]) -> Vec<PathBuf> {
 }
 
 /// The account that provisioned objects belong to. It is disabled, so nothing can sign in as it.
-async fn system(pool: &PgPool, org_id: i64) -> anyhow::Result<Session> {
+pub(crate) async fn system(pool: &PgPool, org_id: i64) -> anyhow::Result<Session> {
     let mut tx = pool.begin().await?;
     let account_id: i64 = sqlx::query_scalar(
         "INSERT INTO account (email, name, is_admin, current_org_id, is_service, is_disabled)
