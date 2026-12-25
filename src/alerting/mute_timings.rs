@@ -453,15 +453,16 @@ mod tests {
         let empty = json!({ "name": "empty", "time_intervals": [] });
         assert_eq!(call(&pool, "POST", TIMINGS, ADMIN, Some(empty)).await.0, 400);
         let path = format!("{TIMINGS}/night");
-        assert_eq!(call(&pool, "GET", &path, ADMIN, None).await.1, night);
+        let found = call(&pool, "GET", &path, ADMIN, None).await.1;
+        assert_eq!(found["time_intervals"], night["time_intervals"]);
+        assert_eq!((&found["name"], &found["provenance"]), (&night["name"], &json!("api")));
 
         let changed = json!({ "name": "ignored", "time_intervals": [{ "months": ["may"] }] });
         assert_eq!(call(&pool, "PUT", &path, ADMIN, Some(changed.clone())).await.0, 202);
         let listed = call(&pool, "GET", TIMINGS, ADMIN, None).await.1;
-        assert_eq!(
-            listed,
-            json!([{ "name": "night", "time_intervals": [{ "months": ["may"] }] }])
-        );
+        assert_eq!(listed.as_array().map(Vec::len), Some(1));
+        assert_eq!(listed[0]["name"], "night");
+        assert_eq!(listed[0]["time_intervals"], json!([{ "months": ["may"] }]));
         let missing = format!("{TIMINGS}/missing");
         assert_eq!(call(&pool, "PUT", &missing, ADMIN, Some(changed)).await.0, 404);
 
