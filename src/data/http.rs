@@ -544,6 +544,8 @@ fn interpolate(source: &DataSource, text: &str, step: i64, range: Range) -> Stri
         ("$__rate_interval", format!("{rate}s")),
         ("$__interval_ms", (step * 1000).to_string()),
         ("$__interval", format!("{step}s")),
+        // Loki's "choose for me" range: one step of the query.
+        ("$__auto", format!("{step}s")),
         ("$__range_ms", span.to_string()),
         ("$__range_s", (span / 1000).to_string()),
         ("$__range", format!("{}s", span / 1000)),
@@ -1186,5 +1188,19 @@ mod setting_tests {
         let client = Client::new();
         let request = asked(&source, &client, "http://a.test/q".into(), &[("query", "up".into())]);
         assert_eq!(request.build().unwrap().method(), Method::GET);
+    }
+}
+
+#[cfg(test)]
+mod interpolate_tests {
+    use super::*;
+
+    #[test]
+    fn an_automatic_range_is_one_step_of_the_query() {
+        let source = DataSource::default();
+        let range = Range { from: 0, to: 60_000 };
+        let text = "count_over_time({a=\"b\"} [$__auto]) $__range_s $__interval_ms";
+        let written = interpolate(&source, text, 30, range);
+        assert_eq!(written, "count_over_time({a=\"b\"} [30s]) 60 30000");
     }
 }
