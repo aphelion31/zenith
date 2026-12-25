@@ -1,0 +1,280 @@
+# Every unit of the public contract with the text for a small and a large value. The texts are what
+# the upstream formatters write, obtained by running them; dates are Zenith's own and marked UTC.
+# Checked by src/ui/units.rs.
+# unit	state	small	text	large	text
+none	done	1.5	1.50	1234567	1234567
+string	done	1.5	1.5	1234567	1234567
+short	done	1.5	1.50	1234567	1.23 Mil
+sishort	done	1.5	1.50	1234567	1.23 M
+percent	done	1.5	1.50%	1234567	1234567%
+percentunit	done	1.5	150%	1234567	123456700%
+humidity	done	1.5	1.50 %H	1234567	1234567 %H
+dB	done	1.5	1.50 dB	1234567	1234567 dB
+candela	done	1.5	1.50 cd	1234567	1.23 Mcd
+hex0x	done	1.5	0x1.8	1234567	0x12D687
+hex	done	1.5	1.8	1234567	12D687
+sci	done	1.5	1.5e+0	1234567	1.234567e+6
+locale	done	1.5	1.5	1234567	1,234,567
+ordinal	done	1.5	2nd	1234567	1234567th
+pixel	done	1.5	1.50 px	1234567	1234567 px
+accMS2	done	1.5	1.50 m/sec²	1234567	1234567 m/sec²
+accFS2	done	1.5	1.50 f/sec²	1234567	1234567 f/sec²
+accG	done	1.5	1.50 g	1234567	1234567 g
+degree	done	1.5	1.50 °	1234567	1234567 °
+radian	done	1.5	1.50 rad	1234567	1234567 rad
+grad	done	1.5	1.50 grad	1234567	1234567 grad
+arcmin	done	1.5	1.50 arcmin	1234567	1234567 arcmin
+arcsec	done	1.5	1.50 arcsec	1234567	1234567 arcsec
+areaM2	done	1.5	1.50 m²	1234567	1234567 m²
+areaF2	done	1.5	1.50 ft²	1234567	1234567 ft²
+areaMI2	done	1.5	1.50 mi²	1234567	1234567 mi²
+acres	done	1.5	1.50 ac	1234567	1234567 ac
+hectares	done	1.5	1.50 ha	1234567	1234567 ha
+flops	done	1.5	1.50 FLOPS	1234567	1.23 MFLOPS
+mflops	done	1.5	1.50 MFLOPS	1234567	1.23 TFLOPS
+gflops	done	1.5	1.50 GFLOPS	1234567	1.23 PFLOPS
+tflops	done	1.5	1.50 TFLOPS	1234567	1.23 EFLOPS
+pflops	done	1.5	1.50 PFLOPS	1234567	1.23 ZFLOPS
+eflops	done	1.5	1.50 EFLOPS	1234567	1.23 YFLOPS
+zflops	done	1.5	1.50 ZFLOPS	1234567	1235 YFLOPS
+yflops	done	1.5	1.50 YFLOPS	1234567	1234567 YFLOPS
+ppm	done	1.5	1.50 ppm	1234567	1234567 ppm
+conppb	done	1.5	1.50 ppb	1234567	1234567 ppb
+conngm3	done	1.5	1.50 ng/m³	1234567	1234567 ng/m³
+conngNm3	done	1.5	1.50 ng/Nm³	1234567	1234567 ng/Nm³
+conμgm3	done	1.5	1.50 μg/m³	1234567	1234567 μg/m³
+conμgNm3	done	1.5	1.50 μg/Nm³	1234567	1234567 μg/Nm³
+conmgm3	done	1.5	1.50 mg/m³	1234567	1234567 mg/m³
+conmgNm3	done	1.5	1.50 mg/Nm³	1234567	1234567 mg/Nm³
+congm3	done	1.5	1.50 g/m³	1234567	1234567 g/m³
+congNm3	done	1.5	1.50 g/Nm³	1234567	1234567 g/Nm³
+conmgdL	done	1.5	1.50 mg/dL	1234567	1234567 mg/dL
+conmmolL	done	1.5	1.50 mmol/L	1234567	1234567 mmol/L
+currencyUSD	done	1.5	$1.50	1234567	$1.23M
+currencyGBP	done	1.5	£1.50	1234567	£1.23M
+currencyEUR	done	1.5	€1.50	1234567	€1.23M
+currencyJPY	done	1.5	¥1.50	1234567	¥1.23M
+currencyRUB	done	1.5	₽1.50	1234567	₽1.23M
+currencyUAH	done	1.5	₴1.50	1234567	₴1.23M
+currencyBRL	done	1.5	R$1.50	1234567	R$1.23M
+currencyDKK	done	1.5	1.50kr	1234567	1.23Mkr
+currencyISK	done	1.5	1.50kr	1234567	1.23Mkr
+currencyNOK	done	1.5	1.50kr	1234567	1.23Mkr
+currencySEK	done	1.5	1.50kr	1234567	1.23Mkr
+currencyCZK	done	1.5	czk1.50	1234567	czk1.23M
+currencyCHF	done	1.5	CHF1.50	1234567	CHF1.23M
+currencyPLN	done	1.5	PLN1.50	1234567	PLN1.23M
+currencyBTC	done	1.5	฿1.50	1234567	฿1.23M
+currencymBTC	done	1.5	mBTC1.50	1234567	mBTC1.23M
+currencyμBTC	done	1.5	μBTC1.50	1234567	μBTC1.23M
+currencyZAR	done	1.5	R1.50	1234567	R1.23M
+currencyINR	done	1.5	₹1.50	1234567	₹1.23M
+currencyKRW	done	1.5	₩1.50	1234567	₩1.23M
+currencyIDR	done	1.5	Rp1.50	1234567	Rp1.23M
+currencyPHP	done	1.5	PHP1.50	1234567	PHP1.23M
+currencyVND	done	1.5	1.50đ	1234567	1.23Mđ
+currencyTRY	done	1.5	1.50₺	1234567	1.23M₺
+currencyMYR	done	1.5	RM1.50	1234567	RM1.23M
+currencyXPF	done	1.5	XPF1.50	1234567	XPF1.23M
+currencyBGN	done	1.5	BGN1.50	1234567	BGN1.23M
+currencyPYG	done	1.5	₲1.50	1234567	₲1.23M
+currencyUYU	done	1.5	UYU1.50	1234567	UYU1.23M
+currencyILS	done	1.5	₪1.50	1234567	₪1.23M
+bytes	done	1.5	1.50 B	1234567	1.18 MiB
+decbytes	done	1.5	1.50 B	1234567	1.23 MB
+bits	done	1.5	1.50 b	1234567	1.18 Mib
+decbits	done	1.5	1.50 b	1234567	1.23 Mb
+kbytes	done	1.5	1.50 KiB	1234567	1.18 GiB
+deckbytes	done	1.5	1.50 kB	1234567	1.23 GB
+mbytes	done	1.5	1.50 MiB	1234567	1.18 TiB
+decmbytes	done	1.5	1.50 MB	1234567	1.23 TB
+gbytes	done	1.5	1.50 GiB	1234567	1.18 PiB
+decgbytes	done	1.5	1.50 GB	1234567	1.23 PB
+tbytes	done	1.5	1.50 TiB	1234567	1.18 EiB
+dectbytes	done	1.5	1.50 TB	1234567	1.23 EB
+pbytes	done	1.5	1.50 PiB	1234567	1.18 ZiB
+decpbytes	done	1.5	1.50 PB	1234567	1.23 ZB
+pps	done	1.5	1.50 p/s	1234567	1.23 Mp/s
+binBps	done	1.5	1.50 B/s	1234567	1.18 MiB/s
+Bps	done	1.5	1.50 B/s	1234567	1.23 MB/s
+binbps	done	1.5	1.50 b/s	1234567	1.18 Mib/s
+bps	done	1.5	1.50 b/s	1234567	1.23 Mb/s
+KiBs	done	1.5	1.50 KiB/s	1234567	1.18 GiB/s
+Kibits	done	1.5	1.50 Kib/s	1234567	1.18 Gib/s
+KBs	done	1.5	1.50 kB/s	1234567	1.23 GB/s
+Kbits	done	1.5	1.50 kb/s	1234567	1.23 Gb/s
+MiBs	done	1.5	1.50 MiB/s	1234567	1.18 TiB/s
+Mibits	done	1.5	1.50 Mib/s	1234567	1.18 Tib/s
+MBs	done	1.5	1.50 MB/s	1234567	1.23 TB/s
+Mbits	done	1.5	1.50 Mb/s	1234567	1.23 Tb/s
+GiBs	done	1.5	1.50 GiB/s	1234567	1.18 PiB/s
+Gibits	done	1.5	1.50 Gib/s	1234567	1.18 Pib/s
+GBs	done	1.5	1.50 GB/s	1234567	1.23 PB/s
+Gbits	done	1.5	1.50 Gb/s	1234567	1.23 Pb/s
+TiBs	done	1.5	1.50 TiB/s	1234567	1.18 EiB/s
+Tibits	done	1.5	1.50 Tib/s	1234567	1.18 Eib/s
+TBs	done	1.5	1.50 TB/s	1234567	1.23 EB/s
+Tbits	done	1.5	1.50 Tb/s	1234567	1.23 Eb/s
+PiBs	done	1.5	1.50 PiB/s	1234567	1.18 ZiB/s
+Pibits	done	1.5	1.50 Pib/s	1234567	1.18 Zib/s
+PBs	done	1.5	1.50 PB/s	1234567	1.23 ZB/s
+Pbits	done	1.5	1.50 Pb/s	1234567	1.23 Zb/s
+watt	done	1.5	1.50 W	1234567	1.23 MW
+kwatt	done	1.5	1.50 kW	1234567	1.23 GW
+megwatt	done	1.5	1.50 MW	1234567	1.23 TW
+gwatt	done	1.5	1.50 GW	1234567	1.23 PW
+mwatt	done	1.5	1.50 mW	1234567	1.23 kW
+Wm2	done	1.5	1.50 W/m²	1234567	1.23 MW/m²
+voltamp	done	1.5	1.50 VA	1234567	1.23 MVA
+kvoltamp	done	1.5	1.50 kVA	1234567	1.23 GVA
+voltampreact	done	1.5	1.50 VAr	1234567	1.23 MVAr
+kvoltampreact	done	1.5	1.50 kVAr	1234567	1.23 GVAr
+watth	done	1.5	1.50 Wh	1234567	1.23 MWh
+watthperkg	done	1.5	1.50 Wh/kg	1234567	1.23 MWh/kg
+kwatth	done	1.5	1.50 kWh	1234567	1.23 GWh
+kwattm	done	1.5	1.50 kW-Min	1234567	1.23 GW-Min
+mwatth	done	1.5	1.50 MWh	1234567	1.23 TWh
+amph	done	1.5	1.50 Ah	1234567	1.23 MAh
+kamph	done	1.5	1.50 kAh	1234567	1.23 GAh
+mamph	done	1.5	1.50 mAh	1234567	1.23 kAh
+joule	done	1.5	1.50 J	1234567	1.23 MJ
+ev	done	1.5	1.50 eV	1234567	1.23 MeV
+amp	done	1.5	1.50 A	1234567	1.23 MA
+kamp	done	1.5	1.50 kA	1234567	1.23 GA
+mamp	done	1.5	1.50 mA	1234567	1.23 kA
+volt	done	1.5	1.50 V	1234567	1.23 MV
+kvolt	done	1.5	1.50 kV	1234567	1.23 GV
+mvolt	done	1.5	1.50 mV	1234567	1.23 kV
+dBm	done	1.5	1.50 dBm	1234567	1234567 dBm
+mohm	done	1.5	1.50 mΩ	1234567	1.23 kΩ
+ohm	done	1.5	1.50 Ω	1234567	1.23 MΩ
+kohm	done	1.5	1.50 kΩ	1234567	1.23 GΩ
+Mohm	done	1.5	1.50 MΩ	1234567	1.23 TΩ
+farad	done	1.5	1.50 F	1234567	1.23 MF
+µfarad	done	1.5	1.50 µF	1234567	1.23 F
+nfarad	done	1.5	1.50 nF	1234567	1.23 mF
+pfarad	done	1.5	1.50 pF	1234567	1.23 µF
+ffarad	done	1.5	1.50 fF	1234567	1.23 nF
+henry	done	1.5	1.50 H	1234567	1.23 MH
+mhenry	done	1.5	1.50 mH	1234567	1.23 kH
+µhenry	done	1.5	1.50 µH	1234567	1.23 H
+lumens	done	1.5	1.50 Lm	1234567	1.23 MLm
+flowgpm	done	1.5	1.50 gpm	1234567	1234567 gpm
+flowcms	done	1.5	1.50 cms	1234567	1234567 cms
+flowcfs	done	1.5	1.50 cfs	1234567	1234567 cfs
+flowcfm	done	1.5	1.50 cfm	1234567	1234567 cfm
+litreh	done	1.5	1.50 L/h	1234567	1234567 L/h
+flowlpm	done	1.5	1.50 L/min	1234567	1234567 L/min
+flowmlpm	done	1.5	1.50 mL/min	1234567	1234567 mL/min
+lux	done	1.5	1.50 lux	1234567	1234567 lux
+forceNm	done	1.5	1.50 Nm	1234567	1.23 MNm
+forcekNm	done	1.5	1.50 kNm	1234567	1.23 GNm
+forceN	done	1.5	1.50 N	1234567	1.23 MN
+forcekN	done	1.5	1.50 kN	1234567	1.23 GN
+Hs	done	1.5	1.50 H/s	1234567	1.23 MH/s
+KHs	done	1.5	1.50 kH/s	1234567	1.23 GH/s
+MHs	done	1.5	1.50 MH/s	1234567	1.23 TH/s
+GHs	done	1.5	1.50 GH/s	1234567	1.23 PH/s
+THs	done	1.5	1.50 TH/s	1234567	1.23 EH/s
+PHs	done	1.5	1.50 PH/s	1234567	1.23 ZH/s
+EHs	done	1.5	1.50 EH/s	1234567	1.23 YH/s
+massmg	done	1.5	1.50 mg	1234567	1.23 kg
+massg	done	1.5	1.50 g	1234567	1.23 Mg
+masslb	done	1.5	1.50 lb	1234567	1234567 lb
+masskg	done	1.5	1.50 kg	1234567	1.23 Gg
+masst	done	1.5	1.50 t	1234567	1234567 t
+lengthmm	done	1.5	1.50 mm	1234567	1.23 km
+lengthcm	done	1.5	1.50 cm	1234567	1234567 cm
+lengthin	done	1.5	1.50 in	1234567	1234567 in
+lengthft	done	1.5	1.50 ft	1234567	1234567 ft
+lengthm	done	1.5	1.50 m	1234567	1.23 Mm
+lengthkm	done	1.5	1.50 km	1234567	1.23 Gm
+lengthmi	done	1.5	1.50 mi	1234567	1234567 mi
+pressurembar	done	1.5	1.50 mbar	1234567	1.23 kbar
+pressurebar	done	1.5	1.50 bar	1234567	1.23 Mbar
+pressurekbar	done	1.5	1.50 kbar	1234567	1.23 Gbar
+pressurepa	done	1.5	1.50 Pa	1234567	1.23 MPa
+pressurehpa	done	1.5	1.50 hPa	1234567	1234567 hPa
+pressurekpa	done	1.5	1.50 kPa	1234567	1234567 kPa
+pressurehg	done	1.5	1.50 "Hg	1234567	1234567 "Hg
+pressurepsi	done	1.5	1.50psi	1234567	1.23Mpsi
+radbq	done	1.5	1.50 Bq	1234567	1.23 MBq
+radci	done	1.5	1.50 Ci	1234567	1.23 MCi
+radgy	done	1.5	1.50 Gy	1234567	1.23 MGy
+radrad	done	1.5	1.50 rad	1234567	1.23 Mrad
+radsv	done	1.5	1.50 Sv	1234567	1.23 MSv
+radmsv	done	1.5	1.50 mSv	1234567	1.23 kSv
+radusv	done	1.5	1.50 µSv	1234567	1.23 Sv
+radrem	done	1.5	1.50 rem	1234567	1.23 Mrem
+radexpckg	done	1.5	1.50 C/kg	1234567	1.23 MC/kg
+radr	done	1.5	1.50 R	1234567	1.23 MR
+radsvh	done	1.5	1.50 Sv/h	1234567	1.23 MSv/h
+radmsvh	done	1.5	1.50 mSv/h	1234567	1.23 kSv/h
+radusvh	done	1.5	1.50 µSv/h	1234567	1.23 Sv/h
+rotrpm	done	1.5	1.50 rpm	1234567	1234567 rpm
+rothz	done	1.5	1.50 Hz	1234567	1.23 MHz
+rotkhz	done	1.5	1.50 kHz	1234567	1.23 GHz
+rotmhz	done	1.5	1.50 MHz	1234567	1.23 THz
+rotghz	done	1.5	1.50 GHz	1234567	1.23 PHz
+rotrads	done	1.5	1.50 rad/s	1234567	1234567 rad/s
+rotdegs	done	1.5	1.50 °/s	1234567	1234567 °/s
+celsius	done	1.5	1.50 °C	1234567	1234567 °C
+fahrenheit	done	1.5	1.50 °F	1234567	1234567 °F
+kelvin	done	1.5	1.50 K	1234567	1234567 K
+hertz	done	1.5	1.50 Hz	1234567	1.23 MHz
+ns	done	1.5	1.50 ns	1234567	1.23 ms
+µs	done	1.5	1.50 µs	1234567	1.23 s
+ms	done	1.5	1.50 ms	1234567	20.6 mins
+s	done	1.5	1.50 s	1234567	2.04 weeks
+m	done	1.5	1.50 min	1234567	2.35 years
+h	done	1.5	1.50 hour	1234567	141 years
+d	done	1.5	1.50 days	1234567	3382 years
+dtdurationms	done	1.5	1 millisecond	1234567	20 minutes
+dtdurations	done	1.5	1 second	1234567	2 weeks
+dtdurationcompactms	done	1.5	1ms	1234567	20m
+dtdurationcompacts	done	1.5	1s	1234567	2w
+dthms	done	1.5	00:00:01	1234567	342:56:07
+dtdhms	done	1.5	00:00:01	1234567	14 d 06:56:07
+timeticks	done	1.5	15 ms	1234567	3.43 hours
+clockms	done	1.5	001ms	1234567	20m:34s:567ms
+clocks	done	1.5	01s:500ms	1234567	342h:56m:07s:000ms
+cps	done	1.5	1.50 c/s	1234567	1.23M c/s
+ops	done	1.5	1.50 ops/s	1234567	1.23M ops/s
+reqps	done	1.5	1.50 req/s	1234567	1.23M req/s
+rps	done	1.5	1.50 rd/s	1234567	1.23M rd/s
+wps	done	1.5	1.50 wr/s	1234567	1.23M wr/s
+iops	done	1.5	1.50 io/s	1234567	1.23M io/s
+eps	done	1.5	1.50 evt/s	1234567	1.23M evt/s
+mps	done	1.5	1.50 msg/s	1234567	1.23M msg/s
+recps	done	1.5	1.50 rec/s	1234567	1.23M rec/s
+rowsps	done	1.5	1.50 rows/s	1234567	1.23M rows/s
+cpm	done	1.5	1.50 c/m	1234567	1.23M c/m
+opm	done	1.5	1.50 ops/m	1234567	1.23M ops/m
+reqpm	done	1.5	1.50 req/m	1234567	1.23M req/m
+rpm	done	1.5	1.50 rd/m	1234567	1.23M rd/m
+wpm	done	1.5	1.50 wr/m	1234567	1.23M wr/m
+epm	done	1.5	1.50 evts/m	1234567	1.23M evts/m
+mpm	done	1.5	1.50 msgs/m	1234567	1.23M msgs/m
+recpm	done	1.5	1.50 rec/m	1234567	1.23M rec/m
+rowspm	done	1.5	1.50 rows/m	1234567	1.23M rows/m
+velocityms	done	1.5	1.50 m/s	1234567	1234567 m/s
+velocitykmh	done	1.5	1.50 km/h	1234567	1234567 km/h
+velocitymph	done	1.5	1.50 mph	1234567	1234567 mph
+velocityknot	done	1.5	1.50 kn	1234567	1234567 kn
+mlitre	done	1.5	1.50 mL	1234567	1.23 kL
+litre	done	1.5	1.50 L	1234567	1.23 ML
+m3	done	1.5	1.50 m³	1234567	1234567 m³
+Nm3	done	1.5	1.50 Nm³	1234567	1234567 Nm³
+dm3	done	1.5	1.50 dm³	1234567	1234567 dm³
+gallons	done	1.5	1.50 gal	1234567	1234567 gal
+bool	done	0	False	1	True
+bool_yes_no	done	0	No	1	Yes
+bool_on_off	done	0	Off	1	On
+dateTimeAsIso	done	1798070400000	2026-12-24 00:00:00 UTC	1798070400000	2026-12-24 00:00:00 UTC
+dateTimeAsUS	done	1798070400000	12/24/2026 12:00:00 am UTC	1798070400000	12/24/2026 12:00:00 am UTC
+dateTimeAsLocal	done	1798070400000	24 Dec 2026 00:00:00 UTC	1798070400000	24 Dec 2026 00:00:00 UTC
+dateTimeAsSystem	done	1798070400000	2026-12-24 00:00:00 UTC	1798070400000	2026-12-24 00:00:00 UTC
+dateTimeAsIsoNoDateIfToday	done	1798070400000	2026-12-24 00:00:00 UTC	1798070400000	2026-12-24 00:00:00 UTC
+dateTimeAsUSNoDateIfToday	done	1798070400000	12/24/2026 12:00:00 am UTC	1798070400000	12/24/2026 12:00:00 am UTC
+dateTimeAsLocalNoDateIfToday	done	1798070400000	24 Dec 2026 00:00:00 UTC	1798070400000	24 Dec 2026 00:00:00 UTC
+dateTimeFromNow	drawn				
