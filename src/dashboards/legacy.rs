@@ -137,6 +137,8 @@ fn kind(panel: &mut Value) {
         "grafana-piechart-panel" => piechart(panel),
         "grafana-worldmap-panel" => panel["type"] = json!("geomap"),
         "natel-discrete-panel" => panel["type"] = json!("state-timeline"),
+        // Its cells are edited in place upstream, what it shows is a table.
+        "datagrid" => panel["type"] = json!("table"),
         _ => {}
     }
 }
