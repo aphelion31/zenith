@@ -22,7 +22,7 @@ use tokio::sync::Semaphore;
 use crate::frame::Frame;
 
 use super::{
-    chart::{Series, clock, reading},
+    chart::{Chart, Kind, Series, clock, reading},
     conditions,
     dashboards::{cells, default_source, lists_values, panels as all_panels, queries, series_of, when, zone},
     files, image_page, layout, markdown,
@@ -235,7 +235,7 @@ fn body(out: &mut String, picture: &Picture, theme: &Theme, area: (f64, f64, f64
             }
             !lines.is_empty() || !pictures.is_empty()
         }
-        "timeseries" | "barchart" => chart(out, picture, theme, area),
+        "timeseries" | "barchart" if picture.page.is_empty() => chart(out, picture, theme, area),
         "stat" => {
             let shown = series.len().min(6);
             let each = h / shown.max(1) as f64;
@@ -488,6 +488,14 @@ fn body(out: &mut String, picture: &Picture, theme: &Theme, area: (f64, f64, f64
                 "status-history" => panels::reading_times(&picture.frames),
                 _ => Vec::new(),
             };
+            // A chart over time says what it spans, a later change stays at its end.
+            if let Some((first, last)) = image_page::span(&picture.page).filter(|_| drawn) {
+                let (left, top, wide, tall) = image_page::time_area(kind, &picture.page, area);
+                for (at, state) in &picture.marks {
+                    let share = (at - first).clamp(0, last - first) as f64 / (last - first).max(1) as f64;
+                    mark(out, theme, left + wide * share, top, tall, state);
+                }
+            }
             if drawn && !times.is_empty() {
                 let (left, top, wide, tall) = image_page::time_area(kind, &picture.page, area);
                 for (at, state) in &picture.marks {
@@ -840,6 +848,25 @@ async fn picture(pool: &PgPool, me: &Session, panel: &Value, range: crate::data:
             picture.series = series_of(&frames, range.to, timed, lists_values(&picture.json));
             picture.series.truncate(20);
             picture.frames = frames;
+            // A chart over time is pictured from what the page draws, so it shows the same options.
+            if picture.kind == "timeseries" && !picture.series.is_empty() {
+                let mut series = series_of(&picture.frames, range.to, true, false);
+                series.truncate(20);
+                panels::transformed(&picture.json, &mut series);
+                let drawn = Chart {
+                    id: format!("image{}", panel["id"].as_u64().unwrap_or_default()),
+                    title: picture.title.clone(),
+                    unit: String::new(),
+                    kind: Kind::Line,
+                    series,
+                    options: Options::read(&picture.json).with(&picture.frames, None),
+                }
+                .render();
+                match drawn {
+                    Ok(html) => picture.page = html,
+                    Err(error) => picture.error = Some(error.to_string()),
+                }
+            }
             if !panels::KINDS.contains(&picture.kind.as_str()) && panels::draws(&picture.kind) {
                 // Ids inside a drawing must differ between the panels of one image.
                 let id = format!("image{}", panel["id"].as_u64().unwrap_or_default());

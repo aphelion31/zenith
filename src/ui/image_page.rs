@@ -34,6 +34,17 @@ fn style(p: &Paint) -> String {
          .page .mark, .page .bar {{ fill: currentColor }} .page .area {{ fill: currentColor; fill-opacity: 0.15 }} \
          .page .candle {{ stroke: currentColor; stroke-width: 1.5 }} \
          .page .candle.up {{ color: {OK}; fill: none }} .page .candle.down {{ color: {BAD}; fill: currentColor }} \
+         .page .candle.tint-ok {{ color: {OK} }} .page .candle.tint-bad {{ color: {BAD} }} \
+         .page .candle.tint-warn {{ color: {WARN} }} .page .candle.tint-1 {{ color: {s0} }} \
+         .page .candle.tint-4 {{ color: {s3} }} .page .candle.down.volume {{ fill-opacity: 0.5 }} \
+         .page .tone-0 {{ color: {s0} }} .page .tone-1 {{ color: {s1} }} .page .tone-2 {{ color: {s2} }} \
+         .page .tone-3 {{ color: {s3} }} .page .hover {{ fill: none; stroke: none }} \
+         .page .event {{ stroke: {muted}; stroke-dasharray: 2 3 }} .page pattern line {{ stroke: {muted} }} \
+         .page .threshold {{ stroke: currentColor; stroke-width: 1.5; stroke-dasharray: 6 4 }} \
+         .page .zone-band {{ fill: currentColor; fill-opacity: 0.12 }} .page .axis-border {{ stroke: {muted} }} \
+         .page .line.ls-solid {{ stroke-dasharray: none }} .page .line.ls-dash {{ stroke-dasharray: 8 5 }} \
+         .page .line.ls-dot {{ stroke-dasharray: 1 4; stroke-linecap: round }} .page .line.lw-1 {{ stroke-width: 1 }} \
+         .page .line.lw-4 {{ stroke-width: 4 }} .page .line.lw-5 {{ stroke-width: 5 }} .page .line.lw-6 {{ stroke-width: 6 }} \
          .page .block {{ fill: {grid}; stroke: {muted} }} .page .block.shade-1 {{ fill-opacity: 0.75 }} \
          .page .block.shade-2 {{ fill-opacity: 0.5 }} .page .block.shade-3 {{ fill-opacity: 0.25 }} \
          .page .node {{ fill: {back}; stroke: {s0}; stroke-width: 2 }} .page .link-line {{ stroke: {muted} }} \
@@ -217,6 +228,13 @@ fn axis_width(html: &str) -> f64 {
         .map_or(48.0, |em| (em * 12.0).max(48.0))
 }
 
+/// The first and last second a chart over time covers.
+pub fn span(html: &str) -> Option<(i64, i64)> {
+    let said = html.split_once(" data-span=\"")?.1.split('"').next()?;
+    let (first, last) = said.split_once(' ')?;
+    Some((first.parse().ok()?, last.parse().ok()?))
+}
+
 /// Where the columns of a candlestick or status history picture are, as (x, y, width, height).
 pub fn time_area(kind: &str, html: &str, (x, y, w, h): (f64, f64, f64, f64)) -> (f64, f64, f64, f64) {
     if kind == "status-history" {
@@ -233,18 +251,27 @@ pub fn draw(out: &mut String, kind: &str, title: &str, html: &str, paint: &Paint
     let (x, y, w, h) = area;
     let mut body = String::new();
     let drawn = match kind {
-        "trend" | "xychart" | "candlestick" => {
+        "timeseries" | "barchart" | "trend" | "xychart" | "candlestick" => {
             let height = (h - 44.0).max(1.0);
             let axis = axis_width(html);
             let left = axis + 8.0;
-            let drawn = place(&mut body, html, "canvas", (x + left, y, w - left, height));
+            // A highlighting chart carries a second class on its drawing.
+            let canvas = if html.contains("<svg class=\"canvas highlight\"") {
+                "canvas highlight"
+            } else {
+                "canvas"
+            };
+            let drawn = place(&mut body, html, canvas, (x + left, y, w - left, height));
             if drawn {
                 place(&mut body, html, "y-axis", (x, y, axis, height));
                 place(&mut body, html, "x-axis", (x + left, y + height, w - left, 22.0));
                 let legend = html
                     .split_once("<ul class=\"legend\">")
                     .and_then(|p| p.1.split_once("</ul>"));
-                if let Some((list, _)) = legend {
+                let table = html
+                    .split_once("<table class=\"table legend-table\">")
+                    .and_then(|p| p.1.split_once("</table>"));
+                if let Some((list, _)) = legend.or(table) {
                     say(&mut body, x, y + h - 6.0, &words_of(list).join(", "));
                 }
             }
@@ -278,6 +305,25 @@ pub fn draw(out: &mut String, kind: &str, title: &str, html: &str, paint: &Paint
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_answers_the_pointer_stays_unpainted_and_thresholds_are_seen() {
+        let paint = Paint {
+            back: "#fff",
+            text: "#000",
+            muted: "#888",
+            grid: "#ccc",
+            series: ["#111", "#222", "#333", "#444"],
+        };
+        let css = style(&paint);
+        for rule in [
+            ".page .hover { fill: none",
+            ".page .threshold { stroke",
+            ".page .tone-2 { color: #333",
+        ] {
+            assert!(css.contains(rule), "{rule}");
+        }
+    }
 
     #[test]
     fn words_of_the_page_keep_rows_and_cells() {

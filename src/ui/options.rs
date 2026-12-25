@@ -169,7 +169,7 @@ pub struct Style {
 }
 
 impl Style {
-    fn read(panel: &Value) -> Self {
+    pub(super) fn read(panel: &Value) -> Self {
         let custom = &panel["fieldConfig"]["defaults"]["custom"];
         let word = |v: &Value| v.as_str().unwrap_or_default().to_owned();
         let distribution = &custom["scaleDistribution"];
