@@ -395,15 +395,15 @@ pub(crate) async fn provision(
     if absent {
         if exists {
             let force = Query(Force { force: true });
-            remove(me, State(pool), Path(uid.to_owned()), force).await?;
+            let _ = remove(me, State(pool), Path(uid.to_owned()), force).await?;
         }
         return Ok(());
     }
     let form: Form = serde_json::from_value(entry)?;
     if exists {
-        update(me, State(pool), Path(uid.to_owned()), Json(form)).await?;
+        let _ = update(me, State(pool), Path(uid.to_owned()), Json(form)).await?;
     } else {
-        create(me, State(pool), Json(form)).await?;
+        let _ = create(me, State(pool), Json(form)).await?;
     }
     Ok(())
 }
