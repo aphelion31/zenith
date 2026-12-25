@@ -462,7 +462,26 @@ fn navigation(prefix: &str, role: &str, superadmin: bool, name: &str, org: &str)
         ]);
         let mut administration = node("cfg", "Administration", "cog", "/admin");
         administration["subTitle"] = format!("Organization: {org}").into();
-        administration["children"] = json!([general, access]);
+        let mut plugin_data = node("cfg/plugins", "Plugins and data", "shield", "/admin/plugins");
+        plugin_data["children"] = json!([node(
+            "correlations",
+            "Correlations",
+            "gf-glue",
+            "/datasources/correlations"
+        )]);
+        administration["children"] = json!([general, plugin_data, access]);
+        tree.push(administration);
+    } else {
+        let mut plugin_data = node("cfg/plugins", "Plugins and data", "shield", "/admin/plugins");
+        plugin_data["children"] = json!([node(
+            "correlations",
+            "Correlations",
+            "gf-glue",
+            "/datasources/correlations"
+        )]);
+        let mut administration = node("cfg", "Administration", "cog", "/admin");
+        administration["subTitle"] = format!("Organization: {org}").into();
+        administration["children"] = json!([plugin_data]);
         tree.push(administration);
     }
     let mut profile = node("profile", name, "", "/profile");
@@ -539,6 +558,7 @@ mod tests {
         assert!(!viewer.to_string().contains("dashboards/new"));
         assert!(editor.to_string().contains("dashboards/new"));
         assert!(!viewer.to_string().contains("cfg/access"));
+        assert!(viewer.to_string().contains("correlations"));
         assert!(admin.to_string().contains("cfg/access"));
         assert!(!admin.to_string().contains("global-orgs"));
         assert!(root.to_string().contains("global-orgs"));
