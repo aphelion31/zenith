@@ -5,6 +5,7 @@
 //! Main functions: add, remove, sync, run. Side effects: HTTP requests, saves dashboards and
 //! deletes those it made whose file is gone.
 
+mod app;
 pub(crate) mod connections;
 mod hosts;
 mod jobs;

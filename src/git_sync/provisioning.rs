@@ -22,6 +22,7 @@ use crate::{
     session::Session,
 };
 
+mod connections;
 pub(super) mod files;
 #[cfg(test)]
 mod tests;
@@ -45,7 +46,7 @@ pub(super) fn router() -> Router<AppState> {
     Router::new()
         .route(&format!("{BASE}/settings"), get(settings))
         .route(&format!("{BASE}/stats"), get(stats))
-        .route(&format!("{BASE}/connections"), get(no_connections))
+        .merge(connections::router())
         .route(&format!("{BASE}/jobs"), get(active_jobs))
         .route(&format!("{BASE}/repositories"), get(list).post(create))
         .route(
@@ -553,17 +554,14 @@ async fn settings(me: Session, State(pool): State<PgPool>, Path(namespace): Path
         "items": if limits.enabled { items } else { Vec::new() },
         "allowedTargets": split(&limits.targets),
         "availableRepositoryTypes": types,
-        "availableConnectionTypes": [],
+        "availableConnectionTypes": split(&limits.connection_types)
+            .into_iter()
+            .filter(|kind| ["github", "githubOAuth", "gitOAuth"].contains(&kind.as_str()))
+            .collect::<Vec<_>>(),
         "availableResources": [{ "group": "dashboard.grafana.app", "kind": "Dashboard", "resource": "dashboards" }],
         "allowImageRendering": false,
         "maxRepositories": limits.repositories,
     })))
-}
-
-/// Connections are kept under `/api/git-connections` until this page serves them.
-async fn no_connections(me: Session, Path(namespace): Path<String>) -> Answer {
-    admin(&me, &namespace)?;
-    Ok(Json(listed("ConnectionList", Vec::new())))
 }
 
 async fn stats(me: Session, State(pool): State<PgPool>, Path(namespace): Path<String>) -> Answer {

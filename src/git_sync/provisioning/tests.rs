@@ -103,3 +103,41 @@ async fn a_repository_is_added_pulled_and_removed(pool: PgPool) {
     let gone = call(&pool, "GET", "/api/dashboards/uid/from-git", ADMIN, None).await;
     assert_eq!(gone.0, 404);
 }
+
+#[sqlx::test]
+async fn a_github_app_connection_lists_its_repositories(pool: PgPool) {
+    use rsa::pkcs8::{EncodePrivateKey as _, LineEnding};
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let host = axum::Router::new()
+        .route(
+            "/api/v3/app/installations/7/access_tokens",
+            axum::routing::post(async || (axum::http::StatusCode::CREATED, r#"{"token":"short"}"#)),
+        )
+        .route(
+            "/api/v3/installation/repositories",
+            axum::routing::get(
+                async || r#"{"repositories":[{"name":"boards","owner":{"login":"team"},"html_url":"u"}]}"#,
+            ),
+        );
+    tokio::spawn(async move { axum::serve(listener, host).await });
+
+    let key = rsa::RsaPrivateKey::new(&mut rand::thread_rng(), 2048).unwrap();
+    let pem = key.to_pkcs8_pem(LineEnding::LF).unwrap();
+    let pem = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, pem.as_bytes());
+    let new = json!({ "metadata": { "name": "app" },
+                      "spec": { "title": "App", "type": "github", "url": url,
+                                "github": { "appID": "1", "installationID": "7" } },
+                      "secure": { "privateKey": { "create": pem } } });
+    let (status, _) = ask(&pool, "POST", "/connections?dryRun=All", Some(new.clone())).await;
+    assert_eq!(status, 200);
+    let (status, made) = ask(&pool, "POST", "/connections", Some(new)).await;
+    assert_eq!(status, 200, "{made}");
+    assert!(!made.to_string().contains("PRIVATE"), "{made}");
+    assert_eq!(made["status"]["conditions"][0]["status"], "True", "{made}");
+    let (status, found) = ask(&pool, "GET", "/connections/app/repositories", None).await;
+    assert_eq!(status, 200, "{found}");
+    assert_eq!(found["items"][0]["owner"], "team", "{found}");
+    assert_eq!(ask(&pool, "DELETE", "/connections/app", None).await.0, 200);
+    assert_eq!(ask(&pool, "GET", "/connections/app", None).await.0, 404);
+}
