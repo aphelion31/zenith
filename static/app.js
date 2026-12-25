@@ -523,7 +523,7 @@ const tiledMaps = () => {
       for (let row = at(top); row <= at(top + height); row += 1) {
         for (let column = at(left); column <= at(left + width) && tiles.length < 32; column += 1) {
           const image = document.createElementNS('http://www.w3.org/2000/svg', 'image');
-          const place = { class: 'tile', href: `${svg.dataset.tiles}/${z}/${column}/${row}`, x: column * size - 180, y: row * size - 180, width: size, height: size, preserveAspectRatio: 'none' };
+          const place = { class: 'tile', href: `${svg.dataset.tiles}/${z}/${column}/${row}${svg.dataset.query || ''}`, x: column * size - 180, y: row * size - 180, width: size, height: size, preserveAspectRatio: 'none' };
           Object.entries(place).forEach(([name, value]) => image.setAttribute(name, value));
           tiles.push(image);
         }
