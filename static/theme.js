@@ -19,7 +19,9 @@
   // The server can name a theme for browsers that have not chosen one.
   const preset = document.documentElement.dataset.defaultTheme;
   const preferred = () => preset === 'dark' || (preset !== 'light' && system.matches);
-  const choice = stored();
+  // An address can ask for one theme, for this page only.
+  const wanted = new URLSearchParams(window.location.search).get('theme');
+  const choice = ['light', 'dark'].includes(wanted) ? wanted : stored();
   apply(choice ? choice === 'dark' : preferred());
   system.addEventListener('change', () => {
     if (!stored()) apply(preferred());

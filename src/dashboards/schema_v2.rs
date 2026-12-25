@@ -46,6 +46,7 @@ fn convert(spec: &Value) -> Value {
         "editable",
         "links",
         "liveNow",
+        "hideControlsInKiosk",
         "preferences",
     ] {
         keep(&mut board, key, &spec[key]);
@@ -328,7 +329,15 @@ fn variable(one: &Value) -> Value {
 /// The stored dashboard as a version 2 file, in its envelope.
 pub fn version_two(board: &Value) -> Value {
     let mut spec = json!({ "title": board["title"], "elements": {} });
-    for key in ["description", "tags", "editable", "links", "liveNow", "preferences"] {
+    for key in [
+        "description",
+        "tags",
+        "editable",
+        "links",
+        "liveNow",
+        "hideControlsInKiosk",
+        "preferences",
+    ] {
         keep(&mut spec, key, &board[key]);
     }
     spec["cursorSync"] = json!(match board["graphTooltip"].as_u64() {

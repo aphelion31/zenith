@@ -277,6 +277,8 @@ async fn my_notifications(Extension(base): Extension<Base>, State(pool): State<P
 struct Item {
     r#type: String,
     value: String,
+    /// How long it stays, when not as long as the playlist says.
+    interval: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -299,15 +301,23 @@ struct Playlists {
     error: String,
 }
 
-/// The form's lines, a dashboard uid or `tag:<tag>` each, as playlist items.
+/// The form's lines, a dashboard uid or `tag:<tag>` each, as playlist items. A time of its own
+/// follows a semicolon.
 fn playlist_body(form: &HashMap<String, String>) -> Value {
     let items: Vec<Value> = field(form, "items")
         .lines()
         .map(str::trim)
         .filter(|line| !line.is_empty())
-        .map(|line| match line.strip_prefix("tag:") {
-            Some(tag) => json!({ "type": "dashboard_by_tag", "value": tag.trim() }),
-            None => json!({ "type": "dashboard_by_uid", "value": line }),
+        .map(|line| {
+            let (line, own) = line.split_once(';').unwrap_or((line, ""));
+            let mut item = match line.strip_prefix("tag:") {
+                Some(tag) => json!({ "type": "dashboard_by_tag", "value": tag.trim() }),
+                None => json!({ "type": "dashboard_by_uid", "value": line.trim() }),
+            };
+            if !own.trim().is_empty() {
+                item["interval"] = json!(own.trim());
+            }
+            item
         })
         .collect();
     json!({ "name": field(form, "name"), "interval": field(form, "interval"), "items": items })
@@ -393,9 +403,13 @@ async fn playlist_page(
     let lines: Vec<String> = playlist
         .items
         .iter()
-        .map(|item| match item.r#type.as_str() {
-            "dashboard_by_tag" => format!("tag:{}", item.value),
-            _ => item.value.clone(),
+        .map(|item| {
+            let own = item.interval.as_deref().unwrap_or_default();
+            let line = match item.r#type.as_str() {
+                "dashboard_by_tag" => format!("tag:{}; {own}", item.value),
+                _ => format!("{}; {own}", item.value),
+            };
+            line.trim_end_matches("; ").to_owned()
         })
         .collect();
     let (status, error) = refusal(refused);
@@ -455,12 +469,26 @@ struct Play {
     name: String,
     title: String,
     frame: String,
+    /// The dashboard itself, where stopping leads.
+    stop: String,
+    /// The same place with the clock stopped, or running again.
+    pause: String,
+    paused: bool,
     previous: String,
     next: String,
     at: usize,
     count: usize,
     seconds: u64,
 }
+
+/// The choices of the start form, as the parameters of the address.
+const LOOKS: [&str; 5] = [
+    "kiosk",
+    "fit",
+    "_dash.hideTimePicker",
+    "_dash.hideVariables",
+    "_dash.hideLinks",
+];
 
 fn seconds(interval: &str) -> u64 {
     crate::data::query::duration(interval).map_or(60, |d| d.as_secs().max(5))
@@ -480,10 +508,12 @@ async fn play(
         let all = dashboards(&me, &pool, None).await?;
         let mut shown = Vec::new();
         for item in &playlist.items {
-            match item.r#type.as_str() {
-                "dashboard_by_tag" => shown.extend(dashboards(&me, &pool, Some(&item.value)).await?),
-                _ => shown.extend(all.iter().find(|d| d.0 == item.value).cloned()),
-            }
+            let found = match item.r#type.as_str() {
+                "dashboard_by_tag" => dashboards(&me, &pool, Some(&item.value)).await?,
+                _ => all.iter().find(|d| d.0 == item.value).cloned().into_iter().collect(),
+            };
+            let own = item.interval.clone().filter(|own| !own.is_empty());
+            shown.extend(found.into_iter().map(|(uid, title)| (uid, title, own.clone())));
         }
         Ok::<_, Error>((playlist, shown))
     };
@@ -493,17 +523,38 @@ async fn play(
     }
     let count = shown.len();
     let at = field(&params, "at").parse::<usize>().unwrap_or(0) % count;
-    let to = |at: usize| base.url(&format!("/playlists/{uid}/play?at={at}"));
-    let (board, title) = shown[at].clone();
+    let set = |name: &&&str| !field(&params, name).is_empty();
+    // How it is shown goes along from one dashboard to the next.
+    let looks: String = LOOKS.iter().filter(set).map(|name| format!("&{name}=1")).collect();
+    let to = |at: usize| base.url(&format!("/playlists/{uid}/play?at={at}{looks}"));
+    let (board, title, own) = shown[at].clone();
+    let paused = !field(&params, "paused").is_empty();
+    let mut shell = shell;
+    shell.kiosk = looks.contains("&kiosk");
+    let mut frame = format!("/d/{board}?kiosk=1{}", looks.replace("&kiosk=1", ""));
+    if shell.kiosk {
+        // Only the panels: what the choices left on goes too.
+        let rest = LOOKS.iter().filter(|name| name.starts_with("_dash.") && !set(name));
+        frame.extend(rest.map(|name| format!("&{name}=1")));
+    }
     let view = Play {
         name: playlist.name,
         title,
-        frame: base.url(&format!("/d/{board}")),
+        frame: base.url(&frame),
+        stop: base.url(&format!("/d/{board}")),
+        pause: match paused {
+            true => to(at),
+            false => to(at) + "&paused=1",
+        },
+        paused,
         previous: to((at + count - 1) % count),
         next: to((at + 1) % count),
         at: at + 1,
         count,
-        seconds: seconds(&playlist.interval),
+        seconds: own
+            .as_deref()
+            .and_then(playlists::item_time)
+            .map_or_else(|| seconds(&playlist.interval), |own| own.max(5)),
         shell,
     };
     page(StatusCode::OK, &view)

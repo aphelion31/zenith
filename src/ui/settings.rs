@@ -227,6 +227,7 @@ fn general() -> Vec<Field> {
             Choice,
             &[
                 ("", "Off"),
+                ("auto", "Automatic"),
                 ("10s", "10s"),
                 ("30s", "30s"),
                 ("1m", "1m"),
@@ -247,6 +248,7 @@ fn general() -> Vec<Field> {
             Ranges,
         ),
         field("liveNow", "Keep the time axis moving", Check),
+        field("hideControlsInKiosk", "Hide the controls in kiosk mode", Check),
         choice(
             "weekStart",
             "Week starts on",

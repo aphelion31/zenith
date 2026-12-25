@@ -2,10 +2,15 @@
 {% block title %}{{ title }} | Zenith{% endblock %}
 {% block named %} translate="no"{% endblock %}
 {% block content %}
-<div class="toolbar">
+{% if bare %}<h1 class="sr-only" translate="no">{{ title }}</h1>
+<div class="leave">{% for (label, keys, url) in looks %}{% if *keys == "esc" %}<a class="btn" href="{{ url }}" data-key="esc">{{ label }}</a>{% endif %}{% endfor %}</div>
+{% else %}
+<div class="toolbar"{% if let Some(zone) = zone %} data-tz="{{ zone }}"{% endif %}>
   <h1 translate="no">{{ title }}</h1>
   <div class="tools">
+    {% if let Some(whole) = whole %}<a class="btn" data-variant="outline" href="{{ whole }}" data-key="esc">Whole dashboard</a>{% endif %}
     {% if picker %}
+    <a class="btn step" data-variant="outline" href="{{ moves[0] }}" data-key="t left" aria-label="Earlier" title="Earlier"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M10 3 5 8l5 5" /></svg></a>
     <button class="btn drop" data-variant="outline" type="button" popovertarget="time-menu"><span class="sr-only">Time range: </span>{% if let Some(label) = self.range_name() %}{{ label }}{% else %}<span data-t="{{ span[0].0 }}" data-full>{{ span[0].1 }}</span> to <span data-t="{{ span[1].0 }}" data-full>{{ span[1].1 }}</span>{% endif %}</button>
     <div class="pop times" id="time-menu" popover>
       <nav class="menu" aria-label="Time range">
@@ -21,21 +26,42 @@
       {% for (key, value) in picked %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
       <button class="btn" data-variant="outline" type="submit">Show</button>
     </form>
+    <form class="stack" aria-label="Type a time range" method="get" action="{{ path }}">
+      <label for="typed-from">From, such as now-6h, 90m or 2026-12-25 08:00</label>
+      <input class="input mono" id="typed-from" name="from" value="{{ from }}" data-time autocomplete="off" required>
+      <label for="typed-to">To, such as now</label>
+      <input class="input mono" id="typed-to" name="to" value="{{ to }}" data-time autocomplete="off" required>
+      <input type="hidden" name="refresh" value="{{ refresh }}">
+      {% for (key, value) in picked %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+      <button class="btn" data-variant="outline" type="submit">Apply</button>
+    </form>
+    <div class="menu">
+      <a href="{{ moves[3] }}" data-key="t +">Zoom in</a>
+      <button type="button" data-time-copy data-key="t c" data-from="{{ from }}" data-to="{{ to }}" hidden>Copy time range</button>
+      <button type="button" data-time-paste data-key="t v" hidden>Paste time range</button>
     </div>
+    </div>
+    <a class="btn step" data-variant="outline" href="{{ moves[1] }}" data-key="t right" aria-label="Later" title="Later"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="m6 3 5 5-5 5" /></svg></a>
+    <a class="btn step" data-variant="outline" href="{{ moves[2] }}" data-key="t -" aria-label="Zoom out" title="Zoom out"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><circle cx="7" cy="7" r="4.5" /><path d="M5 7h4M10.5 10.5 14 14" /></svg></a>
     {% endif %}
-    <button class="btn drop" data-variant="outline" type="button" popovertarget="refresh-menu">Refresh: {% if refresh.is_empty() %}off{% else %}{{ refresh }}{% endif %}</button>
+    {% if timing %}
+    <a class="btn step" data-variant="outline" href="{{ poll }}" hx-get="{{ poll }}" hx-select="#panels" hx-target="#panels" hx-swap="outerHTML" hx-sync="#panels:replace" data-key="d r" aria-label="Refresh now" title="Refresh now"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2v3h-3" /></svg></a>
+    <button class="btn drop" data-variant="outline" type="button" popovertarget="refresh-menu">Refresh: {% if refresh.is_empty() %}off{% elif refresh == "auto" %}automatic{% else %}{{ refresh }}{% endif %}</button>
     <div class="pop menu" id="refresh-menu" popover>
     <form method="get" action="{{ path }}">
       <input type="hidden" name="from" value="{{ from }}">
       <input type="hidden" name="to" value="{{ to }}">
       {% for (key, value) in picked %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
       <button type="submit" name="refresh" value=""{% if refresh.is_empty() %} aria-current="true"{% endif %}>Off</button>
+      {% if !paced.is_empty() %}<button type="submit" name="refresh" value="auto"{% if refresh == "auto" %} aria-current="true"{% endif %}>Automatic, now every {{ paced }}</button>{% endif %}
       {% for r in refreshes %}<button type="submit" name="refresh" value="{{ r }}"{% if *r == refresh %} aria-current="true"{% endif %}>Every {{ r }}</button>{% endfor %}
     </form>
     </div>
+    {% endif %}
     <button class="btn drop" data-variant="outline" type="button" popovertarget="views-menu">Views</button>
     <div class="pop share" id="views-menu" popover>
   <ul>
+    {% for (label, keys, url) in looks %}<li><a class="link" href="{{ url }}"{% if !keys.is_empty() %} data-key="{{ keys }}"{% endif %}>{{ label }}</a></li>{% endfor %}
     {% for v in views %}
     <li><a class="link" href="{{ v.url }}" translate="no">{{ v.name }}</a>{% if v.shared %} <span class="muted">shared</span>{% endif %}
       {% if v.own %}<form method="post" action="{{ views_action }}"><input type="hidden" name="query" value="{{ chosen_now }}"><button class="btn" data-variant="ghost" type="submit" name="delete" value="{{ v.id }}">Remove<span class="sr-only" translate="no"> {{ v.name }}</span></button></form>{% endif %}
@@ -54,6 +80,7 @@
     <div class="pop share" id="share-menu" popover>
   <ul>
     <li><a class="link" href="{{ share.link }}">Link to this time range</a></li>
+    {% for (label, url) in share.themed %}<li><a class="link" href="{{ url }}">{{ label }}</a></li>{% endfor %}
     <li><a class="link" href="{{ share.export }}" download>Export as JSON</a></li>
     <li><a class="link" href="{{ share.export }}?schema=v2" download>Export in the version 2 schema</a></li>
     {% if can_edit %}<li><a class="link" href="{{ diagnostics }}" download>Diagnostics: queries, timings and errors</a></li>{% endif %}
@@ -68,9 +95,9 @@
     {% endif %}
   </ul>
     </div>
-    {% if editor %}
+    {% if editor && !shell.kiosk %}
     <button class="btn drop" data-variant="outline" type="button" popovertarget="board-menu">Manage</button>
-    <div class="pop menu" id="board-menu" popover><a href="{{ settings }}">Settings</a><a href="{{ manage }}">Folder, name and removal</a></div>
+    <div class="pop menu" id="board-menu" popover><a href="{{ settings }}" data-key="d s">Settings</a><a href="{{ manage }}">Folder, name and removal</a></div>
     {% if can_edit %}<a class="btn" href="{{ path }}/panel/new">Add panel</a>{% endif %}
     {% endif %}
   </div>
@@ -89,7 +116,7 @@
   <input type="hidden" name="from" value="{{ from }}">
   <input type="hidden" name="to" value="{{ to }}">
   <input type="hidden" name="refresh" value="{{ refresh }}">
-  {% if let Some(tab) = tab %}<input type="hidden" name="dtab" value="{{ tab }}">{% endif %}
+  {% for (key, value) in picked %}{% if !key.starts_with("var-") %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}{% endfor %}
   {% for v in variables %}
   <div>
     <label for="var-{{ v.name }}" translate="no">{{ v.label }}</label>
@@ -117,6 +144,7 @@
   <span class="muted">Annotations:</span>
   {% for (t, url) in annotations %}<a class="link" role="button" aria-pressed="{{ t.on }}" href="{{ url }}">{{ t.name }}: {% if t.on %}on{% else %}off{% endif %}</a>{% if let Some(e) = t.error %}<span class="failure">{{ e }}</span>{% endif %}{% endfor %}
 </div>
+{% endif %}
 {% endif %}
 {% if draft %}
 <form class="filter" method="post" action="{{ publish }}">
@@ -157,7 +185,7 @@
 {% if !left_out.is_empty() %}
 <p class="note">Hidden by their rules:{% for (title, url) in left_out %} <a class="link" href="{{ url }}">{% if title.is_empty() %}Untitled panel{% else %}<span translate="no">{{ title }}</span>{% endif %}</a>{% endfor %}</p>
 {% endif %}
-<div id="panels"{% if let Some(zone) = zone %} data-tz="{{ zone }}"{% endif %}{% if crosshair %} data-crosshair{% endif %}{% if !every.is_empty() %} hx-get="{{ poll }}" hx-trigger="every {{ every }}" hx-select="#panels" hx-swap="outerHTML"{% endif %}>
+<div id="panels"{% if let Some(zone) = zone %} data-tz="{{ zone }}"{% endif %}{% if crosshair %} data-crosshair{% endif %}{% if picker %} data-zoom{% endif %}{% if fit %} class="fit"{% endif %}{% if !every.is_empty() %} hx-get="{{ poll }}" hx-trigger="every {{ every }}" hx-select="#panels" hx-swap="outerHTML"{% endif %}>
   {% if panels.is_empty() %}
   <div class="nodata"><p>This dashboard has no panels yet.{% if can_edit %} Add one to see data here.{% endif %}</p></div>
   {% endif %}

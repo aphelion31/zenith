@@ -18,7 +18,7 @@ use sqlx::PgPool;
 use super::{
     Base,
     chart::{Event, clock},
-    dashboards::{PanelView, draw_marked, encode, named, now_ms, placing, quick_ranges, when},
+    dashboards::{AUTO, PanelView, draw_marked, encode, named, now_ms, placing, quick_ranges, when},
     layout, page, panels, problem, table,
 };
 use crate::{
@@ -212,7 +212,7 @@ async fn draw(
     let mut chosen = asked.clone();
     chosen.retain(|key, _| found.time_selection && (key == "from" || key == "to"));
     let zone = board["timezone"].as_str().and_then(named);
-    let when = when(&chosen, board, now, zone);
+    let mut when = when(&chosen, board, now, zone);
     let range = Range {
         from: when.range.from.max(when.range.to.saturating_sub(MAX_RANGE_MS)),
         to: when.range.to,
@@ -287,6 +287,9 @@ async fn draw(
     };
     let fastest = crate::platform::stored(pool, "dashboards.min_refresh_interval").await;
     let fastest = fastest.and_then(|v| crate::alerting::duration(&v)).unwrap_or(5);
+    if when.refresh == AUTO {
+        when.refresh = "1m";
+    }
     let often_enough = crate::alerting::duration(when.refresh).is_some_and(|s| s >= fastest);
     Ok(PublicPage {
         title: board["title"].as_str().unwrap_or_default().to_owned(),

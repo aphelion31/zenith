@@ -4,7 +4,7 @@
 {% block content %}
 <div class="heading">
   <h1>Settings of {{ title }}</h1>
-  <span class="actions"><a class="btn" data-variant="outline" href="{{ shell.base.url("/dashboard/manage/") }}{{ uid }}">Folder and access</a> <a class="btn" data-variant="outline" href="{{ back }}">Back to dashboard</a></span>
+  <span class="actions"><a class="btn" data-variant="outline" href="{{ shell.base.url("/dashboard/manage/") }}{{ uid }}">Folder and access</a> <a class="btn" data-variant="outline" href="{{ back }}" data-key="esc">Back to dashboard</a></span>
 </div>
 <nav class="ranges" aria-label="Settings">
   {% for (key, label) in tabs %}<a href="?tab={{ key }}"{% if *key == tab %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
@@ -17,7 +17,7 @@
   {% include "settings_fields.html" %}
   <label for="message">What changed (optional)</label>
   <input class="input" id="message" name="message">
-  <button class="btn" type="submit">Save</button>
+  <button class="btn" type="submit" data-key="ctrl+s">Save</button>
 </form>
 {% elif tab == "json" %}
 <form class="stack wide" method="post" action="{{ action }}">
@@ -25,7 +25,7 @@
   <input type="hidden" name="version" value="{{ version }}">
   <label for="json">Dashboard as JSON</label>
   <textarea class="textarea mono" id="json" name="json" rows="24" spellcheck="false">{{ json }}</textarea>
-  <button class="btn" type="submit">Save JSON</button>
+  <button class="btn" type="submit" data-key="ctrl+s">Save JSON</button>
 </form>
 {% elif tab == "versions" %}
 <p class="muted">Version {{ version }} is current. Times are UTC.</p>

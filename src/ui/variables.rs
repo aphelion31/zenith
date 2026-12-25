@@ -27,8 +27,8 @@ const MAX_VARIABLES: usize = 30;
 const MAX_OPTIONS: usize = 1000;
 
 static REFERENCE: LazyLock<Regex> = LazyLock::new(|| {
-    // A braced name may name a field, `${__user.login}`, and its format may take words.
-    Regex::new(r"\$\{(\w+(?:\.\w+)?)(?::([^}]*))?\}|\[\[(\w+)(?::(\w+))?\]\]|\$(\w+)")
+    // A braced name may name a part, `${__user.login}`, and its format may take words.
+    Regex::new(r"\$\{(\w+(?:\.[^:}]+)?)(?::([^}]*))?\}|\[\[(\w+)(?::(\w+))?\]\]|\$(\w+)")
         .expect("variable pattern compiles")
 });
 
@@ -47,6 +47,8 @@ pub struct Variable {
     pub groups: bool,
     /// (text, value, picked)
     pub options: Vec<(String, String, bool)>,
+    /// What else is known of a value, by its name: `${v.region}` writes it.
+    parts: Vec<(String, Value)>,
     pub picked: Vec<String>,
     all_value: Option<String>,
     /// Set on ad hoc filters: the data source they change, empty when they cannot.
@@ -126,6 +128,7 @@ fn switch_values(entry: &Value, query: &str) -> Vec<(String, String)> {
 }
 
 /// The variable's `regex` setting keeps matching values, or the first captured group of them.
+/// Groups named `text` and `value` set the two apart.
 fn filtered(values: Vec<(String, String)>, pattern: &str, on_text: bool) -> Result<Vec<(String, String)>, String> {
     let pattern = pattern
         .strip_prefix('/')
@@ -138,9 +141,14 @@ fn filtered(values: Vec<(String, String)>, pattern: &str, on_text: bool) -> Resu
         .into_iter()
         .filter_map(|(text, value)| {
             let found = pattern.captures(if on_text { &text } else { &value })?;
-            Some(match found.get(1) {
-                Some(group) => (group.as_str().to_owned(), group.as_str().to_owned()),
-                None => (text, value),
+            let named = |name: &str| found.name(name).map(|group| group.as_str().to_owned());
+            Some(match (named("text"), named("value"), found.get(1)) {
+                (None, None, Some(group)) => (group.as_str().to_owned(), group.as_str().to_owned()),
+                (None, None, None) => (text, value),
+                (shown, value, _) => {
+                    let value = value.or(shown.clone()).unwrap_or_default();
+                    (shown.unwrap_or_else(|| value.clone()), value)
+                }
             })
         })
         .collect())
@@ -202,14 +210,18 @@ async fn label_query(
     filtered(values.map(|v| (v.clone(), v)).collect(), pattern, false).map(|v| v.into_iter().map(|v| v.1).collect())
 }
 
-/// SQL and other query sources: the first text column, or `__text` and `__value`.
+/// The options a query found, and the columns of each value.
+type Rows = (Vec<(String, String)>, Vec<(String, Value)>);
+
+/// SQL and other query sources: the columns `meta` names, `__text` and `__value`, or the first one.
 async fn table_query(
     pool: &PgPool,
     org_id: i64,
     uid: &str,
     query: &str,
+    meta: &Value,
     range: Range,
-) -> Result<Vec<(String, String)>, String> {
+) -> Result<Rows, String> {
     let mut request = json!({ "rawSql": query, "format": "table",
                               "scenarioId": "variables-query", "stringInput": query });
     // Sources without a query language of their own take the fields of a query as JSON.
@@ -225,24 +237,42 @@ async fn table_query(
         .map_err(|e| e.to_string())?;
     let frames = results.remove("A").unwrap_or_else(|| Ok(Vec::new()))?;
     let Some(frame) = frames.first() else {
-        return Ok(Vec::new());
+        return Ok(Rows::default());
     };
-    let column = |values: &Values| -> Vec<String> {
-        match values {
-            Values::Text(v) => v.iter().flatten().cloned().collect(),
-            Values::Number(v) => v.iter().flatten().map(f64::to_string).collect(),
-            Values::Bool(v) => v.iter().flatten().map(bool::to_string).collect(),
-            Values::Time(v) => v.iter().flatten().map(i64::to_string).collect(),
-            Values::Nested(_) => Vec::new(),
+    let cell = |values: &Values, row: usize| match values {
+        Values::Text(v) => v[row].clone(),
+        Values::Number(v) => v[row].map(|n| n.to_string()),
+        Values::Bool(v) => v[row].map(|b| b.to_string()),
+        Values::Time(v) => v[row].map(|t| t.to_string()),
+        Values::Nested(_) => None,
+    };
+    let named = |chosen: &Value, usual: &str| {
+        let chosen = chosen
+            .as_str()
+            .and_then(|name| frame.fields.iter().find(|f| f.name == name));
+        chosen.or_else(|| frame.fields.iter().find(|f| f.name == usual))
+    };
+    let shown = named(&meta["textField"], "__text");
+    let value = named(&meta["valueField"], "__value")
+        .or(shown.filter(|_| meta["textField"].is_string()))
+        .or_else(|| frame.fields.iter().find(|f| !matches!(f.values, Values::Time(_))));
+    let Some(value) = value else {
+        return Ok(Rows::default());
+    };
+    let shown = shown.unwrap_or(value);
+    let (mut options, mut parts) = Rows::default();
+    for row in 0..value.values.len() {
+        let Some(own) = cell(&value.values, row) else {
+            continue;
+        };
+        if parts.len() < MAX_OPTIONS {
+            let columns = frame.fields.iter();
+            let columns = columns.filter_map(|f| Some((f.name.clone(), Value::from(cell(&f.values, row)?))));
+            parts.push((own.clone(), Value::Object(columns.collect())));
         }
-    };
-    let named = |name: &str| frame.fields.iter().find(|f| f.name == name).map(|f| column(&f.values));
-    let first = frame.fields.iter().find(|f| !matches!(f.values, Values::Time(_)));
-    let values = named("__value")
-        .or_else(|| first.map(|f| column(&f.values)))
-        .unwrap_or_default();
-    let texts = named("__text").unwrap_or_else(|| values.clone());
-    Ok(texts.into_iter().zip(values).collect())
+        options.push((cell(&shown.values, row).unwrap_or_else(|| own.clone()), own));
+    }
+    Ok((options, parts))
 }
 
 /// A step that gives about `points` points over the range, at least ten seconds.
@@ -295,6 +325,7 @@ fn filters(entry: &Value, name: String, chosen: &[(String, String)], source: Opt
         groups,
         hidden: entry["hide"].as_u64() == Some(2),
         options: Vec::new(),
+        parts: Vec::new(),
         picked,
         all_value: None,
         filters: Some(uid),
@@ -317,6 +348,7 @@ fn scope(all: &[Scope], chosen: &[(String, String)]) -> Option<(Variable, Vec<St
         switch: false,
         groups: false,
         options: options.collect(),
+        parts: Vec::new(),
         picked,
         all_value: None,
         filters: None,
@@ -351,6 +383,17 @@ pub async fn resolve(
         ("__interval_ms", interval.to_string()),
         ("__interval", format!("{}s", interval / 1000)),
         ("__rate_interval", format!("{}s", (interval / 1000 + 15).max(60))),
+        (
+            "__rate_interval_ms",
+            ((interval / 1000 + 15).max(60) * 1000).to_string(),
+        ),
+        (
+            "__namespace",
+            match me.org_id {
+                1 => "default".to_owned(),
+                org => format!("org-{org}"),
+            },
+        ),
         ("__range_ms", span.to_string()),
         ("__range_s", (span / 1000).to_string()),
         ("__range", format!("{}s", span / 1000)),
@@ -447,9 +490,15 @@ pub async fn resolve(
             query = "label_names()";
         }
         let mut error = None;
+        let mut parts = Vec::new();
         let mut options = match kind {
             // Written as `[{"text": .., "value": ..}]` instead of the comma separated list.
-            "custom" if entry["valuesFormat"] == "json" => pairs(&serde_json::from_str(query).unwrap_or_default()),
+            "custom" if entry["valuesFormat"] == "json" => {
+                let list: Value = serde_json::from_str(query).unwrap_or_default();
+                let entries = list.as_array().into_iter().flatten().take(MAX_OPTIONS);
+                parts = entries.map(|entry| (text(&entry["value"]), entry.clone())).collect();
+                pairs(&list)
+            }
             "custom" => custom(query),
             "constant" => vec![(query.to_owned(), query.to_owned())],
             "interval" => {
@@ -489,7 +538,12 @@ pub async fn resolve(
                     }
                     Some(s) => {
                         let style = Style::Sql { mysql: s.1 == "mysql" };
-                        table_query(pool, me.org_id, &s.0, &vars.fill(query, style), range).await
+                        let query = vars.fill(query, style);
+                        let found = table_query(pool, me.org_id, &s.0, &query, &entry["query"]["meta"], range).await;
+                        found.map(|(options, columns)| {
+                            parts = columns;
+                            options
+                        })
                     }
                 };
                 found
@@ -578,6 +632,7 @@ pub async fn resolve(
                     (text, value, on)
                 })
                 .collect(),
+            parts,
             picked,
             all_value: entry["allValue"].as_str().filter(|v| !v.is_empty()).map(str::to_owned),
             filters: None,
@@ -651,6 +706,7 @@ impl Variable {
             switch: false,
             groups: false,
             options: Vec::new(),
+            parts: Vec::new(),
             picked: vec![value.to_owned()],
             all_value: None,
             filters: None,
@@ -663,21 +719,46 @@ impl Variable {
         self.picked.first().map(String::as_str).unwrap_or_default()
     }
 
+    /// The picked values, every listed one when All is picked.
+    fn values(&self) -> Vec<&str> {
+        if self.picked.iter().any(|v| v == ALL) {
+            let listed = self.options.iter().filter(|o| o.1 != ALL);
+            return listed.map(|o| o.1.as_str()).collect();
+        }
+        self.picked.iter().map(String::as_str).collect()
+    }
+
+    /// The value at a position, `${v.0}`, or a property of each value, `${v.region}`. `None` when
+    /// there is no such thing.
+    fn part(&self, path: &str) -> Option<Self> {
+        let values = self.values();
+        let found: Vec<String> = match path.parse::<usize>() {
+            Ok(at) => values.get(at).map(|v| (*v).to_owned()).into_iter().collect(),
+            Err(_) => values
+                .iter()
+                .filter_map(|value| self.parts.iter().find(|part| part.0 == *value))
+                .map(|(_, own)| match &own[path] {
+                    // A property inside another one.
+                    Value::Null => text(path.split('.').fold(own, |own, key| &own[key])),
+                    found => text(found),
+                })
+                .filter(|found| !found.is_empty())
+                .collect(),
+        };
+        (!found.is_empty()).then(|| Self {
+            multi: self.multi && found.len() > 1,
+            picked: found,
+            ..Self::single(&self.name, "")
+        })
+    }
+
     fn written(&self, asked: &str, style: Style) -> String {
         let (format, argument) = asked.split_once(':').unwrap_or((asked, ""));
         let all = self.picked.iter().any(|v| v == ALL);
         if all && let Some(value) = &self.all_value {
             return value.clone();
         }
-        let values: Vec<&str> = if all {
-            self.options
-                .iter()
-                .filter(|o| o.1 != ALL)
-                .map(|o| o.1.as_str())
-                .collect()
-        } else {
-            self.picked.iter().map(String::as_str).collect()
-        };
+        let values = self.values();
         let shown = || {
             let texts = self.options.iter().filter(|o| o.2).map(|o| o.0.as_str());
             let texts: Vec<&str> = texts.collect();
@@ -810,6 +891,12 @@ impl Variables {
                 let format = group(2).or(group(4)).unwrap_or_default();
                 if let Some(variable) = self.list.iter().find(|v| v.name == name) {
                     return variable.written(format, style);
+                }
+                if let Some((of, path)) = name.split_once('.')
+                    && let Some(variable) = self.list.iter().find(|v| v.name == of)
+                {
+                    let part = variable.part(path);
+                    return part.map_or_else(|| found[0].to_owned(), |part| part.written(format, style));
                 }
                 // The step an interval variable picks on its own.
                 if let Some(step) = name.strip_prefix("__auto_interval_").and_then(|of| self.automatic(of)) {
@@ -1039,6 +1126,7 @@ mod tests {
                 switch: false,
                 groups: false,
                 options,
+                parts: vec![("a.b".into(), json!({ "region": "eu", "of": { "team": "ops" } }))],
                 picked: picked.iter().map(|v| (*v).to_owned()).collect(),
                 all_value: None,
                 filters: None,
@@ -1096,6 +1184,24 @@ mod tests {
         let kept = filtered(found.clone(), "^O", true).unwrap();
         assert_eq!(kept, [("One".into(), "1".into())]);
         assert!(filtered(found, "^O", false).unwrap().is_empty());
+        let named = |pattern: &str| filtered(vec![("web 1".into(), "web 1".into())], pattern, false).unwrap();
+        let both = named(r"(?<value>\w+) (?<text>\d)");
+        assert_eq!(both, [("1".into(), "web".into())]);
+        assert_eq!(named(r"(?<text>\w+)"), [("web".into(), "web".into())]);
+    }
+
+    #[test]
+    fn a_value_is_read_by_its_place_and_its_properties() {
+        let vars = one(true, &["a.b", "o'k"]);
+        for (written, expected) in [
+            ("${h.0}", "a.b"),
+            ("${h.1:raw}", "o'k"),
+            ("${h.region}", "eu"),
+            ("${h.of.team:doublequote}", "\"ops\""),
+            ("${h.7} ${h.none}", "${h.7} ${h.none}"),
+        ] {
+            assert_eq!(vars.fill(written, Style::Raw), expected);
+        }
     }
 
     #[test]
