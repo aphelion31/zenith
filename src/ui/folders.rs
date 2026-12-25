@@ -19,7 +19,7 @@ use sqlx::PgPool;
 use super::{Base, Shell, open, page, problem};
 use crate::{
     AppState,
-    dashboards::{annotations, folders, permissions, sharing, store},
+    dashboards::{annotations, folders, permissions, sharing, store, templates},
     error::Error,
     session::Session,
 };
@@ -478,6 +478,7 @@ async fn change_board(
             "permissions" => {
                 let _ = permissions::dashboard_set(who, state, path, Json(parsed(grants(&form))?)).await?;
             }
+            "template" => templates::keep(&pool, &who, &uid, &field("name")).await?,
             "delete" if field("confirm") == "yes" => {
                 let _ = store::remove(who, state, path).await?;
                 return Ok("/dashboards".to_owned());

@@ -1906,7 +1906,7 @@ toggle	grafana.cmdkHybridSearchSkipRerank	n/a	Semantic ranking by the upstream u
 toggle	grafana.configFromQueryDynamicName	done
 toggle	grafana.correlationsSkipLegacy	n/a	Switches a step of an upstream data migration, Zenith has no old data to move
 toggle	grafana.cujTracking	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
-toggle	grafana.customDashboardTemplates	todo	Missing: dashboard templates of your own
+toggle	grafana.customDashboardTemplates	done
 toggle	grafana.customizableMegaMenu	done	Entries of the header are left out per person on /bookmarks
 toggle	grafana.dashboardAutoGridDefault	done
 toggle	grafana.dashboardComposer	n/a	Depends on the hosted upstream assistant service

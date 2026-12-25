@@ -13,6 +13,7 @@ pub(crate) mod schema_v2;
 pub mod search;
 pub(crate) mod sharing;
 pub mod store;
+pub mod templates;
 pub(crate) mod trash;
 pub(crate) mod variables;
 
