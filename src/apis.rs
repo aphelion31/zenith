@@ -54,28 +54,46 @@ const NOT_FOUND: Error = Error::new(StatusCode::NOT_FOUND, "Not found");
 const BAD: Error = Error::new(StatusCode::BAD_REQUEST, "The request is not one this server answers");
 
 pub fn router() -> Router<AppState> {
-    let dashboards = "/apis/dashboard.grafana.app/{version}/namespaces/{namespace}/dashboards";
-    let preferences = "/apis/preferences.grafana.app/v1/namespaces/{namespace}/preferences";
-    let storage = "/apis/userstorage.grafana.app/v0alpha1/namespaces/{namespace}/user-storage";
     Router::new()
         .route("/apis", get(groups))
         .route("/apis/{group}", get(group))
         .route("/apis/{group}/", get(group))
-        .route(dashboards, get(dashboard_list).post(dashboard_create))
         .route(
-            &format!("{dashboards}/{{name}}"),
+            "/apis/dashboard.grafana.app/{version}/namespaces/{namespace}/dashboards",
+            get(dashboard_list).post(dashboard_create),
+        )
+        .route(
+            "/apis/dashboard.grafana.app/{version}/namespaces/{namespace}/dashboards/{name}",
             get(dashboard).put(dashboard_update).delete(dashboard_delete),
         )
-        .route(&format!("{dashboards}/{{name}}/dto"), get(dashboard_dto))
-        .route(preferences, get(preferences_list))
-        .route(&format!("{preferences}/merged"), get(preferences_merged))
         .route(
-            &format!("{preferences}/{{name}}"),
+            "/apis/dashboard.grafana.app/{version}/namespaces/{namespace}/dashboards/{name}/dto",
+            get(dashboard_dto),
+        )
+        .route(
+            "/apis/preferences.grafana.app/v1/namespaces/{namespace}/preferences",
+            get(preferences_list),
+        )
+        .route(
+            "/apis/preferences.grafana.app/v1/namespaces/{namespace}/preferences/merged",
+            get(preferences_merged),
+        )
+        .route(
+            "/apis/preferences.grafana.app/v1/namespaces/{namespace}/preferences/{name}",
             get(preferences_read).patch(preferences_patch),
         )
-        .route(storage, post(storage_create))
-        .route(&format!("{storage}/"), post(storage_create))
-        .route(&format!("{storage}/{{name}}"), get(storage_read).patch(storage_patch))
+        .route(
+            "/apis/userstorage.grafana.app/v0alpha1/namespaces/{namespace}/user-storage",
+            post(storage_create),
+        )
+        .route(
+            "/apis/userstorage.grafana.app/v0alpha1/namespaces/{namespace}/user-storage/",
+            post(storage_create),
+        )
+        .route(
+            "/apis/userstorage.grafana.app/v0alpha1/namespaces/{namespace}/user-storage/{name}",
+            get(storage_read).patch(storage_patch),
+        )
         .route(
             "/apis/iam.grafana.app/v0alpha1/namespaces/{namespace}/display",
             get(display),
@@ -171,7 +189,7 @@ struct About {
 async fn about(pool: &PgPool, org_id: i64, uid: &str) -> Result<About, Error> {
     sqlx::query_as(
         "SELECT d.id, f.uid AS folder, d.version, d.created_by, d.updated_by, d.created_at, d.updated_at,
-                p.uid IS NOT NULL AS managed, coalesce(p.locked, false) AS locked
+                p.uid IS NOT NULL AS managed, coalesce((to_jsonb(p) ->> 'locked')::boolean, false) AS locked
          FROM dashboard d
          LEFT JOIN folder f ON f.id = d.folder_id
          LEFT JOIN provisioned p ON p.org_id = d.org_id AND p.kind = 'dashboards' AND p.uid = d.uid
