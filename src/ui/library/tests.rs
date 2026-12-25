@@ -221,3 +221,15 @@ async fn a_person_sees_only_the_mail_sent_to_them(pool: PgPool) {
     assert!(status == 200 && html.contains("Disk full"), "{html}");
     assert!(!html.contains("Replica late"), "{html}");
 }
+
+#[sqlx::test]
+async fn the_public_links_list_points_to_the_page(pool: PgPool) {
+    board(&pool, "d1", "Wall").await;
+    let path = "/api/dashboards/uid/d1/public-dashboards";
+    let link = call(&pool, "POST", path, ADMIN, Some(json!({ "isEnabled": true })))
+        .await
+        .1;
+    let (_, _, html) = send(&pool, "superadmin", "/dashboards/shared", None).await;
+    let page = format!("href=\"/public-dashboards/{}\"", link["accessToken"].as_str().unwrap());
+    assert!(html.contains(&page), "{html}");
+}
