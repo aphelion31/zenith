@@ -20,7 +20,8 @@ await mkdir(output, { recursive: true });
 const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 const browser = await chromium.launch({
   headless: true,
-  args: ['--disable-gpu', '--disable-lcd-text', '--disable-skia-runtime-opts'],
+  args: ['--disable-gpu', '--disable-lcd-text', '--disable-skia-runtime-opts',
+    '--disable-threaded-animation', '--disable-threaded-scrolling', '--disable-features=PaintHolding'],
 });
 const rows = [];
 try {
@@ -75,7 +76,10 @@ try {
             try {
               await page.goto(route, { waitUntil: 'domcontentloaded', timeout: 30000 });
               await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
-              await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}' });
+              await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important} svg *{animation:none!important;transition:none!important}' });
+              await page.evaluate(() => {
+                document.querySelectorAll('svg').forEach((svg) => svg.pauseAnimations());
+              });
               await page.evaluate(() => document.fonts.ready);
               await wait(3000);
               const path = `${output}/${id}-${side}.png`;
