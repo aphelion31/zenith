@@ -72,6 +72,10 @@ for (const root of [path.join(src, 'public/app/plugins/panel'), path.join(src, '
         const own = fs.existsSync(path.join(frontend, 'app/plugins/datasource', plugin.id, 'dist/module.js'));
         plugin.baseUrl = `public/app/plugins/datasource/${own ? `${plugin.id}/dist` : name}`;
         plugin.module = own ? `${plugin.baseUrl}/module.js` : `core:plugin/${name}`;
+        // As a script tag: the other way evaluates the file, which the page's policy forbids. The
+        // frontend only looks the strategy up for a plugin that names a version.
+        plugin.loadingStrategy = 'script';
+        if (!plugin.info.version || plugin.info.version.startsWith('%')) plugin.info.version = require(path.join(src, 'package.json')).version;
         for (const [size, logo] of Object.entries(plugin.info?.logos ?? {})) {
           if (logo) plugin.info.logos[size] = `${plugin.baseUrl}/${logo}`;
         }
