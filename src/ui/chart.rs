@@ -1765,10 +1765,9 @@ mod tests {
         // Bars keep the width of one step and stand where their time is.
         late.kind = Kind::Bar;
         let html = late.render().unwrap();
-        assert!(
-            html.contains(&format!("data-span=\"{} {}\"", T0 - 510, T0 + 150)),
-            "{html}"
-        );
+        for edge in [T0 - 510, T0 + 150] {
+            assert!(html.contains(&format!("data-t=\"{edge}\"")), "{html}");
+        }
     }
 
     fn chart(kind: Kind, values: &[Option<f64>]) -> Chart {

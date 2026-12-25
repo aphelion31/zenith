@@ -1980,7 +1980,7 @@ mod tests {
     #[test]
     fn bar_gauges_take_gradients_sizes_and_sparklines() {
         let steps = json!([{ "color": "green", "value": null }, { "color": "red", "value": 80 }]);
-        let json = json!({ "type": "bargauge", "fieldConfig": { "defaults": { "thresholds": { "steps": steps } } },
+        let json = json!({ "type": "bargauge", "fieldConfig": { "defaults": { "max": 100, "thresholds": { "steps": steps } } },
             "options": { "displayMode": "gradient", "minVizHeight": 40, "sparkline": true } });
         let html = render(json, &[series("api", &[10.0, 90.0])], &[]);
         for part in [
@@ -2282,7 +2282,7 @@ mod tests {
     fn single_values_follow_their_display_options() {
         let steps = json!([{ "color": "green", "value": null }, { "color": "red", "value": 80 }]);
         let json = json!({ "type": "bargauge",
-            "fieldConfig": { "defaults": { "thresholds": { "steps": steps } } },
+            "fieldConfig": { "defaults": { "max": 100, "thresholds": { "steps": steps } } },
             "options": { "orientation": "vertical", "displayMode": "lcd", "showUnfilled": false,
                 "text": { "valueSize": 60 }, "reduceOptions": { "values": true, "limit": 2 } } });
         let html = render(json, &[series("api", &[10.0, 90.0, 30.0])], &[]);
@@ -2442,7 +2442,8 @@ mod tests {
 
     #[test]
     fn a_whole_ring_gauge_and_heat_values_in_their_unit() {
-        let json = json!({ "type": "gauge", "options": { "shape": "circle", "effects": { "barGlow": true } } });
+        let json = json!({ "type": "gauge", "fieldConfig": { "defaults": { "max": 100 } },
+            "options": { "shape": "circle", "effects": { "barGlow": true } } });
         let html = render(json, &[series("a", &[50.0])], &[]);
         assert!(
             html.contains("stroke-dasharray=\"50 100\"") && html.contains("bar-glow"),
