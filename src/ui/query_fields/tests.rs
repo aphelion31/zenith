@@ -120,3 +120,40 @@ fn the_logs_builder_writes_the_kql() {
         "{query}"
     );
 }
+
+#[test]
+fn boxes_wait_for_a_choice_the_form_offers() {
+    let mut used = std::collections::HashSet::new();
+    for kind in [
+        "testdata",
+        "cloudwatch",
+        "grafana-azure-monitor-datasource",
+        "stackdriver",
+        "jaeger",
+        "pyroscope",
+    ] {
+        let shown = inputs(fields(kind), &json!({}), "q.");
+        for x in &shown {
+            let Some((by, choices)) = &x.when else { continue };
+            let decider = shown.iter().find(|d| d.name == *by).unwrap();
+            assert!(decider.when.is_none(), "{kind} {}", decider.label);
+            for choice in choices.split('|') {
+                assert!(
+                    decider.options.iter().any(|o| o.0 == choice),
+                    "{kind} {} {choice}",
+                    x.label
+                );
+            }
+            used.insert(x.label);
+        }
+    }
+    assert!(
+        used.contains("Random walk: noise") && used.contains("Logs builder: most rows"),
+        "{used:?}"
+    );
+    // The built-in source draws its query type outside this table.
+    let live = &inputs(fields("-- Grafana --"), &json!({}), "q0.")[0];
+    assert_eq!(live.when, Some(("q0.queryType".to_owned(), "measurements".to_owned())));
+    // A search of another source has the same label and its own choice, a source without the box none.
+    assert!(inputs(fields("tempo"), &json!({}), "").iter().all(|x| x.when.is_none()));
+}

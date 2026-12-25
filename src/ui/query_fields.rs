@@ -707,6 +707,52 @@ fn typed_value(shape: Shape, typed: &str) -> Value {
     }
 }
 
+/// What a box is for, by the start of its label: the box that decides, the labels, and the choices
+/// they count for. The first match holds.
+const WHEN: &[(&str, &str, &[&str])] = &[
+    (
+        "scenarioId",
+        "Random walk: ",
+        &["random_walk", "random_walk_table", "random_walk_with_error"],
+    ),
+    ("scenarioId", "CSV file", &["csv_file"]),
+    ("scenarioId", "CSV", &["csv_content"]),
+    ("scenarioId", "Points: ", &["manual_entry"]),
+    ("scenarioId", "Pulse: ", &["predictable_pulse"]),
+    ("scenarioId", "Wave: ", &["predictable_csv_wave"]),
+    ("scenarioId", "Log lines", &["logs", "annotations"]),
+    ("scenarioId", "Logs: ", &["logs"]),
+    ("scenarioId", "Node graph: ", &["node_graph"]),
+    ("scenarioId", "Trace: ", &["trace"]),
+    ("scenarioId", "Exemplars", &["exemplars"]),
+    ("scenarioId", "US states: ", &["usa"]),
+    ("scenarioId", "Frames as", &["raw_frame"]),
+    (
+        "scenarioId",
+        "Message of",
+        &["errors_and_notices", "error_with_source", "flaky_query"],
+    ),
+    ("scenarioId", "Chance of", &["flaky_query"]),
+    ("scenarioId", "Error source", &["error_with_source"]),
+    ("queryMode", "Metrics", &[""]),
+    ("queryMode", "Logs: ", &["Logs"]),
+    ("queryMode", "Alarms: ", &["Annotations"]),
+    ("queryType", "Metrics: ", &[""]),
+    ("queryType", "Logs", &["Azure Log Analytics"]),
+    ("queryType", "Resource graph", &["Azure Resource Graph"]),
+    ("queryType", "Traces: ", &["Azure Traces"]),
+    ("queryType", "Filters", &[""]),
+    ("queryType", "PromQL: ", &["promQL"]),
+    ("queryType", "MQL", &["timeSeriesQuery"]),
+    ("queryType", "Objective: ", &["slo"]),
+    ("queryType", "Search: ", &["search"]),
+    ("queryType", "Heatmap of", &["heatmap"]),
+    ("queryType", "Live measurements: ", &["measurements"]),
+    ("queryType", "Annotations: ", &["annotations"]),
+    ("queryType", "Annotations and", &["annotations", "search"]),
+    ("queryType", "Time region: ", &["timeRegions"]),
+];
+
 /// One box of a query form.
 pub(super) struct Input {
     pub(super) name: String,
@@ -715,6 +761,10 @@ pub(super) struct Input {
     pub(super) shape: &'static str,
     pub(super) value: String,
     pub(super) options: Vec<(String, String)>,
+    /// What an unset tick box means.
+    pub(super) unset: bool,
+    /// The box that decides whether this one counts, and its choices for which it does.
+    pub(super) when: Option<(String, String)>,
 }
 
 /// The boxes of `fields` for a stored target, named `prefix` and the path.
@@ -744,6 +794,17 @@ pub(super) fn inputs(fields: &[Field], target: &Value, prefix: &str) -> Vec<Inpu
                 shape: name,
                 value,
                 options,
+                unset: matches!(shape, Tick(true)),
+                when: WHEN
+                    .iter()
+                    .find(|(by, start, _)| {
+                        // The page draws the query type of the built-in source itself.
+                        label.starts_with(start)
+                            && fields
+                                .iter()
+                                .any(|f| f.0 == *by || (f.0 == "channel" && *by == "queryType"))
+                    })
+                    .map(|(by, _, choices)| (format!("{prefix}{by}"), choices.join("|"))),
             }
         })
         .collect()
