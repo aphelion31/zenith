@@ -46,6 +46,7 @@ fn convert(spec: &Value) -> Value {
         "editable",
         "links",
         "liveNow",
+        "hideControlsInKiosk",
         "preferences",
     ] {
         keep(&mut board, key, &spec[key]);
@@ -325,10 +326,28 @@ fn variable(one: &Value) -> Value {
     out
 }
 
+/// The stored dashboard as a version 1 file: unchanged, in its envelope.
+pub fn version_one(board: &Value) -> Value {
+    let mut spec = board.clone();
+    let name = spec.as_object_mut().and_then(|map| {
+        map.remove("id");
+        map.remove("uid")
+    });
+    json!({ "apiVersion": "dashboard.grafana.app/v1", "kind": "Dashboard", "metadata": { "name": name }, "spec": spec })
+}
+
 /// The stored dashboard as a version 2 file, in its envelope.
 pub fn version_two(board: &Value) -> Value {
     let mut spec = json!({ "title": board["title"], "elements": {} });
-    for key in ["description", "tags", "editable", "links", "liveNow", "preferences"] {
+    for key in [
+        "description",
+        "tags",
+        "editable",
+        "links",
+        "liveNow",
+        "hideControlsInKiosk",
+        "preferences",
+    ] {
         keep(&mut spec, key, &board[key]);
     }
     spec["cursorSync"] = json!(match board["graphTooltip"].as_u64() {

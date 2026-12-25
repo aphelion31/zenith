@@ -9,7 +9,7 @@ const VOID: [&str; 14] = [
 ];
 /// Elements that hold what a machine wrote or a person typed, never words of ours.
 const LITERAL: [&str; 5] = ["script", "style", "pre", "code", "textarea"];
-const READ: [&str; 4] = ["title", "aria-label", "placeholder", "alt"];
+const READ: [&str; 5] = ["title", "aria-label", "placeholder", "alt", "data-name"];
 
 /// The five escapes askama writes, plus the named ones our templates use.
 fn unescape(text: &str) -> String {

@@ -380,9 +380,9 @@ async fn today_starts_at_midnight_of_the_named_zone(pool: PgPool) {
     let (status, out) = call(&pool, "PATCH", "/api/org/preferences", ADMIN, Some(body)).await;
     assert_eq!(status, 200, "{out}");
     let (_, _, html) = send(&pool, "user", "/d/z?from=now/d&to=now/d", None).await;
-    let link = html
-        .split("/d/z?from=")
-        .find(|part| part.starts_with(|c: char| c.is_ascii_digit()));
+    // The link to share, not one of the steps beside the picker.
+    let link = html.split("\">Link to this time range").next();
+    let link = link.and_then(|before| before.rsplit("/d/z?from=").next());
     let from: i64 = link.unwrap().split('&').next().unwrap().parse().unwrap();
     assert_eq!(from.rem_euclid(86_400_000), 17 * 3_600_000, "{html}");
     assert!(html.contains("From, Asia/Jakarta"), "{html}");
@@ -1533,4 +1533,160 @@ async fn custom_values_are_taken_when_the_variable_says_so(pool: PgPool) {
         html.contains("open=zzz") && html.contains("shut=a") && html.contains("zone=browser"),
         "{html}"
     );
+}
+
+#[test]
+fn a_time_takes_several_steps_and_dates_can_be_typed() {
+    // Thursday 2026-12-24 09:00 UTC, 16:00 in Jakarta.
+    let now = 1_798_102_800_000;
+    let at = |zone, value, end| {
+        let ms = Calendar::of(&json!({}), zone).instant(value, now, end).unwrap();
+        DateTime::from_timestamp_millis(ms).unwrap().to_rfc3339()
+    };
+    assert_eq!(at(Tz::Asia__Jakarta, "now/d+8h", false), "2026-12-24T01:00:00+00:00");
+    assert_eq!(at(Tz::UTC, "now-1M/M", false), "2026-11-01T00:00:00+00:00");
+    assert_eq!(at(Tz::UTC, "now-1d/d+90m", false), "2026-12-23T01:30:00+00:00");
+    assert_eq!(at(Tz::UTC, "2026-12-24 07:00:30", false), "2026-12-24T07:00:30+00:00");
+    assert_eq!(at(Tz::UTC, "2026-12-24", false), "2026-12-24T00:00:00+00:00");
+    assert_eq!(at(Tz::UTC, "2026-12-24", true), "2026-12-24T23:59:59.999+00:00");
+    let shown = |pairs: &[(&str, &str)]| {
+        let params = pairs.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())).collect();
+        when(&params, &json!({}), now, None)
+    };
+    assert_eq!(shown(&[("from", "13h")]).from, "now-13h");
+    let around = shown(&[("time", "1000000"), ("time.window", "2000")]).range;
+    assert_eq!((around.from, around.to), (999_000, 1_001_000));
+}
+
+#[sqlx::test]
+async fn the_address_chooses_how_a_dashboard_is_looked_at(pool: PgPool) {
+    source(&pool).await;
+    save(
+        &pool,
+        json!({ "uid": "k", "title": "Looks", "hideControlsInKiosk": false, "panels": [
+            { "id": 2, "type": "row", "title": "More", "collapsed": false, "gridPos": { "x": 0, "y": 0, "w": 24, "h": 1 } },
+            panel(1, "timeseries", "Load", "1,2,3") ] }),
+    )
+    .await;
+    let page = async |query: &str| {
+        let (status, _, html) = send(&pool, "user", &format!("/d/k{query}"), None).await;
+        assert_eq!(status, 200, "{html}");
+        html.replace("&#38;", "&")
+    };
+    let html = page("").await;
+    for part in [
+        "data-key=\"t left\"",
+        "data-key=\"t -\"",
+        "data-key=\"d r\"",
+        "data-key=\"d k\"",
+        "data-key=\"d e\"",
+        "data-key=\"d c\"",
+        "data-key=\"v\"",
+        "data-time-copy",
+        // A drag over a chart needs both.
+        "data-zoom",
+        "data-span=",
+        "theme=light",
+        "theme=dark",
+        "class=\"top\"",
+        "/static/board.js",
+    ] {
+        assert!(html.contains(part), "missing {part} in {html}");
+    }
+    let html = page("?kiosk=1&fit=1").await;
+    assert!(
+        html.contains("class=\"fit\"") && html.contains("class=\"toolbar\""),
+        "{html}"
+    );
+    assert!(!html.contains("class=\"top\""), "{html}");
+    let html = page("?_dash.hideTimePicker=1").await;
+    assert!(!html.contains("popovertarget=\"time-menu\"") && !html.contains("data-key=\"d r\""));
+    let html = page("?from=1798070400000&to=1798074000000&timezone=Asia/Jakarta").await;
+    assert!(html.contains("From, Asia/Jakarta"), "{html}");
+    let html = page("?time=1798070400000&time.window=3600000").await;
+    assert!(html.contains("data-t=\"1798068600\""), "{html}");
+    let html = page("?from=now-6h&to=now&refresh=auto").await;
+    assert!(
+        html.contains("Refresh: automatic") && html.contains("hx-trigger=\"every "),
+        "{html}"
+    );
+
+    let mut board = stored(&pool, "k").await;
+    board["hideControlsInKiosk"] = json!(true);
+    let exported = crate::dashboards::schema_v2::version_two(&board).to_string();
+    assert!(exported.contains("\"hideControlsInKiosk\":true"), "{exported}");
+    save(&pool, board).await;
+    let html = page("?kiosk=1").await;
+    assert!(
+        html.contains("class=\"leave\"") && !html.contains("class=\"toolbar\""),
+        "{html}"
+    );
+}
+
+#[sqlx::test]
+async fn query_variables_name_their_columns_and_parts(pool: PgPool) {
+    source(&pool).await;
+    let rows = json!({ "scenarioId": "csv_content", "csvContent": "name,id,zone\nWeb,w1,eu\n" }).to_string();
+    save(
+        &pool,
+        json!({ "uid": "q", "title": "Q",
+        "templating": { "list": [{ "name": "v", "type": "query", "datasource": { "uid": "test" },
+            "query": { "query": rows, "meta": { "textField": "name", "valueField": "id" } } }] },
+        "panels": [{ "id": 1, "type": "text", "options": { "content":
+            "got=${v:raw} text=${v:text} first=${v.0} zone=${v.zone} ms=$__rate_interval_ms ns=$__namespace" } }] }),
+    )
+    .await;
+    let (_, _, html) = send(&pool, "user", "/d/q?from=now-5m&to=now", None).await;
+    assert!(
+        html.contains("got=w1 text=Web first=w1 zone=eu ms=60000 ns=default"),
+        "{html}"
+    );
+    let (_, _, html) = send(&pool, "superadmin", "/dashboard/settings/q?tab=variables&item=0", None).await;
+    assert!(
+        html.contains("Where it is used") && html.contains("<li translate=\"no\">(no name)</li>"),
+        "{html}"
+    );
+}
+
+#[sqlx::test]
+async fn a_dashboard_is_written_and_read_as_code(pool: PgPool) {
+    save(&pool, json!({ "uid": "code", "title": "As code", "panels": [] })).await;
+    for (schema, version) in [("v1", "v1"), ("v2", "v2")] {
+        let path = format!("/dashboard/export/code?schema={schema}&format=yaml");
+        let (status, _, file) = send(&pool, "superadmin", &path, None).await;
+        assert_eq!(status, 200, "{file}");
+        assert!(
+            file.contains(&format!("apiVersion: dashboard.grafana.app/{version}")),
+            "{file}"
+        );
+        // What was exported goes back in, as YAML.
+        let form = format!("overwrite=on&json={}", encode(&file));
+        let (status, to, html) = send(&pool, "superadmin", "/dashboard/import", Some(&form)).await;
+        assert_eq!((status, to.as_str()), (303, "/d/code"), "{html}");
+
+        let path = format!("/dashboard/settings/code?tab=json&schema={schema}");
+        let (_, _, html) = send(&pool, "superadmin", &path, None).await;
+        assert!(html.contains(&format!("dashboard.grafana.app/{version}")), "{html}");
+    }
+    // A file from elsewhere pasted over this dashboard does not rename it.
+    let file = json!({ "apiVersion": "dashboard.grafana.app/v1", "metadata": { "name": "other" },
+                       "spec": { "title": "Renamed", "panels": [] } });
+    let board = stored(&pool, "code").await;
+    let form = format!(
+        "tab=json&version={}&json={}",
+        board["version"],
+        encode(&file.to_string())
+    );
+    let (status, _, html) = send(&pool, "superadmin", "/dashboard/settings/code", Some(&form)).await;
+    assert_eq!(status, 303, "{html}");
+    assert_eq!(stored(&pool, "code").await["title"], "Renamed");
+}
+
+#[sqlx::test]
+async fn explore_copies_and_pastes_a_time_range_by_keys(pool: PgPool) {
+    source(&pool).await;
+    let (_, _, html) = send(&pool, "superadmin", "/explore", None).await;
+    assert!(html.contains("data-time-copy data-key=\"t c\"") && html.contains("data-time-paste data-key=\"t v\""));
+    let (_, _, script) = send(&pool, "user", "/static/board.js", None).await;
+    assert!(script.contains("requestSubmit") && script.contains("data-time-paste"));
 }

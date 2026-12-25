@@ -27,6 +27,9 @@ pub(crate) struct Item {
     value: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     title: Option<String>,
+    /// How long it stays, when not as long as the playlist says. A bare number counts seconds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    interval: Option<String>,
     /// Only used to sort on the way in, the stored list is the order.
     #[serde(default, skip_serializing)]
     order: i64,
@@ -40,12 +43,27 @@ pub(crate) struct Playlist {
     items: Vec<Item>,
 }
 
+/// Seconds one dashboard of a playlist stays: `500ms`, `30s`, `5m`, `1h` or a bare number of seconds.
+pub(crate) fn item_time(text: &str) -> Option<u64> {
+    if let Ok(seconds) = text.parse() {
+        return Some(seconds).filter(|s| *s > 0);
+    }
+    text.ends_with(['s', 'm', 'h'])
+        .then(|| crate::data::query::duration(text))?
+        .map(|time| time.as_secs().max(1))
+}
+
 impl Playlist {
     fn checked(mut self) -> Result<Self, Error> {
         self.name = title(&self.name)?.to_owned();
         let count = self.interval.strip_suffix(['s', 'm', 'h']);
         if !count.is_some_and(|n| n.parse::<u32>().is_ok_and(|n| n > 0)) {
             return Err(bad("interval must look like 30s, 5m or 1h"));
+        }
+        for own in self.items.iter().filter_map(|item| item.interval.as_deref()) {
+            if !own.is_empty() && item_time(own).is_none() {
+                return Err(bad("the time of a dashboard must look like 30s, 5m or 1h"));
+            }
         }
         self.items.sort_by_key(|item| item.order);
         Ok(self)

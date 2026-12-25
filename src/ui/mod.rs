@@ -98,6 +98,11 @@ const ASSETS: &[(&str, &str, &str)] = &[
         include_str!("../../static/app.js"),
     ),
     (
+        "board.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../../static/board.js"),
+    ),
+    (
         "theme.js",
         "text/javascript; charset=utf-8",
         include_str!("../../static/theme.js"),
@@ -286,6 +291,8 @@ struct Shell {
     theme: Option<String>,
     /// The time range and variables of the page, which going to another dashboard keeps.
     carry: Vec<(String, String)>,
+    /// Only the page itself, without the menu around it.
+    kiosk: bool,
 }
 
 impl Shell {
@@ -379,6 +386,7 @@ fn problem(base: Base, status: StatusCode) -> Response {
         user: None,
         theme: None,
         carry: Vec::new(),
+        kiosk: false,
     };
     page(status, &Problem { shell, title, detail })
 }
@@ -418,6 +426,7 @@ async fn open(
         user: Some(user),
         theme: crate::platform::stored(pool, "users.default_theme").await,
         carry: Vec::new(),
+        kiosk: false,
     };
     Ok((shell, me))
 }

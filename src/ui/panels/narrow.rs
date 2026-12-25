@@ -1,5 +1,5 @@
-//! Values of a state timeline, status history or histogram as ad hoc filters of the dashboard:
-//! plain links that add one to the address. Main function: list. Side effects: none.
+//! The labels a chart shows as ad hoc filters of the dashboard: plain links that add a filter, its
+//! opposite or a split by the label to the address. Main function: list. Side effects: none.
 
 use std::collections::BTreeSet;
 
@@ -8,16 +8,27 @@ use askama::Template;
 use super::super::{dashboards::encode, table::Page};
 use crate::frame::{Frame, Values};
 
-const KINDS: [&str; 3] = ["state-timeline", "status-history", "histogram"];
+const KINDS: [&str; 7] = [
+    "timeseries",
+    "graph",
+    "barchart",
+    "piechart",
+    "state-timeline",
+    "status-history",
+    "histogram",
+];
 const MAX_FILTERS: usize = 100;
 
 #[derive(Template)]
 #[template(
-    source = r#"<details class="narrow"><summary>Filter the dashboard by a value</summary><ul>{% for (typed, url) in links %}<li><a class="link" href="{{ url }}">Only {{ typed }}</a></li>{% endfor %}</ul></details>"#,
+    source = r#"<details class="narrow"><summary>Filter the dashboard by a value</summary><ul>{% for (typed, only, without) in links %}<li><a class="link" href="{{ only }}">Only {{ typed }}</a> <a class="link" href="{{ without }}">Without {{ typed }}</a></li>{% endfor %}{% for (label, url) in splits %}<li><a class="link" href="{{ url }}">Split by {{ label }}</a></li>{% endfor %}</ul></details>"#,
     ext = "html"
 )]
 struct View {
-    links: Vec<(String, String)>,
+    /// (label=value, the address with only it, the address without it)
+    links: Vec<(String, String, String)>,
+    /// (label, the address split by it), when the variable groups.
+    splits: Vec<(String, String)>,
 }
 
 /// The names and values the series of a panel carry: their labels, and the words of text fields
@@ -40,8 +51,13 @@ fn found(frames: &[(String, Frame)]) -> BTreeSet<(&str, &str)> {
 }
 
 /// The links of one panel, empty for other panel types. `variable` is the ad hoc filter variable
-/// that reaches the panel's data source.
-pub fn list(kind: &str, variable: &str, page: &Page, frames: &[(String, Frame)]) -> askama::Result<String> {
+/// that reaches the panel's data source, `groups` whether it can also split by a label.
+pub fn list(
+    kind: &str,
+    (variable, groups): (&str, bool),
+    page: &Page,
+    frames: &[(String, Frame)],
+) -> askama::Result<String> {
     if !KINDS.contains(&kind) {
         return Ok(String::new());
     }
@@ -51,21 +67,30 @@ pub fn list(kind: &str, variable: &str, page: &Page, frames: &[(String, Frame)])
         .iter()
         .map(|(k, v)| format!("{}={}&", encode(k), encode(v)))
         .collect();
-    let links: Vec<(String, String)> = found(frames)
+    let added = |typed: &str| format!("?{kept}{}={}", encode(&parameter), encode(typed));
+    let found: Vec<(&str, &str)> = found(frames)
         .into_iter()
         // What the address could not say back as a filter is left out.
         .filter(|(name, _)| name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'))
         .take(MAX_FILTERS)
+        .collect();
+    let links: Vec<(String, String, String)> = found
+        .iter()
         .map(|(name, value)| {
             let typed = format!("{name}={value}");
-            let url = format!("?{kept}{}={}", encode(&parameter), encode(&typed));
-            (typed, url)
+            let (only, without) = (added(&typed), added(&format!("{name}!={value}")));
+            (typed, only, without)
         })
+        .collect();
+    let labels: BTreeSet<&str> = found.iter().filter(|_| groups).map(|(name, _)| *name).collect();
+    let splits = labels
+        .into_iter()
+        .map(|name| (name.to_owned(), added(&format!("by {name}"))))
         .collect();
     if links.is_empty() {
         return Ok(String::new());
     }
-    View { links }.render()
+    View { links, splits }.render()
 }
 
 #[cfg(test)]
@@ -82,12 +107,22 @@ mod tests {
             query: vec![("var-f".into(), "env=prod".into())],
             ..Page::default()
         };
-        let html = list("state-timeline", "f", &page, &frames).unwrap();
+        let html = list("timeseries", ("f", true), &page, &frames).unwrap();
         assert!(html.contains("Only job=api"), "{html}");
         assert!(
             html.contains("var-f=env%3Dprod") && html.contains("var-f=job%3Dapi"),
             "{html}"
         );
-        assert_eq!(list("gauge", "f", &page, &frames).unwrap(), "");
+        assert!(
+            html.contains("Without job=api") && html.contains("var-f=job%21%3Dapi"),
+            "{html}"
+        );
+        assert!(
+            html.contains("Split by job") && html.contains("var-f=by%20job"),
+            "{html}"
+        );
+        let html = list("barchart", ("f", false), &page, &frames).unwrap();
+        assert!(!html.contains("Split by"), "{html}");
+        assert_eq!(list("gauge", ("f", true), &page, &frames).unwrap(), "");
     }
 }

@@ -63,6 +63,19 @@ pub(super) struct Entry {
     pub hidden: bool,
 }
 
+impl Entry {
+    /// The keys that open it from anywhere.
+    pub fn keys(&self) -> Option<&'static str> {
+        Some(match self.section {
+            "now" => "g h",
+            "dashboards" => "g d",
+            "alerts" => "g a",
+            "explore" => "g e",
+            _ => return None,
+        })
+    }
+}
+
 pub(super) fn menu(preferences: &Value, is_admin: bool) -> Vec<Entry> {
     let hidden = preferences["navbar"]["hiddenUrls"].as_array();
     let entries = MENU.into_iter().filter(|entry| is_admin || entry.0 != "/admin");

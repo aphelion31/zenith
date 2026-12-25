@@ -2,15 +2,16 @@
 {% block title %}{{ title }} | {{ name }} | Zenith{% endblock %}
 {% block named %} translate="no"{% endblock %}
 {% block content %}
-<meta http-equiv="refresh" content="{{ seconds }};url={{ next }}">
-<div class="heading">
+{% if !paused %}<meta http-equiv="refresh" content="{{ seconds }};url={{ next }}">{% endif %}
+<div class="heading{% if shell.kiosk %} leave{% endif %}">
   <h1 translate="no">{{ name }}: {{ title }}</h1>
   <nav class="row" aria-label="Playlist">
-    <span class="muted">{{ at }} of {{ count }}, {{ seconds }} seconds each</span>
-    <a class="btn" data-variant="outline" href="{{ previous }}">Previous</a>
-    <a class="btn" data-variant="outline" href="{{ next }}">Next</a>
-    <a class="btn" data-variant="ghost" href="{{ shell.base.url("/playlists") }}">Stop</a>
+    <span class="muted">{% if paused %}{{ at }} of {{ count }}, paused{% else %}{{ at }} of {{ count }}, {{ seconds }} seconds here{% endif %}</span>
+    <a class="btn" data-variant="outline" href="{{ previous }}" data-key="left">Previous</a>
+    <a class="btn" data-variant="outline" href="{{ pause }}" data-key="space">{% if paused %}Continue{% else %}Pause{% endif %}</a>
+    <a class="btn" data-variant="outline" href="{{ next }}" data-key="right">Next</a>
+    <a class="btn" data-variant="ghost" href="{{ stop }}" data-key="esc">Stop</a>
   </nav>
 </div>
-<iframe class="playing" src="{{ frame }}" title="{{ title }}" translate="no"></iframe>
+<iframe class="playing{% if shell.kiosk %} whole{% endif %}" src="{{ frame }}" title="{{ title }}" translate="no"></iframe>
 {% endblock %}
