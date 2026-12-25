@@ -1128,7 +1128,7 @@ async fn draw_panel(
         edit: None,
         row: None,
         links: Vec::new(),
-        about: text(&panel["description"]),
+        about: crate::ui::markdown::render(&text(&panel["description"])),
         alone: None,
         grows: false,
         has_data: None,
@@ -1292,7 +1292,10 @@ async fn draw_panel(
                 map.remove("__geojson");
                 map.remove("__events");
             }
-            if kind == "candlestick" {
+            if matches!(
+                kind.as_str(),
+                "candlestick" | "heatmap" | "state-timeline" | "status-history"
+            ) {
                 panel["__events"] = events.iter().map(|e| json!([e.from, e.to, e.text])).collect();
             }
             if kind == "geomap" {

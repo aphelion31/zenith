@@ -2999,3 +2999,36 @@ Choose an uploaded picture	Escolher uma imagem enviada
 Use the address in the box	Usar o endereço da caixa
 Uploaded pictures	Imagens enviadas
 About this panel	Sobre este painel
+Each field has its own lowest and highest	Cada campo tem o próprio mínimo e máximo
+Colour of cells	Cor das células
+A hue	Um tom
+Colour of one colour cells	Cor das células de uma cor
+Strength grows	A intensidade cresce
+Along the curve	Pela curva
+Evenly	Uniformemente
+Number of strengths, 2 to 16	Número de intensidades, 2 a 16
+Faintest at	Mais fraco em
+Strongest at	Mais forte em
+Columns are set by	Colunas definidas por
+Size or number of columns	Tamanho ou número de colunas
+Value steps are set by	Faixas de valor definidas por
+Row names sit	Posição dos nomes das linhas
+At the top	Em cima
+In the middle	No meio
+At the bottom	Embaixo
+Name of the cell values	Nome dos valores das células
+Base of the row heights	Base das alturas das linhas
+Row heights linear around zero up to	Alturas lineares perto de zero até
+Unit of the axis	Unidade do eixo
+Decimals on the axis	Casas decimais do eixo
+Lowest value of the axis	Menor valor do eixo
+Highest value of the axis	Maior valor do eixo
+Turn the axis around	Inverter o eixo
+Scale sits	Posição da escala
+Width of the scale, in pixels	Largura da escala em pixels
+Hide in the drawing	Ocultar no desenho
+Hide in the legend	Ocultar na legenda
+Hide on hover	Ocultar ao passar o cursor
+Linear around zero up to	Linear perto de zero até
+Fill fades	O preenchimento esmaece
+Towards a lighter tone	Para um tom mais claro

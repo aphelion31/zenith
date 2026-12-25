@@ -12,13 +12,13 @@ use askama::Template;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde_json::Value;
 
-use super::chart::Exemplar;
 use super::dashboards::encode;
 use super::table::{Page, link_to};
 use super::{
     chart::{Chart, Kind, Series, clock, number, sparkline},
     follow::Followed,
     options::{self, Jump, Level, Look, Options, Stack, field_name, tone},
+    shared::{Annotations, Hide, Note},
 };
 use crate::frame::{Frame, Values};
 
@@ -33,6 +33,8 @@ mod dashlist;
 mod debug;
 pub(in crate::ui) mod fields;
 mod flamegraph;
+mod heat;
+pub(in crate::ui) use heat::heatmap;
 pub(in crate::ui) mod geolayers;
 pub(in crate::ui) mod geomap;
 mod geomap_style;
@@ -45,10 +47,10 @@ mod nodegraph;
 mod plot;
 pub(in crate::ui) mod standard;
 mod standard_look;
-mod statushistory;
 mod textrows;
 pub(in crate::ui) mod tiles;
 mod traces;
+mod tracks;
 mod trend;
 mod vector;
 mod xychart;
@@ -56,7 +58,7 @@ mod xychart;
 pub(super) use candlestick::times as candle_times;
 pub use fields::{apply as apply_options, form as option_boxes};
 pub use listing::Listing;
-pub(super) use statushistory::times as reading_times;
+pub(super) use tracks::times as reading_times;
 
 /// The panel types that list what Zenith holds instead of drawing query results.
 pub const LISTS: [&str; 5] = ["alertlist", "annolist", "dashlist", "news", "live"];
@@ -516,82 +518,104 @@ fn bar_keys(bars: &[Bar], series: &[Series], options: &Options) -> (Vec<&'static
 /// Most series a histogram counts apart.
 const MAX_SPLIT: usize = 10;
 
-pub(super) struct Part {
-    pub(super) style: usize,
-    pub(super) x: String,
-    pub(super) y: String,
-    pub(super) width: String,
-    pub(super) height: String,
-    pub(super) count: usize,
-}
-
-/// The series of a histogram counted apart, over the same steps: names, and per step its bars.
-fn split(series: &[Series], bins: &[Bin], stacked: bool) -> (Vec<String>, Vec<Vec<Part>>) {
-    let series = &series[..series.len().min(MAX_SPLIT)];
+/// How many readings of each series fall in each step, for the first few series.
+fn split(series: &[Series], bins: &[Bin]) -> Vec<Series> {
     let Some(first) = bins.first() else {
-        return (Vec::new(), Vec::new());
+        return Vec::new();
     };
-    let mut counts = vec![vec![0usize; series.len()]; bins.len()];
-    for (s, one) in series.iter().enumerate() {
+    let count = |one: &Series| {
+        let mut counts = vec![0usize; bins.len()];
         for v in one.points.iter().filter_map(|p| p.1) {
             if v.is_finite() && v.abs() < 1e300 {
-                counts[(((v - first.start) / first.size) as usize).min(bins.len() - 1)][s] += 1;
+                counts[(((v - first.start) / first.size) as usize).min(bins.len() - 1)] += 1;
             }
         }
+        counted_series(one.name.clone(), counts)
+    };
+    series.iter().take(MAX_SPLIT).map(count).collect()
+}
+
+/// Counts as the values of a bar chart, one per step.
+fn counted_series(name: String, counts: impl IntoIterator<Item = usize>) -> Series {
+    Series {
+        row_of: None,
+        name,
+        points: (0..).zip(counts.into_iter().map(|n| Some(n as f64))).collect(),
     }
-    let top = counts
-        .iter()
-        .map(|row| match stacked {
-            true => row.iter().sum(),
-            false => row.iter().copied().max().unwrap_or(0),
-        })
-        .max()
-        .unwrap_or(0)
-        .max(1) as f64;
-    let slot = 100.0 / bins.len() as f64;
-    let parts = counts
-        .into_iter()
-        .enumerate()
-        .map(|(i, row)| {
-            let mut under = 0.0;
-            row.into_iter()
-                .enumerate()
-                .map(|(s, count)| {
-                    let height = count as f64 / top * 100.0;
-                    let width = slot * 0.92 / if stacked { 1.0 } else { series.len() as f64 };
-                    let left = slot * i as f64 + if stacked { 0.0 } else { width * s as f64 };
-                    let y = 100.0 - height - under;
-                    if stacked {
-                        under += height;
-                    }
-                    Part {
-                        style: s % 4,
-                        x: pct(left),
-                        y: pct(y),
-                        width: pct(width),
-                        height: pct(height),
-                        count,
-                    }
-                })
-                .collect()
-        })
-        .collect();
-    (series.iter().map(|s| s.name.clone()).collect(), parts)
 }
 
 pub(super) struct Bin {
     /// Where the step begins and how wide it is.
     start: f64,
     size: f64,
-    /// The bars of each series, when they are counted apart.
-    pub(super) parts: Vec<Part>,
     pub(super) from: String,
     pub(super) to: String,
     pub(super) count: usize,
-    pub(super) x: String,
-    pub(super) y: String,
-    pub(super) width: String,
-    pub(super) height: String,
+}
+
+/// A histogram is a bar chart of the counts, so that legend, tooltip, axis and colours mean what
+/// they mean there. Unit, decimals, mappings and bounds of the field belong to the values that are
+/// counted, not to the counts.
+fn distribution(panel: &Panel) -> askama::Result<String> {
+    let chosen = &panel.json["options"];
+    let number = |key: &str| chosen[key].as_f64();
+    let values = Options::read(panel.json);
+    let kept: Vec<Series> = panel
+        .series
+        .iter()
+        .map(|s| Series {
+            row_of: None,
+            name: s.name.clone(),
+            points: s
+                .points
+                .iter()
+                .filter(|p| {
+                    p.1.is_none_or(|v| values.min.is_none_or(|m| v >= m) && values.max.is_none_or(|m| v <= m))
+                })
+                .copied()
+                .collect(),
+        })
+        .collect();
+    let bins = buckets(
+        &kept,
+        number("bucketSize"),
+        number("bucketOffset").unwrap_or_default(),
+        chosen["bucketCount"].as_u64().map(|c| c as usize),
+    );
+    let written = |v: f64| match values.map(Some(&v.to_string())) {
+        Some(mapped) => mapped.0,
+        None => values.number(v),
+    };
+    let names: Vec<String> = bins
+        .iter()
+        .map(|b| format!("{} to {}", written(b.start), written(b.start + b.size)))
+        .collect();
+    let series = match chosen["combine"] != true && kept.len() > 1 {
+        true => split(&kept, &bins),
+        false if bins.is_empty() => Vec::new(),
+        false => {
+            let name = match kept.as_slice() {
+                [one] => one.name.clone(),
+                _ => "Readings".into(),
+            };
+            vec![counted_series(name, bins.iter().map(|b| b.count))]
+        }
+    };
+    let mut plain = panel.json.clone();
+    if let Some(defaults) = plain["fieldConfig"]["defaults"].as_object_mut() {
+        for key in ["unit", "decimals", "mappings", "min", "max"] {
+            defaults.remove(key);
+        }
+    }
+    Chart {
+        id: panel.id.into(),
+        title: panel.title.into(),
+        unit: String::new(),
+        kind: Kind::Bar,
+        series,
+        options: Options::read(&plain).with(panel.frames, panel.page.root.as_deref()),
+    }
+    .render_categories(&names, &[])
 }
 
 /// How often values of all series fall into equal steps.
@@ -621,347 +645,17 @@ fn buckets(series: &[Series], size: Option<f64>, offset: f64, count: Option<usiz
     for v in &values {
         counts[(((v - start) / size) as usize).min(count - 1)] += 1;
     }
-    let top = counts.iter().copied().max().unwrap_or(1).max(1) as f64;
     counts
         .into_iter()
         .enumerate()
-        .map(|(i, n)| {
-            let height = n as f64 / top * 100.0;
-            Bin {
-                start: start + size * i as f64,
-                size,
-                parts: Vec::new(),
-                from: number(start + size * i as f64),
-                to: number(start + size * (i + 1) as f64),
-                count: n,
-                x: pct(i as f64 / count as f64 * 100.0),
-                y: pct(100.0 - height),
-                width: pct(100.0 / count as f64 * 0.92),
-                height: pct(height),
-            }
+        .map(|(i, n)| Bin {
+            start: start + size * i as f64,
+            size,
+            from: number(start + size * i as f64),
+            to: number(start + size * (i + 1) as f64),
+            count: n,
         })
         .collect()
-}
-
-/// A row name and its cells of (strength 0 to 4 or none, text).
-pub(super) type HeatRow = (String, Vec<(Option<usize>, String)>);
-
-pub(super) struct Heat {
-    /// Pixel height of each row when the panel scales them by their bounds, else empty.
-    pub(super) heights: Vec<u32>,
-    pub(super) times: Vec<(i64, String)>,
-    pub(super) rows: Vec<HeatRow>,
-    /// (strength, what it stands for), darkest last.
-    pub(super) legend: Vec<(usize, String)>,
-}
-
-/// The series with the values the panel filters out turned into holes: `le` hides what is at or
-/// below it, `ge` what is at or above it.
-fn kept(series: &[Series], filter: &Value) -> Vec<Series> {
-    let (le, ge) = (filter["le"].as_f64(), filter["ge"].as_f64());
-    series
-        .iter()
-        .map(|s| Series {
-            row_of: None,
-            name: s.name.clone(),
-            points: s
-                .points
-                .iter()
-                .map(|&(t, v)| {
-                    (
-                        t,
-                        v.filter(|v| le.is_none_or(|le| *v > le) && ge.is_none_or(|ge| *v < ge)),
-                    )
-                })
-                .collect(),
-        })
-        .collect()
-}
-
-/// The height of each bucket row in proportion to the range it covers, on the scale asked for.
-/// Series that are not named by an upper bound leave the rows even.
-fn bucket_heights(names: &[String], scale: &Value) -> Vec<u32> {
-    let log = scale["type"] == "log";
-    if !log && scale["type"] != "linear" {
-        return Vec::new();
-    }
-    let at = |bound: f64| {
-        if log {
-            bound.max(f64::MIN_POSITIVE).log10()
-        } else {
-            bound
-        }
-    };
-    let bounds: Option<Vec<f64>> = names
-        .iter()
-        .map(|n| {
-            let bound = series_labels(n).find(|l| l.0 == "le").map_or(n.as_str(), |l| l.1);
-            bound.trim_matches('"').parse::<f64>().ok()
-        })
-        .collect();
-    let Some(bounds) = bounds else { return Vec::new() };
-    let spans: Vec<f64> = bounds
-        .iter()
-        .enumerate()
-        .map(|(i, &high)| {
-            let low = match i {
-                0 if log => high / 10.0,
-                0 => 0.0,
-                _ => bounds[i - 1],
-            };
-            let span = at(high) - at(low);
-            if span.is_finite() { span.abs() } else { 0.0 }
-        })
-        .collect();
-    let widest = spans.iter().copied().fold(0.0, f64::max);
-    if widest <= 0.0 {
-        return Vec::new();
-    }
-    // The open last bucket is as tall as the one before it.
-    let last = spans.len().saturating_sub(2);
-    (0..spans.len())
-        .map(|i| {
-            let span = if bounds[i].is_infinite() { spans[last] } else { spans[i] };
-            (span / widest * 96.0).round().max(8.0) as u32
-        })
-        .collect()
-}
-
-impl Heat {
-    fn height(&self, row: &usize) -> Option<u32> {
-        self.heights.get(*row).copied()
-    }
-
-    fn has_holes(&self) -> bool {
-        self.rows.iter().flat_map(|r| &r.1).any(|cell| cell.0.is_none())
-    }
-}
-
-/// One observation, and the cell it falls in when it has one.
-pub(super) struct Mark {
-    /// (row, column) of the heatmap.
-    at: Option<(usize, usize)>,
-    time: i64,
-    clock: String,
-    text: String,
-    link: Option<String>,
-}
-
-impl Mark {
-    fn falls_in(&self, row: &usize, column: &usize) -> bool {
-        self.at == Some((*row, *column))
-    }
-}
-
-const MAX_MARKS: usize = 100;
-
-/// Places observations on a heatmap. A counted one has its value `steps`, otherwise each series is
-/// a bucket named by its upper bound.
-fn marks(heat: &Heat, series: &[Series], steps: Option<&[(f64, f64)]>, observed: Vec<Exemplar>) -> Vec<Mark> {
-    let bounds: Vec<(f64, usize)> = series
-        .iter()
-        .take(MAX_ITEMS)
-        .enumerate()
-        .filter_map(|(row, s)| {
-            let bound = s
-                .name
-                .split(", ")
-                .find_map(|l| l.strip_prefix("le="))
-                .unwrap_or(&s.name);
-            Some((bound.trim_matches('"').parse().ok()?, row))
-        })
-        .collect();
-    let row = |value: f64| match steps {
-        Some(steps) => steps
-            .iter()
-            .rposition(|step| value >= step.0)
-            .map(|at| steps.len() - 1 - at),
-        None => bounds
-            .iter()
-            .filter(|b| b.0 >= value)
-            .min_by(|a, b| a.0.total_cmp(&b.0))
-            .map(|b| b.1),
-    };
-    observed
-        .into_iter()
-        .take(MAX_MARKS)
-        .map(|e| {
-            let column = heat.times.iter().rposition(|t| t.0 <= e.at);
-            Mark {
-                at: row(e.value).zip(column),
-                time: e.at,
-                clock: clock(e.at, false),
-                text: e.text,
-                link: e.link,
-            }
-        })
-        .collect()
-}
-
-/// The edges of steps whose bounds are powers of `base`: negative values mirror the positive ones
-/// and one step around zero holds what lies closer to it than any other.
-fn powers(series: &[Series], base: f64) -> Vec<(f64, f64)> {
-    let sizes = || values(series).map(f64::abs).filter(|v| *v > 0.0 && *v < 1e300);
-    let Some(low) = sizes().reduce(f64::min) else {
-        return Vec::new();
-    };
-    let high = sizes().fold(low, f64::max);
-    let from = low.log(base).floor() as i32;
-    let to = (high.log(base).floor() as i32 + 1).min(from + MAX_BINS as i32);
-    let up = || (from..to).map(|e| (base.powi(e), base.powi(e + 1)));
-    let negative = values(series).any(|v| v < 0.0);
-    let mut edges: Vec<(f64, f64)> = Vec::new();
-    if negative {
-        edges.extend(up().rev().map(|(a, b)| (-b, -a)));
-    }
-    if negative || values(series).any(|v| v == 0.0) {
-        let near = base.powi(from);
-        edges.push((if negative { -near } else { 0.0 }, near));
-    }
-    if values(series).any(|v| v > 0.0) {
-        edges.extend(up());
-    }
-    edges
-}
-
-/// The class that gives a heatmap the hue its scheme is named after.
-fn scheme(name: &str) -> &'static str {
-    let name = name.to_ascii_lowercase();
-    ["blue", "green", "orange", "red", "purple", "grey"]
-        .into_iter()
-        .zip(["hue-2", "hue-ok", "hue-3", "hue-bad", "", "hue-4"])
-        .find(|(word, _)| name.contains(word))
-        .map_or("", |found| found.1)
-}
-
-/// How many readings of all series fall in each step of value (rows) at each time (columns).
-/// The value steps a calculated heatmap counts into, lowest first.
-fn steps(series: &[Series], size: Option<f64>, log: Option<f64>) -> Vec<(f64, f64)> {
-    match log {
-        Some(base) => powers(series, base),
-        None => buckets(series, size, 0.0, None)
-            .iter()
-            .map(|b| (b.start, b.start + b.size))
-            .collect(),
-    }
-}
-
-fn counted(series: &[Series], size: Option<f64>, log: Option<f64>, power: f64) -> Heat {
-    let edges = steps(series, size, log);
-    let times: Vec<i64> = series
-        .iter()
-        .flat_map(|s| s.points.iter().map(|p| p.0))
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .collect();
-    let per_column = times.len().div_ceil(MAX_COLUMNS).max(1);
-    let columns: Vec<&[i64]> = times.chunks(per_column).collect();
-    let mut counts = vec![vec![0usize; columns.len()]; edges.len()];
-    for (t, v) in series.iter().flat_map(|s| &s.points) {
-        let Some(v) = v.filter(|v| v.is_finite()) else { continue };
-        let column = times.binary_search(t).unwrap_or_default() / per_column;
-        let row = edges.iter().rposition(|e| v >= e.0).unwrap_or_default();
-        if let Some(cell) = counts.get_mut(row).and_then(|r| r.get_mut(column)) {
-            *cell += 1;
-        }
-    }
-    let top = counts.iter().flatten().copied().max().unwrap_or(0).max(1);
-    let rows = edges
-        .iter()
-        .zip(counts)
-        // The highest values on top.
-        .rev()
-        .map(|(edge, row)| {
-            let cells = row.into_iter().map(|n| {
-                let strength = ((n as f64 / top as f64).powf(power) * 4.0).ceil().clamp(1.0, 4.0) as usize;
-                ((n > 0).then_some(strength), format!("{n} readings"))
-            });
-            (format!("{} to {}", number(edge.0), number(edge.1)), cells.collect())
-        })
-        .collect();
-    // The counts each strength covers, none for a strength no count can have.
-    let legend = (1..=4)
-        .map(|s| {
-            let upto = |s: usize| ((s as f64 / 4.0).powf(1.0 / power) * top as f64).floor() as usize;
-            (s, upto(s - 1) + 1, upto(s))
-        })
-        .filter(|(_, low, high)| low <= high)
-        .map(|(s, low, high)| (s, format!("{low} to {high} readings")))
-        .collect();
-    Heat {
-        heights: Vec::new(),
-        times: columns.iter().map(|c| (c[0], clock(c[0], false))).collect(),
-        rows,
-        legend,
-    }
-}
-
-/// One row per series, one column per time, neighbouring times averaged when there are too many.
-pub(super) fn heatmap(series: &[Series], power: f64) -> Heat {
-    heatmap_written(series, power, &number)
-}
-
-fn heatmap_written(series: &[Series], power: f64, write: &dyn Fn(f64) -> String) -> Heat {
-    let times: Vec<i64> = series
-        .iter()
-        .flat_map(|s| s.points.iter().map(|p| p.0))
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .collect();
-    let per_column = times.len().div_ceil(MAX_COLUMNS).max(1);
-    let columns: Vec<&[i64]> = times.chunks(per_column).collect();
-    let cells: Vec<Vec<Option<f64>>> = series
-        .iter()
-        .take(MAX_ITEMS)
-        .map(|s| {
-            let points: BTreeMap<i64, f64> = s
-                .points
-                .iter()
-                .filter_map(|p| Some((p.0, p.1.filter(|v| v.is_finite())?)))
-                .collect();
-            columns
-                .iter()
-                .map(|column| {
-                    let known: Vec<f64> = column.iter().filter_map(|t| points.get(t).copied()).collect();
-                    (!known.is_empty()).then(|| known.iter().sum::<f64>() / known.len() as f64)
-                })
-                .collect()
-        })
-        .collect();
-    let known = || cells.iter().flatten().flatten().copied();
-    let low = known().fold(f64::INFINITY, f64::min);
-    let high = known().fold(f64::NEG_INFINITY, f64::max);
-    let strength = |v: f64| {
-        if high > low {
-            (((v - low) / (high - low)).powf(power) * 4.999) as usize
-        } else {
-            2
-        }
-    };
-    let legend = match known().next() {
-        Some(_) => (0..5)
-            .map(|s| {
-                let at = |n: usize| low + (high - low) * (n as f64 / 5.0).powf(1.0 / power);
-                (s, format!("{} to {}", write(at(s)), write(at(s + 1))))
-            })
-            .collect(),
-        None => Vec::new(),
-    };
-    Heat {
-        heights: Vec::new(),
-        legend,
-        times: columns.iter().map(|c| (c[0], clock(c[0], false))).collect(),
-        rows: series
-            .iter()
-            .zip(cells)
-            .map(|(s, row)| {
-                let row = row
-                    .into_iter()
-                    .map(|c| (c.map(strength), c.map_or_else(|| "No data".into(), write)));
-                (s.name.clone(), row.collect())
-            })
-            .collect(),
-    }
 }
 
 pub(super) struct Span {
@@ -976,6 +670,8 @@ pub(super) struct Span {
     pub(super) x: String,
     pub(super) width: String,
     pub(super) links: Vec<Jump>,
+    /// The reading, when it is a number.
+    pub(super) number: Option<f64>,
 }
 
 pub(super) struct Track {
@@ -984,7 +680,14 @@ pub(super) struct Track {
 }
 
 /// Runs of the same state per field, until the next change or the end of the range.
-pub(super) fn timeline(frames: &[(String, Frame)], options: &Options, (from, to): (i64, i64)) -> Vec<Track> {
+/// The states of each field over `from..to`. With `cells`, the moments of the columns and the share
+/// of a column a box takes, every reading is a box of its own.
+pub(super) fn timeline(
+    frames: &[(String, Frame)],
+    options: &Options,
+    (from, to): (i64, i64),
+    cells: Option<(&[i64], f64)>,
+) -> Vec<Track> {
     let mut tracks = Vec::new();
     // Shared, so that a state looks the same on every row.
     let mut shades: Vec<String> = Vec::new();
@@ -1011,7 +714,10 @@ pub(super) fn timeline(frames: &[(String, Frame)], options: &Options, (from, to)
                 _ => &[],
             });
             let own = options.field(&name, "number", &frame.ref_id);
-            let own = own.spanned(numbers.filter_map(|v| *v));
+            let own = match (&field.values, own.per_field()) {
+                (Values::Number(mine), true) => own.spanned(mine.iter().filter_map(|v| *v)),
+                _ => own.spanned(numbers.filter_map(|v| *v)),
+            };
             let mut runs: Vec<(Option<String>, i64)> = Vec::new();
             let mut before: Option<i64> = None;
             for (t, state) in times.iter().zip(states) {
@@ -1023,8 +729,17 @@ pub(super) fn timeline(frames: &[(String, Frame)], options: &Options, (from, to)
                 {
                     runs.push((None, end));
                 }
+                // A null that the panel spans does not end the state before it.
+                let spanned = state.is_none()
+                    && match options.look.span_nulls {
+                        Some(longest) => before.is_some_and(|b| *t - b <= longest),
+                        None => false,
+                    };
+                if spanned {
+                    continue;
+                }
                 before = Some(*t);
-                if !options.look.merge || runs.last().is_none_or(|run| run.0 != state) {
+                if cells.is_some() || !options.look.merge || runs.last().is_none_or(|run| run.0 != state) {
                     runs.push((state, *t));
                 }
             }
@@ -1036,7 +751,11 @@ pub(super) fn timeline(frames: &[(String, Frame)], options: &Options, (from, to)
                     // A missing reading stays a hole unless a mapping names it.
                     let state = match &mapped {
                         Some(mapped) => mapped.0.clone(),
-                        None => raw.clone()?,
+                        None => match raw {
+                            Some(raw) => raw.parse().map_or_else(|_| raw.clone(), |v| own.number(v)),
+                            // A missing reading stays a hole unless the panel says what to write.
+                            None => own.no_value.clone()?,
+                        },
                     };
                     let number = raw.as_deref().and_then(|v| v.parse().ok());
                     let level = match &mapped {
@@ -1050,9 +769,18 @@ pub(super) fn timeline(frames: &[(String, Frame)], options: &Options, (from, to)
                         shades.push(state.clone());
                     }
                     let shade = shades.iter().position(|s| *s == state).unwrap_or_default() % 4;
-                    let span = (to - from).max(1) as f64;
-                    let left = within(start as f64, from as f64, from as f64 + span);
-                    let right = within(end as f64, from as f64, from as f64 + span);
+                    let (left, width) = match cells {
+                        Some((columns, share)) => {
+                            let slot = 100.0 / columns.len().max(1) as f64;
+                            let at = columns.iter().position(|c| *c == start)?;
+                            (slot * (at as f64 + (1.0 - share) / 2.0), slot * share)
+                        }
+                        None => {
+                            let span = (to - from).max(1) as f64;
+                            let left = within(start as f64, from as f64, from as f64 + span);
+                            (left, within(end as f64, from as f64, from as f64 + span) - left)
+                        }
+                    };
                     Some(Span {
                         state,
                         level,
@@ -1063,7 +791,8 @@ pub(super) fn timeline(frames: &[(String, Frame)], options: &Options, (from, to)
                         from_text: clock(start / 1000, true),
                         to_text: clock(end / 1000, true),
                         x: pct(left),
-                        width: pct(right - left),
+                        width: pct(width),
+                        number,
                     })
                 })
                 .collect();
@@ -1208,37 +937,27 @@ struct View<'a> {
     /// The legend of a bar gauge: (level class, name, value of each reducer).
     keys: Vec<Key>,
     key_heads: Vec<&'static str>,
-    bins: Vec<Bin>,
-    /// Names of the series a histogram counts apart.
-    split: Vec<String>,
     /// Whether a pointer on a slice reads its values.
     tips: bool,
-    /// Opacity of the bars of a histogram.
-    fill: Option<String>,
-    heat: Option<Heat>,
+    /// The heatmap, and what its options put around it.
+    map: heat::Drawn,
+    /// Events marked under a heatmap.
+    notes: Vec<Note>,
     exemplar_tone: &'static str,
     /// Widest and tallest tooltip, and whether it draws the column of values.
     tip: (Option<u64>, Option<u64>, bool),
     axis_width: Option<u64>,
-    marks: Vec<Mark>,
-    /// Class of the hue of a heatmap.
-    scheme: &'static str,
     /// Class of the space between heatmap cells, and whether its scale is written under it.
     gap: &'static str,
     scale_shown: bool,
     /// The first, middle and last moment of cells that run along time, and whether days differ.
     times: Vec<(i64, String)>,
     dated: bool,
-    tracks: Vec<Track>,
-    /// Each state once: name, level class, shade.
-    states: Vec<(String, &'static str, usize)>,
     logs: Option<Logs>,
     /// What the panel asked for that is only approximated.
     note: Option<&'a str>,
     /// Pie slices shade from the middle out.
     fade: bool,
-    /// State names stand above their bars.
-    above: bool,
     round: bool,
 }
 
@@ -2000,7 +1719,7 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         "text" => return textrows::draw(panel),
         "logstable" => return logstable::draw(panel),
         "debug" => return debug::draw(panel),
-        "status-history" => return statushistory::draw(panel),
+        "status-history" | "state-timeline" => return tracks::draw(panel),
         "trend" => return trend::draw(panel),
         "candlestick" => return candlestick::draw(panel),
         "xychart" => return xychart::draw(panel),
@@ -2009,6 +1728,7 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         "nodeGraph" => return nodegraph::draw(panel),
         "canvas" => return canvas::draw(panel),
         "geomap" => return geomap::draw(panel),
+        "histogram" => return distribution(panel),
         _ => {}
     }
     let options = Options::read(panel.json).with(panel.frames, panel.page.root.as_deref());
@@ -2036,27 +1756,20 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         listed: Vec::new(),
         keys: Vec::new(),
         key_heads: Vec::new(),
-        bins: Vec::new(),
-        split: Vec::new(),
         tips: !options.style.tooltip.off,
-        fill: None,
-        heat: None,
+        map: Default::default(),
+        notes: Vec::new(),
         exemplar_tone: panel.json["options"]["exemplars"]["color"].as_str().map_or("", tone),
         tip: (None, None, false),
         axis_width: None,
-        marks: Vec::new(),
-        scheme: "",
         gap: "",
         scale_shown: false,
         times: Vec::new(),
         dated: false,
-        tracks: Vec::new(),
-        states: Vec::new(),
         logs: None,
         note: options.color_note.as_deref(),
         fade: options.style.fade,
         round: panel.json["options"]["cellRadius"].as_u64().is_some_and(|r| r > 0),
-        above: panel.json["options"]["namePlacement"] == "top",
     };
     match kind {
         "gauge" | "bargauge" => {
@@ -2076,61 +1789,13 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
                 |i| vec![slices[*i].value],
             );
         }
-        "histogram" => {
-            let chosen = &panel.json["options"];
-            let number = |key: &str| chosen[key].as_f64();
-            view.bins = buckets(
-                panel.series,
-                number("bucketSize"),
-                number("bucketOffset").unwrap_or_default(),
-                chosen["bucketCount"].as_u64().map(|c| c as usize),
-            );
-            view.fill = (options.style.fill > 0).then(|| format!("{:.2}", f64::from(options.style.fill) / 100.0));
-            if chosen["combine"] != true && panel.series.len() > 1 {
-                let stacked = options.style.stack != Stack::None;
-                let (names, parts) = split(panel.series, &view.bins, stacked);
-                view.split = names;
-                view.bins
-                    .iter_mut()
-                    .zip(parts)
-                    .for_each(|(bin, parts)| bin.parts = parts);
-                if panel.series.len() > MAX_SPLIT {
-                    view.note = Some("Only the first 10 series are counted apart.");
-                }
-            }
-        }
         "heatmap" => {
             let chosen = &panel.json["options"];
-            let by_value = &chosen["calculation"]["yBuckets"];
-            let scale = &by_value["scale"];
-            let log = (scale["type"] == "log").then(|| scale["log"].as_f64().filter(|b| *b > 1.0).unwrap_or(2.0));
-            let size = by_value["value"].as_str().and_then(|v| v.parse().ok());
-            let calculated = chosen["calculate"] == true;
-            let kept = kept(panel.series, &chosen["filterValues"]);
-            // Below 1 the low values spread over more strengths, above 1 the high ones.
-            let power = chosen["color"]["exponent"].as_f64().map_or(1.0, |e| e.clamp(0.1, 10.0));
-            let heat = match calculated {
-                true => counted(&kept, size, log, power),
-                false => {
-                    let values = &chosen["cellValues"];
-                    let unit = values["unit"].as_str().filter(|u| !u.is_empty());
-                    let decimals = values["decimals"].as_u64();
-                    match unit.is_some() || decimals.is_some() {
-                        true => {
-                            let written = Options::read(&serde_json::json!({ "fieldConfig": { "defaults": {
-                                "unit": unit, "decimals": decimals } } }));
-                            heatmap_written(&kept, power, &|v| written.number(v))
-                        }
-                        false => heatmap(&kept, power),
-                    }
-                }
-            };
-            let edges = calculated.then(|| steps(&kept, size, log));
-            let observed = super::dashboards::observed(panel.frames, panel.page.root.as_deref());
-            if observed.len() > MAX_MARKS {
+            view.map = heat::build(panel);
+            if view.map.cut {
                 view.note = Some("Only the first 100 exemplars are shown.");
             }
-            view.marks = marks(&heat, panel.series, edges.as_deref(), observed);
+            let hide = Hide::read(panel.json);
             let tooltip = &chosen["tooltip"];
             view.tip = (
                 tooltip["maxWidth"].as_u64().map(|n| n.clamp(80, 800)),
@@ -2138,40 +1803,22 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
                 tooltip["yHistogram"] == true,
             );
             view.axis_width = chosen["yAxis"]["axisWidth"].as_u64().map(|n| n.clamp(5, 600));
-            view.scheme = scheme(chosen["color"]["scheme"].as_str().unwrap_or_default());
             view.gap = match chosen["cellGap"].as_u64() {
                 Some(0) => "gap-0",
                 Some(2..=3) => "gap-2",
                 Some(4..) => "gap-4",
                 _ => "",
             };
-            view.scale_shown = chosen["legend"]["show"] != false;
-            view.tips = chosen["tooltip"]["mode"] != "none";
-            let mut heat = heat;
-            if !calculated {
-                let names: Vec<String> = heat.rows.iter().map(|r| r.0.clone()).collect();
-                heat.heights = bucket_heights(&names, &chosen["rowsFrame"]["yBucketScale"]);
+            view.scale_shown = chosen["legend"]["show"] != false && !hide.legend;
+            view.tips = tooltip["mode"] != "none" && !hide.tooltip;
+            if hide.viz {
+                view.map.heat = None;
             }
-            if chosen["color"]["reverse"] == true {
-                let turn = |s: usize| 4usize.saturating_sub(s);
-                for cell in heat.rows.iter_mut().flat_map(|r| &mut r.1) {
-                    cell.0 = cell.0.map(turn);
-                }
-                heat.legend.iter_mut().for_each(|l| l.0 = turn(l.0));
-            }
-            view.heat = Some(heat).filter(|h| !h.times.is_empty());
-            if let Some(heat) = &view.heat {
+            if let Some(heat) = &view.map.heat {
                 let at = |i: usize| heat.times[i].0;
-                (view.times, view.dated) = along(at(0), at(heat.times.len() - 1));
-            }
-        }
-        "state-timeline" => {
-            view.tracks = timeline(panel.frames, &options, panel.range);
-            (view.times, view.dated) = along(panel.range.0 / 1000, panel.range.1 / 1000);
-            for s in view.tracks.iter().flat_map(|t| &t.spans) {
-                if !view.states.iter().any(|known| known.0 == s.state) {
-                    view.states.push((s.state.clone(), s.level, s.shade));
-                }
+                let (first, last) = (at(0), at(heat.times.len() - 1));
+                (view.times, view.dated) = along(first, last);
+                view.notes = Annotations::read(panel.json).place(&tracks::events(panel.json), first, last);
             }
         }
         "logs" => view.logs = Some(logs(panel)),
@@ -2182,6 +1829,7 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
 
 #[cfg(test)]
 mod tests {
+    use super::heat::kept;
     use super::*;
     use crate::frame::Field;
     use serde_json::json;
@@ -2286,12 +1934,12 @@ mod tests {
             json!({ "type": "histogram", "fieldConfig": { "defaults": { "custom": { "fillOpacity": 50 } } } });
         let html = render(json.clone(), &data, &[]);
         assert!(
-            html.contains("bar s1") && html.contains(">b</th>") && html.contains("fill-opacity=\"0.50\""),
+            html.contains("class=\"bar s1") && html.contains(">b</th>") && html.contains("fill-opacity=\"0.5"),
             "{html}"
         );
         json["options"] = json!({ "combine": true });
         let html = render(json, &data, &[]);
-        assert!(!html.contains("bar s1") && html.contains(">3</td>"), "{html}");
+        assert!(!html.contains("class=\"bar s1") && html.contains(">3</td>"), "{html}");
     }
 
     #[test]
@@ -2363,12 +2011,6 @@ mod tests {
     }
 
     #[test]
-    fn log_steps_mirror_negative_values_around_zero() {
-        let edges = powers(&[series("a", &[-4.0, 0.0, 2.0])], 2.0);
-        assert_eq!(edges, [(-8.0, -4.0), (-4.0, -2.0), (-2.0, 2.0), (2.0, 4.0), (4.0, 8.0)]);
-    }
-
-    #[test]
     fn heat_values_can_be_filtered_and_long_silences_are_holes() {
         let found = kept(&[series("a", &[0.0, 5.0, 9.0])], &json!({ "le": 0, "ge": 9 }));
         let values: Vec<Option<f64>> = found[0].points.iter().map(|p| p.1).collect();
@@ -2381,7 +2023,7 @@ mod tests {
             ],
         );
         let options = Options::read(&json!({ "options": { "insertNulls": 60_000 } }));
-        let tracks = timeline(&[("A".into(), frame)], &options, (0, 700_000));
+        let tracks = timeline(&[("A".into(), frame)], &options, (0, 700_000), None);
         assert_eq!(tracks[0].spans.len(), 2);
         assert_eq!(tracks[0].spans[0].to, 60);
     }
@@ -2417,25 +2059,6 @@ mod tests {
         for part in [">Error<", ">Trace<", ">Resource<", ">Attributes<"] {
             assert!(html.contains(part), "missing {part} in {html}");
         }
-    }
-
-    #[test]
-    fn exemplars_land_in_the_bucket_and_time_they_belong_to() {
-        let data = [series("le=1", &[2.0, 2.0]), series("le=+Inf", &[3.0, 4.0])];
-        let seen = |at, value| Exemplar {
-            at,
-            value,
-            text: "x".into(),
-            link: None,
-        };
-        let heat = heatmap(&data, 1.0);
-        let last = heat.times[1].0;
-        let found = marks(&heat, &data, None, vec![seen(last, 0.5), seen(last, 7.0)]);
-        assert_eq!(found[0].at, Some((0, 1)));
-        assert_eq!(found[1].at, Some((1, 1)));
-        let steps = [(0.0, 5.0), (5.0, 10.0)];
-        let found = marks(&heat, &data, Some(&steps), vec![seen(last, 7.0)]);
-        assert_eq!(found[0].at, Some((0, 1)));
     }
 
     #[test]
@@ -2556,7 +2179,7 @@ mod tests {
             ("A".to_owned(), Frame::new(name, fields))
         };
         let frames = [frame("a", [1.0, 2.0]), frame("b", [2.0, 1.0])];
-        let tracks = timeline(&frames, &Options::read(&Value::Null), (0, 120_000));
+        let tracks = timeline(&frames, &Options::read(&Value::Null), (0, 120_000), None);
         assert_eq!(tracks[0].spans[0].shade, tracks[1].spans[1].shade);
         assert_eq!(tracks[0].spans[1].shade, tracks[1].spans[0].shade);
     }
@@ -2737,13 +2360,6 @@ mod tests {
             ["job=a, env=prod"]
         );
         assert!(html.contains("Only: prod") && html.contains(">c</a>"), "{html}");
-    }
-
-    #[test]
-    fn bucket_rows_are_as_tall_as_their_range() {
-        let names = ["le=1", "le=3", "le=+Inf"].map(str::to_owned);
-        assert_eq!(bucket_heights(&names, &json!({ "type": "linear" })), [48, 96, 96]);
-        assert!(bucket_heights(&names, &Value::Null).is_empty());
     }
 
     #[test]

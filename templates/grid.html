@@ -14,7 +14,7 @@
       </div>
       {% endif %}
       <div class="panel-body">
-      {% if !p.about.is_empty() %}<details class="muted"><summary>About this panel</summary><p>{{ p.about }}</p></details>{% endif %}
+      {% if !p.about.is_empty() %}<details class="muted"><summary>About this panel</summary><div class="markdown">{{ p.about|safe }}</div></details>{% endif %}
       {% for e in p.errors %}<p class="failure">{{ e }}</p>{% endfor %}
       {% for n in p.notes %}<p class="note">{{ n }}</p>{% endfor %}
       {{ p.html|safe }}

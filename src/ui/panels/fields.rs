@@ -266,6 +266,7 @@ fn specs(kind: &str) -> &'static [Spec] {
             ),
         ],
         "status-history" => &[
+            ("fieldConfig.defaults.decimals", "Decimals", Input::Number),
             (
                 "showValue",
                 "Text in cells",
@@ -276,6 +277,12 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("lineWidth", "Outline width", Input::Number),
             ("fillOpacity", "Fill strength, 10 to 100", Input::Number),
             ("perPage", "Series per page", Input::Number),
+            (
+                "fieldConfig.defaults.custom.fillOpacity",
+                "Fill strength, 10 to 100",
+                Input::Number,
+            ),
+            ("fieldConfig.defaults.custom.lineWidth", "Outline width", Input::Number),
         ],
         "trend" => &[("xField", "Column along the bottom", Input::Text)],
         "xychart" => &[
@@ -798,6 +805,30 @@ fn specs(kind: &str) -> &'static [Spec] {
         ],
         "barchart" => &[
             (
+                "fieldConfig.defaults.custom.scaleDistribution.type",
+                "Scale",
+                Input::Choice(&[
+                    ("linear", "Linear"),
+                    ("log", "Logarithmic"),
+                    ("symlog", "Logarithmic with negatives"),
+                ]),
+            ),
+            (
+                "fieldConfig.defaults.custom.thresholdsStyle.mode",
+                "Thresholds",
+                Input::Choice(&[
+                    ("off", "Not drawn"),
+                    ("line", "Lines"),
+                    ("area", "Areas"),
+                    ("line+area", "Lines and areas"),
+                ]),
+            ),
+            (
+                "fieldConfig.defaults.fieldMinMax",
+                "Each field has its own lowest and highest",
+                Input::Flag(false),
+            ),
+            (
                 "fieldConfig.defaults.custom.transform",
                 "Values are drawn",
                 Input::Choice(&[
@@ -853,6 +884,12 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("fieldConfig.defaults.min", "Lowest value of the scale", Input::Decimal),
             ("fieldConfig.defaults.max", "Highest value of the scale", Input::Decimal),
             ("fieldConfig.defaults.noValue", "Words for a missing value", Input::Text),
+            (
+                "fieldConfig.defaults.custom.gradientMode",
+                "Fill fades",
+                Input::Choice(&[("none", "No"), ("opacity", "Yes"), ("hue", "Towards a lighter tone")]),
+            ),
+            ("text.valueSize", "Value size in pixels", Input::Number),
         ],
         "stat" => &[
             (
@@ -1385,6 +1422,17 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("fieldConfig.defaults.noValue", "Words for a missing value", Input::Text),
         ],
         "histogram" => &[
+            ("fieldConfig.defaults.min", "Lowest value of the scale", Input::Decimal),
+            ("fieldConfig.defaults.max", "Highest value of the scale", Input::Decimal),
+            (
+                "fieldConfig.defaults.custom.scaleDistribution.type",
+                "Scale",
+                Input::Choice(&[
+                    ("linear", "Linear"),
+                    ("log", "Logarithmic"),
+                    ("symlog", "Logarithmic with negatives"),
+                ]),
+            ),
             ("combine", "Count all series together", Input::Flag(false)),
             (
                 "fieldConfig.defaults.custom.stacking.mode",
@@ -1400,8 +1448,99 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("bucketOffset", "Steps start at", Input::Decimal),
             ("bucketCount", "Number of steps", Input::Number),
             ("fieldConfig.defaults.decimals", "Decimals", Input::Number),
+            ("fieldConfig.defaults.custom.lineWidth", "Outline width", Input::Number),
+            (
+                "fieldConfig.defaults.custom.gradientMode",
+                "Fill fades",
+                Input::Choice(&[("none", "No"), ("opacity", "Yes"), ("hue", "Towards a lighter tone")]),
+            ),
+            ("fieldConfig.defaults.noValue", "Words for a missing value", Input::Text),
+            (
+                "fieldConfig.defaults.fieldMinMax",
+                "Each field has its own lowest and highest",
+                Input::Flag(false),
+            ),
         ],
         "heatmap" => &[
+            (
+                "color.mode",
+                "Colour of cells",
+                Input::Choice(&[("scheme", "A hue"), ("opacity", "One colour")]),
+            ),
+            ("color.fill", "Colour of one colour cells", Input::Text),
+            (
+                "color.scale",
+                "Strength grows",
+                Input::Choice(&[("exponential", "Along the curve"), ("linear", "Evenly")]),
+            ),
+            ("color.steps", "Number of strengths, 2 to 16", Input::Number),
+            ("color.min", "Faintest at", Input::Decimal),
+            ("color.max", "Strongest at", Input::Decimal),
+            (
+                "calculation.xBuckets.mode",
+                "Columns are set by",
+                Input::Choice(&[("size", "Size"), ("count", "Number")]),
+            ),
+            ("calculation.xBuckets.value", "Size or number of columns", Input::Text),
+            (
+                "calculation.yBuckets.mode",
+                "Value steps are set by",
+                Input::Choice(&[("size", "Size"), ("count", "Number")]),
+            ),
+            (
+                "calculation.yBuckets.scale.linearThreshold",
+                "Linear around zero up to",
+                Input::Decimal,
+            ),
+            (
+                "rowsFrame.layout",
+                "Row names sit",
+                Input::Choice(&[
+                    ("auto", "Automatic"),
+                    ("le", "At the top"),
+                    ("unknown", "In the middle"),
+                    ("ge", "At the bottom"),
+                ]),
+            ),
+            ("rowsFrame.value", "Name of the cell values", Input::Text),
+            ("rowsFrame.yBucketScale.log", "Base of the row heights", Input::Number),
+            (
+                "rowsFrame.yBucketScale.linearThreshold",
+                "Row heights linear around zero up to",
+                Input::Decimal,
+            ),
+            (
+                "yAxis.axisPlacement",
+                "Axis",
+                Input::Choice(&[("left", "Left"), ("right", "Right"), ("hidden", "Hidden")]),
+            ),
+            ("yAxis.axisLabel", "Axis label", Input::Text),
+            ("yAxis.unit", "Unit of the axis", Input::Text),
+            ("yAxis.decimals", "Decimals on the axis", Input::Number),
+            ("yAxis.min", "Lowest value of the axis", Input::Decimal),
+            ("yAxis.max", "Highest value of the axis", Input::Decimal),
+            ("yAxis.reverse", "Turn the axis around", Input::Flag(false)),
+            (
+                "legend.placement",
+                "Scale sits",
+                Input::Choice(&[("bottom", "Below"), ("right", "Right")]),
+            ),
+            ("legend.width", "Width of the scale, in pixels", Input::Number),
+            (
+                "fieldConfig.defaults.custom.hideFrom.viz",
+                "Hide in the drawing",
+                Input::Flag(false),
+            ),
+            (
+                "fieldConfig.defaults.custom.hideFrom.legend",
+                "Hide in the legend",
+                Input::Flag(false),
+            ),
+            (
+                "fieldConfig.defaults.custom.hideFrom.tooltip",
+                "Hide on hover",
+                Input::Flag(false),
+            ),
             ("cellValues.unit", "Unit of the values in the cells", Input::Text),
             ("cellValues.decimals", "Decimals in the cells", Input::Number),
             ("exemplars.color", "Colour of the exemplar marks", Input::Text),
@@ -1418,13 +1557,22 @@ fn specs(kind: &str) -> &'static [Spec] {
             (
                 "rowsFrame.yBucketScale.type",
                 "Row heights by bucket",
-                Input::Choice(&[("", "Even"), ("linear", "By range"), ("log", "By range, logarithmic")]),
+                Input::Choice(&[
+                    ("", "Even"),
+                    ("linear", "By range"),
+                    ("log", "By range, logarithmic"),
+                    ("symlog", "Logarithmic with negatives"),
+                ]),
             ),
             ("calculation.yBuckets.value", "Size of a value step", Input::Text),
             (
                 "calculation.yBuckets.scale.type",
                 "Value steps",
-                Input::Choice(&[("linear", "Even"), ("log", "Logarithmic")]),
+                Input::Choice(&[
+                    ("linear", "Even"),
+                    ("log", "Logarithmic"),
+                    ("symlog", "Logarithmic with negatives"),
+                ]),
             ),
             ("calculation.yBuckets.scale.log", "Base of the logarithm", Input::Number),
             ("color.reverse", "Reverse the colours", Input::Flag(false)),
@@ -1456,6 +1604,9 @@ fn specs(kind: &str) -> &'static [Spec] {
             ),
         ],
         "state-timeline" => &[
+            ("perPage", "Series per page", Input::Number),
+            ("spanNulls", "Join over missing values", Input::Flag(false)),
+            ("fieldConfig.defaults.decimals", "Decimals", Input::Number),
             ("rowHeight", "Box height, 0.1 to 1", Input::Decimal),
             (
                 "alignValue",
@@ -1818,6 +1969,42 @@ const POINTS: &[Spec] = &[
     ("fieldConfig.defaults.custom.lineWidth", "Line width", Input::Number),
 ];
 
+/// The colour and scale of the kinds that draw bars from a zero line.
+const SERIES_SCALE: &[Spec] = &[
+    (
+        "fieldConfig.defaults.color.seriesBy",
+        "Colour of a series follows its",
+        Input::Choice(&[
+            ("last", "Latest value"),
+            ("min", "Lowest value"),
+            ("max", "Highest value"),
+        ]),
+    ),
+    (
+        "fieldConfig.defaults.custom.scaleDistribution.log",
+        "Base of the logarithm",
+        Input::Number,
+    ),
+    (
+        "fieldConfig.defaults.custom.scaleDistribution.linearThreshold",
+        "Linear around zero up to",
+        Input::Decimal,
+    ),
+];
+
+/// What the two kinds of state rows share.
+const STATES: &[Spec] = &[
+    (
+        "fieldConfig.defaults.fieldMinMax",
+        "Each field has its own lowest and highest",
+        Input::Flag(false),
+    ),
+    ("fieldConfig.defaults.min", "Lowest value of the scale", Input::Decimal),
+    ("fieldConfig.defaults.max", "Highest value of the scale", Input::Decimal),
+    ("fieldConfig.defaults.noValue", "Words for a missing value", Input::Text),
+    ("timezone", "Time zones the axis is also written in", Input::List),
+];
+
 /// Every kind that writes numbers says how they are named.
 const NAMED: &[Spec] = &[("fieldConfig.defaults.displayName", "Name of the values", Input::Text)];
 
@@ -1849,20 +2036,32 @@ fn boxes(kind: &str) -> impl Iterator<Item = &'static Spec> {
         _ => &[],
     };
     let named: &[Spec] = match kind {
-        "timeseries" | "barchart" | "stat" | "gauge" | "bargauge" | "piechart" | "table" | "state-timeline" => NAMED,
+        "timeseries" | "barchart" | "histogram" | "status-history" | "stat" | "gauge" | "bargauge" | "piechart"
+        | "table" | "state-timeline" => NAMED,
         _ => &[],
     };
     // A kind that gets one of these is added here, not given boxes of its own.
     let legend: &[Spec] = match kind {
-        "timeseries" | "trend" | "candlestick" | "xychart" | "barchart" | "piechart" | "bargauge" => LEGEND,
+        "timeseries" | "trend" | "candlestick" | "xychart" | "barchart" | "histogram" | "state-timeline"
+        | "status-history" | "piechart" | "bargauge" => LEGEND,
         _ => &[],
     };
     let tooltip: &[Spec] = match kind {
-        "timeseries" | "trend" | "candlestick" | "xychart" | "barchart" | "piechart" => TOOLTIP,
+        "timeseries" | "trend" | "candlestick" | "xychart" | "barchart" | "histogram" | "state-timeline"
+        | "status-history" | "piechart" => TOOLTIP,
         _ => &[],
     };
     let axis: &[Spec] = match kind {
-        "timeseries" | "trend" | "candlestick" | "xychart" | "barchart" => AXIS,
+        "timeseries" | "trend" | "candlestick" | "xychart" | "barchart" | "histogram" | "state-timeline"
+        | "status-history" => AXIS,
+        _ => &[],
+    };
+    let scaled: &[Spec] = match kind {
+        "barchart" | "histogram" => SERIES_SCALE,
+        _ => &[],
+    };
+    let states: &[Spec] = match kind {
+        "state-timeline" | "status-history" => STATES,
         _ => &[],
     };
     let field: &[Spec] = match kind {
@@ -1878,7 +2077,7 @@ fn boxes(kind: &str) -> impl Iterator<Item = &'static Spec> {
         _ => &[],
     };
     let marked: &[Spec] = match kind {
-        "timeseries" | "candlestick" => ANNOTATIONS,
+        "timeseries" | "candlestick" | "heatmap" | "state-timeline" | "status-history" => ANNOTATIONS,
         _ => &[],
     };
     let timed: &[Spec] = match kind {
@@ -1908,6 +2107,8 @@ fn boxes(kind: &str) -> impl Iterator<Item = &'static Spec> {
         .chain(legend)
         .chain(tooltip)
         .chain(axis)
+        .chain(scaled)
+        .chain(states)
 }
 
 struct Field {

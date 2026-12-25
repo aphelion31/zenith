@@ -389,7 +389,7 @@ fn body(out: &mut String, picture: &Picture, theme: &Theme, area: (f64, f64, f64
             !heat.times.is_empty()
         }
         "state-timeline" => {
-            let tracks = panels::timeline(&picture.frames, options, picture.range);
+            let tracks = panels::timeline(&picture.frames, options, picture.range, None);
             let (left, wide) = (x + 90.0, (w - 90.0).max(1.0));
             let each = (h / tracks.len().max(1) as f64).clamp(2.0, 40.0);
             let percent = |text: &str| text.trim_end_matches('%').parse::<f64>().unwrap_or(0.0) / 100.0;

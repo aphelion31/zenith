@@ -3120,3 +3120,36 @@ Most connections at once	Höchstzahl gleichzeitiger Verbindungen
 Seconds to wait for a connection	Sekunden Wartezeit auf eine Verbindung
 Certificate authority, PEM	Zertifizierungsstelle, PEM
 Client certificate	Client-Zertifikat
+Each field has its own lowest and highest	Jedes Feld hat eigene Tiefst- und Höchstwerte
+Colour of cells	Farbe der Zellen
+A hue	Ein Farbton
+Colour of one colour cells	Farbe einfarbiger Zellen
+Strength grows	Stärke wächst
+Along the curve	Entlang der Kurve
+Evenly	Gleichmäßig
+Number of strengths, 2 to 16	Anzahl der Stufen, 2 bis 16
+Faintest at	Am schwächsten bei
+Strongest at	Am stärksten bei
+Columns are set by	Spalten nach
+Size or number of columns	Größe oder Anzahl der Spalten
+Value steps are set by	Wertstufen nach
+Row names sit	Zeilennamen stehen
+At the top	Oben
+In the middle	In der Mitte
+At the bottom	Unten
+Name of the cell values	Name der Zellenwerte
+Base of the row heights	Basis der Zeilenhöhen
+Row heights linear around zero up to	Zeilenhöhen um null linear bis
+Unit of the axis	Einheit der Achse
+Decimals on the axis	Nachkommastellen der Achse
+Lowest value of the axis	Kleinster Wert der Achse
+Highest value of the axis	Größter Wert der Achse
+Turn the axis around	Achse umkehren
+Scale sits	Skala steht
+Width of the scale, in pixels	Breite der Skala in Pixeln
+Hide in the drawing	In der Zeichnung ausblenden
+Hide in the legend	In der Legende ausblenden
+Hide on hover	Beim Überfahren ausblenden
+Linear around zero up to	Um null linear bis
+Fill fades	Füllung läuft aus
+Towards a lighter tone	Zu einem helleren Ton
