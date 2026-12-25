@@ -30,6 +30,7 @@ struct Item {
 
 struct Group {
     name: String,
+    query: String,
     items: Vec<Item>,
 }
 
@@ -51,6 +52,11 @@ fn contents(board: &Value, selected: Option<u64>) -> Vec<Group> {
             None => {
                 groups.push(Group {
                     name: name.to_owned(),
+                    query: if name.is_empty() {
+                        String::new()
+                    } else {
+                        format!("&dtab={}", super::dashboards::encode(name))
+                    },
                     items: Vec::new(),
                 });
                 groups.len() - 1
