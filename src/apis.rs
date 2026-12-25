@@ -16,6 +16,8 @@ use serde_json::{Map, Value, json};
 use sha2::{Digest as _, Sha256};
 use sqlx::PgPool;
 
+mod trash;
+
 use crate::{
     AppState,
     dashboards::{preferences, schema_v2, store},
@@ -61,6 +63,10 @@ pub fn router() -> Router<AppState> {
         .route(
             "/apis/dashboard.grafana.app/{version}/namespaces/{namespace}/dashboards",
             get(dashboard_list).post(dashboard_create),
+        )
+        .route(
+            "/apis/dashboard.grafana.app/{version}/namespaces/{namespace}/dashboards/trash",
+            post(trash::query),
         )
         .route(
             "/apis/dashboard.grafana.app/{version}/namespaces/{namespace}/dashboards/{name}",
@@ -184,12 +190,15 @@ struct About {
     updated_at: DateTime<Utc>,
     managed: bool,
     locked: bool,
+    /// The version 2 document as it was saved.
+    v2: Option<Value>,
 }
 
 async fn about(pool: &PgPool, org_id: i64, uid: &str) -> Result<About, Error> {
     sqlx::query_as(
         "SELECT d.id, f.uid AS folder, d.version, d.created_by, d.updated_by, d.created_at, d.updated_at,
-                p.uid IS NOT NULL AS managed, coalesce((to_jsonb(p) ->> 'locked')::boolean, false) AS locked
+                p.uid IS NOT NULL AS managed, coalesce((to_jsonb(p) ->> 'locked')::boolean, false) AS locked,
+                d.v2
          FROM dashboard d
          LEFT JOIN folder f ON f.id = d.folder_id
          LEFT JOIN provisioned p ON p.org_id = d.org_id AND p.kind = 'dashboards' AND p.uid = d.uid
@@ -233,6 +242,10 @@ async fn resource(pool: &PgPool, me: &Session, version: &str, uid: &str) -> Resu
         annotations["grafana.app/managedBy"] = json!("classic-file-provisioning");
         annotations["grafana.app/managerAllowsEdits"] = json!((!about.locked).to_string());
     }
+    let spec = match about.v2 {
+        Some(kept) if version == "v2" => kept,
+        _ => spec(version, found["dashboard"].take())?,
+    };
     let resource = json!({
         "apiVersion": format!("dashboard.grafana.app/{version}"),
         "kind": "Dashboard",
@@ -246,7 +259,7 @@ async fn resource(pool: &PgPool, me: &Session, version: &str, uid: &str) -> Resu
             "annotations": annotations,
             "labels": { "grafana.app/deprecatedInternalID": about.id.to_string() },
         },
-        "spec": spec(version, found["dashboard"].take())?,
+        "spec": spec,
         "status": {},
     });
     Ok((resource, found["meta"].take()))
@@ -301,21 +314,23 @@ async fn save(
     let message = annotations["grafana.app/message"].as_str().map(str::to_owned);
     let mut spec = body["spec"].clone();
     let map = spec.as_object_mut().ok_or(BAD)?;
-    map.remove("id");
-    map.remove("uid");
-    if version == "v2" {
-        spec = schema_v2::classic(json!({ "apiVersion": "dashboard.grafana.app/v2", "spec": spec }));
+    // A version 2 spec goes to the store as written, in its envelope, so that it can be kept.
+    if version != "v2" {
+        map.remove("id");
+        map.remove("uid");
     }
     // Without the stored folder a save that names none would move the dashboard to the top.
     let folder = match (folder, &name) {
         (None, Some(name)) => about(pool, me.org_id, name).await.ok().and_then(|found| found.folder),
         (folder, _) => folder,
     };
-    if let Some(name) = name {
+    // Version 1 carries the version it was read at, which catches a change made in between.
+    let overwrite = version == "v2" || spec["version"].is_null();
+    if version == "v2" {
+        spec = json!({ "apiVersion": "dashboard.grafana.app/v2", "metadata": { "name": name }, "spec": spec });
+    } else if let Some(name) = name {
         spec["uid"] = json!(name);
     }
-    // Version 1 carries the version it was read at, which catches a change made in between.
-    let overwrite = spec["version"].is_null();
     let new = store::Save {
         dashboard: spec,
         folder_uid: folder,
@@ -337,6 +352,11 @@ async fn dashboard_create(
     within(&me, &namespace)?;
     let name = body["metadata"]["name"].as_str().filter(|name| !name.is_empty());
     let name = name.map(str::to_owned);
+    if let Some(name) = &name
+        && trash::restore(&pool, &me, name, &body).await?
+    {
+        return Ok((StatusCode::CREATED, Json(resource(&pool, &me, &version, name).await?.0)));
+    }
     if let Some(name) = &name
         && about(&pool, me.org_id, name).await.is_ok()
     {
@@ -390,9 +410,9 @@ async fn dashboard_list(
                      "metadata": { "continue": token }, "items": items }),
         )
     };
-    // ponytail: the trash is listed by `/api/dashboards/trash`, not here yet.
     if selector("labelSelector") == "grafana.app/get-trash=true" {
-        return Ok(empty("", Vec::new()));
+        let uid = selector("fieldSelector").strip_prefix("metadata.name=");
+        return Ok(empty("", trash::listed(&pool, &me, &version, &namespace, uid).await?));
     }
     if selector("labelSelector") != "grafana.app/get-history=true" {
         return Err(BAD);
@@ -401,6 +421,15 @@ async fn dashboard_list(
     let page = json!({ "limit": selector("limit").parse::<u32>().ok(), "continueToken": wanted.get("continue") });
     let page = serde_json::from_value(page).map_err(|_| BAD)?;
     let found = store::list_versions(&pool, &me, uid, page, true).await?;
+    let kept: Vec<(i32, Value)> = sqlx::query_as(
+        "SELECT v.version, v.v2 FROM dashboard_version v JOIN dashboard d ON d.id = v.dashboard_id
+         WHERE d.org_id = $1 AND d.uid = $2 AND v.v2 IS NOT NULL",
+    )
+    .bind(me.org_id)
+    .bind(uid)
+    .fetch_all(&pool)
+    .await?;
+    let mut kept: HashMap<i64, Value> = kept.into_iter().map(|(n, doc)| (i64::from(n), doc)).collect();
     let mut items = Vec::new();
     for one in found["versions"].as_array().into_iter().flatten() {
         let number = &one["version"];
@@ -419,7 +448,10 @@ async fn dashboard_list(
                     "grafana.app/updatedTimestamp": one["created"],
                 },
             },
-            "spec": spec(&version, one["data"].clone())?,
+            "spec": match number.as_i64().and_then(|n| kept.remove(&n)) {
+                Some(kept) if version == "v2" => kept,
+                _ => spec(&version, one["data"].clone())?,
+            },
         }));
     }
     Ok(empty(found["continueToken"].as_str().unwrap_or_default(), items))

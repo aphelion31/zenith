@@ -128,3 +128,107 @@ async fn user_storage_and_names_belong_to_the_caller(pool: PgPool) {
     let shown = ok(&pool, "GET", &shown, Value::Null).await;
     assert_eq!(shown["display"].as_array().unwrap().len(), 1, "{shown}");
 }
+
+const TWO: &str = "/apis/dashboard.grafana.app/v2/namespaces/default/dashboards";
+
+/// Every version 2 example of the upstream source, taken from its conversion test data.
+const EXAMPLES: &str = include_str!("testdata/v2-specs.jsonl");
+
+#[sqlx::test]
+async fn a_version_two_dashboard_reads_back_as_it_was_saved(pool: PgPool) {
+    let mut wrong = Vec::new();
+    for (number, line) in EXAMPLES.lines().enumerate() {
+        let example: Value = serde_json::from_str(line).unwrap();
+        let (file, mut spec) = (example["file"].as_str().unwrap(), example["spec"].clone());
+        if spec["title"].as_str().is_none_or(str::is_empty) {
+            spec["title"] = json!(format!("Example {number}"));
+        }
+        let new = json!({ "metadata": { "name": format!("example-{number}") }, "spec": spec });
+        let (status, made) = call(&pool, "POST", TWO, ME, Some(new)).await;
+        if status != 201 {
+            wrong.push(format!("{file}: {status} {made}"));
+            continue;
+        }
+        let found = ok(&pool, "GET", &format!("{TWO}/example-{number}/dto"), Value::Null).await;
+        if found["spec"] != spec || made["spec"] != spec {
+            wrong.push(format!("{file}: read back another document"));
+        }
+    }
+    assert!(EXAMPLES.lines().count() > 60);
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+fn two(title: &str) -> Value {
+    let example: Value = serde_json::from_str(EXAMPLES.lines().next().unwrap()).unwrap();
+    let mut spec = example["spec"].clone();
+    spec["title"] = json!(title);
+    spec
+}
+
+#[sqlx::test]
+async fn versions_and_the_classic_model_stay_beside_the_document(pool: PgPool) {
+    let first = two("First");
+    let new = json!({ "metadata": { "name": "kept" }, "spec": first });
+    ok(&pool, "POST", TWO, new).await;
+    let one = format!("{TWO}/kept");
+    ok(&pool, "PUT", &one, json!({ "spec": two("Second") })).await;
+
+    let history = format!("{TWO}?labelSelector=grafana.app%2Fget-history%3Dtrue&fieldSelector=metadata.name%3Dkept");
+    let history = ok(&pool, "GET", &history, Value::Null).await;
+    assert_eq!(history["items"][1]["spec"], first);
+
+    // Restoring a version brings its document back.
+    let restore = json!({ "version": 1 });
+    ok(&pool, "POST", "/api/dashboards/uid/kept/restore", restore).await;
+    assert_eq!(ok(&pool, "GET", &one, Value::Null).await["spec"], first);
+
+    // A write of the classic model replaces the document with what that model holds.
+    let mut classic = ok(&pool, "GET", &format!("{BOARDS}/kept"), Value::Null).await;
+    classic["spec"]["title"] = json!("Classic");
+    classic["spec"].as_object_mut().unwrap().remove("version");
+    ok(&pool, "PUT", &format!("{BOARDS}/kept"), classic).await;
+    let found = ok(&pool, "GET", &one, Value::Null).await;
+    assert_eq!(found["spec"]["title"], "Classic");
+}
+
+#[sqlx::test]
+async fn a_deleted_dashboard_is_searched_read_and_restored(pool: PgPool) {
+    let spec = two("Gone away");
+    ok(
+        &pool,
+        "POST",
+        TWO,
+        json!({ "metadata": { "name": "gone" }, "spec": spec }),
+    )
+    .await;
+    let other = json!({ "metadata": { "name": "other" }, "spec": two("Something else") });
+    ok(&pool, "POST", TWO, other).await;
+    ok(&pool, "DELETE", &format!("{TWO}/gone"), Value::Null).await;
+    ok(&pool, "DELETE", &format!("{TWO}/other"), Value::Null).await;
+
+    let search = format!("{TWO}/trash");
+    let all = ok(&pool, "POST", &search, json!({ "limit": 1 })).await;
+    assert_eq!(all["metadata"]["totalHits"], 2);
+    assert_eq!(all["items"][0]["resource"]["name"], "other");
+    let next = json!({ "limit": 1, "continue": all["metadata"]["continue"] });
+    assert_eq!(
+        ok(&pool, "POST", &search, next).await["items"][0]["resource"]["name"],
+        "gone"
+    );
+    let wanted = json!({ "where": { "text": { "value": "gone", "fields": ["title"] } } });
+    let found = ok(&pool, "POST", &search, wanted).await;
+    assert_eq!(found["items"].as_array().unwrap().len(), 1, "{found}");
+    assert_eq!(found["items"][0]["fields"]["title"], "Gone away");
+    assert!(found["items"][0]["fields"]["deletion_time"].is_i64());
+
+    let one = format!("{TWO}?labelSelector=grafana.app%2Fget-trash%3Dtrue&fieldSelector=metadata.name%3Dgone");
+    let mut back = ok(&pool, "GET", &one, Value::Null).await["items"][0].take();
+    assert_eq!(back["spec"], spec);
+    back["metadata"]["resourceVersion"] = json!("");
+    let made = ok(&pool, "POST", TWO, back).await;
+    assert_eq!(made["spec"], spec);
+
+    let history = format!("{TWO}?labelSelector=grafana.app%2Fget-history%3Dtrue&fieldSelector=metadata.name%3Dgone");
+    assert_eq!(ok(&pool, "GET", &history, Value::Null).await["items"][0]["spec"], spec);
+    assert_eq!(ok(&pool, "POST", &search, json!({})).await["metadata"]["totalHits"], 1);
+}
