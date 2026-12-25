@@ -389,4 +389,38 @@ mod frontend_tests {
             404
         );
     }
+
+    #[sqlx::test]
+    async fn frontend_previews_rule_without_saving(pool: PgPool) {
+        let admin = Some("superadmin");
+        let source = json!({"name": "Test", "uid": "x", "type": "testdata"});
+        assert_eq!(
+            call(&pool, "POST", "/api/datasources", admin, Some(source)).await.0,
+            200
+        );
+        assert_eq!(
+            call(
+                &pool,
+                "POST",
+                "/api/folders",
+                admin,
+                Some(json!({"uid":"infra", "title":"Infra"}))
+            )
+            .await
+            .0,
+            200
+        );
+        let payload = json!({"folderUid":"infra", "folderTitle":"Infra", "rule": {
+            "grafana_alert": {"uid":"N/A", "title":"Preview", "condition":"A", "no_data_state":"Alerting",
+                "data":[{"refId":"A", "datasourceUid":"x", "relativeTimeRange":{"from":600,"to":0},
+                "model":{"scenarioId":"csv_metric_values","stringInput":"1"}}]},
+            "for":"0s", "labels":{"team":"ops"}, "annotations":{}
+        }});
+        let (status, out) = call(&pool, "POST", "/api/v1/rule/test/grafana", admin, Some(payload)).await;
+        assert_eq!(status, 200, "{out}");
+        assert!(out.is_array());
+        let (status, saved) = call(&pool, "GET", "/api/v1/provisioning/alert-rules", admin, None).await;
+        assert_eq!(status, 200);
+        assert!(saved.as_array().unwrap().is_empty());
+    }
 }
