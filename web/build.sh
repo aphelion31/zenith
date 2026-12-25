@@ -66,7 +66,17 @@ for (const root of [path.join(src, 'public/app/plugins/panel'), path.join(src, '
     for (const file of [path.join(root, name, 'plugin.json'), path.join(root, name, 'dist/plugin.json')]) {
       if (!fs.existsSync(file)) continue;
       const plugin = JSON.parse(fs.readFileSync(file, 'utf8'));
-      if (plugin.id && ['panel', 'datasource'].includes(plugin.type)) plugins.set(plugin.id, plugin);
+      if (!plugin.id || !['panel', 'datasource'].includes(plugin.type)) continue;
+      if (plugin.type === 'datasource') {
+        // Where the browser loads it from: its own built files, or else the main bundle.
+        const own = fs.existsSync(path.join(frontend, 'app/plugins/datasource', plugin.id, 'dist/module.js'));
+        plugin.baseUrl = `public/app/plugins/datasource/${own ? `${plugin.id}/dist` : name}`;
+        plugin.module = own ? `${plugin.baseUrl}/module.js` : `core:plugin/${name}`;
+        for (const [size, logo] of Object.entries(plugin.info?.logos ?? {})) {
+          if (logo) plugin.info.logos[size] = `${plugin.baseUrl}/${logo}`;
+        }
+      }
+      plugins.set(plugin.id, plugin);
     }
   }
 }

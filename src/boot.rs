@@ -61,7 +61,7 @@ const PANELS: &[(&str, &str)] = &[
 const SOURCES: &[(&str, &str)] = &[("grafana-testdata-datasource", "TestData"), ("graphite", "Graphite")];
 
 fn source_meta(id: &str, name: &str) -> Value {
-    let base = format!("app/plugins/datasource/{id}/dist");
+    let base = format!("public/app/plugins/datasource/{id}/dist");
     let module = format!("{base}/module.js");
     json!({"id":id,"name":name,"type":"datasource","module":module,"baseUrl":base,"enabled":true,
         "signature":"internal","signatureType":"core","metrics":true,"logs":false,"tracing":false,
@@ -337,7 +337,7 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
         "appSubUrl":prefix, "appUrl":format!("{prefix}/"), "windowTitlePrefix":"Zenith - ",
         "buildInfo":{"version":env!("CARGO_PKG_VERSION"),"versionString":env!("CARGO_PKG_VERSION"),"commit":"","commitShort":"","buildstamp":0,"env":"production","edition":"Open Source","latestVersion":"","hasUpdate":false,"hideVersion":false},
         "datasources":datasources,"defaultDatasource":default,"panels":plugins.into_iter().filter(|p| p["type"] == "panel").filter_map(|p| Some((p["id"].as_str()?.to_owned(),p))).collect::<Map<String,Value>>(),"apps":{},"auth":{},"oauth":{},
-        "featureToggles":{},"licenseInfo":{},"exploreEnabled":true,"queryHistoryEnabled":true,
+        "featureToggles":{},"unifiedAlertingEnabled":true,"unifiedAlerting":{"minInterval":"10s"},"licenseInfo":{},"exploreEnabled":true,"queryHistoryEnabled":true,
         "profileEnabled":true,"newsFeedEnabled":false,"helpEnabled":false,"pluginAdminEnabled":false,
         "pluginCatalogURL":"","pluginsCDNBaseURL":"","feedbackLinksEnabled":false,"liveEnabled":false,
         "disableLoginForm":true,"disableUserSignUp":true,"allowOrgCreate":false,
@@ -578,7 +578,10 @@ mod tests {
         let plugins = plugin_catalog(&input);
         assert_eq!(plugins[0]["module"], "core:plugin/timeseries");
         assert_eq!(plugins[0]["info"]["description"], "upstream");
-        assert_eq!(plugins[1]["module"], "app/plugins/datasource/prometheus/dist/module.js");
+        assert_eq!(
+            plugins[1]["module"],
+            "public/app/plugins/datasource/prometheus/dist/module.js"
+        );
         assert_eq!(plugins[1]["metrics"], true);
     }
 
@@ -644,6 +647,7 @@ mod tests {
         let (status, settings) = call(&pool, "GET", "/api/frontend/settings", Some("user"), None).await;
         assert_eq!(status, 200);
         assert_eq!(settings["buildInfo"], boot["settings"]["buildInfo"]);
+        assert_eq!(settings["unifiedAlertingEnabled"], true);
         assert_eq!(settings["grafanaJavascriptAgent"]["enabled"], json!(false));
     }
 

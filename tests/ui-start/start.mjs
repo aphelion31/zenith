@@ -29,6 +29,10 @@ for (const route of routes) {
     const landed = new URL(page.url()).pathname;
     if (landed !== route) throw new Error(`landed on ${landed}`);
     if (route !== '/' && (await page.getByText('Jump back in').count())) throw new Error('shows the home page');
+    for (const missing of ['Alerting is not enabled', 'requires at least one data source']) {
+      if (await page.getByText(missing).count()) throw new Error(missing);
+    }
+    if (found.requests.some((r) => r.includes('/public/') || r.includes('/app/plugins/'))) throw new Error('a file is missing');
     found.drawn = true;
   } catch (e) {
     found.thrown.push(`open: ${e.message.split('\n')[0]}`);
