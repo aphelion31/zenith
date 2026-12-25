@@ -1,4 +1,4 @@
-use axum::http::{Method, Uri};
+use axum::http::{HeaderMap, Method, Uri};
 use sqlx::PgPool;
 
 use crate::tests::call;
@@ -230,14 +230,24 @@ type Seen = std::sync::Arc<std::sync::Mutex<Vec<String>>>;
 async fn stub() -> (String, Seen) {
     let seen = Seen::default();
     let log = seen.clone();
-    let app = axum::Router::new().fallback(move |method: Method, uri: Uri, body: axum::body::Bytes| {
-        // A signed assertion differs by the second.
-        if !uri.path().ends_with("/token") {
-            let body = String::from_utf8_lossy(&body);
-            log.lock().unwrap().push(format!("{method} {uri} {body}"));
-        }
-        async { axum::Json(reply()) }
-    });
+    let app = axum::Router::new().fallback(
+        move |method: Method, uri: Uri, headers: HeaderMap, body: axum::body::Bytes| {
+            // A signed assertion differs by the second.
+            if !uri.path().ends_with("/token") {
+                let body = String::from_utf8_lossy(&body);
+                // The region and service a request was signed for, the rest of the signature changes by the second.
+                let signed = headers.get("authorization").and_then(|v| v.to_str().ok());
+                let scope: Vec<&str> = signed.into_iter().flat_map(|v| v.split('/').skip(2).take(2)).collect();
+                // A log search is complete the first time its results are asked for.
+                let mut answer = reply();
+                if body.starts_with("{\"queryId\"") {
+                    answer["status"] = json!("Complete");
+                }
+                log.lock().unwrap().push(format!("{method} {uri} {scope:?} {body}"));
+            }
+            async move { axum::Json(answer) }
+        },
+    );
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
