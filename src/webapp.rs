@@ -8,7 +8,7 @@ use std::path::{Component, Path, PathBuf};
 use axum::{
     Router,
     extract::Path as Asked,
-    http::{StatusCode, header},
+    http::{HeaderMap, HeaderValue, StatusCode, header},
     response::{IntoResponse as _, Response},
     routing::get,
 };
@@ -26,7 +26,7 @@ fn served<S: Clone + Send + Sync + 'static>(folder: Option<PathBuf>) -> Router<S
     };
     Router::new().route(
         "/public/{*file}",
-        get(move |Asked(file): Asked<String>| file_in(folder.clone(), file)),
+        get(move |Asked(file): Asked<String>, asked: HeaderMap| file_in(folder.clone(), file, asked)),
     )
 }
 
@@ -50,21 +50,59 @@ fn kind(file: &Path) -> &'static str {
     }
 }
 
-async fn file_in(folder: PathBuf, file: String) -> Response {
+/// The file as the build compressed it, when the browser takes that and the build made one.
+async fn packed(path: &Path, asked: &HeaderMap) -> Option<(Vec<u8>, &'static str)> {
+    let taken = asked
+        .get(header::ACCEPT_ENCODING)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default();
+    let taken: Vec<&str> = taken
+        .split(',')
+        .map(|v| v.split(';').next().unwrap_or_default().trim())
+        .collect();
+    for (coding, suffix) in [("br", ".br"), ("gzip", ".gz")] {
+        let mut name = path.as_os_str().to_owned();
+        name.push(suffix);
+        if taken.contains(&coding)
+            && let Ok(bytes) = tokio::fs::read(name).await
+        {
+            return Some((bytes, coding));
+        }
+    }
+    None
+}
+
+async fn file_in(folder: PathBuf, file: String, asked: HeaderMap) -> Response {
     // Only names below the folder: no `..`, no root.
     let below = Path::new(&file).components().all(|c| matches!(c, Component::Normal(_)));
     let path = folder.join(&file);
-    let found = if below { tokio::fs::read(&path).await.ok() } else { None };
-    let Some(bytes) = found else {
+    if !below {
         return StatusCode::NOT_FOUND.into_response();
+    }
+    let (bytes, coding) = match packed(&path, &asked).await {
+        Some((bytes, coding)) => (bytes, Some(coding)),
+        None => match tokio::fs::read(&path).await {
+            Ok(bytes) => (bytes, None),
+            Err(_) => return StatusCode::NOT_FOUND.into_response(),
+        },
     };
     // Built bundles carry their content in their name, the rest may change with the next image.
     let kept = match file.starts_with("build/") && !file.ends_with(".json") {
         true => "public, max-age=31536000, immutable",
         false => "no-cache",
     };
-    let headers = [(header::CONTENT_TYPE, kind(&path)), (header::CACHE_CONTROL, kept)];
-    (headers, bytes).into_response()
+    let headers = [
+        (header::CONTENT_TYPE, kind(&path)),
+        (header::CACHE_CONTROL, kept),
+        (header::VARY, "accept-encoding"),
+    ];
+    let mut response = (headers, bytes).into_response();
+    if let Some(coding) = coding {
+        response
+            .headers_mut()
+            .insert(header::CONTENT_ENCODING, HeaderValue::from_static(coding));
+    }
+    response
 }
 
 #[cfg(test)]
@@ -79,6 +117,7 @@ mod tests {
         let root = std::env::temp_dir().join(format!("zenith-webapp-{}", std::process::id()));
         std::fs::create_dir_all(root.join("web/build")).unwrap();
         std::fs::write(root.join("web/build/app.1.js"), "1").unwrap();
+        std::fs::write(root.join("web/build/app.1.js.br"), "packed").unwrap();
         std::fs::write(root.join("secret"), "s").unwrap();
         let asked = async |path: &str| {
             let request = Request::get(path).body(Body::empty()).unwrap();
@@ -94,6 +133,16 @@ mod tests {
         assert_eq!(status, 200);
         assert_eq!(kind.as_deref(), Some("text/javascript; charset=utf-8"));
         assert!(kept.unwrap().contains("immutable"));
+        for (accepted, coding) in [("gzip, br;q=0.9", Some("br")), ("gzip", None)] {
+            let request = Request::get("/public/build/app.1.js").header(header::ACCEPT_ENCODING, accepted);
+            let request = request.body(Body::empty()).unwrap();
+            let found = served::<()>(Some(root.join("web"))).oneshot(request).await.unwrap();
+            let sent = found
+                .headers()
+                .get(header::CONTENT_ENCODING)
+                .map(|v| v.to_str().unwrap());
+            assert_eq!(sent, coding, "{accepted}");
+        }
         for outside in ["/public/..%2Fsecret", "/public/%2Fetc%2Fhosts", "/public/none"] {
             assert_eq!(asked(outside).await.0, 404, "{outside}");
         }
