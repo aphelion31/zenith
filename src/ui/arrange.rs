@@ -14,7 +14,12 @@ use serde_json::Value;
 use sqlx::PgPool;
 
 use super::{Base, Shell, open, page, problem};
-use crate::{AppState, dashboards::store, error::Error, session::Session};
+use crate::{
+    AppState,
+    dashboards::{search, store},
+    error::Error,
+    session::Session,
+};
 
 pub fn router() -> Router<AppState> {
     Router::new().route("/dashboard/arrange/{uid}", get(show).post(change))
@@ -133,6 +138,67 @@ fn edit_panels(board: &mut Value, selected: &HashSet<u64>, duplicate: bool) -> R
     apply(panels, selected, duplicate, &mut next)
 }
 
+fn copy_panels(source: &Value, target: &mut Value, selected: &HashSet<u64>) -> Result<(), &'static str> {
+    fn visit<'a>(items: &'a [Value], out: &mut Vec<&'a Value>) {
+        for item in items {
+            out.push(item);
+            if let Some(inside) = item["panels"].as_array() {
+                visit(inside, out);
+            }
+        }
+    }
+    let mut source_items = Vec::new();
+    visit(
+        source["panels"].as_array().ok_or("Dashboard has no panels")?,
+        &mut source_items,
+    );
+    let mut copies = Vec::new();
+    for id in selected {
+        let found: Vec<_> = source_items.iter().filter(|p| p["id"].as_u64() == Some(*id)).collect();
+        if found.len() != 1 || found[0]["type"] == "row" {
+            return Err("Panel id is missing or ambiguous");
+        }
+    }
+    for panel in source_items {
+        if panel["type"] != "row" && panel["id"].as_u64().is_some_and(|id| selected.contains(&id)) {
+            if panel["libraryPanel"].is_object() {
+                return Err("Library panel is unavailable");
+            }
+            copies.push(panel.clone());
+        }
+    }
+    let mut target_items = Vec::new();
+    visit(
+        target["panels"].as_array().ok_or("Dashboard has no panels")?,
+        &mut target_items,
+    );
+    let mut next = target_items.iter().filter_map(|p| p["id"].as_u64()).max().unwrap_or(0);
+    if target_items.iter().any(|panel| panel["type"] == "row") {
+        return Err("Copying into a dashboard with rows is not supported");
+    }
+    let mut y = target_items
+        .iter()
+        .filter_map(|p| p["gridPos"]["y"].as_u64())
+        .max()
+        .unwrap_or(0)
+        .saturating_add(100);
+    for panel in &mut copies {
+        next = next.checked_add(1).ok_or("Panel id limit reached")?;
+        panel["id"] = next.into();
+        if let Some(map) = panel.as_object_mut() {
+            map.remove("libraryPanel");
+            map.remove("tab");
+        }
+        panel["gridPos"]["y"] = y.into();
+        y = y.saturating_add(100);
+    }
+    target["panels"]
+        .as_array_mut()
+        .ok_or("Dashboard has no panels")?
+        .extend(copies);
+    Ok(())
+}
+
 #[derive(Template)]
 #[template(path = "arrange.html")]
 struct Page {
@@ -142,6 +208,7 @@ struct Page {
     action: String,
     version: i64,
     groups: Vec<Group>,
+    destinations: Vec<(String, String)>,
 }
 
 async fn show(
@@ -158,13 +225,35 @@ async fn show(
     if let Err(error) = me.require_editor() {
         return problem(base, error.status());
     }
-    let Json(found) = match store::one(me, State(pool), Path(uid.clone())).await {
+    let Json(found) = match store::one(me.clone(), State(pool.clone()), Path(uid.clone())).await {
         Ok(found) => found,
         Err(error) => return problem(base, error.status()),
     };
     if found["meta"]["canEdit"] != true {
         return problem(base, StatusCode::FORBIDDEN);
     }
+    let Json(hits) = match search::search(
+        me,
+        State(pool),
+        Query(vec![
+            ("permission".into(), "Edit".into()),
+            ("type".into(), "dash-db".into()),
+        ]),
+    )
+    .await
+    {
+        Ok(hits) => hits,
+        Err(error) => return problem(base, error.status()),
+    };
+    let destinations = hits
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|hit| {
+            let id = hit["uid"].as_str()?;
+            (id != uid).then(|| (id.to_owned(), hit["title"].as_str().unwrap_or_default().to_owned()))
+        })
+        .collect();
     let board = &found["dashboard"];
     let view = Page {
         shell,
@@ -173,6 +262,7 @@ async fn show(
         action: base.url(&format!("/dashboard/arrange/{uid}")),
         version: board["version"].as_i64().unwrap_or_default(),
         groups: contents(board, params.get("panel").and_then(|v| v.parse().ok())),
+        destinations,
     };
     page(StatusCode::OK, &view)
 }
@@ -192,7 +282,7 @@ async fn change(
             return Err(Error::new(StatusCode::FORBIDDEN, "Dashboard cannot be edited"));
         }
         let operation = form.get("operation").map(String::as_str).unwrap_or_default();
-        if operation != "duplicate" && operation != "remove" {
+        if !["duplicate", "remove", "copy"].contains(&operation) {
             return Err(Error::new(StatusCode::BAD_REQUEST, "Unknown action"));
         }
         if operation == "remove" && !form.contains_key("confirm") {
@@ -212,6 +302,36 @@ async fn change(
                 .bind(&uid)
                 .fetch_one(&pool)
                 .await?;
+        if operation == "copy" {
+            if form.get("version").and_then(|v| v.parse::<i64>().ok()) != dashboard["version"].as_i64() {
+                return Err(Error::new(StatusCode::PRECONDITION_FAILED, "Dashboard changed"));
+            }
+            let target = form
+                .get("destination")
+                .filter(|v| *v != &uid)
+                .ok_or(Error::new(StatusCode::BAD_REQUEST, "Choose a dashboard"))?;
+            let Json(destination) = store::one(me.clone(), State(pool.clone()), Path(target.clone())).await?;
+            if destination["meta"]["canEdit"] != true || destination["meta"]["provisioned"] == true {
+                return Err(Error::new(StatusCode::FORBIDDEN, "Dashboard cannot be edited"));
+            }
+            let (mut to, folder): (Value, Option<i64>) =
+                sqlx::query_as("SELECT data, folder_id FROM dashboard WHERE org_id = $1 AND uid = $2")
+                    .bind(me.org_id)
+                    .bind(target)
+                    .fetch_one(&pool)
+                    .await?;
+            copy_panels(&dashboard, &mut to, &selected)
+                .map_err(|message| Error::new(StatusCode::BAD_REQUEST, message))?;
+            let save = store::Save {
+                dashboard: to,
+                folder_uid: None,
+                folder_id: folder,
+                message: Some("Copied panels".into()),
+                overwrite: false,
+            };
+            let _ = store::save(me, State(pool), Json(save)).await?;
+            return Ok(());
+        }
         edit_panels(&mut dashboard, &selected, operation == "duplicate")
             .map_err(|message| Error::new(StatusCode::BAD_REQUEST, message))?;
         dashboard["version"] = form.get("version").and_then(|v| v.parse::<i64>().ok()).into();
@@ -273,6 +393,21 @@ mod tests {
         assert!(edit_panels(&mut board, &HashSet::from([2]), false).is_err());
         assert!(edit_panels(&mut board, &HashSet::from([3]), false).is_err());
         assert_eq!(board, before);
+    }
+
+    #[test]
+    fn copies_selected_panels_with_new_ids_and_refuses_library_links() {
+        let source = json!({"panels": [{"type":"row", "panels":[
+            {"id": 2, "type":"stat", "title":"Shared"}
+        ]}]});
+        let mut target = json!({"panels":[{"id": 10, "type":"stat"}]});
+        copy_panels(&source, &mut target, &HashSet::from([2])).unwrap();
+        assert_eq!(target["panels"][1]["id"], 11);
+        assert_eq!(target["panels"][1]["title"], "Shared");
+        assert!(target["panels"][1].get("libraryPanel").is_none());
+        let mut linked = source.clone();
+        linked["panels"][0]["panels"][0]["libraryPanel"] = json!({"uid":"secret"});
+        assert!(copy_panels(&linked, &mut target, &HashSet::from([2])).is_err());
     }
 
     #[sqlx::test]
