@@ -550,7 +550,11 @@ pub async fn tempo(source: &DataSource, secrets: &Secrets, query: &Value, range:
     if kind == "traceId" || (!statement.is_empty() && statement.bytes().all(|b| b.is_ascii_hexdigit())) {
         let id = trace_id(&statement)?;
         let data = get(source, secrets, &format!("/api/traces/{id}"), &[]).await?;
-        return Ok(vec![trace_frame(&otlp_spans(&data))]);
+        let mut spans = otlp_spans(&data);
+        if let Some(most) = query["maxSpans"].as_u64().filter(|most| *most > 0) {
+            spans.truncate(usize::try_from(most).unwrap_or(usize::MAX));
+        }
+        return Ok(vec![trace_frame(&spans)]);
     }
     let metrics = ["rate(", "_over_time("].iter().any(|f| statement.contains(f));
     if metrics {

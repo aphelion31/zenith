@@ -127,6 +127,7 @@ const TESTDATA: &[Field] = &[
             ("table_static", "Fixed table"),
             ("usa", "Readings per US state"),
             ("raw_frame", "Frames typed below as JSON"),
+            ("arrow", "Arrow data typed above as base64"),
             ("variables-query", "Variable values, the text above"),
             ("live", "Live"),
             ("streaming_client", "Streaming"),
@@ -453,6 +454,7 @@ const TEMPO: &[Field] = &[
     ),
     ("limit", "Most traces", Number),
     ("spss", "Spans per trace", Number),
+    ("maxSpans", "Spans of an opened trace", Number),
     ("step", "Metrics step, such as 30s", Line),
 ];
 

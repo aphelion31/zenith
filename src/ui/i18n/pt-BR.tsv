@@ -2454,6 +2454,7 @@ Heatmap buckets, linear	Faixas de mapa de calor, lineares
 Heatmap buckets, exponential	Faixas de mapa de calor, exponenciais
 Fixed table	Tabela fixa
 Readings per US state	Leituras por estado dos EUA
+Arrow data typed above as base64	Dados Arrow digitados acima em base64
 Frames typed below as JSON	Frames digitados abaixo como JSON
 Variable values, the text above	Valores das variáveis, o texto acima
 Live	Ao vivo
@@ -2531,6 +2532,7 @@ TraceQL or a trace id	TraceQL ou um ID de rastro
 Query is	A consulta é
 A trace id	Um ID de rastro
 Most traces	Máximo de rastros
+Spans of an opened trace	Spans de um rastro aberto
 Spans per trace	Spans por rastro
 Metrics step, such as 30s	Passo das métricas, como 30s
 Trace id	ID do rastro

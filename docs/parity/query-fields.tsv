@@ -320,7 +320,7 @@ tempo	tableType	done		"spans"	{}
 tempo	tableType=raw	n/a	hands the unshaped answer to a plugin view of the caller, the trace list is what a panel draws
 tempo	metricsQueryType	done		"instant"	{"query":"{} | rate()"}
 tempo	exemplars	done		5	{"query":"{} | rate()"}
-tempo	maxSpans	todo	span cap of an opened trace
+tempo	maxSpans	done		1	{"queryType":"traceId","query":"ab"}
 tempo	search	done		"a=b"	{"queryType":"nativeSearch"}
 tempo	serviceName	done		"s"	{"queryType":"nativeSearch"}
 tempo	spanName	done		"n"	{"queryType":"nativeSearch"}
@@ -345,7 +345,7 @@ parca	queryType	done		"metrics"	{}
 parca	groupBy	done		["pod"]	{"queryType":"metrics"}
 parca	limit	done		3	{"queryType":"metrics"}
 testdata	scenarioId	done		"annotations"	{}
-testdata	scenarioId=arrow	todo	an Arrow frame typed as base64
+testdata	scenarioId=arrow	done		"arrow"	{}
 testdata	scenarioId	done		"csv_content"	{}
 testdata	scenarioId	done		"csv_file"	{}
 testdata	scenarioId	done		"csv_metric_values"	{}

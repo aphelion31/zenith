@@ -2454,6 +2454,7 @@ Heatmap buckets, linear	ヒートマップのバケット (線形)
 Heatmap buckets, exponential	ヒートマップのバケット (指数)
 Fixed table	固定テーブル
 Readings per US state	米国の州ごとの値
+Arrow data typed above as base64	上に base64 で入力した Arrow データ
 Frames typed below as JSON	下に JSON で入力したフレーム
 Variable values, the text above	変数の値 (上のテキスト)
 Live	ライブ
@@ -2531,6 +2532,7 @@ TraceQL or a trace id	TraceQL かトレース ID
 Query is	クエリの種類
 A trace id	トレース ID
 Most traces	最大トレース数
+Spans of an opened trace	開いたトレースのスパン数
 Spans per trace	トレースごとのスパン数
 Metrics step, such as 30s	メトリクスの刻み (例: 30s)
 Trace id	トレース ID
