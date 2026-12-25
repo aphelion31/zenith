@@ -35,7 +35,7 @@
         <label for="query-{{ l.uid }}">{% if l.external %}Web address{% else %}Query to run{% endif %}</label>
         <textarea class="textarea mono" id="query-{{ l.uid }}" name="query" rows="2" spellcheck="false">
 {{ l.query }}</textarea>
-        {% call read::rows(l.readings, l.uid) %}{% endcall %}
+        {% call read::rows(l.readings, l.uid) %}
         <div class="actions">
           <button class="btn" type="submit" name="action" value="save">Save</button>
           <button class="btn" data-variant="destructive" type="submit" name="action" value="delete">Remove</button>
@@ -67,7 +67,7 @@
   <select class="select" id="target" name="target">{% for (uid, name) in sources %}<option value="{{ uid }}" translate="no">{{ name }}</option>{% endfor %}</select>
   <label for="query">Query or web address</label>
   <textarea class="textarea mono" id="query" name="query" rows="2" spellcheck="false" required></textarea>
-  {% call read::rows(blank, "new") %}{% endcall %}
+  {% call read::rows(blank, "new") %}
   <div class="actions"><button class="btn" type="submit" name="action" value="add">Add correlation</button></div>
 </form>
 {% endif %}
