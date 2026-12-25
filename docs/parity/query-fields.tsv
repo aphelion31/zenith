@@ -154,7 +154,7 @@ cloudwatch	ec2Filters	done		{"tag:env": ["p"]}	{"queryMode":"Variable","lookup":
 cloudwatch	instanceID	done		"i-2"	{"queryMode":"Variable","lookup":"ebsVolumeIDs","instanceID":"i-1"}
 cloudwatch	resourceType	done		"s3"	{"queryMode":"Variable","lookup":"resourceARNs","resourceType":"ec2:instance"}
 cloudwatch	tags	done		{"env": ["p"]}	{"queryMode":"Variable","lookup":"resourceARNs","resourceType":"ec2:instance"}
-cloudwatch	format	todo	no box
+cloudwatch	format	todo	needs a real AWS account to check; no box
 cloudwatch	type	n/a	tag of the builder tree, fixed by the node it sits in
 grafana-azure-monitor-datasource	queryType	done		"Azure Log Analytics"	{}
 grafana-azure-monitor-datasource	queryType	done		"Azure Resource Graph"	{}
@@ -352,7 +352,7 @@ testdata	scenarioId	done		"csv_metric_values"	{}
 testdata	scenarioId	done		"datapoints_outside_range"	{}
 testdata	scenarioId	done		"exponential_heatmap_bucket_data"	{}
 testdata	scenarioId	done		"flame_graph"	{}
-testdata	scenarioId=grafana_api	todo	answers from the server own API
+testdata	scenarioId=grafana_api	todo	needs the rights of who asks, the test source does not get them
 testdata	scenarioId	done		"linear_heatmap_bucket_data"	{}
 testdata	scenarioId	done		"live"	{"scenarioId":"no_data_points"}
 testdata	scenarioId	done		"logs"	{}
@@ -361,7 +361,7 @@ testdata	scenarioId	done		"no_data_points"	{}
 testdata	scenarioId	done		"node_graph"	{}
 testdata	scenarioId	done		"predictable_csv_wave"	{}
 testdata	scenarioId	done		"predictable_pulse"	{}
-testdata	scenarioId=query_meta	todo	answers who asked
+testdata	scenarioId=query_meta	todo	needs who asked, the test source does not get it
 testdata	scenarioId	done		"random_walk"	{"scenarioId":"no_data_points"}
 testdata	scenarioId	done		"random_walk_table"	{}
 testdata	scenarioId	done		"random_walk_with_error"	{}
@@ -422,7 +422,7 @@ testdata	errorType	n/a	makes Grafana's own page or plugin process crash on purpo
 testdata	errorStatusCode	done		503	{"scenarioId":"flaky_query","errorProbability":100}
 testdata	queryDelay	done		"soon"	{"scenarioId":"flaky_query","errorProbability":100}
 testdata	queryDelayVariability	todo	built, a random change of the wait that no answer shows
-testdata	flamegraphDiff	todo	the flame graph cannot draw a comparison yet
+testdata	flamegraphDiff	todo	the flame graph cannot draw a comparison yet, page work
 testdata	channel	done		"random-labeled-stream"	{"scenarioId":"live","startValue":1,"spread":0}
 testdata	stream.type	done		"logs"	{"scenarioId":"streaming_client"}
 testdata	stream.speed	done		5000	{"scenarioId":"streaming_client"}
@@ -433,7 +433,7 @@ testdata	stream.url	n/a	the browser reads that address itself, a server reading 
 testdata	sim.key.type	done		"sine"	{"scenarioId":"simulation"}
 testdata	sim.key.tick	done		0.1	{"scenarioId":"simulation"}
 testdata	sim.config	done		{"altitude": "9"}	{"scenarioId":"simulation"}
-testdata	sim.stream	todo	live push of a simulation
+testdata	sim.stream	todo	live push of a simulation, needs a page that follows it
 graphite	target	done		"c.d"	{}
 graphite	targetFull	n/a	the expanded form dashboards store when targets refer to each other; it is read as it is and dropped when the target box changes
 graphite	queryType	done		"tags"	{"fromAnnotations":true}
@@ -460,7 +460,7 @@ opentsdb	tags	done		{"host": "a"}	{}
 opentsdb	filters	done		"host=wildcard(web*)"	{}
 opentsdb	explicitTags	done		true	{}
 influxdb	query	done		"SELECT 2"	{"query":"SELECT 1"}
-influxdb	rawSql	todo	box exists, test pending
+influxdb	rawSql	todo	box exists, needs a real InfluxDB with SQL to check
 influxdb	rawQuery	done		false	{"query":"SELECT 1"}
 influxdb	measurement	done		"mem"	{}
 influxdb	policy	done		"week"	{}
