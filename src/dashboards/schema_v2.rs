@@ -73,6 +73,7 @@ fn convert(spec: &Value) -> Value {
         elements: &spec["elements"],
         panels: Vec::new(),
         rules: Map::new(),
+        tabs: Vec::new(),
         bottom: 0,
     };
     page.layout(&spec["layout"], "", DEPTH);
@@ -87,6 +88,9 @@ fn convert(spec: &Value) -> Value {
     if !page.rules.is_empty() {
         board["tabRules"] = Value::Object(page.rules);
     }
+    if !page.tabs.is_empty() {
+        board["tabDefinitions"] = Value::Array(page.tabs);
+    }
     board
 }
 
@@ -95,6 +99,8 @@ struct Page<'a> {
     panels: Vec<Value>,
     /// Show and hide rules by tab name.
     rules: Map<String, Value>,
+    /// Tab metadata, including empty tabs, in their saved order.
+    tabs: Vec<Value>,
     /// The first grid row under everything placed so far.
     bottom: u64,
 }
@@ -161,6 +167,11 @@ impl Page<'_> {
                     if let Some(rule) = one.get("conditionalRendering") {
                         self.rules.insert(name.clone(), rule.clone());
                     }
+                    let mut definition = json!({"title": name});
+                    for key in ["variables", "annotations", "filters"] {
+                        keep(&mut definition, key, &one[key]);
+                    }
+                    self.tabs.push(definition);
                     self.layout(&one["layout"], &name, depth);
                 }
             }
@@ -359,6 +370,11 @@ pub fn version_two(board: &Value) -> Value {
     let mut panels: Vec<&Value> = list(&board["panels"]).collect();
     panels.sort_by_key(|p| (p["gridPos"]["y"].as_u64(), p["gridPos"]["x"].as_u64()));
     let mut tabs: Vec<&str> = Vec::new();
+    for name in list(&board["tabDefinitions"]).filter_map(|tab| tab["title"].as_str()) {
+        if !name.is_empty() && !tabs.contains(&name) {
+            tabs.push(name);
+        }
+    }
     for name in panels.iter().filter_map(|p| p["tab"].as_str()) {
         if !name.is_empty() && !tabs.contains(&name) {
             tabs.push(name);
@@ -376,6 +392,13 @@ pub fn version_two(board: &Value) -> Value {
                 let inside: Vec<&Value> = panels.iter().filter(on).copied().collect();
                 let mut tab = json!({ "title": name, "layout": section(board, &inside, &mut elements) });
                 keep(&mut tab, "conditionalRendering", &board["tabRules"][*name]);
+                if let Some(definition) =
+                    list(&board["tabDefinitions"]).find(|entry| entry["title"].as_str() == Some(*name))
+                {
+                    for key in ["variables", "annotations", "filters"] {
+                        keep(&mut tab, key, &definition[key]);
+                    }
+                }
                 json!({ "kind": "TabsLayoutTab", "spec": tab })
             })
             .collect();
@@ -714,5 +737,20 @@ mod tests {
         let back = classic(version_two(&board));
         assert_eq!(back["panels"][0]["variables"], board["panels"][0]["variables"]);
         assert_eq!(back["panels"][0]["annotations"], board["panels"][0]["annotations"]);
+    }
+
+    #[test]
+    fn empty_tabs_and_their_scoped_fields_survive_round_trip() {
+        let source = json!({"elements":{},"title":"T","layout":{"kind":"TabsLayout","spec":{"tabs":[
+            {"spec":{"title":"Empty","variables":[{"name":"region"}],"filters":[{"key":"zone"}],
+                "annotations":[{"name":"events"}],"layout":{"kind":"GridLayout","spec":{"items":[]}}}}
+        ]}}});
+        let board = classic(source);
+        let exported = version_two(&board);
+        let tab = &exported["spec"]["layout"]["spec"]["tabs"][0]["spec"];
+        assert_eq!(tab["title"], "Empty");
+        assert_eq!(tab["variables"][0]["name"], "region");
+        assert_eq!(tab["filters"][0]["key"], "zone");
+        assert_eq!(tab["annotations"][0]["name"], "events");
     }
 }
