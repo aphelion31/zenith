@@ -27,6 +27,7 @@ use super::{
     chart::{Event, Exemplar},
     conditions,
     events::{self, Toggle},
+    files,
     image::escape,
     layout,
     links::{self, Link},
@@ -1132,6 +1133,11 @@ async fn draw_marked(
         }
         "text" => {
             let (raw, html) = markdown::panel(&panel);
+            // Uploaded pictures are under the address this server is reached at.
+            let html = match page.root.as_deref() {
+                Some(root) => html.map(|h| h.replace("src=\"/files/", &format!("src=\"{root}/files/"))),
+                None => html,
+            };
             match (Prose { html, raw }).render() {
                 Ok(html) => view.html = html,
                 Err(error) => view.errors.push(error.to_string()),
@@ -2305,6 +2311,13 @@ fn apply(panel: &mut Value, form: &HashMap<String, String>, sources: &[Source]) 
     queries::apply(panel, form, sources);
 }
 
+/// Lists the uploaded pictures under the options of a kind that draws them.
+async fn offer_pictures(form: &mut Editor, pool: &PgPool, org_id: i64) {
+    if ["canvas", "text", "geomap"].contains(&form.kind.as_str()) {
+        form.options += &files::offered(pool, org_id).await;
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn editor(
     base: &Base,
@@ -2526,6 +2539,7 @@ async fn edit_form(
         version,
     );
     form.library = shared;
+    offer_pictures(&mut form, &pool, me.org_id).await;
     page(StatusCode::OK, &form)
 }
 
@@ -2549,6 +2563,8 @@ async fn edit(
             return problem(base, Error::from(error).status());
         }
     }
+    // Kept for the form drawn again after a save that was refused.
+    let (org_id, files_pool) = (me.org_id, pool.clone());
     let action = form.get("action").map(String::as_str).unwrap_or_default();
     let chosen = form
         .get("library_panel")
@@ -2639,7 +2655,8 @@ async fn edit(
             }
         }
     }
-    let form = editor(&base, shell, &found, &panel, &segment, sources, error, preview, version);
+    let mut form = editor(&base, shell, &found, &panel, &segment, sources, error, preview, version);
+    offer_pictures(&mut form, &files_pool, org_id).await;
     match form.render() {
         Ok(html) => (status, axum::response::Html(html)).into_response(),
         Err(error) => failed(error),

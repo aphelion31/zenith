@@ -102,6 +102,7 @@ fn safe(url: CowStr) -> CowStr {
 }
 
 pub fn render(source: &str) -> String {
+    let mut linked = false;
     let events =
         Parser::new_ext(source, Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH).map(|event| match event {
             Event::Html(raw) | Event::InlineHtml(raw) => Event::Text(raw),
@@ -117,18 +118,22 @@ pub fn render(source: &str) -> String {
                 id,
             }),
             // The CSP keeps pictures from elsewhere out, so an image becomes a link to it.
+            Event::Start(Tag::Image { ref dest_url, .. }) if dest_url.starts_with("/files/") => event,
             Event::Start(Tag::Image {
                 link_type,
                 dest_url,
                 title,
                 id,
-            }) => Event::Start(Tag::Link {
-                link_type,
-                dest_url: safe(dest_url),
-                title,
-                id,
-            }),
-            Event::End(TagEnd::Image) => Event::End(TagEnd::Link),
+            }) => {
+                linked = true;
+                Event::Start(Tag::Link {
+                    link_type,
+                    dest_url: safe(dest_url),
+                    title,
+                    id,
+                })
+            }
+            Event::End(TagEnd::Image) if std::mem::take(&mut linked) => Event::End(TagEnd::Link),
             other => other,
         });
     let mut out = String::new();
@@ -150,6 +155,7 @@ mod tests {
         let html = render("[a](javascript:alert(1)) [b](DATA:text/html,x) ![pic](vbscript:x)");
         assert_eq!(html.matches("href=\"#\"").count(), 3, "{html}");
         assert!(!render("![pic](https://example.com/a.png)").contains("<img"));
+        assert!(render("![pic](/files/ab)").contains("<img src=\"/files/ab\""));
     }
 
     #[test]

@@ -275,6 +275,7 @@ const SETTINGS: &[(&str, Check)] = &[
     ("geomap.enable_custom_baselayers", flag),
     ("explore.enabled", flag),
     ("explore.hide_logs_download", flag),
+    ("storage.allow_unsanitized_svg_upload", flag),
     ("explore.defaultTimeOffset", |v| {
         crate::alerting::duration(v).is_some_and(|seconds| seconds > 0)
     }),
@@ -400,6 +401,7 @@ const SETTINGS: &[(&str, Check)] = &[
     ("quota.global_api_key", limit),
     ("quota.global_correlations", limit),
     ("quota.global_dashboard", limit),
+    ("quota.global_file", limit),
     ("quota.global_org", limit),
     ("quota.global_user", limit),
     ("quota.org_alert_rule", limit),
@@ -599,11 +601,12 @@ const SETTINGS: &[(&str, Check)] = &[
 ];
 
 /// Settings that are default quotas: key, quota kind, quota target.
-const QUOTAS: [(&str, &str, &str); 11] = [
+const QUOTAS: [(&str, &str, &str); 12] = [
     ("quota.org_alert_rule", "org", "alert_rule"),
     ("quota.global_api_key", "global", "api_key"),
     ("quota.global_correlations", "global", "correlation"),
     ("quota.global_dashboard", "global", "dashboard"),
+    ("quota.global_file", "global", "file"),
     ("quota.global_org", "global", "org"),
     ("quota.global_user", "global", "user"),
     ("quota.org_dashboard", "org", "dashboard"),

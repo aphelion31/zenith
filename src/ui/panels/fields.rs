@@ -372,6 +372,11 @@ fn specs(kind: &str) -> &'static [Spec] {
                     ("filterData.options", "Query", Cell::Text),
                     ("config.src", "GeoJSON address, or the column of the photos", Cell::Text),
                     ("config.idField", "Column that names the GeoJSON features", Cell::Text),
+                    (
+                        "config.style.symbol.fixed",
+                        "Marker picture, such as /files/ and its id",
+                        Cell::Text,
+                    ),
                 ]),
             ),
             ("controls.showZoom", "Zoom buttons", Input::Flag(true)),

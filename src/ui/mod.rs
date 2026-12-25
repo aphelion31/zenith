@@ -16,6 +16,7 @@ mod dashboards;
 mod diagnostics;
 mod events;
 mod explore;
+mod files;
 mod finder;
 mod folders;
 mod git_sync;
@@ -251,6 +252,7 @@ fn routes(base: Base) -> Router<AppState> {
         .merge(logs::router())
         .merge(finder::router())
         .merge(explore::router())
+        .merge(files::router())
         .merge(git_sync::router())
         .merge(secrets::router())
         .merge(folders::router())
@@ -579,7 +581,8 @@ async fn security(State(base): State<Base>, request: Request, next: Next) -> Res
     let csp = policy(&base);
     let headers = response.headers_mut();
     if let Ok(csp) = HeaderValue::from_str(&csp) {
-        headers.insert(header::CONTENT_SECURITY_POLICY, csp);
+        // An uploaded file brings its own, which runs nothing.
+        headers.entry(header::CONTENT_SECURITY_POLICY).or_insert(csp);
     }
     headers.insert(header::X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
     headers.insert(header::REFERRER_POLICY, HeaderValue::from_static("no-referrer"));
