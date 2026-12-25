@@ -54,7 +54,7 @@ pub fn earlier(span: &str, range: Range, now: i64) -> Option<(Range, i64)> {
         other => other.to_owned(),
     };
     let (moved, _) = conditions::panel_range(&json!({ "timeShift": back }), range, now);
-    (moved.from < range.from).then(|| (moved, (range.from - moved.from) / 1000))
+    (moved.from < range.from).then_some((moved, (range.from - moved.from) / 1000))
 }
 
 /// The choice, and for each series how its latest reading differs from the earlier one.
