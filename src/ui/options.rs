@@ -111,6 +111,8 @@ pub struct Style {
     pub vertical: bool,
     /// The column along the bottom, when a chart is over a number rather than time.
     pub along: Option<String>,
+    /// Candles drawn under the series.
+    pub overlay: Option<super::chart::Overlay>,
     pub draw: Draw,
     pub interpolation: Interpolation,
     pub stack: Stack,
@@ -168,7 +170,7 @@ pub struct Style {
 }
 
 impl Style {
-    fn read(panel: &Value) -> Self {
+    pub(super) fn read(panel: &Value) -> Self {
         let custom = &panel["fieldConfig"]["defaults"]["custom"];
         let word = |v: &Value| v.as_str().unwrap_or_default().to_owned();
         let distribution = &custom["scaleDistribution"];
@@ -251,6 +253,7 @@ impl Style {
             no_keys: panel["options"]["disableKeyboardEvents"] == true,
             vertical: panel["type"] != "barchart" && panel["options"]["orientation"] == "vertical",
             along: None,
+            overlay: None,
             legend: Legend::read(panel),
             tooltip: Tooltip::read(panel),
             hide: Hide::read(panel),
@@ -1141,7 +1144,7 @@ fn regex(pattern: &str) -> Option<Regex> {
 }
 
 /// Whether an override speaks about this field.
-fn matches_field(matcher: &Value, name: &str, kind: &str, ref_id: &str) -> bool {
+pub(super) fn matches_field(matcher: &Value, name: &str, kind: &str, ref_id: &str) -> bool {
     let subject = matchers::Subject {
         names: [name, bare(name)],
         kind,
