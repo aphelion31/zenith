@@ -91,6 +91,7 @@
   <h2>Your earlier queries</h2>
   {% if only_starred %}<a class="link" href="{{ shell.base.url("/explore") }}?starred=0">Show all</a>
   {% else %}<a class="link" href="{{ shell.base.url("/explore") }}?starred=1">Starred only</a>{% endif %}
+  <a class="link" href="{{ shell.base.url("/explore/history") }}">Query history</a>
 </div>
 {% if history.is_empty() %}
 <p class="muted">{% if only_starred %}Nothing starred yet. Star a query to keep it at hand.{% else %}Queries you run appear here.{% endif %}</p>
