@@ -360,7 +360,13 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
         "externalUserMngAnalyticsParams":"","externalUserMngInfo":"","externalUserMngLinkName":"",
         "externalUserMngLinkUrl":"","externalUserUpgradeLinkUrl":"","geomapDisableCustomBaseLayer":false,
         "googleAnalytics4Id":"","googleAnalyticsId":"","http2Enabled":false,"jwtHeaderName":"","jwtUrlLogin":false,
-        "ldapEnabled":false,"listDashboardScopesEndpoint":"","listScopesEndpoint":"","liveMessageSizeLimit":8388608,
+        "ldapEnabled":false,"listDashboardScopesEndpoint":"","listScopesEndpoint":"","liveMessageSizeLimit":8388608
+    });
+    result
+        .as_object_mut()
+        .unwrap()
+        .extend(defaults.as_object().unwrap().clone());
+    let defaults = json!({
         "liveNamespaced":false,"localFileSystemAvailable":false,"loginHint":"","minRefreshInterval":"5s","namespace":"default",
         "navigation":{},"openFeatureContext":{"grafana_version":"13.4.1","namespace":"default"},"panelSeriesLimit":0,
         "passwordHint":"","pluginAdminExternalManageEnabled":false,"pluginCatalogHiddenPlugins":[],
@@ -538,7 +544,6 @@ fn navigation(prefix: &str, role: &str, superadmin: bool, name: &str, org: &str)
             ("banner-settings", "Announcement banner", "/admin/banner"),
             ("secrets", "Secrets", "/admin/secrets"),
             ("custom-kinds", "Custom kinds", "/admin/custom"),
-            ("git-sync", "Git sync", "/admin/git-sync"),
         ] {
             general_children.push(node(id, text, "", path));
         }
@@ -654,7 +659,6 @@ mod tests {
         ("banner-settings", "Zenith banner page"),
         ("secrets", "Zenith secrets page"),
         ("custom-kinds", "Zenith custom kinds page"),
-        ("git-sync", "Zenith Git sync page"),
     ];
 
     fn comparable_navigation(nodes: &Value) -> Value {
@@ -749,7 +753,7 @@ mod tests {
         assert!(!editor.to_string().contains("\"id\":\"reports\""));
         assert!(admin.to_string().contains("\"id\":\"reports\""));
         assert!(root.to_string().contains("\"id\":\"reports\""));
-        for id in ["banner-settings", "secrets", "custom-kinds", "git-sync"] {
+        for id in ["banner-settings", "secrets", "custom-kinds"] {
             assert!(!viewer.to_string().contains(id));
             assert!(!editor.to_string().contains(id));
             assert!(admin.to_string().contains(id), "missing {id}");
