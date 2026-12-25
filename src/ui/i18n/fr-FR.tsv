@@ -2586,6 +2586,7 @@ Heatmap buckets, linear	Intervalles de carte de chaleur, linéaires
 Heatmap buckets, exponential	Intervalles de carte de chaleur, exponentiels
 Fixed table	Tableau fixe
 Readings per US state	Relevés par État américain
+Arrow data typed above as base64	Données Arrow saisies ci-dessus en base64
 Frames typed below as JSON	Trames saisies ci-dessous en JSON
 Variable values, the text above	Valeurs de variables, le texte ci-dessus
 Live	En direct
@@ -2663,6 +2664,7 @@ TraceQL or a trace id	TraceQL ou un ID de trace
 Query is	La requête est
 A trace id	Un ID de trace
 Most traces	Nombre maximal de traces
+Spans of an opened trace	Spans d’une trace ouverte
 Spans per trace	Spans par trace
 Metrics step, such as 30s	Pas des métriques, comme 30s
 Trace id	ID de trace

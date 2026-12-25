@@ -404,6 +404,30 @@ impl Reader {
         Ok(())
     }
 
+    /// Reads a whole stream or file held in memory: each message is its length, its header and a
+    /// body of the length the header names.
+    pub fn read_all(mut self, bytes: &[u8], most: usize) -> Result<Vec<Field>, String> {
+        // The file format is the stream behind eight bytes of magic, with a footer after its end.
+        let mut at = if bytes.starts_with(b"ARROW1") { 8 } else { 0 };
+        while at < bytes.len() {
+            let mut length = u32::from_le_bytes(take(bytes, at)?);
+            at += 4;
+            if length == u32::MAX {
+                length = u32::from_le_bytes(take(bytes, at)?);
+                at += 4;
+            }
+            if length == 0 {
+                break;
+            }
+            let end = at.checked_add(length as usize).ok_or(BROKEN)?;
+            let header = bytes.get(at..end).ok_or(BROKEN)?;
+            let body = usize::try_from(Table::root(header)?.long(3)?).map_err(|_| BROKEN)?;
+            at = end.checked_add(body).ok_or(BROKEN)?;
+            self.message(header, bytes.get(end..at).ok_or(BROKEN)?, most)?;
+        }
+        Ok(self.finish())
+    }
+
     pub fn finish(self) -> Vec<Field> {
         let cells = self.cells.into_iter().map(|cells| match cells {
             Cells::Number(v) => Values::Number(v),
@@ -457,16 +481,16 @@ pub(super) mod tests {
         out[from..from + 4].copy_from_slice(&((to - from) as u32).to_le_bytes());
     }
 
-    fn message(kind: u8) -> (Vec<u8>, usize) {
+    fn message(kind: u8, body: i64) -> (Vec<u8>, usize) {
         let mut out = vec![0; 4];
-        let (at, places) = table(&mut out, &[(1, &[kind]), (2, &[0; 4])]);
+        let (at, places) = table(&mut out, &[(1, &[kind]), (2, &[0; 4]), (3, &body.to_le_bytes())]);
         point(&mut out, 0, at);
         (out, places[1])
     }
 
     /// One column `n` of 64 bit integers.
     pub(in super::super) fn schema() -> Vec<u8> {
-        let (mut out, header) = message(1);
+        let (mut out, header) = message(1, 0);
         let (schema, places) = table(&mut out, &[(1, &[0; 4])]);
         point(&mut out, header, schema);
         let vector = out.len();
@@ -486,7 +510,7 @@ pub(super) mod tests {
 
     /// The values 7 and null.
     pub(in super::super) fn batch() -> (Vec<u8>, Vec<u8>) {
-        let (mut out, header) = message(3);
+        let (mut out, header) = message(3, 24);
         let (batch, places) = table(&mut out, &[(0, &2i64.to_le_bytes()), (2, &[0; 4])]);
         point(&mut out, header, batch);
         let buffers = out.len();
@@ -499,6 +523,25 @@ pub(super) mod tests {
         body.extend(7i64.to_le_bytes());
         body.extend(0i64.to_le_bytes());
         (out, body)
+    }
+
+    #[test]
+    fn a_stream_in_memory_is_read() {
+        let (header, body) = batch();
+        let mut bytes = Vec::new();
+        for (header, body) in [(schema(), Vec::new()), (header, body)] {
+            bytes.extend(u32::MAX.to_le_bytes());
+            bytes.extend((header.len() as u32).to_le_bytes());
+            bytes.extend(header);
+            bytes.extend(body);
+        }
+        bytes.extend([0xff, 0xff, 0xff, 0xff, 0, 0, 0, 0]);
+        let fields = Reader::default().read_all(&bytes, 10).unwrap();
+        assert!(matches!(&fields[0].values, Values::Number(v) if *v == [Some(7.0), None]));
+        for cut in 1..bytes.len() - 8 {
+            // Must not panic.
+            let _ = Reader::default().read_all(&bytes[..cut], 10);
+        }
     }
 
     #[test]
