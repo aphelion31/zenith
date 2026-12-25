@@ -13,7 +13,7 @@ use super::{
 };
 use crate::{
     frame::{Frame, Values},
-    ui::options::Options,
+    ui::{options::Options, table::image_source},
 };
 
 /// Land in plate carrée: x is longitude, y is latitude upside down.
@@ -41,6 +41,8 @@ struct Place {
     layer: String,
     /// Drawn as a soft spot, for a heatmap layer.
     spot: bool,
+    /// An uploaded picture drawn in place of the mark.
+    picture: Option<String>,
 }
 
 #[derive(Template)]
@@ -263,6 +265,10 @@ fn places(panel: &Panel, options: &Options, layer: &Value, style: usize, out: &m
                 style,
                 layer: label.to_owned(),
                 spot: layer["type"] == "heatmap",
+                picture: layer["config"]["style"]["symbol"]["fixed"]
+                    .as_str()
+                    .filter(|path| path.starts_with("/files/"))
+                    .and_then(|path| image_source(path, panel.page.root.as_deref())),
             });
             if out.len() > MAX_PLACES {
                 return lost;
