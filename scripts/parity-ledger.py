@@ -39,7 +39,9 @@ for kind, folder in (
     ("contact-point", "docs/sources/alerting/configure-notifications/manage-contact-points/integrations"),
 ):
     rows |= {(kind, f.stem if f.is_file() else f.name) for f in (root / folder).glob("*") if f.stem not in {"_index", "concepts", "troubleshooting"}}
-rows |= {("route", n) for n in grep(r"path: ['\"`]([^'\"`]+)", "public/app/routes/routes.tsx", "public/app/features/**/routes.tsx")}
+rows |= {("route", n) for n in grep(r"path: ['\"`]([^'\"`]+)", "public/app/routes/routes.tsx", "public/app/features/**/routes.tsx", "public/app/features/dashboard/routes.ts")}
+# Addresses upstream names through constants.
+rows |= {("route", n) for n in grep(r"(?:List|Edit|Dashboards|New|Template): '(/[^']+)'", "public/app/features/datasources/constants.ts", "public/app/features/dashboard/dashgrid/types.ts")}
 rows |= {("cli", n) for n in grep(r'Name:\s+"([a-z][\w-]+)"', "pkg/cmd/grafana-cli/commands/commands.go")}
 for kind, folder in (("panel", "public/app/plugins/panel"), ("datasource", "public/app/plugins/datasource"), ("app", "apps")):
     rows |= {(kind, p.name) for p in (root / folder).iterdir() if p.is_dir()}
