@@ -262,6 +262,7 @@ impl Style {
             vertical: panel["type"] != "barchart" && panel["options"]["orientation"] == "vertical",
             along: None,
             overlay: None,
+            range: None,
             legend: Legend::read(panel),
             tooltip: Tooltip::read(panel),
             hide: Hide::read(panel),
