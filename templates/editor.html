@@ -38,7 +38,7 @@
       <label for="content">Text</label>
       <textarea class="textarea" id="content" name="content" rows="3">{{ content }}</textarea>
       <label for="text_mode">Read the text as</label>
-      <select class="select" id="text_mode" name="text_mode">{% for (key, name) in modes %}<option value="{{ key }}"{% if *key == mode %} selected{% endif %} translate="no">{{ name }}</option>{% endfor %}</select>
+      <select class="select" id="text_mode" name="text_mode">{% for (key, name) in modes %}<option value="{{ key }}"{% if *key == mode %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
     </div>
     <div{% if kind == "text" || kind == "row" %} hidden{% endif %}>
       <section class="stack wide" aria-labelledby="queries-h">

@@ -35,7 +35,7 @@
     <tbody>
       {% for v in versions %}
       <tr>
-        <th scope="row">{{ v.number }}</th><td>{{ v.when }}</td><td translate="no">{{ v.by }}</td><td translate="no">{{ v.message }}</td>
+        <th scope="row">{{ v.number }}</th><td>{{ v.when }}</td><td>{{ v.by }}</td><td>{{ v.message }}</td>
         <td>{% if v.number != version %}<a class="link" href="?tab=versions&amp;from={{ v.number }}">Compare<span class="sr-only"> version {{ v.number }}</span></a>
           <form method="post" action="{{ action }}"><input type="hidden" name="tab" value="versions"><button class="btn" data-variant="ghost" type="submit" name="restore" value="{{ v.number }}">Restore<span class="sr-only"> version {{ v.number }}</span></button></form>{% endif %}</td>
       </tr>
