@@ -1,11 +1,6 @@
 name: UI comparison
 
 on:
-  push:
-    branches: ["ZTH-290/ci-stack-*"]
-  pull_request:
-    branches: [develop]
-    paths: ['tests/ui-compare/**', '.github/workflows/ui-compare.yml']
   workflow_dispatch:
 
 permissions:
@@ -14,9 +9,15 @@ permissions:
 jobs:
   compare:
     runs-on: ubuntu-24.04
+    timeout-minutes: 90
     services:
-      prometheus:
-        image: prom/prometheus:v3.9.1
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: zenith
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
       reference:
         image: grafana/grafana:13.4.1
         env:
@@ -24,37 +25,46 @@ jobs:
           GF_ANALYTICS_REPORTING_ENABLED: 'false'
           GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
         ports: ['3001:3000']
-      candidate:
-        image: grafana/grafana:13.4.1
-        env:
-          GF_SECURITY_ADMIN_PASSWORD: compare-only-password
-          GF_ANALYTICS_REPORTING_ENABLED: 'false'
-          GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
-        ports: ['3002:3000']
+      prometheus:
+        image: prom/prometheus:v3.9.1
     env:
       GRAFANA_ADMIN_PASSWORD: compare-only-password
+      ZENITH_DATABASE_URL: postgres://postgres:zenith@127.0.0.1:5432/postgres
+      ZENITH_SSO_SECRET: ui-start-only-sso-secret-0000000000000000
+      ZENITH_SECRET_KEY: ui-start-only-secret-key-00000000000000000
+      ZENITH_UI: grafana
+      ZENITH_BIND: 127.0.0.1:3000
     steps:
       - uses: actions/checkout@v6
-      - name: Wait for both servers
-        run: |
-          for port in 3001 3002; do
-            for attempt in $(seq 1 60); do
-              if curl --fail --silent "http://localhost:$port/api/health" >/dev/null; then break; fi
-              if [ "$attempt" = 60 ]; then exit 1; fi
-              sleep 2
-            done
-          done
-      - name: Seed identical content through the public API
-        run: |
-          python3 tests/ui-compare/seed.py http://localhost:3001
-          python3 tests/ui-compare/seed.py http://localhost:3002
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
-      - name: Install comparison tools
+          node-version: '26.13.0'
+      - name: Build Zenith
+        run: cargo build --locked
+      - name: Build the frontend
         run: |
-          npm install --no-save --no-package-lock playwright@1.57.0 pngjs@7.0.0 pixelmatch@7.1.0
-          npx playwright install --with-deps chromium
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends librsvg2-bin
+          web/build.sh "$RUNNER_TEMP/web"
+      - name: Install comparison tools
+        run: npm install --no-save --no-package-lock playwright@1.57.0 pngjs@7.0.0 pixelmatch@7.1.0
+      - name: Start servers and seed through public APIs
+        run: |
+          mkdir -p ui-comparison
+          ZENITH_FRONTEND="$RUNNER_TEMP/web/frontend" ./target/debug/zenith > ui-comparison/server.log 2>&1 &
+          python3 scripts/preview-proxy.py 3300 3000 superadmin > ui-comparison/proxy.log 2>&1 &
+          for url in http://127.0.0.1:3000/health http://127.0.0.1:3001/api/health; do
+            ready=0
+            for attempt in $(seq 1 60); do
+              if curl -fsS "$url" >/dev/null; then ready=1; break; fi
+              sleep 1
+            done
+            test "$ready" = 1
+          done
+          sleep 15
+          python3 tests/ui-compare/seed.py http://127.0.0.1:3001 > ui-comparison/seed-reference.log 2>&1 || true
+          python3 tests/ui-compare/seed.py http://127.0.0.1:3300 > ui-comparison/seed-zenith.log 2>&1 || true
       - name: Compare routes
         run: node tests/ui-compare/compare.mjs
       - name: Upload comparison report

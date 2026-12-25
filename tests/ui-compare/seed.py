@@ -11,6 +11,9 @@ BASE = sys.argv[1].rstrip('/')
 AUTH = base64.b64encode(f"admin:{os.environ['GRAFANA_ADMIN_PASSWORD']}".encode()).decode()
 
 
+failures = []
+
+
 def request(method, path, body):
     data = json.dumps(body).encode()
     req = urllib.request.Request(BASE + path, data=data, method=method, headers={
@@ -23,7 +26,8 @@ def request(method, path, body):
     except urllib.error.HTTPError as error:
         # Include the server response, but never the Authorization header.
         print(f'{method} {path}: HTTP {error.code}: {error.read().decode()}', file=sys.stderr)
-        raise
+        failures.append(f'{method} {path}: HTTP {error.code}')
+        return {}
 
 
 def main():
@@ -79,3 +83,6 @@ def main():
 
 if __name__ == '__main__':
     main()
+    if failures:
+        print(f'{len(failures)} seed requests failed', file=sys.stderr)
+        sys.exit(1)
