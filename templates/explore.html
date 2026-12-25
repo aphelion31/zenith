@@ -52,6 +52,7 @@
   {% if let Some(heading) = p.heading %}<h2 translate="no">{{ heading }}</h2>{% endif %}
   {% for e in p.errors %}<p class="failure">{{ e }}</p>{% endfor %}
   {% for n in p.notes %}<p class="note">{{ n }}</p>{% endfor %}
+  {% if !downloads.is_empty() %}<p>Download the lines:{% for (label, address) in downloads %} <a class="link" href="{{ address }}" download>{{ label }}</a>{% endfor %}</p>{% endif %}
   {{ p.html|safe }}
 </section>
 <details class="custom">

@@ -817,7 +817,7 @@ config	enterprise.license_path	n/a	Zenith has no paid licence or marketplace
 config	environment.local_file_system_available	done	false refuses repositories in a folder of the server
 config	explore.defaultTimeOffset	done
 config	explore.enabled	done
-config	explore.hide_logs_download	todo	Missing: log download in Explore and the setting that hides it
+config	explore.hide_logs_download	done	Explore downloads the log lines of the query as text, JSON or CSV unless the setting hides it. ui::explore::tests::log_lines_download_until_the_setting_hides_them
 config	expressions.enabled	done
 config	expressions.math_expression_memory_limit	done
 config	external_image_storage.azure_blob.account_key	done

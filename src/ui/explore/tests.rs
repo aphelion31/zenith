@@ -203,3 +203,42 @@ async fn a_streamed_tempo_search_asks_for_one_slice_after_another(pool: PgPool) 
     assert_eq!(status, 200, "{html}");
     assert!(!html.contains("hx-get"), "{html}");
 }
+
+#[sqlx::test]
+async fn log_lines_download_until_the_setting_hides_them(pool: PgPool) {
+    let body = json!({ "name": "Demo", "uid": "demo", "type": "testdata" });
+    assert_eq!(call(&pool, "POST", "/api/datasources", ADMIN, Some(body)).await.0, 200);
+    let asked = "source=demo&view=logs&from=now-1h&to=now&f.scenarioId=logs";
+    let (_, _, html) = send(&pool, "superadmin", &format!("/explore?{asked}"), None).await;
+    assert!(html.contains("/explore/download?format=csv"), "{html}");
+    let file = async |format: &str| {
+        send(
+            &pool,
+            "superadmin",
+            &format!("/explore/download?format={format}&{asked}"),
+            None,
+        )
+        .await
+    };
+    let (status, _, text) = file("txt").await;
+    assert_eq!((status, text.lines().count()), (200, 10), "{text}");
+    assert!(text.contains("\tlevel="), "{text}");
+    let (_, _, text) = file("json").await;
+    let list: Value = serde_json::from_str(&text).unwrap();
+    assert!(list[0]["time"].is_string() && list[0]["line"].is_string(), "{text}");
+    let (_, _, text) = file("csv").await;
+    assert!(
+        text.starts_with("time,labels,line\n") && text.lines().count() == 11,
+        "{text}"
+    );
+    assert_eq!(file("exe").await.0, 404);
+    assert_eq!(super::cell("=1+1"), "'=1+1");
+
+    sqlx::query("INSERT INTO server_setting VALUES ('explore.hide_logs_download', 'true')")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(file("txt").await.0, 403);
+    let (_, _, html) = send(&pool, "superadmin", &format!("/explore?{asked}"), None).await;
+    assert!(!html.contains("/explore/download"), "{html}");
+}
