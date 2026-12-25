@@ -2,6 +2,7 @@
 //! and forms. Dependencies: askama (templates/rows.html), options, frame. Main: `draw`, `cells`.
 //! Side effects: None.
 
+use crate::data::reducers;
 use std::cmp::Ordering;
 
 use askama::Template;
@@ -221,6 +222,18 @@ fn cell(field: &Field, own: &Options, i: usize, span: (f64, f64)) -> Cell {
         let values = spark_values(&value);
         cell.number = values.iter().copied().flatten().next_back();
         cell.spark = sparkline(&values);
+        cell.text = Some(match cell.number {
+            Some(n) => own.number(n),
+            None => "No readings".into(),
+        });
+        return cell;
+    }
+    // A trend carries its series and the one value that stands for it.
+    if let Values::Nested(v) = &field.values
+        && v[i].get("value").is_some()
+    {
+        cell.number = v[i]["value"].as_f64();
+        cell.spark = sparkline(&spark_values(&v[i].to_string()));
         cell.text = Some(match cell.number {
             Some(n) => own.number(n),
             None => "No readings".into(),
@@ -498,9 +511,9 @@ pub fn draw(
                 .filter_map(|calc| {
                     let value = options::reduce(calc, &values)?;
                     let label = options::label(calc).unwrap_or("Latest");
-                    let text = match *calc {
-                        "count" => value.to_string(),
-                        _ => own.number(value),
+                    let text = match reducers::is_count(calc) {
+                        true => value.to_string(),
+                        false => own.number(value),
                     };
                     Some(format!("{label} {text}"))
                 })

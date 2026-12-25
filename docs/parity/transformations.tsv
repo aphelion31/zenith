@@ -1,0 +1,30 @@
+# The transformations ZTH-263 added, one row per option. `gives` writes each result as
+# name:column{labels}=value,value;... with " / " between results and - for a missing value.
+# Checked by src/data/transform_tests.rs. The older transformations have their tests there too.
+# transformation	option	state	input	try	gives
+extractFields	format=json, jsonPaths, keepTime	done	raw	{"source":"line","format":"json","jsonPaths":[{"path":"b.c","alias":"c"}],"replace":true,"keepTime":true}	time=1000,2000;c=x,y
+extractFields	format=kvp, replace	done	kv	{"source":"line","format":"kvp","replace":true}	a=1,3;b=two,-
+extractFields	format=delimiter	done	list	{"source":"line","format":"delimiter","delimiter":",","replace":true}	x=1,-;y=1,1
+extractFields	format=regexp, regExp	done	kv	{"source":"line","format":"regexp","regExp":"/a=(?<n>[0-9]+)/","replace":true}	n=1,3
+extractFields	format=auto	done	kv	{"source":"line","replace":true}	a=1,3;b=two,-
+fieldLookup	lookupField	done	country	{"lookupField":"code"}	code=ID;name=Indonesia;latitude=-1;longitude=101.9
+joinByLabels	value	done	series	{"value":"job"}	kind=cpu,cpu;api=1,2;db=3,4
+joinByLabels	join	done	series	{"value":"job","join":["job","kind"]}	kind=cpu,cpu;api=1,2;db=3,4
+partitionByValues	fields, naming.asLabels	done	long	{"fields":["host"]}	time{host=a}=1000,2000;cpu{host=a}=1,3 / time{host=b}=1000;cpu{host=b}=2
+partitionByValues	keepFields	done	long	{"fields":["host"],"keepFields":true,"naming":{"asLabels":false,"withNames":true}}	host=a:time=1000,2000;host=a,a;cpu=1,3 / host=b:time=1000;host=b;cpu=2
+prepareTimeSeries	format=multi	done	long	{"format":"multi"}	time=1000,2000;cpu{host=a}=1,3 / time=1000;cpu{host=b}=2
+prepareTimeSeries	format=wide	done	long	{"format":"wide"}	time=1000,2000;cpu{host=a}=1,3;cpu{host=b}=2,-
+prepareTimeSeries	format=long	done	series	{"format":"long"}	time=1000,1000,2000,2000;job=api,db,api,db;kind=cpu,cpu,cpu,cpu;value=1,3,2,4
+regression	xFieldName, yFieldName, predictionCount	done	line	{"xFieldName":"x","yFieldName":"y","predictionCount":4}	x=0,1,2,3;y=1,3,5,7 / Linear regression:x=0,1,2,3;y predicted=1,3,5,7
+regression	modelType=polynomial, degree	done	line	{"xFieldName":"x","yFieldName":"y","predictionCount":2,"modelType":"polynomial","degree":2}	x=0,1,2,3;y=1,3,5,7 / Polynomial regression:x=0,3;y predicted=1,7
+rowsToFields	nameField, valueField, labels	done	rows	{"nameField":"name","valueField":"value"}	cpu{team=a}=1;ram{team=b}=2
+rowsToFields	mappings	done	rows	{"mappings":[{"fieldName":"team","handlerKey":"__ignore"},{"fieldName":"unit","handlerKey":"unit"}]}	cpu=1;ram=2
+spatial	action=prepare, source.geohash	done	hash	{"source":{"mode":"geohash","geohash":"at"}}	at=s,-;latitude=22.5,-;longitude=22.5,-
+spatial	action=calculate, calculate.calc=heading	done	path	{"action":"calculate"}	latitude=0,1,1;longitude=0,0,1;heading=0,90,90
+timeSeriesTable	stat	done	series	{"A":{"stat":"max"}}	job=api,db;kind=cpu,cpu;Trend #A=2,4
+heatmap	xBuckets, yBuckets	done	grid	{"xBuckets":{"mode":"size","value":"1s"},"yBuckets":{"mode":"size","value":"10"}}	v:xMin=1000,1000,2000,2000;yMin=0,10,0,10;Count=2,0,0,1
+heatmap	keepOriginalData	done	grid	{"xBuckets":{"mode":"size","value":"1s"},"yBuckets":{"mode":"size","value":"100"},"keepOriginalData":true}	v:xMin=1000,2000;yMin=0,0;Count=2,1 / time=1000,1000,2000;v=1,2,15
+append		done	kv	{}	line=a=1 b=two,a=3
+fieldLookup	gazetteer other than countries	todo			
+spatial	calculate.calc=distance and area	todo			
+spatial	modify.op=asLine and lineBuilder	todo			

@@ -1,6 +1,7 @@
 //! What a panel says about its numbers: the reducer, thresholds, value mappings and bounds.
 //! Dependencies: serde_json, regex. Main: `Options::read`. Side effects: None.
 
+use crate::data::{matchers, reducers};
 use std::borrow::Cow;
 
 use regex::{Regex, RegexBuilder};
@@ -597,6 +598,8 @@ struct Found {
     root: Option<String>,
     /// (field name, value) of the text fields the panel picks.
     texts: Vec<(String, String)>,
+    /// For each override that decides by the readings or the place of a field, the names it took.
+    matched: Vec<(usize, Vec<String>)>,
 }
 
 /// `${name}` replaced once by what `vars` knows, so that a value is never read as a template.
@@ -726,7 +729,12 @@ impl Options {
     pub fn field(&self, name: &str, kind: &str, ref_id: &str) -> Cow<'_, Self> {
         let overrides = self.source["fieldConfig"]["overrides"].as_array().into_iter().flatten();
         let mut properties = overrides
-            .filter(|o| matches_field(&o["matcher"], name, kind, ref_id))
+            .enumerate()
+            .filter(|(i, o)| match self.found.matched.iter().find(|m| m.0 == *i) {
+                Some((_, names)) => names.iter().any(|n| n == name),
+                None => matches_field(&o["matcher"], name, kind, ref_id),
+            })
+            .map(|(_, o)| o)
             .flat_map(|o| o["properties"].as_array().into_iter().flatten())
             .peekable();
         if properties.peek().is_none() {
@@ -751,6 +759,14 @@ impl Options {
     /// Adds what the results say: where this server is, and the text fields the panel picks.
     pub fn with(mut self, frames: &[(String, Frame)], root: Option<&str>) -> Self {
         self.found.root = root.map(str::to_owned);
+        if !frames.is_empty() {
+            let overrides = self.source["fieldConfig"]["overrides"].as_array().into_iter().flatten();
+            self.found.matched = overrides
+                .enumerate()
+                .filter(|(_, o)| matchers::needs_data(&o["matcher"]))
+                .map(|(i, o)| (i, taken(&o["matcher"], frames)))
+                .collect();
+        }
         if self.look.fields.is_empty() {
             return self;
         }
@@ -987,65 +1003,69 @@ fn regex(pattern: &str) -> Option<Regex> {
 
 /// Whether an override speaks about this field.
 fn matches_field(matcher: &Value, name: &str, kind: &str, ref_id: &str) -> bool {
-    let wanted = matcher["options"].as_str().unwrap_or_default();
-    match matcher["id"].as_str().unwrap_or_default() {
-        "byName" => wanted == name,
-        "byNames" => matcher["options"]["names"]
-            .as_array()
-            .is_some_and(|names| names.iter().any(|n| n.as_str() == Some(name))),
-        "byRegexp" => regex(wanted).is_some_and(|p| p.is_match(name)),
-        "byType" => wanted == kind,
-        "byFrameRefID" => wanted == ref_id,
-        _ => false,
-    }
+    let subject = matchers::Subject {
+        names: [name, name],
+        kind,
+        ref_id,
+        ..Default::default()
+    };
+    // A matcher Zenith does not know takes nothing.
+    matchers::field(matcher, &subject).unwrap_or(false)
 }
 
-/// The word for a reducer, `None` for the latest value.
-pub fn label(calc: &str) -> Option<&'static str> {
-    Some(match calc {
-        "first" | "firstNotNull" => "First",
-        "min" => "Lowest",
-        "max" => "Highest",
-        "mean" => "Mean",
-        "median" => "Median",
-        "sum" => "Sum",
-        "count" => "Count",
-        "range" => "Range",
-        "diff" | "delta" => "Change",
-        _ => return None,
-    })
+/// The names of the fields a matcher that needs the data takes, in every way a panel may call
+/// them: the field, the series with its labels, and either behind its query.
+fn taken(matcher: &Value, frames: &[(String, Frame)]) -> Vec<String> {
+    let mut names = Vec::new();
+    for (ref_id, frame) in frames {
+        let time = frame.fields.iter().position(|f| matches!(f.values, Values::Time(_)));
+        for (i, field) in frame.fields.iter().enumerate() {
+            let (kind, readings): (_, Vec<Option<f64>>) = match &field.values {
+                Values::Number(values) => ("number", values.clone()),
+                Values::Time(values) => ("time", values.iter().map(|v| v.map(|v| v as f64)).collect()),
+                Values::Text(values) => ("string", vec![None; values.len()]),
+                Values::Bool(values) => ("boolean", vec![None; values.len()]),
+                Values::Nested(values) => ("frame", vec![None; values.len()]),
+            };
+            let generic = field.name.eq_ignore_ascii_case("value");
+            let labels: Vec<String> = field.labels.iter().map(|(k, v)| format!("{k}={v}")).collect();
+            let shown = if !labels.is_empty() {
+                labels.join(", ")
+            } else if generic && !frame.name.is_empty() {
+                frame.name.clone()
+            } else {
+                field.name.clone()
+            };
+            let subject = matchers::Subject {
+                names: [&field.name, &shown],
+                kind,
+                ref_id,
+                values: &readings,
+                first: i == 0,
+                first_time: time == Some(i),
+            };
+            if matchers::field(matcher, &subject).unwrap_or(false) {
+                if !generic {
+                    names.push(field.name.clone());
+                }
+                names.push(format!("{ref_id}: {shown}"));
+                names.push(shown);
+            }
+        }
+    }
+    names
 }
+
+pub(crate) use crate::data::reducers::label;
 
 /// `calc` applied to a series, the latest known value for a name Zenith does not know.
 pub fn reduce(calc: &str, values: &[Option<f64>]) -> Option<f64> {
-    let known: Vec<f64> = values.iter().copied().flatten().collect();
-    let (first, last) = (*known.first()?, *known.last()?);
-    let low = known.iter().copied().fold(f64::INFINITY, f64::min);
-    let high = known.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-    let sum: f64 = known.iter().sum();
-    Some(match calc {
-        "last" => return values.last().copied().flatten(),
-        "first" => return values.first().copied().flatten(),
-        "firstNotNull" => first,
-        "min" => low,
-        "max" => high,
-        "mean" => sum / known.len() as f64,
-        "median" => {
-            let mut sorted = known.clone();
-            sorted.sort_by(f64::total_cmp);
-            let middle = sorted.len() / 2;
-            if sorted.len().is_multiple_of(2) {
-                (sorted[middle - 1] + sorted[middle]) / 2.0
-            } else {
-                sorted[middle]
-            }
-        }
-        "sum" => sum,
-        "count" => known.len() as f64,
-        "range" => high - low,
-        "diff" | "delta" => last - first,
-        _ => last,
-    })
+    // A series without one reading says nothing, not even how many it lacks.
+    values.iter().copied().flatten().next()?;
+    match reducers::apply(calc, values) {
+        Some(found) => found,
+        None => values.iter().copied().flatten().last(),
+    }
 }
 
 #[cfg(test)]
@@ -1077,6 +1097,23 @@ mod tests {
                 .color_note
                 .is_none()
         );
+    }
+
+    #[test]
+    fn an_override_can_pick_fields_by_their_readings() {
+        use crate::frame::Field;
+        let series = |name: &str, value: f64| {
+            let mut field = Field::new(name, Values::Number(vec![Some(value)]));
+            field.labels.insert("job".into(), name.into());
+            ("A".to_owned(), Frame::new("", vec![field]))
+        };
+        let panel = json!({ "fieldConfig": { "overrides": [{
+            "matcher": { "id": "byValue", "options": { "reducer": "max", "op": "gt", "value": 5 } },
+            "properties": [{ "id": "custom.hideFrom.viz", "value": true }]
+        }] } });
+        let set = Options::read(&panel).with(&[series("low", 1.0), series("high", 9.0)], None);
+        assert!(set.field("job=high", "number", "A").hidden);
+        assert!(!set.field("job=low", "number", "A").hidden);
     }
 
     #[test]

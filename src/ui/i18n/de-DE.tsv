@@ -2898,3 +2898,79 @@ Now click the second place.	Klicken Sie nun den zweiten Ort an.
 Choose an uploaded picture	Hochgeladenes Bild wählen
 Use the address in the box	Adresse aus dem Feld verwenden
 Uploaded pictures	Hochgeladene Bilder
+Change in percent	Änderung in Prozent
+Increase	Zunahme
+Smallest step	Kleinster Schritt
+Lowest above zero	Niedrigster über null
+Variance	Varianz
+Standard deviation	Standardabweichung
+Changes	Änderungen
+All missing	Alle fehlen
+All zero	Alle null
+Count with gaps	Anzahl mit Lücken
+Fields of the types, separated by commas	Felder der Typen, durch Kommas getrennt
+Fields with numbers	Felder mit Zahlen
+Time fields	Zeitfelder
+The first time field	Das erste Zeitfeld
+Fields by a calculation, such as max gt 5	Felder nach Berechnung, etwa max gt 5
+Holds numbers	Enthält Zahlen
+Holds times	Enthält Zeiten
+Is the first time field	Ist das erste Zeitfeld
+Is the result at this place, from 0	Ist das Ergebnis an dieser Stelle, ab 0
+Contains	Enthält
+Does not contain	Enthält nicht
+Is one of	Ist eines von
+Is one of: values	Ist eines von: Werte
+Split a field into fields	Ein Feld in Felder aufteilen
+Look up countries	Länder nachschlagen
+Make a table from labels	Tabelle aus Labels bilden
+Split rows into series	Zeilen in Reihen aufteilen
+Reshape series	Reihen umformen
+Add a trend line	Trendlinie hinzufügen
+Turn rows into fields	Zeilen in Felder umwandeln
+Work with coordinates	Mit Koordinaten arbeiten
+Show each series as a row	Jede Reihe als Zeile zeigen
+Count series into a heatmap	Reihen zu einer Heatmap zählen
+Append, changes nothing	Anhängen, ändert nichts
+Field to split	Aufzuteilendes Feld
+Read it as	Lesen als
+Find out	Selbst erkennen
+Key and value pairs	Schlüssel-Wert-Paare
+Parts between a mark	Teile zwischen einem Zeichen
+Named groups of an expression	Benannte Gruppen eines Ausdrucks
+Mark between parts	Trennzeichen
+Expression with named groups	Ausdruck mit benannten Gruppen
+Keep only the new fields	Nur die neuen Felder behalten
+JSON path	JSON-Pfad
+Path	Pfad
+Field holding a country	Feld mit einem Land
+Label that names the columns	Label, das die Spalten benennt
+Labels that name the rows	Labels, die die Zeilen benennen
+Fields to split by	Felder zum Aufteilen
+Keep those fields	Diese Felder behalten
+Add the values as labels	Werte als Labels hinzufügen
+Name series with the field names too	Reihen auch mit Feldnamen benennen
+One result for each series	Ein Ergebnis je Reihe
+One table, a column for each series	Eine Tabelle, eine Spalte je Reihe
+One table, a column for each label	Eine Tabelle, eine Spalte je Label
+Field across	Feld waagerecht
+Field to follow	Zu verfolgendes Feld
+Shape of the line	Form der Linie
+Curved	Gekrümmt
+Degree of the curve	Grad der Kurve
+Points on the line	Punkte auf der Linie
+Field with the names	Feld mit den Namen
+Field with the values	Feld mit den Werten
+Use as	Verwenden als
+Do	Aktion
+Add coordinates	Koordinaten hinzufügen
+Add the heading	Richtung hinzufügen
+Field with a geohash	Feld mit Geohash
+Field with a country	Feld mit Land
+Time step, such as 5m	Zeitschritt, etwa 5m
+Time step is	Zeitschritt ist
+A number of buckets	Eine Anzahl Klassen
+A size	Eine Größe
+Value step	Wertschritt
+Value step is	Wertschritt ist
+Keep the original results	Ursprüngliche Ergebnisse behalten

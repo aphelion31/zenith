@@ -10,9 +10,11 @@ use chrono::DateTime;
 use regex::Regex;
 use serde_json::{Value, json};
 
+use super::{matchers, reducers};
 use crate::frame::{Field, Frame, Labels, Values};
 
 mod config;
+mod more;
 mod smoothing;
 
 const MAX_STEPS: usize = 20;
@@ -37,16 +39,38 @@ pub fn apply_with(
         // Exemplars pass every step untouched, else a join or a reduce would mix them into the data.
         let (marks, rest): (Vec<Frame>, Vec<Frame>) = frames.into_iter().partition(|frame| frame.exemplar);
         let (id, options) = (step["id"].as_str().unwrap_or_default(), &step["options"]);
+        // A step may be limited to some results, the others pass as they are.
+        let (rest, aside) = match step["filter"]["id"].is_string() {
+            true => limited(rest, &step["filter"])?,
+            false => (rest, Vec::new()),
+        };
         frames = if id == "configFromData" {
             let mut rest = rest;
             overrides.extend(config::overrides(&mut rest, options)?);
             rest
+        } else if id == "rowsToFields" {
+            let (rest, named) = config::rows_to_fields(rest, options)?;
+            overrides.extend(named);
+            rest
         } else {
             one(rest, id, options)?
         };
+        frames.extend(aside);
         frames.extend(marks);
     }
     Ok(frames)
+}
+
+/// The frames a matcher takes, and the rest.
+fn limited(frames: Vec<Frame>, matcher: &Value) -> Result<(Vec<Frame>, Vec<Frame>), String> {
+    let (mut taken, mut left) = (Vec::new(), Vec::new());
+    for (i, frame) in frames.into_iter().enumerate() {
+        match matchers::frame(matcher, &frame.name, &frame.ref_id, i)? {
+            true => taken.push(frame),
+            false => left.push(frame),
+        }
+    }
+    Ok((taken, left))
 }
 
 fn one(mut frames: Vec<Frame>, id: &str, options: &Value) -> Result<Vec<Frame>, String> {
@@ -85,24 +109,24 @@ fn one(mut frames: Vec<Frame>, id: &str, options: &Value) -> Result<Vec<Frame>, 
         "filterFields" => {
             let (include, exclude) = (&options["include"], &options["exclude"]);
             for frame in &mut frames {
-                let mut kept = Vec::new();
-                for field in std::mem::take(&mut frame.fields) {
-                    let out = !exclude.is_null() && matched(exclude, &frame.name, &frame.ref_id, Some(&field))?;
-                    let asked = include.is_null() || matched(include, &frame.name, &frame.ref_id, Some(&field))?;
-                    if !out && asked {
-                        kept.push(field);
-                    }
-                }
-                frame.fields = kept;
+                let yes = (!include.is_null()).then(|| picked(include, frame)).transpose()?;
+                let no = (!exclude.is_null()).then(|| picked(exclude, frame)).transpose()?;
+                let mut i = 0;
+                frame.fields.retain(|_| {
+                    let kept = yes.as_ref().is_none_or(|m| m[i]) && !no.as_ref().is_some_and(|m| m[i]);
+                    i += 1;
+                    kept
+                });
             }
             frames.retain(|frame| !frame.fields.is_empty());
         }
         "filterFrames" => {
             let (include, exclude) = (&options["include"], &options["exclude"]);
             let mut kept = Vec::new();
-            for frame in frames {
-                let out = !exclude.is_null() && matched(exclude, &frame.name, &frame.ref_id, None)?;
-                let asked = include.is_null() || matched(include, &frame.name, &frame.ref_id, None)?;
+            for (i, frame) in frames.into_iter().enumerate() {
+                let test = |m: &Value| matchers::frame(m, &frame.name, &frame.ref_id, i);
+                let out = !exclude.is_null() && test(exclude)?;
+                let asked = include.is_null() || test(include)?;
                 if !out && asked {
                     kept.push(frame);
                 }
@@ -235,6 +259,17 @@ fn one(mut frames: Vec<Frame>, id: &str, options: &Value) -> Result<Vec<Frame>, 
         }
         "formatString" => format_string(&mut frames, options)?,
         "formatTime" => format_time(&mut frames, options),
+        "extractFields" => frames = more::extract_fields(frames, options)?,
+        "fieldLookup" => frames = more::field_lookup(frames, options)?,
+        "joinByLabels" => frames = more::join_by_labels(frames, options)?,
+        "partitionByValues" => frames = more::partition_by_values(frames, options)?,
+        "prepareTimeSeries" => frames = more::prepare_time_series(frames, options)?,
+        "regression" => frames = more::regression(frames, options)?,
+        "spatial" => frames = more::spatial(frames, options)?,
+        "timeSeriesTable" => frames = more::time_series_table(frames, options)?,
+        "heatmap" => frames = more::heatmap(frames, options)?,
+        // Listed by the public contract, and leaves the results as they are there too.
+        "append" => {}
         other => return Err(format!("Transformation '{other}' is not supported")),
     }
     Ok(frames)
@@ -242,42 +277,37 @@ fn one(mut frames: Vec<Frame>, id: &str, options: &Value) -> Result<Vec<Frame>, 
 
 // Cells and columns. A cell is a JSON value, the column says what kind it is.
 
-/// A matcher as dashboards write it, `{ "id": ..., "options": ... }`, on a field or a whole frame.
-fn matched(matcher: &Value, frame: &str, ref_id: &str, field: Option<&Field>) -> Result<bool, String> {
-    let options = &matcher["options"];
-    let name = field.map_or(frame, |field| display(frame, field));
-    let kind = |values: &Values| match values {
+fn kind(values: &Values) -> &'static str {
+    match values {
         Values::Time(_) => "time",
         Values::Number(_) => "number",
         Values::Text(_) => "string",
         Values::Bool(_) => "boolean",
         Values::Nested(_) => "frame",
-    };
-    Ok(match matcher["id"].as_str().unwrap_or_default() {
-        "byName" => options.as_str() == Some(name),
-        "byNames" => {
-            let listed = options["names"]
-                .as_array()
-                .is_some_and(|list| list.iter().any(|n| n == name));
-            listed != (options["mode"] == "exclude")
-        }
-        "byRegexp" => {
-            let pattern = options
-                .as_str()
-                .or_else(|| options["pattern"].as_str())
-                .unwrap_or_default();
-            // `/.../flags` is how dashboards may write it.
-            let pattern = match pattern.strip_prefix('/').and_then(|rest| rest.rsplit_once('/')) {
-                Some((body, flags)) if flags.contains('i') => format!("(?i){body}"),
-                Some((body, _)) => body.to_owned(),
-                None => pattern.to_owned(),
+    }
+}
+
+/// Which fields of a frame a matcher takes.
+fn picked(matcher: &Value, frame: &Frame) -> Result<Vec<bool>, String> {
+    let time = frame.fields.iter().position(|f| matches!(f.values, Values::Time(_)));
+    let fields = frame.fields.iter().enumerate();
+    fields
+        .map(|(i, field)| {
+            let readings: Vec<Option<f64>> = match matchers::needs_data(matcher) {
+                true => cells(field).iter().map(Value::as_f64).collect(),
+                false => Vec::new(),
             };
-            regex(&pattern)?.is_match(name)
-        }
-        "byType" => field.is_some_and(|field| options.as_str() == Some(kind(&field.values))),
-        "byFrameRefID" => options.as_str() == Some(ref_id),
-        other => return Err(format!("Zenith has no '{other}' matcher")),
-    })
+            let subject = matchers::Subject {
+                names: [&field.name, display(&frame.name, field)],
+                kind: kind(&field.values),
+                ref_id: &frame.ref_id,
+                values: &readings,
+                first: i == 0,
+                first_time: time == Some(i),
+            };
+            matchers::field(matcher, &subject)
+        })
+        .collect()
 }
 
 fn height(frame: &Frame) -> usize {
@@ -390,28 +420,40 @@ fn regex(pattern: &str) -> Result<Regex, String> {
 }
 
 fn reducer(name: &str, cells: &[Value]) -> Result<Value, String> {
-    let known = || cells.iter().filter_map(Value::as_f64);
-    let some = |v: Option<f64>| json!(v);
+    // These keep the cells themselves, which need not be numbers.
+    let unique = || {
+        let mut out: Vec<&Value> = Vec::new();
+        for cell in cells {
+            if !out.contains(&cell) {
+                out.push(cell);
+            }
+        }
+        out
+    };
     Ok(match name {
-        "sum" => json!(known().sum::<f64>()),
-        "min" => some(known().reduce(f64::min)),
-        "max" => some(known().reduce(f64::max)),
-        "mean" => {
-            let count = known().count();
-            some((count > 0).then(|| known().sum::<f64>() / count as f64))
-        }
-        "median" => {
-            let mut sorted: Vec<f64> = known().collect();
-            sorted.sort_by(f64::total_cmp);
-            let n = sorted.len();
-            some((n > 0).then(|| (sorted[(n - 1) / 2] + sorted[n / 2]) / 2.0))
-        }
-        "count" => json!(cells.len() as f64),
         "first" => cells.first().cloned().unwrap_or_default(),
         "last" => cells.last().cloned().unwrap_or_default(),
         "firstNotNull" => cells.iter().find(|c| !c.is_null()).cloned().unwrap_or_default(),
         "lastNotNull" => cells.iter().rev().find(|c| !c.is_null()).cloned().unwrap_or_default(),
-        other => return Err(format!("Unknown reducer '{other}'")),
+        "count" => json!(cells.len() as f64),
+        "allValues" => json!(cells),
+        "uniqueValues" => json!(unique()),
+        "distinctCount" => json!(unique().iter().filter(|c| !c.is_null()).count() as f64),
+        "changeCount" => {
+            let known: Vec<&Value> = cells.iter().filter(|c| !c.is_null()).collect();
+            json!(known.windows(2).filter(|w| w[0] != w[1]).count() as f64)
+        }
+        "allIsNull" => json!(cells.iter().all(Value::is_null)),
+        "allIsZero" => {
+            let known = || cells.iter().filter(|c| !c.is_null());
+            json!(known().next().is_some() && known().all(|c| c.as_f64() == Some(0.0)))
+        }
+        _ => {
+            let values: Vec<Option<f64>> = cells.iter().map(Value::as_f64).collect();
+            let found = reducers::apply(name, &values).ok_or_else(|| format!("Unknown reducer '{name}'"))?;
+            // A sum over nothing is zero.
+            json!(found.or_else(|| (name == "sum").then_some(0.0)))
+        }
     })
 }
 
@@ -473,6 +515,21 @@ fn matches(cell: &Value, id: &str, options: &Value, pattern: Option<&Regex>) -> 
             .zip(number(&options["from"]).zip(number(&options["to"])))
             .is_some_and(|(v, (from, to))| v > from && v < to),
         "regex" => text_of(cell).is_some_and(|t| pattern.is_some_and(|p| p.is_match(&t))),
+        "substring" | "notSubstring" => {
+            let part = text_of(&options["value"]).unwrap_or_default().to_lowercase();
+            let held = text_of(cell).is_some_and(|t| t.to_lowercase().contains(&part));
+            held == (id == "substring")
+        }
+        // Written as a list, or as a comma separated line in the editor.
+        "inSet" => {
+            let text = text_of(cell);
+            match options["values"].as_str() {
+                Some(line) => line.split(',').any(|v| text.as_deref() == Some(v.trim())),
+                None => options["values"]
+                    .as_array()
+                    .is_some_and(|list| list.iter().any(|v| text_of(v) == text)),
+            }
+        }
         other => return Err(format!("Unknown value filter '{other}'")),
     })
 }
@@ -619,7 +676,12 @@ fn reduce(frames: Vec<Frame>, options: &Value) -> Result<Vec<Frame>, String> {
                         fields.push(like(field, &[last]));
                     } else if numeric(&field) {
                         for name in &reducers {
-                            let mut out = like(field, &[reducer(name, &cells(field))?]);
+                            let value = reducer(name, &cells(field))?;
+                            let mut out = like(field, std::slice::from_ref(&value));
+                            // Yes, no and lists do not fit a column of numbers.
+                            if value.is_boolean() || value.is_array() {
+                                out.values = mixed(&[value]);
+                            }
                             if reducers.len() > 1 {
                                 out.name = format!("{} ({name})", field.name);
                             }

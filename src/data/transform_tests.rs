@@ -301,3 +301,194 @@ fn smoothing_adds_a_calmer_copy_of_every_series() {
     let jump = (smooth[101].unwrap() - smooth[100].unwrap()).abs();
     assert!(jump < 3.0, "{jump}");
 }
+
+#[test]
+fn the_reduce_transformation_knows_every_reducer() {
+    let cells = Values::Number(
+        [2.0, 0.0, 8.0, 8.0, 3.0, 5.0]
+            .iter()
+            .enumerate()
+            .map(|(i, v)| (i != 1).then_some(*v))
+            .collect(),
+    );
+    for line in include_str!("../../docs/parity/reducers.tsv")
+        .lines()
+        .filter(|l| !l.starts_with('#'))
+    {
+        let columns: Vec<&str> = line.split('\t').collect();
+        let (name, state, expected) = (columns[0], columns[1], columns[2]);
+        let out = run(
+            vec![frame("A", vec![("cpu", cells.clone())])],
+            "reduce",
+            json!({ "reducers": [name] }),
+        );
+        // Yes, no and lists reach a table as text.
+        let found = match &out[0].1[1][0] {
+            Value::String(text) => serde_json::from_str(text).unwrap(),
+            other => other.clone(),
+        };
+        let expected: Value = serde_json::from_str(expected).unwrap();
+        let close = |a: &Value, b: &Value| match (a.as_f64(), b.as_f64()) {
+            (Some(a), Some(b)) => (a - b).abs() < 1e-9,
+            _ => a == b,
+        };
+        let right = match (state, name) {
+            ("list", _) => {
+                let (found, expected) = (found.as_array().unwrap(), expected.as_array().unwrap());
+                found.len() == expected.len() && found.iter().zip(expected).all(|(a, b)| close(a, b))
+            }
+            // The transformation counts rows, gaps included.
+            (_, "count") => found.as_f64() == Some(6.0),
+            _ if found.is_boolean() => found.as_bool() == Some(expected == 1.0),
+            _ => close(&found, &expected),
+        };
+        assert!(right, "{name}: {found}");
+    }
+}
+
+#[test]
+fn every_value_matcher_of_the_list_keeps_its_rows() {
+    for line in include_str!("../../docs/parity/matchers.tsv").lines() {
+        let columns: Vec<&str> = line.split('\t').collect();
+        if line.starts_with('#') || columns[1] != "value" {
+            continue;
+        }
+        let matcher: Value = serde_json::from_str(columns[3]).unwrap();
+        let readings = Values::Number(vec![Some(1.0), Some(5.0), Some(9.0), None]);
+        let out = run(
+            vec![frame("A", vec![("v", readings)])],
+            "filterByValue",
+            json!({ "type": "include", "match": "any", "filters": [{ "fieldName": "v", "config": matcher }] }),
+        );
+        let kept: Vec<String> = out[0].1[0]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| match v.as_f64() {
+                Some(n) => n.to_string(),
+                None => "null".into(),
+            })
+            .collect();
+        assert_eq!(kept.join(","), columns[4], "{line}");
+    }
+}
+
+fn input(name: &str) -> Vec<Frame> {
+    let series = |job: &str, values: &[f64]| {
+        let mut frame = frame("A", vec![("time", times(&[1000, 2000])), ("value", numbers(values))]);
+        frame.fields[1].labels = Labels::from([("job".into(), job.into()), ("kind".into(), "cpu".into())]);
+        frame
+    };
+    let one = |fields| vec![frame("A", fields)];
+    match name {
+        "raw" => one(vec![
+            ("time", times(&[1000, 2000])),
+            ("line", text(&[r#"{"a":1,"b":{"c":"x"}}"#, r#"{"a":2,"b":{"c":"y"}}"#])),
+        ]),
+        "kv" => one(vec![("line", text(&["a=1 b=two", "a=3"]))]),
+        "list" => one(vec![("line", text(&["x, y", "y"]))]),
+        "country" => one(vec![("code", text(&["ID"]))]),
+        "series" => vec![series("api", &[1.0, 2.0]), series("db", &[3.0, 4.0])],
+        "long" => one(vec![
+            ("time", times(&[1000, 1000, 2000])),
+            ("host", text(&["a", "b", "a"])),
+            ("cpu", numbers(&[1.0, 2.0, 3.0])),
+        ]),
+        "line" => one(vec![
+            ("x", numbers(&[0.0, 1.0, 2.0, 3.0])),
+            ("y", numbers(&[1.0, 3.0, 5.0, 7.0])),
+        ]),
+        "rows" => one(vec![
+            ("name", text(&["cpu", "ram"])),
+            ("value", numbers(&[1.0, 2.0])),
+            ("unit", text(&["percent", "bytes"])),
+            ("team", text(&["a", "b"])),
+        ]),
+        "hash" => one(vec![("at", Values::Text(vec![Some("s".into()), None]))]),
+        "path" => one(vec![
+            ("latitude", numbers(&[0.0, 1.0, 1.0])),
+            ("longitude", numbers(&[0.0, 0.0, 1.0])),
+        ]),
+        "grid" => one(vec![
+            ("time", times(&[1000, 1000, 2000])),
+            ("v", numbers(&[1.0, 2.0, 15.0])),
+        ]),
+        other => panic!("no input '{other}'"),
+    }
+}
+
+fn written(frames: &[Frame]) -> String {
+    let one = |v: &Value| match v {
+        Value::Null => "-".to_owned(),
+        Value::String(text) => text.clone(),
+        // A trend cell stands for its value.
+        Value::Object(map) => map
+            .get("value")
+            .and_then(Value::as_f64)
+            .map_or("-".into(), |n| n.to_string()),
+        other => other
+            .as_f64()
+            .map_or_else(|| other.to_string(), |n| ((n * 1e6).round() / 1e6).to_string()),
+    };
+    let frames: Vec<String> = frames
+        .iter()
+        .map(|frame| {
+            let json = frame.to_json("");
+            let columns: Vec<String> = frame
+                .fields
+                .iter()
+                .enumerate()
+                .map(|(i, field)| {
+                    let labels: Vec<String> = field.labels.iter().map(|(k, v)| format!("{k}={v}")).collect();
+                    let labels = match labels.is_empty() {
+                        true => String::new(),
+                        false => format!("{{{}}}", labels.join(",")),
+                    };
+                    let values: Vec<String> = json["data"]["values"][i]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .map(one)
+                        .collect();
+                    format!("{}{labels}={}", field.name, values.join(","))
+                })
+                .collect();
+            match frame.name.is_empty() {
+                true => columns.join(";"),
+                false => format!("{}:{}", frame.name, columns.join(";")),
+            }
+        })
+        .collect();
+    frames.join(" / ")
+}
+
+#[test]
+fn every_option_of_the_list_gives_what_it_says() {
+    let mut seen = 0;
+    for line in include_str!("../../docs/parity/transformations.tsv").lines() {
+        let columns: Vec<&str> = line.split('\t').collect();
+        if line.starts_with('#') || columns[2] != "done" {
+            continue;
+        }
+        let options: Value = serde_json::from_str(columns[4]).unwrap_or_else(|_| panic!("{line}"));
+        let out = apply(input(columns[3]), &[json!({ "id": columns[0], "options": options })]).unwrap();
+        assert_eq!(written(&out), columns[5], "{line}");
+        seen += 1;
+    }
+    assert!(seen > 20);
+}
+
+#[test]
+fn rows_turned_into_fields_keep_their_options() {
+    let mut overrides = Vec::new();
+    let mut rows = input("rows");
+    rows[0].fields[2].name = "Unit".into();
+    let step =
+        json!({ "id": "rowsToFields", "options": { "mappings": [{ "fieldName": "Unit", "handlerKey": "unit" }] } });
+    super::apply_with(rows, &[step], &mut overrides).unwrap();
+    assert_eq!(overrides[0]["matcher"], json!({ "id": "byName", "options": "cpu" }));
+    assert_eq!(
+        overrides[0]["properties"],
+        json!([{ "id": "unit", "value": "percent" }])
+    );
+}

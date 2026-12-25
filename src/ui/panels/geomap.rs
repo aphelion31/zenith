@@ -2,6 +2,7 @@
 //! The outline is Natural Earth 1:110m land, which is in the public domain.
 //! Dependencies: columns, options. Main: `draw`. Side effects: None.
 
+use crate::data::places::{country, geohash};
 use askama::Template;
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -21,7 +22,6 @@ const LAND: &str = include_str!("../../../static/world-land.path");
 /// Middle of each country: two letter code, three letter code, latitude, longitude, name.
 /// From Natural Earth 1:110m, which is in the public domain. It leaves out the smallest ones, so
 /// those were added by hand.
-const COUNTRIES: &str = include_str!("../../../static/countries.tsv");
 const MAX_LAYERS: usize = 8;
 const MAX_PLACES: usize = 500;
 const MAX_ZOOM: f64 = 20.0;
@@ -171,37 +171,6 @@ pub(in crate::ui) async fn basemap(pool: &PgPool, root: &str, panel: &Value) -> 
             tracing::warn!(reason, "the vector basemap could not be read");
             json!({ "failed": true })
         }
-    })
-}
-
-/// The middle of a geohash cell, as (latitude, longitude).
-fn geohash(hash: &str) -> Option<(f64, f64)> {
-    let (mut lat, mut lon) = ((-90.0, 90.0), (-180.0, 180.0));
-    let mut even = true;
-    for c in hash.chars().take(12) {
-        let bits = "0123456789bcdefghjkmnpqrstuvwxyz".find(c.to_ascii_lowercase())?;
-        for shift in (0..5).rev() {
-            let range: &mut (f64, f64) = if even { &mut lon } else { &mut lat };
-            let middle = (range.0 + range.1) / 2.0;
-            if bits >> shift & 1 == 1 {
-                range.0 = middle;
-            } else {
-                range.1 = middle;
-            }
-            even = !even;
-        }
-    }
-    (!hash.is_empty()).then_some(((lat.0 + lat.1) / 2.0, (lon.0 + lon.1) / 2.0))
-}
-
-/// A country by its two or three letter code or its name, as (latitude, longitude).
-fn country(wanted: &str) -> Option<(f64, f64)> {
-    let wanted = wanted.trim();
-    COUNTRIES.lines().find_map(|line| {
-        let mut part = line.split('\t');
-        let [a2, a3, lat, lon, name] = std::array::from_fn(|_| part.next().unwrap_or_default());
-        let found = [a2, a3, name].iter().any(|c| c.eq_ignore_ascii_case(wanted));
-        found.then(|| lat.parse().ok().zip(lon.parse().ok())).flatten()
     })
 }
 
@@ -461,6 +430,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::data::places::COUNTRIES;
     use crate::ui::panels::{traces::tests::text, xychart::tests::column};
 
     #[test]

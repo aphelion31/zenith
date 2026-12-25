@@ -41,6 +41,10 @@ const MATCHERS: &[(&str, &str)] = &[
     ("byRegexp", "Name matches"),
     ("byType", "Is of this type"),
     ("byFrameRefID", "Comes from this query"),
+    ("numeric", "Holds numbers"),
+    ("time", "Holds times"),
+    ("firstTimeField", "Is the first time field"),
+    ("byIndex", "Is the result at this place, from 0"),
 ];
 
 const INCLUDE_EXCLUDE: &[Field] = &[
@@ -78,7 +82,100 @@ const GROUPS: Rows = Rows::Keyed(&[
 /// The boxes of a transformation, `None` for one `data::transform` does not know.
 pub(super) fn of(id: &str) -> Option<Spec> {
     Some(match id {
-        "noop" | "merge" | "seriesToRows" | "ensureColumns" => plain(&[]),
+        "noop" | "merge" | "seriesToRows" | "ensureColumns" | "append" => plain(&[]),
+        // One entry for each query, typed as JSON.
+        "timeSeriesTable" => plain(&[]),
+        "extractFields" => Spec {
+            fields: &[
+                ("source", "Field to split", Line),
+                (
+                    "format",
+                    "Read it as",
+                    Choice(&[
+                        ("", "Find out"),
+                        ("json", "JSON"),
+                        ("kvp", "Key and value pairs"),
+                        ("delimiter", "Parts between a mark"),
+                        ("regexp", "Named groups of an expression"),
+                    ]),
+                ),
+                ("delimiter", "Mark between parts", Line),
+                ("regExp", "Expression with named groups", Line),
+                ("replace", "Keep only the new fields", Tick(false)),
+                ("keepTime", "Keep the time field", Tick(false)),
+            ],
+            rows: Rows::List {
+                path: "jsonPaths",
+                title: "JSON path",
+                columns: &[("path", "Path", Line), ("alias", "New name", Line)],
+            },
+        },
+        "fieldLookup" => plain(&[("lookupField", "Field holding a country", Line)]),
+        "joinByLabels" => plain(&[
+            ("value", "Label that names the columns", Line),
+            ("join", "Labels that name the rows", List),
+        ]),
+        "partitionByValues" => plain(&[
+            ("fields", "Fields to split by", List),
+            ("keepFields", "Keep those fields", Tick(false)),
+            ("naming.asLabels", "Add the values as labels", Tick(true)),
+            ("naming.withNames", "Name series with the field names too", Tick(false)),
+        ]),
+        "prepareTimeSeries" => plain(&[(
+            "format",
+            "Shape",
+            Choice(&[
+                ("", "One result for each series"),
+                ("wide", "One table, a column for each series"),
+                ("long", "One table, a column for each label"),
+            ]),
+        )]),
+        "regression" => plain(&[
+            ("xFieldName", "Field across", Line),
+            ("yFieldName", "Field to follow", Line),
+            (
+                "modelType",
+                "Shape of the line",
+                Choice(&[("", "Straight"), ("polynomial", "Curved")]),
+            ),
+            ("degree", "Degree of the curve", Number),
+            ("predictionCount", "Points on the line", Number),
+        ]),
+        "rowsToFields" => Spec {
+            fields: &[
+                ("nameField", "Field with the names", Line),
+                ("valueField", "Field with the values", Line),
+            ],
+            rows: Rows::List {
+                path: "mappings",
+                title: "Mapping",
+                columns: &[("fieldName", "Field", Line), ("handlerKey", "Use as", Line)],
+            },
+        },
+        "spatial" => plain(&[
+            (
+                "action",
+                "Do",
+                Choice(&[("", "Add coordinates"), ("calculate", "Add the heading")]),
+            ),
+            ("source.geohash", "Field with a geohash", Line),
+            ("source.lookup", "Field with a country", Line),
+        ]),
+        "heatmap" => plain(&[
+            ("xBuckets.value", "Time step, such as 5m", Line),
+            (
+                "xBuckets.mode",
+                "Time step is",
+                Choice(&[("", "A number of buckets"), ("size", "A size")]),
+            ),
+            ("yBuckets.value", "Value step", Line),
+            (
+                "yBuckets.mode",
+                "Value step is",
+                Choice(&[("", "A number of buckets"), ("size", "A size")]),
+            ),
+            ("keepOriginalData", "Keep the original results", Tick(false)),
+        ]),
         "convertFrameType" => plain(&[(
             "targetType",
             "Turn series into",
@@ -173,9 +270,13 @@ pub(super) fn of(id: &str) -> Option<Spec> {
                             ("regex", "Matches"),
                             ("isNull", "Is empty"),
                             ("isNotNull", "Is not empty"),
+                            ("substring", "Contains"),
+                            ("notSubstring", "Does not contain"),
+                            ("inSet", "Is one of"),
                         ]),
                     ),
                     ("config.options.value", "Value or pattern", Line),
+                    ("config.options.values", "Is one of: values", List),
                     ("config.options.from", "Between: from", Line),
                     ("config.options.to", "Between: to", Line),
                 ],
