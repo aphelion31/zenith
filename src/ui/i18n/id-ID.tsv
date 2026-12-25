@@ -3083,6 +3083,8 @@ Dashboard JSON or YAML	JSON atau YAML dashboard
 Classic	Klasik
 Version 1	Versi 1
 Version 2	Versi 2
+Without {}	Tanpa {}
+Split by {}	Pecah menurut {}
 # script
 That did not work, what you see may be old. Reload the page.	Gagal, yang kamu lihat mungkin sudah usang. Muat ulang halaman.
 local time	waktu lokal

@@ -3034,6 +3034,8 @@ Dashboard JSON or YAML	仪表板 JSON 或 YAML
 Classic	经典
 Version 1	版本 1
 Version 2	版本 2
+Without {}	排除 {}
+Split by {}	按 {} 拆分
 # script
 That did not work, what you see may be old. Reload the page.	操作未成功，当前显示可能已过时。请重新加载页面。
 local time	本地时间

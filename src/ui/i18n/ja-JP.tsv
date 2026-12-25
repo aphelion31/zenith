@@ -3034,6 +3034,8 @@ Dashboard JSON or YAML	ダッシュボードの JSON または YAML
 Classic	クラシック
 Version 1	バージョン 1
 Version 2	バージョン 2
+Without {}	{} を除く
+Split by {}	{} で分割
 # script
 That did not work, what you see may be old. Reload the page.	失敗しました。表示が古い可能性があります。ページを再読み込みしてください。
 local time	ローカル時刻

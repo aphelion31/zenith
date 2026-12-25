@@ -3042,6 +3042,8 @@ Dashboard JSON or YAML	JSON ou YAML do painel
 Classic	Clássico
 Version 1	Versão 1
 Version 2	Versão 2
+Without {}	Sem {}
+Split by {}	Dividir por {}
 # script
 That did not work, what you see may be old. Reload the page.	Não funcionou, o que você vê pode estar desatualizado. Recarregue a página.
 local time	hora local

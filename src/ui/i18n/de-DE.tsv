@@ -3042,6 +3042,8 @@ Dashboard JSON or YAML	Dashboard als JSON oder YAML
 Classic	Klassisch
 Version 1	Version 1
 Version 2	Version 2
+Without {}	Ohne {}
+Split by {}	Nach {} aufteilen
 # script
 That did not work, what you see may be old. Reload the page.	Das hat nicht geklappt, was Sie sehen, kann veraltet sein. Laden Sie die Seite neu.
 local time	Ortszeit
