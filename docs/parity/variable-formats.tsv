@@ -1,0 +1,27 @@
+# Every way a variable is written, tried on `s` with the two values "a b" and "c:d" picked, and on
+# the built-ins $__from (24 December 2026) and $__user.login (o'hara). Checked by src/ui/variables.rs.
+# format	state	try	gives
+default	done	${s}	{a b,c:d}
+text	done	${s:text}	a b, c:d
+raw	done	${s:raw}	a b,c:d
+csv	done	${s:csv}	a b,c:d
+pipe	done	${s:pipe}	a b|c:d
+regex	done	${s:regex}	(a b|c:d)
+singlequote	done	${s:singlequote}	'a b','c:d'
+doublequote	done	${s:doublequote}	"a b","c:d"
+sqlstring	done	${s:sqlstring}	'a b','c:d'
+json	done	${s:json}	["a b","c:d"]
+percentencode	done	${s:percentencode}	a%20b%2Cc%3Ad
+uriencode	done	${s:uriencode}	%7Ba%20b,c:d%7D
+glob	done	${s:glob}	{a b,c:d}
+lucene	done	${s:lucene}	("a b" OR "c\:d")
+distributed	done	${s:distributed}	a b,s=c:d
+queryparam	done	${s:queryparam}	var-s=a%20b&var-s=c%3Ad
+customqueryparam	done	${s:customqueryparam:p:x-}	p=x-a%20b&p=x-c%3Ad
+date	done	${__from:date}	2026-12-24T00:00:00.000Z
+date:iso	done	${__from:date:iso}	2026-12-24T00:00:00.000Z
+date:seconds	done	${__from:date:seconds}	1798070400
+date:pattern	done	${__from:date:YYYY-MM}	2026-12
+builtin field	done	${__user.login}	o'hara
+__auto_interval_<name>	todo		
+__timezone	todo		
