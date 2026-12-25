@@ -176,6 +176,22 @@ async fn correlations_are_added_changed_and_removed(pool: PgPool) {
     let link = call(&pool, "GET", path, ADMIN, None).await.1[0].clone();
     assert_eq!(link["config"]["target"]["format"], "table", "{link}");
 
+    // Variables read out of a field, the empty row left out.
+    let more = "&read0=regex&read_field0=msg&read_pattern0=app%3D(%5Cw%2B)&read_name0=app&read1=&read_field1=";
+    let more = form.replace("&action=save", &format!("{more}&action=save"));
+    assert_eq!(
+        send(&pool, "superadmin", "/sources/correlations", Some(&more)).await.0,
+        303
+    );
+    let read = json!([{ "type": "regex", "field": "msg", "expression": "app=(\\w+)", "mapValue": "app" }]);
+    let link = call(&pool, "GET", path, ADMIN, None).await.1[0].clone();
+    assert_eq!(link["config"]["transformations"], read, "{link}");
+    let (_, _, html) = send(&pool, "superadmin", "/sources/correlations", None).await;
+    assert!(
+        html.contains("value=\"regex\" selected") && html.contains("name=\"read1\""),
+        "{html}"
+    );
+
     let form = format!("source=demo&uid={uid}&action=delete");
     assert_eq!(
         send(&pool, "superadmin", "/sources/correlations", Some(&form)).await.0,
