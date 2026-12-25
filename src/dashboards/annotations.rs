@@ -338,7 +338,7 @@ async fn replace(
     change(&pool, &me, id, note, false).await
 }
 
-async fn patch(
+pub(crate) async fn patch(
     me: Session,
     State(pool): State<PgPool>,
     Path(id): Path<i64>,
@@ -347,7 +347,7 @@ async fn patch(
     change(&pool, &me, id, note, true).await
 }
 
-async fn remove(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
+pub(crate) async fn remove(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
     editable(&pool, &me, id).await?;
     let deleted = sqlx::query("DELETE FROM annotation WHERE org_id = $1 AND id = $2")
         .bind(me.org_id)

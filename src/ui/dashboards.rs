@@ -39,7 +39,7 @@ use crate::platform;
 use crate::{
     AppState, access,
     dashboards::{defaults, folders, library, preferences, schema_v2, search, store},
-    data::query::{Range, configure, duration, finish_panel, run_queries},
+    data::query::{Range, configure, duration, finish_panel, run_for, run_queries},
     error::Error,
     frame::{Frame, Values},
     session::Session,
@@ -106,6 +106,7 @@ pub fn router() -> Router<AppState> {
         .route("/d/{uid}/panel/{panel}", get(edit_form).post(edit))
         .route("/d/{uid}/publish", axum::routing::post(publish))
         .route("/grid.css", get(grid_sheet))
+        .merge(snapshot::router())
 }
 
 /// Where the panels of a page stand, as a stylesheet: the page may not carry `style` attributes.
@@ -1077,7 +1078,15 @@ async fn draw_marked(
         let default = default_source(&pool, org_id).await?;
         let (queries, hidden) = queries(&panel, default.as_deref(), range);
         access::require_sources(&pool, org_id, account.0, &account.1, &queries).await?;
-        let mut results = run_queries(&pool, org_id, queries, range).await?;
+        let viewer = Session {
+            account_id: account.0,
+            org_role: account.1.clone(),
+            org_id,
+            is_admin: false,
+            email: String::new(),
+            name: String::new(),
+        };
+        let mut results = run_for(&pool, &viewer, queries, range).await?;
         let found = finish_panel(&mut results, &hidden, &panel)
             .map_err(|_| Error::new(StatusCode::BAD_REQUEST, "A transformation of this panel failed"))?;
         Ok::<(BTreeMap<_, _>, _), Error>((results, found))
@@ -1326,6 +1335,8 @@ struct Share {
     link: String,
     export: String,
     image: String,
+    /// The page that makes a snapshot, for editors.
+    snapshot: Option<String>,
     /// For a single panel: the code of a frame around it and the address of its picture.
     frame: Option<(String, String)>,
     /// For a single panel: the form of a new alert rule on its query.
@@ -1841,6 +1852,7 @@ async fn screen(
         link: format!("{path}?{fixed}"),
         export: base.url(&format!("/dashboard/export/{uid}")),
         image: base.url(&format!("/render/d/{uid}/dashboard?{fixed}")),
+        snapshot: can_edit.then(|| base.url(&format!("/d/{uid}/snapshot?{fixed}"))),
         rule: one
             .as_ref()
             .filter(|_| can_edit)
@@ -1954,6 +1966,8 @@ struct Editor {
     rule: Option<RuleForm>,
     /// A row that is closed when the dashboard opens.
     collapsed: bool,
+    /// Library panels a new panel can follow, as (uid, name).
+    library: Vec<(String, String)>,
     /// Drawn from a library panel, so changes to what it shows belong there.
     shared: bool,
     /// The tab the panel stands on.
@@ -2294,6 +2308,7 @@ fn editor(
         column: cell(&panel["gridPos"]["x"], 1),
         row: cell(&panel["gridPos"]["y"], 1),
         collapsed: panel["collapsed"] == true,
+        library: Vec::new(),
         shared: panel["libraryPanel"]["uid"].is_string(),
         tab: text(&panel["tab"]),
         time_from: text(&panel["timeFrom"]),
@@ -2337,6 +2352,30 @@ async fn editing(
     Ok((shell, me, found, sources))
 }
 
+/// Makes a library panel of this one and returns the link the panel keeps to it.
+async fn share_panel(pool: &PgPool, me: &Session, panel: &Value, folder: &str) -> Result<Value, Error> {
+    let mut model = panel.clone();
+    if let Some(map) = model.as_object_mut() {
+        for key in ["id", "gridPos", "libraryPanel", "tab"] {
+            map.remove(key);
+        }
+    }
+    let name = Some(text(&panel["title"])).filter(|t| !t.is_empty());
+    let name = name.unwrap_or_else(|| "Panel".into());
+    let new = json!({ "name": name, "kind": 1, "model": model, "folderUid": folder });
+    let new = serde_json::from_value(new).map_err(|_| Error::new(StatusCode::BAD_REQUEST, "Not a panel"))?;
+    let who = Session {
+        account_id: me.account_id,
+        org_id: me.org_id,
+        org_role: me.org_role.clone(),
+        is_admin: me.is_admin,
+        email: me.email.clone(),
+        name: me.name.clone(),
+    };
+    let Json(made) = library::create(who, State(pool.clone()), Json(new)).await?;
+    Ok(json!({ "uid": made["result"]["uid"], "name": name }))
+}
+
 /// The stored panel, or a blank one for `new`.
 fn panel_of(board: &mut Value, segment: &str) -> Option<Value> {
     if segment == "new" {
@@ -2370,7 +2409,20 @@ async fn edit_form(
         }
     }
     let version = found["meta"]["version"].as_i64().unwrap_or(0);
-    let form = editor(
+    let shared: Vec<(String, String)> = match segment == "new" {
+        true => sqlx::query_as(
+            "SELECT uid, name FROM library_element WHERE org_id = $1 AND kind = 1
+             AND (folder_id IS NULL OR access_level(NULL, folder_id, $2, $3) > 0) ORDER BY lower(name) LIMIT 200",
+        )
+        .bind(me.org_id)
+        .bind(me.account_id)
+        .bind(&me.org_role)
+        .fetch_all(&pool)
+        .await
+        .unwrap_or_default(),
+        false => Vec::new(),
+    };
+    let mut form = editor(
         &base,
         shell,
         &found,
@@ -2381,6 +2433,7 @@ async fn edit_form(
         None,
         version,
     );
+    form.library = shared;
     page(StatusCode::OK, &form)
 }
 
@@ -2404,11 +2457,39 @@ async fn edit(
             return problem(base, Error::from(error).status());
         }
     }
-    apply(&mut panel, &form, &sources);
-    let refused = transforms::apply(&mut panel, &form);
+    let action = form.get("action").map(String::as_str).unwrap_or_default();
+    let chosen = form
+        .get("library_panel")
+        .filter(|uid| segment == "new" && !uid.is_empty());
+    let mut refused = Ok(());
+    if action == "unlink" {
+        // The panel becomes its own copy of what the library holds now.
+        let mut board = found["dashboard"].clone();
+        if let Err(error) = library::expand(&pool, &me, &mut board).await {
+            return problem(base, Error::from(error).status());
+        }
+        let id = panel["id"].as_u64().unwrap_or(0);
+        if let Some(full) = find_mut(&mut board["panels"], id) {
+            panel = full.take();
+        }
+        if let Some(map) = panel.as_object_mut() {
+            map.remove("libraryPanel");
+        }
+    } else if let Some(uid) = chosen {
+        panel = json!({ "id": panel["id"], "gridPos": panel["gridPos"], "libraryPanel": { "uid": uid } });
+    } else {
+        apply(&mut panel, &form, &sources);
+        refused = transforms::apply(&mut panel, &form);
+    }
+    if action == "library" && refused.is_ok() {
+        let folder = found["meta"]["folderUid"].as_str().unwrap_or_default();
+        match share_panel(&pool, &me, &panel, folder).await {
+            Ok(link) => panel["libraryPanel"] = link,
+            Err(error) => return problem(base, error.status()),
+        }
+    }
     let id = panel["id"].as_u64().unwrap_or(0);
     let version = form.get("version").and_then(|v| v.parse().ok()).unwrap_or(0);
-    let action = form.get("action").map(String::as_str).unwrap_or_default();
 
     let mut error = String::new();
     let mut preview = None;
@@ -2474,6 +2555,7 @@ async fn edit(
 }
 
 mod queries;
+pub(super) mod snapshot;
 mod transform_fields;
 mod transforms;
 

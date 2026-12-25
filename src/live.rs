@@ -4,9 +4,9 @@
 //! `dashboard/<uid>` and `stream/<name>`, always of the org the socket was opened in.
 
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet, VecDeque},
     sync::{
-        Arc,
+        Arc, LazyLock, Mutex, PoisonError,
         atomic::{AtomicUsize, Ordering},
     },
     time::Duration,
@@ -314,6 +314,36 @@ async fn serve(socket: WebSocket, viewer: Viewer, mut events: broadcast::Receive
     }
 }
 
+/// The last messages of each channel, newest last, with when they arrived in milliseconds.
+// ponytail: kept by this process alone, a shared store when several replicas must agree.
+static RECENT: LazyLock<Mutex<Recent>> = LazyLock::new(Mutex::default);
+type Recent = HashMap<(i64, String), VecDeque<(i64, Value)>>;
+const KEPT_MESSAGES: usize = 500;
+const KEPT_CHANNELS: usize = 200;
+
+pub(crate) fn remember(org_id: i64, channel: &str, data: &Value) {
+    let mut kept = RECENT.lock().unwrap_or_else(PoisonError::into_inner);
+    let key = (org_id, channel.to_owned());
+    if kept.len() >= KEPT_CHANNELS && !kept.contains_key(&key) {
+        // Room is made by forgetting the channel that has been quiet longest.
+        let quiet = kept.iter().min_by_key(|(_, list)| list.back().map(|m| m.0));
+        if let Some(quiet) = quiet.map(|(key, _)| key.clone()) {
+            kept.remove(&quiet);
+        }
+    }
+    let list = kept.entry(key).or_default();
+    if list.len() >= KEPT_MESSAGES {
+        list.pop_front();
+    }
+    list.push_back((chrono::Utc::now().timestamp_millis(), data.clone()));
+}
+
+pub(crate) fn recent(org_id: i64, channel: &str) -> Vec<(i64, Value)> {
+    let kept = RECENT.lock().unwrap_or_else(PoisonError::into_inner);
+    let found = kept.get(&(org_id, channel.to_owned()));
+    found.map(|list| list.iter().cloned().collect()).unwrap_or_default()
+}
+
 /// Publishes the body to `stream/<name>`: JSON as it is, anything else (line protocol) as text.
 async fn push(
     me: Session,
@@ -336,6 +366,7 @@ async fn push(
         return Err(Error::new(StatusCode::PAYLOAD_TOO_LARGE, "Message too large"));
     }
     let data = serde_json::from_slice(&body).unwrap_or_else(|_| String::from_utf8_lossy(&body).into());
+    remember(me.org_id, &format!("stream/{stream}"), &data);
     // Nobody listening is not an error.
     let _ = hub.events.send(Event {
         org_id: me.org_id,

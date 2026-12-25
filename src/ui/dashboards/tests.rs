@@ -1414,3 +1414,56 @@ async fn a_panel_borrows_another_or_asks_the_built_in_source(pool: PgPool) {
     let (_, _, html) = send(&pool, "superadmin", "/d/b/panel/2", None).await;
     assert!(html.contains("<option value=\"1\" selected>T</option>"), "{html}");
 }
+
+#[sqlx::test]
+async fn a_snapshot_keeps_what_was_drawn_without_queries(pool: PgPool) {
+    source(&pool).await;
+    let panel = json!({ "id": 1, "type": "table", "title": "Numbers",
+                        "targets": [{ "refId": "A", "scenarioId": "csv_metric_values", "stringInput": "41,42" }] });
+    save(&pool, json!({ "uid": "n", "title": "Now", "panels": [panel] })).await;
+    let (_, _, html) = send(&pool, "superadmin", "/d/n/snapshot?from=now-1h&to=now", None).await;
+    assert!(html.contains("name=\"from\" value=\"now-1h\""), "{html}");
+    assert_eq!(send(&pool, "user", "/d/n/snapshot", None).await.0, 403);
+    let form = "from=now-1h&to=now&title=Before+the+fix&expires=3600";
+    let (status, _, html) = send(&pool, "superadmin", "/d/n/snapshot", Some(form)).await;
+    assert!(
+        status == 200 && html.contains("/api/snapshots-delete/"),
+        "{status} {html}"
+    );
+    let key: String = sqlx::query_scalar("SELECT key FROM snapshot WHERE expires_at IS NOT NULL")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let data: Value = sqlx::query_scalar("SELECT data FROM snapshot")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert!(!data.to_string().contains("stringInput"), "{data}");
+    let (_, _, html) = send(&pool, "superadmin", &format!("/dashboard/snapshot/{key}"), None).await;
+    assert!(
+        html.contains("Before the fix") && html.contains("Numbers") && html.contains("42"),
+        "{html}"
+    );
+}
+
+#[sqlx::test]
+async fn a_panel_goes_to_the_library_and_comes_back(pool: PgPool) {
+    let panel = json!({ "id": 1, "type": "text", "title": "Rules" });
+    save(&pool, json!({ "uid": "p", "title": "Lib", "panels": [panel] })).await;
+    let form = "version=1&title=Rules&type=text&content=Be+kind&action=library";
+    assert_eq!(send(&pool, "superadmin", "/d/p/panel/1", Some(form)).await.0, 303);
+    let link = stored(&pool, "p").await["panels"][0]["libraryPanel"].clone();
+    let uid = link["uid"].as_str().unwrap().to_owned();
+    let (_, _, html) = send(&pool, "superadmin", "/d/p/panel/new", None).await;
+    assert!(
+        html.contains(&format!("<option value=\"{uid}\">Rules</option>")),
+        "{html}"
+    );
+    let form = "version=2&action=unlink";
+    assert_eq!(send(&pool, "superadmin", "/d/p/panel/1", Some(form)).await.0, 303);
+    let saved = stored(&pool, "p").await["panels"][0].clone();
+    assert!(
+        saved["libraryPanel"].is_null() && saved["options"]["content"] == "Be kind",
+        "{saved}"
+    );
+}

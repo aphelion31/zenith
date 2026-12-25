@@ -42,6 +42,20 @@
   <input class="input" id="time" name="time" type="datetime-local">
   <button class="btn" data-variant="outline" type="submit">Add annotation</button>
 </form>
+{% if !notes.is_empty() %}
+<section aria-labelledby="notes-h">
+  <h2 id="notes-h">Annotations</h2>
+  {% for (id, words) in notes %}
+  <form class="filter" method="post" action="{{ action }}">
+    <input type="hidden" name="note" value="{{ id }}">
+    <label for="note{{ id }}" class="sr-only">Annotation {{ loop.index }}</label>
+    <input class="input" id="note{{ id }}" name="text" value="{{ words }}" required>
+    <button class="btn" data-variant="outline" type="submit" name="action" value="note-save">Save</button>
+    <button class="btn" data-variant="ghost" type="submit" name="action" value="note-delete" formnovalidate>Delete<span class="sr-only"> annotation {{ loop.index }}</span></button>
+  </form>
+  {% endfor %}
+</section>
+{% endif %}
 {% if let Some(a) = access %}{% include "permissions.html" %}{% endif %}
 <section aria-labelledby="delete-h">
   <h2 id="delete-h">Delete dashboard</h2>

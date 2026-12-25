@@ -16,6 +16,13 @@
 <form class="stack" method="post" action="{{ action }}">
   <input type="hidden" name="version" value="{{ version }}">
   <button class="sr-only" type="submit" name="action" value="save" tabindex="-1" aria-hidden="true">Save panel</button>
+  {% if !library.is_empty() %}
+  <label for="library_panel">Follow a library panel</label>
+  <select class="select" id="library_panel" name="library_panel">
+    <option value="">No, set it up below</option>
+    {% for (uid, name) in library %}<option value="{{ uid }}">{{ name }}</option>{% endfor %}
+  </select>
+  {% endif %}
   <label for="title">Title</label>
   <input class="input" id="title" name="title" value="{{ title }}" maxlength="190">
   <label for="type">Show as</label>
@@ -148,6 +155,8 @@
   <div class="actions">
     <button class="btn" type="submit" name="action" value="save">Save panel</button>
     <button class="btn" data-variant="outline" type="submit" name="action" value="preview">Preview</button>
+    {% if shared %}<button class="btn" data-variant="outline" type="submit" name="action" value="unlink">Unlink from the library panel</button>
+    {% else %}<button class="btn" data-variant="outline" type="submit" name="action" value="library">Save as a library panel</button>{% endif %}
     {% if !new %}<button class="btn" data-variant="destructive" type="submit" name="action" value="delete">Remove panel</button>{% endif %}
   </div>
 </form>

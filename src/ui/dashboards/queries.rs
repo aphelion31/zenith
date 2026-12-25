@@ -15,7 +15,13 @@ pub(super) const GRAFANA: &str = "-- Grafana --";
 const BUILT_IN: &str = "datasource";
 
 /// The query types the built-in source answers. Empty adds none.
-const GRAFANA_TYPES: [(&str, &str); 1] = [("randomWalk", "Random walk")];
+const GRAFANA_TYPES: [(&str, &str); 5] = [
+    ("randomWalk", "Random walk"),
+    ("measurements", "Live measurements of a channel"),
+    ("search", "Search dashboards and folders"),
+    ("annotations", "Annotations"),
+    ("timeRegions", "Time regions"),
+];
 
 /// Every source the panel can name: the stored ones, the dashboard's source variables as
 /// `${name}`, and the built-in ones.
@@ -232,6 +238,7 @@ impl Request<'_> {
             } else if !GRAFANA_TYPES.iter().any(|t| target["queryType"] == t.0) {
                 target["queryType"] = json!(GRAFANA_TYPES[0].0);
             }
+            query_fields::apply(query_fields::fields(GRAFANA), &mut target, form, prefix);
             return Some(target);
         }
         let Some((&(key, ..), rest)) = query_fields::fields(&source.kind).split_first() else {
@@ -381,6 +388,8 @@ impl QueryBox {
             if !stored.is_empty() && !out.grafana.iter().any(|t| t.0 == *stored) {
                 out.grafana.push((stored.clone(), format!("{stored} (kept as it is)")));
             }
+            out.inputs = query_fields::inputs(query_fields::fields(GRAFANA), target, &format!("q{number}."));
+            out.open = !matches!(out.query_type.as_str(), "" | "randomWalk");
             return out;
         }
         let Some((&(path, hint, _), rest)) = query_fields::fields(kind).split_first() else {

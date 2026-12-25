@@ -19,7 +19,7 @@ use sqlx::PgPool;
 use tokio::sync::Semaphore;
 
 use super::{
-    DataSource, Key, Secrets, bad,
+    DataSource, Key, Secrets, bad, builtin,
     cache::{self, Kept},
     cloud, dataplane, elastic, expr, find_uid, http, influx, inherit, limits, parca, pyroscope, sql, traces, transform,
     tsdb,
@@ -186,17 +186,10 @@ async fn annotations(pool: &PgPool, me: &Session, query: &Value, range: Range) -
     ];
     let tags = query["tags"].as_array().into_iter().flatten();
     asked.extend(tags.filter_map(Value::as_str).map(|tag| ("tags".into(), tag.into())));
-    let session = Session {
-        account_id: me.account_id,
-        org_id: me.org_id,
-        org_role: me.org_role.clone(),
-        is_admin: me.is_admin,
-        email: me.email.clone(),
-        name: me.name.clone(),
-    };
-    let Json(found) = crate::dashboards::annotations::list(session, State(pool.clone()), axum::extract::Query(asked))
-        .await
-        .map_err(|error| error.to_string())?;
+    let Json(found) =
+        crate::dashboards::annotations::list(person(me), State(pool.clone()), axum::extract::Query(asked))
+            .await
+            .map_err(|error| error.to_string())?;
     let found = found.as_array().cloned().unwrap_or_default();
     let times = |key: &str| Values::Time(found.iter().map(|item| item[key].as_i64()).collect());
     let texts = |key: &str| {
@@ -269,17 +262,7 @@ pub async fn handle(
         .filter(|query| source_uid(query).is_some_and(|uid| chosen.iter().any(|c| c == uid)))
         .map(|query| query["refId"].as_str().unwrap_or("A").to_owned())
         .collect();
-    let mut answered = Vec::new();
-    for query in std::mem::take(&mut request.queries) {
-        if is_builtin(&query) && query["queryType"] == "annotations" {
-            let ref_id = query["refId"].as_str().unwrap_or("A").to_owned();
-            answered.push((ref_id, annotations(&pool, &me, &query, range).await));
-        } else {
-            request.queries.push(query);
-        }
-    }
-    let mut results = run_queries(&pool, me.org_id, request.queries, range).await?;
-    results.extend(answered);
+    let mut results = run_for(&pool, &me, std::mem::take(&mut request.queries), range).await?;
     if !request.transformations.is_empty()
         && let Err(message) = transform_results(&mut results, &request.transformations)
     {
@@ -309,6 +292,55 @@ pub async fn handle(
         })
         .collect();
     Ok((status, Json(json!({ "results": body }))).into_response())
+}
+
+/// `run_queries` for a person: the built-in queries that depend on what they may see, their
+/// annotations and search, are answered here.
+pub(crate) async fn run_for(
+    pool: &PgPool,
+    me: &Session,
+    queries: Vec<Value>,
+    range: Range,
+) -> Result<BTreeMap<String, Outcome>, Error> {
+    let (mut answered, mut rest) = (Vec::new(), Vec::new());
+    for query in queries {
+        let kind = query["queryType"].as_str().filter(|_| is_builtin(&query));
+        let ref_id = query["refId"].as_str().unwrap_or("A").to_owned();
+        match kind {
+            Some("annotations") => answered.push((ref_id, annotations(pool, me, &query, range).await)),
+            Some("search") => answered.push((ref_id, search(pool, me, &query).await)),
+            _ => rest.push(query),
+        }
+    }
+    let mut results = run_queries(pool, me.org_id, rest, range).await?;
+    results.extend(answered);
+    Ok(results)
+}
+
+async fn search(pool: &PgPool, me: &Session, query: &Value) -> Outcome {
+    let asked = &query["search"];
+    let mut params = vec![(
+        "query".to_owned(),
+        asked["query"].as_str().unwrap_or_default().to_owned(),
+    )];
+    let tags = asked["tags"].as_array().into_iter().flatten();
+    params.extend(tags.filter_map(Value::as_str).map(|tag| ("tag".into(), tag.into())));
+    params.push(("limit".into(), query["limit"].as_u64().unwrap_or(100).to_string()));
+    let found = crate::dashboards::search::search(person(me), State(pool.clone()), axum::extract::Query(params))
+        .await
+        .map_err(|error| error.to_string())?;
+    Ok(builtin::found(&found.0))
+}
+
+fn person(me: &Session) -> Session {
+    Session {
+        account_id: me.account_id,
+        org_id: me.org_id,
+        org_role: me.org_role.clone(),
+        is_admin: me.is_admin,
+        email: me.email.clone(),
+        name: me.name.clone(),
+    }
 }
 
 /// Transformations may combine queries, so they see all frames at once. A combined frame is listed
@@ -405,6 +437,8 @@ pub async fn run_queries(
         if is_builtin(&query) {
             let outcome = match query["queryType"].as_str() {
                 None | Some("" | "randomWalk") => testdata(&query, range),
+                Some("measurements") => builtin::measurements(org_id, &query),
+                Some("timeRegions") => builtin::regions(&query, range),
                 Some(other) => Err(format!("The built-in source does not answer {other} queries here")),
             };
             results.insert(ref_id, outcome);

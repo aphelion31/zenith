@@ -141,6 +141,14 @@ async fn a_dashboard_gets_a_short_link_and_an_annotation_from_its_page(pool: PgP
     let (_, notes) = api(&pool, "/api/annotations?dashboardUID=s").await;
     assert_eq!(notes[0]["text"], "Deploy", "{notes}");
     assert_eq!(notes[0]["time"], 1_767_323_040_000_i64, "{notes}");
+    let id = notes[0]["id"].as_i64().unwrap();
+    let form = format!("action=note-save&note={id}&text=Rollback");
+    assert_eq!(send(&pool, "superadmin", here, Some(&form)).await.0, 303);
+    let (_, _, html) = send(&pool, "superadmin", here, None).await;
+    assert!(html.contains("value=\"Rollback\""), "{html}");
+    let form = format!("action=note-delete&note={id}");
+    assert_eq!(send(&pool, "superadmin", here, Some(&form)).await.0, 303);
+    assert_eq!(api(&pool, "/api/annotations?dashboardUID=s").await.1, json!([]));
     let (_, _, html) = send(
         &pool,
         "superadmin",
