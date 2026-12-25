@@ -11,7 +11,9 @@ use serde_json::Value;
 use super::{
     chart::{clock, sparkline},
     dashboards::encode,
+    markdown,
     options::{self, Jump, Level, Options},
+    panels::highlighted,
     units,
 };
 use crate::frame::{Field, Frame, Values};
@@ -26,7 +28,7 @@ const SPARK_POINTS: usize = 200;
 /// Whether a parameter of the address says how a table is shown. Its name counts panels from the
 /// top of the page, so it means nothing on a page with other panels.
 pub fn owns(key: &str) -> bool {
-    ["sort-", "find-", "frame-", "page-", "label-"]
+    ["sort-", "find-", "frame-", "page-", "label-", "cols-"]
         .iter()
         .any(|p| key.starts_with(p))
 }
@@ -58,6 +60,94 @@ pub(super) struct Cell {
     style: Option<String>,
     /// The whole value can be opened in a window.
     inspect: bool,
+    extra: Extra,
+}
+
+/// What the cell kinds of `fieldConfig.defaults.custom.cellOptions` add to a cell.
+#[derive(Default)]
+struct Extra {
+    /// More classes of the cell and of its meter.
+    class: &'static str,
+    meter: &'static str,
+    /// The text is for screen readers only.
+    silent: bool,
+    /// Every link by its title, without the value.
+    links_only: bool,
+    alt: Option<String>,
+    title: Option<String>,
+    pills: Vec<String>,
+    /// (class, words) of highlighted JSON.
+    tokens: Vec<(&'static str, String)>,
+    json: Option<String>,
+    markdown: Option<String>,
+    /// Width of a sparkline and opacity of its area.
+    line: Option<f64>,
+    area: Option<String>,
+    /// What shows when the cell is pointed at, and on which side.
+    tip: Option<(String, &'static str)>,
+    /// Address that shows only the rows with this value.
+    only: Option<String>,
+    /// The level colours the whole row.
+    row: bool,
+}
+
+/// What the cell kind says about one cell with a value.
+fn dress(cell: &mut Cell, own: &Options, value: &str) {
+    let chosen = &own.column.custom["cellOptions"];
+    let text = |key: &str| chosen[key].as_str().filter(|t| !t.is_empty()).map(str::to_owned);
+    let extra = &mut cell.extra;
+    match own.column.kind.as_str() {
+        "color-text" => extra.class = "ink",
+        "color-background" => {
+            extra.class = if chosen["mode"] == "basic" { "" } else { "shade" };
+            extra.row = chosen["applyToRow"] == true;
+        }
+        "gauge" => {
+            extra.meter = match chosen["mode"].as_str() {
+                Some("basic") => "",
+                Some("lcd") => "lcd",
+                _ => "gradient",
+            };
+            match chosen["valueDisplayMode"].as_str() {
+                Some("hidden") => extra.silent = true,
+                Some("text") => extra.class = "neutral",
+                _ => {}
+            }
+        }
+        "sparkline" => {
+            extra.silent = chosen["hideValue"] == true;
+            extra.line = chosen["lineWidth"].as_f64().map(|w| w.clamp(0.0, 10.0));
+            extra.area = chosen["fillOpacity"]
+                .as_f64()
+                .map(|f| format!("{:.2}", f.clamp(0.0, 100.0) / 100.0));
+        }
+        "data-links" => extra.links_only = true,
+        "image" => {
+            extra.alt = text("alt");
+            extra.title = text("title");
+        }
+        "json-view" => {
+            let pretty = serde_json::from_str::<Value>(value)
+                .ok()
+                .and_then(|v| serde_json::to_string_pretty(&v).ok())
+                .unwrap_or_else(|| value.to_owned());
+            if chosen["syntaxHighlighting"] == false {
+                extra.json = Some(pretty);
+            } else {
+                extra.tokens = highlighted(&pretty);
+            }
+        }
+        "pill" => {
+            extra.pills = serde_json::from_str::<Vec<Value>>(value)
+                .map(|list| list.iter().map(shown).collect())
+                .unwrap_or_else(|_| value.split(',').map(|v| v.trim().to_owned()).collect());
+        }
+        "markdown" => {
+            extra.markdown = Some(markdown::render(value));
+            extra.class = if chosen["dynamicHeight"] == true { "" } else { "clipped" };
+        }
+        _ => {}
+    }
 }
 
 /// The styling a cell may take from data. Nothing that can load from elsewhere.
@@ -188,7 +278,7 @@ fn raw(values: &Values, i: usize) -> Option<String> {
     }
 }
 
-fn cell(field: &Field, own: &Options, i: usize, span: (f64, f64)) -> Cell {
+fn cell(field: &Field, own: &Options, i: usize, span: (f64, f64), numbers: &[Option<f64>]) -> Cell {
     let mut cell = Cell {
         t: None,
         text: None,
@@ -201,8 +291,14 @@ fn cell(field: &Field, own: &Options, i: usize, span: (f64, f64)) -> Cell {
         nested: None,
         style: None,
         inspect: false,
+        extra: Extra::default(),
     };
     let Some(value) = raw(&field.values, i) else {
+        // A mapping may have words for a missing value.
+        if let Some((text, level)) = own.map(None) {
+            cell.text = Some(text);
+            cell.level = level.class();
+        }
         return cell;
     };
     // Mappings and thresholds speak about numbers and states, not about times.
@@ -254,20 +350,41 @@ fn cell(field: &Field, own: &Options, i: usize, span: (f64, f64)) -> Cell {
         _ if own.map(raw(&field.values, i).as_deref()).is_some() => Some(level.class()),
         _ => None,
     };
-    cell.level = painted
-        .or_else(|| own.paint(&field.name, number, 0))
-        .unwrap_or_else(|| level.class());
+    // A plain cell takes the colour of a mapping only, the other kinds that of the scheme and
+    // the thresholds too.
+    cell.level = match own.column.kind.as_str() {
+        "" | "auto" => painted.unwrap_or_default(),
+        _ => painted
+            .or_else(|| match own.by_series() {
+                true => own.paint_series(&field.name, numbers, 0),
+                false => own.paint(&field.name, number, 0),
+            })
+            .unwrap_or_else(|| level.class()),
+    };
     if own.column.kind.contains("gauge") {
         let (low, high) = (own.min.unwrap_or(span.0.min(0.0)), own.max.unwrap_or(span.1));
         cell.fill = number
             .filter(|_| high > low)
             .map(|n| format!("{:.2}%", ((n - low) / (high - low) * 100.0).clamp(0.0, 100.0)));
     }
+    if let Some(value) = raw(&field.values, i) {
+        dress(&mut cell, own, &value);
+    }
     cell
 }
 
 /// One column: its own options and every one of its cells.
 fn column<'a>(frame: &'a Frame, field: &'a Field, options: &'a Options, rows: usize) -> (Options, Vec<Cell>) {
+    // Bars of all columns share one scale unless each field has its own.
+    let all = frame.fields.iter().flat_map(|f| match &f.values {
+        Values::Number(v) => v.as_slice(),
+        _ => &[],
+    });
+    let (least, most) = all
+        .copied()
+        .flatten()
+        .filter(|v| v.is_finite())
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |s, v| (s.0.min(v), s.1.max(v)));
     let kind = match field.values {
         Values::Time(_) => "time",
         Values::Number(_) => "number",
@@ -282,7 +399,16 @@ fn column<'a>(frame: &'a Frame, field: &'a Field, options: &'a Options, rows: us
     let own = own.spanned(numbers().into_iter()).into_owned();
     let low = numbers().into_iter().fold(f64::INFINITY, f64::min);
     let high = numbers().into_iter().fold(f64::NEG_INFINITY, f64::max);
-    let cells = (0..rows).map(|i| cell(field, &own, i, (low, high))).collect();
+    let span = if own.column.custom["fieldMinMax"] == true || own.by_series() {
+        (low, high)
+    } else {
+        (least, most)
+    };
+    let values = match &field.values {
+        Values::Number(v) => v.clone(),
+        _ => Vec::new(),
+    };
+    let cells = (0..rows).map(|i| cell(field, &own, i, span, &values)).collect();
     (own, cells)
 }
 
@@ -320,6 +446,14 @@ fn row_fields(frame: &Frame, i: usize) -> Vec<(String, String)> {
 
 struct Head {
     name: String,
+    /// The class of the type sign, and the panel's words for a missing value.
+    sign: &'static str,
+    missing: Option<String>,
+    sortable: bool,
+    hide_name: bool,
+    wrap_name: bool,
+    wrap: bool,
+    min_width: Option<u64>,
     /// The address that sorts by this column, and how it is sorted now.
     sort: String,
     order: &'static str,
@@ -350,6 +484,14 @@ struct View<'a> {
     /// The first column stays in place while the others scroll.
     frozen: bool,
     notes: Vec<&'static str>,
+    numbered: bool,
+    /// Number of rows on the pages before this one.
+    before: usize,
+    zebra: bool,
+    overflow: bool,
+    row_height: Option<u64>,
+    /// (name, shown, address that flips it) of the columns in the sidebar.
+    sidebar: Vec<(String, bool, Option<String>)>,
 }
 
 /// The address of the page with `key` set to `value`, or without it.
@@ -415,6 +557,32 @@ pub fn draw(
         })
         .filter(|c| !c.1.column.hidden)
         .collect();
+    let off_key = format!("cols-{id}");
+    let off: Vec<&str> = param(&off_key).map(|v| v.split(',').collect()).unwrap_or_default();
+    let sidebar: Vec<(String, bool, Option<String>)> = match panel["options"]["showColumnsSidebar"] == true {
+        true => columns
+            .iter()
+            .map(|(field, own, _)| {
+                let on = !off.contains(&field.name.as_str());
+                let mut next: Vec<&str> = off
+                    .iter()
+                    .copied()
+                    .filter(|n| *n != field.name && !n.is_empty())
+                    .collect();
+                if on {
+                    next.push(&field.name);
+                }
+                let url =
+                    (own.column.custom["hideable"] != false).then(|| link_to(page, &off_key, Some(&next.join(","))));
+                (own.title(&field.name), on, url)
+            })
+            .collect(),
+        false => Vec::new(),
+    };
+    let columns: Vec<(&Field, Options, Vec<Cell>)> = columns
+        .into_iter()
+        .filter(|c| !off.contains(&c.0.name.as_str()))
+        .collect();
 
     // Which rows stay, then in which order.
     let filters: Vec<Option<(String, String)>> = columns
@@ -423,7 +591,7 @@ pub fn draw(
         .map(|(c, (_, own, _))| {
             let key = format!("find-{id}-{c}");
             let typed = param(&key).unwrap_or_default().to_owned();
-            own.column.filterable.then_some((key, typed))
+            (own.column.filterable || own.column.narrow && !typed.is_empty()).then_some((key, typed))
         })
         .collect();
     let mut kept: Vec<usize> = (0..count)
@@ -499,7 +667,22 @@ pub fn draw(
                     Some(format!("{label} {text}"))
                 })
                 .collect();
+            let custom = &own.column.custom;
             Head {
+                sign: match field.values {
+                    _ if panel["options"]["showTypeIcons"] != true => "",
+                    Values::Number(_) => "number",
+                    Values::Time(_) => "time",
+                    Values::Bool(_) => "flag",
+                    Values::Nested(_) => "nested",
+                    Values::Text(_) => "text",
+                },
+                missing: own.no_value.clone(),
+                sortable: custom["sortable"] != false,
+                hide_name: custom["hideHeader"] == true,
+                wrap_name: custom["wrapHeaderText"] == true,
+                wrap: custom["wrapText"] == true,
+                min_width: custom["minWidth"].as_u64().filter(|w| (1..=2000).contains(w)),
                 name: shown_name(field, own),
                 sort: link_to(page, &sort_key, Some(&next)),
                 order: match current {
@@ -527,9 +710,13 @@ pub fn draw(
         .collect();
 
     let paged = panel["options"]["enablePagination"] == true || footer["enablePagination"] == true;
+    let per_page = panel["options"]["pageSize"]
+        .as_u64()
+        .filter(|n| *n > 0)
+        .map_or(PAGE_ROWS, |n| n.min(MAX_ROWS as u64) as usize);
     let pages = paged.then(|| {
         let key = format!("page-{id}");
-        let count = kept.len().div_ceil(PAGE_ROWS).max(1);
+        let count = kept.len().div_ceil(per_page).max(1);
         let asked: usize = param(&key).and_then(|v| v.parse().ok()).unwrap_or(1);
         let current = asked.clamp(1, count);
         let to = |n: usize| link_to(page, &key, Some(&n.to_string()));
@@ -538,12 +725,9 @@ pub fn draw(
         (current, count, previous, next)
     });
     let total = kept.len();
-    if let Some((current, ..)) = &pages {
-        kept = kept
-            .into_iter()
-            .skip((current - 1) * PAGE_ROWS)
-            .take(PAGE_ROWS)
-            .collect();
+    let before = pages.as_ref().map_or(0, |p| (p.0 - 1) * per_page);
+    if pages.is_some() {
+        kept = kept.into_iter().skip(before).take(per_page).collect();
     }
     kept.truncate(MAX_ROWS);
     let mut columns: Vec<(&Field, Options, Vec<Option<Cell>>)> = columns
@@ -566,6 +750,26 @@ pub fn draw(
                         cell.links = own.jumps(&field.name, &value, &text, &row_fields(frame, i));
                     }
                     cell.inspect = own.column.inspect;
+                    let custom = &own.column.custom;
+                    let from = |name: &Value| frame.fields.iter().find(|f| Some(f.name.as_str()) == name.as_str());
+                    if let Some(other) = from(&custom["tooltip"]["field"]).and_then(|f| raw(&f.values, i)) {
+                        let side = match custom["tooltip"]["placement"].as_str() {
+                            Some("top") => "top",
+                            Some("bottom") => "bottom",
+                            Some("left") => "left",
+                            Some("right") => "right",
+                            _ => "auto",
+                        };
+                        cell.extra.tip = Some((other, side));
+                    }
+                    if own.column.narrow && cell.text.is_some() {
+                        let c = frame
+                            .fields
+                            .iter()
+                            .position(|f| f.name == field.name)
+                            .unwrap_or_default();
+                        cell.extra.only = Some(link_to(page, &format!("find-{id}-{c}"), Some(&text)));
+                    }
                     if !own.column.style_field.is_empty() {
                         let from = frame.fields.iter().find(|f| f.name == own.column.style_field);
                         cell.style = from.and_then(|f| raw(&f.values, i)).and_then(|v| allowed_style(&v));
@@ -577,6 +781,7 @@ pub fn draw(
         .collect();
 
     let filtered = heads.iter().any(|h| h.filter.is_some());
+    let numbered = panel["options"]["showRowNumbers"] == true;
     let hidden = page
         .query
         .iter()
@@ -585,6 +790,14 @@ pub fn draw(
         .collect();
     View {
         id,
+        numbered,
+        before,
+        zebra: panel["options"]["zebraStriping"] == true,
+        overflow: panel["options"]["hoverOverflow"] == true,
+        row_height: panel["options"]["maxRowHeight"]
+            .as_u64()
+            .filter(|h| (1..=2000).contains(h)),
+        sidebar,
         footer: heads.iter().any(|h| !h.footer.is_empty()),
         heads,
         rows,

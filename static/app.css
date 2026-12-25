@@ -759,3 +759,31 @@ dialog.inspect pre { max-height: 60vh; overflow: auto; white-space: pre-wrap; }
   .editor-bar { grid-column: 1 / -1; }
   .editor-side { position: sticky; top: 5rem; max-height: calc(100dvh - 6rem); overflow: auto; padding-inline: 0.25rem; }
 }
+
+/* Table cell kinds and table options. */
+.data td.ink { font-weight: 600; }
+.data td.neutral { color: var(--foreground); }
+.data td.tint.shade { background-image: linear-gradient(90deg, transparent, color-mix(in srgb, currentColor 18%, transparent)); }
+.data tr.row-tint.level-ok, .data tr.row-tint.level-warn, .data tr.row-tint.level-bad { background: color-mix(in srgb, currentColor 14%, transparent); }
+.data td .meter.gradient { -webkit-mask-image: linear-gradient(90deg, rgb(0 0 0 / 0.4), #000); mask-image: linear-gradient(90deg, rgb(0 0 0 / 0.4), #000); }
+.data td .meter.lcd { -webkit-mask-image: repeating-linear-gradient(90deg, #000 0 4px, transparent 4px 6px); mask-image: repeating-linear-gradient(90deg, #000 0 4px, transparent 4px 6px); }
+.data.zebra tbody tr:nth-child(even) { background: var(--muted); }
+.scroll .data th.wrap, .scroll .data td.wrap { white-space: normal; overflow-wrap: anywhere; }
+.data.hover-full td { max-width: 18rem; overflow: hidden; text-overflow: ellipsis; }
+.data.hover-full td:hover, .data.hover-full td:focus-within { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
+.data .pill { display: inline-block; padding: 0 0.5rem; border: 1px solid currentColor; border-radius: 999px; }
+.data .json { white-space: pre; }
+.data .cell-md.cell-md { white-space: normal; }
+.data td.clipped .cell-md { max-height: 3rem; overflow: auto; }
+.data td { position: relative; }
+.data .cell-tip { position: absolute; z-index: 2; display: none; padding: 0.25rem 0.5rem; background: var(--background); color: var(--foreground); border: 1px solid var(--muted); left: 0; top: 100%; }
+.data .cell-tip.top { top: auto; bottom: 100%; }
+.data .cell-tip.left { top: 0; left: auto; right: 100%; }
+.data .cell-tip.right { top: 0; left: 100%; }
+.data td:hover > .cell-tip, .data td:focus-within > .cell-tip { display: block; }
+.data th .sign { margin-right: 0.35rem; opacity: 0.6; }
+.sign.number::before { content: "#"; }
+.sign.text::before { content: "Aa"; }
+.sign.time::before { content: "\25F7"; }
+.sign.flag::before { content: "\2713"; }
+.sign.nested::before { content: "{}"; }

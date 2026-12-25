@@ -477,6 +477,10 @@ pub struct Column {
     pub kind: String,
     /// Reducers under the column.
     pub footer: Vec<String>,
+    /// `fieldConfig.defaults.custom` as written, for what only a table reads.
+    pub custom: Value,
+    /// Every value offers to show only the rows that hold it.
+    pub narrow: bool,
 }
 
 impl Column {
@@ -484,7 +488,9 @@ impl Column {
         let custom = &defaults["custom"];
         let word = |v: &Value| v.as_str().unwrap_or_default().to_owned();
         Self {
-            hidden: custom["hidden"] == true,
+            custom: custom.clone(),
+            narrow: defaults["filterable"] == true,
+            hidden: custom["hidden"] == true || custom["hideFrom"]["viz"] == true,
             filterable: custom["filterable"] == true,
             style_field: word(&custom["styleField"]),
             inspect: custom["inspect"] == true,
