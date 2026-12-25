@@ -52,6 +52,10 @@ enum Kind {
     Ids,
     /// A data source by uid.
     Source,
+    /// One `Shown : value` or bare value per line, stored as `{text, value}`.
+    Pairs,
+    /// One `from, to, name` per line, stored as `{from, to, display}`.
+    Ranges,
 }
 
 struct Field {
@@ -124,6 +128,27 @@ fn list_of(tab: &str) -> Option<(&'static str, Vec<Field>)> {
                 field("multi", "Several values at once", Check),
                 field("includeAll", "Offer All", Check),
                 field("allValue", "Text All stands for", Text),
+                field("allowCustomValue", "Accept values that are not listed", Check),
+                field("staticOptions", "Extra options, one per line, Shown : value", Pairs),
+                choice(
+                    "staticOptionsOrder",
+                    "Where the extra options go",
+                    Choice,
+                    &[("", "Before"), ("after", "After"), ("sorted", "Sorted together")],
+                ),
+                choice(
+                    "regexApplyTo",
+                    "Match the pattern against",
+                    Choice,
+                    &[("", "The value"), ("text", "The shown text")],
+                ),
+                choice(
+                    "valuesFormat",
+                    "A custom list is written as",
+                    Choice,
+                    &[("", "Values separated by commas"), ("json", "JSON")],
+                ),
+                field("auto", "Time step: offer an automatic one", Check),
                 choice(
                     "hide",
                     "On the dashboard",
@@ -210,6 +235,12 @@ fn general() -> Vec<Field> {
             Words,
         ),
         field("timepicker.hidden", "Hide the time controls", Check),
+        field("timepicker.nowDelay", "End this long before now, such as 1m", Text),
+        field(
+            "timepicker.quick_ranges",
+            "Time ranges offered, one per line: from, to, name",
+            Ranges,
+        ),
         field("liveNow", "Keep the time axis moving", Check),
         choice(
             "weekStart",
@@ -300,6 +331,26 @@ fn shown(kind: Kind, value: &Value) -> String {
             let words: Vec<String> = list.iter().map(|v| shown(Kind::Text, v)).collect();
             words.join(", ")
         }
+        (Kind::Pairs, Value::Array(list)) => {
+            let lines: Vec<String> = list
+                .iter()
+                .map(|o| match (text(&o["text"]), shown(Kind::Text, &o["value"])) {
+                    (name, value) if name.is_empty() || name == value => value,
+                    (name, value) => format!("{name} : {value}"),
+                })
+                .collect();
+            lines.join("\n")
+        }
+        (Kind::Ranges, Value::Array(list)) => {
+            let lines: Vec<String> = list
+                .iter()
+                .map(|r| {
+                    let parts = [text(&r["from"]), text(&r["to"]), text(&r["display"])];
+                    parts.join(", ").trim_end_matches([',', ' ']).to_owned()
+                })
+                .collect();
+            lines.join("\n")
+        }
         (Kind::Source, Value::Object(source)) => source.get("uid").map(text).unwrap_or_default(),
         (_, Value::String(s)) => s.clone(),
         (_, Value::Number(n)) => n.to_string(),
@@ -337,6 +388,26 @@ fn apply(item: &mut Value, fields: &[Field], form: &HashMap<String, String>, sou
                 None => return Err(refused("You cannot query that data source")),
             },
             Kind::Text | Kind::Long | Kind::Choice => json!(typed),
+            Kind::Pairs => typed
+                .lines()
+                .filter(|line| !line.trim().is_empty())
+                .map(|line| match line.split_once(" : ") {
+                    Some((name, value)) => json!({ "text": name.trim(), "value": value.trim() }),
+                    None => json!({ "text": line.trim(), "value": line.trim() }),
+                })
+                .collect(),
+            Kind::Ranges => typed
+                .lines()
+                .filter_map(|line| {
+                    let mut parts = line.splitn(3, ',').map(str::trim);
+                    let (from, to) = (parts.next()?, parts.next()?);
+                    let mut range = json!({ "from": from, "to": to });
+                    if let Some(name) = parts.next() {
+                        range["display"] = json!(name);
+                    }
+                    Some(range)
+                })
+                .collect(),
         };
         let mut place = &mut *item;
         for key in field.path.split('.') {
@@ -759,6 +830,33 @@ async fn change(
 /// Only a known tab goes back into an address.
 fn tab_name(tab: &str) -> &'static str {
     TABS.iter().find(|t| t.0 == tab).map_or("general", |t| t.0)
+}
+
+#[cfg(test)]
+mod box_tests {
+    use super::*;
+
+    #[test]
+    fn options_and_ranges_typed_as_lines_are_stored_as_lists() {
+        let fields = [
+            field("staticOptions", "", Kind::Pairs),
+            field("timepicker.quick_ranges", "", Kind::Ranges),
+        ];
+        let form = HashMap::from([
+            ("staticOptions".to_owned(), "One : 1\r\ntwo".to_owned()),
+            ("timepicker.quick_ranges".to_owned(), "now-2d, now, Two days".to_owned()),
+        ]);
+        let mut item = json!({});
+        apply(&mut item, &fields, &form, &[]).unwrap();
+        assert_eq!(
+            item["staticOptions"],
+            json!([{ "text": "One", "value": "1" }, { "text": "two", "value": "two" }])
+        );
+        let ranges = json!([{ "from": "now-2d", "to": "now", "display": "Two days" }]);
+        assert_eq!(item["timepicker"]["quick_ranges"], ranges);
+        assert_eq!(shown(Kind::Pairs, &item["staticOptions"]), "One : 1\ntwo");
+        assert_eq!(shown(Kind::Ranges, &ranges), "now-2d, now, Two days");
+    }
 }
 
 #[cfg(test)]

@@ -102,7 +102,7 @@ async fn handle(
     // Only resources are kept: the proxy passes on whatever a client asks for.
     let resource = method == Method::GET && !uri.path().contains("/proxy/uid/");
     let cached = match resource {
-        true => cache::slot(&pool, &source, true, |_| target.clone()).await?,
+        true => cache::slot(&pool, &source, true, None, |_| target.clone()).await?,
         false => None,
     };
     let (status, kind, body) = match cached.as_ref().and_then(cache::Slot::get) {
