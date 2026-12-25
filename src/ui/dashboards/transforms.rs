@@ -9,7 +9,7 @@ use super::super::query_fields;
 use super::transform_fields;
 
 /// Ids `data::transform` knows, under Zenith's own names.
-pub(super) const KINDS: [(&str, &str); 33] = [
+pub(super) const KINDS: [(&str, &str); 44] = [
     ("calculateField", "Add a calculated field"),
     ("concatenate", "Put all fields into one table"),
     ("convertFieldType", "Change the type of fields"),
@@ -43,6 +43,17 @@ pub(super) const KINDS: [(&str, &str); 33] = [
     ("ensureColumns", "Make one table of series"),
     ("configFromData", "Set field options from a query"),
     ("smoothing", "Smooth series"),
+    ("extractFields", "Split a field into fields"),
+    ("fieldLookup", "Look up countries"),
+    ("joinByLabels", "Make a table from labels"),
+    ("partitionByValues", "Split rows into series"),
+    ("prepareTimeSeries", "Reshape series"),
+    ("regression", "Add a trend line"),
+    ("rowsToFields", "Turn rows into fields"),
+    ("spatial", "Work with coordinates"),
+    ("timeSeriesTable", "Show each series as a row"),
+    ("heatmap", "Count series into a heatmap"),
+    ("append", "Append, changes nothing"),
 ];
 
 #[derive(Default)]

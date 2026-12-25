@@ -93,6 +93,68 @@ pub(super) fn overrides(frames: &mut Vec<Frame>, options: &Value) -> Result<Vec<
     Ok(set.over(matcher).into_iter().collect())
 }
 
+/// Each row becomes a field named by one column and holding another. Columns mapped to an option
+/// set it for that field, the others become its labels.
+pub(super) fn rows_to_fields(frames: Vec<Frame>, options: &Value) -> Result<(Vec<Frame>, Vec<Value>), String> {
+    const OPTIONS: &[&str] = &["min", "max", "unit", "decimals", "displayname", "color", "threshold1"];
+    let mappings = options["mappings"].as_array().map(Vec::as_slice).unwrap_or_default();
+    let mut found = Vec::new();
+    let mut out = Vec::new();
+    for frame in frames {
+        let shown = |field: &Field| display(&frame.name, field).to_owned();
+        let chosen = |key: &str, wanted: &Value, usual: fn(&Values) -> bool| {
+            let mapped = mappings.iter().find(|m| m["handlerKey"] == key);
+            let name = mapped.and_then(|m| m["fieldName"].as_str()).or_else(|| wanted.as_str());
+            match name {
+                Some(name) => frame.fields.iter().position(|f| f.name == name || shown(f) == name),
+                None => frame.fields.iter().position(|f| usual(&f.values)),
+            }
+        };
+        let name_at = chosen("field.name", &options["nameField"], |v| matches!(v, Values::Text(_)));
+        let value_at = chosen("field.value", &options["valueField"], |v| {
+            matches!(v, Values::Number(_))
+        });
+        let (Some(name_at), Some(value_at)) = (name_at, value_at) else {
+            out.push(frame);
+            continue;
+        };
+        if height(&frame) > MAX_NAMED {
+            return Err("Too many rows to turn into fields".into());
+        }
+        let mut fields = Vec::new();
+        for row in 0..height(&frame) {
+            let name = text_of(&cell(&frame.fields[name_at], row)).unwrap_or_else(|| "null".into());
+            let value = &frame.fields[value_at];
+            let values: Vec<Value> = vec![cell(value, row)];
+            let mut field = super::like(value, &values);
+            field.name = name.clone();
+            let mut set = Set::default();
+            for (i, other) in frame.fields.iter().enumerate() {
+                if i == name_at || i == value_at {
+                    continue;
+                }
+                let own = shown(other);
+                let mapped = mapping(mappings, &own);
+                let key = handler(mapped, &own);
+                if key == "__ignore" {
+                    continue;
+                }
+                if key != "field.label" && OPTIONS.contains(&key.to_ascii_lowercase().as_str()) {
+                    set.add(mapped, &own, cell(other, row));
+                } else if let Some(text) = text_of(&cell(other, row)) {
+                    field.labels.insert(own, text);
+                }
+            }
+            found.extend(set.over(json!({ "id": "byName", "options": name })));
+            fields.push(field);
+        }
+        let mut table = Frame::new(frame.name.clone(), fields);
+        table.ref_id = format!("rowsToFields-{}", frame.ref_id);
+        out.push(table);
+    }
+    Ok((out, found))
+}
+
 fn mapping<'a>(mappings: &'a [Value], name: &str) -> &'a Value {
     mappings.iter().find(|m| m["fieldName"] == name).unwrap_or(&Value::Null)
 }
