@@ -139,6 +139,8 @@ async fn the_api_reads_and_replaces_rules_and_checks_them(pool: PgPool) {
     source(&pool, "p", "prometheus", "http://10.0.0.1:9090").await;
     let dev = team(&pool, "dev", true).await;
     let path = "/api/datasources/uid/p/lbac/teams";
+    // The rules name what other teams may see, so only those who may change them read them.
+    assert_eq!(call(&pool, "GET", path, USER, None).await.0, 403);
     assert_eq!(call(&pool, "GET", path, ADMIN, None).await.1, json!({ "rules": [] }));
 
     let (status, out) = put(&pool, "p", json!([{ "teamUid": dev, "rules": [DEV] }])).await;

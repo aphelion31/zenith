@@ -111,7 +111,7 @@ POST	/api/datasources/uid/{uid}/correlations	editor
 DELETE	/api/datasources/uid/{uid}/correlations/{correlation}	editor
 GET	/api/datasources/uid/{uid}/correlations/{correlation}	member
 PATCH	/api/datasources/uid/{uid}/correlations/{correlation}	editor
-GET	/api/datasources/uid/{uid}/lbac/teams	member
+GET	/api/datasources/uid/{uid}/lbac/teams	admin
 PUT	/api/datasources/uid/{uid}/lbac/teams	admin
 GET	/api/datasources/uid/{uid}/resources/{*path}	member
 GET	/api/datasources/{uid}/cache	admin
