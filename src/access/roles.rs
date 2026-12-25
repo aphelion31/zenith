@@ -383,6 +383,56 @@ pub(crate) async fn remove(
     Ok(Json(json!({ "message": "Role deleted" })))
 }
 
+/// Writes, or removes, a role that a provisioning file defines.
+pub(crate) async fn provision(
+    me: Session,
+    pool: PgPool,
+    uid: &str,
+    entry: Value,
+    absent: bool,
+    exists: bool,
+) -> anyhow::Result<()> {
+    if absent {
+        if exists {
+            let force = Query(Force { force: true });
+            remove(me, State(pool), Path(uid.to_owned()), force).await?;
+        }
+        return Ok(());
+    }
+    let form: Form = serde_json::from_value(entry)?;
+    if exists {
+        update(me, State(pool), Path(uid.to_owned()), Json(form)).await?;
+    } else {
+        create(me, State(pool), Json(form)).await?;
+    }
+    Ok(())
+}
+
+/// Gives a role to a team by name, or takes it away.
+pub(crate) async fn provision_team(
+    pool: &PgPool,
+    org_id: i64,
+    team: &str,
+    uid: &str,
+    present: bool,
+) -> anyhow::Result<()> {
+    let id: i64 = sqlx::query_scalar("SELECT id FROM team WHERE org_id = $1 AND name = $2")
+        .bind(org_id)
+        .bind(team)
+        .fetch_optional(pool)
+        .await?
+        .ok_or_else(|| anyhow::anyhow!("team {team} does not exist"))?;
+    let mut tx = pool.begin().await?;
+    let (role_id, _) = find(&mut tx, org_id, uid).await?;
+    if present {
+        Holder::Team.give(&mut tx, org_id, id, role_id).await?;
+    } else {
+        Holder::Team.take(&mut tx, org_id, id, Some(role_id), true).await?;
+    }
+    tx.commit().await?;
+    Ok(())
+}
+
 /// The global role of that uid. Only the superadmin says who holds it everywhere.
 async fn everywhere(me: &Session, tx: &mut PgConnection, uid: &str) -> Result<i64, Error> {
     me.require_admin()?;

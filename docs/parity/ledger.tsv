@@ -210,7 +210,7 @@ api	POST /access-control/{resource}/{resourceID}/teams/{teamID}	done
 api	POST /access-control/{resource}/{resourceID}/users/{userID}	done
 api	POST /admin/ldap/reload	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 api	POST /admin/ldap/sync/{user_id}	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
-api	POST /admin/provisioning/access-control/reload	todo	Missing: custom roles provisioned from files
+api	POST /admin/provisioning/access-control/reload	done
 api	POST /admin/provisioning/dashboards/reload	done
 api	POST /admin/provisioning/datasources/reload	done
 api	POST /admin/provisioning/plugins/reload	n/a	No plugin runtime to provision
