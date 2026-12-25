@@ -28,11 +28,16 @@ pub struct Language {
     words: Option<&'static LazyLock<Catalogue>>,
 }
 
+static SPANISH: LazyLock<Catalogue> = LazyLock::new(|| Catalogue::read(include_str!("es-ES.tsv")));
+static FRENCH: LazyLock<Catalogue> = LazyLock::new(|| Catalogue::read(include_str!("fr-FR.tsv")));
+static PORTUGUESE_BR: LazyLock<Catalogue> = LazyLock::new(|| Catalogue::read(include_str!("pt-BR.tsv")));
+static JAPANESE: LazyLock<Catalogue> = LazyLock::new(|| Catalogue::read(include_str!("ja-JP.tsv")));
+static CHINESE_HANS: LazyLock<Catalogue> = LazyLock::new(|| Catalogue::read(include_str!("zh-Hans.tsv")));
 static GERMAN: LazyLock<Catalogue> = LazyLock::new(|| Catalogue::read(include_str!("de-DE.tsv")));
 static INDONESIAN: LazyLock<Catalogue> = LazyLock::new(|| Catalogue::read(include_str!("id-ID.tsv")));
 
 /// What the preference forms offer. Only languages with a full catalogue belong here.
-pub const LANGUAGES: [Language; 3] = [
+pub const LANGUAGES: [Language; 8] = [
     Language {
         tag: "en-US",
         name: "English",
@@ -47,6 +52,31 @@ pub const LANGUAGES: [Language; 3] = [
         tag: "id-ID",
         name: "Bahasa Indonesia",
         words: Some(&INDONESIAN),
+    },
+    Language {
+        tag: "es-ES",
+        name: "Español",
+        words: Some(&SPANISH),
+    },
+    Language {
+        tag: "fr-FR",
+        name: "Français",
+        words: Some(&FRENCH),
+    },
+    Language {
+        tag: "pt-BR",
+        name: "Português (Brasil)",
+        words: Some(&PORTUGUESE_BR),
+    },
+    Language {
+        tag: "ja-JP",
+        name: "日本語",
+        words: Some(&JAPANESE),
+    },
+    Language {
+        tag: "zh-Hans",
+        name: "简体中文",
+        words: Some(&CHINESE_HANS),
     },
 ];
 
@@ -64,9 +94,17 @@ pub const DETECT: &str = "detect";
 fn language(tag: &str) -> Option<&'static Language> {
     let primary = |tag: &str| tag.split(['-', '_']).next().unwrap_or_default().to_ascii_lowercase();
     LANGUAGES.iter().find(|l| l.tag.eq_ignore_ascii_case(tag)).or_else(|| {
-        // `zh-TW` is written in other characters than `zh-Hans`.
         let wanted = primary(tag);
-        LANGUAGES.iter().find(|l| wanted != "zh" && primary(l.tag) == wanted)
+        if wanted == "zh" {
+            // Chinese goes by script, which the region implies when the tag does not say it.
+            let traditional = tag
+                .split(['-', '_'])
+                .skip(1)
+                .any(|part| ["hant", "tw", "hk", "mo"].contains(&part.to_ascii_lowercase().as_str()));
+            let script = if traditional { "zh-Hant" } else { "zh-Hans" };
+            return LANGUAGES.iter().find(|l| l.tag == script);
+        }
+        LANGUAGES.iter().find(|l| primary(l.tag) == wanted)
     })
 }
 
@@ -182,6 +220,8 @@ pub struct Catalogue {
     patterns: Vec<Pattern>,
     /// What the page hands to `app.js`, as a JSON object.
     script: String,
+    /// Which plural form a count takes, named by the line `# plural <rule>`.
+    plural: String,
 }
 
 fn squeeze(text: &str) -> String {
@@ -197,6 +237,9 @@ impl Catalogue {
         let mut for_script = false;
         for line in file.lines() {
             for_script = for_script || line == "# script";
+            if let Some(rule) = line.strip_prefix("# plural ") {
+                out.plural = rule.trim().to_owned();
+            }
             if line.starts_with('#') {
                 continue;
             }
@@ -207,7 +250,8 @@ impl Catalogue {
             if for_script {
                 script.insert(from.clone(), to.clone().into());
             }
-            if from.contains("{}") {
+            // `[one] key` holds another plural form of `key`.
+            if from.contains("{}") && !from.starts_with('[') {
                 let pieces = from.split("{}").map(str::to_owned).collect();
                 out.patterns.push(Pattern { pieces, to: to.clone() });
             }
@@ -225,12 +269,41 @@ impl Catalogue {
         if let Some(found) = self.exact.get(&text) {
             return Some(found.clone());
         }
-        self.patterns.iter().find_map(|pattern| pattern.apply(&text))
+        self.patterns.iter().find_map(|pattern| {
+            let values = pattern.matches(&text)?;
+            // Only texts with one value have other forms: that value is the count.
+            let form = match values.as_slice() {
+                [count] => count
+                    .parse()
+                    .ok()
+                    .and_then(|n| category(&self.plural, n))
+                    .and_then(|category| self.exact.get(&format!("[{category}] {}", pattern.pieces.join("{}")))),
+                _ => None,
+            };
+            Some(fill(form.unwrap_or(&pattern.to), &values))
+        })
+    }
+}
+
+/// The plural category of `n` under `rule`, after CLDR; none for the form of the plain line.
+fn category(rule: &str, n: u64) -> Option<&'static str> {
+    let few = (2..=4).contains(&(n % 10)) && !(12..=14).contains(&(n % 100));
+    match rule {
+        "one" if n == 1 => Some("one"),
+        // French and Brazilian Portuguese count nothing as one.
+        "zero-one" if n <= 1 => Some("one"),
+        "east-slavic" if n % 10 == 1 && n % 100 != 11 => Some("one"),
+        "east-slavic" | "polish" if few => Some("few"),
+        "polish" if n == 1 => Some("one"),
+        "east-slavic" | "polish" => Some("many"),
+        "czech" if n == 1 => Some("one"),
+        "czech" if (2..=4).contains(&n) => Some("few"),
+        _ => None,
     }
 }
 
 impl Pattern {
-    fn apply(&self, text: &str) -> Option<String> {
+    fn matches<'a>(&self, text: &'a str) -> Option<Vec<&'a str>> {
         let (first, others) = self.pieces.split_first()?;
         let mut rest = text.strip_prefix(first.as_str())?;
         let mut values = Vec::new();
@@ -249,27 +322,32 @@ impl Pattern {
             values.push(&rest[..at]);
             rest = &rest[at + piece.len()..];
         }
-        let mut out = String::new();
-        let mut next = 0;
-        let mut to = self.to.as_str();
-        while let Some(open) = to.find('{') {
-            out.push_str(&to[..open]);
-            to = &to[open..];
-            let Some(close) = to.find('}') else { break };
-            let index = match &to[1..close] {
-                "" => {
-                    next += 1;
-                    Some(next - 1)
-                }
-                number => number.parse::<usize>().ok().and_then(|n| n.checked_sub(1)),
-            };
-            match index.and_then(|i| values.get(i)) {
-                Some(value) => out.push_str(value),
-                None => out.push_str(&to[..=close]),
-            }
-            to = &to[close + 1..];
-        }
-        out.push_str(to);
-        Some(out)
+        Some(values)
     }
+}
+
+/// The translation with its values in place.
+fn fill(to: &str, values: &[&str]) -> String {
+    let mut out = String::new();
+    let mut next = 0;
+    let mut to = to;
+    while let Some(open) = to.find('{') {
+        out.push_str(&to[..open]);
+        to = &to[open..];
+        let Some(close) = to.find('}') else { break };
+        let index = match &to[1..close] {
+            "" => {
+                next += 1;
+                Some(next - 1)
+            }
+            number => number.parse::<usize>().ok().and_then(|n| n.checked_sub(1)),
+        };
+        match index.and_then(|i| values.get(i)) {
+            Some(value) => out.push_str(value),
+            None => out.push_str(&to[..=close]),
+        }
+        to = &to[close + 1..];
+    }
+    out.push_str(to);
+    out
 }

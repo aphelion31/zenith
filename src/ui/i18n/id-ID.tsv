@@ -1330,6 +1330,128 @@ Shared variables | Zenith	Variabel bersama | Zenith
 No shared variables yet. A shared variable is defined once and used by several dashboards.	Belum ada variabel bersama. Variabel bersama didefinisikan sekali dan dipakai beberapa dashboard.
 The same variable in several dashboards	Variabel yang sama di beberapa dashboard
 Share it	Bagikan
+Files	File
+Pictures and other files that panels can show.	Gambar dan file lain yang bisa ditampilkan panel.
+Banner	Banner
+A message above every page of this org.	Pesan di atas setiap halaman org ini.
+Banner | Zenith	Banner | Zenith
+Everyone in this org sees it above each page. Leave it empty to show none.	Semua orang di org ini melihatnya di atas setiap halaman. Kosongkan agar tidak ada banner.
+Message, Markdown	Pesan, Markdown
+People can close it until it changes	Bisa ditutup sampai isinya berubah
+Announcement	Pengumuman
+Close	Tutup
+Scheduled report of this view	Laporan terjadwal dari tampilan ini
+More ways to explore	Cara lain untuk menjelajah
+Download the lines:	Unduh baris log:
+Files | Zenith	File | Zenith
+Pictures and other files of this org. A panel takes a picture by its address, such as /files/ and its id.	Gambar dan file lain milik org ini. Panel mengambil gambar lewat alamatnya, seperti /files/ diikuti id-nya.
+File, at most 1 MiB	File, paling besar 1 MiB
+Upload	Unggah
+No files yet.	Belum ada file.
+{} bytes	{} byte
+Alerts sent to you	Alert yang dikirim ke kamu
+Open to the invited addresses	Terbuka untuk alamat yang diundang
+Invite by address	Undang lewat alamat
+Only invited addresses may open it, by a link sent to them	Hanya alamat yang diundang yang boleh membukanya, lewat tautan yang dikirim kepada mereka
+Addresses, one per line	Alamat, satu per baris
+Save addresses	Simpan alamat
+Confirm	Konfirmasi
+deleting the link of {}	menghapus tautan milik {}
+Keep as a template	Simpan sebagai templat
+Editors of this org can start new dashboards from it, with its panels and queries.	Editor di org ini bisa memulai dashboard baru darinya, lengkap dengan panel dan query.
+Keep as template	Jadikan templat
+Start from	Mulai dari
+An empty dashboard	Dashboard kosong
+Templates of this org	Templat org ini
+Stronger colour means higher. Hatched cells have no data.	Warna lebih pekat berarti lebih tinggi. Sel berarsir tidak ada datanya.
+Alerts sent to you | Zenith	Alert yang dikirim ke kamu | Zenith
+The latest mail that this org's email contact points sent to your address. Records are kept for 30 days.	Surel terbaru yang dikirim contact point email org ini ke alamatmu. Catatan disimpan 30 hari.
+Nothing was sent to you. An email contact point with your address would show here.	Belum ada yang dikirim ke kamu. Contact point email dengan alamatmu akan muncul di sini.
+{}, through {}, {}	{}, lewat {}, {}
+, not delivered	, tidak terkirim
+Your mail address	Alamat surelmu
+Send me a link	Kirimi saya tautan
+This dashboard has no panels.	Dashboard ini tidak punya panel.
+Variables and tables of a ticked dashboard can be set here after the first save.	Variabel dan tabel dashboard yang dicentang bisa diatur di sini setelah disimpan pertama kali.
+Tables of {} in the PDF	Tabel {} di PDF
+Data from, such as now-24h, empty for the range of each dashboard	Data dari, misalnya now-24h, kosongkan untuk rentang tiap dashboard
+Data to, empty for now	Data sampai, kosongkan untuk sekarang
+Panels in the PDF	Panel di PDF
+Placed as on the dashboard	Disusun seperti di dashboard
+One below the other, full width	Satu di bawah yang lain, selebar halaman
+All dashboards in one PDF	Semua dashboard dalam satu PDF
+Print the variable values in the PDF	Cetak nilai variabel di PDF
+CSV text encoding	Pengodean teks CSV
+UTF-8	UTF-8
+UTF-16, for spreadsheets that misread UTF-8	UTF-16, untuk spreadsheet yang salah membaca UTF-8
+For "Every so often": unit	Untuk "Setiap sekian waktu": satuan
+How reports look	Tampilan laporan
+A header with the report name on every page	Kepala berisi nama laporan di setiap halaman
+Dark pages	Halaman gelap
+Dark attached pictures	Gambar lampiran gelap
+Logo on every page, PNG, JPEG or SVG up to 256 KB	Logo di setiap halaman, PNG, JPEG, atau SVG sampai 256 KB
+Current page logo	Logo halaman saat ini
+Remove this logo	Hapus logo ini
+Page footer	Kaki halaman
+Font	Huruf
+Helvetica	Helvetica
+Courier	Courier
+Item {}	Butir {}
+Page number	Nomor halaman
+Date sent	Tanggal kirim
+Colour as #336699, empty for the text colour	Warna seperti #336699, kosongkan untuk warna teks
+Size, 6 to 16	Ukuran, 6 sampai 16
+Bold	Tebal
+Italic	Miring
+Mail	Surel
+Logo above the message, PNG, JPEG or SVG up to 256 KB	Logo di atas pesan, PNG, JPEG, atau SVG sampai 256 KB
+Current mail logo	Logo surel saat ini
+Last line of the mail	Baris terakhir surel
+Sent by Zenith	Dikirim oleh Zenith
+Your own text and link	Teks dan tautanmu sendiri
+Own text	Teks sendiri
+Own link	Tautan sendiri
+https://	https://
+Choose any logo files again, a browser does not keep them.	Pilih lagi file logo mana pun, browser tidak menyimpannya.
+Label rules	Aturan label
+Members of a team with rules only see what its selectors match, joined over all their teams. Someone in no such team sees everything the source holds. Alert rules, scheduled reports and public dashboards get no data from a source with rules.	Anggota tim yang punya aturan hanya melihat yang cocok dengan selektornya, digabung dari semua timnya. Orang yang tidak ada di tim semacam itu melihat semua isi sumber. Aturan alert, laporan terjadwal, dan dashboard publik tidak mendapat data dari sumber yang punya aturan.
+The server behind this source must read the X-Prom-Label-Policy header. Plain Prometheus, Loki and Tempo ignore it and show everything.	Server di balik sumber ini harus membaca header X-Prom-Label-Policy. Prometheus, Loki, dan Tempo biasa mengabaikannya dan menampilkan semuanya.
+This org has no teams yet.	Org ini belum punya tim.
+Add a team	Tambah tim
+{}, one selector per line, such as	{}, satu selektor per baris, misalnya
+{resource.env="prod"}	{resource.env="prod"}
+{namespace="prod"}	{namespace="prod"}
+Save label rules	Simpan aturan label
+A file holds between 1 byte and 1 MiB	Ukuran file antara 1 byte dan 1 MiB
+As the page	Sama seperti halaman
+Ask for a new link	Minta tautan baru
+Base layer	Lapisan dasar
+Check your mail	Cek surelmu
+Credit of those tiles	Kredit untuk tile tersebut
+File not found	File tidak ditemukan
+If this address is invited, a link is on its way	Kalau alamat ini diundang, tautannya sedang dikirim
+Imagery	Citra satelit
+Invitation needed	Perlu undangan
+Log downloads are turned off	Unduhan log dimatikan
+Marker picture, such as /files/ and its id	Gambar penanda, misalnya /files/ diikuti id-nya
+No file was sent	Tidak ada file yang dikirim
+Ocean	Laut
+Physical	Fisik
+Sharing of this dashboard is paused. Ask the person who sent you the link.	Berbagi dashboard ini dijeda. Tanyakan ke orang yang mengirimimu tautannya.
+Streets	Jalan
+The address above	Alamat di atas
+The query failed	Query gagal
+The server's	Milik server
+This dashboard is shared by invitation. Enter your address to get a link by mail.	Dashboard ini dibagikan lewat undangan. Masukkan alamatmu untuk menerima tautan lewat surel.
+This is not an image, PDF, JSON or text file	Ini bukan file gambar, PDF, JSON, atau teks
+This link was used or has ended, ask for a new one	Tautan ini sudah dipakai atau berakhir, minta yang baru
+This panel could not be read.	Panel ini tidak bisa dibaca.
+This panel is not shown on public dashboards.	Panel ini tidak ditampilkan di dashboard publik.
+This public link does not exist. It may have been removed.	Tautan publik ini tidak ada. Mungkin sudah dihapus.
+Tile address with {z}, {x} and {y}, for your own tiles or ArcGIS server	Alamat tile dengan {z}, {x}, dan {y}, untuk tile sendiri atau server ArcGIS
+Tiles from an address	Tile dari sebuah alamat
+Too many calls	Terlalu banyak panggilan
+Topographic	Topografi
 # Texts the server writes
 The form is not complete	Formulir belum lengkap
 Seen in the last day	Terlihat dalam sehari terakhir
@@ -2769,14 +2891,6 @@ Choose an uploaded picture	Pilih gambar yang sudah diunggah
 Use the address in the box	Pakai alamat di kotak
 Uploaded pictures	Gambar yang diunggah
 # Pages of ZTH-241, ZTH-243 and ZTH-252
-Banner	Spanduk
-A message above every page of this org.	Pesan di atas setiap halaman org ini.
-Banner | Zenith	Spanduk | Zenith
-Everyone in this org sees it above each page. Leave it empty to show none.	Semua orang di org ini melihatnya di atas setiap halaman. Biarkan kosong agar tidak ada yang tampil.
-Message, Markdown	Pesan, Markdown
-People can close it until it changes	Orang dapat menutupnya sampai isinya berubah
-Announcement	Pengumuman
-Close	Tutup
 Repository settings | Zenith	Pengaturan repositori | Zenith
 Back to the repository	Kembali ke repositori
 Repository settings	Pengaturan repositori
@@ -2806,27 +2920,7 @@ Dashboard files	Berkas dashboard
 The repository has no dashboard files.	Repositori ini tidak punya berkas dashboard.
 What was done	Yang sudah dikerjakan
 Nothing yet.	Belum ada.
-Alerts sent to you	Alert yang dikirim ke Anda
-Open to the invited addresses	Terbuka untuk alamat yang diundang
-Invite by address	Undang lewat alamat
-Only invited addresses may open it, by a link sent to them	Hanya alamat yang diundang dapat membukanya, lewat tautan yang dikirim kepada mereka
-Addresses, one per line	Alamat, satu per baris
-Save addresses	Simpan alamat
-Keep as a template	Simpan sebagai templat
-Editors of this org can start new dashboards from it, with its panels and queries.	Editor org ini dapat memulai dashboard baru darinya, beserta panel dan kuerinya.
-Keep as template	Simpan sebagai templat
-Start from	Mulai dari
-An empty dashboard	Dashboard kosong
-Templates of this org	Templat org ini
 Print view	Tampilan cetak
-Alerts sent to you | Zenith	Alert yang dikirim ke Anda | Zenith
-The latest mail that this org's email contact points sent to your address. Records are kept for 30 days.	Surel terbaru yang dikirim contact point email org ini ke alamat Anda. Catatan disimpan 30 hari.
-Nothing was sent to you. An email contact point with your address would show here.	Belum ada yang dikirim ke Anda. Contact point email dengan alamat Anda akan tampil di sini.
-{}, through {}, {}	{}, lewat {}, {}
-, not delivered	, tidak terkirim
-Your mail address	Alamat surel Anda
-Send me a link	Kirimi saya tautan
-This dashboard has no panels.	Dashboard ini tidak punya panel.
 Cache of a data source | Zenith	Cache data source | Zenith
 Back to the source	Kembali ke source
 Cache of a data source	Cache data source
@@ -2841,14 +2935,5 @@ Permissions of a data source	Izin data source
 Query lets someone read through this source, Edit lets them change it, Admin also sets who may do either.	Query mengizinkan membaca lewat source ini, Edit mengizinkan mengubahnya, Admin juga mengatur siapa yang boleh.
 Permissions	Izin
 Cache	Cache
-This panel is not shown on public dashboards.	Panel ini tidak ditampilkan di dashboard publik.
-This panel could not be read.	Panel ini tidak dapat dibaca.
 No notes in this time range.	Tidak ada catatan pada rentang waktu ini.
-This public link does not exist. It may have been removed.	Tautan publik ini tidak ada. Mungkin sudah dihapus.
-Sharing of this dashboard is paused. Ask the person who sent you the link.	Berbagi dashboard ini dijeda. Tanyakan kepada pengirim tautannya.
-This dashboard is shared by invitation. Enter your address to get a link by mail.	Dashboard ini dibagikan lewat undangan. Masukkan alamat Anda untuk menerima tautan lewat surel.
-If this address is invited, a link is on its way	Jika alamat ini diundang, tautan sedang dikirim
-This link was used or has ended, ask for a new one	Tautan ini sudah dipakai atau berakhir, mintalah yang baru
-Invitation needed	Perlu undangan
-Check your mail	Periksa surel Anda
-Ask for a new link	Minta tautan baru
+Members of a team with rules only see what its selectors match, joined over all their teams. Someone in no such team sees everything the source holds. Alert rules and scheduled reports read everything, so only people the rules do not limit can set them up. Public dashboards get no data from a source with rules.	Anggota tim yang punya aturan hanya melihat yang cocok dengan pemilihnya, digabung dari semua timnya. Orang yang tidak ada di tim seperti itu melihat semua isi source. Aturan alert dan laporan terjadwal membaca semuanya, jadi hanya orang yang tidak dibatasi aturan yang dapat membuatnya. Dashboard publik tidak mendapat data dari source yang punya aturan.

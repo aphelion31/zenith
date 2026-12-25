@@ -1,7 +1,7 @@
 use serde_json::json;
 use sqlx::PgPool;
 
-use super::{Catalogue, detected, html::rewrite, language};
+use super::{Catalogue, category, detected, html::rewrite, language};
 use crate::tests::call;
 use crate::ui::dashboards::tests::{save, send};
 
@@ -43,23 +43,37 @@ fn values_stay_escaped() {
 #[test]
 fn the_browser_is_matched_by_weight_then_order() {
     let tag = |header| detected(header).map(|l| l.tag);
-    assert_eq!(tag("fr-FR, id;q=0.8, en;q=0.5"), Some("id-ID"));
+    assert_eq!(tag("ga-IE, id;q=0.8, en;q=0.5"), Some("id-ID"));
     assert_eq!(tag("id;q=0.3, en-GB"), Some("en-US"));
-    assert_eq!(tag("fr, de-AT"), Some("de-DE"));
-    assert_eq!(tag("fr, es"), None);
+    assert_eq!(tag("ga, de-AT"), Some("de-DE"));
+    assert_eq!(tag("ga, es-AR"), Some("es-ES"));
+    assert_eq!(tag("ga, mt"), None);
+    assert_eq!(tag("zh-CN"), Some("zh-Hans"));
+    assert_eq!(tag("zh"), Some("zh-Hans"));
     assert!(language("zh-TW").is_none());
+    assert!(language("zh-Hant").is_none());
 }
 
 #[test]
 fn every_translation_keeps_its_values() {
-    let catalogues = [include_str!("de-DE.tsv"), include_str!("id-ID.tsv")];
+    let catalogues = [
+        include_str!("de-DE.tsv"),
+        include_str!("id-ID.tsv"),
+        include_str!("es-ES.tsv"),
+        include_str!("fr-FR.tsv"),
+        include_str!("pt-BR.tsv"),
+        include_str!("ja-JP.tsv"),
+        include_str!("zh-Hans.tsv"),
+    ];
     for line in catalogues
         .iter()
         .flat_map(|c| c.lines())
         .filter(|l| !l.starts_with('#'))
     {
         let (from, to) = line.split_once('\t').unwrap_or_else(|| panic!("no tab: {line}"));
-        let slots = |s: &str| s.matches("{}").count() + s.matches("{2}").count() + s.matches("{1}").count();
+        // `{1}` to `{9}` may stand where the order of the values changes.
+        let slots =
+            |s: &str| s.matches("{}").count() + (1..10).map(|n| s.matches(&format!("{{{n}}}")).count()).sum::<usize>();
         assert_eq!(slots(from), slots(to), "{line}");
     }
 }
@@ -144,4 +158,29 @@ async fn what_people_wrote_is_never_translated(pool: PgPool) {
     // The API answers as before.
     let (_, stored) = call(&pool, "GET", "/api/dashboards/uid/al", Some("superadmin"), None).await;
     assert_eq!(stored["dashboard"]["title"], "Alerts");
+}
+
+#[test]
+fn a_count_takes_the_plural_form_of_its_language() {
+    let german = Catalogue::read(include_str!("de-DE.tsv"));
+    let say = |n| rewrite(&format!("<p>Every {n} minutes</p>"), "de-DE", &german);
+    assert_eq!(say(1), "<p>Jede 1 Minute</p>");
+    assert_ne!(say(2), "<p>Jede 2 Minute</p>");
+    assert_eq!(category("zero-one", 0), Some("one"));
+    assert_eq!(category("east-slavic", 21), Some("one"));
+    assert_eq!(category("east-slavic", 12), Some("many"));
+    assert_eq!(category("polish", 22), Some("few"));
+    assert_eq!(category("polish", 21), Some("many"));
+    assert_eq!(category("czech", 5), None);
+}
+
+#[test]
+fn values_get_the_decimal_mark_of_the_language() {
+    let page = r#"<p><strong translate="no" data-num>-1.5 MB</strong><td data-num>10.0.0.1</td><span>2.5</span></p>"#;
+    let german = rewrite(page, "de-DE", &words());
+    assert!(
+        german.contains(">-1,5 MB<") && german.contains(">10.0.0.1<") && german.contains(">2.5<"),
+        "{german}"
+    );
+    assert!(rewrite(page, "ja-JP", &words()).contains(">-1.5 MB<"));
 }

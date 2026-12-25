@@ -1,0 +1,2900 @@
+# Spanish. Lines of English<TAB>Spanish; {} stands for a value, {2} for the second one.
+# Templates
+Admin | Zenith	Admin | Zenith
+Admin	Administración
+People	Personas
+Who can open this org, and their roles.	Quién puede abrir esta organización y con qué rol.
+Teams	Equipos
+Groups of people that share access.	Grupos de personas que comparten acceso.
+Service accounts	Cuentas de servicio
+Tokens for scripts and other programs.	Tokens para scripts y otros programas.
+Org settings	Ajustes de la organización
+Name, address and what people see by default.	Nombre, dirección y lo que se ve de forma predeterminada.
+Custom roles	Roles personalizados
+Extra permissions for chosen people and teams.	Permisos adicionales para personas y equipos elegidos.
+Reports	Informes
+Dashboard data sent by mail, on a schedule.	Datos de dashboards enviados por correo, de forma programada.
+Repositories	Repositorios
+Dashboards read from Git on a schedule.	Dashboards leídos desde Git de forma programada.
+Advisor	Asesor
+Finds what is broken or forgotten in this org.	Detecta lo que está roto u olvidado en esta organización.
+Custom APIs	API personalizadas
+Kinds of objects this org declares for itself.	Tipos de objetos que esta organización declara para sí misma.
+Secrets	Secretos
+Secure values and the Vault they may live in.	Valores seguros y el Vault donde pueden residir.
+This server	Este servidor
+Accounts	Cuentas
+Everyone who can sign in, their orgs and limits.	Todas las personas que pueden iniciar sesión, sus organizaciones y límites.
+Orgs	Organizaciones
+Create, rename, fill and delete orgs.	Crear, renombrar, llenar y eliminar organizaciones.
+Statistics	Estadísticas
+How much is stored and who was here.	Cuánto hay almacenado y quién ha estado.
+Settings	Ajustes
+What the environment set at start.	Lo que el entorno definió al arrancar.
+Support bundle	Paquete de soporte
+A file with the version, statistics and settings, to attach to a fault report. No passwords or tokens.	Un archivo con la versión, estadísticas y ajustes para adjuntar a un informe de fallo. Sin contraseñas ni tokens.
+Back to service accounts	Volver a las cuentas de servicio
+Copy this token now. Zenith cannot show it again.	Copia este token ahora. Zenith no puede volver a mostrarlo.
+Tokens	Tokens
+No tokens, so nothing can sign in as this account.	No hay tokens, así que nada puede iniciar sesión con esta cuenta.
+Expired	Caducado
+Ends {}	Caduca {}
+No end	Sin caducidad
+Last used {}	Último uso {}
+Never used	Nunca usado
+Revoke	Revocar
+New token name	Nombre del nuevo token
+Works for	Válido durante
+Create token	Crear token
+Name	Nombre
+Role	Rol
+Disabled, its tokens stop working	Deshabilitada, sus tokens dejan de funcionar
+Save	Guardar
+Delete this service account	Eliminar esta cuenta de servicio
+Its tokens stop working at once.	Sus tokens dejan de funcionar al instante.
+Delete {}	Eliminar {}
+Delete service account	Eliminar cuenta de servicio
+Service accounts | Zenith	Cuentas de servicio | Zenith
+Back to admin	Volver a administración
+No service accounts yet. Create one for each script or program that calls Zenith, then give it a token.	Aún no hay cuentas de servicio. Crea una para cada script o programa que llame a Zenith y dale un token.
+Tokens: {}	Tokens: {}
+Disabled	Deshabilitada
+New service account	Nueva cuenta de servicio
+Create service account	Crear cuenta de servicio
+Advisor | Zenith	Asesor | Zenith
+Run again	Ejecutar de nuevo
+Run checks	Ejecutar comprobaciones
+Nothing to fix.	Nada que corregir.
+The checks look for data sources that do not answer, dashboards without their data source, rules that fail, notifications that do not arrive and unused tokens. They change nothing.	Las comprobaciones buscan fuentes de datos que no responden, dashboards sin su fuente de datos, reglas que fallan, notificaciones que no llegan y tokens sin usar. No cambian nada.
+Org settings | Zenith	Ajustes de la organización | Zenith
+Org name	Nombre de la organización
+Save name	Guardar nombre
+Defaults for members	Valores predeterminados para miembros
+Theme	Tema
+Language	Idioma
+Time zone, such as utc or Asia/Jakarta	Zona horaria, por ejemplo utc o Asia/Jakarta
+Week starts on	La semana empieza el
+Home dashboard uid	UID del dashboard de inicio
+Save defaults	Guardar valores predeterminados
+Address	Dirección
+Save address	Guardar dirección
+Limits	Límites
+-1 means no limit.	-1 significa sin límite.
+Used: {}	En uso: {}
+Limit of {}	Límite de {}
+Set	Definir
+Back to custom roles	Volver a los roles personalizados
+Shown as	Se muestra como
+Description	Descripción
+Permissions, one per line: action, then an optional scope	Permisos, uno por línea: acción y, opcionalmente, un ámbito
+Actions a role can give	Acciones que puede otorgar un rol
+Save role	Guardar rol
+Who has it	Quién lo tiene
+Save holders	Guardar titulares
+Delete this role	Eliminar este rol
+Everyone who has it loses these permissions.	Todos los que lo tienen pierden estos permisos.
+Delete role	Eliminar rol
+Custom roles | Zenith	Roles personalizados | Zenith
+A custom role adds permissions on top of Viewer, Editor or Admin.	Un rol personalizado añade permisos sobre Viewer, Editor o Admin.
+No custom roles. Most orgs need none.	No hay roles personalizados. La mayoría de organizaciones no los necesita.
+Every org	Todas las organizaciones
+New role	Nuevo rol
+teams:read	teams:read
+Create role	Crear rol
+Back to accounts	Volver a las cuentas
+, superadmin	, superadministrador
+, disabled	, deshabilitada
+Last seen {}.	Visto por última vez {}.
+Never seen.	Nunca visto.
+Not a member of any org. Add this email on an org's page.	No es miembro de ninguna organización. Añade este correo en la página de una organización.
+Access	Acceso
+Enable account	Habilitar cuenta
+Disable account	Deshabilitar cuenta
+Delete this account	Eliminar esta cuenta
+It leaves every org. What it created stays.	Sale de todas las organizaciones. Lo que creó se conserva.
+Delete account	Eliminar cuenta
+Accounts | Zenith	Cuentas | Zenith
+Find by name or email	Buscar por nombre o correo
+Find	Buscar
+No account matches.	Ninguna cuenta coincide.
+Superadmin	Superadministrador
+Pages	Páginas
+Previous page	Página anterior
+Next page	Página siguiente
+Add an account	Añadir una cuenta
+For someone who has not opened Zenith yet. They join this org as a Viewer and sign in through Orbit.	Para quien aún no ha abierto Zenith. Se une a esta organización como Viewer e inicia sesión a través de Orbit.
+Email	Correo electrónico
+Add account	Añadir cuenta
+Back to orgs	Volver a las organizaciones
+Members	Miembros
+Nobody is a member yet. Add someone below.	Aún no hay miembros. Añade a alguien abajo.
+Role of {}	Rol de {}
+Set role	Definir rol
+Remove	Quitar
+Add by email	Añadir por correo
+Add person	Añadir persona
+Switch to another org to delete this one.	Cambia a otra organización para eliminar esta.
+Delete this org	Eliminar esta organización
+Its dashboards, sources, alert rules, teams and service accounts are deleted for good. People stay.	Sus dashboards, fuentes, reglas de alerta, equipos y cuentas de servicio se eliminan definitivamente. Las personas se conservan.
+Delete org	Eliminar organización
+Orgs | Zenith	Organizaciones | Zenith
+New org	Nueva organización
+Create org	Crear organización
+Nothing optional is set, the defaults apply.	No hay nada opcional definido, se aplican los valores predeterminados.
+Back to teams	Volver a los equipos
+This team has no members yet.	Este equipo aún no tiene miembros.
+Team admin	Administrador del equipo
+Make member	Hacer miembro
+Make team admin	Hacer administrador del equipo
+Add a person of this org	Añadir a una persona de esta organización
+Add member	Añadir miembro
+Language of members who chose none	Idioma de los miembros que no eligieron ninguno
+Save language	Guardar idioma
+Shared email, if it has one	Correo compartido, si tiene
+Save team	Guardar equipo
+Delete this team	Eliminar este equipo
+Its people stay in the org. Access given to the team ends.	Sus personas permanecen en la organización. El acceso dado al equipo termina.
+Delete team	Eliminar equipo
+Teams | Zenith	Equipos | Zenith
+No teams yet. A team gives several people the same access to folders and dashboards.	Aún no hay equipos. Un equipo da a varias personas el mismo acceso a carpetas y dashboards.
+Members: {}	Miembros: {}
+New team	Nuevo equipo
+Create team	Crear equipo
+People | Zenith	Personas | Zenith
+Nobody is a member of this org yet.	Aún nadie es miembro de esta organización.
+No member matches.	Ningún miembro coincide.
+Add a person	Añadir una persona
+They must have opened Zenith once. A superadmin can create the account before that.	Debe haber abierto Zenith alguna vez. Un superadministrador puede crear la cuenta antes.
+Alertmanagers | Zenith	Alertmanagers | Zenith
+Alertmanagers	Alertmanagers
+Alerts are handled by	Las alertas las gestiona
+With external only and no Alertmanager switched on, Zenith's policies keep notifying.	Con solo externos y ningún Alertmanager activado, las políticas de Zenith siguen notificando.
+No Alertmanager data source yet. Add one under data sources, then switch it on here.	Aún no hay ninguna fuente de datos de Alertmanager. Añade una en fuentes de datos y actívala aquí.
+, receives alerts	, recibe alertas
+Configuration	Configuración
+of {}	de {}
+Stop sending	Dejar de enviar
+to {}	a {}
+Send alerts	Enviar alertas
+Keep its notification settings here	Mantener aquí su configuración de notificaciones
+Every 5 minutes the contact points, mute timings and routes of one Mimir or Cortex Alertmanager are imported again. What the last import made is replaced, so change it there, not here.	Cada 5 minutos se vuelven a importar los puntos de contacto, silencios periódicos y rutas de un Alertmanager de Mimir o Cortex. Lo creado por la última importación se reemplaza, así que cámbialo allí, no aquí.
+Alertmanager	Alertmanager
+None, do not import	Ninguno, no importar
+sent to {}	enviadas a {}
+Since	Desde
+Silenced	Silenciada
+Silence	Silenciar
+Settings history | Zenith	Historial de ajustes | Zenith
+Notification settings history	Historial de ajustes de notificación
+Contact points, policy trees, mute timings and templates as they were after each change. The last 100 are kept.	Puntos de contacto, árboles de políticas, silencios periódicos y plantillas tal como quedaron tras cada cambio. Se conservan los últimos 100.
+Nothing was changed yet.	Aún no se ha cambiado nada.
+Saved	Guardado
+Contact points	Puntos de contacto
+Named trees	Árboles con nombre
+Mute timings	Silencios periódicos
+Templates	Plantillas
+Restore	Restaurar
+Current	Actual
+Yes, replace the current settings	Sí, reemplazar los ajustes actuales
+New contact point	Nuevo punto de contacto
+Edit contact point	Editar punto de contacto
+| Zenith	| Zenith
+Type	Tipo
+Show fields	Mostrar campos
+A stored credential shows as hidden characters. Leave it to keep it, type to replace it.	Una credencial guardada se muestra como caracteres ocultos. Déjala para conservarla o escribe para reemplazarla.
+Do not send a message when the alert resolves	No enviar mensaje cuando la alerta se resuelva
+Save contact point	Guardar punto de contacto
+Contact points | Zenith	Puntos de contacto | Zenith
+No contact point yet, so alerts have nowhere to go.	Aún no hay puntos de contacto, así que las alertas no tienen destino.
+Add one, then pick it in a rule or a notification policy.	Añade uno y elígelo en una regla o política de notificación.
+An editor of this org can add one.	Un editor de esta organización puede añadir uno.
+Edit	Editar
+{} of {}	{} de {}
+Send test	Enviar prueba
+to {} of {}	a {} de {}
+Delete	Eliminar
+Yes, delete it	Sí, eliminarlo
+Add another destination to {}	Añadir otro destino a {}
+New rule	Nueva regla
+Edit rule	Editar regla
+All alerts	Todas las alertas
+Back to the rule	Volver a la regla
+Preview	Vista previa
+Past data	Datos pasados
+The alert state would not have changed.	El estado de la alerta no habría cambiado.
+Time	Hora
+Series	Series
+Change	Cambio
+{} to {}	{} a {}
+The queries returned nothing.	Las consultas no devolvieron nada.
+Query	Consulta
+Value	Valor
+Result	Resultado
+Would alert	Alertaría
+Title	Título
+Queries and condition	Consultas y condición
+Each box is a query or an expression on an earlier box. Set a box to Not used to remove it.	Cada cuadro es una consulta o una expresión sobre un cuadro anterior. Marca un cuadro como No usado para quitarlo.
+Source	Origen
+Query, formula or input box. Profiles are written as type{labels}	Cuadro de consulta, fórmula o entrada. Los perfiles se escriben como type{labels}
+More of this query	Más de esta consulta
+Look back, or resample step, such as 10m	Retroceso o paso de remuestreo, como 10m
+The window ends this long before now, empty for now	La ventana termina este tiempo antes de ahora, vacío para ahora
+Expression settings	Ajustes de expresión
+Operation	Operación
+Reduce with	Reducir con
+Threshold is met when the value is	El umbral se cumple cuando el valor está
+Threshold	Umbral
+Second threshold, for ranges	Segundo umbral, para rangos
+Recovery threshold, optional. Once firing, it recovers only past this	Umbral de recuperación, opcional. Una vez activada, solo se recupera al superarlo
+Second recovery threshold, for ranges	Segundo umbral de recuperación, para rangos
+Condition: the box whose result raises the alert when it is not zero	Condición: el cuadro cuyo resultado activa la alerta cuando no es cero
+How far back to test	Hasta dónde probar hacia atrás
+Last hour	Última hora
+Last 6 hours	Últimas 6 horas
+Last day	Último día
+Last 7 days	Últimos 7 días
+Test against past data	Probar con datos pasados
+Evaluation	Evaluación
+Folder	Carpeta
+Or save into a new folder with this name	O guardar en una carpeta nueva con este nombre
+Group. Rules of one group are checked together	Grupo. Las reglas de un grupo se comprueban juntas
+Check the group every	Comprobar el grupo cada
+As the group does now, 1 minute for a new group	Como lo hace ahora el grupo, 1 minuto si es nuevo
+Wait this long before firing, such as 5m	Esperar este tiempo antes de activarse, como 5m
+Keep firing this long after it recovers	Seguir activa este tiempo después de recuperarse
+When there is no data	Cuando no hay datos
+When the query fails	Cuando falla la consulta
+Record the result as a metric instead of alerting	Registrar el resultado como métrica en vez de alertar
+Metric name. Leave empty for an alert rule	Nombre de la métrica. Déjalo vacío para una regla de alerta
+Store it in	Guardarla en
+Notification	Notificación
+Contact point	Punto de contacto
+How this contact point is told. Used only with a contact point of the rule's own	Cómo se avisa a este punto de contacto. Solo se usa con un punto de contacto propio de la regla
+Policy tree, used when the notification policies are followed	Árbol de políticas, usado cuando se siguen las políticas de notificación
+Labels, one name=value per line	Etiquetas, un name=value por línea
+Summary	Resumen
+Runbook address	Dirección del runbook
+Other annotations, one name=value per line	Otras anotaciones, un name=value por línea
+Dashboard uid of the panel this rule belongs to	UID del dashboard del panel al que pertenece esta regla
+Panel id	ID del panel
+Start paused	Iniciar en pausa
+Save rule	Guardar regla
+Download as YAML	Descargar como YAML
+Download for Terraform	Descargar para Terraform
+Export alerting | Zenith	Exportar alertas | Zenith
+Export	Exportar
+Import a Prometheus rule file	Importar un archivo de reglas de Prometheus
+Download the setup as a file. YAML and JSON files can be loaded again through provisioning, HCL is for Terraform. Credentials are left out.	Descarga la configuración como archivo. Los archivos YAML y JSON pueden cargarse de nuevo mediante aprovisionamiento; HCL es para Terraform. Las credenciales se omiten.
+Firing alerts | Zenith	Alertas activas | Zenith
+Firing alerts	Alertas activas
+Label matcher	Filtro de etiquetas
+team="db"	team="db"
+Hide silenced	Ocultar silenciadas
+Filter	Filtrar
+No firing alert matches.	Ninguna alerta activa coincide.
+Show all	Mostrar todo
+Nothing fires right now. Alerts show up here when a rule's condition holds for its waiting time.	Nada está activo ahora. Las alertas aparecen aquí cuando la condición de una regla se cumple durante su tiempo de espera.
+Alertmanager configuration | Zenith	Configuración de Alertmanager | Zenith
+Alertmanager configuration	Configuración de Alertmanager
+Global settings	Ajustes globales
+Stored, leave empty to keep	Guardado, dejar vacío para conservarlo
+Save global settings	Guardar ajustes globales
+Jira receiver	Receptor de Jira
+Receivers now: {}. A name in that list gets this Jira integration next to its others.	Receptores actuales: {}. Un nombre de esa lista recibe esta integración de Jira junto a las demás.
+Receiver name	Nombre del receptor
+Jira address, empty for the global one	Dirección de Jira, vacía para la global
+Project key	Clave del proyecto
+Issue type	Tipo de incidencia
+User	Usuario
+API token	Token de API
+Save Jira receiver	Guardar receptor de Jira
+Rule groups | Zenith	Grupos de reglas | Zenith
+Rule groups	Grupos de reglas
+Required labels and annotations	Etiquetas y anotaciones obligatorias
+No group yet. A group is made when you add a rule and name its group.	Aún no hay grupos. Un grupo se crea al añadir una regla y darle nombre.
+Runs one rule after another, recording rules first.	Ejecuta una regla tras otra, primero las de registro.
+Check every, in seconds	Comprobar cada, en segundos
+Save interval	Guardar intervalo
+Run rules side by side	Ejecutar reglas en paralelo
+Run rules one after another	Ejecutar reglas una tras otra
+, group {}	, grupo {}
+Delete group	Eliminar grupo
+Yes, delete the group and its rules	Sí, eliminar el grupo y sus reglas
+Checked every {} seconds.	Comprobado cada {} segundos.
+Alert history | Zenith	Historial de alertas | Zenith
+Alert history	Historial de alertas
+Rule	Regla
+Any rule	Cualquier regla
+Changed to	Cambió a
+Any change	Cualquier cambio
+To {}	A {}
+Label	Etiqueta
+host=db1	host=db1
+From	Desde
+now-24h	now-24h
+To	Hasta
+now	now
+Group by	Agrupar por
+team, host	team, host
+Activity by group	Actividad por grupo
+Filled means at least one alert is firing, striped means pending. Only alerts that changed state in this time are counted.	Relleno significa que al menos una alerta está activa; rayado, que está pendiente. Solo se cuentan las alertas que cambiaron de estado en este tiempo.
+{}, up to {} active at once	{}, hasta {} activas a la vez
+Timeline	Cronología
+Filled means alerting, striped means pending. The table below says the same in words.	Relleno significa alertando; rayado, pendiente. La tabla de abajo dice lo mismo en palabras.
+No change of state	Sin cambios de estado
+yet. It shows up here when an alert starts or stops.	todavía. Aparece aquí cuando una alerta empieza o termina.
+matches.	coincide.
+Labels	Etiquetas
+Was	Era
+Became	Pasó a
+Deleted rule	Regla eliminada
+Only the newest 500 changes are listed. Narrow the time to see older ones.	Solo se listan los 500 cambios más recientes. Acota el tiempo para ver los anteriores.
+Import rules | Zenith	Importar reglas | Zenith
+Import rules	Importar reglas
+Paste a Prometheus or Mimir rule file, its groups become rules in the folder you name. Or read the rules the data source evaluates itself, where each of its rule files becomes a folder. Folders are created when they do not exist, and nothing is imported when one rule cannot be.	Pega un archivo de reglas de Prometheus o Mimir: sus grupos se convierten en reglas de la carpeta que indiques. O lee las reglas que evalúa la propia fuente de datos, donde cada archivo de reglas se convierte en una carpeta. Las carpetas se crean si no existen y no se importa nada cuando una regla no puede importarse.
+Prometheus rules	Reglas de Prometheus
+The rules need a Prometheus or Loki data source to read from. Ask an admin to add one.	Las reglas necesitan una fuente de datos de Prometheus o Loki de la que leer. Pide a un administrador que añada una.
+Data source the rules read	Fuente de datos que leen las reglas
+Data source recorded metrics are written to	Fuente de datos donde se escriben las métricas registradas
+The same one	La misma
+Folder name	Nombre de la carpeta
+Rule file, YAML or JSON	Archivo de reglas, YAML o JSON
+Import paused, so nothing fires before you have looked	Importar en pausa, para que nada se active antes de revisarlo
+Import the file	Importar el archivo
+Import from the data source	Importar desde la fuente de datos
+Receivers become contact points, time intervals become mute timings, and the route tree is put under your root policy. It takes only the alerts that carry the label below. Nothing existing is replaced, and nothing is imported when one part cannot be.	Los receptores se convierten en puntos de contacto, los intervalos en silencios periódicos y el árbol de rutas se coloca bajo tu política raíz. Solo toma las alertas que llevan la etiqueta de abajo. No se reemplaza nada existente y no se importa nada cuando una parte no puede importarse.
+Label that picks the imported policy	Etiqueta que elige la política importada
+source	source
+Its value	Su valor
+alertmanager	alertmanager
+Configuration, YAML	Configuración, YAML
+Import the configuration	Importar la configuración
+Alerts | Zenith	Alertas | Zenith
+Alerts	Alertas
+Deleted rules	Reglas eliminadas
+Title or label	Título o etiqueta
+State	Estado
+Any folder	Cualquier carpeta
+Kind of rule	Tipo de regla
+Rules	Reglas
+No rule matches.	Ninguna regla coincide.
+Show all rules	Mostrar todas las reglas
+No rule yet, so nothing can raise an alert. Add a rule to start watching.	Aún no hay reglas, así que nada puede generar alertas. Añade una regla para empezar a vigilar.
+No rule yet, so nothing can raise an alert. An editor of a folder can add one.	Aún no hay reglas, así que nada puede generar alertas. Un editor de una carpeta puede añadir una.
+every {}	cada {}
+Records a metric	Registra una métrica
+Resume	Reanudar
+Pause	Pausar
+Yes, delete this rule	Sí, eliminar esta regla
+Firing now	Activas ahora
+Nothing fires right now.	Nada está activo ahora.
+Notification policies | Zenith	Políticas de notificación | Zenith
+Notification policies	Políticas de notificación
+Earlier versions of the notification settings	Versiones anteriores de los ajustes de notificación
+Policy trees	Árboles de políticas
+Default tree	Árbol predeterminado
+New tree	Nuevo árbol
+Add tree	Añadir árbol
+Only alerts of rules that name the tree {} go through it.	Solo las alertas de reglas que nombran el árbol {} pasan por él.
+An alert goes down the tree to the first policy whose matchers it meets. What a policy leaves open it takes from the one above.	Una alerta baja por el árbol hasta la primera política cuyos filtros cumple. Lo que una política deja abierto lo toma de la superior.
+Policy, level {}	Política, nivel {}
+Every alert	Todas las alertas
+Every remaining alert	Todas las alertas restantes
+inherited	heredado
+Grouped by	Agrupado por
+Silent during	En silencio durante
+Sends only during	Envía solo durante
+After a match	Tras coincidir
+the policies below it in the list are tried too	también se prueban las políticas que le siguen en la lista
+Add policy inside	Añadir política dentro
+Move up	Subir
+Move down	Bajar
+Yes, delete it and what is inside	Sí, eliminarla y todo lo que contiene
+Delete tree	Eliminar árbol
+Yes, delete the tree {}	Sí, eliminar el árbol {}
+Reset all policies	Restablecer todas las políticas
+Yes, go back to the default policy	Sí, volver a la política predeterminada
+New policy	Nueva política
+Edit policy	Editar política
+Edit the top policy	Editar la política superior
+Matchers, one per line, such as team="db". All of them must hold	Filtros, uno por línea, como team="db". Deben cumplirse todos
+Same as the policy above	Igual que la política superior
+Group by these labels, separated by commas. Empty inherits	Agrupar por estas etiquetas, separadas por comas. Vacío hereda
+Wait before the first message, such as 30s. Empty inherits	Espera antes del primer mensaje, como 30s. Vacío hereda
+Wait between messages about changes, such as 5m	Espera entre mensajes sobre cambios, como 5m
+Repeat an unchanged message every, such as 4h	Repetir un mensaje sin cambios cada, como 4h
+Also try the policies below after this one matches	Probar también las políticas siguientes tras coincidir esta
+Save policy	Guardar política
+Rule requirements | Zenith	Requisitos de reglas | Zenith
+Rule requirements	Requisitos de reglas
+An alert rule without these cannot be saved or imported. Rules already stored keep working.	Una regla de alerta sin esto no puede guardarse ni importarse. Las ya guardadas siguen funcionando.
+Required labels, separated by commas	Etiquetas obligatorias, separadas por comas
+team, severity	team, severity
+Required annotations, separated by commas	Anotaciones obligatorias, separadas por comas
+summary, runbook_url	summary, runbook_url
+Earlier versions	Versiones anteriores
+Alerts of this rule	Alertas de esta regla
+A paused rule is not checked. Resume it to see alerts.	Una regla en pausa no se comprueba. Reanúdala para ver alertas.
+No alert yet. They appear after the first check.	Aún no hay alertas. Aparecen tras la primera comprobación.
+Queries	Consultas
+, this is the condition	, esta es la condición
+Label {}	Etiqueta {}
+Annotation {}	Anotación {}
+Notifications sent | Zenith	Notificaciones enviadas | Zenith
+Notifications sent	Notificaciones enviadas
+Any contact point	Cualquier punto de contacto
+Outcome	Resultado
+Any outcome	Cualquier resultado
+Arrived	Entregada
+Failed	Fallida
+Nothing was sent in the last 30 days. A message shows up here once an alert reaches a contact point.	No se ha enviado nada en los últimos 30 días. Un mensaje aparece aquí cuando una alerta llega a un punto de contacto.
+No message matches.	Ningún mensaje coincide.
+{}, {} alert	{}, {} alerta
+Only the newest 200 messages are listed. Filter to see older ones of one contact point.	Solo se listan los 200 mensajes más recientes. Filtra para ver los anteriores de un punto de contacto.
+New silence	Nuevo silencio
+This silence has ended. Saving it with a later end starts it again.	Este silencio ha terminado. Guardarlo con un final posterior lo reactiva.
+Matchers, one per line, such as team="db" or host=~"web.*"	Filtros, uno por línea, como team="db" o host=~"web.*"
+Starts, UTC. Empty means now	Inicio, UTC. Vacío significa ahora
+Ends, UTC. Empty uses the duration	Fin, UTC. Vacío usa la duración
+Duration, such as 2h or 1d	Duración, como 2h o 1d
+Why	Motivo
+Save silence	Guardar silencio
+Show matching alerts	Mostrar alertas coincidentes
+Firing alerts it matches now	Alertas activas que coinciden ahora
+None. It still applies to alerts that start later.	Ninguna. Se aplicará igualmente a las alertas que empiecen después.
+Silences | Zenith	Silencios | Zenith
+Silences	Silencios
+No silence yet. A silence holds back notifications for matching alerts for a while, the rules keep being checked.	Aún no hay silencios. Un silencio retiene durante un tiempo las notificaciones de las alertas que coinciden; las reglas se siguen comprobando.
+to	a
+by {}	por {}
+End now	Terminar ahora
+, silence {}	, silencio {}
+New rule group	Nuevo grupo de reglas
+Edit rule group	Editar grupo de reglas
+Namespace	Espacio de nombres
+Rule group, YAML	Grupo de reglas, YAML
+Save group	Guardar grupo
+Edit group	Editar grupo
+Source rules | Zenith	Reglas de origen | Zenith
+Source rules	Reglas de origen
+Rules that Prometheus, Mimir and Loki data sources evaluate themselves.	Reglas que evalúan las propias fuentes de datos de Prometheus, Mimir y Loki.
+No Prometheus or Loki data source is open to you.	No tienes acceso a ninguna fuente de datos de Prometheus o Loki.
+New group	Nuevo grupo
+in {}	en {}
+No rule groups.	No hay grupos de reglas.
+Keep a copy that Zenith evaluates	Mantener una copia que Zenith evalúe
+Every 5 minutes the rules of one data source are imported below a folder. Imported groups there that the source no longer has are removed, so use a folder only for this.	Cada 5 minutos se importan las reglas de una fuente de datos bajo una carpeta. Los grupos importados que la fuente ya no tiene se eliminan, así que usa una carpeta solo para esto.
+Last synced	Última sincronización
+Data source	Fuente de datos
+None, do not sync	Ninguna, no sincronizar
+Alerting	Alertas
+New template	Nueva plantilla
+Template. Use it in a contact point field as	Plantilla. Úsala en un campo de punto de contacto como
+Save template	Guardar plantilla
+Message templates | Zenith	Plantillas de mensajes | Zenith
+Message templates	Plantillas de mensajes
+No template yet. Contact points use a standard title and text.	Aún no hay plantillas. Los puntos de contacto usan un título y un texto estándar.
+Add a template to write your own.	Añade una plantilla para escribir los tuyos.
+New mute timing	Nuevo silencio periódico
+It mutes when any box matches. Inside a box every filled field must match, an empty field matches always.	Silencia cuando coincide cualquier cuadro. Dentro de un cuadro deben coincidir todos los campos rellenados; un campo vacío siempre coincide.
+Another interval	Otro intervalo
+Interval {}	Intervalo {}
+This interval has no limit, so it mutes always.	Este intervalo no tiene límite, así que silencia siempre.
+Times, such as 00:00-09:00, 17:00-24:00	Horas, como 00:00-09:00, 17:00-24:00
+Weekdays, such as saturday, monday:friday	Días de la semana, como saturday, monday:friday
+Days of the month, such as 1:7 or -3:-1	Días del mes, como 1:7 o -3:-1
+Months, such as may:august	Meses, como may:august
+Years, such as 2026:2028	Años, como 2026:2028
+Time zone, such as Asia/Jakarta. Empty means UTC	Zona horaria, como Asia/Jakarta. Vacío significa UTC
+Save mute timing	Guardar silencio periódico
+Mute timings | Zenith	Silencios periódicos | Zenith
+No mute timing yet. Add one for nights or weekends, then pick it in a notification policy.	Aún no hay silencios periódicos. Añade uno para noches o fines de semana y elígelo en una política de notificación.
+Versions of {}	Versiones de {}
+No deleted rule is kept. A rule shows up here for 30 days after it is deleted, unless the server keeps them for another time.	No se conserva ninguna regla eliminada. Una regla aparece aquí durante 30 días tras eliminarse, salvo que el servidor las conserve otro tiempo.
+Deleted	Eliminada
+Go back to this	Volver a esta
+Zenith	Zenith
+Skip to content	Saltar al contenido
+Main	Principal
+Switch org, current:	Cambiar de organización, actual:
+Dark theme	Tema oscuro
+Bookmarks	Marcadores
+Signed in as	Sesión iniciada como
+Menu and bookmarks	Menú y marcadores
+Menu and bookmarks | Zenith	Menú y marcadores | Zenith
+These choices are yours alone, in this org.	Estas opciones son solo tuyas, en esta organización.
+Leave out of the menu	Quitar del menú
+You can still open these pages through Find.	Puedes seguir abriendo estas páginas con Buscar.
+Link under the menu	Enlace bajo el menú
+Unit: {}	Unidad: {}
+No data	Sin datos
+{} over the period	{} en el periodo
+Trend of {} over the period	Tendencia de {} en el periodo
+{} of the period	{} del periodo
+at	a las
+No data for this period	No hay datos para este periodo
+, bar chart	, gráfico de barras
+, line chart	, gráfico de líneas
+Threshold {}	Umbral {}
+Times in	Horas en
+UTC	UTC
+Hatched areas have no data.	Las zonas rayadas no tienen datos.
+Legend	Leyenda
+no data	sin datos
+Annotations ({})	Anotaciones ({})
+Data table	Tabla de datos
+Category	Categoría
+Time (	Hora (
+Chart samples | Zenith	Muestras de gráficos | Zenith
+Chart samples	Muestras de gráficos
+Made-up readings that show how Zenith draws data. None of it comes from your systems.	Lecturas inventadas que muestran cómo Zenith dibuja datos. Nada de ello procede de tus sistemas.
+Check a dashboard | Zenith	Comprobar un dashboard | Zenith
+Dashboards	Dashboards
+Check a dashboard	Comprobar un dashboard
+See which metrics of a dashboard a Prometheus source does not have, before someone finds the empty panels.	Mira qué métricas de un dashboard no tiene una fuente de Prometheus antes de que alguien encuentre paneles vacíos.
+This needs a dashboard and a Prometheus source.	Esto necesita un dashboard y una fuente de Prometheus.
+Dashboard	Dashboard
+Check	Comprobar
+{} of {} metrics are there	Están {} de {} métricas
+No panel of this dashboard asks this source for anything.	Ningún panel de este dashboard pide nada a esta fuente.
+Every metric that {} queries name exists in {}. Metrics picked by a variable are not checked.	Todas las métricas que nombran {} consultas existen en {}. Las métricas elegidas por una variable no se comprueban.
+Panel	Panel
+Missing in {}	Faltan en {}
+Panel {}	Panel {}
+Back to custom APIs	Volver a las API personalizadas
+/api/custom/apis/{}	/api/custom/apis/{}
+Kinds	Tipos
+No kind yet, so this API holds no objects.	Aún no hay tipos, así que esta API no tiene objetos.
+/api/custom/apis/{}/{}	/api/custom/apis/{}/{}
+Declare a kind	Declarar un tipo
+Kind, letters and digits, such as Runbook	Tipo, letras y dígitos, como Runbook
+Name in addresses, such as runbooks	Nombre en las direcciones, como runbooks
+Schema of spec, JSON Schema	Esquema de spec, JSON Schema
+Declare kind	Declarar tipo
+Save API	Guardar API
+Remove this API	Quitar esta API
+Remove its kinds first.	Quita antes sus tipos.
+Remove {}	Quitar {}
+Remove API	Quitar API
+Custom APIs | Zenith	API personalizadas | Zenith
+An API groups kinds of objects. Each kind has a schema that its objects must fit.	Una API agrupa tipos de objetos. Cada tipo tiene un esquema que sus objetos deben cumplir.
+No custom API yet.	Aún no hay API personalizadas.
+New API	Nueva API
+Name in addresses: lower case letters, digits and -	Nombre en las direcciones: minúsculas, dígitos y -
+Declare API	Declarar API
+Back to the API	Volver a la API
+Kind, letters and digits	Tipo, letras y dígitos
+Schema of spec, JSON Schema. Every stored object must fit it	Esquema de spec, JSON Schema. Todo objeto guardado debe cumplirlo
+Save kind	Guardar tipo
+Remove this kind	Quitar este tipo
+Delete its objects first.	Elimina antes sus objetos.
+Remove kind	Quitar tipo
+Time range:	Intervalo de tiempo:
+Time range	Intervalo de tiempo
+Choose dates	Elegir fechas
+From,	Desde,
+Show	Mostrar
+Refresh:	Actualizar:
+off	desactivado
+Off	Desactivado
+Every {}	Cada {}
+Views	Vistas
+shared	compartida
+Save what is shown as	Guardar lo mostrado como
+Shared	Compartida
+Save view	Guardar vista
+Share	Compartir
+Link to this time range	Enlace a este intervalo de tiempo
+Export as JSON	Exportar como JSON
+Export in the version 2 schema	Exportar en el esquema versión 2
+Diagnostics: queries, timings and errors	Diagnóstico: consultas, tiempos y errores
+Picture of the dashboard	Imagen del dashboard
+Snapshot of what is shown	Instantánea de lo mostrado
+New alert rule from this panel	Nueva regla de alerta desde este panel
+Picture of this panel	Imagen de este panel
+Embed this panel in a page on the same site	Incrustar este panel en una página del mismo sitio
+Manage	Gestionar
+Folder, name and removal	Carpeta, nombre y eliminación
+Add panel	Añadir panel
+Links	Enlaces
+Variables	Variables
+{}, filter {}	{}, filtro {}
+label=value	label=value
+Apply	Aplicar
+Annotations	Anotaciones
+Annotations:	Anotaciones:
+on	activado
+Draft: not listed for others yet.	Borrador: aún no aparece para otros.
+Publish	Publicar
+This dashboard was saved elsewhere.	Este dashboard se guardó en otro lugar.
+Reload to see it	Recarga para verlo
+Add this panel to	Añadir este panel a
+Add to notebook	Añadir al cuaderno
+How this panel is shown	Cómo se muestra este panel
+Show as	Mostrar como
+As saved	Como se guardó
+Lines	Líneas
+Bars	Barras
+One value	Un valor
+Table	Tabla
+Below	Debajo
+Beside	Al lado
+Hidden	Oculta
+Stacking	Apilado
+Added up	Sumado
+Share of the whole	Proporción del total
+Diagnostics of this panel	Diagnóstico de este panel
+Tabs	Pestañas
+Hidden by their rules:	Ocultos por sus reglas:
+Untitled panel	Panel sin título
+Read at	Leído a las
+, times in	, horas en
+This dashboard has no panels yet.	Este dashboard aún no tiene paneles.
+Add one to see data here.	Añade uno para ver datos aquí.
+New folder	Nueva carpeta
+Manage folder	Gestionar carpeta
+New dashboard	Nuevo dashboard
+More about dashboards	Más sobre dashboards
+Playlists	Listas de reproducción
+Library panels	Paneles de biblioteca
+Snapshots	Instantáneas
+Scopes	Ámbitos
+Import	Importar
+Recently deleted	Eliminados recientemente
+Find by title or panel	Buscar por título o panel
+Starred	Destacados
+, remove star from this folder	, quitar destacado de esta carpeta
+Star	Destacar
+this folder	esta carpeta
+Shared variables of this folder	Variables compartidas de esta carpeta
+Alert rules of this folder	Reglas de alerta de esta carpeta
+Library panels of this folder	Paneles de biblioteca de esta carpeta
+Tagged	Con la etiqueta
+Folders	Carpetas
+Recently viewed	Vistos recientemente
+All dashboards	Todos los dashboards
+No dashboard matches.	Ningún dashboard coincide.
+No dashboards here yet.	Aún no hay dashboards aquí.
+In	En
+With the panel	Con el panel
+, remove star from {}	, quitar destacado de {}
+Only the first 200 are listed. Find by title to narrow them down.	Solo se listan los primeros 200. Busca por título para acotar.
+Edit panel	Editar panel
+Back to {}	Volver a {}
+Save panel	Guardar panel
+More	Más
+Unlink from the library panel	Desvincular del panel de biblioteca
+Save as a library panel	Guardar como panel de biblioteca
+Remove panel	Quitar panel
+The panel is drawn here after Preview.	El panel se dibuja aquí tras la vista previa.
+This panel follows a library panel. Its size and position are set here, what it shows comes from the library.	Este panel sigue a un panel de biblioteca. Aquí se definen su tamaño y posición; lo que muestra viene de la biblioteca.
+Text	Texto
+Read the text as	Leer el texto como
+None chosen	Ninguno elegido
+{} (kept as it is)	{} (se conserva tal cual)
+Panel to borrow from	Panel del que tomar
+Choose a panel	Elige un panel
+With its transformations	Con sus transformaciones
+Another query	Otra consulta
+SQL expression {}	Expresión SQL {}
+Query {}	Consulta {}
+Source of query {}	Fuente de la consulta {}
+Position	Posición
+Add a copy	Añadir una copia
+Add an SQL expression	Añadir una expresión SQL
+SQL, reading the queries above as tables A, B and so on	SQL que lee las consultas anteriores como tablas A, B, etc.
+Add query	Añadir consulta
+Transformations	Transformaciones
+They change the query results in this order, before the panel draws them. Options without a box are a JSON object.	Cambian los resultados de las consultas en este orden, antes de que el panel los dibuje. Las opciones sin cuadro son un objeto JSON.
+Add a transformation	Añadir una transformación
+Transformation {}	Transformación {}
+Action	Acción
+None	Ninguna
+Other options, as JSON	Otras opciones, como JSON
+Switched off	Desactivada
+Panel options	Opciones del panel
+Follow a library panel	Seguir un panel de biblioteca
+No, set it up below	No, configurarlo abajo
+Closed when the dashboard opens	Cerrado al abrir el dashboard
+Unit, such as ms, percent or bytes	Unidad, como ms, percent o bytes
+Size and position	Tamaño y posición
+The grid is 24 columns wide and its rows are 30 pixels high. Panels move up into free space. On narrow screens they follow each other in reading order.	La cuadrícula tiene 24 columnas de ancho y filas de 30 píxeles. Los paneles suben al espacio libre. En pantallas estrechas van uno tras otro en orden de lectura.
+Width in columns	Ancho en columnas
+Height in rows	Alto en filas
+Grow to fit what it shows	Crecer para ajustarse al contenido
+Starts at column	Empieza en la columna
+Starts at row	Empieza en la fila
+Tab	Pestaña
+Panels with the same tab name share a tab. Leave it empty to show the panel on every tab.	Los paneles con el mismo nombre de pestaña la comparten. Déjalo vacío para mostrar el panel en todas.
+Relative time, such as 1h	Tiempo relativo, como 1h
+Shift into the past, such as 1d	Desplazar al pasado, como 1d
+Do not say so on the panel	No indicarlo en el panel
+Show or hide	Mostrar u ocultar
+This panel	Este panel
+is always shown	se muestra siempre
+is shown when	se muestra cuando
+is hidden when	se oculta cuando
+Matching	Coincidencia
+every rule below	todas las reglas de abajo
+any rule below	cualquier regla de abajo
+Variable	Variable
+Comparison	Comparación
+equals	es igual a
+does not equal	no es igual a
+matches pattern	coincide con el patrón
+does not match pattern	no coincide con el patrón
+Time range is at most, such as 7d	El intervalo de tiempo es como máximo, como 7d
+Query results	Los resultados de la consulta
+are not checked	no se comprueban
+have data	tienen datos
+are empty	están vacíos
+This panel has a show or hide rule with several items of one kind. Change it in the dashboard JSON.	Este panel tiene una regla de visibilidad con varios elementos de un mismo tipo. Cámbiala en el JSON del dashboard.
+Go to Now	Ir a ahora
+Explore | Zenith	Explorar | Zenith
+Explore	Explorar
+Browse metric names	Examinar nombres de métricas
+Browse logs	Examinar registros
+Saved queries	Consultas guardadas
+Notebooks	Cuadernos
+No source to ask yet. An editor adds one first, on the Sources page or through the data source API.	Aún no hay ninguna fuente a la que preguntar. Un editor debe añadir una antes, en la página Fuentes o por la API de fuentes de datos.
+Run query	Ejecutar consulta
+Trace	Traza
+Started	Inicio
+Duration	Duración
+Searching	Buscando
+Save this query	Guardar esta consulta
+Share with this org	Compartir con esta organización
+Save query	Guardar consulta
+Add to a dashboard	Añadir a un dashboard
+Panel title	Título del panel
+Your earlier queries	Tus consultas anteriores
+Starred only	Solo destacadas
+Nothing starred yet. Star a query to keep it at hand.	Aún no hay nada destacado. Destaca una consulta para tenerla a mano.
+Queries you run appear here.	Las consultas que ejecutes aparecen aquí.
+(empty query)	(consulta vacía)
+, remove star	, quitar destacado
+Forget	Olvidar
+Metric names | Zenith	Nombres de métricas | Zenith
+Back to Explore	Volver a Explorar
+Metric names	Nombres de métricas
+No Prometheus source to ask. Add one under Sources.	No hay ninguna fuente de Prometheus a la que preguntar. Añade una en Fuentes.
+Name holds	El nombre contiene
+Narrow the names	Acotar los nombres
+Prefixes	Prefijos
+Has the label	Tiene la etiqueta
+No metric name matches.	Ningún nombre de métrica coincide.
+{} of {} names.	{} de {} nombres.
+Searching older traces	Buscando trazas anteriores
+Find | Zenith	Buscar | Zenith
+Name or tag	Nombre o etiqueta
+Dashboards, folders, alert rules, sources and pages. Press Ctrl K or Command K on any page to come here.	Dashboards, carpetas, reglas de alerta, fuentes y páginas. Pulsa Ctrl K o Command K en cualquier página para venir aquí.
+Nothing has “{}” in its name.	Nada tiene «{}» en su nombre.
+Manage {} | Zenith	Gestionar {} | Zenith
+Manage {}	Gestionar {}
+Back to folder	Volver a la carpeta
+New folder inside this one	Nueva carpeta dentro de esta
+Rename	Cambiar nombre
+Inside	Dentro de
+No folder	Sin carpeta
+Move folder	Mover carpeta
+Delete folder	Eliminar carpeta
+It holds {} dashboards and {} folders. Deleted dashboards stay in	Contiene {} dashboards y {} carpetas. Los dashboards eliminados permanecen en
+for 30 days, folders do not.	durante 30 días; las carpetas, no.
+Delete the dashboards inside too	Eliminar también los dashboards que contiene
+I want to delete {}	Quiero eliminar {}
+New folder | Zenith	Nueva carpeta | Zenith
+Create folder	Crear carpeta
+(view only)	(solo lectura)
+Repositories | Zenith	Repositorios | Zenith
+Dashboard files of a Git repository, read on a schedule. The repository wins: a change made here is overwritten when the file differs. A dashboard it created is deleted when its file is gone, and can be restored for 30 days.	Archivos de dashboards de un repositorio Git, leídos de forma programada. El repositorio manda: un cambio hecho aquí se sobrescribe cuando el archivo difiere. Un dashboard creado por él se elimina cuando su archivo desaparece y puede restaurarse durante 30 días.
+No repository is read yet. Add one below.	Aún no se lee ningún repositorio. Añade uno abajo.
+Every {} minutes	Cada {} minutos
+Path {}	Ruta {}
+Into {}	En {}
+Read {}: {}	Leído {}: {}
+Not read yet.	Aún no se ha leído.
+Read now	Leer ahora
+Stop reading	Dejar de leer
+Add a repository	Añadir un repositorio
+Kind	Tipo
+Git address ending in .git, or an archive address to read only	Dirección Git terminada en .git, o dirección de un archivo para solo lectura
+GitHub repository, read and write	Repositorio de GitHub, lectura y escritura
+Folder of the server, superadmin only	Carpeta del servidor, solo superadministrador
+Address of the repository or .tar.gz archive, or the folder name	Dirección del repositorio o del archivo .tar.gz, o nombre de la carpeta
+https://codeload.github.com/team/boards/tar.gz/refs/heads/main	https://codeload.github.com/team/boards/tar.gz/refs/heads/main
+Branch of a repository	Rama de un repositorio
+main	main
+Access token, for a private repository	Token de acceso, para un repositorio privado
+Folder in the repository	Carpeta dentro del repositorio
+Empty for all of it	Vacío para todo
+Put dashboards into the folder	Poner los dashboards en la carpeta
+Empty for the top level	Vacío para el nivel superior
+Read every, in minutes	Leer cada, en minutos
+Add	Añadir
+Menu of	Menú de
+this panel	este panel
+View alone	Ver solo
+Broken now | Zenith	Fallos actuales | Zenith
+Broken now	Fallos actuales
+See the rules that are checked	Ver las reglas que se comprueban
+Nothing in {} is being watched yet	Aún no se vigila nada en {}
+When alert rules run, each failure is listed here with when it started and where to look.	Cuando las reglas de alerta se ejecutan, cada fallo se lista aquí con su inicio y dónde mirar.
+Until then, an empty list does not mean all is well.	Hasta entonces, una lista vacía no significa que todo vaya bien.
+Recently deleted | Zenith	Eliminados recientemente | Zenith
+A deleted dashboard stays here for 30 days. Its history comes back with it, its stars, public link and annotations do not.	Un dashboard eliminado permanece aquí 30 días. Su historial vuelve con él; sus destacados, enlace público y anotaciones, no.
+Nothing here. A dashboard you delete shows up on this page.	Nada aquí. Los dashboards que elimines aparecen en esta página.
+Deleted {}	Eliminado {}
+Days left: {}	Días restantes: {}
+Delete for good	Eliminar definitivamente
+Delete {}, there is no way back	Eliminar {}, sin vuelta atrás
+Import dashboard | Zenith	Importar dashboard | Zenith
+Import a dashboard	Importar un dashboard
+Dashboard JSON	JSON del dashboard
+This file was exported with placeholders. Choose the source for each.	Este archivo se exportó con marcadores de posición. Elige la fuente para cada uno.
+Replace a dashboard with the same uid or title	Reemplazar un dashboard con el mismo UID o título
+Library panels | Zenith	Paneles de biblioteca | Zenith
+Shared variables	Variables compartidas
+No library panels yet. A library panel is one panel shared by several dashboards.	Aún no hay paneles de biblioteca. Un panel de biblioteca es un panel compartido por varios dashboards.
+In {}	En {}
+Dashboards using it: {}	Dashboards que lo usan: {}
+Rename or delete	Cambiar nombre o eliminar
+{} | {} | Zenith	{} | {} | Zenith
+Playlist	Lista de reproducción
+{} of {}, {} seconds each	{} de {}, {} segundos cada uno
+Previous	Anterior
+Next	Siguiente
+Stop	Detener
+Back to playlists	Volver a las listas de reproducción
+Play	Reproducir
+Time on each dashboard, such as 30s or 5m	Tiempo en cada dashboard, como 30s o 5m
+Save playlist	Guardar lista
+Delete this playlist	Eliminar esta lista de reproducción
+Delete playlist	Eliminar lista
+Dashboards in order, one per line: a uid, or tag:name	Dashboards en orden, uno por línea: un UID o tag:name
+Dashboard uids	UID de dashboards
+Playlists | Zenith	Listas de reproducción | Zenith
+No playlists yet. A playlist shows dashboards one after another, for a screen on the wall.	Aún no hay listas. Una lista de reproducción muestra dashboards uno tras otro, para una pantalla en la pared.
+New playlist	Nueva lista
+Create playlist	Crear lista
+Profile | Zenith	Perfil | Zenith
+Profile	Perfil
+{}, {}. Your name and email come from Orbit.	{}, {}. Tu nombre y correo vienen de Orbit.
+Switch	Cambiar
+You are in no team of this org.	No estás en ningún equipo de esta organización.
+Preferences	Preferencias
+Save preferences	Guardar preferencias
+{} used,	{} usados,
+no limit	sin límite
+limit {}	límite {}
+Public links | Zenith	Enlaces públicos | Zenith
+Public links	Enlaces públicos
+A public link lets someone without an account read one dashboard. Visitors never see its queries.	Un enlace público permite leer un dashboard sin cuenta. Los visitantes nunca ven sus consultas.
+No dashboard is public.	No hay dashboards públicos.
+Open to anyone with the link	Abierto a cualquiera con el enlace
+Paused	En pausa
+Delete link	Eliminar enlace
+Make public	Hacer público
+Create link	Crear enlace
+Snapshot | Zenith	Instantánea | Zenith
+Back to snapshots	Volver a las instantáneas
+Taken {}. This is the stored copy, it does not change with the dashboard.	Tomada {}. Esta es la copia guardada; no cambia con el dashboard.
+Delete this snapshot	Eliminar esta instantánea
+Delete it	Eliminarla
+Delete snapshot	Eliminar instantánea
+Snapshots | Zenith	Instantáneas | Zenith
+No snapshots yet. A snapshot is a copy of a dashboard as it was, made from the Share menu of a dashboard.	Aún no hay instantáneas. Una instantánea es una copia de un dashboard tal como estaba, creada desde su menú Compartir.
+Unnamed snapshot	Instantánea sin nombre
+Taken {}	Tomada {}
+(opens in a new tab)	(se abre en una pestaña nueva)
+Logs | Zenith	Registros | Zenith
+Logs	Registros
+No Loki source to ask. Add one under Sources.	No hay ninguna fuente de Loki a la que preguntar. Añade una en Fuentes.
+Another label	Otra etiqueta
+level=error	level=error
+Value holds	El valor contiene
+Line holds	La línea contiene
+Other values	Otros valores
+Open in Explore	Abrir en Explorar
+No lines in this time range.	No hay líneas en este intervalo.
+{} of {} values of {}.	{} de {} valores de {}.
+Logs settings | Zenith	Ajustes de registros | Zenith
+Logs settings	Ajustes de registros
+For you	Para ti
+Labels shown as columns	Etiquetas mostradas como columnas
+level, trace_id	level, trace_id
+Wrap long lines	Ajustar líneas largas
+Lay out JSON lines	Formatear líneas JSON
+Save for me	Guardar para mí
+For this org	Para esta organización
+Labels to start with, one per line, and the values to list first	Etiquetas iniciales, una por línea, y los valores que listar primero
+service_name: api, web	service_name: api, web
+Columns for lines with these labels, one set per line	Columnas para líneas con estas etiquetas, un conjunto por línea
+service_name=api: level, trace_id	service_name=api: level, trace_id
+Columns for all other lines	Columnas para las demás líneas
+Save for everyone	Guardar para todos
+Back to dashboard	Volver al dashboard
+Add to starred	Añadir a destacados
+Remove from starred	Quitar de destacados
+Tags, separated by commas	Etiquetas, separadas por comas
+Save tags	Guardar etiquetas
+Move dashboard	Mover dashboard
+Short link:	Enlace corto:
+Make a short link	Crear un enlace corto
+New annotation	Nueva anotación
+Its tags, separated by commas	Sus etiquetas, separadas por comas
+When, in UTC. Empty is now.	Cuándo, en UTC. Vacío es ahora.
+Add annotation	Añadir anotación
+annotation {}	anotación {}
+Delete dashboard	Eliminar dashboard
+It stays in	Permanece en
+for 30 days.	durante 30 días.
+New dashboard | Zenith	Nuevo dashboard | Zenith
+Keep as a draft, out of lists and search until published	Mantener como borrador, fuera de listas y búsquedas hasta publicarlo
+Create	Crear
+Or start from a ready-made one	O empieza con uno ya preparado
+on {}	en {}
+{} Uses {}.	{} Usa {}.
+All notebooks	Todos los cuadernos
+Edit notebook	Editar cuaderno
+Cell {}, {}	Celda {}, {}
+Code	Código
+Markdown	Markdown
+Folded when read	Plegada al leer
+Remove cell {}	Quitar celda {}
+Add text	Añadir texto
+Add code	Añadir código
+Save and read	Guardar y leer
+Delete this notebook	Eliminar este cuaderno
+This notebook is empty.	Este cuaderno está vacío.
+Nothing to run: the query is empty or its source is not open to you.	Nada que ejecutar: la consulta está vacía o no tienes acceso a su fuente.
+Comments ({})	Comentarios ({})
+Remove comment	Quitar comentario
+Comment	Comentario
+Add comment	Añadir comentario
+Notebooks | Zenith	Cuadernos | Zenith
+No notebooks yet. A notebook mixes notes and queries on one page, for example to work through an incident.	Aún no hay cuadernos. Un cuaderno mezcla notas y consultas en una página, por ejemplo para analizar un incidente.
+New notebook	Nuevo cuaderno
+alerts, open the alert list	alertas, abrir la lista de alertas
+alerts match	alertas coinciden
+No alerts match this panel	Ninguna alerta coincide con este panel
+alerts	alertas
+More groups exist than this panel shows.	Hay más grupos de los que muestra este panel.
+Alerts: {}	Alertas: {}
+Showing the first {}. More exist.	Se muestran los primeros {}. Hay más.
+More rules match than this panel shows.	Coinciden más reglas de las que muestra este panel.
+No annotations match this panel	Ninguna anotación coincide con este panel
+More annotations match than this panel shows.	Coinciden más anotaciones de las que muestra este panel.
+{} elements, listed in the table below.	{} elementos, listados en la tabla de abajo.
+Only the first 100 elements are drawn.	Solo se dibujan los primeros 100 elementos.
+Element	Elemento
+Shows	Muestra
+Connects to	Se conecta con
+Canvas elements	Elementos del lienzo
+With a pointer, drag an element to move it or its corner to resize it. With a keyboard, use the number boxes. Changes apply when the panel is saved or previewed. Elements inside frames move with their frame.	Con puntero, arrastra un elemento para moverlo o su esquina para redimensionarlo. Con teclado, usa las casillas numéricas. Los cambios se aplican al guardar o previsualizar el panel. Los elementos dentro de marcos se mueven con su marco.
+Add an element	Añadir un elemento
+Nothing	Nada
+Fixed text	Texto fijo
+Or the column or series to show	O la columna o serie que mostrar
+Picture address, for images and icons	Dirección de la imagen, para imágenes e iconos
+Top	Arriba
+Width	Ancho
+Height	Alto
+Connects to, names separated by commas	Se conecta con, nombres separados por comas
+Order, higher is drawn over lower	Orden; lo mayor se dibuja sobre lo menor
+This list is set to show nothing. Turn on starred or search in the panel.	Esta lista está configurada para no mostrar nada. Activa destacados o búsqueda en el panel.
+No dashboards	No hay dashboards
+More dashboards match than this panel shows.	Coinciden más dashboards de los que muestra este panel.
+This panel fails on purpose, to test how errors look.	Este panel falla a propósito, para probar cómo se ven los errores.
+Watching the browser needs script.	Observar el navegador requiere script.
+From {} to {} UTC. Results: {}.	De {} a {} UTC. Resultados: {}.
+Column	Columna
+Values	Valores
+First values	Primeros valores
+Cut short: only the first 20 results or 20000 characters are shown.	Recortado: solo se muestran los primeros 20 resultados o 20000 caracteres.
+Options of this kind	Opciones de este tipo
+No profile for this period	No hay perfil para este periodo
+Each box is a function, under the one that called it. The table lists where time went.	Cada caja es una función, bajo la que la llamó. La tabla indica en qué se fue el tiempo.
+Compared with the second profile: a solid thick edge grew, a dashed edge shrank.	Comparado con el segundo perfil: borde grueso continuo creció, borde discontinuo se redujo.
+The profile is larger than can be drawn.	El perfil es mayor de lo que se puede dibujar.
+Boxes under 0.2% are not drawn.	No se dibujan cajas por debajo del 0.2%.
+Functions by own time	Funciones por tiempo propio
+Function	Función
+Own	Propio
+Total	Total
+Share in second	Proporción en el segundo
+Functions not listed: {}.	Funciones no listadas: {}.
+World map with {} places, listed in the table below.	Mapa del mundo con {} lugares, listados en la tabla de abajo.
+Night at the end of the range	Noche al final del intervalo
+Map: {}.	Mapa: {}.
+Without script the tiles cover the saved view only.	Sin script, las teselas solo cubren la vista guardada.
+The saved view is about {} km wide at its middle.	La vista guardada mide unos {} km de ancho en su centro.
+Use this view in the variable {}	Usar esta vista en la variable {}
+Not on the map: {}. Their position or country is not known.	No están en el mapa: {}. Se desconoce su posición o país.
+No places for this period. The query needs latitude and longitude, a geohash, or a country.	No hay lugares para este periodo. La consulta necesita latitud y longitud, un geohash o un país.
+Only the first 500 places are drawn.	Solo se dibujan los primeros 500 lugares.
+Latitude	Latitud
+Longitude	Longitud
+Layer	Capa
+Channel {}	Canal {}
+Waiting for messages	Esperando mensajes
+Messages	Mensajes
+Message to publish	Mensaje que publicar
+Live messages need script in the browser.	Los mensajes en directo requieren script en el navegador.
+No channel yet. Choose a stream or a dashboard in the panel.	Aún no hay canal. Elige un flujo o un dashboard en el panel.
+Download these lines	Descargar estas líneas
+Severity	Gravedad
+Line	Línea
+Link to this line	Enlace a esta línea
+Only the newest 500 lines are shown.	Solo se muestran las 500 líneas más recientes.
+Label columns left out: {}.	Columnas de etiquetas omitidas: {}.
+The feed has no entries	El canal no tiene entradas
+Picture	Imagen
+The feed has more entries. The first 20 are shown.	El canal tiene más entradas. Se muestran las primeras 20.
+No nodes to draw. The query needs columns id, or source and target.	No hay nodos que dibujar. La consulta necesita las columnas id, o source y target.
+{} nodes and {} links, listed in the tables below.	{} nodos y {} enlaces, listados en las tablas de abajo.
+{} to {} {}	{} a {} {}
+Only 100 nodes and 300 links are drawn.	Solo se dibujan 100 nodos y 300 enlaces.
+Data tables	Tablas de datos
+Node	Nodo
+About	Acerca de
+Main value	Valor principal
+Second value	Segundo valor
+Shares	Proporciones
+Series {} to {}	Series {} a {}
+Only the latest 60 readings are shown.	Solo se muestran las 60 lecturas más recientes.
+Only the first 50 series are shown.	Solo se muestran las primeras 50 series.
+{} spans, {} ms	{} tramos, {} ms
+No trace to draw. Query one trace by its id.	No hay traza que dibujar. Consulta una traza por su ID.
+{} ms	{} ms
+Critical path	Ruta crítica
+Matches the filter	Coincide con el filtro
+Starts after	Empieza tras
+Logs of {} for this trace	Registros de {} para esta traza
+Only the first 500 spans are drawn.	Solo se dibujan los primeros 500 tramos.
+Thresholds at	Umbrales en
+Scale from {} to {}.	Escala de {} a {}.
+Slices run clockwise from the top in the order listed.	Los sectores van en sentido horario desde arriba en el orden listado.
+How many readings fall in each step. The data table lists them.	Cuántas lecturas caen en cada intervalo. La tabla de datos las lista.
+{} readings from {}	{} lecturas de {}
+Up to	Hasta
+Readings	Lecturas
+What the strengths stand for	Qué representan las intensidades
+Darker means higher. Hatched cells have no data.	Más oscuro significa más alto. Las celdas rayadas no tienen datos.
+Exemplars (◆ on the map)	Ejemplares (◆ en el mapa)
+Exemplar	Ejemplar
+(fits no cell)	(no cabe en ninguna celda)
+Lines containing	Líneas que contienen
+Search	Buscar
+Only lines with	Solo líneas con
+Show all labels	Mostrar todas las etiquetas
+Common labels:	Etiquetas comunes:
+No line contains that	Ninguna línea contiene eso
+Fields	Campos
+Shown:	Mostrados:
+{} times	{} veces
+Details	Detalles
+Only lines with this	Solo líneas con esto
+Who has access	Quién tiene acceso
+Who	Quién
+(from the folder above)	(de la carpeta superior)
+Access of {}	Acceso de {}
+Nobody	Nadie
+With access	Con acceso
+Save access	Guardar acceso
+All reports	Todos los informes
+The report was sent.	El informe se envió.
+Send it now	Enviar ahora
+Goes to the saved recipients, with the data as it is now.	Se envía a los destinatarios guardados, con los datos actuales.
+Delete this report	Eliminar este informe
+Dashboards, 1 to 10	Dashboards, de 1 a 10
+There is no dashboard to report yet.	Aún no hay ningún dashboard del que informar.
+Variables of {}	Variables de {}
+name=value&name=other, empty keeps the dashboard's own	name=value&name=other; vacío conserva las del dashboard
+Data from	Datos desde
+now-24h, empty for the dashboard's own range	now-24h; vacío para el intervalo del dashboard
+Data to	Datos hasta
+Send to	Enviar a
+Mail addresses, separated by commas	Direcciones de correo, separadas por comas
+Replies go to	Las respuestas van a
+Subject	Asunto
+The name of the report	El nombre del informe
+Message	Mensaje
+Attach	Adjuntar
+PDF	PDF
+CSV	CSV
+A picture of each dashboard, PNG	Una imagen de cada dashboard, PNG
+A link to each dashboard	Un enlace a cada dashboard
+PDF page	Página PDF
+Upright	Vertical
+Wide	Horizontal
+Send by itself	Enviar automáticamente
+For "Every so often": how many	Para «Cada cierto tiempo»: cuánto
+of	de
+First send	Primer envío
+Stop after	Parar después de
+Time zone of these times	Zona horaria de estas horas
+UTC, or for example Asia/Jakarta	UTC, o por ejemplo Asia/Jakarta
+Skip Saturdays and Sundays	Omitir sábados y domingos
+A monthly report goes out on the last day of the month	Un informe mensual se envía el último día del mes
+Reports | Zenith	Informes | Zenith
+No reports yet. A report mails the data of chosen dashboards to chosen people.	Aún no hay informes. Un informe envía por correo los datos de los dashboards elegidos a las personas elegidas.
+Sends: {}	Envía: {}
+New report	Nuevo informe
+What every PDF shows	Qué muestra cada PDF
+The dashboard title before each panel title	El título del dashboard antes del título de cada panel
+The time range of the data	El intervalo de tiempo de los datos
+Results	Resultados
+{} contains	{} contiene
+Query result	Resultado de la consulta
+(up)	(subida)
+(down)	(bajada)
+Trend, latest {}	Tendencia, último {}
+{} more rows are left out.	Se omiten {} filas más.
+No rows	Sin filas
+Page {} of {}	Página {} de {}
+Showing the first 500 of {} rows.	Se muestran las primeras 500 de {} filas.
+Saved queries | Zenith	Consultas guardadas | Zenith
+Every source	Todas las fuentes
+No saved queries yet. Run a query in	Aún no hay consultas guardadas. Ejecuta una consulta en
+, then save it under its result.	y guárdala debajo de su resultado.
+No saved query matches.	Ninguna consulta guardada coincide.
+only for you	solo para ti
+shared by you	compartida por ti
+shared by {}	compartida por {}
+Delete query	Eliminar consulta
+Only the first 200 are listed. Find narrows them down.	Solo se listan las primeras 200. Buscar las acota.
+None belong to it yet. The scope can still be chosen on any dashboard.	Aún no le pertenece ninguno. El ámbito puede elegirse igualmente en cualquier dashboard.
+Change this scope	Cambiar este ámbito
+Save scope	Guardar ámbito
+Delete scope	Eliminar ámbito
+Listed under	Listado bajo
+Region	Región
+Label filters, one per line	Filtros de etiquetas, uno por línea
+env=prod	env=prod
+Added to every Prometheus and Loki query. Use = and !=, or =~ and !~ for a pattern.	Se añaden a cada consulta de Prometheus y Loki. Usa = y !=, o =~ y !~ para un patrón.
+Use it wherever nobody chose a scope	Usarlo donde nadie haya elegido un ámbito
+Other links, one per line	Otros enlaces, uno por línea
+Runbook | https://example.com/runbook	Runbook | https://example.com/runbook
+Dashboards that belong to it	Dashboards que le pertenecen
+Scope	Ámbito
+Not chosen	Sin elegir
+Scopes | Zenith	Ámbitos | Zenith
+A scope names a part of what you watch, such as a region or a service. Choose one on a dashboard or in Explore, and every Prometheus and Loki query keeps to it.	Un ámbito nombra una parte de lo que vigilas, como una región o un servicio. Elige uno en un dashboard o en Explorar y cada consulta de Prometheus y Loki se limitará a él.
+No scopes yet.	Aún no hay ámbitos.
+No scope matches.	Ningún ámbito coincide.
+Default	Predeterminado
+New scope	Nuevo ámbito
+Create scope	Crear ámbito
+Secrets | Zenith	Secretos | Zenith
+A secure value is written once and never shown. Put	Un valor seguro se escribe una vez y nunca se muestra. Pon
+in a secret field of a data source or contact point to use it.	en un campo secreto de una fuente de datos o punto de contacto para usarlo.
+Secure values	Valores seguros
+No secure value yet. Add one below.	Aún no hay valores seguros. Añade uno abajo.
+Version {}	Versión {}
+at {}	en {}
+Add or change a secure value	Añadir o cambiar un valor seguro
+Kept in	Se guarda en
+Or where it already is in the keeper, instead of a value	O dónde está ya en el almacén, en vez de un valor
+team/database#password	team/database#password
+Change the one of this name	Cambiar el que tiene este nombre
+Keepers	Almacenes
+Values are kept by Zenith. Add a Vault or AWS Secrets Manager to keep them there.	Zenith guarda los valores. Añade un Vault o AWS Secrets Manager para guardarlos allí.
+AWS Secrets Manager	AWS Secrets Manager
+Mount {}	Montaje {}
+Test	Probar
+Add a Vault keeper	Añadir un almacén Vault
+Address of Vault	Dirección de Vault
+https://vault.example.com:8200	https://vault.example.com:8200
+KV version 2 mount	Montaje KV versión 2
+secret	secret
+Token	Token
+Add an AWS Secrets Manager keeper	Añadir un almacén AWS Secrets Manager
+eu-west-1	eu-west-1
+Access key ID	ID de clave de acceso
+Secret access key	Clave de acceso secreta
+Role to assume, optional	Rol que asumir, opcional
+arn:aws:iam::123456789012:role/zenith	arn:aws:iam::123456789012:role/zenith
+External ID of the role, optional	ID externo del rol, opcional
+KMS key for new secrets, optional	Clave KMS para secretos nuevos, opcional
+Another endpoint, optional	Otro endpoint, opcional
+Settings of {} | Zenith	Ajustes de {} | Zenith
+Settings of {}	Ajustes de {}
+Folder and access	Carpeta y acceso
+What changed (optional)	Qué cambió (opcional)
+Dashboard as JSON	Dashboard como JSON
+Save JSON	Guardar JSON
+Version {} is current. Times are UTC.	La versión {} es la actual. Las horas son UTC.
+Versions	Versiones
+Version	Versión
+By	Por
+Note	Nota
+Actions	Acciones
+Compare	Comparar
+version {}	versión {}
+Only the newest 1000 versions are listed.	Solo se listan las 1000 versiones más recientes.
+From version {} to {}	De la versión {} a la {}
+Nothing differs.	No hay diferencias.
+Differences	Diferencias
+Setting	Ajuste
+Before	Antes
+After	Después
+Nothing here yet.	Aún no hay nada aquí.
+The query boxes follow the data source. Save once after choosing it.	Los cuadros de consulta dependen de la fuente de datos. Guarda una vez tras elegirla.
+New snapshot | Zenith	Nueva instantánea | Zenith
+New snapshot	Nueva instantánea
+A snapshot keeps the panels as they look now, with the data they show. Queries and variables are not kept.	Una instantánea conserva los paneles como se ven ahora, con sus datos. No conserva consultas ni variables.
+Snapshot made.	Instantánea creada.
+Open the snapshot	Abrir la instantánea
+Keep this link to delete it later:	Guarda este enlace para eliminarla después:
+Make snapshot	Crear instantánea
+Open the dashboard	Abrir el dashboard
+Sources | Zenith	Fuentes | Zenith
+Sources	Fuentes
+Add source	Añadir fuente
+Correlations between sources	Correlaciones entre fuentes
+No sources yet, so there is nothing to chart.	Aún no hay fuentes, así que no hay nada que graficar.
+Add the server that holds your metrics, logs or rows.	Añade el servidor que guarda tus métricas, registros o filas.
+Correlations | Zenith	Correlaciones | Zenith
+Back to sources	Volver a las fuentes
+Correlations	Correlaciones
+A correlation turns a field in one source's results into a link to a query in another source, or to a web address.	Una correlación convierte un campo de los resultados de una fuente en un enlace a una consulta de otra fuente o a una dirección web.
+No correlations yet.	Aún no hay correlaciones.
+Add a source first.	Añade antes una fuente.
+From {}	Desde {}
+, field {},	, campo {},
+a web address	una dirección web
+Set by a provisioning file, change it there.	Definida por un archivo de aprovisionamiento; cámbiala allí.
+Link text	Texto del enlace
+Field that becomes the link	Campo que se convierte en enlace
+Web address	Dirección web
+Query to run	Consulta que ejecutar
+Add a correlation	Añadir una correlación
+Results from	Resultados de
+Opens	Abre
+A query in another source	Una consulta en otra fuente
+A web address	Una dirección web
+Source the query runs on	Fuente donde se ejecuta la consulta
+Query or web address	Consulta o dirección web
+Add correlation	Añadir correlación
+{}, uid	{}, uid
+Saved.	Guardado.
+Saved, but the test failed.	Guardado, pero la prueba falló.
+Your role can read this source. An editor can change it.	Tu rol puede leer esta fuente. Un editor puede cambiarla.
+Use for new panels	Usar para paneles nuevos
+Address, such as http://prometheus:9090	Dirección, como http://prometheus:9090
+Endpoint, only for a private endpoint or an emulator	Endpoint, solo para un endpoint privado o un emulador
+Host and port, such as db.internal:5432	Host y puerto, como db.internal:5432
+Database	Base de datos
+User, one that can only read	Usuario, uno que solo pueda leer
+Password	Contraseña
+Stored, leave empty to keep it	Guardado, dejar vacío para conservarlo
+Encrypt the connection	Cifrar la conexión
+Sign in with a user and password	Iniciar sesión con usuario y contraseña
+Extra request headers	Cabeceras de petición adicionales
+Values are stored encrypted. Empty a name to remove that header.	Los valores se guardan cifrados. Vacía un nombre para quitar esa cabecera.
+New header name	Nombre de la nueva cabecera
+Header name	Nombre de la cabecera
+New header value	Valor de la nueva cabecera
+Value of {}	Valor de {}
+TLS	TLS
+Accept any server certificate	Aceptar cualquier certificado del servidor
+Trust one more certificate authority	Confiar en otra autoridad de certificación
+Authority certificate, PEM	Certificado de la autoridad, PEM
+, stored, leave empty to keep it	, guardado, dejar vacío para conservarlo
+Sign in with a client certificate	Iniciar sesión con un certificado de cliente
+Client certificate, PEM	Certificado de cliente, PEM
+Client key, PEM	Clave de cliente, PEM
+SOCKS proxy sign-in	Inicio de sesión en el proxy SOCKS
+Proxy user, the source uid when empty	Usuario del proxy, el UID de la fuente si está vacío
+Proxy password	Contraseña del proxy
+To change the address, type the stored passwords, keys and header values again.	Para cambiar la dirección, vuelve a escribir las contraseñas, claves y valores de cabecera guardados.
+Save and test	Guardar y probar
+Build a dashboard from this source	Crear un dashboard desde esta fuente
+Remove this source	Quitar esta fuente
+Panels and alert rules that read it stop working. Stored passwords are deleted.	Los paneles y reglas de alerta que la leen dejan de funcionar. Las contraseñas guardadas se eliminan.
+Remove source	Quitar fuente
+Add source | Zenith	Añadir fuente | Zenith
+What should Zenith read?	¿Qué debe leer Zenith?
+New variable	Nueva variable
+All shared variables	Todas las variables compartidas
+Name, used in queries as $name	Nombre, usado en las consultas como $name
+Query or values	Consulta o valores
+label_values(up, job), or values separated by commas, or a source type	label_values(up, job), valores separados por comas, o un tipo de fuente
+Data source to ask	Fuente de datos a la que preguntar
+The default source	La fuente predeterminada
+Several values can be picked	Se pueden elegir varios valores
+Offer All	Ofrecer Todos
+Show on every dashboard in this folder. With no folder, on every dashboard.	Mostrar en cada dashboard de esta carpeta. Sin carpeta, en todos los dashboards.
+Delete this variable	Eliminar esta variable
+Shared variables | Zenith	Variables compartidas | Zenith
+No shared variables yet. A shared variable is defined once and used by several dashboards.	Aún no hay variables compartidas. Una variable compartida se define una vez y la usan varios dashboards.
+The same variable in several dashboards	La misma variable en varios dashboards
+Share it	Compartirla
+Files	Archivos
+Pictures and other files that panels can show.	Imágenes y otros archivos que los paneles pueden mostrar.
+Banner	Banner
+A message above every page of this org.	Un mensaje sobre cada página de esta organización.
+Banner | Zenith	Banner | Zenith
+Everyone in this org sees it above each page. Leave it empty to show none.	Todos en esta organización lo ven sobre cada página. Déjalo vacío para no mostrar ninguno.
+Message, Markdown	Mensaje, Markdown
+People can close it until it changes	Se puede cerrar hasta que cambie
+Announcement	Anuncio
+Close	Cerrar
+Scheduled report of this view	Informe programado de esta vista
+More ways to explore	Más formas de explorar
+Download the lines:	Descargar las líneas:
+Files | Zenith	Archivos | Zenith
+Pictures and other files of this org. A panel takes a picture by its address, such as /files/ and its id.	Imágenes y otros archivos de esta organización. Un panel toma una imagen por su dirección, como /files/ y su ID.
+File, at most 1 MiB	Archivo, 1 MiB como máximo
+Upload	Subir
+No files yet.	Aún no hay archivos.
+{} bytes	{} bytes
+Alerts sent to you	Alertas enviadas a ti
+Open to the invited addresses	Abierto a las direcciones invitadas
+Invite by address	Invitar por dirección
+Only invited addresses may open it, by a link sent to them	Solo las direcciones invitadas pueden abrirlo, mediante un enlace que se les envía
+Addresses, one per line	Direcciones, una por línea
+Save addresses	Guardar direcciones
+Confirm	Confirmar
+deleting the link of {}	eliminando el enlace de {}
+Keep as a template	Conservar como plantilla
+Editors of this org can start new dashboards from it, with its panels and queries.	Los editores de esta organización pueden crear dashboards nuevos a partir de él, con sus paneles y consultas.
+Keep as template	Guardar como plantilla
+Start from	Empezar con
+An empty dashboard	Un dashboard vacío
+Templates of this org	Plantillas de esta organización
+Stronger colour means higher. Hatched cells have no data.	Color más intenso significa más alto. Las celdas rayadas no tienen datos.
+Alerts sent to you | Zenith	Alertas enviadas a ti | Zenith
+The latest mail that this org's email contact points sent to your address. Records are kept for 30 days.	El correo más reciente que los puntos de contacto de correo de esta organización enviaron a tu dirección. Los registros se conservan 30 días.
+Nothing was sent to you. An email contact point with your address would show here.	No se te ha enviado nada. Aquí aparecería un punto de contacto de correo con tu dirección.
+{}, through {}, {}	{}, a través de {}, {}
+, not delivered	, no entregado
+Your mail address	Tu dirección de correo
+Send me a link	Enviarme un enlace
+This dashboard has no panels.	Este dashboard no tiene paneles.
+Variables and tables of a ticked dashboard can be set here after the first save.	Las variables y tablas de un dashboard marcado pueden definirse aquí tras el primer guardado.
+Tables of {} in the PDF	Tablas de {} en el PDF
+Data from, such as now-24h, empty for the range of each dashboard	Datos desde, como now-24h; vacío para el intervalo de cada dashboard
+Data to, empty for now	Datos hasta, vacío para ahora
+Panels in the PDF	Paneles en el PDF
+Placed as on the dashboard	Colocados como en el dashboard
+One below the other, full width	Uno debajo de otro, a todo el ancho
+All dashboards in one PDF	Todos los dashboards en un PDF
+Print the variable values in the PDF	Imprimir los valores de las variables en el PDF
+CSV text encoding	Codificación del texto CSV
+UTF-8	UTF-8
+UTF-16, for spreadsheets that misread UTF-8	UTF-16, para hojas de cálculo que leen mal UTF-8
+For "Every so often": unit	Para «Cada cierto tiempo»: unidad
+How reports look	Aspecto de los informes
+A header with the report name on every page	Un encabezado con el nombre del informe en cada página
+Dark pages	Páginas oscuras
+Dark attached pictures	Imágenes adjuntas oscuras
+Logo on every page, PNG, JPEG or SVG up to 256 KB	Logotipo en cada página, PNG, JPEG o SVG de hasta 256 KB
+Current page logo	Logotipo de página actual
+Remove this logo	Quitar este logotipo
+Page footer	Pie de página
+Font	Fuente tipográfica
+Helvetica	Helvetica
+Courier	Courier
+Item {}	Elemento {}
+Page number	Número de página
+Date sent	Fecha de envío
+Colour as #336699, empty for the text colour	Color como #336699, vacío para el color del texto
+Size, 6 to 16	Tamaño, de 6 a 16
+Bold	Negrita
+Italic	Cursiva
+Mail	Correo
+Logo above the message, PNG, JPEG or SVG up to 256 KB	Logotipo sobre el mensaje, PNG, JPEG o SVG de hasta 256 KB
+Current mail logo	Logotipo de correo actual
+Last line of the mail	Última línea del correo
+Sent by Zenith	Enviado por Zenith
+Your own text and link	Tu propio texto y enlace
+Own text	Texto propio
+Own link	Enlace propio
+https://	https://
+Choose any logo files again, a browser does not keep them.	Elige de nuevo los archivos de logotipo; el navegador no los conserva.
+Label rules	Reglas de etiquetas
+Members of a team with rules only see what its selectors match, joined over all their teams. Someone in no such team sees everything the source holds. Alert rules, scheduled reports and public dashboards get no data from a source with rules.	Los miembros de un equipo con reglas solo ven lo que coincide con sus selectores, sumando todos sus equipos. Quien no está en ningún equipo así ve todo lo que contiene la fuente. Las reglas de alerta, informes programados y dashboards públicos no obtienen datos de una fuente con reglas.
+The server behind this source must read the X-Prom-Label-Policy header. Plain Prometheus, Loki and Tempo ignore it and show everything.	El servidor detrás de esta fuente debe leer la cabecera X-Prom-Label-Policy. Prometheus, Loki y Tempo sin más la ignoran y muestran todo.
+This org has no teams yet.	Esta organización aún no tiene equipos.
+Add a team	Añadir un equipo
+{}, one selector per line, such as	{}, un selector por línea, como
+{resource.env="prod"}	{resource.env="prod"}
+{namespace="prod"}	{namespace="prod"}
+Save label rules	Guardar reglas de etiquetas
+A file holds between 1 byte and 1 MiB	Un archivo ocupa entre 1 byte y 1 MiB
+As the page	Como la página
+Ask for a new link	Pide un enlace nuevo
+Base layer	Capa base
+Check your mail	Revisa tu correo
+Credit of those tiles	Crédito de esas teselas
+File not found	Archivo no encontrado
+If this address is invited, a link is on its way	Si esta dirección está invitada, el enlace va de camino
+Imagery	Imágenes satelitales
+Invitation needed	Se necesita invitación
+Log downloads are turned off	La descarga de registros está desactivada
+Marker picture, such as /files/ and its id	Imagen del marcador, como /files/ y su ID
+No file was sent	No se envió ningún archivo
+Ocean	Océano
+Physical	Físico
+Sharing of this dashboard is paused. Ask the person who sent you the link.	El uso compartido de este dashboard está en pausa. Pregunta a quien te envió el enlace.
+Streets	Calles
+The address above	La dirección de arriba
+The query failed	La consulta falló
+The server's	La del servidor
+This dashboard is shared by invitation. Enter your address to get a link by mail.	Este dashboard se comparte por invitación. Escribe tu dirección para recibir un enlace por correo.
+This is not an image, PDF, JSON or text file	Esto no es un archivo de imagen, PDF, JSON ni texto
+This link was used or has ended, ask for a new one	Este enlace ya se usó o ha caducado; pide uno nuevo
+This panel could not be read.	No se pudo leer este panel.
+This panel is not shown on public dashboards.	Este panel no se muestra en dashboards públicos.
+This public link does not exist. It may have been removed.	Este enlace público no existe. Puede que se haya eliminado.
+Tile address with {z}, {x} and {y}, for your own tiles or ArcGIS server	Dirección de teselas con {z}, {x} y {y}, para teselas propias o un servidor ArcGIS
+Tiles from an address	Teselas desde una dirección
+Too many calls	Demasiadas llamadas
+Topographic	Topográfico
+# Texts the server writes
+The form is not complete	El formulario está incompleto
+Seen in the last day	Vistos en el último día
+Seen in the last 30 days	Vistos en los últimos 30 días
+Org admins	Administradores de organización
+Editors	Editores
+Viewers	Lectores
+Data sources	Fuentes de datos
+Alert rules	Reglas de alerta
+Counted over every org.	Contado sobre todas las organizaciones.
+Read from the environment when the server started. Change them there and restart. Secrets are not listed.	Leído del entorno al arrancar el servidor. Cámbialo allí y reinicia. No se listan secretos.
+Team {}	Equipo {}
+Viewer	Lector
+Editor	Editor
+Unexpected reply	Respuesta inesperada
+Tick the box to confirm the removal	Marca la casilla para confirmar la eliminación
+The default of the org	El predeterminado de la organización
+Follow the browser	Seguir al navegador
+Monday	Lunes
+Saturday	Sábado
+Sunday	Domingo
+Street	Calle
+Building or floor	Edificio o planta
+City	Ciudad
+State or province	Estado o provincia
+Postal code	Código postal
+Country	País
+Each person's own	El de cada persona
+Follow the device	Seguir al dispositivo
+Light	Claro
+Dark	Oscuro
+The server's default	El predeterminado del servidor
+Title template	Plantilla del título
+Message template	Plantilla del mensaje
+Addresses, separated by commas	Direcciones, separadas por comas
+Send one mail to all addresses	Enviar un solo correo a todas las direcciones
+Subject template	Plantilla del asunto
+Slack	Slack
+Webhook URL, or leave empty and use a token	URL del webhook, o déjala vacía y usa un token
+Bot token	Token del bot
+Channel, needed with a token	Canal, necesario con un token
+Sender name	Nombre del remitente
+Sender icon code	Código del icono del remitente
+API address, if not the default	Dirección de la API, si no es la predeterminada
+Workflow webhook URL	URL del webhook del flujo de trabajo
+Webhook URL	URL del webhook
+Avatar address	Dirección del avatar
+Chat id	ID del chat
+Thread id	ID del hilo
+Parse mode	Modo de análisis
+Method, POST or PUT	Método, POST o PUT
+User name	Nombre de usuario
+Authorization scheme, Bearer if empty	Esquema de autorización, Bearer si está vacío
+Authorization credentials	Credenciales de autorización
+Most alerts in one call, all when empty	Máximo de alertas por llamada, todas si está vacío
+Extra headers, one per line as name: value	Cabeceras adicionales, una por línea como name: value
+Signing secret (HMAC SHA-256)	Secreto de firma (HMAC SHA-256)
+Signature header, if not the default	Cabecera de firma, si no es la predeterminada
+Timestamp header, signs the time with the body	Cabecera de marca de tiempo, firma la hora junto al cuerpo
+CA certificate, PEM	Certificado de CA, PEM
+Do not verify the server certificate	No verificar el certificado del servidor
+Body template, the usual JSON when empty	Plantilla del cuerpo, el JSON habitual si está vacía
+Values for the body template, one per line as name: value	Valores para la plantilla del cuerpo, uno por línea como name: value
+OAuth 2 client id	ID de cliente OAuth 2
+OAuth 2 client secret	Secreto de cliente OAuth 2
+OAuth 2 token URL	URL de token OAuth 2
+OAuth 2 scopes, separated by commas	Ámbitos OAuth 2, separados por comas
+Extra token request values, one per line as name: value	Valores adicionales de la petición de token, uno por línea como name: value
+Token server CA certificate, PEM	Certificado de CA del servidor de tokens, PEM
+Token server client certificate, PEM	Certificado de cliente del servidor de tokens, PEM
+Token server client key, PEM	Clave de cliente del servidor de tokens, PEM
+Do not verify the token server certificate	No verificar el certificado del servidor de tokens
+Proxy for the token request	Proxy para la petición de token
+Hosts reached without the proxy, separated by commas	Hosts a los que se llega sin proxy, separados por comas
+Use the proxy of the server's environment	Usar el proxy del entorno del servidor
+Headers for the proxy, one per line as name: value	Cabeceras para el proxy, una por línea como name: value
+Integration key	Clave de integración
+Severity: critical, error, warning or info	Gravedad: critical, error, warning o info
+Events address, if not the default	Dirección de eventos, si no es la predeterminada
+API key	Clave de API
+REST endpoint URL	URL del endpoint REST
+Message type, CRITICAL if empty	Tipo de mensaje, CRITICAL si está vacío
+Integration URL	URL de integración
+Authorization scheme	Esquema de autorización
+User key	Clave de usuario
+Priority	Prioridad
+Device	Dispositivo
+Sound	Sonido
+Room id	ID de la sala
+Robot webhook URL	URL del webhook del robot
+Corp id	ID de la empresa
+API secret	Secreto de API
+Agent id	ID del agente
+To users	A usuarios
+To departments	A departamentos
+To tags	A etiquetas
+API address	Dirección de la API
+Issue type, Task if empty	Tipo de incidencia, Task si está vacío
+More labels, separated by commas	Más etiquetas, separadas por comas
+Components, separated by commas	Componentes, separados por comas
+Transition when the alert resolves	Transición cuando la alerta se resuelve
+Transition when it fires again	Transición cuando vuelve a activarse
+Alertmanager address	Dirección de Alertmanager
+Topic ARN, or give a target ARN or phone number	ARN del tema, o indica un ARN de destino o un teléfono
+Target ARN	ARN de destino
+Phone number	Número de teléfono
+Access key	Clave de acceso
+Secret key	Clave secreta
+Role to assume, ARN	Rol que asumir, ARN
+External id of the role	ID externo del rol
+STS address, if not the default	Dirección de STS, si no es la predeterminada
+Message attributes, one per line as name: value	Atributos del mensaje, uno por línea como name: value
+Broker, such as tcp://host:1883	Broker, como tcp://host:1883
+Topic	Tema
+Client id	ID de cliente
+Format, json or text	Formato, json o text
+Quality of service, 0 or 1	Calidad de servicio, 0 o 1
+Keep the last message on the broker	Conservar el último mensaje en el broker
+Do not verify the broker certificate	No verificar el certificado del broker
+Test alert	Alerta de prueba
+Test sent. Check that it arrived.	Prueba enviada. Comprueba que ha llegado.
+Resolve timeout	Tiempo para resolver
+SMTP server, host:port	Servidor SMTP, host:port
+Sender address	Dirección del remitente
+SMTP user	Usuario SMTP
+SMTP password	Contraseña SMTP
+Slack webhook address	Dirección del webhook de Slack
+PagerDuty address	Dirección de PagerDuty
+Opsgenie address	Dirección de Opsgenie
+Opsgenie key	Clave de Opsgenie
+Jira address	Dirección de Jira
+The stored configuration is not readable YAML	La configuración guardada no es YAML legible
+A Jira receiver needs a name, a project and an issue type	Un receptor de Jira necesita nombre, proyecto y tipo de incidencia
+Type the token again when the Jira address changes	Vuelve a escribir el token cuando cambie la dirección de Jira
+The alerts could not be shown	No se pudieron mostrar las alertas
+You may not change the rules of this folder	No puedes cambiar las reglas de esta carpeta
+The interval is a number of seconds	El intervalo es un número de segundos
+Pending	Pendiente
+Normal	Normal
+A time looks like 2026-12-24T15:00 in UTC, or now-24h	Una hora tiene la forma 2026-12-24T15:00 en UTC, o now-24h
+A template with this name exists already	Ya existe una plantilla con este nombre
+The policies were changed meanwhile. Look at them again, then repeat your change	Las políticas cambiaron entretanto. Revísalas de nuevo y repite tu cambio
+First message after	Primer mensaje tras
+Changes every	Cambios cada
+Repeats every	Se repite cada
+The policy could not be read	No se pudo leer la política
+A tree with this name exists	Ya existe un árbol con este nombre
+Reduce a series to one number	Reducir una serie a un número
+Compare with a threshold	Comparar con un umbral
+Math formula	Fórmula matemática
+Resample a series	Remuestrear una serie
+Last value	Último valor
+Average	Promedio
+Lowest	Mínimo
+Highest	Máximo
+Sum	Suma
+Count	Recuento
+Median	Mediana
+Alert, and say there is no data	Alertar e indicar que no hay datos
+Alert	Alertar
+Stay normal	Permanecer normal
+Keep the last state	Mantener el último estado
+Error	Error
+Alert, and say the query failed	Alertar e indicar que la consulta falló
+Group alerts by these labels, separated by commas	Agrupar alertas por estas etiquetas, separadas por comas
+Wait before the first message of a group, such as 30s	Espera antes del primer mensaje de un grupo, como 30s
+Wait before the next message of a group, such as 5m	Espera antes del siguiente mensaje de un grupo, como 5m
+Repeat a message still firing after, such as 4h	Repetir un mensaje aún activo tras, como 4h
+Silent during these mute timings, separated by commas	En silencio durante estos silencios periódicos, separados por comas
+Only sent during these time intervals, separated by commas	Solo se envía durante estos intervalos, separados por comas
+Resample every {}	Remuestrear cada {}
+Pick what happens with no data and with a failed query	Elige qué ocurre sin datos y con una consulta fallida
+Group	Grupo
+Checked every	Comprobada cada
+Waits before firing	Espera antes de activarse
+Keeps firing after recovery	Sigue activa tras recuperarse
+With no data	Sin datos
+Notifies	Notifica a
+Records the metric	Registra la métrica
+Follow the notification policies	Seguir las políticas de notificación
+The default for recorded metrics	La predeterminada para métricas registradas
+Not used	No usado
+Expression	Expresión
+Active	Activo
+Not started	Sin empezar
+Ended	Terminado
+Give an end time, or a duration such as 2h	Indica una hora de fin o una duración como 2h
+The silence could not be read	No se pudo leer el silencio
+The YAML cannot be read: {}	No se puede leer el YAML: {}
+Times	Horas
+Weekdays	Días de la semana
+Days of the month	Días del mes
+Months	Meses
+Years	Años
+Time zone	Zona horaria
+Always	Siempre
+The mute timing could not be read	No se pudo leer el silencio periódico
+No change of the rule itself	Sin cambios en la propia regla
+Changed: {}	Cambiado: {}
+First version	Primera versión
+Was in group {}	Estaba en el grupo {}
+Now	Ahora
+Shared dashboards	Dashboards compartidos
+Deleted dashboards	Dashboards eliminados
+Metrics	Métricas
+Latest	Último
+Last {}	Últimos {}
+Shifted {} earlier	Desplazado {} antes
+The schema is not JSON	El esquema no es JSON
+Random walk	Recorrido aleatorio
+Live measurements of a channel	Mediciones en directo de un canal
+Search dashboards and folders	Buscar dashboards y carpetas
+Time regions	Regiones de tiempo
+Built-in	Integrada
+Mixed, a source for each query	Mixta, una fuente para cada consulta
+Another panel of this dashboard	Otro panel de este dashboard
+Never	Nunca
+In an hour	En una hora
+In a day	En un día
+In a week	En una semana
+Live messages are not part of a snapshot.	Los mensajes en directo no forman parte de una instantánea.
+No rule	Ninguna regla
+Has this name	Tiene este nombre
+Has one of these names	Tiene uno de estos nombres
+Name matches	El nombre coincide
+Is of this type	Es de este tipo
+Comes from this query	Procede de esta consulta
+Keep what	Qué conservar
+Keep: name, pattern, type or query	Conservar: nombre, patrón, tipo o consulta
+Keep: names	Conservar: nombres
+Drop what	Qué descartar
+Drop: name, pattern, type or query	Descartar: nombre, patrón, tipo o consulta
+Drop: names	Descartar: nombres
+Keep these names	Conservar estos nombres
+Keep names matching	Conservar nombres que coincidan
+Drop these names	Descartar estos nombres
+Drop names matching	Descartar nombres que coincidan
+New name	Nombre nuevo
+Hide	Ocultar
+Position, from 0	Posición, desde 0
+Use	Usar
+Leave out	Omitir
+Calculate	Calcular
+Calculations, such as sum, mean	Cálculos, como sum, mean
+Turn series into	Convertir las series en
+Leave as they are	Dejarlas como están
+Exemplars	Ejemplares
+Points to keep, 1 to 1000, 100 when empty	Puntos que conservar, de 1 a 1000, 100 si está vacío
+Query with the options, config when empty	Consulta con las opciones, config si está vacío
+Apply to fields that	Aplicar a campos que
+Hold numbers	Contienen números
+Have this name	Tienen este nombre
+Have a matching name	Tienen un nombre coincidente
+Are of this type	Son de este tipo
+Come from this query	Proceden de esta consulta
+Are named by a column of the config query	Se nombran con una columna de la consulta de configuración
+Name, pattern, type, query or column	Nombre, patrón, tipo, consulta o columna
+Mapping	Asignación
+Config field	Campo de configuración
+Sets	Define
+What the field is named	Cómo se llama el campo
+Minimum	Mínimo
+Maximum	Máximo
+Unit	Unidad
+Decimals	Decimales
+Display name	Nombre visible
+Color	Color
+A threshold	Un umbral
+Value mappings: values	Asignaciones de valores: valores
+Value mappings: texts	Asignaciones de valores: textos
+Value mappings: colors	Asignaciones de valores: colores
+Calculation, the last value when empty	Cálculo, el último valor si está vacío
+Threshold color, red when empty	Color del umbral, rojo si está vacío
+Keep queries matching	Conservar consultas que coincidan
+Drop queries matching	Descartar consultas que coincidan
+Matching rows are	Las filas coincidentes se
+Kept	Conservan
+Dropped	Descartan
+A row matches	Una fila coincide con
+Any condition	Cualquier condición
+Every condition	Todas las condiciones
+Condition	Condición
+Field	Campo
+Choose	Elegir
+Greater than	Mayor que
+At least	Al menos
+Lower than	Menor que
+At most	Como máximo
+Equal to	Igual a
+Not equal to	Distinto de
+Between	Entre
+Matches	Coincide con
+Is empty	Está vacío
+Is not empty	No está vacío
+Value or pattern	Valor o patrón
+Between: from	Entre: desde
+Between: to	Entre: hasta
+Pattern	Patrón
+New name, $1 is the first group	Nombre nuevo, $1 es el primer grupo
+Sort	Ordenar
+Highest first	Mayores primero
+Rows to keep, negative for the last ones	Filas que conservar, negativo para las últimas
+One row per field	Una fila por campo
+One row, the same fields	Una fila, los mismos campos
+Calculations, such as last, mean, max	Cálculos, como last, mean, max
+Keep the time field	Conservar el campo de tiempo
+Bucket size, chosen from the data when empty	Tamaño de intervalo, según los datos si está vacío
+Bucket offset	Desfase del intervalo
+Count all series together	Contar todas las series juntas
+Join on field, the time when empty	Unir por el campo, el tiempo si está vacío
+Keep	Conservar
+Every key	Todas las claves
+Keys all have	Claves comunes a todos
+Every row of every table	Todas las filas de todas las tablas
+Table names go	Los nombres de tabla van
+Into field names	A los nombres de campo
+Into a label	A una etiqueta
+Nowhere	A ninguna parte
+Label name, frame when empty	Nombre de la etiqueta, frame si está vacío
+Labels become	Las etiquetas pasan a ser
+Columns	Columnas
+Rows	Filas
+Label that names the value field	Etiqueta que nombra el campo de valor
+Column field, Time when empty	Campo de columnas, Time si está vacío
+Row field, Time when empty	Campo de filas, Time si está vacío
+Value field, Value when empty	Campo de valores, Value si está vacío
+Name of the first column, Field when empty	Nombre de la primera columna, Field si está vacío
+One value per row	Un valor por fila
+Two operands	Dos operandos
+One operand	Un operando
+The row number	El número de fila
+Name of the new field	Nombre del campo nuevo
+Drop the other fields	Descartar los demás campos
+Per row: calculation, sum when empty	Por fila: cálculo, sum si está vacío
+Per row: fields, all numbers when empty	Por fila: campos, todos los números si está vacío
+Two operands: left field or number	Dos operandos: campo o número izquierdo
+Two operands: operator	Dos operandos: operador
+Two operands: right field or number	Dos operandos: campo o número derecho
+One operand: operator	Un operando: operador
+Absolute value	Valor absoluto
+Exponential	Exponencial
+Natural logarithm	Logaritmo natural
+Round down	Redondear hacia abajo
+Round up	Redondear hacia arriba
+One operand: field	Un operando: campo
+Conversion	Conversión
+Becomes	Pasa a ser
+Number	Número
+True or false	Verdadero o falso
+Change to	Cambiar a
+Upper Case	Upper Case
+Upper case	Mayúsculas
+Lower Case	Lower Case
+Lower case	Minúsculas
+Sentence Case	Sentence Case
+Sentence case	Tipo oración
+Title Case	Title Case
+Title case	Tipo título
+Pascal Case	Pascal Case
+Pascal case	Pascal case
+Camel Case	Camel Case
+Camel case	Camel case
+Snake Case	Snake Case
+Snake case	Snake case
+Kebab Case	Kebab Case
+Kebab case	Kebab case
+Trim	Recortar espacios
+Trimmed	Sin espacios sobrantes
+Substring	Subcadena
+A part	Una parte
+Part: from character	Parte: desde el carácter
+Part: up to character	Parte: hasta el carácter
+Pattern, such as YYYY-MM-DD HH:mm	Patrón, como YYYY-MM-DD HH:mm
+Field {}	Campo {}
+Add a calculated field	Añadir un campo calculado
+Put all fields into one table	Poner todos los campos en una tabla
+Change the type of fields	Cambiar el tipo de los campos
+Keep results of some queries	Conservar resultados de algunas consultas
+Keep rows by value	Conservar filas por valor
+Keep fields by name	Conservar campos por nombre
+Change the case or cut text	Cambiar mayúsculas o recortar texto
+Write times as text	Escribir horas como texto
+Group rows and summarise	Agrupar filas y resumir
+Group rows into nested tables	Agrupar filas en tablas anidadas
+Turn rows into a grid	Convertir filas en una cuadrícula
+Count values into buckets	Contar valores en intervalos
+Join tables on a field	Unir tablas por un campo
+Join tables on time	Unir tablas por tiempo
+Turn labels into fields	Convertir etiquetas en campos
+Keep a number of rows	Conservar un número de filas
+Merge tables	Fusionar tablas
+Do nothing	No hacer nada
+Rename, hide and order fields	Renombrar, ocultar y ordenar campos
+Summarise every field	Resumir cada campo
+Rename with a regular expression	Renombrar con una expresión regular
+Stack series as rows	Apilar series como filas
+Sort rows	Ordenar filas
+Swap rows and columns	Intercambiar filas y columnas
+Order fields	Ordenar campos
+Rename fields	Renombrar campos
+Keep fields by name, older form	Conservar campos por nombre, forma antigua
+Keep or drop fields by a rule	Conservar o descartar campos según una regla
+Keep or drop results by a rule	Conservar o descartar resultados según una regla
+Turn series into exemplars	Convertir series en ejemplares
+Make one table of series	Crear una tabla de series
+Set field options from a query	Definir opciones de campo desde una consulta
+Smooth series	Suavizar series
+Line over time	Línea temporal
+Latest value	Último valor
+Gauge	Medidor
+Bar gauge	Medidor de barras
+Pie chart	Gráfico circular
+Histogram	Histograma
+Heatmap	Mapa de calor
+State timeline	Cronología de estados
+Alert list	Lista de alertas
+Annotation list	Lista de anotaciones
+Dashboard list	Lista de dashboards
+News feed	Canal de noticias
+Log table	Tabla de registros
+Debug	Depuración
+Live messages	Mensajes en directo
+Status history	Historial de estados
+Trend over a number	Tendencia sobre un número
+Candlestick	Velas
+XY chart	Gráfico XY
+Flame graph	Gráfico de llamas
+Node graph	Grafo de nodos
+Canvas	Lienzo
+Map	Mapa
+Row heading over the panels below	Encabezado de fila sobre los paneles de abajo
+Filters	Filtros
+Exemplar {}	Ejemplar {}
+Zenith cannot draw {} panels yet.	Zenith aún no puede dibujar paneles {}.
+A transformation of this panel failed	Falló una transformación de este panel
+Query {}: {}	Consulta {}: {}
+Showing {} of {} series.	Se muestran {} de {} series.
+No time and number columns to plot, a table panel can show this.	No hay columnas de tiempo y números que graficar; un panel de tabla puede mostrarlo.
+That time range is not valid, showing the last 6 hours.	Ese intervalo no es válido; se muestran las últimas 6 horas.
+Only the first 50 panels are shown.	Solo se muestran los primeros 50 paneles.
+Today	Hoy
+This week	Esta semana
+This fiscal year	Este año fiscal
+Panel {} (kept as it is)	Panel {} (se conserva tal cual)
+Each query asks the source picked beside it. Add query keeps the choice without saving.	Cada consulta pregunta a la fuente elegida a su lado. Añadir consulta conserva la elección sin guardar.
+The panel shows what another panel of this dashboard asks for.	El panel muestra lo que pide otro panel de este dashboard.
+Zenith makes the numbers up itself.	Zenith inventa los números.
+Query in the language of the data source. Leave a box empty to remove that query.	Consulta en el lenguaje de la fuente de datos. Deja un cuadro vacío para quitar esa consulta.
+SQL. Name the time column time. Leave a box empty to remove that query.	SQL. Llama time a la columna de tiempo. Deja un cuadro vacío para quitar esa consulta.
+Numbers separated by commas, null for a gap. Empty draws a random walk.	Números separados por comas, null para un hueco. Vacío dibuja un recorrido aleatorio.
+Fill the boxes that fit the query. Clear all of them to remove it.	Rellena las casillas que correspondan a la consulta. Vacíalas todas para quitarla.
+No data source yet. An editor adds one through the data source API.	Aún no hay fuentes de datos. Un editor añade una mediante la API de fuentes de datos.
+Zenith cannot edit queries of this data source yet, they are kept as they are.	Zenith aún no puede editar consultas de esta fuente de datos; se conservan tal cual.
+Not a panel	No es un panel
+No such panel	No existe ese panel
+Notes	Notas
+Search finished	Búsqueda terminada
+Chart	Gráfico
+Log lines	Líneas de registro
+SQL. Name the time column time.	SQL. Llama time a la columna de tiempo.
+Numbers separated by commas, null for a gap.	Números separados por comas, null para un hueco.
+InfluxQL, Flux or SQL, as the source is set.	InfluxQL, Flux o SQL, según la configuración de la fuente.
+A Lucene search.	Una búsqueda de Lucene.
+A target path.	Una ruta de destino.
+TraceQL or a trace id.	TraceQL o un ID de traza.
+A trace id.	Un ID de traza.
+A profile type, the labels below.	Un tipo de perfil, las etiquetas abajo.
+A Logs Insights query or metric math, or fill the boxes below.	Una consulta de Logs Insights o matemáticas de métricas, o rellena las casillas de abajo.
+A logs query, or fill the boxes below.	Una consulta de registros, o rellena las casillas de abajo.
+PromQL, or fill the boxes below.	PromQL, o rellena las casillas de abajo.
+A metric name.	Un nombre de métrica.
+A query in the language of the source.	Una consulta en el lenguaje de la fuente.
+Data source not found	Fuente de datos no encontrada
+From Explore	Desde Explorar
+View	Ver
+Everyone with the {} role	Todos con el rol {}
+Tick the box to confirm	Marca la casilla para confirmar
+No such annotation	No existe esa anotación
+The time is not valid	La hora no es válida
+The image could not be drawn	No se pudo dibujar la imagen
+The image size is not allowed	El tamaño de imagen no está permitido
+A query of this panel failed	Falló una consulta de este panel
+Too many images are being drawn	Se están dibujando demasiadas imágenes
+This dashboard is too large for one image	Este dashboard es demasiado grande para una sola imagen
+Name a panel with panelId	Indica un panel con panelId
+The default of your team or org	El predeterminado de tu equipo u organización
+The org's default	El predeterminado de la organización
+That is not a dashboard in JSON	Eso no es un dashboard en JSON
+Link	Enlace
+Lines over time	Líneas temporales
+Sign in through Orbit	Inicia sesión a través de Orbit
+Zenith opens from Orbit. Sign in there, then open Zenith again.	Zenith se abre desde Orbit. Inicia sesión allí y vuelve a abrir Zenith.
+No access to this org	Sin acceso a esta organización
+Your role in it does not allow this, or you are not a member. Ask an admin of the org.	Tu rol no lo permite o no eres miembro. Pregunta a un administrador de la organización.
+Page not found	Página no encontrada
+Nothing lives at this address.	No hay nada en esta dirección.
+Zenith could not load this page	Zenith no pudo cargar esta página
+Its database did not answer. Reload in a moment, and check the server log if it keeps failing.	Su base de datos no respondió. Recarga en un momento y revisa el registro del servidor si sigue fallando.
+Response time	Tiempo de respuesta
+Failed requests	Peticiones fallidas
+Latest response time	Último tiempo de respuesta
+Not found	No encontrado
+Empty {} cell	Celda {} vacía
+Notebook not found	Cuaderno no encontrado
+A notebook has at most 50 cells	Un cuaderno tiene 50 celdas como máximo
+A cell is too long	Una celda es demasiado larga
+It was changed by someone else, copy your text and open it again	Otra persona lo cambió; copia tu texto y ábrelo de nuevo
+Notebook deleted	Cuaderno eliminado
+A title is 1 to 190 characters	Un título tiene de 1 a 190 caracteres
+A comment is 1 to 4000 characters on a cell of this notebook	Un comentario tiene de 1 a 4000 caracteres en una celda de este cuaderno
+From the thresholds	De los umbrales
+One colour	Un color
+Shades of one colour	Tonos de un color
+Palette, by series	Paleta, por series
+Palette, by name	Paleta, por nombre
+Palette, safe for colour blindness	Paleta segura para daltonismo
+Palette, categorical	Paleta categórica
+Palette, categorical 2	Paleta categórica 2
+Palette, categorical 3	Paleta categórica 3
+Between two colours	Entre dos colores
+Green, yellow, red	Verde, amarillo, rojo
+Red, yellow, green	Rojo, amarillo, verde
+Blue, yellow, red	Azul, amarillo, rojo
+Yellow, red	Amarillo, rojo
+Blue, purple	Azul, morado
+Yellow, blue	Amarillo, azul
+Blues	Azules
+Greens	Verdes
+Reds	Rojos
+Purples	Morados
+Zenith has no colour scheme {}, it draws one colour instead.	Zenith no tiene el esquema de color {}; dibuja un solo color.
+First	Primero
+Mean	Media
+Range	Rango
+It was not confirmed, so nothing was sent	No se confirmó, así que no se envió nada
+The request was answered with status {}	La petición recibió el estado {}
+(NoData)	(Sin datos)
+(Error)	(Error)
+Recovering	Recuperándose
+Firing	Activada
+No close column, or no volume, to draw	No hay columna de cierre ni volumen que dibujar
+Times in UTC. Hollow rose, filled fell.	Horas en UTC. Las huecas subieron, las rellenas bajaron.
+Only the latest 150 periods are drawn.	Solo se dibujan los últimos 150 periodos.
+Open	Apertura
+Picture from another site	Imagen de otro sitio
+The elements are not valid JSON. Fix them in the panel.	Los elementos no son JSON válido. Corrígelos en el panel.
+No elements yet. Add them in the panel.	Aún no hay elementos. Añádelos en el panel.
+Found	Encontrados
+Renders	Dibujados
+Data changed	Datos cambiados
+Columns changed	Columnas cambiadas
+Number of alerts	Número de alertas
+Most rules shown	Máximo de reglas mostradas
+Order	Orden
+Name, A to Z	Nombre, de A a Z
+Name, Z to A	Nombre, de Z a A
+Most urgent first	Más urgentes primero
+Oldest alert first	Alertas más antiguas primero
+Newest alert first	Alertas más recientes primero
+Rule name contains	El nombre de regla contiene
+Folder uid	UID de la carpeta
+Data source name or uid	Nombre o UID de la fuente de datos
+Colour of the number	Color del número
+The number	El número
+The number and its box	El número y su caja
+No colour	Sin color
+Threshold of the number	Umbral del número
+Colour	Color
+Value mappings of the number, as JSON	Asignaciones de valores del número, como JSON
+Only alerts of this dashboard	Solo alertas de este dashboard
+Grouping	Agrupación
+By rule	Por regla
+By labels	Por etiquetas
+Labels to group by	Etiquetas por las que agrupar
+Most annotations shown	Máximo de anotaciones mostradas
+Tags	Etiquetas
+Only from this dashboard	Solo de este dashboard
+Only in the time range	Solo en el intervalo de tiempo
+Show who wrote it	Mostrar quién la escribió
+Show the time	Mostrar la hora
+Show tags	Mostrar etiquetas
+Link opens the panel alone	El enlace abre el panel solo
+Link shows this long before, such as 10m	El enlace muestra este tiempo antes, como 10m
+Link shows this long after	El enlace muestra este tiempo después
+Starred dashboards	Dashboards destacados
+Search results	Resultados de búsqueda
+Headings	Encabezados
+Folder names	Nombres de carpeta
+Most dashboards shown	Máximo de dashboards mostrados
+Search for a title	Buscar un título
+Search tags	Buscar etiquetas
+Search in folder uid	Buscar en el UID de carpeta
+Links keep the time range	Los enlaces conservan el intervalo
+Links keep variables	Los enlaces conservan las variables
+Show pictures	Mostrar imágenes
+Feed address, RSS or Atom	Dirección del canal, RSS o Atom
+Link to each line	Enlace a cada línea
+Show a cut line in full under the pointer	Mostrar completa una línea cortada bajo el puntero
+Descending	Descendente
+Newest first	Más recientes primero
+Ascending	Ascendente
+Oldest first	Más antiguas primero
+Show all labels of a line	Mostrar todas las etiquetas de una línea
+Offer the lines as a file	Ofrecer las líneas como archivo
+Count renders	Contar dibujados
+Count changes of data	Contar cambios de datos
+Count changes of columns	Contar cambios de columnas
+Panel JSON	JSON del panel
+A test error	Un error de prueba
+Offer to send a message	Ofrecer enviar un mensaje
+Channel kind	Tipo de canal
+Stream	Flujo
+Dashboard changes	Cambios de dashboards
+Stream name	Nombre del flujo
+Dashboard uid	UID del dashboard
+Messages as	Mensajes como
+One line each	Una línea cada uno
+Indented JSON	JSON con sangría
+Count only	Solo contar
+Text in cells	Texto en las celdas
+Shown	Mostrado
+Box height, 0.1 to 1	Alto de caja, de 0.1 a 1
+Box width, 0.1 to 1	Ancho de caja, de 0.1 a 1
+Outline width	Grosor del contorno
+Fill strength, 10 to 100	Intensidad del relleno, de 10 a 100
+Series per page	Series por página
+Column along the bottom	Columna en la parte inferior
+Line style	Estilo de línea
+One per series	Una por serie
+Solid	Continua
+Dashed	Discontinua
+Dotted	Punteada
+A pattern per series, for colour blindness	Un patrón por serie, para daltonismo
+Line width, 1 to 6	Grosor de línea, de 1 a 6
+Every number column	Todas las columnas numéricas
+The pairs below	Los pares de abajo
+Pair	Par
+Column up	Columna vertical
+Column that sizes the points	Columna que dimensiona los puntos
+Draw	Dibujar
+Points	Puntos
+Both	Ambos
+Point size	Tamaño de punto
+Smallest point	Punto más pequeño
+Largest point	Punto más grande
+Point shape	Forma del punto
+Circle	Círculo
+Square	Cuadrado
+Triangle	Triángulo
+Diamond	Rombo
+Prices and volume	Precios y volumen
+Prices	Precios
+Style	Estilo
+Candles	Velas
+Bars with ticks	Barras con marcas
+Rose or fell compared with	Sube o baja respecto a
+The open	La apertura
+The close before	El cierre anterior
+Open column	Columna de apertura
+High column	Columna de máximo
+Low column	Columna de mínimo
+Close column	Columna de cierre
+Volume column	Columna de volumen
+Colour when rose	Color al subir
+Green	Verde
+Blue	Azul
+Purple	Morado
+Orange	Naranja
+Red	Rojo
+Colour when fell	Color al bajar
+Draw the other number columns as lines	Dibujar las demás columnas numéricas como líneas
+Credit the map	Acreditar el mapa
+Move with the other shared maps	Mover con los demás mapas compartidos
+The wheel zooms	La rueda hace zoom
+Measure between two clicks	Medir entre dos clics
+Say the middle and zoom	Indicar el centro y el zoom
+Put the view in a variable	Poner la vista en una variable
+That variable	Esa variable
+Show the world only once	Mostrar el mundo una sola vez
+Kind: markers, route, heatmap, geojson, dynamic-geojson, last-point-tracker, dayNight, network or photos	Tipo: markers, route, heatmap, geojson, dynamic-geojson, last-point-tracker, dayNight, network o photos
+GeoJSON address, or the column of the photos	Dirección GeoJSON, o la columna de las fotos
+Column that names the GeoJSON features	Columna que nombra los elementos GeoJSON
+Zoom buttons	Botones de zoom
+Say how wide the view is	Indicar el ancho de la vista
+Latitude in the middle	Latitud central
+Longitude in the middle	Longitud central
+Zoom, 1 shows the world	Zoom, 1 muestra el mundo
+Values are drawn	Los valores se dibujan
+As they are	Tal como son
+Below zero	Bajo cero
+The first value, held	El primer valor, mantenido
+Filter by label under the chart	Filtrar por etiqueta bajo el gráfico
+Point size, 1 to 40	Tamaño de punto, de 1 a 40
+Fill shading	Sombreado del relleno
+Even	Uniforme
+Fades out	Se desvanece
+Threshold colours	Colores de umbral
+Bars sit	Las barras se sitúan
+Around the time	Alrededor del instante
+Before the time	Antes del instante
+After the time	Después del instante
+Zero in the middle	Cero en el centro
+Base of the logarithm	Base del logaritmo
+Draw as	Dibujar como
+Line shape	Forma de la línea
+Straight	Recta
+Smooth	Suave
+Step before	Escalón antes
+Step after	Escalón después
+Line width	Grosor de línea
+Fill, 0 to 100	Relleno, de 0 a 100
+When there is room	Cuando haya espacio
+Join over missing values	Unir sobre valores ausentes
+Share of 100	Proporción sobre 100
+Scale	Escala
+Linear	Lineal
+Logarithmic	Logarítmica
+Logarithmic with negatives	Logarítmica con negativos
+Scale reaches at least down to	La escala llega al menos abajo hasta
+Scale reaches at least up to	La escala llega al menos arriba hasta
+Axis	Eje
+Axis label	Etiqueta del eje
+Thresholds	Umbrales
+Not drawn	No se dibujan
+Areas	Áreas
+Lines and areas	Líneas y áreas
+List	Lista
+Legend place	Posición de la leyenda
+Legend values, such as min, max, mean	Valores de la leyenda, como min, max, mean
+Values on hover	Valores al pasar el puntero
+Lowest value of the scale	Valor mínimo de la escala
+Highest value of the scale	Valor máximo de la escala
+Words for a missing value	Texto para un valor ausente
+Mark the whole slot under the pointer	Marcar todo el hueco bajo el puntero
+Roundness of bars, 0 to 0.5	Redondez de las barras, de 0 a 0.5
+Longest name under a bar	Nombre más largo bajo una barra
+Room between names, in pixels	Espacio entre nombres, en píxeles
+Direction	Dirección
+Lying down	Horizontal
+Column that colours the bars	Columna que colorea las barras
+Group width, 0.1 to 1	Ancho de grupo, de 0.1 a 1
+Bar width, 0.05 to 1	Ancho de barra, de 0.05 a 1
+Turn of the bottom labels, -90 to 90	Giro de las etiquetas inferiores, de -90 a 90
+Values written on the drawing	Valores escritos en el dibujo
+Colour of the change	Color del cambio
+Up is good	Subir es bueno
+Up is bad	Subir es malo
+As the value	Como el valor
+Name beside the value	Nombre junto al valor
+Value shown	Valor mostrado
+Latest, even when missing	El último, aunque falte
+Trend line	Línea de tendencia
+The value	El valor
+The background	El fondo
+Alignment	Alineación
+Start	Inicio
+Centre	Centro
+Automatic	Automático
+One above the other	Uno encima de otro
+Side by side	Lado a lado
+Name and value	Nombre y valor
+Show the change in percent	Mostrar el cambio en porcentaje
+Half ring	Medio anillo
+Whole ring	Anillo completo
+Glow around the bar	Resplandor alrededor de la barra
+Glow in the middle	Resplandor en el centro
+Ends	Extremos
+Flat	Planos
+Round	Redondeados
+Thickness, 0.1 to 1	Grosor, de 0.1 a 1
+Mark at the value	Marca en el valor
+Point	Punto
+Fill starts at	El relleno empieza en
+Pieces	Tramos
+Gap between pieces, 0 to 1	Separación entre tramos, de 0 a 1
+Size	Tamaño
+Fits the page	Se ajusta a la página
+The sizes below	Los tamaños de abajo
+Narrowest meter in pixels	Medidor más estrecho en píxeles
+Lowest meter in pixels	Medidor más bajo en píxeles
+Tallest meter in pixels	Medidor más alto en píxeles
+Show threshold bands	Mostrar bandas de umbral
+Write threshold values	Escribir los valores de umbral
+Value written	Valor escrito
+In its colour	En su color
+Plain	Sencillo
+Bar	Barra
+Cells	Celdas
+Shaded	Sombreado
+Show the unfilled part	Mostrar la parte sin rellenar
+Under or above	Debajo o encima
+Above	Encima
+Legend values: value, percent	Valores de la leyenda: value, percent
+Shape	Forma
+Pie	Circular
+Donut	Anillo
+Words on slices: name, value, percent	Texto en los sectores: name, value, percent
+Open a cell value in a window	Abrir el valor de una celda en una ventana
+Column whose JSON styles the cells	Columna cuyo JSON da estilo a las celdas
+Result shown first, from 0	Resultado mostrado primero, desde 0
+Sorted by column	Ordenado por la columna
+Sorted downwards	Orden descendente
+Footer counts rows	El pie cuenta las filas
+Columns that stay in place	Columnas fijas
+Column width in pixels	Ancho de columna en píxeles
+Column footer values	Valores del pie de columna
+Show the header	Mostrar el encabezado
+Filter boxes	Cuadros de filtro
+Coloured background	Fondo de color
+Row height	Alto de fila
+Small	Pequeño
+Medium	Mediano
+Large	Grande
+Footer	Pie
+Footer values, such as sum, mean	Valores del pie, como sum, mean
+Step size	Tamaño del paso
+Steps start at	Los pasos empiezan en
+Number of steps	Número de pasos
+Unit of the values in the cells	Unidad de los valores en las celdas
+Decimals in the cells	Decimales en las celdas
+Colour of the exemplar marks	Color de las marcas de ejemplares
+Roundness of cells	Redondez de las celdas
+Curve of the colours, 1 is even	Curva de los colores, 1 es uniforme
+Widest tooltip, in pixels	Ancho máximo del cuadro emergente, en píxeles
+Tallest tooltip, in pixels	Alto máximo del cuadro emergente, en píxeles
+Draw the column in the tooltip	Dibujar la columna en el cuadro emergente
+Width of the names, in pixels	Ancho de los nombres, en píxeles
+Row heights by bucket	Alto de filas según el intervalo
+By range	Por rango
+By range, logarithmic	Por rango, logarítmico
+Size of a value step	Tamaño de un paso de valor
+Value steps	Pasos de valor
+Reverse the colours	Invertir los colores
+Hide values at or below	Ocultar valores iguales o menores que
+Hide values at or above	Ocultar valores iguales o mayores que
+Gap between cells	Separación entre celdas
+Thin	Fina
+Show the scale	Mostrar la escala
+Count readings by value	Contar lecturas por valor
+Hue	Tono
+Amber	Ámbar
+Greys	Grises
+Grey	Gris
+Words sit	El texto se sitúa
+Fill strength, 20 to 100	Intensidad del relleno, de 20 a 100
+Join equal states	Unir estados iguales
+Longest silence a state lasts, in milliseconds	Máximo silencio que dura un estado, en milisegundos
+Attributes on OpenTelemetry lines	Atributos en líneas de OpenTelemetry
+Write shared labels once	Escribir una vez las etiquetas comunes
+Labels of a line open	Las etiquetas de una línea se abren
+Under it	Debajo de ella
+At the side	Al lado
+Highlight numbers, words in quotes and names	Resaltar números, texto entre comillas y nombres
+Choose the fields shown	Elegir los campos mostrados
+Fields shown in place of the line	Campos mostrados en lugar de la línea
+Line the fields up in columns	Alinear los campos en columnas
+Load older lines while scrolling	Cargar líneas anteriores al desplazarse
+To the millisecond	Al milisegundo
+To the nanosecond	Al nanosegundo
+Write the level	Escribir el nivel
+Letters	Letras
+Usual	Habitual
+Lay out OpenTelemetry records	Disponer los registros de OpenTelemetry
+Show labels	Mostrar etiquetas
+Fold repeated lines	Plegar líneas repetidas
+No	No
+Same text	El mismo texto
+Same apart from numbers	Igual salvo los números
+Same punctuation	La misma puntuación
+Arc	Arco
+With Ctrl held	Con Ctrl pulsado
+Unit of the first number	Unidad del primer número
+Unit of the second number	Unidad del segundo número
+Layout	Disposición
+Layers	Capas
+Forces	Fuerzas
+Grid	Cuadrícula
+Language of code	Lenguaje del código
+Number the lines of code	Numerar las líneas de código
+Service of the spans wanted	Servicio de los tramos buscados
+Name of the spans wanted	Nombre de los tramos buscados
+Spans holding these words	Tramos que contienen estas palabras
+Show only those	Mostrar solo esos
+Show only the critical path	Mostrar solo la ruta crítica
+Name of the values	Nombre de los valores
+Every reading on its own	Cada lectura por separado
+Most readings shown	Máximo de lecturas mostradas
+Columns read, a pattern	Columnas leídas, un patrón
+Name size in pixels	Tamaño del nombre en píxeles
+Value size in pixels	Tamaño del valor en píxeles
+Feature	Elemento
+Base layer {} is not available, the server's default is drawn.	La capa base {} no está disponible; se dibuja la predeterminada del servidor.
+The vector basemap could not be read. The server log says why.	No se pudo leer el mapa base vectorial. El registro del servidor indica por qué.
+A GeoJSON layer could not be read. It takes an http or https address of a public host.	No se pudo leer una capa GeoJSON. Requiere una dirección http o https de un host público.
+Only the first 20000 points of a GeoJSON layer are drawn.	Solo se dibujan los primeros 20000 puntos de una capa GeoJSON.
+Layer type {} is not available, it is drawn as markers.	El tipo de capa {} no está disponible; se dibuja como marcadores.
+Layer {}	Capa {}
+Could not draw this panel	No se pudo dibujar este panel
+The feed is not valid XML	El canal no es XML válido
+The address is not an RSS or Atom feed	La dirección no es un canal RSS o Atom
+Untitled	Sin título
+The feed did not answer	El canal no respondió
+The feed answered {}	El canal respondió {}
+The feed is larger than 1 MB	El canal supera 1 MB
+The feed took too long to answer	El canal tardó demasiado en responder
+No feed yet. Add its address in the panel.	Aún no hay canal. Añade su dirección en el panel.
+The layout {} is not available, the nodes are drawn in layers.	La disposición {} no está disponible; los nodos se dibujan en capas.
+Percent of the range	Porcentaje del rango
+A value	Un valor
+A range	Un rango
+A regular expression	Una expresión regular
+Special: null, nan, null+nan, true, false, empty	Especial: null, nan, null+nan, true, false, empty
+Below each other	Uno debajo de otro
+Field with the name	Campo con el nombre
+Fields with the names, separated by commas	Campos con los nombres, separados por comas
+Fields matching the expression	Campos que coinciden con la expresión
+Fields of the type	Campos del tipo
+Fields of the query	Campos de la consulta
+Text for no value	Texto cuando no hay valor
+Colour: mode, then the colour	Color: modo y después el color
+Thresholds: value and colour a line, base for the first	Umbrales: un valor y color por línea, base para el primero
+Mappings: kind match = text | colour	Asignaciones: tipo coincidencia = texto | color
+Data links: title | address | new	Enlaces de datos: título | dirección | new
+Read the values as	Leer los valores como
+Mode	Modo
+Another step	Otro paso
+Step {}	Paso {}
+From value, empty for the base	Valor inicial, vacío para la base
+Another mapping	Otra asignación
+Mapping {}	Asignación {}
+Match	Coincidencia
+Value, expression or special word	Valor, expresión o palabra especial
+Range from	Rango desde
+Range to	Rango hasta
+Not set	Sin definir
+Name and colour	Nombre y color
+Colour mode	Modo de color
+Open in a new tab	Abrir en una pestaña nueva
+Data link	Enlace de datos
+Panel link	Enlace del panel
+No background	Sin fondo
+Repeat for each value of the variable	Repetir por cada valor de la variable
+Repeated panels	Paneles repetidos
+Most panels in a row	Máximo de paneles por fila
+Query options	Opciones de consulta
+Smallest interval, such as 1m	Intervalo mínimo, como 1m
+Most data points	Máximo de puntos de datos
+Applies to	Se aplica a
+Another override	Otra sustitución
+Override {}	Sustitución {}
+Value mappings	Asignaciones de valores
+Panel and query options	Opciones de panel y consulta
+Field overrides	Sustituciones de campo
+No two number columns to draw against each other	No hay dos columnas numéricas que dibujar una contra otra
+Some are left out: at most 8 series of 1000 points are drawn.	Se omiten algunas: se dibujan como máximo 8 series de 1000 puntos.
+Warning	Advertencia
+No name	Sin nombre
+Resource	Recurso
+Attributes	Atributos
+Only:	Solo:
+Older lines	Líneas anteriores
+Newer lines	Líneas posteriores
+Only the first 10 series are counted apart.	Solo las primeras 10 series se cuentan aparte.
+Only the first 100 exemplars are shown.	Solo se muestran los primeros 100 ejemplares.
+Legend, such as {{}}	Leyenda, como {{}}
+Instant: the value now, not over time	Instantánea: el valor actual, no a lo largo del tiempo
+Ask for	Qué pedir
+The value now	El valor actual
+Most lines	Máximo de líneas
+Live measurements: channel, such as stream/boiler	Mediciones en directo: canal, como stream/boiler
+Live measurements: only these values	Mediciones en directo: solo estos valores
+Search: words in the title	Búsqueda: palabras del título
+Search: tags	Búsqueda: etiquetas
+Annotations: tags	Anotaciones: etiquetas
+Annotations: any of the tags is enough	Anotaciones: basta con una de las etiquetas
+Annotations and search: most rows	Anotaciones y búsqueda: máximo de filas
+Time region: from day	Región de tiempo: desde el día
+Time region: from time, such as 08:00	Región de tiempo: desde la hora, como 08:00
+Time region: to day	Región de tiempo: hasta el día
+Time region: to time, such as 17:00	Región de tiempo: hasta la hora, como 17:00
+Time region: time zone, UTC when empty	Región de tiempo: zona horaria, UTC si está vacía
+Any day	Cualquier día
+Tuesday	Martes
+Wednesday	Miércoles
+Thursday	Jueves
+Friday	Viernes
+Numbers or text	Números o texto
+Scenario	Escenario
+The numbers above, random when empty	Los números de arriba, aleatorios si está vacío
+Random walk as a table	Recorrido aleatorio como tabla
+Random walk with a warning	Recorrido aleatorio con advertencia
+CSV typed below	CSV escrito abajo
+CSV file	Archivo CSV
+The numbers above	Los números de arriba
+Points typed below	Puntos escritos abajo
+Counting up	Contando hacia arriba
+Pulse	Pulso
+Repeating wave	Onda repetida
+Heatmap buckets, linear	Intervalos de mapa de calor, lineales
+Heatmap buckets, exponential	Intervalos de mapa de calor, exponenciales
+Fixed table	Tabla fija
+Readings per US state	Lecturas por estado de EE. UU.
+Frames typed below as JSON	Tramas escritas abajo como JSON
+Variable values, the text above	Valores de variables, el texto de arriba
+Live	En directo
+Streaming	Transmisión
+A point outside the range	Un punto fuera del rango
+Slow query, the time above	Consulta lenta, el tiempo de arriba
+Fails now and then	Falla de vez en cuando
+A notice	Un aviso
+Error with a source	Error con origen
+Server error when the numbers above are empty	Error del servidor cuando los números de arriba están vacíos
+Series name	Nombre de la serie
+Random walk: series	Recorrido aleatorio: series
+Random walk: starts at	Recorrido aleatorio: empieza en
+Random walk: largest step	Recorrido aleatorio: paso máximo
+Random walk: noise	Recorrido aleatorio: ruido
+Random walk: lowest	Recorrido aleatorio: mínimo
+Random walk: highest	Recorrido aleatorio: máximo
+Random walk: percent of points left out	Recorrido aleatorio: porcentaje de puntos omitidos
+Points: a time in milliseconds, a comma and a value per line	Puntos: una hora en milisegundos, una coma y un valor por línea
+Pulse: seconds between points	Pulso: segundos entre puntos
+Pulse: points high	Pulso: puntos en alto
+Pulse: points low	Pulso: puntos en bajo
+Pulse: high value	Pulso: valor alto
+Pulse: low value	Pulso: valor bajo
+Wave: values	Onda: valores
+Wave: seconds between points	Onda: segundos entre puntos
+Wave: series name	Onda: nombre de la serie
+Log lines or annotations	Líneas de registro o anotaciones
+Logs: a level column	Registros: una columna de nivel
+Node graph: nodes, up to 8	Grafo de nodos: nodos, hasta 8
+Trace: spans	Traza: tramos
+US states: codes, all when empty	Estados de EE. UU.: códigos, todos si está vacío
+US states: measures	Estados de EE. UU.: medidas
+US states: time between points, such as 10m	Estados de EE. UU.: tiempo entre puntos, como 10m
+Frames as JSON	Tramas como JSON
+Message of an error or notice	Mensaje de un error o aviso
+Chance of failing, 0 to 1	Probabilidad de fallo, de 0 a 1
+Error source	Origen del error
+InfluxQL or Flux	InfluxQL o Flux
+SQL, when the source speaks SQL	SQL, cuando la fuente habla SQL
+Use the written InfluxQL, not the builder	Usar el InfluxQL escrito, no el constructor
+Builder: measurement	Constructor: medición
+Builder: retention policy	Constructor: política de retención
+InfluxQL result is	El resultado de InfluxQL es
+Series over time	Series en el tiempo
+A table	Una tabla
+Limit	Límite
+Distinct values	Valores distintos
+Percentiles	Percentiles
+The documents as logs	Los documentos como registros
+The documents as a table	Los documentos como tabla
+Values of a field	Valores de un campo
+Number ranges of a field	Rangos numéricos de un campo
+Lucene search, or ES|QL	Búsqueda de Lucene, o ES|QL
+Written in	Escrito en
+Measure	Medida
+Measured field	Campo medido
+Grouping field, the time field when empty	Campo de agrupación, el de tiempo si está vacío
+Time step, such as 1m	Paso de tiempo, como 1m
+Most groups	Máximo de grupos
+Then group by	Después agrupar por
+Second grouping field	Segundo campo de agrupación
+Target path	Ruta de destino
+Metric	Métrica
+Aggregator	Agregador
+Do not downsample	No reducir la resolución
+Downsample interval, such as 1m	Intervalo de reducción, como 1m
+Downsample with, such as avg	Reducir con, como avg
+Fill gaps with, such as zero	Rellenar huecos con, como zero
+Show the rate	Mostrar la tasa
+The metric is a counter	La métrica es un contador
+Counter highest value	Valor máximo del contador
+Counter reset value	Valor de reinicio del contador
+TraceQL or a trace id	TraceQL o un ID de traza
+Query is	La consulta es
+A trace id	Un ID de traza
+Most traces	Máximo de trazas
+Spans per trace	Tramos por traza
+Metrics step, such as 30s	Paso de métricas, como 30s
+Trace id	ID de traza
+One trace	Una traza
+A search	Una búsqueda
+The dependencies	Las dependencias
+Search: service	Búsqueda: servicio
+Search: operation	Búsqueda: operación
+Search: at least, such as 100ms	Búsqueda: al menos, como 100ms
+Search: at most	Búsqueda: como máximo
+Search: most traces	Búsqueda: máximo de trazas
+Flame graph and series	Gráfico de llamas y series
+Heatmap: how many profiles of which size	Mapa de calor: cuántos perfiles de cada tamaño
+Heatmap of	Mapa de calor de
+Profiles	Perfiles
+Span profiles	Perfiles de tramos
+Series by labels	Series por etiquetas
+Most series	Máximo de series
+Most flame graph nodes	Máximo de nodos del gráfico de llamas
+Logs Insights query or metric math	Consulta de Logs Insights o matemáticas de métricas
+Read	Leer
+Alarm changes	Cambios de alarmas
+Region, the source's when empty	Región, la de la fuente si está vacía
+Namespace, such as AWS/EC2	Espacio de nombres, como AWS/EC2
+Statistic, Average when empty	Estadística, Average si está vacía
+Period, such as 5m	Periodo, como 5m
+Only these dimensions	Solo estas dimensiones
+Id, to use in another expression	ID, para usar en otra expresión
+Account id	ID de cuenta
+Metrics: written as	Métricas: escritas como
+Metrics: mode	Métricas: modo
+Expression above	Expresión de arriba
+Logs: log groups	Registros: grupos de registros
+Logs: show	Registros: mostrar
+Anomalies	Anomalías
+Alarms: by name prefix	Alarmas: por prefijo de nombre
+Alarms: name prefix	Alarmas: prefijo de nombre
+Alarms: action prefix	Alarmas: prefijo de acción
+Logs query (KQL)	Consulta de registros (KQL)
+Subscription id, the source's when empty	ID de suscripción, el de la fuente si está vacío
+Metrics: resource group	Métricas: grupo de recursos
+Metrics: resource name	Métricas: nombre del recurso
+Metrics: resource type, such as Microsoft.Compute/virtualMachines	Métricas: tipo de recurso, como Microsoft.Compute/virtualMachines
+Metrics: metric	Métricas: métrica
+Metrics: aggregation, Average when empty	Métricas: agregación, Average si está vacía
+Metrics: time grain, such as PT5M	Métricas: granularidad, como PT5M
+Metrics: most series	Métricas: máximo de series
+Logs: workspace id	Registros: ID del área de trabajo
+Logs: or a resource id	Registros: o un ID de recurso
+Logs builder: table, such as Heartbeat (when set, the builder writes the query)	Constructor de registros: tabla, como Heartbeat (si se indica, el constructor escribe la consulta)
+Logs builder: columns, all when empty	Constructor de registros: columnas, todas si está vacío
+Logs builder: count rows by	Constructor de registros: contar filas por
+Logs builder: most rows	Constructor de registros: máximo de filas
+Resource graph query	Consulta de Resource Graph
+Resource graph: subscriptions	Resource Graph: suscripciones
+Traces: Application Insights resource id	Trazas: ID de recurso de Application Insights
+Traces: operation id, all when empty	Trazas: ID de operación, todas si está vacío
+An objective	Un objetivo
+Filters: project, the source's when empty	Filtros: proyecto, el de la fuente si está vacío
+Filters, such as metric.type = compute.googleapis.com/instance/cpu/utilization	Filtros, como metric.type = compute.googleapis.com/instance/cpu/utilization
+Filters: reducer, such as REDUCE_MEAN	Filtros: reductor, como REDUCE_MEAN
+Filters: aligner, such as ALIGN_MEAN	Filtros: alineador, como ALIGN_MEAN
+Filters: alignment period, such as 60s	Filtros: periodo de alineación, como 60s
+Filters: group by	Filtros: agrupar por
+PromQL: project	PromQL: proyecto
+MQL query	Consulta MQL
+MQL: project	MQL: proyecto
+Objective: project	Objetivo: proyecto
+Objective: service id	Objetivo: ID del servicio
+Objective: objective id	Objetivo: ID del objetivo
+Objective: show	Objetivo: mostrar
+Service level	Nivel de servicio
+Compliance	Cumplimiento
+Error budget left	Presupuesto de error restante
+Burn rate	Ritmo de consumo
+Good and bad counts	Recuentos buenos y malos
+Objective: burn rate window, such as 3600s	Objetivo: ventana del ritmo de consumo, como 3600s
+Regions	Regiones
+Namespaces	Espacios de nombres
+Dimension names	Nombres de dimensión
+Dimension values	Valores de dimensión
+Dimension	Dimensión
+Subscriptions	Suscripciones
+Resource groups	Grupos de recursos
+Resource types	Tipos de recurso
+Resources	Recursos
+Workspaces	Áreas de trabajo
+Metric namespaces	Espacios de nombres de métricas
+Subscription id	ID de suscripción
+Resource group	Grupo de recursos
+Resource type	Tipo de recurso
+Resource id	ID de recurso
+List, such as projects, metricTypes or labelValues	Listar, como projects, metricTypes o labelValues
+Project	Proyecto
+Metric type	Tipo de métrica
+Once	Una vez
+Every hour	Cada hora
+Every day	Cada día
+Every week	Cada semana
+Every month	Cada mes
+Every so often	Cada cierto tiempo
+Unknown time zone	Zona horaria desconocida
+That date and time does not exist in the time zone	Esa fecha y hora no existe en la zona horaria
+Not in the list: {}	No está en la lista: {}
+A description is at most 2000 characters	Una descripción tiene 2000 caracteres como máximo
+There is no query to save	No hay ninguna consulta que guardar
+You have 500 saved queries, delete one first	Tienes 500 consultas guardadas; elimina una antes
+You have no such saved query to change	No tienes esa consulta guardada para cambiarla
+This view cannot be saved	Esta vista no se puede guardar
+Remove a view before saving another	Quita una vista antes de guardar otra
+The keeper answered.	El almacén respondió.
+General	General
+Custom list	Lista personalizada
+Free text	Texto libre
+Constant	Constante
+Time step	Paso de tiempo
+Ad hoc filters	Filtros ad hoc
+On or off	Activado o desactivado
+Group by labels	Agrupar por etiquetas
+Query, list, value, on and off, or data source kind	Consulta, lista, valor, activado y desactivado, o tipo de fuente de datos
+Data source of a query	Fuente de datos de una consulta
+Keep values matching	Conservar valores que coincidan
+As returned	Tal como llegan
+A to Z	De A a Z
+Z to A	De Z a A
+Numbers rising	Números ascendentes
+Numbers falling	Números descendentes
+Several values at once	Varios valores a la vez
+Text All stands for	Texto que representa Todos
+On the dashboard	En el dashboard
+Shown without name	Mostrada sin nombre
+On when the dashboard opens	Activada al abrir el dashboard
+Without a switch	Sin interruptor
+Data source, empty for notes kept in Zenith	Fuente de datos, vacío para notas guardadas en Zenith
+Which notes	Qué notas
+Of this dashboard	De este dashboard
+With these tags	Con estas etiquetas
+Only these panel ids	Solo estos ID de panel
+All panels except those	Todos los paneles salvo esos
+Leads to	Lleva a
+An address	Una dirección
+Dashboards with these tags	Dashboards con estas etiquetas
+Hint	Pista
+Fold the list into a menu	Plegar la lista en un menú
+Keep the time range	Conservar el intervalo de tiempo
+Keep the variables	Conservar las variables
+Time zone, empty for the browser's	Zona horaria, vacío para la del navegador
+Time range from	Intervalo desde
+Time range to	Intervalo hasta
+Refresh	Actualización
+Refresh choices offered, such as 10s, 1m	Opciones de actualización, como 10s, 1m
+Hide the time controls	Ocultar los controles de tiempo
+Keep the time axis moving	Mantener el eje de tiempo en movimiento
+Fiscal year starts in	El año fiscal empieza en
+January	Enero
+February	Febrero
+March	Marzo
+April	Abril
+June	Junio
+July	Julio
+August	Agosto
+September	Septiembre
+October	Octubre
+November	Noviembre
+December	Diciembre
+Pointer on a chart	Puntero sobre un gráfico
+Marks that chart only	Marca solo ese gráfico
+Marks the same moment on every chart	Marca el mismo instante en todos los gráficos
+Panels are laid out	Los paneles se disponen
+Where each one is placed	Donde se coloca cada uno
+As equal boxes that wrap	Como cajas iguales que se ajustan
+Default layout, used when none is chosen above	Disposición predeterminada, usada si no se elige arriba
+Equal boxes: most side by side, 1 to 10	Cajas iguales: máximo en paralelo, de 1 a 10
+Equal boxes: narrowest width	Cajas iguales: ancho mínimo
+Standard	Estándar
+Narrow	Estrecho
+Equal boxes: height	Cajas iguales: alto
+Short	Bajo
+Tall	Alto
+Offer editing on the dashboard	Ofrecer edición en el dashboard
+You cannot query that data source	No puedes consultar esa fuente de datos
+(not set)	(sin definir)
+(no name)	(sin nombre)
+Bad version query	Consulta de versión no válida
+A dashboard needs a title	Un dashboard necesita título
+That is not valid JSON	Eso no es JSON válido
+A dashboard is a JSON object	Un dashboard es un objeto JSON
+Unknown settings	Ajustes desconocidos
+That list cannot be changed	Esa lista no se puede cambiar
+A variable name takes letters, digits and _	Un nombre de variable admite letras, dígitos y _
+Another variable has that name	Otra variable tiene ese nombre
+That is too many entries	Demasiadas entradas
+Nothing to do	Nada que hacer
+Which version?	¿Qué versión?
+Asked from a data source	Pedida a una fuente de datos
+A list of values	Una lista de valores
+One fixed value	Un valor fijo
+Typed by the reader	Escrito por quien lee
+A list of time steps	Una lista de pasos de tiempo
+The data sources of one type	Las fuentes de datos de un tipo
+A variable name is letters, digits and underscores	Un nombre de variable son letras, dígitos y guiones bajos
+Choose a type	Elige un tipo
+Metrics over time, asked in PromQL.	Métricas en el tiempo, consultadas en PromQL.
+Log lines, asked in LogQL.	Líneas de registro, consultadas en LogQL.
+Time series, asked in InfluxQL, Flux or SQL.	Series temporales, consultadas en InfluxQL, Flux o SQL.
+Documents and logs in a search index.	Documentos y registros en un índice de búsqueda.
+Metrics over time, asked by target path.	Métricas en el tiempo, consultadas por ruta de destino.
+Metrics over time, asked by metric and tags.	Métricas en el tiempo, consultadas por métrica y etiquetas.
+Traces, searched in TraceQL.	Trazas, buscadas en TraceQL.
+Traces from a Jaeger server.	Trazas de un servidor Jaeger.
+Traces from a Zipkin server.	Trazas de un servidor Zipkin.
+Firing alerts and silences.	Alertas activas y silencios.
+Rows from a database, asked in SQL.	Filas de una base de datos, consultadas en SQL.
+Rows from MySQL or MariaDB, asked in SQL.	Filas de MySQL o MariaDB, consultadas en SQL.
+Documents and logs in OpenSearch.	Documentos y registros en OpenSearch.
+Profiles from a Pyroscope server.	Perfiles de un servidor Pyroscope.
+Profiles from a Parca server.	Perfiles de un servidor Parca.
+Metrics and logs of Amazon Web Services.	Métricas y registros de Amazon Web Services.
+Metrics, logs and resources of Microsoft Azure.	Métricas, registros y recursos de Microsoft Azure.
+Metrics of Google Cloud.	Métricas de Google Cloud.
+Test data	Datos de prueba
+Made-up numbers, to try dashboards without a server.	Números inventados, para probar dashboards sin servidor.
+Access and secret key	Clave de acceso y secreta
+The default credentials of this server	Las credenciales predeterminadas de este servidor
+A profile of the credentials file of this server	Un perfil del archivo de credenciales de este servidor
+The role of the machine	El rol de la máquina
+The one of this server	La de este servidor
+The address below	La dirección de abajo
+Client secret	Secreto de cliente
+Managed identity of this server	Identidad administrada de este servidor
+Workload identity of this server	Identidad de carga de trabajo de este servidor
+Service account key	Clave de cuenta de servicio
+The account of the machine	La cuenta de la máquina
+Index name or pattern, such as logs-*	Nombre o patrón de índice, como logs-*
+Time field, @timestamp when empty	Campo de tiempo, @timestamp si está vacío
+API key, instead of a user and password	Clave de API, en lugar de usuario y contraseña
+Sign requests with AWS SigV4, if the server allows it	Firmar peticiones con AWS SigV4, si el servidor lo permite
+SigV4: sign in with	SigV4: iniciar sesión con
+SigV4: region	SigV4: región
+SigV4: service, es when empty	SigV4: servicio, es si está vacío
+SigV4: credentials profile	SigV4: perfil de credenciales
+SigV4: role to assume	SigV4: rol que asumir
+SigV4: external id of the role	SigV4: ID externo del rol
+SigV4: access key	SigV4: clave de acceso
+SigV4: secret key	SigV4: clave secreta
+Scrape interval, such as 15s	Intervalo de recogida, como 15s
+Azure cloud, the public one when empty	Nube de Azure, la pública si está vacío
+Azure tenant	Inquilino de Azure
+Azure application (client) id	ID de aplicación (cliente) de Azure
+Azure client secret	Secreto de cliente de Azure
+Azure audience, when not the usual one	Audiencia de Azure, si no es la habitual
+Exemplars: label that holds the trace id	Ejemplares: etiqueta con el ID de traza
+Exemplars: uid of the trace source	Ejemplares: UID de la fuente de trazas
+Exemplars: or an address, ${} is the id	Ejemplares: o una dirección, ${} es el ID
+Query language	Lenguaje de consulta
+Database, for InfluxQL and SQL	Base de datos, para InfluxQL y SQL
+Product, such as InfluxDB Cloud Serverless, for SQL over FlightSQL	Producto, como InfluxDB Cloud Serverless, para SQL sobre FlightSQL
+User, for InfluxDB 1	Usuario, para InfluxDB 1
+Password, for InfluxDB 1	Contraseña, para InfluxDB 1
+Organization, for Flux	Organización, para Flux
+Bucket, for Flux	Bucket, para Flux
+Token, for InfluxDB 2 and 3	Token, para InfluxDB 2 y 3
+Connect to FlightSQL without TLS	Conectar a FlightSQL sin TLS
+Ask long ranges in parts this long, such as 1d	Pedir rangos largos en partes de esta duración, como 1d
+Ask large queries one stream shard at a time	Pedir las consultas grandes fragmento a fragmento
+Answer the query API in the log data plane shape	Responder la API de consultas en el formato del plano de datos de registros
+Kind of Alertmanager	Tipo de Alertmanager
+Show a search in explore while it still runs	Mostrar una búsqueda en Explorar mientras aún se ejecuta
+Service graph: uid of the Prometheus source	Grafo de servicios: UID de la fuente de Prometheus
+Trace to logs: uid of the Loki source	De traza a registros: UID de la fuente de Loki
+Sign in with	Iniciar sesión con
+Default region, such as eu-west-1	Región predeterminada, como eu-west-1
+Session token, for temporary keys	Token de sesión, para claves temporales
+Credentials profile	Perfil de credenciales
+Role to assume	Rol que asumir
+HTTP proxy	Proxy HTTP
+Proxy address	Dirección del proxy
+Proxy user	Usuario del proxy
+Cloud, such as AzureChinaCloud, empty for the server's	Nube, como AzureChinaCloud, vacío para la del servidor
+Directory (tenant) id	ID de directorio (inquilino)
+Application (client) id	ID de aplicación (cliente)
+Default subscription id	ID de suscripción predeterminado
+Default project id	ID de proyecto predeterminado
+Service account email	Correo de la cuenta de servicio
+Private key of the service account, PEM	Clave privada de la cuenta de servicio, PEM
+Use it when the server offers it	Usarlo cuando el servidor lo ofrezca
+Always, and check the certificate	Siempre, y comprobar el certificado
+Add a {} source	Añadir una fuente {}
+Show its own alert rules under Alerting	Mostrar sus propias reglas de alerta en Alertas
+Recording rules may write to it	Las reglas de registro pueden escribir en ella
+Sign in to Azure with the client secret below	Iniciar sesión en Azure con el secreto de cliente de abajo
+Connect through the secure socks proxy	Conectar mediante el proxy SOCKS seguro
+Flux needs the organization, the bucket and a token	Flux necesita la organización, el bucket y un token
+SQL needs the database and a token	SQL necesita la base de datos y un token
+InfluxQL needs the database	InfluxQL necesita la base de datos
+The query language is InfluxQL, Flux or SQL	El lenguaje de consulta es InfluxQL, Flux o SQL
+Connected, the source answered.	Conectado, la fuente respondió.
+Cannot list correlations	No se pueden listar las correlaciones
+Server overview	Resumen del servidor
+Prometheus health	Estado de Prometheus
+Targets, samples, series and query time of the server itself.	Objetivos, muestras, series y tiempo de consulta del propio servidor.
+Log overview	Resumen de registros
+How many lines arrive, and the latest ones.	Cuántas líneas llegan, y las más recientes.
+PostgreSQL overview	Resumen de PostgreSQL
+Connections, sizes and the busiest tables.	Conexiones, tamaños y las tablas más activas.
+Hosts up	Hosts activos
+Processor in use	Procesador en uso
+Memory in use	Memoria en uso
+Disk in use	Disco en uso
+Network received	Red recibida
+Network sent	Red enviada
+Targets up	Objetivos activos
+Active series	Series activas
+Samples taken in a second	Muestras tomadas por segundo
+Query time, 90th percentile	Tiempo de consulta, percentil 90
+Lines by job	Líneas por job
+Latest lines	Líneas más recientes
+Connections	Conexiones
+Database size	Tamaño de la base de datos
+Largest tables	Tablas más grandes
+Most read tables	Tablas más leídas
+No readings	Sin lecturas
+Only the first column stays in place.	Solo la primera columna permanece fija.
+False	Falso
+True	Verdadero
+Yes	Sí
+On	Activado
+The filter pattern of this variable is not valid	El patrón de filtro de esta variable no es válido
+That label name is not valid	Ese nombre de etiqueta no es válido
+Filters work on Prometheus and Loki data sources	Los filtros funcionan en fuentes de datos de Prometheus y Loki
+Its data source was not found	No se encontró su fuente de datos
+All	Todos
+Filter {} does not apply to this panel	El filtro {} no se aplica a este panel
+{}: on	{}: activado
+{}: off	{}: desactivado
+# plural one
+[one] Checked every {} seconds.	Se comprueba cada {} segundo.
+[one] Every {} minutes	Cada {} minuto
+[one] {} elements, listed in the table below.	{} elemento, listado en la tabla inferior.
+[one] World map with {} places, listed in the table below.	Mapa del mundo con {} lugar, listado en la tabla inferior.
+[one] {} times	{} vez
+[one] {} more rows are left out.	Se omite {} fila más.
+[one] {} bytes	{} byte
+# script
+That did not work, what you see may be old. Reload the page.	No funcionó; lo que ves puede estar desactualizado. Recarga la página.
+local time	hora local
+Messages received: {}	Mensajes recibidos: {}
+Messages received: {}, the latest 20 are shown	Mensajes recibidos: {}, se muestran los 20 más recientes
+Disconnected. Reload to listen again.	Desconectado. Recarga para volver a escuchar.
+Filter this list	Filtrar esta lista
+Mark functions	Marcar funciones
+Zoom in	Acercar
+Zoom out	Alejar
+Left	Izquierda
+Right	Derecha
+Up	Arriba
+Down	Abajo
+Reset	Restablecer
+Published	Publicado
+Not published. Publishing needs the editor role.	No publicado. Publicar requiere el rol de editor.
+Middle {}, {}. Zoom {}.	Centro {}, {}. Zoom {}.
+Click two places to measure between them.	Haz clic en dos lugares para medir la distancia.
+Now click the second place.	Ahora haz clic en el segundo lugar.
+{} km between the two places.	{} km entre los dos lugares.
+Choose an uploaded picture	Elegir una imagen subida
+Use the address in the box	Usar la dirección del cuadro
+Uploaded pictures	Imágenes subidas

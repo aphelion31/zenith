@@ -1131,7 +1131,7 @@ async fn table_cells_follow_mappings_and_thresholds(pool: PgPool) {
     save(&pool, json!({ "uid": "tm", "title": "TM", "panels": [table] })).await;
     let (_, _, html) = send(&pool, "user", "/d/tm", None).await;
     assert!(
-        html.contains(">Up</td>") && html.contains(" level-bad\">90</td>"),
+        html.contains(">Up</td>") && html.contains(" level-bad\" data-num>90</td>"),
         "{html}"
     );
 }
