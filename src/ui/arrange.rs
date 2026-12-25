@@ -448,6 +448,28 @@ mod tests {
         let saved = root(&pool, "GET", "/api/dashboards/uid/arrange-test", json!(null)).await;
         assert_eq!(saved["dashboard"]["panels"].as_array().unwrap().len(), 2);
         assert_eq!(saved["dashboard"]["version"], 2);
+        root(
+            &pool,
+            "POST",
+            "/api/dashboards/db",
+            json!({"dashboard": {
+                "uid": "arrange-target", "title": "Target", "panels": []
+            }}),
+        )
+        .await;
+        assert_eq!(
+            send(
+                &pool,
+                "superadmin",
+                path,
+                Some("version=2&panel-1=1&operation=copy&destination=arrange-target")
+            )
+            .await
+            .0,
+            303
+        );
+        let target = root(&pool, "GET", "/api/dashboards/uid/arrange-target", json!(null)).await;
+        assert_eq!(target["dashboard"]["panels"][0]["title"], "One");
         assert_eq!(
             send(
                 &pool,
