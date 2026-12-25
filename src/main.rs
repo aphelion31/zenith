@@ -41,7 +41,7 @@ use sqlx::{
     postgres::{PgConnectOptions, PgPoolOptions},
 };
 use sso::Secret;
-use std::{sync::Arc, time::Duration};
+use std::{io::IsTerminal as _, sync::Arc, time::Duration};
 use tracing_subscriber::{
     filter::Targets,
     fmt,
@@ -130,7 +130,8 @@ fn logging(settings: &platform::Settings) -> anyhow::Result<Box<dyn tracing::Sub
     let queries =
         (get("database.instrument_queries") == Some("true")).then(|| obs::Queries.with_filter(obs::statements()));
     let registry = tracing_subscriber::registry().with(queries);
-    let colours = file.is_none();
+    // Docker keeps what a pipe says as it is, colour codes and all.
+    let colours = file.is_none() && std::io::stdout().is_terminal();
     Ok(if json {
         let copy = file.map(|file| fmt::layer().json().with_ansi(false).with_writer(file));
         let console = fmt::layer().json().with_ansi(colours);
