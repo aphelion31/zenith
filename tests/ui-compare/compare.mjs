@@ -90,6 +90,8 @@ try {
                 if (next.equals(image)) break;
                 image = next;
               }
+              const control = await page.screenshot({ animations: 'disabled' });
+              await writeFile(`${output}/${id}-${side}-control.png`, control);
               const geometry = await page.evaluate(() => [[21, 15], [1338, 313], [1394, 313]].map(([x, y]) => {
                 const element = document.elementFromPoint(x, y);
                 if (!element) return null;
