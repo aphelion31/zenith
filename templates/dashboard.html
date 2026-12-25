@@ -48,6 +48,32 @@
   {% for (t, url) in annotations %}<a class="link" role="button" aria-pressed="{{ t.on }}" href="{{ url }}">{{ t.name }}: {% if t.on %}on{% else %}off{% endif %}</a>{% if let Some(e) = t.error %}<span class="failure">{{ e }}</span>{% endif %}{% endfor %}
 </div>
 {% endif %}
+{% if draft %}
+<form class="filter" method="post" action="{{ publish }}">
+  <span class="muted">Draft: not listed for others yet.</span>
+  <button class="btn" type="submit">Publish</button>
+</form>
+{% endif %}
+<div data-saves="{{ saves }}" data-channel="{{ channel }}" data-version="{{ version }}" role="status" hidden>
+  <p class="note">This dashboard was saved elsewhere. <a class="link" href="">Reload to see it</a></p>
+</div>
+<details class="share">
+  <summary>Views</summary>
+  <ul>
+    {% for v in views %}
+    <li><a class="link" href="{{ v.url }}">{{ v.name }}</a>{% if v.shared %} <span class="muted">shared</span>{% endif %}
+      {% if v.own %}<form method="post" action="{{ views_action }}"><input type="hidden" name="query" value="{{ chosen_now }}"><button class="btn" data-variant="ghost" type="submit" name="delete" value="{{ v.id }}">Remove<span class="sr-only"> {{ v.name }}</span></button></form>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  <form class="filter" method="post" action="{{ views_action }}">
+    <input type="hidden" name="query" value="{{ chosen_now }}">
+    <label for="view-name">Save what is shown as</label>
+    <input class="input" id="view-name" name="name" maxlength="100" required>
+    {% if can_edit %}<label class="check"><input type="checkbox" name="shared"> Shared</label>{% endif %}
+    <button class="btn" data-variant="outline" type="submit">Save view</button>
+  </form>
+</details>
 <details class="share">
   <summary>Share</summary>
   <ul>

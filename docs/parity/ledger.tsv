@@ -1831,7 +1831,7 @@ toggle	dashboardNewLayouts	done
 toggle	dashboardTemplates	todo	A new dashboard cannot start from a template
 toggle	dashboardTemplatesAssistantButton	n/a	Depends on the hosted upstream assistant service
 toggle	dashboardValidatorApp	done	/dashboards/check
-toggle	dashboards.disableLiveSaveNotices	todo	An open dashboard is not told when someone else saves it
+toggle	dashboards.disableLiveSaveNotices	done
 toggle	dashboards.disablePublicDashboards	done	ZENITH_PUBLIC_DASHBOARDS_ENABLED=false
 toggle	datasource.useNewCRUDAPIs	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	datasourceConnectionsTab	n/a	Switches between upstream page designs, Zenith has its own interface
@@ -1920,7 +1920,7 @@ toggle	grafana.dashboardVariablesMigration	done
 toggle	grafana.dashboardsAutoHeightPanels	todo	Panels cannot grow to fit their content
 toggle	grafana.dedicatedGrafanaComProxyAPIToken	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	grafana.deprecationsV14	n/a	Switches parts of the upstream plugin catalogue and extension system, Zenith loads no plugins
-toggle	grafana.draftDashboards	todo	A new dashboard cannot be kept as a hidden draft until published
+toggle	grafana.draftDashboards	done
 toggle	grafana.dynamicTraceToLogs	todo	The trace view has no link to the logs of a span
 toggle	grafana.enableScopesFirstMode	done	While an org has a default scope, one always applies
 toggle	grafana.exploreMetricsSidebar	todo	The metrics page filters by name only, with no sidebar of prefixes or labels
@@ -1962,7 +1962,7 @@ toggle	grafana.publishLegacySQLEvents	n/a	Switches a step of an upstream data mi
 toggle	grafana.recordedQueriesDisableCreate	n/a	Recorded queries are deprecated upstream in favour of recording rules, which Zenith has
 toggle	grafana.responsiveTimePickerTabs	n/a	Restyles upstream controls and pages, Zenith has its own interface
 toggle	grafana.restrictWatchToServiceIdentities	n/a	Tunes the upstream multi tenant control plane, Zenith is one server with its own orgs
-toggle	grafana.savedDashboardViews	todo	A dashboard cannot save named sets of variables, filters and time range
+toggle	grafana.savedDashboardViews	done
 toggle	grafana.savedQueriesPage	done	/explore/saved, kept for oneself or shared with the org
 toggle	grafana.savedQueriesSearch	done	/explore/saved, kept for oneself or shared with the org
 toggle	grafana.scenesFlickeringFix	n/a	Internal to the upstream browser code, nothing for a person to use
