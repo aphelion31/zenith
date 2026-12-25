@@ -15,19 +15,79 @@
   {% endfor %}
 </ul>
 {% endif %}
-<details class="custom" {% if !error.is_empty() %}open{% endif %}>
+<details class="custom" {% if prefilled %}open{% endif %}>
   <summary>New report</summary>
-  <form class="stack" method="post">
+  <form class="stack" method="post" action="{{ shell.base.url("/reports") }}">
     {% include "report_fields.html" %}
     <div class="actions"><button class="btn" type="submit">Create</button></div>
   </form>
 </details>
-<details class="custom">
-  <summary>What every PDF shows</summary>
-  <form class="stack" method="post">
-    <label class="check"><input type="checkbox" name="titled" {% if titled %}checked{% endif %}> The dashboard title before each panel title</label>
-    <label class="check"><input type="checkbox" name="ranged" {% if ranged %}checked{% endif %}> The time range of the data</label>
-    <div class="actions"><button class="btn" type="submit" name="action" value="settings">Save</button></div>
+<details class="custom" {% if !error.is_empty() && !prefilled %}open{% endif %}>
+  <summary>How reports look</summary>
+  <form class="stack" method="post" action="{{ shell.base.url("/reports/settings") }}" enctype="multipart/form-data">
+    <fieldset>
+      <legend>PDF</legend>
+      <label class="check"><input type="checkbox" name="titled" {% if look.titled %}checked{% endif %}> The dashboard title before each panel title</label>
+      <label class="check"><input type="checkbox" name="ranged" {% if look.ranged %}checked{% endif %}> The time range of the data</label>
+      <label class="check"><input type="checkbox" name="header" {% if look.header %}checked{% endif %}> A header with the report name on every page</label>
+      <label class="check"><input type="checkbox" name="dark_pdf" {% if look.dark_pdf %}checked{% endif %}> Dark pages</label>
+      <label class="check"><input type="checkbox" name="dark_image" {% if look.dark_image %}checked{% endif %}> Dark attached pictures</label>
+      <label for="report-logo">Logo on every page, PNG up to 256 KB</label>
+      {% if !look.report_logo.is_empty() %}
+      <p><img src="{{ look.report_logo }}" alt="Current page logo" height="32"></p>
+      <label class="check"><input type="checkbox" name="no_report_logo"> Remove this logo</label>
+      {% endif %}
+      <input class="input" id="report-logo" name="reportLogoUrl" type="file" accept="image/png">
+    </fieldset>
+    <fieldset>
+      <legend>Page footer</legend>
+      <label for="font">Font</label>
+      <select class="select" id="font" name="font">
+        <option value="helvetica">Helvetica</option>
+        <option value="times" {% if look.font == "times" %}selected{% endif %}>Times</option>
+        <option value="courier" {% if look.font == "courier" %}selected{% endif %}>Courier</option>
+      </select>
+      {% for item in look.footer %}
+      <fieldset>
+        <legend>Item {{ loop.index }}</legend>
+        <label for="kind-{{ loop.index0 }}">Shows</label>
+        <select class="select" id="kind-{{ loop.index0 }}" name="kind-{{ loop.index0 }}">
+          <option value="">Nothing</option>
+          <option value="text" {% if item.kind == "text" %}selected{% endif %}>Text</option>
+          <option value="pageNumber" {% if item.kind == "pageNumber" %}selected{% endif %}>Page number</option>
+          <option value="date" {% if item.kind == "date" %}selected{% endif %}>Date sent</option>
+        </select>
+        <label for="value-{{ loop.index0 }}">Text</label>
+        <input class="input" id="value-{{ loop.index0 }}" name="value-{{ loop.index0 }}" value="{{ item.value }}" maxlength="200">
+        <label for="color-{{ loop.index0 }}">Colour</label>
+        <input class="input" id="color-{{ loop.index0 }}" name="color-{{ loop.index0 }}" value="{{ item.color }}" placeholder="#336699, empty for the text colour" pattern="#[0-9a-fA-F]{6}">
+        <label for="size-{{ loop.index0 }}">Size, 6 to 16</label>
+        <input class="input" id="size-{{ loop.index0 }}" name="size-{{ loop.index0 }}" type="number" min="6" max="16" value="{{ item.size }}">
+        <label class="check"><input type="checkbox" name="bold-{{ loop.index0 }}" {% if item.bold %}checked{% endif %}> Bold</label>
+        <label class="check"><input type="checkbox" name="italic-{{ loop.index0 }}" {% if item.italic %}checked{% endif %}> Italic</label>
+      </fieldset>
+      {% endfor %}
+    </fieldset>
+    <fieldset>
+      <legend>Mail</legend>
+      <label for="email-logo">Logo above the message, PNG up to 256 KB</label>
+      {% if !look.email_logo.is_empty() %}
+      <p><img src="{{ look.email_logo }}" alt="Current mail logo" height="32"></p>
+      <label class="check"><input type="checkbox" name="no_email_logo"> Remove this logo</label>
+      {% endif %}
+      <input class="input" id="email-logo" name="emailLogoUrl" type="file" accept="image/png">
+      <label for="mode">Last line of the mail</label>
+      <select class="select" id="mode" name="mode">
+        <option value="default">Sent by Zenith</option>
+        <option value="sent-by" {% if look.mode == "sent-by" %}selected{% endif %}>Your own text and link</option>
+        <option value="none" {% if look.mode == "none" %}selected{% endif %}>Nothing</option>
+      </select>
+      <label for="text">Own text</label>
+      <input class="input" id="text" name="text" value="{{ look.text }}" maxlength="200">
+      <label for="link">Own link</label>
+      <input class="input" id="link" name="link" value="{{ look.link }}" maxlength="500" placeholder="https://">
+    </fieldset>
+    <div class="actions"><button class="btn" type="submit">Save</button></div>
   </form>
 </details>
 {% endblock %}

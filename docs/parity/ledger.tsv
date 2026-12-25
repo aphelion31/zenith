@@ -135,7 +135,7 @@ api	GET /recording-rules	n/a	Recorded queries are deprecated upstream in favour 
 api	GET /recording-rules/writer	n/a	Recorded queries are deprecated upstream in favour of recording rules, which Zenith has
 api	GET /reports	done
 api	GET /reports/dashboards/{uid}	done
-api	GET /reports/images/:image	todo	Missing: branding images in reports
+api	GET /reports/images/:image	done
 api	GET /reports/render/csvs	done
 api	GET /reports/render/pdfs	todo	Missing: the layout parameter changes nothing
 api	GET /reports/settings	todo	Missing: branding, footer, header, PDF theme, font and embedded image theme are not kept, only the title and time range switches
@@ -2044,14 +2044,14 @@ toggle	multiTenantTempCredentials	n/a	Signs in through the hosted upstream servi
 toggle	newClickhouseConfigPageDesign	n/a	ClickHouse is a plugin that is not among the data sources of Zenith
 toggle	newDashboardWithFiltersAndGroupBy	done
 toggle	newInfluxDSConfigPageDesign	n/a	Switches between upstream page designs, Zenith has its own interface
-toggle	newShareReportDrawer	todo	Missing: reports made from any page and their sharing drawer
+toggle	newShareReportDrawer	done
 toggle	oauthRequireSubClaim	n/a	Upstream sign-in internals: Orbit signs people in
 toggle	onlyStoreActionSets	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
 toggle	onlyStoreServiceAccountActionSets	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
 toggle	otelLogsFormatting	done	OpenTelemetry records are laid out by a template when the panel asks
 toggle	panelTitleSearch	done
 toggle	paneledit.buttonLabels	n/a	Restyles upstream controls and pages, Zenith has its own interface
-toggle	pdfTables	todo	Missing: a choice of which tables a report PDF holds, /reports/render/pdfs only leaves all out
+toggle	pdfTables	done
 toggle	perPanelNonApplicableDrilldowns	done
 toggle	pieChartGradientColorScheme	done	The gradient colour mode and fading slices
 toggle	playlistsRBAC	done	The permission playlists:write of a custom role, for all playlists or one
@@ -2095,16 +2095,16 @@ toggle	reloadDashboardsOnParamsChange	n/a	Refreshes dashboards that upstream plu
 toggle	rememberUserOrgForSso	n/a	Upstream sign-in internals: Orbit signs people in
 toggle	renderAuthJWT	n/a	Upstream sign-in internals: Orbit signs people in
 toggle	reportRenderBinding	n/a	Zenith draws report charts itself and binds no external renderer
-toggle	reporting.anyPageReporting	todo	Missing: reports made from any page and their sharing drawer
+toggle	reporting.anyPageReporting	done
 toggle	reporting.legacyServiceUsesK8SClient	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	reporting.legacySettingServiceUsesK8SClient	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
-toggle	reporting.pdfTablesFrontend	todo	Missing: a choice of which tables a report PDF holds, /reports/render/pdfs only leaves all out
+toggle	reporting.pdfTablesFrontend	done
 toggle	reporting.redirectReportSettingsToK8SApi	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	reporting.redirectReportsToK8SApi	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
-toggle	reporting.removeLogoUrlField	todo	Missing: report footer, header and layout choices
-toggle	reportingFooterSettings	todo	Missing: report footer, header and layout choices
-toggle	reportingHeaderSettings	todo	Missing: report footer, header and layout choices
-toggle	reportingV2Layouts	todo	Missing: report footer, header and layout choices
+toggle	reporting.removeLogoUrlField	done
+toggle	reportingFooterSettings	done
+toggle	reportingHeaderSettings	done
+toggle	reportingV2Layouts	done
 toggle	resourcePermissionsBulkUserValidation	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
 toggle	resourcePermissionsBulkUserWrites	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
 toggle	rolePickerDrawer	n/a	Restyles upstream controls and pages, Zenith has its own interface
