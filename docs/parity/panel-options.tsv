@@ -242,13 +242,13 @@ candlestick	options.tooltip.mode	todo	["multi", "none", "single"]	{}
 candlestick	options.tooltip.sort	todo	["asc", "desc", "none"]	{}	
 canvas	fieldConfig.defaults.actions	todo	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
 canvas	fieldConfig.defaults.color.fixedColor	todo	["red"]	{}	
-canvas	fieldConfig.defaults.color.mode	todo	["fixed", "palette-classic", "thresholds", "continuous-GrYlRd", "shades", "palette-classic-by-name"]	{}	
+canvas	fieldConfig.defaults.color.mode	done	["fixed", "palette-classic", "thresholds", "continuous-GrYlRd", "shades", "palette-classic-by-name"]	{}	
 canvas	fieldConfig.defaults.color.seriesBy	todo	["max", "min"]	{}	
 canvas	fieldConfig.defaults.decimals	drawn	[3]	{}	
-canvas	fieldConfig.defaults.displayName	todo	["zzname"]	{}	
+canvas	fieldConfig.defaults.displayName	done	["zzname"]	{}	
 canvas	fieldConfig.defaults.fieldMinMax	todo	[true]	{}	
 canvas	fieldConfig.defaults.filterable	n/a	[true]	{}	The standard editor lists it, the panel never reads it
-canvas	fieldConfig.defaults.links	todo	[[{"title": "zzlink", "url": "https://example.com/zz"}]]	{}	
+canvas	fieldConfig.defaults.links	done	[[{"title": "zzlink", "url": "https://example.com/zz"}]]	{}	
 canvas	fieldConfig.defaults.mappings#range	done	[[{"type": "range", "options": {"from": 0, "to": 1000, "result": {"text": "zzrange", "color": "red"}}}]]	{}	
 canvas	fieldConfig.defaults.mappings#regex	done	[[{"type": "regex", "options": {"pattern": ".*", "result": {"text": "zzregex", "color": "red"}}}]]	{}	
 canvas	fieldConfig.defaults.mappings#special	todo	[[{"type": "special", "options": {"match": "null", "result": {"text": "zznull", "color": "red"}}}]]	{}	
@@ -353,7 +353,7 @@ flamegraph	fieldConfig.defaults.actions	n/a	[[{"type": "fetch", "title": "zzact"
 flamegraph	fieldConfig.defaults.color.fixedColor	n/a	["red"]	{}	The panel switches this standard option off
 flamegraph	fieldConfig.defaults.color.mode	n/a	["fixed", "palette-classic", "thresholds", "continuous-GrYlRd", "shades", "palette-classic-by-name"]	{}	The panel switches this standard option off
 flamegraph	fieldConfig.defaults.color.seriesBy	n/a	["max", "min"]	{}	The panel switches this standard option off
-flamegraph	fieldConfig.defaults.decimals	todo	[3]	{}	no box: set with the other standard options
+flamegraph	fieldConfig.defaults.decimals	done	[3]	{}	no box: set with the other standard options
 flamegraph	fieldConfig.defaults.displayName	n/a	["zzname"]	{}	The panel switches this standard option off
 flamegraph	fieldConfig.defaults.fieldMinMax	n/a	[true]	{}	The panel switches this standard option off
 flamegraph	fieldConfig.defaults.filterable	n/a	[true]	{}	The panel switches this standard option off
@@ -367,7 +367,7 @@ flamegraph	fieldConfig.defaults.min	n/a	[-900]	{}	The panel switches this standa
 flamegraph	fieldConfig.defaults.noValue	n/a	["zzempty"]	{}	The panel switches this standard option off
 flamegraph	fieldConfig.defaults.thresholds.mode	n/a	["percentage"]	{}	The panel switches this standard option off
 flamegraph	fieldConfig.defaults.thresholds.steps	n/a	[[{"color": "green", "value": null}, {"color": "red", "value": 5}]]	{}	The panel switches this standard option off
-flamegraph	fieldConfig.defaults.unit	todo	["ms", "percent"]	{}	no box: set with the other standard options
+flamegraph	fieldConfig.defaults.unit	done	["ms", "percent"]	{}	no box: set with the other standard options
 gauge	fieldConfig.defaults.actions	todo	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
 gauge	fieldConfig.defaults.color.fixedColor	todo	["red"]	{}	
 gauge	fieldConfig.defaults.color.mode	done	["fixed"]	{}	
@@ -414,17 +414,17 @@ gauge	options.text.valueSize	done	[0]	{}
 gauge	options.textMode	drawn	["value"]	{}	
 geomap	fieldConfig.defaults.actions	todo	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
 geomap	fieldConfig.defaults.color.fixedColor	todo	["red"]	{}	
-geomap	fieldConfig.defaults.color.mode	todo	["fixed", "palette-classic", "thresholds", "continuous-GrYlRd", "shades", "palette-classic-by-name"]	{}	
+geomap	fieldConfig.defaults.color.mode	done	["fixed", "palette-classic", "thresholds", "continuous-GrYlRd", "shades", "palette-classic-by-name"]	{}	
 geomap	fieldConfig.defaults.color.seriesBy	todo	["max", "min"]	{}	
 geomap	fieldConfig.defaults.decimals	drawn	[3]	{}	
-geomap	fieldConfig.defaults.displayName	todo	["zzname"]	{}	
+geomap	fieldConfig.defaults.displayName	done	["zzname"]	{}	
 geomap	fieldConfig.defaults.fieldMinMax	todo	[true]	{}	
 geomap	fieldConfig.defaults.filterable	n/a	[true]	{}	The standard editor lists it, the panel never reads it
-geomap	fieldConfig.defaults.links	todo	[[{"title": "zzlink", "url": "https://example.com/zz"}]]	{}	
-geomap	fieldConfig.defaults.mappings#range	todo	[[{"type": "range", "options": {"from": 0, "to": 1000, "result": {"text": "zzrange", "color": "red"}}}]]	{}	
-geomap	fieldConfig.defaults.mappings#regex	todo	[[{"type": "regex", "options": {"pattern": ".*", "result": {"text": "zzregex", "color": "red"}}}]]	{}	
+geomap	fieldConfig.defaults.links	done	[[{"title": "zzlink", "url": "https://example.com/zz"}]]	{}	
+geomap	fieldConfig.defaults.mappings#range	done	[[{"type": "range", "options": {"from": 0, "to": 1000, "result": {"text": "zzrange", "color": "red"}}}]]	{}	
+geomap	fieldConfig.defaults.mappings#regex	done	[[{"type": "regex", "options": {"pattern": ".*", "result": {"text": "zzregex", "color": "red"}}}]]	{}	
 geomap	fieldConfig.defaults.mappings#special	todo	[[{"type": "special", "options": {"match": "null", "result": {"text": "zznull", "color": "red"}}}]]	{}	
-geomap	fieldConfig.defaults.mappings#value	todo	[[{"type": "value", "options": {"3": {"text": "zzthree", "color": "red"}, "web": {"text": "zzweb"}}}]]	{}	
+geomap	fieldConfig.defaults.mappings#value	done	[[{"type": "value", "options": {"3": {"text": "zzthree", "color": "red"}, "web": {"text": "zzweb"}}}]]	{}	
 geomap	fieldConfig.defaults.max	todo	[900]	{}	
 geomap	fieldConfig.defaults.min	todo	[-900]	{}	
 geomap	fieldConfig.defaults.noValue	todo	["zzempty"]	{}	
@@ -709,7 +709,7 @@ nodeGraph	fieldConfig.defaults.decimals	n/a	[3]	{}	The panel switches this stand
 nodeGraph	fieldConfig.defaults.displayName	n/a	["zzname"]	{}	The panel switches this standard option off
 nodeGraph	fieldConfig.defaults.fieldMinMax	n/a	[true]	{}	The panel switches this standard option off
 nodeGraph	fieldConfig.defaults.filterable	n/a	[true]	{}	The panel switches this standard option off
-nodeGraph	fieldConfig.defaults.links	todo	[[{"title": "zzlink", "url": "https://example.com/zz"}]]	{}	
+nodeGraph	fieldConfig.defaults.links	done	[[{"title": "zzlink", "url": "https://example.com/zz"}]]	{}	
 nodeGraph	fieldConfig.defaults.mappings#range	n/a	[[{"type": "range", "options": {"from": 0, "to": 1000, "result": {"text": "zzrange", "color": "red"}}}]]	{}	The panel switches this standard option off
 nodeGraph	fieldConfig.defaults.mappings#regex	n/a	[[{"type": "regex", "options": {"pattern": ".*", "result": {"text": "zzregex", "color": "red"}}}]]	{}	The panel switches this standard option off
 nodeGraph	fieldConfig.defaults.mappings#special	n/a	[[{"type": "special", "options": {"match": "null", "result": {"text": "zznull", "color": "red"}}}]]	{}	The panel switches this standard option off
