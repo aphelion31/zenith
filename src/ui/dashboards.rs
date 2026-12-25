@@ -1753,6 +1753,7 @@ async fn screen(
         ..table::Page::default()
     });
     let bare: Vec<(String, String)> = pairs.iter().filter(|(k, _)| !table::owns(k)).cloned().collect();
+    let explores = platform::stored(&pool, "explore.enabled").await.as_deref() != Some("false");
     let mut queried = 0;
     let mut running = tokio::task::JoinSet::new();
     // What panels that link elsewhere need to know about this page.
@@ -1785,7 +1786,9 @@ async fn screen(
             .map(|id| flip(&path, &bare, "viewPanel", &id.to_string()));
         let explore = panel["id"]
             .as_u64()
-            .filter(|_| !solo && row.is_none() && panel["targets"].as_array().is_some_and(|t| !t.is_empty()))
+            .filter(|_| {
+                explores && !solo && row.is_none() && panel["targets"].as_array().is_some_and(|t| !t.is_empty())
+            })
             .map(|id| base.url(&format!("/explore/panel/{uid}/{id}?{time}&{chosen}")));
         let actions = panels::actions::buttons(&panel, &base.url(&format!("/d/{uid}")), &chosen);
         let id = panel["id"].as_i64();

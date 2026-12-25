@@ -2,7 +2,10 @@
 //! Dependencies: ui::explore (query cells), ui::dashboards (drawing), ui::markdown.
 //! Main functions: router (pages and /api/notebooks). Side effects: Saves notebooks, viewing runs their queries.
 
-use std::{collections::HashMap, time::SystemTime};
+use std::{
+    collections::{BTreeMap, HashMap},
+    time::SystemTime,
+};
 
 use askama::Template;
 use axum::{
