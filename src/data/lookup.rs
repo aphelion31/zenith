@@ -107,6 +107,11 @@ pub async fn cloudwatch(source: &DataSource, secrets: &Secrets, query: &Value) -
     };
     let region = query["region"].as_str().unwrap_or_default();
     let mut found = Vec::new();
+    // Namespaces of the source's own metrics, listed before any metric has arrived.
+    if lookup == "namespaces" {
+        let own = source.json_data["customMetricsNamespaces"].as_str().unwrap_or_default();
+        found.extend(own.split(',').map(str::trim).filter(|name| !name.is_empty()).map(same));
+    }
     let mut pages = limits().aws_list_metrics_pages;
     loop {
         let data = cloud::metrics_call(source, secrets, region, "ListMetrics", &body).await?;
