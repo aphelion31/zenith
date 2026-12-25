@@ -53,8 +53,8 @@ fn section<'a>(html: &'a str, title: &str) -> Option<&'a str> {
         let rest = &html[at..];
         return Some(&rest[..rest.find("</figure>").unwrap_or(rest.len())]);
     }
-    let at = html.find(&format!("<h2>{title}</h2>"))?;
-    let rest = &html[at + 4..];
+    let at = html.find(&format!(">{title}</h2>"))?;
+    let rest = &html[at..];
     Some(&rest[..rest.find("<h2").unwrap_or(rest.len())])
 }
 

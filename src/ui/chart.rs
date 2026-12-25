@@ -22,7 +22,7 @@ pub enum Kind {
 /// Points are (Unix seconds, value). `None` (or NaN, infinity) is a gap and is drawn as one.
 pub struct Series {
     pub name: String,
-    /// The column a series of one table row was read from, when it is named by the row.
+    /// The column a series of a table without times was read from, a whole one or one of its rows.
     pub row_of: Option<String>,
     pub points: Vec<(i64, Option<f64>)>,
 }
@@ -357,7 +357,10 @@ impl Chart {
                 };
                 Stat {
                     links: own.jumps(name, &raw, value.as_deref().unwrap_or_default(), &[]),
-                    trend: look.trend.then(|| sparkline(&values)).flatten(),
+                    // Rows of a table have no times to draw a trend over.
+                    trend: (look.trend && !self.series.iter().any(|s| s.name == *name && s.row_of.is_some()))
+                        .then(|| sparkline(&values))
+                        .flatten(),
                     change_level: change.as_deref().map_or("", |c: &str| {
                         match (look.change_colors, c.starts_with('-')) {
                             ("same", _) => class,
