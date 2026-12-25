@@ -350,17 +350,12 @@ fn cell(field: &Field, own: &Options, i: usize, span: (f64, f64), numbers: &[Opt
         _ if own.map(raw(&field.values, i).as_deref()).is_some() => Some(level.class()),
         _ => None,
     };
-    // A plain cell takes the colour of a mapping only, the other kinds that of the scheme and
-    // the thresholds too.
-    cell.level = match own.column.kind.as_str() {
-        "" | "auto" => painted.unwrap_or_default(),
-        _ => painted
-            .or_else(|| match own.by_series() {
-                true => own.paint_series(&field.name, numbers, 0),
-                false => own.paint(&field.name, number, 0),
-            })
-            .unwrap_or_else(|| level.class()),
-    };
+    cell.level = painted
+        .or_else(|| match own.by_series() {
+            true => own.paint_series(&field.name, numbers, 0),
+            false => own.paint(&field.name, number, 0),
+        })
+        .unwrap_or_else(|| level.class());
     if own.column.kind.contains("gauge") {
         let (low, high) = (own.min.unwrap_or(span.0.min(0.0)), own.max.unwrap_or(span.1));
         cell.fill = number
