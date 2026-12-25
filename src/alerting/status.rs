@@ -232,7 +232,9 @@ impl Row {
 /// Rules with their state, by group.
 pub async fn rules(me: Session, Shared(pool): Shared<PgPool>, Params(params): Pairs) -> Result<Json<Value>, Error> {
     let mut rows = load(&pool, &me).await?;
-    rows.retain(|row| row.wanted(&params));
+    let matchers: Option<Vec<Matcher>> = all(&params, "rule_matcher").into_iter().map(Matcher::parse).collect();
+    let matchers = matchers.ok_or_else(|| Error::new(StatusCode::BAD_REQUEST, "A rule matcher is invalid"))?;
+    rows.retain(|row| row.wanted(&params) && matchers.iter().all(|matcher| matcher.accepts(&row.spec.labels)));
     let limit = |name| one(&params, name).and_then(|v| v.parse::<usize>().ok());
     let group_limit = limit("group_limit")
         .or_else(|| limit("max_groups"))
