@@ -132,6 +132,13 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("feedUrl", "Feed address, RSS or Atom", Input::Text),
         ],
         "logstable" => &[
+            ("fieldConfig.defaults.decimals", "Decimals", Input::Number),
+            ("fieldConfig.defaults.min", "Lowest value of the scale", Input::Decimal),
+            ("fieldConfig.defaults.max", "Highest value of the scale", Input::Decimal),
+            ("fieldConfig.defaults.noValue", "Words for a missing value", Input::Text),
+            ("showControls", "Offer the lines as a file", Input::Flag(false)),
+            ("permalinkedLogId", "Id of the line to mark", Input::Text),
+            ("logDetailsWidth", "Width of the labels column in pixels", Input::Number),
             ("showCopyLogLink", "Link to each line", Input::Flag(true)),
             (
                 "hoverOverflow",
@@ -688,12 +695,24 @@ fn specs(kind: &str) -> &'static [Spec] {
                 ]),
             ),
             ("showPercentChange", "Show the change in percent", Input::Flag(false)),
+            ("text.percentSize", "Change size in pixels", Input::Number),
             ("fieldConfig.defaults.decimals", "Decimals", Input::Number),
             ("fieldConfig.defaults.min", "Lowest value of the scale", Input::Decimal),
             ("fieldConfig.defaults.max", "Highest value of the scale", Input::Decimal),
             ("fieldConfig.defaults.noValue", "Words for a missing value", Input::Text),
         ],
         "gauge" => &[
+            ("sparkline", "Trend line", Input::Flag(false)),
+            (
+                "textMode",
+                "Text",
+                Input::Choice(&[
+                    ("auto", "Name and value"),
+                    ("value", "Value"),
+                    ("name", "Name"),
+                    ("none", "Nothing"),
+                ]),
+            ),
             (
                 "shape",
                 "Style",
@@ -765,12 +784,27 @@ fn specs(kind: &str) -> &'static [Spec] {
             ),
             ("showThresholdMarkers", "Show threshold bands", Input::Flag(true)),
             ("showThresholdLabels", "Write threshold values", Input::Flag(false)),
+            (
+                "effects.gradient",
+                "Shade from threshold to threshold",
+                Input::Flag(false),
+            ),
             ("fieldConfig.defaults.decimals", "Decimals", Input::Number),
             ("fieldConfig.defaults.min", "Lowest value of the scale", Input::Decimal),
             ("fieldConfig.defaults.max", "Highest value of the scale", Input::Decimal),
             ("fieldConfig.defaults.noValue", "Words for a missing value", Input::Text),
         ],
         "bargauge" => &[
+            (
+                "textMode",
+                "Text",
+                Input::Choice(&[
+                    ("auto", "Name and value"),
+                    ("value", "Value"),
+                    ("name", "Name"),
+                    ("none", "Nothing"),
+                ]),
+            ),
             (
                 "sizing",
                 "Size",
@@ -879,23 +913,167 @@ fn specs(kind: &str) -> &'static [Spec] {
                 ]),
             ),
             ("pieType", "Shape", Input::Choice(&[("pie", "Pie"), ("donut", "Donut")])),
+            (
+                "fieldConfig.defaults.custom.hideFrom.viz",
+                "Keep out of the drawing",
+                Input::Flag(false),
+            ),
+            (
+                "sort",
+                "Order of the slices",
+                Input::Choice(&[
+                    ("desc", "Largest first"),
+                    ("asc", "Smallest first"),
+                    ("none", "As queried"),
+                ]),
+            ),
+            (
+                "fieldConfig.defaults.custom.hideFrom.legend",
+                "Keep out of the legend",
+                Input::Flag(false),
+            ),
+            (
+                "fieldConfig.defaults.custom.hideFrom.tooltip",
+                "Hide on hover",
+                Input::Flag(false),
+            ),
             ("displayLabels", "Words on slices: name, value, percent", Input::List),
-            (
-                "legend.displayMode",
-                "Legend",
-                Input::Choice(&[("list", "List"), ("table", "Table"), ("hidden", "Hidden")]),
-            ),
-            (
-                "legend.placement",
-                "Legend place",
-                Input::Choice(&[("bottom", "Below"), ("right", "Right")]),
-            ),
             ("fieldConfig.defaults.decimals", "Decimals", Input::Number),
             ("fieldConfig.defaults.min", "Lowest value of the scale", Input::Decimal),
             ("fieldConfig.defaults.max", "Highest value of the scale", Input::Decimal),
             ("fieldConfig.defaults.noValue", "Words for a missing value", Input::Text),
         ],
         "table" => &[
+            (
+                "fieldConfig.defaults.custom.displayMode",
+                "Cells, older form",
+                Input::Text,
+            ),
+            ("showRowNumbers", "Number the rows", Input::Flag(false)),
+            ("zebraStriping", "Shade every other row", Input::Flag(false)),
+            ("showTypeIcons", "Sign of the type in the header", Input::Flag(false)),
+            (
+                "showColumnsSidebar",
+                "List the columns to show or hide",
+                Input::Flag(false),
+            ),
+            ("pageSize", "Rows on a page", Input::Number),
+            ("maxRowHeight", "Tallest row in pixels", Input::Number),
+            (
+                "fieldConfig.defaults.filterable",
+                "Offer to show only one value",
+                Input::Flag(false),
+            ),
+            (
+                "fieldConfig.defaults.fieldMinMax",
+                "Each column has its own scale",
+                Input::Flag(false),
+            ),
+            (
+                "fieldConfig.defaults.custom.hideFrom.viz",
+                "Keep out of the table",
+                Input::Flag(false),
+            ),
+            (
+                "fieldConfig.defaults.custom.hideHeader",
+                "Hide the column name",
+                Input::Flag(false),
+            ),
+            (
+                "fieldConfig.defaults.custom.hideable",
+                "Columns can be hidden",
+                Input::Flag(true),
+            ),
+            (
+                "fieldConfig.defaults.custom.sortable",
+                "Columns can be sorted",
+                Input::Flag(true),
+            ),
+            (
+                "fieldConfig.defaults.custom.minWidth",
+                "Least column width in pixels",
+                Input::Number,
+            ),
+            (
+                "fieldConfig.defaults.custom.wrapText",
+                "Wrap long values",
+                Input::Flag(false),
+            ),
+            (
+                "fieldConfig.defaults.custom.wrapHeaderText",
+                "Wrap long column names",
+                Input::Flag(false),
+            ),
+            (
+                "fieldConfig.defaults.custom.tooltip.field",
+                "Column shown when pointing at a cell",
+                Input::Text,
+            ),
+            (
+                "fieldConfig.defaults.custom.tooltip.placement",
+                "Side of that note",
+                Input::Choice(&[
+                    ("auto", "Automatic"),
+                    ("top", "Above"),
+                    ("right", "Right"),
+                    ("bottom", "Below"),
+                    ("left", "Left"),
+                ]),
+            ),
+            (
+                "fieldConfig.defaults.custom.cellOptions.mode",
+                "Cell style",
+                Input::Choice(&[
+                    ("gradient", "Gradient"),
+                    ("basic", "Plain"),
+                    ("lcd", "Segments, for bars"),
+                ]),
+            ),
+            (
+                "fieldConfig.defaults.custom.cellOptions.applyToRow",
+                "Colour the whole row",
+                Input::Flag(false),
+            ),
+            (
+                "fieldConfig.defaults.custom.cellOptions.valueDisplayMode",
+                "Value beside a bar",
+                Input::Choice(&[("color", "Coloured"), ("text", "Plain"), ("hidden", "Hidden")]),
+            ),
+            (
+                "fieldConfig.defaults.custom.cellOptions.hideValue",
+                "Sparkline without the value",
+                Input::Flag(false),
+            ),
+            (
+                "fieldConfig.defaults.custom.cellOptions.lineWidth",
+                "Sparkline width",
+                Input::Decimal,
+            ),
+            (
+                "fieldConfig.defaults.custom.cellOptions.fillOpacity",
+                "Sparkline fill, 0 to 100",
+                Input::Number,
+            ),
+            (
+                "fieldConfig.defaults.custom.cellOptions.alt",
+                "Picture description",
+                Input::Text,
+            ),
+            (
+                "fieldConfig.defaults.custom.cellOptions.title",
+                "Picture title",
+                Input::Text,
+            ),
+            (
+                "fieldConfig.defaults.custom.cellOptions.syntaxHighlighting",
+                "Highlight JSON",
+                Input::Flag(true),
+            ),
+            (
+                "fieldConfig.defaults.custom.cellOptions.dynamicHeight",
+                "Rows grow with Markdown",
+                Input::Flag(false),
+            ),
             (
                 "fieldConfig.defaults.custom.inspect",
                 "Open a cell value in a window",
@@ -943,6 +1121,12 @@ fn specs(kind: &str) -> &'static [Spec] {
                 "Cells",
                 Input::Choice(&[
                     ("auto", "Text"),
+                    ("color-text", "Coloured text"),
+                    ("sparkline", "Trend line"),
+                    ("data-links", "Data links"),
+                    ("image", "Picture"),
+                    ("pill", "Labels in a row"),
+                    ("markdown", "Markdown"),
                     ("color-background", "Coloured background"),
                     ("gauge", "Bar"),
                     ("json-view", "JSON"),
@@ -1057,6 +1241,8 @@ fn specs(kind: &str) -> &'static [Spec] {
             ),
         ],
         "logs" => &[
+            ("showControls", "Offer the lines as a file", Input::Flag(false)),
+            ("noInteractions", "Turn off searching and filtering", Input::Flag(false)),
             (
                 "showLogAttributes",
                 "Attributes on OpenTelemetry lines",
@@ -1373,12 +1559,24 @@ const NAMED: &[Spec] = &[("fieldConfig.defaults.displayName", "Name of the value
 
 /// What the kinds that show one value per series share.
 const VALUES: &[Spec] = &[
+    (
+        "fieldConfig.defaults.fieldMinMax",
+        "Each value has its own scale",
+        Input::Flag(false),
+    ),
     ("reduceOptions.values", "Every reading on its own", Input::Flag(false)),
     ("reduceOptions.limit", "Most readings shown", Input::Number),
     ("reduceOptions.fields", "Columns read, a pattern", Input::Text),
     ("text.titleSize", "Name size in pixels", Input::Number),
     ("text.valueSize", "Value size in pixels", Input::Number),
 ];
+
+/// Which reading of a series picks its colour.
+const SERIES_BY: &[Spec] = &[(
+    "fieldConfig.defaults.color.seriesBy",
+    "Colour taken from",
+    Input::Choice(&[("last", "Latest"), ("min", "Lowest"), ("max", "Highest")]),
+)];
 
 /// The boxes of a kind, its own and the shared ones.
 fn boxes(kind: &str) -> impl Iterator<Item = &'static Spec> {
@@ -1392,11 +1590,11 @@ fn boxes(kind: &str) -> impl Iterator<Item = &'static Spec> {
     };
     // A kind that gets one of these is added here, not given boxes of its own.
     let legend: &[Spec] = match kind {
-        "timeseries" | "trend" | "candlestick" | "xychart" | "barchart" => LEGEND,
+        "timeseries" | "trend" | "candlestick" | "xychart" | "barchart" | "piechart" | "bargauge" => LEGEND,
         _ => &[],
     };
     let tooltip: &[Spec] = match kind {
-        "timeseries" | "trend" | "candlestick" | "xychart" | "barchart" => TOOLTIP,
+        "timeseries" | "trend" | "candlestick" | "xychart" | "barchart" | "piechart" => TOOLTIP,
         _ => &[],
     };
     let axis: &[Spec] = match kind {
@@ -1424,6 +1622,10 @@ fn boxes(kind: &str) -> impl Iterator<Item = &'static Spec> {
         "trend" => specs("timeseries"),
         _ => &[],
     };
+    let by: &[Spec] = match kind {
+        "stat" | "gauge" | "bargauge" | "piechart" | "table" => SERIES_BY,
+        _ => &[],
+    };
     specs(kind)
         .iter()
         .chain(over)
@@ -1431,6 +1633,7 @@ fn boxes(kind: &str) -> impl Iterator<Item = &'static Spec> {
         .chain(timed)
         .chain(field)
         .chain(drawn)
+        .chain(by)
         .chain(values)
         .chain(named)
         .chain(legend)
