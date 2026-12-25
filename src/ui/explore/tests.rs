@@ -756,7 +756,7 @@ async fn elasticsearch_counts_its_own_volume(pool: PgPool) {
             json!({ "hits": { "hits": [{ "_id": "1", "_index": "logs",
                 "_source": { "@timestamp": "2023-11-14T22:15:00Z", "message": "disk full", "level": "error" } }] } })
         };
-        axum::Json(json!({ "responses": [answer] }))
+        axum::Json(answer)
     };
     let app = axum::Router::new().fallback(reply);
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -768,7 +768,7 @@ async fn elasticsearch_counts_its_own_volume(pool: PgPool) {
     let logs = "/explore?source=es&view=logs&from=1700000000000&to=1700003600000&q=disk";
     let (_, _, html) = send(&pool, "superadmin", logs, None).await;
     assert!(
-        html.contains("Log volume") && html.contains(" 41<") && html.contains("disk"),
+        html.contains("Log volume") && html.contains(" 41<") && html.contains("disk full"),
         "{html}"
     );
 }

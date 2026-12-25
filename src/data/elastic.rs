@@ -494,9 +494,9 @@ fn name_log_fields(source: &DataSource, frame: &mut Frame) {
         let at = frame.fields.iter().position(|f| f.name == level).unwrap_or(at);
         frame.fields[at].name = "level".into();
     }
-    if let Some(message) = named("logMessageField")
-        && let Some(at) = frame.fields.iter().position(|f| f.name == message)
-    {
+    // Without a configured field a `message` is the line, not whichever text sorts first.
+    let message = named("logMessageField").unwrap_or("message");
+    if let Some(at) = frame.fields.iter().position(|f| f.name == message) {
         let line = frame.fields.remove(at);
         let after_time = usize::from(!frame.fields.is_empty());
         frame.fields.insert(after_time, line);
