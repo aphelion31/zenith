@@ -62,11 +62,11 @@ fn paths<'a>(source: &str, argument: &'a str) -> (Vec<String>, &'a str) {
     (constant(source, name), rest)
 }
 
-fn scan(folder: &Path, out: &mut BTreeSet<(String, String)>) {
+fn scan(folder: &Path, prefix: &str, out: &mut BTreeSet<(String, String)>) {
     for entry in std::fs::read_dir(folder).unwrap() {
         let path = entry.unwrap().path();
         if path.is_dir() {
-            scan(&path, out);
+            scan(&path, prefix, out);
             continue;
         }
         let name = path.to_string_lossy();
@@ -82,7 +82,7 @@ fn scan(folder: &Path, out: &mut BTreeSet<(String, String)>) {
                 continue;
             }
             let (paths, handlers) = paths(&source, argument);
-            for path in paths.iter().filter(|path| path.starts_with("/api/")) {
+            for path in paths.iter().filter(|path| path.starts_with(prefix)) {
                 let before = out.len();
                 for method in METHODS {
                     let opens = format!("{method}(");
@@ -101,16 +101,20 @@ fn scan(folder: &Path, out: &mut BTreeSet<(String, String)>) {
 
 fn routes() -> BTreeSet<(String, String)> {
     let mut out = BTreeSet::new();
-    scan(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut out);
+    scan(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), "/api/", &mut out);
     out
 }
 
 /// Ask as `who`, `None` without a session.
 async fn ask(pool: &PgPool, method: &str, path: &str, who: Option<&str>, body: &Value) -> (u16, String) {
-    let mut request = Request::builder()
-        .method(method)
-        .uri(path)
-        .header(header::CONTENT_TYPE, "application/json");
+    let mut request = Request::builder().method(method).uri(path).header(
+        header::CONTENT_TYPE,
+        if path.starts_with("/api/") {
+            "application/json"
+        } else {
+            "application/x-www-form-urlencoded"
+        },
+    );
     if let Some(who) = who {
         let now = std::time::SystemTime::now()
             .duration_since(std::time::SystemTime::UNIX_EPOCH)
@@ -122,8 +126,10 @@ async fn ask(pool: &PgPool, method: &str, path: &str, who: Option<&str>, body: &
     }
     let body = if method == "GET" {
         String::new()
-    } else {
+    } else if path.starts_with("/api/") {
         body.to_string()
+    } else {
+        form(body)
     };
     let state = AppState {
         pool: pool.clone(),
@@ -235,7 +241,7 @@ async fn setup(pool: &PgPool) {
         let (status, out) = call(pool, "POST", path, ADMIN, Some(body)).await;
         assert!(status < 300, "{path}: {status} {out}");
     }
-    for who in ["viewer", "editor", "outsider"] {
+    for who in ["viewer", "editor", "outsider", "stranger"] {
         ask(pool, "GET", "/api/user", Some(who), &Value::Null).await;
     }
     for sql in [
@@ -243,11 +249,25 @@ async fn setup(pool: &PgPool) {
         "UPDATE org_member m SET role = 'Viewer' FROM account a WHERE a.id = m.account_id AND a.email = 'viewer@example.com'",
         "UPDATE org_member m SET role = 'Admin', org_id = (SELECT id FROM org WHERE name = 'Other')
          FROM account a WHERE a.id = m.account_id AND a.email = 'outsider@example.com'",
+        "UPDATE org_member m SET role = 'Viewer', org_id = (SELECT id FROM org WHERE name = 'Other')
+         FROM account a WHERE a.id = m.account_id AND a.email = 'stranger@example.com'",
         "UPDATE account SET current_org_id = (SELECT id FROM org WHERE name = 'Other')
-         WHERE email = 'outsider@example.com'",
+         WHERE email IN ('outsider@example.com', 'stranger@example.com')",
     ] {
         sqlx::query(sql).execute(pool).await.unwrap();
     }
+}
+
+/// What stands in for each name of a path.
+async fn ids(pool: &PgPool) -> Value {
+    let id = |sql: &'static str| sqlx::query_scalar::<_, String>(sql).fetch_one(pool);
+    let team = id("SELECT id::text FROM team").await.unwrap();
+    let org = id("SELECT min(id)::text FROM org").await.unwrap();
+    let robot = id("SELECT id::text FROM account WHERE is_service").await.unwrap();
+    json!({ "id": "1", "teamId": team, "team": team, "orgId": org, "org_id": org,
+        "userId": "1", "user_id": "1", "user": "1", "robot": robot, "resource": "datasources",
+        "role": "Viewer", "panel": "1", "token_id": "1", "version": "1", "other": "1",
+        "z": "1", "x": "1", "y": "1" })
 }
 
 /// What the first org holds, one hash per table.
@@ -367,14 +387,7 @@ async fn every_api_route_asks_for_what_the_table_says(pool: PgPool) {
     );
 
     setup(&pool).await;
-    let id = |sql: &'static str| sqlx::query_scalar::<_, String>(sql).fetch_one(&pool);
-    let team = id("SELECT id::text FROM team").await.unwrap();
-    let org = id("SELECT min(id)::text FROM org").await.unwrap();
-    let robot = id("SELECT id::text FROM account WHERE is_service").await.unwrap();
-    let ids = json!({ "id": "1", "teamId": team, "team": team, "orgId": org, "org_id": org,
-        "userId": "1", "user_id": "1", "user": "1", "robot": robot, "resource": "datasources",
-        "role": "Viewer", "panel": "1", "token_id": "1", "version": "1", "other": "1",
-        "z": "1", "x": "1", "y": "1" });
+    let ids = ids(&pool).await;
 
     let mut answers = std::collections::BTreeMap::<&(String, String), [u16; 4]>::new();
     let mut problems = Vec::new();
@@ -414,4 +427,107 @@ async fn every_api_route_asks_for_what_the_table_says(pool: PgPool) {
         }
     }
     assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+/// Every route of `src/ui` outside `/api`.
+fn pages() -> BTreeSet<(String, String)> {
+    let mut out = BTreeSet::new();
+    scan(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src/ui"), "/", &mut out);
+    out.retain(|(_, path)| !path.starts_with("/api/"));
+    out
+}
+
+fn form(body: &Value) -> String {
+    let encode = |text: &str| -> String {
+        text.bytes()
+            .map(|b| match b {
+                b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' => char::from(b).to_string(),
+                _ => format!("%{b:02X}"),
+            })
+            .collect()
+    };
+    let pairs = body.as_object().into_iter().flatten();
+    pairs
+        .map(|(name, value)| format!("{}={}", encode(name), encode(value.as_str().unwrap_or_default())))
+        .collect::<Vec<_>>()
+        .join("&")
+}
+
+/// Adds what the form extractor misses, `false` when it says nothing usable.
+fn mend_form(body: &mut Value, complaint: &str) -> bool {
+    let Some((_, detail)) = complaint.split_once("form body: ") else {
+        return false;
+    };
+    if let Some((_, rest)) = detail.split_once("missing field `") {
+        let name = rest.split('`').next().unwrap_or_default();
+        body[name] = json!("mk");
+        return true;
+    }
+    let Some((name, problem)) = detail.split_once(": ") else {
+        return false;
+    };
+    body[name] = json!(if problem.contains("digit") { "1" } else { "true" });
+    true
+}
+
+#[sqlx::test]
+async fn discover_pages(pool: PgPool) {
+    setup(&pool).await;
+    let ids = ids(&pool).await;
+    let all = pages();
+    let mut answers = std::collections::BTreeMap::<&(String, String), [(u16, String); 6]>::new();
+    let before = digest(&pool).await;
+    for (place, who) in [
+        (1, Some("outsider")),
+        (4, Some("stranger")),
+        (0, None),
+        (2, Some("viewer")),
+        (3, Some("editor")),
+        (5, Some("superadmin")),
+    ] {
+        for method in ["GET", "POST"] {
+            for route in all.iter().filter(|(m, _)| m == method) {
+                let (method, path) = route;
+                let mut body = json!({});
+                let mut got = (0, String::new());
+                for _ in 0..20 {
+                    got = ask(&pool, method, &filled(&ids, path), who, &body).await;
+                    if got.0 != 422 || !mend_form(&mut body, &got.1) {
+                        break;
+                    }
+                }
+                let mark = if got.1.contains(MARK) { "!" } else { "" };
+                let note = if got.0 >= 400 || method == "POST" {
+                    got.1
+                        .split("<main")
+                        .last()
+                        .unwrap_or_default()
+                        .replace(['\n', '\t'], " ")
+                } else {
+                    String::new()
+                };
+                let sent = if body == json!({}) {
+                    String::new()
+                } else {
+                    body.to_string()
+                };
+                answers.entry(route).or_default()[place] = (
+                    got.0,
+                    format!(
+                        "{}{mark}\t{sent}\t{}",
+                        got.0,
+                        note.chars().take(160).collect::<String>()
+                    ),
+                );
+            }
+        }
+        if place == 4 {
+            assert_eq!(before, digest(&pool).await, "another org changed something");
+        }
+    }
+    for ((method, path), got) in answers {
+        let statuses: Vec<_> = got.iter().map(|g| g.1.split('\t').next().unwrap()).collect();
+        println!("MATRIX\t{method}\t{path}\t{}\t{}", statuses.join("\t"), got[3].1);
+    }
+    panic!("discovery");
 }
