@@ -74,6 +74,15 @@ fn contents(board: &Value, selected: Option<u64>) -> Vec<Group> {
 
 /// Duplicate or remove selected panels, including panels held by collapsed rows.
 fn edit_panels(board: &mut Value, selected: &HashSet<u64>, duplicate: bool) -> Result<(), &'static str> {
+    fn count(panels: &[Value], id: u64) -> usize {
+        panels
+            .iter()
+            .map(|panel| {
+                usize::from(panel["id"].as_u64() == Some(id))
+                    + panel["panels"].as_array().map_or(0, |inside| count(inside, id))
+            })
+            .sum()
+    }
     fn maximum(panels: &[Value]) -> u64 {
         panels
             .iter()
@@ -111,6 +120,9 @@ fn edit_panels(board: &mut Value, selected: &HashSet<u64>, duplicate: bool) -> R
         Ok(())
     }
     let panels = board["panels"].as_array_mut().ok_or("Dashboard has no panels")?;
+    if selected.iter().any(|id| count(panels, *id) != 1) {
+        return Err("Panel id is missing or ambiguous");
+    }
     let mut next = maximum(panels);
     apply(panels, selected, duplicate, &mut next)
 }
@@ -246,5 +258,14 @@ mod tests {
         edit_panels(&mut board, &HashSet::from([2, 11]), false).unwrap();
         assert_eq!(board["panels"][0]["panels"][0]["id"], 10);
         assert_eq!(board["panels"].as_array().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn refuses_ambiguous_or_missing_ids_without_changing_the_board() {
+        let mut board = json!({"panels": [{"id": 2}, {"id": 2}]});
+        let before = board.clone();
+        assert!(edit_panels(&mut board, &HashSet::from([2]), false).is_err());
+        assert!(edit_panels(&mut board, &HashSet::from([3]), false).is_err());
+        assert_eq!(board, before);
     }
 }

@@ -4,7 +4,7 @@
 {% block content %}
 <div class="heading">
   <h1>Settings of {{ title }}</h1>
-  <span class="actions"><a class="btn" data-variant="outline" href="{{ shell.base.url("/dashboard/manage/") }}{{ uid }}">Folder and access</a> <a class="btn" data-variant="outline" href="{{ back }}">Back to dashboard</a></span>
+  <span class="actions"><a class="btn" data-variant="outline" href="{{ shell.base.url("/dashboard/arrange/") }}{{ uid }}">Dashboard contents</a> <a class="btn" data-variant="outline" href="{{ shell.base.url("/dashboard/manage/") }}{{ uid }}">Folder and access</a> <a class="btn" data-variant="outline" href="{{ back }}">Back to dashboard</a></span>
 </div>
 <nav class="ranges" aria-label="Settings">
   {% for (key, label) in tabs %}<a href="?tab={{ key }}"{% if *key == tab %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
