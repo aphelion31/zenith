@@ -722,3 +722,36 @@ pub(crate) async fn restore(
     };
     Ok(Json(write(&pool, &me, draft).await?))
 }
+
+/// Restore a version only if the dashboard has not changed since the form was shown.
+pub(crate) async fn restore_checked(
+    pool: &PgPool,
+    me: &Session,
+    uid: &str,
+    version: i32,
+    expected: i32,
+    message: &str,
+) -> Result<(), Error> {
+    me.require_editor()?;
+    permissions::dashboard(pool, me, uid, permissions::EDIT).await?;
+    let mut data = stored(pool, me, uid, version).await?["data"].take();
+    let folder: Option<i64> = sqlx::query_scalar("SELECT folder_id FROM dashboard WHERE org_id = $1 AND uid = $2")
+        .bind(me.org_id)
+        .bind(uid)
+        .fetch_one(pool)
+        .await?;
+    data["version"] = json!(expected);
+    write(
+        pool,
+        me,
+        Draft {
+            data,
+            folder,
+            message: message.to_owned(),
+            overwrite: false,
+            restored_from: Some(version),
+        },
+    )
+    .await?;
+    Ok(())
+}

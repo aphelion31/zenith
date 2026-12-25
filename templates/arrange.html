@@ -7,6 +7,7 @@
 {% if groups.is_empty() %}<p>Nothing here yet.</p>{% endif %}
 <form method="post" action="{{ action }}">
 <input type="hidden" name="version" value="{{ version }}">
+<div class="actions">{% if undo.is_some() %}<button class="btn" data-variant="outline" type="submit" name="operation" value="undo">Undo</button>{% endif %} {% if redo.is_some() %}<button class="btn" data-variant="outline" type="submit" name="operation" value="redo">Redo</button>{% endif %}</div>
 {% for group in groups %}
 {% if !group.name.is_empty() %}<h3 translate="no">{{ group.name }}</h3>{% endif %}
 <ul>

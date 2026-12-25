@@ -224,6 +224,50 @@ fn move_to_tab(board: &mut Value, selected: &HashSet<u64>, tab: &str) -> Result<
     Ok(())
 }
 
+#[derive(Default)]
+struct History {
+    past: Vec<i32>,
+    future: Vec<i32>,
+}
+
+impl History {
+    fn apply(&mut self, version: i32, restored: Option<i32>, message: &str) {
+        match message {
+            "Arrange undo" if self.past.len() > 1 && restored == self.past.get(self.past.len() - 2).copied() => {
+                if let Some(old) = self.past.pop() {
+                    self.future.push(old);
+                }
+            }
+            "Arrange redo" if restored == self.future.last().copied() && restored.is_some() => {
+                if let Some(next) = self.future.pop() {
+                    self.past.push(next);
+                }
+            }
+            _ => {
+                self.past.push(version);
+                self.future.clear();
+            }
+        }
+    }
+    fn targets(&self) -> (Option<i32>, Option<i32>) {
+        (
+            self.past.len().checked_sub(2).and_then(|i| self.past.get(i).copied()),
+            self.future.last().copied(),
+        )
+    }
+}
+
+async fn history(pool: &PgPool, me: &Session, uid: &str) -> Result<History, Error> {
+    let rows: Vec<(i32, Option<i32>, String)> = sqlx::query_as(
+        "SELECT v.version, v.restored_from, v.message FROM dashboard_version v JOIN dashboard d ON d.id = v.dashboard_id WHERE d.org_id = $1 AND d.uid = $2 ORDER BY v.version")
+        .bind(me.org_id).bind(uid).fetch_all(pool).await?;
+    let mut history = History::default();
+    for (version, restored, message) in rows {
+        history.apply(version, restored, &message);
+    }
+    Ok(history)
+}
+
 #[derive(Template)]
 #[template(path = "arrange.html")]
 struct Page {
@@ -234,6 +278,8 @@ struct Page {
     version: i64,
     groups: Vec<Group>,
     destinations: Vec<(String, String)>,
+    undo: Option<i32>,
+    redo: Option<i32>,
 }
 
 async fn show(
@@ -258,8 +304,8 @@ async fn show(
         return problem(base, StatusCode::FORBIDDEN);
     }
     let Json(hits) = match search::search(
-        me,
-        State(pool),
+        me.clone(),
+        State(pool.clone()),
         Query(vec![
             ("permission".into(), "Edit".into()),
             ("type".into(), "dash-db".into()),
@@ -279,6 +325,10 @@ async fn show(
             (id != uid).then(|| (id.to_owned(), hit["title"].as_str().unwrap_or_default().to_owned()))
         })
         .collect();
+    let (undo, redo) = match history(&pool, &me, &uid).await {
+        Ok(h) => h.targets(),
+        Err(e) => return problem(base, e.status()),
+    };
     let board = &found["dashboard"];
     let view = Page {
         shell,
@@ -288,6 +338,8 @@ async fn show(
         version: board["version"].as_i64().unwrap_or_default(),
         groups: contents(board, params.get("panel").and_then(|v| v.parse().ok())),
         destinations,
+        undo,
+        redo,
     };
     page(StatusCode::OK, &view)
 }
@@ -307,6 +359,22 @@ async fn change(
             return Err(Error::new(StatusCode::FORBIDDEN, "Dashboard cannot be edited"));
         }
         let operation = form.get("operation").map(String::as_str).unwrap_or_default();
+        if operation == "undo" || operation == "redo" {
+            let expected = form
+                .get("version")
+                .and_then(|v| v.parse::<i32>().ok())
+                .ok_or(Error::new(StatusCode::BAD_REQUEST, "Version required"))?;
+            let (undo, redo) = history(&pool, &me, &uid).await?.targets();
+            let target = if operation == "undo" { undo } else { redo }
+                .ok_or(Error::new(StatusCode::BAD_REQUEST, "No version to restore"))?;
+            let message = if operation == "undo" {
+                "Arrange undo"
+            } else {
+                "Arrange redo"
+            };
+            store::restore_checked(&pool, &me, &uid, target, expected, message).await?;
+            return Ok(());
+        }
         if !["duplicate", "remove", "copy", "move-tab"].contains(&operation) {
             return Err(Error::new(StatusCode::BAD_REQUEST, "Unknown action"));
         }
@@ -470,6 +538,23 @@ mod tests {
         assert_eq!(rows, before);
     }
 
+    #[test]
+    fn history_undo_redo_and_new_edit_clear_redo() {
+        let mut state = History::default();
+        state.apply(1, None, "");
+        state.apply(2, None, "");
+        state.apply(3, None, "");
+        assert_eq!(state.targets(), (Some(2), None));
+        state.apply(4, Some(2), "Arrange undo");
+        assert_eq!(state.targets(), (Some(1), Some(3)));
+        state.apply(5, Some(1), "Arrange undo");
+        assert_eq!(state.targets(), (None, Some(2)));
+        state.apply(6, Some(2), "Arrange redo");
+        assert_eq!(state.targets(), (Some(1), Some(3)));
+        state.apply(7, None, "Edited");
+        assert_eq!(state.targets(), (Some(2), None));
+    }
+
     #[sqlx::test]
     async fn selected_panels_save_as_versions_and_removal_requires_confirmation(pool: PgPool) {
         use crate::access::testing::root;
@@ -508,6 +593,26 @@ mod tests {
         let saved = root(&pool, "GET", "/api/dashboards/uid/arrange-test", json!(null)).await;
         assert_eq!(saved["dashboard"]["panels"].as_array().unwrap().len(), 2);
         assert_eq!(saved["dashboard"]["version"], 2);
+        assert_eq!(
+            send(&pool, "superadmin", path, Some("version=2&operation=undo"))
+                .await
+                .0,
+            303
+        );
+        let undone = root(&pool, "GET", "/api/dashboards/uid/arrange-test", json!(null)).await;
+        assert_eq!(undone["dashboard"]["panels"].as_array().unwrap().len(), 1);
+        assert_eq!(
+            send(&pool, "superadmin", path, Some("version=2&operation=redo"))
+                .await
+                .0,
+            412
+        );
+        assert_eq!(
+            send(&pool, "superadmin", path, Some("version=3&operation=redo"))
+                .await
+                .0,
+            303
+        );
         root(
             &pool,
             "POST",
@@ -522,7 +627,7 @@ mod tests {
                 &pool,
                 "superadmin",
                 path,
-                Some("version=2&panel-1=1&operation=copy&destination=arrange-target")
+                Some("version=4&panel-1=1&operation=copy&destination=arrange-target")
             )
             .await
             .0,
