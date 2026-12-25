@@ -346,3 +346,19 @@ async fn evaluation_can_be_turned_off_for_an_org_or_all(pool: PgPool) {
     assert!(!evaluated("unified_alerting.disabled_orgs", "7, 1").await);
     assert!(evaluated("unified_alerting.disabled_orgs", "7").await);
 }
+
+#[sqlx::test]
+async fn an_imported_alertmanager_file_is_read_only_until_promoted(pool: PgPool) {
+    let config = "route: { receiver: team }\nreceivers: [{ name: team, webhook_configs: [{ url: 'http://x.test' }] }]";
+    let body = json!({ "alertmanager_config": config }).to_string();
+    let headers = [("x-grafana-alerting-config-identifier", "old")];
+    let (status, reply) = send(&pool, "POST", "/convert/api/v1/alerts", &headers, &body).await;
+    assert_eq!(status, 202, "{reply}");
+    let points = "/api/v1/provisioning/contact-points";
+    let found = call(&pool, "GET", points, ADMIN, None).await.1;
+    assert_eq!(found[0]["provenance"], "converted_prometheus", "{found}");
+    let promote = "/convert/api/v1/alerts/old/promote";
+    assert_eq!(send(&pool, "POST", promote, &[], "").await.0, 202);
+    assert_eq!(call(&pool, "GET", points, ADMIN, None).await.1[0]["provenance"], "");
+    assert_eq!(send(&pool, "POST", promote, &[], "").await.0, 404);
+}

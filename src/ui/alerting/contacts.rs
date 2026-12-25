@@ -483,6 +483,9 @@ pub(super) async fn delete(
         Ok(ready) => ready,
         Err(status) => return problem(base, status),
     };
+    if let Err(error) = crate::alerting::provenance::unlocked(&pool, me.org_id, "contact", &uid).await {
+        return listing(base, pool, me, shell, Some(Err(error.to_string()))).await;
+    }
     match contact_points::remove(me.clone(), State(pool.clone()), Path(uid)).await {
         Ok(_) => Redirect::to(&base.url("/alerting/contacts")).into_response(),
         Err(error) => listing(base, pool, me, shell, Some(Err(error.to_string()))).await,
@@ -734,6 +737,11 @@ async fn submit(
     let Ok(point) = point else {
         return problem(base, StatusCode::BAD_REQUEST);
     };
+    if let Some(uid) = &uid
+        && let Err(error) = crate::alerting::provenance::unlocked(&pool, me.org_id, "contact", uid).await
+    {
+        return editor(&base, shell, Some(uid), draft, error.to_string(), error.status());
+    }
     let done = match &uid {
         Some(uid) => contact_points::update(me, State(pool), Path(uid.clone()), Json(point))
             .await
