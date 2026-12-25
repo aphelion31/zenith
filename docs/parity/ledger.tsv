@@ -2068,7 +2068,7 @@ toggle	plugins.useMTPlugins	n/a	No plugin runtime to switch
 toggle	pluginsAutoUpdate	n/a	No plugin runtime to switch
 toggle	pluginsForceTls13	n/a	No plugin runtime to switch
 toggle	preferLibraryPanelTitle	done
-toggle	preserveDashboardStateWhenNavigating	todo	Dashboard links keep time and variables when they ask to, going to another dashboard through the list or the search does not
+toggle	preserveDashboardStateWhenNavigating	done	The menu, the list and the search carry the time range and variables of a dashboard to the next one
 toggle	profilesHeatmap	todo	Needs Pyroscope's heatmap query, whose request and answer are not in our reference checkout
 toggle	prometheusAzureOverrideAudience	done	The Prometheus form signs in to Azure and takes an audience
 toggle	prometheusSpecialCharsInLabelValues	done	Ad hoc filters escape quotes and backslashes in values

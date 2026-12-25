@@ -24,6 +24,7 @@
 <form class="filter" method="get" role="search">
   <label for="query">Find by title or panel</label>
   <input class="input" id="query" name="query" type="search" value="{{ query }}">
+  {% for (key, value) in shell.carry %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
   {% if !tag.is_empty() %}<input type="hidden" name="tag" value="{{ tag }}">{% endif %}
   <button class="btn" data-variant="outline" type="submit">Find</button>
 </form>
@@ -32,7 +33,7 @@
 <a class="link" href="{{ shell.base.url("/dashboards/variables") }}?folder={{ folder }}">Shared variables of this folder</a>
 <a class="link" href="{{ shell.base.url("/alerting") }}?folder={{ folder }}">Alert rules of this folder</a>
 <a class="link" href="{{ shell.base.url("/library-panels") }}?folder={{ folder }}">Library panels of this folder</a></p>{% endif %}
-{% if !tag.is_empty() %}<p>Tagged <strong>{{ tag }}</strong>. <a class="link" href="{{ shell.base.url("/dashboards") }}">Show all</a></p>{% endif %}
+{% if !tag.is_empty() %}<p>Tagged <strong>{{ tag }}</strong>. <a class="link" href="{{ shell.base.url("/dashboards") }}{{ shell.carried("?") }}">Show all</a></p>{% endif %}
 {% if !folders.is_empty() %}
 <h2>Folders</h2>
 <ul class="folders">
@@ -59,7 +60,7 @@
       <a class="board" href="{{ shell.base.url("") }}{{ b.url }}">{{ b.title }}</a>
       <p class="muted">
         {% if !b.folder.is_empty() %}In <a class="link" href="{{ shell.base.url("") }}{{ b.folder_url }}">{{ b.folder }}</a>{% endif %}
-        {% for t in b.tags %}<a class="tag" href="{{ shell.base.url("/dashboards") }}?tag={{ t|urlencode_strict }}">{{ t }}</a>{% endfor %}
+        {% for t in b.tags %}<a class="tag" href="{{ shell.base.url("/dashboards") }}?tag={{ t|urlencode_strict }}{{ shell.carried("&") }}">{{ t }}</a>{% endfor %}
       </p>
       {% if !b.panels.is_empty() %}<p class="muted">With the panel{% if b.panels.len() > 1 %}s{% endif %} {{ b.panels|join(", ") }}</p>{% endif %}
     </div>
