@@ -58,17 +58,8 @@ const PANELS: &[(&str, &str)] = &[
 const SOURCES: &[(&str, &str)] = &[("grafana-testdata-datasource", "TestData"), ("graphite", "Graphite")];
 
 fn source_meta(id: &str, name: &str) -> Value {
-    let core = id == "graphite";
-    let base = if core {
-        format!("app/plugins/datasource/{id}")
-    } else {
-        format!("app/plugins/datasource/{id}/dist")
-    };
-    let module = if core {
-        format!("core:plugin/{id}")
-    } else {
-        format!("{base}/module.js")
-    };
+    let base = format!("app/plugins/datasource/{id}/dist");
+    let module = format!("{base}/module.js");
     json!({"id":id,"name":name,"type":"datasource","module":module,"baseUrl":base,"enabled":true,
         "signature":"internal","signatureType":"core","metrics":true,"logs":false,"tracing":false,
         "info":{"author":{"name":"Zenith"},"description":"","logos":{"small":"","large":""},
