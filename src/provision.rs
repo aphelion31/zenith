@@ -69,7 +69,7 @@ pub async fn run(pool: &PgPool, secret: &Secret, kind: Kind) -> Vec<String> {
         let lists: &[&str] = match kind {
             Kind::DataSources => &["datasources"],
             Kind::Dashboards => &["providers"],
-            Kind::Alerting => &["muteTimes", "policies", "groups"],
+            Kind::Alerting => &["muteTimes", "contactPoints", "policies", "groups"],
             // Teams name roles, so the roles come first.
             Kind::AccessControl => &["roles", "teams"],
         };
@@ -83,6 +83,7 @@ pub async fn run(pool: &PgPool, secret: &Secret, kind: Kind) -> Vec<String> {
                         Ok(())
                     }
                     (Kind::Alerting, "muteTimes") => mute_timing(pool, secret, org_id, entry).await,
+                    (Kind::Alerting, "contactPoints") => contact_point(pool, secret, org_id, entry).await,
                     (Kind::Alerting, "policies") => policy(pool, secret, org_id, entry).await,
                     (Kind::Alerting, _) => rule_group(pool, secret, org_id, entry).await,
                     (Kind::AccessControl, "roles") => role(pool, secret, org_id, entry).await,
@@ -200,6 +201,9 @@ async fn due(pool: &PgPool, kind: Kind, org_id: i64, uid: &str, tag: &[u8]) -> a
                 "SELECT EXISTS (SELECT 1 FROM alert_rule WHERE org_id = $1 AND 'group:' || folder_uid || '/' || rule_group = $2)"
             }
             Some(("rule", _)) => "SELECT EXISTS (SELECT 1 FROM alert_rule WHERE org_id = $1 AND 'rule:' || uid = $2)",
+            Some(("contact", _)) => {
+                "SELECT EXISTS (SELECT 1 FROM contact_point WHERE org_id = $1 AND 'contact:' || uid = $2)"
+            }
             Some(("mute", _)) => "SELECT EXISTS (SELECT 1 FROM mute_timing WHERE org_id = $1 AND 'mute:' || name = $2)",
             _ => "SELECT EXISTS (SELECT 1 FROM notification_policy WHERE org_id = $1 AND $2 = 'policy')",
         },
@@ -309,6 +313,41 @@ async fn mute_timing(pool: &PgPool, secret: &Secret, org_id: i64, entry: &Value)
         let me = system(pool, org_id).await?;
         alerting::provision_mute_timing(me, pool.clone(), name, exists, entry.clone()).await?;
         alerting::provenance::mark(pool, org_id, "mute", &[name.to_owned()], "file", "").await?;
+        record(pool, Kind::Alerting, org_id, &key, &tag).await?;
+    }
+    Ok(())
+}
+
+/// A contact point is a name with receivers, each stored under its own uid. Credentials are
+/// sealed as those sent to the API are.
+async fn contact_point(pool: &PgPool, secret: &Secret, org_id: i64, entry: &Value) -> anyhow::Result<()> {
+    let name = entry["name"]
+        .as_str()
+        .filter(|name| !name.is_empty())
+        .ok_or_else(|| anyhow::anyhow!("a contact point needs a name"))?;
+    let receivers = entry["receivers"]
+        .as_array()
+        .ok_or_else(|| anyhow::anyhow!("contact point {name} needs receivers"))?;
+    for receiver in receivers {
+        let uid = match &receiver["uid"] {
+            Value::String(uid) if !uid.is_empty() => uid.clone(),
+            Value::Number(uid) => uid.to_string(),
+            _ => anyhow::bail!("every receiver of {name} needs a uid"),
+        };
+        let key = format!("contact:{uid}");
+        let tag = secret.tag(json!([name, receiver]).to_string().as_bytes());
+        if !due(pool, Kind::Alerting, org_id, &key, &tag).await? {
+            continue;
+        }
+        let mut point = receiver.clone();
+        point["uid"] = json!(uid);
+        point["name"] = json!(name);
+        if point["settings"].is_null() {
+            point["settings"] = json!({});
+        }
+        let me = system(pool, org_id).await?;
+        alerting::provision_contact_point(me, pool.clone(), &uid, point).await?;
+        alerting::provenance::mark(pool, org_id, "contact", std::slice::from_ref(&uid), "file", "").await?;
         record(pool, Kind::Alerting, org_id, &key, &tag).await?;
     }
     Ok(())
@@ -649,6 +688,53 @@ mod tests {
         }
         assert!(expand_text("$MISSING", &env).is_err());
         assert!(expand_text("${missing}", &env).is_err());
+    }
+
+    #[sqlx::test]
+    async fn contact_points_are_applied_with_sealed_credentials(pool: PgPool) {
+        let root_dir = folder(&pool, "contacts").await;
+        let path = "/api/admin/provisioning/alerting/reload";
+        let write = |user: &str| {
+            // `$HOME` stands for the secret, every test machine has it.
+            let yaml = format!(
+                "apiVersion: 1\ncontactPoints:\n  - name: ops\n    receivers:\n      - uid: hook\n        \
+                 type: webhook\n        settings:\n          url: http://hook.example\n          \
+                 username: {user}\n          password: $HOME\npolicies:\n  - receiver: ops\n"
+            );
+            std::fs::write(root_dir.join("alerting/c.yaml"), yaml).unwrap();
+        };
+        write("u");
+        root(&pool, "POST", path, Value::Null).await;
+        root(&pool, "POST", path, Value::Null).await;
+        let points = "/api/v1/provisioning/contact-points";
+        let found = root(&pool, "GET", points, Value::Null).await;
+        assert_eq!(found.as_array().map(Vec::len), Some(1), "{found}");
+        assert_eq!(
+            (
+                &found[0]["name"],
+                &found[0]["settings"]["password"],
+                &found[0]["provenance"]
+            ),
+            (&json!("ops"), &json!("[REDACTED]"), &json!("file"))
+        );
+        let plain: Value = sqlx::query_scalar("SELECT settings FROM contact_point")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert!(!plain.to_string().contains("password"), "{plain}");
+        write("v");
+        root(&pool, "POST", path, Value::Null).await;
+        let found = root(&pool, "GET", points, Value::Null).await;
+        assert_eq!(found[0]["settings"]["username"], "v");
+
+        // One made by hand under the same uid stays.
+        sqlx::query("DELETE FROM provisioned").execute(&pool).await.unwrap();
+        write("w");
+        let (code, reply) = crate::tests::call(&pool, "POST", path, ROOT, None).await;
+        assert_eq!(code, 400, "{reply}");
+        let found = root(&pool, "GET", points, Value::Null).await;
+        assert_eq!(found[0]["settings"]["username"], "v");
+        std::fs::remove_dir_all(root_dir).unwrap();
     }
 
     #[sqlx::test]

@@ -35,6 +35,7 @@ pub mod status;
 pub mod templates;
 pub mod versions;
 
+pub use contact_points::provision as provision_contact_point;
 pub use groups::provision as provision_group;
 pub use mute_timings::provision as provision_mute_timing;
 pub use policies::provision as provision_policy;
