@@ -739,12 +739,14 @@ pub(crate) async fn update(
     // Stored credentials stay with the server they were entered for: otherwise an editor who does
     // not know a password could point the data source at their own server and receive it.
     // A type that keeps another address in `jsonData` must compare it here too.
-    let addresses = ["universeDomain", "tokenUri"];
-    let moved = new.url != old.url
-        || new.kind != old.kind
-        || addresses
+    // Settings left out stay as they are.
+    let readdressed = new.json_data.as_ref().is_some_and(|data| {
+        let addresses = ["universeDomain", "tokenUri"];
+        addresses
             .iter()
-            .any(|name| new.json_data[*name] != old.json_data[*name]);
+            .any(|name| data.get(*name).unwrap_or(&Value::Null) != &old.json_data[*name])
+    });
+    let moved = new.url != old.url || new.kind != old.kind || readdressed;
     let mut secrets = key.open(&old.owner(), &old.secrets)?;
     let own = |name: &&String| !name.ends_with(crate::secure::MARK);
     if moved
