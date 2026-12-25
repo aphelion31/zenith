@@ -81,6 +81,8 @@ pub(super) struct Item<'a> {
     pub(super) links: Vec<Jump>,
     /// Line and filled area of the period, when the panel asks for it.
     pub(super) spark: Option<(String, String)>,
+    /// The scale bounds of its own field, from an override or from data.
+    bounds: (Option<f64>, Option<f64>),
 }
 
 fn item<'a>(series: &'a Series, options: &Options, index: usize) -> Item<'a> {
@@ -105,6 +107,7 @@ fn item<'a>(series: &'a Series, options: &Options, index: usize) -> Item<'a> {
     );
     let raw = value.map(|v| v.to_string()).unwrap_or_default();
     Item {
+        bounds: (options.min, options.max),
         spark: (options.look.trend && series.row_of.is_none())
             .then(|| sparkline(&values))
             .flatten(),
@@ -130,6 +133,7 @@ fn word<'a>(name: &str, word: &str, options: &Options, index: usize) -> Item<'a>
     };
     let text = mapped.map_or_else(|| word.to_owned(), |m| m.0);
     Item {
+        bounds: (None, None),
         spark: None,
         links: own.jumps(name, word, &text, &[]),
         name: Cow::Owned(own.title(name)),
@@ -185,6 +189,7 @@ fn items<'a>(series: &'a [Series], options: &Options) -> Vec<Item<'a>> {
                 words: read.words,
                 links: read.links,
                 spark: read.spark,
+                bounds: read.bounds,
             }
         })
         .collect();
@@ -247,6 +252,13 @@ pub(super) fn bars<'a>(series: &'a [Series], options: &Options) -> (Vec<Bar<'a>>
     let options = &*options.spanned(values(series));
     let items = items(series, options);
     let (min, max) = bounds(&items, options);
+    let span = move |item: &Item| {
+        let (low, high) = (item.bounds.0.unwrap_or(min), item.bounds.1.unwrap_or(max));
+        (low, if high > low { high } else { low + 1.0 })
+    };
+    // The scale written under the panel is that of its values when they all share one.
+    let shared = items.first().map(span).filter(|s| items.iter().all(|i| span(i) == *s));
+    let (min, max) = shared.unwrap_or((min, max));
     let limits: Vec<String> = options
         .steps
         .iter()
@@ -284,29 +296,33 @@ pub(super) fn bars<'a>(series: &'a [Series], options: &Options) -> (Vec<Bar<'a>>
         .collect();
     let bars = items
         .into_iter()
-        .map(|item| Bar {
-            arc: {
-                let at = item.value.map(|v| within(v, min, max));
-                let from = options.look.neutral.map_or(0.0, |n| within(n, min, max));
-                at.map_or_else(String::new, |at| arc(1.0, from.min(at), from.max(at)))
-            },
-            dot: item.value.filter(|_| options.look.marker).map(|v| {
-                let angle = std::f64::consts::PI * (1.0 - within(v, min, max) / 100.0);
-                (format!("{:.4}", angle.cos()), format!("{:.4}", -angle.sin()))
-            }),
-            cuts: options.look.pieces.map(|(count, spacing)| {
-                let piece = 100.0 / f64::from(count);
-                let gap = piece * spacing * 0.5;
-                format!("{gap:.3} {:.3}", piece - gap)
-            }),
-            arc_bands: arc_bands.clone(),
-            stops: stops.clone(),
-            share: item.value.map_or(0.0, |v| within(v, min, max)),
-            fill: pct(item.value.map_or(0.0, |v| within(v, min, max))),
-            rise: pct(100.0 - item.value.map_or(0.0, |v| within(v, min, max))),
-            limits: limits.clone(),
-            bands: bands.clone(),
-            item,
+        .map(|item| {
+            // A field may have a scale of its own.
+            let (min, max) = span(&item);
+            Bar {
+                arc: {
+                    let at = item.value.map(|v| within(v, min, max));
+                    let from = options.look.neutral.map_or(0.0, |n| within(n, min, max));
+                    at.map_or_else(String::new, |at| arc(1.0, from.min(at), from.max(at)))
+                },
+                dot: item.value.filter(|_| options.look.marker).map(|v| {
+                    let angle = std::f64::consts::PI * (1.0 - within(v, min, max) / 100.0);
+                    (format!("{:.4}", angle.cos()), format!("{:.4}", -angle.sin()))
+                }),
+                cuts: options.look.pieces.map(|(count, spacing)| {
+                    let piece = 100.0 / f64::from(count);
+                    let gap = piece * spacing * 0.5;
+                    format!("{gap:.3} {:.3}", piece - gap)
+                }),
+                arc_bands: arc_bands.clone(),
+                stops: stops.clone(),
+                share: item.value.map_or(0.0, |v| within(v, min, max)),
+                fill: pct(item.value.map_or(0.0, |v| within(v, min, max))),
+                rise: pct(100.0 - item.value.map_or(0.0, |v| within(v, min, max))),
+                limits: limits.clone(),
+                bands: bands.clone(),
+                item,
+            }
         })
         .collect();
     (bars, options.number(min), options.number(max))
