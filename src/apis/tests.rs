@@ -1,0 +1,315 @@
+use serde_json::{Value, json};
+use sqlx::PgPool;
+
+use crate::tests::call;
+
+const ME: Option<&str> = Some("superadmin");
+const BOARDS: &str = "/apis/dashboard.grafana.app/v1/namespaces/default/dashboards";
+
+async fn ok(pool: &PgPool, method: &str, path: &str, body: Value) -> Value {
+    let body = (!body.is_null()).then_some(body);
+    let (status, found) = call(pool, method, path, ME, body).await;
+    assert!(status < 300, "{method} {path}: {status} {found}");
+    found
+}
+
+#[sqlx::test]
+async fn groups_and_their_versions_are_told(pool: PgPool) {
+    let all = ok(&pool, "GET", "/apis", Value::Null).await;
+    assert_eq!(all["groups"][0]["name"], "dashboard.grafana.app");
+    let one = ok(&pool, "GET", "/apis/dashboard.grafana.app/", Value::Null).await;
+    assert_eq!(one["preferredVersion"]["version"], "v1");
+    assert_eq!(one["versions"][1]["version"], "v2");
+    let (status, _) = call(&pool, "GET", "/apis/nothing.test", ME, None).await;
+    assert_eq!(status, 404);
+    let (status, _) = call(&pool, "GET", "/apis", None, None).await;
+    assert_eq!(status, 401);
+}
+
+#[sqlx::test]
+async fn a_dashboard_is_made_read_changed_and_deleted_as_a_resource(pool: PgPool) {
+    let new = json!({ "metadata": { "generateName": "a" },
+        "spec": { "title": "Load", "uid": "", "panels": [{ "id": 1, "type": "text", "title": "Note" }] } });
+    let made = ok(&pool, "POST", BOARDS, new).await;
+    let name = made["metadata"]["name"].as_str().unwrap().to_owned();
+    assert_eq!(made["metadata"]["generation"], 1);
+    let one = format!("{BOARDS}/{name}");
+    let mut dto = ok(&pool, "GET", &format!("{one}/dto"), Value::Null).await;
+    assert_eq!(dto["kind"], "DashboardWithAccessInfo");
+    assert_eq!(dto["access"]["canSave"], true);
+    assert_eq!(dto["spec"]["title"], "Load");
+
+    // The frontend sends no resource version, so the last write wins.
+    dto["spec"]["title"] = json!("Load average");
+    dto["spec"]["version"] = json!(1);
+    dto["metadata"]["resourceVersion"] = json!("");
+    let saved = ok(&pool, "PUT", &one, dto.clone()).await;
+    assert_eq!(saved["metadata"]["generation"], 2);
+    ok(&pool, "PUT", &one, dto.clone()).await;
+    // A client that names an old resource version is told so.
+    dto["metadata"]["resourceVersion"] = json!("1");
+    let (status, refused) = call(&pool, "PUT", &one, ME, Some(dto)).await;
+    assert_eq!(status, 409);
+    assert_eq!(refused["kind"], "Status");
+    assert_eq!(refused["reason"], "Conflict");
+    let taken = json!({ "metadata": { "name": name }, "spec": { "title": "Again" } });
+    assert_eq!(
+        call(&pool, "POST", BOARDS, ME, Some(taken)).await.1["reason"],
+        "AlreadyExists"
+    );
+
+    let two = one.replace("/v1/", "/v2/");
+    let mut found = ok(&pool, "GET", &format!("{two}/dto"), Value::Null).await;
+    assert_eq!(found["spec"]["elements"].as_object().unwrap().len(), 1, "{found}");
+    found["spec"]["title"] = json!("From version two");
+    ok(&pool, "PUT", &two, found).await;
+    let found = ok(&pool, "GET", &one, Value::Null).await;
+    assert_eq!(found["spec"]["title"], "From version two");
+    assert_eq!(found["spec"]["panels"][0]["title"], "Note");
+
+    let history =
+        format!("{BOARDS}?labelSelector=grafana.app%2Fget-history%3Dtrue&fieldSelector=metadata.name%3D{name}&limit=2");
+    let history = ok(&pool, "GET", &history, Value::Null).await;
+    assert_eq!(history["items"][0]["metadata"]["generation"], 4);
+    assert_eq!(history["items"].as_array().unwrap().len(), 2);
+    assert_ne!(history["metadata"]["continue"], "");
+
+    let elsewhere = one.replace("/default/", "/org-9/");
+    assert_eq!(call(&pool, "GET", &elsewhere, ME, None).await.0, 403);
+    assert_eq!(ok(&pool, "DELETE", &one, Value::Null).await["status"], "Success");
+    assert_eq!(call(&pool, "GET", &one, ME, None).await.0, 404);
+}
+
+#[sqlx::test]
+async fn preferences_are_patched_and_merged(pool: PgPool) {
+    let base = "/apis/preferences.grafana.app/v1/namespaces/default/preferences";
+    let mine = ok(
+        &pool,
+        "GET",
+        &format!("{base}?fieldSelector=metadata.name%3Dnamespace"),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(mine["items"][0]["metadata"]["name"], "namespace");
+    let org = json!({ "spec": { "theme": "light", "timezone": "utc" } });
+    ok(&pool, "PATCH", &format!("{base}/namespace"), org).await;
+    let list = ok(&pool, "GET", base, Value::Null).await;
+    let user = list["items"][1]["metadata"]["name"].as_str().unwrap().to_owned();
+    ok(
+        &pool,
+        "PATCH",
+        &format!("{base}/{user}"),
+        json!({ "spec": { "theme": "dark" } }),
+    )
+    .await;
+    let merged = ok(&pool, "GET", &format!("{base}/merged"), Value::Null).await;
+    assert_eq!(merged["spec"], json!({ "theme": "dark", "timezone": "utc" }));
+    assert_eq!(call(&pool, "GET", &format!("{base}/user-999"), ME, None).await.0, 404);
+}
+
+#[sqlx::test]
+async fn user_storage_and_names_belong_to_the_caller(pool: PgPool) {
+    let list = ok(
+        &pool,
+        "GET",
+        "/apis/preferences.grafana.app/v1/namespaces/default/preferences",
+        Value::Null,
+    )
+    .await;
+    let user = list["items"][1]["metadata"]["name"]
+        .as_str()
+        .unwrap()
+        .replace("user-", "");
+    let base = "/apis/userstorage.grafana.app/v0alpha1/namespaces/default/user-storage";
+    let mine = format!("{base}/explore:{user}");
+    assert_eq!(call(&pool, "GET", &mine, ME, None).await.0, 404);
+    let new = json!({ "metadata": { "name": format!("explore:{user}") }, "spec": { "data": { "a": "1", "b": "2" } } });
+    ok(&pool, "POST", &format!("{base}/"), new.clone()).await;
+    assert_eq!(call(&pool, "POST", base, ME, Some(new)).await.0, 409);
+    let read = ok(&pool, "GET", &mine, Value::Null).await;
+    let patch = json!({ "metadata": { "resourceVersion": read["metadata"]["resourceVersion"] },
+                        "spec": { "data": { "a": null, "c": "3" } } });
+    let after = ok(&pool, "PATCH", &mine, patch.clone()).await;
+    assert_eq!(after["spec"]["data"], json!({ "b": "2", "c": "3" }));
+    assert_eq!(call(&pool, "PATCH", &mine, ME, Some(patch)).await.0, 409);
+    let other = format!("{base}/explore:999");
+    assert_eq!(call(&pool, "GET", &other, ME, None).await.0, 404);
+
+    let shown = format!("/apis/iam.grafana.app/v0alpha1/namespaces/default/display?key=user:{user}&key=user:999");
+    let shown = ok(&pool, "GET", &shown, Value::Null).await;
+    assert_eq!(shown["display"].as_array().unwrap().len(), 1, "{shown}");
+}
+
+const TWO: &str = "/apis/dashboard.grafana.app/v2/namespaces/default/dashboards";
+
+/// Every version 2 example of the upstream source, taken from its conversion test data.
+const EXAMPLES: &str = include_str!("testdata/v2-specs.jsonl");
+
+#[sqlx::test]
+async fn a_version_two_dashboard_reads_back_as_it_was_saved(pool: PgPool) {
+    let mut wrong = Vec::new();
+    for (number, line) in EXAMPLES.lines().enumerate() {
+        let example: Value = serde_json::from_str(line).unwrap();
+        let (file, mut spec) = (example["file"].as_str().unwrap(), example["spec"].clone());
+        if spec["title"].as_str().is_none_or(str::is_empty) {
+            spec["title"] = json!(format!("Example {number}"));
+        }
+        let new = json!({ "metadata": { "name": format!("example-{number}") }, "spec": spec });
+        let (status, made) = call(&pool, "POST", TWO, ME, Some(new)).await;
+        if status != 201 {
+            wrong.push(format!("{file}: {status} {made}"));
+            continue;
+        }
+        let found = ok(&pool, "GET", &format!("{TWO}/example-{number}/dto"), Value::Null).await;
+        if found["spec"] != spec || made["spec"] != spec {
+            wrong.push(format!("{file}: read back another document"));
+        }
+    }
+    assert!(EXAMPLES.lines().count() > 60);
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+fn two(title: &str) -> Value {
+    let example: Value = serde_json::from_str(EXAMPLES.lines().next().unwrap()).unwrap();
+    let mut spec = example["spec"].clone();
+    spec["title"] = json!(title);
+    spec
+}
+
+#[sqlx::test]
+async fn versions_and_the_classic_model_stay_beside_the_document(pool: PgPool) {
+    let first = two("First");
+    let new = json!({ "metadata": { "name": "kept" }, "spec": first });
+    ok(&pool, "POST", TWO, new).await;
+    let one = format!("{TWO}/kept");
+    ok(&pool, "PUT", &one, json!({ "spec": two("Second") })).await;
+
+    let history = format!("{TWO}?labelSelector=grafana.app%2Fget-history%3Dtrue&fieldSelector=metadata.name%3Dkept");
+    let history = ok(&pool, "GET", &history, Value::Null).await;
+    assert_eq!(history["items"][1]["spec"], first);
+
+    // Restoring a version brings its document back.
+    let restore = json!({ "version": 1 });
+    ok(&pool, "POST", "/api/dashboards/uid/kept/restore", restore).await;
+    assert_eq!(ok(&pool, "GET", &one, Value::Null).await["spec"], first);
+
+    // A write of the classic model replaces the document with what that model holds.
+    let mut classic = ok(&pool, "GET", &format!("{BOARDS}/kept"), Value::Null).await;
+    classic["spec"]["title"] = json!("Classic");
+    classic["spec"].as_object_mut().unwrap().remove("version");
+    ok(&pool, "PUT", &format!("{BOARDS}/kept"), classic).await;
+    let found = ok(&pool, "GET", &one, Value::Null).await;
+    assert_eq!(found["spec"]["title"], "Classic");
+}
+
+#[sqlx::test]
+async fn a_deleted_dashboard_is_searched_read_and_restored(pool: PgPool) {
+    let spec = two("Gone away");
+    ok(
+        &pool,
+        "POST",
+        TWO,
+        json!({ "metadata": { "name": "gone" }, "spec": spec }),
+    )
+    .await;
+    let other = json!({ "metadata": { "name": "other" }, "spec": two("Something else") });
+    ok(&pool, "POST", TWO, other).await;
+    ok(&pool, "DELETE", &format!("{TWO}/gone"), Value::Null).await;
+    ok(&pool, "DELETE", &format!("{TWO}/other"), Value::Null).await;
+
+    let search = format!("{TWO}/trash");
+    let all = ok(&pool, "POST", &search, json!({ "limit": 1 })).await;
+    assert_eq!(all["metadata"]["totalHits"], 2);
+    assert_eq!(all["items"][0]["resource"]["name"], "other");
+    let next = json!({ "limit": 1, "continue": all["metadata"]["continue"] });
+    assert_eq!(
+        ok(&pool, "POST", &search, next).await["items"][0]["resource"]["name"],
+        "gone"
+    );
+    let wanted = json!({ "where": { "text": { "value": "gone", "fields": ["title"] } } });
+    let found = ok(&pool, "POST", &search, wanted).await;
+    assert_eq!(found["items"].as_array().unwrap().len(), 1, "{found}");
+    assert_eq!(found["items"][0]["fields"]["title"], "Gone away");
+    assert!(found["items"][0]["fields"]["deletion_time"].is_i64());
+
+    let one = format!("{TWO}?labelSelector=grafana.app%2Fget-trash%3Dtrue&fieldSelector=metadata.name%3Dgone");
+    let mut back = ok(&pool, "GET", &one, Value::Null).await["items"][0].take();
+    assert_eq!(back["spec"], spec);
+    back["metadata"]["resourceVersion"] = json!("");
+    let made = ok(&pool, "POST", TWO, back).await;
+    assert_eq!(made["spec"], spec);
+
+    let history = format!("{TWO}?labelSelector=grafana.app%2Fget-history%3Dtrue&fieldSelector=metadata.name%3Dgone");
+    assert_eq!(ok(&pool, "GET", &history, Value::Null).await["items"][0]["spec"], spec);
+    assert_eq!(ok(&pool, "POST", &search, json!({})).await["metadata"]["totalHits"], 1);
+}
+
+#[sqlx::test]
+async fn folders_are_resources_and_search_lists_them_with_dashboards(pool: PgPool) {
+    let base = "/apis/folder.grafana.app/v1beta1/namespaces/default/folders";
+    let new = json!({ "metadata": { "name": "outer" }, "spec": { "title": "Outer" } });
+    ok(&pool, "POST", base, new).await;
+    let new = json!({ "metadata": { "generateName": "f", "annotations": { "grafana.app/folder": "outer" } },
+                      "spec": { "title": "Inner" } });
+    let inner = ok(&pool, "POST", base, new).await;
+    let name = inner["metadata"]["name"].as_str().unwrap().to_owned();
+    assert_eq!(inner["metadata"]["annotations"]["grafana.app/folder"], "outer");
+
+    let parents = ok(&pool, "GET", &format!("{base}/{name}/parents"), Value::Null).await;
+    assert_eq!(parents["items"][0]["name"], "outer");
+    assert_eq!(parents["items"][1]["parent"], "outer");
+    let access = ok(&pool, "GET", &format!("{base}/general/access"), Value::Null).await;
+    assert_eq!(access["accessControl"]["folders:create"], true);
+    let counts = ok(&pool, "GET", &format!("{base}/outer/counts"), Value::Null).await;
+    assert_eq!(counts["counts"][0]["count"], 1);
+
+    let board = json!({ "metadata": { "name": "held", "annotations": { "grafana.app/folder": name } },
+                        "spec": { "title": "Held", "tags": ["a"], "panels": [] } });
+    ok(&pool, "POST", BOARDS, board).await;
+    let search = "/apis/dashboard.grafana.app/v0alpha1/namespaces/default/search";
+    let top = ok(
+        &pool,
+        "GET",
+        &format!("{search}?folder=general&type=folder&query=*"),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(top["totalHits"], 1, "{top}");
+    assert_eq!(top["hits"][0]["resource"], "folders");
+    let held = ok(
+        &pool,
+        "GET",
+        &format!("{search}?query=hel&type=dashboard&facet=tags"),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(held["hits"][0]["folder"], name.as_str());
+    assert_eq!(held["facets"]["tags"]["terms"][0]["term"], "a");
+
+    // Panel titles and use count when asked.
+    let board = json!({ "metadata": { "name": "used" }, "spec": { "title": "Other", "panels": [
+        { "id": 1, "type": "text", "title": "Latency" }] } });
+    ok(&pool, "POST", BOARDS, board).await;
+    sqlx::query("INSERT INTO dashboard_usage (dashboard_id, day, views) SELECT id, current_date, 7 FROM dashboard WHERE uid = 'used'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let panels = format!("{search}?query=laten&type=dashboard");
+    assert_eq!(ok(&pool, "GET", &panels, Value::Null).await["totalHits"], 0);
+    let panels = format!("{panels}&panelTitleSearch=true");
+    assert_eq!(ok(&pool, "GET", &panels, Value::Null).await["hits"][0]["name"], "used");
+    let most = format!("{search}?type=dashboard&sort=-views_last_30_days&field=views_last_30_days");
+    let most = ok(&pool, "GET", &most, Value::Null).await;
+    assert_eq!(most["hits"][0]["name"], "used");
+    assert_eq!(most["hits"][0]["field"]["views_last_30_days"], 7);
+    assert_eq!(most["hits"][1]["field"]["views_last_30_days"], 0);
+    let least = format!("{search}?type=dashboard&sort=views_total");
+    assert_eq!(ok(&pool, "GET", &least, Value::Null).await["hits"][0]["name"], "held");
+
+    let patch = json!({ "spec": { "title": "Renamed" }, "metadata": { "annotations": { "grafana.app/folder": "" } } });
+    let moved = ok(&pool, "PATCH", &format!("{base}/{name}"), patch).await;
+    assert_eq!(moved["spec"]["title"], "Renamed");
+    assert!(moved["metadata"]["annotations"]["grafana.app/folder"].is_null());
+    ok(&pool, "DELETE", &format!("{base}/{name}"), Value::Null).await;
+    assert_eq!(call(&pool, "GET", &format!("{BOARDS}/held"), ME, None).await.0, 404);
+}

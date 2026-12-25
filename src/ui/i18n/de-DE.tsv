@@ -2622,6 +2622,7 @@ Heatmap buckets, linear	Heatmap-Buckets, linear
 Heatmap buckets, exponential	Heatmap-Buckets, exponentiell
 Fixed table	Feste Tabelle
 Readings per US state	Messwerte je US-Bundesstaat
+Arrow data typed above as base64	Oben als base64 eingegebene Arrow-Daten
 Frames typed below as JSON	Unten eingegebene Frames als JSON
 Variable values, the text above	Variablenwerte, der Text oben
 Live	Live
@@ -2699,6 +2700,7 @@ TraceQL or a trace id	TraceQL oder eine Trace-ID
 Query is	Abfrage ist
 A trace id	Eine Trace-ID
 Most traces	Höchstzahl Traces
+Spans of an opened trace	Spans eines geöffneten Trace
 Spans per trace	Spans je Trace
 Metrics step, such as 30s	Schritt der Metriken, etwa 30s
 Trace id	Trace-ID
@@ -3547,3 +3549,28 @@ Level	Stufe
 30 minutes each side	30 Minuten je Seite
 6 hours each side	6 Stunden je Seite
 The lines could not be drawn	Die Zeilen konnten nicht gezeichnet werden
+Inspect	Untersuchen
+Only for queries, such as A or A|B	Nur für Abfragen, etwa A oder A|B
+Name of its results, such as T	Name der Ergebnisse, etwa T
+Inspect a panel	Panel untersuchen
+Time of	Dauer von
+Notices	Hinweise
+Copy	Kopieren
+Data after transformation step:	Daten nach dem Transformationsschritt:
+Show one frame:	Einen Frame zeigen:
+Saved query	Gespeicherte Abfrage
+Put it in place of	An die Stelle setzen von
+Nothing, add it	Nichts, hinzufügen
+Insert saved query	Gespeicherte Abfrage einfügen
+Query to save	Zu speichernde Abfrage
+Title of the saved query	Titel der gespeicherten Abfrage
+Share with the organisation	Mit der Organisation teilen
+Show what the queries answered as a table	Antworten der Abfragen als Tabelle zeigen
+Preview from, such as now-1h	Vorschau ab, etwa now-1h
+Preview to, such as now	Vorschau bis, etwa now
+Suggest how to show it	Darstellung vorschlagen
+Ready-made style	Fertiger Stil
+Apply style	Stil anwenden
+Take the style of	Stil übernehmen von
+Copy style	Stil kopieren
+Search policies	Richtlinien suchen

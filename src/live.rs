@@ -1,10 +1,12 @@
 //! Live updates over one WebSocket: dashboard changes and pushed metrics.
 //!
-//! The client sends `{"subscribe": channel}` or `{"unsubscribe": channel}`. Channels are
-//! `dashboard/<uid>` and `stream/<name>`, always of the org the socket was opened in.
+//! The classic pages send `{"subscribe": channel}` or `{"unsubscribe": channel}`. The dashboard
+//! frontend speaks the Centrifugo JSON protocol: numbered commands, one to a line, and channels
+//! such as `default/grafana/dashboard/uid/<uid>`. Channels are `dashboard/<uid>` and
+//! `stream/<name>`, always of the org the socket was opened in.
 
 use std::{
-    collections::{HashMap, HashSet, VecDeque},
+    collections::{HashMap, VecDeque},
     sync::{
         Arc, LazyLock, Mutex, PoisonError,
         atomic::{AtomicUsize, Ordering},
@@ -16,7 +18,7 @@ use axum::{
     Extension, Json, Router,
     body::Bytes,
     extract::{
-        Path, State,
+        Path, Query, State,
         ws::{Message, WebSocket, WebSocketUpgrade},
     },
     http::{HeaderMap, StatusCode, header},
@@ -35,6 +37,8 @@ use tokio::{
 };
 
 use crate::{AppState, error::Error, session, session::Session};
+
+mod lines;
 
 const DEFAULT_CONNECTIONS: usize = 100;
 const DEFAULT_QUEUE_BYTES: usize = 4 * 1024 * 1024;
@@ -66,6 +70,8 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/api/live/ws", get(connect))
         .route("/api/live/push/{stream}", post(push))
+        .route("/api/live/publish", post(publish))
+        .route("/api/live/list", get(listed))
         .layer(Extension(hub))
 }
 
@@ -136,7 +142,7 @@ impl Viewer {
     /// Whether the channel may be read now. A dashboard follows its folder permissions.
     async fn may_read(&self, role: &str, channel: &str, deleted: bool) -> bool {
         match channel.split_once('/') {
-            Some(("stream", name)) => valid_stream(name),
+            Some(("stream", path)) => path.split('/').next().is_some_and(valid_stream),
             Some(("dashboard", _)) if deleted => true,
             Some(("dashboard", uid)) => sqlx::query_scalar(
                 "SELECT access_level(id, folder_id, $3, $4) > 0 FROM dashboard WHERE org_id = $1 AND uid = $2",
@@ -260,7 +266,10 @@ async fn serve(socket: WebSocket, viewer: Viewer, mut events: broadcast::Receive
         }
     });
     let outbox = Outbox { queue, waiting, limit };
-    let mut channels = HashSet::new();
+    // The channel as the client named it, and as events name it.
+    let mut channels: HashMap<String, String> = HashMap::new();
+    // Set once the client opens with a numbered `connect`.
+    let mut framed = false;
     let mut beat = tokio::time::interval(HEARTBEAT);
     loop {
         tokio::select! {
@@ -270,21 +279,22 @@ async fn serve(socket: WebSocket, viewer: Viewer, mut events: broadcast::Receive
                     Some(Ok(Message::Close(_))) | Some(Err(_)) | None => return,
                     Some(Ok(_)) => continue,
                 };
-                let request: Value = serde_json::from_str(&text).unwrap_or_default();
-                if let Some(channel) = request["unsubscribe"].as_str() {
-                    channels.remove(channel);
-                    continue;
-                }
-                let Some(channel) = request["subscribe"].as_str() else { continue };
-                let Some(role) = viewer.role().await else { return };
-                let reply = if channels.len() < MAX_CHANNELS && viewer.may_read(&role, channel, false).await {
-                    channels.insert(channel.to_owned());
-                    json!({ "channel": channel, "subscribed": true })
-                } else {
-                    json!({ "channel": channel, "error": "Not found" })
-                };
-                if !outbox.send(reply) {
-                    return;
+                for line in text.lines() {
+                    let request: Value = serde_json::from_str(line).unwrap_or_default();
+                    let reply = match request["id"].as_u64() {
+                        Some(id) => {
+                            framed = true;
+                            command(&viewer, &mut channels, id, &request).await
+                        }
+                        // An empty command answers a ping.
+                        None if framed => Some(Value::Null),
+                        None => plain(&viewer, &mut channels, &request).await,
+                    };
+                    // Nothing back means the client may no longer be here.
+                    let Some(reply) = reply else { return };
+                    if !reply.is_null() && !outbox.send(reply) {
+                        return;
+                    }
                 }
             }
             event = events.recv() => {
@@ -294,24 +304,183 @@ async fn serve(socket: WebSocket, viewer: Viewer, mut events: broadcast::Receive
                     Err(broadcast::error::RecvError::Lagged(_)) => continue,
                     Err(broadcast::error::RecvError::Closed) => return,
                 };
-                if event.org_id != viewer.org_id || !channels.contains(&event.channel) {
+                let wanted: Vec<&String> = channels
+                    .iter()
+                    .filter(|(_, internal)| reaches(&event, internal))
+                    .map(|(client, _)| client)
+                    .collect();
+                if event.org_id != viewer.org_id || wanted.is_empty() {
                     continue;
                 }
                 let Some(role) = viewer.role().await else { return };
                 let deleted = event.data["action"] == "delete";
-                if viewer.may_read(&role, &event.channel, deleted).await
-                    && !outbox.send(json!({ "channel": event.channel, "data": event.data }))
-                {
-                    return;
+                if !viewer.may_read(&role, &event.channel, deleted).await {
+                    continue;
+                }
+                for channel in wanted {
+                    let message = match framed {
+                        true => json!({ "push": { "channel": channel, "pub": { "data": shaped(&event) } } }),
+                        false => json!({ "channel": channel, "data": event.data }),
+                    };
+                    if !outbox.send(message) {
+                        return;
+                    }
                 }
             }
             _ = beat.tick() => {
-                if viewer.role().await.is_none() || !outbox.put(Message::Ping(Bytes::new())) {
+                // The protocol's own ping is an empty reply.
+                let alive = outbox.put(Message::Ping(Bytes::new())) && (!framed || outbox.send(json!({})));
+                if viewer.role().await.is_none() || !alive {
                     return;
                 }
             }
         }
     }
+}
+
+/// Subscribes if the viewer may read the channel. Nothing once they may no longer be here.
+async fn join(viewer: &Viewer, channels: &mut HashMap<String, String>, client: &str, internal: String) -> Option<bool> {
+    let role = viewer.role().await?;
+    let may = channels.len() < MAX_CHANNELS && viewer.may_read(&role, &internal, false).await;
+    if may {
+        channels.insert(client.to_owned(), internal);
+    }
+    Some(may)
+}
+
+/// A request of the classic pages.
+async fn plain(viewer: &Viewer, channels: &mut HashMap<String, String>, request: &Value) -> Option<Value> {
+    if let Some(channel) = request["unsubscribe"].as_str() {
+        channels.remove(channel);
+        return Some(Value::Null);
+    }
+    let Some(channel) = request["subscribe"].as_str() else {
+        return Some(Value::Null);
+    };
+    Some(match join(viewer, channels, channel, channel.to_owned()).await? {
+        true => json!({ "channel": channel, "subscribed": true }),
+        false => json!({ "channel": channel, "error": "Not found" }),
+    })
+}
+
+/// `<namespace>/<scope>/...` as events name it.
+fn internal(channel: &str) -> Option<String> {
+    let (_, rest) = channel.split_once('/')?;
+    if let Some(uid) = rest.strip_prefix("grafana/dashboard/uid/") {
+        return Some(format!("dashboard/{uid}"));
+    }
+    rest.strip_prefix("stream/").map(|_| rest.to_owned())
+}
+
+/// Whether an event is for a subscription. What is published to a whole stream, unless it is raw
+/// text, is for those of its paths too.
+fn reaches(event: &Event, wanted: &str) -> bool {
+    if wanted == event.channel {
+        return true;
+    }
+    let whole = event.channel.starts_with("stream/") && event.channel.matches('/').count() == 1;
+    let below = wanted
+        .strip_prefix(&event.channel)
+        .is_some_and(|rest| rest.starts_with('/'));
+    whole && below && !event.data.is_string()
+}
+
+/// One numbered command of the Centrifugo protocol.
+async fn command(viewer: &Viewer, channels: &mut HashMap<String, String>, id: u64, request: &Value) -> Option<Value> {
+    let denied = json!({ "id": id, "error": { "code": 103, "message": "permission denied" } });
+    let channel = |name: &str| request[name]["channel"].as_str().unwrap_or_default().to_owned();
+    Some(if request.get("connect").is_some() {
+        viewer.role().await?;
+        let client = format!("{}-{id}", viewer.account_id);
+        let ping = HEARTBEAT.as_secs();
+        json!({ "id": id, "connect": { "client": client, "version": env!("CARGO_PKG_VERSION"), "ping": ping, "pong": true } })
+    } else if request.get("subscribe").is_some() {
+        let channel = channel("subscribe");
+        match internal(&channel) {
+            Some(internal) if join(viewer, channels, &channel, internal.clone()).await? => {
+                // The frame last pushed there, so a panel draws before the next push.
+                let last = recent(viewer.org_id, &internal)
+                    .pop()
+                    .filter(|(_, data)| data.get("schema").is_some());
+                let joined = last.map_or_else(|| json!({}), |(_, data)| json!({ "data": data }));
+                json!({ "id": id, "subscribe": joined })
+            }
+            _ => denied,
+        }
+    } else if request.get("unsubscribe").is_some() {
+        channels.remove(&channel("unsubscribe"));
+        json!({ "id": id, "unsubscribe": {} })
+    } else if request.get("publish").is_some() {
+        // Notices between viewers, such as who is editing, are accepted and not passed on.
+        match channels.contains_key(&channel("publish")) {
+            true => json!({ "id": id, "publish": {} }),
+            false => denied,
+        }
+    } else if request.get("presence").is_some() {
+        json!({ "id": id, "presence": { "presence": {} } })
+    } else {
+        json!({ "id": id, "error": { "code": 108, "message": "not available" } })
+    })
+}
+
+/// A dashboard change in the words of the frontend, other data as it is.
+fn shaped(event: &Event) -> Value {
+    let Some(uid) = event.channel.strip_prefix("dashboard/") else {
+        return event.data.clone();
+    };
+    let action = match event.data["action"] == "delete" {
+        true => "deleted",
+        false => "saved",
+    };
+    json!({ "uid": uid, "action": action, "timestamp": chrono::Utc::now().timestamp_millis() })
+}
+
+#[derive(serde::Deserialize)]
+struct Published {
+    channel: String,
+    data: Value,
+}
+
+/// The frontend's way to push: `channel` is `stream/<name>/...`.
+async fn publish(
+    me: Session,
+    State(pool): State<PgPool>,
+    Extension(hub): Extension<Hub>,
+    Json(sent): Json<Published>,
+) -> Result<Json<Value>, Error> {
+    let name = sent
+        .channel
+        .strip_prefix("stream/")
+        .and_then(|rest| rest.split('/').next());
+    let name = name.ok_or(Error::new(StatusCode::BAD_REQUEST, "Only streams can be published to"))?;
+    let body = Bytes::from(sent.data.to_string());
+    let wide = Query(HashMap::new());
+    let _ = push(me, State(pool), Extension(hub), Path(name.to_owned()), wide, body).await?;
+    Ok(Json(json!({})))
+}
+
+/// The streams of the org that hold messages, with their rate over the last minute.
+async fn listed(me: Session) -> Json<Value> {
+    let since = chrono::Utc::now().timestamp_millis() - 60_000;
+    let kept = RECENT.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut channels: Vec<(&String, &VecDeque<(i64, Value)>)> = kept
+        .iter()
+        .filter(|((org, channel), _)| *org == me.org_id && channel.starts_with("stream/"))
+        .map(|((_, channel), list)| (channel, list))
+        .collect();
+    channels.sort_by_key(|(channel, _)| *channel);
+    let channels: Vec<Value> = channels
+        .into_iter()
+        .map(|(channel, list)| {
+            let rate = list.iter().filter(|(at, _)| *at >= since).count();
+            let data = list
+                .back()
+                .map(|(_, data)| data)
+                .filter(|data| data.get("schema").is_some());
+            json!({ "channel": channel, "minute_rate": rate, "data": data })
+        })
+        .collect();
+    Json(json!({ "channels": channels }))
 }
 
 /// The last messages of each channel, newest last, with when they arrived in milliseconds.
@@ -344,12 +513,14 @@ pub(crate) fn recent(org_id: i64, channel: &str) -> Vec<(i64, Value)> {
     found.map(|list| list.iter().cloned().collect()).unwrap_or_default()
 }
 
-/// Publishes the body to `stream/<name>`: JSON as it is, anything else (line protocol) as text.
+/// Publishes the body to `stream/<name>`: JSON as it is, anything else as text. Line protocol also
+/// goes to `stream/<name>/<measurement>` as data frames, in the `gf_live_frame_format` asked for.
 async fn push(
     me: Session,
     State(pool): State<PgPool>,
     Extension(hub): Extension<Hub>,
     Path(stream): Path<String>,
+    Query(asked): Query<HashMap<String, String>>,
     body: Bytes,
 ) -> Result<Json<Value>, Error> {
     me.require_editor()?;
@@ -365,14 +536,26 @@ async fn push(
     if body.len() > number(&pool, "live.message_size_limit", DEFAULT_MESSAGE_BYTES).await? {
         return Err(Error::new(StatusCode::PAYLOAD_TOO_LARGE, "Message too large"));
     }
-    let data = serde_json::from_slice(&body).unwrap_or_else(|_| String::from_utf8_lossy(&body).into());
-    remember(me.org_id, &format!("stream/{stream}"), &data);
-    // Nobody listening is not an error.
-    let _ = hub.events.send(Event {
-        org_id: me.org_id,
-        channel: format!("stream/{stream}"),
-        data,
-    });
+    let wide = match asked.get("gf_live_frame_format").map(String::as_str) {
+        None | Some("" | "labels_column") => false,
+        Some("wide") => true,
+        Some(_) => return Err(Error::new(StatusCode::BAD_REQUEST, "Unsupported frame format")),
+    };
+    let data = serde_json::from_slice(&body).unwrap_or_else(|_| Value::from(String::from_utf8_lossy(&body)));
+    let now = chrono::Utc::now().timestamp_millis();
+    let frames = data.as_str().and_then(|text| lines::frames(text, now, wide));
+    let whole = (format!("stream/{stream}"), data);
+    let measured = frames.into_iter().flatten();
+    let measured = measured.map(|(name, frame)| (format!("stream/{stream}/{name}"), frame));
+    for (channel, data) in std::iter::once(whole).chain(measured) {
+        remember(me.org_id, &channel, &data);
+        // Nobody listening is not an error.
+        let _ = hub.events.send(Event {
+            org_id: me.org_id,
+            channel,
+            data,
+        });
+    }
     Ok(Json(json!({ "message": "Published" })))
 }
 
@@ -513,6 +696,99 @@ mod tests {
         root(&pool, "DELETE", &format!("/api/org/users/{id}"), Value::Null).await;
         server.push("superadmin", json!({ "v": 3 })).await;
         assert_eq!(next(&mut socket).await, None);
+    }
+
+    #[sqlx::test]
+    async fn the_dashboard_frontend_speaks_the_centrifugo_protocol(pool: PgPool) {
+        viewer(&pool).await;
+        save(&pool, "One").await;
+        let server = Server::start(&pool).await;
+        let mut socket = server.open("user", None).await.unwrap();
+        let opening =
+            "{\"id\":1,\"connect\":{}}\n{\"id\":2,\"subscribe\":{\"channel\":\"default/grafana/dashboard/uid/d1\"}}";
+        socket.send(tungstenite::Message::text(opening)).await.unwrap();
+        // The first beat of the server may come in between.
+        async fn reply(socket: &mut Socket) -> Value {
+            loop {
+                let message = next(socket).await.unwrap();
+                if message != json!({}) {
+                    return message;
+                }
+            }
+        }
+        assert_eq!(reply(&mut socket).await["connect"]["pong"], true);
+        assert_eq!(reply(&mut socket).await, json!({ "id": 2, "subscribe": {} }));
+        let stream = json!({ "id": 3, "subscribe": { "channel": "default/stream/cpu/load" } });
+        socket
+            .send(tungstenite::Message::text(stream.to_string()))
+            .await
+            .unwrap();
+        assert_eq!(reply(&mut socket).await["id"], 3);
+        let other = json!({ "id": 4, "subscribe": { "channel": "default/grafana/dashboard/uid/none" } });
+        socket
+            .send(tungstenite::Message::text(other.to_string()))
+            .await
+            .unwrap();
+        assert_eq!(reply(&mut socket).await["error"]["code"], 103);
+
+        save(&pool, "Two").await;
+        let push = reply(&mut socket).await["push"].clone();
+        assert_eq!(push["channel"], "default/grafana/dashboard/uid/d1", "{push}");
+        assert_eq!(
+            (&push["pub"]["data"]["action"], &push["pub"]["data"]["uid"]),
+            (&json!("saved"), &json!("d1"))
+        );
+
+        let sent = json!({ "channel": "stream/cpu/load", "data": { "schema": { "fields": [] } } });
+        root(&pool, "POST", "/api/live/publish", sent).await;
+        // Published through the same hub only when the served app is asked.
+        assert_eq!(server.push("superadmin", json!({ "v": 7 })).await, 200);
+        let push = reply(&mut socket).await["push"].clone();
+        assert_eq!(
+            (&push["channel"], &push["pub"]["data"]["v"]),
+            (&json!("default/stream/cpu/load"), &json!(7))
+        );
+        let listed = root(&pool, "GET", "/api/live/list", Value::Null).await;
+        let cpu = listed["channels"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["channel"] == "stream/cpu");
+        assert!(cpu.is_some_and(|c| c["minute_rate"].as_u64() >= Some(1)), "{listed}");
+    }
+
+    #[sqlx::test]
+    async fn line_protocol_reaches_a_panel_as_frames(pool: PgPool) {
+        viewer(&pool).await;
+        let server = Server::start(&pool).await;
+        let mut socket = server.open("user", None).await.unwrap();
+        let subscribe = |id: u64, channel: &str| json!({ "id": id, "subscribe": { "channel": channel } }).to_string();
+        let opening = format!(
+            "{{\"id\":1,\"connect\":{{}}}}\n{}",
+            subscribe(2, "default/stream/cpu/load")
+        );
+        socket.send(tungstenite::Message::text(opening)).await.unwrap();
+        async fn reply(socket: &mut Socket) -> Value {
+            loop {
+                let message = next(socket).await.unwrap();
+                if message != json!({}) {
+                    return message;
+                }
+            }
+        }
+        reply(&mut socket).await;
+        reply(&mut socket).await;
+        let lines = json!("load,host=a one=0.5 1000000000\nother v=1");
+        assert_eq!(server.push("superadmin", lines).await, 200);
+        let data = reply(&mut socket).await["push"]["pub"]["data"].clone();
+        assert_eq!(data["schema"]["name"], "load", "{data}");
+        assert_eq!(data["data"]["values"], json!([["host=a"], [1000], [0.5]]));
+
+        // A panel that comes later gets the last frame at once.
+        let later = subscribe(3, "default/stream/cpu/other");
+        socket.send(tungstenite::Message::text(later)).await.unwrap();
+        let joined = reply(&mut socket).await;
+        assert_eq!(joined["subscribe"]["data"]["schema"]["name"], "other", "{joined}");
     }
 
     #[sqlx::test]

@@ -4,6 +4,7 @@
 
 use std::time::Duration;
 
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde_json::{Value, json};
 
 use super::query::{Outcome, Range};
@@ -98,6 +99,7 @@ pub(super) async fn run(query: &Value, range: Range) -> Outcome {
         "annotations" => Ok(vec![annotations(query, range)]),
         "exemplars" => Ok(vec![exemplars(query, range)]),
         "usa" => Ok(usa(query, range)),
+        "arrow" => arrow(&text(query, "stringInput")),
         "raw_frame" => raw_frames(&text(query, "rawFrameContent")),
         "table_static" => Ok(vec![static_table(range)]),
         "variables-query" => {
@@ -922,6 +924,15 @@ pub(super) fn snapshot(stored: &Value) -> Outcome {
 }
 
 /// Frames as the query API writes them.
+/// The table of an Arrow stream or file typed as base64.
+fn arrow(typed: &str) -> Outcome {
+    let bytes = STANDARD
+        .decode(typed.split_whitespace().collect::<String>())
+        .map_err(|_| "The Arrow data is not base64")?;
+    let fields = super::arrow::Reader::default().read_all(&bytes, MAX_POINTS)?;
+    Ok(vec![Frame::new("arrow", fields)])
+}
+
 fn raw_frames(content: &str) -> Outcome {
     let parsed: Value = serde_json::from_str(content).map_err(|_| "The frames are not valid JSON")?;
     let list = parsed.as_array().cloned().unwrap_or_else(|| vec![parsed]);

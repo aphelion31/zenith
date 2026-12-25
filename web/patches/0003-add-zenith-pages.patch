@@ -1,0 +1,88 @@
+diff --git a/public/app/routes/routes.tsx b/public/app/routes/routes.tsx
+--- a/public/app/routes/routes.tsx
++++ b/public/app/routes/routes.tsx
+@@ -26,6 +26,8 @@
+ import { type RouteDescriptor } from '../core/navigation/types';
+ import { getPublicDashboardRoutes } from '../features/dashboard/routes';
+ import { getProvisioningRoutes } from '../features/provisioning/utils/routes';
++// Changed by Zenith: the pages of what Grafana does not have.
++import { getZenithRoutes } from '../zenith/routes';
+ 
+ const isDevEnv = config.buildInfo.env === 'development';
+ const LazyConfigureIRM = lazy(() =>
+@@ -680,6 +682,7 @@
+     ...getPublicDashboardRoutes(),
+     ...getDataConnectionsRoutes(),
+     ...getProvisioningRoutes(),
++    ...getZenithRoutes(),
+     {
+       path: '/goto/*',
+       component: HandleGoToRedirect,
+diff --git a/public/app/features/datasources/state/navModel.ts b/public/app/features/datasources/state/navModel.ts
+--- a/public/app/features/datasources/state/navModel.ts
++++ b/public/app/features/datasources/state/navModel.ts
+@@ -72,17 +72,16 @@
+     }
+   };
+ 
+-  addProTab(
+-    {
++  // Changed by Zenith: the tab holds the team label rules, for those who may change the source.
++  if (contextSrv.hasRole('Admin')) {
++    navModel.children!.push({
+       active: false,
+       icon: 'lock',
+       id: `datasource-permissions-${dataSource.uid}`,
+       text: t('datasources.build-nav-model.ds-permissions.text.permissions', 'Permissions'),
+       url: `datasources/edit/${dataSource.uid}/permissions`,
+-    },
+-    featureEnabled('dspermissions.enforcement') &&
+-      contextSrv.hasPermissionInMetadata(AccessControlAction.DataSourcesPermissionsRead, dataSource)
+-  );
++    });
++  }
+ 
+   addProTab(
+     {
+diff --git a/public/app/core/components/AppChrome/AppChrome.tsx b/public/app/core/components/AppChrome/AppChrome.tsx
+--- a/public/app/core/components/AppChrome/AppChrome.tsx
++++ b/public/app/core/components/AppChrome/AppChrome.tsx
+@@ -20,6 +20,9 @@
+ import { useGrafana } from 'app/core/context/GrafanaContext';
+ import { useMediaQueryMinWidth } from 'app/core/hooks/useMediaQueryMinWidth';
+ import { ScopesDashboards } from 'app/features/scopes/dashboards/ScopesDashboards';
++
++// Changed by Zenith: the banner of the org above each page.
++import { ZenithBanner } from '../../../zenith/banner/ZenithBanner';
+ 
+ import { AppChromeMenu } from './AppChromeMenu';
+ import { type AppChromeService, DOCKED_LOCAL_STORAGE_KEY } from './AppChromeService';
+@@ -171,6 +174,7 @@
+       aria-hidden={covered || undefined}
+     >
+       {showCompactSidePanel && <div className={styles.sidePanelCompact}>{state.sidePanel?.compact}</div>}
++      {!state.chromeless && <ZenithBanner />}
+       {pageChildren}
+     </main>
+   );
+diff --git a/public/app/features/datasources/components/EditDataSource.tsx b/public/app/features/datasources/components/EditDataSource.tsx
+--- a/public/app/features/datasources/components/EditDataSource.tsx
++++ b/public/app/features/datasources/components/EditDataSource.tsx
+@@ -43,6 +43,8 @@
+ import { DataSourcePluginState } from './DataSourcePluginState';
+ import { DataSourceReadOnlyMessage } from './DataSourceReadOnlyMessage';
+ import { DataSourceTestingStatus } from './DataSourceTestingStatus';
++// Changed by Zenith: how much this data source was queried.
++import { ZenithSourceUsage } from '../../../zenith/usage/SourceUsage';
+ 
+ export type Props = {
+   // The ID of the data source
+@@ -283,6 +285,8 @@
+ 
+       <DataSourceTestingStatus testingStatus={testingStatus} exploreUrl={exploreUrl} dataSource={dataSource} />
+ 
++      <ZenithSourceUsage uid={dataSource.uid} />
++
+       <ButtonRow
+         onSubmit={onSubmit}
+         onDelete={() => {

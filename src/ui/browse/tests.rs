@@ -102,6 +102,12 @@ async fn use_of_dashboards_and_data_sources_is_counted_and_shown(pool: PgPool) {
     );
     let (status, _, html) = send(&pool, "user", "/dashboard/insights/one", None).await;
     assert!(status == 200 && !html.contains("Who looked lately"), "{html}");
+
+    let (status, found) = call(&pool, "GET", "/api/dashboards/uid/one/insights", ADMIN, None).await;
+    assert_eq!(status, 200);
+    assert!(found["people"][0]["now"].as_bool().unwrap(), "{found}");
+    let (status, found) = call(&pool, "GET", "/api/datasources/uid/dead/usage", ADMIN, None).await;
+    assert_eq!((status, found["errorsToday"].as_i64()), (200, Some(1)));
 }
 
 #[sqlx::test]

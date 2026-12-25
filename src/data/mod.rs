@@ -372,7 +372,7 @@ pub(crate) fn inherit<F: Future>(work: F) -> impl Future<Output = F::Output> {
 
 pub(crate) type Secrets = BTreeMap<String, String>;
 
-#[derive(Clone, sqlx::FromRow)]
+#[derive(Clone, Default, sqlx::FromRow)]
 pub struct DataSource {
     id: i64,
     org_id: i64,
