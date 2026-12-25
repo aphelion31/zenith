@@ -2069,7 +2069,7 @@ toggle	pluginsAutoUpdate	n/a	No plugin runtime to switch
 toggle	pluginsForceTls13	n/a	No plugin runtime to switch
 toggle	preferLibraryPanelTitle	done
 toggle	preserveDashboardStateWhenNavigating	done	The menu, the list and the search carry the time range and variables of a dashboard to the next one
-toggle	profilesHeatmap	todo	Needs Pyroscope's heatmap query, whose request and answer are not in our reference checkout
+toggle	profilesHeatmap	done	A Pyroscope query of type heatmap asks SelectHeatmap for profiles or span profiles and the heatmap panel draws up to 20 rows of values with their counts. data::pyroscope::tests and data::tests::pyroscope_heatmap
 toggle	prometheusAzureOverrideAudience	done	The Prometheus form signs in to Azure and takes an audience
 toggle	prometheusSpecialCharsInLabelValues	done	Ad hoc filters escape quotes and backslashes in values
 toggle	prometheusTypeMigration	n/a	Switches a step of an upstream data migration, Zenith has no old data to move
