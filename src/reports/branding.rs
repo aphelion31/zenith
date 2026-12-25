@@ -24,7 +24,6 @@ const MAX_IMAGE: usize = 256 * 1024;
 const MAX_IMAGE_SIDE: u32 = 2000;
 const MAX_ITEMS: usize = 6;
 const OWN: &str = "/api/reports/images/";
-const DATA: &str = "data:image/png;base64,";
 
 #[derive(Deserialize, Serialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -142,27 +141,102 @@ fn check(settings: &Settings) -> Result<(), Error> {
     Ok(())
 }
 
-/// Refuses what is not a small PNG. The size is read from the header before anything is unpacked.
-fn png(data: &[u8]) -> Result<(), Error> {
-    let wrong = || bad("A logo is a PNG of at most 256 KB and 2000 by 2000 pixels");
-    if data.len() > MAX_IMAGE || data.len() < 24 || !data.starts_with(b"\x89PNG\r\n\x1a\n") {
+const WRONG_IMAGE: &str = "A logo is a PNG, JPEG or SVG file of at most 256 KB and 2000 by 2000 pixels";
+/// Larger pictures are drawn smaller, a logo is shown a few centimetres wide.
+const LOGO_SIDE: f32 = 600.0;
+
+/// What was given as a PNG the PDF and the mail can take. The bytes decide what it is. A JPEG or
+/// an SVG is drawn to pixels here, so nothing that an SVG can carry is kept.
+fn to_png(data: Vec<u8>) -> Result<Vec<u8>, Error> {
+    let wrong = || bad(WRONG_IMAGE);
+    if data.len() > MAX_IMAGE {
         return Err(wrong());
     }
-    let side = |at: usize| u32::from_be_bytes([data[at], data[at + 1], data[at + 2], data[at + 3]]);
-    if !(1..=MAX_IMAGE_SIDE).contains(&side(16)) || !(1..=MAX_IMAGE_SIDE).contains(&side(20)) {
-        return Err(wrong());
+    if data.starts_with(b"\x89PNG\r\n\x1a\n") {
+        // The size is read from the header before anything is unpacked.
+        let side = |at: usize| {
+            data.get(at..at + 4)
+                .and_then(|b| b.try_into().ok())
+                .map(u32::from_be_bytes)
+        };
+        let fits = |side: Option<u32>| side.is_some_and(|s| (1..=MAX_IMAGE_SIDE).contains(&s));
+        if !fits(side(16)) || !fits(side(20)) {
+            return Err(wrong());
+        }
+        tiny_skia::Pixmap::decode_png(&data).map_err(|_| wrong())?;
+        return Ok(data);
     }
-    tiny_skia::Pixmap::decode_png(data).map_err(|_| wrong())?;
-    Ok(())
+    let drawn = if data.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        jpeg(&data)
+    } else {
+        svg(&data)
+    };
+    drawn.and_then(|map| map.encode_png().ok()).ok_or_else(wrong)
+}
+
+fn jpeg(data: &[u8]) -> Option<tiny_skia::Pixmap> {
+    use zune_jpeg::zune_core::{bytestream::ZCursor, colorspace::ColorSpace, options::DecoderOptions};
+
+    let side = MAX_IMAGE_SIDE as usize;
+    let options = DecoderOptions::default()
+        .set_max_width(side)
+        .set_max_height(side)
+        .jpeg_set_out_colorspace(ColorSpace::RGBA);
+    let mut decoder = zune_jpeg::JpegDecoder::new_with_options(ZCursor::new(data), options);
+    let pixels = decoder.decode().ok()?;
+    let info = decoder.info()?;
+    // Opaque, so the colours need no multiplying by the alpha.
+    let size = tiny_skia::IntSize::from_wh(info.width.into(), info.height.into())?;
+    let full = tiny_skia::Pixmap::from_vec(pixels, size)?;
+    let zoom = (LOGO_SIDE / f32::from(info.width.max(info.height))).min(1.0);
+    let mut small = tiny_skia::Pixmap::new(
+        (f32::from(info.width) * zoom).ceil() as u32,
+        (f32::from(info.height) * zoom).ceil() as u32,
+    )?;
+    let paint = tiny_skia::PixmapPaint::default();
+    let zoom = tiny_skia::Transform::from_scale(zoom, zoom);
+    small.draw_pixmap(0, 0, full.as_ref(), &paint, zoom, None);
+    Some(small)
+}
+
+/// Drawn by the renderer of the dashboard pictures, which reads no file and no address.
+fn svg(data: &[u8]) -> Option<tiny_skia::Pixmap> {
+    let text = std::str::from_utf8(data)
+        .ok()?
+        .trim_start_matches('\u{FEFF}')
+        .trim_start();
+    // Entities can grow a small file without end.
+    if !text.starts_with('<') || text.contains("<!ENTITY") {
+        return None;
+    }
+    let tree = crate::ui::parse_svg(text).ok()?;
+    let size = tree.size();
+    let zoom = (LOGO_SIDE / size.width().max(size.height())).min(1.0);
+    let width = (size.width() * zoom).ceil() as u32;
+    let mut map = tiny_skia::Pixmap::new(width, (size.height() * zoom).ceil() as u32)?;
+    let zoom = tiny_skia::Transform::from_scale(zoom, zoom);
+    resvg::render(&tree, zoom, &mut map.as_mut());
+    Some(map)
+}
+
+/// `to_png` away from the threads that answer requests.
+async fn converted(data: Vec<u8>) -> Result<Vec<u8>, Error> {
+    tokio::task::spawn_blocking(move || to_png(data))
+        .await
+        .map_err(|_| bad(WRONG_IMAGE))?
 }
 
 /// Stores an uploaded logo and returns the address to keep in the settings.
 async fn keep(pool: &PgPool, org_id: i64, name: &str, address: String) -> Result<String, Error> {
-    if let Some(packed) = address.strip_prefix(DATA) {
+    // The type a data address declares is not read, the bytes say what it is.
+    let upload = address
+        .strip_prefix("data:image/")
+        .and_then(|rest| rest.split_once(";base64,"));
+    if let Some((_, packed)) = upload {
         let data = STANDARD
             .decode(packed)
             .map_err(|_| bad("The logo is not valid base64"))?;
-        png(&data)?;
+        let data = converted(data).await?;
         sqlx::query(
             "INSERT INTO report_image (org_id, name, data) VALUES ($1, $2, $3)
              ON CONFLICT (org_id, name) DO UPDATE SET data = excluded.data",
@@ -178,7 +252,9 @@ async fn keep(pool: &PgPool, org_id: i64, name: &str, address: String) -> Result
         return Ok(address);
     }
     if !(address.is_empty() || (web(&address) && address.len() <= 2000)) {
-        return Err(bad("A logo is an uploaded PNG or an http address"));
+        return Err(bad(
+            "Upload a logo file, or give an address that starts with https:// or http://",
+        ));
     }
     sqlx::query("DELETE FROM report_image WHERE org_id = $1 AND name = $2")
         .bind(org_id)
@@ -222,13 +298,14 @@ pub(super) async fn logo(pool: &PgPool, org_id: i64, address: &str) -> Result<Op
     if address.is_empty() {
         return Ok(None);
     }
-    Ok(match fetch(address).await {
-        Ok(data) if png(&data).is_ok() => Some(data),
-        _ => {
-            tracing::warn!("a report logo could not be fetched as PNG");
-            None
-        }
-    })
+    let data = match fetch(address).await {
+        Ok(data) => converted(data).await.ok(),
+        Err(_) => None,
+    };
+    if data.is_none() {
+        tracing::warn!("a report logo could not be fetched as a picture");
+    }
+    Ok(data)
 }
 
 fn escape(text: &str) -> String {

@@ -3,6 +3,7 @@
 
 mod branding;
 mod pdf;
+mod text;
 
 use axum::{
     Json, Router,
@@ -965,7 +966,7 @@ mod tests {
     use base64::{Engine as _, engine::general_purpose::STANDARD};
     use tower::ServiceExt as _;
 
-    use super::*;
+    use super::{text::shown, *};
     use crate::{
         access::testing::{ROOT, USER, other_org, root, status, viewer},
         sso,
@@ -1046,10 +1047,10 @@ mod tests {
         // The dashboard is drawn, not only listed.
         assert!(pdf.contains("/Subtype /Image /Width 1000") && pdf.contains("/P Do"));
         assert!(status == 200 && pdf.starts_with("%PDF-1.4") && pdf.ends_with("%%EOF\n"));
-        assert!(pdf.contains("(\\(x\\)) '"), "{pdf}");
+        assert!(shown(&pdf).contains("(x)"), "{pdf}");
         let drawn = "/api/reports/render/pdfs?dashboards=d1&includeTables=false&scaleFactor=2";
         let (_, pdf) = text_of(&pool, drawn).await;
-        assert!(pdf.contains("/Width 2000") && !pdf.contains("Load"), "{pdf}");
+        assert!(pdf.contains("/Width 2000") && !shown(&pdf).contains("Load"), "{pdf}");
         let off = json!({ "pdfDashboardTitleEnabled": false, "pdfTimeRangeEnabled": false });
         root(&pool, "POST", "/api/reports/settings", off).await;
         let found = root(&pool, "GET", "/api/reports/settings", Value::Null).await;
@@ -1219,8 +1220,11 @@ mod tests {
         assert_eq!(plain.attachments.len(), 2);
         let (pdf, csv) = (text(&plain.attachments[0].2), text(&plain.attachments[1].2));
         // The chosen table is in the PDF, the CSV keeps all of them.
-        assert!(pdf.contains("Two / Kept") && !pdf.contains("Two / Dropped"), "{pdf}");
-        assert!(csv.contains("Two / Dropped") && !pdf.contains("env = prod"));
+        assert!(
+            shown(&pdf).contains("Two / Kept") && !shown(&pdf).contains("Two / Dropped"),
+            "{pdf}"
+        );
+        assert!(csv.contains("Two / Dropped") && !shown(&pdf).contains("env = prod"));
         assert!(pdf.contains("/Width 1000 /Height 288 "), "{pdf}");
         let other = mail(json!({ "layout": "simple", "csvEncoding": "utf-16le",
             "pdfCombineOneFile": false, "pdfShowTemplateVariables": true }))
@@ -1230,7 +1234,7 @@ mod tests {
         let pdf = text(&other.attachments[1].2);
         // Two panels one under the other instead of side by side.
         assert!(
-            pdf.contains("Two: env = prod") && pdf.contains("/Width 1000 /Height 576 "),
+            shown(&pdf).contains("Two: env = prod") && pdf.contains("/Width 1000 /Height 576 "),
             "{pdf}"
         );
         assert!(other.attachments[2].2.starts_with(&[0xFF, 0xFE, b'B', 0]));
@@ -1253,8 +1257,8 @@ mod tests {
             "/api/reports/render/pdfs?dashboards=d2&layout=simple&includeTables=2",
         )
         .await;
-        assert!(code == 200 && pdf.contains("/Height 576 ") && pdf.contains("Two / Dropped"));
-        assert!(!pdf.contains("Two / Kept"), "{pdf}");
+        assert!(code == 200 && pdf.contains("/Height 576 ") && shown(&pdf).contains("Two / Dropped"));
+        assert!(!shown(&pdf).contains("Two / Kept"), "{pdf}");
     }
 
     #[sqlx::test]
@@ -1315,6 +1319,23 @@ mod tests {
         assert_eq!(text_of(&pool, "/api/reports/images/report-logo").await.0, 404);
     }
 
+    #[sqlx::test]
+    async fn the_footer_font_and_the_theme_change_the_pdf(pool: PgPool) {
+        board(&pool).await;
+        let mut files = Vec::new();
+        for (theme, font, base) in [("light", "helvetica", "/Helvetica"), ("dark", "times", "/Times-Roman")] {
+            let settings = json!({ "pdfTheme": theme, "footerFontFamily": font, "pdfHeaderEnabled": true,
+                "footerItems": [{ "type": "text", "value": "5 µs" }, { "type": "text", "value": "日本" }] });
+            root(&pool, "POST", "/api/reports/settings", settings).await;
+            let (_, pdf) = text_of(&pool, "/api/reports/render/pdfs?dashboards=d1&title=Ops").await;
+            // What the chosen font can write stays in it, the rest comes from the embedded ones.
+            assert!(pdf.contains(base) && pdf.contains("(5 \\265s) Tj") && shown(&pdf).contains("日本"));
+            assert_eq!(pdf.contains(" re f Q"), theme == "dark");
+            files.push(pdf);
+        }
+        assert!(!files[0].contains("/Times") && !files[1].contains("/Helvetica"));
+    }
+
     /// 4 by 2 pixels.
     const JPEG: &str = "/9j/4AAQSkZJRgABAQAASABIAAD/wAARCAACAAQDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9sAQwAGBgYGBgYKBgYKDgoKCg4SDg4ODhIXEhISEhIXHBcXFxcXFxwcHBwcHBwcIiIiIiIiJycnJycsLCwsLCwsLCws/9sAQwEHBwcLCgsTCgoTLh8aHy4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4u/90ABAAB/9oADAMBAAIRAxEAPwDzqiiivjj+kT//2Q==";
 
@@ -1327,6 +1348,8 @@ mod tests {
         root(&pool, "POST", "/api/dashboards/db", second).await;
         let (code, pdf) = text_of(&pool, "/api/reports/render/pdfs?dashboards=d2").await;
         assert!(code == 200 && pdf.contains("/ToUnicode"), "text is not embedded");
+        let text = shown(&pdf);
+        assert!(text.contains("Board / °µ€é 日本語 ("), "{text}");
     }
 
     #[sqlx::test]
