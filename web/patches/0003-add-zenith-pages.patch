@@ -1,0 +1,46 @@
+diff --git a/public/app/routes/routes.tsx b/public/app/routes/routes.tsx
+--- a/public/app/routes/routes.tsx
++++ b/public/app/routes/routes.tsx
+@@ -26,6 +26,8 @@
+ import { type RouteDescriptor } from '../core/navigation/types';
+ import { getPublicDashboardRoutes } from '../features/dashboard/routes';
+ import { getProvisioningRoutes } from '../features/provisioning/utils/routes';
++// Changed by Zenith: the pages of what Grafana does not have.
++import { getZenithRoutes } from '../zenith/routes';
+ 
+ const isDevEnv = config.buildInfo.env === 'development';
+ const LazyConfigureIRM = lazy(() =>
+@@ -680,6 +682,7 @@
+     ...getPublicDashboardRoutes(),
+     ...getDataConnectionsRoutes(),
+     ...getProvisioningRoutes(),
++    ...getZenithRoutes(),
+     {
+       path: '/goto/*',
+       component: HandleGoToRedirect,
+diff --git a/public/app/features/datasources/state/navModel.ts b/public/app/features/datasources/state/navModel.ts
+--- a/public/app/features/datasources/state/navModel.ts
++++ b/public/app/features/datasources/state/navModel.ts
+@@ -72,17 +72,16 @@
+     }
+   };
+ 
+-  addProTab(
+-    {
++  // Changed by Zenith: the tab holds the team label rules, for those who may change the source.
++  if (contextSrv.hasRole('Admin')) {
++    navModel.children!.push({
+       active: false,
+       icon: 'lock',
+       id: `datasource-permissions-${dataSource.uid}`,
+       text: t('datasources.build-nav-model.ds-permissions.text.permissions', 'Permissions'),
+       url: `datasources/edit/${dataSource.uid}/permissions`,
+-    },
+-    featureEnabled('dspermissions.enforcement') &&
+-      contextSrv.hasPermissionInMetadata(AccessControlAction.DataSourcesPermissionsRead, dataSource)
+-  );
++    });
++  }
+ 
+   addProTab(
+     {
