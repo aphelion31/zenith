@@ -40,6 +40,17 @@ def main():
         'uid': 'compare-contact', 'name': 'Comparison contact', 'type': 'email',
         'settings': {'addresses': 'compare@example.invalid'},
     })
+    request('POST', '/api/v1/provisioning/alert-rules', {
+        'uid': 'compare-alert', 'title': 'Comparison alert', 'folderUID': 'compare-folder',
+        'ruleGroup': 'Comparison rules', 'condition': 'A', 'noDataState': 'NoData',
+        'execErrState': 'Error', 'for': '5m', 'data': [{
+            'refId': 'A', 'datasourceUid': 'compare-testdata',
+            'relativeTimeRange': {'from': 600, 'to': 0},
+            'model': {'refId': 'A', 'scenarioId': 'csv_content',
+                      'csvContent': 'time,value\n2024-01-01T00:00:00Z,1',
+                      'datasource': {'type': 'testdata', 'uid': 'compare-testdata'}},
+        }],
+    })
     request('POST', '/api/library-elements', {
         'uid': 'compare-library', 'name': 'Comparison library panel', 'kind': 1,
         'folderUid': 'compare-folder',
@@ -63,7 +74,7 @@ def main():
         {'type': 'dashboard_by_uid', 'value': 'compare-dashboard'}]})
     request('POST', '/api/annotations', {'dashboardUID': 'compare-dashboard', 'time': 1704069000000,
                                        'text': 'Comparison annotation', 'tags': ['comparison']})
-    print(f'Seeded {BASE}: 1 folder, 2 datasources, 1 contact point, 1 library panel, 1 dashboard, 1 playlist, 1 annotation')
+    print(f'Seeded {BASE}: 1 folder, 2 datasources, 1 contact point, 1 alert rule, 1 library panel, 1 dashboard, 1 playlist, 1 annotation')
 
 
 if __name__ == '__main__':
