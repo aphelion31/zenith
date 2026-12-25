@@ -19,6 +19,7 @@ use super::{
     http::{self, alias},
     limits, lookup,
     query::{Outcome, Range, duration},
+    sql,
     traces::{Span, trace_frame},
 };
 use crate::frame::{Field, Frame, Labels, Values};
@@ -1370,16 +1371,32 @@ async fn azure_metrics(source: &DataSource, secrets: &Secrets, query: &Value, ra
         ),
         ("aggregation", aggregation.to_owned()),
     ];
-    if let Some(namespace) = text("metricNamespace") {
+    if let Some(namespace) = text("customNamespace").or_else(|| text("metricNamespace")) {
         parameters.push(("metricnamespace", namespace.to_owned()));
     }
     if let Some(grain) = text("timeGrain") {
         parameters.push(("interval", grain.to_owned()));
     }
+    // The form keeps a filter a line: `dimension eq value,value`.
+    let typed = metrics["dimensionFilters"].as_str().unwrap_or_default();
+    let typed: Vec<Value> = typed
+        .lines()
+        .filter_map(|line| {
+            let mut words = line.trim().splitn(3, ' ');
+            let (dimension, operator) = (words.next()?, words.next().unwrap_or("eq"));
+            let values: Vec<&str> = words
+                .next()
+                .unwrap_or_default()
+                .split(',')
+                .filter(|v| !v.is_empty())
+                .collect();
+            Some(json!({ "dimension": dimension, "operator": operator, "filters": values }))
+        })
+        .collect();
     let filters: Vec<String> = metrics["dimensionFilters"]
         .as_array()
-        .into_iter()
-        .flatten()
+        .unwrap_or(&typed)
+        .iter()
         .filter_map(|filter| {
             let dimension = filter["dimension"].as_str().filter(|d| !d.is_empty() && *d != "None")?;
             let operator = filter["operator"].as_str().unwrap_or("eq");
@@ -1428,7 +1445,8 @@ async fn azure_metrics(source: &DataSource, secrets: &Secrets, query: &Value, ra
                 }
                 let points = one["data"].as_array().into_iter().flatten();
                 let (times, values) = points.map(|p| (millis(&p["timeStamp"]), p[&field].as_f64())).unzip();
-                let title = alias(query["alias"].as_str(), resource, name, &labels)
+                let written = query["alias"].as_str().filter(|a| !a.is_empty());
+                let title = alias(written.or_else(|| metrics["alias"].as_str()), resource, name, &labels)
                     .unwrap_or_else(|| format!("{resource} {name}"));
                 frames.push(series(title, labels, times, values));
             }
@@ -1459,8 +1477,11 @@ async fn log_analytics(
     let bearer = azure_token(source, secrets, &analytics).await?;
     let (client, base) = endpoint(source, &analytics).await?;
     let body = json!({ "query": text, "timespan": format!("{}/{}", rfc3339(range.from), rfc3339(range.to)) });
+    // Basic logs tables are only reached by search.
+    let way = if path.ends_with("#basic") { "search" } else { "query" };
+    let path = path.trim_end_matches("#basic");
     let request = client
-        .post(format!("{base}{path}/query"))
+        .post(format!("{base}{path}/{way}"))
         .json(&body)
         .bearer_auth(bearer);
     http::json(source, secrets, request).await
@@ -1491,20 +1512,61 @@ async fn azure_logs(source: &DataSource, secrets: &Secrets, query: &Value, range
     let scope = logs["resources"][0].as_str().or_else(|| logs["resource"].as_str());
     // A workspace resource or any resource id, as the logs API takes both.
     let path = logs_path(scope, logs["workspace"].as_str())?;
-    let data = log_analytics(source, secrets, &path, text, range).await?;
-    Ok(data["tables"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .map(azure_table)
-        .collect())
+    // The dashboard's range applies to the chosen time column.
+    let text = match logs["dashboardTime"] == true {
+        true => {
+            let column = logs["timeColumn"].as_str().filter(|v| !v.is_empty());
+            let column = plain(column.unwrap_or("TimeGenerated"))?;
+            format!("set query_datetimescope_column=\"{column}\";\n{text}")
+        }
+        false => text.to_owned(),
+    };
+    let basic = if logs["basicLogsQuery"] == true { "#basic" } else { "" };
+    let data = log_analytics(source, secrets, &format!("{path}{basic}"), &text, range).await?;
+    let tables = data["tables"].as_array().into_iter().flatten().map(azure_table);
+    if logs["resultFormat"] == "time_series" {
+        return Ok(tables.flat_map(sql::to_series).collect());
+    }
+    Ok(tables.collect())
 }
 
 /// Application Insights: the spans of one operation, or the latest operations.
 async fn azure_traces(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
     let traces = &query["azureTraces"];
     let path = logs_path(traces["resources"][0].as_str(), None)?;
-    let tables = "union isfuzzy=true requests, dependencies";
+    // A query written by hand replaces the one made from the choices.
+    if let Some(text) = traces["query"].as_str().filter(|v| !v.trim().is_empty()) {
+        let data = log_analytics(source, secrets, &path, text, range).await?;
+        return Ok(vec![azure_table(&data["tables"][0])]);
+    }
+    let mut wanted = Vec::new();
+    for kind in named(&traces["traceTypes"], "name") {
+        wanted.push(plain(kind)?);
+    }
+    if wanted.is_empty() {
+        wanted = vec!["requests", "dependencies"];
+    }
+    let mut tables = format!("union isfuzzy=true {}", wanted.join(", "));
+    // `property eq value,value`, a line each from the form.
+    let typed = traces["filters"].as_str().unwrap_or_default();
+    let typed = typed.lines().filter_map(|line| {
+        let mut words = line.trim().splitn(3, ' ');
+        let (property, operation) = (words.next()?, words.next()?);
+        let values: Vec<&str> = words.next()?.split(',').collect();
+        Some(json!({ "property": property, "operation": operation, "filters": values }))
+    });
+    let listed = traces["filters"].as_array().into_iter().flatten().cloned();
+    for filter in listed.chain(typed) {
+        let property = plain(filter["property"].as_str().unwrap_or_default())?;
+        let not = if filter["operation"] == "ne" { "!" } else { "" };
+        let mut values = Vec::new();
+        for value in named(&filter["filters"], "name") {
+            values.push(format!("\"{}\"", plain(value)?));
+        }
+        if !values.is_empty() {
+            tables.push_str(&format!(" | where {property} {not}in ({})", values.join(", ")));
+        }
+    }
     let Some(operation) = traces["operationId"].as_str().filter(|v| !v.is_empty()) else {
         let text = format!(
             "{tables} | summarize startTime=min(timestamp), duration=max(duration), spans=count(), \

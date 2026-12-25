@@ -3189,3 +3189,15 @@ Events instead of series	Ereignisse statt Reihen
 Events by	Ereignisse nach
 Target	Ziel
 Event tags	Ereignis-Tags
+Traces: tables, such as requests, exceptions	Traces: Tabellen, etwa requests, exceptions
+Traces: conditions, one a line, such as cloud_RoleName eq api	Traces: Bedingungen, je Zeile eine, etwa cloud_RoleName eq api
+Traces: your own KQL instead	Traces: stattdessen eigenes KQL
+Metrics: subscription of the resource	Metriken: Abonnement der Ressource
+Metrics: a second resource	Metriken: eine zweite Ressource
+Metrics: custom metric namespace	Metriken: eigener Metrik-Namespace
+Metrics: filters, one a line, such as LUN eq 0,1	Metriken: Filter, je Zeile einer, etwa LUN eq 0,1
+Metrics: series name, such as {{resourceName}}	Metriken: Reihenname, etwa {{resourceName}}
+Logs: result is	Logs: Ergebnis ist
+Logs: range applies to a time column	Logs: Zeitraum gilt für eine Zeitspalte
+Logs: the time column	Logs: die Zeitspalte
+Logs: a basic logs table	Logs: eine Basic-Logs-Tabelle

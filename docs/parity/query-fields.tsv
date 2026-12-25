@@ -156,54 +156,57 @@ cloudwatch	resourceType	done		"s3"	{"queryMode":"Variable","lookup":"resourceARN
 cloudwatch	tags	done		{"env": ["p"]}	{"queryMode":"Variable","lookup":"resourceARNs","resourceType":"ec2:instance"}
 cloudwatch	format	todo	no box
 cloudwatch	type	n/a	tag of the builder tree, fixed by the node it sits in
-grafana-azure-monitor-datasource	queryType=Azure Log Analytics	todo	box exists, test pending
-grafana-azure-monitor-datasource	queryType=Azure Resource Graph	todo	box exists, test pending
-grafana-azure-monitor-datasource	queryType=Azure Traces	todo	box exists, test pending
-grafana-azure-monitor-datasource	subscription	todo	box exists, test pending
-grafana-azure-monitor-datasource	subscriptions	todo	box exists, test pending
-grafana-azure-monitor-datasource	azureMonitor.resources.0.resourceGroup	todo	box exists, test pending
-grafana-azure-monitor-datasource	azureMonitor.resources.0.resourceName	todo	box exists, test pending
-grafana-azure-monitor-datasource	azureMonitor.resources.0.subscription	todo	no box
-grafana-azure-monitor-datasource	azureMonitor.metricNamespace	todo	box exists, test pending
-grafana-azure-monitor-datasource	azureMonitor.metricName	todo	box exists, test pending
-grafana-azure-monitor-datasource	azureMonitor.aggregation	todo	box exists, test pending
-grafana-azure-monitor-datasource	azureMonitor.timeGrain	todo	box exists, test pending
-grafana-azure-monitor-datasource	azureMonitor.top	todo	box exists, test pending
-grafana-azure-monitor-datasource	azureMonitor.dimensionFilters	todo	no box
-grafana-azure-monitor-datasource	azureMonitor.alias	todo	no box
-grafana-azure-monitor-datasource	azureMonitor.region	todo	no box
-grafana-azure-monitor-datasource	azureMonitor.customNamespace	todo	no box
-grafana-azure-monitor-datasource	azureMonitor.resources.1	todo	no box
-grafana-azure-monitor-datasource	alias	todo	box exists, test pending
-grafana-azure-monitor-datasource	azureLogAnalytics.query	todo	box exists, test pending
-grafana-azure-monitor-datasource	azureLogAnalytics.workspace	todo	box exists, test pending
-grafana-azure-monitor-datasource	azureLogAnalytics.resources.0	todo	box exists, test pending
-grafana-azure-monitor-datasource	azureLogAnalytics.resultFormat=table	todo	no box
-grafana-azure-monitor-datasource	azureLogAnalytics.resultFormat=logs	todo	no box
-grafana-azure-monitor-datasource	azureLogAnalytics.dashboardTime=true	todo	no box
-grafana-azure-monitor-datasource	azureLogAnalytics.timeColumn	todo	no box
-grafana-azure-monitor-datasource	azureLogAnalytics.basicLogsQuery=true	todo	no box
-grafana-azure-monitor-datasource	azureLogAnalytics.builder.table	todo	box exists, test pending
-grafana-azure-monitor-datasource	azureLogAnalytics.builder.columns	todo	box exists, test pending
-grafana-azure-monitor-datasource	azureLogAnalytics.builder.filters	todo	box exists, test pending
-grafana-azure-monitor-datasource	azureLogAnalytics.builder.groupBy	todo	box exists, test pending
-grafana-azure-monitor-datasource	azureLogAnalytics.builder.limit	todo	box exists, test pending
-grafana-azure-monitor-datasource	azureResourceGraph.query	todo	box exists, test pending
-grafana-azure-monitor-datasource	azureResourceGraph.resultFormat	todo	no box
-grafana-azure-monitor-datasource	azureTraces.resources.0	todo	box exists, test pending
-grafana-azure-monitor-datasource	azureTraces.operationId	todo	box exists, test pending
-grafana-azure-monitor-datasource	azureTraces.traceTypes	todo	no box
-grafana-azure-monitor-datasource	azureTraces.filters	todo	no box
-grafana-azure-monitor-datasource	azureTraces.resultFormat=trace	todo	no box
-grafana-azure-monitor-datasource	azureTraces.query	todo	no box
-grafana-azure-monitor-datasource	lookup=subscriptions	todo	box exists, test pending
-grafana-azure-monitor-datasource	lookup=resourceGroups	todo	box exists, test pending
-grafana-azure-monitor-datasource	lookup=namespaces	todo	box exists, test pending
-grafana-azure-monitor-datasource	lookup=resources	todo	box exists, test pending
-grafana-azure-monitor-datasource	lookup=workspaces	todo	box exists, test pending
-grafana-azure-monitor-datasource	lookup=metricNamespaces	todo	box exists, test pending
-grafana-azure-monitor-datasource	lookup=metricNames	todo	box exists, test pending
-grafana-azure-monitor-datasource	lookup=regions	todo	no box
+grafana-azure-monitor-datasource	queryType	done		"Azure Log Analytics"	{}
+grafana-azure-monitor-datasource	queryType	done		"Azure Resource Graph"	{}
+grafana-azure-monitor-datasource	queryType	done		"Azure Traces"	{}
+grafana-azure-monitor-datasource	subscription	done		"s2"	{}
+grafana-azure-monitor-datasource	subscriptions	done		["s3"]	{"queryType":"Azure Resource Graph"}
+grafana-azure-monitor-datasource	azureMonitor.resources.0.resourceGroup	done		"other"	{}
+grafana-azure-monitor-datasource	azureMonitor.resources.0.resourceName	done		"vm2"	{}
+grafana-azure-monitor-datasource	azureMonitor.resources.0.subscription	done		"s9"	{}
+grafana-azure-monitor-datasource	azureMonitor.metricNamespace	done		"Microsoft.Sql/servers"	{}
+grafana-azure-monitor-datasource	azureMonitor.metricName	done		"Disk"	{}
+grafana-azure-monitor-datasource	azureMonitor.aggregation	done		"Total"	{}
+grafana-azure-monitor-datasource	azureMonitor.timeGrain	done		"PT5M"	{}
+grafana-azure-monitor-datasource	azureMonitor.top	done		"3"	{"azureMonitor.dimensionFilters":"LUN eq 0"}
+grafana-azure-monitor-datasource	azureMonitor.dimensionFilters	done		"LUN eq 0,1"	{}
+grafana-azure-monitor-datasource	azureMonitor.alias	done		"x"	{}
+grafana-azure-monitor-datasource	azureMonitor.region	n/a	picks the batch endpoint of the region; each resource is asked on its own here
+grafana-azure-monitor-datasource	azureMonitor.customNamespace	done		"my/ns"	{}
+grafana-azure-monitor-datasource	azureMonitor.resources.1.resourceName	done		"vm2"	{}
+grafana-azure-monitor-datasource	alias	done		"x"	{}
+grafana-azure-monitor-datasource	azureLogAnalytics.query	done		"Perf"	{"queryType":"Azure Log Analytics"}
+grafana-azure-monitor-datasource	azureLogAnalytics.workspace	done		"w2"	{"queryType":"Azure Log Analytics"}
+grafana-azure-monitor-datasource	azureLogAnalytics.resources.0	done		"/subscriptions/s1/x"	{"queryType":"Azure Log Analytics"}
+grafana-azure-monitor-datasource	azureLogAnalytics.resultFormat=table	n/a	the answer without the key, so choosing it changes nothing
+grafana-azure-monitor-datasource	azureLogAnalytics.resultFormat=logs	n/a	the same rows as a table, the panel chosen draws them as log lines
+grafana-azure-monitor-datasource	azureLogAnalytics.dashboardTime	done		true	{"queryType":"Azure Log Analytics"}
+grafana-azure-monitor-datasource	azureLogAnalytics.timeColumn	done		"ts"	{"queryType":"Azure Log Analytics","azureLogAnalytics.dashboardTime":true}
+grafana-azure-monitor-datasource	azureLogAnalytics.basicLogsQuery	done		true	{"queryType":"Azure Log Analytics"}
+grafana-azure-monitor-datasource	azureLogAnalytics.builder.table	done		"Perf"	{"queryType":"Azure Log Analytics"}
+grafana-azure-monitor-datasource	azureLogAnalytics.builder.columns	done		["c"]	{"queryType":"Azure Log Analytics","azureLogAnalytics.builder.table":"Heartbeat"}
+grafana-azure-monitor-datasource	azureLogAnalytics.builder.filters	done		"a==1"	{"queryType":"Azure Log Analytics","azureLogAnalytics.builder.table":"Heartbeat"}
+grafana-azure-monitor-datasource	azureLogAnalytics.builder.groupBy	done		["c"]	{"queryType":"Azure Log Analytics","azureLogAnalytics.builder.table":"Heartbeat"}
+grafana-azure-monitor-datasource	azureLogAnalytics.builder.limit	done		3	{"queryType":"Azure Log Analytics","azureLogAnalytics.builder.table":"Heartbeat"}
+grafana-azure-monitor-datasource	azureResourceGraph.query	done		"Resources | take 1"	{"queryType":"Azure Resource Graph"}
+grafana-azure-monitor-datasource	azureResourceGraph.resultFormat	n/a	a resource graph only answers a table, so there is nothing to choose
+grafana-azure-monitor-datasource	azureTraces.resources.0	done		"/subscriptions/s1/components/b"	{"queryType":"Azure Traces"}
+grafana-azure-monitor-datasource	azureTraces.operationId	done		"op1"	{"queryType":"Azure Traces"}
+grafana-azure-monitor-datasource	azureTraces.traceTypes	done		["exceptions"]	{"queryType":"Azure Traces"}
+grafana-azure-monitor-datasource	azureTraces.filters	done		"cloud_RoleName eq api"	{"queryType":"Azure Traces"}
+grafana-azure-monitor-datasource	azureTraces.resultFormat=trace	n/a	traces are always answered as a trace, so there is nothing to choose
+grafana-azure-monitor-datasource	azureTraces.query	done		"requests | take 1"	{"queryType":"Azure Traces"}
+grafana-azure-monitor-datasource	lookup	done		"subscriptions"	{"queryType":"Variable","lookup":"nothing"}
+grafana-azure-monitor-datasource	lookup	done		"resourceGroups"	{"queryType":"Variable","lookup":"nothing"}
+grafana-azure-monitor-datasource	lookup	done		"namespaces"	{"queryType":"Variable","lookup":"nothing"}
+grafana-azure-monitor-datasource	lookup	done		"resources"	{"queryType":"Variable","lookup":"nothing"}
+grafana-azure-monitor-datasource	lookup	done		"workspaces"	{"queryType":"Variable","lookup":"nothing"}
+grafana-azure-monitor-datasource	lookup	done		"metricNamespaces"	{"queryType":"Variable","lookup":"nothing","resourceUri":"/subscriptions/s1/resourceGroups/rg/providers/p/t/n"}
+grafana-azure-monitor-datasource	lookup	done		"metricNames"	{"queryType":"Variable","lookup":"nothing","resourceUri":"/subscriptions/s1/resourceGroups/rg/providers/p/t/n"}
+grafana-azure-monitor-datasource	lookup	done		"regions"	{"queryType":"Variable","lookup":"nothing"}
+grafana-azure-monitor-datasource	resourceGroup	done		"rg"	{"queryType":"Variable","lookup":"resources"}
+grafana-azure-monitor-datasource	metricNamespace	done		"Microsoft.Sql/servers"	{"queryType":"Variable","lookup":"resources"}
+grafana-azure-monitor-datasource	resourceUri	done		"/subscriptions/s1/resourceGroups/rg/providers/p/t/n"	{"queryType":"Variable","lookup":"metricNames","resourceUri":"/subscriptions/s1/resourceGroups/rg/providers/p/t/nx"}
 elasticsearch	query	done		"a:1"	{}
 elasticsearch	queryType	done		"esql"	{"query":"FROM a"}
 elasticsearch	alias	done		"n"	{}

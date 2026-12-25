@@ -189,6 +189,12 @@ fn plain_query(source: &str) -> Value {
         "opentsdb" => json!({ "intervalMs": 60000, "metric": "cpu" }),
         "influxdb" => json!({ "intervalMs": 60000, "measurement": "cpu" }),
         "postgres" => json!({ "rawSql": "SELECT to_timestamp(1700000000) AS time, 'a' AS host, 1.5 AS value" }),
+        "grafana-azure-monitor-datasource" => json!({
+            "azureMonitor": { "resources": [{ "resourceGroup": "rg", "resourceName": "vm1" }],
+                "metricNamespace": "Microsoft.Compute/virtualMachines", "metricName": "Percentage CPU" },
+            "azureLogAnalytics": { "workspace": "w1", "query": "Heartbeat" },
+            "azureResourceGraph": { "query": "Resources" },
+            "azureTraces": { "resources": ["/subscriptions/s1/components/a"] } }),
         other => panic!("no query for {other}"),
     }
 }
@@ -205,7 +211,9 @@ fn reply() -> Value {
             "points": [{ "interval": { "endTime": "2023-11-14T22:13:30Z" }, "value": { "doubleValue": 1.0 } }] }],
         "projects": [{ "projectId": "p", "name": "Prod" }], "metricDescriptors": [one], "services": [one],
         "resourceDescriptors": [{ "type": "gce_instance" }],
-        "queryId": "q", "results": [[{ "field": "bin(5m)", "value": "2023-11-14 22:15:00.000" },
+        "queryId": "q",
+        "tables": [{ "columns": [{ "name": "time", "type": "datetime" }, { "name": "n", "type": "long" }],
+            "rows": [["2023-11-14T22:13:20Z", 9]] }], "results": [[{ "field": "bin(5m)", "value": "2023-11-14 22:15:00.000" },
             { "field": "level", "value": "error" }, { "field": "count()", "value": "2" }]],
         "Metrics": [{ "Namespace": "AWS/EC2", "MetricName": "CPU", "Dimensions": [{ "Name": "Id", "Value": "i" }] }],
         "OwningAccounts": ["111122223333"], "logGroups": [{ "logGroupName": "/a" }], "anomalies": [],
@@ -283,6 +291,9 @@ async fn made_source(pool: &PgPool, kind: &str, url: &str) -> String {
     let settings = match kind {
         "stackdriver" => json!({ "jsonData": { "clientEmail": "a@b.test", "defaultProject": "p" },
             "secureJsonData": { "privateKey": private_key() } }),
+        "grafana-azure-monitor-datasource" => json!({
+            "jsonData": { "tenantId": "t1", "clientId": "c1", "subscriptionId": "s1" },
+            "secureJsonData": { "clientSecret": "shh" } }),
         "cloudwatch" => json!({ "jsonData": { "defaultRegion": "eu-west-1" },
             "secureJsonData": { "accessKey": "a", "secretKey": "b" } }),
         "tempo" => {
@@ -348,6 +359,9 @@ async fn every_done_query_field_has_a_box_and_an_effect(pool: PgPool) {
         }
         let mut after = before.clone();
         set(&mut after, path, serde_json::from_str(columns[4]).expect(line));
+        // As the editor saves it: a builder writes its query then.
+        finish(kind, &mut before);
+        finish(kind, &mut after);
         let first = outcome(&pool, &seen, uid, before).await;
         if first == outcome(&pool, &seen, uid, after).await {
             idle.push(format!("{line}\n  {first}"));

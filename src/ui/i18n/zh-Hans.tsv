@@ -3061,3 +3061,15 @@ Events instead of series	显示事件而非序列
 Events by	事件依据
 Target	目标
 Event tags	事件标签
+Traces: tables, such as requests, exceptions	链路：数据表，例如 requests, exceptions
+Traces: conditions, one a line, such as cloud_RoleName eq api	链路：条件，每行一个，例如 cloud_RoleName eq api
+Traces: your own KQL instead	链路：改用自定义 KQL
+Metrics: subscription of the resource	指标：资源所属订阅
+Metrics: a second resource	指标：第二个资源
+Metrics: custom metric namespace	指标：自定义指标命名空间
+Metrics: filters, one a line, such as LUN eq 0,1	指标：过滤器，每行一个，例如 LUN eq 0,1
+Metrics: series name, such as {{resourceName}}	指标：序列名称，例如 {{resourceName}}
+Logs: result is	日志：结果形式
+Logs: range applies to a time column	日志：时间范围作用于时间列
+Logs: the time column	日志：时间列
+Logs: a basic logs table	日志：基本日志表

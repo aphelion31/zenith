@@ -192,6 +192,7 @@ pub async fn azure(source: &DataSource, secrets: &Secrets, query: &Value) -> Out
                 "2021-04-01",
             )
         }
+        "regions" => (format!("/subscriptions/{}/locations", subscription()?), "2022-12-01"),
         "workspaces" => (
             format!(
                 "/subscriptions/{}/providers/Microsoft.OperationalInsights/workspaces",
@@ -226,6 +227,7 @@ pub async fn azure(source: &DataSource, secrets: &Secrets, query: &Value) -> Out
             let entry = |text: &Value, value: &Value| Some((text.as_str()?.to_owned(), value.as_str()?.to_owned()));
             found.extend(match lookup {
                 "subscriptions" => entry(&one["displayName"], &one["subscriptionId"]),
+                "regions" => entry(&one["displayName"], &one["name"]),
                 "namespaces" => entry(&one["type"], &one["type"]),
                 "workspaces" => entry(&one["name"], &one["properties"]["customerId"]),
                 "metricNamespaces" => entry(

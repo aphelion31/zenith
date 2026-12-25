@@ -3228,3 +3228,15 @@ Events instead of series	Peristiwa, bukan deret
 Events by	Peristiwa menurut
 Target	Target
 Event tags	Tag peristiwa
+Traces: tables, such as requests, exceptions	Jejak: tabel, misalnya requests, exceptions
+Traces: conditions, one a line, such as cloud_RoleName eq api	Jejak: syarat, satu per baris, misalnya cloud_RoleName eq api
+Traces: your own KQL instead	Jejak: KQL Anda sendiri sebagai gantinya
+Metrics: subscription of the resource	Metrik: langganan sumber daya
+Metrics: a second resource	Metrik: sumber daya kedua
+Metrics: custom metric namespace	Metrik: namespace metrik kustom
+Metrics: filters, one a line, such as LUN eq 0,1	Metrik: filter, satu per baris, misalnya LUN eq 0,1
+Metrics: series name, such as {{resourceName}}	Metrik: nama deret, misalnya {{resourceName}}
+Logs: result is	Log: hasil berupa
+Logs: range applies to a time column	Log: rentang berlaku pada kolom waktu
+Logs: the time column	Log: kolom waktu
+Logs: a basic logs table	Log: tabel log dasar

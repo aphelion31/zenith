@@ -3061,3 +3061,15 @@ Events instead of series	系列ではなくイベント
 Events by	イベントの指定方法
 Target	ターゲット
 Event tags	イベントのタグ
+Traces: tables, such as requests, exceptions	トレース: テーブル（例: requests, exceptions）
+Traces: conditions, one a line, such as cloud_RoleName eq api	トレース: 条件（1 行に 1 つ、例: cloud_RoleName eq api）
+Traces: your own KQL instead	トレース: 代わりに独自の KQL
+Metrics: subscription of the resource	メトリクス: リソースのサブスクリプション
+Metrics: a second resource	メトリクス: 2 つ目のリソース
+Metrics: custom metric namespace	メトリクス: カスタムメトリックの名前空間
+Metrics: filters, one a line, such as LUN eq 0,1	メトリクス: フィルター（1 行に 1 つ、例: LUN eq 0,1）
+Metrics: series name, such as {{resourceName}}	メトリクス: 系列名（例: {{resourceName}}）
+Logs: result is	ログ: 結果の形
+Logs: range applies to a time column	ログ: 期間を適用する時刻列あり
+Logs: the time column	ログ: 時刻列
+Logs: a basic logs table	ログ: Basic ログのテーブル

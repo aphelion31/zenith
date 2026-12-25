@@ -652,6 +652,54 @@ const AZURE: &[Field] = &[
         Line,
     ),
     ("azureTraces.operationId", "Traces: operation id, all when empty", Line),
+    (
+        "azureTraces.traceTypes",
+        "Traces: tables, such as requests, exceptions",
+        List,
+    ),
+    (
+        "azureTraces.filters",
+        "Traces: conditions, one a line, such as cloud_RoleName eq api",
+        Text,
+    ),
+    ("azureTraces.query", "Traces: your own KQL instead", Text),
+    (
+        "azureMonitor.resources.0.subscription",
+        "Metrics: subscription of the resource",
+        Line,
+    ),
+    (
+        "azureMonitor.resources.1.resourceName",
+        "Metrics: a second resource",
+        Line,
+    ),
+    ("azureMonitor.customNamespace", "Metrics: custom metric namespace", Line),
+    (
+        "azureMonitor.dimensionFilters",
+        "Metrics: filters, one a line, such as LUN eq 0,1",
+        Text,
+    ),
+    (
+        "azureMonitor.alias",
+        "Metrics: series name, such as {{resourceName}}",
+        Line,
+    ),
+    (
+        "azureLogAnalytics.resultFormat",
+        "Logs: result is",
+        Choice(&[("", "A table"), ("time_series", "Series over time")]),
+    ),
+    (
+        "azureLogAnalytics.dashboardTime",
+        "Logs: range applies to a time column",
+        Tick(false),
+    ),
+    ("azureLogAnalytics.timeColumn", "Logs: the time column", Line),
+    (
+        "azureLogAnalytics.basicLogsQuery",
+        "Logs: a basic logs table",
+        Tick(false),
+    ),
 ];
 
 const ALIGNERS: Options = &[
@@ -860,6 +908,7 @@ const AZURE_VARIABLE: &[Field] = &[
             ("workspaces", "Workspaces"),
             ("metricNamespaces", "Metric namespaces"),
             ("metricNames", "Metrics"),
+            ("regions", "Regions"),
         ]),
     ),
     ("subscription", "Subscription id", Line),
@@ -1016,6 +1065,25 @@ fn shown(shape: Shape, value: &Value) -> String {
                 }
             };
             list.iter().map(part).collect::<Vec<_>>().join("\n")
+        }
+        // Dimension filters of Azure metrics and trace conditions.
+        (Text, Value::Array(list))
+            if list
+                .iter()
+                .any(|v| v["dimension"].is_string() || v["property"].is_string()) =>
+        {
+            let line = |v: &Value| {
+                let name = v["dimension"].as_str().or_else(|| v["property"].as_str());
+                let operator = v["operator"].as_str().or_else(|| v["operation"].as_str());
+                let values = v["filters"].as_array().map(|all| joined(all, ","));
+                format!(
+                    "{} {} {}",
+                    name.unwrap_or_default(),
+                    operator.unwrap_or("eq"),
+                    values.unwrap_or_default()
+                )
+            };
+            list.iter().map(line).collect::<Vec<_>>().join("\n")
         }
         // Conditions of a search as dashboards store them.
         (Text, Value::Array(list)) => {
