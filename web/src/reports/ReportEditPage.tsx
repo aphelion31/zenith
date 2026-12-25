@@ -94,7 +94,7 @@ function ReportForm({ id, initial }: { id?: string; initial: ReportSpec }) {
     >
       <FieldSet label={t('zenith.reports.edit.dashboards', 'Dashboards')}>
         {report.dashboards.map((one, at) => (
-          <Stack key={at} alignItems="flex-start">
+          <Stack key={`${at}/${report.dashboards.length}`} alignItems="flex-start">
             <Field label={t('zenith.reports.edit.dashboard', 'Dashboard')}>
               <DashboardPicker
                 value={one.dashboard.uid}

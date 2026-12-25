@@ -20,7 +20,7 @@ import {
   TextArea,
 } from '@grafana/ui';
 
-export interface Input_ {
+export interface FieldSpec {
   key: string;
   label: string;
   kind?: 'password' | 'area';
@@ -34,7 +34,7 @@ export type Values = Record<string, string>;
 
 interface FormProps {
   title: string;
-  inputs: Input_[];
+  inputs: FieldSpec[];
   initial: Values;
   onSave: (values: Values) => Promise<unknown>;
   onDismiss: () => void;
