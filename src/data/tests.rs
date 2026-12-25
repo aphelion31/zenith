@@ -1045,6 +1045,35 @@ async fn pyroscope_profiles_and_series(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn pyroscope_heatmap(pool: PgPool) {
+    let (url, seen) = stub(json!({ "series": [{ "slots": [
+        { "timestamp": "1700000060000", "yMin": [0, 2000], "counts": [1, 7] }
+    ] }] }))
+    .await;
+    let out = roundtrip(
+        &pool,
+        json!({ "type": "grafana-pyroscope-datasource", "url": url }),
+        json!({ "queryType": "heatmap", "heatmapType": "span",
+                "profileTypeId": "process_cpu:cpu:nanoseconds:cpu:nanoseconds" }),
+    )
+    .await;
+    let frames = &out["results"]["A"]["frames"];
+    assert_eq!(frames[0]["schema"]["name"], "from 2 µs", "{out}");
+    assert_eq!(frames[0]["data"]["values"][1], json!([7.0]));
+    assert_eq!(frames[1]["data"]["values"][1], json!([1.0]));
+    let seen = seen.lock().unwrap().join("\n");
+    for part in [
+        "/querier.v1.QuerierService/SelectHeatmap",
+        "HEATMAP_QUERY_TYPE_SPAN",
+        "EXEMPLAR_TYPE_NONE",
+        "\"profileTypeID\":\"process_cpu",
+        "\"step\":",
+    ] {
+        assert!(seen.contains(part), "missing {part} in {seen}");
+    }
+}
+
+#[sqlx::test]
 async fn one_request_may_mix_data_sources(pool: PgPool) {
     let test = create(&pool, json!({ "name": "T", "type": "testdata" })).await;
     let (url, _) = stub(
