@@ -5,7 +5,7 @@
     <li>
       <p class="reading"><span translate="no">{{ name }}</span></p>
       {% for segments in meters %}
-      <p class="reading">{% for s in segments %}<span class="muted" translate="no">{{ s.name }}</span> <strong translate="no">{{ s.text }}</strong> {% endfor %}</p>
+      <p class="reading">{% for s in segments %}<span class="muted" translate="no">{{ s.name }}</span> <strong translate="no" data-num>{{ s.text }}</strong> {% endfor %}</p>
       <svg class="meter" aria-hidden="true" focusable="false">{% for s in segments %}<rect class="bar s{{ s.style }}{% if !s.tone.is_empty() %} {{ s.tone }}{% endif %}" x="{{ s.x }}" y="0" width="{{ s.width }}" height="100%" />{% endfor %}</svg>
       {% endfor %}
     </li>
