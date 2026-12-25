@@ -13,7 +13,7 @@
   <details><summary>Functions by own time</summary>
     <div class="scroll" role="region" aria-labelledby="{{ id }}-h" tabindex="0" data-filter="tbody tr">
       <table class="table"><thead><tr><th scope="col">Function</th><th scope="col">Own</th><th scope="col">Total</th>{% if compared %}<th scope="col">Share in second</th><th scope="col">Change</th>{% endif %}</tr></thead>
-        <tbody>{% for t in top %}<tr><td translate="no">{{ t.name }}</td><td>{{ t.own }}</td><td>{{ t.total }}</td>{% if compared %}<td>{{ t.other }}</td><td>{{ t.change }}</td>{% endif %}</tr>{% endfor %}</tbody>
+        <tbody>{% for t in top %}<tr><td>{{ t.name }}</td><td>{{ t.own }}</td><td>{{ t.total }}</td>{% if compared %}<td>{{ t.other }}</td><td>{{ t.change }}</td>{% endif %}</tr>{% endfor %}</tbody>
       </table>
     </div>
     {% if more > 0 %}<p class="muted">Functions not listed: {{ more }}.</p>{% endif %}

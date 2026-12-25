@@ -1600,7 +1600,7 @@ mod tests {
             "class=\"spark ",
             "+50% over the period",
             "stats stacked centered tinted",
-            "<dt class=\"sr-only\">api",
+            "<dt class=\"sr-only\" translate=\"no\">api",
         ] {
             assert!(html.contains(part), "missing {part} in {html}");
         }

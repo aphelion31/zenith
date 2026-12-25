@@ -63,7 +63,7 @@ async fn the_preference_then_team_then_org_then_server_chooses(pool: PgPool) {
     let page = async || send(&pool, "superadmin", "/dashboards", None).await.2;
     let english = page().await;
     assert!(
-        english.contains("<html lang=\"en\"") && english.contains("All dashboards"),
+        english.contains("<html lang=\"en\"") && english.contains("No dashboards here yet"),
         "{english}"
     );
 
@@ -71,7 +71,7 @@ async fn the_preference_then_team_then_org_then_server_chooses(pool: PgPool) {
         .execute(&pool)
         .await
         .unwrap();
-    assert!(page().await.contains("Semua dashboard"));
+    assert!(page().await.contains("Belum ada dashboard di sini."));
 
     let put = async |path: &str, language: &str| {
         let body = json!({ "language": language });
@@ -79,7 +79,7 @@ async fn the_preference_then_team_then_org_then_server_chooses(pool: PgPool) {
         assert_eq!(status, 200, "{out}");
     };
     put("/api/org/preferences", "en-US").await;
-    assert!(page().await.contains("All dashboards"));
+    assert!(page().await.contains("No dashboards here yet"));
 
     let (status, team) = call(
         &pool,
@@ -102,10 +102,10 @@ async fn the_preference_then_team_then_org_then_server_chooses(pool: PgPool) {
         .await
         .unwrap();
     put(&format!("/api/teams/{team}/preferences"), "id-ID").await;
-    assert!(page().await.contains("Semua dashboard"));
+    assert!(page().await.contains("Belum ada dashboard di sini."));
 
     put("/api/user/preferences", "en-US").await;
-    assert!(page().await.contains("All dashboards"));
+    assert!(page().await.contains("No dashboards here yet"));
 }
 
 #[sqlx::test]

@@ -10,7 +10,7 @@
   <div class="scroll" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
     <table class="table">
       <thead><tr><th scope="col">Query</th><th scope="col">Result</th><th scope="col">Column</th><th scope="col">Type</th><th scope="col">Values</th><th scope="col">First values</th></tr></thead>
-      <tbody>{% for c in columns %}<tr><td translate="no">{{ c.query }}</td><td>{{ c.frame }}</td><td translate="no">{{ c.name }}</td><td>{{ c.kind }}</td><td>{{ c.length }}</td><td>{{ c.sample }}</td></tr>{% endfor %}</tbody>
+      <tbody>{% for c in columns %}<tr><td>{{ c.query }}</td><td>{{ c.frame }}</td><td>{{ c.name }}</td><td>{{ c.kind }}</td><td>{{ c.length }}</td><td>{{ c.sample }}</td></tr>{% endfor %}</tbody>
     </table>
   </div>
   {% endif %}

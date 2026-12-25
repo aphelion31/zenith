@@ -25,7 +25,7 @@
   <details><summary>Data table</summary>
     <div class="scroll" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
       <table class="table"><thead><tr><th scope="col">Name</th><th scope="col">Latitude</th><th scope="col">Longitude</th><th scope="col">Value</th>{% if !layers.is_empty() %}<th scope="col">Layer</th>{% endif %}</tr></thead>
-        <tbody>{% for p in places %}<tr><td translate="no">{{ p.name }}</td><td>{{ p.lat }}</td><td>{{ p.lon }}</td><td class="{{ p.level }}">{{ p.text }}{% if !p.words.is_empty() %} {{ p.words }}{% endif %}</td>{% if !layers.is_empty() %}<td>{{ p.layer }}</td>{% endif %}</tr>{% endfor %}</tbody>
+        <tbody>{% for p in places %}<tr><td>{{ p.name }}</td><td>{{ p.lat }}</td><td>{{ p.lon }}</td><td class="{{ p.level }}">{{ p.text }}{% if !p.words.is_empty() %} {{ p.words }}{% endif %}</td>{% if !layers.is_empty() %}<td>{{ p.layer }}</td>{% endif %}</tr>{% endfor %}</tbody>
       </table>
     </div>
   </details>

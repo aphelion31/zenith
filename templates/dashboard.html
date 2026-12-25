@@ -114,7 +114,7 @@
 {% if !annotations.is_empty() %}
 <div class="board-links toggles" role="group" aria-label="Annotations">
   <span class="muted">Annotations:</span>
-  {% for (t, url) in annotations %}<a class="link" role="button" aria-pressed="{{ t.on }}" href="{{ url }}"><span translate="no">{{ t.name }}</span>: {% if t.on %}on{% else %}off{% endif %}</a>{% if let Some(e) = t.error %}<span class="failure">{{ e }}</span>{% endif %}{% endfor %}
+  {% for (t, url) in annotations %}<a class="link" role="button" aria-pressed="{{ t.on }}" href="{{ url }}">{{ t.name }}: {% if t.on %}on{% else %}off{% endif %}</a>{% if let Some(e) = t.error %}<span class="failure">{{ e }}</span>{% endif %}{% endfor %}
 </div>
 {% endif %}
 {% if draft %}
