@@ -243,6 +243,7 @@ pub fn router() -> Router<AppState> {
 fn routes(base: Base) -> Router<AppState> {
     Router::new()
         .route("/", get(home))
+        .route("/bootdata", get(crate::boot::bootdata))
         .route("/charts", get(charts))
         .route("/static/{name}", get(asset))
         .route("/dates.js", get(dates))

@@ -15,7 +15,6 @@ use crate::{
 
 pub fn router() -> Router<AppState> {
     Router::new()
-        .route("/bootdata", get(bootdata))
         .route("/api/frontend/settings", get(frontend_settings))
         .layer(Extension(Key::from_env()))
 }
@@ -139,11 +138,8 @@ async fn frontend_settings(
     Ok(Json(settings(&pool, &me, &key).await?))
 }
 
-async fn bootdata(
-    me: Session,
-    State(pool): State<PgPool>,
-    Extension(key): Extension<Key>,
-) -> Result<Json<Value>, Error> {
+pub(crate) async fn bootdata(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
+    let key = Key::from_env();
     let orgs = orgs::memberships(&pool, me.account_id, me.is_admin).await?;
     let org_name = orgs
         .iter()
