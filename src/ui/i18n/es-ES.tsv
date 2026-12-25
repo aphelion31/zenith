@@ -943,7 +943,6 @@ Delete for good	Eliminar definitivamente
 Delete {}, there is no way back	Eliminar {}, sin vuelta atrás
 Import dashboard | Zenith	Importar dashboard | Zenith
 Import a dashboard	Importar un dashboard
-Dashboard JSON	JSON del dashboard
 This file was exported with placeholders. Choose the source for each.	Este archivo se exportó con marcadores de posición. Elige la fuente para cada uno.
 Replace a dashboard with the same uid or title	Reemplazar un dashboard con el mismo UID o título
 Library panels | Zenith	Paneles de biblioteca | Zenith
@@ -3007,6 +3006,46 @@ Filter {} does not apply to this panel	El filtro {} no se aplica a este panel
 [one] {} times	{} vez
 [one] {} more rows are left out.	Se omite {} fila más.
 [one] {} bytes	{} byte
+Keyboard shortcuts	Atajos de teclado
+Whole dashboard	Panel completo
+Earlier	Antes
+Later	Después
+Type a time range	Escribir un intervalo
+From, such as now-6h, 90m or 2026-12-25 08:00	Desde, como now-6h, 90m o 2026-12-25 08:00
+To, such as now	Hasta, como now
+Copy time range	Copiar intervalo
+Paste time range	Pegar intervalo
+Refresh now	Actualizar ahora
+automatic	automática
+Automatic, now every {}	Automática, ahora cada {}
+Kiosk mode	Modo quiosco
+Leave kiosk mode	Salir del modo quiosco
+Panels at their own height	Paneles a su propia altura
+Fit all panels on the screen	Ajustar todos los paneles a la pantalla
+Open all rows	Abrir todas las filas
+Close all rows	Cerrar todas las filas
+Link in the light theme	Enlace con tema claro
+Link in the dark theme	Enlace con tema oscuro
+Share or embed	Compartir o insertar
+{} of {}, paused	{} de {}, en pausa
+{} of {}, {} seconds here	{} de {}, {} segundos aquí
+Continue	Continuar
+Kiosk mode, only the panels	Modo quiosco, solo los paneles
+Hide time and refresh	Ocultar tiempo y actualización
+Hide variables	Ocultar variables
+Hide links	Ocultar enlaces
+Dashboards in order, one per line: a uid, or tag:name. Its own time goes after a semicolon: one; 30s	Paneles en orden, uno por línea: un uid o tag:nombre. Su propio tiempo va tras un punto y coma: one; 30s
+Export in the version 1 schema	Exportar en el esquema versión 1
+Version 1 as YAML	Versión 1 como YAML
+Version 2 as YAML	Versión 2 como YAML
+Dashboard JSON or YAML	JSON o YAML del panel
+Classic	Clásico
+Version 1	Versión 1
+Version 2	Versión 2
+Without {}	Sin {}
+Split by {}	Dividir por {}
+Where it is used	Dónde se usa
+Nothing on this dashboard uses it.	Nada en este panel la usa.
 # script
 That did not work, what you see may be old. Reload the page.	No funcionó; lo que ves puede estar desactualizado. Recarga la página.
 local time	hora local
@@ -3063,7 +3102,6 @@ Errors, 30 days	Errores, 30 días
 Queries today	Consultas hoy
 Errors today	Errores hoy
 Where it is used | Zenith	Dónde se usa | Zenith
-Where it is used	Dónde se usa
 No dashboard you can see uses it.	Ningún panel que puedas ver lo usa.
 Shared with me	Compartido conmigo
 Folders of my teams	Carpetas de mis equipos
@@ -3306,3 +3344,8 @@ Annotations: which	Anotaciones: cuáles
 By tags	Por etiquetas
 This dashboard's	Las de este panel
 Saved snapshot	Instantánea guardada
+On the panel under the pointer	En el panel bajo el puntero
+Use these keys	Usar estas teclas
+Time range copied.	Intervalo copiado.
+The browser did not allow copying.	El navegador no permitió copiar.
+There is no time range on the clipboard.	No hay ningún intervalo en el portapapeles.

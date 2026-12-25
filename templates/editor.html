@@ -5,11 +5,11 @@
   <input type="hidden" name="version" value="{{ version }}">
   <header class="editor-bar">
     <div>
-      <a class="link" href="{{ back }}">Back to {{ board }}</a>
+      <a class="link" href="{{ back }}" data-key="esc">Back to {{ board }}</a>
       <h1>{% if new %}Add panel{% else %}Edit panel{% endif %}</h1>
     </div>
     <div class="tools">
-      <button class="btn" type="submit" name="action" value="save">Save panel</button>
+      <button class="btn" type="submit" name="action" value="save" data-key="ctrl+s">Save panel</button>
       <button class="btn" data-variant="outline" type="submit" name="action" value="preview">Preview</button>
       <button class="btn drop" data-variant="outline" type="button" popovertarget="panel-more">More</button>
       <div class="pop menu" id="panel-more" popover>
