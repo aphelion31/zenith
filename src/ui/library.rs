@@ -221,6 +221,9 @@ const MINE: &str = "SELECT h.at, h.receiver, h.status, h.error = '',
         AND lower($2) = ANY(regexp_split_to_array(lower(c.settings->>'addresses'), '[;,[:space:]]+'))
     ORDER BY h.at DESC, h.id DESC LIMIT 100";
 
+/// When, contact point, status, whether it arrived, alert names.
+type Row = (chrono::DateTime<chrono::Utc>, String, String, bool, String);
+
 struct Sent {
     at: String,
     receiver: String,
@@ -238,7 +241,7 @@ struct MyNotifications {
 
 async fn my_notifications(Extension(base): Extension<Base>, State(pool): State<PgPool>, me: Me) -> Response {
     let (shell, me) = opened!(base, pool, me, "profile");
-    let rows: Result<Vec<(chrono::DateTime<chrono::Utc>, String, String, bool, String)>, _> = sqlx::query_as(MINE)
+    let rows: Result<Vec<Row>, _> = sqlx::query_as(MINE)
         .bind(me.org_id)
         .bind(&me.email)
         .fetch_all(&pool)
