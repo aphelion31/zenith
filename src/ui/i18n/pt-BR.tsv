@@ -3036,3 +3036,22 @@ Every nth point	A cada enésimo ponto
 Shape of the answer	Formato da resposta
 Heatmap buckets	Faixas de mapa de calor
 Show exemplars	Mostrar exemplares
+A search by conditions	Busca por condições
+The old tag search	A busca antiga por tags
+Service map	Mapa de serviços
+Conditions, one a line, such as span.http.status_code>=500	Condições, uma por linha, como span.http.status_code>=500
+Count by these attributes	Contar por estes atributos
+One row per	Uma linha por
+Span	Span
+Old search: service	Busca antiga: serviço
+Old search: span name	Busca antiga: nome do span
+Old search: tags, such as error=true	Busca antiga: tags, como error=true
+Old search: at least, such as 100ms	Busca antiga: no mínimo, como 100ms
+Old search: at most	Busca antiga: no máximo
+Metrics over	Métricas sobre
+Each step	Cada passo
+The whole range	Todo o intervalo
+Metrics: most exemplars	Métricas: máximo de exemplares
+Service map: selector, such as {client="api"}	Mapa de serviços: seletor, como {client="api"}
+Service map: with namespaces	Mapa de serviços: com namespaces
+Service map: native histograms	Mapa de serviços: histogramas nativos

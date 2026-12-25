@@ -3195,3 +3195,22 @@ Every nth point	Tiap titik ke-n
 Shape of the answer	Bentuk jawaban
 Heatmap buckets	Ember peta panas
 Show exemplars	Tampilkan eksemplar
+A search by conditions	Pencarian menurut syarat
+The old tag search	Pencarian tag lama
+Service map	Peta layanan
+Conditions, one a line, such as span.http.status_code>=500	Syarat, satu per baris, misalnya span.http.status_code>=500
+Count by these attributes	Hitung menurut atribut ini
+One row per	Satu baris per
+Span	Rentang
+Old search: service	Pencarian lama: layanan
+Old search: span name	Pencarian lama: nama rentang
+Old search: tags, such as error=true	Pencarian lama: tag, misalnya error=true
+Old search: at least, such as 100ms	Pencarian lama: minimal, misalnya 100ms
+Old search: at most	Pencarian lama: maksimal
+Metrics over	Metrik atas
+Each step	Tiap langkah
+The whole range	Seluruh rentang
+Metrics: most exemplars	Metrik: eksemplar terbanyak
+Service map: selector, such as {client="api"}	Peta layanan: pemilih, misalnya {client="api"}
+Service map: with namespaces	Peta layanan: dengan namespace
+Service map: native histograms	Peta layanan: histogram native

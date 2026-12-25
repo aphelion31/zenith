@@ -391,7 +391,46 @@ const TEMPO: &[Field] = &[
     (
         "queryType",
         "Query is",
-        Choice(&[("", "TraceQL"), ("traceId", "A trace id")]),
+        Choice(&[
+            ("", "TraceQL"),
+            ("traceId", "A trace id"),
+            ("traceqlSearch", "A search by conditions"),
+            ("nativeSearch", "The old tag search"),
+            ("serviceMap", "Service map"),
+        ]),
+    ),
+    (
+        "filters",
+        "Conditions, one a line, such as span.http.status_code>=500",
+        Text,
+    ),
+    ("groupBy", "Count by these attributes", List),
+    ("tableType", "One row per", Choice(&[("", "Trace"), ("spans", "Span")])),
+    ("serviceName", "Old search: service", Line),
+    ("spanName", "Old search: span name", Line),
+    ("search", "Old search: tags, such as error=true", Line),
+    ("minDuration", "Old search: at least, such as 100ms", Line),
+    ("maxDuration", "Old search: at most", Line),
+    (
+        "metricsQueryType",
+        "Metrics over",
+        Choice(&[("", "Each step"), ("instant", "The whole range")]),
+    ),
+    ("exemplars", "Metrics: most exemplars", Number),
+    (
+        "serviceMapQuery",
+        "Service map: selector, such as {client=\"api\"}",
+        Line,
+    ),
+    (
+        "serviceMapIncludeNamespace",
+        "Service map: with namespaces",
+        Tick(false),
+    ),
+    (
+        "serviceMapUseNativeHistograms",
+        "Service map: native histograms",
+        Tick(false),
     ),
     ("limit", "Most traces", Number),
     ("spss", "Spans per trace", Number),
@@ -927,11 +966,30 @@ fn shown(shape: Shape, value: &Value) -> String {
         (Tick(unset), value) => value.as_bool().unwrap_or(unset).to_string(),
         // A list of named things, such as log groups with their ARN, shows the name of each.
         (List, Value::Array(list)) => {
-            let named = |v: &Value| v["arn"].as_str().or_else(|| v["name"].as_str()).map(str::to_owned);
+            let named = |v: &Value| {
+                v["arn"]
+                    .as_str()
+                    .or_else(|| v["name"].as_str())
+                    .or_else(|| v["tag"].as_str())
+                    .map(str::to_owned)
+            };
             let each = list.iter().map(|v| named(v).unwrap_or_else(|| one(v)));
             each.collect::<Vec<_>>().join(", ")
         }
         (Words, Value::Array(list)) => joined(list, " "),
+        // Conditions of a search as dashboards store them.
+        (Text, Value::Array(list)) => {
+            let line = |v: &Value| match v["tag"].as_str() {
+                Some(tag) => {
+                    let scope = v["scope"].as_str().filter(|s| matches!(*s, "span" | "resource"));
+                    let name = scope.map_or_else(|| tag.to_owned(), |scope| format!("{scope}.{tag}"));
+                    let operator = v["operator"].as_str().unwrap_or("=");
+                    format!("{name}{operator}{}", one(&v["value"]))
+                }
+                None => one(v),
+            };
+            list.iter().map(line).collect::<Vec<_>>().join("\n")
+        }
         // Script variables as dashboards write them.
         (Pairs, Value::Array(list)) if list.iter().all(|v| v["name"].is_string()) => {
             let line = |v: &Value| format!("{}={}", one(&v["name"]), one(&v["pipelineAgg"]));

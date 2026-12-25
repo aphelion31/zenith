@@ -3156,3 +3156,22 @@ Every nth point	Jeder n-te Punkt
 Shape of the answer	Form der Antwort
 Heatmap buckets	Heatmap-Klassen
 Show exemplars	Exemplare anzeigen
+A search by conditions	Suche nach Bedingungen
+The old tag search	Die alte Tag-Suche
+Service map	Servicekarte
+Conditions, one a line, such as span.http.status_code>=500	Bedingungen, je Zeile eine, etwa span.http.status_code>=500
+Count by these attributes	Nach diesen Attributen zählen
+One row per	Eine Zeile je
+Span	Span
+Old search: service	Alte Suche: Dienst
+Old search: span name	Alte Suche: Spanname
+Old search: tags, such as error=true	Alte Suche: Tags, etwa error=true
+Old search: at least, such as 100ms	Alte Suche: mindestens, etwa 100ms
+Old search: at most	Alte Suche: höchstens
+Metrics over	Metriken über
+Each step	Jeden Schritt
+The whole range	Den ganzen Zeitraum
+Metrics: most exemplars	Metriken: höchstens Exemplare
+Service map: selector, such as {client="api"}	Servicekarte: Selektor, etwa {client="api"}
+Service map: with namespaces	Servicekarte: mit Namespaces
+Service map: native histograms	Servicekarte: native Histogramme

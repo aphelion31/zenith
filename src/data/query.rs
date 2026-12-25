@@ -467,7 +467,7 @@ pub async fn run_queries(
                 Some(uid) => {
                     let linked = find_uid(pool, org_id, uid).await?;
                     let secrets = key.open(&linked.owner(), &linked.secrets)?;
-                    traces::service_map(&linked, &secrets, range).await
+                    traces::service_map(&linked, &secrets, &query, range).await
                 }
                 None => Err("The data source has no Prometheus source for its service map".into()),
             };

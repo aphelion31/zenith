@@ -181,6 +181,7 @@ fn plain_query(source: &str) -> Value {
             "bucketAggs": [{ "id": "101", "type": "date_histogram" }] }),
         "prometheus" => json!({ "intervalMs": 60000, "expr": "up" }),
         "loki" => json!({ "intervalMs": 60000, "expr": "{app=\"a\"}" }),
+        "tempo" => json!({ "intervalMs": 60000, "query": "{}" }),
         other => panic!("no query for {other}"),
     }
 }
@@ -208,6 +209,11 @@ fn reply() -> Value {
             { "key": 1700000120000_i64, "doc_count": 3, "1": { "value": 3 } }] } },
         "columns": [{ "name": "a", "type": "long" }], "values": [[1]],
         "hits": { "hits": [{ "_id": "x", "_source": { "@timestamp": 1700000000000_i64, "message": "m" } }] },
+        "traces": [{ "traceID": "ab", "rootServiceName": "s", "rootTraceName": "t", "durationMs": 1,
+            "startTimeUnixNano": "1700000000000000000",
+            "spanSet": { "spans": [{ "spanID": "cd", "name": "n", "durationNanos": "5" }] } }],
+        "series": [{ "labels": [], "value": 4, "samples": [{ "timestampMs": "1700000000000", "value": 1 }] }],
+        "summaries": [],
         "ResourceTagMappingList": [{ "ResourceARN": "arn:x" }],
         "MetricDataResults": [{ "Id": "q", "Label": "cpu", "Timestamps": [1700000000], "Values": [1] }]
     })
@@ -245,6 +251,12 @@ async fn made_source(pool: &PgPool, kind: &str, url: &str) -> String {
             "secureJsonData": { "privateKey": private_key() } }),
         "cloudwatch" => json!({ "jsonData": { "defaultRegion": "eu-west-1" },
             "secureJsonData": { "accessKey": "a", "secretKey": "b" } }),
+        "tempo" => {
+            let map = json!({ "name": "map", "uid": "map", "type": "prometheus", "url": url });
+            let (status, out) = call(pool, "POST", "/api/datasources", ADMIN, Some(map)).await;
+            assert_eq!(status, 200, "{out}");
+            json!({ "jsonData": { "serviceMap": { "datasourceUid": "map" } } })
+        }
         _ => json!({}),
     };
     let mut body = json!({ "name": kind, "uid": kind, "type": kind, "url": url });

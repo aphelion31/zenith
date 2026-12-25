@@ -3028,3 +3028,22 @@ Every nth point	n 点ごと
 Shape of the answer	応答の形
 Heatmap buckets	ヒートマップのバケット
 Show exemplars	エグゼンプラーを表示
+A search by conditions	条件で検索
+The old tag search	旧タグ検索
+Service map	サービスマップ
+Conditions, one a line, such as span.http.status_code>=500	条件（1 行に 1 つ、例: span.http.status_code>=500）
+Count by these attributes	これらの属性ごとに集計
+One row per	1 行の単位
+Span	スパン
+Old search: service	旧検索: サービス
+Old search: span name	旧検索: スパン名
+Old search: tags, such as error=true	旧検索: タグ（例: error=true）
+Old search: at least, such as 100ms	旧検索: 最小（例: 100ms）
+Old search: at most	旧検索: 最大
+Metrics over	メトリクスの対象
+Each step	各ステップ
+The whole range	期間全体
+Metrics: most exemplars	メトリクス: 最大エグゼンプラー数
+Service map: selector, such as {client="api"}	サービスマップ: セレクター（例: {client="api"}）
+Service map: with namespaces	サービスマップ: 名前空間を含める
+Service map: native histograms	サービスマップ: ネイティブヒストグラム

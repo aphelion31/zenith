@@ -3036,3 +3036,22 @@ Every nth point	Un point sur n
 Shape of the answer	Forme de la réponse
 Heatmap buckets	Classes de carte thermique
 Show exemplars	Afficher les exemplaires
+A search by conditions	Recherche par conditions
+The old tag search	L’ancienne recherche par étiquettes
+Service map	Carte des services
+Conditions, one a line, such as span.http.status_code>=500	Conditions, une par ligne, par exemple span.http.status_code>=500
+Count by these attributes	Compter selon ces attributs
+One row per	Une ligne par
+Span	Span
+Old search: service	Ancienne recherche : service
+Old search: span name	Ancienne recherche : nom du span
+Old search: tags, such as error=true	Ancienne recherche : étiquettes, par exemple error=true
+Old search: at least, such as 100ms	Ancienne recherche : au moins, par exemple 100ms
+Old search: at most	Ancienne recherche : au plus
+Metrics over	Métriques sur
+Each step	Chaque pas
+The whole range	Toute la plage
+Metrics: most exemplars	Métriques : nombre maximal d’exemplaires
+Service map: selector, such as {client="api"}	Carte des services : sélecteur, par exemple {client="api"}
+Service map: with namespaces	Carte des services : avec les espaces de noms
+Service map: native histograms	Carte des services : histogrammes natifs
