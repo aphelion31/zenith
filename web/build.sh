@@ -19,6 +19,10 @@ git -C "$src" checkout -q FETCH_HEAD
 mkdir -p "$src/public/app/zenith"
 cp -R "$here/src/." "$src/public/app/zenith/"
 git -C "$src" apply --verbose "$here"/patches/*.patch
+# Zenith's mark wherever the interface draws the product's.
+for icon in grafana_icon grafana_mask_icon grafana_mask_icon_white; do
+  cp "$here/../static/zenith-mark.svg" "$src/public/img/$icon.svg"
+done
 
 cd "$src"
 manager="$(node -p "require('./package.json').packageManager.split('+')[0]")"

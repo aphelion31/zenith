@@ -22,6 +22,7 @@ RUN --mount=type=cache,id=zenith-cargo-registry,target=/usr/local/cargo/registry
 FROM node:26.13.0-trixie-slim AS web
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git unzip
 COPY web /web
+COPY static/zenith-mark.svg /static/
 RUN /web/build.sh /work
 
 # Fonts for the scripts the program does not carry, only the regular weight of each.
