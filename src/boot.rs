@@ -77,30 +77,60 @@ fn panel_meta(id: &str, name: &str) -> Value {
         "dependencies":{"grafanaVersion":"*","plugins":[]}})
 }
 
+fn plugin_catalog(input: &Value) -> Vec<Value> {
+    input
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| {
+            let id = entry["id"].as_str()?;
+            if id.is_empty() || !id.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b)) {
+                return None;
+            }
+            let kind = entry["type"].as_str()?;
+            let base = match kind {
+                "panel" => panel_meta(id, entry["name"].as_str().unwrap_or(id)),
+                "datasource" => source_meta(id, entry["name"].as_str().unwrap_or(id)),
+                _ => return None,
+            };
+            let mut result = base;
+            for (key, value) in entry.as_object()? {
+                result[key] = value.clone();
+            }
+            Some(result)
+        })
+        .collect()
+}
+
+fn installed_plugins() -> Vec<Value> {
+    let data = std::env::var_os("ZENITH_FRONTEND")
+        .and_then(|root| std::fs::read(std::path::Path::new(&root).join("plugin-metadata.json")).ok())
+        .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok());
+    if let Some(data) = data {
+        return plugin_catalog(&data);
+    }
+    PANELS
+        .iter()
+        .map(|(id, name)| panel_meta(id, name))
+        .chain(SOURCES.iter().map(|(id, name)| source_meta(id, name)))
+        .collect()
+}
+
 async fn plugins(_me: Session, Query(query): Query<std::collections::HashMap<String, String>>) -> Json<Value> {
     let kind = query.get("type").map(String::as_str).unwrap_or_default();
-    let mut list: Vec<Value> = PANELS
-        .iter()
-        .filter(|_| kind.is_empty() || kind == "panel")
-        .map(|(id, name)| panel_meta(id, name))
-        .collect();
-    if kind.is_empty() || kind == "datasource" {
-        list.extend(SOURCES.iter().map(|(id, name)| source_meta(id, name)));
-    }
-    Json(json!(list))
+    Json(json!(
+        installed_plugins()
+            .into_iter()
+            .filter(|p| kind.is_empty() || p["type"] == kind)
+            .collect::<Vec<_>>()
+    ))
 }
 
 async fn plugin_settings(_me: Session, Path(id): Path<String>) -> Result<Json<Value>, Error> {
-    PANELS
-        .iter()
-        .find(|(known, _)| *known == id)
-        .map(|(id, name)| Json(panel_meta(id, name)))
-        .or_else(|| {
-            SOURCES
-                .iter()
-                .find(|(known, _)| *known == id)
-                .map(|(id, name)| Json(source_meta(id, name)))
-        })
+    installed_plugins()
+        .into_iter()
+        .find(|plugin| plugin["id"] == id)
+        .map(Json)
         .ok_or(Error::new(axum::http::StatusCode::NOT_FOUND, "Plugin not found"))
 }
 
@@ -266,6 +296,7 @@ pub(crate) async fn grafana_pages(State(state): State<AppState>, request: Reques
 
 async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error> {
     let Json(sources) = data::list(me.clone(), State(pool.clone()), Extension(key.clone())).await?;
+    let plugins = installed_plugins();
     let mut datasources = Map::new();
     let mut default = String::new();
     for source in sources.as_array().into_iter().flatten() {
@@ -291,10 +322,11 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
         {
             continue;
         }
-        let metadata = SOURCES.iter().find(|(id, _)| *id == plugin_id).map_or_else(
-            || source_meta(plugin_id, plugin_id),
-            |(id, label)| source_meta(id, label),
-        );
+        let metadata = plugins
+            .iter()
+            .find(|p| p["id"] == plugin_id)
+            .cloned()
+            .unwrap_or_else(|| source_meta(plugin_id, plugin_id));
         item["type"] = plugin_id.to_owned().into();
         item["meta"] = metadata;
         datasources.insert(name.to_owned(), item);
@@ -304,7 +336,7 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
     Ok(json!({
         "appSubUrl":prefix, "appUrl":format!("{prefix}/"), "windowTitlePrefix":"Zenith - ",
         "buildInfo":{"version":env!("CARGO_PKG_VERSION"),"versionString":env!("CARGO_PKG_VERSION"),"commit":"","commitShort":"","buildstamp":0,"env":"production","edition":"Open Source","latestVersion":"","hasUpdate":false,"hideVersion":false},
-        "datasources":datasources,"defaultDatasource":default,"panels":PANELS.iter().map(|(id,name)| ((*id).to_owned(),panel_meta(id,name))).collect::<Map<String,Value>>(),"apps":{},"auth":{},"oauth":{},
+        "datasources":datasources,"defaultDatasource":default,"panels":plugins.into_iter().filter(|p| p["type"] == "panel").filter_map(|p| Some((p["id"].as_str()?.to_owned(),p))).collect::<Map<String,Value>>(),"apps":{},"auth":{},"oauth":{},
         "featureToggles":{},"licenseInfo":{},"exploreEnabled":true,"queryHistoryEnabled":true,
         "profileEnabled":true,"newsFeedEnabled":false,"helpEnabled":false,"pluginAdminEnabled":false,
         "pluginCatalogURL":"","pluginsCDNBaseURL":"","feedbackLinksEnabled":false,"liveEnabled":false,
@@ -484,6 +516,19 @@ mod tests {
     use crate::tests::call;
     use serde_json::json;
     use sqlx::PgPool;
+
+    #[test]
+    fn plugin_catalog_preserves_upstream_metadata_and_resolves_modules() {
+        let input = json!([
+            {"id":"timeseries","name":"Time series","type":"panel","info":{"description":"upstream"}},
+            {"id":"prometheus","name":"Prometheus","type":"datasource","metrics":true}
+        ]);
+        let plugins = plugin_catalog(&input);
+        assert_eq!(plugins[0]["module"], "core:plugin/timeseries");
+        assert_eq!(plugins[0]["info"]["description"], "upstream");
+        assert_eq!(plugins[1]["module"], "app/plugins/datasource/prometheus/dist/module.js");
+        assert_eq!(plugins[1]["metrics"], true);
+    }
 
     #[test]
     fn navigation_limits_creation_and_administration_to_authorized_roles() {
