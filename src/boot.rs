@@ -761,6 +761,18 @@ mod tests {
         assert_eq!(status, 200);
         assert_eq!(settings["buildInfo"], boot["settings"]["buildInfo"]);
         assert_eq!(settings["grafanaJavascriptAgent"]["enabled"], json!(false));
+        let fixture: Value =
+            serde_json::from_str(include_str!("../tests/grafana-fixtures/recorded/viewer.json")).unwrap();
+        for (key, expected) in fixture["settings"].as_object().unwrap() {
+            let actual = settings
+                .get(key)
+                .unwrap_or_else(|| panic!("missing frontend setting {key}"));
+            assert_eq!(
+                std::mem::discriminant(actual),
+                std::mem::discriminant(expected),
+                "frontend setting {key}"
+            );
+        }
     }
 
     #[sqlx::test]
