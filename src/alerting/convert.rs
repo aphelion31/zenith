@@ -64,7 +64,12 @@ async fn import_alertmanager(
             text(&headers, "x-grafana-alerting-config-identifier"),
         ),
     };
-    alertmanager::import(me, pool.clone(), config, label.trim(), value.trim()).await?;
+    if text(&headers, "x-grafana-alerting-dry-run") == "true" {
+        alertmanager::check(&me, &pool, config, label.trim(), value.trim()).await?;
+    } else {
+        // The import is part of the one configuration right away, so promoting it is implied.
+        alertmanager::import(me, pool.clone(), config, label.trim(), value.trim()).await?;
+    }
     Ok(success())
 }
 

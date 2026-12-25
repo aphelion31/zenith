@@ -234,7 +234,11 @@ pub async fn list(me: Session, State(pool): State<PgPool>) -> Result<Json<Vec<Mu
     Ok(Json(rows.into_iter().map(from_row).collect()))
 }
 
-async fn read(me: Session, State(pool): State<PgPool>, Path(name): Path<String>) -> Result<Json<MuteTiming>, Error> {
+pub(super) async fn read(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(name): Path<String>,
+) -> Result<Json<MuteTiming>, Error> {
     let row: Option<Row> = sqlx::query_as("SELECT name, intervals FROM mute_timing WHERE org_id = $1 AND name = $2")
         .bind(me.org_id)
         .bind(name)
