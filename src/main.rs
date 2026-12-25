@@ -8,6 +8,7 @@ mod custom;
 mod dashboards;
 mod data;
 mod error;
+mod fonts;
 mod frame;
 mod git_sync;
 mod history;

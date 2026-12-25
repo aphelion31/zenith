@@ -546,11 +546,13 @@ fn embedded() -> usvg::ImageHrefResolver<'static> {
     }
 }
 
-fn parse(svg: &str) -> Result<usvg::Tree, usvg::Error> {
+pub(crate) fn parse(svg: &str) -> Result<usvg::Tree, usvg::Error> {
     static FONTS: LazyLock<usvg::FontdbResolver> = LazyLock::new(|| {
         usvg::FontdbResolver::new(|| {
             let mut fonts = usvg::fontdb::Database::new();
-            fonts.load_font_source(usvg::fontdb::Source::Binary(Arc::new(dejavu::sans::regular())));
+            for font in [crate::fonts::sans(), crate::fonts::japanese()] {
+                fonts.load_font_source(usvg::fontdb::Source::Binary(Arc::new(font)));
+            }
             fonts
         })
     });
