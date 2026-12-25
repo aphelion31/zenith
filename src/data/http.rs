@@ -11,7 +11,7 @@ use reqwest::{
 use serde_json::Value;
 
 use super::{
-    DataSource, Key, Secrets, caller, limits,
+    DataSource, Key, Secrets, caller, lbac, limits,
     query::{Outcome, Range, duration},
     shards, sigv4, socks,
 };
@@ -326,6 +326,7 @@ pub(super) async fn dispatch(
 ) -> Result<Response, String> {
     let (client, request) = authorize(source, secrets, request).build_split();
     let mut request = request.map_err(failed)?;
+    lbac::apply(source, &mut request)?;
     sigv4::sign(source, secrets, &mut request).await?;
     if limits().azure_auth && source.json_data["azureAuth"] == true {
         let bearer = super::cloud::source_bearer(source, secrets).await?;
@@ -604,7 +605,7 @@ fn trace_link(source: &DataSource, labels: &Labels, range: Range) -> Option<Stri
     })
 }
 
-fn url_part(text: &str) -> String {
+pub(super) fn url_part(text: &str) -> String {
     text.bytes()
         .map(|b| match b {
             b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => char::from(b).to_string(),

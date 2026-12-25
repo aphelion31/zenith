@@ -95,7 +95,7 @@ api	GET /datasources/uid/{sourceUID}/correlations	done
 api	GET /datasources/uid/{sourceUID}/correlations/{correlationUID}	done
 api	GET /datasources/uid/{uid}	done
 api	GET /datasources/uid/{uid}/health	done
-api	GET /datasources/uid/{uid}/lbac/teams	todo	Missing: data source rules that limit what each team sees by label
+api	GET /datasources/uid/{uid}/lbac/teams	done	GET /api/datasources/uid/{uid}/lbac/teams, tested in src/data/lbac_tests.rs
 api	GET /datasources/uid/{uid}/resources/{datasource_proxy_route}	done
 api	GET /datasources/{dataSourceUID}/cache	done
 api	GET /folders	done
@@ -291,7 +291,7 @@ api	PUT /admin/users/{user_id}/permissions	n/a	The superadmin flag comes from th
 api	PUT /admin/users/{user_id}/quotas/{quota_target}	done
 api	PUT /annotations/{annotation_id}	done
 api	PUT /datasources/uid/{uid}	done
-api	PUT /datasources/uid/{uid}/lbac/teams	todo	Missing: data source rules that limit what each team sees by label
+api	PUT /datasources/uid/{uid}/lbac/teams	done	PUT /api/datasources/uid/{uid}/lbac/teams, tested in src/data/lbac_tests.rs
 api	PUT /folders/{folder_uid}	done
 api	PUT /org	done
 api	PUT /org/address	done
@@ -1470,7 +1470,7 @@ resource	TabsLayout	done
 resource	TabsLayoutTab	done
 resource	Team	done
 resource	TeamBinding	done
-resource	TeamLBACRule	todo	Missing: data source rules that limit what each team sees by label
+resource	TeamLBACRule	done	Label rules per data source and team, on /sources/edit/{uid}
 resource	TextVariable	done	Edited in dashboard settings and applied on the dashboard
 resource	Transformation	done
 resource	User	done
@@ -1850,10 +1850,10 @@ toggle	datasources.loadOpenAPI	n/a	Switches which upstream API serves a request,
 toggle	datasources.querier.newName	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	datasources.queryGateway	n/a	Depends on the hosted upstream query gateway
 toggle	datasources.queryTypes	n/a	Loads query type files of upstream plugins, Zenith loads no plugins
-toggle	datasources.rejectProvisionedLBACRules	todo	Missing: data source rules that limit what each team sees by label
+toggle	datasources.rejectProvisionedLBACRules	done	Always on: provisioning files cannot set jsonData.teamHttpHeaders
 toggle	datasources.teamHttpHeadersFromAppPlatformMT	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	datasources.teamHttpHeadersFromAppPlatformST	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
-toggle	datasources.teamHttpHeadersWriteGuard	todo	Missing: data source rules that limit what each team sees by label
+toggle	datasources.teamHttpHeadersWriteGuard	done	Always on: the data source API refuses jsonData.teamHttpHeaders
 toggle	datasourcesApiServerEnableHealthEndpoint	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	datasourcesApiServerEnableHealthEndpointRedirect	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	datasourcesApiServerEnableProxyEndpoint	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
@@ -2128,15 +2128,15 @@ toggle	sqlExpressionsColumnAutoComplete	done
 toggle	sseExpressionErrorIsolation	done
 toggle	sseGroupByDatasource	n/a	Queries of one request already run side by side
 toggle	stateTimeline.nameAboveBars	done	Series names can sit above the bars
-toggle	streamingForwardTeamHeadersTempo	todo	Missing: data source rules that limit what each team sees by label
+toggle	streamingForwardTeamHeadersTempo	done	Always on: the Explore trace stream sends the team rules
 toggle	suggestedDashboards	done
 toggle	suggestedDashboardsAssistantButton	n/a	Depends on the hosted upstream assistant service
 toggle	table.inspectDataTableNG	n/a	Swaps in a rewritten upstream table component
 toggle	table.refresh	n/a	Restyles upstream controls and pages, Zenith has its own interface
 toggle	tableSharedCrosshair	done
 toggle	teamHttpHeadersFromAppPlatform	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
-toggle	teamHttpHeadersTempo	todo	Missing: data source rules that limit what each team sees by label
-toggle	teamlbac.apiNoFallback	todo	Missing: data source rules that limit what each team sees by label
+toggle	teamHttpHeadersTempo	done	Always on: Tempo sources take label rules
+toggle	teamlbac.apiNoFallback	done	Always on: the API reads only its own rules and returns its errors
 toggle	teamlbac.usageFromAppPlatform	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	tempoAlerting	done
 toggle	text.newFeatures	n/a	Deprecated upstream and has no effect

@@ -351,3 +351,39 @@ fn what_a_box_cannot_show_stays_as_stored() {
     let form = HashMap::from([("sslmode".to_owned(), "prefer".to_owned())]);
     assert_eq!(settings(&old, &form)["jsonData"], json!({}));
 }
+
+#[sqlx::test]
+async fn an_admin_sets_label_rules_with_a_plain_form(pool: PgPool) {
+    let body = json!({ "name": "L", "uid": "l", "type": "loki", "url": "http://10.0.0.1:3100",
+        "basicAuth": true, "basicAuthUser": "7" });
+    assert_eq!(call(&pool, "POST", "/api/datasources", ADMIN, Some(body)).await.0, 200);
+    let team = call(&pool, "POST", "/api/teams", ADMIN, Some(json!({ "name": "Dev" })))
+        .await
+        .1;
+    let team = team["uid"].as_str().unwrap().to_owned();
+    let edit = "/sources/edit/l";
+
+    let (_, _, html) = send(&pool, "superadmin", edit, None).await;
+    assert!(
+        html.contains("Label rules") && html.contains(&format!("name=\"rules_{team}\"")),
+        "{html}"
+    );
+    let (_, _, html) = send(&pool, "user", edit, None).await;
+    assert!(!html.contains("Label rules"), "{html}");
+    let form = format!("action=label-rules&rules_{team}=%7Bapp%3D%22a%22%7D");
+    assert_eq!(send(&pool, "user", edit, Some(&form)).await.0, 403);
+
+    let wrong = format!("action=label-rules&rules_{team}=app%3Da");
+    let (status, _, html) = send(&pool, "superadmin", edit, Some(&wrong)).await;
+    assert!(
+        status == 400 && html.contains("is not a selector") && html.contains("app=a</textarea>"),
+        "{html}"
+    );
+
+    let (status, location, _) = send(&pool, "superadmin", edit, Some(&form)).await;
+    assert_eq!((status, location), (303, format!("{edit}?saved=1")));
+    let listed = call(&pool, "GET", "/api/datasources/uid/l/lbac/teams", ADMIN, None)
+        .await
+        .1;
+    assert_eq!(listed["rules"][0]["rules"], json!(["{app=\"a\"}"]));
+}

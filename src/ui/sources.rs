@@ -18,7 +18,7 @@ use sqlx::PgPool;
 use super::{Base, Shell, open, page, problem};
 use crate::{
     AppState, access,
-    data::{self, Key, correlations},
+    data::{self, Key, correlations, lbac},
     error::Error,
     session::Session,
     stars,
@@ -532,6 +532,8 @@ struct Edit {
     /// Whether the test passed, and what it said.
     tested: Option<(bool, String)>,
     error: String,
+    /// (team id, team name, one selector per line), for who may change the label rules.
+    label_rules: Option<Vec<(String, String, String)>>,
 }
 
 fn header_numbers(json_data: &Value) -> Vec<u32> {
@@ -661,7 +663,57 @@ fn form_of(base: &Base, shell: Shell, source: &Value, can_edit: bool, server: &S
         saved: false,
         tested: None,
         error: String::new(),
+        label_rules: None,
     }
+}
+
+/// The teams of the org with their label rules, when the source can enforce rules and the account
+/// has the Admin permission on it.
+async fn team_rules(
+    pool: &PgPool,
+    me: &Session,
+    uid: &str,
+    kind: &str,
+) -> Result<Option<Vec<(String, String, String)>>, Error> {
+    if !lbac::enforceable(kind) || access::source_level(pool, me, uid).await?.unwrap_or(0) < 4 {
+        return Ok(None);
+    }
+    let Json(found) = lbac::read(me.clone(), State(pool.clone()), Path(uid.to_owned())).await?;
+    let teams: Vec<(String, String)> =
+        sqlx::query_as("SELECT id::text, name FROM team WHERE org_id = $1 ORDER BY lower(name), id")
+            .bind(me.org_id)
+            .fetch_all(pool)
+            .await?;
+    let of = |team: &str| {
+        let rules = found["rules"].as_array().into_iter().flatten();
+        let own = rules.filter(|entry| entry["teamUid"] == team);
+        let lines = own.flat_map(|entry| entry["rules"].as_array().into_iter().flatten());
+        lines.filter_map(Value::as_str).collect::<Vec<_>>().join("\n")
+    };
+    Ok(Some(
+        teams
+            .into_iter()
+            .map(|(id, name)| {
+                let rules = of(&id);
+                (id, name, rules)
+            })
+            .collect(),
+    ))
+}
+
+/// The posted boxes, one per team.
+fn posted_rules(form: &HashMap<String, String>) -> lbac::Update {
+    let rules = form
+        .iter()
+        .filter_map(|(key, text)| {
+            Some(lbac::TeamRules {
+                team_uid: key.strip_prefix("rules_")?.to_owned(),
+                rules: text.lines().map(str::to_owned).collect(),
+                ..lbac::TeamRules::default()
+            })
+        })
+        .collect();
+    lbac::Update { rules }
 }
 
 /// Writes `value` at a path such as `0.name` inside `at`, where a number is a place in a list.
@@ -983,6 +1035,10 @@ async fn edit_form(
     };
     let mut shown = form_of(&base, shell, &source, can_edit, &switches(&pool).await);
     shown.saved = params.contains_key("saved");
+    shown.label_rules = match team_rules(&pool, &me, &uid, &text(&source["type"])).await {
+        Ok(rules) => rules,
+        Err(error) => return problem(base, error.status()),
+    };
     if params.contains_key("test") {
         shown.tested = match data::check_health(&pool, &key, &me, &uid).await {
             Ok(Ok(())) => Some((true, "Connected, the source answered.".into())),
@@ -1013,6 +1069,33 @@ async fn edit(
         Ok(true) => {}
         Ok(false) => return problem(base, StatusCode::FORBIDDEN),
         Err(error) => return problem(base, error.status()),
+    }
+    if form.get("action").is_some_and(|a| a == "label-rules") {
+        let saved = lbac::write(
+            me.clone(),
+            State(pool.clone()),
+            Path(uid.clone()),
+            Json(posted_rules(&form)),
+        )
+        .await;
+        let Err(refused) = saved else {
+            return Redirect::to(&base.url(&format!("/sources/edit/{uid}?saved=1"))).into_response();
+        };
+        let mut shown = form_of(&base, shell, &source, true, &switches(&pool).await);
+        shown.error = refused.to_string();
+        shown.label_rules = match team_rules(&pool, &me, &uid, &text(&source["type"])).await {
+            // What was typed stays in the boxes.
+            Ok(rules) => rules.map(|mut rules| {
+                for (id, _, lines) in &mut rules {
+                    if let Some(typed) = form.get(&format!("rules_{id}")) {
+                        lines.clone_from(typed);
+                    }
+                }
+                rules
+            }),
+            Err(error) => return problem(base, error.status()),
+        };
+        return page(refused.status(), &shown);
     }
     let body = settings(&source, &form);
     let refused = if form.get("action").is_some_and(|a| a == "delete") {

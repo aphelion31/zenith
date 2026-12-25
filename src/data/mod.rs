@@ -15,6 +15,9 @@ mod flight;
 mod grpc;
 pub(crate) mod http;
 mod influx;
+pub(crate) mod lbac;
+#[cfg(test)]
+mod lbac_tests;
 mod lookup;
 mod parca;
 mod proxy;
@@ -70,6 +73,7 @@ pub fn router() -> Router<AppState> {
         .route("/api/ds/query", post(query::handle))
         .merge(proxy::router())
         .merge(cache::router())
+        .merge(lbac::router())
         .merge(correlations::router())
         .layer(Extension(Key::from_env()))
 }
@@ -308,6 +312,8 @@ pub(crate) fn limits() -> Limits {
 pub(crate) struct Caller {
     /// Filled once the session of the request is known.
     pub login: Arc<OnceLock<String>>,
+    /// Whose teams decide what a data source with label rules answers.
+    pub account: Arc<OnceLock<i64>>,
     pub agent: Option<String>,
 }
 
@@ -320,14 +326,18 @@ pub async fn calling(request: Request, next: Next) -> Response {
     let agent = request.headers().get(header::USER_AGENT).and_then(|v| v.to_str().ok());
     let caller = Caller {
         login: Arc::default(),
+        account: Arc::default(),
         agent: agent.map(str::to_owned),
     };
     CALLER.scope(caller, next.run(request)).await
 }
 
 /// Called by the session extractor.
-pub(crate) fn signed_in(login: &str) {
-    let _ = CALLER.try_with(|caller| caller.login.set(login.to_owned()));
+pub(crate) fn signed_in(login: &str, account: i64) {
+    let _ = CALLER.try_with(|caller| {
+        let _ = caller.account.set(account);
+        caller.login.set(login.to_owned())
+    });
 }
 
 pub(crate) fn caller() -> Caller {
@@ -363,6 +373,12 @@ pub struct DataSource {
     json_data: Value,
     secrets: Vec<u8>,
     version: i32,
+    /// Label rules per team, see `lbac`.
+    label_rules: Value,
+    /// The rules that limit the person who asks. `None` until someone was looked up, so a source
+    /// with rules that was loaded any other way answers nothing.
+    #[sqlx(skip)]
+    selectors: Option<Vec<String>>,
 }
 
 impl DataSource {
@@ -478,6 +494,19 @@ fn check(new: &mut Settings) -> Result<(), Error> {
     Ok(())
 }
 
+/// `jsonData.teamHttpHeaders` is where label rules are kept elsewhere. Zenith keeps them apart, so
+/// writing them there, by the API or a provisioning file, is refused rather than silently ignored.
+fn guard_rules(new: &Settings, old: Option<&Value>) -> Result<(), Error> {
+    let written = new.json_data.as_ref().and_then(|data| data.get("teamHttpHeaders"));
+    if written.is_none_or(|written| old.and_then(|old| old.get("teamHttpHeaders")) == Some(written)) {
+        return Ok(());
+    }
+    Err(Error::new(
+        StatusCode::FORBIDDEN,
+        "Label rules are not part of jsonData, set them at /api/datasources/uid/{uid}/lbac/teams",
+    ))
+}
+
 fn conflict(error: sqlx::Error) -> Error {
     match &error {
         sqlx::Error::Database(db) if db.is_unique_violation() => Error::new(
@@ -489,21 +518,25 @@ fn conflict(error: sqlx::Error) -> Error {
 }
 
 async fn find_uid(pool: &PgPool, org_id: i64, uid: &str) -> Result<DataSource, Error> {
-    sqlx::query_as("SELECT * FROM data_source WHERE org_id = $1 AND uid = $2")
+    let mut found: DataSource = sqlx::query_as("SELECT * FROM data_source WHERE org_id = $1 AND uid = $2")
         .bind(org_id)
         .bind(uid)
         .fetch_optional(pool)
         .await?
-        .ok_or_else(not_found)
+        .ok_or_else(not_found)?;
+    lbac::resolve(pool, &mut found).await?;
+    Ok(found)
 }
 
 async fn find_name(pool: &PgPool, org_id: i64, name: &str) -> Result<DataSource, Error> {
-    sqlx::query_as("SELECT * FROM data_source WHERE org_id = $1 AND name = $2")
+    let mut found: DataSource = sqlx::query_as("SELECT * FROM data_source WHERE org_id = $1 AND name = $2")
         .bind(org_id)
         .bind(name)
         .fetch_optional(pool)
         .await?
-        .ok_or_else(not_found)
+        .ok_or_else(not_found)?;
+    lbac::resolve(pool, &mut found).await?;
+    Ok(found)
 }
 
 pub(crate) async fn list(
@@ -582,6 +615,7 @@ pub(crate) async fn create(
 ) -> Result<Json<Value>, Error> {
     me.require_editor()?;
     check(&mut new)?;
+    guard_rules(&new, None)?;
     if new.uid.is_empty() {
         new.uid = hex::encode(&Aes256Gcm::generate_nonce(&mut OsRng)[..8]);
     }
@@ -648,6 +682,10 @@ pub(crate) async fn update(
     let old = find_uid(&pool, me.org_id, &uid).await?;
     need(&pool, &me, &old, 2).await?;
     check(&mut new)?;
+    guard_rules(&new, Some(&old.json_data))?;
+    if new.kind != old.kind && lbac::ruled(&old) {
+        return Err(bad("Remove the label rules before changing the type"));
+    }
     if new.version.is_some_and(|version| version != old.version) {
         return Err(Error::new(
             StatusCode::CONFLICT,
