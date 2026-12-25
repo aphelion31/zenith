@@ -6,10 +6,13 @@ use askama::Template;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use super::{Panel, columns, geolayers, vector};
+use super::{
+    Panel, columns, geolayers,
+    tiles::{self, Base},
+    vector,
+};
 use crate::{
     frame::{Frame, Values},
-    platform,
     ui::options::Options,
 };
 
@@ -76,6 +79,7 @@ struct View<'a> {
     tiles: Vec<Tile>,
     /// Where the script asks for more tiles as the view moves.
     tile_base: &'a str,
+    tile_query: &'a str,
     /// The vector basemap of the saved view, made by `vector`, and where the script asks for more.
     basemap: &'a str,
     vector_base: &'a str,
@@ -106,7 +110,7 @@ fn mercator(lat: f64) -> f64 {
 /// The tiles `(z, x, y)` under the box at `left`, `top` that is `width` wide and half as high.
 fn grid(zoom: f64, left: f64, top: f64, width: f64) -> Vec<(u32, u32, u32)> {
     // About four tiles across.
-    let z = (zoom.round() as u32 + 1).min(super::tiles::DEEPEST);
+    let z = (zoom.round() as u32 + 1).min(tiles::DEEPEST);
     let count = 1u32 << z;
     let size = 360.0 / f64::from(count);
     let at = |v: f64| ((v + 180.0) / size).floor().clamp(0.0, f64::from(count - 1)) as u32;
@@ -119,13 +123,13 @@ fn grid(zoom: f64, left: f64, top: f64, width: f64) -> Vec<(u32, u32, u32)> {
         .collect()
 }
 
-fn tiles(base: &str, zoom: f64, left: f64, top: f64, width: f64) -> Vec<Tile> {
+fn images(base: &str, query: &str, zoom: f64, left: f64, top: f64, width: f64) -> Vec<Tile> {
     grid(zoom, left, top, width)
         .into_iter()
         .map(|(z, column, row)| {
             let size = 360.0 / f64::from(1u32 << z);
             Tile {
-                href: format!("{base}/{z}/{column}/{row}"),
+                href: format!("{base}/{z}/{column}/{row}{query}"),
                 x: f64::from(column) * size - 180.0,
                 y: f64::from(row) * size - 180.0,
                 size,
@@ -144,16 +148,16 @@ fn saved(panel: &Value) -> (f64, f64, f64, f64) {
     (zoom, width, lat, lon)
 }
 
-/// What the server's settings put under the layers of a map, none for the built-in outline.
-/// A vector archive wins over image tiles.
+/// What the panel's choice and the server's settings put under the layers of a map, none for the
+/// built-in outline.
 pub(in crate::ui) async fn basemap(pool: &PgPool, root: &str, panel: &Value) -> Option<Value> {
-    async fn set(pool: &PgPool, key: &str) -> Option<String> {
-        platform::stored(pool, key).await.filter(|v| !v.is_empty())
-    }
-    let credit = set(pool, "geomap.tile_attribution").await;
-    let Some(url) = set(pool, "geomap.pmtiles_url").await else {
-        set(pool, "geomap.tile_url").await?;
-        return Some(json!({ "base": format!("{root}/api/geomap/tiles"), "credit": credit }));
+    let (found, query) = tiles::base(pool, &panel["options"]["basemap"]).await;
+    let (url, credit) = match found? {
+        Base::Tiles { credit, .. } => {
+            let base = format!("{root}/api/geomap/tiles");
+            return Some(json!({ "base": base, "query": query, "credit": credit }));
+        }
+        Base::Vector { url, credit } => (url, credit),
     };
     let (zoom, width, lat, lon) = saved(panel);
     // Half the tiles across of an image map, a drawing is sharp at any size.
@@ -279,7 +283,15 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         .filter(|l| !l.is_empty())
         .map_or(&[Value::Null][..], Vec::as_slice);
     let base = panel.json["__tiles"]["base"].as_str();
+    let query = panel.json["__tiles"]["query"].as_str().unwrap_or_default();
     let vector_base = panel.json["__tiles"]["vector"].as_str();
+    if let Some(kind) = panel.json["options"]["basemap"]["type"].as_str()
+        && !["default", "xyz", "osm-standard"].contains(&kind)
+    {
+        notes.push(format!(
+            "Base layer {kind} is not available, the server's default is drawn."
+        ));
+    }
     let web = base.is_some() || vector_base.is_some();
     if panel.json["__tiles"]["failed"] == true {
         notes.push("The vector basemap could not be read. The server log says why.".into());
@@ -390,7 +402,7 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
     let middle = project(lat);
     let (left, top) = (lon - width / 2.0, middle - width / 4.0);
     View {
-        tiles: base.map_or_else(Vec::new, |base| tiles(base, zoom, left, top, width)),
+        tiles: base.map_or_else(Vec::new, |base| images(base, query, zoom, left, top, width)),
         wheel: panel.json["options"]["controls"]["mouseWheelZoom"] != false,
         measure: panel.json["options"]["controls"]["showMeasure"] == true,
         debug: (panel.json["options"]["controls"]["showDebug"] == true)
@@ -402,6 +414,7 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         repeat: view["noRepeat"] != true,
         shared: view["shared"] == true,
         tile_base: base.unwrap_or_default(),
+        tile_query: query,
         mercator: web,
         basemap: panel.json["__tiles"]["svg"].as_str().unwrap_or_default(),
         vector_base: vector_base.unwrap_or_default(),
@@ -441,7 +454,7 @@ mod tests {
     #[test]
     fn tiles_cover_the_view_and_no_more_than_the_world() {
         assert!(mercator(0.0).abs() < 1e-9 && (mercator(85.0511) - 180.0).abs() < 0.01);
-        let found = tiles("/z/api/geomap/tiles", 1.0, -180.0, -90.0, 360.0);
+        let found = images("/z/api/geomap/tiles", "", 1.0, -180.0, -90.0, 360.0);
         assert_eq!(found.len(), 8);
         assert_eq!(found[0].href, "/z/api/geomap/tiles/2/0/1");
     }

@@ -852,8 +852,8 @@ config	folder.deleted_resource_cleanup_interval	n/a	Deleting a folder removes wh
 config	folder.pending_deletion_resource_enabled	n/a	Mounts an internal resource of upstream's API server
 config	frontend_dev.fail_tests_on_console	n/a	Upstream frontend test tooling
 config	frontend_dev.server_url	n/a	Upstream frontend test tooling
-config	geomap.default_baselayer_config	todo	Missing: a default base layer and custom base layers, only one tile address can be set
-config	geomap.enable_custom_baselayers	todo	Missing: a default base layer and custom base layers, only one tile address can be set
+config	geomap.default_baselayer_config	done	geomap.default_baselayer_config takes an xyz, osm-standard or protomaps layer as JSON and panels without their own draw it. tiles::tests
+config	geomap.enable_custom_baselayers	done	A panel chooses an xyz or OpenStreetMap base layer unless geomap.enable_custom_baselayers is false. tiles::tests
 config	grafana_com.api_url	n/a	Zenith has no connection to grafana.com
 config	grafana_com.proxy_token	n/a	Zenith has no connection to grafana.com
 config	grafana_com.sso_api_token	n/a	Zenith has no connection to grafana.com
