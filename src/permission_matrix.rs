@@ -570,7 +570,8 @@ async fn every_api_route_asks_for_what_the_table_says(pool: PgPool) {
                 let (method, path) = route;
                 let body = table[route].1.clone();
                 let (status, answer) = asked(&pool, method, &filled(&ids, &made, path), who, body).await;
-                if who == Some("outsider") && answer.contains(MARK) {
+                // A public link answers whoever holds it, that is what it is for.
+                if who == Some("outsider") && table[route].0 != "open" && answer.contains(MARK) {
                     problems.push(format!("{method} {path}: shows another org what the first one holds"));
                 }
                 answers.entry(route).or_default()[place] = status;
