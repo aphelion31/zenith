@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Cache of a data source | Zenith{% endblock %}
+{% block content %}
+<p><a class="link" href="{{ shell.base.url("/sources/edit/") }}{{ uid }}">Back to the source</a></p>
+<h1>Cache of a data source</h1>
+<p class="muted">Keeps answers for a while, so that the same question is not sent to the source again. Alert rules always ask the source.</p>
+<form class="stack" method="post" action="{{ action }}">
+  <label class="check"><input type="checkbox" name="enabled"{% if enabled %} checked{% endif %}> Keep answers of this source</label>
+  <label class="check"><input type="checkbox" name="default"{% if default_ttl %} checked{% endif %}> Keep them for five minutes, the default</label>
+  <label for="queries">Otherwise keep query answers, in seconds</label>
+  <input class="input" id="queries" name="queries" type="number" min="1" max="2678400" value="{{ queries }}" required>
+  <label for="resources">And lists such as label names, in seconds</label>
+  <input class="input" id="resources" name="resources" type="number" min="1" max="2678400" value="{{ resources }}" required>
+  <div class="actions">
+    <button class="btn" type="submit" name="action" value="save">Save</button>
+    <button class="btn" data-variant="outline" type="submit" name="action" value="clean">Forget kept answers</button>
+  </div>
+</form>
+{% endblock %}

@@ -10,7 +10,7 @@
 <ul class="boards">
   {% for r in repositories %}
   <li><div>
-    <h2 translate="no">{{ r.url }}</h2>
+    <h2 translate="no"><a href="{{ shell.base.url("/admin/git-sync/") }}{{ r.id }}">{{ r.url }}</a></h2>
     <p class="muted"><span>Every {{ r.interval_minutes }} minutes</span>{% if !r.path.is_empty() %}<span>Path {{ r.path }}</span>{% endif %}{% if !r.folder.is_empty() %}<span>Into {{ r.folder }}</span>{% endif %}</p>
     {% if let Some(when) = r.last_run %}<p>Read {{ when }}: {{ r.last_result }}</p>{% else %}<p>Not read yet.</p>{% endif %}
     <form class="actions" method="post">

@@ -2183,21 +2183,21 @@ transformer	sortBy	done
 transformer	transpose	done
 transformer	utils	n/a	Not a transformation: a helper source file of the upstream package
 route	/admin/provisioning	done
-route	/admin/provisioning/:name	todo	Missing: a page per repository, the list shows its state
-route	/admin/provisioning/:name/edit	todo	Missing: changing a repository, today it is removed and added again
-route	/admin/provisioning/:name/file/*	todo	Missing: viewing and editing one file of a repository
-route	/admin/provisioning/:name/history/*	todo	Missing: the history of one file of a repository
+route	/admin/provisioning/:name	done
+route	/admin/provisioning/:name/edit	done
+route	/admin/provisioning/:name/file/*	done
+route	/admin/provisioning/:name/history/*	done
 route	/admin/provisioning/getting-started	done
 route	/alerting/admin/import	done
 route	/connections/add-new-connection	done
 route	/connections/connect-data	n/a	Upstream only redirects this old address
 route	/connections/datasources/:id	n/a	Describes one installable upstream plugin, Zenith loads no plugins
-route	/connections/datasources/edit/:uid/cache	todo	Missing: query caching settings of one data source
+route	/connections/datasources/edit/:uid/cache	done
 route	/connections/datasources/edit/:uid/insights	n/a	Usage insights of the hosted or licensed upstream product
-route	/connections/datasources/edit/:uid/permissions	todo	Missing: a page for who may use a data source, only the API exists
+route	/connections/datasources/edit/:uid/permissions	done
 route	/connections/your-connections	n/a	Upstream only redirects this old address
-route	/dashboard/provisioning/:slug/dashboard/preview/*	todo	Missing: a preview of a dashboard from a branch
-route	/dashboard/provisioning/:slug/preview/*	todo	Missing: a preview of a file before it is synced
+route	/dashboard/provisioning/:slug/dashboard/preview/*	done
+route	/dashboard/provisioning/:slug/preview/*	done
 route	/dashboard/public	done
 route	/dashboard/template	done
 route	/datasources	done
@@ -2205,6 +2205,6 @@ route	/datasources/edit/:uid	done
 route	/datasources/edit/:uid/dashboards	n/a	The tab installs dashboards shipped inside upstream plugins, Zenith loads no plugins
 route	/datasources/new	done
 route	/notebooks	done
-route	/notebooks/:uid/render	todo	Missing: a notebook as a picture or file
+route	/notebooks/:uid/render	done
 route	/notebooks/new	done
 route	/public-dashboards/:accessToken	done

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Preview of a file | Zenith{% endblock %}
+{% block content %}
+<p><a class="link" href="{{ shell.base.url("/admin/git-sync/") }}{{ id }}">Back to the repository</a></p>
+<h1 translate="no">{{ title }}</h1>
+<p class="note">Preview of <span class="mono" translate="no">{{ path }}</span>{% if !branch.is_empty() %} on <span class="mono" translate="no">{{ branch }}</span>{% endif %}. Nothing was saved.</p>
+<form class="filter" method="get">
+  <input type="hidden" name="path" value="{{ path }}">
+  <label for="ref">Branch</label>
+  <input class="input" id="ref" name="ref" value="{{ branch }}">
+  <button class="btn" data-variant="outline" type="submit">Show</button>
+</form>
+{% include "grid.html" %}
+{% endblock %}

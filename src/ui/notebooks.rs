@@ -32,6 +32,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/notebooks", get(list).post(create))
         .route("/notebooks/{uid}", get(view).post(change))
+        .route("/notebooks/{uid}/render", get(printed))
         .route("/notebooks/{uid}/comments", axum::routing::post(comment))
         .route("/d/{uid}/notebook", axum::routing::post(take_panel))
         .route("/api/notebooks", get(api_list).post(api_create))
@@ -498,6 +499,23 @@ async fn view(
                 && load(&pool, &me, &uid, permissions::EDIT).await.is_ok();
             shown(base, shell, me, pool, book, editing, None).await
         }
+        Err(error) => problem(base, error.status()),
+    }
+}
+
+/// The notebook without menu, editing or comments, to print or to save from the browser.
+async fn printed(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Me,
+    Path(uid): Path<String>,
+) -> Response {
+    let (shell, me) = match open(&base, &pool, me, "explore").await {
+        Ok(opened) => opened,
+        Err(status) => return problem(base, status),
+    };
+    match load(&pool, &me, &uid, permissions::VIEW).await {
+        Ok(book) => shown(base, Shell { user: None, ..shell }, me, pool, book, false, None).await,
         Err(error) => problem(base, error.status()),
     }
 }
