@@ -1,0 +1,117 @@
+# Covers: references/grafana/docs/sources/alerting/{alerting-rules,configure-notifications,monitor-status,set-up,fundamentals,guides,examples} (user workflows).
+# Not covered yet: exhaustive heading-to-row mapping across these folders, individual integration fields and API/settings entries.
+# area	feature	state	note
+rules	Create a managed alert rule	done	src/ui/alerting/rule.rs::submit; test ui::alerting::tests::the_editor_previews_creates_and_reports_mistakes
+rules	Preview a rule without saving it	done	src/ui/alerting/rule.rs::try_out; test ui::alerting::tests::the_editor_previews_creates_and_reports_mistakes
+rules	Set query, condition, folder and evaluation group	done	src/ui/alerting/rule.rs::submit; test ui::alerting::tests::the_editor_previews_creates_and_reports_mistakes
+rules	Set labels and annotation text on a rule	done	src/ui/alerting/rule.rs::submit; test ui::alerting::tests::the_editor_previews_creates_and_reports_mistakes
+rules	Create a folder while saving a rule	done	src/ui/alerting/rule.rs::submit; test ui::alerting::tests::a_rule_is_tested_on_past_data_started_from_a_panel_and_filtered
+rules	Choose a data source for a query	done	src/ui/alerting/rule.rs::editor; test ui::alerting::tests::editors_are_offered_only_data_sources_they_may_query
+rules	Create a managed recording rule	done	src/ui/alerting/rule.rs::submit; test ui::alerting::tests::a_recording_rule_is_made_marked_and_kept_on_edit
+rules	Edit a recording rule without losing its metric name	done	src/ui/alerting/rule.rs::submit; test ui::alerting::tests::a_recording_rule_is_made_marked_and_kept_on_edit
+rules	Configure a recovery threshold	done	src/ui/alerting/rule.rs::editor; test ui::alerting::tests::a_recovery_threshold_is_shown_and_unknown_condition_fields_stay
+rules	Create a rule from a dashboard panel	done	src/ui/alerting/rule.rs::from_panel; test ui::alerting::tests::a_rule_is_tested_on_past_data_started_from_a_panel_and_filtered
+rules	Backtest a rule against past data	done	src/ui/alerting/rule.rs::look_back; test ui::alerting::tests::a_rule_is_tested_on_past_data_started_from_a_panel_and_filtered
+rules	Pause and resume an alert rule	done	src/ui/alerting/../alerting.rs::pause; test ui::alerting::tests::rules_are_paused_and_deleted_with_plain_forms
+rules	Delete an alert rule	done	src/ui/alerting/../alerting.rs::delete; test ui::alerting::tests::rules_are_paused_and_deleted_with_plain_forms
+rules	Search rules by name, state and folder	done	src/ui/alerting/../alerting.rs::list; test ui::alerting::tests::the_list_filters_escapes_and_hides_changes_from_viewers
+rules	Filter alerting versus recording rules	done	src/ui/alerting/../alerting.rs::list; test ui::alerting::tests::a_rule_is_tested_on_past_data_started_from_a_panel_and_filtered
+rules	List data-source-managed rule groups	done	src/ui/alerting/source_rules.rs::list; test ui::alerting::tests::rules_of_a_source_are_listed_changed_and_deleted
+rules	Edit a data-source-managed rule group	done	src/ui/alerting/source_rules.rs::edit; test ui::alerting::tests::rules_of_a_source_are_listed_changed_and_deleted
+rules	Delete a data-source-managed rule group	done	src/ui/alerting/source_rules.rs::delete; test ui::alerting::tests::rules_of_a_source_are_listed_changed_and_deleted
+rules	Change a rule group evaluation interval	done	src/ui/alerting/groups.rs::apply; test ui::alerting::tests::groups_change_their_interval_and_can_be_deleted
+rules	Delete a rule group and its rules	done	src/ui/alerting/groups.rs::apply; test ui::alerting::tests::groups_change_their_interval_and_can_be_deleted
+rules	Set a group to evaluate rules sequentially	done	src/ui/alerting/groups.rs::apply; test ui::alerting::tests::a_group_is_made_to_run_one_rule_after_another
+rules	Require labels and annotations on rule writes	done	src/ui/alerting/requirements.rs::save; test ui::alerting::tests::a_rule_without_the_required_labels_is_refused
+rules	Evaluate a Tempo metrics query for an alert	done	src/alerting/evaluator.rs::tick; test alerting::evaluator::tests::a_rule_alerts_on_a_tempo_metrics_query
+rules	Choose no-data and error behavior	done	src/alerting/evaluator.rs::evaluate; test alerting::evaluator::tests::no_data_and_failures_follow_the_rule_for_all_series
+rules	Resolve a missing alert series after the configured evaluations	done	src/alerting/evaluator.rs; test alerting::evaluator::tests::a_series_that_disappears_resolves_after_two_evaluations
+rules	Review quality score and missing-field findings	todo	src/alerting/requirements.rs::missing rejects missing fields; it does not calculate scores or list findings.
+rules	Select detect-only rather than enforced field requirements	todo	src/alerting/requirements.rs::missing enforces all configured names; it has no detect-only mode.
+rules	Assign distinct quality requirements to teams	todo	src/alerting/requirements.rs::save stores organization requirements only; team-specific policies and folder ownership are absent.
+rules	Preview annotation and label templates with query values	todo	src/ui/alerting/rule.rs::try_out previews evaluation, but does not display rendered annotation or label templates.
+rules	Bulk pause or resume all rules in a folder	todo	src/ui/alerting.rs::pause accepts one rule UID; the page has no folder-wide pause action.
+rules	Save a rule search for later	todo	src/ui/alerting.rs::list filters query parameters; it does not save searches.
+history	Inspect rule versions and restore a prior version	done	src/ui/alerting/versions.rs::restore_version; test ui::alerting::tests::rules_go_back_to_a_version_and_come_back_after_deletion
+history	Restore a deleted rule	done	src/ui/alerting/versions.rs::restore_deleted; test ui::alerting::tests::rules_go_back_to_a_version_and_come_back_after_deletion
+history	Filter state history by rule and label	done	src/ui/alerting/history.rs::page_of; test ui::alerting::tests::the_history_is_filtered_and_drawn_per_alert
+history	View an alert rule state timeline	done	src/ui/alerting/history.rs::strips; test ui::alerting::tests::the_history_is_filtered_and_drawn_per_alert
+history	Filter notification history by delivery outcome	done	src/ui/alerting/sent.rs::page_of; test ui::alerting::tests::sent_notifications_are_listed_only_for_folders_one_may_see
+history	See firing alerts and their contact point	done	src/ui/alerting/firing.rs::page_of; test ui::alerting::tests::firing_alerts_are_listed_with_their_contact_point_and_can_be_silenced
+history	Start a silence from a firing alert	done	src/ui/alerting/firing.rs::page_of; test ui::alerting::tests::firing_alerts_are_listed_with_their_contact_point_and_can_be_silenced
+history	Permanently remove a deleted rule from its recovery list	todo	src/ui/alerting/versions.rs::restore_deleted restores entries; it has no permanent-delete action.
+history	Compare any two selected versions of a rule	todo	src/ui/alerting/versions.rs::of_rule shows changes from the previous version; it has no two-version selector.
+history	Filter notification history by one alert rule	todo	src/ui/alerting/sent.rs::page_of filters receiver and outcome, not rule UID.
+silences	Create a label-matcher silence	done	src/ui/alerting/silences.rs::submit; test ui::alerting::tests::silences_are_created_changed_and_ended_with_plain_forms
+silences	Edit a silence	done	src/ui/alerting/silences.rs::submit; test ui::alerting::tests::silences_are_created_changed_and_ended_with_plain_forms
+silences	End a silence early	done	src/ui/alerting/silences.rs::end; test ui::alerting::tests::silences_are_created_changed_and_ended_with_plain_forms
+silences	Suppress notifications without resolving a silenced alert	done	src/alerting/notifier.rs::plan; test alerting::notifier::tests::silenced_alerts_are_not_told_and_not_called_resolved
+timings	Create a weekly mute interval	done	src/ui/alerting/timings.rs; test ui::alerting::tests::mute_timings_are_written_from_typed_lists
+timings	Delete a mute interval	done	src/ui/alerting/timings.rs; test ui::alerting::tests::mute_timings_are_written_from_typed_lists
+timings	Hold notifications during mute times	done	src/alerting/notifier.rs::plan; test alerting::notifier::tests::a_mute_timing_holds_messages_until_it_is_over
+policies	Add a child notification policy	done	src/ui/alerting/policies.rs::save; test ui::alerting::tests::policies_show_what_they_inherit_and_can_be_edited
+policies	Inspect inherited policy settings	done	src/ui/alerting/policies.rs::walk; test ui::alerting::tests::policies_show_what_they_inherit_and_can_be_edited
+policies	Delete a notification policy	done	src/ui/alerting/policies.rs::change; test ui::alerting::tests::policies_show_what_they_inherit_and_can_be_edited
+policies	Route matching alerts to the deepest policy	done	src/alerting/routing.rs::Route::matching; test alerting::routing::tests::the_deepest_match_wins_and_the_root_catches_the_rest
+policies	Continue matching sibling policies	done	src/alerting/routing.rs::Route::matching; test alerting::routing::tests::proceed_also_tries_the_next_route
+policies	Group notifications and configure wait and repeat intervals	done	src/alerting/notifier.rs::plan; test alerting::notifier::tests::a_group_waits_then_tells_changes_repeats_and_the_end
+policies	Retry a failed notification	done	src/alerting/notifier.rs::send; test alerting::notifier::tests::a_failed_message_is_tried_again_later
+policies	Send directly to a rule-specific contact point	done	src/alerting/notifier.rs::plan; test alerting::notifier::tests::a_rule_with_its_own_contact_point_skips_the_policies
+policies	Search notification policies	todo	src/ui/alerting/policies.rs::listing renders the tree; it does not accept a policy search term.
+policies	Suppress dependent alerts with inhibition rules	todo	src/alerting/notifier.rs::plan checks silences and timings, but has no source-target inhibition evaluation.
+contacts	Create a contact point with protected credentials	done	src/ui/alerting/contacts.rs::submit; test ui::alerting::tests::contact_points_have_typed_fields_and_never_show_credentials
+contacts	Edit a contact point without exposing its secret	done	src/ui/alerting/contacts.rs::submit; test ui::alerting::tests::contact_points_have_typed_fields_and_never_show_credentials
+contacts	Delete a contact point	done	src/ui/alerting/contacts.rs::delete; test ui::alerting::tests::contact_points_have_typed_fields_and_never_show_credentials
+contacts	Test a contact point and inspect a failure	done	src/ui/alerting/contacts.rs::test; test ui::alerting::tests::a_failed_test_message_says_why
+contacts	Set webhook signing, TLS and headers	done	src/ui/alerting/contacts.rs::submit; test ui::alerting::tests::webhook_signing_tls_and_headers_are_set_without_showing_secrets
+contacts	Set webhook OAuth2 and a custom payload	done	src/ui/alerting/contacts.rs::submit; test ui::alerting::tests::webhook_payload_and_oauth2_are_set_without_showing_secrets
+contacts	Deliver an email notification	done	src/alerting/send.rs::email; test alerting::send::tests::mail_reaches_an_smtp_server
+contacts	Publish an MQTT notification	done	src/alerting/send.rs::mqtt_send; test alerting::send::tests::mqtt_publishes_once_and_waits_for_the_broker
+contacts	Construct Slack, Discord and Teams notifications	done	src/alerting/send.rs::build; test alerting::send::tests::every_http_integration_builds_its_documented_request
+contacts	Construct Telegram, Google Chat and Webex notifications	done	src/alerting/send.rs::build; test alerting::send::tests::every_http_integration_builds_its_documented_request
+contacts	Construct PagerDuty, Opsgenie and Pushover notifications	done	src/alerting/send.rs::build; test alerting::send::tests::every_http_integration_builds_its_documented_request
+contacts	Send signed Amazon SNS notifications	done	src/alerting/send.rs::sns; test alerting::send::tests::sns_requests_are_signed
+contacts	Send custom webhook payloads with OAuth2	done	src/alerting/send.rs::webhook; test alerting::send::tests::a_webhook_sends_its_own_payload_with_a_client_credentials_token
+contacts	Include panel images in notifications	done	src/alerting/send.rs; test alerting::send::tests::pictures_are_attached_or_linked
+templates	Create a notification template	done	src/ui/alerting/messages.rs::save; test ui::alerting::tests::templates_are_written_listed_and_removed
+templates	List notification templates	done	src/ui/alerting/messages.rs::list; test ui::alerting::tests::templates_are_written_listed_and_removed
+templates	Delete a notification template	done	src/ui/alerting/messages.rs::delete; test ui::alerting::tests::templates_are_written_listed_and_removed
+templates	Render notification templates with labels and conditionals	done	src/alerting/templates.rs::render; test alerting::templates::tests::the_template_language_covers_what_exported_files_use
+templates	Preview a notification template using sample alerts	todo	src/ui/alerting/messages.rs::form and ::save edit text only; neither accepts sample alerts or renders a preview.
+import	Import an alert rule file as paused rules	done	src/ui/alerting/import.rs::import; test ui::alerting::tests::a_rule_file_is_imported_paused_and_mistakes_keep_what_was_typed
+import	Import data-source rules into folders	done	src/ui/alerting/import.rs::import; test ui::alerting::tests::rules_of_a_data_source_are_imported_into_a_folder_per_file
+import	Import Alertmanager receivers, routes and mute times	done	src/ui/alerting/import.rs::alertmanager; test ui::alerting::tests::an_alertmanager_configuration_is_added_next_to_what_exists
+import	Automatically synchronize Alertmanager configuration	done	src/alerting/alertmanager_sync.rs::sync; test alerting::alertmanager_sync::tests::the_settings_follow_the_alertmanager
+import	Promote an imported configuration to editable resources	done	src/alerting/convert.rs::promote; test alerting::convert::tests::an_imported_alertmanager_file_is_read_only_until_promoted
+import	Import Alertmanager inhibition rules	todo	src/alerting/convert/alertmanager.rs::read rejects nonempty inhibit_rules rather than importing them.
+import	Import conflicting receiver names without overwriting	todo	src/alerting/convert/alertmanager.rs::planned refuses name conflicts instead of renaming incoming resources.
+import	Review or revert a complete staged import	todo	src/alerting/convert.rs::promote removes provenance, but there is no staged-import review or whole-import revert page.
+export	Download an unsaved rule as YAML	done	src/ui/alerting/rule.rs::submit; test ui::alerting::tests::an_unsaved_rule_is_downloaded_and_not_stored
+export	Open links to alerting export files	done	src/ui/alerting/../alerting.rs; test ui::alerting::tests::the_export_page_links_every_file
+setup	Write alert state history to Loki	done	src/alerting/loki.rs::push; test alerting::loki::tests::changes_of_state_go_to_loki_and_are_read_from_the_primary
+setup	Read alert state history from Loki	done	src/alerting/status.rs::history; test alerting::loki::tests::changes_of_state_go_to_loki_and_are_read_from_the_primary
+setup	Send alert state metrics to Prometheus	todo	code: src/alerting/evaluator.rs::state_metrics writes GRAFANA_ALERTS; only a test is missing for the state metric write.
+setup	Send managed alerts to an external Alertmanager	done	src/alerting/external.rs::deliver; test alerting::external::tests::alerts_are_handed_to_the_chosen_alertmanager_and_resolved_there
+setup	Use an external Alertmanager instead of local policies	done	src/alerting/external.rs::targets; test alerting::external::tests::a_remote_alertmanager_replaces_the_own_policies
+setup	Edit an external Mimir Alertmanager configuration	done	src/ui/alerting/external_config.rs::store; test ui::alerting::tests::the_configuration_of_a_mimir_alertmanager_is_edited_without_showing_secrets
+setup	Coordinate alert evaluations through Redis	todo	src/alerting/evaluator.rs::start claims evaluations through PostgreSQL; no Redis high-availability coordinator exists.
+setup	Coordinate alert evaluations through Memberlist	todo	src/alerting/evaluator.rs::start claims evaluations through PostgreSQL; no Memberlist coordinator exists.
+setup	Enable single-node alert evaluation mode	todo	src/alerting/evaluator.rs::start claims individual rules using PostgreSQL; it has no single-node election mode.
+setup	Assign folder-scoped silence permissions	todo	src/alerting/silences.rs::save requires an organization role; it does not accept folder-scoped silence grants.
+setup	Assign per-contact-point notification permissions	todo	src/alerting/contact_points.rs::create checks organization role; it does not apply per-contact-point grants.
+evaluation	Evaluate each alert series independently	done	src/alerting/evaluator.rs::advance; test alerting::evaluator::tests::every_series_has_its_own_state
+evaluation	Apply a recovery threshold before resolving	done	src/alerting/evaluator.rs::advance; test alerting::evaluator::tests::a_firing_series_recovers_only_past_the_recovery_threshold
+evaluation	Record an evaluated result as a metric	done	src/alerting/evaluator.rs::record; test alerting::evaluator::tests::a_recording_rule_stores_its_result_as_a_metric
+evaluation	Retry transient evaluation failures	done	src/alerting/evaluator.rs::evaluate; test alerting::evaluator::tests::a_failed_evaluation_is_tried_up_to_max_attempts
+evaluation	Keep other evaluations running when one source hangs	done	src/alerting/evaluator.rs::start; test alerting::evaluator::tests::a_hanging_source_holds_up_only_its_own_rule
+contacts	Construct a Jira notification	done	src/alerting/send.rs::jira; test alerting::send::tests::the_other_integrations_build_what_they_need
+contacts	Construct a WeChat notification	done	src/alerting/send.rs::wechat; test alerting::send::tests::the_other_integrations_build_what_they_need
+contacts	Construct a WeCom notification	done	src/alerting/send.rs::wecom; test alerting::send::tests::every_http_integration_builds_its_documented_request
+contacts	Construct a VictorOps notification	done	src/alerting/send.rs::victorops; test alerting::send::tests::every_http_integration_builds_its_documented_request
+contacts	Construct an Alertmanager notification	done	src/alerting/send.rs::alertmanager; test alerting::send::tests::every_http_integration_builds_its_documented_request
+contacts	Construct an OnCall webhook notification	done	src/alerting/send.rs::oncall; test alerting::send::tests::every_http_integration_builds_its_documented_request
+contacts	Send a contact-point message to an SMTP server	done	src/alerting/send.rs::email; test alerting::send::tests::mail_reaches_an_smtp_server
+import	Import Alertmanager OAuth2 and TLS client settings	todo	src/alerting/convert/alertmanager.rs::sign_in accepts basic_auth and authorization only, and rejects OAuth2 or TLS settings.
+import	Import Alertmanager template files	todo	src/alerting/convert/alertmanager.rs::read imports receivers, intervals and routes, but rejects a templates section.
+import	Import global Alertmanager defaults	todo	src/alerting/convert/alertmanager.rs::read accepts SMTP global keys but ignores their values and rejects other global defaults rather than applying them to receivers.
+import	Import an Alertmanager receiver with no destination	todo	src/alerting/convert/alertmanager.rs::receiver rejects receivers that have no destinations.
