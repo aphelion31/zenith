@@ -54,7 +54,7 @@
       <tr>
         <td><time data-t="{{ e.at.t }}" data-full>{{ e.at.text }}</time></td>
         <td>{% if e.rule.is_empty() %}<span class="muted">Deleted rule</span>{% else %}<a class="link" href="{{ shell.base.url("/alerting/rules/") }}{{ e.uid|urlencode_strict }}">{{ e.rule }}</a>{% endif %}</td>
-        <td translate="no">{{ e.labels }}</td><td>{{ e.previous }}</td><td>{{ e.current }}{% if !e.error.is_empty() %} <span class="muted">{{ e.error }}</span>{% endif %}</td><td translate="no">{{ e.value }}</td>
+        <td>{{ e.labels }}</td><td>{{ e.previous }}</td><td>{{ e.current }}{% if !e.error.is_empty() %} <span class="muted">{{ e.error }}</span>{% endif %}</td><td>{{ e.value }}</td>
       </tr>
       {% endfor %}
     </tbody>

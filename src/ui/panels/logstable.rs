@@ -166,7 +166,7 @@ mod tests {
     fn chosen_labels_are_columns_and_the_order_can_turn() {
         let html = drawn(json!({ "displayedFields": ["app"] }));
         assert!(
-            html.contains("<th scope=\"col\">app</th>") && html.contains("<td>api</td>"),
+            html.contains("<th scope=\"col\" translate=\"no\">app</th>") && html.contains("<td>api</td>"),
             "{html}"
         );
         assert!(html.contains(">Error<") && !html.contains("<b>"));

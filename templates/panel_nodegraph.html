@@ -14,7 +14,7 @@
   <details><summary>Data tables</summary>
     <div class="scroll" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
       <table class="table"><thead><tr><th scope="col">Node</th><th scope="col">About</th><th scope="col">Main value</th><th scope="col">Second value</th><th scope="col">Shares</th></tr></thead>
-        <tbody>{% for n in nodes %}<tr><td translate="no">{{ n.title }}</td><td>{{ n.subtitle }}</td><td>{{ n.main }}</td><td>{{ n.second }}</td><td>{{ n.shares }}</td></tr>{% endfor %}</tbody>
+        <tbody>{% for n in nodes %}<tr><td>{{ n.title }}</td><td>{{ n.subtitle }}</td><td>{{ n.main }}</td><td>{{ n.second }}</td><td>{{ n.shares }}</td></tr>{% endfor %}</tbody>
       </table>
       <table class="table"><thead><tr><th scope="col">From</th><th scope="col">To</th><th scope="col">Value</th></tr></thead>
         <tbody>{% for e in edges %}<tr><td>{{ e.from }}</td><td>{{ e.to }}</td><td>{{ e.stat }}</td></tr>{% endfor %}</tbody>

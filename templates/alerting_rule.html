@@ -32,7 +32,7 @@
     <thead><tr><th scope="col">State</th><th scope="col">Labels</th><th scope="col">Value</th><th scope="col">Since</th></tr></thead>
     <tbody>
       {% for a in alerts %}
-      <tr><td>{{ a.state }}</td><td translate="no">{{ a.labels }}</td><td translate="no">{{ a.value }}</td><td>{% if let Some(since) = a.since %}<time data-t="{{ since.t }}" data-full>{{ since.text }}</time>{% endif %}</td></tr>
+      <tr><td>{{ a.state }}</td><td>{{ a.labels }}</td><td>{{ a.value }}</td><td>{% if let Some(since) = a.since %}<time data-t="{{ since.t }}" data-full>{{ since.text }}</time>{% endif %}</td></tr>
       {% endfor %}
     </tbody>
   </table>

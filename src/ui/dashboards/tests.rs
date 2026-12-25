@@ -260,7 +260,7 @@ async fn dashboard_and_panel_links_are_shown_and_checked(pool: PgPool) {
     assert_eq!(status, 200, "{html}");
     for part in [
         "href=\"/d/other?from=now-1h&#38;to=now\"",
-        "<summary>Team</summary>",
+        "<summary translate=\"no\">Team</summary>",
         "Other board",
         "href=\"https://example.com/run\" target=\"_blank\" rel=\"noopener noreferrer\"",
     ] {
@@ -1069,8 +1069,8 @@ async fn query_variables_read_label_values_from_the_data_source(pool: PgPool) {
     .await;
     let (_, _, html) = send(&pool, "user", "/d/q?var-host=a%3A1&var-host=b%3A2", None).await;
     for part in [
-        "<option value=\"a:1\" selected>",
-        "<option value=\"b:2\" selected>",
+        "<option value=\"a:1\" selected translate=\"no\">",
+        "<option value=\"b:2\" selected translate=\"no\">",
         ">All</option>",
         "label_values(...)",
         ">P</option>",
@@ -1450,7 +1450,10 @@ async fn a_panel_borrows_another_or_asks_the_built_in_source(pool: PgPool) {
     assert_eq!(saved["targets"][0]["panelId"], 1, "{saved}");
     assert_eq!(saved["targets"][0]["withTransforms"], true, "{saved}");
     let (_, _, html) = send(&pool, "superadmin", "/d/b/panel/2", None).await;
-    assert!(html.contains("<option value=\"1\" selected>T</option>"), "{html}");
+    assert!(
+        html.contains("<option value=\"1\" selected translate=\"no\">T</option>"),
+        "{html}"
+    );
 }
 
 #[sqlx::test]
@@ -1494,7 +1497,7 @@ async fn a_panel_goes_to_the_library_and_comes_back(pool: PgPool) {
     let uid = link["uid"].as_str().unwrap().to_owned();
     let (_, _, html) = send(&pool, "superadmin", "/d/p/panel/new", None).await;
     assert!(
-        html.contains(&format!("<option value=\"{uid}\">Rules</option>")),
+        html.contains(&format!("<option value=\"{uid}\" translate=\"no\">Rules</option>")),
         "{html}"
     );
     let form = "version=2&action=unlink";
