@@ -551,6 +551,22 @@ pub(super) async fn quick_ranges(pool: &PgPool) -> Vec<(String, String, String)>
     })
 }
 
+/// The `from`, `to` and name of the ranges a dashboard offers in place of the usual ones.
+fn own_ranges(listed: &Value) -> Option<Vec<(String, String, String)>> {
+    let text = |v: &Value| v.as_str().map(str::to_owned);
+    let ranges: Vec<_> = listed
+        .as_array()?
+        .iter()
+        .filter_map(|r| {
+            let (from, to) = (text(&r["from"])?, text(&r["to"])?);
+            let name = text(&r["display"]).unwrap_or_else(|| format!("{from} to {to}"));
+            Some((from, to, name))
+        })
+        .take(30)
+        .collect();
+    (!ranges.is_empty()).then_some(ranges)
+}
+
 /// `now`, `now-6h`, epoch milliseconds, or `YYYY-MM-DDTHH:MM...` read as UTC.
 pub(super) fn instant(value: &str, now: i64) -> Option<i64> {
     if let Some(rest) = value.strip_prefix("now") {
@@ -711,9 +727,15 @@ pub(super) fn when(params: &HashMap<String, String>, board: &Value, now: i64, zo
     let mut from = pick("from", &board["time"]["from"], "now-6h");
     let mut to = pick("to", &board["time"]["to"], "now");
     let calendar = Calendar::of(board, zone.unwrap_or(Tz::UTC));
+    // A dashboard may end a little before now, for data that arrives late.
+    let delay = board["timepicker"]["nowDelay"].as_str().and_then(duration);
+    let end = match delay {
+        Some(delay) if to == "now" => now - i64::try_from(delay.as_millis()).unwrap_or(0),
+        _ => now,
+    };
     let parsed = calendar
         .instant(&from, now, false)
-        .zip(calendar.instant(&to, now, true));
+        .zip(calendar.instant(&to, end, true));
     // The query layer refuses anything outside this.
     let valid = parsed.filter(|&(a, b)| 0 <= a && a < b && b < 100_000_000_000_000);
     let bad = valid.is_none();
@@ -1817,7 +1839,8 @@ async fn screen(
     } else {
         format!("&refresh={}", when.refresh)
     };
-    let quick = ranges
+    let quick = own_ranges(&board["timepicker"]["quick_ranges"])
+        .unwrap_or(ranges)
         .into_iter()
         .map(|(from, to, label)| {
             let current = when.from == from && when.to == to;
