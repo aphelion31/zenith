@@ -1260,3 +1260,24 @@ async fn an_imported_route_cannot_be_changed_on_the_pages(pool: PgPool) {
     .await;
     assert_eq!(status, 303, "{html}");
 }
+
+#[sqlx::test]
+async fn policy_search_filters_matchers_and_receivers(pool: PgPool) {
+    api(
+        &pool,
+        "PUT",
+        "/api/v1/provisioning/policies",
+        json!({
+            "receiver": "default",
+            "routes": [
+                {"receiver": "default", "object_matchers": [["team", "=", "database"]]},
+                {"receiver": "default", "object_matchers": [["team", "=", "frontend"]]}
+            ]
+        }),
+    )
+    .await;
+    let (status, _, html) = send(&pool, "user", "/alerting/policies?q=DATABASE", None).await;
+    assert_eq!(status, 200);
+    assert!(html.contains("database"));
+    assert!(!html.contains("frontend"));
+}
