@@ -46,13 +46,18 @@ fn the_browser_is_matched_by_weight_then_order() {
     assert_eq!(tag("fr-FR, id;q=0.8, en;q=0.5"), Some("id-ID"));
     assert_eq!(tag("id;q=0.3, en-GB"), Some("en-US"));
     assert_eq!(tag("fr, de-AT"), Some("de-DE"));
-    assert_eq!(tag("fr, es"), None);
+    assert_eq!(tag("fr, es-AR"), Some("es-ES"));
+    assert_eq!(tag("ga, mt"), None);
     assert!(language("zh-TW").is_none());
 }
 
 #[test]
 fn every_translation_keeps_its_values() {
-    let catalogues = [include_str!("de-DE.tsv"), include_str!("id-ID.tsv")];
+    let catalogues = [
+        include_str!("de-DE.tsv"),
+        include_str!("id-ID.tsv"),
+        include_str!("es-ES.tsv"),
+    ];
     for line in catalogues
         .iter()
         .flat_map(|c| c.lines())
