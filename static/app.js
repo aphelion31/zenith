@@ -119,7 +119,8 @@ const listen = () => {
 };
 listen();
 document.addEventListener('htmx:load', listen);
-// A dashboard with a shared pointer marks the same place on every chart.
+// A dashboard with a shared pointer marks the same place on every chart, and the row of every
+// table that is nearest in time.
 const mark = (at) => {
   document.querySelectorAll('[data-crosshair] .canvas').forEach((canvas) => {
     let line = canvas.querySelector('.crosshair');
@@ -134,11 +135,43 @@ const mark = (at) => {
     line.setAttribute('x2', at);
   });
 };
+const spanned = (canvas) => (canvas.dataset.span || '').split(' ').map(Number);
+const markRows = (time) => {
+  document.querySelectorAll('[data-crosshair] table.data tbody').forEach((body) => {
+    let nearest;
+    let distance = Infinity;
+    body.querySelectorAll(':scope > tr').forEach((row) => {
+      row.classList.remove('crossed');
+      const cell = row.querySelector('[data-t]');
+      const off = cell ? Math.abs(cell.dataset.t - time) : Infinity;
+      if (off < distance) [nearest, distance] = [row, off];
+    });
+    nearest?.classList.add('crossed');
+  });
+};
 document.addEventListener('pointermove', (event) => {
   const canvas = event.target.closest?.('[data-crosshair] .canvas');
-  if (!canvas) return;
-  const box = canvas.getBoundingClientRect();
-  mark(`${((event.clientX - box.left) / box.width) * 100}%`);
+  if (canvas) {
+    const box = canvas.getBoundingClientRect();
+    const part = (event.clientX - box.left) / box.width;
+    mark(`${part * 100}%`);
+    const [first, last] = spanned(canvas);
+    if (last > first) markRows(first + part * (last - first));
+    return;
+  }
+  const cell = event.target.closest?.('[data-crosshair] table.data tbody tr')?.querySelector('[data-t]');
+  if (!cell) return;
+  const time = Number(cell.dataset.t);
+  markRows(time);
+  // Each chart places the time on its own scale.
+  mark('-10');
+  document.querySelectorAll('[data-crosshair] .canvas[data-span]').forEach((chart) => {
+    const [first, last] = spanned(chart);
+    const line = chart.querySelector('.crosshair');
+    const at = `${((time - first) / (last - first)) * 100}%`;
+    line.setAttribute('x1', at);
+    line.setAttribute('x2', at);
+  });
 });
 
 // A box that hides the rows that do not contain the typed words.
@@ -487,3 +520,36 @@ const tiledMaps = () => {
 };
 tiledMaps();
 document.addEventListener('htmx:load', tiledMaps);
+// Log lines load more at both ends while scrolling. The links above and below the list do the
+// same without script, by changing the time of the page.
+document.addEventListener('scroll', async (event) => {
+  const box = event.target;
+  const list = box.querySelector?.(':scope > ol.logs');
+  if (!list) return;
+  const end = box.scrollTop + box.clientHeight >= box.scrollHeight - 40 ? 'end' : box.scrollTop <= 0 ? 'start' : '';
+  const figure = box.parentElement;
+  const link = end && figure.querySelector(`a[data-more="${end}"]`);
+  if (!link || link.dataset.busy) return;
+  link.dataset.busy = '1';
+  const answer = await fetch(link.href).catch(() => null);
+  const page = answer?.ok && new DOMParser().parseFromString(await answer.text(), 'text/html');
+  // The same panel on the fetched page: its link stands at the same place among its kind.
+  const place = [...document.querySelectorAll(`a[data-more="${end}"]`)].indexOf(link);
+  const same = page && page.querySelectorAll(`a[data-more="${end}"]`)[place];
+  if (same) {
+    const shown = new Set([...list.children].map((line) => line.textContent));
+    const found = [...(same.closest('p').parentElement.querySelector('ol.logs')?.children || [])]
+      .filter((line) => !shown.has(line.textContent));
+    const before = box.scrollHeight;
+    if (end === 'end') list.append(...found);
+    else {
+      list.prepend(...found);
+      box.scrollTop += box.scrollHeight - before;
+    }
+    link.href = same.getAttribute('href');
+    // Nothing new: stop asking until the reader presses the link.
+    if (!found.length) return;
+    document.dispatchEvent(new CustomEvent('htmx:load'));
+  }
+  delete link.dataset.busy;
+}, true);

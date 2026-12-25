@@ -727,6 +727,22 @@ impl Variables {
             .collect()
     }
 
+    /// The ad hoc filter variable that changes a query of the panel, if there is one.
+    pub fn narrowing(&self, panel: &Value) -> Option<&str> {
+        let targets = panel["targets"].as_array()?;
+        targets
+            .iter()
+            .filter(|target| target["expr"].is_string())
+            .find_map(|target| {
+                let own = &target["datasource"];
+                let source = if own.is_null() { &panel["datasource"] } else { own };
+                let named = source.as_str().or_else(|| source["uid"].as_str()).unwrap_or_default();
+                let named = if named.is_empty() { &self.default_source } else { named };
+                let found = self.list.iter().find(|v| v.filters.as_deref() == Some(named));
+                found.map(|v| v.name.as_str())
+            })
+    }
+
     /// The panel as it is to be drawn: every reference replaced, in the way its place needs.
     pub fn apply(&self, panel: &Value) -> Value {
         let mut panel = panel.clone();

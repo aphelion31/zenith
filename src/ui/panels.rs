@@ -13,6 +13,7 @@ use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde_json::Value;
 
 use super::chart::Exemplar;
+use super::dashboards::encode;
 use super::table::{Page, link_to};
 use super::{
     chart::{Chart, Kind, Series, clock, number, sparkline},
@@ -35,6 +36,7 @@ mod geomap;
 mod listing;
 mod live;
 mod logstable;
+pub mod narrow;
 mod news;
 mod nodegraph;
 mod plot;
@@ -1223,6 +1225,35 @@ struct Logs {
     common: Vec<(String, String)>,
     /// The shown lines as a file, when the panel allows it.
     download: Option<String>,
+    /// (at the start of the list, at its end): addresses that show the lines beyond each end.
+    more: Option<(Jump, Jump)>,
+}
+
+/// The times just before and just after the shown lines, as long as the range is. A range that
+/// reaches now stays open, so newer lines keep coming.
+// ponytail: a window with more lines than the query's limit keeps its newest, so reading towards
+// newer lines can skip some. A cursor per source would be needed to avoid it.
+fn beyond(page: &Page, (from, to): (i64, i64), lines: &[Line], now: i64) -> (String, String) {
+    let oldest = lines.iter().map(|l| l.ms).min().unwrap_or(from);
+    let newest = lines.iter().map(|l| l.ms).max().unwrap_or(to);
+    let width = (to - from).max(1);
+    let address = |from: i64, to: String| {
+        let kept = page.query.iter().filter(|(k, _)| k != "from" && k != "to");
+        let mut query: Vec<String> = kept.map(|(k, v)| format!("{}={}", encode(k), encode(v))).collect();
+        query.push(format!("from={from}"));
+        query.push(format!("to={to}"));
+        format!("?{}", query.join("&"))
+    };
+    let later = newest.saturating_add(width);
+    let later = if later >= now {
+        "now".to_owned()
+    } else {
+        later.to_string()
+    };
+    (
+        address((oldest - width).max(0), oldest.to_string()),
+        address(newest, later),
+    )
 }
 
 /// The part of an OpenTelemetry record a label belongs to.
@@ -1361,6 +1392,21 @@ fn logs(panel: &Panel) -> Logs {
         .find(|p| p.0 == label_key)
         .and_then(|p| p.1.split_once('='));
     let mut found = lines(panel.frames);
+    // Only a page with an address of its own can be asked for another time.
+    let more = (panel.page.root.is_some() || !panel.page.query.is_empty()).then(|| {
+        let now = chrono::Utc::now().timestamp_millis();
+        let (older, newer) = beyond(panel.page, panel.range, &found, now);
+        let jump = |title: &str, url: String| Jump {
+            url,
+            title: title.to_owned(),
+            new_tab: false,
+        };
+        let (older, newer) = (jump("Older lines", older), jump("Newer lines", newer));
+        match options["sortOrder"] == "Ascending" {
+            true => (older, newer),
+            false => (newer, older),
+        }
+    });
     if let Some((key, value)) = label {
         found.retain(|l| l.pairs.iter().any(|p| p.0 == key && p.1 == value));
     }
@@ -1445,6 +1491,7 @@ fn logs(panel: &Panel) -> Logs {
         chosen: label.map(|(k, v)| (format!("{k}={v}"), link_to(panel.page, &label_key, None))),
         common,
         download,
+        more,
     }
 }
 
@@ -2136,5 +2183,28 @@ mod tests {
         for part in ["arc rounded w2", "class=\"endpoint\"", "class=\"cuts\""] {
             assert!(html.contains(part), "missing {part} in {html}");
         }
+    }
+}
+
+#[cfg(test)]
+mod more_tests {
+    use super::*;
+
+    #[test]
+    fn logs_link_to_the_times_around_the_shown_lines() {
+        let page = Page {
+            query: vec![("q".into(), "{a=\"b\"}".into()), ("from".into(), "now-1h".into())],
+            root: None,
+        };
+        let (older, newer) = beyond(&page, (1000, 5000), &[], 1_000_000);
+        assert!(
+            older.ends_with("&from=0&to=1000") && older.starts_with("?q="),
+            "{older}"
+        );
+        assert!(
+            newer.ends_with("&from=5000&to=9000") && !newer.contains("now-1h"),
+            "{newer}"
+        );
+        assert!(beyond(&page, (1000, 5000), &[], 6000).1.ends_with("to=now"));
     }
 }

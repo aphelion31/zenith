@@ -12,17 +12,38 @@ use serde_json::{Value, json};
 
 use crate::frame::{Field, Frame, Labels, Values};
 
+mod config;
+mod smoothing;
+
 const MAX_STEPS: usize = 20;
 const MAX_CELLS: usize = 1_000_000;
 
-pub fn apply(mut frames: Vec<Frame>, transformations: &[Value]) -> Result<Vec<Frame>, String> {
+#[cfg(test)]
+pub fn apply(frames: Vec<Frame>, transformations: &[Value]) -> Result<Vec<Frame>, String> {
+    apply_with(frames, transformations, &mut Vec::new())
+}
+
+/// `apply` that also collects the field options `configFromData` reads from a query, as panel
+/// overrides.
+pub fn apply_with(
+    mut frames: Vec<Frame>,
+    transformations: &[Value],
+    overrides: &mut Vec<Value>,
+) -> Result<Vec<Frame>, String> {
     if transformations.len() > MAX_STEPS {
         return Err("Too many transformations".into());
     }
     for step in transformations.iter().filter(|step| step["disabled"] != true) {
         // Exemplars pass every step untouched, else a join or a reduce would mix them into the data.
         let (marks, rest): (Vec<Frame>, Vec<Frame>) = frames.into_iter().partition(|frame| frame.exemplar);
-        frames = one(rest, step["id"].as_str().unwrap_or_default(), &step["options"])?;
+        let (id, options) = (step["id"].as_str().unwrap_or_default(), &step["options"]);
+        frames = if id == "configFromData" {
+            let mut rest = rest;
+            overrides.extend(config::overrides(&mut rest, options)?);
+            rest
+        } else {
+            one(rest, id, options)?
+        };
         frames.extend(marks);
     }
     Ok(frames)
@@ -31,6 +52,10 @@ pub fn apply(mut frames: Vec<Frame>, transformations: &[Value]) -> Result<Vec<Fr
 fn one(mut frames: Vec<Frame>, id: &str, options: &Value) -> Result<Vec<Frame>, String> {
     match id {
         "noop" => {}
+        "smoothing" => {
+            let copies = smoothing::smoothed(&frames, options);
+            frames.extend(copies);
+        }
         "convertFrameType" => {
             // Its one target: series become exemplars, points drawn over a chart.
             if options["targetType"] == "exemplar" {

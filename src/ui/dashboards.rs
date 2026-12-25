@@ -39,7 +39,7 @@ use crate::platform;
 use crate::{
     AppState, access,
     dashboards::{defaults, folders, library, preferences, schema_v2, search, store},
-    data::query::{Range, duration, finish_panel, run_queries},
+    data::query::{Range, configure, duration, finish_panel, run_queries},
     error::Error,
     frame::{Frame, Values},
     session::Session,
@@ -898,6 +898,19 @@ pub(super) async fn draw(
     draw_marked(pool, org_id, account, panel, range, id, (&[], &page)).await
 }
 
+/// `draw` on a page with an address, so that logs can link to other times.
+pub(super) async fn draw_paged(
+    pool: PgPool,
+    org_id: i64,
+    account: (i64, String),
+    panel: Value,
+    range: Range,
+    id: String,
+    page: table::Page,
+) -> PanelView {
+    draw_marked(pool, org_id, account, panel, range, id, (&[], &page)).await
+}
+
 /// `draw` with the annotations that belong on the panel.
 /// Services of one trace asked for their lines.
 const LINKED_SERVICES: usize = 10;
@@ -990,7 +1003,7 @@ async fn draw_marked(
     pool: PgPool,
     org_id: i64,
     account: (i64, String),
-    panel: Value,
+    mut panel: Value,
     range: Range,
     id: String,
     (events, page): (&[Event], &table::Page),
@@ -1065,17 +1078,18 @@ async fn draw_marked(
         let (queries, hidden) = queries(&panel, default.as_deref(), range);
         access::require_sources(&pool, org_id, account.0, &account.1, &queries).await?;
         let mut results = run_queries(&pool, org_id, queries, range).await?;
-        finish_panel(&mut results, &hidden, &panel)
+        let found = finish_panel(&mut results, &hidden, &panel)
             .map_err(|_| Error::new(StatusCode::BAD_REQUEST, "A transformation of this panel failed"))?;
-        Ok::<BTreeMap<_, _>, Error>(results)
+        Ok::<(BTreeMap<_, _>, _), Error>((results, found))
     };
-    let results = match results.await {
+    let (results, found) = match results.await {
         Ok(results) => results,
         Err(error) => {
             view.errors.push(error.to_string());
             return view;
         }
     };
+    configure(&mut panel, found);
     let mut frames = Vec::new();
     for (ref_id, outcome) in results {
         match outcome {
@@ -1125,7 +1139,7 @@ async fn draw_marked(
             {
                 panel["__logs"] = links;
             }
-            panels::draw(&panels::Panel {
+            let drawn = panels::draw(&panels::Panel {
                 page,
                 id: &id,
                 title: &title,
@@ -1134,7 +1148,13 @@ async fn draw_marked(
                 series: &series,
                 frames: &frames,
                 range: (range.from, range.to),
-            })
+            });
+            match panel["__adhoc"].as_str().filter(|_| page.root.is_some()) {
+                Some(variable) => {
+                    drawn.and_then(|html| Ok(html + &panels::narrow::list(&kind, variable, page, &frames)?))
+                }
+                None => drawn,
+            }
         }
         Some(Kind::Bar) if panels::has_categories(&panel, &frames) => {
             view.heading = None;
@@ -1565,6 +1585,8 @@ async fn screen(
             mut panel, row, rule, ..
         } = placed;
         panel["__page"] = about.clone();
+        // Never what the stored panel says.
+        panel["__adhoc"] = json!(vars.narrowing(&panel));
         queried += panel["targets"].as_array().map_or(0, Vec::len);
         let (pool, org_id, range) = (pool.clone(), me.org_id, when.range);
         let account = (me.account_id, me.org_role.clone());
@@ -1956,7 +1978,7 @@ struct Editor {
     options: String,
     /// The stored transformations, then an empty one to add another.
     steps: Vec<transforms::Step>,
-    transforms: [(&'static str, &'static str); 31],
+    transforms: [(&'static str, &'static str); 33],
     error: String,
     preview: Option<PanelView>,
 }

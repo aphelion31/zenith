@@ -241,3 +241,63 @@ fn a_series_can_be_turned_into_exemplars() {
     let out = apply(vec![series], &[step]).unwrap();
     assert!(out[0].exemplar && out[0].name == "exemplar");
 }
+
+#[test]
+fn options_read_from_a_query_become_overrides() {
+    let config = frame(
+        "config",
+        vec![
+            ("max", numbers(&[50.0, 80.0])),
+            ("unit", text(&["short", "percent"])),
+            ("limit", numbers(&[70.0, 75.0])),
+        ],
+    );
+    let step = json!({ "id": "configFromData", "options": { "mappings": [{ "fieldName": "limit",
+        "handlerKey": "threshold1", "handlerArguments": { "threshold": { "color": "orange" } } }] } });
+    let mut found = Vec::new();
+    let out = super::apply_with(vec![table(), config], &[step], &mut found).unwrap();
+    assert_eq!(out.len(), 1);
+    assert_eq!(found[0]["matcher"], json!({ "id": "byType", "options": "number" }));
+    let properties = found[0]["properties"].as_array().unwrap();
+    let value = |id: &str| properties.iter().find(|p| p["id"] == id).unwrap()["value"].clone();
+    assert_eq!(value("max"), json!(80.0));
+    assert_eq!(value("unit"), json!("percent"));
+    assert_eq!(
+        value("thresholds")["steps"][1],
+        json!({ "value": 75.0, "color": "orange" })
+    );
+}
+
+#[test]
+fn a_config_query_can_name_the_field_of_each_row() {
+    let config = frame(
+        "config",
+        vec![("name", text(&["cpu", "host"])), ("min", numbers(&[1.0, 2.0]))],
+    );
+    let step = json!({ "id": "configFromData",
+        "options": { "applyTo": { "id": "dynamic_field_name", "options": "name" } } });
+    let mut found = Vec::new();
+    super::apply_with(vec![table(), config], &[step], &mut found).unwrap();
+    assert_eq!(found.len(), 2);
+    assert_eq!(found[1]["matcher"], json!({ "id": "byName", "options": "host" }));
+    assert_eq!(found[1]["properties"], json!([{ "id": "min", "value": 2.0 }]));
+}
+
+#[test]
+fn smoothing_adds_a_calmer_copy_of_every_series() {
+    let ms: Vec<i64> = (0..200).map(|i| i * 1000).collect();
+    // A slow rise with a saw tooth on it.
+    let noisy: Vec<f64> = (0..200)
+        .map(|i| f64::from(i) + if i % 2 == 0 { 5.0 } else { -5.0 })
+        .collect();
+    let series = frame("A", vec![("time", times(&ms)), ("Value", numbers(&noisy))]);
+    let out = apply(vec![series], &[json!({ "id": "smoothing", "options": {} })]).unwrap();
+    assert_eq!(out.len(), 2);
+    assert_eq!((out[1].name.as_str(), out[1].ref_id.as_str()), ("Smoothed", "A"));
+    let Values::Number(smooth) = &out[1].fields[1].values else {
+        panic!("numbers expected");
+    };
+    assert_eq!(smooth.len(), 200);
+    let jump = (smooth[101].unwrap() - smooth[100].unwrap()).abs();
+    assert!(jump < 3.0, "{jump}");
+}

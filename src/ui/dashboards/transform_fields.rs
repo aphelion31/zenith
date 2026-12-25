@@ -85,6 +85,56 @@ pub(super) fn of(id: &str) -> Option<Spec> {
             Choice(&[("", "Leave as they are"), ("exemplar", "Exemplars")]),
         )]),
         "filterFields" | "filterFrames" => plain(INCLUDE_EXCLUDE),
+        "smoothing" => plain(&[("resolution", "Points to keep, 1 to 1000, 100 when empty", Number)]),
+        "configFromData" => Spec {
+            fields: &[
+                ("configRefId", "Query with the options, config when empty", Line),
+                (
+                    "applyTo.id",
+                    "Apply to fields that",
+                    Choice(&[
+                        ("", "Hold numbers"),
+                        ("byName", "Have this name"),
+                        ("byRegexp", "Have a matching name"),
+                        ("byType", "Are of this type"),
+                        ("byFrameRefID", "Come from this query"),
+                        ("dynamic_field_name", "Are named by a column of the config query"),
+                    ]),
+                ),
+                ("applyTo.options", "Name, pattern, type, query or column", Line),
+            ],
+            rows: Rows::List {
+                path: "mappings",
+                title: "Mapping",
+                columns: &[
+                    ("fieldName", "Config field", Line),
+                    (
+                        "handlerKey",
+                        "Sets",
+                        Choice(&[
+                            ("", "What the field is named"),
+                            ("min", "Minimum"),
+                            ("max", "Maximum"),
+                            ("unit", "Unit"),
+                            ("decimals", "Decimals"),
+                            ("displayName", "Display name"),
+                            ("color", "Color"),
+                            ("threshold1", "A threshold"),
+                            ("mappings.value", "Value mappings: values"),
+                            ("mappings.text", "Value mappings: texts"),
+                            ("mappings.color", "Value mappings: colors"),
+                            ("__ignore", "Nothing"),
+                        ]),
+                    ),
+                    ("reducerId", "Calculation, the last value when empty", Line),
+                    (
+                        "handlerArguments.threshold.color",
+                        "Threshold color, red when empty",
+                        Line,
+                    ),
+                ],
+            },
+        },
         "filterFieldsByName" | "filterByName" => plain(BY_NAME),
         "filterByRefId" => plain(&[
             ("include", "Keep queries matching", Line),

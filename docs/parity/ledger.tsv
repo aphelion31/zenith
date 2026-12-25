@@ -1903,7 +1903,7 @@ toggle	grafana.browseResourcesRedirect	n/a	Redirects to an upstream app plugin, 
 toggle	grafana.cmdkDashboardTags	done	/find, opened with Ctrl K, lists dashboards with their tags and finds them by tag
 toggle	grafana.cmdkHybridSearch	n/a	Semantic ranking by the upstream unified storage and its embedding model, Zenith searches dashboards in PostgreSQL
 toggle	grafana.cmdkHybridSearchSkipRerank	n/a	Semantic ranking by the upstream unified storage and its embedding model, Zenith searches dashboards in PostgreSQL
-toggle	grafana.configFromQueryDynamicName	todo	There is no transformation that sets field options from query results
+toggle	grafana.configFromQueryDynamicName	done
 toggle	grafana.correlationsSkipLegacy	n/a	Switches a step of an upstream data migration, Zenith has no old data to move
 toggle	grafana.cujTracking	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
 toggle	grafana.customDashboardTemplates	n/a	Paid upstream feature: custom dashboard templates
@@ -1926,7 +1926,7 @@ toggle	grafana.enableScopesFirstMode	done	While an org has a default scope, one 
 toggle	grafana.exploreMetricsSidebar	done
 toggle	grafana.extensionSidebarFloating	n/a	Depends on the hosted upstream assistant service
 toggle	grafana.extensionSidebarPlacements	n/a	Depends on the hosted upstream assistant service
-toggle	grafana.filterablePanels	todo	A value in a state timeline, status history or histogram tooltip cannot be turned into a filter
+toggle	grafana.filterablePanels	done
 toggle	grafana.folderPickerFolderEditAccess	done
 toggle	grafana.folderPickerSearchFullPath	done
 toggle	grafana.frontendLegacyAPIHandling	n/a	Switches which upstream API serves a request, Zenith has one API
@@ -1934,7 +1934,7 @@ toggle	grafana.frontendLegacyFeatureToggleHandling	n/a	Internal to the upstream 
 toggle	grafana.geomapProtomapsBasemap	todo	The map panel has no vector basemap
 toggle	grafana.kubernetesAnnotationsClient	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	grafana.logLevelInference	done	Words in a log line mark errors and warnings
-toggle	grafana.logsInfiniteScrollTop	todo	Logs do not load more lines while scrolling
+toggle	grafana.logsInfiniteScrollTop	done
 toggle	grafana.megaMenuPeekAndDock	n/a	Rearranges the upstream navigation menu and top bar, Zenith has its own layout
 toggle	grafana.megaMenuResizable	n/a	Rearranges the upstream navigation menu and top bar, Zenith has its own layout
 toggle	grafana.meticulousAIMode	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
@@ -2118,7 +2118,7 @@ toggle	search.perResourceFolderTree	n/a	Changes the search backend of the upstre
 toggle	secretsKeeperUI	done
 toggle	secretsManagementAppPlatformAwsKeeper	done
 toggle	secretsManagementAppPlatformUI	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
-toggle	smoothingTransformation	todo	No smoothing transformation
+toggle	smoothingTransformation	done
 toggle	snapshots.kubernetesSnapshots	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	splashScreen	n/a	Restyles upstream controls and pages, Zenith has its own interface
 toggle	splunk.useLegacyResultsApi	n/a	Splunk is a plugin that is not among the data sources of Zenith
@@ -2133,7 +2133,7 @@ toggle	suggestedDashboards	done
 toggle	suggestedDashboardsAssistantButton	n/a	Depends on the hosted upstream assistant service
 toggle	table.inspectDataTableNG	n/a	Swaps in a rewritten upstream table component
 toggle	table.refresh	n/a	Restyles upstream controls and pages, Zenith has its own interface
-toggle	tableSharedCrosshair	todo	The shared crosshair does not mark the matching row in table panels
+toggle	tableSharedCrosshair	done
 toggle	teamHttpHeadersFromAppPlatform	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	teamHttpHeadersTempo	n/a	Paid upstream feature: label based access control per team
 toggle	teamlbac.apiNoFallback	n/a	Paid upstream feature: label based access control per team
@@ -2168,7 +2168,7 @@ transformer	histogram	done
 transformer	ids	n/a	Not a transformation: a helper source file of the upstream package
 transformer	joinByField	done
 transformer	joinDataFrames	done
-transformer	joinShared	done
+transformer	joinShared	n/a	Not a transformation: a helper source file of the upstream package
 transformer	labelsToFields	done
 transformer	limit	done
 transformer	merge	done
