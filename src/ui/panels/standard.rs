@@ -493,6 +493,30 @@ fn sections(panel: &Value) -> Vec<Section> {
     let mut linked = link_rows(&defaults["links"], "dl", "Data link");
     linked.extend(link_rows(&panel["links"], "pl", "Panel link"));
 
+    // Maps and canvases run actions from their buttons.
+    if matches!(panel["type"].as_str(), Some("canvas" | "geomap")) {
+        let stored = list(&defaults["actions"]);
+        linked.extend((0..=stored.len()).map(|i| {
+            let action = stored.get(i).unwrap_or(&Value::Null);
+            let request = &action[action["type"].as_str().unwrap_or("fetch")];
+            let legend = if i == stored.len() {
+                "Another action".into()
+            } else {
+                format!("Action {}", i + 1)
+            };
+            let typed = |key: &str, label, value: &Value| line(format!("std.ac{i}.{key}"), label, text(value));
+            group(
+                legend,
+                vec![
+                    typed("title", "Title", &action["title"]),
+                    typed("method", "Method", &request["method"]),
+                    typed("url", "Address", &request["url"]),
+                    typed("body", "Body", &request["body"]),
+                ],
+            )
+        }));
+    }
+
     let direction = panel["repeatDirection"].as_str().unwrap_or("h");
     let options = vec![
         group(
@@ -572,7 +596,11 @@ fn sections(panel: &Value) -> Vec<Section> {
         section("Thresholds", has(&defaults["thresholds"]), thresholds),
         section("Value mappings", has(&defaults["mappings"]), mapped),
         section("Name and colour", false, display),
-        section("Links", has(&panel["links"]) || has(&defaults["links"]), linked),
+        section(
+            "Links",
+            has(&panel["links"]) || has(&defaults["links"]) || has(&defaults["actions"]),
+            linked,
+        ),
         section("Panel and query options", false, options),
         section("Field overrides", !stored.is_empty(), overrides),
     ]
@@ -727,6 +755,25 @@ pub(in crate::ui) fn apply(panel: &mut Value, form: &HashMap<String, String>) {
             true => panel["fieldConfig"]["defaults"]["links"] = written,
             false => panel["links"] = written,
         }
+    }
+    if changed("std.ac") {
+        let old = list(&panel["fieldConfig"]["defaults"]["actions"]).to_vec();
+        let written = (0..rows("std.ac", "title")).filter_map(|i| {
+            let get = |key: &str| typed(&format!("std.ac{i}.{key}"));
+            let (title, url) = (get("title"), get("url"));
+            if title.is_empty() && url.is_empty() {
+                return None;
+            }
+            let mut action = old.get(i).cloned().unwrap_or_else(|| json!({ "type": "fetch" }));
+            let kind = action["type"].as_str().unwrap_or("fetch").to_owned();
+            action["title"] = json!(title);
+            let request = &mut action[kind.as_str()];
+            put(request, "method", json!(get("method")));
+            put(request, "url", json!(url));
+            put(request, "body", json!(get("body")));
+            Some(action)
+        });
+        panel["fieldConfig"]["defaults"]["actions"] = Value::Array(written.collect());
     }
     for (name, key) in [
         ("std.description", "description"),
