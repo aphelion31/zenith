@@ -313,3 +313,36 @@ async fn folders_are_resources_and_search_lists_them_with_dashboards(pool: PgPoo
     ok(&pool, "DELETE", &format!("{base}/{name}"), Value::Null).await;
     assert_eq!(call(&pool, "GET", &format!("{BOARDS}/held"), ME, None).await.0, 404);
 }
+
+#[sqlx::test]
+async fn every_page_finds_what_it_asks_for_on_the_side(pool: PgPool) {
+    let asked = json!({ "context": { "targetingKey": "default", "namespace": "default" } });
+    assert_eq!(
+        ok(&pool, "POST", "/ofrep/v1/evaluate/flags", asked).await["flags"],
+        json!([])
+    );
+    let found = ok(&pool, "GET", "/apis/discovery/v1alpha2/manifests", Value::Null).await;
+    assert_eq!(found["items"], json!([]));
+    let settings = "/apis/provisioning.grafana.app/v0alpha1/namespaces/default/settings";
+    assert_eq!(ok(&pool, "GET", settings, Value::Null).await["items"], json!([]));
+    let usage =
+        "/apis/quotas.grafana.app/v0alpha1/namespaces/default/usage?group=dashboard.grafana.app&resource=dashboards";
+    assert_eq!(ok(&pool, "GET", usage, Value::Null).await["limit"], -1);
+    let general = "/apis/folder.grafana.app/v1beta1/namespaces/default/folders/general/access";
+    ok(&pool, "GET", general, Value::Null).await;
+
+    let new = json!({ "metadata": { "name": "seen" }, "spec": { "title": "Seen" } });
+    ok(&pool, "POST", BOARDS, new).await;
+    let stars = "/apis/collections.grafana.app/v1alpha1/namespaces/default/stars";
+    let mine = format!("{stars}?fieldSelector=metadata.name%3Duser-1");
+    assert_eq!(ok(&pool, "GET", &mine, Value::Null).await["items"], json!([]));
+    let one = format!("{stars}/user-1/update/dashboard.grafana.app/Dashboard/seen");
+    ok(&pool, "PUT", &one, Value::Null).await;
+    let found = ok(&pool, "GET", &mine, Value::Null).await;
+    assert_eq!(found["items"][0]["metadata"]["name"], "user-1");
+    assert_eq!(found["items"][0]["spec"]["resource"][0]["names"], json!(["seen"]));
+    ok(&pool, "DELETE", &one, Value::Null).await;
+    assert_eq!(ok(&pool, "GET", &mine, Value::Null).await["items"], json!([]));
+    let folder = format!("{stars}/user-1/update/folder.grafana.app/Folder/seen");
+    assert_eq!(call(&pool, "PUT", &folder, ME, None).await.0, 400);
+}

@@ -19,6 +19,7 @@ GET	/api/access-control/teams/{id}/roles	admin
 POST	/api/access-control/teams/{id}/roles	admin
 PUT	/api/access-control/teams/{id}/roles	admin
 DELETE	/api/access-control/teams/{id}/roles/{uid}	admin
+GET	/api/access-control/user/actions	member
 POST	/api/access-control/users/roles/search	admin
 GET	/api/access-control/users/{id}/roles	admin
 POST	/api/access-control/users/{id}/roles	admin
