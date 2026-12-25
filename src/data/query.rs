@@ -420,6 +420,8 @@ pub async fn run_queries(
     let slots = Arc::new(Semaphore::new(limits.concurrent_queries));
     let mut seen = std::collections::HashSet::new();
     let mut results: BTreeMap<String, Outcome> = BTreeMap::new();
+    // The data source of each query, counted when all have answered.
+    let mut asked = Vec::new();
     // CloudWatch metrics of one source, region and window are asked for in one call.
     let mut batches = BTreeMap::new();
     for query in queries {
@@ -452,6 +454,7 @@ pub async fn run_queries(
             found => found?,
         };
         let secrets = key.open(&source.owner(), &source.secrets)?;
+        asked.push((source.uid.clone(), ref_id.clone()));
         if source.kind == "cloudwatch"
             && let Some(alone) = cloud::metrics_query(&query)
         {
@@ -510,8 +513,36 @@ pub async fn run_queries(
             results.insert(ref_id, outcome.map(|frames| capped(frames, limits.series)));
         }
     }
+    count_use(pool, org_id, asked, &results).await;
     expr::evaluate(expressions, &mut results).await;
     Ok(results)
+}
+
+/// Adds the queries of one request to the counts of the day. A count that cannot be written must
+/// not take the answer down with it.
+async fn count_use(pool: &PgPool, org_id: i64, asked: Vec<(String, String)>, results: &BTreeMap<String, Outcome>) {
+    if asked.is_empty() {
+        return;
+    }
+    let (sources, failed): (Vec<String>, Vec<i64>) = asked
+        .into_iter()
+        .map(|(uid, ref_id)| (uid, i64::from(matches!(results.get(&ref_id), Some(Err(_))))))
+        .unzip();
+    let counted = sqlx::query(
+        "INSERT INTO data_source_usage (org_id, source_uid, day, queries, errors)
+         SELECT $1, uid, current_date, count(*), sum(failed)::bigint
+         FROM unnest($2::text[], $3::bigint[]) AS asked (uid, failed) GROUP BY uid
+         ON CONFLICT (org_id, source_uid, day) DO UPDATE SET queries = data_source_usage.queries + excluded.queries,
+             errors = data_source_usage.errors + excluded.errors",
+    )
+    .bind(org_id)
+    .bind(sources)
+    .bind(failed)
+    .execute(pool)
+    .await;
+    if let Err(error) = counted {
+        tracing::warn!(%error, "could not count the use of the data sources");
+    }
 }
 
 /// No more series of one query than the operator allows.

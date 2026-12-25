@@ -21,6 +21,7 @@
   {% if can_edit %}<a class="link" href="{{ shell.base.url("/dashboard/import") }}">Import</a>
   <a class="link" href="{{ shell.base.url("/dashboard/recently-deleted") }}">Recently deleted</a>{% endif %}
 </nav>
+{% if can_edit %}<p><a class="link" href="{{ shell.base.url("/datasource-usage") }}">Data source use</a></p>{% endif %}
 <form class="filter" method="get" role="search">
   <label for="query">Find by title or panel</label>
   <input class="input" id="query" name="query" type="search" value="{{ query }}">
@@ -34,10 +35,22 @@
 <a class="link" href="{{ shell.base.url("/alerting") }}?folder={{ folder }}">Alert rules of this folder</a>
 <a class="link" href="{{ shell.base.url("/library-panels") }}?folder={{ folder }}">Library panels of this folder</a></p>{% endif %}
 {% if !tag.is_empty() %}<p>Tagged <strong translate="no">{{ tag }}</strong>. <a class="link" href="{{ shell.base.url("/dashboards") }}{{ shell.carried("?") }}">Show all</a></p>{% endif %}
+{% if !shared.boards.is_empty() %}
+<h2>Shared with me</h2>
+<ul class="folders">
+  {% for (title, url) in shared.boards %}<li><a class="link" href="{{ shell.base.url("") }}{{ url }}" translate="no">{{ title }}</a></li>{% endfor %}
+</ul>
+{% endif %}
+{% if !shared.folders.is_empty() %}
+<h2>Folders of my teams</h2>
+<ul class="folders">
+  {% for (title, url) in shared.folders %}<li><a class="link" href="{{ shell.base.url("") }}{{ url }}" translate="no">{{ title }}</a></li>{% endfor %}
+</ul>
+{% endif %}
 {% if !folders.is_empty() %}
 <h2>Folders</h2>
 <ul class="folders">
-  {% for f in folders %}<li><a class="link" href="{{ shell.base.url("") }}{{ f.url }}" translate="no">{{ f.title }}</a></li>{% endfor %}
+  {% for f in folders %}<li>{% if can_edit %}<input type="checkbox" form="bulk" name="folder" value="{{ f.uid }}/{{ f.title }}" aria-label="Choose {{ f.title }}"> {% endif %}<a class="link" href="{{ shell.base.url("") }}{{ f.url }}" translate="no">{{ f.title }}</a></li>{% endfor %}
 </ul>
 {% endif %}
 {% if !recent.is_empty() %}
@@ -56,6 +69,7 @@
 <ul class="boards">
   {% for b in boards %}
   <li>
+    {% if can_edit %}<input type="checkbox" form="bulk" name="board" value="{{ b.uid }}/{{ b.title }}" aria-label="Choose {{ b.title }}">{% endif %}
     <div>
       <a class="board" href="{{ shell.base.url("") }}{{ b.url }}" translate="no">{{ b.title }}</a>
       <p class="muted">
@@ -73,5 +87,14 @@
   {% endfor %}
 </ul>
 {% if cut %}<p class="muted">Only the first 200 are listed. Find by title to narrow them down.</p>{% endif %}
+{% endif %}
+{% if can_edit && (!boards.is_empty() || !folders.is_empty()) %}
+<form class="filter" id="bulk" method="post" action="{{ shell.base.url("/dashboards/bulk") }}">
+  <label for="to">Move the ticked ones to</label>
+  <select class="select" id="to" name="to"><option value="">Top level</option>{% for c in places %}{% if c.editable %}<option value="{{ c.uid }}" translate="no">{{ c.path }}</option>{% endif %}{% endfor %}</select>
+  <button class="btn" data-variant="outline" type="submit" name="action" value="move">Move</button>
+  <label class="check"><input type="checkbox" name="confirm" value="yes"> Confirm deleting the ticked ones</label>
+  <button class="btn" data-variant="destructive" type="submit" name="action" value="delete">Delete</button>
+</form>
 {% endif %}
 {% endblock %}
