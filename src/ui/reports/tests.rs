@@ -125,6 +125,14 @@ async fn editing_keeps_what_the_form_does_not_show(pool: PgPool) {
     let (status, _, html) = send(&pool, "superadmin", &path, Some(form)).await;
     assert!(status == 400 && html.contains("value=\"Mars\""), "{html}");
 
+    // An unreadable range is refused at once, not when the report is due.
+    let form = "name=Typed&dashboard=one&from=yesterday";
+    let (status, _, html) = send(&pool, "superadmin", &path, Some(form)).await;
+    assert!(
+        status == 400 && html.contains("value=\"yesterday\"") && html.contains("such as now-24h"),
+        "{html}"
+    );
+
     // A stored dashboard that is gone stays ticked, so saving cannot drop it unseen.
     assert_eq!(
         call(&pool, "DELETE", "/api/dashboards/uid/one", ADMIN, None).await.0,
@@ -135,7 +143,7 @@ async fn editing_keeps_what_the_form_does_not_show(pool: PgPool) {
 }
 
 /// POST of a `multipart/form-data` form, as a browser sends the settings.
-async fn upload(pool: &PgPool, parts: &[(&str, &[u8])]) -> u16 {
+async fn upload(pool: &PgPool, parts: &[(&str, &[u8])]) -> (u16, String) {
     let now = std::time::UNIX_EPOCH.elapsed().unwrap().as_secs();
     let mut claims = sso::tests::claims("superadmin", now + 60);
     claims["email"] = json!("superadmin@example.com");
@@ -160,7 +168,10 @@ async fn upload(pool: &PgPool, parts: &[(&str, &[u8])]) -> u16 {
         pool: pool.clone(),
         secret: sso::Secret::new(sso::tests::SECRET).unwrap(),
     };
-    crate::app(state).oneshot(request).await.unwrap().status().as_u16()
+    let res = crate::app(state).oneshot(request).await.unwrap();
+    let status = res.status().as_u16();
+    let body = axum::body::to_bytes(res.into_body(), 1 << 22).await.unwrap();
+    (status, String::from_utf8_lossy(&body).into_owned())
 }
 
 #[sqlx::test]
@@ -212,7 +223,7 @@ async fn options_tables_and_branding_are_set_without_script(pool: PgPool) {
         ("reportLogoUrl", &png),
         ("emailLogoUrl", b""),
     ];
-    assert_eq!(upload(&pool, &parts).await, 303);
+    assert_eq!(upload(&pool, &parts).await.0, 303);
     let found = call(&pool, "GET", "/api/reports/settings", ADMIN, None).await.1;
     assert_eq!(found["footerItems"][0]["value"], "<i>Ops");
     assert_eq!(found["branding"]["reportLogoUrl"], "/api/reports/images/report-logo");
@@ -220,8 +231,29 @@ async fn options_tables_and_branding_are_set_without_script(pool: PgPool) {
     let (_, _, html) = send(&pool, "superadmin", "/reports", None).await;
     assert!(html.contains("/api/reports/images/report-logo") && !html.contains("<i>Ops"));
     // Saving again without a file keeps the logo, what is no PNG is refused.
-    assert_eq!(upload(&pool, &[("titled", b"on")]).await, 303);
+    assert_eq!(upload(&pool, &[("titled", b"on")]).await.0, 303);
     let found = call(&pool, "GET", "/api/reports/settings", ADMIN, None).await.1;
     assert_eq!(found["branding"]["reportLogoUrl"], "/api/reports/images/report-logo");
-    assert_eq!(upload(&pool, &[("reportLogoUrl", b"<svg/>")]).await, 400);
+    assert_eq!(upload(&pool, &[("reportLogoUrl", b"<svg")]).await.0, 400);
+}
+
+#[sqlx::test]
+async fn the_settings_form_offers_six_rows_and_keeps_what_was_typed(pool: PgPool) {
+    let (_, _, html) = send(&pool, "superadmin", "/reports", None).await;
+    assert!(html.contains("name=\"kind-5\""), "{html}");
+    let parts: [(&str, &[u8]); 4] = [
+        ("kind-0", b"text"),
+        ("value-0", b"Typed footer"),
+        ("mode", b"sent-by"),
+        ("link", b"ftp://example.com"),
+    ];
+    let (status, html) = upload(&pool, &parts).await;
+    assert_eq!(status, 400);
+    for part in [
+        "value=\"Typed footer\"",
+        "value=\"ftp://example.com\"",
+        "role=\"alert\"",
+    ] {
+        assert!(html.contains(part), "{part}: {html}");
+    }
 }

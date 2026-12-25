@@ -1,6 +1,6 @@
 //! The PDF of a report, written by hand: drawn dashboards, the numbers as text, then the header
-//! and footer of the org on every page. Text uses the built-in fonts, so characters outside ASCII
-//! show as `?`.
+//! and footer of the org on every page. The numbers use the embedded fonts, header and footer the
+//! chosen built-in font as far as it can write them.
 //! Dependencies: flate2, tiny_skia. Main functions: pdf. Side effects: None.
 
 use std::io::Write as _;
@@ -9,11 +9,14 @@ use axum::http::StatusCode;
 use flate2::{Compression, write::ZlibEncoder};
 use resvg::tiny_skia;
 
-use super::{Table, branding::Settings};
+use super::{
+    Table,
+    branding::Settings,
+    text::{Embedded, built_in},
+};
 use crate::error::Error;
 
 const PAGE_LINES: usize = 60;
-const LINE_CHARS: usize = 120;
 
 /// One dashboard of a report.
 pub(super) struct Part {
@@ -44,18 +47,6 @@ fn pixels(png: &[u8], back: [u8; 3]) -> Result<(u32, u32, Vec<u8>), Error> {
         packed.write_all(&mixed).map_err(|_| failed())?;
     }
     Ok((map.width(), map.height(), packed.finish().map_err(|_| failed())?))
-}
-
-fn escape(line: &str, wide: usize) -> String {
-    let mut text = String::new();
-    for c in line.chars().take(wide) {
-        match c {
-            '(' | ')' | '\\' => text.extend(['\\', c]),
-            ' '..='~' => text.push(c),
-            _ => text.push('?'),
-        }
-    }
-    text
 }
 
 fn rgb(color: [u8; 3]) -> String {
@@ -91,7 +82,6 @@ struct Page {
 pub(super) fn pdf(title: &str, parts: &[Part], look: &Look) -> Result<Vec<u8>, Error> {
     let settings = look.settings;
     let (width, height) = if look.landscape { (842, 595) } else { (595, 842) };
-    let wide = if look.landscape { LINE_CHARS * 3 / 2 } else { LINE_CHARS };
     let dark = settings.pdf_theme == "dark";
     let (back, ink): ([u8; 3], [u8; 3]) = if dark {
         ([26, 27, 31], [235, 235, 238])
@@ -108,11 +98,14 @@ pub(super) fn pdf(title: &str, parts: &[Part], look: &Look) -> Result<Vec<u8>, E
             "Helvetica-BoldOblique",
         ],
     };
-    // Objects: 1 catalog, 2 page list, 3 the font of the numbers, 4 to 7 of header and footer.
+    // Objects: 1 catalog, 2 page list, 3 and 4 the embedded fonts, 5 to 8 those of the footer.
     let mut objects: Vec<Vec<u8>> = vec![b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(), Vec::new()];
-    for font in std::iter::once("Courier").chain(family) {
-        objects.push(format!("<< /Type /Font /Subtype /Type1 /BaseFont /{font} >>").into_bytes());
+    objects.resize(4, b"null".to_vec());
+    for font in family {
+        let font = format!("<< /Type /Font /Subtype /Type1 /BaseFont /{font} /Encoding /WinAnsiEncoding >>");
+        objects.push(font.into_bytes());
     }
+    let mut embedded = Embedded::new();
     let logo = match look.logo {
         Some(png) => Some(image(&mut objects, png, back)?),
         None => None,
@@ -156,11 +149,11 @@ pub(super) fn pdf(title: &str, parts: &[Part], look: &Look) -> Result<Vec<u8>, E
         for lines in lines.chunks(per_page) {
             let text: String = lines
                 .iter()
-                .map(|line| format!("({}) '\n", escape(line, wide)))
+                .map(|line| format!("T* {}\n", embedded.show(line, 7, inner as f32 - 12.0)))
                 .collect();
             let y = f64::from(height) - top - 6.0;
             pages.push(Page {
-                content: format!("BT /F 7 Tf 11 TL {} 36 {y} Td\n{text}ET", rgb(ink)),
+                content: format!("BT 11 TL {} 36 {y} Td\n{text}ET", rgb(ink)),
                 images: String::new(),
                 part: n,
             });
@@ -190,12 +183,12 @@ pub(super) fn pdf(title: &str, parts: &[Part], look: &Look) -> Result<Vec<u8>, E
             if settings.pdf_time_range_enabled {
                 header = format!("{header}   {}", parts[page.part].range);
             }
-            content += &format!(
-                "\nBT /B 10 Tf {} {x:.2} {} Td ({}) Tj ET",
-                rgb(ink),
-                height - 36,
-                escape(&header, wide)
-            );
+            let room = f64::from(width) - 24.0 - x;
+            let written = match built_in(&header, (room / 6.0) as usize) {
+                Some(shown) => format!("/B 10 Tf {shown}"),
+                None => embedded.show(&header, 10, room as f32),
+            };
+            content += &format!("\nBT {} {x:.2} {} Td {written} ET", rgb(ink), height - 36);
         }
         let slot = inner / settings.footer_items.len().max(1) as f64;
         for (i, item) in settings.footer_items.iter().enumerate() {
@@ -212,18 +205,17 @@ pub(super) fn pdf(title: &str, parts: &[Part], look: &Look) -> Result<Vec<u8>, E
             };
             let size = item.size();
             let color = item.rgb().unwrap_or(ink);
-            content += &format!(
-                "\nBT /{font} {size} Tf {} {:.2} 20 Td ({}) Tj ET",
-                rgb(color),
-                24.0 + i as f64 * slot,
-                escape(&text, (slot / (f64::from(size) * 0.6)) as usize)
-            );
+            let written = match built_in(&text, (slot / (f64::from(size) * 0.6)) as usize) {
+                Some(shown) => format!("/{font} {size} Tf {shown}"),
+                None => embedded.show(&text, size, slot as f32 - 4.0),
+            };
+            content += &format!("\nBT {} {:.2} 20 Td {written} ET", rgb(color), 24.0 + i as f64 * slot);
         }
         let id = objects.len() + 1;
         kids.push(format!("{id} 0 R"));
         let head = format!(
             "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {width} {height}] /Resources << \
-             /Font << /F 3 0 R /A 4 0 R /B 5 0 R /I 6 0 R /J 7 0 R >> /XObject << {images} >> >> \
+             /Font << /F 3 0 R /G 4 0 R /A 5 0 R /B 6 0 R /I 7 0 R /J 8 0 R >> /XObject << {images} >> >> \
              /Contents {} 0 R >>",
             id + 1
         );
@@ -231,6 +223,7 @@ pub(super) fn pdf(title: &str, parts: &[Part], look: &Look) -> Result<Vec<u8>, E
         let stream = format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len());
         objects.push(stream.into_bytes());
     }
+    embedded.finish(&mut objects, 3);
     let count = kids.len();
     objects[1] = format!("<< /Type /Pages /Kids [{}] /Count {count} >>", kids.join(" ")).into_bytes();
     let mut out = b"%PDF-1.4\n".to_vec();

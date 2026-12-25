@@ -32,6 +32,7 @@
       <input type="hidden" name="uid" value="{{ l.uid }}">
       {% if l.is_enabled %}<button class="btn" data-variant="outline" type="submit" name="action" value="disable">Pause<span class="sr-only"> {{ l.title }}</span></button>
       {% else %}<button class="btn" data-variant="outline" type="submit" name="action" value="enable">Resume<span class="sr-only"> {{ l.title }}</span></button>{% endif %}
+      <label class="check"><input type="checkbox" name="confirm"> Confirm<span class="sr-only"> deleting the link of {{ l.title }}</span></label>
       <button class="btn" data-variant="ghost" type="submit" name="action" value="delete">Delete link<span class="sr-only"> of {{ l.title }}</span></button>
     </form>
     {% endif %}
@@ -42,7 +43,7 @@
 {% if !boards.is_empty() %}
 <form class="filter" method="post">
   <label for="dashboard">Make public</label>
-  <select class="select" id="dashboard" name="dashboard">{% for (uid, title) in boards %}<option value="{{ uid }}">{{ title }}</option>{% endfor %}</select>
+  <select class="select" id="dashboard" name="dashboard">{% for (uid, title) in boards %}<option value="{{ uid }}" {% if *uid == picked %}selected{% endif %}>{{ title }}</option>{% endfor %}</select>
   <button class="btn" type="submit" name="action" value="add">Create link</button>
 </form>
 {% endif %}

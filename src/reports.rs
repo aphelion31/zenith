@@ -3,6 +3,7 @@
 
 mod branding;
 mod pdf;
+mod text;
 
 use axum::{
     Json, Router,
@@ -113,16 +114,25 @@ impl Schedule {
                 if self.interval_amount > 0
                     && self.interval_amount <= 1000
                     && matches!(self.interval_frequency.as_str(), "hours" | "days" | "weeks" | "months") => {}
-            _ => return Err(bad("The schedule frequency is not valid")),
+            _ => {
+                return Err(bad(
+                    "Choose how often it is sent. Every so often needs a number from 1 to 1000 and a unit",
+                ));
+            }
         }
-        let start = date(&self.start_date).map_err(|_| bad("A schedule needs a startDate"))?;
+        let start = date(&self.start_date).map_err(|_| bad("Fill in the time of the first send (startDate)"))?;
         let end = match self.end_date.as_str() {
             "" => None,
-            text => Some(date(text).map_err(|_| bad("The endDate is not valid"))?),
+            text => Some(
+                date(text)
+                    .map_err(|_| bad("The time to stop after (endDate) is not a time. Correct it or leave it empty"))?,
+            ),
         };
         let zone = match self.time_zone.as_str() {
             "" => Tz::UTC,
-            name => name.parse().map_err(|_| bad("Unknown time zone"))?,
+            name => name
+                .parse()
+                .map_err(|_| bad("Unknown time zone. Use a name such as Asia/Jakarta, or leave it empty for UTC"))?,
         };
         Ok(Some((start, end, zone)))
     }
@@ -188,16 +198,25 @@ async fn check(pool: &PgPool, org_id: i64, spec: &Spec) -> Result<(), Error> {
         .iter()
         .any(|f| !matches!(f.as_str(), "pdf" | "csv" | "image"))
     {
-        return Err(bad("Formats are pdf and csv"));
+        return Err(bad("A format is pdf, csv or image"));
     }
     if spec.dashboards.is_empty() || spec.dashboards.len() > MAX_DASHBOARDS {
-        return Err(bad("A report holds 1 to 10 dashboards"));
+        return Err(bad("Choose 1 to 10 dashboards for the report"));
     }
     for item in &spec.dashboards {
         variables(&item.report_variables)?;
         load(pool, org_id, &item.dashboard.uid).await?;
     }
     options(&spec.options)?;
+    // A range that cannot be read would only fail when the report is sent.
+    let ranges = spec.dashboards.iter().map(|item| &item.time_range);
+    for range in ranges.chain([&spec.options["timeRange"]]) {
+        let now = Utc::now().timestamp_millis();
+        let readable = |value: &Value| value == "" || instant(value, now, now).is_some();
+        if !readable(&range["from"]) || !readable(&range["to"]) {
+            return Err(bad("The time range is not valid, use times such as now-24h and now"));
+        }
+    }
     spec.schedule.parts()?;
     if !spec.recipients.is_empty() {
         addresses(&spec.recipients)?;
@@ -407,7 +426,7 @@ fn addresses(text: &str) -> Result<Vec<String>, Error> {
         .map(str::to_owned)
         .collect();
     if found.len() > 50 || found.iter().any(|a| a.parse::<lettre::message::Mailbox>().is_err()) {
-        return Err(bad("Give at most 50 valid mail addresses"));
+        return Err(bad("Give at most 50 valid mail addresses, separated by commas"));
     }
     Ok(found)
 }
@@ -416,7 +435,7 @@ fn addresses(text: &str) -> Result<Vec<String>, Error> {
 async fn compose(pool: &PgPool, org_id: i64, spec: &Spec, to: &str) -> Result<Mail, Error> {
     let to = addresses(to)?;
     if to.is_empty() {
-        return Err(bad("The report has no recipients"));
+        return Err(bad("The report has no recipients, add a mail address to send it to"));
     }
     let settings = branding::stored(pool, org_id).await?;
     let root: Option<String> = sqlx::query_scalar("SELECT value FROM server_setting WHERE key = 'server.root_url'")
@@ -599,7 +618,10 @@ async fn spec_of(pool: &PgPool, org_id: i64, id: i64) -> Result<Spec, Error> {
 async fn send_now(mail: Mail) -> Result<Json<Value>, Error> {
     send::send_from_env(mail).await.map_err(|error| {
         tracing::warn!(%error, "report was not sent");
-        Error::new(StatusCode::BAD_GATEWAY, "The mail server did not take the report")
+        Error::new(
+            StatusCode::BAD_GATEWAY,
+            "The mail server did not take the report. Try again, or ask your administrator to check the mail settings",
+        )
     })?;
     Ok(Json(json!({ "message": "Report sent" })))
 }
@@ -966,7 +988,7 @@ mod tests {
     use base64::{Engine as _, engine::general_purpose::STANDARD};
     use tower::ServiceExt as _;
 
-    use super::*;
+    use super::{text::shown, *};
     use crate::{
         access::testing::{ROOT, USER, other_org, root, status, viewer},
         sso,
@@ -1047,10 +1069,10 @@ mod tests {
         // The dashboard is drawn, not only listed.
         assert!(pdf.contains("/Subtype /Image /Width 1000") && pdf.contains("/P Do"));
         assert!(status == 200 && pdf.starts_with("%PDF-1.4") && pdf.ends_with("%%EOF\n"));
-        assert!(pdf.contains("(\\(x\\)) '"), "{pdf}");
+        assert!(shown(&pdf).contains("(x)"), "{pdf}");
         let drawn = "/api/reports/render/pdfs?dashboards=d1&includeTables=false&scaleFactor=2";
         let (_, pdf) = text_of(&pool, drawn).await;
-        assert!(pdf.contains("/Width 2000") && !pdf.contains("Load"), "{pdf}");
+        assert!(pdf.contains("/Width 2000") && !shown(&pdf).contains("Load"), "{pdf}");
         let off = json!({ "pdfDashboardTitleEnabled": false, "pdfTimeRangeEnabled": false });
         root(&pool, "POST", "/api/reports/settings", off).await;
         let found = root(&pool, "GET", "/api/reports/settings", Value::Null).await;
@@ -1220,8 +1242,11 @@ mod tests {
         assert_eq!(plain.attachments.len(), 2);
         let (pdf, csv) = (text(&plain.attachments[0].2), text(&plain.attachments[1].2));
         // The chosen table is in the PDF, the CSV keeps all of them.
-        assert!(pdf.contains("Two / Kept") && !pdf.contains("Two / Dropped"), "{pdf}");
-        assert!(csv.contains("Two / Dropped") && !pdf.contains("env = prod"));
+        assert!(
+            shown(&pdf).contains("Two / Kept") && !shown(&pdf).contains("Two / Dropped"),
+            "{pdf}"
+        );
+        assert!(csv.contains("Two / Dropped") && !shown(&pdf).contains("env = prod"));
         assert!(pdf.contains("/Width 1000 /Height 288 "), "{pdf}");
         let other = mail(json!({ "layout": "simple", "csvEncoding": "utf-16le",
             "pdfCombineOneFile": false, "pdfShowTemplateVariables": true }))
@@ -1231,7 +1256,7 @@ mod tests {
         let pdf = text(&other.attachments[1].2);
         // Two panels one under the other instead of side by side.
         assert!(
-            pdf.contains("Two: env = prod") && pdf.contains("/Width 1000 /Height 576 "),
+            shown(&pdf).contains("Two: env = prod") && pdf.contains("/Width 1000 /Height 576 "),
             "{pdf}"
         );
         assert!(other.attachments[2].2.starts_with(&[0xFF, 0xFE, b'B', 0]));
@@ -1254,8 +1279,8 @@ mod tests {
             "/api/reports/render/pdfs?dashboards=d2&layout=simple&includeTables=2",
         )
         .await;
-        assert!(code == 200 && pdf.contains("/Height 576 ") && pdf.contains("Two / Dropped"));
-        assert!(!pdf.contains("Two / Kept"), "{pdf}");
+        assert!(code == 200 && pdf.contains("/Height 576 ") && shown(&pdf).contains("Two / Dropped"));
+        assert!(!shown(&pdf).contains("Two / Kept"), "{pdf}");
     }
 
     #[sqlx::test]
@@ -1314,5 +1339,54 @@ mod tests {
         // Removing the logo removes the stored image.
         root(&pool, "POST", "/api/reports/settings", json!({})).await;
         assert_eq!(text_of(&pool, "/api/reports/images/report-logo").await.0, 404);
+    }
+
+    #[sqlx::test]
+    async fn the_footer_font_and_the_theme_change_the_pdf(pool: PgPool) {
+        board(&pool).await;
+        let mut files = Vec::new();
+        for (theme, font, base) in [("light", "helvetica", "/Helvetica"), ("dark", "times", "/Times-Roman")] {
+            let settings = json!({ "pdfTheme": theme, "footerFontFamily": font, "pdfHeaderEnabled": true,
+                "footerItems": [{ "type": "text", "value": "5 µs" }, { "type": "text", "value": "日本" }] });
+            root(&pool, "POST", "/api/reports/settings", settings).await;
+            let (_, pdf) = text_of(&pool, "/api/reports/render/pdfs?dashboards=d1&title=Ops").await;
+            // What the chosen font can write stays in it, the rest comes from the embedded ones.
+            assert!(pdf.contains(base) && pdf.contains("(5 \\265s) Tj") && shown(&pdf).contains("日本"));
+            assert_eq!(pdf.contains(" re f Q"), theme == "dark");
+            files.push(pdf);
+        }
+        assert!(!files[0].contains("/Times") && !files[1].contains("/Helvetica"));
+    }
+
+    /// 4 by 2 pixels.
+    const JPEG: &str = "/9j/4AAQSkZJRgABAQAASABIAAD/wAARCAACAAQDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9sAQwAGBgYGBgYKBgYKDgoKCg4SDg4ODhIXEhISEhIXHBcXFxcXFxwcHBwcHBwcIiIiIiIiJycnJycsLCwsLCwsLCws/9sAQwEHBwcLCgsTCgoTLh8aHy4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4u/90ABAAB/9oADAMBAAIRAxEAPwDzqiiivjj+kT//2Q==";
+
+    #[sqlx::test]
+    async fn pdf_text_beyond_ascii_is_embedded_and_can_be_copied(pool: PgPool) {
+        board(&pool).await;
+        let panel = json!({ "title": "°µ€é 日本語", "type": "timeseries", "datasource": { "uid": "t" },
+            "targets": [{ "refId": "A", "scenarioId": "random_walk" }] });
+        let second = json!({ "dashboard": { "uid": "d2", "title": "Board", "panels": [panel] } });
+        root(&pool, "POST", "/api/dashboards/db", second).await;
+        let (code, pdf) = text_of(&pool, "/api/reports/render/pdfs?dashboards=d2").await;
+        assert!(code == 200 && pdf.contains("/ToUnicode"), "text is not embedded");
+        let text = shown(&pdf);
+        assert!(text.contains("Board / °µ€é 日本語 ("), "{text}");
+    }
+
+    #[sqlx::test]
+    async fn jpeg_and_svg_logos_are_taken_by_their_bytes(pool: PgPool) {
+        board(&pool).await;
+        let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><script>alert(1)</script><rect width="40" height="20"/></svg>"#;
+        for data in [JPEG.to_owned(), STANDARD.encode(svg)] {
+            // The declared type says nothing, the bytes decide.
+            let settings = json!({ "branding": { "reportLogoUrl": format!("data:image/png;base64,{data}") } });
+            assert_eq!(
+                status(&pool, "POST", "/api/reports/settings", ROOT, settings).await,
+                200
+            );
+            let (code, image) = text_of(&pool, "/api/reports/images/report-logo").await;
+            assert!(code == 200 && image.contains("PNG") && !image.contains("alert"));
+        }
     }
 }

@@ -379,7 +379,8 @@ fn look(settings: &Value, base: &Base) -> Look {
             italic: item["fontStyle"] == "italic",
         })
         .collect();
-    footer.resize_with(footer.len().max(3), Foot::default);
+    // As many rows as the API takes.
+    footer.resize_with(6, Foot::default);
     let branding = &settings["branding"];
     // An upload is served by this server, anything else was given to the API as an address.
     let logo = |key: &str| {
@@ -445,6 +446,7 @@ async fn list_page(
     me: Session,
     pool: PgPool,
     typed: Value,
+    typed_settings: Option<Value>,
     refused: Option<Error>,
 ) -> Response {
     let prefilled = !typed.is_null();
@@ -473,7 +475,7 @@ async fn list_page(
         })
         .collect();
     let (status, error) = refusal(refused);
-    let look = look(&settings, &base);
+    let look = look(&typed_settings.unwrap_or(settings), &base);
     page(
         status,
         &List {
@@ -556,7 +558,7 @@ async fn list(
     match open(&base, &pool, me, "admin").await {
         Ok((shell, me)) => {
             let typed = prefill(&pool, me.org_id, &asked).await;
-            list_page(base, shell, me, pool, typed, None).await
+            list_page(base, shell, me, pool, typed, None, None).await
         }
         Err(status) => problem(base, status),
     }
@@ -584,7 +586,7 @@ async fn change_list(
     };
     match changed.await {
         Ok(()) => Redirect::to(&base.url("/reports")).into_response(),
-        Err(error) => list_page(base, shell, me, pool, typed, Some(error)).await,
+        Err(error) => list_page(base, shell, me, pool, typed, None, Some(error)).await,
     }
 }
 
@@ -652,15 +654,22 @@ async fn change_settings(
         Ok(opened) => opened,
         Err(status) => return problem(base, status),
     };
+    // A refused form is shown as typed. Files cannot be put back, so the stored logos show.
+    let mut typed = None;
     let changed = async {
         let Json(stored) = reports::settings(me.clone(), State(pool.clone())).await?;
-        let new = posted_settings(form, stored).await?;
+        let new = posted_settings(form, stored.clone()).await?;
+        let mut shown = new.clone();
+        for key in ["reportLogoUrl", "emailLogoUrl"] {
+            shown["branding"][key] = stored["branding"][key].clone();
+        }
+        typed = Some(shown);
         let _ = reports::set_settings(me.clone(), State(pool.clone()), Json(input(new)?)).await?;
         Ok::<_, Error>(())
     };
     match changed.await {
         Ok(()) => Redirect::to(&base.url("/reports")).into_response(),
-        Err(error) => list_page(base, shell, me, pool, Value::Null, Some(error)).await,
+        Err(error) => list_page(base, shell, me, pool, Value::Null, typed, Some(error)).await,
     }
 }
 
@@ -693,7 +702,9 @@ async fn change_one(
             }
             "delete" => {
                 if !form.iter().any(|f| f.0 == "confirm") {
-                    return Err(bad("Tick the box to confirm the removal"));
+                    return Err(bad(
+                        "Nothing was deleted. Open Delete this report, tick the box, then press Delete",
+                    ));
                 }
                 let _ = reports::remove(me.clone(), state, Path(id)).await?;
                 return Ok(Some("/reports".to_owned()));
