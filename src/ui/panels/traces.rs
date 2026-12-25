@@ -40,8 +40,10 @@ struct Span {
     beside: String,
     /// Its row in the result.
     row: usize,
-    /// Its place among the matches, and how many there are.
-    nth: Option<(usize, usize)>,
+    /// Its place among the matches, and those of the matches before and after it.
+    nth: Option<usize>,
+    before: Option<usize>,
+    after_match: Option<usize>,
 }
 
 #[derive(Template)]
@@ -182,6 +184,8 @@ fn spans(frame: &Frame) -> Vec<Span> {
             beside: String::new(),
             row: i,
             nth: None,
+            before: None,
+            after_match: None,
             matched: false,
         });
     }
@@ -265,7 +269,9 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
     let mut spans = filtered(spans, &panel.json["options"]["spanFilters"]);
     let matches = spans.iter().filter(|s| s.matched).count();
     for (n, span) in spans.iter_mut().filter(|s| s.matched).enumerate() {
-        span.nth = Some((n, matches));
+        span.nth = Some(n);
+        span.before = n.checked_sub(1);
+        span.after_match = Some(n + 1).filter(|n| *n < matches);
     }
     View {
         above,
