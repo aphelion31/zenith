@@ -145,12 +145,17 @@ fn values(series: &[Series]) -> impl Iterator<Item = f64> {
 
 /// The items of a panel: one per series, or one per reading when it lists all values.
 fn items<'a>(series: &'a [Series], options: &Options) -> Vec<Item<'a>> {
-    let limit = options.look.limit.unwrap_or(MAX_ITEMS).min(MAX_ITEMS);
+    let unset = if options.look.all_values {
+        super::chart::ALL_VALUES
+    } else {
+        MAX_ITEMS
+    };
+    let limit = options.look.limit.unwrap_or(unset).min(MAX_ITEMS);
     let texts = options.texts().iter().enumerate();
     let texts = texts.map(|(i, (name, text))| word(name, text, options, i));
     let series = series
         .iter()
-        .filter(|s| options.picks(&s.name) && !options.field(&s.name, "number", "").hidden);
+        .filter(|s| options.picks(s.column()) && !options.field(&s.name, "number", "").hidden);
     if !options.look.all_values {
         let numbers = series.enumerate().map(|(i, s)| item(s, options, i));
         return numbers.chain(texts).take(limit).collect();
@@ -531,6 +536,8 @@ fn kept(series: &[Series], filter: &Value) -> Vec<Series> {
     series
         .iter()
         .map(|s| Series {
+            row_of: None,
+
             name: s.name.clone(),
             points: s
                 .points
@@ -1130,6 +1137,8 @@ pub fn categories(
         .filter(|f| f.name != axis && f.name != by)
         .filter_map(|f| match &f.values {
             Values::Number(values) => Some(Series {
+                row_of: None,
+
                 name: f.name.clone(),
                 points: (0..).zip(values.iter().copied().take(MAX_COLUMNS)).collect(),
             }),
@@ -1519,8 +1528,9 @@ fn highlighted(line: &str) -> Vec<(&'static str, String)> {
 
 /// The `name=value` labels a series is named by.
 fn series_labels(name: &str) -> impl Iterator<Item = (&str, &str)> {
-    let name = name.split_once(": ").map_or(name, |p| p.1);
-    name.split(", ").filter_map(|pair| pair.split_once('='))
+    super::options::bare(name)
+        .split(", ")
+        .filter_map(|pair| pair.split_once('='))
 }
 
 /// The legend filter by labels: keeps the series the page asks for and returns the links that
@@ -1988,6 +1998,8 @@ mod tests {
 
     fn series(name: &str, values: &[f64]) -> Series {
         Series {
+            row_of: None,
+
             name: name.into(),
             points: values
                 .iter()
