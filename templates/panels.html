@@ -1,11 +1,11 @@
 <figure class="zchart">
-  <figcaption><h3 id="{{ id }}-h">{{ title }}</h3>{% if !unit.is_empty() %}<span class="unit">Unit: {{ unit }}</span>{% endif %}</figcaption>
+  <figcaption><h3 id="{{ id }}-h" translate="no">{{ title }}</h3>{% if !unit.is_empty() %}<span class="unit">Unit: {{ unit }}</span>{% endif %}</figcaption>
   {% if kind == "gauge" || kind == "bargauge" %}
   {% if bars.is_empty() %}<p class="nodata">No data for this period</p>{% else %}
   <ul class="gauges {{ kind }}{{ layout }}">
     {% for b in bars %}
     <li{% if look.background && !b.item.level.is_empty() %} class="tint {{ b.item.level }}"{% endif %}>
-      <p class="reading"><span class="{% if look.hide_name || kind == "gauge" && look.auto_name && bars.len() == 1 %}sr-only{% else %}{{ look.title_size }}{% endif %}">{{ b.item.name }}</span> <strong class="{% if look.hide_value %}sr-only{% else %}{{ look.value_size }}{% if !look.plain %} {{ b.item.level }}{% endif %}{% endif %}">{{ b.item.text }}</strong>{% if !b.item.words.is_empty() %} <span class="muted">{{ b.item.words }}</span>{% endif %}{% for l in b.item.links %} <a class="link" href="{{ l.url }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ l.title }}</a>{% endfor %}</p>
+      <p class="reading"><span class="{% if look.hide_name || kind == "gauge" && look.auto_name && bars.len() == 1 %}sr-only{% else %}{{ look.title_size }}{% endif %}" translate="no">{{ b.item.name }}</span> <strong class="{% if look.hide_value %}sr-only{% else %}{{ look.value_size }}{% if !look.plain %} {{ b.item.level }}{% endif %}{% endif %}" translate="no">{{ b.item.text }}</strong>{% if !b.item.words.is_empty() %} <span class="muted" translate="no">{{ b.item.words }}</span>{% endif %}{% for l in b.item.links %} <a class="link" href="{{ l.url }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %} translate="no">{{ l.title }}</a>{% endfor %}</p>
       {% if kind == "gauge" %}
       <svg class="arc{% if look.rounded %} rounded{% endif %}{% if let Some(w) = look.thickness %} w{{ w }}{% endif %}{{ look.glow }}" viewBox="-1.3 -1.3 2.6 {% if look.circle %}2.6{% else %}1.5{% endif %}" aria-hidden="true" focusable="false">
         {% if look.circle %}
@@ -42,11 +42,11 @@
     {% if legend.table && !legend.hidden %}
     <table class="table legend-table">
       <thead><tr><th scope="col">Series</th>{% if legend.value %}<th scope="col">Value</th>{% endif %}{% if legend.percent %}<th scope="col">Share</th>{% endif %}</tr></thead>
-      <tbody>{% for s in slices %}<tr><th scope="row"><svg class="key s{{ s.style }}{% if !s.tone.is_empty() %} {{ s.tone }}{% endif %}" width="10" height="10" aria-hidden="true" focusable="false"><rect width="10" height="10" /></svg>{{ s.name }}{% for l in s.links %} <a class="link" href="{{ l.url }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ l.title }}</a>{% endfor %}</th>{% if legend.value %}<td>{{ s.text }}</td>{% endif %}{% if legend.percent %}<td>{{ s.share }}</td>{% endif %}</tr>{% endfor %}</tbody>
+      <tbody>{% for s in slices %}<tr><th scope="row" translate="no"><svg class="key s{{ s.style }}{% if !s.tone.is_empty() %} {{ s.tone }}{% endif %}" width="10" height="10" aria-hidden="true" focusable="false"><rect width="10" height="10" /></svg>{{ s.name }}{% for l in s.links %} <a class="link" href="{{ l.url }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %} translate="no">{{ l.title }}</a>{% endfor %}</th>{% if legend.value %}<td>{{ s.text }}</td>{% endif %}{% if legend.percent %}<td>{{ s.share }}</td>{% endif %}</tr>{% endfor %}</tbody>
     </table>
     {% else %}
     <ol{% if legend.hidden %} class="sr-only"{% endif %}>
-      {% for s in slices %}<li><svg class="key s{{ s.style }}{% if !s.tone.is_empty() %} {{ s.tone }}{% endif %}" width="10" height="10" aria-hidden="true" focusable="false"><rect width="10" height="10" /></svg>{{ s.name }}{% if legend.value %}: <strong>{{ s.text }}</strong>{% endif %}{% if legend.percent %} <span class="muted">{{ s.share }}</span>{% endif %}{% for l in s.links %} <a class="link" href="{{ l.url }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ l.title }}</a>{% endfor %}</li>{% endfor %}
+      {% for s in slices %}<li translate="no"><svg class="key s{{ s.style }}{% if !s.tone.is_empty() %} {{ s.tone }}{% endif %}" width="10" height="10" aria-hidden="true" focusable="false"><rect width="10" height="10" /></svg>{{ s.name }}{% if legend.value %}: <strong translate="no">{{ s.text }}</strong>{% endif %}{% if legend.percent %} <span class="muted" translate="no">{{ s.share }}</span>{% endif %}{% for l in s.links %} <a class="link" href="{{ l.url }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %} translate="no">{{ l.title }}</a>{% endfor %}</li>{% endfor %}
     </ol>
     {% endif %}
   </div>
@@ -58,11 +58,11 @@
     <desc id="{{ id }}-d">How many readings fall in each step. The data table lists them.</desc>
     {% for b in bins %}{% if split.is_empty() %}<rect class="bar s0" x="{{ b.x }}" y="{{ b.y }}" width="{{ b.width }}" height="{{ b.height }}"{% if let Some(f) = fill %} fill-opacity="{{ f }}" stroke="currentColor"{% endif %} />{% endif %}{% for p in b.parts %}<rect class="bar s{{ p.style }}" x="{{ p.x }}" y="{{ p.y }}" width="{{ p.width }}" height="{{ p.height }}"{% if let Some(f) = fill %} fill-opacity="{{ f }}" stroke="currentColor"{% endif %}><title>{{ p.count }} readings from {{ b.from }}</title></rect>{% endfor %}{% endfor %}
   </svg>
-  {% if !split.is_empty() %}<ul class="legend">{% for name in split %}<li><svg class="key bar s{{ loop.index0 % 4 }}" width="10" height="10" aria-hidden="true" focusable="false"><rect width="10" height="10" /></svg>{{ name }}</li>{% endfor %}</ul>{% endif %}
+  {% if !split.is_empty() %}<ul class="legend" translate="no">{% for name in split %}<li><svg class="key bar s{{ loop.index0 % 4 }}" width="10" height="10" aria-hidden="true" focusable="false"><rect width="10" height="10" /></svg>{{ name }}</li>{% endfor %}</ul>{% endif %}
   <p class="ends muted">{% for b in bins %}{% if loop.first %}<span>{{ b.from }}</span>{% endif %}{% endfor %}{% for b in bins %}{% if loop.last %}<span>{{ b.to }}</span>{% endif %}{% endfor %}</p>
   <details><summary>Data table</summary>
     <div class="scroll" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
-      <table class="table"><thead><tr><th scope="col">From</th><th scope="col">Up to</th>{% if split.is_empty() %}<th scope="col">Readings</th>{% endif %}{% for name in split %}<th scope="col">{{ name }}</th>{% endfor %}</tr></thead>
+      <table class="table"><thead><tr><th scope="col">From</th><th scope="col">Up to</th>{% if split.is_empty() %}<th scope="col">Readings</th>{% endif %}{% for name in split %}<th scope="col" translate="no">{{ name }}</th>{% endfor %}</tr></thead>
         <tbody>{% for b in bins %}<tr><td>{{ b.from }}</td><td>{{ b.to }}</td>{% if split.is_empty() %}<td>{{ b.count }}</td>{% endif %}{% for p in b.parts %}<td>{{ p.count }}</td>{% endfor %}</tr>{% endfor %}</tbody>
       </table>
     </div>
@@ -76,7 +76,7 @@
       <tbody>
         {% for (name, cells) in h.rows %}
         {% let row = loop.index0 %}
-        <tr{% if let Some(px) = h.height(row) %} data-height="{{ px }}"{% endif %}><th scope="row">{{ name }}</th>{% for (strength, text) in cells %}{% let column = loop.index0 %}<td class="{% if let Some(s) = strength %}heat-{{ s }}{% else %}heat-none{% endif %}" {% if tips %} title="{{ text }}"{% endif %}><span class="sr-only">{{ text }}</span>{% for m in marks %}{% if m.falls_in(row, column) %}<a class="exemplar-mark" href="#{{ id }}-ex-{{ loop.index0 }}" title="{{ m.text }}"><span class="{{ exemplar_tone }}">◆</span><span class="sr-only">{{ m.text }}</span></a>{% endif %}{% endfor %}</td>{% endfor %}</tr>
+        <tr{% if let Some(px) = h.height(row) %} data-height="{{ px }}"{% endif %}><th scope="row" translate="no">{{ name }}</th>{% for (strength, text) in cells %}{% let column = loop.index0 %}<td class="{% if let Some(s) = strength %}heat-{{ s }}{% else %}heat-none{% endif %}" {% if tips %} title="{{ text }}"{% endif %}><span class="sr-only">{{ text }}</span>{% for m in marks %}{% if m.falls_in(row, column) %}<a class="exemplar-mark" href="#{{ id }}-ex-{{ loop.index0 }}" title="{{ m.text }}"><span class="{{ exemplar_tone }}">◆</span><span class="sr-only" translate="no">{{ m.text }}</span></a>{% endif %}{% endfor %}</td>{% endfor %}</tr>
         {% endfor %}
       </tbody>
     </table>
@@ -86,7 +86,7 @@
   {% if !marks.is_empty() %}
   <details><summary>Exemplars (◆ on the map)</summary>
     <table class="table"><thead><tr><th scope="col">Time</th><th scope="col">Exemplar</th></tr></thead><tbody>
-      {% for m in marks %}<tr id="{{ id }}-ex-{{ loop.index0 }}"><td><time data-t="{{ m.time }}">{{ m.clock }}</time></td><td>{% if let Some(link) = m.link %}<a href="{{ link }}">{{ m.text }}</a>{% else %}{{ m.text }}{% endif %}{% if m.at.is_none() %} (fits no cell){% endif %}</td></tr>{% endfor %}
+      {% for m in marks %}<tr id="{{ id }}-ex-{{ loop.index0 }}"><td><time data-t="{{ m.time }}">{{ m.clock }}</time></td><td>{% if let Some(link) = m.link %}<a href="{{ link }}" translate="no">{{ m.text }}</a>{% else %}{{ m.text }}{% endif %}{% if m.at.is_none() %} (fits no cell){% endif %}</td></tr>{% endfor %}
     </tbody></table>
   </details>
   {% endif %}
@@ -96,7 +96,7 @@
   <ul class="tracks{% if above %} above{% endif %}">
     {% for track in tracks %}
     <li>
-      <span>{{ track.name }}</span>
+      <span translate="no">{{ track.name }}</span>
       <svg class="track-bar" height="{{ look.row_height }}" aria-hidden="true" focusable="false">
         {% for s in track.spans %}<rect class="state shade-{{ s.shade }} {{ s.level }}" x="{{ s.x }}" y="0" width="{{ s.width }}" height="100%"{% if !look.span_opacity.is_empty() %} opacity="{{ look.span_opacity }}"{% endif %}{% if let Some(w) = look.span_line %} stroke-width="{{ w }}"{% endif %}><title>{{ s.state }}</title></rect>{% if look.show_values == Some(true) %}<svg x="{{ s.x }}" width="{{ s.width }}" height="100%"><text x="{% if look.span_align == "middle" %}50%{% elif look.span_align == "end" %}98%{% else %}4{% endif %}" y="50%" dy="0.35em" text-anchor="{{ look.span_align }}">{{ s.state }}</text></svg>{% endif %}{% endfor %}
       </svg>
@@ -109,7 +109,7 @@
   <details><summary>Data table</summary>
     <div class="scroll" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
       <table class="table"><thead><tr><th scope="col">Series</th><th scope="col">State</th><th scope="col">From</th><th scope="col">To</th></tr></thead>
-        <tbody>{% for track in tracks %}{% for s in track.spans %}<tr><td>{{ track.name }}</td><td class="{{ s.level }}">{{ s.state }}{% for l in s.links %} <a class="link" href="{{ l.url }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ l.title }}</a>{% endfor %}</td><td><span data-t="{{ s.from }}" data-dated>{{ s.from_text }}</span></td><td><span data-t="{{ s.to }}" data-dated>{{ s.to_text }}</span></td></tr>{% endfor %}{% endfor %}</tbody>
+        <tbody>{% for track in tracks %}{% for s in track.spans %}<tr><td>{{ track.name }}</td><td class="{{ s.level }}">{{ s.state }}{% for l in s.links %} <a class="link" href="{{ l.url }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %} translate="no">{{ l.title }}</a>{% endfor %}</td><td><span data-t="{{ s.from }}" data-dated>{{ s.from_text }}</span></td><td><span data-t="{{ s.to }}" data-dated>{{ s.to_text }}</span></td></tr>{% endfor %}{% endfor %}</tbody>
       </table>
     </div>
   </details>
@@ -129,7 +129,7 @@
   <div class="scroll" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
     {% if !l.selector.is_empty() %}<details><summary>Fields</summary><ul>{% for (name, on, url) in l.selector %}<li><a class="link" href="{{ url }}"{% if on %} aria-current="true"{% endif %}>{% if on %}Shown: {% endif %}{{ name }}</a></li>{% endfor %}</ul></details>{% endif %}
     <ol class="logs{% if !l.wrap %} nowrap{% endif %}{% if l.small %} small{% endif %}{% if l.columns %} columns{% endif %}{% if l.sidebar %} sidebar{% endif %}"{% if l.infinite %} data-infinite{% endif %}>
-      {% for line in l.lines %}<li class="{{ line.level }}" id="{{ id }}-l{{ line.ms }}">{% if l.time %}<a class="muted" href="#{{ id }}-l{{ line.ms }}" title="Link to this line">{% if let Some(exact) = line.exact %}<span>{{ exact }}</span>{% else %}<span data-t="{{ line.t }}" data-dated>{{ line.at }}</span>{% endif %}</a>{% endif %}{% if l.level && !line.severity.is_empty() %} <strong>{{ line.severity }}</strong>{% endif %} {% if !line.fields.is_empty() %}{% for f in line.fields %}<code class="field">{{ f }}</code> {% endfor %}{% elif !line.tokens.is_empty() %}<code>{% for (class, words) in line.tokens %}{% if class.is_empty() %}{{ words }}{% else %}<span class="{{ class }}">{{ words }}</span>{% endif %}{% endfor %}</code>{% else %}<code>{{ line.text }}</code>{% endif %}{% if line.times > 1 %} <span class="muted">{{ line.times }} times</span>{% endif %}{% if l.labels && !line.labels.is_empty() %} <span class="muted">{{ line.labels }}</span>{% endif %}{% if l.details && !line.filters.is_empty() %}<details><summary>Details</summary><ul>{% for (heading, k, v, url) in line.filters %}<li>{% if !heading.is_empty() %}<strong>{{ heading }}</strong> {% endif %}<code>{{ k }}={{ v }}</code> <a class="link" href="{{ url }}">Only lines with this</a></li>{% endfor %}</ul></details>{% endif %}</li>{% endfor %}
+      {% for line in l.lines %}<li class="{{ line.level }}" id="{{ id }}-l{{ line.ms }}">{% if l.time %}<a class="muted" href="#{{ id }}-l{{ line.ms }}" title="Link to this line">{% if let Some(exact) = line.exact %}<span>{{ exact }}</span>{% else %}<span data-t="{{ line.t }}" data-dated>{{ line.at }}</span>{% endif %}</a>{% endif %}{% if l.level && !line.severity.is_empty() %} <strong>{{ line.severity }}</strong>{% endif %} {% if !line.fields.is_empty() %}{% for f in line.fields %}<code class="field">{{ f }}</code> {% endfor %}{% elif !line.tokens.is_empty() %}<code>{% for (class, words) in line.tokens %}{% if class.is_empty() %}{{ words }}{% else %}<span class="{{ class }}">{{ words }}</span>{% endif %}{% endfor %}</code>{% else %}<code>{{ line.text }}</code>{% endif %}{% if line.times > 1 %} <span class="muted">{{ line.times }} times</span>{% endif %}{% if l.labels && !line.labels.is_empty() %} <span class="muted" translate="no">{{ line.labels }}</span>{% endif %}{% if l.details && !line.filters.is_empty() %}<details><summary>Details</summary><ul>{% for (heading, k, v, url) in line.filters %}<li>{% if !heading.is_empty() %}<strong>{{ heading }}</strong> {% endif %}<code>{{ k }}={{ v }}</code> <a class="link" href="{{ url }}">Only lines with this</a></li>{% endfor %}</ul></details>{% endif %}</li>{% endfor %}
     </ol>
   </div>
   {% endif %}

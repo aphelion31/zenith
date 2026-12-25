@@ -1,9 +1,10 @@
 {% extends "base.html" %}
 {% block title %}{{ playlist.name }} | Zenith{% endblock %}
+{% block named %} translate="no"{% endblock %}
 {% block content %}
 <p><a class="link" href="{{ shell.base.url("/playlists") }}">Back to playlists</a></p>
 <div class="heading">
-  <h1>{{ playlist.name }}</h1>
+  <h1 translate="no">{{ playlist.name }}</h1>
   <a class="btn" href="{{ shell.base.url("/playlists/") }}{{ playlist.uid }}/play">Play</a>
 </div>
 {% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}

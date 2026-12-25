@@ -1,0 +1,2767 @@
+# Indonesian. Lines of English<TAB>Indonesian; {} stands for a value, {2} for the second one.
+# Templates
+Admin | Zenith	Admin | Zenith
+Admin	Admin
+People	Orang
+Who can open this org, and their roles.	Siapa saja yang bisa membuka org ini, beserta role-nya.
+Teams	Tim
+Groups of people that share access.	Kelompok orang yang berbagi akses.
+Service accounts	Service account
+Tokens for scripts and other programs.	Token untuk script dan program lain.
+Org settings	Pengaturan org
+Name, address and what people see by default.	Nama, alamat, dan tampilan bawaan untuk semua orang.
+Custom roles	Role kustom
+Extra permissions for chosen people and teams.	Izin tambahan untuk orang dan tim tertentu.
+Reports	Laporan
+Dashboard data sent by mail, on a schedule.	Data dashboard yang dikirim lewat email sesuai jadwal.
+Repositories	Repositori
+Dashboards read from Git on a schedule.	Dashboard yang dibaca dari Git sesuai jadwal.
+Advisor	Advisor
+Finds what is broken or forgotten in this org.	Menemukan apa yang rusak atau terlupakan di org ini.
+Custom APIs	API kustom
+Kinds of objects this org declares for itself.	Jenis objek yang dideklarasikan sendiri oleh org ini.
+Secrets	Secret
+Secure values and the Vault they may live in.	Nilai rahasia dan Vault tempat nilai itu bisa disimpan.
+This server	Server ini
+Accounts	Akun
+Everyone who can sign in, their orgs and limits.	Semua orang yang bisa masuk, org dan batasnya.
+Orgs	Org
+Create, rename, fill and delete orgs.	Buat, ganti nama, isi, dan hapus org.
+Statistics	Statistik
+How much is stored and who was here.	Seberapa banyak yang tersimpan dan siapa saja yang datang.
+Settings	Pengaturan
+What the environment set at start.	Apa yang diatur environment saat server dimulai.
+Support bundle	Paket dukungan
+A file with the version, statistics and settings, to attach to a fault report. No passwords or tokens.	Berkas berisi versi, statistik, dan pengaturan untuk dilampirkan pada laporan gangguan. Tanpa kata sandi atau token.
+Back to service accounts	Kembali ke service account
+Copy this token now. Zenith cannot show it again.	Salin token ini sekarang. Zenith tidak bisa menampilkannya lagi.
+Tokens	Token
+No tokens, so nothing can sign in as this account.	Belum ada token, jadi tidak ada yang bisa masuk sebagai akun ini.
+Expired	Kedaluwarsa
+Ends {}	Berakhir {}
+No end	Tanpa batas akhir
+Last used {}	Terakhir dipakai {}
+Never used	Belum pernah dipakai
+Revoke	Cabut
+New token name	Nama token baru
+Works for	Berlaku selama
+Create token	Buat token
+Name	Nama
+Role	Role
+Disabled, its tokens stop working	Dinonaktifkan, token-nya tidak berfungsi
+Save	Simpan
+Delete this service account	Hapus service account ini
+Its tokens stop working at once.	Token-nya langsung berhenti berfungsi.
+Delete {}	Hapus {}
+Delete service account	Hapus service account
+Service accounts | Zenith	Service account | Zenith
+Back to admin	Kembali ke admin
+No service accounts yet. Create one for each script or program that calls Zenith, then give it a token.	Belum ada service account. Buat satu untuk tiap script atau program yang memanggil Zenith, lalu beri token.
+Tokens: {}	Token: {}
+Disabled	Nonaktif
+New service account	Service account baru
+Create service account	Buat service account
+Advisor | Zenith	Advisor | Zenith
+Run again	Jalankan lagi
+Run checks	Jalankan pemeriksaan
+Nothing to fix.	Tidak ada yang perlu diperbaiki.
+The checks look for data sources that do not answer, dashboards without their data source, rules that fail, notifications that do not arrive and unused tokens. They change nothing.	Pemeriksaan mencari data source yang tidak menjawab, dashboard tanpa data source-nya, rule yang gagal, notifikasi yang tidak sampai, dan token yang tidak dipakai. Tidak ada yang diubah.
+Org settings | Zenith	Pengaturan org | Zenith
+Org name	Nama org
+Save name	Simpan nama
+Defaults for members	Bawaan untuk anggota
+Theme	Tema
+Language	Bahasa
+Time zone, such as utc or Asia/Jakarta	Zona waktu, misalnya utc atau Asia/Jakarta
+Week starts on	Minggu dimulai pada
+Home dashboard uid	Uid dashboard beranda
+Save defaults	Simpan bawaan
+Address	Alamat
+Save address	Simpan alamat
+Limits	Batas
+-1 means no limit.	-1 berarti tanpa batas.
+Used: {}	Terpakai: {}
+Limit of {}	Batas {}
+Set	Atur
+Back to custom roles	Kembali ke role kustom
+Shown as	Ditampilkan sebagai
+Description	Deskripsi
+Permissions, one per line: action, then an optional scope	Izin, satu per baris: aksi, lalu scope opsional
+Actions a role can give	Aksi yang bisa diberikan role
+Save role	Simpan role
+Who has it	Siapa yang memilikinya
+Save holders	Simpan pemegang
+Delete this role	Hapus role ini
+Everyone who has it loses these permissions.	Semua yang memilikinya kehilangan izin ini.
+Delete role	Hapus role
+Custom roles | Zenith	Role kustom | Zenith
+A custom role adds permissions on top of Viewer, Editor or Admin.	Role kustom menambahkan izin di atas Viewer, Editor, atau Admin.
+No custom roles. Most orgs need none.	Tidak ada role kustom. Kebanyakan org tidak membutuhkannya.
+Every org	Semua org
+New role	Role baru
+teams:read	teams:read
+Create role	Buat role
+Back to accounts	Kembali ke akun
+, superadmin	, superadmin
+, disabled	, dinonaktifkan
+Last seen {}.	Terakhir terlihat {}.
+Never seen.	Belum pernah terlihat.
+Not a member of any org. Add this email on an org's page.	Bukan anggota org mana pun. Tambahkan email ini di halaman sebuah org.
+Access	Akses
+Enable account	Aktifkan akun
+Disable account	Nonaktifkan akun
+Delete this account	Hapus akun ini
+It leaves every org. What it created stays.	Akun keluar dari semua org. Yang pernah dibuatnya tetap ada.
+Delete account	Hapus akun
+Accounts | Zenith	Akun | Zenith
+Find by name or email	Cari menurut nama atau email
+Find	Cari
+No account matches.	Tidak ada akun yang cocok.
+Superadmin	Superadmin
+Pages	Halaman
+Previous page	Halaman sebelumnya
+Next page	Halaman berikutnya
+Add an account	Tambah akun
+For someone who has not opened Zenith yet. They join this org as a Viewer and sign in through Orbit.	Untuk orang yang belum pernah membuka Zenith. Mereka bergabung ke org ini sebagai Viewer dan masuk lewat Orbit.
+Email	Email
+Add account	Tambah akun
+Back to orgs	Kembali ke org
+Members	Anggota
+Nobody is a member yet. Add someone below.	Belum ada anggota. Tambahkan di bawah.
+Role of {}	Role {}
+Set role	Atur role
+Remove	Keluarkan
+Add by email	Tambah lewat email
+Add person	Tambah orang
+Switch to another org to delete this one.	Pindah ke org lain untuk menghapus org ini.
+Delete this org	Hapus org ini
+Its dashboards, sources, alert rules, teams and service accounts are deleted for good. People stay.	Dashboard, source, alert rule, tim, dan service account-nya dihapus permanen. Orangnya tetap ada.
+Delete org	Hapus org
+Orgs | Zenith	Org | Zenith
+New org	Org baru
+Create org	Buat org
+Nothing optional is set, the defaults apply.	Tidak ada pengaturan opsional yang diisi, nilai bawaan berlaku.
+Back to teams	Kembali ke tim
+This team has no members yet.	Tim ini belum punya anggota.
+Team admin	Admin tim
+Make member	Jadikan anggota
+Make team admin	Jadikan admin tim
+Add a person of this org	Tambah orang dari org ini
+Add member	Tambah anggota
+Language of members who chose none	Bahasa untuk anggota yang belum memilih
+Save language	Simpan bahasa
+Shared email, if it has one	Email bersama, jika ada
+Save team	Simpan tim
+Delete this team	Hapus tim ini
+Its people stay in the org. Access given to the team ends.	Orang-orangnya tetap di org. Akses yang diberikan ke tim berakhir.
+Delete team	Hapus tim
+Teams | Zenith	Tim | Zenith
+No teams yet. A team gives several people the same access to folders and dashboards.	Belum ada tim. Tim memberi beberapa orang akses yang sama ke folder dan dashboard.
+Members: {}	Anggota: {}
+New team	Tim baru
+Create team	Buat tim
+People | Zenith	Orang | Zenith
+Nobody is a member of this org yet.	Belum ada anggota di org ini.
+No member matches.	Tidak ada anggota yang cocok.
+Add a person	Tambah orang
+They must have opened Zenith once. A superadmin can create the account before that.	Mereka harus sudah pernah membuka Zenith. Superadmin bisa membuat akunnya sebelum itu.
+Alertmanagers | Zenith	Alertmanager | Zenith
+Alertmanagers	Alertmanager
+Alerts are handled by	Alert ditangani oleh
+With external only and no Alertmanager switched on, Zenith's policies keep notifying.	Dengan pilihan hanya eksternal dan tanpa Alertmanager yang aktif, policy Zenith tetap mengirim notifikasi.
+No Alertmanager data source yet. Add one under data sources, then switch it on here.	Belum ada data source Alertmanager. Tambahkan di data source, lalu aktifkan di sini.
+, receives alerts	, menerima alert
+Configuration	Konfigurasi
+of {}	dari {}
+Stop sending	Berhenti mengirim
+to {}	ke {}
+Send alerts	Kirim alert
+Keep its notification settings here	Simpan pengaturan notifikasinya di sini
+Every 5 minutes the contact points, mute timings and routes of one Mimir or Cortex Alertmanager are imported again. What the last import made is replaced, so change it there, not here.	Setiap 5 menit, contact point, mute timing, dan route dari satu Alertmanager Mimir atau Cortex diimpor ulang. Hasil impor sebelumnya diganti, jadi ubahlah di sana, bukan di sini.
+Alertmanager	Alertmanager
+None, do not import	Tidak ada, jangan impor
+sent to {}	dikirim ke {}
+Since	Sejak
+Silenced	Dibungkam
+Silence	Bungkam
+Settings history | Zenith	Riwayat pengaturan | Zenith
+Notification settings history	Riwayat pengaturan notifikasi
+Contact points, policy trees, mute timings and templates as they were after each change. The last 100 are kept.	Contact point, pohon policy, mute timing, dan template setelah tiap perubahan. 100 terakhir disimpan.
+Nothing was changed yet.	Belum ada yang diubah.
+Saved	Disimpan
+Contact points	Contact point
+Named trees	Pohon bernama
+Mute timings	Mute timing
+Templates	Template
+Restore	Pulihkan
+Current	Saat ini
+Yes, replace the current settings	Ya, ganti pengaturan saat ini
+New contact point	Contact point baru
+Edit contact point	Ubah contact point
+| Zenith	| Zenith
+Type	Jenis
+Show fields	Tampilkan isian
+A stored credential shows as hidden characters. Leave it to keep it, type to replace it.	Kredensial yang tersimpan tampil sebagai karakter tersembunyi. Biarkan untuk mempertahankannya, ketik untuk menggantinya.
+Do not send a message when the alert resolves	Jangan kirim pesan saat alert pulih
+Save contact point	Simpan contact point
+Contact points | Zenith	Contact point | Zenith
+No contact point yet, so alerts have nowhere to go.	Belum ada contact point, jadi alert tidak punya tujuan.
+Add one, then pick it in a rule or a notification policy.	Tambahkan satu, lalu pilih di rule atau notification policy.
+An editor of this org can add one.	Editor org ini bisa menambahkannya.
+Edit	Ubah
+{} of {}	{} dari {}
+Send test	Kirim tes
+to {} of {}	ke {} dari {}
+Delete	Hapus
+Yes, delete it	Ya, hapus
+Add another destination to {}	Tambah tujuan lain ke {}
+New rule	Rule baru
+Edit rule	Ubah rule
+All alerts	Semua alert
+Back to the rule	Kembali ke rule
+Preview	Pratinjau
+Past data	Data lampau
+The alert state would not have changed.	Status alert tidak akan berubah.
+Time	Waktu
+Series	Series
+Change	Perubahan
+{} to {}	{} ke {}
+The queries returned nothing.	Query tidak mengembalikan apa pun.
+Query	Query
+Value	Nilai
+Result	Hasil
+Would alert	Akan memicu alert
+Title	Judul
+Queries and condition	Query dan kondisi
+Each box is a query or an expression on an earlier box. Set a box to Not used to remove it.	Tiap kotak adalah query atau ekspresi atas kotak sebelumnya. Atur kotak ke Tidak dipakai untuk menghapusnya.
+Source	Sumber
+Query, formula or input box. Profiles are written as type{labels}	Query, formula, atau kotak masukan. Profile ditulis sebagai type{labels}
+More of this query	Opsi query lainnya
+Look back, or resample step, such as 10m	Rentang mundur, atau step resample, misalnya 10m
+The window ends this long before now, empty for now	Jendela berakhir sejauh ini sebelum sekarang, kosongkan untuk sekarang
+Expression settings	Pengaturan ekspresi
+Operation	Operasi
+Reduce with	Reduksi dengan
+Threshold is met when the value is	Ambang terpenuhi saat nilainya
+Threshold	Ambang
+Second threshold, for ranges	Ambang kedua, untuk rentang
+Recovery threshold, optional. Once firing, it recovers only past this	Ambang pemulihan, opsional. Setelah firing, baru pulih jika melewati nilai ini
+Second recovery threshold, for ranges	Ambang pemulihan kedua, untuk rentang
+Condition: the box whose result raises the alert when it is not zero	Kondisi: kotak yang hasilnya memicu alert bila bukan nol
+How far back to test	Sejauh mana diuji ke belakang
+Last hour	1 jam terakhir
+Last 6 hours	6 jam terakhir
+Last day	Hari terakhir
+Last 7 days	7 hari terakhir
+Test against past data	Uji terhadap data lampau
+Evaluation	Evaluasi
+Folder	Folder
+Or save into a new folder with this name	Atau simpan ke folder baru dengan nama ini
+Group. Rules of one group are checked together	Group. Rule dalam satu group diperiksa bersamaan
+Check the group every	Periksa group setiap
+As the group does now, 1 minute for a new group	Seperti group sekarang, 1 menit untuk group baru
+Wait this long before firing, such as 5m	Tunggu selama ini sebelum firing, misalnya 5m
+Keep firing this long after it recovers	Tetap firing selama ini setelah pulih
+When there is no data	Saat tidak ada data
+When the query fails	Saat query gagal
+Record the result as a metric instead of alerting	Rekam hasilnya sebagai metrik, bukan alert
+Metric name. Leave empty for an alert rule	Nama metrik. Kosongkan untuk alert rule
+Store it in	Simpan di
+Notification	Notifikasi
+Contact point	Contact point
+How this contact point is told. Used only with a contact point of the rule's own	Cara contact point ini diberi tahu. Hanya dipakai dengan contact point milik rule itu sendiri
+Policy tree, used when the notification policies are followed	Pohon policy, dipakai saat notification policy diikuti
+Labels, one name=value per line	Label, satu name=value per baris
+Summary	Ringkasan
+Runbook address	Alamat runbook
+Other annotations, one name=value per line	Anotasi lain, satu name=value per baris
+Dashboard uid of the panel this rule belongs to	Uid dashboard dari panel pemilik rule ini
+Panel id	Id panel
+Start paused	Mulai dalam keadaan jeda
+Save rule	Simpan rule
+Download as YAML	Unduh sebagai YAML
+Download for Terraform	Unduh untuk Terraform
+Export alerting | Zenith	Ekspor alerting | Zenith
+Export	Ekspor
+Import a Prometheus rule file	Impor berkas rule Prometheus
+Download the setup as a file. YAML and JSON files can be loaded again through provisioning, HCL is for Terraform. Credentials are left out.	Unduh setup sebagai berkas. Berkas YAML dan JSON bisa dimuat lagi lewat provisioning, HCL untuk Terraform. Kredensial tidak disertakan.
+Firing alerts | Zenith	Alert firing | Zenith
+Firing alerts	Alert firing
+Label matcher	Matcher label
+team="db"	team="db"
+Hide silenced	Sembunyikan yang dibungkam
+Filter	Saring
+No firing alert matches.	Tidak ada alert firing yang cocok.
+Show all	Tampilkan semua
+Nothing fires right now. Alerts show up here when a rule's condition holds for its waiting time.	Saat ini tidak ada yang firing. Alert muncul di sini saat kondisi rule terpenuhi selama waktu tunggunya.
+Alertmanager configuration | Zenith	Konfigurasi Alertmanager | Zenith
+Alertmanager configuration	Konfigurasi Alertmanager
+Global settings	Pengaturan global
+Stored, leave empty to keep	Tersimpan, kosongkan untuk mempertahankan
+Save global settings	Simpan pengaturan global
+Jira receiver	Receiver Jira
+Receivers now: {}. A name in that list gets this Jira integration next to its others.	Receiver saat ini: {}. Nama dalam daftar itu mendapat integrasi Jira ini di samping yang lain.
+Receiver name	Nama receiver
+Jira address, empty for the global one	Alamat Jira, kosongkan untuk yang global
+Project key	Kunci proyek
+Issue type	Jenis issue
+User	Pengguna
+API token	Token API
+Save Jira receiver	Simpan receiver Jira
+Rule groups | Zenith	Group rule | Zenith
+Rule groups	Group rule
+Required labels and annotations	Label dan anotasi wajib
+No group yet. A group is made when you add a rule and name its group.	Belum ada group. Group dibuat saat kamu menambah rule dan menamai group-nya.
+Runs one rule after another, recording rules first.	Menjalankan rule satu per satu, recording rule lebih dulu.
+Check every, in seconds	Periksa setiap, dalam detik
+Save interval	Simpan interval
+Run rules side by side	Jalankan rule berbarengan
+Run rules one after another	Jalankan rule satu per satu
+, group {}	, group {}
+Delete group	Hapus group
+Yes, delete the group and its rules	Ya, hapus group beserta rule-nya
+Checked every {} seconds.	Diperiksa setiap {} detik.
+Alert history | Zenith	Riwayat alert | Zenith
+Alert history	Riwayat alert
+Rule	Rule
+Any rule	Rule apa pun
+Changed to	Berubah menjadi
+Any change	Perubahan apa pun
+To {}	Menjadi {}
+Label	Label
+host=db1	host=db1
+From	Dari
+now-24h	now-24h
+To	Sampai
+now	now
+Group by	Kelompokkan menurut
+team, host	team, host
+Activity by group	Aktivitas per kelompok
+Filled means at least one alert is firing, striped means pending. Only alerts that changed state in this time are counted.	Terisi berarti setidaknya satu alert firing, bergaris berarti pending. Hanya alert yang berubah status dalam rentang ini yang dihitung.
+{}, up to {} active at once	{}, hingga {} aktif sekaligus
+Timeline	Linimasa
+Filled means alerting, striped means pending. The table below says the same in words.	Terisi berarti alerting, bergaris berarti pending. Tabel di bawah menyatakan hal yang sama dengan kata-kata.
+No change of state	Tidak ada perubahan status
+yet. It shows up here when an alert starts or stops.	sejauh ini. Muncul di sini saat alert mulai atau berhenti.
+matches.	yang cocok.
+Labels	Label
+Was	Sebelumnya
+Became	Menjadi
+Deleted rule	Rule terhapus
+Only the newest 500 changes are listed. Narrow the time to see older ones.	Hanya 500 perubahan terbaru yang ditampilkan. Persempit waktunya untuk melihat yang lebih lama.
+Import rules | Zenith	Impor rule | Zenith
+Import rules	Impor rule
+Paste a Prometheus or Mimir rule file, its groups become rules in the folder you name. Or read the rules the data source evaluates itself, where each of its rule files becomes a folder. Folders are created when they do not exist, and nothing is imported when one rule cannot be.	Tempel berkas rule Prometheus atau Mimir, group di dalamnya menjadi rule di folder yang kamu sebut. Atau baca rule yang dievaluasi data source sendiri, tiap berkas rule-nya menjadi folder. Folder dibuat bila belum ada, dan tidak ada yang diimpor bila satu rule saja tidak bisa.
+Prometheus rules	Rule Prometheus
+The rules need a Prometheus or Loki data source to read from. Ask an admin to add one.	Rule butuh data source Prometheus atau Loki untuk dibaca. Minta admin menambahkannya.
+Data source the rules read	Data source yang dibaca rule
+Data source recorded metrics are written to	Data source tempat metrik rekaman ditulis
+The same one	Yang sama
+Folder name	Nama folder
+Rule file, YAML or JSON	Berkas rule, YAML atau JSON
+Import paused, so nothing fires before you have looked	Impor dalam keadaan jeda, supaya tidak ada yang firing sebelum kamu cek
+Import the file	Impor berkas
+Import from the data source	Impor dari data source
+Receivers become contact points, time intervals become mute timings, and the route tree is put under your root policy. It takes only the alerts that carry the label below. Nothing existing is replaced, and nothing is imported when one part cannot be.	Receiver menjadi contact point, time interval menjadi mute timing, dan pohon route ditaruh di bawah root policy. Pohon itu hanya menerima alert dengan label di bawah. Yang sudah ada tidak diganti, dan tidak ada yang diimpor bila satu bagian saja tidak bisa.
+Label that picks the imported policy	Label yang memilih policy hasil impor
+source	source
+Its value	Nilainya
+alertmanager	alertmanager
+Configuration, YAML	Konfigurasi, YAML
+Import the configuration	Impor konfigurasi
+Alerts | Zenith	Alert | Zenith
+Alerts	Alert
+Deleted rules	Rule terhapus
+Title or label	Judul atau label
+State	Status
+Any folder	Folder apa pun
+Kind of rule	Jenis rule
+Rules	Rule
+No rule matches.	Tidak ada rule yang cocok.
+Show all rules	Tampilkan semua rule
+No rule yet, so nothing can raise an alert. Add a rule to start watching.	Belum ada rule, jadi tidak ada yang bisa memicu alert. Tambahkan rule untuk mulai memantau.
+No rule yet, so nothing can raise an alert. An editor of a folder can add one.	Belum ada rule, jadi tidak ada yang bisa memicu alert. Editor sebuah folder bisa menambahkannya.
+every {}	setiap {}
+Records a metric	Merekam metrik
+Resume	Lanjutkan
+Pause	Jeda
+Yes, delete this rule	Ya, hapus rule ini
+Firing now	Sedang firing
+Nothing fires right now.	Saat ini tidak ada yang firing.
+Notification policies | Zenith	Notification policy | Zenith
+Notification policies	Notification policy
+Earlier versions of the notification settings	Versi pengaturan notifikasi sebelumnya
+Policy trees	Pohon policy
+Default tree	Pohon bawaan
+New tree	Pohon baru
+Add tree	Tambah pohon
+Only alerts of rules that name the tree {} go through it.	Hanya alert dari rule yang menyebut pohon {} yang melewatinya.
+An alert goes down the tree to the first policy whose matchers it meets. What a policy leaves open it takes from the one above.	Alert turun menelusuri pohon ke policy pertama yang matcher-nya cocok. Yang dibiarkan kosong oleh sebuah policy diambil dari yang di atasnya.
+Policy, level {}	Policy, tingkat {}
+Every alert	Semua alert
+Every remaining alert	Semua alert sisanya
+inherited	diwarisi
+Grouped by	Dikelompokkan menurut
+Silent during	Diam selama
+Sends only during	Hanya mengirim selama
+After a match	Setelah cocok
+the policies below it in the list are tried too	policy di bawahnya dalam daftar juga dicoba
+Add policy inside	Tambah policy di dalam
+Move up	Naikkan
+Move down	Turunkan
+Yes, delete it and what is inside	Ya, hapus beserta isinya
+Delete tree	Hapus pohon
+Yes, delete the tree {}	Ya, hapus pohon {}
+Reset all policies	Reset semua policy
+Yes, go back to the default policy	Ya, kembali ke policy bawaan
+New policy	Policy baru
+Edit policy	Ubah policy
+Edit the top policy	Ubah policy teratas
+Matchers, one per line, such as team="db". All of them must hold	Matcher, satu per baris, misalnya team="db". Semuanya harus terpenuhi
+Same as the policy above	Sama dengan policy di atasnya
+Group by these labels, separated by commas. Empty inherits	Kelompokkan menurut label ini, dipisah koma. Kosong berarti mewarisi
+Wait before the first message, such as 30s. Empty inherits	Tunggu sebelum pesan pertama, misalnya 30s. Kosong berarti mewarisi
+Wait between messages about changes, such as 5m	Jeda antar pesan tentang perubahan, misalnya 5m
+Repeat an unchanged message every, such as 4h	Ulangi pesan yang tidak berubah setiap, misalnya 4h
+Also try the policies below after this one matches	Coba juga policy di bawahnya setelah yang ini cocok
+Save policy	Simpan policy
+Rule requirements | Zenith	Syarat rule | Zenith
+Rule requirements	Syarat rule
+An alert rule without these cannot be saved or imported. Rules already stored keep working.	Alert rule tanpa ini tidak bisa disimpan atau diimpor. Rule yang sudah tersimpan tetap jalan.
+Required labels, separated by commas	Label wajib, dipisah koma
+team, severity	team, severity
+Required annotations, separated by commas	Anotasi wajib, dipisah koma
+summary, runbook_url	summary, runbook_url
+Earlier versions	Versi sebelumnya
+Alerts of this rule	Alert dari rule ini
+A paused rule is not checked. Resume it to see alerts.	Rule yang dijeda tidak diperiksa. Lanjutkan untuk melihat alert.
+No alert yet. They appear after the first check.	Belum ada alert. Muncul setelah pemeriksaan pertama.
+Queries	Query
+, this is the condition	, ini kondisinya
+Label {}	Label {}
+Annotation {}	Anotasi {}
+Notifications sent | Zenith	Notifikasi terkirim | Zenith
+Notifications sent	Notifikasi terkirim
+Any contact point	Contact point apa pun
+Outcome	Hasil
+Any outcome	Hasil apa pun
+Arrived	Sampai
+Failed	Gagal
+Nothing was sent in the last 30 days. A message shows up here once an alert reaches a contact point.	Tidak ada yang dikirim dalam 30 hari terakhir. Pesan muncul di sini setelah alert mencapai contact point.
+No message matches.	Tidak ada pesan yang cocok.
+{}, {} alert	{}, {} alert
+Only the newest 200 messages are listed. Filter to see older ones of one contact point.	Hanya 200 pesan terbaru yang ditampilkan. Saring untuk melihat yang lebih lama dari satu contact point.
+New silence	Silence baru
+This silence has ended. Saving it with a later end starts it again.	Silence ini sudah berakhir. Menyimpannya dengan waktu akhir yang lebih nanti akan memulainya lagi.
+Matchers, one per line, such as team="db" or host=~"web.*"	Matcher, satu per baris, misalnya team="db" atau host=~"web.*"
+Starts, UTC. Empty means now	Mulai, UTC. Kosong berarti sekarang
+Ends, UTC. Empty uses the duration	Berakhir, UTC. Kosong memakai durasi
+Duration, such as 2h or 1d	Durasi, misalnya 2h atau 1d
+Why	Alasan
+Save silence	Simpan silence
+Show matching alerts	Tampilkan alert yang cocok
+Firing alerts it matches now	Alert firing yang cocok sekarang
+None. It still applies to alerts that start later.	Tidak ada. Tetap berlaku untuk alert yang mulai nanti.
+Silences | Zenith	Silence | Zenith
+Silences	Silence
+No silence yet. A silence holds back notifications for matching alerts for a while, the rules keep being checked.	Belum ada silence. Silence menahan notifikasi untuk alert yang cocok selama sementara waktu, rule-nya tetap diperiksa.
+to	sampai
+by {}	oleh {}
+End now	Akhiri sekarang
+, silence {}	, silence {}
+New rule group	Group rule baru
+Edit rule group	Ubah group rule
+Namespace	Namespace
+Rule group, YAML	Group rule, YAML
+Save group	Simpan group
+Edit group	Ubah group
+Source rules | Zenith	Rule di sumber | Zenith
+Source rules	Rule di sumber
+Rules that Prometheus, Mimir and Loki data sources evaluate themselves.	Rule yang dievaluasi sendiri oleh data source Prometheus, Mimir, dan Loki.
+No Prometheus or Loki data source is open to you.	Tidak ada data source Prometheus atau Loki yang terbuka untukmu.
+New group	Group baru
+in {}	di {}
+No rule groups.	Tidak ada group rule.
+Keep a copy that Zenith evaluates	Simpan salinan yang dievaluasi Zenith
+Every 5 minutes the rules of one data source are imported below a folder. Imported groups there that the source no longer has are removed, so use a folder only for this.	Setiap 5 menit, rule dari satu data source diimpor ke bawah sebuah folder. Group impor di sana yang sudah tidak ada di sumber dihapus, jadi pakai folder khusus untuk ini.
+Last synced	Terakhir disinkronkan
+Data source	Data source
+None, do not sync	Tidak ada, jangan sinkronkan
+Alerting	Alerting
+New template	Template baru
+Template. Use it in a contact point field as	Template. Pakai di isian contact point sebagai
+Save template	Simpan template
+Message templates | Zenith	Template pesan | Zenith
+Message templates	Template pesan
+No template yet. Contact points use a standard title and text.	Belum ada template. Contact point memakai judul dan teks standar.
+Add a template to write your own.	Tambahkan template untuk menulis sendiri.
+New mute timing	Mute timing baru
+It mutes when any box matches. Inside a box every filled field must match, an empty field matches always.	Membisukan bila salah satu kotak cocok. Dalam satu kotak semua isian yang diisi harus cocok, isian kosong selalu cocok.
+Another interval	Interval lain
+Interval {}	Interval {}
+This interval has no limit, so it mutes always.	Interval ini tanpa batas, jadi selalu membisukan.
+Times, such as 00:00-09:00, 17:00-24:00	Jam, misalnya 00:00-09:00, 17:00-24:00
+Weekdays, such as saturday, monday:friday	Hari, misalnya saturday, monday:friday
+Days of the month, such as 1:7 or -3:-1	Tanggal dalam bulan, misalnya 1:7 atau -3:-1
+Months, such as may:august	Bulan, misalnya may:august
+Years, such as 2026:2028	Tahun, misalnya 2026:2028
+Time zone, such as Asia/Jakarta. Empty means UTC	Zona waktu, misalnya Asia/Jakarta. Kosong berarti UTC
+Save mute timing	Simpan mute timing
+Mute timings | Zenith	Mute timing | Zenith
+No mute timing yet. Add one for nights or weekends, then pick it in a notification policy.	Belum ada mute timing. Tambahkan untuk malam atau akhir pekan, lalu pilih di notification policy.
+Versions of {}	Versi dari {}
+No deleted rule is kept. A rule shows up here for 30 days after it is deleted, unless the server keeps them for another time.	Tidak ada rule terhapus yang disimpan. Rule muncul di sini selama 30 hari setelah dihapus, kecuali server menyimpannya untuk waktu lain.
+Deleted	Dihapus
+Go back to this	Kembali ke versi ini
+Zenith	Zenith
+Skip to content	Lewati ke isi
+Main	Utama
+Switch org, current:	Ganti org, saat ini:
+Dark theme	Tema gelap
+Bookmarks	Bookmark
+Signed in as	Masuk sebagai
+Menu and bookmarks	Menu dan bookmark
+Menu and bookmarks | Zenith	Menu dan bookmark | Zenith
+These choices are yours alone, in this org.	Pilihan ini hanya milikmu, di org ini.
+Leave out of the menu	Keluarkan dari menu
+You can still open these pages through Find.	Halaman ini masih bisa dibuka lewat Cari.
+Link under the menu	Tautan di bawah menu
+Unit: {}	Satuan: {}
+No data	Tidak ada data
+{} over the period	{} selama periode
+Trend of {} over the period	Tren {} selama periode
+{} of the period	{} dari periode
+at	pada
+No data for this period	Tidak ada data untuk periode ini
+, bar chart	, grafik batang
+, line chart	, grafik garis
+Threshold {}	Ambang {}
+Times in	Waktu dalam
+UTC	UTC
+Hatched areas have no data.	Area berarsir tidak punya data.
+Legend	Legenda
+no data	tidak ada data
+Annotations ({})	Anotasi ({})
+Data table	Tabel data
+Category	Kategori
+Time (	Waktu (
+Chart samples | Zenith	Contoh grafik | Zenith
+Chart samples	Contoh grafik
+Made-up readings that show how Zenith draws data. None of it comes from your systems.	Data rekaan yang menunjukkan cara Zenith menggambar data. Tidak satu pun berasal dari sistemmu.
+Check a dashboard | Zenith	Periksa dashboard | Zenith
+Dashboards	Dashboard
+Check a dashboard	Periksa dashboard
+See which metrics of a dashboard a Prometheus source does not have, before someone finds the empty panels.	Lihat metrik dashboard mana yang tidak dimiliki sumber Prometheus, sebelum ada yang menemukan panel kosong.
+This needs a dashboard and a Prometheus source.	Ini butuh sebuah dashboard dan sumber Prometheus.
+Dashboard	Dashboard
+Check	Periksa
+{} of {} metrics are there	{} dari {} metrik ada
+No panel of this dashboard asks this source for anything.	Tidak ada panel di dashboard ini yang meminta apa pun ke sumber ini.
+Every metric that {} queries name exists in {}. Metrics picked by a variable are not checked.	Semua metrik yang disebut {} query ada di {}. Metrik yang dipilih lewat variabel tidak diperiksa.
+Panel	Panel
+Missing in {}	Tidak ada di {}
+Panel {}	Panel {}
+Back to custom APIs	Kembali ke API kustom
+/api/custom/apis/{}	/api/custom/apis/{}
+Kinds	Jenis
+No kind yet, so this API holds no objects.	Belum ada jenis, jadi API ini belum menampung objek.
+/api/custom/apis/{}/{}	/api/custom/apis/{}/{}
+Declare a kind	Deklarasikan jenis
+Kind, letters and digits, such as Runbook	Jenis, huruf dan angka, misalnya Runbook
+Name in addresses, such as runbooks	Nama di alamat, misalnya runbooks
+Schema of spec, JSON Schema	Schema untuk spec, JSON Schema
+Declare kind	Deklarasikan jenis
+Save API	Simpan API
+Remove this API	Hapus API ini
+Remove its kinds first.	Hapus dulu jenis-jenisnya.
+Remove {}	Hapus {}
+Remove API	Hapus API
+Custom APIs | Zenith	API kustom | Zenith
+An API groups kinds of objects. Each kind has a schema that its objects must fit.	API mengelompokkan jenis objek. Tiap jenis punya schema yang harus dipenuhi objeknya.
+No custom API yet.	Belum ada API kustom.
+New API	API baru
+Name in addresses: lower case letters, digits and -	Nama di alamat: huruf kecil, angka, dan -
+Declare API	Deklarasikan API
+Back to the API	Kembali ke API
+Kind, letters and digits	Jenis, huruf dan angka
+Schema of spec, JSON Schema. Every stored object must fit it	Schema untuk spec, JSON Schema. Semua objek yang disimpan harus memenuhinya
+Save kind	Simpan jenis
+Remove this kind	Hapus jenis ini
+Delete its objects first.	Hapus dulu objek-objeknya.
+Remove kind	Hapus jenis
+Time range:	Rentang waktu:
+Time range	Rentang waktu
+Choose dates	Pilih tanggal
+From,	Dari,
+Show	Tampilkan
+Refresh:	Segarkan:
+off	mati
+Off	Mati
+Every {}	Setiap {}
+Views	Tampilan
+shared	dibagikan
+Save what is shown as	Simpan yang tampil sebagai
+Shared	Dibagikan
+Save view	Simpan tampilan
+Share	Bagikan
+Link to this time range	Tautan ke rentang waktu ini
+Export as JSON	Ekspor sebagai JSON
+Export in the version 2 schema	Ekspor dengan schema versi 2
+Diagnostics: queries, timings and errors	Diagnostik: query, waktu, dan error
+Picture of the dashboard	Gambar dashboard
+Snapshot of what is shown	Snapshot dari yang tampil
+New alert rule from this panel	Alert rule baru dari panel ini
+Picture of this panel	Gambar panel ini
+Embed this panel in a page on the same site	Sematkan panel ini di halaman pada situs yang sama
+Manage	Kelola
+Folder, name and removal	Folder, nama, dan penghapusan
+Add panel	Tambah panel
+Links	Tautan
+Variables	Variabel
+{}, filter {}	{}, filter {}
+label=value	label=value
+Apply	Terapkan
+Annotations	Anotasi
+Annotations:	Anotasi:
+on	nyala
+Draft: not listed for others yet.	Draf: belum tampil untuk orang lain.
+Publish	Terbitkan
+This dashboard was saved elsewhere.	Dashboard ini disimpan di tempat lain.
+Reload to see it	Muat ulang untuk melihatnya
+Add this panel to	Tambahkan panel ini ke
+Add to notebook	Tambah ke notebook
+How this panel is shown	Cara panel ini ditampilkan
+Show as	Tampilkan sebagai
+As saved	Seperti tersimpan
+Lines	Garis
+Bars	Batang
+One value	Satu nilai
+Table	Tabel
+Below	Di bawah
+Beside	Di samping
+Hidden	Tersembunyi
+Stacking	Penumpukan
+Added up	Dijumlahkan
+Share of the whole	Porsi dari keseluruhan
+Diagnostics of this panel	Diagnostik panel ini
+Tabs	Tab
+Hidden by their rules:	Disembunyikan oleh rule-nya:
+Untitled panel	Panel tanpa judul
+Read at	Dibaca pada
+, times in	, waktu dalam
+This dashboard has no panels yet.	Dashboard ini belum punya panel.
+Add one to see data here.	Tambahkan satu untuk melihat data di sini.
+New folder	Folder baru
+Manage folder	Kelola folder
+New dashboard	Dashboard baru
+More about dashboards	Lainnya tentang dashboard
+Playlists	Playlist
+Library panels	Library panel
+Snapshots	Snapshot
+Scopes	Scope
+Import	Impor
+Recently deleted	Baru dihapus
+Find by title or panel	Cari menurut judul atau panel
+Starred	Berbintang
+, remove star from this folder	, hapus bintang dari folder ini
+Star	Beri bintang
+this folder	folder ini
+Shared variables of this folder	Variabel bersama folder ini
+Alert rules of this folder	Alert rule folder ini
+Library panels of this folder	Library panel folder ini
+Tagged	Bertag
+Folders	Folder
+Recently viewed	Baru dilihat
+All dashboards	Semua dashboard
+No dashboard matches.	Tidak ada dashboard yang cocok.
+No dashboards here yet.	Belum ada dashboard di sini.
+In	Di
+With the panel	Dengan panel
+, remove star from {}	, hapus bintang dari {}
+Only the first 200 are listed. Find by title to narrow them down.	Hanya 200 pertama yang ditampilkan. Cari menurut judul untuk mempersempit.
+Edit panel	Ubah panel
+Back to {}	Kembali ke {}
+Save panel	Simpan panel
+More	Lainnya
+Unlink from the library panel	Lepaskan dari library panel
+Save as a library panel	Simpan sebagai library panel
+Remove panel	Hapus panel
+The panel is drawn here after Preview.	Panel digambar di sini setelah Pratinjau.
+This panel follows a library panel. Its size and position are set here, what it shows comes from the library.	Panel ini mengikuti library panel. Ukuran dan posisinya diatur di sini, isinya berasal dari library.
+Text	Teks
+Read the text as	Baca teks sebagai
+None chosen	Belum dipilih
+{} (kept as it is)	{} (dibiarkan apa adanya)
+Panel to borrow from	Panel yang dipinjam
+Choose a panel	Pilih panel
+With its transformations	Beserta transformasinya
+Another query	Query lain
+SQL expression {}	Ekspresi SQL {}
+Query {}	Query {}
+Source of query {}	Sumber query {}
+Position	Posisi
+Add a copy	Tambah salinan
+Add an SQL expression	Tambah ekspresi SQL
+SQL, reading the queries above as tables A, B and so on	SQL, membaca query di atas sebagai tabel A, B, dan seterusnya
+Add query	Tambah query
+Transformations	Transformasi
+They change the query results in this order, before the panel draws them. Options without a box are a JSON object.	Mengubah hasil query sesuai urutan ini, sebelum panel menggambarnya. Opsi tanpa kotak berupa objek JSON.
+Add a transformation	Tambah transformasi
+Transformation {}	Transformasi {}
+Action	Aksi
+None	Tidak ada
+Other options, as JSON	Opsi lain, sebagai JSON
+Switched off	Dimatikan
+Panel options	Opsi panel
+Follow a library panel	Ikuti library panel
+No, set it up below	Tidak, atur di bawah
+Closed when the dashboard opens	Tertutup saat dashboard dibuka
+Unit, such as ms, percent or bytes	Satuan, misalnya ms, percent, atau bytes
+Size and position	Ukuran dan posisi
+The grid is 24 columns wide and its rows are 30 pixels high. Panels move up into free space. On narrow screens they follow each other in reading order.	Grid lebarnya 24 kolom dan tiap baris setinggi 30 piksel. Panel naik mengisi ruang kosong. Di layar sempit panel berurutan sesuai urutan baca.
+Width in columns	Lebar dalam kolom
+Height in rows	Tinggi dalam baris
+Grow to fit what it shows	Membesar mengikuti isinya
+Starts at column	Mulai di kolom
+Starts at row	Mulai di baris
+Tab	Tab
+Panels with the same tab name share a tab. Leave it empty to show the panel on every tab.	Panel dengan nama tab yang sama berbagi tab. Kosongkan agar panel tampil di semua tab.
+Relative time, such as 1h	Waktu relatif, misalnya 1h
+Shift into the past, such as 1d	Geser ke masa lalu, misalnya 1d
+Do not say so on the panel	Jangan tuliskan itu di panel
+Show or hide	Tampilkan atau sembunyikan
+This panel	Panel ini
+is always shown	selalu ditampilkan
+is shown when	ditampilkan saat
+is hidden when	disembunyikan saat
+Matching	Kecocokan
+every rule below	semua rule di bawah
+any rule below	salah satu rule di bawah
+Variable	Variabel
+Comparison	Perbandingan
+equals	sama dengan
+does not equal	tidak sama dengan
+matches pattern	cocok dengan pola
+does not match pattern	tidak cocok dengan pola
+Time range is at most, such as 7d	Rentang waktu paling lama, misalnya 7d
+Query results	Hasil query
+are not checked	tidak diperiksa
+have data	ada datanya
+are empty	kosong
+This panel has a show or hide rule with several items of one kind. Change it in the dashboard JSON.	Panel ini punya rule tampil atau sembunyi dengan beberapa item sejenis. Ubah di JSON dashboard.
+Go to Now	Ke Sekarang
+Explore | Zenith	Explore | Zenith
+Explore	Explore
+Browse metric names	Jelajahi nama metrik
+Browse logs	Jelajahi log
+Saved queries	Query tersimpan
+Notebooks	Notebook
+No source to ask yet. An editor adds one first, on the Sources page or through the data source API.	Belum ada sumber untuk ditanya. Editor menambahkannya dulu, di halaman Sumber atau lewat API data source.
+Run query	Jalankan query
+Trace	Trace
+Started	Dimulai
+Duration	Durasi
+Searching	Mencari
+Save this query	Simpan query ini
+Share with this org	Bagikan ke org ini
+Save query	Simpan query
+Add to a dashboard	Tambah ke dashboard
+Panel title	Judul panel
+Your earlier queries	Query kamu sebelumnya
+Starred only	Hanya yang berbintang
+Nothing starred yet. Star a query to keep it at hand.	Belum ada yang berbintang. Beri bintang pada query agar mudah dijangkau.
+Queries you run appear here.	Query yang kamu jalankan muncul di sini.
+(empty query)	(query kosong)
+, remove star	, hapus bintang
+Forget	Lupakan
+Metric names | Zenith	Nama metrik | Zenith
+Back to Explore	Kembali ke Explore
+Metric names	Nama metrik
+No Prometheus source to ask. Add one under Sources.	Tidak ada sumber Prometheus untuk ditanya. Tambahkan di Sumber.
+Name holds	Nama mengandung
+Narrow the names	Persempit nama
+Prefixes	Awalan
+Has the label	Punya label
+No metric name matches.	Tidak ada nama metrik yang cocok.
+{} of {} names.	{} dari {} nama.
+Searching older traces	Mencari trace yang lebih lama
+Find | Zenith	Cari | Zenith
+Name or tag	Nama atau tag
+Dashboards, folders, alert rules, sources and pages. Press Ctrl K or Command K on any page to come here.	Dashboard, folder, alert rule, sumber, dan halaman. Tekan Ctrl K atau Command K di halaman mana pun untuk ke sini.
+Nothing has “{}” in its name.	Tidak ada yang namanya mengandung “{}”.
+Manage {} | Zenith	Kelola {} | Zenith
+Manage {}	Kelola {}
+Back to folder	Kembali ke folder
+New folder inside this one	Folder baru di dalam folder ini
+Rename	Ganti nama
+Inside	Di dalam
+No folder	Tanpa folder
+Move folder	Pindahkan folder
+Delete folder	Hapus folder
+It holds {} dashboards and {} folders. Deleted dashboards stay in	Berisi {} dashboard dan {} folder. Dashboard yang dihapus tetap ada di
+for 30 days, folders do not.	selama 30 hari, folder tidak.
+Delete the dashboards inside too	Hapus juga dashboard di dalamnya
+I want to delete {}	Saya ingin menghapus {}
+New folder | Zenith	Folder baru | Zenith
+Create folder	Buat folder
+(view only)	(hanya lihat)
+Repositories | Zenith	Repositori | Zenith
+Dashboard files of a Git repository, read on a schedule. The repository wins: a change made here is overwritten when the file differs. A dashboard it created is deleted when its file is gone, and can be restored for 30 days.	Berkas dashboard dari repositori Git, dibaca sesuai jadwal. Repositori yang menang: perubahan di sini ditimpa bila berkasnya berbeda. Dashboard yang dibuatnya dihapus saat berkasnya hilang, dan bisa dipulihkan selama 30 hari.
+No repository is read yet. Add one below.	Belum ada repositori yang dibaca. Tambahkan di bawah.
+Every {} minutes	Setiap {} menit
+Path {}	Path {}
+Into {}	Ke {}
+Read {}: {}	Dibaca {}: {}
+Not read yet.	Belum dibaca.
+Read now	Baca sekarang
+Stop reading	Berhenti membaca
+Add a repository	Tambah repositori
+Kind	Jenis
+Git address ending in .git, or an archive address to read only	Alamat Git berakhiran .git, atau alamat arsip untuk hanya baca
+GitHub repository, read and write	Repositori GitHub, baca dan tulis
+Folder of the server, superadmin only	Folder di server, hanya superadmin
+Address of the repository or .tar.gz archive, or the folder name	Alamat repositori atau arsip .tar.gz, atau nama folder
+https://codeload.github.com/team/boards/tar.gz/refs/heads/main	https://codeload.github.com/team/boards/tar.gz/refs/heads/main
+Branch of a repository	Branch repositori
+main	main
+Access token, for a private repository	Token akses, untuk repositori privat
+Folder in the repository	Folder di repositori
+Empty for all of it	Kosongkan untuk semuanya
+Put dashboards into the folder	Taruh dashboard ke folder
+Empty for the top level	Kosongkan untuk tingkat teratas
+Read every, in minutes	Baca setiap, dalam menit
+Add	Tambah
+Menu of	Menu
+this panel	panel ini
+View alone	Lihat sendiri
+Broken now | Zenith	Rusak sekarang | Zenith
+Broken now	Rusak sekarang
+See the rules that are checked	Lihat rule yang diperiksa
+Nothing in {} is being watched yet	Belum ada yang dipantau di {}
+When alert rules run, each failure is listed here with when it started and where to look.	Saat alert rule berjalan, tiap kegagalan terdaftar di sini beserta kapan mulai dan di mana harus melihat.
+Until then, an empty list does not mean all is well.	Sebelum itu, daftar kosong tidak berarti semuanya baik.
+Recently deleted | Zenith	Baru dihapus | Zenith
+A deleted dashboard stays here for 30 days. Its history comes back with it, its stars, public link and annotations do not.	Dashboard yang dihapus tetap di sini selama 30 hari. Riwayatnya kembali bersamanya, bintang, tautan publik, dan anotasinya tidak.
+Nothing here. A dashboard you delete shows up on this page.	Tidak ada apa-apa. Dashboard yang kamu hapus muncul di halaman ini.
+Deleted {}	Dihapus {}
+Days left: {}	Sisa hari: {}
+Delete for good	Hapus permanen
+Delete {}, there is no way back	Hapus {}, tidak bisa dibatalkan
+Import dashboard | Zenith	Impor dashboard | Zenith
+Import a dashboard	Impor dashboard
+Dashboard JSON	JSON dashboard
+This file was exported with placeholders. Choose the source for each.	Berkas ini diekspor dengan placeholder. Pilih sumber untuk masing-masing.
+Replace a dashboard with the same uid or title	Ganti dashboard dengan uid atau judul yang sama
+Library panels | Zenith	Library panel | Zenith
+Shared variables	Variabel bersama
+No library panels yet. A library panel is one panel shared by several dashboards.	Belum ada library panel. Library panel adalah satu panel yang dipakai bersama beberapa dashboard.
+In {}	Di {}
+Dashboards using it: {}	Dashboard yang memakainya: {}
+Rename or delete	Ganti nama atau hapus
+{} | {} | Zenith	{} | {} | Zenith
+Playlist	Playlist
+{} of {}, {} seconds each	{} dari {}, masing-masing {} detik
+Previous	Sebelumnya
+Next	Berikutnya
+Stop	Berhenti
+Back to playlists	Kembali ke playlist
+Play	Putar
+Time on each dashboard, such as 30s or 5m	Waktu di tiap dashboard, misalnya 30s atau 5m
+Save playlist	Simpan playlist
+Delete this playlist	Hapus playlist ini
+Delete playlist	Hapus playlist
+Dashboards in order, one per line: a uid, or tag:name	Dashboard berurutan, satu per baris: uid, atau tag:name
+Dashboard uids	Uid dashboard
+Playlists | Zenith	Playlist | Zenith
+No playlists yet. A playlist shows dashboards one after another, for a screen on the wall.	Belum ada playlist. Playlist menampilkan dashboard bergantian, untuk layar di dinding.
+New playlist	Playlist baru
+Create playlist	Buat playlist
+Profile | Zenith	Profil | Zenith
+Profile	Profil
+{}, {}. Your name and email come from Orbit.	{}, {}. Nama dan email berasal dari Orbit.
+Switch	Pindah
+You are in no team of this org.	Kamu tidak ada di tim mana pun di org ini.
+Preferences	Preferensi
+Save preferences	Simpan preferensi
+{} used,	{} terpakai,
+no limit	tanpa batas
+limit {}	batas {}
+Public links | Zenith	Tautan publik | Zenith
+Public links	Tautan publik
+A public link lets someone without an account read one dashboard. Visitors never see its queries.	Tautan publik memungkinkan orang tanpa akun membaca satu dashboard. Pengunjung tidak pernah melihat query-nya.
+No dashboard is public.	Tidak ada dashboard yang publik.
+Open to anyone with the link	Terbuka bagi siapa saja yang punya tautan
+Paused	Dijeda
+Delete link	Hapus tautan
+Make public	Jadikan publik
+Create link	Buat tautan
+Snapshot | Zenith	Snapshot | Zenith
+Back to snapshots	Kembali ke snapshot
+Taken {}. This is the stored copy, it does not change with the dashboard.	Diambil {}. Ini salinan yang tersimpan, tidak berubah mengikuti dashboard.
+Delete this snapshot	Hapus snapshot ini
+Delete it	Hapus
+Delete snapshot	Hapus snapshot
+Snapshots | Zenith	Snapshot | Zenith
+No snapshots yet. A snapshot is a copy of a dashboard as it was, made from the Share menu of a dashboard.	Belum ada snapshot. Snapshot adalah salinan dashboard pada satu saat, dibuat dari menu Bagikan sebuah dashboard.
+Unnamed snapshot	Snapshot tanpa nama
+Taken {}	Diambil {}
+(opens in a new tab)	(terbuka di tab baru)
+Logs | Zenith	Log | Zenith
+Logs	Log
+No Loki source to ask. Add one under Sources.	Tidak ada sumber Loki untuk ditanya. Tambahkan di Sumber.
+Another label	Label lain
+level=error	level=error
+Value holds	Nilai mengandung
+Line holds	Baris mengandung
+Other values	Nilai lain
+Open in Explore	Buka di Explore
+No lines in this time range.	Tidak ada baris dalam rentang waktu ini.
+{} of {} values of {}.	{} dari {} nilai {}.
+Logs settings | Zenith	Pengaturan log | Zenith
+Logs settings	Pengaturan log
+For you	Untukmu
+Labels shown as columns	Label yang ditampilkan sebagai kolom
+level, trace_id	level, trace_id
+Wrap long lines	Bungkus baris panjang
+Lay out JSON lines	Rapikan baris JSON
+Save for me	Simpan untuk saya
+For this org	Untuk org ini
+Labels to start with, one per line, and the values to list first	Label awal, satu per baris, dan nilai yang ditaruh paling atas
+service_name: api, web	service_name: api, web
+Columns for lines with these labels, one set per line	Kolom untuk baris dengan label ini, satu set per baris
+service_name=api: level, trace_id	service_name=api: level, trace_id
+Columns for all other lines	Kolom untuk semua baris lain
+Save for everyone	Simpan untuk semua
+Back to dashboard	Kembali ke dashboard
+Add to starred	Tambah ke bintang
+Remove from starred	Hapus dari bintang
+Tags, separated by commas	Tag, dipisah koma
+Save tags	Simpan tag
+Move dashboard	Pindahkan dashboard
+Short link:	Tautan pendek:
+Make a short link	Buat tautan pendek
+New annotation	Anotasi baru
+Its tags, separated by commas	Tag-nya, dipisah koma
+When, in UTC. Empty is now.	Kapan, dalam UTC. Kosong berarti sekarang.
+Add annotation	Tambah anotasi
+annotation {}	anotasi {}
+Delete dashboard	Hapus dashboard
+It stays in	Tetap ada di
+for 30 days.	selama 30 hari.
+New dashboard | Zenith	Dashboard baru | Zenith
+Keep as a draft, out of lists and search until published	Simpan sebagai draf, tidak muncul di daftar dan pencarian sampai diterbitkan
+Create	Buat
+Or start from a ready-made one	Atau mulai dari yang sudah jadi
+on {}	di {}
+{} Uses {}.	{} Memakai {}.
+All notebooks	Semua notebook
+Edit notebook	Ubah notebook
+Cell {}, {}	Sel {}, {}
+Code	Kode
+Markdown	Markdown
+Folded when read	Terlipat saat dibaca
+Remove cell {}	Hapus sel {}
+Add text	Tambah teks
+Add code	Tambah kode
+Save and read	Simpan dan baca
+Delete this notebook	Hapus notebook ini
+This notebook is empty.	Notebook ini kosong.
+Nothing to run: the query is empty or its source is not open to you.	Tidak ada yang dijalankan: query kosong atau sumbernya tidak terbuka untukmu.
+Comments ({})	Komentar ({})
+Remove comment	Hapus komentar
+Comment	Komentar
+Add comment	Tambah komentar
+Notebooks | Zenith	Notebook | Zenith
+No notebooks yet. A notebook mixes notes and queries on one page, for example to work through an incident.	Belum ada notebook. Notebook menggabungkan catatan dan query dalam satu halaman, misalnya untuk menelusuri insiden.
+New notebook	Notebook baru
+alerts, open the alert list	alert, buka daftar alert
+alerts match	alert cocok
+No alerts match this panel	Tidak ada alert yang cocok dengan panel ini
+alerts	alert
+More groups exist than this panel shows.	Ada lebih banyak group daripada yang ditampilkan panel ini.
+Alerts: {}	Alert: {}
+Showing the first {}. More exist.	Menampilkan {} pertama. Masih ada lagi.
+More rules match than this panel shows.	Lebih banyak rule cocok daripada yang ditampilkan panel ini.
+No annotations match this panel	Tidak ada anotasi yang cocok dengan panel ini
+More annotations match than this panel shows.	Lebih banyak anotasi cocok daripada yang ditampilkan panel ini.
+{} elements, listed in the table below.	{} elemen, terdaftar di tabel di bawah.
+Only the first 100 elements are drawn.	Hanya 100 elemen pertama yang digambar.
+Element	Elemen
+Shows	Menampilkan
+Connects to	Terhubung ke
+Canvas elements	Elemen canvas
+With a pointer, drag an element to move it or its corner to resize it. With a keyboard, use the number boxes. Changes apply when the panel is saved or previewed. Elements inside frames move with their frame.	Dengan pointer, seret elemen untuk memindahkannya atau sudutnya untuk mengubah ukuran. Dengan keyboard, pakai kotak angka. Perubahan berlaku saat panel disimpan atau dipratinjau. Elemen di dalam frame bergerak bersama frame-nya.
+Add an element	Tambah elemen
+Nothing	Tidak ada
+Fixed text	Teks tetap
+Or the column or series to show	Atau kolom atau series yang ditampilkan
+Picture address, for images and icons	Alamat gambar, untuk gambar dan ikon
+Top	Atas
+Width	Lebar
+Height	Tinggi
+Connects to, names separated by commas	Terhubung ke, nama dipisah koma
+Order, higher is drawn over lower	Urutan, yang lebih tinggi digambar di atas yang rendah
+This list is set to show nothing. Turn on starred or search in the panel.	Daftar ini diatur tidak menampilkan apa pun. Aktifkan berbintang atau pencarian di panel.
+No dashboards	Tidak ada dashboard
+More dashboards match than this panel shows.	Lebih banyak dashboard cocok daripada yang ditampilkan panel ini.
+This panel fails on purpose, to test how errors look.	Panel ini sengaja gagal, untuk menguji tampilan error.
+Watching the browser needs script.	Memantau browser butuh script.
+From {} to {} UTC. Results: {}.	Dari {} sampai {} UTC. Hasil: {}.
+Column	Kolom
+Values	Nilai
+First values	Nilai pertama
+Cut short: only the first 20 results or 20000 characters are shown.	Terpotong: hanya 20 hasil pertama atau 20000 karakter yang ditampilkan.
+Options of this kind	Opsi jenis ini
+No profile for this period	Tidak ada profile untuk periode ini
+Each box is a function, under the one that called it. The table lists where time went.	Tiap kotak adalah fungsi, di bawah yang memanggilnya. Tabel mendaftar ke mana waktu habis.
+Compared with the second profile: a solid thick edge grew, a dashed edge shrank.	Dibanding profile kedua: tepi tebal penuh membesar, tepi putus-putus mengecil.
+The profile is larger than can be drawn.	Profile lebih besar daripada yang bisa digambar.
+Boxes under 0.2% are not drawn.	Kotak di bawah 0.2% tidak digambar.
+Functions by own time	Fungsi menurut waktu sendiri
+Function	Fungsi
+Own	Sendiri
+Total	Total
+Share in second	Porsi di yang kedua
+Functions not listed: {}.	Fungsi yang tidak didaftar: {}.
+World map with {} places, listed in the table below.	Peta dunia dengan {} tempat, terdaftar di tabel di bawah.
+Night at the end of the range	Malam pada akhir rentang
+Map: {}.	Peta: {}.
+Without script the tiles cover the saved view only.	Tanpa script, tile hanya menutupi tampilan tersimpan.
+The saved view is about {} km wide at its middle.	Tampilan tersimpan lebarnya sekitar {} km di tengahnya.
+Use this view in the variable {}	Pakai tampilan ini di variabel {}
+Not on the map: {}. Their position or country is not known.	Tidak ada di peta: {}. Posisi atau negaranya tidak diketahui.
+No places for this period. The query needs latitude and longitude, a geohash, or a country.	Tidak ada tempat untuk periode ini. Query butuh latitude dan longitude, geohash, atau negara.
+Only the first 500 places are drawn.	Hanya 500 tempat pertama yang digambar.
+Latitude	Latitude
+Longitude	Longitude
+Layer	Layer
+Channel {}	Channel {}
+Waiting for messages	Menunggu pesan
+Messages	Pesan
+Message to publish	Pesan yang akan dipublikasikan
+Live messages need script in the browser.	Pesan live butuh script di browser.
+No channel yet. Choose a stream or a dashboard in the panel.	Belum ada channel. Pilih stream atau dashboard di panel.
+Download these lines	Unduh baris ini
+Severity	Severity
+Line	Baris
+Link to this line	Tautan ke baris ini
+Only the newest 500 lines are shown.	Hanya 500 baris terbaru yang ditampilkan.
+Label columns left out: {}.	Kolom label yang ditinggalkan: {}.
+The feed has no entries	Feed tidak punya entri
+Picture	Gambar
+The feed has more entries. The first 20 are shown.	Feed punya lebih banyak entri. 20 pertama ditampilkan.
+No nodes to draw. The query needs columns id, or source and target.	Tidak ada node untuk digambar. Query butuh kolom id, atau source dan target.
+{} nodes and {} links, listed in the tables below.	{} node dan {} link, terdaftar di tabel di bawah.
+{} to {} {}	{} ke {} {}
+Only 100 nodes and 300 links are drawn.	Hanya 100 node dan 300 link yang digambar.
+Data tables	Tabel data
+Node	Node
+About	Tentang
+Main value	Nilai utama
+Second value	Nilai kedua
+Shares	Porsi
+Series {} to {}	Series {} sampai {}
+Only the latest 60 readings are shown.	Hanya 60 pembacaan terakhir yang ditampilkan.
+Only the first 50 series are shown.	Hanya 50 series pertama yang ditampilkan.
+{} spans, {} ms	{} span, {} ms
+No trace to draw. Query one trace by its id.	Tidak ada trace untuk digambar. Query satu trace lewat id-nya.
+{} ms	{} ms
+Critical path	Jalur kritis
+Matches the filter	Cocok dengan filter
+Starts after	Mulai setelah
+Logs of {} for this trace	Log {} untuk trace ini
+Only the first 500 spans are drawn.	Hanya 500 span pertama yang digambar.
+Thresholds at	Ambang pada
+Scale from {} to {}.	Skala dari {} sampai {}.
+Slices run clockwise from the top in the order listed.	Irisan berurutan searah jarum jam dari atas sesuai urutan daftar.
+How many readings fall in each step. The data table lists them.	Berapa banyak pembacaan jatuh di tiap langkah. Tabel data mendaftarnya.
+{} readings from {}	{} pembacaan dari {}
+Up to	Sampai
+Readings	Pembacaan
+What the strengths stand for	Arti tingkat kepekatan
+Darker means higher. Hatched cells have no data.	Lebih gelap berarti lebih tinggi. Sel berarsir tidak punya data.
+Exemplars (◆ on the map)	Exemplar (◆ di peta)
+Exemplar	Exemplar
+(fits no cell)	(tidak masuk sel mana pun)
+Lines containing	Baris yang mengandung
+Search	Cari
+Only lines with	Hanya baris dengan
+Show all labels	Tampilkan semua label
+Common labels:	Label bersama:
+No line contains that	Tidak ada baris yang mengandung itu
+Fields	Field
+Shown:	Ditampilkan:
+{} times	{} kali
+Details	Detail
+Only lines with this	Hanya baris dengan ini
+Who has access	Siapa yang punya akses
+Who	Siapa
+(from the folder above)	(dari folder di atasnya)
+Access of {}	Akses {}
+Nobody	Tidak ada
+With access	Dengan akses
+Save access	Simpan akses
+All reports	Semua laporan
+The report was sent.	Laporan sudah dikirim.
+Send it now	Kirim sekarang
+Goes to the saved recipients, with the data as it is now.	Dikirim ke penerima tersimpan, dengan data apa adanya sekarang.
+Delete this report	Hapus laporan ini
+Dashboards, 1 to 10	Dashboard, 1 sampai 10
+There is no dashboard to report yet.	Belum ada dashboard untuk dilaporkan.
+Variables of {}	Variabel {}
+name=value&name=other, empty keeps the dashboard's own	name=value&name=other, kosong memakai milik dashboard
+Data from	Data dari
+now-24h, empty for the dashboard's own range	now-24h, kosong untuk rentang dashboard sendiri
+Data to	Data sampai
+Send to	Kirim ke
+Mail addresses, separated by commas	Alamat email, dipisah koma
+Replies go to	Balasan dikirim ke
+Subject	Subjek
+The name of the report	Nama laporan
+Message	Pesan
+Attach	Lampirkan
+PDF	PDF
+CSV	CSV
+A picture of each dashboard, PNG	Gambar tiap dashboard, PNG
+A link to each dashboard	Tautan ke tiap dashboard
+PDF page	Halaman PDF
+Upright	Tegak
+Wide	Lebar
+Send by itself	Kirim otomatis
+For "Every so often": how many	Untuk "Setiap sekian": berapa
+of	dari
+First send	Kiriman pertama
+Stop after	Berhenti setelah
+Time zone of these times	Zona waktu jam ini
+UTC, or for example Asia/Jakarta	UTC, atau misalnya Asia/Jakarta
+Skip Saturdays and Sundays	Lewati Sabtu dan Minggu
+A monthly report goes out on the last day of the month	Laporan bulanan dikirim pada hari terakhir bulan
+Reports | Zenith	Laporan | Zenith
+No reports yet. A report mails the data of chosen dashboards to chosen people.	Belum ada laporan. Laporan mengirim data dashboard pilihan ke orang pilihan lewat email.
+Sends: {}	Kiriman: {}
+New report	Laporan baru
+What every PDF shows	Apa yang ditampilkan tiap PDF
+The dashboard title before each panel title	Judul dashboard sebelum tiap judul panel
+The time range of the data	Rentang waktu data
+Results	Hasil
+{} contains	{} mengandung
+Query result	Hasil query
+(up)	(naik)
+(down)	(turun)
+Trend, latest {}	Tren, terakhir {}
+{} more rows are left out.	{} baris lain tidak ditampilkan.
+No rows	Tidak ada baris
+Page {} of {}	Halaman {} dari {}
+Showing the first 500 of {} rows.	Menampilkan 500 pertama dari {} baris.
+Saved queries | Zenith	Query tersimpan | Zenith
+Every source	Semua sumber
+No saved queries yet. Run a query in	Belum ada query tersimpan. Jalankan query di
+, then save it under its result.	, lalu simpan di bawah hasilnya.
+No saved query matches.	Tidak ada query tersimpan yang cocok.
+only for you	hanya untukmu
+shared by you	dibagikan olehmu
+shared by {}	dibagikan oleh {}
+Delete query	Hapus query
+Only the first 200 are listed. Find narrows them down.	Hanya 200 pertama yang ditampilkan. Cari untuk mempersempit.
+None belong to it yet. The scope can still be chosen on any dashboard.	Belum ada yang termasuk. Scope ini tetap bisa dipilih di dashboard mana pun.
+Change this scope	Ubah scope ini
+Save scope	Simpan scope
+Delete scope	Hapus scope
+Listed under	Terdaftar di bawah
+Region	Region
+Label filters, one per line	Filter label, satu per baris
+env=prod	env=prod
+Added to every Prometheus and Loki query. Use = and !=, or =~ and !~ for a pattern.	Ditambahkan ke setiap query Prometheus dan Loki. Pakai = dan !=, atau =~ dan !~ untuk pola.
+Use it wherever nobody chose a scope	Pakai di mana pun yang tidak memilih scope
+Other links, one per line	Tautan lain, satu per baris
+Runbook | https://example.com/runbook	Runbook | https://example.com/runbook
+Dashboards that belong to it	Dashboard yang termasuk
+Scope	Scope
+Not chosen	Belum dipilih
+Scopes | Zenith	Scope | Zenith
+A scope names a part of what you watch, such as a region or a service. Choose one on a dashboard or in Explore, and every Prometheus and Loki query keeps to it.	Scope menamai bagian dari yang kamu pantau, misalnya region atau service. Pilih satu di dashboard atau di Explore, dan setiap query Prometheus dan Loki mengikutinya.
+No scopes yet.	Belum ada scope.
+No scope matches.	Tidak ada scope yang cocok.
+Default	Bawaan
+New scope	Scope baru
+Create scope	Buat scope
+Secrets | Zenith	Secret | Zenith
+A secure value is written once and never shown. Put	Nilai rahasia ditulis sekali dan tidak pernah ditampilkan. Taruh
+in a secret field of a data source or contact point to use it.	di isian rahasia data source atau contact point untuk memakainya.
+Secure values	Nilai rahasia
+No secure value yet. Add one below.	Belum ada nilai rahasia. Tambahkan di bawah.
+Version {}	Versi {}
+at {}	pada {}
+Add or change a secure value	Tambah atau ubah nilai rahasia
+Kept in	Disimpan di
+Or where it already is in the keeper, instead of a value	Atau lokasinya yang sudah ada di keeper, sebagai ganti nilai
+team/database#password	team/database#password
+Change the one of this name	Ubah yang bernama ini
+Keepers	Keeper
+Values are kept by Zenith. Add a Vault or AWS Secrets Manager to keep them there.	Nilai disimpan oleh Zenith. Tambahkan Vault atau AWS Secrets Manager untuk menyimpannya di sana.
+AWS Secrets Manager	AWS Secrets Manager
+Mount {}	Mount {}
+Test	Tes
+Add a Vault keeper	Tambah keeper Vault
+Address of Vault	Alamat Vault
+https://vault.example.com:8200	https://vault.example.com:8200
+KV version 2 mount	Mount KV versi 2
+secret	secret
+Token	Token
+Add an AWS Secrets Manager keeper	Tambah keeper AWS Secrets Manager
+eu-west-1	eu-west-1
+Access key ID	Access key ID
+Secret access key	Secret access key
+Role to assume, optional	Role yang diasumsikan, opsional
+arn:aws:iam::123456789012:role/zenith	arn:aws:iam::123456789012:role/zenith
+External ID of the role, optional	External ID role, opsional
+KMS key for new secrets, optional	Kunci KMS untuk secret baru, opsional
+Another endpoint, optional	Endpoint lain, opsional
+Settings of {} | Zenith	Pengaturan {} | Zenith
+Settings of {}	Pengaturan {}
+Folder and access	Folder dan akses
+What changed (optional)	Apa yang berubah (opsional)
+Dashboard as JSON	Dashboard sebagai JSON
+Save JSON	Simpan JSON
+Version {} is current. Times are UTC.	Versi {} adalah yang sekarang. Waktu dalam UTC.
+Versions	Versi
+Version	Versi
+By	Oleh
+Note	Catatan
+Actions	Aksi
+Compare	Bandingkan
+version {}	versi {}
+Only the newest 1000 versions are listed.	Hanya 1000 versi terbaru yang ditampilkan.
+From version {} to {}	Dari versi {} ke {}
+Nothing differs.	Tidak ada perbedaan.
+Differences	Perbedaan
+Setting	Pengaturan
+Before	Sebelum
+After	Sesudah
+Nothing here yet.	Belum ada apa-apa di sini.
+The query boxes follow the data source. Save once after choosing it.	Kotak query mengikuti data source. Simpan sekali setelah memilihnya.
+New snapshot | Zenith	Snapshot baru | Zenith
+New snapshot	Snapshot baru
+A snapshot keeps the panels as they look now, with the data they show. Queries and variables are not kept.	Snapshot menyimpan panel seperti tampilannya sekarang, beserta data yang ditampilkan. Query dan variabel tidak disimpan.
+Snapshot made.	Snapshot dibuat.
+Open the snapshot	Buka snapshot
+Keep this link to delete it later:	Simpan tautan ini untuk menghapusnya nanti:
+Make snapshot	Buat snapshot
+Open the dashboard	Buka dashboard
+Sources | Zenith	Sumber | Zenith
+Sources	Sumber
+Add source	Tambah sumber
+Correlations between sources	Korelasi antar sumber
+No sources yet, so there is nothing to chart.	Belum ada sumber, jadi tidak ada yang bisa digambar.
+Add the server that holds your metrics, logs or rows.	Tambahkan server yang menyimpan metrik, log, atau baris datamu.
+Correlations | Zenith	Korelasi | Zenith
+Back to sources	Kembali ke sumber
+Correlations	Korelasi
+A correlation turns a field in one source's results into a link to a query in another source, or to a web address.	Korelasi mengubah field pada hasil satu sumber menjadi tautan ke query di sumber lain, atau ke alamat web.
+No correlations yet.	Belum ada korelasi.
+Add a source first.	Tambahkan sumber dulu.
+From {}	Dari {}
+, field {},	, field {},
+a web address	sebuah alamat web
+Set by a provisioning file, change it there.	Diatur oleh berkas provisioning, ubah di sana.
+Link text	Teks tautan
+Field that becomes the link	Field yang menjadi tautan
+Web address	Alamat web
+Query to run	Query yang dijalankan
+Add a correlation	Tambah korelasi
+Results from	Hasil dari
+Opens	Membuka
+A query in another source	Query di sumber lain
+A web address	Alamat web
+Source the query runs on	Sumber tempat query berjalan
+Query or web address	Query atau alamat web
+Add correlation	Tambah korelasi
+{}, uid	{}, uid
+Saved.	Tersimpan.
+Saved, but the test failed.	Tersimpan, tetapi tes gagal.
+Your role can read this source. An editor can change it.	Role-mu bisa membaca sumber ini. Editor bisa mengubahnya.
+Use for new panels	Pakai untuk panel baru
+Address, such as http://prometheus:9090	Alamat, misalnya http://prometheus:9090
+Endpoint, only for a private endpoint or an emulator	Endpoint, hanya untuk private endpoint atau emulator
+Host and port, such as db.internal:5432	Host dan port, misalnya db.internal:5432
+Database	Database
+User, one that can only read	User, yang hanya bisa membaca
+Password	Kata sandi
+Stored, leave empty to keep it	Tersimpan, kosongkan untuk mempertahankannya
+Encrypt the connection	Enkripsi koneksi
+Sign in with a user and password	Masuk dengan user dan kata sandi
+Extra request headers	Header request tambahan
+Values are stored encrypted. Empty a name to remove that header.	Nilai disimpan terenkripsi. Kosongkan nama untuk menghapus header itu.
+New header name	Nama header baru
+Header name	Nama header
+New header value	Nilai header baru
+Value of {}	Nilai {}
+TLS	TLS
+Accept any server certificate	Terima sertifikat server apa pun
+Trust one more certificate authority	Percayai satu certificate authority tambahan
+Authority certificate, PEM	Sertifikat authority, PEM
+, stored, leave empty to keep it	, tersimpan, kosongkan untuk mempertahankannya
+Sign in with a client certificate	Masuk dengan sertifikat client
+Client certificate, PEM	Sertifikat client, PEM
+Client key, PEM	Kunci client, PEM
+SOCKS proxy sign-in	Login proxy SOCKS
+Proxy user, the source uid when empty	User proxy, uid sumber bila kosong
+Proxy password	Kata sandi proxy
+To change the address, type the stored passwords, keys and header values again.	Untuk mengubah alamat, ketik ulang kata sandi, kunci, dan nilai header yang tersimpan.
+Save and test	Simpan dan tes
+Build a dashboard from this source	Buat dashboard dari sumber ini
+Remove this source	Hapus sumber ini
+Panels and alert rules that read it stop working. Stored passwords are deleted.	Panel dan alert rule yang membacanya berhenti bekerja. Kata sandi tersimpan dihapus.
+Remove source	Hapus sumber
+Add source | Zenith	Tambah sumber | Zenith
+What should Zenith read?	Apa yang harus dibaca Zenith?
+New variable	Variabel baru
+All shared variables	Semua variabel bersama
+Name, used in queries as $name	Nama, dipakai di query sebagai $name
+Query or values	Query atau nilai
+label_values(up, job), or values separated by commas, or a source type	label_values(up, job), atau nilai dipisah koma, atau jenis sumber
+Data source to ask	Data source yang ditanya
+The default source	Sumber bawaan
+Several values can be picked	Bisa memilih beberapa nilai
+Offer All	Sediakan Semua
+Show on every dashboard in this folder. With no folder, on every dashboard.	Tampilkan di setiap dashboard dalam folder ini. Tanpa folder, di semua dashboard.
+Delete this variable	Hapus variabel ini
+Shared variables | Zenith	Variabel bersama | Zenith
+No shared variables yet. A shared variable is defined once and used by several dashboards.	Belum ada variabel bersama. Variabel bersama didefinisikan sekali dan dipakai beberapa dashboard.
+The same variable in several dashboards	Variabel yang sama di beberapa dashboard
+Share it	Bagikan
+# Texts the server writes
+The form is not complete	Formulir belum lengkap
+Seen in the last day	Terlihat dalam sehari terakhir
+Seen in the last 30 days	Terlihat dalam 30 hari terakhir
+Org admins	Admin org
+Editors	Editors
+Viewers	Viewers
+Data sources	Data source
+Alert rules	Alert rule
+Counted over every org.	Dihitung dari semua org.
+Read from the environment when the server started. Change them there and restart. Secrets are not listed.	Dibaca dari environment saat server dimulai. Ubah di sana lalu restart. Secret tidak ditampilkan.
+Team {}	Tim {}
+Viewer	Viewer
+Editor	Editor
+Unexpected reply	Balasan tidak terduga
+Tick the box to confirm the removal	Centang kotak untuk mengonfirmasi penghapusan
+The default of the org	Bawaan org
+Follow the browser	Ikuti browser
+Monday	Senin
+Saturday	Sabtu
+Sunday	Minggu
+Street	Jalan
+Building or floor	Gedung atau lantai
+City	Kota
+State or province	Negara bagian atau provinsi
+Postal code	Kode pos
+Country	Negara
+Each person's own	Masing-masing orang
+Follow the device	Ikuti perangkat
+Light	Terang
+Dark	Gelap
+The server's default	Bawaan server
+Title template	Template judul
+Message template	Template pesan
+Addresses, separated by commas	Alamat, dipisah koma
+Send one mail to all addresses	Kirim satu email ke semua alamat
+Subject template	Template subjek
+Slack	Slack
+Webhook URL, or leave empty and use a token	URL webhook, atau kosongkan dan pakai token
+Bot token	Token bot
+Channel, needed with a token	Channel, wajib bila pakai token
+Sender name	Nama pengirim
+Sender icon code	Kode ikon pengirim
+API address, if not the default	Alamat API, jika bukan bawaan
+Workflow webhook URL	URL webhook Workflow
+Webhook URL	URL webhook
+Avatar address	Alamat avatar
+Chat id	Chat id
+Thread id	Thread id
+Parse mode	Parse mode
+Method, POST or PUT	Method, POST atau PUT
+User name	Nama pengguna
+Authorization scheme, Bearer if empty	Skema authorization, Bearer bila kosong
+Authorization credentials	Kredensial authorization
+Most alerts in one call, all when empty	Alert terbanyak per panggilan, semua bila kosong
+Extra headers, one per line as name: value	Header tambahan, satu per baris sebagai name: value
+Signing secret (HMAC SHA-256)	Signing secret (HMAC SHA-256)
+Signature header, if not the default	Header tanda tangan, jika bukan bawaan
+Timestamp header, signs the time with the body	Header timestamp, menandatangani waktu bersama body
+CA certificate, PEM	Sertifikat CA, PEM
+Do not verify the server certificate	Jangan verifikasi sertifikat server
+Body template, the usual JSON when empty	Template body, JSON biasa bila kosong
+Values for the body template, one per line as name: value	Nilai untuk template body, satu per baris sebagai name: value
+OAuth 2 client id	Client id OAuth 2
+OAuth 2 client secret	Client secret OAuth 2
+OAuth 2 token URL	URL token OAuth 2
+OAuth 2 scopes, separated by commas	Scope OAuth 2, dipisah koma
+Extra token request values, one per line as name: value	Nilai tambahan request token, satu per baris sebagai name: value
+Token server CA certificate, PEM	Sertifikat CA server token, PEM
+Token server client certificate, PEM	Sertifikat client server token, PEM
+Token server client key, PEM	Kunci client server token, PEM
+Do not verify the token server certificate	Jangan verifikasi sertifikat server token
+Proxy for the token request	Proxy untuk request token
+Hosts reached without the proxy, separated by commas	Host yang dicapai tanpa proxy, dipisah koma
+Use the proxy of the server's environment	Pakai proxy dari environment server
+Headers for the proxy, one per line as name: value	Header untuk proxy, satu per baris sebagai name: value
+Integration key	Integration key
+Severity: critical, error, warning or info	Severity: critical, error, warning, atau info
+Events address, if not the default	Alamat events, jika bukan bawaan
+API key	API key
+REST endpoint URL	URL endpoint REST
+Message type, CRITICAL if empty	Jenis pesan, CRITICAL bila kosong
+Integration URL	URL integrasi
+Authorization scheme	Skema authorization
+User key	User key
+Priority	Prioritas
+Device	Perangkat
+Sound	Suara
+Room id	Room id
+Robot webhook URL	URL webhook robot
+Corp id	Corp id
+API secret	API secret
+Agent id	Agent id
+To users	Ke pengguna
+To departments	Ke departemen
+To tags	Ke tag
+API address	Alamat API
+Issue type, Task if empty	Jenis issue, Task bila kosong
+More labels, separated by commas	Label tambahan, dipisah koma
+Components, separated by commas	Komponen, dipisah koma
+Transition when the alert resolves	Transisi saat alert pulih
+Transition when it fires again	Transisi saat firing lagi
+Alertmanager address	Alamat Alertmanager
+Topic ARN, or give a target ARN or phone number	Topic ARN, atau isi target ARN atau nomor telepon
+Target ARN	Target ARN
+Phone number	Nomor telepon
+Access key	Access key
+Secret key	Secret key
+Role to assume, ARN	Role yang diasumsikan, ARN
+External id of the role	External id role
+STS address, if not the default	Alamat STS, jika bukan bawaan
+Message attributes, one per line as name: value	Atribut pesan, satu per baris sebagai name: value
+Broker, such as tcp://host:1883	Broker, misalnya tcp://host:1883
+Topic	Topic
+Client id	Client id
+Format, json or text	Format, json atau text
+Quality of service, 0 or 1	Quality of service, 0 atau 1
+Keep the last message on the broker	Simpan pesan terakhir di broker
+Do not verify the broker certificate	Jangan verifikasi sertifikat broker
+Test alert	Tes alert
+Test sent. Check that it arrived.	Tes terkirim. Cek apakah sudah sampai.
+Resolve timeout	Batas waktu resolve
+SMTP server, host:port	Server SMTP, host:port
+Sender address	Alamat pengirim
+SMTP user	User SMTP
+SMTP password	Kata sandi SMTP
+Slack webhook address	Alamat webhook Slack
+PagerDuty address	Alamat PagerDuty
+Opsgenie address	Alamat Opsgenie
+Opsgenie key	Kunci Opsgenie
+Jira address	Alamat Jira
+The stored configuration is not readable YAML	Konfigurasi tersimpan bukan YAML yang bisa dibaca
+A Jira receiver needs a name, a project and an issue type	Receiver Jira butuh nama, proyek, dan jenis issue
+Type the token again when the Jira address changes	Ketik ulang token saat alamat Jira berubah
+The alerts could not be shown	Alert tidak bisa ditampilkan
+You may not change the rules of this folder	Kamu tidak boleh mengubah rule di folder ini
+The interval is a number of seconds	Interval berupa jumlah detik
+Pending	Pending
+Normal	Normal
+A time looks like 2026-12-24T15:00 in UTC, or now-24h	Waktu ditulis seperti 2026-12-24T15:00 dalam UTC, atau now-24h
+A template with this name exists already	Template dengan nama ini sudah ada
+The policies were changed meanwhile. Look at them again, then repeat your change	Policy berubah sementara itu. Lihat lagi, lalu ulangi perubahanmu
+First message after	Pesan pertama setelah
+Changes every	Perubahan setiap
+Repeats every	Diulang setiap
+The policy could not be read	Policy tidak bisa dibaca
+A tree with this name exists	Pohon dengan nama ini sudah ada
+Reduce a series to one number	Reduksi series menjadi satu angka
+Compare with a threshold	Bandingkan dengan ambang
+Math formula	Rumus matematika
+Resample a series	Resample series
+Last value	Nilai terakhir
+Average	Rata-rata
+Lowest	Terendah
+Highest	Tertinggi
+Sum	Jumlah
+Count	Hitungan
+Median	Median
+Alert, and say there is no data	Alerting, dan katakan tidak ada data
+Alert	Alert
+Stay normal	Tetap normal
+Keep the last state	Pertahankan status terakhir
+Error	Error
+Alert, and say the query failed	Alerting, dan katakan query gagal
+Group alerts by these labels, separated by commas	Kelompokkan alert menurut label ini, dipisah koma
+Wait before the first message of a group, such as 30s	Tunggu sebelum pesan pertama sebuah group, misalnya 30s
+Wait before the next message of a group, such as 5m	Tunggu sebelum pesan berikutnya sebuah group, misalnya 5m
+Repeat a message still firing after, such as 4h	Ulangi pesan yang masih firing setelah, misalnya 4h
+Silent during these mute timings, separated by commas	Diam selama mute timing ini, dipisah koma
+Only sent during these time intervals, separated by commas	Hanya dikirim selama time interval ini, dipisah koma
+Resample every {}	Resample setiap {}
+Pick what happens with no data and with a failed query	Pilih yang terjadi saat tidak ada data dan saat query gagal
+Group	Group
+Checked every	Diperiksa setiap
+Waits before firing	Menunggu sebelum firing
+Keeps firing after recovery	Tetap firing setelah pulih
+With no data	Saat tidak ada data
+Notifies	Memberi tahu
+Records the metric	Merekam metrik
+Follow the notification policies	Ikuti notification policy
+The default for recorded metrics	Bawaan untuk metrik rekaman
+Not used	Tidak dipakai
+Expression	Ekspresi
+Active	Aktif
+Not started	Belum mulai
+Ended	Sudah berakhir
+Give an end time, or a duration such as 2h	Beri waktu akhir, atau durasi seperti 2h
+The silence could not be read	Silence tidak bisa dibaca
+The YAML cannot be read: {}	YAML tidak bisa dibaca: {}
+Times	Jam
+Weekdays	Hari
+Days of the month	Tanggal dalam bulan
+Months	Bulan
+Years	Tahun
+Time zone	Zona waktu
+Always	Selalu
+The mute timing could not be read	Mute timing tidak bisa dibaca
+No change of the rule itself	Rule-nya sendiri tidak berubah
+Changed: {}	Berubah: {}
+First version	Versi pertama
+Was in group {}	Dulu di group {}
+Now	Sekarang
+Shared dashboards	Dashboard yang dibagikan
+Deleted dashboards	Dashboard terhapus
+Metrics	Metrik
+Latest	Terbaru
+Last {}	{} terakhir
+Shifted {} earlier	Digeser {} lebih awal
+The schema is not JSON	Schema bukan JSON
+Random walk	Random walk
+Live measurements of a channel	Pengukuran live sebuah channel
+Search dashboards and folders	Cari dashboard dan folder
+Time regions	Rentang waktu (time region)
+Built-in	Bawaan
+Mixed, a source for each query	Campuran, satu sumber untuk tiap query
+Another panel of this dashboard	Panel lain di dashboard ini
+Never	Tidak pernah
+In an hour	Dalam satu jam
+In a day	Dalam sehari
+In a week	Dalam seminggu
+Live messages are not part of a snapshot.	Pesan live tidak ikut dalam snapshot.
+No rule	Tanpa rule
+Has this name	Punya nama ini
+Has one of these names	Punya salah satu nama ini
+Name matches	Nama cocok
+Is of this type	Berjenis ini
+Comes from this query	Berasal dari query ini
+Keep what	Pertahankan apa
+Keep: name, pattern, type or query	Pertahankan: nama, pola, jenis, atau query
+Keep: names	Pertahankan: nama
+Drop what	Buang apa
+Drop: name, pattern, type or query	Buang: nama, pola, jenis, atau query
+Drop: names	Buang: nama
+Keep these names	Pertahankan nama ini
+Keep names matching	Pertahankan nama yang cocok
+Drop these names	Buang nama ini
+Drop names matching	Buang nama yang cocok
+New name	Nama baru
+Hide	Sembunyikan
+Position, from 0	Posisi, mulai 0
+Use	Pakai
+Leave out	Tinggalkan
+Calculate	Hitung
+Calculations, such as sum, mean	Kalkulasi, misalnya sum, mean
+Turn series into	Ubah series menjadi
+Leave as they are	Biarkan apa adanya
+Exemplars	Exemplar
+Points to keep, 1 to 1000, 100 when empty	Jumlah titik dipertahankan, 1 sampai 1000, 100 bila kosong
+Query with the options, config when empty	Query berisi opsi, config bila kosong
+Apply to fields that	Terapkan ke field yang
+Hold numbers	Berisi angka
+Have this name	Punya nama ini
+Have a matching name	Punya nama yang cocok
+Are of this type	Berjenis ini
+Come from this query	Berasal dari query ini
+Are named by a column of the config query	Dinamai oleh kolom query config
+Name, pattern, type, query or column	Nama, pola, jenis, query, atau kolom
+Mapping	Pemetaan
+Config field	Field config
+Sets	Mengatur
+What the field is named	Sebutan field
+Minimum	Minimum
+Maximum	Maksimum
+Unit	Satuan
+Decimals	Desimal
+Display name	Nama tampilan
+Color	Warna
+A threshold	Ambang
+Value mappings: values	Value mapping: nilai
+Value mappings: texts	Value mapping: teks
+Value mappings: colors	Value mapping: warna
+Calculation, the last value when empty	Kalkulasi, nilai terakhir bila kosong
+Threshold color, red when empty	Warna ambang, merah bila kosong
+Keep queries matching	Pertahankan query yang cocok
+Drop queries matching	Buang query yang cocok
+Matching rows are	Baris yang cocok
+Kept	Dipertahankan
+Dropped	Dibuang
+A row matches	Baris cocok dengan
+Any condition	Salah satu kondisi
+Every condition	Semua kondisi
+Condition	Kondisi
+Field	Field
+Choose	Pilih
+Greater than	Lebih dari
+At least	Minimal
+Lower than	Kurang dari
+At most	Maksimal
+Equal to	Sama dengan
+Not equal to	Tidak sama dengan
+Between	Di antara
+Matches	Cocok
+Is empty	Kosong
+Is not empty	Tidak kosong
+Value or pattern	Nilai atau pola
+Between: from	Di antara: dari
+Between: to	Di antara: sampai
+Pattern	Pola
+New name, $1 is the first group	Nama baru, $1 adalah grup pertama
+Sort	Urutkan
+Highest first	Tertinggi dulu
+Rows to keep, negative for the last ones	Baris yang dipertahankan, negatif untuk yang terakhir
+One row per field	Satu baris per field
+One row, the same fields	Satu baris, field yang sama
+Calculations, such as last, mean, max	Kalkulasi, misalnya last, mean, max
+Keep the time field	Pertahankan field waktu
+Bucket size, chosen from the data when empty	Ukuran bucket, dipilih dari data bila kosong
+Bucket offset	Offset bucket
+Count all series together	Hitung semua series bersama
+Join on field, the time when empty	Join pada field, waktu bila kosong
+Keep	Pertahankan
+Every key	Semua key
+Keys all have	Key yang dimiliki semua
+Every row of every table	Semua baris semua tabel
+Table names go	Nama tabel masuk
+Into field names	Ke nama field
+Into a label	Ke label
+Nowhere	Tidak ke mana pun
+Label name, frame when empty	Nama label, frame bila kosong
+Labels become	Label menjadi
+Columns	Kolom
+Rows	Baris
+Label that names the value field	Label yang menamai field nilai
+Column field, Time when empty	Field kolom, Time bila kosong
+Row field, Time when empty	Field baris, Time bila kosong
+Value field, Value when empty	Field nilai, Value bila kosong
+Name of the first column, Field when empty	Nama kolom pertama, Field bila kosong
+One value per row	Satu nilai per baris
+Two operands	Dua operand
+One operand	Satu operand
+The row number	Nomor baris
+Name of the new field	Nama field baru
+Drop the other fields	Buang field lain
+Per row: calculation, sum when empty	Per baris: kalkulasi, sum bila kosong
+Per row: fields, all numbers when empty	Per baris: field, semua angka bila kosong
+Two operands: left field or number	Dua operand: field atau angka kiri
+Two operands: operator	Dua operand: operator
+Two operands: right field or number	Dua operand: field atau angka kanan
+One operand: operator	Satu operand: operator
+Absolute value	Nilai mutlak
+Exponential	Eksponensial
+Natural logarithm	Logaritma natural
+Round down	Bulatkan ke bawah
+Round up	Bulatkan ke atas
+One operand: field	Satu operand: field
+Conversion	Konversi
+Becomes	Menjadi
+Number	Angka
+True or false	Benar atau salah
+Change to	Ubah ke
+Upper Case	Upper Case
+Upper case	Huruf besar
+Lower Case	Lower Case
+Lower case	Huruf kecil
+Sentence Case	Sentence Case
+Sentence case	Kapital di awal kalimat
+Title Case	Title Case
+Title case	Kapital di awal kata
+Pascal Case	Pascal Case
+Pascal case	Pascal case
+Camel Case	Camel Case
+Camel case	Camel case
+Snake Case	Snake Case
+Snake case	Snake case
+Kebab Case	Kebab Case
+Kebab case	Kebab case
+Trim	Pangkas
+Trimmed	Dipangkas
+Substring	Substring
+A part	Sebagian
+Part: from character	Bagian: dari karakter
+Part: up to character	Bagian: sampai karakter
+Pattern, such as YYYY-MM-DD HH:mm	Pola, misalnya YYYY-MM-DD HH:mm
+Field {}	Field {}
+Add a calculated field	Tambah field hasil hitung
+Put all fields into one table	Gabungkan semua field ke satu tabel
+Change the type of fields	Ubah tipe field
+Keep results of some queries	Pertahankan hasil query tertentu
+Keep rows by value	Pertahankan baris menurut nilai
+Keep fields by name	Pertahankan field menurut nama
+Change the case or cut text	Ubah huruf besar kecil atau potong teks
+Write times as text	Tulis waktu sebagai teks
+Group rows and summarise	Kelompokkan baris dan ringkas
+Group rows into nested tables	Kelompokkan baris ke tabel bersarang
+Turn rows into a grid	Ubah baris menjadi grid
+Count values into buckets	Hitung nilai ke dalam bucket
+Join tables on a field	Join tabel pada sebuah field
+Join tables on time	Join tabel pada waktu
+Turn labels into fields	Ubah label menjadi field
+Keep a number of rows	Pertahankan sejumlah baris
+Merge tables	Gabungkan tabel
+Do nothing	Jangan lakukan apa pun
+Rename, hide and order fields	Ganti nama, sembunyikan, dan urutkan field
+Summarise every field	Ringkas semua field
+Rename with a regular expression	Ganti nama dengan regular expression
+Stack series as rows	Tumpuk series sebagai baris
+Sort rows	Urutkan baris
+Swap rows and columns	Tukar baris dan kolom
+Order fields	Urutkan field
+Rename fields	Ganti nama field
+Keep fields by name, older form	Pertahankan field menurut nama, bentuk lama
+Keep or drop fields by a rule	Pertahankan atau buang field menurut rule
+Keep or drop results by a rule	Pertahankan atau buang hasil menurut rule
+Turn series into exemplars	Ubah series menjadi exemplar
+Make one table of series	Buat satu tabel dari series
+Set field options from a query	Atur opsi field dari sebuah query
+Smooth series	Haluskan series
+Line over time	Garis sepanjang waktu
+Latest value	Nilai terbaru
+Gauge	Gauge
+Bar gauge	Bar gauge
+Pie chart	Diagram lingkaran
+Histogram	Histogram
+Heatmap	Heatmap
+State timeline	State timeline
+Alert list	Daftar alert
+Annotation list	Daftar anotasi
+Dashboard list	Daftar dashboard
+News feed	Feed berita
+Log table	Tabel log
+Debug	Debug
+Live messages	Pesan live
+Status history	Riwayat status
+Trend over a number	Tren atas angka
+Candlestick	Candlestick
+XY chart	Diagram XY
+Flame graph	Flame graph
+Node graph	Node graph
+Canvas	Canvas
+Map	Peta
+Row heading over the panels below	Judul baris di atas panel di bawah
+Filters	Filter
+Exemplar {}	Exemplar {}
+Zenith cannot draw {} panels yet.	Zenith belum bisa menggambar panel {}.
+A transformation of this panel failed	Sebuah transformasi panel ini gagal
+Query {}: {}	Query {}: {}
+Showing {} of {} series.	Menampilkan {} dari {} series.
+No time and number columns to plot, a table panel can show this.	Tidak ada kolom waktu dan angka untuk digambar, panel tabel bisa menampilkan ini.
+That time range is not valid, showing the last 6 hours.	Rentang waktu tidak valid, menampilkan 6 jam terakhir.
+Only the first 50 panels are shown.	Hanya 50 panel pertama yang ditampilkan.
+Today	Hari ini
+This week	Minggu ini
+This fiscal year	Tahun fiskal ini
+Panel {} (kept as it is)	Panel {} (dibiarkan apa adanya)
+Each query asks the source picked beside it. Add query keeps the choice without saving.	Tiap query bertanya ke sumber yang dipilih di sampingnya. Tambah query menyimpan pilihan tanpa menyimpan panel.
+The panel shows what another panel of this dashboard asks for.	Panel menampilkan apa yang diminta panel lain di dashboard ini.
+Zenith makes the numbers up itself.	Zenith mengarang angkanya sendiri.
+Query in the language of the data source. Leave a box empty to remove that query.	Query dalam bahasa data source. Kosongkan kotak untuk menghapus query itu.
+SQL. Name the time column time. Leave a box empty to remove that query.	SQL. Namai kolom waktu time. Kosongkan kotak untuk menghapus query itu.
+Numbers separated by commas, null for a gap. Empty draws a random walk.	Angka dipisah koma, null untuk celah. Kosong menggambar random walk.
+Fill the boxes that fit the query. Clear all of them to remove it.	Isi kotak yang sesuai dengan query. Kosongkan semua untuk menghapusnya.
+No data source yet. An editor adds one through the data source API.	Belum ada data source. Editor menambahkannya lewat API data source.
+Zenith cannot edit queries of this data source yet, they are kept as they are.	Zenith belum bisa mengubah query data source ini, dibiarkan apa adanya.
+Not a panel	Bukan panel
+No such panel	Panel tidak ada
+Notes	Catatan
+Search finished	Pencarian selesai
+Chart	Grafik
+Log lines	Baris log
+SQL. Name the time column time.	SQL. Namai kolom waktu time.
+Numbers separated by commas, null for a gap.	Angka dipisah koma, null untuk celah.
+InfluxQL, Flux or SQL, as the source is set.	InfluxQL, Flux, atau SQL, sesuai pengaturan sumber.
+A Lucene search.	Pencarian Lucene.
+A target path.	Path target.
+TraceQL or a trace id.	TraceQL atau trace id.
+A trace id.	Trace id.
+A profile type, the labels below.	Jenis profile, label di bawah.
+A Logs Insights query or metric math, or fill the boxes below.	Query Logs Insights atau metric math, atau isi kotak di bawah.
+A logs query, or fill the boxes below.	Query log, atau isi kotak di bawah.
+PromQL, or fill the boxes below.	PromQL, atau isi kotak di bawah.
+A metric name.	Nama metrik.
+A query in the language of the source.	Query dalam bahasa sumber.
+Data source not found	Data source tidak ditemukan
+From Explore	Dari Explore
+View	Tampilan
+Everyone with the {} role	Semua dengan role {}
+Tick the box to confirm	Centang kotak untuk mengonfirmasi
+No such annotation	Anotasi tidak ada
+The time is not valid	Waktu tidak valid
+The image could not be drawn	Gambar tidak bisa digambar
+The image size is not allowed	Ukuran gambar tidak diizinkan
+A query of this panel failed	Sebuah query panel ini gagal
+Too many images are being drawn	Terlalu banyak gambar sedang digambar
+This dashboard is too large for one image	Dashboard ini terlalu besar untuk satu gambar
+Name a panel with panelId	Sebutkan panel dengan panelId
+The default of your team or org	Bawaan tim atau org-mu
+The org's default	Bawaan org
+That is not a dashboard in JSON	Itu bukan dashboard dalam JSON
+Link	Tautan
+Lines over time	Garis sepanjang waktu
+Sign in through Orbit	Masuk lewat Orbit
+Zenith opens from Orbit. Sign in there, then open Zenith again.	Zenith dibuka dari Orbit. Masuk di sana, lalu buka Zenith lagi.
+No access to this org	Tidak punya akses ke org ini
+Your role in it does not allow this, or you are not a member. Ask an admin of the org.	Role-mu di org ini tidak mengizinkan, atau kamu bukan anggota. Minta ke admin org.
+Page not found	Halaman tidak ditemukan
+Nothing lives at this address.	Tidak ada apa-apa di alamat ini.
+Zenith could not load this page	Zenith tidak bisa memuat halaman ini
+Its database did not answer. Reload in a moment, and check the server log if it keeps failing.	Database-nya tidak menjawab. Muat ulang sebentar lagi, dan cek log server bila terus gagal.
+Response time	Waktu respons
+Failed requests	Request gagal
+Latest response time	Waktu respons terbaru
+Not found	Tidak ditemukan
+Empty {} cell	Sel {} kosong
+Notebook not found	Notebook tidak ditemukan
+A notebook has at most 50 cells	Notebook paling banyak berisi 50 sel
+A cell is too long	Sel terlalu panjang
+It was changed by someone else, copy your text and open it again	Sudah diubah orang lain, salin teksmu lalu buka lagi
+Notebook deleted	Notebook dihapus
+A title is 1 to 190 characters	Judul 1 sampai 190 karakter
+A comment is 1 to 4000 characters on a cell of this notebook	Komentar 1 sampai 4000 karakter pada sel notebook ini
+From the thresholds	Dari ambang
+One colour	Satu warna
+Shades of one colour	Gradasi satu warna
+Palette, by series	Palet, per series
+Palette, by name	Palet, per nama
+Palette, safe for colour blindness	Palet, aman untuk buta warna
+Palette, categorical	Palet kategorikal
+Palette, categorical 2	Palet kategorikal 2
+Palette, categorical 3	Palet kategorikal 3
+Between two colours	Di antara dua warna
+Green, yellow, red	Hijau, kuning, merah
+Red, yellow, green	Merah, kuning, hijau
+Blue, yellow, red	Biru, kuning, merah
+Yellow, red	Kuning, merah
+Blue, purple	Biru, ungu
+Yellow, blue	Kuning, biru
+Blues	Biru
+Greens	Hijau
+Reds	Merah
+Purples	Ungu
+Zenith has no colour scheme {}, it draws one colour instead.	Zenith tidak punya skema warna {}, jadi digambar satu warna.
+First	Pertama
+Mean	Rata-rata
+Range	Rentang
+It was not confirmed, so nothing was sent	Belum dikonfirmasi, jadi tidak ada yang dikirim
+The request was answered with status {}	Request dijawab dengan status {}
+(NoData)	(NoData)
+(Error)	(Error)
+Recovering	Sedang pulih
+Firing	Firing
+No close column, or no volume, to draw	Tidak ada kolom close, atau volume, untuk digambar
+Times in UTC. Hollow rose, filled fell.	Waktu dalam UTC. Berongga naik, terisi turun.
+Only the latest 150 periods are drawn.	Hanya 150 periode terakhir yang digambar.
+Open	Buka
+Picture from another site	Gambar dari situs lain
+The elements are not valid JSON. Fix them in the panel.	Elemennya bukan JSON valid. Perbaiki di panel.
+No elements yet. Add them in the panel.	Belum ada elemen. Tambahkan di panel.
+Found	Ditemukan
+Renders	Jumlah render
+Data changed	Data berubah
+Columns changed	Kolom berubah
+Number of alerts	Jumlah alert
+Most rules shown	Rule terbanyak yang ditampilkan
+Order	Urutan
+Name, A to Z	Nama, A ke Z
+Name, Z to A	Nama, Z ke A
+Most urgent first	Paling mendesak dulu
+Oldest alert first	Alert terlama dulu
+Newest alert first	Alert terbaru dulu
+Rule name contains	Nama rule mengandung
+Folder uid	Uid folder
+Data source name or uid	Nama atau uid data source
+Colour of the number	Warna angka
+The number	Angkanya
+The number and its box	Angka beserta kotaknya
+No colour	Tanpa warna
+Threshold of the number	Ambang angka
+Colour	Warna
+Value mappings of the number, as JSON	Value mapping angka, sebagai JSON
+Only alerts of this dashboard	Hanya alert dashboard ini
+Grouping	Pengelompokan
+By rule	Per rule
+By labels	Per label
+Labels to group by	Label pengelompok
+Most annotations shown	Anotasi terbanyak yang ditampilkan
+Tags	Tag
+Only from this dashboard	Hanya dari dashboard ini
+Only in the time range	Hanya dalam rentang waktu
+Show who wrote it	Tampilkan siapa penulisnya
+Show the time	Tampilkan waktu
+Show tags	Tampilkan tag
+Link opens the panel alone	Tautan membuka panel sendiri
+Link shows this long before, such as 10m	Tautan menampilkan selama ini sebelumnya, misalnya 10m
+Link shows this long after	Tautan menampilkan selama ini sesudahnya
+Starred dashboards	Dashboard berbintang
+Search results	Hasil pencarian
+Headings	Judul bagian
+Folder names	Nama folder
+Most dashboards shown	Dashboard terbanyak yang ditampilkan
+Search for a title	Cari judul
+Search tags	Cari tag
+Search in folder uid	Cari di uid folder
+Links keep the time range	Tautan membawa rentang waktu
+Links keep variables	Tautan membawa variabel
+Show pictures	Tampilkan gambar
+Feed address, RSS or Atom	Alamat feed, RSS atau Atom
+Link to each line	Tautan ke tiap baris
+Show a cut line in full under the pointer	Tampilkan baris terpotong secara penuh di bawah pointer
+Descending	Menurun
+Newest first	Terbaru dulu
+Ascending	Menaik
+Oldest first	Terlama dulu
+Show all labels of a line	Tampilkan semua label sebuah baris
+Offer the lines as a file	Tawarkan baris sebagai berkas
+Count renders	Hitung render
+Count changes of data	Hitung perubahan data
+Count changes of columns	Hitung perubahan kolom
+Panel JSON	JSON panel
+A test error	Error percobaan
+Offer to send a message	Sediakan kirim pesan
+Channel kind	Jenis channel
+Stream	Stream
+Dashboard changes	Perubahan dashboard
+Stream name	Nama stream
+Dashboard uid	Uid dashboard
+Messages as	Pesan sebagai
+One line each	Satu baris per pesan
+Indented JSON	JSON berindentasi
+Count only	Hitungan saja
+Text in cells	Teks di sel
+Shown	Ditampilkan
+Box height, 0.1 to 1	Tinggi kotak, 0.1 sampai 1
+Box width, 0.1 to 1	Lebar kotak, 0.1 sampai 1
+Outline width	Lebar garis tepi
+Fill strength, 10 to 100	Kepekatan isian, 10 sampai 100
+Series per page	Series per halaman
+Column along the bottom	Kolom sepanjang sisi bawah
+Line style	Gaya garis
+One per series	Satu per series
+Solid	Utuh
+Dashed	Putus-putus
+Dotted	Titik-titik
+A pattern per series, for colour blindness	Pola per series, untuk buta warna
+Line width, 1 to 6	Tebal garis, 1 sampai 6
+Every number column	Semua kolom angka
+The pairs below	Pasangan di bawah
+Pair	Pasangan
+Column up	Kolom ke atas
+Column that sizes the points	Kolom penentu ukuran titik
+Draw	Gambar
+Points	Titik
+Both	Keduanya
+Point size	Ukuran titik
+Smallest point	Titik terkecil
+Largest point	Titik terbesar
+Point shape	Bentuk titik
+Circle	Lingkaran
+Square	Persegi
+Triangle	Segitiga
+Diamond	Belah ketupat
+Prices and volume	Harga dan volume
+Prices	Harga
+Style	Gaya
+Candles	Candle
+Bars with ticks	Batang dengan tick
+Rose or fell compared with	Naik atau turun dibanding
+The open	Harga open
+The close before	Close sebelumnya
+Open column	Kolom open
+High column	Kolom high
+Low column	Kolom low
+Close column	Kolom close
+Volume column	Kolom volume
+Colour when rose	Warna saat naik
+Green	Hijau
+Blue	Biru
+Purple	Ungu
+Orange	Oranye
+Red	Merah
+Colour when fell	Warna saat turun
+Draw the other number columns as lines	Gambar kolom angka lain sebagai garis
+Credit the map	Cantumkan sumber peta
+Move with the other shared maps	Bergerak bersama peta bersama lainnya
+The wheel zooms	Roda mouse memperbesar
+Measure between two clicks	Ukur di antara dua klik
+Say the middle and zoom	Sebutkan titik tengah dan zoom
+Put the view in a variable	Taruh tampilan ke variabel
+That variable	Variabel itu
+Show the world only once	Tampilkan dunia sekali saja
+Kind: markers, route, heatmap, geojson, dynamic-geojson, last-point-tracker, dayNight, network or photos	Jenis: markers, route, heatmap, geojson, dynamic-geojson, last-point-tracker, dayNight, network, atau photos
+GeoJSON address, or the column of the photos	Alamat GeoJSON, atau kolom foto
+Column that names the GeoJSON features	Kolom yang menamai fitur GeoJSON
+Zoom buttons	Tombol zoom
+Say how wide the view is	Sebutkan lebar tampilan
+Latitude in the middle	Latitude di tengah
+Longitude in the middle	Longitude di tengah
+Zoom, 1 shows the world	Zoom, 1 menampilkan dunia
+Values are drawn	Nilai digambar
+As they are	Apa adanya
+Below zero	Di bawah nol
+The first value, held	Nilai pertama, ditahan
+Filter by label under the chart	Filter menurut label di bawah grafik
+Point size, 1 to 40	Ukuran titik, 1 sampai 40
+Fill shading	Arsiran isian
+Even	Rata
+Fades out	Memudar
+Threshold colours	Warna ambang
+Bars sit	Posisi batang
+Around the time	Di sekitar waktu
+Before the time	Sebelum waktu
+After the time	Sesudah waktu
+Zero in the middle	Nol di tengah
+Base of the logarithm	Basis logaritma
+Draw as	Gambar sebagai
+Line shape	Bentuk garis
+Straight	Lurus
+Smooth	Halus
+Step before	Step sebelum
+Step after	Step sesudah
+Line width	Tebal garis
+Fill, 0 to 100	Isian, 0 sampai 100
+When there is room	Bila ada ruang
+Join over missing values	Sambung melewati nilai kosong
+Share of 100	Porsi dari 100
+Scale	Skala
+Linear	Linear
+Logarithmic	Logaritmik
+Logarithmic with negatives	Logaritmik dengan negatif
+Scale reaches at least down to	Skala turun setidaknya sampai
+Scale reaches at least up to	Skala naik setidaknya sampai
+Axis	Sumbu
+Axis label	Label sumbu
+Thresholds	Ambang
+Not drawn	Tidak digambar
+Areas	Area
+Lines and areas	Garis dan area
+List	Daftar
+Legend place	Posisi legenda
+Legend values, such as min, max, mean	Nilai legenda, misalnya min, max, mean
+Values on hover	Nilai saat hover
+Lowest value of the scale	Nilai terendah skala
+Highest value of the scale	Nilai tertinggi skala
+Words for a missing value	Kata untuk nilai yang hilang
+Mark the whole slot under the pointer	Tandai seluruh slot di bawah pointer
+Roundness of bars, 0 to 0.5	Kebulatan batang, 0 sampai 0.5
+Longest name under a bar	Nama terpanjang di bawah batang
+Room between names, in pixels	Jarak antar nama, dalam piksel
+Direction	Arah
+Lying down	Rebah
+Column that colours the bars	Kolom penentu warna batang
+Group width, 0.1 to 1	Lebar kelompok, 0.1 sampai 1
+Bar width, 0.05 to 1	Lebar batang, 0.05 sampai 1
+Turn of the bottom labels, -90 to 90	Putaran label bawah, -90 sampai 90
+Values written on the drawing	Nilai ditulis pada gambar
+Colour of the change	Warna perubahan
+Up is good	Naik itu baik
+Up is bad	Naik itu buruk
+As the value	Sama dengan nilai
+Name beside the value	Nama di samping nilai
+Value shown	Nilai yang ditampilkan
+Latest, even when missing	Terbaru, walau kosong
+Trend line	Garis tren
+The value	Nilainya
+The background	Latar belakang
+Alignment	Perataan
+Start	Awal
+Centre	Tengah
+Automatic	Otomatis
+One above the other	Satu di atas yang lain
+Side by side	Bersebelahan
+Name and value	Nama dan nilai
+Show the change in percent	Tampilkan perubahan dalam persen
+Half ring	Setengah cincin
+Whole ring	Cincin penuh
+Glow around the bar	Cahaya di sekitar batang
+Glow in the middle	Cahaya di tengah
+Ends	Ujung
+Flat	Rata
+Round	Bulat
+Thickness, 0.1 to 1	Ketebalan, 0.1 sampai 1
+Mark at the value	Tanda pada nilai
+Point	Titik
+Fill starts at	Isian mulai dari
+Pieces	Potongan
+Gap between pieces, 0 to 1	Jarak antar potongan, 0 sampai 1
+Size	Ukuran
+Fits the page	Menyesuaikan halaman
+The sizes below	Ukuran di bawah
+Narrowest meter in pixels	Meter tersempit dalam piksel
+Lowest meter in pixels	Meter terendah dalam piksel
+Tallest meter in pixels	Meter tertinggi dalam piksel
+Show threshold bands	Tampilkan pita ambang
+Write threshold values	Tulis nilai ambang
+Value written	Nilai ditulis
+In its colour	Dengan warnanya
+Plain	Polos
+Bar	Batang
+Cells	Sel
+Shaded	Berarsir
+Show the unfilled part	Tampilkan bagian yang belum terisi
+Under or above	Di bawah atau di atas
+Above	Di atas
+Legend values: value, percent	Nilai legenda: value, percent
+Shape	Bentuk
+Pie	Pie
+Donut	Donat
+Words on slices: name, value, percent	Kata pada irisan: name, value, percent
+Open a cell value in a window	Buka nilai sel di jendela
+Column whose JSON styles the cells	Kolom yang JSON-nya mengatur gaya sel
+Result shown first, from 0	Hasil yang ditampilkan dulu, mulai 0
+Sorted by column	Diurutkan menurut kolom
+Sorted downwards	Diurutkan menurun
+Footer counts rows	Footer menghitung baris
+Columns that stay in place	Kolom yang tetap di tempat
+Column width in pixels	Lebar kolom dalam piksel
+Column footer values	Nilai footer kolom
+Show the header	Tampilkan header
+Filter boxes	Kotak filter
+Coloured background	Latar berwarna
+Row height	Tinggi baris
+Small	Kecil
+Medium	Sedang
+Large	Besar
+Footer	Footer
+Footer values, such as sum, mean	Nilai footer, misalnya sum, mean
+Step size	Ukuran step
+Steps start at	Step mulai dari
+Number of steps	Jumlah step
+Unit of the values in the cells	Satuan nilai di sel
+Decimals in the cells	Desimal di sel
+Colour of the exemplar marks	Warna tanda exemplar
+Roundness of cells	Kebulatan sel
+Curve of the colours, 1 is even	Kurva warna, 1 berarti rata
+Widest tooltip, in pixels	Tooltip terlebar, dalam piksel
+Tallest tooltip, in pixels	Tooltip tertinggi, dalam piksel
+Draw the column in the tooltip	Gambar kolom di tooltip
+Width of the names, in pixels	Lebar nama, dalam piksel
+Row heights by bucket	Tinggi baris menurut bucket
+By range	Menurut rentang
+By range, logarithmic	Menurut rentang, logaritmik
+Size of a value step	Ukuran satu step nilai
+Value steps	Step nilai
+Reverse the colours	Balik warna
+Hide values at or below	Sembunyikan nilai pada atau di bawah
+Hide values at or above	Sembunyikan nilai pada atau di atas
+Gap between cells	Jarak antar sel
+Thin	Tipis
+Show the scale	Tampilkan skala
+Count readings by value	Hitung pembacaan per nilai
+Hue	Hue
+Amber	Amber
+Greys	Abu-abu
+Grey	Abu-abu
+Words sit	Posisi kata
+Fill strength, 20 to 100	Kepekatan isian, 20 sampai 100
+Join equal states	Gabung status yang sama
+Longest silence a state lasts, in milliseconds	Jeda terlama sebuah status bertahan, dalam milidetik
+Attributes on OpenTelemetry lines	Atribut pada baris OpenTelemetry
+Write shared labels once	Tulis label bersama sekali
+Labels of a line open	Label sebuah baris terbuka
+Under it	Di bawahnya
+At the side	Di samping
+Highlight numbers, words in quotes and names	Sorot angka, kata dalam kutip, dan nama
+Choose the fields shown	Pilih field yang ditampilkan
+Fields shown in place of the line	Field yang ditampilkan menggantikan baris
+Line the fields up in columns	Sejajarkan field dalam kolom
+Load older lines while scrolling	Muat baris lama saat menggulir
+To the millisecond	Sampai milidetik
+To the nanosecond	Sampai nanodetik
+Write the level	Tulis level
+Letters	Huruf
+Usual	Biasa
+Lay out OpenTelemetry records	Rapikan record OpenTelemetry
+Show labels	Tampilkan label
+Fold repeated lines	Lipat baris berulang
+No	Tidak
+Same text	Teks sama
+Same apart from numbers	Sama kecuali angka
+Same punctuation	Tanda baca sama
+Arc	Busur
+With Ctrl held	Sambil menahan Ctrl
+Unit of the first number	Satuan angka pertama
+Unit of the second number	Satuan angka kedua
+Layout	Tata letak
+Layers	Lapisan
+Forces	Gaya (force)
+Grid	Grid
+Language of code	Bahasa kode
+Number the lines of code	Nomori baris kode
+Service of the spans wanted	Service dari span yang dicari
+Name of the spans wanted	Nama span yang dicari
+Spans holding these words	Span berisi kata ini
+Show only those	Tampilkan itu saja
+Show only the critical path	Tampilkan jalur kritis saja
+Name of the values	Nama nilai
+Every reading on its own	Tiap pembacaan sendiri
+Most readings shown	Pembacaan terbanyak yang ditampilkan
+Columns read, a pattern	Kolom yang dibaca, pola
+Name size in pixels	Ukuran nama dalam piksel
+Value size in pixels	Ukuran nilai dalam piksel
+Feature	Fitur
+Base layer {} is not available, the server's default is drawn.	Base layer {} tidak tersedia, bawaan server yang digambar.
+The vector basemap could not be read. The server log says why.	Basemap vektor tidak bisa dibaca. Log server menjelaskan alasannya.
+A GeoJSON layer could not be read. It takes an http or https address of a public host.	Sebuah layer GeoJSON tidak bisa dibaca. Perlu alamat http atau https dari host publik.
+Only the first 20000 points of a GeoJSON layer are drawn.	Hanya 20000 titik pertama layer GeoJSON yang digambar.
+Layer type {} is not available, it is drawn as markers.	Jenis layer {} tidak tersedia, digambar sebagai marker.
+Layer {}	Layer {}
+Could not draw this panel	Panel ini tidak bisa digambar
+The feed is not valid XML	Feed bukan XML yang valid
+The address is not an RSS or Atom feed	Alamatnya bukan feed RSS atau Atom
+Untitled	Tanpa judul
+The feed did not answer	Feed tidak menjawab
+The feed answered {}	Feed menjawab {}
+The feed is larger than 1 MB	Feed lebih besar dari 1 MB
+The feed took too long to answer	Feed terlalu lama menjawab
+No feed yet. Add its address in the panel.	Belum ada feed. Tambahkan alamatnya di panel.
+The layout {} is not available, the nodes are drawn in layers.	Tata letak {} tidak tersedia, node digambar berlapis.
+Percent of the range	Persen dari rentang
+A value	Sebuah nilai
+A range	Sebuah rentang
+A regular expression	Sebuah regular expression
+Special: null, nan, null+nan, true, false, empty	Khusus: null, nan, null+nan, true, false, empty
+Below each other	Berurutan ke bawah
+Field with the name	Field dengan nama
+Fields with the names, separated by commas	Field dengan nama, dipisah koma
+Fields matching the expression	Field yang cocok dengan ekspresi
+Fields of the type	Field berjenis
+Fields of the query	Field dari query
+Text for no value	Teks untuk tanpa nilai
+Colour: mode, then the colour	Warna: mode, lalu warnanya
+Thresholds: value and colour a line, base for the first	Ambang: nilai dan warna per baris, base untuk yang pertama
+Mappings: kind match = text | colour	Mapping: jenis kecocokan = teks | warna
+Data links: title | address | new	Data link: judul | alamat | new
+Read the values as	Baca nilai sebagai
+Mode	Mode
+Another step	Step lain
+Step {}	Step {}
+From value, empty for the base	Dari nilai, kosong untuk base
+Another mapping	Mapping lain
+Mapping {}	Mapping {}
+Match	Kecocokan
+Value, expression or special word	Nilai, ekspresi, atau kata khusus
+Range from	Rentang dari
+Range to	Rentang sampai
+Not set	Belum diatur
+Name and colour	Nama dan warna
+Colour mode	Mode warna
+Open in a new tab	Buka di tab baru
+Data link	Data link
+Panel link	Tautan panel
+No background	Tanpa latar
+Repeat for each value of the variable	Ulangi untuk tiap nilai variabel
+Repeated panels	Panel berulang
+Most panels in a row	Panel terbanyak dalam satu baris
+Query options	Opsi query
+Smallest interval, such as 1m	Interval terkecil, misalnya 1m
+Most data points	Data point terbanyak
+Applies to	Berlaku untuk
+Another override	Override lain
+Override {}	Override {}
+Value mappings	Value mapping
+Panel and query options	Opsi panel dan query
+Field overrides	Override field
+No two number columns to draw against each other	Tidak ada dua kolom angka untuk digambar satu terhadap yang lain
+Some are left out: at most 8 series of 1000 points are drawn.	Sebagian ditinggalkan: paling banyak 8 series berisi 1000 titik yang digambar.
+Warning	Peringatan
+No name	Tanpa nama
+Resource	Resource
+Attributes	Atribut
+Only:	Hanya:
+Older lines	Baris lebih lama
+Newer lines	Baris lebih baru
+Only the first 10 series are counted apart.	Hanya 10 series pertama yang dihitung terpisah.
+Only the first 100 exemplars are shown.	Hanya 100 exemplar pertama yang ditampilkan.
+Legend, such as {{}}	Legenda, misalnya {{}}
+Instant: the value now, not over time	Instant: nilai sekarang, bukan sepanjang waktu
+Ask for	Minta
+The value now	Nilai sekarang
+Most lines	Baris terbanyak
+Live measurements: channel, such as stream/boiler	Pengukuran live: channel, misalnya stream/boiler
+Live measurements: only these values	Pengukuran live: hanya nilai ini
+Search: words in the title	Pencarian: kata di judul
+Search: tags	Pencarian: tag
+Annotations: tags	Anotasi: tag
+Annotations: any of the tags is enough	Anotasi: cukup salah satu tag
+Annotations and search: most rows	Anotasi dan pencarian: baris terbanyak
+Time region: from day	Rentang waktu: dari hari
+Time region: from time, such as 08:00	Rentang waktu: dari jam, misalnya 08:00
+Time region: to day	Rentang waktu: sampai hari
+Time region: to time, such as 17:00	Rentang waktu: sampai jam, misalnya 17:00
+Time region: time zone, UTC when empty	Rentang waktu: zona waktu, UTC bila kosong
+Any day	Hari apa pun
+Tuesday	Selasa
+Wednesday	Rabu
+Thursday	Kamis
+Friday	Jumat
+Numbers or text	Angka atau teks
+Scenario	Skenario
+The numbers above, random when empty	Angka di atas, acak bila kosong
+Random walk as a table	Random walk sebagai tabel
+Random walk with a warning	Random walk dengan peringatan
+CSV typed below	CSV diketik di bawah
+CSV file	Berkas CSV
+The numbers above	Angka di atas
+Points typed below	Titik diketik di bawah
+Counting up	Menghitung naik
+Pulse	Pulsa
+Repeating wave	Gelombang berulang
+Heatmap buckets, linear	Bucket heatmap, linear
+Heatmap buckets, exponential	Bucket heatmap, eksponensial
+Fixed table	Tabel tetap
+Readings per US state	Pembacaan per negara bagian AS
+Frames typed below as JSON	Frame diketik di bawah sebagai JSON
+Variable values, the text above	Nilai variabel, teks di atas
+Live	Live
+Streaming	Streaming
+A point outside the range	Titik di luar rentang
+Slow query, the time above	Query lambat, selama waktu di atas
+Fails now and then	Sesekali gagal
+A notice	Sebuah notice
+Error with a source	Error dengan sumber
+Server error when the numbers above are empty	Server error bila angka di atas kosong
+Series name	Nama series
+Random walk: series	Random walk: series
+Random walk: starts at	Random walk: mulai dari
+Random walk: largest step	Random walk: langkah terbesar
+Random walk: noise	Random walk: noise
+Random walk: lowest	Random walk: terendah
+Random walk: highest	Random walk: tertinggi
+Random walk: percent of points left out	Random walk: persen titik yang dilewati
+Points: a time in milliseconds, a comma and a value per line	Titik: waktu dalam milidetik, koma, dan nilai per baris
+Pulse: seconds between points	Pulsa: detik antar titik
+Pulse: points high	Pulsa: jumlah titik tinggi
+Pulse: points low	Pulsa: jumlah titik rendah
+Pulse: high value	Pulsa: nilai tinggi
+Pulse: low value	Pulsa: nilai rendah
+Wave: values	Gelombang: nilai
+Wave: seconds between points	Gelombang: detik antar titik
+Wave: series name	Gelombang: nama series
+Log lines or annotations	Baris log atau anotasi
+Logs: a level column	Log: kolom level
+Node graph: nodes, up to 8	Node graph: node, sampai 8
+Trace: spans	Trace: span
+US states: codes, all when empty	Negara bagian AS: kode, semua bila kosong
+US states: measures	Negara bagian AS: ukuran
+US states: time between points, such as 10m	Negara bagian AS: jarak antar titik, misalnya 10m
+Frames as JSON	Frame sebagai JSON
+Message of an error or notice	Pesan error atau notice
+Chance of failing, 0 to 1	Peluang gagal, 0 sampai 1
+Error source	Sumber error
+InfluxQL or Flux	InfluxQL atau Flux
+SQL, when the source speaks SQL	SQL, bila sumbernya berbahasa SQL
+Use the written InfluxQL, not the builder	Pakai InfluxQL yang ditulis, bukan builder
+Builder: measurement	Builder: measurement
+Builder: retention policy	Builder: retention policy
+InfluxQL result is	Hasil InfluxQL berupa
+Series over time	Series sepanjang waktu
+A table	Sebuah tabel
+Limit	Limit
+Distinct values	Nilai unik
+Percentiles	Persentil
+The documents as logs	Dokumen sebagai log
+The documents as a table	Dokumen sebagai tabel
+Values of a field	Nilai sebuah field
+Number ranges of a field	Rentang angka sebuah field
+Lucene search, or ES|QL	Pencarian Lucene, atau ES|QL
+Written in	Ditulis dalam
+Measure	Ukuran
+Measured field	Field yang diukur
+Grouping field, the time field when empty	Field pengelompok, field waktu bila kosong
+Time step, such as 1m	Time step, misalnya 1m
+Most groups	Group terbanyak
+Then group by	Lalu kelompokkan menurut
+Second grouping field	Field pengelompok kedua
+Target path	Path target
+Metric	Metrik
+Aggregator	Aggregator
+Do not downsample	Jangan downsample
+Downsample interval, such as 1m	Interval downsample, misalnya 1m
+Downsample with, such as avg	Downsample dengan, misalnya avg
+Fill gaps with, such as zero	Isi celah dengan, misalnya zero
+Show the rate	Tampilkan rate
+The metric is a counter	Metriknya sebuah counter
+Counter highest value	Nilai tertinggi counter
+Counter reset value	Nilai reset counter
+TraceQL or a trace id	TraceQL atau trace id
+Query is	Query berupa
+A trace id	Sebuah trace id
+Most traces	Trace terbanyak
+Spans per trace	Span per trace
+Metrics step, such as 30s	Step metrik, misalnya 30s
+Trace id	Trace id
+One trace	Satu trace
+A search	Sebuah pencarian
+The dependencies	Dependensi
+Search: service	Pencarian: service
+Search: operation	Pencarian: operasi
+Search: at least, such as 100ms	Pencarian: minimal, misalnya 100ms
+Search: at most	Pencarian: maksimal
+Search: most traces	Pencarian: trace terbanyak
+Flame graph and series	Flame graph dan series
+Heatmap: how many profiles of which size	Heatmap: berapa profile dengan ukuran apa
+Heatmap of	Heatmap dari
+Profiles	Profile
+Span profiles	Span profile
+Series by labels	Series per label
+Most series	Series terbanyak
+Most flame graph nodes	Node flame graph terbanyak
+Logs Insights query or metric math	Query Logs Insights atau metric math
+Read	Baca
+Alarm changes	Perubahan alarm
+Region, the source's when empty	Region, milik sumber bila kosong
+Namespace, such as AWS/EC2	Namespace, misalnya AWS/EC2
+Statistic, Average when empty	Statistik, Average bila kosong
+Period, such as 5m	Periode, misalnya 5m
+Only these dimensions	Hanya dimensi ini
+Id, to use in another expression	Id, untuk dipakai di ekspresi lain
+Account id	Account id
+Metrics: written as	Metrik: ditulis sebagai
+Metrics: mode	Metrik: mode
+Expression above	Ekspresi di atas
+Logs: log groups	Log: log group
+Logs: show	Log: tampilkan
+Anomalies	Anomali
+Alarms: by name prefix	Alarm: menurut awalan nama
+Alarms: name prefix	Alarm: awalan nama
+Alarms: action prefix	Alarm: awalan action
+Logs query (KQL)	Query log (KQL)
+Subscription id, the source's when empty	Subscription id, milik sumber bila kosong
+Metrics: resource group	Metrik: resource group
+Metrics: resource name	Metrik: nama resource
+Metrics: resource type, such as Microsoft.Compute/virtualMachines	Metrik: jenis resource, misalnya Microsoft.Compute/virtualMachines
+Metrics: metric	Metrik: metrik
+Metrics: aggregation, Average when empty	Metrik: agregasi, Average bila kosong
+Metrics: time grain, such as PT5M	Metrik: time grain, misalnya PT5M
+Metrics: most series	Metrik: series terbanyak
+Logs: workspace id	Log: workspace id
+Logs: or a resource id	Log: atau resource id
+Logs builder: table, such as Heartbeat (when set, the builder writes the query)	Builder log: tabel, misalnya Heartbeat (bila diisi, builder yang menulis query)
+Logs builder: columns, all when empty	Builder log: kolom, semua bila kosong
+Logs builder: count rows by	Builder log: hitung baris per
+Logs builder: most rows	Builder log: baris terbanyak
+Resource graph query	Query Resource Graph
+Resource graph: subscriptions	Resource Graph: subscription
+Traces: Application Insights resource id	Trace: resource id Application Insights
+Traces: operation id, all when empty	Trace: operation id, semua bila kosong
+An objective	Sebuah objective
+Filters: project, the source's when empty	Filter: project, milik sumber bila kosong
+Filters, such as metric.type = compute.googleapis.com/instance/cpu/utilization	Filter, misalnya metric.type = compute.googleapis.com/instance/cpu/utilization
+Filters: reducer, such as REDUCE_MEAN	Filter: reducer, misalnya REDUCE_MEAN
+Filters: aligner, such as ALIGN_MEAN	Filter: aligner, misalnya ALIGN_MEAN
+Filters: alignment period, such as 60s	Filter: periode alignment, misalnya 60s
+Filters: group by	Filter: kelompokkan menurut
+PromQL: project	PromQL: project
+MQL query	Query MQL
+MQL: project	MQL: project
+Objective: project	Objective: project
+Objective: service id	Objective: service id
+Objective: objective id	Objective: objective id
+Objective: show	Objective: tampilkan
+Service level	Service level
+Compliance	Kepatuhan
+Error budget left	Sisa error budget
+Burn rate	Burn rate
+Good and bad counts	Jumlah baik dan buruk
+Objective: burn rate window, such as 3600s	Objective: jendela burn rate, misalnya 3600s
+Regions	Region
+Namespaces	Namespace
+Dimension names	Nama dimensi
+Dimension values	Nilai dimensi
+Dimension	Dimensi
+Subscriptions	Subscription
+Resource groups	Resource group
+Resource types	Jenis resource
+Resources	Resource
+Workspaces	Workspace
+Metric namespaces	Namespace metrik
+Subscription id	Subscription id
+Resource group	Resource group
+Resource type	Jenis resource
+Resource id	Resource id
+List, such as projects, metricTypes or labelValues	Daftar, misalnya projects, metricTypes, atau labelValues
+Project	Project
+Metric type	Jenis metrik
+Once	Sekali
+Every hour	Setiap jam
+Every day	Setiap hari
+Every week	Setiap minggu
+Every month	Setiap bulan
+Every so often	Setiap sekian
+Unknown time zone	Zona waktu tidak dikenal
+That date and time does not exist in the time zone	Tanggal dan jam itu tidak ada di zona waktu tersebut
+Not in the list: {}	Tidak ada di daftar: {}
+A description is at most 2000 characters	Deskripsi paling banyak 2000 karakter
+There is no query to save	Tidak ada query untuk disimpan
+You have 500 saved queries, delete one first	Sudah ada 500 query tersimpan, hapus satu dulu
+You have no such saved query to change	Kamu tidak punya query tersimpan itu untuk diubah
+This view cannot be saved	Tampilan ini tidak bisa disimpan
+Remove a view before saving another	Hapus satu tampilan sebelum menyimpan yang lain
+The keeper answered.	Keeper menjawab.
+General	Umum
+Custom list	Daftar kustom
+Free text	Teks bebas
+Constant	Konstanta
+Time step	Time step
+Ad hoc filters	Filter ad hoc
+On or off	Nyala atau mati
+Group by labels	Label pengelompok
+Query, list, value, on and off, or data source kind	Query, daftar, nilai, nyala dan mati, atau jenis data source
+Data source of a query	Data source sebuah query
+Keep values matching	Pertahankan nilai yang cocok
+As returned	Seperti yang dikembalikan
+A to Z	A ke Z
+Z to A	Z ke A
+Numbers rising	Angka naik
+Numbers falling	Angka turun
+Several values at once	Beberapa nilai sekaligus
+Text All stands for	Teks yang diwakili Semua
+On the dashboard	Di dashboard
+Shown without name	Ditampilkan tanpa nama
+On when the dashboard opens	Nyala saat dashboard dibuka
+Without a switch	Tanpa sakelar
+Data source, empty for notes kept in Zenith	Data source, kosong untuk catatan yang disimpan di Zenith
+Which notes	Catatan yang mana
+Of this dashboard	Milik dashboard ini
+With these tags	Dengan tag ini
+Only these panel ids	Hanya id panel ini
+All panels except those	Semua panel kecuali itu
+Leads to	Menuju ke
+An address	Sebuah alamat
+Dashboards with these tags	Dashboard dengan tag ini
+Hint	Petunjuk
+Fold the list into a menu	Lipat daftar ke menu
+Keep the time range	Bawa rentang waktu
+Keep the variables	Bawa variabel
+Time zone, empty for the browser's	Zona waktu, kosong untuk milik browser
+Time range from	Rentang waktu dari
+Time range to	Rentang waktu sampai
+Refresh	Segarkan
+Refresh choices offered, such as 10s, 1m	Pilihan refresh yang ditawarkan, misalnya 10s, 1m
+Hide the time controls	Sembunyikan kontrol waktu
+Keep the time axis moving	Biarkan sumbu waktu bergerak
+Fiscal year starts in	Tahun fiskal mulai di
+January	Januari
+February	Februari
+March	Maret
+April	April
+June	Juni
+July	Juli
+August	Agustus
+September	September
+October	Oktober
+November	November
+December	Desember
+Pointer on a chart	Pointer di grafik
+Marks that chart only	Menandai grafik itu saja
+Marks the same moment on every chart	Menandai momen yang sama di semua grafik
+Panels are laid out	Panel ditata
+Where each one is placed	Di posisi masing-masing
+As equal boxes that wrap	Sebagai kotak sama besar yang membungkus
+Default layout, used when none is chosen above	Tata letak bawaan, dipakai bila tidak ada yang dipilih di atas
+Equal boxes: most side by side, 1 to 10	Kotak sama besar: paling banyak bersebelahan, 1 sampai 10
+Equal boxes: narrowest width	Kotak sama besar: lebar tersempit
+Standard	Standar
+Narrow	Sempit
+Equal boxes: height	Kotak sama besar: tinggi
+Short	Pendek
+Tall	Tinggi
+Offer editing on the dashboard	Sediakan pengubahan di dashboard
+You cannot query that data source	Kamu tidak bisa menjalankan query ke data source itu
+(not set)	(belum diatur)
+(no name)	(tanpa nama)
+Bad version query	Query version salah
+A dashboard needs a title	Dashboard butuh judul
+That is not valid JSON	Itu bukan JSON yang valid
+A dashboard is a JSON object	Dashboard berupa objek JSON
+Unknown settings	Pengaturan tidak dikenal
+That list cannot be changed	Daftar itu tidak bisa diubah
+A variable name takes letters, digits and _	Nama variabel terdiri dari huruf, angka, dan _
+Another variable has that name	Variabel lain sudah memakai nama itu
+That is too many entries	Entrinya terlalu banyak
+Nothing to do	Tidak ada yang perlu dilakukan
+Which version?	Versi yang mana?
+Asked from a data source	Diminta dari data source
+A list of values	Daftar nilai
+One fixed value	Satu nilai tetap
+Typed by the reader	Diketik oleh pembaca
+A list of time steps	Daftar time step
+The data sources of one type	Data source dari satu jenis
+A variable name is letters, digits and underscores	Nama variabel berupa huruf, angka, dan garis bawah
+Choose a type	Pilih jenis
+Metrics over time, asked in PromQL.	Metrik sepanjang waktu, ditanya dengan PromQL.
+Log lines, asked in LogQL.	Baris log, ditanya dengan LogQL.
+Time series, asked in InfluxQL, Flux or SQL.	Time series, ditanya dengan InfluxQL, Flux, atau SQL.
+Documents and logs in a search index.	Dokumen dan log dalam indeks pencarian.
+Metrics over time, asked by target path.	Metrik sepanjang waktu, ditanya lewat path target.
+Metrics over time, asked by metric and tags.	Metrik sepanjang waktu, ditanya lewat metrik dan tag.
+Traces, searched in TraceQL.	Trace, dicari dengan TraceQL.
+Traces from a Jaeger server.	Trace dari server Jaeger.
+Traces from a Zipkin server.	Trace dari server Zipkin.
+Firing alerts and silences.	Alert firing dan silence.
+Rows from a database, asked in SQL.	Baris dari database, ditanya dengan SQL.
+Rows from MySQL or MariaDB, asked in SQL.	Baris dari MySQL atau MariaDB, ditanya dengan SQL.
+Documents and logs in OpenSearch.	Dokumen dan log di OpenSearch.
+Profiles from a Pyroscope server.	Profile dari server Pyroscope.
+Profiles from a Parca server.	Profile dari server Parca.
+Metrics and logs of Amazon Web Services.	Metrik dan log Amazon Web Services.
+Metrics, logs and resources of Microsoft Azure.	Metrik, log, dan resource Microsoft Azure.
+Metrics of Google Cloud.	Metrik Google Cloud.
+Test data	Data uji
+Made-up numbers, to try dashboards without a server.	Angka rekaan, untuk mencoba dashboard tanpa server.
+Access and secret key	Access key dan secret key
+The default credentials of this server	Kredensial bawaan server ini
+A profile of the credentials file of this server	Profile dari berkas kredensial server ini
+The role of the machine	Role mesin ini
+The one of this server	Milik server ini
+The address below	Alamat di bawah
+Client secret	Client secret
+Managed identity of this server	Managed identity server ini
+Workload identity of this server	Workload identity server ini
+Service account key	Kunci service account
+The account of the machine	Akun mesin ini
+Index name or pattern, such as logs-*	Nama atau pola index, misalnya logs-*
+Time field, @timestamp when empty	Field waktu, @timestamp bila kosong
+API key, instead of a user and password	API key, sebagai ganti user dan kata sandi
+Sign requests with AWS SigV4, if the server allows it	Tanda tangani request dengan AWS SigV4, jika server mengizinkan
+SigV4: sign in with	SigV4: masuk dengan
+SigV4: region	SigV4: region
+SigV4: service, es when empty	SigV4: service, es bila kosong
+SigV4: credentials profile	SigV4: profile kredensial
+SigV4: role to assume	SigV4: role yang diasumsikan
+SigV4: external id of the role	SigV4: external id role
+SigV4: access key	SigV4: access key
+SigV4: secret key	SigV4: secret key
+Scrape interval, such as 15s	Interval scrape, misalnya 15s
+Azure cloud, the public one when empty	Cloud Azure, yang publik bila kosong
+Azure tenant	Tenant Azure
+Azure application (client) id	Application (client) id Azure
+Azure client secret	Client secret Azure
+Azure audience, when not the usual one	Audience Azure, bila bukan yang biasa
+Exemplars: label that holds the trace id	Exemplar: label yang memuat trace id
+Exemplars: uid of the trace source	Exemplar: uid sumber trace
+Exemplars: or an address, ${} is the id	Exemplar: atau sebuah alamat, ${} adalah id
+Query language	Bahasa query
+Database, for InfluxQL and SQL	Database, untuk InfluxQL dan SQL
+Product, such as InfluxDB Cloud Serverless, for SQL over FlightSQL	Produk, misalnya InfluxDB Cloud Serverless, untuk SQL lewat FlightSQL
+User, for InfluxDB 1	User, untuk InfluxDB 1
+Password, for InfluxDB 1	Kata sandi, untuk InfluxDB 1
+Organization, for Flux	Organization, untuk Flux
+Bucket, for Flux	Bucket, untuk Flux
+Token, for InfluxDB 2 and 3	Token, untuk InfluxDB 2 dan 3
+Connect to FlightSQL without TLS	Hubungkan ke FlightSQL tanpa TLS
+Ask long ranges in parts this long, such as 1d	Tanyakan rentang panjang dalam potongan sepanjang ini, misalnya 1d
+Ask large queries one stream shard at a time	Tanyakan query besar satu stream shard per kali
+Answer the query API in the log data plane shape	Jawab query API dalam bentuk log data plane
+Kind of Alertmanager	Jenis Alertmanager
+Show a search in explore while it still runs	Tampilkan pencarian di explore selagi masih berjalan
+Service graph: uid of the Prometheus source	Service graph: uid sumber Prometheus
+Trace to logs: uid of the Loki source	Trace ke log: uid sumber Loki
+Sign in with	Masuk dengan
+Default region, such as eu-west-1	Region bawaan, misalnya eu-west-1
+Session token, for temporary keys	Token sesi, untuk kunci sementara
+Credentials profile	Profile kredensial
+Role to assume	Role yang diasumsikan
+HTTP proxy	Proxy HTTP
+Proxy address	Alamat proxy
+Proxy user	User proxy
+Cloud, such as AzureChinaCloud, empty for the server's	Cloud, misalnya AzureChinaCloud, kosong untuk milik server
+Directory (tenant) id	Directory (tenant) id
+Application (client) id	Application (client) id
+Default subscription id	Subscription id bawaan
+Default project id	Project id bawaan
+Service account email	Email service account
+Private key of the service account, PEM	Private key service account, PEM
+Use it when the server offers it	Pakai bila server menawarkannya
+Always, and check the certificate	Selalu, dan periksa sertifikatnya
+Add a {} source	Tambah sumber {}
+Show its own alert rules under Alerting	Tampilkan alert rule miliknya di bawah Alerting
+Recording rules may write to it	Recording rule boleh menulis ke sini
+Sign in to Azure with the client secret below	Masuk ke Azure dengan client secret di bawah
+Connect through the secure socks proxy	Hubungkan lewat secure socks proxy
+Flux needs the organization, the bucket and a token	Flux butuh organization, bucket, dan token
+SQL needs the database and a token	SQL butuh database dan token
+InfluxQL needs the database	InfluxQL butuh database
+The query language is InfluxQL, Flux or SQL	Bahasa query adalah InfluxQL, Flux, atau SQL
+Connected, the source answered.	Terhubung, sumber menjawab.
+Cannot list correlations	Korelasi tidak bisa didaftar
+Server overview	Ringkasan server
+Prometheus health	Kesehatan Prometheus
+Targets, samples, series and query time of the server itself.	Target, sample, series, dan waktu query server itu sendiri.
+Log overview	Ringkasan log
+How many lines arrive, and the latest ones.	Berapa baris yang masuk, dan yang terbaru.
+PostgreSQL overview	Ringkasan PostgreSQL
+Connections, sizes and the busiest tables.	Koneksi, ukuran, dan tabel tersibuk.
+Hosts up	Host aktif
+Processor in use	Prosesor terpakai
+Memory in use	Memori terpakai
+Disk in use	Disk terpakai
+Network received	Jaringan diterima
+Network sent	Jaringan dikirim
+Targets up	Target aktif
+Active series	Series aktif
+Samples taken in a second	Sample diambil per detik
+Query time, 90th percentile	Waktu query, persentil ke-90
+Lines by job	Baris per job
+Latest lines	Baris terbaru
+Connections	Koneksi
+Database size	Ukuran database
+Largest tables	Tabel terbesar
+Most read tables	Tabel paling banyak dibaca
+No readings	Tidak ada pembacaan
+Only the first column stays in place.	Hanya kolom pertama yang tetap di tempat.
+False	Salah
+True	Benar
+Yes	Ya
+On	Nyala
+The filter pattern of this variable is not valid	Pola filter variabel ini tidak valid
+That label name is not valid	Nama label itu tidak valid
+Filters work on Prometheus and Loki data sources	Filter berlaku pada data source Prometheus dan Loki
+Its data source was not found	Data source-nya tidak ditemukan
+All	Semua
+Filter {} does not apply to this panel	Filter {} tidak berlaku untuk panel ini
+{}: on	{}: nyala
+{}: off	{}: mati
+# script
+That did not work, what you see may be old. Reload the page.	Gagal, yang kamu lihat mungkin sudah usang. Muat ulang halaman.
+local time	waktu lokal
+Messages received: {}	Pesan diterima: {}
+Messages received: {}, the latest 20 are shown	Pesan diterima: {}, 20 terakhir ditampilkan
+Disconnected. Reload to listen again.	Terputus. Muat ulang untuk mendengarkan lagi.
+Filter this list	Saring daftar ini
+Mark functions	Tandai fungsi
+Zoom in	Perbesar
+Zoom out	Perkecil
+Left	Kiri
+Right	Kanan
+Up	Atas
+Down	Bawah
+Reset	Reset
+Published	Terkirim
+Not published. Publishing needs the editor role.	Tidak terkirim. Publikasi butuh role editor.
+Middle {}, {}. Zoom {}.	Tengah {}, {}. Zoom {}.
+Click two places to measure between them.	Klik dua tempat untuk mengukur jaraknya.
+Now click the second place.	Sekarang klik tempat kedua.
+{} km between the two places.	{} km antara kedua tempat.

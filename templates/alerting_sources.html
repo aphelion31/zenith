@@ -9,13 +9,13 @@
 {% endif %}
 {% for s in sources %}
 <div class="heading">
-  <h2>{{ s.name }}</h2>
+  <h2 translate="no">{{ s.name }}</h2>
   {% if can_edit %}<a class="btn" data-variant="outline" href="{{ shell.base.url("/alerting") }}/{{ s.safe }}/groups/new">New group<span class="sr-only"> in {{ s.name }}</span></a>{% endif %}
 </div>
 {% if !s.error.is_empty() %}<p class="failure">{{ s.error }}</p>{% elif s.groups.is_empty() %}<p class="muted">No rule groups.</p>{% endif %}
 <ul class="boards">
   {% for (namespace, group, href) in s.groups %}
-  <li><div><a class="board" href="{{ href }}">{{ group }}</a><p class="muted">{{ namespace }}</p></div></li>
+  <li><div><a class="board" href="{{ href }}" translate="no">{{ group }}</a><p class="muted" translate="no">{{ namespace }}</p></div></li>
   {% endfor %}
 </ul>
 {% endfor %}
@@ -27,11 +27,11 @@
   <label for="source">Data source</label>
   <select class="select" id="source" name="source">
     <option value="">None, do not sync</option>
-    {% for (uid, name) in k.sources %}<option value="{{ uid }}"{% if *uid == k.source %} selected{% endif %}>{{ name }}</option>{% endfor %}
+    {% for (uid, name) in k.sources %}<option value="{{ uid }}"{% if *uid == k.source %} selected{% endif %} translate="no">{{ name }}</option>{% endfor %}
   </select>
   <label for="folder">Folder</label>
   <select class="select" id="folder" name="folder" required>
-    {% for (uid, title) in k.folders %}<option value="{{ uid }}"{% if *uid == k.folder %} selected{% endif %}>{{ title }}</option>{% endfor %}
+    {% for (uid, title) in k.folders %}<option value="{{ uid }}"{% if *uid == k.folder %} selected{% endif %} translate="no">{{ title }}</option>{% endfor %}
   </select>
   <button class="btn" type="submit">Save</button>
 </form>

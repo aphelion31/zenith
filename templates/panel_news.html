@@ -1,13 +1,13 @@
 <figure class="zchart" aria-labelledby="{{ id }}-h">
-  <figcaption><h3 id="{{ id }}-h">{{ title }}</h3></figcaption>
+  <figcaption><h3 id="{{ id }}-h" translate="no">{{ title }}</h3></figcaption>
   {% if let Some(problem) = problem %}<p class="nodata">{{ problem }}</p>
   {% elif entries.is_empty() %}<p class="nodata">The feed has no entries</p>{% else %}
   <div class="scroll" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
     <ol class="listing">
       {% for e in entries %}
       <li>
-        <p>{% if let Some(url) = e.url %}<a class="link" href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ e.title }}</a>{% else %}{{ e.title }}{% endif %}{% if let Some(t) = e.t %} <span class="muted" data-t="{{ t }}" data-dated>{{ e.at }}</span>{% endif %}{% if pictures %}{% if let Some(picture) = e.image %} <a class="link" href="{{ picture }}" target="_blank" rel="noopener noreferrer">Picture</a>{% endif %}{% endif %}</p>
-        {% if !e.summary.is_empty() %}<p class="muted">{{ e.summary }}</p>{% endif %}
+        <p>{% if let Some(url) = e.url %}<a class="link" href="{{ url }}" target="_blank" rel="noopener noreferrer" translate="no">{{ e.title }}</a>{% else %}{{ e.title }}{% endif %}{% if let Some(t) = e.t %} <span class="muted" data-t="{{ t }}" data-dated>{{ e.at }}</span>{% endif %}{% if pictures %}{% if let Some(picture) = e.image %} <a class="link" href="{{ picture }}" target="_blank" rel="noopener noreferrer">Picture</a>{% endif %}{% endif %}</p>
+        {% if !e.summary.is_empty() %}<p class="muted" translate="no">{{ e.summary }}</p>{% endif %}
       </li>
       {% endfor %}
     </ol>

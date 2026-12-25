@@ -9,7 +9,7 @@
 {% for g in groups %}
 <h2 class="group">{{ g.folder }} / {{ g.name }}</h2>
 <ul>
-  {% for (uid, title) in g.rules %}<li><a class="link" href="{{ shell.base.url("/alerting/rules/") }}{{ uid|urlencode_strict }}">{{ title }}</a></li>{% endfor %}
+  {% for (uid, title) in g.rules %}<li><a class="link" href="{{ shell.base.url("/alerting/rules/") }}{{ uid|urlencode_strict }}" translate="no">{{ title }}</a></li>{% endfor %}
 </ul>
 {% if g.sequence %}<p class="muted">Runs one rule after another, recording rules first.</p>{% endif %}
 {% if g.can_edit %}
@@ -28,7 +28,7 @@
     <button class="btn" data-variant="outline" type="submit" name="action" value="sequence">{% if g.sequence %}Run rules side by side{% else %}Run rules one after another{% endif %}<span class="sr-only">, group {{ g.name }}</span></button>
   </form>
   <details class="confirm">
-    <summary class="btn" data-variant="ghost">Delete group<span class="sr-only"> {{ g.name }}</span></summary>
+    <summary class="btn" data-variant="ghost">Delete group<span class="sr-only" translate="no"> {{ g.name }}</span></summary>
     <form method="post" action="{{ shell.base.url("/alerting/groups") }}">
       <input type="hidden" name="folder" value="{{ g.folder_uid }}">
       <input type="hidden" name="group" value="{{ g.name }}">

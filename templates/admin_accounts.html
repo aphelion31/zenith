@@ -10,7 +10,7 @@
 <ul class="boards">
   {% for a in accounts %}
   <li><div>
-    <a class="board" href="{{ shell.base.url("/admin/service-accounts/") }}{{ a.id }}">{{ a.name }}</a>
+    <a class="board" href="{{ shell.base.url("/admin/service-accounts/") }}{{ a.id }}" translate="no">{{ a.name }}</a>
     <p class="muted"><span>{{ a.role }}</span><span>Tokens: {{ a.tokens }}</span>{% if a.is_disabled %}<span>Disabled</span>{% endif %}</p>
   </div></li>
   {% endfor %}

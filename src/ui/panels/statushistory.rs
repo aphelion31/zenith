@@ -162,7 +162,7 @@ mod tests {
         let html = drawn(draw, Value::Null, fields());
         assert_eq!(html.matches("<td").count(), 3);
         assert!(
-            html.contains("<th scope=\"row\">api</th>") && !html.contains("sr-only\">1<"),
+            html.contains("<th scope=\"row\" translate=\"no\">api</th>") && !html.contains("sr-only\">1<"),
             "{html}"
         );
         let html = drawn(draw, json!({ "showValue": "never" }), fields());

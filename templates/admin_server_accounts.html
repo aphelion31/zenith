@@ -15,8 +15,8 @@
 <ul class="boards">
   {% for p in people %}
   <li><div>
-    <a class="board" href="{{ shell.base.url("/admin/server/accounts/") }}{{ p.id }}">{{ p.email }}</a>
-    <p class="muted"><span>{{ p.name }}</span>{% if p.is_admin %}<span>Superadmin</span>{% endif %}{% if p.is_disabled %}<span>Disabled</span>{% endif %}</p>
+    <a class="board" href="{{ shell.base.url("/admin/server/accounts/") }}{{ p.id }}" translate="no">{{ p.email }}</a>
+    <p class="muted"><span translate="no">{{ p.name }}</span>{% if p.is_admin %}<span>Superadmin</span>{% endif %}{% if p.is_disabled %}<span>Disabled</span>{% endif %}</p>
   </div></li>
   {% endfor %}
 </ul>

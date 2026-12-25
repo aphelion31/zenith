@@ -9,7 +9,7 @@
 <ul class="boards">
   {% for r in reports %}
   <li><div>
-    <a class="board" href="{{ shell.base.url("/reports/") }}{{ r.id }}">{{ r.name }}</a>
+    <a class="board" href="{{ shell.base.url("/reports/") }}{{ r.id }}" translate="no">{{ r.name }}</a>
     <p class="muted"><span>{% if r.paused %}Paused{% else %}Sends: {{ r.schedule }}{% endif %}</span>{% if !r.recipients.is_empty() %}<span>To {{ r.recipients }}</span>{% endif %}</p>
   </div></li>
   {% endfor %}

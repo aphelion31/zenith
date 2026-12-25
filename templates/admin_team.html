@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% block title %}{{ team.name }} | Zenith{% endblock %}
+{% block named %} translate="no"{% endblock %}
 {% block content %}
 <p><a class="link" href="{{ shell.base.url("/admin/teams") }}">Back to teams</a></p>
-<h1>{{ team.name }}</h1>
+<h1 translate="no">{{ team.name }}</h1>
 {% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
 <h2>Members</h2>
 {% if members.is_empty() %}
@@ -11,13 +12,13 @@
 <ul class="boards">
   {% for m in members %}
   <li class="wrap">
-    <div><strong>{{ m.name }}</strong><p class="muted"><span>{{ m.email }}</span>{% if m.permission == 4 %}<span>Team admin</span>{% endif %}</p></div>
+    <div><strong translate="no">{{ m.name }}</strong><p class="muted"><span translate="no">{{ m.email }}</span>{% if m.permission == 4 %}<span>Team admin</span>{% endif %}</p></div>
     {% if can_edit %}
     <form class="row" method="post">
       <input type="hidden" name="user" value="{{ m.user_id }}">
       <input type="hidden" name="permission" value="{% if m.permission == 4 %}0{% else %}4{% endif %}">
       <button class="btn" data-variant="outline" type="submit" name="action" value="permission">{% if m.permission == 4 %}Make member{% else %}Make team admin{% endif %}<span class="sr-only">, {{ m.email }}</span></button>
-      <button class="btn" data-variant="ghost" type="submit" name="action" value="remove">Remove<span class="sr-only"> {{ m.email }}</span></button>
+      <button class="btn" data-variant="ghost" type="submit" name="action" value="remove">Remove<span class="sr-only" translate="no"> {{ m.email }}</span></button>
     </form>
     {% endif %}
   </li>
@@ -28,10 +29,16 @@
 {% if !others.is_empty() %}
 <form class="filter" method="post">
   <label for="user">Add a person of this org</label>
-  <select class="select" id="user" name="user">{% for o in others %}<option value="{{ o.user_id }}">{{ o.email }}</option>{% endfor %}</select>
+  <select class="select" id="user" name="user">{% for o in others %}<option value="{{ o.user_id }}" translate="no">{{ o.email }}</option>{% endfor %}</select>
   <button class="btn" type="submit" name="action" value="add">Add member</button>
 </form>
 {% endif %}
+<h2>Language</h2>
+<form class="filter" method="post">
+  <label for="language">Language of members who chose none</label>
+  <select class="select" id="language" name="language">{% for (value, label) in languages %}<option value="{{ value }}" translate="{% if value.contains('-') %}no{% else %}yes{% endif %}"{% if *value == language %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  <button class="btn" type="submit" name="action" value="language">Save language</button>
+</form>
 <h2>Settings</h2>
 <form class="stack" method="post">
   <label for="name">Name</label>

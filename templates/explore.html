@@ -10,7 +10,7 @@
 <form class="stack wide" method="post">
   <label for="source">Source</label>
   <select class="select" id="source" name="source">
-    {% for s in sources %}<option value="{{ s.uid }}"{% if s.uid == source %} selected{% endif %}>{{ s.name }} ({{ s.kind }})</option>{% endfor %}
+    {% for s in sources %}<option value="{{ s.uid }}"{% if s.uid == source %} selected{% endif %} translate="no">{{ s.name }} ({{ s.kind }})</option>{% endfor %}
   </select>
   <label for="q">Query</label>
   <textarea class="textarea mono" id="q" name="q" rows="3" aria-describedby="query-help" spellcheck="false">{{ query }}</textarea>
@@ -49,7 +49,7 @@
   {% for (label, address, current) in quick %}<a href="{{ address }}"{% if *current %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
 </nav>
 <section class="panel preview" aria-label="Result">
-  {% if let Some(heading) = p.heading %}<h2>{{ heading }}</h2>{% endif %}
+  {% if let Some(heading) = p.heading %}<h2 translate="no">{{ heading }}</h2>{% endif %}
   {% for e in p.errors %}<p class="failure">{{ e }}</p>{% endfor %}
   {% for n in p.notes %}<p class="note">{{ n }}</p>{% endfor %}
   {{ p.html|safe }}
@@ -78,7 +78,7 @@
     {% for (name, value) in hidden %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
     <input type="hidden" name="view" value="{{ view }}">
     <label for="dashboard">Dashboard</label>
-    <select class="select" id="dashboard" name="dashboard">{% for (uid, title) in boards %}<option value="{{ uid }}">{{ title }}</option>{% endfor %}</select>
+    <select class="select" id="dashboard" name="dashboard">{% for (uid, title) in boards %}<option value="{{ uid }}" translate="no">{{ title }}</option>{% endfor %}</select>
     <label for="title">Panel title</label>
     <input class="input" id="title" name="title" maxlength="190">
     <div class="actions"><button class="btn" type="submit" name="action" value="add">Add panel</button></div>

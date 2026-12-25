@@ -13,8 +13,8 @@
   <li><div>
     <h2>{{ l.label }}</h2>
     <p class="muted"><span>From {{ l.source_name }}{% if !l.field.is_empty() %}, field {{ l.field }},{% endif %} to {% if l.external %}a web address{% else %}{{ l.target_name }}{% endif %}</span></p>
-    {% if !l.description.is_empty() %}<p>{{ l.description }}</p>{% endif %}
-    <p class="mono">{{ l.query }}</p>
+    {% if !l.description.is_empty() %}<p translate="no">{{ l.description }}</p>{% endif %}
+    <p class="mono" translate="no">{{ l.query }}</p>
     {% if l.provisioned %}<p class="muted">Set by a provisioning file, change it there.</p>
     {% elif can_edit %}
     <details class="custom">
@@ -49,7 +49,7 @@
 <h2>Add a correlation</h2>
 <form class="stack" method="post">
   <label for="source">Results from</label>
-  <select class="select" id="source" name="source">{% for (uid, name) in sources %}<option value="{{ uid }}">{{ name }}</option>{% endfor %}</select>
+  <select class="select" id="source" name="source">{% for (uid, name) in sources %}<option value="{{ uid }}" translate="no">{{ name }}</option>{% endfor %}</select>
   <label for="field">Field that becomes the link</label>
   <input class="input" id="field" name="field" required>
   <label for="label">Link text</label>
@@ -62,7 +62,7 @@
     <option value="external">A web address</option>
   </select>
   <label for="target">Source the query runs on</label>
-  <select class="select" id="target" name="target">{% for (uid, name) in sources %}<option value="{{ uid }}">{{ name }}</option>{% endfor %}</select>
+  <select class="select" id="target" name="target">{% for (uid, name) in sources %}<option value="{{ uid }}" translate="no">{{ name }}</option>{% endfor %}</select>
   <label for="query">Query or web address</label>
   <textarea class="textarea mono" id="query" name="query" rows="2" spellcheck="false" required></textarea>
   <div class="actions"><button class="btn" type="submit" name="action" value="add">Add correlation</button></div>

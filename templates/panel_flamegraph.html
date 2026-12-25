@@ -1,10 +1,10 @@
 <figure class="zchart">
-  <figcaption><h3 id="{{ id }}-h">{{ title }}</h3>{% if !unit.is_empty() %}<span class="unit">Unit: {{ unit }}</span>{% endif %}</figcaption>
+  <figcaption><h3 id="{{ id }}-h" translate="no">{{ title }}</h3>{% if !unit.is_empty() %}<span class="unit">Unit: {{ unit }}</span>{% endif %}</figcaption>
   {% if boxes.is_empty() %}<p class="nodata">No profile for this period</p>{% else %}
   <div class="scroll tall" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
     <svg class="flame" data-flame width="100%" height="{{ height }}" role="img" aria-labelledby="{{ id }}-h {{ id }}-d">
       <desc id="{{ id }}-d">Each box is a function, under the one that called it. The table lists where time went.</desc>
-      {% for b in boxes %}<svg x="{{ b.x }}" y="{{ b.y }}" width="{{ b.width }}" height="17"><title>{{ b.tip }}</title><rect class="block shade-{{ b.shade }}{% if !b.change.is_empty() %} {{ b.change }}{% endif %}" width="100%" height="100%" />{% if b.labelled %}<text x="4" y="13">{{ b.name }}</text>{% endif %}</svg>{% endfor %}
+      {% for b in boxes %}<svg x="{{ b.x }}" y="{{ b.y }}" width="{{ b.width }}" height="17"><title>{{ b.tip }}</title><rect class="block shade-{{ b.shade }}{% if !b.change.is_empty() %} {{ b.change }}{% endif %}" width="100%" height="100%" />{% if b.labelled %}<text x="4" y="13" translate="no">{{ b.name }}</text>{% endif %}</svg>{% endfor %}
     </svg>
   </div>
   {% if compared %}<p class="muted zone">Compared with the second profile: a solid thick edge grew, a dashed edge shrank.</p>{% endif %}

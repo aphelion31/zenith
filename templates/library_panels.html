@@ -10,11 +10,11 @@
 <ul class="boards">
   {% for e in elements %}
   <li><div>
-    <h2>{{ e.name }}</h2>
+    <h2 translate="no">{{ e.name }}</h2>
     <p class="muted"><span>{{ e.kind }}</span>{% if !e.folder.is_empty() %}<span>In {{ e.folder }}</span>{% endif %}<span>Dashboards using it: {{ e.used }}</span></p>
     {% if can_edit %}
     <details class="custom">
-      <summary>Rename or delete<span class="sr-only"> {{ e.name }}</span></summary>
+      <summary>Rename or delete<span class="sr-only" translate="no"> {{ e.name }}</span></summary>
       <form class="stack" method="post">
         <input type="hidden" name="uid" value="{{ e.uid }}">
         <input type="hidden" name="version" value="{{ e.version }}">

@@ -16,8 +16,8 @@
   <li>
     <div>
       <a class="board mono" href="{{ shell.base.url("/alerting/silences/") }}{{ s.id|urlencode_strict }}">{% for m in s.matchers %}<span class="tag">{{ m }}</span> {% endfor %}</a>
-      <p>{{ s.comment }}</p>
-      <p class="muted">{% if let Some(t) = s.starts %}<span>From <time data-t="{{ t.t }}" data-full>{{ t.text }}</time></span>{% endif %}{% if let Some(t) = s.ends %}<span>to <time data-t="{{ t.t }}" data-full>{{ t.text }}</time></span>{% endif %}<span>by {{ s.by }}</span></p>
+      <p translate="no">{{ s.comment }}</p>
+      <p class="muted">{% if let Some(t) = s.starts %}<span>From <time data-t="{{ t.t }}" data-full translate="no">{{ t.text }}</time></span>{% endif %}{% if let Some(t) = s.ends %}<span>to <time data-t="{{ t.t }}" data-full translate="no">{{ t.text }}</time></span>{% endif %}<span>by {{ s.by }}</span></p>
     </div>
     {% if can_edit && *open %}
     <form method="post" action="{{ shell.base.url("/alerting/silences/") }}{{ s.id|urlencode_strict }}/end">

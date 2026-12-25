@@ -1618,7 +1618,7 @@ mod tests {
             "class=\"spark ",
             "+50% over the period",
             "stats stacked centered tinted",
-            "<dt class=\"sr-only\">api",
+            "<dt class=\"sr-only\" translate=\"no\">api",
         ] {
             assert!(html.contains(part), "missing {part} in {html}");
         }
@@ -1631,9 +1631,13 @@ mod tests {
     fn one_reading_goes_by_the_title_of_its_panel() {
         let mut c = chart(Kind::Stat, &[Some(10.0)]);
         c.options = Options::read(&json!({ "options": {} }));
-        assert!(c.render().unwrap().contains("<dt class=\"sr-only\">api"));
+        assert!(
+            c.render()
+                .unwrap()
+                .contains("<dt class=\"sr-only\" translate=\"no\">api")
+        );
         c.options = Options::read(&json!({ "options": { "textMode": "value_and_name" } }));
-        assert!(c.render().unwrap().contains("<dt class=\"\">api"));
+        assert!(c.render().unwrap().contains("<dt class=\"\" translate=\"no\">api"));
     }
 
     #[test]

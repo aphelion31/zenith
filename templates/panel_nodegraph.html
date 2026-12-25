@@ -1,12 +1,12 @@
 <figure class="zchart">
-  <figcaption><h3 id="{{ id }}-h">{{ title }}</h3></figcaption>
+  <figcaption><h3 id="{{ id }}-h" translate="no">{{ title }}</h3></figcaption>
   {% if nodes.is_empty() %}<p class="nodata">No nodes to draw. The query needs columns id, or source and target.</p>{% else %}
   <div class="scroll tall" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
     <svg class="graph" data-zoom data-wheel="{{ wheel }}" viewBox="0 0 {{ width }} {{ height }}" width="{{ width }}" height="{{ height }}" role="img" aria-labelledby="{{ id }}-h {{ id }}-d">
       <desc id="{{ id }}-d">{{ nodes.len() }} nodes and {{ edges.len() }} links, listed in the tables below.</desc>
       <defs><marker id="{{ id }}-end" viewBox="0 0 8 8" refX="22" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 8 4 0 8z" /></marker></defs>
       {% for e in edges %}<line class="link-line" x1="{{ e.x1 }}" y1="{{ e.y1 }}" x2="{{ e.x2 }}" y2="{{ e.y2 }}" marker-end="url(#{{ id }}-end)"><title>{{ e.from }} to {{ e.to }} {{ e.stat }}</title></line>{% endfor %}
-      {% for n in nodes %}<g><circle class="node{{ n.tint }}" cx="{{ n.x }}" cy="{{ n.y }}" r="14"><title>{{ n.title }} {{ n.shares }}</title></circle>{% for (s, length, start, tone) in n.arcs %}<circle class="arc s{{ s }}{{ tone }}" cx="{{ n.x }}" cy="{{ n.y }}" r="17" pathLength="100" stroke-dasharray="{{ length }} 100" stroke-dashoffset="-{{ start }}" />{% endfor %}<text x="{{ n.x }}" y="{{ n.y + 30 }}" text-anchor="middle">{{ n.title }}</text>{% if !n.main.is_empty() %}<text class="stat" x="{{ n.x }}" y="{{ n.y + 45 }}" text-anchor="middle">{{ n.main }}</text>{% endif %}</g>{% endfor %}
+      {% for n in nodes %}<g><circle class="node{{ n.tint }}" cx="{{ n.x }}" cy="{{ n.y }}" r="14"><title>{{ n.title }} {{ n.shares }}</title></circle>{% for (s, length, start, tone) in n.arcs %}<circle class="arc s{{ s }}{{ tone }}" cx="{{ n.x }}" cy="{{ n.y }}" r="17" pathLength="100" stroke-dasharray="{{ length }} 100" stroke-dashoffset="-{{ start }}" />{% endfor %}<text x="{{ n.x }}" y="{{ n.y + 30 }}" text-anchor="middle" translate="no">{{ n.title }}</text>{% if !n.main.is_empty() %}<text class="stat" x="{{ n.x }}" y="{{ n.y + 45 }}" text-anchor="middle">{{ n.main }}</text>{% endif %}</g>{% endfor %}
     </svg>
   </div>
   {% if let Some(note) = note %}<p class="muted zone">{{ note }}</p>{% endif %}

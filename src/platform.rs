@@ -577,6 +577,10 @@ const SETTINGS: &[(&str, Check)] = &[
         crate::alerting::duration(v).is_some()
     }),
     ("users.auto_assign_org", flag),
+    // `detect` follows the browser; a language there is no catalogue of shows English.
+    ("users.default_language", |v| {
+        v.len() <= 16 && v.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+    }),
     ("users.default_theme", |v| matches!(v, "dark" | "light" | "system")),
     ("users.home_page", local_page),
     ("users.last_seen_update_interval", |v| {

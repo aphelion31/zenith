@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% block title %}{{ org.name }} | Zenith{% endblock %}
+{% block named %} translate="no"{% endblock %}
 {% block content %}
 <p><a class="link" href="{{ shell.base.url("/admin/server/orgs") }}">Back to orgs</a></p>
-<h1>{{ org.name }}</h1>
+<h1 translate="no">{{ org.name }}</h1>
 {% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
 <form class="stack" method="post">
   <label for="name">Org name</label>
@@ -16,13 +17,13 @@
 <ul class="boards">
   {% for m in members %}
   <li class="wrap">
-    <div><strong>{{ m.name }}</strong><p class="muted">{{ m.email }}</p></div>
+    <div><strong translate="no">{{ m.name }}</strong><p class="muted" translate="no">{{ m.email }}</p></div>
     <form class="row" method="post">
       <input type="hidden" name="id" value="{{ m.user_id }}">
       <label class="sr-only" for="role-{{ m.user_id }}">Role of {{ m.email }}</label>
       <select class="select" id="role-{{ m.user_id }}" name="role">{% for r in roles %}<option{% if *r == m.role %} selected{% endif %}>{{ r }}</option>{% endfor %}</select>
       <button class="btn" data-variant="outline" type="submit" name="action" value="role">Set role</button>
-      <button class="btn" data-variant="ghost" type="submit" name="action" value="remove">Remove<span class="sr-only"> {{ m.email }}</span></button>
+      <button class="btn" data-variant="ghost" type="submit" name="action" value="remove">Remove<span class="sr-only" translate="no"> {{ m.email }}</span></button>
     </form>
   </li>
   {% endfor %}

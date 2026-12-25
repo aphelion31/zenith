@@ -11,7 +11,7 @@
 <div class="nodata"><p>No contact point yet, so alerts have nowhere to go.{% if can_edit %} Add one, then pick it in a rule or a notification policy.{% else %} An editor of this org can add one.{% endif %}</p></div>
 {% endif %}
 {% for (name, integrations) in points %}
-<h2 class="group">{{ name }}</h2>
+<h2 class="group" translate="no">{{ name }}</h2>
 <ul class="boards">
   {% for i in integrations %}
   <li>

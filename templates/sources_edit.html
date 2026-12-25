@@ -3,7 +3,7 @@
 {% block content %}
 <p><a class="link" href="{{ shell.base.url("/sources") }}">Back to sources</a></p>
 <h1>{{ heading }}</h1>
-{% if !uid.is_empty() %}<p class="muted">{{ kind_name }}, uid <span class="mono">{{ uid }}</span></p>{% endif %}
+{% if !uid.is_empty() %}<p class="muted">{{ kind_name }}, uid <span class="mono" translate="no">{{ uid }}</span></p>{% endif %}
 {% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
 {% if saved %}<p class="note" role="status">Saved.</p>{% endif %}
 {% if let Some((passed, message)) = tested %}

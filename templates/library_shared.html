@@ -11,7 +11,7 @@
   {% for l in links %}
   <li class="wrap">
     <div>
-      <a class="board" href="{{ shell.base.url("/d/") }}{{ l.dashboard_uid }}">{{ l.title }}</a>
+      <a class="board" href="{{ shell.base.url("/d/") }}{{ l.dashboard_uid }}" translate="no">{{ l.title }}</a>
       <p class="muted"><span>{% if !l.is_enabled %}Paused{% elif l.invited() %}Open to the invited addresses{% else %}Open to anyone with the link{% endif %}</span></p>
       <p class="muted mono">{{ shell.base.url("/api/public/dashboards/") }}{{ l.access_token }}</p>
     </div>
@@ -30,8 +30,8 @@
     <form class="row" method="post">
       <input type="hidden" name="dashboard" value="{{ l.dashboard_uid }}">
       <input type="hidden" name="uid" value="{{ l.uid }}">
-      {% if l.is_enabled %}<button class="btn" data-variant="outline" type="submit" name="action" value="disable">Pause<span class="sr-only"> {{ l.title }}</span></button>
-      {% else %}<button class="btn" data-variant="outline" type="submit" name="action" value="enable">Resume<span class="sr-only"> {{ l.title }}</span></button>{% endif %}
+      {% if l.is_enabled %}<button class="btn" data-variant="outline" type="submit" name="action" value="disable">Pause<span class="sr-only" translate="no"> {{ l.title }}</span></button>
+      {% else %}<button class="btn" data-variant="outline" type="submit" name="action" value="enable">Resume<span class="sr-only" translate="no"> {{ l.title }}</span></button>{% endif %}
       <label class="check"><input type="checkbox" name="confirm"> Confirm<span class="sr-only"> deleting the link of {{ l.title }}</span></label>
       <button class="btn" data-variant="ghost" type="submit" name="action" value="delete">Delete link<span class="sr-only"> of {{ l.title }}</span></button>
     </form>
@@ -43,7 +43,7 @@
 {% if !boards.is_empty() %}
 <form class="filter" method="post">
   <label for="dashboard">Make public</label>
-  <select class="select" id="dashboard" name="dashboard">{% for (uid, title) in boards %}<option value="{{ uid }}" {% if *uid == picked %}selected{% endif %}>{{ title }}</option>{% endfor %}</select>
+  <select class="select" id="dashboard" name="dashboard">{% for (uid, title) in boards %}<option value="{{ uid }}" {% if *uid == picked %}selected{% endif %} translate="no">{{ title }}</option>{% endfor %}</select>
   <button class="btn" type="submit" name="action" value="add">Create link</button>
 </form>
 {% endif %}

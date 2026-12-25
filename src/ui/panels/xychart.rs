@@ -272,12 +272,12 @@ pub(super) mod tests {
         let html = drawn(draw, json!({}), fields());
         assert_eq!(html.matches("<circle").count(), 3);
         assert!(
-            !html.contains("<path class=\"line") && html.contains("<th scope=\"col\">load</th>"),
+            !html.contains("<path class=\"line") && html.contains("<th scope=\"col\" translate=\"no\">load</th>"),
             "{html}"
         );
         let html = drawn(draw, json!({ "show": "lines", "xField": "ms" }), fields());
         assert!(html.contains("<path class=\"line") && !html.contains("<circle"));
-        assert!(html.contains("<th scope=\"col\">ms</th>"));
+        assert!(html.contains("<th scope=\"col\" translate=\"no\">ms</th>"));
         let manual = json!({ "mapping": "manual", "series": [
             { "x": { "matcher": { "options": "ms" } }, "y": { "matcher": { "options": "load" } } }] });
         assert!(drawn(draw, manual, fields()).contains("<td>load</td><td>30</td><td>3</td>"));
