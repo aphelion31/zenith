@@ -46,3 +46,20 @@ jobs:
         run: |
           python3 tests/ui-compare/seed.py http://localhost:3001
           python3 tests/ui-compare/seed.py http://localhost:3002
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install comparison tools
+        run: |
+          npm install --no-save --no-package-lock playwright@1.57.0 pngjs@7.0.0 pixelmatch@7.1.0
+          npx playwright install --with-deps chromium
+      - name: Compare routes
+        run: node tests/ui-compare/compare.mjs
+      - name: Upload comparison report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-comparison
+          path: ui-comparison/
+          if-no-files-found: warn
+          retention-days: 7

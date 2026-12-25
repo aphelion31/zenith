@@ -1,0 +1,84 @@
+import { chromium } from 'playwright';
+import { PNG } from 'pngjs';
+import pixelmatch from 'pixelmatch';
+import { mkdir, writeFile, appendFile } from 'node:fs/promises';
+
+const routes = [
+  '/', '/dashboards', '/dashboards/f/compare-folder', '/d/compare-dashboard/comparison-dashboard',
+  '/dashboard/new', '/dashboard/import', '/explore', '/alerting/list', '/alerting/new',
+  '/alerting/notifications', '/alerting/silences', '/alerting/routes', '/library-panels',
+  '/playlists', '/playlists/new', '/org', '/org/teams', '/admin/users', '/profile',
+];
+const servers = ['http://127.0.0.1:3001', 'http://127.0.0.1:3002'];
+const output = 'ui-comparison';
+await mkdir(output, { recursive: true });
+const browser = await chromium.launch({ headless: true });
+const rows = [];
+try {
+  for (const theme of ['dark', 'light']) {
+    for (const width of [1440, 390]) {
+      const contexts = [];
+      for (const baseURL of servers) {
+        const context = await browser.newContext({ baseURL, viewport: { width, height: 900 }, colorScheme: theme, timezoneId: 'UTC' });
+        await context.clock.install({ time: new Date('2024-01-01T01:00:00Z') });
+        const login = await context.request.post('/login', { data: { user: 'admin', password: process.env.GRAFANA_ADMIN_PASSWORD } });
+        if (!login.ok()) throw new Error(`Login failed at ${baseURL}: ${login.status()}`);
+        const preference = await context.request.put('/api/user/preferences', { data: { theme, timezone: 'utc' } });
+        if (!preference.ok()) throw new Error(`Preference update failed at ${baseURL}: ${preference.status()}`);
+        contexts.push(context);
+      }
+      try {
+        for (const [index, route] of routes.entries()) {
+          const id = `${String(index).padStart(2, '0')}-${theme}-${width}`;
+          const images = [];
+          const observations = [];
+          for (let side = 0; side < contexts.length; side++) {
+            const page = await contexts[side].newPage();
+            const errors = [];
+            const requests = [];
+            page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+            page.on('pageerror', (error) => errors.push(error.message));
+            page.on('response', (response) => { if (response.status() >= 400) requests.push(`${response.status()} ${response.url()}`); });
+            page.on('requestfailed', (request) => requests.push(`failed ${request.url()}`));
+            page.on('request', (request) => {
+              const url = new URL(request.url());
+              if (url.origin !== servers[side] && ['http:', 'https:'].includes(url.protocol)) requests.push(`external ${url.origin}${url.pathname}`);
+            });
+            try {
+              await page.goto(route, { waitUntil: 'networkidle', timeout: 30000 });
+              await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}' });
+              const path = `${output}/${id}-${side}.png`;
+              const image = await page.screenshot({ path, animations: 'disabled' });
+              images.push(PNG.sync.read(image));
+            } catch (error) {
+              errors.push(`navigation: ${error.message}`);
+              images.push(null);
+            }
+            observations.push({ errors, requests });
+            await page.close();
+          }
+          let pixels = null;
+          if (images.every(Boolean)) {
+            const diff = new PNG({ width: images[0].width, height: images[0].height });
+            pixels = pixelmatch(images[0].data, images[1].data, diff.data, diff.width, diff.height, { threshold: 0 });
+            await writeFile(`${output}/${id}-diff.png`, PNG.sync.write(diff));
+          }
+          rows.push({ route, theme, width, pixels, observations });
+          await writeFile(`${output}/report.json`, JSON.stringify(rows, null, 2));
+        }
+      } finally {
+        await Promise.all(contexts.map((context) => context.close()));
+      }
+    }
+  }
+} finally {
+  await browser.close();
+}
+rows.sort ( (a, b) => (b.pixels ?? Infinity) - (a.pixels ?? Infinity));
+const lines = ['| Page | Theme | Width | Different pixels | Failed or external requests (reference / candidate) | Console errors (reference / candidate) |', '| --- | --- | ---: | ---: | ---: | ---: |'];
+for (const row of rows) {
+  lines.push(`| ${row.route} | ${row.theme} | ${row.width} | ${row.pixels ?? 'capture failed'} | ${row.observations.map((o) => o.requests.length).join(' / ')} | ${row.observations.map((o) => o.errors.length).join(' / ')} |`);
+}
+await writeFile(`${output}/report.md`, lines.join('\n') + '\n');
+if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
+if (rows.some((row) => row.pixels !== 0)) process.exitCode = 1;
