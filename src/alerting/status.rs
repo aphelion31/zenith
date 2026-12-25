@@ -196,11 +196,23 @@ impl Row {
             let has = self.spec.annotations.get(annotation).map(String::as_str);
             one(params, param).is_none_or(|wanted| has == Some(wanted))
         };
+        let search = |param: &str, value: &str| {
+            one(params, param).is_none_or(|wanted| value.to_lowercase().contains(&wanted.to_lowercase()))
+        };
+        let kind = if self.spec.record.is_some() {
+            "recording"
+        } else {
+            "alerting"
+        };
         among("folder_uid", &self.folder_uid)
             && among("rule_group", &self.rule_group)
             && among("rule_uid", &self.uid)
             && among("rule_name", &self.spec.title)
             && among("state", self.state())
+            && among("rule_type", kind)
+            && search("search.rule_name", &self.spec.title)
+            && search("search.rule_group", &self.rule_group)
+            && search("search.folder", &self.folder)
             && noted("dashboard_uid", "__dashboardUid__")
             && noted("panel_id", "__panelId__")
     }
