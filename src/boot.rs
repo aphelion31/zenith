@@ -31,6 +31,77 @@ fn base_path(value: &str) -> &str {
     }
 }
 
+fn manifest_assets(manifest: &Value, prefix: &str) -> Result<Value, &'static str> {
+    let asset = |path: &str| -> Result<String, &'static str> {
+        if !path.starts_with("public/build/")
+            || !path.bytes().all(|b| b.is_ascii_alphanumeric() || b"/._-".contains(&b))
+            || path.split('/').any(|part| part == "." || part == "..")
+        {
+            return Err("Invalid frontend asset path");
+        }
+        Ok(format!("{prefix}/{path}"))
+    };
+    let entry = |name: &str, ext: &str| -> Result<Vec<Value>, &'static str> {
+        manifest["entrypoints"][name]["assets"][ext]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|value| {
+                let path = value.as_str().ok_or("Invalid frontend asset")?;
+                let integrity = manifest
+                    .as_object()
+                    .into_iter()
+                    .flat_map(|map| map.values())
+                    .find(|entry| entry["src"].as_str() == Some(path))
+                    .and_then(|entry| entry["integrity"].as_str())
+                    .unwrap_or_default();
+                Ok(json!({"filePath":asset(path)?,"integrity":integrity}))
+            })
+            .collect()
+    };
+    let js = entry("app", "js")?;
+    if js.is_empty() {
+        return Err("Missing frontend entrypoint");
+    }
+    let css = entry("app", "css")?;
+    let theme = |name| -> Result<String, &'static str> {
+        let path = manifest["entrypoints"][name]["assets"]["css"][0]
+            .as_str()
+            .unwrap_or_default();
+        if path.is_empty() {
+            Ok(String::new())
+        } else {
+            asset(path)
+        }
+    };
+    Ok(json!({"jsFiles":js,"cssFiles":css,"dark":theme("dark")?,"light":theme("light")?}))
+}
+
+fn assets(prefix: &str) -> Result<Value, Error> {
+    let Some(root) = std::env::var_os("ZENITH_FRONTEND") else {
+        return Ok(json!({"light":"","dark":"","jsFiles":[],"cssFiles":[]}));
+    };
+    let file = std::path::Path::new(&root).join("build/assets-manifest.json");
+    let bytes = std::fs::read(file).map_err(|_| {
+        Error::new(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "Frontend manifest unavailable",
+        )
+    })?;
+    let manifest: Value = serde_json::from_slice(&bytes).map_err(|_| {
+        Error::new(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "Invalid frontend manifest",
+        )
+    })?;
+    manifest_assets(&manifest, prefix).map_err(|_| {
+        Error::new(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "Invalid frontend manifest",
+        )
+    })
+}
+
 async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error> {
     let Json(sources) = data::list(me.clone(), State(pool.clone()), Extension(key.clone())).await?;
     let mut datasources = Map::new();
@@ -99,16 +170,31 @@ async fn bootdata(
         {"id":"dashboards","text":"Dashboards","icon":"apps","url":format!("{prefix}/dashboards")},
         {"id":"explore","text":"Explore","icon":"compass","url":format!("{prefix}/explore")}
     ]);
+    let assets = assets(prefix)?;
     Ok(Json(
-        json!({"user":user,"settings":settings,"navTree":nav,"assets":{"light":"","dark":"","jsFiles":[],"cssFiles":[]}}),
+        json!({"user":user,"settings":settings,"navTree":nav,"assets":assets}),
     ))
 }
 
 #[cfg(test)]
 mod tests {
+    use super::*;
     use crate::tests::call;
     use serde_json::json;
     use sqlx::PgPool;
+
+    #[test]
+    fn manifest_assets_use_only_local_prefixed_paths() {
+        let manifest = json!({"entrypoints":{"app":{"assets":{"js":["public/build/app.js"],"css":["public/build/app.css"]}},
+            "dark":{"assets":{"css":["public/build/dark.css"]}},"light":{"assets":{"css":["public/build/light.css"]}}},
+            "app.js":{"src":"public/build/app.js","integrity":"sha384-example"}});
+        let assets = manifest_assets(&manifest, "/tools/zenith").unwrap();
+        assert_eq!(assets["jsFiles"][0]["filePath"], "/tools/zenith/public/build/app.js");
+        assert_eq!(assets["jsFiles"][0]["integrity"], "sha384-example");
+        assert_eq!(assets["dark"], "/tools/zenith/public/build/dark.css");
+        let bad = json!({"entrypoints":{"app":{"assets":{"js":["https://example.com/app.js"]}}}});
+        assert!(manifest_assets(&bad, "").is_err());
+    }
 
     #[sqlx::test]
     async fn boot_data_and_settings_are_private_and_consistent(pool: PgPool) {
