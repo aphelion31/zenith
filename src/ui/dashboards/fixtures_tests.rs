@@ -48,22 +48,38 @@ fn decode(text: &str) -> String {
 
 /// The markup of the panel with this title.
 fn section<'a>(html: &'a str, title: &str) -> Option<&'a str> {
-    let at = html.find(&format!(">{title}</h3>"))?;
-    let rest = &html[at..];
-    Some(&rest[..rest.find("</figure>").unwrap_or(rest.len())])
+    // A chart writes its own heading, other panels get one from the grid.
+    if let Some(at) = html.find(&format!(">{title}</h3>")) {
+        let rest = &html[at..];
+        return Some(&rest[..rest.find("</figure>").unwrap_or(rest.len())]);
+    }
+    let at = html.find(&format!("<h2>{title}</h2>"))?;
+    let rest = &html[at + 4..];
+    Some(&rest[..rest.find("<h2").unwrap_or(rest.len())])
 }
 
 fn check(html: &str, uid: &str, panels: &[Panel], wrong: &mut Vec<String>) {
     for (title, has, lacks) in panels {
         let Some(part) = section(html, title) else {
-            wrong.push(format!("{uid}: no panel {title:?}"));
+            let found: Vec<&str> = html
+                .split("</h")
+                .filter_map(|part| part.rsplit('>').next())
+                .filter(|t| !t.is_empty())
+                .take(40)
+                .collect();
+            wrong.push(format!("{uid}: no panel {title:?} among {found:?}"));
             continue;
         };
         // Both the words a reader gets and the attributes, for addresses and classes.
         let (words, markup) = (plain(part), decode(part));
         for wanted in *has {
             if !words.contains(wanted) && !markup.contains(wanted) {
-                wrong.push(format!("{uid} / {title}: lacks {wanted:?} in {words:?}"));
+                let links: Vec<&str> = markup
+                    .split("href=\"")
+                    .skip(1)
+                    .filter_map(|p| p.split('"').next())
+                    .collect();
+                wrong.push(format!("{uid} / {title}: lacks {wanted:?} in {words:?} {links:?}"));
             }
         }
         for unwanted in *lacks {
@@ -162,7 +178,8 @@ async fn old_shapes_show_what_their_options_say(pool: PgPool) {
                 &["north", "south", "<td>7</td>", "<td>2</td>"],
                 &[],
             ),
-            ("Spread", &["bar chart"], &[]),
+            // 1, 1, 2 and 3: two, one and one reading per step.
+            ("Spread", &["1 2 2 2 3 1 3 4 1"], &[]),
         ],
         &mut wrong,
     );
