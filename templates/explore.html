@@ -28,6 +28,14 @@
     <button class="btn" type="submit" name="action" value="run">Run query</button>
   </div>
 </form>
+{% if let Some(first) = stream %}
+<section class="panel preview" aria-label="Result">
+  <table class="table">
+    <thead><tr><th>Trace</th><th>Name</th><th>Started</th><th>Duration</th></tr></thead>
+    <tbody hx-get="{{ first }}" hx-trigger="load" hx-swap="outerHTML"><tr><td colspan="4" class="muted" role="status">Searching</td></tr></tbody>
+  </table>
+</section>
+{% endif %}
 {% if let Some(p) = result %}
 <nav class="ranges" aria-label="Time range">
   {% for (label, address, current) in quick %}<a href="{{ address }}"{% if *current %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}

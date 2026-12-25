@@ -233,3 +233,11 @@ fn fields_are_matched_tables_joined_and_series_lined_up() {
     let out = run(vec![twice, one], "joinByField", tabular);
     assert_eq!(out[0].1[0], json!(["a", "a"]));
 }
+
+#[test]
+fn a_series_can_be_turned_into_exemplars() {
+    let series = frame("A", vec![("time", times(&[1])), ("v", numbers(&[1.0]))]);
+    let step = json!({ "id": "convertFrameType", "options": { "targetType": "exemplar" } });
+    let out = apply(vec![series], &[step]).unwrap();
+    assert!(out[0].exemplar && out[0].name == "exemplar");
+}

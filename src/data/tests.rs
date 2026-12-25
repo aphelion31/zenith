@@ -1594,6 +1594,57 @@ async fn tempo_draws_its_service_map_from_prometheus(pool: PgPool) {
     assert_eq!(out["results"]["A"]["frames"].as_array().map(Vec::len), Some(2), "{out}");
 }
 
+/// A FlightSQL server with one table: a column of numbers.
+async fn flight_stub() -> String {
+    use axum::{body::Body, http::Uri, response::Response};
+
+    use super::grpc::{bytes_field, frame};
+
+    let app = axum::Router::new().fallback(|uri: Uri| async move {
+        let mut answers = Vec::new();
+        if uri.path().ends_with("/GetFlightInfo") {
+            let mut ticket = Vec::new();
+            bytes_field(&mut ticket, 1, b"t");
+            let mut endpoint = Vec::new();
+            bytes_field(&mut endpoint, 1, &ticket);
+            let mut info = Vec::new();
+            bytes_field(&mut info, 3, &endpoint);
+            answers.extend(frame(&info));
+        } else {
+            for (header, body) in [(super::arrow::tests::schema(), vec![]), super::arrow::tests::batch()] {
+                let mut data = Vec::new();
+                bytes_field(&mut data, 2, &header);
+                bytes_field(&mut data, 1000, &body);
+                answers.extend(frame(&data));
+            }
+        }
+        Response::builder()
+            .header("content-type", "application/grpc")
+            .body(Body::from(answers))
+            .unwrap()
+    });
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    url
+}
+
+#[sqlx::test]
+async fn influxdb_cloud_answers_sql_over_flight(pool: PgPool) {
+    let url = flight_stub().await;
+    let uid = create(
+        &pool,
+        json!({ "name": "I", "type": "influxdb", "url": url,
+                "jsonData": { "version": "SQL", "product": "InfluxDB Cloud Dedicated", "dbName": "d" } }),
+    )
+    .await;
+    let asked = json!([{ "refId": "A", "datasource": { "uid": uid }, "rawSql": "SELECT n FROM t",
+                         "format": "table" }]);
+    let (status, out) = query(&pool, asked).await;
+    assert_eq!(status, 200, "{out}");
+    assert_eq!(values(&out, "A"), json!([[7.0, null]]));
+}
+
 #[sqlx::test]
 async fn elasticsearch_signs_with_sigv4_and_answers_esql(pool: PgPool) {
     let (url, seen) = stub(json!({

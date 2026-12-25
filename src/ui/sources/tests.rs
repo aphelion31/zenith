@@ -247,8 +247,28 @@ fn cloud_settings_are_saved_in_the_shape_their_clients_read() {
     let off = HashMap::from([("has_x_sigV4Auth".to_owned(), "1".to_owned())]);
     assert_eq!(settings(&old, &off)["jsonData"]["sigV4Auth"], false);
 
+    let old = json!({ "type": "tempo", "jsonData": { "streamingEnabled": { "metrics": true } } });
+    let on = HashMap::from(["has_x_", "x_"].map(|p| (format!("{p}streamingEnabled.search"), "on".to_owned())));
+    let body = settings(&old, &on);
+    assert_eq!(
+        body["jsonData"]["streamingEnabled"],
+        json!({ "metrics": true, "search": true })
+    );
+    assert!(extra_of(&body, &extras("tempo")[0]).on);
+
     // A cloud set through the API stays in the list of choices.
     let source = json!({ "type": "cloudwatch", "jsonData": { "authType": "arn" } });
     let extra = extra_of(&source, &extras("cloudwatch")[0]);
     assert!(extra.options.iter().any(|o| o.0 == "arn") && extra.value == "arn");
+}
+
+#[sqlx::test]
+async fn tls_boxes_are_stored_on_the_source(pool: PgPool) {
+    let body = json!({ "name": "P", "uid": "p", "type": "prometheus", "url": "http://p.test:9090" });
+    assert_eq!(call(&pool, "POST", "/api/datasources", ADMIN, Some(body)).await.0, 200);
+    let form = "name=P&url=http%3A%2F%2Fp.test%3A9090&tls_skip=on&version=1&action=save";
+    let (status, _, html) = send(&pool, "superadmin", "/sources/edit/p", Some(form)).await;
+    assert_eq!(status, 303, "{html}");
+    let (_, source) = call(&pool, "GET", "/api/datasources/uid/p", ADMIN, None).await;
+    assert_eq!(source["jsonData"]["tlsSkipVerify"], true, "{source}");
 }

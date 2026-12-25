@@ -136,7 +136,7 @@ enum Store {
     Setting,
     /// In `jsonData`, one of these values. The first is what an unset source does.
     Choice(&'static [(&'static str, &'static str)]),
-    /// In `jsonData` as true or false, a tick box.
+    /// In `jsonData` as true or false, a tick box. `a.b` is `b` inside the object `a`.
     Flag,
     /// Encrypted, never sent back.
     Secret,
@@ -186,12 +186,17 @@ const SEARCH: &[Setup] = {
 };
 
 fn extras(kind: &str) -> &'static [Setup] {
-    use Store::{Choice, Secret, SecretText, Setting, User};
+    use Store::{Choice, Flag, Secret, SecretText, Setting, User};
     match kind {
         "prometheus" => &[("timeInterval", "Scrape interval, such as 15s", Setting)],
         "influxdb" => &[
             ("version", "Query language: InfluxQL, Flux or SQL", Setting),
             ("dbName", "Database, for InfluxQL and SQL", Setting),
+            (
+                "product",
+                "Product, such as InfluxDB Cloud Serverless, for SQL over FlightSQL",
+                Setting,
+            ),
             ("user", "User, for InfluxDB 1", User),
             ("password", "Password, for InfluxDB 1", Secret),
             ("organization", "Organization, for Flux", Setting),
@@ -199,6 +204,11 @@ fn extras(kind: &str) -> &'static [Setup] {
             ("token", "Token, for InfluxDB 2 and 3", Secret),
         ],
         "elasticsearch" | "grafana-opensearch-datasource" => SEARCH,
+        "tempo" => &[(
+            "streamingEnabled.search",
+            "Show a search in explore while it still runs",
+            Flag,
+        )],
         "cloudwatch" => &[
             ("authType", "Sign in with", Choice(AWS_PROVIDERS)),
             ("defaultRegion", "Default region, such as eu-west-1", Setting),
@@ -252,7 +262,10 @@ fn extra_of(source: &Value, &(key, label, store): &Setup) -> Extra {
         Store::User => ("text", text(&source["user"]), false),
         Store::Secret => ("secret", String::new(), stored),
         Store::SecretText => ("lines", String::new(), stored),
-        Store::Flag => ("flag", String::new(), json_data[key] == true),
+        Store::Flag => {
+            let path = format!("/{}", key.replace('.', "/"));
+            ("flag", String::new(), json_data.pointer(&path) == Some(&json!(true)))
+        }
         Store::Choice(all) => {
             let value = text(&json_data[key]);
             options = all.iter().map(|&(v, l)| (v.to_owned(), l.to_owned())).collect();
@@ -427,6 +440,15 @@ struct Edit {
     /// (number, name, a value is stored)
     headers: Vec<(u32, String, bool)>,
     extras: Vec<Extra>,
+    /// Offer the SOCKS proxy.
+    socks_ui: bool,
+    socks_user: String,
+    socks_password_set: bool,
+    tls_skip: bool,
+    tls_ca: bool,
+    tls_ca_set: bool,
+    tls_auth: bool,
+    tls_key_set: bool,
     sslmode: String,
     ssl_modes: [(&'static str, &'static str); 4],
     default: bool,
@@ -535,6 +557,14 @@ fn form_of(base: &Base, shell: Shell, source: &Value, can_edit: bool, server: &S
         basic_user: text(&source["basicAuthUser"]),
         basic_password_set: set("basicAuthPassword"),
         headers,
+        socks_ui: fields != Fields::Builtin && server.socks,
+        socks_user: text(&json_data["secureSocksProxyUsername"]),
+        socks_password_set: set("secureSocksProxyPassword"),
+        tls_skip: json_data["tlsSkipVerify"] == true,
+        tls_ca: json_data["tlsAuthWithCACert"] == true,
+        tls_ca_set: set("tlsCACert"),
+        tls_auth: json_data["tlsAuth"] == true,
+        tls_key_set: set("tlsClientKey"),
         sslmode: json_data["sslmode"].as_str().unwrap_or("prefer").to_owned(),
         ssl_modes: SSL_MODES,
         default: source["isDefault"] == true,
@@ -626,13 +656,45 @@ fn settings(old: &Value, form: &HashMap<String, String>) -> Value {
         }
     }
     for (key, on) in flags {
-        json_data.insert(key.to_owned(), json!(on));
+        let Some((group, name)) = key.split_once('.') else {
+            json_data.insert(key.to_owned(), json!(on));
+            continue;
+        };
+        let group = json_data.entry(group).or_insert_with(|| json!({}));
+        if !group.is_object() {
+            *group = json!({});
+        }
+        group[name] = json!(on);
     }
     // A switch the form did not offer keeps what is stored.
     for key in ["manageAlerts", "allowAsRecordingRulesTarget", "enableSecureSocksProxy"] {
         if form.contains_key(&format!("has_{key}")) {
             json_data.insert(key.to_owned(), json!(form.contains_key(key)));
         }
+    }
+    // A box that is off is stored as nothing at all.
+    let mut toggle = |key: &str, name: &str| {
+        if form.contains_key(name) {
+            json_data.insert(key.to_owned(), json!(true));
+        } else {
+            json_data.remove(key);
+        }
+    };
+    if fields == Fields::Http {
+        toggle("tlsSkipVerify", "tls_skip");
+        toggle("tlsAuthWithCACert", "tls_ca");
+        toggle("tlsAuth", "tls_auth");
+        typed(&mut secrets, "tlsCACert".into(), "tls_ca_cert");
+        typed(&mut secrets, "tlsClientCert".into(), "tls_client_cert");
+        typed(&mut secrets, "tlsClientKey".into(), "tls_client_key");
+    }
+    // Only a form that offered the proxy may change who signs in to it.
+    if form.contains_key("socks_offered") {
+        match field("socks_user") {
+            "" => json_data.remove("secureSocksProxyUsername"),
+            user => json_data.insert("secureSocksProxyUsername".into(), json!(user)),
+        };
+        typed(&mut secrets, "secureSocksProxyPassword".into(), "socks_password");
     }
     body["jsonData"] = Value::Object(json_data);
     body["secureJsonData"] = Value::Object(secrets);

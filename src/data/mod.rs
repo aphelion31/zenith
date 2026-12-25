@@ -1,6 +1,7 @@
 //! Data sources: per-org connection settings, their encrypted credentials and the health check.
 
 pub mod alertmanager;
+mod arrow;
 mod aws_auth;
 mod cache;
 mod cloud;
@@ -8,6 +9,8 @@ pub(crate) use cloud::sigv4 as aws_signature;
 pub(crate) mod correlations;
 mod elastic;
 mod expr;
+mod flight;
+mod grpc;
 pub(crate) mod http;
 mod influx;
 mod lookup;

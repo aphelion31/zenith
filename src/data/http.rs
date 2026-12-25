@@ -10,7 +10,7 @@ use reqwest::{
 use serde_json::Value;
 
 use super::{
-    DataSource, Secrets, caller, limits,
+    DataSource, Key, Secrets, caller, limits,
     query::{Outcome, Range, duration},
     sigv4, socks,
 };
@@ -113,13 +113,13 @@ pub struct Proxy {
 }
 
 pub(crate) async fn guarded_client_with(url: &str, tls: &Tls) -> Result<Client, String> {
-    build(url, tls, false, None).await
+    build(url, tls, false, None, false).await
 }
 
 /// Like `guarded_client`, but only for hosts on the public internet. For addresses that people
 /// without the right to add a data source may choose.
 pub(crate) async fn public_client(url: &str) -> Result<Client, String> {
-    build(url, &Tls::default(), true, None).await
+    build(url, &Tls::default(), true, None, false).await
 }
 
 fn private(ip: IpAddr) -> bool {
@@ -137,7 +137,13 @@ fn private(ip: IpAddr) -> bool {
 
 /// `tunnel` is the SOCKS proxy of a data source. It resolves the names itself, so only an address
 /// written in the URL can be checked here.
-async fn build(url: &str, tls: &Tls, public: bool, tunnel: Option<reqwest::Proxy>) -> Result<Client, String> {
+async fn build(
+    url: &str,
+    tls: &Tls,
+    public: bool,
+    tunnel: Option<reqwest::Proxy>,
+    grpc: bool,
+) -> Result<Client, String> {
     check_url(url)?;
     let url = parse_url(url)?;
     if !matches!(url.scheme(), "http" | "https") {
@@ -173,6 +179,10 @@ async fn build(url: &str, tls: &Tls, public: bool, tunnel: Option<reqwest::Proxy
             reqwest::Identity::from_pem(identity.as_bytes()).map_err(|_| "The client certificate is not valid PEM")?;
         builder = builder.identity(identity);
     }
+    // gRPC is HTTP/2 only, without TLS there is no handshake that could agree on it.
+    if grpc && url.scheme() == "http" {
+        builder = builder.http2_prior_knowledge();
+    }
     let limits = limits();
     builder
         .timeout(limits.timeout)
@@ -205,10 +215,46 @@ async fn through(builder: reqwest::ClientBuilder, proxy: &Proxy) -> Result<reqwe
 
 /// A client for one address of a data source, through the SOCKS proxy if it asks for that.
 pub(super) async fn source_client(source: &DataSource, url: &str) -> Result<Client, String> {
+    let tls = tls_of(source)?;
     match socks::route(source)? {
-        None => guarded_client(url).await,
-        Some(route) => build(url, &Tls::default(), false, Some(socks::http_proxy(route).await?)).await,
+        None => guarded_client_with(url, &tls).await,
+        Some(route) => build(url, &tls, false, Some(socks::http_proxy(route).await?), false).await,
     }
+}
+
+/// `source_client` for a gRPC service.
+pub(super) async fn grpc_client(source: &DataSource, url: &str) -> Result<Client, String> {
+    let tunnel = match socks::route(source)? {
+        Some(route) => Some(socks::http_proxy(route).await?),
+        None => None,
+    };
+    build(url, &tls_of(source)?, false, tunnel, true).await
+}
+
+/// The TLS settings of an HTTP data source.
+fn tls_of(source: &DataSource) -> Result<Tls, String> {
+    let on = |name: &str| source.json_data[name] == true;
+    let mut tls = Tls {
+        skip_verify: on("tlsSkipVerify"),
+        ..Tls::default()
+    };
+    if !on("tlsAuth") && !on("tlsAuthWithCACert") {
+        return Ok(tls);
+    }
+    let secrets = Key::from_env()
+        .open(&source.owner(), &source.secrets)
+        .map_err(|_| "Stored credentials cannot be read")?;
+    let pem = |name: &str| secrets.get(name).filter(|value| !value.is_empty());
+    if on("tlsAuthWithCACert") {
+        tls.ca = pem("tlsCACert").cloned();
+    }
+    if on("tlsAuth") {
+        let (Some(certificate), Some(key)) = (pem("tlsClientCert"), pem("tlsClientKey")) else {
+            return Err("The data source has no client certificate and key".into());
+        };
+        tls.identity = Some(format!("{certificate}\n{key}"));
+    }
+    Ok(tls)
 }
 
 pub async fn client(source: &DataSource) -> Result<(Client, String), String> {
@@ -240,7 +286,11 @@ fn authorize(source: &DataSource, secrets: &Secrets, mut request: RequestBuilder
 }
 
 /// The one place a request of a data source leaves from: its credentials, then its signature.
-async fn dispatch(source: &DataSource, secrets: &Secrets, request: RequestBuilder) -> Result<Response, String> {
+pub(super) async fn dispatch(
+    source: &DataSource,
+    secrets: &Secrets,
+    request: RequestBuilder,
+) -> Result<Response, String> {
     let (client, request) = authorize(source, secrets, request).build_split();
     let mut request = request.map_err(failed)?;
     sigv4::sign(source, secrets, &mut request).await?;
