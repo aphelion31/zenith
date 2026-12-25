@@ -19,7 +19,7 @@ await mkdir(output, { recursive: true });
 const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 const browser = await chromium.launch({
   headless: true,
-  args: ['--deterministic-mode', '--disable-gpu', '--disable-lcd-text', '--disable-skia-runtime-opts'],
+  args: ['--disable-gpu', '--disable-lcd-text', '--disable-skia-runtime-opts'],
 });
 const rows = [];
 try {
@@ -45,6 +45,7 @@ try {
       try {
         for (const [index, route] of routes.entries()) {
           const id = `${String(index).padStart(2, '0')}-${theme}-${width}`;
+          console.log(`Comparing ${id} ${route}`);
           const images = [];
           const observations = [];
           for (let side = 0; side < contexts.length; side++) {
