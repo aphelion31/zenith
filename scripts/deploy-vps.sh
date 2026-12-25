@@ -1,7 +1,7 @@
 #!/bin/sh
 # Purpose: Put a Zenith image on the VPS and swap it into the running stack.
 # Caller: Operators on a workstation, `sh scripts/deploy-vps.sh [git-ref]`.
-# Dependencies: git, gh, ssh access to the VPS, Docker with BuildKit on the VPS.
+# Dependencies: git, gh, scripts/load-ci-image.sh, ssh access to the VPS, Docker with BuildKit on the VPS.
 # Main functions: Load the image CI built for that commit. Without one, or with ZENITH_BUILD_ON_VPS=1, ship the source, guard on free memory and build zenith:<rev> there (Cargo jobs capped, log in ~/deploy-logs). Dump the database, keep zenith:prev, recreate, health check.
 # Side effects: Writes ~/backups/zenith-pre-<rev>-<time>.dump, retags zenith:latest on the VPS (previous image at zenith:prev) and recreates the zenith container.
 set -eu
@@ -27,11 +27,8 @@ if [ -z "${ZENITH_BUILD_ON_VPS:-}" ]; then
   run_id=$(gh run list --workflow ci.yml --event push --status success --commit "$(git rev-parse "$ref^{commit}")" \
     --limit 1 --json databaseId --jq '.[0].databaseId // empty')
   if [ -n "$run_id" ]; then
-    tmp=$(mktemp -d)
-    trap 'rm -rf "$tmp"' EXIT
-    echo "sending the image of CI run $run_id to $host"
-    gh run download "$run_id" --name zenith-image --dir "$tmp"
-    gzip -c "$tmp/zenith.tar" | run 'gunzip | docker load' >/dev/null
+    echo "loading the image of CI run $run_id on $host"
+    sh scripts/load-ci-image.sh "$run_id" "$host"
     loaded=yes
   fi
 fi

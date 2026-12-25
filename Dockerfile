@@ -20,7 +20,7 @@ RUN --mount=type=cache,id=zenith-cargo-registry,target=/usr/local/cargo/registry
 
 # The frontend, from the pinned upstream source. See web/README.md.
 FROM node:26.13.0-trixie-slim AS web
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git unzip
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git librsvg2-bin unzip
 COPY web /web
 COPY static/zenith-mark.svg /static/
 RUN /web/build.sh /work
