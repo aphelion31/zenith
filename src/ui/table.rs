@@ -2,6 +2,7 @@
 //! and forms. Dependencies: askama (templates/rows.html), options, frame. Main: `draw`, `cells`.
 //! Side effects: None.
 
+use crate::data::reducers;
 use std::cmp::Ordering;
 
 use askama::Template;
@@ -498,9 +499,9 @@ pub fn draw(
                 .filter_map(|calc| {
                     let value = options::reduce(calc, &values)?;
                     let label = options::label(calc).unwrap_or("Latest");
-                    let text = match *calc {
-                        "count" => value.to_string(),
-                        _ => own.number(value),
+                    let text = match reducers::is_count(calc) {
+                        true => value.to_string(),
+                        false => own.number(value),
                     };
                     Some(format!("{label} {text}"))
                 })
