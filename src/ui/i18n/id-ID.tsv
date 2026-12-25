@@ -2960,3 +2960,56 @@ Contains	Mengandung
 Does not contain	Tidak mengandung
 Is one of	Salah satu dari
 Is one of: values	Salah satu dari: nilai
+Split a field into fields	Pecah field menjadi beberapa field
+Look up countries	Cari negara
+Make a table from labels	Buat tabel dari label
+Split rows into series	Pecah baris menjadi deret
+Reshape series	Ubah bentuk deret
+Add a trend line	Tambah garis tren
+Turn rows into fields	Ubah baris menjadi field
+Work with coordinates	Olah koordinat
+Show each series as a row	Tampilkan tiap deret sebagai baris
+Count series into a heatmap	Hitung deret menjadi heatmap
+Append, changes nothing	Tambahkan, tidak mengubah apa pun
+Field to split	Field yang dipecah
+Read it as	Baca sebagai
+Find out	Kenali sendiri
+Key and value pairs	Pasangan kunci dan nilai
+Parts between a mark	Bagian di antara tanda
+Named groups of an expression	Grup bernama dari ekspresi
+Mark between parts	Tanda pemisah
+Expression with named groups	Ekspresi dengan grup bernama
+Keep only the new fields	Simpan field baru saja
+JSON path	Jalur JSON
+Path	Jalur
+Field holding a country	Field berisi negara
+Label that names the columns	Label penama kolom
+Labels that name the rows	Label penama baris
+Fields to split by	Field pemecah
+Keep those fields	Simpan field tersebut
+Add the values as labels	Tambahkan nilai sebagai label
+Name series with the field names too	Namai deret dengan nama field juga
+One result for each series	Satu hasil untuk tiap deret
+One table, a column for each series	Satu tabel, kolom untuk tiap deret
+One table, a column for each label	Satu tabel, kolom untuk tiap label
+Field across	Field mendatar
+Field to follow	Field yang diikuti
+Shape of the line	Bentuk garis
+Curved	Melengkung
+Degree of the curve	Derajat kurva
+Points on the line	Titik pada garis
+Field with the names	Field berisi nama
+Field with the values	Field berisi nilai
+Use as	Pakai sebagai
+Do	Lakukan
+Add coordinates	Tambah koordinat
+Add the heading	Tambah arah
+Field with a geohash	Field berisi geohash
+Field with a country	Field berisi negara
+Time step, such as 5m	Langkah waktu, misalnya 5m
+Time step is	Langkah waktu berupa
+A number of buckets	Jumlah bucket
+A size	Ukuran
+Value step	Langkah nilai
+Value step is	Langkah nilai berupa
+Keep the original results	Simpan hasil asli
