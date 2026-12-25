@@ -638,7 +638,7 @@ async fn test_email(me: Session, State(pool): State<PgPool>, Json(spec): Json<Sp
 }
 
 /// Sends the reports that are due. Each one runs only while its owner is still an Admin of the org.
-async fn send_due<F>(pool: &PgPool, deliver: impl Fn(Mail) -> F) -> Result<(), Error>
+pub(crate) async fn send_due<F>(pool: &PgPool, deliver: impl Fn(Mail) -> F) -> Result<(), Error>
 where
     F: Future<Output = Result<(), String>>,
 {
@@ -663,7 +663,8 @@ where
         let sent = if !allowed {
             Err("The owner of this report is no longer an Admin".to_owned())
         } else {
-            match compose(pool, org_id, &spec, &spec.recipients).await {
+            // No person asks: data sources with label rules are read in full.
+            match crate::data::unattended(compose(pool, org_id, &spec, &spec.recipients)).await {
                 Ok(mail) => deliver(mail).await,
                 Err(_) => Err("The report could not be rendered".to_owned()),
             }
