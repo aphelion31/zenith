@@ -45,7 +45,8 @@ try {
               if (url.origin !== servers[side] && ['http:', 'https:'].includes(url.protocol)) requests.push(`external ${url.origin}${url.pathname}`);
             });
             try {
-              await page.goto(route, { waitUntil: 'networkidle', timeout: 30000 });
+              await page.goto(route, { waitUntil: 'domcontentloaded', timeout: 30000 });
+              await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
               await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}' });
               const path = `${output}/${id}-${side}.png`;
               const image = await page.screenshot({ path, animations: 'disabled' });
@@ -74,7 +75,7 @@ try {
 } finally {
   await browser.close();
 }
-rows.sort ( (a, b) => (b.pixels ?? Infinity) - (a.pixels ?? Infinity));
+rows.sort((a, b) => (b.pixels ?? Infinity) - (a.pixels ?? Infinity));
 const lines = ['| Page | Theme | Width | Different pixels | Failed or external requests (reference / candidate) | Console errors (reference / candidate) |', '| --- | --- | ---: | ---: | ---: | ---: |'];
 for (const row of rows) {
   lines.push(`| ${row.route} | ${row.theme} | ${row.width} | ${row.pixels ?? 'capture failed'} | ${row.observations.map((o) => o.requests.length).join(' / ')} | ${row.observations.map((o) => o.errors.length).join(' / ')} |`);
