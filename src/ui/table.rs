@@ -9,7 +9,7 @@ use chrono::Utc;
 use serde_json::Value;
 
 use super::{
-    chart::clock,
+    chart::{clock, sparkline},
     dashboards::encode,
     options::{self, Jump, Level, Options},
     units,
@@ -17,11 +17,18 @@ use super::{
 use crate::frame::{Field, Frame, Values};
 
 const MAX_ROWS: usize = 500;
+const PAGE_ROWS: usize = 20;
+/// Rows and columns of a table inside a cell, and points of a sparkline.
+const NESTED_ROWS: usize = 20;
+const NESTED_COLUMNS: usize = 8;
+const SPARK_POINTS: usize = 200;
 
 /// Whether a parameter of the address says how a table is shown. Its name counts panels from the
 /// top of the page, so it means nothing on a page with other panels.
 pub fn owns(key: &str) -> bool {
-    ["sort-", "find-", "frame-"].iter().any(|p| key.starts_with(p))
+    ["sort-", "find-", "frame-", "page-", "label-"]
+        .iter()
+        .any(|p| key.starts_with(p))
 }
 
 /// What the address of the page says, so that sorting and filtering survive a reload.
@@ -42,6 +49,88 @@ pub(super) struct Cell {
     /// Width of the bar of a gauge cell.
     fill: Option<String>,
     links: Vec<Jump>,
+    /// Line and filled area of a sparkline cell.
+    spark: Option<(String, String)>,
+    /// Address of an image cell the browser may load.
+    image: Option<String>,
+    nested: Option<Nested>,
+}
+
+/// A table inside a cell.
+pub(super) struct Nested {
+    heads: Vec<String>,
+    rows: Vec<Vec<String>>,
+    cut: usize,
+}
+
+/// A JSON scalar as a cell shows it.
+fn shown(value: &Value) -> String {
+    match value {
+        Value::Null => String::new(),
+        Value::String(text) => text.clone(),
+        other => other.to_string(),
+    }
+}
+
+/// The columns of the first frame held by a nested value: (name, values).
+fn frame_columns(value: &Value) -> Vec<(String, &[Value])> {
+    let frame = value.get(0).unwrap_or(value);
+    let fields = frame["schema"]["fields"].as_array().into_iter().flatten();
+    fields
+        .enumerate()
+        .map(|(i, f)| {
+            let values = frame["data"]["values"][i].as_array().map_or(&[][..], Vec::as_slice);
+            (f["name"].as_str().unwrap_or_default().to_owned(), values)
+        })
+        .collect()
+}
+
+fn nested(value: &Value) -> Option<Nested> {
+    let columns = frame_columns(value);
+    let all = columns.iter().map(|c| c.1.len()).max()?;
+    let columns = &columns[..columns.len().min(NESTED_COLUMNS)];
+    let rows = (0..all.min(NESTED_ROWS))
+        .map(|row| {
+            columns
+                .iter()
+                .map(|c| c.1.get(row).map(shown).unwrap_or_default())
+                .collect()
+        })
+        .collect();
+    Some(Nested {
+        heads: columns.iter().map(|c| c.0.clone()).collect(),
+        rows,
+        cut: all.saturating_sub(NESTED_ROWS),
+    })
+}
+
+/// The readings of a sparkline cell: a list of numbers, or the first number column of a frame.
+fn spark_values(value: &str) -> Vec<Option<f64>> {
+    let Ok(value) = serde_json::from_str::<Value>(value) else {
+        return Vec::new();
+    };
+    let numbers = |list: &[Value]| list.iter().map(Value::as_f64).collect::<Vec<_>>();
+    let mut out = match value.as_array() {
+        Some(list) if list.iter().all(|v| v.is_number() || v.is_null()) => numbers(list),
+        _ => {
+            let columns = frame_columns(&value);
+            let found = columns
+                .iter()
+                .find(|c| c.0 != "time" && c.1.iter().any(Value::is_number));
+            found.map(|c| numbers(c.1)).unwrap_or_default()
+        }
+    };
+    out.drain(..out.len().saturating_sub(SPARK_POINTS));
+    out
+}
+
+/// Images the content security policy lets the page load: its own and inline ones.
+fn image_source(value: &str, root: Option<&str>) -> Option<String> {
+    if value.starts_with("data:image/") {
+        return (value.len() <= 100_000).then(|| value.to_owned());
+    }
+    let own = value.starts_with('/') && !value.starts_with("//") && !value.contains('\\');
+    root.filter(|_| own).map(|root| format!("{root}{value}"))
 }
 
 fn length(values: &Values) -> usize {
@@ -77,6 +166,9 @@ fn cell(field: &Field, own: &Options, i: usize, span: (f64, f64)) -> Cell {
         number: None,
         fill: None,
         links: Vec::new(),
+        spark: None,
+        image: None,
+        nested: None,
     };
     let Some(value) = raw(&field.values, i) else {
         return cell;
@@ -91,6 +183,23 @@ fn cell(field: &Field, own: &Options, i: usize, span: (f64, f64)) -> Cell {
             cell.t = Some(millis / 1000);
             cell.text = Some(clock(millis / 1000, true));
         }
+        return cell;
+    }
+    if own.column.kind.contains("sparkline") {
+        let values = spark_values(&value);
+        cell.number = values.iter().copied().flatten().next_back();
+        cell.spark = sparkline(&values);
+        cell.text = Some(match cell.number {
+            Some(n) => own.number(n),
+            None => "No readings".into(),
+        });
+        return cell;
+    }
+    if let Values::Nested(v) = &field.values {
+        cell.nested = nested(&v[i]);
+        let rows = cell.nested.as_ref().map_or(0, |n| n.rows.len() + n.cut);
+        cell.number = Some(rows as f64);
+        cell.text = Some(format!("{rows} rows"));
         return cell;
     }
     let number = match &field.values {
@@ -204,10 +313,15 @@ struct View<'a> {
     header: bool,
     height: &'static str,
     cut: Option<usize>,
+    /// (page shown, pages, previous address, next address)
+    pages: Option<(usize, usize, Option<String>, Option<String>)>,
+    /// The first column stays in place while the others scroll.
+    frozen: bool,
+    notes: Vec<&'static str>,
 }
 
 /// The address of the page with `key` set to `value`, or without it.
-fn link_to(page: &Page, key: &str, value: Option<&str>) -> String {
+pub(super) fn link_to(page: &Page, key: &str, value: Option<&str>) -> String {
     let pairs = page
         .query
         .iter()
@@ -380,7 +494,25 @@ pub fn draw(
         })
         .collect();
 
+    let paged = panel["options"]["enablePagination"] == true || footer["enablePagination"] == true;
+    let pages = paged.then(|| {
+        let key = format!("page-{id}");
+        let count = kept.len().div_ceil(PAGE_ROWS).max(1);
+        let asked: usize = param(&key).and_then(|v| v.parse().ok()).unwrap_or(1);
+        let current = asked.clamp(1, count);
+        let to = |n: usize| link_to(page, &key, Some(&n.to_string()));
+        let previous = (current > 1).then(|| to(current - 1));
+        let next = (current < count).then(|| to(current + 1));
+        (current, count, previous, next)
+    });
     let total = kept.len();
+    if let Some((current, ..)) = &pages {
+        kept = kept
+            .into_iter()
+            .skip((current - 1) * PAGE_ROWS)
+            .take(PAGE_ROWS)
+            .collect();
+    }
     kept.truncate(MAX_ROWS);
     let mut columns: Vec<(&Field, Options, Vec<Option<Cell>>)> = columns
         .into_iter()
@@ -394,6 +526,9 @@ pub fn draw(
                 .filter_map(|(field, own, cells)| {
                     let mut cell = cells[i].take()?;
                     let text = cell.text.clone().unwrap_or_default();
+                    if own.column.kind.contains("image") {
+                        cell.image = cell.text.as_deref().and_then(|v| image_source(v, page.root.as_deref()));
+                    }
                     if cell.text.is_some() && own.linked() {
                         let value = raw(&field.values, i).unwrap_or_default();
                         cell.links = own.jumps(&field.name, &value, &text, &row_fields(frame, i));
@@ -408,7 +543,7 @@ pub fn draw(
     let hidden = page
         .query
         .iter()
-        .filter(|(k, _)| !k.starts_with(&format!("find-{id}-")))
+        .filter(|(k, _)| !k.starts_with(&format!("find-{id}-")) && *k != format!("page-{id}"))
         .map(|(k, v)| (k.as_str(), v.as_str()))
         .collect();
     View {
@@ -425,7 +560,17 @@ pub fn draw(
             Some("lg") => "taller",
             _ => "",
         },
-        cut: (total > MAX_ROWS).then_some(total),
+        cut: (!paged && total > MAX_ROWS).then_some(total),
+        pages,
+        frozen: panel["options"]["frozenColumns"]["left"]
+            .as_u64()
+            .is_some_and(|n| n > 0),
+        notes: panel["options"]["frozenColumns"]["left"]
+            .as_u64()
+            .filter(|n| *n > 1)
+            .map(|_| "Only the first column stays in place.")
+            .into_iter()
+            .collect(),
     }
     .render()
 }
@@ -488,6 +633,60 @@ mod tests {
         );
         assert!(down.contains("aria-sort=\"descending\""));
         assert!(down.find(">20<").unwrap() < down.find(">5<").unwrap());
+    }
+
+    #[test]
+    fn cells_draw_sparklines_images_and_nested_rows_and_pages() {
+        let text = |v: &str| Values::Text(vec![Some(v.into())]);
+        let inner = json!([{ "schema": { "fields": [{ "name": "pod" }] }, "data": { "values": [["a1", "a2"]] } }]);
+        let frame = Frame::new(
+            "r",
+            vec![
+                Field::new("trend", text("[1,3,2]")),
+                Field::new("logo", text("/logo.png")),
+                Field::new("far", text("https://x.test/a.png")),
+                Field::new("__nestedFrames", Values::Nested(vec![inner])),
+            ],
+        );
+        let kind = |name: &str, kind: &str| {
+            json!({ "matcher": { "id": "byName", "options": name },
+                "properties": [{ "id": "custom.cellOptions", "value": { "type": kind } }] })
+        };
+        let panel = json!({ "options": { "frozenColumns": { "left": 2 } }, "fieldConfig": { "overrides": [
+            kind("trend", "sparkline"), kind("logo", "image"), kind("far", "image")] } });
+        let page = Page {
+            query: Vec::new(),
+            root: Some("/z".into()),
+        };
+        let html = draw("p0", &panel, &[("A".into(), frame)], &Options::read(&panel), &page).unwrap();
+        for part in [
+            "class=\"spark",
+            "src=\"/z/logo.png\"",
+            "2 rows",
+            "<td>a2</td>",
+            "frozen",
+            "Only the first column",
+        ] {
+            assert!(html.contains(part), "missing {part} in {html}");
+        }
+        assert!(!html.contains("src=\"https"), "{html}");
+
+        let numbers = (0..45).map(|n| Some(f64::from(n))).collect();
+        let many = [(
+            "A".to_owned(),
+            Frame::new("n", vec![Field::new("n", Values::Number(numbers))]),
+        )];
+        let panel = json!({ "options": { "enablePagination": true } });
+        let page = Page {
+            query: vec![("page-p0".into(), "3".into())],
+            root: None,
+        };
+        let html = draw("p0", &panel, &many, &Options::read(&panel), &page).unwrap();
+        assert!(
+            html.contains(">44<") && !html.contains(">39<") && html.contains("Page 3 of 3"),
+            "{html}"
+        );
+        assert!(html.contains("page-p0=2"));
     }
 
     #[test]

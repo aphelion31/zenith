@@ -11,14 +11,17 @@
 </form>
 {% endif %}
 <div class="scroll" role="region" aria-label="Query result" tabindex="0">
-  <table class="table data {{ height }}" id="{{ id }}">
+  <table class="table data {{ height }}{% if frozen %} frozen{% endif %}" id="{{ id }}">
     <colgroup>{% for h in heads %}<col{% if let Some(width) = h.width %} width="{{ width }}"{% endif %}>{% endfor %}</colgroup>
     <thead{% if !header %} class="sr-only"{% endif %}><tr>{% for h in heads %}<th scope="col" class="{{ h.align }}"{% if !h.order.is_empty() %} aria-sort="{{ h.order }}"{% endif %}><a href="{{ h.sort }}">{{ h.name }}{% if h.order == "ascending" %} (up){% elif h.order == "descending" %} (down){% endif %}</a></th>{% endfor %}</tr></thead>
     <tbody>
       {% for row in rows %}
       <tr>{% for cell in row %}<td class="{{ heads[loop.index0].align }} {{ heads[loop.index0].kind }}{% if let Some(_) = cell.text %} {{ cell.level }}{% else %} missing{% endif %}">
         {%- if let Some(text) = cell.text -%}
-        {%- if let Some(t) = cell.t %}<span data-t="{{ t }}" data-dated>{{ text }}</span>{% elif !cell.links.is_empty() %}{% for l in cell.links %}<a class="link" href="{{ l.url }}" title="{{ l.title }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>{% if loop.first %}{{ text }}{% else %}{{ l.title }}{% endif %}</a> {% endfor %}{% else %}{{ text }}{% endif -%}
+        {%- if let Some((line, filled)) = cell.spark %}<svg class="spark {{ cell.level }}" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Trend, latest {{ text }}"><path class="area" fill-opacity="0.15" d="{{ filled }}" /><path class="line" vector-effect="non-scaling-stroke" d="{{ line }}" /></svg>{{ text }}
+        {%- elif let Some(source) = cell.image %}<img class="cell-image" src="{{ source }}" alt="{{ text }}" loading="lazy">
+        {%- elif let Some(n) = cell.nested %}<details><summary>{{ text }}</summary><table class="table"><thead><tr>{% for h in n.heads %}<th scope="col">{{ h }}</th>{% endfor %}</tr></thead><tbody>{% for r in n.rows %}<tr>{% for v in r %}<td>{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody></table>{% if n.cut > 0 %}<p class="muted">{{ n.cut }} more rows are left out.</p>{% endif %}</details>
+        {%- elif let Some(t) = cell.t %}<span data-t="{{ t }}" data-dated>{{ text }}</span>{% elif !cell.links.is_empty() %}{% for l in cell.links %}<a class="link" href="{{ l.url }}" title="{{ l.title }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>{% if loop.first %}{{ text }}{% else %}{{ l.title }}{% endif %}</a> {% endfor %}{% else %}{{ text }}{% endif -%}
         {%- if let Some(fill) = cell.fill %}<svg class="meter {{ cell.level }}" aria-hidden="true" focusable="false"><rect class="track" width="100%" height="100%" /><rect class="fill" width="{{ fill }}" height="100%" /></svg>{% endif -%}
         {%- else %}No data{% endif -%}
       </td>{% endfor %}</tr>
@@ -29,4 +32,6 @@
     {% if footer %}<tfoot><tr>{% for h in heads %}<td class="{{ h.align }}">{% for part in h.footer %}<div>{{ part }}</div>{% endfor %}</td>{% endfor %}</tr></tfoot>{% endif %}
   </table>
 </div>
+{% if let Some((current, count, previous, next)) = pages %}<nav class="row results" aria-label="Pages">{% if let Some(url) = previous %}<a class="link" href="{{ url }}">Previous</a>{% endif %}<span class="muted">Page {{ current }} of {{ count }}</span>{% if let Some(url) = next %}<a class="link" href="{{ url }}">Next</a>{% endif %}</nav>{% endif %}
+{% for note in notes %}<p class="muted">{{ note }}</p>{% endfor %}
 {% if let Some(total) = cut %}<p class="muted">Showing the first 500 of {{ total }} rows.</p>{% endif %}

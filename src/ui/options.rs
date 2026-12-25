@@ -126,6 +126,12 @@ pub struct Style {
     pub bar_width: f64,
     /// Degrees the category names under bars are turned.
     pub turn: i32,
+    /// Where bars sit around their time: before it (-1), on it (0) or after it (1).
+    pub bar_alignment: f64,
+    /// The area under a line fades out.
+    pub fade: bool,
+    /// Line and area take the colours of the thresholds.
+    pub graded: bool,
 }
 
 impl Style {
@@ -189,6 +195,9 @@ impl Style {
                 .collect(),
             tooltip_off: panel["options"]["tooltip"]["mode"] == "none",
             threshold_area: word(&custom["thresholdsStyle"]["mode"]).contains("area"),
+            bar_alignment: custom["barAlignment"].as_f64().map_or(0.0, |a| a.clamp(-1.0, 1.0)),
+            fade: matches!(custom["gradientMode"].as_str(), Some("opacity" | "hue")),
+            graded: custom["gradientMode"] == "scheme",
             group_width: panel["options"]["groupWidth"]
                 .as_f64()
                 .map_or(0.8, |w| w.clamp(0.1, 1.0)),
@@ -240,6 +249,11 @@ pub struct Look {
     pub show_values: Option<bool>,
     /// Neighbouring equal states become one span.
     pub merge: bool,
+    /// Height in pixels, opacity and outline of state spans, and where their words sit.
+    pub row_height: u32,
+    pub span_opacity: String,
+    pub span_line: Option<f64>,
+    pub span_align: &'static str,
     /// The fields single values are read from: a pattern, empty for every numeric one.
     fields: String,
 }
@@ -302,6 +316,19 @@ impl Look {
                 _ => None,
             },
             merge: options["mergeValues"] != false,
+            row_height: (options["rowHeight"].as_f64().unwrap_or(0.9).clamp(0.1, 1.0) * 27.0).round() as u32,
+            span_opacity: panel["fieldConfig"]["defaults"]["custom"]["fillOpacity"]
+                .as_f64()
+                .map(|f| format!("{:.2}", f.clamp(20.0, 100.0) / 100.0))
+                .unwrap_or_default(),
+            span_line: panel["fieldConfig"]["defaults"]["custom"]["lineWidth"]
+                .as_f64()
+                .map(|w| w.clamp(0.0, 10.0)),
+            span_align: match options["alignValue"].as_str() {
+                Some("center") => "middle",
+                Some("right") => "end",
+                _ => "start",
+            },
             fields: word(&reduce["fields"]),
         }
     }
