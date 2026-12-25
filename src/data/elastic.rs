@@ -21,6 +21,8 @@ const PIPELINES: [&str; 6] = [
     "serial_diff",
     "bucket_script",
 ];
+/// Pipelines that answer one value beside the innermost buckets instead of one in each.
+const SIBLINGS: [&str; 4] = ["avg_bucket", "sum_bucket", "max_bucket", "min_bucket"];
 const MAX_ROWS: usize = 10_000;
 
 fn time_field(source: &DataSource) -> &str {
@@ -159,7 +161,7 @@ fn metric_aggregation(metric: &Value, metrics: &[Value]) -> Option<Value> {
             .map(|(name, of)| (name.to_owned(), json!(path(of))))
             .collect();
         body.insert("buckets_path".into(), Value::Object(paths));
-    } else if PIPELINES.contains(&kind) {
+    } else if PIPELINES.contains(&kind) || SIBLINGS.contains(&kind) {
         let of = metric["field"].as_str().or(metric["pipelineAgg"].as_str());
         body.insert("buckets_path".into(), json!(path(of.unwrap_or_default())));
     } else if let Some(field) = metric["field"].as_str() {
@@ -306,6 +308,7 @@ pub async fn query(source: &DataSource, secrets: &Secrets, query: &Value, range:
     let step = http::step_secs(query, range);
     let mut aggregations: Map<String, Value> = metrics
         .iter()
+        .filter(|m| !SIBLINGS.contains(&kind(m)))
         .filter_map(|m| Some((id(m).to_owned(), metric_aggregation(m, &metrics)?)))
         .collect();
     for bucket in buckets.iter().rev() {
@@ -318,6 +321,16 @@ pub async fn query(source: &DataSource, secrets: &Secrets, query: &Value, range:
             node["aggs"] = Value::Object(aggregations);
         }
         aggregations = Map::from_iter([(id(&bucket).to_owned(), node)]);
+        // A sibling sits beside the innermost buckets and reads through them.
+        if buckets.last().map(id) == Some(id(&bucket)) {
+            for metric in metrics.iter().filter(|m| SIBLINGS.contains(&kind(m))) {
+                if let Some(mut sibling) = metric_aggregation(metric, &metrics) {
+                    let path = &mut sibling[kind(metric)]["buckets_path"];
+                    *path = json!(format!("{}>{}", id(&bucket), path.as_str().unwrap_or_default()));
+                    aggregations.insert(id(metric).to_owned(), sibling);
+                }
+            }
+        }
     }
     if buckets.is_empty() {
         return Err("Query needs a bucket aggregation".into());
@@ -401,7 +414,9 @@ fn aliased(alias: &str, metric: &Value, labels: &Labels) -> String {
 /// The values one metric gives: a column name, the metric and where it sits in the bucket.
 fn columns(metric: &Value) -> Vec<(String, &Value, String)> {
     let base = match metric["field"].as_str() {
-        Some(field) if !PIPELINES.contains(&kind(metric)) => format!("{} {field}", kind(metric)),
+        Some(field) if !PIPELINES.contains(&kind(metric)) && !SIBLINGS.contains(&kind(metric)) => {
+            format!("{} {field}", kind(metric))
+        }
         _ => kind(metric).to_owned(),
     };
     match kind(metric) {
@@ -473,10 +488,14 @@ fn walk(
     if kind(bucket) == "nested" {
         return walk(here, rest, columns, labels, found);
     }
+    // A sibling's one value stands beside the buckets and is the same for each of them.
     let values = |item: &Value| {
         columns
             .iter()
-            .map(|(_, _, path)| item.pointer(path).and_then(Value::as_f64))
+            .map(|(_, metric, path)| {
+                let at = if SIBLINGS.contains(&kind(metric)) { node } else { item };
+                at.pointer(path).and_then(Value::as_f64)
+            })
             .collect::<Vec<_>>()
     };
     let items: Vec<(String, &Value)> = match &here["buckets"] {
