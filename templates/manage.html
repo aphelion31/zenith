@@ -27,6 +27,13 @@
   </select>
   <button class="btn" data-variant="outline" type="submit">Move dashboard</button>
 </form>
+<form class="stack" method="post" action="{{ action }}">
+  <input type="hidden" name="action" value="template">
+  <label for="template-name">Keep as a template</label>
+  <input class="input" id="template-name" name="name" value="{{ title }}" maxlength="190" required>
+  <p class="muted">Editors of this org can start new dashboards from it, with its panels and queries.</p>
+  <button class="btn" data-variant="outline" type="submit">Keep as template</button>
+</form>
 {% if let Some(a) = access %}{% include "permissions.html" %}{% endif %}
 <section aria-labelledby="delete-h">
   <h2 id="delete-h">Delete dashboard</h2>

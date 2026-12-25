@@ -38,7 +38,7 @@ use super::{
 use crate::platform;
 use crate::{
     AppState, access,
-    dashboards::{defaults, folders, library, preferences, schema_v2, search, store},
+    dashboards::{defaults, folders, library, preferences, schema_v2, search, store, templates},
     data::query::{Range, duration, finish_panel, run_queries},
     error::Error,
     frame::{Frame, Values},
@@ -318,6 +318,8 @@ struct New {
     error: String,
     /// Ready-made dashboards: (form value, name, what it shows, source name).
     starters: Vec<(String, &'static str, &'static str, String)>,
+    /// Templates of the org as (id, name).
+    templates: Vec<(i64, String)>,
 }
 
 /// The starters of the sources this account may query, or of `only` one of them.
@@ -353,6 +355,10 @@ async fn new_form(
         return problem(base, StatusCode::FORBIDDEN);
     }
     let starters = starters_for(&pool, &me, source.as_ref().map(|Path(uid)| uid.as_str())).await;
+    let templates = match templates::list(&pool, me.org_id).await {
+        Ok(templates) => templates,
+        Err(error) => return problem(base, Error::from(error).status()),
+    };
     page(
         StatusCode::OK,
         &New {
@@ -360,6 +366,7 @@ async fn new_form(
             title: String::new(),
             error: String::new(),
             starters,
+            templates,
         },
     )
 }
@@ -402,8 +409,24 @@ async fn create(
             Err(error) => problem(base, error.status()),
         };
     }
-    let mut dashboard = json!({ "title": title, "panels": [], "layout": { "kind": "AutoGridLayout" },
-                                "templating": { "list": filtered } });
+    let id = |name: &str| form.get(name).and_then(|id| id.parse::<i64>().ok());
+    if let Some(id) = id("forget") {
+        return match templates::remove(&pool, &me, id).await {
+            Ok(()) => Redirect::to(&base.url("/dashboard/new")).into_response(),
+            Err(error) => problem(base, error.status()),
+        };
+    }
+    let mut dashboard = match id("template") {
+        Some(id) => match templates::take(&pool, &me, id).await {
+            Ok(mut kept) => {
+                kept["title"] = json!(title);
+                kept
+            }
+            Err(error) => return problem(base, error.status()),
+        },
+        None => json!({ "title": title, "panels": [], "layout": { "kind": "AutoGridLayout" },
+                        "templating": { "list": filtered } }),
+    };
     if form.contains_key("draft") {
         dashboard["draft"] = json!(true);
     }
@@ -434,6 +457,7 @@ async fn create(
                 title,
                 error: error.to_string(),
                 starters: Vec::new(),
+                templates: Vec::new(),
             },
         ),
     }
