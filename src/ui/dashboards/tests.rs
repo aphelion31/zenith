@@ -1505,3 +1505,31 @@ async fn a_panel_goes_to_the_library_and_comes_back(pool: PgPool) {
         "{saved}"
     );
 }
+
+#[test]
+fn a_table_without_times_gives_a_value_per_row() {
+    let text = Values::Text(vec![Some("Books".to_owned()), None]);
+    let number = |name: &str| crate::frame::Field::new(name, Values::Number(vec![Some(12.0), Some(3.0)]));
+    let of = |fields, each| {
+        let frames = [("A".to_owned(), Frame::new("shop", fields))];
+        let series = series_of(&frames, 60_000, false, each);
+        series.into_iter().map(|s| (s.name, s.points)).collect::<Vec<_>>()
+    };
+    let names = || crate::frame::Field::new("category", text.clone());
+    assert_eq!(
+        of(vec![names(), number("sales")], true),
+        [
+            ("Books".to_owned(), vec![(60, Some(12.0))]),
+            ("sales 2".to_owned(), vec![(60, Some(3.0))])
+        ]
+    );
+    assert_eq!(
+        of(vec![names(), number("sales"), number("lost")], true)[2].0,
+        "Books lost"
+    );
+    // Without that option the last row stands for the table.
+    assert_eq!(
+        of(vec![names(), number("sales")], false),
+        [("sales".to_owned(), vec![(60, Some(3.0))])]
+    );
+}

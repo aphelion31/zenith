@@ -294,8 +294,13 @@ impl Chart {
                 .zip(&data)
                 .filter(|(s, _)| options.picks(&s.name))
                 .flat_map(|(s, d)| {
-                    d.iter()
-                        .map(|(t, v)| (format!("{} {}", s.name, clock(*t, dated)), BTreeMap::from([(*t, *v)])))
+                    d.iter().map(|(t, v)| {
+                        let name = match d.len() {
+                            1 => s.name.clone(),
+                            _ => format!("{} {}", s.name, clock(*t, dated)),
+                        };
+                        (name, BTreeMap::from([(*t, *v)]))
+                    })
                 })
                 .take(look.limit.unwrap_or(MAX_READINGS).min(MAX_READINGS))
                 .collect(),
