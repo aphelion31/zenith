@@ -19,6 +19,7 @@ GET	/api/access-control/teams/{id}/roles	admin
 POST	/api/access-control/teams/{id}/roles	admin
 PUT	/api/access-control/teams/{id}/roles	admin
 DELETE	/api/access-control/teams/{id}/roles/{uid}	admin
+GET	/api/access-control/user/actions	member
 POST	/api/access-control/users/roles/search	admin
 GET	/api/access-control/users/{id}/roles	admin
 POST	/api/access-control/users/{id}/roles	admin
@@ -109,6 +110,7 @@ DELETE	/api/dashboards/trash/{uid}	editor
 POST	/api/dashboards/trash/{uid}/restore	editor
 DELETE	/api/dashboards/uid/{uid}	editor
 GET	/api/dashboards/uid/{uid}	member
+GET	/api/dashboards/uid/{uid}/insights	member
 GET	/api/dashboards/uid/{uid}/permissions	admin
 POST	/api/dashboards/uid/{uid}/permissions	admin
 GET	/api/dashboards/uid/{uid}/public-dashboards	member
@@ -147,6 +149,7 @@ GET	/api/datasources/uid/{uid}/health	member
 GET	/api/datasources/uid/{uid}/lbac/teams	admin
 PUT	/api/datasources/uid/{uid}/lbac/teams	admin
 GET	/api/datasources/uid/{uid}/resources/{*path}	member
+GET	/api/datasources/uid/{uid}/usage	editor
 GET	/api/datasources/{uid}/cache	admin
 POST	/api/datasources/{uid}/cache	admin
 POST	/api/datasources/{uid}/cache/clean	admin
@@ -170,6 +173,10 @@ GET	/api/git-connections	admin
 POST	/api/git-connections	admin
 DELETE	/api/git-connections/{name}	admin
 GET	/api/git-connections/{name}/authorize	admin
+GET	/api/git-sync	admin
+POST	/api/git-sync	admin
+DELETE	/api/git-sync/{id}	admin
+PUT	/api/git-sync/{id}	admin
 GET	/api/git-sync/{id}/jobs	admin
 POST	/api/git-sync/{id}/jobs	admin
 GET	/api/git-sync/{id}/webhook	open
@@ -204,6 +211,9 @@ PUT	/api/notebooks/{uid}	editor
 GET	/api/org	member
 PUT	/api/org	admin
 PUT	/api/org/address	admin
+GET	/api/org/banner	member
+PUT	/api/org/banner	admin	{"message":""}
+POST	/api/org/banner/dismiss	member
 GET	/api/org/invites	admin
 POST	/api/org/invites	admin	{"loginOrEmail":"a@example.com","role":"Viewer"}
 PATCH	/api/org/invites/{code}/revoke	admin

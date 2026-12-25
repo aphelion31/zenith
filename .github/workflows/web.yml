@@ -26,8 +26,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "26.13.0"
+      - name: Every text of our pages has Indonesian
+        run: node web/check-texts.mjs
+      - name: Icon tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends librsvg2-bin
       - name: Build
         run: web/build.sh "$RUNNER_TEMP/web"
+      - name: Type check our pages
+        run: web/typecheck.sh "$RUNNER_TEMP/web"
       - name: Size
         run: |
           du -sh "$RUNNER_TEMP/web/frontend"

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Purpose: Open the Zenith of a commit in a browser without compiling anything.
 # Caller: Developers and agents, `sh scripts/preview.sh [git-ref]`, ended with Ctrl-C.
-# Dependencies: git, gh, python3, openssl, ssh access to the VPS, Docker there.
+# Dependencies: git, gh, scripts/load-ci-image.sh, python3, openssl, ssh access to the VPS, Docker there.
 # Main functions: Load the image CI built for the commit, run it next to a throwaway PostgreSQL, tunnel to it and
 #   start a local proxy that signs the Orbit SSO ticket and adds sample data.
 # Side effects: Containers, a network and an image named zenith-preview-* on the VPS, all removed on exit and at the
@@ -32,11 +32,9 @@ trap 'exit 130' INT TERM HUP
 
 found=no
 for id in $(gh run list --workflow ci.yml --commit "$sha" --limit 5 --json databaseId --jq '.[].databaseId'); do
-  if gh run download "$id" --name zenith-image --dir "$tmp" 2>/dev/null; then found=yes; break; fi
+  if sh scripts/load-ci-image.sh "$id" "$host"; then found=yes; break; fi
 done
 [ "$found" = yes ] || { echo "CI keeps no image for $sha (yet), start one with: gh workflow run ci.yml --ref <branch>" >&2; exit 3; }
-echo "sending the image to $host"
-gzip -c "$tmp/zenith.tar" | run 'gunzip | docker load' >/dev/null
 
 secret=$(openssl rand -hex 32)
 # The secrets reach the server on stdin, so they show in no process list there.
