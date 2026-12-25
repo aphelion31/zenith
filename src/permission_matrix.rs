@@ -1,7 +1,7 @@
 //! Every `/api` route, asked by four people, against what `route_access.tsv` says it needs.
 //! The routes are read from the source, so a new one without a line in the table fails the test.
 
-use std::{collections::BTreeSet, fmt::Write as _, path::Path, time::Duration};
+use std::{collections::BTreeSet, path::Path, time::Duration};
 
 use axum::{
     body::Body,
@@ -190,15 +190,14 @@ fn mend(body: &mut Value, complaint: &str) -> bool {
 }
 
 /// `ask` with a body the route can read.
-async fn asked(pool: &PgPool, method: &str, path: &str, who: Option<&str>) -> (u16, String, Value) {
-    let mut body = json!({});
+async fn asked(pool: &PgPool, method: &str, path: &str, who: Option<&str>, mut body: Value) -> (u16, String) {
     for _ in 0..20 {
         let (status, answer) = ask(pool, method, path, who, &body).await;
         if status != 422 || !mend(&mut body, &answer) {
-            return (status, answer, body);
+            return (status, answer);
         }
     }
-    (422, String::new(), body)
+    (422, String::new())
 }
 
 const MARK: &str = "zzmark";
@@ -275,13 +274,15 @@ async fn digest(pool: &PgPool) -> Vec<String> {
 }
 
 /// The path with something that exists in the first org in every place.
-fn filled(pool_ids: &Value, path: &str) -> String {
+fn filled(ids: &Value, path: &str) -> String {
+    let robots = path.starts_with("/api/serviceaccounts/");
     path.split('/')
         .map(|part| {
             let Some(name) = part.strip_prefix('{').and_then(|p| p.strip_suffix('}')) else {
                 return part.to_owned();
             };
-            match &pool_ids[name] {
+            let name = if robots && name == "id" { "robot" } else { name };
+            match &ids[name] {
                 Value::String(value) => value.clone(),
                 _ => "mk".to_owned(),
             }
@@ -290,42 +291,127 @@ fn filled(pool_ids: &Value, path: &str) -> String {
         .join("/")
 }
 
+/// What a route needs and the body to send it.
+type Table = std::collections::BTreeMap<(String, String), (&'static str, Value)>;
+
+fn table() -> Table {
+    include_str!("route_access.tsv")
+        .lines()
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+        .map(|line| {
+            let mut columns = line.split('\t');
+            let mut next = || columns.next().unwrap_or_default();
+            let route = (next().to_owned(), next().to_owned());
+            let need = next();
+            let body = next();
+            let body = if body.is_empty() {
+                json!({})
+            } else {
+                serde_json::from_str(body).unwrap()
+            };
+            (route, (need, body))
+        })
+        .collect()
+}
+
+/// Why the four answers are not what `need` allows. `none`, `outsider`, `viewer`, `editor`.
+fn wrong(need: &str, path: &str, [none, outsider, viewer, editor]: [u16; 4]) -> Vec<&'static str> {
+    let level = match need {
+        "open" => 0,
+        "member" => 1,
+        "editor" => 2,
+        "admin" => 3,
+        "server" => 4,
+        _ => return vec!["the table names no known need"],
+    };
+    // A refusal may hide that the thing exists, but only where the path names one.
+    let refused = |status: u16| status == 403 || (status == 404 && path.contains('{'));
+    let mut out = Vec::new();
+    if level > 0 && none != 401 {
+        out.push("answers without a session");
+    }
+    for (role, status) in [(1, viewer), (2, editor)] {
+        let who = if role == 1 { "viewer" } else { "editor" };
+        if level > role && !refused(status) {
+            out.push(if who == "viewer" {
+                "lets a viewer in"
+            } else {
+                "lets an editor in"
+            });
+        }
+        if level > 0 && level <= role && matches!(status, 401 | 403) {
+            out.push(if who == "viewer" {
+                "refuses a viewer"
+            } else {
+                "refuses an editor"
+            });
+        }
+    }
+    if level == 4 && !refused(outsider) {
+        out.push("lets the admin of another org in");
+    }
+    out
+}
+
 #[sqlx::test]
 async fn every_api_route_asks_for_what_the_table_says(pool: PgPool) {
+    let all = routes();
+    let table = table();
+    let listed: BTreeSet<(String, String)> = table.keys().cloned().collect();
+    let new: Vec<_> = all.difference(&listed).collect();
+    let gone: Vec<_> = listed.difference(&all).collect();
+    assert!(new.is_empty(), "add to src/route_access.tsv: {new:?}");
+    assert!(
+        gone.is_empty(),
+        "no longer routes, remove from src/route_access.tsv: {gone:?}"
+    );
+
     setup(&pool).await;
     let id = |sql: &'static str| sqlx::query_scalar::<_, String>(sql).fetch_one(&pool);
     let team = id("SELECT id::text FROM team").await.unwrap();
     let org = id("SELECT min(id)::text FROM org").await.unwrap();
     let robot = id("SELECT id::text FROM account WHERE is_service").await.unwrap();
-    let ids = json!({ "id": "1", "teamId": team, "team_id": team, "orgId": org, "org_id": org,
-        "userId": "1", "user_id": "1", "accountId": robot, "serviceAccountId": robot });
+    let ids = json!({ "id": "1", "teamId": team, "team": team, "orgId": org, "org_id": org,
+        "userId": "1", "user_id": "1", "user": "1", "robot": robot, "resource": "datasources",
+        "role": "Viewer", "panel": "1", "token_id": "1", "version": "1", "other": "1",
+        "z": "1", "x": "1", "y": "1" });
 
-    let all = routes();
-    let mut lines = std::collections::BTreeMap::<(String, String), Vec<String>>::new();
+    let mut answers = std::collections::BTreeMap::<&(String, String), [u16; 4]>::new();
+    let mut problems = Vec::new();
     let before = digest(&pool).await;
     // The other org first: whatever it asks, nothing of the first org is read or changed. Then the
     // people of the first org, reading first, removing last, those who should get least first.
-    for who in [Some("outsider"), None, Some("viewer"), Some("editor")] {
+    for (place, who) in [
+        (1, Some("outsider")),
+        (0, None),
+        (2, Some("viewer")),
+        (3, Some("editor")),
+    ] {
         for methods in [&["GET"][..], &["POST", "PUT", "PATCH"], &["DELETE"]] {
-            for (method, path) in all.iter().filter(|(method, _)| methods.contains(&method.as_str())) {
-                let (status, answer, body) = asked(&pool, method, &filled(&ids, path), who).await;
-                let leak = who == Some("outsider") && answer.contains(MARK);
-                let mut cell = format!("{status}{}", if leak { "!LEAK" } else { "" });
-                if method != "GET" && who == Some("viewer") && status != 403 {
-                    let said: String = answer.chars().take(100).filter(|c| !c.is_control()).collect();
-                    let _ = write!(cell, "\t{body}\t{said}");
+            for route in all.iter().filter(|(method, _)| methods.contains(&method.as_str())) {
+                let (method, path) = route;
+                let body = table[route].1.clone();
+                let (status, answer) = asked(&pool, method, &filled(&ids, path), who, body).await;
+                if who == Some("outsider") && answer.contains(MARK) {
+                    problems.push(format!("{method} {path}: shows another org what the first one holds"));
                 }
-                lines.entry((method.clone(), path.clone())).or_default().push(cell);
+                answers.entry(route).or_default()[place] = status;
             }
         }
         if who == Some("outsider") {
-            let after = digest(&pool).await;
-            assert_eq!(before, after, "the other org changed something of the first");
+            assert_eq!(
+                before,
+                digest(&pool).await,
+                "the other org changed something of the first"
+            );
         }
     }
-    let mut seen = String::new();
-    for ((method, path), cells) in &lines {
-        let _ = writeln!(seen, "MATRIX\t{method}\t{path}\t{}", cells.join("\t"));
+    for (route, statuses) in answers {
+        let (method, path) = route;
+        let need = table[route].0;
+        for why in wrong(need, path, statuses) {
+            problems.push(format!("{method} {path} needs {need}: {why}, {statuses:?}"));
+        }
     }
-    panic!("{} routes\n{seen}", all.len());
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
