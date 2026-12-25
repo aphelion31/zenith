@@ -270,6 +270,14 @@ mod frontend_tests {
             assert_eq!(body["infra"][0]["name"], "g");
             assert_eq!(body["infra"][0]["rules"][0]["grafana_alert"]["uid"], "r");
         }
+        let path = "/api/ruler/grafana/api/v1/rules/infra?subtype=mimir";
+        let payload = json!({ "name": "g", "interval": "1m", "rules": [body] });
+        assert_eq!(
+            call(&pool, "POST", path, Some("user"), Some(payload.clone())).await.0,
+            403
+        );
+        let (status, _) = call(&pool, "POST", path, admin, Some(payload)).await;
+        assert_eq!(status, 202);
         assert_eq!(
             call(&pool, "GET", "/api/ruler/grafana/api/v1/rule/missing", admin, None)
                 .await
