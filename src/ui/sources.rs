@@ -33,10 +33,12 @@ enum Fields {
         ssl: bool,
     },
     Builtin,
+    /// The services of a cloud vendor. The URL is only for a private endpoint or an emulator.
+    Cloud,
 }
 
 /// (type, name, what it reads, settings)
-const TYPES: [(&str, &str, &str, Fields); 13] = [
+const TYPES: [(&str, &str, &str, Fields); 18] = [
     (
         "prometheus",
         "Prometheus",
@@ -90,6 +92,36 @@ const TYPES: [(&str, &str, &str, Fields); 13] = [
         Fields::Sql { ssl: false },
     ),
     (
+        "grafana-opensearch-datasource",
+        "OpenSearch",
+        "Documents and logs in OpenSearch.",
+        Fields::Http,
+    ),
+    (
+        "grafana-pyroscope-datasource",
+        "Pyroscope",
+        "Profiles from a Pyroscope server.",
+        Fields::Http,
+    ),
+    (
+        "cloudwatch",
+        "CloudWatch",
+        "Metrics and logs of Amazon Web Services.",
+        Fields::Cloud,
+    ),
+    (
+        "grafana-azure-monitor-datasource",
+        "Azure Monitor",
+        "Metrics, logs and resources of Microsoft Azure.",
+        Fields::Cloud,
+    ),
+    (
+        "stackdriver",
+        "Google Cloud Monitoring",
+        "Metrics of Google Cloud.",
+        Fields::Cloud,
+    ),
+    (
         "testdata",
         "Test data",
         "Made-up numbers, to try dashboards without a server.",
@@ -97,19 +129,64 @@ const TYPES: [(&str, &str, &str, Fields); 13] = [
     ),
 ];
 
-/// Where one extra setting of an HTTP source is stored.
+/// Where one extra setting of a source is stored, and how the form asks for it.
 #[derive(Clone, Copy, PartialEq)]
 enum Store {
     /// In `jsonData`.
     Setting,
+    /// In `jsonData`, one of these values. The first is what an unset source does.
+    Choice(&'static [(&'static str, &'static str)]),
+    /// In `jsonData` as true or false, a tick box.
+    Flag,
     /// Encrypted, never sent back.
     Secret,
+    /// A secret of several lines.
+    SecretText,
     /// The `user` of the source.
     User,
 }
 
-fn extras(kind: &str) -> &'static [(&'static str, &'static str, Store)] {
-    use Store::{Secret, Setting, User};
+type Setup = (&'static str, &'static str, Store);
+
+const AWS_PROVIDERS: &[(&str, &str)] = &[
+    ("keys", "Access and secret key"),
+    ("default", "The default credentials of this server"),
+    ("credentials", "A profile of the credentials file of this server"),
+    ("ec2_iam_role", "The role of the machine"),
+];
+
+const AZURE_SIGN_IN: &[(&str, &str)] = &[
+    ("clientsecret", "Client secret"),
+    ("msi", "Managed identity of this server"),
+    ("workloadidentity", "Workload identity of this server"),
+];
+
+const GOOGLE_SIGN_IN: &[(&str, &str)] = &[("jwt", "Service account key"), ("gce", "The account of the machine")];
+
+const SEARCH: &[Setup] = {
+    use Store::{Choice, Flag, Secret, Setting};
+    &[
+        ("index", "Index name or pattern, such as logs-*", Setting),
+        ("timeField", "Time field, @timestamp when empty", Setting),
+        ("apiKey", "API key, instead of a user and password", Secret),
+        (
+            "sigV4Auth",
+            "Sign requests with AWS SigV4, if the server allows it",
+            Flag,
+        ),
+        ("sigV4AuthType", "SigV4: sign in with", Choice(AWS_PROVIDERS)),
+        ("sigV4Region", "SigV4: region", Setting),
+        ("sigV4Service", "SigV4: service, es when empty", Setting),
+        ("sigV4Profile", "SigV4: credentials profile", Setting),
+        ("sigV4AssumeRoleArn", "SigV4: role to assume", Setting),
+        ("sigV4ExternalId", "SigV4: external id of the role", Setting),
+        ("sigV4AccessKey", "SigV4: access key", Secret),
+        ("sigV4SecretKey", "SigV4: secret key", Secret),
+    ]
+};
+
+fn extras(kind: &str) -> &'static [Setup] {
+    use Store::{Choice, Secret, SecretText, Setting, User};
     match kind {
         "prometheus" => &[("timeInterval", "Scrape interval, such as 15s", Setting)],
         "influxdb" => &[
@@ -121,12 +198,78 @@ fn extras(kind: &str) -> &'static [(&'static str, &'static str, Store)] {
             ("defaultBucket", "Bucket, for Flux", Setting),
             ("token", "Token, for InfluxDB 2 and 3", Secret),
         ],
-        "elasticsearch" => &[
-            ("index", "Index name or pattern, such as logs-*", Setting),
-            ("timeField", "Time field, @timestamp when empty", Setting),
-            ("apiKey", "API key, instead of a user and password", Secret),
+        "elasticsearch" | "grafana-opensearch-datasource" => SEARCH,
+        "cloudwatch" => &[
+            ("authType", "Sign in with", Choice(AWS_PROVIDERS)),
+            ("defaultRegion", "Default region, such as eu-west-1", Setting),
+            ("accessKey", "Access key", Secret),
+            ("secretKey", "Secret key", Secret),
+            ("sessionToken", "Session token, for temporary keys", Secret),
+            ("profile", "Credentials profile", Setting),
+            ("assumeRoleArn", "Role to assume", Setting),
+            ("externalId", "External id of the role", Setting),
+        ],
+        "grafana-azure-monitor-datasource" => &[
+            ("azureAuthType", "Sign in with", Choice(AZURE_SIGN_IN)),
+            (
+                "cloudName",
+                "Cloud, such as AzureChinaCloud, empty for the server's",
+                Setting,
+            ),
+            ("tenantId", "Directory (tenant) id", Setting),
+            ("clientId", "Application (client) id", Setting),
+            ("clientSecret", "Client secret", Secret),
+            ("subscriptionId", "Default subscription id", Setting),
+        ],
+        "stackdriver" => &[
+            ("authenticationType", "Sign in with", Choice(GOOGLE_SIGN_IN)),
+            ("defaultProject", "Default project id", Setting),
+            ("clientEmail", "Service account email", Setting),
+            ("privateKey", "Private key of the service account, PEM", SecretText),
         ],
         _ => &[],
+    }
+}
+
+/// One extra setting as the form shows it.
+struct Extra {
+    key: &'static str,
+    label: &'static str,
+    value: String,
+    /// `text`, `secret`, `lines`, `choice` or `flag`.
+    shape: &'static str,
+    options: Vec<(String, String)>,
+    /// A secret is stored, or the box is ticked.
+    on: bool,
+}
+
+fn extra_of(source: &Value, &(key, label, store): &Setup) -> Extra {
+    let json_data = &source["jsonData"];
+    let stored = source["secureJsonFields"][key] == true;
+    let mut options: Vec<(String, String)> = Vec::new();
+    let (shape, value, on) = match store {
+        Store::Setting => ("text", text(&json_data[key]), false),
+        Store::User => ("text", text(&source["user"]), false),
+        Store::Secret => ("secret", String::new(), stored),
+        Store::SecretText => ("lines", String::new(), stored),
+        Store::Flag => ("flag", String::new(), json_data[key] == true),
+        Store::Choice(all) => {
+            let value = text(&json_data[key]);
+            options = all.iter().map(|&(v, l)| (v.to_owned(), l.to_owned())).collect();
+            // A value set through the API is kept, not silently replaced by the first choice.
+            if !value.is_empty() && !options.iter().any(|o| o.0 == value) {
+                options.push((value.clone(), value.clone()));
+            }
+            ("choice", value, false)
+        }
+    };
+    Extra {
+        key,
+        label,
+        value,
+        shape,
+        options,
+        on,
     }
 }
 
@@ -141,6 +284,7 @@ fn type_of(kind: &str) -> (String, Fields) {
     let kind = match kind {
         "grafana-postgresql-datasource" => "postgres",
         "grafana-testdata-datasource" => "testdata",
+        "pyroscope" => "grafana-pyroscope-datasource",
         other => other,
     };
     TYPES
@@ -269,6 +413,7 @@ struct Edit {
     uid: String,
     can_edit: bool,
     http: bool,
+    cloud: bool,
     sql: bool,
     ssl_field: bool,
     name: String,
@@ -281,8 +426,7 @@ struct Edit {
     basic_password_set: bool,
     /// (number, name, a value is stored)
     headers: Vec<(u32, String, bool)>,
-    /// (key, label, value, is secret, a value is stored)
-    extras: Vec<(&'static str, &'static str, String, bool, bool)>,
+    extras: Vec<Extra>,
     sslmode: String,
     ssl_modes: [(&'static str, &'static str); 4],
     default: bool,
@@ -378,17 +522,8 @@ fn form_of(base: &Base, shell: Shell, source: &Value, can_edit: bool, server: &S
         uid,
         can_edit,
         http: fields == Fields::Http,
-        extras: extras(&kind)
-            .iter()
-            .map(|&(key, label, store)| {
-                let value = match store {
-                    Store::Setting => text(&json_data[key]),
-                    Store::User => text(&source["user"]),
-                    Store::Secret => String::new(),
-                };
-                (key, label, value, store == Store::Secret, set(key))
-            })
-            .collect(),
+        cloud: fields == Fields::Cloud,
+        extras: extras(&kind).iter().map(|setup| extra_of(source, setup)).collect(),
         sql: matches!(fields, Fields::Sql { .. }),
         ssl_field: fields == Fields::Sql { ssl: true },
         name,
@@ -453,14 +588,6 @@ fn settings(old: &Value, form: &HashMap<String, String>) -> Value {
                 // Not signing in any more, so the stored password goes.
                 secrets.insert("basicAuthPassword".into(), json!(""));
             }
-            for &(key, _, store) in extras(&text(&old["type"])) {
-                let name = format!("x_{key}");
-                match store {
-                    Store::Setting => put(key, field(&name)),
-                    Store::User => body["user"] = json!(field(&name)),
-                    Store::Secret => typed(&mut secrets, key.into(), &name),
-                }
-            }
             let rows = form
                 .keys()
                 .filter_map(|k| k.strip_prefix("header_name")?.parse::<u32>().ok());
@@ -484,6 +611,22 @@ fn settings(old: &Value, form: &HashMap<String, String>) -> Value {
             }
         }
         Fields::Builtin => body["url"] = json!(""),
+        Fields::Cloud => {}
+    }
+    let mut flags = Vec::new();
+    for &(key, _, store) in extras(&text(&old["type"])) {
+        let name = format!("x_{key}");
+        match store {
+            Store::Setting | Store::Choice(_) => put(key, field(&name)),
+            Store::User => body["user"] = json!(field(&name)),
+            Store::Secret | Store::SecretText => typed(&mut secrets, key.into(), &name),
+            // A box that was not on the form keeps what is stored.
+            Store::Flag if form.contains_key(&format!("has_{name}")) => flags.push((key, form.contains_key(&name))),
+            Store::Flag => {}
+        }
+    }
+    for (key, on) in flags {
+        json_data.insert(key.to_owned(), json!(on));
     }
     // A switch the form did not offer keeps what is stored.
     for key in ["manageAlerts", "allowAsRecordingRulesTarget", "enableSecureSocksProxy"] {
@@ -695,6 +838,7 @@ fn query_field(kind: &str) -> &'static str {
     match type_of(kind).1 {
         Fields::Sql { .. } => "rawSql",
         Fields::Builtin => "stringInput",
+        Fields::Cloud => "expr",
         Fields::Http => match kind {
             "influxdb" | "elasticsearch" | "tempo" => "query",
             "graphite" => "target",

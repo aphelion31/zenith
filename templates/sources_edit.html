@@ -25,6 +25,10 @@
     <label for="url">Address, such as http://prometheus:9090</label>
     <input class="input" id="url" name="url" type="url" value="{{ url }}" required>
     {% endif %}
+    {% if cloud %}
+    <label for="url">Endpoint, only for a private endpoint or an emulator</label>
+    <input class="input" id="url" name="url" type="url" value="{{ url }}">
+    {% endif %}
     {% if sql %}
     <label for="url">Host and port, such as db.internal:5432</label>
     <input class="input" id="url" name="url" value="{{ url }}" required>
@@ -56,11 +60,22 @@
     <input class="input" id="header_value{{ number }}" name="header_value{{ number }}" type="password" autocomplete="new-password"{% if *stored %} placeholder="Stored, leave empty to keep it"{% endif %}>
     {% endfor %}
     {% endif %}
-    {% for (key, label, value, secret, stored) in extras %}
-    <label for="x_{{ key }}">{{ label }}</label>
-    <input class="input" id="x_{{ key }}" name="x_{{ key }}" value="{{ value }}"{% if *secret %} type="password" autocomplete="new-password"{% else %} autocomplete="off"{% endif %}{% if *secret && *stored %} placeholder="Stored, leave empty to keep it"{% endif %}>
+    {% for x in extras %}
+    {% if x.shape == "flag" %}
+    <input type="hidden" name="has_x_{{ x.key }}" value="1">
+    <label class="check"><input type="checkbox" name="x_{{ x.key }}"{% if x.on %} checked{% endif %}> {{ x.label }}</label>
+    {% else %}
+    <label for="x_{{ x.key }}">{{ x.label }}</label>
+    {% if x.shape == "choice" %}
+    <select class="select" id="x_{{ x.key }}" name="x_{{ x.key }}">{% for (value, label) in x.options %}<option value="{{ value }}"{% if *value == x.value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    {% elif x.shape == "lines" %}
+    <textarea class="textarea mono" id="x_{{ x.key }}" name="x_{{ x.key }}" rows="4" autocomplete="off" spellcheck="false"{% if x.on %} placeholder="Stored, leave empty to keep it"{% endif %}></textarea>
+    {% else %}
+    <input class="input" id="x_{{ x.key }}" name="x_{{ x.key }}" value="{{ x.value }}"{% if x.shape == "secret" %} type="password" autocomplete="new-password"{% else %} autocomplete="off"{% endif %}{% if x.on %} placeholder="Stored, leave empty to keep it"{% endif %}>
+    {% endif %}
+    {% endif %}
     {% endfor %}
-    {% if !uid.is_empty() && (http || sql) %}<p class="muted">To change the address, type the stored passwords, keys and header values again.</p>{% endif %}
+    {% if !uid.is_empty() && (http || cloud || sql) %}<p class="muted">To change the address, type the stored passwords, keys and header values again.</p>{% endif %}
   </fieldset>
   {% if can_edit %}
   <div class="actions">
