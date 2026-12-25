@@ -9,6 +9,7 @@ mod bookmarks;
 pub mod chart;
 mod compat;
 mod conditions;
+mod custom;
 pub(crate) use conditions::panel_range;
 mod dashboards;
 mod diagnostics;
@@ -234,6 +235,7 @@ fn routes(base: Base) -> Router<AppState> {
         .merge(alerting::router())
         .merge(sources::router())
         .merge(admin::router())
+        .merge(custom::router())
         .merge(library::router())
         .merge(notebooks::router())
         .merge(saved_views::router())
@@ -262,6 +264,29 @@ struct Shell {
     user: Option<User>,
     /// What `users.default_theme` says, for a browser that has not chosen.
     theme: Option<String>,
+    /// The time range and variables of the page, which going to another dashboard keeps.
+    carry: Vec<(String, String)>,
+}
+
+impl Shell {
+    /// Takes the time range and variables out of the parameters of a page.
+    fn keep(&mut self, pairs: &[(String, String)]) {
+        let kept = |key: &str| key == "from" || key == "to" || key.starts_with("var-");
+        self.carry = pairs.iter().filter(|(key, _)| kept(key)).cloned().collect();
+    }
+
+    /// What was kept as part of an address, after `before`, or nothing.
+    fn carried(&self, before: &str) -> String {
+        if self.carry.is_empty() {
+            return String::new();
+        }
+        let pairs: Vec<String> = self
+            .carry
+            .iter()
+            .map(|(key, value)| format!("{}={}", dashboards::encode(key), dashboards::encode(value)))
+            .collect();
+        format!("{before}{}", pairs.join("&"))
+    }
 }
 
 struct User {
@@ -332,6 +357,7 @@ fn problem(base: Base, status: StatusCode) -> Response {
         section: "",
         user: None,
         theme: None,
+        carry: Vec::new(),
     };
     page(status, &Problem { shell, title, detail })
 }
@@ -367,6 +393,7 @@ async fn open(
         section,
         user: Some(user),
         theme: crate::platform::stored(pool, "users.default_theme").await,
+        carry: Vec::new(),
     };
     Ok((shell, me))
 }

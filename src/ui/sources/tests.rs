@@ -165,6 +165,17 @@ async fn correlations_are_added_changed_and_removed(pool: PgPool) {
     let link = call(&pool, "GET", path, ADMIN, None).await.1[0].clone();
     assert_eq!(link["config"]["target"]["rawSql"], "SELECT 2");
 
+    // What the form does not show of a target stays.
+    let one = format!("/api/datasources/uid/demo/correlations/{uid}");
+    let more = json!({ "config": { "target": { "rawSql": "SELECT 2", "format": "table" } } });
+    assert_eq!(call(&pool, "PATCH", &one, ADMIN, Some(more)).await.0, 200);
+    assert_eq!(
+        send(&pool, "superadmin", "/sources/correlations", Some(&form)).await.0,
+        303
+    );
+    let link = call(&pool, "GET", path, ADMIN, None).await.1[0].clone();
+    assert_eq!(link["config"]["target"]["format"], "table", "{link}");
+
     let form = format!("source=demo&uid={uid}&action=delete");
     assert_eq!(
         send(&pool, "superadmin", "/sources/correlations", Some(&form)).await.0,
@@ -323,4 +334,20 @@ fn settings_inside_objects_and_lists_come_back_unchanged() {
             .get("exemplarTraceIdDestinations")
             .is_none()
     );
+}
+
+#[test]
+fn what_a_box_cannot_show_stays_as_stored() {
+    let old = json!({ "type": "influxdb", "uid": "i", "url": "http://i", "jsonData": { "dbName": 7 } });
+    let form: HashMap<String, String> = [("url", "http://i"), ("x_dbName", ""), ("x_version", "InfluxQL")]
+        .map(|(k, v)| (k.to_owned(), v.to_owned()))
+        .into();
+    let body = settings(&old, &form);
+    assert_eq!(body["jsonData"], json!({ "dbName": 7 }));
+    // Sign-in was off before and stays off, so a password used elsewhere is not removed.
+    assert!(body["secureJsonData"].get("basicAuthPassword").is_none());
+
+    let old = json!({ "type": "postgres", "uid": "p", "jsonData": {} });
+    let form = HashMap::from([("sslmode".to_owned(), "prefer".to_owned())]);
+    assert_eq!(settings(&old, &form)["jsonData"], json!({}));
 }

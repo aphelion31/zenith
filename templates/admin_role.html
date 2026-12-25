@@ -11,9 +11,11 @@
   <label for="displayName">Shown as</label>
   <input class="input" id="displayName" name="displayName" value="{{ role.display_name }}" maxlength="190">
   <label for="description">Description</label>
-  <input class="input" id="description" name="description" value="{{ role.description }}">
+  <textarea class="textarea" id="description" name="description" rows="2">
+{{ role.description }}</textarea>
   <label for="permissions">Permissions, one per line: action, then an optional scope</label>
-  <textarea class="textarea mono" id="permissions" name="permissions" rows="6" spellcheck="false">{{ permissions }}</textarea>
+  <textarea class="textarea mono" id="permissions" name="permissions" rows="6" spellcheck="false">
+{{ permissions }}</textarea>
   <details><summary>Actions a role can give</summary><p class="mono">{% for a in known.iter() %}{{ a }} {% endfor %}</p></details>
   <div class="actions"><button class="btn" type="submit" name="action" value="save">Save role</button></div>
 </form>

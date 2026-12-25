@@ -324,8 +324,9 @@ impl Draft {
         }
     }
 
-    /// Writes the fields into a stored policy, its children stay.
-    fn write(&self, policy: &mut Value) -> Result<(), String> {
+    /// Writes the fields into a stored policy, its children stay. The top policy's form shows
+    /// no matchers, timings or `continue`, so those stay too.
+    fn write(&self, policy: &mut Value, top: bool) -> Result<(), String> {
         let matchers = self
             .matchers
             .lines()
@@ -345,11 +346,18 @@ impl Draft {
             .collect();
         for (name, value) in [
             ("receiver", json!(self.receiver)),
-            ("object_matchers", json!(matchers)),
             ("group_by", json!(group_by)),
             ("group_wait", json!(self.wait)),
             ("group_interval", json!(self.interval)),
             ("repeat_interval", json!(self.repeat)),
+        ] {
+            policy[name] = value;
+        }
+        if top {
+            return Ok(());
+        }
+        for (name, value) in [
+            ("object_matchers", json!(matchers)),
             ("mute_time_intervals", json!(self.muted)),
             ("active_time_intervals", json!(self.active)),
             ("continue", json!(self.proceed)),
@@ -521,7 +529,7 @@ pub(super) async fn save(
         let found = node(&mut value, &target.at).ok_or_else(|| (CHANGED.status(), CHANGED.to_string()))?;
         if target.new {
             let mut child = json!({});
-            draft.write(&mut child).map_err(bad)?;
+            draft.write(&mut child, false).map_err(bad)?;
             if !found["routes"].is_array() {
                 found["routes"] = json!([]);
             }
@@ -529,7 +537,7 @@ pub(super) async fn save(
                 routes.push(child);
             }
         } else {
-            draft.write(found).map_err(bad)?;
+            draft.write(found, target.at.is_empty()).map_err(bad)?;
         }
         store(pool.clone(), me.clone(), &name, value)
             .await

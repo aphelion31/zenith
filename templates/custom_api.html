@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}{{ api.title }} | Zenith{% endblock %}
+{% block content %}
+<p><a class="link" href="{{ shell.base.url("/admin/custom") }}">Back to custom APIs</a></p>
+<h1>{{ api.title }}</h1>
+<p class="muted mono">/api/custom/apis/{{ api.name }}</p>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+<h2>Kinds</h2>
+{% if kinds.is_empty() %}
+<div class="nodata"><p>No kind yet, so this API holds no objects.</p></div>
+{% else %}
+<ul class="boards">
+  {% for k in kinds %}
+  <li><div>
+    <a class="board" href="{{ shell.base.url("/admin/custom/") }}{{ api.name }}/{{ k.resource }}">{{ k.kind }}</a>
+    <p class="muted mono">/api/custom/apis/{{ api.name }}/{{ k.resource }}</p>
+  </div></li>
+  {% endfor %}
+</ul>
+{% endif %}
+<details class="custom"{% if !kind.is_empty() || !resource.is_empty() %} open{% endif %}>
+  <summary>Declare a kind</summary>
+  <form class="stack" method="post">
+    <label for="kind">Kind, letters and digits, such as Runbook</label>
+    <input class="input" id="kind" name="kind" value="{{ kind }}" maxlength="63" pattern="[A-Za-z0-9]+" required>
+    <label for="resource">Name in addresses, such as runbooks</label>
+    <input class="input mono" id="resource" name="resource" value="{{ resource }}" maxlength="63" pattern="[a-z0-9\-]+" required>
+    <label for="schema">Schema of spec, JSON Schema</label>
+    <textarea class="textarea mono" id="schema" name="schema" rows="8" spellcheck="false" required>
+{{ schema }}</textarea>
+    <div class="actions"><button class="btn" type="submit" name="action" value="kind">Declare kind</button></div>
+  </form>
+</details>
+<h2>Settings</h2>
+<form class="stack" method="post">
+  <label for="title">Title</label>
+  <input class="input" id="title" name="title" value="{{ api.title }}" maxlength="190" required>
+  <label for="description">Description</label>
+  <textarea class="textarea" id="description" name="description" rows="2" maxlength="2000">
+{{ api.description }}</textarea>
+  <div class="actions"><button class="btn" type="submit" name="action" value="save">Save API</button></div>
+</form>
+<details class="custom">
+  <summary>Remove this API</summary>
+  <form class="stack" method="post">
+    <p>Remove its kinds first.</p>
+    <label class="check"><input type="checkbox" name="confirm" required> Remove {{ api.name }}</label>
+    <div class="actions"><button class="btn" data-variant="destructive" type="submit" name="action" value="delete">Remove API</button></div>
+  </form>
+</details>
+{% endblock %}

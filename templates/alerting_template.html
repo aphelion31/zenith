@@ -12,7 +12,8 @@
   <input class="input" id="name" name="name" value="{{ name }}" maxlength="190" required>
   {% endif %}
   <label for="body">Template. Use it in a contact point field as {% raw %}{{ template "name" . }}{% endraw %}</label>
-  <textarea class="textarea mono" id="body" name="body" rows="14" spellcheck="false">{{ body }}</textarea>
+  <textarea class="textarea mono" id="body" name="body" rows="14" spellcheck="false">
+{{ body }}</textarea>
   {% if can_edit %}<div class="actions"><button class="btn" type="submit">Save template</button></div>{% endif %}
 </form>
 {% endblock %}

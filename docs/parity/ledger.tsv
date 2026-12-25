@@ -1419,8 +1419,8 @@ resource	ConditionalRenderingVariable	done
 resource	Connection	done
 resource	ConstantVariable	done	Edited in dashboard settings and applied on the dashboard
 resource	Correlation	done
-resource	CustomAPI	todo	Declared and dropped under /api/custom/apis only: no page lists, declares or removes them, and a declaration cannot be changed
-resource	CustomKind	todo	Declared and dropped under /api/custom/apis only: no page lists, declares or removes them, and a declaration cannot be changed
+resource	CustomAPI	done	Declared, changed and removed under /api/custom/apis and on /admin/custom; names stay fixed, a new schema must fit every stored object
+resource	CustomKind	done	Declared, changed and removed under /api/custom/apis and on /admin/custom; names stay fixed, a new schema must fit every stored object
 resource	CustomRoutes	n/a	Routes of their own need code behind them, and Zenith runs none for an org
 resource	CustomVariable	done	Edited in dashboard settings and applied on the dashboard
 resource	DashboardCompatibilityScore	done	/dashboards/check and POST /api/dashboards/compatibility
@@ -2068,7 +2068,7 @@ toggle	plugins.useMTPlugins	n/a	No plugin runtime to switch
 toggle	pluginsAutoUpdate	n/a	No plugin runtime to switch
 toggle	pluginsForceTls13	n/a	No plugin runtime to switch
 toggle	preferLibraryPanelTitle	done
-toggle	preserveDashboardStateWhenNavigating	todo	Dashboard links keep time and variables when they ask to, going to another dashboard through the list or the search does not
+toggle	preserveDashboardStateWhenNavigating	done	The menu, the list and the search carry the time range and variables of a dashboard to the next one
 toggle	profilesHeatmap	todo	Needs Pyroscope's heatmap query, whose request and answer are not in our reference checkout
 toggle	prometheusAzureOverrideAudience	done	The Prometheus form signs in to Azure and takes an audience
 toggle	prometheusSpecialCharsInLabelValues	done	Ad hoc filters escape quotes and backslashes in values

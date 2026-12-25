@@ -210,8 +210,9 @@ async fn list(
     State(pool): State<PgPool>,
     me: Result<Session, Error>,
     Query(params): Query<HashMap<String, String>>,
+    Query(pairs): Query<Vec<(String, String)>>,
 ) -> Response {
-    listing(base, pool, me, params, None).await
+    listing(base, pool, me, (params, pairs), None).await
 }
 
 async fn folder(
@@ -219,9 +220,10 @@ async fn folder(
     State(pool): State<PgPool>,
     me: Result<Session, Error>,
     Query(params): Query<HashMap<String, String>>,
+    Query(pairs): Query<Vec<(String, String)>>,
     Path(folder): Path<String>,
 ) -> Response {
-    listing(base, pool, me, params, Some(folder)).await
+    listing(base, pool, me, (params, pairs), Some(folder)).await
 }
 
 async fn folder_slug(
@@ -229,22 +231,24 @@ async fn folder_slug(
     pool: State<PgPool>,
     me: Result<Session, Error>,
     params: Query<HashMap<String, String>>,
+    pairs: Query<Vec<(String, String)>>,
     Path((uid, _)): Path<(String, String)>,
 ) -> Response {
-    folder(base, pool, me, params, Path(uid)).await
+    folder(base, pool, me, params, pairs, Path(uid)).await
 }
 
 async fn listing(
     base: Base,
     pool: PgPool,
     me: Result<Session, Error>,
-    params: HashMap<String, String>,
+    (params, pairs): (HashMap<String, String>, Vec<(String, String)>),
     folder: Option<String>,
 ) -> Response {
-    let (shell, me) = match open(&base, &pool, me, "dashboards").await {
+    let (mut shell, me) = match open(&base, &pool, me, "dashboards").await {
         Ok(opened) => opened,
         Err(status) => return problem(base, status),
     };
+    shell.keep(&pairs);
     let param = |name: &str| params.get(name).map(|v| v.trim().to_owned()).unwrap_or_default();
     let (query, tag) = (param("query"), param("tag"));
     let can_edit = me.require_editor().is_ok();
@@ -292,6 +296,14 @@ async fn listing(
     } else {
         Vec::new()
     };
+    let mut recent = recent;
+    let kept = shell.carried("?");
+    for hit in folders.iter_mut().chain(&mut recent).chain(&mut boards) {
+        hit.url.push_str(&kept);
+        if !hit.folder_url.is_empty() {
+            hit.folder_url.push_str(&kept);
+        }
+    }
     page(
         StatusCode::OK,
         &List {
@@ -1487,10 +1499,11 @@ async fn screen(
     // A refresh of an open page or a frame, which is not another view.
     polled: bool,
 ) -> Response {
-    let (shell, me) = match open(&base, &pool, me, "dashboards").await {
+    let (mut shell, me) = match open(&base, &pool, me, "dashboards").await {
         Ok(opened) => opened,
         Err(status) => return problem(base, status),
     };
+    shell.keep(&pairs);
     let mut found = match load(&pool, &me, uid.clone()).await {
         Ok(found) => found,
         Err(error) => return problem(base, error.status()),
