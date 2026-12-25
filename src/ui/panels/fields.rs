@@ -1098,6 +1098,8 @@ fn specs(kind: &str) -> &'static [Spec] {
                     ("color-background", "Coloured background"),
                     ("gauge", "Bar"),
                     ("json-view", "JSON"),
+                    ("actions", "Action buttons"),
+                    ("geo", "Geometry as text"),
                 ]),
             ),
             (

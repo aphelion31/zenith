@@ -16,7 +16,7 @@
       {% for e in p.errors %}<p class="failure">{{ e }}</p>{% endfor %}
       {% for n in p.notes %}<p class="note">{{ n }}</p>{% endfor %}
       {{ p.html|safe }}
-      {% for a in p.actions %}<form method="post" action="{{ a.send }}">{% if let Some(question) = a.question %}<label class="check"><input type="checkbox" name="confirm" required> {{ question }}</label> {% endif %}<button type="submit" translate="no">{{ a.title }}</button></form>{% endfor %}
+      {% for a in p.actions %}<form method="post" action="{{ a.send }}" id="{{ a.form }}">{% if let Some(question) = a.question %}<label class="check"><input type="checkbox" name="confirm" required> {{ question }}</label> {% endif %}<button type="submit" translate="no">{{ a.title }}</button></form>{% endfor %}
       </div>
     </section>
     {% endfor %}
