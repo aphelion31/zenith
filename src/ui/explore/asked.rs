@@ -488,6 +488,11 @@ impl Asked {
         let mut target = self.target(&source.kind);
         target["refId"] = json!("A");
         target["datasource"] = reference.clone();
+        // A search counts documents by default, the log view wants the documents.
+        let search = matches!(source.kind.as_str(), "elasticsearch" | "grafana-opensearch-datasource");
+        if search && self.view == "logs" && target["metrics"][0]["type"] == "count" {
+            target["metrics"] = json!([{ "type": "logs", "id": "1" }]);
+        }
         match key {
             "rawSql" => target["format"] = json!(format),
             // Influx speaking SQL keeps its own main box.
