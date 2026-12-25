@@ -599,6 +599,10 @@ impl Heat {
     fn height(&self, row: &usize) -> Option<u32> {
         self.heights.get(*row).copied()
     }
+
+    fn has_holes(&self) -> bool {
+        self.rows.iter().flat_map(|r| &r.1).any(|cell| cell.0.is_none())
+    }
 }
 
 /// One observation, and the cell it falls in when it has one.
@@ -1039,6 +1043,13 @@ pub(super) fn all_lines(frames: &[(String, Frame)]) -> Vec<Line> {
     out
 }
 
+/// The moments written under cells that run along time, and whether they need their day.
+fn along(from: i64, to: i64) -> (Vec<(i64, String)>, bool) {
+    let dated = from.div_euclid(86_400) != to.div_euclid(86_400);
+    let moments = [from, from + (to - from) / 2, to].map(|t| (t, clock(t, dated)));
+    (moments.into(), dated)
+}
+
 #[derive(Template)]
 #[template(path = "panels.html")]
 struct View<'a> {
@@ -1072,6 +1083,9 @@ struct View<'a> {
     /// Class of the space between heatmap cells, and whether its scale is written under it.
     gap: &'static str,
     scale_shown: bool,
+    /// The first, middle and last moment of cells that run along time, and whether days differ.
+    times: Vec<(i64, String)>,
+    dated: bool,
     tracks: Vec<Track>,
     /// Each state once: name, level class, shade.
     states: Vec<(String, &'static str, usize)>,
@@ -1870,6 +1884,8 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         scheme: "",
         gap: "",
         scale_shown: false,
+        times: Vec::new(),
+        dated: false,
         tracks: Vec::new(),
         states: Vec::new(),
         logs: None,
@@ -1965,9 +1981,14 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
                 heat.legend.iter_mut().for_each(|l| l.0 = turn(l.0));
             }
             view.heat = Some(heat).filter(|h| !h.times.is_empty());
+            if let Some(heat) = &view.heat {
+                let at = |i: usize| heat.times[i].0;
+                (view.times, view.dated) = along(at(0), at(heat.times.len() - 1));
+            }
         }
         "state-timeline" => {
             view.tracks = timeline(panel.frames, &options, panel.range);
+            (view.times, view.dated) = along(panel.range.0 / 1000, panel.range.1 / 1000);
             for s in view.tracks.iter().flat_map(|t| &t.spans) {
                 if !view.states.iter().any(|known| known.0 == s.state) {
                     view.states.push((s.state.clone(), s.level, s.shade));
@@ -2312,7 +2333,12 @@ mod tests {
         let html = render(json!({ "type": "heatmap" }), &data, &[]);
         let (cells, _) = html.split_once("heat-key").unwrap();
         assert_eq!(cells.matches("<td").count(), 4);
-        assert!(html.contains("heat-4") && html.contains("heat-0") && html.contains("No data"));
+        assert!(html.contains("heat-4") && html.contains("heat-0") && html.contains("</i>No data</li>"));
+        for t in [0, 30, 60] {
+            assert!(html.contains(&format!("<span data-t=\"{t}\">00:0")), "{t}: {html}");
+        }
+        let full = render(json!({ "type": "heatmap" }), &data[..1], &[]);
+        assert!(!full.contains("</i>No data</li>"));
     }
 
     #[test]
@@ -2328,6 +2354,10 @@ mod tests {
             { "type": "value", "options": { "1": { "text": "Up" }, "0": { "text": "Down", "color": "red" } } }] } } });
         let html = render(json, &[], &[("A".into(), frame)]);
         assert_eq!(html.matches("<title>").count(), 2);
+        assert!(
+            html.contains("<span data-t=\"90\">00:01</span><span data-t=\"180\">00:03</span>"),
+            "{html}"
+        );
         assert!(
             html.contains("Up") && html.contains("Down") && html.contains("width=\"66.67%\""),
             "{html}"
