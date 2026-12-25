@@ -2891,14 +2891,6 @@ Choose an uploaded picture	Pilih gambar yang sudah diunggah
 Use the address in the box	Pakai alamat di kotak
 Uploaded pictures	Gambar yang diunggah
 # Pages of ZTH-241, ZTH-243 and ZTH-252
-Banner	Spanduk
-A message above every page of this org.	Pesan di atas setiap halaman org ini.
-Banner | Zenith	Spanduk | Zenith
-Everyone in this org sees it above each page. Leave it empty to show none.	Semua orang di org ini melihatnya di atas setiap halaman. Biarkan kosong agar tidak ada yang tampil.
-Message, Markdown	Pesan, Markdown
-People can close it until it changes	Orang dapat menutupnya sampai isinya berubah
-Announcement	Pengumuman
-Close	Tutup
 Repository settings | Zenith	Pengaturan repositori | Zenith
 Back to the repository	Kembali ke repositori
 Repository settings	Pengaturan repositori
@@ -2928,27 +2920,7 @@ Dashboard files	Berkas dashboard
 The repository has no dashboard files.	Repositori ini tidak punya berkas dashboard.
 What was done	Yang sudah dikerjakan
 Nothing yet.	Belum ada.
-Alerts sent to you	Alert yang dikirim ke Anda
-Open to the invited addresses	Terbuka untuk alamat yang diundang
-Invite by address	Undang lewat alamat
-Only invited addresses may open it, by a link sent to them	Hanya alamat yang diundang dapat membukanya, lewat tautan yang dikirim kepada mereka
-Addresses, one per line	Alamat, satu per baris
-Save addresses	Simpan alamat
-Keep as a template	Simpan sebagai templat
-Editors of this org can start new dashboards from it, with its panels and queries.	Editor org ini dapat memulai dashboard baru darinya, beserta panel dan kuerinya.
-Keep as template	Simpan sebagai templat
-Start from	Mulai dari
-An empty dashboard	Dashboard kosong
-Templates of this org	Templat org ini
 Print view	Tampilan cetak
-Alerts sent to you | Zenith	Alert yang dikirim ke Anda | Zenith
-The latest mail that this org's email contact points sent to your address. Records are kept for 30 days.	Surel terbaru yang dikirim contact point email org ini ke alamat Anda. Catatan disimpan 30 hari.
-Nothing was sent to you. An email contact point with your address would show here.	Belum ada yang dikirim ke Anda. Contact point email dengan alamat Anda akan tampil di sini.
-{}, through {}, {}	{}, lewat {}, {}
-, not delivered	, tidak terkirim
-Your mail address	Alamat surel Anda
-Send me a link	Kirimi saya tautan
-This dashboard has no panels.	Dashboard ini tidak punya panel.
 Cache of a data source | Zenith	Cache data source | Zenith
 Back to the source	Kembali ke source
 Cache of a data source	Cache data source
@@ -2963,14 +2935,5 @@ Permissions of a data source	Izin data source
 Query lets someone read through this source, Edit lets them change it, Admin also sets who may do either.	Query mengizinkan membaca lewat source ini, Edit mengizinkan mengubahnya, Admin juga mengatur siapa yang boleh.
 Permissions	Izin
 Cache	Cache
-This panel is not shown on public dashboards.	Panel ini tidak ditampilkan di dashboard publik.
-This panel could not be read.	Panel ini tidak dapat dibaca.
 No notes in this time range.	Tidak ada catatan pada rentang waktu ini.
-This public link does not exist. It may have been removed.	Tautan publik ini tidak ada. Mungkin sudah dihapus.
-Sharing of this dashboard is paused. Ask the person who sent you the link.	Berbagi dashboard ini dijeda. Tanyakan kepada pengirim tautannya.
-This dashboard is shared by invitation. Enter your address to get a link by mail.	Dashboard ini dibagikan lewat undangan. Masukkan alamat Anda untuk menerima tautan lewat surel.
-If this address is invited, a link is on its way	Jika alamat ini diundang, tautan sedang dikirim
-This link was used or has ended, ask for a new one	Tautan ini sudah dipakai atau berakhir, mintalah yang baru
-Invitation needed	Perlu undangan
-Check your mail	Periksa surel Anda
-Ask for a new link	Minta tautan baru
+Members of a team with rules only see what its selectors match, joined over all their teams. Someone in no such team sees everything the source holds. Alert rules and scheduled reports read everything, so only people the rules do not limit can set them up. Public dashboards get no data from a source with rules.	Anggota tim yang punya aturan hanya melihat yang cocok dengan pemilihnya, digabung dari semua timnya. Orang yang tidak ada di tim seperti itu melihat semua isi source. Aturan alert dan laporan terjadwal membaca semuanya, jadi hanya orang yang tidak dibatasi aturan yang dapat membuatnya. Dashboard publik tidak mendapat data dari source yang punya aturan.
