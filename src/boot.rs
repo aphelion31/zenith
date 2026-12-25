@@ -350,7 +350,13 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
         "authProxyEnabled":false,"autoAssignOrg":true,"awsAllowedAuthProviders":[],"awsAssumeRoleEnabled":true,
         "awsPerDatasourceHTTPProxyEnabled":false,"azure":{"cloud":"AzureCloud"},"azureAuthEnabled":false,
         "caching":{"enabled":false,"cleanCacheEnabled":false,"defaultTTLMs":300000},
-        "cloudMigrationEnabled":false,"cloudMigrationIsTarget":false,"cloudMigrationPollIntervalMs":2000,
+        "cloudMigrationEnabled":false,"cloudMigrationIsTarget":false,"cloudMigrationPollIntervalMs":2000
+    });
+    result
+        .as_object_mut()
+        .unwrap()
+        .extend(defaults.as_object().unwrap().clone());
+    let defaults = json!({
         "cspReportOnlyEnabled":false,"dashboardDefaultPreload":false,"dashboardPerformanceMetrics":[],
         "dateFormats":{"defaultTimezone":"browser","defaultWeekStart":"browser","fullDate":"YYYY-MM-DD HH:mm:ss","useBrowserLocale":false,
             "interval":{"day":"MM/DD","hour":"MM/DD HH:mm","millisecond":"HH:mm:ss.SSS","minute":"HH:mm","month":"YYYY-MM","second":"HH:mm:ss","year":"YYYY"}},
@@ -369,12 +375,24 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
     let defaults = json!({
         "liveNamespaced":false,"localFileSystemAvailable":false,"loginHint":"","minRefreshInterval":"5s","namespace":"default",
         "navigation":{},"openFeatureContext":{"grafana_version":"13.4.1","namespace":"default"},"panelSeriesLimit":0,
-        "passwordHint":"","pluginAdminExternalManageEnabled":false,"pluginCatalogHiddenPlugins":[],
+        "passwordHint":"","pluginAdminExternalManageEnabled":false,"pluginCatalogHiddenPlugins":[]
+    });
+    result
+        .as_object_mut()
+        .unwrap()
+        .extend(defaults.as_object().unwrap().clone());
+    let defaults = json!({
         "pluginCatalogPreinstalledAutoUpdate":false,"pluginCatalogPreinstalledPlugins":[],"pluginImportTelemetryPackages":[],
         "pluginRestrictedAPIsAllowList":{},"pluginRestrictedAPIsBlockList":{},"postHogHost":"","postHogToken":"",
         "provisioningEnabled":true,"publicDashboardAccessToken":"","publicDashboardsEnabled":true,"rbacEnabled":true,
         "recordedQueries":{"enabled":false},"rendererAvailable":false,"rendererDefaultImageHeight":500,
-        "rendererDefaultImageScale":1,"rendererDefaultImageWidth":1000,"rendererVersion":"","reporting":{"enabled":true},
+        "rendererDefaultImageScale":1,"rendererDefaultImageWidth":1000,"rendererVersion":"","reporting":{"enabled":true}
+    });
+    result
+        .as_object_mut()
+        .unwrap()
+        .extend(defaults.as_object().unwrap().clone());
+    let defaults = json!({
         "reportingStaticContext":{},"rootFolderUID":"general","rudderstackBatchInterval":0,"rudderstackConfigUrl":"",
         "rudderstackDataPlaneUrl":"","rudderstackIntegrationsUrl":"","rudderstackSdkUrl":"","rudderstackV3SdkUrl":"",
         "rudderstackWriteKey":"","samlEnabled":false,"samlName":"","secureSocksDSProxyEnabled":false,
