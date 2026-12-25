@@ -1,0 +1,27 @@
+<input type="hidden" name="std" value="1">
+<datalist id="unit-list">{% for unit in units.iter() %}<option value="{{ unit }}">{% endfor %}</datalist>
+<datalist id="colour-list"><option value="green"><option value="yellow"><option value="orange"><option value="red"><option value="blue"><option value="purple"><option value="text"><option value="transparent"></datalist>
+{% for s in sections %}
+<details class="custom"{% if s.open %} open{% endif %}>
+  <summary>{{ s.title }}</summary>
+  {% for g in s.groups %}
+  <fieldset class="stack">
+    <legend>{{ g.legend }}</legend>
+    {% for f in g.inputs %}
+    {% if f.shape == "tick" %}
+    <label class="check"><input type="checkbox" name="{{ f.name }}" value="true"{% if !f.value.is_empty() %} checked{% endif %}> {{ f.label }}</label>
+    {% elif f.shape == "choice" %}
+    <label for="{{ f.name }}">{{ f.label }}</label>
+    <select class="select" id="{{ f.name }}" name="{{ f.name }}">{% for (value, label) in f.options %}<option value="{{ value }}"{% if *value == f.value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    {% elif f.shape == "text" %}
+    <label for="{{ f.name }}">{{ f.label }}</label>
+    <textarea class="textarea mono" id="{{ f.name }}" name="{{ f.name }}" rows="2" spellcheck="false">{{ f.value }}</textarea>
+    {% else %}
+    <label for="{{ f.name }}">{{ f.label }}</label>
+    <input class="input" id="{{ f.name }}" name="{{ f.name }}" value="{{ f.value }}"{% if !f.list.is_empty() %} list="{{ f.list }}"{% endif %} autocomplete="off">
+    {% endif %}
+    {% endfor %}
+  </fieldset>
+  {% endfor %}
+</details>
+{% endfor %}

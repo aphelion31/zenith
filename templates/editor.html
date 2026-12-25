@@ -58,7 +58,7 @@
   <p class="note">This panel has a show or hide rule with several items of one kind. Change it in the dashboard JSON.</p>
   {% endif %}
   <label for="unit">Unit, such as ms, percent or bytes</label>
-  <input class="input" id="unit" name="unit" value="{{ unit }}" maxlength="20">
+  <input class="input" id="unit" name="unit" value="{{ unit }}" maxlength="40" list="unit-list">
   <label for="source">Data source</label>
   <select class="select" id="source" name="source">
     {% for s in sources %}{% if s.usable %}<option value="{{ s.uid }}"{% if s.uid == source %} selected{% endif %}>{{ s.name }} ({{ s.kind }})</option>{% elif s.uid == source %}<option value="{{ s.uid }}" selected>{{ s.uid }} (kept as it is)</option>{% endif %}{% endfor %}

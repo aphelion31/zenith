@@ -2164,6 +2164,7 @@ fn apply(panel: &mut Value, form: &HashMap<String, String>, sources: &[Source]) 
     if let Some(row) = number("row") {
         panel["gridPos"]["y"] = json!(row.saturating_sub(1).min(100_000));
     }
+    panels::standard::apply(panel, form);
     if panel["type"] == "text" {
         panel["options"]["content"] = json!(field("content"));
         let mode = field("text_mode");
@@ -2349,7 +2350,7 @@ fn editor(
         columns: Value::Array(columns).to_string(),
         query_url: base.url("/api/ds/query"),
         query_help,
-        options: panels::option_boxes(panel).unwrap_or_default(),
+        options: panels::option_boxes(panel).unwrap_or_default() + &panels::standard::form(panel).unwrap_or_default(),
         steps: transforms::steps(panel),
         transforms: transforms::KINDS,
         error,
