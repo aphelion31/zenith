@@ -852,8 +852,8 @@ config	folder.deleted_resource_cleanup_interval	n/a	Deleting a folder removes wh
 config	folder.pending_deletion_resource_enabled	n/a	Mounts an internal resource of upstream's API server
 config	frontend_dev.fail_tests_on_console	n/a	Upstream frontend test tooling
 config	frontend_dev.server_url	n/a	Upstream frontend test tooling
-config	geomap.default_baselayer_config	todo	Missing: a default base layer and custom base layers, only one tile address can be set
-config	geomap.enable_custom_baselayers	todo	Missing: a default base layer and custom base layers, only one tile address can be set
+config	geomap.default_baselayer_config	done	geomap.default_baselayer_config takes an xyz, osm-standard or protomaps layer as JSON and panels without their own draw it. tiles::tests
+config	geomap.enable_custom_baselayers	done	A panel chooses an xyz or OpenStreetMap base layer unless geomap.enable_custom_baselayers is false. tiles::tests
 config	grafana_com.api_url	n/a	Zenith has no connection to grafana.com
 config	grafana_com.proxy_token	n/a	Zenith has no connection to grafana.com
 config	grafana_com.sso_api_token	n/a	Zenith has no connection to grafana.com
@@ -1931,7 +1931,7 @@ toggle	grafana.folderPickerFolderEditAccess	done
 toggle	grafana.folderPickerSearchFullPath	done
 toggle	grafana.frontendLegacyAPIHandling	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	grafana.frontendLegacyFeatureToggleHandling	n/a	Internal to the upstream browser code, nothing for a person to use
-toggle	grafana.geomapProtomapsBasemap	todo	No vector basemap: a PMTiles archive needs a vector tile decoder and map styling
+toggle	grafana.geomapProtomapsBasemap	done	A PMTiles version 3 archive at geomap.pmtiles_url is read by byte ranges and drawn as SVG in the theme colours: land, water, green areas, buildings, roads and borders, without labels. vector::tests and geomap::tests
 toggle	grafana.kubernetesAnnotationsClient	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	grafana.logLevelInference	done	Words in a log line mark errors and warnings
 toggle	grafana.logsInfiniteScrollTop	done
@@ -2069,7 +2069,7 @@ toggle	pluginsAutoUpdate	n/a	No plugin runtime to switch
 toggle	pluginsForceTls13	n/a	No plugin runtime to switch
 toggle	preferLibraryPanelTitle	done
 toggle	preserveDashboardStateWhenNavigating	done	The menu, the list and the search carry the time range and variables of a dashboard to the next one
-toggle	profilesHeatmap	todo	Needs Pyroscope's heatmap query, whose request and answer are not in our reference checkout
+toggle	profilesHeatmap	done	A Pyroscope query of type heatmap asks SelectHeatmap for profiles or span profiles and the heatmap panel draws up to 20 rows of values with their counts. data::pyroscope::tests and data::tests::pyroscope_heatmap
 toggle	prometheusAzureOverrideAudience	done	The Prometheus form signs in to Azure and takes an audience
 toggle	prometheusSpecialCharsInLabelValues	done	Ad hoc filters escape quotes and backslashes in values
 toggle	prometheusTypeMigration	n/a	Switches a step of an upstream data migration, Zenith has no old data to move

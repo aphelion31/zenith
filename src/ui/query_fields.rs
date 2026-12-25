@@ -299,7 +299,13 @@ const PYROSCOPE: &[Field] = &[
             ("", "Flame graph and series"),
             ("profile", "Flame graph"),
             ("metrics", "Series"),
+            ("heatmap", "Heatmap: how many profiles of which size"),
         ]),
+    ),
+    (
+        "heatmapType",
+        "Heatmap of",
+        Choice(&[("", "Profiles"), ("span", "Span profiles")]),
     ),
     ("groupBy", "Series by labels", List),
     ("limit", "Most series", Number),

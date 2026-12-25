@@ -270,6 +270,9 @@ const SETTINGS: &[(&str, Check)] = &[
         web(v) && ["{z}", "{x}", "{y}"].iter().all(|part| v.contains(part))
     }),
     ("geomap.tile_attribution", |v| v.len() <= 200),
+    ("geomap.pmtiles_url", web),
+    ("geomap.default_baselayer_config", crate::ui::baselayer),
+    ("geomap.enable_custom_baselayers", flag),
     ("explore.enabled", flag),
     ("explore.defaultTimeOffset", |v| {
         crate::alerting::duration(v).is_some_and(|seconds| seconds > 0)
