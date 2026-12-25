@@ -379,6 +379,14 @@ pub async fn require_sources(pool: &PgPool, me: &Session, rule: &Rule) -> Result
     access::require_sources(pool, me.org_id, me.account_id, &me.org_role, &sources).await
 }
 
+/// `require_sources` for what the scheduler will run: it reads in full, so the account that saves
+/// the rule may not be limited on a source the rule reads.
+pub async fn require_savable(pool: &PgPool, me: &Session, rule: &Rule) -> Result<(), Error> {
+    require_sources(pool, me, rule).await?;
+    let read: Vec<&str> = rule.data.iter().map(|query| query.datasource_uid.as_str()).collect();
+    crate::data::lbac::require_unlimited(pool, me, &read).await
+}
+
 pub async fn create(
     me: Session,
     State(pool): State<PgPool>,
@@ -387,7 +395,7 @@ pub async fn create(
     rule.check()?;
     require_folder(&pool, &me, &rule.folder_uid, EDIT).await?;
     rule.admit(&pool, me.org_id).await?;
-    require_sources(&pool, &me, &rule).await?;
+    require_savable(&pool, &me, &rule).await?;
     let mut tx = pool.begin().await?;
     let row: Row = sqlx::query_as(
         "INSERT INTO alert_rule
@@ -422,7 +430,7 @@ pub async fn update(
     rule.check()?;
     require_folder(&pool, &me, &rule.folder_uid, EDIT).await?;
     rule.admit(&pool, me.org_id).await?;
-    require_sources(&pool, &me, &rule).await?;
+    require_savable(&pool, &me, &rule).await?;
     let mut tx = pool.begin().await?;
     let row: Option<Row> = sqlx::query_as(
         "UPDATE alert_rule SET folder_uid = $3, rule_group = $4, title = $5, is_paused = $6, spec = $7,
