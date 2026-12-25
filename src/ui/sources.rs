@@ -525,7 +525,7 @@ struct Edit {
     tls_auth: bool,
     tls_key_set: bool,
     sslmode: String,
-    ssl_modes: [(&'static str, &'static str); 4],
+    ssl_modes: Vec<(String, String)>,
     default: bool,
     version: String,
     saved: bool,
@@ -584,6 +584,12 @@ fn form_of(base: &Base, shell: Shell, source: &Value, can_edit: bool, server: &S
         .collect();
     // One empty row to add another.
     headers.push((numbers.last().map_or(1, |n| n.saturating_add(1)), String::new(), false));
+    let sslmode = json_data["sslmode"].as_str().unwrap_or("prefer").to_owned();
+    let mut ssl_modes: Vec<(String, String)> = SSL_MODES.map(|(v, l)| (v.to_owned(), l.to_owned())).into();
+    // A mode set through the API is kept, not silently replaced by the first choice.
+    if !ssl_modes.iter().any(|m| m.0 == sslmode) {
+        ssl_modes.push((sslmode.clone(), sslmode.clone()));
+    }
     let name = text(&source["name"]);
     let (heading, action) = if uid.is_empty() {
         (format!("Add a {kind_name} source"), format!("/sources/new/{kind}"))
@@ -648,8 +654,8 @@ fn form_of(base: &Base, shell: Shell, source: &Value, can_edit: bool, server: &S
         tls_ca_set: set("tlsCACert"),
         tls_auth: json_data["tlsAuth"] == true,
         tls_key_set: set("tlsClientKey"),
-        sslmode: json_data["sslmode"].as_str().unwrap_or("prefer").to_owned(),
-        ssl_modes: SSL_MODES,
+        sslmode,
+        ssl_modes,
         default: source["isDefault"] == true,
         version: source["version"].as_i64().map(|v| v.to_string()).unwrap_or_default(),
         saved: false,
@@ -739,7 +745,7 @@ fn settings(old: &Value, form: &HashMap<String, String>) -> Value {
             body["basicAuthUser"] = json!(field("basic_user"));
             if form.contains_key("basic_auth") {
                 typed(&mut secrets, "basicAuthPassword".into(), "basic_password");
-            } else {
+            } else if old["basicAuth"] == true || old["url"].as_str().unwrap_or_default() != field("url") {
                 // Not signing in any more, so the stored password goes.
                 secrets.insert("basicAuthPassword".into(), json!(""));
             }
@@ -761,16 +767,32 @@ fn settings(old: &Value, form: &HashMap<String, String>) -> Value {
             body["user"] = json!(field("user"));
             body["database"] = json!(field("database"));
             typed(&mut secrets, "password".into(), "password");
-            if ssl {
+            // An existing source that names no mode goes on naming none.
+            let unset = !old["uid"].is_null() && old["jsonData"]["sslmode"].is_null();
+            if ssl && !(unset && field("sslmode") == "prefer") {
                 put("sslmode", field("sslmode"));
             }
         }
-        Fields::Builtin => body["url"] = json!(""),
+        Fields::Builtin => body["url"] = json!(old["url"].as_str().unwrap_or_default()),
         Fields::Cloud => {}
     }
     let mut flags = Vec::new();
-    for &(key, _, store) in extras(&text(&old["type"])) {
+    for setup @ &(key, _, store) in extras(&text(&old["type"])) {
         let name = format!("x_{key}");
+        // What is stored stays as it is unless its box was changed: a box cannot show every value,
+        // such as a number set through the API.
+        let shown = extra_of(old, setup);
+        let preset = !old["uid"].is_null()
+            && shown.value.is_empty()
+            && shown.options.first().is_some_and(|o| o.0 == field(&name));
+        let untouched = match store {
+            Store::Setting | Store::Choice(_) | Store::User => field(&name) == shown.value.trim() || preset,
+            Store::Flag => form.contains_key(&name) == shown.on,
+            Store::Secret | Store::SecretText => false,
+        };
+        if untouched {
+            continue;
+        }
         match store {
             Store::Setting | Store::Choice(_) => put(key, field(&name)),
             Store::User => body["user"] = json!(field(&name)),
@@ -1052,6 +1074,9 @@ struct Link {
     provisioned: bool,
 }
 
+/// The fields of a target that may hold the text of its query, the first found is edited.
+const QUERY_FIELDS: [&str; 7] = ["expr", "rawSql", "stringInput", "query", "target", "metric", "url"];
+
 /// The field of a target query that holds its text.
 fn query_field(kind: &str) -> &'static str {
     match type_of(kind).1 {
@@ -1090,9 +1115,7 @@ async fn links_page(base: Base, shell: Shell, me: Session, pool: PgPool, key: Ke
         .flatten()
         .map(|l| {
             let target = &l["config"]["target"];
-            let query = ["expr", "rawSql", "stringInput", "query", "target", "metric", "url"]
-                .iter()
-                .find_map(|key| target[*key].as_str());
+            let query = QUERY_FIELDS.iter().find_map(|key| target[*key].as_str());
             Link {
                 uid: text(&l["uid"]),
                 source: text(&l["sourceUID"]),
@@ -1154,7 +1177,29 @@ async fn change_link(me: Session, pool: &PgPool, key: &Key, form: &HashMap<Strin
         let target = one(&me, &pool.0, key, uid).await;
         target.map_or("expr", |t| query_field(&text(&t["type"])))
     };
-    let config = json!({ "field": field("field"), "target": { target: field("query") } });
+    // The form shows one field of the target, the rest of it stays.
+    let mut kept = Map::new();
+    if action != "add" {
+        let every = serde_json::from_value(json!({ "limit": 1000 })).map_err(bad)?;
+        let Json(links) = correlations::list_all(me.clone(), pool.clone(), Query(every)).await?;
+        let old = links
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|l| l["uid"] == field("uid") && l["sourceUID"] == field("source"));
+        kept = old
+            .and_then(|l| l["config"]["target"].as_object().cloned())
+            .unwrap_or_default();
+    }
+    let target = QUERY_FIELDS
+        .into_iter()
+        .find(|name| kept.get(*name).is_some_and(Value::is_string))
+        .unwrap_or(target);
+    let query = field("query").replace("\r\n", "\n");
+    if !query.is_empty() || kept.contains_key(target) {
+        kept.insert(target.to_owned(), json!(query));
+    }
+    let config = json!({ "field": field("field"), "target": kept });
     let mut body = json!({
         "label": field("label"),
         "description": field("description"),

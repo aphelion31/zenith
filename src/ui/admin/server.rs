@@ -502,6 +502,8 @@ struct Role {
     display_name: String,
     description: String,
     global: bool,
+    group: String,
+    hidden: bool,
     permissions: Vec<Permission>,
 }
 
@@ -541,10 +543,12 @@ async fn role_list(Extension(base): Extension<Base>, State(pool): State<PgPool>,
 fn role_body(form: &HashMap<String, String>) -> Value {
     let permissions: Vec<Value> = field(form, "permissions")
         .lines()
-        .filter_map(|line| {
-            let mut words = line.split_whitespace();
-            let action = words.next()?;
-            Some(json!({ "action": action, "scope": words.next().unwrap_or_default() }))
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(|line| {
+            // A scope that names something may hold spaces.
+            let (action, scope) = line.split_once(char::is_whitespace).unwrap_or((line, ""));
+            json!({ "action": action, "scope": scope.trim() })
         })
         .collect();
     json!({
@@ -611,9 +615,20 @@ async fn role_page(
                 let held = held.users.contains(&person.user_id);
                 holders.push((format!("user_{}", person.user_id), person.email, held));
             }
+            // Holders the lists below do not reach are kept too.
+            let listed: Vec<String> = holders.iter().map(|h| h.0.clone()).collect();
             let find = input(json!({}))?;
             let all: Teams =
                 output(teams::search(me.clone(), State(pool.clone()), Query(find), Query(Vec::new())).await?)?;
+            for id in held.teams.iter().filter(|id| !all.teams.iter().any(|t| t.id == **id)) {
+                holders.push((format!("team_{id}"), String::new(), true));
+            }
+            for id in &held.users {
+                let name = format!("user_{id}");
+                if !listed.contains(&name) {
+                    holders.push((name, String::new(), true));
+                }
+            }
             for team in all.teams {
                 let held = held.teams.contains(&team.id);
                 holders.push((format!("team_{}", team.id), format!("Team {}", team.name), held));
@@ -679,7 +694,12 @@ async fn edit_role(me: Session, pool: PgPool, uid: String, form: &HashMap<String
             let _ = roles::remove(me, pool, Path(uid), Query(force)).await?;
         }
         _ => {
-            let new = input(role_body(form))?;
+            // The form has no group and no hidden box, so those stay as they are.
+            let old: Role = output(roles::one(me.clone(), pool.clone(), Path(uid.clone())).await?)?;
+            let mut body = role_body(form);
+            body["group"] = json!(old.group);
+            body["hidden"] = json!(old.hidden);
+            let new = input(body)?;
             let _ = roles::update(me, pool, Path(uid), Json(new)).await?;
         }
     }

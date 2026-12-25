@@ -217,6 +217,19 @@ async fn a_custom_role_is_created_assigned_and_deleted(pool: PgPool) {
     assert_eq!(send(&pool, "user", "/admin/teams", None).await.0, 200);
     let (_, _, html) = send(&pool, "superadmin", &role, None).await;
     assert!(html.contains("teams:read") && html.contains("org.users:read") && html.contains("checked"));
+
+    // Saving the form keeps the group and the hidden mark, which it has no box for.
+    sqlx::query("UPDATE role SET group_name = 'ops', hidden = true WHERE name = 'readers'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let form = "name=readers&displayName=&description=d&permissions=teams%3Aread&action=save";
+    assert_eq!(send(&pool, "superadmin", &role, Some(form)).await.0, 303);
+    let kept: (String, bool) = sqlx::query_as("SELECT group_name, hidden FROM role WHERE name = 'readers'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(kept, ("ops".to_owned(), true));
     assert_eq!(
         send(&pool, "superadmin", &role, Some("action=delete&confirm=on"))
             .await
