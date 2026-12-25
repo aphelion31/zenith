@@ -52,6 +52,8 @@ webpki-roots = "1"
 roxmltree = "0.21"
 ammonia = "4.2.7"
 tokio-socks = "0.5"
+skrifa = "0.50"
+zune-jpeg = "0.5"
 
 [dev-dependencies]
 axum = { version = "0.8", features = ["http2"] }
