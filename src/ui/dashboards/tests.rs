@@ -1534,3 +1534,108 @@ async fn custom_values_are_taken_when_the_variable_says_so(pool: PgPool) {
         "{html}"
     );
 }
+
+#[test]
+fn a_time_takes_several_steps_and_dates_can_be_typed() {
+    // Thursday 2026-12-24 09:00 UTC, 16:00 in Jakarta.
+    let now = 1_798_102_800_000;
+    let at = |zone, value, end| {
+        let ms = Calendar::of(&json!({}), zone).instant(value, now, end).unwrap();
+        DateTime::from_timestamp_millis(ms).unwrap().to_rfc3339()
+    };
+    assert_eq!(at(Tz::Asia__Jakarta, "now/d+8h", false), "2026-12-24T01:00:00+00:00");
+    assert_eq!(at(Tz::UTC, "now-1M/M", false), "2026-11-01T00:00:00+00:00");
+    assert_eq!(at(Tz::UTC, "now-1d/d+90m", false), "2026-12-23T01:30:00+00:00");
+    assert_eq!(at(Tz::UTC, "2026-12-24 07:00:30", false), "2026-12-24T07:00:30+00:00");
+    assert_eq!(at(Tz::UTC, "2026-12-24", false), "2026-12-24T00:00:00+00:00");
+    assert_eq!(at(Tz::UTC, "2026-12-24", true), "2026-12-24T23:59:59.999+00:00");
+    let shown = |pairs: &[(&str, &str)]| {
+        let params = pairs.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())).collect();
+        when(&params, &json!({}), now, None)
+    };
+    assert_eq!(shown(&[("from", "13h")]).from, "now-13h");
+    let around = shown(&[("time", "1000000"), ("time.window", "2000")]).range;
+    assert_eq!((around.from, around.to), (999_000, 1_001_000));
+}
+
+#[sqlx::test]
+async fn the_address_chooses_how_a_dashboard_is_looked_at(pool: PgPool) {
+    source(&pool).await;
+    save(
+        &pool,
+        json!({ "uid": "k", "title": "Looks", "hideControlsInKiosk": false, "panels": [
+            { "id": 2, "type": "row", "title": "More", "collapsed": false, "gridPos": { "x": 0, "y": 0, "w": 24, "h": 1 } },
+            panel(1, "timeseries", "Load", "1,2,3") ] }),
+    )
+    .await;
+    let page = async |query: &str| {
+        let (status, _, html) = send(&pool, "user", &format!("/d/k{query}"), None).await;
+        assert_eq!(status, 200, "{html}");
+        html.replace("&#38;", "&")
+    };
+    let html = page("").await;
+    for part in [
+        "data-key=\"t left\"",
+        "data-key=\"t -\"",
+        "data-key=\"d r\"",
+        "data-key=\"d k\"",
+        "data-key=\"d e\"",
+        "data-key=\"d c\"",
+        "data-key=\"v\"",
+        "data-time-copy",
+        "theme=light",
+        "theme=dark",
+        "class=\"top\"",
+        "/static/board.js",
+    ] {
+        assert!(html.contains(part), "missing {part} in {html}");
+    }
+    let html = page("?kiosk=1&fit=1").await;
+    assert!(
+        html.contains("class=\"fit\"") && html.contains("class=\"toolbar\""),
+        "{html}"
+    );
+    assert!(!html.contains("class=\"top\""), "{html}");
+    let html = page("?_dash.hideTimePicker=1").await;
+    assert!(!html.contains("popovertarget=\"time-menu\"") && !html.contains("data-key=\"d r\""));
+    let html = page("?from=1798070400000&to=1798074000000&timezone=Asia/Jakarta").await;
+    assert!(html.contains("From, Asia/Jakarta"), "{html}");
+    let html = page("?time=1798070400000&time.window=3600000").await;
+    assert!(html.contains("data-t=\"1798068600\""), "{html}");
+    let html = page("?from=now-6h&to=now&refresh=auto").await;
+    assert!(
+        html.contains("Refresh: automatic") && html.contains("hx-trigger=\"every "),
+        "{html}"
+    );
+
+    let mut board = stored(&pool, "k").await;
+    board["hideControlsInKiosk"] = json!(true);
+    let exported = crate::dashboards::schema_v2::version_two(&board).to_string();
+    assert!(exported.contains("\"hideControlsInKiosk\":true"), "{exported}");
+    save(&pool, board).await;
+    let html = page("?kiosk=1").await;
+    assert!(
+        html.contains("class=\"leave\"") && !html.contains("class=\"toolbar\""),
+        "{html}"
+    );
+}
+
+#[sqlx::test]
+async fn query_variables_name_their_columns_and_parts(pool: PgPool) {
+    source(&pool).await;
+    let rows = json!({ "scenarioId": "csv_content", "csvContent": "name,id,zone\nWeb,w1,eu\n" }).to_string();
+    save(
+        &pool,
+        json!({ "uid": "q", "title": "Q",
+        "templating": { "list": [{ "name": "v", "type": "query", "datasource": { "uid": "test" },
+            "query": { "query": rows, "meta": { "textField": "name", "valueField": "id" } } }] },
+        "panels": [{ "id": 1, "type": "text", "options": { "content":
+            "got=$v text=${v:text} first=${v.0} zone=${v.zone} ms=$__rate_interval_ms ns=$__namespace" } }] }),
+    )
+    .await;
+    let (_, _, html) = send(&pool, "user", "/d/q?from=now-5m&to=now", None).await;
+    assert!(
+        html.contains("got=w1 text=Web first=w1 zone=eu ms=60000 ns=default"),
+        "{html}"
+    );
+}
