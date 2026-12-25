@@ -99,6 +99,10 @@ async fn handle(
         Some(query) => format!("{raw}?{query}"),
         None => raw.to_owned(),
     };
+    // The test source has no server behind it.
+    if source.kind == "testdata" && method == Method::GET && !proxied && raw == "scenarios" {
+        return Ok(axum::Json(super::testdata::scenarios()).into_response());
+    }
     let secrets = key.open(&source.owner(), &source.secrets)?;
     // Parca speaks gRPC, so its resources are asked here and not passed on.
     if source.kind == "parca" && method == Method::GET && !proxied {
