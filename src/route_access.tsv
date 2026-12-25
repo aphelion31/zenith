@@ -106,6 +106,7 @@ DELETE	/api/dashboards/trash/{uid}	editor
 POST	/api/dashboards/trash/{uid}/restore	editor
 DELETE	/api/dashboards/uid/{uid}	editor
 GET	/api/dashboards/uid/{uid}	member
+GET	/api/dashboards/uid/{uid}/insights	member
 GET	/api/dashboards/uid/{uid}/permissions	admin
 POST	/api/dashboards/uid/{uid}/permissions	admin
 GET	/api/dashboards/uid/{uid}/public-dashboards	member
@@ -144,6 +145,7 @@ GET	/api/datasources/uid/{uid}/health	member
 GET	/api/datasources/uid/{uid}/lbac/teams	admin
 PUT	/api/datasources/uid/{uid}/lbac/teams	admin
 GET	/api/datasources/uid/{uid}/resources/{*path}	member
+GET	/api/datasources/uid/{uid}/usage	editor
 GET	/api/datasources/{uid}/cache	admin
 POST	/api/datasources/{uid}/cache	admin
 POST	/api/datasources/{uid}/cache/clean	admin

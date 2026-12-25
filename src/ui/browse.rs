@@ -15,7 +15,7 @@ use axum::{
     response::{IntoResponse as _, Redirect, Response},
     routing::{get, post},
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
@@ -44,6 +44,8 @@ pub(super) fn router() -> Router<AppState> {
         .route("/dashboards/bulk", post(bulk))
         .route("/dashboard/insights/{uid}", get(insights))
         .route("/datasource-usage", get(sources))
+        .route("/api/dashboards/uid/{uid}/insights", get(insights_json))
+        .route("/api/datasources/uid/{uid}/usage", get(source_usage))
         .route("/library-panels/{uid}", get(uses))
         .route("/dashboard/import/catalogue", post(catalogue))
 }
@@ -179,7 +181,7 @@ fn bad(message: &'static str) -> Error {
     Error::new(StatusCode::BAD_REQUEST, message)
 }
 
-#[derive(sqlx::FromRow)]
+#[derive(sqlx::FromRow, Serialize)]
 struct Day {
     day: String,
     views: i64,
@@ -199,6 +201,67 @@ struct Insights {
     can_edit: bool,
 }
 
+/// (title, the days, who looked, whether this person may edit).
+type Used = (String, Vec<Day>, Vec<(String, String, bool)>, bool);
+
+async fn used(pool: &PgPool, me: &Session, uid: &str) -> Result<Used, Error> {
+    let id = permissions::dashboard(pool, me, uid, permissions::VIEW).await?;
+    let can_edit = permissions::dashboard(pool, me, uid, permissions::EDIT).await.is_ok();
+    let title: String = sqlx::query_scalar("SELECT title FROM dashboard WHERE id = $1")
+        .bind(id)
+        .fetch_one(pool)
+        .await?;
+    let days: Vec<Day> = sqlx::query_as(
+        "SELECT day::text AS day, views, queries, errors FROM dashboard_usage
+         WHERE dashboard_id = $1 AND day > current_date - 30 ORDER BY day DESC",
+    )
+    .bind(id)
+    .fetch_all(pool)
+    .await?;
+    let people: Vec<(String, String, bool)> = if can_edit {
+        sqlx::query_as(
+            "SELECT a.name, to_char(v.viewed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI \"UTC\"'),
+                 v.viewed_at > now() - $2::interval
+             FROM dashboard_view v JOIN account a ON a.id = v.account_id
+             WHERE v.dashboard_id = $1 ORDER BY v.viewed_at DESC LIMIT 50",
+        )
+        .bind(id)
+        .bind(LOOKING)
+        .fetch_all(pool)
+        .await?
+    } else {
+        Vec::new()
+    };
+    Ok((title, days, people, can_edit))
+}
+
+async fn insights_json(State(pool): State<PgPool>, me: Session, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
+    let (_, days, people, _) = used(&pool, &me, &uid).await?;
+    let people: Vec<Value> = people
+        .into_iter()
+        .map(|(name, at, now)| json!({ "name": name, "at": at, "now": now }))
+        .collect();
+    Ok(Json(json!({ "days": days, "people": people })))
+}
+
+async fn source_usage(State(pool): State<PgPool>, me: Session, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
+    me.require_editor()?;
+    let (queries, errors, queries_today, errors_today): (i64, i64, i64, i64) = sqlx::query_as(
+        "SELECT coalesce(sum(queries), 0)::bigint, coalesce(sum(errors), 0)::bigint,
+             coalesce(sum(queries) FILTER (WHERE day = current_date), 0)::bigint,
+             coalesce(sum(errors) FILTER (WHERE day = current_date), 0)::bigint
+         FROM data_source_usage WHERE org_id = $1 AND source_uid = $2 AND day > current_date - 30",
+    )
+    .bind(me.org_id)
+    .bind(&uid)
+    .fetch_one(&pool)
+    .await?;
+    Ok(Json(json!({
+        "queries": queries, "errors": errors,
+        "queriesToday": queries_today, "errorsToday": errors_today,
+    })))
+}
+
 async fn insights(
     Extension(base): Extension<Base>,
     State(pool): State<PgPool>,
@@ -209,39 +272,7 @@ async fn insights(
         Ok(opened) => opened,
         Err(status) => return problem(base, status),
     };
-    let found = async {
-        let id = permissions::dashboard(&pool, &me, &uid, permissions::VIEW).await?;
-        let can_edit = permissions::dashboard(&pool, &me, &uid, permissions::EDIT)
-            .await
-            .is_ok();
-        let title: String = sqlx::query_scalar("SELECT title FROM dashboard WHERE id = $1")
-            .bind(id)
-            .fetch_one(&pool)
-            .await?;
-        let days: Vec<Day> = sqlx::query_as(
-            "SELECT day::text AS day, views, queries, errors FROM dashboard_usage
-             WHERE dashboard_id = $1 AND day > current_date - 30 ORDER BY day DESC",
-        )
-        .bind(id)
-        .fetch_all(&pool)
-        .await?;
-        let people: Vec<(String, String, bool)> = if can_edit {
-            sqlx::query_as(
-                "SELECT a.name, to_char(v.viewed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI \"UTC\"'),
-                     v.viewed_at > now() - $2::interval
-                 FROM dashboard_view v JOIN account a ON a.id = v.account_id
-                 WHERE v.dashboard_id = $1 ORDER BY v.viewed_at DESC LIMIT 50",
-            )
-            .bind(id)
-            .bind(LOOKING)
-            .fetch_all(&pool)
-            .await?
-        } else {
-            Vec::new()
-        };
-        Ok::<_, Error>((title, days, people, can_edit))
-    };
-    match found.await {
+    match used(&pool, &me, &uid).await {
         Ok((title, days, people, can_edit)) => page(
             StatusCode::OK,
             &Insights {

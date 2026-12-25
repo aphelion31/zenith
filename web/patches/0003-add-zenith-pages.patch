@@ -65,3 +65,24 @@ diff --git a/public/app/core/components/AppChrome/AppChrome.tsx b/public/app/cor
        {pageChildren}
      </main>
    );
+diff --git a/public/app/features/datasources/components/EditDataSource.tsx b/public/app/features/datasources/components/EditDataSource.tsx
+--- a/public/app/features/datasources/components/EditDataSource.tsx
++++ b/public/app/features/datasources/components/EditDataSource.tsx
+@@ -43,6 +43,8 @@
+ import { DataSourcePluginState } from './DataSourcePluginState';
+ import { DataSourceReadOnlyMessage } from './DataSourceReadOnlyMessage';
+ import { DataSourceTestingStatus } from './DataSourceTestingStatus';
++// Changed by Zenith: how much this data source was queried.
++import { ZenithSourceUsage } from '../../../zenith/usage/SourceUsage';
+ 
+ export type Props = {
+   // The ID of the data source
+@@ -283,6 +285,8 @@
+ 
+       <DataSourceTestingStatus testingStatus={testingStatus} exploreUrl={exploreUrl} dataSource={dataSource} />
+ 
++      <ZenithSourceUsage uid={dataSource.uid} />
++
+       <ButtonRow
+         onSubmit={onSubmit}
+         onDelete={() => {

@@ -136,6 +136,20 @@
       "failed": "Daftar orang tidak bisa dimuat",
       "none": "Tidak ada yang diundang lewat surel",
       "revoke-body": "Hapus {{email}} dari semua tautan publik?"
+    },
+    "insights": {
+      "day": "Hari",
+      "views": "Tayangan",
+      "queries": "Kueri",
+      "errors": "Galat",
+      "name": "Nama",
+      "last": "Terakhir dilihat",
+      "now": "Sedang melihat",
+      "failed": "Pemakaian tidak bisa dimuat",
+      "month": "30 hari terakhir",
+      "none": "Belum ada yang dihitung",
+      "title": "Wawasan pemakaian",
+      "source": "{{queries}} kueri dengan {{errors}} galat dalam 30 hari terakhir, {{queriesToday}} kueri dengan {{errorsToday}} galat hari ini."
     }
   }
 }

@@ -5,10 +5,13 @@
 import { SafeDynamicImport } from 'app/core/components/DynamicImports/SafeDynamicImport';
 import { type RouteDescriptor } from 'app/core/navigation/types';
 
+import { registerDashboardInsights } from './usage/register';
+
 /** The server refuses anyone else, this only keeps the page from being opened for nothing. */
 const orgAdmin = () => ['Admin', 'ServerAdmin'];
 
 export function getZenithRoutes(): RouteDescriptor[] {
+  registerDashboardInsights();
   const reportEditor = SafeDynamicImport(
     () => import(/* webpackChunkName: "ZenithReportEdit" */ './reports/ReportEditPage')
   );
