@@ -117,6 +117,14 @@ where
         .execute(&pool)
         .await?;
     let key = session::new_token()?;
+    // The lock makes requests that arrive together count one after another.
+    let mut tx = pool.begin().await?;
+    sqlx::query("SELECT 1 FROM public_dashboard_email WHERE org_id = $1 AND link_uid = $2 AND email = $3 FOR UPDATE")
+        .bind(org_id)
+        .bind(&link_uid)
+        .bind(&email)
+        .execute(&mut *tx)
+        .await?;
     let made = sqlx::query(
         "INSERT INTO public_dashboard_key (hash, org_id, link_uid, email, session, expires_at)
          SELECT $1, e.org_id, e.link_uid, e.email, false, now() + interval '15 minutes'
@@ -129,8 +137,9 @@ where
     .bind(link_uid)
     .bind(&email)
     .bind(AN_HOUR)
-    .execute(&pool)
+    .execute(&mut *tx)
     .await?;
+    tx.commit().await?;
     if made.rows_affected() == 0 {
         return Ok(());
     }
