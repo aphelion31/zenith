@@ -32,7 +32,7 @@ use super::{
     links::{self, Link},
     markdown,
     options::Options,
-    panels, saved_views,
+    panels, saved_views, starters,
     variables::{self, Variable},
 };
 use crate::platform;
@@ -316,12 +316,34 @@ struct New {
     shell: Shell,
     title: String,
     error: String,
+    /// Ready-made dashboards: (form value, name, what it shows, source name).
+    starters: Vec<(String, &'static str, &'static str, String)>,
+}
+
+/// The starters of the sources this account may query, or of `only` one of them.
+async fn starters_for(
+    pool: &PgPool,
+    me: &Session,
+    only: Option<&str>,
+) -> Vec<(String, &'static str, &'static str, String)> {
+    let Ok(sources) = sources(pool, me).await else {
+        return Vec::new();
+    };
+    sources
+        .iter()
+        .filter(|s| s.usable && only.is_none_or(|uid| s.uid == uid))
+        .flat_map(|s| {
+            let offered = starters::offered(&s.kind).iter();
+            offered.map(|(id, name, what)| (format!("{id}:{}", s.uid), *name, *what, s.name.clone()))
+        })
+        .collect()
 }
 
 async fn new_form(
     Extension(base): Extension<Base>,
     State(pool): State<PgPool>,
     me: Result<Session, Error>,
+    source: Option<Path<String>>,
 ) -> Response {
     let (shell, me) = match open(&base, &pool, me, "dashboards").await {
         Ok(opened) => opened,
@@ -330,12 +352,14 @@ async fn new_form(
     if me.require_editor().is_err() {
         return problem(base, StatusCode::FORBIDDEN);
     }
+    let starters = starters_for(&pool, &me, source.as_ref().map(|Path(uid)| uid.as_str())).await;
     page(
         StatusCode::OK,
         &New {
             shell,
             title: String::new(),
             error: String::new(),
+            starters,
         },
     )
 }
@@ -356,6 +380,27 @@ async fn create(
         Ok(variables) => variables,
         Err(error) => return problem(base, Error::from(error).status()),
     };
+    if let Some((id, uid)) = form.get("starter").and_then(|s| s.split_once(':')) {
+        let found = match sources(&pool, &me).await {
+            Ok(found) => found,
+            Err(error) => return problem(base, error.status()),
+        };
+        let source = found.iter().find(|s| s.uid == uid && s.usable);
+        let Some(dashboard) = source.and_then(|s| starters::build(id, &s.uid, &s.kind)) else {
+            return problem(base, StatusCode::NOT_FOUND);
+        };
+        let save = store::Save {
+            dashboard,
+            folder_uid: None,
+            folder_id: None,
+            message: None,
+            overwrite: false,
+        };
+        return match store::save(me, State(pool), Json(save)).await {
+            Ok(Json(saved)) => Redirect::to(&base.url(&format!("/d/{}", text(&saved["uid"])))).into_response(),
+            Err(error) => problem(base, error.status()),
+        };
+    }
     let mut dashboard = json!({ "title": title, "panels": [], "layout": { "kind": "AutoGridLayout" },
                                 "templating": { "list": filtered } });
     if form.contains_key("draft") {
@@ -382,6 +427,7 @@ async fn create(
                 shell,
                 title,
                 error: error.to_string(),
+                starters: Vec::new(),
             },
         ),
     }

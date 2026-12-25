@@ -1826,9 +1826,9 @@ toggle	dashboard.notebookFolders	todo	Notebooks cannot be organised in folders
 toggle	dashboard.notebooks	todo	Notebooks have pages but no API, code cells or panels taken from dashboards
 toggle	dashboard.vectorSearch	n/a	Semantic ranking by the upstream unified storage and its embedding model, Zenith searches dashboards in PostgreSQL
 toggle	dashboardLevelTimeMacros	done	__from and __to always follow the dashboard time range
-toggle	dashboardLibrary	todo	A data source offers no ready-made dashboards after it is set up
+toggle	dashboardLibrary	done
 toggle	dashboardNewLayouts	done
-toggle	dashboardTemplates	todo	A new dashboard cannot start from a template
+toggle	dashboardTemplates	done
 toggle	dashboardTemplatesAssistantButton	n/a	Depends on the hosted upstream assistant service
 toggle	dashboardValidatorApp	done	/dashboards/check
 toggle	dashboards.disableLiveSaveNotices	done
@@ -2129,7 +2129,7 @@ toggle	sseExpressionErrorIsolation	done
 toggle	sseGroupByDatasource	n/a	Queries of one request already run side by side
 toggle	stateTimeline.nameAboveBars	todo	The state timeline cannot put series names above the bars
 toggle	streamingForwardTeamHeadersTempo	n/a	Paid upstream feature: label based access control per team
-toggle	suggestedDashboards	todo	A data source offers no ready-made or community dashboards after it is set up
+toggle	suggestedDashboards	done
 toggle	suggestedDashboardsAssistantButton	n/a	Depends on the hosted upstream assistant service
 toggle	table.inspectDataTableNG	n/a	Swaps in a rewritten upstream table component
 toggle	table.refresh	n/a	Restyles upstream controls and pages, Zenith has its own interface
