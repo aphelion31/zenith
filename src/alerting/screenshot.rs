@@ -62,6 +62,7 @@ impl Screenshots {
             height: 500,
             scale: 1,
             dark: false,
+            stacked: false,
             pairs: Vec::new(),
         };
         let drawn = tokio::time::timeout(self.timeout, async {

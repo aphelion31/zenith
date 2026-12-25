@@ -19,7 +19,7 @@ aes-gcm = "0.10"
 anyhow = "1"
 askama = "0.14"
 pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
-axum = { version = "0.8", features = ["macros", "ws"] }
+axum = { version = "0.8", features = ["macros", "multipart", "ws"] }
 base64 = "0.22"
 chrono = { version = "0.4", default-features = false, features = ["alloc", "clock", "serde"] }
 chrono-tz = "0.10"
