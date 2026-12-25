@@ -501,6 +501,12 @@ pub(super) struct Mark {
     link: Option<String>,
 }
 
+impl Mark {
+    fn falls_in(&self, row: &usize, column: &usize) -> bool {
+        self.at == Some((*row, *column))
+    }
+}
+
 const MAX_MARKS: usize = 100;
 
 /// Places observations on a heatmap. A counted one has its value `steps`, otherwise each series is
