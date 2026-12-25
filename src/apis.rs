@@ -9,7 +9,7 @@ use axum::{
     Json, Router,
     extract::{Path, RawQuery, State},
     http::StatusCode,
-    routing::{get, post},
+    routing::{get, post, put},
 };
 use chrono::{DateTime, SecondsFormat, Utc};
 use serde_json::{Map, Value, json};
@@ -18,6 +18,7 @@ use sqlx::PgPool;
 
 mod folders;
 mod search;
+mod shell;
 mod status;
 mod trash;
 
@@ -65,6 +66,24 @@ pub fn router() -> Router<AppState> {
         .route("/apis", get(groups))
         .route("/apis/{group}", get(group))
         .route("/apis/{group}/", get(group))
+        .route("/ofrep/v1/evaluate/flags", post(shell::flags))
+        .route("/apis/discovery/v1alpha2/manifests", get(shell::manifests))
+        .route(
+            "/apis/provisioning.grafana.app/v0alpha1/namespaces/{namespace}/settings",
+            get(shell::provisioning),
+        )
+        .route(
+            "/apis/quotas.grafana.app/v0alpha1/namespaces/{namespace}/usage",
+            get(shell::usage),
+        )
+        .route(
+            "/apis/collections.grafana.app/v1alpha1/namespaces/{namespace}/stars",
+            get(shell::stars),
+        )
+        .route(
+            "/apis/collections.grafana.app/v1alpha1/namespaces/{namespace}/stars/{name}/update/{group}/{kind}/{id}",
+            put(shell::star).delete(shell::unstar),
+        )
         .route(
             "/apis/dashboard.grafana.app/{version}/namespaces/{namespace}/dashboards",
             get(dashboard_list).post(dashboard_create),

@@ -2,7 +2,7 @@
 # Purpose: Build the frontend: fetch the pinned upstream source, lay Zenith's files and patches
 # over it, and build it with upstream's own script.
 # Caller: .github/workflows/web.yml, the image build. Never on the Mac.
-# Dependencies: git, curl, unzip, Node as upstream's .nvmrc asks, network.
+# Dependencies: git, curl, unzip, rsvg-convert, Node as upstream's .nvmrc asks, network.
 # Side effects: Writes <work>/src and <work>/frontend.
 set -euo pipefail
 
@@ -29,6 +29,10 @@ fs.writeFileSync(process.argv[2], JSON.stringify({ ...theirs, ...ours }, null, 2
 for icon in grafana_icon grafana_mask_icon grafana_mask_icon_white; do
   cp "$here/../static/zenith-mark.svg" "$src/public/img/$icon.svg"
 done
+rsvg-convert -w 32 -h 32 "$here/../static/zenith-mark.svg" -o "$src/public/img/fav32.png"
+rsvg-convert -w 180 -h 180 "$here/../static/zenith-mark.svg" -o "$src/public/img/apple-touch-icon.png"
+
+node "$here/brand.mjs" "$src"
 
 cd "$src"
 manager="$(node -p "require('./package.json').packageManager.split('+')[0]")"
@@ -68,10 +72,26 @@ for (const root of [path.join(src, 'public/app/plugins/panel'), path.join(src, '
     for (const file of [path.join(root, name, 'plugin.json'), path.join(root, name, 'dist/plugin.json')]) {
       if (!fs.existsSync(file)) continue;
       const plugin = JSON.parse(fs.readFileSync(file, 'utf8'));
-      if (plugin.id && ['panel', 'datasource'].includes(plugin.type)) plugins.set(plugin.id, plugin);
+      if (!plugin.id || !['panel', 'datasource'].includes(plugin.type)) continue;
+      if (plugin.type === 'datasource') {
+        // Where the browser loads it from: its own built files, or else the main bundle.
+        const own = fs.existsSync(path.join(frontend, 'app/plugins/datasource', plugin.id, 'dist/module.js'));
+        plugin.baseUrl = `public/app/plugins/datasource/${own ? `${plugin.id}/dist` : name}`;
+        plugin.module = own ? `${plugin.baseUrl}/module.js` : `core:plugin/${name}`;
+        // As a script tag: the other way evaluates the file, which the page's policy forbids. The
+        // frontend only looks the strategy up for a plugin that names a version.
+        plugin.loadingStrategy = 'script';
+        if (!plugin.info.version || plugin.info.version.startsWith('%')) plugin.info.version = require(path.join(src, 'package.json')).version;
+        for (const [size, logo] of Object.entries(plugin.info?.logos ?? {})) {
+          if (logo) plugin.info.logos[size] = `${plugin.baseUrl}/${logo}`;
+        }
+      }
+      plugins.set(plugin.id, plugin);
     }
   }
 }
 if (!plugins.size) throw new Error('No plugin metadata found');
 fs.writeFileSync(path.join(frontend, 'plugin-metadata.json'), JSON.stringify([...plugins.values()]));
 NODE
+
+node "$here/compress.mjs" "$work/frontend"
