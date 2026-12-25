@@ -1,6 +1,10 @@
 //! Frontend bootstrap data for the signed-in Orbit user.
 
-use axum::{Extension, Json, Router, extract::State, routing::get};
+use axum::{
+    Extension, Json, Router,
+    extract::{Path, Query, State},
+    routing::get,
+};
 use serde_json::{Map, Value, json};
 use sqlx::PgPool;
 
@@ -16,7 +20,65 @@ use crate::{
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/api/frontend/settings", get(frontend_settings))
+        .route("/api/plugins", get(plugins))
+        .route("/api/plugins/{id}/settings", get(plugin_settings))
         .layer(Extension(Key::from_env()))
+}
+
+const PANELS: &[(&str, &str)] = &[
+    ("timeseries", "Time series"),
+    ("barchart", "Bar chart"),
+    ("stat", "Stat"),
+    ("table", "Table"),
+    ("text", "Text"),
+    ("gauge", "Gauge"),
+    ("bargauge", "Bar gauge"),
+    ("piechart", "Pie chart"),
+    ("histogram", "Histogram"),
+    ("heatmap", "Heatmap"),
+    ("state-timeline", "State timeline"),
+    ("status-history", "Status history"),
+    ("logs", "Logs"),
+    ("alertlist", "Alert list"),
+    ("annolist", "Annotations"),
+    ("dashlist", "Dashboard list"),
+    ("logstable", "Logs table"),
+    ("debug", "Debug"),
+    ("live", "Live"),
+    ("trend", "Trend"),
+    ("candlestick", "Candlestick"),
+    ("xychart", "XY chart"),
+    ("traces", "Traces"),
+    ("flamegraph", "Flame graph"),
+    ("nodeGraph", "Node graph"),
+    ("canvas", "Canvas"),
+    ("geomap", "Geomap"),
+];
+
+fn panel_meta(id: &str, name: &str) -> Value {
+    json!({"id":id,"name":name,"type":"panel","module":format!("core:plugin/{id}"),
+        "baseUrl":format!("app/plugins/panel/{id}"),"enabled":true,"signature":"internal","signatureType":"core",
+        "hideFromList":false,"skipDataQuery":false,"sort":0,"info":{"author":{"name":"Zenith"},
+        "description":"","logos":{"small":"","large":""},"links":[],"screenshots":[],"updated":"","version":""},
+        "dependencies":{"grafanaVersion":"*","plugins":[]}})
+}
+
+async fn plugins(_me: Session, Query(query): Query<std::collections::HashMap<String, String>>) -> Json<Value> {
+    let kind = query.get("type").map(String::as_str).unwrap_or_default();
+    let list: Vec<Value> = PANELS
+        .iter()
+        .filter(|_| kind.is_empty() || kind == "panel")
+        .map(|(id, name)| panel_meta(id, name))
+        .collect();
+    Json(json!(list))
+}
+
+async fn plugin_settings(_me: Session, Path(id): Path<String>) -> Result<Json<Value>, Error> {
+    PANELS
+        .iter()
+        .find(|(known, _)| *known == id)
+        .map(|(id, name)| Json(panel_meta(id, name)))
+        .ok_or(Error::new(axum::http::StatusCode::NOT_FOUND, "Plugin not found"))
 }
 
 fn base_path(value: &str) -> &str {
@@ -121,7 +183,7 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
     Ok(json!({
         "appSubUrl":prefix, "appUrl":format!("{prefix}/"), "windowTitlePrefix":"Zenith - ",
         "buildInfo":{"version":env!("CARGO_PKG_VERSION"),"versionString":env!("CARGO_PKG_VERSION"),"commit":"","commitShort":"","buildstamp":0,"env":"production","edition":"Open Source","latestVersion":"","hasUpdate":false,"hideVersion":false},
-        "datasources":datasources,"defaultDatasource":default,"panels":{},"apps":{},"auth":{},"oauth":{},
+        "datasources":datasources,"defaultDatasource":default,"panels":PANELS.iter().map(|(id,name)| ((*id).to_owned(),panel_meta(id,name))).collect::<Map<String,Value>>(),"apps":{},"auth":{},"oauth":{},
         "featureToggles":{},"licenseInfo":{},"exploreEnabled":true,"queryHistoryEnabled":true,
         "profileEnabled":true,"newsFeedEnabled":false,"helpEnabled":false,"pluginAdminEnabled":false,
         "pluginCatalogURL":"","pluginsCDNBaseURL":"","feedbackLinksEnabled":false,"liveEnabled":false,
@@ -208,5 +270,22 @@ mod tests {
         assert_eq!(status, 200);
         assert_eq!(settings["buildInfo"], boot["settings"]["buildInfo"]);
         assert_eq!(settings["grafanaJavascriptAgent"]["enabled"], json!(false));
+    }
+
+    #[sqlx::test]
+    async fn plugin_metadata_lists_bundled_panels_and_rejects_unknown_ids(pool: PgPool) {
+        assert_eq!(call(&pool, "GET", "/api/plugins", None, None).await.0, 401);
+        let (status, panels) = call(&pool, "GET", "/api/plugins?type=panel", Some("user"), None).await;
+        assert_eq!(status, 200);
+        assert!(panels.as_array().unwrap().iter().any(|p| p["id"] == "timeseries"));
+        let (status, plugin) = call(&pool, "GET", "/api/plugins/timeseries/settings", Some("user"), None).await;
+        assert_eq!(status, 200);
+        assert_eq!(plugin["module"], "core:plugin/timeseries");
+        assert_eq!(
+            call(&pool, "GET", "/api/plugins/not-installed/settings", Some("user"), None)
+                .await
+                .0,
+            404
+        );
     }
 }

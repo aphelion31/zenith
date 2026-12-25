@@ -2,6 +2,8 @@
 # the org), editor, admin (of the org) or server (superadmin). The fourth column is the body that
 # is sent, where an empty object would be refused before the handler asks who calls.
 GET	/api/frontend/settings	member
+GET	/api/plugins	member
+GET	/api/plugins/{id}/settings	member
 GET	/api/access-control/roles	admin
 POST	/api/access-control/roles	admin
 DELETE	/api/access-control/roles/{uid}	admin
