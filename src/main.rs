@@ -34,6 +34,7 @@ mod stars;
 mod storage;
 mod ui;
 mod user_storage;
+mod webapp;
 
 use anyhow::Context as _;
 use axum::{Json, Router, extract::FromRef, routing::get};
@@ -87,6 +88,7 @@ fn app(state: AppState) -> Router {
         .merge(live::router())
         .merge(frontend_api::router())
         .merge(obs::router())
+        .merge(webapp::router())
         .layer(axum::middleware::from_fn_with_state(state.clone(), access::rights::add))
         .layer(axum::middleware::from_fn(data::calling))
         .layer(axum::middleware::from_fn(obs::observe))
