@@ -19,7 +19,7 @@ use crate::{
     AppState, apis,
     dashboards::schema_v2,
     error::Error,
-    git_sync::{Repository, bad, contents, hosts, is_smart, put_file, refused, smart, switched_on, token},
+    git_sync::{Repository, bad, contents, hosts, is_smart, put_file, refused, smart, switched_on, sync, token, tree},
     session::Session,
 };
 
@@ -219,6 +219,59 @@ async fn change(
     Ok(urls)
 }
 
+/// A change on the branch that is read shows in Grafana at once, as the page expects.
+async fn read_again(pool: &PgPool, found: &Repository, asked: &Asked) -> Result<(), Error> {
+    if asked.r#ref.is_empty() || asked.r#ref == found.branch {
+        let limits = switched_on(pool).await?;
+        sync(pool, found, &limits).await?;
+    }
+    Ok(())
+}
+
+/// A folder is a directory with its metadata file.
+async fn folder(
+    pool: &PgPool,
+    me: &Session,
+    kept: &Kept,
+    found: &Repository,
+    directory: &str,
+    body: &Value,
+    asked: &Asked,
+) -> Answer {
+    let title = body["title"]
+        .as_str()
+        .or_else(|| body["spec"]["title"].as_str())
+        .filter(|title| !title.is_empty())
+        .ok_or(bad("Give the folder a title"))?;
+    let uid = tree::derived(&kept.name, directory);
+    let shown = tree::resource(&uid, title);
+    let spec = spec_of(kept, found);
+    let file = format!("{directory}/{}", tree::METADATA);
+    let content = format!("{shown:#}\n");
+    let urls = change(pool, found, &spec, &file, Some(&content), asked).await?;
+    if asked.r#ref.is_empty() || asked.r#ref == found.branch {
+        let account = crate::provision::system(pool, me.org_id)
+            .await
+            .map_err(|_| bad("No account to save with"))?;
+        // Its parents first, then itself.
+        let files = files_of(pool, found).await?;
+        tree::place_in(pool, &account, found, &files, &full(found, &file)?)
+            .await
+            .map_err(refused)?;
+    }
+    Ok(Json(json!({
+        "apiVersion": VERSION, "kind": "ResourceWrapper", "path": format!("{directory}/"),
+        "ref": if asked.r#ref.is_empty() { &found.branch } else { &asked.r#ref },
+        "repository": { "name": kept.name, "namespace": apis::namespace(me.org_id),
+                        "title": spec["title"], "type": spec["type"] },
+        "resource": {
+            "type": { "group": "folder.grafana.app", "version": "v1beta1", "kind": "Folder", "resource": "folders" },
+            "action": "create", "file": shown, "dryRun": shown, "upsert": shown,
+        },
+        "urls": urls,
+    })))
+}
+
 async fn write(
     me: Session,
     State(pool): State<PgPool>,
@@ -228,12 +281,16 @@ async fn write(
 ) -> Answer {
     admin(&me, &namespace)?;
     let (kept, found) = find(&pool, &me, &name).await?;
+    if let Some(directory) = path.strip_suffix('/') {
+        return folder(&pool, &me, &kept, &found, directory, &body, &asked).await;
+    }
     if !path.ends_with(".json") || classic(&body)["uid"].as_str().is_none_or(str::is_empty) {
         return Err(bad("A dashboard file ends in .json and names its uid"));
     }
     let content = format!("{body:#}\n");
     let spec = spec_of(&kept, &found);
     let urls = change(&pool, &found, &spec, &path, Some(&content), &asked).await?;
+    read_again(&pool, &found, &asked).await?;
     let mut shown = wrapped(&pool, &me, &kept, &found, &path, content.as_bytes(), None).await?;
     if !asked.r#ref.is_empty() {
         shown["ref"] = json!(asked.r#ref);
@@ -256,6 +313,7 @@ async fn delete(
         .ok_or(Error::new(StatusCode::NOT_FOUND, "The repository has no such file"))?;
     let spec = spec_of(&kept, &found);
     let urls = change(&pool, &found, &spec, &path, None, &asked).await?;
+    read_again(&pool, &found, &asked).await?;
     let mut shown = wrapped(&pool, &me, &kept, &found, &path, &bytes, Some("delete")).await?;
     shown["urls"] = urls;
     Ok(Json(shown))

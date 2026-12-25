@@ -11,6 +11,7 @@ mod hosts;
 mod jobs;
 mod provisioning;
 mod smart;
+mod tree;
 
 use std::{
     collections::{BTreeMap, HashMap},
@@ -616,8 +617,11 @@ async fn apply(pool: &PgPool, sync: &Repository, limits: &Limits) -> Result<Stri
     let (mut saved, mut same, mut problems) = (0, 0, Vec::new());
     // The uids of the files. Unknown while any file cannot be told apart, and then nothing is removed.
     let (mut uids, mut complete) = (Vec::new(), true);
-    for (name, bytes) in found {
-        let Ok(mut board) = serde_json::from_slice::<Value>(&bytes).map(|file| provisioning::files::classic(&file))
+    for (name, bytes) in &found {
+        if name.rsplit('/').next() == Some(tree::METADATA) {
+            continue;
+        }
+        let Ok(mut board) = serde_json::from_slice::<Value>(bytes).map(|file| provisioning::files::classic(&file))
         else {
             problems.push(format!("{name} is not JSON"));
             complete = false;
@@ -634,16 +638,21 @@ async fn apply(pool: &PgPool, sync: &Repository, limits: &Limits) -> Result<Stri
             map.remove("id");
             map.remove("version");
         }
-        let unchanged: Option<bool> =
-            sqlx::query_scalar("SELECT data - 'id' - 'version' = $3 FROM dashboard WHERE org_id = $1 AND uid = $2")
-                .bind(sync.org_id)
-                .bind(&uid)
-                .bind(&board)
-                .fetch_optional(pool)
-                .await
-                .map_err(|_| "The database did not answer")?;
+        let nested = tree::place_in(pool, &me, sync, &found, name).await?;
+        // The same, and in the folder of its directory.
+        let unchanged: Option<bool> = sqlx::query_scalar(
+            "SELECT d.data - 'id' - 'version' = $3 AND ($4::text IS NULL OR f.uid IS NOT DISTINCT FROM $4)
+             FROM dashboard d LEFT JOIN folder f ON f.id = d.folder_id WHERE d.org_id = $1 AND d.uid = $2",
+        )
+        .bind(sync.org_id)
+        .bind(&uid)
+        .bind(&board)
+        .bind(&nested)
+        .fetch_optional(pool)
+        .await
+        .map_err(|_| "The database did not answer")?;
         if unchanged == Some(true) {
-            place(pool, sync, &uid, &name).await?;
+            place(pool, sync, &uid, name).await?;
             same += 1;
             continue;
         }
@@ -655,6 +664,10 @@ async fn apply(pool: &PgPool, sync: &Repository, limits: &Limits) -> Result<Stri
             .await
             .map_err(|_| "The database did not answer")?
             .flatten();
+        let (folder, own) = match nested {
+            Some(uid) => (None, Some(uid)),
+            None => (folder, own),
+        };
         let save = dashboards::provision(me.clone(), pool.clone(), board, folder, own.as_deref());
         match tokio::time::timeout(limits.timeout, save).await {
             Ok(Ok(())) => saved += 1,
@@ -676,7 +689,7 @@ async fn apply(pool: &PgPool, sync: &Repository, limits: &Limits) -> Result<Stri
                 .await
                 .map_err(|_| "The database did not answer")?;
         }
-        place(pool, sync, &uid, &name).await?;
+        place(pool, sync, &uid, name).await?;
     }
     let removed = if complete {
         prune(pool, &me, sync.id, &uids).await?

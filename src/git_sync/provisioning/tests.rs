@@ -175,3 +175,54 @@ async fn a_push_writes_the_dashboards_no_repository_holds(pool: PgPool) {
         "{done}"
     );
 }
+
+#[sqlx::test]
+async fn directories_become_folders_and_a_saved_file_shows_at_once(pool: PgPool) {
+    let root = std::env::temp_dir().join(format!("zenith-provisioning-{}", std::process::id()));
+    let folder = root.join("repositories/boards/team");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(
+        folder.join("_folder.json"),
+        r#"{"metadata":{"name":"team-uid"},"spec":{"title":"Team"}}"#,
+    )
+    .unwrap();
+    std::fs::write(folder.join("a.json"), r#"{"uid":"a","title":"A"}"#).unwrap();
+    sqlx::query("INSERT INTO server_setting (key, value) VALUES ('paths.provisioning', $1)")
+        .bind(root.to_str().unwrap())
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let spec = json!({ "title": "Demo", "type": "local", "local": { "path": "boards" },
+                       "sync": { "enabled": false, "target": "folder" }, "workflows": ["write"] });
+    let new = json!({ "metadata": { "name": "demo" }, "spec": spec });
+    let (status, made) = ask(&pool, "POST", "/repositories", Some(new)).await;
+    assert_eq!(status, 200, "{made}");
+    let save = json!({ "uid": "b", "title": "B" });
+    let (status, saved) = ask(&pool, "POST", "/repositories/demo/files/team/b.json", Some(save)).await;
+    assert_eq!(status, 200, "{saved}");
+    for uid in ["a", "b"] {
+        let found = call(&pool, "GET", &format!("/api/dashboards/uid/{uid}"), ADMIN, None)
+            .await
+            .1;
+        assert_eq!(found["meta"]["folderUid"], "team-uid", "{found}");
+    }
+    let found = call(&pool, "GET", "/api/folders/team-uid", ADMIN, None).await.1;
+    assert_eq!(found["title"], "Team", "{found}");
+    assert_eq!(found["parentUid"], "demo", "{found}");
+
+    let title = json!({ "title": "New one", "type": "folder" });
+    let (status, made) = ask(&pool, "POST", "/repositories/demo/files/fresh/", Some(title)).await;
+    assert_eq!(status, 200, "{made}");
+    assert!(folder.parent().unwrap().join("fresh/_folder.json").exists());
+
+    assert_eq!(
+        ask(&pool, "DELETE", "/repositories/demo/files/team/b.json", None)
+            .await
+            .0,
+        200
+    );
+    let gone = call(&pool, "GET", "/api/dashboards/uid/b", ADMIN, None).await;
+    assert_eq!(gone.0, 404);
+    std::fs::remove_dir_all(root).unwrap();
+}
