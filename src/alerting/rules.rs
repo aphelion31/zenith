@@ -123,8 +123,15 @@ pub struct Rule {
     pub exec_err_state: OnError,
     #[serde(default, rename = "for")]
     pub pending: String,
-    #[serde(default, rename = "keep_firing_for")]
+    #[serde(default, rename = "keep_firing_for", alias = "keepFiringFor")]
     pub keep_firing: String,
+    /// Evaluations in a row a series may be missing before its alert resolves, 2 when not set.
+    #[serde(
+        default,
+        alias = "missing_series_evals_to_resolve",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub missing_series_evals_to_resolve: Option<i32>,
     #[serde(default)]
     pub labels: BTreeMap<String, String>,
     #[serde(default)]
@@ -165,6 +172,7 @@ impl Rule {
         Policy {
             pending_secs: seconds(&self.pending).unwrap_or(0),
             keep_firing_secs: seconds(&self.keep_firing).unwrap_or(0),
+            missing_limit: self.missing_series_evals_to_resolve.unwrap_or(2),
             no_data: match self.no_data_state {
                 OnNoData::Alerting | OnNoData::NoData => Reading::Breached,
                 OnNoData::Ok => Reading::Clear,
@@ -189,6 +197,8 @@ impl Rule {
             "The condition, or what is recorded, must name one of the rule's queries"
         } else if seconds(&self.pending).is_none() || seconds(&self.keep_firing).is_none() {
             "Durations look like 30s, 5m or 1h30m"
+        } else if self.missing_series_evals_to_resolve.is_some_and(|count| count < 1) {
+            "missingSeriesEvalsToResolve must be 1 or more"
         } else if self.record.as_ref().is_some_and(|record| !is_metric(&record.metric)) {
             "A metric name has letters, digits, _ and :, and does not start with a digit"
         } else if self.notification_settings.as_ref().is_some_and(|own| {

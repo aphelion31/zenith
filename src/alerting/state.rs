@@ -41,6 +41,8 @@ pub enum Reading {
 pub struct Policy {
     pub pending_secs: i64,
     pub keep_firing_secs: i64,
+    /// Evaluations in a row a series may be missing before its alert resolves.
+    pub missing_limit: i32,
     pub no_data: Reading,
     pub failed: Reading,
     /// Missing data and errors fire at once, without a pending period.
@@ -111,6 +113,7 @@ mod tests {
     const POLICY: Policy = Policy {
         pending_secs: 60,
         keep_firing_secs: 120,
+        missing_limit: 2,
         no_data: Reading::Clear,
         failed: Reading::Breached,
         urgent: false,

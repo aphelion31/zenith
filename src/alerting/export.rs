@@ -167,6 +167,9 @@ fn exported(rule: &rules::Rule) -> Value {
         {
             fields.insert("keepFiringFor".into(), keep);
         }
+        if let Some(count) = fields.remove("missingSeriesEvalsToResolve") {
+            fields.insert("missing_series_evals_to_resolve".into(), count);
+        }
         fields.retain(|_, value| value.as_object().is_none_or(|map| !map.is_empty()));
     }
     out

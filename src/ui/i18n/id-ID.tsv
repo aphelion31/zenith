@@ -262,6 +262,7 @@ Check the group every	Periksa group setiap
 As the group does now, 1 minute for a new group	Seperti group sekarang, 1 menit untuk group baru
 Wait this long before firing, such as 5m	Tunggu selama ini sebelum firing, misalnya 5m
 Keep firing this long after it recovers	Tetap firing selama ini setelah pulih
+Resolve after a series is missing for this many checks	Selesai setelah sebuah seri hilang selama sekian pemeriksaan
 When there is no data	Saat tidak ada data
 When the query fails	Saat query gagal
 Record the result as a metric instead of alerting	Rekam hasilnya sebagai metrik, bukan alert

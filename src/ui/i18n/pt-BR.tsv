@@ -262,6 +262,7 @@ Check the group every	Verificar o grupo a cada
 As the group does now, 1 minute for a new group	Como o grupo faz hoje, 1 minuto para um grupo novo
 Wait this long before firing, such as 5m	Esperar este tempo antes de disparar, como 5m
 Keep firing this long after it recovers	Continuar disparando este tempo após se recuperar
+Resolve after a series is missing for this many checks	Resolver quando uma série falta por este número de verificações
 When there is no data	Quando não há dados
 When the query fails	Quando a consulta falha
 Record the result as a metric instead of alerting	Gravar o resultado como métrica em vez de alertar
