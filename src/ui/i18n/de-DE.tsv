@@ -47,7 +47,7 @@ New token name	Name des neuen Tokens
 Works for	Gültig für
 Create token	Token erstellen
 Name	Name
-Role	Role
+Role	Rolle
 Disabled, its tokens stop working	Deaktiviert, seine Tokens funktionieren nicht mehr
 Save	Speichern
 Delete this service account	Dieses Dienstkonto löschen
@@ -123,7 +123,7 @@ Previous page	Vorherige Seite
 Next page	Nächste Seite
 Add an account	Konto hinzufügen
 For someone who has not opened Zenith yet. They join this org as a Viewer and sign in through Orbit.	Für jemanden, der Zenith noch nie geöffnet hat. Die Person tritt dieser Organisation als Viewer bei und meldet sich über Orbit an.
-Email	Email
+Email	E-Mail
 Add account	Konto hinzufügen
 Back to orgs	Zurück zu den Organisationen
 Members	Mitglieder
@@ -223,11 +223,11 @@ Preview	Vorschau
 Past data	Vergangene Daten
 The alert state would not have changed.	Der Alarmzustand hätte sich nicht geändert.
 Time	Zeit
-Series	Series
+Series	Serien
 Change	Änderung
 {} to {}	{} bis {}
 The queries returned nothing.	Die Abfragen lieferten nichts.
-Query	Query
+Query	Abfrage
 Value	Wert
 Result	Ergebnis
 Would alert	Würde alarmieren
@@ -255,7 +255,7 @@ Last day	Letzter Tag
 Last 7 days	Letzte 7 Tage
 Test against past data	Mit vergangenen Daten testen
 Evaluation	Auswertung
-Folder	Folder
+Folder	Ordner
 Or save into a new folder with this name	Oder in einem neuen Ordner mit diesem Namen speichern
 Group. Rules of one group are checked together	Gruppe. Regeln einer Gruppe werden gemeinsam geprüft
 Check the group every	Gruppe prüfen alle
@@ -268,7 +268,7 @@ Record the result as a metric instead of alerting	Ergebnis als Metrik aufzeichne
 Metric name. Leave empty for an alert rule	Name der Metrik. Leer lassen für eine Alarmregel
 Store it in	Speichern in
 Notification	Benachrichtigung
-Contact point	Contact point
+Contact point	Kontaktpunkt
 How this contact point is told. Used only with a contact point of the rule's own	Wie dieser Kontaktpunkt benachrichtigt wird. Nur bei einem eigenen Kontaktpunkt der Regel
 Policy tree, used when the notification policies are followed	Richtlinienbaum, verwendet wenn die Benachrichtigungsrichtlinien gelten
 Labels, one name=value per line	Labels, ein name=value pro Zeile
@@ -317,13 +317,13 @@ Check every, in seconds	Prüfen alle, in Sekunden
 Save interval	Intervall speichern
 Run rules side by side	Regeln parallel ausführen
 Run rules one after another	Regeln nacheinander ausführen
-, group {}	, group {}
+, group {}	, Gruppe {}
 Delete group	Gruppe löschen
 Yes, delete the group and its rules	Ja, Gruppe samt Regeln löschen
 Checked every {} seconds.	Geprüft alle {} Sekunden.
 Alert history | Zenith	Alarmverlauf | Zenith
 Alert history	Alarmverlauf
-Rule	Rule
+Rule	Regel
 Any rule	Beliebige Regel
 Changed to	Geändert zu
 Any change	Jede Änderung
@@ -449,7 +449,7 @@ Arrived	Angekommen
 Failed	Fehlgeschlagen
 Nothing was sent in the last 30 days. A message shows up here once an alert reaches a contact point.	In den letzten 30 Tagen wurde nichts gesendet. Eine Nachricht erscheint hier, sobald ein Alarm einen Kontaktpunkt erreicht.
 No message matches.	Keine passende Nachricht.
-{}, {} alert	{}, {} alert
+{}, {} alert	{}, {} Alarm
 Only the newest 200 messages are listed. Filter to see older ones of one contact point.	Nur die neuesten 200 Nachrichten. Filtern Sie nach einem Kontaktpunkt, um ältere zu sehen.
 New silence	Neue Stummschaltung
 This silence has ended. Saving it with a later end starts it again.	Diese Stummschaltung ist beendet. Mit späterem Ende gespeichert beginnt sie erneut.
@@ -468,7 +468,7 @@ No silence yet. A silence holds back notifications for matching alerts for a whi
 to	bis
 by {}	von {}
 End now	Jetzt beenden
-, silence {}	, silence {}
+, silence {}	, Stummschaltung {}
 New rule group	Neue Regelgruppe
 Edit rule group	Regelgruppe bearbeiten
 Namespace	Namespace
@@ -485,9 +485,9 @@ No rule groups.	Keine Regelgruppen.
 Keep a copy that Zenith evaluates	Eine Kopie behalten, die Zenith auswertet
 Every 5 minutes the rules of one data source are imported below a folder. Imported groups there that the source no longer has are removed, so use a folder only for this.	Alle 5 Minuten werden die Regeln einer Datenquelle unter einen Ordner importiert. Dort importierte Gruppen, die die Quelle nicht mehr hat, werden entfernt, nutzen Sie den Ordner also nur dafür.
 Last synced	Zuletzt synchronisiert
-Data source	Data source
+Data source	Datenquelle
 None, do not sync	Keine, nicht synchronisieren
-Alerting	Alerting
+Alerting	Alarmierung
 New template	Neue Vorlage
 Template. Use it in a contact point field as	Vorlage. Verwenden Sie sie in einem Kontaktpunktfeld als
 Save template	Vorlage speichern
@@ -697,7 +697,7 @@ Choose a panel	Panel wählen
 With its transformations	Mit seinen Transformationen
 Another query	Weitere Abfrage
 SQL expression {}	SQL-Ausdruck {}
-Query {}	Query {}
+Query {}	Abfrage {}
 Source of query {}	Quelle der Abfrage {}
 Position	Position
 Add a copy	Kopie hinzufügen
@@ -859,7 +859,7 @@ In {}	In {}
 Dashboards using it: {}	Dashboards, die es nutzen: {}
 Rename or delete	Umbenennen oder löschen
 {} | {} | Zenith	{} | {} | Zenith
-Playlist	Playlist
+Playlist	Wiedergabeliste
 {} of {}, {} seconds each	{} von {}, je {} Sekunden
 Previous	Zurück
 Next	Weiter
@@ -1020,7 +1020,7 @@ Boxes under 0.2% are not drawn.	Kästchen unter 0,2% werden nicht gezeichnet.
 Functions by own time	Funktionen nach Eigenzeit
 Function	Funktion
 Own	Eigen
-Total	Total
+Total	Gesamt
 Share in second	Anteil im zweiten
 Functions not listed: {}.	Nicht gelistete Funktionen: {}.
 World map with {} places, listed in the table below.	Weltkarte mit {} Orten, unten in der Tabelle gelistet.
@@ -1032,9 +1032,9 @@ Use this view in the variable {}	Diese Ansicht in der Variable {} verwenden
 Not on the map: {}. Their position or country is not known.	Nicht auf der Karte: {}. Position oder Land sind unbekannt.
 No places for this period. The query needs latitude and longitude, a geohash, or a country.	Keine Orte für diesen Zeitraum. Die Abfrage braucht Breite und Länge, einen Geohash oder ein Land.
 Only the first 500 places are drawn.	Nur die ersten 500 Orte werden gezeichnet.
-Latitude	Latitude
-Longitude	Longitude
-Layer	Layer
+Latitude	Breitengrad
+Longitude	Längengrad
+Layer	Ebene
 Channel {}	Channel {}
 Waiting for messages	Warten auf Nachrichten
 Messages	Nachrichten
@@ -1042,7 +1042,7 @@ Message to publish	Zu veröffentlichende Nachricht
 Live messages need script in the browser.	Live-Nachrichten brauchen Skript im Browser.
 No channel yet. Choose a stream or a dashboard in the panel.	Noch kein Kanal. Wählen Sie im Panel einen Stream oder ein Dashboard.
 Download these lines	Diese Zeilen herunterladen
-Severity	Severity
+Severity	Schweregrad
 Line	Zeile
 Link to this line	Link zu dieser Zeile
 Only the newest 500 lines are shown.	Nur die neuesten 500 Zeilen.
@@ -1055,7 +1055,7 @@ No nodes to draw. The query needs columns id, or source and target.	Keine Knoten
 {} to {} {}	{} zu {} {}
 Only 100 nodes and 300 links are drawn.	Nur 100 Knoten und 300 Verbindungen werden gezeichnet.
 Data tables	Datentabellen
-Node	Node
+Node	Knoten
 About	Über
 Main value	Hauptwert
 Second value	Zweiter Wert
@@ -1210,8 +1210,8 @@ secret	secret
 Token	Token
 Add an AWS Secrets Manager keeper	AWS-Secrets-Manager-Keeper hinzufügen
 eu-west-1	eu-west-1
-Access key ID	Access key ID
-Secret access key	Secret access key
+Access key ID	Zugriffsschlüssel-ID
+Secret access key	Geheimer Zugriffsschlüssel
 Role to assume, optional	Anzunehmende Rolle, optional
 arn:aws:iam::123456789012:role/zenith	arn:aws:iam::123456789012:role/zenith
 External ID of the role, optional	Externe ID der Rolle, optional
@@ -1261,7 +1261,7 @@ A correlation turns a field in one source's results into a link to a query in an
 No correlations yet.	Noch keine Korrelationen.
 Add a source first.	Fügen Sie zuerst eine Quelle hinzu.
 From {}	Von {}
-, field {},	, field {},
+, field {},	, Feld {},
 a web address	eine Webadresse
 Set by a provisioning file, change it there.	Durch eine Provisioning-Datei gesetzt, ändern Sie es dort.
 Link text	Linktext
@@ -1284,7 +1284,7 @@ Use for new panels	Für neue Panels verwenden
 Address, such as http://prometheus:9090	Adresse, etwa http://prometheus:9090
 Endpoint, only for a private endpoint or an emulator	Endpunkt, nur für privaten Endpunkt oder Emulator
 Host and port, such as db.internal:5432	Host und Port, etwa db.internal:5432
-Database	Database
+Database	Datenbank
 User, one that can only read	Benutzer, der nur lesen darf
 Password	Passwort
 Stored, leave empty to keep it	Gespeichert, leer lassen zum Behalten
@@ -1377,16 +1377,16 @@ API address, if not the default	API-Adresse, falls nicht die Standardadresse
 Workflow webhook URL	Webhook-URL des Workflows
 Webhook URL	Webhook-URL
 Avatar address	Avatar-Adresse
-Chat id	Chat id
-Thread id	Thread id
-Parse mode	Parse mode
+Chat id	Chat-ID
+Thread id	Thread-ID
+Parse mode	Parse-Modus
 Method, POST or PUT	Methode, POST oder PUT
 User name	Benutzername
 Authorization scheme, Bearer if empty	Autorisierungsschema, leer heißt Bearer
 Authorization credentials	Autorisierungsdaten
 Most alerts in one call, all when empty	Höchstzahl Alarme pro Aufruf, leer für alle
 Extra headers, one per line as name: value	Zusätzliche Header, einer pro Zeile als name: value
-Signing secret (HMAC SHA-256)	Signing secret (HMAC SHA-256)
+Signing secret (HMAC SHA-256)	Signaturgeheimnis (HMAC SHA-256)
 Signature header, if not the default	Signatur-Header, falls nicht der Standard
 Timestamp header, signs the time with the body	Zeitstempel-Header, signiert die Zeit mit dem Inhalt
 CA certificate, PEM	CA-Zertifikat, PEM
@@ -1406,23 +1406,23 @@ Proxy for the token request	Proxy für die Token-Anfrage
 Hosts reached without the proxy, separated by commas	Ohne Proxy erreichte Hosts, durch Kommas getrennt
 Use the proxy of the server's environment	Proxy aus der Umgebung des Servers verwenden
 Headers for the proxy, one per line as name: value	Header für den Proxy, einer pro Zeile als name: value
-Integration key	Integration key
+Integration key	Integrationsschlüssel
 Severity: critical, error, warning or info	Schweregrad: critical, error, warning oder info
 Events address, if not the default	Events-Adresse, falls nicht der Standard
-API key	API key
+API key	API-Schlüssel
 REST endpoint URL	URL des REST-Endpunkts
 Message type, CRITICAL if empty	Nachrichtentyp, leer heißt CRITICAL
 Integration URL	Integrations-URL
 Authorization scheme	Autorisierungsschema
-User key	User key
+User key	Benutzerschlüssel
 Priority	Priorität
 Device	Gerät
 Sound	Ton
-Room id	Room id
+Room id	Raum-ID
 Robot webhook URL	Webhook-URL des Robots
-Corp id	Corp id
-API secret	API secret
-Agent id	Agent id
+Corp id	Unternehmens-ID
+API secret	API-Geheimnis
+Agent id	Agent-ID
 To users	An Benutzer
 To departments	An Abteilungen
 To tags	An Tags
@@ -1436,15 +1436,15 @@ Alertmanager address	Alertmanager-Adresse
 Topic ARN, or give a target ARN or phone number	Topic-ARN, oder Ziel-ARN oder Telefonnummer angeben
 Target ARN	Target ARN
 Phone number	Telefonnummer
-Access key	Access key
-Secret key	Secret key
+Access key	Zugriffsschlüssel
+Secret key	Geheimschlüssel
 Role to assume, ARN	Anzunehmende Rolle, ARN
 External id of the role	Externe ID der Rolle
 STS address, if not the default	STS-Adresse, falls nicht der Standard
 Message attributes, one per line as name: value	Nachrichtenattribute, eines pro Zeile als name: value
 Broker, such as tcp://host:1883	Broker, etwa tcp://host:1883
 Topic	Topic
-Client id	Client id
+Client id	Client-ID
 Format, json or text	Format, json oder text
 Quality of service, 0 or 1	Dienstgüte, 0 oder 1
 Keep the last message on the broker	Letzte Nachricht auf dem Broker behalten
@@ -1467,7 +1467,7 @@ Type the token again when the Jira address changes	Token erneut eingeben, wenn s
 The alerts could not be shown	Die Alarme konnten nicht angezeigt werden
 You may not change the rules of this folder	Sie dürfen die Regeln dieses Ordners nicht ändern
 The interval is a number of seconds	Das Intervall ist eine Anzahl Sekunden
-Pending	Pending
+Pending	Ausstehend
 Normal	Normal
 A time looks like 2026-12-24T15:00 in UTC, or now-24h	Eine Zeit sieht aus wie 2026-12-24T15:00 in UTC, oder now-24h
 A template with this name exists already	Eine Vorlage dieses Namens gibt es schon
@@ -1489,10 +1489,10 @@ Sum	Summe
 Count	Anzahl
 Median	Median
 Alert, and say there is no data	Alarmieren und „keine Daten“ melden
-Alert	Alert
+Alert	Alarm
 Stay normal	Normal bleiben
 Keep the last state	Letzten Zustand behalten
-Error	Error
+Error	Fehler
 Alert, and say the query failed	Alarmieren und Fehlschlag der Abfrage melden
 Group alerts by these labels, separated by commas	Alarme nach diesen Labels gruppieren, durch Kommas getrennt
 Wait before the first message of a group, such as 30s	Wartezeit vor der ersten Nachricht einer Gruppe, etwa 30s
@@ -1502,7 +1502,7 @@ Silent during these mute timings, separated by commas	Stumm während dieser Stum
 Only sent during these time intervals, separated by commas	Nur während dieser Zeitintervalle gesendet, durch Kommas getrennt
 Resample every {}	Neu abtasten alle {}
 Pick what happens with no data and with a failed query	Wählen Sie, was ohne Daten und bei fehlgeschlagener Abfrage passiert
-Group	Group
+Group	Gruppe
 Checked every	Geprüft alle
 Waits before firing	Wartet vor dem Feuern
 Keeps firing after recovery	Feuert nach Erholung weiter
@@ -1539,7 +1539,7 @@ Latest	Neueste
 Last {}	Letzte {}
 Shifted {} earlier	{} früher verschoben
 The schema is not JSON	Das Schema ist kein JSON
-Random walk	Random walk
+Random walk	Zufallsverlauf
 Live measurements of a channel	Live-Messwerte eines Kanals
 Search dashboards and folders	Dashboards und Ordner suchen
 Time regions	Zeitregionen
@@ -1612,7 +1612,7 @@ A row matches	Eine Zeile passt bei
 Any condition	Irgendeiner Bedingung
 Every condition	Jeder Bedingung
 Condition	Bedingung
-Field	Field
+Field	Feld
 Choose	Wählen
 Greater than	Größer als
 At least	Mindestens
@@ -1703,7 +1703,7 @@ A part	Ein Teil
 Part: from character	Teil: ab Zeichen
 Part: up to character	Teil: bis Zeichen
 Pattern, such as YYYY-MM-DD HH:mm	Muster, etwa YYYY-MM-DD HH:mm
-Field {}	Field {}
+Field {}	Feld {}
 Add a calculated field	Berechnetes Feld hinzufügen
 Put all fields into one table	Alle Felder in eine Tabelle
 Change the type of fields	Feldtyp ändern
@@ -1765,7 +1765,7 @@ Filters	Filter
 Exemplar {}	Exemplar {}
 Zenith cannot draw {} panels yet.	Zenith kann {}-Panels noch nicht zeichnen.
 A transformation of this panel failed	Eine Transformation dieses Panels ist fehlgeschlagen
-Query {}: {}	Query {}: {}
+Query {}: {}	Abfrage {}: {}
 Showing {} of {} series.	{} von {} Serien.
 No time and number columns to plot, a table panel can show this.	Keine Zeit- und Zahlenspalten zum Zeichnen, ein Tabellenpanel kann das zeigen.
 That time range is not valid, showing the last 6 hours.	Der Zeitbereich ist ungültig, gezeigt werden die letzten 6 Stunden.
@@ -1866,10 +1866,10 @@ Mean	Mittelwert
 Range	Spanne
 It was not confirmed, so nothing was sent	Nicht bestätigt, daher nichts gesendet
 The request was answered with status {}	Die Anfrage wurde mit Status {} beantwortet
-(NoData)	(NoData)
-(Error)	(Error)
+(NoData)	(Keine Daten)
+(Error)	(Fehler)
 Recovering	Erholt sich
-Firing	Firing
+Firing	Feuert
 No close column, or no volume, to draw	Keine Schluss- oder Volumenspalte zu zeichnen
 Times in UTC. Hollow rose, filled fell.	Zeiten in UTC. Hohl gestiegen, gefüllt gefallen.
 Only the latest 150 periods are drawn.	Nur die letzten 150 Perioden werden gezeichnet.
@@ -2124,7 +2124,7 @@ Under or above	Darunter oder darüber
 Above	Darüber
 Legend values: value, percent	Legendenwerte: value, percent
 Shape	Form
-Pie	Pie
+Pie	Kreis
 Donut	Ring
 Words on slices: name, value, percent	Wörter auf Segmenten: name, value, percent
 Open a cell value in a window	Zellwert in einem Fenster öffnen
@@ -2143,7 +2143,7 @@ Row height	Zeilenhöhe
 Small	Klein
 Medium	Mittel
 Large	Groß
-Footer	Footer
+Footer	Fußzeile
 Footer values, such as sum, mean	Werte der Fußzeile, etwa sum, mean
 Step size	Schrittweite
 Steps start at	Stufen beginnen bei
@@ -2206,7 +2206,7 @@ Unit of the second number	Einheit der zweiten Zahl
 Layout	Anordnung
 Layers	Schichten
 Forces	Kräfte
-Grid	Grid
+Grid	Raster
 Language of code	Sprache des Codes
 Number the lines of code	Codezeilen nummerieren
 Service of the spans wanted	Service der gesuchten Spans
@@ -2226,7 +2226,7 @@ The vector basemap could not be read. The server log says why.	Die Vektor-Basisk
 A GeoJSON layer could not be read. It takes an http or https address of a public host.	Eine GeoJSON-Ebene konnte nicht gelesen werden. Sie braucht eine http- oder https-Adresse eines öffentlichen Hosts.
 Only the first 20000 points of a GeoJSON layer are drawn.	Nur die ersten 20000 Punkte einer GeoJSON-Ebene werden gezeichnet.
 Layer type {} is not available, it is drawn as markers.	Ebenentyp {} ist nicht verfügbar, gezeichnet als Marker.
-Layer {}	Layer {}
+Layer {}	Ebene {}
 Could not draw this panel	Dieses Panel konnte nicht gezeichnet werden
 The feed is not valid XML	Der Feed ist kein gültiges XML
 The address is not an RSS or Atom feed	Die Adresse ist kein RSS- oder Atom-Feed
@@ -2254,12 +2254,12 @@ Thresholds: value and colour a line, base for the first	Schwellwerte: Wert und F
 Mappings: kind match = text | colour	Zuordnungen: Art Treffer = Text | Farbe
 Data links: title | address | new	Datenlinks: Titel | Adresse | new
 Read the values as	Werte lesen als
-Mode	Mode
+Mode	Modus
 Another step	Weitere Stufe
-Step {}	Step {}
+Step {}	Schritt {}
 From value, empty for the base	Ab Wert, leer für die Basis
 Another mapping	Weitere Zuordnung
-Mapping {}	Mapping {}
+Mapping {}	Zuordnung {}
 Match	Treffer
 Value, expression or special word	Wert, Ausdruck oder Spezialwort
 Range from	Bereich von
@@ -2279,7 +2279,7 @@ Smallest interval, such as 1m	Kleinstes Intervall, etwa 1m
 Most data points	Höchstzahl Datenpunkte
 Applies to	Gilt für
 Another override	Weitere Überschreibung
-Override {}	Override {}
+Override {}	Überschreibung {}
 Value mappings	Wertzuordnungen
 Panel and query options	Panel- und Abfrageoptionen
 Field overrides	Feldüberschreibungen
@@ -2287,7 +2287,7 @@ No two number columns to draw against each other	Keine zwei Zahlenspalten zum Ze
 Some are left out: at most 8 series of 1000 points are drawn.	Einiges fehlt: höchstens 8 Serien mit 1000 Punkten werden gezeichnet.
 Warning	Warnung
 No name	Kein Name
-Resource	Resource
+Resource	Ressource
 Attributes	Attribute
 Only:	Nur:
 Older lines	Ältere Zeilen
@@ -2343,10 +2343,10 @@ A notice	Ein Hinweis
 Error with a source	Fehler mit Quelle
 Server error when the numbers above are empty	Serverfehler, wenn die Zahlen oben leer sind
 Series name	Name der Serie
-Random walk: series	Random walk: series
+Random walk: series	Zufallsverlauf: Serien
 Random walk: starts at	Random Walk: Start bei
 Random walk: largest step	Random Walk: größter Schritt
-Random walk: noise	Random walk: noise
+Random walk: noise	Zufallsverlauf: Rauschen
 Random walk: lowest	Random Walk: Minimum
 Random walk: highest	Random Walk: Maximum
 Random walk: percent of points left out	Random Walk: Prozent ausgelassener Punkte
@@ -2374,7 +2374,7 @@ InfluxQL or Flux	InfluxQL oder Flux
 SQL, when the source speaks SQL	SQL, wenn die Quelle SQL spricht
 Use the written InfluxQL, not the builder	Das geschriebene InfluxQL verwenden, nicht den Builder
 Builder: measurement	Builder: measurement
-Builder: retention policy	Builder: retention policy
+Builder: retention policy	Builder: Aufbewahrungsrichtlinie
 InfluxQL result is	InfluxQL-Ergebnis ist
 Series over time	Serien über die Zeit
 A table	Eine Tabelle
@@ -2411,7 +2411,7 @@ A trace id	Eine Trace-ID
 Most traces	Höchstzahl Traces
 Spans per trace	Spans je Trace
 Metrics step, such as 30s	Schritt der Metriken, etwa 30s
-Trace id	Trace id
+Trace id	Trace-ID
 One trace	Ein Trace
 A search	Eine Suche
 The dependencies	Die Abhängigkeiten
@@ -2437,7 +2437,7 @@ Statistic, Average when empty	Statistik, leer für Average
 Period, such as 5m	Periode, etwa 5m
 Only these dimensions	Nur diese Dimensionen
 Id, to use in another expression	ID, für einen anderen Ausdruck
-Account id	Account id
+Account id	Konto-ID
 Metrics: written as	Metriken: geschrieben als
 Metrics: mode	Metriken: Modus
 Expression above	Ausdruck oben
@@ -2473,12 +2473,12 @@ Filters: reducer, such as REDUCE_MEAN	Filter: Reducer, etwa REDUCE_MEAN
 Filters: aligner, such as ALIGN_MEAN	Filter: Aligner, etwa ALIGN_MEAN
 Filters: alignment period, such as 60s	Filter: Ausrichtungsperiode, etwa 60s
 Filters: group by	Filter: gruppieren nach
-PromQL: project	PromQL: project
+PromQL: project	PromQL: Projekt
 MQL query	MQL-Abfrage
-MQL: project	MQL: project
-Objective: project	Objective: project
-Objective: service id	Objective: service id
-Objective: objective id	Objective: objective id
+MQL: project	MQL: Projekt
+Objective: project	Ziel: Projekt
+Objective: service id	Ziel: Dienst-ID
+Objective: objective id	Ziel: Ziel-ID
 Objective: show	Objective: anzeigen
 Service level	Service level
 Compliance	Einhaltung
@@ -2497,12 +2497,12 @@ Resource types	Ressourcentypen
 Resources	Ressourcen
 Workspaces	Workspaces
 Metric namespaces	Metrik-Namespaces
-Subscription id	Subscription id
-Resource group	Resource group
+Subscription id	Abonnement-ID
+Resource group	Ressourcengruppe
 Resource type	Ressourcentyp
-Resource id	Resource id
+Resource id	Ressourcen-ID
 List, such as projects, metricTypes or labelValues	Liste, etwa projects, metricTypes oder labelValues
-Project	Project
+Project	Projekt
 Metric type	Metriktyp
 Once	Einmal
 Every hour	Jede Stunde
@@ -2524,7 +2524,7 @@ General	Allgemein
 Custom list	Eigene Liste
 Free text	Freier Text
 Constant	Konstante
-Time step	Time step
+Time step	Zeitschritt
 Ad hoc filters	Ad-hoc-Filter
 On or off	An oder aus
 Group by labels	Gruppierlabels
@@ -2637,7 +2637,7 @@ A profile of the credentials file of this server	Ein Profil der Zugangsdatendate
 The role of the machine	Die Rolle der Maschine
 The one of this server	Die dieses Servers
 The address below	Die Adresse unten
-Client secret	Client secret
+Client secret	Clientgeheimnis
 Managed identity of this server	Verwaltete Identität dieses Servers
 Workload identity of this server	Workload-Identität dieses Servers
 Service account key	Dienstkontoschlüssel
@@ -2652,8 +2652,8 @@ SigV4: service, es when empty	SigV4: Dienst, leer für es
 SigV4: credentials profile	SigV4: Zugangsdatenprofil
 SigV4: role to assume	SigV4: anzunehmende Rolle
 SigV4: external id of the role	SigV4: externe ID der Rolle
-SigV4: access key	SigV4: access key
-SigV4: secret key	SigV4: secret key
+SigV4: access key	SigV4: Zugriffsschlüssel
+SigV4: secret key	SigV4: Geheimschlüssel
 Scrape interval, such as 15s	Scrape-Intervall, etwa 15s
 Azure cloud, the public one when empty	Azure-Cloud, leer für die öffentliche
 Azure tenant	Azure-Mandant
@@ -2688,8 +2688,8 @@ HTTP proxy	HTTP-Proxy
 Proxy address	Proxy-Adresse
 Proxy user	Proxy-Benutzer
 Cloud, such as AzureChinaCloud, empty for the server's	Cloud, etwa AzureChinaCloud, leer für die des Servers
-Directory (tenant) id	Directory (tenant) id
-Application (client) id	Application (client) id
+Directory (tenant) id	Verzeichnis-ID (Mandant)
+Application (client) id	Anwendungs-ID (Client)
 Default subscription id	Standard-Abonnement-ID
 Default project id	Standard-Projekt-ID
 Service account email	E-Mail des Dienstkontos
@@ -2758,7 +2758,7 @@ Left	Links
 Right	Rechts
 Up	Hoch
 Down	Runter
-Reset	Reset
+Reset	Zurücksetzen
 Published	Veröffentlicht
 Not published. Publishing needs the editor role.	Nicht veröffentlicht. Dafür braucht es die Editor-Rolle.
 Middle {}, {}. Zoom {}.	Mitte {}, {}. Zoom {}.
