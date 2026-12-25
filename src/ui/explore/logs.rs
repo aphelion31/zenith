@@ -607,6 +607,9 @@ fn choices(c: &Controls) -> Vec<Choice> {
     ]
 }
 
+/// A context time window: label, address, current.
+type Window = (&'static str, String, bool);
+
 #[derive(Template)]
 #[template(path = "explore_logs.html")]
 struct View<'a> {
@@ -631,7 +634,7 @@ struct View<'a> {
     stats: Option<(String, usize, Vec<Stat>, String)>,
     chosen: Option<(String, String)>,
     /// (address of all lines, address of the context as its own query, [(label, address, current)])
-    context: Option<(String, String, Vec<(&'static str, String, bool)>)>,
+    context: Option<(String, String, Vec<Window>)>,
     /// (first poll, address that stops)
     live: Option<(String, String)>,
     live_address: String,
