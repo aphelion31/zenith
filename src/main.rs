@@ -7,6 +7,7 @@ mod alerting;
 mod api_fields;
 mod apis;
 mod avatar;
+mod boot;
 mod compat;
 mod custom;
 mod dashboards;
@@ -64,6 +65,7 @@ fn app(state: AppState) -> Router {
         .merge(access::router())
         .merge(avatar::router())
         .merge(advisor::router())
+        .merge(boot::router())
         .merge(alerting::router().route_layer(axum::middleware::from_fn_with_state(
             state.clone(),
             alerting::provenance::track,
@@ -89,6 +91,7 @@ fn app(state: AppState) -> Router {
         .merge(frontend_api::router())
         .merge(obs::router())
         .merge(webapp::router())
+        .layer(axum::middleware::from_fn_with_state(state.clone(), boot::grafana_pages))
         .layer(axum::middleware::from_fn_with_state(state.clone(), access::rights::add))
         .layer(axum::middleware::from_fn(data::calling))
         .layer(axum::middleware::from_fn(obs::observe))
