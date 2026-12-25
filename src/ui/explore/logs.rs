@@ -957,6 +957,7 @@ struct Sample {
 }
 
 /// Lines behind a metric query of Loki: those of its first stream selector.
+#[allow(clippy::too_many_arguments)]
 pub(super) async fn sample(
     base: &Base,
     pool: &PgPool,
