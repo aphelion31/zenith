@@ -1050,6 +1050,33 @@ fn float_up(panels: &mut [PanelView]) {
     }
 }
 
+/// The pane beside one panel. Empty choices keep what the panel says.
+struct Pane {
+    /// The rest of the address, kept when the pane is applied.
+    kept: Vec<(String, String)>,
+    kind: String,
+    legend: String,
+    stack: String,
+    diagnostics: String,
+}
+
+/// Lays the choices of the `show-` address parameters over a panel.
+fn shown_as(panel: &mut Value, params: &HashMap<String, String>) {
+    let chosen = |key: &str, known: &[&str]| params.get(key).filter(|v| known.contains(&v.as_str())).cloned();
+    if let Some(kind) = chosen("show-type", &["timeseries", "barchart", "stat", "table"]) {
+        panel["type"] = json!(kind);
+    }
+    if let Some(legend) = chosen("show-legend", &["bottom", "right", "hidden"]) {
+        panel["options"]["legend"]["showLegend"] = json!(legend != "hidden");
+        if legend != "hidden" {
+            panel["options"]["legend"]["placement"] = json!(legend);
+        }
+    }
+    if let Some(stack) = chosen("show-stack", &["none", "normal", "percent"]) {
+        panel["fieldConfig"]["defaults"]["custom"]["stacking"]["mode"] = json!(stack);
+    }
+}
+
 // ---- view
 
 #[derive(Template)]
@@ -1095,6 +1122,9 @@ struct View {
     panels: Vec<PanelView>,
     /// Panels the rules hide, as (title, editor address).
     left_out: Vec<(String, String)>,
+    pane: Option<Pane>,
+    /// The download of the whole dashboard's queries and errors.
+    diagnostics: String,
     views: Vec<saved_views::View>,
     /// (uid, title) of the notebooks the panel shown alone can go into.
     notebooks: Vec<(String, String)>,
@@ -1314,6 +1344,7 @@ async fn screen(
             };
             let mut panel = vars.apply(found);
             panel["gridPos"]["w"] = json!(24);
+            shown_as(&mut panel, &params);
             // Asked for by itself, a panel shows whatever its rules say.
             vec![layout::Placed {
                 panel,
@@ -1470,6 +1501,7 @@ async fn screen(
         key == "viewPanel"
             || key == "panelId"
             || key == "dtab"
+            || key.starts_with("show-")
             || table::owns(key)
             || ["var-", "row-", "ann-"].iter().any(|p| key.starts_with(p))
     };
@@ -1602,6 +1634,29 @@ async fn screen(
     };
     let take = one.clone().filter(|_| !notebooks.is_empty());
     let take = take.map(|panel| (panel, base.url(&format!("/d/{uid}/notebook"))));
+    // The pane of one panel: how it is shown, for this view only.
+    let pane = one.clone().map(|id| {
+        let now = |key: &str| params.get(key).cloned().unwrap_or_default();
+        let kept: Vec<(String, String)> = pairs.iter().filter(|(k, _)| !k.starts_with("show-")).cloned().collect();
+        let full = format!(
+            "from={}&to={}&panel={}",
+            encode(&when.from),
+            encode(&when.to),
+            encode(&id)
+        );
+        Pane {
+            kept,
+            kind: now("show-type"),
+            legend: now("show-legend"),
+            stack: now("show-stack"),
+            diagnostics: base.url(&format!("/d/{uid}/diagnostics?{full}{picked}")),
+        }
+    });
+    let diagnostics = base.url(&format!(
+        "/d/{uid}/diagnostics?from={}&to={}{picked}",
+        encode(&when.from),
+        encode(&when.to)
+    ));
     let share = Share {
         link: format!("{path}?{fixed}"),
         export: base.url(&format!("/dashboard/export/{uid}")),
@@ -1659,6 +1714,8 @@ async fn screen(
             panels,
             left_out,
             views,
+            pane,
+            diagnostics,
             notebooks,
             take,
             views_action: base.url(&format!("/d/{uid}/views")),

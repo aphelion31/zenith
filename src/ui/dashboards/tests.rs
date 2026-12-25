@@ -835,6 +835,24 @@ async fn defaults_fill_new_dashboards_and_a_filter_that_misses_says_so(pool: PgP
 }
 
 #[sqlx::test]
+async fn one_panel_is_shown_another_way_and_its_queries_downloaded(pool: PgPool) {
+    source(&pool).await;
+    let panel = json!({ "id": 1, "type": "timeseries", "title": "Walk", "gridPos": {}, "targets": [{}] });
+    save(&pool, json!({ "uid": "p", "title": "Pane", "panels": [panel] })).await;
+    let (status, _, html) = send(&pool, "user", "/d/p?viewPanel=1&show-type=table", None).await;
+    assert_eq!(status, 200, "{html}");
+    assert!(
+        html.contains("<table") && html.contains("How this panel is shown"),
+        "{html}"
+    );
+    let (status, _, file) = send(&pool, "superadmin", "/d/p/diagnostics?panel=1", None).await;
+    assert_eq!(status, 200, "{file}");
+    let file: Value = serde_json::from_str(&file).unwrap();
+    assert!(file["panels"][0]["results"][0]["rows"].as_u64() > Some(0), "{file}");
+    assert_eq!(send(&pool, "user", "/d/p/diagnostics", None).await.0, 403);
+}
+
+#[sqlx::test]
 async fn another_org_cannot_see_or_edit_a_dashboard(pool: PgPool) {
     save(&pool, json!({ "uid": "mine", "title": "Mine" })).await;
     let (_, org) = call(&pool, "POST", "/api/orgs", ADMIN, Some(json!({ "name": "Other" }))).await;
