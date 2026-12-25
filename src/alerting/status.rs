@@ -549,6 +549,22 @@ mod tests {
     }
 
     #[sqlx::test]
+    async fn frontend_rule_list_searches_names_and_filters_rule_type(pool: PgPool) {
+        setup(&pool).await;
+        let found = get(
+            &pool,
+            &format!("{RULES}?search.rule_name=replica&search.folder=INFRA&rule_type=alerting"),
+            USER,
+        )
+        .await;
+        let rules = found["data"]["groups"][0]["rules"].as_array().unwrap();
+        assert_eq!(rules.len(), 1);
+        assert_eq!(rules[0]["name"], "Replica lag");
+        let found = get(&pool, &format!("{RULES}?rule_type=recording"), USER).await;
+        assert!(found["data"]["groups"].as_array().unwrap().is_empty());
+    }
+
+    #[sqlx::test]
     async fn rules_show_their_state_and_alerts(pool: PgPool) {
         setup(&pool).await;
         let found = get(&pool, RULES, USER).await;
