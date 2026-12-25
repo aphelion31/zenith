@@ -1148,7 +1148,7 @@ async fn pages_leave_what_provisioning_made_alone(pool: PgPool) {
     let timings = "/api/v1/provisioning/mute-timings";
     assert_eq!(call(&pool, "POST", timings, ADMIN, Some(timing)).await.0, 201);
     let delete = "/alerting/mute-timings/delete?name=nights";
-    let (status, _, html) = send(&pool, "superadmin", delete, Some(String::new())).await;
+    let (status, _, html) = send(&pool, "superadmin", delete, Some("")).await;
     assert_eq!(status, 403, "{html}");
     let kept = call(&pool, "GET", &format!("{timings}/nights"), ADMIN, None).await.1;
     assert_eq!(kept["provenance"], "api");
