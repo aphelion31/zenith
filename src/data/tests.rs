@@ -2168,3 +2168,148 @@ async fn an_azure_audience_replaces_the_usual_one(pool: PgPool) {
     let seen = seen.lock().unwrap().concat();
     assert!(seen.contains("scope=https%3A%2F%2Fown.test%2F.default"), "{seen}");
 }
+
+async fn loaded(pool: &PgPool, uid: &str) -> (super::DataSource, super::Secrets) {
+    let source = super::find_uid(pool, 1, uid).await.unwrap();
+    let secrets = super::Key::from_env().open(&source.owner(), &source.secrets).unwrap();
+    (source, secrets)
+}
+
+fn said(seen: &std::sync::Mutex<Vec<String>>) -> String {
+    std::mem::take(&mut *seen.lock().unwrap()).join("\n")
+}
+
+#[sqlx::test]
+async fn settings_shape_prometheus_and_loki_requests(pool: PgPool) {
+    let (url, seen) = stub(json!({ "status": "success", "data": { "resultType": "matrix", "result": [] } })).await;
+    let mut prom = json!({ "name": "P", "type": "prometheus", "url": url,
+        "jsonData": { "httpMode": "GET", "customQueryParameters": "partial_response=true&x=a%20b" } });
+    let uid = create(&pool, prom.clone()).await;
+    query(
+        &pool,
+        json!([{ "refId": "A", "datasource": { "uid": uid }, "expr": "up" }]),
+    )
+    .await;
+    let sent = said(&seen);
+    // GET carries the query in the address, with the extra parameters and an empty body.
+    assert!(sent.contains("/api/v1/query_range?query=up&"), "{sent}");
+    assert!(sent.contains("partial_response=true&x=a+b  auth="), "{sent}");
+    prom["name"] = json!("P2");
+    prom["type"] = json!("loki");
+    let uid = create(&pool, prom).await;
+    query(
+        &pool,
+        json!([{ "refId": "A", "datasource": { "uid": uid }, "expr": "{a=\"b\"}" }]),
+    )
+    .await;
+    let sent = said(&seen);
+    assert!(sent.contains("partial_response=true"), "{sent}");
+}
+
+#[sqlx::test]
+async fn settings_shape_search_influx_and_profile_requests(pool: PgPool) {
+    let (url, seen) = stub(json!({
+        "hits": { "hits": [{ "_source": { "@timestamp": 1700000001000_i64, "a": "x", "msg": "hello", "sev": "warn" } }] },
+        "results": [{ "series": [
+            { "name": "one", "columns": ["time", "v"], "values": [[1, 2]] },
+            { "name": "two", "columns": ["time", "v"], "values": [[1, 2]] }] }]
+    }))
+    .await;
+    let es = create(
+        &pool,
+        json!({ "name": "E", "type": "elasticsearch", "url": url, "jsonData": {
+            "logMessageField": "msg", "logLevelField": "sev", "maxConcurrentShardRequests": "3" } }),
+    )
+    .await;
+    let logs = json!([{ "refId": "A", "datasource": { "uid": es }, "metrics": [{ "type": "logs", "id": "1" }] }]);
+    let (_, out) = query(&pool, logs).await;
+    let fields = &out["results"]["A"]["frames"][0]["schema"]["fields"];
+    assert_eq!(fields[1]["name"], "msg", "{out}");
+    assert!(fields.to_string().contains("\"level\""), "{out}");
+    let sent = said(&seen);
+    assert!(sent.contains("max_concurrent_shard_requests=3"), "{sent}");
+
+    let influx = create(
+        &pool,
+        json!({ "name": "I", "type": "influxdb", "url": url, "jsonData": { "dbName": "d", "maxSeries": 1 } }),
+    )
+    .await;
+    let (_, out) = query(
+        &pool,
+        json!([{ "refId": "A", "datasource": { "uid": influx }, "rawQuery": true, "query": "SELECT v FROM m" }]),
+    )
+    .await;
+    assert_eq!(out["results"]["A"]["frames"].as_array().unwrap().len(), 1, "{out}");
+    said(&seen);
+
+    let profiles = create(
+        &pool,
+        json!({ "name": "Y", "type": "grafana-pyroscope-datasource", "url": url, "jsonData": { "minStep": "30s" } }),
+    )
+    .await;
+    query(
+        &pool,
+        json!([{ "refId": "A", "datasource": { "uid": profiles }, "queryType": "metrics", "profileTypeId": "cpu" }]),
+    )
+    .await;
+    let sent = said(&seen);
+    assert!(sent.contains("\"step\":30"), "{sent}");
+}
+
+#[sqlx::test]
+async fn settings_shape_cloud_sign_in_and_lookups(pool: PgPool) {
+    let (url, seen) = stub(json!({ "access_token": "tok", "value": [], "Metrics": [] })).await;
+    let made = std::process::Command::new("openssl")
+        .args(["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=zenith"])
+        .args(["-keyout", "/dev/stdout", "-out", "/dev/stdout"])
+        .output()
+        .unwrap();
+    let pem = String::from_utf8(made.stdout).unwrap();
+    let block = |label: &str| {
+        let from = pem.find(&format!("-----BEGIN {label}")).unwrap();
+        let end = format!("-----END {label}-----");
+        pem[from..from + pem[from..].find(&end).unwrap() + end.len()].to_owned()
+    };
+    let (key, certificate) = (block("PRIVATE KEY"), block("CERTIFICATE"));
+    let azure = create(
+        &pool,
+        json!({ "name": "Az", "type": "grafana-azure-monitor-datasource", "url": url,
+            "jsonData": { "azureAuthType": "clientcertificate", "tenantId": "t1", "clientId": "c1",
+                          "subscriptionId": "s1" },
+            "secureJsonData": { "clientCertificate": certificate, "privateKey": key } }),
+    )
+    .await;
+    let (source, secrets) = loaded(&pool, &azure).await;
+    let _ = super::cloud::azure_health(&source, &secrets).await;
+    let sent = said(&seen);
+    assert!(
+        sent.contains("client_assertion=") && sent.contains("jwt-bearer"),
+        "{sent}"
+    );
+
+    let google = create(
+        &pool,
+        json!({ "name": "G", "type": "stackdriver", "url": url,
+            "jsonData": { "clientEmail": "a@b.test", "tokenUri": format!("{url}/own-token") },
+            "secureJsonData": { "privateKey": key } }),
+    )
+    .await;
+    let (source, secrets) = loaded(&pool, &google).await;
+    assert_eq!(super::cloud::google_token(&source, &secrets).await.unwrap(), "tok");
+    let sent = said(&seen);
+    assert!(sent.contains("/own-token "), "{sent}");
+
+    let cw = create(
+        &pool,
+        json!({ "name": "CW", "type": "cloudwatch", "url": url,
+            "jsonData": { "defaultRegion": "eu-west-1", "customMetricsNamespaces": "Mine, Other" },
+            "secureJsonData": { "accessKey": "a", "secretKey": "b" } }),
+    )
+    .await;
+    let (_, out) = query(
+        &pool,
+        json!([{ "refId": "A", "datasource": { "uid": cw }, "queryMode": "Variable", "lookup": "namespaces" }]),
+    )
+    .await;
+    assert_eq!(values(&out, "A"), json!([["Mine", "Other"], ["Mine", "Other"]]));
+}

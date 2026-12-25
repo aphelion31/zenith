@@ -1408,3 +1408,29 @@ async fn change_links(
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod setting_tests {
+    use super::*;
+
+    #[test]
+    fn every_setting_marked_done_has_its_box() {
+        let mut seen = 0;
+        for line in include_str!("../../docs/parity/source-settings.tsv").lines() {
+            let columns: Vec<&str> = line.split('\t').collect();
+            if line.starts_with('#') || columns[2] != "done" {
+                continue;
+            }
+            let kind = match columns[0] {
+                "pyroscope" => "grafana-pyroscope-datasource",
+                "azure" => "grafana-azure-monitor-datasource",
+                other => other,
+            };
+            // Headers have their own numbered rows on every HTTP form.
+            let found = columns[3] == "headers" || extras(kind).iter().any(|setup| setup.0 == columns[3]);
+            assert!(found, "{line}");
+            seen += 1;
+        }
+        assert!(seen > 30);
+    }
+}
