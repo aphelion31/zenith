@@ -3007,6 +3007,35 @@ Filter {} does not apply to this panel	O filtro {} não se aplica a este painel
 [one] {} times	{} vez
 [one] {} more rows are left out.	Mais {} linha foi omitida.
 [one] {} bytes	{} byte
+Keyboard shortcuts	Atalhos de teclado
+Whole dashboard	Painel inteiro
+Earlier	Antes
+Later	Depois
+Type a time range	Digitar um intervalo
+From, such as now-6h, 90m or 2026-12-25 08:00	De, como now-6h, 90m ou 2026-12-25 08:00
+To, such as now	Até, como now
+Copy time range	Copiar intervalo
+Paste time range	Colar intervalo
+Refresh now	Atualizar agora
+automatic	automática
+Automatic, now every {}	Automática, agora a cada {}
+Kiosk mode	Modo quiosque
+Leave kiosk mode	Sair do modo quiosque
+Panels at their own height	Painéis na própria altura
+Fit all panels on the screen	Ajustar todos os painéis à tela
+Open all rows	Abrir todas as linhas
+Close all rows	Fechar todas as linhas
+Link in the light theme	Link no tema claro
+Link in the dark theme	Link no tema escuro
+Share or embed	Compartilhar ou incorporar
+{} of {}, paused	{} de {}, em pausa
+{} of {}, {} seconds here	{} de {}, {} segundos aqui
+Continue	Continuar
+Kiosk mode, only the panels	Modo quiosque, só os painéis
+Hide time and refresh	Ocultar tempo e atualização
+Hide variables	Ocultar variáveis
+Hide links	Ocultar links
+Dashboards in order, one per line: a uid, or tag:name. Its own time goes after a semicolon: one; 30s	Painéis em ordem, um por linha: um uid ou tag:nome. O tempo próprio vem depois de um ponto e vírgula: one; 30s
 # script
 That did not work, what you see may be old. Reload the page.	Não funcionou, o que você vê pode estar desatualizado. Recarregue a página.
 local time	hora local
@@ -3032,3 +3061,11 @@ Choose an uploaded picture	Escolher uma imagem enviada
 Use the address in the box	Usar o endereço da caixa
 Uploaded pictures	Imagens enviadas
 About this panel	Sobre este painel
+Keyboard shortcuts	Atalhos de teclado
+On this page	Nesta página
+On the panel under the pointer	No painel sob o ponteiro
+Use these keys	Usar estas teclas
+Close	Fechar
+Time range copied.	Intervalo copiado.
+The browser did not allow copying.	O navegador não permitiu copiar.
+There is no time range on the clipboard.	Não há intervalo na área de transferência.

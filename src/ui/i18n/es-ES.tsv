@@ -3007,6 +3007,35 @@ Filter {} does not apply to this panel	El filtro {} no se aplica a este panel
 [one] {} times	{} vez
 [one] {} more rows are left out.	Se omite {} fila más.
 [one] {} bytes	{} byte
+Keyboard shortcuts	Atajos de teclado
+Whole dashboard	Panel completo
+Earlier	Antes
+Later	Después
+Type a time range	Escribir un intervalo
+From, such as now-6h, 90m or 2026-12-25 08:00	Desde, como now-6h, 90m o 2026-12-25 08:00
+To, such as now	Hasta, como now
+Copy time range	Copiar intervalo
+Paste time range	Pegar intervalo
+Refresh now	Actualizar ahora
+automatic	automática
+Automatic, now every {}	Automática, ahora cada {}
+Kiosk mode	Modo quiosco
+Leave kiosk mode	Salir del modo quiosco
+Panels at their own height	Paneles a su propia altura
+Fit all panels on the screen	Ajustar todos los paneles a la pantalla
+Open all rows	Abrir todas las filas
+Close all rows	Cerrar todas las filas
+Link in the light theme	Enlace con tema claro
+Link in the dark theme	Enlace con tema oscuro
+Share or embed	Compartir o insertar
+{} of {}, paused	{} de {}, en pausa
+{} of {}, {} seconds here	{} de {}, {} segundos aquí
+Continue	Continuar
+Kiosk mode, only the panels	Modo quiosco, solo los paneles
+Hide time and refresh	Ocultar tiempo y actualización
+Hide variables	Ocultar variables
+Hide links	Ocultar enlaces
+Dashboards in order, one per line: a uid, or tag:name. Its own time goes after a semicolon: one; 30s	Paneles en orden, uno por línea: un uid o tag:nombre. Su propio tiempo va tras un punto y coma: one; 30s
 # script
 That did not work, what you see may be old. Reload the page.	No funcionó; lo que ves puede estar desactualizado. Recarga la página.
 local time	hora local
@@ -3032,3 +3061,11 @@ Choose an uploaded picture	Elegir una imagen subida
 Use the address in the box	Usar la dirección del cuadro
 Uploaded pictures	Imágenes subidas
 About this panel	Acerca de este panel
+Keyboard shortcuts	Atajos de teclado
+On this page	En esta página
+On the panel under the pointer	En el panel bajo el puntero
+Use these keys	Usar estas teclas
+Close	Cerrar
+Time range copied.	Intervalo copiado.
+The browser did not allow copying.	El navegador no permitió copiar.
+There is no time range on the clipboard.	No hay ningún intervalo en el portapapeles.

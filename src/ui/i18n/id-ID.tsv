@@ -3048,6 +3048,35 @@ All	Semua
 Filter {} does not apply to this panel	Filter {} tidak berlaku untuk panel ini
 {}: on	{}: nyala
 {}: off	{}: mati
+Keyboard shortcuts	Pintasan keyboard
+Whole dashboard	Seluruh dashboard
+Earlier	Lebih awal
+Later	Lebih akhir
+Type a time range	Ketik rentang waktu
+From, such as now-6h, 90m or 2026-12-25 08:00	Dari, misalnya now-6h, 90m, atau 2026-12-25 08:00
+To, such as now	Sampai, misalnya now
+Copy time range	Salin rentang waktu
+Paste time range	Tempel rentang waktu
+Refresh now	Segarkan sekarang
+automatic	otomatis
+Automatic, now every {}	Otomatis, sekarang tiap {}
+Kiosk mode	Mode kios
+Leave kiosk mode	Keluar dari mode kios
+Panels at their own height	Panel dengan tinggi aslinya
+Fit all panels on the screen	Muat semua panel di layar
+Open all rows	Buka semua baris
+Close all rows	Tutup semua baris
+Link in the light theme	Tautan dengan tema terang
+Link in the dark theme	Tautan dengan tema gelap
+Share or embed	Bagikan atau sematkan
+{} of {}, paused	{} dari {}, dijeda
+{} of {}, {} seconds here	{} dari {}, {} detik di sini
+Continue	Lanjutkan
+Kiosk mode, only the panels	Mode kios, hanya panel
+Hide time and refresh	Sembunyikan waktu dan penyegaran
+Hide variables	Sembunyikan variabel
+Hide links	Sembunyikan tautan
+Dashboards in order, one per line: a uid, or tag:name. Its own time goes after a semicolon: one; 30s	Dashboard berurutan, satu per baris: uid, atau tag:nama. Waktunya sendiri ditulis setelah titik koma: one; 30s
 # script
 That did not work, what you see may be old. Reload the page.	Gagal, yang kamu lihat mungkin sudah usang. Muat ulang halaman.
 local time	waktu lokal
@@ -3393,3 +3422,11 @@ Colour of features with data	Warna fitur yang punya data
 Unit of the first number of a link	Satuan angka pertama tautan
 Unit of the second number of a link	Satuan angka kedua tautan
 Also rules that are not firing	Juga aturan yang tidak menyala
+Keyboard shortcuts	Pintasan keyboard
+On this page	Di halaman ini
+On the panel under the pointer	Pada panel di bawah penunjuk
+Use these keys	Gunakan tombol ini
+Close	Tutup
+Time range copied.	Rentang waktu disalin.
+The browser did not allow copying.	Browser tidak mengizinkan penyalinan.
+There is no time range on the clipboard.	Tidak ada rentang waktu di papan klip.

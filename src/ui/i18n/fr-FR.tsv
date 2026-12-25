@@ -3007,6 +3007,35 @@ Filter {} does not apply to this panel	Le filtre {} ne s'applique pas à ce pann
 [one] {} times	{} fois
 [one] {} more rows are left out.	{} autre ligne est omise.
 [one] {} bytes	{} octet
+Keyboard shortcuts	Raccourcis clavier
+Whole dashboard	Tableau de bord entier
+Earlier	Plus tôt
+Later	Plus tard
+Type a time range	Saisir une période
+From, such as now-6h, 90m or 2026-12-25 08:00	De, par exemple now-6h, 90m ou 2026-12-25 08:00
+To, such as now	À, par exemple now
+Copy time range	Copier la période
+Paste time range	Coller la période
+Refresh now	Actualiser maintenant
+automatic	automatique
+Automatic, now every {}	Automatique, actuellement toutes les {}
+Kiosk mode	Mode kiosque
+Leave kiosk mode	Quitter le mode kiosque
+Panels at their own height	Panneaux à leur propre hauteur
+Fit all panels on the screen	Ajuster tous les panneaux à l'écran
+Open all rows	Ouvrir toutes les lignes
+Close all rows	Fermer toutes les lignes
+Link in the light theme	Lien avec le thème clair
+Link in the dark theme	Lien avec le thème sombre
+Share or embed	Partager ou intégrer
+{} of {}, paused	{} sur {}, en pause
+{} of {}, {} seconds here	{} sur {}, {} secondes ici
+Continue	Reprendre
+Kiosk mode, only the panels	Mode kiosque, les panneaux seuls
+Hide time and refresh	Masquer la période et l'actualisation
+Hide variables	Masquer les variables
+Hide links	Masquer les liens
+Dashboards in order, one per line: a uid, or tag:name. Its own time goes after a semicolon: one; 30s	Tableaux de bord dans l'ordre, un par ligne : un uid ou tag:nom. Sa propre durée suit un point-virgule : one; 30s
 # script
 That did not work, what you see may be old. Reload the page.	Cela n'a pas fonctionné, l'affichage peut être périmé. Rechargez la page.
 local time	heure locale
@@ -3032,3 +3061,11 @@ Choose an uploaded picture	Choisir une image téléversée
 Use the address in the box	Utiliser l'adresse du champ
 Uploaded pictures	Images téléversées
 About this panel	À propos de ce panneau
+Keyboard shortcuts	Raccourcis clavier
+On this page	Sur cette page
+On the panel under the pointer	Sur le panneau sous le pointeur
+Use these keys	Utiliser ces touches
+Close	Fermer
+Time range copied.	Période copiée.
+The browser did not allow copying.	Le navigateur n'a pas autorisé la copie.
+There is no time range on the clipboard.	Aucune période dans le presse-papiers.

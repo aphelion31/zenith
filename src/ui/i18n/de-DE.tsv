@@ -3007,6 +3007,35 @@ Filter {} does not apply to this panel	Filter {} gilt nicht für dieses Panel
 [one] {} times	{}-mal
 [one] {} more rows are left out.	{} weitere Zeile wird ausgelassen.
 [one] {} bytes	{} Byte
+Keyboard shortcuts	Tastenkürzel
+Whole dashboard	Ganzes Dashboard
+Earlier	Früher
+Later	Später
+Type a time range	Zeitraum eingeben
+From, such as now-6h, 90m or 2026-12-25 08:00	Von, etwa now-6h, 90m oder 2026-12-25 08:00
+To, such as now	Bis, etwa now
+Copy time range	Zeitraum kopieren
+Paste time range	Zeitraum einfügen
+Refresh now	Jetzt aktualisieren
+automatic	automatisch
+Automatic, now every {}	Automatisch, derzeit alle {}
+Kiosk mode	Kioskmodus
+Leave kiosk mode	Kioskmodus verlassen
+Panels at their own height	Panels in eigener Höhe
+Fit all panels on the screen	Alle Panels auf den Bildschirm einpassen
+Open all rows	Alle Zeilen öffnen
+Close all rows	Alle Zeilen schließen
+Link in the light theme	Link im hellen Design
+Link in the dark theme	Link im dunklen Design
+Share or embed	Teilen oder einbetten
+{} of {}, paused	{} von {}, angehalten
+{} of {}, {} seconds here	{} von {}, {} Sekunden hier
+Continue	Fortsetzen
+Kiosk mode, only the panels	Kioskmodus, nur die Panels
+Hide time and refresh	Zeit und Aktualisierung ausblenden
+Hide variables	Variablen ausblenden
+Hide links	Links ausblenden
+Dashboards in order, one per line: a uid, or tag:name. Its own time goes after a semicolon: one; 30s	Dashboards in Reihenfolge, eines je Zeile: eine uid oder tag:Name. Eine eigene Dauer steht nach einem Semikolon: one; 30s
 # script
 That did not work, what you see may be old. Reload the page.	Das hat nicht geklappt, was Sie sehen, kann veraltet sein. Laden Sie die Seite neu.
 local time	Ortszeit
@@ -3148,3 +3177,11 @@ Most connections at once	Höchstzahl gleichzeitiger Verbindungen
 Seconds to wait for a connection	Sekunden Wartezeit auf eine Verbindung
 Certificate authority, PEM	Zertifizierungsstelle, PEM
 Client certificate	Client-Zertifikat
+Keyboard shortcuts	Tastenkürzel
+On this page	Auf dieser Seite
+On the panel under the pointer	Am Panel unter dem Zeiger
+Use these keys	Diese Tasten verwenden
+Close	Schließen
+Time range copied.	Zeitraum kopiert.
+The browser did not allow copying.	Der Browser hat das Kopieren nicht erlaubt.
+There is no time range on the clipboard.	In der Zwischenablage steht kein Zeitraum.
