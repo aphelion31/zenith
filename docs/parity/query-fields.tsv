@@ -112,7 +112,7 @@ cloudwatch	sql.groupBy	n/a	the builder tree the editor turns into sqlExpression,
 cloudwatch	sql.orderBy	n/a	the builder tree the editor turns into sqlExpression, which is what is sent and edited
 cloudwatch	sql.orderByDirection	n/a	the builder tree the editor turns into sqlExpression, which is what is sent and edited
 cloudwatch	sql.limit	n/a	the builder tree the editor turns into sqlExpression, which is what is sent and edited
-cloudwatch	statistics	done	list from before statistic	["Sum"]	{}
+cloudwatch	statistics	n/a	old list form of statistic, read as it is when statistic is absent; the Statistic box writes the new one
 cloudwatch	queryLanguage	done		"PPL"	{"queryMode":"Logs"}
 cloudwatch	queryLanguage	done		"SQL"	{"queryMode":"Logs"}
 cloudwatch	logGroups	done		[{"arn": "arn:aws:logs:eu-west-1:1:log-group:/a", "name": "/a"}]	{"queryMode":"Logs"}
