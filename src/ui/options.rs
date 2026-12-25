@@ -339,6 +339,15 @@ pub struct Look {
     /// What a pie writes on its slices and in its legend.
     pub slice_labels: Vec<String>,
     pub legend_values: Vec<String>,
+    /// A tooltip of a pie that lists every slice, and the order of the slices.
+    pub tip_all: bool,
+    pub slice_order: String,
+    /// A round gauge that shades from threshold to threshold.
+    pub arc_gradient: bool,
+    /// The size of the change of a stat.
+    pub percent_size: &'static str,
+    /// Legend of a bar gauge, shown only when asked for.
+    pub bar_legend: bool,
     /// Values written on bars and state spans: `None` when there is room.
     pub show_values: Option<bool>,
     /// Neighbouring equal states become one span.
@@ -439,6 +448,11 @@ impl Look {
             name_left: options["namePlacement"] == "left",
             slice_labels: words(&options["displayLabels"]),
             legend_values: words(&options["legend"]["values"]),
+            tip_all: options["tooltip"]["mode"] == "multi",
+            slice_order: word(&options["sort"]),
+            arc_gradient: options["effects"]["gradient"] == true,
+            percent_size: size(&options["text"]["percentSize"]),
+            bar_legend: options["legend"]["showLegend"] == true || options["legend"]["isVisible"] == true,
             show_values: match word(&options["showValue"]).as_str() {
                 "always" => Some(true),
                 "never" => Some(false),
@@ -478,6 +492,10 @@ pub struct Column {
     pub kind: String,
     /// Reducers under the column.
     pub footer: Vec<String>,
+    /// `fieldConfig.defaults.custom` as written, for what only a table reads.
+    pub custom: Value,
+    /// Every value offers to show only the rows that hold it.
+    pub narrow: bool,
 }
 
 impl Column {
@@ -485,7 +503,9 @@ impl Column {
         let custom = &defaults["custom"];
         let word = |v: &Value| v.as_str().unwrap_or_default().to_owned();
         Self {
-            hidden: custom["hidden"] == true,
+            custom: custom.clone(),
+            narrow: defaults["filterable"] == true,
+            hidden: custom["hidden"] == true || custom["hideFrom"]["viz"] == true,
             filterable: custom["filterable"] == true,
             style_field: word(&custom["styleField"]),
             inspect: custom["inspect"] == true,
@@ -921,6 +941,23 @@ impl Options {
                 classes[((part.clamp(0.0, 1.0) * classes.len() as f64) as usize).min(classes.len() - 1)]
             }
         })
+    }
+
+    /// Whether the colour depends on the whole series, see `paint_series`.
+    pub fn by_series(&self) -> bool {
+        !self.series_by.is_empty() || self.field_min_max
+    }
+
+    /// The options of a field whose scale is its own readings.
+    pub fn of_series(&self, values: &[Option<f64>]) -> Cow<'_, Self> {
+        if !self.field_min_max || self.min.is_some() || self.max.is_some() {
+            return Cow::Borrowed(self);
+        }
+        let known = values.iter().copied().flatten();
+        let mut own = self.clone();
+        own.min = known.clone().reduce(f64::min);
+        own.max = known.reduce(f64::max);
+        Cow::Owned(own)
     }
 
     /// `paint` for a whole series.

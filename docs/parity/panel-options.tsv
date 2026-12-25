@@ -104,39 +104,39 @@ barchart	options.xTickLabelMaxLength	done	[1]	{}
 barchart	options.xTickLabelRotation	done	[1]	{}	
 barchart	options.xTickLabelSpacing	todo	[0, 1, 3, 40]	{}	
 bargauge	fieldConfig.defaults.actions	done	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
-bargauge	fieldConfig.defaults.color.fixedColor	todo	["red"]	{}	
+bargauge	fieldConfig.defaults.color.fixedColor	done	["red"]	{"fieldConfig.defaults.color.mode": "fixed"}	
 bargauge	fieldConfig.defaults.color.mode	done	["fixed"]	{}	
-bargauge	fieldConfig.defaults.color.seriesBy	todo	["max", "min"]	{}	
+bargauge	fieldConfig.defaults.color.seriesBy	done	["min", "max"]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
 bargauge	fieldConfig.defaults.decimals	done	[3]	{}	
 bargauge	fieldConfig.defaults.displayName	done	["zzname"]	{}	
-bargauge	fieldConfig.defaults.fieldMinMax	todo	[true]	{}	
-bargauge	fieldConfig.defaults.filterable	todo	[true]	{}	
+bargauge	fieldConfig.defaults.fieldMinMax	done	[true]	{}	
+bargauge	fieldConfig.defaults.filterable	n/a	[true]	{}	Only tables, logs and bar charts offer to filter by a value.
 bargauge	fieldConfig.defaults.links	done	[[{"title": "zzlink", "url": "https://example.com/zz"}]]	{}	
 bargauge	fieldConfig.defaults.mappings#range	done	[[{"type": "range", "options": {"from": 0, "to": 1000, "result": {"text": "zzrange", "color": "red"}}}]]	{}	
 bargauge	fieldConfig.defaults.mappings#regex	done	[[{"type": "regex", "options": {"pattern": ".*", "result": {"text": "zzregex", "color": "red"}}}]]	{}	
-bargauge	fieldConfig.defaults.mappings#special	todo	[[{"type": "special", "options": {"match": "null", "result": {"text": "zznull", "color": "red"}}}]]	{}	
+bargauge	fieldConfig.defaults.mappings#special	done	[[{"type": "special", "options": {"match": "null", "result": {"text": "zznull", "color": "red"}}}]]	{"options.reduceOptions.values": true}	
 bargauge	fieldConfig.defaults.mappings#value	done	[[{"type": "value", "options": {"3": {"text": "zzthree", "color": "red"}, "web": {"text": "zzweb"}}}]]	{}	
 bargauge	fieldConfig.defaults.max	done	[900]	{}	
 bargauge	fieldConfig.defaults.min	done	[-900]	{}	
-bargauge	fieldConfig.defaults.noValue	todo	["zzempty"]	{}	
-bargauge	fieldConfig.defaults.thresholds.mode	todo	["percentage"]	{}	
+bargauge	fieldConfig.defaults.noValue	done	["zzempty"]	{"options.reduceOptions.values": true}	
+bargauge	fieldConfig.defaults.thresholds.mode	done	["percentage"]	{"fieldConfig.defaults.thresholds.steps": [{"color": "green", "value": null}, {"color": "red", "value": 5}]}	
 bargauge	fieldConfig.defaults.thresholds.steps	done	[[{"color": "green", "value": null}, {"color": "red", "value": 5}]]	{}	
 bargauge	fieldConfig.defaults.unit	done	["ms"]	{}	
 bargauge	options.displayMode	done	["gradient"]	{}	
-bargauge	options.legend.asTable	todo	[true, false]	{}	
-bargauge	options.legend.calcs	todo	[["zz"], ["max"], ["1h"]]	{}	
-bargauge	options.legend.displayMode	todo	["hidden", "list", "table"]	{}	
-bargauge	options.legend.isVisible	todo	[true, false]	{}	
-bargauge	options.legend.limit	todo	[0, 1, 3, 40]	{}	
-bargauge	options.legend.overflow	todo	["ellipsis", "wrap"]	{}	
-bargauge	options.legend.placement	todo	["bottom", "right"]	{}	
-bargauge	options.legend.showLegend	todo	[true, false]	{}	
-bargauge	options.legend.sortBy	todo	["zz", "max", "1h"]	{}	
-bargauge	options.legend.sortDesc	todo	[true, false]	{}	
-bargauge	options.legend.width	todo	[0, 1, 3, 40]	{}	
+bargauge	options.legend.asTable	done	[true]	{"options.legend.showLegend": true}	
+bargauge	options.legend.calcs	done	[["max"]]	{"options.legend.showLegend": true}	
+bargauge	options.legend.displayMode	done	["table"]	{"options.legend.showLegend": true}	
+bargauge	options.legend.isVisible	done	[true]	{"options.legend.displayMode": "list", "options.legend.isVisible": false}	
+bargauge	options.legend.limit	done	[1]	{"options.legend.showLegend": true}	
+bargauge	options.legend.overflow	done	["ellipsis"]	{"options.legend.showLegend": true}	
+bargauge	options.legend.placement	done	["right"]	{"options.legend.showLegend": true}	
+bargauge	options.legend.showLegend	done	[true]	{"options.legend.showLegend": false}	
+bargauge	options.legend.sortBy	done	["Max"]	{"options.legend.showLegend": true, "options.legend.sortDesc": true}	
+bargauge	options.legend.sortDesc	done	[true]	{"options.legend.showLegend": true, "options.legend.sortBy": "Name"}	
+bargauge	options.legend.width	done	[300]	{"options.legend.showLegend": true, "options.legend.placement": "right"}	
 bargauge	options.maxVizHeight	done	[0]	{}	
 bargauge	options.minVizHeight	done	[0]	{}	
-bargauge	options.minVizWidth	todo	[0, 1, 3, 40]	{}	
+bargauge	options.minVizWidth	done	[40]	{"options.sizing": "manual", "options.orientation": "vertical"}	
 bargauge	options.namePlacement	done	["hidden"]	{}	
 bargauge	options.orientation	done	["vertical"]	{}	
 bargauge	options.reduceOptions.calcs	done	[["max"]]	{}	
@@ -144,8 +144,8 @@ bargauge	options.reduceOptions.fields	done	["zz"]	{}
 bargauge	options.reduceOptions.limit	done	[0]	{}	
 bargauge	options.reduceOptions.values	done	[true]	{}	
 bargauge	options.showUnfilled	done	[false]	{}	
-bargauge	options.sizing	todo	["auto", "manual"]	{}	
-bargauge	options.text.percentSize	todo	[0, 1, 3, 40]	{}	
+bargauge	options.sizing	done	["auto"]	{"options.minVizHeight": 40}	
+bargauge	options.text.percentSize	n/a	[0, 1, 3, 40]	{}	Only a stat writes a change in percent.
 bargauge	options.text.titleSize	done	[0]	{}	
 bargauge	options.text.valueSize	done	[0]	{}	
 bargauge	options.textMode	drawn	["name"]	{}	
@@ -369,32 +369,32 @@ flamegraph	fieldConfig.defaults.thresholds.mode	todo	["percentage"]	{}
 flamegraph	fieldConfig.defaults.thresholds.steps	todo	[[{"color": "green", "value": null}, {"color": "red", "value": 5}]]	{}	
 flamegraph	fieldConfig.defaults.unit	todo	["ms", "percent"]	{}	
 gauge	fieldConfig.defaults.actions	done	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
-gauge	fieldConfig.defaults.color.fixedColor	todo	["red"]	{}	
+gauge	fieldConfig.defaults.color.fixedColor	done	["red"]	{"fieldConfig.defaults.color.mode": "fixed"}	
 gauge	fieldConfig.defaults.color.mode	done	["fixed"]	{}	
-gauge	fieldConfig.defaults.color.seriesBy	todo	["max", "min"]	{}	
+gauge	fieldConfig.defaults.color.seriesBy	done	["min", "max"]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
 gauge	fieldConfig.defaults.decimals	done	[3]	{}	
 gauge	fieldConfig.defaults.displayName	done	["zzname"]	{}	
-gauge	fieldConfig.defaults.fieldMinMax	todo	[true]	{}	
-gauge	fieldConfig.defaults.filterable	todo	[true]	{}	
+gauge	fieldConfig.defaults.fieldMinMax	done	[true]	{}	
+gauge	fieldConfig.defaults.filterable	n/a	[true]	{}	Only tables, logs and bar charts offer to filter by a value.
 gauge	fieldConfig.defaults.links	done	[[{"title": "zzlink", "url": "https://example.com/zz"}]]	{}	
 gauge	fieldConfig.defaults.mappings#range	done	[[{"type": "range", "options": {"from": 0, "to": 1000, "result": {"text": "zzrange", "color": "red"}}}]]	{}	
 gauge	fieldConfig.defaults.mappings#regex	done	[[{"type": "regex", "options": {"pattern": ".*", "result": {"text": "zzregex", "color": "red"}}}]]	{}	
-gauge	fieldConfig.defaults.mappings#special	todo	[[{"type": "special", "options": {"match": "null", "result": {"text": "zznull", "color": "red"}}}]]	{}	
+gauge	fieldConfig.defaults.mappings#special	done	[[{"type": "special", "options": {"match": "null", "result": {"text": "zznull", "color": "red"}}}]]	{"options.reduceOptions.values": true}	
 gauge	fieldConfig.defaults.mappings#value	done	[[{"type": "value", "options": {"3": {"text": "zzthree", "color": "red"}, "web": {"text": "zzweb"}}}]]	{}	
 gauge	fieldConfig.defaults.max	done	[900]	{}	
 gauge	fieldConfig.defaults.min	done	[-900]	{}	
-gauge	fieldConfig.defaults.noValue	todo	["zzempty"]	{}	
-gauge	fieldConfig.defaults.thresholds.mode	todo	["percentage"]	{}	
+gauge	fieldConfig.defaults.noValue	done	["zzempty"]	{"options.reduceOptions.values": true}	
+gauge	fieldConfig.defaults.thresholds.mode	done	["percentage"]	{"fieldConfig.defaults.thresholds.steps": [{"color": "green", "value": null}, {"color": "red", "value": 5}]}	
 gauge	fieldConfig.defaults.thresholds.steps	done	[[{"color": "green", "value": null}, {"color": "red", "value": 5}]]	{}	
 gauge	fieldConfig.defaults.unit	done	["ms"]	{}	
 gauge	options.barShape	done	["rounded"]	{}	
 gauge	options.barWidthFactor	done	[0]	{}	
 gauge	options.effects.barGlow	done	[true]	{}	
 gauge	options.effects.centerGlow	done	[true]	{}	
-gauge	options.effects.gradient	todo	[true, false]	{}	
+gauge	options.effects.gradient	done	[true]	{"fieldConfig.defaults.thresholds.steps": [{"color": "green", "value": null}, {"color": "red", "value": 5}]}	
 gauge	options.endpointMarker	done	["point"]	{}	
-gauge	options.minVizHeight	todo	[0, 1, 3, 40]	{}	
-gauge	options.minVizWidth	todo	[0, 1, 3, 40]	{}	
+gauge	options.minVizHeight	done	[100]	{"options.sizing": "manual", "options.orientation": "horizontal"}	
+gauge	options.minVizWidth	done	[100]	{"options.sizing": "manual", "options.orientation": "vertical"}	
 gauge	options.neutral	done	[1]	{}	
 gauge	options.orientation	done	["vertical"]	{}	
 gauge	options.reduceOptions.calcs	done	[["max"]]	{}	
@@ -402,13 +402,13 @@ gauge	options.reduceOptions.fields	done	["zz"]	{}
 gauge	options.reduceOptions.limit	done	[0]	{}	
 gauge	options.reduceOptions.values	done	[true]	{}	
 gauge	options.segmentCount	done	[3]	{}	
-gauge	options.segmentSpacing	todo	[0, 1, 3, 40]	{}	
+gauge	options.segmentSpacing	done	[1]	{"options.segmentCount": 5}	
 gauge	options.shape	done	["circle"]	{}	
-gauge	options.showThresholdLabels	todo	[true, false]	{}	
-gauge	options.showThresholdMarkers	todo	[true, false]	{}	
-gauge	options.sizing	todo	["auto", "manual"]	{}	
+gauge	options.showThresholdLabels	done	[true]	{"fieldConfig.defaults.thresholds.steps": [{"color": "green", "value": null}, {"color": "red", "value": 5}]}	
+gauge	options.showThresholdMarkers	done	[false]	{"fieldConfig.defaults.thresholds.steps": [{"color": "green", "value": null}, {"color": "red", "value": 5}]}	
+gauge	options.sizing	done	["auto"]	{"options.minVizWidth": 100}	
 gauge	options.sparkline	drawn	[true]	{}	
-gauge	options.text.percentSize	todo	[0, 1, 3, 40]	{}	
+gauge	options.text.percentSize	n/a	[0, 1, 3, 40]	{}	Only a stat writes a change in percent.
 gauge	options.text.titleSize	done	[0]	{}	
 gauge	options.text.valueSize	done	[0]	{}	
 gauge	options.textMode	drawn	["value"]	{}	
@@ -632,16 +632,16 @@ logs	options.allowDownload	done	[true]	{}
 logs	options.controlsStorageKey	todo	["zz", "max", "1h"]	{}	
 logs	options.dedupStrategy	done	["exact"]	{}	
 logs	options.detailsMode	done	["sidebar"]	{}	
-logs	options.displayedFields	todo	[["zz"], ["max"], ["1h"]]	{}	
+logs	options.displayedFields	done	[["host"]]	{}	
 logs	options.enableInfiniteScrolling	done	[true]	{}	
-logs	options.enableLogDetails	todo	[true, false]	{}	
+logs	options.enableLogDetails	done	[false]	{}	
 logs	options.fontSize	done	["small"]	{}	
 logs	options.grammar	n/a	[]	{}	A function or object of code that embeds the panel, never part of a saved dashboard
 logs	options.isFilterLabelActive	n/a	[]	{}	A function or object of code that embeds the panel, never part of a saved dashboard
 logs	options.logLineMenuCustomItems	n/a	[]	{}	A function or object of code that embeds the panel, never part of a saved dashboard
 logs	options.logRowMenuIconsAfter	n/a	[]	{}	A function or object of code that embeds the panel, never part of a saved dashboard
 logs	options.logRowMenuIconsBefore	n/a	[]	{}	A function or object of code that embeds the panel, never part of a saved dashboard
-logs	options.noInteractions	todo	[true, false]	{}	
+logs	options.noInteractions	done	[true]	{}	
 logs	options.onClickFilterLabel	n/a	[]	{}	A function or object of code that embeds the panel, never part of a saved dashboard
 logs	options.onClickFilterOutLabel	n/a	[]	{}	A function or object of code that embeds the panel, never part of a saved dashboard
 logs	options.onClickFilterOutString	n/a	[]	{}	A function or object of code that embeds the panel, never part of a saved dashboard
@@ -652,38 +652,38 @@ logs	options.onLogOptionsChange	n/a	[]	{}	A function or object of code that embe
 logs	options.onNewLogsReceived	n/a	[]	{}	A function or object of code that embeds the panel, never part of a saved dashboard
 logs	options.prettifyLogMessage	done	[true]	{}	
 logs	options.setDisplayedFields	n/a	[]	{}	A function or object of code that embeds the panel, never part of a saved dashboard
-logs	options.showCommonLabels	todo	[true, false]	{}	
+logs	options.showCommonLabels	done	[true]	{}	
 logs	options.showControls	drawn	[true]	{}	
-logs	options.showFieldSelector	todo	[true, false]	{}	
-logs	options.showLabels	todo	[true, false]	{}	
+logs	options.showFieldSelector	done	[true]	{}	
+logs	options.showLabels	done	[false]	{}	
 logs	options.showLevel	done	[false]	{}	
-logs	options.showLogAttributes	todo	[true, false]	{}	
+logs	options.showLogAttributes	done	[false]	{"options.otelFormatting": true}	
 logs	options.showLogContextToggle	todo	[true, false]	{}	
 logs	options.showTime	done	[false]	{}	
 logs	options.sortOrder	done	["Ascending"]	{}	
 logs	options.syntaxHighlighting	done	[true]	{}	
-logs	options.timestampResolution	todo	["ms", "ns"]	{}	
-logs	options.unwrappedColumns	todo	[true, false]	{}	
+logs	options.timestampResolution	done	["ns"]	{}	
+logs	options.unwrappedColumns	done	[true]	{"options.wrapLogMessage": false}	
 logs	options.wrapLogMessage	done	[false]	{}	
 logstable	fieldConfig.defaults.actions	done	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
-logstable	fieldConfig.defaults.color.fixedColor	todo	["red"]	{}	
-logstable	fieldConfig.defaults.color.mode	todo	["fixed", "palette-classic", "thresholds", "continuous-GrYlRd", "shades", "palette-classic-by-name"]	{}	
+logstable	fieldConfig.defaults.color.fixedColor	done	["red"]	{"options.displayedFields": ["host", "took"], "fieldConfig.defaults.color.mode": "fixed"}	
+logstable	fieldConfig.defaults.color.mode	done	["fixed"]	{"options.displayedFields": ["host", "took"], "fieldConfig.defaults.color.fixedColor": "red"}	
 logstable	fieldConfig.defaults.color.seriesBy	todo	["max", "min"]	{}	
-logstable	fieldConfig.defaults.decimals	todo	[3]	{}	
-logstable	fieldConfig.defaults.displayName	todo	["zzname"]	{}	
+logstable	fieldConfig.defaults.decimals	done	[3]	{"options.displayedFields": ["host", "took"]}	
+logstable	fieldConfig.defaults.displayName	done	["zzname"]	{"options.displayedFields": ["host", "took"]}	
 logstable	fieldConfig.defaults.fieldMinMax	todo	[true]	{}	
 logstable	fieldConfig.defaults.filterable	todo	[true]	{}	
-logstable	fieldConfig.defaults.links	todo	[[{"title": "zzlink", "url": "https://example.com/zz"}]]	{}	
-logstable	fieldConfig.defaults.mappings#range	todo	[[{"type": "range", "options": {"from": 0, "to": 1000, "result": {"text": "zzrange", "color": "red"}}}]]	{}	
-logstable	fieldConfig.defaults.mappings#regex	todo	[[{"type": "regex", "options": {"pattern": ".*", "result": {"text": "zzregex", "color": "red"}}}]]	{}	
-logstable	fieldConfig.defaults.mappings#special	todo	[[{"type": "special", "options": {"match": "null", "result": {"text": "zznull", "color": "red"}}}]]	{}	
-logstable	fieldConfig.defaults.mappings#value	todo	[[{"type": "value", "options": {"3": {"text": "zzthree", "color": "red"}, "web": {"text": "zzweb"}}}]]	{}	
-logstable	fieldConfig.defaults.max	todo	[900]	{}	
-logstable	fieldConfig.defaults.min	todo	[-900]	{}	
-logstable	fieldConfig.defaults.noValue	todo	["zzempty"]	{}	
-logstable	fieldConfig.defaults.thresholds.mode	todo	["percentage"]	{}	
-logstable	fieldConfig.defaults.thresholds.steps	todo	[[{"color": "green", "value": null}, {"color": "red", "value": 5}]]	{}	
-logstable	fieldConfig.defaults.unit	todo	["ms", "percent"]	{}	
+logstable	fieldConfig.defaults.links	done	[[{"title": "zzlink", "url": "https://example.com/zz"}]]	{"options.displayedFields": ["host", "took"]}	
+logstable	fieldConfig.defaults.mappings#range	done	[[{"type": "range", "options": {"from": 0, "to": 1000, "result": {"text": "zzrange", "color": "red"}}}]]	{"options.displayedFields": ["host", "took"]}	
+logstable	fieldConfig.defaults.mappings#regex	done	[[{"type": "regex", "options": {"pattern": ".*", "result": {"text": "zzregex", "color": "red"}}}]]	{"options.displayedFields": ["host", "took"]}	
+logstable	fieldConfig.defaults.mappings#special	done	[[{"type": "special", "options": {"match": "null", "result": {"text": "zznull", "color": "red"}}}]]	{"options.displayedFields": ["zzgone"]}	
+logstable	fieldConfig.defaults.mappings#value	done	[[{"type": "value", "options": {"web": {"text": "zzweb", "color": "red"}}}]]	{"options.displayedFields": ["host", "took"]}	
+logstable	fieldConfig.defaults.max	done	[900]	{"options.displayedFields": ["host", "took"], "fieldConfig.defaults.color.mode": "continuous-GrYlRd", "fieldConfig.defaults.min": -900}	
+logstable	fieldConfig.defaults.min	done	[-900]	{"options.displayedFields": ["host", "took"], "fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
+logstable	fieldConfig.defaults.noValue	done	["zzempty"]	{"options.displayedFields": ["zzgone"]}	
+logstable	fieldConfig.defaults.thresholds.mode	done	["percentage"]	{"options.displayedFields": ["host", "took"], "fieldConfig.defaults.thresholds.steps": [{"color": "green", "value": null}, {"color": "red", "value": 5}], "fieldConfig.defaults.max": 1000}	
+logstable	fieldConfig.defaults.thresholds.steps	done	[[{"color": "green", "value": null}, {"color": "red", "value": 5}]]	{"options.displayedFields": ["host", "took"]}	
+logstable	fieldConfig.defaults.unit	done	["ms"]	{"options.displayedFields": ["host", "took"]}	
 logstable	options.allowDownload	done	[true]	{}	
 logstable	options.buildLinkToLogLine	n/a	[]	{}	A function or object of code that embeds the panel, never part of a saved dashboard
 logstable	options.displayedFields	done	[["zz"]]	{}	
@@ -691,11 +691,11 @@ logstable	options.enableLogDetails	done	[false]	{}
 logstable	options.fieldSelectorWidth	todo	[0, 1, 3, 40]	{}	
 logstable	options.hoverOverflow	done	[true]	{}	
 logstable	options.isLabelFilterActive	n/a	[]	{}	A function or object of code that embeds the panel, never part of a saved dashboard
-logstable	options.logDetailsWidth	todo	[0, 1, 3, 40]	{}	
+logstable	options.logDetailsWidth	done	[40]	{}	
 logstable	options.onClickFilterOutString	n/a	[]	{}	A function or object of code that embeds the panel, never part of a saved dashboard
 logstable	options.onClickFilterString	n/a	[]	{}	A function or object of code that embeds the panel, never part of a saved dashboard
-logstable	options.permalinkedLogId	todo	["zz", "max", "1h"]	{}	
-logstable	options.showControls	todo	[true, false]	{}	
+logstable	options.permalinkedLogId	done	["b"]	{}	
+logstable	options.showControls	done	[true]	{}	
 logstable	options.showCopyLogLink	done	[false]	{}	
 logstable	options.sortOrder	done	["Ascending"]	{}	
 logstable	options.wrapText	done	[true]	{}	
@@ -729,85 +729,85 @@ nodeGraph	options.nodes.mainStatUnit	done	["zz"]	{}
 nodeGraph	options.nodes.secondaryStatUnit	todo	["zz", "max", "1h"]	{}	
 nodeGraph	options.zoomMode	done	["greedy"]	{}	
 piechart	fieldConfig.defaults.actions	done	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
-piechart	fieldConfig.defaults.color.fixedColor	todo	["red"]	{}	
+piechart	fieldConfig.defaults.color.fixedColor	done	["red"]	{"fieldConfig.defaults.color.mode": "fixed"}	
 piechart	fieldConfig.defaults.color.mode	done	["fixed"]	{}	
-piechart	fieldConfig.defaults.color.seriesBy	todo	["max", "min"]	{}	
-piechart	fieldConfig.defaults.custom.hideFrom.legend	todo	[true, false]	{}	
-piechart	fieldConfig.defaults.custom.hideFrom.tooltip	todo	[true, false]	{}	
+piechart	fieldConfig.defaults.color.seriesBy	done	["min", "max"]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
+piechart	fieldConfig.defaults.custom.hideFrom.legend	done	[true]	{}	
+piechart	fieldConfig.defaults.custom.hideFrom.tooltip	done	[true]	{}	
 piechart	fieldConfig.defaults.custom.hideFrom.viz	drawn	[true]	{}	
 piechart	fieldConfig.defaults.decimals	done	[3]	{}	
 piechart	fieldConfig.defaults.displayName	done	["zzname"]	{}	
-piechart	fieldConfig.defaults.fieldMinMax	todo	[true]	{}	
-piechart	fieldConfig.defaults.filterable	todo	[true]	{}	
+piechart	fieldConfig.defaults.fieldMinMax	done	[true]	{"fieldConfig.defaults.color.mode": "continuous-viridis"}	
+piechart	fieldConfig.defaults.filterable	n/a	[true]	{}	Only tables, logs and bar charts offer to filter by a value.
 piechart	fieldConfig.defaults.links	done	[[{"title": "zzlink", "url": "https://example.com/zz"}]]	{}	
 piechart	fieldConfig.defaults.mappings#range	done	[[{"type": "range", "options": {"from": 0, "to": 1000, "result": {"text": "zzrange", "color": "red"}}}]]	{}	
 piechart	fieldConfig.defaults.mappings#regex	done	[[{"type": "regex", "options": {"pattern": ".*", "result": {"text": "zzregex", "color": "red"}}}]]	{}	
-piechart	fieldConfig.defaults.mappings#special	todo	[[{"type": "special", "options": {"match": "null", "result": {"text": "zznull", "color": "red"}}}]]	{}	
+piechart	fieldConfig.defaults.mappings#special	done	[[{"type": "special", "options": {"match": "null", "result": {"text": "zznull", "color": "red"}}}]]	{"options.reduceOptions.values": true}	
 piechart	fieldConfig.defaults.mappings#value	done	[[{"type": "value", "options": {"3": {"text": "zzthree", "color": "red"}, "web": {"text": "zzweb"}}}]]	{}	
-piechart	fieldConfig.defaults.max	todo	[900]	{}	
-piechart	fieldConfig.defaults.min	todo	[-900]	{}	
-piechart	fieldConfig.defaults.noValue	todo	["zzempty"]	{}	
-piechart	fieldConfig.defaults.thresholds.mode	todo	["percentage"]	{}	
-piechart	fieldConfig.defaults.thresholds.steps	todo	[[{"color": "green", "value": null}, {"color": "red", "value": 5}]]	{}	
+piechart	fieldConfig.defaults.max	done	[900]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
+piechart	fieldConfig.defaults.min	done	[-900]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
+piechart	fieldConfig.defaults.noValue	done	["zzempty"]	{"options.reduceOptions.values": true}	
+piechart	fieldConfig.defaults.thresholds.mode	n/a	["percentage"]	{}	A pie offers no thresholds.
+piechart	fieldConfig.defaults.thresholds.steps	n/a	[[{"color": "green", "value": null}, {"color": "red", "value": 5}]]	{}	A pie offers no thresholds.
 piechart	fieldConfig.defaults.unit	done	["ms"]	{}	
 piechart	options.displayLabels	done	[["name"]]	{}	
-piechart	options.legend.asTable	drawn	[true]	{}	
-piechart	options.legend.calcs	todo	[["zz"], ["max"], ["1h"]]	{}	
+piechart	options.legend.asTable	done	[true]	{}	
+piechart	options.legend.calcs	n/a	[["zz"], ["max"], ["1h"]]	{}	A pie legend offers no reducers, so nothing to order by.
 piechart	options.legend.displayMode	done	["hidden"]	{}	
-piechart	options.legend.isVisible	drawn	[false]	{}	
-piechart	options.legend.limit	todo	[0, 1, 3, 40]	{}	
-piechart	options.legend.overflow	todo	["ellipsis", "wrap"]	{}	
+piechart	options.legend.isVisible	done	[false]	{}	
+piechart	options.legend.limit	done	[1]	{}	
+piechart	options.legend.overflow	done	["ellipsis"]	{}	
 piechart	options.legend.placement	done	["bottom"]	{}	
 piechart	options.legend.showLegend	drawn	[false]	{}	
-piechart	options.legend.sortBy	todo	["zz", "max", "1h"]	{}	
-piechart	options.legend.sortDesc	todo	[true, false]	{}	
+piechart	options.legend.sortBy	n/a	["zz", "max", "1h"]	{}	A pie legend offers no reducers, so nothing to order by.
+piechart	options.legend.sortDesc	n/a	[true, false]	{}	A pie legend offers no reducers, so nothing to order by.
 piechart	options.legend.values	done	[["percent"]]	{}	
-piechart	options.legend.width	todo	[0, 1, 3, 40]	{}	
-piechart	options.orientation	todo	["auto", "horizontal", "vertical"]	{}	
+piechart	options.legend.width	done	[300]	{"options.legend.placement": "right"}	
+piechart	options.orientation	n/a	["auto", "horizontal", "vertical"]	{}	A pie has one layout, upstream offers no direction for it.
 piechart	options.pieType	done	["donut"]	{}	
 piechart	options.reduceOptions.calcs	done	[["max"]]	{}	
 piechart	options.reduceOptions.fields	done	["zz"]	{}	
 piechart	options.reduceOptions.limit	done	[0]	{}	
 piechart	options.reduceOptions.values	done	[true]	{}	
-piechart	options.sort	todo	["asc", "desc", "none"]	{}	
-piechart	options.text.percentSize	todo	[0, 1, 3, 40]	{}	
-piechart	options.text.titleSize	todo	[0, 1, 3, 40]	{}	
-piechart	options.text.valueSize	todo	[0, 1, 3, 40]	{}	
-piechart	options.tooltip.hideZeros	todo	[true, false]	{}	
-piechart	options.tooltip.maxHeight	todo	[0, 1, 3, 40]	{}	
-piechart	options.tooltip.maxWidth	todo	[0, 1, 3, 40]	{}	
+piechart	options.sort	done	["asc"]	{}	
+piechart	options.text.percentSize	n/a	[0, 1, 3, 40]	{}	Only a stat writes a change in percent.
+piechart	options.text.titleSize	n/a	[0, 1, 3, 40]	{}	A pie offers no text sizes.
+piechart	options.text.valueSize	n/a	[0, 1, 3, 40]	{}	A pie offers no text sizes.
+piechart	options.tooltip.hideZeros	done	[true]	{"options.tooltip.mode": "multi", "options.reduceOptions.values": true}	
+piechart	options.tooltip.maxHeight	done	[40]	{"options.tooltip.mode": "multi", "options.reduceOptions.values": true}	
+piechart	options.tooltip.maxWidth	done	[40]	{"options.tooltip.mode": "multi", "options.reduceOptions.values": true}	
 piechart	options.tooltip.mode	drawn	["none"]	{}	
-piechart	options.tooltip.sort	todo	["asc", "desc", "none"]	{}	
+piechart	options.tooltip.sort	done	["asc"]	{"options.tooltip.mode": "multi", "options.reduceOptions.values": true}	
 stat	fieldConfig.defaults.actions	done	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
-stat	fieldConfig.defaults.color.fixedColor	todo	["red"]	{}	
+stat	fieldConfig.defaults.color.fixedColor	done	["red"]	{"fieldConfig.defaults.color.mode": "fixed"}	
 stat	fieldConfig.defaults.color.mode	done	["fixed"]	{}	
-stat	fieldConfig.defaults.color.seriesBy	todo	["max", "min"]	{}	
+stat	fieldConfig.defaults.color.seriesBy	done	["min", "max"]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
 stat	fieldConfig.defaults.decimals	done	[3]	{}	
 stat	fieldConfig.defaults.displayName	done	["zzname"]	{}	
-stat	fieldConfig.defaults.fieldMinMax	todo	[true]	{}	
-stat	fieldConfig.defaults.filterable	todo	[true]	{}	
+stat	fieldConfig.defaults.fieldMinMax	done	[true]	{"fieldConfig.defaults.thresholds.mode": "percentage", "fieldConfig.defaults.thresholds.steps": [{"color": "green", "value": null}, {"color": "red", "value": 20}]}	
+stat	fieldConfig.defaults.filterable	n/a	[true]	{}	Only tables, logs and bar charts offer to filter by a value.
 stat	fieldConfig.defaults.links	done	[[{"title": "zzlink", "url": "https://example.com/zz"}]]	{}	
 stat	fieldConfig.defaults.mappings#range	done	[[{"type": "range", "options": {"from": 0, "to": 1000, "result": {"text": "zzrange", "color": "red"}}}]]	{}	
 stat	fieldConfig.defaults.mappings#regex	done	[[{"type": "regex", "options": {"pattern": ".*", "result": {"text": "zzregex", "color": "red"}}}]]	{}	
-stat	fieldConfig.defaults.mappings#special	todo	[[{"type": "special", "options": {"match": "null", "result": {"text": "zznull", "color": "red"}}}]]	{}	
+stat	fieldConfig.defaults.mappings#special	done	[[{"type": "special", "options": {"match": "null", "result": {"text": "zznull", "color": "red"}}}]]	{"options.reduceOptions.values": true}	
 stat	fieldConfig.defaults.mappings#value	done	[[{"type": "value", "options": {"3": {"text": "zzthree", "color": "red"}, "web": {"text": "zzweb"}}}]]	{}	
-stat	fieldConfig.defaults.max	todo	[900]	{}	
-stat	fieldConfig.defaults.min	todo	[-900]	{}	
-stat	fieldConfig.defaults.noValue	todo	["zzempty"]	{}	
-stat	fieldConfig.defaults.thresholds.mode	todo	["percentage"]	{}	
+stat	fieldConfig.defaults.max	done	[900]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
+stat	fieldConfig.defaults.min	done	[-900]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
+stat	fieldConfig.defaults.noValue	done	["zzempty"]	{"options.reduceOptions.values": true}	
+stat	fieldConfig.defaults.thresholds.mode	done	["percentage"]	{"fieldConfig.defaults.thresholds.steps": [{"color": "green", "value": null}, {"color": "red", "value": 5}]}	
 stat	fieldConfig.defaults.thresholds.steps	done	[[{"color": "green", "value": null}, {"color": "red", "value": 5}]]	{}	
 stat	fieldConfig.defaults.unit	done	["ms"]	{}	
 stat	options.colorMode	done	["background"]	{}	
 stat	options.graphMode	done	["area"]	{}	
 stat	options.justifyMode	done	["center"]	{}	
 stat	options.orientation	done	["horizontal"]	{}	
-stat	options.percentChangeColorMode	todo	["inverted", "same_as_value", "standard"]	{}	
+stat	options.percentChangeColorMode	done	["inverted", "same_as_value", "standard"]	{"options.showPercentChange": true}	
 stat	options.reduceOptions.calcs	done	[["max"]]	{}	
 stat	options.reduceOptions.fields	done	["zz"]	{}	
-stat	options.reduceOptions.limit	todo	[0, 1, 3, 40]	{}	
+stat	options.reduceOptions.limit	done	[1]	{"options.reduceOptions.values": true}	
 stat	options.reduceOptions.values	done	[true]	{}	
 stat	options.showPercentChange	done	[true]	{}	
-stat	options.text.percentSize	todo	[0, 1, 3, 40]	{}	
+stat	options.text.percentSize	done	[40]	{"options.showPercentChange": true}	
 stat	options.text.titleSize	done	[0]	{}	
 stat	options.text.valueSize	done	[0]	{}	
 stat	options.textMode	done	["name"]	{}	
@@ -938,58 +938,57 @@ status-history	options.tooltip.maxWidth	todo	[0, 1, 3, 40]	{}
 status-history	options.tooltip.mode	todo	["multi", "none", "single"]	{}	
 status-history	options.tooltip.sort	todo	["asc", "desc", "none"]	{}	
 table	fieldConfig.defaults.actions	done	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
-table	fieldConfig.defaults.color.fixedColor	todo	["red"]	{}	
-table	fieldConfig.defaults.color.mode	done	["fixed"]	{}	
-table	fieldConfig.defaults.color.seriesBy	todo	["max", "min"]	{}	
+table	fieldConfig.defaults.color.fixedColor	done	["red"]	{"fieldConfig.defaults.custom.cellOptions.type": "color-text", "fieldConfig.defaults.color.mode": "fixed"}	
+table	fieldConfig.defaults.color.mode	done	["fixed"]	{"fieldConfig.defaults.custom.cellOptions.type": "color-text"}	
+table	fieldConfig.defaults.color.seriesBy	done	["min", "max"]	{"fieldConfig.defaults.custom.cellOptions.type": "color-text", "fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
 table	fieldConfig.defaults.custom.align	done	["left"]	{}	
-table	fieldConfig.defaults.custom.cellOptions	todo	[]	{}	
 table	fieldConfig.defaults.custom.displayMode	drawn	["color-background"]	{}	
 table	fieldConfig.defaults.custom.filterable	done	[true]	{}	
 table	fieldConfig.defaults.custom.footer.reducers	done	[["zz"]]	{}	
-table	fieldConfig.defaults.custom.hideFrom.legend	todo	[true, false]	{}	
-table	fieldConfig.defaults.custom.hideFrom.tooltip	todo	[true, false]	{}	
-table	fieldConfig.defaults.custom.hideFrom.viz	todo	[true, false]	{}	
-table	fieldConfig.defaults.custom.hideHeader	todo	[true, false]	{}	
-table	fieldConfig.defaults.custom.hideable	todo	[true, false]	{}	
+table	fieldConfig.defaults.custom.hideFrom.legend	n/a	[true, false]	{}	A table has no legend or chart tooltip.
+table	fieldConfig.defaults.custom.hideFrom.tooltip	n/a	[true, false]	{}	A table has no legend or chart tooltip.
+table	fieldConfig.defaults.custom.hideFrom.viz	done	[true]	{}	
+table	fieldConfig.defaults.custom.hideHeader	done	[true]	{}	
+table	fieldConfig.defaults.custom.hideable	done	[false]	{"options.showColumnsSidebar": true}	
 table	fieldConfig.defaults.custom.inspect	done	[true]	{}	
-table	fieldConfig.defaults.custom.minWidth	todo	[0, 1, 3, 40]	{}	
-table	fieldConfig.defaults.custom.sortable	todo	[true, false]	{}	
-table	fieldConfig.defaults.custom.styleField	todo	["zz", "max", "1h"]	{}	
-table	fieldConfig.defaults.custom.tooltip.field	todo	["zz", "max", "1h"]	{}	
-table	fieldConfig.defaults.custom.tooltip.placement	todo	["auto", "bottom", "left", "right", "top"]	{}	
+table	fieldConfig.defaults.custom.minWidth	done	[40]	{}	
+table	fieldConfig.defaults.custom.sortable	done	[false]	{}	
+table	fieldConfig.defaults.custom.styleField	done	["note"]	{}	
+table	fieldConfig.defaults.custom.tooltip.field	done	["city"]	{}	
+table	fieldConfig.defaults.custom.tooltip.placement	done	["top", "left"]	{"fieldConfig.defaults.custom.tooltip.field": "city"}	
 table	fieldConfig.defaults.custom.width	done	[1]	{}	
-table	fieldConfig.defaults.custom.wrapHeaderText	todo	[true, false]	{}	
-table	fieldConfig.defaults.custom.wrapText	todo	[true, false]	{}	
+table	fieldConfig.defaults.custom.wrapHeaderText	done	[true]	{}	
+table	fieldConfig.defaults.custom.wrapText	done	[true]	{}	
 table	fieldConfig.defaults.decimals	done	[3]	{}	
 table	fieldConfig.defaults.displayName	done	["zzname"]	{}	
-table	fieldConfig.defaults.fieldMinMax	todo	[true]	{}	
-table	fieldConfig.defaults.filterable	todo	[true]	{}	
+table	fieldConfig.defaults.fieldMinMax	done	[true]	{"fieldConfig.defaults.custom.cellOptions.type": "gauge"}	
+table	fieldConfig.defaults.filterable	done	[true]	{}	
 table	fieldConfig.defaults.links	done	[[{"title": "zzlink", "url": "https://example.com/zz"}]]	{}	
 table	fieldConfig.defaults.mappings#range	done	[[{"type": "range", "options": {"from": 0, "to": 1000, "result": {"text": "zzrange", "color": "red"}}}]]	{}	
 table	fieldConfig.defaults.mappings#regex	done	[[{"type": "regex", "options": {"pattern": ".*", "result": {"text": "zzregex", "color": "red"}}}]]	{}	
-table	fieldConfig.defaults.mappings#special	todo	[[{"type": "special", "options": {"match": "null", "result": {"text": "zznull", "color": "red"}}}]]	{}	
+table	fieldConfig.defaults.mappings#special	done	[[{"type": "special", "options": {"match": "null", "result": {"text": "zznull", "color": "red"}}}]]	{}	
 table	fieldConfig.defaults.mappings#value	done	[[{"type": "value", "options": {"3": {"text": "zzthree", "color": "red"}, "web": {"text": "zzweb"}}}]]	{}	
-table	fieldConfig.defaults.max	todo	[900]	{}	
-table	fieldConfig.defaults.min	todo	[-900]	{}	
-table	fieldConfig.defaults.noValue	todo	["zzempty"]	{}	
-table	fieldConfig.defaults.thresholds.mode	todo	["percentage"]	{}	
-table	fieldConfig.defaults.thresholds.steps	done	[[{"color": "green", "value": null}, {"color": "red", "value": 5}]]	{}	
+table	fieldConfig.defaults.max	done	[900]	{"fieldConfig.defaults.custom.cellOptions.type": "gauge"}	
+table	fieldConfig.defaults.min	done	[-900]	{"fieldConfig.defaults.custom.cellOptions.type": "gauge"}	
+table	fieldConfig.defaults.noValue	done	["zzempty"]	{}	
+table	fieldConfig.defaults.thresholds.mode	done	["percentage"]	{"fieldConfig.defaults.custom.cellOptions.type": "color-text", "fieldConfig.defaults.thresholds.steps": [{"color": "green", "value": null}, {"color": "red", "value": 5}]}	
+table	fieldConfig.defaults.thresholds.steps	done	[[{"color": "green", "value": null}, {"color": "red", "value": 5}]]	{"fieldConfig.defaults.custom.cellOptions.type": "color-text"}	
 table	fieldConfig.defaults.unit	done	["ms"]	{}	
 table	options.cellHeight	done	["lg"]	{}	
-table	options.disableKeyboardEvents	todo	[true, false]	{}	
+table	options.disableKeyboardEvents	n/a	[true, false]	{}	The upstream table panel never reads it.
 table	options.enablePagination	done	[true]	{}	
-table	options.frameIndex	todo	[0, 1, 3, 40]	{}	
+table	options.frameIndex	done	[1]	{"targets.1": {"refId": "B", "scenarioId": "raw_frame", "rawFrameContent": "[{\"schema\": {\"fields\": [{\"name\": \"zzb\", \"type\": \"number\"}]}, \"data\": {\"values\": [[42]]}}]"}}	
 table	options.frozenColumns.left	done	[1]	{}	
-table	options.hoverOverflow	todo	[true, false]	{}	
-table	options.maxRowHeight	todo	[0, 1, 3, 40]	{}	
-table	options.pageSize	todo	[0, 1, 3, 40]	{}	
-table	options.showColumnsSidebar	todo	[true, false]	{}	
+table	options.hoverOverflow	n/a	[true, false]	{}	The upstream table panel never reads it, only the logs table does.
+table	options.maxRowHeight	done	[40]	{}	
+table	options.pageSize	done	[1]	{"options.enablePagination": true}	
+table	options.showColumnsSidebar	done	[true]	{}	
 table	options.showHeader	done	[false]	{}	
-table	options.showRowNumbers	todo	[true, false]	{}	
-table	options.showTypeIcons	todo	[true, false]	{}	
-table	options.sortBy.0.desc	todo	[true, false]	{}	
-table	options.sortBy.0.displayName	todo	["zz", "max", "1h"]	{}	
-table	options.zebraStriping	todo	[true, false]	{}	
+table	options.showRowNumbers	done	[true]	{}	
+table	options.showTypeIcons	done	[true]	{}	
+table	options.sortBy.0.desc	done	[true]	{"options.sortBy.0.displayName": "orders"}	
+table	options.sortBy.0.displayName	done	["orders"]	{}	
+table	options.zebraStriping	done	[true]	{}	
 text	options.code.language	todo	["go", "html", "json", "markdown", "plaintext", "sql", "typescript", "xml", "yaml"]	{}	
 text	options.code.showLineNumbers	todo	[true, false]	{}	
 text	options.code.showMiniMap	todo	[true, false]	{}	
@@ -1235,3 +1234,25 @@ xychart	options.tooltip.maxHeight	todo	[0, 1, 3, 40]	{}
 xychart	options.tooltip.maxWidth	todo	[0, 1, 3, 40]	{}	
 xychart	options.tooltip.mode	done	["none"]	{}	
 xychart	options.tooltip.sort	todo	["asc", "desc", "none"]	{}	
+table	fieldConfig.defaults.custom.cellOptions.type#color-text	done	["color-text"]	{"fieldConfig.defaults.thresholds.steps": [{"color": "green", "value": null}, {"color": "red", "value": 5}]}	
+table	fieldConfig.defaults.custom.cellOptions.type#color-background	done	["color-background"]	{"fieldConfig.defaults.thresholds.steps": [{"color": "green", "value": null}, {"color": "red", "value": 5}]}	
+table	fieldConfig.defaults.custom.cellOptions.type#gauge	done	["gauge"]	{}	
+table	fieldConfig.defaults.custom.cellOptions.type#sparkline	done	["sparkline"]	{}	
+table	fieldConfig.defaults.custom.cellOptions.type#json-view	done	["json-view"]	{}	
+table	fieldConfig.defaults.custom.cellOptions.type#pill	done	["pill"]	{}	
+table	fieldConfig.defaults.custom.cellOptions.type#markdown	done	["markdown"]	{}	
+table	fieldConfig.defaults.custom.cellOptions.type#data-links	done	["data-links"]	{"fieldConfig.defaults.links": [{"title": "zzlink", "url": "https://example.com/zz"}]}	
+table	fieldConfig.defaults.custom.cellOptions.type#image	done	["image"]	{}	
+table	fieldConfig.defaults.custom.cellOptions.mode#color-background	done	["basic"]	{"fieldConfig.defaults.custom.cellOptions.type": "color-background"}	
+table	fieldConfig.defaults.custom.cellOptions.applyToRow	done	[true]	{"fieldConfig.defaults.custom.cellOptions.type": "color-background", "fieldConfig.defaults.thresholds.steps": [{"color": "green", "value": null}, {"color": "red", "value": 5}]}	
+table	fieldConfig.defaults.custom.cellOptions.mode#gauge	done	["lcd", "basic"]	{"fieldConfig.defaults.custom.cellOptions.type": "gauge"}	
+table	fieldConfig.defaults.custom.cellOptions.valueDisplayMode	done	["hidden", "text"]	{"fieldConfig.defaults.custom.cellOptions.type": "gauge"}	
+table	fieldConfig.defaults.custom.cellOptions.hideValue	done	[true]	{"fieldConfig.defaults.custom.cellOptions.type": "sparkline"}	
+table	fieldConfig.defaults.custom.cellOptions.lineWidth	done	[4]	{"fieldConfig.defaults.custom.cellOptions.type": "sparkline"}	
+table	fieldConfig.defaults.custom.cellOptions.fillOpacity	done	[60]	{"fieldConfig.defaults.custom.cellOptions.type": "sparkline"}	
+table	fieldConfig.defaults.custom.cellOptions.alt	done	["zzalt"]	{"fieldConfig.defaults.custom.cellOptions.type": "image"}	
+table	fieldConfig.defaults.custom.cellOptions.title	done	["zztitle"]	{"fieldConfig.defaults.custom.cellOptions.type": "image"}	
+table	fieldConfig.defaults.custom.cellOptions.syntaxHighlighting	done	[false]	{"fieldConfig.defaults.custom.cellOptions.type": "json-view"}	
+table	fieldConfig.defaults.custom.cellOptions.dynamicHeight	done	[true]	{"fieldConfig.defaults.custom.cellOptions.type": "markdown"}	
+table	fieldConfig.defaults.custom.cellOptions.type#actions	todo	["actions"]	{}	Buttons inside cells are not drawn yet, the panel shows them.
+table	fieldConfig.defaults.custom.cellOptions.type#geo	todo	["geo"]	{}	Geometry cells are not drawn yet.

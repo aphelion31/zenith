@@ -300,7 +300,7 @@ fn body(out: &mut String, picture: &Picture, theme: &Theme, area: (f64, f64, f64
             let slices = panels::slices(series, options, picture.json["options"]["pieType"] == "donut");
             let radius = (h / 2.0).min(w / 4.0).max(1.0);
             for (i, slice) in slices.iter().enumerate() {
-                let color = COLORS[i % COLORS.len()];
+                let color = COLORS[slice.index % COLORS.len()];
                 let _ = write!(
                     out,
                     r#"<path d="{}" transform="translate({:.1} {:.1}) scale({radius:.1})" fill="{color}"/>"#,

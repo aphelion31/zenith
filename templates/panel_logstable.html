@@ -4,10 +4,10 @@
   {% if let Some(file) = download %}<p><a class="link" href="{{ file }}" download="logs.tsv">Download these lines</a></p>{% endif %}
   <div class="scroll" data-filter="tbody tr" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
     <table class="table logtable{% if wrap %} wrap{% elif overflow %} overflow{% endif %}">
-      <thead><tr><th scope="col">Time</th><th scope="col">Severity</th>{% for c in columns %}<th scope="col" translate="no">{{ c }}</th>{% endfor %}<th scope="col">Line</th>{% if details %}<th scope="col">Labels</th>{% endif %}</tr></thead>
+      <thead><tr><th scope="col">Time</th><th scope="col">Severity</th>{% for c in heads %}<th scope="col" translate="no">{{ c }}</th>{% endfor %}<th scope="col">Line</th>{% if details %}<th scope="col"{% if let Some(w) = details_width %} data-min-width="{{ w }}"{% endif %}>Labels</th>{% endif %}</tr></thead>
       <tbody>
         {% for r in rows %}
-        <tr id="{{ id }}-l{{ r.ms }}"><td>{% if link %}<a href="#{{ id }}-l{{ r.ms }}" title="Link to this line">{% endif %}<span data-t="{{ r.t }}" data-dated>{{ r.at }}</span>{% if link %}</a>{% endif %}</td><td class="{{ r.level }}">{{ r.severity }}</td>{% for c in r.cells %}<td>{{ c }}</td>{% endfor %}<td class="line"><code>{{ r.line }}</code></td>{% if details %}<td>{% if !r.labels.is_empty() %}<details><summary>Show</summary>{% for (k, v) in r.labels %}<div>{{ k }}={{ v }}</div>{% endfor %}</details>{% endif %}</td>{% endif %}</tr>
+        <tr id="{{ id }}-l{{ r.ms }}"{% if r.linked %} class="linked" aria-current="true"{% endif %}><td>{% if link %}<a href="#{{ id }}-l{{ r.ms }}" title="Link to this line">{% endif %}<span data-t="{{ r.t }}" data-dated>{{ r.at }}</span>{% if link %}</a>{% endif %}</td><td class="{{ r.level }}">{{ r.severity }}</td>{% for c in r.cells %}<td{% if !c.class.is_empty() %} class="{{ c.class }}"{% endif %}>{% if c.links.is_empty() %}{{ c.text }}{% else %}{% for l in c.links %}<a class="link" href="{{ l.url }}" title="{{ l.title }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>{% if loop.first %}{{ c.text }}{% else %}{{ l.title }}{% endif %}</a> {% endfor %}{% endif %}</td>{% endfor %}<td class="line"><code>{{ r.line }}</code></td>{% if details %}<td>{% if !r.labels.is_empty() %}<details><summary>Show</summary>{% for (k, v) in r.labels %}<div>{{ k }}={{ v }}</div>{% endfor %}</details>{% endif %}</td>{% endif %}</tr>
         {% endfor %}
       </tbody>
     </table>

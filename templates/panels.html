@@ -1,4 +1,4 @@
-<figure class="zchart">
+<figure class="zchart{% if (kind == "piechart" || kind == "bargauge") && !legend.overflow.is_empty() %} legend-{{ legend.overflow }}{% endif %}"{% if legend.right && !keys.is_empty() || legend.right && !listed.is_empty() %}{% if let Some(w) = legend.width %} data-legend-width="{{ w }}"{% endif %}{% endif %}>
   <figcaption><h3 id="{{ id }}-h" translate="no">{{ title }}</h3>{% if !unit.is_empty() %}<span class="unit">Unit: {{ unit }}</span>{% endif %}</figcaption>
   {% if kind == "gauge" || kind == "bargauge" %}
   {% if bars.is_empty() %}<p class="nodata">No data for this period</p>{% else %}
@@ -7,13 +7,15 @@
     <li{% if look.background && !b.item.level.is_empty() %} class="tint {{ b.item.level }}"{% endif %}>
       <p class="reading"><span class="{% if look.hide_name || kind == "gauge" && look.auto_name && bars.len() == 1 %}sr-only{% else %}{{ look.title_size }}{% endif %}" translate="no">{{ b.item.name }}</span> <strong class="{% if look.hide_value %}sr-only{% else %}{{ look.value_size }}{% if !look.plain %} {{ b.item.level }}{% endif %}{% endif %}" translate="no" data-num>{% match b.item.links.first() %}{% when Some with (l) %}{% if l.one_click %}<a href="{{ l.url }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %} title="{{ l.title }}">{{ b.item.text }}</a>{% else %}{{ b.item.text }}{% endif %}{% else %}{{ b.item.text }}{% endmatch %}</strong>{% if !b.item.words.is_empty() %} <span class="muted" translate="no">{{ b.item.words }}</span>{% endif %}{% for l in b.item.links %}{% if !l.one_click %} <a class="link" href="{{ l.url }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %} translate="no">{{ l.title }}</a>{% endif %}{% endfor %}</p>
       {% if kind == "gauge" %}
-      <svg class="arc{% if look.rounded %} rounded{% endif %}{% if let Some(w) = look.thickness %} w{{ w }}{% endif %}{{ look.glow }}" viewBox="-1.3 -1.3 2.6 {% if look.circle %}2.6{% else %}1.5{% endif %}" aria-hidden="true" focusable="false">
+      <svg{% if let Some(h) = look.meter_height %} height="{{ h }}"{% endif %}{% if let Some(w) = look.meter_width %} width="{{ w }}"{% endif %} class="arc{% if look.rounded %} rounded{% endif %}{% if let Some(w) = look.thickness %} w{{ w }}{% endif %}{{ look.glow }}" viewBox="-1.3 -1.3 2.6 {% if look.circle %}2.6{% else %}1.5{% endif %}" aria-hidden="true" focusable="false">
         {% if look.circle %}
+        {% if look.arc_gradient %}<defs><linearGradient id="{{ id }}-a{{ loop.index0 }}">{% for (offset, level, opacity) in b.stops %}<stop class="{{ level }}" offset="{{ offset }}" stop-color="currentColor" stop-opacity="{{ opacity }}" />{% endfor %}</linearGradient></defs>{% endif %}
         <circle class="track" r="1" />
-        <circle class="fill {{ b.item.level }}" r="1" pathLength="100" stroke-dasharray="{{ b.share }} 100" transform="rotate(-90)" />
+        <circle class="fill {{ b.item.level }}" r="1" pathLength="100" stroke-dasharray="{{ b.share }} 100" transform="rotate(-90)"{% if look.arc_gradient %} stroke="url(#{{ id }}-a{{ loop.index0 }})"{% endif %} />
         {% else %}
+        {% if look.arc_gradient %}<defs><linearGradient id="{{ id }}-a{{ loop.index0 }}">{% for (offset, level, opacity) in b.stops %}<stop class="{{ level }}" offset="{{ offset }}" stop-color="currentColor" stop-opacity="{{ opacity }}" />{% endfor %}</linearGradient></defs>{% endif %}
         <path class="track" d="M-1 0 A1 1 0 0 1 1 0" />
-        {% if !b.arc.is_empty() %}<path class="fill {{ b.item.level }}" d="{{ b.arc }}" />{% endif %}
+        {% if !b.arc.is_empty() %}<path class="fill {{ b.item.level }}" d="{{ b.arc }}"{% if look.arc_gradient %} stroke="url(#{{ id }}-a{{ loop.index0 }})"{% endif %} />{% endif %}
         {% if let Some(cuts) = b.cuts %}<path class="cuts" d="M-1 0 A1 1 0 0 1 1 0" pathLength="100" stroke-dasharray="{{ cuts }}" />{% endif %}
         {% if let Some((x, y)) = b.dot %}<circle class="endpoint" cx="{{ x }}" cy="{{ y }}" r="0.1" />{% endif %}
         {% for (d, level) in b.arc_bands %}{% if !d.is_empty() %}<path class="band {{ level }}" d="{{ d }}" />{% endif %}{% endfor %}
@@ -33,20 +35,30 @@
     </li>
     {% endfor %}
   </ul>
+  {% if !keys.is_empty() %}
+  {% if legend.table || !key_heads.is_empty() %}
+  <table class="table legend-table{% if legend.right %} right{% endif %}">
+    <thead><tr><th scope="col">Series</th>{% for h in key_heads %}<th scope="col">{{ h }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for (level, name, cells) in keys %}<tr><th scope="row" class="{{ level }}" translate="no">{{ name }}</th>{% for c in cells %}<td>{{ c }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+  </table>
+  {% else %}
+  <ul class="legend{% if legend.right %} right{% endif %}">{% for (level, name, cells) in keys %}<li class="{{ level }}" translate="no">{{ name }}</li>{% endfor %}</ul>
+  {% endif %}
+  {% endif %}
   <p class="muted zone range">Scale from {{ min }} to {{ max }}.</p>
   {% endif %}
   {% elif kind == "piechart" %}
   {% if slices.is_empty() %}<p class="nodata">No data for this period</p>{% else %}
   <div class="pie{% if !legend.right %} below{% endif %}">
-    <svg viewBox="-1 -1 2 2" aria-hidden="true" focusable="false">{% for s in slices %}{% if fade %}<radialGradient id="{{ id }}-p{{ loop.index0 }}" class="s{{ s.style }}{% if !s.tone.is_empty() %} {{ s.tone }}{% endif %}" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1"><stop offset="0" stop-color="currentColor" stop-opacity="0.45" /><stop offset="1" stop-color="currentColor" /></radialGradient>{% endif %}<path class="s{{ s.style }}{% if !s.tone.is_empty() %} {{ s.tone }}{% endif %}"{% if fade %} fill="url(#{{ id }}-p{{ loop.index0 }})"{% endif %} d="{{ s.path }}">{% if tips %}<title>{{ s.name }}: {{ s.text }} ({{ s.share }})</title>{% endif %}</path>{% endfor %}{% for s in slices %}{% if !s.label.2.is_empty() %}<text x="{{ s.label.0 }}" y="{{ s.label.1 }}">{{ s.label.2 }}</text>{% endif %}{% endfor %}</svg>
+    <svg viewBox="-1 -1 2 2" aria-hidden="true" focusable="false">{% for s in slices %}{% if fade %}<radialGradient id="{{ id }}-p{{ loop.index0 }}" class="s{{ s.style }}{% if !s.tone.is_empty() %} {{ s.tone }}{% endif %}" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1"><stop offset="0" stop-color="currentColor" stop-opacity="0.45" /><stop offset="1" stop-color="currentColor" /></radialGradient>{% endif %}<path class="s{{ s.style }}{% if !s.tone.is_empty() %} {{ s.tone }}{% endif %}"{% if fade %} fill="url(#{{ id }}-p{{ loop.index0 }})"{% endif %} d="{{ s.path }}">{% if !s.tip.is_empty() %}<title>{{ s.tip }}</title>{% endif %}</path>{% endfor %}{% for s in slices %}{% if !s.label.2.is_empty() %}<text x="{{ s.label.0 }}" y="{{ s.label.1 }}">{{ s.label.2 }}</text>{% endif %}{% endfor %}</svg>
     {% if legend.table && !legend.hidden %}
     <table class="table legend-table">
       <thead><tr><th scope="col">Series</th>{% if legend.value %}<th scope="col">Value</th>{% endif %}{% if legend.percent %}<th scope="col">Share</th>{% endif %}</tr></thead>
-      <tbody>{% for s in slices %}<tr><th scope="row" translate="no"><svg class="key s{{ s.style }}{% if !s.tone.is_empty() %} {{ s.tone }}{% endif %}" width="10" height="10" aria-hidden="true" focusable="false"><rect width="10" height="10" /></svg>{{ s.name }}{% for l in s.links %} <a class="link" href="{{ l.url }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %} translate="no">{{ l.title }}</a>{% endfor %}</th>{% if legend.value %}<td data-num>{{ s.text }}</td>{% endif %}{% if legend.percent %}<td data-num>{{ s.share }}</td>{% endif %}</tr>{% endfor %}</tbody>
+      <tbody>{% for i in listed %}{% let s = &slices[*i] %}<tr><th scope="row" translate="no"><svg class="key s{{ s.style }}{% if !s.tone.is_empty() %} {{ s.tone }}{% endif %}" width="10" height="10" aria-hidden="true" focusable="false"><rect width="10" height="10" /></svg>{{ s.name }}{% for l in s.links %} <a class="link" href="{{ l.url }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %} translate="no">{{ l.title }}</a>{% endfor %}</th>{% if legend.value %}<td data-num>{{ s.text }}</td>{% endif %}{% if legend.percent %}<td data-num>{{ s.share }}</td>{% endif %}</tr>{% endfor %}</tbody>
     </table>
     {% else %}
     <ol{% if legend.hidden %} class="sr-only"{% endif %}>
-      {% for s in slices %}<li translate="no"><svg class="key s{{ s.style }}{% if !s.tone.is_empty() %} {{ s.tone }}{% endif %}" width="10" height="10" aria-hidden="true" focusable="false"><rect width="10" height="10" /></svg>{{ s.name }}{% if legend.value %}: <strong translate="no" data-num>{{ s.text }}</strong>{% endif %}{% if legend.percent %} <span class="muted" translate="no" data-num>{{ s.share }}</span>{% endif %}{% for l in s.links %} <a class="link" href="{{ l.url }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %} translate="no">{{ l.title }}</a>{% endfor %}</li>{% endfor %}
+      {% for i in listed %}{% let s = &slices[*i] %}<li translate="no"><svg class="key s{{ s.style }}{% if !s.tone.is_empty() %} {{ s.tone }}{% endif %}" width="10" height="10" aria-hidden="true" focusable="false"><rect width="10" height="10" /></svg>{{ s.name }}{% if legend.value %}: <strong translate="no" data-num>{{ s.text }}</strong>{% endif %}{% if legend.percent %} <span class="muted" translate="no" data-num>{{ s.share }}</span>{% endif %}{% for l in s.links %} <a class="link" href="{{ l.url }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %} translate="no">{{ l.title }}</a>{% endfor %}</li>{% endfor %}
     </ol>
     {% endif %}
   </div>
@@ -118,11 +130,11 @@
   {% endif %}
   {% else %}
   {% if let Some(l) = logs %}
-  <form class="filter" method="get" role="search">
+  {% if l.interactive %}<form class="filter" method="get" role="search">
     {% for (name, value) in l.hidden %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
     <input class="input" type="search" name="{{ l.name }}" value="{{ l.find }}" aria-label="Lines containing">
     <button class="btn" data-variant="outline" type="submit">Search</button>
-  </form>
+  </form>{% endif %}
   {% if let Some((label, all)) = l.chosen %}<p>Only lines with <code>{{ label }}</code>. <a class="link" href="{{ all }}">Show all labels</a></p>{% endif %}
   {% if !l.common.is_empty() %}<p class="muted">Common labels: {% for (k, v) in l.common %}<code>{{ k }}={{ v }}</code> {% endfor %}</p>{% endif %}
   {% if let Some(file) = l.download %}<p><a class="link" href="{{ file }}" download="logs.tsv">Download these lines</a></p>{% endif %}
@@ -131,7 +143,7 @@
   <div class="scroll" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
     {% if !l.selector.is_empty() %}<details><summary>Fields</summary><ul>{% for (name, on, url) in l.selector %}<li><a class="link" href="{{ url }}"{% if on %} aria-current="true"{% endif %}>{% if on %}Shown: {% endif %}{{ name }}</a></li>{% endfor %}</ul></details>{% endif %}
     <ol class="logs{% if !l.wrap %} nowrap{% endif %}{% if l.small %} small{% endif %}{% if l.columns %} columns{% endif %}{% if l.sidebar %} sidebar{% endif %}"{% if l.infinite %} data-infinite{% endif %}>
-      {% for line in l.lines %}<li class="{{ line.level }}" id="{{ id }}-l{{ line.ms }}">{% if l.time %}<a class="muted" href="#{{ id }}-l{{ line.ms }}" title="Link to this line">{% if let Some(exact) = line.exact %}<span>{{ exact }}</span>{% else %}<span data-t="{{ line.t }}" data-dated>{{ line.at }}</span>{% endif %}</a>{% endif %}{% if l.level && !line.severity.is_empty() %} <strong>{{ line.severity }}</strong>{% endif %} {% if !line.fields.is_empty() %}{% for f in line.fields %}<code class="field">{{ f }}</code> {% endfor %}{% elif !line.tokens.is_empty() %}<code>{% for (class, words) in line.tokens %}{% if class.is_empty() %}{{ words }}{% else %}<span class="{{ class }}">{{ words }}</span>{% endif %}{% endfor %}</code>{% else %}<code>{{ line.text }}</code>{% endif %}{% if line.times > 1 %} <span class="muted">{{ line.times }} times</span>{% endif %}{% if l.labels && !line.labels.is_empty() %} <span class="muted" translate="no">{{ line.labels }}</span>{% endif %}{% if l.details && !(line.filters.is_empty() && line.followed.is_empty()) %}<details><summary>Details</summary><ul>{% for (heading, k, v, url) in line.filters %}<li>{% if !heading.is_empty() %}<strong>{{ heading }}</strong> {% endif %}<code>{{ k }}={{ v }}</code> <a class="link" href="{{ url }}">Only lines with this</a></li>{% endfor %}{% for f in line.followed %}<li><code translate="no">{{ f.field }}={{ f.value }}</code>{% if let Some(jump) = f.jump %} <a class="link" href="{{ jump.url }}"{% if jump.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %} translate="no">{{ jump.title }}</a>{% endif %}</li>{% endfor %}</ul></details>{% endif %}</li>{% endfor %}
+      {% for line in l.lines %}<li class="{{ line.level }}" id="{{ id }}-l{{ line.ms }}">{% if l.time %}<a class="muted"{% if l.interactive %} href="#{{ id }}-l{{ line.ms }}" title="Link to this line"{% endif %}>{% if let Some(exact) = line.exact %}<span>{{ exact }}</span>{% else %}<span data-t="{{ line.t }}" data-dated>{{ line.at }}</span>{% endif %}</a>{% endif %}{% if l.level && !line.severity.is_empty() %} <strong>{{ line.severity }}</strong>{% endif %} {% if !line.fields.is_empty() %}{% for f in line.fields %}<code class="field">{{ f }}</code> {% endfor %}{% elif !line.tokens.is_empty() %}<code>{% for (class, words) in line.tokens %}{% if class.is_empty() %}{{ words }}{% else %}<span class="{{ class }}">{{ words }}</span>{% endif %}{% endfor %}</code>{% else %}<code>{{ line.text }}</code>{% endif %}{% if line.times > 1 %} <span class="muted">{{ line.times }} times</span>{% endif %}{% if l.labels && !line.labels.is_empty() %} <span class="muted" translate="no">{{ line.labels }}</span>{% endif %}{% if l.details && !(line.filters.is_empty() && line.followed.is_empty()) %}<details><summary>Details</summary><ul>{% for (heading, k, v, url) in line.filters %}<li>{% if !heading.is_empty() %}<strong>{{ heading }}</strong> {% endif %}<code>{{ k }}={{ v }}</code>{% if l.interactive %} <a class="link" href="{{ url }}">Only lines with this</a>{% endif %}</li>{% endfor %}{% for f in line.followed %}<li><code translate="no">{{ f.field }}={{ f.value }}</code>{% if let Some(jump) = f.jump %} <a class="link" href="{{ jump.url }}"{% if jump.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %} translate="no">{{ jump.title }}</a>{% endif %}</li>{% endfor %}</ul></details>{% endif %}</li>{% endfor %}
     </ol>
   </div>
   {% endif %}
