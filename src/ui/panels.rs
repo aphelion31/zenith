@@ -29,7 +29,7 @@ mod canvas;
 mod columns;
 mod dashlist;
 mod debug;
-mod fields;
+pub(in crate::ui) mod fields;
 mod flamegraph;
 pub(in crate::ui) mod geolayers;
 pub(in crate::ui) mod geomap;

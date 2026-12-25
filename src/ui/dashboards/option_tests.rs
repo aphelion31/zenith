@@ -15,7 +15,7 @@ use super::{
 };
 use crate::{
     data::query::Range,
-    ui::{panels, table},
+    ui::{chart::Event, panels, table},
 };
 
 const LIST: &str = include_str!("../../../docs/parity/panel-options.tsv");
@@ -58,6 +58,15 @@ async fn drawn(pool: &PgPool, panel: &Value) -> String {
         root: Some(String::new()),
     };
     let account = (1, "Admin".to_owned());
+    // One annotation in the range, so that the options of annotations have something to change.
+    let event = Event {
+        from: RANGE.from / 1000 + 600,
+        to: Some(RANGE.from / 1000 + 1200),
+        text: "zzevent".into(),
+        panel: 0,
+        level: "",
+        filter: None,
+    };
     let view = draw_marked(
         pool.clone(),
         1,
@@ -65,7 +74,7 @@ async fn drawn(pool: &PgPool, panel: &Value) -> String {
         panel.clone(),
         RANGE,
         "p1".into(),
-        (&[], &page),
+        (std::slice::from_ref(&event), &page),
     )
     .await;
     // A note says what is left out, which is no effect of the option.
