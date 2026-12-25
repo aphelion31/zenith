@@ -1,0 +1,90 @@
+{
+ "uid": "library-mixed",
+ "title": "library-mixed",
+ "schemaVersion": 39,
+ "time": {
+  "from": "now-6h",
+  "to": "now"
+ },
+ "panels": [
+  {
+   "id": 1,
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 12,
+    "h": 8
+   },
+   "libraryPanel": {
+    "uid": "lib-old",
+    "name": "Shared"
+   }
+  },
+  {
+   "id": 2,
+   "type": "table",
+   "title": "Mixed",
+   "gridPos": {
+    "x": 0,
+    "y": 16,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "csv_content",
+     "csvContent": "k,v\nfirst,1\n",
+     "datasource": {
+      "type": "testdata",
+      "uid": "test"
+     }
+    },
+    {
+     "refId": "B",
+     "scenarioId": "csv_content",
+     "csvContent": "k,v\nsecond,2\n",
+     "datasource": {
+      "type": "testdata",
+      "uid": "other"
+     }
+    }
+   ],
+   "datasource": {
+    "type": "datasource",
+    "uid": "-- Mixed --"
+   },
+   "transformations": [
+    {
+     "id": "merge",
+     "options": {}
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "type": "table",
+   "title": "Borrowed",
+   "gridPos": {
+    "x": 0,
+    "y": 24,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "panelId": 2,
+     "datasource": {
+      "type": "datasource",
+      "uid": "-- Dashboard --"
+     }
+    }
+   ],
+   "datasource": {
+    "type": "datasource",
+    "uid": "-- Dashboard --"
+   }
+  }
+ ]
+}

@@ -1,0 +1,165 @@
+{
+ "uid": "transform-group",
+ "title": "transform-group",
+ "schemaVersion": 39,
+ "time": {
+  "from": "now-6h",
+  "to": "now"
+ },
+ "panels": [
+  {
+   "id": 1,
+   "type": "table",
+   "title": "Grouped",
+   "gridPos": {
+    "x": 0,
+    "y": 8,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "csv_content",
+     "csvContent": "team,amount\nred,5\nblue,7\nred,11\n"
+    }
+   ],
+   "transformations": [
+    {
+     "id": "groupBy",
+     "options": {
+      "fields": {
+       "team": {
+        "operation": "groupby",
+        "aggregations": []
+       },
+       "amount": {
+        "operation": "aggregate",
+        "aggregations": [
+         "sum",
+         "count"
+        ]
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "type": "table",
+   "title": "Reduced",
+   "gridPos": {
+    "x": 0,
+    "y": 16,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "csv_metric_values",
+     "stringInput": "2,4,9",
+     "alias": "alpha"
+    }
+   ],
+   "transformations": [
+    {
+     "id": "reduce",
+     "options": {
+      "reducers": [
+       "max",
+       "mean"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "type": "table",
+   "title": "Filtered",
+   "gridPos": {
+    "x": 0,
+    "y": 24,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "csv_content",
+     "csvContent": "team,amount\nred,5\nblue,7\nred,11\n"
+    }
+   ],
+   "transformations": [
+    {
+     "id": "filterByValue",
+     "options": {
+      "type": "include",
+      "match": "any",
+      "filters": [
+       {
+        "fieldName": "amount",
+        "config": {
+         "id": "greater",
+         "options": {
+          "value": 6
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "limit",
+     "options": {
+      "limitField": 1
+     }
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "type": "gauge",
+   "title": "Configured",
+   "gridPos": {
+    "x": 0,
+    "y": 32,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "csv_metric_values",
+     "stringInput": "30",
+     "alias": "load"
+    },
+    {
+     "refId": "cfg",
+     "scenarioId": "csv_content",
+     "csvContent": "ceiling,unit\n60,percent\n"
+    }
+   ],
+   "transformations": [
+    {
+     "id": "configFromData",
+     "options": {
+      "configRefId": "cfg",
+      "mappings": [
+       {
+        "fieldName": "ceiling",
+        "handlerKey": "max"
+       },
+       {
+        "fieldName": "unit",
+        "handlerKey": "unit"
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

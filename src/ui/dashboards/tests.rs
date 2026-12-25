@@ -1505,3 +1505,6 @@ async fn a_panel_goes_to_the_library_and_comes_back(pool: PgPool) {
         "{saved}"
     );
 }
+
+#[path = "fixtures_tests.rs"]
+mod fixtures;
