@@ -31,6 +31,7 @@ type Answer = Result<(StatusCode, Json<Value>), Error>;
 
 pub fn router() -> Router<AppState> {
     Router::new()
+        .route("/api/v1/rule/test/grafana", axum::routing::post(grafana_preview))
         .route("/api/ruler/grafana/api/v1/rule/{uid}", get(grafana_rule))
         .route("/api/ruler/grafana/api/v1/rule/{uid}/versions", get(grafana_versions))
         .route("/api/ruler/grafana/api/v1/rules", get(grafana_all))
@@ -57,6 +58,51 @@ pub fn router() -> Router<AppState> {
 async fn grafana_rule(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
     let Json(rule) = super::rules::read(me, State(pool), Path(uid)).await?;
     Ok(Json(grafana_view(rule)?))
+}
+
+async fn grafana_preview(
+    me: Session,
+    State(pool): State<PgPool>,
+    Json(payload): Json<Value>,
+) -> Result<Json<Vec<Value>>, Error> {
+    let bad = || Error::new(StatusCode::BAD_REQUEST, "The preview rule could not be read");
+    let folder = payload["folderUid"]
+        .as_str()
+        .filter(|folder| !folder.is_empty())
+        .ok_or_else(bad)?;
+    super::rules::require_folder(&pool, &me, folder, crate::dashboards::permissions::EDIT).await?;
+    let item = &payload["rule"];
+    let mut definition = item["grafana_alert"].as_object().cloned().ok_or_else(bad)?;
+    if let Some(value) = definition.remove("no_data_state") {
+        definition.insert("noDataState".into(), value);
+    }
+    definition.insert("folderUID".into(), json!(folder));
+    definition.insert("ruleGroup".into(), json!("preview"));
+    for key in ["for", "labels", "annotations"] {
+        if let Some(value) = item.get(key) {
+            definition.insert(key.into(), value.clone());
+        }
+    }
+    let rule: super::rules::Rule = serde_json::from_value(Value::Object(definition)).map_err(|_| bad())?;
+    super::rules::require_sources(&pool, &me, &rule).await?;
+    let now = chrono::Utc::now();
+    let (seen, _) = super::evaluator::observe(&pool, me.org_id, &rule, now, super::evaluator::TIMEOUT).await;
+    let seen = seen.map_err(|error| Error::owned(StatusCode::BAD_REQUEST, error))?;
+    let folder_title = sqlx::query_scalar::<_, String>("SELECT title FROM folder WHERE org_id = $1 AND uid = $2")
+        .bind(me.org_id)
+        .bind(folder)
+        .fetch_optional(&pool)
+        .await?
+        .ok_or_else(bad)?;
+    let alerts = seen
+        .into_iter()
+        .filter(|(_, value)| value.is_some_and(|value| value != 0.0))
+        .map(|(labels, _)| {
+            let (labels, annotations) = rule.texts(&folder_title, &labels, &json!({}));
+            json!({ "labels": labels, "annotations": annotations, "startsAt": now, "endsAt": null, "generatorURL": "" })
+        })
+        .collect();
+    Ok(Json(alerts))
 }
 
 fn grafana_view(rule: super::rules::Rule) -> Result<Value, Error> {
