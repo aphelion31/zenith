@@ -69,12 +69,18 @@ fn the_bytes_say_what_a_file_is_and_svg_loses_what_acts() {
 #[sqlx::test]
 async fn admins_upload_and_the_org_reads_what_cannot_run(pool: PgPool) {
     let png: &[u8] = b"\x89PNG\r\n\x1a\nrest";
-    assert_eq!(send(&pool, "Editor", "/files", Some(("a.png", png))).await.0, 403);
-    assert_eq!(send(&pool, "Admin", "/files", Some(("a.png", b"\x00no"))).await.0, 400);
+    assert_eq!(send(&pool, "user", "/files", Some(("a.png", png))).await.0, 403);
+    assert_eq!(
+        send(&pool, "superadmin", "/files", Some(("a.png", b"\x00no"))).await.0,
+        400
+    );
     let big = vec![b'a'; MAX_FILE + 1];
-    assert_eq!(send(&pool, "Admin", "/files", Some(("a.txt", &big))).await.0, 400);
-    assert_eq!(send(&pool, "Admin", "/files", Some(("<b>.png", png))).await.0, 303);
-    assert_eq!(send(&pool, "Admin", "/files", Some(("again.png", png))).await.0, 303);
+    assert_eq!(send(&pool, "superadmin", "/files", Some(("a.txt", &big))).await.0, 400);
+    assert_eq!(send(&pool, "superadmin", "/files", Some(("<b>.png", png))).await.0, 303);
+    assert_eq!(
+        send(&pool, "superadmin", "/files", Some(("again.png", png))).await.0,
+        303
+    );
 
     let uid: String = sqlx::query_scalar("SELECT uid FROM file")
         .fetch_one(&pool)
@@ -85,7 +91,7 @@ async fn admins_upload_and_the_org_reads_what_cannot_run(pool: PgPool) {
         .await
         .unwrap();
     assert_eq!(meta, 2);
-    let (status, headers, body) = send(&pool, "Viewer", &format!("/files/{uid}"), None).await;
+    let (status, headers, body) = send(&pool, "user", &format!("/files/{uid}"), None).await;
     assert_eq!((status, body.as_slice()), (200, png));
     assert_eq!(headers["content-type"], "image/png");
     assert_eq!(headers["x-content-type-options"], "nosniff");
@@ -93,7 +99,7 @@ async fn admins_upload_and_the_org_reads_what_cannot_run(pool: PgPool) {
         headers["content-security-policy"],
         "default-src 'none'; style-src 'unsafe-inline'; sandbox"
     );
-    let (_, _, html) = send(&pool, "Viewer", "/files", None).await;
+    let (_, _, html) = send(&pool, "user", "/files", None).await;
     let html = String::from_utf8(html).unwrap();
     assert!(
         html.contains(&uid) && !html.contains("<b>.png") && !html.contains("Upload"),
@@ -104,10 +110,13 @@ async fn admins_upload_and_the_org_reads_what_cannot_run(pool: PgPool) {
     // The limit of the server counts every file.
     let limit = sqlx::query("INSERT INTO quota (kind, subject_id, target, max) VALUES ('global', 0, 'file', 1)");
     limit.execute(&pool).await.unwrap();
-    assert_eq!(send(&pool, "Admin", "/files", Some(("b.txt", b"two"))).await.0, 403);
+    assert_eq!(
+        send(&pool, "superadmin", "/files", Some(("b.txt", b"two"))).await.0,
+        403
+    );
 
     let path = format!("/files/{uid}/delete");
-    assert_eq!(send(&pool, "Viewer", &path, Some(("x", b"x"))).await.0, 403);
-    assert_eq!(send(&pool, "Admin", &path, Some(("x", b"x"))).await.0, 303);
-    assert_eq!(send(&pool, "Admin", &format!("/files/{uid}"), None).await.0, 404);
+    assert_eq!(send(&pool, "user", &path, Some(("x", b"x"))).await.0, 403);
+    assert_eq!(send(&pool, "superadmin", &path, Some(("x", b"x"))).await.0, 303);
+    assert_eq!(send(&pool, "superadmin", &format!("/files/{uid}"), None).await.0, 404);
 }
