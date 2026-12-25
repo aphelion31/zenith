@@ -79,6 +79,10 @@
 </ul>
 {% endif %}
 <p><a class="btn" data-variant="outline" href="?tab={{ tab }}&amp;item=new">Add</a></p>
+{% if let Some(used) = used %}
+<h2>Where it is used</h2>
+{% if used.is_empty() %}<p class="muted">Nothing on this dashboard uses it.</p>{% else %}<ul>{% for place in used %}<li translate="no">{{ place }}</li>{% endfor %}</ul>{% endif %}
+{% endif %}
 {% if !fields.is_empty() %}
 <form class="stack" method="post" action="{{ action }}">
   <input type="hidden" name="tab" value="{{ tab }}">

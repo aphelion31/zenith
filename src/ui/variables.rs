@@ -1108,6 +1108,45 @@ fn numbers(fields: &mut Value) {
     }
 }
 
+/// Whether any text inside names the variable.
+fn names(value: &Value, name: &str) -> bool {
+    match value {
+        Value::String(text) => REFERENCE.captures_iter(text).any(|found| {
+            let written = [1, 3, 5].into_iter().find_map(|at| found.get(at));
+            written.is_some_and(|w| w.as_str().split('.').next() == Some(name))
+        }),
+        Value::Array(list) => list.iter().any(|one| names(one, name)),
+        Value::Object(map) => map.values().any(|one| names(one, name)),
+        _ => false,
+    }
+}
+
+/// Where a dashboard uses a variable: the titles of its panels and rows, and the names of its other
+/// variables, annotations and links.
+pub(super) fn used_in(board: &Value, name: &str) -> Vec<String> {
+    let listed = |value: &Value| value.as_array().cloned().unwrap_or_default();
+    let mut places = Vec::new();
+    for panel in listed(&board["panels"]) {
+        // A row holds its folded panels, which are places of their own.
+        let inside = listed(&panel["panels"]);
+        let mut own = panel;
+        if let Some(map) = own.as_object_mut() {
+            map.remove("panels");
+        }
+        places.extend(std::iter::once(own).chain(inside));
+    }
+    for list in ["/templating/list", "/annotations/list", "/links"] {
+        let entries = board.pointer(list).map(listed).unwrap_or_default();
+        places.extend(entries.into_iter().filter(|entry| entry["name"] != name));
+    }
+    let uses = |place: &Value| place["repeat"] == name || names(place, name);
+    let titled = |place: Value| {
+        let title = place["title"].as_str().or(place["name"].as_str());
+        title.filter(|t| !t.is_empty()).unwrap_or("(no name)").to_owned()
+    };
+    places.into_iter().filter(uses).map(titled).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1189,6 +1228,21 @@ mod tests {
         let both = named(r"(?<value>\w+) (?<text>\d)");
         assert_eq!(both, [("1".into(), "web".into())]);
         assert_eq!(named(r"(?<text>\w+)"), [("web".into(), "web".into())]);
+    }
+
+    #[test]
+    fn the_places_that_use_a_variable_are_found() {
+        let board = json!({
+            "panels": [
+                { "title": "Asks", "targets": [{ "expr": "up{job=\"$job\"}" }] },
+                { "title": "Repeats", "repeat": "job" },
+                { "title": "Other", "description": "$jobs" },
+                { "type": "row", "title": "Folded", "panels": [{ "title": "Inside ${job.0}" }] },
+            ],
+            "templating": { "list": [{ "name": "job", "query": "a,b" }, { "name": "pod", "query": "pods([[job]])" }] },
+        });
+        assert_eq!(used_in(&board, "job"), ["Asks", "Repeats", "Inside ${job.0}", "pod"]);
+        assert!(used_in(&board, "pod").is_empty());
     }
 
     #[test]

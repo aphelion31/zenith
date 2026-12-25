@@ -18,7 +18,7 @@ use sqlx::PgPool;
 use super::{
     Base, Shell,
     dashboards::{Source, sources},
-    open, page, problem, query_fields,
+    open, page, problem, query_fields, variables,
 };
 use crate::{
     AppState,
@@ -465,6 +465,8 @@ struct Page {
     items: Vec<String>,
     /// Which entry `fields` belongs to.
     item: Option<usize>,
+    /// Where the shown variable is used.
+    used: Option<Vec<String>>,
     adding: bool,
     versions: Vec<Version>,
     from: i64,
@@ -523,6 +525,7 @@ async fn render(
             inputs: Vec::new(),
             items: Vec::new(),
             item: None,
+            used: None,
             adding: params.get("item").is_some_and(|i| i == "new"),
             versions: Vec::new(),
             from: 0,
@@ -554,6 +557,10 @@ async fn render(
             if let Some(i) = view.item {
                 shown_item = Some(list[i].clone());
                 view.fields = fields;
+                if tab == "variables" {
+                    let name = list[i]["name"].as_str().unwrap_or_default();
+                    view.used = Some(variables::used_in(board, name));
+                }
             } else if view.adding {
                 shown_item = Some(json!({ "enable": true }));
                 view.fields = fields;

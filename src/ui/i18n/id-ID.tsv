@@ -3085,6 +3085,8 @@ Version 1	Versi 1
 Version 2	Versi 2
 Without {}	Tanpa {}
 Split by {}	Pecah menurut {}
+Where it is used	Dipakai di mana
+Nothing on this dashboard uses it.	Tidak ada yang memakainya di dashboard ini.
 # script
 That did not work, what you see may be old. Reload the page.	Gagal, yang kamu lihat mungkin sudah usang. Muat ulang halaman.
 local time	waktu lokal

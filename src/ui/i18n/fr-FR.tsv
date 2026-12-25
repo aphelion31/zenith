@@ -3044,6 +3044,8 @@ Version 1	Version 1
 Version 2	Version 2
 Without {}	Sans {}
 Split by {}	Répartir par {}
+Where it is used	Où elle est utilisée
+Nothing on this dashboard uses it.	Rien sur ce tableau de bord ne l'utilise.
 # script
 That did not work, what you see may be old. Reload the page.	Cela n'a pas fonctionné, l'affichage peut être périmé. Rechargez la page.
 local time	heure locale
