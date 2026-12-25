@@ -14,6 +14,7 @@ const routes = [
   '/playlists', '/playlists/new', '/org', '/org/teams', '/admin/users', '/profile',
 ];
 const servers = ['http://127.0.0.1:3001', 'http://127.0.0.1:3002'];
+const captureTime = new Date();
 const output = 'ui-comparison';
 await mkdir(output, { recursive: true });
 const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
@@ -28,7 +29,7 @@ try {
       const contexts = [];
       for (const baseURL of servers) {
         const context = await browser.newContext({ baseURL, viewport: { width, height: 900 }, colorScheme: theme, timezoneId: 'UTC' });
-        await context.clock.setFixedTime(new Date('2024-01-01T01:00:00Z'));
+        await context.clock.setFixedTime(captureTime);
         await context.addInitScript(() => {
           let seed = 123456789;
           Math.random = () => {
