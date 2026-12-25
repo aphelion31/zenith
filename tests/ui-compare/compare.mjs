@@ -17,7 +17,10 @@ const servers = ['http://127.0.0.1:3001', 'http://127.0.0.1:3002'];
 const output = 'ui-comparison';
 await mkdir(output, { recursive: true });
 const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
-const browser = await chromium.launch({ headless: true, args: ['--disable-lcd-text', '--disable-skia-runtime-opts'] });
+const browser = await chromium.launch({
+  headless: true,
+  args: ['--deterministic-mode', '--disable-gpu', '--disable-lcd-text', '--disable-skia-runtime-opts'],
+});
 const rows = [];
 try {
   for (const theme of ['dark', 'light']) {
@@ -74,7 +77,7 @@ try {
           let pixels = null;
           if (images.every(Boolean)) {
             const diff = new PNG({ width: images[0].width, height: images[0].height });
-            pixels = pixelmatch(images[0].data, images[1].data, diff.data, diff.width, diff.height, { threshold: 0 });
+            pixels = pixelmatch(images[0].data, images[1].data, diff.data, diff.width, diff.height, { threshold: 0, includeAA: true });
             await writeFile(`${output}/${id}-diff.png`, PNG.sync.write(diff));
           }
           rows.push({ route, theme, width, pixels, observations });
