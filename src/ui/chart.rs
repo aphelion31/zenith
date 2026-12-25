@@ -706,14 +706,13 @@ impl Chart {
             .filter(|_| !options.style.tooltip.off && !options.style.tooltip.single)
         {
             plot.hovers = hovers(
-                bar,
+                (bar, plot.axis_time),
                 &names,
                 &shown,
                 &times,
                 &self.unit,
                 &fields,
                 &options.style,
-                plot.axis_time,
             );
             if categories.is_some() {
                 for (hover, t) in plot.hovers.iter_mut().zip(&times) {
@@ -1030,14 +1029,13 @@ fn column(bar: bool, times: &[i64], i: usize, axis: Option<Axis>) -> (f64, f64) 
 
 /// What a pointer resting on a moment reads. Without script the whole column answers.
 fn hovers(
-    bar: bool,
+    (bar, axis): (bool, Option<Axis>),
     names: &[&str],
     data: &[BTreeMap<i64, Option<f64>>],
     times: &[i64],
     unit: &str,
     fields: &[std::borrow::Cow<'_, Options>],
     style: &Style,
-    axis: Option<Axis>,
 ) -> Vec<(String, String, String)> {
     let tooltip = &style.tooltip;
     times
