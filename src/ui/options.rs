@@ -874,6 +874,8 @@ impl Options {
             ("__field.name", field),
             ("__series.name", field),
         ];
+        let shown = self.title(field);
+        vars.push(("__field.displayName", shown.as_str()));
         vars.extend(more.iter().map(|(k, v)| (k.as_str(), v.as_str())));
         let root = |path: &str| format!("{}{path}", self.found.root.as_deref().unwrap_or_default());
         self.links
