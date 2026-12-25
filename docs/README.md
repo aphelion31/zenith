@@ -10,5 +10,7 @@
 | [06.PROVISIONING.md](guide/06.PROVISIONING.md) | Files and Git sync |
 | [07.HTTP-API.md](guide/07.HTTP-API.md) | API overview |
 | [08.BACKUP.md](guide/08.BACKUP.md) | Backup, restore, key rotation |
+| [09.DASHBOARDS.md](guide/09.DASHBOARDS.md) | Dashboards, panels, sharing, playlists, reports |
+| [10.EXPLORE.md](guide/10.EXPLORE.md) | Queries, logs, traces, profiles, notebooks |
 
 [parity/ledger.tsv](parity/ledger.tsv) lists what is built and what is not.
