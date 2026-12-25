@@ -24,8 +24,14 @@ use crate::{
     user_storage,
 };
 
-/// Group, versions with the preferred one first, and its resources as (plural, singular, kind).
-const GROUPS: [(&str, &[&str], &[(&str, &str, &str)]); 4] = [
+/// A group, its versions with the preferred one first, and its resources as (plural, singular, kind).
+type Group = (
+    &'static str,
+    &'static [&'static str],
+    &'static [(&'static str, &'static str, &'static str)],
+);
+
+const GROUPS: [Group; 4] = [
     (
         "dashboard.grafana.app",
         &["v1", "v2"],
@@ -338,7 +344,7 @@ async fn dashboard_delete(
     Path((_, namespace, name)): Path<(String, String, String)>,
 ) -> Result<Json<Value>, Error> {
     within(&me, &namespace)?;
-    store::remove(me, State(pool), Path(name.clone())).await?;
+    let _ = store::remove(me, State(pool), Path(name.clone())).await?;
     Ok(Json(json!({ "kind": "Status", "apiVersion": "v1", "status": "Success",
                     "details": { "name": name }, "message": "Dashboard deleted" })))
 }
@@ -481,7 +487,7 @@ async fn preferences_patch(
     within(&me, &namespace)?;
     let new = serde_json::from_value(body["spec"].clone()).map_err(|_| BAD)?;
     let state = State(pool.clone());
-    match owner(&me, &name)? {
+    let _ = match owner(&me, &name)? {
         Owner::Org => preferences::patch_org(me.clone(), state, Json(new)).await?,
         Owner::Mine => preferences::patch_mine(me.clone(), state, Json(new)).await?,
         Owner::Team(id) => preferences::patch_team(me.clone(), state, Path(id), Json(new)).await?,
