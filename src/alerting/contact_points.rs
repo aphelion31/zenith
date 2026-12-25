@@ -244,6 +244,17 @@ fn valid_uid(uid: &str) -> bool {
     uid.len() <= 40 && uid.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
+/// One receiver of a provisioning file: written when new, rewritten when it is there.
+pub async fn provision(me: Session, pool: PgPool, uid: &str, point: Value) -> anyhow::Result<()> {
+    let point: ContactPoint = serde_json::from_value(point)?;
+    if find(&pool, me.org_id, uid).await.is_ok() {
+        let _ = update(me, State(pool), Path(uid.to_owned()), Json(point)).await?;
+    } else {
+        let _ = create(me, State(pool), Json(point)).await?;
+    }
+    Ok(())
+}
+
 pub async fn create(
     me: Session,
     State(pool): State<PgPool>,
