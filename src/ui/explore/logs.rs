@@ -347,6 +347,26 @@ fn typed(frame: &Frame, row: usize) -> Vec<(String, String, &'static str)> {
     .collect()
 }
 
+/// The other columns of a search document, which has no labels.
+fn columns(frame: &Frame, row: usize) -> Vec<(String, String)> {
+    if !frame.fields.iter().any(|f| f.name == "_index") {
+        return Vec::new();
+    }
+    // The first text column is the line itself.
+    let line = frame.fields.iter().position(|f| matches!(f.values, Values::Text(_)));
+    let others = frame.fields.iter().enumerate().filter(|(at, _)| Some(*at) != line);
+    others
+        .filter_map(|(_, field)| {
+            let value = match &field.values {
+                Values::Text(v) => v.get(row)?.clone()?,
+                Values::Number(v) => (*v.get(row)?)?.to_string(),
+                _ => return None,
+            };
+            Some((field.name.clone(), value))
+        })
+        .collect()
+}
+
 /// How many bytes the source says it read for the lines.
 fn bytes_read(frames: &[(String, Frame)]) -> Option<String> {
     let fields = frames.iter().flat_map(|f| &f.1.fields);
@@ -369,6 +389,7 @@ fn lines(frames: &[(String, Frame)]) -> Vec<Line> {
             let mut pairs = line.pairs;
             let mut kinds = BTreeMap::new();
             let (frame, row) = line.from;
+            pairs.extend(columns(&frames[frame].1, row));
             for (key, value, kind) in typed(&frames[frame].1, row) {
                 pairs.retain(|p| p.0 != key);
                 kinds.insert(key.clone(), kind);
