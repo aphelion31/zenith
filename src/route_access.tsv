@@ -27,6 +27,7 @@ POST	/api/access-control/{resource}/{id}	admin
 POST	/api/access-control/{resource}/{id}/builtInRoles/{role}	admin
 POST	/api/access-control/{resource}/{id}/teams/{team}	admin
 POST	/api/access-control/{resource}/{id}/users/{user}	admin
+POST	/api/admin/provisioning/access-control/reload	server
 POST	/api/admin/provisioning/alerting/reload	server
 POST	/api/admin/provisioning/dashboards/reload	server
 POST	/api/admin/provisioning/datasources/reload	server
@@ -102,15 +103,24 @@ POST	/api/dashboards/variables/promote	editor
 GET	/api/dashboards/variables/shared-clusters	member
 GET	/api/dashboards/variables/shared-clusters/occurrences	member
 POST	/api/dashboards/variables/shared-clusters/rescan	editor
+GET	/api/datasources	member
+POST	/api/datasources	editor
 GET	/api/datasources/correlations	member
+GET	/api/datasources/id/{name}	member
+DELETE	/api/datasources/name/{name}	editor
+GET	/api/datasources/name/{name}	member
 DELETE	/api/datasources/proxy/uid/{uid}/{*path}	editor
 GET	/api/datasources/proxy/uid/{uid}/{*path}	member
 POST	/api/datasources/proxy/uid/{uid}/{*path}	editor
+DELETE	/api/datasources/uid/{uid}	editor
+GET	/api/datasources/uid/{uid}	member
+PUT	/api/datasources/uid/{uid}	editor
 GET	/api/datasources/uid/{uid}/correlations	member
 POST	/api/datasources/uid/{uid}/correlations	editor
 DELETE	/api/datasources/uid/{uid}/correlations/{correlation}	editor
 GET	/api/datasources/uid/{uid}/correlations/{correlation}	member
 PATCH	/api/datasources/uid/{uid}/correlations/{correlation}	editor
+GET	/api/datasources/uid/{uid}/health	member
 GET	/api/datasources/uid/{uid}/lbac/teams	admin
 PUT	/api/datasources/uid/{uid}/lbac/teams	admin
 GET	/api/datasources/uid/{uid}/resources/{*path}	member
@@ -119,6 +129,7 @@ POST	/api/datasources/{uid}/cache	admin
 POST	/api/datasources/{uid}/cache/clean	admin
 POST	/api/datasources/{uid}/cache/disable	admin
 POST	/api/datasources/{uid}/cache/enable	admin
+POST	/api/ds/query	member
 GET	/api/folders	member
 POST	/api/folders	editor
 DELETE	/api/folders/{uid}	editor
@@ -200,6 +211,7 @@ GET	/api/prometheus/grafana/api/v1/rules	member
 GET	/api/prometheus/{uid}/api/v1/rules	member
 GET	/api/public/dashboards/{token}	open
 GET	/api/public/dashboards/{token}/annotations	open
+POST	/api/public/dashboards/{token}/login	open
 POST	/api/public/dashboards/{token}/panels/{panel}/query	open
 GET	/api/query-history	member
 POST	/api/query-history	member
@@ -265,6 +277,7 @@ PUT	/api/teams/{id}/members	admin
 DELETE	/api/teams/{id}/members/{user_id}	admin
 PUT	/api/teams/{id}/members/{user_id}	admin
 GET	/api/teams/{id}/preferences	admin
+PATCH	/api/teams/{id}/preferences	admin
 PUT	/api/teams/{id}/preferences	admin
 GET	/api/user	member
 GET	/api/user/orgs	member

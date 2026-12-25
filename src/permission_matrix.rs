@@ -477,9 +477,8 @@ fn filled(ids: &Value, made: &[(&str, &str, String)], path: &str) -> String {
 /// What a route needs and the body to send it.
 type Table = std::collections::BTreeMap<(String, String), (&'static str, Value)>;
 
-fn table() -> Table {
-    include_str!("route_access.tsv")
-        .lines()
+fn table(text: &'static str) -> Table {
+    text.lines()
         .filter(|line| !line.is_empty() && !line.starts_with('#'))
         .map(|line| {
             let mut columns = line.split('\t');
@@ -539,7 +538,7 @@ fn wrong(need: &str, path: &str, [none, outsider, viewer, editor]: [u16; 4]) -> 
 #[sqlx::test]
 async fn every_api_route_asks_for_what_the_table_says(pool: PgPool) {
     let all = routes();
-    let table = table();
+    let table = table(include_str!("route_access.tsv"));
     let listed: BTreeSet<(String, String)> = table.keys().cloned().collect();
     let new: Vec<_> = all.difference(&listed).collect();
     let gone: Vec<_> = listed.difference(&all).collect();
@@ -635,73 +634,63 @@ fn mend_form(body: &mut Value, complaint: &str) -> bool {
 }
 
 #[sqlx::test]
-async fn discover_pages(pool: PgPool) {
+async fn every_page_asks_for_what_the_table_says(pool: PgPool) {
+    let all = pages();
+    let table = table(include_str!("page_access.tsv"));
+    let listed: BTreeSet<(String, String)> = table.keys().cloned().collect();
+    let new: Vec<_> = all.difference(&listed).collect();
+    let gone: Vec<_> = listed.difference(&all).collect();
+    assert!(new.is_empty(), "add to src/page_access.tsv: {new:?}");
+    assert!(
+        gone.is_empty(),
+        "no longer routes, remove from src/page_access.tsv: {gone:?}"
+    );
+
     setup(&pool).await;
     let ids = ids(&pool).await;
     let made = objects(&pool).await;
-    let all = pages();
-    for (method, path) in pages().iter().chain(&routes()) {
-        if method == "GET" && path.contains('{') {
-            let url = filled(&ids, &made, path);
-            let (status, _) = ask(&pool, method, &url, Some("superadmin"), &Value::Null).await;
-            if status == 404 {
-                println!("MISSING\t{path}\t{url}");
-            }
-        }
-    }
-    let mut answers = std::collections::BTreeMap::<&(String, String), [(u16, String); 6]>::new();
+    let mut answers = std::collections::BTreeMap::<&(String, String), [u16; 4]>::new();
+    let mut problems = Vec::new();
     let before = digest(&pool).await;
+    // The other org first, its admin and a plain member. No session is `None`.
     for (place, who) in [
-        (1, Some("outsider")),
-        (4, Some("stranger")),
-        (0, None),
-        (2, Some("viewer")),
-        (3, Some("editor")),
-        (5, Some("superadmin")),
+        (Some(1), Some("outsider")),
+        (None, Some("stranger")),
+        (Some(0), None),
+        (Some(2), Some("viewer")),
+        (Some(3), Some("editor")),
     ] {
         for method in ["GET", "POST"] {
             for route in all.iter().filter(|(m, _)| m == method) {
                 let (method, path) = route;
+                let url = filled(&ids, &made, path);
                 let mut body = json!({});
                 let mut got = (0, String::new());
                 for _ in 0..20 {
-                    got = ask(&pool, method, &filled(&ids, &made, path), who, &body).await;
+                    got = ask(&pool, method, &url, who, &body).await;
                     if got.0 != 422 || !mend_form(&mut body, &got.1) {
                         break;
                     }
                 }
-                let mark = if got.1.contains(MARK) { "!" } else { "" };
-                let note = if got.0 >= 400 || method == "POST" {
-                    got.1
-                        .split("<main")
-                        .last()
-                        .unwrap_or_default()
-                        .replace(['\n', '\t'], " ")
-                } else {
-                    String::new()
-                };
-                let sent = if body == json!({}) {
-                    String::new()
-                } else {
-                    body.to_string()
-                };
-                answers.entry(route).or_default()[place] = (
-                    got.0,
-                    format!(
-                        "{}{mark}\t{sent}\t{}",
-                        got.0,
-                        note.chars().take(160).collect::<String>()
-                    ),
-                );
+                let other_org = matches!(who, Some("outsider" | "stranger"));
+                if other_org && table[route].0 != "open" && got.1.contains(MARK) {
+                    problems.push(format!("{method} {path}: shows another org what the first one holds"));
+                }
+                if let Some(place) = place {
+                    answers.entry(route).or_default()[place] = got.0;
+                }
             }
         }
-        if place == 4 {
+        if place != Some(0) && place != Some(2) && place != Some(3) {
             assert_eq!(before, digest(&pool).await, "another org changed something");
         }
     }
-    for ((method, path), got) in answers {
-        let statuses: Vec<_> = got.iter().map(|g| g.1.split('\t').next().unwrap()).collect();
-        println!("MATRIX\t{method}\t{path}\t{}\t{}", statuses.join("\t"), got[3].1);
+    for (route, statuses) in answers {
+        let (method, path) = route;
+        let need = table[route].0;
+        for why in wrong(need, path, statuses) {
+            problems.push(format!("{method} {path} needs {need}: {why}, {statuses:?}"));
+        }
     }
-    panic!("discovery");
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
