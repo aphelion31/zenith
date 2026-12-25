@@ -40,7 +40,7 @@ pub fn router() -> Router<AppState> {
         )
         .route(
             "/api/ruler/grafana/api/v1/rules/{namespace}/{group}",
-            get(grafana_group),
+            get(grafana_group).delete(grafana_delete),
         )
         .route("/api/prometheus/{uid}/api/v1/rules", get(evaluated))
         .route("/api/ruler/{uid}/api/v1/rules", get(all))
@@ -165,6 +165,7 @@ async fn grafana_save(
         .as_str()
         .filter(|name| !name.is_empty())
         .ok_or_else(bad)?;
+    super::provenance::unlocked_group(&pool, me.org_id, &namespace, name).await?;
     let interval = payload["interval"]
         .as_str()
         .and_then(super::rules::seconds)
@@ -173,6 +174,13 @@ async fn grafana_save(
     let mut rules = Vec::new();
     for item in payload["rules"].as_array().ok_or_else(bad)? {
         let mut definition = item["grafana_alert"].as_object().cloned().ok_or_else(bad)?;
+        if let Some(uid) = definition
+            .get("uid")
+            .and_then(Value::as_str)
+            .filter(|uid| !uid.is_empty())
+        {
+            super::provenance::unlocked(&pool, me.org_id, "rule", uid).await?;
+        }
         for (from, to) in [
             ("no_data_state", "noDataState"),
             ("exec_err_state", "execErrState"),
@@ -196,6 +204,17 @@ async fn grafana_save(
         rules,
     };
     let _ = super::groups::save(me, State(pool), Path((namespace, name.into())), Json(group)).await?;
+    Ok(StatusCode::ACCEPTED)
+}
+
+async fn grafana_delete(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path((namespace, group)): Path<(String, String)>,
+) -> Result<StatusCode, Error> {
+    super::rules::require_folder(&pool, &me, &namespace, crate::dashboards::permissions::EDIT).await?;
+    super::provenance::unlocked_group(&pool, me.org_id, &namespace, &group).await?;
+    super::groups::remove(me, State(pool), Path((namespace, group))).await?;
     Ok(StatusCode::ACCEPTED)
 }
 
@@ -314,6 +333,10 @@ mod frontend_tests {
                 .0,
             201
         );
+        sqlx::query("DELETE FROM alert_provenance WHERE org_id = 1 AND kind = 'rule' AND key = 'r'")
+            .execute(&pool)
+            .await
+            .unwrap();
         let path = "/api/ruler/grafana/api/v1/rule/r";
         let (status, body) = call(&pool, "GET", path, admin, None).await;
         assert_eq!(status, 200);

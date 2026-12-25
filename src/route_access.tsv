@@ -255,6 +255,7 @@ GET	/api/ruler/grafana/api/v1/rules	member
 GET	/api/ruler/grafana/api/v1/rules/{namespace}	member
 POST	/api/ruler/grafana/api/v1/rules/{namespace}	editor	{"name":"g","interval":"1m","rules":[]}
 GET	/api/ruler/grafana/api/v1/rules/{namespace}/{group}	member
+DELETE	/api/ruler/grafana/api/v1/rules/{namespace}/{group}	editor
 DELETE	/api/ruler/{uid}/api/v1/rules/{namespace}	editor
 GET	/api/ruler/{uid}/api/v1/rules/{namespace}	member
 POST	/api/ruler/{uid}/api/v1/rules/{namespace}	editor	{"name":"g","rules":[{"alert":"a","expr":"up"}]}
