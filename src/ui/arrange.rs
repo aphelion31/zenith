@@ -415,6 +415,10 @@ mod tests {
         let mut linked = source.clone();
         linked["panels"][0]["panels"][0]["libraryPanel"] = json!({"uid":"secret"});
         assert!(copy_panels(&linked, &mut target, &HashSet::from([2])).is_err());
+        let mut rows = json!({"panels":[{"type":"row", "id":3}]});
+        let before = rows.clone();
+        assert!(copy_panels(&source, &mut rows, &HashSet::from([2])).is_err());
+        assert_eq!(rows, before);
     }
 
     #[sqlx::test]
