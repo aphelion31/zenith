@@ -44,7 +44,7 @@ async fn resource(pool: &PgPool, me: &Session, uid: &str) -> Result<Value, Error
     if !found["managedBy"].is_null() {
         annotations["grafana.app/managedBy"] = found["managedBy"].clone();
     }
-    Ok(json!({
+    let mut folder = json!({
         "apiVersion": "folder.grafana.app/v1beta1",
         "kind": "Folder",
         "metadata": {
@@ -58,7 +58,21 @@ async fn resource(pool: &PgPool, me: &Session, uid: &str) -> Result<Value, Error
             "labels": { "grafana.app/deprecatedInternalID": found["id"].to_string() },
         },
         "spec": { "title": found["title"], "description": found["description"].as_str().unwrap_or_default() },
-    }))
+    });
+    // The team that looks after it.
+    if let Some(team) = found["ownerTeamId"].as_i64() {
+        folder["metadata"]["ownerReferences"] = json!([{ "apiVersion": "iam.grafana.app/v0alpha1", "kind": "Team",
+            "name": team.to_string(), "uid": team.to_string(), "controller": true, "blockOwnerDeletion": false }]);
+    }
+    Ok(folder)
+}
+
+/// The team a list of owner references names, 0 for none.
+fn team(references: &Value) -> Result<i64, Error> {
+    match references[0]["uid"].as_str() {
+        Some(uid) => uid.parse().map_err(|_| BAD),
+        None => Ok(0),
+    }
 }
 
 /// The folders right below `parent`, or at the top.
@@ -120,6 +134,7 @@ pub(super) async fn create(
         "title": body["spec"]["title"],
         "description": body["spec"]["description"],
         "parentUid": body["metadata"]["annotations"]["grafana.app/folder"],
+        "ownerTeamId": team(&body["metadata"]["ownerReferences"])?,
     }))?;
     let Json(made) = folders::create(me.clone(), State(pool.clone()), Json(new)).await?;
     let uid = made["uid"].as_str().unwrap_or_default();
@@ -153,8 +168,13 @@ pub(super) async fn change(
         }
     }
     let spec = &body["spec"];
-    if spec["title"].is_string() || spec["description"].is_string() {
-        let change = asked(json!({ "title": spec["title"], "description": spec["description"], "overwrite": true }))?;
+    let owners = &body["metadata"]["ownerReferences"];
+    if spec["title"].is_string() || spec["description"].is_string() || owners.is_array() {
+        let mut change = json!({ "title": spec["title"], "description": spec["description"], "overwrite": true });
+        if owners.is_array() {
+            change["ownerTeamId"] = json!(team(owners)?);
+        }
+        let change = asked(change)?;
         let _ = folders::update(me.clone(), State(pool.clone()), Path(name.clone()), Json(change)).await?;
     }
     Ok(Json(resource(&pool, &me, &name).await?))

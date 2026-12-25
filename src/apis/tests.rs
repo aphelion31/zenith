@@ -286,6 +286,26 @@ async fn folders_are_resources_and_search_lists_them_with_dashboards(pool: PgPoo
     assert_eq!(held["hits"][0]["folder"], name.as_str());
     assert_eq!(held["facets"]["tags"]["terms"][0]["term"], "a");
 
+    // Panel titles and use count when asked.
+    let board = json!({ "metadata": { "name": "used" }, "spec": { "title": "Other", "panels": [
+        { "id": 1, "type": "text", "title": "Latency" }] } });
+    ok(&pool, "POST", BOARDS, board).await;
+    sqlx::query("INSERT INTO dashboard_usage (dashboard_id, day, views) SELECT id, current_date, 7 FROM dashboard WHERE uid = 'used'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let panels = format!("{search}?query=laten&type=dashboard");
+    assert_eq!(ok(&pool, "GET", &panels, Value::Null).await["totalHits"], 0);
+    let panels = format!("{panels}&panelTitleSearch=true");
+    assert_eq!(ok(&pool, "GET", &panels, Value::Null).await["hits"][0]["name"], "used");
+    let most = format!("{search}?type=dashboard&sort=-views_last_30_days&field=views_last_30_days");
+    let most = ok(&pool, "GET", &most, Value::Null).await;
+    assert_eq!(most["hits"][0]["name"], "used");
+    assert_eq!(most["hits"][0]["field"]["views_last_30_days"], 7);
+    assert_eq!(most["hits"][1]["field"]["views_last_30_days"], 0);
+    let least = format!("{search}?type=dashboard&sort=views_total");
+    assert_eq!(ok(&pool, "GET", &least, Value::Null).await["hits"][0]["name"], "held");
+
     let patch = json!({ "spec": { "title": "Renamed" }, "metadata": { "annotations": { "grafana.app/folder": "" } } });
     let moved = ok(&pool, "PATCH", &format!("{base}/{name}"), patch).await;
     assert_eq!(moved["spec"]["title"], "Renamed");
