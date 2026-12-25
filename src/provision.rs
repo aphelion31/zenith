@@ -69,19 +69,38 @@ pub async fn run(pool: &PgPool, secret: &Secret, kind: Kind) -> Vec<String> {
         let lists: &[&str] = match kind {
             Kind::DataSources => &["datasources"],
             Kind::Dashboards => &["providers"],
-            Kind::Alerting => &["muteTimes", "contactPoints", "policies", "groups"],
+            // What is listed for deletion goes first, so that a file can replace it.
+            Kind::Alerting => &[
+                "deleteRules",
+                "resetPolicies",
+                "deleteContactPoints",
+                "deleteMuteTimes",
+                "deleteTemplates",
+                "muteTimes",
+                "templates",
+                "contactPoints",
+                "policies",
+                "groups",
+            ],
             // Teams name roles, so the roles come first.
             Kind::AccessControl => &["roles", "teams"],
         };
         for list in lists {
             for entry in parsed[list].as_array().into_iter().flatten() {
-                let org_id = entry["orgId"].as_i64().unwrap_or(1);
+                // `resetPolicies` lists the organizations themselves.
+                let org_id = entry["orgId"].as_i64().or(entry.as_i64()).unwrap_or(1);
                 let done = match (kind, *list) {
                     (Kind::DataSources, _) => data_source(pool, secret, org_id, entry).await,
                     (Kind::Dashboards, _) => {
                         provider(pool, secret, org_id, &root, entry, &mut problems).await;
                         Ok(())
                     }
+                    (Kind::Alerting, "deleteRules") => delete(pool, org_id, "rule", &entry["uid"]).await,
+                    (Kind::Alerting, "resetPolicies") => delete(pool, org_id, "policy", &Value::Null).await,
+                    (Kind::Alerting, "deleteContactPoints") => delete(pool, org_id, "contact", &entry["uid"]).await,
+                    (Kind::Alerting, "deleteMuteTimes") => delete(pool, org_id, "mute", &entry["name"]).await,
+                    (Kind::Alerting, "deleteTemplates") => delete(pool, org_id, "template", &entry["name"]).await,
+                    (Kind::Alerting, "templates") => template(pool, secret, org_id, entry).await,
                     (Kind::Alerting, "muteTimes") => mute_timing(pool, secret, org_id, entry).await,
                     (Kind::Alerting, "contactPoints") => contact_point(pool, secret, org_id, entry).await,
                     (Kind::Alerting, "policies") => policy(pool, secret, org_id, entry).await,
@@ -205,6 +224,9 @@ async fn due(pool: &PgPool, kind: Kind, org_id: i64, uid: &str, tag: &[u8]) -> a
                 "SELECT EXISTS (SELECT 1 FROM contact_point WHERE org_id = $1 AND 'contact:' || uid = $2)"
             }
             Some(("mute", _)) => "SELECT EXISTS (SELECT 1 FROM mute_timing WHERE org_id = $1 AND 'mute:' || name = $2)",
+            Some(("template", _)) => {
+                "SELECT EXISTS (SELECT 1 FROM notification_template WHERE org_id = $1 AND 'template:' || name = $2)"
+            }
             _ => "SELECT EXISTS (SELECT 1 FROM notification_policy WHERE org_id = $1 AND $2 = 'policy')",
         },
     };
@@ -355,6 +377,52 @@ async fn policy(pool: &PgPool, secret: &Secret, org_id: i64, entry: &Value) -> a
         alerting::provenance::mark(pool, org_id, "policy", &[String::new()], "file", "").await?;
         record(pool, Kind::Alerting, org_id, "policy", &tag).await?;
     }
+    Ok(())
+}
+
+async fn template(pool: &PgPool, secret: &Secret, org_id: i64, entry: &Value) -> anyhow::Result<()> {
+    let (Some(name), Some(body)) = (entry["name"].as_str(), entry["template"].as_str()) else {
+        anyhow::bail!("a template needs a name and a template");
+    };
+    let key = format!("template:{name}");
+    let tag = secret.tag(entry.to_string().as_bytes());
+    if due(pool, Kind::Alerting, org_id, &key, &tag).await? {
+        let me = system(pool, org_id).await?;
+        alerting::provision_template(me, pool.clone(), name, body).await?;
+        alerting::provenance::mark(pool, org_id, "template", &[name.to_owned()], "file", "").await?;
+        record(pool, Kind::Alerting, org_id, &key, &tag).await?;
+    }
+    Ok(())
+}
+
+/// Removes what a file lists for deletion, whoever made it. What is gone already is no problem.
+async fn delete(pool: &PgPool, org_id: i64, kind: &str, key: &Value) -> anyhow::Result<()> {
+    let key = match key {
+        Value::Number(key) => key.to_string(),
+        key => key.as_str().unwrap_or_default().to_owned(),
+    };
+    anyhow::ensure!(
+        kind == "policy" || !key.is_empty(),
+        "a {kind} to delete needs its uid or name"
+    );
+    let me = system(pool, org_id).await?;
+    alerting::provision_removal(me, pool.clone(), kind, &key).await?;
+    let record = if kind == "policy" {
+        "policy".to_owned()
+    } else {
+        format!("{kind}:{key}")
+    };
+    sqlx::query("DELETE FROM provisioned WHERE org_id = $1 AND kind = 'alerting' AND uid = $2")
+        .bind(org_id)
+        .bind(record)
+        .execute(pool)
+        .await?;
+    sqlx::query("DELETE FROM alert_provenance WHERE org_id = $1 AND kind = $2 AND key = $3")
+        .bind(org_id)
+        .bind(kind)
+        .bind(key)
+        .execute(pool)
+        .await?;
     Ok(())
 }
 
@@ -780,6 +848,43 @@ mod tests {
                 .len(),
             2
         );
+        std::fs::remove_dir_all(root_dir).unwrap();
+    }
+
+    #[sqlx::test]
+    async fn templates_are_applied_and_listed_resources_are_deleted(pool: PgPool) {
+        let root_dir = folder(&pool, "deletes").await;
+        let path = "/api/admin/provisioning/alerting/reload";
+        let write = |file: Value| std::fs::write(root_dir.join("alerting/a.yaml"), file.to_string()).unwrap();
+        write(json!({
+            "templates": [{ "name": "short", "template": "{{ define \"short\" }}down{{ end }}" }],
+            "muteTimes": [{ "name": "nights", "time_intervals": [] }],
+            "contactPoints": [{ "name": "ops", "receivers": [
+                { "uid": "hook", "type": "webhook", "settings": { "url": "http://hook.test" } }] }],
+        }));
+        root(&pool, "POST", path, Value::Null).await;
+        let template = "/api/v1/provisioning/templates/short";
+        root(&pool, "GET", template, Value::Null).await;
+        write(json!({
+            "deleteContactPoints": [{ "uid": "hook" }],
+            "deleteMuteTimes": [{ "name": "nights" }],
+            "deleteTemplates": [{ "name": "short" }],
+            "deleteRules": [{ "uid": "never-there" }],
+            "resetPolicies": [1],
+        }));
+        // Twice: what is gone already is not a problem.
+        for _ in 0..2 {
+            root(&pool, "POST", path, Value::Null).await;
+        }
+        assert_eq!(status(&pool, "GET", template, ROOT, Value::Null).await, 404);
+        let left: i64 = sqlx::query_scalar(
+            "SELECT (SELECT count(*) FROM contact_point) + (SELECT count(*) FROM mute_timing)
+                  + (SELECT count(*) FROM provisioned) + (SELECT count(*) FROM alert_provenance)",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(left, 0);
         std::fs::remove_dir_all(root_dir).unwrap();
     }
 }

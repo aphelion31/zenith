@@ -1,6 +1,6 @@
 //! Alerting: rules, their evaluation state, and who gets notified.
 
-use axum::Router;
+use axum::{Router, http::StatusCode};
 use sqlx::PgPool;
 
 use crate::AppState;
@@ -41,6 +41,24 @@ pub use mute_timings::provision as provision_mute_timing;
 pub use policies::provision as provision_policy;
 
 pub use rules::seconds as duration;
+pub use templates::provision as provision_template;
+
+/// Removes what a provisioning file lists for deletion. The checks are those of the API.
+pub async fn provision_removal(me: Session, pool: PgPool, kind: &str, key: &str) -> anyhow::Result<()> {
+    let state = axum::extract::State(pool);
+    let path = axum::extract::Path(key.to_owned());
+    let done = match kind {
+        "rule" => rules::remove(me, state, path).await,
+        "contact" => contact_points::remove(me, state, path).await,
+        "mute" => mute_timings::remove(me, state, path).await,
+        "template" => templates::remove(me, state, path, Default::default()).await,
+        _ => policies::reset(me, state).await.map(|(status, _)| status),
+    };
+    match done {
+        Err(error) if error.status() != StatusCode::NOT_FOUND => Err(error.into()),
+        _ => Ok(()),
+    }
+}
 
 /// Evaluates the rules and sends the notifications, for as long as the server runs.
 /// The handle ends once `stop` has resolved and the evaluations are wound up.
