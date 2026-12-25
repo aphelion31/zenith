@@ -1,0 +1,96 @@
+# Documented features of dashboards outside their panels. state: done (nothing missing and a test passes), todo, n/a (note says why).
+# Panel options, transformations, matchers, dashboard fields and variable formats have lists of their own.
+# area	feature	state	note
+notes	add an annotation for a moment or a span	done	
+notes	edit and delete an annotation	done	
+notes	annotation queries with filters, tags and colours	done	
+notes	time regions	done	
+notes	annotation queries of one row or tab	todo	
+create	new, empty and with panels	done	
+create	save as a template and start from one	done	
+create	start from a ready dashboard for a data source	done	
+create	start from the dashboards of the public catalogue	n/a	needs an account at the upstream vendor
+create	copy a dashboard	done	
+create	automatic grid	done	
+create	rows and tabs, also inside each other	todo	tabs and rows are drawn, moving a panel between them is not offered
+create	repeat panels, rows and tabs	done	
+create	show and hide by query result, variable and time range	done	
+create	move and resize a panel	done	
+create	copy a panel to the same or another dashboard	todo	
+create	group, move and remove several panels at once	todo	
+create	take back and redo changes	todo	versions can be restored, single changes cannot
+create	contents list to jump to a panel	todo	
+create	variables and filters of one row or tab	todo	
+links	links of a dashboard, to addresses and by tag	done	
+links	links of a panel	done	
+links	links carry the time range and the variables	done	
+filter	filters and group by controls	done	
+filter	filter from a table cell	done	
+filter	filter or group from a chart, its legend and its tooltip	todo	
+filter	filter any source through the dashboard source	todo	
+import	from JSON with its inputs	done	
+import	version 2 resource	done	
+import	by id or address from the public catalogue	todo	needs a request to the upstream vendor, by the person's choice
+library	create, place, unlink, replace and delete	done	
+library	where a library panel is used	todo	kept by the API, not shown
+versions	list, compare and restore	done	
+settings	time zone, refresh choices, delayed now, week start	done	
+settings	shared crosshair and tooltip	done	
+settings	hide controls in kiosk mode	todo	
+settings	JSON model as version 1, version 2 and classic	todo	version 1 resource form is not offered
+playlists	create, edit, share and delete	done	
+playlists	time for each dashboard	done	
+playlists	previous, next, pause	todo	
+playlists	modes: normal, kiosk, fit panels	todo	
+reports	dashboards, time range, variables	done	
+reports	schedule, time zone, end	done	
+reports	recipients, reply address, message	done	
+reports	PDF layout, page size, table data, CSV	done	
+reports	pause, resume, send now, delete	done	
+reports	branding, header and footer items	done	
+browse	folders, nested, with permissions	done	
+browse	shared with me	todo	
+browse	folders of my teams	todo	
+browse	move and delete several at once	todo	
+browse	restore deleted dashboards	done	
+browse	search by name, tag, star, panel title	done	
+browse	sort by name, views and errors	done	
+insights	views and errors of a dashboard	todo	views are counted, errors and queries of a day are not shown
+insights	who is looking at the dashboard now	todo	
+insights	views and errors of a data source	todo	
+share	link with fixed times, theme, short link	todo	theme is not offered
+share	picture of a dashboard or a panel	done	
+share	dashboard as PDF	done	
+share	dashboard as code: JSON and YAML, version 1 and 2	todo	JSON only
+share	snapshot, its expiry and its removal	done	
+share	embed a panel	done	
+share	publish on the public catalogue	n/a	needs an account at the upstream vendor
+public	link for anyone, pause, resume, remove	done	
+public	link for invited people by mail	done	
+public	invite again, take back access	todo	
+public	time picker and annotations by choice	done	
+public	list of links and of their users	todo	
+public	usage of public dashboards	todo	
+use	kiosk mode	todo	
+use	keyboard shortcuts and their list	todo	Ctrl K opens search, nothing else
+use	quick, relative, absolute and mixed ranges	todo	typed relative times are not offered on the page
+use	copy and paste a time range	todo	
+use	move the range back and forward, zoom out	todo	
+use	zoom in by dragging on a chart	todo	
+use	refresh now, on a timer and automatic	todo	no automatic choice
+use	one panel alone	done	
+use	folded panels and rows	done	
+variables	query, custom, textbox, constant, source, interval, switch, group by, filters	done	
+variables	several values, All, own value for All	done	
+variables	keep values by a pattern, with named parts for text and value	todo	named parts not checked
+variables	chained variables	done	
+variables	values with several properties, ${v.part}	todo	
+variables	several values by position, ${v:0} style indexing	todo	not checked
+variables	$__theme, $__namespace, $__rate_interval_ms	todo	
+variables	$__dashboard, $__org, $__user, $__from, $__to with formats	done	
+variables	$__timezone and $__url_time_range	done	
+variables	shared variables, by folder and everywhere	done	
+variables	find equal variables of several dashboards and share them	todo	one variable at a time can be shared
+variables	where a variable is used	todo	
+variables	change variables from a link	done	
+queries	saved queries: save, find, use, variables in them	done	

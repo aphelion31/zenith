@@ -801,7 +801,8 @@ mod tests {
         let mut wrong = Vec::new();
         for line in include_str!("../../docs/parity/units.tsv").lines() {
             let columns: Vec<&str> = line.split('\t').collect();
-            if line.starts_with('#') || columns[1] != "done" {
+            // Without a value the text changes with the clock, another test writes it.
+            if line.starts_with('#') || columns[1] != "done" || columns[2].is_empty() {
                 continue;
             }
             for (value, said) in [(columns[2], columns[3]), (columns[4], columns[5])] {

@@ -627,6 +627,39 @@ Links	Tautan
 Variables	Variabel
 {}, filter {}	{}, filter {}
 label=value	label=value
+label=value, or by label	label=value, atau by label
+Ad hoc filters: let viewers split by a label too	Filter ad hoc: pembaca boleh memecah menurut label
+Look up places	Cari tempat
+Field holding the place	Field berisi tempat
+Look in	Cari di
+Countries	Negara
+States of the USA	Negara bagian AS
+Airports	Bandara
+What the result has	Apa yang ada di hasil
+Latitude and longitude	Lintang dan bujur
+A geohash	Geohash
+The name or code of a place	Nama atau kode tempat
+Draw lines	Gambar garis
+Places come from	Tempat diambil dari
+Field with the latitude	Field berisi lintang
+Field with the longitude	Field berisi bujur
+Field with the name or code of a place	Field berisi nama atau kode tempat
+Field with a shape, as well-known text	Field berisi bentuk, sebagai well-known text
+Heading to the next row	Arah ke baris berikutnya
+Length in metres	Panjang dalam meter
+Area in square metres	Luas dalam meter persegi
+One line through all rows	Satu garis melewati semua baris
+From each row to a second place	Dari tiap baris ke tempat kedua
+Second place comes from	Tempat kedua diambil dari
+Second place: field with the latitude	Tempat kedua: field berisi lintang
+Second place: field with the longitude	Tempat kedua: field berisi bujur
+Second place: field with a geohash	Tempat kedua: field berisi geohash
+Second place: field with the name or code	Tempat kedua: field berisi nama atau kode
+Look the second place up in	Cari tempat kedua di
+Keep the points of a moving time range and ask only for the new ones	Simpan titik rentang waktu yang bergerak dan minta hanya yang baru
+How much of the kept points to ask for again, 10m when empty	Berapa banyak titik tersimpan yang diminta lagi, 10m jika kosong
+Certificate sign-in: certificate, PEM, or a PFX file in base64	Masuk dengan sertifikat: sertifikat, PEM, atau file PFX dalam base64
+Certificate sign-in: password of the PFX file	Masuk dengan sertifikat: kata sandi file PFX
 Apply	Terapkan
 Annotations	Anotasi
 Annotations:	Anotasi:
@@ -3110,7 +3143,6 @@ Does not contain	Tidak mengandung
 Is one of	Salah satu dari
 Is one of: values	Salah satu dari: nilai
 Split a field into fields	Pecah field menjadi beberapa field
-Look up countries	Cari negara
 Make a table from labels	Buat tabel dari label
 Split rows into series	Pecah baris menjadi deret
 Reshape series	Ubah bentuk deret
@@ -3130,7 +3162,6 @@ Mark between parts	Tanda pemisah
 Expression with named groups	Ekspresi dengan grup bernama
 Keep only the new fields	Simpan field baru saja
 JSON path	Jalur JSON
-Field holding a country	Field berisi negara
 Label that names the columns	Label penama kolom
 Labels that name the rows	Label penama baris
 Fields to split by	Field pemecah
@@ -3151,9 +3182,7 @@ Field with the values	Field berisi nilai
 Use as	Pakai sebagai
 Do	Lakukan
 Add coordinates	Tambah koordinat
-Add the heading	Tambah arah
 Field with a geohash	Field berisi geohash
-Field with a country	Field berisi negara
 Time step, such as 5m	Langkah waktu, misalnya 5m
 Time step is	Langkah waktu berupa
 A number of buckets	Jumlah bucket
@@ -3195,7 +3224,6 @@ Field that holds the log level	Kolom berisi level log
 Shard requests at once, per search	Permintaan shard sekaligus, per pencarian
 Most series or tables shown	Jumlah seri atau tabel maksimum
 Certificate sign-in: format of the certificate	Masuk dengan sertifikat: format sertifikat
-Certificate sign-in: certificate, PEM	Masuk dengan sertifikat: sertifikat, PEM
 Certificate sign-in: private key, PEM	Masuk dengan sertifikat: kunci privat, PEM
 Never keep its answers	Jangan pernah simpan jawabannya
 Universe domain, googleapis.com when empty	Domain universe, googleapis.com bila kosong

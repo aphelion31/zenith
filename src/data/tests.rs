@@ -1,5 +1,7 @@
 //! The data area through the HTTP router, against stub servers and throwaway databases.
 
+use std::collections::HashMap;
+
 use axum::{
     Router,
     body::Bytes,
@@ -2243,6 +2245,47 @@ async fn settings_shape_prometheus_and_loki_requests(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn a_moving_range_asks_only_for_its_new_end(pool: PgPool) {
+    let starts = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let log = starts.clone();
+    // A point every 15 seconds, like a real server from the asked start on.
+    let app = Router::new().fallback(move |axum::Form(form): axum::Form<HashMap<String, String>>| {
+        let at = |name: &str| form[name].parse::<f64>().unwrap() as i64;
+        let (start, end) = (at("start"), at("end"));
+        log.lock().unwrap().push(start - 1_700_000_000);
+        let points: Vec<Value> = (start..=end).step_by(15).map(|t| json!([t, "1"])).collect();
+        let result = json!([{ "metric": { "job": "a" }, "values": points }]);
+        async move { axum::Json(json!({ "status": "success", "data": { "resultType": "matrix", "result": result } })) }
+    });
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let uid = create(
+        &pool,
+        json!({ "name": "P", "type": "prometheus", "url": url,
+            "jsonData": { "incrementalQuerying": true, "incrementalQueryOverlapWindow": "15s" } }),
+    )
+    .await;
+    // Seconds after the first asked moment, for a window of a minute.
+    for (from, points) in [
+        (0, [-5, 10, 25, 40, 55]),
+        (15, [10, 25, 40, 55, 70]),
+        (0, [-5, 10, 25, 40, 55]),
+    ] {
+        let from = 1_700_000_000_000_i64 + from * 1000;
+        let body = json!({ "from": from.to_string(), "to": (from + 60_000).to_string(), "queries": [
+            { "refId": "A", "datasource": { "uid": uid }, "expr": "up", "intervalMs": 15000 }] });
+        let (status, out) = call(&pool, "POST", "/api/ds/query", ADMIN, Some(body)).await;
+        assert_eq!(status, 200, "{out}");
+        let wanted = points.map(|p: i64| 1_700_000_000_000 + p * 1000);
+        assert_eq!(values(&out, "A")[0], json!(wanted), "{out}");
+        assert_eq!(values(&out, "A")[1].as_array().unwrap().len(), 5, "{out}");
+    }
+    // The second request leaves out what is kept, the third goes further back than that.
+    assert_eq!(*starts.lock().unwrap(), [-5, 40, -5]);
+}
+
+#[sqlx::test]
 async fn settings_shape_search_influx_and_profile_requests(pool: PgPool) {
     let (url, seen) = stub(json!({
         "hits": { "hits": [{ "_source": { "@timestamp": 1700000001000_i64, "a": "x", "msg": "hello", "sev": "warn" } }] },
@@ -2322,6 +2365,32 @@ async fn settings_shape_cloud_sign_in_and_lookups(pool: PgPool) {
         sent.contains("client_assertion=") && sent.contains("jwt-bearer"),
         "{sent}"
     );
+
+    // The same pair packed into one file with a password.
+    let mut packing = std::process::Command::new("openssl")
+        .args(["pkcs12", "-export", "-passout", "pass:pw"])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    std::io::Write::write_all(&mut packing.stdin.take().unwrap(), pem.as_bytes()).unwrap();
+    let packed = packing.wait_with_output().unwrap().stdout;
+    let packed = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, packed);
+    for (name, password, opens) in [("Packed", "pw", true), ("Locked", "other", false)] {
+        let uid = create(
+            &pool,
+            json!({ "name": name, "type": "grafana-azure-monitor-datasource", "url": url,
+                "jsonData": { "azureAuthType": "clientcertificate", "tenantId": "t1", "clientId": "c1",
+                              "subscriptionId": "s1", "certificateFormat": "pfx" },
+                "secureJsonData": { "clientCertificate": packed, "certificatePassword": password } }),
+        )
+        .await;
+        let (source, secrets) = loaded(&pool, &uid).await;
+        let health = super::cloud::azure_health(&source, &secrets).await;
+        let refused = health.is_err_and(|error| error.contains("check its password"));
+        assert_eq!(refused, !opens, "{name}");
+        assert_eq!(said(&seen).contains("client_assertion="), opens, "{name}");
+    }
 
     let google = create(
         &pool,

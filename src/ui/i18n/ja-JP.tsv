@@ -627,6 +627,39 @@ Links	リンク
 Variables	変数
 {}, filter {}	{}、フィルター {}
 label=value	label=value
+label=value, or by label	label=value または by label
+Ad hoc filters: let viewers split by a label too	アドホックフィルター: ラベルでの分割も許可
+Look up places	場所を調べる
+Field holding the place	場所を含むフィールド
+Look in	検索先
+Countries	国
+States of the USA	米国の州
+Airports	空港
+What the result has	結果にあるもの
+Latitude and longitude	緯度と経度
+A geohash	ジオハッシュ
+The name or code of a place	場所の名前またはコード
+Draw lines	線を引く
+Places come from	場所の取得元
+Field with the latitude	緯度のフィールド
+Field with the longitude	経度のフィールド
+Field with the name or code of a place	場所の名前またはコードのフィールド
+Field with a shape, as well-known text	図形のフィールド (Well-known Text)
+Heading to the next row	次の行への方角
+Length in metres	長さ (メートル)
+Area in square metres	面積 (平方メートル)
+One line through all rows	すべての行を通る 1 本の線
+From each row to a second place	各行から 2 つ目の場所へ
+Second place comes from	2 つ目の場所の取得元
+Second place: field with the latitude	2 つ目の場所: 緯度のフィールド
+Second place: field with the longitude	2 つ目の場所: 経度のフィールド
+Second place: field with a geohash	2 つ目の場所: ジオハッシュのフィールド
+Second place: field with the name or code	2 つ目の場所: 名前またはコードのフィールド
+Look the second place up in	2 つ目の場所の検索先
+Keep the points of a moving time range and ask only for the new ones	移動する時間範囲の点を保持し、新しい点だけを取得
+How much of the kept points to ask for again, 10m when empty	保持した点をどれだけ再取得するか、空なら 10m
+Certificate sign-in: certificate, PEM, or a PFX file in base64	証明書サインイン: 証明書 (PEM)、または base64 の PFX ファイル
+Certificate sign-in: password of the PFX file	証明書サインイン: PFX ファイルのパスワード
 Apply	適用
 Annotations	アノテーション
 Annotations:	アノテーション:

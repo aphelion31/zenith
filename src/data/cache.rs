@@ -17,7 +17,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use super::{DataSource, caller, find_uid, lbac, limits};
+use super::{DataSource, caller, find_uid, lbac, limits, query::Range};
 use crate::{AppState, error::Error, frame::Frame, session::Session};
 
 const MAX_BYTES: usize = 64 * 1024 * 1024;
@@ -26,6 +26,8 @@ const DEFAULT_TTL_MS: i64 = 300_000;
 #[derive(Clone)]
 pub(super) enum Kept {
     Frames(Vec<Frame>),
+    /// The series of a moving time range and the range they cover.
+    Window(Vec<Frame>, Range),
     Resource(StatusCode, Option<HeaderValue>, Vec<u8>),
 }
 
@@ -50,6 +52,26 @@ pub(super) struct Slot {
 }
 
 impl Slot {
+    fn of(source: &DataSource, login: String, request: &str, ttl: Duration) -> Self {
+        // A source told who asks may answer each user differently.
+        let user = if limits().send_user_header {
+            login
+        } else {
+            String::new()
+        };
+        let owner = source.owner();
+        Self {
+            // People under other label rules get other answers.
+            key: format!(
+                "{owner}\n{}\n{user}\n{:?}\n{request}",
+                source.version,
+                source.selectors.as_deref().unwrap_or_default(),
+            ),
+            owner,
+            ttl,
+        }
+    }
+
     pub fn get(&self) -> Option<Kept> {
         let store = store();
         let entry = store.get(&self.key)?;
@@ -130,24 +152,18 @@ pub(super) async fn slot(
     };
     // A panel may say how long its own answers are good for.
     let ttl = own_ttl_ms.unwrap_or(ttl);
-    // A source told who asks may answer each user differently.
-    let user = if limits().send_user_header {
-        login
-    } else {
-        String::new()
-    };
-    let owner = source.owner();
-    Ok(Some(Slot {
-        // People under other label rules get other answers.
-        key: format!(
-            "{owner}\n{}\n{user}\n{:?}\n{}",
-            source.version,
-            source.selectors.as_deref().unwrap_or_default(),
-            request(ttl)
-        ),
-        owner,
-        ttl: Duration::from_millis(ttl.unsigned_abs()),
-    }))
+    let ttl_ms = Duration::from_millis(ttl.unsigned_abs());
+    Ok(Some(Slot::of(source, login, &request(ttl), ttl_ms)))
+}
+
+/// Where the points of a moving time range wait for the next, slightly later request.
+pub(super) fn window(source: &DataSource, request: &str) -> Option<Slot> {
+    let login = caller().login.get().cloned()?;
+    if lbac::ruled(source) && source.selectors.is_none() {
+        return None;
+    }
+    let request = format!("window\n{request}");
+    Some(Slot::of(source, login, &request, Duration::from_secs(3600)))
 }
 
 pub fn router() -> Router<AppState> {
