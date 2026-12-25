@@ -110,6 +110,8 @@ pub struct Style {
     pub vertical: bool,
     /// The column along the bottom, when a chart is over a number rather than time.
     pub along: Option<String>,
+    /// Candles drawn under the series.
+    pub overlay: Option<super::chart::Overlay>,
     pub draw: Draw,
     pub interpolation: Interpolation,
     pub stack: Stack,
@@ -250,6 +252,7 @@ impl Style {
             no_keys: panel["options"]["disableKeyboardEvents"] == true,
             vertical: panel["type"] != "barchart" && panel["options"]["orientation"] == "vertical",
             along: None,
+            overlay: None,
             legend: Legend::read(panel),
             tooltip: Tooltip::read(panel),
             hide: Hide::read(panel),

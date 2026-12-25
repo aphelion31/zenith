@@ -1348,7 +1348,7 @@ fn boxes(kind: &str) -> impl Iterator<Item = &'static Spec> {
         _ => &[],
     };
     let field: &[Spec] = match kind {
-        "candlestick" | "xychart" => FIELD,
+        "xychart" => FIELD,
         _ => &[],
     };
     let drawn: &[Spec] = match kind {
@@ -1365,7 +1365,7 @@ fn boxes(kind: &str) -> impl Iterator<Item = &'static Spec> {
     };
     // A trend is drawn by the chart over time and takes what that one takes.
     let over: &[Spec] = match kind {
-        "trend" => specs("timeseries"),
+        "trend" | "candlestick" => specs("timeseries"),
         _ => &[],
     };
     specs(kind)
