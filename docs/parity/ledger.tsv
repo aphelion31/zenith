@@ -1896,7 +1896,7 @@ toggle	frontend.disableGrafanaLive	done	ZENITH_LIVE_MAX_CONNECTIONS=0 switches l
 toggle	frontendService.reducedBootDataAPI	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	globalDashboardVariables	done
 toggle	grafana.annotationsProxyAPIVersion	n/a	Switches which upstream API serves a request, Zenith has one API
-toggle	grafana.announcementBannerDismissible	todo	Missing: announcement banners
+toggle	grafana.announcementBannerDismissible	done
 toggle	grafana.assistantPageCanvas	n/a	Depends on the hosted upstream assistant service
 toggle	grafana.bootdataAnalytics	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
 toggle	grafana.browseResourcesRedirect	n/a	Redirects to an upstream app plugin, Zenith loads no plugins

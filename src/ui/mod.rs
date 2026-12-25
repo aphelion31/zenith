@@ -5,6 +5,7 @@
 
 mod admin;
 mod alerting;
+mod announcements;
 mod bookmarks;
 pub mod chart;
 mod compat;
@@ -232,6 +233,7 @@ fn routes(base: Base) -> Router<AppState> {
         .merge(panels::tiles::router())
         .merge(settings::router())
         .merge(alerting::router())
+        .merge(announcements::router())
         .merge(sources::router())
         .merge(admin::router())
         .merge(library::router())
@@ -272,6 +274,7 @@ struct User {
     orgs: Vec<Membership>,
     /// Pinned pages as (address, name).
     pins: Vec<(String, String)>,
+    banner: Option<announcements::Banner>,
 }
 
 #[derive(Template)]
@@ -361,6 +364,9 @@ async fn open(
         menu: bookmarks::menu(&chosen, me.org_role == "Admin"),
         orgs,
         pins: bookmarks::pins(&chosen),
+        banner: announcements::banner(pool, &me)
+            .await
+            .map_err(|error| fail(error.into()))?,
     };
     let shell = Shell {
         base: base.clone(),

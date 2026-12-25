@@ -49,6 +49,12 @@
 </nav>
 {% endif %}{% endif %}
 {% endblock %}
+{% if let Some(user) = shell.user %}{% if let Some(banner) = user.banner %}
+<aside class="banner" aria-label="Announcement">
+  {{ banner.html|safe }}
+  {% if banner.dismissible %}<button class="btn" data-variant="ghost" type="button" hx-post="{{ shell.base.url("/banner/dismiss") }}" hx-swap="none" data-reload>Close</button>{% endif %}
+</aside>
+{% endif %}{% endif %}
 <p id="flash" class="flash" role="alert"></p>
 <main id="content" tabindex="-1">
   {% block content %}{% endblock %}
