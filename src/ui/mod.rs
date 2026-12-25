@@ -88,6 +88,11 @@ use chart::{Chart, Kind, Series};
 
 const ASSETS: &[(&str, &str, &str)] = &[
     (
+        "grafana-boot.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../../static/grafana-boot.js"),
+    ),
+    (
         "app.css",
         "text/css; charset=utf-8",
         include_str!("../../static/app.css"),
@@ -243,6 +248,7 @@ pub fn router() -> Router<AppState> {
 fn routes(base: Base) -> Router<AppState> {
     Router::new()
         .route("/", get(home))
+        .route("/bootdata", get(crate::boot::bootdata))
         .route("/charts", get(charts))
         .route("/static/{name}", get(asset))
         .route("/dates.js", get(dates))
