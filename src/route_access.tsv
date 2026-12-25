@@ -240,9 +240,9 @@ PUT	/api/secure-values/{name}	admin
 POST	/api/serviceaccounts	admin
 GET	/api/serviceaccounts/search	admin
 DELETE	/api/serviceaccounts/{id}	admin
-GET	/api/serviceaccounts/{id}	member
+GET	/api/serviceaccounts/{id}	admin
 PATCH	/api/serviceaccounts/{id}	admin
-GET	/api/serviceaccounts/{id}/tokens	member
+GET	/api/serviceaccounts/{id}/tokens	admin
 POST	/api/serviceaccounts/{id}/tokens	admin
 DELETE	/api/serviceaccounts/{id}/tokens/{token_id}	admin
 POST	/api/short-urls	editor
