@@ -2988,3 +2988,35 @@ End this long before now, such as 1m	So lange vor jetzt enden, etwa 1m
 Time ranges offered, one per line: from, to, name	Angebotene Zeiträume, einer je Zeile: von, bis, Name
 Compare with the time before, such as 1d	Mit der Zeit davor vergleichen, etwa 1d
 Keep query answers, in milliseconds	Abfrageantworten behalten, in Millisekunden
+Send queries with	Abfragen senden mit
+Keep label lookups, when caching is on	Label-Abfragen behalten, wenn der Cache aktiv ist
+As the cache page says	Wie auf der Cache-Seite
+One minute	Eine Minute
+Ten minutes	Zehn Minuten
+One hour	Eine Stunde
+Not kept	Nicht behalten
+Server version	Serverversion
+2.3 or newer	2.3 oder neuer
+2.1 or older	2.1 oder älter
+Time resolution	Zeitauflösung
+Seconds	Sekunden
+Milliseconds	Millisekunden
+Extra query parameters, such as partial_response=true	Zusätzliche Abfrageparameter, etwa partial_response=true
+Name the server certificate is issued for, if not the address	Name im Serverzertifikat, falls nicht die Adresse
+Field that holds the log line	Feld mit der Logzeile
+Field that holds the log level	Feld mit dem Loglevel
+Shard requests at once, per search	Gleichzeitige Shard-Anfragen je Suche
+Most series or tables shown	Höchstzahl angezeigter Reihen oder Tabellen
+Certificate sign-in: format of the certificate	Zertifikatanmeldung: Format des Zertifikats
+Certificate sign-in: certificate, PEM	Zertifikatanmeldung: Zertifikat, PEM
+Certificate sign-in: private key, PEM	Zertifikatanmeldung: privater Schlüssel, PEM
+Never keep its answers	Antworten nie behalten
+Universe domain, googleapis.com when empty	Universe-Domain, leer: googleapis.com
+Token address, the usual one when empty	Token-Adresse, leer: die übliche
+Namespaces of your own metrics, separated by commas	Namespaces eigener Metriken, durch Kommas getrennt
+Shortest step, such as 15s	Kürzester Schritt, etwa 15s
+The database has TimescaleDB	Die Datenbank hat TimescaleDB
+Most connections at once	Höchstzahl gleichzeitiger Verbindungen
+Seconds to wait for a connection	Sekunden Wartezeit auf eine Verbindung
+Certificate authority, PEM	Zertifizierungsstelle, PEM
+Client certificate	Client-Zertifikat

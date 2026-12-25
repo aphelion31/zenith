@@ -3026,3 +3026,35 @@ End this long before now, such as 1m	Berakhir selama ini sebelum sekarang, misal
 Time ranges offered, one per line: from, to, name	Rentang waktu yang ditawarkan, satu per baris: dari, sampai, nama
 Compare with the time before, such as 1d	Bandingkan dengan waktu sebelumnya, misalnya 1d
 Keep query answers, in milliseconds	Simpan jawaban kueri, dalam milidetik
+Send queries with	Kirim kueri dengan
+Keep label lookups, when caching is on	Simpan pencarian label, saat cache aktif
+As the cache page says	Seperti di halaman cache
+One minute	Satu menit
+Ten minutes	Sepuluh menit
+One hour	Satu jam
+Not kept	Tidak disimpan
+Server version	Versi server
+2.3 or newer	2.3 atau lebih baru
+2.1 or older	2.1 atau lebih lama
+Time resolution	Resolusi waktu
+Seconds	Detik
+Milliseconds	Milidetik
+Extra query parameters, such as partial_response=true	Parameter kueri tambahan, misalnya partial_response=true
+Name the server certificate is issued for, if not the address	Nama pada sertifikat server, jika bukan alamatnya
+Field that holds the log line	Kolom berisi baris log
+Field that holds the log level	Kolom berisi level log
+Shard requests at once, per search	Permintaan shard sekaligus, per pencarian
+Most series or tables shown	Jumlah seri atau tabel maksimum
+Certificate sign-in: format of the certificate	Masuk dengan sertifikat: format sertifikat
+Certificate sign-in: certificate, PEM	Masuk dengan sertifikat: sertifikat, PEM
+Certificate sign-in: private key, PEM	Masuk dengan sertifikat: kunci privat, PEM
+Never keep its answers	Jangan pernah simpan jawabannya
+Universe domain, googleapis.com when empty	Domain universe, googleapis.com bila kosong
+Token address, the usual one when empty	Alamat token, yang biasa bila kosong
+Namespaces of your own metrics, separated by commas	Namespace metrik Anda, dipisahkan koma
+Shortest step, such as 15s	Langkah terpendek, misalnya 15s
+The database has TimescaleDB	Basis data memakai TimescaleDB
+Most connections at once	Koneksi maksimum sekaligus
+Seconds to wait for a connection	Detik menunggu koneksi
+Certificate authority, PEM	Otoritas sertifikat, PEM
+Client certificate	Sertifikat klien

@@ -398,6 +398,33 @@ pub struct DataSource {
     selectors: Option<Vec<String>>,
 }
 
+#[cfg(test)]
+impl DataSource {
+    /// A source that was never stored, for what only reads its settings.
+    fn with_settings(kind: &str, json_data: Value) -> Self {
+        Self {
+            id: 0,
+            org_id: 1,
+            uid: "u".into(),
+            name: "n".into(),
+            kind: kind.into(),
+            access: "proxy".into(),
+            url: String::new(),
+            db_user: String::new(),
+            db_name: String::new(),
+            basic_auth: false,
+            basic_auth_user: String::new(),
+            with_credentials: false,
+            is_default: false,
+            json_data,
+            secrets: Vec::new(),
+            version: 1,
+            label_rules: Value::Null,
+            selectors: None,
+        }
+    }
+}
+
 impl DataSource {
     fn owner(&self) -> String {
         format!("{}:{}", self.org_id, self.uid)
@@ -712,7 +739,12 @@ pub(crate) async fn update(
     // Stored credentials stay with the server they were entered for: otherwise an editor who does
     // not know a password could point the data source at their own server and receive it.
     // A type that keeps another address in `jsonData` must compare it here too.
-    let moved = new.url != old.url || new.kind != old.kind;
+    let addresses = ["universeDomain", "tokenUri"];
+    let moved = new.url != old.url
+        || new.kind != old.kind
+        || addresses
+            .iter()
+            .any(|name| new.json_data[*name] != old.json_data[*name]);
     let mut secrets = key.open(&old.owner(), &old.secrets)?;
     let own = |name: &&String| !name.ends_with(crate::secure::MARK);
     if moved
