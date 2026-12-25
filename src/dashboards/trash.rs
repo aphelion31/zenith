@@ -90,13 +90,21 @@ pub(crate) async fn restore(
     State(pool): State<PgPool>,
     Path(uid): Path<String>,
 ) -> Result<Json<Value>, Error> {
+    put_back(&me, &pool, &uid, None).await?;
+    Ok(Json(json!({ "uid": uid, "message": "Dashboard restored" })))
+}
+
+/// Restores into the folder it was in, or into the one `into` names: `Some(None)` is the top level.
+pub(crate) async fn put_back(me: &Session, pool: &PgPool, uid: &str, into: Option<Option<i64>>) -> Result<(), Error> {
     let mut tx = pool.begin().await?;
-    let (id, folder, gone) = find(&mut tx, &me, &uid).await?;
-    // Without its folder a dashboard lands at the top level, which more people can read.
-    if gone {
-        me.require_org_admin()?;
+    let (id, mut folder, gone) = find(&mut tx, me, uid).await?;
+    match into {
+        Some(chosen) => folder = chosen,
+        // Without its folder a dashboard lands at the top level, which more people can read.
+        None if gone => me.require_org_admin()?,
+        None => {}
     }
-    permissions::destination(&mut tx, &me, folder).await?;
+    permissions::destination(&mut tx, me, folder).await?;
     let written = sqlx::query(
         "INSERT INTO dashboard
          SELECT r.* FROM deleted_dashboard t, jsonb_populate_record(NULL::dashboard, t.dashboard ||
@@ -119,7 +127,7 @@ pub(crate) async fn restore(
     for sql in [
         "INSERT INTO dashboard_version
          SELECT v.dashboard_id, v.version, v.parent_version, v.restored_from, v.message, v.data,
-             coalesce((SELECT id FROM account a WHERE a.id = v.created_by), $2), v.created_at
+             coalesce((SELECT id FROM account a WHERE a.id = v.created_by), $2), v.created_at, v.v2
          FROM deleted_dashboard t, jsonb_populate_recordset(NULL::dashboard_version, t.versions) v
          WHERE t.id = $1",
         "INSERT INTO dashboard_acl (org_id, dashboard_id, items)
@@ -132,7 +140,7 @@ pub(crate) async fn restore(
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
-    Ok(Json(json!({ "uid": uid, "message": "Dashboard restored" })))
+    Ok(())
 }
 
 pub(crate) async fn remove(

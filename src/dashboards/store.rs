@@ -29,7 +29,7 @@ pub fn router() -> Router<AppState> {
 }
 
 /// The folder a save names by uid or id. None is the top level.
-async fn folder_id(
+pub(crate) async fn folder_id(
     conn: &mut PgConnection,
     org_id: i64,
     uid: Option<&str>,
@@ -84,6 +84,7 @@ struct Draft {
 
 /// Creates or updates a dashboard. An update needs the stored version unless `overwrite` is set.
 async fn write(pool: &PgPool, me: &Session, mut draft: Draft) -> Result<Value, Error> {
+    let v2 = schema_v2::kept(&draft.data);
     draft.data = schema_v2::classic(draft.data);
     let data = draft.data.as_object_mut().ok_or(bad("dashboard must be an object"))?;
     let name = title(data.get("title").and_then(Value::as_str).unwrap_or_default())?.to_owned();
@@ -144,13 +145,17 @@ async fn write(pool: &PgPool, me: &Session, mut draft: Draft) -> Result<Value, E
     data.insert("id".into(), json!(id));
     data.insert("uid".into(), json!(uid));
     data.insert("version".into(), json!(version));
+    // Restoring a version brings back the version 2 document it was saved as.
     let sql = if parent == 0 {
         "INSERT INTO dashboard
-             (id, org_id, uid, folder_id, title, slug, tags, data, version, created_by, updated_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10) ON CONFLICT DO NOTHING"
+             (id, org_id, uid, folder_id, title, slug, tags, data, version, created_by, updated_by, v2)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10, coalesce($11,
+             (SELECT v2 FROM dashboard_version WHERE dashboard_id = $1 AND version = $12)))
+         ON CONFLICT DO NOTHING"
     } else {
         "UPDATE dashboard SET folder_id = $4, title = $5, slug = $6, tags = $7, data = $8,
-             version = $9, updated_by = $10, updated_at = now()
+             version = $9, updated_by = $10, updated_at = now(), v2 = coalesce($11,
+                 (SELECT v2 FROM dashboard_version WHERE dashboard_id = $1 AND version = $12))
          WHERE id = $1 AND org_id = $2 AND uid = $3"
     };
     let written = sqlx::query(sql)
@@ -164,6 +169,8 @@ async fn write(pool: &PgPool, me: &Session, mut draft: Draft) -> Result<Value, E
         .bind(&draft.data)
         .bind(version)
         .bind(me.account_id)
+        .bind(&v2)
+        .bind(draft.restored_from)
         .execute(&mut *tx)
         .await?;
     // Someone else created the same uid in the meantime.
@@ -172,8 +179,8 @@ async fn write(pool: &PgPool, me: &Session, mut draft: Draft) -> Result<Value, E
     }
     sqlx::query(
         "INSERT INTO dashboard_version
-             (dashboard_id, version, parent_version, restored_from, message, data, created_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)",
+             (dashboard_id, version, parent_version, restored_from, message, data, created_by, v2)
+         SELECT $1, $2, $3, $4, $5, $6, $7, v2 FROM dashboard WHERE id = $1",
     )
     .bind(id)
     .bind(version)
@@ -320,13 +327,20 @@ pub(crate) async fn import(
     Json(mut new): Json<Import>,
 ) -> Result<Json<Value>, Error> {
     me.require_editor()?;
-    new.dashboard = schema_v2::classic(new.dashboard);
-    fill(&mut new.dashboard, &new.inputs);
-    if let Some(map) = new.dashboard.as_object_mut() {
-        map.remove("id");
-        map.remove("version");
+    // A version 2 document is left as it is, to be kept.
+    if schema_v2::kept(&new.dashboard).is_none() {
+        new.dashboard = schema_v2::classic(new.dashboard);
+        if let Some(map) = new.dashboard.as_object_mut() {
+            map.remove("id");
+            map.remove("version");
+        }
     }
-    let name = new.dashboard["title"].clone();
+    fill(&mut new.dashboard, &new.inputs);
+    // The dashboard may be anything at all, which `write` refuses.
+    let name = schema_v2::classic(new.dashboard.clone())
+        .get("title")
+        .cloned()
+        .unwrap_or_default();
     let mut conn = pool.acquire().await?;
     let folder = folder_id(&mut conn, me.org_id, new.folder_uid.as_deref(), new.folder_id).await?;
     drop(conn);
