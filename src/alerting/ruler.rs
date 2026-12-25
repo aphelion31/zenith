@@ -134,3 +134,38 @@ async fn remove_group(
     delete(&pool, &me, &uid, &[&namespace, &group]).await?;
     Ok(accepted())
 }
+
+#[cfg(test)]
+mod frontend_tests {
+    use crate::tests::call;
+    use serde_json::json;
+    use sqlx::PgPool;
+
+    #[sqlx::test]
+    async fn grafana_ruler_returns_a_rule_in_frontend_shape(pool: PgPool) {
+        let admin = Some("superadmin");
+        let folder = json!({"uid":"infra", "title":"Infra"});
+        assert_eq!(call(&pool, "POST", "/api/folders", admin, Some(folder)).await.0, 200);
+        let rule = json!({"uid":"r", "title":"Disk", "folderUID":"infra", "ruleGroup":"g", "condition":"A", "for":"5m", "labels":{"team":"ops"}, "data":[{"refId":"A", "datasourceUid":"x"}]});
+        assert_eq!(
+            call(&pool, "POST", "/api/v1/provisioning/alert-rules", admin, Some(rule))
+                .await
+                .0,
+            201
+        );
+        let path = "/api/ruler/grafana/api/v1/rule/r";
+        let (status, body) = call(&pool, "GET", path, admin, None).await;
+        assert_eq!(status, 200);
+        assert_eq!(body["grafana_alert"]["uid"], "r");
+        assert_eq!(body["grafana_alert"]["namespace_uid"], "infra");
+        assert_eq!(body["grafana_alert"]["rule_group"], "g");
+        assert_eq!(body["for"], "5m");
+        assert_eq!(body["labels"]["team"], "ops");
+        assert_eq!(
+            call(&pool, "GET", "/api/ruler/grafana/api/v1/rule/missing", admin, None)
+                .await
+                .0,
+            404
+        );
+    }
+}
