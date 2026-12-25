@@ -32,7 +32,7 @@ api	DELETE /reports/{id}	done
 api	DELETE /serviceaccounts/{serviceAccountId}	done
 api	DELETE /serviceaccounts/{serviceAccountId}/tokens/{tokenId}	done
 api	DELETE /snapshots/{key}	done
-api	DELETE /teams/{teamId}/groups	n/a	Paid upstream feature: team sync with an identity provider
+api	DELETE /teams/{teamId}/groups	n/a	Orbit is the only identity source and its ticket carries no groups to sync teams from
 api	DELETE /teams/{team_id}	done
 api	DELETE /teams/{team_id}/members/{user_id}	done
 api	DELETE /user/stars/dashboard/uid/{dashboard_uid}	done
@@ -95,7 +95,7 @@ api	GET /datasources/uid/{sourceUID}/correlations	done
 api	GET /datasources/uid/{sourceUID}/correlations/{correlationUID}	done
 api	GET /datasources/uid/{uid}	done
 api	GET /datasources/uid/{uid}/health	done
-api	GET /datasources/uid/{uid}/lbac/teams	n/a	Paid upstream feature: label based access control per team
+api	GET /datasources/uid/{uid}/lbac/teams	todo	Missing: data source rules that limit what each team sees by label
 api	GET /datasources/uid/{uid}/resources/{datasource_proxy_route}	done
 api	GET /datasources/{dataSourceUID}/cache	done
 api	GET /folders	done
@@ -135,7 +135,7 @@ api	GET /recording-rules	n/a	Recorded queries are deprecated upstream in favour 
 api	GET /recording-rules/writer	n/a	Recorded queries are deprecated upstream in favour of recording rules, which Zenith has
 api	GET /reports	done
 api	GET /reports/dashboards/{uid}	done
-api	GET /reports/images/:image	n/a	Zenith reports are text and tables without uploaded branding images
+api	GET /reports/images/:image	todo	Missing: branding images in reports
 api	GET /reports/render/csvs	done
 api	GET /reports/render/pdfs	todo	Missing: the layout parameter changes nothing
 api	GET /reports/settings	todo	Missing: branding, footer, header, PDF theme, font and embedded image theme are not kept, only the title and time range switches
@@ -152,8 +152,8 @@ api	GET /snapshot/shared-options	done
 api	GET /snapshots-delete/{deleteKey}	done
 api	GET /snapshots/{key}	done
 api	GET /teams/search	done
-api	GET /teams/{teamId}/groups	n/a	Paid upstream feature: team sync with an identity provider
-api	GET /teams/{teamId}/groups/search	n/a	Paid upstream feature: team sync with an identity provider
+api	GET /teams/{teamId}/groups	n/a	Orbit is the only identity source and its ticket carries no groups to sync teams from
+api	GET /teams/{teamId}/groups/search	n/a	Orbit is the only identity source and its ticket carries no groups to sync teams from
 api	GET /teams/{team_id}	done
 api	GET /teams/{team_id}/members	done
 api	GET /teams/{team_id}/preferences	done
@@ -210,7 +210,7 @@ api	POST /access-control/{resource}/{resourceID}/teams/{teamID}	done
 api	POST /access-control/{resource}/{resourceID}/users/{userID}	done
 api	POST /admin/ldap/reload	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 api	POST /admin/ldap/sync/{user_id}	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
-api	POST /admin/provisioning/access-control/reload	n/a	Paid upstream feature: roles provisioned from files
+api	POST /admin/provisioning/access-control/reload	todo	Missing: custom roles provisioned from files
 api	POST /admin/provisioning/dashboards/reload	done
 api	POST /admin/provisioning/datasources/reload	done
 api	POST /admin/provisioning/plugins/reload	n/a	No plugin runtime to provision
@@ -274,7 +274,7 @@ api	POST /serviceaccounts	done
 api	POST /serviceaccounts/{serviceAccountId}/tokens	done
 api	POST /snapshots	done
 api	POST /teams	done
-api	POST /teams/{teamId}/groups	n/a	Paid upstream feature: team sync with an identity provider
+api	POST /teams/{teamId}/groups	n/a	Orbit is the only identity source and its ticket carries no groups to sync teams from
 api	POST /teams/{team_id}/members	done
 api	POST /user/revoke-auth-token	n/a	Zenith holds no sessions: Orbit owns the session and signs every request
 api	POST /user/stars/dashboard/uid/{dashboard_uid}	done
@@ -291,7 +291,7 @@ api	PUT /admin/users/{user_id}/permissions	n/a	The superadmin flag comes from th
 api	PUT /admin/users/{user_id}/quotas/{quota_target}	done
 api	PUT /annotations/{annotation_id}	done
 api	PUT /datasources/uid/{uid}	done
-api	PUT /datasources/uid/{uid}/lbac/teams	n/a	Paid upstream feature: label based access control per team
+api	PUT /datasources/uid/{uid}/lbac/teams	todo	Missing: data source rules that limit what each team sees by label
 api	PUT /folders/{folder_uid}	done
 api	PUT /org	done
 api	PUT /org/address	done
@@ -817,7 +817,7 @@ config	enterprise.license_path	n/a	Zenith has no paid licence or marketplace
 config	environment.local_file_system_available	done	false refuses repositories in a folder of the server
 config	explore.defaultTimeOffset	done
 config	explore.enabled	done
-config	explore.hide_logs_download	n/a	Explore offers no log download to hide
+config	explore.hide_logs_download	todo	Missing: log download in Explore and the setting that hides it
 config	expressions.enabled	done
 config	expressions.math_expression_memory_limit	done
 config	external_image_storage.azure_blob.account_key	done
@@ -852,8 +852,8 @@ config	folder.deleted_resource_cleanup_interval	n/a	Deleting a folder removes wh
 config	folder.pending_deletion_resource_enabled	n/a	Mounts an internal resource of upstream's API server
 config	frontend_dev.fail_tests_on_console	n/a	Upstream frontend test tooling
 config	frontend_dev.server_url	n/a	Upstream frontend test tooling
-config	geomap.default_baselayer_config	n/a	Maps are drawn on a world outline that ships with Zenith, there are no base layers to choose
-config	geomap.enable_custom_baselayers	n/a	Maps are drawn on a world outline that ships with Zenith, there are no base layers to choose
+config	geomap.default_baselayer_config	todo	Missing: a default base layer and custom base layers, only one tile address can be set
+config	geomap.enable_custom_baselayers	todo	Missing: a default base layer and custom base layers, only one tile address can be set
 config	grafana_com.api_url	n/a	Zenith has no connection to grafana.com
 config	grafana_com.proxy_token	n/a	Zenith has no connection to grafana.com
 config	grafana_com.sso_api_token	n/a	Zenith has no connection to grafana.com
@@ -1041,7 +1041,7 @@ config	quota.global_alert_rule	done
 config	quota.global_api_key	done
 config	quota.global_correlations	done
 config	quota.global_dashboard	done
-config	quota.global_file	n/a	Zenith stores no files
+config	quota.global_file	todo	Missing: uploading images and other files
 config	quota.global_org	done
 config	quota.global_session	n/a	Zenith holds no sessions to count
 config	quota.global_user	done
@@ -1193,7 +1193,7 @@ config	sql_datasources.max_idle_conns_default	n/a	Each request and query opens i
 config	sql_datasources.max_open_conns_default	n/a	Each request and query opens its own connection, there is no pool to size
 config	sso_settings.configurable_providers	n/a	No SSO providers to configure: Orbit is the only sign-in
 config	sso_settings.reload_interval	n/a	No SSO providers to configure: Orbit is the only sign-in
-config	storage.allow_unsanitized_svg_upload	n/a	Zenith accepts no file uploads
+config	storage.allow_unsanitized_svg_upload	todo	Missing: uploading images and other files
 config	support_bundles.enabled	done
 config	support_bundles.public_keys	done
 config	support_bundles.server_admin_only	done
@@ -1283,7 +1283,7 @@ config	unified_alerting.resolved_alert_retention	done
 config	unified_alerting.rule_version_record_limit	done
 config	unified_alerting.screenshots.capture	done
 config	unified_alerting.screenshots.capture_timeout	done
-config	unified_alerting.screenshots.include_alert_history	n/a	Pictures in notifications draw no annotations
+config	unified_alerting.screenshots.include_alert_history	todo	Missing: alert history marks on notification pictures
 config	unified_alerting.screenshots.max_concurrent_screenshots	done
 config	unified_alerting.screenshots.upload_external_image_storage	done
 config	unified_alerting.state_history.annotations.max_age	done
@@ -1317,7 +1317,7 @@ config	users.allow_sign_up	n/a	No sign-up, invitation or email verification: Orb
 config	users.auto_assign_org	done
 config	users.auto_assign_org_id	done
 config	users.auto_assign_org_role	done
-config	users.default_language	n/a	The interface has one language, so there is none to choose
+config	users.default_language	todo	Missing: other interface languages
 config	users.default_theme	done
 config	users.external_manage_info	n/a	Users are managed in Orbit, Zenith has no invite page to redirect
 config	users.external_manage_link_name	n/a	Users are managed in Orbit, Zenith has no invite page to redirect
@@ -1428,7 +1428,7 @@ resource	DashboardPreferences	done
 resource	DataQuery	done
 resource	DatasourceVariable	done
 resource	ElementReference	n/a	Links a layout item to its element inside the upstream v2 dashboard schema, Zenith keeps the position on the panel
-resource	ExternalGroupMapping	n/a	Paid upstream feature: team sync with an identity provider
+resource	ExternalGroupMapping	n/a	Orbit is the only identity source and its ticket carries no groups to sync teams from
 resource	Folder	done
 resource	GlobalRole	done
 resource	GlobalRoleBinding	done
@@ -1470,7 +1470,7 @@ resource	TabsLayout	done
 resource	TabsLayoutTab	done
 resource	Team	done
 resource	TeamBinding	done
-resource	TeamLBACRule	n/a	Paid upstream feature: label based access control per team
+resource	TeamLBACRule	todo	Missing: data source rules that limit what each team sees by label
 resource	TextVariable	done	Edited in dashboard settings and applied on the dashboard
 resource	Transformation	done
 resource	User	done
@@ -1603,7 +1603,7 @@ route	/plugins	n/a	Zenith is one binary without plugins
 route	/plugins/:pluginId/	n/a	Zenith is one binary without plugins
 route	/plugins/browse	n/a	Zenith is one binary without plugins
 route	/profile	done	/profile: orgs, teams, preferences, limits
-route	/profile/notifications	n/a	Zenith has no in-app notification inbox
+route	/profile/notifications	todo	Missing: a page with a person's notifications
 route	/profile/password	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 route	/profile/select-org	done	Switch on /profile
 route	/sandbox/benchmarks	n/a	A page for upstream developers to try their own interface code
@@ -1654,8 +1654,8 @@ table	dashboard_version	done
 table	data_keys	n/a	One key from the environment encrypts secrets, rotate-key replaces it
 table	data_source	done
 table	embedding_collections	n/a	Zenith has no vector search
-table	file	n/a	Zenith stores no files in the database
-table	file_meta	n/a	Zenith stores no files in the database
+table	file	todo	Missing: uploading images and other files
+table	file_meta	todo	Missing: uploading images and other files
 table	folder	done
 table	kv_leases	n/a	Zenith runs as one process with typed tables, without cluster locks or a key value store
 table	kv_store	n/a	Zenith runs as one process with typed tables, without cluster locks or a key value store
@@ -1850,10 +1850,10 @@ toggle	datasources.loadOpenAPI	n/a	Switches which upstream API serves a request,
 toggle	datasources.querier.newName	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	datasources.queryGateway	n/a	Depends on the hosted upstream query gateway
 toggle	datasources.queryTypes	n/a	Loads query type files of upstream plugins, Zenith loads no plugins
-toggle	datasources.rejectProvisionedLBACRules	n/a	Paid upstream feature: label based access control per team
+toggle	datasources.rejectProvisionedLBACRules	todo	Missing: data source rules that limit what each team sees by label
 toggle	datasources.teamHttpHeadersFromAppPlatformMT	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	datasources.teamHttpHeadersFromAppPlatformST	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
-toggle	datasources.teamHttpHeadersWriteGuard	n/a	Paid upstream feature: label based access control per team
+toggle	datasources.teamHttpHeadersWriteGuard	todo	Missing: data source rules that limit what each team sees by label
 toggle	datasourcesApiServerEnableHealthEndpoint	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	datasourcesApiServerEnableHealthEndpointRedirect	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	datasourcesApiServerEnableProxyEndpoint	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
@@ -1896,7 +1896,7 @@ toggle	frontend.disableGrafanaLive	done	ZENITH_LIVE_MAX_CONNECTIONS=0 switches l
 toggle	frontendService.reducedBootDataAPI	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	globalDashboardVariables	done
 toggle	grafana.annotationsProxyAPIVersion	n/a	Switches which upstream API serves a request, Zenith has one API
-toggle	grafana.announcementBannerDismissible	n/a	Paid upstream feature: announcement banners are not in the open source tree
+toggle	grafana.announcementBannerDismissible	todo	Missing: announcement banners
 toggle	grafana.assistantPageCanvas	n/a	Depends on the hosted upstream assistant service
 toggle	grafana.bootdataAnalytics	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
 toggle	grafana.browseResourcesRedirect	n/a	Redirects to an upstream app plugin, Zenith loads no plugins
@@ -1906,7 +1906,7 @@ toggle	grafana.cmdkHybridSearchSkipRerank	n/a	Semantic ranking by the upstream u
 toggle	grafana.configFromQueryDynamicName	done
 toggle	grafana.correlationsSkipLegacy	n/a	Switches a step of an upstream data migration, Zenith has no old data to move
 toggle	grafana.cujTracking	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
-toggle	grafana.customDashboardTemplates	n/a	Paid upstream feature: custom dashboard templates
+toggle	grafana.customDashboardTemplates	todo	Missing: dashboard templates of your own
 toggle	grafana.customizableMegaMenu	done	Entries of the header are left out per person on /bookmarks
 toggle	grafana.dashboardAutoGridDefault	done
 toggle	grafana.dashboardComposer	n/a	Depends on the hosted upstream assistant service
@@ -2044,14 +2044,14 @@ toggle	multiTenantTempCredentials	n/a	Signs in through the hosted upstream servi
 toggle	newClickhouseConfigPageDesign	n/a	ClickHouse is a plugin that is not among the data sources of Zenith
 toggle	newDashboardWithFiltersAndGroupBy	done
 toggle	newInfluxDSConfigPageDesign	n/a	Switches between upstream page designs, Zenith has its own interface
-toggle	newShareReportDrawer	n/a	Scheduled reports are a paid upstream feature
+toggle	newShareReportDrawer	todo	Missing: reports made from any page and their sharing drawer
 toggle	oauthRequireSubClaim	n/a	Upstream sign-in internals: Orbit signs people in
 toggle	onlyStoreActionSets	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
 toggle	onlyStoreServiceAccountActionSets	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
 toggle	otelLogsFormatting	done	OpenTelemetry records are laid out by a template when the panel asks
 toggle	panelTitleSearch	done
 toggle	paneledit.buttonLabels	n/a	Restyles upstream controls and pages, Zenith has its own interface
-toggle	pdfTables	n/a	Scheduled reports are a paid upstream feature
+toggle	pdfTables	todo	Missing: a choice of which tables a report PDF holds, /reports/render/pdfs only leaves all out
 toggle	perPanelNonApplicableDrilldowns	done
 toggle	pieChartGradientColorScheme	done	The gradient colour mode and fading slices
 toggle	playlistsRBAC	done	The permission playlists:write of a custom role, for all playlists or one
@@ -2075,7 +2075,7 @@ toggle	prometheusSpecialCharsInLabelValues	done	Ad hoc filters escape quotes and
 toggle	prometheusTypeMigration	n/a	Switches a step of an upstream data migration, Zenith has no old data to move
 toggle	provisioning.performance	n/a	Load testing job of the upstream provisioning queue
 toggle	provisioningExport	done
-toggle	publicDashboardsEmailSharing	n/a	Paid upstream feature: sharing public dashboards with named email addresses
+toggle	publicDashboardsEmailSharing	todo	Missing: public dashboards shared with named email addresses
 toggle	pyroscopeUTF8LabelNames	n/a	Lets the upstream selector builder offer UTF-8 label names, Zenith sends the typed selector to Pyroscope unchanged
 toggle	queryEditorNext	n/a	Switches between upstream page designs, Zenith has its own interface
 toggle	queryHistory.localOnly	n/a	Chooses where the upstream page stores query history, Zenith keeps it in PostgreSQL
@@ -2094,17 +2094,17 @@ toggle	refreshTokenRequired	n/a	Upstream sign-in internals: Orbit signs people i
 toggle	reloadDashboardsOnParamsChange	n/a	Refreshes dashboards that upstream plugins generate per scope, Zenith reads the dashboard again on every change already
 toggle	rememberUserOrgForSso	n/a	Upstream sign-in internals: Orbit signs people in
 toggle	renderAuthJWT	n/a	Upstream sign-in internals: Orbit signs people in
-toggle	reportRenderBinding	n/a	Scheduled reports are a paid upstream feature
-toggle	reporting.anyPageReporting	n/a	Scheduled reports are a paid upstream feature
+toggle	reportRenderBinding	n/a	Zenith draws report charts itself and binds no external renderer
+toggle	reporting.anyPageReporting	todo	Missing: reports made from any page and their sharing drawer
 toggle	reporting.legacyServiceUsesK8SClient	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	reporting.legacySettingServiceUsesK8SClient	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
-toggle	reporting.pdfTablesFrontend	n/a	Scheduled reports are a paid upstream feature
+toggle	reporting.pdfTablesFrontend	todo	Missing: a choice of which tables a report PDF holds, /reports/render/pdfs only leaves all out
 toggle	reporting.redirectReportSettingsToK8SApi	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	reporting.redirectReportsToK8SApi	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
-toggle	reporting.removeLogoUrlField	n/a	Scheduled reports are a paid upstream feature
-toggle	reportingFooterSettings	n/a	Scheduled reports are a paid upstream feature
-toggle	reportingHeaderSettings	n/a	Scheduled reports are a paid upstream feature
-toggle	reportingV2Layouts	n/a	Scheduled reports are a paid upstream feature
+toggle	reporting.removeLogoUrlField	todo	Missing: report footer, header and layout choices
+toggle	reportingFooterSettings	todo	Missing: report footer, header and layout choices
+toggle	reportingHeaderSettings	todo	Missing: report footer, header and layout choices
+toggle	reportingV2Layouts	todo	Missing: report footer, header and layout choices
 toggle	resourcePermissionsBulkUserValidation	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
 toggle	resourcePermissionsBulkUserWrites	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
 toggle	rolePickerDrawer	n/a	Restyles upstream controls and pages, Zenith has its own interface
@@ -2128,15 +2128,15 @@ toggle	sqlExpressionsColumnAutoComplete	done
 toggle	sseExpressionErrorIsolation	done
 toggle	sseGroupByDatasource	n/a	Queries of one request already run side by side
 toggle	stateTimeline.nameAboveBars	done	Series names can sit above the bars
-toggle	streamingForwardTeamHeadersTempo	n/a	Paid upstream feature: label based access control per team
+toggle	streamingForwardTeamHeadersTempo	todo	Missing: data source rules that limit what each team sees by label
 toggle	suggestedDashboards	done
 toggle	suggestedDashboardsAssistantButton	n/a	Depends on the hosted upstream assistant service
 toggle	table.inspectDataTableNG	n/a	Swaps in a rewritten upstream table component
 toggle	table.refresh	n/a	Restyles upstream controls and pages, Zenith has its own interface
 toggle	tableSharedCrosshair	done
 toggle	teamHttpHeadersFromAppPlatform	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
-toggle	teamHttpHeadersTempo	n/a	Paid upstream feature: label based access control per team
-toggle	teamlbac.apiNoFallback	n/a	Paid upstream feature: label based access control per team
+toggle	teamHttpHeadersTempo	todo	Missing: data source rules that limit what each team sees by label
+toggle	teamlbac.apiNoFallback	todo	Missing: data source rules that limit what each team sees by label
 toggle	teamlbac.usageFromAppPlatform	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	tempoAlerting	done
 toggle	text.newFeatures	n/a	Deprecated upstream and has no effect
