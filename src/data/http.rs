@@ -11,7 +11,7 @@ use reqwest::{
 use serde_json::Value;
 
 use super::{
-    DataSource, Key, Secrets, caller, lbac, limits,
+    DataSource, Key, Secrets, cache, caller, lbac, limits,
     query::{Outcome, Range, duration},
     shards, sigv4, socks,
 };
@@ -561,20 +561,22 @@ pub async fn prometheus(source: &DataSource, secrets: &Secrets, query: &Value, r
     let step = step_secs(query, range);
     let expr = interpolate(source, query["expr"].as_str().ok_or("Query has no expr")?, step, range);
     let (client, base) = client(source).await?;
-    let request = if query["instant"] == true && query["range"] != true {
+    let legend = query["legendFormat"].as_str().unwrap_or_default();
+    let mut frames = if query["instant"] == true && query["range"] != true {
         let form = [("query", expr), ("time", seconds(range.to))];
-        asked(source, &client, format!("{base}/api/v1/query"), &form)
+        let request = asked(source, &client, format!("{base}/api/v1/query"), &form);
+        samples(&send(source, secrets, request).await?, legend)
     } else {
+        let window = Window::new(source, &expr, legend, step, range);
         let form = [
             ("query", expr),
-            ("start", seconds(range.from)),
+            ("start", seconds(window.start)),
             ("end", seconds(range.to)),
             ("step", step.to_string()),
         ];
-        asked(source, &client, format!("{base}/api/v1/query_range"), &form)
+        let request = asked(source, &client, format!("{base}/api/v1/query_range"), &form);
+        window.finish(samples(&send(source, secrets, request).await?, legend))
     };
-    let data = send(source, secrets, request).await?;
-    let mut frames = samples(&data, query["legendFormat"].as_str().unwrap_or_default());
     if query["exemplar"] == true && (query["instant"] != true || query["range"] == true) {
         let expr = interpolate(source, query["expr"].as_str().unwrap_or_default(), step, range);
         let form = [
@@ -589,6 +591,103 @@ pub async fn prometheus(source: &DataSource, secrets: &Secrets, query: &Value, r
         }
     }
     Ok(frames)
+}
+
+/// The points of a moving time range that are already here, for a source that asks only for the
+/// new ones (`jsonData.incrementalQuerying`).
+struct Window {
+    slot: Option<cache::Slot>,
+    kept: Vec<Frame>,
+    covers: Range,
+    /// Where the request starts, later than the range when older points were kept.
+    start: i64,
+}
+
+impl Window {
+    fn new(source: &DataSource, expr: &str, legend: &str, step: i64, range: Range) -> Self {
+        let whole = Self {
+            slot: None,
+            kept: Vec::new(),
+            covers: range,
+            start: range.from,
+        };
+        // `@ start()` means another moment when only a part is asked for.
+        if source.json_data["incrementalQuerying"] != true || expr.contains('@') {
+            return whole;
+        }
+        let Some(slot) = cache::window(source, &format!("{step}\n{legend}\n{expr}")) else {
+            return whole;
+        };
+        // On whole steps, so that a later request gives the same points again.
+        let floor = |at: i64| at - at.rem_euclid(step * 1000);
+        let covers = Range {
+            from: floor(range.from),
+            to: range.to,
+        };
+        let mut out = Self {
+            slot: Some(slot),
+            covers,
+            start: covers.from,
+            ..whole
+        };
+        if let Some(cache::Kept::Window(kept, had)) = out.slot.as_ref().and_then(cache::Slot::get)
+            && had.from <= covers.from
+            && (covers.from..=covers.to).contains(&had.to)
+        {
+            let overlap = source.json_data["incrementalQueryOverlapWindow"].as_str();
+            let overlap = overlap
+                .and_then(duration)
+                .map_or(600_000, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
+            out.start = floor(had.to.saturating_sub(overlap)).max(covers.from);
+            out.kept = kept;
+        }
+        out
+    }
+
+    fn finish(self, new: Vec<Frame>) -> Vec<Frame> {
+        let Some(slot) = self.slot else {
+            return new;
+        };
+        let frames = joined(self.kept, new, self.covers.from..self.start);
+        let points = frames.iter().map(|f| f.fields.first().map_or(0, |f| f.values.len()));
+        let bytes = points.map(|points| 500 + points * 32).sum();
+        slot.put(cache::Kept::Window(frames.clone(), self.covers), bytes);
+        frames
+    }
+}
+
+/// Each kept series with its points inside `keep`, going on with its new points.
+fn joined(kept: Vec<Frame>, new: Vec<Frame>, keep: std::ops::Range<i64>) -> Vec<Frame> {
+    let labels = |frame: &Frame| frame.fields.get(1).map(|f| f.labels.clone()).unwrap_or_default();
+    let places: std::collections::BTreeMap<Labels, usize> =
+        new.iter().enumerate().map(|(i, f)| (labels(f), i)).collect();
+    let mut new: Vec<Option<Frame>> = new.into_iter().map(Some).collect();
+    let mut out = Vec::new();
+    for mut old in kept {
+        let next = places.get(&labels(&old)).and_then(|i| new[*i].take());
+        let [time, value] = old.fields.as_mut_slice() else {
+            continue;
+        };
+        let (Values::Time(times), Values::Number(values)) = (&mut time.values, &mut value.values) else {
+            continue;
+        };
+        (*times, *values) = std::mem::take(times)
+            .into_iter()
+            .zip(std::mem::take(values))
+            .filter(|(at, _)| at.is_some_and(|at| keep.contains(&at)))
+            .unzip();
+        if let Some([time, value]) = next.as_ref().map(|f| f.fields.as_slice())
+            && let (Values::Time(later), Values::Number(readings)) = (&time.values, &value.values)
+        {
+            times.extend(later);
+            values.extend(readings);
+        }
+        if !times.is_empty() {
+            out.push(old);
+        }
+    }
+    out.extend(new.into_iter().flatten());
+    out
 }
 
 /// More than this many points say nothing more on a chart.

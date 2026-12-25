@@ -9,7 +9,7 @@ quickRanges	done	a_dashboard_can_delay_now_and_offer_its_own_ranges
 displayNameFromDS	done	a_data_source_may_name_a_field	set by the data source, no box
 skipUrlSync	n/a		choices travel in the address, pages work without script
 allowCustomValue	done	custom_values_are_taken_when_the_variable_says_so	only when true is written: upstream defaults to true, Zenith keeps the listed values unless asked
-enableGroupBy	todo		needs PromQL and LogQL rewritten with by(); the group by variable type covers $var use
+enableGroupBy	done	ad_hoc_filters_change_the_queries_of_their_source	box in variable settings, `by job` or `job|groupBy|` as a filter
 queryCachingTTL	done	a_panel_may_set_cache_time_and_compare_with_the_past	box in the panel editor
 cacheTimeout	n/a		read only by the Graphite cache parameter upstream, Zenith has no Graphite query cache
 preload	n/a		every panel is drawn with the page

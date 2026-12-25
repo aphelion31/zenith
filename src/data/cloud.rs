@@ -759,13 +759,19 @@ fn azure_app<'a>(source: &'a DataSource, secrets: &'a Secrets) -> Result<App<'a>
 
 /// The `client_assertion` of an application that signs in with a certificate (RFC 7523).
 fn certificate_assertion(source: &DataSource, secrets: &Secrets, audience: &str) -> Result<String, String> {
-    if source.json_data["certificateFormat"] == "pfx" {
-        return Err("Zenith reads the certificate and key as PEM, not as PFX".into());
-    }
-    let certificate = der(secret(secrets, "clientCertificate")?).ok_or("The certificate is not PEM")?;
-    let key = der(secret(secrets, "privateKey")?)
-        .and_then(|der| ring::signature::RsaKeyPair::from_pkcs8(&der).ok())
-        .ok_or("The private key is not an RSA key in PKCS#8 PEM form")?;
+    let written = secret(secrets, "clientCertificate")?;
+    let (certificate, key) = if source.json_data["certificateFormat"] == "pfx" {
+        let password = secrets.get("certificatePassword").map_or("", String::as_str);
+        pfx(written, password)?
+    } else {
+        let key = der(secret(secrets, "privateKey")?);
+        (
+            der(written).ok_or("The certificate is not PEM")?,
+            key.ok_or("The private key is not PEM")?,
+        )
+    };
+    let key = ring::signature::RsaKeyPair::from_pkcs8(&key)
+        .map_err(|_| "The private key is not an RSA key in PKCS#8 form")?;
     let thumbprint = general_purpose::URL_SAFE_NO_PAD.encode(Sha256::digest(&certificate));
     let client = setting(source, "clientId")?;
     let now = Utc::now().timestamp();
@@ -773,6 +779,19 @@ fn certificate_assertion(source: &DataSource, secrets: &Secrets, audience: &str)
         "nbf": now, "exp": now + 600 });
     let header = json!({ "alg": "PS256", "typ": "JWT", "x5t#S256": thumbprint });
     signed(&key, &ring::signature::RSA_PSS_SHA256, &header, &claims)
+}
+
+/// The certificate and the private key of a PFX (PKCS#12) file given as base64, both as DER.
+fn pfx(written: &str, password: &str) -> Result<(Vec<u8>, Vec<u8>), String> {
+    let text: String = written.split_whitespace().collect();
+    let file = general_purpose::STANDARD
+        .decode(text)
+        .map_err(|_| "The certificate is not a PFX file in base64")?;
+    let store = p12_keystore::KeyStore::from_pkcs12(&file, password)
+        .map_err(|_| "The PFX file cannot be opened, check its password")?;
+    let (_, chain) = store.private_key_chain().ok_or("The PFX file holds no private key")?;
+    let own = chain.chain().first().ok_or("The PFX file holds no certificate")?;
+    Ok((own.as_der().to_vec(), chain.key().to_vec()))
 }
 
 /// A value used once, so that an assertion cannot be replayed.

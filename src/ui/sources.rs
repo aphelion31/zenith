@@ -240,6 +240,16 @@ fn extras(kind: &str) -> &'static [Setup] {
     match kind {
         "prometheus" => &[
             ("timeInterval", "Scrape interval, such as 15s", Setting),
+            (
+                "incrementalQuerying",
+                "Keep the points of a moving time range and ask only for the new ones",
+                Flag,
+            ),
+            (
+                "incrementalQueryOverlapWindow",
+                "How much of the kept points to ask for again, 10m when empty",
+                Setting,
+            ),
             ("httpMode", "Send queries with", Choice(HTTP_MODES)),
             CUSTOM,
             SERVER_NAME,
@@ -381,10 +391,19 @@ fn extras(kind: &str) -> &'static [Setup] {
             (
                 "certificateFormat",
                 "Certificate sign-in: format of the certificate",
-                Choice(&[("pem", "PEM")]),
+                Choice(&[("pem", "PEM"), ("pfx", "PFX")]),
             ),
-            ("clientCertificate", "Certificate sign-in: certificate, PEM", SecretText),
+            (
+                "clientCertificate",
+                "Certificate sign-in: certificate, PEM, or a PFX file in base64",
+                SecretText,
+            ),
             ("privateKey", "Certificate sign-in: private key, PEM", SecretText),
+            (
+                "certificatePassword",
+                "Certificate sign-in: password of the PFX file",
+                Secret,
+            ),
             ("disableGrafanaCache", "Never keep its answers", Flag),
         ],
         "stackdriver" => &[

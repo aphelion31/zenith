@@ -27,6 +27,7 @@ csv = "1"
 rand = "0.8"
 flate2 = "1"
 harfrust = "0.16"
+p12-keystore = "0.2"
 futures-util = { version = "0.3", default-features = false, features = ["alloc", "sink"] }
 getrandom = "0.3"
 hex = "0.4"
