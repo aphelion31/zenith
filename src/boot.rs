@@ -566,6 +566,12 @@ mod tests {
         assert!(!editor.to_string().contains("\"id\":\"reports\""));
         assert!(admin.to_string().contains("\"id\":\"reports\""));
         assert!(root.to_string().contains("\"id\":\"reports\""));
+        for id in ["banner-settings", "secrets", "custom-kinds", "git-sync"] {
+            assert!(!viewer.to_string().contains(id));
+            assert!(!editor.to_string().contains(id));
+            assert!(admin.to_string().contains(id), "missing {id}");
+            assert!(root.to_string().contains(id), "missing {id}");
+        }
         assert!(admin.to_string().contains("cfg/access"));
         assert!(!admin.to_string().contains("global-orgs"));
         assert!(root.to_string().contains("global-orgs"));
