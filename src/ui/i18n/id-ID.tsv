@@ -3013,3 +3013,16 @@ Value step	Langkah nilai
 Value step is	Langkah nilai berupa
 Keep the original results	Simpan hasil asli
 About this panel	Tentang panel ini
+Accept values that are not listed	Terima nilai di luar daftar
+Extra options, one per line, Shown : value	Opsi tambahan, satu per baris, Tampil : nilai
+Where the extra options go	Letak opsi tambahan
+Sorted together	Diurutkan bersama
+Match the pattern against	Cocokkan pola dengan
+The shown text	Teks yang tampil
+A custom list is written as	Daftar buatan ditulis sebagai
+Values separated by commas	Nilai dipisahkan koma
+Time step: offer an automatic one	Langkah waktu: tawarkan yang otomatis
+End this long before now, such as 1m	Berakhir selama ini sebelum sekarang, misalnya 1m
+Time ranges offered, one per line: from, to, name	Rentang waktu yang ditawarkan, satu per baris: dari, sampai, nama
+Compare with the time before, such as 1d	Bandingkan dengan waktu sebelumnya, misalnya 1d
+Keep query answers, in milliseconds	Simpan jawaban kueri, dalam milidetik

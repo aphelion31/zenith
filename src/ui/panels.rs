@@ -1663,6 +1663,7 @@ fn logs(panel: &Panel) -> Logs {
             url,
             title: title.to_owned(),
             new_tab: false,
+            one_click: false,
         };
         let (older, newer) = (jump("Older lines", older), jump("Newer lines", newer));
         match options["sortOrder"] == "Ascending" {
