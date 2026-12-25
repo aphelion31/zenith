@@ -11,6 +11,7 @@
     <div class="tools">
       <button class="btn" type="submit" name="action" value="save" data-key="ctrl+s">Save panel</button>
       <button class="btn" data-variant="outline" type="submit" name="action" value="preview">Preview</button>
+      {% if !new %}<a class="link" href="{{ action }}/inspect">Inspect</a>{% endif %}
       <button class="btn drop" data-variant="outline" type="button" popovertarget="panel-more">More</button>
       <div class="pop menu" id="panel-more" popover>
         {% if shared %}<button type="submit" name="action" value="unlink">Unlink from the library panel</button>
@@ -91,6 +92,10 @@
         <textarea class="textarea mono" id="transform_options{{ loop.index0 }}" name="transform_options{{ loop.index0 }}" rows="2" aria-describedby="transform-help" spellcheck="false">{{ step.options }}</textarea>
         <label for="transform_order{{ loop.index0 }}">Position</label>
         <input class="input" id="transform_order{{ loop.index0 }}" name="transform_order{{ loop.index0 }}" type="number" min="1" value="{{ loop.index }}">
+        <label for="transform_only{{ loop.index0 }}">Only for queries, such as A or A|B</label>
+        <input class="input" id="transform_only{{ loop.index0 }}" name="transform_only{{ loop.index0 }}" value="{{ step.only }}" maxlength="100">
+        <label for="transform_ref{{ loop.index0 }}">Name of its results, such as T</label>
+        <input class="input" id="transform_ref{{ loop.index0 }}" name="transform_ref{{ loop.index0 }}" value="{{ step.reference }}" maxlength="40">
         <label class="check"><input type="checkbox" name="transform_off{{ loop.index0 }}" value="on"{% if step.off %} checked{% endif %}> Switched off</label>
       </details>
       {% endfor %}

@@ -1690,3 +1690,54 @@ async fn explore_copies_and_pastes_a_time_range_by_keys(pool: PgPool) {
     let (_, _, script) = send(&pool, "user", "/static/board.js", None).await;
     assert!(script.contains("requestSubmit") && script.contains("data-time-paste"));
 }
+
+#[sqlx::test]
+async fn a_panel_is_inspected_with_its_data(pool: PgPool) {
+    source(&pool).await;
+    let mut shown = panel(1, "timeseries", "Inspected", "1,2500,3");
+    shown["targets"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({ "refId": "B", "scenarioId": "csv_metric_values", "stringInput": "7,8,9" }));
+    shown["transformations"] = json!([{ "id": "limit", "options": { "limitField": 1 } }]);
+    save(&pool, json!({ "uid": "in", "title": "Inspect", "panels": [shown] })).await;
+
+    let at = "/d/in/panel/1/inspect?from=1700000000000&to=1700000600000";
+    let (status, _, html) = send(&pool, "superadmin", at, None).await;
+    assert_eq!(status, 200, "{html}");
+    for part in [
+        "Inspect a panel",
+        "Time of <span translate=\"no\">A</span>",
+        "Time of <span translate=\"no\">B</span>",
+        "data-copy=\"raw-request\"",
+        "data-copy=\"raw-answer\"",
+        "file=csv",
+        "excel=1",
+        "Join series by time",
+        "Show values as stored",
+        "Show one frame",
+        "through=1",
+    ] {
+        assert!(html.contains(part), "missing {part} in {html}");
+    }
+    // As the queries answered, then after the step.
+    assert!(html.contains("<td>2500</td>") || html.contains("<td>2.5"), "{html}");
+    let (_, _, limited) = send(&pool, "superadmin", &format!("{at}&through=1"), None).await;
+    assert!(!limited.contains("<td>9</td>"), "{limited}");
+    let (_, _, one) = send(&pool, "superadmin", &format!("{at}&show=1"), None).await;
+    assert_eq!(one.matches("<table class=\"table\">").count(), 1, "{one}");
+    let (_, _, csv) = send(
+        &pool,
+        "superadmin",
+        &format!("{at}&file=csv&frame=joined&raw=1&excel=1"),
+        None,
+    )
+    .await;
+    assert!(csv.starts_with('\u{feff}') && csv.contains("2500"), "{csv}");
+    assert_eq!(send(&pool, "user", at, None).await.0, 403);
+    assert_eq!(send(&pool, "superadmin", "/d/in/panel/9/inspect", None).await.0, 404);
+    let (_, _, file) = send(&pool, "superadmin", "/d/in/diagnostics?panel=1", None).await;
+    let file: Value = serde_json::from_str(&file).unwrap();
+    assert_eq!(file["panels"][0]["panel"]["title"], "Inspected");
+    assert_eq!(file["panels"][0]["queries"][0]["refId"], "A");
+}

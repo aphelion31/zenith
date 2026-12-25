@@ -11,7 +11,7 @@ use std::{
 use askama::Template;
 use axum::{
     Extension,
-    extract::{Query, State},
+    extract::{Path, Query, State},
     http::{StatusCode, header},
     response::{IntoResponse as _, Response},
 };
@@ -21,12 +21,17 @@ use sqlx::PgPool;
 use super::{Asked, cell, encode, narrowed, sources, timed};
 use crate::{
     access,
-    data::query::run_for,
+    dashboards::{library, store},
+    data::{query::run_for, transform},
     error::Error,
     frame::{Frame, Values},
     scopes,
     session::Session,
-    ui::{Base, Shell, dashboards::queries, open, page, panels, problem},
+    ui::{
+        Base, Shell,
+        dashboards::{borrowed, default_source, queries, store_panels, when, zone},
+        open, page, panel_range, panels, problem, variables,
+    },
 };
 
 const MAX_ROWS: usize = 1000;
@@ -415,6 +420,9 @@ struct Ran {
     request: Value,
     took: u128,
     zone: chrono_tz::Tz,
+    /// Each query with the time it took, where they can run apart.
+    times: Vec<(String, u128)>,
+    notes: Vec<String>,
 }
 
 async fn run(pool: &PgPool, me: &Session, asked: &Asked) -> Result<Ran, Error> {
@@ -447,7 +455,82 @@ async fn run(pool: &PgPool, me: &Session, asked: &Asked) -> Result<Ran, Error> {
         request,
         took,
         zone,
+        times: Vec::new(),
+        notes: Vec::new(),
     })
+}
+
+/// The queries of a saved panel as the dashboard sends them, then its first `through` steps.
+async fn run_panel(
+    pool: &PgPool,
+    me: &Session,
+    uid: &str,
+    id: u64,
+    pairs: &[(String, String)],
+    through: usize,
+) -> Result<(Ran, usize), Error> {
+    let missing = || Error::new(StatusCode::NOT_FOUND, "Not found");
+    let axum::Json(mut found) = store::one(me.clone(), State(pool.clone()), Path(uid.to_owned())).await?;
+    let mut board = found["dashboard"].take();
+    library::expand(pool, me, &mut board).await?;
+    let params: HashMap<String, String> = pairs.iter().cloned().collect();
+    let zone = zone(pool, me, &board).await?;
+    let now = chrono::Utc::now().timestamp_millis();
+    let range = when(&params, &board, now, zone).range;
+    let vars = variables::resolve(pool, me, &board, pairs, range).await?;
+    let stored = store_panels(&board).into_iter().find(|p| p["id"].as_u64() == Some(id));
+    let panel = vars.apply(&borrowed(&board, stored.ok_or_else(missing)?));
+    let (range, _) = panel_range(&panel, range, now);
+    let default = default_source(pool, me.org_id).await?;
+    let (queries, notes) = queries(&panel, default.as_deref(), range);
+    access::require_sources(pool, me.org_id, me.account_id, &me.org_role, &queries).await?;
+    let mut request = json!({ "from": range.from, "to": range.to, "queries": queries });
+    scrub(&mut request);
+    // An expression reads other queries, so then they go together.
+    let together = queries.iter().any(|q| q["datasource"]["type"] == "__expr__");
+    let batches: Vec<Vec<Value>> = match together {
+        true => vec![queries],
+        false => queries.into_iter().map(|q| vec![q]).collect(),
+    };
+    let started = Instant::now();
+    let (mut frames, mut errors, mut times) = (Vec::new(), Vec::new(), Vec::new());
+    for batch in batches {
+        let one = Instant::now();
+        for (ref_id, outcome) in run_for(pool, me, batch, range).await? {
+            if !together {
+                times.push((ref_id.clone(), one.elapsed().as_millis()));
+            }
+            match outcome {
+                Ok(found) => frames.extend(found.into_iter().map(|mut frame| {
+                    frame.ref_id.clone_from(&ref_id);
+                    frame
+                })),
+                Err(error) => errors.push((ref_id, scrub_text(&error))),
+            }
+        }
+    }
+    let steps = panel["transformations"].as_array().cloned().unwrap_or_default();
+    let through = through.min(steps.len());
+    if through > 0 {
+        let taken: Vec<Frame> = frames.into_iter().map(|(_, frame)| frame).collect();
+        frames = match transform::apply_with(taken, &steps[..through], &mut Vec::new()) {
+            Ok(done) => done.into_iter().map(|f| (f.ref_id.clone(), f)).collect(),
+            Err(error) => {
+                errors.push((format!("{through}"), error));
+                Vec::new()
+            }
+        };
+    }
+    let ran = Ran {
+        frames,
+        errors,
+        request,
+        took: started.elapsed().as_millis(),
+        zone: zone.unwrap_or(chrono_tz::UTC),
+        times,
+        notes,
+    };
+    Ok((ran, steps.len()))
 }
 
 fn answer(frames: &[(String, Frame)]) -> Value {
@@ -520,6 +603,13 @@ struct Table {
 #[template(path = "explore_inspect.html")]
 struct Inspector {
     shell: Shell,
+    of_panel: bool,
+    times: Vec<(String, u128)>,
+    notes: Vec<String>,
+    /// (name, address) of one frame alone.
+    frame_links: Vec<(String, String)>,
+    /// (step, address) of the data after that many transformations.
+    steps: Vec<(usize, String)>,
     back: String,
     took: u128,
     queries: usize,
@@ -562,18 +652,75 @@ pub(super) async fn handle(
         Ok(ran) => ran,
         Err(error) => return problem(base, error.status()),
     };
+    let route = base.url("/explore/inspect");
+    let pairs: Vec<(String, String)> = params.clone().into_iter().collect();
     let formatted = params.get("raw").is_none_or(|v| v != "1");
     if params.contains_key("file") {
         return download(&ran, &params, formatted).unwrap_or_else(|| problem(base, StatusCode::NOT_FOUND));
     }
-    let by_time = params.get("join").is_some_and(|v| v == "1");
-    let own = ["file", "frame", "excel", "raw", "join"];
-    let kept: Vec<String> = params
+    let mut view = shown_run(shell, &ran, &pairs, &route);
+    view.back = asked.address(&base);
+    if asked.view == "logs" && !super::hidden_downloads(&pool).await {
+        let path = asked.path().replacen("/explore?", "/explore/download?format=txt&", 1);
+        view.files.push(("Log lines as text", base.url(&path)));
+    }
+    page(StatusCode::OK, &view)
+}
+
+/// The inspector of one saved panel.
+pub(super) async fn of_panel(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+    Path((uid, panel)): Path<(String, u64)>,
+    Query(pairs): Query<Vec<(String, String)>>,
+) -> Response {
+    let (shell, me) = match open(&base, &pool, me, "dashboards").await {
+        Ok(opened) => opened,
+        Err(status) => return problem(base, status),
+    };
+    // Queries and their errors can name servers, so editors only.
+    if me.require_editor().is_err() {
+        return problem(base, StatusCode::FORBIDDEN);
+    }
+    let params: HashMap<String, String> = pairs.iter().cloned().collect();
+    let through = params.get("through").and_then(|v| v.parse().ok()).unwrap_or(0);
+    let (ran, count) = match run_panel(&pool, &me, &uid, panel, &pairs, through).await {
+        Ok(ran) => ran,
+        Err(error) => return problem(base, error.status()),
+    };
+    let formatted = params.get("raw").is_none_or(|v| v != "1");
+    if params.contains_key("file") {
+        return download(&ran, &params, formatted).unwrap_or_else(|| problem(base, StatusCode::NOT_FOUND));
+    }
+    let route = base.url(&format!("/d/{}/panel/{panel}/inspect", encode(&uid)));
+    let mut view = shown_run(shell, &ran, &pairs, &route);
+    view.back = base.url(&format!("/d/{}", encode(&uid)));
+    view.of_panel = true;
+    let kept: String = pairs
         .iter()
-        .filter(|(name, _)| !own.contains(&name.as_str()))
+        .filter(|(name, _)| !["file", "frame", "excel", "show", "through"].contains(&name.as_str()))
+        .map(|(name, value)| format!("{}={}&", encode(name), encode(value)))
+        .collect();
+    view.steps = (0..=count)
+        .filter(|_| count > 0)
+        .map(|step| (step, format!("{route}?{kept}through={step}")))
+        .collect();
+    page(StatusCode::OK, &view)
+}
+
+/// What a run shows. `route` is the address of the page, `pairs` what it was asked with.
+fn shown_run(shell: Shell, ran: &Ran, pairs: &[(String, String)], route: &str) -> Inspector {
+    let given = |wanted: &str| pairs.iter().find(|(n, _)| n == wanted).map(|(_, v)| v.as_str());
+    let formatted = given("raw") != Some("1");
+    let by_time = given("join") == Some("1");
+    let own = ["file", "frame", "excel", "raw", "join"];
+    let kept: Vec<String> = pairs
+        .iter()
+        .filter(|(name, _)| !own.contains(&name.as_str()) && name != "show")
         .map(|(name, value)| format!("{}={}", encode(name), encode(value)))
         .collect();
-    let at = |extra: &str| base.url(&format!("/explore/inspect?{}{extra}", kept.join("&")));
+    let at = |extra: &str| format!("{route}?{}{extra}", kept.join("&"));
     let raw = if formatted { "" } else { "&raw=1" };
     let join = if by_time { "&join=1" } else { "" };
     let switches = vec![
@@ -599,12 +746,14 @@ pub(super) async fn handle(
         }
     };
     let joined_sheet = joined(&ran.frames, formatted, ran.zone).filter(|_| by_time);
+    let only: Option<usize> = given("show").and_then(|v| v.parse().ok());
     let tables = match joined_sheet {
         Some(sheet) => vec![table(sheet, "joined")],
         None => ran
             .frames
             .iter()
             .enumerate()
+            .filter(|(i, _)| only.is_none_or(|one| one == *i))
             .map(|(i, (ref_id, frame))| table(sheet(ref_id, frame, formatted, ran.zone), &i.to_string()))
             .collect(),
     };
@@ -626,30 +775,37 @@ pub(super) async fn handle(
             ("Trace as OTLP", at("&file=otlp")),
         ]);
     }
-    if asked.view == "logs" && !super::hidden_downloads(&pool).await {
-        let path = asked.path().replacen("/explore?", "/explore/download?format=txt&", 1);
-        files.push(("Log lines as text", base.url(&path)));
-    }
     let data = panel_data(&ran.frames);
     let answer = answer(&ran.frames);
-    let view = Inspector {
+    let frame_links = ran.frames.iter().enumerate().filter(|_| ran.frames.len() > 1);
+    let frame_links = frame_links
+        .map(|(i, (ref_id, frame))| {
+            let name = format!("{ref_id} {}", frame.name).trim().to_owned();
+            (name, at(&format!("&show={i}{raw}")))
+        })
+        .collect();
+    Inspector {
         shell,
-        back: asked.address(&base),
+        back: String::new(),
+        of_panel: false,
+        times: ran.times.clone(),
+        notes: ran.notes.clone(),
+        frame_links,
+        steps: Vec::new(),
         took: ran.took,
         queries: ran.request["queries"].as_array().map_or(0, Vec::len),
         frames: ran.frames.len(),
         rows: ran.frames.iter().map(|f| count(&f.1)).sum(),
         fields: ran.frames.iter().map(|f| f.1.fields.len()).sum(),
         per_query: per_query.into_iter().map(|(k, v)| (k.to_owned(), v.0, v.1)).collect(),
-        errors: ran.errors,
+        errors: ran.errors.clone(),
         request: pretty(&ran.request),
         answer: pretty(&answer),
         data: pretty(&data),
         tables,
         switches,
         files,
-    };
-    page(StatusCode::OK, &view)
+    }
 }
 
 #[cfg(test)]

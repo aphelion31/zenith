@@ -3424,3 +3424,12 @@ Level	级别
 30 minutes each side	前后各 30 分钟
 6 hours each side	前后各 6 小时
 The lines could not be drawn	无法绘制这些行
+Inspect	检查
+Only for queries, such as A or A|B	仅用于查询，例如 A 或 A|B
+Name of its results, such as T	结果名称，例如 T
+Inspect a panel	检查面板
+Time of	耗时：
+Notices	通知
+Copy	复制
+Data after transformation step:	转换步骤后的数据：
+Show one frame:	只显示一个数据帧：

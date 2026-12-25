@@ -3424,3 +3424,12 @@ Level	レベル
 30 minutes each side	前後 30 分
 6 hours each side	前後 6 時間
 The lines could not be drawn	行を描画できませんでした
+Inspect	調査
+Only for queries, such as A or A|B	対象のクエリ (例: A または A|B)
+Name of its results, such as T	結果の名前 (例: T)
+Inspect a panel	パネルを調査
+Time of	所要時間:
+Notices	通知
+Copy	コピー
+Data after transformation step:	変換ステップ後のデータ:
+Show one frame:	1 つのフレームを表示:

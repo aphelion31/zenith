@@ -3019,6 +3019,9 @@ pub(super) mod snapshot;
 mod transform_fields;
 mod transforms;
 
+pub(super) use panels as store_panels;
+pub(super) use queries::borrowed;
+
 #[cfg(test)]
 mod option_tests;
 #[cfg(test)]
