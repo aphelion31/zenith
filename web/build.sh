@@ -2,7 +2,7 @@
 # Purpose: Build the frontend: fetch the pinned upstream source, lay Zenith's files and patches
 # over it, and build it with upstream's own script.
 # Caller: .github/workflows/web.yml, the image build. Never on the Mac.
-# Dependencies: git, Node as upstream's .nvmrc asks, network.
+# Dependencies: git, curl, unzip, Node as upstream's .nvmrc asks, network.
 # Side effects: Writes <work>/src and <work>/frontend.
 set -euo pipefail
 
@@ -27,3 +27,19 @@ npm install -g "$manager"
 pnpm install --no-frozen-lockfile
 NO_SOURCEMAP=1 bash scripts/build-frontend.sh build
 mv dist/frontend "$work/frontend"
+
+# The data sources that live in repositories of their own, as their browser files only.
+grep -v '^#' "$here/plugins.tsv" | while read -r id version sum; do
+  curl -fsSL --retry 5 -o "$work/plugin.zip" \
+    "https://grafana.com/api/plugins/$id/versions/$version/download?os=linux&arch=amd64"
+  echo "$sum  $work/plugin.zip" | sha256sum -c -
+  rm -rf "$work/plugin"
+  unzip -q "$work/plugin.zip" -d "$work/plugin"
+  dest="$work/frontend/app/plugins/datasource/$id"
+  mkdir -p "$dest"
+  mv "$work/plugin/$id" "$dest/dist"
+  # Their server programs and source maps have no use here.
+  find "$dest" \( -name 'gpx_*' -o -name '*.map' -o -name go_plugin_build_manifest \) -delete
+  test -s "$dest/dist/module.js"
+done
+rm -rf "$work/plugin" "$work/plugin.zip"

@@ -30,9 +30,9 @@ jobs:
         run: web/build.sh "$RUNNER_TEMP/web"
       - name: Size
         run: |
-          du -sh "$RUNNER_TEMP/web/frontend" "$RUNNER_TEMP"/web/frontend/*
+          du -sh "$RUNNER_TEMP/web/frontend"
+          du -sh "$RUNNER_TEMP"/web/frontend/app/plugins/datasource/*
           test -s "$RUNNER_TEMP/web/frontend/build/assets-manifest.json"
-          grep -rl "react-router" "$RUNNER_TEMP/web/frontend/build" | head -3 || true
       - uses: actions/upload-artifact@v4
         with:
           name: zenith-web
