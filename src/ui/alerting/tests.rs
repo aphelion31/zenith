@@ -1281,3 +1281,22 @@ async fn policy_search_filters_matchers_and_receivers(pool: PgPool) {
     assert!(html.contains("database"));
     assert!(!html.contains("frontend"));
 }
+
+#[sqlx::test]
+async fn notification_history_can_be_filtered_to_one_rule(pool: PgPool) {
+    setup(&pool).await;
+    add(&pool, "full", "Disk full").await;
+    add(&pool, "lag", "Replica lag").await;
+    sqlx::query("INSERT INTO notification_history (org_id, at, receiver, integration, status, alerts, error) VALUES (1, now(), 'ops', 'hook', 'firing', $1, '')")
+        .bind(json!([
+            {"status": "firing", "labels": {"alertname": "Disk full"}, "url": "/alerting/rules/full"},
+            {"status": "firing", "labels": {"alertname": "Replica lag"}, "url": "/alerting/rules/lag"}
+        ]))
+        .execute(&pool).await.unwrap();
+    let (_, _, rule) = send(&pool, "superadmin", "/alerting/rules/full", None).await;
+    assert!(rule.contains("/alerting/notifications?rule=full"));
+    let (status, _, html) = send(&pool, "superadmin", "/alerting/notifications?rule=full", None).await;
+    assert_eq!(status, 200);
+    assert!(html.contains("Disk full"));
+    assert!(!html.contains("Replica lag"));
+}
