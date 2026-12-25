@@ -547,6 +547,86 @@ mod tests {
     use serde_json::json;
     use sqlx::PgPool;
 
+    // These are product decisions, not an escape hatch for unimplemented upstream entries.
+    const NAV_DIFFERENCES: &[(&str, &str)] = &[
+        ("support-bundles", "unsupported support bundles"),
+        ("profile/sessions", "Orbit owns sessions"),
+        ("ldap", "Orbit owns authentication"),
+        ("saml", "Orbit owns authentication"),
+        ("plugins", "plugin catalogue is disabled"),
+        ("migrate-to-cloud", "cloud migration is unsupported"),
+        ("upgrading", "licensing is unsupported"),
+        ("reports", "Zenith reporting page"),
+        ("banner-settings", "Zenith banner page"),
+        ("secrets", "Zenith secrets page"),
+        ("custom-kinds", "Zenith custom kinds page"),
+        ("git-sync", "Zenith Git sync page"),
+    ];
+
+    fn comparable_navigation(nodes: &Value) -> Value {
+        Value::Array(
+            nodes
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(|node| {
+                    let id = node["id"].as_str().unwrap_or_default();
+                    if NAV_DIFFERENCES.iter().any(|(excluded, _)| *excluded == id) {
+                        return None;
+                    }
+                    let mut item = Map::new();
+                    for key in ["id", "text", "url", "icon"] {
+                        item.insert(key.to_owned(), node.get(key).cloned().unwrap_or(Value::Null));
+                    }
+                    if let Some(children) = node.get("children").filter(|v| v.is_array()) {
+                        item.insert("children".to_owned(), comparable_navigation(children));
+                    } else {
+                        item.insert("children".to_owned(), json!([]));
+                    }
+                    Some(Value::Object(item))
+                })
+                .collect(),
+        )
+    }
+
+    #[test]
+    fn navigation_matches_recorded_grafana_for_each_role() {
+        for (fixture, role, admin, name) in [
+            (
+                include_str!("../tests/grafana-fixtures/recorded/viewer.json"),
+                "Viewer",
+                false,
+                "fixture-viewer",
+            ),
+            (
+                include_str!("../tests/grafana-fixtures/recorded/editor.json"),
+                "Editor",
+                false,
+                "fixture-editor",
+            ),
+            (
+                include_str!("../tests/grafana-fixtures/recorded/org-admin.json"),
+                "Admin",
+                false,
+                "fixture-admin",
+            ),
+            (
+                include_str!("../tests/grafana-fixtures/recorded/server-admin.json"),
+                "Admin",
+                true,
+                "admin",
+            ),
+        ] {
+            let reference: Value = serde_json::from_str(fixture).unwrap();
+            let actual = navigation("", role, admin, name, "Main Org.");
+            assert_eq!(
+                comparable_navigation(&actual),
+                comparable_navigation(&reference["navTree"]),
+                "role {role}, server admin {admin}"
+            );
+        }
+    }
+
     #[test]
     fn plugin_catalog_preserves_upstream_metadata_and_resolves_modules() {
         let input = json!([
