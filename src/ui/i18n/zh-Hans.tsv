@@ -3026,3 +3026,55 @@ Uploaded pictures	已上传的图片
 About this panel	关于此面板
 WKT column	WKT 列
 List of places: countries.json, usa-states.json or airports.geojson	地点列表：countries.json、usa-states.json 或 airports.geojson
+# Pages of ZTH-276
+From the public catalogue | Zenith	来自公共目录 | Zenith
+From the public catalogue	来自公共目录
+Back to import	返回导入
+The dashboard as fetched. Check it, then import it.	这是获取到的仪表板。请检查后再导入。
+Not everything was changed | Zenith	未全部更改 | Zenith
+Not everything was changed	未全部更改
+Changed: {}. These were left as they are:	已更改：{}。以下项目保持原样：
+Back to the dashboards	返回仪表板列表
+Use of this dashboard | Zenith	此仪表板的使用情况 | Zenith
+Use of this dashboard	此仪表板的使用情况
+Back to the dashboard	返回仪表板
+Last 30 days	最近 30 天
+Nothing was counted yet.	尚无统计数据。
+Use per day	每日使用情况
+Day	日期
+Panels with errors	出错的面板
+Who looked lately	最近查看者
+Nobody has opened it yet.	尚无人打开过。
+Looking now	正在查看
+Data source use | Zenith	数据源使用情况 | Zenith
+Data source use	数据源使用情况
+Queries run and queries that failed, counted per data source.	按数据源统计已执行和失败的查询。
+No data source yet.	尚无数据源。
+Queries, 30 days	查询（30 天）
+Errors, 30 days	错误（30 天）
+Queries today	今日查询
+Errors today	今日错误
+Where it is used | Zenith	使用位置 | Zenith
+Where it is used	使用位置
+No dashboard you can see uses it.	您可见的仪表板均未使用它。
+Shared with me	与我共享
+Folders of my teams	我的团队的文件夹
+Choose {}	选择 {}
+Move the ticked ones to	将勾选项移动到
+Top level	顶层
+Move	移动
+Confirm deleting the ticked ones	确认删除勾选项
+Number or address of the dashboard	仪表板编号或地址
+Fetch	获取
+Visits in 30 days: {}	30 天内访问次数：{}
+Last visit: {}	上次访问：{}
+Has not opened it	尚未打开
+Send a new link	发送新链接
+Take back access	收回访问权限
+Importing from the public catalogue is switched off on this server	此服务器已关闭从公共目录导入
+Give the number of a catalogue dashboard, or the address of its page	请填写目录仪表板的编号或其页面地址
+The public catalogue could not be reached. This server may have no way out to the network	无法访问公共目录。此服务器可能无法连接外部网络
+The public catalogue has no such dashboard	公共目录中没有该仪表板
+The dashboard is too large	仪表板过大
+The public catalogue did not send a dashboard	公共目录未返回仪表板
+This address is not invited	该地址未受邀请

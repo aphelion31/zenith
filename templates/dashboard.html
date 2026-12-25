@@ -58,6 +58,7 @@
     <li><a class="link" href="{{ share.export }}?schema=v2" download>Export in the version 2 schema</a></li>
     {% if can_edit %}<li><a class="link" href="{{ diagnostics }}" download>Diagnostics: queries, timings and errors</a></li>{% endif %}
     <li><a class="link" href="{{ share.image }}">Picture of the dashboard</a></li>
+    <li><a class="link" href="{{ share.insights }}">Use of this dashboard</a></li>
     {% if let Some(page) = share.report %}<li><a class="link" href="{{ page }}">Scheduled report of this view</a></li>{% endif %}
     {% if let Some(page) = share.snapshot %}<li><a class="link" href="{{ page }}">Snapshot of what is shown</a></li>{% endif %}
     {% if let Some(rule) = share.rule %}<li><a class="link" href="{{ rule }}">New alert rule from this panel</a></li>{% endif %}

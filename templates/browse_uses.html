@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Where it is used | Zenith{% endblock %}
+{% block content %}
+<h1>Where it is used</h1>
+<p translate="no">{{ name }}</p>
+<p><a class="link" href="{{ shell.base.url("/library-panels") }}">Library panels</a></p>
+{% if boards.is_empty() %}<div class="nodata"><p>No dashboard you can see uses it.</p></div>{% else %}
+<ul class="boards">{% for (title, uid) in boards %}<li><a class="board" href="{{ shell.base.url("/d/") }}{{ uid }}" translate="no">{{ title }}</a></li>{% endfor %}</ul>
+{% endif %}
+{% endblock %}

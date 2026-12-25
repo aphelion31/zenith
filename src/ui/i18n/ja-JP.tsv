@@ -3026,3 +3026,55 @@ Uploaded pictures	アップロードした画像
 About this panel	このパネルについて
 WKT column	WKT 列
 List of places: countries.json, usa-states.json or airports.geojson	地点リスト: countries.json、usa-states.json、airports.geojson
+# Pages of ZTH-276
+From the public catalogue | Zenith	公開カタログから | Zenith
+From the public catalogue	公開カタログから
+Back to import	インポートに戻る
+The dashboard as fetched. Check it, then import it.	取得したダッシュボードです。確認してからインポートしてください。
+Not everything was changed | Zenith	一部は変更されませんでした | Zenith
+Not everything was changed	一部は変更されませんでした
+Changed: {}. These were left as they are:	変更: {} 件。次のものは変更されていません:
+Back to the dashboards	ダッシュボード一覧に戻る
+Use of this dashboard | Zenith	このダッシュボードの利用状況 | Zenith
+Use of this dashboard	このダッシュボードの利用状況
+Back to the dashboard	ダッシュボードに戻る
+Last 30 days	過去 30 日間
+Nothing was counted yet.	まだ何も集計されていません。
+Use per day	日ごとの利用状況
+Day	日付
+Panels with errors	エラーのあるパネル
+Who looked lately	最近の閲覧者
+Nobody has opened it yet.	まだ誰も開いていません。
+Looking now	閲覧中
+Data source use | Zenith	データソースの利用状況 | Zenith
+Data source use	データソースの利用状況
+Queries run and queries that failed, counted per data source.	データソースごとの実行クエリ数と失敗クエリ数です。
+No data source yet.	データソースはまだありません。
+Queries, 30 days	クエリ (30 日)
+Errors, 30 days	エラー (30 日)
+Queries today	今日のクエリ
+Errors today	今日のエラー
+Where it is used | Zenith	使用箇所 | Zenith
+Where it is used	使用箇所
+No dashboard you can see uses it.	閲覧できるダッシュボードでは使われていません。
+Shared with me	自分と共有
+Folders of my teams	自分のチームのフォルダー
+Choose {}	{} を選択
+Move the ticked ones to	チェックした項目の移動先
+Top level	最上位
+Move	移動
+Confirm deleting the ticked ones	チェックした項目の削除を確認
+Number or address of the dashboard	ダッシュボードの番号またはアドレス
+Fetch	取得
+Visits in 30 days: {}	30 日間の訪問数: {}
+Last visit: {}	最終訪問: {}
+Has not opened it	まだ開いていません
+Send a new link	新しいリンクを送る
+Take back access	アクセスを取り消す
+Importing from the public catalogue is switched off on this server	このサーバーでは公開カタログからのインポートが無効です
+Give the number of a catalogue dashboard, or the address of its page	カタログのダッシュボード番号、またはそのページのアドレスを入力してください
+The public catalogue could not be reached. This server may have no way out to the network	公開カタログに接続できません。このサーバーは外部ネットワークに出られない可能性があります
+The public catalogue has no such dashboard	公開カタログにそのダッシュボードはありません
+The dashboard is too large	ダッシュボードが大きすぎます
+The public catalogue did not send a dashboard	公開カタログからダッシュボードが返されませんでした
+This address is not invited	このアドレスは招待されていません

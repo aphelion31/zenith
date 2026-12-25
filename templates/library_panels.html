@@ -11,7 +11,7 @@
   {% for e in elements %}
   <li><div>
     <h2 translate="no">{{ e.name }}</h2>
-    <p class="muted"><span>{{ e.kind }}</span>{% if !e.folder.is_empty() %}<span>In {{ e.folder }}</span>{% endif %}<span>Dashboards using it: {{ e.used }}</span></p>
+    <p class="muted"><span>{{ e.kind }}</span>{% if !e.folder.is_empty() %}<span>In {{ e.folder }}</span>{% endif %}<span>Dashboards using it: {{ e.used }}</span> <a class="link" href="{{ shell.base.url("/library-panels/") }}{{ e.uid }}">Where it is used<span class="sr-only" translate="no"> {{ e.name }}</span></a></p>
     {% if can_edit %}
     <details class="custom">
       <summary>Rename or delete<span class="sr-only" translate="no"> {{ e.name }}</span></summary>

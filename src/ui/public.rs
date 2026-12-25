@@ -159,6 +159,7 @@ async fn show(
         }
         Err(error) => return refused(base, &error),
     }
+    super::browse::seen(&pool, &token, &visitor.key).await;
     match draw(base.clone(), &pool, &token, found, &asked).await {
         Ok(shown) => private(page(StatusCode::OK, &shown)),
         Err(error) => refused(base, &error),

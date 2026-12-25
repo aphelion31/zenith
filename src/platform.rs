@@ -229,6 +229,10 @@ const SETTINGS: &[(&str, Check)] = &[
             .all(|kind| matches!(kind.trim(), "text/html" | "text/plain"))
             && v.contains("text/plain")
     }),
+    ("dashboards.catalogue_import", flag),
+    ("dashboards.catalogue_url", |v| {
+        v.starts_with("http://") || v.starts_with("https://")
+    }),
     ("dashboards.default_home_dashboard_path", |v| {
         std::path::Path::new(v).is_absolute()
     }),
