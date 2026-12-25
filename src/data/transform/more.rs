@@ -230,6 +230,9 @@ pub(super) fn field_lookup(mut frames: Vec<Frame>, options: &Value) -> Result<Ve
 
 // ---- joinByLabels
 
+/// The labels that name a row, and the readings of each of its columns.
+type Row = (Vec<String>, BTreeMap<usize, Vec<Value>>);
+
 /// Labelled series as a table: the other labels name the row, the `value` label names the column.
 pub(super) fn join_by_labels(frames: Vec<Frame>, options: &Value) -> Result<Vec<Frame>, String> {
     if frames.is_empty() {
@@ -264,7 +267,7 @@ pub(super) fn join_by_labels(frames: Vec<Frame>, options: &Value) -> Result<Vec<
     join.retain(|name| *name != value);
 
     let mut names: Vec<String> = Vec::new();
-    let mut rows: Vec<(Vec<String>, BTreeMap<usize, Vec<Value>>)> = Vec::new();
+    let mut rows: Vec<Row> = Vec::new();
     for field in fields() {
         let Some(name) = field.labels.get(value) else {
             continue;
