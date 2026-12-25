@@ -18,7 +18,7 @@ use super::table::{Page, link_to};
 use super::{
     chart::{Chart, Kind, Series, clock, number, sparkline},
     follow::Followed,
-    options::{Jump, Level, Look, Options, Stack, field_name, tone},
+    options::{self, Jump, Level, Look, Options, Stack, field_name, tone},
 };
 use crate::frame::{Frame, Values};
 
@@ -89,13 +89,18 @@ pub(super) struct Item<'a> {
 fn item<'a>(series: &'a Series, options: &Options, index: usize) -> Item<'a> {
     let options = options.field(&series.name, "number", "");
     let values: Vec<Option<f64>> = series.points.iter().map(|p| p.1.filter(|v| v.is_finite())).collect();
+    let options = options.of_series(&values);
     let value = options.reduce(&values);
     let (level, words) = value.map(|v| options.level(v)).unwrap_or_default();
     let mapped = options.map(value.map(|v| v.to_string()).as_deref());
     // A mapping colour wins over the scheme, the scheme over the thresholds.
     let class = match mapped.as_ref().filter(|m| m.1 != Level::Plain) {
         Some(mapped) => mapped.1.class(),
-        None => options.paint(&series.name, value, index).unwrap_or(level.class()),
+        None => match options.by_series() {
+            true => options.paint_series(&series.name, &values, index),
+            false => options.paint(&series.name, value, index),
+        }
+        .unwrap_or(level.class()),
     };
     let text = mapped.map_or_else(
         || {
@@ -300,6 +305,16 @@ pub(super) fn bars<'a>(series: &'a [Series], options: &Options) -> (Vec<Bar<'a>>
         .map(|item| {
             // A field may have a scale of its own.
             let (min, max) = span(&item);
+            // A field with its own scale is measured against its own readings.
+            let own = series.iter().find(|s| s.name == item.name).map(|s| {
+                let values: Vec<Option<f64>> = s.points.iter().map(|p| p.1.filter(|v| v.is_finite())).collect();
+                (options.field(&s.name, "number", ""), values)
+            });
+            let scaled = own.as_ref().map(|(field, values)| field.of_series(values));
+            let (min, max) = match &scaled {
+                Some(Cow::Owned(own)) => (own.min.unwrap_or(min), own.max.unwrap_or(max)),
+                _ => (min, max),
+            };
             Bar {
                 arc: {
                     let at = item.value.map(|v| within(v, min, max));
@@ -340,16 +355,52 @@ pub(super) struct Slice<'a> {
     pub(super) links: Vec<Jump>,
     /// Text on the slice with its place, empty without labels.
     pub(super) label: (String, String, String),
+    /// The place of its series, which decides the colour in a picture.
+    pub(super) index: usize,
+    /// What hovering the slice says, empty when the tooltip is off.
+    pub(super) tip: String,
+    /// Kept out of the legend.
+    pub(super) unlisted: bool,
+    value: Option<f64>,
 }
 
-/// Shares of the positive values, clockwise from the top.
+/// Shares of the positive values, clockwise from the top. A missing value the panel has words for
+/// stays in the list without a slice.
 pub(super) fn slices<'a>(series: &'a [Series], options: &Options, donut: bool) -> Vec<Slice<'a>> {
     let options = &*options.spanned(values(series));
-    let items: Vec<Item> = items(series, options)
-        .into_iter()
-        .filter(|i| i.value.is_some_and(|v| v > 0.0))
+    let all = items(series, options);
+    let total: f64 = all.iter().filter_map(|i| i.value).filter(|v| *v > 0.0).sum();
+    let hidden = |name: &str| options.field(name, "number", "").style.hide;
+    // Zeros have no slice, a tooltip of all series still names them.
+    let mut rows: Vec<(Option<f64>, String)> = all
+        .iter()
+        .filter(|i| i.value.is_some_and(|v| v >= 0.0) && !hidden(&i.name).tooltip)
+        .map(|i| {
+            let share = i.value.unwrap_or_default() / total.max(f64::MIN_POSITIVE) * 100.0;
+            (i.value, format!("{}: {} ({share:.1}%)", i.name, i.text))
+        })
         .collect();
-    let total: f64 = items.iter().filter_map(|i| i.value).sum();
+    let tooltip = &options.style.tooltip;
+    tooltip.arrange(&mut rows);
+    let every = options.look.tip_all.then(|| {
+        let lines: Vec<&str> = rows.iter().map(|r| r.1.as_str()).collect();
+        tooltip.fit(&lines.join("\n"))
+    });
+    let mut items: Vec<(usize, Item)> = all
+        .into_iter()
+        .filter(|i| match i.value {
+            Some(v) => v > 0.0,
+            None => i.text != "No data",
+        })
+        .enumerate()
+        .collect();
+    // Largest first unless the panel says otherwise, the colour stays with the series.
+    let by = |i: &(usize, Item)| i.1.value.unwrap_or(f64::NEG_INFINITY);
+    match options.look.slice_order.as_str() {
+        "none" => {}
+        "asc" => items.sort_by(|a, b| by(a).total_cmp(&by(b))),
+        _ => items.sort_by(|a, b| by(b).total_cmp(&by(a))),
+    }
     let inner = if donut { 0.55 } else { 0.0 };
     let point = |turn: f64, radius: f64| {
         let angle = turn * std::f64::consts::TAU;
@@ -358,20 +409,23 @@ pub(super) fn slices<'a>(series: &'a [Series], options: &Options, donut: bool) -
     let mut start = 0.0;
     items
         .into_iter()
-        .enumerate()
         .map(|(i, item)| {
+            let hide = hidden(&item.name);
             // Without a scheme the slices keep the series colours, thresholds do not repaint them.
             let tone = options.paint(&item.name, item.value, i).map_or("", |_| item.level);
             // A full circle cannot be one arc, so a lone slice stops just short of it.
-            let part = (item.value.unwrap_or_default() / total).min(0.99999);
+            let part = (item.value.unwrap_or_default() / total.max(f64::MIN_POSITIVE)).min(0.99999);
             let (end, large) = (start + part, u8::from(part > 0.5));
-            let path = format!(
+            let mut path = format!(
                 "M{} A1 1 0 {large} 1 {} L{} A{inner} {inner} 0 {large} 0 {}Z",
                 point(start, 1.0),
                 point(end, 1.0),
                 point(end, inner),
                 point(start, inner),
             );
+            if item.value.is_none() {
+                path.clear();
+            }
             let share = format!("{:.1}%", part * 100.0);
             let words: Vec<&str> = options
                 .look
@@ -393,7 +447,16 @@ pub(super) fn slices<'a>(series: &'a [Series], options: &Options, donut: bool) -
                 if part < 0.05 { String::new() } else { words.join(" ") },
             );
             start = end;
+            let tip = match &every {
+                _ if tooltip.off || hide.tooltip => String::new(),
+                Some(every) => every.clone(),
+                None => tooltip.fit(&format!("{}: {} ({share})", item.name, item.text)),
+            };
             Slice {
+                index: i,
+                tip,
+                unlisted: hide.legend,
+                value: item.value,
                 label,
                 tone,
                 links: item.links,
@@ -405,6 +468,45 @@ pub(super) fn slices<'a>(series: &'a [Series], options: &Options, donut: bool) -
             }
         })
         .collect()
+}
+
+/// One entry of a bar gauge legend: level class, name and the value of each reducer.
+type Key = (&'static str, String, Vec<String>);
+
+/// The entries of a bar gauge legend, with the reducers it asks for.
+fn bar_keys(bars: &[Bar], series: &[Series], options: &Options) -> (Vec<&'static str>, Vec<Key>) {
+    let legend = &options.style.legend;
+    let readings = |i: &usize| -> Vec<Option<f64>> {
+        let name = bars[*i].item.name.as_ref();
+        match series
+            .iter()
+            .find(|s| options.field(&s.name, "number", "").title(&s.name) == name)
+        {
+            Some(s) => s.points.iter().map(|p| p.1).collect(),
+            None => vec![bars[*i].item.value],
+        }
+    };
+    let mut order: Vec<usize> = (0..bars.len()).collect();
+    legend.arrange(&mut order, |i| bars[*i].item.name.to_string(), readings);
+    let heads = legend
+        .calcs
+        .iter()
+        .map(|c| options::label(c).unwrap_or("Latest"))
+        .collect();
+    let keys = order
+        .iter()
+        .map(|i| {
+            let item = &bars[*i].item;
+            let values = readings(i);
+            let cells = legend
+                .calcs
+                .iter()
+                .map(|c| options::reduce(c, &values).map_or_else(String::new, |v| options.number(v)))
+                .collect();
+            (item.level, item.name.to_string(), cells)
+        })
+        .collect();
+    (heads, keys)
 }
 
 /// Most series a histogram counts apart.
@@ -1097,6 +1199,11 @@ struct View<'a> {
     min: String,
     max: String,
     slices: Vec<Slice<'a>>,
+    /// The slices the legend lists, in its order.
+    listed: Vec<usize>,
+    /// The legend of a bar gauge: (level class, name, value of each reducer).
+    keys: Vec<Key>,
+    key_heads: Vec<&'static str>,
     bins: Vec<Bin>,
     /// Names of the series a histogram counts apart.
     split: Vec<String>,
@@ -1342,6 +1449,8 @@ struct PieLegend {
     right: bool,
     value: bool,
     percent: bool,
+    overflow: &'static str,
+    width: Option<u32>,
 }
 
 fn layout(options: &Options) -> String {
@@ -1357,6 +1466,8 @@ fn layout(options: &Options) -> String {
 
 /// What the page shows of the log lines: searched, ordered and folded as asked.
 struct Logs {
+    /// Searching, linking and filtering lines.
+    interactive: bool,
     /// (field name, chosen, address that turns it on or off).
     selector: Vec<(String, bool, String)>,
     columns: bool,
@@ -1534,7 +1645,7 @@ fn to_the_nanosecond(ns: i64) -> String {
 }
 
 /// Cuts a line so that numbers, quoted words and the names of `name=value` pairs can stand out.
-fn highlighted(line: &str) -> Vec<(&'static str, String)> {
+pub(super) fn highlighted(line: &str) -> Vec<(&'static str, String)> {
     let mut out: Vec<(&'static str, String)> = Vec::new();
     let mut rest = line;
     while let Some(first) = rest.chars().next() {
@@ -1808,6 +1919,7 @@ fn logs(panel: &Panel) -> Logs {
         }
     }
     Logs {
+        interactive: options["noInteractions"] != true,
         selector,
         columns: options["unwrappedColumns"] == true && options["wrapLogMessage"] == false,
         sidebar: options["detailsMode"] == "sidebar",
@@ -1901,14 +2013,20 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         layout: layout(&options),
         legend: PieLegend {
             hidden: options.style.legend.hidden,
+            overflow: options.style.legend.overflow,
+            width: options.style.legend.width,
             table: options.style.legend.table,
-            right: options.style.legend.right || panel.json["options"]["legend"]["placement"] != "bottom",
+            right: options.style.legend.right
+                || kind != "bargauge" && panel.json["options"]["legend"]["placement"] != "bottom",
             value: options.look.legend_values.is_empty() || options.look.legend_values.iter().any(|v| v == "value"),
             percent: options.look.legend_values.is_empty() || options.look.legend_values.iter().any(|v| v == "percent"),
         },
         min: String::new(),
         max: String::new(),
         slices: Vec::new(),
+        listed: Vec::new(),
+        keys: Vec::new(),
+        key_heads: Vec::new(),
         bins: Vec::new(),
         split: Vec::new(),
         tips: !options.style.tooltip.off,
@@ -1932,8 +2050,23 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         above: panel.json["options"]["namePlacement"] == "top",
     };
     match kind {
-        "gauge" | "bargauge" => (view.bars, view.min, view.max) = bars(panel.series, &options),
-        "piechart" => view.slices = slices(panel.series, &options, panel.json["options"]["pieType"] == "donut"),
+        "gauge" | "bargauge" => {
+            (view.bars, view.min, view.max) = bars(panel.series, &options);
+            if kind == "bargauge" && options.look.bar_legend && !options.style.legend.hidden {
+                (view.key_heads, view.keys) = bar_keys(&view.bars, panel.series, &options);
+            }
+        }
+        "piechart" => {
+            view.slices = slices(panel.series, &options, panel.json["options"]["pieType"] == "donut");
+            view.listed = (0..view.slices.len()).filter(|i| !view.slices[*i].unlisted).collect();
+            let slices = &view.slices;
+            let legend = &options.style.legend;
+            legend.arrange(
+                &mut view.listed,
+                |i| slices[*i].name.to_string(),
+                |i| vec![slices[*i].value],
+            );
+        }
         "histogram" => {
             let chosen = &panel.json["options"];
             let number = |key: &str| chosen[key].as_f64();

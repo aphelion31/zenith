@@ -7,6 +7,7 @@ use askama::Template;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 
 use super::{Panel, severity};
+use crate::ui::options::{Jump, Level, Options};
 use crate::{
     frame::{Labels, Values},
     ui::chart::clock,
@@ -22,9 +23,41 @@ struct Row<'a> {
     at: String,
     severity: &'static str,
     level: &'static str,
-    cells: Vec<&'a str>,
+    cells: Vec<Cell>,
+    /// The row the panel links to.
+    linked: bool,
     line: &'a str,
     labels: &'a Labels,
+}
+
+/// A label shown as its column's field options say.
+struct Cell {
+    text: String,
+    class: &'static str,
+    links: Vec<Jump>,
+}
+
+fn cell(options: &Options, column: &str, value: Option<&str>) -> Cell {
+    let number = value.and_then(|v| v.parse::<f64>().ok()).filter(|v| v.is_finite());
+    let own = options.field(column, if number.is_some() { "number" } else { "string" }, "");
+    let mapped = own.map(value);
+    let class = match mapped.as_ref().filter(|m| m.1 != Level::Plain) {
+        Some(m) => m.1.class(),
+        None => own
+            .paint(column, number, 0)
+            .unwrap_or_else(|| number.map_or("", |n| own.level(n).0.class())),
+    };
+    let text = match (mapped, number, value) {
+        (Some(m), ..) => m.0,
+        (None, Some(n), _) => own.number(n),
+        (None, None, Some(v)) => v.to_owned(),
+        (None, None, None) => own.no_value.clone().unwrap_or_default(),
+    };
+    let links = match value {
+        Some(value) => own.jumps(column, value, &text, &[]),
+        None => Vec::new(),
+    };
+    Cell { text, class, links }
 }
 
 #[derive(Template)]
@@ -34,7 +67,8 @@ struct View<'a> {
     overflow: bool,
     id: &'a str,
     title: &'a str,
-    columns: Vec<&'a str>,
+    heads: Vec<String>,
+    details_width: Option<u64>,
     rows: Vec<Row<'a>>,
     wrap: bool,
     details: bool,
@@ -76,6 +110,8 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         .collect();
     let left_out = columns.len().saturating_sub(MAX_COLUMNS);
     let columns: Vec<&str> = columns.into_iter().take(MAX_COLUMNS).collect();
+    let chosen = Options::read(panel.json).with(panel.frames, panel.page.root.as_deref());
+    let permalink = options["permalinkedLogId"].as_str().filter(|id| !id.is_empty());
     let mut rows = Vec::new();
     for (_, frame) in panel.frames {
         let times = frame.fields.iter().find_map(|f| match &f.values {
@@ -89,7 +125,11 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         let (Some(times), Some((text, labels))) = (times, text) else {
             continue;
         };
-        for (ms, line) in times.iter().zip(text) {
+        let ids = frame.fields.iter().find_map(|f| match &f.values {
+            Values::Text(v) if f.name == "id" => Some(v),
+            _ => None,
+        });
+        for (at, (ms, line)) in times.iter().zip(text).enumerate() {
             let (Some(ms), Some(line)) = (*ms, line.as_deref()) else {
                 continue;
             };
@@ -102,8 +142,9 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
                 level: level.class(),
                 cells: columns
                     .iter()
-                    .map(|c| labels.get(*c).map_or("", String::as_str))
+                    .map(|c| cell(&chosen, c, labels.get(*c).map(String::as_str)))
                     .collect(),
+                linked: permalink.is_some() && ids.and_then(|v| v.get(at)?.as_deref()) == permalink,
                 line,
                 labels,
             });
@@ -116,12 +157,14 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
     if options["sortOrder"] == "Ascending" {
         rows.reverse();
     }
-    let download = (options["allowDownload"] == true).then(|| file(&rows));
+    let download = (options["allowDownload"] == true || options["showControls"] == true).then(|| file(&rows));
+    let heads = columns.iter().map(|c| chosen.field(c, "string", "").title(c)).collect();
     View {
         download,
         id: panel.id,
         title: panel.title,
-        columns,
+        heads,
+        details_width: options["logDetailsWidth"].as_u64().filter(|w| (1..=2000).contains(w)),
         rows,
         wrap: options["wrapText"].as_bool().unwrap_or(false),
         link: options["showCopyLogLink"] != false,
