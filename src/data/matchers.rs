@@ -192,7 +192,8 @@ mod tests {
         let mut seen = 0;
         for line in include_str!("../../docs/parity/matchers.tsv").lines() {
             let columns: Vec<&str> = line.split('\t').collect();
-            if line.starts_with('#') || columns[2] != "done" {
+            // Value matchers are run through filterByValue in the transformation tests.
+            if line.starts_with('#') || columns[1] == "value" || columns[2] != "done" {
                 continue;
             }
             let matcher: Value = serde_json::from_str(columns[3]).unwrap_or_else(|_| panic!("{line}"));
