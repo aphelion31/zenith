@@ -529,6 +529,7 @@ fn sections(panel: &Value) -> Vec<Section> {
                     "Highest value of the scale",
                     text(&defaults["max"]),
                 ),
+                line("std.sc.decimals".into(), "Decimals", text(&defaults["decimals"])),
                 line(
                     "std.sc.noValue".into(),
                     "Words for a missing value",
@@ -799,6 +800,7 @@ pub(in crate::ui) fn apply(panel: &mut Value, form: &HashMap<String, String>) {
         let defaults = &mut panel["fieldConfig"]["defaults"];
         put(defaults, "min", number(&typed("std.sc.min")));
         put(defaults, "max", number(&typed("std.sc.max")));
+        put(defaults, "decimals", number(&typed("std.sc.decimals")));
         put(defaults, "noValue", json!(typed("std.sc.noValue")));
         let own = if ticked("std.sc.own") { json!(true) } else { Value::Null };
         put(defaults, "fieldMinMax", own);

@@ -11,7 +11,7 @@ alertlist	options.folder	done	[{"uid": "nothing"}]	{}
 alertlist	options.groupBy	done	[["team"]]	{"options.groupMode": "custom"}	
 alertlist	options.groupMode	done	["custom"]	{"options.groupBy": ["team"]}	
 alertlist	options.maxItems	done	[1]	{}	
-alertlist	options.showInactiveAlerts	drawn	[true]	{}	
+alertlist	options.showInactiveAlerts	done	[true]	{}	
 alertlist	options.sortOrder	done	[2, 3, 4, 5]	{}	
 alertlist	options.statColorMode	done	["background", "none"]	{"options.viewMode": "stat", "options.statThresholds": {"steps": [{"color": "red", "value": 0}]}}	
 alertlist	options.statThresholds	done	[{"steps": [{"color": "green", "value": null}, {"color": "red", "value": 0}]}]	{"options.viewMode": "stat", "options.statColorMode": "background"}	
@@ -244,16 +244,16 @@ canvas	fieldConfig.defaults.actions	done	[[{"type": "fetch", "title": "zzact", "
 canvas	fieldConfig.defaults.color.fixedColor	done	["red"]	{"fieldConfig.defaults.color.mode": "fixed"}	
 canvas	fieldConfig.defaults.color.mode	done	["fixed", "palette-classic", "thresholds", "continuous-GrYlRd", "shades", "palette-classic-by-name"]	{}	
 canvas	fieldConfig.defaults.color.seriesBy	done	["max", "min"]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
-canvas	fieldConfig.defaults.decimals	drawn	[3]	{}	
+canvas	fieldConfig.defaults.decimals	done	[3]	{}	
 canvas	fieldConfig.defaults.displayName	done	["zzname"]	{}	
-canvas	fieldConfig.defaults.fieldMinMax	todo	[true]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
+canvas	fieldConfig.defaults.fieldMinMax	done	[true]	{"fieldConfig.defaults.color.mode": "thresholds", "fieldConfig.defaults.thresholds.mode": "percentage", "fieldConfig.defaults.thresholds.steps": [{"color": "green", "value": null}, {"color": "red", "value": 50}]}	
 canvas	fieldConfig.defaults.filterable	n/a	[true]	{}	The standard editor lists it, the panel never reads it
 canvas	fieldConfig.defaults.links	done	[[{"title": "zzlink", "url": "https://example.com/zz"}]]	{}	
 canvas	fieldConfig.defaults.mappings#range	done	[[{"type": "range", "options": {"from": 0, "to": 1000, "result": {"text": "zzrange", "color": "red"}}}]]	{}	
 canvas	fieldConfig.defaults.mappings#regex	done	[[{"type": "regex", "options": {"pattern": ".*", "result": {"text": "zzregex", "color": "red"}}}]]	{}	
 canvas	fieldConfig.defaults.mappings#special	done	[[{"type": "special", "options": {"match": "null", "result": {"text": "zznull", "color": "red"}}}]]	{"options.root.elements.0.config.text.field": "zz"}	
 canvas	fieldConfig.defaults.mappings#value	done	[[{"type": "value", "options": {"3": {"text": "zzthree", "color": "red"}, "web": {"text": "zzweb"}}}]]	{}	
-canvas	fieldConfig.defaults.max	todo	[900]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
+canvas	fieldConfig.defaults.max	done	[1, 100000]	{"fieldConfig.defaults.color.mode": "thresholds", "fieldConfig.defaults.thresholds.mode": "percentage", "fieldConfig.defaults.thresholds.steps": [{"color": "green", "value": null}, {"color": "red", "value": 50}]}	
 canvas	fieldConfig.defaults.min	done	[-900]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
 canvas	fieldConfig.defaults.noValue	done	["zzempty"]	{"options.root.elements.0.config.text.field": "zz"}	
 canvas	fieldConfig.defaults.thresholds.mode	done	["percentage"]	{"fieldConfig.defaults.thresholds.steps": [{"color": "green", "value": null}, {"color": "red", "value": 10}]}	
@@ -435,7 +435,7 @@ geomap	fieldConfig.defaults.actions	done	[[{"type": "fetch", "title": "zzact", "
 geomap	fieldConfig.defaults.color.fixedColor	done	["red"]	{"fieldConfig.defaults.color.mode": "fixed", "targets": [{"refId": "A", "scenarioId": "raw_frame", "rawFrameContent": "[{\"schema\": {\"fields\": [{\"name\": \"name\", \"type\": \"string\"}, {\"name\": \"latitude\", \"type\": \"number\"}, {\"name\": \"longitude\", \"type\": \"number\"}, {\"name\": \"value\", \"type\": \"number\"}]}, \"data\": {\"values\": [[\"Jakarta\", \"Surabaya\"], [-6.2, -7.25], [106.8, 112.75], [null, 40]]}}]"}]}	
 geomap	fieldConfig.defaults.color.mode	done	["fixed", "palette-classic", "thresholds", "continuous-GrYlRd", "shades", "palette-classic-by-name"]	{}	
 geomap	fieldConfig.defaults.color.seriesBy	done	["max", "min"]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd", "targets": [{"refId": "A", "scenarioId": "raw_frame", "rawFrameContent": "[{\"schema\": {\"fields\": [{\"name\": \"name\", \"type\": \"string\"}, {\"name\": \"latitude\", \"type\": \"number\"}, {\"name\": \"longitude\", \"type\": \"number\"}, {\"name\": \"value\", \"type\": \"number\"}]}, \"data\": {\"values\": [[\"Jakarta\", \"Surabaya\"], [-6.2, -7.25], [106.8, 112.75], [null, 40]]}}]"}]}	
-geomap	fieldConfig.defaults.decimals	drawn	[3]	{}	
+geomap	fieldConfig.defaults.decimals	done	[3]	{}	
 geomap	fieldConfig.defaults.displayName	done	["zzname"]	{}	
 geomap	fieldConfig.defaults.fieldMinMax	done	[true]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd", "targets": [{"refId": "A", "scenarioId": "raw_frame", "rawFrameContent": "[{\"schema\": {\"fields\": [{\"name\": \"name\", \"type\": \"string\"}, {\"name\": \"latitude\", \"type\": \"number\"}, {\"name\": \"longitude\", \"type\": \"number\"}, {\"name\": \"value\", \"type\": \"number\"}]}, \"data\": {\"values\": [[\"Jakarta\", \"Surabaya\"], [-6.2, -7.25], [106.8, 112.75], [null, 40]]}}]"}]}	
 geomap	fieldConfig.defaults.filterable	n/a	[true]	{}	The standard editor lists it, the panel never reads it
@@ -461,7 +461,7 @@ geomap	options.basemap.location.wkt	n/a	["zz", "max", "1h"]	{}	upstream offers n
 geomap	options.basemap.name	n/a	["zz", "max", "1h"]	{}	upstream offers no such box for the base layer, which draws no data
 geomap	options.basemap.opacity	done	[0.3]	{"options.basemap.type": "osm-standard"}	
 geomap	options.basemap.tooltip	n/a	[true, false]	{}	upstream offers no such box for the base layer, which draws no data
-geomap	options.basemap.type	drawn	["zz"]	{}	
+geomap	options.basemap.type	done	["osm-standard"]	{}	
 geomap	options.controls.mouseWheelZoom	done	[false]	{}	
 geomap	options.controls.showAttribution	done	[false]	{"options.basemap.type": "osm-standard"}	
 geomap	options.controls.showDebug	done	[true]	{}	
