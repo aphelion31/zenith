@@ -197,7 +197,7 @@ fn plain_query(source: &str) -> Value {
             "azureResourceGraph": { "query": "Resources" },
             "azureTraces": { "resources": ["/subscriptions/s1/components/a"] } }),
         "-- Grafana --" => json!({ "startValue": 50, "spread": 0, "maxDataPoints": 5, "channel": "stream/query-fields",
-            "timeRegion": { "from": "08:00", "to": "17:00" } }),
+            "timeRegion": { "from": "00:00", "to": "23:59" } }),
         other => panic!("no query for {other}"),
     }
 }
