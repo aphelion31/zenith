@@ -1364,7 +1364,7 @@ async fn draw_panel(
             {
                 panel["__tiles"] = found;
             }
-            let drawn = panels::draw(&panels::Panel {
+            panels::draw(&panels::Panel {
                 page,
                 id: &id,
                 title: &title,
@@ -1373,8 +1373,7 @@ async fn draw_panel(
                 series: &series,
                 frames: &frames,
                 range: (range.from, range.to),
-            });
-            drawn
+            })
         }
         Some(Kind::Bar) if panels::has_categories(&panel, &frames) => {
             view.heading = None;
@@ -1565,8 +1564,7 @@ struct View {
     sheet: String,
     /// The panels wrap as equal boxes.
     auto: bool,
-    /// The open tab, and every tab as (name, address, open).
-    tab: Option<String>,
+    /// Every tab as (name, address, open).
     tabs: Vec<(String, String, bool)>,
     panels: Vec<PanelView>,
     /// Panels the rules hide, as (title, editor address).
@@ -2278,7 +2276,6 @@ async fn screen(
             notes,
             sheet,
             auto,
-            tab,
             tabs,
             panels,
             left_out,
