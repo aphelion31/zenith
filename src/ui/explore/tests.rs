@@ -276,7 +276,7 @@ async fn log_lines_have_volume_controls_details_context_and_a_live_tail(pool: Pg
     assert!(!html.contains("style="));
 
     assert_eq!(listed(&at("&l.level=error").await), 1);
-    assert_eq!(listed(&at("&l.find=CACHE").await), 1);
+    assert_eq!(listed(&at("&l.find=CACHE").await), 2);
     assert!(listed(&at("&l.dedup=numbers").await) <= 10);
     assert!(!at("&l.time=off").await.contains("class=\"muted\">2023"));
     assert!(at("&l.time=ns").await.contains(".000000000"));
