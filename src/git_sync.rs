@@ -199,7 +199,7 @@ pub async fn list(pool: &PgPool, me: &Session) -> Result<Vec<Repository>, Error>
 }
 
 /// The branch to read, after what every repository must satisfy.
-async fn check(pool: &PgPool, me: &Session, limits: &Limits, new: &New, adding: bool) -> Result<String, Error> {
+async fn check(pool: &PgPool, me: &Session, limits: &Limits, new: &New) -> Result<String, Error> {
     let kind = match new.kind.as_str() {
         "" => "git",
         kind @ ("git" | "github" | "local") => kind,
@@ -255,26 +255,26 @@ async fn check(pool: &PgPool, me: &Session, limits: &Limits, new: &New, adding: 
     if i64::from(new.interval_minutes) * 60 < limits.interval {
         return Err(bad("This server does not allow reading that often"));
     }
+    if new.token.starts_with(connections::REFERENCE) {
+        let found = connections::resolve(pool, me.org_id, new.token.clone(), &new.url).await;
+        if found.is_err() {
+            return Err(bad("There is no connection of that name for this address"));
+        }
+    }
     Ok(branch.to_owned())
 }
 
 pub async fn add(pool: &PgPool, me: &Session, new: New) -> Result<(), Error> {
     me.require_org_admin()?;
     let limits = switched_on(pool).await?;
-    let branch = check(pool, me, &limits, &new, true).await?;
+    let branch = check(pool, me, &limits, &new).await?;
     let kind = if new.kind.is_empty() { "git" } else { new.kind.as_str() };
     let count: i64 = sqlx::query_scalar("SELECT count(*) FROM git_sync WHERE org_id = $1")
         .bind(me.org_id)
         .fetch_one(pool)
         .await?;
-    if adding && limits.repositories > 0 && count as usize >= limits.repositories {
+    if limits.repositories > 0 && count as usize >= limits.repositories {
         return Err(bad("This organization already reads as many repositories as allowed"));
-    }
-    if new.token.starts_with(connections::REFERENCE) {
-        let found = connections::resolve(pool, me.org_id, new.token.clone(), &new.url).await;
-        if found.is_err() {
-            return Err(bad("There is no connection of that name for this address"));
-        }
     }
     let secrets = Secrets::from([("token".to_owned(), new.token)]);
     let sealed = Key::from_env().seal(&owner(me.org_id), &secrets)?;
@@ -313,7 +313,7 @@ pub async fn change(pool: &PgPool, me: &Session, id: i64, mut new: New) -> Resul
     let limits = switched_on(pool).await?;
     new.kind = old.kind.clone();
     new.url = old.url.clone();
-    let branch = check(pool, me, &limits, &new, false).await?;
+    let branch = check(pool, me, &limits, &new).await?;
     let sealed = if new.token.is_empty() {
         old.token
     } else {
