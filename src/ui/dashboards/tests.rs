@@ -1754,7 +1754,7 @@ async fn a_panel_query_is_saved_and_put_into_another_panel(pool: PgPool) {
     .await;
     let keep =
         "version=1&action=save_query&source=test&type=timeseries&title=First&save_from=0&save_title=Kept%20query";
-    let keep = format!("{keep}&query0=&ref0=A&base0=A");
+    let keep = format!("{keep}&query0=41%2C42&ref0=A&base0=A");
     let (status, _, html) = send(&pool, "superadmin", "/d/sq/panel/1", Some(&keep)).await;
     assert_eq!(status, 200, "{html}");
     assert!(html.contains("Kept query"), "{html}");
@@ -1768,4 +1768,55 @@ async fn a_panel_query_is_saved_and_put_into_another_panel(pool: PgPool) {
     assert!(html.contains("name=\"ref1\""), "{html}");
     let gone = "version=1&action=insert_saved&source=test&type=timeseries&title=Second&saved=nope";
     assert_eq!(send(&pool, "superadmin", "/d/sq/panel/2", Some(gone)).await.0, 400);
+}
+
+#[sqlx::test]
+async fn the_editor_previews_tables_and_styles_and_the_board_has_its_keys(pool: PgPool) {
+    source(&pool).await;
+    let mut first = panel(1, "timeseries", "First", "41,42");
+    first["fieldConfig"] = json!({ "defaults": { "custom": { "drawStyle": "bars" } } });
+    let second = panel(2, "timeseries", "Second", "1,2");
+    save(
+        &pool,
+        json!({ "uid": "pv", "title": "Preview", "panels": [first, second] }),
+    )
+    .await;
+    let base = "version=1&source=test&type=timeseries&title=Second&query0=1%2C2&ref0=A&base0=A";
+    let post = |extra: &str| {
+        let (pool, form) = (pool.clone(), format!("{base}&{extra}"));
+        async move { send(&pool, "superadmin", "/d/pv/panel/2", Some(&form)).await }
+    };
+    let (status, _, html) = post("action=preview&preview_table=on&preview_from=now-5m&preview_to=now").await;
+    assert_eq!(status, 200, "{html}");
+    let preview = html
+        .split("id=\"preview\"")
+        .nth(1)
+        .unwrap()
+        .split("id=\"queries-h\"")
+        .next()
+        .unwrap();
+    assert!(
+        preview.contains("<table") && !preview.contains("line chart"),
+        "{preview}"
+    );
+    let (_, _, html) = post("action=recommend").await;
+    assert!(
+        html.contains("value=\"use_stat\"") && html.contains("value=\"use_table\""),
+        "{html}"
+    );
+    let (_, _, html) = post("action=use_table").await;
+    assert!(html.contains("<option value=\"table\" selected>"), "{html}");
+    for action in ["action=apply_style&preset=points", "action=copy_style&style_from=1"] {
+        let (status, _, html) = post(action).await;
+        assert_eq!(status, 200, "{action}: {html}");
+        assert!(html.contains("Apply style") && html.contains("Copy style"), "{html}");
+    }
+    let (_, _, html) = send(&pool, "superadmin", "/d/pv", None).await;
+    for key in ["data-key=\"e\"", "data-key=\"p e\"", "data-key=\"i\""] {
+        assert!(html.contains(key), "missing {key}");
+    }
+    // Scripts, so their parts are looked for by name.
+    assert!(include_str!("../../../static/board.js").contains("const panning = event.shiftKey"));
+    let script = include_str!("../../../static/app.js");
+    assert!(script.contains("const isolate = ") && script.contains("const sortLegend = "));
 }
