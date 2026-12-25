@@ -1,7 +1,7 @@
 use serde_json::json;
 use sqlx::PgPool;
 
-use super::{Catalogue, detected, html::rewrite, language};
+use super::{Catalogue, category, detected, html::rewrite, language};
 use crate::tests::call;
 use crate::ui::dashboards::tests::{save, send};
 
@@ -158,4 +158,29 @@ async fn what_people_wrote_is_never_translated(pool: PgPool) {
     // The API answers as before.
     let (_, stored) = call(&pool, "GET", "/api/dashboards/uid/al", Some("superadmin"), None).await;
     assert_eq!(stored["dashboard"]["title"], "Alerts");
+}
+
+#[test]
+fn a_count_takes_the_plural_form_of_its_language() {
+    let german = Catalogue::read(include_str!("de-DE.tsv"));
+    let say = |n| rewrite(&format!("<p>Every {n} minutes</p>"), "de-DE", &german);
+    assert_eq!(say(1), "<p>Jede 1 Minute</p>");
+    assert_ne!(say(2), "<p>Jede 2 Minute</p>");
+    assert_eq!(category("zero-one", 0), Some("one"));
+    assert_eq!(category("east-slavic", 21), Some("one"));
+    assert_eq!(category("east-slavic", 12), Some("many"));
+    assert_eq!(category("polish", 22), Some("few"));
+    assert_eq!(category("polish", 21), Some("many"));
+    assert_eq!(category("czech", 5), None);
+}
+
+#[test]
+fn values_get_the_decimal_mark_of_the_language() {
+    let page = r#"<p><strong translate="no" data-num>-1.5 MB</strong><td data-num>10.0.0.1</td><span>2.5</span></p>"#;
+    let german = rewrite(page, "de-DE", &words());
+    assert!(
+        german.contains(">-1,5 MB<") && german.contains(">10.0.0.1<") && german.contains(">2.5<"),
+        "{german}"
+    );
+    assert!(rewrite(page, "ja-JP", &words()).contains(">-1.5 MB<"));
 }

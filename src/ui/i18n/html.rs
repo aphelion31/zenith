@@ -151,6 +151,29 @@ struct Open {
     kept: bool,
     /// Elements inside are, the text directly in this one is not.
     own_kept: bool,
+    /// The text directly inside is a value, written as the language writes numbers.
+    number: bool,
+}
+
+/// Puts the decimal comma into a value such as `-1.5 MB`. A text with more marks than the one
+/// decimal point, such as a version or an address, stays as it is.
+fn decimal_comma(text: &str, out: &mut String) {
+    let bytes = text.as_bytes();
+    let point = text.find('.').filter(|&at| {
+        !text.contains(',')
+            && text.rfind('.') == Some(at)
+            && at > 0
+            && bytes[at - 1].is_ascii_digit()
+            && bytes.get(at + 1).is_some_and(u8::is_ascii_digit)
+    });
+    match point {
+        Some(at) => {
+            out.push_str(&text[..at]);
+            out.push(',');
+            out.push_str(&text[at + 1..]);
+        }
+        None => out.push_str(text),
+    }
 }
 
 fn tag(tag: &str, name: &str, kept: bool, lang: &str, words: &Catalogue, out: &mut String) {
@@ -188,13 +211,17 @@ fn tag(tag: &str, name: &str, kept: bool, lang: &str, words: &Catalogue, out: &m
 
 /// The page or fragment in the language of `words`.
 pub fn rewrite(html: &str, lang: &str, words: &Catalogue) -> String {
+    let primary = lang.split('-').next().unwrap_or_default();
+    let comma = !["en", "ja", "ko", "zh"].contains(&primary);
     let mut out = String::with_capacity(html.len() + html.len() / 8);
     let mut open: Vec<Open> = Vec::new();
     let mut rest = html;
     while !rest.is_empty() {
         let at = rest.find('<').unwrap_or(rest.len());
         let (text, after) = rest.split_at(at);
-        if open.last().is_some_and(|o| o.kept || o.own_kept) {
+        if comma && open.last().is_some_and(|o| o.number) {
+            decimal_comma(text, &mut out);
+        } else if open.last().is_some_and(|o| o.kept || o.own_kept) {
             out.push_str(text);
         } else {
             say(text, words, &mut out);
@@ -261,6 +288,7 @@ pub fn rewrite(html: &str, lang: &str, words: &Catalogue) -> String {
                 || (drawing && matches!(name.as_str(), "text" | "title")),
             // A cell holds data. What is inside an element of it may still be a button of ours.
             own_kept: name == "td",
+            number: attributes(whole).iter().any(|a| a.name == "data-num"),
             name,
         });
     }

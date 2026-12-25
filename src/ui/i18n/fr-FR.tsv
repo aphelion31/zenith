@@ -2866,6 +2866,14 @@ All	Tout
 Filter {} does not apply to this panel	Le filtre {} ne s'applique pas à ce panneau
 {}: on	{} : activé
 {}: off	{} : désactivé
+# plural zero-one
+[one] Checked every {} seconds.	Vérifié toutes les {} seconde.
+[one] Every {} minutes	Toutes les {} minute
+[one] {} elements, listed in the table below.	{} élément, listé dans le tableau ci-dessous.
+[one] World map with {} places, listed in the table below.	Carte du monde avec {} lieu, listé dans le tableau ci-dessous.
+[one] {} times	{} fois
+[one] {} more rows are left out.	{} autre ligne est omise.
+[one] {} bytes	{} octet
 # script
 That did not work, what you see may be old. Reload the page.	Cela n'a pas fonctionné, l'affichage peut être périmé. Rechargez la page.
 local time	heure locale
