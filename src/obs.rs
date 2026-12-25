@@ -571,10 +571,10 @@ pub async fn observe(request: Request, next: Next) -> Response {
     if config.is_some_and(|config| config.log) && route != "/health" {
         tracing::info!(%method, %route, status, ms = took.as_millis() as u64, "request");
     }
-    if let Some(config) = config {
-        if let Some(ids) = config.trace((method.as_str(), route.as_str()), status, start, took, &headers) {
-            config.trace_statements(ids, statements);
-        }
+    if let Some(config) = config
+        && let Some(ids) = config.trace((method.as_str(), route.as_str()), status, start, took, &headers)
+    {
+        config.trace_statements(ids, statements);
     }
     response
 }

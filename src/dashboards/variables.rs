@@ -51,7 +51,7 @@ pub(crate) async fn share(me: Session, pool: PgPool, cluster_id: String) -> Resu
         dashboard_uids: Vec::new(),
         folder_uid: None,
     };
-    promote(me, State(pool), Json(new)).await?;
+    let _ = promote(me, State(pool), Json(new)).await?;
     Ok(())
 }
 

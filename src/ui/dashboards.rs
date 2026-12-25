@@ -1915,6 +1915,9 @@ pub(super) fn query_key(kind: &str) -> Option<&'static str> {
     query_fields::main(kind)
 }
 
+/// The panels on offer as (id, title), the chosen one, and whether with its transformations.
+type Borrow = (Vec<(u64, String)>, u64, bool);
+
 #[derive(Template)]
 #[template(path = "editor.html")]
 struct Editor {
@@ -1957,7 +1960,7 @@ struct Editor {
     mixed: bool,
     /// The panels to borrow queries from, when the panel does that: the chosen one and whether
     /// with its transformations.
-    borrow: Option<(Vec<(u64, String)>, u64, bool)>,
+    borrow: Option<Borrow>,
     /// The other queries, so that the script can ask for their columns. Empty without any.
     columns: String,
     query_url: String,
