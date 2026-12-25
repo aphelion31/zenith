@@ -333,7 +333,7 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
     }
     let configured = std::env::var("ZENITH_BASE_PATH").unwrap_or_default();
     let prefix = base_path(&configured);
-    Ok(json!({
+    let mut result = json!({
         "appSubUrl":prefix, "appUrl":format!("{prefix}/"), "windowTitlePrefix":"Zenith - ",
         "buildInfo":{"version":env!("CARGO_PKG_VERSION"),"versionString":env!("CARGO_PKG_VERSION"),"commit":"","commitShort":"","buildstamp":0,"env":"production","edition":"Open Source","latestVersion":"","hasUpdate":false,"hideVersion":false},
         "datasources":datasources,"defaultDatasource":default,"panels":plugins.into_iter().filter(|p| p["type"] == "panel").filter_map(|p| Some((p["id"].as_str()?.to_owned(),p))).collect::<Map<String,Value>>(),"apps":{},"auth":{},"oauth":{},
@@ -342,7 +342,48 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
         "pluginCatalogURL":"","pluginsCDNBaseURL":"","feedbackLinksEnabled":false,"liveEnabled":false,
         "disableLoginForm":true,"disableUserSignUp":true,"allowOrgCreate":false,
         "grafanaJavascriptAgent":{"enabled":false,"apiKey":"","customEndpoint":""}
-    }))
+    });
+    let defaults = json!({
+        "GoogleAnalytics4SendManualPageViews":false,"analytics":{"enabled":false},"analyticsConsoleReporting":false,
+        "annotationAppPlatformEnabled":false,"anonymousDeviceLimit":0,"anonymousEnabled":false,
+        "applicationInsightsAutoRouteTracking":false,"applicationInsightsConnectionString":"","applicationInsightsEndpointUrl":"",
+        "authProxyEnabled":false,"autoAssignOrg":true,"awsAllowedAuthProviders":[],"awsAssumeRoleEnabled":true,
+        "awsPerDatasourceHTTPProxyEnabled":false,"azure":{"cloud":"AzureCloud"},"azureAuthEnabled":false,
+        "caching":{"enabled":false,"cleanCacheEnabled":false,"defaultTTLMs":300000},
+        "cloudMigrationEnabled":false,"cloudMigrationIsTarget":false,"cloudMigrationPollIntervalMs":2000,
+        "cspReportOnlyEnabled":false,"dashboardDefaultPreload":false,"dashboardPerformanceMetrics":[],
+        "dateFormats":{"defaultTimezone":"browser","defaultWeekStart":"browser","fullDate":"YYYY-MM-DD HH:mm:ss","useBrowserLocale":false,
+            "interval":{"day":"MM/DD","hour":"MM/DD HH:mm","millisecond":"HH:mm:ss.SSS","minute":"HH:mm","month":"YYYY-MM","second":"HH:mm:ss","year":"YYYY"}},
+        "defaultAllowRecordingRulesTargetAlertsUiToggle":false,"defaultDatasourceManageAlertsUiToggle":false,
+        "disableSanitizeHtml":false,"enableFrontendSandboxForPlugins":null,"exploreDefaultTimeOffset":"1h",
+        "exploreHideLogsDownload":false,"expressionsEnabled":true,"externalUserMngAnalytics":false,
+        "externalUserMngAnalyticsParams":"","externalUserMngInfo":"","externalUserMngLinkName":"",
+        "externalUserMngLinkUrl":"","externalUserUpgradeLinkUrl":"","geomapDisableCustomBaseLayer":false,
+        "googleAnalytics4Id":"","googleAnalyticsId":"","http2Enabled":false,"jwtHeaderName":"","jwtUrlLogin":false,
+        "ldapEnabled":false,"listDashboardScopesEndpoint":"","listScopesEndpoint":"","liveMessageSizeLimit":8388608,
+        "liveNamespaced":false,"localFileSystemAvailable":false,"loginHint":"","minRefreshInterval":"5s","namespace":"default",
+        "navigation":{},"openFeatureContext":{"grafana_version":"13.4.1","namespace":"default"},"panelSeriesLimit":0,
+        "passwordHint":"","pluginAdminExternalManageEnabled":false,"pluginCatalogHiddenPlugins":[],
+        "pluginCatalogPreinstalledAutoUpdate":false,"pluginCatalogPreinstalledPlugins":[],"pluginImportTelemetryPackages":[],
+        "pluginRestrictedAPIsAllowList":{},"pluginRestrictedAPIsBlockList":{},"postHogHost":"","postHogToken":"",
+        "provisioningEnabled":true,"publicDashboardAccessToken":"","publicDashboardsEnabled":true,"rbacEnabled":true,
+        "recordedQueries":{"enabled":false},"rendererAvailable":false,"rendererDefaultImageHeight":500,
+        "rendererDefaultImageScale":1,"rendererDefaultImageWidth":1000,"rendererVersion":"","reporting":{"enabled":true},
+        "reportingStaticContext":{},"rootFolderUID":"general","rudderstackBatchInterval":0,"rudderstackConfigUrl":"",
+        "rudderstackDataPlaneUrl":"","rudderstackIntegrationsUrl":"","rudderstackSdkUrl":"","rudderstackV3SdkUrl":"",
+        "rudderstackWriteKey":"","samlEnabled":false,"samlName":"","secureSocksDSProxyEnabled":false,
+        "sharedWithMeFolderUID":"sharedwithme","sigV4AuthEnabled":false,"snapshotEnabled":true,
+        "sqlConnectionLimits":{"connMaxLifetime":14400,"maxIdleConns":100,"maxOpenConns":100},
+        "supportBundlesEnabled":false,"tokenExpirationDayLimit":"","trustedTypesDefaultPolicyEnabled":false,
+        "unifiedAlerting":{"alertStateHistoryBackend":"annotations","minInterval":"10s","notificationHistoryEnabled":false,
+            "recordingRulesEnabled":false,"stateHistory":{"backend":"annotations","prometheusMetricName":"GRAFANA_ALERTS"}},
+        "unifiedAlertingEnabled":true,"verifyEmailEnabled":false,"viewersCanEdit":false
+    });
+    result
+        .as_object_mut()
+        .unwrap()
+        .extend(defaults.as_object().unwrap().clone());
+    Ok(result)
 }
 
 async fn frontend_settings(
