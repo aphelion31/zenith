@@ -60,7 +60,11 @@ async fn answers_have_the_fields_of_the_contract(pool: PgPool) {
             continue;
         }
         if !answers.contains_key(route) {
-            let (status, answer) = call(&pool, "GET", &filled(&ids, route), Some("superadmin"), None).await;
+            let mut path = filled(&ids, route);
+            if route.ends_with("/export") {
+                path += "?format=json";
+            }
+            let (status, answer) = call(&pool, "GET", &path, Some("superadmin"), None).await;
             if status != 200 {
                 problems.push(format!("{route}: {status} {answer}"));
             }
