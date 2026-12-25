@@ -470,7 +470,10 @@ fn fill(template: &str, vars: &[(&str, &str)], escape: impl Fn(&str) -> String) 
     {
         out.push_str(before);
         let found = vars.iter().find(|v| v.0 == key).map(|v| v.1).or_else(|| {
-            let label = key.strip_prefix("__field.labels.")?;
+            // Outside a table the fields beside a value are the labels of its series.
+            let label = key
+                .strip_prefix("__field.labels.")
+                .or_else(|| key.strip_prefix("__data.fields."))?;
             labels
                 .split(", ")
                 .find_map(|pair| pair.split_once('=').filter(|p| p.0 == label).map(|p| p.1))
@@ -706,6 +709,8 @@ impl Options {
             return Vec::new();
         }
         let mut vars = vec![
+            ("__value", text),
+            ("__field", field),
             ("__value.raw", raw),
             ("__value.numeric", raw),
             ("__value.text", text),
@@ -996,6 +1001,18 @@ mod tests {
         assert_eq!(links.len(), 1);
         assert_eq!(links[0].url, "/z/d/x?h=a%26b&v=5&${nope}");
         assert_eq!(links[0].title, "Open 5 ms");
+    }
+
+    #[test]
+    fn a_link_reads_the_value_and_the_labels_beside_it() {
+        let set = options(
+            json!({ "links": [{ "url": "https://x.test/?v=${__value}&f=${__field}&h=${__data.fields.host}" }] }),
+            "",
+        );
+        assert_eq!(
+            set.jumps("host=a", "5", "5ms", &[])[0].url,
+            "https://x.test/?v=5ms&f=host%3Da&h=a"
+        );
     }
 
     #[test]

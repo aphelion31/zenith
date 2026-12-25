@@ -1550,7 +1550,7 @@ route	/alerts-and-incidents	n/a	Menu section for hosted products and plugins tha
 route	/apps	n/a	Zenith is one binary without plugins
 route	/bookmarks	done	/bookmarks chooses the pages that are linked at the top of every page
 route	/d-solo/:uid/:slug?	done	One panel without the page around it, /d-solo/{uid}?panelId=
-route	/d/:uid/:slug?	todo	View with time range, refresh, variables, rows, repeats, links and annotations; data links of fields not applied
+route	/d/:uid/:slug?	done
 route	/dashboard-solo/:type/:slug	n/a	Old address form of upstream that no Zenith link ever had
 route	/dashboard/:type/:slug	n/a	Old address form of upstream that no Zenith link ever had
 route	/dashboard/assistant-preview/*	n/a	Preview screen of an upstream hosted assistant product
@@ -1950,7 +1950,7 @@ toggle	grafana.onDemandDiagnostics	done
 toggle	grafana.otelLogDetails	todo	Log lines have no detail view shaped for OpenTelemetry logs
 toggle	grafana.panelActionsPopover	n/a	Restyles upstream controls and pages, Zenith has its own interface
 toggle	grafana.panelEditNextFeedbackEvent	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
-toggle	grafana.panelOptionInterpolation	todo	Variables in numeric field options such as min, max and decimals are ignored
+toggle	grafana.panelOptionInterpolation	done
 toggle	grafana.panelPluginTransformations	n/a	Switches parts of the upstream plugin catalogue and extension system, Zenith loads no plugins
 toggle	grafana.panelQuickEdits	n/a	A shortcut in the upstream edit popover to options that the panel editor of Zenith edits
 toggle	grafana.pluginCatalogDocs	n/a	Switches parts of the upstream plugin catalogue and extension system, Zenith loads no plugins
@@ -1970,7 +1970,7 @@ toggle	grafana.scopesDashboardsMegaMenu	done	Dashboards of a scope are listed on
 toggle	grafana.secretsReferenceValueUI	done
 toggle	grafana.smtpSettingsPage	n/a	Edits the mail settings of a hosted stack through its settings service, Zenith reads them from ZENITH_SMTP_*
 toggle	grafana.ssoSettingsToMTSettings	n/a	Tunes the upstream multi tenant control plane, Zenith is one server with its own orgs
-toggle	grafana.thresholdsInterpolation	todo	A dashboard variable used as a threshold value is ignored
+toggle	grafana.thresholdsInterpolation	done
 toggle	grafana.useDefaultScopesEndpoint	done	The default scope applies where nobody chose one
 toggle	grafana.useRouterMiddleware	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	grafana.viewPanelPane	done

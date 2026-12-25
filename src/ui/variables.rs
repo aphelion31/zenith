@@ -331,6 +331,7 @@ pub async fn resolve(
         ("__range", format!("{}s", span / 1000)),
         ("__from", range.from.to_string()),
         ("__to", range.to.to_string()),
+        ("__url_time_range", format!("from={}&to={}", range.from, range.to)),
     ];
     let mut vars = Variables {
         list: Vec::new(),
@@ -764,11 +765,55 @@ impl Variables {
                 _ => self.walk(value, Style::Text),
             }
         }
+        if let Some(fields) = map.get_mut("fieldConfig") {
+            numbers(fields);
+        }
         panel
     }
 
     pub fn title(&self, template: &str) -> String {
         self.fill(template, Style::Text)
+    }
+}
+
+/// A variable leaves text behind, the options that take a number are read as one again.
+fn numbers(fields: &mut Value) {
+    fn number(value: &mut Value) {
+        if let Some(read) = value.as_str().and_then(|s| s.trim().parse::<serde_json::Number>().ok()) {
+            *value = Value::Number(read);
+        }
+    }
+    fn steps(thresholds: &mut Value) {
+        for step in thresholds
+            .get_mut("steps")
+            .and_then(Value::as_array_mut)
+            .into_iter()
+            .flatten()
+        {
+            step.get_mut("value").map(number);
+        }
+    }
+    if let Some(defaults) = fields.get_mut("defaults") {
+        for key in ["min", "max", "decimals"] {
+            defaults.get_mut(key).map(number);
+        }
+        defaults.get_mut("thresholds").map(steps);
+    }
+    let overrides = fields.get_mut("overrides").and_then(Value::as_array_mut);
+    for one in overrides.into_iter().flatten() {
+        for property in one
+            .get_mut("properties")
+            .and_then(Value::as_array_mut)
+            .into_iter()
+            .flatten()
+        {
+            let id = property["id"].as_str().unwrap_or_default().to_owned();
+            match (id.as_str(), property.get_mut("value")) {
+                ("min" | "max" | "decimals", Some(value)) => number(value),
+                ("thresholds", Some(value)) => steps(value),
+                _ => {}
+            }
+        }
     }
 }
 
@@ -818,6 +863,21 @@ mod tests {
         assert_eq!(vars.fill("$h", Style::Raw), "{a.b,o'k}");
         assert_eq!(vars.title("on $h"), "on a.b, o'k");
         assert_eq!(one(true, &[ALL]).fill("$h", Style::Pattern), r"(a\.b|o'k)");
+    }
+
+    #[test]
+    fn a_variable_in_a_numeric_option_is_read_as_a_number() {
+        let vars = one(false, &["5"]);
+        let panel = vars.apply(&json!({ "fieldConfig": {
+            "defaults": { "min": "$h", "decimals": "${h}", "unit": "$h",
+                "thresholds": { "steps": [{ "value": null }, { "value": "$h" }] } },
+            "overrides": [{ "properties": [{ "id": "max", "value": "$h" }] }] } }));
+        let defaults = &panel["fieldConfig"]["defaults"];
+        assert_eq!(defaults["min"], json!(5));
+        assert_eq!(defaults["decimals"], json!(5));
+        assert_eq!(defaults["unit"], json!("5"));
+        assert_eq!(defaults["thresholds"]["steps"][1]["value"], json!(5));
+        assert_eq!(panel["fieldConfig"]["overrides"][0]["properties"][0]["value"], json!(5));
     }
 
     #[test]
