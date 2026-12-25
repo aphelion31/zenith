@@ -505,7 +505,7 @@ fn body(out: &mut String, picture: &Picture, theme: &Theme, area: (f64, f64, f64
 /// and in the unit of `at`. None before the first column.
 fn column_of(starts: &[i64], at: i64) -> Option<f64> {
     let after = starts.partition_point(|start| *start <= at);
-    (after > 0).then(|| (after as f64 - 0.5) / starts.len() as f64)
+    (after > 0).then_some((after as f64 - 0.5) / starts.len() as f64)
 }
 
 /// A state change of the alert: a dashed line, and the word so that it does not rest on colour.
