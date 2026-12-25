@@ -2,7 +2,7 @@
 <fieldset class="stack">
   <legend>Variables read out of a field</legend>
   <p class="muted">The query can use any field of the row as ${field}. A pattern or key=value text gives it more names.</p>
-  {% for r in readings %}
+  {% for r in readings.iter() %}
   <label for="read{{ loop.index0 }}-{{ uid }}">Read</label>
   <select class="select" id="read{{ loop.index0 }}-{{ uid }}" name="read{{ loop.index0 }}">
     <option value="">Nothing</option>
