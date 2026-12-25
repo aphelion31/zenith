@@ -65,6 +65,7 @@ async fn grafana_preview(
     State(pool): State<PgPool>,
     Json(payload): Json<Value>,
 ) -> Result<Json<Vec<Value>>, Error> {
+    me.require_editor()?;
     let bad = || Error::new(StatusCode::BAD_REQUEST, "The preview rule could not be read");
     let folder = payload["folderUid"]
         .as_str()
