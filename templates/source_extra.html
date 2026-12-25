@@ -1,0 +1,15 @@
+{% macro one(x) %}
+{% if x.shape == "flag" %}
+<input type="hidden" name="has_x_{{ x.key }}" value="1">
+<label class="check"><input type="checkbox" name="x_{{ x.key }}"{% if x.on %} checked{% endif %}> {{ x.label }}</label>
+{% else %}
+<label for="x_{{ x.key }}">{{ x.label }}</label>
+{% if x.shape == "choice" %}
+<select class="select" id="x_{{ x.key }}" name="x_{{ x.key }}">{% for (value, label) in x.options %}<option value="{{ value }}"{% if *value == x.value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+{% elif x.shape == "lines" %}
+<textarea class="textarea mono" id="x_{{ x.key }}" name="x_{{ x.key }}" rows="4" autocomplete="off" spellcheck="false"{% if x.on %} placeholder="Stored, leave empty to keep it"{% endif %}></textarea>
+{% else %}
+<input class="input" id="x_{{ x.key }}" name="x_{{ x.key }}" value="{{ x.value }}"{% if x.shape == "secret" %} type="password" autocomplete="new-password"{% else %} autocomplete="off"{% endif %}{% if x.on %} placeholder="Stored, leave empty to keep it"{% endif %}>
+{% endif %}
+{% endif %}
+{% endmacro %}

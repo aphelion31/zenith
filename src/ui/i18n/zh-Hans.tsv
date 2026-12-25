@@ -1072,7 +1072,6 @@ No trace to draw. Query one trace by its id.	没有可绘制的链路。请按 I
 Critical path	关键路径
 Matches the filter	匹配过滤器
 Starts after	开始偏移
-Logs of {} for this trace	此链路的 {} 日志
 Only the first 500 spans are drawn.	仅绘制前 500 个 span。
 Thresholds at	阈值位于
 Scale from {} to {}.	刻度从 {} 到 {}。
@@ -1269,6 +1268,45 @@ a web address	网址
 Set by a provisioning file, change it there.	由配置预置文件设定，请在那里修改。
 Link text	链接文字
 Field that becomes the link	成为链接的字段
+Variables read out of a field	从字段中读取的变量
+The query can use any field of the row as ${field}. A pattern or key=value text gives it more names.	查询可以用 ${field} 使用该行的任意字段。正则或 key=value 文本可以提供更多名称。
+With a regular expression	使用正则表达式
+key=value pairs	key=value 键值对
+From field, the linked one when empty	来源字段，留空则为链接字段
+Regular expression, such as service=(\w+)	正则表达式，例如 service=(\w+)
+Name of the variable, for a group without a name	变量名称，用于未命名的分组
+Its alerts go to	其告警发送到
+Logs for this span	此 span 的日志
+Metrics for this span	此 span 的指标
+Profiles for this span	此 span 的性能剖析
+Clear the first box of an entry to remove it. The empty one at the end adds another.	清空某项的第一个输入框即可删除。末尾的空项用于新增。
+Start looking this far from the start of the span, such as -5m	从距 span 开始多远处开始查找，例如 -5m
+Stop looking this far from the end of the span, such as 5m	在距 span 结束多远处停止查找，例如 5m
+Tags of the span to look for, as tag=label, separated by commas	要查找的 span 标签，写作 tag=label，用逗号分隔
+Use the query below instead of the tags	使用下方查询代替标签
+Query, ${__tags} are the tags and ${__span.traceId} the trace	查询，${__tags} 为标签，${__span.traceId} 为 trace
+Trace to logs: uid of the source	Trace 到日志：数据源 uid
+Only lines with the id of the trace	仅包含该 trace ID 的行
+Only lines with the id of the span	仅包含该 span ID 的行
+Trace to metrics: uid of the source	Trace 到指标：数据源 uid
+Trace to metrics: queries	Trace 到指标：查询
+Trace to profiles: uid of the source	Trace 到性能剖析：数据源 uid
+Beside the name of a span	span 名称旁显示
+How long it took	耗时
+The tag below	下方的标签
+Tag beside the name of a span	span 名称旁的标签
+Uid of the Alertmanager that gets its alerts	接收其告警的 Alertmanager uid
+Fields read out of a line	从日志行中读取的字段
+Name of the field	字段名称
+Found in	查找位置
+The line	日志行
+A label	标签
+Regular expression, such as trace_id=(\w+), or one for the name of the label	正则表达式，例如 trace_id=(\w+)，或用于匹配标签名称
+Uid of the source it opens, empty for a web address	要打开的数据源 uid，网址则留空
+Web address or query, ${__value.raw} is the value	网址或查询，${__value.raw} 为该值
+Look a trace up within the time range	在时间范围内查找 trace
+Start this long before the range, 30m when empty	在范围之前多久开始，留空为 30m
+Stop this long after the range, 30m when empty	在范围之后多久停止，留空为 30m
 Web address	网址
 Query to run	要运行的查询
 Add a correlation	添加关联

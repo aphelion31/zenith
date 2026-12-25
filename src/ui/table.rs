@@ -659,6 +659,7 @@ mod tests {
         let page = Page {
             query: query.iter().map(|(k, v)| ((*k).into(), (*v).into())).collect(),
             root: Some("/z".into()),
+            ..Page::default()
         };
         let html = draw("p0", &panel, &frames(), &Options::read(&panel), &page).unwrap();
         assert!(!html.contains("style="), "{html}");
@@ -719,6 +720,7 @@ mod tests {
         let page = Page {
             query: Vec::new(),
             root: Some("/z".into()),
+            ..Page::default()
         };
         let html = draw("p0", &panel, &[("A".into(), frame)], &Options::read(&panel), &page).unwrap();
         for part in [

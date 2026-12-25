@@ -163,6 +163,7 @@ async fn keep(
     let page = table::Page {
         query: pairs.to_vec(),
         root: Some(base.url("")),
+        ..table::Page::default()
     };
     let about = json!({ "base": base.url(""), "uid": uid });
     let (mut views, mut copies) = (Vec::new(), Vec::new());
