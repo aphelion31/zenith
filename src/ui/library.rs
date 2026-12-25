@@ -16,7 +16,7 @@ use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use super::{Base, Shell, open, page, problem};
+use super::{Base, Shell, browse, open, page, problem};
 use crate::{
     AppState,
     access::{quotas, teams},
@@ -773,6 +773,9 @@ struct Link {
     share: String,
     /// One address per line.
     recipients: String,
+    /// Visits of the last 30 days, the day of the last one, and the invited addresses.
+    #[serde(skip)]
+    visits: browse::Visits,
 }
 
 impl Link {
@@ -804,7 +807,11 @@ async fn shared_page(
     let can_edit = me.require_editor().is_ok();
     let found = async {
         let Json(mut found) = public::list(me.clone(), State(pool.clone()), Query(Default::default())).await?;
-        let links: Vec<Link> = output(found["publicDashboards"].take())?;
+        let mut links: Vec<Link> = output(found["publicDashboards"].take())?;
+        let mut visits = browse::visits(&pool, me.org_id).await?;
+        for link in &mut links {
+            link.visits = visits.remove(&link.uid).unwrap_or_default();
+        }
         let mut boards = if can_edit {
             dashboards(&me, &pool, None).await?
         } else {
@@ -860,6 +867,10 @@ async fn edit_shared(me: Session, pool: PgPool, form: &HashMap<String, String>) 
             let emails: Vec<&str> = field(form, "recipients").split([',', '\n', ' ']).collect();
             let new = input(json!({ "share": share, "recipients": emails }))?;
             let _ = public::update(me, pool, Path((board, field(form, "uid").to_owned())), Json(new)).await?;
+        }
+        action @ ("again" | "revoke") => {
+            let (uid, email) = (field(form, "uid"), field(form, "email"));
+            browse::address(&pool.0, &me, &board, uid, email, action == "again").await?;
         }
         action => {
             let new = input(json!({ "isEnabled": action == "enable" }))?;
@@ -974,4 +985,4 @@ async fn import(
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

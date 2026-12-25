@@ -159,6 +159,10 @@ struct List {
     /// The folder being shown, empty for the whole list.
     folder: String,
     folder_starred: bool,
+    /// Given to this person or their teams by name, on the whole list only.
+    shared: super::browse::Shared,
+    /// Where ticked entries may be moved, for editors.
+    places: Vec<super::folders::Choice>,
 }
 
 #[derive(Default)]
@@ -301,6 +305,22 @@ async fn listing(
         Vec::new()
     };
     let mut recent = recent;
+    let shared = match whole {
+        true => super::browse::shared_with(&pool, &me).await,
+        false => Ok(Default::default()),
+    };
+    let shared = match shared {
+        Ok(shared) => shared,
+        Err(error) => return problem(base, Error::from(error).status()),
+    };
+    let places = match can_edit {
+        true => super::folders::choices(&pool, &me).await,
+        false => Ok(Vec::new()),
+    };
+    let places = match places {
+        Ok(places) => places,
+        Err(error) => return problem(base, error.status()),
+    };
     let kept = shell.carried("?");
     for hit in folders.iter_mut().chain(&mut recent).chain(&mut boards) {
         hit.url.push_str(&kept);
@@ -320,6 +340,8 @@ async fn listing(
             boards,
             cut,
             can_edit,
+            shared,
+            places,
             folder_starred: folder.as_ref().is_some_and(|uid| starred.contains(uid)),
             folder: folder.unwrap_or_default(),
         },
@@ -1533,6 +1555,8 @@ struct Share {
     link: String,
     export: String,
     image: String,
+    /// How much this dashboard is used.
+    insights: String,
     /// The page that makes a snapshot, for editors.
     snapshot: Option<String>,
     /// The form of a new scheduled report of this view, for org admins.
@@ -2073,6 +2097,7 @@ async fn screen(
         link: format!("{path}?{fixed}"),
         export: base.url(&format!("/dashboard/export/{uid}")),
         image: base.url(&format!("/render/d/{uid}/dashboard?{fixed}")),
+        insights: base.url(&format!("/dashboard/insights/{uid}")),
         snapshot: can_edit.then(|| base.url(&format!("/d/{uid}/snapshot?{fixed}"))),
         // The range stays relative, so that each report reads the newest data.
         report: (me.org_role == "Admin").then(|| {

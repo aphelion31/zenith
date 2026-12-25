@@ -3032,3 +3032,55 @@ Choose an uploaded picture	Elegir una imagen subida
 Use the address in the box	Usar la dirección del cuadro
 Uploaded pictures	Imágenes subidas
 About this panel	Acerca de este panel
+# Pages of ZTH-276
+From the public catalogue | Zenith	Del catálogo público | Zenith
+From the public catalogue	Del catálogo público
+Back to import	Volver a importar
+The dashboard as fetched. Check it, then import it.	El panel tal como se obtuvo. Revísalo y luego impórtalo.
+Not everything was changed | Zenith	No se cambió todo | Zenith
+Not everything was changed	No se cambió todo
+Changed: {}. These were left as they are:	Cambiados: {}. Estos quedaron como estaban:
+Back to the dashboards	Volver a los paneles
+Use of this dashboard | Zenith	Uso de este panel | Zenith
+Use of this dashboard	Uso de este panel
+Back to the dashboard	Volver al panel
+Last 30 days	Últimos 30 días
+Nothing was counted yet.	Todavía no se ha contado nada.
+Use per day	Uso por día
+Day	Día
+Panels with errors	Paneles con errores
+Who looked lately	Quién lo ha visto últimamente
+Nobody has opened it yet.	Nadie lo ha abierto todavía.
+Looking now	Mirando ahora
+Data source use | Zenith	Uso de fuentes de datos | Zenith
+Data source use	Uso de fuentes de datos
+Queries run and queries that failed, counted per data source.	Consultas ejecutadas y fallidas, contadas por fuente de datos.
+No data source yet.	Todavía no hay fuentes de datos.
+Queries, 30 days	Consultas, 30 días
+Errors, 30 days	Errores, 30 días
+Queries today	Consultas hoy
+Errors today	Errores hoy
+Where it is used | Zenith	Dónde se usa | Zenith
+Where it is used	Dónde se usa
+No dashboard you can see uses it.	Ningún panel que puedas ver lo usa.
+Shared with me	Compartido conmigo
+Folders of my teams	Carpetas de mis equipos
+Choose {}	Elegir {}
+Move the ticked ones to	Mover los marcados a
+Top level	Nivel superior
+Move	Mover
+Confirm deleting the ticked ones	Confirmar el borrado de los marcados
+Number or address of the dashboard	Número o dirección del panel
+Fetch	Obtener
+Visits in 30 days: {}	Visitas en 30 días: {}
+Last visit: {}	Última visita: {}
+Has not opened it	No lo ha abierto
+Send a new link	Enviar un enlace nuevo
+Take back access	Retirar el acceso
+Importing from the public catalogue is switched off on this server	La importación desde el catálogo público está desactivada en este servidor
+Give the number of a catalogue dashboard, or the address of its page	Indica el número de un panel del catálogo o la dirección de su página
+The public catalogue could not be reached. This server may have no way out to the network	No se pudo acceder al catálogo público. Puede que este servidor no tenga salida a la red
+The public catalogue has no such dashboard	El catálogo público no tiene ese panel
+The dashboard is too large	El panel es demasiado grande
+The public catalogue did not send a dashboard	El catálogo público no envió un panel
+This address is not invited	Esta dirección no está invitada

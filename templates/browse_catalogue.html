@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}From the public catalogue | Zenith{% endblock %}
+{% block content %}
+<h1>From the public catalogue</h1>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>
+<p><a class="link" href="{{ shell.base.url("/dashboard/import") }}">Back to import</a></p>
+{% else %}
+<form class="stack" method="post" action="{{ shell.base.url("/dashboard/import") }}">
+  <label for="json">The dashboard as fetched. Check it, then import it.</label>
+  <textarea class="textarea mono" id="json" name="json" rows="16">{{ json }}</textarea>
+  <button class="btn" type="submit">Import</button>
+</form>
+{% endif %}
+{% endblock %}

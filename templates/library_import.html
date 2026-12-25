@@ -18,4 +18,10 @@
   <label class="check"><input type="checkbox" name="overwrite"{% if overwrite %} checked{% endif %}> Replace a dashboard with the same uid or title</label>
   <div class="actions"><button class="btn" type="submit">Import</button></div>
 </form>
+<h2>From the public catalogue</h2>
+<form class="filter" method="post" action="{{ shell.base.url("/dashboard/import/catalogue") }}">
+  <label for="catalogue">Number or address of the dashboard</label>
+  <input class="input" id="catalogue" name="catalogue" required>
+  <button class="btn" data-variant="outline" type="submit">Fetch</button>
+</form>
 {% endblock %}

@@ -3032,3 +3032,55 @@ Choose an uploaded picture	Escolher uma imagem enviada
 Use the address in the box	Usar o endereço da caixa
 Uploaded pictures	Imagens enviadas
 About this panel	Sobre este painel
+# Pages of ZTH-276
+From the public catalogue | Zenith	Do catálogo público | Zenith
+From the public catalogue	Do catálogo público
+Back to import	Voltar à importação
+The dashboard as fetched. Check it, then import it.	O painel como foi obtido. Confira e depois importe.
+Not everything was changed | Zenith	Nem tudo foi alterado | Zenith
+Not everything was changed	Nem tudo foi alterado
+Changed: {}. These were left as they are:	Alterados: {}. Estes ficaram como estavam:
+Back to the dashboards	Voltar aos painéis
+Use of this dashboard | Zenith	Uso deste painel | Zenith
+Use of this dashboard	Uso deste painel
+Back to the dashboard	Voltar ao painel
+Last 30 days	Últimos 30 dias
+Nothing was counted yet.	Nada foi contado ainda.
+Use per day	Uso por dia
+Day	Dia
+Panels with errors	Painéis com erros
+Who looked lately	Quem viu recentemente
+Nobody has opened it yet.	Ninguém abriu ainda.
+Looking now	Vendo agora
+Data source use | Zenith	Uso das fontes de dados | Zenith
+Data source use	Uso das fontes de dados
+Queries run and queries that failed, counted per data source.	Consultas executadas e com falha, contadas por fonte de dados.
+No data source yet.	Ainda não há fonte de dados.
+Queries, 30 days	Consultas, 30 dias
+Errors, 30 days	Erros, 30 dias
+Queries today	Consultas hoje
+Errors today	Erros hoje
+Where it is used | Zenith	Onde é usado | Zenith
+Where it is used	Onde é usado
+No dashboard you can see uses it.	Nenhum painel que você possa ver o usa.
+Shared with me	Compartilhado comigo
+Folders of my teams	Pastas das minhas equipes
+Choose {}	Escolher {}
+Move the ticked ones to	Mover os marcados para
+Top level	Nível superior
+Move	Mover
+Confirm deleting the ticked ones	Confirmar a exclusão dos marcados
+Number or address of the dashboard	Número ou endereço do painel
+Fetch	Obter
+Visits in 30 days: {}	Visitas em 30 dias: {}
+Last visit: {}	Última visita: {}
+Has not opened it	Ainda não abriu
+Send a new link	Enviar um novo link
+Take back access	Retirar o acesso
+Importing from the public catalogue is switched off on this server	A importação do catálogo público está desativada neste servidor
+Give the number of a catalogue dashboard, or the address of its page	Informe o número de um painel do catálogo ou o endereço da página dele
+The public catalogue could not be reached. This server may have no way out to the network	Não foi possível acessar o catálogo público. Este servidor talvez não tenha saída para a rede
+The public catalogue has no such dashboard	O catálogo público não tem esse painel
+The dashboard is too large	O painel é grande demais
+The public catalogue did not send a dashboard	O catálogo público não enviou um painel
+This address is not invited	Este endereço não foi convidado

@@ -3393,3 +3393,55 @@ Colour of features with data	Warna fitur yang punya data
 Unit of the first number of a link	Satuan angka pertama tautan
 Unit of the second number of a link	Satuan angka kedua tautan
 Also rules that are not firing	Juga aturan yang tidak menyala
+# Pages of ZTH-276
+From the public catalogue | Zenith	Dari katalog publik | Zenith
+From the public catalogue	Dari katalog publik
+Back to import	Kembali ke impor
+The dashboard as fetched. Check it, then import it.	Dashboard seperti yang diambil. Periksa, lalu impor.
+Not everything was changed | Zenith	Tidak semua berubah | Zenith
+Not everything was changed	Tidak semua berubah
+Changed: {}. These were left as they are:	Diubah: {}. Yang berikut dibiarkan apa adanya:
+Back to the dashboards	Kembali ke dashboard
+Use of this dashboard | Zenith	Pemakaian dashboard ini | Zenith
+Use of this dashboard	Pemakaian dashboard ini
+Back to the dashboard	Kembali ke dashboard
+Last 30 days	30 hari terakhir
+Nothing was counted yet.	Belum ada yang dihitung.
+Use per day	Pemakaian per hari
+Day	Hari
+Panels with errors	Panel yang error
+Who looked lately	Siapa yang melihat belakangan ini
+Nobody has opened it yet.	Belum ada yang membukanya.
+Looking now	Sedang melihat
+Data source use | Zenith	Pemakaian data source | Zenith
+Data source use	Pemakaian data source
+Queries run and queries that failed, counted per data source.	Query yang dijalankan dan yang gagal, dihitung per data source.
+No data source yet.	Belum ada data source.
+Queries, 30 days	Query, 30 hari
+Errors, 30 days	Error, 30 hari
+Queries today	Query hari ini
+Errors today	Error hari ini
+Where it is used | Zenith	Tempat dipakai | Zenith
+Where it is used	Tempat dipakai
+No dashboard you can see uses it.	Tidak ada dashboard yang bisa Anda lihat yang memakainya.
+Shared with me	Dibagikan ke saya
+Folders of my teams	Folder tim saya
+Choose {}	Pilih {}
+Move the ticked ones to	Pindahkan yang dicentang ke
+Top level	Tingkat teratas
+Move	Pindahkan
+Confirm deleting the ticked ones	Konfirmasi hapus yang dicentang
+Number or address of the dashboard	Nomor atau alamat dashboard
+Fetch	Ambil
+Visits in 30 days: {}	Kunjungan dalam 30 hari: {}
+Last visit: {}	Kunjungan terakhir: {}
+Has not opened it	Belum membukanya
+Send a new link	Kirim tautan baru
+Take back access	Cabut akses
+Importing from the public catalogue is switched off on this server	Impor dari katalog publik dimatikan di server ini
+Give the number of a catalogue dashboard, or the address of its page	Isi nomor dashboard katalog, atau alamat halamannya
+The public catalogue could not be reached. This server may have no way out to the network	Katalog publik tidak bisa dijangkau. Server ini mungkin tidak punya akses keluar ke jaringan
+The public catalogue has no such dashboard	Katalog publik tidak punya dashboard itu
+The dashboard is too large	Dashboard terlalu besar
+The public catalogue did not send a dashboard	Katalog publik tidak mengirim dashboard
+This address is not invited	Alamat ini tidak diundang
