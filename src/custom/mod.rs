@@ -1,6 +1,7 @@
 //! Kinds an org declares for itself: an API groups kinds, a kind has a schema for its `spec`, and
 //! its objects are listed, read, created, replaced and deleted under /api/custom/apis. Admins
-//! declare, Editors write objects, everyone in the org reads.
+//! declare and change declarations, Editors write objects, everyone in the org reads. Names stand
+//! in addresses, so a declaration keeps its name.
 //! Dependencies: session, schema. Main functions: router. Side effects: Database.
 
 mod schema;
@@ -9,7 +10,7 @@ use axum::{
     Json, Router,
     extract::{Path, State},
     http::StatusCode,
-    routing::{delete, get},
+    routing::{get, put},
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -27,9 +28,12 @@ const MAX_SPEC: usize = 65_536;
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/api/custom/apis", get(apis).post(declare_api))
-        .route("/api/custom/apis/{api}", delete(drop_api))
+        .route("/api/custom/apis/{api}", put(change_api).delete(drop_api))
         .route("/api/custom/apis/{api}/kinds", get(kinds).post(declare_kind))
-        .route("/api/custom/apis/{api}/kinds/{resource}", delete(drop_kind))
+        .route(
+            "/api/custom/apis/{api}/kinds/{resource}",
+            put(change_kind).delete(drop_kind),
+        )
         .route("/api/custom/apis/{api}/{resource}", get(list).post(create))
         .route(
             "/api/custom/apis/{api}/{resource}/{name}",
@@ -37,7 +41,7 @@ pub fn router() -> Router<AppState> {
         )
 }
 
-type Answer = Result<Json<Value>, Error>;
+pub(crate) type Answer = Result<Json<Value>, Error>;
 
 fn refused(message: &'static str) -> Error {
     Error::new(StatusCode::BAD_REQUEST, message)
@@ -70,7 +74,7 @@ fn room(used: i64, most: i64) -> Result<(), Error> {
 }
 
 /// Declaring is for the org's Admins.
-fn require_org_admin(me: &Session) -> Result<(), Error> {
+pub(crate) fn require_org_admin(me: &Session) -> Result<(), Error> {
     if me.org_role == "Admin" || me.is_admin {
         return Ok(());
     }
@@ -78,14 +82,14 @@ fn require_org_admin(me: &Session) -> Result<(), Error> {
 }
 
 #[derive(Deserialize)]
-struct Api {
+pub(crate) struct Api {
     name: String,
     title: String,
     #[serde(default)]
     description: String,
 }
 
-async fn apis(me: Session, State(pool): State<PgPool>) -> Answer {
+pub(crate) async fn apis(me: Session, State(pool): State<PgPool>) -> Answer {
     let found = sqlx::query_scalar(
         "SELECT coalesce(jsonb_agg(jsonb_build_object('name', name, 'title', title, 'description', description)
                                    ORDER BY name), '[]')
@@ -97,12 +101,17 @@ async fn apis(me: Session, State(pool): State<PgPool>) -> Answer {
     Ok(Json(found))
 }
 
-async fn declare_api(me: Session, State(pool): State<PgPool>, Json(api): Json<Api>) -> Answer {
-    require_org_admin(&me)?;
-    let title = api.title.trim();
-    if title.is_empty() || title.len() > 190 || api.description.len() > 2000 {
+fn titled<'a>(title: &'a str, description: &str) -> Result<&'a str, Error> {
+    let title = title.trim();
+    if title.is_empty() || title.len() > 190 || description.len() > 2000 {
         return Err(refused("A title is 1 to 190 characters and a description at most 2000"));
     }
+    Ok(title)
+}
+
+pub(crate) async fn declare_api(me: Session, State(pool): State<PgPool>, Json(api): Json<Api>) -> Answer {
+    require_org_admin(&me)?;
+    let title = titled(&api.title, &api.description)?;
     let used = sqlx::query_scalar("SELECT count(*) FROM custom_api WHERE org_id = $1")
         .bind(me.org_id)
         .fetch_one(&pool)
@@ -124,7 +133,35 @@ async fn declare_api(me: Session, State(pool): State<PgPool>, Json(api): Json<Ap
     Ok(Json(json!({ "name": api.name })))
 }
 
-async fn drop_api(me: Session, State(pool): State<PgPool>, Path(api): Path<String>) -> Answer {
+#[derive(Deserialize)]
+pub(crate) struct ApiChange {
+    title: String,
+    #[serde(default)]
+    description: String,
+}
+
+pub(crate) async fn change_api(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(api): Path<String>,
+    Json(new): Json<ApiChange>,
+) -> Answer {
+    require_org_admin(&me)?;
+    let title = titled(&new.title, &new.description)?;
+    let done = sqlx::query("UPDATE custom_api SET title = $3, description = $4 WHERE org_id = $1 AND name = $2")
+        .bind(me.org_id)
+        .bind(&api)
+        .bind(title)
+        .bind(&new.description)
+        .execute(&pool)
+        .await?;
+    if done.rows_affected() == 0 {
+        return Err(missing());
+    }
+    Ok(Json(json!({ "name": api })))
+}
+
+pub(crate) async fn drop_api(me: Session, State(pool): State<PgPool>, Path(api): Path<String>) -> Answer {
     require_org_admin(&me)?;
     let done = sqlx::query(
         "DELETE FROM custom_api a WHERE org_id = $1 AND name = $2
@@ -141,14 +178,14 @@ async fn drop_api(me: Session, State(pool): State<PgPool>, Path(api): Path<Strin
 }
 
 #[derive(Deserialize)]
-struct Kind {
+pub(crate) struct Kind {
     kind: String,
     resource: String,
     /// The schema of `spec`.
     schema: Value,
 }
 
-async fn kinds(me: Session, State(pool): State<PgPool>, Path(api): Path<String>) -> Answer {
+pub(crate) async fn kinds(me: Session, State(pool): State<PgPool>, Path(api): Path<String>) -> Answer {
     let found = sqlx::query_scalar(
         "SELECT coalesce(jsonb_agg(jsonb_build_object('kind', kind, 'resource', resource, 'schema', schema)
                                    ORDER BY resource), '[]')
@@ -161,20 +198,14 @@ async fn kinds(me: Session, State(pool): State<PgPool>, Path(api): Path<String>)
     Ok(Json(found))
 }
 
-async fn declare_kind(
+pub(crate) async fn declare_kind(
     me: Session,
     State(pool): State<PgPool>,
     Path(api): Path<String>,
     Json(new): Json<Kind>,
 ) -> Answer {
     require_org_admin(&me)?;
-    if new.kind.is_empty() || new.kind.len() > 63 || !new.kind.chars().all(|c| c.is_ascii_alphanumeric()) {
-        return Err(refused("A kind is 1 to 63 letters or digits"));
-    }
-    if new.schema.to_string().len() > MAX_SCHEMA {
-        return Err(refused("The schema is too large"));
-    }
-    schema::supported(&new.schema).map_err(refused)?;
+    declarable(&new.kind, &new.schema)?;
     let (known, used): (bool, i64) = sqlx::query_as(
         "SELECT EXISTS (SELECT 1 FROM custom_api WHERE org_id = $1 AND name = $2),
              (SELECT count(*) FROM custom_kind WHERE org_id = $1 AND api = $2)",
@@ -204,7 +235,63 @@ async fn declare_kind(
     Ok(Json(json!({ "resource": new.resource })))
 }
 
-async fn drop_kind(me: Session, State(pool): State<PgPool>, Path((api, resource)): Path<(String, String)>) -> Answer {
+/// Holds a declaration to what can be checked.
+fn declarable(kind: &str, schema: &Value) -> Result<(), Error> {
+    if kind.is_empty() || kind.len() > 63 || !kind.chars().all(|c| c.is_ascii_alphanumeric()) {
+        return Err(refused("A kind is 1 to 63 letters or digits"));
+    }
+    if schema.to_string().len() > MAX_SCHEMA {
+        return Err(refused("The schema is too large"));
+    }
+    schema::supported(schema).map_err(refused)
+}
+
+#[derive(Deserialize)]
+pub(crate) struct KindChange {
+    kind: String,
+    schema: Value,
+}
+
+/// A new schema is taken only when every stored object fits it, so that nothing goes unchecked.
+pub(crate) async fn change_kind(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path((api, resource)): Path<(String, String)>,
+    Json(new): Json<KindChange>,
+) -> Answer {
+    require_org_admin(&me)?;
+    declarable(&new.kind, &new.schema)?;
+    // ponytail: checked, then stored. An object written in between is checked against the old one.
+    let specs: Vec<Value> =
+        sqlx::query_scalar("SELECT spec FROM custom_object WHERE org_id = $1 AND api = $2 AND resource = $3")
+            .bind(me.org_id)
+            .bind(&api)
+            .bind(&resource)
+            .fetch_all(&pool)
+            .await?;
+    if specs.iter().any(|spec| schema::check(&new.schema, spec).is_err()) {
+        return Err(conflict("A stored object does not fit this schema"));
+    }
+    let done =
+        sqlx::query("UPDATE custom_kind SET kind = $4, schema = $5 WHERE org_id = $1 AND api = $2 AND resource = $3")
+            .bind(me.org_id)
+            .bind(api)
+            .bind(&resource)
+            .bind(&new.kind)
+            .bind(&new.schema)
+            .execute(&pool)
+            .await?;
+    if done.rows_affected() == 0 {
+        return Err(missing());
+    }
+    Ok(Json(json!({ "resource": resource })))
+}
+
+pub(crate) async fn drop_kind(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path((api, resource)): Path<(String, String)>,
+) -> Answer {
     require_org_admin(&me)?;
     let done = sqlx::query(
         "DELETE FROM custom_kind k WHERE org_id = $1 AND api = $2 AND resource = $3

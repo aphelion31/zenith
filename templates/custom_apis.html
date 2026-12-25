@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Custom APIs | Zenith{% endblock %}
+{% block content %}
+<p><a class="link" href="{{ shell.base.url("/admin") }}">Back to admin</a></p>
+<h1>Custom APIs</h1>
+<p>An API groups kinds of objects. Each kind has a schema that its objects must fit.</p>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+{% if apis.is_empty() %}
+<div class="nodata"><p>No custom API yet.</p></div>
+{% else %}
+<ul class="boards">
+  {% for a in apis %}
+  <li><div>
+    <a class="board" href="{{ shell.base.url("/admin/custom/") }}{{ a.name }}">{{ a.title }}</a>
+    <p class="muted"><span class="mono">/api/custom/apis/{{ a.name }}</span>{% if !a.description.is_empty() %} <span>{{ a.description }}</span>{% endif %}</p>
+  </div></li>
+  {% endfor %}
+</ul>
+{% endif %}
+<h2>New API</h2>
+<form class="stack" method="post">
+  <label for="name">Name in addresses: lower case letters, digits and -</label>
+  <input class="input mono" id="name" name="name" value="{{ name }}" maxlength="63" pattern="[a-z0-9\-]+" required>
+  <label for="title">Title</label>
+  <input class="input" id="title" name="title" value="{{ title }}" maxlength="190" required>
+  <label for="description">Description</label>
+  <textarea class="textarea" id="description" name="description" rows="2" maxlength="2000">
+{{ description }}</textarea>
+  <div class="actions"><button class="btn" type="submit">Declare API</button></div>
+</form>
+{% endblock %}
