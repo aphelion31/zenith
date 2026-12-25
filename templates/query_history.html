@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Query history | Zenith{% endblock %}
+{% block content %}
+<h1>Query history</h1>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+<form method="get" role="search">
+  <div class="filter">
+    <label for="find">Find in queries and comments</label>
+    <input class="input" id="find" name="find" type="search" value="{{ find }}">
+    <label for="starred">Show</label>
+    <select class="select short" id="starred" name="starred">
+      <option value="0"{% if !starred %} selected{% endif %}>All queries</option>
+      <option value="1"{% if starred %} selected{% endif %}>Starred only</option>
+    </select>
+    <label for="sort">Order</label>
+    <select class="select short" id="sort" name="sort">
+      <option value="">Newest first</option>
+      <option value="oldest"{% if oldest %} selected{% endif %}>Oldest first</option>
+    </select>
+    <button class="btn" data-variant="outline" type="submit">Find</button>
+  </div>
+  <details class="custom"{% if narrowed %} open{% endif %}>
+    <summary>Sources and dates</summary>
+    <div class="filter">
+      <label for="from">From day</label>
+      <input class="input short" id="from" name="from" type="date" value="{{ from }}">
+      <label for="to">To day</label>
+      <input class="input short" id="to" name="to" type="date" value="{{ to }}">
+    </div>
+    <fieldset class="row">
+      <legend>Sources, none ticked means all</legend>
+      {% for (s, picked) in sources %}<label class="check"><input type="checkbox" name="source" value="{{ s.uid }}"{% if *picked %} checked{% endif %}> <span translate="no">{{ s.name }}</span></label>{% endfor %}
+    </fieldset>
+  </details>
+</form>
+{% if entries.is_empty() %}
+<div class="nodata">
+  {% if narrowed || starred %}<p>No query matches.</p>
+  {% else %}<p>Queries you run in <a class="link" href="{{ shell.base.url("/explore") }}">Explore</a> appear here.</p>{% endif %}
+</div>
+{% else %}
+<p class="muted">Queries found: {{ total }}</p>
+<ul class="boards">
+  {% for q in entries %}
+  <li class="wrap">
+    <div>
+      {% for text in q.queries %}
+      <p class="mono" translate="no"{% if loop.first %} id="query-{{ q.uid }}"{% endif %}>{{ text }}</p>
+      {% endfor %}
+      <p class="muted"><span>{% if q.source.is_empty() %}Source not available{% else %}<span translate="no">{{ q.source }}</span>{% endif %}</span> <time>{{ q.when }}</time></p>
+      {% if !q.comment.is_empty() %}<p class="note" translate="no">{{ q.comment }}</p>{% endif %}
+      {% if let Some(link) = q.short %}<p role="status">Short link: <a class="link" id="short-{{ q.uid }}" href="{{ link }}">{{ link }}</a> <button class="btn" data-variant="ghost" type="button" data-copy="short-{{ q.uid }}" hidden><span>Copy link</span><span hidden>Copied</span></button></p>{% endif %}
+    </div>
+    <form class="row" method="post">
+      <input type="hidden" name="uid" value="{{ q.uid }}">
+      {% if !q.address.is_empty() %}<a class="btn" data-variant="outline" href="{{ q.address }}">Run again<span class="sr-only" translate="no"> {{ q.queries.join(" ") }}</span></a>{% endif %}
+      <button class="btn" data-variant="ghost" type="button" data-copy="query-{{ q.uid }}" hidden><span>Copy query</span><span hidden>Copied</span></button>
+      {% if q.starred %}<button class="btn" data-variant="secondary" type="submit" name="action" value="unstar">Starred<span class="sr-only">, remove star</span></button>
+      {% else %}<button class="btn" data-variant="ghost" type="submit" name="action" value="star">Star</button>{% endif %}
+      {% if !q.address.is_empty() %}<button class="btn" data-variant="ghost" type="submit" name="action" value="share">Make a short link</button>{% endif %}
+      <button class="btn" data-variant="ghost" type="submit" name="action" value="forget">Forget</button>
+    </form>
+    <details class="custom">
+      <summary>Comment or save<span class="sr-only" translate="no"> {{ q.queries.join(" ") }}</span></summary>
+      <form class="stack" method="post">
+        <input type="hidden" name="uid" value="{{ q.uid }}">
+        <label for="comment-{{ q.uid }}">Comment</label>
+        <input class="input" id="comment-{{ q.uid }}" name="comment" maxlength="2000" value="{{ q.comment }}">
+        <div class="actions"><button class="btn" type="submit" name="action" value="comment">Save comment</button></div>
+      </form>
+      {% if !q.address.is_empty() %}
+      <form class="stack" method="post">
+        <input type="hidden" name="uid" value="{{ q.uid }}">
+        <label for="title-{{ q.uid }}">Title</label>
+        <input class="input" id="title-{{ q.uid }}" name="title" maxlength="190" required>
+        <label for="description-{{ q.uid }}">Description</label>
+        <input class="input" id="description-{{ q.uid }}" name="description" maxlength="2000">
+        {% if can_share %}<label class="check"><input type="checkbox" name="shared" value="1"> Share with this org</label>{% endif %}
+        <div class="actions"><button class="btn" type="submit" name="action" value="save">Save query</button></div>
+      </form>
+      {% endif %}
+    </details>
+  </li>
+  {% endfor %}
+</ul>
+<nav class="actions" aria-label="Pages">
+  {% if let Some(to) = newer %}<a class="btn" data-variant="outline" href="{{ to }}">Previous page</a>{% endif %}
+  {% if let Some(to) = older %}<a class="btn" data-variant="outline" href="{{ to }}">Next page</a>{% endif %}
+</nav>
+{% endif %}
+<form class="stack" method="post">
+  <label class="check"><input type="checkbox" name="starred_first" value="1"{% if starred_first %} checked{% endif %}> Open with the starred queries</label>
+  <p class="muted">Queries without a star are removed after two weeks.</p>
+  <div class="actions"><button class="btn" data-variant="outline" type="submit" name="action" value="tab">Save choice</button></div>
+</form>
+{% endblock %}

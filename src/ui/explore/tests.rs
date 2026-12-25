@@ -242,3 +242,107 @@ async fn log_lines_download_until_the_setting_hides_them(pool: PgPool) {
     let (_, _, html) = send(&pool, "superadmin", &format!("/explore?{asked}"), None).await;
     assert!(!html.contains("/explore/download"), "{html}");
 }
+
+#[sqlx::test]
+async fn the_history_page_finds_comments_shares_saves_and_forgets(pool: PgPool) {
+    for uid in ["demo", "other"] {
+        let body = json!({ "name": uid, "uid": uid, "type": "testdata" });
+        assert_eq!(call(&pool, "POST", "/api/datasources", ADMIN, Some(body)).await.0, 200);
+    }
+    for (source, query) in [("demo", "1,2,3"), ("other", "7,8,9")] {
+        let query = query.replace(',', "%2C");
+        let form = format!("source={source}&q={query}&view=table&action=run");
+        assert_eq!(send(&pool, "superadmin", "/explore", Some(&form)).await.0, 303);
+    }
+    const PAGE: &str = "/explore/history";
+    let shown = async |query: &str| send(&pool, "superadmin", &format!("{PAGE}?{query}"), None).await.2;
+    let act = async |form: String| {
+        let (status, location, html) = send(&pool, "superadmin", &format!("{PAGE}?find=1"), Some(&form)).await;
+        assert_eq!(status, 303, "{form}: {html}");
+        location
+    };
+    let uid: String = sqlx::query_scalar("SELECT uid FROM query_history WHERE datasource_uid = 'demo'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let both = |html: &str| (html.contains("1,2,3"), html.contains("7,8,9"));
+
+    // Text, sources, days and order narrow or turn the list.
+    let all = shown("").await;
+    assert!(both(&all) == (true, true) && all.find("7,8,9") < all.find("1,2,3"));
+    let old = shown("sort=oldest").await;
+    assert!(old.find("1,2,3") < old.find("7,8,9"));
+    assert_eq!(both(&shown("find=2%2C3").await), (true, false));
+    assert_eq!(both(&shown("source=other").await), (false, true));
+    assert_eq!(both(&shown("source=other&source=demo").await), (true, true));
+    assert_eq!(both(&shown("to=2020-01-01").await), (false, false));
+    assert_eq!(both(&shown("from=2020-01-01").await), (true, true));
+
+    // Whatever is done, the filters stay in the address.
+    let next = act(format!("uid={uid}&action=comment&comment=slow+%3Ci%3E")).await;
+    assert!(next.ends_with("/explore/history?find=1"), "{next}");
+    let html = shown("find=slow").await;
+    assert!(
+        both(&html) == (true, false) && html.contains("slow &#60;i&#62;"),
+        "{html}"
+    );
+    act(format!("uid={uid}&action=star")).await;
+    assert_eq!(both(&shown("starred=1").await), (true, false));
+    act("action=tab&starred_first=1".to_owned()).await;
+    assert_eq!(both(&shown("").await), (true, false));
+    assert_eq!(both(&shown("starred=0").await), (true, true));
+
+    // The short link opens the same query again.
+    let next = act(format!("uid={uid}&action=share")).await;
+    let query = next.split_once('?').unwrap().1.to_owned();
+    let html = shown(&query).await;
+    let link = html
+        .split("/goto/")
+        .nth(1)
+        .unwrap()
+        .split('"')
+        .next()
+        .unwrap()
+        .to_owned();
+    let (status, to, _) = send(&pool, "superadmin", &format!("/goto/{link}"), None).await;
+    assert!(
+        status == 302 && to.starts_with("../explore?source=demo&q=1%2C2%2C3"),
+        "{to}"
+    );
+
+    act(format!("uid={uid}&action=save&title=Mine")).await;
+    let saved = send(&pool, "superadmin", "/explore/saved", None).await.2;
+    assert!(saved.contains("Mine") && saved.contains("1,2,3"));
+
+    // Nobody else changes the entry, and an unknown request changes nothing.
+    let theirs = format!("uid={uid}&action=forget");
+    assert_eq!(send(&pool, "user", PAGE, Some(&theirs)).await.0, 404);
+    assert_eq!(send(&pool, "superadmin", PAGE, Some("action=x")).await.0, 400);
+    act("action=tab".to_owned()).await;
+    act(theirs).await;
+    assert_eq!(both(&shown("").await), (false, true));
+}
+
+#[sqlx::test]
+async fn unstarred_queries_go_after_two_weeks(pool: PgPool) {
+    let body = json!({ "name": "Demo", "uid": "demo", "type": "testdata" });
+    assert_eq!(call(&pool, "POST", "/api/datasources", ADMIN, Some(body)).await.0, 200);
+    for query in ["1", "2", "3"] {
+        let form = format!("source=demo&q={query}&action=run");
+        assert_eq!(send(&pool, "superadmin", "/explore", Some(&form)).await.0, 303);
+    }
+    // One old, one old with a star, one of thirteen days.
+    sqlx::query(
+        "UPDATE query_history SET starred = queries::text LIKE '%\"2\"%',
+             created_at = now() - CASE WHEN queries::text LIKE '%\"3\"%' THEN interval '13 days' ELSE interval '15 days' END",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    crate::history::expire(&pool).await.unwrap();
+    let left: Vec<String> = sqlx::query_scalar("SELECT queries->0->>'stringInput' FROM query_history ORDER BY id")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(left, ["2", "3"]);
+}

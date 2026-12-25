@@ -585,8 +585,9 @@ async fn short_urls_redirect_inside_zenith_only(pool: PgPool) {
     assert_ne!(unused["uid"], uid);
 
     assert_eq!(outsider(&pool, "GET", &goto, None).await, 404);
+    // Whoever may look at a page may also share where it is.
     set_role(&pool, "Viewer").await;
-    assert_eq!(send(&pool, "POST", "/api/short-urls", new).await.0, 403);
+    assert_eq!(send(&pool, "POST", "/api/short-urls", new).await.0, 200);
 }
 
 #[sqlx::test]

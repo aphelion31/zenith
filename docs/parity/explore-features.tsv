@@ -25,18 +25,18 @@ inspector	errors of the run	todo	errors stand above the result today
 inspector	log lines as a text file	todo	offered above the result, not from the inspector
 inspector	trace as a file (Jaeger, Zipkin, OTLP)	todo	
 history	run a query again	todo	works for the first query of an entry only
-history	comment on a query	todo	the API has it, the page does not
-history	copy the text of a query	todo	
-history	copy a short link to a query	todo	
-history	delete a query	todo	works, no test names it yet
-history	star a query	todo	works, no test names it yet
-history	add an entry to the saved queries	todo	
-history	oldest or newest first	todo	the API has it, the page does not
-history	search queries and comments	todo	the API has it, the page does not
-history	filter by several sources	todo	the API has it, the page does not
-history	filter by date	todo	the API has it, the page does not
-history	starred queries first by choice	todo	read from the preferences, no box on the page
-history	unstarred queries go after two weeks	todo	nothing deletes them
+history	comment on a query	done	the_history_page_finds_comments_shares_saves_and_forgets
+history	copy the text of a query	todo	built, not tried in a browser yet
+history	copy a short link to a query	done	the_history_page_finds_comments_shares_saves_and_forgets
+history	delete a query	done	the_history_page_finds_comments_shares_saves_and_forgets
+history	star a query	done	the_history_page_finds_comments_shares_saves_and_forgets
+history	add an entry to the saved queries	done	the_history_page_finds_comments_shares_saves_and_forgets
+history	oldest or newest first	done	the_history_page_finds_comments_shares_saves_and_forgets
+history	search queries and comments	done	the_history_page_finds_comments_shares_saves_and_forgets
+history	filter by several sources	done	the_history_page_finds_comments_shares_saves_and_forgets
+history	filter by date	done	the_history_page_finds_comments_shares_saves_and_forgets
+history	starred queries first by choice	done	the_history_page_finds_comments_shares_saves_and_forgets
+history	unstarred queries go after two weeks	done	unstarred_queries_go_after_two_weeks
 logs	volume from the source (Loki, Elasticsearch)	todo	
 logs	volume counted from the shown lines	todo	
 logs	more lines when scrolled to the end	todo	
