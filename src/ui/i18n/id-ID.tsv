@@ -1072,7 +1072,6 @@ No trace to draw. Query one trace by its id.	Tidak ada trace untuk digambar. Que
 Critical path	Jalur kritis
 Matches the filter	Cocok dengan filter
 Starts after	Mulai setelah
-Logs of {} for this trace	Log {} untuk trace ini
 Only the first 500 spans are drawn.	Hanya 500 span pertama yang digambar.
 Thresholds at	Ambang pada
 Scale from {} to {}.	Skala dari {} sampai {}.
@@ -1269,6 +1268,45 @@ a web address	sebuah alamat web
 Set by a provisioning file, change it there.	Diatur oleh berkas provisioning, ubah di sana.
 Link text	Teks tautan
 Field that becomes the link	Field yang menjadi tautan
+Variables read out of a field	Variabel yang dibaca dari sebuah field
+The query can use any field of the row as ${field}. A pattern or key=value text gives it more names.	Query bisa memakai field apa pun di baris itu sebagai ${field}. Pola atau teks key=value memberinya nama tambahan.
+With a regular expression	Dengan regular expression
+key=value pairs	Pasangan key=value
+From field, the linked one when empty	Dari field, field tautan bila kosong
+Regular expression, such as service=(\w+)	Regular expression, misalnya service=(\w+)
+Name of the variable, for a group without a name	Nama variabel, untuk grup tanpa nama
+Its alerts go to	Alert-nya dikirim ke
+Logs for this span	Log untuk span ini
+Metrics for this span	Metrik untuk span ini
+Profiles for this span	Profil untuk span ini
+Clear the first box of an entry to remove it. The empty one at the end adds another.	Kosongkan kotak pertama sebuah entri untuk menghapusnya. Entri kosong di akhir menambah yang baru.
+Start looking this far from the start of the span, such as -5m	Mulai mencari sejauh ini dari awal span, misalnya -5m
+Stop looking this far from the end of the span, such as 5m	Berhenti mencari sejauh ini dari akhir span, misalnya 5m
+Tags of the span to look for, as tag=label, separated by commas	Tag span yang dicari, sebagai tag=label, dipisah koma
+Use the query below instead of the tags	Pakai query di bawah, bukan tag
+Query, ${__tags} are the tags and ${__span.traceId} the trace	Query, ${__tags} adalah tag dan ${__span.traceId} adalah trace
+Trace to logs: uid of the source	Trace ke log: uid data source
+Only lines with the id of the trace	Hanya baris dengan id trace
+Only lines with the id of the span	Hanya baris dengan id span
+Trace to metrics: uid of the source	Trace ke metrik: uid data source
+Trace to metrics: queries	Trace ke metrik: query
+Trace to profiles: uid of the source	Trace ke profil: uid data source
+Beside the name of a span	Di samping nama span
+How long it took	Berapa lama jalannya
+The tag below	Tag di bawah
+Tag beside the name of a span	Tag di samping nama span
+Uid of the Alertmanager that gets its alerts	Uid Alertmanager yang menerima alert-nya
+Fields read out of a line	Field yang dibaca dari baris
+Name of the field	Nama field
+Found in	Ditemukan di
+The line	Barisnya
+A label	Sebuah label
+Regular expression, such as trace_id=(\w+), or one for the name of the label	Regular expression, misalnya trace_id=(\w+), atau untuk nama label
+Uid of the source it opens, empty for a web address	Uid data source yang dibuka, kosong untuk alamat web
+Web address or query, ${__value.raw} is the value	Alamat web atau query, ${__value.raw} adalah nilainya
+Look a trace up within the time range	Cari trace di dalam rentang waktu
+Start this long before the range, 30m when empty	Mulai sekian lama sebelum rentang, 30m bila kosong
+Stop this long after the range, 30m when empty	Berhenti sekian lama setelah rentang, 30m bila kosong
 Web address	Alamat web
 Query to run	Query yang dijalankan
 Add a correlation	Tambah korelasi

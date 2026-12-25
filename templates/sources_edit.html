@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "source_extra.html" as extra %}
 {% block title %}{{ heading }} | Zenith{% endblock %}
 {% block content %}
 <p><a class="link" href="{{ shell.base.url("/sources") }}">Back to sources</a></p>
@@ -82,19 +83,17 @@
     <input class="input" id="socks_password" name="socks_password" type="password" autocomplete="new-password"{% if socks_password_set %} placeholder="Stored, leave empty to keep it"{% endif %}>
     {% endif %}
     {% for x in extras %}
-    {% if x.shape == "flag" %}
-    <input type="hidden" name="has_x_{{ x.key }}" value="1">
-    <label class="check"><input type="checkbox" name="x_{{ x.key }}"{% if x.on %} checked{% endif %}> {{ x.label }}</label>
-    {% else %}
-    <label for="x_{{ x.key }}">{{ x.label }}</label>
-    {% if x.shape == "choice" %}
-    <select class="select" id="x_{{ x.key }}" name="x_{{ x.key }}">{% for (value, label) in x.options %}<option value="{{ value }}"{% if *value == x.value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-    {% elif x.shape == "lines" %}
-    <textarea class="textarea mono" id="x_{{ x.key }}" name="x_{{ x.key }}" rows="4" autocomplete="off" spellcheck="false"{% if x.on %} placeholder="Stored, leave empty to keep it"{% endif %}></textarea>
-    {% else %}
-    <input class="input" id="x_{{ x.key }}" name="x_{{ x.key }}" value="{{ x.value }}"{% if x.shape == "secret" %} type="password" autocomplete="new-password"{% else %} autocomplete="off"{% endif %}{% if x.on %} placeholder="Stored, leave empty to keep it"{% endif %}>
-    {% endif %}
-    {% endif %}
+    {% if x.shape == "table" %}
+    <fieldset class="stack">
+      <legend>{{ x.label }}</legend>
+      <p class="muted">Clear the first box of an entry to remove it. The empty one at the end adds another.</p>
+      {% for row in x.rows %}
+      <div class="stack">
+        {% for cell in row %}{% call extra::one(cell) %}{% endcall %}{% endfor %}
+      </div>
+      {% endfor %}
+    </fieldset>
+    {% else %}{% call extra::one(x) %}{% endcall %}{% endif %}
     {% endfor %}
     {% if !uid.is_empty() && (http || cloud || sql) %}<p class="muted">To change the address, type the stored passwords, keys and header values again.</p>{% endif %}
   </fieldset>
