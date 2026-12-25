@@ -1201,6 +1201,12 @@ fn specs(kind: &str) -> &'static [Spec] {
             ),
             ("nodes.mainStatUnit", "Unit of the first number", Input::Text),
             ("nodes.secondaryStatUnit", "Unit of the second number", Input::Text),
+            ("edges.mainStatUnit", "Unit of the first number of a link", Input::Text),
+            (
+                "edges.secondaryStatUnit",
+                "Unit of the second number of a link",
+                Input::Text,
+            ),
             (
                 "layoutAlgorithm",
                 "Layout",
