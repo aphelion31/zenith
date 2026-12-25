@@ -3470,3 +3470,59 @@ Each field spans its own lowest and highest	Tiap field memakai nilai terendah da
 Symmetric logarithmic	Logaritmik simetris
 Linear around zero, up to	Linear di sekitar nol, sampai
 Colour of a period that ends where it started	Warna periode yang berakhir di titik awalnya
+A day before	Sehari sebelumnya
+A month before	Sebulan sebelumnya
+A rise is bad	Kenaikan itu buruk
+A rise is good	Kenaikan itu baik
+A week before	Seminggu sebelumnya
+Annotation line width, 0 draws none	Lebar garis anotasi, 0 tanpa garis
+Annotation region opacity, 0 to 1	Kepekatan area anotasi, 0 sampai 1
+Annotations in lanes under the drawing	Anotasi dalam jalur di bawah gambar
+As the series	Seperti serinya
+Colour of a change against the earlier period	Warna perubahan terhadap periode sebelumnya
+Colour of a series follows its	Warna seri mengikuti
+Fades out in the hue	Memudar dalam rona
+Highest value	Nilai tertinggi
+Join annotations close together	Gabungkan anotasi yang berdekatan
+Lowest value	Nilai terendah
+No arrow keys on the drawing	Tanpa tombol panah pada gambar
+Offer to compare with an earlier period	Tawarkan perbandingan dengan periode sebelumnya
+One button a line: title | method | address	Satu tombol per baris: judul | metode | alamat
+The period before	Periode sebelumnya
+Time zones the axis is also written in	Zona waktu tambahan untuk sumbu
+against	terhadap
+Time runs	Arah waktu
+Across	Mendatar
+Always across	Selalu mendatar
+Each field has its own lowest and highest	Tiap kolom punya nilai terendah dan tertinggi sendiri
+Linear around zero up to	Linear di sekitar nol sampai
+Colour of cells	Warna sel
+A hue	Satu rona
+Colour of one colour cells	Warna sel satu warna
+Strength grows	Kepekatan naik
+Along the curve	Mengikuti kurva
+Evenly	Merata
+Number of strengths, 2 to 16	Jumlah tingkat, 2 sampai 16
+Faintest at	Paling pudar di
+Strongest at	Paling pekat di
+Columns are set by	Kolom ditentukan oleh
+Size or number of columns	Ukuran atau jumlah kolom
+Value steps are set by	Tingkat nilai ditentukan oleh
+Row names sit	Letak nama baris
+At the top	Di atas
+In the middle	Di tengah
+At the bottom	Di bawah
+Name of the cell values	Nama nilai sel
+Base of the row heights	Basis tinggi baris
+Row heights linear around zero up to	Tinggi baris linear di sekitar nol sampai
+Unit of the axis	Satuan sumbu
+Decimals on the axis	Desimal pada sumbu
+Lowest value of the axis	Nilai terendah sumbu
+Highest value of the axis	Nilai tertinggi sumbu
+Turn the axis around	Balik arah sumbu
+Scale sits	Letak skala
+Width of the scale, in pixels	Lebar skala, dalam piksel
+Hide in the drawing	Sembunyikan di gambar
+Hide in the legend	Sembunyikan di legenda
+Fill fades	Isian memudar
+Towards a lighter tone	Menuju warna lebih terang

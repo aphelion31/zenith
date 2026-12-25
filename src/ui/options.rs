@@ -120,6 +120,8 @@ pub struct Style {
     /// Opacity of the area under a line or inside a bar, 0 to 100.
     pub fill: u8,
     pub width: Option<f64>,
+    /// Pixels of the values written on bars.
+    pub value_px: Option<u64>,
     pub dash: Option<String>,
     /// Classes of the colours asked for instead of the series colour.
     pub line_color: Option<&'static str>,
@@ -205,6 +207,10 @@ impl Style {
             },
             fill: custom["fillOpacity"].as_f64().map_or(0, |f| f.clamp(0.0, 100.0) as u8),
             width: custom["lineWidth"].as_f64().map(|w| w.clamp(0.0, 10.0)),
+            value_px: panel["options"]["text"]["valueSize"]
+                .as_u64()
+                .filter(|s| *s > 0)
+                .map(|s| s.clamp(6, 48)),
             // Solid keeps the pattern of each series, so they differ without colour.
             dash: match word(&custom["lineStyle"]["fill"]).as_str() {
                 fill @ ("dash" | "dot") => {
@@ -357,6 +363,8 @@ pub struct Look {
     pub merge: bool,
     /// Milliseconds after which a state no longer counts as held.
     pub gap_after: Option<i64>,
+    /// Longest run of nulls a state carries on over, in milliseconds.
+    pub span_nulls: Option<i64>,
     /// Height in pixels, opacity and outline of state spans, and where their words sit.
     pub row_height: u32,
     pub span_opacity: String,
@@ -463,6 +471,10 @@ impl Look {
             },
             merge: options["mergeValues"] != false,
             gap_after: options["insertNulls"].as_i64().filter(|ms| *ms > 0),
+            span_nulls: match &options["spanNulls"] {
+                Value::Bool(true) => Some(i64::MAX),
+                other => other.as_i64().filter(|ms| *ms > 0),
+            },
             row_height: (options["rowHeight"].as_f64().unwrap_or(0.9).clamp(0.1, 1.0) * 27.0).round() as u32,
             span_opacity: panel["fieldConfig"]["defaults"]["custom"]["fillOpacity"]
                 .as_f64()
@@ -905,6 +917,11 @@ impl Options {
             return true;
         }
         regex(wanted).is_some_and(|p| p.is_match(name) || p.is_match(bare(name)))
+    }
+
+    /// Whether a colour ramp runs over each field's own values.
+    pub fn per_field(&self) -> bool {
+        self.field_min_max
     }
 
     /// The same options knowing the values they stand next to, for thresholds in percent and

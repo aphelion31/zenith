@@ -3078,3 +3078,36 @@ The public catalogue has no such dashboard	公共目录中没有该仪表板
 The dashboard is too large	仪表板过大
 The public catalogue did not send a dashboard	公共目录未返回仪表板
 This address is not invited	该地址未受邀请
+Each field has its own lowest and highest	每个字段使用各自的最小值和最大值
+Colour of cells	单元格颜色
+A hue	色相
+Colour of one colour cells	单色单元格的颜色
+Strength grows	深浅变化
+Along the curve	按曲线
+Evenly	均匀
+Number of strengths, 2 to 16	深浅级数，2 到 16
+Faintest at	最浅处的值
+Strongest at	最深处的值
+Columns are set by	列的划分方式
+Size or number of columns	列的大小或数量
+Value steps are set by	数值分段方式
+Row names sit	行名位置
+At the top	顶部
+In the middle	中间
+At the bottom	底部
+Name of the cell values	单元格数值名称
+Base of the row heights	行高的底数
+Row heights linear around zero up to	行高在零附近保持线性的上限
+Unit of the axis	坐标轴单位
+Decimals on the axis	坐标轴小数位
+Lowest value of the axis	坐标轴最小值
+Highest value of the axis	坐标轴最大值
+Turn the axis around	反转坐标轴
+Scale sits	色标位置
+Width of the scale, in pixels	色标宽度（像素）
+Hide in the drawing	在图中隐藏
+Hide in the legend	在图例中隐藏
+Hide on hover	悬停时隐藏
+Linear around zero up to	零附近保持线性的上限
+Fill fades	填充渐隐
+Towards a lighter tone	渐变到较浅色调

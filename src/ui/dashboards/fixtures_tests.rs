@@ -180,7 +180,7 @@ async fn old_shapes_show_what_their_options_say(pool: PgPool) {
                 &[],
             ),
             // 1, 1, 2 and 3: two, one and one reading per step.
-            ("Spread", &["1 2 2 2 3 1 3 4 1"], &[]),
+            ("Spread", &["1 to 2 2 2 to 3 1 3 to 4 1"], &[]),
         ],
         &mut wrong,
     );
@@ -325,7 +325,7 @@ async fn variables_repeats_sources_and_times_apply(pool: PgPool) {
                 ],
                 &["$", "[["],
             ),
-            ("Per node n1, n3", &["n1|n3"], &["${"]),
+            ("Per node n1 + n3", &["n1|n3"], &["${"]),
             ("Note", &["Env prod", "site jkt"], &["$"]),
         ],
         &mut wrong,

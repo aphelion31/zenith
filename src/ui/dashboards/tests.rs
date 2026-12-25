@@ -735,7 +735,7 @@ async fn switches_group_by_and_folder_wide_variables(pool: PgPool) {
     // A ticked box sends both values and the first one counts.
     let address = "/d/v?var-debug=on&var-debug=off&var-by=host&var-by=job&var-region=us";
     let (_, _, html) = send(&pool, "user", address, None).await;
-    assert!(html.contains("debug=on by (host, job) in us"), "{html}");
+    assert!(html.contains("debug=on by (host + job) in us"), "{html}");
 }
 
 #[sqlx::test]
@@ -1062,7 +1062,7 @@ async fn further_panel_types_draw_from_query_results(pool: PgPool) {
     for part in [
         "class=\"meter\"",
         "Slices run clockwise",
-        "class=\"histogram\"",
+        "bar chart",
         "class=\"heat\"",
         "class=\"track-bar\"",
     ] {

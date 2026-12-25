@@ -3086,3 +3086,36 @@ The public catalogue has no such dashboard	Le catalogue public n'a pas ce tablea
 The dashboard is too large	Le tableau de bord est trop volumineux
 The public catalogue did not send a dashboard	Le catalogue public n'a pas envoyé de tableau de bord
 This address is not invited	Cette adresse n'est pas invitée
+Each field has its own lowest and highest	Chaque champ a ses propres minimum et maximum
+Colour of cells	Couleur des cellules
+A hue	Une teinte
+Colour of one colour cells	Couleur des cellules unies
+Strength grows	L'intensité croît
+Along the curve	Selon la courbe
+Evenly	Régulièrement
+Number of strengths, 2 to 16	Nombre d'intensités, 2 à 16
+Faintest at	Plus pâle à
+Strongest at	Plus intense à
+Columns are set by	Colonnes définies par
+Size or number of columns	Taille ou nombre de colonnes
+Value steps are set by	Paliers de valeur définis par
+Row names sit	Position des noms de ligne
+At the top	En haut
+In the middle	Au milieu
+At the bottom	En bas
+Name of the cell values	Nom des valeurs de cellule
+Base of the row heights	Base des hauteurs de ligne
+Row heights linear around zero up to	Hauteurs linéaires autour de zéro jusqu'à
+Unit of the axis	Unité de l'axe
+Decimals on the axis	Décimales de l'axe
+Lowest value of the axis	Valeur minimale de l'axe
+Highest value of the axis	Valeur maximale de l'axe
+Turn the axis around	Inverser l'axe
+Scale sits	Position de l'échelle
+Width of the scale, in pixels	Largeur de l'échelle en pixels
+Hide in the drawing	Masquer dans le dessin
+Hide in the legend	Masquer dans la légende
+Hide on hover	Masquer au survol
+Linear around zero up to	Linéaire autour de zéro jusqu'à
+Fill fades	Le remplissage s'estompe
+Towards a lighter tone	Vers un ton plus clair
