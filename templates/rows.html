@@ -16,7 +16,7 @@
     <thead{% if !header %} class="sr-only"{% endif %}><tr>{% for h in heads %}<th scope="col" class="{{ h.align }}"{% if !h.order.is_empty() %} aria-sort="{{ h.order }}"{% endif %}><a href="{{ h.sort }}">{{ h.name }}{% if h.order == "ascending" %} (up){% elif h.order == "descending" %} (down){% endif %}</a></th>{% endfor %}</tr></thead>
     <tbody>
       {% for row in rows %}
-      <tr>{% for cell in row %}<td class="{{ heads[loop.index0].align }} {{ heads[loop.index0].kind }}{% if let Some(_) = cell.text %} {{ cell.level }}{% else %} missing{% endif %}"{% if let Some(style) = cell.style %} data-style="{{ style }}"{% endif %}{% if cell.inspect %} data-inspect{% endif %}{% if heads[loop.index0].align == "a-right" %} data-num{% endif %}>
+      <tr>{% for cell in row %}<td class="{{ heads[loop.index0].align }} {{ heads[loop.index0].kind }}{% if let Some(_) = cell.text %} {{ cell.level }}{% else %} missing{% endif %}"{% if let Some(style) = cell.style %} data-style="{{ style }}"{% endif %}{% if cell.inspect %} data-inspect{% endif %}{% if heads[loop.index0].numeric() %} data-num{% endif %}>
         {%- if let Some(text) = cell.text -%}
         {%- if let Some((line, filled)) = cell.spark %}<svg class="spark {{ cell.level }}" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Trend, latest {{ text }}"><path class="area" fill-opacity="0.15" d="{{ filled }}" /><path class="line" vector-effect="non-scaling-stroke" d="{{ line }}" /></svg>{{ text }}
         {%- elif let Some(source) = cell.image %}<img class="cell-image" src="{{ source }}" alt="{{ text }}" loading="lazy">
