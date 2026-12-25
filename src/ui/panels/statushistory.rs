@@ -40,6 +40,20 @@ struct View<'a> {
     more_rows: bool,
 }
 
+/// The moments of the columns that are drawn, in milliseconds.
+pub(super) fn times(frames: &[(String, Frame)]) -> Vec<i64> {
+    let all: BTreeSet<i64> = frames
+        .iter()
+        .flat_map(|(_, frame)| &frame.fields)
+        .filter_map(|field| match &field.values {
+            Values::Time(t) => Some(t),
+            _ => None,
+        })
+        .flat_map(|t| t.iter().flatten().copied())
+        .collect();
+    all.into_iter().rev().take(MAX_COLUMNS).rev().collect()
+}
+
 pub fn draw(panel: &Panel) -> askama::Result<String> {
     let options = Options::read(panel.json);
     let mut series: Vec<(String, BTreeMap<i64, String>)> = Vec::new();

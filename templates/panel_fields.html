@@ -16,6 +16,7 @@
   {% else %}
   <label for="{{ f.name }}">{{ f.label }}</label>
   <input class="input" type="{{ f.control }}" id="{{ f.name }}" name="{{ f.name }}" value="{{ f.value }}" maxlength="500">
+  {% if f.name.ends_with(".config.style.symbol.fixed") %}<!--picker:{{ f.name }}-->{% endif %}
   {% endif %}
   {% endfor %}
 </div>

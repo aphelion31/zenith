@@ -128,6 +128,11 @@ fn candles(frames: &[(String, Frame)], options: &Value) -> (Vec<Candle>, bool) {
     (Vec::new(), false)
 }
 
+/// The moments of the candles that are drawn, in milliseconds.
+pub(super) fn times(frames: &[(String, Frame)], json: &Value) -> Vec<i64> {
+    candles(frames, &json["options"]).0.iter().map(|c| c.t).collect()
+}
+
 pub fn draw(panel: &Panel) -> askama::Result<String> {
     let written = Options::read(panel.json);
     let options = &panel.json["options"];
