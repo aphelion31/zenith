@@ -25,7 +25,8 @@
   <label><input type="checkbox" name="s_{{ f.key }}" value="true"{% if f.value == "true" %} checked{% endif %}> {{ f.label }}</label>
   {% elif f.area %}
   <label for="s_{{ f.key }}">{{ f.label }}</label>
-  <textarea class="textarea" id="s_{{ f.key }}" name="s_{{ f.key }}" rows="3">{{ f.value }}</textarea>
+  <textarea class="textarea" id="s_{{ f.key }}" name="s_{{ f.key }}" rows="3">
+{{ f.value }}</textarea>
   {% else %}
   <label for="s_{{ f.key }}">{{ f.label }}</label>
   <input class="input" id="s_{{ f.key }}" name="s_{{ f.key }}" value="{{ f.value }}" type="{% if f.secret %}password{% else %}text{% endif %}" autocomplete="off">

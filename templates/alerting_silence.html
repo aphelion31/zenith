@@ -15,7 +15,8 @@
   <label for="duration">Duration, such as 2h or 1d</label>
   <input class="input" id="duration" name="duration" value="{{ draft.duration }}">
   <label for="comment">Why</label>
-  <input class="input" id="comment" name="comment" value="{{ draft.comment }}" required>
+  <textarea class="textarea" id="comment" name="comment" rows="2" required>
+{{ draft.comment }}</textarea>
   <div class="actions">
     {% if can_edit %}<button class="btn" type="submit" name="action" value="save">Save silence</button>
     <button class="btn" data-variant="outline" type="submit" name="action" value="preview" formnovalidate>Show matching alerts</button>{% endif %}
