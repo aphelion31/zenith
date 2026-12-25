@@ -21,7 +21,16 @@ pub enum Kind {
 /// Points are (Unix seconds, value). `None` (or NaN, infinity) is a gap and is drawn as one.
 pub struct Series {
     pub name: String,
+    /// The column a series of one table row was read from, when it is named by the row.
+    pub row_of: Option<String>,
     pub points: Vec<(i64, Option<f64>)>,
+}
+
+impl Series {
+    /// The name the panel's choice of fields is matched against.
+    pub fn column(&self) -> &str {
+        self.row_of.as_deref().unwrap_or(&self.name)
+    }
 }
 
 /// A note on a moment or a span, drawn over line charts and listed under them.
@@ -77,6 +86,8 @@ const STYLES: usize = 4;
 const MARK_SIZE: f64 = 7.0;
 /// Most items a panel shows when it lists every reading.
 const MAX_READINGS: usize = 50;
+/// How many values a panel that shows all of them takes, unless it says.
+pub(super) const ALL_VALUES: usize = 25;
 /// Rows of the data table that carry data links.
 const MAX_LINKED_ROWS: usize = 200;
 /// Most category names written under the bars.
@@ -292,7 +303,7 @@ impl Chart {
                 .series
                 .iter()
                 .zip(&data)
-                .filter(|(s, _)| options.picks(&s.name))
+                .filter(|(s, _)| options.picks(s.column()))
                 .flat_map(|(s, d)| {
                     d.iter().map(|(t, v)| {
                         let name = match d.len() {
@@ -302,13 +313,13 @@ impl Chart {
                         (name, BTreeMap::from([(*t, *v)]))
                     })
                 })
-                .take(look.limit.unwrap_or(MAX_READINGS).min(MAX_READINGS))
+                .take(look.limit.unwrap_or(ALL_VALUES).min(MAX_READINGS))
                 .collect(),
             false => self
                 .series
                 .iter()
                 .zip(&data)
-                .filter(|(s, _)| !stat || options.picks(&s.name))
+                .filter(|(s, _)| !stat || options.picks(s.column()))
                 .map(|(s, d)| (s.name.clone(), d.clone()))
                 .collect(),
         };
@@ -1268,6 +1279,8 @@ mod tests {
             kind,
             options: Options::default(),
             series: vec![Series {
+                row_of: None,
+
                 name: "api".into(),
                 points: values
                     .iter()
@@ -1282,6 +1295,8 @@ mod tests {
     fn a_series_override_takes_its_own_drawing_and_right_axis() {
         let mut c = chart(Kind::Line, &[Some(1.0), Some(2.0)]);
         c.series.push(Series {
+            row_of: None,
+
             name: "errors".into(),
             points: vec![(T0, Some(500.0)), (T0 + 60, Some(900.0))],
         });
@@ -1346,6 +1361,8 @@ mod tests {
         for kind in [Kind::Line, Kind::Bar, Kind::Stat] {
             let mut c = chart(kind, &[Some(1.0), Some(2.0)]);
             c.series.push(Series {
+                row_of: None,
+
                 name: "web".into(),
                 points: vec![(T0, Some(7000.0)), (T0 + 60, Some(8000.0))],
             });
@@ -1453,6 +1470,8 @@ mod tests {
     fn styled(kind: Kind, custom: serde_json::Value, options: serde_json::Value) -> String {
         let mut c = chart(kind, &[Some(10.0), Some(30.0), None, Some(20.0)]);
         c.series.push(Series {
+            row_of: None,
+
             name: "web".into(),
             points: (0..4).map(|i| (T0 + 60 * i, Some(30.0))).collect(),
         });

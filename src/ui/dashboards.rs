@@ -3,7 +3,7 @@
 //! Main functions: router. Side effects: The editor saves dashboards through the dashboard API.
 
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, HashMap, HashSet},
     sync::Arc,
     time::SystemTime,
 };
@@ -899,8 +899,9 @@ pub(super) fn lists_values(panel: &Value) -> bool {
 /// The numeric columns as series. A table without times gives its last row, or with `each` a series
 /// per row, named by its first text.
 pub(super) fn series_of(frames: &[(String, Frame)], at: i64, needs_time: bool, each: bool) -> Vec<Series> {
-    let several = frames.windows(2).any(|w| w[0].0 != w[1].0);
     let mut out = Vec::new();
+    // The query each series came from, for names that two of them share.
+    let mut from: Vec<&str> = Vec::new();
     for (ref_id, frame) in frames.iter().filter(|(_, frame)| !frame.exemplar) {
         let times = frame.fields.iter().find_map(|f| match &f.values {
             Values::Time(t) => Some(t),
@@ -921,18 +922,16 @@ pub(super) fn series_of(frames: &[(String, Frame)], at: i64, needs_time: bool, e
             };
             let labels: Vec<String> = field.labels.iter().map(|(k, v)| format!("{k}={v}")).collect();
             let generic = field.name.eq_ignore_ascii_case("value");
-            let mut name = if !labels.is_empty() {
+            let name = if !labels.is_empty() {
                 labels.join(", ")
             } else if generic && !frame.name.is_empty() {
                 frame.name.clone()
             } else {
                 field.name.clone()
             };
-            if several {
-                name = format!("{ref_id}: {name}");
-            }
             if each && times.is_none() {
                 let row = |(i, value): (usize, &Option<f64>)| Series {
+                    row_of: Some(field.name.clone()),
                     name: match names.and_then(|names| names.get(i)?.as_deref()) {
                         Some(row) if alone => row.to_owned(),
                         Some(row) => format!("{row} {name}"),
@@ -941,6 +940,7 @@ pub(super) fn series_of(frames: &[(String, Frame)], at: i64, needs_time: bool, e
                     points: vec![(at / 1000, *value)],
                 };
                 out.extend(values.iter().enumerate().take(MAX_ROWS).map(row));
+                from.resize(out.len(), ref_id);
                 continue;
             }
             let points = match times {
@@ -952,7 +952,22 @@ pub(super) fn series_of(frames: &[(String, Frame)], at: i64, needs_time: bool, e
                 // A reduced value has no time of its own, it stands for the end of the range.
                 None => values.last().map(|v| (at / 1000, *v)).into_iter().collect(),
             };
-            out.push(Series { name, points });
+            out.push(Series {
+                row_of: None,
+                name,
+                points,
+            });
+            from.push(ref_id);
+        }
+    }
+    let mut queries: HashMap<&str, HashSet<&str>> = HashMap::new();
+    for (series, ref_id) in out.iter().zip(&from) {
+        queries.entry(&series.name).or_default().insert(ref_id);
+    }
+    let shared: Vec<bool> = out.iter().map(|s| queries[s.name.as_str()].len() > 1).collect();
+    for ((series, ref_id), shared) in out.iter_mut().zip(from).zip(shared) {
+        if shared {
+            series.name = format!("{ref_id}: {}", series.name);
         }
     }
     out

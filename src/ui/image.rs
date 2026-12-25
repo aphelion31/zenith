@@ -1031,6 +1031,54 @@ mod tests {
     }
 
     #[test]
+    fn pictures_name_series_and_rows_as_the_page_does() {
+        let column = |name: &str, v: f64| Field::new(name, Values::Number(vec![Some(v), Some(v + 1.0)]));
+        let rows = Frame::new(
+            "",
+            vec![
+                Field::new("town", Values::Text(vec![Some("Bogor".into()), Some("Depok".into())])),
+                column("people", 11.0),
+            ],
+        );
+        let named = |name: &str, ref_id: &str| (ref_id.to_owned(), Frame::new(name, vec![column("value", 1.0)]));
+        let names = |frames: &[(String, Frame)], each| {
+            let series = series_of(frames, 60_000, false, each);
+            series.into_iter().map(|s| s.name).collect::<Vec<_>>()
+        };
+        assert_eq!(
+            names(&[named("disk_a", "A"), named("net_a", "B")], false),
+            ["disk_a", "net_a"]
+        );
+        assert_eq!(
+            names(&[named("disk", "A"), named("disk", "B")], false),
+            ["A: disk", "B: disk"]
+        );
+        for kind in ["stat", "gauge", "bargauge"] {
+            let json = json!({ "type": kind,
+                "options": { "reduceOptions": { "values": true, "fields": "/^people$/" } } });
+            let frames = vec![("A".to_owned(), rows.clone())];
+            let picture = Picture {
+                title: "T".into(),
+                unit: String::new(),
+                kind: kind.into(),
+                options: Options::read(&json),
+                json,
+                series: series_of(&frames, 60_000, false, true),
+                frames,
+                range: (0, 120_000),
+                page: String::new(),
+                error: None,
+                marks: Vec::new(),
+            };
+            let mut out = String::new();
+            draw(&mut out, &picture, &LIGHT, (0.0, 0.0, 600.0, 300.0));
+            for said in ["Bogor", "Depok", ">11<", ">12<"] {
+                assert!(out.contains(said), "{kind} missing {said}: {out}");
+            }
+        }
+    }
+
+    #[test]
     fn newer_kinds_are_drawn_from_the_page() {
         let number = |name: &str, v: &[f64]| Field::new(name, Values::Number(v.iter().copied().map(Some).collect()));
         let words =
