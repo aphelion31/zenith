@@ -643,6 +643,15 @@ mod tests {
     use super::*;
 
     #[test]
+    fn classic_dashboard_editable_default_survives_version_two() {
+        assert_eq!(version_two(&json!({"title": "Default"}))["spec"]["editable"], true);
+        assert_eq!(
+            version_two(&json!({"title": "Locked", "editable": false}))["spec"]["editable"],
+            false
+        );
+    }
+
+    #[test]
     fn rows_tabs_and_elements_become_placed_panels() {
         let element = |id: u64, title: &str| {
             json!({ "kind": "Panel", "spec": { "id": id, "title": title,
