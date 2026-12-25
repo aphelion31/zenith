@@ -1279,6 +1279,7 @@ Its alerts go to	其告警发送到
 Logs for this span	此 span 的日志
 Metrics for this span	此 span 的指标
 Profiles for this span	此 span 的性能剖析
+Ids of spans, separated by commas	Span ID，用逗号分隔
 Clear the first box of an entry to remove it. The empty one at the end adds another.	清空某项的第一个输入框即可删除。末尾的空项用于新增。
 Start looking this far from the start of the span, such as -5m	从距 span 开始多远处开始查找，例如 -5m
 Stop looking this far from the end of the span, such as 5m	在距 span 结束多远处停止查找，例如 5m

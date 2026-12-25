@@ -1279,6 +1279,7 @@ Its alerts go to	アラートの送信先:
 Logs for this span	このスパンのログ
 Metrics for this span	このスパンのメトリクス
 Profiles for this span	このスパンのプロファイル
+Ids of spans, separated by commas	スパン ID（カンマ区切り）
 Clear the first box of an entry to remove it. The empty one at the end adds another.	最初の欄を空にするとその項目は削除されます。末尾の空の項目で追加できます。
 Start looking this far from the start of the span, such as -5m	スパン開始からこれだけずらして検索を始める（例: -5m）
 Stop looking this far from the end of the span, such as 5m	スパン終了からこれだけずらして検索を終える（例: 5m）

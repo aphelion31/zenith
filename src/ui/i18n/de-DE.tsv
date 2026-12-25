@@ -1279,6 +1279,7 @@ Its alerts go to	Seine Alarme gehen an
 Logs for this span	Logs zu diesem Span
 Metrics for this span	Metriken zu diesem Span
 Profiles for this span	Profile zu diesem Span
+Ids of spans, separated by commas	IDs von Spans, durch Kommas getrennt
 Clear the first box of an entry to remove it. The empty one at the end adds another.	Leeren Sie das erste Feld eines Eintrags, um ihn zu entfernen. Der leere am Ende fügt einen weiteren hinzu.
 Start looking this far from the start of the span, such as -5m	Suche so weit vom Beginn des Spans beginnen, etwa -5m
 Stop looking this far from the end of the span, such as 5m	Suche so weit vom Ende des Spans beenden, etwa 5m

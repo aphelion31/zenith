@@ -292,6 +292,7 @@ const PYROSCOPE: &[Field] = &[
         Line,
     ),
     ("labelSelector", "Labels, such as {service_name=\"api\"}", Line),
+    ("spanSelector", "Ids of spans, separated by commas", List),
     (
         "queryType",
         "Show",
