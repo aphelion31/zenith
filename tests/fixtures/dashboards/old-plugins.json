@@ -1,0 +1,168 @@
+{
+ "uid": "old-plugins",
+ "title": "old-plugins",
+ "schemaVersion": 26,
+ "time": {
+  "from": "now-6h",
+  "to": "now"
+ },
+ "panels": [
+  {
+   "id": 1,
+   "type": "stat",
+   "title": "Old mappings",
+   "gridPos": {
+    "x": 0,
+    "y": 8,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "csv_metric_values",
+     "stringInput": "3",
+     "alias": "m"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "mappings": [
+      {
+       "id": 0,
+       "type": 1,
+       "value": "3",
+       "text": "Three"
+      }
+     ]
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 2,
+   "type": "stat",
+   "title": "Old ranges",
+   "gridPos": {
+    "x": 0,
+    "y": 16,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "csv_metric_values",
+     "stringInput": "42",
+     "alias": "r"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "mappings": [
+      {
+       "id": 0,
+       "type": 2,
+       "from": "40",
+       "to": "50",
+       "text": "Forties"
+      }
+     ]
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 3,
+   "type": "grafana-piechart-panel",
+   "title": "Old pie",
+   "gridPos": {
+    "x": 0,
+    "y": 24,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "csv_metric_values",
+     "stringInput": "4",
+     "alias": "apples"
+    },
+    {
+     "refId": "B",
+     "scenarioId": "csv_metric_values",
+     "stringInput": "6",
+     "alias": "pears"
+    }
+   ],
+   "valueName": "current",
+   "format": "short",
+   "pieType": "donut"
+  },
+  {
+   "id": 4,
+   "type": "natel-discrete-panel",
+   "title": "Old states",
+   "gridPos": {
+    "x": 0,
+    "y": 32,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "csv_metric_values",
+     "stringInput": "1,2",
+     "alias": "state"
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "type": "grafana-singlestat-panel",
+   "title": "Old plugin stat",
+   "gridPos": {
+    "x": 0,
+    "y": 40,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "csv_metric_values",
+     "stringInput": "2,8"
+    }
+   ],
+   "valueName": "max"
+  },
+  {
+   "id": 6,
+   "type": "table",
+   "title": "Styled table",
+   "gridPos": {
+    "x": 0,
+    "y": 48,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "csv_content",
+     "csvContent": "host,used\nweb,2048\n"
+    }
+   ],
+   "styles": [
+    {
+     "pattern": "used",
+     "type": "number",
+     "unit": "bytes",
+     "decimals": 0
+    }
+   ]
+  }
+ ]
+}

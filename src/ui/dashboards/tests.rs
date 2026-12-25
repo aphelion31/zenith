@@ -1548,3 +1548,5 @@ fn a_dashboard_can_delay_now_and_offer_its_own_ranges() {
     assert_eq!(found, [("now-2d".into(), "now".into(), "Two days".into())]);
     assert!(super::own_ranges(&json!([])).is_none());
 }
+#[path = "fixtures_tests.rs"]
+mod fixtures;
