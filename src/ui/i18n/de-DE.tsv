@@ -2908,3 +2908,16 @@ Changes	Änderungen
 All missing	Alle fehlen
 All zero	Alle null
 Count with gaps	Anzahl mit Lücken
+Fields of the types, separated by commas	Felder der Typen, durch Kommas getrennt
+Fields with numbers	Felder mit Zahlen
+Time fields	Zeitfelder
+The first time field	Das erste Zeitfeld
+Fields by a calculation, such as max gt 5	Felder nach Berechnung, etwa max gt 5
+Holds numbers	Enthält Zahlen
+Holds times	Enthält Zeiten
+Is the first time field	Ist das erste Zeitfeld
+Is the result at this place, from 0	Ist das Ergebnis an dieser Stelle, ab 0
+Contains	Enthält
+Does not contain	Enthält nicht
+Is one of	Ist eines von
+Is one of: values	Ist eines von: Werte

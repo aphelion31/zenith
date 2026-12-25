@@ -345,3 +345,30 @@ fn the_reduce_transformation_knows_every_reducer() {
         assert!(right, "{name}: {found}");
     }
 }
+
+#[test]
+fn every_value_matcher_of_the_list_keeps_its_rows() {
+    for line in include_str!("../../docs/parity/matchers.tsv").lines() {
+        let columns: Vec<&str> = line.split('\t').collect();
+        if line.starts_with('#') || columns[1] != "value" {
+            continue;
+        }
+        let matcher: Value = serde_json::from_str(columns[3]).unwrap();
+        let readings = Values::Number(vec![Some(1.0), Some(5.0), Some(9.0), None]);
+        let out = run(
+            vec![frame("A", vec![("v", readings)])],
+            "filterByValue",
+            json!({ "type": "include", "match": "any", "filters": [{ "fieldName": "v", "config": matcher }] }),
+        );
+        let kept: Vec<String> = out[0].1[0]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| match v.as_f64() {
+                Some(n) => n.to_string(),
+                None => "null".into(),
+            })
+            .collect();
+        assert_eq!(kept.join(","), columns[4], "{line}");
+    }
+}
