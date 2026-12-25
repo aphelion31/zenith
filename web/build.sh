@@ -50,3 +50,22 @@ grep -v '^#' "$here/plugins.tsv" | while read -r id version sum; do
   test -s "$dest/dist/module.js"
 done
 rm -rf "$work/plugin" "$work/plugin.zip"
+
+# Keep metadata from the same pinned sources as the frontend and plugin bundles.
+node - "$src" "$work/frontend" <<'NODE'
+const fs = require('fs');
+const path = require('path');
+const [src, frontend] = process.argv.slice(2);
+const plugins = new Map();
+for (const root of [path.join(src, 'public/app/plugins/panel'), path.join(src, 'public/app/plugins/datasource'), path.join(frontend, 'app/plugins/datasource')]) {
+  for (const name of fs.readdirSync(root)) {
+    for (const file of [path.join(root, name, 'plugin.json'), path.join(root, name, 'dist/plugin.json')]) {
+      if (!fs.existsSync(file)) continue;
+      const plugin = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (plugin.id && ['panel', 'datasource'].includes(plugin.type)) plugins.set(plugin.id, plugin);
+    }
+  }
+}
+if (!plugins.size) throw new Error('No plugin metadata found');
+fs.writeFileSync(path.join(frontend, 'plugin-metadata.json'), JSON.stringify([...plugins.values()]));
+NODE
