@@ -41,7 +41,7 @@ struct View<'a> {
 }
 
 /// The moments of the columns that are drawn, in milliseconds.
-pub(super) fn times(frames: &[(String, Frame)]) -> Vec<i64> {
+pub(in crate::ui) fn times(frames: &[(String, Frame)]) -> Vec<i64> {
     let all: BTreeSet<i64> = frames
         .iter()
         .flat_map(|(_, frame)| &frame.fields)
