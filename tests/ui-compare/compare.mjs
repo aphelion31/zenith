@@ -52,8 +52,16 @@ try {
               await page.goto(route, { waitUntil: 'domcontentloaded', timeout: 30000 });
               await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
               await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}' });
+              await page.evaluate(() => document.fonts.ready);
               const path = `${output}/${id}-${side}.png`;
-              const image = await page.screenshot({ path, animations: 'disabled' });
+              let image = await page.screenshot({ animations: 'disabled' });
+              for (let attempt = 0; attempt < 5; attempt++) {
+                await page.waitForTimeout(500);
+                const next = await page.screenshot({ animations: 'disabled' });
+                if (next.equals(image)) break;
+                image = next;
+              }
+              await writeFile(path, image);
               images.push(PNG.sync.read(image));
             } catch (error) {
               errors.push(`navigation: ${error.message}`);
