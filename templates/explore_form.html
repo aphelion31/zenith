@@ -18,20 +18,20 @@
     <input class="input short" id="to" name="to" value="{{ to }}">
     <label for="view">Show as</label>
     <select class="select short" id="view" name="view">
-      {% for (value, label, _) in views %}<option value="{{ value }}"{% if *value == *view %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      {% for (value, label, _) in views %}<option value="{{ value }}"{% if view == *value %} selected{% endif %}>{{ label }}</option>{% endfor %}
     </select>
     {% include "scope_pick.html" %}
     <label for="refresh">Refresh</label>
     <select class="select short" id="refresh" name="refresh">
       <option value="">Never</option>
-      {% for step in steps %}<option value="{{ step }}"{% if *step == *refresh %} selected{% endif %}>Every {{ step }}</option>{% endfor %}
+      {% for step in steps %}<option value="{{ step }}"{% if refresh == *step %} selected{% endif %}>Every {{ step }}</option>{% endfor %}
     </select>
   </div>
   <details class="custom"{% if !zone.is_empty() || !fiscal.is_empty() %} open{% endif %}>
     <summary>Time zone and fiscal year</summary>
     <div class="fields">
       <div><label for="tz">Time zone, empty for yours</label><input class="input" id="tz" name="tz" value="{{ zone }}" maxlength="50"></div>
-      <div><label for="fiscal">Fiscal year starts in</label><select class="select" id="fiscal" name="fiscal"><option value="">Not chosen</option>{% for (value, name) in months %}<option value="{{ value }}"{% if *value == *fiscal %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></div>
+      <div><label for="fiscal">Fiscal year starts in</label><select class="select" id="fiscal" name="fiscal"><option value="">Not chosen</option>{% for (value, name) in months %}<option value="{{ value }}"{% if fiscal == *value %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></div>
     </div>
   </details>
   <div class="row">
