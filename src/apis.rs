@@ -35,7 +35,7 @@ type Group = (
     &'static [(&'static str, &'static str, &'static str)],
 );
 
-const GROUPS: [Group; 4] = [
+const GROUPS: [Group; 5] = [
     (
         "dashboard.grafana.app",
         &["v1", "v2"],
