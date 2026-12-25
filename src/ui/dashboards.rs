@@ -297,7 +297,7 @@ async fn listing(
     folders.sort_by_key(|f| !starred.contains(&f.uid));
     let whole = query.is_empty() && tag.is_empty() && folder.is_none();
     let recent = if whole && boards.len() > RECENT {
-        match recent(me, pool).await {
+        match recent(me.clone(), pool.clone()).await {
             Ok(recent) => recent,
             Err(error) => return problem(base, error.status()),
         }
