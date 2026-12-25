@@ -577,6 +577,8 @@ pub struct Wanted {
     pub height: u32,
     pub scale: u32,
     pub dark: bool,
+    /// Every panel on a row of its own, as wide as the picture.
+    pub stacked: bool,
     /// `from`, `to` and `var-` parameters, as for the page.
     pub pairs: Vec<(String, String)>,
 }
@@ -605,6 +607,7 @@ impl Wanted {
             height,
             scale,
             dark,
+            stacked: false,
             pairs,
         })
     }
@@ -741,8 +744,11 @@ pub async fn render(
                 continue;
             }
             let grid = |key: &str| placed.panel["gridPos"][key].as_u64().unwrap_or(0);
-            let (x, wide) = (grid("x") as f64 * cell, grid("w") as f64 * cell);
-            let top = (grid("y") * u64::from(ROW)) as f64;
+            let (mut x, mut wide) = (grid("x") as f64 * cell, grid("w") as f64 * cell);
+            let mut top = (grid("y") * u64::from(ROW)) as f64;
+            if wanted.stacked {
+                (x, wide, top) = (0.0, width, bottom);
+            }
             let tall = (grid("h") * u64::from(ROW)) as f64;
             if (top + tall) * width > MAX_PIXELS as f64 / f64::from(wanted.scale.pow(2)) {
                 return Err(Error::new(
