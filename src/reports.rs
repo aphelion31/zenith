@@ -1,7 +1,8 @@
 //! Reports: stored definitions and their rendering as CSV or PDF. A report sends data out of the
 //! server, so only org Admins work with them.
 
-use std::io::Write as _;
+mod branding;
+mod pdf;
 
 use axum::{
     Json, Router,
@@ -12,8 +13,6 @@ use axum::{
 };
 use chrono::{DateTime, Datelike, Days, Months, NaiveDate, SecondsFormat, TimeDelta, TimeZone, Utc, Weekday};
 use chrono_tz::Tz;
-use flate2::{Compression, write::ZlibEncoder};
-use resvg::tiny_skia;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -26,15 +25,16 @@ use crate::{
     session::Session,
     ui::{Wanted, board_panels, default_source, panel_queries, render_image, resolve_variables},
 };
+pub(crate) use branding::{set_settings, settings};
+use pdf::{Look, Part, pdf};
 
 const MAX_DASHBOARDS: usize = 10;
-const PAGE_LINES: usize = 60;
-const LINE_CHARS: usize = 120;
 
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/api/reports", get(list).post(create))
         .route("/api/reports/settings", get(settings).post(set_settings))
+        .route("/api/reports/images/{image}", get(branding::image))
         .route("/api/reports/dashboards/{uid}", get(by_dashboard))
         .route("/api/reports/render/csvs", get(csvs))
         .route("/api/reports/render/pdfs", get(pdfs))
@@ -73,12 +73,15 @@ pub(crate) struct Spec {
     urls: Vec<String>,
 }
 
-#[derive(Default, Deserialize, Serialize)]
+#[derive(Clone, Default, Deserialize, Serialize)]
 #[serde(default, rename_all = "camelCase")]
 struct Item {
     dashboard: Board,
     time_range: Value,
     report_variables: Value,
+    /// The panels whose numbers the PDF lists, all of them when absent.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    tables: Option<Vec<u64>>,
 }
 
 #[derive(Default, Deserialize, Serialize)]
@@ -169,7 +172,7 @@ impl Schedule {
     }
 }
 
-#[derive(Default, Deserialize, Serialize)]
+#[derive(Clone, Default, Deserialize, Serialize)]
 #[serde(default)]
 struct Board {
     uid: String,
@@ -194,12 +197,34 @@ async fn check(pool: &PgPool, org_id: i64, spec: &Spec) -> Result<(), Error> {
         variables(&item.report_variables)?;
         load(pool, org_id, &item.dashboard.uid).await?;
     }
+    options(&spec.options)?;
     spec.schedule.parts()?;
     if !spec.recipients.is_empty() {
         addresses(&spec.recipients)?;
     }
     if !spec.reply_to.is_empty() {
         addresses(&spec.reply_to)?;
+    }
+    Ok(())
+}
+
+/// Refuses an option that would change nothing.
+fn options(set: &Value) -> Result<(), Error> {
+    let one_of = |key: &str, allowed: &[&str]| {
+        set[key].is_null() || set[key].as_str().is_some_and(|v| v.is_empty() || allowed.contains(&v))
+    };
+    let flag = |key: &str| set[key].is_null() || set[key].is_boolean();
+    if !one_of("layout", &["grid", "simple"]) {
+        return Err(bad("The layout is grid or simple"));
+    }
+    if !one_of("csvEncoding", &["utf-8", "utf-16le"]) {
+        return Err(bad("The CSV encoding is utf-8 or utf-16le"));
+    }
+    if !one_of("orientation", &["portrait", "landscape"]) {
+        return Err(bad("The orientation is portrait or landscape"));
+    }
+    if !flag("pdfCombineOneFile") || !flag("pdfShowTemplateVariables") {
+        return Err(bad("pdfCombineOneFile and pdfShowTemplateVariables are true or false"));
     }
     Ok(())
 }
@@ -357,57 +382,13 @@ pub(crate) async fn remove(me: Session, State(pool): State<PgPool>, Path(id): Pa
     Ok(Json(json!({ "message": "Report deleted" })))
 }
 
-pub(crate) async fn settings(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
-    me.require_org_admin()?;
-    let found: Option<Value> = sqlx::query_scalar("SELECT settings FROM report_setting WHERE org_id = $1")
-        .bind(me.org_id)
-        .fetch_optional(&pool)
-        .await?;
-    let mut settings =
-        found.unwrap_or_else(|| json!({ "pdfDashboardTitleEnabled": true, "pdfTimeRangeEnabled": true }));
-    settings["orgId"] = json!(me.org_id);
-    Ok(Json(settings))
-}
-
-/// Only what the rendering uses is kept.
-#[derive(Deserialize, Serialize)]
-#[serde(default, rename_all = "camelCase")]
-pub(crate) struct Settings {
-    pdf_dashboard_title_enabled: bool,
-    pdf_time_range_enabled: bool,
-}
-
-impl Default for Settings {
-    fn default() -> Self {
-        Self {
-            pdf_dashboard_title_enabled: true,
-            pdf_time_range_enabled: true,
-        }
-    }
-}
-
-pub(crate) async fn set_settings(
-    me: Session,
-    State(pool): State<PgPool>,
-    Json(new): Json<Settings>,
-) -> Result<Json<Value>, Error> {
-    me.require_org_admin()?;
-    sqlx::query(
-        "INSERT INTO report_setting (org_id, settings) VALUES ($1, $2)
-         ON CONFLICT (org_id) DO UPDATE SET settings = excluded.settings",
-    )
-    .bind(me.org_id)
-    .bind(sqlx::types::Json(&new))
-    .execute(&pool)
-    .await?;
-    Ok(Json(json!({ "message": "Report settings saved" })))
-}
-
 /// One panel's result as rows of text.
 struct Table {
     title: String,
     head: Vec<String>,
     rows: Vec<Vec<String>>,
+    /// Whether the PDF lists it. The CSV holds every table.
+    in_pdf: bool,
 }
 
 fn upcoming(spec: &Spec, after: DateTime<Utc>) -> Option<DateTime<Utc>> {
@@ -437,27 +418,45 @@ async fn compose(pool: &PgPool, org_id: i64, spec: &Spec, to: &str) -> Result<Ma
     if to.is_empty() {
         return Err(bad("The report has no recipients"));
     }
-    let settings = stored_settings(pool, org_id).await?;
+    let settings = branding::stored(pool, org_id).await?;
     let root: Option<String> = sqlx::query_scalar("SELECT value FROM server_setting WHERE key = 'server.root_url'")
         .fetch_optional(pool)
         .await?;
-    let mut all = Vec::new();
+    let wants = |format: &str| spec.formats.iter().any(|f| f == format);
+    let (as_pdf, as_image) = (spec.formats.is_empty() || wants("pdf"), wants("image"));
+    let (simple, scale) = (spec.options["layout"] == "simple", spec.scale_factor);
+    let show_variables = spec.options["pdfShowTemplateVariables"] == true;
+    let (pdf_dark, image_dark) = (settings.pdf_theme == "dark", settings.embedded_image_theme == "dark");
+    let mut parts = Vec::new();
+    let mut images = Vec::new();
     let mut body = spec.message.clone();
     for item in &spec.dashboards {
-        let range = if item.time_range.is_null() {
-            &spec.options["timeRange"]
-        } else {
-            &item.time_range
-        };
-        let item = Item {
-            dashboard: Board {
-                uid: item.dashboard.uid.clone(),
-                name: String::new(),
-            },
-            time_range: range.clone(),
-            report_variables: item.report_variables.clone(),
-        };
-        all.extend(tables(pool, org_id, &item, &settings).await?);
+        let mut item = item.clone();
+        if item.time_range.is_null() {
+            item.time_range = spec.options["timeRange"].clone();
+        }
+        let mut part = part(pool, org_id, &item, &settings, show_variables).await?;
+        let drawn = async {
+            if as_pdf {
+                part.pictures = pictures(pool, org_id, &item, pdf_dark, simple, scale).await?;
+            }
+            if as_image {
+                if as_pdf && !simple && pdf_dark == image_dark {
+                    images.extend(part.pictures.iter().cloned());
+                } else {
+                    images.extend(pictures(pool, org_id, &item, image_dark, false, scale).await?);
+                }
+            }
+            Ok::<_, Error>(())
+        }
+        .await;
+        match drawn {
+            Ok(()) => {}
+            // The PDF still has the numbers, and says why the drawing is missing.
+            Err(error) if !as_image => part.tables.push(failed(item.dashboard.uid.clone(), &error.to_string())),
+            Err(error) => return Err(error),
+        }
+        parts.push(part);
         if let (true, Some(root)) = (spec.enable_dashboard_url, &root) {
             body += &format!("\n{}/d/{}", root.trim_end_matches('/'), item.dashboard.uid);
         }
@@ -467,42 +466,38 @@ async fn compose(pool: &PgPool, org_id: i64, spec: &Spec, to: &str) -> Result<Ma
     } else {
         &spec.subject
     };
-    let landscape = spec.options["orientation"] == "landscape";
-    let formats: &[String] = &spec.formats;
     let mut attachments = Vec::new();
-    let wants = |format: &str| formats.iter().any(|f| f == format);
-    let (as_pdf, as_image) = (formats.is_empty() || wants("pdf"), wants("image"));
-    let mut pictures = Vec::new();
-    if as_pdf || as_image {
-        for item in &spec.dashboards {
-            let range = if item.time_range.is_null() {
-                &spec.options["timeRange"]
-            } else {
-                &item.time_range
-            };
-            match picture(pool, org_id, item, range, spec.scale_factor).await {
-                Ok(png) => pictures.push(png),
-                // The PDF still has the numbers, and says why the drawing is missing.
-                Err(error) if !as_image => all.push(failed(item.dashboard.uid.clone(), &error.to_string())),
-                Err(error) => return Err(error),
-            }
-        }
-    }
     if as_pdf {
-        let file = pdf(&spec.name, &pictures, &all, landscape)?;
-        attachments.push(("report.pdf".into(), "application/pdf", file));
+        let logo = branding::logo(pool, org_id, &settings.branding.report_logo_url).await?;
+        let look = Look {
+            landscape: spec.options["orientation"] == "landscape",
+            settings: &settings,
+            logo: logo.as_deref(),
+        };
+        if spec.options["pdfCombineOneFile"] == false && parts.len() > 1 {
+            for (n, part) in parts.chunks(1).enumerate() {
+                let file = pdf(&spec.name, part, &look)?;
+                attachments.push((format!("report-{}.pdf", n + 1), "application/pdf", file));
+            }
+        } else {
+            let file = pdf(&spec.name, &parts, &look)?;
+            attachments.push(("report.pdf".into(), "application/pdf", file));
+        }
     }
     if wants("csv") || spec.enable_csv {
-        attachments.push(("report.csv".into(), "text/csv; charset=utf-8", csv(&all).into_bytes()));
+        let text = csv(parts.iter().flat_map(|part| &part.tables));
+        let encoding = spec.options["csvEncoding"].as_str().unwrap_or_default();
+        let (kind, data) = encoded(text, encoding);
+        attachments.push(("report.csv".into(), kind, data));
     }
-    if as_image {
-        for (n, png) in pictures.into_iter().enumerate() {
-            attachments.push((format!("dashboard-{}.png", n + 1), "image/png", png));
-        }
+    for (n, png) in images.into_iter().enumerate() {
+        attachments.push((format!("dashboard-{}.png", n + 1), "image/png", png));
     }
     for url in &spec.urls {
         body += &format!("\n{url}");
     }
+    let logo = branding::logo(pool, org_id, &settings.branding.email_logo_url).await?;
+    let html = branding::mail_page(&settings.branding, &mut body, logo.is_some());
     Ok(Mail {
         to,
         single: false,
@@ -510,23 +505,82 @@ async fn compose(pool: &PgPool, org_id: i64, spec: &Spec, to: &str) -> Result<Ma
         body,
         reply_to: spec.reply_to.clone(),
         attachments,
-        html: String::new(),
-        picture: Vec::new(),
+        html,
+        picture: logo.unwrap_or_default(),
     })
 }
 
+/// The numbers of one dashboard and what is printed with them, without its pictures.
+async fn part(
+    pool: &PgPool,
+    org_id: i64,
+    item: &Item,
+    settings: &branding::Settings,
+    show_variables: bool,
+) -> Result<Part, Error> {
+    let (tables, variables, range) = tables(pool, org_id, item, settings).await?;
+    Ok(Part {
+        pictures: Vec::new(),
+        tables,
+        variables: show_variables.then_some(variables).filter(|v| !v.is_empty()),
+        range,
+    })
+}
+
+/// The dashboard as pictures, one per tab. `simple` puts every panel on its own full width row.
+async fn pictures(
+    pool: &PgPool,
+    org_id: i64,
+    item: &Item,
+    dark: bool,
+    simple: bool,
+    scale: u32,
+) -> Result<Vec<Vec<u8>>, Error> {
+    let board = load(pool, org_id, &item.dashboard.uid).await?;
+    let mut tabs: Vec<&str> = Vec::new();
+    for tab in board_panels(&board)
+        .into_iter()
+        .filter_map(|panel| panel["tab"].as_str())
+    {
+        if !tab.is_empty() && !tabs.contains(&tab) {
+            tabs.push(tab);
+        }
+    }
+    if tabs.is_empty() {
+        tabs.push("");
+    }
+    let mut found = Vec::new();
+    for tab in tabs {
+        found.push(picture(pool, org_id, item, tab, dark, simple, scale).await?);
+    }
+    Ok(found)
+}
+
 /// A whole dashboard as PNG, with the permissions a report's tables are read with.
-async fn picture(pool: &PgPool, org_id: i64, item: &Item, range: &Value, scale: u32) -> Result<Vec<u8>, Error> {
+async fn picture(
+    pool: &PgPool,
+    org_id: i64,
+    item: &Item,
+    tab: &str,
+    dark: bool,
+    stacked: bool,
+    scale: u32,
+) -> Result<Vec<u8>, Error> {
+    let range = &item.time_range;
     let mut pairs = variables(&item.report_variables)?;
     pairs.extend(["from", "to"].into_iter().filter_map(|key| {
         let value = range[key].as_str().filter(|v| !v.is_empty())?;
         Some((key.to_owned(), value.to_owned()))
     }));
+    if !tab.is_empty() {
+        pairs.push(("dtab".into(), tab.into()));
+    }
     let wanted = Wanted {
         width: 1000,
         height: 500,
         scale: scale.clamp(1, 3),
-        dark: false,
+        dark,
+        stacked,
         pairs,
     };
     render_image(pool, &admin(org_id), &item.dashboard.uid, None, &wanted).await
@@ -637,7 +691,12 @@ pub async fn run(pool: PgPool) {
 }
 
 /// Runs the panels of one dashboard with the permissions of `account`, an Admin of the org.
-async fn tables(pool: &PgPool, org_id: i64, item: &Item, settings: &Settings) -> Result<Vec<Table>, Error> {
+async fn tables(
+    pool: &PgPool,
+    org_id: i64,
+    item: &Item,
+    settings: &branding::Settings,
+) -> Result<(Vec<Table>, String, String), Error> {
     let mut board = load(pool, org_id, &item.dashboard.uid).await?;
     crate::data::query::borrow_panels(&mut board);
     let now = chrono::Utc::now().timestamp_millis();
@@ -659,6 +718,12 @@ async fn tables(pool: &PgPool, org_id: i64, item: &Item, settings: &Settings) ->
     let vars = resolve_variables(pool, &admin(org_id), &board, &chosen, range).await?;
     let mut found = Vec::new();
     for panel in board_panels(&board) {
+        let id = panel["id"].as_u64();
+        let listed = item
+            .tables
+            .as_ref()
+            .is_none_or(|wanted| id.is_some_and(|id| wanted.contains(&id)));
+        let first = found.len();
         let panel = &vars.apply(panel);
         let (queries, hidden) = panel_queries(panel, default.as_deref(), range);
         if queries.is_empty() {
@@ -674,12 +739,18 @@ async fn tables(pool: &PgPool, org_id: i64, item: &Item, settings: &Settings) ->
         let mut results = match run_queries(pool, org_id, queries, range).await {
             Ok(results) => results,
             Err(_) => {
-                found.push(failed(title, "This panel cannot be queried"));
+                found.push(Table {
+                    in_pdf: listed,
+                    ..failed(title, "This panel cannot be queried")
+                });
                 continue;
             }
         };
         if finish_panel(&mut results, &hidden, panel).is_err() {
-            found.push(failed(title, "This panel cannot be transformed"));
+            found.push(Table {
+                in_pdf: listed,
+                ..failed(title, "This panel cannot be transformed")
+            });
             continue;
         }
         for (ref_id, outcome) in results {
@@ -692,8 +763,30 @@ async fn tables(pool: &PgPool, org_id: i64, item: &Item, settings: &Settings) ->
                 Err(error) => found.push(failed(title.clone(), &error)),
             }
         }
+        for table in &mut found[first..] {
+            table.in_pdf = listed;
+        }
     }
-    Ok(found)
+    let picked: Vec<String> = vars
+        .list
+        .iter()
+        .filter(|variable| !variable.hidden && !variable.picked.is_empty())
+        .map(|variable| {
+            format!(
+                "{} = {}",
+                variable.name,
+                variable.picked.join(", ").replace("$__all", "All")
+            )
+        })
+        .collect();
+    let printed = if picked.is_empty() {
+        String::new()
+    } else {
+        let title = board["title"].as_str().unwrap_or_default();
+        format!("{title}: {}", picked.join("; "))
+    };
+    let shown = format!("{} to {}", time(range.from), time(range.to));
+    Ok((found, printed, shown))
 }
 
 fn failed(title: String, error: &str) -> Table {
@@ -701,6 +794,7 @@ fn failed(title: String, error: &str) -> Table {
         title,
         head: vec!["error".into()],
         rows: vec![vec![error.into()]],
+        in_pdf: true,
     }
 }
 
@@ -731,7 +825,12 @@ fn table(title: String, frame: &Value) -> Table {
                 .collect()
         })
         .collect();
-    Table { title, head, rows }
+    Table {
+        title,
+        head,
+        rows,
+        in_pdf: true,
+    }
 }
 
 fn csv_cell(text: &str) -> String {
@@ -746,10 +845,19 @@ fn csv_cell(text: &str) -> String {
     }
 }
 
-fn csv(tables: &[Table]) -> String {
+/// The bytes of a CSV. UTF-16 with a byte order mark is what some spreadsheets need.
+fn encoded(text: String, encoding: &str) -> (&'static str, Vec<u8>) {
+    if encoding != "utf-16le" {
+        return ("text/csv; charset=utf-8", text.into_bytes());
+    }
+    let units = std::iter::once(0xFEFF).chain(text.encode_utf16());
+    ("text/csv; charset=utf-16", units.flat_map(u16::to_le_bytes).collect())
+}
+
+fn csv<'a>(tables: impl IntoIterator<Item = &'a Table>) -> String {
     let line = |cells: &[String]| cells.iter().map(|c| csv_cell(c)).collect::<Vec<_>>().join(",") + "\r\n";
     tables
-        .iter()
+        .into_iter()
         .map(|table| {
             let rows: String = table.rows.iter().map(|row| line(row)).collect();
             line(std::slice::from_ref(&table.title)) + &line(&table.head) + &rows
@@ -758,107 +866,8 @@ fn csv(tables: &[Table]) -> String {
         .join("\r\n")
 }
 
-/// A picture as PDF takes it: width, height and the compressed RGB pixels.
-fn pixels(png: &[u8]) -> Result<(u32, u32, Vec<u8>), Error> {
-    let failed = || Error::new(StatusCode::INTERNAL_SERVER_ERROR, "The PDF could not be drawn");
-    let map = tiny_skia::Pixmap::decode_png(png).map_err(|_| failed())?;
-    let mut packed = ZlibEncoder::new(Vec::new(), Compression::default());
-    // The background is opaque, so the alpha channel says nothing.
-    for pixel in map.data().as_chunks::<4>().0 {
-        packed.write_all(&pixel[..3]).map_err(|_| failed())?;
-    }
-    Ok((map.width(), map.height(), packed.finish().map_err(|_| failed())?))
-}
-
-/// The drawn dashboards, each over as many pages as it needs, then the numbers as text in a
-/// built-in fixed width font. Characters outside ASCII show as `?`.
-fn pdf(title: &str, pictures: &[Vec<u8>], tables: &[Table], landscape: bool) -> Result<Vec<u8>, Error> {
-    let mut lines = vec![title.to_owned()];
-    for table in tables {
-        lines.extend([String::new(), table.title.clone(), table.head.join(" | ")]);
-        lines.extend(table.rows.iter().map(|row| row.join(" | ")));
-    }
-    let (width, height) = if landscape { (842, 595) } else { (595, 842) };
-    let per_page = if landscape { PAGE_LINES * 2 / 3 } else { PAGE_LINES };
-    let wide = if landscape { LINE_CHARS * 3 / 2 } else { LINE_CHARS };
-    let escape = |line: &str| {
-        let mut text = String::new();
-        for c in line.chars().take(wide) {
-            match c {
-                '(' | ')' | '\\' => text.extend(['\\', c]),
-                ' '..='~' => text.push(c),
-                _ => text.push('?'),
-            }
-        }
-        text
-    };
-    // Objects: 1 catalog, 2 page list, 3 font, then whatever the pages need.
-    let mut objects: Vec<Vec<u8>> = vec![
-        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
-        Vec::new(),
-        b"<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>".to_vec(),
-    ];
-    let mut kids = Vec::new();
-    let mut page = |objects: &mut Vec<Vec<u8>>, resources: &str, content: &str| {
-        let id = objects.len() + 1;
-        kids.push(format!("{id} 0 R"));
-        let head = format!(
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {width} {height}] \
-             /Resources << {resources} >> /Contents {} 0 R >>",
-            id + 1
-        );
-        objects.push(head.into_bytes());
-        let stream = format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len());
-        objects.push(stream.into_bytes());
-    };
-    for png in pictures {
-        let (w, h, data) = pixels(png)?;
-        let image = objects.len() + 1;
-        let mut object = format!(
-            "<< /Type /XObject /Subtype /Image /Width {w} /Height {h} /ColorSpace /DeviceRGB \
-             /BitsPerComponent 8 /Filter /FlateDecode /Length {} >>\nstream\n",
-            data.len()
-        )
-        .into_bytes();
-        object.extend(data);
-        object.extend(b"\nendstream");
-        objects.push(object);
-        // As wide as the page inside its margins. A tall one continues on the next page.
-        let (inner, usable) = (f64::from(width) - 48.0, f64::from(height) - 48.0);
-        let tall = inner * f64::from(h) / f64::from(w);
-        for part in 0..(tall / usable).ceil() as usize {
-            let bottom = f64::from(height) - 24.0 - tall + part as f64 * usable;
-            let content = format!("q 24 24 {inner} {usable} re W n {inner} 0 0 {tall:.2} 24 {bottom:.2} cm /P Do Q");
-            page(&mut objects, &format!("/XObject << /P {image} 0 R >>"), &content);
-        }
-    }
-    for lines in lines.chunks(per_page) {
-        let text: String = lines.iter().map(|line| format!("({}) '\n", escape(line))).collect();
-        let content = format!("BT /F 7 Tf 11 TL 36 {} Td\n{text}ET", height - 30);
-        page(&mut objects, "/Font << /F 3 0 R >>", &content);
-    }
-    let count = kids.len();
-    objects[1] = format!("<< /Type /Pages /Kids [{}] /Count {count} >>", kids.join(" ")).into_bytes();
-    let mut out = b"%PDF-1.4\n".to_vec();
-    let mut offsets = Vec::new();
-    for (i, object) in objects.iter().enumerate() {
-        offsets.push(out.len());
-        out.extend(format!("{} 0 obj\n", i + 1).into_bytes());
-        out.extend(object);
-        out.extend(b"\nendobj\n");
-    }
-    let start = out.len();
-    let mut tail = format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1);
-    tail.extend(offsets.iter().map(|offset| format!("{offset:010} 00000 n \n")));
-    tail += &format!(
-        "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{start}\n%%EOF\n",
-        objects.len() + 1
-    );
-    out.extend(tail.into_bytes());
-    Ok(out)
-}
-
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct Render {
     /// Dashboard uids separated by commas.
     dashboards: String,
@@ -866,40 +875,48 @@ struct Render {
     orientation: Option<String>,
     #[serde(rename = "scaleFactor")]
     scale_factor: Option<u32>,
-    /// `false` leaves the pages of numbers out of a PDF that has its drawings.
-    #[serde(rename = "includeTables")]
-    include_tables: Option<bool>,
+    layout: Option<String>,
+    /// false for no tables, or the panel ids to list, separated by commas.
+    include_tables: Option<String>,
 }
 
-async fn stored_settings(pool: &PgPool, org_id: i64) -> Result<Settings, Error> {
-    let found: Option<sqlx::types::Json<Settings>> =
-        sqlx::query_scalar("SELECT settings FROM report_setting WHERE org_id = $1")
-            .bind(org_id)
-            .fetch_optional(pool)
-            .await?;
-    Ok(found.map(|found| found.0).unwrap_or_default())
-}
-
-async fn render(pool: &PgPool, me: &Session, asked: &Render) -> Result<Vec<Table>, Error> {
+/// The dashboards a download names, checked, with their numbers.
+async fn render(
+    pool: &PgPool,
+    me: &Session,
+    asked: &Render,
+) -> Result<(Vec<Item>, branding::Settings, Vec<Part>), Error> {
     me.require_org_admin()?;
     let uids: Vec<&str> = asked.dashboards.split(',').filter(|uid| !uid.is_empty()).collect();
     if uids.is_empty() || uids.len() > MAX_DASHBOARDS {
         return Err(bad("Name 1 to 10 dashboards"));
     }
-    let settings = stored_settings(pool, me.org_id).await?;
-    let mut all = Vec::new();
+    let listed = match asked.include_tables.as_deref() {
+        None | Some("" | "true") => None,
+        Some("false") => Some(Vec::new()),
+        Some(ids) => Some(
+            ids.split(',')
+                .map(str::parse)
+                .collect::<Result<Vec<u64>, _>>()
+                .map_err(|_| bad("includeTables is true, false or panel ids"))?,
+        ),
+    };
+    let settings = branding::stored(pool, me.org_id).await?;
+    let mut items = Vec::new();
+    let mut parts = Vec::new();
     for uid in uids {
         let item = Item {
             dashboard: Board {
                 uid: uid.to_owned(),
                 name: String::new(),
             },
-            time_range: Value::Null,
-            report_variables: Value::Null,
+            tables: listed.clone(),
+            ..Item::default()
         };
-        all.extend(tables(pool, me.org_id, &item, &settings).await?);
+        parts.push(part(pool, me.org_id, &item, &settings, false).await?);
+        items.push(item);
     }
-    Ok(all)
+    Ok((items, settings, parts))
 }
 
 fn download(kind: &'static str, name: &'static str, body: Vec<u8>) -> Response {
@@ -915,46 +932,37 @@ fn download(kind: &'static str, name: &'static str, body: Vec<u8>) -> Response {
 }
 
 async fn csvs(me: Session, State(pool): State<PgPool>, Query(asked): Query<Render>) -> Result<Response, Error> {
-    let tables = render(&pool, &me, &asked).await?;
-    Ok(download(
-        "text/csv; charset=utf-8",
-        "report.csv",
-        csv(&tables).into_bytes(),
-    ))
+    let (_, _, parts) = render(&pool, &me, &asked).await?;
+    let text = csv(parts.iter().flat_map(|part| &part.tables));
+    Ok(download("text/csv; charset=utf-8", "report.csv", text.into_bytes()))
 }
 
 async fn pdfs(me: Session, State(pool): State<PgPool>, Query(asked): Query<Render>) -> Result<Response, Error> {
-    let mut tables = render(&pool, &me, &asked).await?;
-    if asked.include_tables == Some(false) {
-        tables.clear();
-    }
-    let mut pictures = Vec::new();
-    for uid in asked.dashboards.split(',').filter(|uid| !uid.is_empty()) {
-        let item = Item {
-            dashboard: Board {
-                uid: uid.to_owned(),
-                name: String::new(),
-            },
-            time_range: Value::Null,
-            report_variables: Value::Null,
-        };
-        match picture(&pool, me.org_id, &item, &Value::Null, asked.scale_factor.unwrap_or(1)).await {
-            Ok(png) => pictures.push(png),
-            Err(error) => tables.push(failed(uid.to_owned(), &error.to_string())),
+    let layout = asked.layout.as_deref().unwrap_or_default();
+    options(&json!({ "layout": layout }))?;
+    let (items, settings, mut parts) = render(&pool, &me, &asked).await?;
+    for (item, part) in items.iter().zip(&mut parts) {
+        let dark = settings.pdf_theme == "dark";
+        let scale = asked.scale_factor.unwrap_or(1);
+        match pictures(&pool, me.org_id, item, dark, layout == "simple", scale).await {
+            Ok(found) => part.pictures = found,
+            Err(error) => part.tables.push(failed(item.dashboard.uid.clone(), &error.to_string())),
         }
     }
+    let logo = branding::logo(&pool, me.org_id, &settings.branding.report_logo_url).await?;
+    let look = Look {
+        landscape: asked.orientation.as_deref() == Some("landscape"),
+        settings: &settings,
+        logo: logo.as_deref(),
+    };
     let title = asked.title.as_deref().unwrap_or("Report");
-    let landscape = asked.orientation.as_deref() == Some("landscape");
-    Ok(download(
-        "application/pdf",
-        "report.pdf",
-        pdf(title, &pictures, &tables, landscape)?,
-    ))
+    Ok(download("application/pdf", "report.pdf", pdf(title, &parts, &look)?))
 }
 
 #[cfg(test)]
 mod tests {
     use axum::{body::Body, http::Request};
+    use base64::{Engine as _, engine::general_purpose::STANDARD};
     use tower::ServiceExt as _;
 
     use super::*;
@@ -963,7 +971,7 @@ mod tests {
         sso,
     };
 
-    async fn text(pool: &PgPool, path: &str) -> (u16, String) {
+    async fn text_of(pool: &PgPool, path: &str) -> (u16, String) {
         let now = std::time::SystemTime::UNIX_EPOCH.elapsed().unwrap().as_secs();
         let mut claims = sso::tests::claims("superadmin", now + 60);
         // The same account as `root` signs in.
@@ -1025,28 +1033,28 @@ mod tests {
             assert_eq!(status(&pool, method, &path, ROOT, Value::Null).await, 404);
         }
         assert_eq!(status(&pool, "PUT", &path, ROOT, report).await, 404);
-        assert_eq!(text(&pool, "/api/reports/render/csvs?dashboards=d1").await.0, 404);
+        assert_eq!(text_of(&pool, "/api/reports/render/csvs?dashboards=d1").await.0, 404);
     }
 
     #[sqlx::test]
     async fn dashboards_render_as_csv_and_pdf(pool: PgPool) {
         board(&pool).await;
-        let (status, csv) = text(&pool, "/api/reports/render/csvs?dashboards=d1").await;
+        let (status, csv) = text_of(&pool, "/api/reports/render/csvs?dashboards=d1").await;
         assert!(status == 200 && csv.starts_with("Board / Load (=1) ("), "{csv}");
         assert!(csv.lines().count() > 3, "{csv}");
-        let (status, pdf) = text(&pool, "/api/reports/render/pdfs?dashboards=d1&title=(x)").await;
+        let (status, pdf) = text_of(&pool, "/api/reports/render/pdfs?dashboards=d1&title=(x)").await;
         // The dashboard is drawn, not only listed.
         assert!(pdf.contains("/Subtype /Image /Width 1000") && pdf.contains("/P Do"));
         assert!(status == 200 && pdf.starts_with("%PDF-1.4") && pdf.ends_with("%%EOF\n"));
         assert!(pdf.contains("(\\(x\\)) '"), "{pdf}");
         let drawn = "/api/reports/render/pdfs?dashboards=d1&includeTables=false&scaleFactor=2";
-        let (_, pdf) = text(&pool, drawn).await;
+        let (_, pdf) = text_of(&pool, drawn).await;
         assert!(pdf.contains("/Width 2000") && !pdf.contains("Load"), "{pdf}");
         let off = json!({ "pdfDashboardTitleEnabled": false, "pdfTimeRangeEnabled": false });
         root(&pool, "POST", "/api/reports/settings", off).await;
         let found = root(&pool, "GET", "/api/reports/settings", Value::Null).await;
         assert_eq!(found["pdfTimeRangeEnabled"], false);
-        let (_, csv) = text(&pool, "/api/reports/render/csvs?dashboards=d1").await;
+        let (_, csv) = text_of(&pool, "/api/reports/render/csvs?dashboards=d1").await;
         assert!(csv.starts_with("Load (=1)\r\n"), "{csv}");
     }
 
@@ -1100,7 +1108,7 @@ mod tests {
                 ("Weekly", vec!["report.pdf", "report.csv", "dashboard-1.png"])
             );
             assert!(
-                sent[0].body.ends_with("https://example.com/runbook"),
+                sent[0].body.contains("\nhttps://example.com/runbook\n"),
                 "{}",
                 sent[0].body
             );
@@ -1181,5 +1189,129 @@ mod tests {
         assert_eq!(csv_cell("=1+1"), "'=1+1");
         assert_eq!(csv_cell("-2.5"), "-2.5");
         assert_eq!(csv_cell("a,\"b\""), "\"a,\"\"b\"\"\"");
+    }
+
+    #[sqlx::test]
+    async fn options_change_the_mail_and_its_files(pool: PgPool) {
+        board(&pool).await;
+        let panel = |id: u64, title: &str| {
+            json!({ "id": id, "title": title, "type": "timeseries", "datasource": { "uid": "t" },
+                "gridPos": { "x": (id - 1) * 12, "y": 0, "w": 12, "h": 8 },
+                "targets": [{ "refId": "A", "scenarioId": "random_walk" }] })
+        };
+        let variable = json!({ "name": "env", "type": "custom", "query": "prod,dev" });
+        let second = json!({ "dashboard": { "uid": "d2", "title": "Two",
+            "panels": [panel(1, "Kept"), panel(2, "Dropped")], "templating": { "list": [variable] } } });
+        root(&pool, "POST", "/api/dashboards/db", second).await;
+        let mail = |options: Value| {
+            let pool = pool.clone();
+            async move {
+                let spec: Spec = serde_json::from_value(json!({ "name": "x", "formats": ["pdf", "csv"],
+                    "dashboards": [{ "dashboard": { "uid": "d1" } },
+                        { "dashboard": { "uid": "d2" }, "tables": [1] }],
+                    "options": options }))
+                .unwrap();
+                compose(&pool, 1, &spec, "a@example.com").await.unwrap()
+            }
+        };
+        let text = |data: &[u8]| String::from_utf8_lossy(data).into_owned();
+        let plain = mail(json!({})).await;
+        assert_eq!(plain.attachments.len(), 2);
+        let (pdf, csv) = (text(&plain.attachments[0].2), text(&plain.attachments[1].2));
+        // The chosen table is in the PDF, the CSV keeps all of them.
+        assert!(pdf.contains("Two / Kept") && !pdf.contains("Two / Dropped"), "{pdf}");
+        assert!(csv.contains("Two / Dropped") && !pdf.contains("env = prod"));
+        assert!(pdf.contains("/Width 1000 /Height 288 "), "{pdf}");
+        let other = mail(json!({ "layout": "simple", "csvEncoding": "utf-16le",
+            "pdfCombineOneFile": false, "pdfShowTemplateVariables": true }))
+        .await;
+        let names: Vec<&str> = other.attachments.iter().map(|a| a.0.as_str()).collect();
+        assert_eq!(names, ["report-1.pdf", "report-2.pdf", "report.csv"]);
+        let pdf = text(&other.attachments[1].2);
+        // Two panels one under the other instead of side by side.
+        assert!(
+            pdf.contains("Two: env = prod") && pdf.contains("/Width 1000 /Height 576 "),
+            "{pdf}"
+        );
+        assert!(other.attachments[2].2.starts_with(&[0xFF, 0xFE, b'B', 0]));
+        // Each tab of a tabbed dashboard is drawn.
+        let mut tabbed = [panel(1, "One"), panel(2, "Other")];
+        (tabbed[0]["tab"], tabbed[1]["tab"]) = (json!("a"), json!("b"));
+        let third = json!({ "dashboard": { "uid": "d3", "title": "Tabs", "panels": tabbed } });
+        root(&pool, "POST", "/api/dashboards/db", third).await;
+        let spec: Spec = serde_json::from_value(json!({ "name": "x", "formats": ["image"],
+            "dashboards": [{ "dashboard": { "uid": "d3" } }] }))
+        .unwrap();
+        let tabs = compose(&pool, 1, &spec, "a@example.com").await.unwrap();
+        assert_eq!(tabs.attachments.len(), 2);
+        for options in [json!({ "layout": "round" }), json!({ "csvEncoding": "ebcdic" })] {
+            let report = json!({ "name": "x", "dashboards": [{ "dashboard": { "uid": "d1" } }], "options": options });
+            assert_eq!(status(&pool, "POST", "/api/reports", ROOT, report).await, 400);
+        }
+        let (code, pdf) = text_of(
+            &pool,
+            "/api/reports/render/pdfs?dashboards=d2&layout=simple&includeTables=2",
+        )
+        .await;
+        assert!(code == 200 && pdf.contains("/Height 576 ") && pdf.contains("Two / Dropped"));
+        assert!(!pdf.contains("Two / Kept"), "{pdf}");
+    }
+
+    #[sqlx::test]
+    async fn branding_reaches_the_pdf_and_the_mail(pool: PgPool) {
+        board(&pool).await;
+        viewer(&pool).await;
+        let png = resvg::tiny_skia::Pixmap::new(40, 20).unwrap().encode_png().unwrap();
+        let data = format!("data:image/png;base64,{}", STANDARD.encode(&png));
+        let settings = json!({ "pdfHeaderEnabled": true, "pdfTheme": "dark", "footerFontFamily": "times",
+            "embeddedImageTheme": "dark",
+            "footerItems": [{ "type": "text", "value": "Secret (ops)", "color": "#ff0000", "fontWeight": "bold" },
+                { "type": "pageNumber" }],
+            "branding": { "reportLogoUrl": data, "emailLogoUrl": data, "emailFooterMode": "sent-by",
+                "emailFooterText": "<b>Ops</b>", "emailFooterLink": "https://example.com/?a=\"1" } });
+        root(&pool, "POST", "/api/reports/settings", settings).await;
+        let found = root(&pool, "GET", "/api/reports/settings", Value::Null).await;
+        assert_eq!(found["branding"]["reportLogoUrl"], "/api/reports/images/report-logo");
+        let (code, image) = text_of(&pool, "/api/reports/images/report-logo").await;
+        assert!(code == 200 && image.contains("PNG"));
+        assert_eq!(
+            status(&pool, "GET", "/api/reports/images/report-logo", USER, Value::Null).await,
+            403
+        );
+        assert_eq!(text_of(&pool, "/api/reports/images/none").await.0, 404);
+
+        let spec: Spec = serde_json::from_value(json!({ "name": "x", "formats": ["pdf"],
+            "dashboards": [{ "dashboard": { "uid": "d1" } }] }))
+        .unwrap();
+        let mail = compose(&pool, 1, &spec, "a@example.com").await.unwrap();
+        let pdf = String::from_utf8_lossy(&mail.attachments[0].2).into_owned();
+        for part in [
+            "/Times-Bold",
+            "/L Do",
+            "(Secret \\(ops\\)) Tj",
+            "1.000 0.000 0.000 rg",
+            "(Page 1 of ",
+            "/B 10 Tf",
+            " re f Q",
+        ] {
+            assert!(pdf.contains(part), "{part}: {pdf}");
+        }
+        assert_eq!(mail.picture, png);
+        assert!(mail.body.contains("<b>Ops</b>\nhttps://example.com/"), "{}", mail.body);
+        assert!(mail.html.contains("cid:alert") && mail.html.contains("&lt;b&gt;Ops") && !mail.html.contains("<b>"));
+        assert!(mail.html.contains("a=&quot;1\""), "{}", mail.html);
+
+        for wrong in [
+            json!({ "pdfTheme": "pink" }),
+            json!({ "footerItems": [{ "type": "script" }] }),
+            json!({ "branding": { "emailFooterLink": "javascript:alert(1)" } }),
+            json!({ "branding": { "reportLogoUrl": "file:///etc/passwd" } }),
+            json!({ "branding": { "reportLogoUrl": "data:image/png;base64,aGVsbG8=" } }),
+        ] {
+            assert_eq!(status(&pool, "POST", "/api/reports/settings", ROOT, wrong).await, 400);
+        }
+        // Removing the logo removes the stored image.
+        root(&pool, "POST", "/api/reports/settings", json!({})).await;
+        assert_eq!(text_of(&pool, "/api/reports/images/report-logo").await.0, 404);
     }
 }

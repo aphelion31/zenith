@@ -8,6 +8,15 @@
   {% if b.chosen %}
   <label for="vars-{{ b.uid }}">Variables of {{ b.title }}</label>
   <input class="input" id="vars-{{ b.uid }}" name="vars-{{ b.uid }}" value="{{ b.variables }}" placeholder="name=value&amp;name=other, empty keeps the dashboard's own">
+  {% if !b.panels.is_empty() %}
+  <fieldset>
+    <legend>Tables of {{ b.title }} in the PDF</legend>
+    <input type="hidden" name="tables-{{ b.uid }}" value="{% for p in b.panels %}{% if !loop.first %},{% endif %}{{ p.0 }}{% endfor %}">
+    {% for (id, title, shown) in b.panels %}
+    <label class="check"><input type="checkbox" name="table-{{ b.uid }}" value="{{ id }}" {% if *shown %}checked{% endif %}> {{ title }}</label>
+    {% endfor %}
+  </fieldset>
+  {% endif %}
   {% endif %}
   {% endfor %}
 </fieldset>
@@ -34,6 +43,18 @@
 <select class="select" id="orientation" name="orientation">
   <option value="portrait">Upright</option>
   <option value="landscape" {% if f.landscape %}selected{% endif %}>Wide</option>
+</select>
+<label for="layout">Panels in the PDF</label>
+<select class="select" id="layout" name="layout">
+  <option value="grid">Placed as on the dashboard</option>
+  <option value="simple" {% if f.simple %}selected{% endif %}>One below the other, full width</option>
+</select>
+<label class="check"><input type="checkbox" name="combine" {% if f.combine %}checked{% endif %}> All dashboards in one PDF</label>
+<label class="check"><input type="checkbox" name="variables" {% if f.variables %}checked{% endif %}> Print the variable values in the PDF</label>
+<label for="csvEncoding">CSV text encoding</label>
+<select class="select" id="csvEncoding" name="csvEncoding">
+  <option value="utf-8">UTF-8</option>
+  <option value="utf-16le" {% if f.utf16 %}selected{% endif %}>UTF-16, for spreadsheets that misread UTF-8</option>
 </select>
 <label for="frequency">Send by itself</label>
 <select class="select" id="frequency" name="frequency">
