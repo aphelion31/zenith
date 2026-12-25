@@ -141,3 +141,37 @@ async fn a_github_app_connection_lists_its_repositories(pool: PgPool) {
     assert_eq!(ask(&pool, "DELETE", "/connections/app", None).await.0, 200);
     assert_eq!(ask(&pool, "GET", "/connections/app", None).await.0, 404);
 }
+
+#[sqlx::test]
+async fn a_push_writes_the_dashboards_no_repository_holds(pool: PgPool) {
+    let board = json!({ "dashboard": { "uid": "mine", "title": "Mine" } });
+    assert_eq!(
+        call(&pool, "POST", "/api/dashboards/db", ADMIN, Some(board)).await.0,
+        200
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/main.tar.gz", listener.local_addr().unwrap());
+    let body = archive("a.json", r#"{"uid":"a","title":"A"}"#);
+    let host = axum::Router::new().fallback(move || std::future::ready(body.clone()));
+    tokio::spawn(async move { axum::serve(listener, host).await });
+    let spec = json!({ "title": "Demo", "type": "git", "git": { "url": url },
+                       "sync": { "enabled": false, "target": "folderless" }, "workflows": ["write"] });
+    let new = json!({ "metadata": { "name": "demo" }, "spec": spec });
+    assert_eq!(ask(&pool, "POST", "/repositories", Some(new)).await.0, 200);
+
+    // An archive takes no writes, which the job says.
+    let (_, job) = ask(
+        &pool,
+        "POST",
+        "/repositories/demo/jobs",
+        Some(json!({ "action": "push", "push": {} })),
+    )
+    .await;
+    let uid = job["metadata"]["uid"].as_str().unwrap_or_else(|| panic!("{job}"));
+    let done = settled(&pool, uid).await;
+    assert_eq!(done["status"]["state"], "error", "{done}");
+    assert!(
+        done["status"]["message"].as_str().unwrap().starts_with("mine:"),
+        "{done}"
+    );
+}

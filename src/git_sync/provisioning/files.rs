@@ -178,7 +178,7 @@ async fn read(
 }
 
 /// The branch a change goes to, when the workflows of the repository allow it.
-fn target<'a>(spec: &Value, read: &str, asked: &'a str) -> Result<Option<&'a str>, Error> {
+pub(super) fn target<'a>(spec: &Value, read: &str, asked: &'a str) -> Result<Option<&'a str>, Error> {
     let other = Some(asked).filter(|asked| !asked.is_empty() && *asked != read);
     let wanted = if other.is_some() { "branch" } else { "write" };
     let allowed = spec["workflows"]

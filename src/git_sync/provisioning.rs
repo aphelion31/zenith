@@ -11,10 +11,11 @@ use axum::{
     http::StatusCode,
     routing::{get, post},
 };
+use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use super::{COLUMNS, New, Repository, bad, check, contents, jobs, limits, owner, prune, switched_on};
+use super::{COLUMNS, New, Push, Repository, bad, check, contents, jobs, limits, owner, prune, switched_on, write};
 use crate::{
     AppState, apis,
     data::{Key, Secrets},
@@ -492,7 +493,69 @@ async fn job_one(
         .ok_or(Error::new(StatusCode::NOT_FOUND, "Job not found"))
 }
 
-/// Starts a pull and answers with its job, which the page then watches.
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct Export {
+    branch: String,
+    message: String,
+    path: String,
+    resources: Vec<Value>,
+}
+
+/// Writes dashboards no repository holds into this one, all of them or the named ones.
+async fn export(
+    pool: &PgPool,
+    me: &Session,
+    kept: &Kept,
+    found: &Repository,
+    asked: &Export,
+) -> Result<String, String> {
+    let database = |_| "The database did not answer".to_owned();
+    if !asked.path.trim_matches('/').is_empty() {
+        return Err("A folder of the push cannot be chosen yet".into());
+    }
+    let spec = spec_of(kept, found);
+    let branch = files::target(&spec, &found.branch, &asked.branch).map_err(|error| error.to_string())?;
+    let named: Vec<&str> = asked.resources.iter().filter_map(|one| one["name"].as_str()).collect();
+    let uids: Vec<String> = sqlx::query_scalar(
+        "SELECT uid FROM dashboard d WHERE org_id = $1 AND ($2 OR uid = ANY($3)) AND NOT EXISTS (
+             SELECT 1 FROM git_sync_dashboard m JOIN git_sync s ON s.id = m.sync_id
+             WHERE s.org_id = d.org_id AND m.uid = d.uid) ORDER BY id",
+    )
+    .bind(me.org_id)
+    .bind(asked.resources.is_empty())
+    .bind(&named)
+    .fetch_all(pool)
+    .await
+    .map_err(database)?;
+    // ponytail: one commit and one read of the repository each. Batch them when an export is slow.
+    for uid in &uids {
+        let push = Push {
+            message: asked.message.clone(),
+            branch: branch.map(str::to_owned),
+        };
+        let written = write(pool, me, found.id, uid, push)
+            .await
+            .map_err(|error| format!("{uid}: {error}"))?;
+        // On the branch that is read it is this repository's from now on.
+        if branch.is_none() {
+            let path = written["path"].as_str().unwrap_or_default();
+            let path = path.strip_prefix(&found.path).unwrap_or(path).trim_start_matches('/');
+            sqlx::query(
+                "INSERT INTO git_sync_dashboard (sync_id, uid, path) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
+            )
+            .bind(found.id)
+            .bind(uid)
+            .bind(path)
+            .execute(pool)
+            .await
+            .map_err(database)?;
+        }
+    }
+    Ok(format!("Pushed {} dashboards", uids.len()))
+}
+
+/// Starts a pull, a push or a migration and answers with its job, which the page then watches.
 async fn job_create(
     me: Session,
     State(pool): State<PgPool>,
@@ -501,19 +564,36 @@ async fn job_create(
 ) -> Answer {
     admin(&me, &namespace)?;
     let (kept, found) = find(&pool, &me, &name).await?;
-    // Moving what Grafana already has into the repository is not served yet.
-    if body["action"] != "pull" {
-        return Err(bad("Only a pull can be started here"));
-    }
+    let action = match body["action"].as_str() {
+        Some(action @ ("pull" | "push" | "migrate")) => action.to_owned(),
+        _ => return Err(bad("A job is pull, push or migrate")),
+    };
+    let asked: Export = serde_json::from_value(body[action.as_str()].clone()).unwrap_or_default();
     let limits = switched_on(&pool).await?;
-    let job = jobs::start(&pool, kept.id, "pull").await?;
-    let running = pool.clone();
+    let job = jobs::start(&pool, kept.id, &action).await?;
+    let uid = format!("job-{job}");
+    let (running, caller) = (pool.clone(), me.clone());
     tokio::spawn(async move {
-        if let Err(error) = super::run_pull(&running, &found, &limits, job).await {
-            tracing::warn!(%error, "reading a repository");
+        let done = async {
+            if action == "pull" {
+                return super::run_pull(&running, &found, &limits, job).await;
+            }
+            let mut done = export(&running, &caller, &kept, &found, &asked).await;
+            // A migration then reads the repository, which is from then on what counts.
+            if action == "migrate" && done.is_ok() {
+                return super::run_pull(&running, &found, &limits, job).await;
+            }
+            if let Ok(message) = &mut done
+                && !asked.branch.is_empty()
+            {
+                message.push_str(&format!(" to {}", asked.branch));
+            }
+            jobs::finish(&running, job, &done).await
+        };
+        if let Err(error) = done.await {
+            tracing::warn!(%error, "a job of a repository");
         }
     });
-    let uid = format!("job-{job}");
     job_shapes(&pool, &me, Some(&name))
         .await?
         .into_iter()

@@ -338,7 +338,7 @@ async fn remove(me: Session, State(pool): State<PgPool>, Path((namespace, name))
     admin(&me, &namespace)?;
     let shown = shape(&me, &find(&pool, me.org_id, &name).await?);
     // Refuses one a repository still uses.
-    connections::remove(me, State(pool), Path(name)).await?;
+    let _ = connections::remove(me, State(pool), Path(name)).await?;
     Ok(Json(shown))
 }
 

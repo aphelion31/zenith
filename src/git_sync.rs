@@ -24,7 +24,7 @@ use axum::{
     body::Bytes,
     extract::{ConnectInfo, Extension, Path, State},
     http::{HeaderMap, StatusCode},
-    routing::{delete, get, post, put},
+    routing::{delete, get, post},
 };
 use flate2::read::GzDecoder;
 use hmac::{Hmac, Mac as _};
@@ -147,13 +147,11 @@ async fn switched_on(pool: &PgPool) -> Result<Limits, Error> {
     Ok(limits)
 }
 
-#[derive(sqlx::FromRow, serde::Serialize)]
+#[derive(sqlx::FromRow)]
 pub struct Repository {
     pub id: i64,
-    #[serde(skip)]
     org_id: i64,
     pub url: String,
-    #[serde(skip)]
     token: Vec<u8>,
     pub path: String,
     pub folder: String,
@@ -172,8 +170,6 @@ impl Repository {
     }
 }
 
-#[derive(Deserialize, Default)]
-#[serde(default)]
 pub struct New {
     pub url: String,
     pub token: String,
@@ -875,35 +871,9 @@ pub fn router() -> Router<AppState> {
         .route("/api/git-connections", get(connections::list).post(connections::create))
         .route("/api/git-connections/{name}", delete(connections::remove))
         .route("/api/git-connections/{name}/authorize", get(connections::authorize))
-        .route("/api/git-sync", get(list_api).post(add_api))
-        .route("/api/git-sync/{id}", put(change_api).delete(remove_api))
         .route("/api/git-sync/{id}/write/{uid}", post(write_back))
         .route("/api/git-sync/{id}/webhook", get(webhook).post(hook))
         .route("/api/git-sync/{id}/jobs", get(jobs::list).post(jobs::create))
-}
-
-async fn list_api(me: Session, State(pool): State<PgPool>) -> Result<Json<Vec<Repository>>, Error> {
-    Ok(Json(list(&pool, &me).await?))
-}
-
-async fn add_api(me: Session, State(pool): State<PgPool>, Json(new): Json<New>) -> Result<Json<Value>, Error> {
-    add(&pool, &me, new).await?;
-    Ok(Json(json!({ "message": "Repository added" })))
-}
-
-async fn change_api(
-    me: Session,
-    State(pool): State<PgPool>,
-    Path(id): Path<i64>,
-    Json(new): Json<New>,
-) -> Result<Json<Value>, Error> {
-    change(&pool, &me, id, new).await?;
-    Ok(Json(json!({ "message": "Repository saved" })))
-}
-
-async fn remove_api(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
-    remove(&pool, &me, id).await?;
-    Ok(Json(json!({ "message": "Repository removed" })))
 }
 
 async fn write_back(
