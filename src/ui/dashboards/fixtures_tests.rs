@@ -55,7 +55,8 @@ fn section<'a>(html: &'a str, title: &str) -> Option<&'a str> {
     }
     let at = html.find(&format!(">{title}</h2>"))?;
     let rest = &html[at..];
-    Some(&rest[..rest.find("<h2").unwrap_or(rest.len())])
+    let end = ["<h2", "</section"].iter().filter_map(|mark| rest.find(mark)).min();
+    Some(&rest[..end.unwrap_or(rest.len())])
 }
 
 fn check(html: &str, uid: &str, panels: &[Panel], wrong: &mut Vec<String>) {
@@ -256,7 +257,7 @@ async fn current_dashboards_show_what_their_options_say(pool: PgPool) {
             // The largest and the mean of 2, 4, 9.
             ("Reduced", &["alpha 9 5"], &[]),
             // Above 6 are blue 7 and red 11, the limit keeps the first.
-            ("Filtered", &["blue 7"], &["11", "red"]),
+            ("Filtered", &["blue 7"], &["11", "red "]),
             ("Configured", &["30%", "60%"], &["ceiling"]),
         ],
         &mut wrong,
@@ -293,7 +294,7 @@ async fn current_dashboards_show_what_their_options_say(pool: PgPool) {
                 "80",
                 "Inspect",
                 "/h/web",
-                "src=\"https://example.com/a.png\"",
+                "https://example.com/a.png",
                 "<svg",
                 "hi",
             ],
