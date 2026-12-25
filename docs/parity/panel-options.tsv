@@ -720,7 +720,7 @@ histogram	options.tooltip.maxWidth	todo	[0, 1, 3, 40]	{}
 histogram	options.tooltip.mode	todo	["multi", "none", "single"]	{}	
 histogram	options.tooltip.sort	todo	["asc", "desc", "none"]	{}	
 live	options.channel	done	[true]	{}	
-live	options.display	todo	[true, false, 1, 40, "zz"]	{}	
+live	options.display	done	["json", "none"]	{"options.channel": {"scope": "stream", "namespace": "cpu"}}	
 live	options.publish	done	[true]	{}	
 logs	options.allowDownload	done	[true]	{}	
 logs	options.controlsStorageKey	todo	["zz", "max", "1h"]	{}	
@@ -794,7 +794,7 @@ logstable	options.showCopyLogLink	done	[false]	{}
 logstable	options.sortOrder	done	["Ascending"]	{}	
 logstable	options.wrapText	done	[true]	{}	
 news	options.feedUrl	done	["zz"]	{}	
-news	options.showImage	todo	[true, false]	{}	
+news	options.showImage	todo	[true, false]	{}	the test cannot serve a feed at a public address, the news tests cover it
 nodeGraph	fieldConfig.defaults.actions	n/a	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	The panel switches this standard option off
 nodeGraph	fieldConfig.defaults.color.fixedColor	n/a	["red"]	{}	The panel switches this standard option off
 nodeGraph	fieldConfig.defaults.color.mode	n/a	["fixed", "palette-classic", "thresholds", "continuous-GrYlRd", "shades", "palette-classic-by-name"]	{}	The panel switches this standard option off
