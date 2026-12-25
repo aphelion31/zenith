@@ -2938,3 +2938,9 @@ Cache	Cache
 No notes in this time range.	Tidak ada catatan pada rentang waktu ini.
 Members of a team with rules only see what its selectors match, joined over all their teams. Someone in no such team sees everything the source holds. Alert rules and scheduled reports read everything, so only people the rules do not limit can set them up. Public dashboards get no data from a source with rules.	Anggota tim yang punya aturan hanya melihat yang cocok dengan pemilihnya, digabung dari semua timnya. Orang yang tidak ada di tim seperti itu melihat semua isi source. Aturan alert dan laporan terjadwal membaca semuanya, jadi hanya orang yang tidak dibatasi aturan yang dapat membuatnya. Dashboard publik tidak mendapat data dari source yang punya aturan.
 Search in folder id, the older way	Cari di id folder, cara lama
+Small picture of the code beside it	Gambar kecil kode di sampingnya
+Write the text	Tulis teks
+Once for every row	Sekali untuk setiap baris
+Result whose rows are used	Hasil yang barisnya dipakai
+Most rows written	Baris terbanyak yang ditulis
+Showing the first {} of {} rows	Menampilkan {} pertama dari {2} baris

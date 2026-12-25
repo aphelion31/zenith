@@ -749,3 +749,7 @@ dialog.inspect pre { max-height: 60vh; overflow: auto; white-space: pre-wrap; }
   .editor-bar { grid-column: 1 / -1; }
   .editor-side { position: sticky; top: 5rem; max-height: calc(100dvh - 6rem); overflow: auto; padding-inline: 0.25rem; }
 }
+
+.code-mapped { display: flex; gap: 0.5rem; align-items: flex-start; }
+.code-mapped > :first-child { flex: 1; min-width: 0; }
+.code-map { flex: 0 0 5rem; overflow: hidden; font-size: 2px; line-height: 1.4; }

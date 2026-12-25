@@ -42,6 +42,7 @@ mod nodegraph;
 mod plot;
 pub(in crate::ui) mod standard;
 mod statushistory;
+mod textrows;
 pub(in crate::ui) mod tiles;
 mod traces;
 mod trend;
@@ -1818,7 +1819,8 @@ pub const KINDS: [&str; 7] = [
 ];
 
 /// Drawn on the page only, the PNG renderer says it cannot draw them.
-const PAGE_ONLY: [&str; 11] = [
+const PAGE_ONLY: [&str; 12] = [
+    "text",
     "logstable",
     "debug",
     "status-history",
@@ -1840,6 +1842,7 @@ pub fn draws(kind: &str) -> bool {
 pub fn draw(panel: &Panel) -> askama::Result<String> {
     let kind = panel.json["type"].as_str().unwrap_or_default();
     match kind {
+        "text" => return textrows::draw(panel),
         "logstable" => return logstable::draw(panel),
         "debug" => return debug::draw(panel),
         "status-history" => return statushistory::draw(panel),

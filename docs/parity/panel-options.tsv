@@ -342,13 +342,13 @@ debug	fieldConfig.defaults.noValue	todo	["zzempty"]	{}
 debug	fieldConfig.defaults.thresholds.mode	todo	["percentage"]	{}	
 debug	fieldConfig.defaults.thresholds.steps	todo	[[{"color": "green", "value": null}, {"color": "red", "value": 5}]]	{}	
 debug	fieldConfig.defaults.unit	todo	["ms", "percent"]	{}	
-debug	options.counters	todo	[]	{}	
+debug	options.counters	todo	[{"render": false}]	{}	no box: each of its counts has its own box
 debug	options.counters.dataChanged	done	[false]	{}	
 debug	options.counters.render	done	[false]	{}	
 debug	options.counters.schemaChanged	done	[false]	{}	
-debug	options.dashboardUID	todo	[true, false, 1, 40, "zz"]	{}	
+debug	options.dashboardUID	n/a	[true, false, 1, 40, "zz"]	{}	The reference declares the box but its panel never reads the value
 debug	options.mode	done	["cursor"]	{}	
-debug	options.stateView	todo	[true, false, 1, 40, "zz"]	{}	
+debug	options.stateView	n/a	[true, false, 1, 40, "zz"]	{}	The reference declares the box but its panel never reads the value
 flamegraph	fieldConfig.defaults.actions	todo	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
 flamegraph	fieldConfig.defaults.color.fixedColor	todo	["red"]	{}	
 flamegraph	fieldConfig.defaults.color.mode	todo	["fixed", "palette-classic", "thresholds", "continuous-GrYlRd", "shades", "palette-classic-by-name"]	{}	
@@ -990,15 +990,15 @@ table	options.showTypeIcons	todo	[true, false]	{}
 table	options.sortBy.0.desc	todo	[true, false]	{}	
 table	options.sortBy.0.displayName	todo	["zz", "max", "1h"]	{}	
 table	options.zebraStriping	todo	[true, false]	{}	
-text	options.code.language	todo	["go", "html", "json", "markdown", "plaintext", "sql", "typescript", "xml", "yaml"]	{}	
-text	options.code.showLineNumbers	todo	[true, false]	{}	
-text	options.code.showMiniMap	todo	[true, false]	{}	
-text	options.content	drawn	["zz"]	{}	
+text	options.code.language	todo	["rust"]	{"options.mode": "code", "options.content": "let a = 1;\n// b"}	
+text	options.code.showLineNumbers	todo	[true]	{"options.mode": "code", "options.content": "let a = 1;\n// b"}	
+text	options.code.showMiniMap	todo	[true]	{"options.mode": "code", "options.content": "let a = 1;\n// b"}	
+text	options.content	done	["zz"]	{}	no box: the panel editor has its own box for it
 text	options.css	todo	["zz", "max", "1h"]	{}	
-text	options.frameIndex	todo	[0, 1, 3, 40]	{}	
-text	options.mode	drawn	["code"]	{}	
-text	options.pageSize	todo	[0, 1, 3, 40]	{}	
-text	options.renderMode	todo	["once", "perRow"]	{}	
+text	options.frameIndex	todo	[1]	{"options.content": "city ${__data.fields.city}", "targets": [{"refId": "A", "scenarioId": "raw_frame", "rawFrameContent": "[{\"schema\": {\"fields\": [{\"name\": \"city\", \"type\": \"string\"}]}, \"data\": {\"values\": [[\"Medan\", \"Bandung\"]]}}]"}, {"refId": "B", "scenarioId": "raw_frame", "rawFrameContent": "[{\"schema\": {\"fields\": [{\"name\": \"city\", \"type\": \"string\"}]}, \"data\": {\"values\": [[\"Ambon\"]]}}]"}], "options.renderMode": "perRow"}	
+text	options.mode	done	["code"]	{}	no box: the panel editor has its own box for it
+text	options.pageSize	todo	[1]	{"options.content": "city ${__data.fields.city}", "targets": [{"refId": "A", "scenarioId": "raw_frame", "rawFrameContent": "[{\"schema\": {\"fields\": [{\"name\": \"city\", \"type\": \"string\"}]}, \"data\": {\"values\": [[\"Medan\", \"Bandung\"]]}}]"}, {"refId": "B", "scenarioId": "raw_frame", "rawFrameContent": "[{\"schema\": {\"fields\": [{\"name\": \"city\", \"type\": \"string\"}]}, \"data\": {\"values\": [[\"Ambon\"]]}}]"}], "options.renderMode": "perRow"}	
+text	options.renderMode	todo	["perRow"]	{"options.content": "city ${__data.fields.city}", "targets": [{"refId": "A", "scenarioId": "raw_frame", "rawFrameContent": "[{\"schema\": {\"fields\": [{\"name\": \"city\", \"type\": \"string\"}]}, \"data\": {\"values\": [[\"Medan\", \"Bandung\"]]}}]"}, {"refId": "B", "scenarioId": "raw_frame", "rawFrameContent": "[{\"schema\": {\"fields\": [{\"name\": \"city\", \"type\": \"string\"}]}, \"data\": {\"values\": [[\"Ambon\"]]}}]"}]}	
 timeseries	fieldConfig.defaults.actions	todo	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
 timeseries	fieldConfig.defaults.color.fixedColor	todo	["red"]	{}	
 timeseries	fieldConfig.defaults.color.mode	done	["fixed"]	{}	
@@ -1084,7 +1084,7 @@ timeseries	options.tooltip.maxHeight	todo	[0, 1, 3, 40]	{}
 timeseries	options.tooltip.maxWidth	todo	[0, 1, 3, 40]	{}	
 timeseries	options.tooltip.mode	done	["none"]	{}	
 timeseries	options.tooltip.sort	todo	["asc", "desc", "none"]	{}	
-traces	options.spanFilters	todo	[true, false, 1, 40, "zz"]	{}	
+traces	options.spanFilters	todo	[{"spanName": "zznothing", "matchesOnly": true}]	{}	no box: each filter in it has its own box
 traces	options.spanFilters.criticalPathOnly	todo	[true, false, 1, 40, "zz"]	{}	
 traces	options.spanFilters.matchesOnly	todo	[true, false, 1, 40, "zz"]	{}	
 trend	fieldConfig.defaults.actions	todo	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	

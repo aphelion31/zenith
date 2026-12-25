@@ -1150,7 +1150,8 @@ async fn draw_panel(
             view.width = 24;
             return view;
         }
-        "text" => {
+        // A text written once for every row needs the rows, so it goes on to the queries.
+        "text" if panel["options"]["renderMode"] != "perRow" => {
             let (raw, html) = markdown::panel(&panel);
             // Uploaded pictures are under the address this server is reached at.
             let html = match page.root.as_deref() {

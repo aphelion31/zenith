@@ -1085,6 +1085,18 @@ fn specs(kind: &str) -> &'static [Spec] {
         "text" => &[
             ("code.language", "Language of code", Input::Text),
             ("code.showLineNumbers", "Number the lines of code", Input::Flag(false)),
+            (
+                "code.showMiniMap",
+                "Small picture of the code beside it",
+                Input::Flag(false),
+            ),
+            (
+                "renderMode",
+                "Write the text",
+                Input::Choice(&[("once", "Once"), ("perRow", "Once for every row")]),
+            ),
+            ("frameIndex", "Result whose rows are used", Input::Number),
+            ("pageSize", "Most rows written", Input::Number),
         ],
         "traces" => &[
             ("spanFilters.serviceName", "Service of the spans wanted", Input::Text),
