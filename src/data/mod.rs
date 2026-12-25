@@ -21,6 +21,7 @@ mod lbac_tests;
 mod lookup;
 pub(crate) mod matchers;
 mod parca;
+pub(crate) mod places;
 mod proxy;
 mod pyroscope;
 pub mod query;

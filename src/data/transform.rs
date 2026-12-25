@@ -14,6 +14,7 @@ use super::{matchers, reducers};
 use crate::frame::{Field, Frame, Labels, Values};
 
 mod config;
+mod more;
 mod smoothing;
 
 const MAX_STEPS: usize = 20;
@@ -46,6 +47,10 @@ pub fn apply_with(
         frames = if id == "configFromData" {
             let mut rest = rest;
             overrides.extend(config::overrides(&mut rest, options)?);
+            rest
+        } else if id == "rowsToFields" {
+            let (rest, named) = config::rows_to_fields(rest, options)?;
+            overrides.extend(named);
             rest
         } else {
             one(rest, id, options)?
@@ -254,6 +259,17 @@ fn one(mut frames: Vec<Frame>, id: &str, options: &Value) -> Result<Vec<Frame>, 
         }
         "formatString" => format_string(&mut frames, options)?,
         "formatTime" => format_time(&mut frames, options),
+        "extractFields" => frames = more::extract_fields(frames, options)?,
+        "fieldLookup" => frames = more::field_lookup(frames, options)?,
+        "joinByLabels" => frames = more::join_by_labels(frames, options)?,
+        "partitionByValues" => frames = more::partition_by_values(frames, options)?,
+        "prepareTimeSeries" => frames = more::prepare_time_series(frames, options)?,
+        "regression" => frames = more::regression(frames, options)?,
+        "spatial" => frames = more::spatial(frames, options)?,
+        "timeSeriesTable" => frames = more::time_series_table(frames, options)?,
+        "heatmap" => frames = more::heatmap(frames, options)?,
+        // Listed by the public contract, and leaves the results as they are there too.
+        "append" => {}
         other => return Err(format!("Transformation '{other}' is not supported")),
     }
     Ok(frames)

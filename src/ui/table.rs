@@ -228,6 +228,18 @@ fn cell(field: &Field, own: &Options, i: usize, span: (f64, f64)) -> Cell {
         });
         return cell;
     }
+    // A trend carries its series and the one value that stands for it.
+    if let Values::Nested(v) = &field.values
+        && v[i].get("value").is_some()
+    {
+        cell.number = v[i]["value"].as_f64();
+        cell.spark = sparkline(&spark_values(&v[i].to_string()));
+        cell.text = Some(match cell.number {
+            Some(n) => own.number(n),
+            None => "No readings".into(),
+        });
+        return cell;
+    }
     if let Values::Nested(v) = &field.values {
         cell.nested = nested(&v[i]);
         let rows = cell.nested.as_ref().map_or(0, |n| n.rows.len() + n.cut);
