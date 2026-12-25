@@ -47,6 +47,11 @@ fn specs(kind: &str) -> &'static [Spec] {
             ),
             ("maxItems", "Most rules shown", Input::Number),
             (
+                "showInactiveAlerts",
+                "Also rules that are not firing",
+                Input::Flag(false),
+            ),
+            (
                 "sortOrder",
                 "Order",
                 Input::Choice(&[
