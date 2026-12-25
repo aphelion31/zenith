@@ -331,6 +331,7 @@ pub(crate) async fn update(
         return Err(bad("model must be an object"));
     }
     editable(&pool, &me, &uid).await?;
+    crate::data::lbac::require_unlimited_mailed(&pool, &me, &uid).await?;
     let folder = match &patch.folder_uid {
         Some(folder) => target(&mut *pool.acquire().await?, &me, folder).await?,
         None => None,

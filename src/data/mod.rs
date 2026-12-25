@@ -314,6 +314,8 @@ pub(crate) struct Caller {
     pub login: Arc<OnceLock<String>>,
     /// Whose teams decide what a data source with label rules answers.
     pub account: Arc<OnceLock<i64>>,
+    /// The server itself asks, see `unattended`.
+    pub server: bool,
     pub agent: Option<String>,
 }
 
@@ -327,9 +329,21 @@ pub async fn calling(request: Request, next: Next) -> Response {
     let caller = Caller {
         login: Arc::default(),
         account: Arc::default(),
+        server: false,
         agent: agent.map(str::to_owned),
     };
     CALLER.scope(caller, next.run(request)).await
+}
+
+/// Runs the work of an alert rule, a recording rule or a scheduled report. No person asks, so data
+/// sources with label rules are read in full, as upstream does. Only those two schedulers call this:
+/// what a person saves for them to run is checked by `lbac::require_unlimited`.
+pub(crate) fn unattended<F: Future>(work: F) -> impl Future<Output = F::Output> {
+    let server = Caller {
+        server: true,
+        ..Caller::default()
+    };
+    CALLER.scope(server, work)
 }
 
 /// Called by the session extractor.

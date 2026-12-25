@@ -449,7 +449,7 @@ async fn save(
         let mut rule = rule(group, from, &title, options)?;
         rule.folder_uid = folder_uid.to_owned();
         rule.admit(pool, me.org_id).await?;
-        rules::require_sources(pool, me, &rule).await?;
+        rules::require_savable(pool, me, &rule).await?;
         // The same rule keeps its uid, and so its state, when the file is imported again.
         let identity = json!([me.org_id, folder_uid, group.name, title]).to_string();
         let uid = hex::encode(&Sha256::digest(identity)[..20]);
