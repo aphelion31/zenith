@@ -1069,6 +1069,8 @@ pub(super) struct Line {
     exact: Option<String>,
     /// The values shown in place of the line, when fields are chosen.
     fields: Vec<String>,
+    /// The address of the lines around this one, when the panel offers it.
+    context: String,
     /// The line cut into (class, words) when it is highlighted.
     tokens: Vec<(&'static str, String)>,
     pub(super) pairs: Vec<(String, String)>,
@@ -1136,6 +1138,7 @@ pub(super) fn all_lines(frames: &[(String, Frame)]) -> Vec<Line> {
                 ns: exact.and_then(|v| v.get(row)?.as_deref()?.parse().ok()),
                 exact: None,
                 fields: Vec::new(),
+                context: String::new(),
                 tokens: Vec::new(),
                 pairs: pairs.clone(),
                 filters: Vec::new(),
@@ -1722,6 +1725,30 @@ pub fn transformed(panel: &Value, series: &mut [Series]) {
     }
 }
 
+/// Points every line at Explore, which shows what came before and after it.
+fn offer_context(panel: &Panel, lines: &mut [Line]) {
+    let target = &panel.json["targets"][0];
+    let uid = target["datasource"]["uid"]
+        .as_str()
+        .or_else(|| panel.json["datasource"]["uid"].as_str());
+    let (Some(uid), Some(root)) = (uid, panel.page.root.as_deref()) else {
+        return;
+    };
+    let query = target["expr"]
+        .as_str()
+        .or_else(|| target["query"].as_str())
+        .unwrap_or_default();
+    let (from, to) = panel.range;
+    for line in lines {
+        line.context = format!(
+            "{root}/explore?source={}&q={}&view=logs&from={from}&to={to}&l.context={}",
+            encode(uid),
+            encode(query),
+            line.ms
+        );
+    }
+}
+
 fn logs(panel: &Panel) -> Logs {
     let options = &panel.json["options"];
     let name = format!("find-{}", panel.id);
@@ -1863,6 +1890,9 @@ fn logs(panel: &Panel) -> Logs {
                 )
             })
             .collect();
+    }
+    if options["showLogContextToggle"] == true {
+        offer_context(panel, &mut found);
     }
     let exact = options["timestampResolution"] == "ns";
     let highlight = options["syntaxHighlighting"] == true;

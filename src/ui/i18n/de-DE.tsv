@@ -1331,6 +1331,7 @@ No shared variables yet. A shared variable is defined once and used by several d
 The same variable in several dashboards	Dieselbe Variable in mehreren Dashboards
 Share it	Teilen
 # Texts the server writes
+Offer the lines around a line	Zeilen rund um eine anbieten
 Copy line	Zeile kopieren
 Copied	Kopiert
 Copy link	Link kopieren

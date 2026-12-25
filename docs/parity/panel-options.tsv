@@ -658,7 +658,7 @@ logs	options.showFieldSelector	done	[true]	{}
 logs	options.showLabels	done	[false]	{}	
 logs	options.showLevel	done	[false]	{}	
 logs	options.showLogAttributes	done	[false]	{"options.otelFormatting": true}	
-logs	options.showLogContextToggle	todo	[true, false]	{}	
+logs	options.showLogContextToggle	done	[true]	{"datasource.uid": "zzsource"}	
 logs	options.showTime	done	[false]	{}	
 logs	options.sortOrder	done	["Ascending"]	{}	
 logs	options.syntaxHighlighting	done	[true]	{}	
@@ -668,11 +668,11 @@ logs	options.wrapLogMessage	done	[false]	{}
 logstable	fieldConfig.defaults.actions	done	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
 logstable	fieldConfig.defaults.color.fixedColor	done	["red"]	{"options.displayedFields": ["host", "took"], "fieldConfig.defaults.color.mode": "fixed"}	
 logstable	fieldConfig.defaults.color.mode	done	["fixed"]	{"options.displayedFields": ["host", "took"], "fieldConfig.defaults.color.fixedColor": "red"}	
-logstable	fieldConfig.defaults.color.seriesBy	todo	["max", "min"]	{}	
+logstable	fieldConfig.defaults.color.seriesBy	done	["min", "max"]	{"options.displayedFields": ["host", "took"], "fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
 logstable	fieldConfig.defaults.decimals	done	[3]	{"options.displayedFields": ["host", "took"]}	
 logstable	fieldConfig.defaults.displayName	done	["zzname"]	{"options.displayedFields": ["host", "took"]}	
-logstable	fieldConfig.defaults.fieldMinMax	todo	[true]	{}	
-logstable	fieldConfig.defaults.filterable	todo	[true]	{}	
+logstable	fieldConfig.defaults.fieldMinMax	done	[true]	{"options.displayedFields": ["host", "took"], "fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
+logstable	fieldConfig.defaults.filterable	done	[true]	{"options.displayedFields": ["host", "took"]}	
 logstable	fieldConfig.defaults.links	done	[[{"title": "zzlink", "url": "https://example.com/zz"}]]	{"options.displayedFields": ["host", "took"]}	
 logstable	fieldConfig.defaults.mappings#range	done	[[{"type": "range", "options": {"from": 0, "to": 1000, "result": {"text": "zzrange", "color": "red"}}}]]	{"options.displayedFields": ["host", "took"]}	
 logstable	fieldConfig.defaults.mappings#regex	done	[[{"type": "regex", "options": {"pattern": ".*", "result": {"text": "zzregex", "color": "red"}}}]]	{"options.displayedFields": ["host", "took"]}	
