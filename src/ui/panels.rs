@@ -30,6 +30,7 @@ mod dashlist;
 mod debug;
 mod fields;
 mod flamegraph;
+pub(in crate::ui) mod geolayers;
 mod geomap;
 mod listing;
 mod live;
@@ -203,6 +204,10 @@ pub(super) struct Bar<'a> {
     /// The filled part of a round gauge and its threshold bands.
     pub(super) arc: String,
     pub(super) arc_bands: Vec<(String, &'static str)>,
+    /// The mark where the fill of a round gauge ends.
+    pub(super) dot: Option<(String, String)>,
+    /// Dashes that cut the round gauge into pieces.
+    pub(super) cuts: Option<String>,
     /// (offset, level class, opacity) of the colours a gradient runs through.
     pub(super) stops: Vec<(String, &'static str, &'static str)>,
 }
@@ -261,7 +266,20 @@ pub(super) fn bars<'a>(series: &'a [Series], options: &Options) -> (Vec<Bar<'a>>
     let bars = items
         .into_iter()
         .map(|item| Bar {
-            arc: arc(1.0, 0.0, item.value.map_or(0.0, |v| within(v, min, max))),
+            arc: {
+                let at = item.value.map(|v| within(v, min, max));
+                let from = options.look.neutral.map_or(0.0, |n| within(n, min, max));
+                at.map_or_else(String::new, |at| arc(1.0, from.min(at), from.max(at)))
+            },
+            dot: item.value.filter(|_| options.look.marker).map(|v| {
+                let angle = std::f64::consts::PI * (1.0 - within(v, min, max) / 100.0);
+                (format!("{:.4}", angle.cos()), format!("{:.4}", -angle.sin()))
+            }),
+            cuts: options.look.pieces.map(|(count, spacing)| {
+                let piece = 100.0 / f64::from(count);
+                let gap = piece * spacing * 0.5;
+                format!("{gap:.3} {:.3}", piece - gap)
+            }),
             arc_bands: arc_bands.clone(),
             stops: stops.clone(),
             fill: pct(item.value.map_or(0.0, |v| within(v, min, max))),
@@ -492,6 +510,28 @@ pub(super) struct Heat {
     pub(super) legend: Vec<(usize, String)>,
 }
 
+/// The series with the values the panel filters out turned into holes: `le` hides what is at or
+/// below it, `ge` what is at or above it.
+fn kept(series: &[Series], filter: &Value) -> Vec<Series> {
+    let (le, ge) = (filter["le"].as_f64(), filter["ge"].as_f64());
+    series
+        .iter()
+        .map(|s| Series {
+            name: s.name.clone(),
+            points: s
+                .points
+                .iter()
+                .map(|&(t, v)| {
+                    (
+                        t,
+                        v.filter(|v| le.is_none_or(|le| *v > le) && ge.is_none_or(|ge| *v < ge)),
+                    )
+                })
+                .collect(),
+        })
+        .collect()
+}
+
 /// One observation, and the cell it falls in when it has one.
 pub(super) struct Mark {
     /// (row, column) of the heatmap.
@@ -601,7 +641,7 @@ fn steps(series: &[Series], size: Option<f64>, log: Option<f64>) -> Vec<(f64, f6
     }
 }
 
-fn counted(series: &[Series], size: Option<f64>, log: Option<f64>) -> Heat {
+fn counted(series: &[Series], size: Option<f64>, log: Option<f64>, power: f64) -> Heat {
     let edges = steps(series, size, log);
     let times: Vec<i64> = series
         .iter()
@@ -627,15 +667,19 @@ fn counted(series: &[Series], size: Option<f64>, log: Option<f64>) -> Heat {
         // The highest values on top.
         .rev()
         .map(|(edge, row)| {
-            let cells = row
-                .into_iter()
-                .map(|n| ((n > 0).then(|| (n * 4).div_ceil(top)), format!("{n} readings")));
+            let cells = row.into_iter().map(|n| {
+                let strength = ((n as f64 / top as f64).powf(power) * 4.0).ceil().clamp(1.0, 4.0) as usize;
+                ((n > 0).then_some(strength), format!("{n} readings"))
+            });
             (format!("{} to {}", number(edge.0), number(edge.1)), cells.collect())
         })
         .collect();
     // The counts each strength covers, none for a strength no count can have.
     let legend = (1..=4)
-        .map(|s| (s, (s - 1) * top / 4 + 1, s * top / 4))
+        .map(|s| {
+            let upto = |s: usize| ((s as f64 / 4.0).powf(1.0 / power) * top as f64).floor() as usize;
+            (s, upto(s - 1) + 1, upto(s))
+        })
         .filter(|(_, low, high)| low <= high)
         .map(|(s, low, high)| (s, format!("{low} to {high} readings")))
         .collect();
@@ -647,7 +691,7 @@ fn counted(series: &[Series], size: Option<f64>, log: Option<f64>) -> Heat {
 }
 
 /// One row per series, one column per time, neighbouring times averaged when there are too many.
-pub(super) fn heatmap(series: &[Series]) -> Heat {
+pub(super) fn heatmap(series: &[Series], power: f64) -> Heat {
     let times: Vec<i64> = series
         .iter()
         .flat_map(|s| s.points.iter().map(|p| p.0))
@@ -679,7 +723,7 @@ pub(super) fn heatmap(series: &[Series]) -> Heat {
     let high = known().fold(f64::NEG_INFINITY, f64::max);
     let strength = |v: f64| {
         if high > low {
-            (((v - low) / (high - low)) * 4.999) as usize
+            (((v - low) / (high - low)).powf(power) * 4.999) as usize
         } else {
             2
         }
@@ -687,7 +731,7 @@ pub(super) fn heatmap(series: &[Series]) -> Heat {
     let legend = match known().next() {
         Some(_) => (0..5)
             .map(|s| {
-                let at = |n: usize| low + (high - low) * n as f64 / 5.0;
+                let at = |n: usize| low + (high - low) * (n as f64 / 5.0).powf(1.0 / power);
                 (s, format!("{} to {}", number(at(s)), number(at(s + 1))))
             })
             .collect(),
@@ -758,8 +802,17 @@ pub(super) fn timeline(frames: &[(String, Frame)], options: &Options, (from, to)
             let own = options.field(&name, "number", &frame.ref_id);
             let own = own.spanned(numbers.filter_map(|v| *v));
             let mut runs: Vec<(Option<String>, i64)> = Vec::new();
+            let mut before: Option<i64> = None;
             for (t, state) in times.iter().zip(states) {
                 let Some(t) = t else { continue };
+                // A silence longer than the panel allows is a hole, not more of the last state.
+                if let Some(end) = before
+                    .zip(options.look.gap_after)
+                    .and_then(|(b, gap)| (*t - b > gap).then_some(b + gap))
+                {
+                    runs.push((None, end));
+                }
+                before = Some(*t);
                 if !options.look.merge || runs.last().is_none_or(|run| run.0 != state) {
                     runs.push((state, *t));
                 }
@@ -927,6 +980,7 @@ struct View<'a> {
     fade: bool,
     /// State names stand above their bars.
     above: bool,
+    round: bool,
 }
 
 /// The names a bar chart puts along its axis: the first text column of a result without times.
@@ -1152,6 +1206,8 @@ fn layout(options: &Options) -> String {
 
 /// What the page shows of the log lines: searched, ordered and folded as asked.
 struct Logs {
+    level: bool,
+    small: bool,
     lines: Vec<Line>,
     find: String,
     /// The parameter the search box sends, and the ones it has to keep.
@@ -1228,6 +1284,64 @@ fn signature(text: &str, strategy: &str) -> String {
     }
 }
 
+/// An OpenTelemetry record on one line: thread, exception, body, then the attributes that are
+/// neither the resource nor the fields of the record. `None` for a line of another kind.
+fn otel_line(body: &str, pairs: &[(String, String)], with_attributes: bool) -> Option<String> {
+    pairs.iter().find(|p| p.0 == "severity_number")?;
+    const LEAD: [&str; 3] = ["thread_name", "exception_type", "exception_message"];
+    let resource = [
+        "aws",
+        "cloud",
+        "cloudfoundry",
+        "container",
+        "deployment",
+        "faas",
+        "gcp",
+        "host",
+        "k8s",
+        "os",
+        "process",
+        "service",
+        "telemetry",
+        "cluster",
+        "namespace",
+        "pod",
+    ];
+    let record = [
+        "flags",
+        "observed_timestamp",
+        "severity_number",
+        "severity_text",
+        "span_id",
+        "trace_id",
+        "detected_level",
+    ];
+    let led = LEAD
+        .iter()
+        .filter_map(|name| pairs.iter().find(|p| p.0 == *name).map(|p| p.1.clone()));
+    let attributes = pairs
+        .iter()
+        .filter(|(k, v)| {
+            if !with_attributes {
+                return false;
+            }
+            let name = k.replace('.', "_");
+            let of_resource = resource.iter().any(|r| {
+                name.strip_prefix(r).is_some_and(|rest| {
+                    rest.starts_with('_') || rest.is_empty() && matches!(*r, "cluster" | "namespace" | "pod")
+                })
+            });
+            !v.is_empty() && !of_resource && !record.contains(&name.as_str()) && !LEAD.contains(&k.as_str())
+        })
+        .map(|(k, v)| format!("{k}={v}"));
+    Some(
+        led.chain([body.to_owned()])
+            .chain(attributes)
+            .collect::<Vec<_>>()
+            .join(" "),
+    )
+}
+
 fn logs(panel: &Panel) -> Logs {
     let options = &panel.json["options"];
     let name = format!("find-{}", panel.id);
@@ -1301,6 +1415,13 @@ fn logs(panel: &Panel) -> Logs {
             }
         }
     }
+    if options["otelFormatting"] == true {
+        for line in &mut found {
+            if let Some(text) = otel_line(&line.text, &line.pairs, options["showLogAttributes"] != false) {
+                line.text = text;
+            }
+        }
+    }
     if options["prettifyLogMessage"] == true {
         for line in &mut found {
             if let Ok(json) = serde_json::from_str::<Value>(&line.text)
@@ -1316,6 +1437,8 @@ fn logs(panel: &Panel) -> Logs {
         name,
         hidden,
         time: options["showTime"] != false,
+        level: options["showLevel"] != false,
+        small: options["fontSize"] == "small",
         wrap: options["wrapLogMessage"] != false,
         labels: options["showLabels"] != false,
         details,
@@ -1419,6 +1542,7 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         logs: None,
         note: options.color_note.as_deref(),
         fade: options.style.fade,
+        round: panel.json["options"]["cellRadius"].as_u64().is_some_and(|r| r > 0),
         above: panel.json["options"]["namePlacement"] == "top",
     };
     match kind {
@@ -1454,11 +1578,14 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
             let log = (scale["type"] == "log").then(|| scale["log"].as_f64().filter(|b| *b > 1.0).unwrap_or(2.0));
             let size = by_value["value"].as_str().and_then(|v| v.parse().ok());
             let calculated = chosen["calculate"] == true;
+            let kept = kept(panel.series, &chosen["filterValues"]);
+            // Below 1 the low values spread over more strengths, above 1 the high ones.
+            let power = chosen["color"]["exponent"].as_f64().map_or(1.0, |e| e.clamp(0.1, 10.0));
             let heat = match calculated {
-                true => counted(panel.series, size, log),
-                false => heatmap(panel.series),
+                true => counted(&kept, size, log, power),
+                false => heatmap(&kept, power),
             };
-            let edges = calculated.then(|| steps(panel.series, size, log));
+            let edges = calculated.then(|| steps(&kept, size, log));
             let observed = super::dashboards::observed(panel.frames, panel.page.root.as_deref());
             if observed.len() > MAX_MARKS {
                 view.note = Some("Only the first 100 exemplars are shown.");
@@ -1685,6 +1812,39 @@ mod tests {
     }
 
     #[test]
+    fn heat_values_can_be_filtered_and_long_silences_are_holes() {
+        let found = kept(&[series("a", &[0.0, 5.0, 9.0])], &json!({ "le": 0, "ge": 9 }));
+        let values: Vec<Option<f64>> = found[0].points.iter().map(|p| p.1).collect();
+        assert_eq!(values, [None, Some(5.0), None]);
+        let frame = Frame::new(
+            "up",
+            vec![
+                Field::new("time", Values::Time(vec![Some(0), Some(600_000)])),
+                Field::new("value", Values::Number(vec![Some(1.0), Some(1.0)])),
+            ],
+        );
+        let options = Options::read(&json!({ "options": { "insertNulls": 60_000 } }));
+        let tracks = timeline(&[("A".into(), frame)], &options, (0, 700_000));
+        assert_eq!(tracks[0].spans.len(), 2);
+        assert_eq!(tracks[0].spans[0].to, 60);
+    }
+
+    #[test]
+    fn open_telemetry_lines_follow_their_template() {
+        let pairs: Vec<(String, String)> = [
+            ("severity_number", "17"),
+            ("thread_name", "main"),
+            ("service_name", "shop"),
+            ("k8s.pod.name", "p-1"),
+            ("user", "ada"),
+        ]
+        .map(|(k, v)| (k.to_owned(), v.to_owned()))
+        .into();
+        assert_eq!(otel_line("boom", &pairs, true).as_deref(), Some("main boom user=ada"));
+        assert_eq!(otel_line("boom", &[], true), None);
+    }
+
+    #[test]
     fn open_telemetry_labels_give_severity_and_grouped_details() {
         let mut line = Field::new("line", Values::Text(vec![Some("hello".into())]));
         for (k, v) in [
@@ -1711,7 +1871,7 @@ mod tests {
             text: "x".into(),
             link: None,
         };
-        let heat = heatmap(&data);
+        let heat = heatmap(&data, 1.0);
         let last = heat.times[1].0;
         let found = marks(&heat, &data, None, vec![seen(last, 0.5), seen(last, 7.0)]);
         assert_eq!(found[0].at, Some((0, 1)));
@@ -1965,5 +2125,16 @@ mod tests {
         };
         let html = draw(&panel).unwrap();
         assert!(!html.contains("retry") && html.contains("value=\"DONE\""));
+    }
+
+    #[test]
+    fn a_round_gauge_takes_its_shape_from_the_panel() {
+        let json = json!({ "type": "gauge", "options": { "barShape": "rounded", "barWidthFactor": 0.4,
+            "endpointMarker": "point", "neutral": 50, "segmentCount": 4 },
+            "fieldConfig": { "defaults": { "min": 0, "max": 100 } } });
+        let html = render(json, &[series("a", &[80.0])], &[]);
+        for part in ["arc rounded w2", "class=\"endpoint\"", "class=\"cuts\""] {
+            assert!(html.contains(part), "missing {part} in {html}");
+        }
     }
 }

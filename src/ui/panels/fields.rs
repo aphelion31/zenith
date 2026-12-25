@@ -127,8 +127,12 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("keepTime", "Links keep the time range", Input::Flag(false)),
             ("includeVars", "Links keep variables", Input::Flag(false)),
         ],
-        "news" => &[("feedUrl", "Feed address, RSS or Atom", Input::Text)],
+        "news" => &[
+            ("showImage", "Show pictures", Input::Flag(true)),
+            ("feedUrl", "Feed address, RSS or Atom", Input::Text),
+        ],
         "logstable" => &[
+            ("showCopyLogLink", "Link to each line", Input::Flag(true)),
             (
                 "sortOrder",
                 "Order",
@@ -189,6 +193,7 @@ fn specs(kind: &str) -> &'static [Spec] {
                     ("solid", "Solid"),
                     ("dash", "Dashed"),
                     ("dot", "Dotted"),
+                    ("accessible", "A pattern per series, for colour blindness"),
                 ]),
             ),
             ("lineWidth", "Line width, 1 to 6", Input::Number),
@@ -237,6 +242,7 @@ fn specs(kind: &str) -> &'static [Spec] {
                     ("solid", "Solid"),
                     ("dash", "Dashed"),
                     ("dot", "Dotted"),
+                    ("accessible", "A pattern per series, for colour blindness"),
                 ]),
             ),
             ("lineWidth", "Line width, 1 to 6", Input::Number),
@@ -299,11 +305,18 @@ fn specs(kind: &str) -> &'static [Spec] {
                 "layers",
                 "Layer",
                 Input::Rows(&[
-                    ("type", "Kind: markers, route or heatmap", Cell::Text),
+                    (
+                        "type",
+                        "Kind: markers, route, heatmap, geojson, dayNight, network or photos",
+                        Cell::Text,
+                    ),
                     ("name", "Name", Cell::Text),
                     ("filterData.options", "Query", Cell::Text),
+                    ("config.src", "GeoJSON address, or the column of the photos", Cell::Text),
                 ]),
             ),
+            ("controls.showZoom", "Zoom buttons", Input::Flag(true)),
+            ("controls.showScale", "Say how wide the view is", Input::Flag(false)),
             ("view.lat", "Latitude in the middle", Input::Decimal),
             ("view.lon", "Longitude in the middle", Input::Decimal),
             ("view.zoom", "Zoom, 1 shows the world", Input::Decimal),
@@ -345,6 +358,7 @@ fn specs(kind: &str) -> &'static [Spec] {
                     ("solid", "Solid"),
                     ("dash", "Dashed"),
                     ("dot", "Dotted"),
+                    ("accessible", "A pattern per series, for colour blindness"),
                 ]),
             ),
             (
@@ -445,6 +459,9 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("fieldConfig.defaults.noValue", "Words for a missing value", Input::Text),
         ],
         "barchart" => &[
+            ("barRadius", "Roundness of bars, 0 to 0.5", Input::Decimal),
+            ("xTickLabelMaxLength", "Longest name under a bar", Input::Number),
+            ("xTickLabelSpacing", "Room between names, in pixels", Input::Number),
             (
                 "orientation",
                 "Direction",
@@ -497,6 +514,16 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("fieldConfig.defaults.noValue", "Words for a missing value", Input::Text),
         ],
         "stat" => &[
+            (
+                "percentChangeColorMode",
+                "Colour of the change",
+                Input::Choice(&[
+                    ("standard", "Up is good"),
+                    ("inverted", "Up is bad"),
+                    ("same_as_value", "As the value"),
+                ]),
+            ),
+            ("wideLayout", "Name beside the value", Input::Flag(false)),
             (
                 "reduceOptions.calcs.0",
                 "Value shown",
@@ -559,6 +586,25 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("fieldConfig.defaults.noValue", "Words for a missing value", Input::Text),
         ],
         "gauge" => &[
+            (
+                "barShape",
+                "Ends",
+                Input::Choice(&[("flat", "Flat"), ("rounded", "Round")]),
+            ),
+            ("barWidthFactor", "Thickness, 0.1 to 1", Input::Decimal),
+            (
+                "endpointMarker",
+                "Mark at the value",
+                Input::Choice(&[("none", "None"), ("point", "Point")]),
+            ),
+            ("neutral", "Fill starts at", Input::Decimal),
+            ("segmentCount", "Pieces", Input::Number),
+            ("segmentSpacing", "Gap between pieces, 0 to 1", Input::Decimal),
+            (
+                "sizing",
+                "Size",
+                Input::Choice(&[("auto", "Fits the page"), ("manual", "The sizes below")]),
+            ),
             ("minVizWidth", "Narrowest meter in pixels", Input::Number),
             ("minVizHeight", "Lowest meter in pixels", Input::Number),
             ("maxVizHeight", "Tallest meter in pixels", Input::Number),
@@ -596,6 +642,11 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("fieldConfig.defaults.noValue", "Words for a missing value", Input::Text),
         ],
         "bargauge" => &[
+            (
+                "sizing",
+                "Size",
+                Input::Choice(&[("manual", "The sizes below"), ("auto", "Fits the page")]),
+            ),
             ("minVizWidth", "Narrowest meter in pixels", Input::Number),
             ("minVizHeight", "Lowest meter in pixels", Input::Number),
             ("maxVizHeight", "Tallest meter in pixels", Input::Number),
@@ -760,6 +811,8 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("fieldConfig.defaults.decimals", "Decimals", Input::Number),
         ],
         "heatmap" => &[
+            ("cellRadius", "Roundness of cells", Input::Number),
+            ("color.exponent", "Curve of the colours, 1 is even", Input::Decimal),
             ("calculation.yBuckets.value", "Size of a value step", Input::Text),
             (
                 "calculation.yBuckets.scale.type",
@@ -768,6 +821,8 @@ fn specs(kind: &str) -> &'static [Spec] {
             ),
             ("calculation.yBuckets.scale.log", "Base of the logarithm", Input::Number),
             ("color.reverse", "Reverse the colours", Input::Flag(false)),
+            ("filterValues.le", "Hide values at or below", Input::Decimal),
+            ("filterValues.ge", "Hide values at or above", Input::Decimal),
             (
                 "cellGap",
                 "Gap between cells",
@@ -808,14 +863,31 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("fieldConfig.defaults.custom.lineWidth", "Outline width", Input::Number),
             ("mergeValues", "Join equal states", Input::Flag(true)),
             (
+                "insertNulls",
+                "Longest silence a state lasts, in milliseconds",
+                Input::Number,
+            ),
+            (
                 "showValue",
                 "Values written on the drawing",
                 Input::Choice(&[("auto", "When there is room"), ("always", "Always"), ("never", "Never")]),
             ),
         ],
         "logs" => &[
+            (
+                "showLogAttributes",
+                "Attributes on OpenTelemetry lines",
+                Input::Flag(true),
+            ),
             ("enableLogDetails", "Show all labels of a line", Input::Flag(true)),
             ("showCommonLabels", "Write shared labels once", Input::Flag(false)),
+            ("showLevel", "Write the level", Input::Flag(true)),
+            (
+                "fontSize",
+                "Letters",
+                Input::Choice(&[("default", "Usual"), ("small", "Small")]),
+            ),
+            ("otelFormatting", "Lay out OpenTelemetry records", Input::Flag(false)),
             ("allowDownload", "Offer the lines as a file", Input::Flag(false)),
             ("showTime", "Show the time", Input::Flag(true)),
             ("showLabels", "Show labels", Input::Flag(true)),
@@ -837,14 +909,29 @@ fn specs(kind: &str) -> &'static [Spec] {
                 ]),
             ),
         ],
-        "nodeGraph" => &[(
-            "layoutAlgorithm",
-            "Layout",
-            Input::Choice(&[("layered", "Layers"), ("force", "Forces"), ("grid", "Grid")]),
-        )],
+        "nodeGraph" => &[
+            ("nodes.mainStatUnit", "Unit of the first number", Input::Text),
+            ("nodes.secondaryStatUnit", "Unit of the second number", Input::Text),
+            (
+                "layoutAlgorithm",
+                "Layout",
+                Input::Choice(&[("layered", "Layers"), ("force", "Forces"), ("grid", "Grid")]),
+            ),
+        ],
         "text" => &[
             ("code.language", "Language of code", Input::Text),
             ("code.showLineNumbers", "Number the lines of code", Input::Flag(false)),
+        ],
+        "traces" => &[
+            ("spanFilters.serviceName", "Service of the spans wanted", Input::Text),
+            ("spanFilters.spanName", "Name of the spans wanted", Input::Text),
+            ("spanFilters.query", "Spans holding these words", Input::Text),
+            ("spanFilters.matchesOnly", "Show only those", Input::Flag(false)),
+            (
+                "spanFilters.criticalPathOnly",
+                "Show only the critical path",
+                Input::Flag(false),
+            ),
         ],
         _ => &[],
     }
@@ -1191,8 +1278,8 @@ mod tests {
 
     #[test]
     fn every_kind_the_editor_offers_has_boxes() {
-        // Traces and profiles read no options, the canvas has an editor of its own.
-        let none = ["traces", "flamegraph", "canvas"];
+        // Profiles read no options, the canvas has an editor of its own.
+        let none = ["flamegraph", "canvas"];
         for (kind, _) in crate::ui::dashboards::TYPES {
             assert_eq!(
                 boxes(kind).next().is_none(),

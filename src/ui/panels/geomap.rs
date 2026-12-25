@@ -5,7 +5,7 @@
 use askama::Template;
 use serde_json::Value;
 
-use super::{Panel, columns};
+use super::{Panel, columns, geolayers};
 use crate::{
     frame::{Frame, Values},
     ui::options::Options,
@@ -54,8 +54,19 @@ struct View<'a> {
     /// (style, path) of the route layers.
     routes: Vec<(usize, String)>,
     notes: Vec<String>,
+    /// The script adds its zoom buttons.
+    zoom: bool,
+    /// How many kilometres the saved view is wide at its middle.
+    wide: Option<u32>,
     /// Empty without a tile address, then the outline that ships with Zenith is drawn.
     tiles: Vec<Tile>,
+    /// Where the script asks for more tiles as the view moves.
+    tile_base: &'a str,
+    night: String,
+    /// The paths of the GeoJSON layers and of the network links.
+    shapes: Vec<String>,
+    links: String,
+    photos: Vec<geolayers::Photo>,
     credit: &'a str,
 }
 
@@ -207,14 +218,57 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
     let chosen = chosen
         .filter(|l| !l.is_empty())
         .map_or(&[Value::Null][..], Vec::as_slice);
+    let base = panel.json["__tiles"]["base"].as_str();
+    let project = |lat: f64| if base.is_some() { -mercator(lat) } else { -lat };
+    let mut night = String::new();
+    let mut shapes = Vec::new();
+    let mut links = String::new();
+    let mut photos = Vec::new();
     for (i, layer) in chosen.iter().take(MAX_LAYERS).enumerate() {
+        match layer["type"].as_str().unwrap_or_default() {
+            // The night at the end of the range.
+            "dayNight" | "night" => {
+                night = geolayers::night(panel.range.1, project);
+                continue;
+            }
+            "geojson" => {
+                let src = layer["config"]["src"].as_str().unwrap_or_default();
+                // Fetched by the server before drawing, or written into the panel.
+                let document = match &layer["config"]["geojson"] {
+                    Value::Null => &panel.json["__geojson"][src],
+                    written => written,
+                };
+                let (path, whole) = geolayers::shapes(document, project);
+                if path.is_empty() {
+                    notes.push(
+                        "A GeoJSON layer could not be read. It takes an http or https address of a public host.".into(),
+                    );
+                } else {
+                    shapes.push(path);
+                }
+                if !whole {
+                    notes.push("Only the first 20000 points of a GeoJSON layer are drawn.".into());
+                }
+                continue;
+            }
+            "photos" => {
+                let column = layer["config"]["src"]
+                    .as_str()
+                    .filter(|c| !c.is_empty())
+                    .unwrap_or("src");
+                photos = geolayers::photos(panel, column, project);
+                continue;
+            }
+            "network" => links = geolayers::links(panel, project),
+            // The map under the layers is the server's, whatever the panel names.
+            "basemap" | "default" | "carto" | "xyz" | "osm-standard" => continue,
+            _ => {}
+        }
         let before = found.len();
         lost += places(panel, &options, layer, i % 4, &mut found);
-        if panel.json["__tiles"]["base"].is_string() {
-            found[before..].iter_mut().for_each(|p| p.y = -mercator(p.lat));
-        }
+        found[before..].iter_mut().for_each(|p| p.y = project(p.lat));
         match layer["type"].as_str().unwrap_or("markers") {
-            "markers" | "heatmap" => {}
+            "markers" | "heatmap" | "network" => {}
             "route" => {
                 let path: Vec<String> = found[before..]
                     .iter()
@@ -235,8 +289,6 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
     if layers.len() < 2 {
         layers.clear();
     }
-    // Never stored in the panel, the server adds it when an admin set a tile address.
-    let base = panel.json["__tiles"]["base"].as_str();
     let mut places = found;
     let cut = places.len() > MAX_PLACES;
     places.truncate(MAX_PLACES);
@@ -254,10 +306,18 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         let size = if place.spot { 4.0 } else { 1.0 };
         place.radius = size * width / 360.0 * (2.0 + 4.0 * share.sqrt());
     }
-    let middle = if base.is_some() { -mercator(lat) } else { -lat };
+    let middle = project(lat);
     let (left, top) = (lon - width / 2.0, middle - width / 4.0);
     View {
         tiles: base.map_or_else(Vec::new, |base| tiles(base, zoom, left, top, width)),
+        tile_base: base.unwrap_or_default(),
+        zoom: panel.json["options"]["controls"]["showZoom"] != false,
+        wide: (panel.json["options"]["controls"]["showScale"] == true)
+            .then(|| (width * 111.32 * lat.to_radians().cos()).round().max(1.0) as u32),
+        night,
+        shapes,
+        links,
+        photos,
         credit: panel.json["__tiles"]["credit"].as_str().unwrap_or_default(),
         id: panel.id,
         title: panel.title,
@@ -351,8 +411,7 @@ mod tests {
             "{html}"
         );
         assert!(html.contains("Not on the map: 1"), "{html}");
-        let json =
-            json!({ "options": { "layers": [{ "type": "route" }, { "type": "heatmap" }, { "type": "night" }] } });
+        let json = json!({ "options": { "layers": [{ "type": "route" }, { "type": "heatmap" }, { "type": "fog" }] } });
         let html = draw(&Panel {
             page: &Default::default(),
             id: "p",
@@ -364,7 +423,7 @@ mod tests {
             range: (0, 1),
         })
         .unwrap();
-        for part in ["class=\"route", "spot", "Layer type night", "data-zoom"] {
+        for part in ["class=\"route", "spot", "Layer type fog", "data-zoom"] {
             assert!(html.contains(part), "missing {part} in {html}");
         }
     }

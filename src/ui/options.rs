@@ -126,6 +126,10 @@ pub struct Style {
     pub bar_width: f64,
     /// Degrees the category names under bars are turned.
     pub turn: i32,
+    /// Longest name under a bar, the least room between two, and the roundness of bars.
+    pub label_length: Option<usize>,
+    pub label_spacing: Option<usize>,
+    pub bar_radius: f64,
     /// Where bars sit around their time: before it (-1), on it (0) or after it (1).
     pub bar_alignment: f64,
     /// The area under a line fades out.
@@ -204,6 +208,17 @@ impl Style {
             bar_width: panel["options"]["barWidth"]
                 .as_f64()
                 .map_or(1.0, |w| w.clamp(0.05, 1.0)),
+            label_length: panel["options"]["xTickLabelMaxLength"]
+                .as_u64()
+                .filter(|n| *n > 0)
+                .map(|n| n.min(200) as usize),
+            label_spacing: panel["options"]["xTickLabelSpacing"]
+                .as_u64()
+                .filter(|n| *n > 0)
+                .map(|n| n.min(1000) as usize),
+            bar_radius: panel["options"]["barRadius"]
+                .as_f64()
+                .map_or(0.0, |r| r.clamp(0.0, 0.5)),
             turn: panel["options"]["xTickLabelRotation"]
                 .as_i64()
                 .map_or(0, |t| t.clamp(-90, 90) as i32),
@@ -217,6 +232,17 @@ pub struct Look {
     /// A small chart of the period under a stat.
     pub trend: bool,
     pub change: bool,
+    /// How the change is coloured: `standard`, `inverted` or as the value.
+    pub change_colors: &'static str,
+    /// Name and value side by side.
+    pub wide: bool,
+    /// The round gauge: ends, thickness in fifths, mark at the value, where its fill starts and the
+    /// pieces it is cut into.
+    pub rounded: bool,
+    pub thickness: Option<u8>,
+    pub marker: bool,
+    pub neutral: Option<f64>,
+    pub pieces: Option<(u32, f64)>,
     /// The level colours the whole block, or nothing at all.
     pub background: bool,
     pub plain: bool,
@@ -249,6 +275,8 @@ pub struct Look {
     pub show_values: Option<bool>,
     /// Neighbouring equal states become one span.
     pub merge: bool,
+    /// Milliseconds after which a state no longer counts as held.
+    pub gap_after: Option<i64>,
     /// Height in pixels, opacity and outline of state spans, and where their words sit.
     pub row_height: u32,
     pub span_opacity: String,
@@ -283,6 +311,23 @@ impl Look {
         Self {
             trend: matches!(word(&options["graphMode"]).as_str(), "area" | "line") || options["sparkline"] == true,
             change: options["showPercentChange"] == true,
+            change_colors: match options["percentChangeColorMode"].as_str() {
+                Some("inverted") => "inverted",
+                Some("same_as_value") => "same",
+                _ => "standard",
+            },
+            wide: options["wideLayout"] == true,
+            rounded: options["barShape"] == "rounded",
+            thickness: options["barWidthFactor"]
+                .as_f64()
+                .map(|f| (f.clamp(0.1, 1.0) * 5.0).round().max(1.0) as u8),
+            marker: matches!(options["endpointMarker"].as_str(), Some("point" | "glow")),
+            neutral: options["neutral"].as_f64(),
+            pieces: options["segmentCount"].as_u64().filter(|n| *n > 1).map(|n| {
+                let n = n.min(100) as u32;
+                let spacing = options["segmentSpacing"].as_f64().unwrap_or(0.3).clamp(0.0, 1.0);
+                (n, spacing)
+            }),
             background: word(&options["colorMode"]).starts_with("background"),
             plain: options["colorMode"] == "none" || shown == "text",
             centered: options["justifyMode"] == "center",
@@ -302,11 +347,16 @@ impl Look {
             segments: options["displayMode"] == "lcd",
             unfilled: options["showUnfilled"] != false,
             gradient: options["displayMode"] == "gradient",
+            // "auto" sizing leaves the meters to the page.
             meter_height: match (options["minVizHeight"].as_f64(), options["maxVizHeight"].as_f64()) {
+                _ if options["sizing"] == "auto" => None,
                 (None, None) => None,
                 (least, most) => Some(least.unwrap_or(16.0).min(most.unwrap_or(300.0)).clamp(8.0, 200.0) as u32),
             },
-            meter_width: options["minVizWidth"].as_f64().map(|w| w.clamp(8.0, 400.0) as u32),
+            meter_width: options["minVizWidth"]
+                .as_f64()
+                .filter(|_| options["sizing"] != "auto")
+                .map(|w| w.clamp(8.0, 400.0) as u32),
             name_left: options["namePlacement"] == "left",
             slice_labels: words(&options["displayLabels"]),
             legend_values: words(&options["legend"]["values"]),
@@ -316,6 +366,7 @@ impl Look {
                 _ => None,
             },
             merge: options["mergeValues"] != false,
+            gap_after: options["insertNulls"].as_i64().filter(|ms| *ms > 0),
             row_height: (options["rowHeight"].as_f64().unwrap_or(0.9).clamp(0.1, 1.0) * 27.0).round() as u32,
             span_opacity: panel["fieldConfig"]["defaults"]["custom"]["fillOpacity"]
                 .as_f64()
@@ -385,11 +436,23 @@ enum Scheme {
     #[default]
     Thresholds,
     Fixed(&'static str),
-    Palette {
-        by_name: bool,
-    },
+    Palette(Assign),
     /// Classes from the lowest value to the highest.
-    Ramp(&'static [&'static str]),
+    Ramp(Vec<&'static str>),
+}
+
+/// What decides which colour of a palette a field takes.
+#[derive(Clone, Copy, PartialEq)]
+enum Assign {
+    Index,
+    Name,
+    /// The same value has the same colour wherever it is shown.
+    Value,
+}
+
+fn hashed(text: &str) -> &'static str {
+    let sum: usize = text.bytes().map(usize::from).sum();
+    TONES[sum % TONES.len()]
 }
 
 const TONES: [&str; 4] = ["tone-0", "tone-1", "tone-2", "tone-3"];
@@ -419,6 +482,10 @@ pub const SCHEMES: &[(&str, &str)] = &[
     ("palette-classic", "Palette, by series"),
     ("palette-classic-by-name", "Palette, by name"),
     ("palette-colorblind", "Palette, safe for colour blindness"),
+    ("palette-categorical-next", "Palette, categorical"),
+    ("palette-categorical-next-2", "Palette, categorical 2"),
+    ("palette-categorical-next-3", "Palette, categorical 3"),
+    ("gradient", "Between two colours"),
     ("continuous-viridis", "Viridis"),
     ("continuous-cividis", "Cividis"),
     ("continuous-magma", "Magma"),
@@ -438,19 +505,28 @@ pub const SCHEMES: &[(&str, &str)] = &[
 
 fn scheme(color: &Value) -> (Scheme, Option<String>) {
     let mode = color["mode"].as_str().unwrap_or_default();
-    let ramp: &'static [&'static str] = match mode {
+    let fixed = || tone(color["fixedColor"].as_str().unwrap_or_default());
+    let palette = |usual: Assign| {
+        let assign = match color["assignment"].as_str() {
+            Some("seriesIndex") => Assign::Index,
+            Some("seriesName") => Assign::Name,
+            Some("value") => Assign::Value,
+            _ => usual,
+        };
+        (Scheme::Palette(assign), None)
+    };
+    let ramp: &[&'static str] = match mode {
         "" | "thresholds" => return (Scheme::Thresholds, None),
-        "fixed" => {
-            return (
-                Scheme::Fixed(tone(color["fixedColor"].as_str().unwrap_or_default())),
-                None,
-            );
-        }
-        "palette-classic" | "palette-colorblind" => return (Scheme::Palette { by_name: false }, None),
+        "fixed" | "shades" => return (Scheme::Fixed(fixed()), None),
+        "palette-classic"
+        | "palette-colorblind"
+        | "palette-categorical-next"
+        | "palette-categorical-next-2"
+        | "palette-categorical-next-3" => return palette(Assign::Index),
+        "palette-classic-by-name" => return palette(Assign::Name),
         // Perceptual ramps, safe for colour blindness: each step also differs in lightness.
         "continuous-viridis" | "continuous-cividis" => &["tone-0", "tone-1", "tone-2", "tone-3"],
         "continuous-magma" | "continuous-inferno" | "continuous-plasma" => &["tone-3", "tone-0", "tone-2"],
-        "palette-classic-by-name" => return (Scheme::Palette { by_name: true }, None),
         "continuous-GrYlRd" => &["level-ok", "level-warn", "level-bad"],
         "continuous-RdYlGr" => &["level-bad", "level-warn", "level-ok"],
         "continuous-BlYlRd" => &["tone-1", "level-warn", "level-bad"],
@@ -461,18 +537,24 @@ fn scheme(color: &Value) -> (Scheme, Option<String>) {
         "continuous-greens" => &["level-ok"],
         "continuous-reds" => &["level-bad"],
         "continuous-purples" => &["tone-0"],
-        "shades" => {
-            return (
-                Scheme::Fixed(tone(color["fixedColor"].as_str().unwrap_or_default())),
-                None,
-            );
+        // From the colour of the lowest value to that of the highest.
+        "gradient" => {
+            let to = tone(color["gradientColorTo"].as_str().unwrap_or_default());
+            return (Scheme::Ramp(reversed(vec![to, fixed()], color)), None);
         }
         other => {
             let note = format!("Zenith has no colour scheme {other}, it draws one colour instead.");
             return (Scheme::Fixed(TONES[0]), Some(note));
         }
     };
-    (Scheme::Ramp(ramp), None)
+    (Scheme::Ramp(reversed(ramp.to_vec(), color)), None)
+}
+
+fn reversed(mut ramp: Vec<&'static str>, color: &Value) -> Vec<&'static str> {
+    if color["reverse"] == true {
+        ramp.reverse();
+    }
+    ramp
 }
 
 /// What a panel knows from its results, kept through field overrides.
@@ -705,11 +787,9 @@ impl Options {
         Some(match &self.scheme {
             Scheme::Thresholds => return None,
             Scheme::Fixed(class) => *class,
-            Scheme::Palette { by_name: false } => TONES[index % TONES.len()],
-            Scheme::Palette { by_name: true } => {
-                let sum: usize = name.bytes().map(usize::from).sum();
-                TONES[sum % TONES.len()]
-            }
+            Scheme::Palette(Assign::Name) => hashed(name),
+            Scheme::Palette(Assign::Value) if value.is_some() => hashed(&value.unwrap_or_default().to_string()),
+            Scheme::Palette(_) => TONES[index % TONES.len()],
             Scheme::Ramp(classes) => {
                 let (min, max) = self.range();
                 let part = (value? - min) / (max - min).max(f64::MIN_POSITIVE);
@@ -946,6 +1026,26 @@ mod tests {
         Options::read(
             &json!({ "fieldConfig": { "defaults": defaults }, "options": { "reduceOptions": { "calcs": [calc] } } }),
         )
+    }
+
+    #[test]
+    fn schemes_reverse_and_assign_by_value() {
+        let with = |color: Value| {
+            Options::read(&json!({ "fieldConfig": { "defaults": { "min": 0, "max": 90, "color": color } } }))
+        };
+        let turned = with(json!({ "mode": "continuous-GrYlRd", "reverse": true }));
+        assert_eq!(turned.paint("a", Some(1.0), 0), Some("level-bad"));
+        let by_value = with(json!({ "mode": "palette-classic", "assignment": "value" }));
+        assert_eq!(by_value.paint("a", Some(7.0), 0), by_value.paint("b", Some(7.0), 3));
+        // `gradientColorTo` colours the smallest value.
+        let two = with(json!({ "mode": "gradient", "fixedColor": "green", "gradientColorTo": "red" }));
+        assert_eq!(two.paint("a", Some(89.0), 0), Some("level-ok"));
+        assert_eq!(two.paint("a", Some(1.0), 0), Some("level-bad"));
+        assert!(
+            with(json!({ "mode": "palette-categorical-next-2" }))
+                .color_note
+                .is_none()
+        );
     }
 
     #[test]

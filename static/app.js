@@ -459,3 +459,31 @@ const canvasEditor = () => {
 };
 canvasEditor();
 document.addEventListener('htmx:load', canvasEditor);
+
+// Maps with a tile server load the tiles of the view they show, as it is zoomed and moved.
+const tiledMaps = () => {
+  document.querySelectorAll('svg[data-tiles]:not([data-tiled])').forEach((svg) => {
+    svg.dataset.tiled = '';
+    const load = () => {
+      const [left, top, width, height] = svg.getAttribute('viewBox').split(' ').map(Number);
+      const z = Math.min(18, Math.max(0, Math.round(Math.log2(360 / width) + 1) + 1));
+      const count = 2 ** z;
+      const size = 360 / count;
+      const at = (v) => Math.min(count - 1, Math.max(0, Math.floor((v + 180) / size)));
+      const tiles = [];
+      for (let row = at(top); row <= at(top + height); row += 1) {
+        for (let column = at(left); column <= at(left + width) && tiles.length < 32; column += 1) {
+          const image = document.createElementNS('http://www.w3.org/2000/svg', 'image');
+          const place = { class: 'tile', href: `${svg.dataset.tiles}/${z}/${column}/${row}`, x: column * size - 180, y: row * size - 180, width: size, height: size, preserveAspectRatio: 'none' };
+          Object.entries(place).forEach(([name, value]) => image.setAttribute(name, value));
+          tiles.push(image);
+        }
+      }
+      svg.querySelectorAll('image.tile').forEach((old) => old.remove());
+      svg.querySelector('desc').after(...tiles);
+    };
+    new MutationObserver(load).observe(svg, { attributes: true, attributeFilter: ['viewBox'] });
+  });
+};
+tiledMaps();
+document.addEventListener('htmx:load', tiledMaps);

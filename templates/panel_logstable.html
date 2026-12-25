@@ -7,7 +7,7 @@
       <thead><tr><th scope="col">Time</th><th scope="col">Severity</th>{% for c in columns %}<th scope="col">{{ c }}</th>{% endfor %}<th scope="col">Line</th>{% if details %}<th scope="col">Labels</th>{% endif %}</tr></thead>
       <tbody>
         {% for r in rows %}
-        <tr id="{{ id }}-l{{ r.ms }}"><td><a href="#{{ id }}-l{{ r.ms }}" title="Link to this line"><span data-t="{{ r.t }}" data-dated>{{ r.at }}</span></a></td><td class="{{ r.level }}">{{ r.severity }}</td>{% for c in r.cells %}<td>{{ c }}</td>{% endfor %}<td class="line"><code>{{ r.line }}</code></td>{% if details %}<td>{% if !r.labels.is_empty() %}<details><summary>Show</summary>{% for (k, v) in r.labels %}<div>{{ k }}={{ v }}</div>{% endfor %}</details>{% endif %}</td>{% endif %}</tr>
+        <tr id="{{ id }}-l{{ r.ms }}"><td>{% if link %}<a href="#{{ id }}-l{{ r.ms }}" title="Link to this line">{% endif %}<span data-t="{{ r.t }}" data-dated>{{ r.at }}</span>{% if link %}</a>{% endif %}</td><td class="{{ r.level }}">{{ r.severity }}</td>{% for c in r.cells %}<td>{{ c }}</td>{% endfor %}<td class="line"><code>{{ r.line }}</code></td>{% if details %}<td>{% if !r.labels.is_empty() %}<details><summary>Show</summary>{% for (k, v) in r.labels %}<div>{{ k }}={{ v }}</div>{% endfor %}</details>{% endif %}</td>{% endif %}</tr>
         {% endfor %}
       </tbody>
     </table>

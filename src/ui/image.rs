@@ -300,7 +300,7 @@ fn body(out: &mut String, picture: &Picture, theme: &Theme, area: (f64, f64, f64
             !bins.is_empty()
         }
         "heatmap" => {
-            let heat = panels::heatmap(series);
+            let heat = panels::heatmap(series, 1.0);
             let (left, columns) = (x + 90.0, heat.times.len().max(1) as f64);
             let cell = (w - 90.0).max(1.0) / columns;
             let each = ((h - 16.0) / heat.rows.len().max(1) as f64).clamp(2.0, 40.0);
