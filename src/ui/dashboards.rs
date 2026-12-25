@@ -1788,7 +1788,11 @@ struct Editor {
     mode: String,
     types: Vec<(String, String)>,
     sources: Vec<Source>,
-    queries: Vec<String>,
+    /// The text of each query box, and whether it is a SQL expression.
+    queries: Vec<(String, bool)>,
+    /// The other queries, so that the script can ask for their columns. Empty without any.
+    columns: String,
+    query_url: String,
     query_help: &'static str,
     /// The option boxes of the panel's kind.
     options: String,
@@ -2014,7 +2018,14 @@ fn apply(panel: &mut Value, form: &HashMap<String, String>, sources: &[Source]) 
         let existing = old.get(i);
         // Expressions work on other queries, the editor does not touch them.
         if let Some(expression) = existing.filter(|t| t["datasource"]["type"] == "__expr__") {
-            targets.push(expression.clone());
+            let mut expression = expression.clone();
+            if expression["type"] == "sql" {
+                if typed.is_empty() {
+                    continue;
+                }
+                expression["expression"] = json!(typed);
+            }
+            targets.push(expression);
             continue;
         }
         let first_of_testdata = testdata && i == 0 && old.is_empty();
@@ -2045,6 +2056,15 @@ fn apply(panel: &mut Value, form: &HashMap<String, String>, sources: &[Source]) 
         }
         targets.push(target);
     }
+    if let Some(typed) = form.get("sqlnew").map(|v| v.trim()).filter(|v| !v.is_empty()) {
+        let used: Vec<&str> = targets.iter().filter_map(|t| t["refId"].as_str()).collect();
+        let free = ('A'..='Z').map(String::from).find(|r| !used.contains(&r.as_str()));
+        let reference = json!({ "type": "__expr__", "uid": "__expr__" });
+        targets.push(
+            json!({ "refId": free.unwrap_or_else(|| "Z".into()), "datasource": reference,
+            "type": "sql", "expression": typed }),
+        );
+    }
     panel["targets"] = Value::Array(targets);
 }
 
@@ -2074,13 +2094,27 @@ fn editor(
         .map(|s| s.kind.as_str())
         .unwrap_or_default();
     let key = query_key(source_kind);
-    let mut queries: Vec<String> = panel["targets"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .map(|t| key.map(|k| text(&t[k])).unwrap_or_default())
+    let targets = panel["targets"].as_array().map(Vec::as_slice).unwrap_or_default();
+    let expression = |t: &Value| t["datasource"]["type"] == "__expr__";
+    let mut queries: Vec<(String, bool)> = targets
+        .iter()
+        .map(|t| match expression(t) && t["type"] == "sql" {
+            true => (text(&t["expression"]), true),
+            false => (key.map(|k| text(&t[k])).unwrap_or_default(), false),
+        })
         .collect();
-    queries.push(String::new());
+    queries.push((String::new(), false));
+    let columns: Vec<Value> = targets
+        .iter()
+        .filter(|t| !expression(t))
+        .map(|t| {
+            let mut t = t.clone();
+            if t["datasource"].is_null() {
+                t["datasource"] = json!({ "uid": source });
+            }
+            t
+        })
+        .collect();
     let query_help = match key {
         Some("expr") => "Query in the language of the data source. Leave a box empty to remove that query.",
         Some("rawSql") => "SQL. Name the time column time. Leave a box empty to remove that query.",
@@ -2123,6 +2157,8 @@ fn editor(
         types,
         sources,
         queries,
+        columns: Value::Array(columns).to_string(),
+        query_url: base.url("/api/ds/query"),
         query_help,
         options: panels::option_boxes(panel).unwrap_or_default(),
         steps: transforms::steps(panel),

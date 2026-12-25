@@ -327,3 +327,81 @@ document.addEventListener('submit', async (event) => {
   form.querySelector('[role=status]').textContent = answer?.ok ? 'Published' : 'Not published. Publishing needs the editor role.';
   if (answer?.ok) form.querySelector('textarea').value = '';
 });
+
+// SQL expressions: coloured keywords, and completion of keywords, query names and their columns.
+const sqlWords = ['select', 'from', 'where', 'group', 'by', 'order', 'having', 'limit', 'join', 'left', 'inner', 'on', 'as', 'and', 'or', 'not', 'in', 'is', 'null', 'like', 'between', 'case', 'when', 'then', 'else', 'end', 'union', 'all', 'distinct', 'asc', 'desc', 'with', 'count', 'sum', 'avg', 'min', 'max', 'round', 'coalesce', 'cast'];
+document.querySelectorAll('textarea[data-sql]').forEach((box) => {
+  const queries = JSON.parse(box.dataset.queries);
+  const names = new Set(queries.map((query) => query.refId));
+  const wrap = document.createElement('div');
+  const paint = document.createElement('pre');
+  const offers = document.createElement('div');
+  wrap.className = 'sql-code';
+  paint.className = 'textarea mono';
+  paint.setAttribute('aria-hidden', 'true');
+  offers.className = 'sql-offers';
+  box.before(wrap);
+  wrap.append(paint, box);
+  wrap.after(offers);
+  const colour = () => {
+    paint.replaceChildren(...box.value.split(/('(?:[^']|'')*'?|\b[A-Za-z_]\w*\b|\b\d+(?:\.\d+)?\b)/).map((part) => {
+      const span = document.createElement('span');
+      span.textContent = part;
+      if (part.startsWith("'")) span.className = 'sql-text';
+      else if (/^\d/.test(part)) span.className = 'sql-number';
+      else if (names.has(part)) span.className = 'sql-name';
+      else if (sqlWords.includes(part.toLowerCase())) span.className = 'sql-word';
+      return span;
+    }), '\n');
+    paint.scrollTop = box.scrollTop;
+  };
+  const columns = new Set();
+  let asked = false;
+  // The columns are what the other queries answer with now, asked for on first use.
+  const learn = async () => {
+    if (asked || !queries.length) return;
+    asked = true;
+    const answer = await fetch(box.dataset.sql, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ queries, from: 'now-6h', to: 'now' }),
+    });
+    if (!answer.ok) return;
+    const { results = {} } = await answer.json();
+    Object.values(results).flatMap((result) => result.frames || []).flatMap((frame) => frame.schema?.fields || []).forEach((field) => {
+      columns.add(field.name.toLowerCase());
+      Object.keys(field.labels || {}).forEach((label) => columns.add(label));
+    });
+  };
+  const typed = () => box.value.slice(0, box.selectionStart).match(/[A-Za-z_]\w*$/)?.[0] || '';
+  const take = (word) => {
+    box.setRangeText(word, box.selectionStart - typed().length, box.selectionStart, 'end');
+    offers.replaceChildren();
+    colour();
+    box.focus();
+  };
+  const offer = () => {
+    const start = typed().toLowerCase();
+    const found = start ? [...names, ...columns, ...sqlWords].filter((word) => word.toLowerCase().startsWith(start) && word.toLowerCase() !== start) : [];
+    offers.replaceChildren(...found.slice(0, 6).map((word) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn mono';
+      button.dataset.variant = 'outline';
+      button.textContent = word;
+      button.addEventListener('click', () => take(word));
+      return button;
+    }));
+  };
+  box.addEventListener('focus', () => learn().catch(() => {}));
+  box.addEventListener('input', () => { colour(); offer(); });
+  box.addEventListener('scroll', () => (paint.scrollTop = box.scrollTop));
+  // Tab takes the first offer, and moves on as usual when there is none.
+  box.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') offers.replaceChildren();
+    if (event.key !== 'Tab' || event.shiftKey || !offers.firstChild) return;
+    event.preventDefault();
+    take(offers.firstChild.textContent);
+  });
+  colour();
+});
