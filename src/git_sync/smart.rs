@@ -484,6 +484,8 @@ pub(super) struct Commit<'a> {
     /// `None` deletes the file.
     pub content: Option<&'a str>,
     pub message: &'a str,
+    /// Name and address of who wrote it, Zenith when `None`.
+    pub author: Option<(&'a str, &'a str)>,
     pub base: &'a str,
     /// Another branch for the commit, made from `base` when it is not there, `None` for `base`.
     pub branch: Option<&'a str>,
@@ -509,7 +511,8 @@ pub(super) async fn push(remote: Remote<'_>, change: Commit<'_>) -> Result<(), S
     if tree == old {
         return Ok(());
     }
-    let who = format!("Zenith <zenith@localhost> {} +0000", chrono::Utc::now().timestamp());
+    let (name, email) = change.author.unwrap_or(("Zenith", "zenith@localhost"));
+    let who = format!("{name} <{email}> {} +0000", chrono::Utc::now().timestamp());
     let commit = format!(
         "tree {}\nparent {}\nauthor {who}\ncommitter {who}\n\n{}\n",
         hex::encode(tree),

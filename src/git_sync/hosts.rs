@@ -151,6 +151,8 @@ pub(super) struct Change<'a> {
     /// `None` deletes the file.
     pub content: Option<&'a str>,
     pub message: &'a str,
+    /// Name and address of who wrote it, the owner of the token when `None`.
+    pub author: Option<(&'a str, &'a str)>,
     /// The branch that is read.
     pub base: &'a str,
     /// Another branch to write to, made from `base` and offered as a pull request.
@@ -179,6 +181,9 @@ pub(super) async fn put(address: &str, token: &str, change: Change<'_>) -> Resul
     let contents = format!("contents{}", file.path());
     let found = api.send(Method::GET, &format!("{contents}?ref={target}"), None).await?;
     let mut body = json!({ "message": change.message, "branch": target });
+    if let Some((name, email)) = change.author {
+        body["author"] = json!({ "name": name, "email": email });
+    }
     if found.status().is_success() {
         let found: Value = found.json().await.map_err(|_| "The repository host sent no JSON")?;
         body["sha"] = found["sha"].clone();

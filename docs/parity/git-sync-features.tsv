@@ -15,7 +15,7 @@ setup	Connect using a GitHub App installation	done	src/git_sync/provisioning/tes
 setup	Connect GitLab with provider-specific merge request integration	todo	src/git_sync/smart.rs::push writes generic Git branches; src/git_sync/hosts.rs::put only calls GitHub pull request endpoints.
 setup	Connect Bitbucket with provider-specific pull request integration	todo	src/git_sync/smart.rs::push writes generic Git branches; src/git_sync/hosts.rs::put only calls GitHub pull request endpoints.
 setup	Sign Git commits	todo	src/git_sync/smart.rs::push writes an unsigned commit without a signature; src/git_sync/hosts.rs::put delegates commits to GitHub.
-setup	Choose the Git commit author	todo	src/git_sync/smart.rs::push hard-codes the author as Zenith; the repository setup has no author input.
+setup	Choose the Git commit author	done	spec.commit author name and email; the plain git test in src/git_sync.rs.
 setup	Select a repository-level read-only, direct or pull request write mode	done	spec.workflows, enforced by src/git_sync/provisioning/files.rs; a_repository_is_added_pulled_and_removed.
 sync	Pull dashboard files on demand	done	src/git_sync.rs::sync_now; test ui::git_sync::tests::a_repository_is_read_and_read_again_without_new_versions
 sync	Avoid creating a version for an unchanged dashboard	done	src/git_sync.rs::apply; test ui::git_sync::tests::a_repository_is_read_and_read_again_without_new_versions

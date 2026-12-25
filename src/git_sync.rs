@@ -417,6 +417,19 @@ pub async fn history(pool: &PgPool, me: &Session, id: i64, path: &str) -> Result
     Ok(Some(found))
 }
 
+/// The commit author the spec of the repository names, when it names both.
+async fn author(pool: &PgPool, id: i64) -> Result<Option<(String, String)>, Error> {
+    let found: Option<(Option<String>, Option<String>)> = sqlx::query_as(
+        "SELECT spec->'commit'->>'authorName', spec->'commit'->>'authorEmail' FROM git_sync WHERE id = $1",
+    )
+    .bind(id)
+    .fetch_optional(pool)
+    .await?;
+    // These would end the line of a commit early.
+    let plain = |text: String| Some(text.replace(['<', '>', '\n', '\r', '\0'], "")).filter(|text| !text.is_empty());
+    Ok(found.and_then(|(name, email)| Some((plain(name?)?, plain(email?)?))))
+}
+
 /// Puts one file into the repository and returns the address of a pull request, when one opened.
 async fn put_file(
     pool: &PgPool,
@@ -436,6 +449,8 @@ async fn put_file(
         return Ok(None);
     }
     let token = token(pool, sync).await.map_err(refused)?;
+    let author = author(pool, sync.id).await?;
+    let author = author.as_ref().map(|(name, email)| (name.as_str(), email.as_str()));
     if is_smart(&sync.kind, &sync.url) {
         let remote = smart::Remote {
             url: &sync.url,
@@ -445,6 +460,7 @@ async fn put_file(
             path,
             content,
             message,
+            author,
             base: &sync.branch,
             branch,
         };
@@ -456,6 +472,7 @@ async fn put_file(
         path,
         content,
         message,
+        author,
         base: &sync.branch,
         branch,
     };
@@ -1319,6 +1336,31 @@ mod tests {
         write(&pool, &me, id, "two", branch).await.unwrap();
         assert!(git(&bare, &["show", "side/change:boards/two.json"]).contains("\"side\""));
         assert!(!git(&bare, &["show", "main:boards/two.json"]).contains("\"side\""));
+        // A branch that is there is added to, by the author the repository names, and loses a file.
+        sqlx::query("UPDATE git_sync SET spec = $2 WHERE id = $1")
+            .bind(id)
+            .bind(json!({ "commit": { "authorName": "Ada", "authorEmail": "ada@example.com" } }))
+            .execute(&pool)
+            .await
+            .unwrap();
+        let sync = one(&pool, &me, id).await.unwrap();
+        let side = Some("side/change");
+        put_file(&pool, &sync, "boards/three.json", Some("{}"), "Add", side)
+            .await
+            .unwrap();
+        put_file(&pool, &sync, "boards/two.json", None, "Drop", side)
+            .await
+            .unwrap();
+        let log = git(&bare, &["log", "--format=%an <%ae> %s", "-2", "side/change"]);
+        assert!(
+            log.contains("Ada <ada@example.com> Drop") && log.contains("Add"),
+            "{log}"
+        );
+        let files = git(&bare, &["ls-tree", "-r", "--name-only", "side/change"]);
+        assert!(
+            files.contains("boards/three.json") && !files.contains("boards/two.json"),
+            "{files}"
+        );
         git(&bare, &["fsck", "--strict"]);
         std::fs::remove_dir_all(root).unwrap();
     }
