@@ -244,6 +244,7 @@ fn routes(base: Base) -> Router<AppState> {
         .merge(admin::router())
         .merge(custom::router())
         .merge(library::router())
+        .merge(public::router())
         .merge(notebooks::router())
         .merge(saved_views::router())
         .merge(diagnostics::router())

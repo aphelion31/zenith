@@ -1,19 +1,18 @@
 //! Public links for named addresses: an invited address asks for a link by mail, the link works
 //! once and opens a session for a day. Asking answers the same whether or not one is invited.
-//! Dependencies: public_dashboard tables, alerting::send. Main: router, set, admit.
+//! Dependencies: public_dashboard tables, alerting::send. Main: router, set, admit, request, redeem.
 //! Side effects: Sends mail, writes keys.
 
 use axum::{
     Json, Router,
-    extract::{Path, Query, State},
-    response::Redirect,
-    routing::{get, post},
+    extract::{Path, State},
+    routing::post,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::{PgConnection, PgPool};
 
-use super::{bad, not_found};
+use super::{bad, not_found, public};
 use crate::{
     AppState,
     alerting::send::{self, Mail},
@@ -24,20 +23,18 @@ use crate::{
 const MOST: usize = 50;
 /// Links one address gets for one dashboard in an hour.
 const AN_HOUR: i64 = 3;
-const ASKED: &str = "If this address is invited, a link is on its way";
-const SPENT: &str = "This link was used or has ended, ask for a new one";
+pub(crate) const ASKED: &str = "If this address is invited, a link is on its way";
+pub(crate) const SPENT: &str = "This link was used or has ended, ask for a new one";
 
 pub fn router() -> Router<AppState> {
-    Router::new()
-        .route("/api/public/dashboards/{token}/login", post(ask))
-        .route("/api/public/dashboards/{token}/enter", get(enter))
+    Router::new().route("/api/public/dashboards/{token}/login", post(ask))
 }
 
 /// The session key a visitor of an invited link sends along.
 #[derive(Default, Deserialize)]
-pub(super) struct Visitor {
+pub(crate) struct Visitor {
     #[serde(default)]
-    key: String,
+    pub(crate) key: String,
 }
 
 /// Replaces who is invited. Removing an address ends its links and sessions.
@@ -69,7 +66,7 @@ pub(super) async fn set(tx: &mut PgConnection, org_id: i64, link_uid: &str, emai
 }
 
 /// Lets a visitor of the link through: anyone for a public one, a session for an invited one.
-pub(super) async fn admit(pool: &PgPool, token: &str, visitor: &Visitor) -> Result<(), Error> {
+pub(crate) async fn admit(pool: &PgPool, token: &str, visitor: &Visitor) -> Result<(), Error> {
     let closed: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM public_dashboard p WHERE p.access_token = $1 AND p.share = 'email'
              AND NOT EXISTS (SELECT 1 FROM public_dashboard_key k WHERE k.org_id = p.org_id
@@ -149,7 +146,7 @@ where
         single: false,
         subject: "Your dashboard link".into(),
         body: format!(
-            "Open the dashboard within 15 minutes, the link works once:\n{root}/api/public/dashboards/{token}/enter?key={key}\n"
+            "Open the dashboard within 15 minutes, the link works once:\n{root}/public-dashboards/{token}?key={key}\n"
         ),
         reply_to: String::new(),
         attachments: Vec::new(),
@@ -172,31 +169,34 @@ async fn ask(
     Path(token): Path<String>,
     Json(asked): Json<Ask>,
 ) -> Result<Json<Value>, Error> {
-    invited_link(&pool, &token).await?;
-    // Done aside, so that the time of the answer does not say who is invited.
-    tokio::spawn(async move {
-        if let Err(error) = invite(pool, token, asked.email, send::send_from_env).await {
-            tracing::warn!(%error, "a dashboard link could not be made");
-        }
-    });
+    request(pool, token, asked.email).await?;
     Ok(Json(json!({ "message": ASKED })))
 }
 
-/// Uses up a mailed link and opens a session of a day.
-async fn enter(
-    State(pool): State<PgPool>,
-    Path(token): Path<String>,
-    Query(visitor): Query<Visitor>,
-) -> Result<Redirect, Error> {
-    let (org_id, link_uid) = invited_link(&pool, &token).await?;
+/// Asks for a link by mail. The answer does not say whether the address is invited.
+pub(crate) async fn request(pool: PgPool, token: String, email: String) -> Result<(), Error> {
+    public::spare(&token)?;
+    invited_link(&pool, &token).await?;
+    // Done aside, so that the time of the answer does not say who is invited.
+    tokio::spawn(async move {
+        if let Err(error) = invite(pool, token, email, send::send_from_env).await {
+            tracing::warn!(%error, "a dashboard link could not be made");
+        }
+    });
+    Ok(())
+}
+
+/// Uses up a mailed link and returns the key of a session of a day.
+pub(crate) async fn redeem(pool: &PgPool, token: &str, key: &str) -> Result<String, Error> {
+    let (org_id, link_uid) = invited_link(pool, token).await?;
     let email: String = sqlx::query_scalar(
         "UPDATE public_dashboard_key SET used_at = now() WHERE hash = $1 AND org_id = $2 AND link_uid = $3
              AND NOT session AND used_at IS NULL AND expires_at > now() RETURNING email",
     )
-    .bind(session::token_hash(&visitor.key))
+    .bind(session::token_hash(key))
     .bind(org_id)
     .bind(&link_uid)
-    .fetch_optional(&pool)
+    .fetch_optional(pool)
     .await?
     .ok_or(not_found(SPENT))?;
     let key = session::new_token()?;
@@ -208,9 +208,9 @@ async fn enter(
     .bind(org_id)
     .bind(link_uid)
     .bind(email)
-    .execute(&pool)
+    .execute(pool)
     .await?;
-    Ok(Redirect::to(&format!("../{token}?key={key}")))
+    Ok(key)
 }
 
 #[cfg(test)]
