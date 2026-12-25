@@ -363,7 +363,7 @@ fn with_fields(frame: &Frame, fields: Vec<Field>) -> Frame {
 
 /// A series keeps its name on the frame, the column itself is just "Value".
 fn display<'a>(frame_name: &'a str, field: &'a Field) -> &'a str {
-    if field.name == "Value" && !frame_name.is_empty() {
+    if field.name.eq_ignore_ascii_case("value") && !frame_name.is_empty() {
         frame_name
     } else {
         &field.name
