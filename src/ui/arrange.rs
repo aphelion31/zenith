@@ -1,13 +1,13 @@
 //! Dashboard contents, grouped in the same order as the dashboard layout.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use askama::Template;
 use axum::{
-    Extension, Json, Router,
+    Extension, Form, Json, Router,
     extract::{Path, Query, State},
     http::StatusCode,
-    response::Response,
+    response::{IntoResponse, Redirect, Response},
     routing::get,
 };
 use serde_json::Value;
@@ -17,7 +17,7 @@ use super::{Base, Shell, open, page, problem};
 use crate::{AppState, dashboards::store, error::Error, session::Session};
 
 pub fn router() -> Router<AppState> {
-    Router::new().route("/dashboard/arrange/{uid}", get(show))
+    Router::new().route("/dashboard/arrange/{uid}", get(show).post(change))
 }
 
 struct Item {
@@ -72,12 +72,57 @@ fn contents(board: &Value, selected: Option<u64>) -> Vec<Group> {
     groups
 }
 
+/// Duplicate or remove selected panels, including panels held by collapsed rows.
+fn edit_panels(board: &mut Value, selected: &HashSet<u64>, duplicate: bool) -> Result<(), &'static str> {
+    fn maximum(panels: &[Value]) -> u64 {
+        panels
+            .iter()
+            .map(|p| {
+                p["id"]
+                    .as_u64()
+                    .unwrap_or(0)
+                    .max(p["panels"].as_array().map_or(0, |inside| maximum(inside)))
+            })
+            .max()
+            .unwrap_or(0)
+    }
+    fn apply(
+        panels: &mut Vec<Value>,
+        selected: &HashSet<u64>,
+        duplicate: bool,
+        next: &mut u64,
+    ) -> Result<(), &'static str> {
+        let mut result = Vec::new();
+        for mut panel in std::mem::take(panels) {
+            if let Some(inside) = panel["panels"].as_array_mut() {
+                apply(inside, selected, duplicate, next)?;
+            }
+            let picked = panel["type"] != "row" && panel["id"].as_u64().is_some_and(|id| selected.contains(&id));
+            if !picked || duplicate {
+                result.push(panel.clone());
+            }
+            if picked && duplicate {
+                *next = next.checked_add(1).ok_or("Panel id limit reached")?;
+                panel["id"] = (*next).into();
+                result.push(panel);
+            }
+        }
+        *panels = result;
+        Ok(())
+    }
+    let panels = board["panels"].as_array_mut().ok_or("Dashboard has no panels")?;
+    let mut next = maximum(panels);
+    apply(panels, selected, duplicate, &mut next)
+}
+
 #[derive(Template)]
 #[template(path = "arrange.html")]
 struct Page {
     shell: Shell,
     title: String,
     back: String,
+    action: String,
+    version: i64,
     groups: Vec<Group>,
 }
 
@@ -107,9 +152,65 @@ async fn show(
         shell,
         title: board["title"].as_str().unwrap_or_default().to_owned(),
         back: base.url(&format!("/d/{uid}")),
+        action: base.url(&format!("/dashboard/arrange/{uid}")),
+        version: board["version"].as_i64().unwrap_or_default(),
         groups: contents(board, params.get("panel").and_then(|v| v.parse().ok())),
     };
     page(StatusCode::OK, &view)
+}
+
+async fn change(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+    Path(uid): Path<String>,
+    Form(form): Form<HashMap<String, String>>,
+) -> Response {
+    let done = async {
+        let me = me?;
+        me.require_editor()?;
+        let Json(found) = store::one(me.clone(), State(pool.clone()), Path(uid.clone())).await?;
+        if found["meta"]["canEdit"] != true || found["meta"]["provisioned"] == true {
+            return Err(Error::new(StatusCode::FORBIDDEN, "Dashboard cannot be edited"));
+        }
+        let operation = form.get("operation").map(String::as_str).unwrap_or_default();
+        if operation != "duplicate" && operation != "remove" {
+            return Err(Error::new(StatusCode::BAD_REQUEST, "Unknown action"));
+        }
+        if operation == "remove" && !form.contains_key("confirm") {
+            return Err(Error::new(StatusCode::BAD_REQUEST, "Confirm removal"));
+        }
+        let selected: HashSet<u64> = form
+            .keys()
+            .filter_map(|key| key.strip_prefix("panel-")?.parse().ok())
+            .collect();
+        if selected.is_empty() {
+            return Err(Error::new(StatusCode::BAD_REQUEST, "Select a panel"));
+        }
+        // Read the stored model, not the API's shared-variable-expanded view.
+        let (mut dashboard, folder_id): (Value, Option<i64>) =
+            sqlx::query_as("SELECT data, folder_id FROM dashboard WHERE org_id = $1 AND uid = $2")
+                .bind(me.org_id)
+                .bind(&uid)
+                .fetch_one(&pool)
+                .await?;
+        edit_panels(&mut dashboard, &selected, operation == "duplicate")
+            .map_err(|message| Error::new(StatusCode::BAD_REQUEST, message))?;
+        dashboard["version"] = form.get("version").and_then(|v| v.parse::<i64>().ok()).into();
+        let save = store::Save {
+            dashboard,
+            folder_uid: None,
+            folder_id,
+            message: Some("Arranged panels".into()),
+            overwrite: false,
+        };
+        store::save(me, State(pool), Json(save)).await?;
+        Ok::<_, Error>(())
+    };
+    match done.await {
+        Ok(()) => Redirect::to(&base.url(&format!("/dashboard/arrange/{uid}"))).into_response(),
+        Err(error) => problem(base, error.status()),
+    }
 }
 
 #[cfg(test)]
@@ -131,5 +232,19 @@ mod tests {
         assert!(groups[0].items[0].children[0].selected);
         assert_eq!(groups[0].items[0].children[1].id, Some(3));
         assert_eq!(groups[1].name, "Other");
+    }
+
+    #[test]
+    fn duplicates_and_removes_panels_inside_collapsed_rows() {
+        let mut board = json!({"panels": [
+            {"id": 9, "type": "row", "panels": [{"id": 2, "title": "A"}]},
+            {"id": 4, "title": "B"}
+        ]});
+        edit_panels(&mut board, &HashSet::from([2, 4]), true).unwrap();
+        assert_eq!(board["panels"][0]["panels"][1]["id"], 10);
+        assert_eq!(board["panels"][2]["id"], 11);
+        edit_panels(&mut board, &HashSet::from([2, 11]), false).unwrap();
+        assert_eq!(board["panels"][0]["panels"][0]["id"], 10);
+        assert_eq!(board["panels"].as_array().unwrap().len(), 2);
     }
 }

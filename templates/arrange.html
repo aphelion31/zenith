@@ -5,16 +5,21 @@
 <div class="heading"><h1>Dashboard contents</h1><a class="btn" data-variant="outline" href="{{ back }}">Back to dashboard</a></div>
 <h2 translate="no">{{ title }}</h2>
 {% if groups.is_empty() %}<p>Nothing here yet.</p>{% endif %}
+<form method="post" action="{{ action }}">
+<input type="hidden" name="version" value="{{ version }}">
 {% for group in groups %}
 {% if !group.name.is_empty() %}<h3 translate="no">{{ group.name }}</h3>{% endif %}
 <ul>
   {% for item in group.items %}
   <li>
     {% if item.row %}<span translate="no">{{ item.title }}</span>
-    <ul>{% for child in item.children %}<li>{% if let Some(id) = child.id %}<label><input type="checkbox" name="panel" value="{{ id }}"{% if child.selected %} checked{% endif %}> <span class="sr-only" translate="no">{{ child.title }}</span></label> <a href="{{ back }}?viewPanel={{ id }}" translate="no">{{ child.title }}</a>{% else %}<span translate="no">{{ child.title }}</span>{% endif %}</li>{% endfor %}</ul>
-    {% else %}{% if let Some(id) = item.id %}<label><input type="checkbox" name="panel" value="{{ id }}"{% if item.selected %} checked{% endif %}> <span class="sr-only" translate="no">{{ item.title }}</span></label> <a href="{{ back }}?viewPanel={{ id }}" translate="no">{{ item.title }}</a>{% else %}<span translate="no">{{ item.title }}</span>{% endif %}{% endif %}
+    <ul>{% for child in item.children %}<li>{% if let Some(id) = child.id %}<label><input type="checkbox" name="panel-{{ id }}" value="1"{% if child.selected %} checked{% endif %}> <span class="sr-only" translate="no">{{ child.title }}</span></label> <a href="{{ back }}?viewPanel={{ id }}" translate="no">{{ child.title }}</a>{% else %}<span translate="no">{{ child.title }}</span>{% endif %}</li>{% endfor %}</ul>
+    {% else %}{% if let Some(id) = item.id %}<label><input type="checkbox" name="panel-{{ id }}" value="1"{% if item.selected %} checked{% endif %}> <span class="sr-only" translate="no">{{ item.title }}</span></label> <a href="{{ back }}?viewPanel={{ id }}" translate="no">{{ item.title }}</a>{% else %}<span translate="no">{{ item.title }}</span>{% endif %}{% endif %}
   </li>
   {% endfor %}
 </ul>
 {% endfor %}
+<div class="actions"><button class="btn" type="submit" name="operation" value="duplicate">Duplicate</button> <button class="btn" data-variant="outline" type="submit" name="operation" value="remove">Remove</button></div>
+<label class="check"><input type="checkbox" name="confirm" value="yes"> Confirm removal</label>
+</form>
 {% endblock %}
