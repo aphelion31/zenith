@@ -1453,6 +1453,41 @@ Tiles from an address	Tile dari sebuah alamat
 Too many calls	Terlalu banyak panggilan
 Topographic	Topografi
 # Texts the server writes
+Copy line	Salin baris
+Copied	Tersalin
+Copy link	Salin tautan
+Lines around this one	Baris di sekitarnya
+Show in list	Tampilkan di daftar
+Search in these lines	Cari di baris ini
+Remove the line breaks again	Hapus lagi jeda baris
+Turn escaped line breaks into lines	Ubah jeda baris ter-escape jadi baris
+Live tail	Ikuti langsung
+Volume of the listed lines	Volume baris yang didaftar
+Log volume	Volume log
+Lines around the chosen one	Baris di sekitar yang dipilih
+Back to all lines	Kembali ke semua baris
+Open as a query	Buka sebagai kueri
+Context time window	Rentang waktu konteks
+{} lines received	{} baris diterima
+Fields shown:	Kolom ditampilkan:
+Show whole lines	Tampilkan baris utuh
+{} of the listed lines have it.	{} baris yang didaftar memilikinya.
+Clear	Kosongkan
+Waiting for new lines	Menunggu baris baru
+Sample of the lines behind this	Contoh baris di balik ini
+Filter for	Saring untuk
+Filter out	Saring keluar
+All levels	Semua level
+Critical	Kritis
+Info	Info
+Unknown	Tidak diketahui
+Long lines	Baris panjang
+Wrap	Bungkus
+One row each	Satu baris saja
+Wrap and lay out JSON	Bungkus dan rapikan JSON
+Highlighting	Penyorotan
+Details of a line	Detail baris
+Labels beside each line	Label di samping baris
 Each value has its own scale	Tiap nilai punya skala sendiri
 Cells, older form	Sel, bentuk lama
 Colour taken from	Warna diambil dari

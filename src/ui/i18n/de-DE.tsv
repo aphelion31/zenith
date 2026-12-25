@@ -1331,6 +1331,41 @@ No shared variables yet. A shared variable is defined once and used by several d
 The same variable in several dashboards	Dieselbe Variable in mehreren Dashboards
 Share it	Teilen
 # Texts the server writes
+Copy line	Zeile kopieren
+Copied	Kopiert
+Copy link	Link kopieren
+Lines around this one	Zeilen rund um diese
+Show in list	In der Liste zeigen
+Search in these lines	In diesen Zeilen suchen
+Remove the line breaks again	Zeilenumbrüche wieder entfernen
+Turn escaped line breaks into lines	Maskierte Umbrüche in Zeilen umwandeln
+Live tail	Live verfolgen
+Volume of the listed lines	Menge der gelisteten Zeilen
+Log volume	Log-Menge
+Lines around the chosen one	Zeilen rund um die gewählte
+Back to all lines	Zurück zu allen Zeilen
+Open as a query	Als Abfrage öffnen
+Context time window	Zeitfenster des Kontexts
+{} lines received	{} Zeilen erhalten
+Fields shown:	Gezeigte Felder:
+Show whole lines	Ganze Zeilen zeigen
+{} of the listed lines have it.	{} der gelisteten Zeilen haben es.
+Clear	Leeren
+Waiting for new lines	Warten auf neue Zeilen
+Sample of the lines behind this	Beispiel der zugrunde liegenden Zeilen
+Filter for	Danach filtern
+Filter out	Ausschließen
+All levels	Alle Stufen
+Critical	Kritisch
+Info	Info
+Unknown	Unbekannt
+Long lines	Lange Zeilen
+Wrap	Umbrechen
+One row each	Je eine Zeile
+Wrap and lay out JSON	Umbrechen und JSON gliedern
+Highlighting	Hervorhebung
+Details of a line	Details einer Zeile
+Labels beside each line	Labels neben jeder Zeile
 The form is not complete	Das Formular ist unvollständig
 Seen in the last day	Am letzten Tag gesehen
 Seen in the last 30 days	In den letzten 30 Tagen gesehen
