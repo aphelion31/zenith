@@ -1697,7 +1697,7 @@ mod setting_tests {
                 other => other,
             };
             // Headers have their own numbered rows on every HTTP form.
-            let found = columns[3] == "headers" || extras(kind).iter().any(|setup| setup.0 == columns[3]);
+            let found = columns[3] == "headers" || boxes(kind).any(|setup| setup.0 == columns[3]);
             assert!(found, "{line}");
             seen += 1;
         }

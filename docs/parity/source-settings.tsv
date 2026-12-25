@@ -62,18 +62,18 @@ all	password1	n/a		not a setting: provisioning examples of variable expansion
 all	password2	n/a		not a setting: provisioning examples of variable expansion
 all	password3	n/a		not a setting: provisioning examples of variable expansion
 all	password4	n/a		not a setting: provisioning examples of variable expansion
-all	derivedFields	todo		taken by the coordinator
-all	matcherRegex	todo		taken by the coordinator
-all	urlDisplayLabel	todo		taken by the coordinator
-all	tracesToMetrics	todo		taken by the coordinator
-all	tracesToProfiles	todo		taken by the coordinator
-all	spanBar	todo		taken by the coordinator
-all	spanStartTimeShift	todo		taken by the coordinator
-all	spanEndTimeShift	todo		taken by the coordinator
-all	filterByTraceID	todo		taken by the coordinator
-all	filterBySpanID	todo		taken by the coordinator
-all	customQuery	todo		taken by the coordinator
-all	traceIdTimeParams	todo		taken by the coordinator
-all	traceQuery	todo		taken by the coordinator
-all	timeShiftEnabled	todo		taken by the coordinator
-all	alertmanagerUid	todo		taken by the coordinator
+loki	derivedFields	done	derivedFields	
+loki	matcherRegex	done	derivedFields	part of this box or a box of its group
+loki	urlDisplayLabel	done	derivedFields	part of this box or a box of its group
+tempo	tracesToMetrics	done	tracesToMetrics.queries	part of this box or a box of its group
+tempo	tracesToProfiles	done	tracesToProfiles.query	part of this box or a box of its group
+tempo	spanBar	done	spanBar.type	part of this box or a box of its group
+tempo	spanStartTimeShift	done	tracesToLogsV2.spanStartTimeShift	part of this box or a box of its group
+tempo	spanEndTimeShift	done	tracesToLogsV2.spanEndTimeShift	part of this box or a box of its group
+tempo	filterByTraceID	done	tracesToLogsV2.filterByTraceID	part of this box or a box of its group
+tempo	filterBySpanID	done	tracesToLogsV2.filterBySpanID	part of this box or a box of its group
+tempo	customQuery	done	tracesToLogsV2.customQuery	part of this box or a box of its group
+jaeger	traceIdTimeParams	done	traceIdTimeParams.enabled	part of this box or a box of its group
+tempo	traceQuery	done	traceQuery.timeShiftEnabled	part of this box or a box of its group
+tempo	timeShiftEnabled	done	traceQuery.timeShiftEnabled	part of this box or a box of its group
+prometheus	alertmanagerUid	done	alertmanagerUid	
