@@ -938,58 +938,79 @@ status-history	options.tooltip.maxWidth	todo	[0, 1, 3, 40]	{}
 status-history	options.tooltip.mode	todo	["multi", "none", "single"]	{}	
 status-history	options.tooltip.sort	todo	["asc", "desc", "none"]	{}	
 table	fieldConfig.defaults.actions	todo	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
-table	fieldConfig.defaults.color.fixedColor	todo	["red"]	{}	
-table	fieldConfig.defaults.color.mode	done	["fixed"]	{}	
-table	fieldConfig.defaults.color.seriesBy	todo	["max", "min"]	{}	
+table	fieldConfig.defaults.color.fixedColor	done	["red"]	{"fieldConfig.defaults.custom.cellOptions.type": "color-text", "fieldConfig.defaults.color.mode": "fixed"}	
+table	fieldConfig.defaults.color.mode	done	["fixed"]	{"fieldConfig.defaults.custom.cellOptions.type": "color-text"}	
+table	fieldConfig.defaults.color.seriesBy	done	["min", "max"]	{"fieldConfig.defaults.custom.cellOptions.type": "color-text", "fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
 table	fieldConfig.defaults.custom.align	done	["left"]	{}	
-table	fieldConfig.defaults.custom.cellOptions	todo	[]	{}	
+table	fieldConfig.defaults.custom.cellOptions.type#color-text	done	["color-text"]	{"fieldConfig.defaults.thresholds.steps": [{"color": "green", "value": null}, {"color": "red", "value": 5}]}	
+table	fieldConfig.defaults.custom.cellOptions.type#color-background	done	["color-background"]	{"fieldConfig.defaults.thresholds.steps": [{"color": "green", "value": null}, {"color": "red", "value": 5}]}	
+table	fieldConfig.defaults.custom.cellOptions.type#gauge	done	["gauge"]	{}	
+table	fieldConfig.defaults.custom.cellOptions.type#sparkline	done	["sparkline"]	{}	
+table	fieldConfig.defaults.custom.cellOptions.type#json-view	done	["json-view"]	{}	
+table	fieldConfig.defaults.custom.cellOptions.type#pill	done	["pill"]	{}	
+table	fieldConfig.defaults.custom.cellOptions.type#markdown	done	["markdown"]	{}	
+table	fieldConfig.defaults.custom.cellOptions.type#data-links	done	["data-links"]	{"fieldConfig.defaults.links": [{"title": "zzlink", "url": "https://example.com/zz"}]}	
+table	fieldConfig.defaults.custom.cellOptions.type#image	done	["image"]	{}	
+table	fieldConfig.defaults.custom.cellOptions.mode#color-background	done	["basic"]	{"fieldConfig.defaults.custom.cellOptions.type": "color-background"}	
+table	fieldConfig.defaults.custom.cellOptions.applyToRow	done	[true]	{"fieldConfig.defaults.custom.cellOptions.type": "color-background", "fieldConfig.defaults.thresholds.steps": [{"color": "green", "value": null}, {"color": "red", "value": 5}]}	
+table	fieldConfig.defaults.custom.cellOptions.mode#gauge	done	["lcd", "basic"]	{"fieldConfig.defaults.custom.cellOptions.type": "gauge"}	
+table	fieldConfig.defaults.custom.cellOptions.valueDisplayMode	done	["hidden", "text"]	{"fieldConfig.defaults.custom.cellOptions.type": "gauge"}	
+table	fieldConfig.defaults.custom.cellOptions.hideValue	done	[true]	{"fieldConfig.defaults.custom.cellOptions.type": "sparkline"}	
+table	fieldConfig.defaults.custom.cellOptions.lineWidth	done	[4]	{"fieldConfig.defaults.custom.cellOptions.type": "sparkline"}	
+table	fieldConfig.defaults.custom.cellOptions.fillOpacity	done	[60]	{"fieldConfig.defaults.custom.cellOptions.type": "sparkline"}	
+table	fieldConfig.defaults.custom.cellOptions.alt	done	["zzalt"]	{"fieldConfig.defaults.custom.cellOptions.type": "image"}	
+table	fieldConfig.defaults.custom.cellOptions.title	done	["zztitle"]	{"fieldConfig.defaults.custom.cellOptions.type": "image"}	
+table	fieldConfig.defaults.custom.cellOptions.syntaxHighlighting	done	[false]	{"fieldConfig.defaults.custom.cellOptions.type": "json-view"}	
+table	fieldConfig.defaults.custom.cellOptions.dynamicHeight	done	[true]	{"fieldConfig.defaults.custom.cellOptions.type": "markdown"}	
+table	fieldConfig.defaults.custom.cellOptions.type#actions	todo	["actions"]	{}	Buttons inside cells are not drawn yet, the panel shows them.
+table	fieldConfig.defaults.custom.cellOptions.type#geo	todo	["geo"]	{}	Geometry cells are not drawn yet.
 table	fieldConfig.defaults.custom.displayMode	done	["color-background"]	{}	
 table	fieldConfig.defaults.custom.filterable	done	[true]	{}	
 table	fieldConfig.defaults.custom.footer.reducers	done	[["zz"]]	{}	
-table	fieldConfig.defaults.custom.hideFrom.legend	todo	[true, false]	{}	
-table	fieldConfig.defaults.custom.hideFrom.tooltip	todo	[true, false]	{}	
-table	fieldConfig.defaults.custom.hideFrom.viz	todo	[true, false]	{}	
-table	fieldConfig.defaults.custom.hideHeader	todo	[true, false]	{}	
-table	fieldConfig.defaults.custom.hideable	todo	[true, false]	{}	
+table	fieldConfig.defaults.custom.hideFrom.legend	n/a	[true, false]	{}	A table has no legend or chart tooltip.
+table	fieldConfig.defaults.custom.hideFrom.tooltip	n/a	[true, false]	{}	A table has no legend or chart tooltip.
+table	fieldConfig.defaults.custom.hideFrom.viz	done	[true]	{}	
+table	fieldConfig.defaults.custom.hideHeader	done	[true]	{}	
+table	fieldConfig.defaults.custom.hideable	done	[false]	{"options.showColumnsSidebar": true}	
 table	fieldConfig.defaults.custom.inspect	done	[true]	{}	
-table	fieldConfig.defaults.custom.minWidth	todo	[0, 1, 3, 40]	{}	
-table	fieldConfig.defaults.custom.sortable	todo	[true, false]	{}	
-table	fieldConfig.defaults.custom.styleField	todo	["zz", "max", "1h"]	{}	
-table	fieldConfig.defaults.custom.tooltip.field	todo	["zz", "max", "1h"]	{}	
-table	fieldConfig.defaults.custom.tooltip.placement	todo	["auto", "bottom", "left", "right", "top"]	{}	
+table	fieldConfig.defaults.custom.minWidth	done	[40]	{}	
+table	fieldConfig.defaults.custom.sortable	done	[false]	{}	
+table	fieldConfig.defaults.custom.styleField	done	["note"]	{}	
+table	fieldConfig.defaults.custom.tooltip.field	done	["city"]	{}	
+table	fieldConfig.defaults.custom.tooltip.placement	done	["top", "left"]	{"fieldConfig.defaults.custom.tooltip.field": "city"}	
 table	fieldConfig.defaults.custom.width	done	[1]	{}	
-table	fieldConfig.defaults.custom.wrapHeaderText	todo	[true, false]	{}	
-table	fieldConfig.defaults.custom.wrapText	todo	[true, false]	{}	
+table	fieldConfig.defaults.custom.wrapHeaderText	done	[true]	{}	
+table	fieldConfig.defaults.custom.wrapText	done	[true]	{}	
 table	fieldConfig.defaults.decimals	done	[3]	{}	
 table	fieldConfig.defaults.displayName	done	["zzname"]	{}	
-table	fieldConfig.defaults.fieldMinMax	todo	[true]	{}	
-table	fieldConfig.defaults.filterable	todo	[true]	{}	
+table	fieldConfig.defaults.fieldMinMax	done	[true]	{"fieldConfig.defaults.custom.cellOptions.type": "gauge"}	
+table	fieldConfig.defaults.filterable	done	[true]	{}	
 table	fieldConfig.defaults.links	done	[[{"title": "zzlink", "url": "https://example.com/zz"}]]	{}	
 table	fieldConfig.defaults.mappings#range	done	[[{"type": "range", "options": {"from": 0, "to": 1000, "result": {"text": "zzrange", "color": "red"}}}]]	{}	
 table	fieldConfig.defaults.mappings#regex	done	[[{"type": "regex", "options": {"pattern": ".*", "result": {"text": "zzregex", "color": "red"}}}]]	{}	
-table	fieldConfig.defaults.mappings#special	todo	[[{"type": "special", "options": {"match": "null", "result": {"text": "zznull", "color": "red"}}}]]	{}	
+table	fieldConfig.defaults.mappings#special	done	[[{"type": "special", "options": {"match": "null", "result": {"text": "zznull", "color": "red"}}}]]	{}	
 table	fieldConfig.defaults.mappings#value	done	[[{"type": "value", "options": {"3": {"text": "zzthree", "color": "red"}, "web": {"text": "zzweb"}}}]]	{}	
-table	fieldConfig.defaults.max	todo	[900]	{}	
-table	fieldConfig.defaults.min	todo	[-900]	{}	
-table	fieldConfig.defaults.noValue	todo	["zzempty"]	{}	
-table	fieldConfig.defaults.thresholds.mode	todo	["percentage"]	{}	
-table	fieldConfig.defaults.thresholds.steps	done	[[{"color": "green", "value": null}, {"color": "red", "value": 5}]]	{}	
+table	fieldConfig.defaults.max	done	[900]	{"fieldConfig.defaults.custom.cellOptions.type": "gauge"}	
+table	fieldConfig.defaults.min	done	[-900]	{"fieldConfig.defaults.custom.cellOptions.type": "gauge"}	
+table	fieldConfig.defaults.noValue	done	["zzempty"]	{}	
+table	fieldConfig.defaults.thresholds.mode	done	["percentage"]	{"fieldConfig.defaults.custom.cellOptions.type": "color-text", "fieldConfig.defaults.thresholds.steps": [{"color": "green", "value": null}, {"color": "red", "value": 5}]}	
+table	fieldConfig.defaults.thresholds.steps	done	[[{"color": "green", "value": null}, {"color": "red", "value": 5}]]	{"fieldConfig.defaults.custom.cellOptions.type": "color-text"}	
 table	fieldConfig.defaults.unit	done	["ms"]	{}	
 table	options.cellHeight	done	["lg"]	{}	
-table	options.disableKeyboardEvents	todo	[true, false]	{}	
+table	options.disableKeyboardEvents	n/a	[true, false]	{}	The upstream table panel never reads it.
 table	options.enablePagination	done	[true]	{}	
-table	options.frameIndex	todo	[0, 1, 3, 40]	{}	
+table	options.frameIndex	done	[1]	{"targets.1": {"refId": "B", "scenarioId": "raw_frame", "rawFrameContent": "[{\"schema\": {\"fields\": [{\"name\": \"zzb\", \"type\": \"number\"}]}, \"data\": {\"values\": [[42]]}}]"}}	
 table	options.frozenColumns.left	done	[1]	{}	
-table	options.hoverOverflow	todo	[true, false]	{}	
-table	options.maxRowHeight	todo	[0, 1, 3, 40]	{}	
-table	options.pageSize	todo	[0, 1, 3, 40]	{}	
-table	options.showColumnsSidebar	todo	[true, false]	{}	
+table	options.hoverOverflow	n/a	[true, false]	{}	The upstream table panel never reads it, only the logs table does.
+table	options.maxRowHeight	done	[40]	{}	
+table	options.pageSize	done	[1]	{"options.enablePagination": true}	
+table	options.showColumnsSidebar	done	[true]	{}	
 table	options.showHeader	done	[false]	{}	
-table	options.showRowNumbers	todo	[true, false]	{}	
-table	options.showTypeIcons	todo	[true, false]	{}	
-table	options.sortBy.0.desc	todo	[true, false]	{}	
-table	options.sortBy.0.displayName	todo	["zz", "max", "1h"]	{}	
-table	options.zebraStriping	todo	[true, false]	{}	
+table	options.showRowNumbers	done	[true]	{}	
+table	options.showTypeIcons	done	[true]	{}	
+table	options.sortBy.0.desc	done	[true]	{"options.sortBy.0.displayName": "orders"}	
+table	options.sortBy.0.displayName	done	["orders"]	{}	
+table	options.zebraStriping	done	[true]	{}	
 text	options.code.language	todo	["go", "html", "json", "markdown", "plaintext", "sql", "typescript", "xml", "yaml"]	{}	
 text	options.code.showLineNumbers	todo	[true, false]	{}	
 text	options.code.showMiniMap	todo	[true, false]	{}	

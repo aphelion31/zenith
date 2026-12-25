@@ -61,7 +61,7 @@
 			{
 				"refId": "A",
 				"scenarioId": "raw_frame",
-				"rawFrameContent": "[{\"schema\": {\"name\": \"\", \"fields\": [{\"name\": \"city\", \"type\": \"string\"}, {\"name\": \"orders\", \"type\": \"number\"}, {\"name\": \"price\", \"type\": \"number\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"data\": {\"values\": [[\"Bandung\", \"Medan\", \"web\"], [12, 3, 25], [120.5, 80.25, null], [true, false, true]]}}]"
+				"rawFrameContent": "[{\"schema\": {\"name\": \"\", \"fields\": [{\"name\": \"city\", \"type\": \"string\"}, {\"name\": \"orders\", \"type\": \"number\"}, {\"name\": \"price\", \"type\": \"number\"}, {\"name\": \"open\", \"type\": \"boolean\"}, {\"name\": \"note\", \"type\": \"string\"}]}, \"data\": {\"values\": [[\"Bandung\", \"Medan\", \"web\"], [12, 3, 25], [120.5, 80.25, null], [true, false, true], [\"/logo.png\", \"**bold** a,b\", \"{\\\"color\\\":\\\"red\\\",\\\"a\\\":1}\"]]}}]"
 			}
 		]
 	},
