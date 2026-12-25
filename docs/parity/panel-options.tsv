@@ -38,11 +38,11 @@ barchart	fieldConfig.defaults.color.fixedColor	todo	["red"]	{}
 barchart	fieldConfig.defaults.color.mode	done	["fixed"]	{}	
 barchart	fieldConfig.defaults.color.seriesBy	todo	["max", "min"]	{}	
 barchart	fieldConfig.defaults.custom.axisBorderShow	todo	[true, false]	{}	
-barchart	fieldConfig.defaults.custom.axisCenteredZero	done	[true]	{}	
+barchart	fieldConfig.defaults.custom.axisCenteredZero	drawn	[true]	{}	
 barchart	fieldConfig.defaults.custom.axisColorMode	todo	["series", "text"]	{}	
 barchart	fieldConfig.defaults.custom.axisGridShow	todo	[true, false]	{}	
 barchart	fieldConfig.defaults.custom.axisLabel	done	["zz"]	{}	
-barchart	fieldConfig.defaults.custom.axisPlacement	done	["hidden"]	{}	
+barchart	fieldConfig.defaults.custom.axisPlacement	drawn	["hidden"]	{}	
 barchart	fieldConfig.defaults.custom.axisSoftMax	todo	[0, 1, 3, 40]	{}	
 barchart	fieldConfig.defaults.custom.axisSoftMin	todo	[0, 1, 3, 40]	{}	
 barchart	fieldConfig.defaults.custom.axisWidth	todo	[0, 1, 3, 40]	{}	
@@ -50,11 +50,11 @@ barchart	fieldConfig.defaults.custom.fillOpacity	done	[1]	{}
 barchart	fieldConfig.defaults.custom.gradientMode	todo	["hue", "none", "opacity", "scheme"]	{}	
 barchart	fieldConfig.defaults.custom.hideFrom.legend	todo	[true, false]	{}	
 barchart	fieldConfig.defaults.custom.hideFrom.tooltip	todo	[true, false]	{}	
-barchart	fieldConfig.defaults.custom.hideFrom.viz	done	[true]	{}	
+barchart	fieldConfig.defaults.custom.hideFrom.viz	drawn	[true]	{}	
 barchart	fieldConfig.defaults.custom.lineWidth	todo	[0, 1, 3, 40]	{}	
 barchart	fieldConfig.defaults.custom.scaleDistribution.linearThreshold	todo	[0, 1, 3, 40]	{}	
 barchart	fieldConfig.defaults.custom.scaleDistribution.log	todo	[0, 1, 3, 40]	{}	
-barchart	fieldConfig.defaults.custom.scaleDistribution.type	done	["log"]	{}	
+barchart	fieldConfig.defaults.custom.scaleDistribution.type	drawn	["log"]	{}	
 barchart	fieldConfig.defaults.custom.thresholdsStyle.mode	todo	["area", "dashed", "dashed+area", "line", "line+area", "off", "series"]	{}	
 barchart	fieldConfig.defaults.decimals	done	[3]	{}	
 barchart	fieldConfig.defaults.displayName	done	["zzname"]	{}	
@@ -77,13 +77,13 @@ barchart	options.colorByField	todo	["#ff0000", "red"]	{}
 barchart	options.fullHighlight	done	[true]	{}	
 barchart	options.groupWidth	done	[0]	{}	
 barchart	options.legend.asTable	todo	[true, false]	{}	
-barchart	options.legend.calcs	done	[["zz"]]	{}	
+barchart	options.legend.calcs	drawn	[["zz"]]	{}	
 barchart	options.legend.displayMode	done	["hidden"]	{}	
 barchart	options.legend.isVisible	todo	[true, false]	{}	
 barchart	options.legend.limit	todo	[0, 1, 3, 40]	{}	
 barchart	options.legend.overflow	todo	["ellipsis", "wrap"]	{}	
 barchart	options.legend.placement	done	["right"]	{}	
-barchart	options.legend.showLegend	done	[false]	{}	
+barchart	options.legend.showLegend	drawn	[false]	{}	
 barchart	options.legend.sortBy	todo	["zz", "max", "1h"]	{}	
 barchart	options.legend.sortDesc	todo	[true, false]	{}	
 barchart	options.legend.width	todo	[0, 1, 3, 40]	{}	
@@ -148,7 +148,7 @@ bargauge	options.sizing	todo	["auto", "manual"]	{}
 bargauge	options.text.percentSize	todo	[0, 1, 3, 40]	{}	
 bargauge	options.text.titleSize	done	[0]	{}	
 bargauge	options.text.valueSize	done	[0]	{}	
-bargauge	options.textMode	done	["name"]	{}	
+bargauge	options.textMode	drawn	["name"]	{}	
 bargauge	options.valueMode	done	["hidden"]	{}	
 candlestick	fieldConfig.defaults.actions	todo	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
 candlestick	fieldConfig.defaults.color.fixedColor	todo	["red"]	{}	
@@ -193,7 +193,7 @@ candlestick	fieldConfig.defaults.custom.stacking.group	todo	["zz", "max", "1h"]	
 candlestick	fieldConfig.defaults.custom.stacking.mode	todo	["none", "normal", "percent"]	{}	
 candlestick	fieldConfig.defaults.custom.thresholdsStyle.mode	todo	["area", "dashed", "dashed+area", "line", "line+area", "off", "series"]	{}	
 candlestick	fieldConfig.defaults.custom.transform	todo	["constant", "negative-Y"]	{}	
-candlestick	fieldConfig.defaults.decimals	done	[3]	{}	
+candlestick	fieldConfig.defaults.decimals	drawn	[3]	{}	
 candlestick	fieldConfig.defaults.displayName	todo	["zzname"]	{}	
 candlestick	fieldConfig.defaults.fieldMinMax	todo	[true]	{}	
 candlestick	fieldConfig.defaults.filterable	todo	[true]	{}	
@@ -244,7 +244,7 @@ canvas	fieldConfig.defaults.actions	todo	[[{"type": "fetch", "title": "zzact", "
 canvas	fieldConfig.defaults.color.fixedColor	todo	["red"]	{}	
 canvas	fieldConfig.defaults.color.mode	todo	["fixed", "palette-classic", "thresholds", "continuous-GrYlRd", "shades", "palette-classic-by-name"]	{}	
 canvas	fieldConfig.defaults.color.seriesBy	todo	["max", "min"]	{}	
-canvas	fieldConfig.defaults.decimals	done	[3]	{}	
+canvas	fieldConfig.defaults.decimals	drawn	[3]	{}	
 canvas	fieldConfig.defaults.displayName	todo	["zzname"]	{}	
 canvas	fieldConfig.defaults.fieldMinMax	todo	[true]	{}	
 canvas	fieldConfig.defaults.filterable	todo	[true]	{}	
@@ -407,16 +407,16 @@ gauge	options.shape	done	["circle"]	{}
 gauge	options.showThresholdLabels	todo	[true, false]	{}	
 gauge	options.showThresholdMarkers	todo	[true, false]	{}	
 gauge	options.sizing	todo	["auto", "manual"]	{}	
-gauge	options.sparkline	done	[true]	{}	
+gauge	options.sparkline	drawn	[true]	{}	
 gauge	options.text.percentSize	todo	[0, 1, 3, 40]	{}	
 gauge	options.text.titleSize	done	[0]	{}	
 gauge	options.text.valueSize	done	[0]	{}	
-gauge	options.textMode	done	["value"]	{}	
+gauge	options.textMode	drawn	["value"]	{}	
 geomap	fieldConfig.defaults.actions	todo	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
 geomap	fieldConfig.defaults.color.fixedColor	todo	["red"]	{}	
 geomap	fieldConfig.defaults.color.mode	todo	["fixed", "palette-classic", "thresholds", "continuous-GrYlRd", "shades", "palette-classic-by-name"]	{}	
 geomap	fieldConfig.defaults.color.seriesBy	todo	["max", "min"]	{}	
-geomap	fieldConfig.defaults.decimals	done	[3]	{}	
+geomap	fieldConfig.defaults.decimals	drawn	[3]	{}	
 geomap	fieldConfig.defaults.displayName	todo	["zzname"]	{}	
 geomap	fieldConfig.defaults.fieldMinMax	todo	[true]	{}	
 geomap	fieldConfig.defaults.filterable	todo	[true]	{}	
@@ -443,7 +443,7 @@ geomap	options.basemap.location.wkt	todo	["zz", "max", "1h"]	{}
 geomap	options.basemap.name	todo	["zz", "max", "1h"]	{}	
 geomap	options.basemap.opacity	todo	[0, 1, 3, 40]	{}	
 geomap	options.basemap.tooltip	todo	[true, false]	{}	
-geomap	options.basemap.type	done	["zz"]	{}	
+geomap	options.basemap.type	drawn	["zz"]	{}	
 geomap	options.controls.mouseWheelZoom	done	[false]	{}	
 geomap	options.controls.showAttribution	todo	[true, false]	{}	
 geomap	options.controls.showDebug	done	[true]	{}	
@@ -454,8 +454,8 @@ geomap	options.layers.0.config	todo	[]	{}
 geomap	options.layers.0.filterData	todo	[]	{}	
 geomap	options.layers.0.location.gazetteer	todo	["zz", "max", "1h"]	{}	
 geomap	options.layers.0.location.geohash	todo	["zz", "max", "1h"]	{}	
-geomap	options.layers.0.location.latitude	done	["zz"]	{}	
-geomap	options.layers.0.location.longitude	done	["zz"]	{}	
+geomap	options.layers.0.location.latitude	drawn	["zz"]	{}	
+geomap	options.layers.0.location.longitude	drawn	["zz"]	{}	
 geomap	options.layers.0.location.lookup	todo	["zz", "max", "1h"]	{}	
 geomap	options.layers.0.location.mode	todo	["auto", "coords", "geohash", "lookup"]	{}	
 geomap	options.layers.0.location.wkt	todo	["zz", "max", "1h"]	{}	
@@ -653,7 +653,7 @@ logs	options.onNewLogsReceived	n/a	[]	{}	A function or object of code that embed
 logs	options.prettifyLogMessage	done	[true]	{}	
 logs	options.setDisplayedFields	n/a	[]	{}	A function or object of code that embeds the panel, never part of a saved dashboard
 logs	options.showCommonLabels	todo	[true, false]	{}	
-logs	options.showControls	done	[true]	{}	
+logs	options.showControls	drawn	[true]	{}	
 logs	options.showFieldSelector	todo	[true, false]	{}	
 logs	options.showLabels	todo	[true, false]	{}	
 logs	options.showLevel	done	[false]	{}	
@@ -734,7 +734,7 @@ piechart	fieldConfig.defaults.color.mode	done	["fixed"]	{}
 piechart	fieldConfig.defaults.color.seriesBy	todo	["max", "min"]	{}	
 piechart	fieldConfig.defaults.custom.hideFrom.legend	todo	[true, false]	{}	
 piechart	fieldConfig.defaults.custom.hideFrom.tooltip	todo	[true, false]	{}	
-piechart	fieldConfig.defaults.custom.hideFrom.viz	done	[true]	{}	
+piechart	fieldConfig.defaults.custom.hideFrom.viz	drawn	[true]	{}	
 piechart	fieldConfig.defaults.decimals	done	[3]	{}	
 piechart	fieldConfig.defaults.displayName	done	["zzname"]	{}	
 piechart	fieldConfig.defaults.fieldMinMax	todo	[true]	{}	
@@ -758,7 +758,7 @@ piechart	options.legend.isVisible	todo	[true, false]	{}
 piechart	options.legend.limit	todo	[0, 1, 3, 40]	{}	
 piechart	options.legend.overflow	todo	["ellipsis", "wrap"]	{}	
 piechart	options.legend.placement	done	["bottom"]	{}	
-piechart	options.legend.showLegend	done	[false]	{}	
+piechart	options.legend.showLegend	drawn	[false]	{}	
 piechart	options.legend.sortBy	todo	["zz", "max", "1h"]	{}	
 piechart	options.legend.sortDesc	todo	[true, false]	{}	
 piechart	options.legend.values	done	[["percent"]]	{}	
@@ -776,7 +776,7 @@ piechart	options.text.valueSize	todo	[0, 1, 3, 40]	{}
 piechart	options.tooltip.hideZeros	todo	[true, false]	{}	
 piechart	options.tooltip.maxHeight	todo	[0, 1, 3, 40]	{}	
 piechart	options.tooltip.maxWidth	todo	[0, 1, 3, 40]	{}	
-piechart	options.tooltip.mode	done	["none"]	{}	
+piechart	options.tooltip.mode	drawn	["none"]	{}	
 piechart	options.tooltip.sort	todo	["asc", "desc", "none"]	{}	
 stat	fieldConfig.defaults.actions	todo	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
 stat	fieldConfig.defaults.color.fixedColor	todo	["red"]	{}	
@@ -856,12 +856,12 @@ state-timeline	options.annotations.regions.opacity	todo	[0, 1, 3, 40]	{}
 state-timeline	options.insertNulls	done	[1]	{}	
 state-timeline	options.legend.asTable	todo	[true, false]	{}	
 state-timeline	options.legend.calcs	todo	[["zz"], ["max"], ["1h"]]	{}	
-state-timeline	options.legend.displayMode	done	["hidden"]	{}	
+state-timeline	options.legend.displayMode	drawn	["hidden"]	{}	
 state-timeline	options.legend.isVisible	todo	[true, false]	{}	
 state-timeline	options.legend.limit	todo	[0, 1, 3, 40]	{}	
 state-timeline	options.legend.overflow	todo	["ellipsis", "wrap"]	{}	
 state-timeline	options.legend.placement	todo	["bottom", "right"]	{}	
-state-timeline	options.legend.showLegend	done	[false]	{}	
+state-timeline	options.legend.showLegend	drawn	[false]	{}	
 state-timeline	options.legend.sortBy	todo	["zz", "max", "1h"]	{}	
 state-timeline	options.legend.sortDesc	todo	[true, false]	{}	
 state-timeline	options.legend.width	todo	[0, 1, 3, 40]	{}	
@@ -897,7 +897,7 @@ status-history	fieldConfig.defaults.custom.lineWidth	todo	[0, 1, 3, 40]	{}
 status-history	fieldConfig.defaults.custom.scaleDistribution.linearThreshold	todo	[0, 1, 3, 40]	{}	
 status-history	fieldConfig.defaults.custom.scaleDistribution.log	todo	[0, 1, 3, 40]	{}	
 status-history	fieldConfig.defaults.custom.scaleDistribution.type	todo	["linear", "log", "ordinal", "symlog"]	{}	
-status-history	fieldConfig.defaults.decimals	done	[3]	{}	
+status-history	fieldConfig.defaults.decimals	drawn	[3]	{}	
 status-history	fieldConfig.defaults.displayName	todo	["zzname"]	{}	
 status-history	fieldConfig.defaults.fieldMinMax	todo	[true]	{}	
 status-history	fieldConfig.defaults.filterable	todo	[true]	{}	
@@ -943,7 +943,7 @@ table	fieldConfig.defaults.color.mode	done	["fixed"]	{}
 table	fieldConfig.defaults.color.seriesBy	todo	["max", "min"]	{}	
 table	fieldConfig.defaults.custom.align	done	["left"]	{}	
 table	fieldConfig.defaults.custom.cellOptions	todo	[]	{}	
-table	fieldConfig.defaults.custom.displayMode	done	["color-background"]	{}	
+table	fieldConfig.defaults.custom.displayMode	drawn	["color-background"]	{}	
 table	fieldConfig.defaults.custom.filterable	done	[true]	{}	
 table	fieldConfig.defaults.custom.footer.reducers	done	[["zz"]]	{}	
 table	fieldConfig.defaults.custom.hideFrom.legend	todo	[true, false]	{}	
@@ -993,10 +993,10 @@ table	options.zebraStriping	todo	[true, false]	{}
 text	options.code.language	todo	["go", "html", "json", "markdown", "plaintext", "sql", "typescript", "xml", "yaml"]	{}	
 text	options.code.showLineNumbers	todo	[true, false]	{}	
 text	options.code.showMiniMap	todo	[true, false]	{}	
-text	options.content	done	["zz"]	{}	
+text	options.content	drawn	["zz"]	{}	
 text	options.css	todo	["zz", "max", "1h"]	{}	
 text	options.frameIndex	todo	[0, 1, 3, 40]	{}	
-text	options.mode	done	["code"]	{}	
+text	options.mode	drawn	["code"]	{}	
 text	options.pageSize	todo	[0, 1, 3, 40]	{}	
 text	options.renderMode	todo	["once", "perRow"]	{}	
 timeseries	fieldConfig.defaults.actions	todo	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
@@ -1022,7 +1022,7 @@ timeseries	fieldConfig.defaults.custom.fillOpacity	done	[1]	{}
 timeseries	fieldConfig.defaults.custom.gradientMode	todo	["hue", "none", "opacity", "scheme"]	{}	
 timeseries	fieldConfig.defaults.custom.hideFrom.legend	todo	[true, false]	{}	
 timeseries	fieldConfig.defaults.custom.hideFrom.tooltip	todo	[true, false]	{}	
-timeseries	fieldConfig.defaults.custom.hideFrom.viz	done	[true]	{}	
+timeseries	fieldConfig.defaults.custom.hideFrom.viz	drawn	[true]	{}	
 timeseries	fieldConfig.defaults.custom.insertNulls	todo	[0, 1, 3, 40]	{}	
 timeseries	fieldConfig.defaults.custom.lineColor	todo	["#ff0000", "red"]	{}	
 timeseries	fieldConfig.defaults.custom.lineInterpolation	done	["smooth"]	{}	
@@ -1037,7 +1037,7 @@ timeseries	fieldConfig.defaults.custom.scaleDistribution.log	todo	[0, 1, 3, 40]	
 timeseries	fieldConfig.defaults.custom.scaleDistribution.type	done	["log"]	{}	
 timeseries	fieldConfig.defaults.custom.showPoints	done	["never"]	{}	
 timeseries	fieldConfig.defaults.custom.showValues	todo	[true, false]	{}	
-timeseries	fieldConfig.defaults.custom.spanNulls	done	[0]	{}	
+timeseries	fieldConfig.defaults.custom.spanNulls	drawn	[0]	{}	
 timeseries	fieldConfig.defaults.custom.stacking.group	todo	["zz", "max", "1h"]	{}	
 timeseries	fieldConfig.defaults.custom.stacking.mode	done	["normal"]	{}	
 timeseries	fieldConfig.defaults.custom.thresholdsStyle.mode	todo	["area", "dashed", "dashed+area", "line", "line+area", "off", "series"]	{}	
@@ -1071,7 +1071,7 @@ timeseries	options.legend.isVisible	todo	[true, false]	{}
 timeseries	options.legend.limit	todo	[0, 1, 3, 40]	{}	
 timeseries	options.legend.overflow	todo	["ellipsis", "wrap"]	{}	
 timeseries	options.legend.placement	done	["right"]	{}	
-timeseries	options.legend.showLegend	done	[false]	{}	
+timeseries	options.legend.showLegend	drawn	[false]	{}	
 timeseries	options.legend.sortBy	todo	["zz", "max", "1h"]	{}	
 timeseries	options.legend.sortDesc	todo	[true, false]	{}	
 timeseries	options.legend.width	todo	[0, 1, 3, 40]	{}	
@@ -1115,8 +1115,8 @@ trend	fieldConfig.defaults.custom.insertNulls	todo	[0, 1, 3, 40]	{}
 trend	fieldConfig.defaults.custom.lineColor	todo	["#ff0000", "red"]	{}	
 trend	fieldConfig.defaults.custom.lineInterpolation	todo	["linear", "smooth", "stepAfter", "stepBefore"]	{}	
 trend	fieldConfig.defaults.custom.lineStyle.dash	todo	[[0], [1], [3], [40]]	{}	
-trend	fieldConfig.defaults.custom.lineStyle.fill	done	["solid"]	{}	
-trend	fieldConfig.defaults.custom.lineWidth	done	[0]	{}	
+trend	fieldConfig.defaults.custom.lineStyle.fill	drawn	["solid"]	{}	
+trend	fieldConfig.defaults.custom.lineWidth	drawn	[0]	{}	
 trend	fieldConfig.defaults.custom.pointColor	todo	["#ff0000", "red"]	{}	
 trend	fieldConfig.defaults.custom.pointSize	todo	[0, 1, 3, 40]	{}	
 trend	fieldConfig.defaults.custom.pointSymbol	todo	["zz", "max", "1h"]	{}	
@@ -1130,7 +1130,7 @@ trend	fieldConfig.defaults.custom.stacking.group	todo	["zz", "max", "1h"]	{}
 trend	fieldConfig.defaults.custom.stacking.mode	todo	["none", "normal", "percent"]	{}	
 trend	fieldConfig.defaults.custom.thresholdsStyle.mode	todo	["area", "dashed", "dashed+area", "line", "line+area", "off", "series"]	{}	
 trend	fieldConfig.defaults.custom.transform	todo	["constant", "negative-Y"]	{}	
-trend	fieldConfig.defaults.decimals	done	[3]	{}	
+trend	fieldConfig.defaults.decimals	drawn	[3]	{}	
 trend	fieldConfig.defaults.displayName	todo	["zzname"]	{}	
 trend	fieldConfig.defaults.fieldMinMax	todo	[true]	{}	
 trend	fieldConfig.defaults.filterable	todo	[true]	{}	
@@ -1182,16 +1182,16 @@ xychart	fieldConfig.defaults.custom.hideFrom.viz	todo	[true, false]	{}
 xychart	fieldConfig.defaults.custom.lineStyle.dash	todo	[[0], [1], [3], [40]]	{}	
 xychart	fieldConfig.defaults.custom.lineStyle.fill	todo	["solid", "dash", "dot", "square", "accessible"]	{}	
 xychart	fieldConfig.defaults.custom.lineWidth	todo	[0, 1, 3, 40]	{}	
-xychart	fieldConfig.defaults.custom.pointShape	done	["circle"]	{}	
-xychart	fieldConfig.defaults.custom.pointSize.fixed	done	[0]	{}	
+xychart	fieldConfig.defaults.custom.pointShape	drawn	["circle"]	{}	
+xychart	fieldConfig.defaults.custom.pointSize.fixed	drawn	[0]	{}	
 xychart	fieldConfig.defaults.custom.pointSize.max	todo	[0, 1, 3, 40]	{}	
 xychart	fieldConfig.defaults.custom.pointSize.min	todo	[0, 1, 3, 40]	{}	
 xychart	fieldConfig.defaults.custom.pointStrokeWidth	todo	[0, 1, 3, 40]	{}	
 xychart	fieldConfig.defaults.custom.scaleDistribution.linearThreshold	todo	[0, 1, 3, 40]	{}	
 xychart	fieldConfig.defaults.custom.scaleDistribution.log	todo	[0, 1, 3, 40]	{}	
 xychart	fieldConfig.defaults.custom.scaleDistribution.type	todo	["linear", "log", "ordinal", "symlog"]	{}	
-xychart	fieldConfig.defaults.custom.show	done	["lines"]	{}	
-xychart	fieldConfig.defaults.decimals	done	[3]	{}	
+xychart	fieldConfig.defaults.custom.show	drawn	["lines"]	{}	
+xychart	fieldConfig.defaults.decimals	drawn	[3]	{}	
 xychart	fieldConfig.defaults.displayName	todo	["zzname"]	{}	
 xychart	fieldConfig.defaults.fieldMinMax	todo	[true]	{}	
 xychart	fieldConfig.defaults.filterable	todo	[true]	{}	
