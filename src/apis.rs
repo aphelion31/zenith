@@ -19,6 +19,7 @@ use sqlx::PgPool;
 mod folders;
 mod search;
 mod status;
+pub(crate) use status::refusals;
 mod trash;
 
 use crate::{
@@ -152,7 +153,7 @@ pub fn namespace(org_id: i64) -> String {
     }
 }
 
-fn within(me: &Session, asked: &str) -> Result<(), Error> {
+pub(crate) fn within(me: &Session, asked: &str) -> Result<(), Error> {
     if asked == namespace(me.org_id) {
         return Ok(());
     }

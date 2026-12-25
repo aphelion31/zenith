@@ -8,6 +8,7 @@
 pub(crate) mod connections;
 mod hosts;
 mod jobs;
+mod provisioning;
 mod smart;
 
 use std::{
@@ -648,7 +649,14 @@ async fn apply(pool: &PgPool, sync: &Repository, limits: &Limits) -> Result<Stri
             continue;
         }
         let folder = Some(sync.folder.as_str()).filter(|folder| !folder.is_empty());
-        let save = dashboards::provision(me.clone(), pool.clone(), board, folder, None);
+        // A repository of upstream's page has its folder under its own name.
+        let uid: Option<String> = sqlx::query_scalar("SELECT name FROM git_sync WHERE id = $1 AND folder <> ''")
+            .bind(sync.id)
+            .fetch_optional(pool)
+            .await
+            .map_err(|_| "The database did not answer")?
+            .flatten();
+        let save = dashboards::provision(me.clone(), pool.clone(), board, folder, uid.as_deref());
         match tokio::time::timeout(limits.timeout, save).await {
             Ok(Ok(())) => saved += 1,
             Ok(Err(error)) => {
@@ -718,12 +726,17 @@ async fn prune(pool: &PgPool, me: &Session, id: i64, keep: &[String]) -> Result<
 /// One read, its outcome kept with the repository.
 async fn sync(pool: &PgPool, found: &Repository, limits: &Limits) -> Result<(), sqlx::Error> {
     let job = jobs::start(pool, found.id, "pull").await?;
+    run_pull(pool, found, limits, job).await
+}
+
+async fn run_pull(pool: &PgPool, found: &Repository, limits: &Limits, job: i64) -> Result<(), sqlx::Error> {
     let done = apply(pool, found, limits).await;
     jobs::finish(pool, job, &done).await?;
     let result = done.unwrap_or_else(|problem| problem);
     sqlx::query(
         "UPDATE git_sync SET last_run = now(), last_result = $2,
-             next_run = now() + make_interval(mins => interval_minutes)
+             next_run = CASE WHEN spec->'sync'->>'enabled' = 'false' THEN 'infinity'::timestamptz
+                 ELSE now() + make_interval(mins => interval_minutes) END
          WHERE id = $1",
     )
     .bind(found.id)
@@ -841,6 +854,7 @@ pub struct Push {
 
 pub fn router() -> Router<AppState> {
     Router::new()
+        .merge(provisioning::router())
         .route("/api/git-connections", get(connections::list).post(connections::create))
         .route("/api/git-connections/{name}", delete(connections::remove))
         .route("/api/git-connections/{name}/authorize", get(connections::authorize))
