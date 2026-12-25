@@ -223,6 +223,7 @@ pub async fn setup(pool: &PgPool) {
     const ADMIN: Option<&str> = Some("superadmin");
     let team = json!({ "name": format!("{MARK}-team") });
     let source = json!({ "name": format!("{MARK}-source"), "uid": "mk", "type": "prometheus",
+        "basicAuth": true, "basicAuthUser": "tenant",
         "url": "http://127.0.0.1:1" });
     let folder = json!({ "uid": "mk", "title": format!("{MARK}-folder") });
     let board = json!({ "folderUid": "mk",
