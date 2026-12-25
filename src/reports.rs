@@ -65,6 +65,12 @@ pub(crate) struct Spec {
     options: Value,
     state: String,
     enable_dashboard_url: bool,
+    /// Attaches the numbers, like `csv` among the formats.
+    enable_csv: bool,
+    /// How sharp the drawn dashboards are, 1 to 3.
+    scale_factor: u32,
+    /// Further links the mail ends with.
+    urls: Vec<String>,
 }
 
 #[derive(Default, Deserialize, Serialize)]
@@ -249,6 +255,7 @@ impl Row {
     fn view(self) -> Value {
         let mut view = self.spec;
         view["id"] = json!(self.id);
+        view["uid"] = json!(self.id.to_string());
         view["orgId"] = json!(self.org_id);
         view["userId"] = json!(self.user_id);
         view["created"] = json!(self.created);
@@ -473,7 +480,7 @@ async fn compose(pool: &PgPool, org_id: i64, spec: &Spec, to: &str) -> Result<Ma
             } else {
                 &item.time_range
             };
-            match picture(pool, org_id, item, range).await {
+            match picture(pool, org_id, item, range, spec.scale_factor).await {
                 Ok(png) => pictures.push(png),
                 // The PDF still has the numbers, and says why the drawing is missing.
                 Err(error) if !as_image => all.push(failed(item.dashboard.uid.clone(), &error.to_string())),
@@ -485,13 +492,16 @@ async fn compose(pool: &PgPool, org_id: i64, spec: &Spec, to: &str) -> Result<Ma
         let file = pdf(&spec.name, &pictures, &all, landscape)?;
         attachments.push(("report.pdf".into(), "application/pdf", file));
     }
-    if wants("csv") {
+    if wants("csv") || spec.enable_csv {
         attachments.push(("report.csv".into(), "text/csv; charset=utf-8", csv(&all).into_bytes()));
     }
     if as_image {
         for (n, png) in pictures.into_iter().enumerate() {
             attachments.push((format!("dashboard-{}.png", n + 1), "image/png", png));
         }
+    }
+    for url in &spec.urls {
+        body += &format!("\n{url}");
     }
     Ok(Mail {
         to,
@@ -506,7 +516,7 @@ async fn compose(pool: &PgPool, org_id: i64, spec: &Spec, to: &str) -> Result<Ma
 }
 
 /// A whole dashboard as PNG, with the permissions a report's tables are read with.
-async fn picture(pool: &PgPool, org_id: i64, item: &Item, range: &Value) -> Result<Vec<u8>, Error> {
+async fn picture(pool: &PgPool, org_id: i64, item: &Item, range: &Value, scale: u32) -> Result<Vec<u8>, Error> {
     let mut pairs = variables(&item.report_variables)?;
     pairs.extend(["from", "to"].into_iter().filter_map(|key| {
         let value = range[key].as_str().filter(|v| !v.is_empty())?;
@@ -515,7 +525,7 @@ async fn picture(pool: &PgPool, org_id: i64, item: &Item, range: &Value) -> Resu
     let wanted = Wanted {
         width: 1000,
         height: 500,
-        scale: 1,
+        scale: scale.clamp(1, 3),
         dark: false,
         pairs,
     };
@@ -545,6 +555,7 @@ async fn send_now(mail: Mail) -> Result<Json<Value>, Error> {
 #[derive(Default)]
 pub(crate) struct Email {
     id: Value,
+    uid: String,
     emails: String,
     use_emails_from_report: bool,
 }
@@ -556,6 +567,7 @@ pub(crate) async fn email_now(
 ) -> Result<Json<Value>, Error> {
     me.require_org_admin()?;
     let id = asked.id.as_i64().or_else(|| asked.id.as_str()?.parse().ok());
+    let id = id.or_else(|| asked.uid.parse().ok());
     let spec = spec_of(&pool, me.org_id, id.ok_or_else(missing)?).await?;
     let to = if asked.use_emails_from_report {
         &spec.recipients
@@ -852,6 +864,11 @@ struct Render {
     dashboards: String,
     title: Option<String>,
     orientation: Option<String>,
+    #[serde(rename = "scaleFactor")]
+    scale_factor: Option<u32>,
+    /// `false` leaves the pages of numbers out of a PDF that has its drawings.
+    #[serde(rename = "includeTables")]
+    include_tables: Option<bool>,
 }
 
 async fn stored_settings(pool: &PgPool, org_id: i64) -> Result<Settings, Error> {
@@ -908,6 +925,9 @@ async fn csvs(me: Session, State(pool): State<PgPool>, Query(asked): Query<Rende
 
 async fn pdfs(me: Session, State(pool): State<PgPool>, Query(asked): Query<Render>) -> Result<Response, Error> {
     let mut tables = render(&pool, &me, &asked).await?;
+    if asked.include_tables == Some(false) {
+        tables.clear();
+    }
     let mut pictures = Vec::new();
     for uid in asked.dashboards.split(',').filter(|uid| !uid.is_empty()) {
         let item = Item {
@@ -918,7 +938,7 @@ async fn pdfs(me: Session, State(pool): State<PgPool>, Query(asked): Query<Rende
             time_range: Value::Null,
             report_variables: Value::Null,
         };
-        match picture(&pool, me.org_id, &item, &Value::Null).await {
+        match picture(&pool, me.org_id, &item, &Value::Null, asked.scale_factor.unwrap_or(1)).await {
             Ok(png) => pictures.push(png),
             Err(error) => tables.push(failed(uid.to_owned(), &error.to_string())),
         }
@@ -983,7 +1003,11 @@ mod tests {
             .as_i64()
             .unwrap();
         let path = format!("/api/reports/{id}");
-        assert_eq!(root(&pool, "GET", &path, Value::Null).await["name"], "Weekly");
+        let read = root(&pool, "GET", &path, Value::Null).await;
+        assert_eq!(
+            (&read["name"], &read["uid"]),
+            (&json!("Weekly"), &json!(id.to_string()))
+        );
         let found = root(&pool, "GET", "/api/reports/dashboards/d1", Value::Null).await;
         assert_eq!(found.as_array().map(Vec::len), Some(1));
         let mut renamed = report.clone();
@@ -1015,6 +1039,9 @@ mod tests {
         assert!(pdf.contains("/Subtype /Image /Width 1000") && pdf.contains("/P Do"));
         assert!(status == 200 && pdf.starts_with("%PDF-1.4") && pdf.ends_with("%%EOF\n"));
         assert!(pdf.contains("(\\(x\\)) '"), "{pdf}");
+        let drawn = "/api/reports/render/pdfs?dashboards=d1&includeTables=false&scaleFactor=2";
+        let (_, pdf) = text(&pool, drawn).await;
+        assert!(pdf.contains("/Width 2000") && !pdf.contains("Load"), "{pdf}");
         let off = json!({ "pdfDashboardTitleEnabled": false, "pdfTimeRangeEnabled": false });
         root(&pool, "POST", "/api/reports/settings", off).await;
         let found = root(&pool, "GET", "/api/reports/settings", Value::Null).await;
@@ -1048,7 +1075,8 @@ mod tests {
     #[sqlx::test]
     async fn due_reports_are_sent_once_with_their_files(pool: PgPool) {
         board(&pool).await;
-        let report = json!({ "name": "Weekly", "recipients": "a@example.com", "formats": ["pdf", "csv", "image"],
+        let report = json!({ "name": "Weekly", "recipients": "a@example.com", "formats": ["pdf", "image"],
+            "enableCsv": true, "urls": ["https://example.com/runbook"],
             "dashboards": [{ "dashboard": { "uid": "d1" } }],
             "schedule": { "frequency": "weekly", "startDate": "2030-01-01T00:00:00Z" } });
         root(&pool, "POST", "/api/reports", report).await;
@@ -1070,6 +1098,11 @@ mod tests {
             assert_eq!(
                 (sent[0].subject.as_str(), names),
                 ("Weekly", vec!["report.pdf", "report.csv", "dashboard-1.png"])
+            );
+            assert!(
+                sent[0].body.ends_with("https://example.com/runbook"),
+                "{}",
+                sent[0].body
             );
         }
         // An owner who lost the Admin role sends nothing.
