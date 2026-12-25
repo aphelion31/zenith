@@ -170,6 +170,10 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
     for source in sources.as_array().into_iter().flatten() {
         let Some(name) = source["name"].as_str() else { continue };
         let mut item = source.clone();
+        if item["access"] == "proxy" {
+            let uid = item["uid"].as_str().unwrap_or_default();
+            item["url"] = format!("/api/datasources/proxy/uid/{uid}").into();
+        }
         if item["isDefault"] == true {
             default = item["uid"].as_str().unwrap_or_default().to_owned();
         }
