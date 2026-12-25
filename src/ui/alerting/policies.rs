@@ -188,6 +188,10 @@ pub(super) async fn list(
 
 /// Writes a changed tree through the API, which checks it.
 async fn store(pool: PgPool, me: Session, name: &str, tree: Value) -> Result<(), Error> {
+    if name.is_empty() {
+        let (_, old) = self::tree(&pool, &me, "").await?;
+        crate::alerting::provenance::imported_unchanged(&pool, me.org_id, &old, &tree).await?;
+    }
     let tree: Policy = serde_json::from_value(tree)
         .map_err(|_| Error::new(StatusCode::BAD_REQUEST, "The policy could not be read"))?;
     if name.is_empty() {
@@ -230,6 +234,7 @@ async fn apply(pool: PgPool, me: Session, form: &HashMap<String, String>) -> Res
     let action = field("action");
     if action == "reset" {
         crate::alerting::provenance::unlocked(&pool, me.org_id, "policy", "").await?;
+        crate::alerting::provenance::imported_unchanged(&pool, me.org_id, &value, &Value::Null).await?;
         let _ = policies::reset(me, State(pool)).await?;
         return Ok(());
     }

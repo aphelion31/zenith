@@ -748,7 +748,7 @@ async fn webhook(
 /// What is left of each caller's allowance, and when that was counted.
 static CALLERS: LazyLock<Mutex<HashMap<String, (f64, Instant)>>> = LazyLock::new(Default::default);
 
-fn within(caller: String, per_second: f64) -> bool {
+pub(crate) fn within(caller: String, per_second: f64) -> bool {
     let mut callers = CALLERS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     // Forgetting everyone is better than growing without end.
     if callers.len() > 10_000 {

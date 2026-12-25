@@ -13,7 +13,7 @@
     <div>
       <a class="board" href="{{ shell.base.url("/d/") }}{{ l.dashboard_uid }}" translate="no">{{ l.title }}</a>
       <p class="muted"><span>{% if !l.is_enabled %}Paused{% elif l.invited() %}Open to the invited addresses{% else %}Open to anyone with the link{% endif %}</span></p>
-      <p class="muted mono">{{ shell.base.url("/api/public/dashboards/") }}{{ l.access_token }}</p>
+      <p class="muted mono"><a class="link" href="{{ shell.base.url("/public-dashboards/") }}{{ l.access_token }}">{{ shell.base.url("/public-dashboards/") }}{{ l.access_token }}</a></p>
     </div>
     {% if can_edit %}
     <details>
