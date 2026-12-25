@@ -53,6 +53,11 @@
     </select>
     <label for="text{{ loop.index0 }}">Query, formula or input box. Profiles are written as type{labels}</label>
     <textarea class="textarea mono" id="text{{ loop.index0 }}" name="text{{ loop.index0 }}" rows="2" spellcheck="false">{{ c.step.text }}</textarea>
+    {% if !c.inputs.is_empty() %}
+    <details class="custom"><summary>More of this query<span class="sr-only">, {{ c.step.name }}</span></summary><div class="stack">
+      {% let inputs = &c.inputs %}{% include "query_fields.html" %}
+    </div></details>
+    {% endif %}
     <label for="window{{ loop.index0 }}">Look back, or resample step, such as 10m</label>
     <input class="input" id="window{{ loop.index0 }}" name="window{{ loop.index0 }}" value="{{ c.step.window }}">
     <details{% if c.step.source == "__expr__" %} open{% endif %}>

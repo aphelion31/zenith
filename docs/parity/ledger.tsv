@@ -1352,28 +1352,28 @@ contact-point	configure-wecom	done	Group robot as markdown, or text with mention
 contact-point	pager-duty	done	Events API v2 with severity, class, component, group, client, summary and details
 contact-point	webhook-notifier	done	POST or PUT, basic, header or OAuth2 client credentials auth with its own TLS and proxy, custom headers and body template, maxAlerts, HMAC signature, TLS options
 datasource	alertmanager	done
-datasource	aws-cloudwatch	done
-datasource	azure-monitor	done
+datasource	aws-cloudwatch	done	Source form and query boxes on the pages
+datasource	azure-monitor	done	Source form and query boxes on the pages
 datasource	dashboard	done
-datasource	elasticsearch	done
-datasource	google-cloud-monitoring	done
+datasource	elasticsearch	done	Source form and query boxes on the pages
+datasource	google-cloud-monitoring	done	Source form and query boxes on the pages
 datasource	grafana	done
 datasource	grafana-testdata-datasource	done
-datasource	graphite	done
+datasource	graphite	done	Source form and query boxes on the pages
 datasource	influxdb	done
-datasource	jaeger	done
-datasource	loki	done
+datasource	jaeger	done	Source form and query boxes on the pages
+datasource	loki	done	Source form and query boxes on the pages
 datasource	mixed	done
 datasource	mssql	todo	Missing: client, testing it needs the owner to accept the SQL Server container licence
-datasource	mysql	done
-datasource	opentsdb	done
+datasource	mysql	done	Source form and query boxes on the pages
+datasource	opentsdb	done	Source form and query boxes on the pages
 datasource	parca	todo	Missing: client, Parca is queried over gRPC
-datasource	postgres	done
-datasource	prometheus	done
-datasource	pyroscope	done
+datasource	postgres	done	Source form and query boxes on the pages
+datasource	prometheus	done	Source form and query boxes on the pages
+datasource	pyroscope	done	Source form and query boxes on the pages
 datasource	tempo	done	Search streams in Explore with jsonData.streamingEnabled.search, a slice of the range at a time over HTTP
-datasource	testdata	done
-datasource	zipkin	done
+datasource	testdata	done	Source form and query boxes on the pages
+datasource	zipkin	done	Source form and query boxes on the pages
 panel	alertlist	done
 panel	annolist	done
 panel	barchart	done
@@ -1801,7 +1801,7 @@ toggle	awsDatasourcesHttpProxy	done	CloudWatch and SigV4 sources connect through
 toggle	awsDatasourcesTempCredentials	n/a	Signs in through the hosted upstream service, Zenith assumes roles directly
 toggle	azureMonitorDisableLogLimit	done
 toggle	azureMonitorEnableUserAuth	n/a	People sign in through Orbit, which passes no Entra ID token on
-toggle	azureMonitorLogsBuilderEditor	todo	Azure Monitor log queries have no visual builder
+toggle	azureMonitorLogsBuilderEditor	done	Table, columns, conditions, count-by and limit boxes write the KQL
 toggle	azureMonitorPrometheusExemplars	done	Prometheus targets with exemplar show points with trace links on time series panels
 toggle	azureResourcePickerUpdates	n/a	Switches between upstream page designs, Zenith has its own interface
 toggle	cacheConfigUnifiedStorageMigration	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL

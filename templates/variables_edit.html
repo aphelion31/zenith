@@ -12,8 +12,13 @@
   <select class="select" id="type" name="type">
     {% for (value, label) in types %}<option value="{{ value }}" {% if f.kind == *value %}selected{% endif %}>{{ label }}</option>{% endfor %}
   </select>
+  {% if inputs.is_empty() %}
   <label for="query">Query or values</label>
   <textarea class="textarea" id="query" name="query" rows="3" placeholder="label_values(up, job), or values separated by commas, or a source type">{{ f.query }}</textarea>
+  {% else %}
+  <input type="hidden" name="query" value="{{ f.query }}">
+  {% include "query_fields.html" %}
+  {% endif %}
   <label for="source">Data source to ask</label>
   <select class="select" id="source" name="source">
     <option value="">The default source</option>
