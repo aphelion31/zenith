@@ -627,6 +627,39 @@ Links	Links
 Variables	Variablen
 {}, filter {}	{}, filter {}
 label=value	label=value
+label=value, or by label	label=value oder by label
+Ad hoc filters: let viewers split by a label too	Ad-hoc-Filter: Leser dürfen auch nach einem Label aufteilen
+Look up places	Orte nachschlagen
+Field holding the place	Feld mit dem Ort
+Look in	Nachschlagen in
+Countries	Länder
+States of the USA	US-Bundesstaaten
+Airports	Flughäfen
+What the result has	Was das Ergebnis enthält
+Latitude and longitude	Breite und Länge
+A geohash	Ein Geohash
+The name or code of a place	Name oder Code eines Ortes
+Draw lines	Linien zeichnen
+Places come from	Orte stammen aus
+Field with the latitude	Feld mit der Breite
+Field with the longitude	Feld mit der Länge
+Field with the name or code of a place	Feld mit Name oder Code eines Ortes
+Field with a shape, as well-known text	Feld mit einer Form als Well-known Text
+Heading to the next row	Richtung zur nächsten Zeile
+Length in metres	Länge in Metern
+Area in square metres	Fläche in Quadratmetern
+One line through all rows	Eine Linie durch alle Zeilen
+From each row to a second place	Von jeder Zeile zu einem zweiten Ort
+Second place comes from	Zweiter Ort stammt aus
+Second place: field with the latitude	Zweiter Ort: Feld mit der Breite
+Second place: field with the longitude	Zweiter Ort: Feld mit der Länge
+Second place: field with a geohash	Zweiter Ort: Feld mit einem Geohash
+Second place: field with the name or code	Zweiter Ort: Feld mit Name oder Code
+Look the second place up in	Zweiten Ort nachschlagen in
+Keep the points of a moving time range and ask only for the new ones	Punkte eines wandernden Zeitraums behalten und nur die neuen abfragen
+How much of the kept points to ask for again, 10m when empty	Wie viel der behaltenen Punkte erneut abgefragt wird, leer 10m
+Certificate sign-in: certificate, PEM, or a PFX file in base64	Zertifikatsanmeldung: Zertifikat als PEM oder PFX-Datei in Base64
+Certificate sign-in: password of the PFX file	Zertifikatsanmeldung: Passwort der PFX-Datei
 Apply	Anwenden
 Annotations	Annotationen
 Annotations:	Annotationen:
@@ -3022,7 +3055,6 @@ Does not contain	Enthält nicht
 Is one of	Ist eines von
 Is one of: values	Ist eines von: Werte
 Split a field into fields	Ein Feld in Felder aufteilen
-Look up countries	Länder nachschlagen
 Make a table from labels	Tabelle aus Labels bilden
 Split rows into series	Zeilen in Reihen aufteilen
 Reshape series	Reihen umformen
@@ -3043,7 +3075,6 @@ Expression with named groups	Ausdruck mit benannten Gruppen
 Keep only the new fields	Nur die neuen Felder behalten
 JSON path	JSON-Pfad
 Path	Pfad
-Field holding a country	Feld mit einem Land
 Label that names the columns	Label, das die Spalten benennt
 Labels that name the rows	Labels, die die Zeilen benennen
 Fields to split by	Felder zum Aufteilen
@@ -3064,9 +3095,7 @@ Field with the values	Feld mit den Werten
 Use as	Verwenden als
 Do	Aktion
 Add coordinates	Koordinaten hinzufügen
-Add the heading	Richtung hinzufügen
 Field with a geohash	Feld mit Geohash
-Field with a country	Feld mit Land
 Time step, such as 5m	Zeitschritt, etwa 5m
 Time step is	Zeitschritt ist
 A number of buckets	Eine Anzahl Klassen
@@ -3108,7 +3137,6 @@ Field that holds the log level	Feld mit dem Loglevel
 Shard requests at once, per search	Gleichzeitige Shard-Anfragen je Suche
 Most series or tables shown	Höchstzahl angezeigter Reihen oder Tabellen
 Certificate sign-in: format of the certificate	Zertifikatanmeldung: Format des Zertifikats
-Certificate sign-in: certificate, PEM	Zertifikatanmeldung: Zertifikat, PEM
 Certificate sign-in: private key, PEM	Zertifikatanmeldung: privater Schlüssel, PEM
 Never keep its answers	Antworten nie behalten
 Universe domain, googleapis.com when empty	Universe-Domain, leer: googleapis.com

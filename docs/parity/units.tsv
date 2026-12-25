@@ -277,4 +277,4 @@ dateTimeAsSystem	done	1798070400000	2026-12-24 00:00:00 UTC	1798070400000	2026-1
 dateTimeAsIsoNoDateIfToday	done	1798070400000	2026-12-24 00:00:00 UTC	1798070400000	2026-12-24 00:00:00 UTC
 dateTimeAsUSNoDateIfToday	done	1798070400000	12/24/2026 12:00:00 am UTC	1798070400000	12/24/2026 12:00:00 am UTC
 dateTimeAsLocalNoDateIfToday	done	1798070400000	24 Dec 2026 00:00:00 UTC	1798070400000	24 Dec 2026 00:00:00 UTC
-dateTimeFromNow	drawn				
+dateTimeFromNow	done		changes with the clock, see dates_follow_the_pattern_and_survive_a_bad_one		

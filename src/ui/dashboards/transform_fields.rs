@@ -56,6 +56,20 @@ const INCLUDE_EXCLUDE: &[Field] = &[
     ("exclude.options.names", "Drop: names", List),
 ];
 
+/// The lists of places, by the paths dashboards name them with.
+const PLACES: &[(&str, &str)] = &[
+    ("", "Countries"),
+    ("public/gazetteer/usa-states.json", "States of the USA"),
+    ("public/gazetteer/airports.geojson", "Airports"),
+];
+
+const PLACED: &[(&str, &str)] = &[
+    ("", "What the result has"),
+    ("coords", "Latitude and longitude"),
+    ("geohash", "A geohash"),
+    ("lookup", "The name or code of a place"),
+];
+
 const BY_NAME: &[Field] = &[
     ("include.names", "Keep these names", List),
     ("include.pattern", "Keep names matching", Line),
@@ -110,7 +124,10 @@ pub(super) fn of(id: &str) -> Option<Spec> {
                 columns: &[("path", "Path", Line), ("alias", "New name", Line)],
             },
         },
-        "fieldLookup" => plain(&[("lookupField", "Field holding a country", Line)]),
+        "fieldLookup" => plain(&[
+            ("lookupField", "Field holding the place", Line),
+            ("gazetteer", "Look in", Choice(PLACES)),
+        ]),
         "joinByLabels" => plain(&[
             ("value", "Label that names the columns", Line),
             ("join", "Labels that name the rows", List),
@@ -156,10 +173,52 @@ pub(super) fn of(id: &str) -> Option<Spec> {
             (
                 "action",
                 "Do",
-                Choice(&[("", "Add coordinates"), ("calculate", "Add the heading")]),
+                Choice(&[
+                    ("", "Add coordinates"),
+                    ("calculate", "Measure"),
+                    ("modify", "Draw lines"),
+                ]),
             ),
+            ("source.mode", "Places come from", Choice(PLACED)),
+            ("source.latitude", "Field with the latitude", Line),
+            ("source.longitude", "Field with the longitude", Line),
             ("source.geohash", "Field with a geohash", Line),
-            ("source.lookup", "Field with a country", Line),
+            ("source.lookup", "Field with the name or code of a place", Line),
+            ("source.gazetteer", "Look in", Choice(PLACES)),
+            ("source.wkt", "Field with a shape, as well-known text", Line),
+            (
+                "calculate.calc",
+                "Measure",
+                Choice(&[
+                    ("", "Heading to the next row"),
+                    ("distance", "Length in metres"),
+                    ("area", "Area in square metres"),
+                ]),
+            ),
+            ("calculate.field", "Name of the new field", Line),
+            (
+                "modify.op",
+                "Lines",
+                Choice(&[
+                    ("", "None"),
+                    ("asLine", "One line through all rows"),
+                    ("lineBuilder", "From each row to a second place"),
+                ]),
+            ),
+            ("modify.target.mode", "Second place comes from", Choice(PLACED)),
+            ("modify.target.latitude", "Second place: field with the latitude", Line),
+            (
+                "modify.target.longitude",
+                "Second place: field with the longitude",
+                Line,
+            ),
+            ("modify.target.geohash", "Second place: field with a geohash", Line),
+            (
+                "modify.target.lookup",
+                "Second place: field with the name or code",
+                Line,
+            ),
+            ("modify.target.gazetteer", "Look the second place up in", Choice(PLACES)),
         ]),
         "heatmap" => plain(&[
             ("xBuckets.value", "Time step, such as 5m", Line),

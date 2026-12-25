@@ -149,6 +149,11 @@ fn list_of(tab: &str) -> Option<(&'static str, Vec<Field>)> {
                     &[("", "Values separated by commas"), ("json", "JSON")],
                 ),
                 field("auto", "Time step: offer an automatic one", Check),
+                field(
+                    "enableGroupBy",
+                    "Ad hoc filters: let viewers split by a label too",
+                    Check,
+                ),
                 choice(
                     "hide",
                     "On the dashboard",

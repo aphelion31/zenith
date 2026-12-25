@@ -627,6 +627,39 @@ Links	Enlaces
 Variables	Variables
 {}, filter {}	{}, filtro {}
 label=value	label=value
+label=value, or by label	label=value, o by label
+Ad hoc filters: let viewers split by a label too	Filtros ad hoc: permitir dividir también por una etiqueta
+Look up places	Buscar lugares
+Field holding the place	Campo con el lugar
+Look in	Buscar en
+Countries	Países
+States of the USA	Estados de EE. UU.
+Airports	Aeropuertos
+What the result has	Lo que tenga el resultado
+Latitude and longitude	Latitud y longitud
+A geohash	Un geohash
+The name or code of a place	El nombre o código de un lugar
+Draw lines	Dibujar líneas
+Places come from	Los lugares vienen de
+Field with the latitude	Campo con la latitud
+Field with the longitude	Campo con la longitud
+Field with the name or code of a place	Campo con el nombre o código de un lugar
+Field with a shape, as well-known text	Campo con una forma, como well-known text
+Heading to the next row	Rumbo a la fila siguiente
+Length in metres	Longitud en metros
+Area in square metres	Superficie en metros cuadrados
+One line through all rows	Una línea por todas las filas
+From each row to a second place	De cada fila a un segundo lugar
+Second place comes from	El segundo lugar viene de
+Second place: field with the latitude	Segundo lugar: campo con la latitud
+Second place: field with the longitude	Segundo lugar: campo con la longitud
+Second place: field with a geohash	Segundo lugar: campo con un geohash
+Second place: field with the name or code	Segundo lugar: campo con el nombre o código
+Look the second place up in	Buscar el segundo lugar en
+Keep the points of a moving time range and ask only for the new ones	Guardar los puntos de un intervalo que avanza y pedir solo los nuevos
+How much of the kept points to ask for again, 10m when empty	Cuánto de lo guardado se vuelve a pedir, 10m si está vacío
+Certificate sign-in: certificate, PEM, or a PFX file in base64	Inicio con certificado: certificado PEM o archivo PFX en base64
+Certificate sign-in: password of the PFX file	Inicio con certificado: contraseña del archivo PFX
 Apply	Aplicar
 Annotations	Anotaciones
 Annotations:	Anotaciones:

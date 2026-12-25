@@ -42,8 +42,9 @@ pub struct Variable {
     pub hidden: bool,
     /// Two values shown as a checkbox: the on one, then the off one.
     pub switch: bool,
-    /// Picked label names, written as a list such as `by (a,b)` takes.
-    groups: bool,
+    /// Picked label names, written as a list such as `by (a,b)` takes. On ad hoc filters: labels
+    /// to split by are taken too.
+    pub groups: bool,
     /// (text, value, picked)
     pub options: Vec<(String, String, bool)>,
     pub picked: Vec<String>,
@@ -274,8 +275,16 @@ fn filters(entry: &Value, name: String, chosen: &[(String, String)], source: Opt
             Some("Filters work on Prometheus and Loki data sources".to_owned()),
         ),
     };
-    let refused = picked.iter().find(|typed| adhoc::matcher(typed).is_none());
-    let error = error.or_else(|| refused.map(|typed| format!("Not applied: {typed}. Write it as label=value")));
+    let groups = entry["enableGroupBy"] == true;
+    let refused = picked
+        .iter()
+        .find(|typed| adhoc::matcher(typed).is_none() && !(groups && adhoc::grouping(typed).is_some()));
+    let shape = if groups {
+        "label=value or by label"
+    } else {
+        "label=value"
+    };
+    let error = error.or_else(|| refused.map(|typed| format!("Not applied: {typed}. Write it as {shape}")));
     let label = text(&entry["label"]);
     Variable {
         label: if label.is_empty() { name.clone() } else { label },
@@ -283,7 +292,7 @@ fn filters(entry: &Value, name: String, chosen: &[(String, String)], source: Opt
         free: true,
         multi: true,
         switch: false,
-        groups: false,
+        groups,
         hidden: entry["hide"].as_u64() == Some(2),
         options: Vec::new(),
         picked,
@@ -851,17 +860,26 @@ impl Variables {
         } else {
             uid
         };
-        let matchers: Vec<String> = self
-            .list
-            .iter()
-            .filter(|v| v.filters.as_deref() == Some(uid))
+        let own = || self.list.iter().filter(|v| v.filters.as_deref() == Some(uid));
+        let matchers: Vec<String> = own()
             .flat_map(|v| v.picked.iter().filter_map(|typed| adhoc::matcher(typed)))
             .chain(self.scoped.iter().cloned())
             .collect();
-        if !matchers.is_empty() && matches!(kind(uid), Some("prometheus" | "loki")) {
-            let loki = kind(uid) == Some("loki");
-            target["expr"] = Value::String(adhoc::matched(expr, &matchers.join(","), loki));
+        let labels: Vec<String> = own()
+            .filter(|v| v.groups)
+            .flat_map(|v| v.picked.iter().filter_map(|typed| adhoc::grouping(typed)))
+            .collect();
+        if !matches!(kind(uid), Some("prometheus" | "loki")) {
+            return;
         }
+        let mut written = expr.to_owned();
+        if !matchers.is_empty() {
+            written = adhoc::matched(&written, &matchers.join(","), kind(uid) == Some("loki"));
+        }
+        if !labels.is_empty() {
+            written = adhoc::grouped(&written, &labels);
+        }
+        target["expr"] = Value::String(written);
     }
 
     /// One line for each ad hoc filter that changes none of the panel's queries: they read another
@@ -883,9 +901,9 @@ impl Variables {
         self.list
             .iter()
             .filter(|v| v.filters.as_deref().is_some_and(|uid| !uid.is_empty() && !reaches(uid)))
-            .flat_map(|v| v.picked.iter())
-            .filter(|typed| adhoc::matcher(typed).is_some())
-            .map(|typed| format!("Filter {typed} does not apply to this panel"))
+            .flat_map(|v| v.picked.iter().map(|typed| (typed, v.groups)))
+            .filter(|(typed, groups)| adhoc::matcher(typed).is_some() || *groups && adhoc::grouping(typed).is_some())
+            .map(|(typed, _)| format!("Filter {typed} does not apply to this panel"))
             .collect()
     }
 
@@ -1138,6 +1156,17 @@ mod tests {
         vars.scoped = vec![r#"env="prod""#.to_owned()];
         let logs = json!({ "targets": [{ "datasource": { "uid": "other" }, "expr": "{app=\"x\"}" }] });
         assert_eq!(vars.apply(&logs)["targets"][0]["expr"], r#"{app="x",env="prod"}"#);
+
+        // Filters may split sums by a label when the dashboard says so.
+        vars.scoped.clear();
+        let sum = json!({ "targets": [{ "expr": "sum(up)" }] });
+        for (allowed, expected) in [(true, "sum(up) by (job)"), (false, "sum(up)")] {
+            let entry = json!({ "enableGroupBy": allowed,
+                "filters": [{ "key": "job", "operator": "groupBy", "value": "" }] });
+            vars.list = vec![filters(&entry, "f".into(), &[], Some((&uid, &kind)))];
+            assert_eq!(vars.apply(&sum)["targets"][0]["expr"], expected);
+            assert_eq!(vars.list[0].error.is_none(), allowed);
+        }
     }
 
     #[test]

@@ -127,4 +127,4 @@ logo, interface, icons and texts are its own. Zenith is licensed under
 
 `/render/d-solo/{uid}/{slug}?panelId=1` and `/render/d/{uid}/{slug}` return PNG (`width`, `height`, `scale`, `theme`, `from`, `to`, `var-*`). Text is drawn with the bundled DejaVu Sans font, under its Bitstream Vera derived license.
 
-The world outline of the map panel is made from [Natural Earth](https://www.naturalearthdata.com/) land and country data, which is in the public domain.
+The world outline of the map panel and the lists of countries, states and airports are made from [Natural Earth](https://www.naturalearthdata.com/) data, which is in the public domain.

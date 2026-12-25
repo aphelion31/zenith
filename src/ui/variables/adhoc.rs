@@ -1,5 +1,5 @@
 //! Ad hoc filters: label matchers a viewer adds, written into every selector of the Prometheus and
-//! Loki queries of one data source.
+//! Loki queries of one data source, and labels their sums and averages are split by.
 
 use std::{collections::BTreeSet, ops::Range, sync::LazyLock};
 
@@ -38,6 +38,133 @@ pub(crate) fn written(label: &str, operator: &str, value: &str) -> String {
 
 pub(super) fn matcher(typed: &str) -> Option<String> {
     parse(typed).map(|(label, operator, value)| written(&label, operator, &value))
+}
+
+/// The label of `by job`, or of `job|groupBy|` as other tools write it into addresses.
+pub(super) fn grouping(typed: &str) -> Option<String> {
+    let typed = typed.trim();
+    let label = match typed.split_once('|') {
+        Some((label, rest)) => rest.split('|').next().filter(|op| *op == "groupBy").map(|_| label)?,
+        None => typed.strip_prefix("by ")?.trim(),
+    };
+    let named = !label.is_empty() && label.bytes().all(|b| word(b) && b != b':');
+    (named && !label.starts_with(|c: char| c.is_ascii_digit())).then(|| label.to_owned())
+}
+
+const AGGREGATIONS: [&str; 15] = [
+    "sum",
+    "min",
+    "max",
+    "avg",
+    "group",
+    "stddev",
+    "stdvar",
+    "count",
+    "count_values",
+    "bottomk",
+    "topk",
+    "approx_topk",
+    "quantile",
+    "limitk",
+    "limit_ratio",
+];
+
+/// The labels in the parentheses of `by (..)` or `without (..)`, which starts at `from`.
+struct List {
+    without: bool,
+    inner: Range<usize>,
+}
+
+impl List {
+    fn at(expr: &str, from: usize) -> Option<Self> {
+        let rest = expr.get(from..)?;
+        let length = rest.bytes().take_while(|b| word(*b)).count();
+        let without = match rest[..length].to_ascii_lowercase().as_str() {
+            "by" => false,
+            "without" => true,
+            _ => return None,
+        };
+        let open = from + length + rest[length..].len() - rest[length..].trim_start().len();
+        let text = expr.as_bytes();
+        let end = (text.get(open) == Some(&b'(')).then(|| skip(text, open))?;
+        (end > open + 1 && text.get(end - 1) == Some(&b')')).then_some(Self {
+            without,
+            inner: open + 1..end - 1,
+        })
+    }
+
+    /// The labels with `keys` kept apart too.
+    fn with(&self, expr: &str, keys: &[String]) -> String {
+        let named = expr[self.inner.clone()].split(',').map(str::trim);
+        let mut labels: Vec<&str> = named.filter(|label| !label.is_empty()).collect();
+        if self.without {
+            labels.retain(|label| !keys.iter().any(|key| key == label));
+        } else {
+            let missing: Vec<&str> = keys
+                .iter()
+                .map(String::as_str)
+                .filter(|k| !labels.contains(k))
+                .collect();
+            labels.extend(missing);
+        }
+        labels.join(", ")
+    }
+}
+
+/// Splits every aggregation of a query by `keys` too: they join its `by` list, leave its
+/// `without` list, or become its list.
+pub(super) fn grouped(expr: &str, keys: &[String]) -> String {
+    let text = expr.as_bytes();
+    let next = |from: usize| (from..text.len()).find(|&i| !text[i].is_ascii_whitespace());
+    let mut out = String::new();
+    let (mut copied, mut at) = (0, 0);
+    while at < text.len() {
+        match text[at] {
+            b'"' | b'\'' | b'`' | b'[' | b'{' => at = skip(text, at),
+            b'#' => at = expr[at..].find('\n').map_or(text.len(), |end| at + end),
+            byte if word(byte) => {
+                let from = at;
+                while at < text.len() && word(text[at]) {
+                    at += 1;
+                }
+                let name = expr[from..at].to_ascii_lowercase();
+                let aggregates = AGGREGATIONS.contains(&name.as_str());
+                // Loki can split these as well, but keeps every label when they have no list.
+                if !aggregates && !name.ends_with("_over_time") {
+                    continue;
+                }
+                let Some(open) = next(at) else {
+                    break;
+                };
+                if let Some(list) = List::at(expr, open) {
+                    out.push_str(&expr[copied..list.inner.start]);
+                    out.push_str(&list.with(expr, keys));
+                    copied = list.inner.end;
+                    at = copied;
+                    continue;
+                }
+                let close = if text[open] == b'(' { skip(text, open) } else { open };
+                if close < open + 2 || text[close - 1] != b')' {
+                    continue;
+                }
+                out.push_str(&expr[copied..=open]);
+                out.push_str(&grouped(&expr[open + 1..close - 1], keys));
+                out.push(')');
+                (copied, at) = (close, close);
+                if let Some(list) = next(close).and_then(|from| List::at(expr, from)) {
+                    out.push_str(&expr[close..list.inner.start]);
+                    out.push_str(&list.with(expr, keys));
+                    copied = list.inner.end;
+                    at = copied;
+                } else if aggregates {
+                    out.push_str(&format!(" by ({})", keys.join(", ")));
+                }
+            }
+            _ => at += 1,
+        }
+    }
+    out.push_str(&expr[copied..]);
+    out
 }
 
 const LISTS: [&str; 6] = ["by", "without", "on", "ignoring", "group_left", "group_right"];
@@ -197,6 +324,42 @@ mod tests {
         assert_eq!(matcher(r#"a|=~|x"}y\"#).as_deref(), Some(r#"a=~"x\"}y\\""#));
         for bad in ["", "job", "1a=b", "=b", r#"a"}=b"#] {
             assert_eq!(matcher(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_label_to_group_by_joins_every_aggregation() {
+        assert_eq!(grouping(" by job ").as_deref(), Some("job"));
+        assert_eq!(grouping("job|groupBy|").as_deref(), Some("job"));
+        for bad in ["job", "by", "by 1a", "by a b", "job|=|x", "a\"|groupBy|"] {
+            assert_eq!(grouping(bad), None, "{bad}");
+        }
+        let by = |expr| grouped(expr, &["job".to_owned()]);
+        for (query, wanted) in [
+            ("up", "up"),
+            ("sum(up)", "sum(up) by (job)"),
+            (
+                "sum by (a) (rate(x{b=\"sum(\"}[5m]))",
+                "sum by (a, job) (rate(x{b=\"sum(\"}[5m]))",
+            ),
+            (
+                "sum(avg(x) by (job)) BY(a) / count without(job, b) (y)",
+                "sum(avg(x) by (job)) BY(a, job) / count without(b) (y)",
+            ),
+            (
+                "topk(5, sum(x)) or sum + count",
+                "topk(5, sum(x) by (job)) by (job) or sum + count",
+            ),
+            ("a / on (sum) b", "a / on (sum) b"),
+            (
+                "max_over_time({a=\"b\"} | unwrap c [1m]) by (d)",
+                "max_over_time({a=\"b\"} | unwrap c [1m]) by (d, job)",
+            ),
+            ("sum(", "sum("),
+            ("sum by", "sum by"),
+            ("sum by (é", "sum by (é"),
+        ] {
+            assert_eq!(by(query), wanted);
         }
     }
 

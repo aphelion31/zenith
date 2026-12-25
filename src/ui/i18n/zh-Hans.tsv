@@ -627,6 +627,39 @@ Links	链接
 Variables	变量
 {}, filter {}	{}，过滤器 {}
 label=value	label=value
+label=value, or by label	label=value 或 by label
+Ad hoc filters: let viewers split by a label too	临时筛选：也允许按标签拆分
+Look up places	查找地点
+Field holding the place	包含地点的字段
+Look in	查找范围
+Countries	国家
+States of the USA	美国各州
+Airports	机场
+What the result has	结果中已有的内容
+Latitude and longitude	纬度和经度
+A geohash	地理哈希
+The name or code of a place	地点的名称或代码
+Draw lines	绘制线条
+Places come from	地点来自
+Field with the latitude	纬度字段
+Field with the longitude	经度字段
+Field with the name or code of a place	地点名称或代码字段
+Field with a shape, as well-known text	形状字段（WKT 文本）
+Heading to the next row	到下一行的方向
+Length in metres	长度（米）
+Area in square metres	面积（平方米）
+One line through all rows	穿过所有行的一条线
+From each row to a second place	从每一行到第二个地点
+Second place comes from	第二个地点来自
+Second place: field with the latitude	第二个地点：纬度字段
+Second place: field with the longitude	第二个地点：经度字段
+Second place: field with a geohash	第二个地点：地理哈希字段
+Second place: field with the name or code	第二个地点：名称或代码字段
+Look the second place up in	第二个地点的查找范围
+Keep the points of a moving time range and ask only for the new ones	保留滑动时间范围内的点，只请求新的点
+How much of the kept points to ask for again, 10m when empty	重新请求多少已保留的点，留空为 10m
+Certificate sign-in: certificate, PEM, or a PFX file in base64	证书登录：PEM 证书，或 base64 编码的 PFX 文件
+Certificate sign-in: password of the PFX file	证书登录：PFX 文件的密码
 Apply	应用
 Annotations	注解
 Annotations:	注解：
