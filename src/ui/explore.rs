@@ -35,7 +35,10 @@ use crate::{
 };
 
 mod asked;
+mod inspect;
+mod logs;
 mod stream;
+pub(in crate::ui) mod traces;
 
 pub(super) use asked::{Asked, text_of};
 use asked::{offered, says};
@@ -83,7 +86,9 @@ pub fn router() -> Router<AppState> {
         .route("/explore/metrics", get(metrics))
         .route("/explore/panel/{uid}/{panel}", get(of_panel))
         .route("/explore/download", get(download))
+        .route("/explore/inspect", get(inspect::handle))
         .route("/explore/stream", get(stream::handle))
+        .route("/explore/tail", get(logs::tail))
 }
 
 /// The field of a query that holds its text, and what to type there.
@@ -224,6 +229,8 @@ struct Pane {
     quick: Vec<(String, String, bool)>,
     /// (label, address) of the files of the shown log lines.
     downloads: Vec<(&'static str, String)>,
+    /// Where the inspector of this run is.
+    inspect: Option<String>,
     /// The zone its times are shown in, the browser's own when nobody named one.
     zone: Option<&'static str>,
     bad_time: bool,
@@ -332,7 +339,7 @@ fn apart(html: String, at: usize) -> String {
         return html;
     }
     // Text people wrote has its quotes escaped, so only attributes match.
-    [" id=\"", " for=\"", " aria-describedby=\"", " list=\""]
+    [" id=\"", " data-copy=\"", " for=\"", " aria-describedby=\"", " list=\""]
         .into_iter()
         .fold(html, |html, mark| html.replace(mark, &format!("{mark}right-")))
 }
@@ -355,6 +362,12 @@ async fn pane(on: &Common<'_>, mut asked: Asked, at: usize) -> Result<(Pane, Ask
         }
         asked = asked.settled(&on.sources);
     }
+    let controls = logs::Controls::read(on.params, at);
+    if asked.lead(&on.sources).is_some_and(|s| s.kind == "loki")
+        && let Some(kept) = logs::as_selector(&asked.query)
+    {
+        asked.query = kept;
+    }
     let (time, zone) = timed(on.pool, on.me, &asked).await?;
     (asked.from, asked.to) = (time.from.clone(), time.to.clone());
     asked.scope = scopes::chosen(&on.scopes, [asked.scope.as_str()].into_iter())
@@ -367,10 +380,16 @@ async fn pane(on: &Common<'_>, mut asked: Asked, at: usize) -> Result<(Pane, Ask
     let mut result = None;
     let mut silent = false;
     if let Some(source) = source.as_ref().filter(|_| run) {
-        let panel = narrowed(&asked, source, &on.scopes);
+        let mut panel = narrowed(&asked, source, &on.scopes);
+        traces::ask(&mut panel, &asked, on.params, at);
         silent = panel["targets"].as_array().is_none_or(Vec::is_empty);
         if streams(on.pool, on.me, &asked, source).await? {
             stream = Some(stream::address(on.base, &asked, time.range, 0, 20));
+        } else if !silent && asked.view == "logs" {
+            let range = time.range;
+            let (html, errors) =
+                logs::shown(on.base, on.pool, on.me, &asked, source, &on.scopes, range, &controls).await;
+            result = Some(PanelView::drawn(apart(html, at), errors));
         } else if !silent {
             let own = on.params.iter().filter(|(name, _)| table::owns(name));
             let page = table::Page {
@@ -385,7 +404,14 @@ async fn pane(on: &Common<'_>, mut asked: Asked, at: usize) -> Result<(Pane, Ask
             let account = (on.me.account_id, on.me.org_role.clone());
             let id = if at == 0 { "explore" } else { "explore-right" };
             let (pool, org_id) = (on.pool.clone(), on.me.org_id);
-            result = Some(draw_paged(pool, org_id, account, panel, time.range, id.into(), page).await);
+            let mut view = draw_paged(pool, org_id, account, panel, time.range, id.into(), page).await;
+            let lines = logs::sample(
+                on.base, on.pool, on.me, &asked, source, &on.scopes, time.range, &controls,
+            );
+            if let Some(lines) = lines.await {
+                view.html.push_str(&apart(lines, at));
+            }
+            result = Some(view);
         }
     }
     let downloads = match asked.view == "logs" && result.is_some() && on.downloads {
@@ -401,7 +427,11 @@ async fn pane(on: &Common<'_>, mut asked: Asked, at: usize) -> Result<(Pane, Ask
         let mut next = asked.clone();
         next.over(from, to);
         let current = asked.from == *from && asked.to == *to;
-        (label.clone(), next.address(on.base), current)
+        (
+            label.clone(),
+            format!("{}{}", next.address(on.base), controls.suffix()),
+            current,
+        )
     });
     let quick = quick.collect();
 
@@ -466,6 +496,7 @@ async fn pane(on: &Common<'_>, mut asked: Asked, at: usize) -> Result<(Pane, Ask
         stream,
         quick,
         downloads,
+        inspect: inspect::address(on.base, &asked, at, ran),
         zone,
         bad_time: time.bad,
     };

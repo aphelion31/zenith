@@ -93,6 +93,8 @@ struct Extra {
     only: Option<String>,
     /// The level colours the whole row.
     row: bool,
+    /// (form, title) of the panel's actions, whose forms stand under the panel.
+    buttons: Vec<(String, String)>,
 }
 
 /// What the cell kind says about one cell with a value.
@@ -126,6 +128,11 @@ fn dress(cell: &mut Cell, own: &Options, value: &str) {
                 .map(|f| format!("{:.2}", f.clamp(0.0, 100.0) / 100.0));
         }
         "data-links" => extra.links_only = true,
+        "geo" => {
+            if let Some(words) = serde_json::from_str::<Value>(value).ok().and_then(|v| well_known(&v)) {
+                cell.text = Some(words);
+            }
+        }
         "image" => {
             extra.alt = text("alt");
             extra.title = text("title");
@@ -152,6 +159,26 @@ fn dress(cell: &mut Cell, own: &Options, value: &str) {
         }
         _ => {}
     }
+}
+
+/// A GeoJSON geometry as well-known text, such as `POINT (107.6 -6.9)`.
+fn well_known(geometry: &Value) -> Option<String> {
+    fn points(at: &Value) -> Option<String> {
+        let list = at.as_array()?;
+        if let Some(first) = list.first().and_then(Value::as_f64) {
+            return Some(format!("{first} {}", list.get(1)?.as_f64()?));
+        }
+        let inner = list.iter().map(|v| {
+            let text = points(v)?;
+            Some(match v[0].is_array() {
+                true => format!("({text})"),
+                false => text,
+            })
+        });
+        Some(inner.collect::<Option<Vec<_>>>()?.join(", "))
+    }
+    let kind = geometry["type"].as_str()?.to_ascii_uppercase();
+    Some(format!("{kind} ({})", points(&geometry["coordinates"])?))
 }
 
 /// The styling a cell may take from data. Nothing that can load from elsewhere.
@@ -790,6 +817,12 @@ pub fn draw(
                             .position(|f| f.name == field.name)
                             .unwrap_or_default();
                         cell.extra.only = Some(link_to(page, &format!("find-{id}-{c}"), Some(&text)));
+                    }
+                    if own.column.kind == "actions" {
+                        cell.extra.buttons = super::panels::actions::buttons(panel, "", "")
+                            .into_iter()
+                            .map(|b| (b.form, b.title))
+                            .collect();
                     }
                     if !own.column.style_field.is_empty() {
                         let from = frame.fields.iter().find(|f| f.name == own.column.style_field);

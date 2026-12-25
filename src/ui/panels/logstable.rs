@@ -6,7 +6,7 @@ use std::fmt::Write as _;
 use askama::Template;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 
-use super::{Panel, severity};
+use super::{Panel, link_to, severity};
 use crate::ui::options::{Jump, Level, Options};
 use crate::{
     frame::{Labels, Values},
@@ -35,17 +35,23 @@ struct Cell {
     text: String,
     class: &'static str,
     links: Vec<Jump>,
+    /// The address that shows only the rows with this value.
+    only: Option<String>,
 }
 
-fn cell(options: &Options, column: &str, value: Option<&str>) -> Cell {
+/// `all` are the column's numbers, for a colour or scale taken from the whole column.
+fn cell(options: &Options, column: &str, value: Option<&str>, all: &[Option<f64>]) -> Cell {
     let number = value.and_then(|v| v.parse::<f64>().ok()).filter(|v| v.is_finite());
     let own = options.field(column, if number.is_some() { "number" } else { "string" }, "");
+    let own = own.of_series(all);
     let mapped = own.map(value);
     let class = match mapped.as_ref().filter(|m| m.1 != Level::Plain) {
         Some(m) => m.1.class(),
-        None => own
-            .paint(column, number, 0)
-            .unwrap_or_else(|| number.map_or("", |n| own.level(n).0.class())),
+        None => match own.by_series() {
+            true => own.paint_series(column, all, 0),
+            false => own.paint(column, number, 0),
+        }
+        .unwrap_or_else(|| number.map_or("", |n| own.level(n).0.class())),
     };
     let text = match (mapped, number, value) {
         (Some(m), ..) => m.0,
@@ -57,7 +63,12 @@ fn cell(options: &Options, column: &str, value: Option<&str>) -> Cell {
         Some(value) => own.jumps(column, value, &text, &[]),
         None => Vec::new(),
     };
-    Cell { text, class, links }
+    Cell {
+        text,
+        class,
+        links,
+        only: None,
+    }
 }
 
 #[derive(Template)]
@@ -112,6 +123,23 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
     let columns: Vec<&str> = columns.into_iter().take(MAX_COLUMNS).collect();
     let chosen = Options::read(panel.json).with(panel.frames, panel.page.root.as_deref());
     let permalink = options["permalinkedLogId"].as_str().filter(|id| !id.is_empty());
+    let numbers: Vec<Vec<Option<f64>>> = columns
+        .iter()
+        .map(|c| {
+            let labelled = panel.frames.iter().flat_map(|(_, f)| &f.fields);
+            labelled
+                .filter_map(|f| f.labels.get(*c))
+                .map(|v| v.parse().ok())
+                .collect()
+        })
+        .collect();
+    let narrow_key = format!("label-{}", panel.id);
+    let narrowed = panel
+        .page
+        .query
+        .iter()
+        .find(|p| p.0 == narrow_key)
+        .and_then(|p| p.1.split_once('='));
     let mut rows = Vec::new();
     for (_, frame) in panel.frames {
         let times = frame.fields.iter().find_map(|f| match &f.values {
@@ -142,13 +170,24 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
                 level: level.class(),
                 cells: columns
                     .iter()
-                    .map(|c| cell(&chosen, c, labels.get(*c).map(String::as_str)))
+                    .zip(&numbers)
+                    .map(|(c, all)| {
+                        let value = labels.get(*c).map(String::as_str);
+                        let mut cell = cell(&chosen, c, value, all);
+                        if let Some(value) = value.filter(|_| chosen.field(c, "string", "").column.narrow) {
+                            cell.only = Some(link_to(panel.page, &narrow_key, Some(&format!("{c}={value}"))));
+                        }
+                        cell
+                    })
                     .collect(),
                 linked: permalink.is_some() && ids.and_then(|v| v.get(at)?.as_deref()) == permalink,
                 line,
                 labels,
             });
         }
+    }
+    if let Some((key, value)) = narrowed {
+        rows.retain(|r| r.labels.get(key).is_some_and(|v| v == value));
     }
     // The newest lines are kept, whichever way they are then shown.
     rows.sort_by_key(|r| std::cmp::Reverse(r.ms));

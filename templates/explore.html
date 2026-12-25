@@ -42,6 +42,7 @@
   </section>
   {% endif %}
   </div>
+  {% if let Some(address) = p.inspect %}<p><a class="link" href="{{ address }}">Inspect this run</a></p>{% endif %}
   {{ p.keep|safe }}
 </section>
 {% endfor %}

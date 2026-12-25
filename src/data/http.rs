@@ -990,6 +990,7 @@ pub async fn loki(source: &DataSource, secrets: &Secrets, query: &Value, range: 
     };
     let (client, base) = client(source).await?;
     let nanos = |ms: i64| format!("{ms}000000");
+    let mut read = 0;
     let data = if query["queryType"] == "instant" {
         let request = client.get(format!("{base}/loki/api/v1/query")).query(&[
             ("query", expr),
@@ -1025,11 +1026,17 @@ pub async fn loki(source: &DataSource, secrets: &Secrets, query: &Value, range: 
         }
         let mut merged = Value::Null;
         let mut left = limit;
+        // Explore asks which labels the stream holds and which the line brought along.
+        let typed = query["labelTypes"] == true;
         for (start, end) in windows {
             let mut data = Value::Null;
             for expr in &exprs {
                 let request = || {
-                    client.get(format!("{base}/loki/api/v1/query_range")).query(&[
+                    let mut request = client.get(format!("{base}/loki/api/v1/query_range"));
+                    if typed {
+                        request = request.header("X-Loki-Response-Encoding-Flags", "categorize-labels");
+                    }
+                    request.query(&[
                         ("query", expr.clone()),
                         ("start", nanos(start)),
                         ("end", nanos(end)),
@@ -1043,6 +1050,7 @@ pub async fn loki(source: &DataSource, secrets: &Secrets, query: &Value, range: 
                     Err(_) if exprs.len() > 1 => send(source, secrets, request()).await?,
                     answered => answered?,
                 };
+                read += part["stats"]["summary"]["totalBytesProcessed"].as_u64().unwrap_or(0);
                 if part["resultType"] == "streams" {
                     join(&mut data, part);
                 } else {
@@ -1071,8 +1079,10 @@ pub async fn loki(source: &DataSource, secrets: &Secrets, query: &Value, range: 
         return Ok(samples(&data, query["legendFormat"].as_str().unwrap_or_default()));
     }
     let streams = data["result"].as_array().into_iter().flatten();
+    let typed = query["labelTypes"] == true;
     Ok(streams
-        .map(|stream| {
+        .enumerate()
+        .map(|(at, stream)| {
             let exact: Vec<Option<String>> = stream["values"]
                 .as_array()
                 .into_iter()
@@ -1095,7 +1105,17 @@ pub async fn loki(source: &DataSource, secrets: &Secrets, query: &Value, range: 
             // The time in full, the column beside it holds milliseconds. It comes after the line,
             // which readers find as the first text column.
             let exact = Field::new("tsNs", Values::Text(exact));
-            Frame::new(name, vec![Field::new("Time", Values::Time(times)), line, exact])
+            let mut fields = vec![Field::new("Time", Values::Time(times)), line, exact];
+            if typed {
+                let pairs = stream["values"].as_array().into_iter().flatten();
+                let types = pairs.map(|pair| pair.get(2).map(Value::to_string)).collect();
+                let mut types = Field::new("labelTypes", Values::Text(types));
+                if at == 0 && read > 0 {
+                    types.labels.insert("bytesRead".into(), read.to_string());
+                }
+                fields.push(types);
+            }
+            Frame::new(name, fields)
         })
         .collect())
 }

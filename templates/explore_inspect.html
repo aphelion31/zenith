@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Inspect a run | Zenith{% endblock %}
+{% block content %}
+<h1>Inspect a run</h1>
+<p><a class="link" href="{{ back }}">Back to Explore</a></p>
+{% for (query, error) in errors %}<p class="failure" role="alert">Query <span translate="no">{{ query }}: {{ error }}</span></p>{% endfor %}
+<h2>Statistics</h2>
+<dl class="pairs">
+  <div><dt>Time of the run</dt><dd>{{ took }} ms</dd></div>
+  <div><dt>Queries</dt><dd>{{ queries }}</dd></div>
+  <div><dt>Frames</dt><dd>{{ frames }}</dd></div>
+  <div><dt>Rows</dt><dd>{{ rows }}</dd></div>
+  <div><dt>Columns</dt><dd>{{ fields }}</dd></div>
+  {% for (query, frames, rows) in per_query %}<div><dt translate="no">{{ query }}</dt><dd>{{ frames }} frames, {{ rows }} rows</dd></div>{% endfor %}
+</dl>
+<h2>Errors</h2>
+{% if errors.is_empty() %}<p class="muted">The run had no errors.</p>{% else %}<ul>{% for (query, error) in errors %}<li translate="no">{{ query }}: {{ error }}</li>{% endfor %}</ul>{% endif %}
+<details><summary>Raw request</summary><pre class="mono" translate="no">{{ request }}</pre></details>
+<details><summary>Raw answer</summary><pre class="mono" translate="no">{{ answer }}</pre></details>
+<details><summary>Panel data</summary><pre class="mono" translate="no">{{ data }}</pre></details>
+<p class="actions">{% for (label, address) in files %}<a class="link" href="{{ address }}" download>{{ label }}</a> {% endfor %}</p>
+<h2>Data</h2>
+<p class="actions">{% for (label, address) in switches %}<a class="link" href="{{ address }}">{{ label }}</a> {% endfor %}</p>
+{% for t in tables %}
+<h3 translate="no">{{ t.sheet.name }}</h3>
+<p><a class="link" href="{{ t.csv }}" download>CSV</a> <a class="link" href="{{ t.excel }}" download>CSV for Excel</a></p>
+<div class="scroll tall" role="region" aria-label="Data" tabindex="0">
+  <table class="table"><thead><tr>{% for head in t.sheet.heads %}<th scope="col" translate="no">{{ head }}</th>{% endfor %}</tr></thead>
+    <tbody translate="no">{% for row in t.sheet.rows %}<tr>{% for value in row %}<td>{{ value }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+  </table>
+</div>
+{% if t.cut %}<p class="muted">Only the first 1000 rows are shown, the file holds them all.</p>{% endif %}
+{% endfor %}
+{% endblock %}
