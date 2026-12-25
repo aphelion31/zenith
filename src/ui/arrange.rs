@@ -274,4 +274,55 @@ mod tests {
         assert!(edit_panels(&mut board, &HashSet::from([3]), false).is_err());
         assert_eq!(board, before);
     }
+
+    #[sqlx::test]
+    async fn selected_panels_save_as_versions_and_removal_requires_confirmation(pool: PgPool) {
+        use crate::access::testing::root;
+        use crate::ui::dashboards::tests::send;
+
+        root(
+            &pool,
+            "POST",
+            "/api/dashboards/db",
+            json!({"dashboard": {
+                "uid": "arrange-test", "title": "Arrange", "panels": [{"id": 1, "title": "One", "type": "stat"}]
+            }}),
+        )
+        .await;
+        let path = "/dashboard/arrange/arrange-test";
+        let (status, _, html) = send(&pool, "superadmin", path, None).await;
+        assert_eq!(status, 200);
+        assert!(html.contains("panel-1"));
+        assert_eq!(
+            send(&pool, "superadmin", path, Some("version=1&panel-1=1&operation=remove"))
+                .await
+                .0,
+            400
+        );
+        assert_eq!(
+            send(
+                &pool,
+                "superadmin",
+                path,
+                Some("version=1&panel-1=1&operation=duplicate")
+            )
+            .await
+            .0,
+            303
+        );
+        let saved = root(&pool, "GET", "/api/dashboards/uid/arrange-test", json!(null)).await;
+        assert_eq!(saved["dashboard"]["panels"].as_array().unwrap().len(), 2);
+        assert_eq!(saved["dashboard"]["version"], 2);
+        assert_eq!(
+            send(
+                &pool,
+                "superadmin",
+                path,
+                Some("version=1&panel-1=1&confirm=yes&operation=remove")
+            )
+            .await
+            .0,
+            412
+        );
+    }
 }
