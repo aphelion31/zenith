@@ -1498,6 +1498,12 @@ route	/admin/migrate-to-cloud	n/a	Zenith has no hosted service to move to
 route	/admin/orgs	done	/admin/server/orgs
 route	/admin/orgs/edit/:id	done	/admin/server/orgs/{id}: name, members, limits, delete
 route	/admin/plugins	n/a	Zenith is one binary without plugins
+route	/admin/provisioning	done
+route	/admin/provisioning/:name	todo	Missing: a page per repository, the list shows its state
+route	/admin/provisioning/:name/edit	todo	Missing: changing a repository, today it is removed and added again
+route	/admin/provisioning/:name/file/*	todo	Missing: viewing and editing one file of a repository
+route	/admin/provisioning/:name/history/*	todo	Missing: the history of one file of a repository
+route	/admin/provisioning/getting-started	done
 route	/admin/settings	done	/admin/server/settings, read only
 route	/admin/stats	done	/admin/server/stats
 route	/admin/upgrading	n/a	Zenith has one edition, there is nothing to upgrade to
@@ -1513,6 +1519,7 @@ route	/alerting/:sourceName/:id/view	done
 route	/alerting/:sourceName/:name/find	done
 route	/alerting/admin	done	/alerting/admin picks where alerts go and which Alertmanager data sources take them
 route	/alerting/admin/alertmanager	done	/alerting/admin picks where alerts go and which Alertmanager data sources take them
+route	/alerting/admin/import	done
 route	/alerting/alerts	done
 route	/alerting/export-new-rule	done	Download buttons on the new rule form, without saving
 route	/alerting/groups/	done
@@ -1549,6 +1556,13 @@ route	/alerting/silences	done
 route	/alerts-and-incidents	n/a	Menu section for hosted products and plugins that Zenith does not have
 route	/apps	n/a	Zenith is one binary without plugins
 route	/bookmarks	done	/bookmarks chooses the pages that are linked at the top of every page
+route	/connections/add-new-connection	done
+route	/connections/connect-data	n/a	Upstream only redirects this old address
+route	/connections/datasources/:id	n/a	Describes one installable upstream plugin, Zenith loads no plugins
+route	/connections/datasources/edit/:uid/cache	todo	Missing: query caching settings of one data source
+route	/connections/datasources/edit/:uid/insights	n/a	Usage insights of the hosted or licensed upstream product
+route	/connections/datasources/edit/:uid/permissions	todo	Missing: a page for who may use a data source, only the API exists
+route	/connections/your-connections	n/a	Upstream only redirects this old address
 route	/d-solo/:uid/:slug?	done	One panel without the page around it, /d-solo/{uid}?panelId=
 route	/d/:uid/:slug?	done
 route	/dashboard-solo/:type/:slug	n/a	Old address form of upstream that no Zenith link ever had
@@ -1557,8 +1571,12 @@ route	/dashboard/assistant-preview/*	n/a	Preview screen of an upstream hosted as
 route	/dashboard/import	done	/dashboard/import with data source placeholders
 route	/dashboard/new	done	Creates an empty dashboard, then panels are added in the editor
 route	/dashboard/new-with-ds/:datasourceUid	done	Creates a dashboard and opens its first panel on that source
+route	/dashboard/provisioning/:slug/dashboard/preview/*	todo	Missing: a preview of a dashboard from a branch
+route	/dashboard/provisioning/:slug/preview/*	todo	Missing: a preview of a file before it is synced
+route	/dashboard/public	done
 route	/dashboard/recently-deleted	done	Kept 30 days: restore or delete for good
 route	/dashboard/snapshots	done	/dashboard/snapshots lists, opens the stored copy and deletes
+route	/dashboard/template	done
 route	/dashboards	done	List with title search, tags, folders and stars
 route	/dashboards/embedding-test	n/a	A page for upstream developers to try their own interface code
 route	/dashboards/f/:uid	done	Folder listing
@@ -1570,7 +1588,11 @@ route	/dashboards/f/:uid/variables	done	/dashboards/variables?folder={uid} lists
 route	/dashboards/variables	done	/dashboards/variables lists the shared variables
 route	/dashboards/variables/edit/:name	done	/dashboards/variables/edit/{uid} changes and deletes
 route	/dashboards/variables/new	done	/dashboards/variables/new
+route	/datasources	done
 route	/datasources/correlations	done	/sources/correlations lists, adds, changes and removes
+route	/datasources/edit/:uid	done
+route	/datasources/edit/:uid/dashboards	n/a	The tab installs dashboards shipped inside upstream plugins, Zenith loads no plugins
+route	/datasources/new	done
 route	/drilldown	n/a	Menu section for hosted products and plugins that Zenith does not have
 route	/explore	done	One query at a time: chart, table or log lines, history with stars, add to a dashboard
 route	/explore/metrics/*	done	/explore/metrics lists the metric names of a Prometheus source and opens one in Explore
@@ -1582,6 +1604,9 @@ route	/invite/:code	n/a	People sign in only through Orbit, Zenith sends no invit
 route	/library-panels	done	/library-panels lists, renames and deletes
 route	/login	n/a	People sign in only through Orbit
 route	/monitoring	n/a	Menu section for hosted products and plugins that Zenith does not have
+route	/notebooks	done
+route	/notebooks/:uid/render	todo	Missing: a notebook as a picture or file
+route	/notebooks/new	done
 route	/notifications	n/a	Upstream lists the pop-up messages of its browser app there, Zenith shows the outcome on the page itself
 route	/observability	n/a	Menu section for hosted products and plugins that Zenith does not have
 route	/org	done	/admin/org: name, address and preferences
@@ -1606,6 +1631,7 @@ route	/profile	done	/profile: orgs, teams, preferences, limits
 route	/profile/notifications	done
 route	/profile/password	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 route	/profile/select-org	done	Switch on /profile
+route	/public-dashboards/:accessToken	done
 route	/sandbox/benchmarks	n/a	A page for upstream developers to try their own interface code
 route	/sandbox/test	n/a	A page for upstream developers to try their own interface code
 route	/signup	n/a	People sign in only through Orbit, which creates the account on first visit
