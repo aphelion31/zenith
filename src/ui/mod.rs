@@ -88,6 +88,11 @@ use chart::{Chart, Kind, Series};
 
 const ASSETS: &[(&str, &str, &str)] = &[
     (
+        "grafana-boot.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../../static/grafana-boot.js"),
+    ),
+    (
         "app.css",
         "text/css; charset=utf-8",
         include_str!("../../static/app.css"),

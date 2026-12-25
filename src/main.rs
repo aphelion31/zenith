@@ -85,6 +85,7 @@ fn app(state: AppState) -> Router {
         .merge(history::router())
         .merge(live::router())
         .merge(obs::router())
+        .layer(axum::middleware::from_fn_with_state(state.clone(), boot::grafana_pages))
         .layer(axum::middleware::from_fn_with_state(state.clone(), access::rights::add))
         .layer(axum::middleware::from_fn(data::calling))
         .layer(axum::middleware::from_fn(obs::observe))

@@ -2,7 +2,10 @@
 
 use axum::{
     Extension, Json, Router,
-    extract::{Path, Query, State},
+    extract::{FromRequestParts, Path, Query, Request, State},
+    http::{Method, StatusCode, header},
+    middleware::Next,
+    response::{Html, IntoResponse, Response},
     routing::get,
 };
 use serde_json::{Map, Value, json};
@@ -183,6 +186,84 @@ fn assets(prefix: &str) -> Result<Value, Error> {
     })
 }
 
+fn start_html(boot: &Value) -> String {
+    let prefix = base_path(boot["settings"]["appSubUrl"].as_str().unwrap_or_default());
+    let theme = if boot["user"]["theme"] == "light" {
+        "light"
+    } else {
+        "dark"
+    };
+    let language = boot["user"]["language"]
+        .as_str()
+        .filter(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'))
+        .unwrap_or("en-US");
+    let json = boot
+        .to_string()
+        .replace('<', "\\u003c")
+        .replace('>', "\\u003e")
+        .replace('&', "\\u0026");
+    let links = boot["assets"]["cssFiles"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|a| a["filePath"].as_str())
+        .map(|path| format!("<link rel=\"stylesheet\" href=\"{path}\">"))
+        .collect::<String>();
+    let theme_path = boot["assets"][theme].as_str().unwrap_or_default();
+    let scripts = boot["assets"]["jsFiles"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|a| a["filePath"].as_str())
+        .map(|path| format!("<script defer src=\"{path}\"></script>"))
+        .collect::<String>();
+    format!(
+        "<!doctype html><html lang=\"{language}\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Zenith</title><base href=\"{prefix}/\"><link rel=\"icon\" href=\"{prefix}/static/zenith-mark.svg\">{links}<link rel=\"stylesheet\" href=\"{theme_path}\"></head><body class=\"theme-{theme}\"><div id=\"reactRoot\"></div><script id=\"zenith-boot\" type=\"application/json\">{json}</script><script src=\"{prefix}/static/grafana-boot.js\"></script>{scripts}</body></html>"
+    )
+}
+
+/// Only HTML navigations switch to Grafana; existing APIs, form posts, and assets remain intact.
+pub(crate) async fn grafana_pages(State(state): State<AppState>, request: Request, next: Next) -> Response {
+    let path = request.uri().path();
+    let html = request
+        .headers()
+        .get(header::ACCEPT)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.contains("text/html"));
+    if std::env::var("ZENITH_UI").as_deref() != Ok("grafana")
+        || request.method() != Method::GET
+        || !html
+        || path == "/bootdata"
+        || path.starts_with("/api/")
+        || path.starts_with("/apis/")
+        || path.starts_with("/static/")
+        || path.starts_with("/public/")
+        || path == "/health"
+        || path == "/dates.js"
+    {
+        return next.run(request).await;
+    }
+    let (mut parts, body) = request.into_parts();
+    let me = match Session::from_request_parts(&mut parts, &state).await {
+        Ok(me) => me,
+        Err(error) => return error.into_response(),
+    };
+    drop(body);
+    match bootdata(me, State(state.pool)).await {
+        Ok(Json(boot)) if !boot["assets"]["jsFiles"].as_array().is_none_or(Vec::is_empty) => (
+            [
+                (header::CONTENT_SECURITY_POLICY, "default-src 'self'; style-src 'self'; script-src 'self'; object-src 'none'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'"),
+                (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+                (header::REFERRER_POLICY, "no-referrer"),
+                (header::CACHE_CONTROL, "no-store"),
+            ],
+            Html(start_html(&boot)),
+        ).into_response(),
+        Ok(_) => Error::new(StatusCode::SERVICE_UNAVAILABLE, "Frontend assets unavailable").into_response(),
+        Err(error) => error.into_response(),
+    }
+}
+
 async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error> {
     let Json(sources) = data::list(me.clone(), State(pool.clone()), Extension(key.clone())).await?;
     let mut datasources = Map::new();
@@ -280,6 +361,17 @@ mod tests {
     use crate::tests::call;
     use serde_json::json;
     use sqlx::PgPool;
+
+    #[test]
+    fn start_page_escapes_user_data_and_sets_prefixed_base() {
+        let boot = json!({"user":{"name":"</script><script>alert(1)</script>","theme":"dark","language":"en-US"},
+            "settings":{"appSubUrl":"/tools/zenith"},"assets":{"dark":"/tools/zenith/public/build/dark.css", "jsFiles":[]}});
+        let html = start_html(&boot);
+        assert!(html.contains("<base href=\"/tools/zenith/\">"));
+        assert!(html.contains("\\u003c/script\\u003e"));
+        assert!(!html.contains("</script><script>alert"));
+        assert!(html.contains("/tools/zenith/static/grafana-boot.js"));
+    }
 
     #[test]
     fn manifest_assets_use_only_local_prefixed_paths() {
