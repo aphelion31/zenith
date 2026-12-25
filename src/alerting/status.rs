@@ -599,6 +599,15 @@ mod tests {
     }
 
     #[sqlx::test]
+    async fn frontend_rule_list_filters_rule_label_matchers(pool: PgPool) {
+        setup(&pool).await;
+        let found = get(&pool, &format!("{RULES}?rule_matcher=team%3D%22other%22"), USER).await;
+        assert!(found["data"]["groups"].as_array().unwrap().is_empty());
+        let found = get(&pool, &format!("{RULES}?rule_matcher=team%3D%22ops%22"), USER).await;
+        assert_eq!(found["data"]["groups"][0]["rules"].as_array().unwrap().len(), 2);
+    }
+
+    #[sqlx::test]
     async fn rules_show_their_state_and_alerts(pool: PgPool) {
         setup(&pool).await;
         let found = get(&pool, RULES, USER).await;
