@@ -283,6 +283,7 @@ async fn list(
             "actions": actions,
             "userId": grant.user_id, "userLogin": login, "isServiceAccount": is_service.unwrap_or(false),
             "teamId": grant.team_id, "team": team, "builtInRole": grant.role,
+            "userUid": grant.user_id.map(|id| id.to_string()), "teamUid": grant.team_id.map(|id| id.to_string()),
             "isManaged": true, "isInherited": is_inherited,
         }));
     }

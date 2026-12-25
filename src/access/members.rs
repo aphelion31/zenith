@@ -449,7 +449,9 @@ pub(crate) async fn create_user(
     .ok_or(conflict("That user exists"))?;
     join(&mut tx, org_id, id, "Viewer").await?;
     tx.commit().await?;
-    Ok(Json(json!({ "message": "User created", "id": id })))
+    Ok(Json(
+        json!({ "message": "User created", "id": id, "uid": id.to_string() }),
+    ))
 }
 
 /// Starts a change that takes a person out of service, keeping an Admin in each of their orgs.
