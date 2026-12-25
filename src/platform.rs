@@ -756,7 +756,8 @@ async fn health(State(pool): State<PgPool>) -> (StatusCode, Json<Value>) {
     let database = if up { "ok" } else { "failing" };
     (
         status,
-        Json(json!({ "database": database, "version": env!("CARGO_PKG_VERSION") })),
+        Json(json!({ "database": database, "version": env!("CARGO_PKG_VERSION"),
+            "commit": std::env::var("ZENITH_COMMIT").unwrap_or_default() })),
     )
 }
 

@@ -9,7 +9,9 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::{PgConnection, PgPool, types::Json as Db};
 
-use super::{Search, bad, conflict, delete_account, lock_org, name, not_found, org_role, paged, quotas, require, rows};
+use super::{
+    Search, avatar, bad, conflict, delete_account, lock_org, name, not_found, org_role, paged, quotas, require, rows,
+};
 use crate::{AppState, error::Error, session::Session};
 
 pub fn router() -> Router<AppState> {
@@ -49,17 +51,26 @@ macro_rules! seen_age {
     };
 }
 
-/// People only: service accounts have their own routes.
-macro_rules! members {
+macro_rules! member {
     () => {
         concat!(
             r#"SELECT a.id, a.id AS "userId", a.id::text AS uid, m.org_id AS "orgId", a.email, a.email AS login,
            a.name, m.role, a.is_disabled AS "isDisabled", a.created_at AS created, a.last_seen_at AS "lastSeenAt",
-           '[]'::jsonb AS "authLabels", "#,
+           '[]'::jsonb AS "authLabels", false AS "isExternallySynced", false AS "isProvisioned", "#,
+            avatar!("a.email"),
+            ", ",
             seen_age!(),
-            r#"
-           FROM account a JOIN org_member m ON m.account_id = a.id
-           WHERE NOT a.is_service AND m.org_id = $1
+            " FROM account a JOIN org_member m ON m.account_id = a.id"
+        )
+    };
+}
+
+/// People only: service accounts have their own routes.
+macro_rules! members {
+    () => {
+        concat!(
+            member!(),
+            r#" WHERE NOT a.is_service AND m.org_id = $1
            AND (strpos(a.email, lower($2)) > 0 OR strpos(lower(a.name), lower($2)) > 0)
            AND ($4::bigint IS NULL OR a.id = $4 OR NOT a.email = ANY(string_to_array(lower(replace(coalesce(
                (SELECT value FROM server_setting WHERE key = 'users.hidden_users'), ''), ' ', '')), ',')))
@@ -128,10 +139,11 @@ async fn search_in(
     me.require_admin()?;
     let Db(found) = sqlx::query_scalar(paged!(
         "orgUsers",
-        r#"SELECT a.id, a.id AS "userId", m.org_id AS "orgId", a.email, a.email AS login, a.name, m.role,
-           a.is_disabled AS "isDisabled" FROM account a JOIN org_member m ON m.account_id = a.id
-           WHERE NOT a.is_service AND m.org_id = $3
-           AND (strpos(a.email, lower($4)) > 0 OR strpos(lower(a.name), lower($4)) > 0)"#
+        concat!(
+            member!(),
+            " WHERE NOT a.is_service AND m.org_id = $3
+              AND (strpos(a.email, lower($4)) > 0 OR strpos(lower(a.name), lower($4)) > 0)"
+        )
     ))
     .bind(find.page())
     .bind(find.size())
@@ -328,12 +340,21 @@ macro_rules! people {
     ($filter:literal) => {
         concat!(
             r#"SELECT id, id::text AS uid, email, email AS login, name, current_org_id AS "orgId",
-               is_admin AS "isAdmin", '[]'::jsonb AS "authLabels", true AS "isExternal", '' AS theme,
-               false AS "isProvisioned", "#,
+               is_admin AS "isAdmin", '[]'::jsonb AS "authLabels", true AS "isExternal",
+               false AS "isProvisioned", false AS "isExternallySynced",
+               -- Orbit says who is a superadmin, at every sign-in.
+               true AS "isGrafanaAdminExternallySynced",
+               coalesce((SELECT p.data ->> 'theme' FROM preference p
+                   WHERE p.account_id = account.id AND p.org_id = current_org_id), '') AS theme,
+               (SELECT m.role FROM org_member m
+                   WHERE m.account_id = account.id AND m.org_id = current_org_id) AS role, "#,
+            avatar!("email"),
+            ", ",
             seen_age!(),
-            r#",
+            // The name and rights of a person are taken over from Orbit whenever they are seen.
+            r#", created_at AS created, last_seen_at AS "updatedAt",
                is_admin AS "isGrafanaAdmin", is_disabled AS "isDisabled", created_at AS "createdAt",
-               last_seen_at AS "lastSeenAt" FROM account WHERE NOT is_service AND "#,
+               last_seen_at AS "lastSeenAt" FROM account WHERE "#,
             $filter
         )
     };
@@ -341,11 +362,13 @@ macro_rules! people {
 
 async fn users(me: Session, State(pool): State<PgPool>, Query(find): Query<Search>) -> Result<Json<Value>, Error> {
     me.require_admin()?;
-    let Db(found) = sqlx::query_scalar(rows!(people!("true ORDER BY email LIMIT $2 OFFSET ($1 - 1) * $2")))
-        .bind(find.page())
-        .bind(find.size())
-        .fetch_one(&pool)
-        .await?;
+    let Db(found) = sqlx::query_scalar(rows!(people!(
+        "NOT is_service ORDER BY email LIMIT $2 OFFSET ($1 - 1) * $2"
+    )))
+    .bind(find.page())
+    .bind(find.size())
+    .fetch_one(&pool)
+    .await?;
     Ok(Json(found))
 }
 
@@ -357,7 +380,7 @@ pub(crate) async fn search_users(
     me.require_admin()?;
     let Db(found) = sqlx::query_scalar(paged!(
         "users",
-        people!("(strpos(email, lower($3)) > 0 OR strpos(lower(name), lower($3)) > 0)")
+        people!("NOT is_service AND (strpos(email, lower($3)) > 0 OR strpos(lower(name), lower($3)) > 0)")
     ))
     .bind(find.page())
     .bind(find.size())
@@ -377,7 +400,7 @@ async fn find_user(me: Session, State(pool): State<PgPool>, Query(by): Query<Loo
     me.require_admin()?;
     let found: Option<Db<Value>> = sqlx::query_scalar(concat!(
         "SELECT row_to_json(q) FROM (",
-        people!("email = lower($1)"),
+        people!("NOT is_service AND email = lower($1)"),
         ") q"
     ))
     .bind(by.login_or_email.trim())
@@ -386,13 +409,30 @@ async fn find_user(me: Session, State(pool): State<PgPool>, Query(by): Query<Loo
     Ok(Json(found.ok_or(not_found("User not found"))?.0))
 }
 
+/// The person who asks.
+pub(crate) async fn current(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
+    let Db(mut found): Db<Value> =
+        sqlx::query_scalar(concat!("SELECT row_to_json(q) FROM (", people!("id = $1"), ") q"))
+            .bind(me.account_id)
+            .fetch_one(&pool)
+            .await?;
+    // A token of a service account and the header that picks an org count for this request only.
+    found["orgId"] = json!(me.org_id);
+    found["orgRole"] = json!(me.org_role);
+    found["isGrafanaAdmin"] = json!(me.is_admin);
+    Ok(Json(found))
+}
+
 pub(crate) async fn user(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
     me.require_admin()?;
-    let found: Option<Db<Value>> =
-        sqlx::query_scalar(concat!("SELECT row_to_json(q) FROM (", people!("id = $1"), ") q"))
-            .bind(id)
-            .fetch_optional(&pool)
-            .await?;
+    let found: Option<Db<Value>> = sqlx::query_scalar(concat!(
+        "SELECT row_to_json(q) FROM (",
+        people!("NOT is_service AND id = $1"),
+        ") q"
+    ))
+    .bind(id)
+    .fetch_optional(&pool)
+    .await?;
     Ok(Json(found.ok_or(not_found("User not found"))?.0))
 }
 

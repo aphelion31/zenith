@@ -3,6 +3,7 @@
 pub(crate) mod members;
 pub(crate) mod quotas;
 pub(crate) mod resources;
+pub mod rights;
 pub(crate) mod roles;
 pub(crate) mod teams;
 pub(crate) mod tokens;
@@ -48,7 +49,13 @@ macro_rules! paged {
         )
     };
 }
-pub(crate) use {paged, rows};
+/// The address of the picture drawn for this email, see `avatar`.
+macro_rules! avatar {
+    ($email:literal) => {
+        concat!("'/avatar/' || md5(", $email, ") AS \"avatarUrl\"")
+    };
+}
+pub(crate) use {avatar, paged, rows};
 
 #[derive(Deserialize)]
 pub(crate) struct Search {

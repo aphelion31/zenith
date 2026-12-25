@@ -16,7 +16,7 @@ const MAX_NAME_CHARS: usize = 190;
 
 pub fn router() -> Router<AppState> {
     Router::new()
-        .route("/api/user", get(current_user))
+        .route("/api/user", get(access::members::current))
         .route("/api/user/orgs", get(my_orgs))
         .route("/api/user/using/{org_id}", post(switch_org))
         .route("/api/org", get(current_org).put(rename_current))
@@ -47,25 +47,14 @@ pub(crate) struct NewOrg {
     name: String,
 }
 
-async fn current_user(me: Session) -> Json<Value> {
-    Json(json!({
-        "id": me.account_id,
-        "email": me.email,
-        "login": me.email,
-        "name": me.name,
-        "orgId": me.org_id,
-        "orgRole": me.org_role,
-        "isGrafanaAdmin": me.is_admin,
-    }))
-}
-
 fn not_found() -> Error {
     Error::new(StatusCode::NOT_FOUND, "Org not found")
 }
 
 async fn details(pool: &PgPool, id: Option<i64>, name: Option<&str>) -> Result<Json<Value>, Error> {
     let found: Option<Value> = sqlx::query_scalar(
-        "SELECT json_build_object('id', id, 'name', name, 'address', address) FROM org
+        "SELECT json_build_object('id', id, 'name', name, 'address', jsonb_build_object('address1', '',
+             'address2', '', 'city', '', 'state', '', 'country', '', 'zipCode', '') || address) FROM org
          WHERE id = $1 OR name = $2",
     )
     .bind(id)

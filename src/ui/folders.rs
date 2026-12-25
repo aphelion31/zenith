@@ -104,7 +104,7 @@ pub(super) async fn access(
         .map(|item| {
             let (who, name) = if let Some(role) = item["role"].as_str() {
                 (format!("role:{role}"), format!("Everyone with the {role} role"))
-            } else if let Some(id) = item["teamId"].as_i64() {
+            } else if let Some(id) = item["teamId"].as_i64().filter(|id| *id > 0) {
                 (format!("team:{id}"), format!("Team {}", text(&item["team"])))
             } else {
                 let id = item["userId"].as_i64().unwrap_or_default();

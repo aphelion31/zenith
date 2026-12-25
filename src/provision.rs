@@ -283,6 +283,12 @@ async fn dashboard(pool: &PgPool, secret: &Secret, org_id: i64, entry: &Value, f
         }
         dashboards::provision(me, pool.clone(), data, folder, folder_uid).await?;
         record(pool, Kind::Dashboards, org_id, &uid, &tag).await?;
+        sqlx::query("UPDATE provisioned SET source = $3 WHERE org_id = $1 AND kind = 'dashboards' AND uid = $2")
+            .bind(org_id)
+            .bind(&uid)
+            .bind(file.file_name().map(|name| name.to_string_lossy()))
+            .execute(pool)
+            .await?;
     }
     Ok(())
 }
