@@ -265,7 +265,9 @@ fn cloud_settings_are_saved_in_the_shape_their_clients_read() {
         body["jsonData"]["streamingEnabled"],
         json!({ "metrics": true, "search": true })
     );
-    assert!(extra_of(&body, &extras("tempo")[0]).on);
+    let tempo = extras("tempo");
+    let search = tempo.iter().find(|x| x.0 == "streamingEnabled.search").unwrap();
+    assert!(extra_of(&body, search).on);
 
     // A cloud set through the API stays in the list of choices.
     let source = json!({ "type": "cloudwatch", "jsonData": { "authType": "arn" } });
