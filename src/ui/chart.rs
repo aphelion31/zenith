@@ -263,6 +263,8 @@ struct Stat {
     name: String,
     links: Vec<Jump>,
     value: Option<String>,
+    /// The panel's words for a missing value.
+    no_value: Option<String>,
     level: &'static str,
     words: String,
     calc: Option<&'static str>,
@@ -404,7 +406,11 @@ impl Chart {
                 let mapped = own.map(shown.map(|v| v.to_string()).as_deref());
                 let class = match mapped.filter(|m| m.1 != Level::Plain) {
                     Some(mapped) => mapped.1.class(),
-                    None => own.paint(name, shown, i).unwrap_or(level.class()),
+                    None => match own.by_series() {
+                        true => own.paint_series(name, &values, i),
+                        false => own.paint(name, shown, i),
+                    }
+                    .unwrap_or(level.class()),
                 };
                 Stat {
                     links: own.jumps(name, &raw, value.as_deref().unwrap_or_default(), &[]),
@@ -418,6 +424,7 @@ impl Chart {
                     }),
                     change,
                     name: own.title(name),
+                    no_value: own.no_value.clone(),
                     value,
                     level: class,
                     words,
@@ -439,6 +446,7 @@ impl Chart {
                 stats.push(Stat {
                     links: own.jumps(name, word, &value, &[]),
                     name: own.title(name),
+                    no_value: None,
                     value: Some(value),
                     level: class,
                     words: String::new(),

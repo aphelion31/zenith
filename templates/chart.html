@@ -5,8 +5,8 @@
     {% for s in stats %}
     <div{% if look.background && !s.level.is_empty() %} class="tint {{ s.level }}"{% endif %}>
       <dt class="{% if look.hide_name || look.auto_name && stats.len() == 1 %}sr-only{% else %}{{ look.title_size }}{% endif %}" translate="no">{{ s.name }}</dt>
-      <dd{% if look.hide_value %} class="sr-only"{% endif %}>{% if let Some(v) = s.value %}<strong class="{{ look.value_size }}{% if !look.plain %} {{ s.level }}{% endif %}">{{ v }}</strong> {{ unit }}{% else %}<strong class="missing">No data</strong>{% endif %}</dd>
-      {% if let Some(change) = s.change %}<dd class="{% if s.change_level.is_empty() %}muted{% else %}{{ s.change_level }}{% endif %}">{{ change }} over the period</dd>{% endif %}
+      <dd{% if look.hide_value %} class="sr-only"{% endif %}>{% if let Some(v) = s.value %}<strong class="{{ look.value_size }}{% if !look.plain %} {{ s.level }}{% endif %}">{{ v }}</strong> {{ unit }}{% else %}<strong class="missing">{% if let Some(words) = s.no_value %}<span translate="no">{{ words }}</span>{% else %}No data{% endif %}</strong>{% endif %}</dd>
+      {% if let Some(change) = s.change %}<dd class="{% if !look.percent_size.is_empty() %}{{ look.percent_size }} {% endif %}{% if s.change_level.is_empty() %}muted{% else %}{{ s.change_level }}{% endif %}">{{ change }} over the period</dd>{% endif %}
       {% if let Some((line, filled)) = s.trend %}<dd class="trend"><svg class="spark {{ s.level }}" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Trend of {{ s.name }} over the period"><path class="area" fill-opacity="0.15" d="{{ filled }}" /><path class="line" vector-effect="non-scaling-stroke" d="{{ line }}" /></svg></dd>{% endif %}
       {% if !s.words.is_empty() %}<dd class="muted" translate="no">{{ s.words }}</dd>{% endif %}
       {% if !s.links.is_empty() %}<dd>{% for l in s.links %} <a class="link" href="{{ l.url }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %} translate="no">{{ l.title }}</a>{% endfor %}</dd>{% endif %}

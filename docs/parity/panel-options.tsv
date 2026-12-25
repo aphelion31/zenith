@@ -125,7 +125,7 @@ bargauge	fieldConfig.defaults.unit	done	["ms"]	{}
 bargauge	options.displayMode	done	["gradient"]	{}	
 bargauge	options.legend.asTable	done	[true]	{"options.legend.showLegend": true}	
 bargauge	options.legend.calcs	done	[["max"]]	{"options.legend.showLegend": true}	
-bargauge	options.legend.displayMode	done	["table", "list"]	{}	
+bargauge	options.legend.displayMode	done	["table"]	{"options.legend.showLegend": true}	
 bargauge	options.legend.isVisible	done	[true]	{"options.legend.displayMode": "list"}	
 bargauge	options.legend.limit	done	[1]	{"options.legend.showLegend": true}	
 bargauge	options.legend.overflow	done	["ellipsis"]	{"options.legend.showLegend": true}	
