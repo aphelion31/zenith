@@ -157,3 +157,19 @@ pub async fn opentsdb_health(source: &DataSource, secrets: &Secrets) -> Result<(
         .query(&[("type", "metrics"), ("max", "1")]);
     http::json(source, secrets, request).await.map(drop)
 }
+
+#[cfg(test)]
+mod setting_tests {
+    use super::*;
+
+    #[test]
+    fn old_servers_get_no_filters_and_resolution_two_keeps_milliseconds() {
+        let source = DataSource::with_settings("opentsdb", json!({ "tsdbVersion": "1", "tsdbResolution": "2" }));
+        let query = json!({ "metric": "cpu", "filters": [{ "type": "literal_or" }] });
+        let sent = body(&source, &query, Range { from: 0, to: 1 }).unwrap();
+        assert!(
+            sent["queries"][0]["filters"].is_null() && sent["msResolution"] == true,
+            "{sent}"
+        );
+    }
+}

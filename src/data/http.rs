@@ -958,3 +958,27 @@ mod tests {
         assert!(check_url("db:5432").is_ok());
     }
 }
+
+#[cfg(test)]
+mod setting_tests {
+    use super::*;
+
+    #[test]
+    fn server_name_is_asked_for_and_the_host_header_keeps_the_address() {
+        let mut source = DataSource::with_settings("prometheus", serde_json::json!({ "serverName": "prom.internal" }));
+        source.url = "https://10.0.0.1:9090".into();
+        let url = Url::parse("https://10.0.0.1:9090/api/v1/query").unwrap();
+        let mut request = reqwest::Request::new(Method::GET, url);
+        rename_host(&source, &mut request).unwrap();
+        assert_eq!(request.url().as_str(), "https://prom.internal:9090/api/v1/query");
+        assert_eq!(request.headers()[reqwest::header::HOST], "10.0.0.1:9090");
+    }
+
+    #[test]
+    fn http_mode_get_sends_no_form() {
+        let source = DataSource::with_settings("prometheus", serde_json::json!({ "httpMode": "GET" }));
+        let client = Client::new();
+        let request = asked(&source, &client, "http://a.test/q".into(), &[("query", "up".into())]);
+        assert_eq!(request.build().unwrap().method(), Method::GET);
+    }
+}

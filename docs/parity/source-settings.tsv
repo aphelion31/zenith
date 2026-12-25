@@ -1,0 +1,79 @@
+# Documented data source settings Zenith did not read. Checked by src/ui/sources.rs.
+# source	setting	status	box	note
+prometheus	customQueryParameters	done	customQueryParameters	added to the address of every request
+loki	customQueryParameters	done	customQueryParameters	added to the address of every request
+graphite	customQueryParameters	done	customQueryParameters	added to the address of every request
+prometheus	httpMode	done	httpMode	GET or POST
+prometheus	cacheLevel	done	cacheLevel	how long label lookups are kept when the source caches
+prometheus	azureCredentials	done	tenantId	read when provisioned; the form uses the tenant and client boxes
+prometheus	azureClientSecret	done	clientSecret	read when provisioned; the form uses the client secret box
+prometheus	azureCloud	done	cloudName	read inside azureCredentials; the form uses the cloud box
+prometheus	httpHeaderName2	done	headers	any number of headers, numbered
+loki	httpHeaderName2	done	headers	any number of headers, numbered
+prometheus	httpHeaderValue2	done	headers	any number of headers, numbered
+loki	httpHeaderValue2	done	headers	any number of headers, numbered
+prometheus	disableRecordingRules	n/a		switches off upstream editor suggestions of recording rules; Zenith suggests none
+prometheus	incrementalQuerying	todo		fetching only the new end of a range is not built
+prometheus	incrementalQueryOverlapWindow	todo		belongs to incrementalQuerying
+prometheus	seriesEndpoint	n/a		a workaround for old servers; Zenith asks label values with match[]
+prometheus	prometheusType	n/a		upstream picks lookups by server version; Zenith uses the same on all
+prometheus	prometheusVersion	n/a		as prometheusType
+elasticsearch	logMessageField	done	logMessageField	becomes the log line
+elasticsearch	logLevelField	done	logLevelField	becomes the level
+elasticsearch	maxConcurrentShardRequests	done	maxConcurrentShardRequests	sent with each search
+prometheus	serverName	done	serverName	certificate name; the Host header keeps the address
+loki	serverName	done	serverName	certificate name; the Host header keeps the address
+influxdb	serverName	done	serverName	certificate name; the Host header keeps the address
+opentsdb	serverName	done	serverName	certificate name; the Host header keeps the address
+influxdb	maxSeries	done	maxSeries	series beyond it are left out with a notice
+pyroscope	minStep	done	minStep	
+opentsdb	tsdbVersion	done	tsdbVersion	2.1 and older get no filters
+opentsdb	tsdbResolution	done	tsdbResolution	milliseconds asked for
+opentsdb	Resolution	done	tsdbResolution	the documented name of the tsdbResolution box
+opentsdb	lookupLimit	n/a		Zenith has no metric or tag lookup boxes to limit
+graphite	graphiteVersion	n/a		limits upstream function picker by version; Zenith has none
+graphite	graphiteType	n/a		Metrictank rollup indicator is not drawn
+postgres	timescaledb	done	timescaledb	$__timeGroup uses time_bucket
+postgres	maxOpenConns	done	maxOpenConns	queries wait for their turn
+mysql	maxOpenConns	done	maxOpenConns	queries wait for their turn
+postgres	connectionTimeout	done	connectionTimeout	
+mysql	connectionTimeout	done	connectionTimeout	
+postgres	maxIdleConns	n/a		one connection per query, none idle
+mysql	maxIdleConns	n/a		one connection per query, none idle
+postgres	maxIdleConnsAuto	n/a		one connection per query, none idle
+mysql	maxIdleConnsAuto	n/a		one connection per query, none idle
+postgres	connMaxLifetime	n/a		one connection per query, none reused
+mysql	connMaxLifetime	n/a		one connection per query, none reused
+postgres	postgresVersion	n/a		the macros write SQL every supported version runs
+postgres	tlsConfigurationMethod	n/a		certificates are pasted as contents only
+postgres	sslRootCertFile	n/a		a server file named in a form would let an editor use any key on the server; paste it in tlsCACert
+postgres	sslCertFile	n/a		a server file named in a form would let an editor use any key on the server; paste it in tlsClientCert
+postgres	sslKeyFile	n/a		a server file named in a form would let an editor use any key on the server; paste it in tlsClientKey
+azure	certificateFormat	done	certificateFormat	PEM; PFX is refused
+azure	certificatePassword	todo		belongs to PFX, which is not read
+azure	disableGrafanaCache	done	disableGrafanaCache	
+stackdriver	universeDomain	done	universeDomain	
+stackdriver	tokenUri	done	tokenUri	
+stackdriver	privateKeyPath	n/a		a server file named in a form would let an editor use any key; paste privateKey
+cloudwatch	customMetricsNamespaces	done	customMetricsNamespaces	listed with the namespaces
+all	keepCookies	n/a		Zenith shares its host with Orbit; forwarding browser cookies would let an editor collect the Orbit session
+all	oauthPassThru	n/a		Zenith signs people in with an Orbit ticket and holds no OAuth token to pass on
+all	password1	n/a		not a setting: provisioning examples of variable expansion
+all	password2	n/a		not a setting: provisioning examples of variable expansion
+all	password3	n/a		not a setting: provisioning examples of variable expansion
+all	password4	n/a		not a setting: provisioning examples of variable expansion
+all	derivedFields	todo		taken by the coordinator
+all	matcherRegex	todo		taken by the coordinator
+all	urlDisplayLabel	todo		taken by the coordinator
+all	tracesToMetrics	todo		taken by the coordinator
+all	tracesToProfiles	todo		taken by the coordinator
+all	spanBar	todo		taken by the coordinator
+all	spanStartTimeShift	todo		taken by the coordinator
+all	spanEndTimeShift	todo		taken by the coordinator
+all	filterByTraceID	todo		taken by the coordinator
+all	filterBySpanID	todo		taken by the coordinator
+all	customQuery	todo		taken by the coordinator
+all	traceIdTimeParams	todo		taken by the coordinator
+all	traceQuery	todo		taken by the coordinator
+all	timeShiftEnabled	todo		taken by the coordinator
+all	alertmanagerUid	todo		taken by the coordinator
