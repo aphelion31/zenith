@@ -607,6 +607,9 @@ mod tests {
         assert!(found["data"]["groups"].as_array().unwrap().is_empty());
         let found = get(&pool, &format!("{RULES}?rule_matcher=team%3D%22ops%22"), USER).await;
         assert_eq!(found["data"]["groups"][0]["rules"].as_array().unwrap().len(), 2);
+        let query = "rule_matcher=%7B%22name%22%3A%22team%22%2C%22value%22%3A%22ops%22%2C%22isRegex%22%3Afalse%2C%22isEqual%22%3Atrue%7D";
+        let found = get(&pool, &format!("{RULES}?{query}"), USER).await;
+        assert_eq!(found["data"]["groups"][0]["rules"].as_array().unwrap().len(), 2);
     }
 
     #[sqlx::test]
