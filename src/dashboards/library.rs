@@ -33,6 +33,10 @@ struct Filter<'a> {
     name: Option<&'a str>,
     search: &'a str,
     kind: Option<i32>,
+    /// Panel types, any of them.
+    types: Option<Vec<String>>,
+    /// Folder ids, 0 is the top level.
+    folder_ids: Option<Vec<i64>>,
     exclude: Option<&'a str>,
     folders: Option<Vec<String>>,
     descending: bool,
@@ -54,6 +58,8 @@ async fn find(pool: &PgPool, me: &Session, filter: Filter<'_>) -> Result<(Value,
                  AND ($5::int IS NULL OR e.kind = $5)
                  AND ($6::text IS NULL OR e.uid <> $6)
                  AND ($7::text[] IS NULL OR coalesce(f.uid, 'general') = ANY($7))
+                 AND ($13::text[] IS NULL OR e.model ->> 'type' = ANY($13))
+                 AND ($14::bigint[] IS NULL OR coalesce(e.folder_id, 0) = ANY($14))
          )
          SELECT coalesce(jsonb_agg(item), '[]'), (SELECT count(*) FROM hit) FROM (
              SELECT jsonb_build_object(
@@ -87,6 +93,8 @@ async fn find(pool: &PgPool, me: &Session, filter: Filter<'_>) -> Result<(Value,
     .bind(filter.offset)
     .bind(me.account_id)
     .bind(&me.org_role)
+    .bind(filter.types)
+    .bind(filter.folder_ids)
     .fetch_one(pool)
     .await?;
     Ok(found)
@@ -114,6 +122,9 @@ pub(crate) struct Search {
     exclude_uid: Option<String>,
     #[serde(rename = "folderFilterUIDs")]
     folder_filter_uids: Option<String>,
+    /// The older form of `folderFilterUIDs`, by id.
+    folder_filter: Option<String>,
+    type_filter: Option<String>,
     per_page: Option<u32>,
     page: Option<u32>,
 }
@@ -129,6 +140,14 @@ pub(crate) async fn list(
     let filter = Filter {
         search: q.search_string.as_deref().unwrap_or_default(),
         kind: q.kind,
+        types: q
+            .type_filter
+            .filter(|list| !list.is_empty())
+            .map(|list| list.split(',').map(str::to_owned).collect()),
+        folder_ids: q
+            .folder_filter
+            .filter(|list| !list.is_empty())
+            .map(|list| list.split(',').filter_map(|id| id.parse().ok()).collect()),
         exclude: q.exclude_uid.as_deref(),
         folders: folders.map(|list| list.split(',').map(str::to_owned).collect()),
         descending: q.sort_direction.as_deref() == Some("alpha-desc"),

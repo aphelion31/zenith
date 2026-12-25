@@ -4,7 +4,7 @@ use std::time::SystemTime;
 
 use axum::{
     Json, Router,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::StatusCode,
     routing::{get, patch, post},
 };
@@ -179,22 +179,43 @@ pub(crate) async fn remove(
     Ok(Json(json!({ "message": "Public link deleted" })))
 }
 
-pub(crate) async fn list(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
+#[derive(Default, Deserialize)]
+pub(crate) struct Page {
+    #[serde(default)]
+    query: String,
+    page: Option<u32>,
+    perpage: Option<u32>,
+}
+
+pub(crate) async fn list(me: Session, State(pool): State<PgPool>, Query(q): Query<Page>) -> Result<Json<Value>, Error> {
     let links: Value = sqlx::query_scalar(
         "SELECT coalesce(jsonb_agg(jsonb_build_object(
              'uid', p.uid, 'accessToken', p.access_token, 'dashboardUid', d.uid, 'title', d.title,
              'slug', d.slug, 'isEnabled', p.is_enabled) ORDER BY lower(d.title), d.id), '[]')
          FROM public_dashboard p JOIN dashboard d ON d.id = p.dashboard_id
-         WHERE p.org_id = $1 AND access_level(d.id, d.folder_id, $2, $3) > 0",
+         WHERE p.org_id = $1 AND access_level(d.id, d.folder_id, $2, $3) > 0
+             AND strpos(lower(d.title), lower($4)) > 0",
     )
     .bind(me.org_id)
     .bind(me.account_id)
     .bind(&me.org_role)
+    .bind(q.query)
     .fetch_one(&pool)
     .await?;
-    let total = links.as_array().map_or(0, Vec::len);
+    let all = match links {
+        Value::Array(all) => all,
+        _ => Vec::new(),
+    };
+    let total = all.len();
+    let size = q.perpage.map_or(1000, |n| n.clamp(1, 1000)) as usize;
+    let page = q.page.unwrap_or(1).max(1) as usize;
+    let links: Vec<Value> = all
+        .into_iter()
+        .skip((page - 1).saturating_mul(size))
+        .take(size)
+        .collect();
     Ok(Json(
-        json!({ "publicDashboards": links, "totalCount": total, "page": 1, "perPage": total }),
+        json!({ "publicDashboards": links, "totalCount": total, "page": page, "perPage": size }),
     ))
 }
 

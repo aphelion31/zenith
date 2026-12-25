@@ -44,17 +44,20 @@ struct Filter {
     user_id: Option<i64>,
     tags: Vec<String>,
     match_any: bool,
+    /// `alert` for changes of alert state alone, `annotation` for notes alone.
+    kind: Option<String>,
+    alert_uid: Option<String>,
     limit: i64,
 }
 
 async fn find(pool: &PgPool, me: &Session, filter: Filter) -> Result<Value, Error> {
     let found = sqlx::query_scalar(
-        "SELECT coalesce(jsonb_agg(item), '[]') FROM (
-             SELECT jsonb_build_object(
+        "SELECT coalesce(jsonb_agg(item ORDER BY ends DESC, starts DESC), '[]') FROM (SELECT * FROM (
+             SELECT n.time_end AS ends, n.time AS starts, jsonb_build_object(
                  'id', n.id, 'dashboardId', coalesce(n.dashboard_id, 0), 'dashboardUID', d.uid,
                  'panelId', coalesce(n.panel_id, 0), 'time', n.time, 'timeEnd', n.time_end,
                  'text', n.text, 'tags', n.tags, 'data', n.data,
-                 'userId', a.id, 'login', a.email, 'email', a.email,
+                 'userId', a.id, 'userUID', a.id::text, 'login', a.email, 'email', a.email,
                  'created', (extract(epoch FROM n.created_at) * 1000)::bigint,
                  'updated', (extract(epoch FROM n.updated_at) * 1000)::bigint) AS item
              FROM annotation n
@@ -70,7 +73,34 @@ async fn find(pool: &PgPool, me: &Session, filter: Filter) -> Result<Value, Erro
                  AND ($7::bigint IS NULL OR n.panel_id = $7)
                  AND ($8::bigint IS NULL OR n.created_by = $8)
                  AND (cardinality($9::text[]) = 0 OR CASE WHEN $10 THEN n.tags && $9 ELSE n.tags @> $9 END)
-             ORDER BY n.time DESC, n.id DESC LIMIT $11) s",
+                 AND $14::text IS DISTINCT FROM 'alert' AND $15::text IS NULL
+             UNION ALL
+             -- Changes of alert state. Their ids are negative, apart from those of notes.
+             SELECT ms, ms, jsonb_build_object(
+                 'id', -h.id, 'alertUID', h.rule_uid, 'alertName', r.title,
+                 'dashboardId', coalesce(d.id, 0), 'dashboardUID', d.uid,
+                 'panelId', coalesce((r.spec -> 'annotations' ->> '__panelId__')::bigint, 0),
+                 'time', ms, 'timeEnd', ms, 'tags', '[]'::jsonb,
+                 'text', r.title || ' ' || h.labels::text,
+                 'prevState', replace(h.previous, 'Firing', 'Alerting'),
+                 'newState', replace(h.current, 'Firing', 'Alerting'),
+                 'created', ms, 'updated', ms)
+             FROM alert_history h
+             CROSS JOIN LATERAL (SELECT (extract(epoch FROM h.at) * 1000)::bigint AS ms) t
+             JOIN alert_rule r ON r.org_id = h.org_id AND r.uid = h.rule_uid
+             JOIN folder f ON f.org_id = r.org_id AND f.uid = r.folder_uid
+             LEFT JOIN dashboard d ON d.org_id = r.org_id
+                 AND d.uid = r.spec -> 'annotations' ->> '__dashboardUid__'
+             WHERE h.org_id = $1 AND access_level(NULL, f.id, $12, $13) > 0
+                 AND $14::text IS DISTINCT FROM 'annotation' AND $2::bigint IS NULL AND $8::bigint IS NULL
+                 AND cardinality($9::text[]) = 0
+                 AND ($3::bigint IS NULL OR ms >= $3)
+                 AND ($4::bigint IS NULL OR ms <= $4)
+                 AND ($5::text IS NULL OR d.uid = $5)
+                 AND ($6::bigint IS NULL OR d.id = $6)
+                 AND ($7::bigint IS NULL OR r.spec -> 'annotations' ->> '__panelId__' = $7::text)
+                 AND ($15::text IS NULL OR h.rule_uid = $15)
+             ) u ORDER BY ends DESC, starts DESC LIMIT $11) s",
     )
     .bind(me.org_id)
     .bind(filter.id)
@@ -85,6 +115,8 @@ async fn find(pool: &PgPool, me: &Session, filter: Filter) -> Result<Value, Erro
     .bind(filter.limit)
     .bind(me.account_id)
     .bind(&me.org_role)
+    .bind(filter.kind)
+    .bind(filter.alert_uid)
     .fetch_one(pool)
     .await?;
     Ok(found)
@@ -107,7 +139,11 @@ pub(crate) async fn list(
             "dashboardUID" => filter.dashboard_uid = Some(value),
             "dashboardId" => filter.dashboard_id = number,
             "panelId" => filter.panel_id = number,
-            "userId" => filter.user_id = number,
+            // The uid of a user is its id.
+            "userId" => filter.user_id = number.filter(|id| *id > 0),
+            "userUID" => filter.user_id = Some(number.unwrap_or(0)),
+            "type" => filter.kind = Some(value),
+            "alertUID" => filter.alert_uid = Some(value),
             "limit" => filter.limit = number.unwrap_or(100).clamp(1, 5000),
             "tags" => filter.tags.push(value),
             "matchAny" => filter.match_any = value == "true",
@@ -296,7 +332,9 @@ async fn graphite(me: Session, State(pool): State<PgPool>, Json(event): Json<Gra
         tags: Some(tags),
         ..Note::default()
     };
-    insert(&pool, &me, note).await
+    let Json(mut made) = insert(&pool, &me, note).await?;
+    made["message"] = json!("Graphite annotation added");
+    Ok(Json(made))
 }
 
 /// `keep` is PATCH: fields left out stay. PUT resets them.
@@ -326,7 +364,8 @@ async fn change(pool: &PgPool, me: &Session, id: i64, note: Note, keep: bool) ->
     if changed.rows_affected() == 0 {
         return Err(not_found(MISSING));
     }
-    Ok(Json(json!({ "message": "Annotation updated" })))
+    let done = if keep { "patched" } else { "updated" };
+    Ok(Json(json!({ "message": format!("Annotation {done}") })))
 }
 
 async fn replace(
@@ -448,6 +487,44 @@ mod tests {
         assert_eq!(as_user("DELETE", &path, Value::Null).await, 403);
         let mass = json!({ "annotationId": ours });
         assert_eq!(as_user("POST", "/api/annotations/mass-delete", mass).await, 403);
+    }
+
+    #[sqlx::test]
+    async fn changes_of_alert_state_are_listed_with_the_notes(pool: PgPool) {
+        root(&pool, "POST", "/api/folders", json!({ "uid": "f", "title": "F" })).await;
+        sqlx::query(
+            "INSERT INTO alert_rule (org_id, uid, folder_uid, rule_group, title, is_paused, interval_seconds,
+                 position, spec) VALUES (1, 'r', 'f', 'g', 'Hot', false, 60, 0, '{}')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO alert_history (org_id, rule_uid, at, labels, previous, current, reason)
+             VALUES (1, 'r', to_timestamp(5), '{}', 'Normal', 'Firing', '')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        root(
+            &pool,
+            "POST",
+            "/api/annotations",
+            json!({ "text": "note", "time": 1000 }),
+        )
+        .await;
+        let names = async |query: &str| -> Vec<String> {
+            let found = root(&pool, "GET", &format!("/api/annotations?{query}"), Value::Null).await;
+            let found = found.as_array().unwrap().iter();
+            found
+                .map(|a| a["newState"].as_str().or(a["text"].as_str()).unwrap().to_owned())
+                .collect()
+        };
+        assert_eq!(names("").await, ["Alerting", "note"]);
+        assert_eq!(names("type=alert").await, ["Alerting"]);
+        assert_eq!(names("type=annotation").await, ["note"]);
+        assert_eq!(names("alertUID=r").await, ["Alerting"]);
+        assert_eq!(names("userUID=999").await, Vec::<String>::new());
     }
 
     #[sqlx::test]

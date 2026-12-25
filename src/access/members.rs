@@ -31,24 +31,52 @@ pub fn router() -> Router<AppState> {
         .route("/api/admin/users/{id}/enable", post(enable))
 }
 
+/// How long ago a person was last seen, such as `5d`, empty if never.
+macro_rules! seen_age {
+    () => {
+        r#"coalesce(CASE
+               WHEN last_seen_at < now() - interval '1 year'
+                   THEN floor(extract(epoch FROM now() - last_seen_at) / 31536000) || 'y'
+               WHEN last_seen_at < now() - interval '30 days'
+                   THEN floor(extract(epoch FROM now() - last_seen_at) / 2592000) || 'M'
+               WHEN last_seen_at < now() - interval '1 day'
+                   THEN floor(extract(epoch FROM now() - last_seen_at) / 86400) || 'd'
+               WHEN last_seen_at < now() - interval '1 hour'
+                   THEN floor(extract(epoch FROM now() - last_seen_at) / 3600) || 'h'
+               WHEN last_seen_at < now() - interval '1 minute'
+                   THEN floor(extract(epoch FROM now() - last_seen_at) / 60) || 'm'
+               WHEN last_seen_at IS NOT NULL THEN '< 1m' END, '') AS "lastSeenAtAge""#
+    };
+}
+
 /// People only: service accounts have their own routes.
 macro_rules! members {
     () => {
-        r#"SELECT a.id, a.id AS "userId", m.org_id AS "orgId", a.email, a.email AS login, a.name, m.role,
-           a.is_disabled AS "isDisabled", a.created_at AS created, a.last_seen_at AS "lastSeenAt"
+        concat!(
+            r#"SELECT a.id, a.id AS "userId", a.id::text AS uid, m.org_id AS "orgId", a.email, a.email AS login,
+           a.name, m.role, a.is_disabled AS "isDisabled", a.created_at AS created, a.last_seen_at AS "lastSeenAt",
+           '[]'::jsonb AS "authLabels", "#,
+            seen_age!(),
+            r#"
            FROM account a JOIN org_member m ON m.account_id = a.id
            WHERE NOT a.is_service AND m.org_id = $1
            AND (strpos(a.email, lower($2)) > 0 OR strpos(lower(a.name), lower($2)) > 0)
            AND ($4::bigint IS NULL OR a.id = $4 OR NOT a.email = ANY(string_to_array(lower(replace(coalesce(
                (SELECT value FROM server_setting WHERE key = 'users.hidden_users'), ''), ' ', '')), ',')))
+           AND ($5::bigint IS NULL OR a.id = $5)
            ORDER BY a.email LIMIT $3"#
+        )
     };
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct Find {
     query: Option<String>,
     limit: Option<i64>,
+    user_id: Option<i64>,
+    /// The uid of a user is its id.
+    user_uid: Option<String>,
 }
 
 /// `viewer` is the one whom `users.hidden_users` hides others from, none for a superadmin.
@@ -58,6 +86,10 @@ async fn members_of(pool: &PgPool, org_id: i64, viewer: Option<i64>, find: Find)
         .bind(find.query.unwrap_or_default())
         .bind(find.limit.filter(|limit| *limit > 0))
         .bind(viewer)
+        .bind(
+            find.user_id
+                .or_else(|| find.user_uid.map(|uid| uid.parse().unwrap_or(0))),
+        )
         .fetch_one(pool)
         .await?;
     Ok(Json(found))
@@ -295,7 +327,11 @@ pub(crate) async fn remove_in(
 macro_rules! people {
     ($filter:literal) => {
         concat!(
-            r#"SELECT id, email, email AS login, name, current_org_id AS "orgId", is_admin AS "isAdmin",
+            r#"SELECT id, id::text AS uid, email, email AS login, name, current_org_id AS "orgId",
+               is_admin AS "isAdmin", '[]'::jsonb AS "authLabels", true AS "isExternal", '' AS theme,
+               false AS "isProvisioned", "#,
+            seen_age!(),
+            r#",
                is_admin AS "isGrafanaAdmin", is_disabled AS "isDisabled", created_at AS "createdAt",
                last_seen_at AS "lastSeenAt" FROM account WHERE NOT is_service AND "#,
             $filter
@@ -413,7 +449,9 @@ pub(crate) async fn create_user(
     .ok_or(conflict("That user exists"))?;
     join(&mut tx, org_id, id, "Viewer").await?;
     tx.commit().await?;
-    Ok(Json(json!({ "message": "User created", "id": id })))
+    Ok(Json(
+        json!({ "message": "User created", "id": id, "uid": id.to_string() }),
+    ))
 }
 
 /// Starts a change that takes a person out of service, keeping an Admin in each of their orgs.

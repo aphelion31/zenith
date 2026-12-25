@@ -271,9 +271,12 @@ fn read(file: &str) -> Result<Plan, Error> {
 /// The uids of the contact points and the names of the mute timings an import created.
 pub type Made = (Vec<String>, Vec<String>);
 
-/// Creates what the file describes. The route tree is put first under the root policy and only
-/// takes alerts whose `label` is `value`. What was created is removed again when a later part fails.
-pub async fn import(me: Session, pool: PgPool, file: &str, label: &str, value: &str) -> Result<Made, Error> {
+/// Reads the file and refuses what could not be created, without creating anything.
+pub async fn check(me: &Session, pool: &PgPool, file: &str, label: &str, value: &str) -> Result<(), Error> {
+    planned(me, pool, file, label, value).await.map(drop)
+}
+
+async fn planned(me: &Session, pool: &PgPool, file: &str, label: &str, value: &str) -> Result<Plan, Error> {
     me.require_editor()?;
     if label.is_empty() || value.is_empty() {
         return Err(refuse("Name the label that picks the imported policy"));
@@ -288,7 +291,7 @@ pub async fn import(me: Session, pool: PgPool, file: &str, label: &str, value: &
                     .filter_map(|p| p["name"].as_str())
                     .collect::<Vec<_>>(),
             )
-            .fetch_one(&pool)
+            .fetch_one(pool)
             .await?;
     if taken {
         return Err(Error::new(
@@ -296,6 +299,13 @@ pub async fn import(me: Session, pool: PgPool, file: &str, label: &str, value: &
             "A contact point with the name of a receiver exists",
         ));
     }
+    Ok(plan)
+}
+
+/// Creates what the file describes. The route tree is put first under the root policy and only
+/// takes alerts whose `label` is `value`. What was created is removed again when a later part fails.
+pub async fn import(me: Session, pool: PgPool, file: &str, label: &str, value: &str) -> Result<Made, Error> {
+    let plan = planned(&me, &pool, file, label, value).await?;
     let (mut points, mut timings) = (Vec::new(), Vec::new());
     let done = create(&me, &pool, plan, (label, value), &mut points, &mut timings).await;
     if done.is_err() {

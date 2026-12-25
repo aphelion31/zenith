@@ -45,7 +45,7 @@ fn known(action: &str, scope: &str) -> bool {
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/api/access-control/status", get(status))
-        .route("/api/access-control/roles", get(list).post(create))
+        .route("/api/access-control/roles", get(list_shown).post(create))
         .route("/api/access-control/roles/{uid}", get(one).put(update).delete(remove))
         .route(
             "/api/access-control/roles/{uid}/assignments",
@@ -105,19 +105,35 @@ impl Holder {
         Ok(())
     }
 
-    /// Takes one role away, or all of them when `role_id` is `None`.
-    async fn take(self, tx: &mut PgConnection, org_id: i64, id: i64, role_id: Option<i64>) -> Result<(), Error> {
+    /// Takes one role away, or all of them when `role_id` is `None`. Hidden roles stay unless
+    /// `hidden` is set.
+    async fn take(
+        self,
+        tx: &mut PgConnection,
+        org_id: i64,
+        id: i64,
+        role_id: Option<i64>,
+        hidden: bool,
+    ) -> Result<(), Error> {
         let sql = match self {
             Self::Account => {
                 "DELETE FROM account_role WHERE org_id = $1 AND account_id = $2
-                              AND ($3::bigint IS NULL OR role_id = $3)"
+                              AND ($3::bigint IS NULL OR role_id = $3)
+                              AND ($4 OR role_id NOT IN (SELECT id FROM role WHERE hidden))"
             }
             Self::Team => {
                 "DELETE FROM team_role WHERE org_id = $1 AND team_id = $2
-                           AND ($3::bigint IS NULL OR role_id = $3)"
+                           AND ($3::bigint IS NULL OR role_id = $3)
+                           AND ($4 OR role_id NOT IN (SELECT id FROM role WHERE hidden))"
             }
         };
-        sqlx::query(sql).bind(org_id).bind(id).bind(role_id).execute(tx).await?;
+        sqlx::query(sql)
+            .bind(org_id)
+            .bind(id)
+            .bind(role_id)
+            .bind(hidden)
+            .execute(tx)
+            .await?;
         Ok(())
     }
 
@@ -125,7 +141,8 @@ impl Holder {
         let sql = match self {
             Self::Account => {
                 "SELECT coalesce(json_agg(role_json(r) ORDER BY r.name), '[]') FROM role r
-                              JOIN account_role h ON h.role_id = r.id WHERE h.org_id = $1 AND h.account_id = $2"
+                              WHERE r.id IN (SELECT role_id FROM account_role WHERE org_id = $1 AND account_id = $2
+                              UNION SELECT role_id FROM global_role_binding WHERE account_id = $2)"
             }
             Self::Team => {
                 "SELECT coalesce(json_agg(role_json(r) ORDER BY r.name), '[]') FROM role r
@@ -179,6 +196,41 @@ pub(crate) async fn list(me: Session, State(pool): State<PgPool>) -> Result<Json
     .fetch_one(&pool)
     .await?;
     Ok(Json(roles))
+}
+
+/// What the listings take in the address.
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct Shown {
+    include_hidden: bool,
+    delegatable: bool,
+    target_org_id: Option<i64>,
+}
+
+/// The session as it acts in another org, which only the superadmin may.
+fn in_org(mut me: Session, org_id: Option<i64>) -> Result<Session, Error> {
+    if let Some(org_id) = org_id.filter(|org_id| *org_id != me.org_id) {
+        me.require_admin()?;
+        me.org_id = org_id;
+        me.org_role = "Admin".into();
+    }
+    Ok(me)
+}
+
+fn without_hidden(Json(mut roles): Json<Value>, include_hidden: bool) -> Json<Value> {
+    if let (false, Some(list)) = (include_hidden, roles.as_array_mut()) {
+        list.retain(|role| role["hidden"] != true);
+    }
+    Json(roles)
+}
+
+async fn list_shown(me: Session, State(pool): State<PgPool>, Query(by): Query<Shown>) -> Result<Json<Value>, Error> {
+    let me = in_org(me, by.target_org_id)?;
+    // Only an Admin may hand out roles.
+    if by.delegatable && me.org_role != "Admin" {
+        return Ok(Json(json!([])));
+    }
+    Ok(without_hidden(list(me, State(pool)).await?, by.include_hidden))
 }
 
 pub(crate) async fn one(
@@ -465,6 +517,14 @@ async fn held(me: Session, pool: PgPool, holder: Holder, id: i64) -> Result<Json
     Ok(Json(holder.roles(&mut db, me.org_id, id).await?))
 }
 
+/// How roles are given or taken: replacing what is held, hidden roles too, or in every org.
+#[derive(Clone, Copy, Default)]
+struct How {
+    replace: bool,
+    hidden: bool,
+    global: bool,
+}
+
 /// Adds the roles in `uids`, dropping the others first when `replace` is set.
 async fn grant(
     me: Session,
@@ -472,28 +532,69 @@ async fn grant(
     holder: Holder,
     id: i64,
     uids: &[String],
-    replace: bool,
+    how: How,
 ) -> Result<Json<Value>, Error> {
     me.require_org_admin()?;
+    if how.global && matches!(holder, Holder::Team) {
+        return Err(bad("A team cannot hold a role in every org"));
+    }
     let mut tx = pool.begin().await?;
     holder.exists(&mut tx, me.org_id, id).await?;
-    if replace {
-        holder.take(&mut tx, me.org_id, id, None).await?;
-    }
-    for uid in uids {
-        let (role_id, _) = find(&mut tx, me.org_id, uid).await?;
-        holder.give(&mut tx, me.org_id, id, role_id).await?;
+    if how.global {
+        me.require_admin()?;
+        if how.replace {
+            sqlx::query(
+                "DELETE FROM global_role_binding WHERE account_id = $1
+                 AND ($2 OR role_id NOT IN (SELECT id FROM role WHERE hidden))",
+            )
+            .bind(id)
+            .bind(how.hidden)
+            .execute(&mut *tx)
+            .await?;
+        }
+        for uid in uids {
+            let role_id = everywhere(&me, &mut tx, uid).await?;
+            sqlx::query("INSERT INTO global_role_binding (account_id, role_id) VALUES ($1, $2) ON CONFLICT DO NOTHING")
+                .bind(id)
+                .bind(role_id)
+                .execute(&mut *tx)
+                .await?;
+        }
+    } else {
+        if how.replace {
+            holder.take(&mut tx, me.org_id, id, None, how.hidden).await?;
+        }
+        for uid in uids {
+            let (role_id, _) = find(&mut tx, me.org_id, uid).await?;
+            holder.give(&mut tx, me.org_id, id, role_id).await?;
+        }
     }
     tx.commit().await?;
     Ok(Json(json!({ "message": "Roles updated" })))
 }
 
-async fn revoke(me: Session, pool: PgPool, holder: Holder, id: i64, uid: &str) -> Result<Json<Value>, Error> {
+async fn revoke(
+    me: Session,
+    pool: PgPool,
+    holder: Holder,
+    id: i64,
+    uid: &str,
+    global: bool,
+) -> Result<Json<Value>, Error> {
     me.require_org_admin()?;
     let mut tx = pool.begin().await?;
     holder.exists(&mut tx, me.org_id, id).await?;
     let (role_id, _) = find(&mut tx, me.org_id, uid).await?;
-    holder.take(&mut tx, me.org_id, id, Some(role_id)).await?;
+    if global && matches!(holder, Holder::Account) {
+        me.require_admin()?;
+        sqlx::query("DELETE FROM global_role_binding WHERE account_id = $1 AND role_id = $2")
+            .bind(id)
+            .bind(role_id)
+            .execute(&mut *tx)
+            .await?;
+    } else {
+        holder.take(&mut tx, me.org_id, id, Some(role_id), true).await?;
+    }
     tx.commit().await?;
     Ok(Json(json!({ "message": "Role removed" })))
 }
@@ -502,27 +603,62 @@ async fn revoke(me: Session, pool: PgPool, holder: Holder, id: i64, uid: &str) -
 #[serde(rename_all = "camelCase")]
 struct OneRole {
     role_uid: String,
+    #[serde(default)]
+    global: bool,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct ManyRoles {
     role_uids: Vec<String>,
+    #[serde(default)]
+    include_hidden: bool,
+    #[serde(default)]
+    global: bool,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct Everywhere {
+    global: bool,
 }
 
 macro_rules! holder_routes {
     ($holder:ident, $get:ident, $set:ident, $add:ident, $drop:ident) => {
-        async fn $get(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
-            held(me, pool, Holder::$holder, id).await
+        async fn $get(
+            me: Session,
+            State(pool): State<PgPool>,
+            Path(id): Path<i64>,
+            Query(by): Query<Shown>,
+        ) -> Result<Json<Value>, Error> {
+            let me = in_org(me, by.target_org_id)?;
+            Ok(without_hidden(
+                held(me, pool, Holder::$holder, id).await?,
+                by.include_hidden,
+            ))
         }
 
         async fn $set(
             me: Session,
             State(pool): State<PgPool>,
             Path(id): Path<i64>,
+            Query(by): Query<Shown>,
             Json(new): Json<ManyRoles>,
         ) -> Result<Json<Value>, Error> {
-            grant(me, pool, Holder::$holder, id, &new.role_uids, true).await
+            let how = How {
+                replace: true,
+                hidden: new.include_hidden,
+                global: new.global,
+            };
+            grant(
+                in_org(me, by.target_org_id)?,
+                pool,
+                Holder::$holder,
+                id,
+                &new.role_uids,
+                how,
+            )
+            .await
         }
 
         async fn $add(
@@ -531,15 +667,20 @@ macro_rules! holder_routes {
             Path(id): Path<i64>,
             Json(new): Json<OneRole>,
         ) -> Result<Json<Value>, Error> {
-            grant(me, pool, Holder::$holder, id, &[new.role_uid], false).await
+            let how = How {
+                global: new.global,
+                ..How::default()
+            };
+            grant(me, pool, Holder::$holder, id, &[new.role_uid], how).await
         }
 
         async fn $drop(
             me: Session,
             State(pool): State<PgPool>,
             Path((id, uid)): Path<(i64, String)>,
+            Query(by): Query<Everywhere>,
         ) -> Result<Json<Value>, Error> {
-            revoke(me, pool, Holder::$holder, id, &uid).await
+            revoke(me, pool, Holder::$holder, id, &uid, by.global).await
         }
     };
 }
@@ -552,18 +693,26 @@ holder_routes!(Team, team_roles, set_team_roles, add_team_role, drop_team_role);
 struct RoleSearch {
     user_ids: Vec<i64>,
     team_ids: Vec<i64>,
+    include_hidden: bool,
+    org_id: Option<i64>,
 }
 
 /// Ids outside this org simply hold no roles.
-async fn roles_by_id(me: Session, pool: PgPool, holder: Holder, ids: Vec<i64>) -> Result<Json<Value>, Error> {
+async fn roles_by_id(me: Session, pool: PgPool, holder: Holder, by: RoleSearch) -> Result<Json<Value>, Error> {
+    let me = in_org(me, by.org_id)?;
     require(&me, &pool, "roles:read").await?;
+    let ids = match holder {
+        Holder::Account => by.user_ids,
+        Holder::Team => by.team_ids,
+    };
     if ids.len() > 1000 {
         return Err(bad("At most 1000 ids"));
     }
     let mut db = pool.acquire().await?;
     let mut found = HashMap::new();
     for id in ids {
-        found.insert(id, holder.roles(&mut db, me.org_id, id).await?);
+        let roles = Json(holder.roles(&mut db, me.org_id, id).await?);
+        found.insert(id, without_hidden(roles, by.include_hidden).0);
     }
     Ok(Json(json!(found)))
 }
@@ -573,7 +722,7 @@ async fn search_users(
     State(pool): State<PgPool>,
     Json(by): Json<RoleSearch>,
 ) -> Result<Json<Value>, Error> {
-    roles_by_id(me, pool, Holder::Account, by.user_ids).await
+    roles_by_id(me, pool, Holder::Account, by).await
 }
 
 async fn search_teams(
@@ -581,7 +730,7 @@ async fn search_teams(
     State(pool): State<PgPool>,
     Json(by): Json<RoleSearch>,
 ) -> Result<Json<Value>, Error> {
-    roles_by_id(me, pool, Holder::Team, by.team_ids).await
+    roles_by_id(me, pool, Holder::Team, by).await
 }
 
 #[cfg(test)]

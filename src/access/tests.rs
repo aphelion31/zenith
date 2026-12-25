@@ -909,3 +909,68 @@ async fn a_custom_role_opens_what_a_permission_list_keeps_away(pool: PgPool) {
         400
     );
 }
+
+#[sqlx::test]
+async fn people_and_teams_are_filtered_by_the_documented_parameters(pool: PgPool) {
+    let me = viewer(&pool).await;
+    let users = root(&pool, "GET", &format!("/api/org/users?userId={me}"), Value::Null).await;
+    assert_eq!(users.as_array().map(Vec::len), Some(1), "{users}");
+    assert_eq!(users[0]["uid"], me.to_string());
+    let found = root(&pool, "GET", &format!("/api/users/{me}"), Value::Null).await;
+    assert_eq!(found["authLabels"], json!([]), "{found}");
+    for name in ["Core", "Core two"] {
+        root(&pool, "POST", "/api/teams", json!({ "name": name })).await;
+    }
+    let teams = root(&pool, "GET", "/api/teams/search?name=Core", Value::Null).await;
+    assert_eq!(teams["totalCount"], 1, "{teams}");
+    let teams = root(&pool, "GET", "/api/teams/search?teamId=999999", Value::Null).await;
+    assert_eq!(teams["totalCount"], 0, "{teams}");
+    let accounts = root(
+        &pool,
+        "GET",
+        "/api/serviceaccounts/search?expiredTokens=true",
+        Value::Null,
+    )
+    .await;
+    assert_eq!(accounts["totalCount"], 0, "{accounts}");
+}
+
+#[sqlx::test]
+async fn role_lists_leave_hidden_roles_out_and_roles_can_be_given_everywhere(pool: PgPool) {
+    let id = viewer(&pool).await;
+    for new in [
+        json!({ "name": "open", "uid": "open", "global": true }),
+        json!({ "name": "secret", "uid": "secret", "hidden": true }),
+    ] {
+        root(&pool, "POST", "/api/access-control/roles", new).await;
+    }
+    let names = |found: Value| -> Vec<Value> {
+        let list = found.as_array().cloned().unwrap_or_default();
+        list.into_iter().map(|role| role["name"].clone()).collect()
+    };
+    let roles = "/api/access-control/roles";
+    assert_eq!(names(root(&pool, "GET", roles, Value::Null).await), ["open"]);
+    let all = root(&pool, "GET", &format!("{roles}?includeHidden=true"), Value::Null).await;
+    assert_eq!(names(all), ["open", "secret"]);
+
+    let held = format!("/api/access-control/users/{id}/roles");
+    root(&pool, "POST", &held, json!({ "roleUid": "secret" })).await;
+    root(&pool, "PUT", &held, json!({ "roleUids": [] })).await;
+    let all = root(&pool, "GET", &format!("{held}?includeHidden=true"), Value::Null).await;
+    assert_eq!(
+        names(all),
+        ["secret"],
+        "a hidden role stays unless hidden ones are included"
+    );
+    root(&pool, "PUT", &held, json!({ "roleUids": [], "includeHidden": true })).await;
+
+    root(&pool, "POST", &held, json!({ "roleUid": "open", "global": true })).await;
+    let bindings = format!("{roles}/open/global-bindings");
+    assert_eq!(
+        root(&pool, "GET", &bindings, Value::Null).await,
+        json!({ "users": [id] })
+    );
+    assert_eq!(names(root(&pool, "GET", &held, Value::Null).await), ["open"]);
+    root(&pool, "DELETE", &format!("{held}/open?global=true"), Value::Null).await;
+    assert_eq!(root(&pool, "GET", &bindings, Value::Null).await, json!({ "users": [] }));
+}

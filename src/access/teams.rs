@@ -32,7 +32,8 @@ pub fn router() -> Router<AppState> {
 macro_rules! teams {
     ($filter:literal) => {
         concat!(
-            r#"SELECT t.id, t.id::text AS uid, t.org_id AS "orgId", t.name, t.email,
+            r#"SELECT t.id, t.id::text AS uid, t.org_id AS "orgId", t.name, t.email, '' AS "externalUID",
+               false AS "isProvisioned",
                (SELECT count(*) FROM team_member m WHERE m.team_id = t.id) AS "memberCount"
                FROM team t WHERE "#,
             $filter
@@ -70,16 +71,29 @@ pub(crate) async fn search(
     me: Session,
     State(pool): State<PgPool>,
     Query(find): Query<Search>,
+    Query(params): Query<Vec<(String, String)>>,
 ) -> Result<Json<Value>, Error> {
+    // `teamId` repeats, so it is not a field of the search.
+    let ids: Vec<i64> = params
+        .iter()
+        .filter(|p| p.0 == "teamId")
+        .filter_map(|p| p.1.parse().ok())
+        .collect();
+    let exact = params.iter().find(|p| p.0 == "name" && !p.1.is_empty());
     require(&me, &pool, "teams:read").await?;
     let Db(found) = sqlx::query_scalar(paged!(
         "teams",
-        teams!("t.org_id = $3 AND strpos(lower(t.name), lower($4)) > 0")
+        teams!(
+            "t.org_id = $3 AND strpos(lower(t.name), lower($4)) > 0 AND ($5::text IS NULL OR t.name = $5)
+             AND (cardinality($6::bigint[]) = 0 OR t.id = ANY($6))"
+        )
     ))
     .bind(find.page())
     .bind(find.size())
     .bind(me.org_id)
     .bind(find.text())
+    .bind(exact.map(|p| p.1.as_str()))
+    .bind(&ids)
     .fetch_one(&pool)
     .await?;
     Ok(Json(found))

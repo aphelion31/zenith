@@ -131,6 +131,11 @@ async fn a_folder_with_dashboards_is_only_deleted_on_request(pool: PgPool) {
     dashboard(&pool, "d1", Some("b"), &[]).await;
     let (_, counts) = get(&pool, "/api/folders/a/counts").await;
     assert_eq!((&counts["folder"], &counts["dashboard"]), (&json!(1), &json!(1)));
+    assert_eq!(counts["alertrule"], 0);
+    assert_eq!(get(&pool, "/api/folders/a").await.1["hasAcl"], false);
+    set_role(&pool, "Viewer").await;
+    assert_eq!(get(&pool, "/api/folders?permission=Edit").await.1, json!([]));
+    set_role(&pool, "Editor").await;
 
     assert_eq!(delete(&pool, "/api/folders/a").await, 400);
     assert_eq!(get(&pool, "/api/dashboards/uid/d1").await.0, 200);
@@ -199,6 +204,18 @@ async fn versions_are_listed_compared_and_restored(pool: PgPool) {
     assert_eq!(
         (&versions[0]["version"], &versions[0]["message"]),
         (&json!(2), &json!("rename"))
+    );
+    let (_, first) = get(&pool, "/api/dashboards/uid/d1/versions?limit=1").await;
+    assert_eq!(first["continueToken"], "1", "{first}");
+    let (_, rest) = get(&pool, "/api/dashboards/uid/d1/versions?limit=1&continueToken=1").await;
+    assert_eq!(
+        (&rest["versions"][0]["version"], &rest["continueToken"]),
+        (&json!(1), &json!("")),
+    );
+    let meta = get(&pool, "/api/dashboards/uid/d1").await.1["meta"].clone();
+    assert_eq!(
+        (&meta["isStarred"], &meta["provisioned"], &meta["hasAcl"]),
+        (&json!(false), &json!(false), &json!(false))
     );
     let (_, one) = get(&pool, "/api/dashboards/uid/d1/versions/1").await;
     assert_eq!(one["data"]["title"], "d1");
@@ -283,6 +300,14 @@ async fn search_filters_by_text_tag_folder_type_and_star(pool: PgPool) {
         tags,
         json!([{ "term": "infra", "count": 2 }, { "term": "prod", "count": 1 }])
     );
+    assert_eq!(get(&pool, "/api/search?folderIds=999999").await.1, json!([]));
+    assert_eq!(get(&pool, "/api/search?dashboardIds=999999").await.1, json!([]));
+    assert_eq!(get(&pool, "/api/search?deleted=true").await.0, 403);
+    let deleted = call(&pool, "GET", "/api/search?deleted=true", Some("superadmin"), None).await;
+    assert_eq!(deleted, (200, json!([])));
+    set_role(&pool, "Viewer").await;
+    assert_eq!(get(&pool, "/api/search?permission=Edit").await.1, json!([]));
+    set_role(&pool, "Editor").await;
     let (_, sorting) = get(&pool, "/api/search/sorting").await;
     assert_eq!(sorting["sortOptions"].as_array().unwrap().len(), 5);
 
@@ -460,7 +485,24 @@ async fn snapshots_are_read_by_key_and_expire(pool: PgPool) {
         (&one["dashboard"]["title"], &one["meta"]["isSnapshot"]),
         (&json!("Then"), &json!(true))
     );
-    assert_eq!(get(&pool, "/api/dashboard/snapshots").await.1[0]["name"], "incident");
+    let (_, listed) = get(&pool, "/api/dashboard/snapshots").await;
+    assert_eq!(
+        (&listed[0]["name"], &listed[0]["externalUrl"]),
+        (&json!("incident"), &json!(""))
+    );
+    // A caller may choose the keys, once.
+    let chosen = json!({ "dashboard": {}, "key": "mine", "deleteKey": "gone" });
+    assert_eq!(
+        send(&pool, "POST", "/api/snapshots", chosen.clone()).await.1["key"],
+        "mine"
+    );
+    assert_eq!(send(&pool, "POST", "/api/snapshots", chosen).await.0, 400);
+    assert_eq!(
+        get(&pool, "/api/snapshots-delete/gone").await.1["id"]
+            .as_i64()
+            .map(|id| id > 0),
+        Some(true)
+    );
     assert_eq!(
         get(&pool, "/api/snapshot/shared-options").await.1["externalEnabled"],
         false
@@ -662,6 +704,10 @@ async fn public_links_are_off_by_default_random_and_read_only(pool: PgPool) {
     assert_eq!(send(&pool, "PATCH", &one, show).await.0, 200);
     assert_eq!(anonymous(notes).await.1[0]["text"], "note");
 
+    let (_, none) = get(&pool, "/api/dashboards/public-dashboards?query=zzz").await;
+    assert_eq!(none["totalCount"], 0, "{none}");
+    let (_, past) = get(&pool, "/api/dashboards/public-dashboards?page=2&perpage=5").await;
+    assert_eq!(past["publicDashboards"], json!([]), "{past}");
     let (_, listed) = get(&pool, "/api/dashboards/public-dashboards").await;
     assert_eq!(
         (&listed["totalCount"], &listed["publicDashboards"][0]["title"]),
