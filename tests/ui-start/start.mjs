@@ -7,7 +7,7 @@ import { chromium } from 'playwright';
 const base = process.env.ZENITH_URL;
 const routes = ['/', '/dashboards', '/explore', '/alerting/list', '/connections/datasources', '/admin/users'];
 await mkdir('ui-start', { recursive: true });
-const browser = await chromium.launch();
+const browser = await chromium.launch({ channel: 'chrome' });
 const context = await browser.newContext({ baseURL: base, viewport: { width: 1440, height: 900 } });
 const report = [];
 for (const route of routes) {

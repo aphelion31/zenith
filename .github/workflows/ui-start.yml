@@ -49,10 +49,9 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y --no-install-recommends librsvg2-bin
           web/build.sh "$RUNNER_TEMP/web"
-      - name: Install the browser
-        run: |
-          npm install --no-save --no-package-lock playwright@1.57.0
-          npx playwright install --with-deps chromium
+      # The runner carries Chrome, downloading a browser and its packages takes many minutes.
+      - name: Install Playwright
+        run: npm install --no-save --no-package-lock playwright@1.57.0
       - name: Open the pages
         run: |
           mkdir -p ui-start
