@@ -251,6 +251,7 @@ pub(in crate::ui) fn stored(
     let panels: Vec<PanelView> = frozen
         .into_iter()
         .map(|f| PanelView {
+            about: String::new(),
             width: f.width,
             at: f.at,
             heading: f.heading,
