@@ -37,6 +37,61 @@ const SPARE_ROWS: usize = 2;
 /// (path below `options`, or from the panel when it starts with `fieldConfig.`, label, input).
 type Spec = (&'static str, &'static str, Input);
 
+const FIELD_MIN_MAX: Spec = (
+    "fieldConfig.defaults.fieldMinMax",
+    "Each field spans its own lowest and highest",
+    Input::Flag(false),
+);
+
+/// How a scatter plot draws, where panels keep it for one field or all.
+const SCATTER: &[Spec] = &[
+    ("fieldConfig.defaults.noValue", "Text for no value", Input::Text),
+    (
+        "fieldConfig.defaults.custom.pointSize.min",
+        "Smallest point",
+        Input::Number,
+    ),
+    (
+        "fieldConfig.defaults.custom.pointSize.max",
+        "Largest point",
+        Input::Number,
+    ),
+    (
+        "fieldConfig.defaults.custom.pointStrokeWidth",
+        "Point outline width",
+        Input::Number,
+    ),
+    (
+        "fieldConfig.defaults.custom.fillOpacity",
+        "Point fill opacity, 0 to 100",
+        Input::Number,
+    ),
+    (
+        "fieldConfig.defaults.custom.lineStyle.dash",
+        "Dash and gap lengths, in pixels",
+        Input::Json,
+    ),
+    (
+        "fieldConfig.defaults.custom.scaleDistribution.type",
+        "Scale",
+        Input::Choice(&[
+            ("linear", "Linear"),
+            ("log", "Logarithmic"),
+            ("symlog", "Symmetric logarithmic"),
+        ]),
+    ),
+    (
+        "fieldConfig.defaults.custom.scaleDistribution.log",
+        "Base of the logarithm",
+        Input::Number,
+    ),
+    (
+        "fieldConfig.defaults.custom.scaleDistribution.linearThreshold",
+        "Linear around zero, up to",
+        Input::Decimal,
+    ),
+];
+
 /// How a column of a manual pair is picked.
 const MATCHERS: &[(&str, &str)] = &[
     ("", "By its name"),
@@ -248,9 +303,6 @@ fn specs(kind: &str) -> &'static [Spec] {
                 ]),
             ),
             ("series.0.frame.matcher.options", "Frame place or query", Input::Text),
-            ("pointStrokeWidth", "Point outline width", Input::Number),
-            ("fillOpacity", "Point fill opacity, 0 to 100", Input::Number),
-            ("lineStyle.dash", "Dash and gap lengths, in pixels", Input::Json),
             ("xField", "Column along the bottom", Input::Text),
             (
                 "show",
@@ -286,6 +338,11 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("lineWidth", "Line width, 1 to 6", Input::Number),
         ],
         "candlestick" => &[
+            (
+                "colors.flat",
+                "Colour of a period that ends where it started",
+                Input::Text,
+            ),
             (
                 "mode",
                 "Show",
@@ -414,6 +471,7 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("view.zoom", "Zoom, 1 shows the world", Input::Decimal),
         ],
         "timeseries" => &[
+            FIELD_MIN_MAX,
             (
                 "fieldConfig.defaults.custom.transform",
                 "Values are drawn",
@@ -1318,6 +1376,7 @@ const AXIS: &[Spec] = &[
 
 /// The number settings of the kinds drawn over numbers.
 const FIELD: &[Spec] = &[
+    FIELD_MIN_MAX,
     ("fieldConfig.defaults.decimals", "Decimals", Input::Number),
     ("fieldConfig.defaults.min", "Lowest value of the scale", Input::Decimal),
     ("fieldConfig.defaults.max", "Highest value of the scale", Input::Decimal),
@@ -1398,6 +1457,10 @@ fn boxes(kind: &str) -> impl Iterator<Item = &'static Spec> {
         "xychart" => FIELD,
         _ => &[],
     };
+    let scattered: &[Spec] = match kind {
+        "xychart" => SCATTER,
+        _ => &[],
+    };
     let drawn: &[Spec] = match kind {
         "xychart" => POINTS,
         _ => &[],
@@ -1422,6 +1485,7 @@ fn boxes(kind: &str) -> impl Iterator<Item = &'static Spec> {
         .chain(timed)
         .chain(field)
         .chain(drawn)
+        .chain(scattered)
         .chain(values)
         .chain(named)
         .chain(legend)
@@ -1628,7 +1692,7 @@ pub(super) fn drawn_value(kind: &str, id: &str, typed: &str) -> Option<Value> {
 /// Writes the boxes into `options`, only when they were drawn for the kind now chosen.
 fn quiet(path: &str) -> bool {
     let mut shared = [LEGEND, TOOLTIP, AXIS, ANNOTATIONS, TIMED].into_iter().flatten();
-    path.ends_with(".showValues") || shared.any(|spec| spec.0 == path)
+    path.ends_with(".showValues") || path.ends_with(".fieldMinMax") || shared.any(|spec| spec.0 == path)
 }
 
 pub fn apply(panel: &mut Value, form: &HashMap<String, String>) {

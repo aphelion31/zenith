@@ -32,7 +32,7 @@ pub(super) struct Line {
     /// The value that colours each point, when a column is named for it.
     colors: Vec<Option<f64>>,
     /// Where along the bottom a reading is missing.
-    missing: Vec<f64>,
+    pub(super) missing: Vec<f64>,
 }
 
 /// The first pair of a manual mapping.
@@ -256,7 +256,11 @@ pub fn render(panel: &Panel, lines: bool, marks: Option<f64>) -> askama::Result<
         let own = written.field(&line.name, "number", "");
         let title = own.title(&line.name);
         let values: Vec<Option<f64>> = line.points.iter().map(|p| Some(p.1)).collect();
-        let series_tone = own.paint_series(&line.name, &values, n).unwrap_or_default();
+        let series_tone = own.paint_series(&line.name, &values, n);
+        // A colour column spreads its own values over the four series colours.
+        let known = || line.colors.iter().flatten().copied();
+        let lowest = known().fold(f64::INFINITY, f64::min);
+        let spread = known().fold(f64::NEG_INFINITY, f64::max) - lowest;
         plot.legend.push((style, title.clone(), Vec::new()));
         let mut path = String::new();
         for (i, (px, py)) in line.points.iter().enumerate() {
@@ -272,10 +276,12 @@ pub fn render(panel: &Panel, lines: bool, marks: Option<f64>) -> askama::Result<
                 });
                 // A colour column decides for each point, else the series has one colour.
                 let tone = match line.colors[i] {
-                    Some(v) => own
-                        .paint(&line.name, Some(v), n)
-                        .unwrap_or_else(|| own.level(v).0.class()),
-                    None => series_tone,
+                    Some(v) => {
+                        let share = (v - lowest) / spread.max(f64::MIN_POSITIVE);
+                        ["tone-0", "tone-1", "tone-2", "tone-3"][(share * 3.999).clamp(0.0, 3.0) as usize]
+                    }
+                    // Without a colour of its own, the thresholds decide.
+                    None => series_tone.unwrap_or_else(|| own.level(*py).0.class()),
                 };
                 plot.marks.push((style, tone, pct(left), pct(top), r));
             }
@@ -290,7 +296,7 @@ pub fn render(panel: &Panel, lines: bool, marks: Option<f64>) -> askama::Result<
             plot.rows.push(vec![title.clone(), number(*px), value]);
         }
         if lines {
-            plot.paths.push((style, series_tone, path));
+            plot.paths.push((style, series_tone.unwrap_or_default(), path));
         }
         // What the panel says of a missing reading is listed with the points.
         if let Some(said) = own.missing() {

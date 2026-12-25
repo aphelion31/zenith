@@ -184,13 +184,14 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
     } else {
         Vec::new()
     };
-    let series = series
+    let mut series: Vec<Series> = series
         .into_iter()
         .map(|(name, values)| Series {
             name,
             points: candles.iter().map(|c| c.t / 1000).zip(values).collect(),
         })
         .collect();
+    super::transformed(panel.json, &mut series);
     written.style.overlay = Some(Overlay {
         periods,
         bars: options["candleStyle"] == "ohlcbars",

@@ -51,7 +51,7 @@
     </svg>
     {% if !p.y2.is_empty() %}<svg class="y-axis second" width="{{ p.gutter(&p.y2) }}" aria-hidden="true" focusable="false">{% for t in p.y2 %}<text x="0" y="{{ t.at }}" dy="0.35em" text-anchor="{{ t.anchor }}">{{ t.label }}</text>{% endfor %}</svg>{% endif %}
     <svg class="x-axis{% if turn != 0 %} turned{% endif %}" aria-hidden="true" focusable="false">
-      {% for t in p.x %}{% if turn != 0 %}<svg x="{{ t.at }}" y="10" overflow="visible"><text transform="rotate({{ turn }})" text-anchor="{% if turn < 0 %}end{% else %}start{% endif %}">{{ t.label }}</text></svg>{% else %}<text x="{{ t.at }}" y="14" text-anchor="{{ t.anchor }}"{% if let Some(secs) = t.t %} data-t="{{ secs }}"{% if dated %} data-dated{% endif %}{% endif %}>{{ t.label }}</text>{% endif %}{% endfor %}
+      {% for t in p.x %}{% if turn != 0 %}<svg x="{{ t.at }}" y="10" overflow="visible"><text transform="rotate({{ turn }})" text-anchor="{% if turn < 0 %}end{% else %}start{% endif %}">{{ t.label }}</text></svg>{% else %}<text x="{{ t.at }}" y="14" text-anchor="{{ t.anchor }}"{% if let Some(secs) = t.t %} data-t="{{ secs }}"{% if dated %} data-dated=""{% endif %}{% endif %}>{{ t.label }}</text>{% endif %}{% endfor %}
     </svg>
     {% for (zone, ticks) in p.zones %}<svg class="x-axis" aria-label="Times in {{ zone }}"><text x="0" y="14" class="muted">{{ zone }}</text>{% for t in ticks %}<text x="{{ t.at }}" y="30" text-anchor="{{ t.anchor }}">{{ t.label }}</text>{% endfor %}</svg>{% endfor %}
   </div>
@@ -89,7 +89,7 @@
       <thead><tr><th scope="col">{% if let Some(name) = along %}<span translate="no">{{ name }}</span>{% elif categorical %}Category{% else %}Time (<span data-zone>UTC</span>){% endif %}</th>{% for (_, _, name) in t.names %}<th scope="col" translate="no">{{ name }}{% if !unit.is_empty() %} ({{ unit }}){% endif %}</th>{% endfor %}</tr></thead>
       <tbody>
         {% for (secs, time, cells) in t.rows %}
-        <tr><th scope="row">{% if categorical %}{{ time }}{% else %}<span data-t="{{ secs }}"{% if dated %} data-dated{% endif %}>{{ time }}</span>{% endif %}</th>{% for cell in cells %}{% if let Some((v, links)) = cell %}<td>{{ v }}{% for l in links %} <a class="link" href="{{ l.url }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %} translate="no">{{ l.title }}</a>{% endfor %}</td>{% else %}<td class="missing">No data</td>{% endif %}{% endfor %}</tr>
+        <tr><th scope="row">{% if categorical %}{{ time }}{% else %}<span data-t="{{ secs }}"{% if dated %} data-dated=""{% endif %}>{{ time }}</span>{% endif %}</th>{% for cell in cells %}{% if let Some((v, links)) = cell %}<td>{{ v }}{% for l in links %} <a class="link" href="{{ l.url }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %} translate="no">{{ l.title }}</a>{% endfor %}</td>{% else %}<td class="missing">No data</td>{% endif %}{% endfor %}</tr>
         {% endfor %}
       </tbody>
     </table>

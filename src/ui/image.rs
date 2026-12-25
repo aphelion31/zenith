@@ -235,7 +235,11 @@ fn body(out: &mut String, picture: &Picture, theme: &Theme, area: (f64, f64, f64
             }
             !lines.is_empty() || !pictures.is_empty()
         }
-        "timeseries" | "barchart" if picture.page.is_empty() => chart(out, picture, theme, area),
+        "timeseries" | "barchart"
+            if picture.page.is_empty() || !picture.marks.is_empty() && image_page::span(&picture.page).is_none() =>
+        {
+            chart(out, picture, theme, area)
+        }
         "stat" => {
             let shown = series.len().min(6);
             let each = h / shown.max(1) as f64;

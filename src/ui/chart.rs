@@ -746,7 +746,8 @@ impl Chart {
         {
             // Candles sit in equal slots, so the ends of the axis are half a step further out.
             let half = overlay.map_or(0, |_| (last - first) / (2 * (times.len() as i64 - 1)));
-            plot.span = Some(format!("{first} {last}"));
+            // The crosshair and alert marks take the drawing for time from end to end.
+            plot.span = (overlay.is_none() && options.style.along.is_none()).then(|| format!("{first} {last}"));
             plot.events = options.style.annotations.place(events, first - half, last + half);
             plot.zones = options
                 .style
