@@ -25,6 +25,8 @@ struct Node {
     shares: String,
     x: usize,
     y: usize,
+    /// The first data link of the panel for this node: (address, title, in a new tab).
+    link: Option<(String, String, bool)>,
 }
 
 struct Edge {
@@ -139,7 +141,9 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         shares: String::new(),
         x: 0,
         y: 0,
+        link: None,
     };
+    let links_of = Options::read(panel.json).with(panel.frames, panel.page.root.as_deref());
     if let Some(frame) = node_frame {
         for i in 0..columns::length(frame) {
             let id = columns::text(frame, "id", i);
@@ -184,6 +188,10 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
                 used += share;
             }
             found.shares = shares.join(", ");
+            let id = columns::text(frame, "id", i);
+            let more = [("__data.fields.id".to_owned(), id.clone())];
+            let jumps = links_of.jumps("id", &id, &found.title, &more);
+            found.link = jumps.into_iter().next().map(|j| (j.url, j.title, j.new_tab));
             nodes.push(found);
         }
     }

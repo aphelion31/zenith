@@ -6,7 +6,10 @@ use std::{collections::HashMap, fmt::Write as _};
 use askama::Template;
 
 use super::{Panel, columns, pct};
-use crate::{frame::Frame, ui::chart::number};
+use crate::{
+    frame::Frame,
+    ui::{chart::number, options::Options},
+};
 
 const MAX_ROWS: usize = 20_000;
 const MAX_BOXES: usize = 1500;
@@ -65,7 +68,7 @@ struct Drawing {
     shares: HashMap<String, f64>,
 }
 
-fn layout(frame: &Frame) -> Drawing {
+fn layout(frame: &Frame, written: &dyn Fn(f64) -> String) -> Drawing {
     let rows = columns::length(frame);
     let mut next: Vec<f64> = vec![0.0];
     let mut total = 0.0;
@@ -117,7 +120,7 @@ fn layout(frame: &Frame) -> Drawing {
             y: level * ROW,
             width: pct(share),
             shade: name.bytes().map(usize::from).sum::<usize>() % 4,
-            tip: format!("{name}: {} total, {} itself, {share:.1}%", number(value), number(own)),
+            tip: format!("{name}: {} total, {} itself, {share:.1}%", written(value), written(own)),
             labelled: share > 4.0,
             change: "",
             name,
@@ -135,8 +138,8 @@ fn layout(frame: &Frame) -> Drawing {
         .take(MAX_TOP)
         .map(|(name, (own, total))| Top {
             name,
-            own: number(own),
-            total: number(total),
+            own: written(own),
+            total: written(total),
             other: String::new(),
             change: String::new(),
         })
@@ -177,14 +180,20 @@ fn compare(first: &mut Drawing, second: &Drawing) {
 
 pub fn draw(panel: &Panel) -> askama::Result<String> {
     let wanted = ["level", "value", "self", "label"];
-    let mut drawing = columns::find(panel.frames, &wanted).map(layout).unwrap_or_default();
+    let options = Options::read(panel.json);
+    let defaults = &panel.json["fieldConfig"]["defaults"];
+    let chosen = !defaults["unit"].is_null() || !defaults["decimals"].is_null();
+    let written = |value: f64| if chosen { options.number(value) } else { number(value) };
+    let mut drawing = columns::find(panel.frames, &wanted)
+        .map(|frame| layout(frame, &written))
+        .unwrap_or_default();
     let second = panel
         .frames
         .iter()
         .enumerate()
         .filter(|(i, _)| columns::find(&panel.frames[*i..=*i], &wanted).is_some())
         .nth(1)
-        .map(|(_, f)| layout(&f.1));
+        .map(|(_, f)| layout(&f.1, &written));
     if let Some(second) = &second {
         compare(&mut drawing, second);
     }
@@ -216,15 +225,18 @@ mod tests {
     #[test]
     fn a_function_counts_everywhere_it_is_called_but_not_inside_itself() {
         let number = |name: &str, v: &[f64]| Field::new(name, Values::Number(v.iter().copied().map(Some).collect()));
-        let top = layout(&Frame::new(
-            "",
-            vec![
-                number("level", &[0.0, 1.0, 2.0, 1.0, 2.0]),
-                number("value", &[100.0, 60.0, 50.0, 40.0, 30.0]),
-                number("self", &[0.0, 10.0, 50.0, 10.0, 30.0]),
-                text("label", &["total", "f", "f", "g", "f"]),
-            ],
-        ))
+        let top = layout(
+            &Frame::new(
+                "",
+                vec![
+                    number("level", &[0.0, 1.0, 2.0, 1.0, 2.0]),
+                    number("value", &[100.0, 60.0, 50.0, 40.0, 30.0]),
+                    number("self", &[0.0, 10.0, 50.0, 10.0, 30.0]),
+                    text("label", &["total", "f", "f", "g", "f"]),
+                ],
+            ),
+            &crate::ui::chart::number,
+        )
         .top;
         assert_eq!(
             (top[0].name.as_str(), top[0].own.as_str(), top[0].total.as_str()),
@@ -284,7 +296,7 @@ mod tests {
             height,
             cut,
             ..
-        } = layout(&frame);
+        } = layout(&frame, &crate::ui::chart::number);
         let at: Vec<(&str, usize, &str)> = boxes.iter().map(|b| (b.x.as_str(), b.y, b.width.as_str())).collect();
         assert_eq!(
             at,

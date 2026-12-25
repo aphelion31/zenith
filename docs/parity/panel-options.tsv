@@ -323,25 +323,25 @@ dashlist	options.showRecentlyViewed	done	[true]	{}
 dashlist	options.showSearch	done	[false]	{}	
 dashlist	options.showStarred	done	[true]	{}	
 dashlist	options.tags	done	[["max"]]	{}	
-debug	fieldConfig.defaults.actions	todo	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
-debug	fieldConfig.defaults.color.fixedColor	todo	["red"]	{}	
-debug	fieldConfig.defaults.color.mode	todo	["fixed", "palette-classic", "thresholds", "continuous-GrYlRd", "shades", "palette-classic-by-name"]	{}	
-debug	fieldConfig.defaults.color.seriesBy	todo	["max", "min"]	{}	
-debug	fieldConfig.defaults.decimals	todo	[3]	{}	
-debug	fieldConfig.defaults.displayName	todo	["zzname"]	{}	
-debug	fieldConfig.defaults.fieldMinMax	todo	[true]	{}	
-debug	fieldConfig.defaults.filterable	todo	[true]	{}	
-debug	fieldConfig.defaults.links	todo	[[{"title": "zzlink", "url": "https://example.com/zz"}]]	{}	
-debug	fieldConfig.defaults.mappings#range	todo	[[{"type": "range", "options": {"from": 0, "to": 1000, "result": {"text": "zzrange", "color": "red"}}}]]	{}	
-debug	fieldConfig.defaults.mappings#regex	todo	[[{"type": "regex", "options": {"pattern": ".*", "result": {"text": "zzregex", "color": "red"}}}]]	{}	
-debug	fieldConfig.defaults.mappings#special	todo	[[{"type": "special", "options": {"match": "null", "result": {"text": "zznull", "color": "red"}}}]]	{}	
-debug	fieldConfig.defaults.mappings#value	todo	[[{"type": "value", "options": {"3": {"text": "zzthree", "color": "red"}, "web": {"text": "zzweb"}}}]]	{}	
-debug	fieldConfig.defaults.max	todo	[900]	{}	
-debug	fieldConfig.defaults.min	todo	[-900]	{}	
-debug	fieldConfig.defaults.noValue	todo	["zzempty"]	{}	
-debug	fieldConfig.defaults.thresholds.mode	todo	["percentage"]	{}	
-debug	fieldConfig.defaults.thresholds.steps	todo	[[{"color": "green", "value": null}, {"color": "red", "value": 5}]]	{}	
-debug	fieldConfig.defaults.unit	todo	["ms", "percent"]	{}	
+debug	fieldConfig.defaults.actions	n/a	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	The standard editor lists it, the panel never reads it
+debug	fieldConfig.defaults.color.fixedColor	n/a	["red"]	{}	The standard editor lists it, the panel never reads it
+debug	fieldConfig.defaults.color.mode	n/a	["fixed", "palette-classic", "thresholds", "continuous-GrYlRd", "shades", "palette-classic-by-name"]	{}	The standard editor lists it, the panel never reads it
+debug	fieldConfig.defaults.color.seriesBy	n/a	["max", "min"]	{}	The standard editor lists it, the panel never reads it
+debug	fieldConfig.defaults.decimals	n/a	[3]	{}	The standard editor lists it, the panel never reads it
+debug	fieldConfig.defaults.displayName	n/a	["zzname"]	{}	The standard editor lists it, the panel never reads it
+debug	fieldConfig.defaults.fieldMinMax	n/a	[true]	{}	The standard editor lists it, the panel never reads it
+debug	fieldConfig.defaults.filterable	n/a	[true]	{}	The standard editor lists it, the panel never reads it
+debug	fieldConfig.defaults.links	n/a	[[{"title": "zzlink", "url": "https://example.com/zz"}]]	{}	The standard editor lists it, the panel never reads it
+debug	fieldConfig.defaults.mappings#range	n/a	[[{"type": "range", "options": {"from": 0, "to": 1000, "result": {"text": "zzrange", "color": "red"}}}]]	{}	The standard editor lists it, the panel never reads it
+debug	fieldConfig.defaults.mappings#regex	n/a	[[{"type": "regex", "options": {"pattern": ".*", "result": {"text": "zzregex", "color": "red"}}}]]	{}	The standard editor lists it, the panel never reads it
+debug	fieldConfig.defaults.mappings#special	n/a	[[{"type": "special", "options": {"match": "null", "result": {"text": "zznull", "color": "red"}}}]]	{}	The standard editor lists it, the panel never reads it
+debug	fieldConfig.defaults.mappings#value	n/a	[[{"type": "value", "options": {"3": {"text": "zzthree", "color": "red"}, "web": {"text": "zzweb"}}}]]	{}	The standard editor lists it, the panel never reads it
+debug	fieldConfig.defaults.max	n/a	[900]	{}	The standard editor lists it, the panel never reads it
+debug	fieldConfig.defaults.min	n/a	[-900]	{}	The standard editor lists it, the panel never reads it
+debug	fieldConfig.defaults.noValue	n/a	["zzempty"]	{}	The standard editor lists it, the panel never reads it
+debug	fieldConfig.defaults.thresholds.mode	n/a	["percentage"]	{}	The standard editor lists it, the panel never reads it
+debug	fieldConfig.defaults.thresholds.steps	n/a	[[{"color": "green", "value": null}, {"color": "red", "value": 5}]]	{}	The standard editor lists it, the panel never reads it
+debug	fieldConfig.defaults.unit	n/a	["ms", "percent"]	{}	The standard editor lists it, the panel never reads it
 debug	options.counters	done	[{"render": false}]	{}	no box: each of its counts has its own box
 debug	options.counters.dataChanged	done	[false]	{}	
 debug	options.counters.render	done	[false]	{}	
@@ -349,25 +349,25 @@ debug	options.counters.schemaChanged	done	[false]	{}
 debug	options.dashboardUID	n/a	[true, false, 1, 40, "zz"]	{}	The reference declares the box but its panel never reads the value
 debug	options.mode	done	["cursor"]	{}	
 debug	options.stateView	n/a	[true, false, 1, 40, "zz"]	{}	The reference declares the box but its panel never reads the value
-flamegraph	fieldConfig.defaults.actions	todo	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
-flamegraph	fieldConfig.defaults.color.fixedColor	todo	["red"]	{}	
-flamegraph	fieldConfig.defaults.color.mode	todo	["fixed", "palette-classic", "thresholds", "continuous-GrYlRd", "shades", "palette-classic-by-name"]	{}	
-flamegraph	fieldConfig.defaults.color.seriesBy	todo	["max", "min"]	{}	
-flamegraph	fieldConfig.defaults.decimals	todo	[3]	{}	
-flamegraph	fieldConfig.defaults.displayName	todo	["zzname"]	{}	
-flamegraph	fieldConfig.defaults.fieldMinMax	todo	[true]	{}	
-flamegraph	fieldConfig.defaults.filterable	todo	[true]	{}	
-flamegraph	fieldConfig.defaults.links	todo	[[{"title": "zzlink", "url": "https://example.com/zz"}]]	{}	
-flamegraph	fieldConfig.defaults.mappings#range	todo	[[{"type": "range", "options": {"from": 0, "to": 1000, "result": {"text": "zzrange", "color": "red"}}}]]	{}	
-flamegraph	fieldConfig.defaults.mappings#regex	todo	[[{"type": "regex", "options": {"pattern": ".*", "result": {"text": "zzregex", "color": "red"}}}]]	{}	
-flamegraph	fieldConfig.defaults.mappings#special	todo	[[{"type": "special", "options": {"match": "null", "result": {"text": "zznull", "color": "red"}}}]]	{}	
-flamegraph	fieldConfig.defaults.mappings#value	todo	[[{"type": "value", "options": {"3": {"text": "zzthree", "color": "red"}, "web": {"text": "zzweb"}}}]]	{}	
-flamegraph	fieldConfig.defaults.max	todo	[900]	{}	
-flamegraph	fieldConfig.defaults.min	todo	[-900]	{}	
-flamegraph	fieldConfig.defaults.noValue	todo	["zzempty"]	{}	
-flamegraph	fieldConfig.defaults.thresholds.mode	todo	["percentage"]	{}	
-flamegraph	fieldConfig.defaults.thresholds.steps	todo	[[{"color": "green", "value": null}, {"color": "red", "value": 5}]]	{}	
-flamegraph	fieldConfig.defaults.unit	todo	["ms", "percent"]	{}	
+flamegraph	fieldConfig.defaults.actions	n/a	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	The panel switches this standard option off
+flamegraph	fieldConfig.defaults.color.fixedColor	n/a	["red"]	{}	The panel switches this standard option off
+flamegraph	fieldConfig.defaults.color.mode	n/a	["fixed", "palette-classic", "thresholds", "continuous-GrYlRd", "shades", "palette-classic-by-name"]	{}	The panel switches this standard option off
+flamegraph	fieldConfig.defaults.color.seriesBy	n/a	["max", "min"]	{}	The panel switches this standard option off
+flamegraph	fieldConfig.defaults.decimals	todo	[3]	{}	no box: set with the other standard options
+flamegraph	fieldConfig.defaults.displayName	n/a	["zzname"]	{}	The panel switches this standard option off
+flamegraph	fieldConfig.defaults.fieldMinMax	n/a	[true]	{}	The panel switches this standard option off
+flamegraph	fieldConfig.defaults.filterable	n/a	[true]	{}	The panel switches this standard option off
+flamegraph	fieldConfig.defaults.links	n/a	[[{"title": "zzlink", "url": "https://example.com/zz"}]]	{}	The panel switches this standard option off
+flamegraph	fieldConfig.defaults.mappings#range	n/a	[[{"type": "range", "options": {"from": 0, "to": 1000, "result": {"text": "zzrange", "color": "red"}}}]]	{}	The panel switches this standard option off
+flamegraph	fieldConfig.defaults.mappings#regex	n/a	[[{"type": "regex", "options": {"pattern": ".*", "result": {"text": "zzregex", "color": "red"}}}]]	{}	The panel switches this standard option off
+flamegraph	fieldConfig.defaults.mappings#special	n/a	[[{"type": "special", "options": {"match": "null", "result": {"text": "zznull", "color": "red"}}}]]	{}	The panel switches this standard option off
+flamegraph	fieldConfig.defaults.mappings#value	n/a	[[{"type": "value", "options": {"3": {"text": "zzthree", "color": "red"}, "web": {"text": "zzweb"}}}]]	{}	The panel switches this standard option off
+flamegraph	fieldConfig.defaults.max	n/a	[900]	{}	The panel switches this standard option off
+flamegraph	fieldConfig.defaults.min	n/a	[-900]	{}	The panel switches this standard option off
+flamegraph	fieldConfig.defaults.noValue	n/a	["zzempty"]	{}	The panel switches this standard option off
+flamegraph	fieldConfig.defaults.thresholds.mode	n/a	["percentage"]	{}	The panel switches this standard option off
+flamegraph	fieldConfig.defaults.thresholds.steps	n/a	[[{"color": "green", "value": null}, {"color": "red", "value": 5}]]	{}	The panel switches this standard option off
+flamegraph	fieldConfig.defaults.unit	todo	["ms", "percent"]	{}	no box: set with the other standard options
 gauge	fieldConfig.defaults.actions	todo	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
 gauge	fieldConfig.defaults.color.fixedColor	todo	["red"]	{}	
 gauge	fieldConfig.defaults.color.mode	done	["fixed"]	{}	
@@ -701,25 +701,25 @@ logstable	options.sortOrder	done	["Ascending"]	{}
 logstable	options.wrapText	done	[true]	{}	
 news	options.feedUrl	done	["zz"]	{}	
 news	options.showImage	todo	[true, false]	{}	
-nodeGraph	fieldConfig.defaults.actions	todo	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
-nodeGraph	fieldConfig.defaults.color.fixedColor	todo	["red"]	{}	
-nodeGraph	fieldConfig.defaults.color.mode	todo	["fixed", "palette-classic", "thresholds", "continuous-GrYlRd", "shades", "palette-classic-by-name"]	{}	
-nodeGraph	fieldConfig.defaults.color.seriesBy	todo	["max", "min"]	{}	
-nodeGraph	fieldConfig.defaults.decimals	todo	[3]	{}	
-nodeGraph	fieldConfig.defaults.displayName	todo	["zzname"]	{}	
-nodeGraph	fieldConfig.defaults.fieldMinMax	todo	[true]	{}	
-nodeGraph	fieldConfig.defaults.filterable	todo	[true]	{}	
+nodeGraph	fieldConfig.defaults.actions	n/a	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	The panel switches this standard option off
+nodeGraph	fieldConfig.defaults.color.fixedColor	n/a	["red"]	{}	The panel switches this standard option off
+nodeGraph	fieldConfig.defaults.color.mode	n/a	["fixed", "palette-classic", "thresholds", "continuous-GrYlRd", "shades", "palette-classic-by-name"]	{}	The panel switches this standard option off
+nodeGraph	fieldConfig.defaults.color.seriesBy	n/a	["max", "min"]	{}	The panel switches this standard option off
+nodeGraph	fieldConfig.defaults.decimals	n/a	[3]	{}	The panel switches this standard option off
+nodeGraph	fieldConfig.defaults.displayName	n/a	["zzname"]	{}	The panel switches this standard option off
+nodeGraph	fieldConfig.defaults.fieldMinMax	n/a	[true]	{}	The panel switches this standard option off
+nodeGraph	fieldConfig.defaults.filterable	n/a	[true]	{}	The panel switches this standard option off
 nodeGraph	fieldConfig.defaults.links	todo	[[{"title": "zzlink", "url": "https://example.com/zz"}]]	{}	
-nodeGraph	fieldConfig.defaults.mappings#range	todo	[[{"type": "range", "options": {"from": 0, "to": 1000, "result": {"text": "zzrange", "color": "red"}}}]]	{}	
-nodeGraph	fieldConfig.defaults.mappings#regex	todo	[[{"type": "regex", "options": {"pattern": ".*", "result": {"text": "zzregex", "color": "red"}}}]]	{}	
-nodeGraph	fieldConfig.defaults.mappings#special	todo	[[{"type": "special", "options": {"match": "null", "result": {"text": "zznull", "color": "red"}}}]]	{}	
-nodeGraph	fieldConfig.defaults.mappings#value	todo	[[{"type": "value", "options": {"3": {"text": "zzthree", "color": "red"}, "web": {"text": "zzweb"}}}]]	{}	
-nodeGraph	fieldConfig.defaults.max	todo	[900]	{}	
-nodeGraph	fieldConfig.defaults.min	todo	[-900]	{}	
-nodeGraph	fieldConfig.defaults.noValue	todo	["zzempty"]	{}	
-nodeGraph	fieldConfig.defaults.thresholds.mode	todo	["percentage"]	{}	
-nodeGraph	fieldConfig.defaults.thresholds.steps	todo	[[{"color": "green", "value": null}, {"color": "red", "value": 5}]]	{}	
-nodeGraph	fieldConfig.defaults.unit	todo	["ms", "percent"]	{}	
+nodeGraph	fieldConfig.defaults.mappings#range	n/a	[[{"type": "range", "options": {"from": 0, "to": 1000, "result": {"text": "zzrange", "color": "red"}}}]]	{}	The panel switches this standard option off
+nodeGraph	fieldConfig.defaults.mappings#regex	n/a	[[{"type": "regex", "options": {"pattern": ".*", "result": {"text": "zzregex", "color": "red"}}}]]	{}	The panel switches this standard option off
+nodeGraph	fieldConfig.defaults.mappings#special	n/a	[[{"type": "special", "options": {"match": "null", "result": {"text": "zznull", "color": "red"}}}]]	{}	The panel switches this standard option off
+nodeGraph	fieldConfig.defaults.mappings#value	n/a	[[{"type": "value", "options": {"3": {"text": "zzthree", "color": "red"}, "web": {"text": "zzweb"}}}]]	{}	The panel switches this standard option off
+nodeGraph	fieldConfig.defaults.max	n/a	[900]	{}	The panel switches this standard option off
+nodeGraph	fieldConfig.defaults.min	n/a	[-900]	{}	The panel switches this standard option off
+nodeGraph	fieldConfig.defaults.noValue	n/a	["zzempty"]	{}	The panel switches this standard option off
+nodeGraph	fieldConfig.defaults.thresholds.mode	n/a	["percentage"]	{}	The panel switches this standard option off
+nodeGraph	fieldConfig.defaults.thresholds.steps	n/a	[[{"color": "green", "value": null}, {"color": "red", "value": 5}]]	{}	The panel switches this standard option off
+nodeGraph	fieldConfig.defaults.unit	n/a	["ms", "percent"]	{}	The panel switches this standard option off
 nodeGraph	options.edges.mainStatUnit	todo	["zz", "max", "1h"]	{}	
 nodeGraph	options.edges.secondaryStatUnit	todo	["zz", "max", "1h"]	{}	
 nodeGraph	options.layoutAlgorithm	done	["force"]	{}	
