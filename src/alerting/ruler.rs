@@ -32,6 +32,7 @@ type Answer = Result<(StatusCode, Json<Value>), Error>;
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/api/ruler/grafana/api/v1/rule/{uid}", get(grafana_rule))
+        .route("/api/ruler/grafana/api/v1/rule/{uid}/versions", get(grafana_versions))
         .route("/api/ruler/grafana/api/v1/rules", get(grafana_all))
         .route(
             "/api/ruler/grafana/api/v1/rules/{namespace}",
@@ -83,6 +84,23 @@ fn grafana_view(rule: super::rules::Rule) -> Result<Value, Error> {
         "labels": rule.labels,
         "annotations": rule.annotations,
     }))
+}
+
+async fn grafana_versions(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(uid): Path<String>,
+) -> Result<Json<Vec<Value>>, Error> {
+    let Json(found) = super::versions::of_rule(me, State(pool), Path(uid)).await?;
+    let mut versions = Vec::new();
+    for version in found.as_array().into_iter().flatten() {
+        let rule = serde_json::from_value(version["rule"].clone()).map_err(|_| UNREADABLE)?;
+        let mut view = grafana_view(rule)?;
+        view["grafana_alert"]["version"] = version["id"].clone();
+        view["grafana_alert"]["updated"] = version["at"].clone();
+        versions.push(view);
+    }
+    Ok(Json(versions))
 }
 
 async fn grafana_group(
