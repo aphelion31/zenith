@@ -1673,3 +1673,12 @@ async fn a_dashboard_is_written_and_read_as_code(pool: PgPool) {
     assert_eq!(status, 303, "{html}");
     assert_eq!(stored(&pool, "code").await["title"], "Renamed");
 }
+
+#[sqlx::test]
+async fn explore_copies_and_pastes_a_time_range_by_keys(pool: PgPool) {
+    source(&pool).await;
+    let (_, _, html) = send(&pool, "superadmin", "/explore", None).await;
+    assert!(html.contains("data-time-copy data-key=\"t c\"") && html.contains("data-time-paste data-key=\"t v\""));
+    let (_, _, script) = send(&pool, "user", "/static/board.js", None).await;
+    assert!(script.contains("requestSubmit") && script.contains("data-time-paste"));
+}

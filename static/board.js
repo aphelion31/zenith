@@ -111,8 +111,11 @@
   document.addEventListener('click', async (event) => {
     const copy = event.target.closest?.('[data-time-copy]');
     const paste = event.target.closest?.('[data-time-paste]');
+    // Where the range is typed in a form, as in Explore, the two fields hold it.
+    const typed = (copy || paste)?.closest('form')?.elements;
     if (copy) {
-      const { from, to } = copy.dataset;
+      const from = typed?.from?.value ?? copy.dataset.from;
+      const to = typed?.to?.value ?? copy.dataset.to;
       await navigator.clipboard.writeText(JSON.stringify({ from, to })).then(
         () => flashed('Time range copied.'),
         () => flashed('The browser did not allow copying.'),
@@ -122,7 +125,12 @@
       try {
         const { from, to } = JSON.parse(await navigator.clipboard.readText());
         if (!from || !to) throw new Error('no range');
-        location.assign(here(from, to));
+        if (typed?.from) {
+          [typed.from.value, typed.to.value] = [from, to];
+          paste.form.requestSubmit(paste.form.querySelector('[name=action][value=run]'));
+        } else {
+          location.assign(here(from, to));
+        }
       } catch {
         flashed('There is no time range on the clipboard.');
       }
