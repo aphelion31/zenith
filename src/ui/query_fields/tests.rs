@@ -184,7 +184,7 @@ fn plain_query(source: &str) -> Value {
         "tempo" => json!({ "intervalMs": 60000, "query": "{}" }),
         "grafana-pyroscope-datasource" | "parca" => json!({ "intervalMs": 60000,
             "profileTypeId": "process_cpu:cpu:nanoseconds:cpu:nanoseconds" }),
-        "jaeger" => json!({ "query": "ab" }),
+        "jaeger" | "zipkin" => json!({ "query": "ab" }),
         "graphite" => json!({ "target": "a.b" }),
         "opentsdb" => json!({ "intervalMs": 60000, "metric": "cpu" }),
         "influxdb" => json!({ "intervalMs": 60000, "measurement": "cpu" }),
