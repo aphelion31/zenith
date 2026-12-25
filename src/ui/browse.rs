@@ -111,11 +111,11 @@ async fn bulk(
     };
     let field = |name: &str| form.iter().find(|p| p.0 == name).map_or("", |p| p.1.as_str());
     let (action, to) = (field("action"), field("to").to_owned());
-    if action == "delete" && field("confirm") != "yes" {
-        return problem(base, StatusCode::BAD_REQUEST);
-    }
-    if !matches!(action, "move" | "delete") || me.require_editor().is_err() {
+    if me.require_editor().is_err() {
         return problem(base, StatusCode::FORBIDDEN);
+    }
+    if !matches!(action, "move" | "delete") || (action == "delete" && field("confirm") != "yes") {
+        return problem(base, StatusCode::BAD_REQUEST);
     }
     let (mut done, mut failed) = (0, Vec::new());
     for (kind, value) in form.iter().filter(|p| p.0 == "board" || p.0 == "folder") {
