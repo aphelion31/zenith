@@ -1453,6 +1453,52 @@ Tiles from an address	Tile dari sebuah alamat
 Too many calls	Terlalu banyak panggilan
 Topographic	Topografi
 # Texts the server writes
+Only this	Hanya ini
+Order of the slices	Urutan irisan
+As queried	Sesuai kueri
+Smallest first	Terkecil dulu
+Largest first	Terbesar dulu
+Legend shows: value, percent	Legenda menampilkan: value, percent
+Keep out of the legend	Jangan masukkan ke legenda
+Hide on hover	Sembunyikan saat disorot
+Shade from threshold to threshold	Gradasi antar ambang
+Change size in pixels	Ukuran perubahan dalam piksel
+Turn off searching and filtering	Matikan pencarian dan penyaringan
+Id of the line to mark	Id baris yang ditandai
+Width of the labels column in pixels	Lebar kolom label dalam piksel
+Number the rows	Beri nomor baris
+Shade every other row	Arsir baris berselang
+Sign of the type in the header	Tanda tipe di header
+List the columns to show or hide	Daftar kolom untuk ditampilkan atau disembunyikan
+Rows on a page	Baris per halaman
+Tallest row in pixels	Tinggi baris maksimum dalam piksel
+Offer to show only one value	Tawarkan menampilkan satu nilai saja
+Each column has its own scale	Tiap kolom punya skala sendiri
+Keep out of the table	Jangan masukkan ke tabel
+Hide the column name	Sembunyikan nama kolom
+Columns can be hidden	Kolom bisa disembunyikan
+Columns can be sorted	Kolom bisa diurutkan
+Least column width in pixels	Lebar kolom minimum dalam piksel
+Wrap long values	Bungkus nilai panjang
+Wrap long column names	Bungkus nama kolom panjang
+Column shown when pointing at a cell	Kolom yang tampil saat sel disorot
+Side of that note	Posisi catatan itu
+Cell style	Gaya sel
+Gradient	Gradasi
+Segments, for bars	Segmen, untuk bar
+Colour the whole row	Warnai seluruh baris
+Value beside a bar	Nilai di samping bar
+Coloured	Berwarna
+Sparkline without the value	Sparkline tanpa nilai
+Sparkline width	Tebal sparkline
+Sparkline fill, 0 to 100	Isian sparkline, 0 sampai 100
+Picture description	Deskripsi gambar
+Picture title	Judul gambar
+Highlight JSON	Sorot JSON
+Rows grow with Markdown	Baris melebar mengikuti Markdown
+Coloured text	Teks berwarna
+Data links	Tautan data
+Labels in a row	Label berjajar
 The form is not complete	Formulir belum lengkap
 Seen in the last day	Terlihat dalam sehari terakhir
 Seen in the last 30 days	Terlihat dalam 30 hari terakhir
