@@ -5,6 +5,8 @@ use tokio::{io::AsyncBufReadExt as _, net::TcpListener};
 use super::*;
 use crate::tests::call;
 
+mod contract;
+
 fn note(status: Status) -> Notification {
     let labels: super::super::routing::Labels = [("alertname".to_owned(), "Disk".to_owned())].into();
     Notification {
