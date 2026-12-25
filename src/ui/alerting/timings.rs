@@ -271,6 +271,10 @@ pub(super) async fn save(
         })
         .filter(|interval| interval.always || !interval.empty())
         .collect();
+    if let Err(error) = crate::alerting::provenance::unlocked(&pool, me.org_id, "mute", &name).await {
+        let error = (error.status(), error.to_string());
+        return editor(shell, name, stored, intervals, Some(error));
+    }
     let values: Result<Vec<Option<Value>>, String> = intervals.iter().map(Interval::value).collect();
     let done = match values {
         Err(problem) => Err((StatusCode::BAD_REQUEST, problem)),
@@ -308,6 +312,9 @@ pub(super) async fn delete(
         Err(status) => return problem(base, status),
     };
     let name = params.get("name").cloned().unwrap_or_default();
+    if let Err(error) = crate::alerting::provenance::unlocked(&pool, me.org_id, "mute", &name).await {
+        return listing(base, pool, me, shell, Some(error)).await;
+    }
     match mute_timings::remove(me.clone(), State(pool.clone()), Path(name)).await {
         Ok(_) => Redirect::to(&base.url("/alerting/mute-timings")).into_response(),
         Err(error) => listing(base, pool, me, shell, Some(error)).await,

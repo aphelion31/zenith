@@ -1,6 +1,7 @@
-//! What the provisioning API adds around the alerting handlers: resources made through it say
-//! `provenance: "api"` unless `X-Disable-Provenance` is sent, and mute timings have a version.
-//! It sits in front of the routes only, so pages that call the handlers do not mark anything.
+//! Where an alerting resource came from. Resources made over the provisioning API say
+//! `provenance: "api"` unless `X-Disable-Provenance` is sent, those of files say `file`, and those
+//! of an import that was not promoted `converted_prometheus`. The pages do not change any of them.
+//! The middleware sits in front of the routes only, so pages that call the handlers mark nothing.
 
 use axum::{
     Json,
@@ -19,6 +20,63 @@ use crate::{AppState, error::Error, session::Session};
 
 const PREFIX: &str = "/api/v1/provisioning/";
 const CHANGED: Error = Error::new(StatusCode::CONFLICT, "The mute timing was changed by someone else");
+
+const LOCKED: Error = Error::new(
+    StatusCode::FORBIDDEN,
+    "This was made by provisioning, change it where it came from",
+);
+
+/// Marks resources as made by something else than the pages.
+pub async fn mark(
+    pool: &PgPool,
+    org_id: i64,
+    kind: &str,
+    keys: &[String],
+    provenance: &str,
+    source: &str,
+) -> sqlx::Result<()> {
+    sqlx::query(
+        "INSERT INTO alert_provenance (org_id, kind, key, provenance, source)
+         SELECT $1, $2, unnest($3::text[]), $4, $5
+         ON CONFLICT (org_id, kind, key) DO UPDATE SET provenance = excluded.provenance, source = excluded.source",
+    )
+    .bind(org_id)
+    .bind(kind)
+    .bind(keys)
+    .bind(provenance)
+    .bind(source)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+/// Refuses to change a marked resource from a page.
+pub async fn unlocked(pool: &PgPool, org_id: i64, kind: &str, key: &str) -> Result<(), Error> {
+    let marked: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM alert_provenance WHERE org_id = $1 AND kind = $2 AND key = $3)",
+    )
+    .bind(org_id)
+    .bind(kind)
+    .bind(key)
+    .fetch_one(pool)
+    .await?;
+    if marked { Err(LOCKED) } else { Ok(()) }
+}
+
+/// Like `unlocked`, for a change of a whole rule group.
+pub async fn unlocked_group(pool: &PgPool, org_id: i64, folder_uid: &str, group: &str) -> Result<(), Error> {
+    let marked: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM alert_rule r JOIN alert_provenance p
+             ON p.org_id = r.org_id AND p.kind = 'rule' AND p.key = r.uid
+         WHERE r.org_id = $1 AND r.folder_uid = $2 AND r.rule_group = $3)",
+    )
+    .bind(org_id)
+    .bind(folder_uid)
+    .bind(group)
+    .fetch_one(pool)
+    .await?;
+    if marked { Err(LOCKED) } else { Ok(()) }
+}
 
 /// The kind of the resources a path is about and the field that names one.
 fn kind(path: &str) -> Option<(&'static str, &'static str)> {
@@ -161,24 +219,23 @@ async fn describe(
         } else if keys.iter().all(String::is_empty) {
             keys = named.into_iter().collect();
         }
-        let sql = if marked {
-            "INSERT INTO alert_provenance (org_id, kind, key) SELECT $1, $2, unnest($3::text[])
-             ON CONFLICT DO NOTHING"
+        if marked {
+            mark(pool, org_id, kind, &keys, "api", "").await?;
         } else {
-            "DELETE FROM alert_provenance WHERE org_id = $1 AND kind = $2 AND key = ANY($3)"
-        };
-        sqlx::query(sql)
+            sqlx::query("DELETE FROM alert_provenance WHERE org_id = $1 AND kind = $2 AND key = ANY($3)")
+                .bind(org_id)
+                .bind(kind)
+                .bind(keys)
+                .execute(pool)
+                .await?;
+        }
+    }
+    let marks: Vec<(String, String)> =
+        sqlx::query_as("SELECT key, provenance FROM alert_provenance WHERE org_id = $1 AND kind = $2")
             .bind(org_id)
             .bind(kind)
-            .bind(keys)
-            .execute(pool)
+            .fetch_all(pool)
             .await?;
-    }
-    let marks: Vec<String> = sqlx::query_scalar("SELECT key FROM alert_provenance WHERE org_id = $1 AND kind = $2")
-        .bind(org_id)
-        .bind(kind)
-        .fetch_all(pool)
-        .await?;
     for item in items(reply) {
         let name = key(item);
         let Some(object) = item.as_object_mut() else {
@@ -188,7 +245,8 @@ async fn describe(
         if !object.contains_key(if kind == "policy" { "receiver" } else { field }) {
             continue;
         }
-        let provenance = if marks.contains(&name) { "api" } else { "" };
+        let found = marks.iter().find(|(key, _)| *key == name);
+        let provenance = found.map_or("", |(_, provenance)| provenance.as_str());
         object.insert("provenance".into(), json!(provenance));
         if kind == "mute" {
             let version = version(item);
