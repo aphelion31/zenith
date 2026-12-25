@@ -584,7 +584,12 @@ const vectorMaps = () => {
       if (kept.size > 100) kept.clear();
       const found = await Promise.all(asked.map((address) => {
         if (!kept.has(address)) {
-          kept.set(address, fetch(address).then((answer) => (answer.ok ? answer.text() : '')).catch(() => ''));
+          // A failed tile is asked for again next time. A redirect is the sign-in page, not a tile.
+          kept.set(address, fetch(address).then((answer) => {
+            if (answer.ok && !answer.redirected) return answer.text();
+            kept.delete(address);
+            return '';
+          }).catch(() => { kept.delete(address); return ''; }));
         }
         return kept.get(address);
       }));
