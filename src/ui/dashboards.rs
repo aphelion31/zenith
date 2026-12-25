@@ -28,10 +28,11 @@ use super::{
     conditions,
     events::{self, Toggle},
     files,
+    follow::{self, Follow},
     image::escape,
     layout,
     links::{self, Link},
-    markdown, matcher,
+    markdown,
     options::Options,
     panels, saved_views, starters,
     variables::{self, Variable},
@@ -40,7 +41,7 @@ use crate::platform;
 use crate::{
     AppState, access,
     dashboards::{defaults, folders, library, preferences, schema_v2, search, store, templates},
-    data::query::{Range, configure, duration, finish_panel, run_for, run_queries},
+    data::query::{Range, configure, duration, finish_panel, run_for},
     error::Error,
     frame::{Frame, Values},
     session::Session,
@@ -1063,93 +1064,6 @@ pub(super) async fn draw_paged(
 }
 
 /// `draw` with the annotations that belong on the panel.
-/// Services of one trace asked for their lines.
-const LINKED_SERVICES: usize = 10;
-
-/// Where the lines of each service of a trace are, for the services that have any. The trace
-/// source names the Loki to ask in its `tracesToLogsV2` setting. Anything missing means no link.
-async fn trace_logs(
-    pool: &PgPool,
-    org_id: i64,
-    account: (i64, &str),
-    panel: &Value,
-    frames: &[(String, Frame)],
-    root: &str,
-) -> Option<Value> {
-    let column = |name: &str| {
-        frames
-            .iter()
-            .find_map(|(_, f)| f.fields.iter().find(|c| c.name == name))
-            .map(|c| &c.values)
-    };
-    let (Values::Text(ids), Values::Text(services), Values::Number(starts)) =
-        (column("traceID")?, column("serviceName")?, column("startTime")?)
-    else {
-        return None;
-    };
-    let trace = ids.iter().flatten().next()?;
-    let source = panel["targets"][0]["datasource"]["uid"]
-        .as_str()
-        .or_else(|| panel["datasource"]["uid"].as_str())?;
-    let logs: Option<String> = sqlx::query_scalar(
-        "SELECT json_data #>> '{tracesToLogsV2,datasourceUid}' FROM data_source WHERE org_id = $1 AND uid = $2",
-    )
-    .bind(org_id)
-    .bind(source)
-    .fetch_optional(pool)
-    .await
-    .ok()?
-    .flatten();
-    let logs = logs?;
-    // Lines are often written a little before a span starts and after it ends.
-    let first = starts.iter().flatten().copied().reduce(f64::min)?;
-    let last = starts.iter().flatten().copied().reduce(f64::max)?;
-    let range = Range {
-        from: first as i64 - 300_000,
-        to: last as i64 + 300_000,
-    };
-    let services: std::collections::BTreeSet<&String> = services.iter().flatten().filter(|s| !s.is_empty()).collect();
-    let services: Vec<&String> = services.into_iter().take(LINKED_SERVICES).collect();
-    let expressions: Vec<String> = services
-        .iter()
-        .map(|s| {
-            format!(
-                "{{{}}}{}",
-                matcher::written("service_name", "=", s),
-                matcher::written("", " |= ", trace)
-            )
-        })
-        .collect();
-    let queries: Vec<Value> = expressions
-        .iter()
-        .enumerate()
-        .map(
-            |(i, expr)| json!({ "refId": format!("s{i}"), "datasource": { "uid": logs }, "expr": expr, "maxLines": 1 }),
-        )
-        .collect();
-    access::require_sources(pool, org_id, account.0, account.1, &queries)
-        .await
-        .ok()?;
-    let results = run_queries(pool, org_id, queries, range).await.ok()?;
-    let found = services.iter().enumerate().filter_map(|(i, service)| {
-        let frames = results.get(&format!("s{i}"))?.as_ref().ok()?;
-        frames
-            .iter()
-            .any(|f| f.fields.first().is_some_and(|c| c.values.len() > 0))
-            .then(|| {
-                let url = format!(
-                    "{root}/explore?source={}&q={}&view=logs&from={}&to={}",
-                    encode(&logs),
-                    encode(&expressions[i]),
-                    range.from,
-                    range.to
-                );
-                ((*service).clone(), Value::String(url))
-            })
-    });
-    Some(Value::Object(found.collect()))
-}
-
 pub(super) async fn draw_marked(
     pool: PgPool,
     org_id: i64,
@@ -1261,6 +1175,11 @@ async fn draw_panel(
             email: String::new(),
             name: String::new(),
         };
+        let follow = match ["table", "logs", "logstable", "traces"].contains(&kind.as_str()) {
+            // Explore names its only panel after itself.
+            true => follow::load(&pool, &viewer, &queries, range, page.root.as_deref(), id == "explore").await?,
+            false => Follow::default(),
+        };
         let mut results = run_for(&pool, &viewer, queries, range).await?;
         // The same queries a while ago, drawn over the present.
         if let Some((said, back)) = compared(&panel) {
@@ -1275,11 +1194,12 @@ async fn draw_panel(
                 }
             }
         }
+        follow::derive(&follow, &mut results);
         let found = finish_panel(&mut results, &hidden, &panel)
             .map_err(|_| Error::new(StatusCode::BAD_REQUEST, "A transformation of this panel failed"))?;
-        Ok::<(BTreeMap<_, _>, _), Error>((results, found))
+        Ok::<(BTreeMap<_, _>, _, _), Error>((results, found, follow))
     };
-    let (results, found) = match results.await {
+    let (results, found, follow) = match results.await {
         Ok(results) => results,
         Err(error) => {
             view.errors.push(error.to_string());
@@ -1287,6 +1207,11 @@ async fn draw_panel(
         }
     };
     configure(&mut panel, found);
+    let page = &table::Page {
+        query: page.query.clone(),
+        root: page.root.clone(),
+        follow,
+    };
     let mut frames = Vec::new();
     for (ref_id, outcome) in results {
         match outcome {
@@ -1314,7 +1239,6 @@ async fn draw_panel(
             // Never what the stored panel says, these are addresses this server made.
             let mut panel = panel.clone();
             if let Some(map) = panel.as_object_mut() {
-                map.remove("__logs");
                 map.remove("__tiles");
                 map.remove("__geojson");
             }
@@ -1326,12 +1250,6 @@ async fn draw_panel(
                 && let Some(found) = panels::geomap::basemap(&pool, root, &panel).await
             {
                 panel["__tiles"] = found;
-            }
-            if kind == "traces"
-                && let Some(root) = page.root.as_deref()
-                && let Some(links) = trace_logs(&pool, org_id, (account.0, &account.1), &panel, &frames, root).await
-            {
-                panel["__logs"] = links;
             }
             let drawn = panels::draw(&panels::Panel {
                 page,
@@ -1790,6 +1708,7 @@ async fn screen(
     let asked = Arc::new(table::Page {
         query: pairs.clone(),
         root: Some(base.url("")),
+        ..table::Page::default()
     });
     let bare: Vec<(String, String)> = pairs.iter().filter(|(k, _)| !table::owns(k)).cloned().collect();
     let mut queried = 0;

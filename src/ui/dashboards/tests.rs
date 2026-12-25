@@ -911,57 +911,6 @@ async fn a_sql_expression_is_written_in_the_panel_editor(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn a_service_with_lines_of_a_trace_is_linked_to_them(pool: PgPool) {
-    let loki = axum::Router::new().fallback(|uri: axum::http::Uri| async move {
-        // Only the api service wrote anything.
-        let lines = if uri.to_string().contains("%22api") {
-            json!([{ "stream": { "service_name": "api" }, "values": [["1700000000000000000", "t1 done"]] }])
-        } else {
-            json!([])
-        };
-        axum::Json(json!({ "status": "success", "data": { "resultType": "streams", "result": lines } }))
-    });
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let url = format!("http://{}", listener.local_addr().unwrap());
-    tokio::spawn(async move { axum::serve(listener, loki).await });
-    for body in [
-        json!({ "name": "L", "uid": "l", "type": "loki", "url": url }),
-        json!({ "name": "T", "uid": "t", "type": "tempo", "url": url,
-            "jsonData": { "tracesToLogsV2": { "datasourceUid": "l" } } }),
-    ] {
-        assert_eq!(call(&pool, "POST", "/api/datasources", ADMIN, Some(body)).await.0, 200);
-    }
-    let text = |name: &str, values: [&str; 2]| {
-        crate::frame::Field::new(name, Values::Text(values.map(|v| Some(v.to_owned())).to_vec()))
-    };
-    let start = crate::frame::Field::new("startTime", Values::Number(vec![Some(1.7e12); 2]));
-    let frame = Frame::new(
-        "Trace",
-        vec![text("traceID", ["t1", "t1"]), text("serviceName", ["api", "db"]), start],
-    );
-    let org: i64 = sqlx::query_scalar("SELECT org_id FROM data_source WHERE uid = 't'")
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-    let account: i64 = sqlx::query_scalar("SELECT id FROM account LIMIT 1")
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-    let panel = json!({ "datasource": { "uid": "t" } });
-    let frames = [("A".to_owned(), frame)];
-    let links = trace_logs(&pool, org, (account, "Admin"), &panel, &frames, "")
-        .await
-        .unwrap();
-    assert!(
-        links["api"]
-            .as_str()
-            .is_some_and(|u| u.starts_with("/explore?source=l")),
-        "{links}"
-    );
-    assert!(links["db"].is_null(), "{links}");
-}
-
-#[sqlx::test]
 async fn another_org_cannot_see_or_edit_a_dashboard(pool: PgPool) {
     save(&pool, json!({ "uid": "mine", "title": "Mine" })).await;
     let (_, org) = call(&pool, "POST", "/api/orgs", ADMIN, Some(json!({ "name": "Other" }))).await;

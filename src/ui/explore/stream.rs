@@ -131,7 +131,7 @@ pub(super) async fn handle(
         for row in 0..height.min(left - rows.len()) {
             let id = cell(&first.values, row);
             let address = base.url(&format!(
-                "/explore?source={}&q={}&view=table",
+                "/explore?source={}&q={}&view=trace",
                 encode(&asked.source),
                 encode(&id)
             ));

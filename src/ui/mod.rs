@@ -19,6 +19,7 @@ mod explore;
 mod files;
 mod finder;
 mod folders;
+mod follow;
 mod git_sync;
 pub(crate) mod i18n;
 mod image;
