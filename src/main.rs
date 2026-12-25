@@ -5,6 +5,7 @@ mod advisor;
 mod alerting;
 #[cfg(test)]
 mod api_fields;
+mod apis;
 mod avatar;
 mod compat;
 mod custom;
@@ -66,6 +67,7 @@ fn app(state: AppState) -> Router {
             alerting::provenance::track,
         )))
         .merge(orgs::router())
+        .merge(apis::router())
         .merge(dashboards::router())
         .merge(custom::router())
         .merge(ui::router())
