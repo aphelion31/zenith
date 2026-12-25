@@ -103,7 +103,9 @@ fn item<'a>(series: &'a Series, options: &Options, index: usize) -> Item<'a> {
     );
     let raw = value.map(|v| v.to_string()).unwrap_or_default();
     Item {
-        spark: options.look.trend.then(|| sparkline(&values)).flatten(),
+        spark: (options.look.trend && series.row_of.is_none())
+            .then(|| sparkline(&values))
+            .flatten(),
         links: options.jumps(&series.name, &raw, &text, &[]),
         name: match &options.name {
             Some(_) => Cow::Owned(options.title(&series.name)),

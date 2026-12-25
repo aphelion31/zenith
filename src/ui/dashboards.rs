@@ -943,17 +943,24 @@ pub(super) fn series_of(frames: &[(String, Frame)], at: i64, needs_time: bool, e
                 from.resize(out.len(), ref_id);
                 continue;
             }
+            let mut column = None;
             let points = match times {
                 Some(times) => times
                     .iter()
                     .zip(values)
                     .filter_map(|(t, v)| Some(((*t)? / 1000, *v)))
                     .collect(),
-                // A reduced value has no time of its own, it stands for the end of the range.
-                None => values.last().map(|v| (at / 1000, *v)).into_iter().collect(),
+                // A table without times is reduced over all its rows. The times only keep their
+                // order, the last one stands for the end of the range.
+                None => {
+                    let kept = &values[values.len().saturating_sub(MAX_ROWS)..];
+                    column = (kept.len() > 1).then(|| field.name.clone());
+                    let first = at / 1000 + 1 - kept.len() as i64;
+                    kept.iter().enumerate().map(|(i, v)| (first + i as i64, *v)).collect()
+                }
             };
             out.push(Series {
-                row_of: None,
+                row_of: column,
                 name,
                 points,
             });
