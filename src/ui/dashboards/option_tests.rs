@@ -1,5 +1,6 @@
 //! Every option of every panel kind, as listed in docs/parity/panel-options.tsv, has to change what
-//! the panel shows. An option that is read but changes nothing counts as missing.
+//! the panel shows, and the editor has to have a box for it. An option that is read but changes
+//! nothing counts as missing.
 //! Dependencies: the option list, option_fixtures.json, the built-in test data source. Main: the
 //! test below. Side effects: a database of its own.
 
@@ -12,7 +13,10 @@ use super::{
     draw_marked,
     tests::{save, send, source},
 };
-use crate::{data::query::Range, ui::table};
+use crate::{
+    data::query::Range,
+    ui::{panels, table},
+};
 
 const LIST: &str = include_str!("../../../docs/parity/panel-options.tsv");
 const FIXTURES: &str = include_str!("option_fixtures.json");
@@ -68,6 +72,12 @@ async fn drawn(pool: &PgPool, panel: &Value) -> String {
     format!("{:?} {} {:?}", view.heading, view.html, view.errors)
 }
 
+/// The boxes of the editor. They differ when one of them shows the option that was set.
+fn boxes(panel: &Value) -> String {
+    let own = panels::option_boxes(panel).unwrap();
+    own + &panels::standard::form(panel).unwrap()
+}
+
 #[sqlx::test]
 async fn every_option_changes_what_its_panel_shows(pool: PgPool) {
     source(&pool).await;
@@ -78,7 +88,7 @@ async fn every_option_changes_what_its_panel_shows(pool: PgPool) {
     )
     .await;
     let fixtures: Value = serde_json::from_str(FIXTURES).unwrap();
-    let (mut wrong, mut counts) = (String::new(), [0; 3]);
+    let (mut wrong, mut counts) = (String::new(), [0; 4]);
     for line in LIST.lines().filter(|l| !l.starts_with('#')) {
         let cells: Vec<&str> = line.split('\t').collect();
         let [kind, path, state, tries, with, note] = cells[..] else {
@@ -95,22 +105,34 @@ async fn every_option_changes_what_its_panel_shows(pool: PgPool) {
             let mut changed = panel.clone();
             set(&mut changed, path, value);
             if drawn(&pool, &changed).await != plain {
-                works = Some(value);
+                // The unit has its box beside the title.
+                let boxed = path.ends_with("defaults.unit") || boxes(&changed) != boxes(&panel);
+                works = Some((value, boxed || note.starts_with("no box:")));
                 break;
             }
         }
         let problem = match (state, works) {
-            ("done", Some(_)) | ("todo", None) => None,
-            ("done", None) => Some("changes nothing".to_owned()),
-            ("todo", Some(value)) => Some(format!("works with {value}")),
+            ("done", Some((_, true))) | ("drawn", Some((_, false))) | ("todo", None) => None,
+            ("done" | "drawn", None) => Some("changes nothing".to_owned()),
+            ("done", Some(_)) => Some("has no box in the editor".to_owned()),
+            ("todo" | "drawn", Some((value, boxed))) => {
+                let state = if boxed { "done" } else { "drawn" };
+                Some(format!("is {state} with {value}"))
+            }
             ("n/a", _) => note.is_empty().then(|| "has no reason".to_owned()),
             _ => Some("has an unknown state".to_owned()),
         };
-        counts[["done", "todo", "n/a"].iter().position(|s| *s == state).unwrap_or(1)] += 1;
+        counts[["done", "drawn", "todo", "n/a"]
+            .iter()
+            .position(|s| *s == state)
+            .unwrap_or(2)] += 1;
         if let Some(problem) = problem {
             let _ = writeln!(wrong, "OPTION\t{kind}\t{path}\t{problem}");
         }
     }
-    let [done, todo, left_out] = counts;
-    assert!(wrong.is_empty(), "{done} done, {todo} todo, {left_out} n/a\n{wrong}");
+    let [done, drawn, todo, left_out] = counts;
+    assert!(
+        wrong.is_empty(),
+        "{done} done, {drawn} drawn, {todo} todo, {left_out} n/a\n{wrong}"
+    );
 }
