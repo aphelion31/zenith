@@ -297,7 +297,7 @@ pub(crate) async fn write(
 }
 
 fn refused(message: impl Into<String>) -> Error {
-    Error::new(StatusCode::BAD_REQUEST, message.into())
+    Error::owned(StatusCode::BAD_REQUEST, message.into())
 }
 
 async fn checked(
