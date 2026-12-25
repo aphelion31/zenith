@@ -376,7 +376,7 @@ struct Read {
     folder: String,
     folders: Vec<folders::Choice>,
     sources: Vec<Source>,
-    views: [(&'static str, &'static str, &'static str); 3],
+    views: [(&'static str, &'static str, &'static str); 5],
     editing: bool,
     can_edit: bool,
     error: String,

@@ -1072,7 +1072,6 @@ No trace to draw. Query one trace by its id.	Aucune trace à dessiner. Interroge
 Critical path	Chemin critique
 Matches the filter	Correspond au filtre
 Starts after	Commence après
-Logs of {} for this trace	Journaux de {} pour cette trace
 Only the first 500 spans are drawn.	Seuls les 500 premiers spans sont dessinés.
 Thresholds at	Seuils à
 Scale from {} to {}.	Échelle de {} à {}.
@@ -1269,6 +1268,46 @@ a web address	une adresse web
 Set by a provisioning file, change it there.	Définie par un fichier de provisionnement, modifiez-la là-bas.
 Link text	Texte du lien
 Field that becomes the link	Champ qui devient le lien
+Variables read out of a field	Variables lues dans un champ
+The query can use any field of the row as ${field}. A pattern or key=value text gives it more names.	La requête peut utiliser tout champ de la ligne sous la forme ${field}. Un motif ou un texte key=value lui donne d’autres noms.
+With a regular expression	Avec une expression régulière
+key=value pairs	Paires key=value
+From field, the linked one when empty	Depuis le champ, celui du lien si vide
+Regular expression, such as service=(\w+)	Expression régulière, par exemple service=(\w+)
+Name of the variable, for a group without a name	Nom de la variable, pour un groupe sans nom
+Its alerts go to	Ses alertes vont à
+Logs for this span	Journaux de ce span
+Metrics for this span	Métriques de ce span
+Profiles for this span	Profils de ce span
+Ids of spans, separated by commas	Identifiants de spans, séparés par des virgules
+Clear the first box of an entry to remove it. The empty one at the end adds another.	Videz le premier champ d’une entrée pour la retirer. L’entrée vide à la fin en ajoute une.
+Start looking this far from the start of the span, such as -5m	Commencer la recherche à cette distance du début du span, par exemple -5m
+Stop looking this far from the end of the span, such as 5m	Arrêter la recherche à cette distance de la fin du span, par exemple 5m
+Tags of the span to look for, as tag=label, separated by commas	Tags du span à chercher, sous la forme tag=label, séparés par des virgules
+Use the query below instead of the tags	Utiliser la requête ci-dessous au lieu des tags
+Query, ${__tags} are the tags and ${__span.traceId} the trace	Requête, ${__tags} sont les tags et ${__span.traceId} la trace
+Trace to logs: uid of the source	Trace vers journaux : uid de la source
+Only lines with the id of the trace	Seulement les lignes avec l’id de la trace
+Only lines with the id of the span	Seulement les lignes avec l’id du span
+Trace to metrics: uid of the source	Trace vers métriques : uid de la source
+Trace to metrics: queries	Trace vers métriques : requêtes
+Trace to profiles: uid of the source	Trace vers profils : uid de la source
+Beside the name of a span	À côté du nom d’un span
+How long it took	Sa durée
+The tag below	Le tag ci-dessous
+Tag beside the name of a span	Tag à côté du nom d’un span
+Uid of the Alertmanager that gets its alerts	Uid de l’Alertmanager qui reçoit ses alertes
+Fields read out of a line	Champs lus dans une ligne
+Name of the field	Nom du champ
+Found in	Trouvé dans
+The line	La ligne
+A label	Un label
+Regular expression, such as trace_id=(\w+), or one for the name of the label	Expression régulière, par exemple trace_id=(\w+), ou une pour le nom du label
+Uid of the source it opens, empty for a web address	Uid de la source à ouvrir, vide pour une adresse web
+Web address or query, ${__value.raw} is the value	Adresse web ou requête, ${__value.raw} est la valeur
+Look a trace up within the time range	Chercher une trace dans la plage de temps
+Start this long before the range, 30m when empty	Commencer ce temps avant la plage, 30m si vide
+Stop this long after the range, 30m when empty	S’arrêter ce temps après la plage, 30m si vide
 Web address	Adresse web
 Query to run	Requête à exécuter
 Add a correlation	Ajouter une corrélation

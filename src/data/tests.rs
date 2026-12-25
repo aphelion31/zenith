@@ -930,6 +930,42 @@ async fn tempo_search_trace_and_metrics(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn a_trace_is_looked_up_within_a_time_when_its_source_says_so(pool: PgPool) {
+    let (url, seen) = stub(json!({ "data": [], "batches": [] })).await;
+    for (kind, settings) in [
+        (
+            "tempo",
+            json!({ "traceQuery": { "timeShiftEnabled": true, "spanStartTimeShift": "-1h" } }),
+        ),
+        ("jaeger", json!({ "traceIdTimeParams": { "enabled": true } })),
+        ("tempo", json!({ "traceQuery": { "spanStartTimeShift": "1h" } })),
+    ] {
+        let name = format!("{kind} {settings}");
+        let uid = create(
+            &pool,
+            json!({ "name": name, "type": kind, "url": url, "jsonData": settings }),
+        )
+        .await;
+        query(
+            &pool,
+            json!([{ "refId": "A", "datasource": { "uid": uid }, "query": "ab12" }]),
+        )
+        .await;
+    }
+    let seen = seen.lock().unwrap();
+    let asked: Vec<&str> = seen.iter().filter_map(|s| s.split(' ').next()).collect();
+    assert_eq!(
+        asked,
+        [
+            // An hour before, and the usual half hour after.
+            "/api/traces/ab12?start=1699996400&end=1700001860",
+            "/api/traces/ab12?start=1700000000000000&end=1700000060000000",
+            "/api/traces/ab12",
+        ]
+    );
+}
+
+#[sqlx::test]
 async fn jaeger_and_zipkin_traces(pool: PgPool) {
     let (url, seen) = stub(
         json!({ "data": [{ "traceID": "ab", "processes": { "p1": { "serviceName": "api" } },
@@ -2141,7 +2177,7 @@ async fn exemplars_come_with_their_trace_link_and_pass_transformations(pool: PgP
     let wire = frame.to_json("A");
     assert_eq!(wire["schema"]["meta"]["custom"]["resultType"], "exemplar");
     assert!(
-        wire.to_string().contains("/explore?source=tempo&q=abc&view=table"),
+        wire.to_string().contains("/explore?source=tempo&q=abc&view=trace"),
         "{wire}"
     );
     let kept = super::transform::apply(frames, &[json!({ "id": "reduce", "options": {} })]).unwrap();

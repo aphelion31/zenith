@@ -1072,7 +1072,6 @@ No trace to draw. Query one trace by its id.	描画するトレースがあり�
 Critical path	クリティカルパス
 Matches the filter	フィルターに一致
 Starts after	開始位置
-Logs of {} for this trace	このトレースの {} のログ
 Only the first 500 spans are drawn.	先頭の 500 スパンのみ描画します。
 Thresholds at	しきい値:
 Scale from {} to {}.	目盛は {} から {}。
@@ -1269,6 +1268,46 @@ a web address	Web アドレス
 Set by a provisioning file, change it there.	プロビジョニングファイルで設定されています。そちらで変更してください。
 Link text	リンクの文字
 Field that becomes the link	リンクになるフィールド
+Variables read out of a field	フィールドから読み取る変数
+The query can use any field of the row as ${field}. A pattern or key=value text gives it more names.	クエリは行のどのフィールドも ${field} として使えます。パターンや key=value 形式のテキストで名前を増やせます。
+With a regular expression	正規表現で
+key=value pairs	key=value の組
+From field, the linked one when empty	読み取り元のフィールド（空ならリンクのフィールド）
+Regular expression, such as service=(\w+)	正規表現（例: service=(\w+)）
+Name of the variable, for a group without a name	変数名（名前のないグループ用）
+Its alerts go to	アラートの送信先:
+Logs for this span	このスパンのログ
+Metrics for this span	このスパンのメトリクス
+Profiles for this span	このスパンのプロファイル
+Ids of spans, separated by commas	スパン ID（カンマ区切り）
+Clear the first box of an entry to remove it. The empty one at the end adds another.	最初の欄を空にするとその項目は削除されます。末尾の空の項目で追加できます。
+Start looking this far from the start of the span, such as -5m	スパン開始からこれだけずらして検索を始める（例: -5m）
+Stop looking this far from the end of the span, such as 5m	スパン終了からこれだけずらして検索を終える（例: 5m）
+Tags of the span to look for, as tag=label, separated by commas	検索に使うスパンのタグ（tag=label、カンマ区切り）
+Use the query below instead of the tags	タグの代わりに下のクエリを使う
+Query, ${__tags} are the tags and ${__span.traceId} the trace	クエリ（${__tags} はタグ、${__span.traceId} はトレース）
+Trace to logs: uid of the source	トレースからログ: ソースの uid
+Only lines with the id of the trace	トレース ID を含む行のみ
+Only lines with the id of the span	スパン ID を含む行のみ
+Trace to metrics: uid of the source	トレースからメトリクス: ソースの uid
+Trace to metrics: queries	トレースからメトリクス: クエリ
+Trace to profiles: uid of the source	トレースからプロファイル: ソースの uid
+Beside the name of a span	スパン名の横に表示
+How long it took	所要時間
+The tag below	下のタグ
+Tag beside the name of a span	スパン名の横に出すタグ
+Uid of the Alertmanager that gets its alerts	アラートを受け取る Alertmanager の uid
+Fields read out of a line	行から読み取るフィールド
+Name of the field	フィールド名
+Found in	検索対象
+The line	行
+A label	ラベル
+Regular expression, such as trace_id=(\w+), or one for the name of the label	正規表現（例: trace_id=(\w+)）。ラベルの場合はラベル名に対する正規表現
+Uid of the source it opens, empty for a web address	開くソースの uid（Web アドレスの場合は空）
+Web address or query, ${__value.raw} is the value	Web アドレスまたはクエリ（${__value.raw} が値）
+Look a trace up within the time range	時間範囲内でトレースを検索する
+Start this long before the range, 30m when empty	範囲のこれだけ前から（空なら 30m）
+Stop this long after the range, 30m when empty	範囲のこれだけ後まで（空なら 30m）
 Web address	Web アドレス
 Query to run	実行するクエリ
 Add a correlation	相関を追加
