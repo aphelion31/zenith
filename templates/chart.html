@@ -84,7 +84,7 @@
   {% endif %}
   <div class="scroll" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
     <table class="table">
-      <thead><tr><th scope="col">{% if categorical %}Category{% else %}Time (<span data-zone>UTC</span>){% endif %}</th>{% for (_, _, name) in t.names %}<th scope="col" translate="no">{{ name }}{% if !unit.is_empty() %} ({{ unit }}){% endif %}</th>{% endfor %}</tr></thead>
+      <thead><tr><th scope="col">{% if let Some(name) = along %}<span translate="no">{{ name }}</span>{% elif categorical %}Category{% else %}Time (<span data-zone>UTC</span>){% endif %}</th>{% for (_, _, name) in t.names %}<th scope="col" translate="no">{{ name }}{% if !unit.is_empty() %} ({{ unit }}){% endif %}</th>{% endfor %}</tr></thead>
       <tbody>
         {% for (secs, time, cells) in t.rows %}
         <tr><th scope="row">{% if categorical %}{{ time }}{% else %}<span data-t="{{ secs }}"{% if dated %} data-dated{% endif %}>{{ time }}</span>{% endif %}</th>{% for cell in cells %}{% if let Some((v, links)) = cell %}<td>{{ v }}{% for l in links %} <a class="link" href="{{ l.url }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %} translate="no">{{ l.title }}</a>{% endfor %}</td>{% else %}<td class="missing">No data</td>{% endif %}{% endfor %}</tr>

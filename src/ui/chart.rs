@@ -8,8 +8,8 @@ use std::{
 
 use askama::Template;
 
-use super::options::{self, Draw, Interpolation, Jump, Level, Look, Options, Scale, Stack};
-use super::shared::{Note, Tooltip};
+use super::options::{self, Draw, Interpolation, Jump, Level, Look, Options, Scale, Stack, Style};
+use super::shared::Note;
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Kind {
@@ -74,6 +74,24 @@ const MAX_MARKED: usize = 40;
 const LIMIT: f64 = 1e300;
 /// Series styles repeat after this many, the legend and table still name each one.
 pub(crate) const STYLES: usize = 4;
+/// What a number along the bottom is multiplied by to take the place of a time.
+pub const ALONG: f64 = 1000.0;
+
+/// The same with its date, for tooltips.
+fn full(t: i64, style: &Style) -> String {
+    match style.along {
+        Some(_) => moment(t, true, style),
+        None => format!("{} UTC", clock(t, true)),
+    }
+}
+
+/// A place on the axis as it is written: a time in UTC, or the number standing there.
+fn moment(t: i64, dated: bool, style: &Style) -> String {
+    match style.along {
+        Some(_) => number(t as f64 / ALONG),
+        None => clock(t, dated),
+    }
+}
 /// The radius the marks are drawn with in the template.
 const MARK_SIZE: f64 = 7.0;
 /// Most items a panel shows when it lists every reading.
@@ -91,6 +109,8 @@ struct View<'a> {
     unit: &'a str,
     stat: bool,
     categorical: bool,
+    /// The column along the bottom, when it is not time.
+    along: Option<String>,
     /// Classes of the list of stats.
     layout: String,
     look: &'a Look,
@@ -360,7 +380,7 @@ impl Chart {
                     d.iter().map(|(t, v)| {
                         let name = match d.len() {
                             1 => s.name.clone(),
-                            _ => format!("{} {}", s.name, clock(*t, dated)),
+                            _ => format!("{} {}", s.name, moment(*t, dated, &self.options.style)),
                         };
                         (name, BTreeMap::from([(*t, *v)]))
                     })
@@ -498,7 +518,11 @@ impl Chart {
                             (text, links)
                         })
                     });
-                    (*t, name_of(*t).unwrap_or_else(|| clock(*t, dated)), cells.collect())
+                    (
+                        *t,
+                        name_of(*t).unwrap_or_else(|| moment(*t, dated, &self.options.style)),
+                        cells.collect(),
+                    )
                 })
                 .collect(),
         });
@@ -527,7 +551,7 @@ impl Chart {
             .filter(|_| !options.style.tooltip.off && !options.style.tooltip.single)
         {
             let tooltip = &options.style.tooltip;
-            plot.hovers = hovers(bar, &names, &shown, &times, &self.unit, &fields, tooltip);
+            plot.hovers = hovers(bar, &names, &shown, &times, &self.unit, &fields, &options.style);
             if categories.is_some() {
                 for (hover, t) in plot.hovers.iter_mut().zip(&times) {
                     let values = hover.2.split_once('\n').map_or("", |p| p.1);
@@ -632,7 +656,8 @@ impl Chart {
             title: &self.title,
             unit: &self.unit,
             stat,
-            categorical: categories.is_some(),
+            categorical: categories.is_some() || self.options.style.along.is_some(),
+            along: self.options.style.along.clone(),
             layout: format!(
                 "{}{}{}{}",
                 if look.stacked == Some(true) { " stacked" } else { "" },
@@ -773,8 +798,9 @@ fn hovers(
     times: &[i64],
     unit: &str,
     fields: &[std::borrow::Cow<'_, Options>],
-    tooltip: &Tooltip,
+    style: &Style,
 ) -> Vec<(String, String, String)> {
+    let tooltip = &style.tooltip;
     times
         .iter()
         .enumerate()
@@ -791,7 +817,7 @@ fn hovers(
                 })
                 .collect();
             tooltip.arrange(&mut rows);
-            let mut text = format!("{} UTC", clock(*t, true));
+            let mut text = full(*t, style);
             for (_, row) in rows {
                 let _ = write!(text, "\n{row}");
             }
@@ -1165,8 +1191,8 @@ fn plot(
     for (i, anchor) in marked {
         plot.x.push(Tick {
             at: pct(x(i)),
-            t: Some(times[i]),
-            label: clock(times[i], dated),
+            t: style.along.is_none().then_some(times[i]),
+            label: moment(times[i], dated, style),
             anchor,
         });
     }
@@ -1273,7 +1299,7 @@ fn plot(
                 let value = data[s].get(t).copied().flatten();
                 let zero = options.style.tooltip.hide_zeros && value == Some(0.0);
                 if let (Some((_, top)), Some(value), false) = (spot, value, zero) {
-                    let text = format!("{} UTC\n{name}: {}", clock(*t, true), unit.number(value));
+                    let text = format!("{}\n{name}: {}", full(*t, &options.style), unit.number(value));
                     plot.spots
                         .push((pct(x(i)), pct(y(*top)), options.style.tooltip.fit(&text)));
                 }

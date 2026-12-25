@@ -193,21 +193,7 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("fillOpacity", "Fill strength, 10 to 100", Input::Number),
             ("perPage", "Series per page", Input::Number),
         ],
-        "trend" => &[
-            ("xField", "Column along the bottom", Input::Text),
-            (
-                "lineStyle.fill",
-                "Line style",
-                Input::Choice(&[
-                    ("", "One per series"),
-                    ("solid", "Solid"),
-                    ("dash", "Dashed"),
-                    ("dot", "Dotted"),
-                    ("accessible", "A pattern per series, for colour blindness"),
-                ]),
-            ),
-            ("lineWidth", "Line width, 1 to 6", Input::Number),
-        ],
+        "trend" => &[("xField", "Column along the bottom", Input::Text)],
         "xychart" => &[
             (
                 "mapping",
@@ -1362,11 +1348,11 @@ fn boxes(kind: &str) -> impl Iterator<Item = &'static Spec> {
         _ => &[],
     };
     let field: &[Spec] = match kind {
-        "trend" | "candlestick" | "xychart" => FIELD,
+        "candlestick" | "xychart" => FIELD,
         _ => &[],
     };
     let drawn: &[Spec] = match kind {
-        "trend" | "xychart" => POINTS,
+        "xychart" => POINTS,
         _ => &[],
     };
     let marked: &[Spec] = match kind {
@@ -1377,8 +1363,14 @@ fn boxes(kind: &str) -> impl Iterator<Item = &'static Spec> {
         "timeseries" => TIMED,
         _ => &[],
     };
+    // A trend is drawn by the chart over time and takes what that one takes.
+    let over: &[Spec] = match kind {
+        "trend" => specs("timeseries"),
+        _ => &[],
+    };
     specs(kind)
         .iter()
+        .chain(over)
         .chain(marked)
         .chain(timed)
         .chain(field)

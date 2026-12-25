@@ -18,13 +18,13 @@ use askama::Template as _;
 const MAX_SERIES: usize = 8;
 const MAX_POINTS: usize = 1000;
 
-struct Line {
-    x: String,
-    name: String,
+pub(super) struct Line {
+    pub(super) x: String,
+    pub(super) name: String,
     /// Sorted by x for lines, in the order of the data for points.
-    points: Vec<(f64, f64)>,
+    pub(super) points: Vec<(f64, f64)>,
     /// The value that sizes each point, in the order of `points`.
-    sizes: Vec<Option<f64>>,
+    pub(super) sizes: Vec<Option<f64>>,
 }
 
 /// The (x column, y columns) asked for of one frame.
@@ -74,7 +74,7 @@ fn setting<'a>(panel: &'a Panel, name: &str) -> &'a Value {
     }
 }
 
-fn series(panel: &Panel, sorted: bool) -> (Vec<Line>, bool) {
+pub(super) fn series(panel: &Panel, sorted: bool) -> (Vec<Line>, bool) {
     let mut out = Vec::new();
     let mut cut = false;
     for (_, frame) in panel.frames {

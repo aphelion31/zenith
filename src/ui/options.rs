@@ -108,6 +108,8 @@ pub struct Style {
     pub no_keys: bool,
     /// A chart over time with time running down.
     pub vertical: bool,
+    /// The column along the bottom, when a chart is over a number rather than time.
+    pub along: Option<String>,
     pub draw: Draw,
     pub interpolation: Interpolation,
     pub stack: Stack,
