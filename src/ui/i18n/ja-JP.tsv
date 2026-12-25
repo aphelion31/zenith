@@ -538,6 +538,12 @@ No data for this period	この期間のデータはありません
 , line chart	、折れ線グラフ
 Threshold {}	しきい値 {}
 Times in	時刻のタイムゾーン
+Times in {}	時刻は {}
+{} more not listed	ほか {} 件は非表示
+{}, line chart with time running down	{}、時間が下に進む折れ線グラフ
+Compare with	比較対象
+{} against {}	{} と {} の比較
+Only this	これだけ
 UTC	UTC
 Hatched areas have no data.	斜線の範囲はデータがありません。
 Legend	凡例

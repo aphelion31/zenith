@@ -7,7 +7,11 @@ use serde_json::Value;
 use super::pct;
 use crate::{
     frame::{Field, Values},
-    ui::chart::{gutter, nice},
+    ui::{
+        chart::{gutter, nice},
+        options::{self, Options},
+        shared::{Axis, Hide, Legend, Note, Tooltip},
+    },
 };
 
 /// A linear axis rounded out to whole steps.
@@ -18,6 +22,26 @@ pub struct Scale {
 }
 
 impl Scale {
+    /// `of`, with the bounds the panel sets: soft ones widen, `min` and `max` replace.
+    pub fn bounded(values: impl Iterator<Item = f64>, json: &Value) -> Option<Self> {
+        let axis = Axis::read(json);
+        let field = &json["fieldConfig"]["defaults"];
+        let (min, max) = (field["min"].as_f64(), field["max"].as_f64());
+        let extra = [axis.soft_min, axis.soft_max, min, max].into_iter().flatten();
+        let mut scale = Self::of(values.chain(extra))?;
+        if axis.centered_zero {
+            let reach = scale.low.abs().max(scale.high.abs());
+            (scale.low, scale.high) = (-reach, reach);
+            scale.step = nice(reach / 2.0);
+        }
+        scale.low = min.unwrap_or(scale.low);
+        scale.high = max.unwrap_or(scale.high);
+        if scale.high <= scale.low {
+            scale.high = scale.low + scale.step;
+        }
+        Some(scale)
+    }
+
     pub fn of(values: impl Iterator<Item = f64>) -> Option<Self> {
         let (mut low, mut high) = (f64::INFINITY, f64::NEG_INFINITY);
         for v in values.filter(|v| v.is_finite() && v.abs() < 1e300) {
@@ -70,6 +94,9 @@ pub struct Tick {
     pub anchor: &'static str,
 }
 
+/// (style, name, the values asked for) of one series in the legend.
+pub type Entry = (usize, String, Vec<String>);
+
 pub struct Shape {
     pub class: String,
     pub x: String,
@@ -116,14 +143,64 @@ pub struct Plot {
     pub line_class: String,
     /// One point shape for every series, instead of one per series.
     pub shape: Option<usize>,
-    /// (style, name).
-    pub legend: Vec<(usize, String)>,
+    /// (style, name, the values asked for).
+    pub legend: Vec<Entry>,
+    /// What `shared` reads: see `ui::shared`.
+    pub axis: Axis,
+    pub how: Legend,
+    pub calcs: Vec<&'static str>,
+    pub left_out: usize,
+    /// (left, top, text) of the points that answer the pointer.
+    pub spots: Vec<(String, String, String)>,
+    /// (left, width, text) of the columns that do.
+    pub hovers: Vec<(String, String, String)>,
     pub note: String,
+    /// Events marked across the drawing, for one over time.
+    pub events: Vec<Note>,
     pub heads: Vec<String>,
     pub rows: Vec<Vec<String>>,
 }
 
 impl Plot {
+    /// Applies the options every kind shares to a filled drawing. `values` are the readings of
+    /// each legend entry, in its order.
+    pub fn shared(&mut self, json: &Value, values: &[Vec<Option<f64>>]) {
+        let options = Options::read(json);
+        let hide = Hide::read(json);
+        self.axis = Axis::read(json);
+        self.how = Legend::read(json);
+        if Tooltip::read(json).off || hide.tooltip {
+            self.spots.clear();
+            self.hovers.clear();
+        }
+        if hide.viz {
+            self.boxes.clear();
+            self.segments.clear();
+            self.paths.clear();
+            self.marks.clear();
+        }
+        if self.how.hidden || hide.legend {
+            self.legend.clear();
+            return;
+        }
+        let mut listed: Vec<(usize, Entry)> = std::mem::take(&mut self.legend).into_iter().enumerate().collect();
+        let of = |i: usize| values.get(i).cloned().unwrap_or_default();
+        self.left_out = self.how.arrange(&mut listed, |e| e.1.1.clone(), |e| of(e.0));
+        let calcs: Vec<&str> = self.how.calcs.iter().map(String::as_str).collect();
+        self.calcs = calcs.iter().map(|c| options::label(c).unwrap_or("Latest")).collect();
+        self.legend = listed
+            .into_iter()
+            .map(|(i, mut entry)| {
+                let readings = of(i);
+                entry.2 = calcs
+                    .iter()
+                    .map(|c| options::reduce(c, &readings).map_or_else(|| "No data".into(), |v| options.number(v)))
+                    .collect();
+                entry
+            })
+            .collect();
+    }
+
     fn gutter(&self) -> String {
         gutter(self.y.iter().map(|t| t.label.as_str()))
     }

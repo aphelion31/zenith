@@ -538,6 +538,12 @@ No data for this period	此时段没有数据
 , line chart	，折线图
 Threshold {}	阈值 {}
 Times in	时间时区
+Times in {}	时间按 {}
+{} more not listed	另有 {} 项未列出
+{}, line chart with time running down	{}，时间向下延伸的折线图
+Compare with	对比
+{} against {}	{} 对比 {}
+Only this	仅此项
 UTC	UTC
 Hatched areas have no data.	斜线区域没有数据。
 Legend	图例

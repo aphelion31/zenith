@@ -188,6 +188,10 @@ main p { max-width: 40rem; margin: 0 0 0.75rem; }
 .mark, .bar { fill: currentColor; }
 .legend { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin: 0 0 0.5rem; padding: 0; list-style: none; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
 .legend li { display: flex; align-items: center; gap: 0.5rem; }
+.y-axis.colored text { fill: currentColor; }
+.axis-border { stroke: var(--muted-foreground); }
+.legend-ellipsis .legend li, .legend-ellipsis .legend-table th { max-width: 16rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.legend-wrap .legend li, .legend-wrap .legend-table th { white-space: normal; overflow-wrap: anywhere; }
 .zchart summary { cursor: pointer; font-size: 0.875rem; padding: 0.25rem 0; }
 .scroll { max-height: 20rem; overflow: auto; }
 .scroll table { width: 100%; font-variant-numeric: tabular-nums; }
@@ -496,16 +500,18 @@ main:has(> #panels), main:has(> .editor), :is(main:has(> #panels), main:has(> .e
 select.select[multiple] { height: auto; padding-block: 0.25rem; background-image: none; }
 .board-links { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem 1.25rem; margin-block: 0.5rem; font-size: 0.875rem; }
 .board-links ul { margin: 0.25rem 0 0; padding: 0; list-style: none; }
-.event { stroke: var(--foreground); stroke-width: 1; stroke-dasharray: 2 3; }
-.event-span { fill: var(--foreground); fill-opacity: 0.08; }
+.event { stroke: var(--foreground); stroke-dasharray: 2 3; }
+.event:not([stroke-width]) { stroke-width: 1; }
+.event-span, .event-lane { fill: var(--foreground); }
+.event-span:not([fill-opacity]) { fill-opacity: 0.08; }
 .events { margin: 0.25rem 0; padding: 0; list-style: none; font-size: 0.875rem; overflow-wrap: anywhere; }
 .toggles a[aria-pressed="true"] { font-weight: 600; }
 .event.level-ok { stroke: var(--ok); }
 .event.level-warn { stroke: var(--warn); }
 .event.level-bad { stroke: var(--bad); }
-.event-span.level-ok { fill: var(--ok); }
-.event-span.level-warn { fill: var(--warn); }
-.event-span.level-bad { fill: var(--bad); }
+.event-span.level-ok, .event-lane.level-ok { fill: var(--ok); }
+.event-span.level-warn, .event-lane.level-warn { fill: var(--warn); }
+.event-span.level-bad, .event-lane.level-bad { fill: var(--bad); }
 .events li.level-ok { border-left: 3px solid var(--ok); padding-left: 0.5rem; }
 .events li.level-warn { border-left: 3px solid var(--warn); padding-left: 0.5rem; }
 .events li.level-bad { border-left: 3px solid var(--bad); padding-left: 0.5rem; }
@@ -639,6 +645,9 @@ tr.crossed > td { box-shadow: inset 0 2px var(--foreground), inset 0 -2px var(--
 .line.level-warn, .mark.level-warn, .bar.level-warn, .key.level-warn { color: var(--warn); }
 .line.level-bad, .mark.level-bad, .bar.level-bad, .key.level-bad { color: var(--bad); }
 .x-axis.turned { height: 5rem; }
+.x-axis[aria-label] { height: 2.25rem; }
+.compare { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; font-size: 0.875rem; }
+.changes { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin: 0.25rem 0; padding: 0; list-style: none; font-size: 0.875rem; }
 .plot.dual { grid-template-columns: auto minmax(0, 1fr) auto; }
 .heat.gap-0 { border-spacing: 0; }
 .heat.gap-2 { border-spacing: 3px; }

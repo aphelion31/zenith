@@ -15,7 +15,7 @@ use super::{
 };
 use crate::{
     data::query::Range,
-    ui::{panels, table},
+    ui::{chart::Event, panels, table},
 };
 
 const LIST: &str = include_str!("../../../docs/parity/panel-options.tsv");
@@ -59,6 +59,21 @@ async fn drawn(pool: &PgPool, panel: &Value) -> String {
         ..table::Page::default()
     };
     let account = (1, "Admin".to_owned());
+    // A span and two moments close together, so that the options of annotations have something
+    // to change.
+    let events = [
+        (600, Some(1200), "zzevent"),
+        (2000, None, "zzfirst"),
+        (2010, None, "zzsecond"),
+    ]
+    .map(|(from, to, text)| Event {
+        from: RANGE.from / 1000 + from,
+        to: to.map(|to| RANGE.from / 1000 + to),
+        text: text.into(),
+        panel: 0,
+        level: "",
+        filter: None,
+    });
     let view = draw_marked(
         pool.clone(),
         1,
@@ -66,11 +81,16 @@ async fn drawn(pool: &PgPool, panel: &Value) -> String {
         panel.clone(),
         RANGE,
         "p1".into(),
-        (&[], &page),
+        (events.as_slice(), &page),
     )
     .await;
     // A note says what is left out, which is no effect of the option.
-    format!("{:?} {} {:?}", view.heading, view.html, view.errors)
+    // The page puts the buttons of actions under the panel.
+    let buttons: Vec<String> = panels::actions::buttons(panel, "", "")
+        .into_iter()
+        .map(|b| b.title)
+        .collect();
+    format!("{:?} {} {:?} {buttons:?}", view.heading, view.html, view.errors)
 }
 
 /// The boxes of the editor. They differ when one of them shows the option that was set.
