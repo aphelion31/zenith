@@ -22,6 +22,7 @@ use crate::{
     session::Session,
 };
 
+pub(super) mod files;
 #[cfg(test)]
 mod tests;
 
@@ -48,6 +49,7 @@ pub(super) fn router() -> Router<AppState> {
         .route(&path("/repositories/{name}"), get(one).put(replace).delete(remove))
         .route(&path("/repositories/{name}/status"), get(one))
         .route(&path("/repositories/{name}/test"), post(test))
+        .merge(files::router(BASE))
         .route(&path("/repositories/{name}/jobs"), get(job_list).post(job_create))
         .route(&path("/repositories/{name}/jobs/{uid}"), get(job_one))
         .layer(axum::middleware::map_response(apis::refusals))
@@ -244,9 +246,7 @@ fn stored(body: &Value) -> Value {
 }
 
 fn seal(org_id: i64, token: String) -> Result<Vec<u8>, Error> {
-    Key::from_env()
-        .seal(&owner(org_id), &Secrets::from([("token".to_owned(), token)]))
-        .map_err(Error::from)
+    Key::from_env().seal(&owner(org_id), &Secrets::from([("token".to_owned(), token)]))
 }
 
 async fn create(

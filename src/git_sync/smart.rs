@@ -87,6 +87,17 @@ impl Remote<'_> {
         Ok((refs, can))
     }
 
+    /// The names of the branches.
+    pub(super) async fn branches(&self) -> Result<Vec<String>, String> {
+        let (refs, _) = self.refs("git-upload-pack").await?;
+        let mut found: Vec<String> = refs
+            .keys()
+            .filter_map(|name| name.strip_prefix("refs/heads/").map(str::to_owned))
+            .collect();
+        found.sort();
+        Ok(found)
+    }
+
     /// The objects of one commit, without its history when the server can leave it out.
     async fn fetch(&self, want: Id, can: &str) -> Result<Objects, String> {
         let shallow = can.split(' ').any(|c| c == "shallow");
@@ -394,12 +405,13 @@ pub(super) async fn files(
     Ok(found)
 }
 
-/// Puts `blob` at `path` below `tree`, adding every new object to `made`. Returns the new tree.
+/// Puts `blob` at `path` below `tree`, or takes the file away when there is none, adding every new
+/// object to `made`. Returns the new tree.
 fn graft(
     objects: &Objects,
     tree: Option<Id>,
     path: &[&str],
-    blob: Id,
+    blob: Option<Id>,
     made: &mut Vec<(u8, Vec<u8>)>,
 ) -> Result<Id, String> {
     let mut list = match tree {
@@ -409,22 +421,29 @@ fn graft(
     let (name, rest) = path.split_first().ok_or("That is not a file name")?;
     let at = list.iter().position(|entry| entry.name == name.as_bytes());
     let old = at.map(|at| list.remove(at));
-    let (mode, id) = if rest.is_empty() {
+    let entry = if rest.is_empty() {
         if old.as_ref().is_some_and(Entry::is_folder) {
             return Err("A folder is in the way of that file".into());
         }
-        ("100644", blob)
+        if blob.is_none() && old.is_none() {
+            return Err("The repository has no such file".into());
+        }
+        blob.map(|id| ("100644", id))
     } else {
         if old.as_ref().is_some_and(|entry| !entry.is_folder()) {
             return Err("A file is in the way of that folder".into());
         }
-        ("40000", graft(objects, old.map(|entry| entry.id), rest, blob, made)?)
+        let id = graft(objects, old.map(|entry| entry.id), rest, blob, made)?;
+        // Git keeps no empty folder.
+        (id != id_of(TREE, &[])).then_some(("40000", id))
     };
-    list.push(Entry {
-        mode: mode.to_owned(),
-        name: name.as_bytes().to_vec(),
-        id,
-    });
+    if let Some((mode, id)) = entry {
+        list.push(Entry {
+            mode: mode.to_owned(),
+            name: name.as_bytes().to_vec(),
+            id,
+        });
+    }
     list.sort_by_key(Entry::order);
     let mut data = Vec::new();
     for entry in list {
@@ -462,17 +481,28 @@ fn pack(objects: &[(u8, Vec<u8>)]) -> std::io::Result<Vec<u8>> {
 
 pub(super) struct Commit<'a> {
     pub path: &'a str,
-    pub content: &'a str,
+    /// `None` deletes the file.
+    pub content: Option<&'a str>,
     pub message: &'a str,
     pub base: &'a str,
-    /// A new branch for the commit, `None` to add it to `base`.
+    /// Another branch for the commit, made from `base` when it is not there, `None` for `base`.
     pub branch: Option<&'a str>,
 }
 
 pub(super) async fn push(remote: Remote<'_>, change: Commit<'_>) -> Result<(), String> {
-    let (parent, objects) = remote.head(change.base).await?;
-    let blob = id_of(BLOB, change.content.as_bytes());
-    let mut made = vec![(BLOB, change.content.as_bytes().to_vec())];
+    let (refs, _) = remote.refs("git-receive-pack").await?;
+    let target = format!("refs/heads/{}", change.branch.unwrap_or(change.base));
+    // A branch that is there is added to, never written over: its commits would be lost.
+    let from = match change.branch {
+        Some(branch) if refs.contains_key(&target) => branch,
+        _ => change.base,
+    };
+    let (parent, objects) = remote.head(from).await?;
+    let mut made = Vec::new();
+    let blob = change.content.map(|content| {
+        made.push((BLOB, content.as_bytes().to_vec()));
+        id_of(BLOB, content.as_bytes())
+    });
     let path: Vec<&str> = change.path.split('/').collect();
     let old = objects.tree_of(&parent)?;
     let tree = graft(&objects, Some(old), &path, blob, &mut made)?;
@@ -490,14 +520,7 @@ pub(super) async fn push(remote: Remote<'_>, change: Commit<'_>) -> Result<(), S
     let id = id_of(COMMIT, &commit);
     made.push((COMMIT, commit));
 
-    let (refs, _) = remote.refs("git-receive-pack").await?;
-    let target = format!("refs/heads/{}", change.branch.unwrap_or(change.base));
-    let before = match change.branch {
-        // Never written over: its commits would be lost.
-        Some(_) if refs.contains_key(&target) => return Err("That branch exists already".into()),
-        Some(_) => [0; 20],
-        None => parent,
-    };
+    let before = if refs.contains_key(&target) { parent } else { [0; 20] };
     let command = format!("{} {} {target}\0 report-status\n", hex::encode(before), hex::encode(id));
     let mut body = packet(command.as_bytes());
     body.extend_from_slice(b"0000");

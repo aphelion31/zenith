@@ -399,7 +399,7 @@ pub async fn write_file(
         "" => format!("Update {path}"),
         message => message.to_owned(),
     };
-    put_file(pool, &sync, path, content, &message, None).await?;
+    put_file(pool, &sync, path, Some(content), &message, None).await?;
     Ok(())
 }
 
@@ -424,7 +424,7 @@ async fn put_file(
     pool: &PgPool,
     sync: &Repository,
     path: &str,
-    content: &str,
+    content: Option<&str>,
     message: &str,
     branch: Option<&str>,
 ) -> Result<Option<String>, Error> {
@@ -620,7 +620,8 @@ async fn apply(pool: &PgPool, sync: &Repository, limits: &Limits) -> Result<Stri
     // The uids of the files. Unknown while any file cannot be told apart, and then nothing is removed.
     let (mut uids, mut complete) = (Vec::new(), true);
     for (name, bytes) in found {
-        let Ok(mut board) = serde_json::from_slice::<Value>(&bytes) else {
+        let Ok(mut board) = serde_json::from_slice::<Value>(&bytes).map(|file| provisioning::files::classic(&file))
+        else {
             problems.push(format!("{name} is not JSON"));
             complete = false;
             continue;
@@ -645,6 +646,7 @@ async fn apply(pool: &PgPool, sync: &Repository, limits: &Limits) -> Result<Stri
                 .await
                 .map_err(|_| "The database did not answer")?;
         if unchanged == Some(true) {
+            place(pool, sync, &uid, &name).await?;
             same += 1;
             continue;
         }
@@ -677,6 +679,7 @@ async fn apply(pool: &PgPool, sync: &Repository, limits: &Limits) -> Result<Stri
                 .await
                 .map_err(|_| "The database did not answer")?;
         }
+        place(pool, sync, &uid, &name).await?;
     }
     let removed = if complete {
         prune(pool, &me, sync.id, &uids).await?
@@ -688,6 +691,19 @@ async fn apply(pool: &PgPool, sync: &Repository, limits: &Limits) -> Result<Stri
         result = format!("{result}. {problem}");
     }
     Ok(result)
+}
+
+/// Keeps where in the repository a dashboard it made is.
+async fn place(pool: &PgPool, sync: &Repository, uid: &str, name: &str) -> Result<(), String> {
+    let path = name.strip_prefix(&sync.path).unwrap_or(name).trim_start_matches('/');
+    sqlx::query("UPDATE git_sync_dashboard SET path = $3 WHERE sync_id = $1 AND uid = $2")
+        .bind(sync.id)
+        .bind(uid)
+        .bind(path)
+        .execute(pool)
+        .await
+        .map_err(|_| "The database did not answer")?;
+    Ok(())
 }
 
 /// Deletes the dashboards this repository made and no longer has. They can be restored for 30 days.
@@ -841,7 +857,7 @@ pub async fn write(pool: &PgPool, me: &Session, id: i64, uid: &str, new: Push) -
         "" => format!("Update dashboard {uid}"),
         message => message.to_owned(),
     };
-    let pull_request = put_file(pool, &sync, &path, &content, &message, branch).await?;
+    let pull_request = put_file(pool, &sync, &path, Some(&content), &message, branch).await?;
     Ok(json!({ "path": path, "pullRequest": pull_request }))
 }
 

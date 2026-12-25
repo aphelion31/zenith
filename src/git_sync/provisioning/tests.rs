@@ -73,6 +73,26 @@ async fn a_repository_is_added_pulled_and_removed(pool: PgPool) {
     assert_eq!(listed["items"][0]["status"]["sync"]["state"], "success", "{listed}");
     let (_, settings) = ask(&pool, "GET", "/settings", None).await;
     assert_eq!(settings["items"][0]["name"], "demo", "{settings}");
+    let (_, shown) = ask(&pool, "GET", "/repositories/demo/files/a.json", None).await;
+    assert_eq!(shown["resource"]["dryRun"]["spec"]["uid"], "from-git", "{shown}");
+    let (_, files) = ask(&pool, "GET", "/repositories/demo/files/", None).await;
+    assert_eq!(files["items"][0]["path"], "a.json", "{files}");
+    // An archive with no workflow takes no change.
+    let save = json!({ "uid": "from-git", "title": "Changed" });
+    assert_eq!(
+        ask(&pool, "PUT", "/repositories/demo/files/a.json", Some(save)).await.0,
+        403
+    );
+    let path = "/apis/dashboard.grafana.app/v1beta1/namespaces/default/dashboards/from-git";
+    let board = call(&pool, "GET", path, ADMIN, None).await.1;
+    assert_eq!(
+        board["metadata"]["annotations"]["grafana.app/managerId"], "demo",
+        "{board}"
+    );
+    assert_eq!(
+        board["metadata"]["annotations"]["grafana.app/sourcePath"], "a.json",
+        "{board}"
+    );
     let (_, stats) = ask(&pool, "GET", "/stats", None).await;
     assert_eq!(stats["managed"][0]["stats"][0]["count"], 1, "{stats}");
 

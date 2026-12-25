@@ -114,10 +114,22 @@ pub(super) async fn tarball(address: &str, token: &str, branch: &str) -> Result<
         .map_err(|_| "The repository host was not reached".into())
 }
 
+/// The names of the first hundred branches.
+pub(super) async fn branches(address: &str, token: &str) -> Result<Vec<String>, String> {
+    let api = Api::open(address, token).await?;
+    let found = api.ask(Method::GET, "branches?per_page=100", None).await?;
+    let found = found.as_array().ok_or("The repository host sent no list")?;
+    Ok(found
+        .iter()
+        .filter_map(|branch| branch["name"].as_str().map(str::to_owned))
+        .collect())
+}
+
 /// What one write is: the file, its new content and where it goes.
 pub(super) struct Change<'a> {
     pub path: &'a str,
-    pub content: &'a str,
+    /// `None` deletes the file.
+    pub content: Option<&'a str>,
     pub message: &'a str,
     /// The branch that is read.
     pub base: &'a str,
@@ -133,8 +145,11 @@ pub(super) async fn put(address: &str, token: &str, change: Change<'_>) -> Resul
         let base = api
             .ask(Method::GET, &format!("git/ref/heads/{}", change.base), None)
             .await?;
-        let new = json!({ "ref": format!("refs/heads/{branch}"), "sha": base["object"]["sha"] });
-        api.ask(Method::POST, "git/refs", Some(new)).await?;
+        let there = api.send(Method::GET, &format!("git/ref/heads/{branch}"), None).await?;
+        if !there.status().is_success() {
+            let new = json!({ "ref": format!("refs/heads/{branch}"), "sha": base["object"]["sha"] });
+            api.ask(Method::POST, "git/refs", Some(new)).await?;
+        }
     }
     let target = branch.unwrap_or(change.base);
     let mut file = Url::parse("http://path").map_err(|_| "Not an address")?;
@@ -143,21 +158,32 @@ pub(super) async fn put(address: &str, token: &str, change: Change<'_>) -> Resul
         .extend(change.path.split('/'));
     let contents = format!("contents{}", file.path());
     let found = api.send(Method::GET, &format!("{contents}?ref={target}"), None).await?;
-    let mut body = json!({
-        "message": change.message,
-        "content": STANDARD.encode(change.content),
-        "branch": target,
-    });
+    let mut body = json!({ "message": change.message, "branch": target });
     if found.status().is_success() {
         let found: Value = found.json().await.map_err(|_| "The repository host sent no JSON")?;
         body["sha"] = found["sha"].clone();
     }
-    api.ask(Method::PUT, &contents, Some(body)).await?;
+    let method = match change.content {
+        Some(content) => {
+            body["content"] = json!(STANDARD.encode(content));
+            Method::PUT
+        }
+        None => Method::DELETE,
+    };
+    api.ask(method, &contents, Some(body)).await?;
     let Some(branch) = branch else {
         return Ok(None);
     };
     let request = json!({ "title": change.message, "head": branch, "base": change.base });
-    let opened = api.ask(Method::POST, "pulls", Some(request)).await?;
+    let opened = api.send(Method::POST, "pulls", Some(request)).await?;
+    // The branch has its pull request already.
+    if opened.status().as_u16() == 422 {
+        return Ok(None);
+    }
+    if !opened.status().is_success() {
+        return Err(format!("The repository host answered {}", opened.status().as_u16()));
+    }
+    let opened: Value = opened.json().await.map_err(|_| "The repository host sent no JSON")?;
     Ok(opened["html_url"].as_str().map(str::to_owned))
 }
 
@@ -230,16 +256,19 @@ pub(super) async fn read_folder(
     Ok(found)
 }
 
-pub(super) async fn write_folder(pool: &PgPool, name: &str, file: &str, content: &str) -> Result<(), String> {
+pub(super) async fn write_folder(pool: &PgPool, name: &str, file: &str, content: Option<&str>) -> Result<(), String> {
     let root = folder(pool, name).await?;
     if !inside(file) {
         return Err("That is not a file name".into());
     }
     let path = root.join(file);
-    let written = path
-        .parent()
-        .map_or(Ok(()), std::fs::create_dir_all)
-        .and_then(|()| std::fs::write(&path, content));
+    let written = match content {
+        Some(content) => path
+            .parent()
+            .map_or(Ok(()), std::fs::create_dir_all)
+            .and_then(|()| std::fs::write(&path, content)),
+        None => std::fs::remove_file(&path),
+    };
     written.map_err(|_| "The file cannot be written".into())
 }
 
