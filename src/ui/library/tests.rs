@@ -185,3 +185,27 @@ async fn snapshots_and_library_panels_are_listed_and_deleted(pool: PgPool) {
     let form = "uid=lib&action=delete&confirm=on";
     assert_eq!(send(&pool, "superadmin", "/library-panels", Some(form)).await.0, 303);
 }
+
+#[sqlx::test]
+async fn a_person_sees_only_the_mail_sent_to_them(pool: PgPool) {
+    send(&pool, "user", "/profile", None).await;
+    sqlx::query(
+        "INSERT INTO contact_point (org_id, uid, name, kind, settings, secrets, disable_resolve) VALUES
+            (1, 'mine', 'ops', 'email', '{\"addresses\": \"x@example.com; User@example.com\"}', '', false),
+            (1, 'other', 'db', 'email', '{\"addresses\": \"superuser@example.com\"}', '', false)",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO notification_history (org_id, at, receiver, integration, status, alerts, error) VALUES
+            (1, now(), 'ops', 'mine', 'firing', '[{\"labels\": {\"alertname\": \"Disk full\"}}]', ''),
+            (1, now(), 'db', 'other', 'firing', '[{\"labels\": {\"alertname\": \"Replica late\"}}]', '')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let (status, _, html) = send(&pool, "user", "/profile/notifications", None).await;
+    assert!(status == 200 && html.contains("Disk full"), "{html}");
+    assert!(!html.contains("Replica late"), "{html}");
+}
