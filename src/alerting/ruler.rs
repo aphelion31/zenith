@@ -225,6 +225,15 @@ mod frontend_tests {
         assert_eq!(status, 200);
         assert_eq!(group["name"], "g");
         assert_eq!(group["rules"][0]["grafana_alert"]["uid"], "r");
+        for path in [
+            "/api/ruler/grafana/api/v1/rules?subtype=mimir",
+            "/api/ruler/grafana/api/v1/rules/infra?subtype=mimir",
+        ] {
+            let (status, body) = call(&pool, "GET", path, admin, None).await;
+            assert_eq!(status, 200, "{path}");
+            assert_eq!(body["infra"][0]["name"], "g");
+            assert_eq!(body["infra"][0]["rules"][0]["grafana_alert"]["uid"], "r");
+        }
         assert_eq!(
             call(&pool, "GET", "/api/ruler/grafana/api/v1/rule/missing", admin, None)
                 .await
