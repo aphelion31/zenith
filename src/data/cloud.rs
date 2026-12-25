@@ -36,10 +36,12 @@ pub(super) async fn endpoint(source: &DataSource, vendor: &str) -> Result<(Clien
 fn universe(source: &DataSource, address: &str) -> String {
     let domain = source.json_data["universeDomain"].as_str().unwrap_or_default().trim();
     // A domain only: it must not smuggle in another host, port or path.
+    // The machine's own token only ever goes to Google itself.
+    let machine = source.json_data["authenticationType"] == "gce";
     let plain = domain
         .chars()
         .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-'));
-    match domain.is_empty() || !plain {
+    match domain.is_empty() || !plain || machine {
         true => address.to_owned(),
         false => address.replace("googleapis.com", domain),
     }
@@ -1611,5 +1613,34 @@ mod tests {
             assert!(plain(bad).is_err(), "{bad}");
         }
         assert_eq!(plain("eu-west-1"), Ok("eu-west-1"));
+    }
+}
+
+#[cfg(test)]
+mod setting_tests {
+    use super::*;
+
+    #[test]
+    fn a_universe_domain_renames_google_hosts_and_nothing_else() {
+        let own = |domain: &str| DataSource::with_settings("stackdriver", json!({ "universeDomain": domain }));
+        assert_eq!(
+            universe(&own("example.cloud"), MONITORING),
+            "https://monitoring.example.cloud"
+        );
+        assert_eq!(universe(&own("evil.test/x"), MONITORING), MONITORING);
+    }
+
+    #[test]
+    fn provisioned_azure_credentials_win_over_the_single_settings() {
+        let source = DataSource::with_settings(
+            "prometheus",
+            json!({ "azureCredentials": { "azureCloud": "AzureChinaCloud", "tenantId": "t", "clientId": "c" } }),
+        );
+        let secrets = Secrets::from([("azureClientSecret".to_owned(), "s".to_owned())]);
+        let app = azure_app(&source, &secrets).unwrap();
+        assert_eq!(
+            (app.cloud, app.tenant, app.client, app.secret),
+            (Some("AzureChinaCloud"), "t", "c", "s")
+        );
     }
 }

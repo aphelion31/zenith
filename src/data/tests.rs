@@ -2313,3 +2313,23 @@ async fn settings_shape_cloud_sign_in_and_lookups(pool: PgPool) {
     .await;
     assert_eq!(values(&out, "A"), json!([["Mine", "Other"], ["Mine", "Other"]]));
 }
+
+#[sqlx::test]
+async fn a_source_says_how_long_lookups_are_kept_or_not_at_all(pool: PgPool) {
+    let (url, seen) = stub(json!({ "status": "success", "data": [] })).await;
+    for (name, settings, asked) in [
+        ("kept", json!({ "cacheLevel": "Low" }), 1),
+        ("never", json!({ "cacheLevel": "None" }), 2),
+        ("off", json!({ "disableGrafanaCache": true }), 2),
+    ] {
+        let source = json!({ "name": name, "type": "prometheus", "url": url, "jsonData": settings });
+        let uid = create(&pool, source).await;
+        let on = format!("/api/datasources/{uid}/cache/enable");
+        assert_eq!(call(&pool, "POST", &on, ADMIN, None).await.0, 200);
+        let path = format!("/api/datasources/uid/{uid}/resources/api/v1/labels");
+        for _ in 0..2 {
+            assert_eq!(call(&pool, "GET", &path, ADMIN, None).await.0, 200);
+        }
+        assert_eq!(said(&seen).matches("/api/v1/labels").count(), asked, "{name}");
+    }
+}
