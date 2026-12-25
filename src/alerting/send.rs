@@ -619,8 +619,11 @@ fn pagerduty(s: &Settings, m: &Message) -> Result<Outgoing, &'static str> {
             "source": get(s, "source").unwrap_or_else(|| "zenith".into()),
             "custom_details": { "message": m.text, "labels": m.note.common_labels },
         },
-        "links": [{ "href": m.note.url, "text": "Alerts" }],
     });
+    // A link without an address is refused.
+    if !m.note.url.is_empty() {
+        body["links"] = json!([{ "href": m.note.url, "text": "Alerts" }]);
+    }
     copy(s, &mut body, &[("client", "client"), ("client_url", "client_url")]);
     let payload = &mut body["payload"];
     copy(
@@ -667,7 +670,12 @@ fn opsgenie(s: &Settings, m: &Message) -> Result<Outgoing, &'static str> {
         return Err("sendTagsAs is tags, details or both");
     }
     if send_as != "details" {
-        let tags: Vec<String> = labels.iter().map(|(name, value)| format!("{name}:{value}")).collect();
+        // Opsgenie takes 20 tags of 50 characters.
+        let tags: Vec<String> = labels
+            .iter()
+            .map(|(name, value)| format!("{name}:{value}").chars().take(50).collect())
+            .take(20)
+            .collect();
         body["tags"] = json!(tags);
     }
     if send_as != "tags" {
@@ -798,11 +806,16 @@ fn jira(s: &Settings, m: &Message) -> Result<Outgoing, &'static str> {
     let mut issue = json!({ "fields": {
         "project": { "key": need(s, "project", "Jira needs a project key")? },
         "issuetype": { "name": get(s, "issue_type").unwrap_or_else(|| "Task".into()) },
-        "summary": cut(&m.title, 255), "description": cut(&m.text, 30000),
+        "summary": cut(&m.title.replace(['\r', '\n'], " "), 255), "description": cut(&m.text, 30000),
     } });
     let fields = &mut issue["fields"];
     let mut labels = vec![label.clone()];
-    labels.extend(list(s, "labels"));
+    // Jira labels cannot hold spaces.
+    labels.extend(
+        list(s, "labels")
+            .iter()
+            .map(|label| label.split_whitespace().collect::<Vec<_>>().join("_")),
+    );
     fields["labels"] = json!(labels);
     if let Some(priority) = get(s, "priority") {
         fields["priority"] = json!({ "name": priority });
@@ -898,7 +911,13 @@ fn sns(s: &Settings, m: &Message, now: DateTime<Utc>) -> Result<Outgoing, &'stat
         .append_pair(target.0, &target.1)
         .append_pair(
             "Subject",
-            cut(&m.title.replace(|c: char| !c.is_ascii() || c.is_control(), " "), 100),
+            // ASCII that does not begin with a space.
+            cut(
+                m.title
+                    .replace(|c: char| !c.is_ascii() || c.is_control(), " ")
+                    .trim_start(),
+                100,
+            ),
         )
         .append_pair("Message", cut(&m.text, 256 << 10));
     let attributes = s.get("attributes").and_then(Value::as_object).into_iter().flatten();

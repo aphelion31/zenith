@@ -663,7 +663,8 @@ pub(crate) fn parse(svg: &str) -> Result<usvg::Tree, usvg::Error> {
     static FONTS: LazyLock<usvg::FontdbResolver> = LazyLock::new(|| {
         usvg::FontdbResolver::new(|| {
             let mut fonts = usvg::fontdb::Database::new();
-            for font in [crate::fonts::sans(), crate::fonts::japanese()] {
+            let built_in = [crate::fonts::sans(), crate::fonts::japanese()];
+            for font in built_in.into_iter().chain(crate::fonts::extra()) {
                 fonts.load_font_source(usvg::fontdb::Source::Binary(Arc::new(font)));
             }
             fonts

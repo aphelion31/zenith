@@ -18,9 +18,25 @@ RUN --mount=type=cache,id=zenith-cargo-registry,target=/usr/local/cargo/registry
  && cargo build --locked --release \
  && install -D target/release/zenith /out/zenith
 
+# Fonts for the scripts the program does not carry, only the regular weight of each.
+FROM alpine:3 AS fonts
+RUN apk add --no-cache font-droid-nonlatin font-noto-bengali font-noto-devanagari font-noto-gujarati \
+    font-noto-gurmukhi font-noto-kannada font-noto-khmer font-noto-lao font-noto-malayalam font-noto-myanmar \
+    font-noto-oriya font-noto-sinhala font-noto-tamil font-noto-telugu font-noto-thai \
+ && mkdir /fonts \
+ && for script in Bengali Devanagari Gujarati Gurmukhi Kannada Khmer Lao Malayalam Myanmar Oriya Sinhala Tamil Telugu Thai; do \
+      cp "/usr/share/fonts/noto/NotoSans$script-Regular.ttf" /fonts/ || exit 1; done \
+ && cp /usr/share/fonts/droid-nonlatin/DroidSansFallbackFull.ttf /fonts/
+# Emoji in one colour (SIL Open Font License), which Alpine does not package.
+ADD --chmod=644 --checksum=sha256:de6c18832938afc99caf132b39d6a30a19bac7f2e812e28db2535b4608d27551 \
+    https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/notoemoji/NotoEmoji%5Bwght%5D.ttf \
+    /fonts/NotoEmoji.ttf
+
 FROM alpine:3
 RUN apk add --no-cache ca-certificates tzdata
 COPY --from=build /out/zenith /usr/local/bin/zenith
+COPY --from=fonts /fonts /usr/share/zenith/fonts
+ENV ZENITH_FONTS=/usr/share/zenith/fonts
 # A volume mounted here takes this owner, so the server can store pictures in it.
 RUN install -d -o 1000 -g 1000 /var/lib/zenith/images
 ENV ZENITH_EXTERNAL_IMAGE_STORAGE_LOCAL_PATH=/var/lib/zenith/images
