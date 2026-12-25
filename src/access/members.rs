@@ -18,6 +18,8 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/api/org/users", get(list).post(add))
         .route("/api/org/users/lookup", get(lookup))
+        .route("/api/org/invites", get(invites).post(invite))
+        .route("/api/org/invites/{id}", delete(revoke_invite))
         .route("/api/org/users/{user_id}", patch(change).delete(remove))
         .route("/api/orgs/{org_id}/users", get(list_in).post(add_in))
         .route("/api/orgs/{org_id}/users/search", get(search_in))
@@ -203,6 +205,72 @@ async fn add_member(pool: &PgPool, org_id: i64, new: NewMember) -> Result<Json<V
     join(&mut tx, org_id, id, role).await?;
     tx.commit().await?;
     Ok(Json(json!({ "message": "User added", "userId": id })))
+}
+
+/// Who is asked into the org and has not signed in yet.
+pub(crate) async fn invites(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
+    me.require_org_admin()?;
+    let Db(found) = sqlx::query_scalar(
+        "SELECT coalesce(json_agg(json_build_object('id', i.id, 'email', i.email, 'role', i.role,
+             'invitedBy', a.email, 'createdOn', i.created_at) ORDER BY i.email), '[]')
+         FROM org_invite i LEFT JOIN account a ON a.id = i.invited_by WHERE i.org_id = $1",
+    )
+    .bind(me.org_id)
+    .fetch_one(&pool)
+    .await?;
+    Ok(Json(found))
+}
+
+/// Someone who is known joins at once, anyone else at their first sign-in.
+pub(crate) async fn invite(
+    me: Session,
+    State(pool): State<PgPool>,
+    Json(new): Json<NewMember>,
+) -> Result<Json<Value>, Error> {
+    me.require_org_admin()?;
+    let email = new.login_or_email.trim().to_lowercase();
+    let role = org_role(&new.role)?;
+    let known: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM account WHERE email = $1)")
+        .bind(&email)
+        .fetch_one(&pool)
+        .await?;
+    if known {
+        return add_member(&pool, me.org_id, new).await;
+    }
+    let shaped = email
+        .split_once('@')
+        .is_some_and(|(name, host)| !name.is_empty() && !host.is_empty());
+    if !shaped || email.len() > 254 || email.contains(char::is_whitespace) {
+        return Err(bad("Give an email address"));
+    }
+    let id: i64 = sqlx::query_scalar(
+        "INSERT INTO org_invite (org_id, email, role, invited_by) VALUES ($1, $2, $3, $4)
+         ON CONFLICT (org_id, email) DO UPDATE SET role = excluded.role RETURNING id",
+    )
+    .bind(me.org_id)
+    .bind(&email)
+    .bind(role)
+    .bind(me.account_id)
+    .fetch_one(&pool)
+    .await?;
+    Ok(Json(json!({ "message": "Invited", "inviteId": id })))
+}
+
+pub(crate) async fn revoke_invite(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(id): Path<i64>,
+) -> Result<Json<Value>, Error> {
+    me.require_org_admin()?;
+    let gone = sqlx::query("DELETE FROM org_invite WHERE org_id = $1 AND id = $2")
+        .bind(me.org_id)
+        .bind(id)
+        .execute(&pool)
+        .await?;
+    if gone.rows_affected() == 0 {
+        return Err(not_found("No such invitation"));
+    }
+    Ok(Json(json!({ "message": "Invitation revoked" })))
 }
 
 /// Gives a known person a role in an org, joining them first if needed. Used by the command line.

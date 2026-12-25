@@ -12,12 +12,14 @@ use axum::{
     response::{IntoResponse as _, Redirect, Response},
     routing::get,
 };
+use serde_json::{Value, json};
 use sqlx::{PgPool, types::Json};
 
 use super::{
     Base, Shell,
+    dashboards::queries::uid_of,
     explore::{Asked, Source, sources},
-    open, page, problem,
+    open, page, problem, query_fields,
 };
 use crate::{AppState, error::Error, session::Session};
 
@@ -79,6 +81,96 @@ pub(super) async fn save(pool: &PgPool, me: &Session, asked: &Asked, form: &Fiel
         return Err(bad("You have 500 saved queries, delete one first"));
     }
     Ok(())
+}
+
+/// The saved queries of a source that this person can use: uid and title.
+pub(super) async fn offered(pool: &PgPool, me: &Session, source: &str) -> Vec<(String, String)> {
+    let found = sqlx::query_as(
+        "SELECT uid, title FROM saved_query WHERE org_id = $1 AND (shared OR account_id = $2) AND datasource_uid = $3
+         ORDER BY lower(title), id LIMIT $4",
+    )
+    .bind(me.org_id)
+    .bind(me.account_id)
+    .bind(source)
+    .bind(SHOWN as i64)
+    .fetch_all(pool)
+    .await;
+    found.unwrap_or_default()
+}
+
+/// Puts the query `saved` of the panel editor's form into the panel, in place of the query at
+/// `saved_into` or as a new one.
+pub(super) async fn insert(pool: &PgPool, me: &Session, panel: &mut Value, form: &Fields) -> Result<(), Error> {
+    let field = |name: &str| form.get(name).map_or("", |v| v.trim());
+    let source = field("source");
+    let all = sources(me, pool).await?;
+    let source = all.iter().find(|s| s.uid == source);
+    let gone = || bad("Choose a saved query of this data source");
+    let source = source.ok_or_else(gone)?;
+    let found: Option<(String, Json<BTreeMap<String, String>>)> = sqlx::query_as(
+        "SELECT query, more FROM saved_query
+         WHERE org_id = $1 AND uid = $2 AND (shared OR account_id = $3) AND datasource_uid = $4",
+    )
+    .bind(me.org_id)
+    .bind(field("saved"))
+    .bind(me.account_id)
+    .bind(&source.uid)
+    .fetch_optional(pool)
+    .await?;
+    let (query, more) = found.ok_or_else(gone)?;
+    let view = if panel["type"] == "table" { "table" } else { "chart" };
+    let mut asked = Asked::of(&source.uid, &query, view);
+    asked.more = more.0;
+    let mut target = asked.panel(source)["targets"][0].take();
+    if !panel["targets"].is_array() {
+        panel["targets"] = json!([]);
+    }
+    let Some(targets) = panel["targets"].as_array_mut() else {
+        return Ok(());
+    };
+    match field("saved_into")
+        .parse::<usize>()
+        .ok()
+        .filter(|at| *at < targets.len())
+    {
+        Some(at) => {
+            target["refId"] = targets[at]["refId"].clone();
+            targets[at] = target;
+        }
+        None => {
+            let used = |name: &str| targets.iter().any(|t| t["refId"] == name);
+            let free = ('A'..='Z').map(String::from).find(|r| !used(r));
+            target["refId"] = json!(free.unwrap_or_else(|| format!("Q{}", targets.len())));
+            targets.push(target);
+        }
+    }
+    Ok(())
+}
+
+/// Keeps the panel query at `save_from` as a saved query named `save_title`.
+pub(super) async fn keep(pool: &PgPool, me: &Session, panel: &Value, form: &Fields) -> Result<(), Error> {
+    let field = |name: &str| form.get(name).map_or("", |v| v.trim());
+    let target = field("save_from")
+        .parse::<usize>()
+        .ok()
+        .and_then(|at| panel["targets"].get(at));
+    let target = target.ok_or_else(|| bad("Choose a query to save"))?;
+    let mut source = uid_of(target);
+    if source.is_empty() {
+        source = uid_of(panel);
+    }
+    let all = sources(me, pool).await?;
+    let found = all
+        .iter()
+        .find(|s| s.uid == source)
+        .ok_or_else(|| bad("Choose a query to save"))?;
+    let key = query_fields::main(&found.kind).unwrap_or("expr");
+    let query = target[key].as_str().unwrap_or_default();
+    let mut named = Fields::from([("title".to_owned(), field("save_title").to_owned())]);
+    if form.contains_key("save_shared") {
+        named.insert("shared".to_owned(), "on".to_owned());
+    }
+    save(pool, me, &Asked::of(&source, query, "chart"), &named).await
 }
 
 #[derive(sqlx::FromRow)]

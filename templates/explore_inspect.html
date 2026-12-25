@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% block title %}Inspect a run | Zenith{% endblock %}
+{% block title %}{% if of_panel %}Inspect a panel{% else %}Inspect a run{% endif %} | Zenith{% endblock %}
 {% block content %}
-<h1>Inspect a run</h1>
-<p><a class="link" href="{{ back }}">Back to Explore</a></p>
+<h1>{% if of_panel %}Inspect a panel{% else %}Inspect a run{% endif %}</h1>
+<p><a class="link" href="{{ back }}">{% if of_panel %}Back to the dashboard{% else %}Back to Explore{% endif %}</a></p>
 {% for (query, error) in errors %}<p class="failure" role="alert">Query <span translate="no">{{ query }}: {{ error }}</span></p>{% endfor %}
 <h2>Statistics</h2>
 <dl class="pairs">
@@ -12,15 +12,19 @@
   <div><dt>Rows</dt><dd>{{ rows }}</dd></div>
   <div><dt>Columns</dt><dd>{{ fields }}</dd></div>
   {% for (query, frames, rows) in per_query %}<div><dt translate="no">{{ query }}</dt><dd>{{ frames }} frames, {{ rows }} rows</dd></div>{% endfor %}
+  {% for (query, ms) in times %}<div><dt>Time of <span translate="no">{{ query }}</span></dt><dd>{{ ms }} ms</dd></div>{% endfor %}
 </dl>
+{% if !notes.is_empty() %}<h2>Notices</h2><ul>{% for note in notes %}<li>{{ note }}</li>{% endfor %}</ul>{% endif %}
 <h2>Errors</h2>
 {% if errors.is_empty() %}<p class="muted">The run had no errors.</p>{% else %}<ul>{% for (query, error) in errors %}<li translate="no">{{ query }}: {{ error }}</li>{% endfor %}</ul>{% endif %}
-<details><summary>Raw request</summary><pre class="mono" translate="no">{{ request }}</pre></details>
-<details><summary>Raw answer</summary><pre class="mono" translate="no">{{ answer }}</pre></details>
+<details><summary>Raw request</summary><p><button type="button" class="btn" data-variant="outline" data-copy="raw-request" hidden><span>Copy</span><span hidden>Copied</span></button></p><pre class="mono" id="raw-request" translate="no">{{ request }}</pre></details>
+<details><summary>Raw answer</summary><p><button type="button" class="btn" data-variant="outline" data-copy="raw-answer" hidden><span>Copy</span><span hidden>Copied</span></button></p><pre class="mono" id="raw-answer" translate="no">{{ answer }}</pre></details>
 <details><summary>Panel data</summary><pre class="mono" translate="no">{{ data }}</pre></details>
 <p class="actions">{% for (label, address) in files %}<a class="link" href="{{ address }}" download>{{ label }}</a> {% endfor %}</p>
 <h2>Data</h2>
 <p class="actions">{% for (label, address) in switches %}<a class="link" href="{{ address }}">{{ label }}</a> {% endfor %}</p>
+{% if !steps.is_empty() %}<p class="actions">Data after transformation step: {% for (step, address) in steps %}<a class="link" href="{{ address }}">{{ step }}</a> {% endfor %}</p>{% endif %}
+{% if !frame_links.is_empty() %}<p class="actions">Show one frame: {% for (name, address) in frame_links %}<a class="link" href="{{ address }}" translate="no">{{ name }}</a> {% endfor %}</p>{% endif %}
 {% for t in tables %}
 <h3 translate="no">{{ t.sheet.name }}</h3>
 <p><a class="link" href="{{ t.csv }}" download>CSV</a> <a class="link" href="{{ t.excel }}" download>CSV for Excel</a></p>
