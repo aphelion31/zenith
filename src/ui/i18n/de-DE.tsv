@@ -3150,3 +3150,9 @@ Query editor	Abfrageeditor
 Boxes	Felder
 Elasticsearch DSL	Elasticsearch DSL
 Elasticsearch DSL, $__from and $__to are the range	Elasticsearch DSL, $__from und $__to sind der Zeitraum
+Over time as well	Auch im Zeitverlauf
+Smallest step, such as 30s	Kleinste Schrittweite, etwa 30s
+Every nth point	Jeder n-te Punkt
+Shape of the answer	Form der Antwort
+Heatmap buckets	Heatmap-Klassen
+Show exemplars	Exemplare anzeigen

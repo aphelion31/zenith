@@ -35,6 +35,15 @@ const PROMETHEUS: &[Field] = &[
     ("expr", "PromQL", Text),
     ("legendFormat", "Legend, such as {{instance}}", Line),
     ("instant", "Instant: the value now, not over time", Tick(false)),
+    ("range", "Over time as well", Tick(false)),
+    ("interval", "Smallest step, such as 30s", Line),
+    ("intervalFactor", "Every nth point", Number),
+    (
+        "format",
+        "Shape of the answer",
+        Choice(&[("", "Series"), ("table", "Table"), ("heatmap", "Heatmap buckets")]),
+    ),
+    ("exemplar", "Show exemplars", Tick(false)),
 ];
 
 const LOKI: &[Field] = &[
@@ -46,6 +55,8 @@ const LOKI: &[Field] = &[
         Choice(&[("", "A range"), ("instant", "The value now")]),
     ),
     ("maxLines", "Most lines", Number),
+    ("step", "Smallest step, such as 30s", Line),
+    ("resolution", "Every nth point", Number),
     (
         "direction",
         "Order",

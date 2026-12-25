@@ -179,6 +179,8 @@ fn plain_query(source: &str) -> Value {
         "elasticsearch" => json!({ "intervalMs": 60000,
             "metrics": [{ "id": "1", "type": "avg", "field": "v" }],
             "bucketAggs": [{ "id": "101", "type": "date_histogram" }] }),
+        "prometheus" => json!({ "intervalMs": 60000, "expr": "up" }),
+        "loki" => json!({ "intervalMs": 60000, "expr": "{app=\"a\"}" }),
         other => panic!("no query for {other}"),
     }
 }
@@ -188,7 +190,9 @@ fn reply() -> Value {
     let zone = json!({ "labels": { "zone": "z" } });
     let one = json!({ "type": "a/b", "name": "projects/p/services/svc", "displayName": "Shop" });
     json!({
-        "access_token": "tok", "status": "success", "data": { "resultType": "matrix", "result": [] },
+        "access_token": "tok", "status": "success", "data": { "resultType": "matrix", "result": [
+            { "metric": { "job": "j", "le": "1" }, "values": [[1700000000, "1"]] },
+            { "metric": { "job": "j", "le": "2" }, "values": [[1700000000, "3"]] }] },
         "timeSeries": [{ "metric": { "type": "x.googleapis.com/cpu", "labels": {} }, "resource": zone,
             "points": [{ "interval": { "endTime": "2023-11-14T22:13:30Z" }, "value": { "doubleValue": 1.0 } }] }],
         "projects": [{ "projectId": "p", "name": "Prod" }], "metricDescriptors": [one], "services": [one],

@@ -1,5 +1,6 @@
 //! Outbound requests: the address guard, the bounded HTTP client, Prometheus and Loki.
 
+use std::collections::{BTreeSet, HashMap};
 use std::net::{IpAddr, Ipv6Addr, SocketAddr};
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
@@ -564,7 +565,13 @@ fn asked(source: &DataSource, client: &Client, url: String, form: &[(&str, Strin
 }
 
 pub async fn prometheus(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
-    let step = step_secs(query, range);
+    // `interval` is the smallest step of this query, `intervalFactor` stretches it.
+    let least = query["interval"]
+        .as_str()
+        .and_then(duration)
+        .map_or(0, |d| d.as_secs() as i64);
+    let factor = count_of(&query["intervalFactor"]).unwrap_or(1).clamp(1, 100);
+    let step = step_secs(query, range).max(least).saturating_mul(factor);
     let expr = interpolate(source, query["expr"].as_str().ok_or("Query has no expr")?, step, range);
     let (client, base) = client(source).await?;
     let request = if query["instant"] == true && query["range"] != true {
@@ -594,7 +601,78 @@ pub async fn prometheus(source: &DataSource, secrets: &Secrets, query: &Value, r
             frames.extend(exemplars(source, &data, range));
         }
     }
-    Ok(frames)
+    match query["format"].as_str() {
+        Some("table") => Ok(vec![as_table(frames)]),
+        Some("heatmap") => Ok(as_buckets(frames)),
+        _ => Ok(frames),
+    }
+}
+
+/// A number a box or a dashboard may have written as text.
+fn count_of(value: &Value) -> Option<i64> {
+    value.as_i64().or_else(|| value.as_str()?.trim().parse().ok())
+}
+
+/// The series as one table: a column for each label, then time and value. Exemplars stay apart.
+fn as_table(frames: Vec<Frame>) -> Frame {
+    let series: Vec<&Frame> = frames.iter().filter(|f| !f.exemplar).collect();
+    let value = |frame: &Frame| frame.fields.get(1).map(|f| (f.labels.clone(), f.values.clone()));
+    let names: BTreeSet<String> = series
+        .iter()
+        .filter_map(|f| value(f))
+        .flat_map(|(labels, _)| labels.into_keys())
+        .collect();
+    let mut columns: Vec<Vec<Option<String>>> = vec![Vec::new(); names.len()];
+    let (mut times, mut values) = (Vec::new(), Vec::new());
+    for frame in series {
+        let (Some(Values::Time(at)), Some((labels, Values::Number(found)))) =
+            (frame.fields.first().map(|f| &f.values), value(frame))
+        else {
+            continue;
+        };
+        for (column, name) in columns.iter_mut().zip(&names) {
+            column.extend(at.iter().map(|_| labels.get(name).cloned()));
+        }
+        times.extend(at.iter().copied());
+        values.extend(found);
+    }
+    let mut fields = vec![Field::new("Time", Values::Time(times))];
+    let labelled = names.iter().zip(columns);
+    fields.extend(labelled.map(|(name, cells)| Field::new(name, Values::Text(cells))));
+    fields.push(Field::new("Value", Values::Number(values)));
+    Frame::new("", fields)
+}
+
+/// Histogram series as heatmap rows: ordered by their `le` bound, named after it, and each holding
+/// only what its own bucket counted rather than everything below the bound.
+fn as_buckets(mut frames: Vec<Frame>) -> Vec<Frame> {
+    let bound = |frame: &Frame| {
+        let le = frame.fields.get(1).and_then(|f| f.labels.get("le"));
+        le.and_then(|le| le.parse::<f64>().ok())
+    };
+    frames.retain(|frame| !frame.exemplar && bound(frame).is_some());
+    frames.sort_by(|a, b| bound(a).partial_cmp(&bound(b)).unwrap_or(std::cmp::Ordering::Equal));
+    let mut below: HashMap<(Labels, Option<i64>), f64> = HashMap::new();
+    for frame in &mut frames {
+        let Some(Values::Time(at)) = frame.fields.first().map(|f| f.values.clone()) else {
+            continue;
+        };
+        let Some(value) = frame.fields.get_mut(1) else {
+            continue;
+        };
+        let mut same = value.labels.clone();
+        let le = same.remove("le").unwrap_or_default();
+        if let Values::Number(cells) = &mut value.values {
+            for (cell, at) in cells.iter_mut().zip(&at) {
+                if let Some(counted) = cell {
+                    let lower = below.insert((same.clone(), *at), *counted).unwrap_or(0.0);
+                    *counted = (*counted - lower).max(0.0);
+                }
+            }
+        }
+        frame.name = le;
+    }
+    frames
 }
 
 /// More than this many points say nothing more on a chart.
@@ -629,7 +707,7 @@ fn exemplars(source: &DataSource, data: &Value, range: Range) -> Option<Frame> {
         Field::new("Time", Values::Time(times.collect())),
         Field::new("Value", Values::Number(values.collect())),
     ];
-    let names: std::collections::BTreeSet<&String> = found.iter().flat_map(|(labels, _)| labels.keys()).collect();
+    let names: BTreeSet<&String> = found.iter().flat_map(|(labels, _)| labels.keys()).collect();
     for name in names {
         let column = found.iter().map(|(labels, _)| labels.get(name).cloned());
         fields.push(Field::new(name.clone(), Values::Text(column.collect())));
@@ -801,7 +879,10 @@ fn join(merged: &mut Value, mut data: Value) {
 }
 
 pub async fn loki(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
-    let step = step_secs(query, range);
+    // `step` is the step of this query, `resolution` asks for every nth point only.
+    let written = query["step"].as_str().and_then(duration).map(|d| d.as_secs() as i64);
+    let step = step_secs(query, range).max(written.unwrap_or(0));
+    let step = step.saturating_mul(count_of(&query["resolution"]).unwrap_or(1).clamp(1, 100));
     let expr = interpolate(source, query["expr"].as_str().ok_or("Query has no expr")?, step, range);
     let limit = query["maxLines"].as_u64().unwrap_or(1000).clamp(1, 5000);
     let direction = match query["direction"].as_str() {

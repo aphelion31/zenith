@@ -274,15 +274,15 @@ elasticsearch	bucketAggs.1.type	done		"geohash_grid"	{"bucketAggs":[{"id":"101",
 elasticsearch	bucketAggs.1.type	done		"nested"	{"bucketAggs":[{"id":"101","type":"terms","field":"h"},{"id":"102","type":"geohash_grid","field":"g"}]}
 elasticsearch	metrics.0.meta	done		{"avg": "true"}	{"metrics":[{"id":"1","type":"extended_stats","field":"v"}]}
 elasticsearch	metrics.0.settings.metrics	done		["w"]	{"metrics":[{"id":"1","type":"top_metrics","field":"v"}]}
-loki	expr	todo	box exists, test pending
-loki	legendFormat	todo	box exists, test pending
-loki	queryType=instant	todo	box exists, test pending
-loki	queryType=stream	todo	box exists, test pending
-loki	maxLines	todo	box exists, test pending
-loki	direction=forward	todo	box exists, test pending
-loki	direction=scan	todo	box exists, test pending
-loki	step	todo	no box
-loki	resolution	todo	no box
+loki	expr	done		"{app=\"b\"}"	{}
+loki	legendFormat	done		"{{job}}"	{"expr":"count_over_time({a=\"b\"}[1m])"}
+loki	queryType	done		"instant"	{}
+loki	queryType=stream	todo	live tail
+loki	maxLines	done		7	{}
+loki	direction	done		"forward"	{}
+loki	direction=scan	n/a	windows of a log range are already read newest first until there are enough lines
+loki	step	done		"5m"	{}
+loki	resolution	done		5	{}
 loki	editorMode	n/a	chooses how the query is typed, the request is the same
 loki	instant	n/a	old form of queryType
 loki	range	n/a	old form of queryType
@@ -290,15 +290,15 @@ loki	supportingQueryType	n/a	marks the editor own helper queries
 loki	limitsContext	n/a	query plan the editor attaches behind a feature flag
 loki	startNs	n/a	paging bound the log view sets, nobody writes it
 loki	endNs	n/a	paging bound the log view sets, nobody writes it
-prometheus	expr	todo	box exists, test pending
-prometheus	legendFormat	todo	box exists, test pending
-prometheus	instant	todo	box exists, test pending
-prometheus	range	todo	no box
-prometheus	interval	todo	no box
-prometheus	intervalFactor	todo	no box
-prometheus	format=table	todo	no box
-prometheus	format=heatmap	todo	no box
-prometheus	exemplar	todo	no box
+prometheus	expr	done		"down"	{}
+prometheus	legendFormat	done		"{{job}}"	{}
+prometheus	instant	done		true	{}
+prometheus	range	done		true	{"instant":true}
+prometheus	interval	done		"5m"	{}
+prometheus	intervalFactor	done		5	{}
+prometheus	format	done		"table"	{}
+prometheus	format	done		"heatmap"	{}
+prometheus	exemplar	done		true	{}
 prometheus	editorMode	n/a	chooses how the query is typed, the request is the same
 tempo	query	todo	box exists, test pending
 tempo	queryType=traceId	todo	box exists, test pending

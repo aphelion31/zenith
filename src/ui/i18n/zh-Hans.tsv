@@ -3022,3 +3022,9 @@ Query editor	查询编辑器
 Boxes	表单字段
 Elasticsearch DSL	Elasticsearch DSL
 Elasticsearch DSL, $__from and $__to are the range	Elasticsearch DSL，$__from 和 $__to 表示时间范围
+Over time as well	同时取时间序列
+Smallest step, such as 30s	最小步长，例如 30s
+Every nth point	每第 n 个点
+Shape of the answer	结果形状
+Heatmap buckets	热力图分桶
+Show exemplars	显示示例数据点

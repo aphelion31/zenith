@@ -3022,3 +3022,9 @@ Query editor	クエリエディター
 Boxes	入力欄
 Elasticsearch DSL	Elasticsearch DSL
 Elasticsearch DSL, $__from and $__to are the range	Elasticsearch DSL（$__from と $__to が期間）
+Over time as well	時系列も取得
+Smallest step, such as 30s	最小ステップ（例: 30s）
+Every nth point	n 点ごと
+Shape of the answer	応答の形
+Heatmap buckets	ヒートマップのバケット
+Show exemplars	エグゼンプラーを表示

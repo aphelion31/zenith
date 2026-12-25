@@ -3030,3 +3030,9 @@ Query editor	Editor de consultas
 Boxes	Casillas
 Elasticsearch DSL	DSL de Elasticsearch
 Elasticsearch DSL, $__from and $__to are the range	DSL de Elasticsearch, $__from y $__to son el intervalo
+Over time as well	También a lo largo del tiempo
+Smallest step, such as 30s	Paso mínimo, como 30s
+Every nth point	Cada enésimo punto
+Shape of the answer	Forma de la respuesta
+Heatmap buckets	Intervalos de mapa de calor
+Show exemplars	Mostrar ejemplares

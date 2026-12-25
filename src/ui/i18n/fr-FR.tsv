@@ -3030,3 +3030,9 @@ Query editor	Éditeur de requête
 Boxes	Champs
 Elasticsearch DSL	DSL Elasticsearch
 Elasticsearch DSL, $__from and $__to are the range	DSL Elasticsearch, $__from et $__to sont la plage
+Over time as well	Aussi dans le temps
+Smallest step, such as 30s	Pas minimal, par exemple 30s
+Every nth point	Un point sur n
+Shape of the answer	Forme de la réponse
+Heatmap buckets	Classes de carte thermique
+Show exemplars	Afficher les exemplaires
