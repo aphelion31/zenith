@@ -652,13 +652,13 @@ async fn apply(pool: &PgPool, sync: &Repository, limits: &Limits) -> Result<Stri
         }
         let folder = Some(sync.folder.as_str()).filter(|folder| !folder.is_empty());
         // A repository of upstream's page has its folder under its own name.
-        let uid: Option<String> = sqlx::query_scalar("SELECT name FROM git_sync WHERE id = $1 AND folder <> ''")
+        let own: Option<String> = sqlx::query_scalar("SELECT name FROM git_sync WHERE id = $1 AND folder <> ''")
             .bind(sync.id)
             .fetch_optional(pool)
             .await
             .map_err(|_| "The database did not answer")?
             .flatten();
-        let save = dashboards::provision(me.clone(), pool.clone(), board, folder, uid.as_deref());
+        let save = dashboards::provision(me.clone(), pool.clone(), board, folder, own.as_deref());
         match tokio::time::timeout(limits.timeout, save).await {
             Ok(Ok(())) => saved += 1,
             Ok(Err(error)) => {
