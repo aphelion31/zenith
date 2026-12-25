@@ -38,7 +38,7 @@ enum Fields {
 }
 
 /// (type, name, what it reads, settings)
-const TYPES: [(&str, &str, &str, Fields); 18] = [
+const TYPES: [(&str, &str, &str, Fields); 19] = [
     (
         "prometheus",
         "Prometheus",
@@ -103,6 +103,7 @@ const TYPES: [(&str, &str, &str, Fields); 18] = [
         "Profiles from a Pyroscope server.",
         Fields::Http,
     ),
+    ("parca", "Parca", "Profiles from a Parca server.", Fields::Http),
     (
         "cloudwatch",
         "CloudWatch",
