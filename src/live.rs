@@ -18,7 +18,7 @@ use axum::{
     Extension, Json, Router,
     body::Bytes,
     extract::{
-        Path, State,
+        Path, Query, State,
         ws::{Message, WebSocket, WebSocketUpgrade},
     },
     http::{HeaderMap, StatusCode, header},
@@ -37,6 +37,8 @@ use tokio::{
 };
 
 use crate::{AppState, error::Error, session, session::Session};
+
+mod lines;
 
 const DEFAULT_CONNECTIONS: usize = 100;
 const DEFAULT_QUEUE_BYTES: usize = 4 * 1024 * 1024;
@@ -140,7 +142,7 @@ impl Viewer {
     /// Whether the channel may be read now. A dashboard follows its folder permissions.
     async fn may_read(&self, role: &str, channel: &str, deleted: bool) -> bool {
         match channel.split_once('/') {
-            Some(("stream", name)) => valid_stream(name),
+            Some(("stream", path)) => path.split('/').next().is_some_and(valid_stream),
             Some(("dashboard", _)) if deleted => true,
             Some(("dashboard", uid)) => sqlx::query_scalar(
                 "SELECT access_level(id, folder_id, $3, $4) > 0 FROM dashboard WHERE org_id = $1 AND uid = $2",
@@ -304,7 +306,7 @@ async fn serve(socket: WebSocket, viewer: Viewer, mut events: broadcast::Receive
                 };
                 let wanted: Vec<&String> = channels
                     .iter()
-                    .filter(|(_, internal)| **internal == event.channel)
+                    .filter(|(_, internal)| reaches(&event, internal))
                     .map(|(client, _)| client)
                     .collect();
                 if event.org_id != viewer.org_id || wanted.is_empty() {
@@ -367,8 +369,20 @@ fn internal(channel: &str) -> Option<String> {
     if let Some(uid) = rest.strip_prefix("grafana/dashboard/uid/") {
         return Some(format!("dashboard/{uid}"));
     }
-    let name = rest.strip_prefix("stream/")?.split('/').next()?;
-    Some(format!("stream/{name}"))
+    rest.strip_prefix("stream/").map(|_| rest.to_owned())
+}
+
+/// Whether an event is for a subscription. What is published to a whole stream, unless it is raw
+/// text, is for those of its paths too.
+fn reaches(event: &Event, wanted: &str) -> bool {
+    if wanted == event.channel {
+        return true;
+    }
+    let whole = event.channel.starts_with("stream/") && event.channel.matches('/').count() == 1;
+    let below = wanted
+        .strip_prefix(&event.channel)
+        .is_some_and(|rest| rest.starts_with('/'));
+    whole && below && !event.data.is_string()
 }
 
 /// One numbered command of the Centrifugo protocol.
@@ -384,7 +398,12 @@ async fn command(viewer: &Viewer, channels: &mut HashMap<String, String>, id: u6
         let channel = channel("subscribe");
         match internal(&channel) {
             Some(internal) if join(viewer, channels, &channel, internal.clone()).await? => {
-                json!({ "id": id, "subscribe": {} })
+                // The frame last pushed there, so a panel draws before the next push.
+                let last = recent(viewer.org_id, &internal)
+                    .pop()
+                    .filter(|(_, data)| data.get("schema").is_some());
+                let joined = last.map_or_else(|| json!({}), |(_, data)| json!({ "data": data }));
+                json!({ "id": id, "subscribe": joined })
             }
             _ => denied,
         }
@@ -435,7 +454,8 @@ async fn publish(
         .and_then(|rest| rest.split('/').next());
     let name = name.ok_or(Error::new(StatusCode::BAD_REQUEST, "Only streams can be published to"))?;
     let body = Bytes::from(sent.data.to_string());
-    let _ = push(me, State(pool), Extension(hub), Path(name.to_owned()), body).await?;
+    let wide = Query(HashMap::new());
+    let _ = push(me, State(pool), Extension(hub), Path(name.to_owned()), wide, body).await?;
     Ok(Json(json!({})))
 }
 
@@ -493,12 +513,14 @@ pub(crate) fn recent(org_id: i64, channel: &str) -> Vec<(i64, Value)> {
     found.map(|list| list.iter().cloned().collect()).unwrap_or_default()
 }
 
-/// Publishes the body to `stream/<name>`: JSON as it is, anything else (line protocol) as text.
+/// Publishes the body to `stream/<name>`: JSON as it is, anything else as text. Line protocol also
+/// goes to `stream/<name>/<measurement>` as data frames, in the `gf_live_frame_format` asked for.
 async fn push(
     me: Session,
     State(pool): State<PgPool>,
     Extension(hub): Extension<Hub>,
     Path(stream): Path<String>,
+    Query(asked): Query<HashMap<String, String>>,
     body: Bytes,
 ) -> Result<Json<Value>, Error> {
     me.require_editor()?;
@@ -514,14 +536,26 @@ async fn push(
     if body.len() > number(&pool, "live.message_size_limit", DEFAULT_MESSAGE_BYTES).await? {
         return Err(Error::new(StatusCode::PAYLOAD_TOO_LARGE, "Message too large"));
     }
-    let data = serde_json::from_slice(&body).unwrap_or_else(|_| String::from_utf8_lossy(&body).into());
-    remember(me.org_id, &format!("stream/{stream}"), &data);
-    // Nobody listening is not an error.
-    let _ = hub.events.send(Event {
-        org_id: me.org_id,
-        channel: format!("stream/{stream}"),
-        data,
-    });
+    let wide = match asked.get("gf_live_frame_format").map(String::as_str) {
+        None | Some("" | "labels_column") => false,
+        Some("wide") => true,
+        Some(_) => return Err(Error::new(StatusCode::BAD_REQUEST, "Unsupported frame format")),
+    };
+    let data = serde_json::from_slice(&body).unwrap_or_else(|_| Value::from(String::from_utf8_lossy(&body)));
+    let now = chrono::Utc::now().timestamp_millis();
+    let frames = data.as_str().and_then(|text| lines::frames(text, now, wide));
+    let whole = (format!("stream/{stream}"), data);
+    let measured = frames.into_iter().flatten();
+    let measured = measured.map(|(name, frame)| (format!("stream/{stream}/{name}"), frame));
+    for (channel, data) in std::iter::once(whole).chain(measured) {
+        remember(me.org_id, &channel, &data);
+        // Nobody listening is not an error.
+        let _ = hub.events.send(Event {
+            org_id: me.org_id,
+            channel,
+            data,
+        });
+    }
     Ok(Json(json!({ "message": "Published" })))
 }
 
@@ -721,6 +755,40 @@ mod tests {
             .iter()
             .find(|c| c["channel"] == "stream/cpu");
         assert!(cpu.is_some_and(|c| c["minute_rate"].as_u64() >= Some(1)), "{listed}");
+    }
+
+    #[sqlx::test]
+    async fn line_protocol_reaches_a_panel_as_frames(pool: PgPool) {
+        viewer(&pool).await;
+        let server = Server::start(&pool).await;
+        let mut socket = server.open("user", None).await.unwrap();
+        let subscribe = |id: u64, channel: &str| json!({ "id": id, "subscribe": { "channel": channel } }).to_string();
+        let opening = format!(
+            "{{\"id\":1,\"connect\":{{}}}}\n{}",
+            subscribe(2, "default/stream/cpu/load")
+        );
+        socket.send(tungstenite::Message::text(opening)).await.unwrap();
+        async fn reply(socket: &mut Socket) -> Value {
+            loop {
+                let message = next(socket).await.unwrap();
+                if message != json!({}) {
+                    return message;
+                }
+            }
+        }
+        reply(&mut socket).await;
+        reply(&mut socket).await;
+        let lines = json!("load,host=a one=0.5 1000000000\nother v=1");
+        assert_eq!(server.push("superadmin", lines).await, 200);
+        let data = reply(&mut socket).await["push"]["pub"]["data"].clone();
+        assert_eq!(data["schema"]["name"], "load", "{data}");
+        assert_eq!(data["data"]["values"], json!([["host=a"], [1000], [0.5]]));
+
+        // A panel that comes later gets the last frame at once.
+        let later = subscribe(3, "default/stream/cpu/other");
+        socket.send(tungstenite::Message::text(later)).await.unwrap();
+        let joined = reply(&mut socket).await;
+        assert_eq!(joined["subscribe"]["data"]["schema"]["name"], "other", "{joined}");
     }
 
     #[sqlx::test]

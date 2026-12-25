@@ -7,13 +7,30 @@ use serde_json::{Map, Value, json};
 /// Rows and tabs inside each other deeper than this are not read.
 const DEPTH: usize = 4;
 
-/// Takes a dashboard out of its envelope. Anything else is returned as it came.
-pub fn classic(dashboard: Value) -> Value {
+/// The spec of a dashboard, and whether it came in an envelope.
+fn unwrap(dashboard: &Value) -> (&Value, bool) {
     let wrapped = dashboard["apiVersion"]
         .as_str()
         .is_some_and(|v| v.starts_with("dashboard.grafana.app/"));
-    let spec = if wrapped { &dashboard["spec"] } else { &dashboard };
-    let version_two = spec["elements"].is_object() && spec["layout"]["kind"].is_string();
+    (if wrapped { &dashboard["spec"] } else { dashboard }, wrapped)
+}
+
+fn is_version_two(spec: &Value) -> bool {
+    spec["elements"].is_object() && spec["layout"]["kind"].is_string()
+}
+
+/// The version 2 spec to keep beside the classic model, so that it reads back as it was written.
+/// An older alpha writes its queries another way and is only converted.
+pub fn kept(dashboard: &Value) -> Option<Value> {
+    let (spec, _) = unwrap(dashboard);
+    let alpha = dashboard["apiVersion"].as_str() == Some("dashboard.grafana.app/v2alpha1");
+    (is_version_two(spec) && !alpha).then(|| spec.clone())
+}
+
+/// Takes a dashboard out of its envelope. Anything else is returned as it came.
+pub fn classic(dashboard: Value) -> Value {
+    let (spec, wrapped) = unwrap(&dashboard);
+    let version_two = is_version_two(spec);
     if !wrapped && !version_two {
         return dashboard;
     }
