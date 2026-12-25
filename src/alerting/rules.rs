@@ -152,7 +152,7 @@ pub struct Record {
     /// The query whose result is stored.
     pub from: String,
     /// Empty means the one named by the setting `recording_rules.default_datasource_uid`.
-    #[serde(default)]
+    #[serde(default, alias = "targetDatasourceUid")]
     pub target_datasource_uid: String,
 }
 
