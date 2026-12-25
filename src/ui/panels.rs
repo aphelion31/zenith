@@ -434,12 +434,11 @@ pub(super) fn slices<'a>(series: &'a [Series], options: &Options, donut: bool) -
         .collect()
 }
 
+/// One entry of a bar gauge legend: level class, name and the value of each reducer.
+type Key = (&'static str, String, Vec<String>);
+
 /// The entries of a bar gauge legend, with the reducers it asks for.
-fn bar_keys(
-    bars: &[Bar],
-    series: &[Series],
-    options: &Options,
-) -> (Vec<&'static str>, Vec<(&'static str, String, Vec<String>)>) {
+fn bar_keys(bars: &[Bar], series: &[Series], options: &Options) -> (Vec<&'static str>, Vec<Key>) {
     let legend = &options.style.legend;
     let readings = |i: &usize| -> Vec<Option<f64>> {
         let name = bars[*i].item.name.as_ref();
@@ -1160,7 +1159,7 @@ struct View<'a> {
     /// The slices the legend lists, in its order.
     listed: Vec<usize>,
     /// The legend of a bar gauge: (level class, name, value of each reducer).
-    keys: Vec<(&'static str, String, Vec<String>)>,
+    keys: Vec<Key>,
     key_heads: Vec<&'static str>,
     bins: Vec<Bin>,
     /// Names of the series a histogram counts apart.
