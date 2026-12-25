@@ -9,7 +9,8 @@ use std::{
 
 use askama::Template;
 
-use super::options::{self, Draw, Interpolation, Jump, Level, Look, Options, Scale, Stack};
+use super::options::{self, Draw, Interpolation, Jump, Level, Look, Options, Scale, Stack, Style};
+use super::shared::Note;
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Kind {
@@ -82,7 +83,25 @@ const MAX_MARKED: usize = 40;
 /// Larger magnitudes are treated as missing, so axis arithmetic cannot overflow.
 const LIMIT: f64 = 1e300;
 /// Series styles repeat after this many, the legend and table still name each one.
-const STYLES: usize = 4;
+pub(crate) const STYLES: usize = 4;
+/// What a number along the bottom is multiplied by to take the place of a time.
+pub const ALONG: f64 = 1000.0;
+
+/// The same with its date, for tooltips.
+fn full(t: i64, style: &Style) -> String {
+    match style.along {
+        Some(_) => moment(t, true, style),
+        None => format!("{} UTC", clock(t, true)),
+    }
+}
+
+/// A place on the axis as it is written: a time in UTC, or the number standing there.
+fn moment(t: i64, dated: bool, style: &Style) -> String {
+    match style.along {
+        Some(_) => number(t as f64 / ALONG),
+        None => clock(t, dated),
+    }
+}
 /// The radius the marks are drawn with in the template.
 const MARK_SIZE: f64 = 7.0;
 /// Most items a panel shows when it lists every reading.
@@ -102,6 +121,8 @@ struct View<'a> {
     unit: &'a str,
     stat: bool,
     categorical: bool,
+    /// The column along the bottom, when it is not time.
+    along: Option<String>,
     /// Classes of the list of stats.
     layout: String,
     look: &'a Look,
@@ -125,6 +146,10 @@ struct View<'a> {
 struct Legend {
     table: bool,
     right: bool,
+    overflow: &'static str,
+    /// Pixels, set by the script.
+    width: Option<u32>,
+    left_out: usize,
     calcs: Vec<&'static str>,
     items: Vec<(usize, &'static str, String, Vec<Option<String>>)>,
 }
@@ -153,6 +178,16 @@ struct Plot {
     axis: bool,
     right: bool,
     label: String,
+    grid: bool,
+    /// A line along the axis.
+    border: bool,
+    axis_width: Option<u32>,
+    /// Classes that give the axis labels the colour of the first series.
+    axis_tone: String,
+    /// (left, top, text) of each value, when a tooltip shows one series at a time.
+    spots: Vec<(String, String, String)>,
+    /// (left, top, text) of the values written at points.
+    values: Vec<(String, String, String)>,
     /// Bounds are fixed, so what lies outside them is cut off.
     clip: bool,
     fill: Option<String>,
@@ -166,8 +201,13 @@ struct Plot {
     limits: Vec<(String, &'static str, String)>,
     /// Left edge and width in percent of the plot.
     gaps: Vec<(String, String)>,
-    /// (left, width of a span, text, level class) of annotations.
-    events: Vec<(String, Option<String>, String, &'static str)>,
+    events: Vec<Note>,
+    /// Time runs down and values go across.
+    vertical: bool,
+    /// Time axes in other zones: the name and its labels.
+    zones: Vec<(String, Vec<Tick>)>,
+    /// Whether arrow keys walk the readings.
+    keys: bool,
 }
 
 struct Path {
@@ -175,7 +215,7 @@ struct Path {
     tone: &'static str,
     d: String,
     width: Option<f64>,
-    dash: Option<&'static str>,
+    dash: Option<String>,
     /// Opacity of an area, for one not left to the style sheet.
     fill: Option<String>,
     fade: bool,
@@ -190,8 +230,51 @@ struct Tick {
     anchor: &'static str,
 }
 
+/// `12.5%` as seen from the other end.
+fn mirrored(share: &str) -> String {
+    let share: f64 = share.trim_end_matches('%').parse().unwrap_or_default();
+    format!("{:.2}%", 100.0 - share)
+}
+
+impl Plot {
+    /// Turns the placed drawing on its side. Lines and areas are turned by the template.
+    fn turn(&mut self) {
+        self.vertical = true;
+        for tick in &mut self.y {
+            tick.at = mirrored(&tick.at);
+            tick.anchor = "middle";
+        }
+        for mark in &mut self.marks {
+            (mark.x, mark.y) = (mirrored(&mark.y), std::mem::take(&mut mark.x));
+        }
+        for (x, y, _) in self.spots.iter_mut().chain(&mut self.values) {
+            (*x, *y) = (mirrored(y), std::mem::take(x));
+        }
+        for (x, y, ..) in &mut self.exemplars {
+            (*x, *y) = (mirrored(y), std::mem::take(x));
+        }
+        for bar in &mut self.bars {
+            let height: f64 = bar.height.trim_end_matches('%').parse().unwrap_or_default();
+            let top: f64 = bar.y.trim_end_matches('%').parse().unwrap_or_default();
+            let left = format!("{:.2}%", 100.0 - top - height);
+            bar.y = std::mem::replace(&mut bar.x, left);
+            std::mem::swap(&mut bar.width, &mut bar.height);
+            bar.label = None;
+        }
+        for (limit, ..) in &mut self.limits {
+            *limit = mirrored(limit);
+        }
+        for (top, height, _) in &mut self.bands {
+            let tall: f64 = height.trim_end_matches('%').parse().unwrap_or_default();
+            let from: f64 = top.trim_end_matches('%').parse().unwrap_or_default();
+            *top = format!("{:.2}%", 100.0 - from - tall);
+        }
+    }
+}
+
 struct Mark {
     style: usize,
+    shape: usize,
     tone: &'static str,
     x: String,
     y: String,
@@ -311,7 +394,7 @@ impl Chart {
                     d.iter().map(|(t, v)| {
                         let name = match d.len() {
                             1 => s.name.clone(),
-                            _ => format!("{} {}", s.name, clock(*t, dated)),
+                            _ => format!("{} {}", s.name, moment(*t, dated, &self.options.style)),
                         };
                         (name, BTreeMap::from([(*t, *v)]))
                     })
@@ -424,8 +507,8 @@ impl Chart {
             .zip(&fields)
             .enumerate()
             .map(|(i, ((s, d), own))| {
-                let last = d.values().copied().flatten().next_back();
-                own.paint(&s.name, last, i).unwrap_or_default()
+                let values: Vec<Option<f64>> = d.values().copied().collect();
+                own.paint_series(&s.name, &values, i).unwrap_or_default()
             })
             .collect();
         let table = (!stat && !times.is_empty()).then(|| Table {
@@ -439,7 +522,10 @@ impl Chart {
                 .enumerate()
                 .map(|(row, t)| {
                     let cells = data.iter().zip(&fields).zip(&self.series).map(|((d, own), s)| {
-                        d.get(t).copied().flatten().map(|v| {
+                        let Some(v) = d.get(t).copied().flatten() else {
+                            return own.missing().map(|text| (text, Vec::new()));
+                        };
+                        Some({
                             let text = own.number(v);
                             // Links only on the first rows, a long table would double in size.
                             let links = match row < MAX_LINKED_ROWS {
@@ -449,7 +535,11 @@ impl Chart {
                             (text, links)
                         })
                     });
-                    (*t, name_of(*t).unwrap_or_else(|| clock(*t, dated)), cells.collect())
+                    (
+                        *t,
+                        name_of(*t).unwrap_or_else(|| moment(*t, dated, &self.options.style)),
+                        cells.collect(),
+                    )
                 })
                 .collect(),
         });
@@ -460,12 +550,24 @@ impl Chart {
             .collect();
         let bar = self.kind == Kind::Bar;
         let names: Vec<&str> = titles.iter().map(String::as_str).collect();
-        let mut plot =
-            (drawn && !empty).then(|| plot(bar, &shown, &times, dated, options, (&fields, &tones), exemplars));
+        let mut plot = (drawn && !empty).then(|| {
+            plot(
+                bar,
+                &shown,
+                &times,
+                dated,
+                options,
+                (&fields, &tones, &names),
+                exemplars,
+            )
+        });
         // One series drawn as bars puts every time in its own slot.
         let bar = plot.as_ref().map_or(bar, |p| p.bar);
-        if let Some(plot) = plot.as_mut().filter(|_| !options.style.tooltip_off) {
-            plot.hovers = hovers(bar, &names, &shown, &times, &self.unit, &fields);
+        if let Some(plot) = plot
+            .as_mut()
+            .filter(|_| !options.style.tooltip.off && !options.style.tooltip.single)
+        {
+            plot.hovers = hovers(bar, &names, &shown, &times, &self.unit, &fields, &options.style);
             if categories.is_some() {
                 for (hover, t) in plot.hovers.iter_mut().zip(&times) {
                     let values = hover.2.split_once('\n').map_or("", |p| p.1);
@@ -509,40 +611,58 @@ impl Chart {
             && !bar
             && first < last
         {
-            let at = |t: i64| (t.clamp(first, last) - first) as f64 / (last - first) as f64 * 100.0;
-            let inside = events
-                .iter()
-                .filter(|e| e.from <= last && e.to.unwrap_or(e.from) >= first);
             plot.span = Some(format!("{first} {last}"));
-            plot.events = inside
-                .map(|e| {
-                    let (left, right) = (at(e.from), at(e.to.unwrap_or(e.from)));
-                    let width = e.to.map(|_| pct(right - left));
-                    (pct(left), width, e.text.clone(), e.level)
+            plot.events = options.style.annotations.place(events, first, last);
+            plot.zones = options
+                .style
+                .zones
+                .iter()
+                .map(|zone| {
+                    let ticks = plot.x.iter().filter_map(|tick| {
+                        let at = chrono::DateTime::from_timestamp(tick.t?, 0)?.with_timezone(zone);
+                        Some(Tick {
+                            at: tick.at.clone(),
+                            t: None,
+                            label: at.format(if dated { "%d %b %H:%M" } else { "%H:%M" }).to_string(),
+                            anchor: tick.anchor,
+                        })
+                    });
+                    (zone.name().to_owned(), ticks.collect())
                 })
                 .collect();
         }
+        if let Some(plot) = plot.as_mut().filter(|_| options.style.vertical && !bar) {
+            plot.turn();
+        }
         let style = &options.style;
-        let calcs: Vec<&str> = style.legend_calcs.iter().map(String::as_str).collect();
-        let legend = (drawn && !style.legend_hidden && !empty).then(|| Legend {
-            table: style.legend_table && !calcs.is_empty(),
-            right: style.legend_right,
-            calcs: calcs.iter().map(|c| options::label(c).unwrap_or("Latest")).collect(),
-            items: data
-                .iter()
-                .enumerate()
-                .filter(|(i, _)| !fields[*i].hidden)
-                .map(|(i, d)| {
-                    let values: Vec<Option<f64>> = d.values().copied().collect();
-                    let shown = calcs.iter().map(|c| {
-                        options::reduce(c, &values).map(|v| match reducers::is_count(c) {
-                            true => v.to_string(),
-                            false => fields[i].number(v),
-                        })
-                    });
-                    (i % STYLES, tones[i], titles[i].clone(), shown.collect())
-                })
-                .collect(),
+        let calcs: Vec<&str> = style.legend.calcs.iter().map(String::as_str).collect();
+        let legend = (drawn && !style.legend.hidden && !empty).then(|| {
+            let values = |i: &usize| data[*i].values().copied().collect::<Vec<_>>();
+            let mut listed: Vec<usize> = (0..data.len())
+                .filter(|i| !fields[*i].hidden && !fields[*i].style.hide.legend)
+                .collect();
+            let left_out = style.legend.arrange(&mut listed, |i| titles[*i].clone(), values);
+            Legend {
+                table: style.legend.table && !calcs.is_empty(),
+                right: style.legend.right,
+                overflow: style.legend.overflow,
+                width: style.legend.width.filter(|_| style.legend.right),
+                left_out,
+                calcs: calcs.iter().map(|c| options::label(c).unwrap_or("Latest")).collect(),
+                items: listed
+                    .into_iter()
+                    .map(|i| {
+                        let values = values(&i);
+                        let shown = calcs.iter().map(|c| {
+                            options::reduce(c, &values).map(|v| match reducers::is_count(c) {
+                                true => v.to_string(),
+                                false => fields[i].number(v),
+                            })
+                        });
+                        (i % STYLES, tones[i], titles[i].clone(), shown.collect())
+                    })
+                    .collect(),
+            }
         });
         View {
             id,
@@ -555,7 +675,8 @@ impl Chart {
             title: &self.title,
             unit: &self.unit,
             stat,
-            categorical: categories.is_some(),
+            categorical: categories.is_some() || self.options.style.along.is_some(),
+            along: self.options.style.along.clone(),
             layout: format!(
                 "{}{}{}{}",
                 if look.stacked == Some(true) { " stacked" } else { "" },
@@ -697,19 +818,31 @@ fn hovers(
     times: &[i64],
     unit: &str,
     fields: &[std::borrow::Cow<'_, Options>],
+    style: &Style,
 ) -> Vec<(String, String, String)> {
+    let tooltip = &style.tooltip;
     times
         .iter()
         .enumerate()
         .map(|(i, t)| {
-            let mut text = format!("{} UTC", clock(*t, true));
-            for ((name, series), own) in names.iter().zip(data).zip(fields).filter(|((_, d), _)| !d.is_empty()) {
-                let value = series.get(t).copied().flatten();
-                let value = value.map_or("No data".into(), |v| with_unit(own.number(v), unit));
-                let _ = write!(text, "\n{name}: {}", value);
+            let mut rows: Vec<(Option<f64>, String)> = names
+                .iter()
+                .zip(data)
+                .zip(fields)
+                .filter(|((_, d), own)| !d.is_empty() && !own.style.hide.tooltip)
+                .map(|((name, series), own)| {
+                    let value = series.get(t).copied().flatten();
+                    let written = value.map_or("No data".into(), |v| with_unit(own.number(v), unit));
+                    (value, format!("{name}: {written}"))
+                })
+                .collect();
+            tooltip.arrange(&mut rows);
+            let mut text = full(*t, style);
+            for (_, row) in rows {
+                let _ = write!(text, "\n{row}");
             }
             let (left, right) = column(bar, times, i);
-            (pct(left), pct((right - left).max(0.5)), text)
+            (pct(left), pct((right - left).max(0.5)), tooltip.fit(&text))
         })
         .collect()
 }
@@ -791,7 +924,7 @@ fn warp(scale: Scale, v: f64) -> f64 {
     match scale {
         Scale::Linear => v,
         Scale::Log(base) => v.log(base),
-        Scale::SymLog(base) => v.signum() * (1.0 + v.abs()).log(base),
+        Scale::SymLog(base, linear) => v.signum() * (1.0 + v.abs() / linear).log(base),
     }
 }
 
@@ -799,7 +932,7 @@ fn unwarp(scale: Scale, v: f64) -> f64 {
     match scale {
         Scale::Linear => v,
         Scale::Log(base) => base.powf(v),
-        Scale::SymLog(base) => v.signum() * (base.powf(v.abs()) - 1.0),
+        Scale::SymLog(base, linear) => v.signum() * linear * (base.powf(v.abs()) - 1.0),
     }
 }
 
@@ -816,7 +949,11 @@ fn axis(
     let drawable = |v: &f64| v.abs() < LIMIT && (!matches!(scale, Scale::Log(_)) || *v > 0.0);
     let mut low = f64::INFINITY;
     let mut high = f64::NEG_INFINITY;
-    let extra = limits.iter().map(|l| l.0).chain(style.soft_min).chain(style.soft_max);
+    let extra = limits
+        .iter()
+        .map(|l| l.0)
+        .chain(style.axis.soft_min)
+        .chain(style.axis.soft_max);
     for v in spots.chain(extra).filter(drawable) {
         (low, high) = (low.min(v), high.max(v));
     }
@@ -832,7 +969,7 @@ fn axis(
             (0.0, 1.0)
         };
     }
-    if style.centered_zero && scale == Scale::Linear {
+    if style.axis.centered_zero && scale == Scale::Linear {
         let reach = low.abs().max(high.abs());
         (low, high) = (-reach, reach);
     }
@@ -936,7 +1073,7 @@ fn plot(
     times: &[i64],
     dated: bool,
     options: &Options,
-    (fields, tones): (&[std::borrow::Cow<'_, Options>], &[&'static str]),
+    (fields, tones, names): (&[std::borrow::Cow<'_, Options>], &[&'static str], &[&str]),
     exemplars: &[Exemplar],
 ) -> Plot {
     let style = &options.style;
@@ -944,7 +1081,7 @@ fn plot(
     let is_bar = |s: usize| bar || own(s).style.draw == Draw::Bars;
     // Series that ask for the right axis get their own scale, unless all of them sit there.
     let mut second: Vec<bool> = (0..data.len())
-        .map(|s| !style.axis_right && own(s).style.axis_right && !data[s].is_empty())
+        .map(|s| !style.axis.right && own(s).style.axis.right && !data[s].is_empty())
         .collect();
     if (0..data.len()).all(|s| second[s] || data[s].is_empty()) {
         second.fill(false);
@@ -956,8 +1093,35 @@ fn plot(
             .map(|(d, on)| if *on == wanted { d.clone() } else { BTreeMap::new() })
             .collect()
     };
-    let mut spots = stacked(&side(false), style.stack);
-    let right = stacked(&side(true), style.stack);
+    // Each stacking group piles up on its own.
+    let grouped = |wanted: bool| {
+        let all = side(wanted);
+        let mut out = vec![BTreeMap::new(); all.len()];
+        let mut groups: Vec<&str> = (0..all.len()).map(|s| own(s).style.stack_group.as_str()).collect();
+        groups.sort_unstable();
+        groups.dedup();
+        for group in groups {
+            let members: Vec<_> = all
+                .iter()
+                .enumerate()
+                .map(|(s, d)| {
+                    if own(s).style.stack_group == group {
+                        d.clone()
+                    } else {
+                        BTreeMap::new()
+                    }
+                })
+                .collect();
+            for (s, piled) in stacked(&members, style.stack).into_iter().enumerate() {
+                if own(s).style.stack_group == group {
+                    out[s] = piled;
+                }
+            }
+        }
+        out
+    };
+    let mut spots = grouped(false);
+    let right = grouped(true);
     let right_options = second.iter().position(|on| *on).map(own);
     let limits: Vec<(f64, Level)> = options
         .steps
@@ -979,14 +1143,22 @@ fn plot(
     let mut plot = Plot {
         span: None,
         bar,
-        axis: !style.axis_hidden,
-        right: style.axis_right,
-        label: style.axis_label.clone(),
+        axis: !style.axis.hidden,
+        right: style.axis.right,
+        label: style.axis.label.clone(),
+        grid: style.axis.grid != Some(false),
+        border: style.axis.border,
+        axis_width: style.axis.width,
+        axis_tone: match (style.axis.colored, tones.first()) {
+            (true, Some(tone)) => format!(" colored s0 {tone}"),
+            _ => String::new(),
+        },
         clip: options.min.is_some() || options.max.is_some(),
         fill: (style.fill > 0).then(|| format!("{:.2}", f64::from(style.fill) / 100.0)),
         radius: (options.style.bar_radius * 16.0).round() as u32,
         highlight: options.style.full_highlight,
         scale: format!("{:.2}", style.point_size.map_or(1.0, |s| s / MARK_SIZE)),
+        keys: !style.no_keys,
         ..Plot::default()
     };
     if let (false, Some(&first), Some(&last)) = (bar, times.first(), times.last())
@@ -1018,7 +1190,7 @@ fn plot(
             }
         }
     }
-    plot.y = left.labels(options, if style.axis_right { "start" } else { "end" });
+    plot.y = left.labels(options, if style.axis.right { "start" } else { "end" });
     if let (Some(other), Some(options)) = (&other, right_options) {
         plot.y2 = other.labels(options, "start");
         plot.clip |= options.min.is_some() || options.max.is_some();
@@ -1039,8 +1211,8 @@ fn plot(
     for (i, anchor) in marked {
         plot.x.push(Tick {
             at: pct(x(i)),
-            t: Some(times[i]),
-            label: clock(times[i], dated),
+            t: style.along.is_none().then_some(times[i]),
+            label: moment(times[i], dated, style),
             anchor,
         });
     }
@@ -1058,7 +1230,10 @@ fn plot(
         1
     };
     let group = 100.0 * style.group_width;
-    let width = group / slots / beside as f64;
+    // Pixels are taken as those of a panel 600 wide.
+    let widest = style.bar_max_width.map_or(f64::INFINITY, |w| w / 6.0);
+    let width = (group / slots / beside as f64).min(widest);
+    let spots_of = &spots;
     for (s, series) in spots.iter().enumerate() {
         let (scale, log_low) = match &other {
             Some(other) if second[s] => (other, other.low),
@@ -1115,7 +1290,14 @@ fn plot(
         }
         // Runs of values without a hole, as (place, top, base) in percent.
         let mut runs: Vec<Vec<(f64, f64, f64)>> = vec![Vec::new()];
+        let mut before: Option<i64> = None;
         for (t, spot) in series {
+            if let (Some(ms), Some(before)) = (st.insert_nulls, before)
+                && (t - before).saturating_mul(1000) > ms
+            {
+                runs.push(Vec::new());
+            }
+            before = Some(*t);
             let i = times.binary_search(t).unwrap_or_default();
             let drawable = spot.filter(|s| !matches!(scale.scale, Scale::Log(_)) || s.1 > 0.0);
             match drawable {
@@ -1130,16 +1312,41 @@ fn plot(
             }
         }
         let mut path = String::new();
+        if options.style.tooltip.single && !options.style.tooltip.off && !unit.style.hide.tooltip {
+            let name = names.get(s).copied().unwrap_or_default();
+            for (t, spot) in series {
+                let i = times.binary_search(t).unwrap_or_default();
+                let value = data[s].get(t).copied().flatten();
+                let zero = options.style.tooltip.hide_zeros && value == Some(0.0);
+                if let (Some((_, top)), Some(value), false) = (spot, value, zero) {
+                    let text = format!("{}\n{name}: {}", full(*t, &options.style), unit.number(value));
+                    plot.spots
+                        .push((pct(x(i)), pct(y(*top)), options.style.tooltip.fit(&text)));
+                }
+            }
+        }
         for run in runs.iter().filter(|r| !r.is_empty()) {
             let line: Vec<(f64, f64)> = run.iter().map(|p| (p.0 * 10.0, p.1 * 10.0)).collect();
             if st.draw != Draw::Points {
                 let _ = write!(path, "M{:.1} {:.1}", line[0].0, line[0].1);
                 trace(&mut path, &line, st.interpolation);
                 if st.fill > 0 && line.len() > 1 {
-                    let base: Vec<(f64, f64)> = run.iter().map(|p| (p.0 * 10.0, p.2 * 10.0)).collect();
+                    // Down to another series when the panel names one, else to the base line.
+                    let other = (0..data.len()).find(|o| *o != s && names.get(*o) == Some(&st.fill_below_to.as_str()));
+                    let base: Vec<(f64, f64)> = run
+                        .iter()
+                        .zip(line.iter())
+                        .map(|(p, at)| {
+                            let below = other.and_then(|o| {
+                                let t = times.iter().enumerate().find(|(i, _)| (x(*i) - p.0).abs() < 1e-9)?.1;
+                                spots_of[o].get(t).copied().flatten()
+                            });
+                            (at.0, below.map_or(p.2, |b| y(b.1)) * 10.0)
+                        })
+                        .collect();
                     plot.areas.push(Path {
                         style: kind,
-                        tone,
+                        tone: st.fill_color.unwrap_or(tone),
                         d: area(&line, &base, st.interpolation),
                         width: None,
                         dash: None,
@@ -1158,19 +1365,28 @@ fn plot(
             for &(px, py, _) in run.iter().filter(|p| marked && inside(p.1)) {
                 plot.marks.push(Mark {
                     style: kind,
-                    tone,
+                    shape: st.point_symbol.unwrap_or(kind),
+                    tone: st.point_color.unwrap_or(tone),
                     x: pct(px),
                     y: pct(py),
                 });
             }
         }
+        if st.point_values {
+            for (px, py, _) in runs.iter().flatten().filter(|p| inside(p.1)) {
+                let i = times.iter().enumerate().find(|(i, _)| (x(*i) - px).abs() < 1e-9);
+                if let Some(value) = i.and_then(|(_, t)| data[s].get(t).copied().flatten()) {
+                    plot.values.push((pct(*px), pct(*py), unit.number(value)));
+                }
+            }
+        }
         if !path.is_empty() {
             plot.lines.push(Path {
                 style: kind,
-                tone,
+                tone: st.line_color.unwrap_or(tone),
                 d: path,
                 width: st.width,
-                dash: st.dash,
+                dash: st.dash.clone(),
                 fill: None,
                 fade: false,
                 graded: st.graded,

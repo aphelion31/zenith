@@ -538,6 +538,12 @@ No data for this period	No hay datos para este periodo
 , line chart	, gráfico de líneas
 Threshold {}	Umbral {}
 Times in	Horas en
+Times in {}	Horas en {}
+{} more not listed	{} más sin mostrar
+{}, line chart with time running down	{}, gráfico de líneas con el tiempo hacia abajo
+Compare with	Comparar con
+{} against {}	{} frente a {}
+Only this	Solo esto
 UTC	UTC
 Hatched areas have no data.	Las zonas rayadas no tienen datos.
 Legend	Leyenda

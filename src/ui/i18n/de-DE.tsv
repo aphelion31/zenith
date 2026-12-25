@@ -538,6 +538,12 @@ No data for this period	Keine Daten für diesen Zeitraum
 , line chart	, Liniendiagramm
 Threshold {}	Schwellwert {}
 Times in	Zeiten in
+Times in {}	Zeiten in {}
+{} more not listed	{} weitere nicht aufgeführt
+{}, line chart with time running down	{}, Liniendiagramm mit nach unten laufender Zeit
+Compare with	Vergleichen mit
+{} against {}	{} gegenüber {}
+Only this	Nur dies
 UTC	UTC
 Hatched areas have no data.	Schraffierte Bereiche haben keine Daten.
 Legend	Legende
