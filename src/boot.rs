@@ -215,7 +215,7 @@ fn start_html(boot: &Value) -> String {
         .into_iter()
         .flatten()
         .filter_map(|a| a["filePath"].as_str())
-        .map(|path| format!("<script defer src=\"{path}\"></script>"))
+        .map(|path| format!("<script type=\"module\" src=\"{path}\"></script>"))
         .collect::<String>();
     format!(
         "<!doctype html><html lang=\"{language}\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Zenith</title><base href=\"{prefix}/\"><link rel=\"icon\" href=\"{prefix}/static/zenith-mark.svg\">{links}<link rel=\"stylesheet\" href=\"{theme_path}\"></head><body class=\"theme-{theme}\"><div id=\"reactRoot\"></div><script id=\"zenith-boot\" type=\"application/json\">{json}</script><script src=\"{prefix}/static/grafana-boot.js\"></script>{scripts}</body></html>"
