@@ -995,10 +995,10 @@
 /api/search	[].uid	string	done	
 /api/search	[].uri	string	done	
 /api/search	[].url	string	done	
-/api/search/sorting	description	string	done	
-/api/search/sorting	displayName	string	done	
-/api/search/sorting	meta	string	done	
-/api/search/sorting	name	string	done	
+/api/search/sorting	description	string	n/a	the real answer is a list under sortOptions, which Zenith has
+/api/search/sorting	displayName	string	n/a	the real answer is a list under sortOptions, which Zenith has
+/api/search/sorting	meta	string	n/a	the real answer is a list under sortOptions, which Zenith has
+/api/search/sorting	name	string	n/a	the real answer is a list under sortOptions, which Zenith has
 /api/serviceaccounts/search	page	integer	done	
 /api/serviceaccounts/search	perPage	integer	done	
 /api/serviceaccounts/search	serviceAccounts	array	done	
@@ -1288,14 +1288,14 @@
 /api/v1/provisioning/alert-rules	[].uid	string	done	
 /api/v1/provisioning/alert-rules	[].updated	string	done	
 /api/v1/provisioning/alert-rules/export	apiVersion	integer	done	
-/api/v1/provisioning/alert-rules/export	contactPoints	array	done	
-/api/v1/provisioning/alert-rules/export	contactPoints[].name	string	done	
-/api/v1/provisioning/alert-rules/export	contactPoints[].orgId	integer	done	
-/api/v1/provisioning/alert-rules/export	contactPoints[].receivers	array	done	
-/api/v1/provisioning/alert-rules/export	contactPoints[].receivers[].disableResolveMessage	boolean	done	
-/api/v1/provisioning/alert-rules/export	contactPoints[].receivers[].settings	object	done	
-/api/v1/provisioning/alert-rules/export	contactPoints[].receivers[].type	string	done	
-/api/v1/provisioning/alert-rules/export	contactPoints[].receivers[].uid	string	done	
+/api/v1/provisioning/alert-rules/export	contactPoints	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	contactPoints[].name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	contactPoints[].orgId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	contactPoints[].receivers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	contactPoints[].receivers[].disableResolveMessage	boolean	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	contactPoints[].receivers[].settings	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	contactPoints[].receivers[].type	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	contactPoints[].receivers[].uid	string	n/a	the four exports share one file type, each holds only its own part
 /api/v1/provisioning/alert-rules/export	groups	array	done	
 /api/v1/provisioning/alert-rules/export	groups[].folder	string	done	
 /api/v1/provisioning/alert-rules/export	groups[].interval	integer	done	
@@ -1318,43 +1318,43 @@
 /api/v1/provisioning/alert-rules/export	groups[].rules[].record	object	done	
 /api/v1/provisioning/alert-rules/export	groups[].rules[].title	string	done	
 /api/v1/provisioning/alert-rules/export	groups[].rules[].uid	string	done	
-/api/v1/provisioning/alert-rules/export	muteTimes	array	done	
-/api/v1/provisioning/alert-rules/export	muteTimes[].name	string	done	
-/api/v1/provisioning/alert-rules/export	muteTimes[].orgId	integer	done	
-/api/v1/provisioning/alert-rules/export	muteTimes[].time_intervals	array	done	
-/api/v1/provisioning/alert-rules/export	muteTimes[].time_intervals[].name	string	done	
-/api/v1/provisioning/alert-rules/export	muteTimes[].time_intervals[].time_intervals	array	done	
-/api/v1/provisioning/alert-rules/export	policies	array	done	
-/api/v1/provisioning/alert-rules/export	policies[].active_time_intervals	array	done	
-/api/v1/provisioning/alert-rules/export	policies[].continue	boolean	done	
-/api/v1/provisioning/alert-rules/export	policies[].group_by	array	done	
-/api/v1/provisioning/alert-rules/export	policies[].group_interval	string	done	
-/api/v1/provisioning/alert-rules/export	policies[].group_wait	string	done	
-/api/v1/provisioning/alert-rules/export	policies[].match	object	done	
-/api/v1/provisioning/alert-rules/export	policies[].match_re	object	done	
-/api/v1/provisioning/alert-rules/export	policies[].matchers	array	done	
-/api/v1/provisioning/alert-rules/export	policies[].matchers[].Name	string	done	
-/api/v1/provisioning/alert-rules/export	policies[].matchers[].Type	integer	done	
-/api/v1/provisioning/alert-rules/export	policies[].matchers[].Value	string	done	
-/api/v1/provisioning/alert-rules/export	policies[].mute_time_intervals	array	done	
-/api/v1/provisioning/alert-rules/export	policies[].object_matchers	array	done	
-/api/v1/provisioning/alert-rules/export	policies[].orgId	integer	done	
-/api/v1/provisioning/alert-rules/export	policies[].receiver	string	done	
-/api/v1/provisioning/alert-rules/export	policies[].repeat_interval	string	done	
-/api/v1/provisioning/alert-rules/export	policies[].routes	array	done	
-/api/v1/provisioning/alert-rules/export	policies[].routes[].active_time_intervals	array	done	
-/api/v1/provisioning/alert-rules/export	policies[].routes[].continue	boolean	done	
-/api/v1/provisioning/alert-rules/export	policies[].routes[].group_by	array	done	
-/api/v1/provisioning/alert-rules/export	policies[].routes[].group_interval	string	done	
-/api/v1/provisioning/alert-rules/export	policies[].routes[].group_wait	string	done	
-/api/v1/provisioning/alert-rules/export	policies[].routes[].match	object	done	
-/api/v1/provisioning/alert-rules/export	policies[].routes[].match_re	object	done	
-/api/v1/provisioning/alert-rules/export	policies[].routes[].matchers	array	done	
-/api/v1/provisioning/alert-rules/export	policies[].routes[].mute_time_intervals	array	done	
-/api/v1/provisioning/alert-rules/export	policies[].routes[].object_matchers	array	done	
-/api/v1/provisioning/alert-rules/export	policies[].routes[].receiver	string	done	
-/api/v1/provisioning/alert-rules/export	policies[].routes[].repeat_interval	string	done	
-/api/v1/provisioning/alert-rules/export	policies[].routes[].routes	array	done	
+/api/v1/provisioning/alert-rules/export	muteTimes	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	muteTimes[].name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	muteTimes[].orgId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	muteTimes[].time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	muteTimes[].time_intervals[].name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	muteTimes[].time_intervals[].time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].active_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].continue	boolean	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].group_by	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].group_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].group_wait	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].match	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].match_re	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].matchers[].Name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].matchers[].Type	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].matchers[].Value	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].mute_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].object_matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].orgId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].receiver	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].repeat_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].routes	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].routes[].active_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].routes[].continue	boolean	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].routes[].group_by	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].routes[].group_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].routes[].group_wait	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].routes[].match	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].routes[].match_re	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].routes[].matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].routes[].mute_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].routes[].object_matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].routes[].receiver	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].routes[].repeat_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].routes[].routes	array	n/a	the four exports share one file type, each holds only its own part
 /api/v1/provisioning/alert-rules/{uid}	annotations	object	done	
 /api/v1/provisioning/alert-rules/{uid}	condition	string	done	
 /api/v1/provisioning/alert-rules/{uid}	data	array	done	
@@ -1394,14 +1394,14 @@
 /api/v1/provisioning/alert-rules/{uid}	uid	string	done	
 /api/v1/provisioning/alert-rules/{uid}	updated	string	done	
 /api/v1/provisioning/alert-rules/{uid}/export	apiVersion	integer	done	
-/api/v1/provisioning/alert-rules/{uid}/export	contactPoints	array	done	
-/api/v1/provisioning/alert-rules/{uid}/export	contactPoints[].name	string	done	
-/api/v1/provisioning/alert-rules/{uid}/export	contactPoints[].orgId	integer	done	
-/api/v1/provisioning/alert-rules/{uid}/export	contactPoints[].receivers	array	done	
-/api/v1/provisioning/alert-rules/{uid}/export	contactPoints[].receivers[].disableResolveMessage	boolean	done	
-/api/v1/provisioning/alert-rules/{uid}/export	contactPoints[].receivers[].settings	object	done	
-/api/v1/provisioning/alert-rules/{uid}/export	contactPoints[].receivers[].type	string	done	
-/api/v1/provisioning/alert-rules/{uid}/export	contactPoints[].receivers[].uid	string	done	
+/api/v1/provisioning/alert-rules/{uid}/export	contactPoints	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	contactPoints[].name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	contactPoints[].orgId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	contactPoints[].receivers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	contactPoints[].receivers[].disableResolveMessage	boolean	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	contactPoints[].receivers[].settings	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	contactPoints[].receivers[].type	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	contactPoints[].receivers[].uid	string	n/a	the four exports share one file type, each holds only its own part
 /api/v1/provisioning/alert-rules/{uid}/export	groups	array	done	
 /api/v1/provisioning/alert-rules/{uid}/export	groups[].folder	string	done	
 /api/v1/provisioning/alert-rules/{uid}/export	groups[].interval	integer	done	
@@ -1424,43 +1424,43 @@
 /api/v1/provisioning/alert-rules/{uid}/export	groups[].rules[].record	object	done	
 /api/v1/provisioning/alert-rules/{uid}/export	groups[].rules[].title	string	done	
 /api/v1/provisioning/alert-rules/{uid}/export	groups[].rules[].uid	string	done	
-/api/v1/provisioning/alert-rules/{uid}/export	muteTimes	array	done	
-/api/v1/provisioning/alert-rules/{uid}/export	muteTimes[].name	string	done	
-/api/v1/provisioning/alert-rules/{uid}/export	muteTimes[].orgId	integer	done	
-/api/v1/provisioning/alert-rules/{uid}/export	muteTimes[].time_intervals	array	done	
-/api/v1/provisioning/alert-rules/{uid}/export	muteTimes[].time_intervals[].name	string	done	
-/api/v1/provisioning/alert-rules/{uid}/export	muteTimes[].time_intervals[].time_intervals	array	done	
-/api/v1/provisioning/alert-rules/{uid}/export	policies	array	done	
-/api/v1/provisioning/alert-rules/{uid}/export	policies[].active_time_intervals	array	done	
-/api/v1/provisioning/alert-rules/{uid}/export	policies[].continue	boolean	done	
-/api/v1/provisioning/alert-rules/{uid}/export	policies[].group_by	array	done	
-/api/v1/provisioning/alert-rules/{uid}/export	policies[].group_interval	string	done	
-/api/v1/provisioning/alert-rules/{uid}/export	policies[].group_wait	string	done	
-/api/v1/provisioning/alert-rules/{uid}/export	policies[].match	object	done	
-/api/v1/provisioning/alert-rules/{uid}/export	policies[].match_re	object	done	
-/api/v1/provisioning/alert-rules/{uid}/export	policies[].matchers	array	done	
-/api/v1/provisioning/alert-rules/{uid}/export	policies[].matchers[].Name	string	done	
-/api/v1/provisioning/alert-rules/{uid}/export	policies[].matchers[].Type	integer	done	
-/api/v1/provisioning/alert-rules/{uid}/export	policies[].matchers[].Value	string	done	
-/api/v1/provisioning/alert-rules/{uid}/export	policies[].mute_time_intervals	array	done	
-/api/v1/provisioning/alert-rules/{uid}/export	policies[].object_matchers	array	done	
-/api/v1/provisioning/alert-rules/{uid}/export	policies[].orgId	integer	done	
-/api/v1/provisioning/alert-rules/{uid}/export	policies[].receiver	string	done	
-/api/v1/provisioning/alert-rules/{uid}/export	policies[].repeat_interval	string	done	
-/api/v1/provisioning/alert-rules/{uid}/export	policies[].routes	array	done	
-/api/v1/provisioning/alert-rules/{uid}/export	policies[].routes[].active_time_intervals	array	done	
-/api/v1/provisioning/alert-rules/{uid}/export	policies[].routes[].continue	boolean	done	
-/api/v1/provisioning/alert-rules/{uid}/export	policies[].routes[].group_by	array	done	
-/api/v1/provisioning/alert-rules/{uid}/export	policies[].routes[].group_interval	string	done	
-/api/v1/provisioning/alert-rules/{uid}/export	policies[].routes[].group_wait	string	done	
-/api/v1/provisioning/alert-rules/{uid}/export	policies[].routes[].match	object	done	
-/api/v1/provisioning/alert-rules/{uid}/export	policies[].routes[].match_re	object	done	
-/api/v1/provisioning/alert-rules/{uid}/export	policies[].routes[].matchers	array	done	
-/api/v1/provisioning/alert-rules/{uid}/export	policies[].routes[].mute_time_intervals	array	done	
-/api/v1/provisioning/alert-rules/{uid}/export	policies[].routes[].object_matchers	array	done	
-/api/v1/provisioning/alert-rules/{uid}/export	policies[].routes[].receiver	string	done	
-/api/v1/provisioning/alert-rules/{uid}/export	policies[].routes[].repeat_interval	string	done	
-/api/v1/provisioning/alert-rules/{uid}/export	policies[].routes[].routes	array	done	
+/api/v1/provisioning/alert-rules/{uid}/export	muteTimes	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	muteTimes[].name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	muteTimes[].orgId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	muteTimes[].time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	muteTimes[].time_intervals[].name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	muteTimes[].time_intervals[].time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].active_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].continue	boolean	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].group_by	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].group_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].group_wait	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].match	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].match_re	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].matchers[].Name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].matchers[].Type	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].matchers[].Value	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].mute_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].object_matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].orgId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].receiver	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].repeat_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].routes	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].routes[].active_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].routes[].continue	boolean	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].routes[].group_by	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].routes[].group_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].routes[].group_wait	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].routes[].match	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].routes[].match_re	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].routes[].matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].routes[].mute_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].routes[].object_matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].routes[].receiver	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].routes[].repeat_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].routes[].routes	array	n/a	the four exports share one file type, each holds only its own part
 /api/v1/provisioning/contact-points	[].disableResolveMessage	boolean	done	
 /api/v1/provisioning/contact-points	[].name	string	done	
 /api/v1/provisioning/contact-points	[].provenance	string	done	
@@ -1476,65 +1476,65 @@
 /api/v1/provisioning/contact-points/export	contactPoints[].receivers[].settings	object	done	
 /api/v1/provisioning/contact-points/export	contactPoints[].receivers[].type	string	done	
 /api/v1/provisioning/contact-points/export	contactPoints[].receivers[].uid	string	done	
-/api/v1/provisioning/contact-points/export	groups	array	done	
-/api/v1/provisioning/contact-points/export	groups[].folder	string	done	
-/api/v1/provisioning/contact-points/export	groups[].interval	integer	done	
-/api/v1/provisioning/contact-points/export	groups[].name	string	done	
-/api/v1/provisioning/contact-points/export	groups[].orgId	integer	done	
-/api/v1/provisioning/contact-points/export	groups[].rules	array	done	
-/api/v1/provisioning/contact-points/export	groups[].rules[].annotations	object	done	
-/api/v1/provisioning/contact-points/export	groups[].rules[].condition	string	done	
-/api/v1/provisioning/contact-points/export	groups[].rules[].dashboardUid	string	done	
-/api/v1/provisioning/contact-points/export	groups[].rules[].data	array	done	
-/api/v1/provisioning/contact-points/export	groups[].rules[].execErrState	string	done	
-/api/v1/provisioning/contact-points/export	groups[].rules[].for	integer	done	
-/api/v1/provisioning/contact-points/export	groups[].rules[].isPaused	boolean	done	
-/api/v1/provisioning/contact-points/export	groups[].rules[].keepFiringFor	integer	done	
-/api/v1/provisioning/contact-points/export	groups[].rules[].labels	object	done	
-/api/v1/provisioning/contact-points/export	groups[].rules[].missing_series_evals_to_resolve	integer	done	
-/api/v1/provisioning/contact-points/export	groups[].rules[].noDataState	string	done	
-/api/v1/provisioning/contact-points/export	groups[].rules[].notification_settings	object	done	
-/api/v1/provisioning/contact-points/export	groups[].rules[].panelId	integer	done	
-/api/v1/provisioning/contact-points/export	groups[].rules[].record	object	done	
-/api/v1/provisioning/contact-points/export	groups[].rules[].title	string	done	
-/api/v1/provisioning/contact-points/export	groups[].rules[].uid	string	done	
-/api/v1/provisioning/contact-points/export	muteTimes	array	done	
-/api/v1/provisioning/contact-points/export	muteTimes[].name	string	done	
-/api/v1/provisioning/contact-points/export	muteTimes[].orgId	integer	done	
-/api/v1/provisioning/contact-points/export	muteTimes[].time_intervals	array	done	
-/api/v1/provisioning/contact-points/export	muteTimes[].time_intervals[].name	string	done	
-/api/v1/provisioning/contact-points/export	muteTimes[].time_intervals[].time_intervals	array	done	
-/api/v1/provisioning/contact-points/export	policies	array	done	
-/api/v1/provisioning/contact-points/export	policies[].active_time_intervals	array	done	
-/api/v1/provisioning/contact-points/export	policies[].continue	boolean	done	
-/api/v1/provisioning/contact-points/export	policies[].group_by	array	done	
-/api/v1/provisioning/contact-points/export	policies[].group_interval	string	done	
-/api/v1/provisioning/contact-points/export	policies[].group_wait	string	done	
-/api/v1/provisioning/contact-points/export	policies[].match	object	done	
-/api/v1/provisioning/contact-points/export	policies[].match_re	object	done	
-/api/v1/provisioning/contact-points/export	policies[].matchers	array	done	
-/api/v1/provisioning/contact-points/export	policies[].matchers[].Name	string	done	
-/api/v1/provisioning/contact-points/export	policies[].matchers[].Type	integer	done	
-/api/v1/provisioning/contact-points/export	policies[].matchers[].Value	string	done	
-/api/v1/provisioning/contact-points/export	policies[].mute_time_intervals	array	done	
-/api/v1/provisioning/contact-points/export	policies[].object_matchers	array	done	
-/api/v1/provisioning/contact-points/export	policies[].orgId	integer	done	
-/api/v1/provisioning/contact-points/export	policies[].receiver	string	done	
-/api/v1/provisioning/contact-points/export	policies[].repeat_interval	string	done	
-/api/v1/provisioning/contact-points/export	policies[].routes	array	done	
-/api/v1/provisioning/contact-points/export	policies[].routes[].active_time_intervals	array	done	
-/api/v1/provisioning/contact-points/export	policies[].routes[].continue	boolean	done	
-/api/v1/provisioning/contact-points/export	policies[].routes[].group_by	array	done	
-/api/v1/provisioning/contact-points/export	policies[].routes[].group_interval	string	done	
-/api/v1/provisioning/contact-points/export	policies[].routes[].group_wait	string	done	
-/api/v1/provisioning/contact-points/export	policies[].routes[].match	object	done	
-/api/v1/provisioning/contact-points/export	policies[].routes[].match_re	object	done	
-/api/v1/provisioning/contact-points/export	policies[].routes[].matchers	array	done	
-/api/v1/provisioning/contact-points/export	policies[].routes[].mute_time_intervals	array	done	
-/api/v1/provisioning/contact-points/export	policies[].routes[].object_matchers	array	done	
-/api/v1/provisioning/contact-points/export	policies[].routes[].receiver	string	done	
-/api/v1/provisioning/contact-points/export	policies[].routes[].repeat_interval	string	done	
-/api/v1/provisioning/contact-points/export	policies[].routes[].routes	array	done	
+/api/v1/provisioning/contact-points/export	groups	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	groups[].folder	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	groups[].interval	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	groups[].name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	groups[].orgId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	groups[].rules	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	groups[].rules[].annotations	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	groups[].rules[].condition	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	groups[].rules[].dashboardUid	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	groups[].rules[].data	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	groups[].rules[].execErrState	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	groups[].rules[].for	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	groups[].rules[].isPaused	boolean	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	groups[].rules[].keepFiringFor	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	groups[].rules[].labels	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	groups[].rules[].missing_series_evals_to_resolve	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	groups[].rules[].noDataState	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	groups[].rules[].notification_settings	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	groups[].rules[].panelId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	groups[].rules[].record	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	groups[].rules[].title	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	groups[].rules[].uid	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	muteTimes	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	muteTimes[].name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	muteTimes[].orgId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	muteTimes[].time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	muteTimes[].time_intervals[].name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	muteTimes[].time_intervals[].time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].active_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].continue	boolean	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].group_by	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].group_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].group_wait	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].match	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].match_re	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].matchers[].Name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].matchers[].Type	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].matchers[].Value	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].mute_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].object_matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].orgId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].receiver	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].repeat_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].routes	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].routes[].active_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].routes[].continue	boolean	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].routes[].group_by	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].routes[].group_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].routes[].group_wait	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].routes[].match	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].routes[].match_re	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].routes[].matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].routes[].mute_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].routes[].object_matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].routes[].receiver	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].routes[].repeat_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].routes[].routes	array	n/a	the four exports share one file type, each holds only its own part
 /api/v1/provisioning/folder/{folder}/rule-groups/{group}	folderUid	string	done	
 /api/v1/provisioning/folder/{folder}/rule-groups/{group}	interval	integer	done	
 /api/v1/provisioning/folder/{folder}/rule-groups/{group}	rules	array	done	
@@ -1576,14 +1576,14 @@
 /api/v1/provisioning/folder/{folder}/rule-groups/{group}	rules[].updated	string	done	
 /api/v1/provisioning/folder/{folder}/rule-groups/{group}	title	string	done	
 /api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	apiVersion	integer	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	contactPoints	array	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	contactPoints[].name	string	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	contactPoints[].orgId	integer	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	contactPoints[].receivers	array	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	contactPoints[].receivers[].disableResolveMessage	boolean	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	contactPoints[].receivers[].settings	object	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	contactPoints[].receivers[].type	string	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	contactPoints[].receivers[].uid	string	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	contactPoints	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	contactPoints[].name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	contactPoints[].orgId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	contactPoints[].receivers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	contactPoints[].receivers[].disableResolveMessage	boolean	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	contactPoints[].receivers[].settings	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	contactPoints[].receivers[].type	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	contactPoints[].receivers[].uid	string	n/a	the four exports share one file type, each holds only its own part
 /api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups	array	done	
 /api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups[].folder	string	done	
 /api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups[].interval	integer	done	
@@ -1606,187 +1606,187 @@
 /api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups[].rules[].record	object	done	
 /api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups[].rules[].title	string	done	
 /api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups[].rules[].uid	string	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	muteTimes	array	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	muteTimes[].name	string	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	muteTimes[].orgId	integer	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	muteTimes[].time_intervals	array	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	muteTimes[].time_intervals[].name	string	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	muteTimes[].time_intervals[].time_intervals	array	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies	array	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].active_time_intervals	array	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].continue	boolean	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].group_by	array	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].group_interval	string	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].group_wait	string	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].match	object	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].match_re	object	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].matchers	array	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].matchers[].Name	string	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].matchers[].Type	integer	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].matchers[].Value	string	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].mute_time_intervals	array	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].object_matchers	array	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].orgId	integer	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].receiver	string	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].repeat_interval	string	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].routes	array	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].routes[].active_time_intervals	array	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].routes[].continue	boolean	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].routes[].group_by	array	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].routes[].group_interval	string	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].routes[].group_wait	string	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].routes[].match	object	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].routes[].match_re	object	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].routes[].matchers	array	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].routes[].mute_time_intervals	array	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].routes[].object_matchers	array	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].routes[].receiver	string	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].routes[].repeat_interval	string	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].routes[].routes	array	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	muteTimes	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	muteTimes[].name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	muteTimes[].orgId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	muteTimes[].time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	muteTimes[].time_intervals[].name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	muteTimes[].time_intervals[].time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].active_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].continue	boolean	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].group_by	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].group_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].group_wait	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].match	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].match_re	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].matchers[].Name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].matchers[].Type	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].matchers[].Value	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].mute_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].object_matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].orgId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].receiver	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].repeat_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].routes	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].routes[].active_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].routes[].continue	boolean	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].routes[].group_by	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].routes[].group_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].routes[].group_wait	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].routes[].match	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].routes[].match_re	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].routes[].matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].routes[].mute_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].routes[].object_matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].routes[].receiver	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].routes[].repeat_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].routes[].routes	array	n/a	the four exports share one file type, each holds only its own part
 /api/v1/provisioning/mute-timings	[].name	string	done	
 /api/v1/provisioning/mute-timings	[].time_intervals	array	done	
 /api/v1/provisioning/mute-timings	[].time_intervals[].name	string	done	
 /api/v1/provisioning/mute-timings	[].time_intervals[].time_intervals	array	done	
 /api/v1/provisioning/mute-timings/export	apiVersion	integer	done	
-/api/v1/provisioning/mute-timings/export	contactPoints	array	done	
-/api/v1/provisioning/mute-timings/export	contactPoints[].name	string	done	
-/api/v1/provisioning/mute-timings/export	contactPoints[].orgId	integer	done	
-/api/v1/provisioning/mute-timings/export	contactPoints[].receivers	array	done	
-/api/v1/provisioning/mute-timings/export	contactPoints[].receivers[].disableResolveMessage	boolean	done	
-/api/v1/provisioning/mute-timings/export	contactPoints[].receivers[].settings	object	done	
-/api/v1/provisioning/mute-timings/export	contactPoints[].receivers[].type	string	done	
-/api/v1/provisioning/mute-timings/export	contactPoints[].receivers[].uid	string	done	
-/api/v1/provisioning/mute-timings/export	groups	array	done	
-/api/v1/provisioning/mute-timings/export	groups[].folder	string	done	
-/api/v1/provisioning/mute-timings/export	groups[].interval	integer	done	
-/api/v1/provisioning/mute-timings/export	groups[].name	string	done	
-/api/v1/provisioning/mute-timings/export	groups[].orgId	integer	done	
-/api/v1/provisioning/mute-timings/export	groups[].rules	array	done	
-/api/v1/provisioning/mute-timings/export	groups[].rules[].annotations	object	done	
-/api/v1/provisioning/mute-timings/export	groups[].rules[].condition	string	done	
-/api/v1/provisioning/mute-timings/export	groups[].rules[].dashboardUid	string	done	
-/api/v1/provisioning/mute-timings/export	groups[].rules[].data	array	done	
-/api/v1/provisioning/mute-timings/export	groups[].rules[].execErrState	string	done	
-/api/v1/provisioning/mute-timings/export	groups[].rules[].for	integer	done	
-/api/v1/provisioning/mute-timings/export	groups[].rules[].isPaused	boolean	done	
-/api/v1/provisioning/mute-timings/export	groups[].rules[].keepFiringFor	integer	done	
-/api/v1/provisioning/mute-timings/export	groups[].rules[].labels	object	done	
-/api/v1/provisioning/mute-timings/export	groups[].rules[].missing_series_evals_to_resolve	integer	done	
-/api/v1/provisioning/mute-timings/export	groups[].rules[].noDataState	string	done	
-/api/v1/provisioning/mute-timings/export	groups[].rules[].notification_settings	object	done	
-/api/v1/provisioning/mute-timings/export	groups[].rules[].panelId	integer	done	
-/api/v1/provisioning/mute-timings/export	groups[].rules[].record	object	done	
-/api/v1/provisioning/mute-timings/export	groups[].rules[].title	string	done	
-/api/v1/provisioning/mute-timings/export	groups[].rules[].uid	string	done	
+/api/v1/provisioning/mute-timings/export	contactPoints	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	contactPoints[].name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	contactPoints[].orgId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	contactPoints[].receivers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	contactPoints[].receivers[].disableResolveMessage	boolean	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	contactPoints[].receivers[].settings	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	contactPoints[].receivers[].type	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	contactPoints[].receivers[].uid	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	groups	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	groups[].folder	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	groups[].interval	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	groups[].name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	groups[].orgId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	groups[].rules	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	groups[].rules[].annotations	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	groups[].rules[].condition	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	groups[].rules[].dashboardUid	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	groups[].rules[].data	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	groups[].rules[].execErrState	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	groups[].rules[].for	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	groups[].rules[].isPaused	boolean	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	groups[].rules[].keepFiringFor	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	groups[].rules[].labels	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	groups[].rules[].missing_series_evals_to_resolve	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	groups[].rules[].noDataState	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	groups[].rules[].notification_settings	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	groups[].rules[].panelId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	groups[].rules[].record	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	groups[].rules[].title	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	groups[].rules[].uid	string	n/a	the four exports share one file type, each holds only its own part
 /api/v1/provisioning/mute-timings/export	muteTimes	array	done	
 /api/v1/provisioning/mute-timings/export	muteTimes[].name	string	done	
 /api/v1/provisioning/mute-timings/export	muteTimes[].orgId	integer	done	
 /api/v1/provisioning/mute-timings/export	muteTimes[].time_intervals	array	done	
 /api/v1/provisioning/mute-timings/export	muteTimes[].time_intervals[].name	string	done	
 /api/v1/provisioning/mute-timings/export	muteTimes[].time_intervals[].time_intervals	array	done	
-/api/v1/provisioning/mute-timings/export	policies	array	done	
-/api/v1/provisioning/mute-timings/export	policies[].active_time_intervals	array	done	
-/api/v1/provisioning/mute-timings/export	policies[].continue	boolean	done	
-/api/v1/provisioning/mute-timings/export	policies[].group_by	array	done	
-/api/v1/provisioning/mute-timings/export	policies[].group_interval	string	done	
-/api/v1/provisioning/mute-timings/export	policies[].group_wait	string	done	
-/api/v1/provisioning/mute-timings/export	policies[].match	object	done	
-/api/v1/provisioning/mute-timings/export	policies[].match_re	object	done	
-/api/v1/provisioning/mute-timings/export	policies[].matchers	array	done	
-/api/v1/provisioning/mute-timings/export	policies[].matchers[].Name	string	done	
-/api/v1/provisioning/mute-timings/export	policies[].matchers[].Type	integer	done	
-/api/v1/provisioning/mute-timings/export	policies[].matchers[].Value	string	done	
-/api/v1/provisioning/mute-timings/export	policies[].mute_time_intervals	array	done	
-/api/v1/provisioning/mute-timings/export	policies[].object_matchers	array	done	
-/api/v1/provisioning/mute-timings/export	policies[].orgId	integer	done	
-/api/v1/provisioning/mute-timings/export	policies[].receiver	string	done	
-/api/v1/provisioning/mute-timings/export	policies[].repeat_interval	string	done	
-/api/v1/provisioning/mute-timings/export	policies[].routes	array	done	
-/api/v1/provisioning/mute-timings/export	policies[].routes[].active_time_intervals	array	done	
-/api/v1/provisioning/mute-timings/export	policies[].routes[].continue	boolean	done	
-/api/v1/provisioning/mute-timings/export	policies[].routes[].group_by	array	done	
-/api/v1/provisioning/mute-timings/export	policies[].routes[].group_interval	string	done	
-/api/v1/provisioning/mute-timings/export	policies[].routes[].group_wait	string	done	
-/api/v1/provisioning/mute-timings/export	policies[].routes[].match	object	done	
-/api/v1/provisioning/mute-timings/export	policies[].routes[].match_re	object	done	
-/api/v1/provisioning/mute-timings/export	policies[].routes[].matchers	array	done	
-/api/v1/provisioning/mute-timings/export	policies[].routes[].mute_time_intervals	array	done	
-/api/v1/provisioning/mute-timings/export	policies[].routes[].object_matchers	array	done	
-/api/v1/provisioning/mute-timings/export	policies[].routes[].receiver	string	done	
-/api/v1/provisioning/mute-timings/export	policies[].routes[].repeat_interval	string	done	
-/api/v1/provisioning/mute-timings/export	policies[].routes[].routes	array	done	
+/api/v1/provisioning/mute-timings/export	policies	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].active_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].continue	boolean	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].group_by	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].group_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].group_wait	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].match	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].match_re	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].matchers[].Name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].matchers[].Type	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].matchers[].Value	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].mute_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].object_matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].orgId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].receiver	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].repeat_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].routes	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].routes[].active_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].routes[].continue	boolean	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].routes[].group_by	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].routes[].group_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].routes[].group_wait	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].routes[].match	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].routes[].match_re	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].routes[].matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].routes[].mute_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].routes[].object_matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].routes[].receiver	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].routes[].repeat_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].routes[].routes	array	n/a	the four exports share one file type, each holds only its own part
 /api/v1/provisioning/mute-timings/{name}	name	string	done	
 /api/v1/provisioning/mute-timings/{name}	time_intervals	array	done	
 /api/v1/provisioning/mute-timings/{name}	time_intervals[].name	string	done	
 /api/v1/provisioning/mute-timings/{name}	time_intervals[].time_intervals	array	done	
 /api/v1/provisioning/mute-timings/{name}/export	apiVersion	integer	done	
-/api/v1/provisioning/mute-timings/{name}/export	contactPoints	array	done	
-/api/v1/provisioning/mute-timings/{name}/export	contactPoints[].name	string	done	
-/api/v1/provisioning/mute-timings/{name}/export	contactPoints[].orgId	integer	done	
-/api/v1/provisioning/mute-timings/{name}/export	contactPoints[].receivers	array	done	
-/api/v1/provisioning/mute-timings/{name}/export	contactPoints[].receivers[].disableResolveMessage	boolean	done	
-/api/v1/provisioning/mute-timings/{name}/export	contactPoints[].receivers[].settings	object	done	
-/api/v1/provisioning/mute-timings/{name}/export	contactPoints[].receivers[].type	string	done	
-/api/v1/provisioning/mute-timings/{name}/export	contactPoints[].receivers[].uid	string	done	
-/api/v1/provisioning/mute-timings/{name}/export	groups	array	done	
-/api/v1/provisioning/mute-timings/{name}/export	groups[].folder	string	done	
-/api/v1/provisioning/mute-timings/{name}/export	groups[].interval	integer	done	
-/api/v1/provisioning/mute-timings/{name}/export	groups[].name	string	done	
-/api/v1/provisioning/mute-timings/{name}/export	groups[].orgId	integer	done	
-/api/v1/provisioning/mute-timings/{name}/export	groups[].rules	array	done	
-/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].annotations	object	done	
-/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].condition	string	done	
-/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].dashboardUid	string	done	
-/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].data	array	done	
-/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].execErrState	string	done	
-/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].for	integer	done	
-/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].isPaused	boolean	done	
-/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].keepFiringFor	integer	done	
-/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].labels	object	done	
-/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].missing_series_evals_to_resolve	integer	done	
-/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].noDataState	string	done	
-/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].notification_settings	object	done	
-/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].panelId	integer	done	
-/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].record	object	done	
-/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].title	string	done	
-/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].uid	string	done	
+/api/v1/provisioning/mute-timings/{name}/export	contactPoints	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	contactPoints[].name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	contactPoints[].orgId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	contactPoints[].receivers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	contactPoints[].receivers[].disableResolveMessage	boolean	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	contactPoints[].receivers[].settings	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	contactPoints[].receivers[].type	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	contactPoints[].receivers[].uid	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	groups	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	groups[].folder	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	groups[].interval	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	groups[].name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	groups[].orgId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	groups[].rules	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].annotations	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].condition	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].dashboardUid	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].data	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].execErrState	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].for	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].isPaused	boolean	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].keepFiringFor	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].labels	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].missing_series_evals_to_resolve	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].noDataState	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].notification_settings	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].panelId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].record	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].title	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].uid	string	n/a	the four exports share one file type, each holds only its own part
 /api/v1/provisioning/mute-timings/{name}/export	muteTimes	array	done	
 /api/v1/provisioning/mute-timings/{name}/export	muteTimes[].name	string	done	
 /api/v1/provisioning/mute-timings/{name}/export	muteTimes[].orgId	integer	done	
 /api/v1/provisioning/mute-timings/{name}/export	muteTimes[].time_intervals	array	done	
 /api/v1/provisioning/mute-timings/{name}/export	muteTimes[].time_intervals[].name	string	done	
 /api/v1/provisioning/mute-timings/{name}/export	muteTimes[].time_intervals[].time_intervals	array	done	
-/api/v1/provisioning/mute-timings/{name}/export	policies	array	done	
-/api/v1/provisioning/mute-timings/{name}/export	policies[].active_time_intervals	array	done	
-/api/v1/provisioning/mute-timings/{name}/export	policies[].continue	boolean	done	
-/api/v1/provisioning/mute-timings/{name}/export	policies[].group_by	array	done	
-/api/v1/provisioning/mute-timings/{name}/export	policies[].group_interval	string	done	
-/api/v1/provisioning/mute-timings/{name}/export	policies[].group_wait	string	done	
-/api/v1/provisioning/mute-timings/{name}/export	policies[].match	object	done	
-/api/v1/provisioning/mute-timings/{name}/export	policies[].match_re	object	done	
-/api/v1/provisioning/mute-timings/{name}/export	policies[].matchers	array	done	
-/api/v1/provisioning/mute-timings/{name}/export	policies[].matchers[].Name	string	done	
-/api/v1/provisioning/mute-timings/{name}/export	policies[].matchers[].Type	integer	done	
-/api/v1/provisioning/mute-timings/{name}/export	policies[].matchers[].Value	string	done	
-/api/v1/provisioning/mute-timings/{name}/export	policies[].mute_time_intervals	array	done	
-/api/v1/provisioning/mute-timings/{name}/export	policies[].object_matchers	array	done	
-/api/v1/provisioning/mute-timings/{name}/export	policies[].orgId	integer	done	
-/api/v1/provisioning/mute-timings/{name}/export	policies[].receiver	string	done	
-/api/v1/provisioning/mute-timings/{name}/export	policies[].repeat_interval	string	done	
-/api/v1/provisioning/mute-timings/{name}/export	policies[].routes	array	done	
-/api/v1/provisioning/mute-timings/{name}/export	policies[].routes[].active_time_intervals	array	done	
-/api/v1/provisioning/mute-timings/{name}/export	policies[].routes[].continue	boolean	done	
-/api/v1/provisioning/mute-timings/{name}/export	policies[].routes[].group_by	array	done	
-/api/v1/provisioning/mute-timings/{name}/export	policies[].routes[].group_interval	string	done	
-/api/v1/provisioning/mute-timings/{name}/export	policies[].routes[].group_wait	string	done	
-/api/v1/provisioning/mute-timings/{name}/export	policies[].routes[].match	object	done	
-/api/v1/provisioning/mute-timings/{name}/export	policies[].routes[].match_re	object	done	
-/api/v1/provisioning/mute-timings/{name}/export	policies[].routes[].matchers	array	done	
-/api/v1/provisioning/mute-timings/{name}/export	policies[].routes[].mute_time_intervals	array	done	
-/api/v1/provisioning/mute-timings/{name}/export	policies[].routes[].object_matchers	array	done	
-/api/v1/provisioning/mute-timings/{name}/export	policies[].routes[].receiver	string	done	
-/api/v1/provisioning/mute-timings/{name}/export	policies[].routes[].repeat_interval	string	done	
-/api/v1/provisioning/mute-timings/{name}/export	policies[].routes[].routes	array	done	
+/api/v1/provisioning/mute-timings/{name}/export	policies	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].active_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].continue	boolean	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].group_by	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].group_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].group_wait	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].match	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].match_re	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].matchers[].Name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].matchers[].Type	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].matchers[].Value	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].mute_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].object_matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].orgId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].receiver	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].repeat_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].routes	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].routes[].active_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].routes[].continue	boolean	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].routes[].group_by	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].routes[].group_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].routes[].group_wait	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].routes[].match	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].routes[].match_re	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].routes[].matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].routes[].mute_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].routes[].object_matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].routes[].receiver	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].routes[].repeat_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].routes[].routes	array	n/a	the four exports share one file type, each holds only its own part
 /api/v1/provisioning/policies	active_time_intervals	array	done	
 /api/v1/provisioning/policies	continue	boolean	done	
 /api/v1/provisioning/policies	group_by	array	done	
@@ -1805,42 +1805,42 @@
 /api/v1/provisioning/policies	repeat_interval	string	done	
 /api/v1/provisioning/policies	routes	array	done	
 /api/v1/provisioning/policies/export	apiVersion	integer	done	
-/api/v1/provisioning/policies/export	contactPoints	array	done	
-/api/v1/provisioning/policies/export	contactPoints[].name	string	done	
-/api/v1/provisioning/policies/export	contactPoints[].orgId	integer	done	
-/api/v1/provisioning/policies/export	contactPoints[].receivers	array	done	
-/api/v1/provisioning/policies/export	contactPoints[].receivers[].disableResolveMessage	boolean	done	
-/api/v1/provisioning/policies/export	contactPoints[].receivers[].settings	object	done	
-/api/v1/provisioning/policies/export	contactPoints[].receivers[].type	string	done	
-/api/v1/provisioning/policies/export	contactPoints[].receivers[].uid	string	done	
-/api/v1/provisioning/policies/export	groups	array	done	
-/api/v1/provisioning/policies/export	groups[].folder	string	done	
-/api/v1/provisioning/policies/export	groups[].interval	integer	done	
-/api/v1/provisioning/policies/export	groups[].name	string	done	
-/api/v1/provisioning/policies/export	groups[].orgId	integer	done	
-/api/v1/provisioning/policies/export	groups[].rules	array	done	
-/api/v1/provisioning/policies/export	groups[].rules[].annotations	object	done	
-/api/v1/provisioning/policies/export	groups[].rules[].condition	string	done	
-/api/v1/provisioning/policies/export	groups[].rules[].dashboardUid	string	done	
-/api/v1/provisioning/policies/export	groups[].rules[].data	array	done	
-/api/v1/provisioning/policies/export	groups[].rules[].execErrState	string	done	
-/api/v1/provisioning/policies/export	groups[].rules[].for	integer	done	
-/api/v1/provisioning/policies/export	groups[].rules[].isPaused	boolean	done	
-/api/v1/provisioning/policies/export	groups[].rules[].keepFiringFor	integer	done	
-/api/v1/provisioning/policies/export	groups[].rules[].labels	object	done	
-/api/v1/provisioning/policies/export	groups[].rules[].missing_series_evals_to_resolve	integer	done	
-/api/v1/provisioning/policies/export	groups[].rules[].noDataState	string	done	
-/api/v1/provisioning/policies/export	groups[].rules[].notification_settings	object	done	
-/api/v1/provisioning/policies/export	groups[].rules[].panelId	integer	done	
-/api/v1/provisioning/policies/export	groups[].rules[].record	object	done	
-/api/v1/provisioning/policies/export	groups[].rules[].title	string	done	
-/api/v1/provisioning/policies/export	groups[].rules[].uid	string	done	
-/api/v1/provisioning/policies/export	muteTimes	array	done	
-/api/v1/provisioning/policies/export	muteTimes[].name	string	done	
-/api/v1/provisioning/policies/export	muteTimes[].orgId	integer	done	
-/api/v1/provisioning/policies/export	muteTimes[].time_intervals	array	done	
-/api/v1/provisioning/policies/export	muteTimes[].time_intervals[].name	string	done	
-/api/v1/provisioning/policies/export	muteTimes[].time_intervals[].time_intervals	array	done	
+/api/v1/provisioning/policies/export	contactPoints	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	contactPoints[].name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	contactPoints[].orgId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	contactPoints[].receivers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	contactPoints[].receivers[].disableResolveMessage	boolean	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	contactPoints[].receivers[].settings	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	contactPoints[].receivers[].type	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	contactPoints[].receivers[].uid	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	groups	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	groups[].folder	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	groups[].interval	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	groups[].name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	groups[].orgId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	groups[].rules	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	groups[].rules[].annotations	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	groups[].rules[].condition	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	groups[].rules[].dashboardUid	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	groups[].rules[].data	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	groups[].rules[].execErrState	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	groups[].rules[].for	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	groups[].rules[].isPaused	boolean	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	groups[].rules[].keepFiringFor	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	groups[].rules[].labels	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	groups[].rules[].missing_series_evals_to_resolve	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	groups[].rules[].noDataState	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	groups[].rules[].notification_settings	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	groups[].rules[].panelId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	groups[].rules[].record	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	groups[].rules[].title	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	groups[].rules[].uid	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	muteTimes	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	muteTimes[].name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	muteTimes[].orgId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	muteTimes[].time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	muteTimes[].time_intervals[].name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	muteTimes[].time_intervals[].time_intervals	array	n/a	the four exports share one file type, each holds only its own part
 /api/v1/provisioning/policies/export	policies	array	done	
 /api/v1/provisioning/policies/export	policies[].active_time_intervals	array	done	
 /api/v1/provisioning/policies/export	policies[].continue	boolean	done	
