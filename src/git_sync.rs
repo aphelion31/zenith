@@ -161,6 +161,13 @@ pub struct Repository {
     pub branch: String,
 }
 
+impl Repository {
+    /// Whether files can be written back: an archive address can only be read.
+    pub fn writable(&self) -> bool {
+        self.kind != "git" || is_smart(&self.kind, &self.url)
+    }
+}
+
 pub struct New {
     pub url: String,
     pub token: String,
@@ -191,9 +198,8 @@ pub async fn list(pool: &PgPool, me: &Session) -> Result<Vec<Repository>, Error>
     Ok(sqlx::query_as(&sql).bind(me.org_id).fetch_all(pool).await?)
 }
 
-pub async fn add(pool: &PgPool, me: &Session, new: New) -> Result<(), Error> {
-    me.require_org_admin()?;
-    let limits = switched_on(pool).await?;
+/// The branch to read, after what every repository must satisfy.
+async fn check(pool: &PgPool, me: &Session, limits: &Limits, new: &New, adding: bool) -> Result<String, Error> {
     let kind = match new.kind.as_str() {
         "" => "git",
         kind @ ("git" | "github" | "local") => kind,
@@ -249,11 +255,19 @@ pub async fn add(pool: &PgPool, me: &Session, new: New) -> Result<(), Error> {
     if i64::from(new.interval_minutes) * 60 < limits.interval {
         return Err(bad("This server does not allow reading that often"));
     }
+    Ok(branch.to_owned())
+}
+
+pub async fn add(pool: &PgPool, me: &Session, new: New) -> Result<(), Error> {
+    me.require_org_admin()?;
+    let limits = switched_on(pool).await?;
+    let branch = check(pool, me, &limits, &new, true).await?;
+    let kind = if new.kind.is_empty() { "git" } else { new.kind.as_str() };
     let count: i64 = sqlx::query_scalar("SELECT count(*) FROM git_sync WHERE org_id = $1")
         .bind(me.org_id)
         .fetch_one(pool)
         .await?;
-    if limits.repositories > 0 && count as usize >= limits.repositories {
+    if adding && limits.repositories > 0 && count as usize >= limits.repositories {
         return Err(bad("This organization already reads as many repositories as allowed"));
     }
     if new.token.starts_with(connections::REFERENCE) {
@@ -281,7 +295,7 @@ pub async fn add(pool: &PgPool, me: &Session, new: New) -> Result<(), Error> {
     Ok(())
 }
 
-async fn one(pool: &PgPool, me: &Session, id: i64) -> Result<Repository, Error> {
+pub async fn one(pool: &PgPool, me: &Session, id: i64) -> Result<Repository, Error> {
     me.require_org_admin()?;
     let sql = format!("SELECT {COLUMNS} FROM git_sync WHERE org_id = $1 AND id = $2");
     sqlx::query_as(&sql)
@@ -290,6 +304,159 @@ async fn one(pool: &PgPool, me: &Session, id: i64) -> Result<Repository, Error> 
         .fetch_optional(pool)
         .await?
         .ok_or(Error::new(axum::http::StatusCode::NOT_FOUND, "Repository not found"))
+}
+
+/// Changes where and how often a repository is read. An empty token keeps the stored one. The
+/// address and the kind stay, a different repository is added as one.
+pub async fn change(pool: &PgPool, me: &Session, id: i64, mut new: New) -> Result<(), Error> {
+    let old = one(pool, me, id).await?;
+    let limits = switched_on(pool).await?;
+    new.kind = old.kind.clone();
+    new.url = old.url.clone();
+    let branch = check(pool, me, &limits, &new, false).await?;
+    let sealed = if new.token.is_empty() {
+        old.token
+    } else {
+        Key::from_env().seal(&owner(me.org_id), &Secrets::from([("token".to_owned(), new.token)]))?
+    };
+    let done = sqlx::query(
+        "UPDATE git_sync SET token = $3, path = $4, folder = $5, interval_minutes = $6, branch = $7
+         WHERE org_id = $1 AND id = $2 AND NOT bootstrap",
+    )
+    .bind(me.org_id)
+    .bind(id)
+    .bind(sealed)
+    .bind(new.path.trim_matches('/'))
+    .bind(new.folder)
+    .bind(new.interval_minutes)
+    .bind(branch)
+    .execute(pool)
+    .await?;
+    if done.rows_affected() == 0 {
+        return Err(bad(
+            "The repository of the server's own settings cannot be changed here",
+        ));
+    }
+    Ok(())
+}
+
+/// Newest first, as `/api/git-sync/{id}/jobs` lists them.
+pub async fn jobs(pool: &PgPool, me: &Session, id: i64) -> Result<Value, Error> {
+    let Json(found) = jobs::list(me.clone(), State(pool.clone()), Path(id)).await?;
+    Ok(found)
+}
+
+fn refused(problem: String) -> Error {
+    tracing::warn!(%problem, "reading or writing a repository");
+    Error::new(
+        axum::http::StatusCode::BAD_GATEWAY,
+        "The repository was not read or did not take the change",
+    )
+}
+
+/// The dashboard files as they are in the repository now, on its own branch or on `branch`.
+pub async fn file_list(
+    pool: &PgPool,
+    me: &Session,
+    id: i64,
+    branch: Option<&str>,
+) -> Result<BTreeMap<String, Vec<u8>>, Error> {
+    let mut sync = one(pool, me, id).await?;
+    if let Some(branch) = branch.filter(|branch| !branch.is_empty()) {
+        if sync.branch.is_empty() || !hosts::branch_name(branch) {
+            return Err(bad("This repository has no such branch"));
+        }
+        sync.branch = branch.to_owned();
+    }
+    let limits = switched_on(pool).await?;
+    contents(pool, &sync, &limits).await.map_err(refused)
+}
+
+const NO_FILE: Error = Error::new(axum::http::StatusCode::NOT_FOUND, "The repository has no such file");
+
+/// Writes new text into a dashboard file the repository already has.
+pub async fn write_file(
+    pool: &PgPool,
+    me: &Session,
+    id: i64,
+    path: &str,
+    content: &str,
+    message: &str,
+) -> Result<(), Error> {
+    let sync = one(pool, me, id).await?;
+    if !file_list(pool, me, id, None).await?.contains_key(path) {
+        return Err(NO_FILE);
+    }
+    if !serde_json::from_str::<Value>(content).is_ok_and(|file| file["uid"].is_string()) {
+        return Err(bad("A dashboard file is a JSON object with a uid"));
+    }
+    let message = match message.trim() {
+        "" => format!("Update {path}"),
+        message => message.to_owned(),
+    };
+    put_file(pool, &sync, path, content, &message, None).await?;
+    Ok(())
+}
+
+/// The latest commits of one file as (when, who, message), `None` when the host cannot be asked.
+pub async fn history(pool: &PgPool, me: &Session, id: i64, path: &str) -> Result<Option<Vec<[String; 3]>>, Error> {
+    let sync = one(pool, me, id).await?;
+    if !file_list(pool, me, id, None).await?.contains_key(path) {
+        return Err(NO_FILE);
+    }
+    if sync.kind != "github" {
+        return Ok(None);
+    }
+    let token = token(pool, &sync).await.map_err(refused)?;
+    let found = hosts::history(&sync.url, &token, &sync.branch, path)
+        .await
+        .map_err(refused)?;
+    Ok(Some(found))
+}
+
+/// Puts one file into the repository and returns the address of a pull request, when one opened.
+async fn put_file(
+    pool: &PgPool,
+    sync: &Repository,
+    path: &str,
+    content: &str,
+    message: &str,
+    branch: Option<&str>,
+) -> Result<Option<String>, Error> {
+    if sync.kind == "git" && !is_smart(&sync.kind, &sync.url) {
+        return Err(bad("An archive address cannot be written to"));
+    }
+    if sync.kind == "local" {
+        hosts::write_folder(pool, &sync.url, path, content)
+            .await
+            .map_err(refused)?;
+        return Ok(None);
+    }
+    let token = token(pool, sync).await.map_err(refused)?;
+    if is_smart(&sync.kind, &sync.url) {
+        let remote = smart::Remote {
+            url: &sync.url,
+            token: &token,
+        };
+        let commit = smart::Commit {
+            path,
+            content,
+            message,
+            base: &sync.branch,
+            branch,
+        };
+        // Plain git has no pull requests, a named branch is only pushed.
+        smart::push(remote, commit).await.map_err(refused)?;
+        return Ok(None);
+    }
+    let change = hosts::Change {
+        path,
+        content,
+        message,
+        base: &sync.branch,
+        branch,
+    };
+    hosts::put(&sync.url, &token, change).await.map_err(refused)
 }
 
 /// Dashboards already read stay; they are ordinary dashboards.
@@ -645,10 +812,6 @@ pub async fn write(pool: &PgPool, me: &Session, id: i64, uid: &str, new: Push) -
         map.remove("version");
     }
     let content = format!("{board:#}\n");
-    let refused = |problem: String| {
-        tracing::warn!(%problem, "writing to a repository");
-        Error::new(StatusCode::BAD_GATEWAY, "The repository did not take the change")
-    };
     let existing = contents(pool, &sync, &limits).await.map_err(refused)?;
     let of_this = |bytes: &Vec<u8>| serde_json::from_slice::<Value>(bytes).is_ok_and(|file| file["uid"] == uid);
     let path = match existing.iter().find(|(_, bytes)| of_this(bytes)) {
@@ -661,38 +824,7 @@ pub async fn write(pool: &PgPool, me: &Session, id: i64, uid: &str, new: Push) -
         "" => format!("Update dashboard {uid}"),
         message => message.to_owned(),
     };
-    let pull_request = if sync.kind == "local" {
-        hosts::write_folder(pool, &sync.url, &path, &content)
-            .await
-            .map_err(refused)?;
-        None
-    } else if plain {
-        let token = token(pool, &sync).await.map_err(refused)?;
-        let remote = smart::Remote {
-            url: &sync.url,
-            token: &token,
-        };
-        let commit = smart::Commit {
-            path: &path,
-            content: &content,
-            message: &message,
-            base: &sync.branch,
-            branch,
-        };
-        // Plain git has no pull requests, a named branch is only pushed.
-        smart::push(remote, commit).await.map_err(refused)?;
-        None
-    } else {
-        let token = token(pool, &sync).await.map_err(refused)?;
-        let change = hosts::Change {
-            path: &path,
-            content: &content,
-            message: &message,
-            base: &sync.branch,
-            branch,
-        };
-        hosts::put(&sync.url, &token, change).await.map_err(refused)?
-    };
+    let pull_request = put_file(pool, &sync, &path, &content, &message, branch).await?;
     Ok(json!({ "path": path, "pullRequest": pull_request }))
 }
 

@@ -235,7 +235,7 @@ async fn description(_: Session, Path(resource): Path<String>) -> Result<Json<Va
     })))
 }
 
-async fn list(
+pub(crate) async fn list(
     me: Session,
     State(pool): State<PgPool>,
     Path((resource, id)): Path<(String, String)>,
@@ -442,11 +442,11 @@ struct Change {
 }
 
 #[derive(Deserialize)]
-struct Changes {
+pub(crate) struct Changes {
     permissions: Vec<Change>,
 }
 
-async fn set_many(
+pub(crate) async fn set_many(
     me: Session,
     State(pool): State<PgPool>,
     Path((resource, id)): Path<(String, String)>,

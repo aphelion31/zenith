@@ -242,3 +242,30 @@ pub(super) async fn write_folder(pool: &PgPool, name: &str, file: &str, content:
         .and_then(|()| std::fs::write(&path, content));
     written.map_err(|_| "The file cannot be written".into())
 }
+
+/// The latest commits that touched one file, as (when, who, first line of the message).
+pub(super) async fn history(address: &str, token: &str, branch: &str, path: &str) -> Result<Vec<[String; 3]>, String> {
+    let api = Api::open(address, token).await?;
+    let mut query = Url::parse("http://query").map_err(|_| "Not an address")?;
+    query
+        .query_pairs_mut()
+        .append_pair("path", path)
+        .append_pair("sha", branch)
+        .append_pair("per_page", "30");
+    let asked = format!("commits?{}", query.query().unwrap_or_default());
+    let found = api.ask(Method::GET, &asked, None).await?;
+    let text = |value: &Value| value.as_str().unwrap_or_default().to_owned();
+    let commits = found.as_array().ok_or("The repository host sent no list")?;
+    Ok(commits
+        .iter()
+        .map(|entry| {
+            let commit = &entry["commit"];
+            let message = commit["message"].as_str().unwrap_or_default();
+            [
+                text(&commit["author"]["date"]),
+                text(&commit["author"]["name"]),
+                message.lines().next().unwrap_or_default().to_owned(),
+            ]
+        })
+        .collect())
+}

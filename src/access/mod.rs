@@ -2,7 +2,7 @@
 
 pub(crate) mod members;
 pub(crate) mod quotas;
-mod resources;
+pub(crate) mod resources;
 pub(crate) mod roles;
 pub(crate) mod teams;
 pub(crate) mod tokens;
