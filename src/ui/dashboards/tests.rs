@@ -47,7 +47,7 @@ pub(in crate::ui) async fn send(pool: &PgPool, role: &str, path: &str, form: Opt
     )
 }
 
-async fn source(pool: &PgPool) {
+pub(super) async fn source(pool: &PgPool) {
     let body = json!({ "name": "Test data", "uid": "test", "type": "testdata", "isDefault": true });
     let (status, out) = call(pool, "POST", "/api/datasources", ADMIN, Some(body)).await;
     assert_eq!(status, 200, "{out}");
