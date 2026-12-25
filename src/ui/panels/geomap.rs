@@ -3,11 +3,13 @@
 //! Dependencies: columns, options. Main: `draw`. Side effects: None.
 
 use askama::Template;
-use serde_json::Value;
+use serde_json::{Value, json};
+use sqlx::PgPool;
 
-use super::{Panel, columns, geolayers};
+use super::{Panel, columns, geolayers, vector};
 use crate::{
     frame::{Frame, Values},
+    platform,
     ui::options::Options,
 };
 
@@ -69,10 +71,14 @@ struct View<'a> {
     shared: bool,
     /// The world continues east and west of itself.
     repeat: bool,
-    /// Empty without a tile address, then the outline that ships with Zenith is drawn.
+    /// Without a basemap address the outline that ships with Zenith is drawn.
+    mercator: bool,
     tiles: Vec<Tile>,
     /// Where the script asks for more tiles as the view moves.
     tile_base: &'a str,
+    /// The vector basemap of the saved view, made by `vector`, and where the script asks for more.
+    basemap: &'a str,
+    vector_base: &'a str,
     night: String,
     /// The paths of the GeoJSON layers and of the network links.
     shapes: Vec<String>,
@@ -97,8 +103,8 @@ fn mercator(lat: f64) -> f64 {
     (std::f64::consts::FRAC_PI_4 + lat / 2.0).tan().ln().to_degrees()
 }
 
-/// The tiles under the box at `left`, `top` that is `width` wide and half as high.
-fn tiles(base: &str, zoom: f64, left: f64, top: f64, width: f64) -> Vec<Tile> {
+/// The tiles `(z, x, y)` under the box at `left`, `top` that is `width` wide and half as high.
+fn grid(zoom: f64, left: f64, top: f64, width: f64) -> Vec<(u32, u32, u32)> {
     // About four tiles across.
     let z = (zoom.round() as u32 + 1).min(super::tiles::DEEPEST);
     let count = 1u32 << z;
@@ -108,15 +114,57 @@ fn tiles(base: &str, zoom: f64, left: f64, top: f64, width: f64) -> Vec<Tile> {
     let last = |v: f64| (((v + 180.0) / size).ceil() - 1.0).clamp(0.0, f64::from(count - 1)) as u32;
     let rows = at(top)..=last(top + width / 2.0);
     let columns = at(left)..=last(left + width);
-    rows.flat_map(|row| columns.clone().map(move |column| (row, column)))
+    rows.flat_map(|row| columns.clone().map(move |column| (z, column, row)))
         .take(MAX_TILES)
-        .map(|(row, column)| Tile {
-            href: format!("{base}/{z}/{column}/{row}"),
-            x: f64::from(column) * size - 180.0,
-            y: f64::from(row) * size - 180.0,
-            size,
+        .collect()
+}
+
+fn tiles(base: &str, zoom: f64, left: f64, top: f64, width: f64) -> Vec<Tile> {
+    grid(zoom, left, top, width)
+        .into_iter()
+        .map(|(z, column, row)| {
+            let size = 360.0 / f64::from(1u32 << z);
+            Tile {
+                href: format!("{base}/{z}/{column}/{row}"),
+                x: f64::from(column) * size - 180.0,
+                y: f64::from(row) * size - 180.0,
+                size,
+            }
         })
         .collect()
+}
+
+/// The saved view: its zoom, its width in degrees and its middle as (latitude, longitude).
+fn saved(panel: &Value) -> (f64, f64, f64, f64) {
+    let view = &panel["options"]["view"];
+    let zoom = view["zoom"].as_f64().unwrap_or(1.0).clamp(1.0, MAX_ZOOM);
+    let width = 360.0 / 2f64.powf(zoom - 1.0);
+    let lat = view["lat"].as_f64().unwrap_or(0.0).clamp(-90.0, 90.0);
+    let lon = view["lon"].as_f64().unwrap_or(0.0).clamp(-180.0, 180.0);
+    (zoom, width, lat, lon)
+}
+
+/// What the server's settings put under the layers of a map, none for the built-in outline.
+/// A vector archive wins over image tiles.
+pub(in crate::ui) async fn basemap(pool: &PgPool, root: &str, panel: &Value) -> Option<Value> {
+    async fn set(pool: &PgPool, key: &str) -> Option<String> {
+        platform::stored(pool, key).await.filter(|v| !v.is_empty())
+    }
+    let credit = set(pool, "geomap.tile_attribution").await;
+    let Some(url) = set(pool, "geomap.pmtiles_url").await else {
+        set(pool, "geomap.tile_url").await?;
+        return Some(json!({ "base": format!("{root}/api/geomap/tiles"), "credit": credit }));
+    };
+    let (zoom, width, lat, lon) = saved(panel);
+    // Half the tiles across of an image map, a drawing is sharp at any size.
+    let view = grid(zoom - 1.0, lon - width / 2.0, -mercator(lat) - width / 4.0, width);
+    Some(match vector::svg(&url, &view).await {
+        Ok(svg) => json!({ "vector": format!("{root}/api/geomap/vector"), "svg": svg, "credit": credit }),
+        Err(reason) => {
+            tracing::warn!(reason, "the vector basemap could not be read");
+            json!({ "failed": true })
+        }
+    })
 }
 
 /// The middle of a geohash cell, as (latitude, longitude).
@@ -231,7 +279,12 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         .filter(|l| !l.is_empty())
         .map_or(&[Value::Null][..], Vec::as_slice);
     let base = panel.json["__tiles"]["base"].as_str();
-    let project = |lat: f64| if base.is_some() { -mercator(lat) } else { -lat };
+    let vector_base = panel.json["__tiles"]["vector"].as_str();
+    let web = base.is_some() || vector_base.is_some();
+    if panel.json["__tiles"]["failed"] == true {
+        notes.push("The vector basemap could not be read. The server log says why.".into());
+    }
+    let project = |lat: f64| if web { -mercator(lat) } else { -lat };
     let mut night = String::new();
     let mut shapes = Vec::new();
     let mut links = String::new();
@@ -288,7 +341,7 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
             }
             "network" => links = geolayers::links(panel, project),
             // The map under the layers is the server's, whatever the panel names.
-            "basemap" | "default" | "carto" | "xyz" | "osm-standard" => continue,
+            "basemap" | "default" | "carto" | "xyz" | "osm-standard" | "protomaps" => continue,
             _ => {}
         }
         let before = found.len();
@@ -324,10 +377,7 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
     let cut = places.len() > MAX_PLACES;
     places.truncate(MAX_PLACES);
     let view = &panel.json["options"]["view"];
-    let zoom = view["zoom"].as_f64().unwrap_or(1.0).clamp(1.0, MAX_ZOOM);
-    let width = 360.0 / 2f64.powf(zoom - 1.0);
-    let lat = view["lat"].as_f64().unwrap_or(0.0).clamp(-90.0, 90.0);
-    let lon = view["lon"].as_f64().unwrap_or(0.0).clamp(-180.0, 180.0);
+    let (zoom, width, lat, lon) = saved(panel.json);
     let top = places.iter().filter_map(|p| p.value).fold(0.0, f64::max);
     for place in &mut places {
         // Area grows with the value, the smallest mark stays visible.
@@ -352,6 +402,9 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         repeat: view["noRepeat"] != true,
         shared: view["shared"] == true,
         tile_base: base.unwrap_or_default(),
+        mercator: web,
+        basemap: panel.json["__tiles"]["svg"].as_str().unwrap_or_default(),
+        vector_base: vector_base.unwrap_or_default(),
         zoom: panel.json["options"]["controls"]["showZoom"] != false,
         wide: (panel.json["options"]["controls"]["showScale"] == true)
             .then(|| (width * 111.32 * lat.to_radians().cos()).round().max(1.0) as u32),
@@ -391,6 +444,41 @@ mod tests {
         let found = tiles("/z/api/geomap/tiles", 1.0, -180.0, -90.0, 360.0);
         assert_eq!(found.len(), 8);
         assert_eq!(found[0].href, "/z/api/geomap/tiles/2/0/1");
+    }
+
+    #[test]
+    fn a_vector_basemap_takes_the_place_of_the_outline() {
+        let drawing = "<svg class=\"vt\"></svg>";
+        let page = |found: Value| {
+            let json = json!({ "options": { "layers": [{ "type": "protomaps" }] }, "__tiles": found });
+            draw(&Panel {
+                page: &Default::default(),
+                id: "p",
+                title: "Map",
+                unit: "",
+                json: &json,
+                series: &[],
+                frames: &[],
+                range: (0, 1),
+            })
+            .unwrap()
+        };
+        let html = page(json!({ "vector": "/z/api/geomap/vector", "svg": drawing, "credit": "OSM" }));
+        for part in [
+            "data-vector=\"/z/api/geomap/vector\"",
+            "data-mercator",
+            drawing,
+            "Map: OSM.",
+        ] {
+            assert!(html.contains(part), "missing {part} in {html}");
+        }
+        assert!(!html.contains("class=\"land\""), "{html}");
+        let html = page(json!({ "failed": true }));
+        assert!(
+            html.contains("class=\"land\"") && html.contains("could not be read"),
+            "{html}"
+        );
+        assert!(!html.contains("Layer type"), "{html}");
     }
 
     #[test]

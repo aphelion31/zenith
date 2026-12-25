@@ -1931,7 +1931,7 @@ toggle	grafana.folderPickerFolderEditAccess	done
 toggle	grafana.folderPickerSearchFullPath	done
 toggle	grafana.frontendLegacyAPIHandling	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	grafana.frontendLegacyFeatureToggleHandling	n/a	Internal to the upstream browser code, nothing for a person to use
-toggle	grafana.geomapProtomapsBasemap	todo	No vector basemap: a PMTiles archive needs a vector tile decoder and map styling
+toggle	grafana.geomapProtomapsBasemap	done	A PMTiles version 3 archive at geomap.pmtiles_url is read by byte ranges and drawn as SVG in the theme colours: land, water, green areas, buildings, roads and borders, without labels. vector::tests and geomap::tests
 toggle	grafana.kubernetesAnnotationsClient	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	grafana.logLevelInference	done	Words in a log line mark errors and warnings
 toggle	grafana.logsInfiniteScrollTop	done
