@@ -56,9 +56,20 @@ try {
             page.on('pageerror', (error) => errors.push(error.message));
             page.on('response', (response) => { if (response.status() >= 400) requests.push(`${response.status()} ${response.url()}`); });
             page.on('requestfailed', (request) => requests.push(`failed ${request.url()}`));
+            const external = new Set();
             page.on('request', (request) => {
               const url = new URL(request.url());
-              if (url.origin !== servers[side] && ['http:', 'https:'].includes(url.protocol)) requests.push(`external ${url.origin}${url.pathname}`);
+              if (url.origin !== servers[side] && ['http:', 'https:'].includes(url.protocol)) {
+                external.add(`${url.origin}${url.pathname}`);
+              }
+            });
+            await page.route('**/*', async (route) => {
+              const url = new URL(route.request().url());
+              if (['http:', 'https:'].includes(url.protocol) && url.origin !== servers[side]) {
+                await route.abort('blockedbyclient');
+              } else {
+                await route.continue();
+              }
             });
             try {
               await page.goto(route, { waitUntil: 'domcontentloaded', timeout: 30000 });
@@ -80,7 +91,7 @@ try {
               errors.push(`navigation: ${error.message}`);
               images.push(null);
             }
-            observations.push({ errors, requests });
+            observations.push({ errors, requests, external: [...external] });
             await page.close();
           }
           let pixels = null;
