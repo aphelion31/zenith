@@ -65,8 +65,11 @@ struct Archive {
     max: u32,
 }
 
+/// An address, when it was read and what was there.
+type Cached = (String, Instant, Arc<Archive>);
+
 /// The archive read last.
-static CACHE: LazyLock<Mutex<Option<(String, Instant, Arc<Archive>)>>> = LazyLock::new(Mutex::default);
+static CACHE: LazyLock<Mutex<Option<Cached>>> = LazyLock::new(Mutex::default);
 
 /// At most `length` bytes from `offset`. A server that answers with the whole file is refused.
 async fn range(client: &Client, url: &str, offset: u64, length: u64) -> Read<Vec<u8>> {
