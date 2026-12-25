@@ -153,9 +153,12 @@ fn typed_token(body: &Value) -> &str {
     body["secure"]["token"]["create"].as_str().unwrap_or_default()
 }
 
+/// (id, state, message, started and finished in milliseconds).
+type Pulled = (i64, String, String, Option<i64>, Option<i64>);
+
 async fn shape(pool: &PgPool, me: &Session, kept: &Kept, found: &Repository) -> Result<Value, Error> {
     // The last pull says how healthy the repository is.
-    let last: Option<(i64, String, String, Option<i64>, Option<i64>)> = sqlx::query_as(
+    let last: Option<Pulled> = sqlx::query_as(
         "SELECT id, state, message, (extract(epoch FROM started_at) * 1000)::bigint,
              (extract(epoch FROM finished_at) * 1000)::bigint
          FROM git_sync_job WHERE sync_id = $1 AND action = 'pull' ORDER BY id DESC LIMIT 1",
@@ -241,7 +244,9 @@ fn stored(body: &Value) -> Value {
 }
 
 fn seal(org_id: i64, token: String) -> Result<Vec<u8>, Error> {
-    Ok(Key::from_env().seal(&owner(org_id), &Secrets::from([("token".to_owned(), token)]))?)
+    Key::from_env()
+        .seal(&owner(org_id), &Secrets::from([("token".to_owned(), token)]))
+        .map_err(Error::from)
 }
 
 async fn create(
