@@ -440,6 +440,60 @@ fn specs(kind: &str) -> &'static [Spec] {
                 Input::Number,
             ),
             (
+                "fieldConfig.defaults.custom.scaleDistribution.linearThreshold",
+                "Linear around zero up to",
+                Input::Decimal,
+            ),
+            ("fieldConfig.defaults.custom.lineColor", "Line colour", Input::Text),
+            ("fieldConfig.defaults.custom.fillColor", "Fill colour", Input::Text),
+            ("fieldConfig.defaults.custom.pointColor", "Point colour", Input::Text),
+            (
+                "fieldConfig.defaults.custom.pointSymbol",
+                "Point shape",
+                Input::Choice(&[
+                    ("", "One per series"),
+                    ("circle", "Circle"),
+                    ("square", "Square"),
+                    ("triangle", "Triangle"),
+                    ("diamond", "Diamond"),
+                ]),
+            ),
+            (
+                "fieldConfig.defaults.custom.lineStyle.dash",
+                "Dash and gap lengths",
+                Input::Json,
+            ),
+            (
+                "fieldConfig.defaults.custom.showValues",
+                "Values at the points",
+                Input::Flag(false),
+            ),
+            (
+                "fieldConfig.defaults.custom.barMaxWidth",
+                "Widest bar, in pixels",
+                Input::Number,
+            ),
+            (
+                "fieldConfig.defaults.custom.barWidthFactor",
+                "Bar width, 0.1 to 1",
+                Input::Decimal,
+            ),
+            (
+                "fieldConfig.defaults.custom.stacking.group",
+                "Stacking group",
+                Input::Text,
+            ),
+            (
+                "fieldConfig.defaults.custom.fillBelowTo",
+                "Fill down to the field",
+                Input::Text,
+            ),
+            (
+                "fieldConfig.defaults.custom.insertNulls",
+                "Break the line past a gap of milliseconds",
+                Input::Number,
+            ),
+            (
                 "fieldConfig.defaults.custom.drawStyle",
                 "Draw as",
                 Input::Choice(&[("line", "Lines"), ("bars", "Bars"), ("points", "Points")]),

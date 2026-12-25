@@ -94,7 +94,8 @@ pub enum Scale {
     Linear,
     /// Base of the logarithm.
     Log(f64),
-    SymLog(f64),
+    /// Base, and how far from zero the scale stays linear.
+    SymLog(f64, f64),
 }
 
 /// How a chart over time is drawn.
@@ -107,7 +108,23 @@ pub struct Style {
     /// Opacity of the area under a line or inside a bar, 0 to 100.
     pub fill: u8,
     pub width: Option<f64>,
-    pub dash: Option<&'static str>,
+    pub dash: Option<String>,
+    /// Classes of the colours asked for instead of the series colour.
+    pub line_color: Option<&'static str>,
+    pub fill_color: Option<&'static str>,
+    pub point_color: Option<&'static str>,
+    /// Which mark, else one per series.
+    pub point_symbol: Option<usize>,
+    /// Values written at the points.
+    pub point_values: bool,
+    /// Widest a bar gets, in pixels.
+    pub bar_max_width: Option<f64>,
+    /// Series stack on those of the same group only.
+    pub stack_group: String,
+    /// The field the area of a line reaches down to.
+    pub fill_below_to: String,
+    /// Milliseconds between readings past which the line breaks.
+    pub insert_nulls: Option<i64>,
     /// Marks on every point: `None` decides by the number of points.
     pub points: Option<bool>,
     pub point_size: Option<f64>,
@@ -165,17 +182,52 @@ impl Style {
             },
             scale: match word(&distribution["type"]).as_str() {
                 "log" => Scale::Log(base),
-                "symlog" => Scale::SymLog(base),
+                "symlog" => Scale::SymLog(
+                    base,
+                    distribution["linearThreshold"]
+                        .as_f64()
+                        .filter(|t| *t > 0.0)
+                        .unwrap_or(1.0),
+                ),
                 _ => Scale::Linear,
             },
             fill: custom["fillOpacity"].as_f64().map_or(0, |f| f.clamp(0.0, 100.0) as u8),
             width: custom["lineWidth"].as_f64().map(|w| w.clamp(0.0, 10.0)),
             // Solid keeps the pattern of each series, so they differ without colour.
             dash: match word(&custom["lineStyle"]["fill"]).as_str() {
-                "dash" => Some("10 10"),
-                "dot" => Some("2 6"),
+                fill @ ("dash" | "dot") => {
+                    let own: Vec<String> = custom["lineStyle"]["dash"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|n| n.as_f64().filter(|n| *n >= 0.0))
+                        .take(8)
+                        .map(|n| n.to_string())
+                        .collect();
+                    let usual = if fill == "dash" { "10 10" } else { "2 6" };
+                    Some(if own.is_empty() {
+                        usual.to_owned()
+                    } else {
+                        own.join(" ")
+                    })
+                }
                 _ => None,
             },
+            line_color: custom["lineColor"].as_str().filter(|c| !c.is_empty()).map(tone),
+            fill_color: custom["fillColor"].as_str().filter(|c| !c.is_empty()).map(tone),
+            point_color: custom["pointColor"].as_str().filter(|c| !c.is_empty()).map(tone),
+            point_symbol: match custom["pointSymbol"].as_str() {
+                Some("circle") => Some(0),
+                Some("square") => Some(1),
+                Some("triangle") => Some(2),
+                Some("diamond") => Some(3),
+                _ => None,
+            },
+            point_values: custom["showValues"] == true,
+            bar_max_width: custom["barMaxWidth"].as_f64().filter(|w| *w > 0.0),
+            stack_group: word(&custom["stacking"]["group"]),
+            fill_below_to: word(&custom["fillBelowTo"]),
+            insert_nulls: custom["insertNulls"].as_i64().filter(|ms| *ms > 0),
             points: match word(&custom["showPoints"]).as_str() {
                 "always" => Some(true),
                 "never" => Some(false),
@@ -196,7 +248,8 @@ impl Style {
                 .map_or(0.8, |w| w.clamp(0.1, 1.0)),
             bar_width: panel["options"]["barWidth"]
                 .as_f64()
-                .map_or(1.0, |w| w.clamp(0.05, 1.0)),
+                .map_or(1.0, |w| w.clamp(0.05, 1.0))
+                * custom["barWidthFactor"].as_f64().map_or(1.0, |w| w.clamp(0.1, 1.0)),
             label_length: panel["options"]["xTickLabelMaxLength"]
                 .as_u64()
                 .filter(|n| *n > 0)
@@ -628,6 +681,10 @@ pub struct Options {
     scheme: Scheme,
     /// What the reader is told about a colour scheme Zenith only approximates.
     pub color_note: Option<String>,
+    /// The reading that decides the colour of a series, the latest when empty.
+    series_by: String,
+    /// Colours run over the field's own lowest and highest value.
+    field_min_max: bool,
     /// The data links of the field, as written.
     links: Vec<Value>,
     pub column: Column,
@@ -674,6 +731,8 @@ impl Options {
             found: Found::default(),
             scheme,
             color_note,
+            series_by: defaults["color"]["seriesBy"].as_str().unwrap_or_default().to_owned(),
+            field_min_max: defaults["fieldMinMax"] == true,
             links: defaults["links"].as_array().cloned().unwrap_or_default(),
             calc: panel["options"]["reduceOptions"]["calcs"][0]
                 .as_str()
@@ -812,6 +871,23 @@ impl Options {
                 classes[((part.clamp(0.0, 1.0) * classes.len() as f64) as usize).min(classes.len() - 1)]
             }
         })
+    }
+
+    /// `paint` for a whole series.
+    pub fn paint_series(&self, name: &str, values: &[Option<f64>], index: usize) -> Option<&'static str> {
+        let known = values.iter().copied().flatten();
+        let by = match self.series_by.as_str() {
+            "min" => known.clone().reduce(f64::min),
+            "max" => known.clone().reduce(f64::max),
+            _ => known.clone().next_back(),
+        };
+        if self.field_min_max && self.min.is_none() && self.max.is_none() {
+            let mut own = self.clone();
+            own.min = known.clone().reduce(f64::min);
+            own.max = known.reduce(f64::max);
+            return own.paint(name, by, index);
+        }
+        self.paint(name, by, index)
     }
 
     /// The name a field is shown with, the display name may hold variables.

@@ -152,6 +152,8 @@ struct Plot {
     axis_tone: String,
     /// (left, top, text) of each value, when a tooltip shows one series at a time.
     spots: Vec<(String, String, String)>,
+    /// (left, top, text) of the values written at points.
+    values: Vec<(String, String, String)>,
     /// Bounds are fixed, so what lies outside them is cut off.
     clip: bool,
     fill: Option<String>,
@@ -174,7 +176,7 @@ struct Path {
     tone: &'static str,
     d: String,
     width: Option<f64>,
-    dash: Option<&'static str>,
+    dash: Option<String>,
     /// Opacity of an area, for one not left to the style sheet.
     fill: Option<String>,
     fade: bool,
@@ -191,6 +193,7 @@ struct Tick {
 
 struct Mark {
     style: usize,
+    shape: usize,
     tone: &'static str,
     x: String,
     y: String,
@@ -420,8 +423,8 @@ impl Chart {
             .zip(&fields)
             .enumerate()
             .map(|(i, ((s, d), own))| {
-                let last = d.values().copied().flatten().next_back();
-                own.paint(&s.name, last, i).unwrap_or_default()
+                let values: Vec<Option<f64>> = d.values().copied().collect();
+                own.paint_series(&s.name, &values, i).unwrap_or_default()
             })
             .collect();
         let table = (!stat && !times.is_empty()).then(|| Table {
@@ -815,7 +818,7 @@ fn warp(scale: Scale, v: f64) -> f64 {
     match scale {
         Scale::Linear => v,
         Scale::Log(base) => v.log(base),
-        Scale::SymLog(base) => v.signum() * (1.0 + v.abs()).log(base),
+        Scale::SymLog(base, linear) => v.signum() * (1.0 + v.abs() / linear).log(base),
     }
 }
 
@@ -823,7 +826,7 @@ fn unwarp(scale: Scale, v: f64) -> f64 {
     match scale {
         Scale::Linear => v,
         Scale::Log(base) => base.powf(v),
-        Scale::SymLog(base) => v.signum() * (base.powf(v.abs()) - 1.0),
+        Scale::SymLog(base, linear) => v.signum() * linear * (base.powf(v.abs()) - 1.0),
     }
 }
 
@@ -984,8 +987,35 @@ fn plot(
             .map(|(d, on)| if *on == wanted { d.clone() } else { BTreeMap::new() })
             .collect()
     };
-    let mut spots = stacked(&side(false), style.stack);
-    let right = stacked(&side(true), style.stack);
+    // Each stacking group piles up on its own.
+    let grouped = |wanted: bool| {
+        let all = side(wanted);
+        let mut out = vec![BTreeMap::new(); all.len()];
+        let mut groups: Vec<&str> = (0..all.len()).map(|s| own(s).style.stack_group.as_str()).collect();
+        groups.sort_unstable();
+        groups.dedup();
+        for group in groups {
+            let members: Vec<_> = all
+                .iter()
+                .enumerate()
+                .map(|(s, d)| {
+                    if own(s).style.stack_group == group {
+                        d.clone()
+                    } else {
+                        BTreeMap::new()
+                    }
+                })
+                .collect();
+            for (s, piled) in stacked(&members, style.stack).into_iter().enumerate() {
+                if own(s).style.stack_group == group {
+                    out[s] = piled;
+                }
+            }
+        }
+        out
+    };
+    let mut spots = grouped(false);
+    let right = grouped(true);
     let right_options = second.iter().position(|on| *on).map(own);
     let limits: Vec<(f64, Level)> = options
         .steps
@@ -1093,7 +1123,10 @@ fn plot(
         1
     };
     let group = 100.0 * style.group_width;
-    let width = group / slots / beside as f64;
+    // Pixels are taken as those of a panel 600 wide.
+    let widest = style.bar_max_width.map_or(f64::INFINITY, |w| w / 6.0);
+    let width = (group / slots / beside as f64).min(widest);
+    let spots_of = &spots;
     for (s, series) in spots.iter().enumerate() {
         let (scale, log_low) = match &other {
             Some(other) if second[s] => (other, other.low),
@@ -1150,7 +1183,14 @@ fn plot(
         }
         // Runs of values without a hole, as (place, top, base) in percent.
         let mut runs: Vec<Vec<(f64, f64, f64)>> = vec![Vec::new()];
+        let mut before: Option<i64> = None;
         for (t, spot) in series {
+            if let (Some(ms), Some(before)) = (st.insert_nulls, before)
+                && (t - before).saturating_mul(1000) > ms
+            {
+                runs.push(Vec::new());
+            }
+            before = Some(*t);
             let i = times.binary_search(t).unwrap_or_default();
             let drawable = spot.filter(|s| !matches!(scale.scale, Scale::Log(_)) || s.1 > 0.0);
             match drawable {
@@ -1184,10 +1224,22 @@ fn plot(
                 let _ = write!(path, "M{:.1} {:.1}", line[0].0, line[0].1);
                 trace(&mut path, &line, st.interpolation);
                 if st.fill > 0 && line.len() > 1 {
-                    let base: Vec<(f64, f64)> = run.iter().map(|p| (p.0 * 10.0, p.2 * 10.0)).collect();
+                    // Down to another series when the panel names one, else to the base line.
+                    let other = (0..data.len()).find(|o| *o != s && names.get(*o) == Some(&st.fill_below_to.as_str()));
+                    let base: Vec<(f64, f64)> = run
+                        .iter()
+                        .zip(line.iter())
+                        .map(|(p, at)| {
+                            let below = other.and_then(|o| {
+                                let t = times.iter().enumerate().find(|(i, _)| (x(*i) - p.0).abs() < 1e-9)?.1;
+                                spots_of[o].get(t).copied().flatten()
+                            });
+                            (at.0, below.map_or(p.2, |b| y(b.1)) * 10.0)
+                        })
+                        .collect();
                     plot.areas.push(Path {
                         style: kind,
-                        tone,
+                        tone: st.fill_color.unwrap_or(tone),
                         d: area(&line, &base, st.interpolation),
                         width: None,
                         dash: None,
@@ -1206,19 +1258,28 @@ fn plot(
             for &(px, py, _) in run.iter().filter(|p| marked && inside(p.1)) {
                 plot.marks.push(Mark {
                     style: kind,
-                    tone,
+                    shape: st.point_symbol.unwrap_or(kind),
+                    tone: st.point_color.unwrap_or(tone),
                     x: pct(px),
                     y: pct(py),
                 });
             }
         }
+        if st.point_values {
+            for (px, py, _) in runs.iter().flatten().filter(|p| inside(p.1)) {
+                let i = times.iter().enumerate().find(|(i, _)| (x(*i) - px).abs() < 1e-9);
+                if let Some(value) = i.and_then(|(_, t)| data[s].get(t).copied().flatten()) {
+                    plot.values.push((pct(*px), pct(*py), unit.number(value)));
+                }
+            }
+        }
         if !path.is_empty() {
             plot.lines.push(Path {
                 style: kind,
-                tone,
+                tone: st.line_color.unwrap_or(tone),
                 d: path,
                 width: st.width,
-                dash: st.dash,
+                dash: st.dash.clone(),
                 fill: None,
                 fade: false,
                 graded: st.graded,
