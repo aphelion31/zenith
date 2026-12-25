@@ -777,6 +777,16 @@ pub async fn save(
     Ok((StatusCode::ACCEPTED, Json(view(&name, &new.template))))
 }
 
+/// Writes the template of a provisioning file.
+pub async fn provision(me: Session, pool: PgPool, name: &str, template: &str) -> anyhow::Result<()> {
+    let new = Content {
+        template: template.to_owned(),
+        version: String::new(),
+    };
+    let _ = save(me, State(pool), Path(name.to_owned()), Json(new)).await?;
+    Ok(())
+}
+
 /// `version`, when given, must be the one the template has now.
 #[derive(Default, Deserialize)]
 pub struct Expected {
