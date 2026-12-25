@@ -98,13 +98,15 @@ pub(super) fn pdf(title: &str, parts: &[Part], look: &Look) -> Result<Vec<u8>, E
             "Helvetica-BoldOblique",
         ],
     };
-    // Objects: 1 catalog, 2 page list, 3 and 4 the embedded fonts, 5 to 8 those of the footer.
+    // Objects: 1 catalog, 2 page list, 3 and 4 the embedded fonts, 5 to 8 those of the footer,
+    // 9 the font resources of all pages, known only once everything is written.
     let mut objects: Vec<Vec<u8>> = vec![b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(), Vec::new()];
     objects.resize(4, b"null".to_vec());
     for font in family {
         let font = format!("<< /Type /Font /Subtype /Type1 /BaseFont /{font} /Encoding /WinAnsiEncoding >>");
         objects.push(font.into_bytes());
     }
+    objects.push(Vec::new());
     let mut embedded = Embedded::new();
     let logo = match look.logo {
         Some(png) => Some(image(&mut objects, png, back)?),
@@ -215,7 +217,7 @@ pub(super) fn pdf(title: &str, parts: &[Part], look: &Look) -> Result<Vec<u8>, E
         kids.push(format!("{id} 0 R"));
         let head = format!(
             "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {width} {height}] /Resources << \
-             /Font << /F 3 0 R /G 4 0 R /A 5 0 R /B 6 0 R /I 7 0 R /J 8 0 R >> /XObject << {images} >> >> \
+             /Font 9 0 R /XObject << {images} >> >> \
              /Contents {} 0 R >>",
             id + 1
         );
@@ -223,7 +225,8 @@ pub(super) fn pdf(title: &str, parts: &[Part], look: &Look) -> Result<Vec<u8>, E
         let stream = format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len());
         objects.push(stream.into_bytes());
     }
-    embedded.finish(&mut objects, 3);
+    let further = embedded.finish(&mut objects, 3);
+    objects[8] = format!("<< /F 3 0 R /G 4 0 R /A 5 0 R /B 6 0 R /I 7 0 R /J 8 0 R {further}>>").into_bytes();
     let count = kids.len();
     objects[1] = format!("<< /Type /Pages /Kids [{}] /Count {count} >>", kids.join(" ")).into_bytes();
     let mut out = b"%PDF-1.4\n".to_vec();

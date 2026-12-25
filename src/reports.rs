@@ -3,6 +3,7 @@
 
 mod branding;
 mod pdf;
+mod shaped;
 mod text;
 
 use axum::{
