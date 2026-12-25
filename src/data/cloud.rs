@@ -684,15 +684,18 @@ pub async fn cloudwatch_health(source: &DataSource, secrets: &Secrets) -> Result
 /// The token of a data source that signs in to Azure with a client secret, for requests to its own
 /// URL. Sent by itself, as the usual way to send would sign in again for this very request.
 pub(super) async fn source_bearer(source: &DataSource, secrets: &Secrets) -> Result<String, String> {
-    let scope = source.json_data["azureScope"]
+    // Another audience than the public cloud's, for a private or sovereign endpoint.
+    let audience = source.json_data["azureEndpointResourceId"]
         .as_str()
-        .unwrap_or("https://prometheus.monitor.azure.com/.default");
+        .filter(|audience| !audience.is_empty())
+        .unwrap_or("https://prometheus.monitor.azure.com");
+    let scope = format!("{}/.default", audience.trim_end_matches('/'));
     let login = azure_hosts(source)?.login;
     let tenant = plain(setting(source, "tenantId")?)?;
     let form = [
         ("grant_type", "client_credentials"),
         ("client_id", setting(source, "clientId")?),
-        ("scope", scope),
+        ("scope", &scope),
         ("client_secret", secret(secrets, "clientSecret")?),
     ];
     let response = http::source_client(source, &login)

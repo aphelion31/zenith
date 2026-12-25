@@ -155,6 +155,12 @@ const AWS_PROVIDERS: &[(&str, &str)] = &[
     ("ec2_iam_role", "The role of the machine"),
 ];
 
+const PROXIES: &[(&str, &str)] = &[
+    ("", "None"),
+    ("env", "The one of this server"),
+    ("url", "The address below"),
+];
+
 const AZURE_SIGN_IN: &[(&str, &str)] = &[
     ("clientsecret", "Client secret"),
     ("msi", "Managed identity of this server"),
@@ -188,9 +194,24 @@ const SEARCH: &[Setup] = {
 fn extras(kind: &str) -> &'static [Setup] {
     use Store::{Choice, Flag, Secret, SecretText, Setting, User};
     match kind {
-        "prometheus" => &[("timeInterval", "Scrape interval, such as 15s", Setting)],
+        "prometheus" => &[
+            ("timeInterval", "Scrape interval, such as 15s", Setting),
+            ("cloudName", "Azure cloud, the public one when empty", Setting),
+            ("tenantId", "Azure tenant", Setting),
+            ("clientId", "Azure application (client) id", Setting),
+            ("clientSecret", "Azure client secret", Secret),
+            (
+                "azureEndpointResourceId",
+                "Azure audience, when not the usual one",
+                Setting,
+            ),
+        ],
         "influxdb" => &[
-            ("version", "Query language: InfluxQL, Flux or SQL", Setting),
+            (
+                "version",
+                "Query language",
+                Choice(&[("InfluxQL", "InfluxQL"), ("Flux", "Flux"), ("SQL", "SQL")]),
+            ),
             ("dbName", "Database, for InfluxQL and SQL", Setting),
             (
                 "product",
@@ -218,6 +239,10 @@ fn extras(kind: &str) -> &'static [Setup] {
             ("profile", "Credentials profile", Setting),
             ("assumeRoleArn", "Role to assume", Setting),
             ("externalId", "External id of the role", Setting),
+            ("proxyType", "HTTP proxy", Choice(PROXIES)),
+            ("proxyUrl", "Proxy address", Setting),
+            ("proxyUsername", "Proxy user", Setting),
+            ("proxyPassword", "Proxy password", Secret),
         ],
         "grafana-azure-monitor-datasource" => &[
             ("azureAuthType", "Sign in with", Choice(AZURE_SIGN_IN)),
@@ -476,6 +501,7 @@ struct Switches {
     manage_alerts: bool,
     record_target: bool,
     socks: bool,
+    azure: bool,
 }
 
 async fn switches(pool: &PgPool) -> Switches {
@@ -484,6 +510,10 @@ async fn switches(pool: &PgPool) -> Switches {
     Switches {
         manage_alerts: is_not("datasources.default_manage_alerts_ui_toggle").await,
         record_target: is_not("datasources.default_allow_recording_rules_target_alerts_ui_toggle").await,
+        azure: crate::platform::stored(pool, "auth.azure_auth_enabled")
+            .await
+            .as_deref()
+            == Some("true"),
         socks: proxied.as_deref() == Some("true") && is_not("secure_socks_datasource_proxy.show_ui").await,
     }
 }
@@ -527,6 +557,9 @@ fn form_of(base: &Base, shell: Shell, source: &Value, can_edit: bool, server: &S
             "Recording rules may write to it",
             server.record_target,
         );
+    }
+    if server.azure && kind == "prometheus" {
+        offer("azureAuth", "Sign in to Azure with the client secret below", false);
     }
     if server.socks && fields != Fields::Builtin {
         offer(
@@ -667,7 +700,12 @@ fn settings(old: &Value, form: &HashMap<String, String>) -> Value {
         group[name] = json!(on);
     }
     // A switch the form did not offer keeps what is stored.
-    for key in ["manageAlerts", "allowAsRecordingRulesTarget", "enableSecureSocksProxy"] {
+    for key in [
+        "manageAlerts",
+        "allowAsRecordingRulesTarget",
+        "enableSecureSocksProxy",
+        "azureAuth",
+    ] {
         if form.contains_key(&format!("has_{key}")) {
             json_data.insert(key.to_owned(), json!(form.contains_key(key)));
         }
@@ -699,6 +737,26 @@ fn settings(old: &Value, form: &HashMap<String, String>) -> Value {
     body["jsonData"] = Value::Object(json_data);
     body["secureJsonData"] = Value::Object(secrets);
     body
+}
+
+/// The fields the chosen InfluxDB query language cannot do without, when one is empty.
+fn unfilled(old: &Value, body: &Value) -> Option<Error> {
+    if body["type"] != "influxdb" {
+        return None;
+    }
+    let language = text(&body["jsonData"]["version"]).to_ascii_lowercase();
+    let filled = |name: &str| !text(&body["jsonData"][name]).is_empty();
+    let token = body["secureJsonData"]["token"].is_string() || old["secureJsonFields"]["token"] == true;
+    let missing = match language.as_str() {
+        "flux" if !(filled("organization") && filled("defaultBucket") && token) => {
+            "Flux needs the organization, the bucket and a token"
+        }
+        "sql" if !(filled("dbName") && token) => "SQL needs the database and a token",
+        "" | "influxql" if !filled("dbName") => "InfluxQL needs the database",
+        "" | "influxql" | "flux" | "sql" => return None,
+        _ => "The query language is InfluxQL, Flux or SQL",
+    };
+    Some(Error::new(StatusCode::BAD_REQUEST, missing))
 }
 
 /// What the person typed, put over the stored source so a refused save loses nothing but secrets.
@@ -768,7 +826,10 @@ async fn create(
     let mut body = settings(&blank, &form);
     body["uid"] = json!("");
     let saved = match serde_json::from_value(body.clone()) {
-        Ok(new) => data::create(me, State(pool.clone()), Extension(key), Json(new)).await,
+        Ok(new) => match unfilled(&blank, &body) {
+            Some(refused) => Err(refused),
+            None => data::create(me, State(pool.clone()), Extension(key), Json(new)).await,
+        },
         Err(_) => return problem(base, StatusCode::BAD_REQUEST),
     };
     match saved {
@@ -853,7 +914,11 @@ async fn edit(
         let Ok(new) = serde_json::from_value(body.clone()) else {
             return problem(base, StatusCode::BAD_REQUEST);
         };
-        match data::update(me, State(pool.clone()), Extension(key), Path(uid.clone()), Json(new)).await {
+        let saved = match unfilled(&source, &body) {
+            Some(refused) => Err(refused),
+            None => data::update(me, State(pool.clone()), Extension(key), Path(uid.clone()), Json(new)).await,
+        };
+        match saved {
             Ok(_) => return after_save(&base, &uid, &form),
             Err(error) => error,
         }

@@ -760,7 +760,7 @@ config	database.ensure_default_org_and_user	n/a	The first migration always creat
 config	database.force_dashboard_title_index	n/a	A MySQL query hint, and Zenith stores its data in PostgreSQL only
 config	database.high_availability	n/a	One server or many coordinate through the database, there is no single-server shortcut to switch on
 config	database.host	n/a	PostgreSQL only, configured by one URL in ZENITH_DATABASE_URL
-config	database.instrument_queries	todo	Count and time of statements are on /metrics, traces of single statements are missing
+config	database.instrument_queries	done	Count and time on /metrics, and a span per statement of a traced request
 config	database.isolation_level	n/a	The setting applies to MySQL only and Zenith stores its data in PostgreSQL
 config	database.locking_attempt_timeout_sec	done
 config	database.log_queries	done
@@ -1797,12 +1797,12 @@ toggle	authz.userPermissions	n/a	Upstream authorisation engine internals: Zenith
 toggle	authzDelegationChecks	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
 toggle	awsAssumeRolePerDatasourceExternalId	done
 toggle	awsAsyncQueryCaching	n/a	Caches queries of upstream plugins that Zenith does not have
-toggle	awsDatasourcesHttpProxy	todo	AWS data sources have no HTTP proxy settings
+toggle	awsDatasourcesHttpProxy	done	CloudWatch and SigV4 sources connect through the server's or a named HTTP proxy
 toggle	awsDatasourcesTempCredentials	n/a	Signs in through the hosted upstream service, Zenith assumes roles directly
 toggle	azureMonitorDisableLogLimit	done
 toggle	azureMonitorEnableUserAuth	n/a	People sign in through Orbit, which passes no Entra ID token on
 toggle	azureMonitorLogsBuilderEditor	todo	Azure Monitor log queries have no visual builder
-toggle	azureMonitorPrometheusExemplars	todo	Exemplars are not shown, for Azure Monitor backed Prometheus or any other source
+toggle	azureMonitorPrometheusExemplars	done	Prometheus targets with exemplar show points with trace links on time series panels
 toggle	azureResourcePickerUpdates	n/a	Switches between upstream page designs, Zenith has its own interface
 toggle	cacheConfigUnifiedStorageMigration	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	canvasPanelNesting	todo	Canvas elements cannot be nested in groups
@@ -1985,7 +1985,7 @@ toggle	iam.onlyStoreDatasourceActionSets	n/a	Upstream authorisation engine inter
 toggle	iam.useKubernetesUsersReadApi	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	idTokenCacheDisabled	n/a	Upstream sign-in internals: Orbit signs people in
 toggle	infinityRunQueriesInParallel	n/a	Infinity is a plugin that is not among the data sources of Zenith
-toggle	influxDBConfigValidation	todo	The InfluxDB form does not check that the fields of the chosen query language are filled in
+toggle	influxDBConfigValidation	done	A new InfluxDB source and a changed one need the fields of their query language
 toggle	influxdbRunQueriesInParallel	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
 toggle	influxqlStreamingParser	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
 toggle	inlineLogDetailsNoScrolls	n/a	Restyles upstream controls and pages, Zenith has its own interface
@@ -2070,7 +2070,7 @@ toggle	pluginsForceTls13	n/a	No plugin runtime to switch
 toggle	preferLibraryPanelTitle	done
 toggle	preserveDashboardStateWhenNavigating	done
 toggle	profilesHeatmap	todo	Needs Pyroscope's heatmap query, whose request and answer are not in our reference checkout
-toggle	prometheusAzureOverrideAudience	todo	Prometheus data sources cannot sign in with Azure, so there is no audience to override
+toggle	prometheusAzureOverrideAudience	done	The Prometheus form signs in to Azure and takes an audience
 toggle	prometheusSpecialCharsInLabelValues	done	Ad hoc filters escape quotes and backslashes in values
 toggle	prometheusTypeMigration	n/a	Switches a step of an upstream data migration, Zenith has no old data to move
 toggle	provisioning.performance	n/a	Load testing job of the upstream provisioning queue

@@ -24,7 +24,7 @@ use sqlx::PgPool;
 pub(super) use super::table::cells;
 use super::{Base, Chart, Kind, Series, Shell, chart::clock, failed, open, page, problem, table};
 use super::{
-    chart::Event,
+    chart::{Event, Exemplar},
     conditions,
     events::{self, Toggle},
     image::escape,
@@ -801,10 +801,51 @@ fn query_hidden(target: &Value) -> bool {
     target["hide"].as_bool().unwrap_or_default()
 }
 
+/// The exemplars among the frames, as points of a chart.
+fn observed(frames: &[(String, Frame)], root: Option<&str>) -> Vec<Exemplar> {
+    let mut out = Vec::new();
+    for (_, frame) in frames.iter().filter(|(_, frame)| frame.exemplar) {
+        // A series turned into exemplars has its own column names.
+        let columns = || frame.fields.iter().map(|f| &f.values);
+        let times = columns().find_map(|v| if let Values::Time(v) = v { Some(v) } else { None });
+        let values = columns().find_map(|v| if let Values::Number(v) = v { Some(v) } else { None });
+        let (Some(times), Some(values)) = (times, values) else {
+            continue;
+        };
+        for (row, (time, value)) in times.iter().zip(values).enumerate() {
+            let (Some(time), Some(value)) = (time, value) else {
+                continue;
+            };
+            let mut text = format!("Exemplar {value}");
+            let mut link = None;
+            for field in &frame.fields {
+                let Values::Text(cells) = &field.values else {
+                    continue;
+                };
+                let Some(Some(cell)) = cells.get(row) else {
+                    continue;
+                };
+                match field.name.as_str() {
+                    "link" if cell.starts_with('/') => link = root.map(|root| format!("{root}{cell}")),
+                    "link" => link = Some(cell.clone()),
+                    name => text.push_str(&format!("\n{name}: {cell}")),
+                }
+            }
+            out.push(Exemplar {
+                at: time / 1000,
+                value: *value,
+                text,
+                link,
+            });
+        }
+    }
+    out
+}
+
 pub(super) fn series_of(frames: &[(String, Frame)], at: i64, needs_time: bool) -> Vec<Series> {
     let several = frames.windows(2).any(|w| w[0].0 != w[1].0);
     let mut out = Vec::new();
-    for (ref_id, frame) in frames {
+    for (ref_id, frame) in frames.iter().filter(|(_, frame)| !frame.exemplar) {
         let times = frame.fields.iter().find_map(|f| match &f.values {
             Values::Time(t) => Some(t),
             _ => None,
@@ -1105,7 +1146,7 @@ async fn draw_marked(
                 series,
                 options: Options::read(&panel).with(&frames, page.root.as_deref()),
             }
-            .render_with(events)
+            .render_marked(events, &observed(&frames, page.root.as_deref()))
         }
         None => match frames.first() {
             Some(_) => table::draw(&id, &panel, &frames, &Options::read(&panel), page),

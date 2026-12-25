@@ -20,7 +20,10 @@ pub fn apply(mut frames: Vec<Frame>, transformations: &[Value]) -> Result<Vec<Fr
         return Err("Too many transformations".into());
     }
     for step in transformations.iter().filter(|step| step["disabled"] != true) {
-        frames = one(frames, step["id"].as_str().unwrap_or_default(), &step["options"])?;
+        // Exemplars pass every step untouched, else a join or a reduce would mix them into the data.
+        let (marks, rest): (Vec<Frame>, Vec<Frame>) = frames.into_iter().partition(|frame| frame.exemplar);
+        frames = one(rest, step["id"].as_str().unwrap_or_default(), &step["options"])?;
+        frames.extend(marks);
     }
     Ok(frames)
 }

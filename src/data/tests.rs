@@ -2043,3 +2043,57 @@ async fn azure_authentication_signs_requests_once_the_server_allows_it(pool: PgP
     let seen = seen.lock().unwrap();
     assert!(seen.last().unwrap().contains("auth=Bearer azure-token"), "{seen:?}");
 }
+
+#[sqlx::test]
+async fn exemplars_come_with_their_trace_link_and_pass_transformations(pool: PgPool) {
+    let (url, _) = stub(
+        json!({ "status": "success", "data": [{ "seriesLabels": { "job": "api" },
+        "exemplars": [{ "labels": { "traceID": "abc" }, "value": "0.5", "timestamp": 1700000000.5 }] }] }),
+    )
+    .await;
+    let uid = create(
+        &pool,
+        json!({ "name": "P", "type": "prometheus", "url": url,
+                "jsonData": { "exemplarTraceIdDestinations": [{ "name": "traceID", "datasourceUid": "tempo" }] } }),
+    )
+    .await;
+    let source = super::find_uid(&pool, 1, &uid).await.unwrap();
+    let range = super::query::Range {
+        from: 1_699_999_000_000,
+        to: 1_700_001_000_000,
+    };
+    let asked = json!({ "expr": "up", "exemplar": true });
+    let frames = super::http::prometheus(&source, &super::Secrets::default(), &asked, range)
+        .await
+        .unwrap();
+    let frame = frames.iter().find(|frame| frame.exemplar).unwrap();
+    let wire = frame.to_json("A");
+    assert_eq!(wire["schema"]["meta"]["custom"]["resultType"], "exemplar");
+    assert!(
+        wire.to_string().contains("/explore?source=tempo&q=abc&view=table"),
+        "{wire}"
+    );
+    let kept = super::transform::apply(frames, &[json!({ "id": "reduce", "options": {} })]).unwrap();
+    assert!(kept.iter().any(|frame| frame.exemplar));
+}
+
+#[sqlx::test]
+async fn an_azure_audience_replaces_the_usual_one(pool: PgPool) {
+    let (url, seen) = stub(json!({ "access_token": "t", "data": [] })).await;
+    let uid = create(
+        &pool,
+        json!({ "name": "P", "type": "prometheus", "url": url,
+                "jsonData": { "azureAuth": true, "cloudName": "near", "tenantId": "t1", "clientId": "c1",
+                              "azureEndpointResourceId": "https://own.test/" },
+                "secureJsonData": { "clientSecret": "hidden-secret" } }),
+    )
+    .await;
+    let clouds = json!([{ "name": "near", "aadAuthority": url,
+                          "properties": { "resourceManager": url, "logAnalytics": url } }])
+    .to_string();
+    let path = format!("/api/datasources/proxy/uid/{uid}/api/v1/labels");
+    let allowed = |l: &mut super::Limits| (l.azure_auth, l.azure_clouds) = (true, clouds);
+    limited(allowed, call(&pool, "GET", &path, ADMIN, None)).await;
+    let seen = seen.lock().unwrap().concat();
+    assert!(seen.contains("scope=https%3A%2F%2Fown.test%2F.default"), "{seen}");
+}

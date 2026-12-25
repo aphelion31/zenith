@@ -2,6 +2,7 @@
 
 use std::net::{IpAddr, Ipv6Addr, SocketAddr};
 
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 use reqwest::{
     Client, Method, RequestBuilder, Response, StatusCode, Url,
     header::{ACCEPT, CONTENT_TYPE, HeaderMap, HeaderValue},
@@ -213,11 +214,43 @@ async fn through(builder: reqwest::ClientBuilder, proxy: &Proxy) -> Result<reqwe
     Ok(builder.resolve_to_addrs(name, &addrs).proxy(through))
 }
 
+/// The HTTP proxy of a source that signs its requests for AWS: `proxyType` is `env` for the
+/// server's own, `url` for `proxyUrl`, and anything else connects directly.
+fn aws_proxy(source: &DataSource) -> Result<Option<Proxy>, String> {
+    let text = |name: &str| source.json_data[name].as_str().unwrap_or_default();
+    if source.kind != "cloudwatch" && source.json_data["sigV4Auth"] != true {
+        return Ok(None);
+    }
+    let from_environment = text("proxyType") == "env";
+    if !from_environment && text("proxyType") != "url" {
+        return Ok(None);
+    }
+    let mut headers = Vec::new();
+    let user = text("proxyUsername");
+    if !from_environment && !user.is_empty() {
+        let secrets = Key::from_env()
+            .open(&source.owner(), &source.secrets)
+            .map_err(|error| error.to_string())?;
+        let password = secrets.get("proxyPassword").map_or("", String::as_str);
+        let both = STANDARD.encode(format!("{user}:{password}"));
+        headers.push(("proxy-authorization".to_owned(), format!("Basic {both}")));
+    }
+    Ok(Some(Proxy {
+        url: text("proxyUrl").to_owned(),
+        no_proxy: String::new(),
+        from_environment,
+        headers,
+    }))
+}
+
 /// A client for one address of a data source, through the SOCKS proxy if it asks for that.
 pub(super) async fn source_client(source: &DataSource, url: &str) -> Result<Client, String> {
-    let tls = tls_of(source)?;
+    let mut tls = tls_of(source)?;
     match socks::route(source)? {
-        None => guarded_client_with(url, &tls).await,
+        None => {
+            tls.proxy = aws_proxy(source)?;
+            guarded_client_with(url, &tls).await
+        }
         Some(route) => build(url, &tls, false, Some(socks::http_proxy(route).await?), false).await,
     }
 }
@@ -484,7 +517,100 @@ pub async fn prometheus(source: &DataSource, secrets: &Secrets, query: &Value, r
         client.post(format!("{base}/api/v1/query_range")).form(&form)
     };
     let data = send(source, secrets, request).await?;
-    Ok(samples(&data, query["legendFormat"].as_str().unwrap_or_default()))
+    let mut frames = samples(&data, query["legendFormat"].as_str().unwrap_or_default());
+    if query["exemplar"] == true && (query["instant"] != true || query["range"] == true) {
+        let expr = interpolate(source, query["expr"].as_str().unwrap_or_default(), step, range);
+        let form = [
+            ("query", expr),
+            ("start", seconds(range.from)),
+            ("end", seconds(range.to)),
+        ];
+        let request = client.post(format!("{base}/api/v1/query_exemplars")).form(&form);
+        // Exemplars are extra: a server without them still answers the query.
+        if let Ok(data) = send(source, secrets, request).await {
+            frames.extend(exemplars(source, &data, range));
+        }
+    }
+    Ok(frames)
+}
+
+/// More than this many points say nothing more on a chart.
+const MAX_EXEMPLARS: usize = 500;
+
+/// One frame of single observations: time, value, their labels and the link to their trace.
+fn exemplars(source: &DataSource, data: &Value, range: Range) -> Option<Frame> {
+    let found: Vec<(Labels, &Value)> = data
+        .as_array()?
+        .iter()
+        .flat_map(|series| {
+            let shared = labels(&series["seriesLabels"]);
+            let own = series["exemplars"].as_array().into_iter().flatten();
+            own.map(move |exemplar| {
+                let mut all = shared.clone();
+                all.extend(labels(&exemplar["labels"]));
+                (all, exemplar)
+            })
+        })
+        .take(MAX_EXEMPLARS)
+        .collect();
+    if found.is_empty() {
+        return None;
+    }
+    let times = found
+        .iter()
+        .map(|(_, e)| e["timestamp"].as_f64().map(|secs| (secs * 1000.0).round() as i64));
+    let values = found
+        .iter()
+        .map(|(_, e)| e["value"].as_str().and_then(|v| v.parse::<f64>().ok()));
+    let mut fields = vec![
+        Field::new("Time", Values::Time(times.collect())),
+        Field::new("Value", Values::Number(values.collect())),
+    ];
+    let names: std::collections::BTreeSet<&String> = found.iter().flat_map(|(labels, _)| labels.keys()).collect();
+    for name in names {
+        let column = found.iter().map(|(labels, _)| labels.get(name).cloned());
+        fields.push(Field::new(name.clone(), Values::Text(column.collect())));
+    }
+    let links: Vec<Option<String>> = found
+        .iter()
+        .map(|(labels, _)| trace_link(source, labels, range))
+        .collect();
+    if links.iter().any(Option::is_some) {
+        fields.push(Field::new("link", Values::Text(links)));
+    }
+    let mut frame = Frame::new("exemplar", fields);
+    frame.exemplar = true;
+    Some(frame)
+}
+
+/// The first of `jsonData.exemplarTraceIdDestinations` whose label the exemplar has.
+fn trace_link(source: &DataSource, labels: &Labels, range: Range) -> Option<String> {
+    let destinations = source.json_data["exemplarTraceIdDestinations"].as_array()?;
+    destinations.iter().find_map(|to| {
+        let id = labels.get(to["name"].as_str()?)?;
+        let encoded: String = url_part(id);
+        match to["datasourceUid"].as_str().filter(|uid| !uid.is_empty()) {
+            Some(uid) => Some(format!(
+                "/explore?source={}&q={encoded}&view=table&from={}&to={}",
+                url_part(uid),
+                range.from,
+                range.to
+            )),
+            None => {
+                let url = to["url"].as_str()?;
+                url.starts_with("http").then(|| url.replace("${__value.raw}", &encoded))
+            }
+        }
+    })
+}
+
+fn url_part(text: &str) -> String {
+    text.bytes()
+        .map(|b| match b {
+            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => char::from(b).to_string(),
+            _ => format!("%{b:02X}"),
+        })
+        .collect()
 }
 
 fn labels(value: &Value) -> Labels {
