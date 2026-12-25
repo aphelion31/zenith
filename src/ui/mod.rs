@@ -558,7 +558,7 @@ fn samples() -> [Chart; 4] {
 }
 
 async fn not_found(Extension(base): Extension<Base>, uri: Uri) -> Response {
-    if uri.path().starts_with("/api/") {
+    if uri.path().starts_with("/api/") || uri.path().starts_with("/apis/") {
         return Error::new(StatusCode::NOT_FOUND, "Not found").into_response();
     }
     problem(base, StatusCode::NOT_FOUND)

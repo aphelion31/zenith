@@ -132,6 +132,9 @@ impl Page<'_> {
                     let mut heading = json!({ "type": "row", "title": title, "collapsed": row["collapse"] == true,
                                               "gridPos": { "x": 0, "y": self.bottom, "w": 24, "h": 1 } });
                     keep(&mut heading, "conditionalRendering", &row["conditionalRendering"]);
+                    for key in ["variables", "annotations", "filters"] {
+                        keep(&mut heading, key, &row[key]);
+                    }
                     keep(&mut heading, "repeat", &row["repeat"]["value"]);
                     if !tab.is_empty() {
                         heading["tab"] = json!(tab);
@@ -429,6 +432,9 @@ fn section(board: &Value, panels: &[&Value], elements: &mut Map<String, Value>) 
             let layout = grid(board, &inside, below, elements);
             let mut spec = json!({ "title": row["title"], "collapse": row["collapsed"] == true, "layout": layout });
             keep(&mut spec, "conditionalRendering", &row["conditionalRendering"]);
+            for key in ["variables", "annotations", "filters"] {
+                keep(&mut spec, key, &row[key]);
+            }
             if row["repeat"].is_string() {
                 spec["repeat"] = json!({ "mode": "variable", "value": row["repeat"] });
             }
@@ -713,5 +719,19 @@ mod tests {
         assert_eq!(classic(plain.clone()), plain);
         let wrapped = json!({ "apiVersion": "dashboard.grafana.app/v1", "metadata": { "name": "u" }, "spec": plain });
         assert_eq!(classic(wrapped), json!({ "title": "Old", "panels": [], "uid": "u" }));
+    }
+
+    #[test]
+    fn scoped_row_fields_survive_version_two_round_trip() {
+        let board = json!({"uid":"u", "title":"Scoped", "panels":[{
+            "id":1, "type":"row", "title":"R", "collapsed":true,
+            "gridPos":{"x":0,"y":0,"w":24,"h":1},
+            "variables":[{"name":"region","type":"custom","query":"east,west"}],
+            "annotations":[{"name":"events","enable":true}],
+            "panels":[{"id":2,"title":"P","type":"stat","gridPos":{"x":0,"y":1,"w":12,"h":4}}]
+        }]});
+        let back = classic(version_two(&board));
+        assert_eq!(back["panels"][0]["variables"], board["panels"][0]["variables"]);
+        assert_eq!(back["panels"][0]["annotations"], board["panels"][0]["annotations"]);
     }
 }
