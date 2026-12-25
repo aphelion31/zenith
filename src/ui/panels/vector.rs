@@ -485,6 +485,62 @@ mod tests {
         out
     }
 
+    /// An archive of the levels 0 and 1, its five tiles split between two leaf directories.
+    fn levels() -> Vec<u8> {
+        let data = gzip(&tile());
+        let each = data.len() as u64;
+        // Ids from `first` on, one tile each, stored from `offset` on.
+        let leaf = |first: u64, count: u64, offset: u64| {
+            let mut out = Vec::new();
+            let mut put = |v: u64| number(&mut out, v);
+            put(count);
+            (0..count).for_each(|i| put(if i == 0 { first } else { 1 }));
+            (0..count).for_each(|_| put(1));
+            (0..count).for_each(|_| put(each));
+            (0..count).for_each(|i| put(if i == 0 { offset + 1 } else { 0 }));
+            gzip(&out)
+        };
+        let leaves = [leaf(0, 2, 0), leaf(2, 3, 2 * each)];
+        let mut root = Vec::new();
+        let lengths = leaves.each_ref().map(|l| l.len() as u64);
+        [2, 0, 2, 0, 0, lengths[0], lengths[1], 1, 0]
+            .iter()
+            .for_each(|v| number(&mut root, *v));
+        let root = gzip(&root);
+        let listed = leaves.concat();
+        let start = HEADER + root.len() + listed.len();
+        let mut out = b"PMTiles\x03".to_vec();
+        for value in [
+            HEADER,
+            root.len(),
+            0,
+            0,
+            HEADER + root.len(),
+            listed.len(),
+            start,
+            5 * data.len(),
+            5,
+            5,
+            5,
+        ] {
+            out.extend_from_slice(&(value as u64).to_le_bytes());
+        }
+        out.extend_from_slice(&[1, 2, 2, 1, 0, 1]);
+        out.resize(HEADER, 0);
+        out.extend([root, listed, data.repeat(5)].concat());
+        out
+    }
+
+    #[tokio::test]
+    async fn every_tile_of_two_levels_is_found_in_its_leaf() {
+        let url = serve(levels(), true).await;
+        let tiles = [(0, 0, 0), (1, 0, 0), (1, 0, 1), (1, 1, 1), (1, 1, 0)];
+        let out = svg(&url, &tiles).await.unwrap();
+        assert_eq!(out.matches("class=\"vt\"").count(), 5, "{out}");
+        assert_eq!(out.matches("vt-water").count(), 5, "{out}");
+        assert!(out.contains("x=\"0\" y=\"0\" width=\"180\""), "{out}");
+    }
+
     async fn serve(file: Vec<u8>, ranges: bool) -> String {
         let app = Router::new().fallback(move |headers: HeaderMap| {
             let file = file.clone();
