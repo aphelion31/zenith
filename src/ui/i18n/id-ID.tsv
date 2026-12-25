@@ -943,7 +943,6 @@ Delete for good	Hapus permanen
 Delete {}, there is no way back	Hapus {}, tidak bisa dibatalkan
 Import dashboard | Zenith	Impor dashboard | Zenith
 Import a dashboard	Impor dashboard
-Dashboard JSON	JSON dashboard
 This file was exported with placeholders. Choose the source for each.	Berkas ini diekspor dengan placeholder. Pilih sumber untuk masing-masing.
 Replace a dashboard with the same uid or title	Ganti dashboard dengan uid atau judul yang sama
 Library panels | Zenith	Library panel | Zenith
@@ -3077,6 +3076,13 @@ Hide time and refresh	Sembunyikan waktu dan penyegaran
 Hide variables	Sembunyikan variabel
 Hide links	Sembunyikan tautan
 Dashboards in order, one per line: a uid, or tag:name. Its own time goes after a semicolon: one; 30s	Dashboard berurutan, satu per baris: uid, atau tag:nama. Waktunya sendiri ditulis setelah titik koma: one; 30s
+Export in the version 1 schema	Ekspor dengan schema versi 1
+Version 1 as YAML	Versi 1 sebagai YAML
+Version 2 as YAML	Versi 2 sebagai YAML
+Dashboard JSON or YAML	JSON atau YAML dashboard
+Classic	Klasik
+Version 1	Versi 1
+Version 2	Versi 2
 # script
 That did not work, what you see may be old. Reload the page.	Gagal, yang kamu lihat mungkin sudah usang. Muat ulang halaman.
 local time	waktu lokal

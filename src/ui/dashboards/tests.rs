@@ -1639,3 +1639,37 @@ async fn query_variables_name_their_columns_and_parts(pool: PgPool) {
         "{html}"
     );
 }
+
+#[sqlx::test]
+async fn a_dashboard_is_written_and_read_as_code(pool: PgPool) {
+    save(&pool, json!({ "uid": "code", "title": "As code", "panels": [] })).await;
+    for (schema, version) in [("v1", "v1"), ("v2", "v2")] {
+        let path = format!("/dashboard/export/code?schema={schema}&format=yaml");
+        let (status, _, file) = send(&pool, "superadmin", &path, None).await;
+        assert_eq!(status, 200, "{file}");
+        assert!(
+            file.contains(&format!("apiVersion: dashboard.grafana.app/{version}")),
+            "{file}"
+        );
+        // What was exported goes back in, as YAML.
+        let form = format!("overwrite=on&json={}", encode(&file));
+        let (status, to, html) = send(&pool, "superadmin", "/dashboard/import", Some(&form)).await;
+        assert_eq!((status, to.as_str()), (303, "/d/code"), "{html}");
+
+        let path = format!("/dashboard/settings/code?tab=json&schema={schema}");
+        let (_, _, html) = send(&pool, "superadmin", &path, None).await;
+        assert!(html.contains(&format!("dashboard.grafana.app/{version}")), "{html}");
+    }
+    // A file from elsewhere pasted over this dashboard does not rename it.
+    let file = json!({ "apiVersion": "dashboard.grafana.app/v1", "metadata": { "name": "other" },
+                       "spec": { "title": "Renamed", "panels": [] } });
+    let board = stored(&pool, "code").await;
+    let form = format!(
+        "tab=json&version={}&json={}",
+        board["version"],
+        encode(&file.to_string())
+    );
+    let (status, _, html) = send(&pool, "superadmin", "/dashboard/settings/code", Some(&form)).await;
+    assert_eq!(status, 303, "{html}");
+    assert_eq!(stored(&pool, "code").await["title"], "Renamed");
+}

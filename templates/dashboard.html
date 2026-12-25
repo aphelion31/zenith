@@ -82,7 +82,10 @@
     <li><a class="link" href="{{ share.link }}">Link to this time range</a></li>
     {% for (label, url) in share.themed %}<li><a class="link" href="{{ url }}">{{ label }}</a></li>{% endfor %}
     <li><a class="link" href="{{ share.export }}" download>Export as JSON</a></li>
+    <li><a class="link" href="{{ share.export }}?schema=v1" download>Export in the version 1 schema</a></li>
+    <li><a class="link" href="{{ share.export }}?schema=v1&amp;format=yaml" download>Version 1 as YAML</a></li>
     <li><a class="link" href="{{ share.export }}?schema=v2" download>Export in the version 2 schema</a></li>
+    <li><a class="link" href="{{ share.export }}?schema=v2&amp;format=yaml" download>Version 2 as YAML</a></li>
     {% if can_edit %}<li><a class="link" href="{{ diagnostics }}" download>Diagnostics: queries, timings and errors</a></li>{% endif %}
     <li><a class="link" href="{{ share.image }}">Picture of the dashboard</a></li>
     {% if let Some(page) = share.report %}<li><a class="link" href="{{ page }}">Scheduled report of this view</a></li>{% endif %}

@@ -943,7 +943,6 @@ Delete for good	完全に削除
 Delete {}, there is no way back	{} を削除する (元に戻せません)
 Import dashboard | Zenith	ダッシュボードのインポート | Zenith
 Import a dashboard	ダッシュボードのインポート
-Dashboard JSON	ダッシュボードの JSON
 This file was exported with placeholders. Choose the source for each.	このファイルはプレースホルダー付きでエクスポートされています。それぞれのデータソースを選んでください。
 Replace a dashboard with the same uid or title	同じ UID かタイトルのダッシュボードを置き換える
 Library panels | Zenith	ライブラリパネル | Zenith
@@ -3028,6 +3027,13 @@ Hide time and refresh	時間と更新を隠す
 Hide variables	変数を隠す
 Hide links	リンクを隠す
 Dashboards in order, one per line: a uid, or tag:name. Its own time goes after a semicolon: one; 30s	順番どおりに1行に1つ: uid または tag:名前。個別の時間はセミコロンの後: one; 30s
+Export in the version 1 schema	バージョン 1 のスキーマでエクスポート
+Version 1 as YAML	バージョン 1（YAML）
+Version 2 as YAML	バージョン 2（YAML）
+Dashboard JSON or YAML	ダッシュボードの JSON または YAML
+Classic	クラシック
+Version 1	バージョン 1
+Version 2	バージョン 2
 # script
 That did not work, what you see may be old. Reload the page.	失敗しました。表示が古い可能性があります。ページを再読み込みしてください。
 local time	ローカル時刻

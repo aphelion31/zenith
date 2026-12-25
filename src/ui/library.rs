@@ -981,7 +981,10 @@ async fn import(
     }
     let pasted = field(&form, "json").to_owned();
     let overwrite = form.contains_key("overwrite");
-    let dashboard: Value = serde_json::from_str(&pasted).unwrap_or(Value::Null);
+    // A YAML reader takes JSON too, but JSON goes first for its exact strings and numbers.
+    let dashboard: Value = serde_json::from_str(&pasted)
+        .or_else(|_| serde_yaml_ng::from_str(&pasted))
+        .unwrap_or(Value::Null);
     let inputs: Vec<(String, String, String)> = list_of(&dashboard["__inputs"])
         .iter()
         .map(|i| (text(&i["name"]), text(&i["label"]), text(&i["pluginId"])))

@@ -943,7 +943,6 @@ Delete for good	永久删除
 Delete {}, there is no way back	永久删除 {}，无法撤销
 Import dashboard | Zenith	导入仪表盘 | Zenith
 Import a dashboard	导入仪表盘
-Dashboard JSON	仪表盘 JSON
 This file was exported with placeholders. Choose the source for each.	此文件导出时带有占位符。请为每个占位符选择数据源。
 Replace a dashboard with the same uid or title	替换 UID 或标题相同的仪表盘
 Library panels | Zenith	库面板 | Zenith
@@ -3028,6 +3027,13 @@ Hide time and refresh	隐藏时间和刷新
 Hide variables	隐藏变量
 Hide links	隐藏链接
 Dashboards in order, one per line: a uid, or tag:name. Its own time goes after a semicolon: one; 30s	按顺序填写仪表板，每行一个：uid 或 tag:名称。单独的时间写在分号后：one; 30s
+Export in the version 1 schema	按版本 1 结构导出
+Version 1 as YAML	版本 1（YAML）
+Version 2 as YAML	版本 2（YAML）
+Dashboard JSON or YAML	仪表板 JSON 或 YAML
+Classic	经典
+Version 1	版本 1
+Version 2	版本 2
 # script
 That did not work, what you see may be old. Reload the page.	操作未成功，当前显示可能已过时。请重新加载页面。
 local time	本地时间

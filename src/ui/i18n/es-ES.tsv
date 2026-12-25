@@ -943,7 +943,6 @@ Delete for good	Eliminar definitivamente
 Delete {}, there is no way back	Eliminar {}, sin vuelta atrás
 Import dashboard | Zenith	Importar dashboard | Zenith
 Import a dashboard	Importar un dashboard
-Dashboard JSON	JSON del dashboard
 This file was exported with placeholders. Choose the source for each.	Este archivo se exportó con marcadores de posición. Elige la fuente para cada uno.
 Replace a dashboard with the same uid or title	Reemplazar un dashboard con el mismo UID o título
 Library panels | Zenith	Paneles de biblioteca | Zenith
@@ -3036,6 +3035,13 @@ Hide time and refresh	Ocultar tiempo y actualización
 Hide variables	Ocultar variables
 Hide links	Ocultar enlaces
 Dashboards in order, one per line: a uid, or tag:name. Its own time goes after a semicolon: one; 30s	Paneles en orden, uno por línea: un uid o tag:nombre. Su propio tiempo va tras un punto y coma: one; 30s
+Export in the version 1 schema	Exportar en el esquema versión 1
+Version 1 as YAML	Versión 1 como YAML
+Version 2 as YAML	Versión 2 como YAML
+Dashboard JSON or YAML	JSON o YAML del panel
+Classic	Clásico
+Version 1	Versión 1
+Version 2	Versión 2
 # script
 That did not work, what you see may be old. Reload the page.	No funcionó; lo que ves puede estar desactualizado. Recarga la página.
 local time	hora local

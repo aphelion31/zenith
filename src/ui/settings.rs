@@ -20,7 +20,12 @@ use super::{
     dashboards::{Source, sources},
     open, page, problem, query_fields,
 };
-use crate::{AppState, dashboards::store, error::Error, session::Session};
+use crate::{
+    AppState,
+    dashboards::{schema_v2, store},
+    error::Error,
+    session::Session,
+};
 
 const TABS: [(&str, &str); 6] = [
     ("general", "General"),
@@ -554,7 +559,12 @@ async fn render(
                 view.fields = fields;
             }
         } else if tab == "json" {
-            view.json = serde_json::to_string_pretty(board).unwrap_or_default();
+            let shown = match params.get("schema").map(String::as_str) {
+                Some("v1") => schema_v2::version_one(board),
+                Some("v2") => schema_v2::version_two(board),
+                _ => board.clone(),
+            };
+            view.json = serde_json::to_string_pretty(&shown).unwrap_or_default();
         } else {
             let wanted = serde_json::from_value(json!({ "limit": 1000 }))
                 .map_err(|_| Error::new(StatusCode::INTERNAL_SERVER_ERROR, "Bad version query"))?;
@@ -724,7 +734,9 @@ fn edited(mut board: Value, form: &HashMap<String, String>, sources: &[Source]) 
         return Ok(board);
     }
     if tab == "json" {
-        let mut typed: Value = serde_json::from_str(field("json")).map_err(|_| refused("That is not valid JSON"))?;
+        let typed: Value = serde_json::from_str(field("json")).map_err(|_| refused("That is not valid JSON"))?;
+        // Version 1 and 2 files are taken out of their envelope first, so that the uid below holds.
+        let mut typed = schema_v2::classic(typed);
         if !typed.is_object() {
             return Err(refused("A dashboard is a JSON object"));
         }

@@ -1747,14 +1747,27 @@ async fn export(
         .chars()
         .filter(|c| c.is_ascii_alphanumeric() || "-_".contains(*c))
         .collect();
-    if asked.get("schema").is_some_and(|s| s == "v2") {
-        board = schema_v2::version_two(&board);
+    board = match asked.get("schema").map(String::as_str) {
+        Some("v1") => schema_v2::version_one(&board),
+        Some("v2") => schema_v2::version_two(&board),
+        _ => board,
+    };
+    let attached = |kind| {
+        (
+            header::CONTENT_DISPOSITION,
+            format!("attachment; filename=\"{name}.{kind}\""),
+        )
+    };
+    if asked.get("format").is_some_and(|f| f == "yaml") {
+        return match serde_yaml_ng::to_string(&board) {
+            Ok(file) => {
+                let headers = [(header::CONTENT_TYPE, "application/yaml".to_owned()), attached("yaml")];
+                (headers, file).into_response()
+            }
+            Err(_) => problem(base, StatusCode::INTERNAL_SERVER_ERROR),
+        };
     }
-    let headers = [(
-        header::CONTENT_DISPOSITION,
-        format!("attachment; filename=\"{name}.json\""),
-    )];
-    (headers, Json(board)).into_response()
+    ([attached("json")], Json(board)).into_response()
 }
 
 async fn screen(
