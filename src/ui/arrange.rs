@@ -224,6 +224,60 @@ fn move_to_tab(board: &mut Value, selected: &HashSet<u64>, tab: &str) -> Result<
     Ok(())
 }
 
+fn group_row(board: &mut Value, selected: &HashSet<u64>, name: &str) -> Result<(), &'static str> {
+    let name = name.trim();
+    if name.is_empty() || name.chars().count() > 190 {
+        return Err("Enter a row name");
+    }
+    let panels = board["panels"].as_array_mut().ok_or("Dashboard has no panels")?;
+    if panels.iter().any(|p| p["type"] == "row") {
+        return Err("Grouping in dashboards with rows is not supported");
+    }
+    if selected.is_empty()
+        || selected
+            .iter()
+            .any(|id| panels.iter().filter(|p| p["id"].as_u64() == Some(*id)).count() != 1)
+    {
+        return Err("Panel id is missing or ambiguous");
+    }
+    let picked: Vec<_> = panels
+        .iter()
+        .filter(|p| p["id"].as_u64().is_some_and(|id| selected.contains(&id)))
+        .collect();
+    let tab = picked[0]["tab"].as_str().unwrap_or_default();
+    if picked.iter().any(|p| p["tab"].as_str().unwrap_or_default() != tab) {
+        return Err("Select panels in one tab");
+    }
+    let tab = tab.to_owned();
+    let id = panels
+        .iter()
+        .filter_map(|p| p["id"].as_u64())
+        .max()
+        .unwrap_or(0)
+        .checked_add(1)
+        .ok_or("Panel id limit reached")?;
+    let y = panels
+        .iter()
+        .filter_map(|p| p["gridPos"]["y"].as_u64())
+        .max()
+        .unwrap_or(0)
+        .saturating_add(100);
+    let mut inside = Vec::new();
+    panels.retain(|p| {
+        let keep = !p["id"].as_u64().is_some_and(|id| selected.contains(&id));
+        if !keep {
+            inside.push(p.clone());
+        }
+        keep
+    });
+    let mut row = serde_json::json!({"id":id,"type":"row","title":name,"collapsed":true,"gridPos":{"x":0,"y":y,"w":24,"h":1},"panels":inside});
+    if !tab.is_empty() {
+        row["tab"] = tab.into();
+    }
+    panels.push(row);
+    Ok(())
+}
+
 #[derive(Default)]
 struct History {
     past: Vec<i32>,
@@ -378,7 +432,7 @@ async fn change(
             store::restore_checked(&pool, &me, &uid, target, expected, message).await?;
             return Ok(());
         }
-        if !["duplicate", "remove", "copy", "move-tab"].contains(&operation) {
+        if !["duplicate", "remove", "copy", "move-tab", "group-row"].contains(&operation) {
             return Err(Error::new(StatusCode::BAD_REQUEST, "Unknown action"));
         }
         if operation == "remove" && !form.contains_key("confirm") {
@@ -432,7 +486,14 @@ async fn change(
             let _ = store::save(me, State(pool), Json(save)).await?;
             return Ok(());
         }
-        if operation == "move-tab" {
+        if operation == "group-row" {
+            group_row(
+                &mut dashboard,
+                &selected,
+                form.get("row-name").map(String::as_str).unwrap_or_default(),
+            )
+            .map_err(|message| Error::new(StatusCode::BAD_REQUEST, message))?;
+        } else if operation == "move-tab" {
             move_to_tab(
                 &mut dashboard,
                 &selected,
@@ -539,6 +600,22 @@ mod tests {
         let before = rows.clone();
         assert!(move_to_tab(&mut rows, &HashSet::from([1]), "B").is_err());
         assert_eq!(rows, before);
+    }
+
+    #[test]
+    fn groups_selected_panels_without_losing_unselected_panels() {
+        let mut board = json!({"panels":[
+            {"id":1,"type":"stat","tab":"Main","gridPos":{"y":0}},
+            {"id":2,"type":"stat","tab":"Main","gridPos":{"y":3}},
+            {"id":3,"type":"stat","tab":"Main","gridPos":{"y":6}}
+        ]});
+        group_row(&mut board, &HashSet::from([1, 3]), "Group").unwrap();
+        let items = board["panels"].as_array().unwrap();
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[1]["type"], "row");
+        assert_eq!(items[1]["tab"], "Main");
+        assert_eq!(items[1]["panels"].as_array().unwrap().len(), 2);
+        assert_eq!(items[0]["id"], 2);
     }
 
     #[test]
