@@ -411,6 +411,7 @@ fn specs(kind: &str) -> &'static [Spec] {
                 Input::Choice(&[
                     ("none", "Even"),
                     ("opacity", "Fades out"),
+                    ("hue", "Fades out in the hue"),
                     ("scheme", "Threshold colours"),
                 ]),
             ),
@@ -443,6 +444,15 @@ fn specs(kind: &str) -> &'static [Spec] {
                 "fieldConfig.defaults.custom.scaleDistribution.linearThreshold",
                 "Linear around zero up to",
                 Input::Decimal,
+            ),
+            (
+                "fieldConfig.defaults.color.seriesBy",
+                "Colour of a series follows its",
+                Input::Choice(&[
+                    ("last", "Latest value"),
+                    ("min", "Lowest value"),
+                    ("max", "Highest value"),
+                ]),
             ),
             ("fieldConfig.defaults.custom.lineColor", "Line colour", Input::Text),
             ("fieldConfig.defaults.custom.fillColor", "Fill colour", Input::Text),
@@ -1511,6 +1521,10 @@ pub(super) fn drawn_value(kind: &str, id: &str, typed: &str) -> Option<Value> {
 }
 
 /// Writes the boxes into `options`, only when they were drawn for the kind now chosen.
+fn quiet(path: &str) -> bool {
+    path.ends_with(".showValues") || LEGEND.iter().chain(TOOLTIP).chain(AXIS).any(|spec| spec.0 == path)
+}
+
 pub fn apply(panel: &mut Value, form: &HashMap<String, String>) {
     let kind = panel["type"].as_str().unwrap_or_default().to_owned();
     if form.get("o-kind") != Some(&kind) {
@@ -1530,7 +1544,9 @@ pub fn apply(panel: &mut Value, form: &HashMap<String, String>) {
         let typed = form.get(&format!("o.{path}")).map(|v| v.trim()).unwrap_or_default();
         // A box left at its default adds nothing to a panel that never had the setting.
         let default = match input {
-            Input::Flag(default) => typed.is_empty() != *default,
+            // A cleared checkbox is an answer, so it is written. The shared switches are many, so
+            // those only when they differ from what the panel does anyway.
+            Input::Flag(default) => quiet(path) && typed.is_empty() != *default,
             Input::Choice(choices) => typed.is_empty() || choices.first().is_some_and(|c| c.0 == typed),
             _ => typed.is_empty(),
         };
@@ -1610,6 +1626,7 @@ mod tests {
             ("o-kind", "timeseries"),
             ("o.fieldConfig.defaults.custom.stacking.mode", "percent"),
             ("o.fieldConfig.defaults.custom.drawStyle", "line"),
+            ("o.fieldConfig.defaults.custom.axisGridShow", "on"),
             ("o.fieldConfig.defaults.min", "-1.5"),
         ]
         .map(|(k, v)| (k.to_owned(), v.to_owned()))
@@ -1617,7 +1634,7 @@ mod tests {
         apply(&mut panel, &sent);
         assert_eq!(
             panel["fieldConfig"]["defaults"],
-            json!({ "custom": { "stacking": { "mode": "percent" } }, "min": -1.5 })
+            json!({ "custom": { "spanNulls": false, "stacking": { "mode": "percent" } }, "min": -1.5 })
         );
         let mut stat = json!({ "type": "stat" });
         let sent: HashMap<String, String> = [("o-kind", "stat"), ("o.reduceOptions.calcs.0", "max")]
