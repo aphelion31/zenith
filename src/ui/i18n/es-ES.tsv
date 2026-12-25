@@ -2922,3 +2922,36 @@ Objective: target, for the series name	Objetivo: meta, para el nombre de la seri
 Objective: alignment period, such as 60s	Objetivo: periodo de alineación, como 60s
 Objective: aligner	Objetivo: alineador
 Mean when empty	Media si está vacío
+Metrics: PromQL query	Métricas: consulta PromQL
+Metrics: PromQL legend, such as {{instance}}	Métricas: leyenda PromQL, como {{instance}}
+Metrics: PromQL value now, not over time	Métricas: valor PromQL actual, no a lo largo del tiempo
+Metrics: PromQL over time as well	Métricas: PromQL también a lo largo del tiempo
+Metrics: PromQL step, such as 30s	Métricas: paso de PromQL, como 30s
+Series name, when no series name is written above	Nombre de serie, si arriba no se ha escrito ninguno
+Logs: log groups by ARN, used before the names	Logs: grupos de logs por ARN, con preferencia sobre los nombres
+Logs: written in	Logs: escrito en
+Logs: read	Logs: qué se lee
+The groups above	Los grupos de arriba
+Groups by the start of their name	Grupos por el comienzo de su nombre
+Every log group	Todos los grupos de logs
+Logs: starts of group names	Logs: comienzos de nombres de grupo
+Logs: class of groups	Logs: clase de los grupos
+Infrequent access	Acceso poco frecuente
+Logs: only these accounts	Logs: solo estas cuentas
+Logs: data sources, such as amazon_vpc.flow	Logs: orígenes de datos, como amazon_vpc.flow
+Logs: one series for each of these fields	Logs: una serie por cada uno de estos campos
+Logs: anomaly detector ARN	Logs: ARN del detector de anomalías
+Logs: suppression state of anomalies	Logs: estado de supresión de anomalías
+Log groups	Grupos de logs
+Start of the log group name	Comienzo del nombre del grupo de logs
+An attribute of EC2 instances	Un atributo de instancias EC2
+EBS volumes of an instance	Volúmenes EBS de una instancia
+Resources with these tags	Recursos con estas etiquetas
+Instance attribute, such as InstanceId or Tags.Name	Atributo de instancia, como InstanceId o Tags.Name
+Instance filters, one name=value a line	Filtros de instancia, un nombre=valor por línea
+Instance ID	ID de instancia
+Resource type, such as ec2:instance	Tipo de recurso, como ec2:instance
+Resource tags, one name=value a line	Etiquetas de recurso, un nombre=valor por línea
+Logs Insights	Logs Insights
+PPL	PPL
+PromQL	PromQL

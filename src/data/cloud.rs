@@ -164,6 +164,19 @@ pub(super) async fn signed_post(
     target: Option<&str>,
     body: String,
 ) -> Result<Value, String> {
+    let (bare, request) = signed_request(source, keys, (region, service), (content, accept), target, body).await?;
+    http::presigned_json(&bare, &Secrets::new(), request).await
+}
+
+/// The signed request, and the source as far as its answer needs it.
+async fn signed_request(
+    source: &DataSource,
+    keys: &Keys,
+    (region, service): (&str, &str),
+    (content, accept): (&str, &str),
+    target: Option<&str>,
+    body: String,
+) -> Result<(DataSource, reqwest::RequestBuilder), String> {
     let suffix = if region.starts_with("cn-") { ".cn" } else { "" };
     let (client, base) = endpoint(source, &format!("https://{service}.{region}.amazonaws.com{suffix}")).await?;
     let url = reqwest::Url::parse(&base).map_err(|_| "Data source URL is not valid")?;
@@ -201,7 +214,7 @@ pub(super) async fn signed_post(
         json_data: Value::Null,
         ..source.clone()
     };
-    http::presigned_json(&bare, &Secrets::new(), request.body(body)).await
+    Ok((bare, request.body(body)))
 }
 
 /// One call of the AWS JSON protocol. `service` is the signing name and the host prefix.
@@ -256,7 +269,7 @@ fn metric_query(query: &Value, range: Range) -> Result<Value, String> {
         });
     let id = text("id").unwrap_or("q");
     let mut out = json!({ "Id": id, "ReturnData": true });
-    if let Some(label) = text("label") {
+    if let Some(label) = text("label").or_else(|| text("alias")) {
         out["Label"] = json!(label);
     }
     let account = text("accountId").filter(|a| *a != "all");
@@ -276,7 +289,9 @@ fn metric_query(query: &Value, range: Range) -> Result<Value, String> {
     }
     let namespace = text("namespace").ok_or("Query has no namespace")?;
     let metric = text("metricName").ok_or("Query has no metricName")?;
-    let statistic = text("statistic").unwrap_or("Average");
+    // Dashboards from before `statistic` kept a list.
+    let statistic = text("statistic").or_else(|| query["statistics"][0].as_str());
+    let statistic = statistic.unwrap_or("Average");
     let dimensions = dimensions(query);
     let exact = query["matchExact"] != false;
     if exact
@@ -358,6 +373,9 @@ pub(super) async fn azure_management(
 pub async fn cloudwatch(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
     let region = query["region"].as_str().unwrap_or_default();
     match query["queryMode"].as_str() {
+        None | Some("Metrics") if query["metricQueryType"] == 2 => {
+            cloudwatch_promql(source, secrets, region, query, range).await
+        }
         Some("Logs") if query["logsMode"] == "Anomalies" => anomalies(source, secrets, region, query).await,
         Some("Logs") => cloudwatch_logs(source, secrets, region, query, range).await,
         Some("Annotations") => annotations(source, secrets, region, query, range).await,
@@ -371,8 +389,59 @@ pub async fn cloudwatch(source: &DataSource, secrets: &Secrets, query: &Value, r
 pub(super) fn metrics_query(query: &Value) -> Option<bool> {
     match query["queryMode"].as_str() {
         Some("Logs" | "Annotations" | "Variable") => None,
+        _ if query["metricQueryType"] == 2 => None,
         _ => Some(query["metricQueryType"] == 1),
     }
+}
+
+/// PromQL over CloudWatch: its Prometheus API, signed for the region with the source's keys.
+async fn cloudwatch_promql(
+    source: &DataSource,
+    secrets: &Secrets,
+    region: &str,
+    query: &Value,
+    range: Range,
+) -> Outcome {
+    let region = plain(match region {
+        "" | "default" => setting(source, "defaultRegion")?,
+        region => region,
+    })?;
+    let suffix = if region.starts_with("cn-") { ".cn" } else { "" };
+    let (_, base) = endpoint(source, &format!("https://monitoring.{region}.amazonaws.com{suffix}")).await?;
+    let mut prometheus = source.clone();
+    prometheus.url = base;
+    prometheus.basic_auth = false;
+    let own = &source.json_data;
+    prometheus.json_data = json!({
+        "sigV4Auth": true,
+        "sigV4Region": region,
+        "sigV4Service": "monitoring",
+        "sigV4AuthType": own["authType"].as_str().filter(|v| !v.is_empty() && *v != "keys"),
+        "sigV4Profile": own["profile"],
+        "sigV4AssumeRoleArn": own["assumeRoleArn"],
+        "sigV4ExternalId": own["externalId"],
+    });
+    let stored: Secrets = [
+        ("sigV4AccessKey", "accessKey"),
+        ("sigV4SecretKey", "secretKey"),
+        ("sessionToken", "sessionToken"),
+    ]
+    .into_iter()
+    .filter_map(|(as_name, name)| Some((as_name.to_owned(), secrets.get(name)?.clone())))
+    .collect();
+    let step = query["interval"]
+        .as_str()
+        .and_then(duration)
+        .map(|d| d.as_millis() as u64);
+    let inner = json!({
+        "expr": query["promqlExpression"],
+        "legendFormat": query["legendFormat"],
+        "instant": query["instant"],
+        "range": query["range"],
+        "intervalMs": step.map_or_else(|| query["intervalMs"].clone(), |ms| json!(ms)),
+        "maxDataPoints": query["maxDataPoints"],
+    });
+    http::prometheus(&prometheus, &stored, &inner, range).await
 }
 
 /// Several metric queries in one `GetMetricData` call, so that an expression may use the others by
@@ -468,26 +537,150 @@ async fn metric_data(
     Ok(found.into_iter().map(frames).collect())
 }
 
+/// Names written alone or as objects, the way dashboards and the form each store them.
+fn named<'a>(list: &'a Value, key: &str) -> Vec<&'a str> {
+    let all = list.as_array().into_iter().flatten();
+    all.filter_map(|one| one.as_str().or_else(|| one[key].as_str()))
+        .filter(|name| !name.is_empty())
+        .collect()
+}
+
+/// `['a', 'b']`, refusing what would end the quoting.
+fn quoted_list(names: &[&str], quote: char) -> Result<String, String> {
+    if names.iter().any(|name| name.contains(['\'', '"', '`', '\\'])) {
+        return Err("A log group, prefix or account has a quote in its name".into());
+    }
+    let all: Vec<String> = names.iter().map(|name| format!("{quote}{name}{quote}")).collect();
+    Ok(format!("[{}]", all.join(", ")))
+}
+
+/// The body of `StartQuery`, in the chosen language and over the chosen log groups.
+fn log_query(query: &Value, range: Range) -> Result<Value, String> {
+    let mut text = query["expression"]
+        .as_str()
+        .ok_or("Query has no expression")?
+        .to_owned();
+    let language = query["queryLanguage"].as_str().unwrap_or("CWLI");
+    // Groups of another account can only be named by their ARN.
+    let groups = query["logGroups"].as_array().cloned().unwrap_or_default();
+    let (mut arns, mut names) = (Vec::new(), Vec::new());
+    for group in &groups {
+        let written = group.as_str();
+        match group["arn"]
+            .as_str()
+            .or_else(|| written.filter(|w| w.starts_with("arn:")))
+        {
+            Some(arn) => arns.push(arn.trim_end_matches(":*")),
+            None => names.extend(written.or_else(|| group["name"].as_str())),
+        }
+    }
+    if groups.is_empty() {
+        let typed = named(&query["logGroupNames"], "name");
+        let (full, short): (Vec<_>, Vec<_>) = typed.into_iter().partition(|name| name.starts_with("arn:"));
+        arns.extend(full.into_iter().map(|arn| arn.trim_end_matches(":*")));
+        names = short;
+    }
+    let mut start = json!({ "startTime": range.from / 1000, "endTime": range.to / 1000 });
+    let scope = query["logsQueryScope"].as_str().unwrap_or_default();
+    let mut sources = Vec::new();
+    let data: Vec<String> = query["logDataSources"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|one| match one.as_str() {
+            Some(written) => Some(written.to_owned()),
+            None => Some(format!("{}.{}", one["name"].as_str()?, one["type"].as_str()?)),
+        })
+        .collect();
+    if !data.is_empty() {
+        let data: Vec<&str> = data.iter().map(String::as_str).collect();
+        sources.push(format!("dataSource({})", quoted_list(&data, '\'')?));
+    }
+    let scoped = matches!(scope, "namePrefix" | "allLogGroups");
+    if scoped {
+        let mut parts = Vec::new();
+        for (word, key, on) in [
+            ("namePrefix", "logGroupPrefixes", scope == "namePrefix"),
+            ("class", "logGroupClass", true),
+            ("accountIdentifier", "selectedAccountIds", true),
+        ] {
+            let values = match query[key].as_str() {
+                Some(one) if !one.is_empty() => vec![one],
+                _ => named(&query[key], "id"),
+            };
+            if on && !values.is_empty() {
+                parts.push(format!("{word}: {}", quoted_list(&values, '\'')?));
+            }
+        }
+        sources.push(format!("logGroups({})", parts.join(", ")));
+    }
+    if language == "SQL" {
+        // OpenSearch SQL names its groups in FROM.
+        let all: Vec<&str> = arns.iter().chain(&names).copied().collect();
+        if text.contains("$__source") {
+            let from = format!("`logGroups(logGroupIdentifier: {})`", quoted_list(&all, '\'')?);
+            text = text.replace("$__source", &from);
+        }
+    } else if !sources.is_empty() {
+        text = format!("SOURCE {} | {text}", sources.join(" "));
+    } else if !arns.is_empty() {
+        start["logGroupIdentifiers"] = json!(arns);
+    } else {
+        start["logGroupNames"] = json!(names);
+    }
+    if matches!(language, "PPL" | "SQL") {
+        start["queryLanguage"] = json!(language);
+    }
+    start["queryString"] = json!(text);
+    Ok(start)
+}
+
+/// A `stats ... by` result as one series per value of the named groups, so that it can be charted.
+fn by_groups(table: Frame, groups: &Value) -> Vec<Frame> {
+    let groups = named(groups, "name");
+    let grouped = |field: &Field| groups.contains(&field.name.as_str());
+    let time = table.fields.iter().find(|f| matches!(f.values, Values::Time(_)));
+    let (Some(Values::Time(times)), false) = (time.map(|f| &f.values), groups.is_empty()) else {
+        return vec![table];
+    };
+    let mut frames = Vec::new();
+    for field in table.fields.iter().filter(|f| !grouped(f)) {
+        let Values::Number(values) = &field.values else {
+            continue;
+        };
+        let mut series_of: Vec<(Labels, Vec<Option<i64>>, Vec<Option<f64>>)> = Vec::new();
+        for (row, (at, value)) in times.iter().zip(values).enumerate() {
+            let labels: Labels = table
+                .fields
+                .iter()
+                .filter(|f| grouped(f))
+                .filter_map(|f| {
+                    let cell = match &f.values {
+                        Values::Text(v) => v.get(row)?.clone()?,
+                        Values::Number(v) => v.get(row)?.as_ref()?.to_string(),
+                        _ => return None,
+                    };
+                    Some((f.name.clone(), cell))
+                })
+                .collect();
+            let found = series_of.iter().position(|s| s.0 == labels).unwrap_or_else(|| {
+                series_of.push((labels, Vec::new(), Vec::new()));
+                series_of.len() - 1
+            });
+            series_of[found].1.push(*at);
+            series_of[found].2.push(*value);
+        }
+        for (labels, times, values) in series_of {
+            let name = format!("{} {}", field.name, http::label_text(&labels));
+            frames.push(series(name, labels, times, values));
+        }
+    }
+    if frames.is_empty() { vec![table] } else { frames }
+}
+
 /// A Logs Insights query: start it, then ask until it is complete.
 async fn cloudwatch_logs(source: &DataSource, secrets: &Secrets, region: &str, query: &Value, range: Range) -> Outcome {
-    let mut start = json!({
-        "queryString": query["expression"].as_str().ok_or("Query has no expression")?,
-        "startTime": range.from / 1000,
-        "endTime": range.to / 1000,
-    });
-    let groups: Vec<&Value> = query["logGroups"].as_array().into_iter().flatten().collect();
-    // Groups of another account can only be named by their ARN.
-    let arns: Vec<&str> = groups
-        .iter()
-        .filter_map(|g| Some(g["arn"].as_str()?.trim_end_matches(":*")))
-        .collect();
-    if !arns.is_empty() {
-        start["logGroupIdentifiers"] = json!(arns);
-    } else if query["logGroups"].is_array() {
-        start["logGroupNames"] = json!(groups.iter().filter_map(|g| g["name"].as_str()).collect::<Vec<_>>());
-    } else {
-        start["logGroupNames"] = json!(query["logGroupNames"].as_array().cloned().unwrap_or_default());
-    }
+    let start = log_query(query, range)?;
     let target = format!("{LOGS}.StartQuery");
     let started = aws(source, secrets, region, ("logs", &target, "1.1"), &start).await?;
     let id = json!({ "queryId": started["queryId"] });
@@ -496,7 +689,7 @@ async fn cloudwatch_logs(source: &DataSource, secrets: &Secrets, region: &str, q
         let data = aws(source, secrets, region, ("logs", &target, "1.1"), &id).await?;
         match data["status"].as_str() {
             Some("Scheduled" | "Running") => tokio::time::sleep(Duration::from_millis(500)).await,
-            Some("Complete") => return Ok(vec![log_rows(&data["results"])]),
+            Some("Complete") => return Ok(by_groups(log_rows(&data["results"]), &query["statsGroups"])),
             other => return Err(format!("The log query ended as {}", other.unwrap_or("unknown"))),
         }
     }
@@ -684,6 +877,167 @@ async fn annotations(source: &DataSource, secrets: &Secrets, region: &str, query
         frame.notice = Some("There are more alarms or state changes than shown".into());
     }
     Ok(vec![frame])
+}
+
+/// EC2 instances behind the variables: one attribute of each, or the volumes of some.
+/// EC2 only speaks its form encoded query API and answers in XML.
+pub(super) async fn cloudwatch_ec2(
+    source: &DataSource,
+    secrets: &Secrets,
+    query: &Value,
+    lookup: &str,
+) -> Result<Vec<String>, String> {
+    let region = plain(match query["region"].as_str().unwrap_or_default() {
+        "" | "default" => setting(source, "defaultRegion")?,
+        region => region,
+    })?;
+    let mut form = vec![
+        ("Action".to_owned(), "DescribeInstances".to_owned()),
+        ("Version".to_owned(), "2016-11-15".to_owned()),
+    ];
+    let volumes = lookup == "ebsVolumeIDs";
+    let attribute = query["attributeName"].as_str().unwrap_or_default();
+    if volumes {
+        let ids = query["instanceID"].as_str().filter(|v| !v.is_empty());
+        let ids = ids.ok_or("Query has no instanceID")?.split([',', '{', '}']);
+        for (at, id) in ids.map(str::trim).filter(|id| !id.is_empty()).enumerate() {
+            form.push((format!("InstanceId.{}", at + 1), id.to_owned()));
+        }
+    } else if attribute.is_empty() {
+        return Err("Query has no attributeName".into());
+    }
+    for (at, (name, values)) in named_values(&query["ec2Filters"]).into_iter().enumerate() {
+        form.push((format!("Filter.{}.Name", at + 1), name));
+        for (nth, value) in values.into_iter().enumerate() {
+            form.push((format!("Filter.{}.Value.{}", at + 1, nth + 1), value));
+        }
+    }
+    let keys = aws_auth::keys(source, secrets, region).await?;
+    let mut found = Vec::new();
+    for _ in 0..MAX_HISTORY_PAGES {
+        let encoded = reqwest::Url::parse_with_params("http://form.invalid", &form);
+        let body = encoded.ok().and_then(|url| url.query().map(str::to_owned));
+        let body = body.ok_or("The filters are not valid")?;
+        let form_type = ("application/x-www-form-urlencoded", "text/xml");
+        let (bare, request) = signed_request(source, &keys, (region, "ec2"), form_type, None, body).await?;
+        let text = http::presigned_text(&bare, request).await?;
+        let xml = roxmltree::Document::parse(&text).map_err(|_| "EC2 did not answer with XML")?;
+        let elements = xml.descendants().filter(|n| n.is_element());
+        let mut next = None;
+        for node in elements {
+            let name = node.tag_name().name();
+            let child = |wanted: &str| {
+                let found = node.children().find(|c| c.tag_name().name() == wanted);
+                found.and_then(|c| c.text())
+            };
+            if name == "nextToken" {
+                next = node.text().map(str::to_owned);
+            } else if volumes {
+                if name == "volumeId" {
+                    found.extend(node.text().map(str::to_owned));
+                }
+            } else if let Some(tag) = attribute.strip_prefix("Tags.") {
+                if name == "item" && child("key") == Some(tag) {
+                    found.extend(child("value").map(str::to_owned));
+                }
+            } else if node.parent().is_some_and(|p| p.parent().is_some_and(|g| g.tag_name().name() == "instancesSet"))
+                // `PrivateIpAddress` is written `privateIpAddress` in the answer.
+                && name.eq_ignore_ascii_case(attribute)
+            {
+                found.extend(node.text().map(str::to_owned));
+            }
+        }
+        let Some(next) = next else { break };
+        form.retain(|(name, _)| name != "NextToken");
+        form.push(("NextToken".to_owned(), next));
+    }
+    Ok(found)
+}
+
+/// `{ "name": ["value"] }`, or one value written alone.
+fn named_values(filters: &Value) -> Vec<(String, Vec<String>)> {
+    let all = filters.as_object().into_iter().flatten();
+    all.map(|(name, value)| {
+        let values: Vec<String> = match value {
+            Value::Array(values) => values.iter().filter_map(Value::as_str).map(str::to_owned).collect(),
+            other => other.as_str().map(str::to_owned).into_iter().collect(),
+        };
+        (name.clone(), values)
+    })
+    .collect()
+}
+
+/// The ARNs of the resources of one type that carry the tags.
+pub(super) async fn cloudwatch_resources(
+    source: &DataSource,
+    secrets: &Secrets,
+    query: &Value,
+) -> Result<Vec<String>, String> {
+    let region = query["region"].as_str().unwrap_or_default();
+    let kind = query["resourceType"].as_str().filter(|v| !v.is_empty());
+    let tags: Vec<Value> = named_values(&query["tags"])
+        .into_iter()
+        .map(|(key, values)| json!({ "Key": key, "Values": values }))
+        .collect();
+    let mut body = json!({ "ResourceTypeFilters": [kind.ok_or("Query has no resourceType")?], "TagFilters": tags });
+    let target = "ResourceGroupsTaggingAPI_20170126.GetResources";
+    let mut found = Vec::new();
+    for _ in 0..MAX_HISTORY_PAGES {
+        let data = aws(source, secrets, region, ("tagging", target, "1.1"), &body).await?;
+        let all = data["ResourceTagMappingList"].as_array().into_iter().flatten();
+        found.extend(all.filter_map(|one| one["ResourceARN"].as_str()).map(str::to_owned));
+        match data["PaginationToken"].as_str().filter(|v| !v.is_empty()) {
+            Some(next) => body["PaginationToken"] = json!(next),
+            None => break,
+        }
+    }
+    Ok(found)
+}
+
+/// The log groups of a region, or the accounts a monitoring account sees.
+pub(super) async fn cloudwatch_listed(
+    source: &DataSource,
+    secrets: &Secrets,
+    query: &Value,
+    lookup: &str,
+) -> Result<(Vec<(String, String)>, bool), String> {
+    let region = query["region"].as_str().unwrap_or_default();
+    let accounts = lookup == "accounts";
+    let mut body = json!({});
+    let (service, version, target, list, next) = if accounts {
+        // A monitoring account lists its linked accounts beside their metrics.
+        body["IncludeLinkedAccounts"] = json!(true);
+        let target = format!("{METRICS}.ListMetrics");
+        ("monitoring", "1.0", target, "OwningAccounts", "NextToken")
+    } else {
+        if let Some(prefix) = query["logGroupPrefix"].as_str().filter(|v| !v.is_empty()) {
+            body["logGroupNamePrefix"] = json!(prefix);
+        }
+        (
+            "logs",
+            "1.1",
+            format!("{LOGS}.DescribeLogGroups"),
+            "logGroups",
+            "nextToken",
+        )
+    };
+    let mut found = Vec::new();
+    for _ in 0..MAX_HISTORY_PAGES {
+        let data = aws(source, secrets, region, (service, &target, version), &body).await?;
+        for one in data[list].as_array().into_iter().flatten() {
+            let name = if accounts {
+                one.as_str()
+            } else {
+                one["logGroupName"].as_str()
+            };
+            found.extend(name.map(|name| (name.to_owned(), name.to_owned())));
+        }
+        if data[next].is_null() {
+            return Ok((found, false));
+        }
+        body[next] = data[next].clone();
+    }
+    Ok((found, true))
 }
 
 pub async fn cloudwatch_health(source: &DataSource, secrets: &Secrets) -> Result<(), String> {

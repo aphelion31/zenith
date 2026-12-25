@@ -80,6 +80,31 @@ pub async fn cloudwatch(source: &DataSource, secrets: &Secrets, query: &Value) -
     if lookup == "regions" {
         return Ok(frame(AWS_REGIONS.iter().copied().map(same).collect(), false));
     }
+    if lookup == "statistics" {
+        let all = [
+            "Average",
+            "Maximum",
+            "Minimum",
+            "Sum",
+            "SampleCount",
+            "p90",
+            "p95",
+            "p99",
+        ];
+        return Ok(frame(all.into_iter().map(same).collect(), false));
+    }
+    if lookup == "logGroups" || lookup == "accounts" {
+        return cloud::cloudwatch_listed(source, secrets, query, lookup)
+            .await
+            .map(|(found, cut)| frame(found, cut));
+    }
+    if matches!(lookup, "ec2InstanceAttribute" | "ebsVolumeIDs" | "resourceARNs") {
+        let found = match lookup {
+            "resourceARNs" => cloud::cloudwatch_resources(source, secrets, query).await?,
+            _ => cloud::cloudwatch_ec2(source, secrets, query, lookup).await?,
+        };
+        return Ok(frame(found.iter().map(|v| same(v)).collect(), false));
+    }
     // Everything else is read off the list of metrics.
     let mut body = json!({});
     if lookup != "namespaces" {

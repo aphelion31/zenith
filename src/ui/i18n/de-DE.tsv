@@ -3042,3 +3042,36 @@ Objective: target, for the series name	Ziel: Zielwert, für den Reihennamen
 Objective: alignment period, such as 60s	Ziel: Ausrichtungsperiode, etwa 60s
 Objective: aligner	Ziel: Ausrichter
 Mean when empty	Mittelwert, wenn leer
+Metrics: PromQL query	Metriken: PromQL-Abfrage
+Metrics: PromQL legend, such as {{instance}}	Metriken: PromQL-Legende, etwa {{instance}}
+Metrics: PromQL value now, not over time	Metriken: PromQL-Wert jetzt, nicht im Zeitverlauf
+Metrics: PromQL over time as well	Metriken: PromQL auch im Zeitverlauf
+Metrics: PromQL step, such as 30s	Metriken: PromQL-Schrittweite, etwa 30s
+Series name, when no series name is written above	Reihenname, wenn oben keiner steht
+Logs: log groups by ARN, used before the names	Logs: Protokollgruppen per ARN, vor den Namen verwendet
+Logs: written in	Logs: geschrieben in
+Logs: read	Logs: gelesen wird
+The groups above	Die Gruppen oben
+Groups by the start of their name	Gruppen nach Namensanfang
+Every log group	Jede Protokollgruppe
+Logs: starts of group names	Logs: Anfänge der Gruppennamen
+Logs: class of groups	Logs: Klasse der Gruppen
+Infrequent access	Seltener Zugriff
+Logs: only these accounts	Logs: nur diese Konten
+Logs: data sources, such as amazon_vpc.flow	Logs: Datenquellen, etwa amazon_vpc.flow
+Logs: one series for each of these fields	Logs: eine Reihe je diesem Feld
+Logs: anomaly detector ARN	Logs: ARN des Anomaliedetektors
+Logs: suppression state of anomalies	Logs: Unterdrückungsstatus der Anomalien
+Log groups	Protokollgruppen
+Start of the log group name	Anfang des Namens der Protokollgruppe
+An attribute of EC2 instances	Ein Attribut von EC2-Instanzen
+EBS volumes of an instance	EBS-Volumes einer Instanz
+Resources with these tags	Ressourcen mit diesen Tags
+Instance attribute, such as InstanceId or Tags.Name	Instanzattribut, etwa InstanceId oder Tags.Name
+Instance filters, one name=value a line	Instanzfilter, je Zeile ein Name=Wert
+Instance ID	Instanz-ID
+Resource type, such as ec2:instance	Ressourcentyp, etwa ec2:instance
+Resource tags, one name=value a line	Ressourcen-Tags, je Zeile ein Name=Wert
+Logs Insights	Logs Insights
+PPL	PPL
+PromQL	PromQL

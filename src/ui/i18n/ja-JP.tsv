@@ -2914,3 +2914,36 @@ Objective: target, for the series name	目標: 系列名に使う目標値
 Objective: alignment period, such as 60s	目標: 整列期間 (例: 60s)
 Objective: aligner	目標: アライナー
 Mean when empty	空の場合は平均
+Metrics: PromQL query	メトリクス: PromQL クエリ
+Metrics: PromQL legend, such as {{instance}}	メトリクス: PromQL の凡例（例: {{instance}}）
+Metrics: PromQL value now, not over time	メトリクス: PromQL は時系列ではなく現在値
+Metrics: PromQL over time as well	メトリクス: PromQL は時系列も取得
+Metrics: PromQL step, such as 30s	メトリクス: PromQL のステップ（例: 30s）
+Series name, when no series name is written above	系列名（上で指定していない場合）
+Logs: log groups by ARN, used before the names	ログ: ARN で指定するロググループ（名前より優先）
+Logs: written in	ログ: 記述言語
+Logs: read	ログ: 読み取り対象
+The groups above	上のグループ
+Groups by the start of their name	名前の先頭で指定するグループ
+Every log group	すべてのロググループ
+Logs: starts of group names	ログ: グループ名の先頭
+Logs: class of groups	ログ: グループのクラス
+Infrequent access	低頻度アクセス
+Logs: only these accounts	ログ: 対象アカウント
+Logs: data sources, such as amazon_vpc.flow	ログ: データソース（例: amazon_vpc.flow）
+Logs: one series for each of these fields	ログ: これらのフィールドごとに系列を作成
+Logs: anomaly detector ARN	ログ: 異常検出器の ARN
+Logs: suppression state of anomalies	ログ: 異常の抑制状態
+Log groups	ロググループ
+Start of the log group name	ロググループ名の先頭
+An attribute of EC2 instances	EC2 インスタンスの属性
+EBS volumes of an instance	インスタンスの EBS ボリューム
+Resources with these tags	これらのタグを持つリソース
+Instance attribute, such as InstanceId or Tags.Name	インスタンス属性（例: InstanceId、Tags.Name）
+Instance filters, one name=value a line	インスタンスフィルター（1 行に 名前=値）
+Instance ID	インスタンス ID
+Resource type, such as ec2:instance	リソースタイプ（例: ec2:instance）
+Resource tags, one name=value a line	リソースタグ（1 行に 名前=値）
+Logs Insights	Logs Insights
+PPL	PPL
+PromQL	PromQL

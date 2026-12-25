@@ -18,7 +18,8 @@ pub(super) async fn sign(source: &DataSource, secrets: &Secrets, request: &mut R
     if source.json_data["sigV4Auth"] != true {
         return Ok(());
     }
-    if !limits.sigv4 {
+    // CloudWatch is always signed, its PromQL endpoint included.
+    if !limits.sigv4 && source.kind != "cloudwatch" {
         return Err("SigV4 is not enabled on this server".into());
     }
     let region = cloud::plain(data("sigV4Region").ok_or("The data source has no SigV4 region")?)?;
@@ -47,10 +48,14 @@ pub(super) async fn sign(source: &DataSource, secrets: &Secrets, request: &mut R
         }),
         ..source.clone()
     };
-    let stored: Secrets = [("accessKey", "sigV4AccessKey"), ("secretKey", "sigV4SecretKey")]
-        .into_iter()
-        .filter_map(|(as_name, name)| Some((as_name.to_owned(), secrets.get(name)?.clone())))
-        .collect();
+    let stored: Secrets = [
+        ("accessKey", "sigV4AccessKey"),
+        ("secretKey", "sigV4SecretKey"),
+        ("sessionToken", "sessionToken"),
+    ]
+    .into_iter()
+    .filter_map(|(as_name, name)| Some((as_name.to_owned(), secrets.get(name)?.clone())))
+    .collect();
     let keys = aws_auth::keys(&signer, &stored, region).await?;
 
     let url = request.url_mut();

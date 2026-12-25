@@ -3081,3 +3081,36 @@ Objective: target, for the series name	Objektif: target, untuk nama seri
 Objective: alignment period, such as 60s	Objektif: periode penyelarasan, misalnya 60s
 Objective: aligner	Objektif: aligner
 Mean when empty	Rata-rata bila kosong
+Metrics: PromQL query	Metrik: kueri PromQL
+Metrics: PromQL legend, such as {{instance}}	Metrik: legenda PromQL, misalnya {{instance}}
+Metrics: PromQL value now, not over time	Metrik: nilai PromQL saat ini, bukan sepanjang waktu
+Metrics: PromQL over time as well	Metrik: PromQL juga sepanjang waktu
+Metrics: PromQL step, such as 30s	Metrik: langkah PromQL, misalnya 30s
+Series name, when no series name is written above	Nama deret, bila tidak ada nama deret di atas
+Logs: log groups by ARN, used before the names	Log: grup log menurut ARN, didahulukan dari nama
+Logs: written in	Log: ditulis dalam
+Logs: read	Log: yang dibaca
+The groups above	Grup di atas
+Groups by the start of their name	Grup menurut awalan nama
+Every log group	Semua grup log
+Logs: starts of group names	Log: awalan nama grup
+Logs: class of groups	Log: kelas grup
+Infrequent access	Akses jarang
+Logs: only these accounts	Log: hanya akun ini
+Logs: data sources, such as amazon_vpc.flow	Log: sumber data, misalnya amazon_vpc.flow
+Logs: one series for each of these fields	Log: satu deret untuk tiap kolom ini
+Logs: anomaly detector ARN	Log: ARN pendeteksi anomali
+Logs: suppression state of anomalies	Log: status penekanan anomali
+Log groups	Grup log
+Start of the log group name	Awalan nama grup log
+An attribute of EC2 instances	Atribut instans EC2
+EBS volumes of an instance	Volume EBS sebuah instans
+Resources with these tags	Sumber daya dengan tag ini
+Instance attribute, such as InstanceId or Tags.Name	Atribut instans, misalnya InstanceId atau Tags.Name
+Instance filters, one name=value a line	Filter instans, satu nama=nilai per baris
+Instance ID	ID instans
+Resource type, such as ec2:instance	Jenis sumber daya, misalnya ec2:instance
+Resource tags, one name=value a line	Tag sumber daya, satu nama=nilai per baris
+Logs Insights	Logs Insights
+PPL	PPL
+PromQL	PromQL

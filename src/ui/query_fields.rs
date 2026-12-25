@@ -352,15 +352,47 @@ const CLOUDWATCH: &[Field] = &[
     (
         "metricQueryType",
         "Metrics: written as",
-        Choice(&[("", "Builder"), ("1", "Metrics Insights")]),
+        Choice(&[("", "Builder"), ("1", "Metrics Insights"), ("2", "PromQL")]),
     ),
     ("sqlExpression", "Metrics Insights query", Text),
+    ("promqlExpression", "Metrics: PromQL query", Text),
+    ("legendFormat", "Metrics: PromQL legend, such as {{instance}}", Line),
+    ("instant", "Metrics: PromQL value now, not over time", Tick(false)),
+    ("range", "Metrics: PromQL over time as well", Tick(false)),
+    ("interval", "Metrics: PromQL step, such as 30s", Line),
+    ("alias", "Series name, when no series name is written above", Line),
     (
         "metricEditorMode",
         "Metrics: mode",
         Choice(&[("", "Builder"), ("1", "Expression above")]),
     ),
     ("logGroupNames", "Logs: log groups", List),
+    ("logGroups", "Logs: log groups by ARN, used before the names", List),
+    (
+        "queryLanguage",
+        "Logs: written in",
+        Choice(&[("", "Logs Insights"), ("PPL", "PPL"), ("SQL", "SQL")]),
+    ),
+    (
+        "logsQueryScope",
+        "Logs: read",
+        Choice(&[
+            ("", "The groups above"),
+            ("namePrefix", "Groups by the start of their name"),
+            ("allLogGroups", "Every log group"),
+        ]),
+    ),
+    ("logGroupPrefixes", "Logs: starts of group names", List),
+    (
+        "logGroupClass",
+        "Logs: class of groups",
+        Choice(&[("", "Standard"), ("INFREQUENT_ACCESS", "Infrequent access")]),
+    ),
+    ("selectedAccountIds", "Logs: only these accounts", List),
+    ("logDataSources", "Logs: data sources, such as amazon_vpc.flow", List),
+    ("statsGroups", "Logs: one series for each of these fields", List),
+    ("anomalyDetectionARN", "Logs: anomaly detector ARN", Line),
+    ("suppressionState", "Logs: suppression state of anomalies", Line),
     (
         "logsMode",
         "Logs: show",
@@ -601,8 +633,24 @@ const CLOUDWATCH_VARIABLE: &[Field] = &[
             ("metrics", "Metrics"),
             ("dimensionKeys", "Dimension names"),
             ("dimensionValues", "Dimension values"),
+            ("accounts", "Accounts"),
+            ("logGroups", "Log groups"),
+            ("statistics", "Statistics"),
+            ("ec2InstanceAttribute", "An attribute of EC2 instances"),
+            ("ebsVolumeIDs", "EBS volumes of an instance"),
+            ("resourceARNs", "Resources with these tags"),
         ]),
     ),
+    (
+        "attributeName",
+        "Instance attribute, such as InstanceId or Tags.Name",
+        Line,
+    ),
+    ("ec2Filters", "Instance filters, one name=value a line", Pairs),
+    ("instanceID", "Instance ID", Line),
+    ("resourceType", "Resource type, such as ec2:instance", Line),
+    ("tags", "Resource tags, one name=value a line", Pairs),
+    ("logGroupPrefix", "Start of the log group name", Line),
     ("region", "Region", Line),
     ("namespace", "Namespace", Line),
     ("metricName", "Metric", Line),
@@ -743,7 +791,12 @@ fn shown(shape: Shape, value: &Value) -> String {
     let joined = |list: &[Value], with: &str| list.iter().map(one).collect::<Vec<_>>().join(with);
     match (shape, value) {
         (Tick(unset), value) => value.as_bool().unwrap_or(unset).to_string(),
-        (List, Value::Array(list)) => joined(list, ", "),
+        // A list of named things, such as log groups with their ARN, shows the name of each.
+        (List, Value::Array(list)) => {
+            let named = |v: &Value| v["arn"].as_str().or_else(|| v["name"].as_str()).map(str::to_owned);
+            let each = list.iter().map(|v| named(v).unwrap_or_else(|| one(v)));
+            each.collect::<Vec<_>>().join(", ")
+        }
         (Words, Value::Array(list)) => joined(list, " "),
         (Pairs, Value::Object(map)) => {
             let line = |(name, value): (&String, &Value)| match value {

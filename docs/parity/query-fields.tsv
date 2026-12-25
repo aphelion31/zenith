@@ -87,67 +87,73 @@ stackdriver	metricQuery.editorMode	n/a	chooses the form of the old shape, read b
 stackdriver	metricQuery.metricKind	n/a	describes the metric for the list of aligners, the API is not sent it		
 stackdriver	metricQuery.valueType	n/a	describes the metric for the list of aligners, the API is not sent it		
 stackdriver	intervalMs	n/a	the panel sends it, nobody writes it		
-cloudwatch	queryMode=Logs	todo	box exists, test pending
-cloudwatch	queryMode=Annotations	todo	box exists, test pending
-cloudwatch	region	todo	box exists, test pending
-cloudwatch	namespace	todo	box exists, test pending
-cloudwatch	metricName	todo	box exists, test pending
-cloudwatch	statistic	todo	box exists, test pending
-cloudwatch	period	todo	box exists, test pending
-cloudwatch	dimensions	todo	box exists, test pending
-cloudwatch	matchExact	todo	box exists, test pending
-cloudwatch	id	todo	box exists, test pending
-cloudwatch	label	todo	box exists, test pending
-cloudwatch	accountId	todo	box exists, test pending
-cloudwatch	metricQueryType=1	todo	box exists, test pending
-cloudwatch	metricQueryType=2	todo	box exists, test pending
-cloudwatch	sqlExpression	todo	box exists, test pending
-cloudwatch	expression	todo	box exists, test pending
-cloudwatch	metricEditorMode=1	todo	box exists, test pending
-cloudwatch	promqlExpression	todo	no box
-cloudwatch	sql.from	todo	no box
-cloudwatch	sql.select	todo	no box
-cloudwatch	sql.where	todo	no box
-cloudwatch	sql.groupBy	todo	no box
-cloudwatch	sql.orderBy	todo	no box
-cloudwatch	sql.orderByDirection	todo	no box
-cloudwatch	sql.limit	todo	no box
-cloudwatch	statistics	todo	no box
-cloudwatch	queryLanguage=PPL	todo	no box
-cloudwatch	queryLanguage=SQL	todo	no box
-cloudwatch	logGroups	todo	no box
-cloudwatch	logGroupNames	todo	box exists, test pending
-cloudwatch	logGroupPrefixes	todo	no box
-cloudwatch	logGroupClass=INFREQUENT_ACCESS	todo	no box
-cloudwatch	logsQueryScope=namePrefix	todo	no box
-cloudwatch	logsQueryScope=allLogGroups	todo	no box
-cloudwatch	logDataSources	todo	no box
-cloudwatch	selectedAccountIds	todo	no box
-cloudwatch	statsGroups	todo	no box
-cloudwatch	logsMode=Anomalies	todo	box exists, test pending
-cloudwatch	anomalyDetectionARN	todo	no box
-cloudwatch	suppressionState	todo	no box
-cloudwatch	prefixMatching	todo	box exists, test pending
-cloudwatch	alarmNamePrefix	todo	box exists, test pending
-cloudwatch	actionPrefix	todo	box exists, test pending
-cloudwatch	logGroups.accountId	todo	no box
-cloudwatch	logGroups.accountLabel	todo	no box
-cloudwatch	legendFormat	todo	no box
-cloudwatch	instant	todo	no box
-cloudwatch	range	todo	no box
-cloudwatch	interval	todo	no box
-cloudwatch	lookup=regions	todo	box exists, test pending
-cloudwatch	lookup=namespaces	todo	box exists, test pending
-cloudwatch	lookup=metrics	todo	box exists, test pending
-cloudwatch	lookup=dimensionKeys	todo	box exists, test pending
-cloudwatch	lookup=dimensionValues	todo	box exists, test pending
-cloudwatch	lookup=accounts	todo	no box
-cloudwatch	lookup=logGroups	todo	no box
-cloudwatch	lookup=statistics	todo	no box
-cloudwatch	lookup=ec2InstanceAttribute	todo	no box
-cloudwatch	lookup=resourceARNs	todo	no box
-cloudwatch	lookup=ebsVolumeIDs	todo	no box
-cloudwatch	alias	todo	no box
+cloudwatch	queryMode	done		"Logs"	{}
+cloudwatch	queryMode	done		"Annotations"	{}
+cloudwatch	region	done		"us-east-1"	{}
+cloudwatch	namespace	done		"AWS/S3"	{}
+cloudwatch	metricName	done		"Net"	{}
+cloudwatch	statistic	done		"Sum"	{}
+cloudwatch	period	done		"300s"	{}
+cloudwatch	dimensions	done		{"Id": "i"}	{}
+cloudwatch	matchExact	done		false	{}
+cloudwatch	id	done		"mine"	{}
+cloudwatch	label	done		"x"	{}
+cloudwatch	accountId	done		"111122223333"	{}
+cloudwatch	metricQueryType	done		1	{}
+cloudwatch	metricQueryType	done		2	{}
+cloudwatch	sqlExpression	done		"SELECT 2"	{"metricQueryType":1}
+cloudwatch	expression	done		"a+1"	{"metricEditorMode":1}
+cloudwatch	metricEditorMode	done		1	{"expression":"a+1"}
+cloudwatch	promqlExpression	done		"down"	{"metricQueryType":2}
+cloudwatch	sql.from	n/a	the builder tree the editor turns into sqlExpression, which is what is sent and edited
+cloudwatch	sql.select	n/a	the builder tree the editor turns into sqlExpression, which is what is sent and edited
+cloudwatch	sql.where	n/a	the builder tree the editor turns into sqlExpression, which is what is sent and edited
+cloudwatch	sql.groupBy	n/a	the builder tree the editor turns into sqlExpression, which is what is sent and edited
+cloudwatch	sql.orderBy	n/a	the builder tree the editor turns into sqlExpression, which is what is sent and edited
+cloudwatch	sql.orderByDirection	n/a	the builder tree the editor turns into sqlExpression, which is what is sent and edited
+cloudwatch	sql.limit	n/a	the builder tree the editor turns into sqlExpression, which is what is sent and edited
+cloudwatch	statistics	done	list from before statistic	["Sum"]	{}
+cloudwatch	queryLanguage	done		"PPL"	{"queryMode":"Logs"}
+cloudwatch	queryLanguage	done		"SQL"	{"queryMode":"Logs"}
+cloudwatch	logGroups	done		[{"arn": "arn:aws:logs:eu-west-1:1:log-group:/a", "name": "/a"}]	{"queryMode":"Logs"}
+cloudwatch	logGroupNames	done		["/b"]	{"queryMode":"Logs"}
+cloudwatch	logGroupPrefixes	done		["/aws"]	{"queryMode":"Logs","logsQueryScope":"namePrefix"}
+cloudwatch	logGroupClass	done		"INFREQUENT_ACCESS"	{"queryMode":"Logs","logsQueryScope":"namePrefix"}
+cloudwatch	logsQueryScope	done		"namePrefix"	{"queryMode":"Logs","logGroupPrefixes":["/aws"]}
+cloudwatch	logsQueryScope	done		"allLogGroups"	{"queryMode":"Logs"}
+cloudwatch	logDataSources	done		["amazon_vpc.flow"]	{"queryMode":"Logs"}
+cloudwatch	selectedAccountIds	done		["111122223333"]	{"queryMode":"Logs","logsQueryScope":"namePrefix"}
+cloudwatch	statsGroups	done		["level"]	{"queryMode":"Logs"}
+cloudwatch	logsMode	done		"Anomalies"	{"queryMode":"Logs"}
+cloudwatch	anomalyDetectionARN	done		"arn:x"	{"queryMode":"Logs","logsMode":"Anomalies"}
+cloudwatch	suppressionState	done		"SUPPRESSED"	{"queryMode":"Logs","logsMode":"Anomalies"}
+cloudwatch	prefixMatching	done		true	{"queryMode":"Annotations"}
+cloudwatch	alarmNamePrefix	done		"h"	{"queryMode":"Annotations","prefixMatching":true}
+cloudwatch	actionPrefix	done		"h"	{"queryMode":"Annotations","prefixMatching":true}
+cloudwatch	logGroups.accountId	n/a	the ARN of the group already names its account
+cloudwatch	logGroups.accountLabel	n/a	the account name shown in the picker, never sent
+cloudwatch	legendFormat	done		"{{job}}"	{"metricQueryType":2}
+cloudwatch	instant	done		true	{"metricQueryType":2}
+cloudwatch	range	done		true	{"metricQueryType":2,"instant":true}
+cloudwatch	interval	done		"30s"	{"metricQueryType":2}
+cloudwatch	lookup	done		"regions"	{"queryMode":"Variable","lookup":"nothing"}
+cloudwatch	lookup	done		"namespaces"	{"queryMode":"Variable","lookup":"nothing"}
+cloudwatch	lookup	done		"metrics"	{"queryMode":"Variable","lookup":"nothing"}
+cloudwatch	lookup	done		"dimensionKeys"	{"queryMode":"Variable","lookup":"nothing"}
+cloudwatch	lookup	done		"dimensionValues"	{"queryMode":"Variable","lookup":"nothing","dimensionKey":"Id"}
+cloudwatch	lookup	done		"accounts"	{"queryMode":"Variable","lookup":"nothing"}
+cloudwatch	lookup	done		"logGroups"	{"queryMode":"Variable","lookup":"nothing"}
+cloudwatch	lookup	done		"statistics"	{"queryMode":"Variable","lookup":"nothing"}
+cloudwatch	dimensionKey	done		"Other"	{"queryMode":"Variable","lookup":"dimensionValues","dimensionKey":"Id"}
+cloudwatch	lookup	done		"ec2InstanceAttribute"	{"queryMode":"Variable","lookup":"nothing","attributeName":"InstanceId"}
+cloudwatch	lookup	done		"resourceARNs"	{"queryMode":"Variable","lookup":"nothing","resourceType":"ec2:instance"}
+cloudwatch	lookup	done		"ebsVolumeIDs"	{"queryMode":"Variable","lookup":"nothing","instanceID":"i-1"}
+cloudwatch	alias	done		"y"	{}
+cloudwatch	attributeName	done		"PrivateIpAddress"	{"queryMode":"Variable","lookup":"ec2InstanceAttribute","attributeName":"InstanceId"}
+cloudwatch	ec2Filters	done		{"tag:env": ["p"]}	{"queryMode":"Variable","lookup":"ec2InstanceAttribute","attributeName":"InstanceId"}
+cloudwatch	instanceID	done		"i-2"	{"queryMode":"Variable","lookup":"ebsVolumeIDs","instanceID":"i-1"}
+cloudwatch	resourceType	done		"s3"	{"queryMode":"Variable","lookup":"resourceARNs","resourceType":"ec2:instance"}
+cloudwatch	tags	done		{"env": ["p"]}	{"queryMode":"Variable","lookup":"resourceARNs","resourceType":"ec2:instance"}
 cloudwatch	format	todo	no box
 cloudwatch	type	n/a	tag of the builder tree, fixed by the node it sits in
 grafana-azure-monitor-datasource	queryType=Azure Log Analytics	todo	box exists, test pending

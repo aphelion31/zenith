@@ -2914,3 +2914,36 @@ Objective: target, for the series name	目标：目标值，用于序列名称
 Objective: alignment period, such as 60s	目标：对齐周期，例如 60s
 Objective: aligner	目标：对齐器
 Mean when empty	留空时取平均值
+Metrics: PromQL query	指标：PromQL 查询
+Metrics: PromQL legend, such as {{instance}}	指标：PromQL 图例，例如 {{instance}}
+Metrics: PromQL value now, not over time	指标：PromQL 取当前值，而非时间序列
+Metrics: PromQL over time as well	指标：PromQL 同时取时间序列
+Metrics: PromQL step, such as 30s	指标：PromQL 步长，例如 30s
+Series name, when no series name is written above	序列名称（上方未填写时使用）
+Logs: log groups by ARN, used before the names	日志：按 ARN 指定的日志组，优先于名称
+Logs: written in	日志：查询语言
+Logs: read	日志：读取范围
+The groups above	上面的日志组
+Groups by the start of their name	按名称前缀选择日志组
+Every log group	所有日志组
+Logs: starts of group names	日志：日志组名称前缀
+Logs: class of groups	日志：日志组类别
+Infrequent access	不频繁访问
+Logs: only these accounts	日志：仅这些账户
+Logs: data sources, such as amazon_vpc.flow	日志：数据源，例如 amazon_vpc.flow
+Logs: one series for each of these fields	日志：按这些字段分别生成序列
+Logs: anomaly detector ARN	日志：异常检测器 ARN
+Logs: suppression state of anomalies	日志：异常抑制状态
+Log groups	日志组
+Start of the log group name	日志组名称前缀
+An attribute of EC2 instances	EC2 实例的某个属性
+EBS volumes of an instance	实例的 EBS 卷
+Resources with these tags	带有这些标签的资源
+Instance attribute, such as InstanceId or Tags.Name	实例属性，例如 InstanceId 或 Tags.Name
+Instance filters, one name=value a line	实例过滤器，每行一个 名称=值
+Instance ID	实例 ID
+Resource type, such as ec2:instance	资源类型，例如 ec2:instance
+Resource tags, one name=value a line	资源标签，每行一个 名称=值
+Logs Insights	Logs Insights
+PPL	PPL
+PromQL	PromQL

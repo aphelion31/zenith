@@ -458,6 +458,12 @@ pub(super) async fn presigned_json(
     parsed(&body_of(source, response).await?)
 }
 
+/// A presigned request whose answer is not JSON.
+pub(super) async fn presigned_text(source: &DataSource, request: RequestBuilder) -> Result<String, String> {
+    let response = request.send().await.map_err(failed)?;
+    Ok(String::from_utf8_lossy(&body_of(source, response).await?).into_owned())
+}
+
 /// The body of a successful answer.
 async fn body_of(source: &DataSource, response: Response) -> Result<Vec<u8>, String> {
     let status = response.status();

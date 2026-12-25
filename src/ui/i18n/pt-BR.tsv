@@ -2922,3 +2922,36 @@ Objective: target, for the series name	Objetivo: meta, para o nome da série
 Objective: alignment period, such as 60s	Objetivo: período de alinhamento, como 60s
 Objective: aligner	Objetivo: alinhador
 Mean when empty	Média quando vazio
+Metrics: PromQL query	Métricas: consulta PromQL
+Metrics: PromQL legend, such as {{instance}}	Métricas: legenda PromQL, como {{instance}}
+Metrics: PromQL value now, not over time	Métricas: valor PromQL agora, não ao longo do tempo
+Metrics: PromQL over time as well	Métricas: PromQL também ao longo do tempo
+Metrics: PromQL step, such as 30s	Métricas: passo do PromQL, como 30s
+Series name, when no series name is written above	Nome da série, quando nenhum foi escrito acima
+Logs: log groups by ARN, used before the names	Logs: grupos de logs por ARN, usados antes dos nomes
+Logs: written in	Logs: escrito em
+Logs: read	Logs: o que é lido
+The groups above	Os grupos acima
+Groups by the start of their name	Grupos pelo começo do nome
+Every log group	Todos os grupos de logs
+Logs: starts of group names	Logs: começos de nomes de grupo
+Logs: class of groups	Logs: classe dos grupos
+Infrequent access	Acesso infrequente
+Logs: only these accounts	Logs: somente estas contas
+Logs: data sources, such as amazon_vpc.flow	Logs: fontes de dados, como amazon_vpc.flow
+Logs: one series for each of these fields	Logs: uma série para cada um destes campos
+Logs: anomaly detector ARN	Logs: ARN do detector de anomalias
+Logs: suppression state of anomalies	Logs: estado de supressão das anomalias
+Log groups	Grupos de logs
+Start of the log group name	Começo do nome do grupo de logs
+An attribute of EC2 instances	Um atributo de instâncias EC2
+EBS volumes of an instance	Volumes EBS de uma instância
+Resources with these tags	Recursos com estas tags
+Instance attribute, such as InstanceId or Tags.Name	Atributo de instância, como InstanceId ou Tags.Name
+Instance filters, one name=value a line	Filtros de instância, um nome=valor por linha
+Instance ID	ID da instância
+Resource type, such as ec2:instance	Tipo de recurso, como ec2:instance
+Resource tags, one name=value a line	Tags de recurso, um nome=valor por linha
+Logs Insights	Logs Insights
+PPL	PPL
+PromQL	PromQL

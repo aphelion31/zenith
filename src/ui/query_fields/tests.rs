@@ -172,6 +172,8 @@ fn plain_query(source: &str) -> Value {
             "timeSeriesQuery": { "projectName": "p", "query": "fetch x" },
             "promQLQuery": { "projectName": "p", "expr": "up" },
             "sloQuery": { "projectName": "p", "serviceId": "s", "sloId": "o", "selectorName": "select_slo_health" } }),
+        "cloudwatch" => json!({ "intervalMs": 60000, "namespace": "AWS/EC2", "metricName": "CPU",
+            "expression": "fields @message | $__source", "promqlExpression": "up", "sqlExpression": "SELECT 1" }),
         other => panic!("no query for {other}"),
     }
 }
@@ -185,7 +187,14 @@ fn reply() -> Value {
         "timeSeries": [{ "metric": { "type": "x.googleapis.com/cpu", "labels": {} }, "resource": zone,
             "points": [{ "interval": { "endTime": "2023-11-14T22:13:30Z" }, "value": { "doubleValue": 1.0 } }] }],
         "projects": [{ "projectId": "p", "name": "Prod" }], "metricDescriptors": [one], "services": [one],
-        "resourceDescriptors": [{ "type": "gce_instance" }]
+        "resourceDescriptors": [{ "type": "gce_instance" }],
+        "queryId": "q", "results": [[{ "field": "bin(5m)", "value": "2023-11-14 22:15:00.000" },
+            { "field": "level", "value": "error" }, { "field": "count()", "value": "2" }]],
+        "Metrics": [{ "Namespace": "AWS/EC2", "MetricName": "CPU", "Dimensions": [{ "Name": "Id", "Value": "i" }] }],
+        "OwningAccounts": ["111122223333"], "logGroups": [{ "logGroupName": "/a" }], "anomalies": [],
+        "MetricAlarms": [{ "AlarmName": "hot" }], "AlarmHistoryItems": [],
+        "ResourceTagMappingList": [{ "ResourceARN": "arn:x" }],
+        "MetricDataResults": [{ "Id": "q", "Label": "cpu", "Timestamps": [1700000000], "Values": [1] }]
     })
 }
 
@@ -219,6 +228,8 @@ async fn made_source(pool: &PgPool, kind: &str, url: &str) -> String {
     let settings = match kind {
         "stackdriver" => json!({ "jsonData": { "clientEmail": "a@b.test", "defaultProject": "p" },
             "secureJsonData": { "privateKey": private_key() } }),
+        "cloudwatch" => json!({ "jsonData": { "defaultRegion": "eu-west-1" },
+            "secureJsonData": { "accessKey": "a", "secretKey": "b" } }),
         _ => json!({}),
     };
     let mut body = json!({ "name": kind, "uid": kind, "type": kind, "url": url });

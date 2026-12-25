@@ -2922,3 +2922,36 @@ Objective: target, for the series name	Objectif : cible, pour le nom de série
 Objective: alignment period, such as 60s	Objectif : période d’alignement, par exemple 60s
 Objective: aligner	Objectif : aligneur
 Mean when empty	Moyenne si vide
+Metrics: PromQL query	Métriques : requête PromQL
+Metrics: PromQL legend, such as {{instance}}	Métriques : légende PromQL, par exemple {{instance}}
+Metrics: PromQL value now, not over time	Métriques : valeur PromQL actuelle, pas dans le temps
+Metrics: PromQL over time as well	Métriques : PromQL aussi dans le temps
+Metrics: PromQL step, such as 30s	Métriques : pas PromQL, par exemple 30s
+Series name, when no series name is written above	Nom de série, si aucun n’est écrit plus haut
+Logs: log groups by ARN, used before the names	Journaux : groupes par ARN, prioritaires sur les noms
+Logs: written in	Journaux : écrit en
+Logs: read	Journaux : ce qui est lu
+The groups above	Les groupes ci-dessus
+Groups by the start of their name	Groupes selon le début de leur nom
+Every log group	Tous les groupes de journaux
+Logs: starts of group names	Journaux : débuts de noms de groupe
+Logs: class of groups	Journaux : classe des groupes
+Infrequent access	Accès peu fréquent
+Logs: only these accounts	Journaux : seulement ces comptes
+Logs: data sources, such as amazon_vpc.flow	Journaux : sources de données, par exemple amazon_vpc.flow
+Logs: one series for each of these fields	Journaux : une série pour chacun de ces champs
+Logs: anomaly detector ARN	Journaux : ARN du détecteur d’anomalies
+Logs: suppression state of anomalies	Journaux : état de suppression des anomalies
+Log groups	Groupes de journaux
+Start of the log group name	Début du nom du groupe de journaux
+An attribute of EC2 instances	Un attribut d’instances EC2
+EBS volumes of an instance	Volumes EBS d’une instance
+Resources with these tags	Ressources portant ces étiquettes
+Instance attribute, such as InstanceId or Tags.Name	Attribut d’instance, par exemple InstanceId ou Tags.Name
+Instance filters, one name=value a line	Filtres d’instance, un nom=valeur par ligne
+Instance ID	ID d’instance
+Resource type, such as ec2:instance	Type de ressource, par exemple ec2:instance
+Resource tags, one name=value a line	Étiquettes de ressource, un nom=valeur par ligne
+Logs Insights	Logs Insights
+PPL	PPL
+PromQL	PromQL
