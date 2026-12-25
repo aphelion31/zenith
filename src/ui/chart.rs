@@ -106,6 +106,8 @@ struct View<'a> {
     look: &'a Look,
     plot: Option<Plot>,
     stats: Vec<Stat>,
+    /// What a panel with one value says when its queries return none.
+    nothing: &'a str,
     table: Option<Table>,
     note: Option<&'a str>,
     folded: bool,
@@ -560,6 +562,7 @@ impl Chart {
             look,
             plot,
             stats,
+            nothing: self.options.no_value.as_deref().unwrap_or("No data for this period"),
             table: table.filter(|_| !empty || self.kind == Kind::Table),
             note: options.color_note.as_deref(),
             folded: drawn,
