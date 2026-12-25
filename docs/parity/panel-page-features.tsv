@@ -3,31 +3,31 @@
 # area	feature	state	note
 editor	Create, preview, save and delete a panel	done	src/ui/dashboards.rs; test ui::dashboards::tests::the_editor_adds_previews_changes_and_removes_a_panel
 editor	Preview panel edits without saving	done	src/ui/dashboards.rs; test ui::dashboards::tests::the_editor_adds_previews_changes_and_removes_a_panel
-editor	Copy and paste panel styles	todo	src/ui/dashboards.rs::editor edits a panel; templates/editor.html has no style copy or paste control.
+editor	Copy and paste panel styles	done	src/ui/dashboards/style.rs; test ui::dashboards::style::tests::a_style_changes_only_what_it_is_about
 editor	Fan out a panel into multiple panels by series or label	todo	src/ui/dashboards.rs::panels expands saved panels; it has no action creating panels from series or label values.
 editor	View one panel in a different visualization without editing the dashboard	done	src/ui/dashboards.rs; test ui::dashboards::tests::one_panel_is_shown_another_way_and_its_queries_downloaded
 editor	Add and apply transformations in the panel editor	done	src/ui/dashboards/transforms.rs; test ui::dashboards::tests::transformations_are_edited_and_applied
-editor	Debug each transformation's input and output	todo	src/ui/dashboards/transforms.rs::apply stores steps; templates/editor.html has no per-step input/output view.
-editor	Filter a transformation to selected query results	todo	src/ui/dashboards/transforms.rs::apply preserves an existing filter but templates/editor.html has no filter control.
-editor	Set a static reference ID for a transformation	todo	src/ui/dashboards/transforms.rs::apply preserves unknown step keys but templates/editor.html has no static reference ID control.
+editor	Debug each transformation's input and output	done	src/ui/explore/inspect.rs::of_panel; test ui::dashboards::tests::a_panel_is_inspected_with_its_data
+editor	Filter a transformation to selected query results	done	src/ui/dashboards/transforms.rs; test ui::dashboards::transforms::tests::a_step_is_limited_to_queries_and_names_its_results
+editor	Set a static reference ID for a transformation	done	src/ui/dashboards/transforms.rs; test ui::dashboards::transforms::tests::a_step_is_limited_to_queries_and_names_its_results
 queries	Write a SQL expression in the panel editor	done	src/ui/dashboards.rs; test ui::dashboards::tests::a_sql_expression_is_written_in_the_panel_editor
 queries	Reuse another panel's query results with optional transformations	done	src/ui/dashboards.rs; test ui::dashboards::tests::a_panel_borrows_another_or_asks_the_built_in_source
 queries	Inspect the schema while writing a SQL expression	todo	static/app.js::sqlBoxes learns column names for autocomplete; it has no browsable schema inspector.
-queries	Save a panel query and insert it into another panel	todo	src/ui/dashboards/queries.rs builds panel queries; templates/editor.html has no saved-query picker or save action.
-inspect	Download raw query results as CSV	todo	src/ui/diagnostics.rs::report returns query metadata and row counts without data rows; no panel CSV export is offered.
-inspect	Inspect query request and response payloads	todo	src/ui/diagnostics.rs::report includes requests and result counts, but not raw response frames or an inspector drawer.
-inspect	Inspect query performance and per-query timing	todo	src/ui/diagnostics.rs::report records total milliseconds for each panel, not per-query timings or an interactive stats view.
-inspect	Inspect panel errors and notices	todo	src/ui/diagnostics.rs::report records query errors, but has no in-page notices and errors inspector.
+queries	Save a panel query and insert it into another panel	done	src/ui/saved_queries.rs; test ui::dashboards::tests::a_panel_query_is_saved_and_put_into_another_panel
+inspect	Download raw query results as CSV	done	src/ui/explore/inspect.rs::of_panel; test ui::dashboards::tests::a_panel_is_inspected_with_its_data
+inspect	Inspect query request and response payloads	done	src/ui/explore/inspect.rs::of_panel; test ui::dashboards::tests::a_panel_is_inspected_with_its_data
+inspect	Inspect query performance and per-query timing	done	src/ui/explore/inspect.rs::of_panel; test ui::dashboards::tests::a_panel_is_inspected_with_its_data
+inspect	Inspect panel errors and notices	done	src/ui/explore/inspect.rs::of_panel; test ui::dashboards::tests::a_panel_is_inspected_with_its_data
 inspect	Download a panel diagnostics summary	done	src/ui/diagnostics.rs; test ui::dashboards::tests::one_panel_is_shown_another_way_and_its_queries_downloaded
 interact	Run a saved panel action with confirmation	done	src/ui/dashboards.rs; test ui::dashboards::tests::a_panel_action_runs_only_as_saved_and_confirmed
-interact	Pan and zoom the time range directly from a panel	todo	src/ui/dashboards.rs::view renders the board; panel controls provide no dedicated drag-to-pan workflow.
-interact	Isolate a series from the legend	todo	src/ui/shared.rs::Legend::arrange orders displayed series; no legend interaction isolates a series.
+interact	Pan and zoom the time range directly from a panel	todo	Shift drag in static/board.js is written; not yet run in a browser
+interact	Isolate a series from the legend	todo	legend press in static/app.js is written; not yet run in a browser
 interact	Change a series color from the legend	todo	src/ui/shared.rs::Legend::arrange controls order and limit; no legend color-picker handler exists.
 interact	Sort legend series using the configured order	done	src/ui/shared.rs::Legend::arrange; test ui::shared::tests::a_legend_is_ordered_and_limited_and_a_tooltip_fits_its_box
-interact	Change legend order by clicking a displayed heading	todo	src/ui/shared.rs::Legend::arrange sorts from saved options; rendered legend headings have no click-to-sort handler.
-editor	Reorder transformation steps	todo	code: src/ui/dashboards/transforms.rs::apply; only a test is missing for position changes.
-editor	Disable a transformation temporarily	todo	code: src/ui/dashboards/transforms.rs::apply; only a test is missing for the editor's disabled checkbox.
-editor	Delete a transformation	todo	code: src/ui/dashboards/transforms.rs::apply; only a test is missing for selecting None to remove a step.
+interact	Change legend order by clicking a displayed heading	todo	legend heading in static/app.js is written; not yet run in a browser
+editor	Reorder transformation steps	done	src/ui/dashboards/transforms.rs; test ui::dashboards::transforms::tests::steps_are_reordered_switched_off_and_deleted
+editor	Disable a transformation temporarily	done	src/ui/dashboards/transforms.rs; test ui::dashboards::transforms::tests::steps_are_reordered_switched_off_and_deleted
+editor	Delete a transformation	done	src/ui/dashboards/transforms.rs; test ui::dashboards::transforms::tests::steps_are_reordered_switched_off_and_deleted
 editor	Preview edits automatically	done	src/ui/dashboards.rs::editor; test ui::dashboards::tests::panels_have_a_menu_and_the_editor_previews_each_change
 editor	Show a panel menu	done	src/ui/dashboards.rs::view; test ui::dashboards::tests::panels_have_a_menu_and_the_editor_previews_each_change
 editor	Use a mixed data source with separate query sources	done	src/ui/dashboards/queries.rs; test ui::dashboards::tests::a_mixed_panel_gives_each_query_its_source
@@ -35,32 +35,32 @@ editor	Select a dashboard variable as data source	done	src/ui/dashboards.rs; tes
 editor	Open a linked library panel	done	src/ui/dashboards.rs; test ui::dashboards::tests::a_linked_panel_is_drawn_from_its_library_panel
 queries	Use SQL expression autocomplete for query columns	todo	code: static/app.js::sqlBoxes learns columns through data-sql; only a test is missing for query-derived completion.
 inspect	See query result row counts	done	src/ui/diagnostics.rs::report; test ui::dashboards::tests::one_panel_is_shown_another_way_and_its_queries_downloaded
-inspect	Export panel JSON with query metadata	todo	code: src/ui/diagnostics.rs::report includes panel JSON and queries; only a test is missing for those fields.
-inspect	Select a result frame in the panel inspector	todo	src/ui/diagnostics.rs::report summarizes frames and rows; it does not expose frame selection.
-inspect	Join query results by time in the inspector	todo	src/ui/diagnostics.rs::report returns counts rather than result rows, so it cannot join frames by time.
-inspect	Toggle formatted field values in the inspector	todo	src/ui/diagnostics.rs::report excludes result values; it has no formatting toggle.
-inspect	Download inspector data formatted for Excel	todo	src/ui/diagnostics.rs::download returns JSON diagnostics only, not Excel-compatible CSV.
-inspect	Copy a query request and response	todo	src/ui/diagnostics.rs::report stores redacted query requests and summaries but excludes response data and clipboard controls.
+inspect	Export panel JSON with query metadata	done	src/ui/explore/inspect.rs::of_panel; test ui::dashboards::tests::a_panel_is_inspected_with_its_data
+inspect	Select a result frame in the panel inspector	done	src/ui/explore/inspect.rs::of_panel; test ui::dashboards::tests::a_panel_is_inspected_with_its_data
+inspect	Join query results by time in the inspector	done	src/ui/explore/inspect.rs::of_panel; test ui::dashboards::tests::a_panel_is_inspected_with_its_data
+inspect	Toggle formatted field values in the inspector	done	src/ui/explore/inspect.rs::of_panel; test ui::dashboards::tests::a_panel_is_inspected_with_its_data
+inspect	Download inspector data formatted for Excel	done	src/ui/explore/inspect.rs::of_panel; test ui::dashboards::tests::a_panel_is_inspected_with_its_data
+inspect	Copy a query request and response	done	src/ui/explore/inspect.rs::of_panel; test ui::dashboards::tests::a_panel_is_inspected_with_its_data
 inspect	Inspect a table cell's full content	todo	code: static/app.js cell inspection and src/ui/table.rs; only a test is missing for opening the cell dialog.
 interact	Open a data link from a panel	done	src/ui/links.rs; test ui::dashboards::tests::dashboard_and_panel_links_are_shown_and_checked
 interact	Set a panel-specific time range	done	src/ui/dashboards.rs; test ui::dashboards::tests::rules_hide_panels_rows_and_tabs_and_a_panel_keeps_its_own_time
 interact	Use an action tooltip to run a saved request	done	src/ui/dashboards.rs; test ui::dashboards::tests::a_panel_action_runs_only_as_saved_and_confirmed
 editor	Add an additional panel query	todo	code: templates/editor.html and src/ui/dashboards.rs::edit; only a test is missing for the Add query action.
-editor	Apply a preconfigured visualization style	todo	templates/editor.html exposes panel option fields, but has no style preset cards or apply-style action.
-editor	Get visualization recommendations from query results	todo	src/ui/dashboards.rs::editor supplies the full visualization list; it does not recommend types based on result shape.
-editor	Preview the raw query as a table before transformations	todo	src/ui/dashboards.rs::editor renders a panel preview; templates/editor.html has no raw-data table preview toggle.
-editor	Set a separate time range in the editor preview	todo	src/ui/dashboards.rs::editor receives the dashboard range; templates/editor.html has no preview-only time picker.
-editor	Add a saved query to a panel	todo	src/ui/saved_queries.rs stores queries, but templates/editor.html has no saved-query insert control.
+editor	Apply a preconfigured visualization style	done	src/ui/dashboards.rs::edit; test ui::dashboards::tests::the_editor_previews_tables_and_styles_and_the_board_has_its_keys
+editor	Get visualization recommendations from query results	done	src/ui/dashboards.rs::edit; test ui::dashboards::tests::the_editor_previews_tables_and_styles_and_the_board_has_its_keys
+editor	Preview the raw query as a table before transformations	done	src/ui/dashboards.rs::edit; test ui::dashboards::tests::the_editor_previews_tables_and_styles_and_the_board_has_its_keys
+editor	Set a separate time range in the editor preview	done	src/ui/dashboards.rs::edit; test ui::dashboards::tests::the_editor_previews_tables_and_styles_and_the_board_has_its_keys
+editor	Add a saved query to a panel	done	src/ui/saved_queries.rs; test ui::dashboards::tests::a_panel_query_is_saved_and_put_into_another_panel
 editor	Replace a panel query with a saved query	todo	src/ui/saved_queries.rs stores queries, but src/ui/dashboards/queries.rs has no saved-query replacement action.
 editor	Use dashboard variables in transformations	todo	code: src/ui/variables.rs::apply interpolates the whole panel before drawing; only a test is missing for transformation options.
-editor	Disable multiple transformations at once	todo	src/ui/dashboards/transforms.rs::apply accepts one disabled checkbox per step; templates/editor.html has no multi-select bulk action.
-interact	Use a keyboard shortcut to open the panel editor	todo	static/app.js handles search and chart navigation keys; it has no panel edit shortcut.
-interact	Use a keyboard shortcut to share or embed a panel	todo	static/app.js handles search and chart navigation keys; it has no panel share or embed shortcuts.
+editor	Disable multiple transformations at once	done	src/ui/dashboards/transforms.rs; test ui::dashboards::transforms::tests::steps_are_reordered_switched_off_and_deleted
+interact	Use a keyboard shortcut to open the panel editor	done	src/ui/dashboards.rs::edit; test ui::dashboards::tests::the_editor_previews_tables_and_styles_and_the_board_has_its_keys
+interact	Use a keyboard shortcut to share or embed a panel	done	src/ui/dashboards.rs::edit; test ui::dashboards::tests::the_editor_previews_tables_and_styles_and_the_board_has_its_keys
 links	Carry raw field values into a data link	done	src/ui/options.rs::Options::jumps; test ui::chart::tests::series_take_scheme_names_and_links
 links	Carry field names into a visualization display name	done	src/ui/options.rs; test ui::panels::tests::single_values_take_scheme_field_selection_names_and_links
 links	Carry dashboard time range into a panel link	done	src/ui/links.rs::link; test ui::links::tests::only_plain_addresses_become_links_and_they_carry_what_was_asked
 links	Carry dashboard variables into a panel link	done	src/ui/links.rs::link; test ui::links::tests::only_plain_addresses_become_links_and_they_carry_what_was_asked
 interact	Filter a panel's series by legend label	done	src/ui/panels.rs::faceted; test ui::panels::tests::the_legend_filters_series_by_their_labels
 interact	Filter other panels using a selected data point	todo	src/ui/panels.rs::faceted filters the current panel by legend labels; it does not propagate a data-point filter to other panels.
-queries	Save a panel query for reuse	todo	src/ui/saved_queries.rs::save saves queries from Explore; templates/editor.html has no save-query action.
+queries	Save a panel query for reuse	done	src/ui/saved_queries.rs; test ui::dashboards::tests::a_panel_query_is_saved_and_put_into_another_panel
 queries	Use variables in saved panel queries	todo	src/ui/saved_queries.rs::save stores Explore queries, but templates/editor.html has no saved-query insertion or variable entry workflow.

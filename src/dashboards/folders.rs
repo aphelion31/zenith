@@ -62,7 +62,7 @@ async fn load(pool: &PgPool, me: &Session, uid: &str) -> Result<Json<Value>, Err
              'id', f.id, 'uid', f.uid, 'orgId', f.org_id, 'title', f.title, 'description', f.description,
              'version', f.version, 'url', '/dashboards/f/' || f.uid,
              'created', f.created_at, 'updated', f.updated_at, 'createdBy', c.email, 'updatedBy', u.email,
-             'parentUid', p.uid, 'managedBy', CASE WHEN EXISTS (SELECT 1 FROM git_sync g
+             'parentUid', p.uid, 'ownerTeamId', f.owner_team_id, 'managedBy', CASE WHEN EXISTS (SELECT 1 FROM git_sync g
                  WHERE g.org_id = f.org_id AND g.folder = f.title) THEN 'repo' END,
              'hasAcl', EXISTS (SELECT 1 FROM dashboard_acl a WHERE a.folder_id = f.id),
              'parents', (SELECT coalesce(jsonb_agg(
@@ -99,6 +99,8 @@ struct Page {
     page: Option<u32>,
     /// `Edit` leaves the folders one may write to.
     permission: Option<String>,
+    /// The folders a team owns, wherever they are: its id, or `mine` for the caller's teams.
+    owner_team: Option<String>,
 }
 
 async fn list(me: Session, State(pool): State<PgPool>, Query(q): Query<Page>) -> Result<Json<Value>, Error> {
@@ -107,12 +109,15 @@ async fn list(me: Session, State(pool): State<PgPool>, Query(q): Query<Page>) ->
     let folders = sqlx::query_scalar(
         "SELECT coalesce(jsonb_agg(hit), '[]') FROM (
              SELECT jsonb_strip_nulls(jsonb_build_object(
-                 'id', f.id, 'uid', f.uid, 'title', f.title, 'parentUid', p.uid, 'managedBy',
+                 'id', f.id, 'uid', f.uid, 'title', f.title, 'parentUid', p.uid,
+                 'ownerTeamId', f.owner_team_id, 'managedBy',
                  CASE WHEN EXISTS (SELECT 1 FROM git_sync g
                      WHERE g.org_id = f.org_id AND g.folder = f.title) THEN 'repo' END)) AS hit
              FROM folder f LEFT JOIN folder p
                  ON p.id = f.parent_id AND access_level(NULL, p.id, $5, $6) > 0
-             WHERE f.org_id = $1 AND p.uid IS NOT DISTINCT FROM $2
+             WHERE f.org_id = $1 AND ($8::text IS NOT NULL OR p.uid IS NOT DISTINCT FROM $2)
+                 AND ($8::text IS NULL OR f.owner_team_id::text = $8 OR $8 = 'mine' AND EXISTS
+                     (SELECT 1 FROM team_member m WHERE m.team_id = f.owner_team_id AND m.account_id = $5))
                  AND access_level(NULL, f.id, $5, $6) >= $7
              ORDER BY lower(f.title), f.id LIMIT $3 OFFSET $4) s",
     )
@@ -127,6 +132,7 @@ async fn list(me: Session, State(pool): State<PgPool>, Query(q): Query<Page>) ->
     } else {
         permissions::VIEW
     })
+    .bind(q.owner_team.filter(|team| !team.is_empty()))
     .fetch_one(&pool)
     .await?;
     Ok(Json(folders))
@@ -143,6 +149,27 @@ pub(crate) struct NewFolder {
     title: String,
     description: Option<String>,
     parent_uid: Option<String>,
+    /// The team that looks after it.
+    owner_team_id: Option<i64>,
+}
+
+/// An org admin names any team of the org, others only a team they are in. 0 names none.
+async fn owner(conn: &mut PgConnection, me: &Session, team: i64) -> Result<Option<i64>, Error> {
+    if team == 0 {
+        return Ok(None);
+    }
+    let admin = me.require_org_admin().is_ok();
+    let found: Option<i64> = sqlx::query_scalar(
+        "SELECT t.id FROM team t WHERE t.org_id = $1 AND t.id = $2 AND ($3 OR EXISTS
+             (SELECT 1 FROM team_member m WHERE m.team_id = t.id AND m.account_id = $4))",
+    )
+    .bind(me.org_id)
+    .bind(team)
+    .bind(admin)
+    .bind(me.account_id)
+    .fetch_optional(conn)
+    .await?;
+    found.map(Some).ok_or(bad("No such team for you to name as owner"))
 }
 
 /// The uid of the folder with this uid, or else this top-level title. Creates it when missing.
@@ -185,9 +212,10 @@ pub(crate) async fn create(
         Some(parent) => Some(permissions::folder(&mut tx, &me, parent, permissions::EDIT).await?),
         None => None,
     };
+    let team = owner(&mut tx, &me, new.owner_team_id.unwrap_or(0)).await?;
     let uid: String = sqlx::query_scalar(
-        "INSERT INTO folder (org_id, uid, parent_id, title, description, created_by, updated_by)
-         VALUES ($1, coalesce($2, replace(gen_random_uuid()::text, '-', '')), $3, $4, $5, $6, $6)
+        "INSERT INTO folder (org_id, uid, parent_id, title, description, created_by, updated_by, owner_team_id)
+         VALUES ($1, coalesce($2, replace(gen_random_uuid()::text, '-', '')), $3, $4, $5, $6, $6, $7)
          ON CONFLICT DO NOTHING RETURNING uid",
     )
     .bind(me.org_id)
@@ -196,6 +224,7 @@ pub(crate) async fn create(
     .bind(name)
     .bind(new.description.unwrap_or_default())
     .bind(me.account_id)
+    .bind(team)
     .fetch_optional(&mut *tx)
     .await?
     .ok_or(Error::new(StatusCode::CONFLICT, "Folder uid is already taken"))?;
@@ -210,6 +239,9 @@ pub(crate) struct Change {
     version: Option<i32>,
     #[serde(default)]
     overwrite: bool,
+    /// The new owner, 0 for none. Left out keeps the one there is.
+    #[serde(rename = "ownerTeamId")]
+    owner_team_id: Option<i64>,
 }
 
 pub(crate) async fn update(
@@ -220,10 +252,17 @@ pub(crate) async fn update(
 ) -> Result<Json<Value>, Error> {
     me.require_editor()?;
     let name = change.title.as_deref().map(title).transpose()?;
-    permissions::folder(&mut *pool.acquire().await?, &me, &uid, permissions::EDIT).await?;
+    let mut conn = pool.acquire().await?;
+    permissions::folder(&mut conn, &me, &uid, permissions::EDIT).await?;
+    let team = match change.owner_team_id {
+        Some(team) => owner(&mut conn, &me, team).await?,
+        None => None,
+    };
+    drop(conn);
     let changed = sqlx::query(
         "UPDATE folder SET title = coalesce($3, title), description = coalesce($4, description),
-             version = version + 1, updated_by = $5, updated_at = now()
+             version = version + 1, updated_by = $5, updated_at = now(),
+             owner_team_id = CASE WHEN $8 THEN $9 ELSE owner_team_id END
          WHERE org_id = $1 AND uid = $2 AND ($6 OR version = $7)",
     )
     .bind(me.org_id)
@@ -233,6 +272,8 @@ pub(crate) async fn update(
     .bind(me.account_id)
     .bind(change.overwrite)
     .bind(change.version)
+    .bind(change.owner_team_id.is_some())
+    .bind(team)
     .execute(&pool)
     .await?;
     if changed.rows_affected() == 0 {

@@ -368,7 +368,7 @@ fn transform_results(results: &mut BTreeMap<String, Outcome>, steps: &[Value]) -
     }
     let mut overrides = Vec::new();
     for frame in transform::apply_with(frames, steps, &mut overrides)? {
-        if let Some(Ok(list)) = results.get_mut(&frame.ref_id) {
+        if let Ok(list) = results.entry(frame.ref_id.clone()).or_insert_with(|| Ok(Vec::new())) {
             list.push(frame);
         }
     }

@@ -193,6 +193,9 @@ PUT	/api/notebooks/{uid}	editor
 GET	/api/org	member
 PUT	/api/org	admin
 PUT	/api/org/address	admin
+GET	/api/org/invites	admin
+POST	/api/org/invites	admin	{"loginOrEmail":"a@example.com","role":"Viewer"}
+DELETE	/api/org/invites/{id}	admin
 GET	/api/org/preferences	member
 PATCH	/api/org/preferences	admin
 PUT	/api/org/preferences	admin

@@ -11,8 +11,8 @@ users	Enable a disabled server account	done	src/access/members.rs::enable; test 
 users	Search server accounts	done	src/access/members.rs::search_users; test access::tests::the_superadmin_manages_users
 users	Delete a server account	done	src/access/members.rs::delete_user; test access::tests::the_superadmin_manages_users
 users	Prevent removal of the last organization administrator	done	src/access/members.rs::keep_an_admin; test access::tests::an_org_never_loses_its_last_admin
-users	Invite a new person to join an organization	todo	src/access/members.rs::add_member adds existing accounts and rejects unknown addresses; it does not send organization invitations.
-users	List and revoke pending organization invitations	todo	src/access/members.rs::add_member stores memberships directly; there is no pending organization invitation list or revoke action.
+users	Invite a new person to join an organization	todo	server done over /api, the page is waiting for the new interface; test access::tests::an_invitation_is_taken_at_the_first_sign_in_and_can_be_revoked
+users	List and revoke pending organization invitations	todo	server done over /api, the page is waiting for the new interface; test access::tests::an_invitation_is_taken_at_the_first_sign_in_and_can_be_revoked
 users	Edit a server user name and email on the administration page	todo	src/ui/admin/server.rs::edit_account handles enable, disable, delete and quota; it has no name or email edit action.
 users	Assign server administrator privileges	todo	src/ui/admin/server.rs::edit_account has no server-admin privilege action; human identity role comes from Orbit tickets in src/sso.rs.
 profile	Change personal theme and time zone	done	src/ui/library.rs::edit_profile; test ui::library::tests::profile_saves_preferences_and_switches_org_without_script
@@ -37,9 +37,9 @@ teams	Delete a team with confirmation	done	src/ui/admin.rs::edit_team; test ui::
 teams	Search teams by name	done	src/access/teams.rs; test access::tests::teams_and_their_members
 teams	Allow a team administrator to manage their team	done	src/access/resources.rs::set_user; test access::tests::team_admins_and_service_account_editors_manage_only_theirs
 teams	Synchronize membership from identity-provider groups	todo	src/sso.rs::Identity contains email, name and role but no group claims; src/access/teams.rs only changes members explicitly.
-teams	Create a team-owned folder when creating a team	todo	src/ui/admin.rs::add_team creates the team only; it does not create or assign an owned folder.
-teams	Assign or change an existing folder owner	todo	src/access/resources.rs::apply sets grants on folders; it has no folder ownership assignment.
-teams	List folders owned by a team	todo	src/access/resources.rs::list returns grants; it does not track folder ownership.
+teams	Create a team-owned folder when creating a team	todo	server done over /api, the page is waiting for the new interface; test access::tests::a_team_owns_folders
+teams	Assign or change an existing folder owner	todo	server done over /api, the page is waiting for the new interface; test access::tests::a_team_owns_folders
+teams	List folders owned by a team	todo	server done over /api, the page is waiting for the new interface; test access::tests::a_team_owns_folders
 roles	Create a custom role	done	src/ui/admin/server.rs::add_role; test ui::admin::tests::a_custom_role_is_created_assigned_and_deleted
 roles	Assign a custom role to a user	done	src/ui/admin/server.rs::edit_role; test ui::admin::tests::a_custom_role_is_created_assigned_and_deleted
 roles	Delete a custom role	done	src/ui/admin/server.rs::edit_role; test ui::admin::tests::a_custom_role_is_created_assigned_and_deleted
@@ -65,7 +65,7 @@ permissions	Grant a user folder administration	done	src/access/resources.rs::set
 permissions	Restrict a data source with an explicit access list	done	src/access/resources.rs::apply; test access::tests::a_data_source_with_its_own_list_is_closed_to_everyone_else
 provisioning	Provision users and teams through SCIM	todo	src/provision.rs::role and ::team_roles provision RBAC files; there is no SCIM user or group endpoint.
 teams	Create a team-owned folder from dashboard browsing	todo	src/ui/folders.rs creates folders, but its new-folder form has no team owner selection.
-teams	Find folders owned by the current user's teams	todo	src/ui/dashboards.rs::listing lists dashboards and folders, but there is no team ownership section.
+teams	Find folders owned by the current user's teams	todo	server done over /api, the page is waiting for the new interface; test access::tests::a_team_owns_folders
 teams	Prefer a team-owned folder when saving a dashboard	todo	src/ui/dashboards.rs::edit saves a dashboard selection; no owned-team folder is preselected.
 teams	See owned folders on a team page	todo	src/ui/admin.rs::team_page loads team members and settings, but no folder ownership list.
 users	Copy a pending organization invitation link	todo	src/access/members.rs::add_member adds existing accounts directly; there is no pending organization invitation or link.

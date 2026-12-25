@@ -1690,3 +1690,133 @@ async fn explore_copies_and_pastes_a_time_range_by_keys(pool: PgPool) {
     let (_, _, script) = send(&pool, "user", "/static/board.js", None).await;
     assert!(script.contains("requestSubmit") && script.contains("data-time-paste"));
 }
+
+#[sqlx::test]
+async fn a_panel_is_inspected_with_its_data(pool: PgPool) {
+    source(&pool).await;
+    let mut shown = panel(1, "timeseries", "Inspected", "1,2500,3");
+    shown["targets"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({ "refId": "B", "scenarioId": "csv_metric_values", "stringInput": "7,8,9" }));
+    shown["transformations"] = json!([{ "id": "limit", "options": { "limitField": 1 } }]);
+    save(&pool, json!({ "uid": "in", "title": "Inspect", "panels": [shown] })).await;
+
+    let at = "/d/in/panel/1/inspect?from=1700000000000&to=1700000600000";
+    let (status, _, html) = send(&pool, "superadmin", at, None).await;
+    assert_eq!(status, 200, "{html}");
+    for part in [
+        "Inspect a panel",
+        "Time of <span translate=\"no\">A</span>",
+        "Time of <span translate=\"no\">B</span>",
+        "data-copy=\"raw-request\"",
+        "data-copy=\"raw-answer\"",
+        "file=csv",
+        "excel=1",
+        "Join series by time",
+        "Show values as stored",
+        "Show one frame",
+        "through=1",
+    ] {
+        assert!(html.contains(part), "missing {part} in {html}");
+    }
+    // As the queries answered, then after the step.
+    assert!(html.contains("<td>2500</td>") || html.contains("<td>2.5"), "{html}");
+    let (_, _, limited) = send(&pool, "superadmin", &format!("{at}&through=1"), None).await;
+    assert!(!limited.contains("<td>9</td>"), "{limited}");
+    let (_, _, one) = send(&pool, "superadmin", &format!("{at}&show=1"), None).await;
+    assert_eq!(one.matches("<table class=\"table\">").count(), 1, "{one}");
+    let (_, _, csv) = send(
+        &pool,
+        "superadmin",
+        &format!("{at}&file=csv&frame=joined&raw=1&excel=1"),
+        None,
+    )
+    .await;
+    assert!(csv.starts_with('\u{feff}') && csv.contains("2500"), "{csv}");
+    assert_eq!(send(&pool, "user", at, None).await.0, 403);
+    assert_eq!(send(&pool, "superadmin", "/d/in/panel/9/inspect", None).await.0, 404);
+    let (_, _, file) = send(&pool, "superadmin", "/d/in/diagnostics?panel=1", None).await;
+    let file: Value = serde_json::from_str(&file).unwrap();
+    assert_eq!(file["panels"][0]["panel"]["title"], "Inspected");
+    assert_eq!(file["panels"][0]["queries"][0]["refId"], "A");
+}
+
+#[sqlx::test]
+async fn a_panel_query_is_saved_and_put_into_another_panel(pool: PgPool) {
+    source(&pool).await;
+    let first = panel(1, "timeseries", "First", "41,42");
+    let second = panel(2, "timeseries", "Second", "1,2");
+    save(
+        &pool,
+        json!({ "uid": "sq", "title": "Saved", "panels": [first, second] }),
+    )
+    .await;
+    let keep =
+        "version=1&action=save_query&source=test&type=timeseries&title=First&save_from=0&save_title=Kept%20query";
+    let keep = format!("{keep}&query0=41%2C42&ref0=A&base0=A");
+    let (status, _, html) = send(&pool, "superadmin", "/d/sq/panel/1", Some(&keep)).await;
+    assert_eq!(status, 200, "{html}");
+    assert!(html.contains("Kept query"), "{html}");
+    let (uid,): (String,) = sqlx::query_as("SELECT uid FROM saved_query WHERE title = 'Kept query'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let insert = format!("version=1&action=insert_saved&source=test&type=timeseries&title=Second&saved={uid}");
+    let (status, _, html) = send(&pool, "superadmin", "/d/sq/panel/2", Some(&insert)).await;
+    assert_eq!(status, 200, "{html}");
+    assert!(html.contains("name=\"ref1\""), "{html}");
+    let gone = "version=1&action=insert_saved&source=test&type=timeseries&title=Second&saved=nope";
+    assert_eq!(send(&pool, "superadmin", "/d/sq/panel/2", Some(gone)).await.0, 400);
+}
+
+#[sqlx::test]
+async fn the_editor_previews_tables_and_styles_and_the_board_has_its_keys(pool: PgPool) {
+    source(&pool).await;
+    let mut first = panel(1, "timeseries", "First", "41,42");
+    first["fieldConfig"] = json!({ "defaults": { "custom": { "drawStyle": "bars" } } });
+    let second = panel(2, "timeseries", "Second", "1,2");
+    save(
+        &pool,
+        json!({ "uid": "pv", "title": "Preview", "panels": [first, second] }),
+    )
+    .await;
+    let base = "version=1&source=test&type=timeseries&title=Second&query0=1%2C2&ref0=A&base0=A";
+    let post = |extra: &str| {
+        let (pool, form) = (pool.clone(), format!("{base}&{extra}"));
+        async move { send(&pool, "superadmin", "/d/pv/panel/2", Some(&form)).await }
+    };
+    let (status, _, html) = post("action=preview&preview_table=on&preview_from=now-5m&preview_to=now").await;
+    assert_eq!(status, 200, "{html}");
+    let preview = html
+        .split("id=\"preview\"")
+        .nth(1)
+        .unwrap()
+        .split("id=\"queries-h\"")
+        .next()
+        .unwrap();
+    assert!(
+        preview.contains("<table") && !preview.contains("line chart"),
+        "{preview}"
+    );
+    let (_, _, html) = post("action=recommend").await;
+    assert!(
+        html.contains("value=\"use_stat\"") && html.contains("value=\"use_table\""),
+        "{html}"
+    );
+    let (_, _, html) = post("action=use_table").await;
+    assert!(html.contains("<option value=\"table\" selected>"), "{html}");
+    for action in ["action=apply_style&preset=points", "action=copy_style&style_from=1"] {
+        let (status, _, html) = post(action).await;
+        assert_eq!(status, 200, "{action}: {html}");
+        assert!(html.contains("Apply style") && html.contains("Copy style"), "{html}");
+    }
+    let (_, _, html) = send(&pool, "superadmin", "/d/pv", None).await;
+    for key in ["data-key=\"e\"", "data-key=\"p e\"", "data-key=\"i\""] {
+        assert!(html.contains(key), "missing {key}");
+    }
+    // Scripts, so their parts are looked for by name.
+    assert!(include_str!("../../../static/board.js").contains("const panning = event.shiftKey"));
+    let script = include_str!("../../../static/app.js");
+    assert!(script.contains("const isolate = ") && script.contains("const sortLegend = "));
+}

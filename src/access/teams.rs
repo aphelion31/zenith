@@ -125,6 +125,9 @@ pub(crate) struct Form {
     name: String,
     #[serde(default)]
     email: String,
+    /// Also make a folder that the new team owns. Only read when a team is created.
+    #[serde(default)]
+    folder: bool,
 }
 
 pub(crate) async fn create(
@@ -144,6 +147,29 @@ pub(crate) async fn create(
         .fetch_one(&mut *tx)
         .await
         .map_err(taken)?;
+    if form.folder {
+        let folder: i64 = sqlx::query_scalar(
+            "INSERT INTO folder (org_id, uid, title, description, created_by, updated_by, owner_team_id)
+             VALUES ($1, replace(gen_random_uuid()::text, '-', ''), $2, '', $3, $3, $4) RETURNING id",
+        )
+        .bind(me.org_id)
+        .bind(name)
+        .bind(me.account_id)
+        .bind(id)
+        .fetch_one(&mut *tx)
+        .await?;
+        // The team may change what is in its folder.
+        let items = json!([
+            { "role": "Editor", "permission": 2 }, { "role": "Viewer", "permission": 1 },
+            { "teamId": id, "permission": 2 },
+        ]);
+        sqlx::query("INSERT INTO dashboard_acl (org_id, folder_id, items) VALUES ($1, $2, $3)")
+            .bind(me.org_id)
+            .bind(folder)
+            .bind(items)
+            .execute(&mut *tx)
+            .await?;
+    }
     tx.commit().await?;
     Ok(Json(
         json!({ "message": "Team created", "teamId": id, "uid": id.to_string() }),
