@@ -189,6 +189,9 @@ fn copy_panels(source: &Value, target: &mut Value, selected: &HashSet<u64>) -> R
             map.remove("libraryPanel");
             map.remove("tab");
         }
+        if !panel["gridPos"].is_object() {
+            panel["gridPos"] = serde_json::json!({"x": 0, "w": 12, "h": 8});
+        }
         panel["gridPos"]["y"] = y.into();
         y = y.saturating_add(100);
     }
