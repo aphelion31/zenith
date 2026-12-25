@@ -272,6 +272,7 @@ fn places(panel: &Panel, options: &Options, layer: &Value, style: usize, out: &m
                         let mapped = options.map(Some(&v.to_string()));
                         mapped.map_or_else(|| options.number(v), |m| m.0)
                     })
+                    .or_else(|| options.map(None).map(|m| m.0))
                     .or_else(|| options.no_value.clone())
                     .unwrap_or_default(),
                 radius: 0.0,
