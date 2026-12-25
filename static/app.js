@@ -532,6 +532,7 @@ document.addEventListener('htmx:load', canvasEditor);
 const tiledMaps = () => {
   document.querySelectorAll('svg[data-tiles]:not([data-tiled])').forEach((svg) => {
     svg.dataset.tiled = '';
+    const dark = () => svg.dataset.night && document.documentElement.classList.contains('dark');
     const load = () => {
       const [left, top, width, height] = svg.getAttribute('viewBox').split(' ').map(Number);
       const z = Math.min(18, Math.max(0, Math.round(Math.log2(360 / width) + 1) + 1));
@@ -542,7 +543,7 @@ const tiledMaps = () => {
       for (let row = at(top); row <= at(top + height); row += 1) {
         for (let column = at(left); column <= at(left + width) && tiles.length < 32; column += 1) {
           const image = document.createElementNS('http://www.w3.org/2000/svg', 'image');
-          const place = { class: 'tile', href: `${svg.dataset.tiles}/${z}/${column}/${row}${svg.dataset.query || ''}`, x: column * size - 180, y: row * size - 180, width: size, height: size, preserveAspectRatio: 'none' };
+          const place = { class: 'tile', href: `${svg.dataset.tiles}/${z}/${column}/${row}${(dark() ? svg.dataset.night : svg.dataset.query) || ''}`, x: column * size - 180, y: row * size - 180, width: size, height: size, preserveAspectRatio: 'none' };
           Object.entries(place).forEach(([name, value]) => image.setAttribute(name, value));
           tiles.push(image);
         }
@@ -551,6 +552,10 @@ const tiledMaps = () => {
       svg.querySelector('desc').after(...tiles);
     };
     new MutationObserver(load).observe(svg, { attributes: true, attributeFilter: ['viewBox'] });
+    if (!svg.dataset.night) return;
+    // The page was drawn with the light tiles.
+    new MutationObserver(load).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    if (dark()) load();
   });
 };
 tiledMaps();
