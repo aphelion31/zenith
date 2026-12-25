@@ -331,6 +331,12 @@ struct Head {
     footer: Vec<String>,
 }
 
+impl Head {
+    fn numeric(&self) -> bool {
+        self.align == "a-right"
+    }
+}
+
 #[derive(Template)]
 #[template(path = "rows.html")]
 struct View<'a> {
