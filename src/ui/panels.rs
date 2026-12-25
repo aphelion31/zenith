@@ -32,7 +32,7 @@ mod debug;
 mod fields;
 mod flamegraph;
 pub(in crate::ui) mod geolayers;
-mod geomap;
+pub(in crate::ui) mod geomap;
 mod listing;
 mod live;
 mod logstable;
@@ -45,6 +45,7 @@ mod statushistory;
 pub(in crate::ui) mod tiles;
 mod traces;
 mod trend;
+mod vector;
 mod xychart;
 
 pub use fields::{apply as apply_options, form as option_boxes};

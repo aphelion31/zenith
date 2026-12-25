@@ -536,6 +536,48 @@ const tiledMaps = () => {
 };
 tiledMaps();
 document.addEventListener('htmx:load', tiledMaps);
+// Vector basemaps ask for the drawings of the view they show, and keep them for moving back.
+const vectorMaps = () => {
+  document.querySelectorAll('svg[data-vector]:not([data-drawn])').forEach((svg) => {
+    svg.dataset.drawn = '';
+    const kept = new Map();
+    let turn = 0;
+    let wait;
+    const load = async () => {
+      turn += 1;
+      const mine = turn;
+      const [left, top, width, height] = svg.getAttribute('viewBox').split(' ').map(Number);
+      const z = Math.min(18, Math.max(0, Math.round(Math.log2(360 / width) + 1)));
+      const count = 2 ** z;
+      const size = 360 / count;
+      const at = (v) => Math.min(count - 1, Math.max(0, Math.floor((v + 180) / size)));
+      const asked = [];
+      for (let row = at(top); row <= at(top + height); row += 1) {
+        for (let column = at(left); column <= at(left + width) && asked.length < 12; column += 1) {
+          asked.push(`${svg.dataset.vector}/${z}/${column}/${row}`);
+        }
+      }
+      if (kept.size > 100) kept.clear();
+      const found = await Promise.all(asked.map((address) => {
+        if (!kept.has(address)) {
+          kept.set(address, fetch(address).then((answer) => (answer.ok ? answer.text() : '')).catch(() => ''));
+        }
+        return kept.get(address);
+      }));
+      // The view moved on meanwhile.
+      if (mine !== turn) return;
+      const tiles = found.filter(Boolean).map((text) => document.importNode(new DOMParser().parseFromString(text, 'image/svg+xml').documentElement, true));
+      svg.querySelectorAll(':scope > svg.vt').forEach((old) => old.remove());
+      svg.querySelector('desc').after(...tiles);
+    };
+    new MutationObserver(() => {
+      clearTimeout(wait);
+      wait = setTimeout(load, 200);
+    }).observe(svg, { attributes: true, attributeFilter: ['viewBox'] });
+  });
+};
+vectorMaps();
+document.addEventListener('htmx:load', vectorMaps);
 // Log lines load more at both ends while scrolling. The links above and below the list do the
 // same without script, by changing the time of the page.
 document.addEventListener('scroll', async (event) => {

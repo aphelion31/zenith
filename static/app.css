@@ -535,6 +535,14 @@ tr.crossed > td { box-shadow: inset 0 2px var(--foreground), inset 0 -2px var(--
 .graph marker path { fill: var(--muted-foreground); }
 .graph text.stat { fill: var(--muted-foreground); }
 .map { display: block; width: 100%; height: auto; }
+.map .vt path { fill: none; vector-effect: non-scaling-stroke; }
+.map .vt .vt-earth { fill: var(--muted); }
+.map .vt .vt-green { fill: color-mix(in srgb, var(--series-2) 14%, var(--muted)); }
+.map .vt .vt-water { fill: color-mix(in srgb, var(--series-2) 30%, var(--background)); }
+.map .vt .vt-waterway { stroke: color-mix(in srgb, var(--series-2) 45%, var(--background)); }
+.map .vt .vt-building { fill: var(--border); }
+.map .vt .vt-road { stroke: var(--muted-foreground); stroke-opacity: 0.55; }
+.map .vt .vt-border { stroke: var(--foreground); stroke-opacity: 0.4; stroke-dasharray: 4 3; }
 .map .land { fill: var(--muted); stroke: var(--muted-foreground); stroke-width: 0.5; vector-effect: non-scaling-stroke; }
 .map .place { fill: currentColor; fill-opacity: 0.6; stroke: currentColor; vector-effect: non-scaling-stroke; }
 .board-canvas { display: block; max-width: none; height: auto; font-size: 0.875rem; }
