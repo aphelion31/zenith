@@ -5,7 +5,11 @@ import { mkdir, writeFile, appendFile } from 'node:fs/promises';
 
 const routes = [
   '/', '/dashboards', '/dashboards/f/compare-folder', '/d/compare-dashboard/comparison-dashboard',
-  '/dashboard/new', '/dashboard/import', '/explore', '/alerting/list', '/alerting/new',
+  '/dashboard/new', '/dashboard/import', `/explore?left=${encodeURIComponent(JSON.stringify({
+    datasource: 'compare-testdata',
+    queries: [{ refId: 'A', scenarioId: 'csv_content', csvContent: 'time,value\n2024-01-01T00:00:00Z,1\n2024-01-01T00:30:00Z,2' }],
+    range: { from: '1704067200000', to: '1704070800000' },
+  }))}`, '/alerting/list', '/alerting/new',
   '/alerting/notifications', '/alerting/silences', '/alerting/routes', '/library-panels',
   '/playlists', '/playlists/new', '/org', '/org/teams', '/admin/users', '/profile',
 ];
