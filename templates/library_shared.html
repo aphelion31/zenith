@@ -12,10 +12,21 @@
   <li class="wrap">
     <div>
       <a class="board" href="{{ shell.base.url("/d/") }}{{ l.dashboard_uid }}">{{ l.title }}</a>
-      <p class="muted"><span>{% if l.is_enabled %}Open to anyone with the link{% else %}Paused{% endif %}</span></p>
+      <p class="muted"><span>{% if !l.is_enabled %}Paused{% elif l.invited() %}Open to the invited addresses{% else %}Open to anyone with the link{% endif %}</span></p>
       <p class="muted mono">{{ shell.base.url("/api/public/dashboards/") }}{{ l.access_token }}</p>
     </div>
     {% if can_edit %}
+    <details>
+      <summary>Invite by address<span class="sr-only"> to {{ l.title }}</span></summary>
+      <form class="stack" method="post">
+        <input type="hidden" name="dashboard" value="{{ l.dashboard_uid }}">
+        <input type="hidden" name="uid" value="{{ l.uid }}">
+        <label class="check"><input type="checkbox" name="invited"{% if l.invited() %} checked{% endif %}> Only invited addresses may open it, by a link sent to them</label>
+        <label for="to-{{ l.uid }}">Addresses, one per line</label>
+        <textarea class="textarea" id="to-{{ l.uid }}" name="recipients" rows="3">{{ l.recipients }}</textarea>
+        <button class="btn" data-variant="outline" type="submit" name="action" value="recipients">Save addresses</button>
+      </form>
+    </details>
     <form class="row" method="post">
       <input type="hidden" name="dashboard" value="{{ l.dashboard_uid }}">
       <input type="hidden" name="uid" value="{{ l.uid }}">

@@ -12,7 +12,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use super::{bad, library, not_found, permissions};
+use super::{bad, invites, library, not_found, permissions};
 use crate::{
     AppState, access,
     data::query::{Range, finish_panel, instant, run_queries},
@@ -26,6 +26,7 @@ const MAX_RANGE_MS: i64 = 31 * 86_400_000;
 
 pub fn router() -> Router<AppState> {
     Router::new()
+        .merge(invites::router())
         .route("/api/dashboards/public-dashboards", get(list))
         .route("/api/dashboards/uid/{uid}/public-dashboards", get(one).post(create))
         .route(
@@ -44,12 +45,18 @@ pub(crate) struct Settings {
     annotations_enabled: Option<bool>,
     time_selection_enabled: Option<bool>,
     share: Option<String>,
+    /// The addresses of a link with `share: "email"`.
+    recipients: Option<Vec<String>>,
 }
 
 impl Settings {
     fn check(&self) -> Result<(), Error> {
-        if self.share.as_deref().is_some_and(|share| share != "public") {
-            return Err(bad("Only public sharing is supported"));
+        if self
+            .share
+            .as_deref()
+            .is_some_and(|share| share != "public" && share != "email")
+        {
+            return Err(bad("A link is shared public or by email"));
         }
         Ok(())
     }
@@ -74,7 +81,9 @@ async fn refuse_restricted(pool: &PgPool, dashboard: i64, new: &Settings) -> Res
 async fn load(pool: &PgPool, org_id: i64, dashboard_id: i64) -> Result<Json<Value>, Error> {
     let found = sqlx::query_scalar(
         "SELECT jsonb_build_object(
-             'uid', p.uid, 'dashboardUid', d.uid, 'accessToken', p.access_token, 'share', 'public',
+             'uid', p.uid, 'dashboardUid', d.uid, 'accessToken', p.access_token, 'share', p.share,
+             'recipients', (SELECT coalesce(jsonb_agg(e.email ORDER BY e.email), '[]') FROM public_dashboard_email e
+                 WHERE e.org_id = p.org_id AND e.link_uid = p.uid),
              'isEnabled', p.is_enabled, 'annotationsEnabled', p.annotations_enabled,
              'timeSelectionEnabled', p.time_selection_enabled,
              'createdBy', p.created_by, 'updatedBy', p.updated_by,
@@ -106,10 +115,11 @@ pub(crate) async fn create(
     new.check()?;
     let dashboard = permissions::dashboard(&pool, &me, &uid, permissions::EDIT).await?;
     refuse_restricted(&pool, dashboard, &new).await?;
-    let made = sqlx::query(
+    let mut tx = pool.begin().await?;
+    let made: Option<String> = sqlx::query_scalar(
         "INSERT INTO public_dashboard (org_id, dashboard_id, is_enabled, annotations_enabled,
-             time_selection_enabled, created_by, updated_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $6) ON CONFLICT (dashboard_id) DO NOTHING",
+             time_selection_enabled, created_by, updated_by, share)
+         VALUES ($1, $2, $3, $4, $5, $6, $6, $7) ON CONFLICT (dashboard_id) DO NOTHING RETURNING uid",
     )
     .bind(me.org_id)
     .bind(dashboard)
@@ -117,14 +127,17 @@ pub(crate) async fn create(
     .bind(new.annotations_enabled.unwrap_or(false))
     .bind(new.time_selection_enabled.unwrap_or(false))
     .bind(me.account_id)
-    .execute(&pool)
+    .bind(new.share.as_deref().unwrap_or("public"))
+    .fetch_optional(&mut *tx)
     .await?;
-    if made.rows_affected() == 0 {
-        return Err(Error::new(
-            StatusCode::CONFLICT,
-            "The dashboard already has a public link",
-        ));
+    let link = made.ok_or(Error::new(
+        StatusCode::CONFLICT,
+        "The dashboard already has a public link",
+    ))?;
+    if let Some(emails) = &new.recipients {
+        invites::set(&mut tx, me.org_id, &link, emails).await?;
     }
+    tx.commit().await?;
     load(&pool, me.org_id, dashboard).await
 }
 
@@ -142,20 +155,26 @@ pub(crate) async fn update(
         "UPDATE public_dashboard SET is_enabled = coalesce($4, is_enabled),
              annotations_enabled = coalesce($5, annotations_enabled),
              time_selection_enabled = coalesce($6, time_selection_enabled),
-             updated_by = $7, updated_at = now()
+             updated_by = $7, updated_at = now(), share = coalesce($8, share)
          WHERE org_id = $1 AND dashboard_id = $2 AND uid = $3",
     )
     .bind(me.org_id)
     .bind(dashboard)
-    .bind(link)
+    .bind(&link)
     .bind(new.is_enabled)
     .bind(new.annotations_enabled)
     .bind(new.time_selection_enabled)
     .bind(me.account_id)
+    .bind(&new.share)
     .execute(&pool)
     .await?;
     if changed.rows_affected() == 0 {
         return Err(not_found(MISSING));
+    }
+    if let Some(emails) = &new.recipients {
+        let mut tx = pool.begin().await?;
+        invites::set(&mut tx, me.org_id, &link, emails).await?;
+        tx.commit().await?;
     }
     load(&pool, me.org_id, dashboard).await
 }
@@ -191,7 +210,10 @@ pub(crate) async fn list(me: Session, State(pool): State<PgPool>, Query(q): Quer
     let links: Value = sqlx::query_scalar(
         "SELECT coalesce(jsonb_agg(jsonb_build_object(
              'uid', p.uid, 'accessToken', p.access_token, 'dashboardUid', d.uid, 'title', d.title,
-             'slug', d.slug, 'isEnabled', p.is_enabled) ORDER BY lower(d.title), d.id), '[]')
+             'slug', d.slug, 'isEnabled', p.is_enabled, 'share', p.share,
+             'recipients', (SELECT coalesce(string_agg(e.email, E'\\n' ORDER BY e.email), '')
+                 FROM public_dashboard_email e WHERE e.org_id = p.org_id AND e.link_uid = p.uid))
+             ORDER BY lower(d.title), d.id), '[]')
          FROM public_dashboard p JOIN dashboard d ON d.id = p.dashboard_id
          WHERE p.org_id = $1 AND access_level(d.id, d.folder_id, $2, $3) > 0
              AND strpos(lower(d.title), lower($4)) > 0",
@@ -235,7 +257,12 @@ fn redact(value: &mut Value) {
 }
 
 /// No session: the random token is the permission. Disabled links look like missing ones.
-async fn view(State(pool): State<PgPool>, Path(token): Path<String>) -> Result<Json<Value>, Error> {
+async fn view(
+    State(pool): State<PgPool>,
+    Path(token): Path<String>,
+    Query(visitor): Query<invites::Visitor>,
+) -> Result<Json<Value>, Error> {
+    invites::admit(&pool, &token, &visitor).await?;
     let (mut dashboard, slug, version, time_selection, org_id): (Value, String, i32, bool, i64) = sqlx::query_as(
         "SELECT d.data, d.slug, d.version, p.time_selection_enabled, p.org_id
          FROM public_dashboard p JOIN dashboard d ON d.id = p.dashboard_id
@@ -257,7 +284,12 @@ async fn view(State(pool): State<PgPool>, Path(token): Path<String>) -> Result<J
     })))
 }
 
-async fn view_annotations(State(pool): State<PgPool>, Path(token): Path<String>) -> Result<Json<Value>, Error> {
+async fn view_annotations(
+    State(pool): State<PgPool>,
+    Path(token): Path<String>,
+    Query(visitor): Query<invites::Visitor>,
+) -> Result<Json<Value>, Error> {
+    invites::admit(&pool, &token, &visitor).await?;
     let notes: Value = sqlx::query_scalar(
         "SELECT CASE WHEN p.annotations_enabled THEN (
              SELECT coalesce(jsonb_agg(jsonb_build_object(
@@ -301,8 +333,10 @@ struct Window {
 async fn query_panel(
     State(pool): State<PgPool>,
     Path((token, panel)): Path<(String, i64)>,
+    Query(visitor): Query<invites::Visitor>,
     Json(window): Json<Window>,
 ) -> Result<(StatusCode, Json<Value>), Error> {
+    invites::admit(&pool, &token, &visitor).await?;
     let (org_id, mut dashboard, choose): (i64, Value, bool) = sqlx::query_as(
         "SELECT p.org_id, d.data, p.time_selection_enabled
          FROM public_dashboard p JOIN dashboard d ON d.id = p.dashboard_id
