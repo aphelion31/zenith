@@ -264,6 +264,8 @@ struct Legend {
 
 #[derive(Default)]
 struct Plot {
+    /// The range the time axis covers, when it is more than the data.
+    axis_time: Option<Axis>,
     /// Corner of the bars in pixels.
     radius: u32,
     /// First and last time of a timed line chart, in Unix seconds, for the shared crosshair.
@@ -496,7 +498,10 @@ impl Chart {
                 d.clear();
             }
         }
-        let dated = times.first().map(|t| t.div_euclid(86_400)) != times.last().map(|t| t.div_euclid(86_400));
+        let range = self.options.style.range;
+        let first = range.map(|r| r.0).or(times.first().copied());
+        let last = range.map(|r| r.1).or(times.last().copied());
+        let dated = first.map(|t| t.div_euclid(86_400)) != last.map(|t| t.div_euclid(86_400));
         let stat = self.kind == Kind::Stat;
         let drawn = matches!(self.kind, Kind::Line | Kind::Bar);
 
@@ -700,7 +705,16 @@ impl Chart {
             .as_mut()
             .filter(|_| !options.style.tooltip.off && !options.style.tooltip.single)
         {
-            plot.hovers = hovers(bar, &names, &shown, &times, &self.unit, &fields, &options.style);
+            plot.hovers = hovers(
+                bar,
+                &names,
+                &shown,
+                &times,
+                &self.unit,
+                &fields,
+                &options.style,
+                plot.axis_time,
+            );
             if categories.is_some() {
                 for (hover, t) in plot.hovers.iter_mut().zip(&times) {
                     let values = hover.2.split_once('\n').map_or("", |p| p.1);
@@ -734,7 +748,7 @@ impl Chart {
                         let others = hover.2.split_once('\n').map_or("", |p| p.1);
                         let _ = write!(text, "\n{others}");
                     }
-                    let (left, right) = column(true, &times, i);
+                    let (left, right) = column(true, &times, i, None);
                     (pct(left), pct(right - left), tooltip.fit(&text))
                 })
                 .collect();
@@ -756,7 +770,7 @@ impl Chart {
             plot.x = (0..all.len())
                 .step_by(every)
                 .map(|i| Tick {
-                    at: pct(place(true, &times, i)),
+                    at: pct(place(true, &times, i, None)),
                     t: None,
                     label: shorten(
                         &all[i],
@@ -778,6 +792,7 @@ impl Chart {
             // Candles sit in equal slots, so the ends of the axis are half a step further out.
             let half = overlay.map_or(0, |_| (last - first) / (2 * (times.len() as i64 - 1)));
             // The crosshair and alert marks take the drawing for time from end to end.
+            let (first, last) = plot.axis_time.map_or((first, last), |a| (a.from, a.to));
             plot.span = (overlay.is_none() && options.style.along.is_none()).then(|| format!("{first} {last}"));
             plot.events = options.style.annotations.place(events, first - half, last + half);
             plot.zones = options
@@ -946,7 +961,39 @@ fn with_unit(value: String, unit: &str) -> String {
 }
 
 /// Where each time sits, in percent from the left. Bars sit in equal slots, lines are placed by time.
-fn place(bar: bool, times: &[i64], i: usize) -> f64 {
+/// A time axis that covers a chosen range rather than the data alone.
+#[derive(Clone, Copy)]
+struct Axis {
+    from: i64,
+    to: i64,
+    /// The shortest time between two points, the room of one bar.
+    step: i64,
+}
+
+impl Axis {
+    fn of(range: (i64, i64), times: &[i64], bar: bool) -> Option<Self> {
+        let (first, last) = (*times.first()?, *times.last()?);
+        let (from, to) = (range.0.min(first), range.1.max(last));
+        let between = times.windows(2).map(|w| w[1] - w[0]).min();
+        let step = between.unwrap_or((to - from) / 20).max(1);
+        // Half a bar of room keeps the outer bars inside.
+        let room = if bar { step / 2 } else { 0 };
+        (to > from).then_some(Self {
+            from: from - room,
+            to: to + room,
+            step,
+        })
+    }
+
+    fn at(self, t: i64) -> f64 {
+        (t - self.from) as f64 / (self.to - self.from) as f64 * 100.0
+    }
+}
+
+fn place(bar: bool, times: &[i64], i: usize, axis: Option<Axis>) -> f64 {
+    if let Some(axis) = axis {
+        return axis.at(times[i]);
+    }
     let (first, last) = (times[0], times[times.len() - 1]);
     if bar {
         (i as f64 + 0.5) / times.len() as f64 * 100.0
@@ -958,21 +1005,25 @@ fn place(bar: bool, times: &[i64], i: usize) -> f64 {
 }
 
 /// The stretch of the plot that belongs to one time: half way to each neighbour.
-fn column(bar: bool, times: &[i64], i: usize) -> (f64, f64) {
+fn column(bar: bool, times: &[i64], i: usize, axis: Option<Axis>) -> (f64, f64) {
     let slots = times.len() as f64;
-    if bar {
+    let here = place(bar, times, i, axis);
+    if let Some(axis) = axis.filter(|_| bar) {
+        let half = axis.step as f64 / (axis.to - axis.from) as f64 * 50.0;
+        return (here - half, here + half);
+    }
+    if bar && axis.is_none() {
         return (i as f64 / slots * 100.0, (i as f64 + 1.0) / slots * 100.0);
     }
-    let here = place(bar, times, i);
     let left = if i == 0 {
         here
     } else {
-        (place(bar, times, i - 1) + here) / 2.0
+        (place(bar, times, i - 1, axis) + here) / 2.0
     };
     let right = if i + 1 == times.len() {
         here
     } else {
-        (here + place(bar, times, i + 1)) / 2.0
+        (here + place(bar, times, i + 1, axis)) / 2.0
     };
     (left, right)
 }
@@ -986,6 +1037,7 @@ fn hovers(
     unit: &str,
     fields: &[std::borrow::Cow<'_, Options>],
     style: &Style,
+    axis: Option<Axis>,
 ) -> Vec<(String, String, String)> {
     let tooltip = &style.tooltip;
     times
@@ -1008,7 +1060,7 @@ fn hovers(
             for (_, row) in rows {
                 let _ = write!(text, "\n{row}");
             }
-            let (left, right) = column(bar, times, i);
+            let (left, right) = column(bar, times, i, axis);
             (pct(left), pct((right - left).max(0.5)), tooltip.fit(&text))
         })
         .collect()
@@ -1261,8 +1313,12 @@ fn plot(
             .collect()
     };
     let overlay = style.overlay.as_ref();
+    let axis = style
+        .range
+        .filter(|_| overlay.is_none() && style.along.is_none())
+        .and_then(|range| Axis::of(range, times, bar));
     // Candles give every time a slot of its own, the other series keep their shape.
-    let slotted = bar || overlay.is_some();
+    let slotted = axis.is_none() && (bar || overlay.is_some());
     // Each stacking group piles up on its own.
     let grouped = |wanted: bool| {
         let all = side(wanted);
@@ -1314,9 +1370,13 @@ fn plot(
     let y = |v: f64| left.y(v);
     let inside = |v: f64| (-0.01..=100.01).contains(&v);
 
-    let slots = times.len() as f64;
-    let x = |i: usize| place(slotted, times, i);
+    let slots = match axis.filter(|_| bar) {
+        Some(a) => (a.to - a.from) as f64 / a.step as f64,
+        None => times.len() as f64,
+    };
+    let x = |i: usize| place(slotted, times, i, axis);
     let mut plot = Plot {
+        axis_time: axis,
         span: None,
         bar,
         axis: !style.axis.hidden,
@@ -1340,7 +1400,9 @@ fn plot(
         keys: !style.no_keys,
         ..Plot::default()
     };
-    if let (false, Some(&first), Some(&last)) = (bar, times.first(), times.last())
+    let ends = axis.map(|a| (a.from, a.to));
+    let ends = ends.or_else(|| Some((*times.first()?, *times.last()?)));
+    if let (false, Some((first, last))) = (bar, ends)
         && first < last
         && matches!(options.style.draw, Draw::Line | Draw::Points)
     {
@@ -1390,17 +1452,28 @@ fn plot(
     if marked.len() == 1 || slotted {
         marked.iter_mut().for_each(|t| t.1 = "middle");
     }
-    for (i, anchor) in marked {
+    // A chosen range is labelled at its ends and middle, data or none.
+    let marked: Vec<(f64, i64, &str)> = match axis {
+        Some(a) => [
+            (a.from, "start"),
+            (a.from + (a.to - a.from) / 2, "middle"),
+            (a.to, "end"),
+        ]
+        .map(|(t, anchor)| (a.at(t), t, anchor))
+        .into(),
+        None => marked.into_iter().map(|(i, anchor)| (x(i), times[i], anchor)).collect(),
+    };
+    for (at, t, anchor) in marked {
         plot.x.push(Tick {
-            at: pct(x(i)),
-            t: style.along.is_none().then_some(times[i]),
-            label: moment(times[i], dated, style),
+            at: pct(at),
+            t: style.along.is_none().then_some(t),
+            label: moment(t, dated, style),
             anchor,
         });
     }
     for (i, t) in times.iter().enumerate() {
         if overlay.is_none() && data.iter().all(|d| d.get(t).copied().flatten().is_none()) {
-            let (left, right) = column(slotted, times, i);
+            let (left, right) = column(bar, times, i, axis);
             plot.gaps.push((pct(left), pct(right - left)));
         }
     }
@@ -1678,6 +1751,27 @@ mod tests {
 
     /// 2026-12-24 00:00:00 UTC.
     const T0: i64 = 1_798_070_400;
+
+    #[test]
+    fn the_time_axis_covers_the_chosen_range_when_data_starts_late() {
+        let mut late = chart(Kind::Line, &[Some(1.0), Some(2.0), Some(3.0)]);
+        late.options.style.range = Some((T0 - 480, T0 + 120));
+        let html = late.render().unwrap();
+        // The first of three minutes of data stands after eight of ten minutes.
+        assert!(html.contains("M800.0 ") && !html.contains("M0.0 "), "{html}");
+        assert!(
+            html.contains(&format!("data-span=\"{} {}\"", T0 - 480, T0 + 120)),
+            "{html}"
+        );
+        assert!(html.contains(&format!("data-t=\"{}\"", T0 - 480)), "{html}");
+        // Bars keep the width of one step and stand where their time is.
+        late.kind = Kind::Bar;
+        let html = late.render().unwrap();
+        assert!(
+            html.contains(&format!("data-span=\"{} {}\"", T0 - 510, T0 + 150)),
+            "{html}"
+        );
+    }
 
     fn chart(kind: Kind, values: &[Option<f64>]) -> Chart {
         Chart {

@@ -113,6 +113,8 @@ pub struct Style {
     pub along: Option<String>,
     /// Candles drawn under the series.
     pub overlay: Option<super::chart::Overlay>,
+    /// The chosen time range in Unix seconds, which the time axis covers from end to end.
+    pub range: Option<(i64, i64)>,
     pub draw: Draw,
     pub interpolation: Interpolation,
     pub stack: Stack,

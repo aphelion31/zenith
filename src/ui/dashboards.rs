@@ -1467,13 +1467,16 @@ async fn draw_panel(
                 }
             }
             let facets = panels::faceted(&id, &panel, page, &mut series);
+            let mut options = Options::read(&panel).with(&frames, page.root.as_deref());
+            // Over time the axis covers the chosen range, so that a gap shows as one.
+            options.style.range = (timed && timed_frames(&frames)).then_some((range.from / 1000, range.to / 1000));
             Chart {
                 id,
                 title,
                 unit: String::new(),
                 kind: chart_kind,
                 series,
-                options: Options::read(&panel).with(&frames, page.root.as_deref()),
+                options,
             }
             .render_marked(events, &observed(&frames, page.root.as_deref()))
             .map(|html| html + &facets.unwrap_or_default() + &compared.unwrap_or_default())
@@ -1508,6 +1511,12 @@ async fn draw_panel(
         Err(error) => view.errors.push(error.to_string()),
     }
     view
+}
+
+/// Whether every answer says when its values were.
+pub(super) fn timed_frames(frames: &[(String, Frame)]) -> bool {
+    let timed = |frame: &Frame| frame.fields.iter().any(|f| matches!(f.values, Values::Time(_)));
+    !frames.is_empty() && frames.iter().all(|(_, frame)| timed(frame))
 }
 
 /// Closes the gaps that panels hidden for their data leave.

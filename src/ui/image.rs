@@ -24,7 +24,9 @@ use crate::frame::Frame;
 use super::{
     chart::{Chart, Kind, Series, clock, reading},
     conditions,
-    dashboards::{cells, default_source, lists_values, panels as all_panels, queries, series_of, when, zone},
+    dashboards::{
+        cells, default_source, lists_values, panels as all_panels, queries, series_of, timed_frames, when, zone,
+    },
     files, image_page, layout, markdown,
     options::{Level, Options},
     panels, variables,
@@ -858,13 +860,16 @@ async fn picture(pool: &PgPool, me: &Session, panel: &Value, range: crate::data:
                 let mut series = series_of(&picture.frames, range.to, true, false);
                 series.truncate(20);
                 panels::transformed(&picture.json, &mut series);
+                let mut options = Options::read(&picture.json).with(&picture.frames, None);
+                let (from, to) = picture.range;
+                options.style.range = timed_frames(&picture.frames).then_some((from / 1000, to / 1000));
                 let drawn = Chart {
                     id: format!("image{}", panel["id"].as_u64().unwrap_or_default()),
                     title: picture.title.clone(),
                     unit: String::new(),
                     kind: Kind::Line,
                     series,
-                    options: Options::read(&picture.json).with(&picture.frames, None),
+                    options,
                 }
                 .render();
                 match drawn {
