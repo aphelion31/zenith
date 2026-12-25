@@ -882,6 +882,17 @@ mod tests {
         assert_eq!(settings["grafanaJavascriptAgent"]["enabled"], json!(false));
         let fixture: Value =
             serde_json::from_str(include_str!("../tests/grafana-fixtures/recorded/viewer.json")).unwrap();
+        for (key, expected) in fixture["user"].as_object().unwrap() {
+            let actual = boot["user"]
+                .get(key)
+                .unwrap_or_else(|| panic!("missing boot user field {key}"));
+            assert_eq!(
+                std::mem::discriminant(actual),
+                std::mem::discriminant(expected),
+                "boot user {key}"
+            );
+        }
+        assert_eq!(boot["user"]["permissions"], fixture["user"]["permissions"]);
         for (key, expected) in fixture["settings"].as_object().unwrap() {
             let actual = settings
                 .get(key)
