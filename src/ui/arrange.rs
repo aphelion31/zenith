@@ -202,6 +202,28 @@ fn copy_panels(source: &Value, target: &mut Value, selected: &HashSet<u64>) -> R
     Ok(())
 }
 
+fn move_to_tab(board: &mut Value, selected: &HashSet<u64>, tab: &str) -> Result<(), &'static str> {
+    let panels = board["panels"].as_array_mut().ok_or("Dashboard has no panels")?;
+    if panels.iter().any(|p| p["type"] == "row") {
+        return Err("Moving panels in dashboards with rows is not supported");
+    }
+    if !panels.iter().any(|p| p["tab"].as_str() == Some(tab)) || tab.is_empty() {
+        return Err("Tab not found");
+    }
+    if selected
+        .iter()
+        .any(|id| panels.iter().filter(|p| p["id"].as_u64() == Some(*id)).count() != 1)
+    {
+        return Err("Panel id is missing or ambiguous");
+    }
+    for panel in panels {
+        if panel["id"].as_u64().is_some_and(|id| selected.contains(&id)) {
+            panel["tab"] = tab.into();
+        }
+    }
+    Ok(())
+}
+
 #[derive(Template)]
 #[template(path = "arrange.html")]
 struct Page {
@@ -285,7 +307,7 @@ async fn change(
             return Err(Error::new(StatusCode::FORBIDDEN, "Dashboard cannot be edited"));
         }
         let operation = form.get("operation").map(String::as_str).unwrap_or_default();
-        if !["duplicate", "remove", "copy"].contains(&operation) {
+        if !["duplicate", "remove", "copy", "move-tab"].contains(&operation) {
             return Err(Error::new(StatusCode::BAD_REQUEST, "Unknown action"));
         }
         if operation == "remove" && !form.contains_key("confirm") {
@@ -339,8 +361,17 @@ async fn change(
             let _ = store::save(me, State(pool), Json(save)).await?;
             return Ok(());
         }
-        edit_panels(&mut dashboard, &selected, operation == "duplicate")
+        if operation == "move-tab" {
+            move_to_tab(
+                &mut dashboard,
+                &selected,
+                form.get("tab").map(String::as_str).unwrap_or_default(),
+            )
             .map_err(|message| Error::new(StatusCode::BAD_REQUEST, message))?;
+        } else {
+            edit_panels(&mut dashboard, &selected, operation == "duplicate")
+                .map_err(|message| Error::new(StatusCode::BAD_REQUEST, message))?;
+        }
         dashboard["version"] = form.get("version").and_then(|v| v.parse::<i64>().ok()).into();
         let save = store::Save {
             dashboard,
@@ -419,6 +450,20 @@ mod tests {
         let before = rows.clone();
         assert!(copy_panels(&source, &mut rows, &HashSet::from([2])).is_err());
         assert_eq!(rows, before);
+    }
+
+    #[test]
+    fn moves_selected_panels_to_existing_tab() {
+        let mut board = json!({"panels":[
+            {"id":1,"type":"stat","title":"One","tab":"A","gridPos":{"y":0}},
+            {"id":2,"type":"stat","title":"Two","tab":"B","gridPos":{"y":10}}
+        ]});
+        move_to_tab(&mut board, &HashSet::from([1]), "B").unwrap();
+        assert_eq!(board["panels"][0]["tab"], "B");
+        assert_eq!(board["panels"][1]["tab"], "B");
+        let before = board.clone();
+        assert!(move_to_tab(&mut board, &HashSet::from([1]), "missing").is_err());
+        assert_eq!(board, before);
     }
 
     #[sqlx::test]

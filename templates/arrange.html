@@ -22,5 +22,6 @@
 <div class="actions"><button class="btn" type="submit" name="operation" value="duplicate">Duplicate</button> <button class="btn" data-variant="outline" type="submit" name="operation" value="remove">Remove</button></div>
 <label class="check"><input type="checkbox" name="confirm" value="yes"> Confirm removal</label>
 {% if !destinations.is_empty() %}<label for="destination">Copy to dashboard</label><select id="destination" name="destination">{% for (id, name) in destinations %}<option value="{{ id }}" translate="no">{{ name }}</option>{% endfor %}</select> <button class="btn" type="submit" name="operation" value="copy">Copy</button>{% endif %}
+<label for="tab">Move to tab</label><select id="tab" name="tab">{% for group in groups %}{% if !group.name.is_empty() %}<option value="{{ group.name }}" translate="no">{{ group.name }}</option>{% endif %}{% endfor %}</select> <button class="btn" type="submit" name="operation" value="move-tab">Move</button>
 </form>
 {% endblock %}
