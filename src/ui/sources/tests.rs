@@ -81,7 +81,7 @@ async fn a_source_is_added_changed_and_removed_with_plain_forms(pool: PgPool) {
 
     // Empty password boxes keep the secrets, an emptied header name removes that header.
     let form = "name=Prom&url=http%3A%2F%2Fprom.invalid%3A9090&basic_auth=on&basic_user=ro&basic_password=\
-                &header_name1=&header_value1=&version=1&action=save";
+                &header_name1=&header_value1=&x_timeInterval=&version=1&action=save";
     let (status, _, html) = send(&pool, "superadmin", &edit, Some(form)).await;
     assert_eq!(status, 303, "{html}");
     let saved = stored(&pool).await;
