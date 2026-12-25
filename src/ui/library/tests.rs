@@ -88,6 +88,32 @@ async fn a_playlist_is_made_played_and_deleted(pool: PgPool) {
     let path = format!("/playlists/{}", found[0]["uid"].as_str().unwrap());
     let (_, _, html) = send(&pool, "user", &format!("{path}/play?at=1"), None).await;
     assert!(html.contains("content=\"30;url=") && html.contains("?at=2") && !html.contains("<b>"));
+    // The choices go along, a frame has no menu of its own, and a pause stops the clock.
+    let (_, _, html) = send(&pool, "user", &format!("{path}/play?kiosk=1&fit=1&paused=1"), None).await;
+    let html = html.replace("&#38;", "&");
+    for part in [
+        "src=\"/d/one?kiosk=1&fit=1&_dash.hideTimePicker=1&_dash.hideVariables=1&_dash.hideLinks=1\"",
+        "/play?at=0&kiosk=1&fit=1\" data-key=\"space\"",
+        "href=\"/d/one\" data-key=\"esc\"",
+    ] {
+        assert!(html.contains(part), "missing {part} in {html}");
+    }
+    assert!(
+        !html.contains("http-equiv=\"refresh\"") && !html.contains("class=\"top\""),
+        "{html}"
+    );
+    let form = "action=save&name=Wall&interval=30s&items=one%3B%2090s%0D%0Atwo";
+    assert_eq!(send(&pool, "superadmin", &path, Some(form)).await.0, 303);
+    let (_, _, html) = send(&pool, "user", &format!("{path}/play?at=0"), None).await;
+    assert!(
+        html.contains("content=\"90;url=") && html.contains("src=\"/d/one?kiosk=1\""),
+        "{html}"
+    );
+    let (_, _, html) = send(&pool, "superadmin", &path, None).await;
+    assert!(html.contains(">one; 90s\ntwo</textarea>"), "{html}");
+    let wrong = "action=save&name=Wall&interval=30s&items=one%3B%20soon";
+    assert_eq!(send(&pool, "superadmin", &path, Some(wrong)).await.0, 400);
+    let form = "name=Wall&interval=30s&items=one%0D%0Atag%3Awall";
     assert_eq!(
         send(&pool, "user", &path, Some("action=delete&confirm=on")).await.0,
         403

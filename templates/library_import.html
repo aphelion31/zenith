@@ -4,7 +4,7 @@
 <h1>Import a dashboard</h1>
 {% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
 <form class="stack" method="post">
-  <label for="json">Dashboard JSON</label>
+  <label for="json">Dashboard JSON or YAML</label>
   <textarea class="textarea mono" id="json" name="json" rows="12" spellcheck="false" required>{{ json }}</textarea>
   {% if !inputs.is_empty() %}
   <p>This file was exported with placeholders. Choose the source for each.</p>

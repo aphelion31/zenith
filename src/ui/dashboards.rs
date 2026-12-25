@@ -16,7 +16,9 @@ use axum::{
     response::{IntoResponse as _, Redirect, Response},
     routing::get,
 };
-use chrono::{DateTime, Datelike as _, Days, NaiveDate, NaiveDateTime, TimeDelta, TimeZone as _, Timelike as _};
+use chrono::{
+    DateTime, Datelike as _, Days, Months, NaiveDate, NaiveDateTime, TimeDelta, TimeZone as _, Timelike as _,
+};
 use chrono_tz::Tz;
 use serde_json::{Map, Value, json};
 use sqlx::PgPool;
@@ -618,6 +620,8 @@ pub(super) struct When {
     pub(super) bad: bool,
 }
 
+/// The refresh that follows how much time is shown.
+pub(super) const AUTO: &str = "auto";
 /// Refresh steps a dashboard may offer.
 const STEPS: [&str; 10] = ["5s", "10s", "30s", "1m", "5m", "15m", "30m", "1h", "2h", "1d"];
 
@@ -717,7 +721,7 @@ impl Calendar {
                 let (first, next) = span(match unit {
                     "M" => 1,
                     "Q" | "fQ" => 3,
-                    "y" | "fy" => 12,
+                    "y" | "Y" | "fy" | "fY" => 12,
                     _ => return None,
                 })?;
                 (midnight(first)?, midnight(next)?)
@@ -726,29 +730,84 @@ impl Calendar {
         if end { Some(self.at(next)? - 1) } else { self.at(from) }
     }
 
-    /// `instant`, with `/unit` rounding such as `now/w` or `now-1y/fy`.
+    /// `ms` moved by a count and a unit such as `1M`. Days and longer keep the time on the clock.
+    fn shifted(self, ms: i64, by: &str, ahead: bool) -> Option<i64> {
+        let split = by.find(|c: char| !c.is_ascii_digit())?;
+        let count: u32 = by[..split].parse().ok()?;
+        let (months, days) = match &by[split..] {
+            "M" => (1, 0),
+            "Q" | "fQ" => (3, 0),
+            "y" | "Y" | "fy" | "fY" => (12, 0),
+            "w" => (0, 7),
+            "d" => (0, 1),
+            _ => {
+                let length = i64::try_from(duration(by)?.as_millis()).ok()?;
+                return ms.checked_add(if ahead { length } else { -length });
+            }
+        };
+        let (months, days) = (
+            Months::new(count.checked_mul(months)?),
+            Days::new(u64::from(count) * days),
+        );
+        let local = DateTime::from_timestamp_millis(ms)?
+            .with_timezone(&self.zone)
+            .naive_local();
+        self.at(match ahead {
+            true => local.checked_add_months(months)?.checked_add_days(days)?,
+            false => local.checked_sub_months(months)?.checked_sub_days(days)?,
+        })
+    }
+
+    /// `now` with any steps after it, such as `now/w`, `now-1y/fy` or `now/d+8h`, else a typed date.
     fn instant(self, value: &str, now: i64, end: bool) -> Option<i64> {
-        match value.split_once('/') {
-            Some((base, unit)) if base.starts_with("now") => self.round(instant(base, now)?, unit, end),
-            // A typed date without a zone is a time of the dashboard's zone.
-            _ => match NaiveDateTime::parse_from_str(value, "%Y-%m-%dT%H:%M") {
-                Ok(local) => self.at(local),
-                Err(_) => instant(value, now),
-            },
+        let Some(mut steps) = value.strip_prefix("now") else {
+            return self.typed(value, end).or_else(|| instant(value, now));
+        };
+        let mut at = now;
+        while let Some(sign) = steps.chars().next() {
+            let rest = steps.get(1..)?;
+            let (step, after) = rest.split_at(rest.find(['+', '-', '/']).unwrap_or(rest.len()));
+            at = match sign {
+                '/' => self.round(at, step, end)?,
+                '+' | '-' => self.shifted(at, step, sign == '+')?,
+                _ => return None,
+            };
+            steps = after;
         }
+        Some(at)
+    }
+
+    /// A typed date without a zone is a time of the dashboard's zone. A day alone counts whole.
+    fn typed(self, value: &str, end: bool) -> Option<i64> {
+        let value = value.replacen('T', " ", 1);
+        if let Ok(day) = NaiveDate::parse_from_str(&value, "%Y-%m-%d") {
+            return self.round(self.at(day.and_hms_opt(0, 0, 0)?)?, "d", end);
+        }
+        let read = |form| NaiveDateTime::parse_from_str(&value, form).ok();
+        self.at(["%Y-%m-%d %H:%M:%S%.f", "%Y-%m-%d %H:%M"].into_iter().find_map(read)?)
     }
 }
 
 /// The address wins over what the dashboard stores, which wins over the last 6 hours.
 pub(super) fn when(params: &HashMap<String, String>, board: &Value, now: i64, zone: Option<Tz>) -> When {
     let pick = |name: &str, stored: &Value, default: &str| {
-        let given = params.get(name).filter(|v| !v.is_empty()).cloned();
-        given
-            .or_else(|| stored.as_str().map(str::to_owned))
-            .unwrap_or_else(|| default.to_owned())
+        let given = params.get(name).map(|v| v.trim()).filter(|v| !v.is_empty());
+        match given.or(stored.as_str()).unwrap_or(default) {
+            // `13h` alone is the last 13 hours.
+            ago if duration(ago).is_some() => format!("now-{ago}"),
+            given => given.to_owned(),
+        }
     };
     let mut from = pick("from", &board["time"]["from"], "now-6h");
     let mut to = pick("to", &board["time"]["to"], "now");
+    // A moment and how much to show around it, both in milliseconds.
+    let number = |name: &str| params.get(name).and_then(|v| v.parse::<i64>().ok());
+    if let Some((middle, window)) = number("time").zip(number("time.window")) {
+        (from, to) = (
+            middle.saturating_sub(window / 2).to_string(),
+            middle.saturating_add(window / 2).to_string(),
+        );
+    }
     let calendar = Calendar::of(board, zone.unwrap_or(Tz::UTC));
     // A dashboard may end a little before now, for data that arrives late.
     let delay = board["timepicker"]["nowDelay"].as_str().and_then(duration);
@@ -770,7 +829,8 @@ pub(super) fn when(params: &HashMap<String, String>, board: &Value, now: i64, zo
         Some(value) => value.as_str(),
         None => board["refresh"].as_str().unwrap_or_default(),
     };
-    let refresh = STEPS.into_iter().find(|r| *r == wanted).unwrap_or_default();
+    let refresh = STEPS.into_iter().chain([AUTO]).find(|r| *r == wanted);
+    let refresh = refresh.unwrap_or_default();
     When {
         from,
         to,
@@ -1329,7 +1389,7 @@ async fn draw_panel(
             {
                 panel["__tiles"] = found;
             }
-            let drawn = panels::draw(&panels::Panel {
+            panels::draw(&panels::Panel {
                 page,
                 id: &id,
                 title: &title,
@@ -1338,13 +1398,7 @@ async fn draw_panel(
                 series: &series,
                 frames: &frames,
                 range: (range.from, range.to),
-            });
-            match panel["__adhoc"].as_str().filter(|_| page.root.is_some()) {
-                Some(variable) => {
-                    drawn.and_then(|html| Ok(html + &panels::narrow::list(&kind, variable, page, &frames)?))
-                }
-                None => drawn,
-            }
+            })
         }
         Some(Kind::Bar) if panels::has_categories(&panel, &frames) => {
             view.heading = None;
@@ -1417,6 +1471,15 @@ async fn draw_panel(
             }),
         },
     };
+    // What a chart shows can filter the dashboard, where an ad hoc filter reaches its source.
+    let rendered = rendered.and_then(|html| {
+        let reached = panel["__adhoc"][0].as_str().filter(|_| page.root.is_some());
+        let Some(variable) = reached else {
+            return Ok(html);
+        };
+        let groups = panel["__adhoc"][1] == true;
+        Ok(html + &panels::narrow::list(&kind, (variable, groups), page, &frames)?)
+    });
     match rendered {
         Ok(html) => view.html = html,
         Err(error) => view.errors.push(error.to_string()),
@@ -1496,6 +1559,20 @@ struct View {
     /// (label, address, current)
     quick: Vec<(String, String, bool)>,
     refreshes: Vec<&'static str>,
+    /// What the automatic refresh comes to for this range.
+    paced: &'static str,
+    /// The ranges before and after this one, a wider and a narrower one.
+    moves: [String; 4],
+    /// Other ways to look at the page: (label, its keys, address).
+    looks: Vec<(&'static str, &'static str, String)>,
+    /// All panels share the height of the screen.
+    fit: bool,
+    /// The way back from one panel to the whole dashboard.
+    whole: Option<String>,
+    /// Kiosk mode without the controls.
+    bare: bool,
+    /// Whether the time range and the refresh are offered.
+    timing: bool,
     /// How often the panels are read again, empty for never.
     every: &'static str,
     /// Calendar ranges: (label, address, current).
@@ -1512,8 +1589,7 @@ struct View {
     sheet: String,
     /// The panels wrap as equal boxes.
     auto: bool,
-    /// The open tab, and every tab as (name, address, open).
-    tab: Option<String>,
+    /// Every tab as (name, address, open).
     tabs: Vec<(String, String, bool)>,
     panels: Vec<PanelView>,
     /// Panels the rules hide, as (title, editor address).
@@ -1556,6 +1632,8 @@ impl View {
 /// Addresses that give this page, or a part of it, to someone else.
 struct Share {
     link: String,
+    /// The same in a named theme: (label, address).
+    themed: [(&'static str, String); 2],
     export: String,
     image: String,
     /// How much this dashboard is used.
@@ -1625,6 +1703,13 @@ async fn view_slug(
     view(base, pool, me, params, Path(uid), headers).await
 }
 
+/// The page's address without some of its parameters.
+fn without(path: &str, pairs: &[(String, String)], left_out: &[&str]) -> String {
+    let kept = pairs.iter().filter(|(key, _)| !left_out.contains(&key.as_str()));
+    let kept: Vec<String> = kept.map(|(k, v)| format!("{}={}", encode(k), encode(v))).collect();
+    format!("{path}?{}", kept.join("&"))
+}
+
 /// The page's address with one parameter set to `value`.
 fn flip(path: &str, pairs: &[(String, String)], key: &str, value: &str) -> String {
     let mut query: Vec<String> = pairs
@@ -1691,14 +1776,27 @@ async fn export(
         .chars()
         .filter(|c| c.is_ascii_alphanumeric() || "-_".contains(*c))
         .collect();
-    if asked.get("schema").is_some_and(|s| s == "v2") {
-        board = schema_v2::version_two(&board);
+    board = match asked.get("schema").map(String::as_str) {
+        Some("v1") => schema_v2::version_one(&board),
+        Some("v2") => schema_v2::version_two(&board),
+        _ => board,
+    };
+    let attached = |kind| {
+        (
+            header::CONTENT_DISPOSITION,
+            format!("attachment; filename=\"{name}.{kind}\""),
+        )
+    };
+    if asked.get("format").is_some_and(|f| f == "yaml") {
+        return match serde_yaml_ng::to_string(&board) {
+            Ok(file) => {
+                let headers = [(header::CONTENT_TYPE, "application/yaml".to_owned()), attached("yaml")];
+                (headers, file).into_response()
+            }
+            Err(_) => problem(base, StatusCode::INTERNAL_SERVER_ERROR),
+        };
     }
-    let headers = [(
-        header::CONTENT_DISPOSITION,
-        format!("attachment; filename=\"{name}.json\""),
-    )];
-    (headers, Json(board)).into_response()
+    ([attached("json")], Json(board)).into_response()
 }
 
 async fn screen(
@@ -1741,9 +1839,19 @@ async fn screen(
     }
     let mut drawn = found["dashboard"].clone();
     crate::data::query::borrow_panels(&mut drawn);
-    let board = &drawn;
     let now = now_ms();
     let params: HashMap<String, String> = pairs.iter().cloned().collect();
+    // An address may name the zone and ask for the page without the menu around it.
+    if let Some(zone) = params.get("timezone") {
+        drawn["timezone"] = json!(zone);
+    }
+    let board = &drawn;
+    shell.kiosk = params.get("kiosk").is_some_and(|v| v != "false" && v != "0");
+    let kiosk = shell.kiosk;
+    let fit = params.contains_key("fit") || params.contains_key("autofitpanels");
+    // A playlist or a frame can leave out parts of the controls.
+    let shows =
+        ["hideTimePicker", "hideVariables", "hideLinks"].map(|part| !params.contains_key(&format!("_dash.{part}")));
     let fixed_zone = match zone(&pool, &me, board).await {
         Ok(zone) => zone,
         Err(error) => return problem(base, error.status()),
@@ -1752,7 +1860,7 @@ async fn screen(
     let ranges = quick_ranges(&pool).await;
     let allowed = steps(&pool).await;
     let often_enough = |step: &str| allowed.contains(&step);
-    if !often_enough(when.refresh) {
+    if when.refresh != AUTO && !often_enough(when.refresh) {
         when.refresh = "";
     }
     let vars = match variables::resolve(&pool, &me, board, &pairs, when.range).await {
@@ -1797,6 +1905,7 @@ async fn screen(
         notes.push("Only the first 50 panels are shown.");
         all.truncate(MAX_PANELS);
     }
+    let rows: Vec<String> = all.iter().filter_map(|p| Some(p.row.as_ref()?.0.clone())).collect();
     // What the rules leave out. Editors still need a way to each of them.
     let mut left_out = Vec::new();
     all.retain(|placed| {
@@ -1947,8 +2056,9 @@ async fn screen(
     let carried = |key: &str| {
         key == "viewPanel"
             || key == "panelId"
-            || key == "dtab"
+            || ["dtab", "kiosk", "fit", "autofitpanels", "theme", "timezone"].contains(&key)
             || key.starts_with("show-")
+            || key.starts_with("_dash.")
             || table::owns(key)
             || ["var-", "row-", "ann-"].iter().any(|p| key.starts_with(p))
     };
@@ -2033,8 +2143,11 @@ async fn screen(
             (name, url, current)
         })
         .collect();
+    let width = params.get("width").and_then(|w| w.parse().ok()).unwrap_or(1000);
+    let paced = controls::paced(when.range, width, &refreshes);
     // A moving time axis needs the data read again even when no refresh is chosen.
     let every = match when.refresh {
+        AUTO => paced,
         "" if board["liveNow"] == true && when.to == "now" && often_enough("10s") => "10s",
         chosen => chosen,
     };
@@ -2060,6 +2173,9 @@ async fn screen(
     }
     // Times are fixed in a shared address, so that it shows the same data later.
     let fixed = format!("from={}&to={}{picked}", when.range.from, when.range.to);
+    let times = [("from", when.range.from), ("to", when.range.to)].map(|(key, ms)| (key.to_owned(), ms.to_string()));
+    let kept = pairs.iter().filter(|(key, _)| carried(key) && key != "theme").cloned();
+    let frozen: Vec<(String, String)> = times.into_iter().chain(kept).collect();
     let views = match saved_views::list(&pool, &me, &uid, &path).await {
         Ok(views) => views,
         Err(error) => return problem(base, Error::from(error).status()),
@@ -2073,6 +2189,7 @@ async fn screen(
     };
     let take = one.clone().filter(|_| !notebooks.is_empty());
     let take = take.map(|panel| (panel, base.url(&format!("/d/{uid}/notebook"))));
+    let whole = one.as_ref().map(|_| without(&path, &pairs, &["viewPanel"]));
     // The pane of one panel: how it is shown, for this view only.
     let pane = one.clone().map(|id| {
         let now = |key: &str| params.get(key).cloned().unwrap_or_default();
@@ -2091,6 +2208,28 @@ async fn screen(
             diagnostics: base.url(&format!("/d/{uid}/diagnostics?{full}{picked}")),
         }
     });
+    let moves = controls::moves(when.range, now);
+    let moved = |(from, to): (i64, i64)| format!("{path}?from={from}&to={to}{keep}{picked}");
+    let moves = [moves.back, moves.forward, moves.out, moves.closer].map(moved);
+    let mut looks = vec![match kiosk {
+        true => ("Leave kiosk mode", "esc", flip(&path, &pairs, "kiosk", "0")),
+        false => ("Kiosk mode", "d k", flip(&path, &pairs, "kiosk", "1")),
+    }];
+    if fit {
+        let own = without(&path, &pairs, &["fit", "autofitpanels"]);
+        looks.push(("Panels at their own height", "", own));
+    } else if one.is_none() && !auto {
+        looks.push(("Fit all panels on the screen", "", flip(&path, &pairs, "fit", "1")));
+    }
+    if !rows.is_empty() {
+        let every_row = |state: &str| {
+            let kept = pairs.iter().filter(|(key, _)| !key.starts_with("row-")).cloned();
+            let set = rows.iter().map(|row| (row.clone(), state.to_owned()));
+            without(&path, &kept.chain(set).collect::<Vec<_>>(), &[])
+        };
+        looks.push(("Open all rows", "d e", every_row("open")));
+        looks.push(("Close all rows", "d c", every_row("closed")));
+    }
     let diagnostics = base.url(&format!(
         "/d/{uid}/diagnostics?from={}&to={}{picked}",
         encode(&when.from),
@@ -2098,6 +2237,8 @@ async fn screen(
     ));
     let share = Share {
         link: format!("{path}?{fixed}"),
+        themed: [("Link in the light theme", "light"), ("Link in the dark theme", "dark")]
+            .map(|(label, theme)| (label, flip(&path, &frozen, "theme", theme))),
         export: base.url(&format!("/dashboard/export/{uid}")),
         image: base.url(&format!("/render/d/{uid}/dashboard?{fixed}")),
         insights: base.url(&format!("/dashboard/insights/{uid}")),
@@ -2132,23 +2273,30 @@ async fn screen(
             zone: fixed_zone.map(|zone| zone.name()),
             share,
             settings: base.url(&format!("/dashboard/settings/{uid}")),
-            links: direct,
-            annotations,
-            tagged,
+            links: if shows[2] { direct } else { Vec::new() },
+            annotations: if shows[1] { annotations } else { Vec::new() },
+            tagged: if shows[2] { tagged } else { Vec::new() },
             manage: base.url(&format!("/dashboard/manage/{uid}")),
             title: vars.title(&text(&board["title"])),
             picked: pairs.iter().filter(|(key, _)| carried(key)).cloned().collect(),
-            variables: vars.list.into_iter().filter(|v| !v.hidden).collect(),
+            variables: vars.list.into_iter().filter(|v| shows[1] && !v.hidden).collect(),
             path,
             from: when.from,
             to: when.to,
             refresh: when.refresh,
             quick,
             refreshes,
+            paced,
+            moves,
+            looks,
+            fit,
+            whole,
+            bare: kiosk && (board["hideControlsInKiosk"] == true || shows == [false; 3]),
+            timing: shows[0],
             every,
             calendar,
             span: [when.range.from, when.range.to].map(|ms| (ms / 1000, clock(ms / 1000, true))),
-            picker: board["timepicker"]["hidden"] != true,
+            picker: shows[0] && board["timepicker"]["hidden"] != true,
             crosshair: board["graphTooltip"].as_u64().is_some_and(|mode| mode > 0),
             poll,
             updated: now / 1000,
@@ -2156,7 +2304,6 @@ async fn screen(
             notes,
             sheet,
             auto,
-            tab,
             tabs,
             panels,
             left_out,
@@ -2843,6 +2990,7 @@ async fn edit(
 }
 
 mod compare;
+mod controls;
 pub(super) mod queries;
 pub(super) mod snapshot;
 mod transform_fields;

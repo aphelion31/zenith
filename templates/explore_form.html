@@ -16,6 +16,8 @@
     <input class="input short" id="from" name="from" value="{{ from }}">
     <label for="to">To</label>
     <input class="input short" id="to" name="to" value="{{ to }}">
+    <button class="btn" data-variant="ghost" type="button" data-time-copy data-key="t c" hidden>Copy time range</button>
+    <button class="btn" data-variant="ghost" type="button" data-time-paste data-key="t v" hidden>Paste time range</button>
     <label for="view">Show as</label>
     <select class="select short" id="view" name="view">
       {% for (value, label, _) in views %}<option value="{{ value }}"{% if view == *value %} selected{% endif %}>{{ label }}</option>{% endfor %}

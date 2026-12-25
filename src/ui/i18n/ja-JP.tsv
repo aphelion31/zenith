@@ -943,7 +943,6 @@ Delete for good	完全に削除
 Delete {}, there is no way back	{} を削除する (元に戻せません)
 Import dashboard | Zenith	ダッシュボードのインポート | Zenith
 Import a dashboard	ダッシュボードのインポート
-Dashboard JSON	ダッシュボードの JSON
 This file was exported with placeholders. Choose the source for each.	このファイルはプレースホルダー付きでエクスポートされています。それぞれのデータソースを選んでください。
 Replace a dashboard with the same uid or title	同じ UID かタイトルのダッシュボードを置き換える
 Library panels | Zenith	ライブラリパネル | Zenith
@@ -2999,6 +2998,46 @@ All	すべて
 Filter {} does not apply to this panel	フィルター {} はこのパネルに適用されません
 {}: on	{}: オン
 {}: off	{}: オフ
+Keyboard shortcuts	キーボードショートカット
+Whole dashboard	ダッシュボード全体
+Earlier	前へ
+Later	後へ
+Type a time range	期間を入力
+From, such as now-6h, 90m or 2026-12-25 08:00	開始（例: now-6h、90m、2026-12-25 08:00）
+To, such as now	終了（例: now）
+Copy time range	期間をコピー
+Paste time range	期間を貼り付け
+Refresh now	今すぐ更新
+automatic	自動
+Automatic, now every {}	自動（現在 {} ごと）
+Kiosk mode	キオスクモード
+Leave kiosk mode	キオスクモードを終了
+Panels at their own height	パネル本来の高さ
+Fit all panels on the screen	すべてのパネルを画面に収める
+Open all rows	すべての行を開く
+Close all rows	すべての行を閉じる
+Link in the light theme	ライトテーマのリンク
+Link in the dark theme	ダークテーマのリンク
+Share or embed	共有または埋め込み
+{} of {}, paused	{} / {}、一時停止中
+{} of {}, {} seconds here	{} / {}、ここは {} 秒
+Continue	再開
+Kiosk mode, only the panels	キオスクモード（パネルのみ）
+Hide time and refresh	時間と更新を隠す
+Hide variables	変数を隠す
+Hide links	リンクを隠す
+Dashboards in order, one per line: a uid, or tag:name. Its own time goes after a semicolon: one; 30s	順番どおりに1行に1つ: uid または tag:名前。個別の時間はセミコロンの後: one; 30s
+Export in the version 1 schema	バージョン 1 のスキーマでエクスポート
+Version 1 as YAML	バージョン 1（YAML）
+Version 2 as YAML	バージョン 2（YAML）
+Dashboard JSON or YAML	ダッシュボードの JSON または YAML
+Classic	クラシック
+Version 1	バージョン 1
+Version 2	バージョン 2
+Without {}	{} を除く
+Split by {}	{} で分割
+Where it is used	使用箇所
+Nothing on this dashboard uses it.	このダッシュボードでは使われていません。
 # script
 That did not work, what you see may be old. Reload the page.	失敗しました。表示が古い可能性があります。ページを再読み込みしてください。
 local time	ローカル時刻
@@ -3055,7 +3094,6 @@ Errors, 30 days	エラー (30 日)
 Queries today	今日のクエリ
 Errors today	今日のエラー
 Where it is used | Zenith	使用箇所 | Zenith
-Where it is used	使用箇所
 No dashboard you can see uses it.	閲覧できるダッシュボードでは使われていません。
 Shared with me	自分と共有
 Folders of my teams	自分のチームのフォルダー
@@ -3298,3 +3336,8 @@ Annotations: which	注釈: 対象
 By tags	タグ指定
 This dashboard's	このダッシュボードのもの
 Saved snapshot	保存済みスナップショット
+On the panel under the pointer	ポインターの下のパネル
+Use these keys	これらのキーを使う
+Time range copied.	期間をコピーしました。
+The browser did not allow copying.	ブラウザーがコピーを許可しませんでした。
+There is no time range on the clipboard.	クリップボードに期間がありません。

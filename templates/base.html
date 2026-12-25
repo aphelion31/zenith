@@ -14,13 +14,14 @@
   <script defer src="{{ shell.base.asset("htmx.min.js") }}"{% if let Some(hash) = shell.base.integrity("htmx.min.js") %} integrity="{{ hash }}" crossorigin="anonymous"{% endif %}></script>
   <script defer src="{{ shell.base.url("/dates.js") }}"></script>
   <script defer src="{{ shell.base.asset("app.js") }}"{% if let Some(hash) = shell.base.integrity("app.js") %} integrity="{{ hash }}" crossorigin="anonymous"{% endif %}></script>
+  <script defer src="{{ shell.base.asset("board.js") }}"{% if let Some(hash) = shell.base.integrity("board.js") %} integrity="{{ hash }}" crossorigin="anonymous"{% endif %}></script>
   {% if shell.base.in_orbit() %}
   <script defer src="/api/v1/orbit/session-bar.js"></script>
   {% endif %}
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
-{% block header %}
+{% block header %}{% if !shell.kiosk %}
 <header class="top">
   <a class="brand" href="{{ shell.base.url("/") }}">
     <img src="{{ shell.base.asset("zenith-mark.svg") }}" alt="" width="28" height="28">
@@ -28,7 +29,7 @@
   </a>
   {% if let Some(user) = shell.user %}
   <nav aria-label="Main">
-    {% for entry in user.menu %}{% if !entry.hidden %}<a href="{{ shell.base.url(entry.url) }}{% if entry.section == "dashboards" %}{{ shell.carried("?") }}{% endif %}" {% if shell.section == entry.section %}aria-current="page"{% endif %}>{{ entry.name }}</a>
+    {% for entry in user.menu %}{% if !entry.hidden %}<a href="{{ shell.base.url(entry.url) }}{% if entry.section == "dashboards" %}{{ shell.carried("?") }}{% endif %}" {% if shell.section == entry.section %}aria-current="page"{% endif %}{% if let Some(keys) = entry.keys() %} data-key="{{ keys }}"{% endif %}>{{ entry.name }}</a>
     {% endif %}{% endfor %}
   </nav>
   <details class="orgs">
@@ -40,27 +41,27 @@
     </ul>
   </details>
   {% endif %}
-  {% if shell.user.is_some() %}<a class="btn" data-variant="ghost" data-find href="{{ shell.base.url("/find") }}{{ shell.carried("?") }}" aria-keyshortcuts="Control+K Meta+K">Find</a>{% endif %}
-  <button type="button" class="btn theme" data-variant="ghost" data-theme-toggle aria-pressed="false">Dark theme</button>
+  {% if shell.user.is_some() %}<a class="btn" data-variant="ghost" data-find data-key="f" href="{{ shell.base.url("/find") }}{{ shell.carried("?") }}" aria-keyshortcuts="Control+K Meta+K">Find</a>{% endif %}
+  <button type="button" class="btn theme" data-variant="ghost" data-theme-toggle data-key="c t" aria-pressed="false">Dark theme</button>
 </header>
 {% if let Some(user) = shell.user %}{% if !user.pins.is_empty() %}
 <nav class="pins" aria-label="Bookmarks">
   {% for (url, name) in user.pins %}<a class="link" href="{{ shell.base.url(url) }}" translate="no">{{ name }}</a>{% endfor %}
 </nav>
-{% endif %}{% endif %}
+{% endif %}{% endif %}{% endif %}
 {% endblock %}
-{% if let Some(user) = shell.user %}{% if let Some(banner) = user.banner %}
+{% if !shell.kiosk %}{% if let Some(user) = shell.user %}{% if let Some(banner) = user.banner %}
 <aside class="banner" aria-label="Announcement">
   {{ banner.html|safe }}
   {% if banner.dismissible %}<button class="btn" data-variant="ghost" type="button" hx-post="{{ shell.base.url("/banner/dismiss") }}" hx-swap="none" data-reload>Close</button>{% endif %}
 </aside>
-{% endif %}{% endif %}
+{% endif %}{% endif %}{% endif %}
 <p id="flash" class="flash" role="alert"></p>
 <main id="content" tabindex="-1">
   {% block content %}{% endblock %}
 </main>
-{% if let Some(user) = shell.user %}
-<footer class="muted">Signed in as <a class="link" href="{{ shell.base.url("/profile") }}" translate="no">{{ user.email }}</a>. <a class="link" href="{{ shell.base.url("/bookmarks") }}">Menu and bookmarks</a></footer>
-{% endif %}
+{% if !shell.kiosk %}{% if let Some(user) = shell.user %}
+<footer class="muted">Signed in as <a class="link" href="{{ shell.base.url("/profile") }}" data-key="g p" data-name="Profile" translate="no">{{ user.email }}</a>. <a class="link" href="{{ shell.base.url("/bookmarks") }}">Menu and bookmarks</a> <button class="link" type="button" data-shortcuts data-key="?" hidden>Keyboard shortcuts</button></footer>
+{% endif %}{% endif %}
 </body>
 </html>
