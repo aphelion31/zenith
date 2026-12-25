@@ -17,7 +17,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use super::{DataSource, caller, find_uid, limits};
+use super::{DataSource, caller, find_uid, lbac, limits};
 use crate::{AppState, error::Error, frame::Frame, session::Session};
 
 const MAX_BYTES: usize = 64 * 1024 * 1024;
@@ -100,6 +100,10 @@ pub(super) async fn slot(
     let Some(login) = caller().login.get().cloned() else {
         return Ok(None);
     };
+    // Nobody was looked up for a source with label rules: nothing kept may answer.
+    if lbac::ruled(source) && source.selectors.is_none() {
+        return Ok(None);
+    }
     let config: Option<Config> = sqlx::query_as("SELECT * FROM data_source_cache WHERE data_source_id = $1")
         .bind(source.id)
         .fetch_optional(pool)
@@ -120,7 +124,13 @@ pub(super) async fn slot(
     };
     let owner = source.owner();
     Ok(Some(Slot {
-        key: format!("{owner}\n{}\n{user}\n{}", source.version, request(ttl)),
+        // People under other label rules get other answers.
+        key: format!(
+            "{owner}\n{}\n{user}\n{:?}\n{}",
+            source.version,
+            source.selectors.as_deref().unwrap_or_default(),
+            request(ttl)
+        ),
         owner,
         ttl: Duration::from_millis(ttl.unsigned_abs()),
     }))

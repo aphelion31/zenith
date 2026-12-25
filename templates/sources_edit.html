@@ -65,7 +65,7 @@
     <label class="check"><input type="checkbox" name="tls_skip"{% if tls_skip %} checked{% endif %}> Accept any server certificate</label>
     <label class="check"><input type="checkbox" name="tls_ca"{% if tls_ca %} checked{% endif %}> Trust one more certificate authority</label>
     <label for="tls_ca_cert">Authority certificate, PEM{% if tls_ca_set %}, stored, leave empty to keep it{% endif %}</label>
-    <textarea class="input mono" id="tls_ca_cert" name="tls_ca_cert" rows="3"></textarea>
+    <textarea class="textarea mono" id="tls_ca_cert" name="tls_ca_cert" rows="3"></textarea>
     <label class="check"><input type="checkbox" name="tls_auth"{% if tls_auth %} checked{% endif %}> Sign in with a client certificate</label>
     <label for="tls_client_cert">Client certificate, PEM{% if tls_key_set %}, stored, leave empty to keep it{% endif %}</label>
     <textarea class="input mono" id="tls_client_cert" name="tls_client_cert" rows="3"></textarea>
@@ -104,6 +104,22 @@
   </div>
   {% endif %}
 </form>
+{% if let Some(teams) = label_rules %}
+<h2>Label rules</h2>
+<p>Members of a team with rules only see what its selectors match, joined over all their teams. Someone in no such team sees everything the source holds. Alert rules, scheduled reports and public dashboards get no data from a source with rules.</p>
+<p class="note">The server behind this source must read the X-Prom-Label-Policy header. Plain Prometheus, Loki and Tempo ignore it and show everything.</p>
+{% if teams.is_empty() %}
+<p class="muted">This org has no teams yet. <a class="link" href="{{ shell.base.url("/admin/teams") }}">Add a team</a></p>
+{% else %}
+<form class="stack" method="post" action="{{ action }}">
+  {% for (id, team, rules) in teams %}
+  <label for="rules_{{ id }}">{{ team }}, one selector per line, such as {% if kind_name == "Tempo" %}{resource.env="prod"}{% else %}{namespace="prod"}{% endif %}</label>
+  <textarea class="input mono" id="rules_{{ id }}" name="rules_{{ id }}" rows="3" spellcheck="false">{{ rules }}</textarea>
+  {% endfor %}
+  <div class="actions"><button class="btn" data-variant="outline" type="submit" name="action" value="label-rules">Save label rules</button></div>
+</form>
+{% endif %}
+{% endif %}
 {% if can_edit && !uid.is_empty() %}
 <p><a class="link" href="{{ shell.base.url("/dashboard/new-with-ds/") }}{{ uid|urlencode_strict }}">Build a dashboard from this source</a></p>
 <details class="custom">
