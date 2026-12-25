@@ -40,7 +40,10 @@ pub(super) async fn run(query: &Value, range: Range) -> Outcome {
     let scenario = query["scenarioId"].as_str().filter(|id| !id.is_empty());
     match scenario.unwrap_or("random_walk") {
         "no_data_points" => Ok(vec![]),
-        "random_walk" | "live" | "streaming_client" => Ok(walks(query, range)),
+        "random_walk" => Ok(walks(query, range)),
+        "live" => Ok(live(query, range)),
+        "streaming_client" => Ok(stream(query, range)),
+        "simulation" => simulation(query, range),
         "random_walk_with_error" => {
             let mut frames = walks(query, range);
             if let Some(frame) = frames.first_mut() {
@@ -89,7 +92,7 @@ pub(super) async fn run(query: &Value, range: Range) -> Outcome {
         "exponential_heatmap_bucket_data" => Ok(vec![heatmap(range, |i| 1u64 << i)]),
         "linear_heatmap_bucket_data" => Ok(vec![heatmap(range, |i| i as u64 * 10)]),
         "logs" => Ok(vec![logs(query, range)]),
-        "node_graph" => Ok(node_graph(query)),
+        "node_graph" => node_graph(query),
         "flame_graph" => Ok(vec![flame_graph()]),
         "trace" => Ok(vec![trace(query, range)]),
         "annotations" => Ok(vec![annotations(query, range)]),
@@ -125,14 +128,24 @@ pub(super) async fn run(query: &Value, range: Range) -> Outcome {
             Ok(frames)
         }
         "flaky_query" => {
-            let chance = number(query, "/errorProbability").unwrap_or(0.5);
-            if rand::random::<f64>() < chance {
+            // A wait of about `queryDelay`, up to the given percentage shorter or longer.
+            let base = text(query, "queryDelay");
+            if !base.is_empty() {
+                let by = number(query, "/queryDelayVariability").unwrap_or(0.0) / 100.0;
+                let factor = 1.0 + (rand::random::<f64>() * 2.0 - 1.0) * by;
+                tokio::time::sleep(wait(&base)?.mul_f64(factor.max(0.0)).min(MAX_WAIT)).await;
+            }
+            // In percent, as dashboards write it.
+            let chance = number(query, "/errorProbability").unwrap_or(50.0);
+            if rand::random::<f64>() * 100.0 < chance {
                 let message = text(query, "errorMessage");
-                return Err(if message.is_empty() {
+                let message = if message.is_empty() {
                     "This query fails now and then".into()
                 } else {
                     message
-                });
+                };
+                let status = count(query, "/errorStatusCode", 400, 599);
+                return Err(format!("{message} (status {status})"));
             }
             Ok(walks(query, range))
         }
@@ -247,6 +260,137 @@ fn walks(query: &Value, range: Range) -> Vec<Frame> {
             Frame::new(frame_name(query, index), vec![time, value])
         })
         .collect()
+}
+
+/// The named live channels, as walks with the pace and shape of each.
+fn live(query: &Value, range: Range) -> Vec<Frame> {
+    let channel = text(query, "channel");
+    let step = match channel.as_str() {
+        "" => return walks(query, range),
+        c if c.contains("20Hz") => 50,
+        c if c.contains("flakey") => 400,
+        _ => 2000,
+    };
+    let mut plain = query.clone();
+    if channel.contains("flakey") {
+        plain["dropPercent"] = json!(20);
+    }
+    if channel.contains("labeled") {
+        plain["labels"] = json!("hello=world");
+    }
+    paced(&plain, range, step)
+}
+
+/// The newest readings of a walk with one point every `step` milliseconds.
+fn paced(query: &Value, range: Range, step: i64) -> Vec<Frame> {
+    let most = points(query) as i64;
+    let from = range.from.max(range.to - step * (most - 1));
+    let times: Vec<Option<i64>> = aligned(Range { from, to: range.to }, step).map(Some).collect();
+    let mut value = Field::new("value", Values::Number(walk(query, times.len())));
+    value.labels = labels(&text(query, "labels"), 0);
+    let fields = vec![Field::new("time", Values::Time(times)), value];
+    vec![Frame::new(frame_name(query, 0), fields)]
+}
+
+/// What a client stream would have sent by now: a signal with bands around it, log lines or a trace.
+fn stream(query: &Value, range: Range) -> Vec<Frame> {
+    let stream = &query["stream"];
+    match stream["type"].as_str().unwrap_or("signal") {
+        "logs" => return vec![logs(query, range)],
+        "traces" => return vec![trace(query, range)],
+        _ => {}
+    }
+    // `speed` is the milliseconds between two readings.
+    let speed = number(query, "/stream/speed").map_or(250, |ms| ms.max(10.0) as i64);
+    let shaped = json!({
+        "maxDataPoints": query["maxDataPoints"],
+        "labels": query["labels"],
+        "alias": query["alias"],
+        "refId": query["refId"],
+        "spread": stream["spread"],
+        "noise": stream["noise"],
+    });
+    let mut frames = paced(&shaped, range, speed);
+    let bands = count(query, "/stream/bands", 0, 10);
+    let noise = number(query, "/stream/noise").unwrap_or(0.0).abs().max(1.0);
+    if let Some(frame) = frames.first_mut()
+        && let Some(Values::Number(values)) = frame.fields.get(1).map(|f| f.values.clone())
+    {
+        for band in 1..=bands {
+            let beside = |by: f64| Values::Number(values.iter().map(|v| v.map(|v| v + by)).collect());
+            let gap = band as f64 * noise;
+            frame.fields.push(Field::new(format!("min{band}"), beside(-gap)));
+            frame.fields.push(Field::new(format!("max{band}"), beside(gap)));
+        }
+    }
+    frames
+}
+
+/// Simulated signals, `sim.key.tick` readings a second: a sine wave, a circling flight, a tank.
+fn simulation(query: &Value, range: Range) -> Outcome {
+    let kind = query["sim"]["key"]["type"].as_str().unwrap_or("flight");
+    let rate = number(query, "/sim/key/tick").unwrap_or(1.0).clamp(0.01, 100.0);
+    let step = (1000.0 / rate) as i64;
+    let most = points(query) as i64;
+    let from = range.from.max(range.to - step * (most - 1));
+    let times: Vec<i64> = aligned(Range { from, to: range.to }, step).collect();
+    let config = &query["sim"]["config"];
+    let set = |name: &str, unset: f64| {
+        let value = &config[name];
+        let typed = value.as_f64().or_else(|| value.as_str()?.parse().ok());
+        typed.filter(|n: &f64| n.is_finite()).unwrap_or(unset)
+    };
+    let seconds = |t: i64| t as f64 / 1000.0;
+    let turn = std::f64::consts::TAU;
+    let column = |name: &str, of: &dyn Fn(i64) -> f64| {
+        let values = times.iter().map(|&t| Some(of(t))).collect();
+        Field::new(name, Values::Number(values))
+    };
+    let columns = match kind {
+        "sine" => {
+            let period = set("period", 10.0).max(0.001);
+            let amplitude = set("amplitude", 10.0);
+            let (offset, phase, noise) = (set("offset", 0.0), set("phase", 0.0), set("noise", 0.0));
+            vec![column("value", &|t| {
+                let at = seconds(t) / period + phase;
+                offset + amplitude * (at * turn).sin() + noise * (rand::random::<f64>() - 0.5)
+            })]
+        }
+        "flight" => {
+            let (lat, lon) = (set("centerLat", 37.83), set("centerLng", -122.42));
+            let radius = set("radius", 0.01);
+            let period = set("period", 10.0).max(0.001);
+            let at = |t: i64| seconds(t) / period * turn;
+            vec![
+                column("lat", &|t| lat + radius * at(t).sin()),
+                column("lng", &|t| lon + radius * at(t).cos()),
+                column("heading", &|t| (360.0 - at(t).to_degrees().rem_euclid(360.0)) % 360.0),
+                column("altitude", &|_| set("altitude", 350.0)),
+            ]
+        }
+        "tank" => {
+            let size = set("tankCapacity", 1000.0).max(1.0);
+            let drain = if config["drainOpen"] == true {
+                set("drainRate", 0.5)
+            } else {
+                0.0
+            };
+            let fill = if config["pumpOn"] == false {
+                0.0
+            } else {
+                set("fillRate", 1.0)
+            };
+            let level = |t: i64| (size / 2.0 + (fill - drain) * (t - from) as f64 / 1000.0).clamp(0.0, size);
+            vec![
+                column("currentVolume", &level),
+                column("percentFull", &|t| level(t) / size * 100.0),
+            ]
+        }
+        other => return Err(format!("Unknown simulation '{other}'")),
+    };
+    let time = Field::new("time", Values::Time(times.iter().copied().map(Some).collect()));
+    let fields = std::iter::once(time).chain(columns).collect();
+    Ok(vec![Frame::new(kind, fields)])
 }
 
 fn walk_table(query: &Value, range: Range) -> Frame {
@@ -419,8 +563,10 @@ fn waves(query: &Value, range: Range) -> Outcome {
 /// Ten buckets per time, each field named after the upper bound of its bucket.
 fn heatmap(range: Range, bound: fn(u32) -> u64) -> Frame {
     let times = spread_times(range, 50);
+    // The same range always draws the same picture.
     let buckets = (0..10).map(|i| {
-        let values = times.iter().map(|_| Some((rand::random::<f64>() * 100.0).floor()));
+        let mut pick = picker(range.from as u64 ^ u64::from(i));
+        let values = times.iter().map(|_| Some(pick(100) as f64));
         Field::new(bound(i).to_string(), Values::Number(values.collect()))
     });
     let mut fields: Vec<Field> = buckets.collect();
@@ -476,42 +622,83 @@ const CALLS: [(usize, usize, u32); 9] = [
     (4, 6, 42),
 ];
 
-fn node_graph(query: &Value) -> Vec<Frame> {
-    let shown = count(query, "/nodes/count", SERVICES.len(), SERVICES.len()).max(1);
-    let ids = &SERVICES[..shown];
+/// A repeatable stream of numbers below `below`, so that one seed always draws one graph.
+fn picker(seed: u64) -> impl FnMut(usize) -> usize {
+    let mut state = seed.wrapping_mul(2_862_933_555_777_941_757).wrapping_add(3_037_000_493);
+    move |below| {
+        state = state.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+        (state >> 33) as usize % below.max(1)
+    }
+}
+
+const MAX_NODES: usize = 100;
+
+fn node_graph(query: &Value) -> Result<Vec<Frame>, String> {
+    let kind = query["nodes"]["type"].as_str().filter(|v| !v.is_empty());
+    let seed = number(query, "/nodes/seed").unwrap_or(1.0) as u64;
+    let mut pick = picker(seed);
+    let fixed: Vec<(usize, usize)> = CALLS.iter().map(|c| (c.0, c.1)).collect();
+    let (shown, calls) = match kind {
+        None | Some("response_small") | Some("feature_showcase") => {
+            let shown = count(query, "/nodes/count", SERVICES.len(), SERVICES.len()).max(1);
+            (shown, fixed)
+        }
+        Some(kind @ ("random" | "random edges" | "response_medium")) => {
+            let unset = if kind == "response_medium" { 30 } else { 10 };
+            let shown = count(query, "/nodes/count", unset, MAX_NODES).max(1);
+            // A tree, so that every node is reached, and for "random edges" links that may close a loop.
+            let mut calls: Vec<(usize, usize)> = (1..shown).map(|i| (pick(i), i)).collect();
+            if kind == "random edges" {
+                calls.extend((0..shown / 2).map(|_| (pick(shown), pick(shown))));
+                calls.retain(|c| c.0 != c.1);
+                calls.sort_unstable();
+                calls.dedup();
+            }
+            (shown, calls)
+        }
+        Some(other) => return Err(format!("Unknown node graph '{other}'")),
+    };
+    let ids: Vec<String> = (0..shown)
+        .map(|i| {
+            SERVICES
+                .get(i)
+                .map_or_else(|| format!("service-{}", i + 1), |s| (*s).to_owned())
+        })
+        .collect();
+    let calls: Vec<_> = calls.iter().filter(|c| c.0 < shown && c.1 < shown).collect();
     let failing = |i: usize| if i % 4 == 0 { 0.08 } else { 0.01 };
     let share = |of: fn(f64) -> f64| Values::Number((0..shown).map(|i| Some(of(failing(i)))).collect());
-    let nodes = Frame::new(
-        "nodes",
-        vec![
-            Field::new("id", words(ids.iter().copied())),
-            Field::new("title", words(ids.iter().copied())),
-            Field::new(
-                "mainstat",
-                Values::Number((0..shown).map(|i| Some((12 + i * 7) as f64)).collect()),
-            ),
-            Field::new("arc__ok", share(|f| 1.0 - f)),
-            Field::new("arc__failed", share(|f| f)),
-        ],
-    );
-    let calls: Vec<_> = CALLS.iter().filter(|c| c.0 < shown && c.1 < shown).collect();
-    let names: Vec<String> = calls
-        .iter()
-        .map(|c| format!("{}-{}", SERVICES[c.0], SERVICES[c.1]))
-        .collect();
+    let mut nodes = vec![
+        Field::new("id", words(ids.iter().map(String::as_str))),
+        Field::new("title", words(ids.iter().map(String::as_str))),
+        Field::new(
+            "mainstat",
+            Values::Number((0..shown).map(|i| Some((12 + i * 7) as f64)).collect()),
+        ),
+        Field::new("arc__ok", share(|f| 1.0 - f)),
+        Field::new("arc__failed", share(|f| f)),
+    ];
+    if kind == Some("feature_showcase") {
+        nodes.push(Field::new("subtitle", words(ids.iter().map(|_| "service"))));
+        nodes.push(Field::new(
+            "secondarystat",
+            Values::Number((0..shown).map(|i| Some((100 - i * 3) as f64)).collect()),
+        ));
+    }
+    let names: Vec<String> = calls.iter().map(|c| format!("{}-{}", ids[c.0], ids[c.1])).collect();
     let edges = Frame::new(
         "edges",
         vec![
             Field::new("id", words(names.iter().map(String::as_str))),
-            Field::new("source", words(calls.iter().map(|c| SERVICES[c.0]))),
-            Field::new("target", words(calls.iter().map(|c| SERVICES[c.1]))),
+            Field::new("source", words(calls.iter().map(|c| ids[c.0].as_str()))),
+            Field::new("target", words(calls.iter().map(|c| ids[c.1].as_str()))),
             Field::new(
                 "mainstat",
-                Values::Number(calls.iter().map(|c| Some(f64::from(c.2))).collect()),
+                Values::Number(calls.iter().map(|c| Some((40 + c.1 * 9) as f64)).collect()),
             ),
         ],
     );
-    vec![nodes, edges]
+    Ok(vec![Frame::new("nodes", nodes), edges])
 }
 
 /// (level, total, self, function), callers before what they call.
@@ -595,7 +782,8 @@ fn annotations(query: &Value, range: Range) -> Frame {
 
 fn exemplars(query: &Value, range: Range) -> Frame {
     let count = count(query, "/exemplarCount", 20, 100);
-    let values = (0..count).map(|_| Some(rand::random::<f64>() * 100.0));
+    let mut pick = picker(range.from as u64);
+    let values = (0..count).map(|_| Some(pick(100_000) as f64 / 1000.0));
     let ids = (0..count).map(|i| Some(format!("{:032x}", i + 1)));
     let mut frame = Frame::new(
         "exemplar",
@@ -605,6 +793,22 @@ fn exemplars(query: &Value, range: Range) -> Frame {
             Field::new("traceID", Values::Text(ids.collect())),
         ],
     );
+    // One column for each named label, with made-up values of the asked length.
+    for wanted in query["exemplarLabels"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .take(MAX_COLUMNS)
+    {
+        let Some(name) = wanted.as_str().or_else(|| wanted["name"].as_str()) else {
+            continue;
+        };
+        let length = wanted["length"].as_u64().unwrap_or(16).clamp(1, 64) as usize;
+        let cells = (0..count).map(|i| Some(format!("{:0length$x}", i + 1)));
+        let field = Field::new(name, Values::Text(cells.collect()));
+        frame.fields.retain(|f| f.name != name);
+        frame.fields.push(field);
+    }
     frame.exemplar = true;
     frame
 }
@@ -630,6 +834,36 @@ fn usa(query: &Value, range: Range) -> Vec<Frame> {
         .take(most)
         .map(Some)
         .collect();
+    let mode = query["usa"]["mode"].as_str().unwrap_or_default();
+    let last = |measure: &str| {
+        let values = states.iter().map(|_| walk(query, 1)[0]);
+        Field::new(measure.to_owned(), Values::Number(values.collect()))
+    };
+    match mode {
+        "values-as-fields" | "values-as-labeled-fields" => {
+            return measures
+                .iter()
+                .map(|measure| {
+                    let fields = states.iter().map(|state| {
+                        let mut value = Field::new(state.clone(), Values::Number(walk(query, 1)));
+                        if mode == "values-as-labeled-fields" {
+                            value.name = measure.clone();
+                            value.labels.insert("state".into(), state.clone());
+                        }
+                        value
+                    });
+                    Frame::new(measure.clone(), fields.collect())
+                })
+                .collect();
+        }
+        // Without a mode the answer stays one series for each state, ready to chart.
+        "values-as-rows" => {
+            let mut fields = vec![Field::new("state", words(states.iter().map(String::as_str)))];
+            fields.extend(measures.iter().map(|measure| last(measure)));
+            return vec![Frame::new("", fields)];
+        }
+        _ => {}
+    }
     let mut frames = Vec::new();
     for measure in &measures {
         for state in &states {
@@ -641,6 +875,15 @@ fn usa(query: &Value, range: Range) -> Vec<Frame> {
             let time = Field::new("time", Values::Time(times.clone()));
             frames.push(Frame::new(measure.clone(), vec![time, value]));
         }
+    }
+    if mode == "timeseries-wide" && !frames.is_empty() {
+        let mut fields = vec![frames[0].fields[0].clone()];
+        fields.extend(frames.into_iter().map(|mut frame| {
+            let mut value = frame.fields.swap_remove(1);
+            value.name = frame.name;
+            value
+        }));
+        return vec![Frame::new("", fields)];
     }
     frames
 }
@@ -657,6 +900,25 @@ fn wait_seconds(typed: &str) -> Option<i64> {
         _ => return None,
     };
     amount.checked_mul(by).filter(|s| *s > 0)
+}
+
+/// Frames kept inside a query, as the query API or a dashboard snapshot writes them.
+pub(super) fn snapshot(stored: &Value) -> Outcome {
+    let all = stored.as_array().ok_or("The query holds no snapshot")?;
+    let written: Vec<Value> = all
+        .iter()
+        .map(|frame| match frame["schema"].is_object() {
+            true => frame.clone(),
+            false => {
+                let fields = frame["fields"].as_array().map_or(&[][..], Vec::as_slice);
+                json!({
+                    "schema": { "name": frame["name"], "fields": fields },
+                    "data": { "values": fields.iter().map(|f| f["values"].clone()).collect::<Vec<_>>() },
+                })
+            }
+        })
+        .collect();
+    raw_frames(&Value::Array(written).to_string())
 }
 
 /// Frames as the query API writes them.

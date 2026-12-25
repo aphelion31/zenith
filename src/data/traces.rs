@@ -369,6 +369,12 @@ fn otlp_spans(data: &Value) -> Vec<Span> {
 /// The TraceQL behind the search form.
 fn traceql(filters: &Value) -> Result<String, String> {
     let mut parts = Vec::new();
+    // The form keeps conditions as written text, one a line.
+    for line in filters.as_str().unwrap_or_default().lines().map(str::trim) {
+        if !line.is_empty() {
+            parts.push(line.to_owned());
+        }
+    }
     for filter in items(filters) {
         let Some(tag) = filter["tag"].as_str().filter(|t| !t.is_empty()) else {
             continue;
@@ -418,12 +424,40 @@ fn traceql(filters: &Value) -> Result<String, String> {
 }
 
 /// Which services call which, read from the metrics Tempo writes to the linked Prometheus source.
-pub(super) async fn service_map(prometheus: &DataSource, secrets: &Secrets, range: Range) -> Outcome {
+pub(super) async fn service_map(prometheus: &DataSource, secrets: &Secrets, asked: &Value, range: Range) -> Outcome {
+    // `{client="api"}`, or several of them, of which any may match.
+    let written = match &asked["serviceMapQuery"] {
+        Value::String(one) => vec![one.clone()],
+        many => items(many).map(string).collect(),
+    };
+    let mut selectors: Vec<String> = written.into_iter().filter(|s| !s.trim().is_empty()).collect();
+    if selectors.is_empty() {
+        selectors.push(String::new());
+    }
+    let namespaces = asked["serviceMapIncludeNamespace"] == true;
+    let by = match namespaces {
+        true => "client, client_service_namespace, server, server_service_namespace",
+        false => "client, server",
+    };
+    let native = asked["serviceMapUseNativeHistograms"] == true;
     let seconds = ((range.to - range.from) / 1000).max(1);
     let mut sums: [BTreeMap<(String, String), f64>; 3] = Default::default();
     let metrics = ["request_total", "request_failed_total", "request_server_seconds_sum"];
     for (metric, found) in metrics.into_iter().zip(&mut sums) {
-        let expr = format!("sum by (client, server) (increase(traces_service_graph_{metric}[{seconds}s]))");
+        let each: Vec<String> = selectors
+            .iter()
+            .map(|selector| {
+                let name = format!("traces_service_graph_{metric}");
+                // A native histogram keeps its sum inside the one series.
+                match name.strip_suffix("_seconds_sum").filter(|_| native) {
+                    Some(histogram) => {
+                        format!("histogram_sum(increase({histogram}_seconds{selector}[{seconds}s]))")
+                    }
+                    None => format!("increase({name}{selector}[{seconds}s])"),
+                }
+            })
+            .collect();
+        let expr = format!("sum by ({by}) ({})", each.join(" or "));
         let query = json!({ "expr": expr, "instant": true });
         for frame in http::prometheus(prometheus, secrets, &query, range).await? {
             let Some(field) = frame.fields.iter().find(|field| !field.labels.is_empty()) else {
@@ -432,7 +466,13 @@ pub(super) async fn service_map(prometheus: &DataSource, secrets: &Secrets, rang
             let Values::Number(values) = &field.values else {
                 continue;
             };
-            let end = |name: &str| field.labels.get(name).cloned().unwrap_or_default();
+            let end = |name: &str| {
+                let service = field.labels.get(name).cloned().unwrap_or_default();
+                match field.labels.get(&format!("{name}_service_namespace")) {
+                    Some(space) if namespaces && !space.is_empty() => format!("{space}/{service}"),
+                    _ => service,
+                }
+            };
             if let Some(Some(value)) = values.last() {
                 found.insert((end("client"), end("server")), *value);
             }
@@ -487,6 +527,25 @@ pub async fn tempo(source: &DataSource, secrets: &Secrets, query: &Value, range:
         ("start", (range.from / 1000).to_string()),
         ("end", (range.to / 1000).to_string()),
     ];
+    // The search of old dashboards, without TraceQL.
+    let plain = |key: &str| query[key].as_str().filter(|v| !v.is_empty());
+    if kind == "nativeSearch" && query["filters"].is_null() {
+        let mut tags: Vec<String> = Vec::new();
+        for (key, tag) in [("serviceName", "service.name"), ("spanName", "name")] {
+            tags.extend(plain(key).map(|v| format!("{tag}=\"{v}\"")));
+        }
+        tags.extend(plain("search").map(str::to_owned));
+        let mut params = vec![
+            ("tags", tags.join(" ")),
+            ("limit", query["limit"].as_u64().unwrap_or(20).min(1000).to_string()),
+        ];
+        for key in ["minDuration", "maxDuration"] {
+            params.extend(plain(key).map(|v| (key, v.to_owned())));
+        }
+        params.extend(bounds);
+        let data = get(source, secrets, "/api/search", &params).await?;
+        return Ok(vec![search_frame(summaries(&data))]);
+    }
     let statement = match kind {
         "traceqlSearch" | "nativeSearch" => traceql(&query["filters"])?,
         "traceql" | "traceId" => text.to_owned(),
@@ -517,14 +576,26 @@ pub async fn tempo(source: &DataSource, secrets: &Secrets, query: &Value, range:
             .map_or(http::step_secs(query, range), |d| d.as_secs() as i64);
         let mut params = vec![("q", statement), ("step", format!("{}s", step.max(1)))];
         params.extend(bounds);
-        let data = get(source, secrets, "/api/metrics/query_range", &params).await?;
+        if let Some(most) = query["exemplars"].as_u64() {
+            params.push(("exemplars", most.min(1000).to_string()));
+        }
+        // An instant query answers one value for each series over the whole range.
+        let instant = query["metricsQueryType"] == "instant";
+        let path = if instant {
+            "/api/metrics/query"
+        } else {
+            "/api/metrics/query_range"
+        };
+        let data = get(source, secrets, path, &params).await?;
         return Ok(items(&data["series"])
             .map(|series| {
                 let labels: Labels = attributes(&series["labels"])
                     .iter()
                     .map(|a| (string(&a["key"]), string(&a["value"])))
                     .collect();
-                let times = items(&series["samples"])
+                let single = json!([{ "timestampMs": range.to, "value": series["value"] }]);
+                let samples = if instant { &single } else { &series["samples"] };
+                let times = items(samples)
                     .map(|s| {
                         s["timestampMs"]
                             .as_i64()
@@ -532,7 +603,7 @@ pub async fn tempo(source: &DataSource, secrets: &Secrets, query: &Value, range:
                     })
                     .collect();
                 // A zero value is left out of the JSON.
-                let values = items(&series["samples"])
+                let values = items(samples)
                     .map(|s| Some(s["value"].as_f64().unwrap_or(0.0)))
                     .collect();
                 let name = label_text(&labels);
@@ -548,14 +619,92 @@ pub async fn tempo(source: &DataSource, secrets: &Secrets, query: &Value, range:
         ("spss", query["spss"].as_u64().unwrap_or(3).min(100).to_string()),
     ];
     params.extend(bounds);
+    let groups: Vec<String> = match &query["groupBy"] {
+        Value::Array(all) => all
+            .iter()
+            .filter_map(|g| {
+                let tag = g.as_str().or_else(|| g["tag"].as_str()).filter(|t| !t.is_empty())?;
+                Some(match g["scope"].as_str() {
+                    Some(scope @ ("span" | "resource")) => format!("{scope}.{tag}"),
+                    _ => tag.to_owned(),
+                })
+            })
+            .collect(),
+        _ => Vec::new(),
+    };
+    // Grouped searches are counted by Tempo instead of listed.
+    if kind == "traceqlSearch" && !groups.is_empty() {
+        params.push(("groupBy", groups.join(",")));
+        let data = get(source, secrets, "/api/metrics/summary", &params).await?;
+        return Ok(vec![summary_frame(&data, &groups)]);
+    }
     let data = get(source, secrets, "/api/search", &params).await?;
-    let found = items(&data["traces"])
+    if query["tableType"] == "spans" {
+        return Ok(vec![span_rows(&data)]);
+    }
+    Ok(vec![search_frame(summaries(&data))])
+}
+
+fn summaries(data: &Value) -> Vec<Summary> {
+    items(&data["traces"])
         .map(|t| Summary {
             trace_id: string(&t["traceID"]),
             name: format!("{}: {}", string(&t["rootServiceName"]), string(&t["rootTraceName"])),
             start_ms: Some(nanos_ms(&t["startTimeUnixNano"]) as i64),
             duration_ms: t["durationMs"].as_f64().unwrap_or(0.0),
         })
+        .collect()
+}
+
+/// One row for each span the search matched.
+fn span_rows(data: &Value) -> Frame {
+    let (mut traces, mut spans, mut names, mut times, mut lengths) =
+        (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    for trace in items(&data["traces"]) {
+        let sets = items(&trace["spanSets"]).chain(trace.get("spanSet"));
+        for span in sets.flat_map(|set| items(&set["spans"])) {
+            traces.push(Some(string(&trace["traceID"])));
+            spans.push(Some(string(&span["spanID"])));
+            names.push(Some(string(&span["name"])));
+            times.push(Some(nanos_ms(&span["startTimeUnixNano"]) as i64));
+            lengths.push(Some(nanos_ms(&span["durationNanos"])));
+        }
+    }
+    Frame::new(
+        "Spans",
+        vec![
+            Field::new("traceID", Values::Text(traces)),
+            Field::new("spanID", Values::Text(spans)),
+            Field::new("name", Values::Text(names)),
+            Field::new("startTime", Values::Time(times)),
+            Field::new("duration", Values::Number(lengths)),
+        ],
+    )
+}
+
+/// What `/api/metrics/summary` counted for each group.
+fn summary_frame(data: &Value, groups: &[String]) -> Frame {
+    let rows: Vec<&Value> = items(&data["summaries"]).collect();
+    let mut fields: Vec<Field> = groups
+        .iter()
+        .enumerate()
+        .map(|(at, group)| {
+            let cells = rows.iter().map(|row| {
+                let value = &row["series"][at]["value"];
+                value["value"]
+                    .as_str()
+                    .map(str::to_owned)
+                    .or_else(|| Some(string(value)))
+            });
+            Field::new(group, Values::Text(cells.collect()))
+        })
         .collect();
-    Ok(vec![search_frame(found)])
+    for key in ["spanCount", "errorSpanCount", "p50", "p90", "p95", "p99"] {
+        let cells = rows.iter().map(|row| {
+            let cell = &row[key];
+            cell.as_f64().or_else(|| cell.as_str()?.parse().ok())
+        });
+        fields.push(Field::new(key, Values::Number(cells.collect())));
+    }
+    Frame::new("Summary", fields)
 }

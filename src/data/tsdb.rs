@@ -17,6 +17,10 @@ fn series(name: String, labels: Labels, points: impl Iterator<Item = (Option<i64
 }
 
 pub async fn graphite(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
+    // Graphite events: by their tags, or for annotation queries written that way.
+    if query["fromAnnotations"] == true && query["queryType"] == "tags" {
+        return events(source, secrets, query, range).await;
+    }
     let target = query["targetFull"]
         .as_str()
         .or(query["target"].as_str())
@@ -48,6 +52,53 @@ pub async fn graphite(source: &DataSource, secrets: &Secrets, query: &Value, ran
         .collect())
 }
 
+/// The events Graphite holds under all the given tags, one row each.
+async fn events(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
+    let tags = match &query["tags"] {
+        Value::String(one) => one.clone(),
+        many => {
+            let many = many.as_array().into_iter().flatten().filter_map(Value::as_str);
+            many.collect::<Vec<_>>().join(" ")
+        }
+    };
+    let asked = [
+        ("from", (range.from / 1000).to_string()),
+        ("until", (range.to / 1000).to_string()),
+        ("tags", tags),
+    ];
+    let (client, base) = http::client(source).await?;
+    let request = client.get(format!("{base}/events/get_data")).query(&asked);
+    let data = http::json(source, secrets, request).await?;
+    let all = data.as_array().ok_or("Graphite did not answer with events")?;
+    let times = all
+        .iter()
+        .map(|e| e["when"].as_f64().map(|secs| (secs * 1000.0) as i64));
+    let text = |key: &str| {
+        let cells = all.iter().map(|event| match &event[key] {
+            Value::Array(all) => Some(all.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(",")),
+            other => other.as_str().map(str::to_owned),
+        });
+        Field::new(key, Values::Text(cells.collect()))
+    };
+    let time = Field::new("time", Values::Time(times.collect()));
+    let fields = vec![time, text("what"), text("tags"), text("data")];
+    Ok(vec![Frame::new("events", fields)])
+}
+
+/// The filters typed in the form, one `tag=type(filter)` a line, as OpenTSDB writes them.
+fn filters(written: &str) -> Result<Value, String> {
+    let lines = written.lines().map(str::trim).filter(|l| !l.is_empty());
+    let all: Result<Vec<Value>, String> = lines
+        .map(|line| {
+            let bad = || format!("'{line}' is not tag=type(filter)");
+            let (tagk, rest) = line.split_once('=').ok_or_else(bad)?;
+            let (kind, filter) = rest.strip_suffix(')').and_then(|r| r.split_once('(')).ok_or_else(bad)?;
+            Ok(json!({ "tagk": tagk.trim(), "type": kind.trim(), "filter": filter, "groupBy": true }))
+        })
+        .collect();
+    Ok(Value::Array(all?))
+}
+
 pub async fn graphite_health(source: &DataSource, secrets: &Secrets) -> Result<(), String> {
     let (client, base) = http::client(source).await?;
     let request = client
@@ -63,6 +114,9 @@ fn body(source: &DataSource, query: &Value, range: Range) -> Result<Value, Strin
         value.as_u64().or_else(|| value.as_str()?.trim().parse().ok())
     };
     let mut asked = sub_query(query)?;
+    if let Some(written) = query["filters"].as_str() {
+        asked["filters"] = filters(written)?;
+    }
     // Version 1 means 2.1 and older, which know neither filters nor explicit tags.
     if number("tsdbVersion") == Some(1)
         && let Some(asked) = asked.as_object_mut()

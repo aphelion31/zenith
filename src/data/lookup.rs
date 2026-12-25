@@ -80,6 +80,31 @@ pub async fn cloudwatch(source: &DataSource, secrets: &Secrets, query: &Value) -
     if lookup == "regions" {
         return Ok(frame(AWS_REGIONS.iter().copied().map(same).collect(), false));
     }
+    if lookup == "statistics" {
+        let all = [
+            "Average",
+            "Maximum",
+            "Minimum",
+            "Sum",
+            "SampleCount",
+            "p90",
+            "p95",
+            "p99",
+        ];
+        return Ok(frame(all.into_iter().map(same).collect(), false));
+    }
+    if lookup == "logGroups" || lookup == "accounts" {
+        return cloud::cloudwatch_listed(source, secrets, query, lookup)
+            .await
+            .map(|(found, cut)| frame(found, cut));
+    }
+    if matches!(lookup, "ec2InstanceAttribute" | "ebsVolumeIDs" | "resourceARNs") {
+        let found = match lookup {
+            "resourceARNs" => cloud::cloudwatch_resources(source, secrets, query).await?,
+            _ => cloud::cloudwatch_ec2(source, secrets, query, lookup).await?,
+        };
+        return Ok(frame(found.iter().map(|v| same(v)).collect(), false));
+    }
     // Everything else is read off the list of metrics.
     let mut body = json!({});
     if lookup != "namespaces" {
@@ -167,6 +192,7 @@ pub async fn azure(source: &DataSource, secrets: &Secrets, query: &Value) -> Out
                 "2021-04-01",
             )
         }
+        "regions" => (format!("/subscriptions/{}/locations", subscription()?), "2022-12-01"),
         "workspaces" => (
             format!(
                 "/subscriptions/{}/providers/Microsoft.OperationalInsights/workspaces",
@@ -201,6 +227,7 @@ pub async fn azure(source: &DataSource, secrets: &Secrets, query: &Value) -> Out
             let entry = |text: &Value, value: &Value| Some((text.as_str()?.to_owned(), value.as_str()?.to_owned()));
             found.extend(match lookup {
                 "subscriptions" => entry(&one["displayName"], &one["subscriptionId"]),
+                "regions" => entry(&one["displayName"], &one["name"]),
                 "namespaces" => entry(&one["type"], &one["type"]),
                 "workspaces" => entry(&one["name"], &one["properties"]["customerId"]),
                 "metricNamespaces" => entry(
@@ -221,8 +248,70 @@ pub async fn azure(source: &DataSource, secrets: &Secrets, query: &Value) -> Out
     Ok(frame(found, true))
 }
 
+const ALIGNERS: [&str; 19] = [
+    "ALIGN_NONE",
+    "ALIGN_DELTA",
+    "ALIGN_RATE",
+    "ALIGN_INTERPOLATE",
+    "ALIGN_NEXT_OLDER",
+    "ALIGN_MIN",
+    "ALIGN_MAX",
+    "ALIGN_MEAN",
+    "ALIGN_COUNT",
+    "ALIGN_SUM",
+    "ALIGN_STDDEV",
+    "ALIGN_COUNT_TRUE",
+    "ALIGN_COUNT_FALSE",
+    "ALIGN_FRACTION_TRUE",
+    "ALIGN_PERCENTILE_99",
+    "ALIGN_PERCENTILE_95",
+    "ALIGN_PERCENTILE_50",
+    "ALIGN_PERCENTILE_05",
+    "ALIGN_PERCENT_CHANGE",
+];
+
+const REDUCERS: [&str; 13] = [
+    "REDUCE_NONE",
+    "REDUCE_MEAN",
+    "REDUCE_MIN",
+    "REDUCE_MAX",
+    "REDUCE_SUM",
+    "REDUCE_STDDEV",
+    "REDUCE_COUNT",
+    "REDUCE_COUNT_TRUE",
+    "REDUCE_COUNT_FALSE",
+    "REDUCE_FRACTION_TRUE",
+    "REDUCE_PERCENTILE_99",
+    "REDUCE_PERCENTILE_95",
+    "REDUCE_PERCENTILE_50",
+];
+
 pub async fn google(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
-    let lookup = text(query, "lookup")?;
+    let lookup = match text(query, "lookup")? {
+        "slo" => "slos",
+        "sloServices" => "services",
+        other => other,
+    };
+    // Lists that the API has no call for.
+    let fixed: &[&str] = match lookup {
+        "aligners" => &ALIGNERS,
+        "aggregations" => &REDUCERS,
+        "alignmentPeriods" => &["cloud-monitoring-auto", "+60s", "+300s", "+3600s", "+86400s"],
+        "selectors" => &[
+            "select_slo_health",
+            "select_slo_compliance",
+            "select_slo_budget_fraction",
+            "select_slo_burn_rate",
+            "select_slo_counts",
+        ],
+        _ => &[],
+    };
+    if !fixed.is_empty() {
+        return Ok(frame(fixed.iter().copied().map(same).collect(), false));
+    }
+    if lookup == "defaultProject" {
+        return Ok(frame(vec![same(cloud::project(source, &Value::Null)?)], false));
+    }
     let project = || cloud::project(source, query);
     let (host, path, list) = match lookup {
         "projects" => (
@@ -239,6 +328,11 @@ pub async fn google(source: &DataSource, secrets: &Secrets, query: &Value, range
             cloud::MONITORING,
             format!("/v3/projects/{}/timeSeries", project()?),
             "timeSeries",
+        ),
+        "resourceTypes" => (
+            cloud::MONITORING,
+            format!("/v3/projects/{}/monitoredResourceDescriptors", project()?),
+            "resourceDescriptors",
         ),
         "services" => (
             cloud::MONITORING,
@@ -287,6 +381,7 @@ pub async fn google(source: &DataSource, secrets: &Secrets, query: &Value, range
             match lookup {
                 "projects" => found.extend(titled(one["projectId"].as_str().map(str::to_owned), "name")),
                 "metricTypes" => found.extend(titled(one["type"].as_str().map(str::to_owned), "displayName")),
+                "resourceTypes" => found.extend(titled(one["type"].as_str().map(str::to_owned), "displayName")),
                 "services" | "slos" => found.extend(titled(last("name"), "displayName")),
                 _ => {
                     for (prefix, group) in [("metric.label.", "metric"), ("resource.label.", "resource")] {

@@ -108,7 +108,12 @@ fn column(parts: &Value) -> String {
 fn build(query: &Value) -> Result<String, String> {
     let list = |key: &str| query[key].as_array().cloned().unwrap_or_default();
     let measurement = query["measurement"].as_str().ok_or("Query has no measurement")?;
-    let columns: Vec<String> = list("select").iter().map(column).collect();
+    // The form keeps the parts of a statement as written text, dashboards as parts.
+    let written = |key: &str| query[key].as_str().map(str::trim).filter(|v| !v.is_empty());
+    let columns: Vec<String> = match written("select") {
+        Some(text) => vec![text.to_owned()],
+        None => list("select").iter().map(column).collect(),
+    };
     let columns = if columns.is_empty() {
         "\"value\"".into()
     } else {
@@ -141,6 +146,37 @@ fn build(query: &Value) -> Result<String, String> {
         let key = tag["key"].as_str().unwrap_or_default();
         filter.push_str(&format!("{} {operator} {value}", quoted(key)));
     }
+    if let Some(text) = written("tags") {
+        filter = text.to_owned();
+    }
+    // Ad hoc filters narrow whatever the query already selects.
+    let narrowed: Vec<String> = match written("adhocFilters") {
+        Some(text) => text.lines().map(str::to_owned).collect(),
+        None => list("adhocFilters")
+            .iter()
+            .filter_map(|f| {
+                let operator = f["operator"].as_str().unwrap_or("=");
+                let value = f["value"].as_str()?.replace('\\', "\\\\").replace('\'', "\\'");
+                ["=", "!=", "<", ">", "=~", "!~"]
+                    .contains(&operator)
+                    .then(|| match operator {
+                        "=~" | "!~" => Some(format!(
+                            "{} {operator} {}",
+                            quoted(f["key"].as_str()?),
+                            f["value"].as_str()?
+                        )),
+                        _ => Some(format!("{} {operator} '{value}'", quoted(f["key"].as_str()?))),
+                    })
+                    .flatten()
+            })
+            .collect(),
+    };
+    for condition in narrowed.iter().filter(|c| !c.trim().is_empty()) {
+        filter = match filter.is_empty() {
+            true => condition.clone(),
+            false => format!("({filter}) AND {condition}"),
+        };
+    }
     if !filter.is_empty() {
         filter = format!("({filter}) AND ");
     }
@@ -156,6 +192,9 @@ fn build(query: &Value) -> Result<String, String> {
             "fill" => fill = format!(" fill({first})"),
             other => return Err(format!("Unknown group '{other}'")),
         }
+    }
+    if let Some(text) = written("groupBy") {
+        groups = vec![text.to_owned()];
     }
     let mut statement = format!("SELECT {columns} FROM {from} WHERE {filter}$timeFilter");
     if !groups.is_empty() {
@@ -202,7 +241,8 @@ async fn influxql(source: &DataSource, secrets: &Secrets, query: &Value, range: 
         .replace("$__interval", &interval)
         .replace("$interval", &interval);
     let data = influxql_results(source, secrets, &statement).await?;
-    let table = query["resultFormat"] == "table";
+    // Log lines are rows too.
+    let table = matches!(query["resultFormat"].as_str(), Some("table" | "logs"));
     let mut frames = Vec::new();
     let results = data["results"].as_array().into_iter().flatten();
     for one in results.flat_map(|r| r["series"].as_array().into_iter().flatten()) {

@@ -3111,3 +3111,190 @@ Hide on hover	悬停时隐藏
 Linear around zero up to	零附近保持线性的上限
 Fill fades	填充渐隐
 Towards a lighter tone	渐变到较浅色调
+Filters: reducer	筛选：归约器
+Filters: aligner	筛选：对齐器
+Filters: before aligning	筛选：对齐前
+Difference	差值
+Rate	速率
+Filters: second reducer	筛选：第二归约器
+Filters: second aligner	筛选：第二对齐器
+Filters: second alignment period, such as 60s	筛选：第二对齐周期，例如 60s
+Filters: second group by	筛选：第二分组依据
+Filters: answer with	筛选：返回内容
+Points and labels	数据点和标签
+Labels only	仅标签
+Filters: annotation title, when this is an annotation	筛选：注释标题（用作注释时）
+Filters: annotation text	筛选：注释文本
+MQL: time between points, such as 1m	MQL：数据点间隔，例如 1m
+PromQL: step, such as 30s	PromQL：步长，例如 30s
+Series name, such as {{resource.label.zone}}	序列名称，例如 {{resource.label.zone}}
+Objective: service name, for the series name	目标：服务名称，用于序列名称
+Objective: objective name, for the series name	目标：目标名称，用于序列名称
+Objective: target, for the series name	目标：目标值，用于序列名称
+Objective: alignment period, such as 60s	目标：对齐周期，例如 60s
+Objective: aligner	目标：对齐器
+Mean when empty	留空时取平均值
+Metrics: PromQL query	指标：PromQL 查询
+Metrics: PromQL legend, such as {{instance}}	指标：PromQL 图例，例如 {{instance}}
+Metrics: PromQL value now, not over time	指标：PromQL 取当前值，而非时间序列
+Metrics: PromQL over time as well	指标：PromQL 同时取时间序列
+Metrics: PromQL step, such as 30s	指标：PromQL 步长，例如 30s
+Series name, when no series name is written above	序列名称（上方未填写时使用）
+Logs: log groups by ARN, used before the names	日志：按 ARN 指定的日志组，优先于名称
+Logs: written in	日志：查询语言
+Logs: read	日志：读取范围
+The groups above	上面的日志组
+Groups by the start of their name	按名称前缀选择日志组
+Every log group	所有日志组
+Logs: starts of group names	日志：日志组名称前缀
+Logs: class of groups	日志：日志组类别
+Infrequent access	不频繁访问
+Logs: only these accounts	日志：仅这些账户
+Logs: data sources, such as amazon_vpc.flow	日志：数据源，例如 amazon_vpc.flow
+Logs: one series for each of these fields	日志：按这些字段分别生成序列
+Logs: anomaly detector ARN	日志：异常检测器 ARN
+Logs: suppression state of anomalies	日志：异常抑制状态
+Log groups	日志组
+Start of the log group name	日志组名称前缀
+An attribute of EC2 instances	EC2 实例的某个属性
+EBS volumes of an instance	实例的 EBS 卷
+Resources with these tags	带有这些标签的资源
+Instance attribute, such as InstanceId or Tags.Name	实例属性，例如 InstanceId 或 Tags.Name
+Instance filters, one name=value a line	实例过滤器，每行一个 名称=值
+Instance ID	实例 ID
+Resource type, such as ec2:instance	资源类型，例如 ec2:instance
+Resource tags, one name=value a line	资源标签，每行一个 名称=值
+Logs Insights	Logs Insights
+PPL	PPL
+PromQL	PromQL
+Simulation	模拟
+Wave: labels, such as host=web	波形：标签，例如 host=web
+Node graph: nodes	节点图：节点数
+Node graph: shape	节点图：形状
+The shop	商店
+Random tree	随机树
+Random links	随机连线
+Larger random tree	更大的随机树
+With every column	包含所有列
+Node graph: random seed	节点图：随机种子
+Exemplars: label names	示例数据点：标签名称
+US states: shape	美国各州：形状
+A series for each state	每个州一个序列
+One wide table over time	一张按时间的宽表
+A row for each state	每个州一行
+A column for each state	每个州一列
+A labelled column for each state	每个州一个带标签的列
+Flaky: wait, such as 1s	不稳定：等待时间，例如 1s
+Flaky: wait varies by percent	不稳定：等待时间浮动百分比
+Flaky: status of the error	不稳定：错误状态码
+Live: channel, such as random-2s-stream	实时：频道，例如 random-2s-stream
+Streaming: what arrives	流式：到达的内容
+Signal	信号
+Streaming: milliseconds between readings	流式：读数间隔（毫秒）
+Streaming: largest step	流式：最大步长
+Streaming: noise	流式：噪声
+Streaming: bands around the signal	流式：信号周围的区间带
+Simulation: what	模拟：对象
+Flight	飞行
+Sine wave	正弦波
+Tank	储罐
+Simulation: readings a second	模拟：每秒读数
+Simulation: settings, one name=value a line	模拟：设置，每行一个 名称=值
+The documents as they are	原样显示文档
+Extended statistics	扩展统计
+Top metrics	最值指标
+Moving average	移动平均
+Moving function	移动函数
+Derivative	导数
+Running total	累计值
+Difference from earlier	与之前的差值
+Script over other measures	基于其他度量的脚本
+Searches	搜索
+Map cells of a place field	地点字段的地图网格
+Nested documents	嵌套文档
+Series name, such as {{term host}}	序列名称，例如 {{term host}}
+Time field, when not the source's	时间字段（与数据源不同时）
+Hide the measure	隐藏该度量
+Documents: most rows	文档：最多行数
+Documents: most lines	文档：最多日志行数
+Measure: percentiles	度量：百分位
+Measure: value when the field is missing	度量：字段缺失时的值
+Measure: script	度量：脚本
+Measure: standard deviations of the bounds	度量：边界的标准差倍数
+Measure: statistics shown, such as avg=true	度量：显示的统计项，例如 avg=true
+Measure: rate per, such as minute	度量：速率单位，例如 minute
+Measure: rate of, sum or value_count	度量：速率对象，sum 或 value_count
+Measure: top fields	度量：取值字段
+Measure: top by this field	度量：按此字段排序取值
+Measure: top order, asc or desc	度量：排序方向，asc 或 desc
+Measure: id of the measure it reads	度量：所读取度量的 ID
+Measure: script variables, one name=id a line	度量：脚本变量，每行一个 名称=ID
+Groups: fewest documents	分组：最少文档数
+Groups: points cut from each end	分组：两端各裁掉的点数
+Groups: shift, such as +1h	分组：偏移，例如 +1h
+Groups: time zone	分组：时区
+Groups: order, asc or desc	分组：顺序，asc 或 desc
+Groups: order by _key, _count or a measure id	分组：按 _key、_count 或度量 ID 排序
+Groups: value when the field is missing	分组：字段缺失时的值
+Groups: searches	分组：搜索
+Groups: map cell precision	分组：地图网格精度
+Query editor	查询编辑器
+Boxes	表单字段
+Elasticsearch DSL	Elasticsearch DSL
+Elasticsearch DSL, $__from and $__to are the range	Elasticsearch DSL，$__from 和 $__to 表示时间范围
+Over time as well	同时取时间序列
+Smallest step, such as 30s	最小步长，例如 30s
+Every nth point	每第 n 个点
+Shape of the answer	结果形状
+Heatmap buckets	热力图分桶
+Show exemplars	显示示例数据点
+A search by conditions	按条件搜索
+The old tag search	旧版标签搜索
+Service map	服务拓扑图
+Conditions, one a line, such as span.http.status_code>=500	条件，每行一个，例如 span.http.status_code>=500
+Count by these attributes	按这些属性计数
+One row per	每行代表
+Span	跨度
+Old search: service	旧版搜索：服务
+Old search: span name	旧版搜索：跨度名称
+Old search: tags, such as error=true	旧版搜索：标签，例如 error=true
+Old search: at least, such as 100ms	旧版搜索：最短，例如 100ms
+Old search: at most	旧版搜索：最长
+Metrics over	指标范围
+Each step	每个步长
+The whole range	整个时间范围
+Most exemplars of a metric	指标：最多示例数据点
+Service map: selector, such as {client="api"}	服务拓扑图：选择器，例如 {client="api"}
+Service map: with namespaces	服务拓扑图：包含命名空间
+Service map: native histograms	服务拓扑图：原生直方图
+Flame graph of these span ids only	仅这些跨度 ID 的火焰图
+Show annotations of the series	显示序列的注释
+Builder: selected, such as mean("value")	构建器：选取项，例如 mean("value")
+Builder: conditions, such as "host" = 'a'	构建器：条件，例如 "host" = 'a'
+Builder: group by, such as time(1m), "host"	构建器：分组依据，例如 time(1m), "host"
+Builder: more conditions, one a line	构建器：更多条件，每行一个
+Series limit	序列数上限
+Filters, one tag=type(filter) a line	过滤器，每行一个 tag=type(filter)
+Only series with exactly these tags	仅标签完全一致的序列
+Most points	最多点数
+Events instead of series	显示事件而非序列
+Events by	事件依据
+Target	目标
+Event tags	事件标签
+Traces: tables, such as requests, exceptions	链路：数据表，例如 requests, exceptions
+Traces: conditions, one a line, such as cloud_RoleName eq api	链路：条件，每行一个，例如 cloud_RoleName eq api
+Traces: your own KQL instead	链路：改用自定义 KQL
+Metrics: subscription of the resource	指标：资源所属订阅
+Metrics: a second resource	指标：第二个资源
+Metrics: custom metric namespace	指标：自定义指标命名空间
+Metrics: filters, one a line, such as LUN eq 0,1	指标：过滤器，每行一个，例如 LUN eq 0,1
+Metrics: series name, such as {{resourceName}}	指标：序列名称，例如 {{resourceName}}
+Logs: result is	日志：结果形式
+Logs: range applies to a time column	日志：时间范围作用于时间列
+Logs: the time column	日志：时间列
+Logs: a basic logs table	日志：基本日志表
+Live measurements: newest messages kept	实时测量：保留的最新消息数
+Annotations: which	注释：范围
+By tags	按标签
+This dashboard's	本仪表板的
+Saved snapshot	已保存的快照

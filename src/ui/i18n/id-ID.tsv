@@ -3526,3 +3526,190 @@ Hide in the drawing	Sembunyikan di gambar
 Hide in the legend	Sembunyikan di legenda
 Fill fades	Isian memudar
 Towards a lighter tone	Menuju warna lebih terang
+Filters: reducer	Filter: reducer
+Filters: aligner	Filter: aligner
+Filters: before aligning	Filter: sebelum penyelarasan
+Difference	Selisih
+Rate	Laju
+Filters: second reducer	Filter: reducer kedua
+Filters: second aligner	Filter: aligner kedua
+Filters: second alignment period, such as 60s	Filter: periode penyelarasan kedua, misalnya 60s
+Filters: second group by	Filter: pengelompokan kedua
+Filters: answer with	Filter: jawab dengan
+Points and labels	Titik dan label
+Labels only	Hanya label
+Filters: annotation title, when this is an annotation	Filter: judul anotasi, bila ini anotasi
+Filters: annotation text	Filter: teks anotasi
+MQL: time between points, such as 1m	MQL: jarak waktu antar titik, misalnya 1m
+PromQL: step, such as 30s	PromQL: langkah, misalnya 30s
+Series name, such as {{resource.label.zone}}	Nama seri, misalnya {{resource.label.zone}}
+Objective: service name, for the series name	Objektif: nama layanan, untuk nama seri
+Objective: objective name, for the series name	Objektif: nama objektif, untuk nama seri
+Objective: target, for the series name	Objektif: target, untuk nama seri
+Objective: alignment period, such as 60s	Objektif: periode penyelarasan, misalnya 60s
+Objective: aligner	Objektif: aligner
+Mean when empty	Rata-rata bila kosong
+Metrics: PromQL query	Metrik: kueri PromQL
+Metrics: PromQL legend, such as {{instance}}	Metrik: legenda PromQL, misalnya {{instance}}
+Metrics: PromQL value now, not over time	Metrik: nilai PromQL saat ini, bukan sepanjang waktu
+Metrics: PromQL over time as well	Metrik: PromQL juga sepanjang waktu
+Metrics: PromQL step, such as 30s	Metrik: langkah PromQL, misalnya 30s
+Series name, when no series name is written above	Nama deret, bila tidak ada nama deret di atas
+Logs: log groups by ARN, used before the names	Log: grup log menurut ARN, didahulukan dari nama
+Logs: written in	Log: ditulis dalam
+Logs: read	Log: yang dibaca
+The groups above	Grup di atas
+Groups by the start of their name	Grup menurut awalan nama
+Every log group	Semua grup log
+Logs: starts of group names	Log: awalan nama grup
+Logs: class of groups	Log: kelas grup
+Infrequent access	Akses jarang
+Logs: only these accounts	Log: hanya akun ini
+Logs: data sources, such as amazon_vpc.flow	Log: sumber data, misalnya amazon_vpc.flow
+Logs: one series for each of these fields	Log: satu deret untuk tiap kolom ini
+Logs: anomaly detector ARN	Log: ARN pendeteksi anomali
+Logs: suppression state of anomalies	Log: status penekanan anomali
+Log groups	Grup log
+Start of the log group name	Awalan nama grup log
+An attribute of EC2 instances	Atribut instans EC2
+EBS volumes of an instance	Volume EBS sebuah instans
+Resources with these tags	Sumber daya dengan tag ini
+Instance attribute, such as InstanceId or Tags.Name	Atribut instans, misalnya InstanceId atau Tags.Name
+Instance filters, one name=value a line	Filter instans, satu nama=nilai per baris
+Instance ID	ID instans
+Resource type, such as ec2:instance	Jenis sumber daya, misalnya ec2:instance
+Resource tags, one name=value a line	Tag sumber daya, satu nama=nilai per baris
+Logs Insights	Logs Insights
+PPL	PPL
+PromQL	PromQL
+Simulation	Simulasi
+Wave: labels, such as host=web	Gelombang: label, misalnya host=web
+Node graph: nodes	Graf simpul: simpul
+Node graph: shape	Graf simpul: bentuk
+The shop	Toko
+Random tree	Pohon acak
+Random links	Tautan acak
+Larger random tree	Pohon acak lebih besar
+With every column	Dengan semua kolom
+Node graph: random seed	Graf simpul: benih acak
+Exemplars: label names	Eksemplar: nama label
+US states: shape	Negara bagian AS: bentuk
+A series for each state	Satu deret per negara bagian
+One wide table over time	Satu tabel lebar sepanjang waktu
+A row for each state	Satu baris per negara bagian
+A column for each state	Satu kolom per negara bagian
+A labelled column for each state	Satu kolom berlabel per negara bagian
+Flaky: wait, such as 1s	Tidak stabil: tunggu, misalnya 1s
+Flaky: wait varies by percent	Tidak stabil: variasi tunggu dalam persen
+Flaky: status of the error	Tidak stabil: status galat
+Live: channel, such as random-2s-stream	Langsung: kanal, misalnya random-2s-stream
+Streaming: what arrives	Aliran: yang tiba
+Signal	Sinyal
+Streaming: milliseconds between readings	Aliran: milidetik antar bacaan
+Streaming: largest step	Aliran: langkah terbesar
+Streaming: noise	Aliran: derau
+Streaming: bands around the signal	Aliran: pita di sekitar sinyal
+Simulation: what	Simulasi: apa
+Flight	Penerbangan
+Sine wave	Gelombang sinus
+Tank	Tangki
+Simulation: readings a second	Simulasi: bacaan per detik
+Simulation: settings, one name=value a line	Simulasi: pengaturan, satu nama=nilai per baris
+The documents as they are	Dokumen apa adanya
+Extended statistics	Statistik lanjutan
+Top metrics	Metrik teratas
+Moving average	Rata-rata bergerak
+Moving function	Fungsi bergerak
+Derivative	Turunan
+Running total	Total berjalan
+Difference from earlier	Selisih dari sebelumnya
+Script over other measures	Skrip atas ukuran lain
+Searches	Pencarian
+Map cells of a place field	Sel peta dari kolom lokasi
+Nested documents	Dokumen bersarang
+Series name, such as {{term host}}	Nama deret, misalnya {{term host}}
+Time field, when not the source's	Kolom waktu, bila bukan milik sumber
+Hide the measure	Sembunyikan ukuran
+Documents: most rows	Dokumen: baris terbanyak
+Documents: most lines	Dokumen: larik terbanyak
+Measure: percentiles	Ukuran: persentil
+Measure: value when the field is missing	Ukuran: nilai bila kolom kosong
+Measure: script	Ukuran: skrip
+Measure: standard deviations of the bounds	Ukuran: simpangan baku untuk batas
+Measure: statistics shown, such as avg=true	Ukuran: statistik ditampilkan, misalnya avg=true
+Measure: rate per, such as minute	Ukuran: laju per, misalnya minute
+Measure: rate of, sum or value_count	Ukuran: laju dari, sum atau value_count
+Measure: top fields	Ukuran: kolom teratas
+Measure: top by this field	Ukuran: teratas menurut kolom ini
+Measure: top order, asc or desc	Ukuran: urutan teratas, asc atau desc
+Measure: id of the measure it reads	Ukuran: id ukuran yang dibaca
+Measure: script variables, one name=id a line	Ukuran: variabel skrip, satu nama=id per baris
+Groups: fewest documents	Grup: dokumen paling sedikit
+Groups: points cut from each end	Grup: titik dipotong di tiap ujung
+Groups: shift, such as +1h	Grup: geser, misalnya +1h
+Groups: time zone	Grup: zona waktu
+Groups: order, asc or desc	Grup: urutan, asc atau desc
+Groups: order by _key, _count or a measure id	Grup: urut menurut _key, _count, atau id ukuran
+Groups: value when the field is missing	Grup: nilai bila kolom kosong
+Groups: searches	Grup: pencarian
+Groups: map cell precision	Grup: presisi sel peta
+Query editor	Editor kueri
+Boxes	Kotak isian
+Elasticsearch DSL	DSL Elasticsearch
+Elasticsearch DSL, $__from and $__to are the range	DSL Elasticsearch, $__from dan $__to adalah rentang
+Over time as well	Juga sepanjang waktu
+Smallest step, such as 30s	Langkah terkecil, misalnya 30s
+Every nth point	Tiap titik ke-n
+Shape of the answer	Bentuk jawaban
+Heatmap buckets	Ember peta panas
+Show exemplars	Tampilkan eksemplar
+A search by conditions	Pencarian menurut syarat
+The old tag search	Pencarian tag lama
+Service map	Peta layanan
+Conditions, one a line, such as span.http.status_code>=500	Syarat, satu per baris, misalnya span.http.status_code>=500
+Count by these attributes	Hitung menurut atribut ini
+One row per	Satu baris per
+Span	Rentang
+Old search: service	Pencarian lama: layanan
+Old search: span name	Pencarian lama: nama rentang
+Old search: tags, such as error=true	Pencarian lama: tag, misalnya error=true
+Old search: at least, such as 100ms	Pencarian lama: minimal, misalnya 100ms
+Old search: at most	Pencarian lama: maksimal
+Metrics over	Metrik atas
+Each step	Tiap langkah
+The whole range	Seluruh rentang
+Most exemplars of a metric	Metrik: eksemplar terbanyak
+Service map: selector, such as {client="api"}	Peta layanan: pemilih, misalnya {client="api"}
+Service map: with namespaces	Peta layanan: dengan namespace
+Service map: native histograms	Peta layanan: histogram native
+Flame graph of these span ids only	Flame graph hanya untuk id rentang ini
+Show annotations of the series	Tampilkan anotasi deret
+Builder: selected, such as mean("value")	Pembuat: yang dipilih, misalnya mean("value")
+Builder: conditions, such as "host" = 'a'	Pembuat: syarat, misalnya "host" = 'a'
+Builder: group by, such as time(1m), "host"	Pembuat: kelompokkan menurut, misalnya time(1m), "host"
+Builder: more conditions, one a line	Pembuat: syarat tambahan, satu per baris
+Series limit	Batas deret
+Filters, one tag=type(filter) a line	Filter, satu tag=jenis(filter) per baris
+Only series with exactly these tags	Hanya deret dengan tag persis ini
+Most points	Titik terbanyak
+Events instead of series	Peristiwa, bukan deret
+Events by	Peristiwa menurut
+Target	Target
+Event tags	Tag peristiwa
+Traces: tables, such as requests, exceptions	Jejak: tabel, misalnya requests, exceptions
+Traces: conditions, one a line, such as cloud_RoleName eq api	Jejak: syarat, satu per baris, misalnya cloud_RoleName eq api
+Traces: your own KQL instead	Jejak: KQL Anda sendiri sebagai gantinya
+Metrics: subscription of the resource	Metrik: langganan sumber daya
+Metrics: a second resource	Metrik: sumber daya kedua
+Metrics: custom metric namespace	Metrik: namespace metrik kustom
+Metrics: filters, one a line, such as LUN eq 0,1	Metrik: filter, satu per baris, misalnya LUN eq 0,1
+Metrics: series name, such as {{resourceName}}	Metrik: nama deret, misalnya {{resourceName}}
+Logs: result is	Log: hasil berupa
+Logs: range applies to a time column	Log: rentang berlaku pada kolom waktu
+Logs: the time column	Log: kolom waktu
+Logs: a basic logs table	Log: tabel log dasar
+Live measurements: newest messages kept	Pengukuran langsung: pesan terbaru yang disimpan
+Annotations: which	Anotasi: yang mana
+By tags	Menurut tag
+This dashboard's	Milik dasbor ini
+Saved snapshot	Snapshot tersimpan

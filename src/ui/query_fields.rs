@@ -35,6 +35,15 @@ const PROMETHEUS: &[Field] = &[
     ("expr", "PromQL", Text),
     ("legendFormat", "Legend, such as {{instance}}", Line),
     ("instant", "Instant: the value now, not over time", Tick(false)),
+    ("range", "Over time as well", Tick(false)),
+    ("interval", "Smallest step, such as 30s", Line),
+    ("intervalFactor", "Every nth point", Number),
+    (
+        "format",
+        "Shape of the answer",
+        Choice(&[("", "Series"), ("table", "Table"), ("heatmap", "Heatmap buckets")]),
+    ),
+    ("exemplar", "Show exemplars", Tick(false)),
 ];
 
 const LOKI: &[Field] = &[
@@ -46,6 +55,8 @@ const LOKI: &[Field] = &[
         Choice(&[("", "A range"), ("instant", "The value now")]),
     ),
     ("maxLines", "Most lines", Number),
+    ("step", "Smallest step, such as 30s", Line),
+    ("resolution", "Every nth point", Number),
     (
         "direction",
         "Order",
@@ -70,6 +81,12 @@ const GRAFANA: &[Field] = &[
     ("timeRegion.toDayOfWeek", "Time region: to day", Choice(DAYS)),
     ("timeRegion.to", "Time region: to time, such as 17:00", Line),
     ("timezone", "Time region: time zone, UTC when empty", Line),
+    ("buffer", "Live measurements: newest messages kept", Number),
+    (
+        "type",
+        "Annotations: which",
+        Choice(&[("", "By tags"), ("dashboard", "This dashboard's")]),
+    ),
 ];
 const DAYS: Options = &[
     ("", "Any day"),
@@ -113,6 +130,7 @@ const TESTDATA: &[Field] = &[
             ("variables-query", "Variable values, the text above"),
             ("live", "Live"),
             ("streaming_client", "Streaming"),
+            ("simulation", "Simulation"),
             ("no_data_points", "No data"),
             ("datapoints_outside_range", "A point outside the range"),
             ("slow_query", "Slow query, the time above"),
@@ -156,7 +174,52 @@ const TESTDATA: &[Field] = &[
     ("csvWave.0.name", "Wave: series name", Line),
     ("lines", "Log lines or annotations", Number),
     ("levelColumn", "Logs: a level column", Tick(false)),
-    ("nodes.count", "Node graph: nodes, up to 8", Number),
+    ("csvWave.0.labels", "Wave: labels, such as host=web", Line),
+    ("nodes.count", "Node graph: nodes", Number),
+    (
+        "nodes.type",
+        "Node graph: shape",
+        Choice(&[
+            ("", "The shop"),
+            ("random", "Random tree"),
+            ("random edges", "Random links"),
+            ("response_medium", "Larger random tree"),
+            ("feature_showcase", "With every column"),
+        ]),
+    ),
+    ("nodes.seed", "Node graph: random seed", Number),
+    ("exemplarLabels", "Exemplars: label names", List),
+    (
+        "usa.mode",
+        "US states: shape",
+        Choice(&[
+            ("", "A series for each state"),
+            ("timeseries-wide", "One wide table over time"),
+            ("values-as-rows", "A row for each state"),
+            ("values-as-fields", "A column for each state"),
+            ("values-as-labeled-fields", "A labelled column for each state"),
+        ]),
+    ),
+    ("queryDelay", "Flaky: wait, such as 1s", Line),
+    ("queryDelayVariability", "Flaky: wait varies by percent", Number),
+    ("errorStatusCode", "Flaky: status of the error", Number),
+    ("channel", "Live: channel, such as random-2s-stream", Line),
+    (
+        "stream.type",
+        "Streaming: what arrives",
+        Choice(&[("", "Signal"), ("logs", "Log lines"), ("traces", "Trace")]),
+    ),
+    ("stream.speed", "Streaming: milliseconds between readings", Number),
+    ("stream.spread", "Streaming: largest step", Number),
+    ("stream.noise", "Streaming: noise", Number),
+    ("stream.bands", "Streaming: bands around the signal", Number),
+    (
+        "sim.key.type",
+        "Simulation: what",
+        Choice(&[("", "Flight"), ("sine", "Sine wave"), ("tank", "Tank")]),
+    ),
+    ("sim.key.tick", "Simulation: readings a second", Number),
+    ("sim.config", "Simulation: settings, one name=value a line", Pairs),
     ("spanCount", "Trace: spans", Number),
     ("exemplarCount", "Exemplars", Number),
     ("usa.states", "US states: codes, all when empty", List),
@@ -182,7 +245,7 @@ const INFLUXDB: &[Field] = &[
     (
         "resultFormat",
         "InfluxQL result is",
-        Choice(&[("", "Series over time"), ("table", "A table")]),
+        Choice(&[("", "Series over time"), ("table", "A table"), ("logs", "Log lines")]),
     ),
     (
         "orderByTime",
@@ -191,6 +254,11 @@ const INFLUXDB: &[Field] = &[
     ),
     ("limit", "Limit", Number),
     ("tz", "Time zone", Line),
+    ("select", "Builder: selected, such as mean(\"value\")", Line),
+    ("tags", "Builder: conditions, such as \"host\" = 'a'", Line),
+    ("groupBy", "Builder: group by, such as time(1m), \"host\"", Line),
+    ("adhocFilters", "Builder: more conditions, one a line", Text),
+    ("slimit", "Series limit", Number),
 ];
 
 const METRIC_AGGREGATIONS: Options = &[
@@ -203,6 +271,16 @@ const METRIC_AGGREGATIONS: Options = &[
     ("percentiles", "Percentiles"),
     ("logs", "The documents as logs"),
     ("raw_data", "The documents as a table"),
+    ("raw_document", "The documents as they are"),
+    ("extended_stats", "Extended statistics"),
+    ("rate", "Rate"),
+    ("top_metrics", "Top metrics"),
+    ("moving_avg", "Moving average"),
+    ("moving_fn", "Moving function"),
+    ("derivative", "Derivative"),
+    ("cumulative_sum", "Running total"),
+    ("serial_diff", "Difference from earlier"),
+    ("bucket_script", "Script over other measures"),
 ];
 
 const BUCKET_AGGREGATIONS: Options = &[
@@ -210,6 +288,9 @@ const BUCKET_AGGREGATIONS: Options = &[
     ("date_histogram", "Time"),
     ("terms", "Values of a field"),
     ("histogram", "Number ranges of a field"),
+    ("filters", "Searches"),
+    ("geohash_grid", "Map cells of a place field"),
+    ("nested", "Nested documents"),
 ];
 
 const SEARCH: &[Field] = &[
@@ -223,9 +304,79 @@ const SEARCH: &[Field] = &[
     ("bucketAggs.0.settings.size", "Most groups", Number),
     ("bucketAggs.1.type", "Then group by", Choice(BUCKET_AGGREGATIONS)),
     ("bucketAggs.1.field", "Second grouping field", Line),
+    ("alias", "Series name, such as {{term host}}", Line),
+    ("timeField", "Time field, when not the source's", Line),
+    ("metrics.0.hide", "Hide the measure", Tick(false)),
+    ("metrics.0.settings.size", "Documents: most rows", Number),
+    ("metrics.0.settings.limit", "Documents: most lines", Number),
+    ("metrics.0.settings.percents", "Measure: percentiles", List),
+    (
+        "metrics.0.settings.missing",
+        "Measure: value when the field is missing",
+        Line,
+    ),
+    ("metrics.0.settings.script", "Measure: script", Line),
+    (
+        "metrics.0.settings.sigma",
+        "Measure: standard deviations of the bounds",
+        Number,
+    ),
+    ("metrics.0.meta", "Measure: statistics shown, such as avg=true", Pairs),
+    ("metrics.0.settings.unit", "Measure: rate per, such as minute", Line),
+    ("metrics.0.settings.mode", "Measure: rate of, sum or value_count", Line),
+    ("metrics.0.settings.metrics", "Measure: top fields", List),
+    ("metrics.0.settings.orderBy", "Measure: top by this field", Line),
+    ("metrics.0.settings.order", "Measure: top order, asc or desc", Line),
+    ("metrics.0.pipelineAgg", "Measure: id of the measure it reads", Line),
+    (
+        "metrics.0.pipelineVariables",
+        "Measure: script variables, one name=id a line",
+        Pairs,
+    ),
+    (
+        "bucketAggs.0.settings.min_doc_count",
+        "Groups: fewest documents",
+        Number,
+    ),
+    (
+        "bucketAggs.0.settings.trimEdges",
+        "Groups: points cut from each end",
+        Number,
+    ),
+    ("bucketAggs.0.settings.offset", "Groups: shift, such as +1h", Line),
+    ("bucketAggs.0.settings.timeZone", "Groups: time zone", Line),
+    ("bucketAggs.0.settings.order", "Groups: order, asc or desc", Line),
+    (
+        "bucketAggs.0.settings.orderBy",
+        "Groups: order by _key, _count or a measure id",
+        Line,
+    ),
+    (
+        "bucketAggs.0.settings.missing",
+        "Groups: value when the field is missing",
+        Line,
+    ),
+    ("bucketAggs.0.settings.filters", "Groups: searches", List),
+    ("bucketAggs.0.settings.precision", "Groups: map cell precision", Number),
+    (
+        "editorType",
+        "Query editor",
+        Choice(&[("", "Boxes"), ("code", "Elasticsearch DSL")]),
+    ),
+    (
+        "rawDSLQuery",
+        "Elasticsearch DSL, $__from and $__to are the range",
+        Text,
+    ),
 ];
 
-const GRAPHITE: &[Field] = &[("target", "Target path", Text)];
+const GRAPHITE: &[Field] = &[
+    ("target", "Target path", Text),
+    ("maxDataPoints", "Most points", Number),
+    ("fromAnnotations", "Events instead of series", Tick(false)),
+    ("queryType", "Events by", Choice(&[("", "Target"), ("tags", "Tags")])),
+    ("tags", "Event tags", List),
+];
 
 const OPENTSDB: &[Field] = &[
     ("metric", "Metric", Line),
@@ -250,6 +401,8 @@ const OPENTSDB: &[Field] = &[
     ("isCounter", "The metric is a counter", Tick(false)),
     ("counterMax", "Counter highest value", Number),
     ("counterResetValue", "Counter reset value", Number),
+    ("filters", "Filters, one tag=type(filter) a line", Text),
+    ("explicitTags", "Only series with exactly these tags", Tick(false)),
 ];
 
 const TEMPO: &[Field] = &[
@@ -257,7 +410,46 @@ const TEMPO: &[Field] = &[
     (
         "queryType",
         "Query is",
-        Choice(&[("", "TraceQL"), ("traceId", "A trace id")]),
+        Choice(&[
+            ("", "TraceQL"),
+            ("traceId", "A trace id"),
+            ("traceqlSearch", "A search by conditions"),
+            ("nativeSearch", "The old tag search"),
+            ("serviceMap", "Service map"),
+        ]),
+    ),
+    (
+        "filters",
+        "Conditions, one a line, such as span.http.status_code>=500",
+        Text,
+    ),
+    ("groupBy", "Count by these attributes", List),
+    ("tableType", "One row per", Choice(&[("", "Trace"), ("spans", "Span")])),
+    ("serviceName", "Old search: service", Line),
+    ("spanName", "Old search: span name", Line),
+    ("search", "Old search: tags, such as error=true", Line),
+    ("minDuration", "Old search: at least, such as 100ms", Line),
+    ("maxDuration", "Old search: at most", Line),
+    (
+        "metricsQueryType",
+        "Metrics over",
+        Choice(&[("", "Each step"), ("instant", "The whole range")]),
+    ),
+    ("exemplars", "Most exemplars of a metric", Number),
+    (
+        "serviceMapQuery",
+        "Service map: selector, such as {client=\"api\"}",
+        Line,
+    ),
+    (
+        "serviceMapIncludeNamespace",
+        "Service map: with namespaces",
+        Tick(false),
+    ),
+    (
+        "serviceMapUseNativeHistograms",
+        "Service map: native histograms",
+        Tick(false),
     ),
     ("limit", "Most traces", Number),
     ("spss", "Spans per trace", Number),
@@ -311,6 +503,9 @@ const PYROSCOPE: &[Field] = &[
     ("groupBy", "Series by labels", List),
     ("limit", "Most series", Number),
     ("maxNodes", "Most flame graph nodes", Number),
+    ("spanSelector", "Flame graph of these span ids only", List),
+    ("annotations", "Show annotations of the series", Tick(false)),
+    ("exemplars", "Show exemplars", Tick(false)),
 ];
 
 const PARCA: &[Field] = &[
@@ -353,15 +548,47 @@ const CLOUDWATCH: &[Field] = &[
     (
         "metricQueryType",
         "Metrics: written as",
-        Choice(&[("", "Builder"), ("1", "Metrics Insights")]),
+        Choice(&[("", "Builder"), ("1", "Metrics Insights"), ("2", "PromQL")]),
     ),
     ("sqlExpression", "Metrics Insights query", Text),
+    ("promqlExpression", "Metrics: PromQL query", Text),
+    ("legendFormat", "Metrics: PromQL legend, such as {{instance}}", Line),
+    ("instant", "Metrics: PromQL value now, not over time", Tick(false)),
+    ("range", "Metrics: PromQL over time as well", Tick(false)),
+    ("interval", "Metrics: PromQL step, such as 30s", Line),
+    ("alias", "Series name, when no series name is written above", Line),
     (
         "metricEditorMode",
         "Metrics: mode",
         Choice(&[("", "Builder"), ("1", "Expression above")]),
     ),
     ("logGroupNames", "Logs: log groups", List),
+    ("logGroups", "Logs: log groups by ARN, used before the names", List),
+    (
+        "queryLanguage",
+        "Logs: written in",
+        Choice(&[("", "Logs Insights"), ("PPL", "PPL"), ("SQL", "SQL")]),
+    ),
+    (
+        "logsQueryScope",
+        "Logs: read",
+        Choice(&[
+            ("", "The groups above"),
+            ("namePrefix", "Groups by the start of their name"),
+            ("allLogGroups", "Every log group"),
+        ]),
+    ),
+    ("logGroupPrefixes", "Logs: starts of group names", List),
+    (
+        "logGroupClass",
+        "Logs: class of groups",
+        Choice(&[("", "Standard"), ("INFREQUENT_ACCESS", "Infrequent access")]),
+    ),
+    ("selectedAccountIds", "Logs: only these accounts", List),
+    ("logDataSources", "Logs: data sources, such as amazon_vpc.flow", List),
+    ("statsGroups", "Logs: one series for each of these fields", List),
+    ("anomalyDetectionARN", "Logs: anomaly detector ARN", Line),
+    ("suppressionState", "Logs: suppression state of anomalies", Line),
     (
         "logsMode",
         "Logs: show",
@@ -432,6 +659,94 @@ const AZURE: &[Field] = &[
         Line,
     ),
     ("azureTraces.operationId", "Traces: operation id, all when empty", Line),
+    (
+        "azureTraces.traceTypes",
+        "Traces: tables, such as requests, exceptions",
+        List,
+    ),
+    (
+        "azureTraces.filters",
+        "Traces: conditions, one a line, such as cloud_RoleName eq api",
+        Text,
+    ),
+    ("azureTraces.query", "Traces: your own KQL instead", Text),
+    (
+        "azureMonitor.resources.0.subscription",
+        "Metrics: subscription of the resource",
+        Line,
+    ),
+    (
+        "azureMonitor.resources.1.resourceName",
+        "Metrics: a second resource",
+        Line,
+    ),
+    ("azureMonitor.customNamespace", "Metrics: custom metric namespace", Line),
+    (
+        "azureMonitor.dimensionFilters",
+        "Metrics: filters, one a line, such as LUN eq 0,1",
+        Text,
+    ),
+    (
+        "azureMonitor.alias",
+        "Metrics: series name, such as {{resourceName}}",
+        Line,
+    ),
+    (
+        "azureLogAnalytics.resultFormat",
+        "Logs: result is",
+        Choice(&[("", "A table"), ("time_series", "Series over time")]),
+    ),
+    (
+        "azureLogAnalytics.dashboardTime",
+        "Logs: range applies to a time column",
+        Tick(false),
+    ),
+    ("azureLogAnalytics.timeColumn", "Logs: the time column", Line),
+    (
+        "azureLogAnalytics.basicLogsQuery",
+        "Logs: a basic logs table",
+        Tick(false),
+    ),
+];
+
+const ALIGNERS: Options = &[
+    ("", "Mean when empty"),
+    ("ALIGN_MEAN", "ALIGN_MEAN"),
+    ("ALIGN_NONE", "ALIGN_NONE"),
+    ("ALIGN_DELTA", "ALIGN_DELTA"),
+    ("ALIGN_RATE", "ALIGN_RATE"),
+    ("ALIGN_INTERPOLATE", "ALIGN_INTERPOLATE"),
+    ("ALIGN_NEXT_OLDER", "ALIGN_NEXT_OLDER"),
+    ("ALIGN_MIN", "ALIGN_MIN"),
+    ("ALIGN_MAX", "ALIGN_MAX"),
+    ("ALIGN_COUNT", "ALIGN_COUNT"),
+    ("ALIGN_SUM", "ALIGN_SUM"),
+    ("ALIGN_STDDEV", "ALIGN_STDDEV"),
+    ("ALIGN_COUNT_TRUE", "ALIGN_COUNT_TRUE"),
+    ("ALIGN_COUNT_FALSE", "ALIGN_COUNT_FALSE"),
+    ("ALIGN_FRACTION_TRUE", "ALIGN_FRACTION_TRUE"),
+    ("ALIGN_PERCENTILE_99", "ALIGN_PERCENTILE_99"),
+    ("ALIGN_PERCENTILE_95", "ALIGN_PERCENTILE_95"),
+    ("ALIGN_PERCENTILE_50", "ALIGN_PERCENTILE_50"),
+    ("ALIGN_PERCENTILE_05", "ALIGN_PERCENTILE_05"),
+    ("ALIGN_PERCENT_CHANGE", "ALIGN_PERCENT_CHANGE"),
+];
+
+const REDUCERS: Options = &[
+    ("", "None"),
+    ("REDUCE_NONE", "REDUCE_NONE"),
+    ("REDUCE_MEAN", "REDUCE_MEAN"),
+    ("REDUCE_MIN", "REDUCE_MIN"),
+    ("REDUCE_MAX", "REDUCE_MAX"),
+    ("REDUCE_SUM", "REDUCE_SUM"),
+    ("REDUCE_STDDEV", "REDUCE_STDDEV"),
+    ("REDUCE_COUNT", "REDUCE_COUNT"),
+    ("REDUCE_COUNT_TRUE", "REDUCE_COUNT_TRUE"),
+    ("REDUCE_COUNT_FALSE", "REDUCE_COUNT_FALSE"),
+    ("REDUCE_FRACTION_TRUE", "REDUCE_FRACTION_TRUE"),
+    ("REDUCE_PERCENTILE_99", "REDUCE_PERCENTILE_99"),
+    ("REDUCE_PERCENTILE_95", "REDUCE_PERCENTILE_95"),
+    ("REDUCE_PERCENTILE_50", "REDUCE_PERCENTILE_50"),
 ];
 
 const GOOGLE: &[Field] = &[
@@ -458,14 +773,42 @@ const GOOGLE: &[Field] = &[
     ),
     (
         "timeSeriesList.crossSeriesReducer",
-        "Filters: reducer, such as REDUCE_MEAN",
-        Line,
+        "Filters: reducer",
+        Choice(REDUCERS),
+    ),
+    ("timeSeriesList.perSeriesAligner", "Filters: aligner", Choice(ALIGNERS)),
+    (
+        "timeSeriesList.preprocessor",
+        "Filters: before aligning",
+        Choice(&[("", "Nothing"), ("delta", "Difference"), ("rate", "Rate")]),
     ),
     (
-        "timeSeriesList.perSeriesAligner",
-        "Filters: aligner, such as ALIGN_MEAN",
+        "timeSeriesList.secondaryCrossSeriesReducer",
+        "Filters: second reducer",
+        Choice(REDUCERS),
+    ),
+    (
+        "timeSeriesList.secondaryPerSeriesAligner",
+        "Filters: second aligner",
+        Choice(ALIGNERS),
+    ),
+    (
+        "timeSeriesList.secondaryAlignmentPeriod",
+        "Filters: second alignment period, such as 60s",
         Line,
     ),
+    ("timeSeriesList.secondaryGroupBys", "Filters: second group by", List),
+    (
+        "timeSeriesList.view",
+        "Filters: answer with",
+        Choice(&[("", "Points and labels"), ("HEADERS", "Labels only")]),
+    ),
+    (
+        "timeSeriesList.title",
+        "Filters: annotation title, when this is an annotation",
+        Line,
+    ),
+    ("timeSeriesList.text", "Filters: annotation text", Line),
     (
         "timeSeriesList.alignmentPeriod",
         "Filters: alignment period, such as 60s",
@@ -473,11 +816,35 @@ const GOOGLE: &[Field] = &[
     ),
     ("timeSeriesList.groupBys", "Filters: group by", List),
     ("promQLQuery.projectName", "PromQL: project", Line),
+    ("promQLQuery.step", "PromQL: step, such as 30s", Line),
+    ("aliasBy", "Series name, such as {{resource.label.zone}}", Line),
     ("timeSeriesQuery.query", "MQL query", Text),
     ("timeSeriesQuery.projectName", "MQL: project", Line),
+    (
+        "timeSeriesQuery.graphPeriod",
+        "MQL: time between points, such as 1m",
+        Line,
+    ),
     ("sloQuery.projectName", "Objective: project", Line),
     ("sloQuery.serviceId", "Objective: service id", Line),
     ("sloQuery.sloId", "Objective: objective id", Line),
+    (
+        "sloQuery.serviceName",
+        "Objective: service name, for the series name",
+        Line,
+    ),
+    (
+        "sloQuery.sloName",
+        "Objective: objective name, for the series name",
+        Line,
+    ),
+    ("sloQuery.goal", "Objective: target, for the series name", Number),
+    (
+        "sloQuery.alignmentPeriod",
+        "Objective: alignment period, such as 60s",
+        Line,
+    ),
+    ("sloQuery.perSeriesAligner", "Objective: aligner", Choice(ALIGNERS)),
     (
         "sloQuery.selectorName",
         "Objective: show",
@@ -510,8 +877,24 @@ const CLOUDWATCH_VARIABLE: &[Field] = &[
             ("metrics", "Metrics"),
             ("dimensionKeys", "Dimension names"),
             ("dimensionValues", "Dimension values"),
+            ("accounts", "Accounts"),
+            ("logGroups", "Log groups"),
+            ("statistics", "Statistics"),
+            ("ec2InstanceAttribute", "An attribute of EC2 instances"),
+            ("ebsVolumeIDs", "EBS volumes of an instance"),
+            ("resourceARNs", "Resources with these tags"),
         ]),
     ),
+    (
+        "attributeName",
+        "Instance attribute, such as InstanceId or Tags.Name",
+        Line,
+    ),
+    ("ec2Filters", "Instance filters, one name=value a line", Pairs),
+    ("instanceID", "Instance ID", Line),
+    ("resourceType", "Resource type, such as ec2:instance", Line),
+    ("tags", "Resource tags, one name=value a line", Pairs),
+    ("logGroupPrefix", "Start of the log group name", Line),
     ("region", "Region", Line),
     ("namespace", "Namespace", Line),
     ("metricName", "Metric", Line),
@@ -532,6 +915,7 @@ const AZURE_VARIABLE: &[Field] = &[
             ("workspaces", "Workspaces"),
             ("metricNamespaces", "Metric namespaces"),
             ("metricNames", "Metrics"),
+            ("regions", "Regions"),
         ]),
     ),
     ("subscription", "Subscription id", Line),
@@ -652,8 +1036,80 @@ fn shown(shape: Shape, value: &Value) -> String {
     let joined = |list: &[Value], with: &str| list.iter().map(one).collect::<Vec<_>>().join(with);
     match (shape, value) {
         (Tick(unset), value) => value.as_bool().unwrap_or(unset).to_string(),
-        (List, Value::Array(list)) => joined(list, ", "),
+        // A list of named things, such as log groups with their ARN, shows the name of each.
+        (List, Value::Array(list)) => {
+            let named = |v: &Value| {
+                v["arn"]
+                    .as_str()
+                    .or_else(|| v["name"].as_str())
+                    .or_else(|| v["tag"].as_str())
+                    .map(str::to_owned)
+            };
+            let each = list.iter().map(|v| named(v).unwrap_or_else(|| one(v)));
+            each.collect::<Vec<_>>().join(", ")
+        }
         (Words, Value::Array(list)) => joined(list, " "),
+        // The parts of an InfluxQL builder query, and OpenTSDB filters.
+        (Line | Text, Value::Array(list))
+            if list
+                .iter()
+                .any(|v| v.is_array() || v["params"].is_array() || v["key"].is_string() || v["tagk"].is_string()) =>
+        {
+            let part = |v: &Value| {
+                let params = |v: &Value| {
+                    let all = v["params"].as_array().into_iter().flatten().map(one);
+                    format!("{}({})", one(&v["type"]), all.collect::<Vec<_>>().join(", "))
+                };
+                if let Some(parts) = v.as_array() {
+                    parts.iter().map(params).collect::<Vec<_>>().join(" ")
+                } else if v["tagk"].is_string() {
+                    format!("{}={}({})", one(&v["tagk"]), one(&v["type"]), one(&v["filter"]))
+                } else if v["key"].is_string() {
+                    let operator = v["operator"].as_str().unwrap_or("=");
+                    format!("\"{}\" {operator} '{}'", one(&v["key"]), one(&v["value"]))
+                } else {
+                    params(v)
+                }
+            };
+            list.iter().map(part).collect::<Vec<_>>().join("\n")
+        }
+        // Dimension filters of Azure metrics and trace conditions.
+        (Text, Value::Array(list))
+            if list
+                .iter()
+                .any(|v| v["dimension"].is_string() || v["property"].is_string()) =>
+        {
+            let line = |v: &Value| {
+                let name = v["dimension"].as_str().or_else(|| v["property"].as_str());
+                let operator = v["operator"].as_str().or_else(|| v["operation"].as_str());
+                let values = v["filters"].as_array().map(|all| joined(all, ","));
+                format!(
+                    "{} {} {}",
+                    name.unwrap_or_default(),
+                    operator.unwrap_or("eq"),
+                    values.unwrap_or_default()
+                )
+            };
+            list.iter().map(line).collect::<Vec<_>>().join("\n")
+        }
+        // Conditions of a search as dashboards store them.
+        (Text, Value::Array(list)) => {
+            let line = |v: &Value| match v["tag"].as_str() {
+                Some(tag) => {
+                    let scope = v["scope"].as_str().filter(|s| matches!(*s, "span" | "resource"));
+                    let name = scope.map_or_else(|| tag.to_owned(), |scope| format!("{scope}.{tag}"));
+                    let operator = v["operator"].as_str().unwrap_or("=");
+                    format!("{name}{operator}{}", one(&v["value"]))
+                }
+                None => one(v),
+            };
+            list.iter().map(line).collect::<Vec<_>>().join("\n")
+        }
+        // Script variables as dashboards write them.
+        (Pairs, Value::Array(list)) if list.iter().all(|v| v["name"].is_string()) => {
+            let line = |v: &Value| format!("{}={}", one(&v["name"]), one(&v["pipelineAgg"]));
+            list.iter().map(line).collect::<Vec<_>>().join("\n")
+        }
         (Pairs, Value::Object(map)) => {
             let line = |(name, value): (&String, &Value)| match value {
                 Value::Array(list) => format!("{name}={}", joined(list, ",")),
@@ -727,6 +1183,10 @@ const WHEN: &[(&str, &str, &[&str])] = &[
     ("scenarioId", "Trace: ", &["trace"]),
     ("scenarioId", "Exemplars", &["exemplars"]),
     ("scenarioId", "US states: ", &["usa"]),
+    ("scenarioId", "Flaky: ", &["flaky_query"]),
+    ("scenarioId", "Live: ", &["live"]),
+    ("scenarioId", "Streaming: ", &["streaming_client"]),
+    ("scenarioId", "Simulation: ", &["simulation"]),
     ("scenarioId", "Frames as", &["raw_frame"]),
     (
         "scenarioId",

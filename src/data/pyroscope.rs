@@ -115,6 +115,34 @@ fn series(data: &Value) -> Vec<Frame> {
         .collect()
 }
 
+/// What the points of the series carry beside their value, as one table by time.
+fn marks(data: &Value, list: &str, name: &str, columns: &[&str]) -> Option<Frame> {
+    let series = data["series"].as_array().into_iter().flatten();
+    let found: Vec<&Value> = series
+        .flat_map(|one| {
+            let points = one["points"].as_array().into_iter().flatten();
+            let under_points = points.flat_map(|p| p[list].as_array().into_iter().flatten());
+            under_points.chain(one[list].as_array().into_iter().flatten())
+        })
+        .collect();
+    if found.is_empty() {
+        return None;
+    }
+    let times = found.iter().map(|m| Some(number(&m["timestamp"]) as i64)).collect();
+    let mut fields = vec![Field::new("time", Values::Time(times))];
+    fields.extend(columns.iter().map(|column| {
+        let cells = found.iter().map(|m| &m[*column]);
+        let values = match *column {
+            "value" if name == "exemplar" => Values::Number(cells.map(|c| Some(number(c))).collect()),
+            _ => Values::Text(cells.map(|c| c.as_str().map(str::to_owned)).collect()),
+        };
+        Field::new(*column, values)
+    }));
+    let mut frame = Frame::new(name, fields);
+    frame.exemplar = name == "exemplar";
+    Some(frame)
+}
+
 /// Most rows of a heatmap, as many series as a panel draws.
 const MAX_ROWS: usize = 20;
 /// Most columns asked for, as many as the heatmap panel draws.
@@ -232,7 +260,19 @@ pub async fn query(source: &DataSource, secrets: &Secrets, query: &Value, range:
         if let Some(limit) = query["limit"].as_u64() {
             body["limit"] = json!(limit);
         }
-        frames.extend(series(&call(source, secrets, "SelectSeries", &body).await?));
+        // Single profiles behind the points, drawn over the chart.
+        let exemplars = query["exemplars"] == true;
+        if exemplars {
+            body["exemplarType"] = json!("EXEMPLAR_TYPE_INDIVIDUAL");
+        }
+        let data = call(source, secrets, "SelectSeries", &body).await?;
+        frames.extend(series(&data));
+        if exemplars {
+            frames.extend(marks(&data, "exemplars", "exemplar", &["value", "profileId"]));
+        }
+        if query["annotations"] == true {
+            frames.extend(marks(&data, "annotations", "annotations", &["key", "value"]));
+        }
     }
     Ok(frames)
 }
