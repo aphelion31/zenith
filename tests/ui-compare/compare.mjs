@@ -28,7 +28,7 @@ try {
       const contexts = [];
       for (const baseURL of servers) {
         const context = await browser.newContext({ baseURL, viewport: { width, height: 900 }, colorScheme: theme, timezoneId: 'UTC' });
-        await context.clock.install({ time: new Date('2024-01-01T01:00:00Z') });
+        await context.clock.setFixedTime(new Date('2024-01-01T01:00:00Z'));
         await context.addInitScript(() => {
           let seed = 123456789;
           Math.random = () => {
@@ -65,6 +65,7 @@ try {
               await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
               await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}' });
               await page.evaluate(() => document.fonts.ready);
+              await wait(3000);
               const path = `${output}/${id}-${side}.png`;
               let image = await page.screenshot({ animations: 'disabled' });
               for (let attempt = 0; attempt < 5; attempt++) {
