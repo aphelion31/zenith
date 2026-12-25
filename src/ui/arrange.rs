@@ -261,10 +261,13 @@ async fn history(pool: &PgPool, me: &Session, uid: &str) -> Result<History, Erro
     let rows: Vec<(i32, Option<i32>, String)> = sqlx::query_as(
         "SELECT v.version, v.restored_from, v.message FROM dashboard_version v JOIN dashboard d ON d.id = v.dashboard_id WHERE d.org_id = $1 AND d.uid = $2 ORDER BY v.version")
         .bind(me.org_id).bind(uid).fetch_all(pool).await?;
+    let retained: HashSet<i32> = rows.iter().map(|(version, _, _)| *version).collect();
     let mut history = History::default();
     for (version, restored, message) in rows {
         history.apply(version, restored, &message);
     }
+    history.past.retain(|version| retained.contains(version));
+    history.future.retain(|version| retained.contains(version));
     Ok(history)
 }
 
