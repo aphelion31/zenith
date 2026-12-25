@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 use tower::ServiceExt as _;
 
-use super::{TYPES, extra_of, extras, settings};
+use super::{TYPES, boxes, extra_of, extras, settings};
 use crate::{AppState, sso, tests::call};
 
 const ADMIN: Option<&str> = Some("superadmin");
