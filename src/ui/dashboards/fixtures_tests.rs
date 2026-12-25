@@ -257,8 +257,8 @@ async fn current_dashboards_show_what_their_options_say(pool: PgPool) {
             // The largest and the mean of 2, 4, 9.
             ("Reduced", &["alpha 9 5"], &[]),
             // Above 6 are blue 7 and red 11, the limit keeps the first.
-            ("Filtered", &["blue 7"], &["11", "red "]),
-            ("Configured", &["30%", "60%"], &["ceiling"]),
+            ("Filtered", &["blue 7"], &["11", " red "]),
+            ("Configured", &["30%", "Scale from 0 to 60."], &["ceiling"]),
         ],
         &mut wrong,
     );
@@ -275,7 +275,7 @@ async fn current_dashboards_show_what_their_options_say(pool: PgPool) {
             ),
             (
                 "Regexp override",
-                &["Disk", "1.5 kB", "net_a", "2.5 K"],
+                &["Disk", "1.50 kB", "net_a", "2.50 K"],
                 &["disk_a", "A:"],
             ),
             ("No value", &["nothing yet"], &[]),

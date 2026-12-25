@@ -694,12 +694,6 @@ impl Variable {
             ("text", _) | ("", Style::Text) => shown(),
             ("raw" | "csv", _) => values.join(","),
             ("pipe", _) => values.join("|"),
-            // As an address carries the variable, one pair per picked value.
-            ("queryparam", _) => values
-                .iter()
-                .map(|v| format!("var-{}={}", percent(&self.name), percent(v)))
-                .collect::<Vec<_>>()
-                .join("&"),
             ("regex", _) => pattern(),
             ("singlequote", _) => quoted(false)
                 .iter()
