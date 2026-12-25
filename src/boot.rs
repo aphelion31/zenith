@@ -522,7 +522,16 @@ fn navigation(prefix: &str, role: &str, superadmin: bool, name: &str, org: &str)
             "gf-glue",
             "/datasources/correlations"
         )]);
-        administration["children"] = json!([general, plugin_data, access]);
+        let mut sections = vec![general, plugin_data, access];
+        if superadmin {
+            sections.push(node(
+                "authentication",
+                "Authentication",
+                "key-skeleton-alt",
+                "/admin/authentication",
+            ));
+        }
+        administration["children"] = sections.into();
         tree.push(administration);
     } else if editor {
         let mut plugin_data = node("cfg/plugins", "Plugins and data", "shield", "/admin/plugins");
