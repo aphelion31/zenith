@@ -994,8 +994,9 @@ impl Variables {
             .collect()
     }
 
-    /// The ad hoc filter variable that changes a query of the panel, if there is one.
-    pub fn narrowing(&self, panel: &Value) -> Option<&str> {
+    /// The ad hoc filter variable that changes a query of the panel, if there is one, and whether
+    /// it splits by labels too.
+    pub fn narrowing(&self, panel: &Value) -> Option<(&str, bool)> {
         let targets = panel["targets"].as_array()?;
         targets
             .iter()
@@ -1006,7 +1007,7 @@ impl Variables {
                 let named = source.as_str().or_else(|| source["uid"].as_str()).unwrap_or_default();
                 let named = if named.is_empty() { &self.default_source } else { named };
                 let found = self.list.iter().find(|v| v.filters.as_deref() == Some(named));
-                found.map(|v| v.name.as_str())
+                found.map(|v| (v.name.as_str(), v.groups))
             })
     }
 

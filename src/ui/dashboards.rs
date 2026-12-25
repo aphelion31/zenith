@@ -1374,12 +1374,7 @@ async fn draw_panel(
                 frames: &frames,
                 range: (range.from, range.to),
             });
-            match panel["__adhoc"].as_str().filter(|_| page.root.is_some()) {
-                Some(variable) => {
-                    drawn.and_then(|html| Ok(html + &panels::narrow::list(&kind, variable, page, &frames)?))
-                }
-                None => drawn,
-            }
+            drawn
         }
         Some(Kind::Bar) if panels::has_categories(&panel, &frames) => {
             view.heading = None;
@@ -1452,6 +1447,15 @@ async fn draw_panel(
             }),
         },
     };
+    // What a chart shows can filter the dashboard, where an ad hoc filter reaches its source.
+    let rendered = rendered.and_then(|html| {
+        let reached = panel["__adhoc"][0].as_str().filter(|_| page.root.is_some());
+        let Some(variable) = reached else {
+            return Ok(html);
+        };
+        let groups = panel["__adhoc"][1] == true;
+        Ok(html + &panels::narrow::list(&kind, (variable, groups), page, &frames)?)
+    });
     match rendered {
         Ok(html) => view.html = html,
         Err(error) => view.errors.push(error.to_string()),
