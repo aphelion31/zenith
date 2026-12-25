@@ -3148,3 +3148,5 @@ Most connections at once	Höchstzahl gleichzeitiger Verbindungen
 Seconds to wait for a connection	Sekunden Wartezeit auf eine Verbindung
 Certificate authority, PEM	Zertifizierungsstelle, PEM
 Client certificate	Client-Zertifikat
+
+Dashboard contents	Dashboard-Inhalt

@@ -6,6 +6,7 @@
 mod admin;
 mod alerting;
 mod announcements;
+mod arrange;
 mod bookmarks;
 pub mod chart;
 mod compat;
@@ -244,6 +245,7 @@ fn routes(base: Base) -> Router<AppState> {
         .merge(panels::actions::router())
         .merge(panels::tiles::router())
         .merge(settings::router())
+        .merge(arrange::router())
         .merge(alerting::router())
         .merge(announcements::router())
         .merge(sources::router())

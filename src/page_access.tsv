@@ -139,6 +139,7 @@ GET	/dashboard/folder/{uid}	editor
 POST	/dashboard/folder/{uid}	editor
 GET	/dashboard/import	editor
 POST	/dashboard/import	editor
+GET	/dashboard/arrange/{uid}	editor
 GET	/dashboard/manage/{uid}	editor
 POST	/dashboard/manage/{uid}	editor
 GET	/dashboard/new	editor
