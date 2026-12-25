@@ -240,7 +240,7 @@ candlestick	options.tooltip.maxHeight	todo	[0, 1, 3, 40]	{}
 candlestick	options.tooltip.maxWidth	todo	[0, 1, 3, 40]	{}	
 candlestick	options.tooltip.mode	todo	["multi", "none", "single"]	{}	
 candlestick	options.tooltip.sort	todo	["asc", "desc", "none"]	{}	
-canvas	fieldConfig.defaults.actions	todo	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
+canvas	fieldConfig.defaults.actions	done	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{"id": 1}	
 canvas	fieldConfig.defaults.color.fixedColor	todo	["red"]	{"fieldConfig.defaults.color.mode": "fixed"}	
 canvas	fieldConfig.defaults.color.mode	done	["fixed", "palette-classic", "thresholds", "continuous-GrYlRd", "shades", "palette-classic-by-name"]	{}	
 canvas	fieldConfig.defaults.color.seriesBy	todo	["max", "min"]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
@@ -431,23 +431,23 @@ gauge	options.text.percentSize	todo	[0, 1, 3, 40]	{}
 gauge	options.text.titleSize	done	[0]	{}	
 gauge	options.text.valueSize	done	[0]	{}	
 gauge	options.textMode	drawn	["value"]	{}	
-geomap	fieldConfig.defaults.actions	todo	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
-geomap	fieldConfig.defaults.color.fixedColor	todo	["red"]	{"fieldConfig.defaults.color.mode": "fixed"}	
+geomap	fieldConfig.defaults.actions	done	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{"targets": [{"refId": "A", "scenarioId": "raw_frame", "rawFrameContent": "[{\"schema\": {\"fields\": [{\"name\": \"name\", \"type\": \"string\"}, {\"name\": \"latitude\", \"type\": \"number\"}, {\"name\": \"longitude\", \"type\": \"number\"}, {\"name\": \"value\", \"type\": \"number\"}]}, \"data\": {\"values\": [[\"Jakarta\", \"Surabaya\"], [-6.2, -7.25], [106.8, 112.75], [null, 40]]}}]"}], "id": 1}	
+geomap	fieldConfig.defaults.color.fixedColor	todo	["red"]	{"fieldConfig.defaults.color.mode": "fixed", "targets": [{"refId": "A", "scenarioId": "raw_frame", "rawFrameContent": "[{\"schema\": {\"fields\": [{\"name\": \"name\", \"type\": \"string\"}, {\"name\": \"latitude\", \"type\": \"number\"}, {\"name\": \"longitude\", \"type\": \"number\"}, {\"name\": \"value\", \"type\": \"number\"}]}, \"data\": {\"values\": [[\"Jakarta\", \"Surabaya\"], [-6.2, -7.25], [106.8, 112.75], [null, 40]]}}]"}]}	
 geomap	fieldConfig.defaults.color.mode	done	["fixed", "palette-classic", "thresholds", "continuous-GrYlRd", "shades", "palette-classic-by-name"]	{}	
-geomap	fieldConfig.defaults.color.seriesBy	todo	["max", "min"]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
+geomap	fieldConfig.defaults.color.seriesBy	todo	["max", "min"]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd", "targets": [{"refId": "A", "scenarioId": "raw_frame", "rawFrameContent": "[{\"schema\": {\"fields\": [{\"name\": \"name\", \"type\": \"string\"}, {\"name\": \"latitude\", \"type\": \"number\"}, {\"name\": \"longitude\", \"type\": \"number\"}, {\"name\": \"value\", \"type\": \"number\"}]}, \"data\": {\"values\": [[\"Jakarta\", \"Surabaya\"], [-6.2, -7.25], [106.8, 112.75], [null, 40]]}}]"}]}	
 geomap	fieldConfig.defaults.decimals	drawn	[3]	{}	
 geomap	fieldConfig.defaults.displayName	done	["zzname"]	{}	
-geomap	fieldConfig.defaults.fieldMinMax	todo	[true]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
+geomap	fieldConfig.defaults.fieldMinMax	todo	[true]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd", "targets": [{"refId": "A", "scenarioId": "raw_frame", "rawFrameContent": "[{\"schema\": {\"fields\": [{\"name\": \"name\", \"type\": \"string\"}, {\"name\": \"latitude\", \"type\": \"number\"}, {\"name\": \"longitude\", \"type\": \"number\"}, {\"name\": \"value\", \"type\": \"number\"}]}, \"data\": {\"values\": [[\"Jakarta\", \"Surabaya\"], [-6.2, -7.25], [106.8, 112.75], [null, 40]]}}]"}]}	
 geomap	fieldConfig.defaults.filterable	n/a	[true]	{}	The standard editor lists it, the panel never reads it
 geomap	fieldConfig.defaults.links	done	[[{"title": "zzlink", "url": "https://example.com/zz"}]]	{}	
 geomap	fieldConfig.defaults.mappings#range	done	[[{"type": "range", "options": {"from": 0, "to": 1000, "result": {"text": "zzrange", "color": "red"}}}]]	{}	
 geomap	fieldConfig.defaults.mappings#regex	done	[[{"type": "regex", "options": {"pattern": ".*", "result": {"text": "zzregex", "color": "red"}}}]]	{}	
 geomap	fieldConfig.defaults.mappings#special	todo	[[{"type": "special", "options": {"match": "null", "result": {"text": "zznull", "color": "red"}}}]]	{"targets": [{"refId": "A", "scenarioId": "raw_frame", "rawFrameContent": "[{\"schema\": {\"fields\": [{\"name\": \"name\", \"type\": \"string\"}, {\"name\": \"latitude\", \"type\": \"number\"}, {\"name\": \"longitude\", \"type\": \"number\"}, {\"name\": \"value\", \"type\": \"number\"}]}, \"data\": {\"values\": [[\"Jakarta\", \"Surabaya\"], [-6.2, -7.25], [106.8, 112.75], [null, 40]]}}]"}]}	
 geomap	fieldConfig.defaults.mappings#value	done	[[{"type": "value", "options": {"3": {"text": "zzthree", "color": "red"}, "web": {"text": "zzweb"}}}]]	{}	
-geomap	fieldConfig.defaults.max	todo	[900]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
-geomap	fieldConfig.defaults.min	todo	[-900]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
+geomap	fieldConfig.defaults.max	todo	[900]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd", "targets": [{"refId": "A", "scenarioId": "raw_frame", "rawFrameContent": "[{\"schema\": {\"fields\": [{\"name\": \"name\", \"type\": \"string\"}, {\"name\": \"latitude\", \"type\": \"number\"}, {\"name\": \"longitude\", \"type\": \"number\"}, {\"name\": \"value\", \"type\": \"number\"}]}, \"data\": {\"values\": [[\"Jakarta\", \"Surabaya\"], [-6.2, -7.25], [106.8, 112.75], [null, 40]]}}]"}]}	
+geomap	fieldConfig.defaults.min	todo	[-900]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd", "targets": [{"refId": "A", "scenarioId": "raw_frame", "rawFrameContent": "[{\"schema\": {\"fields\": [{\"name\": \"name\", \"type\": \"string\"}, {\"name\": \"latitude\", \"type\": \"number\"}, {\"name\": \"longitude\", \"type\": \"number\"}, {\"name\": \"value\", \"type\": \"number\"}]}, \"data\": {\"values\": [[\"Jakarta\", \"Surabaya\"], [-6.2, -7.25], [106.8, 112.75], [null, 40]]}}]"}]}	
 geomap	fieldConfig.defaults.noValue	todo	["zzempty"]	{"targets": [{"refId": "A", "scenarioId": "raw_frame", "rawFrameContent": "[{\"schema\": {\"fields\": [{\"name\": \"name\", \"type\": \"string\"}, {\"name\": \"latitude\", \"type\": \"number\"}, {\"name\": \"longitude\", \"type\": \"number\"}, {\"name\": \"value\", \"type\": \"number\"}]}, \"data\": {\"values\": [[\"Jakarta\", \"Surabaya\"], [-6.2, -7.25], [106.8, 112.75], [null, 40]]}}]"}]}	
-geomap	fieldConfig.defaults.thresholds.mode	todo	["percentage"]	{"fieldConfig.defaults.thresholds.steps": [{"color": "green", "value": null}, {"color": "red", "value": 50}]}	
+geomap	fieldConfig.defaults.thresholds.mode	todo	["percentage"]	{"fieldConfig.defaults.thresholds.steps": [{"color": "green", "value": null}, {"color": "red", "value": 50}], "targets": [{"refId": "A", "scenarioId": "raw_frame", "rawFrameContent": "[{\"schema\": {\"fields\": [{\"name\": \"name\", \"type\": \"string\"}, {\"name\": \"latitude\", \"type\": \"number\"}, {\"name\": \"longitude\", \"type\": \"number\"}, {\"name\": \"value\", \"type\": \"number\"}]}, \"data\": {\"values\": [[\"Jakarta\", \"Surabaya\"], [-6.2, -7.25], [106.8, 112.75], [null, 40]]}}]"}]}	
 geomap	fieldConfig.defaults.thresholds.steps	done	[[{"color": "green", "value": null}, {"color": "red", "value": 5}]]	{}	
 geomap	fieldConfig.defaults.unit	done	["ms"]	{}	
 geomap	options.basemap.filterData	n/a	[]	{}	upstream offers no such box for the base layer, which draws no data

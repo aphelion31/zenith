@@ -150,7 +150,15 @@ async fn drawn(pool: &PgPool, panel: &Value) -> String {
     )
     .await;
     // A note says what is left out, which is no effect of the option.
-    format!("{:?} {} {:?}", view.heading, view.html, view.errors)
+    // Maps and canvases run actions, which stand as buttons over the panel.
+    let buttons: Vec<String> = match panel["type"].as_str() {
+        Some("canvas" | "geomap") => panels::actions::buttons(panel, "/d/zz", "")
+            .iter()
+            .map(|b| b.title.clone())
+            .collect(),
+        _ => Vec::new(),
+    };
+    format!("{:?} {} {:?} {buttons:?}", view.heading, view.html, view.errors)
 }
 
 /// The boxes of the editor. They differ when one of them shows the option that was set.
