@@ -486,30 +486,30 @@ postgres	sql.orderBy	n/a	the builder state behind rawSql, which is what runs and
 postgres	sql.orderByDirection	n/a	the builder state behind rawSql, which is what runs and what is edited
 postgres	sql.limit	n/a	the builder state behind rawSql, which is what runs and what is edited
 postgres	editorMode	n/a	chooses how the query is typed, the request is the same
--- Grafana --	queryType=randomWalk	todo	no box
--- Grafana --	queryType=measurements	todo	no box
--- Grafana --	queryType=list	todo	no box
--- Grafana --	queryType=search	todo	no box
--- Grafana --	queryType=annotations	todo	no box
--- Grafana --	queryType=timeRegions	todo	no box
--- Grafana --	queryType=snapshot	todo	no box
--- Grafana --	queryType=read	todo	no box
--- Grafana --	channel	todo	box exists, test pending
--- Grafana --	filter.fields	todo	box exists, test pending
--- Grafana --	search.query	todo	box exists, test pending
--- Grafana --	search.tags	todo	box exists, test pending
--- Grafana --	tags	todo	box exists, test pending
--- Grafana --	matchAny	todo	box exists, test pending
--- Grafana --	limit	todo	box exists, test pending
--- Grafana --	timeRegion.fromDayOfWeek	todo	box exists, test pending
--- Grafana --	timeRegion.from	todo	box exists, test pending
--- Grafana --	timeRegion.toDayOfWeek	todo	box exists, test pending
--- Grafana --	timeRegion.to	todo	box exists, test pending
--- Grafana --	timezone	todo	box exists, test pending
--- Grafana --	buffer	todo	no box
--- Grafana --	path	todo	no box
--- Grafana --	type=dashboard	todo	no box
--- Grafana --	type=tags	todo	no box
+-- Grafana --	queryType=randomWalk	n/a	the answer without a query type, so choosing it changes nothing
+-- Grafana --	queryType	done		"measurements"	{}
+-- Grafana --	queryType=list	n/a	reads the sample files shipped inside Grafana, which are not ours to copy
+-- Grafana --	queryType	done		"search"	{}
+-- Grafana --	queryType	done		"annotations"	{}
+-- Grafana --	queryType	done		"timeRegions"	{}
+-- Grafana --	queryType	done		"snapshot"	{"snapshot":[{"name":"s","fields":[{"name":"v","type":"number","values":[1]}]}]}
+-- Grafana --	queryType=read	n/a	reads the sample files shipped inside Grafana, which are not ours to copy
+-- Grafana --	channel	done		"stream/none"	{"queryType":"measurements"}
+-- Grafana --	filter.fields	done		["a"]	{"queryType":"measurements"}
+-- Grafana --	search.query	done		"Alpha"	{"queryType":"search"}
+-- Grafana --	search.tags	done		["Beta"]	{"queryType":"search"}
+-- Grafana --	tags	done		["Beta"]	{"queryType":"annotations"}
+-- Grafana --	matchAny	done		true	{"queryType":"annotations","tags":["Alpha","Beta"]}
+-- Grafana --	limit	done		1	{"queryType":"annotations"}
+-- Grafana --	timeRegion.fromDayOfWeek	done		3	{"queryType":"timeRegions"}
+-- Grafana --	timeRegion.from	done		"09:00"	{"queryType":"timeRegions"}
+-- Grafana --	timeRegion.toDayOfWeek	done		5	{"queryType":"timeRegions"}
+-- Grafana --	timeRegion.to	done		"18:00"	{"queryType":"timeRegions"}
+-- Grafana --	timezone	done		"Asia/Jakarta"	{"queryType":"timeRegions"}
+-- Grafana --	buffer	done		1	{"queryType":"measurements"}
+-- Grafana --	path	n/a	reads the sample files shipped inside Grafana, which are not ours to copy
+-- Grafana --	type	done		"dashboard"	{"queryType":"annotations","tags":["Beta"]}
+-- Grafana --	type=tags	n/a	the answer without the key, so choosing it changes nothing
 jaeger	query	done		"cd"	{}
 jaeger	queryType	done		"search"	{"service":"s"}
 jaeger	queryType	done		"dependencyGraph"	{}

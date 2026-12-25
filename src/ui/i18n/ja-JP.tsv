@@ -3073,3 +3073,7 @@ Logs: result is	ログ: 結果の形
 Logs: range applies to a time column	ログ: 期間を適用する時刻列あり
 Logs: the time column	ログ: 時刻列
 Logs: a basic logs table	ログ: Basic ログのテーブル
+Live measurements: newest messages kept	ライブ計測: 保持する最新メッセージ数
+Annotations: which	注釈: 対象
+By tags	タグ指定
+This dashboard's	このダッシュボードのもの

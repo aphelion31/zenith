@@ -18,6 +18,11 @@ pub fn measurements(org_id: i64, query: &Value) -> Result<Vec<Frame>, String> {
     for (at, message) in crate::live::recent(org_id, channel) {
         rows.extend(values_of(at, &message));
     }
+    // `buffer` keeps only the newest messages.
+    if let Some(most) = query["buffer"].as_u64().filter(|n| *n > 0) {
+        let cut = rows.len().saturating_sub(usize::try_from(most).unwrap_or(usize::MAX));
+        rows.drain(..cut);
+    }
     let wanted: Vec<&str> = query["filter"]["fields"]
         .as_array()
         .into_iter()

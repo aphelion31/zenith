@@ -195,6 +195,8 @@ fn plain_query(source: &str) -> Value {
             "azureLogAnalytics": { "workspace": "w1", "query": "Heartbeat" },
             "azureResourceGraph": { "query": "Resources" },
             "azureTraces": { "resources": ["/subscriptions/s1/components/a"] } }),
+        "-- Grafana --" => json!({ "startValue": 50, "spread": 0, "maxDataPoints": 5, "channel": "stream/query-fields",
+            "timeRegion": { "from": "08:00", "to": "17:00" } }),
         other => panic!("no query for {other}"),
     }
 }
@@ -305,6 +307,21 @@ async fn made_source(pool: &PgPool, kind: &str, url: &str) -> String {
         _ => json!({}),
     };
     // SQL needs a real server: the test's own database.
+    // The built-in source needs no source, only something to find.
+    if kind == "-- Grafana --" {
+        for title in ["Alpha", "Beta"] {
+            let board = json!({ "dashboard": { "title": title, "tags": [title] } });
+            let (status, out) = call(pool, "POST", "/api/dashboards/db", ADMIN, Some(board)).await;
+            assert_eq!(status, 200, "{out}");
+            let note = json!({ "time": 1700000100000_i64, "text": title, "tags": [title] });
+            let (status, out) = call(pool, "POST", "/api/annotations", ADMIN, Some(note)).await;
+            assert_eq!(status, 200, "{out}");
+        }
+        for n in [1, 2] {
+            crate::live::remember(1, "stream/query-fields", &json!({ "a": n, "b": n }));
+        }
+        return kind.to_owned();
+    }
     let database = reqwest::Url::parse(&std::env::var("DATABASE_URL").unwrap()).unwrap();
     let address = format!("{}:{}", database.host_str().unwrap(), database.port().unwrap_or(5432));
     let (url, settings) = match kind {

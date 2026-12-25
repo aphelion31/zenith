@@ -902,6 +902,25 @@ fn wait_seconds(typed: &str) -> Option<i64> {
     amount.checked_mul(by).filter(|s| *s > 0)
 }
 
+/// Frames kept inside a query, as the query API or a dashboard snapshot writes them.
+pub(super) fn snapshot(stored: &Value) -> Outcome {
+    let all = stored.as_array().ok_or("The query holds no snapshot")?;
+    let written: Vec<Value> = all
+        .iter()
+        .map(|frame| match frame["schema"].is_object() {
+            true => frame.clone(),
+            false => {
+                let fields = frame["fields"].as_array().map_or(&[][..], Vec::as_slice);
+                json!({
+                    "schema": { "name": frame["name"], "fields": fields },
+                    "data": { "values": fields.iter().map(|f| f["values"].clone()).collect::<Vec<_>>() },
+                })
+            }
+        })
+        .collect();
+    raw_frames(&Value::Array(written).to_string())
+}
+
 /// Frames as the query API writes them.
 fn raw_frames(content: &str) -> Outcome {
     let parsed: Value = serde_json::from_str(content).map_err(|_| "The frames are not valid JSON")?;

@@ -81,6 +81,12 @@ const GRAFANA: &[Field] = &[
     ("timeRegion.toDayOfWeek", "Time region: to day", Choice(DAYS)),
     ("timeRegion.to", "Time region: to time, such as 17:00", Line),
     ("timezone", "Time region: time zone, UTC when empty", Line),
+    ("buffer", "Live measurements: newest messages kept", Number),
+    (
+        "type",
+        "Annotations: which",
+        Choice(&[("", "By tags"), ("dashboard", "This dashboard's")]),
+    ),
 ];
 const DAYS: Options = &[
     ("", "Any day"),

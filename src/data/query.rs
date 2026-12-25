@@ -185,7 +185,12 @@ async fn annotations(pool: &PgPool, me: &Session, query: &Value, range: Range) -
         ("limit".to_owned(), query["limit"].as_u64().unwrap_or(100).to_string()),
         ("matchAny".to_owned(), (query["matchAny"] == true).to_string()),
     ];
-    let tags = query["tags"].as_array().into_iter().flatten();
+    // Those of one dashboard are not narrowed by tags.
+    let own = query["type"] == "dashboard";
+    if let Some(uid) = query["dashboardUID"].as_str().filter(|_| own) {
+        asked.push(("dashboardUID".into(), uid.into()));
+    }
+    let tags = query["tags"].as_array().filter(|_| !own).into_iter().flatten();
     asked.extend(tags.filter_map(Value::as_str).map(|tag| ("tags".into(), tag.into())));
     let Json(found) =
         crate::dashboards::annotations::list(person(me), State(pool.clone()), axum::extract::Query(asked))
@@ -440,6 +445,7 @@ pub async fn run_queries(
                 None | Some("" | "randomWalk") => testdata::run(&query, range).await,
                 Some("measurements") => builtin::measurements(org_id, &query),
                 Some("timeRegions") => builtin::regions(&query, range),
+                Some("snapshot") => testdata::snapshot(&query["snapshot"]),
                 Some(other) => Err(format!("The built-in source does not answer {other} queries here")),
             };
             results.insert(ref_id, outcome);

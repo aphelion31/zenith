@@ -3073,3 +3073,7 @@ Logs: result is	日志：结果形式
 Logs: range applies to a time column	日志：时间范围作用于时间列
 Logs: the time column	日志：时间列
 Logs: a basic logs table	日志：基本日志表
+Live measurements: newest messages kept	实时测量：保留的最新消息数
+Annotations: which	注释：范围
+By tags	按标签
+This dashboard's	本仪表板的
