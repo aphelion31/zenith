@@ -8,6 +8,7 @@ use sqlx::PgPool;
 
 use super::{
     Panel, columns, geolayers,
+    standard_look::look,
     tiles::{self, Base},
     vector,
 };
@@ -43,6 +44,7 @@ struct Place {
     spot: bool,
     /// An uploaded picture drawn in place of the mark.
     picture: Option<String>,
+    link: Option<(String, String, bool)>,
 }
 
 #[derive(Template)]
@@ -250,18 +252,31 @@ fn places(panel: &Panel, options: &Options, layer: &Value, style: usize, out: &m
                 lost += 1;
                 continue;
             };
+            let value_field = value;
             let value = value.and_then(|v| columns::number(frame, v, i));
-            let (level, words) = value.map(|v| options.level(v)).unwrap_or_default();
+            let measured = value_field.unwrap_or_default();
+            let dressed = look(panel, options, measured, value, out.len());
+            let mut shown = name.map(|n| columns::text(frame, n, i)).unwrap_or_default();
+            if let Some(title) = &dressed.title {
+                shown = format!("{shown} {title}").trim_start().to_owned();
+            }
             out.push(Place {
-                name: name.map(|n| columns::text(frame, n, i)).unwrap_or_default(),
+                name: shown,
+                link: dressed.link,
                 lat,
                 lon,
                 y: -lat,
                 value,
-                text: value.map_or_else(String::new, |v| options.number(v)),
+                text: value
+                    .map(|v| {
+                        let mapped = options.map(Some(&v.to_string()));
+                        mapped.map_or_else(|| options.number(v), |m| m.0)
+                    })
+                    .or_else(|| options.no_value.clone())
+                    .unwrap_or_default(),
                 radius: 0.0,
-                level: level.class(),
-                words,
+                level: dressed.class,
+                words: dressed.words,
                 style,
                 layer: label.to_owned(),
                 spot: layer["type"] == "heatmap",
@@ -279,7 +294,7 @@ fn places(panel: &Panel, options: &Options, layer: &Value, style: usize, out: &m
 }
 
 pub fn draw(panel: &Panel) -> askama::Result<String> {
-    let options = Options::read(panel.json);
+    let options = Options::read(panel.json).with(panel.frames, panel.page.root.as_deref());
     let mut found = Vec::new();
     let mut layers = Vec::new();
     let mut lost = 0;

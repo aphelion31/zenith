@@ -41,6 +41,7 @@ mod news;
 mod nodegraph;
 mod plot;
 pub(in crate::ui) mod standard;
+mod standard_look;
 mod statushistory;
 mod textrows;
 pub(in crate::ui) mod tiles;

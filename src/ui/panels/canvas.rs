@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use askama::Template;
 use serde_json::{Value, json};
 
-use super::Panel;
+use super::{Panel, standard_look::look};
 use crate::{
     frame::Values,
     ui::{options::Options, table::image_source},
@@ -31,6 +31,7 @@ struct Element {
     image: Option<String>,
     /// Names of the elements it points to.
     to: Vec<String>,
+    link: Option<(String, String, bool)>,
 }
 
 #[derive(Template)]
@@ -74,15 +75,21 @@ fn element(panel: &Panel, options: &Options, item: &Value) -> Element {
         None => config["fixed"].as_str().map(str::to_owned),
     };
     let value = field.and(raw.as_deref()).and_then(|v| v.parse::<f64>().ok());
-    let (mut level, words) = value.map(|v| options.level(v)).unwrap_or_default();
+    let dressed = field.map(|field| look(panel, options, field, value, 0));
+    let mut class = dressed.as_ref().map_or("", |d| d.class);
+    let mut words = dressed.as_ref().map_or_else(String::new, |d| d.words.clone());
+    if let Some(title) = dressed.as_ref().and_then(|d| d.title.as_deref()) {
+        words = format!("{title} {words}").trim_end().to_owned();
+    }
     let text = match field.and_then(|_| options.map(raw.as_deref())) {
         Some(mapped) => {
-            level = mapped.1;
+            class = mapped.1.class();
             mapped.0
         }
         None if field.is_some() => value
             .map(|v| options.number(v))
             .or(raw)
+            .or_else(|| options.no_value.clone())
             .unwrap_or_else(|| "No data".into()),
         None => raw.unwrap_or_default(),
     };
@@ -102,7 +109,8 @@ fn element(panel: &Panel, options: &Options, item: &Value) -> Element {
         y: side("top", 0.0),
         width: side("width", 120.0),
         height: side("height", 48.0),
-        level: level.class(),
+        level: class,
+        link: dressed.and_then(|d| d.link),
         text,
         words,
         to: item["connections"]
@@ -130,7 +138,7 @@ fn flatten<'a>(list: &'a Value, at: (f64, f64), depth: usize, out: &mut Vec<(&'a
 }
 
 pub fn draw(panel: &Panel) -> askama::Result<String> {
-    let options = Options::read(panel.json);
+    let options = Options::read(panel.json).with(panel.frames, panel.page.root.as_deref());
     let stored = &panel.json["options"]["root"]["elements"];
     let problem = if stored.is_string() {
         "The elements are not valid JSON. Fix them in the panel."
