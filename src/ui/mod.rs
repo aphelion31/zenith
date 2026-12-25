@@ -18,6 +18,7 @@ mod explore;
 mod finder;
 mod folders;
 mod git_sync;
+pub(crate) mod i18n;
 mod image;
 mod image_page;
 mod layout;
@@ -254,6 +255,7 @@ fn routes(base: Base) -> Router<AppState> {
         .merge(shared_variables::router())
         .merge(bookmarks::router())
         .fallback(not_found)
+        .layer(middleware::from_fn(i18n::translate))
         .layer(middleware::from_fn_with_state(base.clone(), security))
         .layer(Extension(base))
 }

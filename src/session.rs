@@ -162,11 +162,13 @@ where
             }
             let session = Self::from_token(&PgPool::from_ref(state), token).await?;
             crate::data::signed_in(&session.email);
+            crate::ui::i18n::note(&PgPool::from_ref(state), session.org_id, session.account_id);
             return Ok(session);
         }
         let who = Identity::from_request_parts(parts, state).await?;
         let session = Self::open(&PgPool::from_ref(state), who).await?;
         crate::data::signed_in(&session.email);
+        crate::ui::i18n::note(&PgPool::from_ref(state), session.org_id, session.account_id);
         Ok(session)
     }
 }

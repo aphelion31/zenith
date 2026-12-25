@@ -10,11 +10,11 @@
 <form class="filter" method="get">
   <label for="dashboard">Dashboard</label>
   <select class="select" id="dashboard" name="dashboard">
-    {% for (uid, title) in boards %}<option value="{{ uid }}"{% if *uid == *board %} selected{% endif %}>{{ title }}</option>{% endfor %}
+    {% for (uid, title) in boards %}<option value="{{ uid }}"{% if *uid == *board %} selected{% endif %} translate="no">{{ title }}</option>{% endfor %}
   </select>
   <label for="source">Source</label>
   <select class="select" id="source" name="source">
-    {% for s in sources %}<option value="{{ s.uid }}"{% if s.uid == *source %} selected{% endif %}>{{ s.name }}</option>{% endfor %}
+    {% for s in sources %}<option value="{{ s.uid }}"{% if s.uid == *source %} selected{% endif %} translate="no">{{ s.name }}</option>{% endfor %}
   </select>
   <button class="btn" type="submit">Check</button>
 </form>

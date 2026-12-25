@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{% if uid.is_empty() %}New variable{% else %}{{ f.name }}{% endif %} | Zenith{% endblock %}
+{% block named %} translate="no"{% endblock %}
 {% block content %}
 <p><a class="link" href="{{ shell.base.url("/dashboards/variables") }}">All shared variables</a></p>
 <h1>{% if uid.is_empty() %}New variable{% else %}{{ f.name }}{% endif %}</h1>

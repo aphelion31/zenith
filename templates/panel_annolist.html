@@ -1,11 +1,11 @@
 <figure class="zchart" aria-labelledby="{{ id }}-h">
-  <figcaption><h3 id="{{ id }}-h">{{ title }}</h3></figcaption>
+  <figcaption><h3 id="{{ id }}-h" translate="no">{{ title }}</h3></figcaption>
   {% if notes.is_empty() %}<p class="nodata">No annotations match this panel</p>{% else %}
   <div class="scroll" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
     <ol class="listing">
       {% for n in notes %}
       <li>
-        <p>{% if let Some(url) = n.url %}<a class="link" href="{{ url }}">{{ n.text }}</a>{% else %}{{ n.text }}{% endif %}</p>
+        <p>{% if let Some(url) = n.url %}<a class="link" href="{{ url }}" translate="no">{{ n.text }}</a>{% else %}{{ n.text }}{% endif %}</p>
         <p class="muted">{% if time %}<span data-t="{{ n.t }}" data-dated>{{ n.at }}</span> {% endif %}{% if !n.user.is_empty() %}by {{ n.user }} {% endif %}{% for tag in n.tags %}<span class="badge" data-variant="outline">{{ tag }}</span> {% endfor %}</p>
       </li>
       {% endfor %}

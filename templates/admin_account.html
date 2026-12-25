@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% block title %}{{ account.name }} | Zenith{% endblock %}
+{% block named %} translate="no"{% endblock %}
 {% block content %}
 <p><a class="link" href="{{ shell.base.url("/admin/service-accounts") }}">Back to service accounts</a></p>
-<h1>{{ account.name }}</h1>
+<h1 translate="no">{{ account.name }}</h1>
 {% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
 {% if !key.is_empty() %}
 <div class="note" role="status">
@@ -17,14 +18,14 @@
 <ul class="boards">
   {% for t in tokens %}
   <li class="wrap">
-    <div><strong>{{ t.name }}</strong><p class="muted">
+    <div><strong translate="no">{{ t.name }}</strong><p class="muted">
       <span>{% if t.has_expired %}Expired{% elif let Some(end) = t.expiration %}Ends {{ end }}{% else %}No end{% endif %}</span>
       <span>{% if let Some(used) = t.last_used_at %}Last used {{ used }}{% else %}Never used{% endif %}</span>
     </p></div>
     {% if can_edit %}
     <form method="post">
       <input type="hidden" name="token" value="{{ t.id }}">
-      <button class="btn" data-variant="ghost" type="submit" name="action" value="revoke">Revoke<span class="sr-only"> {{ t.name }}</span></button>
+      <button class="btn" data-variant="ghost" type="submit" name="action" value="revoke">Revoke<span class="sr-only" translate="no"> {{ t.name }}</span></button>
     </form>
     {% endif %}
   </li>

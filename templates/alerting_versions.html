@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{% if deleted %}Deleted rules{% else %}Versions of {{ title }}{% endif %} | Zenith{% endblock %}
+{% block named %} translate="no"{% endblock %}
 {% block content %}
 <p><a class="link" href="{{ back }}">{% if deleted %}All alerts{% else %}Back to the rule{% endif %}</a></p>
 <h1>{% if deleted %}Deleted rules{% else %}Versions of {{ title }}{% endif %}</h1>
@@ -12,14 +13,14 @@
   <li>
     <div>
       <strong>{% if deleted %}{{ row.title }}{% else %}{% if let Some(when) = row.when %}<time data-t="{{ when.t }}" data-full>{{ when.text }}</time>{% endif %}{% endif %}</strong>
-      <div class="muted">{{ row.about }}</div>
+      <div class="muted" translate="no">{{ row.about }}</div>
       {% if deleted %}{% if let Some(when) = row.when %}<div class="muted">Deleted <time data-t="{{ when.t }}" data-full>{{ when.text }}</time></div>{% endif %}{% endif %}
     </div>
     {% if row.restore %}
     <form class="row-actions" method="post" action="{{ action }}">
       {% if deleted %}<input type="hidden" name="uid" value="{{ row.uid }}">{% endif %}
       <input type="hidden" name="at" value="{{ row.at }}">
-      <button class="btn" data-variant="outline" type="submit">{% if deleted %}Restore{% else %}Go back to this{% endif %}<span class="sr-only"> {{ row.title }}</span></button>
+      <button class="btn" data-variant="outline" type="submit">{% if deleted %}Restore{% else %}Go back to this{% endif %}<span class="sr-only" translate="no"> {{ row.title }}</span></button>
     </form>
     {% endif %}
   </li>

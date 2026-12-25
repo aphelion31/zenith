@@ -1317,7 +1317,7 @@ config	users.allow_sign_up	n/a	No sign-up, invitation or email verification: Orb
 config	users.auto_assign_org	done
 config	users.auto_assign_org_id	done
 config	users.auto_assign_org_role	done
-config	users.default_language	todo	Missing: other interface languages
+config	users.default_language	todo	Works with detect, English and Indonesian. Missing: the other interface languages
 config	users.default_theme	done
 config	users.external_manage_info	n/a	Users are managed in Orbit, Zenith has no invite page to redirect
 config	users.external_manage_link_name	n/a	Users are managed in Orbit, Zenith has no invite page to redirect

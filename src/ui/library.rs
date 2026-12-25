@@ -124,6 +124,8 @@ struct Profile {
     name: String,
     teams: Vec<String>,
     theme: String,
+    language: String,
+    languages: Vec<(&'static str, &'static str)>,
     timezone: String,
     week_start: String,
     home: String,
@@ -148,6 +150,8 @@ async fn profile_page(base: Base, shell: Shell, me: Session, pool: PgPool, refus
         name: me.name,
         teams: list_of(&teams).iter().map(|t| text(&t["name"])).collect(),
         theme: text(&chosen["theme"]),
+        language: text(&chosen["language"]),
+        languages: super::i18n::choices("The default of your team or org"),
         timezone: text(&chosen["timezone"]),
         week_start: text(&chosen["weekStart"]),
         home: text(&chosen["homeDashboardUID"]),
@@ -188,6 +192,7 @@ async fn edit_profile(me: Session, pool: PgPool, form: &HashMap<String, String>)
     }
     let new = input(json!({
         "theme": field(form, "theme"),
+        "language": field(form, "language"),
         "timezone": field(form, "timezone"),
         "weekStart": field(form, "weekStart"),
         "homeDashboardUID": field(form, "home"),

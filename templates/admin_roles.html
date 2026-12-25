@@ -12,7 +12,7 @@
   {% for r in roles %}
   <li><div>
     <a class="board" href="{{ shell.base.url("/admin/roles/") }}{{ r.uid }}">{% if r.display_name.is_empty() %}{{ r.name }}{% else %}{{ r.display_name }}{% endif %}</a>
-    <p class="muted"><span>{{ r.description }}</span>{% if r.global %}<span>Every org</span>{% endif %}</p>
+    <p class="muted"><span translate="no">{{ r.description }}</span>{% if r.global %}<span>Every org</span>{% endif %}</p>
   </div></li>
   {% endfor %}
 </ul>

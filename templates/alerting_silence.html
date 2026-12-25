@@ -27,7 +27,7 @@
 {% if alerts.is_empty() %}<p class="muted">None. It still applies to alerts that start later.</p>
 {% else %}
 <ul class="boards">
-  {% for a in alerts %}<li><div><strong>{{ a.name }}</strong><p class="muted">{{ a.labels }}</p></div></li>{% endfor %}
+  {% for a in alerts %}<li><div><strong translate="no">{{ a.name }}</strong><p class="muted" translate="no">{{ a.labels }}</p></div></li>{% endfor %}
 </ul>
 {% endif %}
 {% endif %}

@@ -2,7 +2,7 @@
 {% block title %}Snapshot | Zenith{% endblock %}
 {% block content %}
 <p><a class="link" href="{{ shell.base.url("/dashboard/snapshots") }}">Back to snapshots</a></p>
-<h1>{{ title }}</h1>
+<h1 translate="no">{{ title }}</h1>
 <p class="muted">Taken {{ created }}. This is the stored copy, it does not change with the dashboard.</p>
 {% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
 <pre class="mono stored" tabindex="0">{{ json }}</pre>

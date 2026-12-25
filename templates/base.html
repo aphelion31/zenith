@@ -7,7 +7,7 @@
   <meta name="color-scheme" content="light dark">
   <meta name="robots" content="noindex, nofollow">
   <script src="{{ shell.base.asset("theme.js") }}"{% if let Some(hash) = shell.base.integrity("theme.js") %} integrity="{{ hash }}" crossorigin="anonymous"{% endif %}></script>
-  <title>{% block title %}Zenith{% endblock %}</title>
+  <title{% block named %}{% endblock %}>{% block title %}Zenith{% endblock %}</title>
   <link rel="icon" type="image/svg+xml" href="{{ shell.base.asset("zenith-mark.svg") }}">
   <link rel="stylesheet" href="{{ shell.base.asset("basecoat.min.css") }}"{% if let Some(hash) = shell.base.integrity("basecoat.min.css") %} integrity="{{ hash }}" crossorigin="anonymous"{% endif %}>
   <link rel="stylesheet" href="{{ shell.base.asset("app.css") }}"{% if let Some(hash) = shell.base.integrity("app.css") %} integrity="{{ hash }}" crossorigin="anonymous"{% endif %}>
@@ -32,10 +32,10 @@
     {% endif %}{% endfor %}
   </nav>
   <details class="orgs">
-    <summary class="btn" data-variant="outline"><span class="sr-only">Switch org, current: </span><span class="name">{{ user.org_name }}</span></summary>
+    <summary class="btn" data-variant="outline"><span class="sr-only">Switch org, current: </span><span class="name" translate="no">{{ user.org_name }}</span></summary>
     <ul>
       {% for org in user.orgs %}
-      <li><button type="button" hx-post="{{ shell.base.url("/api/user/using/") }}{{ org.org_id }}" hx-swap="none" data-reload{% if org.org_id == user.org_id %} aria-current="true"{% endif %}><span class="name">{{ org.name }}</span><span class="muted">{{ org.role }}</span></button></li>
+      <li><button type="button" hx-post="{{ shell.base.url("/api/user/using/") }}{{ org.org_id }}" hx-swap="none" data-reload{% if org.org_id == user.org_id %} aria-current="true"{% endif %}><span class="name" translate="no">{{ org.name }}</span><span class="muted">{{ org.role }}</span></button></li>
       {% endfor %}
     </ul>
   </details>
@@ -45,7 +45,7 @@
 </header>
 {% if let Some(user) = shell.user %}{% if !user.pins.is_empty() %}
 <nav class="pins" aria-label="Bookmarks">
-  {% for (url, name) in user.pins %}<a class="link" href="{{ shell.base.url(url) }}">{{ name }}</a>{% endfor %}
+  {% for (url, name) in user.pins %}<a class="link" href="{{ shell.base.url(url) }}" translate="no">{{ name }}</a>{% endfor %}
 </nav>
 {% endif %}{% endif %}
 {% endblock %}
@@ -54,7 +54,7 @@
   {% block content %}{% endblock %}
 </main>
 {% if let Some(user) = shell.user %}
-<footer class="muted">Signed in as <a class="link" href="{{ shell.base.url("/profile") }}">{{ user.email }}</a>. <a class="link" href="{{ shell.base.url("/bookmarks") }}">Menu and bookmarks</a></footer>
+<footer class="muted">Signed in as <a class="link" href="{{ shell.base.url("/profile") }}" translate="no">{{ user.email }}</a>. <a class="link" href="{{ shell.base.url("/bookmarks") }}">Menu and bookmarks</a></footer>
 {% endif %}
 </body>
 </html>

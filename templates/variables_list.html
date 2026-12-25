@@ -11,7 +11,7 @@
 <ul class="boards">
   {% for v in variables %}
   <li><div>
-    {% if can_edit %}<a class="board" href="{{ shell.base.url("/dashboards/variables/edit/") }}{{ v.uid }}">{{ v.name }}</a>{% else %}<h2>{{ v.name }}</h2>{% endif %}
+    {% if can_edit %}<a class="board" href="{{ shell.base.url("/dashboards/variables/edit/") }}{{ v.uid }}" translate="no">{{ v.name }}</a>{% else %}<h2 translate="no">{{ v.name }}</h2>{% endif %}
     <p class="muted">{% if !v.folder.is_empty() %}<span>In {{ v.folder }}</span>{% endif %}<span>Dashboards using it: {{ v.used }}</span></p>
   </div></li>
   {% endfor %}
@@ -22,7 +22,7 @@
 <ul class="boards">
   {% for (id, name, titles) in repeated %}
   <li><div>
-    <h3>{{ name }}</h3>
+    <h3 translate="no">{{ name }}</h3>
     <p class="muted">{{ titles }}</p>
     <form method="post" action="{{ shell.base.url("/dashboards/variables/promote") }}">
       <input type="hidden" name="cluster" value="{{ id }}">

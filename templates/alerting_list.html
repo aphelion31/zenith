@@ -43,17 +43,17 @@
       {% for r in g.rules %}
       <li>
         <div>
-          <a class="board" href="{{ shell.base.url("/alerting/rules/") }}{{ r.uid|urlencode_strict }}">{{ r.title }}</a>
+          <a class="board" href="{{ shell.base.url("/alerting/rules/") }}{{ r.uid|urlencode_strict }}" translate="no">{{ r.title }}</a>
           <p><span class="status is-{{ r.status.state }}">{{ r.status.label }}</span>{% if r.recording %}<span class="tag">Records a metric</span>{% endif %}{% if !r.status.trouble.is_empty() %}<span class="muted">{{ r.status.trouble }}</span>{% endif %}</p>
         </div>
         {% if g.can_edit %}
         <div class="row-actions">
           <form method="post" action="{{ shell.base.url("/alerting/rules/") }}{{ r.uid|urlencode_strict }}/pause?{{ keep }}">
             <input type="hidden" name="paused" value="{% if r.paused %}false{% else %}true{% endif %}">
-            <button class="btn" data-variant="outline" type="submit">{% if r.paused %}Resume{% else %}Pause{% endif %}<span class="sr-only"> {{ r.title }}</span></button>
+            <button class="btn" data-variant="outline" type="submit">{% if r.paused %}Resume{% else %}Pause{% endif %}<span class="sr-only" translate="no"> {{ r.title }}</span></button>
           </form>
           <details class="confirm">
-            <summary class="btn" data-variant="ghost">Delete<span class="sr-only"> {{ r.title }}</span></summary>
+            <summary class="btn" data-variant="ghost">Delete<span class="sr-only" translate="no"> {{ r.title }}</span></summary>
             <form method="post" action="{{ shell.base.url("/alerting/rules/") }}{{ r.uid|urlencode_strict }}/delete?{{ keep }}">
               <button class="btn" data-variant="destructive" type="submit">Yes, delete this rule</button>
             </form>
@@ -74,8 +74,8 @@
       {% for a in firing %}
       <li>
         <div>
-          <strong>{{ a.name }}</strong>
-          {% if !a.summary.is_empty() %}<p>{{ a.summary }}</p>{% endif %}
+          <strong translate="no">{{ a.name }}</strong>
+          {% if !a.summary.is_empty() %}<p translate="no">{{ a.summary }}</p>{% endif %}
           <p class="muted">{% if let Some(since) = a.since %}<span>Since <time data-t="{{ since.t }}" data-full>{{ since.text }}</time></span>{% endif %}{% if a.silenced %}<span class="tag">Silenced</span>{% endif %}</p>
         </div>
       </li>
