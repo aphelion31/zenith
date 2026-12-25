@@ -99,6 +99,8 @@ pub struct Mqtt {
 }
 
 #[derive(Debug)]
+// Built once per notification and sent at once, the size of the variants does not matter.
+#[allow(clippy::large_enum_variant)]
 pub enum Outgoing {
     Http(Request),
     /// WeChat Work hands out a short-lived token first.
