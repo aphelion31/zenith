@@ -14,6 +14,7 @@ pub mod evaluator;
 pub mod export;
 pub mod external;
 pub mod groups;
+pub mod inhibitions;
 mod loki;
 pub mod mute_timings;
 pub mod notification;
@@ -51,6 +52,14 @@ pub async fn provision_removal(me: Session, pool: PgPool, kind: &str, key: &str)
         "rule" => rules::remove(me, state, path).await,
         "contact" => contact_points::remove(me, state, path).await,
         "mute" => mute_timings::remove(me, state, path).await,
+        "inhibition" => {
+            sqlx::query("DELETE FROM inhibition_rule WHERE org_id = $1 AND name = $2")
+                .bind(me.org_id)
+                .bind(key)
+                .execute(&state.0)
+                .await?;
+            Ok(StatusCode::NO_CONTENT)
+        }
         "template" => templates::remove(me, state, path, Default::default()).await,
         _ => policies::reset(me, state).await.map(|(status, _)| status),
     };

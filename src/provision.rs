@@ -79,6 +79,8 @@ pub async fn run(pool: &PgPool, secret: &Secret, kind: Kind) -> Vec<String> {
                 "deleteContactPoints",
                 "deleteMuteTimes",
                 "deleteTemplates",
+                "deleteInhibitionRules",
+                "inhibitionRules",
                 "muteTimes",
                 "templates",
                 "contactPoints",
@@ -108,6 +110,10 @@ pub async fn run(pool: &PgPool, secret: &Secret, kind: Kind) -> Vec<String> {
                     (Kind::Alerting, "deleteContactPoints") => delete(pool, org_id, "contact", &entry["uid"]).await,
                     (Kind::Alerting, "deleteMuteTimes") => delete(pool, org_id, "mute", &entry["name"]).await,
                     (Kind::Alerting, "deleteTemplates") => delete(pool, org_id, "template", &entry["name"]).await,
+                    (Kind::Alerting, "deleteInhibitionRules") => {
+                        delete(pool, org_id, "inhibition", &entry["name"]).await
+                    }
+                    (Kind::Alerting, "inhibitionRules") => inhibition(pool, secret, org_id, entry).await,
                     (Kind::Alerting, "templates") => template(pool, secret, org_id, entry).await,
                     (Kind::Alerting, "muteTimes") => mute_timing(pool, secret, org_id, entry).await,
                     (Kind::Alerting, "contactPoints") => contact_point(pool, secret, org_id, entry).await,
@@ -270,6 +276,9 @@ async fn due(pool: &PgPool, kind: Kind, org_id: i64, uid: &str, tag: &[u8]) -> a
                 "SELECT EXISTS (SELECT 1 FROM contact_point WHERE org_id = $1 AND 'contact:' || uid = $2)"
             }
             Some(("mute", _)) => "SELECT EXISTS (SELECT 1 FROM mute_timing WHERE org_id = $1 AND 'mute:' || name = $2)",
+            Some(("inhibition", _)) => {
+                "SELECT EXISTS (SELECT 1 FROM inhibition_rule WHERE org_id = $1 AND 'inhibition:' || name = $2)"
+            }
             Some(("template", _)) => {
                 "SELECT EXISTS (SELECT 1 FROM notification_template WHERE org_id = $1 AND 'template:' || name = $2)"
             }
@@ -562,6 +571,20 @@ async fn template(pool: &PgPool, secret: &Secret, org_id: i64, entry: &Value) ->
         let me = system(pool, org_id).await?;
         alerting::provision_template(me, pool.clone(), name, body).await?;
         alerting::provenance::mark(pool, org_id, "template", &[name.to_owned()], "file", "").await?;
+        record(pool, Kind::Alerting, org_id, &key, &tag).await?;
+    }
+    Ok(())
+}
+
+async fn inhibition(pool: &PgPool, secret: &Secret, org_id: i64, entry: &Value) -> anyhow::Result<()> {
+    let name = entry["name"]
+        .as_str()
+        .filter(|name| !name.is_empty())
+        .ok_or_else(|| anyhow::anyhow!("an inhibition rule needs a name"))?;
+    let key = format!("inhibition:{name}");
+    let tag = secret.tag(entry.to_string().as_bytes());
+    if due(pool, Kind::Alerting, org_id, &key, &tag).await? {
+        alerting::inhibitions::provision(pool, org_id, name, entry).await?;
         record(pool, Kind::Alerting, org_id, &key, &tag).await?;
     }
     Ok(())

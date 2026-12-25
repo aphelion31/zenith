@@ -16,7 +16,7 @@ use sqlx::{PgPool, types::Json};
 
 use super::{deliveries, external};
 use super::{
-    mute_timings,
+    inhibitions, mute_timings,
     notification::{Alert, Notification, Status},
     policies,
     routing::{Labels, Route},
@@ -53,6 +53,8 @@ pub struct Active {
     pub alert: Alert,
     /// The silences that hold it back.
     pub silences: Vec<String>,
+    /// The inhibition rules that hold it back.
+    pub inhibitions: Vec<String>,
     /// The rule names its own contact point and skips the policies.
     own: Option<Route>,
     /// The named policy tree of the rule, empty for the default one.
@@ -119,6 +121,7 @@ pub async fn active(pool: &PgPool, viewer: Option<&Session>) -> Result<BTreeMap<
         found.entry(org_id).or_default().push(Active {
             alert,
             silences: Vec::new(),
+            inhibitions: Vec::new(),
             own: rule.route(),
             tree: rule.tree().to_owned(),
         });
@@ -223,7 +226,7 @@ fn decide(stored: &Stored, group: &Group, burning: &HashSet<&str>, now: DateTime
     let firing: Vec<&Alert> = group
         .alerts
         .values()
-        .filter(|one| group.external || one.silences.is_empty())
+        .filter(|one| group.external || one.silences.is_empty() && one.inhibitions.is_empty())
         .map(|one| &one.alert)
         .collect();
     let resolved: Vec<Alert> = stored
@@ -302,6 +305,7 @@ where
     let mut messages = Vec::new();
     for (org_id, mut alerts) in orgs {
         silences::apply(pool, org_id, now, &mut alerts).await?;
+        inhibitions::apply(pool, org_id, &mut alerts).await?;
         for (stored, message) in plan(pool, org_id, &alerts, now, &root_url).await? {
             match message {
                 Some(message) => messages.push((stored, message)),
@@ -765,6 +769,21 @@ mod tests {
             round(&pool, 900).await,
             told(Status::Firing, &["a:Resolved", "b:Firing", "c:Firing"])
         );
+    }
+
+    #[sqlx::test]
+    async fn an_inhibited_alert_is_not_told_while_its_source_fires(pool: PgPool) {
+        setup(&pool, json!({})).await;
+        let rule = json!({
+            "source_matchers": [{ "label": "host", "value": "a" }],
+            "target_matchers": [{ "label": "host", "type": "!=", "value": "a" }],
+        });
+        crate::alerting::inhibitions::provision(&pool, 1, "a-first", &rule)
+            .await
+            .unwrap();
+        fire(&pool, &["a", "b"]).await;
+        assert_eq!(round(&pool, 0).await, Vec::new());
+        assert_eq!(round(&pool, 31).await, told(Status::Firing, &["a"]));
     }
 
     #[sqlx::test]
