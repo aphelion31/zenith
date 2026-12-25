@@ -15,12 +15,13 @@ pub(super) const GRAFANA: &str = "-- Grafana --";
 const BUILT_IN: &str = "datasource";
 
 /// The query types the built-in source answers. Empty adds none.
-const GRAFANA_TYPES: [(&str, &str); 5] = [
+const GRAFANA_TYPES: [(&str, &str); 6] = [
     ("randomWalk", "Random walk"),
     ("measurements", "Live measurements of a channel"),
     ("search", "Search dashboards and folders"),
     ("annotations", "Annotations"),
     ("timeRegions", "Time regions"),
+    ("snapshot", "Saved snapshot"),
 ];
 
 /// Every source the panel can name: the stored ones, the dashboard's source variables as

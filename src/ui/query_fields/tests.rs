@@ -261,8 +261,11 @@ async fn stub() -> (String, Seen) {
                     "columns": ["time", "value"], "values": [[1700000000000_i64, 1]] }] }] });
             }
             // Graphite and OpenTSDB answer a list of series or events.
-            if uri.path().ends_with("/render") || uri.path().ends_with("/api/query") {
+            if uri.path().ends_with("/render") {
                 answer = json!([]);
+            }
+            if uri.path().ends_with("/api/query") {
+                answer = json!([{ "metric": "cpu", "tags": { "host": "a" }, "dps": { "1700000000": 1 } }]);
             }
             if uri.path().ends_with("/events/get_data") {
                 answer = json!([{ "when": 1700000000, "what": "w", "tags": ["a"], "data": "d" }]);
@@ -376,7 +379,9 @@ async fn every_done_query_field_has_a_box_and_an_effect(pool: PgPool) {
         }
         let (kind, path) = (columns[0], columns[1]);
         let mut boxes = fields(kind).iter().chain(variable_fields(kind));
-        if !boxes.any(|field| field.0 == path) {
+        // The built-in source draws its query type outside the table of boxes.
+        let drawn = kind == "-- Grafana --" && path == "queryType";
+        if !drawn && !boxes.any(|field| field.0 == path) {
             idle.push(format!("no box: {line}"));
             continue;
         }
