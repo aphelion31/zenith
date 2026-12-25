@@ -3,36 +3,36 @@
 # (note says why). `with` holds the options it needs, set before it. A note that starts with
 # "no box:" says why the editor needs none. Checked by src/ui/dashboards/option_tests.rs.
 # panel	option	state	tries	with	note
-alertlist	options.alertInstanceLabelFilter	todo	[true, false, 1, 40, "zz"]	{}	
-alertlist	options.alertName	todo	[true, false, 1, 40, "zz"]	{}	
-alertlist	options.dashboardAlerts	todo	[true, false, 1, 40, "zz"]	{}	
-alertlist	options.datasource	todo	[true, false, 1, 40, "zz"]	{}	
-alertlist	options.folder	todo	[true, false, 1, 40, "zz"]	{}	
-alertlist	options.groupBy	todo	[true, false, 1, 40, "zz"]	{}	
-alertlist	options.groupMode	todo	[true, false, 1, 40, "zz"]	{}	
-alertlist	options.maxItems	todo	[true, false, 1, 40, "zz"]	{}	
-alertlist	options.showInactiveAlerts	todo	[true, false, 1, 40, "zz"]	{}	
-alertlist	options.sortOrder	todo	[true, false, 1, 40, "zz"]	{}	
-alertlist	options.statColorMode	todo	[true, false, 1, 40, "zz"]	{}	
-alertlist	options.statThresholds	todo	[true, false, 1, 40, "zz"]	{}	
-alertlist	options.statValueMappings	todo	[true, false, 1, 40, "zz"]	{}	
-alertlist	options.stateFilter.error	todo	[true, false, 1, 40, "zz"]	{}	
-alertlist	options.stateFilter.firing	todo	[true, false, 1, 40, "zz"]	{}	
-alertlist	options.stateFilter.noData	todo	[true, false, 1, 40, "zz"]	{}	
-alertlist	options.stateFilter.normal	todo	[true, false, 1, 40, "zz"]	{}	
-alertlist	options.stateFilter.pending	todo	[true, false, 1, 40, "zz"]	{}	
-alertlist	options.stateFilter.recovering	todo	[true, false, 1, 40, "zz"]	{}	
-alertlist	options.viewMode	todo	[true, false, 1, 40, "zz"]	{}	
-annolist	options.limit	todo	[0, 1, 3, 40]	{}	
-annolist	options.navigateAfter	todo	["zz", "max", "1h"]	{}	
-annolist	options.navigateBefore	todo	["zz", "max", "1h"]	{}	
-annolist	options.navigateToPanel	todo	[true, false]	{}	
-annolist	options.onlyFromThisDashboard	todo	[true, false]	{}	
-annolist	options.onlyInTimeRange	todo	[true, false]	{}	
-annolist	options.showTags	todo	[true, false]	{}	
-annolist	options.showTime	todo	[true, false]	{}	
-annolist	options.showUser	todo	[true, false]	{}	
-annolist	options.tags	todo	[["zz"], ["max"], ["1h"]]	{}	
+alertlist	options.alertInstanceLabelFilter	todo	["{team=\"db\"}"]	{}	
+alertlist	options.alertName	todo	["zzrule"]	{}	
+alertlist	options.dashboardAlerts	todo	[true]	{}	
+alertlist	options.datasource	todo	["nothing"]	{}	
+alertlist	options.folder	todo	[{"uid": "nothing"}]	{}	
+alertlist	options.groupBy	todo	[["team"]]	{"options.groupMode": "custom"}	
+alertlist	options.groupMode	todo	["custom"]	{"options.groupBy": ["team"]}	
+alertlist	options.maxItems	todo	[1]	{}	
+alertlist	options.showInactiveAlerts	todo	[true]	{}	
+alertlist	options.sortOrder	todo	[2, 3, 4, 5]	{}	
+alertlist	options.statColorMode	todo	["background", "none"]	{"options.viewMode": "stat", "options.statThresholds": {"steps": [{"color": "red", "value": 0}]}}	
+alertlist	options.statThresholds	todo	[{"steps": [{"color": "red", "value": 0}]}]	{"options.viewMode": "stat"}	
+alertlist	options.statValueMappings	todo	[[{"type": "range", "options": {"from": 0, "to": 1000, "result": {"text": "zzmany", "color": "red"}}}]]	{"options.viewMode": "stat"}	
+alertlist	options.stateFilter.error	todo	[false]	{}	
+alertlist	options.stateFilter.firing	todo	[false]	{}	
+alertlist	options.stateFilter.noData	todo	[true]	{}	
+alertlist	options.stateFilter.normal	todo	[true]	{}	
+alertlist	options.stateFilter.pending	todo	[false]	{}	
+alertlist	options.stateFilter.recovering	todo	[true]	{}	
+alertlist	options.viewMode	todo	["stat"]	{}	
+annolist	options.limit	todo	[1]	{}	
+annolist	options.navigateAfter	todo	["1h"]	{}	
+annolist	options.navigateBefore	todo	["1h"]	{}	
+annolist	options.navigateToPanel	todo	[false]	{}	
+annolist	options.onlyFromThisDashboard	todo	[true]	{}	
+annolist	options.onlyInTimeRange	todo	[true]	{}	
+annolist	options.showTags	todo	[false]	{}	
+annolist	options.showTime	todo	[false]	{}	
+annolist	options.showUser	todo	[false]	{}	
+annolist	options.tags	todo	[["max"]]	{}	
 barchart	fieldConfig.defaults.actions	todo	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
 barchart	fieldConfig.defaults.color.fixedColor	todo	["red"]	{}	
 barchart	fieldConfig.defaults.color.mode	done	["fixed"]	{}	
@@ -311,13 +311,13 @@ canvas	options.showAdvancedTypes	todo	[true, false]	{}
 canvas	options.tooltip.disableForOneClick	todo	[true, false]	{}	
 canvas	options.tooltip.mode	todo	["multi", "none", "single"]	{}	
 canvas	options.zoomToContent	todo	[true, false]	{}	
-dashlist	options.folderId	todo	[0, 1, 3, 40]	{}	
+dashlist	options.folderId	todo	[999999]	{}	
 dashlist	options.folderUID	done	["zz"]	{}	
-dashlist	options.includeVars	todo	[true, false]	{}	
-dashlist	options.keepTime	todo	[true, false]	{}	
-dashlist	options.maxItems	todo	[0, 1, 3, 40]	{}	
+dashlist	options.includeVars	todo	[true]	{}	
+dashlist	options.keepTime	todo	[true]	{}	
+dashlist	options.maxItems	todo	[1]	{}	
 dashlist	options.query	done	["zz"]	{}	
-dashlist	options.showFolderNames	todo	[true, false]	{}	
+dashlist	options.showFolderNames	todo	[false]	{}	
 dashlist	options.showHeadings	done	[false]	{}	
 dashlist	options.showRecentlyViewed	done	[true]	{}	
 dashlist	options.showSearch	done	[false]	{}	
