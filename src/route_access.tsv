@@ -57,6 +57,22 @@ DELETE	/api/annotations/{id}	editor
 GET	/api/annotations/{id}	member
 PATCH	/api/annotations/{id}	editor
 PUT	/api/annotations/{id}	editor
+GET	/api/convert/api/prom/rules	member
+POST	/api/convert/api/prom/rules	editor
+DELETE	/api/convert/api/prom/rules/{namespace}	editor
+GET	/api/convert/api/prom/rules/{namespace}	member
+POST	/api/convert/api/prom/rules/{namespace}	editor	{"groups":[]}
+DELETE	/api/convert/api/prom/rules/{namespace}/{group}	editor
+GET	/api/convert/api/prom/rules/{namespace}/{group}	member
+POST	/api/convert/api/v1/alerts	editor	{"alertmanager_config":"route:\n  receiver: mk\nreceivers:\n- name: mk\n"}
+POST	/api/convert/api/v1/alerts/{identifier}/promote	editor
+GET	/api/convert/prometheus/config/v1/rules	member
+POST	/api/convert/prometheus/config/v1/rules	editor
+DELETE	/api/convert/prometheus/config/v1/rules/{namespace}	editor
+GET	/api/convert/prometheus/config/v1/rules/{namespace}	member
+POST	/api/convert/prometheus/config/v1/rules/{namespace}	editor	{"groups":[]}
+DELETE	/api/convert/prometheus/config/v1/rules/{namespace}/{group}	editor
+GET	/api/convert/prometheus/config/v1/rules/{namespace}/{group}	member
 GET	/api/custom/apis	member
 POST	/api/custom/apis	admin
 DELETE	/api/custom/apis/{api}	admin

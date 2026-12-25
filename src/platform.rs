@@ -849,7 +849,7 @@ fn switched_off(path: &str, off: &[&str]) -> bool {
             "/api/v1/provisioning/policies",
             "/api/v1/provisioning/templates",
             "/api/v1/rules",
-            "/convert/",
+            "/api/convert/",
         ]
         .iter()
         .any(|prefix| path.starts_with(prefix)),

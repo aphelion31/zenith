@@ -1073,7 +1073,7 @@ async fn a_rule_names_the_policy_tree_its_alerts_go_through(pool: PgPool) {
 async fn an_alertmanager_configuration_is_imported_through_the_conversion_api(pool: PgPool) {
     let config = "route: { receiver: team }\nreceivers: [{ name: team, webhook_configs: [{ url: 'http://x.test' }] }]";
     let body = json!({ "alertmanager_config": config });
-    let path = "/convert/api/v1/alerts";
+    let path = "/api/convert/api/v1/alerts";
     // Without a matcher or a name there is nothing to pick the policy by.
     assert_eq!(call(&pool, "POST", path, ADMIN, Some(body.clone())).await.0, 400);
     let request = json!({ "alertmanager_config": config, "template_files": { "a": "b" } });

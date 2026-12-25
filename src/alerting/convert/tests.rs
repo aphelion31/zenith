@@ -6,8 +6,8 @@ use super::*;
 use crate::{sso, tests::call};
 
 const ADMIN: Option<&str> = Some("superadmin");
-const MIMIR: &str = "/convert/prometheus/config/v1/rules";
-const COMPAT: &str = "/convert/api/prom/rules";
+const MIMIR: &str = "/api/convert/prometheus/config/v1/rules";
+const COMPAT: &str = "/api/convert/api/prom/rules";
 const FILE: &str = r#"
 name: hosts
 interval: 2m
@@ -352,7 +352,7 @@ async fn an_imported_alertmanager_file_is_read_only_until_promoted(pool: PgPool)
     let config = "route: { receiver: team }\nreceivers: [{ name: team, webhook_configs: [{ url: 'http://x.test' }] }]";
     let body = json!({ "alertmanager_config": config }).to_string();
     let headers = [("x-grafana-alerting-config-identifier", "old")];
-    let (status, reply) = send(&pool, "POST", "/convert/api/v1/alerts", &headers, &body).await;
+    let (status, reply) = send(&pool, "POST", "/api/convert/api/v1/alerts", &headers, &body).await;
     assert_eq!(status, 202, "{reply}");
     let points = "/api/v1/provisioning/contact-points";
     let found = call(&pool, "GET", points, ADMIN, None).await.1;
@@ -362,7 +362,7 @@ async fn an_imported_alertmanager_file_is_read_only_until_promoted(pool: PgPool)
         .await
         .unwrap();
     assert_eq!(routes, [("__grafana_managed_route__=old".to_owned(), "old".to_owned())]);
-    let promote = "/convert/api/v1/alerts/old/promote";
+    let promote = "/api/convert/api/v1/alerts/old/promote";
     assert_eq!(send(&pool, "POST", promote, &[], "").await.0, 202);
     assert_eq!(call(&pool, "GET", points, ADMIN, None).await.1[0]["provenance"], "");
     assert_eq!(send(&pool, "POST", promote, &[], "").await.0, 404);
