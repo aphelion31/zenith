@@ -25,7 +25,7 @@ chrono = { version = "0.4", default-features = false, features = ["alloc", "cloc
 chrono-tz = "0.10"
 csv = "1"
 flate2 = "1"
-futures-util = { version = "0.3", default-features = false, features = ["alloc"] }
+futures-util = { version = "0.3", default-features = false, features = ["alloc", "sink"] }
 getrandom = "0.3"
 hex = "0.4"
 hmac = "0.12"
