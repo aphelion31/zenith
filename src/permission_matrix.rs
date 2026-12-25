@@ -114,7 +114,9 @@ fn routes() -> BTreeSet<(String, String)> {
 async fn ask(pool: &PgPool, method: &str, path: &str, who: Option<&str>, body: &Value) -> (u16, String) {
     let mut request = Request::builder().method(method).uri(path).header(
         header::CONTENT_TYPE,
-        if path.starts_with("/api/") {
+        if path == "/reports/settings" {
+            "multipart/form-data; boundary=x"
+        } else if path.starts_with("/api/") {
             "application/json"
         } else {
             "application/x-www-form-urlencoded"
