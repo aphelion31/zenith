@@ -216,10 +216,15 @@ pub fn draw(out: &mut String, kind: &str, title: &str, html: &str, paint: &Paint
     let drawn = match kind {
         "trend" | "xychart" | "candlestick" => {
             let height = (h - 44.0).max(1.0);
-            let drawn = place(&mut body, html, "canvas", (x + 56.0, y, w - 56.0, height));
+            // The page gives the width in em, a letter here is 12 pixels high.
+            let axis = svg_of(html, "y-axis")
+                .and_then(|(tag, _)| attr(tag, "width")?.strip_suffix("em")?.parse::<f64>().ok())
+                .map_or(48.0, |em| (em * 12.0).max(48.0));
+            let left = axis + 8.0;
+            let drawn = place(&mut body, html, "canvas", (x + left, y, w - left, height));
             if drawn {
-                place(&mut body, html, "y-axis", (x, y, 48.0, height));
-                place(&mut body, html, "x-axis", (x + 56.0, y + height, w - 56.0, 22.0));
+                place(&mut body, html, "y-axis", (x, y, axis, height));
+                place(&mut body, html, "x-axis", (x + left, y + height, w - left, 22.0));
                 let legend = html
                     .split_once("<ul class=\"legend\">")
                     .and_then(|p| p.1.split_once("</ul>"));

@@ -263,6 +263,8 @@ pub struct Look {
     /// Set only when the panel names a direction: true for one item above the other.
     pub stacked: Option<bool>,
     pub hide_name: bool,
+    /// The panel leaves it open whether names show: one reading alone needs none, its title says it.
+    pub auto_name: bool,
     pub hide_value: bool,
     /// Every reading as its own item instead of one per series.
     pub all_values: bool,
@@ -360,6 +362,7 @@ impl Look {
                 _ => None,
             },
             hide_name: matches!(text.as_str(), "value" | "none") || options["namePlacement"] == "hidden",
+            auto_name: matches!(text.as_str(), "" | "auto"),
             hide_value: matches!(text.as_str(), "name" | "none") || shown == "hidden",
             all_values: reduce["values"] == true,
             limit: reduce["limit"].as_u64().map(|n| n as usize),

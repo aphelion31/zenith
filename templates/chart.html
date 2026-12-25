@@ -4,14 +4,14 @@
   <dl class="stats{{ layout }}{% if look.wide %} wide{% endif %}">
     {% for s in stats %}
     <div{% if look.background && !s.level.is_empty() %} class="tint {{ s.level }}"{% endif %}>
-      <dt class="{% if look.hide_name %}sr-only{% else %}{{ look.title_size }}{% endif %}">{{ s.name }}</dt>
+      <dt class="{% if look.hide_name || look.auto_name && stats.len() == 1 %}sr-only{% else %}{{ look.title_size }}{% endif %}">{{ s.name }}</dt>
       <dd{% if look.hide_value %} class="sr-only"{% endif %}>{% if let Some(v) = s.value %}<strong class="{{ look.value_size }}{% if !look.plain %} {{ s.level }}{% endif %}">{{ v }}</strong> {{ unit }}{% else %}<strong class="missing">No data</strong>{% endif %}</dd>
       {% if let Some(change) = s.change %}<dd class="{% if s.change_level.is_empty() %}muted{% else %}{{ s.change_level }}{% endif %}">{{ change }} over the period</dd>{% endif %}
-      {% if let Some((line, filled)) = s.trend %}<dd><svg class="spark {{ s.level }}" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Trend of {{ s.name }} over the period"><path class="area" fill-opacity="0.15" d="{{ filled }}" /><path class="line" vector-effect="non-scaling-stroke" d="{{ line }}" /></svg></dd>{% endif %}
+      {% if let Some((line, filled)) = s.trend %}<dd class="trend"><svg class="spark {{ s.level }}" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Trend of {{ s.name }} over the period"><path class="area" fill-opacity="0.15" d="{{ filled }}" /><path class="line" vector-effect="non-scaling-stroke" d="{{ line }}" /></svg></dd>{% endif %}
       {% if !s.words.is_empty() %}<dd class="muted">{{ s.words }}</dd>{% endif %}
       {% if !s.links.is_empty() %}<dd>{% for l in s.links %} <a class="link" href="{{ l.url }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ l.title }}</a>{% endfor %}</dd>{% endif %}
       {% if let Some(calc) = s.calc %}<dd class="muted">{{ calc }} of the period</dd>{% endif %}
-      {% if let Some(t) = s.t %}<dd class="muted">at <span data-t="{{ t }}" data-full>{{ s.at }}</span></dd>{% endif %}
+      {% if let Some(t) = s.t %}<dd class="muted when">at <span data-t="{{ t }}" data-full>{{ s.at }}</span></dd>{% endif %}
     </div>
     {% else %}
     <div><dt>No data for this period</dt></div>
@@ -21,7 +21,7 @@
   {% if let Some(p) = plot %}
   {% if !p.label.is_empty() %}<p class="axis-label muted{% if p.right %} right{% endif %}">{{ p.label }}</p>{% endif %}
   <div class="plot{% if !p.axis %} bare{% elif p.right %} right{% elif !p.y2.is_empty() %} dual{% endif %}">
-    {% if p.axis %}<svg class="y-axis" aria-hidden="true" focusable="false">
+    {% if p.axis %}<svg class="y-axis" width="{{ p.gutter(&p.y) }}" aria-hidden="true" focusable="false">
       {% for t in p.y %}<text x="{% if p.right %}0{% else %}100%{% endif %}" y="{{ t.at }}" dy="0.35em" text-anchor="{{ t.anchor }}">{{ t.label }}</text>{% endfor %}
     </svg>{% endif %}
     <svg class="canvas{% if p.highlight %} highlight{% endif %}"{% if let Some(span) = p.span %} data-span="{{ span }}"{% endif %} role="img" aria-labelledby="{{ id }}-t {{ id }}-d">
@@ -43,7 +43,7 @@
       {% for (x, y, text, link) in p.exemplars %}<svg class="exemplar" x="{{ x }}" y="{{ y }}" overflow="visible">{% if let Some(link) = link %}<a href="{{ link }}">{% endif %}<path d="M0-4 4 0 0 4-4 0z" fill="none" stroke="currentColor" stroke-width="1.5" pointer-events="all"><title>{{ text }}</title></path>{% if link.is_some() %}</a>{% endif %}</svg>{% endfor %}
       {% for m in p.marks %}<svg class="mark s{{ m.style }}{% if !m.tone.is_empty() %} {{ m.tone }}{% endif %}" x="{{ m.x }}" y="{{ m.y }}" overflow="visible"><g transform="scale({{ p.scale }})">{% if m.style == 0 %}<circle r="3.5" />{% elif m.style == 1 %}<rect x="-3.5" y="-3.5" width="7" height="7" />{% elif m.style == 2 %}<path d="M0-4.5 4.5 3.5h-9z" />{% else %}<path d="M0-5 5 0 0 5-5 0z" />{% endif %}</g></svg>{% endfor %}
     </svg>
-    {% if !p.y2.is_empty() %}<svg class="y-axis second" aria-hidden="true" focusable="false">{% for t in p.y2 %}<text x="0" y="{{ t.at }}" dy="0.35em" text-anchor="{{ t.anchor }}">{{ t.label }}</text>{% endfor %}</svg>{% endif %}
+    {% if !p.y2.is_empty() %}<svg class="y-axis second" width="{{ p.gutter(&p.y2) }}" aria-hidden="true" focusable="false">{% for t in p.y2 %}<text x="0" y="{{ t.at }}" dy="0.35em" text-anchor="{{ t.anchor }}">{{ t.label }}</text>{% endfor %}</svg>{% endif %}
     <svg class="x-axis{% if turn != 0 %} turned{% endif %}" aria-hidden="true" focusable="false">
       {% for t in p.x %}{% if turn != 0 %}<svg x="{{ t.at }}" y="10" overflow="visible"><text transform="rotate({{ turn }})" text-anchor="{% if turn < 0 %}end{% else %}start{% endif %}">{{ t.label }}</text></svg>{% else %}<text x="{{ t.at }}" y="14" text-anchor="{{ t.anchor }}"{% if let Some(secs) = t.t %} data-t="{{ secs }}"{% if dated %} data-dated{% endif %}{% endif %}>{{ t.label }}</text>{% endif %}{% endfor %}
     </svg>
