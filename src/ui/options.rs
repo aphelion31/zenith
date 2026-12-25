@@ -249,6 +249,7 @@ impl Style {
             zones: shared::zones(panel),
             no_keys: panel["options"]["disableKeyboardEvents"] == true,
             vertical: panel["type"] != "barchart" && panel["options"]["orientation"] == "vertical",
+            along: None,
             legend: Legend::read(panel),
             tooltip: Tooltip::read(panel),
             hide: Hide::read(panel),

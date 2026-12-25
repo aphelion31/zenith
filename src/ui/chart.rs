@@ -550,7 +550,6 @@ impl Chart {
             .as_mut()
             .filter(|_| !options.style.tooltip.off && !options.style.tooltip.single)
         {
-            let tooltip = &options.style.tooltip;
             plot.hovers = hovers(bar, &names, &shown, &times, &self.unit, &fields, &options.style);
             if categories.is_some() {
                 for (hover, t) in plot.hovers.iter_mut().zip(&times) {
