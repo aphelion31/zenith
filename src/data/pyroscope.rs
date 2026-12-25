@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use super::{
     DataSource, Secrets,
     http::{self, label_text},
-    query::{Outcome, Range},
+    query::{Outcome, Range, duration},
 };
 use crate::frame::{Field, Frame, Labels, Values};
 
@@ -176,6 +176,13 @@ fn heat(data: &Value, unit: &str, step: f64) -> Vec<Frame> {
     rows.into_iter().enumerate().rev().map(frame).collect()
 }
 
+/// No finer than the `minStep` of the source, such as 15s.
+fn step_secs(source: &DataSource, query: &Value, range: Range) -> i64 {
+    let least = source.json_data["minStep"].as_str().and_then(duration);
+    let least = least.map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(0));
+    http::step_secs(query, range).max(least)
+}
+
 pub async fn query(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
     let profile = query["profileTypeId"].as_str().ok_or("Query has no profileTypeId")?;
     let selector = query["labelSelector"]
@@ -193,7 +200,7 @@ pub async fn query(source: &DataSource, secrets: &Secrets, query: &Value, range:
     if kind == "heatmap" {
         let mut body = base;
         let slot = (range.to - range.from) / (MAX_SLOTS * 1000) + 1;
-        let step = http::step_secs(query, range).max(slot) as f64;
+        let step = step_secs(source, query, range).max(slot) as f64;
         body["step"] = json!(step);
         body["queryType"] = json!(match query["heatmapType"].as_str() {
             Some("span") => "HEATMAP_QUERY_TYPE_SPAN",
@@ -221,7 +228,7 @@ pub async fn query(source: &DataSource, secrets: &Secrets, query: &Value, range:
     if kind != "profile" {
         let mut body = base;
         body["groupBy"] = json!(query["groupBy"].as_array().cloned().unwrap_or_default());
-        body["step"] = json!(http::step_secs(query, range));
+        body["step"] = json!(step_secs(source, query, range));
         if let Some(limit) = query["limit"].as_u64() {
             body["limit"] = json!(limit);
         }

@@ -164,6 +164,7 @@ const PROXIES: &[(&str, &str)] = &[
 
 const AZURE_SIGN_IN: &[(&str, &str)] = &[
     ("clientsecret", "Client secret"),
+    ("clientcertificate", "Client certificate"),
     ("msi", "Managed identity of this server"),
     ("workloadidentity", "Workload identity of this server"),
 ];
@@ -174,6 +175,18 @@ const SEARCH: &[Setup] = {
     use Store::{Choice, Flag, Secret, Setting};
     &[
         ("index", "Index name or pattern, such as logs-*", Setting),
+        ("logMessageField", "Field that holds the log line", Setting),
+        ("logLevelField", "Field that holds the log level", Setting),
+        (
+            "maxConcurrentShardRequests",
+            "Shard requests at once, per search",
+            Setting,
+        ),
+        (
+            "serverName",
+            "Name the server certificate is issued for, if not the address",
+            Setting,
+        ),
         ("timeField", "Time field, @timestamp when empty", Setting),
         ("apiKey", "API key, instead of a user and password", Secret),
         (
@@ -192,11 +205,45 @@ const SEARCH: &[Setup] = {
     ]
 };
 
+const HTTP_MODES: &[(&str, &str)] = &[("POST", "POST"), ("GET", "GET")];
+
+const CACHE_LEVELS: &[(&str, &str)] = &[
+    ("", "As the cache page says"),
+    ("Low", "One minute"),
+    ("Medium", "Ten minutes"),
+    ("High", "One hour"),
+    ("None", "Not kept"),
+];
+
+const TSDB_VERSIONS: &[(&str, &str)] = &[("3", "2.3 or newer"), ("2", "2.2"), ("1", "2.1 or older")];
+
+const TSDB_RESOLUTIONS: &[(&str, &str)] = &[("1", "Seconds"), ("2", "Milliseconds")];
+
+const CUSTOM: Setup = (
+    "customQueryParameters",
+    "Extra query parameters, such as partial_response=true",
+    Store::Setting,
+);
+
+const SERVER_NAME: Setup = (
+    "serverName",
+    "Name the server certificate is issued for, if not the address",
+    Store::Setting,
+);
+
 fn extras(kind: &str) -> &'static [Setup] {
     use Store::{Choice, Flag, Secret, SecretText, Setting, User};
     match kind {
         "prometheus" => &[
             ("timeInterval", "Scrape interval, such as 15s", Setting),
+            ("httpMode", "Send queries with", Choice(HTTP_MODES)),
+            CUSTOM,
+            SERVER_NAME,
+            (
+                "cacheLevel",
+                "Keep label lookups, when caching is on",
+                Choice(CACHE_LEVELS),
+            ),
             ("cloudName", "Azure cloud, the public one when empty", Setting),
             ("tenantId", "Azure tenant", Setting),
             ("clientId", "Azure application (client) id", Setting),
@@ -240,9 +287,13 @@ fn extras(kind: &str) -> &'static [Setup] {
             ("defaultBucket", "Bucket, for Flux", Setting),
             ("token", "Token, for InfluxDB 2 and 3", Secret),
             ("insecureGrpc", "Connect to FlightSQL without TLS", Flag),
+            ("maxSeries", "Most series or tables shown", Setting),
+            SERVER_NAME,
         ],
         "elasticsearch" | "grafana-opensearch-datasource" => SEARCH,
         "loki" => &[
+            CUSTOM,
+            SERVER_NAME,
             (
                 "splitDuration",
                 "Ask long ranges in parts this long, such as 1d",
@@ -260,7 +311,28 @@ fn extras(kind: &str) -> &'static [Setup] {
             "Kind of Alertmanager",
             Choice(&[("", "Prometheus"), ("mimir", "Mimir"), ("cortex", "Cortex")]),
         )],
+        "graphite" => &[CUSTOM, SERVER_NAME],
+        "opentsdb" => &[
+            ("tsdbVersion", "Server version", Choice(TSDB_VERSIONS)),
+            ("tsdbResolution", "Time resolution", Choice(TSDB_RESOLUTIONS)),
+            SERVER_NAME,
+        ],
+        "grafana-pyroscope-datasource" => &[("minStep", "Shortest step, such as 15s", Setting), SERVER_NAME],
+        "jaeger" | "zipkin" | "parca" => &[SERVER_NAME],
+        "postgres" => &[
+            ("timescaledb", "The database has TimescaleDB", Flag),
+            ("maxOpenConns", "Most connections at once", Setting),
+            ("connectionTimeout", "Seconds to wait for a connection", Setting),
+            ("tlsCACert", "Certificate authority, PEM", SecretText),
+            ("tlsClientCert", "Client certificate, PEM", SecretText),
+            ("tlsClientKey", "Client key, PEM", SecretText),
+        ],
+        "mysql" => &[
+            ("maxOpenConns", "Most connections at once", Setting),
+            ("connectionTimeout", "Seconds to wait for a connection", Setting),
+        ],
         "tempo" => &[
+            SERVER_NAME,
             (
                 "streamingEnabled.search",
                 "Show a search in explore while it still runs",
@@ -286,6 +358,11 @@ fn extras(kind: &str) -> &'static [Setup] {
             ("profile", "Credentials profile", Setting),
             ("assumeRoleArn", "Role to assume", Setting),
             ("externalId", "External id of the role", Setting),
+            (
+                "customMetricsNamespaces",
+                "Namespaces of your own metrics, separated by commas",
+                Setting,
+            ),
             ("proxyType", "HTTP proxy", Choice(PROXIES)),
             ("proxyUrl", "Proxy address", Setting),
             ("proxyUsername", "Proxy user", Setting),
@@ -302,12 +379,22 @@ fn extras(kind: &str) -> &'static [Setup] {
             ("clientId", "Application (client) id", Setting),
             ("clientSecret", "Client secret", Secret),
             ("subscriptionId", "Default subscription id", Setting),
+            (
+                "certificateFormat",
+                "Certificate sign-in: format of the certificate",
+                Choice(&[("pem", "PEM")]),
+            ),
+            ("clientCertificate", "Certificate sign-in: certificate, PEM", SecretText),
+            ("privateKey", "Certificate sign-in: private key, PEM", SecretText),
+            ("disableGrafanaCache", "Never keep its answers", Flag),
         ],
         "stackdriver" => &[
             ("authenticationType", "Sign in with", Choice(GOOGLE_SIGN_IN)),
             ("defaultProject", "Default project id", Setting),
             ("clientEmail", "Service account email", Setting),
             ("privateKey", "Private key of the service account, PEM", SecretText),
+            ("universeDomain", "Universe domain, googleapis.com when empty", Setting),
+            ("tokenUri", "Token address, the usual one when empty", Setting),
         ],
         _ => &[],
     }
@@ -1321,3 +1408,29 @@ async fn change_links(
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod setting_tests {
+    use super::*;
+
+    #[test]
+    fn every_setting_marked_done_has_its_box() {
+        let mut seen = 0;
+        for line in include_str!("../../docs/parity/source-settings.tsv").lines() {
+            let columns: Vec<&str> = line.split('\t').collect();
+            if line.starts_with('#') || columns[2] != "done" {
+                continue;
+            }
+            let kind = match columns[0] {
+                "pyroscope" => "grafana-pyroscope-datasource",
+                "azure" => "grafana-azure-monitor-datasource",
+                other => other,
+            };
+            // Headers have their own numbered rows on every HTTP form.
+            let found = columns[3] == "headers" || extras(kind).iter().any(|setup| setup.0 == columns[3]);
+            assert!(found, "{line}");
+            seen += 1;
+        }
+        assert!(seen > 30);
+    }
+}

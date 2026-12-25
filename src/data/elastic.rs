@@ -48,6 +48,11 @@ async fn search(source: &DataSource, secrets: &Secrets, body: &Value) -> Result<
     let (client, base) = http::client(source).await?;
     let url = format!("{base}/{}/_search", index(source));
     let mut request = client.post(url).query(&[("ignore_unavailable", "true")]).json(body);
+    let shards = &source.json_data["maxConcurrentShardRequests"];
+    let shards = shards.as_u64().or_else(|| shards.as_str()?.trim().parse().ok());
+    if let Some(shards) = shards.filter(|n| *n > 0) {
+        request = request.query(&[("max_concurrent_shard_requests", shards)]);
+    }
     if let Some(key) = secrets.get("apiKey") {
         request = request.header("authorization", format!("ApiKey {key}"));
     }
@@ -271,7 +276,11 @@ pub async fn query(source: &DataSource, secrets: &Secrets, query: &Value, range:
         body["size"] = json!(size.min(MAX_ROWS as u64));
         body["sort"] = json!([{ time: { "order": "desc", "unmapped_type": "boolean" } }]);
         let data = search(source, secrets, &body).await?;
-        return Ok(vec![hits(&data, time)]);
+        let mut found = hits(&data, time);
+        if kind(documents) == "logs" {
+            name_log_fields(source, &mut found);
+        }
+        return Ok(vec![found]);
     }
 
     let step = http::step_secs(query, range);
@@ -475,6 +484,25 @@ fn flatten(prefix: &str, value: &Value, out: &mut BTreeMap<String, Value>) {
 }
 
 /// Documents as a table, one column per field of the sources.
+/// `logMessageField` becomes the line, the first text after the time, and `logLevelField` the level.
+fn name_log_fields(source: &DataSource, frame: &mut Frame) {
+    let named = |name: &str| source.json_data[name].as_str().filter(|v| !v.is_empty());
+    if let Some(level) = named("logLevelField")
+        && let Some(at) = frame.fields.iter().position(|f| f.name == level)
+    {
+        frame.fields.retain(|f| f.name != "level" || f.name == level);
+        let at = frame.fields.iter().position(|f| f.name == level).unwrap_or(at);
+        frame.fields[at].name = "level".into();
+    }
+    if let Some(message) = named("logMessageField")
+        && let Some(at) = frame.fields.iter().position(|f| f.name == message)
+    {
+        let line = frame.fields.remove(at);
+        let after_time = usize::from(!frame.fields.is_empty());
+        frame.fields.insert(after_time, line);
+    }
+}
+
 fn hits(data: &Value, time: &str) -> Frame {
     let rows: Vec<BTreeMap<String, Value>> = data["hits"]["hits"]
         .as_array()

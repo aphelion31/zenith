@@ -3,7 +3,11 @@
 //! The session stops writes, not everything a privileged account can call. Give a data source a
 //! database account that can only read.
 
-use std::collections::BTreeMap;
+use std::{
+    collections::{BTreeMap, HashMap},
+    sync::{Arc, LazyLock, Mutex, PoisonError},
+    time::Duration,
+};
 
 use chrono::{DateTime, NaiveDate, NaiveDateTime, Utc};
 use futures_util::{Stream, TryStreamExt as _};
@@ -14,6 +18,7 @@ use sqlx::{
     mysql::{MySqlConnectOptions, MySqlRow},
     postgres::{PgConnectOptions, PgRow, PgSslMode},
 };
+use tokio::sync::Semaphore;
 
 use super::{
     DataSource, Secrets, http, limits,
@@ -27,6 +32,8 @@ const MAX_BYTES: usize = 16 << 20;
 #[derive(Clone, Copy, PartialEq)]
 enum Dialect {
     Postgres,
+    /// PostgreSQL with TimescaleDB, only its macros differ.
+    Timescale,
     MySql,
 }
 
@@ -44,7 +51,11 @@ pub async fn health(source: &DataSource, secrets: &Secrets) -> Result<(), String
 
 pub async fn query(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
     let sql = query["rawSql"].as_str().ok_or("Query has no rawSql")?;
-    let frame = table(source, secrets, &expand(sql, dialect(source), range)?).await?;
+    let macros = match dialect(source) {
+        Dialect::Postgres if source.json_data["timescaledb"] == true => Dialect::Timescale,
+        other => other,
+    };
+    let frame = table(source, secrets, &expand(sql, macros, range)?).await?;
     if query["format"] == "time_series" {
         return Ok(to_series(frame));
     }
@@ -55,13 +66,14 @@ async fn table(source: &DataSource, secrets: &Secrets, sql: &str) -> Result<Fram
     // A query is only ever read as a subquery, which rules out COPY, SET, INTO OUTFILE and friends.
     let sql = sql.trim().trim_end_matches(';');
     let sql = format!("SELECT * FROM (\n{sql}\n) AS zenith_query");
+    let _turn = turn(source).await?;
     tokio::time::timeout(limits().timeout, async {
         let url = http::parse_url(&source.url)?;
         let host = url.host_str().ok_or("Data source URL has no host")?;
         let host = host.trim_start_matches('[').trim_end_matches(']');
         let dialect = dialect(source);
         let port = url.port().unwrap_or(match dialect {
-            Dialect::Postgres => 5432,
+            Dialect::Postgres | Dialect::Timescale => 5432,
             Dialect::MySql => 3306,
         });
         // Connect to the checked address, not to the name. Through the proxy, the name is resolved
@@ -78,7 +90,7 @@ async fn table(source: &DataSource, secrets: &Secrets, sql: &str) -> Result<Fram
         let password = secrets.get("password").map_or("", String::as_str);
         let failed = |error: sqlx::Error| error.to_string();
         match dialect {
-            Dialect::Postgres => {
+            Dialect::Postgres | Dialect::Timescale => {
                 let mode: PgSslMode = match source.json_data["sslmode"].as_str() {
                     Some(mode) => mode.parse().map_err(failed)?,
                     None => PgSslMode::Prefer,
@@ -97,7 +109,21 @@ async fn table(source: &DataSource, secrets: &Secrets, sql: &str) -> Result<Fram
                 if !source.db_name.is_empty() {
                     options = options.database(&source.db_name);
                 }
-                let mut conn = options.connect().await.map_err(failed)?;
+                let pem = |name: &str| {
+                    secrets
+                        .get(name)
+                        .filter(|v| !v.is_empty())
+                        .map(|v| v.as_bytes().to_vec())
+                };
+                if let Some(ca) = pem("tlsCACert") {
+                    options = options.ssl_root_cert_from_pem(ca);
+                }
+                if let (Some(certificate), Some(key)) = (pem("tlsClientCert"), pem("tlsClientKey")) {
+                    options = options
+                        .ssl_client_cert_from_pem(certificate)
+                        .ssl_client_key_from_pem(key);
+                }
+                let mut conn = connected(source, options.connect()).await?;
                 // The SELECT makes the read-only mode final for this transaction.
                 for statement in [
                     "SET statement_timeout = '30s'",
@@ -117,7 +143,7 @@ async fn table(source: &DataSource, secrets: &Secrets, sql: &str) -> Result<Fram
                 if !source.db_name.is_empty() {
                     options = options.database(&source.db_name);
                 }
-                let mut conn = options.connect().await.map_err(failed)?;
+                let mut conn = connected(source, options.connect()).await?;
                 sqlx::query("SET SESSION TRANSACTION READ ONLY")
                     .execute(&mut conn)
                     .await
@@ -128,6 +154,46 @@ async fn table(source: &DataSource, secrets: &Secrets, sql: &str) -> Result<Fram
     })
     .await
     .map_err(|_| "The query took longer than 30 seconds".to_owned())?
+}
+
+/// A number written as such or typed into a form.
+fn whole(source: &DataSource, name: &str) -> Option<u64> {
+    let value = &source.json_data[name];
+    let written = value.as_u64().or_else(|| value.as_str()?.trim().parse().ok());
+    written.filter(|n| *n > 0)
+}
+
+/// `maxOpenConns`: no more connections to this source at once than it allows.
+async fn turn(source: &DataSource) -> Result<Option<tokio::sync::OwnedSemaphorePermit>, String> {
+    static OPEN: LazyLock<Mutex<HashMap<String, Arc<Semaphore>>>> = LazyLock::new(Mutex::default);
+    let Some(most) = whole(source, "maxOpenConns") else {
+        return Ok(None);
+    };
+    let most = usize::try_from(most).unwrap_or(1000).min(1000);
+    // A changed source gets a new count.
+    let key = format!("{}:{}", source.owner(), source.version);
+    let gate = OPEN
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .entry(key)
+        .or_insert_with(|| Arc::new(Semaphore::new(most)))
+        .clone();
+    let waited = tokio::time::timeout(limits().timeout, gate.acquire_owned()).await;
+    match waited {
+        Ok(Ok(permit)) => Ok(Some(permit)),
+        _ => Err("Too many queries are waiting for this data source".into()),
+    }
+}
+
+/// Connects within `connectionTimeout` seconds, when the source sets it.
+async fn connected<C>(source: &DataSource, connect: impl Future<Output = sqlx::Result<C>>) -> Result<C, String> {
+    let found = match whole(source, "connectionTimeout") {
+        Some(secs) => tokio::time::timeout(Duration::from_secs(secs), connect)
+            .await
+            .map_err(|_| format!("Connecting took longer than {secs} seconds"))?,
+        None => connect.await,
+    };
+    found.map_err(|error| error.to_string())
 }
 
 enum Cell {
@@ -291,7 +357,7 @@ pub fn expand_influx(sql: &str, step: i64, range: Range) -> Result<String, Strin
 fn expand(sql: &str, dialect: Dialect, range: Range) -> Result<String, String> {
     let (from, to) = (range.from / 1000, range.to / 1000);
     let time = |secs: &str| match dialect {
-        Dialect::Postgres => format!("to_timestamp({secs})"),
+        Dialect::Postgres | Dialect::Timescale => format!("to_timestamp({secs})"),
         Dialect::MySql => format!("FROM_UNIXTIME({secs})"),
     };
     let mut out = String::new();
@@ -320,6 +386,7 @@ fn expand(sql: &str, dialect: Dialect, range: Range) -> Result<String, String> {
                     .ok_or_else(|| format!("$__{name} needs a column and an interval"))?;
                 let group = match dialect {
                     Dialect::Postgres => time(&format!("floor(extract(epoch from {first}) / {secs}) * {secs}")),
+                    Dialect::Timescale => format!("time_bucket('{secs}s', {first})"),
                     Dialect::MySql => time(&format!("UNIX_TIMESTAMP({first}) DIV {secs} * {secs}")),
                 };
                 if name == "timeGroup" {
@@ -390,6 +457,18 @@ pub fn to_series(table: Frame) -> Vec<Frame> {
 }
 
 #[cfg(test)]
+mod setting_tests {
+    use super::*;
+
+    #[test]
+    fn timescale_groups_time_with_buckets() {
+        let range = Range { from: 0, to: 1000 };
+        let sql = expand("$__timeGroup(at, '1m')", Dialect::Timescale, range).unwrap();
+        assert_eq!(sql, "time_bucket('60s', at)");
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -418,5 +497,25 @@ mod tests {
             "10000 interval '10 seconds'"
         );
         assert!(expand("$__timeFilter", Dialect::MySql, range).is_err());
+    }
+}
+
+#[cfg(test)]
+mod pool_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn connections_are_limited_and_timed_as_the_source_says() {
+        let settings = serde_json::json!({ "maxOpenConns": 1, "connectionTimeout": "1" });
+        let source = DataSource::with_settings("postgres", settings);
+        let first = turn(&source).await.unwrap();
+        assert!(first.is_some());
+        let second = tokio::time::timeout(Duration::from_millis(50), turn(&source)).await;
+        assert!(second.is_err(), "the second waits for the first");
+        drop(first);
+        assert!(turn(&source).await.is_ok());
+        let never = std::future::pending::<sqlx::Result<()>>();
+        let failed = connected(&source, never).await;
+        assert_eq!(failed, Err("Connecting took longer than 1 seconds".into()));
     }
 }
