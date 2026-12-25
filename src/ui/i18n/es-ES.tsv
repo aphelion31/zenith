@@ -1072,7 +1072,6 @@ No trace to draw. Query one trace by its id.	No hay traza que dibujar. Consulta 
 Critical path	Ruta crítica
 Matches the filter	Coincide con el filtro
 Starts after	Empieza tras
-Logs of {} for this trace	Registros de {} para esta traza
 Only the first 500 spans are drawn.	Solo se dibujan los primeros 500 tramos.
 Thresholds at	Umbrales en
 Scale from {} to {}.	Escala de {} a {}.
@@ -1269,6 +1268,45 @@ a web address	una dirección web
 Set by a provisioning file, change it there.	Definida por un archivo de aprovisionamiento; cámbiala allí.
 Link text	Texto del enlace
 Field that becomes the link	Campo que se convierte en enlace
+Variables read out of a field	Variables leídas de un campo
+The query can use any field of the row as ${field}. A pattern or key=value text gives it more names.	La consulta puede usar cualquier campo de la fila como ${field}. Un patrón o un texto key=value le da más nombres.
+With a regular expression	Con una expresión regular
+key=value pairs	Pares key=value
+From field, the linked one when empty	Del campo, el enlazado si está vacío
+Regular expression, such as service=(\w+)	Expresión regular, como service=(\w+)
+Name of the variable, for a group without a name	Nombre de la variable, para un grupo sin nombre
+Its alerts go to	Sus alertas van a
+Logs for this span	Registros de este span
+Metrics for this span	Métricas de este span
+Profiles for this span	Perfiles de este span
+Clear the first box of an entry to remove it. The empty one at the end adds another.	Vacía el primer cuadro de una entrada para quitarla. La vacía del final añade otra.
+Start looking this far from the start of the span, such as -5m	Empezar a buscar a esta distancia del inicio del span, como -5m
+Stop looking this far from the end of the span, such as 5m	Dejar de buscar a esta distancia del final del span, como 5m
+Tags of the span to look for, as tag=label, separated by commas	Etiquetas del span que se buscan, como tag=label, separadas por comas
+Use the query below instead of the tags	Usar la consulta de abajo en lugar de las etiquetas
+Query, ${__tags} are the tags and ${__span.traceId} the trace	Consulta, ${__tags} son las etiquetas y ${__span.traceId} la traza
+Trace to logs: uid of the source	Traza a registros: uid de la fuente
+Only lines with the id of the trace	Solo líneas con el id de la traza
+Only lines with the id of the span	Solo líneas con el id del span
+Trace to metrics: uid of the source	Traza a métricas: uid de la fuente
+Trace to metrics: queries	Traza a métricas: consultas
+Trace to profiles: uid of the source	Traza a perfiles: uid de la fuente
+Beside the name of a span	Junto al nombre de un span
+How long it took	Cuánto tardó
+The tag below	La etiqueta de abajo
+Tag beside the name of a span	Etiqueta junto al nombre de un span
+Uid of the Alertmanager that gets its alerts	Uid del Alertmanager que recibe sus alertas
+Fields read out of a line	Campos leídos de una línea
+Name of the field	Nombre del campo
+Found in	Se encuentra en
+The line	La línea
+A label	Una etiqueta
+Regular expression, such as trace_id=(\w+), or one for the name of the label	Expresión regular, como trace_id=(\w+), o una para el nombre de la etiqueta
+Uid of the source it opens, empty for a web address	Uid de la fuente que abre, vacío para una dirección web
+Web address or query, ${__value.raw} is the value	Dirección web o consulta, ${__value.raw} es el valor
+Look a trace up within the time range	Buscar una traza dentro del intervalo de tiempo
+Start this long before the range, 30m when empty	Empezar este tiempo antes del intervalo, 30m si está vacío
+Stop this long after the range, 30m when empty	Terminar este tiempo después del intervalo, 30m si está vacío
 Web address	Dirección web
 Query to run	Consulta que ejecutar
 Add a correlation	Añadir una correlación

@@ -56,6 +56,7 @@ async fn drawn(pool: &PgPool, panel: &Value) -> String {
     let page = table::Page {
         query: Vec::new(),
         root: Some(String::new()),
+        ..table::Page::default()
     };
     let account = (1, "Admin".to_owned());
     let view = draw_marked(
