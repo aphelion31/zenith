@@ -773,7 +773,7 @@ pub(super) struct PanelView {
 }
 
 impl PanelView {
-    fn has_menu(&self) -> bool {
+    pub(super) fn has_menu(&self) -> bool {
         self.row.is_none() && (self.alone.is_some() || self.edit.is_some() || !self.links.is_empty())
     }
 }
