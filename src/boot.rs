@@ -245,7 +245,7 @@ fn start_html(boot: &Value) -> String {
         .into_iter()
         .flatten()
         .filter_map(|a| a["filePath"].as_str())
-        .map(|path| format!("<script defer src=\"{path}\"></script>"))
+        .map(|path| format!("<script type=\"module\" src=\"{path}\"></script>"))
         .collect::<String>();
     format!(
         "<!doctype html><html lang=\"{language}\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Zenith</title><base href=\"{prefix}/\"><link rel=\"icon\" href=\"{prefix}/static/zenith-mark.svg\">{links}<link rel=\"stylesheet\" href=\"{theme_path}\"></head><body class=\"theme-{theme}\"><div id=\"reactRoot\"></div><script id=\"zenith-boot\" type=\"application/json\">{json}</script><script src=\"{prefix}/static/grafana-boot.js\"></script>{scripts}</body></html>"
@@ -568,12 +568,13 @@ mod tests {
     #[test]
     fn start_page_escapes_user_data_and_sets_prefixed_base() {
         let boot = json!({"user":{"name":"</script><script>alert(1)</script>","theme":"dark","language":"en-US"},
-            "settings":{"appSubUrl":"/tools/zenith"},"assets":{"dark":"/tools/zenith/public/build/dark.css", "jsFiles":[]}});
+            "settings":{"appSubUrl":"/tools/zenith"},"assets":{"dark":"/tools/zenith/public/build/dark.css", "jsFiles":[{"filePath":"/tools/zenith/public/build/app.js"}]}});
         let html = start_html(&boot);
         assert!(html.contains("<base href=\"/tools/zenith/\">"));
         assert!(html.contains("\\u003c/script\\u003e"));
         assert!(!html.contains("</script><script>alert"));
         assert!(html.contains("/tools/zenith/static/grafana-boot.js"));
+        assert!(html.contains("<script type=\"module\" src=\"/tools/zenith/public/build/app.js\"></script>"));
     }
 
     #[test]
