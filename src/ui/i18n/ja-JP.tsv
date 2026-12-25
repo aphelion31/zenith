@@ -2980,3 +2980,45 @@ Sine wave	正弦波
 Tank	タンク
 Simulation: readings a second	シミュレーション: 1 秒あたりの読み取り数
 Simulation: settings, one name=value a line	シミュレーション: 設定（1 行に 名前=値）
+The documents as they are	ドキュメントそのまま
+Extended statistics	拡張統計
+Top metrics	上位メトリクス
+Moving average	移動平均
+Moving function	移動関数
+Derivative	微分
+Running total	累積合計
+Difference from earlier	以前との差
+Script over other measures	他の指標を使うスクリプト
+Searches	検索
+Map cells of a place field	位置フィールドの地図セル
+Nested documents	ネストしたドキュメント
+Series name, such as {{term host}}	系列名（例: {{term host}}）
+Time field, when not the source's	時刻フィールド（ソースと異なる場合）
+Hide the measure	指標を隠す
+Documents: most rows	ドキュメント: 最大行数
+Documents: most lines	ドキュメント: 最大ログ行数
+Measure: percentiles	指標: パーセンタイル
+Measure: value when the field is missing	指標: フィールドがない場合の値
+Measure: script	指標: スクリプト
+Measure: standard deviations of the bounds	指標: 境界の標準偏差数
+Measure: statistics shown, such as avg=true	指標: 表示する統計（例: avg=true）
+Measure: rate per, such as minute	指標: レートの単位（例: minute）
+Measure: rate of, sum or value_count	指標: レートの対象（sum または value_count）
+Measure: top fields	指標: 上位のフィールド
+Measure: top by this field	指標: このフィールドで上位を決定
+Measure: top order, asc or desc	指標: 上位の順序（asc または desc）
+Measure: id of the measure it reads	指標: 参照する指標の ID
+Measure: script variables, one name=id a line	指標: スクリプト変数（1 行に 名前=ID）
+Groups: fewest documents	グループ: 最小ドキュメント数
+Groups: points cut from each end	グループ: 両端から除く点数
+Groups: shift, such as +1h	グループ: ずらし幅（例: +1h）
+Groups: time zone	グループ: タイムゾーン
+Groups: order, asc or desc	グループ: 順序（asc または desc）
+Groups: order by _key, _count or a measure id	グループ: _key、_count、指標 ID で並べ替え
+Groups: value when the field is missing	グループ: フィールドがない場合の値
+Groups: searches	グループ: 検索
+Groups: map cell precision	グループ: 地図セルの精度
+Query editor	クエリエディター
+Boxes	入力欄
+Elasticsearch DSL	Elasticsearch DSL
+Elasticsearch DSL, $__from and $__to are the range	Elasticsearch DSL（$__from と $__to が期間）

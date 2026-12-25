@@ -2980,3 +2980,45 @@ Sine wave	正弦波
 Tank	储罐
 Simulation: readings a second	模拟：每秒读数
 Simulation: settings, one name=value a line	模拟：设置，每行一个 名称=值
+The documents as they are	原样显示文档
+Extended statistics	扩展统计
+Top metrics	最值指标
+Moving average	移动平均
+Moving function	移动函数
+Derivative	导数
+Running total	累计值
+Difference from earlier	与之前的差值
+Script over other measures	基于其他度量的脚本
+Searches	搜索
+Map cells of a place field	地点字段的地图网格
+Nested documents	嵌套文档
+Series name, such as {{term host}}	序列名称，例如 {{term host}}
+Time field, when not the source's	时间字段（与数据源不同时）
+Hide the measure	隐藏该度量
+Documents: most rows	文档：最多行数
+Documents: most lines	文档：最多日志行数
+Measure: percentiles	度量：百分位
+Measure: value when the field is missing	度量：字段缺失时的值
+Measure: script	度量：脚本
+Measure: standard deviations of the bounds	度量：边界的标准差倍数
+Measure: statistics shown, such as avg=true	度量：显示的统计项，例如 avg=true
+Measure: rate per, such as minute	度量：速率单位，例如 minute
+Measure: rate of, sum or value_count	度量：速率对象，sum 或 value_count
+Measure: top fields	度量：取值字段
+Measure: top by this field	度量：按此字段排序取值
+Measure: top order, asc or desc	度量：排序方向，asc 或 desc
+Measure: id of the measure it reads	度量：所读取度量的 ID
+Measure: script variables, one name=id a line	度量：脚本变量，每行一个 名称=ID
+Groups: fewest documents	分组：最少文档数
+Groups: points cut from each end	分组：两端各裁掉的点数
+Groups: shift, such as +1h	分组：偏移，例如 +1h
+Groups: time zone	分组：时区
+Groups: order, asc or desc	分组：顺序，asc 或 desc
+Groups: order by _key, _count or a measure id	分组：按 _key、_count 或度量 ID 排序
+Groups: value when the field is missing	分组：字段缺失时的值
+Groups: searches	分组：搜索
+Groups: map cell precision	分组：地图网格精度
+Query editor	查询编辑器
+Boxes	表单字段
+Elasticsearch DSL	Elasticsearch DSL
+Elasticsearch DSL, $__from and $__to are the range	Elasticsearch DSL，$__from 和 $__to 表示时间范围

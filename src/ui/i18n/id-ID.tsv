@@ -3147,3 +3147,45 @@ Sine wave	Gelombang sinus
 Tank	Tangki
 Simulation: readings a second	Simulasi: bacaan per detik
 Simulation: settings, one name=value a line	Simulasi: pengaturan, satu nama=nilai per baris
+The documents as they are	Dokumen apa adanya
+Extended statistics	Statistik lanjutan
+Top metrics	Metrik teratas
+Moving average	Rata-rata bergerak
+Moving function	Fungsi bergerak
+Derivative	Turunan
+Running total	Total berjalan
+Difference from earlier	Selisih dari sebelumnya
+Script over other measures	Skrip atas ukuran lain
+Searches	Pencarian
+Map cells of a place field	Sel peta dari kolom lokasi
+Nested documents	Dokumen bersarang
+Series name, such as {{term host}}	Nama deret, misalnya {{term host}}
+Time field, when not the source's	Kolom waktu, bila bukan milik sumber
+Hide the measure	Sembunyikan ukuran
+Documents: most rows	Dokumen: baris terbanyak
+Documents: most lines	Dokumen: larik terbanyak
+Measure: percentiles	Ukuran: persentil
+Measure: value when the field is missing	Ukuran: nilai bila kolom kosong
+Measure: script	Ukuran: skrip
+Measure: standard deviations of the bounds	Ukuran: simpangan baku untuk batas
+Measure: statistics shown, such as avg=true	Ukuran: statistik ditampilkan, misalnya avg=true
+Measure: rate per, such as minute	Ukuran: laju per, misalnya minute
+Measure: rate of, sum or value_count	Ukuran: laju dari, sum atau value_count
+Measure: top fields	Ukuran: kolom teratas
+Measure: top by this field	Ukuran: teratas menurut kolom ini
+Measure: top order, asc or desc	Ukuran: urutan teratas, asc atau desc
+Measure: id of the measure it reads	Ukuran: id ukuran yang dibaca
+Measure: script variables, one name=id a line	Ukuran: variabel skrip, satu nama=id per baris
+Groups: fewest documents	Grup: dokumen paling sedikit
+Groups: points cut from each end	Grup: titik dipotong di tiap ujung
+Groups: shift, such as +1h	Grup: geser, misalnya +1h
+Groups: time zone	Grup: zona waktu
+Groups: order, asc or desc	Grup: urutan, asc atau desc
+Groups: order by _key, _count or a measure id	Grup: urut menurut _key, _count, atau id ukuran
+Groups: value when the field is missing	Grup: nilai bila kolom kosong
+Groups: searches	Grup: pencarian
+Groups: map cell precision	Grup: presisi sel peta
+Query editor	Editor kueri
+Boxes	Kotak isian
+Elasticsearch DSL	DSL Elasticsearch
+Elasticsearch DSL, $__from and $__to are the range	DSL Elasticsearch, $__from dan $__to adalah rentang

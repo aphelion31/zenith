@@ -249,6 +249,16 @@ const METRIC_AGGREGATIONS: Options = &[
     ("percentiles", "Percentiles"),
     ("logs", "The documents as logs"),
     ("raw_data", "The documents as a table"),
+    ("raw_document", "The documents as they are"),
+    ("extended_stats", "Extended statistics"),
+    ("rate", "Rate"),
+    ("top_metrics", "Top metrics"),
+    ("moving_avg", "Moving average"),
+    ("moving_fn", "Moving function"),
+    ("derivative", "Derivative"),
+    ("cumulative_sum", "Running total"),
+    ("serial_diff", "Difference from earlier"),
+    ("bucket_script", "Script over other measures"),
 ];
 
 const BUCKET_AGGREGATIONS: Options = &[
@@ -256,6 +266,9 @@ const BUCKET_AGGREGATIONS: Options = &[
     ("date_histogram", "Time"),
     ("terms", "Values of a field"),
     ("histogram", "Number ranges of a field"),
+    ("filters", "Searches"),
+    ("geohash_grid", "Map cells of a place field"),
+    ("nested", "Nested documents"),
 ];
 
 const SEARCH: &[Field] = &[
@@ -269,6 +282,70 @@ const SEARCH: &[Field] = &[
     ("bucketAggs.0.settings.size", "Most groups", Number),
     ("bucketAggs.1.type", "Then group by", Choice(BUCKET_AGGREGATIONS)),
     ("bucketAggs.1.field", "Second grouping field", Line),
+    ("alias", "Series name, such as {{term host}}", Line),
+    ("timeField", "Time field, when not the source's", Line),
+    ("metrics.0.hide", "Hide the measure", Tick(false)),
+    ("metrics.0.settings.size", "Documents: most rows", Number),
+    ("metrics.0.settings.limit", "Documents: most lines", Number),
+    ("metrics.0.settings.percents", "Measure: percentiles", List),
+    (
+        "metrics.0.settings.missing",
+        "Measure: value when the field is missing",
+        Line,
+    ),
+    ("metrics.0.settings.script", "Measure: script", Line),
+    (
+        "metrics.0.settings.sigma",
+        "Measure: standard deviations of the bounds",
+        Number,
+    ),
+    ("metrics.0.meta", "Measure: statistics shown, such as avg=true", Pairs),
+    ("metrics.0.settings.unit", "Measure: rate per, such as minute", Line),
+    ("metrics.0.settings.mode", "Measure: rate of, sum or value_count", Line),
+    ("metrics.0.settings.metrics", "Measure: top fields", List),
+    ("metrics.0.settings.orderBy", "Measure: top by this field", Line),
+    ("metrics.0.settings.order", "Measure: top order, asc or desc", Line),
+    ("metrics.0.pipelineAgg", "Measure: id of the measure it reads", Line),
+    (
+        "metrics.0.pipelineVariables",
+        "Measure: script variables, one name=id a line",
+        Pairs,
+    ),
+    (
+        "bucketAggs.0.settings.min_doc_count",
+        "Groups: fewest documents",
+        Number,
+    ),
+    (
+        "bucketAggs.0.settings.trimEdges",
+        "Groups: points cut from each end",
+        Number,
+    ),
+    ("bucketAggs.0.settings.offset", "Groups: shift, such as +1h", Line),
+    ("bucketAggs.0.settings.timeZone", "Groups: time zone", Line),
+    ("bucketAggs.0.settings.order", "Groups: order, asc or desc", Line),
+    (
+        "bucketAggs.0.settings.orderBy",
+        "Groups: order by _key, _count or a measure id",
+        Line,
+    ),
+    (
+        "bucketAggs.0.settings.missing",
+        "Groups: value when the field is missing",
+        Line,
+    ),
+    ("bucketAggs.0.settings.filters", "Groups: searches", List),
+    ("bucketAggs.0.settings.precision", "Groups: map cell precision", Number),
+    (
+        "editorType",
+        "Query editor",
+        Choice(&[("", "Boxes"), ("code", "Elasticsearch DSL")]),
+    ),
+    (
+        "rawDSLQuery",
+        "Elasticsearch DSL, $__from and $__to are the range",
+        Text,
+    ),
 ];
 
 const GRAPHITE: &[Field] = &[("target", "Target path", Text)];
@@ -844,6 +921,11 @@ fn shown(shape: Shape, value: &Value) -> String {
             each.collect::<Vec<_>>().join(", ")
         }
         (Words, Value::Array(list)) => joined(list, " "),
+        // Script variables as dashboards write them.
+        (Pairs, Value::Array(list)) if list.iter().all(|v| v["name"].is_string()) => {
+            let line = |v: &Value| format!("{}={}", one(&v["name"]), one(&v["pipelineAgg"]));
+            list.iter().map(line).collect::<Vec<_>>().join("\n")
+        }
         (Pairs, Value::Object(map)) => {
             let line = |(name, value): (&String, &Value)| match value {
                 Value::Array(list) => format!("{name}={}", joined(list, ",")),

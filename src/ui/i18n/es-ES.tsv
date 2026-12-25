@@ -2988,3 +2988,45 @@ Sine wave	Onda sinusoidal
 Tank	Depósito
 Simulation: readings a second	Simulación: lecturas por segundo
 Simulation: settings, one name=value a line	Simulación: ajustes, un nombre=valor por línea
+The documents as they are	Los documentos tal cual
+Extended statistics	Estadísticas ampliadas
+Top metrics	Métricas principales
+Moving average	Media móvil
+Moving function	Función móvil
+Derivative	Derivada
+Running total	Total acumulado
+Difference from earlier	Diferencia con lo anterior
+Script over other measures	Script sobre otras medidas
+Searches	Búsquedas
+Map cells of a place field	Celdas de mapa de un campo de lugar
+Nested documents	Documentos anidados
+Series name, such as {{term host}}	Nombre de serie, como {{term host}}
+Time field, when not the source's	Campo de tiempo, si no es el del origen
+Hide the measure	Ocultar la medida
+Documents: most rows	Documentos: máximo de filas
+Documents: most lines	Documentos: máximo de líneas
+Measure: percentiles	Medida: percentiles
+Measure: value when the field is missing	Medida: valor cuando falta el campo
+Measure: script	Medida: script
+Measure: standard deviations of the bounds	Medida: desviaciones estándar de los límites
+Measure: statistics shown, such as avg=true	Medida: estadísticas mostradas, como avg=true
+Measure: rate per, such as minute	Medida: tasa por, como minute
+Measure: rate of, sum or value_count	Medida: tasa de, sum o value_count
+Measure: top fields	Medida: campos principales
+Measure: top by this field	Medida: principales según este campo
+Measure: top order, asc or desc	Medida: orden de los principales, asc o desc
+Measure: id of the measure it reads	Medida: id de la medida que lee
+Measure: script variables, one name=id a line	Medida: variables del script, un nombre=id por línea
+Groups: fewest documents	Grupos: mínimo de documentos
+Groups: points cut from each end	Grupos: puntos recortados en cada extremo
+Groups: shift, such as +1h	Grupos: desplazamiento, como +1h
+Groups: time zone	Grupos: zona horaria
+Groups: order, asc or desc	Grupos: orden, asc o desc
+Groups: order by _key, _count or a measure id	Grupos: ordenar por _key, _count o id de medida
+Groups: value when the field is missing	Grupos: valor cuando falta el campo
+Groups: searches	Grupos: búsquedas
+Groups: map cell precision	Grupos: precisión de las celdas
+Query editor	Editor de consultas
+Boxes	Casillas
+Elasticsearch DSL	DSL de Elasticsearch
+Elasticsearch DSL, $__from and $__to are the range	DSL de Elasticsearch, $__from y $__to son el intervalo

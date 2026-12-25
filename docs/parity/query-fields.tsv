@@ -204,74 +204,76 @@ grafana-azure-monitor-datasource	lookup=workspaces	todo	box exists, test pending
 grafana-azure-monitor-datasource	lookup=metricNamespaces	todo	box exists, test pending
 grafana-azure-monitor-datasource	lookup=metricNames	todo	box exists, test pending
 grafana-azure-monitor-datasource	lookup=regions	todo	no box
-elasticsearch	query	todo	box exists, test pending
-elasticsearch	queryType=esql	todo	box exists, test pending
-elasticsearch	alias	todo	no box
-elasticsearch	timeField	todo	no box
-elasticsearch	index	todo	no box
-elasticsearch	metrics.0.field	todo	box exists, test pending
-elasticsearch	metrics.0.settings.size	todo	no box
-elasticsearch	metrics.0.settings.percents	todo	no box
-elasticsearch	metrics.0.settings.missing	todo	no box
-elasticsearch	metrics.0.settings.script	todo	no box
-elasticsearch	metrics.0.settings.order	todo	no box
-elasticsearch	metrics.0.settings.orderBy	todo	no box
-elasticsearch	metrics.0.settings.sigma	todo	no box
-elasticsearch	metrics.0.settings.unit	todo	no box
-elasticsearch	metrics.0.settings.mode	todo	no box
-elasticsearch	metrics.0.settings.limit	todo	no box
-elasticsearch	metrics.0.pipelineAgg	todo	no box
-elasticsearch	metrics.0.pipelineVariables	todo	no box
-elasticsearch	metrics.0.hide	todo	no box
-elasticsearch	bucketAggs.0.field	todo	box exists, test pending
-elasticsearch	bucketAggs.0.settings.interval	todo	box exists, test pending
-elasticsearch	bucketAggs.0.settings.size	todo	box exists, test pending
-elasticsearch	bucketAggs.0.settings.min_doc_count	todo	no box
-elasticsearch	bucketAggs.0.settings.trimEdges	todo	no box
-elasticsearch	bucketAggs.0.settings.offset	todo	no box
-elasticsearch	bucketAggs.0.settings.timeZone	todo	no box
-elasticsearch	bucketAggs.0.settings.order	todo	no box
-elasticsearch	bucketAggs.0.settings.orderBy	todo	no box
-elasticsearch	bucketAggs.0.settings.missing	todo	no box
-elasticsearch	bucketAggs.0.settings.filters	todo	no box
-elasticsearch	bucketAggs.0.settings.precision	todo	no box
-elasticsearch	bucketAggs.1.field	todo	box exists, test pending
-elasticsearch	rawDSLQuery	todo	no box
-elasticsearch	editorType	todo	no box
-elasticsearch	metrics.0.type=avg	todo	box exists, test pending
-elasticsearch	metrics.0.type=sum	todo	box exists, test pending
-elasticsearch	metrics.0.type=max	todo	box exists, test pending
-elasticsearch	metrics.0.type=min	todo	box exists, test pending
-elasticsearch	metrics.0.type=cardinality	todo	box exists, test pending
-elasticsearch	metrics.0.type=percentiles	todo	box exists, test pending
-elasticsearch	metrics.0.type=extended_stats	todo	no box
-elasticsearch	metrics.0.type=rate	todo	no box
-elasticsearch	metrics.0.type=top_metrics	todo	no box
-elasticsearch	metrics.0.type=moving_avg	todo	no box
-elasticsearch	metrics.0.type=moving_fn	todo	no box
-elasticsearch	metrics.0.type=derivative	todo	no box
-elasticsearch	metrics.0.type=cumulative_sum	todo	no box
-elasticsearch	metrics.0.type=serial_diff	todo	no box
-elasticsearch	metrics.0.type=bucket_script	todo	no box
-elasticsearch	metrics.0.type=avg_bucket	todo	no box
-elasticsearch	metrics.0.type=sum_bucket	todo	no box
-elasticsearch	metrics.0.type=max_bucket	todo	no box
-elasticsearch	metrics.0.type=min_bucket	todo	no box
-elasticsearch	metrics.0.type=logs	todo	box exists, test pending
-elasticsearch	metrics.0.type=raw_data	todo	box exists, test pending
-elasticsearch	metrics.0.type=raw_document	todo	no box
-elasticsearch	bucketAggs.0.type=date_histogram	todo	box exists, test pending
-elasticsearch	bucketAggs.0.type=terms	todo	box exists, test pending
-elasticsearch	bucketAggs.0.type=histogram	todo	box exists, test pending
-elasticsearch	bucketAggs.0.type=filters	todo	no box
-elasticsearch	bucketAggs.0.type=geohash_grid	todo	no box
-elasticsearch	bucketAggs.0.type=nested	todo	no box
-elasticsearch	bucketAggs.1.type=date_histogram	todo	box exists, test pending
-elasticsearch	bucketAggs.1.type=terms	todo	box exists, test pending
-elasticsearch	bucketAggs.1.type=histogram	todo	box exists, test pending
-elasticsearch	bucketAggs.1.type=filters	todo	no box
-elasticsearch	bucketAggs.1.type=geohash_grid	todo	no box
-elasticsearch	bucketAggs.1.type=nested	todo	no box
+elasticsearch	query	done		"a:1"	{}
+elasticsearch	queryType	done		"esql"	{"query":"FROM a"}
+elasticsearch	alias	done		"n"	{}
+elasticsearch	timeField	done		"ts"	{}
+elasticsearch	index	n/a	the index is a setting of the data source, a query carries none
+elasticsearch	metrics.0.field	done		"w"	{}
+elasticsearch	metrics.0.settings.size	done		7	{"metrics":[{"id":"1","type":"raw_data","field":"v"}]}
+elasticsearch	metrics.0.settings.percents	done		["50"]	{"metrics":[{"id":"1","type":"percentiles","field":"v"}]}
+elasticsearch	metrics.0.settings.missing	done		0	{}
+elasticsearch	metrics.0.settings.script	done		"_value*2"	{}
+elasticsearch	metrics.0.settings.order	done		"asc"	{"metrics":[{"id":"1","type":"top_metrics","field":"v","settings":{"metrics":["v"]}}]}
+elasticsearch	metrics.0.settings.orderBy	done		"ts"	{"metrics":[{"id":"1","type":"top_metrics","field":"v"}]}
+elasticsearch	metrics.0.settings.sigma	done		3	{"metrics":[{"id":"1","type":"extended_stats","field":"v"}]}
+elasticsearch	metrics.0.settings.unit	done		"minute"	{"metrics":[{"id":"1","type":"rate","field":"v"}]}
+elasticsearch	metrics.0.settings.mode	done		"sum"	{"metrics":[{"id":"1","type":"rate","field":"v"}]}
+elasticsearch	metrics.0.settings.limit	done		7	{"metrics":[{"id":"1","type":"logs","field":"v"}]}
+elasticsearch	metrics.0.pipelineAgg	done		"2"	{"metrics":[{"id":"1","type":"derivative"}]}
+elasticsearch	metrics.0.pipelineVariables	done		{"a": "2"}	{"metrics":[{"id":"1","type":"bucket_script","settings":{"script":"params.a"}}]}
+elasticsearch	metrics.0.hide	done		true	{}
+elasticsearch	bucketAggs.0.field	done		"when"	{}
+elasticsearch	bucketAggs.0.settings.interval	done		"5m"	{}
+elasticsearch	bucketAggs.0.settings.size	done		3	{"bucketAggs":[{"id":"101","type":"terms","field":"h"}]}
+elasticsearch	bucketAggs.0.settings.min_doc_count	done		1	{}
+elasticsearch	bucketAggs.0.settings.trimEdges	done		1	{}
+elasticsearch	bucketAggs.0.settings.offset	done		"+1h"	{}
+elasticsearch	bucketAggs.0.settings.timeZone	done		"Asia/Jakarta"	{}
+elasticsearch	bucketAggs.0.settings.order	done		"asc"	{"bucketAggs":[{"id":"101","type":"terms","field":"h","settings":{"orderBy":"_count"}}]}
+elasticsearch	bucketAggs.0.settings.orderBy	done		"_key"	{"bucketAggs":[{"id":"101","type":"terms","field":"h"}]}
+elasticsearch	bucketAggs.0.settings.missing	done		"none"	{"bucketAggs":[{"id":"101","type":"terms","field":"h"}]}
+elasticsearch	bucketAggs.0.settings.filters	done		["a:1"]	{"bucketAggs":[{"id":"101","type":"filters","field":"h"}]}
+elasticsearch	bucketAggs.0.settings.precision	done		5	{"bucketAggs":[{"id":"101","type":"geohash_grid","field":"h"}]}
+elasticsearch	bucketAggs.1.field	done		"h2"	{"bucketAggs":[{"id":"101","type":"terms","field":"h"},{"id":"102","type":"terms","field":"g"}]}
+elasticsearch	rawDSLQuery	done		"{\"query\": {\"match_all\": {}}, \"aggs\": {\"101\": {\"date_histogram\": {\"field\": \"@timestamp\"}, \"aggs\": {\"1\": {\"avg\": {\"field\": \"v\"}}}}}}"	{"editorType":"code","rawDSLQuery":"{}"}
+elasticsearch	editorType	done		"code"	{"rawDSLQuery":"{\"query\": {\"match_all\": {}}, \"aggs\": {\"101\": {\"date_histogram\": {\"field\": \"@timestamp\"}, \"aggs\": {\"1\": {\"avg\": {\"field\": \"v\"}}}}}}"}
+elasticsearch	metrics.0.type	done		"avg"	{"metrics":[{"id":"1","type":"sum","field":"v"}]}
+elasticsearch	metrics.0.type	done		"sum"	{"metrics":[{"id":"1","type":"count","field":"v"}]}
+elasticsearch	metrics.0.type	done		"max"	{"metrics":[{"id":"1","type":"count","field":"v"}]}
+elasticsearch	metrics.0.type	done		"min"	{"metrics":[{"id":"1","type":"count","field":"v"}]}
+elasticsearch	metrics.0.type	done		"cardinality"	{"metrics":[{"id":"1","type":"count","field":"v"}]}
+elasticsearch	metrics.0.type	done		"percentiles"	{"metrics":[{"id":"1","type":"count","field":"v"}]}
+elasticsearch	metrics.0.type	done		"extended_stats"	{"metrics":[{"id":"1","type":"count","field":"v"}]}
+elasticsearch	metrics.0.type	done		"rate"	{"metrics":[{"id":"1","type":"count","field":"v"}]}
+elasticsearch	metrics.0.type	done		"top_metrics"	{"metrics":[{"id":"1","type":"count","field":"v"}]}
+elasticsearch	metrics.0.type	done		"moving_avg"	{"metrics":[{"id":"1","type":"count","field":"v"}]}
+elasticsearch	metrics.0.type	done		"moving_fn"	{"metrics":[{"id":"1","type":"count","field":"v"}]}
+elasticsearch	metrics.0.type	done		"derivative"	{"metrics":[{"id":"1","type":"count","field":"v"}]}
+elasticsearch	metrics.0.type	done		"cumulative_sum"	{"metrics":[{"id":"1","type":"count","field":"v"}]}
+elasticsearch	metrics.0.type	done		"serial_diff"	{"metrics":[{"id":"1","type":"count","field":"v"}]}
+elasticsearch	metrics.0.type	done		"bucket_script"	{"metrics":[{"id":"1","type":"count","field":"v"}]}
+elasticsearch	metrics.0.type=avg_bucket	todo	sibling bucket aggregation, needs the inner measure and its field
+elasticsearch	metrics.0.type=sum_bucket	todo	sibling bucket aggregation, needs the inner measure and its field
+elasticsearch	metrics.0.type=max_bucket	todo	sibling bucket aggregation, needs the inner measure and its field
+elasticsearch	metrics.0.type=min_bucket	todo	sibling bucket aggregation, needs the inner measure and its field
+elasticsearch	metrics.0.type	done		"logs"	{"metrics":[{"id":"1","type":"count","field":"v"}]}
+elasticsearch	metrics.0.type	done		"raw_data"	{"metrics":[{"id":"1","type":"count","field":"v"}]}
+elasticsearch	metrics.0.type	done		"raw_document"	{"metrics":[{"id":"1","type":"count","field":"v"}]}
+elasticsearch	bucketAggs.0.type	done		"date_histogram"	{"bucketAggs":[{"id":"101","type":"geohash_grid","field":"h"}]}
+elasticsearch	bucketAggs.0.type	done		"terms"	{"bucketAggs":[{"id":"101","type":"geohash_grid","field":"h"}]}
+elasticsearch	bucketAggs.0.type	done		"histogram"	{"bucketAggs":[{"id":"101","type":"geohash_grid","field":"h"}]}
+elasticsearch	bucketAggs.0.type	done		"filters"	{"bucketAggs":[{"id":"101","type":"geohash_grid","field":"h"}]}
+elasticsearch	bucketAggs.0.type	done		"geohash_grid"	{"bucketAggs":[{"id":"101","type":"terms","field":"h"}]}
+elasticsearch	bucketAggs.0.type	done		"nested"	{"bucketAggs":[{"id":"101","type":"geohash_grid","field":"h"}]}
+elasticsearch	bucketAggs.1.type	done		"date_histogram"	{"bucketAggs":[{"id":"101","type":"terms","field":"h"},{"id":"102","type":"geohash_grid","field":"g"}]}
+elasticsearch	bucketAggs.1.type	done		"terms"	{"bucketAggs":[{"id":"101","type":"terms","field":"h"},{"id":"102","type":"geohash_grid","field":"g"}]}
+elasticsearch	bucketAggs.1.type	done		"histogram"	{"bucketAggs":[{"id":"101","type":"terms","field":"h"},{"id":"102","type":"geohash_grid","field":"g"}]}
+elasticsearch	bucketAggs.1.type	done		"filters"	{"bucketAggs":[{"id":"101","type":"terms","field":"h"},{"id":"102","type":"geohash_grid","field":"g"}]}
+elasticsearch	bucketAggs.1.type	done		"geohash_grid"	{"bucketAggs":[{"id":"101","type":"terms","field":"h"},{"id":"102","type":"terms","field":"g"}]}
+elasticsearch	bucketAggs.1.type	done		"nested"	{"bucketAggs":[{"id":"101","type":"terms","field":"h"},{"id":"102","type":"geohash_grid","field":"g"}]}
+elasticsearch	metrics.0.meta	done		{"avg": "true"}	{"metrics":[{"id":"1","type":"extended_stats","field":"v"}]}
+elasticsearch	metrics.0.settings.metrics	done		["w"]	{"metrics":[{"id":"1","type":"top_metrics","field":"v"}]}
 loki	expr	todo	box exists, test pending
 loki	legendFormat	todo	box exists, test pending
 loki	queryType=instant	todo	box exists, test pending

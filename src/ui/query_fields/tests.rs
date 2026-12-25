@@ -176,6 +176,9 @@ fn plain_query(source: &str) -> Value {
             "expression": "fields @message | $__source", "promqlExpression": "up", "sqlExpression": "SELECT 1" }),
         // No randomness, so that only the field can change the answer.
         "testdata" => json!({ "startValue": 50, "spread": 0, "maxDataPoints": 5 }),
+        "elasticsearch" => json!({ "intervalMs": 60000,
+            "metrics": [{ "id": "1", "type": "avg", "field": "v" }],
+            "bucketAggs": [{ "id": "101", "type": "date_histogram" }] }),
         other => panic!("no query for {other}"),
     }
 }
@@ -195,6 +198,12 @@ fn reply() -> Value {
         "Metrics": [{ "Namespace": "AWS/EC2", "MetricName": "CPU", "Dimensions": [{ "Name": "Id", "Value": "i" }] }],
         "OwningAccounts": ["111122223333"], "logGroups": [{ "logGroupName": "/a" }], "anomalies": [],
         "MetricAlarms": [{ "AlarmName": "hot" }], "AlarmHistoryItems": [],
+        "aggregations": { "101": { "buckets": [
+            { "key": 1700000000000_i64, "doc_count": 1, "1": { "value": 1 } },
+            { "key": 1700000060000_i64, "doc_count": 2, "1": { "value": 2 } },
+            { "key": 1700000120000_i64, "doc_count": 3, "1": { "value": 3 } }] } },
+        "columns": [{ "name": "a", "type": "long" }], "values": [[1]],
+        "hits": { "hits": [{ "_id": "x", "_source": { "@timestamp": 1700000000000_i64, "message": "m" } }] },
         "ResourceTagMappingList": [{ "ResourceARN": "arn:x" }],
         "MetricDataResults": [{ "Id": "q", "Label": "cpu", "Timestamps": [1700000000], "Values": [1] }]
     })
