@@ -3150,3 +3150,55 @@ Certificate authority, PEM	Zertifizierungsstelle, PEM
 Client certificate	Client-Zertifikat
 WKT column	WKT-Spalte
 List of places: countries.json, usa-states.json or airports.geojson	Ortsliste: countries.json, usa-states.json oder airports.geojson
+# Pages of ZTH-276
+From the public catalogue | Zenith	Aus dem öffentlichen Katalog | Zenith
+From the public catalogue	Aus dem öffentlichen Katalog
+Back to import	Zurück zum Import
+The dashboard as fetched. Check it, then import it.	Das Dashboard wie abgerufen. Prüfen, dann importieren.
+Not everything was changed | Zenith	Nicht alles wurde geändert | Zenith
+Not everything was changed	Nicht alles wurde geändert
+Changed: {}. These were left as they are:	Geändert: {}. Diese blieben unverändert:
+Back to the dashboards	Zurück zu den Dashboards
+Use of this dashboard | Zenith	Nutzung dieses Dashboards | Zenith
+Use of this dashboard	Nutzung dieses Dashboards
+Back to the dashboard	Zurück zum Dashboard
+Last 30 days	Letzte 30 Tage
+Nothing was counted yet.	Noch nichts gezählt.
+Use per day	Nutzung pro Tag
+Day	Tag
+Panels with errors	Panels mit Fehlern
+Who looked lately	Wer zuletzt hingesehen hat
+Nobody has opened it yet.	Noch niemand hat es geöffnet.
+Looking now	Sieht gerade hin
+Data source use | Zenith	Nutzung der Datenquellen | Zenith
+Data source use	Nutzung der Datenquellen
+Queries run and queries that failed, counted per data source.	Ausgeführte und fehlgeschlagene Abfragen je Datenquelle.
+No data source yet.	Noch keine Datenquelle.
+Queries, 30 days	Abfragen, 30 Tage
+Errors, 30 days	Fehler, 30 Tage
+Queries today	Abfragen heute
+Errors today	Fehler heute
+Where it is used | Zenith	Verwendungsorte | Zenith
+Where it is used	Verwendungsorte
+No dashboard you can see uses it.	Kein für dich sichtbares Dashboard verwendet es.
+Shared with me	Mit mir geteilt
+Folders of my teams	Ordner meiner Teams
+Choose {}	{} auswählen
+Move the ticked ones to	Angekreuzte verschieben nach
+Top level	Oberste Ebene
+Move	Verschieben
+Confirm deleting the ticked ones	Löschen der angekreuzten bestätigen
+Number or address of the dashboard	Nummer oder Adresse des Dashboards
+Fetch	Abrufen
+Visits in 30 days: {}	Besuche in 30 Tagen: {}
+Last visit: {}	Letzter Besuch: {}
+Has not opened it	Noch nicht geöffnet
+Send a new link	Neuen Link senden
+Take back access	Zugriff entziehen
+Importing from the public catalogue is switched off on this server	Der Import aus dem öffentlichen Katalog ist auf diesem Server abgeschaltet
+Give the number of a catalogue dashboard, or the address of its page	Gib die Nummer eines Katalog-Dashboards oder die Adresse seiner Seite an
+The public catalogue could not be reached. This server may have no way out to the network	Der öffentliche Katalog war nicht erreichbar. Dieser Server hat womöglich keinen Weg ins Netz
+The public catalogue has no such dashboard	Der öffentliche Katalog hat kein solches Dashboard
+The dashboard is too large	Das Dashboard ist zu groß
+The public catalogue did not send a dashboard	Der öffentliche Katalog hat kein Dashboard gesendet
+This address is not invited	Diese Adresse ist nicht eingeladen

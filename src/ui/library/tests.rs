@@ -11,7 +11,7 @@ use tower::ServiceExt as _;
 use crate::{AppState, sso, tests::call};
 
 /// GET, or POST of a form when `form` is given. Returns status, `location` and body.
-async fn send(pool: &PgPool, role: &str, path: &str, form: Option<&str>) -> (u16, String, String) {
+pub(crate) async fn send(pool: &PgPool, role: &str, path: &str, form: Option<&str>) -> (u16, String, String) {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::SystemTime::UNIX_EPOCH)
         .unwrap()

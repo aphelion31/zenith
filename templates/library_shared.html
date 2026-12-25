@@ -15,6 +15,25 @@
       <p class="muted"><span>{% if !l.is_enabled %}Paused{% elif l.invited() %}Open to the invited addresses{% else %}Open to anyone with the link{% endif %}</span></p>
       <p class="muted mono"><a class="link" href="{{ shell.base.url("/public-dashboards/") }}{{ l.access_token }}">{{ shell.base.url("/public-dashboards/") }}{{ l.access_token }}</a></p>
     </div>
+    <p class="muted"><span>Visits in 30 days: {{ l.visits.views }}</span>{% if !l.visits.last.is_empty() %}<span>Last visit: {{ l.visits.last }}</span>{% endif %}</p>
+    {% if !l.visits.people.is_empty() %}
+    <ul class="boards">
+      {% for (email, seen) in l.visits.people %}
+      <li class="wrap">
+        <div><strong translate="no">{{ email }}</strong><p class="muted">{% if seen.is_empty() %}Has not opened it{% else %}Last visit: {{ seen }}{% endif %}</p></div>
+        {% if can_edit %}
+        <form class="row" method="post">
+          <input type="hidden" name="dashboard" value="{{ l.dashboard_uid }}">
+          <input type="hidden" name="uid" value="{{ l.uid }}">
+          <input type="hidden" name="email" value="{{ email }}">
+          <button class="btn" data-variant="outline" type="submit" name="action" value="again">Send a new link<span class="sr-only" translate="no"> {{ email }}</span></button>
+          <button class="btn" data-variant="ghost" type="submit" name="action" value="revoke">Take back access<span class="sr-only" translate="no"> {{ email }}</span></button>
+        </form>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
     {% if can_edit %}
     <details>
       <summary>Invite by address<span class="sr-only"> to {{ l.title }}</span></summary>

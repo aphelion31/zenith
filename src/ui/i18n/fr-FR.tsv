@@ -3034,3 +3034,55 @@ Uploaded pictures	Images téléversées
 About this panel	À propos de ce panneau
 WKT column	Colonne WKT
 List of places: countries.json, usa-states.json or airports.geojson	Liste de lieux : countries.json, usa-states.json ou airports.geojson
+# Pages of ZTH-276
+From the public catalogue | Zenith	Depuis le catalogue public | Zenith
+From the public catalogue	Depuis le catalogue public
+Back to import	Retour à l'importation
+The dashboard as fetched. Check it, then import it.	Le tableau de bord tel que récupéré. Vérifiez-le, puis importez-le.
+Not everything was changed | Zenith	Tout n'a pas été modifié | Zenith
+Not everything was changed	Tout n'a pas été modifié
+Changed: {}. These were left as they are:	Modifiés : {}. Ceux-ci sont restés tels quels :
+Back to the dashboards	Retour aux tableaux de bord
+Use of this dashboard | Zenith	Utilisation de ce tableau de bord | Zenith
+Use of this dashboard	Utilisation de ce tableau de bord
+Back to the dashboard	Retour au tableau de bord
+Last 30 days	30 derniers jours
+Nothing was counted yet.	Rien n'a encore été compté.
+Use per day	Utilisation par jour
+Day	Jour
+Panels with errors	Panneaux en erreur
+Who looked lately	Qui l'a consulté récemment
+Nobody has opened it yet.	Personne ne l'a encore ouvert.
+Looking now	Consulte en ce moment
+Data source use | Zenith	Utilisation des sources de données | Zenith
+Data source use	Utilisation des sources de données
+Queries run and queries that failed, counted per data source.	Requêtes exécutées et requêtes en échec, comptées par source de données.
+No data source yet.	Aucune source de données pour l'instant.
+Queries, 30 days	Requêtes, 30 jours
+Errors, 30 days	Erreurs, 30 jours
+Queries today	Requêtes aujourd'hui
+Errors today	Erreurs aujourd'hui
+Where it is used | Zenith	Où il est utilisé | Zenith
+Where it is used	Où il est utilisé
+No dashboard you can see uses it.	Aucun tableau de bord visible par vous ne l'utilise.
+Shared with me	Partagé avec moi
+Folders of my teams	Dossiers de mes équipes
+Choose {}	Choisir {}
+Move the ticked ones to	Déplacer les éléments cochés vers
+Top level	Niveau supérieur
+Move	Déplacer
+Confirm deleting the ticked ones	Confirmer la suppression des éléments cochés
+Number or address of the dashboard	Numéro ou adresse du tableau de bord
+Fetch	Récupérer
+Visits in 30 days: {}	Visites sur 30 jours : {}
+Last visit: {}	Dernière visite : {}
+Has not opened it	Ne l'a pas ouvert
+Send a new link	Envoyer un nouveau lien
+Take back access	Retirer l'accès
+Importing from the public catalogue is switched off on this server	L'importation depuis le catalogue public est désactivée sur ce serveur
+Give the number of a catalogue dashboard, or the address of its page	Indiquez le numéro d'un tableau de bord du catalogue ou l'adresse de sa page
+The public catalogue could not be reached. This server may have no way out to the network	Le catalogue public est injoignable. Ce serveur n'a peut-être pas d'accès au réseau
+The public catalogue has no such dashboard	Le catalogue public n'a pas ce tableau de bord
+The dashboard is too large	Le tableau de bord est trop volumineux
+The public catalogue did not send a dashboard	Le catalogue public n'a pas envoyé de tableau de bord
+This address is not invited	Cette adresse n'est pas invitée

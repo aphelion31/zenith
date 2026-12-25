@@ -7,6 +7,7 @@ mod admin;
 mod alerting;
 mod announcements;
 mod bookmarks;
+mod browse;
 pub mod chart;
 mod compat;
 mod conditions;
@@ -269,6 +270,7 @@ fn routes(base: Base) -> Router<AppState> {
         .merge(reports::router())
         .merge(shared_variables::router())
         .merge(bookmarks::router())
+        .merge(browse::router())
         .fallback(not_found)
         .layer(middleware::from_fn(i18n::translate))
         .layer(middleware::from_fn_with_state(base.clone(), security))

@@ -30,9 +30,9 @@ filter	filter or group from a chart, its legend and its tooltip	todo
 filter	filter any source through the dashboard source	todo	
 import	from JSON with its inputs	done	
 import	version 2 resource	done	
-import	by id or address from the public catalogue	todo	needs a request to the upstream vendor, by the person's choice
+import	by id or address from the public catalogue	done	asked for by a person only, a setting switches it off
 library	create, place, unlink, replace and delete	done	
-library	where a library panel is used	todo	kept by the API, not shown
+library	where a library panel is used	done	/library-panels/{uid}
 versions	list, compare and restore	done	
 settings	time zone, refresh choices, delayed now, week start	done	
 settings	shared crosshair and tooltip	done	
@@ -49,15 +49,15 @@ reports	PDF layout, page size, table data, CSV	done
 reports	pause, resume, send now, delete	done	
 reports	branding, header and footer items	done	
 browse	folders, nested, with permissions	done	
-browse	shared with me	todo	
-browse	folders of my teams	todo	
-browse	move and delete several at once	todo	
+browse	shared with me	done	on the dashboard list
+browse	folders of my teams	done	on the dashboard list
+browse	move and delete several at once	done	ticked entries and one form, failures named
 browse	restore deleted dashboards	done	
 browse	search by name, tag, star, panel title	done	
 browse	sort by name, views and errors	done	
-insights	views and errors of a dashboard	todo	views are counted, errors and queries of a day are not shown
-insights	who is looking at the dashboard now	todo	
-insights	views and errors of a data source	todo	
+insights	views and errors of a dashboard	done	views, queries and panels with errors per day
+insights	who is looking at the dashboard now	done	opened within 5 minutes, for editors
+insights	views and errors of a data source	done	queries and errors per day, /datasource-usage
 share	link with fixed times, theme, short link	todo	theme is not offered
 share	picture of a dashboard or a panel	done	
 share	dashboard as PDF	done	
@@ -67,10 +67,10 @@ share	embed a panel	done
 share	publish on the public catalogue	n/a	needs an account at the upstream vendor
 public	link for anyone, pause, resume, remove	done	
 public	link for invited people by mail	done	
-public	invite again, take back access	todo	
+public	invite again, take back access	done	per address on /dashboards/shared
 public	time picker and annotations by choice	done	
-public	list of links and of their users	todo	
-public	usage of public dashboards	todo	
+public	list of links and of their users	done	with the last visit of each
+public	usage of public dashboards	done	visits of 30 days per link
 use	kiosk mode	todo	
 use	keyboard shortcuts and their list	todo	Ctrl K opens search, nothing else
 use	quick, relative, absolute and mixed ranges	todo	typed relative times are not offered on the page
