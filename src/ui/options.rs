@@ -6,7 +6,12 @@ use std::borrow::Cow;
 use regex::{Regex, RegexBuilder};
 use serde_json::{Value, json};
 
-use super::{dashboards::encode, links, units};
+use super::{
+    dashboards::encode,
+    links,
+    shared::{Axis, Hide, Legend, Tooltip},
+    units,
+};
 use crate::frame::{Frame, Values};
 
 /// Most data links shown for one value, and most text fields a panel reads.
@@ -108,18 +113,11 @@ pub struct Style {
     pub point_size: Option<f64>,
     /// Join the line over missing values.
     pub span_gaps: bool,
-    pub soft_min: Option<f64>,
-    pub soft_max: Option<f64>,
-    pub centered_zero: bool,
-    pub axis_hidden: bool,
-    pub axis_right: bool,
-    pub axis_label: String,
-    pub legend_hidden: bool,
-    pub legend_table: bool,
-    pub legend_right: bool,
-    /// Reducers shown next to each name in the legend.
-    pub legend_calcs: Vec<String>,
-    pub tooltip_off: bool,
+    /// The options shared with other kinds.
+    pub axis: Axis,
+    pub legend: Legend,
+    pub tooltip: Tooltip,
+    pub hide: Hide,
     pub threshold_area: bool,
     /// Share of a slot that a group of bars takes, and of its place that each bar fills.
     pub group_width: f64,
@@ -146,7 +144,6 @@ impl Style {
     fn read(panel: &Value) -> Self {
         let custom = &panel["fieldConfig"]["defaults"]["custom"];
         let word = |v: &Value| v.as_str().unwrap_or_default().to_owned();
-        let legend = &panel["options"]["legend"];
         let distribution = &custom["scaleDistribution"];
         let base = distribution["log"].as_f64().filter(|b| *b > 1.0).unwrap_or(10.0);
         Self {
@@ -186,22 +183,10 @@ impl Style {
             },
             point_size: custom["pointSize"].as_f64().map(|s| s.clamp(1.0, 40.0)),
             span_gaps: custom["spanNulls"] == true || custom["spanNulls"].is_number(),
-            soft_min: custom["axisSoftMin"].as_f64(),
-            soft_max: custom["axisSoftMax"].as_f64(),
-            centered_zero: custom["axisCenteredZero"] == true,
-            axis_hidden: custom["axisPlacement"] == "hidden",
-            axis_right: custom["axisPlacement"] == "right",
-            axis_label: word(&custom["axisLabel"]),
-            legend_hidden: legend["showLegend"] == false || legend["displayMode"] == "hidden",
-            legend_table: legend["displayMode"] == "table",
-            legend_right: legend["placement"] == "right",
-            legend_calcs: legend["calcs"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(|c| c.as_str().map(str::to_owned))
-                .collect(),
-            tooltip_off: panel["options"]["tooltip"]["mode"] == "none",
+            axis: Axis::read(panel),
+            legend: Legend::read(panel),
+            tooltip: Tooltip::read(panel),
+            hide: Hide::read(panel),
             threshold_area: word(&custom["thresholdsStyle"]["mode"]).contains("area"),
             bar_alignment: custom["barAlignment"].as_f64().map_or(0.0, |a| a.clamp(-1.0, 1.0)),
             fade: matches!(custom["gradientMode"].as_str(), Some("opacity" | "hue")),
@@ -704,7 +689,7 @@ impl Options {
                 .as_str()
                 .filter(|n| !n.is_empty())
                 .map(str::to_owned),
-            hidden: defaults["custom"]["hideFrom"]["viz"] == true,
+            hidden: Hide::read(panel).viz,
             style: Style::read(panel),
             look: Look::read(panel),
             column: Column::read(defaults),

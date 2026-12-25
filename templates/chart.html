@@ -1,4 +1,4 @@
-<figure class="zchart{% if let Some(l) = legend %}{% if l.right %} legend-right{% endif %}{% endif %}">
+<figure class="zchart{% if let Some(l) = legend %}{% if l.right %} legend-right{% endif %}{% if !l.overflow.is_empty() %} legend-{{ l.overflow }}{% endif %}{% endif %}"{% if let Some(l) = legend %}{% if let Some(w) = l.width %} data-legend-width="{{ w }}"{% endif %}{% endif %}>
   <figcaption><h3 id="{{ id }}-h" translate="no">{{ title }}</h3>{% if !unit.is_empty() %}<span class="unit">Unit: {{ unit }}</span>{% endif %}</figcaption>
   {% if stat %}
   <dl class="stats{{ layout }}{% if look.wide %} wide{% endif %}">
@@ -21,7 +21,7 @@
   {% if let Some(p) = plot %}
   {% if !p.label.is_empty() %}<p class="axis-label muted{% if p.right %} right{% endif %}">{{ p.label }}</p>{% endif %}
   <div class="plot{% if !p.axis %} bare{% elif p.right %} right{% elif !p.y2.is_empty() %} dual{% endif %}">
-    {% if p.axis %}<svg class="y-axis" width="{{ p.gutter(&p.y) }}" aria-hidden="true" focusable="false">
+    {% if p.axis %}<svg class="y-axis{{ p.axis_tone }}" width="{% if let Some(w) = p.axis_width %}{{ w }}{% else %}{{ p.gutter(&p.y) }}{% endif %}" aria-hidden="true" focusable="false">
       {% for t in p.y %}<text x="{% if p.right %}0{% else %}100%{% endif %}" y="{{ t.at }}" dy="0.35em" text-anchor="{{ t.anchor }}">{{ t.label }}</text>{% endfor %}
     </svg>{% endif %}
     <svg class="canvas{% if p.highlight %} highlight{% endif %}"{% if let Some(span) = p.span %} data-span="{{ span }}"{% endif %} role="img" aria-labelledby="{{ id }}-t {{ id }}-d">
@@ -30,7 +30,8 @@
       <defs><pattern id="{{ id }}-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" /></pattern></defs>
       {% for (x, w) in p.gaps %}<rect class="gap" x="{{ x }}" y="0" width="{{ w }}" height="100%" fill="url(#{{ id }}-hatch)" />{% endfor %}
       {% for (y, h, level) in p.bands %}<rect class="zone-band {{ level }}" x="0" y="{{ y }}" width="100%" height="{{ h }}" />{% endfor %}
-      {% for t in p.y %}<line class="grid" x1="0" x2="100%" y1="{{ t.at }}" y2="{{ t.at }}" />{% endfor %}
+      {% if p.grid %}{% for t in p.y %}<line class="grid" x1="0" x2="100%" y1="{{ t.at }}" y2="{{ t.at }}" />{% endfor %}{% endif %}
+      {% if p.border %}<line class="axis-border" x1="{% if p.right %}100%{% else %}0{% endif %}" x2="{% if p.right %}100%{% else %}0{% endif %}" y1="0" y2="100%" />{% endif %}
       {% for (y, level, label) in p.limits %}<line class="threshold {{ level }}" x1="0" x2="100%" y1="{{ y }}" y2="{{ y }}"><title>Threshold {{ label }}</title></line>{% endfor %}
       {% for b in p.bars %}<rect class="bar s{{ b.style }}{% if !b.tone.is_empty() %} {{ b.tone }}{% endif %}" x="{{ b.x }}" y="{{ b.y }}" width="{{ b.width }}" height="{{ b.height }}"{% if p.radius > 0 %} rx="{{ p.radius }}"{% endif %}{% if let Some(fill) = p.fill %} fill-opacity="{{ fill }}" stroke="currentColor"{% endif %} />{% endfor %}
       {% for b in p.bars %}{% if let Some((text, middle)) = b.label %}<text class="bar-value" x="{{ middle }}" y="{{ b.y }}" dy="-0.3em" text-anchor="middle">{{ text }}</text>{% endif %}{% endfor %}
@@ -40,6 +41,7 @@
         {% for (x, width, text, level) in p.events %}{% if let Some(width) = width %}<rect class="event-span{% if !level.is_empty() %} {{ level }}{% endif %}" x="{{ x }}" y="0" width="{{ width }}" height="100%"><title>{{ text }}</title></rect>{% endif %}<line class="event{% if !level.is_empty() %} {{ level }}{% endif %}" x1="{{ x }}" x2="{{ x }}" y1="0" y2="100%"><title>{{ text }}</title></line>{% endfor %}
       {% for l in p.lines %}{% if l.graded && !p.stops.is_empty() %}<linearGradient id="{{ id }}-l{{ loop.index0 }}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="1000" y2="0">{% for (offset, level) in p.stops %}<stop class="{{ level }}" offset="{{ offset }}" stop-color="currentColor" />{% endfor %}</linearGradient>{% endif %}<path class="line s{{ l.style }}{% if !l.tone.is_empty() %} {{ l.tone }}{% endif %}"{% if l.graded && !p.stops.is_empty() %} stroke="url(#{{ id }}-l{{ loop.index0 }})"{% endif %} vector-effect="non-scaling-stroke"{% if let Some(w) = l.width %} stroke-width="{{ w }}"{% endif %}{% if let Some(dash) = l.dash %} stroke-dasharray="{{ dash }}"{% endif %} d="{{ l.d }}" />{% endfor %}
       </svg>
+      {% for (x, y, text) in p.spots %}<circle class="hover spot" cx="{{ x }}" cy="{{ y }}" r="8" fill="transparent"><title>{{ text }}</title></circle>{% endfor %}
       {% for (x, y, text, link) in p.exemplars %}<svg class="exemplar" x="{{ x }}" y="{{ y }}" overflow="visible">{% if let Some(link) = link %}<a href="{{ link }}">{% endif %}<path d="M0-4 4 0 0 4-4 0z" fill="none" stroke="currentColor" stroke-width="1.5" pointer-events="all"><title>{{ text }}</title></path>{% if link.is_some() %}</a>{% endif %}</svg>{% endfor %}
       {% for m in p.marks %}<svg class="mark s{{ m.style }}{% if !m.tone.is_empty() %} {{ m.tone }}{% endif %}" x="{{ m.x }}" y="{{ m.y }}" overflow="visible"><g transform="scale({{ p.scale }})">{% if m.style == 0 %}<circle r="3.5" />{% elif m.style == 1 %}<rect x="-3.5" y="-3.5" width="7" height="7" />{% elif m.style == 2 %}<path d="M0-4.5 4.5 3.5h-9z" />{% else %}<path d="M0-5 5 0 0 5-5 0z" />{% endif %}</g></svg>{% endfor %}
     </svg>
@@ -66,6 +68,7 @@
   </ul>
   {% endif %}
   {% endif %}
+  {% if let Some(l) = legend %}{% if l.left_out > 0 %}<p class="muted">{{ l.left_out }} more not listed</p>{% endif %}{% endif %}
   {% if !events.is_empty() %}
   <details><summary>Annotations ({{ events.len() }})</summary>
     <ul class="events">{% for (secs, at, text, level) in events %}<li class="{{ level }}"><span class="muted" data-t="{{ secs }}" data-full>{{ at }}</span> {{ text }}</li>{% endfor %}</ul>

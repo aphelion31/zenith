@@ -795,3 +795,9 @@ const shared = () => {
 };
 shared();
 document.addEventListener('htmx:load', shared);
+// A legend on the right can ask for its width.
+const legendWidths = () => document.querySelectorAll('[data-legend-width]').forEach((figure) => {
+  figure.style.gridTemplateColumns = `minmax(0, 1fr) ${figure.dataset.legendWidth}px`;
+});
+legendWidths();
+document.addEventListener('htmx:load', legendWidths);

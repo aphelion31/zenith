@@ -188,6 +188,10 @@ main p { max-width: 40rem; margin: 0 0 0.75rem; }
 .mark, .bar { fill: currentColor; }
 .legend { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin: 0 0 0.5rem; padding: 0; list-style: none; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
 .legend li { display: flex; align-items: center; gap: 0.5rem; }
+.y-axis.colored text { fill: currentColor; }
+.axis-border { stroke: var(--muted-foreground); }
+.legend-ellipsis .legend li, .legend-ellipsis .legend-table th { max-width: 16rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.legend-wrap .legend li, .legend-wrap .legend-table th { white-space: normal; overflow-wrap: anywhere; }
 .zchart summary { cursor: pointer; font-size: 0.875rem; padding: 0.25rem 0; }
 .scroll { max-height: 20rem; overflow: auto; }
 .scroll table { width: 100%; font-variant-numeric: tabular-nums; }

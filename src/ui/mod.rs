@@ -40,6 +40,7 @@ mod saved_views;
 mod scopes;
 mod secrets;
 mod settings;
+mod shared;
 mod shared_variables;
 mod sources;
 mod starters;

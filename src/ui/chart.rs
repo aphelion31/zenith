@@ -9,6 +9,7 @@ use std::{
 use askama::Template;
 
 use super::options::{self, Draw, Interpolation, Jump, Level, Look, Options, Scale, Stack};
+use super::shared::Tooltip;
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Kind {
@@ -111,6 +112,10 @@ struct View<'a> {
 struct Legend {
     table: bool,
     right: bool,
+    overflow: &'static str,
+    /// Pixels, set by the script.
+    width: Option<u32>,
+    left_out: usize,
     calcs: Vec<&'static str>,
     items: Vec<(usize, &'static str, String, Vec<Option<String>>)>,
 }
@@ -139,6 +144,14 @@ struct Plot {
     axis: bool,
     right: bool,
     label: String,
+    grid: bool,
+    /// A line along the axis.
+    border: bool,
+    axis_width: Option<u32>,
+    /// Classes that give the axis labels the colour of the first series.
+    axis_tone: String,
+    /// (left, top, text) of each value, when a tooltip shows one series at a time.
+    spots: Vec<(String, String, String)>,
     /// Bounds are fixed, so what lies outside them is cut off.
     clip: bool,
     fill: Option<String>,
@@ -443,12 +456,25 @@ impl Chart {
             .collect();
         let bar = self.kind == Kind::Bar;
         let names: Vec<&str> = titles.iter().map(String::as_str).collect();
-        let mut plot =
-            (drawn && !empty).then(|| plot(bar, &shown, &times, dated, options, (&fields, &tones), exemplars));
+        let mut plot = (drawn && !empty).then(|| {
+            plot(
+                bar,
+                &shown,
+                &times,
+                dated,
+                options,
+                (&fields, &tones, &names),
+                exemplars,
+            )
+        });
         // One series drawn as bars puts every time in its own slot.
         let bar = plot.as_ref().map_or(bar, |p| p.bar);
-        if let Some(plot) = plot.as_mut().filter(|_| !options.style.tooltip_off) {
-            plot.hovers = hovers(bar, &names, &shown, &times, &self.unit, &fields);
+        if let Some(plot) = plot
+            .as_mut()
+            .filter(|_| !options.style.tooltip.off && !options.style.tooltip.single)
+        {
+            let tooltip = &options.style.tooltip;
+            plot.hovers = hovers(bar, &names, &shown, &times, &self.unit, &fields, tooltip);
             if categories.is_some() {
                 for (hover, t) in plot.hovers.iter_mut().zip(&times) {
                     let values = hover.2.split_once('\n').map_or("", |p| p.1);
@@ -506,23 +532,31 @@ impl Chart {
                 .collect();
         }
         let style = &options.style;
-        let calcs: Vec<&str> = style.legend_calcs.iter().map(String::as_str).collect();
-        let legend = (drawn && !style.legend_hidden && !empty).then(|| Legend {
-            table: style.legend_table && !calcs.is_empty(),
-            right: style.legend_right,
-            calcs: calcs.iter().map(|c| options::label(c).unwrap_or("Latest")).collect(),
-            items: data
-                .iter()
-                .enumerate()
-                .filter(|(i, _)| !fields[*i].hidden)
-                .map(|(i, d)| {
-                    let values: Vec<Option<f64>> = d.values().copied().collect();
-                    let shown = calcs
-                        .iter()
-                        .map(|c| options::reduce(c, &values).map(|v| fields[i].number(v)));
-                    (i % STYLES, tones[i], titles[i].clone(), shown.collect())
-                })
-                .collect(),
+        let calcs: Vec<&str> = style.legend.calcs.iter().map(String::as_str).collect();
+        let legend = (drawn && !style.legend.hidden && !empty).then(|| {
+            let values = |i: &usize| data[*i].values().copied().collect::<Vec<_>>();
+            let mut listed: Vec<usize> = (0..data.len())
+                .filter(|i| !fields[*i].hidden && !fields[*i].style.hide.legend)
+                .collect();
+            let left_out = style.legend.arrange(&mut listed, |i| titles[*i].clone(), values);
+            Legend {
+                table: style.legend.table && !calcs.is_empty(),
+                right: style.legend.right,
+                overflow: style.legend.overflow,
+                width: style.legend.width.filter(|_| style.legend.right),
+                left_out,
+                calcs: calcs.iter().map(|c| options::label(c).unwrap_or("Latest")).collect(),
+                items: listed
+                    .into_iter()
+                    .map(|i| {
+                        let values = values(&i);
+                        let shown = calcs
+                            .iter()
+                            .map(|c| options::reduce(c, &values).map(|v| fields[i].number(v)));
+                        (i % STYLES, tones[i], titles[i].clone(), shown.collect())
+                    })
+                    .collect(),
+            }
         });
         View {
             id,
@@ -676,19 +710,30 @@ fn hovers(
     times: &[i64],
     unit: &str,
     fields: &[std::borrow::Cow<'_, Options>],
+    tooltip: &Tooltip,
 ) -> Vec<(String, String, String)> {
     times
         .iter()
         .enumerate()
         .map(|(i, t)| {
+            let mut rows: Vec<(Option<f64>, String)> = names
+                .iter()
+                .zip(data)
+                .zip(fields)
+                .filter(|((_, d), own)| !d.is_empty() && !own.style.hide.tooltip)
+                .map(|((name, series), own)| {
+                    let value = series.get(t).copied().flatten();
+                    let written = value.map_or("No data".into(), |v| with_unit(own.number(v), unit));
+                    (value, format!("{name}: {written}"))
+                })
+                .collect();
+            tooltip.arrange(&mut rows);
             let mut text = format!("{} UTC", clock(*t, true));
-            for ((name, series), own) in names.iter().zip(data).zip(fields).filter(|((_, d), _)| !d.is_empty()) {
-                let value = series.get(t).copied().flatten();
-                let value = value.map_or("No data".into(), |v| with_unit(own.number(v), unit));
-                let _ = write!(text, "\n{name}: {}", value);
+            for (_, row) in rows {
+                let _ = write!(text, "\n{row}");
             }
             let (left, right) = column(bar, times, i);
-            (pct(left), pct((right - left).max(0.5)), text)
+            (pct(left), pct((right - left).max(0.5)), tooltip.fit(&text))
         })
         .collect()
 }
@@ -795,7 +840,11 @@ fn axis(
     let drawable = |v: &f64| v.abs() < LIMIT && (!matches!(scale, Scale::Log(_)) || *v > 0.0);
     let mut low = f64::INFINITY;
     let mut high = f64::NEG_INFINITY;
-    let extra = limits.iter().map(|l| l.0).chain(style.soft_min).chain(style.soft_max);
+    let extra = limits
+        .iter()
+        .map(|l| l.0)
+        .chain(style.axis.soft_min)
+        .chain(style.axis.soft_max);
     for v in spots.chain(extra).filter(drawable) {
         (low, high) = (low.min(v), high.max(v));
     }
@@ -811,7 +860,7 @@ fn axis(
             (0.0, 1.0)
         };
     }
-    if style.centered_zero && scale == Scale::Linear {
+    if style.axis.centered_zero && scale == Scale::Linear {
         let reach = low.abs().max(high.abs());
         (low, high) = (-reach, reach);
     }
@@ -915,7 +964,7 @@ fn plot(
     times: &[i64],
     dated: bool,
     options: &Options,
-    (fields, tones): (&[std::borrow::Cow<'_, Options>], &[&'static str]),
+    (fields, tones, names): (&[std::borrow::Cow<'_, Options>], &[&'static str], &[&str]),
     exemplars: &[Exemplar],
 ) -> Plot {
     let style = &options.style;
@@ -923,7 +972,7 @@ fn plot(
     let is_bar = |s: usize| bar || own(s).style.draw == Draw::Bars;
     // Series that ask for the right axis get their own scale, unless all of them sit there.
     let mut second: Vec<bool> = (0..data.len())
-        .map(|s| !style.axis_right && own(s).style.axis_right && !data[s].is_empty())
+        .map(|s| !style.axis.right && own(s).style.axis.right && !data[s].is_empty())
         .collect();
     if (0..data.len()).all(|s| second[s] || data[s].is_empty()) {
         second.fill(false);
@@ -958,9 +1007,16 @@ fn plot(
     let mut plot = Plot {
         span: None,
         bar,
-        axis: !style.axis_hidden,
-        right: style.axis_right,
-        label: style.axis_label.clone(),
+        axis: !style.axis.hidden,
+        right: style.axis.right,
+        label: style.axis.label.clone(),
+        grid: style.axis.grid != Some(false),
+        border: style.axis.border,
+        axis_width: style.axis.width,
+        axis_tone: match (style.axis.colored, tones.first()) {
+            (true, Some(tone)) => format!(" colored s0 {tone}"),
+            _ => String::new(),
+        },
         clip: options.min.is_some() || options.max.is_some(),
         fill: (style.fill > 0).then(|| format!("{:.2}", f64::from(style.fill) / 100.0)),
         radius: (options.style.bar_radius * 16.0).round() as u32,
@@ -997,7 +1053,7 @@ fn plot(
             }
         }
     }
-    plot.y = left.labels(options, if style.axis_right { "start" } else { "end" });
+    plot.y = left.labels(options, if style.axis.right { "start" } else { "end" });
     if let (Some(other), Some(options)) = (&other, right_options) {
         plot.y2 = other.labels(options, "start");
         plot.clip |= options.min.is_some() || options.max.is_some();
@@ -1109,6 +1165,19 @@ fn plot(
             }
         }
         let mut path = String::new();
+        if options.style.tooltip.single && !options.style.tooltip.off && !unit.style.hide.tooltip {
+            let name = names.get(s).copied().unwrap_or_default();
+            for (t, spot) in series {
+                let i = times.binary_search(t).unwrap_or_default();
+                let value = data[s].get(t).copied().flatten();
+                let zero = options.style.tooltip.hide_zeros && value == Some(0.0);
+                if let (Some((_, top)), Some(value), false) = (spot, value, zero) {
+                    let text = format!("{} UTC\n{name}: {}", clock(*t, true), unit.number(value));
+                    plot.spots
+                        .push((pct(x(i)), pct(y(*top)), options.style.tooltip.fit(&text)));
+                }
+            }
+        }
         for run in runs.iter().filter(|r| !r.is_empty()) {
             let line: Vec<(f64, f64)> = run.iter().map(|p| (p.0 * 10.0, p.1 * 10.0)).collect();
             if st.draw != Draw::Points {
