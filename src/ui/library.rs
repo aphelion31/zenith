@@ -708,6 +708,15 @@ struct Link {
     dashboard_uid: String,
     title: String,
     is_enabled: bool,
+    share: String,
+    /// One address per line.
+    recipients: String,
+}
+
+impl Link {
+    fn invited(&self) -> bool {
+        self.share == "email"
+    }
 }
 
 #[derive(Template)]
@@ -762,6 +771,16 @@ async fn edit_shared(me: Session, pool: PgPool, form: &HashMap<String, String>) 
         }
         "delete" => {
             let _ = public::remove(me, pool, Path((board, field(form, "uid").to_owned()))).await?;
+        }
+        "recipients" => {
+            let share = if form.contains_key("invited") {
+                "email"
+            } else {
+                "public"
+            };
+            let emails: Vec<&str> = field(form, "recipients").split([',', '\n', ' ']).collect();
+            let new = input(json!({ "share": share, "recipients": emails }))?;
+            let _ = public::update(me, pool, Path((board, field(form, "uid").to_owned())), Json(new)).await?;
         }
         action => {
             let new = input(json!({ "isEnabled": action == "enable" }))?;
