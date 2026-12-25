@@ -2622,6 +2622,7 @@ Heatmap buckets, linear	Heatmap-Buckets, linear
 Heatmap buckets, exponential	Heatmap-Buckets, exponentiell
 Fixed table	Feste Tabelle
 Readings per US state	Messwerte je US-Bundesstaat
+Arrow data typed above as base64	Oben als base64 eingegebene Arrow-Daten
 Frames typed below as JSON	Unten eingegebene Frames als JSON
 Variable values, the text above	Variablenwerte, der Text oben
 Live	Live
@@ -2699,6 +2700,7 @@ TraceQL or a trace id	TraceQL oder eine Trace-ID
 Query is	Abfrage ist
 A trace id	Eine Trace-ID
 Most traces	Höchstzahl Traces
+Spans of an opened trace	Spans eines geöffneten Trace
 Spans per trace	Spans je Trace
 Metrics step, such as 30s	Schritt der Metriken, etwa 30s
 Trace id	Trace-ID
