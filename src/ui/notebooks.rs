@@ -18,11 +18,11 @@ use sqlx::{PgPool, types::Json};
 
 use super::{
     Base, Shell,
-    dashboards::{PanelView, draw, when, zone},
+    dashboards::{PanelView, draw, panels, when, zone},
     explore::{Asked, Source, VIEWS, sources},
-    markdown, open, page, problem,
+    folders, markdown, open, page, problem,
 };
-use crate::{AppState, error::Error, session::Session};
+use crate::{AppState, dashboards::permissions, error::Error, session::Session};
 
 const MAX_CELLS: usize = 50;
 /// Bytes in one cell.
@@ -32,6 +32,8 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/notebooks", get(list).post(create))
         .route("/notebooks/{uid}", get(view).post(change))
+        .route("/notebooks/{uid}/comments", axum::routing::post(comment))
+        .route("/d/{uid}/notebook", axum::routing::post(take_panel))
         .route("/api/notebooks", get(api_list).post(api_create))
         .route(
             "/api/notebooks/{uid}",
@@ -43,6 +45,8 @@ pub fn router() -> Router<AppState> {
 #[derive(Clone, Default, Deserialize, Serialize)]
 #[serde(default)]
 struct Cell {
+    /// Given on the first save, comments hang on it.
+    id: String,
     query: bool,
     text: String,
     source: String,
@@ -81,6 +85,8 @@ impl Cell {
 #[derive(sqlx::FromRow, Serialize)]
 struct Notebook {
     uid: String,
+    /// The folder's uid, none for the top level.
+    folder: Option<String>,
     title: String,
     cells: Json<Vec<Cell>>,
     version: i32,
@@ -97,13 +103,43 @@ fn missing() -> Error {
     Error::new(StatusCode::NOT_FOUND, "Notebook not found")
 }
 
-async fn load(pool: &PgPool, me: &Session, uid: &str) -> Result<Notebook, Error> {
-    sqlx::query_as("SELECT uid, title, cells, version FROM notebook WHERE org_id = $1 AND uid = $2")
-        .bind(me.org_id)
-        .bind(uid)
-        .fetch_optional(pool)
-        .await?
-        .ok_or_else(missing)
+/// A notebook in a folder follows the folder: `need` is the level the caller must have on it.
+async fn load(pool: &PgPool, me: &Session, uid: &str, need: i32) -> Result<Notebook, Error> {
+    sqlx::query_as(
+        "SELECT n.uid, f.uid AS folder, n.title, n.cells, n.version
+         FROM notebook n LEFT JOIN folder f ON f.id = n.folder_id
+         WHERE n.org_id = $1 AND n.uid = $2
+             AND (n.folder_id IS NULL OR access_level(NULL, n.folder_id, $3, $4) >= $5)",
+    )
+    .bind(me.org_id)
+    .bind(uid)
+    .bind(me.account_id)
+    .bind(&me.org_role)
+    .bind(need)
+    .fetch_optional(pool)
+    .await?
+    .ok_or_else(missing)
+}
+
+/// The row id of a folder this person may put a notebook in, none for the top level.
+async fn folder_id(pool: &PgPool, me: &Session, uid: &str) -> Result<Option<i64>, Error> {
+    if uid.is_empty() {
+        return Ok(None);
+    }
+    let mut conn = pool.acquire().await?;
+    permissions::folder(&mut conn, me, uid, permissions::EDIT)
+        .await
+        .map(Some)
+}
+
+/// Every cell gets an id of its own.
+async fn named(pool: &PgPool, cells: &mut [Cell]) -> Result<(), Error> {
+    for cell in cells.iter_mut().filter(|c| c.id.is_empty()) {
+        cell.id = sqlx::query_scalar("SELECT gen_random_uuid()::text")
+            .fetch_one(pool)
+            .await?;
+    }
+    Ok(())
 }
 
 fn check(cells: &[Cell]) -> Result<(), Error> {
@@ -118,17 +154,27 @@ fn check(cells: &[Cell]) -> Result<(), Error> {
 }
 
 /// Saves over the version that was read.
-async fn save(pool: &PgPool, me: &Session, uid: &str, name: &str, cells: &[Cell], version: i32) -> Result<(), Error> {
+async fn save(
+    pool: &PgPool,
+    me: &Session,
+    uid: &str,
+    name: &str,
+    folder: Option<i64>,
+    cells: &mut [Cell],
+    version: i32,
+) -> Result<(), Error> {
     check(cells)?;
+    named(pool, cells).await?;
     let done = sqlx::query(
-        "UPDATE notebook SET title = $3, cells = $4, version = version + 1, updated_at = now()
+        "UPDATE notebook SET title = $3, cells = $4, folder_id = $6, version = version + 1, updated_at = now()
          WHERE org_id = $1 AND uid = $2 AND version = $5",
     )
     .bind(me.org_id)
     .bind(uid)
     .bind(title(name)?)
-    .bind(Json(cells))
+    .bind(Json(&*cells))
     .bind(version)
+    .bind(folder)
     .execute(pool)
     .await?;
     if done.rows_affected() == 0 {
@@ -160,6 +206,9 @@ struct Written {
     title: String,
     #[serde(default)]
     cells: Vec<Cell>,
+    /// Empty for the top level. Left out on a replace, the notebook stays where it is.
+    #[serde(default, rename = "folderUid")]
+    folder_uid: Option<String>,
     /// The version that was read, needed to replace.
     #[serde(default)]
     version: i32,
@@ -169,45 +218,58 @@ async fn api_list(me: Session, State(pool): State<PgPool>) -> Result<Body<Value>
     let found = sqlx::query_scalar(
         "SELECT coalesce(jsonb_agg(jsonb_build_object('uid', uid, 'title', title, 'version', version)
                                    ORDER BY lower(title), id), '[]')
-         FROM notebook WHERE org_id = $1",
+         FROM notebook WHERE org_id = $1 AND (folder_id IS NULL OR access_level(NULL, folder_id, $2, $3) > 0)",
     )
     .bind(me.org_id)
+    .bind(me.account_id)
+    .bind(&me.org_role)
     .fetch_one(&pool)
     .await?;
     Ok(Body(found))
 }
 
-async fn api_create(me: Session, State(pool): State<PgPool>, Body(new): Body<Written>) -> Result<Body<Value>, Error> {
+async fn api_create(
+    me: Session,
+    State(pool): State<PgPool>,
+    Body(mut new): Body<Written>,
+) -> Result<Body<Value>, Error> {
     me.require_editor()?;
     check(&new.cells)?;
-    let uid: String =
-        sqlx::query_scalar("INSERT INTO notebook (org_id, title, cells) VALUES ($1, $2, $3) RETURNING uid")
-            .bind(me.org_id)
-            .bind(title(&new.title)?)
-            .bind(Json(&new.cells))
-            .fetch_one(&pool)
-            .await?;
+    named(&pool, &mut new.cells).await?;
+    let folder = folder_id(&pool, &me, new.folder_uid.as_deref().unwrap_or_default()).await?;
+    let uid: String = sqlx::query_scalar(
+        "INSERT INTO notebook (org_id, title, cells, folder_id) VALUES ($1, $2, $3, $4) RETURNING uid",
+    )
+    .bind(me.org_id)
+    .bind(title(&new.title)?)
+    .bind(Json(&new.cells))
+    .bind(folder)
+    .fetch_one(&pool)
+    .await?;
     Ok(Body(json!({ "uid": uid, "version": 1 })))
 }
 
 async fn api_read(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Body<Value>, Error> {
-    Ok(Body(json!(load(&pool, &me, &uid).await?)))
+    Ok(Body(json!(load(&pool, &me, &uid, permissions::VIEW).await?)))
 }
 
 async fn api_replace(
     me: Session,
     State(pool): State<PgPool>,
     Path(uid): Path<String>,
-    Body(new): Body<Written>,
+    Body(mut new): Body<Written>,
 ) -> Result<Body<Value>, Error> {
     me.require_editor()?;
-    load(&pool, &me, &uid).await?;
-    save(&pool, &me, &uid, &new.title, &new.cells, new.version).await?;
+    let book = load(&pool, &me, &uid, permissions::EDIT).await?;
+    let wanted = new.folder_uid.or(book.folder).unwrap_or_default();
+    let folder = folder_id(&pool, &me, &wanted).await?;
+    save(&pool, &me, &uid, &new.title, folder, &mut new.cells, new.version).await?;
     api_read(me, State(pool), Path(uid)).await
 }
 
 async fn api_delete(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Body<Value>, Error> {
     me.require_editor()?;
+    load(&pool, &me, &uid, permissions::EDIT).await?;
     remove(&pool, &me, &uid).await?;
     Ok(Body(json!({ "message": "Notebook deleted" })))
 }
@@ -226,23 +288,35 @@ fn title(typed: &str) -> Result<&str, Error> {
 #[template(path = "notebooks.html")]
 struct List {
     shell: Shell,
-    /// (uid, title)
-    notebooks: Vec<(String, String)>,
+    /// (uid, title, folder title)
+    notebooks: Vec<(String, String, String)>,
+    folders: Vec<folders::Choice>,
     can_edit: bool,
     error: String,
 }
 
 async fn list_page(base: Base, shell: Shell, me: Session, pool: PgPool, refused: Option<Error>) -> Response {
-    let found = sqlx::query_as("SELECT uid, title FROM notebook WHERE org_id = $1 ORDER BY lower(title), id")
-        .bind(me.org_id)
-        .fetch_all(&pool)
-        .await;
+    let found = sqlx::query_as(
+        "SELECT n.uid, n.title, coalesce(f.title, '') FROM notebook n LEFT JOIN folder f ON f.id = n.folder_id
+         WHERE n.org_id = $1 AND (n.folder_id IS NULL OR access_level(NULL, n.folder_id, $2, $3) > 0)
+         ORDER BY lower(coalesce(f.title, '')), lower(n.title), n.id",
+    )
+    .bind(me.org_id)
+    .bind(me.account_id)
+    .bind(&me.org_role)
+    .fetch_all(&pool)
+    .await;
     let notebooks = match found {
         Ok(found) => found,
         Err(error) => return problem(base, Error::from(error).status()),
     };
+    let folders = match folders::choices(&pool, &me).await {
+        Ok(folders) => folders,
+        Err(error) => return problem(base, error.status()),
+    };
     let view = List {
         shell,
+        folders,
         notebooks,
         can_edit: me.require_editor().is_ok(),
         error: refused.as_ref().map_or_else(String::new, ToString::to_string),
@@ -265,11 +339,14 @@ async fn create(Extension(base): Extension<Base>, State(pool): State<PgPool>, me
     let made = async {
         me.require_editor()?;
         let name = title(form.get("title").map_or("", String::as_str))?;
-        let uid: String = sqlx::query_scalar("INSERT INTO notebook (org_id, title) VALUES ($1, $2) RETURNING uid")
-            .bind(me.org_id)
-            .bind(name)
-            .fetch_one(&pool)
-            .await?;
+        let folder = folder_id(&pool, &me, form.get("folder").map_or("", String::as_str)).await?;
+        let uid: String =
+            sqlx::query_scalar("INSERT INTO notebook (org_id, title, folder_id) VALUES ($1, $2, $3) RETURNING uid")
+                .bind(me.org_id)
+                .bind(name)
+                .bind(folder)
+                .fetch_one(&pool)
+                .await?;
         Ok::<_, Error>(uid)
     };
     match made.await {
@@ -281,6 +358,8 @@ async fn create(Extension(base): Extension<Base>, State(pool): State<PgPool>, me
 /// A cell as the page shows it.
 struct Shown {
     cell: Cell,
+    /// (id, who, when, text, whether this person may remove it)
+    comments: Vec<(i64, String, String, String, bool)>,
     html: String,
     result: Option<PanelView>,
 }
@@ -293,6 +372,8 @@ struct Read {
     title: String,
     version: i32,
     cells: Vec<Shown>,
+    folder: String,
+    folders: Vec<folders::Choice>,
     sources: Vec<Source>,
     views: [(&'static str, &'static str, &'static str); 3],
     editing: bool,
@@ -325,6 +406,26 @@ async fn shown(
         Err(error) => return problem(base, error.status()),
     };
     let range = when(&last_hour, &json!({}), now, fixed).range;
+    let said: Vec<(i64, String, String, String, bool, String)> = match sqlx::query_as(
+        "SELECT c.id, a.name, to_char(c.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI \"UTC\"'), c.text,
+             c.account_id = $3 OR $4, c.cell
+         FROM notebook_comment c JOIN notebook n ON n.id = c.notebook_id JOIN account a ON a.id = c.account_id
+         WHERE n.org_id = $1 AND n.uid = $2 ORDER BY c.id LIMIT 1000",
+    )
+    .bind(me.org_id)
+    .bind(&book.uid)
+    .bind(me.account_id)
+    .bind(me.org_role == "Admin")
+    .fetch_all(&pool)
+    .await
+    {
+        Ok(said) => said,
+        Err(error) => return problem(base, Error::from(error).status()),
+    };
+    let folders = match folders::choices(&pool, &me).await {
+        Ok(folders) => folders,
+        Err(error) => return problem(base, error.status()),
+    };
     let mut cells = Vec::new();
     for (i, cell) in book.cells.0.into_iter().enumerate() {
         let mut result = None;
@@ -349,7 +450,17 @@ async fn shown(
         } else {
             markdown::render(&cell.text)
         };
-        cells.push(Shown { cell, html, result });
+        let comments = said
+            .iter()
+            .filter(|c| c.5 == cell.id)
+            .map(|c| (c.0, c.1.clone(), c.2.clone(), c.3.clone(), c.4))
+            .collect();
+        cells.push(Shown {
+            cell,
+            comments,
+            html,
+            result,
+        });
     }
     let status = refused.as_ref().map_or(StatusCode::OK, Error::status);
     let view = Read {
@@ -358,6 +469,8 @@ async fn shown(
         title: book.title,
         version: book.version,
         cells,
+        folder: book.folder.unwrap_or_default(),
+        folders,
         sources,
         views: VIEWS,
         editing,
@@ -378,9 +491,11 @@ async fn view(
         Ok(opened) => opened,
         Err(status) => return problem(base, status),
     };
-    match load(&pool, &me, &uid).await {
+    match load(&pool, &me, &uid, permissions::VIEW).await {
         Ok(book) => {
-            let editing = params.contains_key("edit") && me.require_editor().is_ok();
+            let editing = params.contains_key("edit")
+                && me.require_editor().is_ok()
+                && load(&pool, &me, &uid, permissions::EDIT).await.is_ok();
             shown(base, shell, me, pool, book, editing, None).await
         }
         Err(error) => problem(base, error.status()),
@@ -396,6 +511,7 @@ fn edited(form: &HashMap<String, String>) -> Vec<Cell> {
             let kind = field(format!("kind-{i}"));
             let language = field(format!("language-{i}")).trim().to_owned();
             Cell {
+                id: field(format!("id-{i}")),
                 query: kind == "query",
                 text: field(format!("text-{i}")).replace("\r\n", "\n"),
                 source: field(format!("source-{i}")),
@@ -442,7 +558,7 @@ async fn change(
     if let Err(error) = me.require_editor() {
         return problem(base, error.status());
     }
-    let mut book = match load(&pool, &me, &uid).await {
+    let mut book = match load(&pool, &me, &uid, permissions::EDIT).await {
         Ok(book) => book,
         Err(error) => return problem(base, error.status()),
     };
@@ -454,13 +570,14 @@ async fn change(
             Err(error) => problem(base, error.status()),
         };
     }
-    let cells = edited(&form);
+    let mut cells = edited(&form);
     let version = field("version").parse::<i32>().unwrap_or_default();
     let saved = async {
         if action == "delete" {
             return Err(bad("Tick the box to confirm the removal"));
         }
-        save(&pool, &me, &uid, field("title"), &cells, version).await
+        let folder = folder_id(&pool, &me, field("folder")).await?;
+        save(&pool, &me, &uid, field("title"), folder, &mut cells, version).await
     };
     match saved.await {
         Ok(()) => {
@@ -470,10 +587,163 @@ async fn change(
         Err(error) => {
             // What was typed is shown again, not what is stored.
             book.title = field("title").to_owned();
+            book.folder = Some(field("folder").to_owned());
             book.cells = Json(cells);
             shown(base, shell, me, pool, book, true, Some(error)).await
         }
     }
+}
+
+/// Anyone who may read a notebook may comment on its cells and remove their own comments.
+async fn comment(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Me,
+    Path(uid): Path<String>,
+    Form(form): Posted,
+) -> Response {
+    let (_, me) = match open(&base, &pool, me, "explore").await {
+        Ok(opened) => opened,
+        Err(status) => return problem(base, status),
+    };
+    let field = |name: &str| form.get(name).map(|v| v.trim()).unwrap_or_default();
+    let done = async {
+        let book = load(&pool, &me, &uid, permissions::VIEW).await?;
+        if let Ok(gone) = field("delete").parse::<i64>() {
+            sqlx::query(
+                "DELETE FROM notebook_comment c USING notebook n
+                 WHERE c.id = $1 AND c.notebook_id = n.id AND n.org_id = $2 AND n.uid = $3
+                     AND (c.account_id = $4 OR $5)",
+            )
+            .bind(gone)
+            .bind(me.org_id)
+            .bind(&uid)
+            .bind(me.account_id)
+            .bind(me.org_role == "Admin")
+            .execute(&pool)
+            .await?;
+            return Ok::<_, Error>(());
+        }
+        let text = field("text");
+        let cell = field("cell");
+        if text.is_empty() || text.len() > 4000 || !book.cells.0.iter().any(|c| c.id == cell) {
+            return Err(bad("A comment is 1 to 4000 characters on a cell of this notebook"));
+        }
+        sqlx::query(
+            "INSERT INTO notebook_comment (notebook_id, cell, account_id, text)
+             SELECT id, $3, $4, $5 FROM notebook WHERE org_id = $1 AND uid = $2",
+        )
+        .bind(me.org_id)
+        .bind(&uid)
+        .bind(cell)
+        .bind(me.account_id)
+        .bind(text)
+        .execute(&pool)
+        .await?;
+        Ok(())
+    };
+    match done.await {
+        Ok(()) => Redirect::to(&base.url(&format!("/notebooks/{}", super::dashboards::encode(&uid)))).into_response(),
+        Err(error) => problem(base, error.status()),
+    }
+}
+
+/// Appends a dashboard panel to a notebook: its queries as query cells, and the annotations the
+/// panel shows as a text cell.
+async fn take_panel(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Me,
+    Path(uid): Path<String>,
+    Form(form): Posted,
+) -> Response {
+    let (_, me) = match open(&base, &pool, me, "dashboards").await {
+        Ok(opened) => opened,
+        Err(status) => return problem(base, status),
+    };
+    let field = |name: &str| form.get(name).map(|v| v.trim()).unwrap_or_default();
+    let target = field("notebook").to_owned();
+    let done = async {
+        me.require_editor()?;
+        permissions::dashboard(&pool, &me, &uid, permissions::VIEW).await?;
+        let (dashboard, board): (i64, Value) =
+            sqlx::query_as("SELECT id, data FROM dashboard WHERE org_id = $1 AND uid = $2")
+                .bind(me.org_id)
+                .bind(&uid)
+                .fetch_one(&pool)
+                .await?;
+        let wanted = field("panel").parse::<i64>().ok();
+        let panel = panels(&board)
+            .into_iter()
+            .find(|p| p["id"].as_i64() == wanted && wanted.is_some())
+            .ok_or_else(missing)?;
+        let mut book = load(&pool, &me, &target, permissions::EDIT).await?;
+        let notes: Vec<(String, String)> = sqlx::query_as(
+            "SELECT to_char(to_timestamp(time / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI \"UTC\"'), text
+             FROM annotation WHERE org_id = $1 AND dashboard_id = $2 AND (panel_id IS NULL OR panel_id = $3)
+             ORDER BY time DESC LIMIT 50",
+        )
+        .bind(me.org_id)
+        .bind(dashboard)
+        .bind(wanted)
+        .fetch_all(&pool)
+        .await?;
+        book.cells.0.extend(cells_of(panel, &notes));
+        check(&book.cells.0)?;
+        let folder = folder_id(&pool, &me, book.folder.as_deref().unwrap_or_default()).await?;
+        save(
+            &pool,
+            &me,
+            &target,
+            &book.title,
+            folder,
+            &mut book.cells.0,
+            book.version,
+        )
+        .await
+    };
+    match done.await {
+        Ok(()) => {
+            let to = format!("/notebooks/{}", super::dashboards::encode(&target));
+            Redirect::to(&base.url(&to)).into_response()
+        }
+        Err(error) => problem(base, error.status()),
+    }
+}
+
+fn cells_of(panel: &Value, notes: &[(String, String)]) -> Vec<Cell> {
+    let title = panel["title"].as_str().unwrap_or("Panel");
+    let mut cells = vec![Cell {
+        text: format!("## {title}"),
+        ..Cell::default()
+    }];
+    let view = match panel["type"].as_str() {
+        Some("table") => "table",
+        Some("logs") => "logs",
+        _ => "chart",
+    };
+    for target in panel["targets"].as_array().into_iter().flatten() {
+        let query = target["expr"].as_str().or_else(|| target["rawSql"].as_str());
+        let own = &target["datasource"];
+        let source = if own.is_null() { &panel["datasource"] } else { own };
+        if let (Some(query), Some(source)) = (query, source["uid"].as_str().or_else(|| source.as_str())) {
+            cells.push(Cell {
+                query: true,
+                text: query.to_owned(),
+                source: source.to_owned(),
+                view: view.to_owned(),
+                ..Cell::default()
+            });
+        }
+    }
+    if !notes.is_empty() {
+        let lines: Vec<String> = notes.iter().map(|(when, text)| format!("- {when}: {text}")).collect();
+        cells.push(Cell {
+            text: format!("Annotations of the panel\n\n{}", lines.join("\n")),
+            ..Cell::default()
+        });
+    }
+    cells
 }
 
 #[cfg(test)]
