@@ -195,7 +195,7 @@ GET	/render/d-solo/{uid}/{slug}	member
 GET	/render/d/{uid}/{slug}	member
 GET	/reports	admin
 POST	/reports	admin
-POST	/reports/settings	member
+POST	/reports/settings	admin
 GET	/reports/{id}	admin
 POST	/reports/{id}	admin
 GET	/scopes	member
