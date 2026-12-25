@@ -1,5 +1,6 @@
 //! Map tiles, fetched by the server from the one address an admin set, so the content security
-//! policy stays closed and the tile server never sees a viewer.
+//! policy stays closed and the tile server never sees a viewer. Vector tiles are drawn by
+//! `vector` and served here as SVG.
 //! Dependencies: platform settings, data::http. Main: `router`. Side effects: outbound requests.
 
 use std::time::Duration;
@@ -21,7 +22,9 @@ const TIMEOUT: Duration = Duration::from_secs(10);
 const KINDS: [&str; 3] = ["image/png", "image/jpeg", "image/webp"];
 
 pub(in crate::ui) fn router() -> Router<AppState> {
-    Router::new().route("/api/geomap/tiles/{z}/{x}/{y}", get(tile))
+    Router::new()
+        .route("/api/geomap/tiles/{z}/{x}/{y}", get(tile))
+        .route("/api/geomap/vector/{z}/{x}/{y}", get(drawing))
 }
 
 /// The address of one tile, only for a tile the world has.
@@ -64,6 +67,27 @@ async fn tile(State(pool): State<PgPool>, _: Session, Path((z, x, y)): Path<(u32
             (headers, body).into_response()
         }
         None => StatusCode::BAD_GATEWAY.into_response(),
+    }
+}
+
+async fn drawing(State(pool): State<PgPool>, _: Session, Path((z, x, y)): Path<(u32, u32, u32)>) -> Response {
+    let url = platform::stored(&pool, "geomap.pmtiles_url").await.unwrap_or_default();
+    if url.is_empty() || z > DEEPEST || x >= 1 << z || y >= 1 << z {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    match super::vector::svg(&url, &[(z, x, y)]).await {
+        Ok(svg) if svg.is_empty() => StatusCode::NO_CONTENT.into_response(),
+        Ok(svg) => {
+            let headers = [
+                (header::CONTENT_TYPE, "image/svg+xml"),
+                (header::CACHE_CONTROL, "private, max-age=86400"),
+            ];
+            (headers, svg).into_response()
+        }
+        Err(reason) => {
+            tracing::warn!(reason, "the vector basemap could not be read");
+            StatusCode::BAD_GATEWAY.into_response()
+        }
     }
 }
 

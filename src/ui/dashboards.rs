@@ -1141,12 +1141,9 @@ async fn draw_marked(
             }
             if kind == "geomap"
                 && let Some(root) = page.root.as_deref()
-                && platform::stored(&pool, "geomap.tile_url")
-                    .await
-                    .is_some_and(|url| !url.is_empty())
+                && let Some(found) = panels::geomap::basemap(&pool, root, &panel).await
             {
-                let credit = platform::stored(&pool, "geomap.tile_attribution").await;
-                panel["__tiles"] = json!({ "base": format!("{root}/api/geomap/tiles"), "credit": credit });
+                panel["__tiles"] = found;
             }
             if kind == "traces"
                 && let Some(root) = page.root.as_deref()
