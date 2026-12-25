@@ -697,6 +697,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/api/git-connections", get(connections::list).post(connections::create))
         .route("/api/git-connections/{name}", delete(connections::remove))
+        .route("/api/git-connections/{name}/authorize", get(connections::authorize))
         .route("/api/git-sync/{id}/write/{uid}", post(write_back))
         .route("/api/git-sync/{id}/webhook", get(webhook).post(hook))
         .route("/api/git-sync/{id}/jobs", get(jobs::list).post(jobs::create))
@@ -1080,6 +1081,58 @@ mod tests {
         assert!(!git(&bare, &["show", "main:boards/two.json"]).contains("\"side\""));
         git(&bare, &["fsck", "--strict"]);
         std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[sqlx::test]
+    async fn an_oauth_connection_is_authorized_by_the_callback(pool: PgPool) {
+        use crate::access::testing::*;
+        // The token address: it takes the code once, then the refresh token.
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let host = format!("http://{}", listener.local_addr().unwrap());
+        let answer = |body: String| {
+            let reply = if body.contains("code=the-code") && body.contains("client_secret=hush") {
+                json!({ "access_token": "first", "refresh_token": "again", "expires_in": 0 })
+            } else if body.contains("refresh_token=again") {
+                json!({ "access_token": "second" })
+            } else {
+                json!({ "error": "bad_verification_code" })
+            };
+            std::future::ready(Json(reply))
+        };
+        let app = Router::new().fallback(answer);
+        tokio::spawn(async move { axum::serve(listener, app).await });
+        let pairs =
+            crate::platform::read(|key| (key == "ZENITH_SERVER_ROOT_URL").then(|| "https://z.test/zenith/".to_owned()));
+        crate::platform::store(&pool, &pairs.unwrap()).await.unwrap();
+
+        let new = json!({ "name": "hub", "type": "gitOAuth", "url": "https://git.example.com/acme",
+            "clientId": "id", "clientSecret": "hush",
+            "authorizeUrl": format!("{host}/authorize"), "tokenUrl": format!("{host}/token") });
+        root(&pool, "POST", "/api/git-connections", new).await;
+        let repository = "https://git.example.com/acme/boards.git";
+        let resolve = async || connections::resolve(&pool, 1, "$connection:hub".into(), repository).await;
+        assert!(resolve().await.is_err(), "not authorized yet");
+
+        let secret = Secret::new(crate::sso::tests::SECRET).unwrap();
+        let mut me = provision::system(&pool, 1).await.unwrap();
+        me.is_admin = true;
+        let state = (State(pool.clone()), State(secret.clone()));
+        let Json(found) = connections::authorize(me.clone(), state.0, state.1, Path("hub".into()))
+            .await
+            .unwrap();
+        let url = reqwest::Url::parse(found["url"].as_str().unwrap()).unwrap();
+        let query: std::collections::HashMap<_, _> = url.query_pairs().into_owned().collect();
+        assert_eq!(
+            query["redirect_uri"],
+            "https://z.test/zenith/admin/git-connections/oauth-callback"
+        );
+        let forged = connections::authorized(&pool, &me, &secret, "the-code", "00:hub").await;
+        assert!(forged.is_err());
+        connections::authorized(&pool, &me, &secret, "the-code", &query["state"])
+            .await
+            .unwrap();
+        // The first token has run out at once, so the next use gets another.
+        assert_eq!(resolve().await, Ok("second".into()));
     }
 
     #[sqlx::test]
