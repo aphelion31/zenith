@@ -414,7 +414,7 @@ impl Look<'_> {
             details,
             link: format!("{}#log-{ms}", plain.with("line", &ms).address(self.base, &fixed)),
             context: plain.with("context", &ms).address(self.base, &fixed),
-            marked: c.get("line") == ms || c.get("context") == ms,
+            marked: c.get("line") == ms,
             fresh: false,
         }
     }
@@ -770,7 +770,13 @@ pub(super) async fn shown(
         mark: searched(&source.kind, &asked.query),
         range: window,
     };
-    let rows = found.iter().map(|l| look.row(l)).collect();
+    let mut rows: Vec<Row> = found.iter().map(|l| look.row(l)).collect();
+    // The line the context is around, or the nearest one when its time is not in the answer.
+    if let Some(ms) = context
+        && let Some(row) = rows.iter_mut().min_by_key(|r| r.ms.abs_diff(ms))
+    {
+        row.marked = true;
+    }
     let context = context.map(|ms| {
         let windows = [
             (1, "1 minute each side"),
