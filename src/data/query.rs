@@ -21,7 +21,8 @@ use tokio::sync::Semaphore;
 use super::{
     DataSource, Key, Secrets, bad,
     cache::{self, Kept},
-    cloud, elastic, expr, find_uid, http, influx, inherit, limits, pyroscope, sql, traces, transform, tsdb,
+    cloud, dataplane, elastic, expr, find_uid, http, influx, inherit, limits, parca, pyroscope, sql, traces, transform,
+    tsdb,
 };
 use crate::{
     access,
@@ -215,14 +216,19 @@ async fn annotations(pool: &PgPool, me: &Session, query: &Value, range: Range) -
     Ok(vec![Frame::new("annotations", fields)])
 }
 
+fn wire(frame: &Frame, ref_id: &str, logs: bool) -> Value {
+    let logs = logs.then(|| dataplane::logs(frame, ref_id)).flatten();
+    logs.unwrap_or_else(|| frame.to_json(ref_id))
+}
+
 /// Each frame and each failed query on a line of its own.
-fn lines(results: BTreeMap<String, Outcome>) -> Response {
+fn lines(results: BTreeMap<String, Outcome>, dataplane_refs: &std::collections::HashSet<String>) -> Response {
     let mut body = String::new();
     for (ref_id, outcome) in results {
         match outcome {
             Ok(frames) => {
                 for (i, frame) in frames.iter().enumerate() {
-                    let line = json!({ "refId": ref_id, "frameId": i.to_string(), "frame": frame.to_json(&ref_id) });
+                    let line = json!({ "refId": ref_id, "frameId": i.to_string(), "frame": wire(frame, &ref_id, dataplane_refs.contains(&ref_id)) });
                     body.push_str(&format!("{line}\n"));
                 }
             }
@@ -247,6 +253,22 @@ pub async fn handle(
         .map(|(from, to)| Range { from, to })
         .ok_or(bad("Time range is not valid"))?;
     access::require_sources(&pool, me.org_id, me.account_id, &me.org_role, &request.queries).await?;
+    // Queries of Loki sources that answer log lines in the dataplane form.
+    let asked: Vec<&str> = request.queries.iter().filter_map(source_uid).collect();
+    let chosen: Vec<String> = sqlx::query_scalar(
+        "SELECT uid FROM data_source WHERE org_id = $1 AND uid = ANY($2) AND kind = 'loki'
+         AND json_data->>'logsDataplane' = 'true'",
+    )
+    .bind(me.org_id)
+    .bind(&asked)
+    .fetch_all(&pool)
+    .await?;
+    let dataplane_refs: std::collections::HashSet<String> = request
+        .queries
+        .iter()
+        .filter(|query| source_uid(query).is_some_and(|uid| chosen.iter().any(|c| c == uid)))
+        .map(|query| query["refId"].as_str().unwrap_or("A").to_owned())
+        .collect();
     let mut answered = Vec::new();
     for query in std::mem::take(&mut request.queries) {
         if is_builtin(&query) && query["queryType"] == "annotations" {
@@ -265,7 +287,7 @@ pub async fn handle(
     }
     let accept = headers.get(header::ACCEPT).and_then(|value| value.to_str().ok());
     if accept.is_some_and(|accept| accept.contains("text/jsonl")) {
-        return Ok(lines(results));
+        return Ok(lines(results, &dataplane_refs));
     }
 
     let mut status = StatusCode::OK;
@@ -274,7 +296,8 @@ pub async fn handle(
         .map(|(ref_id, outcome)| {
             let value = match outcome {
                 Ok(frames) => {
-                    let frames: Vec<Value> = frames.iter().map(|frame| frame.to_json(&ref_id)).collect();
+                    let dataplane = dataplane_refs.contains(&ref_id);
+                    let frames: Vec<Value> = frames.iter().map(|frame| wire(frame, &ref_id, dataplane)).collect();
                     json!({ "status": 200, "frames": frames })
                 }
                 Err(error) => {
@@ -462,6 +485,7 @@ async fn run(source: &DataSource, secrets: &Secrets, query: &Value, range: Range
         "jaeger" => traces::jaeger(source, secrets, query, range).await,
         "zipkin" => traces::zipkin(source, secrets, query).await,
         "grafana-pyroscope-datasource" | "pyroscope" => pyroscope::query(source, secrets, query, range).await,
+        "parca" => parca::query(source, secrets, query, range).await,
         "cloudwatch" => cloud::cloudwatch(source, secrets, query, range).await,
         "grafana-azure-monitor-datasource" => cloud::azure(source, secrets, query, range).await,
         "stackdriver" => cloud::google(source, secrets, query, range).await,
@@ -481,6 +505,7 @@ pub async fn health(source: &DataSource, secrets: &Secrets) -> Result<(), String
         "tempo" | "jaeger" | "zipkin" => traces::health(source, secrets).await,
         "alertmanager" => http::alertmanager_health(source, secrets).await,
         "grafana-pyroscope-datasource" | "pyroscope" => pyroscope::health(source, secrets).await,
+        "parca" => parca::health(source, secrets).await,
         "cloudwatch" => cloud::cloudwatch_health(source, secrets).await,
         "grafana-azure-monitor-datasource" => cloud::azure_health(source, secrets).await,
         "stackdriver" => cloud::google_health(source, secrets).await,

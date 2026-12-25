@@ -13,7 +13,7 @@ use serde_json::Value;
 use super::{
     DataSource, Key, Secrets, caller, limits,
     query::{Outcome, Range, duration},
-    sigv4, socks,
+    shards, sigv4, socks,
 };
 use crate::frame::{Field, Frame, Labels, Values};
 
@@ -763,18 +763,52 @@ pub async fn loki(source: &DataSource, secrets: &Secrets, query: &Value, range: 
         if !metric && direction == "backward" {
             windows.reverse();
         }
+        // Opted in per source: large streams are asked for a few shards at a time.
+        let mut exprs = vec![expr.clone()];
+        if source.json_data["shardSplitting"] == true
+            && let Some(selector) = shards::selector(&expr)
+        {
+            let request = client
+                .get(format!("{base}/loki/api/v1/label/__stream_shard__/values"))
+                .query(&[
+                    ("query", selector.to_owned()),
+                    ("start", nanos(range.from)),
+                    ("end", nanos(range.to)),
+                ]);
+            // Without the list of shards the query still runs in one piece.
+            if let Ok(found) = send(source, secrets, request).await {
+                exprs = shards::queries(&expr, &found);
+            }
+        }
         let mut merged = Value::Null;
         let mut left = limit;
         for (start, end) in windows {
-            let request = client.get(format!("{base}/loki/api/v1/query_range")).query(&[
-                ("query", expr.clone()),
-                ("start", nanos(start)),
-                ("end", nanos(end)),
-                ("step", step.to_string()),
-                ("limit", left.to_string()),
-                ("direction", direction.to_owned()),
-            ]);
-            let data = send(source, secrets, request).await?;
+            let mut data = Value::Null;
+            for expr in &exprs {
+                let request = || {
+                    client.get(format!("{base}/loki/api/v1/query_range")).query(&[
+                        ("query", expr.clone()),
+                        ("start", nanos(start)),
+                        ("end", nanos(end)),
+                        ("step", step.to_string()),
+                        ("limit", left.to_string()),
+                        ("direction", direction.to_owned()),
+                    ])
+                };
+                let part = match send(source, secrets, request()).await {
+                    // A shard that failed is asked for once more.
+                    Err(_) if exprs.len() > 1 => send(source, secrets, request()).await?,
+                    answered => answered?,
+                };
+                if part["resultType"] == "streams" {
+                    join(&mut data, part);
+                } else {
+                    shards::add(&mut data, part);
+                }
+            }
+            if exprs.len() > 1 && data["resultType"] == "streams" {
+                shards::trim(&mut data, left, direction == "backward");
+            }
             let lines = if data["resultType"] == "streams" {
                 let results = data["result"].as_array().into_iter().flatten();
                 results.map(|r| r["values"].as_array().map_or(0, Vec::len) as u64).sum()
