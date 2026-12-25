@@ -20,8 +20,8 @@ use tokio::sync::Semaphore;
 use super::{
     DataSource, Key, Secrets, bad, builtin,
     cache::{self, Kept},
-    cloud, dataplane, elastic, expr, find_uid, http, influx, inherit, limits, parca, pyroscope, sql, testdata, traces,
-    transform, tsdb,
+    cloud, dataplane, elastic, expr, find_name, find_uid, http, influx, inherit, limits, parca, pyroscope, sql,
+    testdata, traces, transform, tsdb,
 };
 use crate::{
     access,
@@ -137,6 +137,8 @@ fn is_builtin(query: &Value) -> bool {
 /// Writes those queries into it, with that panel's transformations first if asked to.
 // ponytail: the other panel's queries run once per panel that shows them.
 pub fn borrow_panels(board: &mut Value) {
+    // Every way a dashboard is drawn comes through here.
+    crate::dashboards::legacy::upgrade(board);
     fn walk<'a>(panels: &'a Value, found: &mut Vec<&'a Value>) {
         for panel in panels.as_array().into_iter().flatten() {
             found.push(panel);
@@ -444,7 +446,11 @@ pub async fn run_queries(
             continue;
         }
         let uid = source_uid(&query).ok_or(bad("Query has no datasource uid"))?;
-        let source = find_uid(pool, org_id, uid).await?;
+        let source = match find_uid(pool, org_id, uid).await {
+            // Older dashboards name their data source rather than give its uid.
+            Err(_) if query["datasource"].is_string() => find_name(pool, org_id, uid).await?,
+            found => found?,
+        };
         let secrets = key.open(&source.owner(), &source.secrets)?;
         if source.kind == "cloudwatch"
             && let Some(alone) = cloud::metrics_query(&query)
