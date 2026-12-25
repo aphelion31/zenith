@@ -315,14 +315,14 @@ const zoomable = () => {
     svg.dataset.ready = '';
     const home = svg.getAttribute('viewBox');
     const bar = document.createElement('div');
-    bar.className = 'row';
-    const steps = { 'Zoom in': [0, 0, 0.8], 'Zoom out': [0, 0, 1.25], Left: [-0.2, 0, 1], Right: [0.2, 0, 1], Up: [0, -0.2, 1], Down: [0, 0.2, 1], Reset: null };
-    Object.entries(steps).forEach(([name, step]) => {
+    bar.className = 'zoom';
+    const steps = [['Zoom in', '+', [0, 0, 0.8]], ['Zoom out', '−', [0, 0, 1.25]], ['Left', '←', [-0.2, 0, 1]], ['Right', '→', [0.2, 0, 1]], ['Up', '↑', [0, -0.2, 1]], ['Down', '↓', [0, 0.2, 1]], ['Reset', '↺', null]];
+    steps.forEach(([name, sign, step]) => {
       const button = document.createElement('button');
       button.type = 'button';
-      button.className = 'btn';
-      button.dataset.variant = 'outline';
-      button.textContent = name;
+      button.title = name;
+      button.setAttribute('aria-label', name);
+      button.textContent = sign;
       button.addEventListener('click', () => {
         if (!step) return svg.setAttribute('viewBox', home);
         const [x, y, w, h] = svg.getAttribute('viewBox').split(' ').map(Number);
@@ -331,11 +331,23 @@ const zoomable = () => {
       });
       bar.append(button);
     });
-    svg.before(bar);
+    svg.closest('figure').querySelector('figcaption').append(bar);
   });
 };
 zoomable();
 document.addEventListener('htmx:load', zoomable);
+
+// Boxes that only count for some choices of another box show with those, or while they are filled in.
+// Without script every box shows.
+const matching = () => document.querySelectorAll('[data-when]').forEach((box) => {
+  const by = box.closest('form')?.elements.namedItem(box.dataset.when);
+  const filled = [...box.querySelectorAll('input, select, textarea')].some((x) =>
+    x.type === 'hidden' ? false : x.type === 'checkbox' ? x.checked !== x.hasAttribute('data-unset') : x.tagName === 'SELECT' ? x.selectedIndex > 0 : x.value !== '');
+  box.hidden = Boolean(by) && !filled && !box.dataset.is.split('|').includes(by.value);
+});
+matching();
+document.addEventListener('htmx:load', matching);
+document.addEventListener('change', matching);
 
 // Debug panels list what the browser does, the latest first.
 const note = (kind, text) => document.querySelectorAll(`[data-debug="${kind}"]`).forEach((list) => {

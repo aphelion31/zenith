@@ -24,7 +24,7 @@ use crate::frame::Frame;
 use super::{
     chart::{Series, clock, reading},
     conditions,
-    dashboards::{cells, default_source, panels as all_panels, queries, series_of, when, zone},
+    dashboards::{cells, default_source, lists_values, panels as all_panels, queries, series_of, when, zone},
     image_page, layout, markdown,
     options::Options,
     panels, variables,
@@ -675,7 +675,7 @@ async fn picture(pool: &PgPool, me: &Session, panel: &Value, range: crate::data:
         Ok((frames, found)) => {
             configure(&mut picture.json, found);
             let timed = matches!(picture.kind.as_str(), "timeseries" | "barchart");
-            picture.series = series_of(&frames, range.to, timed);
+            picture.series = series_of(&frames, range.to, timed, lists_values(&picture.json));
             picture.series.truncate(20);
             picture.frames = frames;
             if !panels::KINDS.contains(&picture.kind.as_str()) && panels::draws(&picture.kind) {
@@ -937,7 +937,7 @@ mod tests {
                 kind: kind.into(),
                 options: Options::read(&json),
                 json,
-                series: series_of(&frames, 60_000, false),
+                series: series_of(&frames, 60_000, false, false),
                 frames,
                 range: (0, 120_000),
                 page: String::new(),

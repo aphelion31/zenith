@@ -2,7 +2,7 @@
   <figcaption><h3 id="{{ id }}-h">{{ title }}</h3>{% if !unit.is_empty() %}<span class="unit">Unit: {{ unit }}</span>{% endif %}</figcaption>
   {% if rows.is_empty() %}<p class="nodata">{% if note.is_empty() %}No data for this period{% else %}{{ note }}{% endif %}</p>{% else %}
   <div class="plot">
-    <svg class="y-axis" aria-hidden="true" focusable="false">{% for t in y %}<text x="100%" y="{{ t.at }}" dy="0.35em" text-anchor="{{ t.anchor }}">{{ t.label }}</text>{% endfor %}</svg>
+    <svg class="y-axis" width="{{ self.gutter() }}" aria-hidden="true" focusable="false">{% for t in y %}<text x="100%" y="{{ t.at }}" dy="0.35em" text-anchor="{{ t.anchor }}">{{ t.label }}</text>{% endfor %}</svg>
     <svg class="canvas" role="img" aria-labelledby="{{ id }}-h {{ id }}-d">
       <desc id="{{ id }}-d">{{ desc }}</desc>
       {% for t in y %}<line class="grid" x1="0" x2="100%" y1="{{ t.at }}" y2="{{ t.at }}" />{% endfor %}

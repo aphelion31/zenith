@@ -5,7 +5,7 @@
   <ul class="gauges {{ kind }}{{ layout }}">
     {% for b in bars %}
     <li{% if look.background && !b.item.level.is_empty() %} class="tint {{ b.item.level }}"{% endif %}>
-      <p class="reading"><span class="{% if look.hide_name %}sr-only{% else %}{{ look.title_size }}{% endif %}">{{ b.item.name }}</span> <strong class="{% if look.hide_value %}sr-only{% else %}{{ look.value_size }}{% if !look.plain %} {{ b.item.level }}{% endif %}{% endif %}">{{ b.item.text }}</strong>{% if !b.item.words.is_empty() %} <span class="muted">{{ b.item.words }}</span>{% endif %}{% for l in b.item.links %} <a class="link" href="{{ l.url }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ l.title }}</a>{% endfor %}</p>
+      <p class="reading"><span class="{% if look.hide_name || kind == "gauge" && look.auto_name && bars.len() == 1 %}sr-only{% else %}{{ look.title_size }}{% endif %}">{{ b.item.name }}</span> <strong class="{% if look.hide_value %}sr-only{% else %}{{ look.value_size }}{% if !look.plain %} {{ b.item.level }}{% endif %}{% endif %}">{{ b.item.text }}</strong>{% if !b.item.words.is_empty() %} <span class="muted">{{ b.item.words }}</span>{% endif %}{% for l in b.item.links %} <a class="link" href="{{ l.url }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ l.title }}</a>{% endfor %}</p>
       {% if kind == "gauge" %}
       <svg class="arc{% if look.rounded %} rounded{% endif %}{% if let Some(w) = look.thickness %} w{{ w }}{% endif %}{{ look.glow }}" viewBox="-1.3 -1.3 2.6 {% if look.circle %}2.6{% else %}1.5{% endif %}" aria-hidden="true" focusable="false">
         {% if look.circle %}
@@ -33,7 +33,7 @@
     </li>
     {% endfor %}
   </ul>
-  <p class="muted zone">Scale from {{ min }} to {{ max }}.</p>
+  <p class="muted zone range">Scale from {{ min }} to {{ max }}.</p>
   {% endif %}
   {% elif kind == "piechart" %}
   {% if slices.is_empty() %}<p class="nodata">No data for this period</p>{% else %}
@@ -82,7 +82,7 @@
     </table>
   </div>
   {% if scale_shown %}<table class="heat heat-key{% if !scheme.is_empty() %} {{ scheme }}{% endif %}"><caption class="sr-only">What the strengths stand for</caption><tbody>{% for (strength, text) in h.legend %}<tr><td class="heat-{{ strength }}"></td><th scope="row">{{ text }}</th></tr>{% endfor %}</tbody></table>{% endif %}
-  <p class="muted zone">Darker means higher. Hatched cells have no data.</p>
+  <p class="muted zone">Stronger colour means higher. Hatched cells have no data.</p>
   {% if !marks.is_empty() %}
   <details><summary>Exemplars (◆ on the map)</summary>
     <table class="table"><thead><tr><th scope="col">Time</th><th scope="col">Exemplar</th></tr></thead><tbody>

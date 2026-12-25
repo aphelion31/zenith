@@ -1,11 +1,15 @@
+<div class="fields">
 {% for x in inputs %}
+<div{% if x.shape == "text" %} class="tall"{% endif %}{% if let Some((by, is)) = x.when %} data-when="{{ by }}" data-is="{{ is }}"{% endif %}>
 {% if x.shape == "tick" %}
 <input type="hidden" name="has_{{ x.name }}" value="1">
-<label class="check"><input type="checkbox" name="{{ x.name }}"{% if x.value == "true" %} checked{% endif %}> {{ x.label }}</label>
+<label class="check"><input type="checkbox" name="{{ x.name }}"{% if x.value == "true" %} checked{% endif %}{% if x.unset %} data-unset{% endif %}> {{ x.label }}</label>
 {% else %}
 <label for="{{ x.name }}">{{ x.label }}</label>
 {% if x.shape == "choice" %}<select class="select" id="{{ x.name }}" name="{{ x.name }}">{% for (value, label) in x.options %}<option value="{{ value }}"{% if *value == x.value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
 {% elif x.shape == "text" %}<textarea class="textarea mono" id="{{ x.name }}" name="{{ x.name }}" rows="2" spellcheck="false">{{ x.value }}</textarea>
 {% else %}<input class="input" id="{{ x.name }}" name="{{ x.name }}" value="{{ x.value }}" autocomplete="off"{% if x.shape == "number" %} inputmode="numeric"{% endif %}>{% endif %}
 {% endif %}
+</div>
 {% endfor %}
+</div>

@@ -7,7 +7,7 @@ use serde_json::Value;
 use super::pct;
 use crate::{
     frame::{Field, Values},
-    ui::chart::nice,
+    ui::chart::{gutter, nice},
 };
 
 /// A linear axis rounded out to whole steps.
@@ -124,6 +124,10 @@ pub struct Plot {
 }
 
 impl Plot {
+    fn gutter(&self) -> String {
+        gutter(self.y.iter().map(|t| t.label.as_str()))
+    }
+
     pub fn y_axis(&mut self, scale: &Scale, write: &dyn Fn(f64) -> String) {
         self.y = scale
             .ticks(write)

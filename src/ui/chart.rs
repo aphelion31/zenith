@@ -294,8 +294,13 @@ impl Chart {
                 .zip(&data)
                 .filter(|(s, _)| options.picks(&s.name))
                 .flat_map(|(s, d)| {
-                    d.iter()
-                        .map(|(t, v)| (format!("{} {}", s.name, clock(*t, dated)), BTreeMap::from([(*t, *v)])))
+                    d.iter().map(|(t, v)| {
+                        let name = match d.len() {
+                            1 => s.name.clone(),
+                            _ => format!("{} {}", s.name, clock(*t, dated)),
+                        };
+                        (name, BTreeMap::from([(*t, *v)]))
+                    })
                 })
                 .take(look.limit.unwrap_or(MAX_READINGS).min(MAX_READINGS))
                 .collect(),
@@ -888,6 +893,19 @@ impl Side {
                 anchor,
             })
             .collect()
+    }
+}
+
+/// Width of an axis that holds these labels, at least the one most graphs share, so that stacked
+/// graphs line up. The letters of the axis are all 0.6 em wide.
+pub(super) fn gutter<'a>(labels: impl Iterator<Item = &'a str>) -> String {
+    let longest = labels.map(|label| label.chars().count()).max().unwrap_or(0);
+    format!("{:.2}em", (longest as f64 * 0.61).clamp(4.34, 14.0))
+}
+
+impl Plot {
+    fn gutter(&self, ticks: &[Tick]) -> String {
+        gutter(ticks.iter().map(|t| t.label.as_str()))
     }
 }
 
@@ -1607,6 +1625,24 @@ mod tests {
         c.options = Options::read(&json!({ "options": { "reduceOptions": { "values": true } } }));
         assert_eq!(c.render().unwrap().matches("<dt").count(), 3);
         assert!(sparkline(&[Some(1.0), None, Some(2.0)]).is_none());
+    }
+
+    #[test]
+    fn one_reading_goes_by_the_title_of_its_panel() {
+        let mut c = chart(Kind::Stat, &[Some(10.0)]);
+        c.options = Options::read(&json!({ "options": {} }));
+        assert!(c.render().unwrap().contains("<dt class=\"sr-only\">api"));
+        c.options = Options::read(&json!({ "options": { "textMode": "value_and_name" } }));
+        assert!(c.render().unwrap().contains("<dt class=\"\">api"));
+    }
+
+    #[test]
+    fn an_axis_grows_with_its_labels() {
+        assert_eq!(gutter(["0", "50"].into_iter()), "4.34em");
+        assert_eq!(gutter(["100 req/s", "1000 req/s"].into_iter()), "6.10em");
+        assert_eq!(gutter(["x".repeat(90).as_str()].into_iter()), "14.00em");
+        let html = chart(Kind::Line, &[Some(1.0), Some(2.0)]).render().unwrap();
+        assert!(html.contains("<svg class=\"y-axis\" width=\"4.34em\""), "{html}");
     }
 
     #[test]

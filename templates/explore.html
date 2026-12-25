@@ -2,7 +2,7 @@
 {% block title %}Explore | Zenith{% endblock %}
 {% block content %}
 <h1>Explore</h1>
-<p><a class="link" href="{{ shell.base.url("/explore/metrics") }}">Browse metric names</a> <a class="link" href="{{ shell.base.url("/explore/logs") }}">Browse logs</a> <a class="link" href="{{ shell.base.url("/explore/saved") }}">Saved queries</a> <a class="link" href="{{ shell.base.url("/notebooks") }}">Notebooks</a></p>
+<nav class="board-links" aria-label="More ways to explore"><a class="link" href="{{ shell.base.url("/explore/metrics") }}">Browse metric names</a> <a class="link" href="{{ shell.base.url("/explore/logs") }}">Browse logs</a> <a class="link" href="{{ shell.base.url("/explore/saved") }}">Saved queries</a> <a class="link" href="{{ shell.base.url("/notebooks") }}">Notebooks</a></nav>
 {% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
 {% if sources.is_empty() %}
 <div class="nodata"><p>No source to ask yet. An editor adds one first, on the Sources page or through the data source API.</p></div>
@@ -15,14 +15,6 @@
   <label for="q">Query</label>
   <textarea class="textarea mono" id="q" name="q" rows="3" aria-describedby="query-help" spellcheck="false">{{ query }}</textarea>
   <p class="muted" id="query-help">{{ query_help }}</p>
-  {% if !inputs.is_empty() %}
-  <details class="custom"{% if !hidden.is_empty() || query.is_empty() %} open{% endif %}>
-    <summary>More of this query</summary>
-    <div class="stack">
-      {% include "query_fields.html" %}
-    </div>
-  </details>
-  {% endif %}
   <div class="row">
     <label for="from">From</label>
     <input class="input short" id="from" name="from" value="{{ from }}">
@@ -35,6 +27,14 @@
     {% include "scope_pick.html" %}
     <button class="btn" type="submit" name="action" value="run">Run query</button>
   </div>
+  {% if !inputs.is_empty() %}
+  <details class="custom"{% if !hidden.is_empty() || query.is_empty() %} open{% endif %}>
+    <summary>More of this query</summary>
+    <div class="stack">
+      {% include "query_fields.html" %}
+    </div>
+  </details>
+  {% endif %}
 </form>
 {% if let Some(first) = stream %}
 <section class="panel preview" aria-label="Result">
