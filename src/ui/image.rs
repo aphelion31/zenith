@@ -1004,6 +1004,7 @@ mod tests {
                 range: (0, 120_000),
                 page: String::new(),
                 error: None,
+                marks: Vec::new(),
             };
             let mut out = String::new();
             draw(&mut out, &picture, &LIGHT, (0.0, 0.0, 600.0, 300.0));
@@ -1108,6 +1109,7 @@ mod tests {
                 range: (0, 120_000),
                 page: html,
                 error: None,
+                marks: Vec::new(),
             };
             let mut out = String::new();
             draw(&mut out, &picture, &LIGHT, (0.0, 0.0, 600.0, 300.0));
