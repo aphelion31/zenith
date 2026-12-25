@@ -3207,3 +3207,161 @@ Most connections at once	Koneksi maksimum sekaligus
 Seconds to wait for a connection	Detik menunggu koneksi
 Certificate authority, PEM	Otoritas sertifikat, PEM
 Client certificate	Sertifikat klien
+Search in folder id, the older way	Cari di id folder, cara lama
+Small picture of the code beside it	Gambar kecil kode di sampingnya
+Write the text	Tulis teks
+Once for every row	Sekali untuk setiap baris
+Result whose rows are used	Hasil yang barisnya dipakai
+Most rows written	Baris terbanyak yang ditulis
+Showing the first {} of {} rows	Menampilkan {} pertama dari {2} baris
+Background colour	Warna latar
+Background colour from the column	Warna latar dari kolom
+Background picture address	Alamat gambar latar
+Background picture from the column	Gambar latar dari kolom
+Background picture taken from: fixed, field or mapping	Gambar latar diambil dari: fixed, field, atau mapping
+Background picture size: contain, cover, fill, original or tile	Ukuran gambar latar: contain, cover, fill, original, atau tile
+Border colour	Warna garis tepi
+Border colour from the column	Warna garis tepi dari kolom
+Border width	Tebal garis tepi
+Corner radius	Radius sudut
+Text colour	Warna teks
+Text colour from the column	Warna teks dari kolom
+Text size	Ukuran teks
+Text across: left, center or right	Teks mendatar: left, center, atau right
+Text down: top, middle or bottom	Teks tegak: top, middle, atau bottom
+Held across: left, right, leftright, center or scale	Tambatan mendatar: left, right, leftright, center, atau scale
+Held down: top, bottom, topbottom, center or scale	Tambatan tegak: top, bottom, topbottom, center, atau scale
+Distance from the right	Jarak dari kanan
+Distance from the bottom	Jarak dari bawah
+Turned by degrees	Diputar (derajat)
+Zoom and drag the picture: true or false	Perbesar dan geser gambar: true atau false
+Start at the first element: true or false	Mulai dari elemen pertama: true atau false
+Offer editing from the panel: true or false	Tawarkan penyuntingan dari panel: true atau false
+Names under the pointer: single, multi or none	Nama di bawah penunjuk: single, multi, atau none
+No name under the pointer on linked elements: true or false	Tanpa nama di bawah penunjuk pada elemen bertaut: true atau false
+Name of the whole canvas	Nama seluruh kanvas
+Looks and lines	Tampilan dan garis
+Edit the elements	Sunting elemen
+Zoom	Zoom
+First line: colour	Garis pertama: warna
+First line: colour from the column	Garis pertama: warna dari kolom
+First line: width	Garis pertama: tebal
+First line: width from the column	Garis pertama: tebal dari kolom
+First line: smallest width	Garis pertama: tebal terkecil
+First line: largest width	Garis pertama: tebal terbesar
+First line: width grows linear or quad	Garis pertama: tebal bertambah linear atau quad
+First line: arrows from fixed or field	Garis pertama: panah dari fixed atau field
+First line: arrows forward, reverse, both or none	Garis pertama: panah forward, reverse, both, atau none
+First line: arrows from the column	Garis pertama: panah dari kolom
+First line: shape, straight ignores the bends	Garis pertama: bentuk, straight mengabaikan belokan
+First line: start across, -1 to 1	Garis pertama: awal mendatar, -1 sampai 1
+First line: start up, -1 to 1	Garis pertama: awal tegak, -1 sampai 1
+First line: end across, -1 to 1	Garis pertama: akhir mendatar, -1 sampai 1
+First line: end up, -1 to 1	Garis pertama: akhir tegak, -1 sampai 1
+First line: first start across	Garis pertama: awal semula mendatar
+First line: first start up	Garis pertama: awal semula tegak
+First line: first end across	Garis pertama: akhir semula mendatar
+First line: first end up	Garis pertama: akhir semula tegak
+First line: first bend along	Garis pertama: belokan pertama searah
+First line: first bend aside	Garis pertama: belokan pertama menyamping
+First line: second bend along	Garis pertama: belokan kedua searah
+First line: second bend aside	Garis pertama: belokan kedua menyamping
+First line: third bend along	Garis pertama: belokan ketiga searah
+First line: third bend aside	Garis pertama: belokan ketiga menyamping
+Second line: to	Garis kedua: ke
+Second line: colour	Garis kedua: warna
+Second line: width	Garis kedua: tebal
+Second line: arrows	Garis kedua: panah
+Third line: to	Garis ketiga: ke
+Third line: colour	Garis ketiga: warna
+The sun	Matahari
+Places are read from: auto, coords, geohash or lookup	Posisi dibaca dari: auto, coords, geohash, atau lookup
+Latitude column	Kolom lintang
+Longitude column	Kolom bujur
+Geohash column	Kolom geohash
+Country column	Kolom negara
+WKT point column	Kolom titik WKT
+Layer opacity, 0 to 1	Opasitas lapisan, 0 sampai 1
+Names under the pointer, true or false	Nama di bawah penunjuk, true atau false
+In the legend, true or false	Tampil di legenda, true atau false
+Column that colours	Kolom penentu warna
+Opacity, 0 to 1	Opasitas, 0 sampai 1
+Size in pixels	Ukuran dalam piksel
+Smallest size	Ukuran terkecil
+Largest size	Ukuran terbesar
+Mark stands: left, center or right	Posisi tanda: left, center, atau right
+Mark stands: top, center or bottom	Posisi tanda: top, center, atau bottom
+Words at the mark	Tulisan pada tanda
+Column of those words	Kolom tulisan tersebut
+Word size	Ukuran tulisan
+Words moved right	Geser tulisan ke kanan
+Words moved down	Geser tulisan ke bawah
+Words align: left, center or right	Perataan tulisan: left, center, atau right
+Words sit: top, middle or bottom	Letak tulisan: top, middle, atau bottom
+Turn in degrees	Putaran dalam derajat
+Column that turns	Kolom penentu putaran
+Smallest turn	Putaran terkecil
+Largest turn	Putaran terbesar
+Turn: mod or clamped	Putaran: mod atau clamped
+Heat weight, 0 to 1	Bobot panas, 0 sampai 1
+Column that weighs	Kolom penentu bobot
+Least weight	Bobot terkecil
+Full weight at	Bobot penuh pada
+Heat radius or photo size	Radius panas atau ukuran foto
+Heat blur	Kabur panas
+Arrows: 0, 1, -1 or 2 for both	Panah: 0, 1, -1, atau 2 untuk keduanya
+Link colour	Warna tautan
+Link opacity	Opasitas tautan
+Link width	Lebar tautan
+Link arrow size	Ukuran panah tautan
+Tracker picture: square, triangle, star, plane or an uploaded file	Gambar pelacak: square, triangle, star, plane, atau berkas unggahan
+Night at: from or to, false hides it	Malam pada: from atau to, false menyembunyikan
+Night colour	Warna malam
+Draw the sun, true or false	Gambar matahari, true atau false
+Photo shape: square, circle, anchored or folio	Bentuk foto: square, circle, anchored, atau folio
+Crop photos, true or false	Potong foto, true atau false
+Photo shadow, true or false	Bayangan foto, true atau false
+Photo border width	Lebar bingkai foto
+Photo border colour	Warna bingkai foto
+The view starts at	Tampilan mulai di
+The latitude and longitude above	Lintang dan bujur di atas
+Fit to the data	Sesuaikan dengan data
+Zero, zero	Nol, nol
+North America	Amerika Utara
+South America	Amerika Selatan
+Europe	Eropa
+Africa	Afrika
+West Asia	Asia Barat
+South Asia	Asia Selatan
+South-East Asia	Asia Tenggara
+East Asia	Asia Timur
+Australia	Australia
+Oceania	Oseania
+Fit all layers	Sesuaikan semua lapisan
+Else fit this layer	Atau sesuaikan lapisan ini
+Fit only its last place	Sesuaikan posisi terakhirnya saja
+Room around the data, in percent	Ruang di sekitar data, dalam persen
+Least zoom	Zoom terkecil
+Most zoom	Zoom terbesar
+Base layer opacity, 0 to 1	Opasitas lapisan dasar, 0 sampai 1
+Under the pointer	Di bawah penunjuk
+The place and its value	Tempat dan nilainya
+No tiles below this zoom	Tanpa ubin di bawah zoom ini
+Deepest zoom of those tiles	Zoom terdalam ubin tersebut
+Another action	Aksi lain
+Method	Metode
+Body	Isi
+Value scale	Skala nilai
+Colour follows	Warna mengikuti
+The value shown	Nilai yang tampil
+The smallest value	Nilai terkecil
+The largest value	Nilai terbesar
+Column that sizes	Kolom penentu ukuran
+Rule: feature property	Aturan: properti fitur
+Rule: eq, neq, lt, lte, gt or gte	Aturan: eq, neq, lt, lte, gt, atau gte
+Rule: compared with	Aturan: dibandingkan dengan
+Rule: colour	Aturan: warna
+Colour of features with data	Warna fitur yang punya data
+Unit of the first number of a link	Satuan angka pertama tautan
+Unit of the second number of a link	Satuan angka kedua tautan
+Also rules that are not firing	Juga aturan yang tidak menyala

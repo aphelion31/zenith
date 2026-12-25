@@ -19,7 +19,18 @@ pub fn panel(panel: &Value) -> (&str, Option<String>) {
             let code = &panel["options"]["code"];
             let language = code["language"].as_str().filter(|l| *l != "plaintext");
             let numbers = code["showLineNumbers"] == true;
-            (numbers || language.is_some()).then(|| listing(raw, language, numbers))
+            let map = code["showMiniMap"] == true;
+            (numbers || language.is_some() || map).then(|| {
+                let shown = listing(raw, language, numbers);
+                if !map {
+                    return shown;
+                }
+                // The whole text in very small letters beside it, to see where one is.
+                let small = ammonia::clean_text(raw);
+                format!(
+                    "<div class=\"code-mapped\">{shown}<pre class=\"code-map\" aria-hidden=\"true\">{small}</pre></div>"
+                )
+            })
         }
     };
     (raw, html)
