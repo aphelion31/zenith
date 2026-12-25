@@ -48,7 +48,10 @@ fn the_browser_is_matched_by_weight_then_order() {
     assert_eq!(tag("ga, de-AT"), Some("de-DE"));
     assert_eq!(tag("ga, es-AR"), Some("es-ES"));
     assert_eq!(tag("ga, mt"), None);
+    assert_eq!(tag("zh-CN"), Some("zh-Hans"));
+    assert_eq!(tag("zh"), Some("zh-Hans"));
     assert!(language("zh-TW").is_none());
+    assert!(language("zh-Hant").is_none());
 }
 
 #[test]
@@ -60,6 +63,7 @@ fn every_translation_keeps_its_values() {
         include_str!("fr-FR.tsv"),
         include_str!("pt-BR.tsv"),
         include_str!("ja-JP.tsv"),
+        include_str!("zh-Hans.tsv"),
     ];
     for line in catalogues
         .iter()
