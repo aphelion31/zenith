@@ -1203,7 +1203,7 @@ xychart	fieldConfig.defaults.mappings#value	done	[[{"type": "value", "options": 
 xychart	fieldConfig.defaults.max	done	[900]	{}	
 xychart	fieldConfig.defaults.min	done	[-900]	{}	
 xychart	fieldConfig.defaults.noValue	done	["zzempty"]	{}	
-xychart	fieldConfig.defaults.thresholds.mode	done	["percentage"]	{"fieldConfig.defaults.thresholds.steps": [{"color": "green", "value": null}, {"color": "red", "value": 5}], "fieldConfig.defaults.custom.thresholdsStyle.mode": "line", "fieldConfig.defaults.color.mode": "thresholds"}	
+xychart	fieldConfig.defaults.thresholds.mode	done	["percentage"]	{"fieldConfig.defaults.thresholds.steps": [{"color": "green", "value": null}, {"color": "red", "value": 20}], "fieldConfig.defaults.custom.thresholdsStyle.mode": "line", "fieldConfig.defaults.color.mode": "thresholds"}	
 xychart	fieldConfig.defaults.thresholds.steps	done	[[{"color": "green", "value": null}, {"color": "red", "value": 5}]]	{"fieldConfig.defaults.custom.thresholdsStyle.mode": "line", "fieldConfig.defaults.color.mode": "thresholds"}	
 xychart	fieldConfig.defaults.unit	done	["ms"]	{}	
 xychart	options.legend.asTable	done	[true]	{"options.legend.calcs": ["max"]}	no box: upstream's old spelling of showing the legend as a table
