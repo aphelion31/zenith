@@ -1108,9 +1108,17 @@ async fn earlier_notification_settings_are_listed_and_restored(pool: PgPool) {
 
 #[sqlx::test]
 async fn data_source_switches_start_from_the_server_settings(pool: PgPool) {
-    let prom =
-        json!({ "name": "Prom", "uid": "prom", "type": "prometheus", "access": "proxy", "url": "http://x.test" });
+    let prom = json!({ "name": "Prom", "uid": "prom", "type": "prometheus", "access": "proxy", "url": "http://127.0.0.1:9",
+            "jsonData": { "alertmanagerUid": "am" } });
     api(&pool, "POST", "/api/datasources", prom).await;
+    let am =
+        json!({ "name": "Pager", "uid": "am", "type": "alertmanager", "access": "proxy", "url": "http://127.0.0.1:9" });
+    api(&pool, "POST", "/api/datasources", am).await;
+    let (_, _, html) = send(&pool, "superadmin", "/alerting/sources", None).await;
+    assert!(
+        html.contains("/sources/edit/am\"") && html.contains(">Pager</a>"),
+        "{html}"
+    );
     let (_, _, html) = send(&pool, "superadmin", "/sources/edit/prom", None).await;
     assert!(html.contains("name=\"manageAlerts\" checked"), "{html}");
     sqlx::query(

@@ -1,0 +1,20 @@
+{% macro rows(readings, uid) %}
+<fieldset class="stack">
+  <legend>Variables read out of a field</legend>
+  <p class="muted">The query can use any field of the row as ${field}. A pattern or key=value text gives it more names.</p>
+  {% for r in readings %}
+  <label for="read{{ loop.index0 }}-{{ uid }}">Read</label>
+  <select class="select" id="read{{ loop.index0 }}-{{ uid }}" name="read{{ loop.index0 }}">
+    <option value="">Nothing</option>
+    <option value="regex"{% if r.kind == "regex" %} selected{% endif %}>With a regular expression</option>
+    <option value="logfmt"{% if r.kind == "logfmt" %} selected{% endif %}>key=value pairs</option>
+  </select>
+  <label for="read-field{{ loop.index0 }}-{{ uid }}">From field, the linked one when empty</label>
+  <input class="input" id="read-field{{ loop.index0 }}-{{ uid }}" name="read_field{{ loop.index0 }}" value="{{ r.field }}">
+  <label for="read-pattern{{ loop.index0 }}-{{ uid }}">Regular expression, such as service=(\w+)</label>
+  <input class="input mono" id="read-pattern{{ loop.index0 }}-{{ uid }}" name="read_pattern{{ loop.index0 }}" value="{{ r.pattern }}" spellcheck="false">
+  <label for="read-name{{ loop.index0 }}-{{ uid }}">Name of the variable, for a group without a name</label>
+  <input class="input" id="read-name{{ loop.index0 }}-{{ uid }}" name="read_name{{ loop.index0 }}" value="{{ r.name }}">
+  {% endfor %}
+</fieldset>
+{% endmacro %}
