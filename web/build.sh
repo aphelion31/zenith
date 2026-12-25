@@ -27,6 +27,9 @@ npm install -g "$manager"
 pnpm install --no-frozen-lockfile
 NO_SOURCEMAP=1 bash scripts/build-frontend.sh build
 mv dist/frontend "$work/frontend"
+cp LICENSE NOTICE.md "$work/frontend/"
+# Source maps are not served to anyone.
+find "$work/frontend" -name '*.map' -delete
 
 # The data sources that live in repositories of their own, as their browser files only.
 grep -v '^#' "$here/plugins.tsv" | while read -r id version sum; do
