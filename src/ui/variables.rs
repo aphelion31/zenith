@@ -4,6 +4,7 @@
 
 pub(crate) mod adhoc;
 
+use super::units;
 use std::sync::LazyLock;
 
 use regex::{Captures, Regex};
@@ -26,7 +27,9 @@ const MAX_VARIABLES: usize = 30;
 const MAX_OPTIONS: usize = 1000;
 
 static REFERENCE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"\$\{(\w+)(?::(\w+))?\}|\[\[(\w+)(?::(\w+))?\]\]|\$(\w+)").expect("variable pattern compiles")
+    // A braced name may name a field, `${__user.login}`, and its format may take words.
+    Regex::new(r"\$\{(\w+(?:\.\w+)?)(?::([^}]*))?\}|\[\[(\w+)(?::(\w+))?\]\]|\$(\w+)")
+        .expect("variable pattern compiles")
 });
 
 #[derive(Clone)]
@@ -333,6 +336,24 @@ pub async fn resolve(
         ("__to", range.to.to_string()),
         ("__url_time_range", format!("from={}&to={}", range.from, range.to)),
     ];
+    let org: String = sqlx::query_scalar("SELECT name FROM org WHERE id = $1")
+        .bind(me.org_id)
+        .fetch_optional(pool)
+        .await?
+        .unwrap_or_default();
+    let mut builtins = builtins;
+    builtins.extend([
+        ("__user", me.email.clone()),
+        ("__user.login", me.email.clone()),
+        ("__user.email", me.email.clone()),
+        ("__user.id", me.account_id.to_string()),
+        ("__org", org.clone()),
+        ("__org.name", org),
+        ("__org.id", me.org_id.to_string()),
+        ("__dashboard", text(&board["title"])),
+        ("__dashboard.name", text(&board["title"])),
+        ("__dashboard.uid", text(&board["uid"])),
+    ]);
     let mut vars = Variables {
         list: Vec::new(),
         builtins,
@@ -526,13 +547,78 @@ pub async fn resolve(
     Ok(vars)
 }
 
+/// `{a,b}` for several values, the value itself for one.
+fn braced(values: &[&str]) -> String {
+    match values.len() {
+        0 | 1 => values.concat(),
+        _ => format!("{{{}}}", values.join(",")),
+    }
+}
+
+/// As a browser encodes a whole address: the marks that shape one stay.
+fn uri(value: &str) -> String {
+    value
+        .bytes()
+        .map(|b| match b {
+            _ if b.is_ascii_alphanumeric() || b";,/?:@&=+$-_.!~*'()#".contains(&b) => char::from(b).to_string(),
+            _ => format!("%{b:02X}"),
+        })
+        .collect()
+}
+
+/// A backslash before every mark a Lucene query reads as its own.
+fn lucene(value: &str) -> String {
+    let mut out = String::new();
+    for c in value.chars() {
+        if r#"+-=&|><!(){}[]^"~*?:\/"#.contains(c) {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out
+}
+
+/// Milliseconds written as `iso`, `seconds` or a date pattern.
+fn dated(millis: &str, pattern: &str) -> Option<String> {
+    let when = chrono::DateTime::from_timestamp_millis(millis.parse().ok()?)?;
+    if pattern == "seconds" {
+        return Some(when.timestamp().to_string());
+    }
+    let pattern = match pattern {
+        "" | "iso" => "%Y-%m-%dT%H:%M:%S%.3fZ".to_owned(),
+        other => units::pattern(other),
+    };
+    let mut out = String::new();
+    std::fmt::Write::write_fmt(&mut out, format_args!("{}", when.format(&pattern))).ok()?;
+    Some(out)
+}
+
 impl Variable {
+    /// A built-in name with its one value, so that it takes the same formats.
+    fn single(name: &str, value: &str) -> Self {
+        Variable {
+            name: name.to_owned(),
+            label: String::new(),
+            free: false,
+            multi: false,
+            hidden: true,
+            switch: false,
+            groups: false,
+            options: Vec::new(),
+            picked: vec![value.to_owned()],
+            all_value: None,
+            filters: None,
+            error: None,
+        }
+    }
+
     /// The text of a free variable.
     pub fn value(&self) -> &str {
         self.picked.first().map(String::as_str).unwrap_or_default()
     }
 
-    fn written(&self, format: &str, style: Style) -> String {
+    fn written(&self, asked: &str, style: Style) -> String {
+        let (format, argument) = asked.split_once(':').unwrap_or((asked, ""));
         let all = self.picked.iter().any(|v| v == ALL);
         if all && let Some(value) = &self.all_value {
             return value.clone();
@@ -585,7 +671,7 @@ impl Variable {
                 .map(|v| format!("'{v}'"))
                 .collect::<Vec<_>>()
                 .join(","),
-            ("sqlstring", Style::Sql { mysql }) => quoted(mysql)
+            ("sqlstring", _) => quoted(matches!(style, Style::Sql { mysql: true }))
                 .iter()
                 .map(|v| format!("'{v}'"))
                 .collect::<Vec<_>>()
@@ -598,6 +684,30 @@ impl Variable {
             ("", _) if self.groups => values.join(","),
             ("json", _) => json!(values).to_string(),
             ("percentencode", _) => percent(&values.join(",")),
+            ("uriencode", _) => uri(&braced(&values)),
+            ("glob", _) => braced(&values),
+            ("lucene", _) if several => {
+                let terms: Vec<String> = values.iter().map(|v| format!("\"{}\"", lucene(v))).collect();
+                format!("({})", terms.join(" OR "))
+            }
+            ("lucene", _) => values.iter().map(|v| lucene(v)).collect(),
+            // The first value bare, every further one behind the name again.
+            ("distributed", _) => values.join(&format!(",{}=", self.name)),
+            ("queryparam", _) => values
+                .iter()
+                .map(|v| format!("var-{}={}", percent(&self.name), percent(v)))
+                .collect::<Vec<_>>()
+                .join("&"),
+            // `customqueryparam:name:prefix`, both optional.
+            ("customqueryparam", _) => {
+                let (name, prefix) = argument.split_once(':').unwrap_or((argument, ""));
+                let name = if name.is_empty() { &self.name } else { name };
+                values
+                    .iter()
+                    .map(|v| format!("{}={prefix}{}", percent(name), percent(v)))
+                    .collect::<Vec<_>>()
+                    .join("&")
+            }
             (_, Style::Sql { mysql }) if several => quoted(mysql)
                 .iter()
                 .map(|v| format!("'{v}'"))
@@ -656,7 +766,13 @@ impl Variables {
                     return variable.written(format, style);
                 }
                 match self.builtins.iter().find(|b| b.0 == name) {
-                    Some(builtin) => builtin.1.clone(),
+                    // A moment written as a date, `${__from:date:YYYY-MM}`.
+                    Some(builtin) if format == "date" || format.starts_with("date:") => {
+                        let pattern = format.strip_prefix("date:").unwrap_or("iso");
+                        dated(&builtin.1, pattern).unwrap_or_else(|| builtin.1.clone())
+                    }
+                    // Names and titles are escaped for their place like the value of a variable.
+                    Some(builtin) => Variable::single(builtin.0, &builtin.1).written(format, style),
                     // Not ours, such as a data source macro.
                     None => found[0].to_owned(),
                 }
@@ -879,6 +995,26 @@ mod tests {
         assert_eq!(vars.fill("$h", Style::Raw), "{a.b,o'k}");
         assert_eq!(vars.title("on $h"), "on a.b, o'k");
         assert_eq!(one(true, &[ALL]).fill("$h", Style::Pattern), r"(a\.b|o'k)");
+    }
+
+    #[test]
+    fn every_format_of_the_list_writes_what_it_says() {
+        let mut vars = one(true, &["a b", "c:d"]);
+        vars.list[0].name = "s".into();
+        vars.builtins = vec![("__from", "1798070400000".into()), ("__user.login", "o'hara".into())];
+        let mut seen = 0;
+        for line in include_str!("../../docs/parity/variable-formats.tsv").lines() {
+            let columns: Vec<&str> = line.split('\t').collect();
+            if line.starts_with('#') || columns[1] != "done" {
+                continue;
+            }
+            assert_eq!(vars.fill(columns[2], Style::Raw), columns[3], "{line}");
+            seen += 1;
+        }
+        assert!(seen > 20);
+        let sql = Style::Sql { mysql: false };
+        assert_eq!(vars.fill("'x' = ${__user.login:sqlstring}", sql), "'x' = 'o''hara'");
+        assert_eq!(vars.fill("${__user.login}", sql), "o''hara");
     }
 
     #[test]
