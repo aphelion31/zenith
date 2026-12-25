@@ -105,8 +105,8 @@ fn routes() -> BTreeSet<(String, String)> {
     out
 }
 
-/// Ask as `who`, `None` without a session. Returns the status and the start of the answer.
-async fn ask(pool: &PgPool, method: &str, path: &str, who: Option<&str>) -> (u16, String) {
+/// Ask as `who`, `None` without a session.
+async fn ask(pool: &PgPool, method: &str, path: &str, who: Option<&str>, body: &Value) -> (u16, String) {
     let mut request = Request::builder()
         .method(method)
         .uri(path)
@@ -120,7 +120,11 @@ async fn ask(pool: &PgPool, method: &str, path: &str, who: Option<&str>) -> (u16
         claims["email"] = json!(format!("{who}@example.com"));
         request = request.header(sso::HEADER, sso::tests::sign(sso::tests::SECRET, &claims));
     }
-    let body = if method == "GET" { "" } else { "{}" };
+    let body = if method == "GET" {
+        String::new()
+    } else {
+        body.to_string()
+    };
     let state = AppState {
         pool: pool.clone(),
         secret: sso::Secret::new(sso::tests::SECRET).unwrap(),
@@ -135,6 +139,66 @@ async fn ask(pool: &PgPool, method: &str, path: &str, who: Option<&str>) -> (u16
     tokio::time::timeout(Duration::from_secs(5), answer)
         .await
         .unwrap_or((0, String::new()))
+}
+
+/// Changes `body` as the complaint of the JSON extractor asks, `false` when it says nothing usable.
+/// A body that does not read is refused before the handler looks at who asks, which proves nothing.
+fn mend(body: &mut Value, complaint: &str) -> bool {
+    let Some((_, detail)) = complaint.split_once("target type: ") else {
+        return false;
+    };
+    let (path, problem) = match detail.split_once(": ") {
+        Some((path, problem)) if !path.contains(' ') => (path, problem),
+        _ => ("", detail),
+    };
+    let mut at = body;
+    for part in path
+        .split(['.', '[', ']'])
+        .filter(|part| !part.is_empty() && *part != "?")
+    {
+        at = match part.parse::<usize>() {
+            Ok(index) if at.is_array() => &mut at[index],
+            _ if at.is_object() => &mut at[part],
+            _ => return false,
+        };
+    }
+    let quoted = |text: &str| text.split('`').nth(1).map(str::to_owned);
+    if problem.starts_with("missing field") {
+        let Some(name) = quoted(problem) else { return false };
+        if !at.is_object() {
+            return false;
+        }
+        at[name] = json!("mk");
+    } else if problem.starts_with("unknown variant") {
+        let Some(first) = problem.split_once("expected").and_then(|(_, list)| quoted(list)) else {
+            return false;
+        };
+        *at = json!(first);
+    } else if let Some((_, wanted)) = problem.split_once("expected ") {
+        *at = match wanted {
+            w if w.starts_with("a sequence") => json!([]),
+            w if w.starts_with("a map") || w.starts_with("struct") => json!({}),
+            w if w.starts_with("a bool") => json!(false),
+            w if w.starts_with('i') || w.starts_with('u') || w.starts_with('f') => json!(1),
+            w if w.contains("string") => json!("mk"),
+            _ => return false,
+        };
+    } else {
+        return false;
+    }
+    true
+}
+
+/// `ask` with a body the route can read.
+async fn asked(pool: &PgPool, method: &str, path: &str, who: Option<&str>) -> (u16, String, Value) {
+    let mut body = json!({});
+    for _ in 0..20 {
+        let (status, answer) = ask(pool, method, path, who, &body).await;
+        if status != 422 || !mend(&mut body, &answer) {
+            return (status, answer, body);
+        }
+    }
+    (422, String::new(), body)
 }
 
 const MARK: &str = "zzmark";
@@ -173,7 +237,7 @@ async fn setup(pool: &PgPool) {
         assert!(status < 300, "{path}: {status} {out}");
     }
     for who in ["viewer", "editor", "outsider"] {
-        ask(pool, "GET", "/api/user", Some(who)).await;
+        ask(pool, "GET", "/api/user", Some(who), &Value::Null).await;
     }
     for sql in [
         "UPDATE org_member m SET role = 'Editor' FROM account a WHERE a.id = m.account_id AND a.email = 'editor@example.com'",
@@ -185,6 +249,29 @@ async fn setup(pool: &PgPool) {
     ] {
         sqlx::query(sql).execute(pool).await.unwrap();
     }
+}
+
+/// What the first org holds, one hash per table.
+async fn digest(pool: &PgPool) -> Vec<String> {
+    let mut out = Vec::new();
+    for table in [
+        "dashboard",
+        "folder",
+        "data_source",
+        "team",
+        "alert_rule",
+        "contact_point",
+        "playlist",
+        "library_element",
+        "annotation",
+    ] {
+        let sql = format!(
+            "SELECT '{table} ' || coalesce(md5(string_agg(t::text, '' ORDER BY t::text)), '')
+             FROM {table} t WHERE org_id = (SELECT min(id) FROM org)"
+        );
+        out.push(sqlx::query_scalar(&sql).fetch_one(pool).await.unwrap());
+    }
+    out
 }
 
 /// The path with something that exists in the first org in every place.
@@ -213,21 +300,32 @@ async fn every_api_route_asks_for_what_the_table_says(pool: PgPool) {
     let ids = json!({ "id": "1", "teamId": team, "team_id": team, "orgId": org, "org_id": org,
         "userId": "1", "user_id": "1", "accountId": robot, "serviceAccountId": robot });
 
-    let mut seen = String::new();
     let all = routes();
-    // Reading first, removing last, and in each the people who should get least first.
-    for methods in [&["GET"][..], &["POST", "PUT", "PATCH"], &["DELETE"]] {
-        for (method, path) in all.iter().filter(|(method, _)| methods.contains(&method.as_str())) {
-            let asked = filled(&ids, path);
-            let mut line = format!("MATRIX\t{method}\t{path}");
-            for who in [None, Some("outsider"), Some("viewer"), Some("editor")] {
-                let (status, body) = ask(&pool, method, &asked, who).await;
-                let leak = who == Some("outsider") && body.contains(MARK);
-                let _ = write!(line, "\t{status}{}", if leak { "!LEAK" } else { "" });
+    let mut lines = std::collections::BTreeMap::<(String, String), Vec<String>>::new();
+    let before = digest(&pool).await;
+    // The other org first: whatever it asks, nothing of the first org is read or changed. Then the
+    // people of the first org, reading first, removing last, those who should get least first.
+    for who in [Some("outsider"), None, Some("viewer"), Some("editor")] {
+        for methods in [&["GET"][..], &["POST", "PUT", "PATCH"], &["DELETE"]] {
+            for (method, path) in all.iter().filter(|(method, _)| methods.contains(&method.as_str())) {
+                let (status, answer, body) = asked(&pool, method, &filled(&ids, path), who).await;
+                let leak = who == Some("outsider") && answer.contains(MARK);
+                let mut cell = format!("{status}{}", if leak { "!LEAK" } else { "" });
+                if method != "GET" && who == Some("viewer") && status != 403 {
+                    let said: String = answer.chars().take(100).filter(|c| !c.is_control()).collect();
+                    let _ = write!(cell, "\t{body}\t{said}");
+                }
+                lines.entry((method.clone(), path.clone())).or_default().push(cell);
             }
-            seen.push_str(&line);
-            seen.push('\n');
         }
+        if who == Some("outsider") {
+            let after = digest(&pool).await;
+            assert_eq!(before, after, "the other org changed something of the first");
+        }
+    }
+    let mut seen = String::new();
+    for ((method, path), cells) in &lines {
+        let _ = writeln!(seen, "MATRIX\t{method}\t{path}\t{}", cells.join("\t"));
     }
     panic!("{} routes\n{seen}", all.len());
 }
