@@ -272,7 +272,11 @@ async fn current_dashboards_show_what_their_options_say(pool: PgPool) {
                 &["Item", "a Ready 15 25.0% Unset", "bee-b Broken Excellent 50.0% on"],
                 &[],
             ),
-            ("Regexp override", &["Disk", "1.5 kB", "net_a", "2.5 K"], &[]),
+            (
+                "Regexp override",
+                &["Disk", "1.5 kB", "net_a", "2.5 K"],
+                &["disk_a", "A:"],
+            ),
             ("No value", &["nothing yet"], &[]),
         ],
         &mut wrong,
@@ -371,13 +375,36 @@ async fn variables_repeats_sources_and_times_apply(pool: PgPool) {
         &html,
         "timeless",
         &[
-            ("Stat per row", &["7"], &["No data"]),
-            ("Bars per row", &["7"], &["No data"]),
+            // The people column of each row, named by its town.
+            (
+                "Stat per row",
+                &["Bogor", "Depok", "Bekasi", "11", "25", "7"],
+                &["No data"],
+            ),
+            (
+                "Bars per row",
+                &["Bogor", "Depok", "Bekasi", "11", "25", "7"],
+                &["No data"],
+            ),
             // 11 + 25 + 7
             ("Sum of column", &["43"], &[]),
             ("Text categories", &["Bogor", "Depok", "Bekasi"], &["No data"]),
             ("Largest", &[" 5"], &["No data"]),
         ],
+        &mut wrong,
+    );
+
+    // A public link draws the same names and rows.
+    let path = "/api/dashboards/uid/timeless/public-dashboards";
+    let (status, link) = call(&pool, "POST", path, ADMIN, Some(json!({ "isEnabled": true }))).await;
+    assert_eq!(status, 200, "{link}");
+    let path = format!("/public-dashboards/{}", link["accessToken"].as_str().unwrap());
+    let (status, _, public) = send(&pool, "user", &path, None).await;
+    assert_eq!(status, 200, "{public}");
+    check(
+        &public,
+        "timeless, public",
+        &[("Stat per row", &["Bogor", "Depok", "11", "25"], &["No data"])],
         &mut wrong,
     );
 
