@@ -95,6 +95,114 @@ fn full(t: i64, style: &Style) -> String {
     }
 }
 
+/// Candles under the series of a chart. They take equal slots, one per period.
+#[derive(Clone, Default)]
+pub struct Overlay {
+    pub periods: Vec<Period>,
+    /// Price bars with ticks for open and close, rather than candles.
+    pub bars: bool,
+    /// Whether prices are drawn. Without them volume has the axis to itself.
+    pub prices: bool,
+    pub volume: bool,
+}
+
+#[derive(Clone, Default)]
+pub struct Period {
+    /// Unix seconds.
+    pub t: i64,
+    /// Classes of its direction and colour.
+    pub class: String,
+    pub open: f64,
+    pub high: f64,
+    pub low: f64,
+    pub close: f64,
+    pub volume: Option<f64>,
+}
+
+const PARTS: [&str; 5] = ["Open", "High", "Low", "Close", "Volume"];
+
+impl Overlay {
+    /// The readings the axis has to hold.
+    fn reach(&self) -> Vec<f64> {
+        match self.prices {
+            true => self.periods.iter().flat_map(|p| [p.low, p.high]).collect(),
+            false => self.periods.iter().filter_map(|p| p.volume).chain([0.0]).collect(),
+        }
+    }
+
+    /// Open, high, low, close and volume of a period as written. A volume is a plain count.
+    fn written(p: &Period, options: &Options) -> [Option<(f64, String)>; 5] {
+        let price = |v: f64| Some((v, options.number(v)));
+        [
+            price(p.open),
+            price(p.high),
+            price(p.low),
+            price(p.close),
+            p.volume.map(|v| (v, number(v))),
+        ]
+    }
+
+    /// Candle bodies and volume boxes, then wicks and ticks as (class, x1, y1, x2, y2).
+    fn shapes(&self, y: impl Fn(f64) -> f64) -> (Vec<Candle>, Vec<Wick>) {
+        let (mut boxes, mut lines) = (Vec::new(), Vec::new());
+        let slot = 100.0 / self.periods.len().max(1) as f64;
+        let top = self.periods.iter().filter_map(|p| p.volume).fold(0.0, f64::max);
+        for (i, p) in self.periods.iter().enumerate() {
+            let (left, middle) = (i as f64 * slot, (i as f64 + 0.5) * slot);
+            let body = |x: f64, from: f64, height: f64, class: String| Candle {
+                class,
+                x: pct(x),
+                y: pct(from),
+                width: pct(slot * 0.6),
+                height: pct(height),
+            };
+            if let Some(v) = p.volume.filter(|v| self.volume && *v > 0.0) {
+                // Under the candles volume keeps to the bottom fifth.
+                let from = if self.prices { 100.0 - v / top * 20.0 } else { y(v) };
+                boxes.push(body(
+                    left + slot * 0.2,
+                    from,
+                    100.0 - from,
+                    format!("{} volume", p.class),
+                ));
+            }
+            if !self.prices {
+                continue;
+            }
+            let mut line = |x1: f64, y1: f64, x2: f64, y2: f64| {
+                lines.push((p.class.clone(), pct(x1), pct(y1), pct(x2), pct(y2)));
+            };
+            if self.bars {
+                line(middle, y(p.high), middle, y(p.low));
+                line(left + slot * 0.2, y(p.open), middle, y(p.open));
+                line(middle, y(p.close), left + slot * 0.8, y(p.close));
+                continue;
+            }
+            let (upper, lower) = (y(p.open.max(p.close)), y(p.open.min(p.close)));
+            // Two wicks, so none shows through a hollow body.
+            line(middle, y(p.high), middle, upper);
+            line(middle, lower, middle, y(p.low));
+            boxes.push(body(
+                left + slot * 0.2,
+                upper,
+                (lower - upper).max(0.5),
+                p.class.clone(),
+            ));
+        }
+        (boxes, lines)
+    }
+}
+
+struct Candle {
+    class: String,
+    x: String,
+    y: String,
+    width: String,
+    height: String,
+}
+
+type Wick = (String, String, String, String, String);
+
 /// A place on the axis as it is written: a time in UTC, or the number standing there.
 fn moment(t: i64, dated: bool, style: &Style) -> String {
     match style.along {
@@ -202,6 +310,8 @@ struct Plot {
     /// Left edge and width in percent of the plot.
     gaps: Vec<(String, String)>,
     events: Vec<Note>,
+    candles: Vec<Candle>,
+    wicks: Vec<Wick>,
     /// Time runs down and values go across.
     vertical: bool,
     /// Time axes in other zones: the name and its labels.
@@ -364,13 +474,15 @@ impl Chart {
                 s.points.iter().map(|&(t, v)| (t, v.filter(known))).collect()
             })
             .collect();
+        let overlay = self.options.style.overlay.as_ref();
         let times: Vec<i64> = data
             .iter()
             .flat_map(|d| d.keys().copied())
+            .chain(overlay.into_iter().flat_map(|o| o.periods.iter().map(|p| p.t)))
             .collect::<BTreeSet<_>>()
             .into_iter()
             .collect();
-        let empty = data.iter().all(|d| d.values().all(Option::is_none));
+        let empty = overlay.is_none() && data.iter().all(|d| d.values().all(Option::is_none));
         // Hidden fields leave the drawing, the data table keeps them.
         let hidden = |name: &str| self.options.field(name, "number", "").hidden;
         let mut shown = data.clone();
@@ -520,7 +632,7 @@ impl Chart {
                 own.paint_series(&s.name, &values, i).unwrap_or_default()
             })
             .collect();
-        let table = (!stat && !times.is_empty()).then(|| Table {
+        let mut table = (!stat && !times.is_empty()).then(|| Table {
             names: titles
                 .iter()
                 .enumerate()
@@ -552,6 +664,13 @@ impl Chart {
                 })
                 .collect(),
         });
+        if let (Some(table), Some(overlay)) = (table.as_mut(), overlay) {
+            table.names.splice(0..0, PARTS.map(|part| (0, "", part.to_owned())));
+            for (row, period) in table.rows.iter_mut().zip(&overlay.periods) {
+                let cells = Overlay::written(period, options).map(|c| c.map(|c| (c.1, Vec::new())));
+                row.2.splice(0..0, cells);
+            }
+        }
         let id = self
             .id
             .chars()
@@ -583,6 +702,37 @@ impl Chart {
                     hover.2 = format!("{}\n{values}", name_of(*t).unwrap_or_default());
                 }
             }
+        }
+        if let (Some(plot), Some(overlay)) = (plot.as_mut(), overlay)
+            && !options.style.tooltip.off
+            && !options.style.hide.tooltip
+        {
+            let tooltip = &options.style.tooltip;
+            let mut series = std::mem::take(&mut plot.hovers).into_iter();
+            plot.hovers = overlay
+                .periods
+                .iter()
+                .enumerate()
+                .map(|(i, period)| {
+                    let mut rows: Vec<(Option<f64>, String)> = PARTS
+                        .iter()
+                        .zip(Overlay::written(period, options))
+                        .filter_map(|(part, c)| c.map(|(v, text)| (Some(v), format!("{part}: {text}"))))
+                        .collect();
+                    tooltip.arrange(&mut rows);
+                    let mut text = full(period.t, &options.style);
+                    rows.iter().for_each(|row| {
+                        let _ = write!(text, "\n{}", row.1);
+                    });
+                    // What the other series read at this moment follows.
+                    if let Some(hover) = series.next() {
+                        let others = hover.2.split_once('\n').map_or("", |p| p.1);
+                        let _ = write!(text, "\n{others}");
+                    }
+                    let (left, right) = column(true, &times, i);
+                    (pct(left), pct(right - left), tooltip.fit(&text))
+                })
+                .collect();
         }
         let turn = categories.map_or(0, |_| options.style.turn);
         if let (Some(plot), Some(all)) = (plot.as_mut(), categories) {
@@ -617,11 +767,14 @@ impl Chart {
         }
         // Bars sit in equal slots rather than on a time scale, so their notes are only listed.
         if let (Some(plot), Some(&first), Some(&last)) = (plot.as_mut(), times.first(), times.last())
-            && !bar
+            && (!bar || overlay.is_some())
             && first < last
         {
-            plot.span = Some(format!("{first} {last}"));
-            plot.events = options.style.annotations.place(events, first, last);
+            // Candles sit in equal slots, so the ends of the axis are half a step further out.
+            let half = overlay.map_or(0, |_| (last - first) / (2 * (times.len() as i64 - 1)));
+            // The crosshair and alert marks take the drawing for time from end to end.
+            plot.span = (overlay.is_none() && options.style.along.is_none()).then(|| format!("{first} {last}"));
+            plot.events = options.style.annotations.place(events, first - half, last + half);
             plot.zones = options
                 .style
                 .zones
@@ -929,7 +1082,7 @@ fn area(top: &[(f64, f64)], base: &[(f64, f64)], interpolation: Interpolation) -
 }
 
 /// A value as a distance on the axis.
-fn warp(scale: Scale, v: f64) -> f64 {
+pub(super) fn warp(scale: Scale, v: f64) -> f64 {
     match scale {
         Scale::Linear => v,
         Scale::Log(base) => v.log(base),
@@ -937,7 +1090,7 @@ fn warp(scale: Scale, v: f64) -> f64 {
     }
 }
 
-fn unwarp(scale: Scale, v: f64) -> f64 {
+pub(super) fn unwarp(scale: Scale, v: f64) -> f64 {
     match scale {
         Scale::Linear => v,
         Scale::Log(base) => base.powf(v),
@@ -1102,6 +1255,9 @@ fn plot(
             .map(|(d, on)| if *on == wanted { d.clone() } else { BTreeMap::new() })
             .collect()
     };
+    let overlay = style.overlay.as_ref();
+    // Candles give every time a slot of its own, the other series keep their shape.
+    let slotted = bar || overlay.is_some();
     // Each stacking group piles up on its own.
     let grouped = |wanted: bool| {
         let all = side(wanted);
@@ -1138,7 +1294,13 @@ fn plot(
         .filter(|_| options.lines || style.threshold_area || fields.iter().any(|f| f.style.graded))
         .filter_map(|s| Some((options.bound(s).filter(|v| v.abs() < LIMIT)?, s.level)))
         .collect();
-    let left = Side::new(bar, &spots, &limits, options);
+    let reach: Vec<(f64, Level)> = overlay
+        .iter()
+        .flat_map(|o| o.reach())
+        .map(|v| (v, Level::Plain))
+        .chain(limits.iter().copied())
+        .collect();
+    let left = Side::new(bar, &spots, &reach, options);
     let other = right_options.map(|o| Side::new(bar, &right, &[], o));
     let (low, high) = (left.low, left.high);
     for (mine, theirs) in spots.iter_mut().zip(right) {
@@ -1148,7 +1310,7 @@ fn plot(
     let inside = |v: f64| (-0.01..=100.01).contains(&v);
 
     let slots = times.len() as f64;
-    let x = |i: usize| place(bar, times, i);
+    let x = |i: usize| place(slotted, times, i);
     let mut plot = Plot {
         span: None,
         bar,
@@ -1199,6 +1361,9 @@ fn plot(
             }
         }
     }
+    if let Some(overlay) = overlay.filter(|_| !style.hide.viz) {
+        (plot.candles, plot.wicks) = overlay.shapes(y);
+    }
     plot.y = left.labels(options, if style.axis.right { "start" } else { "end" });
     if let (Some(other), Some(options)) = (&other, right_options) {
         plot.y2 = other.labels(options, "start");
@@ -1214,7 +1379,7 @@ fn plot(
         .collect();
     let mut marked = vec![(0, "start"), (times.len() / 2, "middle"), (times.len() - 1, "end")];
     marked.dedup_by_key(|t| t.0);
-    if marked.len() == 1 || bar {
+    if marked.len() == 1 || slotted {
         marked.iter_mut().for_each(|t| t.1 = "middle");
     }
     for (i, anchor) in marked {
@@ -1226,8 +1391,8 @@ fn plot(
         });
     }
     for (i, t) in times.iter().enumerate() {
-        if data.iter().all(|d| d.get(t).copied().flatten().is_none()) {
-            let (left, right) = column(bar, times, i);
+        if overlay.is_none() && data.iter().all(|d| d.get(t).copied().flatten().is_none()) {
+            let (left, right) = column(slotted, times, i);
             plot.gaps.push((pct(left), pct(right - left)));
         }
     }

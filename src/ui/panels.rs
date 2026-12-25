@@ -1703,7 +1703,11 @@ pub fn faceted(id: &str, panel: &Value, page: &Page, series: &mut Vec<Series>) -
     for (name, value) in series.iter().flat_map(|s| series_labels(&s.name)) {
         all.entry(name).or_default().insert(value);
     }
-    let mut out = String::from("<details class=\"facets\"><summary>Filter by label</summary>");
+    let open = match panel["options"]["legend"]["facetedFilterPinned"] == true {
+        true => " open",
+        false => "",
+    };
+    let mut out = format!("<details class=\"facets\"{open}><summary>Filter by label</summary>");
     for (name, values) in all.iter().take(MAX_ITEMS) {
         let _ = write!(out, "<p><span class=\"muted\">{}</span>", escaped(name));
         for value in values.iter().take(MAX_ITEMS) {
