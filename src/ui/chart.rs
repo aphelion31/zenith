@@ -1,6 +1,7 @@
 //! Charts as server-rendered SVG: line, bar, stat and table from one series type.
 //! Dependencies: askama (templates/chart.html). Main: `Chart::render`. Side effects: None.
 
+use crate::data::reducers;
 use std::{
     collections::{BTreeMap, BTreeSet},
     fmt::Write as _,
@@ -517,9 +518,12 @@ impl Chart {
                 .filter(|(i, _)| !fields[*i].hidden)
                 .map(|(i, d)| {
                     let values: Vec<Option<f64>> = d.values().copied().collect();
-                    let shown = calcs
-                        .iter()
-                        .map(|c| options::reduce(c, &values).map(|v| fields[i].number(v)));
+                    let shown = calcs.iter().map(|c| {
+                        options::reduce(c, &values).map(|v| match reducers::is_count(c) {
+                            true => v.to_string(),
+                            false => fields[i].number(v),
+                        })
+                    });
                     (i % STYLES, tones[i], titles[i].clone(), shown.collect())
                 })
                 .collect(),

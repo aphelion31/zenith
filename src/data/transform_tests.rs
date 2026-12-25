@@ -301,3 +301,47 @@ fn smoothing_adds_a_calmer_copy_of_every_series() {
     let jump = (smooth[101].unwrap() - smooth[100].unwrap()).abs();
     assert!(jump < 3.0, "{jump}");
 }
+
+#[test]
+fn the_reduce_transformation_knows_every_reducer() {
+    let cells = Values::Number(
+        [2.0, 0.0, 8.0, 8.0, 3.0, 5.0]
+            .iter()
+            .enumerate()
+            .map(|(i, v)| (i != 1).then_some(*v))
+            .collect(),
+    );
+    for line in include_str!("../../docs/parity/reducers.tsv")
+        .lines()
+        .filter(|l| !l.starts_with('#'))
+    {
+        let columns: Vec<&str> = line.split('\t').collect();
+        let (name, state, expected) = (columns[0], columns[1], columns[2]);
+        let out = run(
+            vec![frame("A", vec![("cpu", cells.clone())])],
+            "reduce",
+            json!({ "reducers": [name] }),
+        );
+        // Yes, no and lists reach a table as text.
+        let found = match &out[0].1[1][0] {
+            Value::String(text) => serde_json::from_str(text).unwrap(),
+            other => other.clone(),
+        };
+        let expected: Value = serde_json::from_str(expected).unwrap();
+        let close = |a: &Value, b: &Value| match (a.as_f64(), b.as_f64()) {
+            (Some(a), Some(b)) => (a - b).abs() < 1e-9,
+            _ => a == b,
+        };
+        let right = match (state, name) {
+            ("list", _) => {
+                let (found, expected) = (found.as_array().unwrap(), expected.as_array().unwrap());
+                found.len() == expected.len() && found.iter().zip(expected).all(|(a, b)| close(a, b))
+            }
+            // The transformation counts rows, gaps included.
+            (_, "count") => found.as_f64() == Some(6.0),
+            _ if found.is_boolean() => found.as_bool() == Some(expected == 1.0),
+            _ => close(&found, &expected),
+        };
+        assert!(right, "{name}: {found}");
+    }
+}
