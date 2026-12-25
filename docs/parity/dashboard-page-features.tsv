@@ -26,7 +26,7 @@ links	links of a panel	done
 links	links carry the time range and the variables	done	
 filter	filters and group by controls	done	
 filter	filter from a table cell	done	
-filter	filter or group from a chart, its legend and its tooltip	todo	
+filter	filter or group from a chart, its legend and its tooltip	todo	a list under each chart filters, excludes and splits by a label; the legend and the tooltip themselves do not
 filter	filter any source through the dashboard source	todo	
 import	from JSON with its inputs	done	
 import	version 2 resource	done	
@@ -36,12 +36,12 @@ library	where a library panel is used	todo	kept by the API, not shown
 versions	list, compare and restore	done	
 settings	time zone, refresh choices, delayed now, week start	done	
 settings	shared crosshair and tooltip	done	
-settings	hide controls in kiosk mode	todo	
-settings	JSON model as version 1, version 2 and classic	todo	version 1 resource form is not offered
+settings	hide controls in kiosk mode	done	tests: ui::dashboards::tests::the_address_chooses_how_a_dashboard_is_looked_at
+settings	JSON model as version 1, version 2 and classic	done	tests: ui::dashboards::tests::a_dashboard_is_written_and_read_as_code
 playlists	create, edit, share and delete	done	
 playlists	time for each dashboard	done	
-playlists	previous, next, pause	todo	
-playlists	modes: normal, kiosk, fit panels	todo	
+playlists	previous, next, pause	done	tests: ui::library::tests::a_playlist_is_made_played_and_deleted
+playlists	modes: normal, kiosk, fit panels	done	tests: ui::library::tests::a_playlist_is_made_played_and_deleted
 reports	dashboards, time range, variables	done	
 reports	schedule, time zone, end	done	
 reports	recipients, reply address, message	done	
@@ -58,10 +58,10 @@ browse	sort by name, views and errors	done
 insights	views and errors of a dashboard	todo	views are counted, errors and queries of a day are not shown
 insights	who is looking at the dashboard now	todo	
 insights	views and errors of a data source	todo	
-share	link with fixed times, theme, short link	todo	theme is not offered
+share	link with fixed times, theme, short link	todo	fixed times and theme are offered; the short link is on the folder and name page and drops the time range
 share	picture of a dashboard or a panel	done	
 share	dashboard as PDF	done	
-share	dashboard as code: JSON and YAML, version 1 and 2	todo	JSON only
+share	dashboard as code: JSON and YAML, version 1 and 2	done	tests: ui::dashboards::tests::a_dashboard_is_written_and_read_as_code
 share	snapshot, its expiry and its removal	done	
 share	embed a panel	done	
 share	publish on the public catalogue	n/a	needs an account at the upstream vendor
@@ -71,26 +71,26 @@ public	invite again, take back access	todo
 public	time picker and annotations by choice	done	
 public	list of links and of their users	todo	
 public	usage of public dashboards	todo	
-use	kiosk mode	todo	
-use	keyboard shortcuts and their list	todo	Ctrl K opens search, nothing else
-use	quick, relative, absolute and mixed ranges	todo	typed relative times are not offered on the page
-use	copy and paste a time range	todo	
-use	move the range back and forward, zoom out	todo	
-use	zoom in by dragging on a chart	todo	
-use	refresh now, on a timer and automatic	todo	no automatic choice
+use	kiosk mode	done	tests: ui::dashboards::tests::the_address_chooses_how_a_dashboard_is_looked_at
+use	keyboard shortcuts and their list	done	tests: ui::dashboards::tests::the_address_chooses_how_a_dashboard_is_looked_at; keys are checked in the markup, board.js is not run by a test
+use	quick, relative, absolute and mixed ranges	done	tests: ui::dashboards::tests::a_time_takes_several_steps_and_dates_can_be_typed
+use	copy and paste a time range	done	tests: ui::dashboards::tests::explore_copies_and_pastes_a_time_range_by_keys; board.js is not run by a test
+use	move the range back and forward, zoom out	done	tests: ui::dashboards::controls::tests::a_range_moves_and_zooms_but_not_past_now
+use	zoom in by dragging on a chart	done	tests: ui::dashboards::tests::the_address_chooses_how_a_dashboard_is_looked_at; the markup is checked, the drag itself is not run by a test
+use	refresh now, on a timer and automatic	done	tests: ui::dashboards::controls::tests::the_automatic_refresh_follows_the_range_and_the_width
 use	one panel alone	done	
 use	folded panels and rows	done	
 variables	query, custom, textbox, constant, source, interval, switch, group by, filters	done	
 variables	several values, All, own value for All	done	
-variables	keep values by a pattern, with named parts for text and value	todo	named parts not checked
+variables	keep values by a pattern, with named parts for text and value	done	tests: ui::variables::tests (named groups of the pattern)
 variables	chained variables	done	
-variables	values with several properties, ${v.part}	todo	
-variables	several values by position, ${v:0} style indexing	todo	not checked
-variables	$__theme, $__namespace, $__rate_interval_ms	todo	
+variables	values with several properties, ${v.part}	done	tests: ui::variables::tests::a_value_is_read_by_its_place_and_its_properties
+variables	several values by position, ${v:0} style indexing	done	written ${v.0}; tests: ui::variables::tests::a_value_is_read_by_its_place_and_its_properties
+variables	$__theme, $__namespace, $__rate_interval_ms	todo	$__theme is missing, the other two are written
 variables	$__dashboard, $__org, $__user, $__from, $__to with formats	done	
 variables	$__timezone and $__url_time_range	done	
 variables	shared variables, by folder and everywhere	done	
 variables	find equal variables of several dashboards and share them	todo	one variable at a time can be shared
-variables	where a variable is used	todo	
+variables	where a variable is used	done	tests: ui::variables::tests::the_places_that_use_a_variable_are_found
 variables	change variables from a link	done	
 queries	saved queries: save, find, use, variables in them	done	

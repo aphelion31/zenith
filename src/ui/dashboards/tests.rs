@@ -1583,6 +1583,9 @@ async fn the_address_chooses_how_a_dashboard_is_looked_at(pool: PgPool) {
         "data-key=\"d c\"",
         "data-key=\"v\"",
         "data-time-copy",
+        // A drag over a chart needs both.
+        "data-zoom",
+        "data-span=",
         "theme=light",
         "theme=dark",
         "class=\"top\"",
@@ -1636,6 +1639,11 @@ async fn query_variables_name_their_columns_and_parts(pool: PgPool) {
     let (_, _, html) = send(&pool, "user", "/d/q?from=now-5m&to=now", None).await;
     assert!(
         html.contains("got=w1 text=Web first=w1 zone=eu ms=60000 ns=default"),
+        "{html}"
+    );
+    let (_, _, html) = send(&pool, "superadmin", "/dashboard/settings/q?tab=variables&item=0", None).await;
+    assert!(
+        html.contains("Where it is used") && html.contains("<li translate=\"no\">(no name)</li>"),
         "{html}"
     );
 }
