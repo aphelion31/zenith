@@ -2,23 +2,18 @@
 //! falling one filled, so direction never rests on colour.
 //! Dependencies: plot. Main: `draw`. Side effects: None.
 
-use std::fmt::Write as _;
-
 use askama::Template as _;
 use serde_json::Value;
 
-use super::plot::tint;
 use super::{
-    Panel, pct,
-    plot::{Plot, Scale, Shape, Tick, numbers},
+    Panel,
+    plot::{Plot, numbers, tint},
 };
-use crate::ui::shared::Tooltip;
 use crate::{
     frame::{Frame, Values},
     ui::{
-        chart::{Event, clock, number},
+        chart::{Chart, Event, Kind, Overlay, Period, Series},
         options::Options,
-        shared::Annotations,
     },
 };
 
@@ -136,196 +131,110 @@ pub(in crate::ui) fn times(frames: &[(String, Frame)], json: &Value) -> Vec<i64>
 }
 
 pub fn draw(panel: &Panel) -> askama::Result<String> {
-    let written = Options::read(panel.json);
+    let mut written = Options::read(panel.json).with(panel.frames, panel.page.root.as_deref());
     let options = &panel.json["options"];
     let (candles, cut) = candles(panel.frames, options);
-    let mut plot = Plot {
-        id: panel.id.to_owned(),
-        title: panel.title.to_owned(),
-        unit: panel.unit.to_owned(),
-        ..Plot::default()
-    };
     let mode = options["mode"].as_str().unwrap_or("candles+volume");
     let prices = mode != "volume";
-    let top = candles.iter().filter_map(|c| c.volume).fold(0.0, f64::max);
-    let volume = mode != "candles" && top > 0.0;
-    let others = if options["includeAllFields"] == true && prices {
+    let volume = mode != "candles" && candles.iter().any(|c| c.volume.is_some_and(|v| v > 0.0));
+    if candles.is_empty() || !(prices || volume) {
+        let plot = Plot {
+            id: panel.id.to_owned(),
+            title: panel.title.to_owned(),
+            note: "No close column, or no volume, to draw".into(),
+            ..Plot::default()
+        };
+        return plot.render();
+    }
+    let close_to_close = options["colorStrategy"] == "close-close";
+    let mut before = None;
+    let periods = candles
+        .iter()
+        .map(|c| {
+            let from = if close_to_close {
+                before.unwrap_or(c.open)
+            } else {
+                c.open
+            };
+            before = Some(c.close);
+            let (way, chosen) = if c.close >= from {
+                ("up", "up")
+            } else {
+                ("down", "down")
+            };
+            // A period that ends where it started can have a colour of its own.
+            let flat = Some(tint(&options["colors"]["flat"])).filter(|t| c.close == from && !t.is_empty());
+            Period {
+                t: c.t / 1000,
+                class: format!(
+                    "candle {way}{}",
+                    flat.unwrap_or_else(|| tint(&options["colors"][chosen]))
+                ),
+                open: c.open,
+                high: c.high,
+                low: c.low,
+                close: c.close,
+                volume: c.volume,
+            }
+        })
+        .collect();
+    // The other number columns are series of an ordinary chart over time.
+    let series = if options["includeAllFields"] == true && prices {
         extras(panel.frames, options, &candles)
     } else {
         Vec::new()
     };
-    let scale = if prices {
-        let lines = others.iter().flat_map(|o| o.1.iter().flatten().copied());
-        Scale::bounded(candles.iter().flat_map(|c| [c.low, c.high]).chain(lines), panel.json)
-    } else {
-        Scale::of(candles.iter().filter_map(|c| c.volume).chain([0.0]))
-    };
-    let Some(scale) = scale.filter(|_| prices || volume) else {
-        plot.note = "No close column, or no volume, to draw".into();
-        return plot.render();
-    };
-    // Prices carry the unit of the panel, a volume is a plain count.
-    match prices {
-        true => plot.y_axis(&scale, &|v| written.number(v)),
-        false => plot.y_axis(&scale, &number),
-    }
-    let slot = 100.0 / candles.len() as f64;
-    let bars = options["candleStyle"] == "ohlcbars";
-    let close_to_close = options["colorStrategy"] == "close-close";
-    let mut before = None;
-    let y = |v: f64| 100.0 - scale.at(v);
-    for (i, c) in candles.iter().enumerate() {
-        let up = if close_to_close {
-            c.close >= before.unwrap_or(c.open)
-        } else {
-            c.close >= c.open
-        };
-        before = Some(c.close);
-        let direction = if up {
-            format!("candle up{}", tint(&options["colors"]["up"]))
-        } else {
-            format!("candle down{}", tint(&options["colors"]["down"]))
-        };
-        let (left, middle) = (i as f64 * slot, (i as f64 + 0.5) * slot);
-        if let Some(v) = c.volume.filter(|v| volume && *v > 0.0) {
-            // Under the candles volume keeps to the bottom fifth.
-            let height = if prices { v / top * 20.0 } else { scale.at(v) };
-            plot.boxes.push(Shape {
-                class: format!("{direction} volume"),
-                x: pct(left + slot * 0.2),
-                y: pct(100.0 - height),
-                width: pct(slot * 0.6),
-                height: pct(height),
-            });
-        }
-        if !prices {
-            continue;
-        }
-        let mut line = |x1: f64, y1: f64, x2: f64, y2: f64| {
-            plot.segments
-                .push((direction.clone(), pct(x1), pct(y1), pct(x2), pct(y2)));
-        };
-        if bars {
-            line(middle, y(c.high), middle, y(c.low));
-            line(left + slot * 0.2, y(c.open), middle, y(c.open));
-            line(middle, y(c.close), left + slot * 0.8, y(c.close));
-            continue;
-        }
-        // Two wicks, so none shows through a hollow body.
-        line(middle, y(c.high), middle, y(c.open.max(c.close)));
-        line(middle, y(c.open.min(c.close)), middle, y(c.low));
-        plot.boxes.push(Shape {
-            class: direction.clone(),
-            x: pct(left + slot * 0.2),
-            y: pct(y(c.open.max(c.close))),
-            width: pct(slot * 0.6),
-            height: pct((y(c.open.min(c.close)) - y(c.open.max(c.close))).max(0.5)),
-        });
-    }
-    for (n, (name, values)) in others.iter().enumerate() {
-        let mut path = String::new();
-        let mut pen = false;
-        for (i, v) in values.iter().enumerate() {
-            let Some(v) = v else {
-                pen = false;
-                continue;
-            };
-            let command = if pen { 'L' } else { 'M' };
-            let _ = write!(
-                path,
-                "{command}{:.1} {:.1}",
-                (i as f64 + 0.5) * slot * 10.0,
-                y(*v) * 10.0
-            );
-            pen = true;
-        }
-        plot.paths.push((n % 4, path));
-        plot.legend
-            .push((n % 4, written.field(name, "number", "").title(name), Vec::new()));
-    }
-    let dated = candles.first().map(|c| c.t / 86_400_000) != candles.last().map(|c| c.t / 86_400_000);
-    let mut ticks = vec![(0, "start"), (candles.len() / 2, "middle"), (candles.len() - 1, "end")];
-    ticks.dedup_by_key(|t| t.0);
-    plot.x = ticks
+    let mut series: Vec<Series> = series
         .into_iter()
-        .map(|(i, anchor)| Tick {
-            at: pct((i as f64 + 0.5) * slot),
-            label: clock(candles[i].t / 1000, dated),
-            anchor,
+        .map(|(name, values)| Series {
+            row_of: None,
+            name,
+            points: candles.iter().map(|c| c.t / 1000).zip(values).collect(),
         })
         .collect();
-    let tooltip = Tooltip::read(panel.json);
-    plot.hovers = candles
-        .iter()
-        .enumerate()
-        .map(|(i, c)| {
-            let mut rows: Vec<(Option<f64>, String)> = [
-                ("Open", Some(c.open)),
-                ("High", Some(c.high)),
-                ("Low", Some(c.low)),
-                ("Close", Some(c.close)),
-                ("Volume", c.volume),
-            ]
-            .into_iter()
-            .filter_map(|(name, v)| {
-                let written = if name == "Volume" {
-                    number(v?)
-                } else {
-                    written.number(v?)
-                };
-                Some((v, format!("{name}: {written}")))
+    super::transformed(panel.json, &mut series);
+    written.style.overlay = Some(Overlay {
+        periods,
+        bars: options["candleStyle"] == "ohlcbars",
+        prices,
+        volume,
+    });
+    let unit = match prices {
+        true => panel.unit,
+        false => {
+            written.unit.clear();
+            ""
+        }
+    };
+    let events: Vec<Event> = panel.json["__events"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|e| {
+            Some(Event {
+                from: e[0].as_i64()?,
+                to: e[1].as_i64(),
+                text: e[2].as_str()?.to_owned(),
+                panel: 0,
+                level: "",
+                filter: None,
             })
-            .collect();
-            tooltip.arrange(&mut rows);
-            let lines: Vec<String> = rows.into_iter().map(|row| row.1).collect();
-            let text = format!("{} UTC\n{}", clock(c.t / 1000, true), lines.join("\n"));
-            (pct(i as f64 * slot), pct(slot), tooltip.fit(&text))
         })
         .collect();
-    plot.desc = format!("{} periods. The data table lists each one.", candles.len());
-    plot.note = "Times in UTC. Hollow rose, filled fell.".into();
+    let mut html = Chart {
+        id: panel.id.into(),
+        title: panel.title.into(),
+        unit: unit.into(),
+        kind: Kind::Line,
+        series,
+        options: written,
+    }
+    .render_with(&events)?;
+    html.push_str(r#"<p class="muted">Hollow rose, filled fell.</p>"#);
     if cut {
-        plot.note.push_str(" Only the latest 150 periods are drawn.");
+        html.push_str(r#"<p class="muted">Only the latest 150 periods are drawn.</p>"#);
     }
-    plot.heads = ["Time", "Open", "High", "Low", "Close", "Volume"]
-        .map(str::to_owned)
-        .into();
-    plot.heads.extend(others.iter().map(|o| o.0.clone()));
-    plot.rows = candles
-        .iter()
-        .enumerate()
-        .map(|(i, c)| {
-            let mut row = vec![clock(c.t / 1000, true)];
-            row.extend([c.open, c.high, c.low, c.close].map(|v| written.number(v)));
-            row.push(c.volume.map_or_else(|| "No data".into(), number));
-            row.extend(others.iter().map(|o| o.1[i].map_or_else(|| "No data".into(), number)));
-            row
-        })
-        .collect();
-    let values: Vec<Vec<Option<f64>>> = others.iter().map(|o| o.1.clone()).collect();
-    plot.shared(panel.json, &values);
-    // Candles sit in equal slots, so the ends of the axis are half a step beyond the first and last.
-    if let (Some(first), Some(last)) = (candles.first(), candles.last()) {
-        let half = (last.t - first.t) / (2 * 1000 * (candles.len() as i64 - 1).max(1));
-        let marks: Vec<Event> = panel.json["__events"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|e| {
-                Some(Event {
-                    from: e[0].as_i64()?,
-                    to: e[1].as_i64(),
-                    text: e[2].as_str()?.to_owned(),
-                    panel: 0,
-                    level: "",
-                    filter: None,
-                })
-            })
-            .collect();
-        let annotations = Annotations::read(panel.json);
-        plot.events = annotations.place(&marks, first.t / 1000 - half, last.t / 1000 + half);
-    }
-    plot.render()
+    Ok(html)
 }
 
 #[cfg(test)]

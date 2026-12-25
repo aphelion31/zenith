@@ -1,5 +1,5 @@
 <div class="plot vertical">
-  <svg class="y-axis" width="64" aria-hidden="true" focusable="false">{% for t in p.x %}<text x="100%" y="{{ t.at }}" dy="0.35em" text-anchor="end"{% if let Some(secs) = t.t %} data-t="{{ secs }}"{% if dated %} data-dated{% endif %}{% endif %}>{{ t.label }}</text>{% endfor %}</svg>
+  <svg class="y-axis" width="64" aria-hidden="true" focusable="false">{% for t in p.x %}<text x="100%" y="{{ t.at }}" dy="0.35em" text-anchor="end"{% if let Some(secs) = t.t %} data-t="{{ secs }}"{% if dated %} data-dated=""{% endif %}{% endif %}>{{ t.label }}</text>{% endfor %}</svg>
   <svg class="canvas{% if p.highlight %} highlight{% endif %}"{% if p.keys %} data-keys tabindex="0"{% endif %} role="img" aria-labelledby="{{ id }}-t {{ id }}-d">
     <title id="{{ id }}-t">{{ title }}, line chart with time running down</title>
     <desc id="{{ id }}-d">{{ summary }}</desc>

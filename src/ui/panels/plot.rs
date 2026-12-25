@@ -8,7 +8,7 @@ use super::pct;
 use crate::{
     frame::{Field, Values},
     ui::{
-        chart::{gutter, nice},
+        chart::{gutter, nice, unwarp, warp},
         options::{self, Options},
         shared::{Axis, Hide, Legend, Note, Tooltip},
     },
@@ -19,6 +19,8 @@ pub struct Scale {
     low: f64,
     high: f64,
     step: f64,
+    /// Linear, or a logarithm in which `low`, `high` and `step` are exponents.
+    kind: options::Scale,
 }
 
 impl Scale {
@@ -28,6 +30,17 @@ impl Scale {
         let field = &json["fieldConfig"]["defaults"];
         let (min, max) = (field["min"].as_f64(), field["max"].as_f64());
         let extra = [axis.soft_min, axis.soft_max, min, max].into_iter().flatten();
+        let kind = options::Style::read(json).scale;
+        if kind != options::Scale::Linear {
+            let known = |v: &f64| v.is_finite() && (!matches!(kind, options::Scale::Log(_)) || *v > 0.0);
+            let mut scale = Self::of(values.chain(extra).filter(known).map(|v| warp(kind, v)))?;
+            (scale.low, scale.high, scale.step) = (scale.low.floor(), scale.high.ceil(), 1.0);
+            if scale.high <= scale.low {
+                scale.high = scale.low + 1.0;
+            }
+            scale.kind = kind;
+            return Some(scale);
+        }
         let mut scale = Self::of(values.chain(extra))?;
         if axis.centered_zero {
             let reach = scale.low.abs().max(scale.high.abs());
@@ -59,11 +72,17 @@ impl Scale {
             low: (low / step).floor() * step,
             high: (high / step).ceil() * step,
             step,
+            kind: options::Scale::Linear,
         })
     }
 
     /// Percent of the way from the low end.
     pub fn at(&self, v: f64) -> f64 {
+        let v = match self.kind {
+            // Zero and less sit at the foot of a logarithm.
+            options::Scale::Log(_) if v <= 0.0 => self.low,
+            kind => warp(kind, v),
+        };
         (v - self.low) / (self.high - self.low) * 100.0
     }
 
@@ -74,7 +93,10 @@ impl Scale {
             .map(|i| {
                 let v = self.low + self.step * i as f64;
                 let v = if v.abs() < self.step / 1e6 { 0.0 } else { v };
-                (self.at(v), write(v))
+                (
+                    (v - self.low) / (self.high - self.low) * 100.0,
+                    write(unwarp(self.kind, v)),
+                )
             })
             .collect()
     }
@@ -135,10 +157,15 @@ pub struct Plot {
     pub boxes: Vec<Shape>,
     /// (class, x1, y1, x2, y2).
     pub segments: Vec<(String, String, String, String, String)>,
-    /// (style, path in a 1000 by 1000 box).
-    pub paths: Vec<(usize, String)>,
-    /// (style, x, y, radius).
-    pub marks: Vec<(usize, String, String, f64)>,
+    /// (style, tone class, path in a 1000 by 1000 box).
+    pub paths: Vec<(usize, &'static str, String)>,
+    /// (style, tone class, x, y, radius).
+    pub marks: Vec<(usize, &'static str, String, String, f64)>,
+    /// The dash of every line, in pixels.
+    pub dash: Option<String>,
+    /// Opacity of the inside of a point, and the width of its outline.
+    pub mark_fill: Option<String>,
+    pub mark_stroke: Option<u64>,
     /// Extra classes of every line: its dash and width.
     pub line_class: String,
     /// One point shape for every series, instead of one per series.
@@ -151,7 +178,7 @@ pub struct Plot {
     pub calcs: Vec<&'static str>,
     pub left_out: usize,
     /// (left, top, text) of the points that answer the pointer.
-    pub spots: Vec<(String, String, String)>,
+    pub spots: Vec<(String, String, String, Option<String>)>,
     /// (left, width, text) of the columns that do.
     pub hovers: Vec<(String, String, String)>,
     pub note: String,
