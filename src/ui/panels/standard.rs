@@ -27,6 +27,11 @@ const MATCHERS: Choices<'static> = &[
     ("byRegexp", "Fields matching the expression"),
     ("byType", "Fields of the type"),
     ("byFrameRefID", "Fields of the query"),
+    ("byTypes", "Fields of the types, separated by commas"),
+    ("numeric", "Fields with numbers"),
+    ("time", "Time fields"),
+    ("firstTimeField", "The first time field"),
+    ("byValue", "Fields by a calculation, such as max gt 5"),
 ];
 /// What an override can set here, the same as the defaults offer.
 const PROPERTIES: Choices<'static> = &[
@@ -365,6 +370,14 @@ fn matcher_text(matcher: &Value) -> String {
             let names: Vec<String> = list(&options["names"]).iter().map(text).collect();
             names.join(", ")
         }
+        options if matcher["id"] == "byTypes" && options.is_array() => {
+            let types: Vec<String> = list(options).iter().map(text).collect();
+            types.join(", ")
+        }
+        options if matcher["id"] == "byValue" && options.is_object() => {
+            let parts = [&options["reducer"], &options["op"], &options["value"]].map(text);
+            parts.join(" ").trim().to_owned()
+        }
         options => text(options),
     }
 }
@@ -374,6 +387,18 @@ fn matcher_of(id: &str, typed: &str) -> Value {
         "byNames" => {
             let names: Vec<&str> = typed.split(',').map(str::trim).filter(|n| !n.is_empty()).collect();
             json!({ "mode": "include", "names": names })
+        }
+        "byTypes" => json!(
+            typed
+                .split(',')
+                .map(str::trim)
+                .filter(|t| !t.is_empty())
+                .collect::<Vec<_>>()
+        ),
+        "byValue" if !typed.starts_with('{') => {
+            let mut words = typed.split_whitespace();
+            let (reducer, op) = (words.next(), words.next());
+            json!({ "reducer": reducer, "op": op, "value": words.next().and_then(|v| v.parse::<f64>().ok()) })
         }
         _ if typed.starts_with(['{', '[']) => serde_json::from_str(typed).unwrap_or_else(|_| json!(typed)),
         _ => json!(typed),
