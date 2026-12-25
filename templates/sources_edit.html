@@ -89,11 +89,11 @@
       <p class="muted">Clear the first box of an entry to remove it. The empty one at the end adds another.</p>
       {% for row in x.rows %}
       <div class="stack">
-        {% for cell in row %}{% call extra::one(cell) %}{% endcall %}{% endfor %}
+        {% for cell in row %}{% call extra::one(cell) %}{% endfor %}
       </div>
       {% endfor %}
     </fieldset>
-    {% else %}{% call extra::one(x) %}{% endcall %}{% endif %}
+    {% else %}{% call extra::one(x) %}{% endif %}
     {% endfor %}
     {% if !uid.is_empty() && (http || cloud || sql) %}<p class="muted">To change the address, type the stored passwords, keys and header values again.</p>{% endif %}
   </fieldset>
