@@ -551,8 +551,7 @@ async fn render(
         } else {
             let wanted = serde_json::from_value(json!({ "limit": 1000 }))
                 .map_err(|_| Error::new(StatusCode::INTERNAL_SERVER_ERROR, "Bad version query"))?;
-            let Json(listed) =
-                store::versions(me.clone(), State(pool.clone()), Path(uid.clone()), Query(wanted)).await?;
+            let listed = store::list_versions(&pool, &me, &uid, wanted, false).await?;
             view.versions = listed["versions"]
                 .as_array()
                 .into_iter()

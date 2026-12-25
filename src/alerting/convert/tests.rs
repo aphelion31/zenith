@@ -27,7 +27,13 @@ rules:
 "#;
 
 /// Sends a text body and returns the status and the text of the reply.
-async fn send(pool: &PgPool, method: &str, path: &str, headers: &[(&str, &str)], body: &str) -> (u16, String) {
+pub(crate) async fn send(
+    pool: &PgPool,
+    method: &str,
+    path: &str,
+    headers: &[(&str, &str)],
+    body: &str,
+) -> (u16, String) {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::SystemTime::UNIX_EPOCH)
         .unwrap()

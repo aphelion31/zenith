@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 
 use crate::{
+    alerting::convert::tests::send,
     permission_matrix::{filled, ids, objects, setup},
     tests::call,
 };
@@ -57,7 +58,8 @@ async fn enrich(pool: &PgPool, made: impl Fn(&str) -> String) -> Vec<String> {
     let tree = json!({ "receiver": "zzmark-contact", "group_by": ["a"], "group_wait": "1s", "group_interval": "1m",
         "repeat_interval": "1h", "routes": [{ "receiver": "zzmark-contact", "continue": true, "group_by": ["a"],
             "group_wait": "1s", "group_interval": "1m", "repeat_interval": "1h", "object_matchers": [["a", "=", "b"]],
-            "mute_time_intervals": ["mk"], "active_time_intervals": ["mk"] }] });
+            "mute_time_intervals": ["mk"], "active_time_intervals": ["mk"],
+            "routes": [{ "receiver": "zzmark-contact" }] }] });
     let preferences = json!({ "homeDashboardUID": "mk", "homeURL": "/d/mk", "language": "id-ID", "theme": "dark",
         "timezone": "utc", "weekStart": "monday", "navbar": { "bookmarkUrls": ["/explore"] },
         "queryHistory": { "homeTab": "starred" } });
@@ -84,8 +86,10 @@ async fn enrich(pool: &PgPool, made: impl Fn(&str) -> String) -> Vec<String> {
         "dashboards": [{ "dashboard": { "uid": "mk" }, "timeRange": { "from": "now-1h", "to": "now" },
             "reportVariables": { "env": "a" } }] });
     let settings = json!({ "footerFontFamily": "times", "footerItems": [{ "type": "text", "value": "x",
-        "color": "#ff0000", "fontSize": 9, "fontStyle": "italic", "fontWeight": "bold" }],
+        "color": "#ff0000", "fontSize": "9", "fontStyle": "italic", "fontWeight": "bold" }],
         "branding": { "emailFooterMode": "sent-by", "emailFooterText": "x", "emailFooterLink": "https://example.com" } });
+    let mut open = board("open");
+    open["folderUid"] = json!("");
     let link = json!({ "targetUID": "td", "label": "l", "description": "d", "type": "query", "config": { "field": "a",
         "type": "query", "target": { "expr": "up" }, "transformations": [{ "type": "regex", "field": "a",
             "expression": "(x)", "mapValue": "v" }] } });
@@ -97,13 +101,15 @@ async fn enrich(pool: &PgPool, made: impl Fn(&str) -> String) -> Vec<String> {
             "POST",
             "/api/folders/mk/permissions".into(),
             json!({ "items": [
-            { "teamId": made("team").parse::<i64>().unwrap(), "permission": 2 }, { "userId": 1, "permission": 4 }] }),
+            { "teamId": made("team").parse::<i64>().unwrap(), "permission": 2 }, { "userId": 1, "permission": 4 },
+            { "role": "Editor", "permission": 1 }] }),
         ),
         (
             "POST",
             "/api/dashboards/uid/mk/permissions".into(),
             json!({ "items": [
-            { "teamId": made("team").parse::<i64>().unwrap(), "permission": 2 }, { "userId": 1, "permission": 4 }] }),
+            { "teamId": made("team").parse::<i64>().unwrap(), "permission": 2 }, { "userId": 1, "permission": 4 },
+            { "role": "Editor", "permission": 1 }] }),
         ),
         (
             "POST",
@@ -164,13 +170,41 @@ async fn enrich(pool: &PgPool, made: impl Fn(&str) -> String) -> Vec<String> {
             json!({ "uid": "rec", "folderUID": "mk", "ruleGroup": "mk",
             "title": "rec", "data": query, "record": { "metric": "m", "from": "A", "target_datasource_uid": "mk" } }),
         ),
+        (
+            "PUT",
+            "/api/v1/provisioning/policy-trees/tree".into(),
+            json!({ "receiver": "zzmark-contact" }),
+        ),
+        (
+            "POST",
+            "/api/v1/provisioning/alert-rules".into(),
+            json!({ "uid": "pol", "folderUID": "mk", "ruleGroup": "mk", "title": "pol", "condition": "A",
+            "data": query, "notification_settings": { "policy": "tree" } }),
+        ),
+        (
+            "PUT",
+            made("playlist"),
+            json!({ "name": "p", "interval": "5m", "items": [{ "type": "dashboard_by_uid", "value": "mk",
+            "title": "t", "order": 1 }] }),
+        ),
+        (
+            "POST",
+            "/api/snapshots".into(),
+            json!({ "dashboard": { "title": "s" }, "name": "s", "key": "zzsnapshot", "expires": 3600 }),
+        ),
         ("POST", "/api/dashboards/db".into(), board("one")),
+        ("POST", "/api/dashboards/db".into(), open),
         ("POST", "/api/dashboards/db".into(), board("two")),
         (
             "POST",
-            "/api/dashboards/uid/one/public-dashboards".into(),
-            json!({ "isEnabled": true, "share": "email",
-            "annotationsEnabled": true, "timeSelectionEnabled": true, "recipients": ["a@example.com"] }),
+            "/api/dashboards/uid/open/public-dashboards".into(),
+            json!({ "isEnabled": true, "share": "public", "annotationsEnabled": true,
+            "timeSelectionEnabled": true, "recipients": [{ "recipient": "a@example.com" }] }),
+        ),
+        (
+            "POST",
+            "/api/annotations".into(),
+            json!({ "text": "o", "time": 1, "timeEnd": 2, "tags": ["t"], "dashboardUID": "open", "panelId": 1 }),
         ),
         (
             "POST",
@@ -211,8 +245,10 @@ fn also(route: &str) -> &'static [&'static str] {
         "/api/search" => &["/api/search?sort=views-desc&usage=true", "/api/search?deleted=true"],
         "/api/folders" => &["/api/folders?parentUid=mk"],
         "/api/folders/{uid}" => &["/api/folders/child"],
-        "/api/dashboards/uid/{uid}/public-dashboards" => &["/api/dashboards/uid/one/public-dashboards"],
-        "/api/v1/provisioning/alert-rules/{uid}" => &["/api/v1/provisioning/alert-rules/rec"],
+        "/api/v1/provisioning/alert-rules/{uid}" => &[
+            "/api/v1/provisioning/alert-rules/rec",
+            "/api/v1/provisioning/alert-rules/pol",
+        ],
         "/api/v1/provisioning/alert-rules/{uid}/export" => &["/api/v1/provisioning/alert-rules/rec/export?format=json"],
         _ => &[],
     }
@@ -232,9 +268,37 @@ async fn answers_have_the_fields_of_the_contract(pool: PgPool) {
     let mut problems = enrich(&pool, |what| match what {
         "team" => ids["team"].as_str().unwrap().to_owned(),
         "robot" => ids["robot"].as_str().unwrap().to_owned(),
+        "playlist" => place("/api/playlists/{uid}"),
         _ => place("/api/reports/{id}").rsplit_once('/').unwrap().1.into(),
     })
     .await;
+
+    let group = json!({ "name": "mk", "interval": "1m", "query_offset": "1m", "limit": 5, "labels": { "a": "b" },
+        "rules": [{ "alert": "up", "expr": "up == 0", "for": "1m", "keep_firing_for": "1m", "labels": { "a": "b" },
+            "annotations": { "a": "b" } }, { "record": "a:b", "expr": "up" }] });
+    let from = [("x-grafana-alerting-datasource-uid", "mk")];
+    let path = "/api/convert/prometheus/config/v1/rules/mk";
+    let (status, answer) = send(&pool, "POST", path, &from, &group.to_string()).await;
+    if status >= 300 {
+        problems.push(format!("{path}: {status} {answer}"));
+    }
+    // Last, because who is limited by these rules may not save alert rules on the source.
+    let team = ids["team"].as_str().unwrap();
+    let path = "/api/datasources/uid/mk/lbac/teams";
+    let rules = json!({ "rules": [{ "teamId": team, "teamUid": team, "rules": ["{ a=\"b\" }"] }] });
+    let (status, answer) = call(&pool, "PUT", path, ADMIN, Some(rules)).await;
+    if status >= 300 {
+        problems.push(format!("{path}: {status} {answer}"));
+    }
+    let token = ask("/api/dashboards/uid/open/public-dashboards").await.1["accessToken"].take();
+    let token = token.as_str().unwrap_or_default().to_owned();
+    let links = ask("/api/datasources/uid/mk/correlations").await.1;
+    let link = links
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|link| link["type"] == "query");
+    let link = link.map(|link| link["uid"].as_str().unwrap_or_default().to_owned());
 
     let mut asked = std::collections::BTreeSet::new();
     for line in LIST.lines().filter(|line| !line.starts_with('#')) {
@@ -249,7 +313,18 @@ async fn answers_have_the_fields_of_the_contract(pool: PgPool) {
             let plain = match route {
                 "/api/access-control/{resource}/{id}" => "/api/access-control/datasources/mk".into(),
                 "/api/datasources/uid/{uid}/health" => "/api/datasources/uid/td/health".into(),
-                "/api/users/lookup" => "/api/users/lookup?loginOrEmail=superadmin@example.com".into(),
+                "/api/users/lookup" => {
+                    "/api/users/lookup?loginOrEmail=superadmin@example.com&accesscontrol=true".into()
+                }
+                "/api/snapshots/{key}" => "/api/snapshots/zzsnapshot".into(),
+                "/api/dashboards/uid/{uid}/public-dashboards" => "/api/dashboards/uid/open/public-dashboards".into(),
+                "/api/datasources/uid/{uid}/correlations/{correlation}" => {
+                    format!(
+                        "/api/datasources/uid/mk/correlations/{}",
+                        link.clone().unwrap_or_default()
+                    )
+                }
+                _ if route.starts_with("/api/public/dashboards/{token}") => route.replace("{token}", &token),
                 "/api/dashboards/variables/shared-clusters/occurrences" => {
                     let (_, found) = ask("/api/dashboards/variables/shared-clusters").await;
                     let id = found["clusters"][0]["id"].as_str().unwrap_or_default();
@@ -260,7 +335,14 @@ async fn answers_have_the_fields_of_the_contract(pool: PgPool) {
             };
             let extra = also(route).iter().map(|path| (*path).to_owned());
             for path in std::iter::once(plain).chain(extra) {
-                let (status, answer) = ask(&path).await;
+                let (status, answer) = match route.starts_with("/api/convert/") {
+                    // Rule files are answered as YAML.
+                    true => {
+                        let (status, text) = send(&pool, "GET", &path, &[], "").await;
+                        (status, serde_yaml_ng::from_str(&text).unwrap_or(Value::Null))
+                    }
+                    false => ask(&path).await,
+                };
                 if status != 200 {
                     problems.push(format!("{path}: {status} {answer}"));
                 }

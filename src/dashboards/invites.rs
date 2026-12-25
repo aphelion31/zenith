@@ -228,9 +228,9 @@ mod tests {
         let board = json!({ "dashboard": { "uid": "d1", "title": "Board", "panels": [] } });
         root(&pool, "POST", "/api/dashboards/db", board).await;
         let path = "/api/dashboards/uid/d1/public-dashboards";
-        let new = json!({ "isEnabled": true, "share": "email", "recipients": ["A@example.com"] });
+        let new = json!({ "isEnabled": true, "share": "email", "recipients": [{ "recipient": "A@example.com" }] });
         let link = root(&pool, "POST", path, new).await;
-        assert_eq!(link["recipients"], json!(["a@example.com"]));
+        assert_eq!(link["recipients"][0]["recipient"], "a@example.com");
         let token = link["accessToken"].as_str().unwrap().to_owned();
         let open = format!("/api/public/dashboards/{token}");
         assert_eq!(status(&pool, "GET", &open, None, Value::Null).await, 403);

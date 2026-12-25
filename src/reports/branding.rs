@@ -363,7 +363,14 @@ pub(super) async fn stored(pool: &PgPool, org_id: i64) -> Result<Settings, Error
 pub(crate) async fn settings(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
     me.require_org_admin()?;
     let mut settings = json!(stored(&pool, me.org_id).await?);
+    let by: Option<i64> = sqlx::query_scalar("SELECT updated_by FROM report_setting WHERE org_id = $1")
+        .bind(me.org_id)
+        .fetch_optional(&pool)
+        .await?;
+    // An org has one set of them, so its own number names it.
+    settings["id"] = json!(me.org_id);
     settings["orgId"] = json!(me.org_id);
+    settings["userId"] = json!(by.unwrap_or(0));
     Ok(Json(settings))
 }
 
@@ -382,11 +389,12 @@ pub(crate) async fn set_settings(
         *address = keep(&pool, me.org_id, name, std::mem::take(address)).await?;
     }
     sqlx::query(
-        "INSERT INTO report_setting (org_id, settings) VALUES ($1, $2)
-         ON CONFLICT (org_id) DO UPDATE SET settings = excluded.settings",
+        "INSERT INTO report_setting (org_id, settings, updated_by) VALUES ($1, $2, $3)
+         ON CONFLICT (org_id) DO UPDATE SET settings = excluded.settings, updated_by = excluded.updated_by",
     )
     .bind(me.org_id)
     .bind(sqlx::types::Json(&new))
+    .bind(me.account_id)
     .execute(&pool)
     .await?;
     Ok(Json(json!({ "message": "Report settings saved" })))

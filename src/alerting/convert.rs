@@ -787,4 +787,4 @@ async fn delete_group(
 
 pub mod alertmanager;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
