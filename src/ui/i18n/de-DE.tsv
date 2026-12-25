@@ -3020,3 +3020,25 @@ Most connections at once	Höchstzahl gleichzeitiger Verbindungen
 Seconds to wait for a connection	Sekunden Wartezeit auf eine Verbindung
 Certificate authority, PEM	Zertifizierungsstelle, PEM
 Client certificate	Client-Zertifikat
+Filters: reducer	Filter: Reduzierer
+Filters: aligner	Filter: Ausrichter
+Filters: before aligning	Filter: vor dem Ausrichten
+Difference	Differenz
+Filters: second reducer	Filter: zweiter Reduzierer
+Filters: second aligner	Filter: zweiter Ausrichter
+Filters: second alignment period, such as 60s	Filter: zweite Ausrichtungsperiode, etwa 60s
+Filters: second group by	Filter: zweite Gruppierung
+Filters: answer with	Filter: antworten mit
+Points and labels	Punkte und Labels
+Labels only	Nur Labels
+Filters: annotation title, when this is an annotation	Filter: Titel der Anmerkung, wenn dies eine ist
+Filters: annotation text	Filter: Text der Anmerkung
+MQL: time between points, such as 1m	MQL: Zeit zwischen Punkten, etwa 1m
+PromQL: step, such as 30s	PromQL: Schritt, etwa 30s
+Series name, such as {{resource.label.zone}}	Name der Reihe, etwa {{resource.label.zone}}
+Objective: service name, for the series name	Ziel: Dienstname, für den Reihennamen
+Objective: objective name, for the series name	Ziel: Zielname, für den Reihennamen
+Objective: target, for the series name	Ziel: Zielwert, für den Reihennamen
+Objective: alignment period, such as 60s	Ziel: Ausrichtungsperiode, etwa 60s
+Objective: aligner	Ziel: Ausrichter
+Mean when empty	Mittelwert, wenn leer

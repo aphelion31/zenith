@@ -2899,3 +2899,26 @@ Choose an uploaded picture	Escolher uma imagem enviada
 Use the address in the box	Usar o endereço da caixa
 Uploaded pictures	Imagens enviadas
 About this panel	Sobre este painel
+Filters: reducer	Filtros: redutor
+Filters: aligner	Filtros: alinhador
+Filters: before aligning	Filtros: antes de alinhar
+Difference	Diferença
+Rate	Taxa
+Filters: second reducer	Filtros: segundo redutor
+Filters: second aligner	Filtros: segundo alinhador
+Filters: second alignment period, such as 60s	Filtros: segundo período de alinhamento, como 60s
+Filters: second group by	Filtros: segundo agrupamento
+Filters: answer with	Filtros: responder com
+Points and labels	Pontos e rótulos
+Labels only	Só rótulos
+Filters: annotation title, when this is an annotation	Filtros: título da anotação, quando for uma anotação
+Filters: annotation text	Filtros: texto da anotação
+MQL: time between points, such as 1m	MQL: tempo entre pontos, como 1m
+PromQL: step, such as 30s	PromQL: passo, como 30s
+Series name, such as {{resource.label.zone}}	Nome da série, como {{resource.label.zone}}
+Objective: service name, for the series name	Objetivo: nome do serviço, para o nome da série
+Objective: objective name, for the series name	Objetivo: nome do objetivo, para o nome da série
+Objective: target, for the series name	Objetivo: meta, para o nome da série
+Objective: alignment period, such as 60s	Objetivo: período de alinhamento, como 60s
+Objective: aligner	Objetivo: alinhador
+Mean when empty	Média quando vazio

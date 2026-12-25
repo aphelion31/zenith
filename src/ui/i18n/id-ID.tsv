@@ -3058,3 +3058,26 @@ Most connections at once	Koneksi maksimum sekaligus
 Seconds to wait for a connection	Detik menunggu koneksi
 Certificate authority, PEM	Otoritas sertifikat, PEM
 Client certificate	Sertifikat klien
+Filters: reducer	Filter: reducer
+Filters: aligner	Filter: aligner
+Filters: before aligning	Filter: sebelum penyelarasan
+Difference	Selisih
+Rate	Laju
+Filters: second reducer	Filter: reducer kedua
+Filters: second aligner	Filter: aligner kedua
+Filters: second alignment period, such as 60s	Filter: periode penyelarasan kedua, misalnya 60s
+Filters: second group by	Filter: pengelompokan kedua
+Filters: answer with	Filter: jawab dengan
+Points and labels	Titik dan label
+Labels only	Hanya label
+Filters: annotation title, when this is an annotation	Filter: judul anotasi, bila ini anotasi
+Filters: annotation text	Filter: teks anotasi
+MQL: time between points, such as 1m	MQL: jarak waktu antar titik, misalnya 1m
+PromQL: step, such as 30s	PromQL: langkah, misalnya 30s
+Series name, such as {{resource.label.zone}}	Nama seri, misalnya {{resource.label.zone}}
+Objective: service name, for the series name	Objektif: nama layanan, untuk nama seri
+Objective: objective name, for the series name	Objektif: nama objektif, untuk nama seri
+Objective: target, for the series name	Objektif: target, untuk nama seri
+Objective: alignment period, such as 60s	Objektif: periode penyelarasan, misalnya 60s
+Objective: aligner	Objektif: aligner
+Mean when empty	Rata-rata bila kosong

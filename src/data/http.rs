@@ -707,7 +707,7 @@ pub fn alias(pattern: Option<&str>, measurement: &str, column: &str, labels: &La
 }
 
 /// `{{label}}` in the legend format is replaced by the label value.
-fn series_name(legend: &str, labels: &Labels) -> String {
+pub(super) fn series_name(legend: &str, labels: &Labels) -> String {
     if legend.is_empty() || legend == "__auto" {
         let metric = labels.get("__name__").map_or("", String::as_str);
         return format!("{metric}{}", label_text(labels));

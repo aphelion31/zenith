@@ -2899,3 +2899,26 @@ Choose an uploaded picture	Choisir une image téléversée
 Use the address in the box	Utiliser l'adresse du champ
 Uploaded pictures	Images téléversées
 About this panel	À propos de ce panneau
+Filters: reducer	Filtres : réducteur
+Filters: aligner	Filtres : aligneur
+Filters: before aligning	Filtres : avant l’alignement
+Difference	Différence
+Rate	Taux
+Filters: second reducer	Filtres : second réducteur
+Filters: second aligner	Filtres : second aligneur
+Filters: second alignment period, such as 60s	Filtres : seconde période d’alignement, par exemple 60s
+Filters: second group by	Filtres : second regroupement
+Filters: answer with	Filtres : répondre avec
+Points and labels	Points et étiquettes
+Labels only	Étiquettes seules
+Filters: annotation title, when this is an annotation	Filtres : titre de l’annotation, s’il s’agit d’une annotation
+Filters: annotation text	Filtres : texte de l’annotation
+MQL: time between points, such as 1m	MQL : temps entre les points, par exemple 1m
+PromQL: step, such as 30s	PromQL : pas, par exemple 30s
+Series name, such as {{resource.label.zone}}	Nom de la série, par exemple {{resource.label.zone}}
+Objective: service name, for the series name	Objectif : nom du service, pour le nom de série
+Objective: objective name, for the series name	Objectif : nom de l’objectif, pour le nom de série
+Objective: target, for the series name	Objectif : cible, pour le nom de série
+Objective: alignment period, such as 60s	Objectif : période d’alignement, par exemple 60s
+Objective: aligner	Objectif : aligneur
+Mean when empty	Moyenne si vide

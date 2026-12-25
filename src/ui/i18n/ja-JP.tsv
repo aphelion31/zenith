@@ -2891,3 +2891,26 @@ Choose an uploaded picture	アップロード済みの画像を選ぶ
 Use the address in the box	入力欄のアドレスを使う
 Uploaded pictures	アップロードした画像
 About this panel	このパネルについて
+Filters: reducer	フィルター: 集約
+Filters: aligner	フィルター: アライナー
+Filters: before aligning	フィルター: 整列の前処理
+Difference	差分
+Rate	レート
+Filters: second reducer	フィルター: 2 次集約
+Filters: second aligner	フィルター: 2 次アライナー
+Filters: second alignment period, such as 60s	フィルター: 2 次整列期間 (例: 60s)
+Filters: second group by	フィルター: 2 次グループ化
+Filters: answer with	フィルター: 応答の内容
+Points and labels	ポイントとラベル
+Labels only	ラベルのみ
+Filters: annotation title, when this is an annotation	フィルター: 注釈のタイトル (注釈の場合)
+Filters: annotation text	フィルター: 注釈の本文
+MQL: time between points, such as 1m	MQL: ポイント間の時間 (例: 1m)
+PromQL: step, such as 30s	PromQL: ステップ (例: 30s)
+Series name, such as {{resource.label.zone}}	系列名 (例: {{resource.label.zone}})
+Objective: service name, for the series name	目標: 系列名に使うサービス名
+Objective: objective name, for the series name	目標: 系列名に使う目標名
+Objective: target, for the series name	目標: 系列名に使う目標値
+Objective: alignment period, such as 60s	目標: 整列期間 (例: 60s)
+Objective: aligner	目標: アライナー
+Mean when empty	空の場合は平均

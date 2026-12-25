@@ -1,0 +1,89 @@
+# One row per field of the query models, and per value that changes the request.
+# Checked by src/ui/query_fields/tests.rs: a done row has a box and its value changes the request or the answer.
+# sample is that value in JSON, base what else the query needs for it to count.
+# source	field	state	note	sample	base
+stackdriver	queryType	done	which API is asked	"slo"	
+stackdriver	queryType	done	which API is asked	"promQL"	
+stackdriver	queryType	done	which API is asked	"timeSeriesQuery"	
+stackdriver	timeSeriesList.projectName	done		"q"	
+stackdriver	timeSeriesList.filters	done		["metric.type", "=", "b"]	
+stackdriver	timeSeriesList.crossSeriesReducer	done		"REDUCE_NONE"	
+stackdriver	timeSeriesList.crossSeriesReducer	done		"REDUCE_MEAN"	
+stackdriver	timeSeriesList.crossSeriesReducer	done		"REDUCE_MIN"	
+stackdriver	timeSeriesList.crossSeriesReducer	done		"REDUCE_MAX"	
+stackdriver	timeSeriesList.crossSeriesReducer	done		"REDUCE_SUM"	
+stackdriver	timeSeriesList.crossSeriesReducer	done		"REDUCE_STDDEV"	
+stackdriver	timeSeriesList.crossSeriesReducer	done		"REDUCE_COUNT"	
+stackdriver	timeSeriesList.crossSeriesReducer	done		"REDUCE_COUNT_TRUE"	
+stackdriver	timeSeriesList.crossSeriesReducer	done		"REDUCE_COUNT_FALSE"	
+stackdriver	timeSeriesList.crossSeriesReducer	done		"REDUCE_FRACTION_TRUE"	
+stackdriver	timeSeriesList.crossSeriesReducer	done		"REDUCE_PERCENTILE_99"	
+stackdriver	timeSeriesList.crossSeriesReducer	done		"REDUCE_PERCENTILE_95"	
+stackdriver	timeSeriesList.crossSeriesReducer	done		"REDUCE_PERCENTILE_50"	
+stackdriver	timeSeriesList.perSeriesAligner	done		"ALIGN_NONE"	
+stackdriver	timeSeriesList.perSeriesAligner	done		"ALIGN_DELTA"	
+stackdriver	timeSeriesList.perSeriesAligner	done		"ALIGN_RATE"	
+stackdriver	timeSeriesList.perSeriesAligner	done		"ALIGN_INTERPOLATE"	
+stackdriver	timeSeriesList.perSeriesAligner	done		"ALIGN_NEXT_OLDER"	
+stackdriver	timeSeriesList.perSeriesAligner	done		"ALIGN_MIN"	
+stackdriver	timeSeriesList.perSeriesAligner	done		"ALIGN_MAX"	
+stackdriver	timeSeriesList.perSeriesAligner	done		"ALIGN_COUNT"	
+stackdriver	timeSeriesList.perSeriesAligner	done		"ALIGN_SUM"	
+stackdriver	timeSeriesList.perSeriesAligner	done		"ALIGN_STDDEV"	
+stackdriver	timeSeriesList.perSeriesAligner	done		"ALIGN_COUNT_TRUE"	
+stackdriver	timeSeriesList.perSeriesAligner	done		"ALIGN_COUNT_FALSE"	
+stackdriver	timeSeriesList.perSeriesAligner	done		"ALIGN_FRACTION_TRUE"	
+stackdriver	timeSeriesList.perSeriesAligner	done		"ALIGN_PERCENTILE_99"	
+stackdriver	timeSeriesList.perSeriesAligner	done		"ALIGN_PERCENTILE_95"	
+stackdriver	timeSeriesList.perSeriesAligner	done		"ALIGN_PERCENTILE_50"	
+stackdriver	timeSeriesList.perSeriesAligner	done		"ALIGN_PERCENTILE_05"	
+stackdriver	timeSeriesList.perSeriesAligner	done		"ALIGN_PERCENT_CHANGE"	
+stackdriver	timeSeriesList.alignmentPeriod	done		"300s"	
+stackdriver	timeSeriesList.groupBys	done		["resource.label.zone"]	
+stackdriver	timeSeriesList.preprocessor	done	takes the first stage, the chosen aligner and reducer work on its result	"delta"	
+stackdriver	timeSeriesList.preprocessor	done	takes the first stage, the chosen aligner and reducer work on its result	"rate"	
+stackdriver	timeSeriesList.secondaryCrossSeriesReducer	done		"REDUCE_MAX"	
+stackdriver	timeSeriesList.secondaryPerSeriesAligner	done		"ALIGN_MAX"	
+stackdriver	timeSeriesList.secondaryAlignmentPeriod	done		"600s"	
+stackdriver	timeSeriesList.secondaryGroupBys	done		["resource.label.zone"]	{"timeSeriesList.secondaryCrossSeriesReducer":"REDUCE_SUM"}
+stackdriver	timeSeriesList.view	done		"HEADERS"	
+stackdriver	timeSeriesList.title	done	points become annotations	"{{metric.type}}"	
+stackdriver	timeSeriesList.text	done	points become annotations	"{{metric.value}}"	
+stackdriver	timeSeriesQuery.query	done		"fetch y"	{"queryType":"timeSeriesQuery"}
+stackdriver	timeSeriesQuery.projectName	done		"q"	{"queryType":"timeSeriesQuery"}
+stackdriver	timeSeriesQuery.graphPeriod	done		"5m"	{"queryType":"timeSeriesQuery"}
+stackdriver	promQLQuery.expr	done		"down"	{"queryType":"promQL"}
+stackdriver	promQLQuery.projectName	done		"q"	{"queryType":"promQL"}
+stackdriver	promQLQuery.step	done		"30s"	{"queryType":"promQL"}
+stackdriver	aliasBy	done	names the series	"{{resource.label.zone}}"	
+stackdriver	sloQuery.projectName	done		"q"	{"queryType":"slo"}
+stackdriver	sloQuery.serviceId	done		"s2"	{"queryType":"slo"}
+stackdriver	sloQuery.sloId	done		"o2"	{"queryType":"slo"}
+stackdriver	sloQuery.selectorName	done		"select_slo_compliance"	{"queryType":"slo","sloQuery.lookbackPeriod":"60s"}
+stackdriver	sloQuery.selectorName	done		"select_slo_budget_fraction"	{"queryType":"slo","sloQuery.lookbackPeriod":"60s"}
+stackdriver	sloQuery.selectorName	done		"select_slo_burn_rate"	{"queryType":"slo","sloQuery.lookbackPeriod":"60s"}
+stackdriver	sloQuery.selectorName	done		"select_slo_counts"	{"queryType":"slo","sloQuery.lookbackPeriod":"60s"}
+stackdriver	sloQuery.lookbackPeriod	done		"3600s"	{"queryType":"slo","sloQuery.selectorName":"select_slo_burn_rate","sloQuery.lookbackPeriod":"60s"}
+stackdriver	sloQuery.serviceName	done	for {{service}}, {{slo}} and {{goal}} in the series name	"Shop"	{"queryType":"slo","aliasBy":"x{{service}}{{slo}}{{goal}}"}
+stackdriver	sloQuery.sloName	done	for {{service}}, {{slo}} and {{goal}} in the series name	"Fast"	{"queryType":"slo","aliasBy":"x{{service}}{{slo}}{{goal}}"}
+stackdriver	sloQuery.goal	done	for {{service}}, {{slo}} and {{goal}} in the series name	0.99	{"queryType":"slo","aliasBy":"x{{service}}{{slo}}{{goal}}"}
+stackdriver	sloQuery.alignmentPeriod	done		"300s"	{"queryType":"slo"}
+stackdriver	sloQuery.perSeriesAligner	done		"ALIGN_MAX"	{"queryType":"slo"}
+stackdriver	lookup	done		"projects"	{"queryType":"Variable","lookup":"nothing"}
+stackdriver	lookup	done		"metricTypes"	{"queryType":"Variable","lookup":"nothing"}
+stackdriver	lookup	done		"services"	{"queryType":"Variable","lookup":"nothing"}
+stackdriver	lookup	done		"sloServices"	{"queryType":"Variable","lookup":"nothing"}
+stackdriver	lookup	done		"resourceTypes"	{"queryType":"Variable","lookup":"nothing"}
+stackdriver	lookup	done		"defaultProject"	{"queryType":"Variable","lookup":"nothing"}
+stackdriver	lookup	done		"aligners"	{"queryType":"Variable","lookup":"nothing"}
+stackdriver	lookup	done		"aggregations"	{"queryType":"Variable","lookup":"nothing"}
+stackdriver	lookup	done		"alignmentPeriods"	{"queryType":"Variable","lookup":"nothing"}
+stackdriver	lookup	done		"selectors"	{"queryType":"Variable","lookup":"nothing"}
+stackdriver	projectName	done		"q"	{"queryType":"Variable","lookup":"metricTypes"}
+stackdriver	metricType	done		"a/b"	{"queryType":"Variable","lookup":"labelKeys","metricType":"c/d"}
+stackdriver	labelKey	done		"resource.label.zone"	{"queryType":"Variable","lookup":"labelValues","metricType":"c/d","labelKey":"none"}
+stackdriver	metricQuery	n/a	shape from before timeSeriesList: read and converted, edited as timeSeriesList		
+stackdriver	metricQuery.editorMode	n/a	chooses the form of the old shape, read by the conversion		
+stackdriver	metricQuery.metricKind	n/a	describes the metric for the list of aligners, the API is not sent it		
+stackdriver	metricQuery.valueType	n/a	describes the metric for the list of aligners, the API is not sent it		
+stackdriver	intervalMs	n/a	the panel sends it, nobody writes it		

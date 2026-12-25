@@ -1,3 +1,7 @@
+use axum::http::{Method, Uri};
+use sqlx::PgPool;
+
+use crate::tests::call;
 use std::collections::HashMap;
 
 use serde_json::{Value, json};
@@ -156,4 +160,129 @@ fn boxes_wait_for_a_choice_the_form_offers() {
     assert_eq!(live.when, Some(("q0.queryType".to_owned(), "measurements".to_owned())));
     // A search of another source has the same label and its own choice, a source without the box none.
     assert!(inputs(fields("tempo"), &json!({}), "").iter().all(|x| x.when.is_none()));
+}
+
+const ADMIN: Option<&str> = Some("superadmin");
+
+/// The queries each source is asked before a row's value is put in.
+fn plain_query(source: &str) -> Value {
+    match source {
+        "stackdriver" => json!({ "intervalMs": 60000,
+            "timeSeriesList": { "projectName": "p", "filters": ["metric.type", "=", "a"] },
+            "timeSeriesQuery": { "projectName": "p", "query": "fetch x" },
+            "promQLQuery": { "projectName": "p", "expr": "up" },
+            "sloQuery": { "projectName": "p", "serviceId": "s", "sloId": "o", "selectorName": "select_slo_health" } }),
+        other => panic!("no query for {other}"),
+    }
+}
+
+/// What a source answers: enough of every list and series for each row to show.
+fn reply() -> Value {
+    let zone = json!({ "labels": { "zone": "z" } });
+    let one = json!({ "type": "a/b", "name": "projects/p/services/svc", "displayName": "Shop" });
+    json!({
+        "access_token": "tok", "status": "success", "data": { "resultType": "matrix", "result": [] },
+        "timeSeries": [{ "metric": { "type": "x.googleapis.com/cpu", "labels": {} }, "resource": zone,
+            "points": [{ "interval": { "endTime": "2023-11-14T22:13:30Z" }, "value": { "doubleValue": 1.0 } }] }],
+        "projects": [{ "projectId": "p", "name": "Prod" }], "metricDescriptors": [one], "services": [one],
+        "resourceDescriptors": [{ "type": "gce_instance" }]
+    })
+}
+
+type Seen = std::sync::Arc<std::sync::Mutex<Vec<String>>>;
+
+async fn stub() -> (String, Seen) {
+    let seen = Seen::default();
+    let log = seen.clone();
+    let app = axum::Router::new().fallback(move |method: Method, uri: Uri, body: String| {
+        // A signed assertion differs by the second.
+        if !uri.path().ends_with("/token") {
+            log.lock().unwrap().push(format!("{method} {uri} {body}"));
+        }
+        async { axum::Json(reply()) }
+    });
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    (url, seen)
+}
+
+fn private_key() -> String {
+    let made = std::process::Command::new("openssl")
+        .args(["genpkey", "-algorithm", "RSA", "-pkeyopt", "rsa_keygen_bits:2048"])
+        .output()
+        .unwrap();
+    String::from_utf8(made.stdout).unwrap()
+}
+
+async fn made_source(pool: &PgPool, kind: &str, url: &str) -> String {
+    let settings = match kind {
+        "stackdriver" => json!({ "jsonData": { "clientEmail": "a@b.test", "defaultProject": "p" },
+            "secureJsonData": { "privateKey": private_key() } }),
+        _ => json!({}),
+    };
+    let mut body = json!({ "name": kind, "uid": kind, "type": kind, "url": url });
+    for (key, value) in settings.as_object().unwrap() {
+        body[key] = value.clone();
+    }
+    let (status, out) = call(pool, "POST", "/api/datasources", ADMIN, Some(body)).await;
+    assert_eq!(status, 200, "{out}");
+    kind.to_owned()
+}
+
+/// What the source was asked and what came back.
+async fn outcome(pool: &PgPool, seen: &Seen, uid: &str, mut query: Value) -> String {
+    query["refId"] = json!("A");
+    query["datasource"] = json!({ "uid": uid });
+    let body = json!({ "from": "1700000000000", "to": "1700003600000", "queries": [query] });
+    let (_, out) = call(pool, "POST", "/api/ds/query", ADMIN, Some(body)).await;
+    let mut asked = std::mem::take(&mut *seen.lock().unwrap());
+    asked.sort();
+    format!("{}\n{}", asked.join("\n"), out["results"]["A"])
+}
+
+#[sqlx::test]
+async fn every_done_query_field_has_a_box_and_an_effect(pool: PgPool) {
+    let (url, seen) = stub().await;
+    let mut sources = HashMap::new();
+    let mut idle = Vec::new();
+    for line in include_str!("../../../docs/parity/query-fields.tsv").lines() {
+        let columns: Vec<&str> = line.split('\t').collect();
+        if line.starts_with('#') || columns[2] != "done" {
+            continue;
+        }
+        let (kind, path) = (columns[0], columns[1]);
+        let mut boxes = fields(kind).iter().chain(variable_fields(kind));
+        assert!(boxes.any(|field| field.0 == path), "no box: {line}");
+        if !sources.contains_key(kind) {
+            sources.insert(kind.to_owned(), made_source(&pool, kind, &url).await);
+        }
+        let uid = &sources[kind];
+        let mut before = plain_query(kind);
+        let base: Value = serde_json::from_str(columns.get(5).filter(|c| !c.is_empty()).unwrap_or(&"{}")).unwrap();
+        for (path, value) in base.as_object().unwrap() {
+            set(&mut before, path, value.clone());
+        }
+        let mut after = before.clone();
+        set(&mut after, path, serde_json::from_str(columns[4]).expect(line));
+        let first = outcome(&pool, &seen, uid, before).await;
+        if first == outcome(&pool, &seen, uid, after).await {
+            idle.push(format!("{line}\n  {first}"));
+        }
+    }
+    assert!(idle.is_empty(), "{}", idle.join("\n"));
+}
+
+#[sqlx::test]
+async fn a_legacy_metric_query_is_read(pool: PgPool) {
+    let (url, seen) = stub().await;
+    let uid = made_source(&pool, "stackdriver", &url).await;
+    let old = json!({ "metricQuery": { "projectName": "p", "metricType": "a/b",
+        "filters": ["resource.label.zone", "=", "z"], "aliasBy": "{{metric.name}}", "editorMode": "visual" } });
+    let found = outcome(&pool, &seen, &uid, old).await;
+    assert!(
+        found.contains("resource.label.zone") && found.contains("metric.type"),
+        "{found}"
+    );
+    assert!(found.contains("\"cpu\""), "{found}");
 }

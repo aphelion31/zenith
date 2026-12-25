@@ -2891,3 +2891,26 @@ Choose an uploaded picture	选择已上传的图片
 Use the address in the box	使用框中的地址
 Uploaded pictures	已上传的图片
 About this panel	关于此面板
+Filters: reducer	筛选：归约器
+Filters: aligner	筛选：对齐器
+Filters: before aligning	筛选：对齐前
+Difference	差值
+Rate	速率
+Filters: second reducer	筛选：第二归约器
+Filters: second aligner	筛选：第二对齐器
+Filters: second alignment period, such as 60s	筛选：第二对齐周期，例如 60s
+Filters: second group by	筛选：第二分组依据
+Filters: answer with	筛选：返回内容
+Points and labels	数据点和标签
+Labels only	仅标签
+Filters: annotation title, when this is an annotation	筛选：注释标题（用作注释时）
+Filters: annotation text	筛选：注释文本
+MQL: time between points, such as 1m	MQL：数据点间隔，例如 1m
+PromQL: step, such as 30s	PromQL：步长，例如 30s
+Series name, such as {{resource.label.zone}}	序列名称，例如 {{resource.label.zone}}
+Objective: service name, for the series name	目标：服务名称，用于序列名称
+Objective: objective name, for the series name	目标：目标名称，用于序列名称
+Objective: target, for the series name	目标：目标值，用于序列名称
+Objective: alignment period, such as 60s	目标：对齐周期，例如 60s
+Objective: aligner	目标：对齐器
+Mean when empty	留空时取平均值

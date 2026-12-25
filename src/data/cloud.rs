@@ -1344,14 +1344,13 @@ fn filter_text(parts: &Value) -> Result<String, String> {
 /// The parameters of `timeSeries.list` that the builder and the SLO editor share.
 fn aggregation(list: &Value, query: &Value, range: Range, aligner: &str) -> Vec<(&'static str, String)> {
     let text = |key: &str| list[key].as_str().filter(|v| !v.is_empty());
-    let period = match text("alignmentPeriod").filter(|p| !p.ends_with("-auto") && *p != "auto") {
-        Some(period) => period.trim_start_matches('+').to_owned(),
-        None => format!("{}s", http::step_secs(query, range).max(60)),
-    };
     vec![
         ("interval.startTime", rfc3339(range.from)),
         ("interval.endTime", rfc3339(range.to)),
-        ("aggregation.alignmentPeriod", period),
+        (
+            "aggregation.alignmentPeriod",
+            period(text("alignmentPeriod"), query, range),
+        ),
         (
             "aggregation.perSeriesAligner",
             text("perSeriesAligner").unwrap_or(aligner).to_owned(),
@@ -1359,22 +1358,132 @@ fn aggregation(list: &Value, query: &Value, range: Range, aligner: &str) -> Vec<
     ]
 }
 
-async fn time_series(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
-    let list = &query["timeSeriesList"];
+/// A written alignment period, or one that suits the width of the panel.
+fn period(written: Option<&str>, query: &Value, range: Range) -> String {
+    match written.filter(|p| !p.ends_with("-auto") && *p != "auto") {
+        Some(period) => period.trim_start_matches('+').to_owned(),
+        None => format!("{}s", http::step_secs(query, range).max(60)),
+    }
+}
+
+/// The parameters of the metric builder. A preprocessor takes the first stage for itself, so that
+/// the chosen aligner and reducer work on its result in the second one.
+fn list_parameters(list: &Value, query: &Value, range: Range) -> Result<Vec<(&'static str, String)>, String> {
+    let text = |key: &str| list[key].as_str().filter(|v| !v.is_empty());
+    let groups = |key: &str| {
+        let all = list[key].as_array().into_iter().flatten();
+        all.filter_map(Value::as_str).map(str::to_owned).collect::<Vec<_>>()
+    };
+    let first = match list["preprocessor"].as_str() {
+        Some("delta") => Some("ALIGN_DELTA"),
+        Some("rate") => Some("ALIGN_RATE"),
+        _ => None,
+    };
     let mut parameters = aggregation(list, query, range, "ALIGN_MEAN");
     parameters.push(("filter", filter_text(&list["filters"])?));
-    if let Some(reducer) = list["crossSeriesReducer"].as_str().filter(|v| !v.is_empty()) {
+    if let Some(view) = text("view") {
+        parameters.push(("view", view.to_owned()));
+    }
+    let reducer = text("crossSeriesReducer");
+    if let Some(first) = first {
+        parameters.retain(|p| p.0 != "aggregation.perSeriesAligner");
+        parameters.push(("aggregation.perSeriesAligner", first.to_owned()));
+        let second = text("alignmentPeriod");
+        parameters.push(("secondaryAggregation.alignmentPeriod", period(second, query, range)));
+        let aligner = text("perSeriesAligner").unwrap_or("ALIGN_MEAN");
+        parameters.push(("secondaryAggregation.perSeriesAligner", aligner.to_owned()));
+        if let Some(reducer) = reducer {
+            parameters.push(("secondaryAggregation.crossSeriesReducer", reducer.to_owned()));
+        }
+        for group in groups("groupBys") {
+            parameters.push(("secondaryAggregation.groupByFields", group));
+        }
+        return Ok(parameters);
+    }
+    if let Some(reducer) = reducer {
         parameters.push(("aggregation.crossSeriesReducer", reducer.to_owned()));
     }
-    for group in list["groupBys"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str)
-    {
-        parameters.push(("aggregation.groupByFields", group.to_owned()));
+    for group in groups("groupBys") {
+        parameters.push(("aggregation.groupByFields", group));
     }
-    list_series(source, secrets, project(source, list)?, parameters).await
+    let aligner = text("secondaryPerSeriesAligner");
+    let reducer = text("secondaryCrossSeriesReducer").filter(|r| *r != "REDUCE_NONE");
+    let grouped = groups("secondaryGroupBys");
+    let written = text("secondaryAlignmentPeriod");
+    if aligner.is_some() || reducer.is_some() || written.is_some() || !grouped.is_empty() {
+        parameters.push(("secondaryAggregation.alignmentPeriod", period(written, query, range)));
+        let aligner = aligner.unwrap_or("ALIGN_MEAN");
+        parameters.push(("secondaryAggregation.perSeriesAligner", aligner.to_owned()));
+        if let Some(reducer) = reducer {
+            parameters.push(("secondaryAggregation.crossSeriesReducer", reducer.to_owned()));
+        }
+        for group in grouped {
+            parameters.push(("secondaryAggregation.groupByFields", group));
+        }
+    }
+    Ok(parameters)
+}
+
+/// Names series by `aliasBy`, such as `{{resource.label.zone}}`.
+fn renamed(frames: &mut [Frame], pattern: &Value, known: &[(&str, &str)]) {
+    let Some(pattern) = pattern.as_str().filter(|p| !p.is_empty()) else {
+        return;
+    };
+    for frame in frames {
+        let mut all = frame.fields.last().map(|f| f.labels.clone()).unwrap_or_default();
+        if let Some((kind, _)) = frame.name.split_once(" {") {
+            // `compute.googleapis.com/instance/cpu` is the metric `instance/cpu` of `compute`.
+            let (domain, name) = kind.split_once('/').unwrap_or(("", kind));
+            let service = domain.split('.').next().unwrap_or_default();
+            all.insert("metric.type".into(), kind.to_owned());
+            all.insert("metric.name".into(), name.to_owned());
+            all.insert("metric.service".into(), service.to_owned());
+        }
+        all.extend(known.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())));
+        frame.name = http::series_name(pattern, &all);
+    }
+}
+
+/// The points of a metric as annotations, for a `title` and `text` written like an alias.
+fn annotated(frames: Vec<Frame>, list: &Value) -> Vec<Frame> {
+    let (mut times, mut titles, mut texts) = (Vec::new(), Vec::new(), Vec::new());
+    for frame in frames {
+        let [time, value] = &frame.fields[..] else {
+            continue;
+        };
+        let (Values::Time(at), Values::Number(values)) = (&time.values, &value.values) else {
+            continue;
+        };
+        for (at, number) in at.iter().zip(values) {
+            let mut known = value.labels.clone();
+            known.insert("metric.value".into(), number.map(|n| n.to_string()).unwrap_or_default());
+            let filled = |key: &str| {
+                let pattern = list[key].as_str().filter(|p| !p.is_empty());
+                Some(pattern.map_or_else(|| frame.name.clone(), |p| http::series_name(p, &known)))
+            };
+            times.push(*at);
+            titles.push(filled("title"));
+            texts.push(filled("text"));
+        }
+    }
+    let fields = vec![
+        Field::new("time", Values::Time(times)),
+        Field::new("title", Values::Text(titles)),
+        Field::new("text", Values::Text(texts)),
+    ];
+    vec![Frame::new("Annotations", fields)]
+}
+
+async fn time_series(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
+    let list = &query["timeSeriesList"];
+    let parameters = list_parameters(list, query, range)?;
+    let mut frames = list_series(source, secrets, project(source, list)?, parameters).await?;
+    renamed(&mut frames, &query["aliasBy"], &[]);
+    let written = |key: &str| list[key].as_str().is_some_and(|v| !v.is_empty());
+    if written("title") || written("text") {
+        return Ok(annotated(frames, list));
+    }
+    Ok(frames)
 }
 
 /// A service level objective, through the time series selector the editor names.
@@ -1398,13 +1507,36 @@ async fn slo(source: &DataSource, secrets: &Secrets, query: &Value, range: Range
     };
     let mut parameters = aggregation(slo, query, range, aligner);
     parameters.push(("filter", filter));
-    list_series(source, secrets, project, parameters).await
+    let mut frames = list_series(source, secrets, project, parameters).await?;
+    let said = |key: &str, id: &str| {
+        slo[key]
+            .as_str()
+            .filter(|v| !v.is_empty())
+            .unwrap_or_else(|| slo[id].as_str().unwrap_or_default())
+    };
+    let goal = slo["goal"].as_f64().map(|g| g.to_string()).unwrap_or_default();
+    let known = [
+        ("project", project),
+        ("selector", selector),
+        ("service", said("serviceName", "serviceId")),
+        ("slo", said("sloName", "sloId")),
+        ("goal", goal.as_str()),
+    ];
+    renamed(&mut frames, &query["aliasBy"], &known);
+    Ok(frames)
 }
 
 /// A Monitoring Query Language query.
 async fn mql(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
     let own = &query["timeSeriesQuery"];
     let mut text = own["query"].as_str().ok_or("Query has no query text")?.to_owned();
+    // How far apart the points are, when the panel should not decide.
+    if let Some(every) = own["graphPeriod"]
+        .as_str()
+        .filter(|p| !p.is_empty() && *p != "disabled")
+    {
+        text = format!("{text} | graph_period {}", plain(every)?);
+    }
     if !text.contains("within") {
         let date = |ms: i64| {
             let at = DateTime::from_timestamp_millis(ms).unwrap_or_default();
@@ -1443,6 +1575,7 @@ async fn mql(source: &DataSource, secrets: &Secrets, query: &Value, range: Range
             frames.push(series(name, labels.clone(), times, values));
         }
     }
+    renamed(&mut frames, &query["aliasBy"], &[]);
     Ok(frames)
 }
 
@@ -1500,9 +1633,37 @@ async fn list_series(
     Ok(frames)
 }
 
+/// Dashboards from before `timeSeriesList` keep one `metricQuery`, with its own editor mode.
+fn modern(query: &Value) -> Option<Value> {
+    let old = query["metricQuery"].as_object()?;
+    if !query["timeSeriesList"].is_null() || !query["timeSeriesQuery"].is_null() {
+        return None;
+    }
+    let mut out = query.clone();
+    out["aliasBy"] = old.get("aliasBy").cloned().unwrap_or_default();
+    let written = old.get("editorMode").is_some_and(|mode| mode == "mql");
+    if written {
+        out["queryType"] = json!("timeSeriesQuery");
+        out["timeSeriesQuery"] = json!(old);
+    } else {
+        let mut list = old.clone();
+        let mut filters = vec![json!("metric.type"), json!("="), json!(old.get("metricType"))];
+        if let Some(more) = old.get("filters").and_then(Value::as_array).filter(|f| !f.is_empty()) {
+            filters.push(json!("AND"));
+            filters.extend(more.iter().cloned());
+        }
+        list.insert("filters".into(), Value::Array(filters));
+        out["queryType"] = json!("timeSeriesList");
+        out["timeSeriesList"] = Value::Object(list);
+    }
+    Some(out)
+}
+
 pub async fn google(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
+    let converted = modern(query);
+    let query = converted.as_ref().unwrap_or(query);
     match query["queryType"].as_str() {
-        None | Some("timeSeriesList") => time_series(source, secrets, query, range).await,
+        None | Some("timeSeriesList" | "annotation") => time_series(source, secrets, query, range).await,
         Some("slo") => slo(source, secrets, query, range).await,
         Some("Variable") => lookup::google(source, secrets, query, range).await,
         Some("timeSeriesQuery") => mql(source, secrets, query, range).await,
@@ -1519,9 +1680,11 @@ pub async fn google(source: &DataSource, secrets: &Secrets, query: &Value, range
             prometheus.basic_auth = false;
             prometheus.json_data = json!({ "httpHeaderName1": "Authorization" });
             let secrets = Secrets::from([("httpHeaderValue1".to_owned(), format!("Bearer {bearer}"))]);
+            // The query's own step, such as 30s, over the one of the panel.
+            let step = own["step"].as_str().and_then(duration).map(|d| d.as_millis() as u64);
             let inner = json!({
                 "expr": own["expr"],
-                "intervalMs": query["intervalMs"],
+                "intervalMs": step.map_or_else(|| query["intervalMs"].clone(), |ms| json!(ms)),
                 "maxDataPoints": query["maxDataPoints"],
             });
             http::prometheus(&prometheus, &secrets, &inner, range).await

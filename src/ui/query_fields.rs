@@ -433,6 +433,46 @@ const AZURE: &[Field] = &[
     ("azureTraces.operationId", "Traces: operation id, all when empty", Line),
 ];
 
+const ALIGNERS: Options = &[
+    ("", "Mean when empty"),
+    ("ALIGN_MEAN", "ALIGN_MEAN"),
+    ("ALIGN_NONE", "ALIGN_NONE"),
+    ("ALIGN_DELTA", "ALIGN_DELTA"),
+    ("ALIGN_RATE", "ALIGN_RATE"),
+    ("ALIGN_INTERPOLATE", "ALIGN_INTERPOLATE"),
+    ("ALIGN_NEXT_OLDER", "ALIGN_NEXT_OLDER"),
+    ("ALIGN_MIN", "ALIGN_MIN"),
+    ("ALIGN_MAX", "ALIGN_MAX"),
+    ("ALIGN_COUNT", "ALIGN_COUNT"),
+    ("ALIGN_SUM", "ALIGN_SUM"),
+    ("ALIGN_STDDEV", "ALIGN_STDDEV"),
+    ("ALIGN_COUNT_TRUE", "ALIGN_COUNT_TRUE"),
+    ("ALIGN_COUNT_FALSE", "ALIGN_COUNT_FALSE"),
+    ("ALIGN_FRACTION_TRUE", "ALIGN_FRACTION_TRUE"),
+    ("ALIGN_PERCENTILE_99", "ALIGN_PERCENTILE_99"),
+    ("ALIGN_PERCENTILE_95", "ALIGN_PERCENTILE_95"),
+    ("ALIGN_PERCENTILE_50", "ALIGN_PERCENTILE_50"),
+    ("ALIGN_PERCENTILE_05", "ALIGN_PERCENTILE_05"),
+    ("ALIGN_PERCENT_CHANGE", "ALIGN_PERCENT_CHANGE"),
+];
+
+const REDUCERS: Options = &[
+    ("", "None"),
+    ("REDUCE_NONE", "REDUCE_NONE"),
+    ("REDUCE_MEAN", "REDUCE_MEAN"),
+    ("REDUCE_MIN", "REDUCE_MIN"),
+    ("REDUCE_MAX", "REDUCE_MAX"),
+    ("REDUCE_SUM", "REDUCE_SUM"),
+    ("REDUCE_STDDEV", "REDUCE_STDDEV"),
+    ("REDUCE_COUNT", "REDUCE_COUNT"),
+    ("REDUCE_COUNT_TRUE", "REDUCE_COUNT_TRUE"),
+    ("REDUCE_COUNT_FALSE", "REDUCE_COUNT_FALSE"),
+    ("REDUCE_FRACTION_TRUE", "REDUCE_FRACTION_TRUE"),
+    ("REDUCE_PERCENTILE_99", "REDUCE_PERCENTILE_99"),
+    ("REDUCE_PERCENTILE_95", "REDUCE_PERCENTILE_95"),
+    ("REDUCE_PERCENTILE_50", "REDUCE_PERCENTILE_50"),
+];
+
 const GOOGLE: &[Field] = &[
     ("promQLQuery.expr", "PromQL", Text),
     (
@@ -457,14 +497,42 @@ const GOOGLE: &[Field] = &[
     ),
     (
         "timeSeriesList.crossSeriesReducer",
-        "Filters: reducer, such as REDUCE_MEAN",
-        Line,
+        "Filters: reducer",
+        Choice(REDUCERS),
+    ),
+    ("timeSeriesList.perSeriesAligner", "Filters: aligner", Choice(ALIGNERS)),
+    (
+        "timeSeriesList.preprocessor",
+        "Filters: before aligning",
+        Choice(&[("", "Nothing"), ("delta", "Difference"), ("rate", "Rate")]),
     ),
     (
-        "timeSeriesList.perSeriesAligner",
-        "Filters: aligner, such as ALIGN_MEAN",
+        "timeSeriesList.secondaryCrossSeriesReducer",
+        "Filters: second reducer",
+        Choice(REDUCERS),
+    ),
+    (
+        "timeSeriesList.secondaryPerSeriesAligner",
+        "Filters: second aligner",
+        Choice(ALIGNERS),
+    ),
+    (
+        "timeSeriesList.secondaryAlignmentPeriod",
+        "Filters: second alignment period, such as 60s",
         Line,
     ),
+    ("timeSeriesList.secondaryGroupBys", "Filters: second group by", List),
+    (
+        "timeSeriesList.view",
+        "Filters: answer with",
+        Choice(&[("", "Points and labels"), ("HEADERS", "Labels only")]),
+    ),
+    (
+        "timeSeriesList.title",
+        "Filters: annotation title, when this is an annotation",
+        Line,
+    ),
+    ("timeSeriesList.text", "Filters: annotation text", Line),
     (
         "timeSeriesList.alignmentPeriod",
         "Filters: alignment period, such as 60s",
@@ -472,11 +540,35 @@ const GOOGLE: &[Field] = &[
     ),
     ("timeSeriesList.groupBys", "Filters: group by", List),
     ("promQLQuery.projectName", "PromQL: project", Line),
+    ("promQLQuery.step", "PromQL: step, such as 30s", Line),
+    ("aliasBy", "Series name, such as {{resource.label.zone}}", Line),
     ("timeSeriesQuery.query", "MQL query", Text),
     ("timeSeriesQuery.projectName", "MQL: project", Line),
+    (
+        "timeSeriesQuery.graphPeriod",
+        "MQL: time between points, such as 1m",
+        Line,
+    ),
     ("sloQuery.projectName", "Objective: project", Line),
     ("sloQuery.serviceId", "Objective: service id", Line),
     ("sloQuery.sloId", "Objective: objective id", Line),
+    (
+        "sloQuery.serviceName",
+        "Objective: service name, for the series name",
+        Line,
+    ),
+    (
+        "sloQuery.sloName",
+        "Objective: objective name, for the series name",
+        Line,
+    ),
+    ("sloQuery.goal", "Objective: target, for the series name", Number),
+    (
+        "sloQuery.alignmentPeriod",
+        "Objective: alignment period, such as 60s",
+        Line,
+    ),
+    ("sloQuery.perSeriesAligner", "Objective: aligner", Choice(ALIGNERS)),
     (
         "sloQuery.selectorName",
         "Objective: show",
