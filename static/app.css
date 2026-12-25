@@ -583,8 +583,12 @@ tr.crossed > td { box-shadow: inset 0 2px var(--foreground), inset 0 -2px var(--
 .land { fill: var(--muted); stroke: var(--muted-foreground); stroke-width: 0.5; vector-effect: non-scaling-stroke; }
 .map .place { fill: currentColor; fill-opacity: 0.6; stroke: currentColor; vector-effect: non-scaling-stroke; }
 .board-canvas { display: block; max-width: none; height: auto; font-size: 0.875rem; }
-.board-canvas rect, .board-canvas ellipse { fill: var(--background); stroke: currentColor; stroke-width: 1.5; }
-.board-canvas text { fill: var(--foreground); }
+.board-canvas :is(rect, ellipse, polygon):not([fill]) { fill: var(--background); }
+.board-canvas :is(rect, ellipse, polygon):not([stroke]) { stroke: currentColor; }
+.board-canvas :is(rect, ellipse, polygon):not([stroke-width]) { stroke-width: 1.5; }
+.board-canvas text:not([fill]) { fill: var(--foreground); }
+.board-canvas .link-line:not([stroke]) { stroke: currentColor; }
+.board-canvas marker path { fill: currentColor; }
 
 /* Table panels */
 .scroll .data th, .scroll .data td { text-align: left; }

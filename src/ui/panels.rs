@@ -26,6 +26,7 @@ mod alertlist;
 mod annolist;
 mod candlestick;
 mod canvas;
+mod canvas_style;
 mod columns;
 mod dashlist;
 mod debug;

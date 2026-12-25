@@ -2944,3 +2944,63 @@ Once for every row	Sekali untuk setiap baris
 Result whose rows are used	Hasil yang barisnya dipakai
 Most rows written	Baris terbanyak yang ditulis
 Showing the first {} of {} rows	Menampilkan {} pertama dari {2} baris
+Background colour	Warna latar
+Background colour from the column	Warna latar dari kolom
+Background picture address	Alamat gambar latar
+Background picture from the column	Gambar latar dari kolom
+Background picture taken from: fixed, field or mapping	Gambar latar diambil dari: fixed, field, atau mapping
+Background picture size: contain, cover, fill, original or tile	Ukuran gambar latar: contain, cover, fill, original, atau tile
+Border colour	Warna garis tepi
+Border colour from the column	Warna garis tepi dari kolom
+Border width	Tebal garis tepi
+Corner radius	Radius sudut
+Text colour	Warna teks
+Text colour from the column	Warna teks dari kolom
+Text size	Ukuran teks
+Text across: left, center or right	Teks mendatar: left, center, atau right
+Text down: top, middle or bottom	Teks tegak: top, middle, atau bottom
+Held across: left, right, leftright, center or scale	Tambatan mendatar: left, right, leftright, center, atau scale
+Held down: top, bottom, topbottom, center or scale	Tambatan tegak: top, bottom, topbottom, center, atau scale
+Distance from the right	Jarak dari kanan
+Distance from the bottom	Jarak dari bawah
+Turned by degrees	Diputar (derajat)
+Zoom and drag the picture: true or false	Perbesar dan geser gambar: true atau false
+Start at the first element: true or false	Mulai dari elemen pertama: true atau false
+Offer editing from the panel: true or false	Tawarkan penyuntingan dari panel: true atau false
+Names under the pointer: single, multi or none	Nama di bawah penunjuk: single, multi, atau none
+No name under the pointer on linked elements: true or false	Tanpa nama di bawah penunjuk pada elemen bertaut: true atau false
+Name of the whole canvas	Nama seluruh kanvas
+Looks and lines	Tampilan dan garis
+Edit the elements	Sunting elemen
+Zoom	Zoom
+First line: colour	Garis pertama: warna
+First line: colour from the column	Garis pertama: warna dari kolom
+First line: width	Garis pertama: tebal
+First line: width from the column	Garis pertama: tebal dari kolom
+First line: smallest width	Garis pertama: tebal terkecil
+First line: largest width	Garis pertama: tebal terbesar
+First line: width grows linear or quad	Garis pertama: tebal bertambah linear atau quad
+First line: arrows from fixed or field	Garis pertama: panah dari fixed atau field
+First line: arrows forward, reverse, both or none	Garis pertama: panah forward, reverse, both, atau none
+First line: arrows from the column	Garis pertama: panah dari kolom
+First line: shape, straight ignores the bends	Garis pertama: bentuk, straight mengabaikan belokan
+First line: start across, -1 to 1	Garis pertama: awal mendatar, -1 sampai 1
+First line: start up, -1 to 1	Garis pertama: awal tegak, -1 sampai 1
+First line: end across, -1 to 1	Garis pertama: akhir mendatar, -1 sampai 1
+First line: end up, -1 to 1	Garis pertama: akhir tegak, -1 sampai 1
+First line: first start across	Garis pertama: awal semula mendatar
+First line: first start up	Garis pertama: awal semula tegak
+First line: first end across	Garis pertama: akhir semula mendatar
+First line: first end up	Garis pertama: akhir semula tegak
+First line: first bend along	Garis pertama: belokan pertama searah
+First line: first bend aside	Garis pertama: belokan pertama menyamping
+First line: second bend along	Garis pertama: belokan kedua searah
+First line: second bend aside	Garis pertama: belokan kedua menyamping
+First line: third bend along	Garis pertama: belokan ketiga searah
+First line: third bend aside	Garis pertama: belokan ketiga menyamping
+Second line: to	Garis kedua: ke
+Second line: colour	Garis kedua: warna
+Second line: width	Garis kedua: tebal
+Second line: arrows	Garis kedua: panah
+Third line: to	Garis ketiga: ke
+Third line: colour	Garis ketiga: warna
