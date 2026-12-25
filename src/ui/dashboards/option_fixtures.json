@@ -541,7 +541,7 @@
 			{
 				"refId": "A",
 				"scenarioId": "raw_frame",
-				"rawFrameContent": "[{\"schema\": {\"name\": \"\", \"fields\": [{\"name\": \"x\", \"type\": \"number\"}, {\"name\": \"y\", \"type\": \"number\"}, {\"name\": \"size\", \"type\": \"number\"}]}, \"data\": {\"values\": [[1, 2, 3, 4], [3, 9, 4, 16], [5, 10, 15, 20]]}}]"
+				"rawFrameContent": "[{\"schema\": {\"name\": \"\", \"fields\": [{\"name\": \"x\", \"type\": \"number\"}, {\"name\": \"y\", \"type\": \"number\"}, {\"name\": \"size\", \"type\": \"number\"}]}, \"data\": {\"values\": [[1, 2, 3, 4, 5], [3, 9, 4, 16, null], [5, 10, 15, 20, 25]]}}]"
 			}
 		]
 	}

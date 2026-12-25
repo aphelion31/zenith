@@ -1050,7 +1050,7 @@ fn area(top: &[(f64, f64)], base: &[(f64, f64)], interpolation: Interpolation) -
 }
 
 /// A value as a distance on the axis.
-fn warp(scale: Scale, v: f64) -> f64 {
+pub(super) fn warp(scale: Scale, v: f64) -> f64 {
     match scale {
         Scale::Linear => v,
         Scale::Log(base) => v.log(base),
@@ -1058,7 +1058,7 @@ fn warp(scale: Scale, v: f64) -> f64 {
     }
 }
 
-fn unwarp(scale: Scale, v: f64) -> f64 {
+pub(super) fn unwarp(scale: Scale, v: f64) -> f64 {
     match scale {
         Scale::Linear => v,
         Scale::Log(base) => base.powf(v),

@@ -37,6 +37,13 @@ const SPARE_ROWS: usize = 2;
 /// (path below `options`, or from the panel when it starts with `fieldConfig.`, label, input).
 type Spec = (&'static str, &'static str, Input);
 
+/// How a column of a manual pair is picked.
+const MATCHERS: &[(&str, &str)] = &[
+    ("", "By its name"),
+    ("byRegexp", "By a regular expression"),
+    ("byType", "By its type"),
+];
+
 fn specs(kind: &str) -> &'static [Spec] {
     match kind {
         "alertlist" => &[
@@ -209,6 +216,41 @@ fn specs(kind: &str) -> &'static [Spec] {
                     ("size.matcher.options", "Column that sizes the points", Cell::Text),
                 ]),
             ),
+            (
+                "series.0.x.matcher.id",
+                "Column along the bottom is picked",
+                Input::Choice(MATCHERS),
+            ),
+            ("series.0.y.matcher.id", "Column up is picked", Input::Choice(MATCHERS)),
+            (
+                "series.0.size.matcher.id",
+                "Size column is picked",
+                Input::Choice(MATCHERS),
+            ),
+            (
+                "series.0.color.matcher.id",
+                "Colour column is picked",
+                Input::Choice(MATCHERS),
+            ),
+            (
+                "series.0.color.matcher.options",
+                "Column that colours the points",
+                Input::Text,
+            ),
+            ("series.0.name.fixed", "Name of the pair", Input::Text),
+            (
+                "series.0.frame.matcher.id",
+                "Frame is picked",
+                Input::Choice(&[
+                    ("", "Every frame"),
+                    ("byIndex", "By its place, from 0"),
+                    ("byRefId", "By its query"),
+                ]),
+            ),
+            ("series.0.frame.matcher.options", "Frame place or query", Input::Text),
+            ("pointStrokeWidth", "Point outline width", Input::Number),
+            ("fillOpacity", "Point fill opacity, 0 to 100", Input::Number),
+            ("lineStyle.dash", "Dash and gap lengths, in pixels", Input::Json),
             ("xField", "Column along the bottom", Input::Text),
             (
                 "show",
@@ -1179,6 +1221,11 @@ const ANNOTATIONS: &[Spec] = &[
 ];
 
 const TIMED: &[Spec] = &[
+    (
+        "legend.facetedFilterPinned",
+        "Keep the filter by label open",
+        Input::Flag(false),
+    ),
     (
         "orientation",
         "Time runs",

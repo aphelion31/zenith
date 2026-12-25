@@ -1074,7 +1074,7 @@ fn regex(pattern: &str) -> Option<Regex> {
 }
 
 /// Whether an override speaks about this field.
-fn matches_field(matcher: &Value, name: &str, kind: &str, ref_id: &str) -> bool {
+pub(super) fn matches_field(matcher: &Value, name: &str, kind: &str, ref_id: &str) -> bool {
     let wanted = matcher["options"].as_str().unwrap_or_default();
     match matcher["id"].as_str().unwrap_or_default() {
         "byName" => wanted == name,
