@@ -822,3 +822,19 @@ document.addEventListener('keydown', (event) => {
   chart.dataset.at = Math.max(0, Math.min(readings.length - 1, at + step));
   said.textContent = readings[chart.dataset.at];
 });
+
+// A table can ask for the least width of a column and the most height of a row.
+const tableSizes = () => {
+  document.querySelectorAll('th[data-min-width]').forEach((th) => { th.style.minWidth = `${th.dataset.minWidth}px`; });
+  document.querySelectorAll('table[data-row-height] tbody td').forEach((td) => {
+    if (td.dataset.boxed) return;
+    td.dataset.boxed = '';
+    const box = document.createElement('div');
+    box.style.maxHeight = `${td.closest('table').dataset.rowHeight}px`;
+    box.style.overflow = 'auto';
+    box.append(...td.childNodes);
+    td.append(box);
+  });
+};
+tableSizes();
+document.addEventListener('htmx:load', tableSizes);

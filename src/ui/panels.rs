@@ -1600,7 +1600,7 @@ fn to_the_nanosecond(ns: i64) -> String {
 }
 
 /// Cuts a line so that numbers, quoted words and the names of `name=value` pairs can stand out.
-fn highlighted(line: &str) -> Vec<(&'static str, String)> {
+pub(super) fn highlighted(line: &str) -> Vec<(&'static str, String)> {
     let mut out: Vec<(&'static str, String)> = Vec::new();
     let mut rest = line;
     while let Some(first) = rest.chars().next() {
