@@ -8,6 +8,7 @@ use axum::{
     http::StatusCode,
     routing::get,
 };
+use base64::{Engine as _, engine::general_purpose::URL_SAFE};
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -209,23 +210,63 @@ impl Row {
 pub async fn rules(me: Session, Shared(pool): Shared<PgPool>, Params(params): Pairs) -> Result<Json<Value>, Error> {
     let mut rows = load(&pool, &me).await?;
     rows.retain(|row| row.wanted(&params));
+    let limit = |name| one(&params, name).and_then(|v| v.parse::<usize>().ok());
+    let group_limit = limit("group_limit")
+        .or_else(|| limit("max_groups"))
+        .unwrap_or(usize::MAX);
+    let rule_limit = limit("rule_limit").unwrap_or(usize::MAX);
+    let alert_limit = if one(&params, "exclude_alerts") == Some("true") {
+        0
+    } else {
+        limit("limit_alerts").unwrap_or(usize::MAX)
+    };
+    let cursor = one(&params, "group_next_token")
+        .and_then(|token| URL_SAFE.decode(token).ok())
+        .and_then(|bytes| String::from_utf8(bytes).ok());
     let mut totals: BTreeMap<&str, u32> = BTreeMap::new();
     let mut groups = Vec::new();
+    let mut next = None;
+    let mut count = 0;
+    let mut seeking = cursor.is_some();
     for group in rows.chunk_by(|a, b| (&a.folder_uid, &a.rule_group) == (&b.folder_uid, &b.rule_group)) {
+        let key = format!("{}/{}", group[0].folder_uid, group[0].rule_group);
+        if seeking {
+            if cursor.as_deref() != Some(key.as_str()) {
+                continue;
+            }
+            seeking = false;
+        }
+        if groups.len() >= group_limit || count >= rule_limit {
+            next = Some(URL_SAFE.encode(key));
+            break;
+        }
+        count += group.len();
         for row in group {
             *totals.entry(row.state()).or_default() += 1;
         }
+        let views: Vec<Value> = group
+            .iter()
+            .map(|row| {
+                let mut value = row.view();
+                if let Some(alerts) = value["alerts"].as_array_mut() {
+                    alerts.truncate(alert_limit);
+                }
+                value
+            })
+            .collect();
         groups.push(json!({
             "name": group[0].rule_group, "file": group[0].folder, "folderUid": group[0].folder_uid,
             "interval": group[0].interval_seconds,
             "evaluationTime": group.iter().map(|row| row.took_seconds).sum::<f64>(),
             "lastEvaluation": group.iter().filter_map(|row| row.evaluated_at).max(),
-            "rules": group.iter().map(Row::view).collect::<Vec<_>>(),
+            "rules": views,
         }));
     }
-    Ok(Json(
-        json!({ "status": "success", "data": { "groups": groups, "totals": totals } }),
-    ))
+    let mut data = json!({ "groups": groups, "totals": totals });
+    if let Some(next) = next {
+        data["groupNextToken"] = json!(next);
+    }
+    Ok(Json(json!({ "status": "success", "data": data })))
 }
 
 /// Every alert that is pending or fires.
