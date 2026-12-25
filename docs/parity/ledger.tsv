@@ -892,18 +892,18 @@ config	log.file.max_days	n/a	Logs go to stdout only, the container runtime colle
 config	log.file.max_lines	n/a	Logs go to stdout only, the container runtime collects and rotates them
 config	log.file.max_size_shift	n/a	Logs go to stdout only, the container runtime collects and rotates them
 config	log.filters	done
-config	log.frontend.api_key	todo
+config	log.frontend.api_key	done	Sent as X-API-Key to a custom_endpoint
 config	log.frontend.bot_filter_enabled	done
 config	log.frontend.custom_endpoint	done
 config	log.frontend.enabled	done
 config	log.frontend.instrumentations_console_enabled	done
 config	log.frontend.instrumentations_csp_enabled	done
-config	log.frontend.instrumentations_performance_enabled	todo
-config	log.frontend.instrumentations_tracing_enabled	todo
+config	log.frontend.instrumentations_performance_enabled	done	Each page reports its load time and requests
+config	log.frontend.instrumentations_tracing_enabled	done	htmx requests carry a W3C trace id that reports name too
 config	log.frontend.internal_logger_level	n/a	Sets how much upstream's browser library says about itself, and Zenith ships no such library
 config	log.frontend.log_endpoint_burst_limit	done
 config	log.frontend.log_endpoint_requests_per_second_limit	done
-config	log.frontend.track_resources	todo
+config	log.frontend.track_resources	done	Fetch requests by default, true all resources, false none
 config	log.level	done
 config	log.mode	n/a	Logs go to stdout only, the container runtime collects and rotates them
 config	log.syslog.address	n/a	Logs go to stdout only, the container runtime collects and rotates them
