@@ -25,6 +25,10 @@ for (const route of routes) {
     await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
     // The page frame of the interface, not the loading picture or an error text.
     await page.locator('#pageContent').waitFor({ timeout: 20000 });
+    // A page someone may not open falls back to the home page, which draws as well.
+    const landed = new URL(page.url()).pathname;
+    if (landed !== route) throw new Error(`landed on ${landed}`);
+    if (route !== '/' && (await page.getByText('Jump back in').count())) throw new Error('shows the home page');
     found.drawn = true;
   } catch (e) {
     found.thrown.push(`open: ${e.message.split('\n')[0]}`);

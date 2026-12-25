@@ -499,6 +499,39 @@ fn navigation(prefix: &str, role: &str, superadmin: bool, name: &str, org: &str)
     tree.into()
 }
 
+/// What the pages show and hide by, per org role. The addresses behind them check for themselves.
+fn permissions(me: &Session) -> Map<String, Value> {
+    const VIEWER: &str = "dashboards:read folders:read datasources:query annotations:read alert.rules:read \
+        alert.instances:read alert.notifications:read library.panels:read";
+    const EDITOR: &str = "datasources:explore dashboards:create dashboards:write dashboards:delete \
+        folders:create folders:write folders:delete annotations:create annotations:write annotations:delete \
+        library.panels:create library.panels:write library.panels:delete alert.rules:create alert.rules:write \
+        alert.rules:delete alert.instances:create alert.instances:write alert.silences:read \
+        alert.silences:create alert.silences:write";
+    const ADMIN: &str = "datasources:read datasources:create datasources:write datasources:delete \
+        datasources.permissions:read datasources.permissions:write dashboards.permissions:read \
+        dashboards.permissions:write folders.permissions:read folders.permissions:write \
+        alert.notifications:write alert.provisioning:read alert.provisioning:write orgs:read orgs:write \
+        orgs.preferences:read orgs.preferences:write org.users:read org.users:add org.users:write \
+        org.users:remove users:read teams:read teams:create teams:write teams:delete teams.permissions:read \
+        teams.permissions:write serviceaccounts:read serviceaccounts:create serviceaccounts:write \
+        serviceaccounts:delete serviceaccounts.permissions:read serviceaccounts.permissions:write roles:read";
+    const SERVER: &str = "users:read users:create users:write users:delete users.permissions:write \
+        orgs:create orgs:delete settings:read server.stats:read";
+    let mut held = vec![VIEWER];
+    if me.require_editor().is_ok() {
+        held.push(EDITOR);
+    }
+    if me.require_org_admin().is_ok() {
+        held.push(ADMIN);
+    }
+    if me.is_admin {
+        held.push(SERVER);
+    }
+    let actions = held.into_iter().flat_map(str::split_whitespace);
+    actions.map(|action| (action.to_owned(), Value::Bool(true))).collect()
+}
+
 pub(crate) async fn bootdata(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
     let key = Key::from_env();
     let orgs = orgs::memberships(&pool, me.account_id, me.is_admin).await?;
@@ -519,7 +552,7 @@ pub(crate) async fn bootdata(me: Session, State(pool): State<PgPool>) -> Result<
         "login":me.email,"email":me.email,"name":me.name,"orgId":me.org_id,"orgName":org_name,"orgCount":orgs.len(),
         "orgRole":me.org_role,"isGrafanaAdmin":me.is_admin,"theme":setting("theme","dark"),
         "timezone":setting("timezone","browser"),"weekStart":setting("weekStart","monday"),
-        "language":setting("language","en-US"),"gravatarUrl":"","permissions":{},"analytics":{},"authenticatedBy":"Orbit"});
+        "language":setting("language","en-US"),"gravatarUrl":"","permissions":permissions(&me),"analytics":{},"authenticatedBy":"Orbit"});
     let settings = settings(&pool, &me, &key).await?;
     let prefix = settings["appSubUrl"].as_str().unwrap_or_default();
     let nav = navigation(prefix, &me.org_role, me.is_admin, &me.name, org_name);
@@ -598,6 +631,12 @@ mod tests {
         assert_eq!(status, 200);
         assert_eq!(boot["user"]["isSignedIn"], true);
         assert_eq!(boot["user"]["orgRole"], "Viewer");
+        let may = &boot["user"]["permissions"];
+        assert_eq!(may["dashboards:read"], true);
+        assert!(
+            may["datasources:explore"].is_null() && may["users:read"].is_null(),
+            "{may}"
+        );
         assert!(boot["navTree"].is_array());
         assert!(boot["settings"]["datasources"].is_object());
         assert_eq!(boot["settings"]["newsFeedEnabled"], false);
