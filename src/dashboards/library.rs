@@ -65,7 +65,7 @@ async fn find(pool: &PgPool, me: &Session, filter: Filter<'_>) -> Result<(Value,
              SELECT jsonb_build_object(
                  'id', e.id, 'orgId', e.org_id, 'uid', e.uid, 'name', e.name, 'kind', e.kind,
                  'type', coalesce(e.model ->> 'type', ''), 'description', coalesce(e.model ->> 'description', ''),
-                 'model', e.model, 'version', e.version,
+                 'model', e.model, 'version', e.version, 'schemaVersion', 0,
                  'folderId', coalesce(e.folder_id, 0), 'folderUid', coalesce(e.folder_uid, ''),
                  'meta', jsonb_build_object(
                      'folderName', coalesce(e.folder_name, ''), 'folderUid', coalesce(e.folder_uid, ''),
@@ -73,8 +73,10 @@ async fn find(pool: &PgPool, me: &Session, filter: Filter<'_>) -> Result<(Value,
                          WHERE d.org_id = e.org_id AND uses_library_element(d.data, e.uid)
                              AND access_level(d.id, d.folder_id, $11, $12) > 0),
                      'created', e.created_at, 'updated', e.updated_at,
-                     'createdBy', jsonb_build_object('id', c.id, 'name', c.name),
-                     'updatedBy', jsonb_build_object('id', u.id, 'name', u.name))) AS item
+                     'createdBy', jsonb_build_object('id', c.id, 'name', c.name,
+                         'avatarUrl', '/avatar/' || md5(c.email)),
+                     'updatedBy', jsonb_build_object('id', u.id, 'name', u.name,
+                         'avatarUrl', '/avatar/' || md5(u.email)))) AS item
              FROM hit e
              JOIN account c ON c.id = e.created_by
              JOIN account u ON u.id = e.updated_by

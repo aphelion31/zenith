@@ -58,7 +58,7 @@ else
   cd "$HOME/.cache/zenith-build/src"
   # Capped Cargo jobs so the build never starves the other stacks on the VPS.
   mkdir -p "$HOME/deploy-logs"
-  DOCKER_BUILDKIT=1 docker build --build-arg CARGO_BUILD_JOBS="$jobs" --tag "zenith:$rev" . >"$HOME/deploy-logs/zenith-build-$rev.log" 2>&1 \
+  DOCKER_BUILDKIT=1 docker build --build-arg CARGO_BUILD_JOBS="$jobs" --build-arg COMMIT="$rev" --tag "zenith:$rev" . >"$HOME/deploy-logs/zenith-build-$rev.log" 2>&1 \
     || { echo "build failed, see ~/deploy-logs/zenith-build-$rev.log" >&2; exit 5; }
 fi
 cd "$stack"

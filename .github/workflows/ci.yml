@@ -83,6 +83,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
+          build-args: COMMIT=${{ github.sha }}
           outputs: type=docker,dest=${{ runner.temp }}/zenith.tar
           tags: zenith:ci
           cache-from: type=gha

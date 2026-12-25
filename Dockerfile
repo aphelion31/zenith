@@ -41,6 +41,8 @@ ENV ZENITH_FONTS=/usr/share/zenith/fonts
 RUN install -d -o 1000 -g 1000 /var/lib/zenith/images
 ENV ZENITH_EXTERNAL_IMAGE_STORAGE_LOCAL_PATH=/var/lib/zenith/images
 ENV ZENITH_BIND=0.0.0.0:3000
+ARG COMMIT=
+ENV ZENITH_COMMIT=$COMMIT
 USER 1000:1000
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \

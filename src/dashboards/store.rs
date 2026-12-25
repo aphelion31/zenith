@@ -318,7 +318,13 @@ pub(crate) async fn import(
 async fn home(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
     Ok(Json(match home_of(&pool, &me).await? {
         Some(url) => json!({ "redirectUri": url }),
-        None => json!({ "dashboard": { "title": "Home", "panels": [] }, "meta": { "isHome": true } }),
+        // No dashboard at all, so nothing in it may be changed.
+        None => json!({ "dashboard": { "title": "Home", "panels": [] }, "meta": { "isHome": true,
+            "type": "db", "slug": "", "url": "", "version": 0, "canSave": false, "canEdit": false,
+            "canAdmin": false, "canDelete": false, "canStar": false, "isFolder": false, "isSnapshot": false,
+            "hasAcl": false, "folderId": 0, "folderUid": "", "folderTitle": "", "folderUrl": "",
+            "createdBy": "", "updatedBy": "", "provisioned": false, "provisionedExternalId": "",
+            "publicDashboardEnabled": false } }),
     }))
 }
 
@@ -482,8 +488,11 @@ pub async fn one(me: Session, State(pool): State<PgPool>, Path(uid): Path<String
              'isFolder', false, 'isSnapshot', false,
              'isStarred', EXISTS (SELECT 1 FROM star s WHERE s.dashboard_id = d.id AND s.account_id = $3),
              'hasAcl', EXISTS (SELECT 1 FROM dashboard_acl a WHERE a.dashboard_id = d.id),
+             'apiVersion', 'v1',
              'provisioned', EXISTS (SELECT 1 FROM provisioned m
-                 WHERE m.org_id = d.org_id AND m.kind = 'dashboards' AND m.uid = d.uid)))),
+                 WHERE m.org_id = d.org_id AND m.kind = 'dashboards' AND m.uid = d.uid),
+             'provisionedExternalId', coalesce((SELECT m.source FROM provisioned m
+                 WHERE m.org_id = d.org_id AND m.kind = 'dashboards' AND m.uid = d.uid), '')))),
              access_level(d.id, d.folder_id, $3, $4)
          FROM dashboard d
          JOIN account c ON c.id = d.created_by
