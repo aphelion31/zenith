@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Alerts sent to you | Zenith{% endblock %}
+{% block content %}
+<h1>Alerts sent to you</h1>
+<p>The latest mail that this org's email contact points sent to your address. Records are kept for 30 days.</p>
+{% if sent.is_empty() %}
+<div class="nodata"><p>Nothing was sent to you. An email contact point with your address would show here.</p></div>
+{% else %}
+<ul class="boards">
+  {% for s in sent %}
+  <li>
+    <div>
+      <strong>{{ s.alerts }}</strong>
+      <p class="muted">{{ s.at }}, through {{ s.receiver }}, {{ s.status }}{% if !s.arrived %}, not delivered{% endif %}</p>
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

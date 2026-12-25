@@ -1603,7 +1603,7 @@ route	/plugins	n/a	Zenith is one binary without plugins
 route	/plugins/:pluginId/	n/a	Zenith is one binary without plugins
 route	/plugins/browse	n/a	Zenith is one binary without plugins
 route	/profile	done	/profile: orgs, teams, preferences, limits
-route	/profile/notifications	todo	Missing: a page with a person's notifications
+route	/profile/notifications	done
 route	/profile/password	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 route	/profile/select-org	done	Switch on /profile
 route	/sandbox/benchmarks	n/a	A page for upstream developers to try their own interface code
