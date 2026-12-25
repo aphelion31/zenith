@@ -303,7 +303,11 @@ async fn change(
                 .fetch_one(&pool)
                 .await?;
         if operation == "copy" {
-            if form.get("version").and_then(|v| v.parse::<i64>().ok()) != dashboard["version"].as_i64() {
+            if form
+                .get("version")
+                .and_then(|v| v.parse::<i64>().ok())
+                .is_none_or(|version| Some(version) != dashboard["version"].as_i64())
+            {
                 return Err(Error::new(StatusCode::PRECONDITION_FAILED, "Dashboard changed"));
             }
             let target = form
