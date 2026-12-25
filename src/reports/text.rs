@@ -371,3 +371,34 @@ pub(super) fn shown(pdf: &str) -> String {
     }
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use skrifa::outline::{DrawSettings, pen::PathElement};
+
+    use super::*;
+
+    fn outline(font: &FontRef, glyph: u16) -> Vec<PathElement> {
+        let mut path = Vec::new();
+        if let Some(found) = font.outline_glyphs().get(GlyphId::from(glyph)) {
+            let settings = DrawSettings::unhinted(Size::unscaled(), LocationRef::default());
+            assert!(found.draw(settings, &mut path).is_ok());
+        }
+        path
+    }
+
+    #[test]
+    fn a_subset_keeps_the_shapes_of_what_was_written() {
+        // é is built from other glyphs in DejaVu, which have to come along.
+        for (data, written, left_out) in [(crate::fonts::sans(), 'é', 'Z'), (crate::fonts::japanese(), '日', '本')] {
+            let font = FontRef::new(data).unwrap();
+            let glyph = |c: char| u16::try_from(font.charmap().map(c).unwrap().to_u32()).unwrap();
+            let file = subset(&font, [glyph(written)].into_iter());
+            assert!(file.len() < data.len() / 2, "{}", file.len());
+            let small = FontRef::new(&file).unwrap();
+            let shape = outline(&font, glyph(written));
+            assert!(!shape.is_empty() && outline(&small, glyph(written)) == shape);
+            assert!(outline(&small, glyph(left_out)).is_empty());
+        }
+    }
+}
