@@ -1,5 +1,6 @@
 //! File provisioning: data sources and dashboards from YAML files in `paths.provisioning`.
-//! It creates and updates what it created itself, and never deletes or overwrites anything else.
+//! It creates and updates what it created itself and never overwrites anything else. It deletes what
+//! a file lists for deletion, and what it made itself when `prune` or a dashboard provider says so.
 
 use std::path::{Path, PathBuf};
 
@@ -50,6 +51,8 @@ pub async fn run(pool: &PgPool, secret: &Secret, kind: Kind) -> Vec<String> {
         return Vec::new();
     };
     let mut problems = Vec::new();
+    // The data sources that some file still lists.
+    let mut listed = Vec::new();
     for file in files(&root.join(kind.folder()), &["yaml", "yml"]) {
         let parsed = std::fs::read_to_string(&file)
             .map_err(anyhow::Error::from)
@@ -67,7 +70,7 @@ pub async fn run(pool: &PgPool, secret: &Secret, kind: Kind) -> Vec<String> {
         };
         // Mute timings come before the policies that name them.
         let lists: &[&str] = match kind {
-            Kind::DataSources => &["datasources"],
+            Kind::DataSources => &["deleteDatasources", "datasources"],
             Kind::Dashboards => &["providers"],
             // What is listed for deletion goes first, so that a file can replace it.
             Kind::Alerting => &[
@@ -90,7 +93,12 @@ pub async fn run(pool: &PgPool, secret: &Secret, kind: Kind) -> Vec<String> {
                 // `resetPolicies` lists the organizations themselves.
                 let org_id = entry["orgId"].as_i64().or(entry.as_i64()).unwrap_or(1);
                 let done = match (kind, *list) {
-                    (Kind::DataSources, _) => data_source(pool, secret, org_id, entry).await,
+                    (Kind::DataSources, "deleteDatasources") => delete_source(pool, org_id, entry).await,
+                    (Kind::DataSources, _) => {
+                        let prune = parsed["prune"] == true;
+                        listed.push(format!("{org_id}/{}", entry["uid"].as_str().unwrap_or_default()));
+                        data_source(pool, secret, org_id, prune, entry).await
+                    }
                     (Kind::Dashboards, _) => {
                         provider(pool, secret, org_id, &root, entry, &mut problems).await;
                         Ok(())
@@ -114,7 +122,45 @@ pub async fn run(pool: &PgPool, secret: &Secret, kind: Kind) -> Vec<String> {
             }
         }
     }
+    // A file that cannot be read must not remove what it lists.
+    let readable = std::fs::read_dir(root.join(kind.folder())).is_ok();
+    if matches!(kind, Kind::DataSources)
+        && readable
+        && problems.is_empty()
+        && let Err(error) = prune_sources(pool, &listed).await
+    {
+        problems.push(error.to_string());
+    }
     problems
+}
+
+async fn prune_sources(pool: &PgPool, listed: &[String]) -> sqlx::Result<()> {
+    sqlx::query(
+        "WITH gone AS (DELETE FROM provisioned
+             WHERE kind = 'datasources' AND prune AND NOT (org_id || '/' || uid = ANY($1))
+             RETURNING org_id, uid)
+         DELETE FROM data_source d USING gone WHERE d.org_id = gone.org_id AND d.uid = gone.uid",
+    )
+    .bind(listed)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+async fn delete_source(pool: &PgPool, org_id: i64, entry: &Value) -> anyhow::Result<()> {
+    let name = entry["name"]
+        .as_str()
+        .filter(|name| !name.is_empty())
+        .ok_or_else(|| anyhow::anyhow!("a data source to delete needs a name"))?;
+    sqlx::query(
+        "WITH gone AS (DELETE FROM data_source WHERE org_id = $1 AND name = $2 RETURNING uid)
+         DELETE FROM provisioned WHERE org_id = $1 AND kind = 'datasources' AND uid IN (SELECT uid FROM gone)",
+    )
+    .bind(org_id)
+    .bind(name)
+    .execute(pool)
+    .await?;
+    Ok(())
 }
 
 /// Replaces `$NAME`, `${NAME}` and `$__env{NAME}` in every string with the environment variable.
@@ -263,7 +309,7 @@ async fn record(pool: &PgPool, kind: Kind, org_id: i64, uid: &str, tag: &[u8]) -
     Ok(())
 }
 
-async fn data_source(pool: &PgPool, secret: &Secret, org_id: i64, entry: &Value) -> anyhow::Result<()> {
+async fn data_source(pool: &PgPool, secret: &Secret, org_id: i64, prune: bool, entry: &Value) -> anyhow::Result<()> {
     let uid = entry["uid"]
         .as_str()
         .filter(|uid| !uid.is_empty())
@@ -275,31 +321,148 @@ async fn data_source(pool: &PgPool, secret: &Secret, org_id: i64, entry: &Value)
         data::provision(me, pool.clone(), uid, entry.clone()).await?;
         record(pool, Kind::DataSources, org_id, uid, &tag).await?;
     }
+    sqlx::query("UPDATE provisioned SET prune = $3 WHERE org_id = $1 AND kind = 'datasources' AND uid = $2")
+        .bind(org_id)
+        .bind(uid)
+        .bind(prune)
+        .execute(pool)
+        .await?;
     Ok(())
 }
 
-/// One dashboard provider: every JSON file in `options.path`, into one folder.
+/// One dashboard provider: every JSON file under `options.path`, into one folder, or into folders
+/// named as the directories with `foldersFromFilesStructure`.
 async fn provider(pool: &PgPool, secret: &Secret, org_id: i64, root: &Path, entry: &Value, problems: &mut Vec<String>) {
     let Some(path) = entry["options"]["path"].as_str() else {
         problems.push("a dashboard provider needs options.path".into());
         return;
     };
+    let by_directory = entry["options"]["foldersFromFilesStructure"] == true;
+    if by_directory && (entry["folder"].is_string() || entry["folderUid"].is_string()) {
+        problems.push("foldersFromFilesStructure goes without folder and folderUid".into());
+        return;
+    }
     // A relative path starts at the provisioning folder, an absolute one replaces it.
-    for file in files(&root.join(path), &["json"]) {
-        if let Err(error) = dashboard(pool, secret, org_id, entry, &file).await {
-            problems.push(format!("{}: {error}", file.display()));
+    let path = root.join(path);
+    let mut found = Vec::new();
+    // A directory that is not there, an unmounted one for example, removes nothing.
+    if let Err(error) = walk(&path, 0, &mut found) {
+        if error.kind() != std::io::ErrorKind::NotFound {
+            problems.push(format!("{}: {error}", path.display()));
+        }
+        return;
+    }
+    found.sort();
+    let before = problems.len();
+    let mut uids = Vec::new();
+    for file in found {
+        let folder = if by_directory {
+            file.parent()
+                .filter(|parent| *parent != path)
+                .and_then(|parent| parent.file_name())
+                .and_then(|name| name.to_str())
+        } else {
+            entry["folder"].as_str().filter(|title| !title.is_empty())
+        };
+        match dashboard(pool, secret, org_id, entry, folder, &file).await {
+            Ok(uid) => uids.push(uid),
+            Err(error) => problems.push(format!("{}: {error}", file.display())),
+        }
+    }
+    if entry["disableDeletion"] != true && problems.len() == before {
+        let name = entry["name"].as_str().unwrap_or_default();
+        if let Err(error) = prune_dashboards(pool, org_id, name, &uids).await {
+            problems.push(error.to_string());
         }
     }
 }
 
-async fn dashboard(pool: &PgPool, secret: &Secret, org_id: i64, entry: &Value, file: &Path) -> anyhow::Result<()> {
+/// Deletes the dashboards of a provider whose files are gone. They go to the trash.
+async fn prune_dashboards(pool: &PgPool, org_id: i64, provider: &str, kept: &[String]) -> anyhow::Result<()> {
+    let gone: Vec<String> = sqlx::query_scalar(
+        "SELECT uid FROM provisioned
+         WHERE org_id = $1 AND kind = 'dashboards' AND source = $2 AND source <> '' AND NOT (uid = ANY($3))",
+    )
+    .bind(org_id)
+    .bind(provider)
+    .bind(kept)
+    .fetch_all(pool)
+    .await?;
+    for uid in gone {
+        let me = system(pool, org_id).await?;
+        dashboards::provision_removal(me, pool.clone(), &uid).await?;
+        sqlx::query("DELETE FROM provisioned WHERE org_id = $1 AND kind = 'dashboards' AND uid = $2")
+            .bind(org_id)
+            .bind(uid)
+            .execute(pool)
+            .await?;
+    }
+    Ok(())
+}
+
+fn walk(folder: &Path, depth: usize, found: &mut Vec<PathBuf>) -> std::io::Result<()> {
+    for entry in std::fs::read_dir(folder)? {
+        let path = entry?.path();
+        // The depth limit ends a loop of links.
+        if path.is_dir() {
+            if depth < 8 {
+                walk(&path, depth + 1, found)?;
+            }
+        } else if path.extension().is_some_and(|extension| extension == "json") {
+            found.push(path);
+        }
+    }
+    Ok(())
+}
+
+/// How often the dashboard files are read again: the shortest interval a provider asks for.
+fn interval(root: &Path) -> std::time::Duration {
+    let seconds = files(&root.join(Kind::Dashboards.folder()), &["yaml", "yml"])
+        .iter()
+        .filter_map(|file| serde_yaml_ng::from_str::<Value>(&std::fs::read_to_string(file).ok()?).ok())
+        .flat_map(|parsed| parsed["providers"].as_array().cloned().unwrap_or_default())
+        .filter_map(|provider| provider["updateIntervalSeconds"].as_u64())
+        .min()
+        .unwrap_or(10);
+    std::time::Duration::from_secs(seconds.max(1))
+}
+
+/// Keeps the dashboards in step with their files.
+pub async fn watch(pool: PgPool, secret: Secret) {
+    let mut reported = Vec::new();
+    loop {
+        let root: Option<String> =
+            sqlx::query_scalar("SELECT value FROM server_setting WHERE key = 'paths.provisioning'")
+                .fetch_optional(&pool)
+                .await
+                .unwrap_or_default();
+        let Some(root) = root else { return };
+        tokio::time::sleep(interval(Path::new(&root))).await;
+        let problems = run(&pool, &secret, Kind::Dashboards).await;
+        if problems != reported {
+            for problem in &problems {
+                tracing::warn!(%problem, "provisioning");
+            }
+            reported = problems;
+        }
+    }
+}
+
+/// Writes one dashboard when its file changed, and returns its uid.
+async fn dashboard(
+    pool: &PgPool,
+    secret: &Secret,
+    org_id: i64,
+    entry: &Value,
+    folder: Option<&str>,
+    file: &Path,
+) -> anyhow::Result<String> {
     let mut data: Value = serde_json::from_str(&std::fs::read_to_string(file)?)?;
     let uid = data["uid"]
         .as_str()
         .filter(|uid| !uid.is_empty())
         .ok_or_else(|| anyhow::anyhow!("every dashboard needs a uid"))?
         .to_owned();
-    let folder = entry["folder"].as_str().filter(|title| !title.is_empty());
     let folder_uid = entry["folderUid"].as_str().filter(|uid| !uid.is_empty());
     let tag = secret.tag(json!([folder, folder_uid, data]).to_string().as_bytes());
     if due(pool, Kind::Dashboards, org_id, &uid, &tag).await? {
@@ -310,7 +473,16 @@ async fn dashboard(pool: &PgPool, secret: &Secret, org_id: i64, entry: &Value, f
         dashboards::provision(me, pool.clone(), data, folder, folder_uid).await?;
         record(pool, Kind::Dashboards, org_id, &uid, &tag).await?;
     }
-    Ok(())
+    sqlx::query(
+        "UPDATE provisioned SET source = $3, locked = $4 WHERE org_id = $1 AND kind = 'dashboards' AND uid = $2",
+    )
+    .bind(org_id)
+    .bind(&uid)
+    .bind(entry["name"].as_str().unwrap_or_default())
+    .bind(entry["allowUiUpdates"] != true)
+    .execute(pool)
+    .await?;
+    Ok(uid)
 }
 
 async fn mute_timing(pool: &PgPool, secret: &Secret, org_id: i64, entry: &Value) -> anyhow::Result<()> {
@@ -885,6 +1057,75 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(left, 0);
+        std::fs::remove_dir_all(root_dir).unwrap();
+    }
+
+    #[sqlx::test]
+    async fn data_sources_are_deleted_when_listed_and_pruned_when_dropped(pool: PgPool) {
+        let root_dir = folder(&pool, "pruned").await;
+        let write = |file: Value| std::fs::write(root_dir.join("datasources/a.yaml"), file.to_string()).unwrap();
+        let source = |uid: &str| json!({ "name": uid, "uid": uid, "type": "prometheus", "url": "http://m.example" });
+        let hand = json!({ "name": "hand", "uid": "hand", "type": "prometheus", "url": "http://h.example" });
+        root(&pool, "POST", "/api/datasources", hand).await;
+        write(json!({ "prune": true, "datasources": [source("one"), source("two")] }));
+        root(&pool, "POST", SOURCES, Value::Null).await;
+        write(json!({ "prune": true, "datasources": [source("one")] }));
+        root(&pool, "POST", SOURCES, Value::Null).await;
+        let code = |uid: &'static str| format!("/api/datasources/uid/{uid}");
+        assert_eq!(status(&pool, "GET", &code("two"), ROOT, Value::Null).await, 404);
+        root(&pool, "GET", &code("one"), Value::Null).await;
+        // A broken file prunes nothing.
+        std::fs::write(root_dir.join("datasources/a.yaml"), "datasources: [").unwrap();
+        assert_eq!(status(&pool, "POST", SOURCES, ROOT, Value::Null).await, 400);
+        root(&pool, "GET", &code("one"), Value::Null).await;
+        write(json!({ "deleteDatasources": [{ "name": "hand" }] }));
+        root(&pool, "POST", SOURCES, Value::Null).await;
+        for uid in ["one", "hand"] {
+            assert_eq!(status(&pool, "GET", &code(uid), ROOT, Value::Null).await, 404, "{uid}");
+        }
+        std::fs::remove_dir_all(root_dir).unwrap();
+    }
+
+    #[sqlx::test]
+    async fn dashboard_providers_lock_delete_and_follow_directories(pool: PgPool) {
+        let root_dir = folder(&pool, "providers").await;
+        std::fs::create_dir_all(root_dir.join("json/Servers")).unwrap();
+        let file = root_dir.join("json/Servers/load.json");
+        let data = json!({ "uid": "load", "title": "Load", "panels": [] });
+        std::fs::write(&file, data.to_string()).unwrap();
+        let provide = |extra: Value| {
+            let mut provider = json!({ "name": "ops", "updateIntervalSeconds": 30,
+                "options": { "path": "json", "foldersFromFilesStructure": true } });
+            provider
+                .as_object_mut()
+                .unwrap()
+                .extend(extra.as_object().unwrap().clone());
+            let yaml = json!({ "providers": [provider] }).to_string();
+            std::fs::write(root_dir.join("dashboards/ops.yaml"), yaml).unwrap();
+        };
+        provide(json!({}));
+        assert_eq!(interval(&root_dir).as_secs(), 30);
+        root(&pool, "POST", BOARDS, Value::Null).await;
+        let path = "/api/dashboards/uid/load";
+        assert_eq!(
+            root(&pool, "GET", path, Value::Null).await["meta"]["folderTitle"],
+            "Servers"
+        );
+        let save = json!({ "dashboard": { "uid": "load", "title": "Mine" }, "overwrite": true });
+        assert_eq!(
+            status(&pool, "POST", "/api/dashboards/db", ROOT, save.clone()).await,
+            400
+        );
+        assert_eq!(status(&pool, "DELETE", path, ROOT, Value::Null).await, 400);
+        provide(json!({ "allowUiUpdates": true, "disableDeletion": true }));
+        root(&pool, "POST", BOARDS, Value::Null).await;
+        root(&pool, "POST", "/api/dashboards/db", save).await;
+        std::fs::remove_file(&file).unwrap();
+        root(&pool, "POST", BOARDS, Value::Null).await;
+        root(&pool, "GET", path, Value::Null).await;
+        provide(json!({}));
+        root(&pool, "POST", BOARDS, Value::Null).await;
+        assert_eq!(status(&pool, "GET", path, ROOT, Value::Null).await, 404);
         std::fs::remove_dir_all(root_dir).unwrap();
     }
 }

@@ -70,7 +70,7 @@ A value can live in HashiCorp Vault (KV version 2) or AWS Secrets Manager. Zenit
 
 Set `ZENITH_PATHS_PROVISIONING` to an absolute folder. Files are applied at start and by
 `POST /api/admin/provisioning/{datasources,dashboards}/reload`. Provisioning only changes what it
-created and never deletes.
+created, and deletes only what a file says to. See [the guide](docs/guide/06.PROVISIONING.md).
 
 Git sync also reads folders of the server. `ZENITH_PROVISIONING_BOOTSTRAP_PATH` registers one as a
 repository of the first organization at start, and deletes its dashboards when the setting is emptied.
