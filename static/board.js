@@ -158,10 +158,12 @@
     const box = canvas.getBoundingClientRect();
     const part = (x) => Math.max(0, Math.min(1, (x - box.left) / box.width));
     const start = part(event.clientX);
+    // With Shift the drag moves the range along instead of picking a part of it.
+    const panning = event.shiftKey;
     let band;
     const move = (now) => {
       const end = part(now.clientX);
-      if (!band && Math.abs(end - start) * box.width < 6) return;
+      if (panning || (!band && Math.abs(end - start) * box.width < 6)) return;
       if (!band) {
         band = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
         band.setAttribute('class', 'drag');
@@ -175,12 +177,14 @@
       document.removeEventListener('pointermove', move);
       document.removeEventListener('pointerup', stop);
       document.removeEventListener('pointercancel', stop);
-      if (!band) return;
-      band.remove();
+      const moved = panning && Math.abs(part(now.clientX) - start) * box.width >= 6;
+      if (!band && !moved) return;
+      band?.remove();
       if (now.type === 'pointercancel') return;
       const [first, last] = canvas.dataset.span.split(' ').map(Number);
       const at = (share) => Math.round((first + share * (last - first)) * 1000);
       const end = part(now.clientX);
+      if (moved) return location.assign(here(at(start - end), at(1 + start - end)));
       location.assign(here(at(Math.min(start, end)), at(Math.max(start, end))));
     };
     // No text is selected on the way.

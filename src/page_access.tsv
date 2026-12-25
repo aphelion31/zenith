@@ -128,6 +128,7 @@ GET	/d/{uid}/diagnostics	editor
 POST	/d/{uid}/notebook	editor
 GET	/d/{uid}/panel/{panel}	editor
 POST	/d/{uid}/panel/{panel}	editor
+GET	/d/{uid}/panel/{panel}/inspect	editor
 POST	/d/{uid}/publish	editor
 GET	/d/{uid}/snapshot	editor
 POST	/d/{uid}/snapshot	editor

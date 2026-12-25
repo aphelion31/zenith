@@ -1,0 +1,64 @@
+# Covers: references/grafana/docs/sources/as-code/git-sync (setup, access, use, provisioning and migration pages).
+# Not covered yet: multi-region and high-availability deployment scenarios, Terraform provider compatibility, individual API fields.
+# area	feature	state	note
+setup	Add a repository using a personal access token	done	src/git_sync.rs::add; test ui::git_sync::tests::a_repository_is_read_and_read_again_without_new_versions
+setup	Choose a repository path	done	src/git_sync.rs::files; test ui::git_sync::tests::a_repository_is_read_and_read_again_without_new_versions
+setup	Choose the destination dashboard folder	done	src/git_sync.rs::apply; test ui::git_sync::tests::a_repository_is_read_and_read_again_without_new_versions
+setup	Change the synchronization interval	done	src/ui/git_sync/pages.rs::save_settings; test ui::pages_tests::a_repository_has_pages_for_itself_and_its_files
+setup	Authorize a Git OAuth connection	done	src/git_sync/connections.rs::authorized; test git_sync::tests::an_oauth_connection_is_authorized_by_the_callback
+setup	Refresh an expired OAuth token	done	src/git_sync/connections.rs::resolve; test git_sync::tests::an_oauth_connection_is_authorized_by_the_callback
+setup	Limit a saved connection token to its repository address	done	src/git_sync/connections.rs::resolve; test git_sync::tests::a_connection_token_stays_below_its_address
+setup	Connect a local provisioning folder	done	src/git_sync/hosts.rs::folder; test git_sync::tests::a_local_folder_is_read_and_written_and_a_signed_push_makes_it_due
+setup	Connect a GitHub or GitHub Enterprise repository	done	src/git_sync/hosts.rs::slug; test git_sync::tests::a_github_repository_is_read_and_written_with_a_pull_request
+setup	Connect a generic Git repository over smart HTTP	done	src/git_sync/smart.rs::files; test git_sync::tests::any_git_host_is_read_and_written_over_smart_http
+setup	Connect using a GitHub App installation	todo	src/git_sync/connections.rs::create accepts github, githubOAuth and gitOAuth; it does not accept an installation ID and private key.
+setup	Connect GitLab with provider-specific merge request integration	todo	src/git_sync/smart.rs::push writes generic Git branches; src/git_sync/hosts.rs::put only calls GitHub pull request endpoints.
+setup	Connect Bitbucket with provider-specific pull request integration	todo	src/git_sync/smart.rs::push writes generic Git branches; src/git_sync/hosts.rs::put only calls GitHub pull request endpoints.
+setup	Sign Git commits	todo	src/git_sync/smart.rs::push writes an unsigned commit without a signature; src/git_sync/hosts.rs::put delegates commits to GitHub.
+setup	Choose the Git commit author	todo	src/git_sync/smart.rs::push hard-codes the author as Zenith; the repository setup has no author input.
+setup	Select a repository-level read-only, direct or pull request write mode	todo	src/git_sync.rs::Repository::writable derives writability from the repository type; no explicit write mode is stored.
+sync	Pull dashboard files on demand	done	src/git_sync.rs::sync_now; test ui::git_sync::tests::a_repository_is_read_and_read_again_without_new_versions
+sync	Avoid creating a version for an unchanged dashboard	done	src/git_sync.rs::apply; test ui::git_sync::tests::a_repository_is_read_and_read_again_without_new_versions
+sync	Delete a dashboard when its managed file is removed	done	src/git_sync.rs::prune; test ui::git_sync::tests::a_removed_file_removes_only_the_dashboard_it_made
+sync	Preserve existing dashboards when a source file is invalid	done	src/git_sync.rs::apply; test ui::git_sync::tests::a_removed_file_removes_only_the_dashboard_it_made
+sync	Commit a dashboard directly to its Git branch	done	src/git_sync/smart.rs::push; test git_sync::tests::any_git_host_is_read_and_written_over_smart_http
+sync	Commit a dashboard to a separate Git branch	done	src/git_sync/smart.rs::push; test git_sync::tests::any_git_host_is_read_and_written_over_smart_http
+sync	Open a GitHub pull request for a dashboard change	done	src/git_sync/hosts.rs::put; test git_sync::tests::a_github_repository_is_read_and_written_with_a_pull_request
+sync	Schedule a pull after a signed push webhook	done	src/git_sync.rs::hook; test git_sync::tests::a_local_folder_is_read_and_written_and_a_signed_push_makes_it_due
+sync	Run a pull job	done	src/git_sync/jobs.rs::create; test git_sync::tests::a_local_folder_is_read_and_written_and_a_signed_push_makes_it_due
+sync	Run a dashboard push job	done	src/git_sync/jobs.rs::create; test git_sync::tests::a_local_folder_is_read_and_written_and_a_signed_push_makes_it_due
+sync	Synchronize folder metadata from Git	todo	src/git_sync.rs::apply imports dashboard JSON; it does not parse folder metadata files.
+sync	Synchronize non-dashboard resource types	todo	src/git_sync.rs::managed selects dashboards and src/git_sync.rs::apply imports dashboard JSON only.
+sync	Configure provider webhooks automatically	todo	src/git_sync.rs::webhook supplies a URL and secret; src/git_sync/hosts.rs has no GitHub webhook creation call.
+preview	Preview a repository dashboard without saving	done	src/ui/git_sync/pages.rs::preview; test ui::pages_tests::a_repository_has_pages_for_itself_and_its_files
+preview	Preview a dashboard from a named Git branch	todo	code: src/ui/git_sync/pages.rs::preview uses Named.branch and git_sync::file_list; only a test is missing for a branch preview.
+preview	Post rendered dashboard images to a pull request	todo	src/ui/git_sync/pages.rs::preview renders a local HTML page; src/git_sync/hosts.rs::put opens a PR but does not post images or comments.
+manage	List repository files and synchronization jobs	done	src/ui/git_sync/pages.rs::repository; test ui::pages_tests::a_repository_has_pages_for_itself_and_its_files
+manage	Read dashboard source from the repository page	done	src/ui/git_sync/pages.rs::read; test ui::pages_tests::a_repository_has_pages_for_itself_and_its_files
+manage	Edit a repository dashboard file	done	src/ui/git_sync/pages.rs::save_file; test ui::pages_tests::a_repository_has_pages_for_itself_and_its_files
+manage	Update repository settings	done	src/ui/git_sync/pages.rs::save_settings; test ui::pages_tests::a_repository_has_pages_for_itself_and_its_files
+manage	Remove a repository connection	done	src/ui/git_sync.rs::change; test ui::git_sync::tests::a_repository_is_read_and_read_again_without_new_versions
+manage	View commit history of a GitHub file	todo	code: src/ui/git_sync/pages.rs::history calls src/git_sync/hosts.rs::history; only a test is missing for a GitHub commit list.
+manage	Document a folder with README Markdown	todo	src/git_sync/smart.rs::files reads JSON files only; README documents are not listed or rendered.
+manage	Navigate between linked Git-managed Markdown documents	todo	src/ui/git_sync/pages.rs::file renders one JSON file; it has no linked Markdown document browser.
+manage	Render Mermaid diagrams from repository documentation	todo	src/git_sync/smart.rs::files ignores Markdown files; the repository pages do not render Mermaid.
+manage	Check branch protection and required reviewers	todo	src/git_sync/hosts.rs::Api calls tarball, refs, contents and pulls; it does not query branch protection.
+migrate	Copy an existing dashboard into a Git-managed folder	todo	src/git_sync.rs::write writes a dashboard already associated with a repository; there is no copy-to-repository page action.
+migrate	Migrate existing folders while preserving their UIDs and links	todo	src/git_sync.rs::apply imports dashboard files into one named destination; it does not migrate folder identity and links.
+security	Reject repository redirects to another address	done	src/git_sync.rs::download; test ui::git_sync::tests::a_redirect_is_not_followed
+security	Grant a team access to one Git repository	todo	src/git_sync.rs::one requires organization admin; there is no repository-specific team grant.
+security	Grant editors permission to edit a provisioned repository	todo	src/git_sync.rs::one requires organization admin; there is no editor-specific repository access grant.
+sync	Create a managed dashboard from the dashboard page	todo	src/git_sync.rs::write can create a new UID-named file, but src/ui/dashboards.rs::edit has no repository write prompt.
+sync	Choose a file name when saving a managed dashboard	todo	src/git_sync.rs::write reuses a matching file or derives the file name from the dashboard UID; it has no filename input.
+sync	Delete a managed dashboard through a pull request	todo	src/git_sync/hosts.rs::put creates or updates a file; it has no file-deletion pull request operation.
+sync	Show a branch preview banner for an unsynced dashboard	todo	src/ui/git_sync/pages.rs::preview renders a preview page, but templates/dashboard.html has no provisioned branch status banner.
+manage	Keep managed dashboards when deleting the repository connection	todo	code: src/git_sync.rs::remove deletes only the connection; only a test is missing for retaining its dashboards.
+manage	Delete managed dashboards with the repository connection	todo	src/git_sync.rs::remove deletes the connection only and offers no choice to remove dashboards it created.
+manage	Warn when a folder has no stable metadata file	todo	src/git_sync.rs::files selects dashboard JSON and src/git_sync.rs::apply does not check for _folder.json.
+manage	Edit a repository README using a Git host link	todo	src/ui/git_sync/pages.rs::file displays dashboard JSON, and no README or external edit link is rendered.
+security	Allow a dashboard viewer to read its Git source	todo	src/git_sync.rs::file_list calls ::one, which requires organization administrator rather than dashboard view permission.
+security	Allow a dashboard editor to update its Git source	todo	src/git_sync.rs::write_file calls ::one, which requires organization administrator rather than dashboard edit permission.
+security	Limit Git source edits using folder permissions	todo	src/git_sync.rs::one grants repository access to organization admins without mapping each Git file to its folder permissions.
+sync	Import a dashboard JSON file into a Git-managed folder	todo	src/ui/dashboards.rs::edit saves the dashboard locally; it has no import-to-repository branch and path workflow.
+sync	Promote a sandbox branch from the Zenith page	todo	src/git_sync/hosts.rs::put can create a GitHub pull request for one dashboard, but the pages have no sandbox branch promotion action.
+setup	Connect several repositories in one organization	todo	code: src/git_sync.rs::add inserts multiple git_sync rows subject to limits; only a test is missing for multiple repositories in one organization.

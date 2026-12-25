@@ -1,0 +1,17 @@
+# Data source plugins the release does not carry: it installs them from the catalogue at start, Zenith
+# takes them at build time instead, pinned. id, version, sha256 of the linux-amd64 archive. AGPL-3.0.
+prometheus	13.3.2	e4a7abf4b3a6fc56bfae0dce56868941555b7107376ac516644d45df6aa5e60f
+loki	13.2.6	16d89034f3635b971ededb78c25e3eeefceccd8421353883dad122e4444f852b
+grafana-postgresql-datasource	14.1.0	7c1afcd550ba1887bd5de6d30674e3ce7ccd452c39639e2488db9a53b34d9d27
+mysql	13.1.8	747a575d6dbeb576c23a0dfe866ec97c55c4c60fdea32ba9c3aedff471bb7c58
+mssql	13.1.0	4101c8d4d1ed50f406bb2ae1fbe00e3751298647cefa7c2a70342fa8b331b656
+tempo	13.5.1	ff756a9be1371f1afae5d19b788a96cb7284685677c549f2db4c277995178759
+jaeger	13.0.9	9911483a7bf2dc9dd0019d8ca87d1101e3ee2c24ae95e221f8bdbf827b7151e8
+zipkin	12.4.13	8afe9ef6cf93fb511706d4c3bc62da71de398e096f895cc71a29bb49c753fcdf
+elasticsearch	12.10.0	8f6a27e128042bf8c2088d01ca1af4aede72d6cc5ae2238780ba942d057c4109
+influxdb	13.2.0	aabcddc0b1fe476215c576e49359cb8d98e621fa80864cd9bdce0e9ce4361c86
+opentsdb	13.0.9	cd4b7a1c568baaca5a17139773b56cee7d80a5680a464d389f274903f27f5425
+cloudwatch	12.11.5	64329f41bd90d003197f37cb179219e3cdc21ae75adf0f198c0142477b294a8d
+grafana-azure-monitor-datasource	13.2.0	5516fcc8b732f6d4872baa1a2aa58f6cf19e9e3ee73ab8df27ca70632fdb1288
+stackdriver	12.7.0	5a18e1f8e1f961b7868ed91545d4893c7ef6bea7546653d55cc9a8b1f03651fc
+grafana-pyroscope-datasource	13.0.11	58a3a574ce405f53223f531046519bab1a9cf2103b537eb22ec2680631d7d9bc

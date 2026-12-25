@@ -872,3 +872,5 @@ dialog.inspect pre { max-height: 60vh; overflow: auto; white-space: pre-wrap; }
 .logs li.marked, .logs li.fresh { background: var(--muted); }
 .explore-logs .logs code { white-space: pre-wrap; }
 .explore-logs .logs.nowrap code { white-space: pre; }
+[data-series], th[data-sorts] { cursor: pointer; }
+.legend [aria-pressed="true"], .legend-table [aria-pressed="true"] { font-weight: 600; }

@@ -87,6 +87,7 @@ pub fn router() -> Router<AppState> {
         .route("/explore/panel/{uid}/{panel}", get(of_panel))
         .route("/explore/download", get(download))
         .route("/explore/inspect", get(inspect::handle))
+        .route("/d/{uid}/panel/{panel}/inspect", get(inspect::of_panel))
         .route("/explore/stream", get(stream::handle))
         .route("/explore/tail", get(logs::tail))
 }
