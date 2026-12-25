@@ -1096,6 +1096,16 @@ pub(super) async fn draw_marked(
     view
 }
 
+/// Draws the series of this name with a dashed line.
+fn dashed(panel: &mut Value, name: &str) {
+    let change = json!({ "matcher": { "id": "byName", "options": name }, "properties": [
+        { "id": "custom.lineStyle", "value": { "fill": "dash" } } ] });
+    match panel["fieldConfig"]["overrides"].as_array_mut() {
+        Some(list) => list.push(change),
+        None => panel["fieldConfig"]["overrides"] = json!([change]),
+    }
+}
+
 async fn draw_panel(
     pool: PgPool,
     org_id: i64,
@@ -1199,8 +1209,9 @@ async fn draw_panel(
             false => Follow::default(),
         };
         let mut results = run_for(&pool, &viewer, queries, range).await?;
-        // The same queries a while ago, drawn over the present.
-        if let Some((said, back)) = compared(&panel) {
+        // The same queries a while ago, drawn over the present. A time chart that offers the choice
+        // draws them its own way below.
+        if let Some((said, back)) = compared(&panel).filter(|_| !compare::offered(&panel)) {
             let before = Range {
                 from: (range.from - back).max(0),
                 to: (range.to - back).max(1),
@@ -1215,9 +1226,22 @@ async fn draw_panel(
         follow::derive(&follow, &mut results);
         let found = finish_panel(&mut results, &hidden, &panel)
             .map_err(|_| Error::new(StatusCode::BAD_REQUEST, "A transformation of this panel failed"))?;
-        Ok::<(BTreeMap<_, _>, _, _), Error>((results, found, follow))
+        // The same queries over the earlier period, when the panel compares. A query that fails
+        // there is left out, its error is already shown for this period.
+        let now = chrono::Utc::now().timestamp_millis();
+        let mut before = None;
+        if let Some((moved, forward)) = compare::chosen(&panel, page)
+            .filter(|_| matches!(kind.as_str(), "timeseries" | "graph"))
+            .and_then(|span| compare::earlier(&span, range, now))
+        {
+            let (queries, hidden) = self::queries(&panel, default.as_deref(), moved);
+            let mut old = run_for(&pool, &viewer, queries, moved).await?;
+            let _ = finish_panel(&mut old, &hidden, &panel);
+            before = Some((old, forward));
+        }
+        Ok::<(BTreeMap<_, _>, _, _, _), Error>((results, found, follow, before))
     };
-    let (results, found, follow) = match results.await {
+    let (results, found, follow, before) = match results.await {
         Ok(results) => results,
         Err(error) => {
             view.errors.push(error.to_string());
@@ -1264,6 +1288,10 @@ async fn draw_panel(
             if let Some(map) = panel.as_object_mut() {
                 map.remove("__tiles");
                 map.remove("__geojson");
+                map.remove("__events");
+            }
+            if kind == "candlestick" {
+                panel["__events"] = events.iter().map(|e| json!([e.from, e.to, e.text])).collect();
             }
             if kind == "geomap" {
                 panel["__geojson"] = panels::geolayers::fetch(&panel).await;
@@ -1309,6 +1337,31 @@ async fn draw_panel(
             }
             view.heading = None;
             panels::transformed(&panel, &mut series);
+            let mut compared = None;
+            if chart_kind == Kind::Line && compare::offered(&panel) {
+                let mut old = Vec::new();
+                if let Some((results, forward)) = before {
+                    let frames: Vec<(String, Frame)> = results
+                        .into_iter()
+                        .filter_map(|(id, list)| Some(list.ok()?.into_iter().map(move |f| (id.clone(), f))))
+                        .flatten()
+                        .collect();
+                    old = series_of(&frames, range.to, true, false);
+                    old.truncate(most);
+                    panels::transformed(&panel, &mut old);
+                    old.iter_mut()
+                        .flat_map(|s| &mut s.points)
+                        .for_each(|point| point.0 += forward);
+                }
+                let written = Options::read(&panel);
+                let number = |v| written.number(v);
+                compared = compare::view(&panel, page, &series, &old, number).ok();
+                for mut earlier in old {
+                    earlier.name.push_str(" (earlier)");
+                    dashed(&mut panel, &earlier.name);
+                    series.push(earlier);
+                }
+            }
             let facets = panels::faceted(&id, &panel, page, &mut series);
             Chart {
                 id,
@@ -1319,7 +1372,7 @@ async fn draw_panel(
                 options: Options::read(&panel).with(&frames, page.root.as_deref()),
             }
             .render_marked(events, &observed(&frames, page.root.as_deref()))
-            .map(|html| html + &facets.unwrap_or_default())
+            .map(|html| html + &facets.unwrap_or_default() + &compared.unwrap_or_default())
         }
         None => match frames.first() {
             Some(_) => table::draw(&id, &panel, &frames, &Options::read(&panel), page),
@@ -2759,6 +2812,7 @@ async fn edit(
     }
 }
 
+mod compare;
 pub(super) mod queries;
 pub(super) mod snapshot;
 mod transform_fields;

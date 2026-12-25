@@ -247,6 +247,48 @@ fn links(stored: &Value) -> Vec<(String, String, bool)> {
         .collect()
 }
 
+fn actions_text(stored: &Value) -> String {
+    let line = |action: &Value| {
+        let kind = if action["type"] == "infinity" {
+            "infinity"
+        } else {
+            "fetch"
+        };
+        let part = |v: &Value| v.as_str().unwrap_or_default().to_owned();
+        let request = &action[kind];
+        format!(
+            "{} | {} | {}",
+            part(&action["title"]),
+            part(&request["method"]),
+            part(&request["url"])
+        )
+    };
+    list(stored).iter().map(line).collect::<Vec<_>>().join("\n")
+}
+
+/// Writes the lines over the stored actions, which keep what the box does not say.
+fn actions_of(old: &Value, typed: &str) -> Value {
+    let lines = typed.lines().map(str::trim).filter(|l| !l.is_empty());
+    let actions = lines.enumerate().map(|(i, line)| {
+        let mut parts = line.split(" | ").map(str::trim);
+        let mut action = list(old).get(i).cloned().unwrap_or_else(|| json!({ "type": "fetch" }));
+        let kind = if action["type"] == "infinity" {
+            "infinity"
+        } else {
+            "fetch"
+        };
+        put(&mut action, "title", json!(parts.next().unwrap_or_default()));
+        let method = parts.next().unwrap_or_default();
+        let url = parts.next().unwrap_or_default();
+        let mut request = action[kind].clone();
+        put(&mut request, "method", json!(method));
+        put(&mut request, "url", json!(url));
+        action[kind] = request;
+        action
+    });
+    Value::Array(actions.collect())
+}
+
 /// Writes rows over the stored links, which keep what the boxes do not say.
 fn links_of(old: &Value, rows: impl Iterator<Item = (usize, (String, String, bool))>) -> Value {
     let kept = rows.filter(|(_, (title, url, _))| !title.is_empty() || !url.is_empty());
@@ -517,6 +559,15 @@ fn sections(panel: &Value) -> Vec<Section> {
     };
     let mut linked = link_rows(&defaults["links"], "dl", "Data link");
     linked.extend(link_rows(&panel["links"], "pl", "Panel link"));
+    linked.push(group(
+        "Actions".into(),
+        vec![input(
+            "std.actions".into(),
+            "One button a line: title | method | address",
+            "text",
+            actions_text(&defaults["actions"]),
+        )],
+    ));
 
     let direction = panel["repeatDirection"].as_str().unwrap_or("h");
     let options = vec![
@@ -752,6 +803,11 @@ pub(in crate::ui) fn apply(panel: &mut Value, form: &HashMap<String, String>) {
             true => panel["fieldConfig"]["defaults"]["links"] = written,
             false => panel["links"] = written,
         }
+    }
+    if changed("std.actions") {
+        let old = panel["fieldConfig"]["defaults"]["actions"].clone();
+        let written = actions_of(&old, &typed("std.actions"));
+        panel["fieldConfig"]["defaults"]["actions"] = written;
     }
     for (name, key) in [
         ("std.description", "description"),

@@ -193,21 +193,7 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("fillOpacity", "Fill strength, 10 to 100", Input::Number),
             ("perPage", "Series per page", Input::Number),
         ],
-        "trend" => &[
-            ("xField", "Column along the bottom", Input::Text),
-            (
-                "lineStyle.fill",
-                "Line style",
-                Input::Choice(&[
-                    ("", "One per series"),
-                    ("solid", "Solid"),
-                    ("dash", "Dashed"),
-                    ("dot", "Dotted"),
-                    ("accessible", "A pattern per series, for colour blindness"),
-                ]),
-            ),
-            ("lineWidth", "Line width, 1 to 6", Input::Number),
-        ],
+        "trend" => &[("xField", "Column along the bottom", Input::Text)],
         "xychart" => &[
             (
                 "mapping",
@@ -411,6 +397,7 @@ fn specs(kind: &str) -> &'static [Spec] {
                 Input::Choice(&[
                     ("none", "Even"),
                     ("opacity", "Fades out"),
+                    ("hue", "Fades out in the hue"),
                     ("scheme", "Threshold colours"),
                 ]),
             ),
@@ -422,11 +409,6 @@ fn specs(kind: &str) -> &'static [Spec] {
                     ("-1", "Before the time"),
                     ("1", "After the time"),
                 ]),
-            ),
-            (
-                "fieldConfig.defaults.custom.axisCenteredZero",
-                "Zero in the middle",
-                Input::Flag(false),
             ),
             (
                 "fieldConfig.defaults.custom.lineStyle.fill",
@@ -442,6 +424,69 @@ fn specs(kind: &str) -> &'static [Spec] {
             (
                 "fieldConfig.defaults.custom.scaleDistribution.log",
                 "Base of the logarithm",
+                Input::Number,
+            ),
+            (
+                "fieldConfig.defaults.custom.scaleDistribution.linearThreshold",
+                "Linear around zero up to",
+                Input::Decimal,
+            ),
+            (
+                "fieldConfig.defaults.color.seriesBy",
+                "Colour of a series follows its",
+                Input::Choice(&[
+                    ("last", "Latest value"),
+                    ("min", "Lowest value"),
+                    ("max", "Highest value"),
+                ]),
+            ),
+            ("fieldConfig.defaults.custom.lineColor", "Line colour", Input::Text),
+            ("fieldConfig.defaults.custom.fillColor", "Fill colour", Input::Text),
+            ("fieldConfig.defaults.custom.pointColor", "Point colour", Input::Text),
+            (
+                "fieldConfig.defaults.custom.pointSymbol",
+                "Point shape",
+                Input::Choice(&[
+                    ("", "One per series"),
+                    ("circle", "Circle"),
+                    ("square", "Square"),
+                    ("triangle", "Triangle"),
+                    ("diamond", "Diamond"),
+                ]),
+            ),
+            (
+                "fieldConfig.defaults.custom.lineStyle.dash",
+                "Dash and gap lengths",
+                Input::Json,
+            ),
+            (
+                "fieldConfig.defaults.custom.showValues",
+                "Values at the points",
+                Input::Flag(false),
+            ),
+            (
+                "fieldConfig.defaults.custom.barMaxWidth",
+                "Widest bar, in pixels",
+                Input::Number,
+            ),
+            (
+                "fieldConfig.defaults.custom.barWidthFactor",
+                "Bar width, 0.1 to 1",
+                Input::Decimal,
+            ),
+            (
+                "fieldConfig.defaults.custom.stacking.group",
+                "Stacking group",
+                Input::Text,
+            ),
+            (
+                "fieldConfig.defaults.custom.fillBelowTo",
+                "Fill down to the field",
+                Input::Text,
+            ),
+            (
+                "fieldConfig.defaults.custom.insertNulls",
+                "Break the line past a gap of milliseconds",
                 Input::Number,
             ),
             (
@@ -490,22 +535,6 @@ fn specs(kind: &str) -> &'static [Spec] {
                 ]),
             ),
             (
-                "fieldConfig.defaults.custom.axisSoftMin",
-                "Scale reaches at least down to",
-                Input::Decimal,
-            ),
-            (
-                "fieldConfig.defaults.custom.axisSoftMax",
-                "Scale reaches at least up to",
-                Input::Decimal,
-            ),
-            (
-                "fieldConfig.defaults.custom.axisPlacement",
-                "Axis",
-                Input::Choice(&[("auto", "Left"), ("right", "Right"), ("hidden", "Hidden")]),
-            ),
-            ("fieldConfig.defaults.custom.axisLabel", "Axis label", Input::Text),
-            (
                 "fieldConfig.defaults.custom.thresholdsStyle.mode",
                 "Thresholds",
                 Input::Choice(&[
@@ -514,22 +543,6 @@ fn specs(kind: &str) -> &'static [Spec] {
                     ("area", "Areas"),
                     ("line+area", "Lines and areas"),
                 ]),
-            ),
-            (
-                "legend.displayMode",
-                "Legend",
-                Input::Choice(&[("list", "List"), ("table", "Table"), ("hidden", "Hidden")]),
-            ),
-            (
-                "legend.placement",
-                "Legend place",
-                Input::Choice(&[("bottom", "Below"), ("right", "Right")]),
-            ),
-            ("legend.calcs", "Legend values, such as min, max, mean", Input::List),
-            (
-                "tooltip.mode",
-                "Values on hover",
-                Input::Choice(&[("multi", "Shown"), ("none", "Off")]),
             ),
             ("fieldConfig.defaults.decimals", "Decimals", Input::Number),
             ("fieldConfig.defaults.min", "Lowest value of the scale", Input::Decimal),
@@ -579,12 +592,6 @@ fn specs(kind: &str) -> &'static [Spec] {
                 Input::Number,
             ),
             ("fieldConfig.defaults.custom.lineWidth", "Outline width", Input::Number),
-            ("fieldConfig.defaults.custom.axisLabel", "Axis label", Input::Text),
-            (
-                "tooltip.mode",
-                "Values on hover",
-                Input::Choice(&[("multi", "Shown"), ("none", "Off")]),
-            ),
             (
                 "stacking",
                 "Stacking",
@@ -594,16 +601,6 @@ fn specs(kind: &str) -> &'static [Spec] {
                 "showValue",
                 "Values written on the drawing",
                 Input::Choice(&[("auto", "When there is room"), ("always", "Always"), ("never", "Never")]),
-            ),
-            (
-                "legend.displayMode",
-                "Legend",
-                Input::Choice(&[("list", "List"), ("table", "Table"), ("hidden", "Hidden")]),
-            ),
-            (
-                "legend.placement",
-                "Legend place",
-                Input::Choice(&[("bottom", "Below"), ("right", "Right")]),
             ),
             ("fieldConfig.defaults.decimals", "Decimals", Input::Number),
             ("fieldConfig.defaults.min", "Lowest value of the scale", Input::Decimal),
@@ -1156,6 +1153,221 @@ fn specs(kind: &str) -> &'static [Spec] {
     }
 }
 
+/// `options.legend`, for every kind that has one, read by `ui::shared::Legend`.
+const LEGEND: &[Spec] = &[
+    (
+        "legend.displayMode",
+        "Legend",
+        Input::Choice(&[("list", "List"), ("table", "Table"), ("hidden", "Hidden")]),
+    ),
+    ("legend.showLegend", "Show the legend", Input::Flag(true)),
+    ("legend.isVisible", "Legend visible", Input::Flag(true)),
+    ("legend.asTable", "Legend as a table", Input::Flag(false)),
+    (
+        "legend.placement",
+        "Legend place",
+        Input::Choice(&[("bottom", "Below"), ("right", "Right")]),
+    ),
+    (
+        "legend.width",
+        "Width of a legend on the right, in pixels",
+        Input::Number,
+    ),
+    ("legend.calcs", "Legend values, such as min, max, mean", Input::List),
+    (
+        "legend.sortBy",
+        "Order the legend by: Name, Max, Mean and so on",
+        Input::Text,
+    ),
+    ("legend.sortDesc", "Largest first", Input::Flag(false)),
+    ("legend.limit", "Most entries in the legend", Input::Number),
+    (
+        "legend.overflow",
+        "Long names",
+        Input::Choice(&[("", "As usual"), ("ellipsis", "Cut off"), ("wrap", "Wrapped")]),
+    ),
+];
+
+/// `options.tooltip`, read by `ui::shared::Tooltip`.
+const TOOLTIP: &[Spec] = &[
+    (
+        "tooltip.mode",
+        "Values on hover",
+        Input::Choice(&[("multi", "All series"), ("single", "One series"), ("none", "Off")]),
+    ),
+    (
+        "tooltip.sort",
+        "Order of the values",
+        Input::Choice(&[
+            ("none", "As the series"),
+            ("asc", "Smallest first"),
+            ("desc", "Largest first"),
+        ]),
+    ),
+    ("tooltip.hideZeros", "Leave out zeros", Input::Flag(false)),
+    ("tooltip.maxWidth", "Widest tooltip, in pixels", Input::Number),
+    ("tooltip.maxHeight", "Tallest tooltip, in pixels", Input::Number),
+];
+
+/// The axis settings and where a field is hidden, read by `ui::shared::Axis` and `Hide`.
+/// How events are marked, for the kinds drawn over time.
+const ANNOTATIONS: &[Spec] = &[
+    (
+        "annotations.lines.width",
+        "Annotation line width, 0 draws none",
+        Input::Number,
+    ),
+    (
+        "annotations.regions.opacity",
+        "Annotation region opacity, 0 to 1",
+        Input::Decimal,
+    ),
+    (
+        "annotations.multiLane",
+        "Annotations in lanes under the drawing",
+        Input::Flag(false),
+    ),
+    (
+        "annotations.clustering",
+        "Join annotations close together",
+        Input::Choice(&[("", "No"), ("1", "Yes")]),
+    ),
+];
+
+const TIMED: &[Spec] = &[
+    (
+        "orientation",
+        "Time runs",
+        Input::Choice(&[
+            ("auto", "Across"),
+            ("horizontal", "Always across"),
+            ("vertical", "Down"),
+        ]),
+    ),
+    ("timezone", "Time zones the axis is also written in", Input::List),
+    (
+        "disableKeyboardEvents",
+        "No arrow keys on the drawing",
+        Input::Flag(false),
+    ),
+    (
+        "timeCompare.timeCompare",
+        "Offer to compare with an earlier period",
+        Input::Flag(false),
+    ),
+    (
+        "timeCompare.colorMode",
+        "Colour of a change against the earlier period",
+        Input::Choice(&[
+            ("standard", "A rise is good"),
+            ("inverted", "A rise is bad"),
+            ("same_as_value", "As the series"),
+        ]),
+    ),
+];
+
+const AXIS: &[Spec] = &[
+    (
+        "fieldConfig.defaults.custom.axisPlacement",
+        "Axis",
+        Input::Choice(&[("auto", "Left"), ("right", "Right"), ("hidden", "Hidden")]),
+    ),
+    ("fieldConfig.defaults.custom.axisLabel", "Axis label", Input::Text),
+    (
+        "fieldConfig.defaults.custom.axisSoftMin",
+        "Scale reaches at least down to",
+        Input::Decimal,
+    ),
+    (
+        "fieldConfig.defaults.custom.axisSoftMax",
+        "Scale reaches at least up to",
+        Input::Decimal,
+    ),
+    (
+        "fieldConfig.defaults.custom.axisCenteredZero",
+        "Zero in the middle",
+        Input::Flag(false),
+    ),
+    (
+        "fieldConfig.defaults.custom.axisWidth",
+        "Width of the axis, in pixels",
+        Input::Number,
+    ),
+    (
+        "fieldConfig.defaults.custom.axisGridShow",
+        "Grid lines",
+        Input::Flag(true),
+    ),
+    (
+        "fieldConfig.defaults.custom.axisBorderShow",
+        "Line along the axis",
+        Input::Flag(false),
+    ),
+    (
+        "fieldConfig.defaults.custom.axisColorMode",
+        "Colour of the axis",
+        Input::Choice(&[("text", "As the text"), ("series", "As the series")]),
+    ),
+    (
+        "fieldConfig.defaults.custom.hideFrom.viz",
+        "Hide in the drawing",
+        Input::Flag(false),
+    ),
+    (
+        "fieldConfig.defaults.custom.hideFrom.legend",
+        "Hide in the legend",
+        Input::Flag(false),
+    ),
+    (
+        "fieldConfig.defaults.custom.hideFrom.tooltip",
+        "Hide on hover",
+        Input::Flag(false),
+    ),
+];
+
+/// The number settings of the kinds drawn over numbers.
+const FIELD: &[Spec] = &[
+    ("fieldConfig.defaults.decimals", "Decimals", Input::Number),
+    ("fieldConfig.defaults.min", "Lowest value of the scale", Input::Decimal),
+    ("fieldConfig.defaults.max", "Highest value of the scale", Input::Decimal),
+];
+
+/// How the lines and points of trend and XY chart are drawn, unless the panel already says.
+const POINTS: &[Spec] = &[
+    (
+        "fieldConfig.defaults.custom.show",
+        "Drawn as",
+        Input::Choice(&[("points", "Points"), ("lines", "Lines"), ("points+lines", "Both")]),
+    ),
+    (
+        "fieldConfig.defaults.custom.pointShape",
+        "Point shape",
+        Input::Choice(&[
+            ("", "One per series"),
+            ("circle", "Circle"),
+            ("square", "Square"),
+            ("triangle", "Triangle"),
+            ("diamond", "Diamond"),
+        ]),
+    ),
+    (
+        "fieldConfig.defaults.custom.pointSize.fixed",
+        "Point size",
+        Input::Number,
+    ),
+    (
+        "fieldConfig.defaults.custom.lineStyle.fill",
+        "Line style",
+        Input::Choice(&[
+            ("", "One per series"),
+            ("solid", "Solid"),
+            ("dash", "Dashed"),
+            ("dot", "Dotted"),
+        ]),
+    ),
+    ("fieldConfig.defaults.custom.lineWidth", "Line width", Input::Number),
+];
+
 /// Every kind that writes numbers says how they are named.
 const NAMED: &[Spec] = &[("fieldConfig.defaults.displayName", "Name of the values", Input::Text)];
 
@@ -1178,7 +1390,52 @@ fn boxes(kind: &str) -> impl Iterator<Item = &'static Spec> {
         "timeseries" | "barchart" | "stat" | "gauge" | "bargauge" | "piechart" | "table" | "state-timeline" => NAMED,
         _ => &[],
     };
-    specs(kind).iter().chain(values).chain(named)
+    // A kind that gets one of these is added here, not given boxes of its own.
+    let legend: &[Spec] = match kind {
+        "timeseries" | "trend" | "candlestick" | "xychart" | "barchart" => LEGEND,
+        _ => &[],
+    };
+    let tooltip: &[Spec] = match kind {
+        "timeseries" | "trend" | "candlestick" | "xychart" | "barchart" => TOOLTIP,
+        _ => &[],
+    };
+    let axis: &[Spec] = match kind {
+        "timeseries" | "trend" | "candlestick" | "xychart" | "barchart" => AXIS,
+        _ => &[],
+    };
+    let field: &[Spec] = match kind {
+        "candlestick" | "xychart" => FIELD,
+        _ => &[],
+    };
+    let drawn: &[Spec] = match kind {
+        "xychart" => POINTS,
+        _ => &[],
+    };
+    let marked: &[Spec] = match kind {
+        "timeseries" | "candlestick" => ANNOTATIONS,
+        _ => &[],
+    };
+    let timed: &[Spec] = match kind {
+        "timeseries" => TIMED,
+        _ => &[],
+    };
+    // A trend is drawn by the chart over time and takes what that one takes.
+    let over: &[Spec] = match kind {
+        "trend" => specs("timeseries"),
+        _ => &[],
+    };
+    specs(kind)
+        .iter()
+        .chain(over)
+        .chain(marked)
+        .chain(timed)
+        .chain(field)
+        .chain(drawn)
+        .chain(values)
+        .chain(named)
+        .chain(legend)
+        .chain(tooltip)
+        .chain(axis)
 }
 
 struct Field {
@@ -1378,6 +1635,11 @@ pub(super) fn drawn_value(kind: &str, id: &str, typed: &str) -> Option<Value> {
 }
 
 /// Writes the boxes into `options`, only when they were drawn for the kind now chosen.
+fn quiet(path: &str) -> bool {
+    let mut shared = [LEGEND, TOOLTIP, AXIS, ANNOTATIONS, TIMED].into_iter().flatten();
+    path.ends_with(".showValues") || shared.any(|spec| spec.0 == path)
+}
+
 pub fn apply(panel: &mut Value, form: &HashMap<String, String>) {
     let kind = panel["type"].as_str().unwrap_or_default().to_owned();
     if form.get("o-kind") != Some(&kind) {
@@ -1397,8 +1659,9 @@ pub fn apply(panel: &mut Value, form: &HashMap<String, String>) {
         let typed = form.get(&format!("o.{path}")).map(|v| v.trim()).unwrap_or_default();
         // A box left at its default adds nothing to a panel that never had the setting.
         let default = match input {
-            // A cleared checkbox is an answer, so it is always written.
-            Input::Flag(_) => false,
+            // A cleared checkbox is an answer, so it is written. The shared switches are many, so
+            // those only when they differ from what the panel does anyway.
+            Input::Flag(default) => quiet(path) && typed.is_empty() != *default,
             Input::Choice(choices) => typed.is_empty() || choices.first().is_some_and(|c| c.0 == typed),
             _ => typed.is_empty(),
         };
@@ -1478,6 +1741,7 @@ mod tests {
             ("o-kind", "timeseries"),
             ("o.fieldConfig.defaults.custom.stacking.mode", "percent"),
             ("o.fieldConfig.defaults.custom.drawStyle", "line"),
+            ("o.fieldConfig.defaults.custom.axisGridShow", "on"),
             ("o.fieldConfig.defaults.min", "-1.5"),
         ]
         .map(|(k, v)| (k.to_owned(), v.to_owned()))
@@ -1485,7 +1749,7 @@ mod tests {
         apply(&mut panel, &sent);
         assert_eq!(
             panel["fieldConfig"]["defaults"],
-            json!({ "custom": { "axisCenteredZero": false, "spanNulls": false, "stacking": { "mode": "percent" } }, "min": -1.5 })
+            json!({ "custom": { "spanNulls": false, "stacking": { "mode": "percent" } }, "min": -1.5 })
         );
         let mut stat = json!({ "type": "stat" });
         let sent: HashMap<String, String> = [("o-kind", "stat"), ("o.reduceOptions.calcs.0", "max")]
