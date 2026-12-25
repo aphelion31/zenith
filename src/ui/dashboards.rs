@@ -1074,6 +1074,25 @@ pub(super) async fn draw_marked(
     pool: PgPool,
     org_id: i64,
     account: (i64, String),
+    panel: Value,
+    range: Range,
+    id: String,
+    shown: (&[Event], &table::Page),
+) -> PanelView {
+    // A page without an address of its own, such as a public dashboard, has no session to read
+    // uploaded pictures with, so they come inside it.
+    let alone = shown.1.root.is_none();
+    let mut view = draw_panel(pool.clone(), org_id, account, panel, range, id, shown).await;
+    if alone {
+        view.html = files::inline(&pool, org_id, view.html, false).await;
+    }
+    view
+}
+
+async fn draw_panel(
+    pool: PgPool,
+    org_id: i64,
+    account: (i64, String),
     mut panel: Value,
     range: Range,
     id: String,
@@ -2311,10 +2330,11 @@ fn apply(panel: &mut Value, form: &HashMap<String, String>, sources: &[Source]) 
     queries::apply(panel, form, sources);
 }
 
-/// Lists the uploaded pictures under the options of a kind that draws them.
+/// Offers the uploaded pictures where a panel of this kind takes one.
 async fn offer_pictures(form: &mut Editor, pool: &PgPool, org_id: i64) {
     if ["canvas", "text", "geomap"].contains(&form.kind.as_str()) {
-        form.options += &files::offered(pool, org_id).await;
+        let root = form.shell.base.url("");
+        form.options = files::pickers(pool, org_id, &root, &form.options, form.kind == "text").await;
     }
 }
 
@@ -2565,6 +2585,8 @@ async fn edit(
     }
     // Kept for the form drawn again after a save that was refused.
     let (org_id, files_pool) = (me.org_id, pool.clone());
+    let mut form = form;
+    files::picked(&mut form);
     let action = form.get("action").map(String::as_str).unwrap_or_default();
     let chosen = form
         .get("library_panel")

@@ -7,7 +7,7 @@ use askama::Template;
 
 use super::{Panel, field_name};
 use crate::{
-    frame::Values,
+    frame::{Frame, Values},
     ui::{chart::clock, options::Options},
 };
 
@@ -38,6 +38,20 @@ struct View<'a> {
     opacity: f64,
     cut: bool,
     more_rows: bool,
+}
+
+/// The moments of the columns that are drawn, in milliseconds.
+pub(in crate::ui) fn times(frames: &[(String, Frame)]) -> Vec<i64> {
+    let all: BTreeSet<i64> = frames
+        .iter()
+        .flat_map(|(_, frame)| &frame.fields)
+        .filter_map(|field| match &field.values {
+            Values::Time(t) => Some(t),
+            _ => None,
+        })
+        .flat_map(|t| t.iter().flatten().copied())
+        .collect();
+    all.into_iter().rev().take(MAX_COLUMNS).rev().collect()
 }
 
 pub fn draw(panel: &Panel) -> askama::Result<String> {

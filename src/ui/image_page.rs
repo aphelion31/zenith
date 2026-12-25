@@ -209,6 +209,25 @@ fn waterfall(out: &mut String, html: &str, (x, y, w, h): (f64, f64, f64, f64)) -
     !spans.is_empty()
 }
 
+/// The width of the y axis of a plot drawn for this area.
+fn axis_width(html: &str) -> f64 {
+    // The page gives the width in em, a letter here is 12 pixels high.
+    svg_of(html, "y-axis")
+        .and_then(|(tag, _)| attr(tag, "width")?.strip_suffix("em")?.parse::<f64>().ok())
+        .map_or(48.0, |em| (em * 12.0).max(48.0))
+}
+
+/// Where the columns of a candlestick or status history picture are, as (x, y, width, height).
+pub fn time_area(kind: &str, html: &str, (x, y, w, h): (f64, f64, f64, f64)) -> (f64, f64, f64, f64) {
+    if kind == "status-history" {
+        let rows = html.split("<tr>").skip(2).count();
+        let each = (h / rows.max(1) as f64).clamp(2.0, 32.0);
+        return (x + 90.0, y, (w - 90.0).max(1.0), each * rows as f64);
+    }
+    let left = axis_width(html) + 8.0;
+    (x + left, y, w - left, (h - 44.0).max(1.0))
+}
+
 /// Draws what the page wrote for a panel of this kind, false when there is nothing to show.
 pub fn draw(out: &mut String, kind: &str, title: &str, html: &str, paint: &Paint, area: (f64, f64, f64, f64)) -> bool {
     let (x, y, w, h) = area;
@@ -216,10 +235,7 @@ pub fn draw(out: &mut String, kind: &str, title: &str, html: &str, paint: &Paint
     let drawn = match kind {
         "trend" | "xychart" | "candlestick" => {
             let height = (h - 44.0).max(1.0);
-            // The page gives the width in em, a letter here is 12 pixels high.
-            let axis = svg_of(html, "y-axis")
-                .and_then(|(tag, _)| attr(tag, "width")?.strip_suffix("em")?.parse::<f64>().ok())
-                .map_or(48.0, |em| (em * 12.0).max(48.0));
+            let axis = axis_width(html);
             let left = axis + 8.0;
             let drawn = place(&mut body, html, "canvas", (x + left, y, w - left, height));
             if drawn {

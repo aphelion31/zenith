@@ -155,6 +155,10 @@ pub(super) fn image_source(value: &str, root: Option<&str>) -> Option<String> {
     if value.starts_with("data:image/") {
         return (value.len() <= 100_000).then(|| value.to_owned());
     }
+    // Without an address of its own the page has the bytes of an uploaded file put into it.
+    if root.is_none() && value.starts_with("/files/") {
+        return Some(value.to_owned());
+    }
     let own = value.starts_with('/') && !value.starts_with("//") && !value.contains('\\');
     root.filter(|_| own).map(|root| format!("{root}{value}"))
 }
