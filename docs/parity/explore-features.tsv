@@ -1,0 +1,73 @@
+# Documented features of the Explore page. state: done (nothing missing and a test passes), todo, n/a (note says why).
+# area	feature	state	note
+page	several queries in one run	todo	one query per page today
+page	a source for each query (mixed)	todo	one source per page today
+page	hide a query without removing it	todo	
+page	split view with two panes	todo	
+page	time ranges of both panes linked	todo	
+page	content outline	todo	
+page	time zone and fiscal year of the range	todo	the page uses the zone of the account
+page	automatic refresh	todo	
+page	address with panes, schemaVersion and orgId	todo	addresses built by other tools open an empty page
+page	short link	todo	short links exist for dashboards only
+page	short link with absolute times	todo	
+page	open the queries of a dashboard panel	todo	
+page	add to a dashboard	todo	adds one query to an existing dashboard, not to a new one
+page	add to a notebook	todo	
+inspector	statistics of the run	todo	
+inspector	raw request and answer	todo	
+inspector	data as JSON, panel data and frames	todo	
+inspector	data as a table, frame by frame	todo	
+inspector	series joined by time	todo	
+inspector	formatted values on and off	todo	
+inspector	CSV file, also for Excel	todo	
+inspector	errors of the run	todo	errors stand above the result today
+inspector	log lines as a text file	todo	offered above the result, not from the inspector
+inspector	trace as a file (Jaeger, Zipkin, OTLP)	todo	
+history	run a query again	todo	works for the first query of an entry only
+history	comment on a query	todo	the API has it, the page does not
+history	copy the text of a query	todo	
+history	copy a short link to a query	todo	
+history	delete a query	todo	works, no test names it yet
+history	star a query	todo	works, no test names it yet
+history	add an entry to the saved queries	todo	
+history	oldest or newest first	todo	the API has it, the page does not
+history	search queries and comments	todo	the API has it, the page does not
+history	filter by several sources	todo	the API has it, the page does not
+history	filter by date	todo	the API has it, the page does not
+history	starred queries first by choice	todo	read from the preferences, no box on the page
+history	unstarred queries go after two weeks	todo	nothing deletes them
+logs	volume from the source (Loki, Elasticsearch)	todo	
+logs	volume counted from the shown lines	todo	
+logs	more lines when scrolled to the end	todo	
+logs	oldest or newest first	todo	panel option, no control on the page
+logs	search in the shown lines	todo	
+logs	deduplication (exact, numbers, signature)	todo	panel option, no control on the page
+logs	filter by level	todo	
+logs	time stamps off, milliseconds, nanoseconds	todo	
+logs	wrap lines, JSON on several lines	todo	panel option, no control on the page
+logs	highlighting on and off	todo	panel option, no control on the page
+logs	small or large font	todo	
+logs	undo escaped newlines	todo	
+logs	download as text, JSON, CSV	todo	works, no test names it yet
+logs	number of lines, common labels, bytes read	todo	bytes read are missing
+logs	words of the query highlighted	todo	
+logs	details with filter for and filter out	todo	
+logs	choose the fields shown in the list	todo	
+logs	statistics of a field	todo	
+logs	fields grouped by type (Loki)	todo	
+logs	details below the line or at the side	todo	
+logs	lines around a line	todo	
+logs	copy a line	todo	
+logs	link to a line	todo	
+logs	live tail with pause, clear and stop	todo	
+logs	sample lines under a metric query (Loki)	todo	
+logs	keep labels when the source changes to logs	todo	
+traces	header with name, start, duration, services	todo	number of spans and duration are shown
+traces	overview strip to choose a part of the trace	todo	
+traces	attributes, events and links of a span	todo	attributes and events are shown, not checked against the docs
+traces	span filters on the page	todo	panel option, no control on the page
+traces	previous and next match	todo	
+traces	node graph of the trace	todo	the panel kind exists, Explore does not offer it
+traces	service graph	todo	
+correlations	create one from a result	todo	made under Sources only
