@@ -3051,7 +3051,7 @@ Old search: at most	Búsqueda antigua: máximo
 Metrics over	Métricas sobre
 Each step	Cada paso
 The whole range	Todo el intervalo
-Metrics: most exemplars	Métricas: máximo de ejemplares
+Most exemplars of a metric	Métricas: máximo de ejemplares
 Service map: selector, such as {client="api"}	Mapa de servicios: selector, como {client="api"}
 Service map: with namespaces	Mapa de servicios: con espacios de nombres
 Service map: native histograms	Mapa de servicios: histogramas nativos

@@ -3043,7 +3043,7 @@ Old search: at most	旧検索: 最大
 Metrics over	メトリクスの対象
 Each step	各ステップ
 The whole range	期間全体
-Metrics: most exemplars	メトリクス: 最大エグゼンプラー数
+Most exemplars of a metric	メトリクス: 最大エグゼンプラー数
 Service map: selector, such as {client="api"}	サービスマップ: セレクター（例: {client="api"}）
 Service map: with namespaces	サービスマップ: 名前空間を含める
 Service map: native histograms	サービスマップ: ネイティブヒストグラム

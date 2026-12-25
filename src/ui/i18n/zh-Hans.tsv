@@ -3043,7 +3043,7 @@ Old search: at most	旧版搜索：最长
 Metrics over	指标范围
 Each step	每个步长
 The whole range	整个时间范围
-Metrics: most exemplars	指标：最多示例数据点
+Most exemplars of a metric	指标：最多示例数据点
 Service map: selector, such as {client="api"}	服务拓扑图：选择器，例如 {client="api"}
 Service map: with namespaces	服务拓扑图：包含命名空间
 Service map: native histograms	服务拓扑图：原生直方图

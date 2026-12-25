@@ -477,7 +477,7 @@ influxdb	groupBy	done		"time(1m)"	{}
 influxdb	adhocFilters	done		"\"h\" = 'a'"	{}
 postgres	rawSql	done		"SELECT 2 AS value"	{}
 postgres	format=table	n/a	the answer without the key, so choosing it changes nothing
-postgres	format	done		"time_series"	{}
+postgres	format=time_series	n/a	follows the kind of panel, the editor sets it when saving
 postgres	sql.table	n/a	the builder state behind rawSql, which is what runs and what is edited
 postgres	sql.columns	n/a	the builder state behind rawSql, which is what runs and what is edited
 postgres	sql.where	n/a	the builder state behind rawSql, which is what runs and what is edited

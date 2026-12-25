@@ -435,7 +435,7 @@ const TEMPO: &[Field] = &[
         "Metrics over",
         Choice(&[("", "Each step"), ("instant", "The whole range")]),
     ),
-    ("exemplars", "Metrics: most exemplars", Number),
+    ("exemplars", "Most exemplars of a metric", Number),
     (
         "serviceMapQuery",
         "Service map: selector, such as {client=\"api\"}",

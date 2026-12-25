@@ -3171,7 +3171,7 @@ Old search: at most	Alte Suche: höchstens
 Metrics over	Metriken über
 Each step	Jeden Schritt
 The whole range	Den ganzen Zeitraum
-Metrics: most exemplars	Metriken: höchstens Exemplare
+Most exemplars of a metric	Metriken: höchstens Exemplare
 Service map: selector, such as {client="api"}	Servicekarte: Selektor, etwa {client="api"}
 Service map: with namespaces	Servicekarte: mit Namespaces
 Service map: native histograms	Servicekarte: native Histogramme

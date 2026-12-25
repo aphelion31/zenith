@@ -3210,7 +3210,7 @@ Old search: at most	Pencarian lama: maksimal
 Metrics over	Metrik atas
 Each step	Tiap langkah
 The whole range	Seluruh rentang
-Metrics: most exemplars	Metrik: eksemplar terbanyak
+Most exemplars of a metric	Metrik: eksemplar terbanyak
 Service map: selector, such as {client="api"}	Peta layanan: pemilih, misalnya {client="api"}
 Service map: with namespaces	Peta layanan: dengan namespace
 Service map: native histograms	Peta layanan: histogram native

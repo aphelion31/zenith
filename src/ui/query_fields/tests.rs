@@ -364,7 +364,10 @@ async fn every_done_query_field_has_a_box_and_an_effect(pool: PgPool) {
         }
         let (kind, path) = (columns[0], columns[1]);
         let mut boxes = fields(kind).iter().chain(variable_fields(kind));
-        assert!(boxes.any(|field| field.0 == path), "no box: {line}");
+        if !boxes.any(|field| field.0 == path) {
+            idle.push(format!("no box: {line}"));
+            continue;
+        }
         if !sources.contains_key(kind) {
             sources.insert(kind.to_owned(), made_source(&pool, kind, &url).await);
         }
