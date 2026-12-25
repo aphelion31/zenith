@@ -1,0 +1,2892 @@
+# Japanese. Lines of English<TAB>Japanese; {} stands for a value, {2} for the second one.
+# Templates
+Admin | Zenith	管理 | Zenith
+Admin	管理
+People	ユーザー
+Who can open this org, and their roles.	この組織を開けるユーザーとそのロール。
+Teams	チーム
+Groups of people that share access.	アクセス権を共有するユーザーのグループ。
+Service accounts	サービスアカウント
+Tokens for scripts and other programs.	スクリプトなどのプログラム用トークン。
+Org settings	組織の設定
+Name, address and what people see by default.	名前、住所、既定の表示内容。
+Custom roles	カスタムロール
+Extra permissions for chosen people and teams.	選んだユーザーやチームへの追加権限。
+Reports	レポート
+Dashboard data sent by mail, on a schedule.	ダッシュボードのデータをスケジュールに沿ってメール送信します。
+Repositories	リポジトリ
+Dashboards read from Git on a schedule.	スケジュールに沿って Git から読み込むダッシュボード。
+Advisor	アドバイザー
+Finds what is broken or forgotten in this org.	この組織で壊れているもの、忘れられたものを見つけます。
+Custom APIs	カスタム API
+Kinds of objects this org declares for itself.	この組織が独自に宣言するオブジェクトの種類。
+Secrets	シークレット
+Secure values and the Vault they may live in.	セキュア値と、その保管先にできる Vault。
+This server	このサーバー
+Accounts	アカウント
+Everyone who can sign in, their orgs and limits.	サインインできる全員と、その組織および制限。
+Orgs	組織
+Create, rename, fill and delete orgs.	組織の作成、名前変更、登録、削除。
+Statistics	統計
+How much is stored and who was here.	保存量と利用者。
+Settings	設定
+What the environment set at start.	起動時に環境で設定された内容。
+Support bundle	サポートバンドル
+A file with the version, statistics and settings, to attach to a fault report. No passwords or tokens.	障害報告に添付する、バージョン、統計、設定をまとめたファイル。パスワードとトークンは含みません。
+Back to service accounts	サービスアカウントに戻る
+Copy this token now. Zenith cannot show it again.	このトークンを今コピーしてください。Zenith は再表示できません。
+Tokens	トークン
+No tokens, so nothing can sign in as this account.	トークンがないため、このアカウントではサインインできません。
+Expired	期限切れ
+Ends {}	期限 {}
+No end	無期限
+Last used {}	最終使用 {}
+Never used	未使用
+Revoke	取り消す
+New token name	新しいトークン名
+Works for	有効期間
+Create token	トークンを作成
+Name	名前
+Role	ロール
+Disabled, its tokens stop working	無効。トークンは使えません
+Save	保存
+Delete this service account	このサービスアカウントを削除
+Its tokens stop working at once.	トークンはただちに使えなくなります。
+Delete {}	{} を削除
+Delete service account	サービスアカウントを削除
+Service accounts | Zenith	サービスアカウント | Zenith
+Back to admin	管理に戻る
+No service accounts yet. Create one for each script or program that calls Zenith, then give it a token.	サービスアカウントはまだありません。Zenith を呼び出すスクリプトやプログラムごとに作成し、トークンを発行してください。
+Tokens: {}	トークン: {}
+Disabled	無効
+New service account	新しいサービスアカウント
+Create service account	サービスアカウントを作成
+Advisor | Zenith	アドバイザー | Zenith
+Run again	再実行
+Run checks	チェックを実行
+Nothing to fix.	修正するものはありません。
+The checks look for data sources that do not answer, dashboards without their data source, rules that fail, notifications that do not arrive and unused tokens. They change nothing.	応答しないデータソース、データソースのないダッシュボード、失敗するルール、届かない通知、未使用のトークンを調べます。何も変更しません。
+Org settings | Zenith	組織の設定 | Zenith
+Org name	組織名
+Save name	名前を保存
+Defaults for members	メンバーの既定値
+Theme	テーマ
+Language	言語
+Time zone, such as utc or Asia/Jakarta	タイムゾーン (例: utc、Asia/Jakarta)
+Week starts on	週の開始日
+Home dashboard uid	ホームダッシュボードの UID
+Save defaults	既定値を保存
+Address	住所
+Save address	住所を保存
+Limits	制限
+-1 means no limit.	-1 は無制限です。
+Used: {}	使用中: {}
+Limit of {}	{} の上限
+Set	設定する
+Back to custom roles	カスタムロールに戻る
+Shown as	表示名
+Description	説明
+Permissions, one per line: action, then an optional scope	権限 (1 行に 1 つ: アクション、続けて任意のスコープ)
+Actions a role can give	ロールが付与できるアクション
+Save role	ロールを保存
+Who has it	付与先
+Save holders	付与先を保存
+Delete this role	このロールを削除
+Everyone who has it loses these permissions.	このロールを持つ全員が権限を失います。
+Delete role	ロールを削除
+Custom roles | Zenith	カスタムロール | Zenith
+A custom role adds permissions on top of Viewer, Editor or Admin.	カスタムロールは Viewer、Editor、Admin に権限を追加します。
+No custom roles. Most orgs need none.	カスタムロールはありません。ほとんどの組織では不要です。
+Every org	すべての組織
+New role	新しいロール
+teams:read	teams:read
+Create role	ロールを作成
+Back to accounts	アカウントに戻る
+, superadmin	、スーパー管理者
+, disabled	、無効
+Last seen {}.	最終アクセス {}。
+Never seen.	アクセスなし。
+Not a member of any org. Add this email on an org's page.	どの組織のメンバーでもありません。組織のページでこのメールアドレスを追加してください。
+Access	アクセス権
+Enable account	アカウントを有効化
+Disable account	アカウントを無効化
+Delete this account	このアカウントを削除
+It leaves every org. What it created stays.	すべての組織から外れます。作成したものは残ります。
+Delete account	アカウントを削除
+Accounts | Zenith	アカウント | Zenith
+Find by name or email	名前かメールアドレスで検索
+Find	検索
+No account matches.	一致するアカウントはありません。
+Superadmin	スーパー管理者
+Pages	ページ
+Previous page	前のページ
+Next page	次のページ
+Add an account	アカウントを追加
+For someone who has not opened Zenith yet. They join this org as a Viewer and sign in through Orbit.	まだ Zenith を開いていないユーザー向けです。Viewer としてこの組織に参加し、Orbit 経由でサインインします。
+Email	メールアドレス
+Add account	アカウントを追加
+Back to orgs	組織に戻る
+Members	メンバー
+Nobody is a member yet. Add someone below.	メンバーはまだいません。下で追加してください。
+Role of {}	{} のロール
+Set role	ロールを設定
+Remove	削除
+Add by email	メールアドレスで追加
+Add person	ユーザーを追加
+Switch to another org to delete this one.	この組織を削除するには別の組織に切り替えてください。
+Delete this org	この組織を削除
+Its dashboards, sources, alert rules, teams and service accounts are deleted for good. People stay.	ダッシュボード、データソース、アラートルール、チーム、サービスアカウントは完全に削除されます。ユーザーは残ります。
+Delete org	組織を削除
+Orgs | Zenith	組織 | Zenith
+New org	新しい組織
+Create org	組織を作成
+Nothing optional is set, the defaults apply.	任意の設定はありません。既定値が適用されます。
+Back to teams	チームに戻る
+This team has no members yet.	このチームにはまだメンバーがいません。
+Team admin	チーム管理者
+Make member	メンバーにする
+Make team admin	チーム管理者にする
+Add a person of this org	この組織のユーザーを追加
+Add member	メンバーを追加
+Language of members who chose none	言語を未選択のメンバーの言語
+Save language	言語を保存
+Shared email, if it has one	共有メールアドレス (ある場合)
+Save team	チームを保存
+Delete this team	このチームを削除
+Its people stay in the org. Access given to the team ends.	ユーザーは組織に残ります。チームに付与されたアクセス権はなくなります。
+Delete team	チームを削除
+Teams | Zenith	チーム | Zenith
+No teams yet. A team gives several people the same access to folders and dashboards.	チームはまだありません。チームを使うと複数のユーザーにフォルダーとダッシュボードの同じアクセス権を与えられます。
+Members: {}	メンバー: {}
+New team	新しいチーム
+Create team	チームを作成
+People | Zenith	ユーザー | Zenith
+Nobody is a member of this org yet.	この組織にはまだメンバーがいません。
+No member matches.	一致するメンバーはいません。
+Add a person	ユーザーを追加
+They must have opened Zenith once. A superadmin can create the account before that.	対象者は一度 Zenith を開いている必要があります。スーパー管理者は事前にアカウントを作成できます。
+Alertmanagers | Zenith	Alertmanager | Zenith
+Alertmanagers	Alertmanager
+Alerts are handled by	アラートの処理先
+With external only and no Alertmanager switched on, Zenith's policies keep notifying.	外部のみで有効な Alertmanager がない場合、Zenith のポリシーが通知を続けます。
+No Alertmanager data source yet. Add one under data sources, then switch it on here.	Alertmanager データソースはまだありません。データソースで追加してから、ここで有効にしてください。
+, receives alerts	、アラートを受信
+Configuration	設定
+of {}	{} の
+Stop sending	送信を停止
+to {}	{} へ
+Send alerts	アラートを送信
+Keep its notification settings here	通知設定をここで保持する
+Every 5 minutes the contact points, mute timings and routes of one Mimir or Cortex Alertmanager are imported again. What the last import made is replaced, so change it there, not here.	5 分ごとに、1 つの Mimir または Cortex の Alertmanager のコンタクトポイント、ミュートタイミング、ルートを再インポートします。前回のインポート内容は置き換えられるため、変更はここではなく元で行ってください。
+Alertmanager	Alertmanager
+None, do not import	なし (インポートしない)
+sent to {}	{} へ送信
+Since	開始
+Silenced	サイレンス中
+Silence	サイレンス
+Settings history | Zenith	設定の履歴 | Zenith
+Notification settings history	通知設定の履歴
+Contact points, policy trees, mute timings and templates as they were after each change. The last 100 are kept.	各変更後のコンタクトポイント、ポリシーツリー、ミュートタイミング、テンプレート。直近 100 件を保持します。
+Nothing was changed yet.	まだ変更はありません。
+Saved	保存日時
+Contact points	コンタクトポイント
+Named trees	名前付きツリー
+Mute timings	ミュートタイミング
+Templates	テンプレート
+Restore	復元
+Current	現在
+Yes, replace the current settings	はい、現在の設定を置き換える
+New contact point	新しいコンタクトポイント
+Edit contact point	コンタクトポイントを編集
+| Zenith	| Zenith
+Type	種類
+Show fields	項目を表示
+A stored credential shows as hidden characters. Leave it to keep it, type to replace it.	保存済みの認証情報は伏せ字で表示されます。そのままなら保持し、入力すると置き換えます。
+Do not send a message when the alert resolves	アラート解決時にメッセージを送らない
+Save contact point	コンタクトポイントを保存
+Contact points | Zenith	コンタクトポイント | Zenith
+No contact point yet, so alerts have nowhere to go.	コンタクトポイントがないため、アラートの送り先がありません。
+Add one, then pick it in a rule or a notification policy.	追加してから、ルールか通知ポリシーで選択してください。
+An editor of this org can add one.	この組織の編集者が追加できます。
+Edit	編集
+{} of {}	{} / {}
+Send test	テスト送信
+to {} of {}	{} / {} へ
+Delete	削除
+Yes, delete it	はい、削除する
+Add another destination to {}	{} に送信先を追加
+New rule	新しいルール
+Edit rule	ルールを編集
+All alerts	すべてのアラート
+Back to the rule	ルールに戻る
+Preview	プレビュー
+Past data	過去のデータ
+The alert state would not have changed.	アラートの状態は変わらなかったはずです。
+Time	時刻
+Series	系列
+Change	変化
+{} to {}	{} から {}
+The queries returned nothing.	クエリの結果は空でした。
+Query	クエリ
+Value	値
+Result	結果
+Would alert	アラートになる
+Title	タイトル
+Queries and condition	クエリと条件
+Each box is a query or an expression on an earlier box. Set a box to Not used to remove it.	各ボックスはクエリか、前のボックスに対する式です。削除するには「使用しない」にします。
+Source	ソース
+Query, formula or input box. Profiles are written as type{labels}	クエリ、数式、入力のボックス。プロファイルは type{labels} の形式で書きます
+More of this query	このクエリの詳細
+Look back, or resample step, such as 10m	遡る期間、または再サンプリング間隔 (例: 10m)
+The window ends this long before now, empty for now	期間の終端を現在よりこの時間だけ前にします。空欄は現在
+Expression settings	式の設定
+Operation	演算
+Reduce with	集約方法
+Threshold is met when the value is	値が次の場合にしきい値を満たす
+Threshold	しきい値
+Second threshold, for ranges	2 つ目のしきい値 (範囲用)
+Recovery threshold, optional. Once firing, it recovers only past this	回復しきい値 (任意)。発報後はこれを超えて初めて回復します
+Second recovery threshold, for ranges	2 つ目の回復しきい値 (範囲用)
+Condition: the box whose result raises the alert when it is not zero	条件: 結果がゼロでないとアラートになるボックス
+How far back to test	テストする過去の期間
+Last hour	過去 1 時間
+Last 6 hours	過去 6 時間
+Last day	過去 1 日
+Last 7 days	過去 7 日
+Test against past data	過去データでテスト
+Evaluation	評価
+Folder	フォルダー
+Or save into a new folder with this name	またはこの名前の新しいフォルダーに保存
+Group. Rules of one group are checked together	グループ。同じグループのルールはまとめて評価されます
+Check the group every	グループの評価間隔
+As the group does now, 1 minute for a new group	グループの現在値、新規グループは 1 分
+Wait this long before firing, such as 5m	発報までの待機時間 (例: 5m)
+Keep firing this long after it recovers	回復後も発報を続ける時間
+When there is no data	データがない場合
+When the query fails	クエリが失敗した場合
+Record the result as a metric instead of alerting	アラートではなく結果をメトリクスとして記録する
+Metric name. Leave empty for an alert rule	メトリクス名。アラートルールの場合は空欄
+Store it in	保存先
+Notification	通知
+Contact point	コンタクトポイント
+How this contact point is told. Used only with a contact point of the rule's own	このコンタクトポイントへの通知方法。ルール専用のコンタクトポイントにのみ使います
+Policy tree, used when the notification policies are followed	ポリシーツリー (通知ポリシーに従う場合に使用)
+Labels, one name=value per line	ラベル (1 行に 1 つ name=value)
+Summary	概要
+Runbook address	ランブックのアドレス
+Other annotations, one name=value per line	その他のアノテーション (1 行に 1 つ name=value)
+Dashboard uid of the panel this rule belongs to	このルールが属するパネルのダッシュボード UID
+Panel id	パネル ID
+Start paused	一時停止で開始
+Save rule	ルールを保存
+Download as YAML	YAML でダウンロード
+Download for Terraform	Terraform 用にダウンロード
+Export alerting | Zenith	アラート設定のエクスポート | Zenith
+Export	エクスポート
+Import a Prometheus rule file	Prometheus のルールファイルをインポート
+Download the setup as a file. YAML and JSON files can be loaded again through provisioning, HCL is for Terraform. Credentials are left out.	設定をファイルとしてダウンロードします。YAML と JSON はプロビジョニングで再読み込みでき、HCL は Terraform 用です。認証情報は含まれません。
+Firing alerts | Zenith	発報中のアラート | Zenith
+Firing alerts	発報中のアラート
+Label matcher	ラベルマッチャー
+team="db"	team="db"
+Hide silenced	サイレンス中を隠す
+Filter	絞り込む
+No firing alert matches.	一致する発報中のアラートはありません。
+Show all	すべて表示
+Nothing fires right now. Alerts show up here when a rule's condition holds for its waiting time.	現在発報中のアラートはありません。ルールの条件が待機時間の間続くとここに表示されます。
+Alertmanager configuration | Zenith	Alertmanager の設定 | Zenith
+Alertmanager configuration	Alertmanager の設定
+Global settings	グローバル設定
+Stored, leave empty to keep	保存済み。空欄なら保持します
+Save global settings	グローバル設定を保存
+Jira receiver	Jira レシーバー
+Receivers now: {}. A name in that list gets this Jira integration next to its others.	現在のレシーバー: {}。一覧にある名前を指定すると、その Jira 連携がほかと並んで追加されます。
+Receiver name	レシーバー名
+Jira address, empty for the global one	Jira のアドレス。空欄はグローバル設定
+Project key	プロジェクトキー
+Issue type	課題タイプ
+User	ユーザー
+API token	API トークン
+Save Jira receiver	Jira レシーバーを保存
+Rule groups | Zenith	ルールグループ | Zenith
+Rule groups	ルールグループ
+Required labels and annotations	必須のラベルとアノテーション
+No group yet. A group is made when you add a rule and name its group.	グループはまだありません。ルールを追加してグループ名を指定すると作成されます。
+Runs one rule after another, recording rules first.	レコーディングルールを先に、ルールを順番に実行します。
+Check every, in seconds	評価間隔 (秒)
+Save interval	間隔を保存
+Run rules side by side	ルールを並行実行
+Run rules one after another	ルールを順番に実行
+, group {}	、グループ {}
+Delete group	グループを削除
+Yes, delete the group and its rules	はい、グループとそのルールを削除する
+Checked every {} seconds.	{} 秒ごとに評価。
+Alert history | Zenith	アラート履歴 | Zenith
+Alert history	アラート履歴
+Rule	ルール
+Any rule	すべてのルール
+Changed to	変化後の状態
+Any change	すべての変化
+To {}	{} へ
+Label	ラベル
+host=db1	host=db1
+From	開始
+now-24h	now-24h
+To	終了
+now	now
+Group by	グループ化
+team, host	team, host
+Activity by group	グループ別のアクティビティ
+Filled means at least one alert is firing, striped means pending. Only alerts that changed state in this time are counted.	塗りつぶしは 1 件以上が発報中、斜線は保留中です。この期間に状態が変わったアラートのみ数えます。
+{}, up to {} active at once	{}、同時に最大 {} 件
+Timeline	タイムライン
+Filled means alerting, striped means pending. The table below says the same in words.	塗りつぶしは発報中、斜線は保留中です。下の表に同じ内容があります。
+No change of state	状態の変化なし
+yet. It shows up here when an alert starts or stops.	アラートが開始または停止するとここに表示されます。
+matches.	が一致します。
+Labels	ラベル
+Was	変更前
+Became	変更後
+Deleted rule	削除されたルール
+Only the newest 500 changes are listed. Narrow the time to see older ones.	最新の 500 件のみ表示します。古いものは期間を絞ってください。
+Import rules | Zenith	ルールのインポート | Zenith
+Import rules	ルールのインポート
+Paste a Prometheus or Mimir rule file, its groups become rules in the folder you name. Or read the rules the data source evaluates itself, where each of its rule files becomes a folder. Folders are created when they do not exist, and nothing is imported when one rule cannot be.	Prometheus か Mimir のルールファイルを貼り付けると、グループが指定フォルダーのルールになります。データソース自身が評価するルールを読み込むこともでき、その場合はルールファイルごとにフォルダーになります。存在しないフォルダーは作成され、1 件でもインポートできないルールがあれば何もインポートしません。
+Prometheus rules	Prometheus ルール
+The rules need a Prometheus or Loki data source to read from. Ask an admin to add one.	ルールには読み取り元の Prometheus か Loki データソースが必要です。管理者に追加を依頼してください。
+Data source the rules read	ルールが読み取るデータソース
+Data source recorded metrics are written to	記録したメトリクスの書き込み先データソース
+The same one	同じもの
+Folder name	フォルダー名
+Rule file, YAML or JSON	ルールファイル (YAML または JSON)
+Import paused, so nothing fires before you have looked	確認するまで発報しないよう、一時停止でインポート
+Import the file	ファイルをインポート
+Import from the data source	データソースからインポート
+Receivers become contact points, time intervals become mute timings, and the route tree is put under your root policy. It takes only the alerts that carry the label below. Nothing existing is replaced, and nothing is imported when one part cannot be.	レシーバーはコンタクトポイントに、時間間隔はミュートタイミングになり、ルートツリーはルートポリシーの下に置かれます。下のラベルを持つアラートだけを扱います。既存のものは置き換えず、一部でもインポートできなければ何もインポートしません。
+Label that picks the imported policy	インポートしたポリシーを選ぶラベル
+source	source
+Its value	その値
+alertmanager	alertmanager
+Configuration, YAML	設定 (YAML)
+Import the configuration	設定をインポート
+Alerts | Zenith	アラート | Zenith
+Alerts	アラート
+Deleted rules	削除されたルール
+Title or label	タイトルかラベル
+State	状態
+Any folder	すべてのフォルダー
+Kind of rule	ルールの種類
+Rules	ルール
+No rule matches.	一致するルールはありません。
+Show all rules	すべてのルールを表示
+No rule yet, so nothing can raise an alert. Add a rule to start watching.	ルールがないためアラートは発生しません。ルールを追加して監視を始めてください。
+No rule yet, so nothing can raise an alert. An editor of a folder can add one.	ルールがないためアラートは発生しません。フォルダーの編集者が追加できます。
+every {}	{} ごと
+Records a metric	メトリクスを記録
+Resume	再開
+Pause	一時停止
+Yes, delete this rule	はい、このルールを削除する
+Firing now	現在発報中
+Nothing fires right now.	現在発報中のものはありません。
+Notification policies | Zenith	通知ポリシー | Zenith
+Notification policies	通知ポリシー
+Earlier versions of the notification settings	通知設定の以前のバージョン
+Policy trees	ポリシーツリー
+Default tree	既定のツリー
+New tree	新しいツリー
+Add tree	ツリーを追加
+Only alerts of rules that name the tree {} go through it.	ツリー {} を指定するルールのアラートだけが通ります。
+An alert goes down the tree to the first policy whose matchers it meets. What a policy leaves open it takes from the one above.	アラートはツリーを下り、マッチャーを満たす最初のポリシーに到達します。ポリシーで未指定の項目は上位から引き継ぎます。
+Policy, level {}	ポリシー (レベル {})
+Every alert	すべてのアラート
+Every remaining alert	残りのすべてのアラート
+inherited	継承
+Grouped by	グループ化
+Silent during	次の間は通知しない
+Sends only during	次の間だけ送信
+After a match	一致した後
+the policies below it in the list are tried too	一覧で下にあるポリシーも試します
+Add policy inside	内側にポリシーを追加
+Move up	上へ移動
+Move down	下へ移動
+Yes, delete it and what is inside	はい、中身ごと削除する
+Delete tree	ツリーを削除
+Yes, delete the tree {}	はい、ツリー {} を削除する
+Reset all policies	すべてのポリシーをリセット
+Yes, go back to the default policy	はい、既定のポリシーに戻す
+New policy	新しいポリシー
+Edit policy	ポリシーを編集
+Edit the top policy	最上位ポリシーを編集
+Matchers, one per line, such as team="db". All of them must hold	マッチャー (1 行に 1 つ、例: team="db")。すべて満たす必要があります
+Same as the policy above	上位ポリシーと同じ
+Group by these labels, separated by commas. Empty inherits	グループ化するラベル (カンマ区切り)。空欄は継承
+Wait before the first message, such as 30s. Empty inherits	最初のメッセージまでの待機時間 (例: 30s)。空欄は継承
+Wait between messages about changes, such as 5m	変更を知らせるメッセージの間隔 (例: 5m)
+Repeat an unchanged message every, such as 4h	変化のないメッセージを繰り返す間隔 (例: 4h)
+Also try the policies below after this one matches	一致後も下のポリシーを試す
+Save policy	ポリシーを保存
+Rule requirements | Zenith	ルールの要件 | Zenith
+Rule requirements	ルールの要件
+An alert rule without these cannot be saved or imported. Rules already stored keep working.	これらがないアラートルールは保存もインポートもできません。保存済みのルールは引き続き動作します。
+Required labels, separated by commas	必須ラベル (カンマ区切り)
+team, severity	team, severity
+Required annotations, separated by commas	必須アノテーション (カンマ区切り)
+summary, runbook_url	summary, runbook_url
+Earlier versions	以前のバージョン
+Alerts of this rule	このルールのアラート
+A paused rule is not checked. Resume it to see alerts.	一時停止中のルールは評価されません。アラートを見るには再開してください。
+No alert yet. They appear after the first check.	アラートはまだありません。最初の評価後に表示されます。
+Queries	クエリ
+, this is the condition	、これが条件です
+Label {}	ラベル {}
+Annotation {}	アノテーション {}
+Notifications sent | Zenith	送信した通知 | Zenith
+Notifications sent	送信した通知
+Any contact point	すべてのコンタクトポイント
+Outcome	結果
+Any outcome	すべての結果
+Arrived	到達
+Failed	失敗
+Nothing was sent in the last 30 days. A message shows up here once an alert reaches a contact point.	過去 30 日間の送信はありません。アラートがコンタクトポイントに届くとここに表示されます。
+No message matches.	一致するメッセージはありません。
+{}, {} alert	{}、アラート {} 件
+Only the newest 200 messages are listed. Filter to see older ones of one contact point.	最新の 200 件のみ表示します。古いものはコンタクトポイントで絞り込んでください。
+New silence	新しいサイレンス
+This silence has ended. Saving it with a later end starts it again.	このサイレンスは終了しています。終了時刻を後にして保存すると再開します。
+Matchers, one per line, such as team="db" or host=~"web.*"	マッチャー (1 行に 1 つ、例: team="db" や host=~"web.*")
+Starts, UTC. Empty means now	開始 (UTC)。空欄は現在
+Ends, UTC. Empty uses the duration	終了 (UTC)。空欄は継続時間を使用
+Duration, such as 2h or 1d	継続時間 (例: 2h、1d)
+Why	理由
+Save silence	サイレンスを保存
+Show matching alerts	一致するアラートを表示
+Firing alerts it matches now	現在一致する発報中のアラート
+None. It still applies to alerts that start later.	なし。後から始まるアラートには適用されます。
+Silences | Zenith	サイレンス | Zenith
+Silences	サイレンス
+No silence yet. A silence holds back notifications for matching alerts for a while, the rules keep being checked.	サイレンスはまだありません。サイレンスは一致するアラートの通知を一定時間止めます。ルールの評価は続きます。
+to	～
+by {}	作成者 {}
+End now	今すぐ終了
+, silence {}	、サイレンス {}
+New rule group	新しいルールグループ
+Edit rule group	ルールグループを編集
+Namespace	ネームスペース
+Rule group, YAML	ルールグループ (YAML)
+Save group	グループを保存
+Edit group	グループを編集
+Source rules | Zenith	データソースのルール | Zenith
+Source rules	データソースのルール
+Rules that Prometheus, Mimir and Loki data sources evaluate themselves.	Prometheus、Mimir、Loki データソース自身が評価するルール。
+No Prometheus or Loki data source is open to you.	利用できる Prometheus か Loki のデータソースはありません。
+New group	新しいグループ
+in {}	{} 内
+No rule groups.	ルールグループはありません。
+Keep a copy that Zenith evaluates	Zenith が評価するコピーを保持する
+Every 5 minutes the rules of one data source are imported below a folder. Imported groups there that the source no longer has are removed, so use a folder only for this.	5 分ごとに 1 つのデータソースのルールをフォルダー配下にインポートします。元になくなったインポート済みグループは削除されるため、専用のフォルダーを使ってください。
+Last synced	最終同期
+Data source	データソース
+None, do not sync	なし (同期しない)
+Alerting	アラート
+New template	新しいテンプレート
+Template. Use it in a contact point field as	テンプレート。コンタクトポイントの項目で次のように使います
+Save template	テンプレートを保存
+Message templates | Zenith	メッセージテンプレート | Zenith
+Message templates	メッセージテンプレート
+No template yet. Contact points use a standard title and text.	テンプレートはまだありません。コンタクトポイントは標準のタイトルと本文を使います。
+Add a template to write your own.	独自に書くにはテンプレートを追加してください。
+New mute timing	新しいミュートタイミング
+It mutes when any box matches. Inside a box every filled field must match, an empty field matches always.	いずれかのボックスが一致するとミュートします。ボックス内は入力した項目がすべて一致する必要があり、空欄は常に一致します。
+Another interval	別の時間帯
+Interval {}	時間帯 {}
+This interval has no limit, so it mutes always.	この時間帯には制限がないため、常にミュートします。
+Times, such as 00:00-09:00, 17:00-24:00	時刻 (例: 00:00-09:00, 17:00-24:00)
+Weekdays, such as saturday, monday:friday	曜日 (例: saturday, monday:friday)
+Days of the month, such as 1:7 or -3:-1	日 (例: 1:7、-3:-1)
+Months, such as may:august	月 (例: may:august)
+Years, such as 2026:2028	年 (例: 2026:2028)
+Time zone, such as Asia/Jakarta. Empty means UTC	タイムゾーン (例: Asia/Jakarta)。空欄は UTC
+Save mute timing	ミュートタイミングを保存
+Mute timings | Zenith	ミュートタイミング | Zenith
+No mute timing yet. Add one for nights or weekends, then pick it in a notification policy.	ミュートタイミングはまだありません。夜間や週末用に追加し、通知ポリシーで選択してください。
+Versions of {}	{} のバージョン
+No deleted rule is kept. A rule shows up here for 30 days after it is deleted, unless the server keeps them for another time.	削除されたルールは保持されていません。サーバーが別の期間を指定しない限り、削除後 30 日間ここに表示されます。
+Deleted	削除日時
+Go back to this	このバージョンに戻す
+Zenith	Zenith
+Skip to content	本文へスキップ
+Main	メイン
+Switch org, current:	組織を切り替える。現在:
+Dark theme	ダークテーマ
+Bookmarks	ブックマーク
+Signed in as	サインイン中:
+Menu and bookmarks	メニューとブックマーク
+Menu and bookmarks | Zenith	メニューとブックマーク | Zenith
+These choices are yours alone, in this org.	この組織でのあなただけの設定です。
+Leave out of the menu	メニューに表示しない
+You can still open these pages through Find.	これらのページは検索から開けます。
+Link under the menu	メニュー下のリンク
+Unit: {}	単位: {}
+No data	データなし
+{} over the period	期間の {}
+Trend of {} over the period	期間の {} の推移
+{} of the period	期間の {}
+at	時刻
+No data for this period	この期間のデータはありません
+, bar chart	、棒グラフ
+, line chart	、折れ線グラフ
+Threshold {}	しきい値 {}
+Times in	時刻のタイムゾーン
+UTC	UTC
+Hatched areas have no data.	斜線の範囲はデータがありません。
+Legend	凡例
+no data	データなし
+Annotations ({})	アノテーション ({})
+Data table	データテーブル
+Category	カテゴリ
+Time (	時刻 (
+Chart samples | Zenith	グラフのサンプル | Zenith
+Chart samples	グラフのサンプル
+Made-up readings that show how Zenith draws data. None of it comes from your systems.	Zenith の描画を示す架空の値です。お使いのシステムのデータではありません。
+Check a dashboard | Zenith	ダッシュボードの確認 | Zenith
+Dashboards	ダッシュボード
+Check a dashboard	ダッシュボードの確認
+See which metrics of a dashboard a Prometheus source does not have, before someone finds the empty panels.	空のパネルが見つかる前に、ダッシュボードのメトリクスのうち Prometheus データソースにないものを確認します。
+This needs a dashboard and a Prometheus source.	ダッシュボードと Prometheus データソースが必要です。
+Dashboard	ダッシュボード
+Check	確認
+{} of {} metrics are there	{} / {} 件のメトリクスがあります
+No panel of this dashboard asks this source for anything.	このダッシュボードのパネルはこのデータソースを参照していません。
+Every metric that {} queries name exists in {}. Metrics picked by a variable are not checked.	{} 件のクエリが指定するメトリクスはすべて {} にあります。変数で選ぶメトリクスは確認しません。
+Panel	パネル
+Missing in {}	{} にないもの
+Panel {}	パネル {}
+Back to custom APIs	カスタム API に戻る
+/api/custom/apis/{}	/api/custom/apis/{}
+Kinds	種類
+No kind yet, so this API holds no objects.	種類がまだないため、この API にはオブジェクトがありません。
+/api/custom/apis/{}/{}	/api/custom/apis/{}/{}
+Declare a kind	種類を宣言
+Kind, letters and digits, such as Runbook	種類 (英数字、例: Runbook)
+Name in addresses, such as runbooks	アドレスで使う名前 (例: runbooks)
+Schema of spec, JSON Schema	spec のスキーマ (JSON Schema)
+Declare kind	種類を宣言する
+Save API	API を保存
+Remove this API	この API を削除
+Remove its kinds first.	先に種類を削除してください。
+Remove {}	{} を削除
+Remove API	API を削除
+Custom APIs | Zenith	カスタム API | Zenith
+An API groups kinds of objects. Each kind has a schema that its objects must fit.	API はオブジェクトの種類をまとめます。各種類にはオブジェクトが従うスキーマがあります。
+No custom API yet.	カスタム API はまだありません。
+New API	新しい API
+Name in addresses: lower case letters, digits and -	アドレスで使う名前: 英小文字、数字、-
+Declare API	API を宣言
+Back to the API	API に戻る
+Kind, letters and digits	種類 (英数字)
+Schema of spec, JSON Schema. Every stored object must fit it	spec のスキーマ (JSON Schema)。保存するオブジェクトはすべてこれに従う必要があります
+Save kind	種類を保存
+Remove this kind	この種類を削除
+Delete its objects first.	先にオブジェクトを削除してください。
+Remove kind	種類を削除
+Time range:	期間:
+Time range	期間
+Choose dates	日付を選択
+From,	開始
+Show	表示
+Refresh:	更新間隔:
+off	オフ
+Off	オフ
+Every {}	{} ごと
+Views	ビュー
+shared	共有
+Save what is shown as	表示内容を名前を付けて保存
+Shared	共有する
+Save view	ビューを保存
+Share	共有
+Link to this time range	この期間へのリンク
+Export as JSON	JSON でエクスポート
+Export in the version 2 schema	バージョン 2 スキーマでエクスポート
+Diagnostics: queries, timings and errors	診断: クエリ、所要時間、エラー
+Picture of the dashboard	ダッシュボードの画像
+Snapshot of what is shown	表示内容のスナップショット
+New alert rule from this panel	このパネルから新しいアラートルール
+Picture of this panel	このパネルの画像
+Embed this panel in a page on the same site	このパネルを同じサイトのページに埋め込む
+Manage	管理
+Folder, name and removal	フォルダー、名前、削除
+Add panel	パネルを追加
+Links	リンク
+Variables	変数
+{}, filter {}	{}、フィルター {}
+label=value	label=value
+Apply	適用
+Annotations	アノテーション
+Annotations:	アノテーション:
+on	オン
+Draft: not listed for others yet.	下書き: ほかのユーザーの一覧にはまだ表示されません。
+Publish	公開
+This dashboard was saved elsewhere.	このダッシュボードは別の場所で保存されました。
+Reload to see it	再読み込みして表示
+Add this panel to	このパネルの追加先
+Add to notebook	ノートブックに追加
+How this panel is shown	このパネルの表示方法
+Show as	表示形式
+As saved	保存どおり
+Lines	折れ線
+Bars	棒
+One value	単一の値
+Table	テーブル
+Below	下
+Beside	横
+Hidden	非表示
+Stacking	積み上げ
+Added up	合計
+Share of the whole	全体比
+Diagnostics of this panel	このパネルの診断
+Tabs	タブ
+Hidden by their rules:	ルールにより非表示:
+Untitled panel	無題のパネル
+Read at	読み取り時刻
+, times in	、時刻は
+This dashboard has no panels yet.	このダッシュボードにはまだパネルがありません。
+Add one to see data here.	パネルを追加するとデータが表示されます。
+New folder	新しいフォルダー
+Manage folder	フォルダーを管理
+New dashboard	新しいダッシュボード
+More about dashboards	ダッシュボードのその他の機能
+Playlists	プレイリスト
+Library panels	ライブラリパネル
+Snapshots	スナップショット
+Scopes	スコープ
+Import	インポート
+Recently deleted	最近削除した項目
+Find by title or panel	タイトルかパネルで検索
+Starred	スター付き
+, remove star from this folder	、このフォルダーのスターを外す
+Star	スターを付ける
+this folder	このフォルダー
+Shared variables of this folder	このフォルダーの共有変数
+Alert rules of this folder	このフォルダーのアラートルール
+Library panels of this folder	このフォルダーのライブラリパネル
+Tagged	タグ
+Folders	フォルダー
+Recently viewed	最近表示した項目
+All dashboards	すべてのダッシュボード
+No dashboard matches.	一致するダッシュボードはありません。
+No dashboards here yet.	ダッシュボードはまだありません。
+In	場所:
+With the panel	該当パネル:
+, remove star from {}	、{} のスターを外す
+Only the first 200 are listed. Find by title to narrow them down.	先頭の 200 件のみ表示します。タイトルで検索して絞り込んでください。
+Edit panel	パネルを編集
+Back to {}	{} に戻る
+Save panel	パネルを保存
+More	その他
+Unlink from the library panel	ライブラリパネルとのリンクを解除
+Save as a library panel	ライブラリパネルとして保存
+Remove panel	パネルを削除
+The panel is drawn here after Preview.	プレビューするとここにパネルが描画されます。
+This panel follows a library panel. Its size and position are set here, what it shows comes from the library.	このパネルはライブラリパネルに従います。サイズと位置はここで設定し、表示内容はライブラリから取得します。
+Text	テキスト
+Read the text as	テキストの解釈方法
+None chosen	未選択
+{} (kept as it is)	{} (そのまま保持)
+Panel to borrow from	借用元のパネル
+Choose a panel	パネルを選択
+With its transformations	変換も含める
+Another query	別のクエリ
+SQL expression {}	SQL 式 {}
+Query {}	クエリ {}
+Source of query {}	クエリ {} のデータソース
+Position	位置
+Add a copy	コピーを追加
+Add an SQL expression	SQL 式を追加
+SQL, reading the queries above as tables A, B and so on	上のクエリをテーブル A、B などとして読む SQL
+Add query	クエリを追加
+Transformations	変換
+They change the query results in this order, before the panel draws them. Options without a box are a JSON object.	パネルの描画前に、この順でクエリ結果を変換します。入力欄のないオプションは JSON オブジェクトで指定します。
+Add a transformation	変換を追加
+Transformation {}	変換 {}
+Action	操作
+None	なし
+Other options, as JSON	その他のオプション (JSON)
+Switched off	無効
+Panel options	パネルのオプション
+Follow a library panel	ライブラリパネルに従う
+No, set it up below	いいえ、下で設定する
+Closed when the dashboard opens	ダッシュボードを開いたとき閉じる
+Unit, such as ms, percent or bytes	単位 (例: ms、percent、bytes)
+Size and position	サイズと位置
+The grid is 24 columns wide and its rows are 30 pixels high. Panels move up into free space. On narrow screens they follow each other in reading order.	グリッドは横 24 列、行の高さは 30 ピクセルです。パネルは空いた場所へ上に詰まります。狭い画面では読み順に縦に並びます。
+Width in columns	幅 (列数)
+Height in rows	高さ (行数)
+Grow to fit what it shows	内容に合わせて拡大
+Starts at column	開始列
+Starts at row	開始行
+Tab	タブ
+Panels with the same tab name share a tab. Leave it empty to show the panel on every tab.	同じタブ名のパネルは同じタブに入ります。空欄にするとすべてのタブに表示します。
+Relative time, such as 1h	相対時間 (例: 1h)
+Shift into the past, such as 1d	過去へずらす (例: 1d)
+Do not say so on the panel	パネルにその旨を表示しない
+Show or hide	表示と非表示
+This panel	このパネルは
+is always shown	常に表示
+is shown when	次の場合に表示
+is hidden when	次の場合に非表示
+Matching	一致条件
+every rule below	以下のすべてのルール
+any rule below	以下のいずれかのルール
+Variable	変数
+Comparison	比較
+equals	等しい
+does not equal	等しくない
+matches pattern	パターンに一致
+does not match pattern	パターンに一致しない
+Time range is at most, such as 7d	期間が次以下 (例: 7d)
+Query results	クエリ結果
+are not checked	確認しない
+have data	データがある
+are empty	空である
+This panel has a show or hide rule with several items of one kind. Change it in the dashboard JSON.	このパネルには同じ種類の項目を複数持つ表示ルールがあります。ダッシュボードの JSON で変更してください。
+Go to Now	現在に移動
+Explore | Zenith	Explore | Zenith
+Explore	Explore
+Browse metric names	メトリクス名を参照
+Browse logs	ログを参照
+Saved queries	保存したクエリ
+Notebooks	ノートブック
+No source to ask yet. An editor adds one first, on the Sources page or through the data source API.	問い合わせるデータソースがまだありません。編集者がデータソースページか API で追加してください。
+Run query	クエリを実行
+Trace	トレース
+Started	開始
+Duration	所要時間
+Searching	検索中
+Save this query	このクエリを保存
+Share with this org	この組織と共有
+Save query	クエリを保存
+Add to a dashboard	ダッシュボードに追加
+Panel title	パネルのタイトル
+Your earlier queries	過去のクエリ
+Starred only	スター付きのみ
+Nothing starred yet. Star a query to keep it at hand.	スター付きはまだありません。クエリにスターを付けるとすぐ使えます。
+Queries you run appear here.	実行したクエリがここに表示されます。
+(empty query)	(空のクエリ)
+, remove star	、スターを外す
+Forget	削除
+Metric names | Zenith	メトリクス名 | Zenith
+Back to Explore	Explore に戻る
+Metric names	メトリクス名
+No Prometheus source to ask. Add one under Sources.	問い合わせる Prometheus データソースがありません。データソースで追加してください。
+Name holds	名前に含む
+Narrow the names	名前を絞り込む
+Prefixes	接頭辞
+Has the label	ラベルを持つ
+No metric name matches.	一致するメトリクス名はありません。
+{} of {} names.	{} / {} 件の名前。
+Searching older traces	さらに古いトレースを検索中
+Find | Zenith	検索 | Zenith
+Name or tag	名前かタグ
+Dashboards, folders, alert rules, sources and pages. Press Ctrl K or Command K on any page to come here.	ダッシュボード、フォルダー、アラートルール、データソース、ページ。どのページでも Ctrl K か Command K でここに来られます。
+Nothing has “{}” in its name.	名前に「{}」を含むものはありません。
+Manage {} | Zenith	{} の管理 | Zenith
+Manage {}	{} の管理
+Back to folder	フォルダーに戻る
+New folder inside this one	このフォルダー内に新規フォルダー
+Rename	名前を変更
+Inside	移動先
+No folder	フォルダーなし
+Move folder	フォルダーを移動
+Delete folder	フォルダーを削除
+It holds {} dashboards and {} folders. Deleted dashboards stay in	ダッシュボード {} 件とフォルダー {} 件があります。削除したダッシュボードは
+for 30 days, folders do not.	に 30 日間残りますが、フォルダーは残りません。
+Delete the dashboards inside too	中のダッシュボードも削除する
+I want to delete {}	{} を削除します
+New folder | Zenith	新しいフォルダー | Zenith
+Create folder	フォルダーを作成
+(view only)	(閲覧のみ)
+Repositories | Zenith	リポジトリ | Zenith
+Dashboard files of a Git repository, read on a schedule. The repository wins: a change made here is overwritten when the file differs. A dashboard it created is deleted when its file is gone, and can be restored for 30 days.	Git リポジトリのダッシュボードファイルをスケジュールに沿って読み込みます。リポジトリが優先されます。ここでの変更はファイルと異なると上書きされます。リポジトリが作成したダッシュボードはファイルがなくなると削除され、30 日間は復元できます。
+No repository is read yet. Add one below.	読み込むリポジトリはまだありません。下で追加してください。
+Every {} minutes	{} 分ごと
+Path {}	パス {}
+Into {}	{} へ
+Read {}: {}	読み込み {}: {}
+Not read yet.	まだ読み込んでいません。
+Read now	今すぐ読み込む
+Stop reading	読み込みを停止
+Add a repository	リポジトリを追加
+Kind	種類
+Git address ending in .git, or an archive address to read only	.git で終わる Git アドレス、または読み取り専用のアーカイブアドレス
+GitHub repository, read and write	GitHub リポジトリ (読み書き)
+Folder of the server, superadmin only	サーバーのフォルダー (スーパー管理者のみ)
+Address of the repository or .tar.gz archive, or the folder name	リポジトリか .tar.gz アーカイブのアドレス、またはフォルダー名
+https://codeload.github.com/team/boards/tar.gz/refs/heads/main	https://codeload.github.com/team/boards/tar.gz/refs/heads/main
+Branch of a repository	リポジトリのブランチ
+main	main
+Access token, for a private repository	アクセストークン (非公開リポジトリ用)
+Folder in the repository	リポジトリ内のフォルダー
+Empty for all of it	空欄はすべて
+Put dashboards into the folder	ダッシュボードの保存先フォルダー
+Empty for the top level	空欄は最上位
+Read every, in minutes	読み込み間隔 (分)
+Add	追加
+Menu of	メニュー:
+this panel	このパネル
+View alone	単独で表示
+Broken now | Zenith	現在の障害 | Zenith
+Broken now	現在の障害
+See the rules that are checked	評価されるルールを見る
+Nothing in {} is being watched yet	{} ではまだ何も監視されていません
+When alert rules run, each failure is listed here with when it started and where to look.	アラートルールが動くと、失敗が開始時刻と確認先とともにここに並びます。
+Until then, an empty list does not mean all is well.	それまでは、一覧が空でもすべて正常とは限りません。
+Recently deleted | Zenith	最近削除した項目 | Zenith
+A deleted dashboard stays here for 30 days. Its history comes back with it, its stars, public link and annotations do not.	削除したダッシュボードは 30 日間ここに残ります。復元すると履歴は戻りますが、スター、公開リンク、アノテーションは戻りません。
+Nothing here. A dashboard you delete shows up on this page.	何もありません。削除したダッシュボードはここに表示されます。
+Deleted {}	削除日時 {}
+Days left: {}	残り日数: {}
+Delete for good	完全に削除
+Delete {}, there is no way back	{} を削除する (元に戻せません)
+Import dashboard | Zenith	ダッシュボードのインポート | Zenith
+Import a dashboard	ダッシュボードのインポート
+Dashboard JSON	ダッシュボードの JSON
+This file was exported with placeholders. Choose the source for each.	このファイルはプレースホルダー付きでエクスポートされています。それぞれのデータソースを選んでください。
+Replace a dashboard with the same uid or title	同じ UID かタイトルのダッシュボードを置き換える
+Library panels | Zenith	ライブラリパネル | Zenith
+Shared variables	共有変数
+No library panels yet. A library panel is one panel shared by several dashboards.	ライブラリパネルはまだありません。複数のダッシュボードで共有するパネルです。
+In {}	{} 内
+Dashboards using it: {}	使用しているダッシュボード: {}
+Rename or delete	名前の変更と削除
+{} | {} | Zenith	{} | {} | Zenith
+Playlist	プレイリスト
+{} of {}, {} seconds each	{} / {}、各 {} 秒
+Previous	前へ
+Next	次へ
+Stop	停止
+Back to playlists	プレイリストに戻る
+Play	再生
+Time on each dashboard, such as 30s or 5m	各ダッシュボードの表示時間 (例: 30s、5m)
+Save playlist	プレイリストを保存
+Delete this playlist	このプレイリストを削除
+Delete playlist	プレイリストを削除
+Dashboards in order, one per line: a uid, or tag:name	表示順のダッシュボード (1 行に 1 つ、UID か tag:name)
+Dashboard uids	ダッシュボードの UID
+Playlists | Zenith	プレイリスト | Zenith
+No playlists yet. A playlist shows dashboards one after another, for a screen on the wall.	プレイリストはまだありません。壁面の画面向けにダッシュボードを順番に表示します。
+New playlist	新しいプレイリスト
+Create playlist	プレイリストを作成
+Profile | Zenith	プロフィール | Zenith
+Profile	プロフィール
+{}, {}. Your name and email come from Orbit.	{}、{}。名前とメールアドレスは Orbit から取得します。
+Switch	切り替え
+You are in no team of this org.	この組織のどのチームにも所属していません。
+Preferences	個人設定
+Save preferences	個人設定を保存
+{} used,	{} 使用中、
+no limit	無制限
+limit {}	上限 {}
+Public links | Zenith	公開リンク | Zenith
+Public links	公開リンク
+A public link lets someone without an account read one dashboard. Visitors never see its queries.	公開リンクを使うと、アカウントのない人がダッシュボードを閲覧できます。訪問者にクエリは見えません。
+No dashboard is public.	公開中のダッシュボードはありません。
+Open to anyone with the link	リンクを知っている全員に公開
+Paused	一時停止中
+Delete link	リンクを削除
+Make public	公開する
+Create link	リンクを作成
+Snapshot | Zenith	スナップショット | Zenith
+Back to snapshots	スナップショットに戻る
+Taken {}. This is the stored copy, it does not change with the dashboard.	取得日時 {}。保存されたコピーで、ダッシュボードが変わっても変化しません。
+Delete this snapshot	このスナップショットを削除
+Delete it	削除する
+Delete snapshot	スナップショットを削除
+Snapshots | Zenith	スナップショット | Zenith
+No snapshots yet. A snapshot is a copy of a dashboard as it was, made from the Share menu of a dashboard.	スナップショットはまだありません。ダッシュボードの共有メニューから、その時点のコピーを作成できます。
+Unnamed snapshot	無題のスナップショット
+Taken {}	取得日時 {}
+(opens in a new tab)	(新しいタブで開きます)
+Logs | Zenith	ログ | Zenith
+Logs	ログ
+No Loki source to ask. Add one under Sources.	問い合わせる Loki データソースがありません。データソースで追加してください。
+Another label	別のラベル
+level=error	level=error
+Value holds	値に含む
+Line holds	行に含む
+Other values	その他の値
+Open in Explore	Explore で開く
+No lines in this time range.	この期間の行はありません。
+{} of {} values of {}.	{3} の値のうち {1} / {2} 件。
+Logs settings | Zenith	ログ設定 | Zenith
+Logs settings	ログ設定
+For you	自分用
+Labels shown as columns	列として表示するラベル
+level, trace_id	level, trace_id
+Wrap long lines	長い行を折り返す
+Lay out JSON lines	JSON の行を整形する
+Save for me	自分用に保存
+For this org	この組織用
+Labels to start with, one per line, and the values to list first	最初に表示するラベル (1 行に 1 つ) と、先に並べる値
+service_name: api, web	service_name: api, web
+Columns for lines with these labels, one set per line	これらのラベルを持つ行の列 (1 行に 1 組)
+service_name=api: level, trace_id	service_name=api: level, trace_id
+Columns for all other lines	その他の行の列
+Save for everyone	全員用に保存
+Back to dashboard	ダッシュボードに戻る
+Add to starred	スターを付ける
+Remove from starred	スターを外す
+Tags, separated by commas	タグ (カンマ区切り)
+Save tags	タグを保存
+Move dashboard	ダッシュボードを移動
+Short link:	短縮リンク:
+Make a short link	短縮リンクを作成
+New annotation	新しいアノテーション
+Its tags, separated by commas	タグ (カンマ区切り)
+When, in UTC. Empty is now.	日時 (UTC)。空欄は現在。
+Add annotation	アノテーションを追加
+annotation {}	アノテーション {}
+Delete dashboard	ダッシュボードを削除
+It stays in	次に 30 日間残ります:
+for 30 days.	(30 日間)
+New dashboard | Zenith	新しいダッシュボード | Zenith
+Keep as a draft, out of lists and search until published	下書きにする (公開するまで一覧と検索に表示しない)
+Create	作成
+Or start from a ready-made one	または用意されたものから始める
+on {}	{} に
+{} Uses {}.	{} {} を使用。
+All notebooks	すべてのノートブック
+Edit notebook	ノートブックを編集
+Cell {}, {}	セル {}、{}
+Code	コード
+Markdown	Markdown
+Folded when read	閲覧時は折りたたむ
+Remove cell {}	セル {} を削除
+Add text	テキストを追加
+Add code	コードを追加
+Save and read	保存して読む
+Delete this notebook	このノートブックを削除
+This notebook is empty.	このノートブックは空です。
+Nothing to run: the query is empty or its source is not open to you.	実行するものがありません。クエリが空か、データソースを利用できません。
+Comments ({})	コメント ({})
+Remove comment	コメントを削除
+Comment	コメント
+Add comment	コメントを追加
+Notebooks | Zenith	ノートブック | Zenith
+No notebooks yet. A notebook mixes notes and queries on one page, for example to work through an incident.	ノートブックはまだありません。メモとクエリを 1 ページにまとめ、インシデント調査などに使います。
+New notebook	新しいノートブック
+alerts, open the alert list	件のアラート。アラート一覧を開く
+alerts match	件のアラートが一致
+No alerts match this panel	このパネルに一致するアラートはありません
+alerts	件のアラート
+More groups exist than this panel shows.	このパネルに表示しきれないグループがあります。
+Alerts: {}	アラート: {}
+Showing the first {}. More exist.	先頭の {} 件を表示しています。ほかにもあります。
+More rules match than this panel shows.	このパネルに表示しきれないルールが一致しています。
+No annotations match this panel	このパネルに一致するアノテーションはありません
+More annotations match than this panel shows.	このパネルに表示しきれないアノテーションが一致しています。
+{} elements, listed in the table below.	{} 個の要素 (下の表に一覧)。
+Only the first 100 elements are drawn.	先頭の 100 要素のみ描画します。
+Element	要素
+Shows	表示内容
+Connects to	接続先
+Canvas elements	キャンバスの要素
+With a pointer, drag an element to move it or its corner to resize it. With a keyboard, use the number boxes. Changes apply when the panel is saved or previewed. Elements inside frames move with their frame.	ポインターでは要素をドラッグして移動し、角をドラッグしてサイズを変えます。キーボードでは数値欄を使います。変更はパネルの保存かプレビューで反映されます。フレーム内の要素はフレームと一緒に動きます。
+Add an element	要素を追加
+Nothing	なし
+Fixed text	固定テキスト
+Or the column or series to show	または表示する列か系列
+Picture address, for images and icons	画像アドレス (画像とアイコン用)
+Top	上
+Width	幅
+Height	高さ
+Connects to, names separated by commas	接続先 (名前をカンマ区切り)
+Order, higher is drawn over lower	順序。大きいほど上に描画
+This list is set to show nothing. Turn on starred or search in the panel.	この一覧は何も表示しない設定です。パネルでスター付きか検索を有効にしてください。
+No dashboards	ダッシュボードなし
+More dashboards match than this panel shows.	このパネルに表示しきれないダッシュボードが一致しています。
+This panel fails on purpose, to test how errors look.	このパネルはエラー表示を試すためにわざと失敗します。
+Watching the browser needs script.	ブラウザーの監視にはスクリプトが必要です。
+From {} to {} UTC. Results: {}.	{} から {} (UTC)。結果: {}。
+Column	列
+Values	値
+First values	最初の値
+Cut short: only the first 20 results or 20000 characters are shown.	省略: 先頭の 20 件または 20000 文字のみ表示します。
+Options of this kind	この種類のオプション
+No profile for this period	この期間のプロファイルはありません
+Each box is a function, under the one that called it. The table lists where time went.	各ボックスは関数で、呼び出し元の下にあります。表は時間の使われ方を示します。
+Compared with the second profile: a solid thick edge grew, a dashed edge shrank.	2 つ目のプロファイルとの比較: 太い実線は増加、破線は減少。
+The profile is larger than can be drawn.	プロファイルが大きすぎて描画できません。
+Boxes under 0.2% are not drawn.	0.2% 未満のボックスは描画しません。
+Functions by own time	自己時間順の関数
+Function	関数
+Own	自己
+Total	合計
+Share in second	2 つ目の割合
+Functions not listed: {}.	一覧にない関数: {}。
+World map with {} places, listed in the table below.	{} 地点の世界地図 (下の表に一覧)。
+Night at the end of the range	期間終端の夜間
+Map: {}.	地図: {}。
+Without script the tiles cover the saved view only.	スクリプトなしでは、タイルは保存されたビューのみを覆います。
+The saved view is about {} km wide at its middle.	保存されたビューの中央の幅は約 {} km です。
+Use this view in the variable {}	このビューを変数 {} に使う
+Not on the map: {}. Their position or country is not known.	地図にないもの: {}。位置か国が不明です。
+No places for this period. The query needs latitude and longitude, a geohash, or a country.	この期間の地点はありません。クエリには緯度と経度、geohash、または国が必要です。
+Only the first 500 places are drawn.	先頭の 500 地点のみ描画します。
+Latitude	緯度
+Longitude	経度
+Layer	レイヤー
+Channel {}	チャンネル {}
+Waiting for messages	メッセージを待っています
+Messages	メッセージ
+Message to publish	発行するメッセージ
+Live messages need script in the browser.	ライブメッセージにはブラウザーのスクリプトが必要です。
+No channel yet. Choose a stream or a dashboard in the panel.	チャンネルがまだありません。パネルでストリームかダッシュボードを選んでください。
+Download these lines	これらの行をダウンロード
+Severity	重大度
+Line	行
+Link to this line	この行へのリンク
+Only the newest 500 lines are shown.	最新の 500 行のみ表示します。
+Label columns left out: {}.	省いたラベル列: {}。
+The feed has no entries	フィードに項目がありません
+Picture	画像
+The feed has more entries. The first 20 are shown.	フィードにはほかにも項目があります。先頭の 20 件を表示します。
+No nodes to draw. The query needs columns id, or source and target.	描画するノードがありません。クエリには id 列、または source と target 列が必要です。
+{} nodes and {} links, listed in the tables below.	ノード {} 個とリンク {} 本 (下の表に一覧)。
+{} to {} {}	{} から {} {}
+Only 100 nodes and 300 links are drawn.	100 ノードと 300 リンクまで描画します。
+Data tables	データテーブル
+Node	ノード
+About	詳細
+Main value	主な値
+Second value	2 つ目の値
+Shares	内訳
+Series {} to {}	系列 {} から {}
+Only the latest 60 readings are shown.	最新の 60 件のみ表示します。
+Only the first 50 series are shown.	先頭の 50 系列のみ表示します。
+{} spans, {} ms	スパン {} 個、{} ms
+No trace to draw. Query one trace by its id.	描画するトレースがありません。ID で 1 件のトレースをクエリしてください。
+{} ms	{} ms
+Critical path	クリティカルパス
+Matches the filter	フィルターに一致
+Starts after	開始位置
+Logs of {} for this trace	このトレースの {} のログ
+Only the first 500 spans are drawn.	先頭の 500 スパンのみ描画します。
+Thresholds at	しきい値:
+Scale from {} to {}.	目盛は {} から {}。
+Slices run clockwise from the top in the order listed.	扇形は上から時計回りに一覧の順で並びます。
+How many readings fall in each step. The data table lists them.	各区間に入る件数。データテーブルに一覧があります。
+{} readings from {}	{2} 以上の {1} 件
+Up to	上限
+Readings	件数
+What the strengths stand for	濃さの意味
+Darker means higher. Hatched cells have no data.	濃いほど大きい値です。斜線のセルはデータがありません。
+Exemplars (◆ on the map)	エグザンプラー (地図の ◆)
+Exemplar	エグザンプラー
+(fits no cell)	(どのセルにも入らない)
+Lines containing	次を含む行
+Search	検索
+Only lines with	次を含む行のみ
+Show all labels	すべてのラベルを表示
+Common labels:	共通ラベル:
+No line contains that	それを含む行はありません
+Fields	フィールド
+Shown:	表示中:
+{} times	{} 回
+Details	詳細
+Only lines with this	これを含む行のみ
+Who has access	アクセスできるユーザー
+Who	対象
+(from the folder above)	(上位フォルダーから)
+Access of {}	{} のアクセス権
+Nobody	なし
+With access	アクセス権あり
+Save access	アクセス権を保存
+All reports	すべてのレポート
+The report was sent.	レポートを送信しました。
+Send it now	今すぐ送信
+Goes to the saved recipients, with the data as it is now.	保存済みの宛先に、現在のデータで送信します。
+Delete this report	このレポートを削除
+Dashboards, 1 to 10	ダッシュボード (1～10 件)
+There is no dashboard to report yet.	レポートにできるダッシュボードがまだありません。
+Variables of {}	{} の変数
+name=value&name=other, empty keeps the dashboard's own	name=value&name=other。空欄はダッシュボードの値を使用
+Data from	データの開始
+now-24h, empty for the dashboard's own range	now-24h。空欄はダッシュボードの期間
+Data to	データの終了
+Send to	宛先
+Mail addresses, separated by commas	メールアドレス (カンマ区切り)
+Replies go to	返信先
+Subject	件名
+The name of the report	レポート名
+Message	本文
+Attach	添付
+PDF	PDF
+CSV	CSV
+A picture of each dashboard, PNG	各ダッシュボードの画像 (PNG)
+A link to each dashboard	各ダッシュボードへのリンク
+PDF page	PDF のページ
+Upright	縦
+Wide	横
+Send by itself	自動で送信
+For "Every so often": how many	「一定間隔」の場合: 間隔の数
+of	単位
+First send	初回送信
+Stop after	終了
+Time zone of these times	これらの時刻のタイムゾーン
+UTC, or for example Asia/Jakarta	UTC、または Asia/Jakarta など
+Skip Saturdays and Sundays	土曜と日曜を除く
+A monthly report goes out on the last day of the month	月次レポートは月末日に送信します
+Reports | Zenith	レポート | Zenith
+No reports yet. A report mails the data of chosen dashboards to chosen people.	レポートはまだありません。選んだダッシュボードのデータを選んだ相手にメールします。
+Sends: {}	送信: {}
+New report	新しいレポート
+What every PDF shows	各 PDF に表示する内容
+The dashboard title before each panel title	各パネルタイトルの前にダッシュボードのタイトル
+The time range of the data	データの期間
+Results	結果
+{} contains	{} を含む
+Query result	クエリ結果
+(up)	(上昇)
+(down)	(下降)
+Trend, latest {}	推移、最新 {}
+{} more rows are left out.	ほか {} 行は省略しました。
+No rows	行はありません
+Page {} of {}	{} / {} ページ
+Showing the first 500 of {} rows.	{} 行のうち先頭の 500 行を表示しています。
+Saved queries | Zenith	保存したクエリ | Zenith
+Every source	すべてのデータソース
+No saved queries yet. Run a query in	保存したクエリはまだありません。クエリを
+, then save it under its result.	で実行し、結果の下から保存してください。
+No saved query matches.	一致する保存クエリはありません。
+only for you	自分のみ
+shared by you	自分が共有
+shared by {}	{} が共有
+Delete query	クエリを削除
+Only the first 200 are listed. Find narrows them down.	先頭の 200 件のみ表示します。検索で絞り込めます。
+None belong to it yet. The scope can still be chosen on any dashboard.	まだ所属するものはありません。スコープはどのダッシュボードでも選べます。
+Change this scope	このスコープを変更
+Save scope	スコープを保存
+Delete scope	スコープを削除
+Listed under	分類先
+Region	リージョン
+Label filters, one per line	ラベルフィルター (1 行に 1 つ)
+env=prod	env=prod
+Added to every Prometheus and Loki query. Use = and !=, or =~ and !~ for a pattern.	すべての Prometheus と Loki のクエリに追加します。= と !=、パターンには =~ と !~ を使います。
+Use it wherever nobody chose a scope	スコープが未選択の場所で使う
+Other links, one per line	その他のリンク (1 行に 1 つ)
+Runbook | https://example.com/runbook	Runbook | https://example.com/runbook
+Dashboards that belong to it	所属するダッシュボード
+Scope	スコープ
+Not chosen	未選択
+Scopes | Zenith	スコープ | Zenith
+A scope names a part of what you watch, such as a region or a service. Choose one on a dashboard or in Explore, and every Prometheus and Loki query keeps to it.	スコープは、リージョンやサービスなど監視対象の一部に付ける名前です。ダッシュボードか Explore で選ぶと、すべての Prometheus と Loki のクエリがその範囲に限定されます。
+No scopes yet.	スコープはまだありません。
+No scope matches.	一致するスコープはありません。
+Default	既定
+New scope	新しいスコープ
+Create scope	スコープを作成
+Secrets | Zenith	シークレット | Zenith
+A secure value is written once and never shown. Put	セキュア値は一度書き込むと表示されません。利用するには
+in a secret field of a data source or contact point to use it.	をデータソースかコンタクトポイントの秘密の項目に入力します。
+Secure values	セキュア値
+No secure value yet. Add one below.	セキュア値はまだありません。下で追加してください。
+Version {}	バージョン {}
+at {}	{}
+Add or change a secure value	セキュア値の追加と変更
+Kept in	保管先
+Or where it already is in the keeper, instead of a value	または値の代わりに、保管先の既存の場所
+team/database#password	team/database#password
+Change the one of this name	この名前のものを変更
+Keepers	キーパー
+Values are kept by Zenith. Add a Vault or AWS Secrets Manager to keep them there.	値は Zenith が保管します。Vault か AWS Secrets Manager を追加するとそちらに保管できます。
+AWS Secrets Manager	AWS Secrets Manager
+Mount {}	マウント {}
+Test	テスト
+Add a Vault keeper	Vault キーパーを追加
+Address of Vault	Vault のアドレス
+https://vault.example.com:8200	https://vault.example.com:8200
+KV version 2 mount	KV バージョン 2 のマウント
+secret	secret
+Token	トークン
+Add an AWS Secrets Manager keeper	AWS Secrets Manager キーパーを追加
+eu-west-1	eu-west-1
+Access key ID	アクセスキー ID
+Secret access key	シークレットアクセスキー
+Role to assume, optional	引き受けるロール (任意)
+arn:aws:iam::123456789012:role/zenith	arn:aws:iam::123456789012:role/zenith
+External ID of the role, optional	ロールの外部 ID (任意)
+KMS key for new secrets, optional	新しいシークレット用の KMS キー (任意)
+Another endpoint, optional	別のエンドポイント (任意)
+Settings of {} | Zenith	{} の設定 | Zenith
+Settings of {}	{} の設定
+Folder and access	フォルダーとアクセス権
+What changed (optional)	変更内容 (任意)
+Dashboard as JSON	ダッシュボードの JSON
+Save JSON	JSON を保存
+Version {} is current. Times are UTC.	現在はバージョン {} です。時刻は UTC です。
+Versions	バージョン
+Version	バージョン
+By	作成者
+Note	メモ
+Actions	操作
+Compare	比較
+version {}	バージョン {}
+Only the newest 1000 versions are listed.	最新の 1000 バージョンのみ表示します。
+From version {} to {}	バージョン {} から {}
+Nothing differs.	差分はありません。
+Differences	差分
+Setting	設定
+Before	変更前
+After	変更後
+Nothing here yet.	まだ何もありません。
+The query boxes follow the data source. Save once after choosing it.	クエリ欄はデータソースによって変わります。選択後に一度保存してください。
+New snapshot | Zenith	新しいスナップショット | Zenith
+New snapshot	新しいスナップショット
+A snapshot keeps the panels as they look now, with the data they show. Queries and variables are not kept.	スナップショットは、現在のパネルと表示中のデータを保持します。クエリと変数は保持しません。
+Snapshot made.	スナップショットを作成しました。
+Open the snapshot	スナップショットを開く
+Keep this link to delete it later:	後で削除するためにこのリンクを保管してください:
+Make snapshot	スナップショットを作成
+Open the dashboard	ダッシュボードを開く
+Sources | Zenith	データソース | Zenith
+Sources	データソース
+Add source	データソースを追加
+Correlations between sources	データソース間の相関
+No sources yet, so there is nothing to chart.	データソースがないため、描画するものがありません。
+Add the server that holds your metrics, logs or rows.	メトリクス、ログ、行データを持つサーバーを追加してください。
+Correlations | Zenith	相関 | Zenith
+Back to sources	データソースに戻る
+Correlations	相関
+A correlation turns a field in one source's results into a link to a query in another source, or to a web address.	相関は、あるデータソースの結果の項目を、別のデータソースのクエリや Web アドレスへのリンクにします。
+No correlations yet.	相関はまだありません。
+Add a source first.	先にデータソースを追加してください。
+From {}	{} から
+, field {},	、フィールド {}、
+a web address	Web アドレス
+Set by a provisioning file, change it there.	プロビジョニングファイルで設定されています。そちらで変更してください。
+Link text	リンクの文字
+Field that becomes the link	リンクになるフィールド
+Web address	Web アドレス
+Query to run	実行するクエリ
+Add a correlation	相関を追加
+Results from	結果の元
+Opens	開く先
+A query in another source	別のデータソースのクエリ
+A web address	Web アドレス
+Source the query runs on	クエリを実行するデータソース
+Query or web address	クエリか Web アドレス
+Add correlation	相関を追加する
+{}, uid	{}、UID
+Saved.	保存しました。
+Saved, but the test failed.	保存しましたが、テストに失敗しました。
+Your role can read this source. An editor can change it.	あなたのロールはこのデータソースを参照できます。変更は編集者が行えます。
+Use for new panels	新しいパネルで使う
+Address, such as http://prometheus:9090	アドレス (例: http://prometheus:9090)
+Endpoint, only for a private endpoint or an emulator	エンドポイント (プライベートエンドポイントかエミュレーターのみ)
+Host and port, such as db.internal:5432	ホストとポート (例: db.internal:5432)
+Database	データベース
+User, one that can only read	読み取り専用のユーザー
+Password	パスワード
+Stored, leave empty to keep it	保存済み。空欄なら保持します
+Encrypt the connection	接続を暗号化
+Sign in with a user and password	ユーザー名とパスワードでサインイン
+Extra request headers	追加のリクエストヘッダー
+Values are stored encrypted. Empty a name to remove that header.	値は暗号化して保存します。名前を空にするとそのヘッダーを削除します。
+New header name	新しいヘッダー名
+Header name	ヘッダー名
+New header value	新しいヘッダーの値
+Value of {}	{} の値
+TLS	TLS
+Accept any server certificate	すべてのサーバー証明書を受け入れる
+Trust one more certificate authority	追加の認証局を信頼する
+Authority certificate, PEM	認証局の証明書 (PEM)
+, stored, leave empty to keep it	、保存済み。空欄なら保持します
+Sign in with a client certificate	クライアント証明書でサインイン
+Client certificate, PEM	クライアント証明書 (PEM)
+Client key, PEM	クライアントキー (PEM)
+SOCKS proxy sign-in	SOCKS プロキシのサインイン
+Proxy user, the source uid when empty	プロキシのユーザー。空欄はデータソースの UID
+Proxy password	プロキシのパスワード
+To change the address, type the stored passwords, keys and header values again.	アドレスを変更するには、保存済みのパスワード、キー、ヘッダー値を入力し直してください。
+Save and test	保存してテスト
+Build a dashboard from this source	このデータソースからダッシュボードを作成
+Remove this source	このデータソースを削除
+Panels and alert rules that read it stop working. Stored passwords are deleted.	参照するパネルとアラートルールは動かなくなります。保存済みのパスワードは削除されます。
+Remove source	データソースを削除
+Add source | Zenith	データソースの追加 | Zenith
+What should Zenith read?	Zenith は何を読み取りますか
+New variable	新しい変数
+All shared variables	すべての共有変数
+Name, used in queries as $name	名前 (クエリでは $name として使用)
+Query or values	クエリか値
+label_values(up, job), or values separated by commas, or a source type	label_values(up, job)、カンマ区切りの値、またはデータソースの種類
+Data source to ask	問い合わせるデータソース
+The default source	既定のデータソース
+Several values can be picked	複数の値を選択可能
+Offer All	「すべて」を選択肢に入れる
+Show on every dashboard in this folder. With no folder, on every dashboard.	このフォルダーのすべてのダッシュボードに表示します。フォルダーがなければ全ダッシュボード。
+Delete this variable	この変数を削除
+Shared variables | Zenith	共有変数 | Zenith
+No shared variables yet. A shared variable is defined once and used by several dashboards.	共有変数はまだありません。一度定義すれば複数のダッシュボードで使えます。
+The same variable in several dashboards	複数のダッシュボードにある同じ変数
+Share it	共有する
+Files	ファイル
+Pictures and other files that panels can show.	パネルに表示できる画像などのファイル。
+Banner	バナー
+A message above every page of this org.	この組織の全ページの上に表示するメッセージ。
+Banner | Zenith	バナー | Zenith
+Everyone in this org sees it above each page. Leave it empty to show none.	組織の全員に各ページの上部で表示します。空欄なら表示しません。
+Message, Markdown	メッセージ (Markdown)
+People can close it until it changes	内容が変わるまで閉じておける
+Announcement	お知らせ
+Close	閉じる
+Scheduled report of this view	このビューの定期レポート
+More ways to explore	その他の調べ方
+Download the lines:	行をダウンロード:
+Files | Zenith	ファイル | Zenith
+Pictures and other files of this org. A panel takes a picture by its address, such as /files/ and its id.	この組織の画像などのファイル。パネルは /files/ と ID からなるアドレスで画像を参照します。
+File, at most 1 MiB	ファイル (最大 1 MiB)
+Upload	アップロード
+No files yet.	ファイルはまだありません。
+{} bytes	{} バイト
+Alerts sent to you	あなた宛てのアラート
+Open to the invited addresses	招待したアドレスに公開
+Invite by address	アドレスで招待
+Only invited addresses may open it, by a link sent to them	招待したアドレスだけが、送られたリンクから開けます
+Addresses, one per line	アドレス (1 行に 1 つ)
+Save addresses	アドレスを保存
+Confirm	確認
+deleting the link of {}	{} のリンクを削除
+Keep as a template	テンプレートとして保持
+Editors of this org can start new dashboards from it, with its panels and queries.	この組織の編集者は、このパネルとクエリを含む新しいダッシュボードをここから始められます。
+Keep as template	テンプレートとして保持する
+Start from	開始方法
+An empty dashboard	空のダッシュボード
+Templates of this org	この組織のテンプレート
+Stronger colour means higher. Hatched cells have no data.	色が濃いほど大きい値です。斜線のセルはデータがありません。
+Alerts sent to you | Zenith	あなた宛てのアラート | Zenith
+The latest mail that this org's email contact points sent to your address. Records are kept for 30 days.	この組織のメールコンタクトポイントがあなたのアドレスに送った最新のメールです。記録は 30 日間保持します。
+Nothing was sent to you. An email contact point with your address would show here.	あなた宛ての送信はありません。あなたのアドレスを持つメールコンタクトポイントがここに表示されます。
+{}, through {}, {}	{}、{} 経由、{}
+, not delivered	、未配信
+Your mail address	メールアドレス
+Send me a link	リンクを送ってもらう
+This dashboard has no panels.	このダッシュボードにはパネルがありません。
+Variables and tables of a ticked dashboard can be set here after the first save.	チェックしたダッシュボードの変数とテーブルは、初回保存後にここで設定できます。
+Tables of {} in the PDF	PDF に入れる {} のテーブル
+Data from, such as now-24h, empty for the range of each dashboard	データの開始 (例: now-24h)。空欄は各ダッシュボードの期間
+Data to, empty for now	データの終了。空欄は現在
+Panels in the PDF	PDF 内のパネル
+Placed as on the dashboard	ダッシュボードと同じ配置
+One below the other, full width	縦に並べて全幅
+All dashboards in one PDF	すべてのダッシュボードを 1 つの PDF に
+Print the variable values in the PDF	PDF に変数の値を印字
+CSV text encoding	CSV の文字コード
+UTF-8	UTF-8
+UTF-16, for spreadsheets that misread UTF-8	UTF-16 (UTF-8 を正しく読めない表計算ソフト向け)
+For "Every so often": unit	「一定間隔」の場合: 単位
+How reports look	レポートの外観
+A header with the report name on every page	各ページにレポート名のヘッダー
+Dark pages	暗いページ
+Dark attached pictures	添付画像を暗くする
+Logo on every page, PNG, JPEG or SVG up to 256 KB	各ページのロゴ (PNG、JPEG、SVG、最大 256 KB)
+Current page logo	現在のページロゴ
+Remove this logo	このロゴを削除
+Page footer	ページフッター
+Font	フォント
+Helvetica	Helvetica
+Courier	Courier
+Item {}	項目 {}
+Page number	ページ番号
+Date sent	送信日
+Colour as #336699, empty for the text colour	色 (例: #336699)。空欄は文字色
+Size, 6 to 16	サイズ (6～16)
+Bold	太字
+Italic	斜体
+Mail	メール
+Logo above the message, PNG, JPEG or SVG up to 256 KB	本文の上のロゴ (PNG、JPEG、SVG、最大 256 KB)
+Current mail logo	現在のメールロゴ
+Last line of the mail	メールの末尾の行
+Sent by Zenith	Zenith から送信
+Your own text and link	独自の文章とリンク
+Own text	独自の文章
+Own link	独自のリンク
+https://	https://
+Choose any logo files again, a browser does not keep them.	ロゴファイルはもう一度選んでください。ブラウザーは保持しません。
+Label rules	ラベルルール
+Members of a team with rules only see what its selectors match, joined over all their teams. Someone in no such team sees everything the source holds. Alert rules, scheduled reports and public dashboards get no data from a source with rules.	ルールを持つチームのメンバーは、全所属チームを合わせたセレクターに一致するものだけを参照できます。そうしたチームに属さないユーザーはデータソースのすべてを参照できます。ルールのあるデータソースは、アラートルール、定期レポート、公開ダッシュボードにデータを返しません。
+The server behind this source must read the X-Prom-Label-Policy header. Plain Prometheus, Loki and Tempo ignore it and show everything.	このデータソースのサーバーは X-Prom-Label-Policy ヘッダーを読む必要があります。素の Prometheus、Loki、Tempo は無視してすべて表示します。
+This org has no teams yet.	この組織にはまだチームがありません。
+Add a team	チームを追加
+{}, one selector per line, such as	{}、1 行に 1 つのセレクター (例:
+{resource.env="prod"}	{resource.env="prod"}
+{namespace="prod"}	{namespace="prod"}
+Save label rules	ラベルルールを保存
+A file holds between 1 byte and 1 MiB	ファイルは 1 バイトから 1 MiB までです
+As the page	ページに合わせる
+Ask for a new link	新しいリンクを依頼
+Base layer	ベースレイヤー
+Check your mail	メールを確認してください
+Credit of those tiles	そのタイルのクレジット
+File not found	ファイルが見つかりません
+If this address is invited, a link is on its way	このアドレスが招待されていれば、リンクを送信します
+Imagery	衛星画像
+Invitation needed	招待が必要です
+Log downloads are turned off	ログのダウンロードは無効です
+Marker picture, such as /files/ and its id	マーカー画像 (例: /files/ とその ID)
+No file was sent	ファイルが送信されていません
+Ocean	海洋
+Physical	地形
+Sharing of this dashboard is paused. Ask the person who sent you the link.	このダッシュボードの共有は一時停止中です。リンクを送った人に確認してください。
+Streets	道路
+The address above	上のアドレス
+The query failed	クエリが失敗しました
+The server's	サーバーの設定
+This dashboard is shared by invitation. Enter your address to get a link by mail.	このダッシュボードは招待制で共有されています。アドレスを入力するとリンクをメールで受け取れます。
+This is not an image, PDF, JSON or text file	画像、PDF、JSON、テキストのファイルではありません
+This link was used or has ended, ask for a new one	このリンクは使用済みか期限切れです。新しいリンクを依頼してください
+This panel could not be read.	このパネルを読み込めませんでした。
+This panel is not shown on public dashboards.	このパネルは公開ダッシュボードには表示されません。
+This public link does not exist. It may have been removed.	この公開リンクは存在しません。削除された可能性があります。
+Tile address with {z}, {x} and {y}, for your own tiles or ArcGIS server	{z}、{x}、{y} を含むタイルアドレス (独自タイルか ArcGIS サーバー用)
+Tiles from an address	アドレスからのタイル
+Too many calls	呼び出しが多すぎます
+Topographic	地形図
+# Texts the server writes
+The form is not complete	フォームの入力が不完全です
+Seen in the last day	過去 1 日にアクセス
+Seen in the last 30 days	過去 30 日にアクセス
+Org admins	組織管理者
+Editors	編集者
+Viewers	閲覧者
+Data sources	データソース
+Alert rules	アラートルール
+Counted over every org.	全組織の合計です。
+Read from the environment when the server started. Change them there and restart. Secrets are not listed.	サーバー起動時の環境から読み込んだ値です。そこで変更して再起動してください。シークレットは表示しません。
+Team {}	チーム {}
+Viewer	閲覧者
+Editor	編集者
+Unexpected reply	予期しない応答
+Tick the box to confirm the removal	削除を確認するにはチェックを入れてください
+The default of the org	組織の既定値
+Follow the browser	ブラウザーに合わせる
+Monday	月曜日
+Saturday	土曜日
+Sunday	日曜日
+Street	番地
+Building or floor	建物、階
+City	市区町村
+State or province	都道府県、州
+Postal code	郵便番号
+Country	国
+Each person's own	各ユーザーの設定
+Follow the device	デバイスに合わせる
+Light	ライト
+Dark	ダーク
+The server's default	サーバーの既定値
+Title template	タイトルのテンプレート
+Message template	メッセージのテンプレート
+Addresses, separated by commas	アドレス (カンマ区切り)
+Send one mail to all addresses	全アドレスに 1 通でまとめて送る
+Subject template	件名のテンプレート
+Slack	Slack
+Webhook URL, or leave empty and use a token	Webhook URL (空欄の場合はトークンを使用)
+Bot token	Bot トークン
+Channel, needed with a token	チャンネル (トークン使用時は必須)
+Sender name	送信者名
+Sender icon code	送信者アイコンのコード
+API address, if not the default	API アドレス (既定以外の場合)
+Workflow webhook URL	ワークフローの Webhook URL
+Webhook URL	Webhook URL
+Avatar address	アバターのアドレス
+Chat id	チャット ID
+Thread id	スレッド ID
+Parse mode	解析モード
+Method, POST or PUT	メソッド (POST か PUT)
+User name	ユーザー名
+Authorization scheme, Bearer if empty	認証スキーム (空欄は Bearer)
+Authorization credentials	認証情報
+Most alerts in one call, all when empty	1 回の呼び出しの最大アラート数 (空欄はすべて)
+Extra headers, one per line as name: value	追加ヘッダー (1 行に 1 つ name: value)
+Signing secret (HMAC SHA-256)	署名シークレット (HMAC SHA-256)
+Signature header, if not the default	署名ヘッダー (既定以外の場合)
+Timestamp header, signs the time with the body	タイムスタンプヘッダー (本文と一緒に時刻を署名)
+CA certificate, PEM	CA 証明書 (PEM)
+Do not verify the server certificate	サーバー証明書を検証しない
+Body template, the usual JSON when empty	本文テンプレート (空欄は通常の JSON)
+Values for the body template, one per line as name: value	本文テンプレートの値 (1 行に 1 つ name: value)
+OAuth 2 client id	OAuth 2 クライアント ID
+OAuth 2 client secret	OAuth 2 クライアントシークレット
+OAuth 2 token URL	OAuth 2 トークン URL
+OAuth 2 scopes, separated by commas	OAuth 2 スコープ (カンマ区切り)
+Extra token request values, one per line as name: value	トークン要求の追加値 (1 行に 1 つ name: value)
+Token server CA certificate, PEM	トークンサーバーの CA 証明書 (PEM)
+Token server client certificate, PEM	トークンサーバーのクライアント証明書 (PEM)
+Token server client key, PEM	トークンサーバーのクライアントキー (PEM)
+Do not verify the token server certificate	トークンサーバーの証明書を検証しない
+Proxy for the token request	トークン要求のプロキシ
+Hosts reached without the proxy, separated by commas	プロキシを使わないホスト (カンマ区切り)
+Use the proxy of the server's environment	サーバー環境のプロキシを使う
+Headers for the proxy, one per line as name: value	プロキシ用ヘッダー (1 行に 1 つ name: value)
+Integration key	インテグレーションキー
+Severity: critical, error, warning or info	重大度: critical、error、warning、info
+Events address, if not the default	イベントアドレス (既定以外の場合)
+API key	API キー
+REST endpoint URL	REST エンドポイント URL
+Message type, CRITICAL if empty	メッセージの種類 (空欄は CRITICAL)
+Integration URL	インテグレーション URL
+Authorization scheme	認証スキーム
+User key	ユーザーキー
+Priority	優先度
+Device	デバイス
+Sound	サウンド
+Room id	ルーム ID
+Robot webhook URL	ロボットの Webhook URL
+Corp id	企業 ID
+API secret	API シークレット
+Agent id	エージェント ID
+To users	宛先ユーザー
+To departments	宛先部署
+To tags	宛先タグ
+API address	API アドレス
+Issue type, Task if empty	課題タイプ (空欄は Task)
+More labels, separated by commas	追加ラベル (カンマ区切り)
+Components, separated by commas	コンポーネント (カンマ区切り)
+Transition when the alert resolves	アラート解決時の遷移
+Transition when it fires again	再発報時の遷移
+Alertmanager address	Alertmanager のアドレス
+Topic ARN, or give a target ARN or phone number	トピック ARN、またはターゲット ARN か電話番号を指定
+Target ARN	ターゲット ARN
+Phone number	電話番号
+Access key	アクセスキー
+Secret key	シークレットキー
+Role to assume, ARN	引き受けるロール (ARN)
+External id of the role	ロールの外部 ID
+STS address, if not the default	STS アドレス (既定以外の場合)
+Message attributes, one per line as name: value	メッセージ属性 (1 行に 1 つ name: value)
+Broker, such as tcp://host:1883	ブローカー (例: tcp://host:1883)
+Topic	トピック
+Client id	クライアント ID
+Format, json or text	形式 (json か text)
+Quality of service, 0 or 1	サービス品質 (0 か 1)
+Keep the last message on the broker	最後のメッセージをブローカーに保持
+Do not verify the broker certificate	ブローカーの証明書を検証しない
+Test alert	テストアラート
+Test sent. Check that it arrived.	テストを送信しました。届いたか確認してください。
+Resolve timeout	解決までのタイムアウト
+SMTP server, host:port	SMTP サーバー (host:port)
+Sender address	送信元アドレス
+SMTP user	SMTP ユーザー
+SMTP password	SMTP パスワード
+Slack webhook address	Slack の Webhook アドレス
+PagerDuty address	PagerDuty のアドレス
+Opsgenie address	Opsgenie のアドレス
+Opsgenie key	Opsgenie のキー
+Jira address	Jira のアドレス
+The stored configuration is not readable YAML	保存された設定は読み取れる YAML ではありません
+A Jira receiver needs a name, a project and an issue type	Jira レシーバーには名前、プロジェクト、課題タイプが必要です
+Type the token again when the Jira address changes	Jira のアドレスを変えた場合はトークンを再入力してください
+The alerts could not be shown	アラートを表示できませんでした
+You may not change the rules of this folder	このフォルダーのルールは変更できません
+The interval is a number of seconds	間隔は秒数で指定します
+Pending	保留中
+Normal	正常
+A time looks like 2026-12-24T15:00 in UTC, or now-24h	時刻は 2026-12-24T15:00 (UTC) か now-24h の形式です
+A template with this name exists already	同じ名前のテンプレートがすでにあります
+The policies were changed meanwhile. Look at them again, then repeat your change	その間にポリシーが変更されました。確認してから変更をやり直してください
+First message after	最初のメッセージまで
+Changes every	変更の通知間隔
+Repeats every	再送間隔
+The policy could not be read	ポリシーを読み込めませんでした
+A tree with this name exists	同じ名前のツリーがあります
+Reduce a series to one number	系列を 1 つの数値に集約
+Compare with a threshold	しきい値と比較
+Math formula	数式
+Resample a series	系列を再サンプリング
+Last value	最新値
+Average	平均
+Lowest	最小
+Highest	最大
+Sum	合計
+Count	件数
+Median	中央値
+Alert, and say there is no data	アラートにして「データなし」とする
+Alert	アラートにする
+Stay normal	正常のままにする
+Keep the last state	直前の状態を保つ
+Error	エラー
+Alert, and say the query failed	アラートにしてクエリ失敗とする
+Group alerts by these labels, separated by commas	アラートをグループ化するラベル (カンマ区切り)
+Wait before the first message of a group, such as 30s	グループの最初のメッセージまでの待機時間 (例: 30s)
+Wait before the next message of a group, such as 5m	グループの次のメッセージまでの待機時間 (例: 5m)
+Repeat a message still firing after, such as 4h	発報中のメッセージを再送する間隔 (例: 4h)
+Silent during these mute timings, separated by commas	通知しないミュートタイミング (カンマ区切り)
+Only sent during these time intervals, separated by commas	送信する時間帯 (カンマ区切り)
+Resample every {}	{} ごとに再サンプリング
+Pick what happens with no data and with a failed query	データなしとクエリ失敗の扱いを選んでください
+Group	グループ
+Checked every	評価間隔
+Waits before firing	発報前の待機
+Keeps firing after recovery	回復後も発報を継続
+With no data	データなしの場合
+Notifies	通知先
+Records the metric	記録するメトリクス
+Follow the notification policies	通知ポリシーに従う
+The default for recorded metrics	記録メトリクスの既定
+Not used	使用しない
+Expression	式
+Active	有効
+Not started	開始前
+Ended	終了
+Give an end time, or a duration such as 2h	終了時刻か 2h のような継続時間を指定してください
+The silence could not be read	サイレンスを読み込めませんでした
+The YAML cannot be read: {}	YAML を読み取れません: {}
+Times	時刻
+Weekdays	曜日
+Days of the month	日
+Months	月
+Years	年
+Time zone	タイムゾーン
+Always	常に
+The mute timing could not be read	ミュートタイミングを読み込めませんでした
+No change of the rule itself	ルール自体の変更はありません
+Changed: {}	変更: {}
+First version	最初のバージョン
+Was in group {}	以前のグループ {}
+Now	現在
+Shared dashboards	共有ダッシュボード
+Deleted dashboards	削除されたダッシュボード
+Metrics	メトリクス
+Latest	最新
+Last {}	直近 {}
+Shifted {} earlier	{} 前へシフト
+The schema is not JSON	スキーマが JSON ではありません
+Random walk	ランダムウォーク
+Live measurements of a channel	チャンネルのライブ測定値
+Search dashboards and folders	ダッシュボードとフォルダーを検索
+Time regions	時間帯の区域
+Built-in	組み込み
+Mixed, a source for each query	混在 (クエリごとにデータソース)
+Another panel of this dashboard	このダッシュボードの別のパネル
+Never	なし
+In an hour	1 時間後
+In a day	1 日後
+In a week	1 週間後
+Live messages are not part of a snapshot.	ライブメッセージはスナップショットに含まれません。
+No rule	ルールなし
+Has this name	この名前を持つ
+Has one of these names	次の名前のいずれか
+Name matches	名前が一致する
+Is of this type	この型である
+Comes from this query	このクエリの結果
+Keep what	残すもの
+Keep: name, pattern, type or query	残す: 名前、パターン、型、クエリ
+Keep: names	残す: 名前
+Drop what	除くもの
+Drop: name, pattern, type or query	除く: 名前、パターン、型、クエリ
+Drop: names	除く: 名前
+Keep these names	次の名前を残す
+Keep names matching	一致する名前を残す
+Drop these names	次の名前を除く
+Drop names matching	一致する名前を除く
+New name	新しい名前
+Hide	非表示
+Position, from 0	位置 (0 から)
+Use	使う
+Leave out	除外
+Calculate	計算
+Calculations, such as sum, mean	計算 (例: sum, mean)
+Turn series into	系列の変換先
+Leave as they are	そのままにする
+Exemplars	エグザンプラー
+Points to keep, 1 to 1000, 100 when empty	残すポイント数 (1～1000、空欄は 100)
+Query with the options, config when empty	オプションを持つクエリ (空欄は config)
+Apply to fields that	適用するフィールド
+Hold numbers	数値を持つ
+Have this name	この名前を持つ
+Have a matching name	名前が一致する
+Are of this type	この型である
+Come from this query	このクエリの結果
+Are named by a column of the config query	設定クエリの列で名前を指定
+Name, pattern, type, query or column	名前、パターン、型、クエリ、列
+Mapping	マッピング
+Config field	設定フィールド
+Sets	設定する項目
+What the field is named	フィールドの名前
+Minimum	最小
+Maximum	最大
+Unit	単位
+Decimals	小数点以下の桁数
+Display name	表示名
+Color	色
+A threshold	しきい値
+Value mappings: values	値マッピング: 値
+Value mappings: texts	値マッピング: テキスト
+Value mappings: colors	値マッピング: 色
+Calculation, the last value when empty	計算 (空欄は最新値)
+Threshold color, red when empty	しきい値の色 (空欄は赤)
+Keep queries matching	一致するクエリを残す
+Drop queries matching	一致するクエリを除く
+Matching rows are	一致する行は
+Kept	残す
+Dropped	除く
+A row matches	行の一致条件
+Any condition	いずれかの条件
+Every condition	すべての条件
+Condition	条件
+Field	フィールド
+Choose	選択
+Greater than	より大きい
+At least	以上
+Lower than	より小さい
+At most	以下
+Equal to	等しい
+Not equal to	等しくない
+Between	範囲内
+Matches	一致する
+Is empty	空である
+Is not empty	空でない
+Value or pattern	値かパターン
+Between: from	範囲: 開始
+Between: to	範囲: 終了
+Pattern	パターン
+New name, $1 is the first group	新しい名前 ($1 は最初のグループ)
+Sort	並べ替え
+Highest first	大きい順
+Rows to keep, negative for the last ones	残す行数 (負の値は末尾から)
+One row per field	フィールドごとに 1 行
+One row, the same fields	1 行、同じフィールド
+Calculations, such as last, mean, max	計算 (例: last, mean, max)
+Keep the time field	時間フィールドを残す
+Bucket size, chosen from the data when empty	バケットサイズ (空欄はデータから決定)
+Bucket offset	バケットのオフセット
+Count all series together	全系列をまとめて数える
+Join on field, the time when empty	結合するフィールド (空欄は時間)
+Keep	残すもの
+Every key	すべてのキー
+Keys all have	全体に共通するキー
+Every row of every table	全テーブルの全行
+Table names go	テーブル名の格納先
+Into field names	フィールド名
+Into a label	ラベル
+Nowhere	どこにも入れない
+Label name, frame when empty	ラベル名 (空欄は frame)
+Labels become	ラベルの変換先
+Columns	列
+Rows	行
+Label that names the value field	値フィールドの名前にするラベル
+Column field, Time when empty	列フィールド (空欄は Time)
+Row field, Time when empty	行フィールド (空欄は Time)
+Value field, Value when empty	値フィールド (空欄は Value)
+Name of the first column, Field when empty	最初の列の名前 (空欄は Field)
+One value per row	1 行に 1 値
+Two operands	2 項
+One operand	1 項
+The row number	行番号
+Name of the new field	新しいフィールド名
+Drop the other fields	他のフィールドを除く
+Per row: calculation, sum when empty	行ごと: 計算 (空欄は sum)
+Per row: fields, all numbers when empty	行ごと: フィールド (空欄は全数値)
+Two operands: left field or number	2 項: 左のフィールドか数値
+Two operands: operator	2 項: 演算子
+Two operands: right field or number	2 項: 右のフィールドか数値
+One operand: operator	1 項: 演算子
+Absolute value	絶対値
+Exponential	指数
+Natural logarithm	自然対数
+Round down	切り捨て
+Round up	切り上げ
+One operand: field	1 項: フィールド
+Conversion	変換方法
+Becomes	変換後
+Number	数値
+True or false	真偽値
+Change to	変換先
+Upper Case	Upper Case
+Upper case	大文字
+Lower Case	Lower Case
+Lower case	小文字
+Sentence Case	Sentence Case
+Sentence case	文頭のみ大文字
+Title Case	Title Case
+Title case	各語の頭を大文字
+Pascal Case	Pascal Case
+Pascal case	Pascal case
+Camel Case	Camel Case
+Camel case	Camel case
+Snake Case	Snake Case
+Snake case	Snake case
+Kebab Case	Kebab Case
+Kebab case	Kebab case
+Trim	前後の空白を除去
+Trimmed	空白除去後
+Substring	部分文字列
+A part	一部
+Part: from character	部分: 開始文字
+Part: up to character	部分: 終了文字
+Pattern, such as YYYY-MM-DD HH:mm	パターン (例: YYYY-MM-DD HH:mm)
+Field {}	フィールド {}
+Add a calculated field	計算フィールドを追加
+Put all fields into one table	全フィールドを 1 つのテーブルに
+Change the type of fields	フィールドの型を変更
+Keep results of some queries	一部のクエリの結果を残す
+Keep rows by value	値で行を絞る
+Keep fields by name	名前でフィールドを残す
+Change the case or cut text	大文字小文字の変更や切り出し
+Write times as text	時刻を文字列にする
+Group rows and summarise	行をグループ化して要約
+Group rows into nested tables	行をネストしたテーブルにまとめる
+Turn rows into a grid	行をグリッドにする
+Count values into buckets	値をバケットに数える
+Join tables on a field	フィールドでテーブルを結合
+Join tables on time	時間でテーブルを結合
+Turn labels into fields	ラベルをフィールドにする
+Keep a number of rows	行数を制限
+Merge tables	テーブルをマージ
+Do nothing	何もしない
+Rename, hide and order fields	フィールドの名前変更、非表示、並び替え
+Summarise every field	各フィールドを要約
+Rename with a regular expression	正規表現で名前変更
+Stack series as rows	系列を行として積む
+Sort rows	行を並べ替え
+Swap rows and columns	行と列を入れ替え
+Order fields	フィールドの並び替え
+Rename fields	フィールドの名前変更
+Keep fields by name, older form	名前でフィールドを残す (旧形式)
+Keep or drop fields by a rule	ルールでフィールドを残すか除く
+Keep or drop results by a rule	ルールで結果を残すか除く
+Turn series into exemplars	系列をエグザンプラーにする
+Make one table of series	系列を 1 つのテーブルにする
+Set field options from a query	クエリからフィールド設定を適用
+Smooth series	系列を平滑化
+Line over time	時系列の折れ線
+Latest value	最新値
+Gauge	ゲージ
+Bar gauge	バーゲージ
+Pie chart	円グラフ
+Histogram	ヒストグラム
+Heatmap	ヒートマップ
+State timeline	状態タイムライン
+Alert list	アラート一覧
+Annotation list	アノテーション一覧
+Dashboard list	ダッシュボード一覧
+News feed	ニュースフィード
+Log table	ログテーブル
+Debug	デバッグ
+Live messages	ライブメッセージ
+Status history	状態履歴
+Trend over a number	数値に対する推移
+Candlestick	ローソク足
+XY chart	XY グラフ
+Flame graph	フレームグラフ
+Node graph	ノードグラフ
+Canvas	キャンバス
+Map	地図
+Row heading over the panels below	下のパネルの行見出し
+Filters	フィルター
+Exemplar {}	エグザンプラー {}
+Zenith cannot draw {} panels yet.	Zenith はまだ {} パネルを描画できません。
+A transformation of this panel failed	このパネルの変換に失敗しました
+Query {}: {}	クエリ {}: {}
+Showing {} of {} series.	{2} 系列中 {1} 系列を表示。
+No time and number columns to plot, a table panel can show this.	描画できる時間列と数値列がありません。テーブルパネルなら表示できます。
+That time range is not valid, showing the last 6 hours.	指定の期間は無効です。過去 6 時間を表示します。
+Only the first 50 panels are shown.	先頭の 50 パネルのみ表示します。
+Today	今日
+This week	今週
+This fiscal year	今会計年度
+Panel {} (kept as it is)	パネル {} (そのまま保持)
+Each query asks the source picked beside it. Add query keeps the choice without saving.	各クエリは横で選んだデータソースに問い合わせます。「クエリを追加」は保存せずに選択を保持します。
+The panel shows what another panel of this dashboard asks for.	このダッシュボードの別のパネルの結果を表示します。
+Zenith makes the numbers up itself.	数値は Zenith が生成します。
+Query in the language of the data source. Leave a box empty to remove that query.	データソースの言語でクエリを書きます。欄を空にするとそのクエリを削除します。
+SQL. Name the time column time. Leave a box empty to remove that query.	SQL。時間列の名前は time にします。欄を空にするとそのクエリを削除します。
+Numbers separated by commas, null for a gap. Empty draws a random walk.	カンマ区切りの数値。欠損は null。空欄はランダムウォークを描きます。
+Fill the boxes that fit the query. Clear all of them to remove it.	クエリに合う欄を入力してください。すべて空にすると削除します。
+No data source yet. An editor adds one through the data source API.	データソースがまだありません。編集者がデータソース API で追加します。
+Zenith cannot edit queries of this data source yet, they are kept as they are.	Zenith はまだこのデータソースのクエリを編集できません。そのまま保持します。
+Not a panel	パネルではありません
+No such panel	そのパネルはありません
+Notes	メモ
+Search finished	検索完了
+Chart	グラフ
+Log lines	ログ行
+SQL. Name the time column time.	SQL。時間列の名前は time にします。
+Numbers separated by commas, null for a gap.	カンマ区切りの数値。欠損は null。
+InfluxQL, Flux or SQL, as the source is set.	データソースの設定に応じて InfluxQL、Flux、SQL。
+A Lucene search.	Lucene 検索。
+A target path.	ターゲットパス。
+TraceQL or a trace id.	TraceQL かトレース ID。
+A trace id.	トレース ID。
+A profile type, the labels below.	プロファイルの種類。ラベルは下。
+A Logs Insights query or metric math, or fill the boxes below.	Logs Insights クエリかメトリクス演算、または下の欄を入力。
+A logs query, or fill the boxes below.	ログクエリ、または下の欄を入力。
+PromQL, or fill the boxes below.	PromQL、または下の欄を入力。
+A metric name.	メトリクス名。
+A query in the language of the source.	データソースの言語のクエリ。
+Data source not found	データソースが見つかりません
+From Explore	Explore から
+View	表示
+Everyone with the {} role	{} ロールの全員
+Tick the box to confirm	確認のチェックを入れてください
+No such annotation	そのアノテーションはありません
+The time is not valid	時刻が正しくありません
+The image could not be drawn	画像を描画できませんでした
+The image size is not allowed	その画像サイズは使えません
+A query of this panel failed	このパネルのクエリが失敗しました
+Too many images are being drawn	描画中の画像が多すぎます
+This dashboard is too large for one image	このダッシュボードは 1 枚の画像には大きすぎます
+Name a panel with panelId	panelId でパネルを指定してください
+The default of your team or org	チームか組織の既定値
+The org's default	組織の既定値
+That is not a dashboard in JSON	JSON 形式のダッシュボードではありません
+Link	リンク
+Lines over time	時系列の折れ線
+Sign in through Orbit	Orbit からサインインしてください
+Zenith opens from Orbit. Sign in there, then open Zenith again.	Zenith は Orbit から開きます。Orbit でサインインしてから開き直してください。
+No access to this org	この組織へのアクセス権がありません
+Your role in it does not allow this, or you are not a member. Ask an admin of the org.	あなたのロールでは許可されていないか、メンバーではありません。組織の管理者に問い合わせてください。
+Page not found	ページが見つかりません
+Nothing lives at this address.	このアドレスには何もありません。
+Zenith could not load this page	ページを読み込めませんでした
+Its database did not answer. Reload in a moment, and check the server log if it keeps failing.	データベースが応答しません。少し待って再読み込みし、続く場合はサーバーログを確認してください。
+Response time	応答時間
+Failed requests	失敗したリクエスト
+Latest response time	最新の応答時間
+Not found	見つかりません
+Empty {} cell	空の{}セル
+Notebook not found	ノートブックが見つかりません
+A notebook has at most 50 cells	ノートブックのセルは最大 50 個です
+A cell is too long	セルが長すぎます
+It was changed by someone else, copy your text and open it again	別のユーザーが変更しました。テキストをコピーして開き直してください
+Notebook deleted	ノートブックを削除しました
+A title is 1 to 190 characters	タイトルは 1～190 文字です
+A comment is 1 to 4000 characters on a cell of this notebook	コメントは 1～4000 文字で、このノートブックのセルに付けます
+From the thresholds	しきい値に従う
+One colour	単色
+Shades of one colour	1 色の濃淡
+Palette, by series	パレット (系列順)
+Palette, by name	パレット (名前順)
+Palette, safe for colour blindness	パレット (色覚多様性に配慮)
+Palette, categorical	パレット (カテゴリ)
+Palette, categorical 2	パレット (カテゴリ 2)
+Palette, categorical 3	パレット (カテゴリ 3)
+Between two colours	2 色の間
+Green, yellow, red	緑、黄、赤
+Red, yellow, green	赤、黄、緑
+Blue, yellow, red	青、黄、赤
+Yellow, red	黄、赤
+Blue, purple	青、紫
+Yellow, blue	黄、青
+Blues	青系
+Greens	緑系
+Reds	赤系
+Purples	紫系
+Zenith has no colour scheme {}, it draws one colour instead.	配色 {} はありません。単色で描画します。
+First	最初
+Mean	平均
+Range	範囲
+It was not confirmed, so nothing was sent	確認がなかったため、何も送信していません
+The request was answered with status {}	リクエストの応答ステータスは {} です
+(NoData)	(データなし)
+(Error)	(エラー)
+Recovering	回復中
+Firing	発報中
+No close column, or no volume, to draw	描画する終値列か出来高列がありません
+Times in UTC. Hollow rose, filled fell.	時刻は UTC。白抜きは上昇、塗りは下落。
+Only the latest 150 periods are drawn.	最新の 150 期間のみ描画します。
+Open	始値
+Picture from another site	別サイトの画像
+The elements are not valid JSON. Fix them in the panel.	要素が正しい JSON ではありません。パネルで修正してください。
+No elements yet. Add them in the panel.	要素がまだありません。パネルで追加してください。
+Found	検出
+Renders	描画回数
+Data changed	データ変更
+Columns changed	列の変更
+Number of alerts	アラート数
+Most rules shown	表示するルールの最大数
+Order	順序
+Name, A to Z	名前 (昇順)
+Name, Z to A	名前 (降順)
+Most urgent first	緊急度の高い順
+Oldest alert first	古いアラート順
+Newest alert first	新しいアラート順
+Rule name contains	ルール名に含む
+Folder uid	フォルダーの UID
+Data source name or uid	データソースの名前か UID
+Colour of the number	数値の色
+The number	数値
+The number and its box	数値と枠
+No colour	色なし
+Threshold of the number	数値のしきい値
+Colour	色
+Value mappings of the number, as JSON	数値の値マッピング (JSON)
+Only alerts of this dashboard	このダッシュボードのアラートのみ
+Grouping	グループ化
+By rule	ルール別
+By labels	ラベル別
+Labels to group by	グループ化するラベル
+Most annotations shown	表示するアノテーションの最大数
+Tags	タグ
+Only from this dashboard	このダッシュボードのみ
+Only in the time range	期間内のみ
+Show who wrote it	作成者を表示
+Show the time	時刻を表示
+Show tags	タグを表示
+Link opens the panel alone	リンクはパネル単独で開く
+Link shows this long before, such as 10m	リンクの表示に前の時間を含む (例: 10m)
+Link shows this long after	リンクの表示に後の時間を含む
+Starred dashboards	スター付きダッシュボード
+Search results	検索結果
+Headings	見出し
+Folder names	フォルダー名
+Most dashboards shown	表示するダッシュボードの最大数
+Search for a title	タイトルを検索
+Search tags	タグを検索
+Search in folder uid	フォルダー UID 内を検索
+Links keep the time range	リンクで期間を引き継ぐ
+Links keep variables	リンクで変数を引き継ぐ
+Show pictures	画像を表示
+Feed address, RSS or Atom	フィードのアドレス (RSS か Atom)
+Link to each line	各行へのリンク
+Show a cut line in full under the pointer	省略した行はポインターで全体を表示
+Descending	降順
+Newest first	新しい順
+Ascending	昇順
+Oldest first	古い順
+Show all labels of a line	行のすべてのラベルを表示
+Offer the lines as a file	行をファイルで提供
+Count renders	描画回数を数える
+Count changes of data	データ変更を数える
+Count changes of columns	列の変更を数える
+Panel JSON	パネルの JSON
+A test error	テストエラー
+Offer to send a message	メッセージ送信を提供
+Channel kind	チャンネルの種類
+Stream	ストリーム
+Dashboard changes	ダッシュボードの変更
+Stream name	ストリーム名
+Dashboard uid	ダッシュボードの UID
+Messages as	メッセージの表示形式
+One line each	1 件 1 行
+Indented JSON	整形した JSON
+Count only	件数のみ
+Text in cells	セル内の文字
+Shown	表示
+Box height, 0.1 to 1	ボックスの高さ (0.1～1)
+Box width, 0.1 to 1	ボックスの幅 (0.1～1)
+Outline width	枠線の太さ
+Fill strength, 10 to 100	塗りの濃さ (10～100)
+Series per page	1 ページの系列数
+Column along the bottom	下軸の列
+Line style	線のスタイル
+One per series	系列ごと
+Solid	実線
+Dashed	破線
+Dotted	点線
+A pattern per series, for colour blindness	系列ごとの模様 (色覚多様性に配慮)
+Line width, 1 to 6	線の太さ (1～6)
+Every number column	すべての数値列
+The pairs below	以下の組
+Pair	組
+Column up	縦軸の列
+Column that sizes the points	点の大きさを決める列
+Draw	描画方法
+Points	点
+Both	両方
+Point size	点の大きさ
+Smallest point	最小の点
+Largest point	最大の点
+Point shape	点の形
+Circle	円
+Square	四角
+Triangle	三角
+Diamond	ひし形
+Prices and volume	価格と出来高
+Prices	価格
+Style	スタイル
+Candles	ローソク
+Bars with ticks	目盛り付きバー
+Rose or fell compared with	上昇下落の比較対象
+The open	始値
+The close before	前の終値
+Open column	始値の列
+High column	高値の列
+Low column	安値の列
+Close column	終値の列
+Volume column	出来高の列
+Colour when rose	上昇時の色
+Green	緑
+Blue	青
+Purple	紫
+Orange	オレンジ
+Red	赤
+Colour when fell	下落時の色
+Draw the other number columns as lines	他の数値列を線で描画
+Credit the map	地図のクレジットを表示
+Move with the other shared maps	他の共有地図と連動
+The wheel zooms	ホイールで拡大縮小
+Measure between two clicks	2 回のクリックで距離を測る
+Say the middle and zoom	中心とズームを表示
+Put the view in a variable	ビューを変数に格納
+That variable	その変数
+Show the world only once	世界を 1 回だけ表示
+Kind: markers, route, heatmap, geojson, dynamic-geojson, last-point-tracker, dayNight, network or photos	種類: markers、route、heatmap、geojson、dynamic-geojson、last-point-tracker、dayNight、network、photos
+GeoJSON address, or the column of the photos	GeoJSON のアドレス、または写真の列
+Column that names the GeoJSON features	GeoJSON の地物名の列
+Zoom buttons	ズームボタン
+Say how wide the view is	表示範囲の幅を示す
+Latitude in the middle	中心の緯度
+Longitude in the middle	中心の経度
+Zoom, 1 shows the world	ズーム (1 は世界全体)
+Values are drawn	値の描画方法
+As they are	そのまま
+Below zero	ゼロより下
+The first value, held	最初の値を保持
+Filter by label under the chart	グラフの下でラベル絞り込み
+Point size, 1 to 40	点の大きさ (1～40)
+Fill shading	塗りの濃淡
+Even	均一
+Fades out	フェードアウト
+Threshold colours	しきい値の色
+Bars sit	棒の位置
+Around the time	時刻の中央
+Before the time	時刻の前
+After the time	時刻の後
+Zero in the middle	中央をゼロにする
+Base of the logarithm	対数の底
+Draw as	描画形式
+Line shape	線の形
+Straight	直線
+Smooth	曲線
+Step before	前ステップ
+Step after	後ステップ
+Line width	線の太さ
+Fill, 0 to 100	塗り (0～100)
+When there is room	余裕がある場合
+Join over missing values	欠損値をつないで描画
+Share of 100	100 に対する割合
+Scale	スケール
+Linear	線形
+Logarithmic	対数
+Logarithmic with negatives	対数 (負の値を含む)
+Scale reaches at least down to	目盛の下限は少なくとも
+Scale reaches at least up to	目盛の上限は少なくとも
+Axis	軸
+Axis label	軸ラベル
+Thresholds	しきい値
+Not drawn	描画しない
+Areas	領域
+Lines and areas	線と領域
+List	一覧
+Legend place	凡例の位置
+Legend values, such as min, max, mean	凡例の値 (例: min, max, mean)
+Values on hover	ホバー時の値
+Lowest value of the scale	目盛の最小値
+Highest value of the scale	目盛の最大値
+Words for a missing value	欠損値の表示文字
+Mark the whole slot under the pointer	ポインター下の区画全体を強調
+Roundness of bars, 0 to 0.5	棒の角丸 (0～0.5)
+Longest name under a bar	棒の下の名前の最大長
+Room between names, in pixels	名前の間隔 (ピクセル)
+Direction	向き
+Lying down	横向き
+Column that colours the bars	棒の色を決める列
+Group width, 0.1 to 1	グループ幅 (0.1～1)
+Bar width, 0.05 to 1	棒の幅 (0.05～1)
+Turn of the bottom labels, -90 to 90	下部ラベルの回転 (-90～90)
+Values written on the drawing	図に値を表示
+Colour of the change	変化の色
+Up is good	増加は良い
+Up is bad	増加は悪い
+As the value	値と同じ
+Name beside the value	値の横に名前
+Value shown	表示する値
+Latest, even when missing	欠損でも最新値
+Trend line	トレンド線
+The value	値
+The background	背景
+Alignment	配置
+Start	先頭
+Centre	中央
+Automatic	自動
+One above the other	縦に並べる
+Side by side	横に並べる
+Name and value	名前と値
+Show the change in percent	変化をパーセントで表示
+Half ring	半円
+Whole ring	全円
+Glow around the bar	棒の周りの光彩
+Glow in the middle	中央の光彩
+Ends	端の形
+Flat	平ら
+Round	丸
+Thickness, 0.1 to 1	太さ (0.1～1)
+Mark at the value	値の位置に目印
+Point	点
+Fill starts at	塗りの開始位置
+Pieces	分割数
+Gap between pieces, 0 to 1	分割の間隔 (0～1)
+Size	サイズ
+Fits the page	ページに合わせる
+The sizes below	下のサイズ
+Narrowest meter in pixels	メーターの最小幅 (ピクセル)
+Lowest meter in pixels	メーターの最小高さ (ピクセル)
+Tallest meter in pixels	メーターの最大高さ (ピクセル)
+Show threshold bands	しきい値の帯を表示
+Write threshold values	しきい値の数値を表示
+Value written	表示する値の色
+In its colour	その色
+Plain	無地
+Bar	バー
+Cells	セル
+Shaded	グラデーション
+Show the unfilled part	未到達部分を表示
+Under or above	下か上
+Above	上
+Legend values: value, percent	凡例の値: value, percent
+Shape	形状
+Pie	円
+Donut	ドーナツ
+Words on slices: name, value, percent	扇形の文字: name, value, percent
+Open a cell value in a window	セルの値を別ウィンドウで開く
+Column whose JSON styles the cells	セルの書式を JSON で指定する列
+Result shown first, from 0	最初に表示する結果 (0 から)
+Sorted by column	並べ替える列
+Sorted downwards	降順で並べ替え
+Footer counts rows	フッターで行数を数える
+Columns that stay in place	固定する列
+Column width in pixels	列の幅 (ピクセル)
+Column footer values	列フッターの値
+Show the header	ヘッダーを表示
+Filter boxes	フィルター欄
+Coloured background	色付き背景
+Row height	行の高さ
+Small	小
+Medium	中
+Large	大
+Footer	フッター
+Footer values, such as sum, mean	フッターの値 (例: sum, mean)
+Step size	ステップ幅
+Steps start at	ステップの開始値
+Number of steps	ステップ数
+Unit of the values in the cells	セルの値の単位
+Decimals in the cells	セルの小数桁数
+Colour of the exemplar marks	エグザンプラーの印の色
+Roundness of cells	セルの角丸
+Curve of the colours, 1 is even	色の曲線 (1 は均一)
+Widest tooltip, in pixels	ツールチップの最大幅 (ピクセル)
+Tallest tooltip, in pixels	ツールチップの最大高さ (ピクセル)
+Draw the column in the tooltip	ツールチップに列を描画
+Width of the names, in pixels	名前の幅 (ピクセル)
+Row heights by bucket	バケットに応じた行の高さ
+By range	範囲で
+By range, logarithmic	範囲で (対数)
+Size of a value step	値の刻み幅
+Value steps	値の刻み数
+Reverse the colours	色を反転
+Hide values at or below	次以下の値を隠す
+Hide values at or above	次以上の値を隠す
+Gap between cells	セルの間隔
+Thin	細い
+Show the scale	目盛を表示
+Count readings by value	値ごとに件数を数える
+Hue	色相
+Amber	琥珀色
+Greys	グレー系
+Grey	グレー
+Words sit	文字の位置
+Fill strength, 20 to 100	塗りの濃さ (20～100)
+Join equal states	同じ状態を結合
+Longest silence a state lasts, in milliseconds	状態を継続とみなす最大の無通信時間 (ミリ秒)
+Attributes on OpenTelemetry lines	OpenTelemetry 行の属性
+Write shared labels once	共通ラベルを一度だけ表示
+Labels of a line open	行のラベルの開き方
+Under it	行の下
+At the side	横
+Highlight numbers, words in quotes and names	数値、引用符内の語、名前を強調
+Choose the fields shown	表示するフィールドを選ぶ
+Fields shown in place of the line	行の代わりに表示するフィールド
+Line the fields up in columns	フィールドを列に揃える
+Load older lines while scrolling	スクロールで古い行を読み込む
+To the millisecond	ミリ秒まで
+To the nanosecond	ナノ秒まで
+Write the level	レベルの表記
+Letters	文字
+Usual	通常
+Lay out OpenTelemetry records	OpenTelemetry レコードを整形
+Show labels	ラベルを表示
+Fold repeated lines	繰り返し行をまとめる
+No	しない
+Same text	同じ文
+Same apart from numbers	数値以外が同じ
+Same punctuation	同じ句読点
+Arc	弧
+With Ctrl held	Ctrl を押している間
+Unit of the first number	1 つ目の数値の単位
+Unit of the second number	2 つ目の数値の単位
+Layout	レイアウト
+Layers	階層
+Forces	力学
+Grid	グリッド
+Language of code	コードの言語
+Number the lines of code	コードに行番号を付ける
+Service of the spans wanted	対象スパンのサービス
+Name of the spans wanted	対象スパンの名前
+Spans holding these words	この語を含むスパン
+Show only those	該当のみ表示
+Show only the critical path	クリティカルパスのみ表示
+Name of the values	値の名前
+Every reading on its own	1 件ずつ
+Most readings shown	表示する最大件数
+Columns read, a pattern	読み取る列 (パターン)
+Name size in pixels	名前の文字サイズ (ピクセル)
+Value size in pixels	値の文字サイズ (ピクセル)
+Feature	地物
+Base layer {} is not available, the server's default is drawn.	ベースレイヤー {} は使えません。サーバーの既定を描画します。
+The vector basemap could not be read. The server log says why.	ベクター地図を読み込めませんでした。原因はサーバーログを確認してください。
+A GeoJSON layer could not be read. It takes an http or https address of a public host.	GeoJSON レイヤーを読み込めませんでした。公開ホストの http か https アドレスが必要です。
+Only the first 20000 points of a GeoJSON layer are drawn.	GeoJSON レイヤーは先頭の 20000 点のみ描画します。
+Layer type {} is not available, it is drawn as markers.	レイヤー種類 {} は使えません。マーカーとして描画します。
+Layer {}	レイヤー {}
+Could not draw this panel	このパネルを描画できませんでした
+The feed is not valid XML	フィードが正しい XML ではありません
+The address is not an RSS or Atom feed	アドレスが RSS か Atom フィードではありません
+Untitled	無題
+The feed did not answer	フィードが応答しません
+The feed answered {}	フィードの応答: {}
+The feed is larger than 1 MB	フィードが 1 MB を超えています
+The feed took too long to answer	フィードの応答に時間がかかりすぎました
+No feed yet. Add its address in the panel.	フィードがまだありません。パネルでアドレスを追加してください。
+The layout {} is not available, the nodes are drawn in layers.	レイアウト {} は使えません。ノードを階層で描画します。
+Percent of the range	範囲に対する割合
+A value	値
+A range	範囲
+A regular expression	正規表現
+Special: null, nan, null+nan, true, false, empty	特殊: null、nan、null+nan、true、false、empty
+Below each other	縦に並べる
+Field with the name	指定した名前のフィールド
+Fields with the names, separated by commas	指定した名前のフィールド (カンマ区切り)
+Fields matching the expression	式に一致するフィールド
+Fields of the type	指定した型のフィールド
+Fields of the query	指定クエリのフィールド
+Text for no value	値がない場合の表示
+Colour: mode, then the colour	色: モード、次に色
+Thresholds: value and colour a line, base for the first	しきい値: 1 行に値と色。最初は base
+Mappings: kind match = text | colour	マッピング: 種類 一致条件 = テキスト | 色
+Data links: title | address | new	データリンク: タイトル | アドレス | new
+Read the values as	値の解釈
+Mode	モード
+Another step	別のステップ
+Step {}	ステップ {}
+From value, empty for the base	開始値 (空欄は base)
+Another mapping	別のマッピング
+Mapping {}	マッピング {}
+Match	一致条件
+Value, expression or special word	値、式、特殊語
+Range from	範囲の開始
+Range to	範囲の終了
+Not set	未設定
+Name and colour	名前と色
+Colour mode	カラーモード
+Open in a new tab	新しいタブで開く
+Data link	データリンク
+Panel link	パネルリンク
+No background	背景なし
+Repeat for each value of the variable	変数の値ごとに繰り返す
+Repeated panels	繰り返しパネル
+Most panels in a row	1 行の最大パネル数
+Query options	クエリオプション
+Smallest interval, such as 1m	最小間隔 (例: 1m)
+Most data points	最大データポイント数
+Applies to	適用対象
+Another override	別の上書き
+Override {}	上書き {}
+Value mappings	値マッピング
+Panel and query options	パネルとクエリのオプション
+Field overrides	フィールドの上書き
+No two number columns to draw against each other	相互に描画できる数値列が 2 つありません
+Some are left out: at most 8 series of 1000 points are drawn.	一部は省略: 最大 8 系列、各 1000 点を描画します。
+Warning	警告
+No name	名前なし
+Resource	リソース
+Attributes	属性
+Only:	表示のみ:
+Older lines	古い行
+Newer lines	新しい行
+Only the first 10 series are counted apart.	先頭の 10 系列のみ個別に数えます。
+Only the first 100 exemplars are shown.	先頭の 100 件のエグザンプラーのみ表示します。
+Legend, such as {{}}	凡例 (例: {{}})
+Instant: the value now, not over time	瞬時値: 時系列ではなく現在値
+Ask for	取得内容
+The value now	現在値
+Most lines	最大行数
+Live measurements: channel, such as stream/boiler	ライブ測定: チャンネル (例: stream/boiler)
+Live measurements: only these values	ライブ測定: 次の値のみ
+Search: words in the title	検索: タイトル内の語
+Search: tags	検索: タグ
+Annotations: tags	アノテーション: タグ
+Annotations: any of the tags is enough	アノテーション: いずれかのタグで可
+Annotations and search: most rows	アノテーションと検索: 最大行数
+Time region: from day	時間帯: 開始曜日
+Time region: from time, such as 08:00	時間帯: 開始時刻 (例: 08:00)
+Time region: to day	時間帯: 終了曜日
+Time region: to time, such as 17:00	時間帯: 終了時刻 (例: 17:00)
+Time region: time zone, UTC when empty	時間帯: タイムゾーン (空欄は UTC)
+Any day	毎日
+Tuesday	火曜日
+Wednesday	水曜日
+Thursday	木曜日
+Friday	金曜日
+Numbers or text	数値かテキスト
+Scenario	シナリオ
+The numbers above, random when empty	上の数値 (空欄はランダム)
+Random walk as a table	テーブル形式のランダムウォーク
+Random walk with a warning	警告付きランダムウォーク
+CSV typed below	下に入力した CSV
+CSV file	CSV ファイル
+The numbers above	上の数値
+Points typed below	下に入力した点
+Counting up	カウントアップ
+Pulse	パルス
+Repeating wave	繰り返し波形
+Heatmap buckets, linear	ヒートマップのバケット (線形)
+Heatmap buckets, exponential	ヒートマップのバケット (指数)
+Fixed table	固定テーブル
+Readings per US state	米国の州ごとの値
+Frames typed below as JSON	下に JSON で入力したフレーム
+Variable values, the text above	変数の値 (上のテキスト)
+Live	ライブ
+Streaming	ストリーミング
+A point outside the range	範囲外の点
+Slow query, the time above	低速クエリ (上の時間)
+Fails now and then	時々失敗する
+A notice	通知
+Error with a source	エラー元付きエラー
+Server error when the numbers above are empty	上の数値が空の場合はサーバーエラー
+Series name	系列名
+Random walk: series	ランダムウォーク: 系列数
+Random walk: starts at	ランダムウォーク: 開始値
+Random walk: largest step	ランダムウォーク: 最大の変化幅
+Random walk: noise	ランダムウォーク: ノイズ
+Random walk: lowest	ランダムウォーク: 最小
+Random walk: highest	ランダムウォーク: 最大
+Random walk: percent of points left out	ランダムウォーク: 欠損させる点の割合
+Points: a time in milliseconds, a comma and a value per line	点: 1 行にミリ秒の時刻、カンマ、値
+Pulse: seconds between points	パルス: 点の間隔 (秒)
+Pulse: points high	パルス: 高の点数
+Pulse: points low	パルス: 低の点数
+Pulse: high value	パルス: 高の値
+Pulse: low value	パルス: 低の値
+Wave: values	波形: 値
+Wave: seconds between points	波形: 点の間隔 (秒)
+Wave: series name	波形: 系列名
+Log lines or annotations	ログ行かアノテーション
+Logs: a level column	ログ: レベル列
+Node graph: nodes, up to 8	ノードグラフ: ノード (最大 8)
+Trace: spans	トレース: スパン
+US states: codes, all when empty	米国の州: コード (空欄はすべて)
+US states: measures	米国の州: 指標
+US states: time between points, such as 10m	米国の州: 点の間隔 (例: 10m)
+Frames as JSON	JSON のフレーム
+Message of an error or notice	エラーや通知の文面
+Chance of failing, 0 to 1	失敗する確率 (0～1)
+Error source	エラー元
+InfluxQL or Flux	InfluxQL か Flux
+SQL, when the source speaks SQL	SQL (データソースが SQL の場合)
+Use the written InfluxQL, not the builder	ビルダーではなく記述した InfluxQL を使う
+Builder: measurement	ビルダー: メジャメント
+Builder: retention policy	ビルダー: 保持ポリシー
+InfluxQL result is	InfluxQL の結果形式
+Series over time	時系列
+A table	テーブル
+Limit	上限
+Distinct values	一意の値
+Percentiles	パーセンタイル
+The documents as logs	ドキュメントをログ表示
+The documents as a table	ドキュメントをテーブル表示
+Values of a field	フィールドの値
+Number ranges of a field	フィールドの数値範囲
+Lucene search, or ES|QL	Lucene 検索か ES|QL
+Written in	記述言語
+Measure	指標
+Measured field	対象フィールド
+Grouping field, the time field when empty	グループ化フィールド (空欄は時間)
+Time step, such as 1m	時間刻み (例: 1m)
+Most groups	最大グループ数
+Then group by	次のグループ化
+Second grouping field	2 つ目のグループ化フィールド
+Target path	ターゲットパス
+Metric	メトリクス
+Aggregator	集約関数
+Do not downsample	ダウンサンプリングしない
+Downsample interval, such as 1m	ダウンサンプリング間隔 (例: 1m)
+Downsample with, such as avg	ダウンサンプリング方法 (例: avg)
+Fill gaps with, such as zero	欠損の埋め方 (例: zero)
+Show the rate	レートを表示
+The metric is a counter	メトリクスはカウンター
+Counter highest value	カウンターの最大値
+Counter reset value	カウンターのリセット値
+TraceQL or a trace id	TraceQL かトレース ID
+Query is	クエリの種類
+A trace id	トレース ID
+Most traces	最大トレース数
+Spans per trace	トレースごとのスパン数
+Metrics step, such as 30s	メトリクスの刻み (例: 30s)
+Trace id	トレース ID
+One trace	1 件のトレース
+A search	検索
+The dependencies	依存関係
+Search: service	検索: サービス
+Search: operation	検索: 操作
+Search: at least, such as 100ms	検索: 最短 (例: 100ms)
+Search: at most	検索: 最長
+Search: most traces	検索: 最大トレース数
+Flame graph and series	フレームグラフと系列
+Heatmap: how many profiles of which size	ヒートマップ: サイズ別のプロファイル数
+Heatmap of	ヒートマップの対象
+Profiles	プロファイル
+Span profiles	スパンプロファイル
+Series by labels	ラベルごとの系列
+Most series	最大系列数
+Most flame graph nodes	フレームグラフの最大ノード数
+Logs Insights query or metric math	Logs Insights クエリかメトリクス演算
+Read	読み取り対象
+Alarm changes	アラーム変更
+Region, the source's when empty	リージョン (空欄はデータソースの値)
+Namespace, such as AWS/EC2	ネームスペース (例: AWS/EC2)
+Statistic, Average when empty	統計 (空欄は Average)
+Period, such as 5m	期間 (例: 5m)
+Only these dimensions	次のディメンションのみ
+Id, to use in another expression	ID (別の式で使用)
+Account id	アカウント ID
+Metrics: written as	メトリクス: 記述方法
+Metrics: mode	メトリクス: モード
+Expression above	上の式
+Logs: log groups	ログ: ロググループ
+Logs: show	ログ: 表示
+Anomalies	異常
+Alarms: by name prefix	アラーム: 名前の接頭辞で
+Alarms: name prefix	アラーム: 名前の接頭辞
+Alarms: action prefix	アラーム: アクションの接頭辞
+Logs query (KQL)	ログクエリ (KQL)
+Subscription id, the source's when empty	サブスクリプション ID (空欄はデータソースの値)
+Metrics: resource group	メトリクス: リソースグループ
+Metrics: resource name	メトリクス: リソース名
+Metrics: resource type, such as Microsoft.Compute/virtualMachines	メトリクス: リソースの種類 (例: Microsoft.Compute/virtualMachines)
+Metrics: metric	メトリクス: メトリクス
+Metrics: aggregation, Average when empty	メトリクス: 集計 (空欄は Average)
+Metrics: time grain, such as PT5M	メトリクス: 時間粒度 (例: PT5M)
+Metrics: most series	メトリクス: 最大系列数
+Logs: workspace id	ログ: ワークスペース ID
+Logs: or a resource id	ログ: またはリソース ID
+Logs builder: table, such as Heartbeat (when set, the builder writes the query)	ログビルダー: テーブル (例: Heartbeat。指定するとビルダーがクエリを作成)
+Logs builder: columns, all when empty	ログビルダー: 列 (空欄はすべて)
+Logs builder: count rows by	ログビルダー: 行数を数える単位
+Logs builder: most rows	ログビルダー: 最大行数
+Resource graph query	Resource Graph クエリ
+Resource graph: subscriptions	Resource Graph: サブスクリプション
+Traces: Application Insights resource id	トレース: Application Insights のリソース ID
+Traces: operation id, all when empty	トレース: 操作 ID (空欄はすべて)
+An objective	目標
+Filters: project, the source's when empty	フィルター: プロジェクト (空欄はデータソースの値)
+Filters, such as metric.type = compute.googleapis.com/instance/cpu/utilization	フィルター (例: metric.type = compute.googleapis.com/instance/cpu/utilization)
+Filters: reducer, such as REDUCE_MEAN	フィルター: レデューサー (例: REDUCE_MEAN)
+Filters: aligner, such as ALIGN_MEAN	フィルター: アライナー (例: ALIGN_MEAN)
+Filters: alignment period, such as 60s	フィルター: アライメント期間 (例: 60s)
+Filters: group by	フィルター: グループ化
+PromQL: project	PromQL: プロジェクト
+MQL query	MQL クエリ
+MQL: project	MQL: プロジェクト
+Objective: project	目標: プロジェクト
+Objective: service id	目標: サービス ID
+Objective: objective id	目標: 目標 ID
+Objective: show	目標: 表示内容
+Service level	サービスレベル
+Compliance	達成率
+Error budget left	残りのエラーバジェット
+Burn rate	バーンレート
+Good and bad counts	良好と不良の件数
+Objective: burn rate window, such as 3600s	目標: バーンレートの期間 (例: 3600s)
+Regions	リージョン
+Namespaces	ネームスペース
+Dimension names	ディメンション名
+Dimension values	ディメンション値
+Dimension	ディメンション
+Subscriptions	サブスクリプション
+Resource groups	リソースグループ
+Resource types	リソースの種類
+Resources	リソース
+Workspaces	ワークスペース
+Metric namespaces	メトリクスのネームスペース
+Subscription id	サブスクリプション ID
+Resource group	リソースグループ
+Resource type	リソースの種類
+Resource id	リソース ID
+List, such as projects, metricTypes or labelValues	一覧 (例: projects、metricTypes、labelValues)
+Project	プロジェクト
+Metric type	メトリクスの種類
+Once	1 回
+Every hour	毎時
+Every day	毎日
+Every week	毎週
+Every month	毎月
+Every so often	一定間隔
+Unknown time zone	不明なタイムゾーン
+That date and time does not exist in the time zone	その日時はタイムゾーンに存在しません
+Not in the list: {}	一覧にありません: {}
+A description is at most 2000 characters	説明は 2000 文字までです
+There is no query to save	保存するクエリがありません
+You have 500 saved queries, delete one first	保存クエリは 500 件です。先に削除してください
+You have no such saved query to change	変更できるその保存クエリはありません
+This view cannot be saved	このビューは保存できません
+Remove a view before saving another	別のビューを保存するには先に削除してください
+The keeper answered.	キーパーが応答しました。
+General	全般
+Custom list	カスタムリスト
+Free text	自由入力
+Constant	定数
+Time step	時間刻み
+Ad hoc filters	アドホックフィルター
+On or off	オンかオフ
+Group by labels	ラベルでグループ化
+Query, list, value, on and off, or data source kind	クエリ、リスト、値、オンとオフ、またはデータソースの種類
+Data source of a query	クエリのデータソース
+Keep values matching	一致する値を残す
+As returned	返された順
+A to Z	昇順 (A～Z)
+Z to A	降順 (Z～A)
+Numbers rising	数値の昇順
+Numbers falling	数値の降順
+Several values at once	複数の値を同時に
+Text All stands for	「すべて」が表す文字列
+On the dashboard	ダッシュボードでの表示
+Shown without name	名前なしで表示
+On when the dashboard opens	ダッシュボードを開いたときオン
+Without a switch	スイッチなし
+Data source, empty for notes kept in Zenith	データソース (空欄は Zenith 内のメモ)
+Which notes	対象のメモ
+Of this dashboard	このダッシュボード
+With these tags	これらのタグ付き
+Only these panel ids	次のパネル ID のみ
+All panels except those	それら以外の全パネル
+Leads to	リンク先
+An address	アドレス
+Dashboards with these tags	これらのタグのダッシュボード
+Hint	ヒント
+Fold the list into a menu	一覧をメニューにまとめる
+Keep the time range	期間を引き継ぐ
+Keep the variables	変数を引き継ぐ
+Time zone, empty for the browser's	タイムゾーン (空欄はブラウザー)
+Time range from	期間の開始
+Time range to	期間の終了
+Refresh	更新間隔
+Refresh choices offered, such as 10s, 1m	選べる更新間隔 (例: 10s, 1m)
+Hide the time controls	時間コントロールを隠す
+Keep the time axis moving	時間軸を動かし続ける
+Fiscal year starts in	会計年度の開始月
+January	1月
+February	2月
+March	3月
+April	4月
+June	6月
+July	7月
+August	8月
+September	9月
+October	10月
+November	11月
+December	12月
+Pointer on a chart	グラフ上のポインター
+Marks that chart only	そのグラフのみ示す
+Marks the same moment on every chart	全グラフの同じ時刻を示す
+Panels are laid out	パネルの配置方法
+Where each one is placed	個々に指定した位置
+As equal boxes that wrap	等幅の枠を折り返し
+Default layout, used when none is chosen above	上で未選択の場合の既定レイアウト
+Equal boxes: most side by side, 1 to 10	等幅の枠: 横の最大数 (1～10)
+Equal boxes: narrowest width	等幅の枠: 最小幅
+Standard	標準
+Narrow	狭い
+Equal boxes: height	等幅の枠: 高さ
+Short	低い
+Tall	高い
+Offer editing on the dashboard	ダッシュボードで編集を提供
+You cannot query that data source	そのデータソースはクエリできません
+(not set)	(未設定)
+(no name)	(名前なし)
+Bad version query	バージョン指定が不正です
+A dashboard needs a title	ダッシュボードにはタイトルが必要です
+That is not valid JSON	正しい JSON ではありません
+A dashboard is a JSON object	ダッシュボードは JSON オブジェクトです
+Unknown settings	不明な設定
+That list cannot be changed	その一覧は変更できません
+A variable name takes letters, digits and _	変数名に使えるのは英字、数字、_ です
+Another variable has that name	同じ名前の変数があります
+That is too many entries	項目が多すぎます
+Nothing to do	実行することはありません
+Which version?	どのバージョンですか
+Asked from a data source	データソースから取得
+A list of values	値の一覧
+One fixed value	固定値 1 つ
+Typed by the reader	閲覧者が入力
+A list of time steps	時間刻みの一覧
+The data sources of one type	ある種類のデータソース
+A variable name is letters, digits and underscores	変数名は英字、数字、アンダースコアです
+Choose a type	種類を選んでください
+Metrics over time, asked in PromQL.	時系列メトリクス (PromQL)。
+Log lines, asked in LogQL.	ログ行 (LogQL)。
+Time series, asked in InfluxQL, Flux or SQL.	時系列 (InfluxQL、Flux、SQL)。
+Documents and logs in a search index.	検索インデックス内のドキュメントとログ。
+Metrics over time, asked by target path.	時系列メトリクス (ターゲットパス指定)。
+Metrics over time, asked by metric and tags.	時系列メトリクス (メトリクス名とタグ指定)。
+Traces, searched in TraceQL.	トレース (TraceQL で検索)。
+Traces from a Jaeger server.	Jaeger サーバーのトレース。
+Traces from a Zipkin server.	Zipkin サーバーのトレース。
+Firing alerts and silences.	発報中のアラートとサイレンス。
+Rows from a database, asked in SQL.	データベースの行 (SQL)。
+Rows from MySQL or MariaDB, asked in SQL.	MySQL か MariaDB の行 (SQL)。
+Documents and logs in OpenSearch.	OpenSearch のドキュメントとログ。
+Profiles from a Pyroscope server.	Pyroscope サーバーのプロファイル。
+Profiles from a Parca server.	Parca サーバーのプロファイル。
+Metrics and logs of Amazon Web Services.	Amazon Web Services のメトリクスとログ。
+Metrics, logs and resources of Microsoft Azure.	Microsoft Azure のメトリクス、ログ、リソース。
+Metrics of Google Cloud.	Google Cloud のメトリクス。
+Test data	テストデータ
+Made-up numbers, to try dashboards without a server.	サーバーなしでダッシュボードを試すための架空の数値。
+Access and secret key	アクセスキーとシークレットキー
+The default credentials of this server	このサーバーの既定の認証情報
+A profile of the credentials file of this server	このサーバーの認証情報ファイルのプロファイル
+The role of the machine	マシンのロール
+The one of this server	このサーバーのもの
+The address below	下のアドレス
+Client secret	クライアントシークレット
+Managed identity of this server	このサーバーのマネージド ID
+Workload identity of this server	このサーバーのワークロード ID
+Service account key	サービスアカウントキー
+The account of the machine	マシンのアカウント
+Index name or pattern, such as logs-*	インデックス名かパターン (例: logs-*)
+Time field, @timestamp when empty	時間フィールド (空欄は @timestamp)
+API key, instead of a user and password	API キー (ユーザーとパスワードの代わり)
+Sign requests with AWS SigV4, if the server allows it	AWS SigV4 でリクエストに署名 (サーバーが許可する場合)
+SigV4: sign in with	SigV4: サインイン方法
+SigV4: region	SigV4: リージョン
+SigV4: service, es when empty	SigV4: サービス (空欄は es)
+SigV4: credentials profile	SigV4: 認証情報プロファイル
+SigV4: role to assume	SigV4: 引き受けるロール
+SigV4: external id of the role	SigV4: ロールの外部 ID
+SigV4: access key	SigV4: アクセスキー
+SigV4: secret key	SigV4: シークレットキー
+Scrape interval, such as 15s	スクレイプ間隔 (例: 15s)
+Azure cloud, the public one when empty	Azure クラウド (空欄はパブリック)
+Azure tenant	Azure テナント
+Azure application (client) id	Azure アプリケーション (クライアント) ID
+Azure client secret	Azure クライアントシークレット
+Azure audience, when not the usual one	Azure オーディエンス (通常と異なる場合)
+Exemplars: label that holds the trace id	エグザンプラー: トレース ID のラベル
+Exemplars: uid of the trace source	エグザンプラー: トレースのデータソース UID
+Exemplars: or an address, ${} is the id	エグザンプラー: またはアドレス (${} が ID)
+Query language	クエリ言語
+Database, for InfluxQL and SQL	データベース (InfluxQL と SQL)
+Product, such as InfluxDB Cloud Serverless, for SQL over FlightSQL	製品 (例: InfluxDB Cloud Serverless、FlightSQL の SQL 用)
+User, for InfluxDB 1	ユーザー (InfluxDB 1)
+Password, for InfluxDB 1	パスワード (InfluxDB 1)
+Organization, for Flux	組織 (Flux)
+Bucket, for Flux	バケット (Flux)
+Token, for InfluxDB 2 and 3	トークン (InfluxDB 2 と 3)
+Connect to FlightSQL without TLS	TLS なしで FlightSQL に接続
+Ask long ranges in parts this long, such as 1d	長い期間をこの長さに分割して取得 (例: 1d)
+Ask large queries one stream shard at a time	大きなクエリはシャードごとに取得
+Answer the query API in the log data plane shape	クエリ API をログデータプレーン形式で応答
+Kind of Alertmanager	Alertmanager の種類
+Show a search in explore while it still runs	検索の実行中も Explore に表示
+Service graph: uid of the Prometheus source	サービスグラフ: Prometheus データソースの UID
+Trace to logs: uid of the Loki source	トレースからログ: Loki データソースの UID
+Sign in with	サインイン方法
+Default region, such as eu-west-1	既定のリージョン (例: eu-west-1)
+Session token, for temporary keys	セッショントークン (一時キー用)
+Credentials profile	認証情報プロファイル
+Role to assume	引き受けるロール
+HTTP proxy	HTTP プロキシ
+Proxy address	プロキシのアドレス
+Proxy user	プロキシのユーザー
+Cloud, such as AzureChinaCloud, empty for the server's	クラウド (例: AzureChinaCloud。空欄はサーバーの値)
+Directory (tenant) id	ディレクトリ (テナント) ID
+Application (client) id	アプリケーション (クライアント) ID
+Default subscription id	既定のサブスクリプション ID
+Default project id	既定のプロジェクト ID
+Service account email	サービスアカウントのメールアドレス
+Private key of the service account, PEM	サービスアカウントの秘密鍵 (PEM)
+Use it when the server offers it	サーバーが対応していれば使う
+Always, and check the certificate	常に使い、証明書を検証する
+Add a {} source	{} データソースを追加
+Show its own alert rules under Alerting	独自のアラートルールを「アラート」に表示
+Recording rules may write to it	レコーディングルールの書き込みを許可
+Sign in to Azure with the client secret below	下のクライアントシークレットで Azure にサインイン
+Connect through the secure socks proxy	セキュア SOCKS プロキシ経由で接続
+Flux needs the organization, the bucket and a token	Flux には組織、バケット、トークンが必要です
+SQL needs the database and a token	SQL にはデータベースとトークンが必要です
+InfluxQL needs the database	InfluxQL にはデータベースが必要です
+The query language is InfluxQL, Flux or SQL	クエリ言語は InfluxQL、Flux、SQL のいずれかです
+Connected, the source answered.	接続しました。データソースが応答しました。
+Cannot list correlations	相関を一覧できません
+Server overview	サーバー概要
+Prometheus health	Prometheus の状態
+Targets, samples, series and query time of the server itself.	サーバー自体のターゲット、サンプル、系列、クエリ時間。
+Log overview	ログ概要
+How many lines arrive, and the latest ones.	到着する行数と最新の行。
+PostgreSQL overview	PostgreSQL 概要
+Connections, sizes and the busiest tables.	接続数、サイズ、負荷の高いテーブル。
+Hosts up	稼働ホスト
+Processor in use	CPU 使用率
+Memory in use	メモリ使用率
+Disk in use	ディスク使用率
+Network received	ネットワーク受信
+Network sent	ネットワーク送信
+Targets up	稼働ターゲット
+Active series	アクティブな系列
+Samples taken in a second	毎秒の取得サンプル数
+Query time, 90th percentile	クエリ時間 (90 パーセンタイル)
+Lines by job	ジョブ別の行数
+Latest lines	最新の行
+Connections	接続数
+Database size	データベースサイズ
+Largest tables	大きいテーブル
+Most read tables	読み取りの多いテーブル
+No readings	値なし
+Only the first column stays in place.	最初の列のみ固定されます。
+False	偽
+True	真
+Yes	はい
+On	オン
+The filter pattern of this variable is not valid	この変数のフィルターパターンが不正です
+That label name is not valid	そのラベル名は使えません
+Filters work on Prometheus and Loki data sources	フィルターは Prometheus と Loki のデータソースで使えます
+Its data source was not found	データソースが見つかりませんでした
+All	すべて
+Filter {} does not apply to this panel	フィルター {} はこのパネルに適用されません
+{}: on	{}: オン
+{}: off	{}: オフ
+# script
+That did not work, what you see may be old. Reload the page.	失敗しました。表示が古い可能性があります。ページを再読み込みしてください。
+local time	ローカル時刻
+Messages received: {}	受信メッセージ: {}
+Messages received: {}, the latest 20 are shown	受信メッセージ: {}、最新の 20 件を表示
+Disconnected. Reload to listen again.	切断されました。受信を再開するには再読み込みしてください。
+Filter this list	この一覧を絞り込む
+Mark functions	関数を強調
+Zoom in	拡大
+Zoom out	縮小
+Left	左
+Right	右
+Up	上
+Down	下
+Reset	リセット
+Published	発行しました
+Not published. Publishing needs the editor role.	発行できません。発行には編集者ロールが必要です。
+Middle {}, {}. Zoom {}.	中心 {}、{}。ズーム {}。
+Click two places to measure between them.	2 地点をクリックすると距離を測ります。
+Now click the second place.	2 地点目をクリックしてください。
+{} km between the two places.	2 地点間は {} km です。
+Choose an uploaded picture	アップロード済みの画像を選ぶ
+Use the address in the box	入力欄のアドレスを使う
+Uploaded pictures	アップロードした画像

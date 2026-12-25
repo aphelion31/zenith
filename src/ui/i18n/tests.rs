@@ -59,6 +59,7 @@ fn every_translation_keeps_its_values() {
         include_str!("es-ES.tsv"),
         include_str!("fr-FR.tsv"),
         include_str!("pt-BR.tsv"),
+        include_str!("ja-JP.tsv"),
     ];
     for line in catalogues
         .iter()
