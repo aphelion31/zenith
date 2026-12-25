@@ -55,6 +55,26 @@ const PANELS: &[(&str, &str)] = &[
     ("geomap", "Geomap"),
 ];
 
+const SOURCES: &[(&str, &str)] = &[("grafana-testdata-datasource", "TestData"), ("graphite", "Graphite")];
+
+fn source_meta(id: &str, name: &str) -> Value {
+    let core = id == "graphite";
+    let base = if core {
+        format!("app/plugins/datasource/{id}")
+    } else {
+        format!("app/plugins/datasource/{id}/dist")
+    };
+    let module = if core {
+        format!("core:plugin/{id}")
+    } else {
+        format!("{base}/module.js")
+    };
+    json!({"id":id,"name":name,"type":"datasource","module":module,"baseUrl":base,"enabled":true,
+        "signature":"internal","signatureType":"core","metrics":true,"logs":false,"tracing":false,
+        "info":{"author":{"name":"Zenith"},"description":"","logos":{"small":"","large":""},
+        "links":[],"screenshots":[],"updated":"","version":""},"dependencies":{"grafanaVersion":"*","plugins":[]}})
+}
+
 fn panel_meta(id: &str, name: &str) -> Value {
     json!({"id":id,"name":name,"type":"panel","module":format!("core:plugin/{id}"),
         "baseUrl":format!("app/plugins/panel/{id}"),"enabled":true,"signature":"internal","signatureType":"core",
@@ -65,11 +85,14 @@ fn panel_meta(id: &str, name: &str) -> Value {
 
 async fn plugins(_me: Session, Query(query): Query<std::collections::HashMap<String, String>>) -> Json<Value> {
     let kind = query.get("type").map(String::as_str).unwrap_or_default();
-    let list: Vec<Value> = PANELS
+    let mut list: Vec<Value> = PANELS
         .iter()
         .filter(|_| kind.is_empty() || kind == "panel")
         .map(|(id, name)| panel_meta(id, name))
         .collect();
+    if kind.is_empty() || kind == "datasource" {
+        list.extend(SOURCES.iter().map(|(id, name)| source_meta(id, name)));
+    }
     Json(json!(list))
 }
 
@@ -78,6 +101,12 @@ async fn plugin_settings(_me: Session, Path(id): Path<String>) -> Result<Json<Va
         .iter()
         .find(|(known, _)| *known == id)
         .map(|(id, name)| Json(panel_meta(id, name)))
+        .or_else(|| {
+            SOURCES
+                .iter()
+                .find(|(known, _)| *known == id)
+                .map(|(id, name)| Json(source_meta(id, name)))
+        })
         .ok_or(Error::new(axum::http::StatusCode::NOT_FOUND, "Plugin not found"))
 }
 
@@ -178,8 +207,24 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
             default = item["uid"].as_str().unwrap_or_default().to_owned();
         }
         let kind = item["type"].as_str().unwrap_or_default();
-        item["meta"] = json!({"id":kind, "name":kind, "type":"datasource", "module":"", "baseUrl":"",
-            "info":{"author":{"name":"Zenith"},"description":"","logos":{"small":"","large":""},"links":[],"screenshots":[],"updated":"","version":""}});
+        let plugin_id = if kind == "testdata" {
+            "grafana-testdata-datasource"
+        } else {
+            kind
+        };
+        if plugin_id.is_empty()
+            || !plugin_id
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b))
+        {
+            continue;
+        }
+        let metadata = SOURCES.iter().find(|(id, _)| *id == plugin_id).map_or_else(
+            || source_meta(plugin_id, plugin_id),
+            |(id, label)| source_meta(id, label),
+        );
+        item["type"] = plugin_id.to_owned().into();
+        item["meta"] = metadata;
         datasources.insert(name.to_owned(), item);
     }
     let configured = std::env::var("ZENITH_BASE_PATH").unwrap_or_default();
@@ -291,5 +336,24 @@ mod tests {
                 .0,
             404
         );
+        let (status, sources) = call(&pool, "GET", "/api/plugins?type=datasource", Some("user"), None).await;
+        assert_eq!(status, 200);
+        assert!(
+            sources
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|p| p["id"] == "grafana-testdata-datasource")
+        );
+        let (status, source) = call(
+            &pool,
+            "GET",
+            "/api/plugins/grafana-testdata-datasource/settings",
+            Some("user"),
+            None,
+        )
+        .await;
+        assert_eq!(status, 200);
+        assert!(source["module"].as_str().unwrap().ends_with("/dist/module.js"));
     }
 }
