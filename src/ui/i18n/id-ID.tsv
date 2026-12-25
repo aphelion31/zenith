@@ -1279,6 +1279,7 @@ Its alerts go to	Alert-nya dikirim ke
 Logs for this span	Log untuk span ini
 Metrics for this span	Metrik untuk span ini
 Profiles for this span	Profil untuk span ini
+Ids of spans, separated by commas	Id span, dipisah koma
 Clear the first box of an entry to remove it. The empty one at the end adds another.	Kosongkan kotak pertama sebuah entri untuk menghapusnya. Entri kosong di akhir menambah yang baru.
 Start looking this far from the start of the span, such as -5m	Mulai mencari sejauh ini dari awal span, misalnya -5m
 Stop looking this far from the end of the span, such as 5m	Berhenti mencari sejauh ini dari akhir span, misalnya 5m

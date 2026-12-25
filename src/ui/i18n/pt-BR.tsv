@@ -1279,6 +1279,7 @@ Its alerts go to	Os alertas vão para
 Logs for this span	Logs deste span
 Metrics for this span	Métricas deste span
 Profiles for this span	Perfis deste span
+Ids of spans, separated by commas	IDs de spans, separados por vírgulas
 Clear the first box of an entry to remove it. The empty one at the end adds another.	Esvazie a primeira caixa de uma entrada para removê-la. A vazia no final adiciona outra.
 Start looking this far from the start of the span, such as -5m	Começar a buscar a esta distância do início do span, como -5m
 Stop looking this far from the end of the span, such as 5m	Parar de buscar a esta distância do fim do span, como 5m
