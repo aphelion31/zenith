@@ -488,6 +488,8 @@ fn samples() -> [Chart; 4] {
     // 2026-12-24 00:00:00 UTC.
     const START: i64 = 1_798_070_400;
     let series = |name: &str, values: &[f64]| Series {
+        row_of: None,
+
         name: name.into(),
         // Zero stands for a missed reading in these samples.
         points: values
