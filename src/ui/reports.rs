@@ -702,7 +702,9 @@ async fn change_one(
             }
             "delete" => {
                 if !form.iter().any(|f| f.0 == "confirm") {
-                    return Err(bad("Tick the box to confirm the removal"));
+                    return Err(bad(
+                        "Nothing was deleted. Open Delete this report, tick the box, then press Delete",
+                    ));
                 }
                 let _ = reports::remove(me.clone(), state, Path(id)).await?;
                 return Ok(Some("/reports".to_owned()));

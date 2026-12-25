@@ -2,6 +2,7 @@
 <input class="input" id="name" name="name" value="{{ f.name }}" maxlength="200" required>
 <fieldset>
   <legend>Dashboards, 1 to 10</legend>
+  <p class="muted">Variables and tables of a ticked dashboard can be set here after the first save.</p>
   {% if f.boards.is_empty() %}<p class="muted">There is no dashboard to report yet.</p>{% endif %}
   {% for b in f.boards %}
   <label class="check"><input type="checkbox" name="dashboard" value="{{ b.uid }}" {% if b.chosen %}checked{% endif %}> {{ b.title }}</label>
@@ -20,9 +21,9 @@
   {% endif %}
   {% endfor %}
 </fieldset>
-<label for="from">Data from</label>
-<input class="input" id="from" name="from" value="{{ f.from }}" placeholder="now-24h, empty for the dashboard's own range">
-<label for="to">Data to</label>
+<label for="from">Data from, such as now-24h, empty for the range of each dashboard</label>
+<input class="input" id="from" name="from" value="{{ f.from }}" placeholder="now-24h">
+<label for="to">Data to, empty for now</label>
 <input class="input" id="to" name="to" value="{{ f.to }}" placeholder="now">
 <label for="recipients">Send to</label>
 <textarea class="textarea" id="recipients" name="recipients" rows="2" placeholder="Mail addresses, separated by commas">{{ f.recipients }}</textarea>
@@ -62,7 +63,7 @@
 </select>
 <label for="amount">For "Every so often": how many</label>
 <input class="input" id="amount" name="amount" type="number" min="1" max="1000" value="{{ f.amount }}">
-<label for="unit">of</label>
+<label for="unit">For "Every so often": unit</label>
 <select class="select" id="unit" name="unit">
   {% for u in units %}<option {% if f.unit == *u %}selected{% endif %}>{{ u }}</option>{% endfor %}
 </select>
