@@ -355,6 +355,10 @@ mod frontend_tests {
         assert_eq!(versions[0]["grafana_alert"]["uid"], "r");
         assert!(versions[0]["grafana_alert"]["version"].is_number());
         assert!(versions[0]["grafana_alert"]["updated"].is_string());
+        let group_path = "/api/ruler/grafana/api/v1/rules/infra/g?subtype=mimir";
+        assert_eq!(call(&pool, "DELETE", group_path, Some("user"), None).await.0, 403);
+        assert_eq!(call(&pool, "DELETE", group_path, admin, None).await.0, 202);
+        assert_eq!(call(&pool, "GET", group_path, admin, None).await.0, 404);
         assert_eq!(
             call(&pool, "GET", "/api/ruler/grafana/api/v1/rule/missing", admin, None)
                 .await
