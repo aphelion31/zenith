@@ -7,7 +7,7 @@ use askama::Template;
 
 use super::{Panel, field_name};
 use crate::{
-    frame::Values,
+    frame::{Frame, Values},
     ui::{chart::clock, options::Options},
 };
 
