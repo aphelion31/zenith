@@ -1,0 +1,43 @@
+# Purpose: Builds the frontend from the pinned upstream source and keeps the files as an artifact.
+# Caller: GitHub Actions, when web/ changes.
+# Dependencies: web/build.sh, actions/setup-node.
+# Side effects: artifact storage (3 days).
+name: web
+
+on:
+  push:
+    branches: [develop, "ZTH-*/ci-stack-*"]
+    paths: ["web/**", ".github/workflows/web.yml"]
+  pull_request:
+    branches: [master, develop]
+    paths: ["web/**", ".github/workflows/web.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26.13.0"
+      - name: Build
+        run: web/build.sh "$RUNNER_TEMP/web"
+      - name: Size
+        run: |
+          du -sh "$RUNNER_TEMP/web/frontend" "$RUNNER_TEMP"/web/frontend/*
+          test -s "$RUNNER_TEMP/web/frontend/build/assets-manifest.json"
+          grep -rl "react-router" "$RUNNER_TEMP/web/frontend/build" | head -3 || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zenith-web
+          path: ${{ runner.temp }}/web/frontend
+          retention-days: 3
