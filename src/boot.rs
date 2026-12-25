@@ -373,6 +373,9 @@ fn navigation(prefix: &str, role: &str, superadmin: bool, name: &str, org: &str)
             "/dashboard/recently-deleted",
         ),
     ];
+    if admin {
+        dashboard.push(node("reports", "Reporting", "", "/reports"));
+    }
     if editor {
         for (id, text, path) in [
             ("dashboards/new", "New dashboard", "/dashboard/new"),
