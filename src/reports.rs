@@ -72,7 +72,38 @@ pub(crate) struct Spec {
     /// How sharp the drawn dashboards are, 1 to 3.
     scale_factor: u32,
     /// Further links the mail ends with.
-    urls: Vec<String>,
+    urls: Vec<Link>,
+}
+
+/// An address the mail ends with. Older reports hold the address alone.
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(from = "GivenLink")]
+struct Link {
+    title: String,
+    url: String,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum GivenLink {
+    Url(String),
+    Named {
+        #[serde(default)]
+        title: String,
+        url: String,
+    },
+}
+
+impl From<GivenLink> for Link {
+    fn from(given: GivenLink) -> Self {
+        match given {
+            GivenLink::Url(url) => Self {
+                title: String::new(),
+                url,
+            },
+            GivenLink::Named { title, url } => Self { title, url },
+        }
+    }
 }
 
 #[derive(Clone, Default, Deserialize, Serialize)]
@@ -513,8 +544,13 @@ async fn compose(pool: &PgPool, org_id: i64, spec: &Spec, to: &str) -> Result<Ma
     for (n, png) in images.into_iter().enumerate() {
         attachments.push((format!("dashboard-{}.png", n + 1), "image/png", png));
     }
-    for url in &spec.urls {
-        body += &format!("\n{url}");
+    for Link { title, url } in &spec.urls {
+        let title = if title.is_empty() {
+            String::new()
+        } else {
+            format!("{title}: ")
+        };
+        body += &format!("\n{title}{url}");
     }
     let logo = branding::logo(pool, org_id, &settings.branding.email_logo_url).await?;
     let html = branding::mail_page(&settings.branding, &mut body, logo.is_some());
@@ -1109,7 +1145,7 @@ mod tests {
     async fn due_reports_are_sent_once_with_their_files(pool: PgPool) {
         board(&pool).await;
         let report = json!({ "name": "Weekly", "recipients": "a@example.com", "formats": ["pdf", "image"],
-            "enableCsv": true, "urls": ["https://example.com/runbook"],
+            "enableCsv": true, "urls": ["https://example.com/runbook", { "title": "Help", "url": "https://example.com/help" }],
             "dashboards": [{ "dashboard": { "uid": "d1" } }],
             "schedule": { "frequency": "weekly", "startDate": "2030-01-01T00:00:00Z" } });
         root(&pool, "POST", "/api/reports", report).await;
