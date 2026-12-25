@@ -3078,3 +3078,36 @@ The public catalogue has no such dashboard	公開カタログにそのダッシ�
 The dashboard is too large	ダッシュボードが大きすぎます
 The public catalogue did not send a dashboard	公開カタログからダッシュボードが返されませんでした
 This address is not invited	このアドレスは招待されていません
+Each field has its own lowest and highest	フィールドごとに最小値と最大値を持つ
+Colour of cells	セルの色
+A hue	色相
+Colour of one colour cells	単色セルの色
+Strength grows	濃さの増え方
+Along the curve	曲線に沿って
+Evenly	均等
+Number of strengths, 2 to 16	濃さの段数（2～16）
+Faintest at	最も薄い値
+Strongest at	最も濃い値
+Columns are set by	列の決め方
+Size or number of columns	列の幅または数
+Value steps are set by	値の区切りの決め方
+Row names sit	行名の位置
+At the top	上
+In the middle	中央
+At the bottom	下
+Name of the cell values	セルの値の名前
+Base of the row heights	行の高さの底
+Row heights linear around zero up to	行の高さをゼロ付近で線形にする上限
+Unit of the axis	軸の単位
+Decimals on the axis	軸の小数桁数
+Lowest value of the axis	軸の最小値
+Highest value of the axis	軸の最大値
+Turn the axis around	軸を反転
+Scale sits	凡例スケールの位置
+Width of the scale, in pixels	スケールの幅（ピクセル）
+Hide in the drawing	図で非表示
+Hide in the legend	凡例で非表示
+Hide on hover	ホバーで非表示
+Linear around zero up to	ゼロ付近で線形にする上限
+Fill fades	塗りのフェード
+Towards a lighter tone	明るい色調へ

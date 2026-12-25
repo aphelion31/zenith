@@ -3086,3 +3086,36 @@ The public catalogue has no such dashboard	El catálogo público no tiene ese pa
 The dashboard is too large	El panel es demasiado grande
 The public catalogue did not send a dashboard	El catálogo público no envió un panel
 This address is not invited	Esta dirección no está invitada
+Each field has its own lowest and highest	Cada campo tiene su propio mínimo y máximo
+Colour of cells	Color de las celdas
+A hue	Un tono
+Colour of one colour cells	Color de las celdas de un color
+Strength grows	La intensidad crece
+Along the curve	Según la curva
+Evenly	Uniformemente
+Number of strengths, 2 to 16	Número de intensidades, 2 a 16
+Faintest at	Más tenue en
+Strongest at	Más intenso en
+Columns are set by	Columnas según
+Size or number of columns	Tamaño o número de columnas
+Value steps are set by	Pasos de valor según
+Row names sit	Los nombres de fila van
+At the top	Arriba
+In the middle	En el centro
+At the bottom	Abajo
+Name of the cell values	Nombre de los valores de celda
+Base of the row heights	Base de las alturas de fila
+Row heights linear around zero up to	Alturas de fila lineales cerca de cero hasta
+Unit of the axis	Unidad del eje
+Decimals on the axis	Decimales del eje
+Lowest value of the axis	Valor mínimo del eje
+Highest value of the axis	Valor máximo del eje
+Turn the axis around	Invertir el eje
+Scale sits	La escala va
+Width of the scale, in pixels	Ancho de la escala en píxeles
+Hide in the drawing	Ocultar en el dibujo
+Hide in the legend	Ocultar en la leyenda
+Hide on hover	Ocultar al pasar el cursor
+Linear around zero up to	Lineal cerca de cero hasta
+Fill fades	El relleno se desvanece
+Towards a lighter tone	Hacia un tono más claro

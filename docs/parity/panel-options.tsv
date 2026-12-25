@@ -34,31 +34,31 @@ annolist	options.showTime	done	[false]	{}
 annolist	options.showUser	done	[false]	{}	
 annolist	options.tags	done	[["max"]]	{}	
 barchart	fieldConfig.defaults.actions	done	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
-barchart	fieldConfig.defaults.color.fixedColor	todo	["red"]	{}	
+barchart	fieldConfig.defaults.color.fixedColor	done	["red"]	{"fieldConfig.defaults.color.mode": "fixed"}	
 barchart	fieldConfig.defaults.color.mode	done	["fixed"]	{}	
-barchart	fieldConfig.defaults.color.seriesBy	todo	["max", "min"]	{}	
+barchart	fieldConfig.defaults.color.seriesBy	done	["max"]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
 barchart	fieldConfig.defaults.custom.axisBorderShow	done	[true]	{}	
 barchart	fieldConfig.defaults.custom.axisCenteredZero	done	[true]	{}	
 barchart	fieldConfig.defaults.custom.axisColorMode	done	["series"]	{}	
 barchart	fieldConfig.defaults.custom.axisGridShow	done	[false]	{}	
 barchart	fieldConfig.defaults.custom.axisLabel	done	["zz"]	{}	
 barchart	fieldConfig.defaults.custom.axisPlacement	done	["hidden"]	{}	
-barchart	fieldConfig.defaults.custom.axisSoftMax	todo	[0, 1, 3, 40]	{}	
-barchart	fieldConfig.defaults.custom.axisSoftMin	todo	[0, 1, 3, 40]	{}	
+barchart	fieldConfig.defaults.custom.axisSoftMax	done	[400]	{}	
+barchart	fieldConfig.defaults.custom.axisSoftMin	done	[-40]	{}	
 barchart	fieldConfig.defaults.custom.axisWidth	done	[1]	{}	
 barchart	fieldConfig.defaults.custom.fillOpacity	done	[1]	{}	
-barchart	fieldConfig.defaults.custom.gradientMode	todo	["hue", "none", "opacity", "scheme"]	{}	
+barchart	fieldConfig.defaults.custom.gradientMode	done	["hue"]	{"fieldConfig.defaults.custom.fillOpacity": 20}	
 barchart	fieldConfig.defaults.custom.hideFrom.legend	done	[true]	{}	
 barchart	fieldConfig.defaults.custom.hideFrom.tooltip	done	[true]	{}	
 barchart	fieldConfig.defaults.custom.hideFrom.viz	done	[true]	{}	
-barchart	fieldConfig.defaults.custom.lineWidth	todo	[0, 1, 3, 40]	{}	
-barchart	fieldConfig.defaults.custom.scaleDistribution.linearThreshold	todo	[0, 1, 3, 40]	{}	
-barchart	fieldConfig.defaults.custom.scaleDistribution.log	todo	[0, 1, 3, 40]	{}	
-barchart	fieldConfig.defaults.custom.scaleDistribution.type	drawn	["log"]	{}	
-barchart	fieldConfig.defaults.custom.thresholdsStyle.mode	todo	["area", "dashed", "dashed+area", "line", "line+area", "off", "series"]	{}	
+barchart	fieldConfig.defaults.custom.lineWidth	done	[5]	{}	
+barchart	fieldConfig.defaults.custom.scaleDistribution.linearThreshold	done	[3]	{"fieldConfig.defaults.custom.scaleDistribution.type": "symlog"}	
+barchart	fieldConfig.defaults.custom.scaleDistribution.log	done	[2]	{"fieldConfig.defaults.custom.scaleDistribution.type": "log"}	
+barchart	fieldConfig.defaults.custom.scaleDistribution.type	done	["log"]	{}	
+barchart	fieldConfig.defaults.custom.thresholdsStyle.mode	done	["area"]	{"fieldConfig.defaults.thresholds.steps": [{"color": "green", "value": null}, {"color": "red", "value": 5}]}	
 barchart	fieldConfig.defaults.decimals	done	[3]	{}	
 barchart	fieldConfig.defaults.displayName	done	["zzname"]	{}	
-barchart	fieldConfig.defaults.fieldMinMax	todo	[true]	{}	
+barchart	fieldConfig.defaults.fieldMinMax	done	[true]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
 barchart	fieldConfig.defaults.filterable	todo	[true]	{}	
 barchart	fieldConfig.defaults.links	done	[[{"title": "zzlink", "url": "https://example.com/zz"}]]	{}	
 barchart	fieldConfig.defaults.mappings#range	done	[[{"type": "range", "options": {"from": 0, "to": 1000, "result": {"text": "zzrange", "color": "red"}}}]]	{}	
@@ -68,15 +68,15 @@ barchart	fieldConfig.defaults.mappings#value	done	[[{"type": "value", "options":
 barchart	fieldConfig.defaults.max	done	[900]	{}	
 barchart	fieldConfig.defaults.min	done	[-900]	{}	
 barchart	fieldConfig.defaults.noValue	done	["zzempty"]	{}	
-barchart	fieldConfig.defaults.thresholds.mode	todo	["percentage"]	{}	
-barchart	fieldConfig.defaults.thresholds.steps	todo	[[{"color": "green", "value": null}, {"color": "red", "value": 5}]]	{}	
+barchart	fieldConfig.defaults.thresholds.mode	done	["percentage"]	{"fieldConfig.defaults.thresholds.steps": [{"color": "green", "value": null}, {"color": "red", "value": 5}], "fieldConfig.defaults.custom.thresholdsStyle.mode": "line"}	
+barchart	fieldConfig.defaults.thresholds.steps	done	[[{"color": "green", "value": null}, {"color": "red", "value": 5}]]	{"fieldConfig.defaults.custom.thresholdsStyle.mode": "line", "fieldConfig.defaults.color.mode": "thresholds"}	
 barchart	fieldConfig.defaults.unit	done	["ms"]	{}	
 barchart	options.barRadius	done	[1]	{}	
 barchart	options.barWidth	done	[0]	{}	
-barchart	options.colorByField	todo	["#ff0000", "red"]	{}	
+barchart	options.colorByField	done	["price"]	{}	
 barchart	options.fullHighlight	done	[true]	{}	
 barchart	options.groupWidth	done	[0]	{}	
-barchart	options.legend.asTable	todo	[true, false]	{}	
+barchart	options.legend.asTable	done	[true, false]	{"options.legend.calcs": ["max"]}	no box: upstream's old spelling of showing the legend as a table
 barchart	options.legend.calcs	done	[["zz"]]	{}	
 barchart	options.legend.displayMode	done	["hidden"]	{}	
 barchart	options.legend.isVisible	done	[false]	{}	
@@ -84,25 +84,25 @@ barchart	options.legend.limit	done	[1]	{}
 barchart	options.legend.overflow	done	["ellipsis"]	{}	
 barchart	options.legend.placement	done	["right"]	{}	
 barchart	options.legend.showLegend	done	[false]	{}	
-barchart	options.legend.sortBy	todo	["zz", "max", "1h"]	{}	
-barchart	options.legend.sortDesc	todo	[true, false]	{}	
-barchart	options.legend.width	todo	[0, 1, 3, 40]	{}	
+barchart	options.legend.sortBy	done	["Max", "Name"]	{"options.legend.sortDesc": true}	
+barchart	options.legend.sortDesc	done	[true]	{"options.legend.sortBy": "Max"}	
+barchart	options.legend.width	done	[1]	{"options.legend.placement": "right"}	
 barchart	options.orientation	done	["horizontal"]	{}	
 barchart	options.showValue	done	["never"]	{}	
 barchart	options.stacking	done	["normal"]	{}	
-barchart	options.text.percentSize	todo	[0, 1, 3, 40]	{}	
-barchart	options.text.titleSize	todo	[0, 1, 3, 40]	{}	
-barchart	options.text.valueSize	todo	[0, 1, 3, 40]	{}	
-barchart	options.tooltip.hideZeros	todo	[true, false]	{}	
+barchart	options.text.percentSize	n/a	[0, 1, 3, 40]	{}	upstream bar charts write no percent change, they read only the size of the values
+barchart	options.text.titleSize	n/a	[0, 1, 3, 40]	{}	upstream bar charts write no titles, they read only the size of the values
+barchart	options.text.valueSize	done	[0, 1, 3, 40]	{}	
+barchart	options.tooltip.hideZeros	done	[true]	{"targets.0.rawFrameContent": "[{\"schema\":{\"fields\":[{\"name\":\"time\",\"type\":\"time\"},{\"name\":\"big\",\"type\":\"number\"},{\"name\":\"small\",\"type\":\"number\"},{\"name\":\"none\",\"type\":\"number\"}]},\"data\":{\"values\":[[1700000000000,1700000300000,1700000600000],[30,40,50],[2,1,3],[0,0,0]]}}]", "options.tooltip.mode": "multi"}	
 barchart	options.tooltip.maxHeight	done	[1]	{}	
 barchart	options.tooltip.maxWidth	done	[1]	{}	
 barchart	options.tooltip.mode	done	["none"]	{}	
 barchart	options.tooltip.sort	done	["asc"]	{}	
-barchart	options.transform	todo	[true, false, 1, 40, "zz"]	{}	
+barchart	options.transform	n/a	[true, false, 1, 40, "zz"]	{}	upstream keeps it on the field, as custom.transform
 barchart	options.xField	done	["zz"]	{}	
 barchart	options.xTickLabelMaxLength	done	[1]	{}	
 barchart	options.xTickLabelRotation	done	[1]	{}	
-barchart	options.xTickLabelSpacing	todo	[0, 1, 3, 40]	{}	
+barchart	options.xTickLabelSpacing	done	[400]	{}	
 bargauge	fieldConfig.defaults.actions	done	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
 bargauge	fieldConfig.defaults.color.fixedColor	done	["red"]	{"fieldConfig.defaults.color.mode": "fixed"}	
 bargauge	fieldConfig.defaults.color.mode	done	["fixed"]	{}	
@@ -476,152 +476,152 @@ geomap	options.view.padding	done	[40]	{"targets": [{"refId": "A", "scenarioId": 
 geomap	options.view.shared	done	[true]	{}	
 geomap	options.view.zoom	done	[3]	{}	
 heatmap	fieldConfig.defaults.actions	done	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
-heatmap	fieldConfig.defaults.color.fixedColor	todo	["red"]	{}	
-heatmap	fieldConfig.defaults.color.mode	todo	["fixed", "palette-classic", "thresholds", "continuous-GrYlRd", "shades", "palette-classic-by-name"]	{}	
-heatmap	fieldConfig.defaults.color.seriesBy	todo	["max", "min"]	{}	
-heatmap	fieldConfig.defaults.custom.hideFrom.legend	todo	[true, false]	{}	
-heatmap	fieldConfig.defaults.custom.hideFrom.tooltip	todo	[true, false]	{}	
-heatmap	fieldConfig.defaults.custom.hideFrom.viz	todo	[true, false]	{}	
-heatmap	fieldConfig.defaults.custom.scaleDistribution.linearThreshold	todo	[0, 1, 3, 40]	{}	
-heatmap	fieldConfig.defaults.custom.scaleDistribution.log	todo	[0, 1, 3, 40]	{}	
-heatmap	fieldConfig.defaults.custom.scaleDistribution.type	todo	["linear", "log", "ordinal", "symlog"]	{}	
-heatmap	fieldConfig.defaults.decimals	todo	[3]	{}	
-heatmap	fieldConfig.defaults.displayName	todo	["zzname"]	{}	
-heatmap	fieldConfig.defaults.fieldMinMax	todo	[true]	{}	
-heatmap	fieldConfig.defaults.filterable	todo	[true]	{}	
-heatmap	fieldConfig.defaults.links	todo	[[{"title": "zzlink", "url": "https://example.com/zz"}]]	{}	
-heatmap	fieldConfig.defaults.mappings#range	todo	[[{"type": "range", "options": {"from": 0, "to": 1000, "result": {"text": "zzrange", "color": "red"}}}]]	{}	
-heatmap	fieldConfig.defaults.mappings#regex	todo	[[{"type": "regex", "options": {"pattern": ".*", "result": {"text": "zzregex", "color": "red"}}}]]	{}	
-heatmap	fieldConfig.defaults.mappings#special	todo	[[{"type": "special", "options": {"match": "null", "result": {"text": "zznull", "color": "red"}}}]]	{}	
-heatmap	fieldConfig.defaults.mappings#value	todo	[[{"type": "value", "options": {"3": {"text": "zzthree", "color": "red"}, "web": {"text": "zzweb"}}}]]	{}	
-heatmap	fieldConfig.defaults.max	todo	[900]	{}	
-heatmap	fieldConfig.defaults.min	todo	[-900]	{}	
-heatmap	fieldConfig.defaults.noValue	todo	["zzempty"]	{}	
-heatmap	fieldConfig.defaults.thresholds.mode	todo	["percentage"]	{}	
-heatmap	fieldConfig.defaults.thresholds.steps	todo	[[{"color": "green", "value": null}, {"color": "red", "value": 5}]]	{}	
-heatmap	fieldConfig.defaults.unit	todo	["ms", "percent"]	{}	
-heatmap	options.annotations.clustering	todo	[0, 1, 3, 40]	{}	
-heatmap	options.annotations.lines.width	todo	[0, 1, 3, 40]	{}	
-heatmap	options.annotations.multiLane	todo	[true, false]	{}	
-heatmap	options.annotations.regions.opacity	todo	[0, 1, 3, 40]	{}	
+heatmap	fieldConfig.defaults.color.fixedColor	n/a	["red"]	{}	upstream turns this standard option off for heatmaps
+heatmap	fieldConfig.defaults.color.mode	n/a	["fixed", "palette-classic", "thresholds", "continuous-GrYlRd", "shades", "palette-classic-by-name"]	{}	upstream turns this standard option off for heatmaps
+heatmap	fieldConfig.defaults.color.seriesBy	n/a	["max", "min"]	{}	upstream turns this standard option off for heatmaps
+heatmap	fieldConfig.defaults.custom.hideFrom.legend	done	[true, false]	{}	
+heatmap	fieldConfig.defaults.custom.hideFrom.tooltip	done	[true, false]	{}	
+heatmap	fieldConfig.defaults.custom.hideFrom.viz	done	[true, false]	{}	
+heatmap	fieldConfig.defaults.custom.scaleDistribution.linearThreshold	n/a	[0, 1, 3, 40]	{}	the y axis of a heatmap is set under options.yAxis
+heatmap	fieldConfig.defaults.custom.scaleDistribution.log	n/a	[0, 1, 3, 40]	{}	the y axis of a heatmap is set under options.yAxis
+heatmap	fieldConfig.defaults.custom.scaleDistribution.type	n/a	["linear", "log", "ordinal", "symlog"]	{}	the y axis of a heatmap is set under options.yAxis
+heatmap	fieldConfig.defaults.decimals	n/a	[3]	{}	upstream turns this standard option off for heatmaps
+heatmap	fieldConfig.defaults.displayName	n/a	["zzname"]	{}	upstream turns this standard option off for heatmaps
+heatmap	fieldConfig.defaults.fieldMinMax	n/a	[true]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	upstream turns this standard option off for heatmaps
+heatmap	fieldConfig.defaults.filterable	n/a	[true]	{}	set by data sources, upstream offers it on tables and bar charts only
+heatmap	fieldConfig.defaults.links	done	[[{"title": "zzlink", "url": "https://example.com/zz"}]]	{}	
+heatmap	fieldConfig.defaults.mappings#range	n/a	[[{"type": "range", "options": {"from": 0, "to": 1000, "result": {"text": "zzrange", "color": "red"}}}]]	{}	upstream turns this standard option off for heatmaps
+heatmap	fieldConfig.defaults.mappings#regex	n/a	[[{"type": "regex", "options": {"pattern": ".*", "result": {"text": "zzregex", "color": "red"}}}]]	{}	upstream turns this standard option off for heatmaps
+heatmap	fieldConfig.defaults.mappings#special	n/a	[[{"type": "special", "options": {"match": "null", "result": {"text": "zznull", "color": "red"}}}]]	{}	upstream turns this standard option off for heatmaps
+heatmap	fieldConfig.defaults.mappings#value	n/a	[[{"type": "value", "options": {"3": {"text": "zzthree", "color": "red"}, "web": {"text": "zzweb"}}}]]	{}	upstream turns this standard option off for heatmaps
+heatmap	fieldConfig.defaults.max	n/a	[900]	{}	upstream turns this standard option off for heatmaps
+heatmap	fieldConfig.defaults.min	n/a	[-900]	{}	upstream turns this standard option off for heatmaps
+heatmap	fieldConfig.defaults.noValue	n/a	["zzempty"]	{}	upstream turns this standard option off for heatmaps
+heatmap	fieldConfig.defaults.thresholds.mode	n/a	["percentage"]	{}	upstream turns this standard option off for heatmaps
+heatmap	fieldConfig.defaults.thresholds.steps	n/a	[[{"color": "green", "value": null}, {"color": "red", "value": 5}]]	{"fieldConfig.defaults.custom.thresholdsStyle.mode": "line", "fieldConfig.defaults.color.mode": "thresholds"}	upstream turns this standard option off for heatmaps
+heatmap	fieldConfig.defaults.unit	done	["ms", "percent"]	{}	
+heatmap	options.annotations.clustering	done	[0, 1, 3, 40]	{}	
+heatmap	options.annotations.lines.width	done	[0, 1, 3, 40]	{}	
+heatmap	options.annotations.multiLane	done	[true, false]	{}	
+heatmap	options.annotations.regions.opacity	done	[0, 1, 3, 40]	{}	
 heatmap	options.calculate	done	[true]	{}	
-heatmap	options.calculation.xBuckets.mode	todo	["count", "size"]	{}	
-heatmap	options.calculation.xBuckets.scale.linearThreshold	todo	[0, 1, 3, 40]	{}	
-heatmap	options.calculation.xBuckets.scale.log	todo	[0, 1, 3, 40]	{}	
-heatmap	options.calculation.xBuckets.scale.type	todo	["linear", "log", "ordinal", "symlog"]	{}	
-heatmap	options.calculation.xBuckets.value	todo	["zz", "max", "1h"]	{}	
-heatmap	options.calculation.yBuckets.mode	todo	["count", "size"]	{}	
-heatmap	options.calculation.yBuckets.scale.linearThreshold	todo	[0, 1, 3, 40]	{}	
-heatmap	options.calculation.yBuckets.scale.log	todo	[0, 1, 3, 40]	{}	
-heatmap	options.calculation.yBuckets.scale.type	todo	["linear", "log", "ordinal", "symlog"]	{}	
-heatmap	options.calculation.yBuckets.value	todo	["zz", "max", "1h"]	{}	
+heatmap	options.calculation.xBuckets.mode	done	["count", "size"]	{"options.calculate": true, "options.calculation.xBuckets.value": "3"}	
+heatmap	options.calculation.xBuckets.scale.linearThreshold	n/a	[0, 1, 3, 40]	{}	the x axis of a heatmap is time, upstream offers no scale for it
+heatmap	options.calculation.xBuckets.scale.log	n/a	[0, 1, 3, 40]	{}	the x axis of a heatmap is time, upstream offers no scale for it
+heatmap	options.calculation.xBuckets.scale.type	n/a	["linear", "log", "ordinal", "symlog"]	{}	the x axis of a heatmap is time, upstream offers no scale for it
+heatmap	options.calculation.xBuckets.value	done	["zz", "max", "1h"]	{"options.calculate": true}	
+heatmap	options.calculation.yBuckets.mode	done	["count", "size"]	{"options.calculate": true, "options.calculation.yBuckets.value": "3"}	
+heatmap	options.calculation.yBuckets.scale.linearThreshold	done	[0, 1, 3, 40]	{"options.calculate": true, "options.calculation.yBuckets.scale.type": "symlog"}	
+heatmap	options.calculation.yBuckets.scale.log	done	[0, 1, 3, 40]	{"options.calculate": true, "options.calculation.yBuckets.scale.type": "log"}	
+heatmap	options.calculation.yBuckets.scale.type	done	["linear", "log", "ordinal", "symlog"]	{"options.calculate": true}	
+heatmap	options.calculation.yBuckets.value	done	["5"]	{"options.calculate": true}	
 heatmap	options.cellGap	done	[0]	{}	
 heatmap	options.cellRadius	done	[1]	{}	
 heatmap	options.cellValues.decimals	done	[0]	{}	
 heatmap	options.cellValues.unit	done	["zz"]	{}	
 heatmap	options.color.exponent	done	[0]	{}	
-heatmap	options.color.fill	todo	["#ff0000", "red"]	{}	
-heatmap	options.color.max	todo	[0, 1, 3, 40]	{}	
-heatmap	options.color.min	todo	[0, 1, 3, 40]	{}	
-heatmap	options.color.mode	todo	["opacity", "scheme"]	{}	
+heatmap	options.color.fill	done	["#ff0000", "red"]	{"options.color.mode": "opacity"}	
+heatmap	options.color.max	done	[0, 1, 3, 40]	{}	
+heatmap	options.color.min	done	[0, 1, 3, 40]	{}	
+heatmap	options.color.mode	done	["opacity", "scheme"]	{}	
 heatmap	options.color.reverse	done	[true]	{}	
-heatmap	options.color.scale	todo	["exponential", "linear"]	{}	
-heatmap	options.color.scheme	todo	["zz", "max", "1h"]	{}	
-heatmap	options.color.steps	todo	[0, 1, 3, 40]	{}	
-heatmap	options.exemplars.color	todo	["#ff0000", "red"]	{}	
+heatmap	options.color.scale	done	["exponential", "linear"]	{"options.color.mode": "opacity", "options.color.exponent": 0.5}	
+heatmap	options.color.scheme	done	["Blues", "Reds"]	{}	
+heatmap	options.color.steps	done	[0, 1, 3, 40]	{}	
+heatmap	options.exemplars.color	done	["#ff0000", "red"]	{"options.calculate": true, "targets.1.refId": "B", "targets.1.scenarioId": "exemplars"}	
 heatmap	options.filterValues.ge	done	[0]	{}	
 heatmap	options.filterValues.le	done	[0]	{}	
-heatmap	options.legend.placement	todo	["bottom", "right"]	{}	
+heatmap	options.legend.placement	done	["bottom", "right"]	{}	
 heatmap	options.legend.show	done	[false]	{}	
-heatmap	options.legend.width	todo	[0, 1, 3, 40]	{}	
-heatmap	options.rowsFrame.layout	todo	["auto", "ge", "le", "unknown"]	{}	
-heatmap	options.rowsFrame.value	todo	["zz", "max", "1h"]	{}	
-heatmap	options.rowsFrame.yBucketScale.linearThreshold	todo	[0, 1, 3, 40]	{}	
-heatmap	options.rowsFrame.yBucketScale.log	todo	[0, 1, 3, 40]	{}	
-heatmap	options.rowsFrame.yBucketScale.type	todo	["linear", "log", "ordinal", "symlog"]	{}	
-heatmap	options.selectionMode	todo	["x", "xy", "y"]	{}	
-heatmap	options.showValue	todo	["always", "auto", "never"]	{}	
+heatmap	options.legend.width	done	[0, 1, 3, 40]	{"options.legend.placement": "right"}	
+heatmap	options.rowsFrame.layout	done	["auto", "ge", "le", "unknown"]	{}	
+heatmap	options.rowsFrame.value	done	["zz", "max", "1h"]	{}	
+heatmap	options.rowsFrame.yBucketScale.linearThreshold	done	[0, 1, 3, 40]	{"targets.0.rawFrameContent": "[{\"schema\":{\"fields\":[{\"name\":\"time\",\"type\":\"time\"},{\"name\":\"1\",\"type\":\"number\"},{\"name\":\"10\",\"type\":\"number\"},{\"name\":\"100\",\"type\":\"number\"}]},\"data\":{\"values\":[[1700000000000,1700000300000],[1,2],[3,4],[5,6]]}}]", "options.rowsFrame.yBucketScale.type": "symlog"}	
+heatmap	options.rowsFrame.yBucketScale.log	done	[0, 1, 3, 40]	{"targets.0.rawFrameContent": "[{\"schema\":{\"fields\":[{\"name\":\"time\",\"type\":\"time\"},{\"name\":\"1\",\"type\":\"number\"},{\"name\":\"10\",\"type\":\"number\"},{\"name\":\"100\",\"type\":\"number\"}]},\"data\":{\"values\":[[1700000000000,1700000300000],[1,2],[3,4],[5,6]]}}]", "options.rowsFrame.yBucketScale.type": "log"}	
+heatmap	options.rowsFrame.yBucketScale.type	done	["linear", "log", "ordinal", "symlog"]	{"targets.0.rawFrameContent": "[{\"schema\":{\"fields\":[{\"name\":\"time\",\"type\":\"time\"},{\"name\":\"1\",\"type\":\"number\"},{\"name\":\"10\",\"type\":\"number\"},{\"name\":\"100\",\"type\":\"number\"}]},\"data\":{\"values\":[[1700000000000,1700000300000],[1,2],[3,4],[5,6]]}}]"}	
+heatmap	options.selectionMode	n/a	["x", "xy", "y"]	{}	upstream offers no control for it on a heatmap
+heatmap	options.showValue	n/a	["always", "auto", "never"]	{}	upstream offers no control for it on a heatmap
 heatmap	options.tooltip.maxHeight	done	[0]	{}	
 heatmap	options.tooltip.maxWidth	done	[0]	{}	
 heatmap	options.tooltip.mode	done	["none"]	{}	
-heatmap	options.tooltip.showColorScale	todo	[true, false]	{}	
+heatmap	options.tooltip.showColorScale	n/a	[true, false]	{}	upstream offers no control for it on a heatmap
 heatmap	options.tooltip.yHistogram	done	[true]	{}	
-heatmap	options.yAxis.axisBorderShow	todo	[true, false]	{}	
-heatmap	options.yAxis.axisCenteredZero	todo	[true, false]	{}	
-heatmap	options.yAxis.axisColorMode	todo	["series", "text"]	{}	
-heatmap	options.yAxis.axisGridShow	todo	[true, false]	{}	
-heatmap	options.yAxis.axisLabel	todo	["zz", "max", "1h"]	{}	
-heatmap	options.yAxis.axisPlacement	todo	["auto", "bottom", "hidden", "left", "right", "top"]	{}	
-heatmap	options.yAxis.axisSoftMax	todo	[0, 1, 3, 40]	{}	
-heatmap	options.yAxis.axisSoftMin	todo	[0, 1, 3, 40]	{}	
+heatmap	options.yAxis.axisBorderShow	n/a	[true, false]	{}	upstream offers no control for it on a heatmap's y axis
+heatmap	options.yAxis.axisCenteredZero	n/a	[true, false]	{}	upstream offers no control for it on a heatmap's y axis
+heatmap	options.yAxis.axisColorMode	n/a	["series", "text"]	{}	upstream offers no control for it on a heatmap's y axis
+heatmap	options.yAxis.axisGridShow	n/a	[true, false]	{}	upstream offers no control for it on a heatmap's y axis
+heatmap	options.yAxis.axisLabel	done	["zz", "max", "1h"]	{}	
+heatmap	options.yAxis.axisPlacement	done	["auto", "bottom", "hidden", "left", "right", "top"]	{}	
+heatmap	options.yAxis.axisSoftMax	n/a	[0, 1, 3, 40]	{}	upstream offers no control for it on a heatmap's y axis
+heatmap	options.yAxis.axisSoftMin	n/a	[0, 1, 3, 40]	{}	upstream offers no control for it on a heatmap's y axis
 heatmap	options.yAxis.axisWidth	done	[0]	{}	
-heatmap	options.yAxis.decimals	todo	[0, 1, 3, 40]	{}	
-heatmap	options.yAxis.max	todo	[0, 1, 3, 40]	{}	
-heatmap	options.yAxis.min	todo	[0, 1, 3, 40]	{}	
-heatmap	options.yAxis.reverse	todo	[true, false]	{}	
-heatmap	options.yAxis.scaleDistribution.linearThreshold	todo	[0, 1, 3, 40]	{}	
-heatmap	options.yAxis.scaleDistribution.log	todo	[0, 1, 3, 40]	{}	
-heatmap	options.yAxis.scaleDistribution.type	todo	["linear", "log", "ordinal", "symlog"]	{}	
-heatmap	options.yAxis.unit	todo	["zz", "max", "1h"]	{}	
+heatmap	options.yAxis.decimals	done	[3]	{"options.calculate": true}	
+heatmap	options.yAxis.max	done	[5]	{"options.calculate": true}	
+heatmap	options.yAxis.min	done	[5]	{"options.calculate": true}	
+heatmap	options.yAxis.reverse	done	[true, false]	{}	
+heatmap	options.yAxis.scaleDistribution.linearThreshold	n/a	[0, 1, 3, 40]	{}	upstream offers no control for it on a heatmap's y axis
+heatmap	options.yAxis.scaleDistribution.log	n/a	[0, 1, 3, 40]	{}	upstream offers no control for it on a heatmap's y axis
+heatmap	options.yAxis.scaleDistribution.type	n/a	["linear", "log", "ordinal", "symlog"]	{}	upstream offers no control for it on a heatmap's y axis
+heatmap	options.yAxis.unit	done	["ms"]	{"options.calculate": true}	
 histogram	fieldConfig.defaults.actions	done	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
-histogram	fieldConfig.defaults.color.fixedColor	todo	["red"]	{}	
-histogram	fieldConfig.defaults.color.mode	todo	["fixed", "palette-classic", "thresholds", "continuous-GrYlRd", "shades", "palette-classic-by-name"]	{}	
-histogram	fieldConfig.defaults.color.seriesBy	todo	["max", "min"]	{}	
-histogram	fieldConfig.defaults.custom.axisBorderShow	todo	[true, false]	{}	
-histogram	fieldConfig.defaults.custom.axisCenteredZero	todo	[true, false]	{}	
-histogram	fieldConfig.defaults.custom.axisColorMode	todo	["series", "text"]	{}	
-histogram	fieldConfig.defaults.custom.axisGridShow	todo	[true, false]	{}	
-histogram	fieldConfig.defaults.custom.axisLabel	todo	["zz", "max", "1h"]	{}	
-histogram	fieldConfig.defaults.custom.axisPlacement	todo	["auto", "bottom", "hidden", "left", "right", "top"]	{}	
-histogram	fieldConfig.defaults.custom.axisSoftMax	todo	[0, 1, 3, 40]	{}	
-histogram	fieldConfig.defaults.custom.axisSoftMin	todo	[0, 1, 3, 40]	{}	
-histogram	fieldConfig.defaults.custom.axisWidth	todo	[0, 1, 3, 40]	{}	
+histogram	fieldConfig.defaults.color.fixedColor	done	["red"]	{"fieldConfig.defaults.color.mode": "fixed"}	
+histogram	fieldConfig.defaults.color.mode	done	["fixed"]	{}	
+histogram	fieldConfig.defaults.color.seriesBy	done	["max"]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
+histogram	fieldConfig.defaults.custom.axisBorderShow	done	[true, false]	{}	
+histogram	fieldConfig.defaults.custom.axisCenteredZero	done	[true]	{}	
+histogram	fieldConfig.defaults.custom.axisColorMode	done	["series", "text"]	{}	
+histogram	fieldConfig.defaults.custom.axisGridShow	done	[true, false]	{}	
+histogram	fieldConfig.defaults.custom.axisLabel	done	["zz"]	{}	
+histogram	fieldConfig.defaults.custom.axisPlacement	done	["hidden"]	{}	
+histogram	fieldConfig.defaults.custom.axisSoftMax	done	[40]	{}	
+histogram	fieldConfig.defaults.custom.axisSoftMin	done	[40]	{}	
+histogram	fieldConfig.defaults.custom.axisWidth	done	[0, 1, 3, 40]	{}	
 histogram	fieldConfig.defaults.custom.fillOpacity	done	[1]	{}	
-histogram	fieldConfig.defaults.custom.gradientMode	todo	["hue", "none", "opacity", "scheme"]	{}	
-histogram	fieldConfig.defaults.custom.hideFrom.legend	todo	[true, false]	{}	
-histogram	fieldConfig.defaults.custom.hideFrom.tooltip	todo	[true, false]	{}	
-histogram	fieldConfig.defaults.custom.hideFrom.viz	todo	[true, false]	{}	
-histogram	fieldConfig.defaults.custom.lineWidth	todo	[0, 1, 3, 40]	{}	
-histogram	fieldConfig.defaults.custom.scaleDistribution.linearThreshold	todo	[0, 1, 3, 40]	{}	
-histogram	fieldConfig.defaults.custom.scaleDistribution.log	todo	[0, 1, 3, 40]	{}	
-histogram	fieldConfig.defaults.custom.scaleDistribution.type	todo	["linear", "log", "ordinal", "symlog"]	{}	
-histogram	fieldConfig.defaults.custom.stacking.group	todo	["zz", "max", "1h"]	{}	
+histogram	fieldConfig.defaults.custom.gradientMode	done	["hue"]	{"fieldConfig.defaults.custom.fillOpacity": 20}	
+histogram	fieldConfig.defaults.custom.hideFrom.legend	done	[true, false]	{}	
+histogram	fieldConfig.defaults.custom.hideFrom.tooltip	done	[true, false]	{}	
+histogram	fieldConfig.defaults.custom.hideFrom.viz	done	[true]	{}	
+histogram	fieldConfig.defaults.custom.lineWidth	done	[5]	{}	
+histogram	fieldConfig.defaults.custom.scaleDistribution.linearThreshold	done	[3]	{"fieldConfig.defaults.custom.scaleDistribution.type": "symlog"}	
+histogram	fieldConfig.defaults.custom.scaleDistribution.log	done	[2]	{"fieldConfig.defaults.custom.scaleDistribution.type": "log"}	
+histogram	fieldConfig.defaults.custom.scaleDistribution.type	done	["log"]	{}	
+histogram	fieldConfig.defaults.custom.stacking.group	n/a	["zz", "max", "1h"]	{}	one group name shared by every field changes nothing, groups differ only through overrides
 histogram	fieldConfig.defaults.custom.stacking.mode	done	["normal"]	{}	
-histogram	fieldConfig.defaults.decimals	todo	[3]	{}	
-histogram	fieldConfig.defaults.displayName	todo	["zzname"]	{}	
-histogram	fieldConfig.defaults.fieldMinMax	todo	[true]	{}	
-histogram	fieldConfig.defaults.filterable	todo	[true]	{}	
-histogram	fieldConfig.defaults.links	todo	[[{"title": "zzlink", "url": "https://example.com/zz"}]]	{}	
-histogram	fieldConfig.defaults.mappings#range	todo	[[{"type": "range", "options": {"from": 0, "to": 1000, "result": {"text": "zzrange", "color": "red"}}}]]	{}	
-histogram	fieldConfig.defaults.mappings#regex	todo	[[{"type": "regex", "options": {"pattern": ".*", "result": {"text": "zzregex", "color": "red"}}}]]	{}	
-histogram	fieldConfig.defaults.mappings#special	todo	[[{"type": "special", "options": {"match": "null", "result": {"text": "zznull", "color": "red"}}}]]	{}	
-histogram	fieldConfig.defaults.mappings#value	todo	[[{"type": "value", "options": {"3": {"text": "zzthree", "color": "red"}, "web": {"text": "zzweb"}}}]]	{}	
-histogram	fieldConfig.defaults.max	todo	[900]	{}	
-histogram	fieldConfig.defaults.min	todo	[-900]	{}	
-histogram	fieldConfig.defaults.noValue	todo	["zzempty"]	{}	
-histogram	fieldConfig.defaults.thresholds.mode	todo	["percentage"]	{}	
-histogram	fieldConfig.defaults.thresholds.steps	todo	[[{"color": "green", "value": null}, {"color": "red", "value": 5}]]	{}	
-histogram	fieldConfig.defaults.unit	todo	["ms", "percent"]	{}	
+histogram	fieldConfig.defaults.decimals	done	[3]	{}	
+histogram	fieldConfig.defaults.displayName	done	["zzname"]	{}	
+histogram	fieldConfig.defaults.fieldMinMax	todo	[true]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd", "options.bucketCount": 4}	
+histogram	fieldConfig.defaults.filterable	n/a	[true]	{}	set by data sources, upstream offers it on tables and bar charts only
+histogram	fieldConfig.defaults.links	done	[[{"title": "zzlink", "url": "https://example.com/zz"}]]	{}	
+histogram	fieldConfig.defaults.mappings#range	done	[[{"type": "range", "options": {"from": 0, "to": 1000, "result": {"text": "zzrange", "color": "red"}}}]]	{}	
+histogram	fieldConfig.defaults.mappings#regex	done	[[{"type": "regex", "options": {"pattern": ".*", "result": {"text": "zzregex", "color": "red"}}}]]	{}	
+histogram	fieldConfig.defaults.mappings#special	n/a	[[{"type": "special", "options": {"match": "null", "result": {"text": "zznull", "color": "red"}}}]]	{}	a bucket edge is never empty, a special mapping has nothing to name
+histogram	fieldConfig.defaults.mappings#value	done	[[{"type": "value", "options": {"3": {"text": "zzthree", "color": "red"}, "web": {"text": "zzweb"}}}]]	{"options.bucketSize": 1}	
+histogram	fieldConfig.defaults.max	done	[5]	{}	
+histogram	fieldConfig.defaults.min	done	[3]	{}	
+histogram	fieldConfig.defaults.noValue	todo	["zzempty"]	{"targets.0.rawFrameContent": "[{\"schema\":{\"fields\":[{\"name\":\"time\",\"type\":\"time\"},{\"name\":\"web\",\"type\":\"number\"}]},\"data\":{\"values\":[[1700000000000,1700000300000],[null,null]]}}]"}	
+histogram	fieldConfig.defaults.thresholds.mode	done	["percentage"]	{"fieldConfig.defaults.thresholds.steps": [{"color": "green", "value": null}, {"color": "red", "value": 5}], "fieldConfig.defaults.custom.thresholdsStyle.mode": "line"}	
+histogram	fieldConfig.defaults.thresholds.steps	done	[[{"color": "green", "value": null}, {"color": "red", "value": 5}]]	{"fieldConfig.defaults.custom.thresholdsStyle.mode": "line", "fieldConfig.defaults.color.mode": "thresholds"}	
+histogram	fieldConfig.defaults.unit	done	["ms"]	{}	
 histogram	options.bucketCount	done	[0]	{}	
 histogram	options.bucketOffset	done	[1]	{}	
 histogram	options.bucketSize	done	[1]	{}	
 histogram	options.combine	done	[true]	{}	
-histogram	options.legend.asTable	todo	[true, false]	{}	
-histogram	options.legend.calcs	todo	[["zz"], ["max"], ["1h"]]	{}	
-histogram	options.legend.displayMode	todo	["hidden", "list", "table"]	{}	
-histogram	options.legend.isVisible	todo	[true, false]	{}	
-histogram	options.legend.limit	todo	[0, 1, 3, 40]	{}	
-histogram	options.legend.overflow	todo	["ellipsis", "wrap"]	{}	
-histogram	options.legend.placement	todo	["bottom", "right"]	{}	
-histogram	options.legend.showLegend	todo	[true, false]	{}	
-histogram	options.legend.sortBy	todo	["zz", "max", "1h"]	{}	
-histogram	options.legend.sortDesc	todo	[true, false]	{}	
-histogram	options.legend.width	todo	[0, 1, 3, 40]	{}	
-histogram	options.tooltip.hideZeros	todo	[true, false]	{}	
-histogram	options.tooltip.maxHeight	todo	[0, 1, 3, 40]	{}	
-histogram	options.tooltip.maxWidth	todo	[0, 1, 3, 40]	{}	
-histogram	options.tooltip.mode	todo	["multi", "none", "single"]	{}	
-histogram	options.tooltip.sort	todo	["asc", "desc", "none"]	{}	
+histogram	options.legend.asTable	done	[true, false]	{"options.legend.calcs": ["max"]}	no box: upstream's old spelling of showing the legend as a table
+histogram	options.legend.calcs	done	[["zz"]]	{}	
+histogram	options.legend.displayMode	done	["hidden"]	{}	
+histogram	options.legend.isVisible	done	[true, false]	{}	
+histogram	options.legend.limit	done	[0, 1, 3, 40]	{}	
+histogram	options.legend.overflow	done	["ellipsis", "wrap"]	{}	
+histogram	options.legend.placement	done	["right"]	{}	
+histogram	options.legend.showLegend	done	[false]	{}	
+histogram	options.legend.sortBy	done	["Max", "Name"]	{"options.legend.sortDesc": true}	
+histogram	options.legend.sortDesc	done	[true]	{"options.legend.sortBy": "Max"}	
+histogram	options.legend.width	done	[1]	{"options.legend.placement": "right"}	
+histogram	options.tooltip.hideZeros	done	[true]	{}	
+histogram	options.tooltip.maxHeight	done	[0, 1, 3, 40]	{}	
+histogram	options.tooltip.maxWidth	done	[0, 1, 3, 40]	{}	
+histogram	options.tooltip.mode	done	["none"]	{}	
+histogram	options.tooltip.sort	done	["asc", "desc", "none"]	{}	
 live	options.channel	done	[true]	{}	
 live	options.display	done	["json", "none"]	{"options.channel": {"scope": "stream", "namespace": "cpu"}}	
 live	options.publish	done	[true]	{}	
@@ -810,130 +810,130 @@ stat	options.text.valueSize	done	[0]	{}
 stat	options.textMode	done	["name"]	{}	
 stat	options.wideLayout	done	[true]	{}	
 state-timeline	fieldConfig.defaults.actions	done	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
-state-timeline	fieldConfig.defaults.color.fixedColor	todo	["red"]	{}	
+state-timeline	fieldConfig.defaults.color.fixedColor	done	["red"]	{"fieldConfig.defaults.color.mode": "fixed"}	
 state-timeline	fieldConfig.defaults.color.mode	done	["fixed"]	{}	
-state-timeline	fieldConfig.defaults.color.seriesBy	todo	["max", "min"]	{}	
-state-timeline	fieldConfig.defaults.custom.axisBorderShow	todo	[true, false]	{}	
-state-timeline	fieldConfig.defaults.custom.axisCenteredZero	todo	[true, false]	{}	
-state-timeline	fieldConfig.defaults.custom.axisColorMode	todo	["series", "text"]	{}	
-state-timeline	fieldConfig.defaults.custom.axisGridShow	todo	[true, false]	{}	
-state-timeline	fieldConfig.defaults.custom.axisLabel	todo	["zz", "max", "1h"]	{}	
-state-timeline	fieldConfig.defaults.custom.axisPlacement	todo	["auto", "bottom", "hidden", "left", "right", "top"]	{}	
-state-timeline	fieldConfig.defaults.custom.axisSoftMax	todo	[0, 1, 3, 40]	{}	
-state-timeline	fieldConfig.defaults.custom.axisSoftMin	todo	[0, 1, 3, 40]	{}	
-state-timeline	fieldConfig.defaults.custom.axisWidth	todo	[0, 1, 3, 40]	{}	
+state-timeline	fieldConfig.defaults.color.seriesBy	n/a	["max"]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	states are coloured reading by reading, a series has no single colour
+state-timeline	fieldConfig.defaults.custom.axisBorderShow	done	[true]	{}	
+state-timeline	fieldConfig.defaults.custom.axisCenteredZero	n/a	[true, false]	{}	the rows of this panel are names, an axis of names has no scale
+state-timeline	fieldConfig.defaults.custom.axisColorMode	done	["series"]	{}	
+state-timeline	fieldConfig.defaults.custom.axisGridShow	done	[false]	{}	
+state-timeline	fieldConfig.defaults.custom.axisLabel	done	["zz"]	{}	
+state-timeline	fieldConfig.defaults.custom.axisPlacement	done	["hidden"]	{}	
+state-timeline	fieldConfig.defaults.custom.axisSoftMax	n/a	[0, 1, 3, 40]	{}	the rows of this panel are names, an axis of names has no scale
+state-timeline	fieldConfig.defaults.custom.axisSoftMin	n/a	[0, 1, 3, 40]	{}	the rows of this panel are names, an axis of names has no scale
+state-timeline	fieldConfig.defaults.custom.axisWidth	done	[1]	{}	
 state-timeline	fieldConfig.defaults.custom.fillOpacity	done	[0]	{}	
-state-timeline	fieldConfig.defaults.custom.hideFrom.legend	todo	[true, false]	{}	
-state-timeline	fieldConfig.defaults.custom.hideFrom.tooltip	todo	[true, false]	{}	
-state-timeline	fieldConfig.defaults.custom.hideFrom.viz	todo	[true, false]	{}	
+state-timeline	fieldConfig.defaults.custom.hideFrom.legend	done	[true]	{}	
+state-timeline	fieldConfig.defaults.custom.hideFrom.tooltip	done	[true]	{}	
+state-timeline	fieldConfig.defaults.custom.hideFrom.viz	done	[true]	{}	
 state-timeline	fieldConfig.defaults.custom.lineWidth	done	[0]	{}	
-state-timeline	fieldConfig.defaults.custom.scaleDistribution.linearThreshold	todo	[0, 1, 3, 40]	{}	
-state-timeline	fieldConfig.defaults.custom.scaleDistribution.log	todo	[0, 1, 3, 40]	{}	
-state-timeline	fieldConfig.defaults.custom.scaleDistribution.type	todo	["linear", "log", "ordinal", "symlog"]	{}	
-state-timeline	fieldConfig.defaults.decimals	todo	[3]	{}	
+state-timeline	fieldConfig.defaults.custom.scaleDistribution.linearThreshold	n/a	[0, 1, 3, 40]	{}	the rows of this panel are names, an axis of names has no scale
+state-timeline	fieldConfig.defaults.custom.scaleDistribution.log	n/a	[0, 1, 3, 40]	{}	the rows of this panel are names, an axis of names has no scale
+state-timeline	fieldConfig.defaults.custom.scaleDistribution.type	n/a	["linear", "log", "ordinal", "symlog"]	{}	the rows of this panel are names, an axis of names has no scale
+state-timeline	fieldConfig.defaults.decimals	done	[3]	{}	
 state-timeline	fieldConfig.defaults.displayName	done	["zzname"]	{}	
-state-timeline	fieldConfig.defaults.fieldMinMax	todo	[true]	{}	
-state-timeline	fieldConfig.defaults.filterable	todo	[true]	{}	
+state-timeline	fieldConfig.defaults.fieldMinMax	done	[true]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd", "targets.0.rawFrameContent": "[{\"schema\":{\"fields\":[{\"name\":\"time\",\"type\":\"time\"},{\"name\":\"big\",\"type\":\"number\"},{\"name\":\"small\",\"type\":\"number\"},{\"name\":\"none\",\"type\":\"number\"}]},\"data\":{\"values\":[[1700000000000,1700000300000,1700000600000],[30,40,50],[2,1,3],[0,0,0]]}}]"}	
+state-timeline	fieldConfig.defaults.filterable	n/a	[true]	{}	set by data sources, upstream offers it on tables and bar charts only
 state-timeline	fieldConfig.defaults.links	done	[[{"title": "zzlink", "url": "https://example.com/zz"}]]	{}	
 state-timeline	fieldConfig.defaults.mappings#range	done	[[{"type": "range", "options": {"from": 0, "to": 1000, "result": {"text": "zzrange", "color": "red"}}}]]	{}	
 state-timeline	fieldConfig.defaults.mappings#regex	done	[[{"type": "regex", "options": {"pattern": ".*", "result": {"text": "zzregex", "color": "red"}}}]]	{}	
 state-timeline	fieldConfig.defaults.mappings#special	done	[[{"type": "special", "options": {"match": "null", "result": {"text": "zznull", "color": "red"}}}]]	{}	
 state-timeline	fieldConfig.defaults.mappings#value	done	[[{"type": "value", "options": {"3": {"text": "zzthree", "color": "red"}, "web": {"text": "zzweb"}}}]]	{}	
-state-timeline	fieldConfig.defaults.max	todo	[900]	{}	
-state-timeline	fieldConfig.defaults.min	todo	[-900]	{}	
-state-timeline	fieldConfig.defaults.noValue	todo	["zzempty"]	{}	
-state-timeline	fieldConfig.defaults.thresholds.mode	todo	["percentage"]	{}	
+state-timeline	fieldConfig.defaults.max	done	[5]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
+state-timeline	fieldConfig.defaults.min	done	[-900]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
+state-timeline	fieldConfig.defaults.noValue	done	["zzempty"]	{}	
+state-timeline	fieldConfig.defaults.thresholds.mode	done	["percentage"]	{"fieldConfig.defaults.thresholds.steps": [{"color": "green", "value": null}, {"color": "red", "value": 5}], "fieldConfig.defaults.custom.thresholdsStyle.mode": "line"}	
 state-timeline	fieldConfig.defaults.thresholds.steps	done	[[{"color": "green", "value": null}, {"color": "red", "value": 5}]]	{}	
-state-timeline	fieldConfig.defaults.unit	todo	["ms", "percent"]	{}	
-state-timeline	options.alignValue	todo	["center", "left", "right"]	{}	
-state-timeline	options.annotations.clustering	todo	[0, 1, 3, 40]	{}	
-state-timeline	options.annotations.lines.width	todo	[0, 1, 3, 40]	{}	
-state-timeline	options.annotations.multiLane	todo	[true, false]	{}	
-state-timeline	options.annotations.regions.opacity	todo	[0, 1, 3, 40]	{}	
+state-timeline	fieldConfig.defaults.unit	done	["ms"]	{}	
+state-timeline	options.alignValue	done	["center", "left", "right"]	{"options.showValue": "always"}	
+state-timeline	options.annotations.clustering	done	[0, 1, 3, 40]	{}	
+state-timeline	options.annotations.lines.width	done	[0, 1, 3, 40]	{}	
+state-timeline	options.annotations.multiLane	done	[true, false]	{}	
+state-timeline	options.annotations.regions.opacity	done	[0, 1, 3, 40]	{}	
 state-timeline	options.insertNulls	done	[1]	{}	
-state-timeline	options.legend.asTable	todo	[true, false]	{}	
-state-timeline	options.legend.calcs	todo	[["zz"], ["max"], ["1h"]]	{}	
-state-timeline	options.legend.displayMode	drawn	["hidden"]	{}	
-state-timeline	options.legend.isVisible	drawn	[false]	{}	
-state-timeline	options.legend.limit	todo	[0, 1, 3, 40]	{}	
-state-timeline	options.legend.overflow	todo	["ellipsis", "wrap"]	{}	
-state-timeline	options.legend.placement	todo	["bottom", "right"]	{}	
-state-timeline	options.legend.showLegend	drawn	[false]	{}	
-state-timeline	options.legend.sortBy	todo	["zz", "max", "1h"]	{}	
-state-timeline	options.legend.sortDesc	todo	[true, false]	{}	
-state-timeline	options.legend.width	todo	[0, 1, 3, 40]	{}	
+state-timeline	options.legend.asTable	done	[true, false]	{"options.legend.calcs": ["max"]}	no box: upstream's old spelling of showing the legend as a table
+state-timeline	options.legend.calcs	done	[["zz"]]	{}	
+state-timeline	options.legend.displayMode	done	["hidden"]	{}	
+state-timeline	options.legend.isVisible	done	[false]	{}	
+state-timeline	options.legend.limit	done	[1]	{}	
+state-timeline	options.legend.overflow	done	["ellipsis"]	{}	
+state-timeline	options.legend.placement	done	["right"]	{}	
+state-timeline	options.legend.showLegend	done	[false]	{}	
+state-timeline	options.legend.sortBy	done	["Max", "Name"]	{"options.legend.sortDesc": true}	
+state-timeline	options.legend.sortDesc	done	[true]	{"options.legend.sortBy": "Max"}	
+state-timeline	options.legend.width	done	[1]	{"options.legend.placement": "right"}	
 state-timeline	options.mergeValues	done	[false]	{}	
-state-timeline	options.perPage	todo	[0, 1, 3, 40]	{}	
+state-timeline	options.perPage	done	[1]	{}	
 state-timeline	options.rowHeight	done	[0]	{}	
 state-timeline	options.showValue	done	["always"]	{}	
-state-timeline	options.spanNulls	todo	[true, false, 1, 40, "zz"]	{}	
-state-timeline	options.timezone	todo	[["zz"], ["max"], ["1h"]]	{}	
-state-timeline	options.tooltip.hideZeros	todo	[true, false]	{}	
-state-timeline	options.tooltip.maxHeight	todo	[0, 1, 3, 40]	{}	
-state-timeline	options.tooltip.maxWidth	todo	[0, 1, 3, 40]	{}	
-state-timeline	options.tooltip.mode	todo	["multi", "none", "single"]	{}	
-state-timeline	options.tooltip.sort	todo	["asc", "desc", "none"]	{}	
+state-timeline	options.spanNulls	done	[true, false, 1, 40, "zz"]	{}	
+state-timeline	options.timezone	done	[["Asia/Tokyo"]]	{}	
+state-timeline	options.tooltip.hideZeros	done	[true]	{"targets.0.rawFrameContent": "[{\"schema\":{\"fields\":[{\"name\":\"time\",\"type\":\"time\"},{\"name\":\"big\",\"type\":\"number\"},{\"name\":\"small\",\"type\":\"number\"},{\"name\":\"none\",\"type\":\"number\"}]},\"data\":{\"values\":[[1700000000000,1700000300000,1700000600000],[30,40,50],[2,1,3],[0,0,0]]}}]", "options.tooltip.mode": "multi"}	
+state-timeline	options.tooltip.maxHeight	done	[1]	{"targets.0.rawFrameContent": "[{\"schema\":{\"fields\":[{\"name\":\"time\",\"type\":\"time\"},{\"name\":\"big\",\"type\":\"number\"},{\"name\":\"small\",\"type\":\"number\"},{\"name\":\"none\",\"type\":\"number\"}]},\"data\":{\"values\":[[1700000000000,1700000300000,1700000600000],[30,40,50],[2,1,3],[0,0,0]]}}]", "options.tooltip.mode": "multi"}	
+state-timeline	options.tooltip.maxWidth	done	[1]	{}	
+state-timeline	options.tooltip.mode	done	["none"]	{}	
+state-timeline	options.tooltip.sort	done	["asc"]	{"targets.0.rawFrameContent": "[{\"schema\":{\"fields\":[{\"name\":\"time\",\"type\":\"time\"},{\"name\":\"big\",\"type\":\"number\"},{\"name\":\"small\",\"type\":\"number\"},{\"name\":\"none\",\"type\":\"number\"}]},\"data\":{\"values\":[[1700000000000,1700000300000,1700000600000],[30,40,50],[2,1,3],[0,0,0]]}}]", "options.tooltip.mode": "multi"}	
 status-history	fieldConfig.defaults.actions	done	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
-status-history	fieldConfig.defaults.color.fixedColor	todo	["red"]	{}	
-status-history	fieldConfig.defaults.color.mode	todo	["fixed", "palette-classic", "thresholds", "continuous-GrYlRd", "shades", "palette-classic-by-name"]	{}	
-status-history	fieldConfig.defaults.color.seriesBy	todo	["max", "min"]	{}	
-status-history	fieldConfig.defaults.custom.axisBorderShow	todo	[true, false]	{}	
-status-history	fieldConfig.defaults.custom.axisCenteredZero	todo	[true, false]	{}	
-status-history	fieldConfig.defaults.custom.axisColorMode	todo	["series", "text"]	{}	
-status-history	fieldConfig.defaults.custom.axisGridShow	todo	[true, false]	{}	
-status-history	fieldConfig.defaults.custom.axisLabel	todo	["zz", "max", "1h"]	{}	
-status-history	fieldConfig.defaults.custom.axisPlacement	todo	["auto", "bottom", "hidden", "left", "right", "top"]	{}	
-status-history	fieldConfig.defaults.custom.axisSoftMax	todo	[0, 1, 3, 40]	{}	
-status-history	fieldConfig.defaults.custom.axisSoftMin	todo	[0, 1, 3, 40]	{}	
-status-history	fieldConfig.defaults.custom.axisWidth	todo	[0, 1, 3, 40]	{}	
-status-history	fieldConfig.defaults.custom.fillOpacity	todo	[0, 1, 3, 40]	{}	
-status-history	fieldConfig.defaults.custom.hideFrom.legend	todo	[true, false]	{}	
-status-history	fieldConfig.defaults.custom.hideFrom.tooltip	todo	[true, false]	{}	
-status-history	fieldConfig.defaults.custom.hideFrom.viz	todo	[true, false]	{}	
-status-history	fieldConfig.defaults.custom.lineWidth	todo	[0, 1, 3, 40]	{}	
-status-history	fieldConfig.defaults.custom.scaleDistribution.linearThreshold	todo	[0, 1, 3, 40]	{}	
-status-history	fieldConfig.defaults.custom.scaleDistribution.log	todo	[0, 1, 3, 40]	{}	
-status-history	fieldConfig.defaults.custom.scaleDistribution.type	todo	["linear", "log", "ordinal", "symlog"]	{}	
-status-history	fieldConfig.defaults.decimals	drawn	[3]	{}	
-status-history	fieldConfig.defaults.displayName	todo	["zzname"]	{}	
-status-history	fieldConfig.defaults.fieldMinMax	todo	[true]	{}	
-status-history	fieldConfig.defaults.filterable	todo	[true]	{}	
-status-history	fieldConfig.defaults.links	todo	[[{"title": "zzlink", "url": "https://example.com/zz"}]]	{}	
+status-history	fieldConfig.defaults.color.fixedColor	done	["red"]	{"fieldConfig.defaults.color.mode": "fixed"}	
+status-history	fieldConfig.defaults.color.mode	done	["fixed"]	{}	
+status-history	fieldConfig.defaults.color.seriesBy	n/a	["max"]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	states are coloured reading by reading, a series has no single colour
+status-history	fieldConfig.defaults.custom.axisBorderShow	done	[true]	{}	
+status-history	fieldConfig.defaults.custom.axisCenteredZero	n/a	[true, false]	{}	the rows of this panel are names, an axis of names has no scale
+status-history	fieldConfig.defaults.custom.axisColorMode	done	["series"]	{}	
+status-history	fieldConfig.defaults.custom.axisGridShow	done	[false]	{}	
+status-history	fieldConfig.defaults.custom.axisLabel	done	["zz"]	{}	
+status-history	fieldConfig.defaults.custom.axisPlacement	done	["hidden"]	{}	
+status-history	fieldConfig.defaults.custom.axisSoftMax	n/a	[0, 1, 3, 40]	{}	the rows of this panel are names, an axis of names has no scale
+status-history	fieldConfig.defaults.custom.axisSoftMin	n/a	[0, 1, 3, 40]	{}	the rows of this panel are names, an axis of names has no scale
+status-history	fieldConfig.defaults.custom.axisWidth	done	[1]	{}	
+status-history	fieldConfig.defaults.custom.fillOpacity	done	[1]	{}	
+status-history	fieldConfig.defaults.custom.hideFrom.legend	done	[true]	{}	
+status-history	fieldConfig.defaults.custom.hideFrom.tooltip	done	[true]	{}	
+status-history	fieldConfig.defaults.custom.hideFrom.viz	done	[true]	{}	
+status-history	fieldConfig.defaults.custom.lineWidth	done	[0]	{}	
+status-history	fieldConfig.defaults.custom.scaleDistribution.linearThreshold	n/a	[0, 1, 3, 40]	{}	the rows of this panel are names, an axis of names has no scale
+status-history	fieldConfig.defaults.custom.scaleDistribution.log	n/a	[0, 1, 3, 40]	{}	the rows of this panel are names, an axis of names has no scale
+status-history	fieldConfig.defaults.custom.scaleDistribution.type	n/a	["linear", "log", "ordinal", "symlog"]	{}	the rows of this panel are names, an axis of names has no scale
+status-history	fieldConfig.defaults.decimals	done	[3]	{}	
+status-history	fieldConfig.defaults.displayName	done	["zzname"]	{}	
+status-history	fieldConfig.defaults.fieldMinMax	done	[true]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd", "targets.0.rawFrameContent": "[{\"schema\":{\"fields\":[{\"name\":\"time\",\"type\":\"time\"},{\"name\":\"big\",\"type\":\"number\"},{\"name\":\"small\",\"type\":\"number\"},{\"name\":\"none\",\"type\":\"number\"}]},\"data\":{\"values\":[[1700000000000,1700000300000,1700000600000],[30,40,50],[2,1,3],[0,0,0]]}}]"}	
+status-history	fieldConfig.defaults.filterable	n/a	[true]	{}	set by data sources, upstream offers it on tables and bar charts only
+status-history	fieldConfig.defaults.links	done	[[{"title": "zzlink", "url": "https://example.com/zz"}]]	{}	
 status-history	fieldConfig.defaults.mappings#range	done	[[{"type": "range", "options": {"from": 0, "to": 1000, "result": {"text": "zzrange", "color": "red"}}}]]	{}	
 status-history	fieldConfig.defaults.mappings#regex	done	[[{"type": "regex", "options": {"pattern": ".*", "result": {"text": "zzregex", "color": "red"}}}]]	{}	
 status-history	fieldConfig.defaults.mappings#special	done	[[{"type": "special", "options": {"match": "null", "result": {"text": "zznull", "color": "red"}}}]]	{}	
 status-history	fieldConfig.defaults.mappings#value	done	[[{"type": "value", "options": {"3": {"text": "zzthree", "color": "red"}, "web": {"text": "zzweb"}}}]]	{}	
-status-history	fieldConfig.defaults.max	todo	[900]	{}	
-status-history	fieldConfig.defaults.min	todo	[-900]	{}	
-status-history	fieldConfig.defaults.noValue	todo	["zzempty"]	{}	
-status-history	fieldConfig.defaults.thresholds.mode	todo	["percentage"]	{}	
+status-history	fieldConfig.defaults.max	done	[5]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
+status-history	fieldConfig.defaults.min	done	[-900]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
+status-history	fieldConfig.defaults.noValue	done	["zzempty"]	{}	
+status-history	fieldConfig.defaults.thresholds.mode	done	["percentage"]	{"fieldConfig.defaults.thresholds.steps": [{"color": "green", "value": null}, {"color": "red", "value": 5}], "fieldConfig.defaults.custom.thresholdsStyle.mode": "line"}	
 status-history	fieldConfig.defaults.thresholds.steps	done	[[{"color": "green", "value": null}, {"color": "red", "value": 5}]]	{}	
 status-history	fieldConfig.defaults.unit	done	["ms"]	{}	
-status-history	options.annotations.clustering	todo	[0, 1, 3, 40]	{}	
-status-history	options.annotations.lines.width	todo	[0, 1, 3, 40]	{}	
-status-history	options.annotations.multiLane	todo	[true, false]	{}	
-status-history	options.annotations.regions.opacity	todo	[0, 1, 3, 40]	{}	
+status-history	options.annotations.clustering	done	[0, 1, 3, 40]	{}	
+status-history	options.annotations.lines.width	done	[0, 1, 3, 40]	{}	
+status-history	options.annotations.multiLane	done	[true, false]	{}	
+status-history	options.annotations.regions.opacity	done	[0, 1, 3, 40]	{}	
 status-history	options.colWidth	done	[0]	{}	
-status-history	options.legend.asTable	todo	[true, false]	{}	
-status-history	options.legend.calcs	todo	[["zz"], ["max"], ["1h"]]	{}	
-status-history	options.legend.displayMode	todo	["hidden", "list", "table"]	{}	
-status-history	options.legend.isVisible	todo	[true, false]	{}	
-status-history	options.legend.limit	todo	[0, 1, 3, 40]	{}	
-status-history	options.legend.overflow	todo	["ellipsis", "wrap"]	{}	
-status-history	options.legend.placement	todo	["bottom", "right"]	{}	
-status-history	options.legend.showLegend	todo	[true, false]	{}	
-status-history	options.legend.sortBy	todo	["zz", "max", "1h"]	{}	
-status-history	options.legend.sortDesc	todo	[true, false]	{}	
-status-history	options.legend.width	todo	[0, 1, 3, 40]	{}	
+status-history	options.legend.asTable	done	[true, false]	{"options.legend.calcs": ["max"]}	no box: upstream's old spelling of showing the legend as a table
+status-history	options.legend.calcs	done	[["zz"]]	{}	
+status-history	options.legend.displayMode	done	["hidden"]	{}	
+status-history	options.legend.isVisible	done	[false]	{}	
+status-history	options.legend.limit	done	[1]	{}	
+status-history	options.legend.overflow	done	["ellipsis"]	{}	
+status-history	options.legend.placement	done	["right"]	{}	
+status-history	options.legend.showLegend	done	[false]	{}	
+status-history	options.legend.sortBy	done	["Max", "Name"]	{"options.legend.sortDesc": true}	
+status-history	options.legend.sortDesc	done	[true]	{"options.legend.sortBy": "Max"}	
+status-history	options.legend.width	done	[1]	{"options.legend.placement": "right"}	
 status-history	options.perPage	done	[1]	{}	
 status-history	options.rowHeight	done	[0]	{}	
 status-history	options.showValue	done	["never"]	{}	
-status-history	options.timezone	todo	[["zz"], ["max"], ["1h"]]	{}	
-status-history	options.tooltip.hideZeros	todo	[true, false]	{}	
-status-history	options.tooltip.maxHeight	todo	[0, 1, 3, 40]	{}	
-status-history	options.tooltip.maxWidth	todo	[0, 1, 3, 40]	{}	
-status-history	options.tooltip.mode	todo	["multi", "none", "single"]	{}	
-status-history	options.tooltip.sort	todo	["asc", "desc", "none"]	{}	
+status-history	options.timezone	done	[["Asia/Tokyo"]]	{}	
+status-history	options.tooltip.hideZeros	done	[true]	{"targets.0.rawFrameContent": "[{\"schema\":{\"fields\":[{\"name\":\"time\",\"type\":\"time\"},{\"name\":\"big\",\"type\":\"number\"},{\"name\":\"small\",\"type\":\"number\"},{\"name\":\"none\",\"type\":\"number\"}]},\"data\":{\"values\":[[1700000000000,1700000300000,1700000600000],[30,40,50],[2,1,3],[0,0,0]]}}]", "options.tooltip.mode": "multi"}	
+status-history	options.tooltip.maxHeight	done	[1]	{"targets.0.rawFrameContent": "[{\"schema\":{\"fields\":[{\"name\":\"time\",\"type\":\"time\"},{\"name\":\"big\",\"type\":\"number\"},{\"name\":\"small\",\"type\":\"number\"},{\"name\":\"none\",\"type\":\"number\"}]},\"data\":{\"values\":[[1700000000000,1700000300000,1700000600000],[30,40,50],[2,1,3],[0,0,0]]}}]", "options.tooltip.mode": "multi"}	
+status-history	options.tooltip.maxWidth	done	[1]	{}	
+status-history	options.tooltip.mode	done	["none"]	{}	
+status-history	options.tooltip.sort	done	["asc"]	{"targets.0.rawFrameContent": "[{\"schema\":{\"fields\":[{\"name\":\"time\",\"type\":\"time\"},{\"name\":\"big\",\"type\":\"number\"},{\"name\":\"small\",\"type\":\"number\"},{\"name\":\"none\",\"type\":\"number\"}]},\"data\":{\"values\":[[1700000000000,1700000300000,1700000600000],[30,40,50],[2,1,3],[0,0,0]]}}]", "options.tooltip.mode": "multi"}	
 table	fieldConfig.defaults.actions	done	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
 table	fieldConfig.defaults.color.fixedColor	done	["red"]	{"fieldConfig.defaults.custom.cellOptions.type": "color-text", "fieldConfig.defaults.color.mode": "fixed"}	
 table	fieldConfig.defaults.color.mode	done	["fixed"]	{"fieldConfig.defaults.custom.cellOptions.type": "color-text"}	

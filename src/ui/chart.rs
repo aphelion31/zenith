@@ -299,6 +299,11 @@ struct Plot {
     /// Bounds are fixed, so what lies outside them is cut off.
     clip: bool,
     fill: Option<String>,
+    /// Width of the outline of bars.
+    outline: Option<f64>,
+    /// A light that fades down the bars.
+    shine: bool,
+    value_px: Option<u64>,
     /// Scale of the marks.
     scale: String,
     marks: Vec<Mark>,
@@ -1327,6 +1332,9 @@ fn plot(
         clip: options.min.is_some() || options.max.is_some(),
         fill: (style.fill > 0).then(|| format!("{:.2}", f64::from(style.fill) / 100.0)),
         radius: (options.style.bar_radius * 16.0).round() as u32,
+        outline: style.width.filter(|w| *w > 0.0),
+        shine: style.fade,
+        value_px: style.value_px,
         highlight: options.style.full_highlight,
         scale: format!("{:.2}", style.point_size.map_or(1.0, |s| s / MARK_SIZE)),
         keys: !style.no_keys,

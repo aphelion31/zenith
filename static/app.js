@@ -683,12 +683,12 @@ const heatmaps = () => {
       if (cell.title) { cell.dataset.text = cell.title; cell.removeAttribute('title'); }
       const rows = [...table.tBodies[0].rows];
       const line = (text) => Object.assign(document.createElement('p'), { textContent: text });
-      tip.replaceChildren(line(`${cell.parentElement.cells[0].textContent}: ${cell.dataset.text || ''}`));
+      tip.replaceChildren(line(`${cell.parentElement.querySelector('th').textContent}: ${cell.dataset.text || ''}`));
       if ('tipHistogram' in table.dataset) {
         rows.forEach((row) => {
           const other = row.cells[cell.cellIndex];
-          const strength = /heat-(\d)/.exec(other.className);
-          tip.append(line(`${strength ? '▮'.repeat(Number(strength[1]) + 1) : '·'} ${row.cells[0].textContent}`));
+          const strength = /heat-(q?)(\d+)/.exec(other.className);
+          tip.append(line(`${strength ? '▮'.repeat(Math.floor(strength[2] / (strength[1] ? 4 : 1)) + 1) : '·'} ${row.querySelector('th').textContent}`));
         });
       }
       tip.hidden = false;
@@ -880,3 +880,9 @@ const tableSizes = () => {
 };
 tableSizes();
 document.addEventListener('htmx:load', tableSizes);
+// The names of a state panel can ask for their width.
+const namesWidths = () => document.querySelectorAll('[data-names-width] li').forEach((row) => {
+  row.style.gridTemplateColumns = `${row.parentElement.dataset.namesWidth}px minmax(0, 1fr)`;
+});
+namesWidths();
+document.addEventListener('htmx:load', namesWidths);
