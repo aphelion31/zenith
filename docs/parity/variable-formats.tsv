@@ -23,5 +23,3 @@ date:iso	done	${__from:date:iso}	2026-12-24T00:00:00.000Z
 date:seconds	done	${__from:date:seconds}	1798070400
 date:pattern	done	${__from:date:YYYY-MM}	2026-12
 builtin field	done	${__user.login}	o'hara
-__auto_interval_<name>	todo		
-__timezone	todo		

@@ -857,6 +857,10 @@ pub fn queries(panel: &Value, default: Option<&str>, range: Range) -> (Vec<Value
             let least = panel["interval"].as_str().and_then(duration);
             let least = least.map_or(1000, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX).max(1));
             query.entry("maxDataPoints").or_insert(json!(points));
+            // How long the answer of this panel may be kept, where the source keeps answers.
+            if let Some(ttl) = panel["queryCachingTTL"].as_i64().filter(|ttl| *ttl > 0) {
+                query.insert("queryCachingTTL".into(), json!(ttl));
+            }
             query
                 .entry("intervalMs")
                 .or_insert(json!(((range.to - range.from) / points).max(least)));
@@ -864,6 +868,36 @@ pub fn queries(panel: &Value, default: Option<&str>, range: Range) -> (Vec<Value
         })
         .collect();
     (queries, hidden)
+}
+
+/// The panel's `timeCompare` as written and in milliseconds.
+fn compared(panel: &Value) -> Option<(String, i64)> {
+    let written = panel["timeCompare"].as_str()?.trim();
+    let written = written.strip_prefix("now-").unwrap_or(written);
+    let back = i64::try_from(duration(written)?.as_millis()).ok()?;
+    (back > 0).then(|| (written.to_owned(), back))
+}
+
+/// An earlier answer placed on the present time axis, its series told apart by name.
+fn moved_forward(mut frame: Frame, by: i64, said: &str) -> Frame {
+    let name = frame.name.clone();
+    for field in &mut frame.fields {
+        match &mut field.values {
+            Values::Time(times) => times.iter_mut().for_each(|t| *t = t.map(|t| t + by)),
+            Values::Number(_) if !field.labels.is_empty() => {
+                field.labels.insert("earlier".into(), said.to_owned());
+            }
+            Values::Number(_) => {
+                let shown = match field.name.eq_ignore_ascii_case("value") && !name.is_empty() {
+                    true => &name,
+                    false => &field.name,
+                };
+                field.name = format!("{shown} ({said} earlier)");
+            }
+            _ => {}
+        }
+    }
+    frame
 }
 
 fn query_hidden(target: &Value) -> bool {
@@ -1203,6 +1237,19 @@ async fn draw_panel(
             name: String::new(),
         };
         let mut results = run_for(&pool, &viewer, queries, range).await?;
+        // The same queries a while ago, drawn over the present.
+        if let Some((said, back)) = compared(&panel) {
+            let before = Range {
+                from: (range.from - back).max(0),
+                to: (range.to - back).max(1),
+            };
+            let (earlier, _) = self::queries(&panel, default.as_deref(), before);
+            for (ref_id, outcome) in run_for(&pool, &viewer, earlier, before).await? {
+                if let (Ok(frames), Some(Ok(now))) = (outcome, results.get_mut(&ref_id)) {
+                    now.extend(frames.into_iter().map(|frame| moved_forward(frame, back, &said)));
+                }
+            }
+        }
         let found = finish_panel(&mut results, &hidden, &panel)
             .map_err(|_| Error::new(StatusCode::BAD_REQUEST, "A transformation of this panel failed"))?;
         Ok::<(BTreeMap<_, _>, _), Error>((results, found))
@@ -2100,6 +2147,8 @@ struct Editor {
     row: String,
     time_from: String,
     time_shift: String,
+    time_compare: String,
+    cache_ttl: String,
     hide_time: bool,
     auto_height: bool,
     /// The show and hide rule as form fields, `None` when it says more than the form can.
@@ -2283,7 +2332,19 @@ fn apply(panel: &mut Value, form: &HashMap<String, String>, sources: &[Source]) 
             _ => panel["tab"] = json!(tab),
         }
     }
-    for (name, key) in [("time_from", "timeFrom"), ("time_shift", "timeShift")] {
+    if let Some(typed) = form.get("cache_ttl").map(|v| v.trim())
+        && let Some(map) = panel.as_object_mut()
+    {
+        match typed.parse::<i64>().ok().filter(|ttl| *ttl > 0) {
+            Some(ttl) => drop(map.insert("queryCachingTTL".into(), json!(ttl))),
+            None => drop(map.remove("queryCachingTTL")),
+        }
+    }
+    for (name, key) in [
+        ("time_from", "timeFrom"),
+        ("time_shift", "timeShift"),
+        ("time_compare", "timeCompare"),
+    ] {
         if let Some(value) = form.get(name).map(|v| v.trim()) {
             match (value.is_empty(), panel.as_object_mut()) {
                 (true, Some(map)) => drop(map.remove(key)),
@@ -2461,6 +2522,11 @@ fn editor(
         tab: text(&panel["tab"]),
         time_from: text(&panel["timeFrom"]),
         time_shift: text(&panel["timeShift"]),
+        time_compare: text(&panel["timeCompare"]),
+        cache_ttl: panel["queryCachingTTL"]
+            .as_i64()
+            .map(|ttl| ttl.to_string())
+            .unwrap_or_default(),
         hide_time: panel["hideTimeOverride"] == true,
         auto_height: panel["autoHeight"] == true,
         rule: RuleForm::read(&panel["conditionalRendering"]),

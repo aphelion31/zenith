@@ -11,6 +11,7 @@ use tower::ServiceExt as _;
 
 use super::*;
 use crate::access::testing::root;
+use crate::frame::Field;
 use crate::{sso, tests::call};
 
 const ADMIN: Option<&str> = Some("superadmin");
@@ -1547,4 +1548,38 @@ fn a_dashboard_can_delay_now_and_offer_its_own_ranges() {
     let found = super::own_ranges(&listed).unwrap();
     assert_eq!(found, [("now-2d".into(), "now".into(), "Two days".into())]);
     assert!(super::own_ranges(&json!([])).is_none());
+}
+
+#[test]
+fn a_panel_may_set_cache_time_and_compare_with_the_past() {
+    let panel = json!({ "queryCachingTTL": 5000, "timeCompare": "1d", "targets": [{ "datasource": { "uid": "a" } }] });
+    let (queries, _) = super::queries(&panel, None, Range { from: 0, to: 1000 });
+    assert_eq!(queries[0]["queryCachingTTL"], 5000);
+    assert_eq!(super::compared(&panel), Some(("1d".into(), 86_400_000)));
+    let mut field = Field::new("Value", Values::Number(vec![Some(1.0)]));
+    let time = Field::new("time", Values::Time(vec![Some(10)]));
+    let frame = super::moved_forward(Frame::new("up", vec![time.clone(), field.clone()]), 100, "1d");
+    assert!(matches!(&frame.fields[0].values, Values::Time(t) if t[0] == Some(110)));
+    assert_eq!(frame.fields[1].name, "up (1d earlier)");
+    field.labels.insert("job".into(), "api".into());
+    let frame = super::moved_forward(Frame::new("", vec![time, field]), 100, "1d");
+    assert_eq!(frame.fields[1].labels["earlier"], "1d");
+}
+
+#[sqlx::test]
+async fn custom_values_are_taken_when_the_variable_says_so(pool: PgPool) {
+    source(&pool).await;
+    let variable = |name: &str, custom: bool| json!({ "name": name, "type": "custom", "query": "a,b", "allowCustomValue": custom });
+    save(
+        &pool,
+        json!({ "uid": "cv", "title": "CV",
+        "templating": { "list": [variable("open", true), variable("shut", false)] },
+        "panels": [{ "id": 1, "type": "text", "options": { "content": "open=$open shut=$shut zone=$__timezone" } }] }),
+    )
+    .await;
+    let (_, _, html) = send(&pool, "user", "/d/cv?var-open=zzz&var-shut=zzz", None).await;
+    assert!(
+        html.contains("open=zzz") && html.contains("shut=a") && html.contains("zone=browser"),
+        "{html}"
+    );
 }

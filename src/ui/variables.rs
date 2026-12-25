@@ -366,6 +366,12 @@ pub async fn resolve(
         ("__dashboard", text(&board["title"])),
         ("__dashboard.name", text(&board["title"])),
         ("__dashboard.uid", text(&board["uid"])),
+        (
+            "__timezone",
+            Some(text(&board["timezone"]))
+                .filter(|zone| !zone.is_empty())
+                .unwrap_or_else(|| "browser".into()),
+        ),
     ]);
     let mut vars = Variables {
         list: Vec::new(),
@@ -516,7 +522,9 @@ pub async fn resolve(
             options.insert(0, ("All".into(), ALL.into()));
         }
         // Only listed values are accepted, so an address cannot put arbitrary text into a query.
-        let allowed = |value: &String| free || options.iter().any(|o| &o.1 == value);
+        // A dashboard may say its viewers type their own.
+        let custom = entry["allowCustomValue"] == true;
+        let allowed = |value: &String| free || custom || options.iter().any(|o| &o.1 == value);
         let from_address: Vec<String> = chosen
             .iter()
             .filter(|(key, _)| key.strip_prefix("var-") == Some(name.as_str()))
@@ -794,6 +802,10 @@ impl Variables {
                 if let Some(variable) = self.list.iter().find(|v| v.name == name) {
                     return variable.written(format, style);
                 }
+                // The step an interval variable picks on its own.
+                if let Some(step) = name.strip_prefix("__auto_interval_").and_then(|of| self.automatic(of)) {
+                    return step.to_owned();
+                }
                 match self.builtins.iter().find(|b| b.0 == name) {
                     // A moment written as a date, `${__from:date:YYYY-MM}`.
                     Some(builtin) if format == "date" || format.starts_with("date:") => {
@@ -807,6 +819,11 @@ impl Variables {
                 }
             })
             .into_owned()
+    }
+
+    fn automatic(&self, name: &str) -> Option<&str> {
+        let variable = self.list.iter().find(|v| v.name == name)?;
+        variable.options.iter().find(|o| o.0 == "auto").map(|o| o.1.as_str())
     }
 
     fn fill_text(&self, template: &str) -> String {
@@ -951,6 +968,13 @@ fn numbers(fields: &mut Value) {
             .into_iter()
             .flatten()
         {
+            // `valueExpr` names a variable; the written value stays when it gives no number.
+            let named = step["valueExpr"]
+                .as_str()
+                .and_then(|s| s.trim().parse::<serde_json::Number>().ok());
+            if let Some(named) = named {
+                step["value"] = Value::Number(named);
+            }
             step.get_mut("value").map(number);
         }
     }
@@ -1054,6 +1078,21 @@ mod tests {
         let kept = filtered(found.clone(), "^O", true).unwrap();
         assert_eq!(kept, [("One".into(), "1".into())]);
         assert!(filtered(found, "^O", false).unwrap().is_empty());
+    }
+
+    #[test]
+    fn the_automatic_step_and_a_threshold_from_a_variable() {
+        let mut vars = one(false, &["80"]);
+        vars.list[0].name = "limit".into();
+        vars.list[0].options = vec![("auto".into(), "2m".into(), false)];
+        assert_eq!(vars.fill("$__auto_interval_limit", Style::Raw), "2m");
+        let panel = json!({ "fieldConfig": { "defaults": { "thresholds": { "steps": [
+            { "value": 1, "valueExpr": "$limit" }, { "value": 5, "valueExpr": "$nothing" }] } } } });
+        let steps = &vars.apply(&panel)["fieldConfig"]["defaults"]["thresholds"]["steps"];
+        assert_eq!(
+            (steps[0]["value"].as_i64(), steps[1]["value"].as_i64()),
+            (Some(80), Some(5))
+        );
     }
 
     #[test]

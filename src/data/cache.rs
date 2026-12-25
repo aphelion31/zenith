@@ -95,6 +95,7 @@ pub(super) async fn slot(
     pool: &PgPool,
     source: &DataSource,
     resource: bool,
+    own_ttl_ms: Option<i64>,
     request: impl FnOnce(i64) -> String,
 ) -> Result<Option<Slot>, sqlx::Error> {
     let Some(login) = caller().login.get().cloned() else {
@@ -116,6 +117,8 @@ pub(super) async fn slot(
         (false, false) => config.ttl_queries_ms,
         (false, true) => config.ttl_resources_ms,
     };
+    // A panel may say how long its own answers are good for.
+    let ttl = own_ttl_ms.unwrap_or(ttl);
     // A source told who asks may answer each user differently.
     let user = if limits().send_user_header {
         login

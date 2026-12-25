@@ -1,19 +1,21 @@
 # Dashboard and variable fields a user notices, from ZTH-263. `test` is the Rust test that proves it.
 # field	state	test	note
-staticOptions	done	written_options_and_the_filter_on_shown_text	
+staticOptions	done	written_options_and_the_filter_on_shown_text	box in variable settings
 staticOptionsOrder	done	written_options_and_the_filter_on_shown_text	before, after, sorted
 regexApplyTo	done	written_options_and_the_filter_on_shown_text	
 valuesFormat	done	written_options_and_the_filter_on_shown_text	json and csv
 nowDelay	done	a_dashboard_can_delay_now_and_offer_its_own_ranges	
 quickRanges	done	a_dashboard_can_delay_now_and_offer_its_own_ranges	
-displayNameFromDS	drawn		used when the panel sets no displayName
+displayNameFromDS	done	a_data_source_may_name_a_field	set by the data source, no box
 skipUrlSync	n/a		choices travel in the address, pages work without script
-allowCustomValue	todo		only listed values are accepted, so an address cannot put text into a query
-enableGroupBy	todo		
-queryCachingTTL	todo		
-cacheTimeout	todo		
+allowCustomValue	done	custom_values_are_taken_when_the_variable_says_so	only when true is written: upstream defaults to true, Zenith keeps the listed values unless asked
+enableGroupBy	todo		needs PromQL and LogQL rewritten with by(); the group by variable type covers $var use
+queryCachingTTL	done	a_panel_may_set_cache_time_and_compare_with_the_past	box in the panel editor
+cacheTimeout	n/a		read only by the Graphite cache parameter upstream, Zenith has no Graphite query cache
 preload	n/a		every panel is drawn with the page
 hideControlsInKiosk	n/a		there is no kiosk mode
-oneClick	todo		links are reached through the panel links
-timeCompare	todo		
-valueExpr	todo		
+oneClick	done	a_one_click_link_is_the_value_itself	written in the links JSON
+timeCompare	done	a_panel_may_set_cache_time_and_compare_with_the_past	box in the panel editor
+valueExpr	done	the_automatic_step_and_a_threshold_from_a_variable	written in the threshold JSON
+__auto_interval_<name>	done	the_automatic_step_and_a_threshold_from_a_variable	
+__timezone	done	custom_values_are_taken_when_the_variable_says_so	the written time zone, else browser

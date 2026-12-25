@@ -469,7 +469,8 @@ pub async fn run_queries(
             continue;
         }
         // Times are rounded to the time to live, so that a moving window can be found again.
-        let cached = cache::slot(pool, &source, false, |ttl| {
+        let own = query["queryCachingTTL"].as_i64().filter(|ttl| *ttl > 0);
+        let cached = cache::slot(pool, &source, false, own, |ttl| {
             format!("{query}\n{}\n{}", range.from / ttl, range.to / ttl)
         })
         .await?;

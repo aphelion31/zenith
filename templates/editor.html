@@ -176,12 +176,14 @@
   <p class="muted" id="tab-help">Panels with the same tab name share a tab. Leave it empty to show the panel on every tab.</p>
   </div>
     </details>
-    <details class="group-box"{% if !time_from.is_empty() || !time_shift.is_empty() %} open{% endif %}>
+    <details class="group-box"{% if !time_from.is_empty() || !time_shift.is_empty() || !time_compare.is_empty() || !cache_ttl.is_empty() %} open{% endif %}>
       <summary>Time</summary>
   <fieldset class="place">
     <legend class="sr-only">Time</legend>
     <label for="time_from">Relative time, such as 1h<input class="input" id="time_from" name="time_from" value="{{ time_from }}" maxlength="20"></label>
     <label for="time_shift">Shift into the past, such as 1d<input class="input" id="time_shift" name="time_shift" value="{{ time_shift }}" maxlength="20"></label>
+    <label for="time_compare">Compare with the time before, such as 1d<input class="input" id="time_compare" name="time_compare" value="{{ time_compare }}" maxlength="20"></label>
+    <label for="cache_ttl">Keep query answers, in milliseconds<input class="input" id="cache_ttl" name="cache_ttl" value="{{ cache_ttl }}" maxlength="12" inputmode="numeric"></label>
     <label class="check" for="hide_time"><input type="checkbox" id="hide_time" name="hide_time" value="on"{% if hide_time %} checked{% endif %}> Do not say so on the panel</label>
   </fieldset>
     </details>
