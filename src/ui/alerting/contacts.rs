@@ -548,6 +548,20 @@ fn put(settings: &mut Map<String, Value>, kind: &str, key: &str, value: Option<V
     }
 }
 
+/// A stored value as its box shows it.
+fn shown(value: Option<&Value>) -> String {
+    match value {
+        Some(Value::String(v)) => v.clone(),
+        Some(Value::Object(map)) => map
+            .iter()
+            .map(|(name, value)| format!("{name}: {}\n", value.as_str().unwrap_or_default()))
+            .collect(),
+        Some(Value::Array(items)) => items.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", "),
+        Some(Value::Null) | None => String::new(),
+        Some(other) => other.to_string(),
+    }
+}
+
 /// What the form holds, whether it comes from the store or was just posted.
 struct Draft {
     name: String,
@@ -563,22 +577,17 @@ fn editor(base: &Base, shell: Shell, uid: Option<&str>, draft: Draft, error: Str
         .map(|t| t.2)
         .unwrap_or_default()
         .iter()
-        .map(|&(key, label, input)| Field {
-            key,
-            label,
-            value: match setting(&draft.settings, key) {
-                Some(Value::String(v)) => v.clone(),
-                Some(Value::Object(map)) => map
-                    .iter()
-                    .map(|(name, value)| format!("{name}: {}\n", value.as_str().unwrap_or_default()))
-                    .collect(),
-                Some(Value::Array(items)) => items.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", "),
-                Some(Value::Null) | None => String::new(),
-                Some(other) => other.to_string(),
-            },
-            area: input == Area || input == Lines,
-            check: input == Check,
-            secret: secrets.contains(&key),
+        .map(|&(key, label, input)| {
+            let value = shown(setting(&draft.settings, key));
+            Field {
+                key,
+                label,
+                // A one-line box drops line breaks, so a value that has them gets a text area.
+                area: input == Area || input == Lines || value.contains('\n'),
+                check: input == Check,
+                secret: secrets.contains(&key),
+                value,
+            }
         })
         .collect();
     let action = match uid {
@@ -650,16 +659,29 @@ pub(super) async fn edit_form(
     }
 }
 
-/// Writes the posted fields over the stored settings, which keep what the form does not show.
+/// Writes the fields that were changed over the stored settings. What the form does not show, and
+/// what it cannot show in full, stays as it is stored.
 fn posted(form: &HashMap<String, String>, old: Option<&Value>) -> Draft {
-    let field = |name: &str| form.get(name).map(|v| v.trim().to_owned()).unwrap_or_default();
+    // Browsers send line ends as CR LF.
+    let field = |name: &str| {
+        let typed = form.get(name).map(|v| v.replace("\r\n", "\n")).unwrap_or_default();
+        typed.trim().to_owned()
+    };
     let kind = old.map_or_else(|| field("kind"), |p| text(&p["type"]));
     let mut settings = old.map(|p| stored(p).settings).unwrap_or_default();
     for &(key, _, input) in type_of(&kind).map(|t| t.2).unwrap_or_default() {
         let typed = field(&format!("s_{key}"));
+        let before = shown(setting(&settings, key));
+        let unchanged = match input {
+            // An unticked box must not create an object such as `oauth2`, which switches OAuth on.
+            Check => !typed.is_empty() == (before == "true"),
+            _ => typed == before.trim(),
+        };
+        if unchanged {
+            continue;
+        }
         let value = if input == Check {
-            // An unticked box must not create the `oauth2` object, which switches OAuth on.
-            (!typed.is_empty() || !key.starts_with("oauth2.")).then(|| json!(!typed.is_empty()))
+            Some(json!(!typed.is_empty()))
         } else if typed.is_empty() {
             None
         } else if input == Lines {
@@ -672,9 +694,6 @@ fn posted(form: &HashMap<String, String>, old: Option<&Value>) -> Draft {
         } else if input == Commas {
             let items = typed.split(',').map(str::trim).filter(|item| !item.is_empty());
             Some(json!(items.collect::<Vec<_>>()))
-        } else if serde_json::from_str(&typed).is_ok_and(|n| setting(&settings, key) == Some(&Value::Number(n))) {
-            // An untouched number stays a number.
-            continue;
         } else {
             Some(json!(typed))
         };

@@ -305,7 +305,10 @@ async fn submit(
     if me.require_editor().is_err() {
         return problem(base, StatusCode::FORBIDDEN);
     }
-    let field = |name: &str| form.get(name).map(|v| v.trim().to_owned()).unwrap_or_default();
+    let field = |name: &str| {
+        let typed = form.get(name).map(|v| v.replace("\r\n", "\n")).unwrap_or_default();
+        typed.trim().to_owned()
+    };
     let draft = Draft {
         matchers: field("matchers"),
         starts: field("starts"),

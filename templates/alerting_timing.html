@@ -14,6 +14,10 @@
   {% for i in intervals %}
   <fieldset class="query stack">
     <legend>{% if loop.last %}Another interval{% else %}Interval {{ loop.index }}{% endif %}</legend>
+    {% if i.always %}
+    <input type="hidden" name="always{{ loop.index0 }}" value="1">
+    <p class="muted">This interval has no limit, so it mutes always.</p>
+    {% endif %}
     <label for="times{{ loop.index0 }}">Times, such as 00:00-09:00, 17:00-24:00</label>
     <input class="input" id="times{{ loop.index0 }}" name="times{{ loop.index0 }}" value="{{ i.times }}">
     <label for="weekdays{{ loop.index0 }}">Weekdays, such as saturday, monday:friday</label>
