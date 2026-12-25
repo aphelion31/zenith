@@ -774,6 +774,26 @@ Earlier queries in Explore open with	Explore 中的历史查询默认显示
 All queries	所有查询
 Nothing starred yet. Star a query to keep it at hand.	还没有星标查询。给查询加星标即可随时使用。
 Queries you run appear here.	运行过的查询会显示在这里。
+Query history	查询历史
+Query history | Zenith	查询历史 | Zenith
+Find in queries and comments	在查询和备注中查找
+Sources and dates	数据源和日期
+From day	开始日期
+To day	结束日期
+Sources, none ticked means all	数据源，不勾选表示全部
+No query matches.	没有匹配的查询。
+Queries you run in	您运行查询的位置：
+appear here.	，运行后会显示在这里。
+Queries found: {}	找到的查询：{}
+Source not available	数据源不可用
+Copy link	复制链接
+Copied	已复制
+Copy query	复制查询
+Comment or save	备注或保存
+Save comment	保存备注
+Open with the starred queries	打开时先显示已加星标的查询
+Queries without a star are removed after two weeks.	未加星标的查询会在两周后删除。
+Save choice	保存选择
 (empty query)	（空查询）
 , remove star	，取消星标
 Forget	忘记

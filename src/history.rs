@@ -124,7 +124,7 @@ pub(crate) async fn search(
 
 #[derive(Deserialize)]
 pub(crate) struct Comment {
-    comment: String,
+    pub(crate) comment: String,
 }
 
 pub(crate) async fn comment(
@@ -190,6 +190,29 @@ pub(crate) async fn remove(
             .await?
             .ok_or_else(not_found)?;
     Ok(Json(json!({ "id": id, "message": "Query deleted" })))
+}
+
+/// One entry of this person.
+pub(crate) async fn one(pool: &PgPool, me: &Session, uid: &str) -> Result<Value, Error> {
+    let found: Option<Value> = sqlx::query_scalar(concat!(
+        "SELECT ",
+        dto!(),
+        " FROM query_history WHERE org_id = $1 AND account_id = $2 AND uid = $3"
+    ))
+    .bind(me.org_id)
+    .bind(me.account_id)
+    .bind(uid)
+    .fetch_optional(pool)
+    .await?;
+    found.ok_or_else(not_found)
+}
+
+/// Removes queries older than two weeks that nobody starred.
+pub async fn expire(pool: &PgPool) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM query_history WHERE NOT starred AND created_at < now() - interval '14 days'")
+        .execute(pool)
+        .await?;
+    Ok(())
 }
 
 #[cfg(test)]

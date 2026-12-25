@@ -795,3 +795,29 @@ const shared = () => {
 };
 shared();
 document.addEventListener('htmx:load', shared);
+
+// Copying needs script, so its buttons stay hidden without it.
+const copies = () => {
+  document.querySelectorAll('button[data-copy][hidden]').forEach((button) => {
+    button.hidden = false;
+    const [offer, done] = button.children;
+    button.addEventListener('click', async () => {
+      const from = document.getElementById(button.dataset.copy);
+      try {
+        await navigator.clipboard.writeText(from.href ?? from.textContent);
+      } catch {
+        // Not allowed here: the text is selected, for the reader to copy.
+        getSelection().selectAllChildren(from);
+        return;
+      }
+      offer.hidden = true;
+      done.hidden = false;
+      setTimeout(() => {
+        offer.hidden = false;
+        done.hidden = true;
+      }, 2000);
+    });
+  });
+};
+copies();
+document.addEventListener('htmx:load', copies);
