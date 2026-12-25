@@ -116,6 +116,7 @@ impl Listed {
 }
 
 /// A country by its two or three letter code or its name, as (latitude, longitude).
+#[cfg(test)]
 pub(crate) fn country(wanted: &str) -> Option<(f64, f64)> {
     Listed::Countries.find(wanted).map(|place| place.at)
 }

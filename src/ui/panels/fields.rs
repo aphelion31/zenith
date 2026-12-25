@@ -400,7 +400,12 @@ fn specs(kind: &str) -> &'static [Spec] {
                     ("location.longitude", "Longitude column", Cell::Text),
                     ("location.geohash", "Geohash column", Cell::Text),
                     ("location.lookup", "Country column", Cell::Text),
-                    ("location.wkt", "WKT point column", Cell::Text),
+                    ("location.wkt", "WKT column", Cell::Text),
+                    (
+                        "location.gazetteer",
+                        "List of places: countries.json, usa-states.json or airports.geojson",
+                        Cell::Text,
+                    ),
                     ("opacity", "Layer opacity, 0 to 1", Cell::Decimal),
                     ("tooltip", "Names under the pointer, true or false", Cell::Text),
                     ("config.showLegend", "In the legend, true or false", Cell::Text),

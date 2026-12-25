@@ -3393,3 +3393,5 @@ Colour of features with data	Warna fitur yang punya data
 Unit of the first number of a link	Satuan angka pertama tautan
 Unit of the second number of a link	Satuan angka kedua tautan
 Also rules that are not firing	Juga aturan yang tidak menyala
+WKT column	Kolom WKT
+List of places: countries.json, usa-states.json or airports.geojson	Daftar tempat: countries.json, usa-states.json, atau airports.geojson
