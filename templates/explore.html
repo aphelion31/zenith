@@ -89,7 +89,7 @@
 {% endif %}
 <div class="heading">
   <h2>Your earlier queries</h2>
-  {% if only_starred %}<a class="link" href="{{ shell.base.url("/explore") }}">Show all</a>
+  {% if only_starred %}<a class="link" href="{{ shell.base.url("/explore") }}?starred=0">Show all</a>
   {% else %}<a class="link" href="{{ shell.base.url("/explore") }}?starred=1">Starred only</a>{% endif %}
 </div>
 {% if history.is_empty() %}

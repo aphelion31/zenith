@@ -770,6 +770,8 @@ Add to a dashboard	添加到仪表盘
 Panel title	面板标题
 Your earlier queries	你的历史查询
 Starred only	仅星标
+Earlier queries in Explore open with	Explore 中的历史查询默认显示
+All queries	所有查询
 Nothing starred yet. Star a query to keep it at hand.	还没有星标查询。给查询加星标即可随时使用。
 Queries you run appear here.	运行过的查询会显示在这里。
 (empty query)	（空查询）

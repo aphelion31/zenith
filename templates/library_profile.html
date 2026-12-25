@@ -33,6 +33,8 @@
   <input class="input" id="timezone" name="timezone" value="{{ timezone }}" maxlength="50">
   <label for="weekStart">Week starts on</label>
   <select class="select" id="weekStart" name="weekStart">{% for (value, label) in days %}<option value="{{ value }}"{% if *value == week_start %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  <label for="homeTab">Earlier queries in Explore open with</label>
+  <select class="select" id="homeTab" name="homeTab"><option value="">All queries</option><option value="starred"{% if first_queries == "starred" %} selected{% endif %}>Starred only</option></select>
   <label for="home">Home dashboard uid</label>
   <input class="input" id="home" name="home" value="{{ home }}" maxlength="40">
   <div class="actions"><button class="btn" type="submit">Save preferences</button></div>
