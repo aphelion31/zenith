@@ -2,7 +2,7 @@
 //! The outline is Natural Earth 1:110m land, which is in the public domain.
 //! Dependencies: columns, options. Main: `draw`. Side effects: None.
 
-use crate::data::places::{country, geohash};
+use crate::data::places::geohash;
 use askama::Template;
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -240,6 +240,28 @@ pub(in crate::ui) async fn basemap(pool: &PgPool, root: &str, panel: &Value) -> 
     })
 }
 
+/// The paths of the lines and areas a layer's column of well-known text holds.
+fn outlines(panel: &Panel, layer: &Value, project: &dyn Fn(f64) -> f64) -> Vec<String> {
+    let mut out = Vec::new();
+    let query = layer["filterData"]["options"].as_str();
+    for (_, frame) in panel.frames.iter().filter(|f| query.is_none_or(|q| q == f.0)) {
+        let Some(name) = column(frame, &layer["location"]["wkt"], &["wkt", "geometry"]) else {
+            continue;
+        };
+        for row in 0..columns::length(frame).min(MAX_PLACES) {
+            let text = columns::text(frame, name, row);
+            if point(&text).is_some() {
+                continue;
+            }
+            if let Some(shape) = crate::data::places::shape(&text) {
+                let (path, _) = geolayers::shapes(&shape, project);
+                out.extend(Some(path).filter(|p| !p.is_empty()));
+            }
+        }
+    }
+    out
+}
+
 /// The position of a `POINT(lon lat)` text.
 fn point(text: &str) -> Option<(f64, f64)> {
     let inside = text
@@ -305,10 +327,18 @@ fn places(
             let spot = match (lat, lon, hash) {
                 (Some(lat), Some(lon), _) => columns::number(frame, lat, i).zip(columns::number(frame, lon, i)),
                 (_, _, Some(hash)) => geohash(&columns::text(frame, hash, i)),
-                _ => code.and_then(|code| country(&columns::text(frame, code, i))),
+                _ => code.and_then(|code| {
+                    let list = crate::data::places::listed(&layer["location"]["gazetteer"]).ok()?;
+                    list.find(&columns::text(frame, code, i)).map(|place| place.at)
+                }),
             };
             let shaped = wkt.and_then(|w| point(&columns::text(frame, w, i)));
             let spot = if named { shaped.or(spot) } else { spot.or(shaped) };
+            // A line or an area is drawn by `outlines`, it has no mark and is not lost.
+            if spot.is_none() && wkt.is_some_and(|w| crate::data::places::shape(&columns::text(frame, w, i)).is_some())
+            {
+                continue;
+            }
             let Some((lat, lon)) = spot.filter(|(a, b)| a.abs() <= 90.0 && b.abs() <= 180.0) else {
                 lost += 1;
                 continue;
@@ -521,6 +551,14 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         }
         let before = found.len();
         lost += places(panel, &options, layer, i % 4, &mut found, (&project, unit));
+        if layer["location"]["mode"] != "coords" {
+            let style = &layer["config"]["style"];
+            shapes.extend(
+                outlines(panel, layer, &project)
+                    .into_iter()
+                    .map(|d| line(d, "shape", style)),
+            );
+        }
         // Only where it was last.
         if layer["type"] == "last-point-tracker" && found.len() > before + 1 {
             found.drain(before..found.len() - 1);
@@ -637,7 +675,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::data::places::COUNTRIES;
+    use crate::data::places::{COUNTRIES, country};
     use crate::ui::panels::{traces::tests::text, xychart::tests::column};
 
     #[test]
