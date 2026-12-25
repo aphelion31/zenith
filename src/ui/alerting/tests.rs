@@ -1293,10 +1293,8 @@ async fn notification_history_can_be_filtered_to_one_rule(pool: PgPool) {
             {"status": "firing", "labels": {"alertname": "Replica lag"}, "url": "/alerting/rules/lag"}
         ]))
         .execute(&pool).await.unwrap();
-    let (_, _, rule) = send(&pool, "superadmin", "/alerting/rules/full", None).await;
-    assert!(rule.contains("/alerting/notifications?rule=full"));
-    let (status, _, html) = send(&pool, "superadmin", "/alerting/notifications?rule=full", None).await;
+    let (status, history) = call(&pool, "GET", "/api/v1/notifications/history?rule=full", ADMIN, None).await;
     assert_eq!(status, 200);
-    assert!(html.contains("Disk full"));
-    assert!(!html.contains("Replica lag"));
+    assert_eq!(history[0]["alerts"].as_array().unwrap().len(), 1);
+    assert_eq!(history[0]["alerts"][0]["labels"]["alertname"], "Disk full");
 }
