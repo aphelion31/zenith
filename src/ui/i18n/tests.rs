@@ -95,12 +95,15 @@ async fn the_preference_then_team_then_org_then_server_chooses(pool: PgPool) {
         .fetch_one(&pool)
         .await
         .unwrap();
-    sqlx::query("INSERT INTO team_member (team_id, account_id, permission) VALUES ($1, $2, 0) ON CONFLICT DO NOTHING")
-        .bind(team)
-        .bind(me)
-        .execute(&pool)
-        .await
-        .unwrap();
+    sqlx::query(
+        "INSERT INTO team_member (org_id, team_id, account_id, permission)
+         SELECT org_id, id, $2, 0 FROM team WHERE id = $1 ON CONFLICT DO NOTHING",
+    )
+    .bind(team)
+    .bind(me)
+    .execute(&pool)
+    .await
+    .unwrap();
     put(&format!("/api/teams/{team}/preferences"), "id-ID").await;
     assert!(page().await.contains("Belum ada dashboard di sini."));
 
