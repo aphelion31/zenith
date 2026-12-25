@@ -983,9 +983,14 @@ pub async fn loki(source: &DataSource, secrets: &Secrets, query: &Value, range: 
     let step = step_secs(query, range).max(written.unwrap_or(0));
     let step = step.saturating_mul(count_of(&query["resolution"]).unwrap_or(1).clamp(1, 100));
     let expr = interpolate(source, query["expr"].as_str().ok_or("Query has no expr")?, step, range);
-    let limit = query["maxLines"].as_u64().unwrap_or(1000).clamp(1, 5000);
+    // A live tail is asked for again and again, so it takes the newest lines only, and fewer.
+    let tail = query["queryType"] == "stream";
+    let limit = query["maxLines"]
+        .as_u64()
+        .unwrap_or(if tail { 100 } else { 1000 })
+        .clamp(1, 5000);
     let direction = match query["direction"].as_str() {
-        Some("forward") => "forward",
+        Some("forward") if !tail => "forward",
         _ => "backward",
     };
     let (client, base) = client(source).await?;
