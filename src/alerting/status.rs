@@ -155,9 +155,8 @@ impl Row {
         }
     }
 
-    fn view(&self) -> Value {
-        let rule = &self.spec.0;
-        let health = if self.evaluated_at.is_none() {
+    fn health(&self) -> &'static str {
+        if self.evaluated_at.is_none() {
             "unknown"
         } else if !self.error.is_empty() {
             "error"
@@ -165,7 +164,11 @@ impl Row {
             "nodata"
         } else {
             "ok"
-        };
+        }
+    }
+
+    fn view(&self) -> Value {
+        let rule = &self.spec.0;
         let state = rule.record.is_none().then(|| self.state());
         let kind = if rule.record.is_some() { "recording" } else { "alerting" };
         let mut totals = BTreeMap::new();
@@ -179,7 +182,7 @@ impl Row {
             .collect();
         json!({
             "uid": self.uid, "name": rule.title, "folderUid": self.folder_uid, "type": kind,
-            "state": state, "health": health, "lastError": self.error,
+            "state": state, "health": self.health(), "lastError": self.error,
             "query": json!(rule.data).to_string(), "isPaused": rule.is_paused,
             "duration": seconds(&rule.pending), "keepFiringFor": seconds(&rule.keep_firing),
             "labels": rule.labels, "annotations": rule.annotations,
@@ -204,12 +207,20 @@ impl Row {
         } else {
             "alerting"
         };
+        let sources = all(params, "datasource_uid");
         among("folder_uid", &self.folder_uid)
             && among("rule_group", &self.rule_group)
             && among("rule_uid", &self.uid)
             && among("rule_name", &self.spec.title)
             && among("state", self.state())
             && among("rule_type", kind)
+            && among("health", self.health())
+            && (sources.is_empty()
+                || self
+                    .spec
+                    .data
+                    .iter()
+                    .any(|query| sources.contains(&query.datasource_uid.as_str())))
             && search("search.rule_name", &self.spec.title)
             && search("search.rule_group", &self.rule_group)
             && search("search.folder", &self.folder)
