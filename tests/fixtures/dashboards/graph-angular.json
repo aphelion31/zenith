@@ -1,0 +1,113 @@
+{
+ "uid": "graph-angular",
+ "title": "graph-angular",
+ "schemaVersion": 16,
+ "time": {
+  "from": "now-6h",
+  "to": "now"
+ },
+ "panels": [
+  {
+   "id": 1,
+   "type": "graph",
+   "title": "Traffic",
+   "gridPos": {
+    "x": 0,
+    "y": 8,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "csv_metric_values",
+     "stringInput": "1,5,3"
+    }
+   ],
+   "legend": {
+    "show": true,
+    "values": true,
+    "max": true,
+    "avg": true,
+    "alignAsTable": true
+   },
+   "yaxes": [
+    {
+     "format": "bytes"
+    },
+    {
+     "format": "short"
+    }
+   ],
+   "xaxis": {
+    "mode": "time"
+   },
+   "lines": true,
+   "fill": 2,
+   "linewidth": 1,
+   "thresholds": [
+    {
+     "value": 4,
+     "colorMode": "critical",
+     "op": "gt",
+     "line": true
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "type": "graph",
+   "title": "Latest per series",
+   "gridPos": {
+    "x": 0,
+    "y": 16,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "csv_metric_values",
+     "stringInput": "4,7",
+     "alias": "north"
+    },
+    {
+     "refId": "B",
+     "scenarioId": "csv_metric_values",
+     "stringInput": "9,2",
+     "alias": "south"
+    }
+   ],
+   "xaxis": {
+    "mode": "series",
+    "values": [
+     "current"
+    ]
+   },
+   "bars": true,
+   "lines": false
+  },
+  {
+   "id": 3,
+   "type": "graph",
+   "title": "Spread",
+   "gridPos": {
+    "x": 0,
+    "y": 24,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "csv_metric_values",
+     "stringInput": "1,1,2,3"
+    }
+   ],
+   "xaxis": {
+    "mode": "histogram"
+   },
+   "bars": true
+  }
+ ]
+}
