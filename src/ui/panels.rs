@@ -221,11 +221,21 @@ fn pct(value: f64) -> String {
     format!("{value:.2}%")
 }
 
-/// The scale of gauges: the configured bounds, else 0 to 100, widened to hold every value.
+/// The scale of gauges: the configured bounds, else from 0, or the smallest value below it, to the
+/// largest value shown. Percent units run over all of their 100 percent.
 fn bounds(items: &[Item], options: &Options) -> (f64, f64) {
     let values = || items.iter().filter_map(|i| i.value);
+    let whole = match options.unit.as_str() {
+        "percent" => Some(100.0),
+        "percentunit" => Some(1.0),
+        _ => None,
+    };
     let min = options.min.unwrap_or_else(|| values().fold(0.0, f64::min));
-    let max = options.max.unwrap_or_else(|| values().fold(100.0, f64::max));
+    let max = options.max.or_else(|| match whole {
+        Some(whole) => Some(values().fold(whole, f64::max)),
+        None => values().reduce(f64::max),
+    });
+    let max = max.unwrap_or(100.0);
     if max > min { (min, max) } else { (min, min + 1.0) }
 }
 
@@ -1933,7 +1943,8 @@ mod tests {
     fn gauges_show_value_scale_and_threshold_words() {
         let steps = json!([{ "color": "green", "value": null }, { "color": "red", "value": 80 }]);
         for kind in ["gauge", "bargauge"] {
-            let json = json!({ "type": kind, "fieldConfig": { "defaults": { "thresholds": { "steps": steps } } } });
+            let defaults = json!({ "max": 100, "thresholds": { "steps": steps } });
+            let json = json!({ "type": kind, "fieldConfig": { "defaults": defaults } });
             let html = render(json, &[series("api", &[10.0, 90.0])], &[]);
             let filled = match kind {
                 "gauge" => "A1 1 0 0 1 0.9511 -0.3090",
@@ -1943,6 +1954,27 @@ mod tests {
                 assert!(html.contains(part), "{kind} missing {part} in {html}");
             }
         }
+    }
+
+    #[test]
+    fn a_gauge_without_bounds_ends_at_its_largest_value() {
+        let shown = [series("a", &[0.94]), series("b", &[0.47])];
+        let drawn = |defaults: serde_json::Value| {
+            let json = json!({ "type": "bargauge", "fieldConfig": { "defaults": defaults } });
+            render(json, &shown, &[])
+        };
+        let html = drawn(json!({}));
+        assert!(
+            html.contains("width=\"100.00%\"") && html.contains("width=\"50.00%\""),
+            "{html}"
+        );
+        // A set start does not move the end to 100.
+        let html = drawn(json!({ "min": 0.47 }));
+        assert!(html.contains("width=\"100.00%\""), "{html}");
+        let html = drawn(json!({ "unit": "percentunit" }));
+        assert!(html.contains("width=\"94.00%\""), "{html}");
+        let html = drawn(json!({ "unit": "percent" }));
+        assert!(html.contains("width=\"0.94%\""), "{html}");
     }
 
     #[test]
