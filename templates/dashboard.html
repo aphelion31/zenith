@@ -1,9 +1,77 @@
 {% extends "base.html" %}
 {% block title %}{{ title }} | Zenith{% endblock %}
 {% block content %}
-<div class="heading">
+<div class="toolbar">
   <h1>{{ title }}</h1>
-  {% if editor %}<span class="actions"><a class="btn" data-variant="outline" href="{{ settings }}">Settings</a> <a class="btn" data-variant="outline" href="{{ manage }}">Manage</a> {% if can_edit %}<a class="btn" data-variant="outline" href="{{ path }}/panel/new">Add panel</a>{% endif %}</span>{% endif %}
+  <div class="tools">
+    {% if picker %}
+    <button class="btn drop" data-variant="outline" type="button" popovertarget="time-menu"><span class="sr-only">Time range: </span>{% if let Some(label) = self.range_name() %}{{ label }}{% else %}<span data-t="{{ span[0].0 }}" data-full>{{ span[0].1 }}</span> to <span data-t="{{ span[1].0 }}" data-full>{{ span[1].1 }}</span>{% endif %}</button>
+    <div class="pop times" id="time-menu" popover>
+      <nav class="menu" aria-label="Time range">
+        {% for (label, url, current) in quick %}<a href="{{ url }}"{% if current %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
+        {% for (label, url, current) in calendar %}<a href="{{ url }}"{% if current %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
+      </nav>
+      <form class="stack" aria-label="Choose dates" method="get" action="{{ path }}"{% if zone.is_some() %} data-server-zone{% endif %}>
+      <label for="from">From, {% if let Some(zone) = zone %}{{ zone }}{% else %}<span data-zone>UTC</span>{% endif %}</label>
+      <input class="input" id="from" name="from" type="datetime-local" required>
+      <label for="to">To</label>
+      <input class="input" id="to" name="to" type="datetime-local" required>
+      <input type="hidden" name="refresh" value="{{ refresh }}">
+      {% for (key, value) in picked %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+      <button class="btn" data-variant="outline" type="submit">Show</button>
+    </form>
+    </div>
+    {% endif %}
+    <button class="btn drop" data-variant="outline" type="button" popovertarget="refresh-menu">Refresh: {% if refresh.is_empty() %}off{% else %}{{ refresh }}{% endif %}</button>
+    <div class="pop menu" id="refresh-menu" popover>
+    <form method="get" action="{{ path }}">
+      <input type="hidden" name="from" value="{{ from }}">
+      <input type="hidden" name="to" value="{{ to }}">
+      {% for (key, value) in picked %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+      <button type="submit" name="refresh" value=""{% if refresh.is_empty() %} aria-current="true"{% endif %}>Off</button>
+      {% for r in refreshes %}<button type="submit" name="refresh" value="{{ r }}"{% if *r == refresh %} aria-current="true"{% endif %}>Every {{ r }}</button>{% endfor %}
+    </form>
+    </div>
+    <button class="btn drop" data-variant="outline" type="button" popovertarget="views-menu">Views</button>
+    <div class="pop share" id="views-menu" popover>
+  <ul>
+    {% for v in views %}
+    <li><a class="link" href="{{ v.url }}">{{ v.name }}</a>{% if v.shared %} <span class="muted">shared</span>{% endif %}
+      {% if v.own %}<form method="post" action="{{ views_action }}"><input type="hidden" name="query" value="{{ chosen_now }}"><button class="btn" data-variant="ghost" type="submit" name="delete" value="{{ v.id }}">Remove<span class="sr-only"> {{ v.name }}</span></button></form>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  <form class="stack" method="post" action="{{ views_action }}">
+    <input type="hidden" name="query" value="{{ chosen_now }}">
+    <label for="view-name">Save what is shown as</label>
+    <input class="input" id="view-name" name="name" maxlength="100" required>
+    {% if can_edit %}<label class="check"><input type="checkbox" name="shared"> Shared</label>{% endif %}
+    <button class="btn" data-variant="outline" type="submit">Save view</button>
+  </form>
+    </div>
+    <button class="btn drop" data-variant="outline" type="button" popovertarget="share-menu">Share</button>
+    <div class="pop share" id="share-menu" popover>
+  <ul>
+    <li><a class="link" href="{{ share.link }}">Link to this time range</a></li>
+    <li><a class="link" href="{{ share.export }}" download>Export as JSON</a></li>
+    <li><a class="link" href="{{ share.export }}?schema=v2" download>Export in the version 2 schema</a></li>
+    {% if can_edit %}<li><a class="link" href="{{ diagnostics }}" download>Diagnostics: queries, timings and errors</a></li>{% endif %}
+    <li><a class="link" href="{{ share.image }}">Picture of the dashboard</a></li>
+    {% if let Some(page) = share.snapshot %}<li><a class="link" href="{{ page }}">Snapshot of what is shown</a></li>{% endif %}
+    {% if let Some(rule) = share.rule %}<li><a class="link" href="{{ rule }}">New alert rule from this panel</a></li>{% endif %}
+    {% if let Some((frame, picture)) = share.frame %}
+    <li><a class="link" href="{{ picture }}">Picture of this panel</a></li>
+    <li><label for="embed">Embed this panel in a page on the same site</label>
+      <textarea class="textarea mono" id="embed" rows="3" readonly spellcheck="false">{{ frame }}</textarea></li>
+    {% endif %}
+  </ul>
+    </div>
+    {% if editor %}
+    <button class="btn drop" data-variant="outline" type="button" popovertarget="board-menu">Manage</button>
+    <div class="pop menu" id="board-menu" popover><a href="{{ settings }}">Settings</a><a href="{{ manage }}">Folder, name and removal</a></div>
+    {% if can_edit %}<a class="btn" href="{{ path }}/panel/new">Add panel</a>{% endif %}
+    {% endif %}
+  </div>
 </div>
 {% if !links.is_empty() || !tagged.is_empty() %}
 <nav class="board-links" aria-label="Links">
@@ -78,71 +146,6 @@
   {% if can_edit %}<a class="link" href="{{ pane.diagnostics }}" download>Diagnostics of this panel</a>{% endif %}
 </form>
 {% endif %}
-<details class="share">
-  <summary>Views</summary>
-  <ul>
-    {% for v in views %}
-    <li><a class="link" href="{{ v.url }}">{{ v.name }}</a>{% if v.shared %} <span class="muted">shared</span>{% endif %}
-      {% if v.own %}<form method="post" action="{{ views_action }}"><input type="hidden" name="query" value="{{ chosen_now }}"><button class="btn" data-variant="ghost" type="submit" name="delete" value="{{ v.id }}">Remove<span class="sr-only"> {{ v.name }}</span></button></form>{% endif %}
-    </li>
-    {% endfor %}
-  </ul>
-  <form class="filter" method="post" action="{{ views_action }}">
-    <input type="hidden" name="query" value="{{ chosen_now }}">
-    <label for="view-name">Save what is shown as</label>
-    <input class="input" id="view-name" name="name" maxlength="100" required>
-    {% if can_edit %}<label class="check"><input type="checkbox" name="shared"> Shared</label>{% endif %}
-    <button class="btn" data-variant="outline" type="submit">Save view</button>
-  </form>
-</details>
-<details class="share">
-  <summary>Share</summary>
-  <ul>
-    <li><a class="link" href="{{ share.link }}">Link to this time range</a></li>
-    <li><a class="link" href="{{ share.export }}" download>Export as JSON</a></li>
-    <li><a class="link" href="{{ share.export }}?schema=v2" download>Export in the version 2 schema</a></li>
-    {% if can_edit %}<li><a class="link" href="{{ diagnostics }}" download>Diagnostics: queries, timings and errors</a></li>{% endif %}
-    <li><a class="link" href="{{ share.image }}">Picture of the dashboard</a></li>
-    {% if let Some(page) = share.snapshot %}<li><a class="link" href="{{ page }}">Snapshot of what is shown</a></li>{% endif %}
-    {% if let Some(rule) = share.rule %}<li><a class="link" href="{{ rule }}">New alert rule from this panel</a></li>{% endif %}
-    {% if let Some((frame, picture)) = share.frame %}
-    <li><a class="link" href="{{ picture }}">Picture of this panel</a></li>
-    <li><label for="embed">Embed this panel in a page on the same site</label>
-      <textarea class="textarea mono" id="embed" rows="3" readonly spellcheck="false">{{ frame }}</textarea></li>
-    {% endif %}
-  </ul>
-</details>
-{% if picker %}
-<nav class="ranges" aria-label="Time range">
-  {% for (label, url, current) in quick %}<a href="{{ url }}"{% if current %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
-  {% for (label, url, current) in calendar %}<a href="{{ url }}"{% if current %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
-</nav>
-{% endif %}
-<div class="controls">
-  {% if picker %}<details class="custom">
-    <summary>Choose dates</summary>
-    <form class="filter" method="get" action="{{ path }}"{% if zone.is_some() %} data-server-zone{% endif %}>
-      <label for="from">From, {% if let Some(zone) = zone %}{{ zone }}{% else %}<span data-zone>UTC</span>{% endif %}</label>
-      <input class="input" id="from" name="from" type="datetime-local" required>
-      <label for="to">To</label>
-      <input class="input" id="to" name="to" type="datetime-local" required>
-      <input type="hidden" name="refresh" value="{{ refresh }}">
-      {% for (key, value) in picked %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
-      <button class="btn" data-variant="outline" type="submit">Show</button>
-    </form>
-  </details>{% endif %}
-  <form class="filter" method="get" action="{{ path }}">
-    <input type="hidden" name="from" value="{{ from }}">
-    <input type="hidden" name="to" value="{{ to }}">
-    {% for (key, value) in picked %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
-    <label for="refresh">Refresh</label>
-    <select class="select" id="refresh" name="refresh">
-      <option value="">Off</option>
-      {% for r in refreshes %}<option value="{{ r }}"{% if *r == refresh %} selected{% endif %}>Every {{ r }}</option>{% endfor %}
-    </select>
-    <button class="btn" data-variant="outline" type="submit">Set</button>
-  </form>
-</div>
 {% if !tabs.is_empty() %}
 <nav class="tabs" aria-label="Tabs">
   {% for (name, url, current) in tabs %}<a href="{{ url }}"{% if current %} aria-current="page"{% endif %}>{{ name }}</a>{% endfor %}
@@ -153,7 +156,7 @@
 <p class="note">Hidden by their rules:{% for (title, url) in left_out %} <a class="link" href="{{ url }}">{% if title.is_empty() %}Untitled panel{% else %}{{ title }}{% endif %}</a>{% endfor %}</p>
 {% endif %}
 <div id="panels"{% if crosshair %} data-crosshair{% endif %}{% if !every.is_empty() %} hx-get="{{ poll }}" hx-trigger="every {{ every }}" hx-select="#panels" hx-swap="outerHTML"{% endif %}>
-  <p class="muted">Read at <span data-t="{{ updated }}" data-full>{{ updated_text }}</span></p>
+  <p class="muted read">Read at <span data-t="{{ updated }}" data-full>{{ updated_text }}</span>, times in <span data-zone>UTC</span></p>
   {% if panels.is_empty() %}
   <div class="nodata"><p>This dashboard has no panels yet.{% if can_edit %} Add one to see data here.{% endif %}</p></div>
   {% endif %}

@@ -2,7 +2,7 @@
 <datalist id="unit-list">{% for unit in units.iter() %}<option value="{{ unit }}">{% endfor %}</datalist>
 <datalist id="colour-list"><option value="green"><option value="yellow"><option value="orange"><option value="red"><option value="blue"><option value="purple"><option value="text"><option value="transparent"></datalist>
 {% for s in sections %}
-<details class="custom"{% if s.open %} open{% endif %}>
+<details class="group-box"{% if s.open %} open{% endif %}>
   <summary>{{ s.title }}</summary>
   {% for g in s.groups %}
   <fieldset class="stack">
