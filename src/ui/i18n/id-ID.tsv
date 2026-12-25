@@ -3004,3 +3004,77 @@ Second line: width	Garis kedua: tebal
 Second line: arrows	Garis kedua: panah
 Third line: to	Garis ketiga: ke
 Third line: colour	Garis ketiga: warna
+The sun	Matahari
+Places are read from: auto, coords, geohash or lookup	Posisi dibaca dari: auto, coords, geohash, atau lookup
+Latitude column	Kolom lintang
+Longitude column	Kolom bujur
+Geohash column	Kolom geohash
+Country column	Kolom negara
+WKT point column	Kolom titik WKT
+Layer opacity, 0 to 1	Opasitas lapisan, 0 sampai 1
+Names under the pointer, true or false	Nama di bawah penunjuk, true atau false
+In the legend, true or false	Tampil di legenda, true atau false
+Column that colours	Kolom penentu warna
+Opacity, 0 to 1	Opasitas, 0 sampai 1
+Size in pixels	Ukuran dalam piksel
+Smallest size	Ukuran terkecil
+Largest size	Ukuran terbesar
+Mark stands: left, center or right	Posisi tanda: left, center, atau right
+Mark stands: top, center or bottom	Posisi tanda: top, center, atau bottom
+Words at the mark	Tulisan pada tanda
+Column of those words	Kolom tulisan tersebut
+Word size	Ukuran tulisan
+Words moved right	Geser tulisan ke kanan
+Words moved down	Geser tulisan ke bawah
+Words align: left, center or right	Perataan tulisan: left, center, atau right
+Words sit: top, middle or bottom	Letak tulisan: top, middle, atau bottom
+Turn in degrees	Putaran dalam derajat
+Column that turns	Kolom penentu putaran
+Smallest turn	Putaran terkecil
+Largest turn	Putaran terbesar
+Turn: mod or clamped	Putaran: mod atau clamped
+Heat weight, 0 to 1	Bobot panas, 0 sampai 1
+Column that weighs	Kolom penentu bobot
+Least weight	Bobot terkecil
+Full weight at	Bobot penuh pada
+Heat radius or photo size	Radius panas atau ukuran foto
+Heat blur	Kabur panas
+Arrows: 0, 1, -1 or 2 for both	Panah: 0, 1, -1, atau 2 untuk keduanya
+Link colour	Warna tautan
+Link opacity	Opasitas tautan
+Link width	Lebar tautan
+Link arrow size	Ukuran panah tautan
+Tracker picture: square, triangle, star, plane or an uploaded file	Gambar pelacak: square, triangle, star, plane, atau berkas unggahan
+Night at: from or to, false hides it	Malam pada: from atau to, false menyembunyikan
+Night colour	Warna malam
+Draw the sun, true or false	Gambar matahari, true atau false
+Photo shape: square, circle, anchored or folio	Bentuk foto: square, circle, anchored, atau folio
+Crop photos, true or false	Potong foto, true atau false
+Photo shadow, true or false	Bayangan foto, true atau false
+Photo border width	Lebar bingkai foto
+Photo border colour	Warna bingkai foto
+The view starts at	Tampilan mulai di
+The latitude and longitude above	Lintang dan bujur di atas
+Fit to the data	Sesuaikan dengan data
+Zero, zero	Nol, nol
+North America	Amerika Utara
+South America	Amerika Selatan
+Europe	Eropa
+Africa	Afrika
+West Asia	Asia Barat
+South Asia	Asia Selatan
+South-East Asia	Asia Tenggara
+East Asia	Asia Timur
+Australia	Australia
+Oceania	Oseania
+Fit all layers	Sesuaikan semua lapisan
+Else fit this layer	Atau sesuaikan lapisan ini
+Fit only its last place	Sesuaikan posisi terakhirnya saja
+Room around the data, in percent	Ruang di sekitar data, dalam persen
+Least zoom	Zoom terkecil
+Most zoom	Zoom terbesar
+Base layer opacity, 0 to 1	Opasitas lapisan dasar, 0 sampai 1
+Under the pointer	Di bawah penunjuk
+The place and its value	Tempat dan nilainya
+No tiles below this zoom	Tanpa ubin di bawah zoom ini
+Deepest zoom of those tiles	Zoom terdalam ubin tersebut

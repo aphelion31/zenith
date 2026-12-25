@@ -656,6 +656,8 @@ tr.crossed > td { box-shadow: inset 0 2px var(--foreground), inset 0 -2px var(--
 .code-lines { font-family: var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .code-lines li::marker { color: var(--muted-foreground); }
 .map .route { fill: none; stroke: currentColor; stroke-width: 1.5; }
+.map .head { stroke: none; }
+.map .map-text { fill: currentColor; }
 .map .place.spot { fill-opacity: 0.25; stroke: none; }
 .flame .block.grew { stroke: var(--foreground); stroke-width: 2; }
 .flame .block.shrank { stroke: var(--foreground); stroke-width: 1; stroke-dasharray: 3 2; }

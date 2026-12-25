@@ -34,6 +34,7 @@ pub(in crate::ui) mod fields;
 mod flamegraph;
 pub(in crate::ui) mod geolayers;
 pub(in crate::ui) mod geomap;
+mod geomap_style;
 mod listing;
 mod live;
 mod logstable;
