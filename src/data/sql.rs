@@ -499,3 +499,23 @@ mod tests {
         assert!(expand("$__timeFilter", Dialect::MySql, range).is_err());
     }
 }
+
+#[cfg(test)]
+mod pool_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn connections_are_limited_and_timed_as_the_source_says() {
+        let settings = serde_json::json!({ "maxOpenConns": 1, "connectionTimeout": "1" });
+        let source = DataSource::with_settings("postgres", settings);
+        let first = turn(&source).await.unwrap();
+        assert!(first.is_some());
+        let second = tokio::time::timeout(Duration::from_millis(50), turn(&source)).await;
+        assert!(second.is_err(), "the second waits for the first");
+        drop(first);
+        assert!(turn(&source).await.is_ok());
+        let never = std::future::pending::<sqlx::Result<()>>();
+        let failed = connected(&source, never).await;
+        assert_eq!(failed, Err("Connecting took longer than 1 seconds".into()));
+    }
+}
