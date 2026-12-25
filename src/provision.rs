@@ -294,6 +294,7 @@ async fn mute_timing(pool: &PgPool, secret: &Secret, org_id: i64, entry: &Value)
             .is_some();
         let me = system(pool, org_id).await?;
         alerting::provision_mute_timing(me, pool.clone(), name, exists, entry.clone()).await?;
+        alerting::provenance::mark(pool, org_id, "mute", &[name.to_owned()], "file", "").await?;
         record(pool, Kind::Alerting, org_id, &key, &tag).await?;
     }
     Ok(())
@@ -304,6 +305,7 @@ async fn policy(pool: &PgPool, secret: &Secret, org_id: i64, entry: &Value) -> a
     if due(pool, Kind::Alerting, org_id, "policy", &tag).await? {
         let me = system(pool, org_id).await?;
         alerting::provision_policy(me, pool.clone(), entry.clone()).await?;
+        alerting::provenance::mark(pool, org_id, "policy", &[String::new()], "file", "").await?;
         record(pool, Kind::Alerting, org_id, "policy", &tag).await?;
     }
     Ok(())
@@ -349,6 +351,8 @@ async fn rule_group(pool: &PgPool, secret: &Secret, org_id: i64, entry: &Value) 
     let interval = seconds(&entry["interval"]).ok_or_else(|| anyhow::anyhow!("interval is like 60, 30s or 5m"))?;
     let group = json!({ "interval": interval, "rules": rules });
     alerting::provision_group(me, pool.clone(), folder_uid, name.to_owned(), group).await?;
+    let made: Vec<String> = uids.iter().map(|uid| (*uid).to_owned()).collect();
+    alerting::provenance::mark(pool, org_id, "rule", &made, "file", "").await?;
     for uid in uids {
         record(pool, Kind::Alerting, org_id, &format!("rule:{uid}"), &tag).await?;
     }
@@ -577,6 +581,12 @@ mod tests {
         assert_eq!(
             root(&pool, "GET", "/api/v1/provisioning/mute-timings/nights", Value::Null).await["name"],
             "nights"
+        );
+        let found = root(&pool, "GET", "/api/v1/provisioning/mute-timings/nights", Value::Null).await;
+        assert_eq!(found["provenance"], "file");
+        assert_eq!(
+            root(&pool, "GET", group, Value::Null).await["rules"][0]["provenance"],
+            "file"
         );
         write("Very high CPU");
         root(&pool, "POST", path, Value::Null).await;

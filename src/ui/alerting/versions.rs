@@ -169,6 +169,9 @@ pub(super) async fn restore_version(
         Err(error) => return problem(base, error.status()),
     };
     let found = versions::of_rule(me.clone(), State(pool.clone()), Path(uid.clone())).await;
+    if let Err(error) = crate::alerting::provenance::unlocked(&pool, me.org_id, "rule", &uid).await {
+        return listing(base, pool, Ok(me), Some(uid), Some(error)).await;
+    }
     let done = match found.map(|Json(found)| picked(&found, &form)) {
         Ok(Some(rule)) => rules::update(me.clone(), State(pool.clone()), Path(uid.clone()), Json(rule))
             .await

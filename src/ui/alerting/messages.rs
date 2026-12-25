@@ -141,7 +141,10 @@ pub(super) async fn save(
             Ok(found) => items(&found).any(|t| t["name"] == name.as_str()),
             Err(error) => return problem(base, error.status()),
         };
-    let done = if taken {
+    let locked = crate::alerting::provenance::unlocked(&pool, me.org_id, "template", &name).await;
+    let done = if let Err(error) = locked {
+        Err(error)
+    } else if taken {
         Err(Error::new(
             StatusCode::CONFLICT,
             "A template with this name exists already",
@@ -179,7 +182,10 @@ pub(super) async fn delete(
 ) -> Response {
     let name = params.get("name").cloned().unwrap_or_default();
     let done = match me {
-        Ok(me) => templates::remove(me, State(pool), Path(name), Query(Default::default())).await,
+        Ok(me) => match crate::alerting::provenance::unlocked(&pool, me.org_id, "template", &name).await {
+            Ok(()) => templates::remove(me, State(pool), Path(name), Query(Default::default())).await,
+            Err(error) => Err(error),
+        },
         Err(error) => Err(error),
     };
     match done {
