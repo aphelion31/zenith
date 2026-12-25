@@ -326,7 +326,10 @@ async fn loki_log_lines_with_a_custom_header(pool: PgPool) {
     )
     .await;
     assert_eq!(status, 200, "{out}");
-    assert_eq!(values(&out, "A"), json!([[1700000001000_i64], ["hello"]]));
+    assert_eq!(
+        values(&out, "A"),
+        json!([[1700000001000_i64], ["hello"], ["1700000001000000000"]])
+    );
     let health = call(&pool, "GET", &format!("/api/datasources/uid/{uid}/health"), ADMIN, None).await;
     assert_eq!(health.0, 200, "{}", health.1);
     let seen = seen.lock().unwrap().join("\n");
