@@ -18,6 +18,7 @@ use sqlx::PgPool;
 
 mod folders;
 mod search;
+mod status;
 mod trash;
 
 use crate::{
@@ -56,6 +57,7 @@ const GROUPS: [Group; 5] = [
 ];
 
 const NOT_FOUND: Error = Error::new(StatusCode::NOT_FOUND, "Not found");
+const STALE: &str = "The dashboard was changed since it was read";
 const BAD: Error = Error::new(StatusCode::BAD_REQUEST, "The request is not one this server answers");
 
 pub fn router() -> Router<AppState> {
@@ -138,6 +140,7 @@ pub fn router() -> Router<AppState> {
             "/apis/iam.grafana.app/v0alpha1/namespaces/{namespace}/display",
             get(display),
         )
+        .layer(axum::middleware::map_response(status::refusals))
 }
 
 /// The namespace of an org, as the boot data names it.
@@ -358,8 +361,16 @@ async fn save(
         (None, Some(name)) => about(pool, me.org_id, name).await.ok().and_then(|found| found.folder),
         (folder, _) => folder,
     };
-    // Version 1 carries the version it was read at, which catches a change made in between.
-    let overwrite = version == "v2" || spec["version"].is_null();
+    // The frontend sends no resource version. A client that does is refused when it is behind.
+    let read = body["metadata"]["resourceVersion"]
+        .as_str()
+        .filter(|read| !read.is_empty());
+    if let (Some(read), Some(name)) = (read, &name)
+        && let Ok(found) = about(pool, me.org_id, name).await
+        && read != found.version.to_string()
+    {
+        return Err(Error::new(StatusCode::CONFLICT, STALE));
+    }
     if version == "v2" {
         spec = json!({ "apiVersion": "dashboard.grafana.app/v2", "metadata": { "name": name }, "spec": spec });
     } else if let Some(name) = name {
@@ -370,7 +381,8 @@ async fn save(
         folder_uid: folder,
         folder_id: None,
         message,
-        overwrite,
+        // Otherwise the last write wins, and the history keeps what it replaced.
+        overwrite: true,
     };
     let Json(saved) = store::save(me.clone(), State(pool.clone()), Json(new)).await?;
     let uid = saved["uid"].as_str().unwrap_or_default();
