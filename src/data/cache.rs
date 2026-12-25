@@ -101,6 +101,10 @@ pub(super) async fn slot(
     let Some(login) = caller().login.get().cloned() else {
         return Ok(None);
     };
+    let level = source.json_data["cacheLevel"].as_str().unwrap_or_default();
+    if source.json_data["disableGrafanaCache"] == true || (resource && level == "None") {
+        return Ok(None);
+    }
     // Nobody was looked up for a source with label rules: nothing kept may answer.
     if lbac::ruled(source) && source.selectors.is_none() {
         return Ok(None);
@@ -116,6 +120,13 @@ pub(super) async fn slot(
         (true, _) => DEFAULT_TTL_MS,
         (false, false) => config.ttl_queries_ms,
         (false, true) => config.ttl_resources_ms,
+    };
+    // `cacheLevel` sets how long lookups such as label values are kept.
+    let ttl = match (resource, level) {
+        (true, "Low") => 60_000,
+        (true, "Medium") => 600_000,
+        (true, "High") => 3_600_000,
+        _ => ttl,
     };
     // A panel may say how long its own answers are good for.
     let ttl = own_ttl_ms.unwrap_or(ttl);

@@ -97,6 +97,8 @@ pub struct Tls {
     pub ca: Option<String>,
     /// PEM of a client certificate followed by its key.
     pub identity: Option<String>,
+    /// The name the certificate was issued for, when the address does not say it.
+    pub server_name: Option<String>,
     /// A forward proxy, none unless one is asked for.
     pub proxy: Option<Proxy>,
 }
@@ -161,6 +163,10 @@ async fn build(
                 return Err(format!("{host} is not a public address"));
             }
             builder = builder.resolve_to_addrs(host, &addrs);
+            // Sent under another name, the request still goes to the checked addresses.
+            if let Some(name) = &tls.server_name {
+                builder = builder.resolve_to_addrs(name, &addrs);
+            }
             match &tls.proxy {
                 Some(proxy) if proxy.from_environment => builder,
                 Some(proxy) => through(builder, proxy).await?,
@@ -271,6 +277,11 @@ fn tls_of(source: &DataSource) -> Result<Tls, String> {
         skip_verify: on("tlsSkipVerify"),
         ..Tls::default()
     };
+    tls.server_name = source.json_data["serverName"]
+        .as_str()
+        .map(str::trim)
+        .filter(|name| !name.is_empty() && source.url.starts_with("https://"))
+        .map(str::to_owned);
     if !on("tlsAuth") && !on("tlsAuthWithCACert") {
         return Ok(tls);
     }
@@ -326,16 +337,53 @@ pub(super) async fn dispatch(
 ) -> Result<Response, String> {
     let (client, request) = authorize(source, secrets, request).build_split();
     let mut request = request.map_err(failed)?;
+    add_parameters(source, &mut request);
     lbac::apply(source, &mut request)?;
     sigv4::sign(source, secrets, &mut request).await?;
-    if limits().azure_auth && source.json_data["azureAuth"] == true {
+    let azure = source.json_data["azureAuth"] == true || source.json_data["azureCredentials"].is_object();
+    if limits().azure_auth && azure {
         let bearer = super::cloud::source_bearer(source, secrets).await?;
         let bearer = format!("Bearer {bearer}")
             .parse()
             .map_err(|_| "The token is not valid")?;
         request.headers_mut().insert(reqwest::header::AUTHORIZATION, bearer);
     }
+    // Last, so that everything signed above still names the real host.
+    rename_host(source, &mut request)?;
     client.execute(request).await.map_err(failed)
+}
+
+/// `customQueryParameters`, such as `max_source_resolution=5m&partial_response=true`.
+fn add_parameters(source: &DataSource, request: &mut reqwest::Request) {
+    let written = source.json_data["customQueryParameters"].as_str().unwrap_or_default();
+    let written = written.trim().trim_start_matches(['?', '&']);
+    if written.is_empty() {
+        return;
+    }
+    let Ok(parsed) = Url::parse(&format!("http://host/?{written}")) else {
+        return;
+    };
+    request.url_mut().query_pairs_mut().extend_pairs(parsed.query_pairs());
+}
+
+/// With `serverName`, TLS asks for that name while the `Host` header keeps the address.
+fn rename_host(source: &DataSource, request: &mut reqwest::Request) -> Result<(), String> {
+    let Some(name) = tls_of(source)?.server_name else {
+        return Ok(());
+    };
+    if socks::route(source)?.is_some() {
+        return Err("serverName cannot be used through the SOCKS proxy".into());
+    }
+    let url = request.url_mut();
+    let host = url.host_str().unwrap_or_default();
+    let host = match url.port() {
+        Some(port) => format!("{host}:{port}"),
+        None => host.to_owned(),
+    };
+    url.set_host(Some(&name)).map_err(|_| "serverName is not a host name")?;
+    let host = HeaderValue::from_str(&host).map_err(|_| "The address is not a valid host")?;
+    request.headers_mut().insert(reqwest::header::HOST, host);
+    Ok(())
 }
 
 fn failed(error: reqwest::Error) -> String {
@@ -501,13 +549,21 @@ fn seconds(ms: i64) -> String {
     format!("{}.{:03}", ms / 1000, ms % 1000)
 }
 
+/// Posted as a form unless the source says `httpMode` is GET.
+fn asked(source: &DataSource, client: &Client, url: String, form: &[(&str, String)]) -> RequestBuilder {
+    match source.json_data["httpMode"] == "GET" {
+        true => client.get(url).query(form),
+        false => client.post(url).form(form),
+    }
+}
+
 pub async fn prometheus(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
     let step = step_secs(query, range);
     let expr = interpolate(source, query["expr"].as_str().ok_or("Query has no expr")?, step, range);
     let (client, base) = client(source).await?;
     let request = if query["instant"] == true && query["range"] != true {
         let form = [("query", expr), ("time", seconds(range.to))];
-        client.post(format!("{base}/api/v1/query")).form(&form)
+        asked(source, &client, format!("{base}/api/v1/query"), &form)
     } else {
         let form = [
             ("query", expr),
@@ -515,7 +571,7 @@ pub async fn prometheus(source: &DataSource, secrets: &Secrets, query: &Value, r
             ("end", seconds(range.to)),
             ("step", step.to_string()),
         ];
-        client.post(format!("{base}/api/v1/query_range")).form(&form)
+        asked(source, &client, format!("{base}/api/v1/query_range"), &form)
     };
     let data = send(source, secrets, request).await?;
     let mut frames = samples(&data, query["legendFormat"].as_str().unwrap_or_default());
@@ -526,7 +582,7 @@ pub async fn prometheus(source: &DataSource, secrets: &Secrets, query: &Value, r
             ("start", seconds(range.from)),
             ("end", seconds(range.to)),
         ];
-        let request = client.post(format!("{base}/api/v1/query_exemplars")).form(&form);
+        let request = asked(source, &client, format!("{base}/api/v1/query_exemplars"), &form);
         // Exemplars are extra: a server without them still answers the query.
         if let Ok(data) = send(source, secrets, request).await {
             frames.extend(exemplars(source, &data, range));

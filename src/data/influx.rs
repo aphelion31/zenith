@@ -44,10 +44,27 @@ pub async fn health(source: &DataSource, secrets: &Secrets) -> Result<(), String
 }
 
 pub async fn query(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
-    match language(source) {
+    let mut frames = match language(source) {
         "Flux" => flux(source, secrets, query, range).await,
         "SQL" => sql_query(source, secrets, query, range).await,
         _ => influxql(source, secrets, query, range).await,
+    }?;
+    cap(source, &mut frames);
+    Ok(frames)
+}
+
+/// `maxSeries`: more series or tables than this are left out, and the panel says so.
+fn cap(source: &DataSource, frames: &mut Vec<Frame>) {
+    let most = &source.json_data["maxSeries"];
+    let most = most.as_u64().or_else(|| most.as_str()?.trim().parse().ok());
+    let Some(most) = most.and_then(|n| usize::try_from(n).ok()).filter(|n| *n > 0) else {
+        return;
+    };
+    if frames.len() > most {
+        frames.truncate(most);
+        if let Some(last) = frames.last_mut() {
+            last.notice = Some(format!("Only the first {most} series are shown"));
+        }
     }
 }
 
