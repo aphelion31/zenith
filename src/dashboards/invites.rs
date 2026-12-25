@@ -234,20 +234,7 @@ mod tests {
         let token = link["accessToken"].as_str().unwrap().to_owned();
         let open = format!("/api/public/dashboards/{token}");
         assert_eq!(status(&pool, "GET", &open, None, Value::Null).await, 403);
-        // Both addresses get the same answer.
-        let ask = format!("{open}/login");
-        let mut answers = Vec::new();
-        for email in ["a@example.com", "b@example.com"] {
-            let (status, reply) = call(&pool, "POST", &ask, None, Some(json!({ "email": email }))).await;
-            answers.push((status, reply));
-        }
-        assert_eq!(answers[0], answers[1]);
-
         sqlx::query("INSERT INTO server_setting (key, value) VALUES ('server.root_url', 'https://z.test')")
-            .execute(&pool)
-            .await
-            .unwrap();
-        sqlx::query("DELETE FROM public_dashboard_key")
             .execute(&pool)
             .await
             .unwrap();
@@ -269,6 +256,14 @@ mod tests {
         }
         let sent = sent.into_inner().unwrap();
         assert_eq!(sent.len(), 3, "one address, three an hour");
+        // Both addresses get the same answer. Asked after the count, as the mail is made aside.
+        let ask = format!("{open}/login");
+        let mut answers = Vec::new();
+        for email in ["a@example.com", "b@example.com"] {
+            let (status, reply) = call(&pool, "POST", &ask, None, Some(json!({ "email": email }))).await;
+            answers.push((status, reply));
+        }
+        assert_eq!(answers[0], answers[1]);
         let key = sent[0].split("key=").nth(1).unwrap().trim();
         let enter = format!("{open}/enter?key={key}");
         assert_eq!(status(&pool, "GET", &enter, None, Value::Null).await, 303);
