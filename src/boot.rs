@@ -559,6 +559,10 @@ mod tests {
         assert!(editor.to_string().contains("dashboards/new"));
         assert!(!viewer.to_string().contains("cfg/access"));
         assert!(viewer.to_string().contains("correlations"));
+        assert!(!viewer.to_string().contains("\"id\":\"reports\""));
+        assert!(!editor.to_string().contains("\"id\":\"reports\""));
+        assert!(admin.to_string().contains("\"id\":\"reports\""));
+        assert!(root.to_string().contains("\"id\":\"reports\""));
         assert!(admin.to_string().contains("cfg/access"));
         assert!(!admin.to_string().contains("global-orgs"));
         assert!(root.to_string().contains("global-orgs"));
