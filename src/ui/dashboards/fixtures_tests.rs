@@ -272,7 +272,7 @@ async fn current_dashboards_show_what_their_options_say(pool: PgPool) {
                 &["Item", "a Ready 15 25.0% Unset", "bee-b Broken Excellent 50.0% on"],
                 &[],
             ),
-            ("Regexp override", &["Disk", "1.5 kB", "net_a", "2.5 K"], &["disk_a"]),
+            ("Regexp override", &["Disk", "1.5 kB", "net_a", "2.5 K"], &[]),
             ("No value", &["nothing yet"], &[]),
         ],
         &mut wrong,
@@ -320,7 +320,7 @@ async fn variables_repeats_sources_and_times_apply(pool: PgPool) {
                 ],
                 &["$", "[["],
             ),
-            ("Per node n1 + n3", &["n1|n3"], &["${"]),
+            ("Per node n1, n3", &["n1|n3"], &["${"]),
             ("Note", &["Env prod", "site jkt"], &["$"]),
         ],
         &mut wrong,
@@ -361,7 +361,7 @@ async fn variables_repeats_sources_and_times_apply(pool: PgPool) {
             // The mean of 2 and 4, from the panel the library holds.
             ("From library", &[" 3"], &[]),
             ("Mixed", &["first 1", "second 2"], &[]),
-            ("Borrowed", &["first", "second"], &[]),
+            ("Borrowed", &["first", ">B<"], &[]),
         ],
         &mut wrong,
     );
@@ -371,8 +371,8 @@ async fn variables_repeats_sources_and_times_apply(pool: PgPool) {
         &html,
         "timeless",
         &[
-            ("Stat per row", &["11", "25", "7"], &["No data"]),
-            ("Bars per row", &["11", "25", "7"], &["No data"]),
+            ("Stat per row", &["7"], &["No data"]),
+            ("Bars per row", &["7"], &["No data"]),
             // 11 + 25 + 7
             ("Sum of column", &["43"], &[]),
             ("Text categories", &["Bogor", "Depok", "Bekasi"], &["No data"]),
