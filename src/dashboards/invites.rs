@@ -264,8 +264,13 @@ mod tests {
             answers.push((status, reply));
         }
         assert_eq!(answers[0], answers[1]);
+        assert!(
+            sent[0].contains(&format!("https://z.test/public-dashboards/{token}?key=")),
+            "{}",
+            sent[0]
+        );
         let key = sent[0].split("key=").nth(1).unwrap().trim();
-        let enter = format!("{open}/enter?key={key}");
+        let enter = format!("/public-dashboards/{token}?key={key}");
         assert_eq!(status(&pool, "GET", &enter, None, Value::Null).await, 303);
         assert_eq!(status(&pool, "GET", &enter, None, Value::Null).await, 404);
 

@@ -1153,3 +1153,40 @@ async fn pages_leave_what_provisioning_made_alone(pool: PgPool) {
     let kept = call(&pool, "GET", &format!("{timings}/nights"), ADMIN, None).await.1;
     assert_eq!(kept["provenance"], "api");
 }
+
+#[sqlx::test]
+async fn an_imported_route_cannot_be_changed_on_the_pages(pool: PgPool) {
+    setup(&pool).await;
+    let hook = json!({ "uid": "hook", "name": "ops", "type": "webhook", "settings": { "url": "http://h" } });
+    api(&pool, "POST", "/api/v1/provisioning/contact-points", hook).await;
+    let tree = json!({ "receiver": "ops", "routes": [
+        { "receiver": "ops", "object_matchers": [["from", "=", "file"]] },
+        { "receiver": "ops", "object_matchers": [["team", "=", "db"]] }] });
+    api(&pool, "PUT", "/api/v1/provisioning/policies", tree).await;
+    sqlx::query("INSERT INTO alert_provenance (org_id, kind, key, provenance) VALUES (1, 'route', 'from=file', 'converted_prometheus')")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (_, _, html) = send(&pool, "superadmin", "/alerting/policies", None).await;
+    let version = html
+        .split("name=\"version\" value=\"")
+        .nth(1)
+        .unwrap()
+        .split('"')
+        .next()
+        .unwrap()
+        .to_owned();
+    let change = |action: &str| format!("tree=&version={version}&action={action}");
+    for action in ["delete&at=0", "reset"] {
+        let (status, _, html) = send(&pool, "superadmin", "/alerting/policies/change", Some(&change(action))).await;
+        assert_eq!(status, 403, "{action}: {html}");
+    }
+    let (status, _, html) = send(
+        &pool,
+        "superadmin",
+        "/alerting/policies/change",
+        Some(&change("delete&at=1")),
+    )
+    .await;
+    assert_eq!(status, 303, "{html}");
+}

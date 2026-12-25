@@ -28,6 +28,7 @@ mod markdown;
 mod notebooks;
 mod options;
 mod panels;
+mod public;
 mod query_fields;
 mod reports;
 mod saved_queries;
