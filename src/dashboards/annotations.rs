@@ -167,7 +167,7 @@ async fn editable(pool: &PgPool, me: &Session, id: i64) -> Result<(), Error> {
 
 #[derive(Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
-struct Note {
+pub(crate) struct Note {
     #[serde(rename = "dashboardUID")]
     dashboard_uid: Option<String>,
     dashboard_id: Option<i64>,
@@ -264,7 +264,11 @@ async fn insert(pool: &PgPool, me: &Session, note: Note) -> Result<Json<Value>, 
     Ok(Json(json!({ "id": id, "message": "Annotation added" })))
 }
 
-async fn create(me: Session, State(pool): State<PgPool>, Json(note): Json<Note>) -> Result<Json<Value>, Error> {
+pub(crate) async fn create(
+    me: Session,
+    State(pool): State<PgPool>,
+    Json(note): Json<Note>,
+) -> Result<Json<Value>, Error> {
     insert(&pool, &me, note).await
 }
 

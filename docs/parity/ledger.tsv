@@ -1354,16 +1354,16 @@ contact-point	webhook-notifier	done	POST or PUT, basic, header or OAuth2 client 
 datasource	alertmanager	done
 datasource	aws-cloudwatch	done	Source form and query boxes on the pages
 datasource	azure-monitor	done	Source form and query boxes on the pages
-datasource	dashboard	todo	Stored panels borrow another panel, but the panel editor does not offer it with a panel to choose, so only JSON makes one
+datasource	dashboard	done	Panel editor chooses the panel to borrow from, with or without its transformations
 datasource	elasticsearch	done	Source form and query boxes on the pages
 datasource	google-cloud-monitoring	done	Source form and query boxes on the pages
-datasource	grafana	todo	Stored queries answer, but the panel editor does not offer the built-in source, so only JSON makes one
+datasource	grafana	done	Panel editor offers the built-in source and its random walk
 datasource	grafana-testdata-datasource	done
 datasource	graphite	done	Source form and query boxes on the pages
 datasource	influxdb	done
 datasource	jaeger	done	Source form and query boxes on the pages
 datasource	loki	done	Source form and query boxes on the pages
-datasource	mixed	todo	Stored panels query each source, but the panel editor has no Mixed choice and no source box per query, so only JSON makes one
+datasource	mixed	done	Panel editor choice with a source and its boxes per query
 datasource	mssql	todo	Missing: client, testing it needs the owner to accept the SQL Server container licence
 datasource	mysql	done	Source form and query boxes on the pages
 datasource	opentsdb	done	Source form and query boxes on the pages

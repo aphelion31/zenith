@@ -126,3 +126,32 @@ async fn folders_to_pick_show_their_path_and_the_ones_that_are_only_viewed(pool:
     let found: Vec<(&str, bool)> = found.iter().map(|f| (f.path.as_str(), f.editable)).collect();
     assert_eq!(found, [("Night", false), ("Ops", true)]);
 }
+
+#[sqlx::test]
+async fn a_dashboard_gets_a_short_link_and_an_annotation_from_its_page(pool: PgPool) {
+    save(&pool, json!({ "uid": "s", "title": "Share me", "panels": [] })).await;
+    let here = "/dashboard/manage/s";
+    let (status, location, _) = send(&pool, "superadmin", here, Some("action=shorten")).await;
+    assert!(status == 303 && location.contains("?short="), "{status} {location}");
+    let code = location.rsplit('=').next().unwrap();
+    let (_, _, html) = send(&pool, "superadmin", &format!("{here}?short={code}"), None).await;
+    assert!(html.contains(&format!("/goto/{code}")), "{html}");
+    let form = "action=annotate&text=Deploy&tags=release%2C+api&time=2026-01-02T03%3A04";
+    assert_eq!(send(&pool, "superadmin", here, Some(form)).await.0, 303);
+    let (_, notes) = api(&pool, "/api/annotations?dashboardUID=s").await;
+    assert_eq!(notes[0]["text"], "Deploy", "{notes}");
+    assert_eq!(notes[0]["time"], 1_767_323_040_000_i64, "{notes}");
+    let (_, _, html) = send(
+        &pool,
+        "superadmin",
+        "/d/s/panel/new",
+        Some("title=R&type=row&action=save&version=1&has_collapsed=1&collapsed=on"),
+    )
+    .await;
+    let (_, found) = api(&pool, "/api/dashboards/uid/s").await;
+    let row = &found["dashboard"]["panels"][0];
+    assert!(
+        row["type"] == "row" && row["collapsed"] == true && row["gridPos"]["w"] == 24,
+        "{found} {html}"
+    );
+}

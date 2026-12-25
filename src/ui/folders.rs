@@ -19,7 +19,7 @@ use sqlx::PgPool;
 use super::{Base, Shell, open, page, problem};
 use crate::{
     AppState,
-    dashboards::{folders, permissions, store},
+    dashboards::{annotations, folders, permissions, sharing, store},
     error::Error,
     session::Session,
 };
@@ -361,6 +361,8 @@ struct BoardPage {
     action: String,
     back: String,
     error: Option<String>,
+    /// The short link just made.
+    short: Option<String>,
 }
 
 async fn board_page(
@@ -369,6 +371,7 @@ async fn board_page(
     me: Result<Session, Error>,
     uid: String,
     error: Option<Error>,
+    short: Option<String>,
 ) -> Response {
     let (shell, me) = match editor(&base, &pool, me).await {
         Ok(opened) => opened,
@@ -402,6 +405,7 @@ async fn board_page(
             access,
             levels: LEVELS,
             error: error.map(|e| e.to_string()),
+            short: short.map(|code| base.url(&format!("/goto/{code}"))),
             uid,
         },
     )
@@ -412,8 +416,13 @@ async fn board(
     State(pool): State<PgPool>,
     me: Result<Session, Error>,
     Path(uid): Path<String>,
+    Query(params): Query<HashMap<String, String>>,
 ) -> Response {
-    board_page(base, pool, me, uid, None).await
+    // Only a code, so that the address cannot put other words on the page.
+    let short = params
+        .get("short")
+        .filter(|c| c.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'));
+    board_page(base, pool, me, uid, None, short.cloned()).await
 }
 
 async fn change_board(
@@ -462,13 +471,34 @@ async fn change_board(
                 let _ = store::remove(who, state, path).await?;
                 return Ok("/dashboards".to_owned());
             }
+            "shorten" => {
+                let new = json!({ "path": format!("d/{uid}") });
+                let Json(made) = sharing::shorten(who, state, Json(parsed(new)?)).await?;
+                return Ok(format!("{here}?short={}", text(&made["uid"])));
+            }
+            "annotate" => {
+                let time = field("time");
+                let time = match time.as_str() {
+                    "" => None,
+                    typed => Some(
+                        chrono::NaiveDateTime::parse_from_str(typed, "%Y-%m-%dT%H:%M")
+                            .map_err(|_| Error::new(StatusCode::BAD_REQUEST, "The time is not valid"))?
+                            .and_utc()
+                            .timestamp_millis(),
+                    ),
+                };
+                let tags = field("tags");
+                let tags: Vec<&str> = tags.split(',').map(str::trim).filter(|t| !t.is_empty()).collect();
+                let note = json!({ "dashboardUID": uid, "text": field("text"), "tags": tags, "time": time });
+                let _ = annotations::create(who, state, Json(parsed(note)?)).await?;
+            }
             _ => return Err(Error::new(StatusCode::BAD_REQUEST, "Tick the box to confirm")),
         }
         Ok(here)
     };
     match done.await {
         Ok(next) => Redirect::to(&base.url(&next)).into_response(),
-        Err(error) => board_page(base, pool, Ok(me), uid, Some(error)).await,
+        Err(error) => board_page(base, pool, Ok(me), uid, Some(error), None).await,
     }
 }
 
