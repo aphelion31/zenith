@@ -129,7 +129,7 @@ fn candles(frames: &[(String, Frame)], options: &Value) -> (Vec<Candle>, bool) {
 }
 
 /// The moments of the candles that are drawn, in milliseconds.
-pub(super) fn times(frames: &[(String, Frame)], json: &Value) -> Vec<i64> {
+pub(in crate::ui) fn times(frames: &[(String, Frame)], json: &Value) -> Vec<i64> {
     candles(frames, &json["options"]).0.iter().map(|c| c.t).collect()
 }
 
