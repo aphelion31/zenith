@@ -101,15 +101,9 @@ async fn linked(pool: &PgPool, uid: &str, settings: Value) -> Follow {
         let (status, said) = call(pool, "POST", "/api/datasources", ADMIN, Some(body)).await;
         assert_eq!(status, 200, "{said}");
     }
-    let (org_id, account_id): (i64, i64) = sqlx::query_as(
-        "SELECT org_id, account_id FROM org_member m JOIN account a ON a.id = m.account_id WHERE m.role = 'Admin' LIMIT 1",
-    )
-    .fetch_one(pool)
-    .await
-    .unwrap();
     let me = Session {
-        account_id,
-        org_id,
+        account_id: 1,
+        org_id: 1,
         org_role: "Admin".into(),
         is_admin: true,
         email: String::new(),
