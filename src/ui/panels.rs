@@ -159,7 +159,11 @@ fn items<'a>(series: &'a [Series], options: &Options) -> Vec<Item<'a>> {
         .enumerate()
         .map(|(i, (s, point))| {
             let one = Series {
-                name: format!("{} {}", s.name, clock(point.0, true)),
+                // The only value of a series goes by its name, further ones by their time too.
+                name: match s.points.len() {
+                    1 => s.name.clone(),
+                    _ => format!("{} {}", s.name, clock(point.0, true)),
+                },
                 points: vec![point],
             };
             let read = item(&one, options, i);

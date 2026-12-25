@@ -89,6 +89,8 @@ pub(super) const TYPES: [(&str, &str); 29] = [
 ];
 const MAX_PANELS: usize = 50;
 const MAX_SERIES: usize = 20;
+/// Rows of a table that become a value each.
+const MAX_ROWS: usize = 1000;
 const MAX_HITS: usize = 200;
 
 pub fn router() -> Router<AppState> {
@@ -886,7 +888,14 @@ pub(super) fn observed(frames: &[(String, Frame)], root: Option<&str>) -> Vec<Ex
     out
 }
 
-pub(super) fn series_of(frames: &[(String, Frame)], at: i64, needs_time: bool) -> Vec<Series> {
+/// Whether a panel shows every value instead of one per series.
+pub(super) fn lists_values(panel: &Value) -> bool {
+    panel["options"]["reduceOptions"]["values"] == true
+}
+
+/// The numeric columns as series. A table without times gives its last row, or with `each` a series
+/// per row, named by its first text.
+pub(super) fn series_of(frames: &[(String, Frame)], at: i64, needs_time: bool, each: bool) -> Vec<Series> {
     let several = frames.windows(2).any(|w| w[0].0 != w[1].0);
     let mut out = Vec::new();
     for (ref_id, frame) in frames.iter().filter(|(_, frame)| !frame.exemplar) {
@@ -897,6 +906,12 @@ pub(super) fn series_of(frames: &[(String, Frame)], at: i64, needs_time: bool) -
         if times.is_none() && needs_time {
             continue;
         }
+        let numbers = frame.fields.iter().filter(|f| matches!(f.values, Values::Number(_)));
+        let alone = numbers.count() == 1;
+        let names = frame.fields.iter().find_map(|f| match &f.values {
+            Values::Text(names) => Some(names),
+            _ => None,
+        });
         for field in &frame.fields {
             let Values::Number(values) = &field.values else {
                 continue;
@@ -912,6 +927,18 @@ pub(super) fn series_of(frames: &[(String, Frame)], at: i64, needs_time: bool) -
             };
             if several {
                 name = format!("{ref_id}: {name}");
+            }
+            if each && times.is_none() {
+                let row = |(i, value): (usize, &Option<f64>)| Series {
+                    name: match names.and_then(|names| names.get(i)?.as_deref()) {
+                        Some(row) if alone => row.to_owned(),
+                        Some(row) => format!("{row} {name}"),
+                        None => format!("{name} {}", i + 1),
+                    },
+                    points: vec![(at / 1000, *value)],
+                };
+                out.extend(values.iter().enumerate().take(MAX_ROWS).map(row));
+                continue;
             }
             let points = match times {
                 Some(times) => times
@@ -1159,7 +1186,7 @@ async fn draw_marked(
     let most = most.and_then(|n| n.parse().ok()).unwrap_or(MAX_SERIES);
     let rendered = match chart_kind {
         None if panels::draws(&kind) => {
-            let mut series = series_of(&frames, range.to, false);
+            let mut series = series_of(&frames, range.to, false, lists_values(&panel));
             if series.len() > most {
                 view.notes.push(format!("Showing {most} of {} series.", series.len()));
                 series.truncate(most);
@@ -1211,7 +1238,7 @@ async fn draw_marked(
         }
         Some(chart_kind) => {
             let timed = matches!(chart_kind, Kind::Line | Kind::Bar);
-            let mut series = series_of(&frames, range.to, timed);
+            let mut series = series_of(&frames, range.to, timed, lists_values(&panel));
             if series.is_empty() && timed && !frames.is_empty() {
                 view.notes
                     .push("No time and number columns to plot, a table panel can show this.".into());
