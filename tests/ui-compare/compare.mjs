@@ -29,6 +29,13 @@ try {
       for (const baseURL of servers) {
         const context = await browser.newContext({ baseURL, viewport: { width, height: 900 }, colorScheme: theme, timezoneId: 'UTC' });
         await context.clock.install({ time: new Date('2024-01-01T01:00:00Z') });
+        await context.addInitScript(() => {
+          let seed = 123456789;
+          Math.random = () => {
+            seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+            return seed / 4294967296;
+          };
+        });
         const login = await context.request.post('/login', { data: { user: 'admin', password: process.env.GRAFANA_ADMIN_PASSWORD } });
         if (!login.ok()) throw new Error(`Login failed at ${baseURL}: ${login.status()}`);
         const preference = await context.request.put('/api/user/preferences', { data: { theme, timezone: 'utc' } });
