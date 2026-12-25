@@ -45,6 +45,15 @@ const FIELD_MIN_MAX: Spec = (
 
 /// How a scatter plot draws, where panels keep it for one field or all.
 const SCATTER: &[Spec] = &[
+    (
+        "fieldConfig.defaults.color.seriesBy",
+        "Colour of a series follows its",
+        Input::Choice(&[
+            ("last", "Latest value"),
+            ("min", "Lowest value"),
+            ("max", "Highest value"),
+        ]),
+    ),
     ("fieldConfig.defaults.noValue", "Text for no value", Input::Text),
     (
         "fieldConfig.defaults.custom.pointSize.min",
