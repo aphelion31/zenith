@@ -12,6 +12,7 @@ use super::{
     Panel, pct,
     plot::{Plot, Scale, Shape, Tick, numbers},
 };
+use crate::ui::shared::Tooltip;
 use crate::{
     frame::{Frame, Values},
     ui::{
@@ -154,7 +155,7 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
     };
     let scale = if prices {
         let lines = others.iter().flat_map(|o| o.1.iter().flatten().copied());
-        Scale::of(candles.iter().flat_map(|c| [c.low, c.high]).chain(lines))
+        Scale::bounded(candles.iter().flat_map(|c| [c.low, c.high]).chain(lines), panel.json)
     } else {
         Scale::of(candles.iter().filter_map(|c| c.volume).chain([0.0]))
     };
@@ -238,7 +239,8 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
             pen = true;
         }
         plot.paths.push((n % 4, path));
-        plot.legend.push((n % 4, name.clone()));
+        plot.legend
+            .push((n % 4, written.field(name, "number", "").title(name), Vec::new()));
     }
     let dated = candles.first().map(|c| c.t / 86_400_000) != candles.last().map(|c| c.t / 86_400_000);
     let mut ticks = vec![(0, "start"), (candles.len() / 2, "middle"), (candles.len() - 1, "end")];
@@ -249,6 +251,34 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
             at: pct((i as f64 + 0.5) * slot),
             label: clock(candles[i].t / 1000, dated),
             anchor,
+        })
+        .collect();
+    let tooltip = Tooltip::read(panel.json);
+    plot.hovers = candles
+        .iter()
+        .enumerate()
+        .map(|(i, c)| {
+            let mut rows: Vec<(Option<f64>, String)> = [
+                ("Open", Some(c.open)),
+                ("High", Some(c.high)),
+                ("Low", Some(c.low)),
+                ("Close", Some(c.close)),
+                ("Volume", c.volume),
+            ]
+            .into_iter()
+            .filter_map(|(name, v)| {
+                let written = if name == "Volume" {
+                    number(v?)
+                } else {
+                    written.number(v?)
+                };
+                Some((v, format!("{name}: {written}")))
+            })
+            .collect();
+            tooltip.arrange(&mut rows);
+            let lines: Vec<String> = rows.into_iter().map(|row| row.1).collect();
+            let text = format!("{} UTC\n{}", clock(c.t / 1000, true), lines.join("\n"));
+            (pct(i as f64 * slot), pct(slot), tooltip.fit(&text))
         })
         .collect();
     plot.desc = format!("{} periods. The data table lists each one.", candles.len());
@@ -271,6 +301,8 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
             row
         })
         .collect();
+    let values: Vec<Vec<Option<f64>>> = others.iter().map(|o| o.1.clone()).collect();
+    plot.shared(panel.json, &values);
     plot.render()
 }
 

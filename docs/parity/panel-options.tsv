@@ -188,7 +188,7 @@ candlestick	fieldConfig.defaults.custom.scaleDistribution.log	todo	[0, 1, 3, 40]
 candlestick	fieldConfig.defaults.custom.scaleDistribution.type	todo	["linear", "log", "ordinal", "symlog"]	{}	
 candlestick	fieldConfig.defaults.custom.showPoints	todo	["always", "auto", "never"]	{}	
 candlestick	fieldConfig.defaults.custom.showValues	todo	[true, false]	{}	
-candlestick	fieldConfig.defaults.custom.spanNulls	todo	[0, 1, 3, 40]	{}	
+candlestick	fieldConfig.defaults.custom.spanNulls	todo	[true]	{}	
 candlestick	fieldConfig.defaults.custom.stacking.group	todo	["zz", "max", "1h"]	{}	
 candlestick	fieldConfig.defaults.custom.stacking.mode	todo	["none", "normal", "percent"]	{}	
 candlestick	fieldConfig.defaults.custom.thresholdsStyle.mode	todo	["area", "dashed", "dashed+area", "line", "line+area", "off", "series"]	{}	
@@ -1000,51 +1000,51 @@ text	options.mode	done	["code"]	{}
 text	options.pageSize	todo	[0, 1, 3, 40]	{}	
 text	options.renderMode	todo	["once", "perRow"]	{}	
 timeseries	fieldConfig.defaults.actions	todo	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
-timeseries	fieldConfig.defaults.color.fixedColor	todo	["red"]	{}	
+timeseries	fieldConfig.defaults.color.fixedColor	todo	["red"]	{"fieldConfig.defaults.color.mode": "fixed"}	
 timeseries	fieldConfig.defaults.color.mode	done	["fixed"]	{}	
-timeseries	fieldConfig.defaults.color.seriesBy	todo	["max", "min"]	{}	
-timeseries	fieldConfig.defaults.custom.axisBorderShow	todo	[true, false]	{}	
+timeseries	fieldConfig.defaults.color.seriesBy	todo	["max", "min"]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
+timeseries	fieldConfig.defaults.custom.axisBorderShow	done	[true]	{}	
 timeseries	fieldConfig.defaults.custom.axisCenteredZero	done	[true]	{}	
-timeseries	fieldConfig.defaults.custom.axisColorMode	todo	["series", "text"]	{}	
-timeseries	fieldConfig.defaults.custom.axisGridShow	todo	[true, false]	{}	
+timeseries	fieldConfig.defaults.custom.axisColorMode	done	["series"]	{}	
+timeseries	fieldConfig.defaults.custom.axisGridShow	done	[false]	{}	
 timeseries	fieldConfig.defaults.custom.axisLabel	done	["zz"]	{}	
 timeseries	fieldConfig.defaults.custom.axisPlacement	done	["hidden"]	{}	
 timeseries	fieldConfig.defaults.custom.axisSoftMax	done	[40]	{}	
 timeseries	fieldConfig.defaults.custom.axisSoftMin	done	[40]	{}	
-timeseries	fieldConfig.defaults.custom.axisWidth	todo	[0, 1, 3, 40]	{}	
-timeseries	fieldConfig.defaults.custom.barAlignment	todo	[]	{}	
-timeseries	fieldConfig.defaults.custom.barMaxWidth	todo	[0, 1, 3, 40]	{}	
-timeseries	fieldConfig.defaults.custom.barWidthFactor	todo	[0, 1, 3, 40]	{}	
+timeseries	fieldConfig.defaults.custom.axisWidth	done	[1]	{}	
+timeseries	fieldConfig.defaults.custom.barAlignment	todo	[-1]	{"fieldConfig.defaults.custom.drawStyle": "bars"}	
+timeseries	fieldConfig.defaults.custom.barMaxWidth	todo	[3]	{"fieldConfig.defaults.custom.drawStyle": "bars"}	
+timeseries	fieldConfig.defaults.custom.barWidthFactor	todo	[0, 1, 3, 40]	{"fieldConfig.defaults.custom.drawStyle": "bars"}	
 timeseries	fieldConfig.defaults.custom.drawStyle	done	["bars"]	{}	
-timeseries	fieldConfig.defaults.custom.fillBelowTo	todo	["#ff0000", "red"]	{}	
-timeseries	fieldConfig.defaults.custom.fillColor	todo	["#ff0000", "red"]	{}	
+timeseries	fieldConfig.defaults.custom.fillBelowTo	todo	["web"]	{"fieldConfig.defaults.custom.fillOpacity": 20}	
+timeseries	fieldConfig.defaults.custom.fillColor	todo	["#ff0000", "red"]	{"fieldConfig.defaults.custom.fillOpacity": 20}	
 timeseries	fieldConfig.defaults.custom.fillOpacity	done	[1]	{}	
-timeseries	fieldConfig.defaults.custom.gradientMode	todo	["hue", "none", "opacity", "scheme"]	{}	
-timeseries	fieldConfig.defaults.custom.hideFrom.legend	todo	[true, false]	{}	
-timeseries	fieldConfig.defaults.custom.hideFrom.tooltip	todo	[true, false]	{}	
+timeseries	fieldConfig.defaults.custom.gradientMode	todo	["hue", "none", "opacity", "scheme"]	{"fieldConfig.defaults.custom.fillOpacity": 20}	
+timeseries	fieldConfig.defaults.custom.hideFrom.legend	done	[true]	{}	
+timeseries	fieldConfig.defaults.custom.hideFrom.tooltip	done	[true]	{}	
 timeseries	fieldConfig.defaults.custom.hideFrom.viz	done	[true]	{}	
-timeseries	fieldConfig.defaults.custom.insertNulls	todo	[0, 1, 3, 40]	{}	
-timeseries	fieldConfig.defaults.custom.lineColor	todo	["#ff0000", "red"]	{}	
+timeseries	fieldConfig.defaults.custom.insertNulls	done	[1]	{}	
+timeseries	fieldConfig.defaults.custom.lineColor	done	["#ff0000"]	{}	
 timeseries	fieldConfig.defaults.custom.lineInterpolation	done	["smooth"]	{}	
-timeseries	fieldConfig.defaults.custom.lineStyle.dash	todo	[[0], [1], [3], [40]]	{}	
+timeseries	fieldConfig.defaults.custom.lineStyle.dash	todo	[[0], [1], [3], [40]]	{"fieldConfig.defaults.custom.lineStyle.fill": "dash"}	
 timeseries	fieldConfig.defaults.custom.lineStyle.fill	done	["dash"]	{}	
 timeseries	fieldConfig.defaults.custom.lineWidth	done	[0]	{}	
-timeseries	fieldConfig.defaults.custom.pointColor	todo	["#ff0000", "red"]	{}	
+timeseries	fieldConfig.defaults.custom.pointColor	done	["#ff0000"]	{"fieldConfig.defaults.custom.showPoints": "always"}	
 timeseries	fieldConfig.defaults.custom.pointSize	done	[0]	{}	
-timeseries	fieldConfig.defaults.custom.pointSymbol	todo	["zz", "max", "1h"]	{}	
-timeseries	fieldConfig.defaults.custom.scaleDistribution.linearThreshold	todo	[0, 1, 3, 40]	{}	
-timeseries	fieldConfig.defaults.custom.scaleDistribution.log	todo	[0, 1, 3, 40]	{}	
+timeseries	fieldConfig.defaults.custom.pointSymbol	todo	["square"]	{"fieldConfig.defaults.custom.showPoints": "always"}	
+timeseries	fieldConfig.defaults.custom.scaleDistribution.linearThreshold	todo	[0, 1, 3, 40]	{"fieldConfig.defaults.custom.scaleDistribution.type": "symlog"}	
+timeseries	fieldConfig.defaults.custom.scaleDistribution.log	todo	[2]	{"fieldConfig.defaults.custom.scaleDistribution.type": "log"}	
 timeseries	fieldConfig.defaults.custom.scaleDistribution.type	done	["log"]	{}	
 timeseries	fieldConfig.defaults.custom.showPoints	done	["never"]	{}	
-timeseries	fieldConfig.defaults.custom.showValues	todo	[true, false]	{}	
-timeseries	fieldConfig.defaults.custom.spanNulls	done	[0]	{}	
-timeseries	fieldConfig.defaults.custom.stacking.group	todo	["zz", "max", "1h"]	{}	
+timeseries	fieldConfig.defaults.custom.showValues	done	[true]	{}	
+timeseries	fieldConfig.defaults.custom.spanNulls	done	[true]	{}	
+timeseries	fieldConfig.defaults.custom.stacking.group	todo	["zz"]	{"fieldConfig.defaults.custom.stacking.mode": "normal", "fieldConfig.overrides.0.matcher": {"id": "byName", "options": "web"}, "fieldConfig.overrides.0.properties": [{"id": "custom.stacking", "value": {"mode": "normal", "group": "zz"}}]}	
 timeseries	fieldConfig.defaults.custom.stacking.mode	done	["normal"]	{}	
-timeseries	fieldConfig.defaults.custom.thresholdsStyle.mode	todo	["area", "dashed", "dashed+area", "line", "line+area", "off", "series"]	{}	
+timeseries	fieldConfig.defaults.custom.thresholdsStyle.mode	todo	["area", "dashed", "dashed+area", "line", "line+area", "off", "series"]	{"fieldConfig.defaults.thresholds.steps": [{"color": "green", "value": null}, {"color": "red", "value": 5}]}	
 timeseries	fieldConfig.defaults.custom.transform	done	["constant"]	{}	
 timeseries	fieldConfig.defaults.decimals	done	[3]	{}	
 timeseries	fieldConfig.defaults.displayName	done	["zzname"]	{}	
-timeseries	fieldConfig.defaults.fieldMinMax	todo	[true]	{}	
+timeseries	fieldConfig.defaults.fieldMinMax	todo	[true]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
 timeseries	fieldConfig.defaults.filterable	todo	[true]	{}	
 timeseries	fieldConfig.defaults.links	done	[[{"title": "zzlink", "url": "https://example.com/zz"}]]	{}	
 timeseries	fieldConfig.defaults.mappings#range	todo	[[{"type": "range", "options": {"from": 0, "to": 1000, "result": {"text": "zzrange", "color": "red"}}}]]	{}	
@@ -1054,7 +1054,7 @@ timeseries	fieldConfig.defaults.mappings#value	todo	[[{"type": "value", "options
 timeseries	fieldConfig.defaults.max	done	[900]	{}	
 timeseries	fieldConfig.defaults.min	done	[-900]	{}	
 timeseries	fieldConfig.defaults.noValue	todo	["zzempty"]	{}	
-timeseries	fieldConfig.defaults.thresholds.mode	todo	["percentage"]	{}	
+timeseries	fieldConfig.defaults.thresholds.mode	todo	["percentage"]	{"fieldConfig.defaults.thresholds.steps": [{"color": "green", "value": null}, {"color": "red", "value": 5}], "fieldConfig.defaults.custom.thresholdsStyle.mode": "line"}	
 timeseries	fieldConfig.defaults.thresholds.steps	todo	[[{"color": "green", "value": null}, {"color": "red", "value": 5}]]	{}	
 timeseries	fieldConfig.defaults.unit	done	["ms"]	{}	
 timeseries	options.annotations.clustering	todo	[0, 1, 3, 40]	{}	
@@ -1067,23 +1067,23 @@ timeseries	options.legend.calcs	done	[["zz"]]	{}
 timeseries	options.legend.displayMode	done	["hidden"]	{}	
 timeseries	options.legend.enableFacetedFilter	done	[true]	{}	
 timeseries	options.legend.facetedFilterPinned	todo	[true, false]	{}	
-timeseries	options.legend.isVisible	todo	[true, false]	{}	
-timeseries	options.legend.limit	todo	[0, 1, 3, 40]	{}	
-timeseries	options.legend.overflow	todo	["ellipsis", "wrap"]	{}	
+timeseries	options.legend.isVisible	done	[false]	{}	
+timeseries	options.legend.limit	done	[1]	{}	
+timeseries	options.legend.overflow	done	["ellipsis"]	{}	
 timeseries	options.legend.placement	done	["right"]	{}	
 timeseries	options.legend.showLegend	done	[false]	{}	
 timeseries	options.legend.sortBy	todo	["zz", "max", "1h"]	{}	
-timeseries	options.legend.sortDesc	todo	[true, false]	{}	
-timeseries	options.legend.width	todo	[0, 1, 3, 40]	{}	
+timeseries	options.legend.sortDesc	todo	[true, false]	{"options.legend.sortBy": "Max"}	
+timeseries	options.legend.width	todo	[0, 1, 3, 40]	{"options.legend.placement": "right"}	
 timeseries	options.orientation	todo	["auto", "horizontal", "vertical"]	{}	
 timeseries	options.timeCompare.colorMode	todo	["inverted", "same_as_value", "standard"]	{}	
 timeseries	options.timeCompare.timeCompare	todo	[true, false]	{}	
 timeseries	options.timezone	todo	[["zz"], ["max"], ["1h"]]	{}	
-timeseries	options.tooltip.hideZeros	todo	[true, false]	{}	
-timeseries	options.tooltip.maxHeight	todo	[0, 1, 3, 40]	{}	
-timeseries	options.tooltip.maxWidth	todo	[0, 1, 3, 40]	{}	
+timeseries	options.tooltip.hideZeros	done	[true]	{}	
+timeseries	options.tooltip.maxHeight	done	[1]	{}	
+timeseries	options.tooltip.maxWidth	done	[1]	{}	
 timeseries	options.tooltip.mode	done	["none"]	{}	
-timeseries	options.tooltip.sort	todo	["asc", "desc", "none"]	{}	
+timeseries	options.tooltip.sort	done	["asc"]	{}	
 traces	options.spanFilters	todo	[true, false, 1, 40, "zz"]	{}	
 traces	options.spanFilters.criticalPathOnly	todo	[true, false, 1, 40, "zz"]	{}	
 traces	options.spanFilters.matchesOnly	todo	[true, false, 1, 40, "zz"]	{}	
@@ -1125,7 +1125,7 @@ trend	fieldConfig.defaults.custom.scaleDistribution.log	todo	[0, 1, 3, 40]	{}
 trend	fieldConfig.defaults.custom.scaleDistribution.type	todo	["linear", "log", "ordinal", "symlog"]	{}	
 trend	fieldConfig.defaults.custom.showPoints	todo	["always", "auto", "never"]	{}	
 trend	fieldConfig.defaults.custom.showValues	todo	[true, false]	{}	
-trend	fieldConfig.defaults.custom.spanNulls	todo	[0, 1, 3, 40]	{}	
+trend	fieldConfig.defaults.custom.spanNulls	todo	[true]	{}	
 trend	fieldConfig.defaults.custom.stacking.group	todo	["zz", "max", "1h"]	{}	
 trend	fieldConfig.defaults.custom.stacking.mode	todo	["none", "normal", "percent"]	{}	
 trend	fieldConfig.defaults.custom.thresholdsStyle.mode	todo	["area", "dashed", "dashed+area", "line", "line+area", "off", "series"]	{}	
@@ -1154,8 +1154,8 @@ trend	options.legend.overflow	todo	["ellipsis", "wrap"]	{}
 trend	options.legend.placement	todo	["bottom", "right"]	{}	
 trend	options.legend.showLegend	todo	[true, false]	{}	
 trend	options.legend.sortBy	todo	["zz", "max", "1h"]	{}	
-trend	options.legend.sortDesc	todo	[true, false]	{}	
-trend	options.legend.width	todo	[0, 1, 3, 40]	{}	
+trend	options.legend.sortDesc	todo	[true, false]	{"options.legend.sortBy": "Max"}	
+trend	options.legend.width	todo	[0, 1, 3, 40]	{"options.legend.placement": "right"}	
 trend	options.tooltip.hideZeros	todo	[true, false]	{}	
 trend	options.tooltip.maxHeight	todo	[0, 1, 3, 40]	{}	
 trend	options.tooltip.maxWidth	todo	[0, 1, 3, 40]	{}	
@@ -1215,8 +1215,8 @@ xychart	options.legend.overflow	todo	["ellipsis", "wrap"]	{}
 xychart	options.legend.placement	todo	["bottom", "right"]	{}	
 xychart	options.legend.showLegend	todo	[true, false]	{}	
 xychart	options.legend.sortBy	todo	["zz", "max", "1h"]	{}	
-xychart	options.legend.sortDesc	todo	[true, false]	{}	
-xychart	options.legend.width	todo	[0, 1, 3, 40]	{}	
+xychart	options.legend.sortDesc	todo	[true, false]	{"options.legend.sortBy": "Max"}	
+xychart	options.legend.width	todo	[0, 1, 3, 40]	{"options.legend.placement": "right"}	
 xychart	options.mapping	done	["manual"]	{}	
 xychart	options.pointSymbol	todo	[true, false, 1, 40, "zz"]	{}	
 xychart	options.series.0.color.matcher.id	todo	["zz", "max", "1h"]	{}	

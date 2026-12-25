@@ -1217,6 +1217,49 @@ const AXIS: &[Spec] = &[
     ),
 ];
 
+/// The number settings of the kinds drawn over numbers.
+const FIELD: &[Spec] = &[
+    ("fieldConfig.defaults.decimals", "Decimals", Input::Number),
+    ("fieldConfig.defaults.min", "Lowest value of the scale", Input::Decimal),
+    ("fieldConfig.defaults.max", "Highest value of the scale", Input::Decimal),
+];
+
+/// How the lines and points of trend and XY chart are drawn, unless the panel already says.
+const POINTS: &[Spec] = &[
+    (
+        "fieldConfig.defaults.custom.show",
+        "Drawn as",
+        Input::Choice(&[("points", "Points"), ("lines", "Lines"), ("points+lines", "Both")]),
+    ),
+    (
+        "fieldConfig.defaults.custom.pointShape",
+        "Point shape",
+        Input::Choice(&[
+            ("", "One per series"),
+            ("circle", "Circle"),
+            ("square", "Square"),
+            ("triangle", "Triangle"),
+            ("diamond", "Diamond"),
+        ]),
+    ),
+    (
+        "fieldConfig.defaults.custom.pointSize.fixed",
+        "Point size",
+        Input::Number,
+    ),
+    (
+        "fieldConfig.defaults.custom.lineStyle.fill",
+        "Line style",
+        Input::Choice(&[
+            ("", "One per series"),
+            ("solid", "Solid"),
+            ("dash", "Dashed"),
+            ("dot", "Dotted"),
+        ]),
+    ),
+    ("fieldConfig.defaults.custom.lineWidth", "Line width", Input::Number),
+];
+
 /// Every kind that writes numbers says how they are named.
 const NAMED: &[Spec] = &[("fieldConfig.defaults.displayName", "Name of the values", Input::Text)];
 
@@ -1252,8 +1295,18 @@ fn boxes(kind: &str) -> impl Iterator<Item = &'static Spec> {
         "timeseries" | "trend" | "candlestick" | "xychart" | "barchart" => AXIS,
         _ => &[],
     };
+    let field: &[Spec] = match kind {
+        "trend" | "candlestick" | "xychart" => FIELD,
+        _ => &[],
+    };
+    let drawn: &[Spec] = match kind {
+        "trend" | "xychart" => POINTS,
+        _ => &[],
+    };
     specs(kind)
         .iter()
+        .chain(field)
+        .chain(drawn)
         .chain(values)
         .chain(named)
         .chain(legend)
@@ -1477,8 +1530,7 @@ pub fn apply(panel: &mut Value, form: &HashMap<String, String>) {
         let typed = form.get(&format!("o.{path}")).map(|v| v.trim()).unwrap_or_default();
         // A box left at its default adds nothing to a panel that never had the setting.
         let default = match input {
-            // A cleared checkbox is an answer, so it is always written.
-            Input::Flag(_) => false,
+            Input::Flag(default) => typed.is_empty() != *default,
             Input::Choice(choices) => typed.is_empty() || choices.first().is_some_and(|c| c.0 == typed),
             _ => typed.is_empty(),
         };
@@ -1565,7 +1617,7 @@ mod tests {
         apply(&mut panel, &sent);
         assert_eq!(
             panel["fieldConfig"]["defaults"],
-            json!({ "custom": { "axisCenteredZero": false, "spanNulls": false, "stacking": { "mode": "percent" } }, "min": -1.5 })
+            json!({ "custom": { "stacking": { "mode": "percent" } }, "min": -1.5 })
         );
         let mut stat = json!({ "type": "stat" });
         let sent: HashMap<String, String> = [("o-kind", "stat"), ("o.reduceOptions.calcs.0", "max")]

@@ -11,7 +11,7 @@ use super::{
 };
 use crate::{
     frame::Frame,
-    ui::{chart::number, options::Options},
+    ui::{chart::number, options::Options, shared::Tooltip},
 };
 use askama::Template as _;
 
@@ -125,7 +125,10 @@ pub fn render(panel: &Panel, lines: bool, marks: Option<f64>) -> askama::Result<
         unit: panel.unit.to_owned(),
         ..Plot::default()
     };
-    let (Some(x), Some(y)) = (Scale::of(points().map(|p| p.0)), Scale::of(points().map(|p| p.1))) else {
+    let (Some(x), Some(y)) = (
+        Scale::of(points().map(|p| p.0)),
+        Scale::bounded(points().map(|p| p.1), panel.json),
+    ) else {
         plot.note = "No two number columns to draw against each other".into();
         return plot.render();
     };
@@ -179,7 +182,8 @@ pub fn render(panel: &Panel, lines: bool, marks: Option<f64>) -> askama::Result<
     for (n, line) in series.iter().enumerate() {
         let style = n % 4;
         let own = written.field(&line.name, "number", "");
-        plot.legend.push((style, line.name.clone()));
+        let title = own.title(&line.name);
+        plot.legend.push((style, title.clone(), Vec::new()));
         let mut path = String::new();
         for (i, (px, py)) in line.points.iter().enumerate() {
             let (left, top) = (x.at(*px), 100.0 - y.at(*py));
@@ -194,12 +198,21 @@ pub fn render(panel: &Panel, lines: bool, marks: Option<f64>) -> askama::Result<
                 });
                 plot.marks.push((style, pct(left), pct(top), r));
             }
-            plot.rows.push(vec![line.name.clone(), number(*px), own.number(*py)]);
+            let value = own.number(*py);
+            let text = format!("{}: {}\n{title}: {value}", line.x, number(*px));
+            plot.spots
+                .push((pct(left), pct(top), Tooltip::read(panel.json).fit(&text)));
+            plot.rows.push(vec![title.clone(), number(*px), value]);
         }
         if lines {
             plot.paths.push((style, path));
         }
     }
+    let values: Vec<Vec<Option<f64>>> = series
+        .iter()
+        .map(|line| line.points.iter().map(|p| Some(p.1)).collect())
+        .collect();
+    plot.shared(panel.json, &values);
     plot.render()
 }
 
