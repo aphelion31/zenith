@@ -14,7 +14,7 @@
       {% if let Some(t) = s.t %}<dd class="muted when">at <span data-t="{{ t }}" data-full>{{ s.at }}</span></dd>{% endif %}
     </div>
     {% else %}
-    <div><dt>No data for this period</dt></div>
+    <div><dt>{{ nothing }}</dt></div>
     {% endfor %}
   </dl>
   {% else %}
