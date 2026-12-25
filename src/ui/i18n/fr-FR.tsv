@@ -538,6 +538,12 @@ No data for this period	Aucune donnée pour cette période
 , line chart	, graphique linéaire
 Threshold {}	Seuil {}
 Times in	Heures en
+Times in {}	Heures en {}
+{} more not listed	{} de plus non affichés
+{}, line chart with time running down	{}, courbe avec le temps vers le bas
+Compare with	Comparer avec
+{} against {}	{} contre {}
+Only this	Seulement ceci
 UTC	UTC
 Hatched areas have no data.	Les zones hachurées n'ont pas de données.
 Legend	Légende

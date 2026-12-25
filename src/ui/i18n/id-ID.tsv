@@ -538,6 +538,12 @@ No data for this period	Tidak ada data untuk periode ini
 , line chart	, grafik garis
 Threshold {}	Ambang {}
 Times in	Waktu dalam
+Times in {}	Waktu dalam {}
+{} more not listed	{} lagi tidak ditampilkan
+{}, line chart with time running down	{}, grafik garis dengan waktu berjalan ke bawah
+Compare with	Bandingkan dengan
+{} against {}	{} dibanding {}
+Only this	Hanya ini
 UTC	UTC
 Hatched areas have no data.	Area berarsir tidak punya data.
 Legend	Legenda

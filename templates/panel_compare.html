@@ -1,0 +1,6 @@
+<form class="compare" method="get">
+  {% for (key, value) in kept %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+  <label>Compare with <select class="input" name="{{ name }}"><option value="">Nothing</option>{% for (value, words, on) in choices %}<option value="{{ value }}"{% if *on %} selected{% endif %}>{{ words }}</option>{% endfor %}</select></label>
+  <button class="btn" data-variant="outline" type="submit">Compare</button>
+</form>
+{% if !changes.is_empty() %}<ul class="changes">{% for (class, series, now, then, change) in changes %}<li><span translate="no">{{ series }}</span> <strong class="{{ class }}">{{ change }}</strong> <span class="muted">{{ now }} against {{ then }}</span></li>{% endfor %}</ul>{% endif %}
