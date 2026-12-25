@@ -98,6 +98,19 @@ fn custom(list: &str) -> Vec<(String, String)> {
         .collect()
 }
 
+/// A list of `{ "text": .., "value": .. }`, the text being the value when it has none.
+fn pairs(list: &Value) -> Vec<(String, String)> {
+    let entries = list.as_array().into_iter().flatten();
+    entries
+        .filter(|o| !o["value"].is_null())
+        .map(|o| {
+            let value = text(&o["value"]);
+            let shown = text(&o["text"]);
+            (if shown.is_empty() { value.clone() } else { shown }, value)
+        })
+        .collect()
+}
+
 /// The on and off values of a switch: its stored options, else the typed `on, off`, else
 /// `true` and `false`.
 fn switch_values(entry: &Value, query: &str) -> Vec<(String, String)> {
@@ -112,7 +125,7 @@ fn switch_values(entry: &Value, query: &str) -> Vec<(String, String)> {
 }
 
 /// The variable's `regex` setting keeps matching values, or the first captured group of them.
-fn filtered(values: Vec<(String, String)>, pattern: &str) -> Result<Vec<(String, String)>, String> {
+fn filtered(values: Vec<(String, String)>, pattern: &str, on_text: bool) -> Result<Vec<(String, String)>, String> {
     let pattern = pattern
         .strip_prefix('/')
         .map_or(pattern, |p| p.rsplit_once('/').map_or(p, |p| p.0));
@@ -123,7 +136,7 @@ fn filtered(values: Vec<(String, String)>, pattern: &str) -> Result<Vec<(String,
     Ok(values
         .into_iter()
         .filter_map(|(text, value)| {
-            let found = pattern.captures(&value)?;
+            let found = pattern.captures(if on_text { &text } else { &value })?;
             Some(match found.get(1) {
                 Some(group) => (group.as_str().to_owned(), group.as_str().to_owned()),
                 None => (text, value),
@@ -185,7 +198,7 @@ async fn label_query(
     }
     let answer = lookup(pool, org_id, uid, &path).await?;
     let values = answer["data"].as_array().into_iter().flatten().map(text);
-    filtered(values.map(|v| (v.clone(), v)).collect(), pattern).map(|v| v.into_iter().map(|v| v.1).collect())
+    filtered(values.map(|v| (v.clone(), v)).collect(), pattern, false).map(|v| v.into_iter().map(|v| v.1).collect())
 }
 
 /// SQL and other query sources: the first text column, or `__text` and `__value`.
@@ -420,6 +433,8 @@ pub async fn resolve(
         }
         let mut error = None;
         let mut options = match kind {
+            // Written as `[{"text": .., "value": ..}]` instead of the comma separated list.
+            "custom" if entry["valuesFormat"] == "json" => pairs(&serde_json::from_str(query).unwrap_or_default()),
             "custom" => custom(query),
             "constant" => vec![(query.to_owned(), query.to_owned())],
             "interval" => {
@@ -463,13 +478,22 @@ pub async fn resolve(
                     }
                 };
                 found
-                    .and_then(|list| filtered(list, entry["regex"].as_str().unwrap_or_default()))
+                    .and_then(|list| {
+                        let pattern = entry["regex"].as_str().unwrap_or_default();
+                        filtered(list, pattern, entry["regexApplyTo"] == "text")
+                    })
                     .unwrap_or_else(|message| {
                         error = Some(message);
                         Vec::new()
                     })
             }
         };
+        // Options written on the variable join what its query found.
+        let fixed = pairs(&entry["staticOptions"]);
+        let order = entry["staticOptionsOrder"].as_str().unwrap_or("before");
+        if order == "sorted" {
+            options.extend(fixed.iter().cloned());
+        }
         options.dedup_by(|a, b| a.1 == b.1);
         options.truncate(MAX_OPTIONS);
         match entry["sort"].as_u64() {
@@ -478,6 +502,11 @@ pub async fn resolve(
             Some(3) => options.sort_by_key(|o| o.0.parse::<i64>().unwrap_or(i64::MAX)),
             Some(4) => options.sort_by_key(|o| std::cmp::Reverse(o.0.parse::<i64>().unwrap_or(i64::MIN))),
             _ => {}
+        }
+        if order != "sorted" && !fixed.is_empty() {
+            options.retain(|o| !fixed.iter().any(|f| f.1 == o.1));
+            let at = if order == "after" { options.len() } else { 0 };
+            options.splice(at..at, fixed);
         }
 
         let free = kind == "textbox";
@@ -1018,6 +1047,16 @@ mod tests {
     }
 
     #[test]
+    fn written_options_and_the_filter_on_shown_text() {
+        let list = json!([{ "text": "One", "value": 1 }, { "value": "two" }, { "text": "none" }]);
+        let found = pairs(&list);
+        assert_eq!(found, [("One".into(), "1".into()), ("two".into(), "two".into())]);
+        let kept = filtered(found.clone(), "^O", true).unwrap();
+        assert_eq!(kept, [("One".into(), "1".into())]);
+        assert!(filtered(found, "^O", false).unwrap().is_empty());
+    }
+
+    #[test]
     fn a_variable_in_a_numeric_option_is_read_as_a_number() {
         let vars = one(false, &["5"]);
         let panel = vars.apply(&json!({ "fieldConfig": {
@@ -1074,8 +1113,8 @@ mod tests {
         let values: Vec<&str> = pairs.iter().map(|p| p.1.as_str()).collect();
         assert_eq!(values, ["a", "2", "x,y"]);
         assert_eq!(pairs[1].0, "Two");
-        let kept = filtered(custom("web-1,web-2,db-1"), "/web-(\\d)/").unwrap();
+        let kept = filtered(custom("web-1,web-2,db-1"), "/web-(\\d)/", false).unwrap();
         assert_eq!(kept.iter().map(|p| p.1.as_str()).collect::<Vec<_>>(), ["1", "2"]);
-        assert!(filtered(custom("a"), "(").is_err());
+        assert!(filtered(custom("a"), "(", false).is_err());
     }
 }

@@ -703,9 +703,11 @@ impl Options {
                 .as_str()
                 .is_some_and(|m| m.contains("line") || m.contains("dashed")),
             source: json!({ "fieldConfig": panel["fieldConfig"], "options": panel["options"] }),
-            name: defaults["displayName"]
-                .as_str()
-                .filter(|n| !n.is_empty())
+            // What the data source calls a field counts when the panel gives no name of its own.
+            name: [&defaults["displayName"], &defaults["displayNameFromDS"]]
+                .into_iter()
+                .filter_map(Value::as_str)
+                .find(|n| !n.is_empty())
                 .map(str::to_owned),
             hidden: defaults["custom"]["hideFrom"]["viz"] == true,
             style: Style::read(panel),
