@@ -1139,3 +1139,65 @@ async fn a_key_rotation_leaves_no_settings_sealed_with_the_old_key(pool: PgPool)
     let after: i64 = sqlx::query_scalar(count).fetch_one(&pool).await.unwrap();
     assert_eq!(after, 1);
 }
+
+#[sqlx::test]
+async fn saving_a_form_unchanged_keeps_what_it_cannot_show(pool: PgPool) {
+    let contacts = "/api/v1/provisioning/contact-points";
+    let settings = json!({ "url": "http://hook.test", "maxAlerts": 3, "title": "a\nb", "kept": { "a": 1 } });
+    api(
+        &pool,
+        "POST",
+        contacts,
+        json!({ "uid": "hook", "name": "ops", "type": "webhook", "settings": settings }),
+    )
+    .await;
+    let (_, _, html) = send(&pool, "superadmin", "/alerting/contacts/hook", None).await;
+    assert!(html.contains("<textarea class=\"textarea\" id=\"s_title\""), "{html}");
+    let form = "kind=webhook&name=ops&s_url=http%3A%2F%2Fhook.test&s_maxAlerts=3&s_title=a%0D%0Ab";
+    let (status, _, html) = send(&pool, "superadmin", "/alerting/contacts/hook", Some(form)).await;
+    assert_eq!(status, 303, "{html}");
+    assert_eq!(
+        call(&pool, "GET", contacts, ADMIN, None).await.1[0]["settings"],
+        settings
+    );
+
+    // The top policy's form shows no timings.
+    let timings = "/api/v1/provisioning/mute-timings";
+    let nights = json!({ "name": "nights", "time_intervals": [{}, { "weekdays": ["monday"] }] });
+    api(&pool, "POST", timings, nights).await;
+    let tree = "/api/v1/provisioning/policies";
+    api(
+        &pool,
+        "PUT",
+        tree,
+        json!({ "receiver": "ops", "mute_time_intervals": ["nights"] }),
+    )
+    .await;
+    let (_, _, html) = send(&pool, "superadmin", "/alerting/policies/edit?at=", None).await;
+    let version = html.split("name=\"version\" value=\"").nth(1).unwrap();
+    let version = version.split('"').next().unwrap();
+    let form = format!("version={version}&at=&receiver=ops&group_by=&wait=&interval=&repeat=2h");
+    let (status, _, html) = send(&pool, "superadmin", "/alerting/policies/edit", Some(&form)).await;
+    assert_eq!(status, 303, "{html}");
+    let saved = call(&pool, "GET", tree, ADMIN, None).await.1;
+    assert_eq!(saved["mute_time_intervals"], json!(["nights"]), "{saved}");
+
+    // An interval without any limit mutes always, and is not an empty box to drop.
+    let path = "/alerting/mute-timings/edit";
+    let (_, _, html) = send(&pool, "superadmin", "/alerting/mute-timings/edit?name=nights", None).await;
+    assert!(html.contains("name=\"always0\"") && !html.contains("name=\"always1\""));
+    let form = "stored=nights&always0=1&times0=&times1=&weekdays1=monday&times2=";
+    let (status, _, html) = send(&pool, "superadmin", path, Some(form)).await;
+    assert_eq!(status, 303, "{html}");
+    let saved = call(&pool, "GET", timings, ADMIN, None).await.1[0].clone();
+    assert_eq!(saved["time_intervals"].as_array().unwrap().len(), 2, "{saved}");
+
+    // A text area swallows one leading line break, so the page adds one of its own.
+    let new = "stored=&version=&name=lead&body=%0D%0Ax";
+    assert_eq!(
+        send(&pool, "superadmin", "/alerting/templates/edit", Some(new)).await.0,
+        303
+    );
+    let (_, _, html) = send(&pool, "superadmin", "/alerting/templates/edit?name=lead", None).await;
+    assert!(html.contains("spellcheck=\"false\">\n\nx</textarea>"), "{html}");
+}

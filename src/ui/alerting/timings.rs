@@ -34,6 +34,8 @@ struct Interval {
     months: String,
     years: String,
     location: String,
+    /// Stored with no limit at all, so it mutes always and stays although its boxes are empty.
+    always: bool,
 }
 
 impl Interval {
@@ -43,14 +45,21 @@ impl Interval {
             .map(|t| format!("{}-{}", text(&t["start_time"]), text(&t["end_time"])))
             .collect::<Vec<_>>()
             .join(", ");
-        Self {
+        let mut found = Self {
             times,
             weekdays: list("weekdays"),
             days_of_month: list("days_of_month"),
             months: list("months"),
             years: list("years"),
             location: text(&value["location"]),
-        }
+            always: false,
+        };
+        found.always = found.empty();
+        found
+    }
+
+    fn empty(&self) -> bool {
+        self.fields().iter().all(|f| f.is_empty())
     }
 
     fn fields(&self) -> [&str; 6] {
@@ -66,7 +75,7 @@ impl Interval {
 
     /// The API form, or nothing for a box left empty.
     fn value(&self) -> Result<Option<Value>, String> {
-        if self.fields().iter().all(|f| f.is_empty()) {
+        if self.empty() && !self.always {
             return Ok(None);
         }
         let split = |typed: &str| {
@@ -256,10 +265,11 @@ pub(super) async fn save(
                     months: of("months"),
                     years: of("years"),
                     location: of("location"),
+                    always: form.contains_key(&format!("always{i}")),
                 }
             })
         })
-        .filter(|interval| interval.fields().iter().any(|f| !f.is_empty()))
+        .filter(|interval| interval.always || !interval.empty())
         .collect();
     let values: Result<Vec<Option<Value>>, String> = intervals.iter().map(Interval::value).collect();
     let done = match values {
