@@ -720,6 +720,19 @@ mod tests {
                 &pool,
                 "superadmin",
                 path,
+                Some("version=4&panel-1=1&operation=group-row&row-name=First")
+            )
+            .await
+            .0,
+            303
+        );
+        let grouped = root(&pool, "GET", "/api/dashboards/uid/arrange-test", json!(null)).await;
+        assert_eq!(grouped["dashboard"]["panels"][1]["panels"][0]["id"], 1);
+        assert_eq!(
+            send(
+                &pool,
+                "superadmin",
+                path,
                 Some("version=1&panel-1=1&confirm=yes&operation=remove")
             )
             .await
