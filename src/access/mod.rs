@@ -144,20 +144,13 @@ async fn require(me: &Session, pool: &PgPool, action: &str) -> Result<(), Error>
 
 /// Whether a custom role of the session, or of one of its teams, allows `action` on everything or on `scope`.
 pub async fn granted(me: &Session, pool: &PgPool, action: &str, scope: &str) -> Result<bool, Error> {
-    let granted = sqlx::query_scalar(
-        "SELECT EXISTS (SELECT 1 FROM role_permission
-         WHERE action = $3 AND (scope IN ('', $4) OR right(scope, 1) = '*') AND role_id IN (
-           SELECT role_id FROM account_role WHERE org_id = $1 AND account_id = $2
-           UNION SELECT role_id FROM global_role_binding WHERE account_id = $2
-           UNION SELECT r.role_id FROM team_role r JOIN team_member t USING (org_id, team_id)
-           WHERE r.org_id = $1 AND t.account_id = $2))",
-    )
-    .bind(me.org_id)
-    .bind(me.account_id)
-    .bind(action)
-    .bind(scope)
-    .fetch_one(pool)
-    .await?;
+    let granted = sqlx::query_scalar("SELECT role_allows($1, $2, $3, $4)")
+        .bind(me.org_id)
+        .bind(me.account_id)
+        .bind(action)
+        .bind(scope)
+        .fetch_one(pool)
+        .await?;
     Ok(granted)
 }
 

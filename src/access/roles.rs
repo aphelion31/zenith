@@ -14,42 +14,18 @@ use sqlx::{PgConnection, PgPool, types::Json as Db};
 use super::{bad, conflict, name, not_found, require, taken, teams};
 use crate::{AppState, error::Error, session, session::Session};
 
-/// The actions this server knows, the ones a role may name while permissions are validated.
+/// The actions that change what someone may do here, the only ones a role may name while
+/// permissions are validated. Roles open things for reading, except playlists.
 pub(crate) const ACTIONS: &[&str] = &[
-    "dashboards.permissions:read",
-    "dashboards.permissions:write",
-    "dashboards:create",
-    "dashboards:delete",
     "dashboards:read",
-    "dashboards:write",
-    "datasources.permissions:read",
-    "datasources.permissions:write",
-    "datasources:create",
-    "datasources:delete",
-    "datasources:read",
-    "datasources:write",
-    "folders.permissions:read",
-    "folders.permissions:write",
-    "folders:create",
-    "folders:delete",
+    "datasources:query",
     "folders:read",
-    "folders:write",
     "org.quotas:read",
     "org.users:read",
     "playlists:write",
     "roles:read",
-    "serviceaccounts.permissions:read",
-    "serviceaccounts.permissions:write",
-    "serviceaccounts:create",
-    "serviceaccounts:delete",
     "serviceaccounts:read",
-    "serviceaccounts:write",
-    "teams.permissions:read",
-    "teams.permissions:write",
-    "teams:create",
-    "teams:delete",
     "teams:read",
-    "teams:write",
 ];
 
 /// A known action, on nothing in particular, on everything, or on its own kind of thing.
@@ -245,7 +221,9 @@ async fn permit(tx: &mut PgConnection, role_id: i64, permissions: &[Permission])
     .await?;
     for permission in permissions {
         if !off && !known(permission.action.trim(), permission.scope.trim()) {
-            return Err(bad("This server does not know that action with that scope"));
+            return Err(bad(
+                "No role can give that action with that scope, see the list on the roles page",
+            ));
         }
         sqlx::query("INSERT INTO role_permission (role_id, action, scope) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING")
             .bind(role_id)

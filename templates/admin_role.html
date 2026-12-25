@@ -14,7 +14,7 @@
   <input class="input" id="description" name="description" value="{{ role.description }}">
   <label for="permissions">Permissions, one per line: action, then an optional scope</label>
   <textarea class="textarea mono" id="permissions" name="permissions" rows="6" spellcheck="false">{{ permissions }}</textarea>
-  <details><summary>Actions this server knows</summary><p class="mono">{% for a in known.iter() %}{{ a }} {% endfor %}</p></details>
+  <details><summary>Actions a role can give</summary><p class="mono">{% for a in known.iter() %}{{ a }} {% endfor %}</p></details>
   <div class="actions"><button class="btn" type="submit" name="action" value="save">Save role</button></div>
 </form>
 <h2>Who has it</h2>
