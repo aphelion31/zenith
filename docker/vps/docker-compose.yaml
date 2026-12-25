@@ -3,6 +3,7 @@
 # Dependencies: orbit_orbit-network, image zenith:latest, .env (ZENITH_SSO_SECRET, ZENITH_SECRET_KEY, ZENITH_DATABASE_URL, ZENITH_BASE_PATH, POSTGRES_PASSWORD).
 # Main functions: Services zenith and postgres. Separate from the Orbit stack, so an Orbit deploy never restarts them.
 # Traps: ZENITH_DATABASE_URL must name the host zenith-postgres. `postgres` on the shared Orbit network is Orbit's own server.
+#   The container cannot be reached on ZENITH_METRICS_BIND from outside Docker, keep it so.
 # Side effects: Data lives in the zenith-postgres-data volume, local pictures in zenith-images.
 services:
     zenith:
@@ -20,6 +21,19 @@ services:
             ZENITH_DATABASE_URL: ${ZENITH_DATABASE_URL:?}
             ZENITH_SECRET_KEY: ${ZENITH_SECRET_KEY:?}
             ZENITH_BASE_PATH: ${ZENITH_BASE_PATH:-/tools/zenith}
+            # Data sources, dashboards and alert rules of this server. Applied at start.
+            ZENITH_PATHS_PROVISIONING: /etc/zenith/provisioning
+            ZENITH_DATE_FORMATS_DEFAULT_TIMEZONE: ${ZENITH_DATE_FORMATS_DEFAULT_TIMEZONE:-}
+            ZENITH_DASHBOARDS_PANEL_SERIES_LIMIT: ${ZENITH_DASHBOARDS_PANEL_SERIES_LIMIT:-}
+            ZENITH_USERS_DEFAULT_LANGUAGE: ${ZENITH_USERS_DEFAULT_LANGUAGE:-}
+            ZENITH_RECORDING_RULES_DEFAULT_DATASOURCE_UID: ${ZENITH_RECORDING_RULES_DEFAULT_DATASOURCE_UID:-}
+            # For Prometheus on zenith-network. Never publish the port.
+            ZENITH_METRICS_BIND: ${ZENITH_METRICS_BIND:-}
+            ZENITH_METRICS_BASIC_AUTH_USERNAME: ${ZENITH_METRICS_BASIC_AUTH_USERNAME:-}
+            ZENITH_METRICS_BASIC_AUTH_PASSWORD: ${ZENITH_METRICS_BASIC_AUTH_PASSWORD:-}
+            # Read by provisioning/alerting/contacts.yaml.
+            TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+            TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
             # Pictures of alerts, off while unset. The other storage keys go here too.
             ZENITH_SERVER_ROOT_URL: ${ZENITH_SERVER_ROOT_URL:-}
             ZENITH_EXTERNAL_IMAGE_STORAGE_PROVIDER: ${ZENITH_EXTERNAL_IMAGE_STORAGE_PROVIDER:-}
@@ -27,6 +41,7 @@ services:
             ZENITH_UNIFIED_ALERTING_SCREENSHOTS_UPLOAD_EXTERNAL_IMAGE_STORAGE: ${ZENITH_UNIFIED_ALERTING_SCREENSHOTS_UPLOAD_EXTERNAL_IMAGE_STORAGE:-}
         volumes:
             - zenith-images:/var/lib/zenith/images
+            - ./provisioning:/etc/zenith/provisioning:ro
         depends_on:
             postgres:
                 condition: service_healthy
