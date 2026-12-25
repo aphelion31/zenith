@@ -482,13 +482,27 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
                     Value::Null => &panel.json["__geojson"][src],
                     written => written,
                 };
-                let (path, whole) = geolayers::shapes(document, project);
-                if path.is_empty() {
+                let config = &layer["config"];
+                let ruled = config["rules"].as_array().is_some_and(|r| !r.is_empty());
+                // Rules style each feature apart.
+                let parts = match document["features"].as_array() {
+                    Some(features) if ruled => features.iter().take(MAX_PLACES).collect(),
+                    _ => vec![document],
+                };
+                let mut whole = true;
+                let mut drawn = false;
+                for part in parts {
+                    let (path, fitted) = geolayers::shapes(part, project);
+                    whole &= fitted;
+                    if !path.is_empty() {
+                        drawn = true;
+                        shapes.push(line(path, "shape", geolayers::ruled(part, config)));
+                    }
+                }
+                if !drawn {
                     notes.push(
                         "A GeoJSON layer could not be read. It takes an http or https address of a public host.".into(),
                     );
-                } else {
-                    shapes.push(line(path, "shape", &layer["config"]["style"]));
                 }
                 if !whole {
                     notes.push("Only the first 20000 points of a GeoJSON layer are drawn.".into());
@@ -501,7 +515,12 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
                     .as_str()
                     .filter(|c| !c.is_empty())
                     .unwrap_or("id");
-                areas = geolayers::areas(panel, &panel.json["__geojson"][src], column, &options, project);
+                let config = &layer["config"];
+                let document = match &config["geojson"] {
+                    Value::Null => &panel.json["__geojson"][src],
+                    written => written,
+                };
+                areas = geolayers::areas(panel, document, column, &options, project, config);
                 if areas.is_empty() {
                     notes.push(
                         "A GeoJSON layer could not be read. It takes an http or https address of a public host.".into(),

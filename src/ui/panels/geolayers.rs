@@ -118,11 +118,43 @@ pub(super) fn shapes(document: &Value, project: impl Fn(f64) -> f64) -> (String,
     (out, left > 0)
 }
 
+/// The style of the first rule the feature's properties satisfy, else that of the layer.
+pub(super) fn ruled<'a>(feature: &Value, config: &'a Value) -> &'a Value {
+    let matches = |check: &Value| {
+        let found = &feature["properties"][check["property"].as_str().unwrap_or_default()];
+        let text = |v: &Value| v.as_str().map_or_else(|| v.to_string(), str::to_owned);
+        let operation = check["operation"].as_str().unwrap_or("eq");
+        match (num(found), num(&check["value"])) {
+            _ if found.is_null() => false,
+            (Some(a), Some(b)) => match operation {
+                "eq" => a == b,
+                "neq" => a != b,
+                "lt" => a < b,
+                "lte" => a <= b,
+                "gt" => a > b,
+                "gte" => a >= b,
+                _ => false,
+            },
+            _ => match operation {
+                "eq" => text(found) == text(&check["value"]),
+                "neq" => text(found) != text(&check["value"]),
+                _ => false,
+            },
+        }
+    };
+    let rules = config["rules"].as_array().into_iter().flatten();
+    let found = rules.into_iter().find(|r| matches(&r["check"]));
+    found.map_or(&config["style"], |r| &r["style"])
+}
+
 /// One GeoJSON feature that the data speaks about, or not.
 pub(super) struct Area {
     pub path: String,
     pub level: &'static str,
     pub title: String,
+    /// A colour of the layer's own, over that of the value.
+    pub fill: Option<String>,
+    pub opacity: Option<f64>,
 }
 
 /// The features of a GeoJSON document, each coloured by the value of the row whose `column`
@@ -133,6 +165,7 @@ pub(super) fn areas(
     column: &str,
     options: &Options,
     project: impl Fn(f64) -> f64,
+    config: &Value,
 ) -> Vec<Area> {
     let mut values = HashMap::new();
     for (_, frame) in panel
@@ -167,7 +200,11 @@ pub(super) fn areas(
         let value = values.get(&id);
         let (level, words) = value.map(|v| options.level(*v)).unwrap_or_default();
         let title = value.map_or_else(|| id.clone(), |v| format!("{id}: {} {words}", options.number(*v)));
+        // Features with a row take the data style, the others the plain one.
+        let style = &config[if value.is_some() { "dataStyle" } else { "style" }];
         out.push(Area {
+            fill: style["color"]["fixed"].as_str().and_then(colour),
+            opacity: num(&style["opacity"]).map(|o| o.clamp(0.0, 1.0)),
             path,
             level: level.class(),
             title,
@@ -355,7 +392,14 @@ mod tests {
                 "geometry": { "type": "Polygon", "coordinates": [[[0, 0], [1, 0], [1, 1]]] } })
         };
         let document = json!({ "features": [square("ID"), square("SG")] });
-        let found = areas(&panel, &document, "code", &Options::read(&json!({})), |lat| -lat);
+        let found = areas(
+            &panel,
+            &document,
+            "code",
+            &Options::read(&json!({})),
+            |lat| -lat,
+            &json!({}),
+        );
         assert_eq!(found[0].title.trim(), "ID: 5");
         assert_eq!(found[1].title, "SG");
     }

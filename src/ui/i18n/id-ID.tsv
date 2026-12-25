@@ -3088,3 +3088,8 @@ The value shown	Nilai yang tampil
 The smallest value	Nilai terkecil
 The largest value	Nilai terbesar
 Column that sizes	Kolom penentu ukuran
+Rule: feature property	Aturan: properti fitur
+Rule: eq, neq, lt, lte, gt or gte	Aturan: eq, neq, lt, lte, gt, atau gte
+Rule: compared with	Aturan: dibandingkan dengan
+Rule: colour	Aturan: warna
+Colour of features with data	Warna fitur yang punya data

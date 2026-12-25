@@ -375,6 +375,19 @@ fn specs(kind: &str) -> &'static [Spec] {
                     ("filterData.options", "Query", Cell::Text),
                     ("config.src", "GeoJSON address, or the column of the photos", Cell::Text),
                     ("config.idField", "Column that names the GeoJSON features", Cell::Text),
+                    ("config.rules.0.check.property", "Rule: feature property", Cell::Text),
+                    (
+                        "config.rules.0.check.operation",
+                        "Rule: eq, neq, lt, lte, gt or gte",
+                        Cell::Text,
+                    ),
+                    ("config.rules.0.check.value", "Rule: compared with", Cell::Text),
+                    ("config.rules.0.style.color.fixed", "Rule: colour", Cell::Text),
+                    (
+                        "config.dataStyle.color.fixed",
+                        "Colour of features with data",
+                        Cell::Text,
+                    ),
                     (
                         "config.style.symbol.fixed",
                         "Marker picture, such as /files/ and its id",
@@ -1281,7 +1294,10 @@ fn get<'a>(panel: &'a Value, path: &str) -> &'a Value {
 }
 
 fn inside<'a>(value: &'a Value, path: &str) -> &'a Value {
-    path.split('.').fold(value, |v, key| &v[key])
+    path.split('.').fold(value, |v, key| match key.parse::<usize>() {
+        Ok(at) => &v[at],
+        Err(_) => &v[key],
+    })
 }
 
 /// The object at `keys`, made on the way when it is missing.
