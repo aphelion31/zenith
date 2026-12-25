@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Repository settings | Zenith{% endblock %}
+{% block content %}
+<p><a class="link" href="{{ shell.base.url("/admin/git-sync/") }}{{ r.id }}">Back to the repository</a></p>
+<h1>Repository settings</h1>
+<p class="muted mono" translate="no">{{ r.url }}</p>
+<p class="muted">The address and the kind stay. Add a different repository as a new one.</p>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+<form class="stack" method="post">
+  <label for="branch">Branch of a repository</label>
+  <input class="input" id="branch" name="branch" value="{{ r.branch }}">
+  <label for="token">New access token, leave empty to keep the stored one</label>
+  <input class="input" id="token" name="token" type="password" autocomplete="off">
+  <label for="path">Folder in the repository</label>
+  <input class="input" id="path" name="path" value="{{ r.path }}">
+  <label for="folder">Put dashboards into the folder</label>
+  <input class="input" id="folder" name="folder" value="{{ r.folder }}">
+  <label for="minutes">Read every, in minutes</label>
+  <input class="input" id="minutes" name="minutes" type="number" min="1" max="10080" value="{{ r.interval_minutes }}" required>
+  <div class="actions"><button class="btn" type="submit">Save</button></div>
+</form>
+{% endblock %}

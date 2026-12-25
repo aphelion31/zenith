@@ -2,7 +2,7 @@
 {% block title %}{{ title }} | Zenith{% endblock %}
 {% block named %} translate="no"{% endblock %}
 {% block content %}
-<p><a class="link" href="{{ shell.base.url("/notebooks") }}">All notebooks</a></p>
+{% if shell.user.is_some() %}<p><a class="link" href="{{ shell.base.url("/notebooks") }}">All notebooks</a></p>{% endif %}
 {% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
 {% if editing %}
 <h1>Edit notebook</h1>
@@ -59,7 +59,8 @@
 {% else %}
 <div class="heading">
   <h1 translate="no">{{ title }}</h1>
-  {% if can_edit %}<a class="btn" data-variant="outline" href="{{ shell.base.url("/notebooks/") }}{{ uid }}?edit=1">Edit</a>{% endif %}
+  {% if shell.user.is_some() %}<a class="btn" data-variant="outline" href="{{ shell.base.url("/notebooks/") }}{{ uid }}/render">Print view</a>
+  {% if can_edit %}<a class="btn" data-variant="outline" href="{{ shell.base.url("/notebooks/") }}{{ uid }}?edit=1">Edit</a>{% endif %}{% endif %}
 </div>
 {% if cells.is_empty() %}<div class="nodata"><p>This notebook is empty.</p></div>{% endif %}
 {% for c in cells %}
@@ -82,7 +83,7 @@
     {% endif %}
   </section>
   {% endif %}
-  {% if !c.cell.id.is_empty() %}
+  {% if !c.cell.id.is_empty() && shell.user.is_some() %}
   <details class="custom">
     <summary>Comments ({{ c.comments.len() }})</summary>
     <ul>

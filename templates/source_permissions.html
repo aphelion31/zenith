@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Permissions of a data source | Zenith{% endblock %}
+{% block content %}
+<p><a class="link" href="{{ shell.base.url("/sources/edit/") }}{{ uid }}">Back to the source</a></p>
+<h1>Permissions of a data source</h1>
+<p class="muted">Query lets someone read through this source, Edit lets them change it, Admin also sets who may do either.</p>
+{% let a = &access %}
+{% include "permissions.html" %}
+{% endblock %}

@@ -30,6 +30,8 @@ mod logs;
 mod markdown;
 mod notebooks;
 mod options;
+#[cfg(test)]
+mod pages_tests;
 mod panels;
 pub(crate) use panels::tiles::baselayer;
 mod public;
@@ -41,6 +43,7 @@ mod scopes;
 mod secrets;
 mod settings;
 mod shared_variables;
+mod source_pages;
 mod sources;
 mod starters;
 mod table;
@@ -245,6 +248,7 @@ fn routes(base: Base) -> Router<AppState> {
         .merge(custom::router())
         .merge(library::router())
         .merge(public::router())
+        .merge(source_pages::router())
         .merge(notebooks::router())
         .merge(saved_views::router())
         .merge(diagnostics::router())

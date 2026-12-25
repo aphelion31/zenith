@@ -57,6 +57,16 @@ struct PublicPage {
     panels: Vec<PanelView>,
 }
 
+/// The notes of the shared dashboard, for a panel that lists them.
+#[derive(Template)]
+#[template(
+    source = "<ul>{% for e in events %}<li><span translate=\"no\">{{ e.text }}</span> <span class=\"muted\" data-t=\"{{ e.from }}\" data-full></span></li>{% else %}<li>No notes in this time range.</li>{% endfor %}</ul>",
+    ext = "html"
+)]
+struct Notes {
+    events: Vec<Event>,
+}
+
 /// Neither kept by caches nor listed by search engines.
 fn private(mut response: Response) -> Response {
     let headers = response.headers_mut();
@@ -224,10 +234,17 @@ async fn draw(
         let id = panel["id"].as_i64();
         let marks: Vec<Event> = events.iter().filter(|e| e.shows_on(id)).cloned().collect();
         let (pool, org_id, nothing) = (pool.clone(), found.org_id, nothing.clone());
-        // Lists read other things of the org, which the link does not share.
-        let listed = panel["type"].as_str().is_some_and(|kind| panels::LISTS.contains(&kind));
+        // These lists read other things of the org, which the link does not share. News only
+        // reads the feed the panel names, and notes are the ones shared with the dashboard.
+        let kind = panel["type"].as_str().unwrap_or_default();
+        let listed = kind != "news" && panels::LISTS.contains(&kind);
+        let notes = match (kind == "annolist", found.annotations) {
+            (true, true) => Notes { events: marks.clone() }.render().ok(),
+            _ => None,
+        };
         if listed {
-            panel["type"] = json!("row");
+            panel["type"] = json!("text");
+            panel["options"] = json!({ "content": "" });
         }
         running.spawn(crate::data::inherit(async move {
             // Anyone with the link gets what a Viewer may query.
@@ -239,8 +256,10 @@ async fn draw(
             if !view.errors.is_empty() {
                 view.errors = vec!["This panel could not be read.".into()];
             }
-            if listed {
-                view.notes.push("This panel is not shown on public dashboards.".into());
+            match notes {
+                Some(html) => view.html = html,
+                None if listed => view.notes.push("This panel is not shown on public dashboards.".into()),
+                None => {}
             }
             (i, view)
         }));

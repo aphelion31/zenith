@@ -9,6 +9,7 @@
 {% if let Some((passed, message)) = tested %}
 <p class="{% if passed %}note{% else %}failure{% endif %}" role="status">{% if !passed %}Saved, but the test failed. {% endif %}{{ message }}</p>
 {% endif %}
+{% if !uid.is_empty() %}<p class="board-links"><a class="link" href="{{ shell.base.url("/sources/edit/") }}{{ uid }}/permissions">Permissions</a> <a class="link" href="{{ shell.base.url("/sources/edit/") }}{{ uid }}/cache">Cache</a></p>{% endif %}
 {% if !can_edit %}<p class="note">Your role can read this source. An editor can change it.</p>{% endif %}
 <form class="stack" method="post" action="{{ action }}">
   <fieldset class="stack"{% if !can_edit %} disabled{% endif %}>

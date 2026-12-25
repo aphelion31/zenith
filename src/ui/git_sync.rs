@@ -21,6 +21,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/admin/git-sync", get(list).post(change))
         .route("/admin/git-connections/oauth-callback", get(authorized))
+        .merge(pages::router())
 }
 
 #[derive(Template)]
@@ -108,5 +109,6 @@ async fn change(
     }
 }
 
+mod pages;
 #[cfg(test)]
 mod tests;
