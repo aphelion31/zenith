@@ -177,7 +177,7 @@ async fn grafana_save(
         interval,
         rules,
     };
-    super::groups::save(me, State(pool), Path((namespace, name.into())), Json(group)).await?;
+    let _ = super::groups::save(me, State(pool), Path((namespace, name.into())), Json(group)).await?;
     Ok(StatusCode::ACCEPTED)
 }
 
