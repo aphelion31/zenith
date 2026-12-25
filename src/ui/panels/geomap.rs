@@ -2,7 +2,7 @@
 //! The outline is Natural Earth 1:110m land, which is in the public domain.
 //! Dependencies: columns, options. Main: `draw`. Side effects: None.
 
-use crate::data::places::{COUNTRIES, country, geohash};
+use crate::data::places::{country, geohash};
 use askama::Template;
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -430,6 +430,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::data::places::COUNTRIES;
     use crate::ui::panels::{traces::tests::text, xychart::tests::column};
 
     #[test]
