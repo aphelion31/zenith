@@ -18,6 +18,8 @@ use crate::{
 pub struct Screenshots {
     timeout: Duration,
     turns: Arc<Semaphore>,
+    /// Whether the state changes of the alert are marked on the picture.
+    history: bool,
     /// Set when pictures are to be uploaded, so that a message can link to them.
     storage: Option<Arc<Storage>>,
 }
@@ -36,6 +38,7 @@ impl Screenshots {
         Some(Self {
             timeout: Duration::from_secs(timeout.unwrap_or(10)),
             turns: Arc::new(Semaphore::new(turns.unwrap_or(5))),
+            history: value("include_alert_history") != Some("false"),
             storage: storage.filter(|_| value("upload_external_image_storage") == Some("true")),
         })
     }
@@ -64,6 +67,7 @@ impl Screenshots {
             dark: false,
             stacked: false,
             pairs: Vec::new(),
+            history: self.history,
         };
         let drawn = tokio::time::timeout(self.timeout, async {
             let _turn = self.turns.acquire().await.ok()?;
@@ -115,6 +119,59 @@ mod tests {
             url: String::new(),
             image: None,
         }
+    }
+
+    #[sqlx::test]
+    async fn state_changes_of_the_alert_are_marked_unless_turned_off(pool: PgPool) {
+        let board = json!({ "dashboard": { "uid": "d1", "title": "B", "panels": [
+            { "id": 1, "type": "timeseries", "title": "T", "datasource": { "uid": "td" },
+              "targets": [{ "refId": "A", "scenarioId": "csv_metric_values", "stringInput": "1,2,3" }] } ],
+            "time": { "from": "2026-01-01T00:00:00.000Z", "to": "2026-01-01T01:00:00.000Z" } } });
+        root(
+            &pool,
+            "POST",
+            "/api/datasources",
+            json!({ "name": "D", "uid": "td", "type": "testdata" }),
+        )
+        .await;
+        root(&pool, "POST", "/api/dashboards/db", board).await;
+        root(&pool, "POST", "/api/folders", json!({ "uid": "f", "title": "F" })).await;
+        let org: i64 = sqlx::query_scalar("SELECT org_id FROM dashboard WHERE uid = 'd1'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO alert_rule (org_id, uid, folder_uid, rule_group, title, is_paused, spec, interval_seconds,
+                 position)
+             VALUES ($1, 'r', 'f', 'g', 'R', false,
+                 '{\"annotations\":{\"__dashboardUid__\":\"d1\",\"__panelId__\":\"1\"}}', 60, 0)",
+        )
+        .bind(org)
+        .execute(&pool)
+        .await
+        .unwrap();
+        let shot = async |history: &str| {
+            let settings = vec![
+                ("unified_alerting.screenshots.capture", "true".to_owned()),
+                ("unified_alerting.screenshots.include_alert_history", history.to_owned()),
+            ];
+            let screenshots = Screenshots::read(&settings, None).unwrap();
+            screenshots.take(&pool, org, &note("d1")).await.unwrap().png
+        };
+        let before = shot("true").await;
+        sqlx::query(
+            "INSERT INTO alert_history (org_id, rule_uid, at, labels, previous, current, value, reason)
+             VALUES ($1, 'r', '2026-01-01T00:30:00Z', '{}', 'Normal', 'Alerting', 1, '')",
+        )
+        .bind(org)
+        .execute(&pool)
+        .await
+        .unwrap();
+        assert_ne!(shot("true").await, before, "the change is on the picture");
+        // Without the history the picture has no mark, whatever happened.
+        let off = shot("false").await;
+        sqlx::query("DELETE FROM alert_history").execute(&pool).await.unwrap();
+        assert_eq!(shot("false").await, off);
     }
 
     #[sqlx::test]

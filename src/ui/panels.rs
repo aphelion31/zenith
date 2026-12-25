@@ -952,7 +952,7 @@ pub(super) struct Line {
     pub(super) text: String,
     pub(super) labels: String,
     /// Milliseconds, for the address of the line.
-    ms: i64,
+    pub(super) ms: i64,
     /// Nanoseconds, when the source says them.
     ns: Option<i64>,
     /// The time in full, when the panel asks for nanoseconds.
@@ -961,7 +961,7 @@ pub(super) struct Line {
     fields: Vec<String>,
     /// The line cut into (class, words) when it is highlighted.
     tokens: Vec<(&'static str, String)>,
-    pairs: Vec<(String, String)>,
+    pub(super) pairs: Vec<(String, String)>,
     /// (heading when a new group starts, label, value, address that shows only lines with it)
     filters: Vec<(&'static str, String, String, String)>,
 }
@@ -978,8 +978,16 @@ fn severity(line: &str) -> (&'static str, Level) {
     }
 }
 
-/// Log lines, newest first: the first text column of every frame that has a time.
+/// The log lines a panel draws, newest first.
 pub(super) fn lines(frames: &[(String, Frame)]) -> Vec<Line> {
+    let mut out = all_lines(frames);
+    out.truncate(MAX_LINES);
+    out
+}
+
+/// Every line the queries returned, newest first: the first text column of every frame that has
+/// a time.
+pub(super) fn all_lines(frames: &[(String, Frame)]) -> Vec<Line> {
     let mut out = Vec::new();
     for (_, frame) in frames {
         let times = frame.fields.iter().find_map(|f| match &f.values {
@@ -1025,7 +1033,6 @@ pub(super) fn lines(frames: &[(String, Frame)]) -> Vec<Line> {
         }
     }
     out.sort_by_key(|l| std::cmp::Reverse(l.t));
-    out.truncate(MAX_LINES);
     out.iter_mut().for_each(|l| l.t /= 1000);
     out
 }

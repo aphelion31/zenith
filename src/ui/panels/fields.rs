@@ -324,6 +324,42 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("view.dashboardVariableName", "That variable", Input::Text),
             ("view.noRepeat", "Show the world only once", Input::Flag(false)),
             (
+                "basemap.type",
+                "Base layer",
+                Input::Choice(&[
+                    ("default", "The server's"),
+                    ("xyz", "Tiles from an address"),
+                    ("osm-standard", "OpenStreetMap"),
+                    ("carto", "CARTO"),
+                    ("esri-xyz", "ArcGIS"),
+                ]),
+            ),
+            (
+                "basemap.config.url",
+                "Tile address with {z}, {x} and {y}, for your own tiles or ArcGIS server",
+                Input::Text,
+            ),
+            ("basemap.config.attribution", "Credit of those tiles", Input::Text),
+            (
+                "basemap.config.server",
+                "ArcGIS map",
+                Input::Choice(&[
+                    ("streets", "Streets"),
+                    ("world-imagery", "Imagery"),
+                    ("world-physical", "Physical"),
+                    ("topo", "Topographic"),
+                    ("usa-topo", "USA topographic"),
+                    ("ocean", "Ocean"),
+                    ("custom", "The address above"),
+                ]),
+            ),
+            (
+                "basemap.config.theme",
+                "CARTO colours",
+                Input::Choice(&[("auto", "As the page"), ("light", "Light"), ("dark", "Dark")]),
+            ),
+            ("basemap.config.showLabels", "CARTO labels", Input::Flag(true)),
+            (
                 "layers",
                 "Layer",
                 Input::Rows(&[
@@ -336,6 +372,11 @@ fn specs(kind: &str) -> &'static [Spec] {
                     ("filterData.options", "Query", Cell::Text),
                     ("config.src", "GeoJSON address, or the column of the photos", Cell::Text),
                     ("config.idField", "Column that names the GeoJSON features", Cell::Text),
+                    (
+                        "config.style.symbol.fixed",
+                        "Marker picture, such as /files/ and its id",
+                        Cell::Text,
+                    ),
                 ]),
             ),
             ("controls.showZoom", "Zoom buttons", Input::Flag(true)),
@@ -1414,6 +1455,22 @@ mod tests {
             paths.dedup();
             assert_eq!(paths.len(), all, "{kind} has a box twice");
         }
+    }
+
+    #[test]
+    fn a_map_chooses_its_base_layer_in_the_editor() {
+        let mut panel = json!({ "type": "geomap" });
+        assert!(form(&panel).unwrap().contains("name=\"o.basemap.type\""));
+        let sent: HashMap<String, String> = [
+            ("o-kind", "geomap"),
+            ("o.basemap.type", "esri-xyz"),
+            ("o.basemap.config.server", "topo"),
+        ]
+        .map(|(k, v)| (k.to_owned(), v.to_owned()))
+        .into();
+        apply(&mut panel, &sent);
+        assert_eq!(panel["options"]["basemap"]["type"], "esri-xyz");
+        assert_eq!(panel["options"]["basemap"]["config"]["server"], "topo");
     }
 
     #[test]

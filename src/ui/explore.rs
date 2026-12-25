@@ -9,7 +9,7 @@ use askama::Template;
 use axum::{
     Extension, Form, Json, Router,
     extract::{Path, Query, State},
-    http::StatusCode,
+    http::{StatusCode, header},
     response::{IntoResponse as _, Redirect, Response},
     routing::get,
 };
@@ -18,15 +18,16 @@ use sqlx::PgPool;
 
 use super::{
     Base, Shell,
-    dashboards::{PanelView, draw_paged, quick_ranges, when, zone},
-    matcher, open, page, problem, query_fields, saved_queries, table,
+    dashboards::{PanelView, draw_paged, queries, quick_ranges, when, zone},
+    matcher, open, page, panels, problem, query_fields, saved_queries, table,
 };
 use crate::platform;
 use crate::{
-    AppState,
+    AppState, access,
     dashboards::{search, store},
-    data::{self, Key, lookup},
+    data::{self, Key, lookup, query::run_for},
     error::Error,
+    frame::Frame,
     history,
     scopes::{self, Scope},
     session::Session,
@@ -45,6 +46,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/explore", get(explore).post(act))
         .route("/explore/metrics", get(metrics))
+        .route("/explore/download", get(download))
         .route("/explore/stream", get(stream::handle))
 }
 
@@ -246,6 +248,8 @@ struct Past {
 #[derive(Template)]
 #[template(path = "explore.html")]
 struct Explore {
+    /// (label, address) of the files of the shown log lines.
+    downloads: Vec<(&'static str, String)>,
     shell: Shell,
     sources: Vec<Source>,
     source: String,
@@ -384,15 +388,7 @@ async fn shown(
     let stream = streamed.then(|| stream::address(&base, &asked, time.range, 0, 20));
     let result = match source.filter(|_| run && !streamed) {
         Some(source) => {
-            let mut panel = asked.panel(source);
-            let matchers = scopes::narrowing(&scopes, std::slice::from_ref(&asked.scope)).join(",");
-            // The form keeps the query as typed, only what is sent is narrowed.
-            if let Some(expr) = panel["targets"][0]["expr"].as_str()
-                && !matchers.is_empty()
-                && matches!(source.kind.as_str(), "prometheus" | "loki")
-            {
-                panel["targets"][0]["expr"] = json!(matcher::matched(expr, &matchers, source.kind == "loki"));
-            }
+            let panel = narrowed(&asked, source, &scopes);
             let account = (me.account_id, me.org_role.clone());
             let said = [
                 ("source", &asked.source),
@@ -432,6 +428,18 @@ async fn shown(
             )
         }
         None => None,
+    };
+    let downloads = match asked.view == "logs" && result.is_some() && !hidden_downloads(&pool).await {
+        true => {
+            let address = asked.address(&base);
+            [("txt", "Text"), ("json", "JSON"), ("csv", "CSV")]
+                .map(|(format, label)| {
+                    let to = format!("/explore/download?format={format}&");
+                    (label, address.replacen("/explore?", &to, 1))
+                })
+                .to_vec()
+        }
+        false => Vec::new(),
     };
     let only_starred = params.contains_key("starred");
     let history = match past(&base, &me, &pool, &sources, only_starred).await {
@@ -488,6 +496,7 @@ async fn shown(
         scopes,
         quick,
         result,
+        downloads,
         stream,
         boards,
         can_share,
@@ -497,6 +506,106 @@ async fn shown(
         sources,
     };
     page(status, &view)
+}
+
+/// The panel to run. The form keeps the query as typed, only what is sent is narrowed by the
+/// chosen scope.
+fn narrowed(asked: &Asked, source: &Source, scopes: &[Scope]) -> Value {
+    let mut panel = asked.panel(source);
+    let matchers = scopes::narrowing(scopes, std::slice::from_ref(&asked.scope)).join(",");
+    if let Some(expr) = panel["targets"][0]["expr"].as_str()
+        && !matchers.is_empty()
+        && matches!(source.kind.as_str(), "prometheus" | "loki")
+    {
+        panel["targets"][0]["expr"] = json!(matcher::matched(expr, &matchers, source.kind == "loki"));
+    }
+    panel
+}
+
+async fn hidden_downloads(pool: &PgPool) -> bool {
+    platform::stored(pool, "explore.hide_logs_download").await.as_deref() == Some("true")
+}
+
+/// A cell that a spreadsheet would run as a formula is kept as text.
+fn cell(text: &str) -> String {
+    match text.starts_with(['=', '+', '-', '@', '\t', '\r']) {
+        true => format!("'{text}"),
+        false => text.to_owned(),
+    }
+}
+
+/// The log lines of one query as a file, as many as the query returns.
+fn written(format: &str, frames: &[(String, Frame)]) -> Option<(&'static str, Vec<u8>)> {
+    let lines = panels::all_lines(frames).into_iter().map(|line| {
+        let time = chrono::DateTime::from_timestamp_millis(line.ms).unwrap_or_default();
+        let time = time.to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
+        let labels: BTreeMap<String, String> = line.pairs.into_iter().collect();
+        (time, labels, line.text)
+    });
+    match format {
+        "txt" => {
+            let text: String = lines.map(|(time, _, line)| format!("{time}\t{line}\n")).collect();
+            Some(("text/plain; charset=utf-8", text.into_bytes()))
+        }
+        "json" => {
+            let list: Vec<Value> = lines
+                .map(|(time, labels, line)| json!({ "time": time, "labels": labels, "line": line }))
+                .collect();
+            Some(("application/json", Value::Array(list).to_string().into_bytes()))
+        }
+        "csv" => {
+            let mut out = csv::Writer::from_writer(Vec::new());
+            out.write_record(["time", "labels", "line"]).ok()?;
+            for (time, labels, line) in lines {
+                let labels: Vec<String> = labels.iter().map(|(k, v)| format!("{k}={v}")).collect();
+                out.write_record([time, cell(&labels.join(", ")), cell(&line)]).ok()?;
+            }
+            Some(("text/csv; charset=utf-8", out.into_inner().ok()?))
+        }
+        _ => None,
+    }
+}
+
+async fn download(
+    State(pool): State<PgPool>,
+    me: Session,
+    Query(params): Query<HashMap<String, String>>,
+) -> Result<Response, Error> {
+    let missing = || Error::new(StatusCode::NOT_FOUND, "Not found");
+    if hidden_downloads(&pool).await {
+        return Err(Error::new(StatusCode::FORBIDDEN, "Log downloads are turned off"));
+    }
+    let all = sources(&me, &pool).await?;
+    let asked = Asked::read(&params);
+    let source = all.iter().find(|s| s.uid == asked.source).ok_or_else(missing)?;
+    let format = params.get("format").map(String::as_str).unwrap_or_default();
+    let now = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as i64);
+    let range = HashMap::from([
+        ("from".to_owned(), asked.from.clone()),
+        ("to".to_owned(), asked.to.clone()),
+    ]);
+    let fixed = zone(&pool, &me, &Value::Null).await?;
+    let time = when(&range, &json!({}), now, fixed);
+    let scopes = scopes::list(&pool, me.org_id).await?;
+    let (queries, _) = queries(&narrowed(&asked, source, &scopes), None, time.range);
+    access::require_sources(&pool, me.org_id, me.account_id, &me.org_role, &queries).await?;
+    let mut frames = Vec::new();
+    for (ref_id, outcome) in run_for(&pool, &me, queries, time.range).await? {
+        let found = outcome.map_err(|_| Error::new(StatusCode::BAD_GATEWAY, "The query failed"))?;
+        frames.extend(found.into_iter().map(|frame| (ref_id.clone(), frame)));
+    }
+    let (kind, body) = written(format, &frames).ok_or_else(missing)?;
+    let headers = [
+        (header::CONTENT_TYPE, kind.to_owned()),
+        (
+            header::CONTENT_DISPOSITION,
+            format!("attachment; filename=\"logs.{format}\""),
+        ),
+        (header::X_CONTENT_TYPE_OPTIONS, "nosniff".to_owned()),
+    ];
+    Ok((headers, body).into_response())
 }
 
 async fn explore(

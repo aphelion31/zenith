@@ -817,7 +817,7 @@ config	enterprise.license_path	n/a	Zenith has no paid licence or marketplace
 config	environment.local_file_system_available	done	false refuses repositories in a folder of the server
 config	explore.defaultTimeOffset	done
 config	explore.enabled	done
-config	explore.hide_logs_download	todo	Missing: log download in Explore and the setting that hides it
+config	explore.hide_logs_download	done	Explore downloads the log lines of the query as text, JSON or CSV unless the setting hides it. ui::explore::tests::log_lines_download_until_the_setting_hides_them
 config	expressions.enabled	done
 config	expressions.math_expression_memory_limit	done
 config	external_image_storage.azure_blob.account_key	done
@@ -853,7 +853,7 @@ config	folder.pending_deletion_resource_enabled	n/a	Mounts an internal resource 
 config	frontend_dev.fail_tests_on_console	n/a	Upstream frontend test tooling
 config	frontend_dev.server_url	n/a	Upstream frontend test tooling
 config	geomap.default_baselayer_config	done	geomap.default_baselayer_config takes an xyz, osm-standard or protomaps layer as JSON and panels without their own draw it. tiles::tests
-config	geomap.enable_custom_baselayers	done	A panel chooses an xyz or OpenStreetMap base layer unless geomap.enable_custom_baselayers is false. tiles::tests
+config	geomap.enable_custom_baselayers	done	A panel chooses an xyz, OpenStreetMap, CARTO or ArcGIS base layer in the editor unless geomap.enable_custom_baselayers is false. tiles::tests
 config	grafana_com.api_url	n/a	Zenith has no connection to grafana.com
 config	grafana_com.proxy_token	n/a	Zenith has no connection to grafana.com
 config	grafana_com.sso_api_token	n/a	Zenith has no connection to grafana.com
@@ -1041,7 +1041,7 @@ config	quota.global_alert_rule	done
 config	quota.global_api_key	done
 config	quota.global_correlations	done
 config	quota.global_dashboard	done
-config	quota.global_file	todo	Missing: uploading images and other files
+config	quota.global_file	done	Org Admins upload images, PDF, JSON and text up to 1 MiB on /files, kept in PostgreSQL and offered to canvas, text and map panels. ui::files::tests
 config	quota.global_org	done
 config	quota.global_session	n/a	Zenith holds no sessions to count
 config	quota.global_user	done
@@ -1193,7 +1193,7 @@ config	sql_datasources.max_idle_conns_default	n/a	Each request and query opens i
 config	sql_datasources.max_open_conns_default	n/a	Each request and query opens its own connection, there is no pool to size
 config	sso_settings.configurable_providers	n/a	No SSO providers to configure: Orbit is the only sign-in
 config	sso_settings.reload_interval	n/a	No SSO providers to configure: Orbit is the only sign-in
-config	storage.allow_unsanitized_svg_upload	todo	Missing: uploading images and other files
+config	storage.allow_unsanitized_svg_upload	done	Org Admins upload images, PDF, JSON and text up to 1 MiB on /files, kept in PostgreSQL and offered to canvas, text and map panels. ui::files::tests
 config	support_bundles.enabled	done
 config	support_bundles.public_keys	done
 config	support_bundles.server_admin_only	done
@@ -1283,7 +1283,7 @@ config	unified_alerting.resolved_alert_retention	done
 config	unified_alerting.rule_version_record_limit	done
 config	unified_alerting.screenshots.capture	done
 config	unified_alerting.screenshots.capture_timeout	done
-config	unified_alerting.screenshots.include_alert_history	todo	Missing: alert history marks on notification pictures
+config	unified_alerting.screenshots.include_alert_history	done	Notification pictures of line and bar charts mark the state changes of the panel's rules unless turned off. alerting::screenshot::tests
 config	unified_alerting.screenshots.max_concurrent_screenshots	done
 config	unified_alerting.screenshots.upload_external_image_storage	done
 config	unified_alerting.state_history.annotations.max_age	done
@@ -1654,8 +1654,8 @@ table	dashboard_version	done
 table	data_keys	n/a	One key from the environment encrypts secrets, rotate-key replaces it
 table	data_source	done
 table	embedding_collections	n/a	Zenith has no vector search
-table	file	todo	Missing: uploading images and other files
-table	file_meta	todo	Missing: uploading images and other files
+table	file	done	Org Admins upload images, PDF, JSON and text up to 1 MiB on /files, kept in PostgreSQL and offered to canvas, text and map panels. ui::files::tests
+table	file_meta	done	Org Admins upload images, PDF, JSON and text up to 1 MiB on /files, kept in PostgreSQL and offered to canvas, text and map panels. ui::files::tests
 table	folder	done
 table	kv_leases	n/a	Zenith runs as one process with typed tables, without cluster locks or a key value store
 table	kv_store	n/a	Zenith runs as one process with typed tables, without cluster locks or a key value store

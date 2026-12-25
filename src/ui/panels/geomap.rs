@@ -13,7 +13,7 @@ use super::{
 };
 use crate::{
     frame::{Frame, Values},
-    ui::options::Options,
+    ui::{options::Options, table::image_source},
 };
 
 /// Land in plate carrée: x is longitude, y is latitude upside down.
@@ -41,6 +41,8 @@ struct Place {
     layer: String,
     /// Drawn as a soft spot, for a heatmap layer.
     spot: bool,
+    /// An uploaded picture drawn in place of the mark.
+    picture: Option<String>,
 }
 
 #[derive(Template)]
@@ -80,6 +82,7 @@ struct View<'a> {
     /// Where the script asks for more tiles as the view moves.
     tile_base: &'a str,
     tile_query: &'a str,
+    tile_night: &'a str,
     /// The vector basemap of the saved view, made by `vector`, and where the script asks for more.
     basemap: &'a str,
     vector_base: &'a str,
@@ -151,11 +154,11 @@ fn saved(panel: &Value) -> (f64, f64, f64, f64) {
 /// What the panel's choice and the server's settings put under the layers of a map, none for the
 /// built-in outline.
 pub(in crate::ui) async fn basemap(pool: &PgPool, root: &str, panel: &Value) -> Option<Value> {
-    let (found, query) = tiles::base(pool, &panel["options"]["basemap"]).await;
+    let (found, query, night) = tiles::base(pool, &panel["options"]["basemap"]).await;
     let (url, credit) = match found? {
         Base::Tiles { credit, .. } => {
             let base = format!("{root}/api/geomap/tiles");
-            return Some(json!({ "base": base, "query": query, "credit": credit }));
+            return Some(json!({ "base": base, "query": query, "night": night, "credit": credit }));
         }
         Base::Vector { url, credit } => (url, credit),
     };
@@ -262,6 +265,10 @@ fn places(panel: &Panel, options: &Options, layer: &Value, style: usize, out: &m
                 style,
                 layer: label.to_owned(),
                 spot: layer["type"] == "heatmap",
+                picture: layer["config"]["style"]["symbol"]["fixed"]
+                    .as_str()
+                    .filter(|path| path.starts_with("/files/"))
+                    .and_then(|path| image_source(path, panel.page.root.as_deref())),
             });
             if out.len() > MAX_PLACES {
                 return lost;
@@ -286,7 +293,11 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
     let query = panel.json["__tiles"]["query"].as_str().unwrap_or_default();
     let vector_base = panel.json["__tiles"]["vector"].as_str();
     if let Some(kind) = panel.json["options"]["basemap"]["type"].as_str()
-        && !["default", "xyz", "osm-standard"].contains(&kind)
+        && kind != "default"
+        && !matches!(
+            tiles::layer(&panel.json["options"]["basemap"]),
+            Some(Base::Tiles { .. })
+        )
     {
         notes.push(format!(
             "Base layer {kind} is not available, the server's default is drawn."
@@ -353,7 +364,7 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
             }
             "network" => links = geolayers::links(panel, project),
             // The map under the layers is the server's, whatever the panel names.
-            "basemap" | "default" | "carto" | "xyz" | "osm-standard" | "protomaps" => continue,
+            "basemap" | "default" | "carto" | "xyz" | "osm-standard" | "esri-xyz" | "protomaps" => continue,
             _ => {}
         }
         let before = found.len();
@@ -415,6 +426,7 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         shared: view["shared"] == true,
         tile_base: base.unwrap_or_default(),
         tile_query: query,
+        tile_night: panel.json["__tiles"]["night"].as_str().unwrap_or_default(),
         mercator: web,
         basemap: panel.json["__tiles"]["svg"].as_str().unwrap_or_default(),
         vector_base: vector_base.unwrap_or_default(),
