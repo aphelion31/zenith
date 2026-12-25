@@ -12,7 +12,7 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
     let (lines, cut) = xychart::series(panel, true);
     let mut options = Options::read(panel.json).with(panel.frames, panel.page.root.as_deref());
     options.style.along = Some(lines.first().map(|l| l.x.clone()).unwrap_or_default());
-    let series = lines
+    let mut series: Vec<Series> = lines
         .into_iter()
         .map(|line| Series {
             row_of: None,
@@ -21,10 +21,13 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
             points: line
                 .points
                 .into_iter()
-                .map(|(x, y)| ((x * ALONG).round() as i64, Some(y)))
+                .map(|(x, y)| (x, Some(y)))
+                .chain(line.missing.into_iter().map(|x| (x, None)))
+                .map(|(x, y)| ((x * ALONG).round() as i64, y))
                 .collect(),
         })
         .collect();
+    super::transformed(panel.json, &mut series);
     let html = Chart {
         id: panel.id.into(),
         title: panel.title.into(),

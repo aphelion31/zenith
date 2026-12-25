@@ -3365,3 +3365,26 @@ Colour of features with data	Warna fitur yang punya data
 Unit of the first number of a link	Satuan angka pertama tautan
 Unit of the second number of a link	Satuan angka kedua tautan
 Also rules that are not firing	Juga aturan yang tidak menyala
+Keep the filter by label open	Biarkan filter label terbuka
+Column along the bottom is picked	Cara memilih kolom sumbu bawah
+Column up is picked	Cara memilih kolom sumbu tegak
+Size column is picked	Cara memilih kolom ukuran
+Colour column is picked	Cara memilih kolom warna
+Column that colours the points	Kolom yang mewarnai titik
+Name of the pair	Nama pasangan
+Frame is picked	Cara memilih frame
+Every frame	Semua frame
+By its place, from 0	Menurut urutannya, dari 0
+By its query	Menurut kuerinya
+Frame place or query	Urutan atau kueri frame
+Point outline width	Lebar garis tepi titik
+Point fill opacity, 0 to 100	Kepekatan isi titik, 0 sampai 100
+Dash and gap lengths, in pixels	Panjang garis dan celah, dalam piksel
+By its name	Menurut namanya
+By a regular expression	Dengan ekspresi reguler
+By its type	Menurut tipenya
+Hollow rose, filled fell.	Berongga naik, terisi turun.
+Each field spans its own lowest and highest	Tiap field memakai nilai terendah dan tertingginya sendiri
+Symmetric logarithmic	Logaritmik simetris
+Linear around zero, up to	Linear di sekitar nol, sampai
+Colour of a period that ends where it started	Warna periode yang berakhir di titik awalnya
