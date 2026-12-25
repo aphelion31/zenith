@@ -321,6 +321,133 @@ async fn frontend_settings(
     Ok(Json(settings(&pool, &me, &key).await?))
 }
 
+fn navigation(prefix: &str, role: &str, superadmin: bool, name: &str, org: &str) -> Value {
+    let editor = matches!(role, "Editor" | "Admin") || superadmin;
+    let admin = role == "Admin" || superadmin;
+    let node = |id: &str, text: &str, icon: &str, path: &str| json!({"id":id,"text":text,"icon":icon,"url":format!("{prefix}{path}")});
+    let mut dashboard = vec![
+        node("dashboards/playlists", "Playlists", "presentation-play", "/playlists"),
+        node("dashboards/snapshots", "Snapshots", "camera", "/dashboard/snapshots"),
+        node(
+            "dashboards/library-panels",
+            "Library panels",
+            "library-panel",
+            "/library-panels",
+        ),
+        node(
+            "dashboards/recently-deleted",
+            "Recently deleted",
+            "",
+            "/dashboard/recently-deleted",
+        ),
+    ];
+    if editor {
+        for (id, text, path) in [
+            ("dashboards/new", "New dashboard", "/dashboard/new"),
+            ("dashboards/import", "Import dashboard", "/dashboard/import"),
+        ] {
+            let mut item = node(id, text, "plus", path);
+            item["hideFromTabs"] = true.into();
+            item["isCreateAction"] = true.into();
+            dashboard.push(item);
+        }
+    }
+    let mut dashboards = node("dashboards/browse", "Dashboards", "apps", "/dashboards");
+    dashboards["children"] = dashboard.into();
+    let mut alert = node("alerting", "Alerting", "bell", "/alerting");
+    let mut alerts = vec![
+        node("alert-list", "Alert rules", "list-ul", "/alerting/list"),
+        node(
+            "receivers",
+            "Contact points",
+            "comment-alt-share",
+            "/alerting/notifications",
+        ),
+        node("am-routes", "Notification policies", "sitemap", "/alerting/routes"),
+        node("silences", "Silences", "bell-slash", "/alerting/silences"),
+        node("groups", "Alert groups", "layer-group", "/alerting/groups"),
+    ];
+    if admin {
+        alerts.push(node(
+            "alerts/recently-deleted",
+            "Recently deleted",
+            "",
+            "/alerting/recently-deleted",
+        ));
+        alerts.push(node("alerting-admin", "Settings", "cog", "/alerting/admin"));
+    }
+    if editor {
+        let mut create = node("alert", "Create alert rule", "plus", "/alerting/new");
+        create["hideFromTabs"] = true.into();
+        create["isCreateAction"] = true.into();
+        alerts.push(create);
+    }
+    alert["children"] = alerts.into();
+    let mut tree = vec![
+        node("home", "Home", "home-alt", "/"),
+        node("bookmarks", "Bookmarks", "bookmark", "/bookmarks"),
+        node("starred", "Starred", "star", "/dashboards?starred"),
+        dashboards,
+        node("explore", "Explore", "compass", "/explore"),
+        alert,
+    ];
+    tree[1]["emptyMessageId"] = "bookmarks-empty".into();
+    tree[2]["emptyMessageId"] = "starred-empty".into();
+    if admin {
+        let mut connections = node("connections", "Connections", "adjust-circle", "/connections");
+        connections["children"] = json!([
+            node(
+                "connections-add-new-connection",
+                "Add new connection",
+                "",
+                "/connections/add-new-connection"
+            ),
+            node(
+                "connections-datasources",
+                "Data sources",
+                "",
+                "/connections/datasources"
+            )
+        ]);
+        tree.push(connections);
+        let mut general = node("cfg/general", "General", "shield", "/admin/general");
+        let mut general_children = vec![node("org-settings", "Default preferences", "sliders-v-alt", "/org")];
+        if superadmin {
+            general_children.push(node("server-settings", "Settings", "sliders-v-alt", "/admin/settings"));
+            general_children.push(node("global-orgs", "Organizations", "building", "/admin/orgs"));
+        }
+        general["children"] = general_children.into();
+        let mut access = node("cfg/access", "Users and access", "shield", "/admin/access");
+        access["children"] = json!([
+            node("global-users", "Users", "user", "/admin/users"),
+            node("teams", "Teams", "users-alt", "/org/teams"),
+            node(
+                "serviceaccounts",
+                "Service accounts",
+                "gf-service-account",
+                "/org/serviceaccounts"
+            )
+        ]);
+        let mut administration = node("cfg", "Administration", "cog", "/admin");
+        administration["subTitle"] = format!("Organization: {org}").into();
+        administration["children"] = json!([general, access]);
+        tree.push(administration);
+    }
+    let mut profile = node("profile", name, "", "/profile");
+    profile["roundIcon"] = true.into();
+    profile["children"] = json!([
+        node("profile/settings", "Profile", "sliders-v-alt", "/profile"),
+        node(
+            "profile/notifications",
+            "Notification history",
+            "bell",
+            "/profile/notifications"
+        )
+    ]);
+    tree.push(profile);
+    tree.into()
+}
+
 pub(crate) async fn bootdata(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
     let key = Key::from_env();
     let orgs = orgs::memberships(&pool, me.account_id, me.is_admin).await?;
@@ -344,11 +471,7 @@ pub(crate) async fn bootdata(me: Session, State(pool): State<PgPool>) -> Result<
         "language":setting("language","en-US"),"gravatarUrl":"","permissions":{},"analytics":{},"authenticatedBy":"Orbit"});
     let settings = settings(&pool, &me, &key).await?;
     let prefix = settings["appSubUrl"].as_str().unwrap_or_default();
-    let nav = json!([
-        {"id":"home","text":"Home","icon":"home-alt","url":format!("{prefix}/")},
-        {"id":"dashboards","text":"Dashboards","icon":"apps","url":format!("{prefix}/dashboards")},
-        {"id":"explore","text":"Explore","icon":"compass","url":format!("{prefix}/explore")}
-    ]);
+    let nav = navigation(prefix, &me.org_role, me.is_admin, &me.name, org_name);
     let assets = assets(prefix)?;
     Ok(Json(
         json!({"user":user,"settings":settings,"navTree":nav,"assets":assets}),
@@ -361,6 +484,21 @@ mod tests {
     use crate::tests::call;
     use serde_json::json;
     use sqlx::PgPool;
+
+    #[test]
+    fn navigation_limits_creation_and_administration_to_authorized_roles() {
+        let viewer = navigation("/tools/zenith", "Viewer", false, "Viewer", "Org");
+        let editor = navigation("/tools/zenith", "Editor", false, "Editor", "Org");
+        let admin = navigation("/tools/zenith", "Admin", false, "Admin", "Org");
+        let root = navigation("/tools/zenith", "Admin", true, "Root", "Org");
+        assert!(!viewer.to_string().contains("dashboards/new"));
+        assert!(editor.to_string().contains("dashboards/new"));
+        assert!(!viewer.to_string().contains("cfg/access"));
+        assert!(admin.to_string().contains("cfg/access"));
+        assert!(!admin.to_string().contains("global-orgs"));
+        assert!(root.to_string().contains("global-orgs"));
+        assert!(viewer.to_string().contains("/tools/zenith/dashboards"));
+    }
 
     #[test]
     fn start_page_escapes_user_data_and_sets_prefixed_base() {
