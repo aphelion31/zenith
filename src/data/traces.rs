@@ -240,7 +240,12 @@ pub async fn jaeger(source: &DataSource, secrets: &Secrets, query: &Value, range
         }
         _ => {
             let id = trace_id(query["query"].as_str().unwrap_or_default())?;
-            let data = get(source, secrets, &format!("/api/traces/{id}"), &[]).await?;
+            // A store that is asked for a time does not have to look through all of it.
+            let within = match source.json_data["traceIdTimeParams"]["enabled"] == true {
+                true => vec![("start", micros(range.from)), ("end", micros(range.to))],
+                false => Vec::new(),
+            };
+            let data = get(source, secrets, &format!("/api/traces/{id}"), &within).await?;
             Ok(vec![trace_frame(&jaeger_spans(&data["data"][0]))])
         }
     }
@@ -490,7 +495,20 @@ pub async fn tempo(source: &DataSource, secrets: &Secrets, query: &Value, range:
     // A bare id in the query box opens that trace.
     if kind == "traceId" || (!statement.is_empty() && statement.bytes().all(|b| b.is_ascii_hexdigit())) {
         let id = trace_id(&statement)?;
-        let data = get(source, secrets, &format!("/api/traces/{id}"), &[]).await?;
+        let set = &source.json_data["traceQuery"];
+        // Either sign means the same here: further from the middle of the range.
+        let shift = |key: &str| {
+            let size = set[key].as_str().unwrap_or_default().trim().trim_start_matches('-');
+            duration(size).map_or(1800, |d| d.as_secs() as i64)
+        };
+        let within = match set["timeShiftEnabled"] == true {
+            true => vec![
+                ("start", (range.from / 1000 - shift("spanStartTimeShift")).to_string()),
+                ("end", (range.to / 1000 + shift("spanEndTimeShift")).to_string()),
+            ],
+            false => Vec::new(),
+        };
+        let data = get(source, secrets, &format!("/api/traces/{id}"), &within).await?;
         return Ok(vec![trace_frame(&otlp_spans(&data))]);
     }
     let metrics = ["rate(", "_over_time("].iter().any(|f| statement.contains(f));

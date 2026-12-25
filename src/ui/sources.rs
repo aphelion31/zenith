@@ -1226,8 +1226,19 @@ struct Links {
     /// (uid, name)
     sources: Vec<(String, String)>,
     links: Vec<Link>,
+    /// One empty row, for a new correlation.
+    blank: Vec<Reading>,
     can_edit: bool,
     error: String,
+}
+
+/// How a correlation gets more variables out of a field.
+#[derive(Default)]
+struct Reading {
+    kind: String,
+    field: String,
+    pattern: String,
+    name: String,
 }
 
 struct Link {
@@ -1241,6 +1252,8 @@ struct Link {
     external: bool,
     field: String,
     query: String,
+    /// The stored ones and an empty one.
+    readings: Vec<Reading>,
     provisioned: bool,
 }
 
@@ -1286,7 +1299,15 @@ async fn links_page(base: Base, shell: Shell, me: Session, pool: PgPool, key: Ke
         .map(|l| {
             let target = &l["config"]["target"];
             let query = QUERY_FIELDS.iter().find_map(|key| target[*key].as_str());
+            let stored = l["config"]["transformations"].as_array().into_iter().flatten();
+            let readings = stored.map(|r| Reading {
+                kind: text(&r["type"]),
+                field: text(&r["field"]),
+                pattern: text(&r["expression"]),
+                name: text(&r["mapValue"]),
+            });
             Link {
+                readings: readings.chain([Reading::default()]).collect(),
                 uid: text(&l["uid"]),
                 source: text(&l["sourceUID"]),
                 source_name: name(&l["sourceUID"]),
@@ -1306,6 +1327,7 @@ async fn links_page(base: Base, shell: Shell, me: Session, pool: PgPool, key: Ke
         shell,
         sources,
         links,
+        blank: vec![Reading::default()],
         can_edit: me.require_editor().is_ok(),
         error: refused.map(|e| e.to_string()).unwrap_or_default(),
     };
@@ -1369,7 +1391,25 @@ async fn change_link(me: Session, pool: &PgPool, key: &Key, form: &HashMap<Strin
     if !query.is_empty() || kept.contains_key(target) {
         kept.insert(target.to_owned(), json!(query));
     }
-    let config = json!({ "field": field("field"), "target": kept });
+    let mut config = json!({ "field": field("field"), "target": kept });
+    if form.contains_key("read0") {
+        let readings = (0..).take_while(|i| form.contains_key(&format!("read{i}")));
+        let readings = readings.filter_map(|i| {
+            let mut reading = Map::new();
+            for (key, name) in [
+                ("type", format!("read{i}")),
+                ("field", format!("read_field{i}")),
+                ("expression", format!("read_pattern{i}")),
+                ("mapValue", format!("read_name{i}")),
+            ] {
+                if !field(&name).is_empty() {
+                    reading.insert(key.to_owned(), json!(field(&name)));
+                }
+            }
+            reading.contains_key("type").then_some(Value::Object(reading))
+        });
+        config["transformations"] = readings.collect();
+    }
     let mut body = json!({
         "label": field("label"),
         "description": field("description"),

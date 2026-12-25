@@ -26,6 +26,8 @@ struct Source {
     safe: String,
     /// (namespace, group, link to it)
     groups: Vec<(String, String, String)>,
+    /// (name, address) of the Alertmanager its settings name.
+    receiver: Option<(String, String)>,
     error: String,
 }
 
@@ -59,6 +61,16 @@ fn link(base: &Base, uid: &str, namespace: &str, group: &str, action: &str) -> S
 
 async fn source(base: &Base, pool: &PgPool, me: &Session, uid: String, name: String) -> Source {
     let listed = data::ruler_groups(pool, me, &uid).await;
+    let receiver: Option<(String, String)> = sqlx::query_as(
+        "SELECT a.name, a.uid FROM data_source s
+         JOIN data_source a ON a.org_id = s.org_id AND a.uid = s.json_data->>'alertmanagerUid'
+         WHERE s.org_id = $1 AND s.uid = $2",
+    )
+    .bind(me.org_id)
+    .bind(&uid)
+    .fetch_optional(pool)
+    .await
+    .unwrap_or_default();
     let error = listed.as_ref().err().map(ToString::to_string).unwrap_or_default();
     let groups = items(&listed.unwrap_or_default())
         .map(|group| {
@@ -71,6 +83,7 @@ async fn source(base: &Base, pool: &PgPool, me: &Session, uid: String, name: Str
         name,
         safe: encode(&uid),
         groups,
+        receiver: receiver.map(|(name, uid)| (name, base.url(&format!("/sources/edit/{}", encode(&uid))))),
         error,
     }
 }
