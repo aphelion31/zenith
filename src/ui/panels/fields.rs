@@ -132,6 +132,9 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("feedUrl", "Feed address, RSS or Atom", Input::Text),
         ],
         "logstable" => &[
+            ("showControls", "Offer the lines as a file", Input::Flag(false)),
+            ("permalinkedLogId", "Id of the line to mark", Input::Text),
+            ("logDetailsWidth", "Width of the labels column in pixels", Input::Number),
             ("showCopyLogLink", "Link to each line", Input::Flag(true)),
             (
                 "hoverOverflow",
@@ -869,6 +872,131 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("fieldConfig.defaults.noValue", "Words for a missing value", Input::Text),
         ],
         "table" => &[
+            ("showRowNumbers", "Number the rows", Input::Flag(false)),
+            ("zebraStriping", "Shade every other row", Input::Flag(false)),
+            ("showTypeIcons", "Sign of the type in the header", Input::Flag(false)),
+            (
+                "showColumnsSidebar",
+                "List the columns to show or hide",
+                Input::Flag(false),
+            ),
+            ("pageSize", "Rows on a page", Input::Number),
+            ("maxRowHeight", "Tallest row in pixels", Input::Number),
+            (
+                "fieldConfig.defaults.filterable",
+                "Offer to show only one value",
+                Input::Flag(false),
+            ),
+            (
+                "fieldConfig.defaults.fieldMinMax",
+                "Each column has its own scale",
+                Input::Flag(false),
+            ),
+            (
+                "fieldConfig.defaults.custom.hideFrom.viz",
+                "Keep out of the table",
+                Input::Flag(false),
+            ),
+            (
+                "fieldConfig.defaults.custom.hideHeader",
+                "Hide the column name",
+                Input::Flag(false),
+            ),
+            (
+                "fieldConfig.defaults.custom.hideable",
+                "Columns can be hidden",
+                Input::Flag(true),
+            ),
+            (
+                "fieldConfig.defaults.custom.sortable",
+                "Columns can be sorted",
+                Input::Flag(true),
+            ),
+            (
+                "fieldConfig.defaults.custom.minWidth",
+                "Least column width in pixels",
+                Input::Number,
+            ),
+            (
+                "fieldConfig.defaults.custom.wrapText",
+                "Wrap long values",
+                Input::Flag(false),
+            ),
+            (
+                "fieldConfig.defaults.custom.wrapHeaderText",
+                "Wrap long column names",
+                Input::Flag(false),
+            ),
+            (
+                "fieldConfig.defaults.custom.tooltip.field",
+                "Column shown when pointing at a cell",
+                Input::Text,
+            ),
+            (
+                "fieldConfig.defaults.custom.tooltip.placement",
+                "Side of that note",
+                Input::Choice(&[
+                    ("auto", "Automatic"),
+                    ("top", "Above"),
+                    ("right", "Right"),
+                    ("bottom", "Below"),
+                    ("left", "Left"),
+                ]),
+            ),
+            (
+                "fieldConfig.defaults.custom.cellOptions.mode",
+                "Cell style",
+                Input::Choice(&[
+                    ("gradient", "Gradient"),
+                    ("basic", "Plain"),
+                    ("lcd", "Segments, for bars"),
+                ]),
+            ),
+            (
+                "fieldConfig.defaults.custom.cellOptions.applyToRow",
+                "Colour the whole row",
+                Input::Flag(false),
+            ),
+            (
+                "fieldConfig.defaults.custom.cellOptions.valueDisplayMode",
+                "Value beside a bar",
+                Input::Choice(&[("color", "Coloured"), ("text", "Plain"), ("hidden", "Hidden")]),
+            ),
+            (
+                "fieldConfig.defaults.custom.cellOptions.hideValue",
+                "Sparkline without the value",
+                Input::Flag(false),
+            ),
+            (
+                "fieldConfig.defaults.custom.cellOptions.lineWidth",
+                "Sparkline width",
+                Input::Decimal,
+            ),
+            (
+                "fieldConfig.defaults.custom.cellOptions.fillOpacity",
+                "Sparkline fill, 0 to 100",
+                Input::Number,
+            ),
+            (
+                "fieldConfig.defaults.custom.cellOptions.alt",
+                "Picture description",
+                Input::Text,
+            ),
+            (
+                "fieldConfig.defaults.custom.cellOptions.title",
+                "Picture title",
+                Input::Text,
+            ),
+            (
+                "fieldConfig.defaults.custom.cellOptions.syntaxHighlighting",
+                "Highlight JSON",
+                Input::Flag(true),
+            ),
+            (
+                "fieldConfig.defaults.custom.cellOptions.dynamicHeight",
+                "Rows grow with Markdown",
+                Input::Flag(false),
+            ),
             (
                 "fieldConfig.defaults.custom.inspect",
                 "Open a cell value in a window",
@@ -916,6 +1044,12 @@ fn specs(kind: &str) -> &'static [Spec] {
                 "Cells",
                 Input::Choice(&[
                     ("auto", "Text"),
+                    ("color-text", "Coloured text"),
+                    ("sparkline", "Trend line"),
+                    ("data-links", "Data links"),
+                    ("image", "Picture"),
+                    ("pill", "Labels in a row"),
+                    ("markdown", "Markdown"),
                     ("color-background", "Coloured background"),
                     ("gauge", "Bar"),
                     ("json-view", "JSON"),
@@ -1030,6 +1164,7 @@ fn specs(kind: &str) -> &'static [Spec] {
             ),
         ],
         "logs" => &[
+            ("noInteractions", "Turn off searching and filtering", Input::Flag(false)),
             (
                 "showLogAttributes",
                 "Attributes on OpenTelemetry lines",

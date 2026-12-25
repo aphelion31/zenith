@@ -792,3 +792,4 @@ dialog.inspect pre { max-height: 60vh; overflow: auto; white-space: pre-wrap; }
 .sign.time::before { content: "\25F7"; }
 .sign.flag::before { content: "\2713"; }
 .sign.nested::before { content: "{}"; }
+.logtable tr.linked { outline: 2px solid var(--series-1); outline-offset: -2px; }

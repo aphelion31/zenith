@@ -1423,6 +1423,8 @@ fn layout(options: &Options) -> String {
 
 /// What the page shows of the log lines: searched, ordered and folded as asked.
 struct Logs {
+    /// Searching, linking and filtering lines.
+    interactive: bool,
     /// (field name, chosen, address that turns it on or off).
     selector: Vec<(String, bool, String)>,
     columns: bool,
@@ -1870,6 +1872,7 @@ fn logs(panel: &Panel) -> Logs {
         }
     }
     Logs {
+        interactive: options["noInteractions"] != true,
         selector,
         columns: options["unwrappedColumns"] == true && options["wrapLogMessage"] == false,
         sidebar: options["detailsMode"] == "sidebar",
