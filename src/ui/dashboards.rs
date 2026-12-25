@@ -129,7 +129,7 @@ async fn grid_sheet(Query(asked): Query<HashMap<String, String>>) -> Response {
 }
 
 /// The address of the stylesheet for these panels, empty when there is nothing to place.
-fn placing(base: &Base, panels: &[PanelView]) -> String {
+pub(super) fn placing(base: &Base, panels: &[PanelView]) -> String {
     let spec: Vec<String> = panels.iter().map(|p| p.at.map(|n| n.to_string()).join(".")).collect();
     match spec.is_empty() {
         true => String::new(),
@@ -579,7 +579,7 @@ pub(super) struct When {
 /// Refresh steps a dashboard may offer.
 const STEPS: [&str; 10] = ["5s", "10s", "30s", "1m", "5m", "15m", "30m", "1h", "2h", "1d"];
 
-fn named(zone: &str) -> Option<Tz> {
+pub(super) fn named(zone: &str) -> Option<Tz> {
     if zone.eq_ignore_ascii_case("utc") {
         return Some(Tz::UTC);
     }
@@ -749,24 +749,24 @@ pub(super) fn encode(value: &str) -> String {
 pub(super) struct PanelView {
     pub(super) width: u64,
     /// Column, row, width and height on the 24 column grid.
-    at: [u64; 4],
+    pub(super) at: [u64; 4],
     /// Charts carry their own heading.
     pub(super) heading: Option<String>,
-    title: String,
+    pub(super) title: String,
     pub(super) html: String,
     pub(super) errors: Vec<String>,
     pub(super) notes: Vec<String>,
-    edit: Option<String>,
+    pub(super) edit: Option<String>,
     /// A row heading: the address that opens or closes it, and whether it is open.
-    row: Option<(String, bool)>,
-    links: Vec<Link>,
+    pub(super) row: Option<(String, bool)>,
+    pub(super) links: Vec<Link>,
     /// The address that shows this panel alone.
-    alone: Option<String>,
+    pub(super) alone: Option<String>,
     /// As high as its content needs.
-    grows: bool,
+    pub(super) grows: bool,
     /// Whether its queries returned anything, `None` when it asked for nothing.
-    has_data: Option<bool>,
-    actions: Vec<panels::actions::Button>,
+    pub(super) has_data: Option<bool>,
+    pub(super) actions: Vec<panels::actions::Button>,
 }
 
 impl PanelView {
@@ -1042,7 +1042,7 @@ async fn trace_logs(
     Some(Value::Object(found.collect()))
 }
 
-async fn draw_marked(
+pub(super) async fn draw_marked(
     pool: PgPool,
     org_id: i64,
     account: (i64, String),

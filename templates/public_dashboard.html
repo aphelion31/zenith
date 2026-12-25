@@ -1,0 +1,43 @@
+{% if let Some(base) = base %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"selfRequestsOnly":true,"historyCacheSize":0}'>
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex, nofollow">
+  <script src="{{ base.asset("theme.js") }}"></script>
+  <title>{{ title }} | Zenith</title>
+  <link rel="stylesheet" href="{{ base.asset("basecoat.min.css") }}">
+  <link rel="stylesheet" href="{{ base.asset("app.css") }}">
+  <script defer src="{{ base.asset("htmx.min.js") }}"></script>
+  <script defer src="{{ base.url("/dates.js") }}"></script>
+  <script defer src="{{ base.asset("app.js") }}"></script>
+</head>
+<body>
+<main id="content">
+  <h1>{{ title }}</h1>
+  {% if !message.is_empty() %}
+  <p>{{ message }}</p>
+  {% if form %}
+  <form class="filter" method="post">
+    <label for="email">Your mail address</label>
+    <input class="input" id="email" name="email" type="email" autocomplete="email" required>
+    <button class="btn" type="submit">Send me a link</button>
+  </form>
+  {% endif %}
+  {% else %}
+  {% if !quick.is_empty() %}
+  <nav class="ranges" aria-label="Time range">
+    {% for (label, url, current) in quick %}<a href="{{ url }}"{% if current %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
+  </nav>
+  {% endif %}
+  <div id="panels"{% if !every.is_empty() %} hx-get="{{ poll }}" hx-trigger="every {{ every }}" hx-select="#panels" hx-swap="outerHTML"{% endif %}>
+    <p class="muted">Read at <span data-t="{{ updated }}" data-full>{{ updated_text }}</span></p>
+    {% if panels.is_empty() %}<div class="nodata"><p>This dashboard has no panels.</p></div>{% endif %}
+    {% include "grid.html" %}
+  </div>
+  {% endif %}
+</main>
+</body>
+</html>{% endif %}

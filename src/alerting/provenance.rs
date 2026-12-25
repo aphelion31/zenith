@@ -63,6 +63,29 @@ pub async fn unlocked(pool: &PgPool, org_id: i64, kind: &str, key: &str) -> Resu
     if marked { Err(LOCKED) } else { Ok(()) }
 }
 
+/// Refuses a new default tree that changes or drops a route an import brought. Such a route is
+/// named by the `label=value` pair that picks it.
+pub async fn imported_unchanged(pool: &PgPool, org_id: i64, old: &Value, new: &Value) -> Result<(), Error> {
+    let keys: Vec<String> = sqlx::query_scalar("SELECT key FROM alert_provenance WHERE org_id = $1 AND kind = 'route'")
+        .bind(org_id)
+        .fetch_all(pool)
+        .await?;
+    for (label, value) in keys.iter().filter_map(|key| key.split_once('=')) {
+        let picks = json!([label, "=", value]);
+        let find = |tree: &Value| {
+            let routes = tree["routes"].as_array().into_iter().flatten();
+            routes
+                .into_iter()
+                .find(|route| route["object_matchers"].as_array().is_some_and(|m| m.contains(&picks)))
+                .cloned()
+        };
+        if find(old) != find(new) {
+            return Err(LOCKED);
+        }
+    }
+    Ok(())
+}
+
 /// Like `unlocked`, for a change of a whole rule group.
 pub async fn unlocked_group(pool: &PgPool, org_id: i64, folder_uid: &str, group: &str) -> Result<(), Error> {
     let marked: bool = sqlx::query_scalar(

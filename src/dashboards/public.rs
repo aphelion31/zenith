@@ -241,6 +241,45 @@ pub(crate) async fn list(me: Session, State(pool): State<PgPool>, Query(q): Quer
     ))
 }
 
+/// Calls a second that one public link answers, with twice as much at once.
+const PER_SECOND: f64 = 10.0;
+
+pub(crate) fn spare(token: &str) -> Result<(), Error> {
+    match crate::git_sync::within(format!("public:{token}"), PER_SECOND) {
+        true => Ok(()),
+        false => Err(Error::new(StatusCode::TOO_MANY_REQUESTS, "Too many calls")),
+    }
+}
+
+/// What the page of a public link may read.
+#[derive(sqlx::FromRow)]
+pub(crate) struct Shared {
+    pub org_id: i64,
+    pub dashboard_id: i64,
+    pub data: Value,
+    pub enabled: bool,
+    pub annotations: bool,
+    pub time_selection: bool,
+    pub share: String,
+}
+
+/// The dashboard behind a link, paused ones too, by the same rules as the API.
+pub(crate) async fn shared(pool: &PgPool, token: &str) -> Result<Option<Shared>, Error> {
+    let found: Option<Shared> = sqlx::query_as(
+        "SELECT p.org_id, d.id AS dashboard_id, d.data, p.is_enabled AS enabled,
+             p.annotations_enabled AS annotations, p.time_selection_enabled AS time_selection, p.share
+         FROM public_dashboard p JOIN dashboard d ON d.id = p.dashboard_id
+         WHERE p.access_token = $1 AND NOT EXISTS (SELECT 1 FROM acl_of(d.id, d.folder_id))",
+    )
+    .bind(token)
+    .fetch_optional(pool)
+    .await?;
+    let Some(mut found) = found else { return Ok(None) };
+    library::expand_for_visitor(pool, found.org_id, &mut found.data).await?;
+    crate::data::query::borrow_panels(&mut found.data);
+    Ok(Some(found))
+}
+
 /// Removes queries, variables and annotation sources: a visitor gets the layout, not how the
 /// data is fetched.
 fn redact(value: &mut Value) {
@@ -262,6 +301,7 @@ async fn view(
     Path(token): Path<String>,
     Query(visitor): Query<invites::Visitor>,
 ) -> Result<Json<Value>, Error> {
+    spare(&token)?;
     invites::admit(&pool, &token, &visitor).await?;
     let (mut dashboard, slug, version, time_selection, org_id): (Value, String, i32, bool, i64) = sqlx::query_as(
         "SELECT d.data, d.slug, d.version, p.time_selection_enabled, p.org_id
@@ -289,6 +329,7 @@ async fn view_annotations(
     Path(token): Path<String>,
     Query(visitor): Query<invites::Visitor>,
 ) -> Result<Json<Value>, Error> {
+    spare(&token)?;
     invites::admit(&pool, &token, &visitor).await?;
     let notes: Value = sqlx::query_scalar(
         "SELECT CASE WHEN p.annotations_enabled THEN (
@@ -336,6 +377,7 @@ async fn query_panel(
     Query(visitor): Query<invites::Visitor>,
     Json(window): Json<Window>,
 ) -> Result<(StatusCode, Json<Value>), Error> {
+    spare(&token)?;
     invites::admit(&pool, &token, &visitor).await?;
     let (org_id, mut dashboard, choose): (i64, Value, bool) = sqlx::query_as(
         "SELECT p.org_id, d.data, p.time_selection_enabled
