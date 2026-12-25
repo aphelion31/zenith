@@ -20,7 +20,7 @@ use sqlx::PgPool;
 use super::{
     Base, Shell,
     dashboards::{self, PanelView, When, draw_paged, now_ms, queries, quick_ranges, when, zone},
-    matcher, notebooks, open, page, panels, problem, query_fields, saved_queries, table,
+    matcher, notebooks, open, page, panels, problem, saved_queries, table,
 };
 use crate::platform;
 use crate::{
