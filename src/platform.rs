@@ -379,6 +379,7 @@ const SETTINGS: &[(&str, Check)] = &[
     ("snapshots.public_mode", flag),
     ("unified_alerting.execute_alerts", flag),
     ("unified_alerting.screenshots.capture", flag),
+    ("unified_alerting.screenshots.include_alert_history", flag),
     ("unified_alerting.screenshots.capture_timeout", |v| {
         crate::alerting::duration(v).is_some_and(|seconds| (1..=30).contains(&seconds))
     }),

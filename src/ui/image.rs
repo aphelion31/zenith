@@ -26,7 +26,7 @@ use super::{
     conditions,
     dashboards::{cells, default_source, lists_values, panels as all_panels, queries, series_of, when, zone},
     image_page, layout, markdown,
-    options::Options,
+    options::{Level, Options},
     panels, variables,
 };
 use crate::dashboards::library;
@@ -91,6 +91,37 @@ struct Picture {
     page: String,
     /// Said instead of the data.
     error: Option<String>,
+    /// (Unix seconds, new state) of the alerts on this panel.
+    marks: Vec<(i64, String)>,
+}
+
+/// Most state changes marked on one picture.
+const MAX_MARKS: i64 = 50;
+
+/// The latest state changes, in the range, of the alert rules that name this panel.
+async fn state_changes(
+    pool: &PgPool,
+    org_id: i64,
+    uid: &str,
+    panel_id: u64,
+    range: (i64, i64),
+) -> Result<Vec<(i64, String)>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT extract(epoch FROM h.at)::bigint, h.current
+         FROM alert_history h JOIN alert_rule r ON r.org_id = h.org_id AND r.uid = h.rule_uid
+         WHERE h.org_id = $1 AND r.spec -> 'annotations' ->> '__dashboardUid__' = $2
+             AND r.spec -> 'annotations' ->> '__panelId__' = $3
+             AND h.at BETWEEN to_timestamp($4) AND to_timestamp($5)
+         ORDER BY h.at DESC LIMIT $6",
+    )
+    .bind(org_id)
+    .bind(uid)
+    .bind(panel_id.to_string())
+    .bind(range.0 as f64 / 1000.0)
+    .bind(range.1 as f64 / 1000.0)
+    .bind(MAX_MARKS)
+    .fetch_all(pool)
+    .await
 }
 
 pub(super) fn escape(text: &str) -> String {
@@ -424,6 +455,17 @@ fn body(out: &mut String, picture: &Picture, theme: &Theme, area: (f64, f64, f64
 }
 
 /// Lines or bars over time, with the bounds and threshold lines of the panel.
+/// How urgent a state of the alert history is.
+fn state_level(state: &str) -> Level {
+    if state.starts_with("Alerting") || state.starts_with("Error") {
+        Level::Bad
+    } else if state.starts_with("Normal") {
+        Level::Ok
+    } else {
+        Level::Warn
+    }
+}
+
 fn chart(out: &mut String, picture: &Picture, theme: &Theme, (x, y, w, h): (f64, f64, f64, f64)) -> bool {
     let options = &picture.options;
     let bars = picture.kind == "barchart";
@@ -448,8 +490,10 @@ fn chart(out: &mut String, picture: &Picture, theme: &Theme, (x, y, w, h): (f64,
     if high <= low {
         (low, high) = (low - 1.0, low + 1.0);
     }
-    let first = values.iter().map(|p| p.0).min().unwrap_or_default();
-    let last = values.iter().map(|p| p.0).max().unwrap_or_default();
+    // A change after the last reading still has its place.
+    let times = || values.iter().map(|p| p.0).chain(picture.marks.iter().map(|m| m.0));
+    let first = times().min().unwrap_or_default();
+    let last = times().max().unwrap_or_default();
     let across = |t: i64| left + (t - first) as f64 / (last - first).max(1) as f64 * width;
     let up = |v: f64| y + height - (v.clamp(low, high) - low) / (high - low) * height;
     let rule = |out: &mut String, v: f64, color: &str| {
@@ -482,6 +526,17 @@ fn chart(out: &mut String, picture: &Picture, theme: &Theme, (x, y, w, h): (f64,
                 );
             }
         }
+    }
+    for (at, state) in &picture.marks {
+        let color = color_of(state_level(state).class(), theme);
+        let x = across(*at);
+        let _ = write!(
+            out,
+            r#"<line class="state" x1="{x:.1}" x2="{x:.1}" y1="{y:.1}" y2="{:.1}" stroke="{color}" stroke-dasharray="4 3"/>"#,
+            y + height
+        );
+        // The word, so that the state does not rest on colour.
+        text(out, x + 3.0, y + 10.0, 10, color, "start", state);
     }
     let dated = first.div_euclid(86_400) != last.div_euclid(86_400);
     let at = y + height + 16.0;
@@ -583,6 +638,8 @@ pub struct Wanted {
     pub stacked: bool,
     /// `from`, `to` and `var-` parameters, as for the page.
     pub pairs: Vec<(String, String)>,
+    /// Mark the state changes of the panel's alert rules on its chart.
+    pub history: bool,
 }
 
 impl Wanted {
@@ -611,6 +668,7 @@ impl Wanted {
             dark,
             stacked: false,
             pairs,
+            history: false,
         })
     }
 }
@@ -629,6 +687,7 @@ async fn picture(pool: &PgPool, me: &Session, panel: &Value, range: crate::data:
         range: (range.from, range.to),
         page: String::new(),
         error: None,
+        marks: Vec::new(),
         kind: if kind == "graph" { "timeseries".into() } else { kind },
     };
     if panels::LISTS.contains(&picture.kind.as_str()) {
@@ -735,7 +794,10 @@ pub async fn render(
             .into_iter()
             .find(|panel| panel["type"] != "row" && panel["id"].as_u64() == Some(id))
             .ok_or(Error::new(StatusCode::NOT_FOUND, "No such panel"))?;
-        let picture = picture(pool, me, &vars.apply(panel), range).await;
+        let mut picture = picture(pool, me, &vars.apply(panel), range).await;
+        if wanted.history {
+            picture.marks = state_changes(pool, me.org_id, uid, id, picture.range).await?;
+        }
         draw(&mut body, &picture, theme, (0.0, 0.0, width, height));
     } else {
         // As the page does: every panel at its place on 24 columns, repeats and rows included.

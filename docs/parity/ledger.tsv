@@ -1283,7 +1283,7 @@ config	unified_alerting.resolved_alert_retention	done
 config	unified_alerting.rule_version_record_limit	done
 config	unified_alerting.screenshots.capture	done
 config	unified_alerting.screenshots.capture_timeout	done
-config	unified_alerting.screenshots.include_alert_history	todo	Missing: alert history marks on notification pictures
+config	unified_alerting.screenshots.include_alert_history	done	Notification pictures of line and bar charts mark the state changes of the panel's rules unless turned off. alerting::screenshot::tests
 config	unified_alerting.screenshots.max_concurrent_screenshots	done
 config	unified_alerting.screenshots.upload_external_image_storage	done
 config	unified_alerting.state_history.annotations.max_age	done
