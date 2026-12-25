@@ -62,11 +62,11 @@ fn paths<'a>(source: &str, argument: &'a str) -> (Vec<String>, &'a str) {
     (constant(source, name), rest)
 }
 
-fn scan(folder: &Path, out: &mut BTreeSet<(String, String)>) {
+fn scan(folder: &Path, prefix: &str, out: &mut BTreeSet<(String, String)>) {
     for entry in std::fs::read_dir(folder).unwrap() {
         let path = entry.unwrap().path();
         if path.is_dir() {
-            scan(&path, out);
+            scan(&path, prefix, out);
             continue;
         }
         let name = path.to_string_lossy();
@@ -74,7 +74,12 @@ fn scan(folder: &Path, out: &mut BTreeSet<(String, String)>) {
             continue;
         }
         let source = std::fs::read_to_string(&path).unwrap();
-        let code = source.split("#[cfg(test)]\nmod ").next().unwrap();
+        // An inline test module ends the code. `mod tests;` names another file and may stand anywhere.
+        let end = source
+            .match_indices("#[cfg(test)]\nmod ")
+            .find(|(at, _)| source[*at..].lines().nth(1).is_some_and(|line| line.ends_with('{')))
+            .map_or(source.len(), |(at, _)| at);
+        let code = &source[..end];
         for call in code.split(".route(").skip(1) {
             let argument = argument(call);
             // `rule.route()` of an alert is no route.
@@ -82,7 +87,7 @@ fn scan(folder: &Path, out: &mut BTreeSet<(String, String)>) {
                 continue;
             }
             let (paths, handlers) = paths(&source, argument);
-            for path in paths.iter().filter(|path| path.starts_with("/api/")) {
+            for path in paths.iter().filter(|path| path.starts_with(prefix)) {
                 let before = out.len();
                 for method in METHODS {
                     let opens = format!("{method}(");
@@ -101,29 +106,40 @@ fn scan(folder: &Path, out: &mut BTreeSet<(String, String)>) {
 
 fn routes() -> BTreeSet<(String, String)> {
     let mut out = BTreeSet::new();
-    scan(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut out);
+    scan(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), "/api/", &mut out);
     out
 }
 
 /// Ask as `who`, `None` without a session.
 async fn ask(pool: &PgPool, method: &str, path: &str, who: Option<&str>, body: &Value) -> (u16, String) {
-    let mut request = Request::builder()
-        .method(method)
-        .uri(path)
-        .header(header::CONTENT_TYPE, "application/json");
+    let mut request = Request::builder().method(method).uri(path).header(
+        header::CONTENT_TYPE,
+        if path == "/reports/settings" {
+            "multipart/form-data; boundary=x"
+        } else if path.starts_with("/api/") {
+            "application/json"
+        } else {
+            "application/x-www-form-urlencoded"
+        },
+    );
     if let Some(who) = who {
         let now = std::time::SystemTime::now()
             .duration_since(std::time::SystemTime::UNIX_EPOCH)
             .unwrap()
             .as_secs();
-        let mut claims = sso::tests::claims("user", now + 60);
+        let role = if who == "superadmin" { who } else { "user" };
+        let mut claims = sso::tests::claims(role, now + 60);
         claims["email"] = json!(format!("{who}@example.com"));
         request = request.header(sso::HEADER, sso::tests::sign(sso::tests::SECRET, &claims));
     }
     let body = if method == "GET" {
         String::new()
-    } else {
+    } else if path == "/reports/settings" {
+        "--x--\r\n".to_owned()
+    } else if path.starts_with("/api/") {
         body.to_string()
+    } else {
+        form(body)
     };
     let state = AppState {
         pool: pool.clone(),
@@ -235,7 +251,7 @@ async fn setup(pool: &PgPool) {
         let (status, out) = call(pool, "POST", path, ADMIN, Some(body)).await;
         assert!(status < 300, "{path}: {status} {out}");
     }
-    for who in ["viewer", "editor", "outsider"] {
+    for who in ["viewer", "editor", "outsider", "stranger"] {
         ask(pool, "GET", "/api/user", Some(who), &Value::Null).await;
     }
     for sql in [
@@ -243,11 +259,176 @@ async fn setup(pool: &PgPool) {
         "UPDATE org_member m SET role = 'Viewer' FROM account a WHERE a.id = m.account_id AND a.email = 'viewer@example.com'",
         "UPDATE org_member m SET role = 'Admin', org_id = (SELECT id FROM org WHERE name = 'Other')
          FROM account a WHERE a.id = m.account_id AND a.email = 'outsider@example.com'",
+        "UPDATE org_member m SET role = 'Viewer', org_id = (SELECT id FROM org WHERE name = 'Other')
+         FROM account a WHERE a.id = m.account_id AND a.email = 'stranger@example.com'",
         "UPDATE account SET current_org_id = (SELECT id FROM org WHERE name = 'Other')
-         WHERE email = 'outsider@example.com'",
+         WHERE email IN ('outsider@example.com', 'stranger@example.com')",
     ] {
         sqlx::query(sql).execute(pool).await.unwrap();
     }
+}
+
+/// Makes one of everything a path can name, and says where its id goes: (start of the path, name, id).
+async fn objects(pool: &PgPool) -> Vec<(&'static str, &'static str, String)> {
+    let mut out = Vec::new();
+    let weekdays = json!([{ "weekdays": ["monday"] }]);
+    let range = json!({ "from": "now-1h", "to": "now" });
+    let gone = json!({ "dashboard": { "uid": "gone", "title": format!("{MARK}-gone") } });
+    let silence = json!({ "matchers": [{ "name": "a", "value": MARK, "isRegex": false }],
+        "startsAt": "2030-01-01T00:00:00Z", "endsAt": "2031-01-01T00:00:00Z", "comment": MARK, "createdBy": "x" });
+    let report = json!({ "name": format!("{MARK}-report"), "formats": ["image"],
+        "dashboards": [{ "dashboard": { "uid": "mk" }, "timeRange": range }] });
+    for (path, body) in [
+        ("/api/scopes", json!({ "uid": "mk", "title": format!("{MARK}-scope") })),
+        (
+            "/api/notebooks",
+            json!({ "title": format!("{MARK}-book"), "cells": [] }),
+        ),
+        ("/api/custom/apis", json!({ "name": MARK, "title": MARK })),
+        (
+            "/api/custom/apis/zzmark/kinds",
+            json!({ "name": "things", "title": MARK, "fields": [] }),
+        ),
+        ("/api/custom/apis/zzmark/things", json!({ "name": "mk", "spec": {} })),
+        ("/api/reports", report),
+        (
+            "/api/keepers",
+            json!({ "name": "mk", "url": "http://127.0.0.1:1", "token": MARK }),
+        ),
+        ("/api/secure-values", json!({ "name": "mk", "value": MARK })),
+        (
+            "/api/git-connections",
+            json!({ "name": "mk", "type": "github",
+            "url": "https://github.com/zzmark", "token": MARK }),
+        ),
+        (
+            "/api/query-history",
+            json!({ "datasourceUid": "mk", "queries": [{ "expr": MARK }] }),
+        ),
+        ("/api/short-urls", json!({ "path": "d/mk" })),
+        (
+            "/api/snapshots",
+            json!({ "dashboard": { "uid": "mk", "title": MARK }, "name": MARK }),
+        ),
+        ("/api/dashboards/uid/mk/public-dashboards", json!({ "isEnabled": true })),
+        (
+            "/api/v1/provisioning/mute-timings",
+            json!({ "name": "mk", "time_intervals": weekdays }),
+        ),
+        ("/api/alertmanager/grafana/api/v2/silences", silence),
+        (
+            "/api/access-control/roles",
+            json!({ "uid": "mk", "name": MARK, "permissions": [] }),
+        ),
+        (
+            "/api/datasources/uid/mk/correlations",
+            json!({ "label": MARK, "type": "external",
+            "config": { "field": "a", "target": { "url": "http://x.test" } } }),
+        ),
+        ("/api/dashboards/db", gone),
+    ] {
+        let (status, answer) = asked(pool, "POST", path, Some("superadmin"), body).await;
+        let found: Value = serde_json::from_str(&answer).unwrap_or_default();
+        println!(
+            "MADE\t{path}\t{status}\t{}",
+            answer.chars().take(300).collect::<String>()
+        );
+        let text = |pointer: &str| match &found.pointer(pointer) {
+            Some(Value::String(text)) => text.clone(),
+            Some(value) => value.to_string(),
+            None => "mk".to_owned(),
+        };
+        match path {
+            "/api/notebooks" => {
+                out.push(("/notebooks/", "uid", text("/uid")));
+                out.push(("/api/notebooks/", "uid", text("/uid")));
+            }
+            "/api/reports" => {
+                out.push(("/reports/", "id", text("/id")));
+                out.push(("/api/reports/", "id", text("/id")));
+            }
+            "/api/query-history" => out.push(("/api/query-history/", "uid", text("/result/uid"))),
+            "/api/short-urls" => out.push(("/goto/", "uid", text("/uid"))),
+            "/api/snapshots" => {
+                out.push(("/api/snapshots/", "key", text("/key")));
+                out.push(("/dashboard/snapshot/", "key", text("/key")));
+                out.push(("/api/snapshots-delete/", "key", text("/deleteKey")));
+            }
+            "/api/dashboards/uid/mk/public-dashboards" => {
+                out.push(("/public-dashboards/", "token", text("/accessToken")));
+                out.push(("/api/public/dashboards/", "token", text("/accessToken")));
+            }
+            "/api/alertmanager/grafana/api/v2/silences" => {
+                out.push(("/alerting/silences/", "id", text("/silenceID")));
+                out.push(("/api/alertmanager/grafana/api/v2/silence/", "id", text("/silenceID")));
+            }
+            "/api/datasources/uid/mk/correlations" => {
+                out.push(("/api/datasources/uid/", "correlation", text("/result/uid")));
+            }
+            _ => {}
+        }
+    }
+    let template = json!({ "template": "{{ define \"zzmark\" }}x{{ end }}" });
+    call(
+        pool,
+        "PUT",
+        "/api/v1/provisioning/templates/mk",
+        Some("superadmin"),
+        Some(template),
+    )
+    .await;
+    call(pool, "DELETE", "/api/dashboards/uid/gone", Some("superadmin"), None).await;
+    let robot = sqlx::query_scalar::<_, String>("SELECT id::text FROM account WHERE is_service")
+        .fetch_one(pool)
+        .await
+        .unwrap();
+    let token = json!({ "name": MARK });
+    let path = format!("/api/serviceaccounts/{robot}/tokens");
+    let (_, made) = call(pool, "POST", &path, Some("superadmin"), Some(token)).await;
+    out.push(("/api/serviceaccounts/", "token_id", made["id"].to_string()));
+    out.push(("/api/serviceaccounts/", "id", robot.clone()));
+    out.push(("/admin/service-accounts/", "id", robot));
+    for (sql, starts, name) in [
+        ("SELECT uid FROM playlist", "/playlists/", "uid"),
+        ("SELECT uid FROM playlist", "/api/playlists/", "uid"),
+        ("SELECT id::text FROM team", "/admin/teams/", "id"),
+        ("SELECT id::text FROM team", "/api/teams/", "id"),
+        ("SELECT min(id)::text FROM org", "/admin/server/orgs/", "id"),
+        ("SELECT name FROM org ORDER BY id LIMIT 1", "/api/orgs/name/", "name"),
+        ("SELECT name FROM data_source", "/api/datasources/name/", "name"),
+        ("SELECT name FROM data_source", "/api/datasources/id/", "name"),
+        (
+            "SELECT name FROM library_element",
+            "/api/library-elements/name/",
+            "name",
+        ),
+    ] {
+        let found: String = sqlx::query_scalar(sql).fetch_one(pool).await.unwrap();
+        out.push((starts, name, found.replace(' ', "%20")));
+    }
+    for (starts, name, id) in [
+        ("/admin/custom/", "api", MARK),
+        ("/admin/custom/", "resource", "things"),
+        ("/api/custom/apis/", "api", MARK),
+        ("/api/custom/apis/", "resource", "things"),
+        ("/api/dashboards/trash/", "uid", "gone"),
+        ("/sources/new/", "kind", "prometheus"),
+    ] {
+        out.push((starts, name, id.to_owned()));
+    }
+    out
+}
+
+/// What stands in for each name of a path.
+async fn ids(pool: &PgPool) -> Value {
+    let id = |sql: &'static str| sqlx::query_scalar::<_, String>(sql).fetch_one(pool);
+    let team = id("SELECT id::text FROM team").await.unwrap();
+    let org = id("SELECT min(id)::text FROM org").await.unwrap();
+    let robot = id("SELECT id::text FROM account WHERE is_service").await.unwrap();
+    json!({ "id": "1", "teamId": team, "team": team, "orgId": org, "org_id": org,
+        "userId": "1", "user_id": "1", "user": "1", "robot": robot, "resource": "datasources",
+        "role": "Viewer", "panel": "1", "token_id": "1", "version": "1", "other": "1",
+        "z": "1", "x": "1", "y": "1" })
 }
 
 /// What the first org holds, one hash per table.
@@ -274,14 +455,18 @@ async fn digest(pool: &PgPool) -> Vec<String> {
 }
 
 /// The path with something that exists in the first org in every place.
-fn filled(ids: &Value, path: &str) -> String {
-    let robots = path.starts_with("/api/serviceaccounts/");
+fn filled(ids: &Value, made: &[(&str, &str, String)], path: &str) -> String {
     path.split('/')
         .map(|part| {
             let Some(name) = part.strip_prefix('{').and_then(|p| p.strip_suffix('}')) else {
                 return part.to_owned();
             };
-            let name = if robots && name == "id" { "robot" } else { name };
+            if let Some((.., id)) = made
+                .iter()
+                .find(|(starts, of, _)| path.starts_with(starts) && *of == name)
+            {
+                return id.clone();
+            }
             match &ids[name] {
                 Value::String(value) => value.clone(),
                 _ => "mk".to_owned(),
@@ -294,9 +479,8 @@ fn filled(ids: &Value, path: &str) -> String {
 /// What a route needs and the body to send it.
 type Table = std::collections::BTreeMap<(String, String), (&'static str, Value)>;
 
-fn table() -> Table {
-    include_str!("route_access.tsv")
-        .lines()
+fn table(text: &'static str) -> Table {
+    text.lines()
         .filter(|line| !line.is_empty() && !line.starts_with('#'))
         .map(|line| {
             let mut columns = line.split('\t');
@@ -356,7 +540,7 @@ fn wrong(need: &str, path: &str, [none, outsider, viewer, editor]: [u16; 4]) -> 
 #[sqlx::test]
 async fn every_api_route_asks_for_what_the_table_says(pool: PgPool) {
     let all = routes();
-    let table = table();
+    let table = table(include_str!("route_access.tsv"));
     let listed: BTreeSet<(String, String)> = table.keys().cloned().collect();
     let new: Vec<_> = all.difference(&listed).collect();
     let gone: Vec<_> = listed.difference(&all).collect();
@@ -367,14 +551,8 @@ async fn every_api_route_asks_for_what_the_table_says(pool: PgPool) {
     );
 
     setup(&pool).await;
-    let id = |sql: &'static str| sqlx::query_scalar::<_, String>(sql).fetch_one(&pool);
-    let team = id("SELECT id::text FROM team").await.unwrap();
-    let org = id("SELECT min(id)::text FROM org").await.unwrap();
-    let robot = id("SELECT id::text FROM account WHERE is_service").await.unwrap();
-    let ids = json!({ "id": "1", "teamId": team, "team": team, "orgId": org, "org_id": org,
-        "userId": "1", "user_id": "1", "user": "1", "robot": robot, "resource": "datasources",
-        "role": "Viewer", "panel": "1", "token_id": "1", "version": "1", "other": "1",
-        "z": "1", "x": "1", "y": "1" });
+    let ids = ids(&pool).await;
+    let made = objects(&pool).await;
 
     let mut answers = std::collections::BTreeMap::<&(String, String), [u16; 4]>::new();
     let mut problems = Vec::new();
@@ -391,8 +569,9 @@ async fn every_api_route_asks_for_what_the_table_says(pool: PgPool) {
             for route in all.iter().filter(|(method, _)| methods.contains(&method.as_str())) {
                 let (method, path) = route;
                 let body = table[route].1.clone();
-                let (status, answer) = asked(&pool, method, &filled(&ids, path), who, body).await;
-                if who == Some("outsider") && answer.contains(MARK) {
+                let (status, answer) = asked(&pool, method, &filled(&ids, &made, path), who, body).await;
+                // A public link answers whoever holds it, that is what it is for.
+                if who == Some("outsider") && table[route].0 != "open" && answer.contains(MARK) {
                     problems.push(format!("{method} {path}: shows another org what the first one holds"));
                 }
                 answers.entry(route).or_default()[place] = status;
@@ -404,6 +583,115 @@ async fn every_api_route_asks_for_what_the_table_says(pool: PgPool) {
                 digest(&pool).await,
                 "the other org changed something of the first"
             );
+        }
+    }
+    for (route, statuses) in answers {
+        let (method, path) = route;
+        let need = table[route].0;
+        for why in wrong(need, path, statuses) {
+            problems.push(format!("{method} {path} needs {need}: {why}, {statuses:?}"));
+        }
+    }
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+/// Every route of `src/ui` outside `/api`.
+fn pages() -> BTreeSet<(String, String)> {
+    let mut out = BTreeSet::new();
+    scan(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src/ui"), "/", &mut out);
+    out.retain(|(_, path)| !path.starts_with("/api/"));
+    out
+}
+
+fn form(body: &Value) -> String {
+    let encode = |text: &str| -> String {
+        text.bytes()
+            .map(|b| match b {
+                b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' => char::from(b).to_string(),
+                _ => format!("%{b:02X}"),
+            })
+            .collect()
+    };
+    let pairs = body.as_object().into_iter().flatten();
+    pairs
+        .map(|(name, value)| format!("{}={}", encode(name), encode(value.as_str().unwrap_or_default())))
+        .collect::<Vec<_>>()
+        .join("&")
+}
+
+/// Adds what the form extractor misses, `false` when it says nothing usable.
+fn mend_form(body: &mut Value, complaint: &str) -> bool {
+    let Some((_, detail)) = complaint.split_once("form body: ") else {
+        return false;
+    };
+    if let Some((_, rest)) = detail.split_once("missing field `") {
+        let name = rest.split('`').next().unwrap_or_default();
+        body[name] = json!("mk");
+        return true;
+    }
+    let Some((name, problem)) = detail.split_once(": ") else {
+        return false;
+    };
+    body[name] = json!(if problem.contains("digit") { "1" } else { "true" });
+    true
+}
+
+#[sqlx::test]
+async fn every_page_asks_for_what_the_table_says(pool: PgPool) {
+    let all = pages();
+    let table = table(include_str!("page_access.tsv"));
+    let listed: BTreeSet<(String, String)> = table.keys().cloned().collect();
+    let new: Vec<_> = all.difference(&listed).collect();
+    let gone: Vec<_> = listed.difference(&all).collect();
+    assert!(new.is_empty(), "add to src/page_access.tsv: {new:?}");
+    assert!(
+        gone.is_empty(),
+        "no longer routes, remove from src/page_access.tsv: {gone:?}"
+    );
+
+    setup(&pool).await;
+    let ids = ids(&pool).await;
+    let made = objects(&pool).await;
+    let mut answers = std::collections::BTreeMap::<&(String, String), [u16; 4]>::new();
+    let mut problems = Vec::new();
+    let before = digest(&pool).await;
+    // The other org first, its admin and a plain member. No session is `None`.
+    for (place, who) in [
+        (Some(1), Some("outsider")),
+        (None, Some("stranger")),
+        (Some(0), None),
+        (Some(2), Some("viewer")),
+        (Some(3), Some("editor")),
+    ] {
+        for method in ["GET", "POST"] {
+            for route in all.iter().filter(|(m, _)| m == method) {
+                let (method, path) = route;
+                let mut url = filled(&ids, &made, path);
+                let mut body = json!({});
+                let mut got = (0, String::new());
+                for _ in 0..20 {
+                    got = ask(&pool, method, &url, who, &body).await;
+                    // A page about one file of many takes its path from the query.
+                    if let Some((_, missing)) = got.1.split_once("query string: missing field `") {
+                        let name = missing.split('`').next().unwrap_or_default();
+                        url.push_str(&format!("{}{name}=mk", if url.contains('?') { '&' } else { '?' }));
+                        continue;
+                    }
+                    if got.0 != 422 || !mend_form(&mut body, &got.1) {
+                        break;
+                    }
+                }
+                let other_org = matches!(who, Some("outsider" | "stranger"));
+                if other_org && table[route].0 != "open" && got.1.contains(MARK) {
+                    problems.push(format!("{method} {path}: shows another org what the first one holds"));
+                }
+                if let Some(place) = place {
+                    answers.entry(route).or_default()[place] = got.0;
+                }
+            }
+        }
+        if place != Some(0) && place != Some(2) && place != Some(3) {
+            assert_eq!(before, digest(&pool).await, "another org changed something");
         }
     }
     for (route, statuses) in answers {
