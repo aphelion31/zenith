@@ -635,6 +635,9 @@ fn log_query(query: &Value, range: Range) -> Result<Value, String> {
     Ok(start)
 }
 
+/// The labels of one series, its times and its values.
+type Series = (Labels, Vec<Option<i64>>, Vec<Option<f64>>);
+
 /// A `stats ... by` result as one series per value of the named groups, so that it can be charted.
 fn by_groups(table: Frame, groups: &Value) -> Vec<Frame> {
     let groups = named(groups, "name");
@@ -648,7 +651,7 @@ fn by_groups(table: Frame, groups: &Value) -> Vec<Frame> {
         let Values::Number(values) = &field.values else {
             continue;
         };
-        let mut series_of: Vec<(Labels, Vec<Option<i64>>, Vec<Option<f64>>)> = Vec::new();
+        let mut series_of: Vec<Series> = Vec::new();
         for (row, (at, value)) in times.iter().zip(values).enumerate() {
             let labels: Labels = table
                 .fields
