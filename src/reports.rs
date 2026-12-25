@@ -601,6 +601,7 @@ async fn picture(
         dark,
         stacked,
         pairs,
+        history: false,
     };
     render_image(pool, &admin(org_id), &item.dashboard.uid, None, &wanted).await
 }
