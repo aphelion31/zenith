@@ -1,0 +1,2892 @@
+# Simplified Chinese. Lines of English<TAB>Chinese; {} stands for a value, {2} for the second one.
+# Templates
+Admin | Zenith	管理 | Zenith
+Admin	管理
+People	人员
+Who can open this org, and their roles.	谁可以打开此组织，以及使用什么角色。
+Teams	团队
+Groups of people that share access.	共享访问权限的人员组。
+Service accounts	服务账号
+Tokens for scripts and other programs.	供脚本和其他程序使用的令牌。
+Org settings	组织设置
+Name, address and what people see by default.	名称、地址以及成员默认看到的内容。
+Custom roles	自定义角色
+Extra permissions for chosen people and teams.	授予指定人员和团队的额外权限。
+Reports	报告
+Dashboard data sent by mail, on a schedule.	按计划通过邮件发送仪表盘数据。
+Repositories	仓库
+Dashboards read from Git on a schedule.	按计划从 Git 读取的仪表盘。
+Advisor	顾问
+Finds what is broken or forgotten in this org.	查找此组织中损坏或被遗忘的内容。
+Custom APIs	自定义 API
+Kinds of objects this org declares for itself.	此组织自行声明的对象类型。
+Secrets	密钥
+Secure values and the Vault they may live in.	安全值及其可存放的 Vault。
+This server	此服务器
+Accounts	账号
+Everyone who can sign in, their orgs and limits.	所有可以登录的人，以及他们的组织和限制。
+Orgs	组织
+Create, rename, fill and delete orgs.	创建、重命名、填充和删除组织。
+Statistics	统计
+How much is stored and who was here.	存储量以及访问过的用户。
+Settings	设置
+What the environment set at start.	启动时由环境设定的内容。
+Support bundle	支持包
+A file with the version, statistics and settings, to attach to a fault report. No passwords or tokens.	包含版本、统计和设置的单个文件，用于附在故障报告中。不含密码和令牌。
+Back to service accounts	返回服务账号
+Copy this token now. Zenith cannot show it again.	请立即复制此令牌，Zenith 无法再次显示。
+Tokens	令牌
+No tokens, so nothing can sign in as this account.	没有令牌，因此无法用此账号登录。
+Expired	已过期
+Ends {}	{} 过期
+No end	永不过期
+Last used {}	上次使用 {}
+Never used	从未使用
+Revoke	吊销
+New token name	新令牌名称
+Works for	有效期
+Create token	创建令牌
+Name	名称
+Role	角色
+Disabled, its tokens stop working	已停用，其令牌将失效
+Save	保存
+Delete this service account	删除此服务账号
+Its tokens stop working at once.	其令牌将立即失效。
+Delete {}	删除 {}
+Delete service account	删除服务账号
+Service accounts | Zenith	服务账号 | Zenith
+Back to admin	返回管理
+No service accounts yet. Create one for each script or program that calls Zenith, then give it a token.	还没有服务账号。请为每个调用 Zenith 的脚本或程序创建一个并分配令牌。
+Tokens: {}	令牌：{}
+Disabled	已停用
+New service account	新建服务账号
+Create service account	创建服务账号
+Advisor | Zenith	顾问 | Zenith
+Run again	重新运行
+Run checks	运行检查
+Nothing to fix.	没有需要修复的内容。
+The checks look for data sources that do not answer, dashboards without their data source, rules that fail, notifications that do not arrive and unused tokens. They change nothing.	检查项包括无响应的数据源、缺少数据源的仪表盘、执行失败的规则、无法送达的通知和未使用的令牌。检查不会做任何更改。
+Org settings | Zenith	组织设置 | Zenith
+Org name	组织名称
+Save name	保存名称
+Defaults for members	成员默认值
+Theme	主题
+Language	语言
+Time zone, such as utc or Asia/Jakarta	时区，例如 utc 或 Asia/Jakarta
+Week starts on	每周起始日
+Home dashboard uid	主页仪表盘 UID
+Save defaults	保存默认值
+Address	地址
+Save address	保存地址
+Limits	限制
+-1 means no limit.	-1 表示不限制。
+Used: {}	使用中：{}
+Limit of {}	{} 的上限
+Set	设置
+Back to custom roles	返回自定义角色
+Shown as	显示名称
+Description	描述
+Permissions, one per line: action, then an optional scope	权限，每行一个：操作，可附带范围
+Actions a role can give	角色可授予的操作
+Save role	保存角色
+Who has it	持有者
+Save holders	保存持有者
+Delete this role	删除此角色
+Everyone who has it loses these permissions.	所有持有者都会失去这些权限。
+Delete role	删除角色
+Custom roles | Zenith	自定义角色 | Zenith
+A custom role adds permissions on top of Viewer, Editor or Admin.	自定义角色在 Viewer、Editor 或 Admin 之上增加权限。
+No custom roles. Most orgs need none.	没有自定义角色。大多数组织并不需要。
+Every org	所有组织
+New role	新建角色
+teams:read	teams:read
+Create role	创建角色
+Back to accounts	返回账号
+, superadmin	，超级管理员
+, disabled	，已停用
+Last seen {}.	上次访问 {}。
+Never seen.	从未访问。
+Not a member of any org. Add this email on an org's page.	不属于任何组织。请在某个组织页面添加此邮箱。
+Access	访问
+Enable account	启用账号
+Disable account	停用账号
+Delete this account	删除此账号
+It leaves every org. What it created stays.	该账号将退出所有组织，其创建的内容会保留。
+Delete account	删除账号
+Accounts | Zenith	账号 | Zenith
+Find by name or email	按姓名或邮箱搜索
+Find	搜索
+No account matches.	没有匹配的账号。
+Superadmin	超级管理员
+Pages	分页
+Previous page	上一页
+Next page	下一页
+Add an account	添加账号
+For someone who has not opened Zenith yet. They join this org as a Viewer and sign in through Orbit.	适用于尚未打开过 Zenith 的人。对方以 Viewer 身份加入此组织，并通过 Orbit 登录。
+Email	邮箱
+Add account	添加账号
+Back to orgs	返回组织
+Members	成员
+Nobody is a member yet. Add someone below.	还没有成员，请在下方添加。
+Role of {}	{} 的角色
+Set role	设置角色
+Remove	移除
+Add by email	按邮箱添加
+Add person	添加人员
+Switch to another org to delete this one.	请切换到其他组织后再删除此组织。
+Delete this org	删除此组织
+Its dashboards, sources, alert rules, teams and service accounts are deleted for good. People stay.	其仪表盘、数据源、告警规则、团队和服务账号将被永久删除。人员会保留。
+Delete org	删除组织
+Orgs | Zenith	组织 | Zenith
+New org	新建组织
+Create org	创建组织
+Nothing optional is set, the defaults apply.	未设置可选项，使用默认值。
+Back to teams	返回团队
+This team has no members yet.	此团队还没有成员。
+Team admin	团队管理员
+Make member	设为成员
+Make team admin	设为团队管理员
+Add a person of this org	添加此组织的人员
+Add member	添加成员
+Language of members who chose none	未自选语言的成员使用的语言
+Save language	保存语言
+Shared email, if it has one	共享邮箱（如有）
+Save team	保存团队
+Delete this team	删除此团队
+Its people stay in the org. Access given to the team ends.	人员仍保留在组织中，授予该团队的访问权限将终止。
+Delete team	删除团队
+Teams | Zenith	团队 | Zenith
+No teams yet. A team gives several people the same access to folders and dashboards.	还没有团队。团队可以让多个人拥有相同的文件夹和仪表盘访问权限。
+Members: {}	成员：{}
+New team	新建团队
+Create team	创建团队
+People | Zenith	人员 | Zenith
+Nobody is a member of this org yet.	此组织还没有成员。
+No member matches.	没有匹配的成员。
+Add a person	添加人员
+They must have opened Zenith once. A superadmin can create the account before that.	对方需要至少打开过一次 Zenith。超级管理员可以提前创建账号。
+Alertmanagers | Zenith	Alertmanager | Zenith
+Alertmanagers	Alertmanagers
+Alerts are handled by	告警处理方
+With external only and no Alertmanager switched on, Zenith's policies keep notifying.	如果仅使用外部处理且没有启用任何 Alertmanager，Zenith 的策略仍会发送通知。
+No Alertmanager data source yet. Add one under data sources, then switch it on here.	还没有 Alertmanager 数据源。请在数据源中添加，然后在此启用。
+, receives alerts	，接收告警
+Configuration	配置
+of {}	{} 的
+Stop sending	停止发送
+to {}	发送到 {}
+Send alerts	发送告警
+Keep its notification settings here	在此保留其通知设置
+Every 5 minutes the contact points, mute timings and routes of one Mimir or Cortex Alertmanager are imported again. What the last import made is replaced, so change it there, not here.	每 5 分钟重新导入一个 Mimir 或 Cortex Alertmanager 的联络点、静默时段和路由。上次导入的内容会被替换，请在源端修改，不要在这里改。
+Alertmanager	Alertmanager
+None, do not import	无，不导入
+sent to {}	已发送到 {}
+Since	开始于
+Silenced	已静默
+Silence	静默
+Settings history | Zenith	设置历史 | Zenith
+Notification settings history	通知设置历史
+Contact points, policy trees, mute timings and templates as they were after each change. The last 100 are kept.	每次更改后的联络点、策略树、静默时段和模板。保留最近 100 条。
+Nothing was changed yet.	尚无任何更改。
+Saved	保存时间
+Contact points	联络点
+Named trees	命名策略树
+Mute timings	静默时段
+Templates	模板
+Restore	恢复
+Current	当前
+Yes, replace the current settings	是，替换当前设置
+New contact point	新建联络点
+Edit contact point	编辑联络点
+| Zenith	| Zenith
+Type	类型
+Show fields	显示字段
+A stored credential shows as hidden characters. Leave it to keep it, type to replace it.	已保存的凭据以隐藏字符显示。保持不变则保留，输入新值则替换。
+Do not send a message when the alert resolves	告警恢复时不发送消息
+Save contact point	保存联络点
+Contact points | Zenith	联络点 | Zenith
+No contact point yet, so alerts have nowhere to go.	还没有联络点，告警无处可发。
+Add one, then pick it in a rule or a notification policy.	请添加一个，然后在规则或通知策略中选择。
+An editor of this org can add one.	此组织的编辑者可以添加。
+Edit	编辑
+{} of {}	{} / {}
+Send test	发送测试
+to {} of {}	发给 {} / {}
+Delete	删除
+Yes, delete it	是，删除
+Add another destination to {}	向 {} 添加另一个目标
+New rule	新建规则
+Edit rule	编辑规则
+All alerts	所有告警
+Back to the rule	返回规则
+Preview	预览
+Past data	历史数据
+The alert state would not have changed.	告警状态不会发生变化。
+Time	时间
+Series	序列
+Change	变化
+{} to {}	{} 到 {}
+The queries returned nothing.	查询没有返回结果。
+Query	查询
+Value	值
+Result	结果
+Would alert	会触发告警
+Title	标题
+Queries and condition	查询与条件
+Each box is a query or an expression on an earlier box. Set a box to Not used to remove it.	每个框是一个查询，或对之前某个框的表达式。将框设为“不使用”即可删除。
+Source	来源
+Query, formula or input box. Profiles are written as type{labels}	查询、公式或输入框。性能剖析写作 type{labels}
+More of this query	此查询的更多选项
+Look back, or resample step, such as 10m	回看时间或重采样步长，例如 10m
+The window ends this long before now, empty for now	时间窗口在当前时间之前这么久结束，留空表示当前
+Expression settings	表达式设置
+Operation	运算
+Reduce with	归约方式
+Threshold is met when the value is	当值满足以下条件时达到阈值
+Threshold	阈值
+Second threshold, for ranges	第二个阈值，用于范围
+Recovery threshold, optional. Once firing, it recovers only past this	恢复阈值（可选）。触发后只有越过它才会恢复
+Second recovery threshold, for ranges	第二个恢复阈值，用于范围
+Condition: the box whose result raises the alert when it is not zero	条件：结果不为零时触发告警的框
+How far back to test	回测时间范围
+Last hour	最近 1 小时
+Last 6 hours	最近 6 小时
+Last day	最近 1 天
+Last 7 days	最近 7 天
+Test against past data	用历史数据测试
+Evaluation	评估
+Folder	文件夹
+Or save into a new folder with this name	或保存到以此命名的新文件夹
+Group. Rules of one group are checked together	分组。同组规则一起检查
+Check the group every	分组检查间隔
+As the group does now, 1 minute for a new group	沿用分组当前值，新分组为 1 分钟
+Wait this long before firing, such as 5m	触发前等待时间，例如 5m
+Keep firing this long after it recovers	恢复后继续保持触发的时间
+When there is no data	无数据时
+When the query fails	查询失败时
+Record the result as a metric instead of alerting	将结果记录为指标而不是告警
+Metric name. Leave empty for an alert rule	指标名称。告警规则请留空
+Store it in	存储到
+Notification	通知
+Contact point	联络点
+How this contact point is told. Used only with a contact point of the rule's own	此联络点的通知方式。仅用于规则自带的联络点
+Policy tree, used when the notification policies are followed	策略树，在遵循通知策略时使用
+Labels, one name=value per line	标签，每行一个 name=value
+Summary	摘要
+Runbook address	运行手册地址
+Other annotations, one name=value per line	其他注解，每行一个 name=value
+Dashboard uid of the panel this rule belongs to	此规则所属面板的仪表盘 UID
+Panel id	面板 ID
+Start paused	创建后暂停
+Save rule	保存规则
+Download as YAML	下载为 YAML
+Download for Terraform	下载用于 Terraform
+Export alerting | Zenith	导出告警 | Zenith
+Export	导出
+Import a Prometheus rule file	导入 Prometheus 规则文件
+Download the setup as a file. YAML and JSON files can be loaded again through provisioning, HCL is for Terraform. Credentials are left out.	将配置下载为文件。YAML 和 JSON 文件可通过配置预置重新加载，HCL 用于 Terraform。不包含凭据。
+Firing alerts | Zenith	触发中的告警 | Zenith
+Firing alerts	触发中的告警
+Label matcher	标签匹配器
+team="db"	team="db"
+Hide silenced	隐藏已静默
+Filter	筛选
+No firing alert matches.	没有匹配的触发中告警。
+Show all	显示全部
+Nothing fires right now. Alerts show up here when a rule's condition holds for its waiting time.	当前没有触发中的告警。规则条件持续超过等待时间后会显示在这里。
+Alertmanager configuration | Zenith	Alertmanager 配置 | Zenith
+Alertmanager configuration	Alertmanager 配置
+Global settings	全局设置
+Stored, leave empty to keep	已存储，留空则保留
+Save global settings	保存全局设置
+Jira receiver	Jira 接收器
+Receivers now: {}. A name in that list gets this Jira integration next to its others.	当前接收器：{}。填写列表中的名称会将此 Jira 集成添加到该接收器。
+Receiver name	接收器名称
+Jira address, empty for the global one	Jira 地址，留空使用全局值
+Project key	项目键
+Issue type	问题类型
+User	用户
+API token	API 令牌
+Save Jira receiver	保存 Jira 接收器
+Rule groups | Zenith	规则组 | Zenith
+Rule groups	规则组
+Required labels and annotations	必需的标签和注解
+No group yet. A group is made when you add a rule and name its group.	还没有规则组。添加规则并为分组命名即可创建。
+Runs one rule after another, recording rules first.	依次运行规则，记录规则优先。
+Check every, in seconds	检查间隔（秒）
+Save interval	保存间隔
+Run rules side by side	并行运行规则
+Run rules one after another	依次运行规则
+, group {}	，分组 {}
+Delete group	删除分组
+Yes, delete the group and its rules	是，删除该分组及其规则
+Checked every {} seconds.	每 {} 秒检查一次。
+Alert history | Zenith	告警历史 | Zenith
+Alert history	告警历史
+Rule	规则
+Any rule	任意规则
+Changed to	变为
+Any change	任意变化
+To {}	到 {}
+Label	标签
+host=db1	host=db1
+From	起始
+now-24h	now-24h
+To	结束
+now	now
+Group by	分组依据
+team, host	team, host
+Activity by group	按分组的活动
+Filled means at least one alert is firing, striped means pending. Only alerts that changed state in this time are counted.	实心表示至少一个告警正在触发，条纹表示等待中。仅统计本时段内状态发生变化的告警。
+{}, up to {} active at once	{}，最多同时 {} 个活动
+Timeline	时间线
+Filled means alerting, striped means pending. The table below says the same in words.	实心表示告警中，条纹表示等待中。下方表格以文字说明相同内容。
+No change of state	没有状态变化
+yet. It shows up here when an alert starts or stops.	告警开始或结束后会显示在这里。
+matches.	匹配。
+Labels	标签
+Was	原状态
+Became	新状态
+Deleted rule	规则已删除
+Only the newest 500 changes are listed. Narrow the time to see older ones.	仅列出最近 500 条变化。缩小时间范围可查看更早的记录。
+Import rules | Zenith	导入规则 | Zenith
+Import rules	导入规则
+Paste a Prometheus or Mimir rule file, its groups become rules in the folder you name. Or read the rules the data source evaluates itself, where each of its rule files becomes a folder. Folders are created when they do not exist, and nothing is imported when one rule cannot be.	粘贴 Prometheus 或 Mimir 规则文件：其分组会成为你指定文件夹中的规则。也可以读取数据源自身评估的规则，此时每个规则文件成为一个文件夹。缺失的文件夹会自动创建；只要有一条规则无法导入，就不会导入任何内容。
+Prometheus rules	Prometheus 规则
+The rules need a Prometheus or Loki data source to read from. Ask an admin to add one.	规则需要读取一个 Prometheus 或 Loki 数据源。请让管理员添加。
+Data source the rules read	规则读取的数据源
+Data source recorded metrics are written to	记录指标写入的数据源
+The same one	同一个
+Folder name	文件夹名称
+Rule file, YAML or JSON	规则文件，YAML 或 JSON
+Import paused, so nothing fires before you have looked	以暂停状态导入，确认前不会触发
+Import the file	导入文件
+Import from the data source	从数据源导入
+Receivers become contact points, time intervals become mute timings, and the route tree is put under your root policy. It takes only the alerts that carry the label below. Nothing existing is replaced, and nothing is imported when one part cannot be.	接收器变为联络点，时间区间变为静默时段，路由树挂在其根策略下。它只处理带有下方标签的告警。不会替换现有内容；只要有部分无法导入，就不会导入任何内容。
+Label that picks the imported policy	用于选中导入策略的标签
+source	source
+Its value	其值
+alertmanager	alertmanager
+Configuration, YAML	配置，YAML
+Import the configuration	导入配置
+Alerts | Zenith	告警 | Zenith
+Alerts	告警
+Deleted rules	已删除的规则
+Title or label	标题或标签
+State	状态
+Any folder	任意文件夹
+Kind of rule	规则类型
+Rules	规则
+No rule matches.	没有匹配的规则。
+Show all rules	显示所有规则
+No rule yet, so nothing can raise an alert. Add a rule to start watching.	还没有规则，因此不会产生告警。添加规则开始监控。
+No rule yet, so nothing can raise an alert. An editor of a folder can add one.	还没有规则，因此不会产生告警。文件夹的编辑者可以添加。
+every {}	每 {}
+Records a metric	记录指标
+Resume	恢复
+Pause	暂停
+Yes, delete this rule	是，删除此规则
+Firing now	正在触发
+Nothing fires right now.	当前没有触发中的告警。
+Notification policies | Zenith	通知策略 | Zenith
+Notification policies	通知策略
+Earlier versions of the notification settings	通知设置的历史版本
+Policy trees	策略树
+Default tree	默认树
+New tree	新建树
+Add tree	添加树
+Only alerts of rules that name the tree {} go through it.	只有指定了树 {} 的规则所产生的告警会经过它。
+An alert goes down the tree to the first policy whose matchers it meets. What a policy leaves open it takes from the one above.	告警沿树向下匹配到第一个满足匹配器的策略。策略未设置的项沿用上级。
+Policy, level {}	策略，层级 {}
+Every alert	所有告警
+Every remaining alert	所有其余告警
+inherited	继承
+Grouped by	分组依据
+Silent during	以下时段静默
+Sends only during	仅在以下时段发送
+After a match	匹配之后
+the policies below it in the list are tried too	还会尝试列表中位于其下的策略
+Add policy inside	在内部添加策略
+Move up	上移
+Move down	下移
+Yes, delete it and what is inside	是，连同内部内容一起删除
+Delete tree	删除树
+Yes, delete the tree {}	是，删除树 {}
+Reset all policies	重置所有策略
+Yes, go back to the default policy	是，恢复默认策略
+New policy	新建策略
+Edit policy	编辑策略
+Edit the top policy	编辑顶层策略
+Matchers, one per line, such as team="db". All of them must hold	匹配器，每行一个，例如 team="db"。须全部满足
+Same as the policy above	与上级策略相同
+Group by these labels, separated by commas. Empty inherits	按这些标签分组，以逗号分隔。留空则继承
+Wait before the first message, such as 30s. Empty inherits	首条消息前的等待时间，例如 30s。留空则继承
+Wait between messages about changes, such as 5m	变更消息之间的间隔，例如 5m
+Repeat an unchanged message every, such as 4h	无变化时重复发送的间隔，例如 4h
+Also try the policies below after this one matches	匹配后继续尝试下方策略
+Save policy	保存策略
+Rule requirements | Zenith	规则要求 | Zenith
+Rule requirements	规则要求
+An alert rule without these cannot be saved or imported. Rules already stored keep working.	缺少这些内容的告警规则无法保存或导入。已保存的规则继续运行。
+Required labels, separated by commas	必需标签，以逗号分隔
+team, severity	team, severity
+Required annotations, separated by commas	必需注解，以逗号分隔
+summary, runbook_url	summary, runbook_url
+Earlier versions	历史版本
+Alerts of this rule	此规则的告警
+A paused rule is not checked. Resume it to see alerts.	暂停的规则不会检查。恢复后才能看到告警。
+No alert yet. They appear after the first check.	还没有告警，首次检查后会显示。
+Queries	查询
+, this is the condition	，这是条件
+Label {}	标签 {}
+Annotation {}	注解 {}
+Notifications sent | Zenith	已发送通知 | Zenith
+Notifications sent	已发送通知
+Any contact point	任意联络点
+Outcome	结果
+Any outcome	任意结果
+Arrived	已送达
+Failed	失败
+Nothing was sent in the last 30 days. A message shows up here once an alert reaches a contact point.	最近 30 天未发送任何内容。告警到达联络点后会显示在这里。
+No message matches.	没有匹配的消息。
+{}, {} alert	{}，{} 个告警
+Only the newest 200 messages are listed. Filter to see older ones of one contact point.	仅列出最近 200 条消息。按联络点筛选可查看更早的记录。
+New silence	新建静默
+This silence has ended. Saving it with a later end starts it again.	此静默已结束。以更晚的结束时间保存即可重新开始。
+Matchers, one per line, such as team="db" or host=~"web.*"	匹配器，每行一个，例如 team="db" 或 host=~"web.*"
+Starts, UTC. Empty means now	开始时间（UTC），留空表示现在
+Ends, UTC. Empty uses the duration	结束时间（UTC），留空则使用时长
+Duration, such as 2h or 1d	时长，例如 2h 或 1d
+Why	原因
+Save silence	保存静默
+Show matching alerts	显示匹配的告警
+Firing alerts it matches now	当前匹配的触发中告警
+None. It still applies to alerts that start later.	无。之后开始的告警仍会适用。
+Silences | Zenith	静默 | Zenith
+Silences	静默
+No silence yet. A silence holds back notifications for matching alerts for a while, the rules keep being checked.	还没有静默。静默会在一段时间内抑制匹配告警的通知，规则仍会照常检查。
+to	至
+by {}	由 {}
+End now	立即结束
+, silence {}	，静默 {}
+New rule group	新建规则组
+Edit rule group	编辑规则组
+Namespace	命名空间
+Rule group, YAML	规则组，YAML
+Save group	保存分组
+Edit group	编辑分组
+Source rules | Zenith	数据源规则 | Zenith
+Source rules	数据源规则
+Rules that Prometheus, Mimir and Loki data sources evaluate themselves.	Prometheus、Mimir 和 Loki 数据源自行评估的规则。
+No Prometheus or Loki data source is open to you.	没有可供你使用的 Prometheus 或 Loki 数据源。
+New group	新建分组
+in {}	位于 {}
+No rule groups.	没有规则组。
+Keep a copy that Zenith evaluates	保留一份由 Zenith 评估的副本
+Every 5 minutes the rules of one data source are imported below a folder. Imported groups there that the source no longer has are removed, so use a folder only for this.	每 5 分钟将一个数据源的规则导入到某文件夹下。源端已不存在的导入分组会被删除，请使用专用文件夹。
+Last synced	上次同步
+Data source	数据源
+None, do not sync	无，不同步
+Alerting	告警
+New template	新建模板
+Template. Use it in a contact point field as	模板。在联络点字段中这样使用
+Save template	保存模板
+Message templates | Zenith	消息模板 | Zenith
+Message templates	消息模板
+No template yet. Contact points use a standard title and text.	还没有模板。联络点使用标准标题和正文。
+Add a template to write your own.	添加模板即可编写自己的内容。
+New mute timing	新建静默时段
+It mutes when any box matches. Inside a box every filled field must match, an empty field matches always.	任一框匹配即静默。框内所有已填写字段须同时匹配，空字段视为匹配。
+Another interval	另一个时间段
+Interval {}	时间段 {}
+This interval has no limit, so it mutes always.	此时间段没有限制，因此始终静默。
+Times, such as 00:00-09:00, 17:00-24:00	时间，例如 00:00-09:00, 17:00-24:00
+Weekdays, such as saturday, monday:friday	星期，例如 saturday, monday:friday
+Days of the month, such as 1:7 or -3:-1	日期，例如 1:7 或 -3:-1
+Months, such as may:august	月份，例如 may:august
+Years, such as 2026:2028	年份，例如 2026:2028
+Time zone, such as Asia/Jakarta. Empty means UTC	时区，例如 Asia/Jakarta。留空为 UTC
+Save mute timing	保存静默时段
+Mute timings | Zenith	静默时段 | Zenith
+No mute timing yet. Add one for nights or weekends, then pick it in a notification policy.	还没有静默时段。可为夜间或周末添加，然后在通知策略中选择。
+Versions of {}	{} 的版本
+No deleted rule is kept. A rule shows up here for 30 days after it is deleted, unless the server keeps them for another time.	没有保留已删除的规则。除非服务器设置了其他期限，规则删除后会在此保留 30 天。
+Deleted	删除时间
+Go back to this	恢复到此版本
+Zenith	Zenith
+Skip to content	跳到内容
+Main	主导航
+Switch org, current:	切换组织，当前：
+Dark theme	深色主题
+Bookmarks	书签
+Signed in as	当前登录
+Menu and bookmarks	菜单和书签
+Menu and bookmarks | Zenith	菜单和书签 | Zenith
+These choices are yours alone, in this org.	这些是你在此组织中的个人选择。
+Leave out of the menu	不在菜单中显示
+You can still open these pages through Find.	仍可通过搜索打开这些页面。
+Link under the menu	菜单下方的链接
+Unit: {}	单位：{}
+No data	无数据
+{} over the period	时段{}
+Trend of {} over the period	时段内 {} 的趋势
+{} of the period	时段的 {}
+at	时间
+No data for this period	此时段没有数据
+, bar chart	，柱状图
+, line chart	，折线图
+Threshold {}	阈值 {}
+Times in	时间时区
+UTC	UTC
+Hatched areas have no data.	斜线区域没有数据。
+Legend	图例
+no data	无数据
+Annotations ({})	注解（{}）
+Data table	数据表
+Category	类别
+Time (	时间（
+Chart samples | Zenith	图表示例 | Zenith
+Chart samples	图表示例
+Made-up readings that show how Zenith draws data. None of it comes from your systems.	展示 Zenith 绘图效果的虚构读数，不来自你的系统。
+Check a dashboard | Zenith	检查仪表盘 | Zenith
+Dashboards	仪表盘
+Check a dashboard	检查仪表盘
+See which metrics of a dashboard a Prometheus source does not have, before someone finds the empty panels.	在有人发现空面板之前，查看仪表盘中哪些指标是 Prometheus 数据源没有的。
+This needs a dashboard and a Prometheus source.	需要一个仪表盘和一个 Prometheus 数据源。
+Dashboard	仪表盘
+Check	检查
+{} of {} metrics are there	{} / {} 个指标存在
+No panel of this dashboard asks this source for anything.	此仪表盘没有面板查询该数据源。
+Every metric that {} queries name exists in {}. Metrics picked by a variable are not checked.	{} 个查询引用的指标在 {} 中都存在。由变量选择的指标不做检查。
+Panel	面板
+Missing in {}	{} 中缺失
+Panel {}	面板 {}
+Back to custom APIs	返回自定义 API
+/api/custom/apis/{}	/api/custom/apis/{}
+Kinds	类型
+No kind yet, so this API holds no objects.	还没有类型，因此此 API 没有对象。
+/api/custom/apis/{}/{}	/api/custom/apis/{}/{}
+Declare a kind	声明类型
+Kind, letters and digits, such as Runbook	类型，字母和数字，例如 Runbook
+Name in addresses, such as runbooks	地址中的名称，例如 runbooks
+Schema of spec, JSON Schema	spec 的模式，JSON Schema
+Declare kind	声明类型
+Save API	保存 API
+Remove this API	移除此 API
+Remove its kinds first.	请先移除其类型。
+Remove {}	移除 {}
+Remove API	移除 API
+Custom APIs | Zenith	自定义 API | Zenith
+An API groups kinds of objects. Each kind has a schema that its objects must fit.	API 是一组对象类型。每种类型都有其对象必须遵循的模式。
+No custom API yet.	还没有自定义 API。
+New API	新建 API
+Name in addresses: lower case letters, digits and -	地址中的名称：小写字母、数字和 -
+Declare API	声明 API
+Back to the API	返回 API
+Kind, letters and digits	类型，字母和数字
+Schema of spec, JSON Schema. Every stored object must fit it	spec 的模式，JSON Schema。所有存储的对象都必须符合
+Save kind	保存类型
+Remove this kind	移除此类型
+Delete its objects first.	请先删除其对象。
+Remove kind	移除类型
+Time range:	时间范围：
+Time range	时间范围
+Choose dates	选择日期
+From,	从
+Show	显示
+Refresh:	刷新：
+off	关
+Off	关
+Every {}	每 {}
+Views	视图
+shared	已共享
+Save what is shown as	将当前显示内容另存为
+Shared	共享
+Save view	保存视图
+Share	分享
+Link to this time range	指向此时间范围的链接
+Export as JSON	导出为 JSON
+Export in the version 2 schema	按版本 2 模式导出
+Diagnostics: queries, timings and errors	诊断：查询、耗时和错误
+Picture of the dashboard	仪表盘图片
+Snapshot of what is shown	当前显示内容的快照
+New alert rule from this panel	用此面板新建告警规则
+Picture of this panel	此面板的图片
+Embed this panel in a page on the same site	在同站页面中嵌入此面板
+Manage	管理
+Folder, name and removal	文件夹、名称和删除
+Add panel	添加面板
+Links	链接
+Variables	变量
+{}, filter {}	{}，过滤器 {}
+label=value	label=value
+Apply	应用
+Annotations	注解
+Annotations:	注解：
+on	开
+Draft: not listed for others yet.	草稿：尚未对他人列出。
+Publish	发布
+This dashboard was saved elsewhere.	此仪表盘已在别处保存。
+Reload to see it	重新加载查看
+Add this panel to	将此面板添加到
+Add to notebook	添加到笔记本
+How this panel is shown	此面板的显示方式
+Show as	显示为
+As saved	按保存方式
+Lines	折线
+Bars	柱状
+One value	单值
+Table	表格
+Below	下方
+Beside	侧边
+Hidden	隐藏
+Stacking	堆叠
+Added up	累加
+Share of the whole	占比
+Diagnostics of this panel	此面板的诊断
+Tabs	标签页
+Hidden by their rules:	按规则隐藏：
+Untitled panel	无标题面板
+Read at	读取时间
+, times in	，时间时区
+This dashboard has no panels yet.	此仪表盘还没有面板。
+Add one to see data here.	添加面板即可在此查看数据。
+New folder	新建文件夹
+Manage folder	管理文件夹
+New dashboard	新建仪表盘
+More about dashboards	仪表盘更多功能
+Playlists	播放列表
+Library panels	库面板
+Snapshots	快照
+Scopes	范围
+Import	导入
+Recently deleted	最近删除
+Find by title or panel	按标题或面板搜索
+Starred	已加星标
+, remove star from this folder	，取消此文件夹的星标
+Star	加星标
+this folder	此文件夹
+Shared variables of this folder	此文件夹的共享变量
+Alert rules of this folder	此文件夹的告警规则
+Library panels of this folder	此文件夹的库面板
+Tagged	带标签
+Folders	文件夹
+Recently viewed	最近查看
+All dashboards	所有仪表盘
+No dashboard matches.	没有匹配的仪表盘。
+No dashboards here yet.	这里还没有仪表盘。
+In	位于
+With the panel	含面板
+, remove star from {}	，取消 {} 的星标
+Only the first 200 are listed. Find by title to narrow them down.	仅列出前 200 个。按标题搜索可缩小范围。
+Edit panel	编辑面板
+Back to {}	返回 {}
+Save panel	保存面板
+More	更多
+Unlink from the library panel	取消与库面板的关联
+Save as a library panel	保存为库面板
+Remove panel	移除面板
+The panel is drawn here after Preview.	预览后面板会绘制在此。
+This panel follows a library panel. Its size and position are set here, what it shows comes from the library.	此面板跟随一个库面板。大小和位置在此设置，显示内容来自库。
+Text	文本
+Read the text as	文本解析方式
+None chosen	未选择
+{} (kept as it is)	{}（保持原样）
+Panel to borrow from	借用的面板
+Choose a panel	选择面板
+With its transformations	包含其转换
+Another query	另一个查询
+SQL expression {}	SQL 表达式 {}
+Query {}	查询 {}
+Source of query {}	查询 {} 的数据源
+Position	位置
+Add a copy	添加副本
+Add an SQL expression	添加 SQL 表达式
+SQL, reading the queries above as tables A, B and so on	SQL，将上方查询作为表 A、B 等读取
+Add query	添加查询
+Transformations	转换
+They change the query results in this order, before the panel draws them. Options without a box are a JSON object.	在面板绘制前按此顺序转换查询结果。没有输入框的选项使用 JSON 对象。
+Add a transformation	添加转换
+Transformation {}	转换 {}
+Action	操作
+None	无
+Other options, as JSON	其他选项（JSON）
+Switched off	已停用
+Panel options	面板选项
+Follow a library panel	跟随库面板
+No, set it up below	否，在下方设置
+Closed when the dashboard opens	打开仪表盘时收起
+Unit, such as ms, percent or bytes	单位，例如 ms、percent 或 bytes
+Size and position	大小和位置
+The grid is 24 columns wide and its rows are 30 pixels high. Panels move up into free space. On narrow screens they follow each other in reading order.	网格宽 24 列，行高 30 像素。面板会向上填补空位。在窄屏上按阅读顺序依次排列。
+Width in columns	宽度（列）
+Height in rows	高度（行）
+Grow to fit what it shows	随内容增高
+Starts at column	起始列
+Starts at row	起始行
+Tab	标签页
+Panels with the same tab name share a tab. Leave it empty to show the panel on every tab.	标签页名称相同的面板位于同一标签页。留空则在所有标签页显示。
+Relative time, such as 1h	相对时间，例如 1h
+Shift into the past, such as 1d	时间前移，例如 1d
+Do not say so on the panel	不在面板上注明
+Show or hide	显示或隐藏
+This panel	此面板
+is always shown	始终显示
+is shown when	在以下情况显示
+is hidden when	在以下情况隐藏
+Matching	匹配方式
+every rule below	满足以下全部规则
+any rule below	满足以下任一规则
+Variable	变量
+Comparison	比较
+equals	等于
+does not equal	不等于
+matches pattern	匹配模式
+does not match pattern	不匹配模式
+Time range is at most, such as 7d	时间范围不超过，例如 7d
+Query results	查询结果
+are not checked	不检查
+have data	有数据
+are empty	为空
+This panel has a show or hide rule with several items of one kind. Change it in the dashboard JSON.	此面板的显示规则含有多个同类项。请在仪表盘 JSON 中修改。
+Go to Now	跳到现在
+Explore | Zenith	Explore | Zenith
+Explore	Explore
+Browse metric names	浏览指标名称
+Browse logs	浏览日志
+Saved queries	已保存查询
+Notebooks	笔记本
+No source to ask yet. An editor adds one first, on the Sources page or through the data source API.	还没有可查询的数据源。编辑者可在数据源页面或通过数据源 API 添加。
+Run query	运行查询
+Trace	链路
+Started	开始
+Duration	耗时
+Searching	搜索中
+Save this query	保存此查询
+Share with this org	与此组织共享
+Save query	保存查询
+Add to a dashboard	添加到仪表盘
+Panel title	面板标题
+Your earlier queries	你的历史查询
+Starred only	仅星标
+Nothing starred yet. Star a query to keep it at hand.	还没有星标查询。给查询加星标即可随时使用。
+Queries you run appear here.	运行过的查询会显示在这里。
+(empty query)	（空查询）
+, remove star	，取消星标
+Forget	忘记
+Metric names | Zenith	指标名称 | Zenith
+Back to Explore	返回 Explore
+Metric names	指标名称
+No Prometheus source to ask. Add one under Sources.	没有可查询的 Prometheus 数据源。请在数据源中添加。
+Name holds	名称包含
+Narrow the names	缩小名称范围
+Prefixes	前缀
+Has the label	带有标签
+No metric name matches.	没有匹配的指标名称。
+{} of {} names.	{} / {} 个名称。
+Searching older traces	正在搜索更早的链路
+Find | Zenith	搜索 | Zenith
+Name or tag	名称或标签
+Dashboards, folders, alert rules, sources and pages. Press Ctrl K or Command K on any page to come here.	仪表盘、文件夹、告警规则、数据源和页面。在任意页面按 Ctrl K 或 Command K 即可来到这里。
+Nothing has “{}” in its name.	没有名称包含“{}”的内容。
+Manage {} | Zenith	管理 {} | Zenith
+Manage {}	管理 {}
+Back to folder	返回文件夹
+New folder inside this one	在其中新建文件夹
+Rename	重命名
+Inside	位置
+No folder	无文件夹
+Move folder	移动文件夹
+Delete folder	删除文件夹
+It holds {} dashboards and {} folders. Deleted dashboards stay in	其中有 {} 个仪表盘和 {} 个文件夹。删除的仪表盘会在
+for 30 days, folders do not.	中保留 30 天，文件夹不保留。
+Delete the dashboards inside too	同时删除其中的仪表盘
+I want to delete {}	我确定要删除 {}
+New folder | Zenith	新建文件夹 | Zenith
+Create folder	创建文件夹
+(view only)	（只读）
+Repositories | Zenith	仓库 | Zenith
+Dashboard files of a Git repository, read on a schedule. The repository wins: a change made here is overwritten when the file differs. A dashboard it created is deleted when its file is gone, and can be restored for 30 days.	按计划读取 Git 仓库中的仪表盘文件。以仓库为准：当文件内容不同时，此处的修改会被覆盖。由仓库创建的仪表盘在文件消失后会被删除，30 天内可恢复。
+No repository is read yet. Add one below.	还没有读取任何仓库，请在下方添加。
+Every {} minutes	每 {} 分钟
+Path {}	路径 {}
+Into {}	到 {}
+Read {}: {}	读取于 {}：{}
+Not read yet.	尚未读取。
+Read now	立即读取
+Stop reading	停止读取
+Add a repository	添加仓库
+Kind	类型
+Git address ending in .git, or an archive address to read only	以 .git 结尾的 Git 地址，或归档文件地址，只读
+GitHub repository, read and write	GitHub 仓库，可读写
+Folder of the server, superadmin only	服务器上的文件夹，仅超级管理员
+Address of the repository or .tar.gz archive, or the folder name	仓库或 .tar.gz 归档的地址，或文件夹名称
+https://codeload.github.com/team/boards/tar.gz/refs/heads/main	https://codeload.github.com/team/boards/tar.gz/refs/heads/main
+Branch of a repository	仓库分支
+main	main
+Access token, for a private repository	访问令牌，用于私有仓库
+Folder in the repository	仓库内文件夹
+Empty for all of it	留空表示全部
+Put dashboards into the folder	仪表盘放入文件夹
+Empty for the top level	留空表示顶层
+Read every, in minutes	读取间隔（分钟）
+Add	添加
+Menu of	菜单：
+this panel	此面板
+View alone	单独查看
+Broken now | Zenith	当前故障 | Zenith
+Broken now	当前故障
+See the rules that are checked	查看被检查的规则
+Nothing in {} is being watched yet	{} 中还没有任何监控
+When alert rules run, each failure is listed here with when it started and where to look.	告警规则运行后，每个故障会连同开始时间和排查位置列在这里。
+Until then, an empty list does not mean all is well.	在此之前，空列表并不代表一切正常。
+Recently deleted | Zenith	最近删除 | Zenith
+A deleted dashboard stays here for 30 days. Its history comes back with it, its stars, public link and annotations do not.	删除的仪表盘在此保留 30 天。恢复时历史会一并恢复，星标、公开链接和注解不会。
+Nothing here. A dashboard you delete shows up on this page.	这里没有内容。你删除的仪表盘会出现在此页。
+Deleted {}	删除于 {}
+Days left: {}	剩余天数：{}
+Delete for good	永久删除
+Delete {}, there is no way back	永久删除 {}，无法撤销
+Import dashboard | Zenith	导入仪表盘 | Zenith
+Import a dashboard	导入仪表盘
+Dashboard JSON	仪表盘 JSON
+This file was exported with placeholders. Choose the source for each.	此文件导出时带有占位符。请为每个占位符选择数据源。
+Replace a dashboard with the same uid or title	替换 UID 或标题相同的仪表盘
+Library panels | Zenith	库面板 | Zenith
+Shared variables	共享变量
+No library panels yet. A library panel is one panel shared by several dashboards.	还没有库面板。库面板是多个仪表盘共用的面板。
+In {}	位于 {}
+Dashboards using it: {}	使用它的仪表盘：{}
+Rename or delete	重命名或删除
+{} | {} | Zenith	{} | {} | Zenith
+Playlist	播放列表
+{} of {}, {} seconds each	{} / {}，每个 {} 秒
+Previous	上一个
+Next	下一个
+Stop	停止
+Back to playlists	返回播放列表
+Play	播放
+Time on each dashboard, such as 30s or 5m	每个仪表盘停留时间，例如 30s 或 5m
+Save playlist	保存播放列表
+Delete this playlist	删除此播放列表
+Delete playlist	删除播放列表
+Dashboards in order, one per line: a uid, or tag:name	按顺序列出仪表盘，每行一个：UID 或 tag:name
+Dashboard uids	仪表盘 UID
+Playlists | Zenith	播放列表 | Zenith
+No playlists yet. A playlist shows dashboards one after another, for a screen on the wall.	还没有播放列表。播放列表在大屏上依次展示仪表盘。
+New playlist	新建播放列表
+Create playlist	创建播放列表
+Profile | Zenith	个人资料 | Zenith
+Profile	个人资料
+{}, {}. Your name and email come from Orbit.	{}，{}。姓名和邮箱来自 Orbit。
+Switch	切换
+You are in no team of this org.	你不在此组织的任何团队中。
+Preferences	偏好设置
+Save preferences	保存偏好
+{} used,	已用 {}，
+no limit	不限
+limit {}	上限 {}
+Public links | Zenith	公开链接 | Zenith
+Public links	公开链接
+A public link lets someone without an account read one dashboard. Visitors never see its queries.	公开链接让没有账号的人查看仪表盘。访问者看不到查询。
+No dashboard is public.	没有公开的仪表盘。
+Open to anyone with the link	任何持有链接的人均可访问
+Paused	已暂停
+Delete link	删除链接
+Make public	设为公开
+Create link	创建链接
+Snapshot | Zenith	快照 | Zenith
+Back to snapshots	返回快照
+Taken {}. This is the stored copy, it does not change with the dashboard.	拍摄于 {}。这是存储的副本，不随仪表盘变化。
+Delete this snapshot	删除此快照
+Delete it	删除
+Delete snapshot	删除快照
+Snapshots | Zenith	快照 | Zenith
+No snapshots yet. A snapshot is a copy of a dashboard as it was, made from the Share menu of a dashboard.	还没有快照。快照是仪表盘当时状态的副本，可从其分享菜单创建。
+Unnamed snapshot	未命名快照
+Taken {}	拍摄于 {}
+(opens in a new tab)	（在新标签页打开）
+Logs | Zenith	日志 | Zenith
+Logs	日志
+No Loki source to ask. Add one under Sources.	没有可查询的 Loki 数据源。请在数据源中添加。
+Another label	另一个标签
+level=error	level=error
+Value holds	值包含
+Line holds	行包含
+Other values	其他值
+Open in Explore	在 Explore 中打开
+No lines in this time range.	此时间范围内没有日志行。
+{} of {} values of {}.	{3} 的值：{1} / {2}。
+Logs settings | Zenith	日志设置 | Zenith
+Logs settings	日志设置
+For you	仅对你
+Labels shown as columns	作为列显示的标签
+level, trace_id	level, trace_id
+Wrap long lines	长行换行
+Lay out JSON lines	格式化 JSON 行
+Save for me	为我保存
+For this org	对此组织
+Labels to start with, one per line, and the values to list first	起始标签，每行一个，以及优先列出的值
+service_name: api, web	service_name: api, web
+Columns for lines with these labels, one set per line	带这些标签的行的列，每行一组
+service_name=api: level, trace_id	service_name=api: level, trace_id
+Columns for all other lines	其他行的列
+Save for everyone	为所有人保存
+Back to dashboard	返回仪表盘
+Add to starred	加星标
+Remove from starred	取消星标
+Tags, separated by commas	标签，以逗号分隔
+Save tags	保存标签
+Move dashboard	移动仪表盘
+Short link:	短链接：
+Make a short link	创建短链接
+New annotation	新建注解
+Its tags, separated by commas	其标签，以逗号分隔
+When, in UTC. Empty is now.	时间（UTC），留空为现在。
+Add annotation	添加注解
+annotation {}	注解 {}
+Delete dashboard	删除仪表盘
+It stays in	它会在
+for 30 days.	中保留 30 天。
+New dashboard | Zenith	新建仪表盘 | Zenith
+Keep as a draft, out of lists and search until published	保留为草稿，发布前不出现在列表和搜索中
+Create	创建
+Or start from a ready-made one	或从现成模板开始
+on {}	到 {}
+{} Uses {}.	{} 使用 {}。
+All notebooks	所有笔记本
+Edit notebook	编辑笔记本
+Cell {}, {}	单元格 {}，{}
+Code	代码
+Markdown	Markdown
+Folded when read	阅读时折叠
+Remove cell {}	移除单元格 {}
+Add text	添加文本
+Add code	添加代码
+Save and read	保存并阅读
+Delete this notebook	删除此笔记本
+This notebook is empty.	此笔记本为空。
+Nothing to run: the query is empty or its source is not open to you.	没有可运行的内容：查询为空，或数据源对你不可用。
+Comments ({})	评论（{}）
+Remove comment	移除评论
+Comment	评论
+Add comment	添加评论
+Notebooks | Zenith	笔记本 | Zenith
+No notebooks yet. A notebook mixes notes and queries on one page, for example to work through an incident.	还没有笔记本。笔记本在同一页面混合记录和查询，例如用于排查故障。
+New notebook	新建笔记本
+alerts, open the alert list	个告警，打开告警列表
+alerts match	个告警匹配
+No alerts match this panel	没有匹配此面板的告警
+alerts	个告警
+More groups exist than this panel shows.	分组数超过此面板显示的数量。
+Alerts: {}	告警：{}
+Showing the first {}. More exist.	显示前 {} 个，还有更多。
+More rules match than this panel shows.	匹配的规则超过此面板显示的数量。
+No annotations match this panel	没有匹配此面板的注解
+More annotations match than this panel shows.	匹配的注解超过此面板显示的数量。
+{} elements, listed in the table below.	{} 个元素，列于下方表格。
+Only the first 100 elements are drawn.	仅绘制前 100 个元素。
+Element	元素
+Shows	显示内容
+Connects to	连接到
+Canvas elements	画布元素
+With a pointer, drag an element to move it or its corner to resize it. With a keyboard, use the number boxes. Changes apply when the panel is saved or previewed. Elements inside frames move with their frame.	使用指针时拖动元素可移动，拖动角可调整大小。使用键盘时请用数字框。保存或预览面板后生效。框架内的元素随框架移动。
+Add an element	添加元素
+Nothing	无
+Fixed text	固定文本
+Or the column or series to show	或要显示的列或序列
+Picture address, for images and icons	图片地址，用于图片和图标
+Top	顶部
+Width	宽度
+Height	高度
+Connects to, names separated by commas	连接到，名称以逗号分隔
+Order, higher is drawn over lower	层级，数值大的绘制在上层
+This list is set to show nothing. Turn on starred or search in the panel.	此列表设置为不显示任何内容。请在面板中开启星标或搜索。
+No dashboards	没有仪表盘
+More dashboards match than this panel shows.	匹配的仪表盘超过此面板显示的数量。
+This panel fails on purpose, to test how errors look.	此面板故意失败，用于测试错误显示效果。
+Watching the browser needs script.	监视浏览器需要脚本。
+From {} to {} UTC. Results: {}.	{} 至 {} UTC。结果：{}。
+Column	列
+Values	值
+First values	首批值
+Cut short: only the first 20 results or 20000 characters are shown.	已截断：仅显示前 20 条结果或 20000 个字符。
+Options of this kind	此类型的选项
+No profile for this period	此时段没有性能剖析
+Each box is a function, under the one that called it. The table lists where time went.	每个框是一个函数，位于调用者下方。表格显示时间消耗在哪里。
+Compared with the second profile: a solid thick edge grew, a dashed edge shrank.	与第二个剖析比较：粗实线边框表示增加，虚线边框表示减少。
+The profile is larger than can be drawn.	剖析过大，无法绘制。
+Boxes under 0.2% are not drawn.	小于 0.2% 的框不绘制。
+Functions by own time	按自身耗时排列的函数
+Function	函数
+Own	自身
+Total	总计
+Share in second	第二个中的占比
+Functions not listed: {}.	未列出的函数：{}。
+World map with {} places, listed in the table below.	包含 {} 个地点的世界地图，列于下方表格。
+Night at the end of the range	时间范围末尾的夜间区域
+Map: {}.	地图：{}。
+Without script the tiles cover the saved view only.	没有脚本时，瓦片仅覆盖已保存的视图。
+The saved view is about {} km wide at its middle.	已保存视图中部宽约 {} 公里。
+Use this view in the variable {}	在变量 {} 中使用此视图
+Not on the map: {}. Their position or country is not known.	不在地图上：{}。位置或国家未知。
+No places for this period. The query needs latitude and longitude, a geohash, or a country.	此时段没有地点。查询需要纬度和经度、geohash 或国家。
+Only the first 500 places are drawn.	仅绘制前 500 个地点。
+Latitude	纬度
+Longitude	经度
+Layer	图层
+Channel {}	频道 {}
+Waiting for messages	等待消息
+Messages	消息
+Message to publish	要发布的消息
+Live messages need script in the browser.	实时消息需要浏览器脚本。
+No channel yet. Choose a stream or a dashboard in the panel.	还没有频道。请在面板中选择数据流或仪表盘。
+Download these lines	下载这些行
+Severity	严重级别
+Line	行
+Link to this line	指向此行的链接
+Only the newest 500 lines are shown.	仅显示最近 500 行。
+Label columns left out: {}.	省略的标签列：{}。
+The feed has no entries	订阅源没有条目
+Picture	图片
+The feed has more entries. The first 20 are shown.	订阅源还有更多条目，显示前 20 条。
+No nodes to draw. The query needs columns id, or source and target.	没有可绘制的节点。查询需要 id 列，或 source 和 target 列。
+{} nodes and {} links, listed in the tables below.	{} 个节点和 {} 条连线，列于下方表格。
+{} to {} {}	{} 到 {} {}
+Only 100 nodes and 300 links are drawn.	仅绘制 100 个节点和 300 条连线。
+Data tables	数据表
+Node	节点
+About	简介
+Main value	主要值
+Second value	次要值
+Shares	组成部分
+Series {} to {}	序列 {} 到 {}
+Only the latest 60 readings are shown.	仅显示最近 60 个读数。
+Only the first 50 series are shown.	仅显示前 50 个序列。
+{} spans, {} ms	{} 个 span，{} ms
+No trace to draw. Query one trace by its id.	没有可绘制的链路。请按 ID 查询一条链路。
+{} ms	{} ms
+Critical path	关键路径
+Matches the filter	匹配过滤器
+Starts after	开始偏移
+Logs of {} for this trace	此链路的 {} 日志
+Only the first 500 spans are drawn.	仅绘制前 500 个 span。
+Thresholds at	阈值位于
+Scale from {} to {}.	刻度从 {} 到 {}。
+Slices run clockwise from the top in the order listed.	扇区从顶部起按所列顺序顺时针排列。
+How many readings fall in each step. The data table lists them.	落入各区间的读数个数，列于数据表。
+{} readings from {}	{2} 起的 {1} 个读数
+Up to	至
+Readings	读数
+What the strengths stand for	深浅含义
+Darker means higher. Hatched cells have no data.	颜色越深数值越大。斜线单元格没有数据。
+Exemplars (◆ on the map)	示例（地图上的 ◆）
+Exemplar	示例
+(fits no cell)	（不属于任何单元格）
+Lines containing	包含以下内容的行
+Search	查找
+Only lines with	仅包含以下内容的行
+Show all labels	显示所有标签
+Common labels:	公共标签：
+No line contains that	没有包含它的行
+Fields	字段
+Shown:	已显示：
+{} times	{} 次
+Details	详情
+Only lines with this	仅含此项的行
+Who has access	谁有访问权限
+Who	对象
+(from the folder above)	（来自上级文件夹）
+Access of {}	{} 的访问权限
+Nobody	无人
+With access	有访问权限
+Save access	保存访问权限
+All reports	所有报告
+The report was sent.	报告已发送。
+Send it now	立即发送
+Goes to the saved recipients, with the data as it is now.	按当前数据发送给已保存的收件人。
+Delete this report	删除此报告
+Dashboards, 1 to 10	仪表盘，1 到 10 个
+There is no dashboard to report yet.	还没有可用于报告的仪表盘。
+Variables of {}	{} 的变量
+name=value&name=other, empty keeps the dashboard's own	name=value&name=other，留空沿用仪表盘设置
+Data from	数据起始
+now-24h, empty for the dashboard's own range	now-24h，留空沿用仪表盘时间范围
+Data to	数据截止
+Send to	发送给
+Mail addresses, separated by commas	邮箱地址，以逗号分隔
+Replies go to	回复发往
+Subject	主题
+The name of the report	报告名称
+Message	正文
+Attach	附件
+PDF	PDF
+CSV	CSV
+A picture of each dashboard, PNG	每个仪表盘的图片，PNG
+A link to each dashboard	每个仪表盘的链接
+PDF page	PDF 页面
+Upright	纵向
+Wide	横向
+Send by itself	自动发送
+For "Every so often": how many	“每隔一段时间”时：间隔数
+of	单位
+First send	首次发送
+Stop after	停止时间
+Time zone of these times	这些时间的时区
+UTC, or for example Asia/Jakarta	UTC，或例如 Asia/Jakarta
+Skip Saturdays and Sundays	跳过周六和周日
+A monthly report goes out on the last day of the month	月报在当月最后一天发送
+Reports | Zenith	报告 | Zenith
+No reports yet. A report mails the data of chosen dashboards to chosen people.	还没有报告。报告将选定仪表盘的数据通过邮件发给选定人员。
+Sends: {}	发送：{}
+New report	新建报告
+What every PDF shows	每个 PDF 显示的内容
+The dashboard title before each panel title	在每个面板标题前显示仪表盘标题
+The time range of the data	数据时间范围
+Results	结果
+{} contains	{} 包含
+Query result	查询结果
+(up)	（上涨）
+(down)	（下跌）
+Trend, latest {}	趋势，最新 {}
+{} more rows are left out.	另有 {} 行未显示。
+No rows	没有行
+Page {} of {}	第 {} / {} 页
+Showing the first 500 of {} rows.	显示 {} 行中的前 500 行。
+Saved queries | Zenith	已保存查询 | Zenith
+Every source	所有数据源
+No saved queries yet. Run a query in	还没有保存的查询。请在
+, then save it under its result.	中运行查询，并在结果下方保存。
+No saved query matches.	没有匹配的已保存查询。
+only for you	仅自己
+shared by you	由你共享
+shared by {}	由 {} 共享
+Delete query	删除查询
+Only the first 200 are listed. Find narrows them down.	仅列出前 200 条。搜索可缩小范围。
+None belong to it yet. The scope can still be chosen on any dashboard.	还没有内容属于它。仍可在任意仪表盘上选择该范围。
+Change this scope	修改此范围
+Save scope	保存范围
+Delete scope	删除范围
+Listed under	归类于
+Region	区域
+Label filters, one per line	标签过滤器，每行一个
+env=prod	env=prod
+Added to every Prometheus and Loki query. Use = and !=, or =~ and !~ for a pattern.	添加到每个 Prometheus 和 Loki 查询。使用 = 和 !=，模式匹配用 =~ 和 !~。
+Use it wherever nobody chose a scope	在未选择范围处使用它
+Other links, one per line	其他链接，每行一个
+Runbook | https://example.com/runbook	Runbook | https://example.com/runbook
+Dashboards that belong to it	属于它的仪表盘
+Scope	范围
+Not chosen	未选择
+Scopes | Zenith	范围 | Zenith
+A scope names a part of what you watch, such as a region or a service. Choose one on a dashboard or in Explore, and every Prometheus and Loki query keeps to it.	范围为监控对象的某一部分命名，例如区域或服务。在仪表盘或 Explore 中选择后，所有 Prometheus 和 Loki 查询都限定于它。
+No scopes yet.	还没有范围。
+No scope matches.	没有匹配的范围。
+Default	默认
+New scope	新建范围
+Create scope	创建范围
+Secrets | Zenith	密钥 | Zenith
+A secure value is written once and never shown. Put	安全值写入一次后不再显示。将
+in a secret field of a data source or contact point to use it.	填入数据源或联络点的机密字段即可使用。
+Secure values	安全值
+No secure value yet. Add one below.	还没有安全值，请在下方添加。
+Version {}	版本 {}
+at {}	于 {}
+Add or change a secure value	添加或修改安全值
+Kept in	存放于
+Or where it already is in the keeper, instead of a value	或填写它在保管库中的现有位置，代替值
+team/database#password	team/database#password
+Change the one of this name	修改同名项
+Keepers	保管器
+Values are kept by Zenith. Add a Vault or AWS Secrets Manager to keep them there.	值由 Zenith 保存。添加 Vault 或 AWS Secrets Manager 可改为存放在那里。
+AWS Secrets Manager	AWS Secrets Manager
+Mount {}	挂载 {}
+Test	测试
+Add a Vault keeper	添加 Vault 保管器
+Address of Vault	Vault 地址
+https://vault.example.com:8200	https://vault.example.com:8200
+KV version 2 mount	KV 版本 2 挂载
+secret	secret
+Token	令牌
+Add an AWS Secrets Manager keeper	添加 AWS Secrets Manager 保管器
+eu-west-1	eu-west-1
+Access key ID	访问密钥 ID
+Secret access key	秘密访问密钥
+Role to assume, optional	要代入的角色，可选
+arn:aws:iam::123456789012:role/zenith	arn:aws:iam::123456789012:role/zenith
+External ID of the role, optional	角色外部 ID，可选
+KMS key for new secrets, optional	新密钥的 KMS 密钥，可选
+Another endpoint, optional	其他端点，可选
+Settings of {} | Zenith	{} 的设置 | Zenith
+Settings of {}	{} 的设置
+Folder and access	文件夹和访问权限
+What changed (optional)	更改内容（可选）
+Dashboard as JSON	仪表盘 JSON
+Save JSON	保存 JSON
+Version {} is current. Times are UTC.	当前为版本 {}。时间为 UTC。
+Versions	版本
+Version	版本
+By	修改人
+Note	备注
+Actions	操作
+Compare	比较
+version {}	版本 {}
+Only the newest 1000 versions are listed.	仅列出最近 1000 个版本。
+From version {} to {}	从版本 {} 到 {}
+Nothing differs.	没有差异。
+Differences	差异
+Setting	设置
+Before	之前
+After	之后
+Nothing here yet.	这里还没有内容。
+The query boxes follow the data source. Save once after choosing it.	查询框随数据源变化。选择后请先保存一次。
+New snapshot | Zenith	新建快照 | Zenith
+New snapshot	新建快照
+A snapshot keeps the panels as they look now, with the data they show. Queries and variables are not kept.	快照保留当前面板及其显示的数据，不保留查询和变量。
+Snapshot made.	快照已创建。
+Open the snapshot	打开快照
+Keep this link to delete it later:	保留此链接以便日后删除：
+Make snapshot	创建快照
+Open the dashboard	打开仪表盘
+Sources | Zenith	数据源 | Zenith
+Sources	数据源
+Add source	添加数据源
+Correlations between sources	数据源之间的关联
+No sources yet, so there is nothing to chart.	还没有数据源，因此没有可绘制的内容。
+Add the server that holds your metrics, logs or rows.	添加保存指标、日志或数据行的服务器。
+Correlations | Zenith	关联 | Zenith
+Back to sources	返回数据源
+Correlations	关联
+A correlation turns a field in one source's results into a link to a query in another source, or to a web address.	关联将一个数据源结果中的字段变成指向另一数据源查询或网址的链接。
+No correlations yet.	还没有关联。
+Add a source first.	请先添加数据源。
+From {}	来自 {}
+, field {},	，字段 {}，
+a web address	网址
+Set by a provisioning file, change it there.	由配置预置文件设定，请在那里修改。
+Link text	链接文字
+Field that becomes the link	成为链接的字段
+Web address	网址
+Query to run	要运行的查询
+Add a correlation	添加关联
+Results from	结果来源
+Opens	打开
+A query in another source	另一数据源中的查询
+A web address	网址
+Source the query runs on	运行查询的数据源
+Query or web address	查询或网址
+Add correlation	添加关联
+{}, uid	{}, uid
+Saved.	已保存。
+Saved, but the test failed.	已保存，但测试失败。
+Your role can read this source. An editor can change it.	你的角色可以读取此数据源，编辑者可以修改。
+Use for new panels	用于新面板
+Address, such as http://prometheus:9090	地址，例如 http://prometheus:9090
+Endpoint, only for a private endpoint or an emulator	端点，仅用于专用端点或模拟器
+Host and port, such as db.internal:5432	主机和端口，例如 db.internal:5432
+Database	数据库
+User, one that can only read	用户名，请使用只读账号
+Password	密码
+Stored, leave empty to keep it	已存储，留空则保留
+Encrypt the connection	加密连接
+Sign in with a user and password	使用用户名和密码登录
+Extra request headers	额外的请求头
+Values are stored encrypted. Empty a name to remove that header.	值以加密方式存储。清空名称即可移除该请求头。
+New header name	新请求头名称
+Header name	请求头名称
+New header value	新请求头的值
+Value of {}	{} 的值
+TLS	TLS
+Accept any server certificate	接受任意服务器证书
+Trust one more certificate authority	信任额外的证书颁发机构
+Authority certificate, PEM	颁发机构证书，PEM
+, stored, leave empty to keep it	，已存储，留空则保留
+Sign in with a client certificate	使用客户端证书登录
+Client certificate, PEM	客户端证书，PEM
+Client key, PEM	客户端私钥，PEM
+SOCKS proxy sign-in	SOCKS 代理登录
+Proxy user, the source uid when empty	代理用户，留空使用数据源 UID
+Proxy password	代理密码
+To change the address, type the stored passwords, keys and header values again.	修改地址时，请重新输入已存储的密码、密钥和请求头值。
+Save and test	保存并测试
+Build a dashboard from this source	用此数据源创建仪表盘
+Remove this source	移除此数据源
+Panels and alert rules that read it stop working. Stored passwords are deleted.	读取它的面板和告警规则将停止工作。已存储的密码会被删除。
+Remove source	移除数据源
+Add source | Zenith	添加数据源 | Zenith
+What should Zenith read?	Zenith 应读取什么？
+New variable	新建变量
+All shared variables	所有共享变量
+Name, used in queries as $name	名称，在查询中写作 $name
+Query or values	查询或值
+label_values(up, job), or values separated by commas, or a source type	label_values(up, job)、以逗号分隔的值，或数据源类型
+Data source to ask	要查询的数据源
+The default source	默认数据源
+Several values can be picked	可选择多个值
+Offer All	提供“全部”选项
+Show on every dashboard in this folder. With no folder, on every dashboard.	在此文件夹的所有仪表盘上显示。无文件夹时在所有仪表盘上显示。
+Delete this variable	删除此变量
+Shared variables | Zenith	共享变量 | Zenith
+No shared variables yet. A shared variable is defined once and used by several dashboards.	还没有共享变量。共享变量定义一次，供多个仪表盘使用。
+The same variable in several dashboards	多个仪表盘中的相同变量
+Share it	共享
+Files	文件
+Pictures and other files that panels can show.	面板可显示的图片和其他文件。
+Banner	横幅
+A message above every page of this org.	显示在此组织每个页面顶部的消息。
+Banner | Zenith	横幅 | Zenith
+Everyone in this org sees it above each page. Leave it empty to show none.	组织内所有人会在每页顶部看到。留空则不显示。
+Message, Markdown	消息，Markdown
+People can close it until it changes	可关闭，直到内容变化
+Announcement	公告
+Close	关闭
+Scheduled report of this view	此视图的定时报告
+More ways to explore	更多探索方式
+Download the lines:	下载日志行：
+Files | Zenith	文件 | Zenith
+Pictures and other files of this org. A panel takes a picture by its address, such as /files/ and its id.	此组织的图片和其他文件。面板通过地址使用图片，即 /files/ 加 ID。
+File, at most 1 MiB	文件，最大 1 MiB
+Upload	上传
+No files yet.	还没有文件。
+{} bytes	{} 字节
+Alerts sent to you	发给你的告警
+Open to the invited addresses	向受邀地址开放
+Invite by address	按邮箱邀请
+Only invited addresses may open it, by a link sent to them	仅受邀地址可通过发给他们的链接打开
+Addresses, one per line	地址，每行一个
+Save addresses	保存地址
+Confirm	确认
+deleting the link of {}	删除 {} 的链接
+Keep as a template	保留为模板
+Editors of this org can start new dashboards from it, with its panels and queries.	此组织的编辑者可以用它创建带相同面板和查询的新仪表盘。
+Keep as template	保留为模板
+Start from	起始内容
+An empty dashboard	空白仪表盘
+Templates of this org	此组织的模板
+Stronger colour means higher. Hatched cells have no data.	颜色越深数值越大。斜线单元格没有数据。
+Alerts sent to you | Zenith	发给你的告警 | Zenith
+The latest mail that this org's email contact points sent to your address. Records are kept for 30 days.	此组织的邮件联络点发到你邮箱的最新邮件。记录保留 30 天。
+Nothing was sent to you. An email contact point with your address would show here.	没有发给你的内容。包含你邮箱的邮件联络点会显示在这里。
+{}, through {}, {}	{}，经由 {}，{}
+, not delivered	，未送达
+Your mail address	你的邮箱
+Send me a link	给我发送链接
+This dashboard has no panels.	此仪表盘没有面板。
+Variables and tables of a ticked dashboard can be set here after the first save.	勾选的仪表盘在首次保存后可在此设置变量和表格。
+Tables of {} in the PDF	PDF 中包含 {} 的表格
+Data from, such as now-24h, empty for the range of each dashboard	数据起始，例如 now-24h，留空沿用各仪表盘时间范围
+Data to, empty for now	数据截止，留空为现在
+Panels in the PDF	PDF 中的面板
+Placed as on the dashboard	按仪表盘布局排列
+One below the other, full width	依次排列，占满宽度
+All dashboards in one PDF	所有仪表盘合并为一个 PDF
+Print the variable values in the PDF	在 PDF 中打印变量值
+CSV text encoding	CSV 文本编码
+UTF-8	UTF-8
+UTF-16, for spreadsheets that misread UTF-8	UTF-16，用于无法正确读取 UTF-8 的表格软件
+For "Every so often": unit	“每隔一段时间”时：单位
+How reports look	报告外观
+A header with the report name on every page	每页带报告名称页眉
+Dark pages	深色页面
+Dark attached pictures	附件图片使用深色
+Logo on every page, PNG, JPEG or SVG up to 256 KB	每页徽标，PNG、JPEG 或 SVG，最大 256 KB
+Current page logo	当前页面徽标
+Remove this logo	移除此徽标
+Page footer	页脚
+Font	字体
+Helvetica	Helvetica
+Courier	Courier
+Item {}	项目 {}
+Page number	页码
+Date sent	发送日期
+Colour as #336699, empty for the text colour	颜色，例如 #336699，留空使用文字颜色
+Size, 6 to 16	字号，6 到 16
+Bold	粗体
+Italic	斜体
+Mail	邮件
+Logo above the message, PNG, JPEG or SVG up to 256 KB	正文上方徽标，PNG、JPEG 或 SVG，最大 256 KB
+Current mail logo	当前邮件徽标
+Last line of the mail	邮件最后一行
+Sent by Zenith	由 Zenith 发送
+Your own text and link	自定义文字和链接
+Own text	自定义文字
+Own link	自定义链接
+https://	https://
+Choose any logo files again, a browser does not keep them.	请重新选择徽标文件，浏览器不会保留。
+Label rules	标签规则
+Members of a team with rules only see what its selectors match, joined over all their teams. Someone in no such team sees everything the source holds. Alert rules, scheduled reports and public dashboards get no data from a source with rules.	设有规则的团队成员只能看到其选择器匹配的内容（取所有所属团队之和）。不属于任何此类团队的人可看到数据源全部内容。告警规则、定时报告和公开仪表盘无法从带规则的数据源获取数据。
+The server behind this source must read the X-Prom-Label-Policy header. Plain Prometheus, Loki and Tempo ignore it and show everything.	此数据源背后的服务器需要读取 X-Prom-Label-Policy 请求头。原生 Prometheus、Loki 和 Tempo 会忽略它并显示全部内容。
+This org has no teams yet.	此组织还没有团队。
+Add a team	添加团队
+{}, one selector per line, such as	{}，每行一个选择器，例如
+{resource.env="prod"}	{resource.env="prod"}
+{namespace="prod"}	{namespace="prod"}
+Save label rules	保存标签规则
+A file holds between 1 byte and 1 MiB	文件大小须在 1 字节到 1 MiB 之间
+As the page	跟随页面
+Ask for a new link	申请新链接
+Base layer	底图
+Check your mail	请查看邮件
+Credit of those tiles	这些瓦片的版权信息
+File not found	未找到文件
+If this address is invited, a link is on its way	如果该地址受邀，链接即将送达
+Imagery	卫星影像
+Invitation needed	需要邀请
+Log downloads are turned off	日志下载已关闭
+Marker picture, such as /files/ and its id	标记图片，例如 /files/ 加 ID
+No file was sent	未发送任何文件
+Ocean	海洋
+Physical	地形
+Sharing of this dashboard is paused. Ask the person who sent you the link.	此仪表盘的共享已暂停。请联系发送链接的人。
+Streets	街道
+The address above	上方地址
+The query failed	查询失败
+The server's	服务器设置
+This dashboard is shared by invitation. Enter your address to get a link by mail.	此仪表盘按邀请共享。输入你的地址即可通过邮件收到链接。
+This is not an image, PDF, JSON or text file	这不是图片、PDF、JSON 或文本文件
+This link was used or has ended, ask for a new one	此链接已使用或已过期，请申请新链接
+This panel could not be read.	无法读取此面板。
+This panel is not shown on public dashboards.	公开仪表盘不显示此面板。
+This public link does not exist. It may have been removed.	此公开链接不存在，可能已被移除。
+Tile address with {z}, {x} and {y}, for your own tiles or ArcGIS server	带 {z}、{x} 和 {y} 的瓦片地址，用于自有瓦片或 ArcGIS 服务器
+Tiles from an address	来自地址的瓦片
+Too many calls	调用过于频繁
+Topographic	地形图
+# Texts the server writes
+The form is not complete	表单不完整
+Seen in the last day	最近 1 天活跃
+Seen in the last 30 days	最近 30 天活跃
+Org admins	组织管理员
+Editors	编辑者
+Viewers	查看者
+Data sources	数据源
+Alert rules	告警规则
+Counted over every org.	跨所有组织统计。
+Read from the environment when the server started. Change them there and restart. Secrets are not listed.	服务器启动时从环境读取。请在那里修改后重启。密钥不列出。
+Team {}	团队 {}
+Viewer	查看者
+Editor	编辑者
+Unexpected reply	意外的响应
+Tick the box to confirm the removal	请勾选复选框以确认移除
+The default of the org	组织默认值
+Follow the browser	跟随浏览器
+Monday	星期一
+Saturday	星期六
+Sunday	星期日
+Street	街道
+Building or floor	楼栋或楼层
+City	城市
+State or province	省或州
+Postal code	邮政编码
+Country	国家/地区
+Each person's own	各人自己的设置
+Follow the device	跟随设备
+Light	浅色
+Dark	深色
+The server's default	服务器默认值
+Title template	标题模板
+Message template	消息模板
+Addresses, separated by commas	地址，以逗号分隔
+Send one mail to all addresses	向所有地址发送一封邮件
+Subject template	主题模板
+Slack	Slack
+Webhook URL, or leave empty and use a token	Webhook URL，或留空改用令牌
+Bot token	机器人令牌
+Channel, needed with a token	频道，使用令牌时必填
+Sender name	发送者名称
+Sender icon code	发送者图标代码
+API address, if not the default	API 地址（非默认时）
+Workflow webhook URL	工作流 Webhook URL
+Webhook URL	Webhook URL
+Avatar address	头像地址
+Chat id	聊天 ID
+Thread id	话题 ID
+Parse mode	解析模式
+Method, POST or PUT	方法，POST 或 PUT
+User name	用户名
+Authorization scheme, Bearer if empty	授权方案，留空为 Bearer
+Authorization credentials	授权凭据
+Most alerts in one call, all when empty	每次调用最多告警数，留空为全部
+Extra headers, one per line as name: value	额外请求头，每行一个 name: value
+Signing secret (HMAC SHA-256)	签名密钥（HMAC SHA-256）
+Signature header, if not the default	签名请求头（非默认时）
+Timestamp header, signs the time with the body	时间戳请求头，将时间与正文一起签名
+CA certificate, PEM	CA 证书，PEM
+Do not verify the server certificate	不验证服务器证书
+Body template, the usual JSON when empty	请求体模板，留空使用标准 JSON
+Values for the body template, one per line as name: value	请求体模板的值，每行一个 name: value
+OAuth 2 client id	OAuth 2 客户端 ID
+OAuth 2 client secret	OAuth 2 客户端密钥
+OAuth 2 token URL	OAuth 2 令牌 URL
+OAuth 2 scopes, separated by commas	OAuth 2 范围，以逗号分隔
+Extra token request values, one per line as name: value	令牌请求的额外值，每行一个 name: value
+Token server CA certificate, PEM	令牌服务器 CA 证书，PEM
+Token server client certificate, PEM	令牌服务器客户端证书，PEM
+Token server client key, PEM	令牌服务器客户端私钥，PEM
+Do not verify the token server certificate	不验证令牌服务器证书
+Proxy for the token request	令牌请求代理
+Hosts reached without the proxy, separated by commas	不经代理访问的主机，以逗号分隔
+Use the proxy of the server's environment	使用服务器环境中的代理
+Headers for the proxy, one per line as name: value	代理请求头，每行一个 name: value
+Integration key	集成密钥
+Severity: critical, error, warning or info	严重级别：critical、error、warning 或 info
+Events address, if not the default	事件地址（非默认时）
+API key	API 密钥
+REST endpoint URL	REST 端点 URL
+Message type, CRITICAL if empty	消息类型，留空为 CRITICAL
+Integration URL	集成 URL
+Authorization scheme	授权方案
+User key	用户密钥
+Priority	优先级
+Device	设备
+Sound	提示音
+Room id	房间 ID
+Robot webhook URL	机器人 Webhook URL
+Corp id	企业 ID
+API secret	API Secret
+Agent id	应用 ID
+To users	发给用户
+To departments	发给部门
+To tags	发给标签
+API address	API 地址
+Issue type, Task if empty	问题类型，留空为 Task
+More labels, separated by commas	更多标签，以逗号分隔
+Components, separated by commas	组件，以逗号分隔
+Transition when the alert resolves	告警恢复时的流转
+Transition when it fires again	再次触发时的流转
+Alertmanager address	Alertmanager 地址
+Topic ARN, or give a target ARN or phone number	主题 ARN，或改填目标 ARN 或电话号码
+Target ARN	目标 ARN
+Phone number	电话号码
+Access key	访问密钥
+Secret key	秘密密钥
+Role to assume, ARN	要代入的角色，ARN
+External id of the role	角色外部 ID
+STS address, if not the default	STS 地址（非默认时）
+Message attributes, one per line as name: value	消息属性，每行一个 name: value
+Broker, such as tcp://host:1883	Broker，例如 tcp://host:1883
+Topic	主题
+Client id	客户端 ID
+Format, json or text	格式，json 或 text
+Quality of service, 0 or 1	服务质量，0 或 1
+Keep the last message on the broker	在 Broker 保留最后一条消息
+Do not verify the broker certificate	不验证 Broker 证书
+Test alert	测试告警
+Test sent. Check that it arrived.	测试已发送，请确认是否收到。
+Resolve timeout	自动恢复超时
+SMTP server, host:port	SMTP 服务器，host:port
+Sender address	发件地址
+SMTP user	SMTP 用户名
+SMTP password	SMTP 密码
+Slack webhook address	Slack Webhook 地址
+PagerDuty address	PagerDuty 地址
+Opsgenie address	Opsgenie 地址
+Opsgenie key	Opsgenie 密钥
+Jira address	Jira 地址
+The stored configuration is not readable YAML	存储的配置不是可读的 YAML
+A Jira receiver needs a name, a project and an issue type	Jira 接收器需要名称、项目和问题类型
+Type the token again when the Jira address changes	Jira 地址变更时请重新输入令牌
+The alerts could not be shown	无法显示告警
+You may not change the rules of this folder	你不能修改此文件夹的规则
+The interval is a number of seconds	间隔为秒数
+Pending	等待中
+Normal	正常
+A time looks like 2026-12-24T15:00 in UTC, or now-24h	时间格式为 UTC 的 2026-12-24T15:00 或 now-24h
+A template with this name exists already	同名模板已存在
+The policies were changed meanwhile. Look at them again, then repeat your change	期间策略已发生变化。请查看后重新修改
+First message after	首条消息等待
+Changes every	变更通知间隔
+Repeats every	重复间隔
+The policy could not be read	无法读取策略
+A tree with this name exists	同名策略树已存在
+Reduce a series to one number	将序列归约为单个值
+Compare with a threshold	与阈值比较
+Math formula	数学公式
+Resample a series	重采样序列
+Last value	最新值
+Average	平均值
+Lowest	最小值
+Highest	最大值
+Sum	总和
+Count	计数
+Median	中位数
+Alert, and say there is no data	触发告警并标记无数据
+Alert	触发告警
+Stay normal	保持正常
+Keep the last state	保持上次状态
+Error	错误
+Alert, and say the query failed	触发告警并标记查询失败
+Group alerts by these labels, separated by commas	按这些标签对告警分组，以逗号分隔
+Wait before the first message of a group, such as 30s	分组首条消息前的等待，例如 30s
+Wait before the next message of a group, such as 5m	分组下一条消息前的等待，例如 5m
+Repeat a message still firing after, such as 4h	仍在触发时重发间隔，例如 4h
+Silent during these mute timings, separated by commas	在这些静默时段内静默，以逗号分隔
+Only sent during these time intervals, separated by commas	仅在这些时间段内发送，以逗号分隔
+Resample every {}	每 {} 重采样
+Pick what happens with no data and with a failed query	请选择无数据和查询失败时的处理方式
+Group	分组
+Checked every	检查间隔
+Waits before firing	触发前等待
+Keeps firing after recovery	恢复后持续触发
+With no data	无数据时
+Notifies	通知
+Records the metric	记录指标
+Follow the notification policies	遵循通知策略
+The default for recorded metrics	记录指标的默认值
+Not used	不使用
+Expression	表达式
+Active	生效中
+Not started	未开始
+Ended	已结束
+Give an end time, or a duration such as 2h	请填写结束时间或如 2h 的时长
+The silence could not be read	无法读取静默
+The YAML cannot be read: {}	无法读取 YAML：{}
+Times	时间
+Weekdays	星期
+Days of the month	日期
+Months	月份
+Years	年份
+Time zone	时区
+Always	始终
+The mute timing could not be read	无法读取静默时段
+No change of the rule itself	规则本身没有变化
+Changed: {}	已更改：{}
+First version	首个版本
+Was in group {}	原属分组 {}
+Now	现在
+Shared dashboards	已共享仪表盘
+Deleted dashboards	已删除仪表盘
+Metrics	指标
+Latest	最新
+Last {}	最近 {}
+Shifted {} earlier	前移 {}
+The schema is not JSON	模式不是 JSON
+Random walk	随机游走
+Live measurements of a channel	频道的实时测量值
+Search dashboards and folders	搜索仪表盘和文件夹
+Time regions	时间区域
+Built-in	内置
+Mixed, a source for each query	混合，每个查询一个数据源
+Another panel of this dashboard	此仪表盘的另一个面板
+Never	永不
+In an hour	一小时后
+In a day	一天后
+In a week	一周后
+Live messages are not part of a snapshot.	实时消息不包含在快照中。
+No rule	无规则
+Has this name	名称为
+Has one of these names	名称为以下之一
+Name matches	名称匹配
+Is of this type	类型为
+Comes from this query	来自此查询
+Keep what	保留内容
+Keep: name, pattern, type or query	保留：名称、模式、类型或查询
+Keep: names	保留：名称
+Drop what	丢弃内容
+Drop: name, pattern, type or query	丢弃：名称、模式、类型或查询
+Drop: names	丢弃：名称
+Keep these names	保留这些名称
+Keep names matching	保留匹配的名称
+Drop these names	丢弃这些名称
+Drop names matching	丢弃匹配的名称
+New name	新名称
+Hide	隐藏
+Position, from 0	位置，从 0 起
+Use	使用
+Leave out	排除
+Calculate	计算
+Calculations, such as sum, mean	计算方式，例如 sum, mean
+Turn series into	将序列转为
+Leave as they are	保持原样
+Exemplars	示例
+Points to keep, 1 to 1000, 100 when empty	保留点数，1 到 1000，留空为 100
+Query with the options, config when empty	含选项的查询，留空为 config
+Apply to fields that	应用于满足以下条件的字段
+Hold numbers	包含数值
+Have this name	名称为
+Have a matching name	名称匹配
+Are of this type	类型为
+Come from this query	来自此查询
+Are named by a column of the config query	由配置查询的某列命名
+Name, pattern, type, query or column	名称、模式、类型、查询或列
+Mapping	映射
+Config field	配置字段
+Sets	设置项
+What the field is named	字段的名称
+Minimum	最小值
+Maximum	最大值
+Unit	单位
+Decimals	小数位数
+Display name	显示名称
+Color	颜色
+A threshold	阈值
+Value mappings: values	值映射：值
+Value mappings: texts	值映射：文本
+Value mappings: colors	值映射：颜色
+Calculation, the last value when empty	计算方式，留空取最新值
+Threshold color, red when empty	阈值颜色，留空为红色
+Keep queries matching	保留匹配的查询
+Drop queries matching	丢弃匹配的查询
+Matching rows are	匹配的行
+Kept	保留
+Dropped	丢弃
+A row matches	行匹配方式
+Any condition	任一条件
+Every condition	全部条件
+Condition	条件
+Field	字段
+Choose	选择
+Greater than	大于
+At least	大于等于
+Lower than	小于
+At most	小于等于
+Equal to	等于
+Not equal to	不等于
+Between	介于
+Matches	匹配
+Is empty	为空
+Is not empty	不为空
+Value or pattern	值或模式
+Between: from	介于：从
+Between: to	介于：到
+Pattern	模式
+New name, $1 is the first group	新名称，$1 为第一个分组
+Sort	排序
+Highest first	从大到小
+Rows to keep, negative for the last ones	保留行数，负数表示末尾
+One row per field	每个字段一行
+One row, the same fields	一行，字段相同
+Calculations, such as last, mean, max	计算方式，例如 last, mean, max
+Keep the time field	保留时间字段
+Bucket size, chosen from the data when empty	分桶大小，留空按数据决定
+Bucket offset	分桶偏移
+Count all series together	所有序列合并计数
+Join on field, the time when empty	按字段连接，留空按时间
+Keep	保留
+Every key	所有键
+Keys all have	共有的键
+Every row of every table	所有表的所有行
+Table names go	表名写入
+Into field names	字段名
+Into a label	标签
+Nowhere	不写入
+Label name, frame when empty	标签名称，留空为 frame
+Labels become	标签变为
+Columns	列
+Rows	行
+Label that names the value field	为值字段命名的标签
+Column field, Time when empty	列字段，留空为 Time
+Row field, Time when empty	行字段，留空为 Time
+Value field, Value when empty	值字段，留空为 Value
+Name of the first column, Field when empty	首列名称，留空为 Field
+One value per row	每行一个值
+Two operands	二元运算
+One operand	一元运算
+The row number	行号
+Name of the new field	新字段名称
+Drop the other fields	丢弃其他字段
+Per row: calculation, sum when empty	按行：计算方式，留空为 sum
+Per row: fields, all numbers when empty	按行：字段，留空为全部数值
+Two operands: left field or number	二元运算：左侧字段或数字
+Two operands: operator	二元运算：运算符
+Two operands: right field or number	二元运算：右侧字段或数字
+One operand: operator	一元运算：运算符
+Absolute value	绝对值
+Exponential	指数
+Natural logarithm	自然对数
+Round down	向下取整
+Round up	向上取整
+One operand: field	一元运算：字段
+Conversion	转换
+Becomes	转为
+Number	数字
+True or false	布尔值
+Change to	改为
+Upper Case	Upper Case
+Upper case	大写
+Lower Case	Lower Case
+Lower case	小写
+Sentence Case	Sentence Case
+Sentence case	句首大写
+Title Case	Title Case
+Title case	单词首字母大写
+Pascal Case	Pascal Case
+Pascal case	Pascal case
+Camel Case	Camel Case
+Camel case	Camel case
+Snake Case	Snake Case
+Snake case	Snake case
+Kebab Case	Kebab Case
+Kebab case	Kebab case
+Trim	去除首尾空格
+Trimmed	去除空格后
+Substring	子字符串
+A part	一部分
+Part: from character	部分：起始字符
+Part: up to character	部分：结束字符
+Pattern, such as YYYY-MM-DD HH:mm	格式，例如 YYYY-MM-DD HH:mm
+Field {}	字段 {}
+Add a calculated field	添加计算字段
+Put all fields into one table	将所有字段放入一张表
+Change the type of fields	更改字段类型
+Keep results of some queries	保留部分查询的结果
+Keep rows by value	按值筛选行
+Keep fields by name	按名称保留字段
+Change the case or cut text	更改大小写或截取文本
+Write times as text	将时间写为文本
+Group rows and summarise	分组并汇总行
+Group rows into nested tables	将行分组为嵌套表
+Turn rows into a grid	将行转为网格
+Count values into buckets	按区间统计值
+Join tables on a field	按字段连接表
+Join tables on time	按时间连接表
+Turn labels into fields	将标签转为字段
+Keep a number of rows	限制行数
+Merge tables	合并表
+Do nothing	不做任何操作
+Rename, hide and order fields	重命名、隐藏和排序字段
+Summarise every field	汇总每个字段
+Rename with a regular expression	用正则表达式重命名
+Stack series as rows	将序列堆叠为行
+Sort rows	排序行
+Swap rows and columns	行列互换
+Order fields	排序字段
+Rename fields	重命名字段
+Keep fields by name, older form	按名称保留字段（旧格式）
+Keep or drop fields by a rule	按规则保留或丢弃字段
+Keep or drop results by a rule	按规则保留或丢弃结果
+Turn series into exemplars	将序列转为示例
+Make one table of series	生成序列表
+Set field options from a query	用查询设置字段选项
+Smooth series	平滑序列
+Line over time	时间序列折线
+Latest value	最新值
+Gauge	仪表
+Bar gauge	条形仪表
+Pie chart	饼图
+Histogram	直方图
+Heatmap	热力图
+State timeline	状态时间线
+Alert list	告警列表
+Annotation list	注解列表
+Dashboard list	仪表盘列表
+News feed	新闻订阅
+Log table	日志表
+Debug	调试
+Live messages	实时消息
+Status history	状态历史
+Trend over a number	随数值变化趋势
+Candlestick	K 线图
+XY chart	XY 图
+Flame graph	火焰图
+Node graph	节点图
+Canvas	画布
+Map	地图
+Row heading over the panels below	下方面板的行标题
+Filters	过滤器
+Exemplar {}	示例 {}
+Zenith cannot draw {} panels yet.	Zenith 暂不支持绘制 {} 面板。
+A transformation of this panel failed	此面板的某个转换失败
+Query {}: {}	查询 {}：{}
+Showing {} of {} series.	显示 {2} 个序列中的 {1} 个。
+No time and number columns to plot, a table panel can show this.	没有可绘制的时间列和数值列；表格面板可以显示。
+That time range is not valid, showing the last 6 hours.	该时间范围无效，显示最近 6 小时。
+Only the first 50 panels are shown.	仅显示前 50 个面板。
+Today	今天
+This week	本周
+This fiscal year	本财年
+Panel {} (kept as it is)	面板 {}（保持原样）
+Each query asks the source picked beside it. Add query keeps the choice without saving.	每个查询使用旁边选择的数据源。“添加查询”会保留选择而不保存。
+The panel shows what another panel of this dashboard asks for.	该面板显示此仪表盘另一面板的查询结果。
+Zenith makes the numbers up itself.	数值由 Zenith 自行生成。
+Query in the language of the data source. Leave a box empty to remove that query.	使用数据源的查询语言。清空框即删除该查询。
+SQL. Name the time column time. Leave a box empty to remove that query.	SQL。将时间列命名为 time。清空框即删除该查询。
+Numbers separated by commas, null for a gap. Empty draws a random walk.	以逗号分隔的数字，null 表示缺口。留空绘制随机游走。
+Fill the boxes that fit the query. Clear all of them to remove it.	填写与查询相符的框。全部清空即删除。
+No data source yet. An editor adds one through the data source API.	还没有数据源。编辑者可通过数据源 API 添加。
+Zenith cannot edit queries of this data source yet, they are kept as they are.	Zenith 暂不支持编辑此数据源的查询，保持原样。
+Not a panel	不是面板
+No such panel	没有该面板
+Notes	备注
+Search finished	搜索完成
+Chart	图表
+Log lines	日志行
+SQL. Name the time column time.	SQL。将时间列命名为 time。
+Numbers separated by commas, null for a gap.	以逗号分隔的数字，null 表示缺口。
+InfluxQL, Flux or SQL, as the source is set.	InfluxQL、Flux 或 SQL，取决于数据源设置。
+A Lucene search.	Lucene 搜索。
+A target path.	目标路径。
+TraceQL or a trace id.	TraceQL 或链路 ID。
+A trace id.	链路 ID。
+A profile type, the labels below.	剖析类型，标签在下方。
+A Logs Insights query or metric math, or fill the boxes below.	Logs Insights 查询或指标运算，或填写下方各框。
+A logs query, or fill the boxes below.	日志查询，或填写下方各框。
+PromQL, or fill the boxes below.	PromQL，或填写下方各框。
+A metric name.	指标名称。
+A query in the language of the source.	数据源查询语言的查询。
+Data source not found	未找到数据源
+From Explore	来自 Explore
+View	查看
+Everyone with the {} role	所有 {} 角色用户
+Tick the box to confirm	请勾选复选框确认
+No such annotation	没有该注解
+The time is not valid	时间无效
+The image could not be drawn	无法绘制图片
+The image size is not allowed	不允许该图片尺寸
+A query of this panel failed	此面板的某个查询失败
+Too many images are being drawn	正在绘制的图片过多
+This dashboard is too large for one image	此仪表盘过大，无法生成单张图片
+Name a panel with panelId	请用 panelId 指定面板
+The default of your team or org	团队或组织默认值
+The org's default	组织默认值
+That is not a dashboard in JSON	这不是 JSON 格式的仪表盘
+Link	链接
+Lines over time	时间序列折线
+Sign in through Orbit	请通过 Orbit 登录
+Zenith opens from Orbit. Sign in there, then open Zenith again.	Zenith 通过 Orbit 打开。请在 Orbit 登录后重新打开 Zenith。
+No access to this org	无权访问此组织
+Your role in it does not allow this, or you are not a member. Ask an admin of the org.	你的角色不允许此操作，或你不是成员。请联系组织管理员。
+Page not found	页面未找到
+Nothing lives at this address.	此地址没有任何内容。
+Zenith could not load this page	Zenith 无法加载此页面
+Its database did not answer. Reload in a moment, and check the server log if it keeps failing.	数据库无响应。请稍后重新加载，若持续出现请检查服务器日志。
+Response time	响应时间
+Failed requests	失败请求
+Latest response time	最新响应时间
+Not found	未找到
+Empty {} cell	空{}单元格
+Notebook not found	未找到笔记本
+A notebook has at most 50 cells	笔记本最多 50 个单元格
+A cell is too long	某个单元格过长
+It was changed by someone else, copy your text and open it again	内容已被他人修改，请复制你的文字后重新打开
+Notebook deleted	笔记本已删除
+A title is 1 to 190 characters	标题须为 1 到 190 个字符
+A comment is 1 to 4000 characters on a cell of this notebook	评论须为 1 到 4000 个字符，且位于此笔记本的单元格上
+From the thresholds	来自阈值
+One colour	单一颜色
+Shades of one colour	单色深浅
+Palette, by series	调色板，按序列
+Palette, by name	调色板，按名称
+Palette, safe for colour blindness	色觉友好调色板
+Palette, categorical	分类调色板
+Palette, categorical 2	分类调色板 2
+Palette, categorical 3	分类调色板 3
+Between two colours	两色之间
+Green, yellow, red	绿、黄、红
+Red, yellow, green	红、黄、绿
+Blue, yellow, red	蓝、黄、红
+Yellow, red	黄、红
+Blue, purple	蓝、紫
+Yellow, blue	黄、蓝
+Blues	蓝色系
+Greens	绿色系
+Reds	红色系
+Purples	紫色系
+Zenith has no colour scheme {}, it draws one colour instead.	Zenith 没有配色方案 {}，使用单色绘制。
+First	第一个
+Mean	平均值
+Range	极差
+It was not confirmed, so nothing was sent	未确认，因此未发送任何内容
+The request was answered with status {}	请求返回状态 {}
+(NoData)	（无数据）
+(Error)	（错误）
+Recovering	恢复中
+Firing	触发中
+No close column, or no volume, to draw	没有可绘制的收盘价或成交量列
+Times in UTC. Hollow rose, filled fell.	时间为 UTC。空心表示上涨，实心表示下跌。
+Only the latest 150 periods are drawn.	仅绘制最近 150 个周期。
+Open	开盘
+Picture from another site	来自其他站点的图片
+The elements are not valid JSON. Fix them in the panel.	元素不是有效的 JSON。请在面板中修正。
+No elements yet. Add them in the panel.	还没有元素，请在面板中添加。
+Found	找到
+Renders	渲染次数
+Data changed	数据变更
+Columns changed	列变更
+Number of alerts	告警数量
+Most rules shown	最多显示规则数
+Order	顺序
+Name, A to Z	名称，A 到 Z
+Name, Z to A	名称，Z 到 A
+Most urgent first	最紧急优先
+Oldest alert first	最早告警优先
+Newest alert first	最新告警优先
+Rule name contains	规则名称包含
+Folder uid	文件夹 UID
+Data source name or uid	数据源名称或 UID
+Colour of the number	数字颜色
+The number	数字
+The number and its box	数字及其框
+No colour	无颜色
+Threshold of the number	数字阈值
+Colour	颜色
+Value mappings of the number, as JSON	数字的值映射，JSON
+Only alerts of this dashboard	仅此仪表盘的告警
+Grouping	分组方式
+By rule	按规则
+By labels	按标签
+Labels to group by	分组标签
+Most annotations shown	最多显示注解数
+Tags	标签
+Only from this dashboard	仅此仪表盘
+Only in the time range	仅时间范围内
+Show who wrote it	显示作者
+Show the time	显示时间
+Show tags	显示标签
+Link opens the panel alone	链接单独打开面板
+Link shows this long before, such as 10m	链接显示此前的时间，例如 10m
+Link shows this long after	链接显示此后的时间
+Starred dashboards	星标仪表盘
+Search results	搜索结果
+Headings	标题
+Folder names	文件夹名称
+Most dashboards shown	最多显示仪表盘数
+Search for a title	搜索标题
+Search tags	搜索标签
+Search in folder uid	在文件夹 UID 内搜索
+Links keep the time range	链接保留时间范围
+Links keep variables	链接保留变量
+Show pictures	显示图片
+Feed address, RSS or Atom	订阅源地址，RSS 或 Atom
+Link to each line	每行的链接
+Show a cut line in full under the pointer	指针悬停时完整显示被截断的行
+Descending	降序
+Newest first	最新优先
+Ascending	升序
+Oldest first	最早优先
+Show all labels of a line	显示行的全部标签
+Offer the lines as a file	提供日志行文件下载
+Count renders	统计渲染次数
+Count changes of data	统计数据变更
+Count changes of columns	统计列变更
+Panel JSON	面板 JSON
+A test error	测试错误
+Offer to send a message	允许发送消息
+Channel kind	频道类型
+Stream	数据流
+Dashboard changes	仪表盘变更
+Stream name	数据流名称
+Dashboard uid	仪表盘 UID
+Messages as	消息显示方式
+One line each	每条一行
+Indented JSON	缩进 JSON
+Count only	仅计数
+Text in cells	单元格内文字
+Shown	显示
+Box height, 0.1 to 1	框高，0.1 到 1
+Box width, 0.1 to 1	框宽，0.1 到 1
+Outline width	轮廓宽度
+Fill strength, 10 to 100	填充强度，10 到 100
+Series per page	每页序列数
+Column along the bottom	底部列
+Line style	线型
+One per series	每个序列一种
+Solid	实线
+Dashed	虚线
+Dotted	点线
+A pattern per series, for colour blindness	每个序列不同图案，便于色觉障碍者
+Line width, 1 to 6	线宽，1 到 6
+Every number column	所有数值列
+The pairs below	下方的配对
+Pair	配对
+Column up	纵轴列
+Column that sizes the points	决定点大小的列
+Draw	绘制
+Points	点
+Both	两者
+Point size	点大小
+Smallest point	最小点
+Largest point	最大点
+Point shape	点形状
+Circle	圆形
+Square	方形
+Triangle	三角形
+Diamond	菱形
+Prices and volume	价格和成交量
+Prices	价格
+Style	样式
+Candles	蜡烛图
+Bars with ticks	带刻度的柱线
+Rose or fell compared with	涨跌比较基准
+The open	开盘价
+The close before	前收盘价
+Open column	开盘价列
+High column	最高价列
+Low column	最低价列
+Close column	收盘价列
+Volume column	成交量列
+Colour when rose	上涨颜色
+Green	绿色
+Blue	蓝色
+Purple	紫色
+Orange	橙色
+Red	红色
+Colour when fell	下跌颜色
+Draw the other number columns as lines	将其他数值列画为折线
+Credit the map	标注地图版权
+Move with the other shared maps	与其他共享地图联动
+The wheel zooms	滚轮缩放
+Measure between two clicks	点击两点测距
+Say the middle and zoom	显示中心和缩放级别
+Put the view in a variable	将视图写入变量
+That variable	该变量
+Show the world only once	世界只显示一次
+Kind: markers, route, heatmap, geojson, dynamic-geojson, last-point-tracker, dayNight, network or photos	类型：markers、route、heatmap、geojson、dynamic-geojson、last-point-tracker、dayNight、network 或 photos
+GeoJSON address, or the column of the photos	GeoJSON 地址，或照片列
+Column that names the GeoJSON features	为 GeoJSON 要素命名的列
+Zoom buttons	缩放按钮
+Say how wide the view is	显示视图宽度
+Latitude in the middle	中心纬度
+Longitude in the middle	中心经度
+Zoom, 1 shows the world	缩放，1 显示整个世界
+Values are drawn	数值绘制方式
+As they are	原样
+Below zero	零点以下
+The first value, held	保留首个值
+Filter by label under the chart	在图表下方按标签筛选
+Point size, 1 to 40	点大小，1 到 40
+Fill shading	填充渐变
+Even	均匀
+Fades out	渐隐
+Threshold colours	阈值颜色
+Bars sit	柱的位置
+Around the time	以时间点为中心
+Before the time	时间点之前
+After the time	时间点之后
+Zero in the middle	零点居中
+Base of the logarithm	对数底数
+Draw as	绘制为
+Line shape	线条形状
+Straight	直线
+Smooth	平滑
+Step before	前阶梯
+Step after	后阶梯
+Line width	线宽
+Fill, 0 to 100	填充，0 到 100
+When there is room	空间足够时
+Join over missing values	跨缺失值连接
+Share of 100	占 100 的比例
+Scale	刻度类型
+Linear	线性
+Logarithmic	对数
+Logarithmic with negatives	含负值的对数
+Scale reaches at least down to	刻度下限至少到
+Scale reaches at least up to	刻度上限至少到
+Axis	坐标轴
+Axis label	坐标轴标题
+Thresholds	阈值
+Not drawn	不绘制
+Areas	区域
+Lines and areas	线和区域
+List	列表
+Legend place	图例位置
+Legend values, such as min, max, mean	图例值，例如 min, max, mean
+Values on hover	悬停时的值
+Lowest value of the scale	刻度最小值
+Highest value of the scale	刻度最大值
+Words for a missing value	缺失值文本
+Mark the whole slot under the pointer	高亮指针下的整个区域
+Roundness of bars, 0 to 0.5	柱圆角，0 到 0.5
+Longest name under a bar	柱下名称最大长度
+Room between names, in pixels	名称间距（像素）
+Direction	方向
+Lying down	横向
+Column that colours the bars	决定柱颜色的列
+Group width, 0.1 to 1	分组宽度，0.1 到 1
+Bar width, 0.05 to 1	柱宽，0.05 到 1
+Turn of the bottom labels, -90 to 90	底部标签旋转，-90 到 90
+Values written on the drawing	图上标注数值
+Colour of the change	变化颜色
+Up is good	上升为好
+Up is bad	上升为坏
+As the value	与数值一致
+Name beside the value	名称在数值旁
+Value shown	显示的值
+Latest, even when missing	最新值，即使缺失
+Trend line	趋势线
+The value	数值
+The background	背景
+Alignment	对齐
+Start	起始
+Centre	居中
+Automatic	自动
+One above the other	上下排列
+Side by side	并排
+Name and value	名称和数值
+Show the change in percent	以百分比显示变化
+Half ring	半环
+Whole ring	整环
+Glow around the bar	条周围发光
+Glow in the middle	中心发光
+Ends	端点
+Flat	平头
+Round	圆头
+Thickness, 0.1 to 1	粗细，0.1 到 1
+Mark at the value	在数值处标记
+Point	点
+Fill starts at	填充起点
+Pieces	分段数
+Gap between pieces, 0 to 1	分段间距，0 到 1
+Size	大小
+Fits the page	适应页面
+The sizes below	按下方尺寸
+Narrowest meter in pixels	仪表最小宽度（像素）
+Lowest meter in pixels	仪表最小高度（像素）
+Tallest meter in pixels	仪表最大高度（像素）
+Show threshold bands	显示阈值色带
+Write threshold values	标注阈值
+Value written	数值文字颜色
+In its colour	使用自身颜色
+Plain	纯色
+Bar	条形
+Cells	分格
+Shaded	渐变
+Show the unfilled part	显示未填充部分
+Under or above	下方或上方
+Above	上方
+Legend values: value, percent	图例值：value, percent
+Shape	形状
+Pie	饼图
+Donut	环图
+Words on slices: name, value, percent	扇区文字：name, value, percent
+Open a cell value in a window	在窗口中打开单元格值
+Column whose JSON styles the cells	以 JSON 设置单元格样式的列
+Result shown first, from 0	首先显示的结果，从 0 起
+Sorted by column	排序列
+Sorted downwards	降序排序
+Footer counts rows	页脚统计行数
+Columns that stay in place	固定列数
+Column width in pixels	列宽（像素）
+Column footer values	列页脚值
+Show the header	显示表头
+Filter boxes	筛选框
+Coloured background	彩色背景
+Row height	行高
+Small	小
+Medium	中
+Large	大
+Footer	页脚
+Footer values, such as sum, mean	页脚值，例如 sum, mean
+Step size	步长
+Steps start at	步进起点
+Number of steps	步数
+Unit of the values in the cells	单元格数值单位
+Decimals in the cells	单元格小数位
+Colour of the exemplar marks	示例标记颜色
+Roundness of cells	单元格圆角
+Curve of the colours, 1 is even	颜色曲线，1 为均匀
+Widest tooltip, in pixels	提示框最大宽度（像素）
+Tallest tooltip, in pixels	提示框最大高度（像素）
+Draw the column in the tooltip	在提示框中绘制该列
+Width of the names, in pixels	名称宽度（像素）
+Row heights by bucket	按分桶的行高
+By range	按范围
+By range, logarithmic	按范围（对数）
+Size of a value step	数值步长
+Value steps	数值步数
+Reverse the colours	反转颜色
+Hide values at or below	隐藏小于等于此值的项
+Hide values at or above	隐藏大于等于此值的项
+Gap between cells	单元格间距
+Thin	细
+Show the scale	显示色标
+Count readings by value	按值统计读数
+Hue	色相
+Amber	琥珀色
+Greys	灰色系
+Grey	灰色
+Words sit	文字位置
+Fill strength, 20 to 100	填充强度，20 到 100
+Join equal states	合并相同状态
+Longest silence a state lasts, in milliseconds	状态可持续的最长静默时间（毫秒）
+Attributes on OpenTelemetry lines	OpenTelemetry 行上的属性
+Write shared labels once	公共标签只写一次
+Labels of a line open	行标签展开位置
+Under it	在行下方
+At the side	在侧边
+Highlight numbers, words in quotes and names	高亮数字、引号文本和名称
+Choose the fields shown	选择显示字段
+Fields shown in place of the line	代替日志行显示的字段
+Line the fields up in columns	字段按列对齐
+Load older lines while scrolling	滚动时加载更早的行
+To the millisecond	精确到毫秒
+To the nanosecond	精确到纳秒
+Write the level	级别写法
+Letters	字母
+Usual	常规
+Lay out OpenTelemetry records	格式化 OpenTelemetry 记录
+Show labels	显示标签
+Fold repeated lines	折叠重复行
+No	否
+Same text	文本相同
+Same apart from numbers	除数字外相同
+Same punctuation	标点相同
+Arc	弧线
+With Ctrl held	按住 Ctrl 时
+Unit of the first number	第一个数字的单位
+Unit of the second number	第二个数字的单位
+Layout	布局
+Layers	分层
+Forces	力导向
+Grid	网格
+Language of code	代码语言
+Number the lines of code	显示代码行号
+Service of the spans wanted	目标 span 的服务
+Name of the spans wanted	目标 span 的名称
+Spans holding these words	含这些词的 span
+Show only those	仅显示它们
+Show only the critical path	仅显示关键路径
+Name of the values	数值名称
+Every reading on its own	逐个读数
+Most readings shown	最多显示读数
+Columns read, a pattern	读取的列，一个模式
+Name size in pixels	名称字号（像素）
+Value size in pixels	数值字号（像素）
+Feature	要素
+Base layer {} is not available, the server's default is drawn.	底图 {} 不可用，绘制服务器默认底图。
+The vector basemap could not be read. The server log says why.	无法读取矢量底图，原因见服务器日志。
+A GeoJSON layer could not be read. It takes an http or https address of a public host.	无法读取某个 GeoJSON 图层。需要公网主机的 http 或 https 地址。
+Only the first 20000 points of a GeoJSON layer are drawn.	GeoJSON 图层仅绘制前 20000 个点。
+Layer type {} is not available, it is drawn as markers.	图层类型 {} 不可用，按标记绘制。
+Layer {}	图层 {}
+Could not draw this panel	无法绘制此面板
+The feed is not valid XML	订阅源不是有效的 XML
+The address is not an RSS or Atom feed	该地址不是 RSS 或 Atom 订阅源
+Untitled	无标题
+The feed did not answer	订阅源无响应
+The feed answered {}	订阅源返回 {}
+The feed is larger than 1 MB	订阅源超过 1 MB
+The feed took too long to answer	订阅源响应超时
+No feed yet. Add its address in the panel.	还没有订阅源，请在面板中添加地址。
+The layout {} is not available, the nodes are drawn in layers.	布局 {} 不可用，节点按分层绘制。
+Percent of the range	范围百分比
+A value	单个值
+A range	范围
+A regular expression	正则表达式
+Special: null, nan, null+nan, true, false, empty	特殊值：null、nan、null+nan、true、false、empty
+Below each other	上下排列
+Field with the name	指定名称的字段
+Fields with the names, separated by commas	指定名称的字段，以逗号分隔
+Fields matching the expression	匹配表达式的字段
+Fields of the type	指定类型的字段
+Fields of the query	指定查询的字段
+Text for no value	无值时的文本
+Colour: mode, then the colour	颜色：先模式，后颜色
+Thresholds: value and colour a line, base for the first	阈值：每行一个值和颜色，首行为 base
+Mappings: kind match = text | colour	映射：类型 匹配值 = 文本 | 颜色
+Data links: title | address | new	数据链接：标题 | 地址 | new
+Read the values as	数值读取方式
+Mode	模式
+Another step	另一个阶梯
+Step {}	阶梯 {}
+From value, empty for the base	起始值，留空为 base
+Another mapping	另一个映射
+Mapping {}	映射 {}
+Match	匹配方式
+Value, expression or special word	值、表达式或特殊词
+Range from	范围起
+Range to	范围止
+Not set	未设置
+Name and colour	名称和颜色
+Colour mode	颜色模式
+Open in a new tab	在新标签页打开
+Data link	数据链接
+Panel link	面板链接
+No background	无背景
+Repeat for each value of the variable	按变量的每个值重复
+Repeated panels	重复面板
+Most panels in a row	每行最多面板数
+Query options	查询选项
+Smallest interval, such as 1m	最小间隔，例如 1m
+Most data points	最大数据点数
+Applies to	应用于
+Another override	另一个覆盖
+Override {}	覆盖 {}
+Value mappings	值映射
+Panel and query options	面板和查询选项
+Field overrides	字段覆盖
+No two number columns to draw against each other	没有两个可相互绘制的数值列
+Some are left out: at most 8 series of 1000 points are drawn.	部分未显示：最多绘制 8 个序列、每个 1000 个点。
+Warning	警告
+No name	未命名
+Resource	资源
+Attributes	属性
+Only:	仅显示：
+Older lines	更早的行
+Newer lines	更新的行
+Only the first 10 series are counted apart.	仅前 10 个序列单独计数。
+Only the first 100 exemplars are shown.	仅显示前 100 个示例。
+Legend, such as {{}}	图例，例如 {{}}
+Instant: the value now, not over time	即时值：当前值，而非时间变化
+Ask for	请求内容
+The value now	当前值
+Most lines	最多行数
+Live measurements: channel, such as stream/boiler	实时测量：频道，例如 stream/boiler
+Live measurements: only these values	实时测量：仅这些值
+Search: words in the title	搜索：标题关键词
+Search: tags	搜索：标签
+Annotations: tags	注解：标签
+Annotations: any of the tags is enough	注解：任一标签即可
+Annotations and search: most rows	注解和搜索：最多行数
+Time region: from day	时间区域：起始星期
+Time region: from time, such as 08:00	时间区域：起始时间，例如 08:00
+Time region: to day	时间区域：结束星期
+Time region: to time, such as 17:00	时间区域：结束时间，例如 17:00
+Time region: time zone, UTC when empty	时间区域：时区，留空为 UTC
+Any day	任意一天
+Tuesday	星期二
+Wednesday	星期三
+Thursday	星期四
+Friday	星期五
+Numbers or text	数字或文本
+Scenario	场景
+The numbers above, random when empty	上方数字，留空为随机
+Random walk as a table	表格形式的随机游走
+Random walk with a warning	带警告的随机游走
+CSV typed below	下方输入的 CSV
+CSV file	CSV 文件
+The numbers above	上方数字
+Points typed below	下方输入的点
+Counting up	递增计数
+Pulse	脉冲
+Repeating wave	重复波形
+Heatmap buckets, linear	热力图分桶，线性
+Heatmap buckets, exponential	热力图分桶，指数
+Fixed table	固定表格
+Readings per US state	按美国各州的读数
+Frames typed below as JSON	下方以 JSON 输入的数据帧
+Variable values, the text above	变量值，即上方文本
+Live	实时
+Streaming	流式
+A point outside the range	范围外的一个点
+Slow query, the time above	慢查询，使用上方时长
+Fails now and then	偶尔失败
+A notice	一条通知
+Error with a source	带来源的错误
+Server error when the numbers above are empty	上方数字为空时返回服务器错误
+Series name	序列名称
+Random walk: series	随机游走：序列数
+Random walk: starts at	随机游走：起始值
+Random walk: largest step	随机游走：最大步长
+Random walk: noise	随机游走：噪声
+Random walk: lowest	随机游走：最小值
+Random walk: highest	随机游走：最大值
+Random walk: percent of points left out	随机游走：缺失点百分比
+Points: a time in milliseconds, a comma and a value per line	点：每行一个毫秒时间、逗号和值
+Pulse: seconds between points	脉冲：点间隔秒数
+Pulse: points high	脉冲：高值点数
+Pulse: points low	脉冲：低值点数
+Pulse: high value	脉冲：高值
+Pulse: low value	脉冲：低值
+Wave: values	波形：值
+Wave: seconds between points	波形：点间隔秒数
+Wave: series name	波形：序列名称
+Log lines or annotations	日志行或注解
+Logs: a level column	日志：级别列
+Node graph: nodes, up to 8	节点图：节点，最多 8 个
+Trace: spans	链路：span
+US states: codes, all when empty	美国各州：代码，留空为全部
+US states: measures	美国各州：度量
+US states: time between points, such as 10m	美国各州：点间隔，例如 10m
+Frames as JSON	JSON 数据帧
+Message of an error or notice	错误或通知的内容
+Chance of failing, 0 to 1	失败概率，0 到 1
+Error source	错误来源
+InfluxQL or Flux	InfluxQL 或 Flux
+SQL, when the source speaks SQL	SQL（数据源使用 SQL 时）
+Use the written InfluxQL, not the builder	使用手写 InfluxQL，而非构建器
+Builder: measurement	构建器：measurement
+Builder: retention policy	构建器：保留策略
+InfluxQL result is	InfluxQL 结果形式
+Series over time	时间序列
+A table	表格
+Limit	限制
+Distinct values	不同值
+Percentiles	百分位数
+The documents as logs	文档显示为日志
+The documents as a table	文档显示为表格
+Values of a field	某字段的值
+Number ranges of a field	某字段的数值区间
+Lucene search, or ES|QL	Lucene 搜索或 ES|QL
+Written in	编写语言
+Measure	度量
+Measured field	度量字段
+Grouping field, the time field when empty	分组字段，留空为时间字段
+Time step, such as 1m	时间步长，例如 1m
+Most groups	最多分组数
+Then group by	然后按此分组
+Second grouping field	第二分组字段
+Target path	目标路径
+Metric	指标
+Aggregator	聚合函数
+Do not downsample	不降采样
+Downsample interval, such as 1m	降采样间隔，例如 1m
+Downsample with, such as avg	降采样方式，例如 avg
+Fill gaps with, such as zero	缺口填充方式，例如 zero
+Show the rate	显示速率
+The metric is a counter	该指标是计数器
+Counter highest value	计数器最大值
+Counter reset value	计数器重置值
+TraceQL or a trace id	TraceQL 或链路 ID
+Query is	查询类型
+A trace id	链路 ID
+Most traces	最多链路数
+Spans per trace	每条链路的 span 数
+Metrics step, such as 30s	指标步长，例如 30s
+Trace id	链路 ID
+One trace	单条链路
+A search	搜索
+The dependencies	依赖关系
+Search: service	搜索：服务
+Search: operation	搜索：操作
+Search: at least, such as 100ms	搜索：最短耗时，例如 100ms
+Search: at most	搜索：最长耗时
+Search: most traces	搜索：最多链路数
+Flame graph and series	火焰图和序列
+Heatmap: how many profiles of which size	热力图：各大小的剖析数量
+Heatmap of	热力图对象
+Profiles	剖析
+Span profiles	Span 剖析
+Series by labels	按标签分序列
+Most series	最多序列数
+Most flame graph nodes	火焰图最多节点数
+Logs Insights query or metric math	Logs Insights 查询或指标运算
+Read	读取内容
+Alarm changes	告警状态变更
+Region, the source's when empty	区域，留空使用数据源设置
+Namespace, such as AWS/EC2	命名空间，例如 AWS/EC2
+Statistic, Average when empty	统计方式，留空为 Average
+Period, such as 5m	周期，例如 5m
+Only these dimensions	仅这些维度
+Id, to use in another expression	ID，供其他表达式使用
+Account id	账户 ID
+Metrics: written as	指标：编写方式
+Metrics: mode	指标：模式
+Expression above	上方表达式
+Logs: log groups	日志：日志组
+Logs: show	日志：显示
+Anomalies	异常
+Alarms: by name prefix	告警：按名称前缀
+Alarms: name prefix	告警：名称前缀
+Alarms: action prefix	告警：操作前缀
+Logs query (KQL)	日志查询（KQL）
+Subscription id, the source's when empty	订阅 ID，留空使用数据源设置
+Metrics: resource group	指标：资源组
+Metrics: resource name	指标：资源名称
+Metrics: resource type, such as Microsoft.Compute/virtualMachines	指标：资源类型，例如 Microsoft.Compute/virtualMachines
+Metrics: metric	指标：指标
+Metrics: aggregation, Average when empty	指标：聚合，留空为 Average
+Metrics: time grain, such as PT5M	指标：时间粒度，例如 PT5M
+Metrics: most series	指标：最多序列数
+Logs: workspace id	日志：工作区 ID
+Logs: or a resource id	日志：或资源 ID
+Logs builder: table, such as Heartbeat (when set, the builder writes the query)	日志构建器：表，例如 Heartbeat（设置后由构建器生成查询）
+Logs builder: columns, all when empty	日志构建器：列，留空为全部
+Logs builder: count rows by	日志构建器：按此统计行数
+Logs builder: most rows	日志构建器：最多行数
+Resource graph query	Resource Graph 查询
+Resource graph: subscriptions	Resource Graph：订阅
+Traces: Application Insights resource id	链路：Application Insights 资源 ID
+Traces: operation id, all when empty	链路：操作 ID，留空为全部
+An objective	一个目标
+Filters: project, the source's when empty	过滤器：项目，留空使用数据源设置
+Filters, such as metric.type = compute.googleapis.com/instance/cpu/utilization	过滤器，例如 metric.type = compute.googleapis.com/instance/cpu/utilization
+Filters: reducer, such as REDUCE_MEAN	过滤器：归约器，例如 REDUCE_MEAN
+Filters: aligner, such as ALIGN_MEAN	过滤器：对齐器，例如 ALIGN_MEAN
+Filters: alignment period, such as 60s	过滤器：对齐周期，例如 60s
+Filters: group by	过滤器：分组依据
+PromQL: project	PromQL：项目
+MQL query	MQL 查询
+MQL: project	MQL：项目
+Objective: project	目标：项目
+Objective: service id	目标：服务 ID
+Objective: objective id	目标：目标 ID
+Objective: show	目标：显示
+Service level	服务水平
+Compliance	达标率
+Error budget left	剩余错误预算
+Burn rate	消耗速率
+Good and bad counts	好坏次数
+Objective: burn rate window, such as 3600s	目标：消耗速率窗口，例如 3600s
+Regions	区域
+Namespaces	命名空间
+Dimension names	维度名称
+Dimension values	维度值
+Dimension	维度
+Subscriptions	订阅
+Resource groups	资源组
+Resource types	资源类型
+Resources	资源
+Workspaces	工作区
+Metric namespaces	指标命名空间
+Subscription id	订阅 ID
+Resource group	资源组
+Resource type	资源类型
+Resource id	资源 ID
+List, such as projects, metricTypes or labelValues	列出内容，例如 projects、metricTypes 或 labelValues
+Project	项目
+Metric type	指标类型
+Once	一次
+Every hour	每小时
+Every day	每天
+Every week	每周
+Every month	每月
+Every so often	每隔一段时间
+Unknown time zone	未知时区
+That date and time does not exist in the time zone	该日期时间在此时区不存在
+Not in the list: {}	不在列表中：{}
+A description is at most 2000 characters	描述最多 2000 个字符
+There is no query to save	没有可保存的查询
+You have 500 saved queries, delete one first	已保存 500 条查询，请先删除一条
+You have no such saved query to change	没有可供你修改的该保存查询
+This view cannot be saved	无法保存此视图
+Remove a view before saving another	请先移除一个视图再保存
+The keeper answered.	保管器已响应。
+General	常规
+Custom list	自定义列表
+Free text	自由文本
+Constant	常量
+Time step	时间步长
+Ad hoc filters	即席过滤器
+On or off	开或关
+Group by labels	按标签分组
+Query, list, value, on and off, or data source kind	查询、列表、值、开关或数据源类型
+Data source of a query	查询所用数据源
+Keep values matching	保留匹配的值
+As returned	按返回顺序
+A to Z	A 到 Z
+Z to A	Z 到 A
+Numbers rising	数字升序
+Numbers falling	数字降序
+Several values at once	同时选择多个值
+Text All stands for	“全部”代表的文本
+On the dashboard	在仪表盘上
+Shown without name	不显示名称
+On when the dashboard opens	打开仪表盘时开启
+Without a switch	无开关
+Data source, empty for notes kept in Zenith	数据源，留空表示保存在 Zenith 中的备注
+Which notes	哪些备注
+Of this dashboard	此仪表盘的
+With these tags	带这些标签的
+Only these panel ids	仅这些面板 ID
+All panels except those	除这些以外的所有面板
+Leads to	指向
+An address	一个地址
+Dashboards with these tags	带这些标签的仪表盘
+Hint	提示
+Fold the list into a menu	将列表收进菜单
+Keep the time range	保留时间范围
+Keep the variables	保留变量
+Time zone, empty for the browser's	时区，留空使用浏览器时区
+Time range from	范围起
+Time range to	范围止
+Refresh	刷新
+Refresh choices offered, such as 10s, 1m	可选刷新间隔，例如 10s, 1m
+Hide the time controls	隐藏时间控件
+Keep the time axis moving	时间轴持续移动
+Fiscal year starts in	财年起始月
+January	一月
+February	二月
+March	三月
+April	四月
+June	六月
+July	七月
+August	八月
+September	九月
+October	十月
+November	十一月
+December	十二月
+Pointer on a chart	指针悬停于图表时
+Marks that chart only	仅标记该图表
+Marks the same moment on every chart	在所有图表上标记同一时间点
+Panels are laid out	面板排列方式
+Where each one is placed	各自指定的位置
+As equal boxes that wrap	等大方框自动换行
+Default layout, used when none is chosen above	默认布局，上方未选择时使用
+Equal boxes: most side by side, 1 to 10	等大方框：每行最多，1 到 10
+Equal boxes: narrowest width	等大方框：最小宽度
+Standard	标准
+Narrow	窄
+Equal boxes: height	等大方框：高度
+Short	矮
+Tall	高
+Offer editing on the dashboard	在仪表盘上提供编辑
+You cannot query that data source	你无法查询该数据源
+(not set)	（未设置）
+(no name)	（无名称）
+Bad version query	版本参数无效
+A dashboard needs a title	仪表盘需要标题
+That is not valid JSON	这不是有效的 JSON
+A dashboard is a JSON object	仪表盘应为 JSON 对象
+Unknown settings	未知设置
+That list cannot be changed	该列表无法修改
+A variable name takes letters, digits and _	变量名只能包含字母、数字和 _
+Another variable has that name	已有同名变量
+That is too many entries	条目过多
+Nothing to do	没有可执行的操作
+Which version?	哪个版本？
+Asked from a data source	向数据源查询
+A list of values	值列表
+One fixed value	单个固定值
+Typed by the reader	由读者输入
+A list of time steps	时间步长列表
+The data sources of one type	某类型的数据源
+A variable name is letters, digits and underscores	变量名由字母、数字和下划线组成
+Choose a type	请选择类型
+Metrics over time, asked in PromQL.	时间序列指标，使用 PromQL 查询。
+Log lines, asked in LogQL.	日志行，使用 LogQL 查询。
+Time series, asked in InfluxQL, Flux or SQL.	时间序列，使用 InfluxQL、Flux 或 SQL 查询。
+Documents and logs in a search index.	搜索索引中的文档和日志。
+Metrics over time, asked by target path.	时间序列指标，按目标路径查询。
+Metrics over time, asked by metric and tags.	时间序列指标，按指标名和标签查询。
+Traces, searched in TraceQL.	链路，使用 TraceQL 搜索。
+Traces from a Jaeger server.	来自 Jaeger 服务器的链路。
+Traces from a Zipkin server.	来自 Zipkin 服务器的链路。
+Firing alerts and silences.	触发中的告警和静默。
+Rows from a database, asked in SQL.	数据库中的行，使用 SQL 查询。
+Rows from MySQL or MariaDB, asked in SQL.	MySQL 或 MariaDB 中的行，使用 SQL 查询。
+Documents and logs in OpenSearch.	OpenSearch 中的文档和日志。
+Profiles from a Pyroscope server.	来自 Pyroscope 服务器的剖析。
+Profiles from a Parca server.	来自 Parca 服务器的剖析。
+Metrics and logs of Amazon Web Services.	Amazon Web Services 的指标和日志。
+Metrics, logs and resources of Microsoft Azure.	Microsoft Azure 的指标、日志和资源。
+Metrics of Google Cloud.	Google Cloud 的指标。
+Test data	测试数据
+Made-up numbers, to try dashboards without a server.	虚构数值，用于在没有服务器时测试仪表盘。
+Access and secret key	访问密钥和秘密密钥
+The default credentials of this server	此服务器的默认凭据
+A profile of the credentials file of this server	此服务器凭据文件中的配置档
+The role of the machine	机器的角色
+The one of this server	此服务器自身的设置
+The address below	下方地址
+Client secret	客户端密钥
+Managed identity of this server	此服务器的托管标识
+Workload identity of this server	此服务器的工作负载标识
+Service account key	服务账号密钥
+The account of the machine	机器账号
+Index name or pattern, such as logs-*	索引名称或模式，例如 logs-*
+Time field, @timestamp when empty	时间字段，留空为 @timestamp
+API key, instead of a user and password	API 密钥，代替用户名和密码
+Sign requests with AWS SigV4, if the server allows it	如服务器允许，使用 AWS SigV4 签名请求
+SigV4: sign in with	SigV4：登录方式
+SigV4: region	SigV4：区域
+SigV4: service, es when empty	SigV4：服务，留空为 es
+SigV4: credentials profile	SigV4：凭据配置档
+SigV4: role to assume	SigV4：要代入的角色
+SigV4: external id of the role	SigV4：角色外部 ID
+SigV4: access key	SigV4：访问密钥
+SigV4: secret key	SigV4：秘密密钥
+Scrape interval, such as 15s	采集间隔，例如 15s
+Azure cloud, the public one when empty	Azure 云，留空为公有云
+Azure tenant	Azure 租户
+Azure application (client) id	Azure 应用程序（客户端）ID
+Azure client secret	Azure 客户端密钥
+Azure audience, when not the usual one	Azure 受众（非常规时）
+Exemplars: label that holds the trace id	示例：含链路 ID 的标签
+Exemplars: uid of the trace source	示例：链路数据源 UID
+Exemplars: or an address, ${} is the id	示例：或一个地址，${} 为 ID
+Query language	查询语言
+Database, for InfluxQL and SQL	数据库，用于 InfluxQL 和 SQL
+Product, such as InfluxDB Cloud Serverless, for SQL over FlightSQL	产品，例如 InfluxDB Cloud Serverless，用于通过 FlightSQL 查询 SQL
+User, for InfluxDB 1	用户名，用于 InfluxDB 1
+Password, for InfluxDB 1	密码，用于 InfluxDB 1
+Organization, for Flux	组织，用于 Flux
+Bucket, for Flux	Bucket，用于 Flux
+Token, for InfluxDB 2 and 3	令牌，用于 InfluxDB 2 和 3
+Connect to FlightSQL without TLS	不使用 TLS 连接 FlightSQL
+Ask long ranges in parts this long, such as 1d	将长时间范围按此大小分段查询，例如 1d
+Ask large queries one stream shard at a time	大查询逐个分片请求
+Answer the query API in the log data plane shape	以日志数据平面格式响应查询 API
+Kind of Alertmanager	Alertmanager 类型
+Show a search in explore while it still runs	在 Explore 中显示仍在进行的搜索
+Service graph: uid of the Prometheus source	服务图：Prometheus 数据源 UID
+Trace to logs: uid of the Loki source	链路到日志：Loki 数据源 UID
+Sign in with	登录方式
+Default region, such as eu-west-1	默认区域，例如 eu-west-1
+Session token, for temporary keys	会话令牌，用于临时密钥
+Credentials profile	凭据配置档
+Role to assume	要代入的角色
+HTTP proxy	HTTP 代理
+Proxy address	代理地址
+Proxy user	代理用户
+Cloud, such as AzureChinaCloud, empty for the server's	云环境，例如 AzureChinaCloud，留空使用服务器设置
+Directory (tenant) id	目录（租户）ID
+Application (client) id	应用程序（客户端）ID
+Default subscription id	默认订阅 ID
+Default project id	默认项目 ID
+Service account email	服务账号邮箱
+Private key of the service account, PEM	服务账号私钥，PEM
+Use it when the server offers it	服务器支持时使用
+Always, and check the certificate	始终使用并验证证书
+Add a {} source	添加 {} 数据源
+Show its own alert rules under Alerting	在“告警”中显示其自身的告警规则
+Recording rules may write to it	允许记录规则写入
+Sign in to Azure with the client secret below	使用下方客户端密钥登录 Azure
+Connect through the secure socks proxy	通过安全 SOCKS 代理连接
+Flux needs the organization, the bucket and a token	Flux 需要组织、bucket 和令牌
+SQL needs the database and a token	SQL 需要数据库和令牌
+InfluxQL needs the database	InfluxQL 需要数据库
+The query language is InfluxQL, Flux or SQL	查询语言为 InfluxQL、Flux 或 SQL
+Connected, the source answered.	已连接，数据源有响应。
+Cannot list correlations	无法列出关联
+Server overview	服务器概览
+Prometheus health	Prometheus 健康状况
+Targets, samples, series and query time of the server itself.	服务器自身的目标、样本、序列和查询耗时。
+Log overview	日志概览
+How many lines arrive, and the latest ones.	到达的日志行数和最新内容。
+PostgreSQL overview	PostgreSQL 概览
+Connections, sizes and the busiest tables.	连接数、大小和最繁忙的表。
+Hosts up	在线主机
+Processor in use	处理器使用率
+Memory in use	内存使用率
+Disk in use	磁盘使用率
+Network received	网络接收
+Network sent	网络发送
+Targets up	在线目标
+Active series	活跃序列
+Samples taken in a second	每秒采集样本数
+Query time, 90th percentile	查询耗时，90 百分位
+Lines by job	按 job 的行数
+Latest lines	最新日志行
+Connections	连接数
+Database size	数据库大小
+Largest tables	最大的表
+Most read tables	读取最多的表
+No readings	无读数
+Only the first column stays in place.	仅首列固定。
+False	假
+True	真
+Yes	是
+On	开
+The filter pattern of this variable is not valid	此变量的过滤模式无效
+That label name is not valid	该标签名称无效
+Filters work on Prometheus and Loki data sources	过滤器适用于 Prometheus 和 Loki 数据源
+Its data source was not found	未找到该数据源
+All	全部
+Filter {} does not apply to this panel	过滤器 {} 不适用于此面板
+{}: on	{}：开
+{}: off	{}：关
+# script
+That did not work, what you see may be old. Reload the page.	操作未成功，当前显示可能已过时。请重新加载页面。
+local time	本地时间
+Messages received: {}	收到消息：{}
+Messages received: {}, the latest 20 are shown	收到消息：{}，显示最近 20 条
+Disconnected. Reload to listen again.	连接已断开。重新加载即可继续接收。
+Filter this list	筛选此列表
+Mark functions	标记函数
+Zoom in	放大
+Zoom out	缩小
+Left	向左
+Right	向右
+Up	向上
+Down	向下
+Reset	重置
+Published	已发布
+Not published. Publishing needs the editor role.	未发布。发布需要编辑者角色。
+Middle {}, {}. Zoom {}.	中心 {}，{}。缩放 {}。
+Click two places to measure between them.	点击两处以测量距离。
+Now click the second place.	请点击第二处。
+{} km between the two places.	两处相距 {} 公里。
+Choose an uploaded picture	选择已上传的图片
+Use the address in the box	使用框中的地址
+Uploaded pictures	已上传的图片

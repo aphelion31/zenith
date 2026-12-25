@@ -32,11 +32,12 @@ static SPANISH: LazyLock<Catalogue> = LazyLock::new(|| Catalogue::read(include_s
 static FRENCH: LazyLock<Catalogue> = LazyLock::new(|| Catalogue::read(include_str!("fr-FR.tsv")));
 static PORTUGUESE_BR: LazyLock<Catalogue> = LazyLock::new(|| Catalogue::read(include_str!("pt-BR.tsv")));
 static JAPANESE: LazyLock<Catalogue> = LazyLock::new(|| Catalogue::read(include_str!("ja-JP.tsv")));
+static CHINESE_HANS: LazyLock<Catalogue> = LazyLock::new(|| Catalogue::read(include_str!("zh-Hans.tsv")));
 static GERMAN: LazyLock<Catalogue> = LazyLock::new(|| Catalogue::read(include_str!("de-DE.tsv")));
 static INDONESIAN: LazyLock<Catalogue> = LazyLock::new(|| Catalogue::read(include_str!("id-ID.tsv")));
 
 /// What the preference forms offer. Only languages with a full catalogue belong here.
-pub const LANGUAGES: [Language; 7] = [
+pub const LANGUAGES: [Language; 8] = [
     Language {
         tag: "en-US",
         name: "English",
@@ -72,6 +73,11 @@ pub const LANGUAGES: [Language; 7] = [
         name: "日本語",
         words: Some(&JAPANESE),
     },
+    Language {
+        tag: "zh-Hans",
+        name: "简体中文",
+        words: Some(&CHINESE_HANS),
+    },
 ];
 
 /// The choices of a preference form; `none` names what an empty choice stands for.
@@ -88,9 +94,17 @@ pub const DETECT: &str = "detect";
 fn language(tag: &str) -> Option<&'static Language> {
     let primary = |tag: &str| tag.split(['-', '_']).next().unwrap_or_default().to_ascii_lowercase();
     LANGUAGES.iter().find(|l| l.tag.eq_ignore_ascii_case(tag)).or_else(|| {
-        // `zh-TW` is written in other characters than `zh-Hans`.
         let wanted = primary(tag);
-        LANGUAGES.iter().find(|l| wanted != "zh" && primary(l.tag) == wanted)
+        if wanted == "zh" {
+            // Chinese goes by script, which the region implies when the tag does not say it.
+            let traditional = tag
+                .split(['-', '_'])
+                .skip(1)
+                .any(|part| ["hant", "tw", "hk", "mo"].contains(&part.to_ascii_lowercase().as_str()));
+            let script = if traditional { "zh-Hant" } else { "zh-Hans" };
+            return LANGUAGES.iter().find(|l| l.tag == script);
+        }
+        LANGUAGES.iter().find(|l| primary(l.tag) == wanted)
     })
 }
 
