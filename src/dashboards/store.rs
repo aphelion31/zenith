@@ -102,6 +102,10 @@ async fn write(pool: &PgPool, me: &Session, mut draft: Draft) -> Result<Value, E
     tags.sort();
     tags.dedup();
 
+    if let Some(uid) = &uid {
+        unlocked(pool, me, uid).await?;
+    }
+
     let mut tx = pool.begin().await?;
     let existing: Option<(i64, i32, Option<i64>, i32)> = sqlx::query_as(
         "SELECT id, version, folder_id, access_level(id, folder_id, $3, $4)
@@ -221,6 +225,32 @@ pub async fn save(me: Session, State(pool): State<PgPool>, Json(save): Json<Save
         restored_from: None,
     };
     Ok(Json(write(&pool, &me, draft).await?))
+}
+
+/// Refuses to change a dashboard whose provider keeps it to its file. Provisioning itself acts as a
+/// disabled service account, which nobody can sign in as.
+async fn unlocked(pool: &PgPool, me: &Session, uid: &str) -> Result<(), Error> {
+    let locked: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM provisioned WHERE org_id = $1 AND kind = 'dashboards' AND uid = $2 AND locked)
+         AND NOT EXISTS (SELECT 1 FROM account WHERE id = $3 AND is_service AND is_disabled)",
+    )
+    .bind(me.org_id)
+    .bind(uid)
+    .bind(me.account_id)
+    .fetch_one(pool)
+    .await?;
+    if locked {
+        return Err(bad("This dashboard comes from a provisioning file, change it there"));
+    }
+    Ok(())
+}
+
+/// Deletes a dashboard whose file is gone. One that is gone already is no problem.
+pub async fn provision_removal(me: Session, pool: PgPool, uid: &str) -> Result<(), Error> {
+    match remove(me, State(pool), Path(uid.to_owned())).await {
+        Err(error) if error.status() != axum::http::StatusCode::NOT_FOUND => Err(error),
+        _ => Ok(()),
+    }
 }
 
 /// Saves a dashboard from a file, replacing the stored one, in the folder named by the provider.
@@ -548,6 +578,7 @@ pub(crate) async fn remove(
 ) -> Result<Json<Value>, Error> {
     me.require_editor()?;
     let id = permissions::dashboard(&pool, &me, &uid, permissions::EDIT).await?;
+    unlocked(&pool, &me, &uid).await?;
     let mut tx = pool.begin().await?;
     trash::keep(&mut tx, &[id], me.account_id).await?;
     let name: String = sqlx::query_scalar("DELETE FROM dashboard WHERE org_id = $1 AND id = $2 RETURNING title")

@@ -212,6 +212,7 @@ async fn main() -> anyhow::Result<()> {
         alerting::start(&pool, screenshots, shutdown())
     });
     tokio::spawn(reports::run(pool.clone()));
+    tokio::spawn(provision::watch(pool.clone(), secret.clone()));
     tokio::spawn(git_sync::run(pool.clone()));
     tokio::spawn(secure::run(pool.clone()));
     let (notes, kept) = (pool.clone(), settings.clone());
