@@ -244,6 +244,13 @@ async fn dispatch(source: &DataSource, secrets: &Secrets, request: RequestBuilde
     let (client, request) = authorize(source, secrets, request).build_split();
     let mut request = request.map_err(failed)?;
     sigv4::sign(source, secrets, &mut request).await?;
+    if limits().azure_auth && source.json_data["azureAuth"] == true {
+        let bearer = super::cloud::source_bearer(source, secrets).await?;
+        let bearer = format!("Bearer {bearer}")
+            .parse()
+            .map_err(|_| "The token is not valid")?;
+        request.headers_mut().insert(reqwest::header::AUTHORIZATION, bearer);
+    }
     client.execute(request).await.map_err(failed)
 }
 

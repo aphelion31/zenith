@@ -433,7 +433,7 @@ config	auth.anonymous.hide_version	n/a	No anonymous or basic access: every reque
 config	auth.anonymous.org_name	n/a	No anonymous or basic access: every request needs an Orbit ticket or a token
 config	auth.anonymous.org_role	n/a	No anonymous or basic access: every request needs an Orbit ticket or a token
 config	auth.api_key_max_seconds_to_live	n/a	No legacy API keys: service_accounts.token_expiration_day_limit bounds tokens
-config	auth.azure_auth_enabled	todo
+config	auth.azure_auth_enabled	done	A data source with azureAuth signs its requests with an Entra ID client secret
 config	auth.azuread.allow_assign_grafana_admin	n/a	No OAuth sign-in: Orbit is the only way people sign in
 config	auth.azuread.allow_sign_up	n/a	No OAuth sign-in: Orbit is the only way people sign in
 config	auth.azuread.allowed_domains	n/a	No OAuth sign-in: Orbit is the only way people sign in
@@ -758,9 +758,9 @@ config	database.conn_max_lifetime	done
 config	database.delete_auto_gen_ids	n/a	Changes upstream's own migrations
 config	database.ensure_default_org_and_user	n/a	The first migration always creates the Main org, and there is no default user
 config	database.force_dashboard_title_index	n/a	A MySQL query hint, and Zenith stores its data in PostgreSQL only
-config	database.high_availability	todo
+config	database.high_availability	n/a	One server or many coordinate through the database, there is no single-server shortcut to switch on
 config	database.host	n/a	PostgreSQL only, configured by one URL in ZENITH_DATABASE_URL
-config	database.instrument_queries	todo
+config	database.instrument_queries	todo	Count and time of statements are on /metrics, traces of single statements are missing
 config	database.isolation_level	n/a	The setting applies to MySQL only and Zenith stores its data in PostgreSQL
 config	database.locking_attempt_timeout_sec	done
 config	database.log_queries	done
@@ -814,7 +814,7 @@ config	emails.content_types	done
 config	emails.templates_pattern	done	ng_alert_notification.html in that folder is the page of alert mails
 config	emails.welcome_email_on_sign_up	n/a	Orbit is the only sign-in, Zenith has no sign-up
 config	enterprise.license_path	n/a	Zenith has no paid licence or marketplace
-config	environment.local_file_system_available	todo
+config	environment.local_file_system_available	done	false refuses repositories in a folder of the server
 config	explore.defaultTimeOffset	done
 config	explore.enabled	done
 config	explore.hide_logs_download	n/a	Explore offers no log download to hide
