@@ -1,0 +1,27 @@
+name: Grafana boot fixtures
+on:
+  push:
+    branches: ['ZTH-302/ci-stack-nav']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    services:
+      grafana:
+        image: grafana/grafana:13.4.1
+        env:
+          GF_SECURITY_ADMIN_PASSWORD: fixture-only-password
+          GF_ANALYTICS_REPORTING_ENABLED: 'false'
+          GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+        ports: ['3000:3000']
+    steps:
+      - uses: actions/checkout@v6
+      - name: Capture role responses
+        run: python3 tests/grafana-fixtures/capture.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: grafana-boot-fixtures
+          path: fixtures
+          retention-days: 3
