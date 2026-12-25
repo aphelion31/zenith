@@ -31,6 +31,21 @@ export function getZenithRoutes(): RouteDescriptor[] {
       ),
     },
     {
+      path: '/admin/secrets',
+      roles: orgAdmin,
+      component: SafeDynamicImport(() => import(/* webpackChunkName: "ZenithSecrets" */ './secrets/SecretsPage')),
+    },
+    {
+      path: '/admin/custom',
+      roles: orgAdmin,
+      component: SafeDynamicImport(() => import(/* webpackChunkName: "ZenithCustom" */ './custom/CustomPage')),
+    },
+    {
+      path: '/admin/git-sync',
+      roles: orgAdmin,
+      component: SafeDynamicImport(() => import(/* webpackChunkName: "ZenithGitSync" */ './gitsync/GitSyncPage')),
+    },
+    {
       path: '/admin/banner',
       roles: orgAdmin,
       component: SafeDynamicImport(() => import(/* webpackChunkName: "ZenithBanner" */ './banner/BannerPage')),

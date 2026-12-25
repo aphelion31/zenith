@@ -172,6 +172,10 @@ GET	/api/git-connections	admin
 POST	/api/git-connections	admin
 DELETE	/api/git-connections/{name}	admin
 GET	/api/git-connections/{name}/authorize	admin
+GET	/api/git-sync	admin
+POST	/api/git-sync	admin
+DELETE	/api/git-sync/{id}	admin
+PUT	/api/git-sync/{id}	admin
 GET	/api/git-sync/{id}/jobs	admin
 POST	/api/git-sync/{id}/jobs	admin
 GET	/api/git-sync/{id}/webhook	open
