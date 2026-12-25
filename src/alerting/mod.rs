@@ -19,6 +19,7 @@ pub mod mute_timings;
 pub mod notification;
 mod notifier;
 pub mod policies;
+pub mod provenance;
 pub mod remote;
 pub mod requirements;
 pub mod routing;

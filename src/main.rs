@@ -54,7 +54,10 @@ fn app(state: AppState) -> Router {
         .route("/health", get(health))
         .merge(access::router())
         .merge(advisor::router())
-        .merge(alerting::router())
+        .merge(alerting::router().route_layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            alerting::provenance::track,
+        )))
         .merge(orgs::router())
         .merge(dashboards::router())
         .merge(custom::router())
