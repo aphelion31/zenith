@@ -77,6 +77,8 @@ async fn import_alertmanager(
             };
             provenance::mark(&pool, org_id, "contact", &points, "converted_prometheus", identifier).await?;
             provenance::mark(&pool, org_id, "mute", &timings, "converted_prometheus", identifier).await?;
+            let route = [format!("{}={value}", label.trim())];
+            provenance::mark(&pool, org_id, "route", &route, "converted_prometheus", identifier).await?;
         }
     }
     Ok(success())

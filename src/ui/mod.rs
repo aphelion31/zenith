@@ -32,6 +32,7 @@ mod notebooks;
 mod options;
 mod panels;
 pub(crate) use panels::tiles::baselayer;
+mod public;
 mod query_fields;
 mod reports;
 mod saved_queries;
@@ -243,6 +244,7 @@ fn routes(base: Base) -> Router<AppState> {
         .merge(admin::router())
         .merge(custom::router())
         .merge(library::router())
+        .merge(public::router())
         .merge(notebooks::router())
         .merge(saved_views::router())
         .merge(diagnostics::router())

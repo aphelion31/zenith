@@ -357,6 +357,11 @@ async fn an_imported_alertmanager_file_is_read_only_until_promoted(pool: PgPool)
     let points = "/api/v1/provisioning/contact-points";
     let found = call(&pool, "GET", points, ADMIN, None).await.1;
     assert_eq!(found[0]["provenance"], "converted_prometheus", "{found}");
+    let routes: Vec<(String, String)> = sqlx::query_as("SELECT key, source FROM alert_provenance WHERE kind = 'route'")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(routes, [("__grafana_managed_route__=old".to_owned(), "old".to_owned())]);
     let promote = "/convert/api/v1/alerts/old/promote";
     assert_eq!(send(&pool, "POST", promote, &[], "").await.0, 202);
     assert_eq!(call(&pool, "GET", points, ADMIN, None).await.1[0]["provenance"], "");
