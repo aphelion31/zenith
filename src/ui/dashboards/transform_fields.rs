@@ -41,6 +41,10 @@ const MATCHERS: &[(&str, &str)] = &[
     ("byRegexp", "Name matches"),
     ("byType", "Is of this type"),
     ("byFrameRefID", "Comes from this query"),
+    ("numeric", "Holds numbers"),
+    ("time", "Holds times"),
+    ("firstTimeField", "Is the first time field"),
+    ("byIndex", "Is the result at this place, from 0"),
 ];
 
 const INCLUDE_EXCLUDE: &[Field] = &[
@@ -173,9 +177,13 @@ pub(super) fn of(id: &str) -> Option<Spec> {
                             ("regex", "Matches"),
                             ("isNull", "Is empty"),
                             ("isNotNull", "Is not empty"),
+                            ("substring", "Contains"),
+                            ("notSubstring", "Does not contain"),
+                            ("inSet", "Is one of"),
                         ]),
                     ),
                     ("config.options.value", "Value or pattern", Line),
+                    ("config.options.values", "Is one of: values", List),
                     ("config.options.from", "Between: from", Line),
                     ("config.options.to", "Between: to", Line),
                 ],

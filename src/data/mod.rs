@@ -19,6 +19,7 @@ pub(crate) mod lbac;
 #[cfg(test)]
 mod lbac_tests;
 mod lookup;
+pub(crate) mod matchers;
 mod parca;
 mod proxy;
 mod pyroscope;
