@@ -101,6 +101,11 @@ fn safe(url: CowStr) -> CowStr {
     if ordinary { url } else { "#".into() }
 }
 
+/// A picture that was uploaded here.
+fn uploaded(event: &Event) -> bool {
+    matches!(event, Event::Start(Tag::Image { dest_url, .. }) if dest_url.starts_with("/files/"))
+}
+
 pub fn render(source: &str) -> String {
     let mut linked = false;
     let events =
@@ -118,7 +123,7 @@ pub fn render(source: &str) -> String {
                 id,
             }),
             // The CSP keeps pictures from elsewhere out, so an image becomes a link to it.
-            Event::Start(Tag::Image { ref dest_url, .. }) if dest_url.starts_with("/files/") => event,
+            own if uploaded(&own) => own,
             Event::Start(Tag::Image {
                 link_type,
                 dest_url,
