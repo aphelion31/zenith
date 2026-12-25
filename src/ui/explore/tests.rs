@@ -283,6 +283,13 @@ async fn log_lines_have_volume_controls_details_context_and_a_live_tail(pool: Pg
     assert!(at("&l.wrap=off").await.contains("logs nowrap"));
     assert!(!at("&l.font=large").await.contains(" small"));
     assert!(at("&l.details=side").await.contains(" sidebar"));
+    assert!(html.contains("class=\"tok-") && !at("&l.highlight=off").await.contains("class=\"tok-"));
+    let linked = at(&format!(
+        "&l.line={}",
+        html.split("<li id=\"log-").nth(1).unwrap().split('"').next().unwrap()
+    ))
+    .await;
+    assert!(linked.contains("class=\"marked\""), "{linked}");
     assert!(at("&l.fields=app").await.contains(">app=shop</code>"));
     let stats = at("&l.stats=app").await;
     assert!(
@@ -327,4 +334,51 @@ async fn log_lines_have_volume_controls_details_context_and_a_live_tail(pool: Pg
         let address = download.replacen("format=txt", &format!("format={format}"), 1);
         assert_eq!(send(&pool, "superadmin", &address, None).await.0, 200);
     }
+}
+
+#[sqlx::test]
+async fn loki_counts_its_own_volume_and_shows_lines_behind_a_metric_query(pool: PgPool) {
+    let reply = |axum::extract::RawQuery(query): axum::extract::RawQuery| async move {
+        let query = query.unwrap_or_default();
+        let result = if query.contains("count_over_time") || query.contains("rate") {
+            json!({ "resultType": "matrix", "result": [
+                { "metric": { "level": "error" }, "values": [[1_700_000_100, "41"]] } ] })
+        } else {
+            json!({ "resultType": "streams", "result": [
+                { "stream": { "app": "shop" }, "values": [["1700000200000000000", "disk full"]] } ] })
+        };
+        axum::Json(json!({ "status": "success", "data": result }))
+    };
+    let app = axum::Router::new().fallback(reply);
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let body = json!({ "name": "L", "uid": "loki", "type": "loki", "url": url });
+    assert_eq!(call(&pool, "POST", "/api/datasources", ADMIN, Some(body)).await.0, 200);
+
+    let range = "from=1700000000000&to=1700003600000";
+    let logs = format!("/explore?source=loki&view=logs&{range}&q=%7Bapp%3D%22shop%22%7D%20%7C%3D%20%22disk%22");
+    let (_, _, html) = send(&pool, "superadmin", &logs, None).await;
+    for part in [
+        "Log volume",
+        "Error 41",
+        "<mark>disk</mark>",
+        "Filter for",
+        "Filter out",
+    ] {
+        assert!(html.contains(part), "missing {part} in {html}");
+    }
+    // A selector of metrics keeps its labels.
+    let carried = format!("/explore?source=loki&view=logs&{range}&q=up%7Bapp%3D%22shop%22%7D");
+    let (_, _, html) = send(&pool, "superadmin", &carried, None).await;
+    assert!(
+        html.contains(">{app=&#34;shop&#34;}</textarea>") || html.contains(">{app=&quot;shop&quot;}</textarea>"),
+        "{html}"
+    );
+    let metric = format!("/explore?source=loki&view=chart&{range}&q=rate(%7Bapp%3D%22shop%22%7D%5B1m%5D)");
+    let (_, _, html) = send(&pool, "superadmin", &metric, None).await;
+    assert!(
+        html.contains("Sample of the lines behind this") && html.contains("disk full"),
+        "{html}"
+    );
 }

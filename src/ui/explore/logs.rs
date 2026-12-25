@@ -309,6 +309,37 @@ fn stamp(format: &str, ms: i64, ns: Option<i64>) -> String {
     }
 }
 
+/// The text of a line with its escaped breaks turned into lines and its JSON laid out, if asked.
+fn laid_out(line: &str, unescape: bool, json: bool) -> String {
+    let mut text = line.to_owned();
+    if unescape {
+        text = text
+            .replace("\\r\\n", "\n")
+            .replace("\\n", "\n")
+            .replace("\\r", "\n")
+            .replace("\\t", "\t");
+    }
+    if json
+        && let Ok(value) = serde_json::from_str::<Value>(&text)
+        && let Ok(pretty) = serde_json::to_string_pretty(&value)
+    {
+        text = pretty;
+    }
+    text
+}
+
+/// Neighbouring lines that are the same by `strategy` become one, which counts them.
+fn fold(lines: &mut Vec<Line>, strategy: &str) {
+    if strategy.is_empty() {
+        return;
+    }
+    lines.dedup_by(|next, kept| {
+        let same = panels::signature(&next.text, strategy) == panels::signature(&kept.text, strategy);
+        kept.times += usize::from(same);
+        same
+    });
+}
+
 /// Turns lines into what the list shows.
 struct Look<'a> {
     base: &'a Base,
@@ -320,29 +351,11 @@ struct Look<'a> {
 }
 
 impl Look<'_> {
-    fn text(&self, line: &str) -> String {
-        let mut text = line.to_owned();
-        if self.controls.get("unescape") == "1" {
-            text = text
-                .replace("\\r\\n", "\n")
-                .replace("\\n", "\n")
-                .replace("\\r", "\n")
-                .replace("\\t", "\t");
-        }
-        if self.controls.get("wrap") == "json"
-            && let Ok(json) = serde_json::from_str::<Value>(&text)
-            && let Ok(pretty) = serde_json::to_string_pretty(&json)
-        {
-            text = pretty;
-        }
-        text
-    }
-
     fn row(&self, line: &Line) -> Row {
         let c = self.controls;
         let chosen: Vec<&str> = c.get("fields").split(',').filter(|f| !f.is_empty()).collect();
         let text = match chosen.is_empty() {
-            true => self.text(&line.text),
+            true => laid_out(&line.text, c.get("unescape") == "1", c.get("wrap") == "json"),
             false => chosen
                 .iter()
                 .filter_map(|f| line.pairs.iter().find(|p| p.0 == *f))
@@ -742,14 +755,7 @@ pub(super) async fn shown(
     if ascending || context.is_some() {
         found.reverse();
     }
-    let strategy = c.get("dedup");
-    if !strategy.is_empty() {
-        found.dedup_by(|next, kept| {
-            let same = panels::signature(&next.text, strategy) == panels::signature(&kept.text, strategy);
-            kept.times += usize::from(same);
-            same
-        });
-    }
+    fold(&mut found, c.get("dedup"));
     // Around a line the lines on both sides are wanted, not only the newest.
     if let Some(ms) = context {
         let at = found.iter().position(|l| l.ms >= ms).unwrap_or(found.len());
@@ -960,6 +966,30 @@ mod tests {
         assert!(toggled("testdata", "", "host", "w", true).is_none());
         let mark = searched("loki", r#"{a="1"} |= "disk""#);
         assert_eq!(pieces("a disk b", mark.as_ref(), false)[1], ("mark", "disk".to_owned()));
+    }
+
+    #[test]
+    fn lines_are_folded_unescaped_and_laid_out() {
+        let line = |text: &str| Line {
+            ms: 0,
+            ns: None,
+            pairs: Vec::new(),
+            text: text.into(),
+            level: 6,
+            times: 1,
+        };
+        let folded = |strategy: &str| {
+            let mut lines = vec![line("took 1ms"), line("took 1ms"), line("took 2ms"), line("x: 3ms")];
+            fold(&mut lines, strategy);
+            lines.iter().map(|l| l.times).collect::<Vec<_>>()
+        };
+        assert_eq!(folded(""), [1, 1, 1, 1]);
+        assert_eq!(folded("exact"), [2, 1, 1]);
+        assert_eq!(folded("numbers"), [3, 1]);
+        assert_eq!(folded("signature"), [3, 1]);
+        assert_eq!(laid_out(r"a\nb\tc", true, false), "a\nb\tc");
+        assert_eq!(laid_out(r"a\nb", false, false), r"a\nb");
+        assert_eq!(laid_out(r#"{"a":1}"#, false, true), "{\n  \"a\": 1\n}");
     }
 
     #[test]
