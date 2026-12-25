@@ -16,7 +16,8 @@ const routes = [
 const servers = ['http://127.0.0.1:3001', 'http://127.0.0.1:3002'];
 const output = 'ui-comparison';
 await mkdir(output, { recursive: true });
-const browser = await chromium.launch({ headless: true });
+const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+const browser = await chromium.launch({ headless: true, args: ['--disable-lcd-text', '--disable-skia-runtime-opts'] });
 const rows = [];
 try {
   for (const theme of ['dark', 'light']) {
@@ -56,7 +57,7 @@ try {
               const path = `${output}/${id}-${side}.png`;
               let image = await page.screenshot({ animations: 'disabled' });
               for (let attempt = 0; attempt < 5; attempt++) {
-                await page.waitForTimeout(500);
+                await wait(500);
                 const next = await page.screenshot({ animations: 'disabled' });
                 if (next.equals(image)) break;
                 image = next;
