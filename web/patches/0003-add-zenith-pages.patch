@@ -44,3 +44,24 @@ diff --git a/public/app/features/datasources/state/navModel.ts b/public/app/feat
  
    addProTab(
      {
+diff --git a/public/app/core/components/AppChrome/AppChrome.tsx b/public/app/core/components/AppChrome/AppChrome.tsx
+--- a/public/app/core/components/AppChrome/AppChrome.tsx
++++ b/public/app/core/components/AppChrome/AppChrome.tsx
+@@ -20,6 +20,9 @@
+ import { useGrafana } from 'app/core/context/GrafanaContext';
+ import { useMediaQueryMinWidth } from 'app/core/hooks/useMediaQueryMinWidth';
+ import { ScopesDashboards } from 'app/features/scopes/dashboards/ScopesDashboards';
++
++// Changed by Zenith: the banner of the org above each page.
++import { ZenithBanner } from '../../../zenith/banner/ZenithBanner';
+ 
+ import { AppChromeMenu } from './AppChromeMenu';
+ import { type AppChromeService, DOCKED_LOCAL_STORAGE_KEY } from './AppChromeService';
+@@ -171,6 +174,7 @@
+       aria-hidden={covered || undefined}
+     >
+       {showCompactSidePanel && <div className={styles.sidePanelCompact}>{state.sidePanel?.compact}</div>}
++      {!state.chromeless && <ZenithBanner />}
+       {pageChildren}
+     </main>
+   );

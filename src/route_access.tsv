@@ -201,6 +201,9 @@ PUT	/api/notebooks/{uid}	editor
 GET	/api/org	member
 PUT	/api/org	admin
 PUT	/api/org/address	admin
+GET	/api/org/banner	member
+PUT	/api/org/banner	admin	{"message":""}
+POST	/api/org/banner/dismiss	member
 GET	/api/org/invites	admin
 POST	/api/org/invites	admin	{"loginOrEmail":"a@example.com","role":"Viewer"}
 PATCH	/api/org/invites/{code}/revoke	admin

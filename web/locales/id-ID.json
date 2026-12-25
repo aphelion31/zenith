@@ -121,6 +121,21 @@
       "one-per-line": "Satu pemilih per baris, misalnya {namespace=\"prod\"}",
       "remove": "Hapus aturan tim ini",
       "add": "Tambah aturan untuk tim"
+    },
+    "banner": {
+      "message": "Pesan",
+      "message-help": "Markdown. Pesan kosong berarti tanpa spanduk.",
+      "dismissible": "Orang boleh menutupnya",
+      "failed": "Spanduk tidak bisa dimuat"
+    },
+    "public": {
+      "email": "Surel",
+      "dashboards": "Dasbor",
+      "revoke": "Cabut akses",
+      "title": "Orang yang punya akses",
+      "failed": "Daftar orang tidak bisa dimuat",
+      "none": "Tidak ada yang diundang lewat surel",
+      "revoke-body": "Hapus {{email}} dari semua tautan publik?"
     }
   }
 }

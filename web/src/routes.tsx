@@ -28,6 +28,15 @@ export function getZenithRoutes(): RouteDescriptor[] {
       ),
     },
     {
+      path: '/admin/banner',
+      roles: orgAdmin,
+      component: SafeDynamicImport(() => import(/* webpackChunkName: "ZenithBanner" */ './banner/BannerPage')),
+    },
+    {
+      path: '/dashboard/public/users',
+      component: SafeDynamicImport(() => import(/* webpackChunkName: "ZenithPublicPeople" */ './public/PeoplePage')),
+    },
+    {
       // Ranked above `/connections/*`, so it takes the place of upstream's page that only advertises.
       path: '/connections/datasources/edit/:uid/permissions',
       component: SafeDynamicImport(() => import(/* webpackChunkName: "ZenithLabelRules" */ './lbac/LabelRulesPage')),
