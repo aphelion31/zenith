@@ -14,6 +14,13 @@ POST	/admin/custom/{api}/{resource}	admin
 GET	/admin/git-connections/oauth-callback	admin
 GET	/admin/git-sync	admin
 POST	/admin/git-sync	admin
+GET	/admin/git-sync/{id}	admin
+GET	/admin/git-sync/{id}/edit	admin
+POST	/admin/git-sync/{id}/edit	admin
+GET	/admin/git-sync/{id}/file	admin
+POST	/admin/git-sync/{id}/file	admin
+GET	/admin/git-sync/{id}/history	admin
+GET	/admin/git-sync/{id}/preview	admin
 GET	/admin/org	admin
 POST	/admin/org	admin
 GET	/admin/roles	admin
@@ -181,6 +188,7 @@ POST	/notebooks	editor
 GET	/notebooks/{uid}	member
 POST	/notebooks/{uid}	editor
 POST	/notebooks/{uid}/comments	member
+GET	/notebooks/{uid}/render	member
 GET	/playlists	member
 POST	/playlists	editor
 GET	/playlists/{uid}	member
@@ -207,6 +215,10 @@ GET	/sources/correlations	member
 POST	/sources/correlations	member
 GET	/sources/edit/{uid}	member
 POST	/sources/edit/{uid}	editor
+GET	/sources/edit/{uid}/cache	admin
+POST	/sources/edit/{uid}/cache	admin
+GET	/sources/edit/{uid}/permissions	admin
+POST	/sources/edit/{uid}/permissions	admin
 GET	/sources/new	editor
 GET	/sources/new/{kind}	editor
 POST	/sources/new/{kind}	editor

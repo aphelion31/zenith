@@ -570,7 +570,8 @@ async fn every_api_route_asks_for_what_the_table_says(pool: PgPool) {
                 let (method, path) = route;
                 let body = table[route].1.clone();
                 let (status, answer) = asked(&pool, method, &filled(&ids, &made, path), who, body).await;
-                if who == Some("outsider") && answer.contains(MARK) {
+                // A public link answers whoever holds it, that is what it is for.
+                if who == Some("outsider") && table[route].0 != "open" && answer.contains(MARK) {
                     problems.push(format!("{method} {path}: shows another org what the first one holds"));
                 }
                 answers.entry(route).or_default()[place] = status;
@@ -665,11 +666,17 @@ async fn every_page_asks_for_what_the_table_says(pool: PgPool) {
         for method in ["GET", "POST"] {
             for route in all.iter().filter(|(m, _)| m == method) {
                 let (method, path) = route;
-                let url = filled(&ids, &made, path);
+                let mut url = filled(&ids, &made, path);
                 let mut body = json!({});
                 let mut got = (0, String::new());
                 for _ in 0..20 {
                     got = ask(&pool, method, &url, who, &body).await;
+                    // A page about one file of many takes its path from the query.
+                    if let Some((_, missing)) = got.1.split_once("query string: missing field `") {
+                        let name = missing.split('`').next().unwrap_or_default();
+                        url.push_str(&format!("{}{name}=mk", if url.contains('?') { '&' } else { '?' }));
+                        continue;
+                    }
                     if got.0 != 422 || !mend_form(&mut body, &got.1) {
                         break;
                     }
