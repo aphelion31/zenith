@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""List template texts that a language catalogue does not translate. Reports only.
+"""List template texts that a language catalogue does not translate. Fails when there are any.
 
 Usage: scripts/i18n-missing.py [language tag, default id-ID]
 """
@@ -75,6 +75,7 @@ def main():
     for text, name in missing.items():
         print(f"{name}\t{text}")
     print(f"{len(missing)} template texts have no {tag} translation", file=sys.stderr)
+    sys.exit(bool(missing))
 
 
 if __name__ == "__main__":
