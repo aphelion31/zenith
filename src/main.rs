@@ -3,6 +3,8 @@
 mod access;
 mod advisor;
 mod alerting;
+#[cfg(test)]
+mod api_fields;
 mod compat;
 mod custom;
 mod dashboards;

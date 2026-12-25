@@ -349,7 +349,7 @@ mod tests {
         root(&pool, "GET", "/api/user", Value::Null).await;
         let config = "route:\n  receiver: ops\nreceivers:\n  - name: ops\n    webhook_configs:\n      - url: http://example.com/hook\n";
         let body = json!({ "alertmanager_config": config });
-        let path = "/convert/api/v1/alerts";
+        let path = "/api/convert/api/v1/alerts";
         let count = || sqlx::query_scalar::<_, i64>("SELECT count(*) FROM contact_point").fetch_one(&pool);
         // The same header helper sends `true`, which also names the identifier.
         let (dry, id) = ("x-grafana-alerting-dry-run", "x-grafana-alerting-config-identifier");

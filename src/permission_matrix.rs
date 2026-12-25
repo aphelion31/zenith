@@ -20,7 +20,7 @@ fn constant(source: &str, name: &str) -> Vec<String> {
     let start = source
         .find(&format!("const {name}:"))
         .unwrap_or_else(|| panic!("no constant {name}"));
-    let value = &source[start..start + source[start..].find(';').unwrap()];
+    let value = &source[start..start + source[start..].find(";\n").unwrap()];
     value.split('"').skip(1).step_by(2).map(str::to_owned).collect()
 }
 
@@ -219,7 +219,7 @@ async fn asked(pool: &PgPool, method: &str, path: &str, who: Option<&str>, mut b
 const MARK: &str = "zzmark";
 
 /// Objects of the first org, all named with `MARK`, and the three people with a session.
-async fn setup(pool: &PgPool) {
+pub async fn setup(pool: &PgPool) {
     const ADMIN: Option<&str> = Some("superadmin");
     let team = json!({ "name": format!("{MARK}-team") });
     let source = json!({ "name": format!("{MARK}-source"), "uid": "mk", "type": "prometheus",
@@ -269,7 +269,7 @@ async fn setup(pool: &PgPool) {
 }
 
 /// Makes one of everything a path can name, and says where its id goes: (start of the path, name, id).
-async fn objects(pool: &PgPool) -> Vec<(&'static str, &'static str, String)> {
+pub async fn objects(pool: &PgPool) -> Vec<(&'static str, &'static str, String)> {
     let mut out = Vec::new();
     let weekdays = json!([{ "weekdays": ["monday"] }]);
     let range = json!({ "from": "now-1h", "to": "now" });
@@ -420,7 +420,7 @@ async fn objects(pool: &PgPool) -> Vec<(&'static str, &'static str, String)> {
 }
 
 /// What stands in for each name of a path.
-async fn ids(pool: &PgPool) -> Value {
+pub async fn ids(pool: &PgPool) -> Value {
     let id = |sql: &'static str| sqlx::query_scalar::<_, String>(sql).fetch_one(pool);
     let team = id("SELECT id::text FROM team").await.unwrap();
     let org = id("SELECT min(id)::text FROM org").await.unwrap();
@@ -455,7 +455,7 @@ async fn digest(pool: &PgPool) -> Vec<String> {
 }
 
 /// The path with something that exists in the first org in every place.
-fn filled(ids: &Value, made: &[(&str, &str, String)], path: &str) -> String {
+pub fn filled(ids: &Value, made: &[(&str, &str, String)], path: &str) -> String {
     path.split('/')
         .map(|part| {
             let Some(name) = part.strip_prefix('{').and_then(|p| p.strip_suffix('}')) else {
