@@ -451,6 +451,14 @@ fn navigation(prefix: &str, role: &str, superadmin: bool, name: &str, org: &str)
             general_children.push(node("server-settings", "Settings", "sliders-v-alt", "/admin/settings"));
             general_children.push(node("global-orgs", "Organizations", "building", "/admin/orgs"));
         }
+        for (id, text, path) in [
+            ("banner-settings", "Announcement banner", "/admin/banner"),
+            ("secrets", "Secrets", "/admin/secrets"),
+            ("custom-kinds", "Custom kinds", "/admin/custom"),
+            ("git-sync", "Git sync", "/admin/git-sync"),
+        ] {
+            general_children.push(node(id, text, "", path));
+        }
         general["children"] = general_children.into();
         let mut access = node("cfg/access", "Users and access", "shield", "/admin/access");
         access["children"] = json!([
