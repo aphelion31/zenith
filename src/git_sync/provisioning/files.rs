@@ -23,18 +23,18 @@ use crate::{
     session::Session,
 };
 
+const BASE: &str = "/apis/provisioning.grafana.app/v0alpha1/namespaces/{namespace}";
 const DASHBOARDS: &str = "dashboard.grafana.app";
 
-pub(super) fn router(base: &str) -> Router<AppState> {
-    let path = |rest: &str| format!("{base}/repositories/{{name}}{rest}");
+pub(super) fn router() -> Router<AppState> {
     let file = || get(read).post(write).put(write).delete(delete);
     Router::new()
-        .route(&path("/files"), get(list))
-        .route(&path("/files/"), get(list))
-        .route(&path("/files/{*path}"), file())
-        .route(&path("/refs"), get(refs))
-        .route(&path("/history/{*path}"), get(history))
-        .route(&path("/resources"), get(resources))
+        .route(&format!("{BASE}/repositories/{{name}}/files"), get(list))
+        .route(&format!("{BASE}/repositories/{{name}}/files/"), get(list))
+        .route(&format!("{BASE}/repositories/{{name}}/files/{{*path}}"), file())
+        .route(&format!("{BASE}/repositories/{{name}}/refs"), get(refs))
+        .route(&format!("{BASE}/repositories/{{name}}/history/{{*path}}"), get(history))
+        .route(&format!("{BASE}/repositories/{{name}}/resources"), get(resources))
 }
 
 #[derive(Deserialize, Default)]

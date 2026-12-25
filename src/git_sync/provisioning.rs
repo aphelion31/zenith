@@ -35,23 +35,31 @@ const REMOVE: &str = "remove-orphan-resources";
 /// The name upstream knows a repository by; ones made before this page are numbered.
 const NAME: &str = "coalesce(name, 'repository-' || id)";
 
+/// The same where `git_sync s` is joined to another table with an id.
+const JOINED_NAME: &str = "coalesce(s.name, 'repository-' || s.id)";
+
 type Answer = Result<Json<Value>, Error>;
 type Asked = Query<HashMap<String, String>>;
 
 pub(super) fn router() -> Router<AppState> {
-    let path = |rest: &str| format!("{BASE}{rest}");
     Router::new()
-        .route(&path("/settings"), get(settings))
-        .route(&path("/stats"), get(stats))
-        .route(&path("/connections"), get(no_connections))
-        .route(&path("/jobs"), get(active_jobs))
-        .route(&path("/repositories"), get(list).post(create))
-        .route(&path("/repositories/{name}"), get(one).put(replace).delete(remove))
-        .route(&path("/repositories/{name}/status"), get(one))
-        .route(&path("/repositories/{name}/test"), post(test))
-        .merge(files::router(BASE))
-        .route(&path("/repositories/{name}/jobs"), get(job_list).post(job_create))
-        .route(&path("/repositories/{name}/jobs/{uid}"), get(job_one))
+        .route(&format!("{BASE}/settings"), get(settings))
+        .route(&format!("{BASE}/stats"), get(stats))
+        .route(&format!("{BASE}/connections"), get(no_connections))
+        .route(&format!("{BASE}/jobs"), get(active_jobs))
+        .route(&format!("{BASE}/repositories"), get(list).post(create))
+        .route(
+            &format!("{BASE}/repositories/{{name}}"),
+            get(one).put(replace).delete(remove),
+        )
+        .route(&format!("{BASE}/repositories/{{name}}/status"), get(one))
+        .route(&format!("{BASE}/repositories/{{name}}/test"), post(test))
+        .merge(files::router())
+        .route(
+            &format!("{BASE}/repositories/{{name}}/jobs"),
+            get(job_list).post(job_create),
+        )
+        .route(&format!("{BASE}/repositories/{{name}}/jobs/{{uid}}"), get(job_one))
         .layer(axum::middleware::map_response(apis::refusals))
 }
 
@@ -425,15 +433,15 @@ async fn job_shapes(pool: &PgPool, me: &Session, repository: Option<&str>) -> Re
              'metadata', jsonb_build_object('name', 'job-' || j.id, 'uid', 'job-' || j.id,
                  'namespace', $4::text, 'resourceVersion', j.id::text,
                  'creationTimestamp', to_char(j.started_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'),
-                 'labels', jsonb_build_object($5::text, {NAME})),
-             'spec', jsonb_build_object('action', j.action, 'repository', {NAME}),
+                 'labels', jsonb_build_object($5::text, {JOINED_NAME})),
+             'spec', jsonb_build_object('action', j.action, 'repository', {JOINED_NAME}),
              'status', jsonb_build_object('state', j.state, 'message', j.message,
                  'started', (extract(epoch FROM j.started_at) * 1000)::bigint,
                  'finished', (extract(epoch FROM j.finished_at) * 1000)::bigint,
                  'progress', CASE WHEN j.finished_at IS NULL THEN 0 ELSE 100 END,
                  'errors', CASE WHEN j.state = 'error' THEN jsonb_build_array(j.message) ELSE '[]'::jsonb END))
          FROM git_sync_job j JOIN git_sync s ON s.id = j.sync_id
-         WHERE s.org_id = $1 AND ($2::text IS NULL OR {NAME} = $2)
+         WHERE s.org_id = $1 AND ($2::text IS NULL OR {JOINED_NAME} = $2)
          ORDER BY j.id DESC LIMIT 100"
     );
     Ok(sqlx::query_scalar(&sql)
@@ -567,7 +575,7 @@ async fn stats(me: Session, State(pool): State<PgPool>, Path(namespace): Path<St
     .fetch_one(&pool)
     .await?;
     let sql = format!(
-        "SELECT {NAME}, count(d.id) FROM git_sync s
+        "SELECT {JOINED_NAME}, count(d.id) FROM git_sync s
          JOIN git_sync_dashboard m ON m.sync_id = s.id
          JOIN dashboard d ON d.org_id = s.org_id AND d.uid = m.uid
          WHERE s.org_id = $1 GROUP BY s.id"

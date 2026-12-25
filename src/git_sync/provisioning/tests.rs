@@ -64,7 +64,8 @@ async fn a_repository_is_added_pulled_and_removed(pool: PgPool) {
         Some(json!({ "action": "pull" })),
     )
     .await;
-    let done = settled(&pool, job["metadata"]["uid"].as_str().unwrap()).await;
+    let uid = job["metadata"]["uid"].as_str().unwrap_or_else(|| panic!("{job}"));
+    let done = settled(&pool, uid).await;
     assert_eq!(done["status"]["state"], "success", "{done}");
     let found = call(&pool, "GET", "/api/dashboards/uid/from-git", ADMIN, None).await.1;
     assert_eq!(found["meta"]["folderUid"], "demo", "{found}");
