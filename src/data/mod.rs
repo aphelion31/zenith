@@ -23,6 +23,7 @@ mod parca;
 mod proxy;
 mod pyroscope;
 pub mod query;
+pub(crate) mod reducers;
 pub mod remote_write;
 pub mod ruler;
 mod shards;
