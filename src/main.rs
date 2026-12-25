@@ -15,6 +15,8 @@ mod live;
 mod logs;
 mod obs;
 mod orgs;
+#[cfg(test)]
+mod permission_matrix;
 mod platform;
 mod provision;
 mod reports;
