@@ -106,7 +106,7 @@
 </form>
 {% if let Some(teams) = label_rules %}
 <h2>Label rules</h2>
-<p>Members of a team with rules only see what its selectors match, joined over all their teams. Someone in no such team sees everything the source holds. Alert rules, scheduled reports and public dashboards get no data from a source with rules.</p>
+<p>Members of a team with rules only see what its selectors match, joined over all their teams. Someone in no such team sees everything the source holds. Alert rules and scheduled reports read everything, so only people the rules do not limit can set them up. Public dashboards get no data from a source with rules.</p>
 <p class="note">The server behind this source must read the X-Prom-Label-Policy header. Plain Prometheus, Loki and Tempo ignore it and show everything.</p>
 {% if teams.is_empty() %}
 <p class="muted">This org has no teams yet. <a class="link" href="{{ shell.base.url("/admin/teams") }}">Add a team</a></p>
