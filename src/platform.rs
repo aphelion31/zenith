@@ -274,6 +274,7 @@ const SETTINGS: &[(&str, Check)] = &[
     ("geomap.default_baselayer_config", crate::ui::baselayer),
     ("geomap.enable_custom_baselayers", flag),
     ("explore.enabled", flag),
+    ("explore.hide_logs_download", flag),
     ("explore.defaultTimeOffset", |v| {
         crate::alerting::duration(v).is_some_and(|seconds| seconds > 0)
     }),
