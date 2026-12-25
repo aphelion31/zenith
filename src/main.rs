@@ -62,6 +62,7 @@ fn app(state: AppState) -> Router {
         .merge(access::router())
         .merge(avatar::router())
         .merge(advisor::router())
+        .merge(boot::router())
         .merge(alerting::router().route_layer(axum::middleware::from_fn_with_state(
             state.clone(),
             alerting::provenance::track,
