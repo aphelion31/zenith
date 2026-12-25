@@ -1314,4 +1314,34 @@ mod tests {
         root(&pool, "POST", "/api/reports/settings", json!({})).await;
         assert_eq!(text_of(&pool, "/api/reports/images/report-logo").await.0, 404);
     }
+
+    /// 4 by 2 pixels.
+    const JPEG: &str = "/9j/4AAQSkZJRgABAQAASABIAAD/wAARCAACAAQDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9sAQwAGBgYGBgYKBgYKDgoKCg4SDg4ODhIXEhISEhIXHBcXFxcXFxwcHBwcHBwcIiIiIiIiJycnJycsLCwsLCwsLCws/9sAQwEHBwcLCgsTCgoTLh8aHy4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4u/90ABAAB/9oADAMBAAIRAxEAPwDzqiiivjj+kT//2Q==";
+
+    #[sqlx::test]
+    async fn pdf_text_beyond_ascii_is_embedded_and_can_be_copied(pool: PgPool) {
+        board(&pool).await;
+        let panel = json!({ "title": "°µ€é 日本語", "type": "timeseries", "datasource": { "uid": "t" },
+            "targets": [{ "refId": "A", "scenarioId": "random_walk" }] });
+        let second = json!({ "dashboard": { "uid": "d2", "title": "Board", "panels": [panel] } });
+        root(&pool, "POST", "/api/dashboards/db", second).await;
+        let (code, pdf) = text_of(&pool, "/api/reports/render/pdfs?dashboards=d2").await;
+        assert!(code == 200 && pdf.contains("/ToUnicode"), "text is not embedded");
+    }
+
+    #[sqlx::test]
+    async fn jpeg_and_svg_logos_are_taken_by_their_bytes(pool: PgPool) {
+        board(&pool).await;
+        let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><script>alert(1)</script><rect width="40" height="20"/></svg>"#;
+        for data in [JPEG.to_owned(), STANDARD.encode(svg)] {
+            // The declared type says nothing, the bytes decide.
+            let settings = json!({ "branding": { "reportLogoUrl": format!("data:image/png;base64,{data}") } });
+            assert_eq!(
+                status(&pool, "POST", "/api/reports/settings", ROOT, settings).await,
+                200
+            );
+            let (code, image) = text_of(&pool, "/api/reports/images/report-logo").await;
+            assert!(code == 200 && image.contains("PNG") && !image.contains("alert"));
+        }
+    }
 }
