@@ -256,10 +256,10 @@ elasticsearch	metrics.0.type	done		"derivative"	{"metrics":[{"id":"1","type":"co
 elasticsearch	metrics.0.type	done		"cumulative_sum"	{"metrics":[{"id":"1","type":"count","field":"v"}]}
 elasticsearch	metrics.0.type	done		"serial_diff"	{"metrics":[{"id":"1","type":"count","field":"v"}]}
 elasticsearch	metrics.0.type	done		"bucket_script"	{"metrics":[{"id":"1","type":"count","field":"v"}]}
-elasticsearch	metrics.0.type=avg_bucket	todo	sibling bucket aggregation, needs the inner measure and its field
-elasticsearch	metrics.0.type=sum_bucket	todo	sibling bucket aggregation, needs the inner measure and its field
-elasticsearch	metrics.0.type=max_bucket	todo	sibling bucket aggregation, needs the inner measure and its field
-elasticsearch	metrics.0.type=min_bucket	todo	sibling bucket aggregation, needs the inner measure and its field
+elasticsearch	metrics.0.type	done	field names the measure it reads; no choice in the form	"avg_bucket"	{"metrics":[{"id":"1","type":"count","field":"2"},{"id":"2","type":"sum","field":"v"}]}
+elasticsearch	metrics.0.type	done	field names the measure it reads; no choice in the form	"sum_bucket"	{"metrics":[{"id":"1","type":"count","field":"2"},{"id":"2","type":"sum","field":"v"}]}
+elasticsearch	metrics.0.type	done	field names the measure it reads; no choice in the form	"max_bucket"	{"metrics":[{"id":"1","type":"count","field":"2"},{"id":"2","type":"sum","field":"v"}]}
+elasticsearch	metrics.0.type	done	field names the measure it reads; no choice in the form	"min_bucket"	{"metrics":[{"id":"1","type":"count","field":"2"},{"id":"2","type":"sum","field":"v"}]}
 elasticsearch	metrics.0.type	done		"logs"	{"metrics":[{"id":"1","type":"count","field":"v"}]}
 elasticsearch	metrics.0.type	done		"raw_data"	{"metrics":[{"id":"1","type":"count","field":"v"}]}
 elasticsearch	metrics.0.type	done		"raw_document"	{"metrics":[{"id":"1","type":"count","field":"v"}]}

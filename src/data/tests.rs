@@ -791,6 +791,30 @@ async fn elasticsearch_aggregations(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn elasticsearch_sibling_buckets_answer_one_value_for_the_series(pool: PgPool) {
+    let (url, seen) = stub(json!({ "aggregations": {
+        "3": { "buckets": [{ "key": 1700000000000_i64, "doc_count": 1, "1": { "value": 2 } },
+                           { "key": 1700000060000_i64, "doc_count": 1, "1": { "value": 6 } }] },
+        "5": { "value": 6 }
+    } }))
+    .await;
+    let out = roundtrip(
+        &pool,
+        json!({ "type": "elasticsearch", "url": url }),
+        json!({ "metrics": [{ "id": "1", "type": "avg", "field": "ms" }, { "id": "5", "type": "max_bucket", "field": "1" }],
+                "bucketAggs": [{ "id": "3", "type": "date_histogram" }] }),
+    )
+    .await;
+    assert_eq!(
+        out["results"]["A"]["frames"][1]["data"]["values"][1],
+        json!([6.0, 6.0]),
+        "{out}"
+    );
+    let seen = seen.lock().unwrap().join("\n");
+    assert!(seen.contains(r#""buckets_path":"3>1""#), "{seen}");
+}
+
+#[sqlx::test]
 async fn elasticsearch_documents(pool: PgPool) {
     let (url, _) = stub(json!({ "hits": { "hits": [
         { "_id": "x", "_index": "logs", "_source": { "@timestamp": "2023-11-14T22:13:20Z", "msg": "boom",
