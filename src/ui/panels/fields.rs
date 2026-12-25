@@ -398,6 +398,7 @@ fn specs(kind: &str) -> &'static [Spec] {
                     ("config.style.opacity", "Opacity, 0 to 1", Cell::Decimal),
                     ("config.style.lineWidth", "Line width", Cell::Decimal),
                     ("config.style.size.fixed", "Size in pixels", Cell::Decimal),
+                    ("config.style.size.field", "Column that sizes", Cell::Text),
                     ("config.style.size.min", "Smallest size", Cell::Decimal),
                     ("config.style.size.max", "Largest size", Cell::Decimal),
                     (
@@ -1349,6 +1350,7 @@ fn shown(value: &Value) -> String {
         Value::String(text) => text.clone(),
         Value::Number(n) => n.to_string(),
         Value::Array(list) => list.iter().map(shown).collect::<Vec<_>>().join(", "),
+        Value::Bool(flag) => flag.to_string(),
         _ => String::new(),
     }
 }

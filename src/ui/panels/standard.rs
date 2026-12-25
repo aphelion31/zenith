@@ -517,6 +517,42 @@ fn sections(panel: &Value) -> Vec<Section> {
         }));
     }
 
+    // The scale of their values has no other box on these two.
+    let mut scale = Vec::new();
+    if matches!(panel["type"].as_str(), Some("canvas" | "geomap")) {
+        scale = vec![group(
+            "Value scale".into(),
+            vec![
+                line("std.sc.min".into(), "Lowest value of the scale", text(&defaults["min"])),
+                line(
+                    "std.sc.max".into(),
+                    "Highest value of the scale",
+                    text(&defaults["max"]),
+                ),
+                line(
+                    "std.sc.noValue".into(),
+                    "Words for a missing value",
+                    text(&defaults["noValue"]),
+                ),
+                tick(
+                    "std.sc.own".into(),
+                    "Each column has its own scale",
+                    defaults["fieldMinMax"] == true,
+                ),
+                choice(
+                    "std.sc.seriesBy".into(),
+                    "Colour follows",
+                    &[
+                        ("", "The value shown"),
+                        ("min", "The smallest value"),
+                        ("max", "The largest value"),
+                    ],
+                    text(&defaults["color"]["seriesBy"]),
+                ),
+            ],
+        )];
+    }
+
     let direction = panel["repeatDirection"].as_str().unwrap_or("h");
     let options = vec![
         group(
@@ -604,6 +640,9 @@ fn sections(panel: &Value) -> Vec<Section> {
         section("Panel and query options", false, options),
         section("Field overrides", !stored.is_empty(), overrides),
     ]
+    .into_iter()
+    .chain((!scale.is_empty()).then(|| section("Value scale", false, scale)))
+    .collect()
 }
 
 #[derive(Template)]
@@ -754,6 +793,20 @@ pub(in crate::ui) fn apply(panel: &mut Value, form: &HashMap<String, String>) {
         match data {
             true => panel["fieldConfig"]["defaults"]["links"] = written,
             false => panel["links"] = written,
+        }
+    }
+    if changed("std.sc.") {
+        let defaults = &mut panel["fieldConfig"]["defaults"];
+        put(defaults, "min", number(&typed("std.sc.min")));
+        put(defaults, "max", number(&typed("std.sc.max")));
+        put(defaults, "noValue", json!(typed("std.sc.noValue")));
+        let own = if ticked("std.sc.own") { json!(true) } else { Value::Null };
+        put(defaults, "fieldMinMax", own);
+        let by = typed("std.sc.seriesBy");
+        let mut color = defaults["color"].clone();
+        put(&mut color, "seriesBy", json!(by));
+        if !by.is_empty() || !defaults["color"].is_null() {
+            put(defaults, "color", color);
         }
     }
     if changed("std.ac") {

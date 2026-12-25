@@ -316,6 +316,8 @@ fn places(
         let hash = column(frame, at("geohash"), &["geohash"]).filter(|_| reads("geohash"));
         let code = column(frame, at("lookup"), &["country", "country_code"]).filter(|_| reads("lookup"));
         let wkt = column(frame, at("wkt"), &["wkt", "geometry"]).filter(|_| mode != "coords");
+        // A column named for shapes wins over the coordinates that are only guessed.
+        let named = layer["location"]["wkt"].is_string();
         if (lat.is_none() || lon.is_none()) && hash.is_none() && code.is_none() && wkt.is_none() {
             continue;
         }
@@ -336,7 +338,8 @@ fn places(
                 (_, _, Some(hash)) => geohash(&columns::text(frame, hash, i)),
                 _ => code.and_then(|code| country(&columns::text(frame, code, i))),
             };
-            let spot = spot.or_else(|| wkt.and_then(|w| point(&columns::text(frame, w, i))));
+            let shaped = wkt.and_then(|w| point(&columns::text(frame, w, i)));
+            let spot = if named { shaped.or(spot) } else { spot.or(shaped) };
             let Some((lat, lon)) = spot.filter(|(a, b)| a.abs() <= 90.0 && b.abs() <= 180.0) else {
                 lost += 1;
                 continue;
