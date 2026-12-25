@@ -459,6 +459,7 @@ impl Follow {
                 url,
                 title,
                 new_tab: c.to.is_none(),
+                one_click: false,
             });
             Some(Followed {
                 field: c.field.clone(),
@@ -492,6 +493,7 @@ impl Follow {
             url,
             title: said("urlDisplayLabel").map_or(name, str::to_owned),
             new_tab: derived.stored["targetBlank"] == true,
+            one_click: false,
         })
     }
 
@@ -642,6 +644,7 @@ impl Follow {
             url: self.query(set["datasourceUid"].as_str()?, &query, &vars, (from, to.max(from + 1)))?,
             title: title.to_owned(),
             new_tab: false,
+            one_click: false,
         })
     }
 }
