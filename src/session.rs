@@ -53,7 +53,7 @@ impl Session {
         let is_admin = who.role == Role::Superadmin;
         let email = who.email.trim().to_lowercase();
         let mut tx = pool.begin().await?;
-        let (account_id, org_id, created): (i64, i64, bool) = sqlx::query_as(
+        let (account_id, mut org_id, created): (i64, i64, bool) = sqlx::query_as(
             "INSERT INTO account (email, name, is_admin, current_org_id)
              VALUES ($1, $2, $3, coalesce(
                (SELECT o.id FROM org o JOIN server_setting s ON s.value = o.id::text
@@ -84,6 +84,25 @@ impl Session {
             .bind(account_id)
             .execute(&mut *tx)
             .await?;
+            // What they were invited to replaces the role of a first sign-in.
+            let invited: Option<i64> = sqlx::query_scalar(
+                "WITH taken AS (DELETE FROM org_invite WHERE email = $2 RETURNING org_id, role),
+                 joined AS (INSERT INTO org_member (org_id, account_id, role) SELECT org_id, $1, role FROM taken
+                     ON CONFLICT (org_id, account_id) DO UPDATE SET role = excluded.role RETURNING org_id)
+                 SELECT min(org_id) FROM joined",
+            )
+            .bind(account_id)
+            .bind(&email)
+            .fetch_one(&mut *tx)
+            .await?;
+            if let Some(invited) = invited {
+                sqlx::query("UPDATE account SET current_org_id = $2 WHERE id = $1")
+                    .bind(account_id)
+                    .bind(invited)
+                    .execute(&mut *tx)
+                    .await?;
+                org_id = invited;
+            }
         }
         let role: Option<String> =
             sqlx::query_scalar("SELECT role FROM org_member WHERE org_id = $1 AND account_id = $2")
