@@ -653,10 +653,10 @@ const styledCells = () => {
 };
 // Heatmaps: the sizes the panel asks for, and a tooltip with the values of the column.
 const heatmaps = () => {
-  document.querySelectorAll('table.heat:not(.heat-key):not([data-ready])').forEach((table) => {
+  document.querySelectorAll('table.heat:not([data-ready])').forEach((table) => {
     table.dataset.ready = '';
     const { axisWidth, tipWidth, tipHeight } = table.dataset;
-    if (axisWidth) table.querySelectorAll('tr > th:first-child').forEach((head) => { head.style.width = `${axisWidth}px`; });
+    if (axisWidth) table.closest('figure').style.setProperty('--names', `${axisWidth}px`);
     table.querySelectorAll('tr[data-height] td').forEach((cell) => { cell.style.height = `${cell.parentElement.dataset.height}px`; });
     if (!('tip' in table.dataset)) return;
     const tip = document.createElement('div');

@@ -72,7 +72,7 @@
   {% if let Some(h) = heat %}
   <div class="scroll" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
     <table class="heat{% if !scheme.is_empty() %} {{ scheme }}{% endif %}{% if !gap.is_empty() %} {{ gap }}{% endif %}{% if round %} round{% endif %}"{% if tips %} data-tip{% if let Some(w) = tip.0 %} data-tip-width="{{ w }}"{% endif %}{% if let Some(h) = tip.1 %} data-tip-height="{{ h }}"{% endif %}{% if tip.2 %} data-tip-histogram{% endif %}{% endif %}{% if let Some(w) = axis_width %} data-axis-width="{{ w }}"{% endif %}>
-      <thead><tr><th scope="col">Series</th>{% for (t, text) in h.times %}<th scope="col"><span class="sr-only" data-t="{{ t }}">{{ text }}</span></th>{% endfor %}</tr></thead>
+      <thead><tr><th scope="col"><span class="sr-only">Series</span></th>{% for (t, text) in h.times %}<th scope="col"><span class="sr-only" data-t="{{ t }}">{{ text }}</span></th>{% endfor %}</tr></thead>
       <tbody>
         {% for (name, cells) in h.rows %}
         {% let row = loop.index0 %}
@@ -81,8 +81,9 @@
       </tbody>
     </table>
   </div>
-  {% if scale_shown %}<table class="heat heat-key{% if !scheme.is_empty() %} {{ scheme }}{% endif %}"><caption class="sr-only">What the strengths stand for</caption><tbody>{% for (strength, text) in h.legend %}<tr><td class="heat-{{ strength }}"></td><th scope="row">{{ text }}</th></tr>{% endfor %}</tbody></table>{% endif %}
-  <p class="muted zone">Stronger colour means higher. Hatched cells have no data.</p>
+  {% include "panel_along.html" %}
+  {% if scale_shown %}<ul class="legend heat heat-key{% if !scheme.is_empty() %} {{ scheme }}{% endif %}" aria-label="What the strengths stand for">{% for (strength, text) in h.legend %}<li><i class="heat-{{ strength }}"></i>{{ text }}</li>{% endfor %}{% if h.has_holes() %}<li><i class="heat-none"></i>No data</li>{% endif %}</ul>{% endif %}
+  <p class="sr-only">Stronger colour means higher. Hatched cells have no data.</p>
   {% if !marks.is_empty() %}
   <details><summary>Exemplars (◆ on the map)</summary>
     <table class="table"><thead><tr><th scope="col">Time</th><th scope="col">Exemplar</th></tr></thead><tbody>
@@ -103,6 +104,7 @@
     </li>
     {% endfor %}
   </ul>
+  {% if !above %}{% include "panel_along.html" %}{% endif %}
   <ul class="legend{% if legend.hidden %} sr-only{% endif %}">
     {% for (state, level, shade) in states %}<li><svg class="swatch" aria-hidden="true" focusable="false"><rect class="state shade-{{ shade }} {{ level }}" width="100%" height="100%"></rect></svg>{{ state }}</li>{% endfor %}
   </ul>
