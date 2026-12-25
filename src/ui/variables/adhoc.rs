@@ -114,6 +114,14 @@ impl List {
 /// Splits every aggregation of a query by `keys` too: they join its `by` list, leave its
 /// `without` list, or become its list.
 pub(super) fn grouped(expr: &str, keys: &[String]) -> String {
+    nested(expr, keys, 50)
+}
+
+/// `left` more aggregations inside each other are read, what is deeper stays as written.
+fn nested(expr: &str, keys: &[String], left: u8) -> String {
+    if left == 0 {
+        return expr.to_owned();
+    }
     let text = expr.as_bytes();
     let next = |from: usize| (from..text.len()).find(|&i| !text[i].is_ascii_whitespace());
     let mut out = String::new();
@@ -148,7 +156,7 @@ pub(super) fn grouped(expr: &str, keys: &[String]) -> String {
                     continue;
                 }
                 out.push_str(&expr[copied..=open]);
-                out.push_str(&grouped(&expr[open + 1..close - 1], keys));
+                out.push_str(&nested(&expr[open + 1..close - 1], keys, left - 1));
                 out.push(')');
                 (copied, at) = (close, close);
                 if let Some(list) = next(close).and_then(|from| List::at(expr, from)) {
@@ -186,10 +194,12 @@ fn skip(text: &[u8], from: usize) -> usize {
         quote => quote,
     };
     let quoted = close == open;
-    let mut at = from + 1;
+    let (mut at, mut inside) = (from + 1, 0);
     while at < text.len() {
         match text[at] {
-            found if found == close => return at + 1,
+            found if found == close && inside == 0 => return at + 1,
+            found if found == close => (at, inside) = (at + 1, inside - 1),
+            found if found == open => (at, inside) = (at + 1, inside + 1),
             b'\\' if quoted && open != b'`' => at += 2,
             b'"' | b'\'' | b'`' if !quoted => at = skip(text, at),
             _ => at += 1,
@@ -361,6 +371,9 @@ mod tests {
         ] {
             assert_eq!(by(query), wanted);
         }
+        // Too deep to follow, but it comes back whole.
+        let deep = format!("{}up{}", "sum(".repeat(20_000), ")".repeat(20_000));
+        assert_eq!(by(&deep).matches("sum(").count(), 20_000);
     }
 
     #[test]
