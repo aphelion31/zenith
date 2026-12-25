@@ -109,6 +109,10 @@ pub(super) fn router() -> Router<AppState> {
         .route("/files", get(list).post(upload).layer(DefaultBodyLimit::max(MAX_BODY)))
         .route("/files/{uid}", get(read))
         .route("/files/{uid}/delete", post(remove))
+        // The same files, as the dashboard frontend asks for them.
+        .route("/api/storage/upload", post(put).layer(DefaultBodyLimit::max(MAX_BODY)))
+        .route("/api/storage/read/{uid}", get(read))
+        .route("/api/storage/delete/upload/{name}", axum::routing::delete(discard))
 }
 
 /// Writes an SVG again with only the elements and attributes that draw, none when it is not one.
@@ -415,14 +419,44 @@ async fn upload(
     headers: HeaderMap,
     body: Bytes,
 ) -> Result<Redirect, Error> {
+    keep(&pool, &me, &headers, &body).await?;
+    Ok(Redirect::to(&base.url("/files")))
+}
+
+async fn put(
+    State(pool): State<PgPool>,
+    me: Session,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<axum::Json<serde_json::Value>, Error> {
+    let uid = keep(&pool, &me, &headers, &body).await?;
+    Ok(axum::Json(serde_json::json!({ "path": uid, "message": "Uploaded" })))
+}
+
+/// Removes the uploaded files of this name.
+async fn discard(State(pool): State<PgPool>, me: Session, Path(name): Path<String>) -> Result<StatusCode, Error> {
+    me.require_org_admin()?;
+    sqlx::query(
+        "WITH gone AS (DELETE FROM file WHERE org_id = $1 AND name = $2 RETURNING uid)
+         DELETE FROM file_meta WHERE org_id = $1 AND uid IN (SELECT uid FROM gone)",
+    )
+    .bind(me.org_id)
+    .bind(name)
+    .execute(&pool)
+    .await?;
+    Ok(StatusCode::OK)
+}
+
+/// Checks and stores the file of a multipart body, and returns its uid.
+async fn keep(pool: &PgPool, me: &Session, headers: &HeaderMap, body: &Bytes) -> Result<String, Error> {
     me.require_org_admin()?;
     let refused = |why: &'static str| Error::new(StatusCode::BAD_REQUEST, why);
     let kind = headers.get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok());
-    let (name, bytes) = part(kind.unwrap_or_default(), &body).ok_or_else(|| refused("No file was sent"))?;
+    let (name, bytes) = part(kind.unwrap_or_default(), body).ok_or_else(|| refused("No file was sent"))?;
     if bytes.is_empty() || bytes.len() > MAX_FILE {
         return Err(refused("A file holds between 1 byte and 1 MiB"));
     }
-    let any_svg = platform::stored(&pool, "storage.allow_unsanitized_svg_upload").await;
+    let any_svg = platform::stored(pool, "storage.allow_unsanitized_svg_upload").await;
     let (mime, kept) = checked(bytes, any_svg.as_deref() == Some("true"))
         .ok_or_else(|| refused("This is not an image, PDF, JSON or text file"))?;
     let sum = hex::encode(Sha256::digest(&kept));
@@ -451,7 +485,7 @@ async fn upload(
         }
     }
     tx.commit().await?;
-    Ok(Redirect::to(&base.url("/files")))
+    Ok(uid.to_owned())
 }
 
 async fn remove(

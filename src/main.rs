@@ -13,6 +13,7 @@ mod data;
 mod error;
 mod fonts;
 mod frame;
+mod frontend_api;
 mod git_sync;
 mod history;
 mod live;
@@ -82,6 +83,7 @@ fn app(state: AppState) -> Router {
         .merge(git_sync::router())
         .merge(history::router())
         .merge(live::router())
+        .merge(frontend_api::router())
         .merge(obs::router())
         .layer(axum::middleware::from_fn_with_state(state.clone(), access::rights::add))
         .layer(axum::middleware::from_fn(data::calling))

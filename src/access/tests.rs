@@ -994,7 +994,7 @@ async fn an_invitation_is_taken_at_the_first_sign_in_and_can_be_revoked(pool: Pg
         .unwrap();
     let listed = root(&pool, "GET", "/api/org/invites", Value::Null).await;
     assert_eq!(listed[1]["email"], "new@example.com", "{listed}");
-    root(&pool, "DELETE", &format!("/api/org/invites/{gone}"), Value::Null).await;
+    root(&pool, "PATCH", &format!("/api/org/invites/{gone}/revoke"), Value::Null).await;
     assert_eq!(
         status(&pool, "POST", "/api/org/invites", ROOT, ask("not an address")).await,
         400
