@@ -2981,7 +2981,6 @@ Mark between parts	Tanda pemisah
 Expression with named groups	Ekspresi dengan grup bernama
 Keep only the new fields	Simpan field baru saja
 JSON path	Jalur JSON
-Path	Jalur
 Field holding a country	Field berisi negara
 Label that names the columns	Label penama kolom
 Labels that name the rows	Label penama baris
@@ -3013,3 +3012,4 @@ A size	Ukuran
 Value step	Langkah nilai
 Value step is	Langkah nilai berupa
 Keep the original results	Simpan hasil asli
+About this panel	Tentang panel ini
