@@ -13,6 +13,8 @@
 <form class="stack" method="post">
   <label for="theme">Theme</label>
   <select class="select" id="theme" name="theme">{% for (value, label) in themes %}<option value="{{ value }}"{% if *value == preferences.theme %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  <label for="language">Language</label>
+  <select class="select" id="language" name="language">{% for (value, label) in languages %}<option value="{{ value }}" translate="{% if value.contains('-') %}no{% else %}yes{% endif %}"{% if *value == preferences.language %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
   <label for="timezone">Time zone, such as utc or Asia/Jakarta</label>
   <input class="input" id="timezone" name="timezone" value="{{ preferences.timezone }}" maxlength="50">
   <label for="weekStart">Week starts on</label>

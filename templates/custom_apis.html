@@ -11,8 +11,8 @@
 <ul class="boards">
   {% for a in apis %}
   <li><div>
-    <a class="board" href="{{ shell.base.url("/admin/custom/") }}{{ a.name }}">{{ a.title }}</a>
-    <p class="muted"><span class="mono">/api/custom/apis/{{ a.name }}</span>{% if !a.description.is_empty() %} <span>{{ a.description }}</span>{% endif %}</p>
+    <a class="board" href="{{ shell.base.url("/admin/custom/") }}{{ a.name }}" translate="no">{{ a.title }}</a>
+    <p class="muted"><span class="mono">/api/custom/apis/{{ a.name }}</span>{% if !a.description.is_empty() %} <span translate="no">{{ a.description }}</span>{% endif %}</p>
   </div></li>
   {% endfor %}
 </ul>

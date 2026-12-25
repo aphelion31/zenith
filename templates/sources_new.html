@@ -6,7 +6,7 @@
 <ul class="boards" data-filter="li">
   {% for (kind, name, about) in types %}
   <li><div>
-    <a class="board" href="{{ shell.base.url("/sources/new/") }}{{ kind }}">{{ name }}</a>
+    <a class="board" href="{{ shell.base.url("/sources/new/") }}{{ kind }}" translate="no">{{ name }}</a>
     <p class="muted">{{ about }}</p>
   </div></li>
   {% endfor %}

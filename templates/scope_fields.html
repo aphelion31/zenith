@@ -13,6 +13,6 @@
 {% if !boards.is_empty() %}
 <label for="dashboard">Dashboards that belong to it</label>
 <select class="select" id="dashboard" name="dashboard" multiple size="8">
-  {% for (uid, title, _, belongs) in boards %}<option value="{{ uid }}"{% if *belongs %} selected{% endif %}>{{ title }}</option>{% endfor %}
+  {% for (uid, title, _, belongs) in boards %}<option value="{{ uid }}"{% if *belongs %} selected{% endif %} translate="no">{{ title }}</option>{% endfor %}
 </select>
 {% endif %}

@@ -3,6 +3,6 @@
 {% if !boards.is_empty() %}
 <details class="custom">
   <summary>Dashboard uids</summary>
-  <dl class="values">{% for (uid, title) in boards %}<div><dt>{{ title }}</dt><dd class="mono">{{ uid }}</dd></div>{% endfor %}</dl>
+  <dl class="values">{% for (uid, title) in boards %}<div><dt translate="no">{{ title }}</dt><dd class="mono" translate="no">{{ uid }}</dd></div>{% endfor %}</dl>
 </details>
 {% endif %}

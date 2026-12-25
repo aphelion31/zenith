@@ -1,12 +1,12 @@
 <figure class="zchart" aria-labelledby="{{ id }}-h">
-  <figcaption><h3 id="{{ id }}-h">{{ title }}</h3></figcaption>
+  <figcaption><h3 id="{{ id }}-h" translate="no">{{ title }}</h3></figcaption>
   {% if sections.is_empty() %}<p class="nodata">This list is set to show nothing. Turn on starred or search in the panel.</p>{% else %}
   <div class="scroll" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
     {% for (heading, (hits, cut)) in sections %}
     {% if headings %}<h4 class="muted">{{ heading }}</h4>{% endif %}
     {% if hits.is_empty() %}<p class="muted">No dashboards</p>{% else %}
     <ul class="listing">
-      {% for h in hits %}<li><a class="link" href="{{ h.url }}">{{ h.title }}</a>{% if folders && !h.folder.is_empty() %} <span class="muted">in {{ h.folder }}</span>{% endif %}</li>{% endfor %}
+      {% for h in hits %}<li><a class="link" href="{{ h.url }}" translate="no">{{ h.title }}</a>{% if folders && !h.folder.is_empty() %} <span class="muted">in {{ h.folder }}</span>{% endif %}</li>{% endfor %}
     </ul>
     {% if *cut %}<p class="muted">More dashboards match than this panel shows.</p>{% endif %}
     {% endif %}

@@ -2,7 +2,7 @@
 {% block title %}Admin | Zenith{% endblock %}
 {% block content %}
 <h1>Admin</h1>
-{% if let Some(user) = shell.user %}<h2>{{ user.org_name }}</h2>{% endif %}
+{% if let Some(user) = shell.user %}<h2 translate="no">{{ user.org_name }}</h2>{% endif %}
 <ul class="boards">
   <li><div><a class="board" href="{{ shell.base.url("/admin/users") }}">People</a><p class="muted">Who can open this org, and their roles.</p></div></li>
   <li><div><a class="board" href="{{ shell.base.url("/admin/teams") }}">Teams</a><p class="muted">Groups of people that share access.</p></div></li>

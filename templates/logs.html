@@ -9,7 +9,7 @@
 <form class="filter" method="get" role="search">
   <label for="source">Source</label>
   <select class="select" id="source" name="source">
-    {% for s in sources %}<option value="{{ s.uid }}"{% if s.uid == wanted.source %} selected{% endif %}>{{ s.name }}</option>{% endfor %}
+    {% for s in sources %}<option value="{{ s.uid }}"{% if s.uid == wanted.source %} selected{% endif %} translate="no">{{ s.name }}</option>{% endfor %}
   </select>
   <label for="label">Label</label>
   <select class="select" id="label" name="label">
@@ -29,7 +29,7 @@
 </nav>
 {% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
 {% if !wanted.value.is_empty() %}
-<div class="heading"><h2>{{ wanted.value }}</h2><span class="actions"><a class="btn" data-variant="outline" href="{{ back }}">Other values</a> <a class="btn" data-variant="outline" href="{{ explore }}">Open in Explore</a></span></div>
+<div class="heading"><h2 translate="no">{{ wanted.value }}</h2><span class="actions"><a class="btn" data-variant="outline" href="{{ back }}">Other values</a> <a class="btn" data-variant="outline" href="{{ explore }}">Open in Explore</a></span></div>
 {% for p in panels %}
 <section class="panel preview" aria-label="{% if loop.first %}Lines over time{% else %}Lines{% endif %}">
   {% if let Some(heading) = p.heading %}<h2>{{ heading }}</h2>{% endif %}

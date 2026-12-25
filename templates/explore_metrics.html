@@ -9,7 +9,7 @@
 <form class="filter" method="get" role="search">
   <label for="source">Source</label>
   <select class="select" id="source" name="source">
-    {% for s in sources %}<option value="{{ s.uid }}" {% if s.uid == *source %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
+    {% for s in sources %}<option value="{{ s.uid }}" {% if s.uid == *source %}selected{% endif %} translate="no">{{ s.name }}</option>{% endfor %}
   </select>
   <label for="filter">Name holds</label>
   <input class="input" id="filter" name="filter" type="search" value="{{ filter }}">

@@ -16,8 +16,8 @@
   {% for m in members %}
   <li class="wrap">
     <div>
-      <strong>{{ m.name }}</strong>
-      <p class="muted"><span>{{ m.email }}</span>{% if m.is_disabled %}<span>Disabled</span>{% endif %}{% if !can_edit %}<span>{{ m.role }}</span>{% endif %}</p>
+      <strong translate="no">{{ m.name }}</strong>
+      <p class="muted"><span translate="no">{{ m.email }}</span>{% if m.is_disabled %}<span>Disabled</span>{% endif %}{% if !can_edit %}<span>{{ m.role }}</span>{% endif %}</p>
     </div>
     {% if can_edit %}
     <form class="row" method="post">
@@ -25,7 +25,7 @@
       <label class="sr-only" for="role-{{ m.user_id }}">Role of {{ m.email }}</label>
       <select class="select" id="role-{{ m.user_id }}" name="role">{% for r in roles %}<option{% if *r == m.role %} selected{% endif %}>{{ r }}</option>{% endfor %}</select>
       <button class="btn" data-variant="outline" type="submit" name="action" value="role">Set role</button>
-      <button class="btn" data-variant="ghost" type="submit" name="action" value="remove">Remove<span class="sr-only"> {{ m.email }}</span></button>
+      <button class="btn" data-variant="ghost" type="submit" name="action" value="remove">Remove<span class="sr-only" translate="no"> {{ m.email }}</span></button>
     </form>
     {% endif %}
   </li>

@@ -8,7 +8,7 @@
         <tbody>
           {% for g in a.grants %}
           <tr>
-            <th scope="row">{{ g.name }}</th>
+            <th scope="row" translate="no">{{ g.name }}</th>
             <td>{% if g.inherited %}{% for (value, label) in levels %}{% if *value == g.permission %}{{ label }}{% endif %}{% endfor %} <span class="muted">(from the folder above)</span>
               {% else %}<input type="hidden" name="who{{ loop.index0 }}" value="{{ g.who }}">
               <select class="select" name="level{{ loop.index0 }}" aria-label="Access of {{ g.name }}">
@@ -23,7 +23,7 @@
     <label for="who_new">Add</label>
     <select class="select" id="who_new" name="who_new">
       <option value="">Nobody</option>
-      {% for (value, name) in a.candidates %}<option value="{{ value }}">{{ name }}</option>{% endfor %}
+      {% for (value, name) in a.candidates %}<option value="{{ value }}" translate="no">{{ name }}</option>{% endfor %}
     </select>
     <label for="level_new">With access</label>
     <select class="select" id="level_new" name="level_new">

@@ -12,12 +12,12 @@
 <form class="stack" method="post" action="{{ shell.base.url("/alerting/import") }}">
   <label for="source">Data source the rules read</label>
   <select class="select" id="source" name="source">
-    {% for (uid, name) in readable %}<option value="{{ uid }}"{% if *uid == source %} selected{% endif %}>{{ name }}</option>{% endfor %}
+    {% for (uid, name) in readable %}<option value="{{ uid }}"{% if *uid == source %} selected{% endif %} translate="no">{{ name }}</option>{% endfor %}
   </select>
   <label for="target">Data source recorded metrics are written to</label>
   <select class="select" id="target" name="target">
     <option value="">The same one</option>
-    {% for (uid, name) in writable %}<option value="{{ uid }}"{% if *uid == target %} selected{% endif %}>{{ name }}</option>{% endfor %}
+    {% for (uid, name) in writable %}<option value="{{ uid }}"{% if *uid == target %} selected{% endif %} translate="no">{{ name }}</option>{% endfor %}
   </select>
   <label for="folder">Folder name</label>
   <input class="input" id="folder" name="folder" value="{{ folder }}" maxlength="189" required>

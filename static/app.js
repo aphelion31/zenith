@@ -2,9 +2,16 @@
 // Caller: templates/base.html, after htmx.
 // Dependencies: htmx.
 // Side effects: Reloads the page, rewrites time texts.
+// What the server hands over in the reader's language; English is what is written here.
+const words = JSON.parse(document.documentElement.dataset.words || '{}');
+const say = (text, ...values) => (words[text] || text).replace(/\{\}/g, () => values.shift());
+const lang = document.documentElement.lang;
+// English keeps the day before the month.
+const tongue = lang === 'en' ? 'en-GB' : lang;
+
 document.addEventListener('htmx:afterRequest', (event) => {
   const flash = document.getElementById('flash');
-  if (!event.detail.successful) flash.textContent = 'That did not work, what you see may be old. Reload the page.';
+  if (!event.detail.successful) flash.textContent = say('That did not work, what you see may be old. Reload the page.');
   else if (event.detail.elt.hasAttribute('data-reload')) location.reload();
   else flash.textContent = '';
 });
@@ -15,7 +22,7 @@ const dates = window.zenithDates || {};
 const stamp = (ms, pattern) => {
   const d = new Date(ms);
   const pad = (n) => String(n).padStart(2, '0');
-  const month = d.toLocaleString('en-GB', { month: 'long' });
+  const month = d.toLocaleString(tongue, { month: 'long' });
   const values = {
     YYYY: d.getFullYear(), YY: pad(d.getFullYear() % 100), MMMM: month, MMM: month.slice(0, 3),
     MM: pad(d.getMonth() + 1), M: d.getMonth() + 1, DD: pad(d.getDate()), D: d.getDate(),
@@ -36,7 +43,7 @@ const interval = (el) => {
   return step < 365 * 86400 ? 'interval_month' : 'interval_year';
 };
 const localise = () => {
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'local time';
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || say('local time');
   document.querySelectorAll('[data-zone]').forEach((el) => (el.textContent = zone));
   document.querySelectorAll('[data-t]').forEach((el) => {
     const options = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
@@ -51,7 +58,7 @@ const localise = () => {
       return;
     }
     // With no locale named the browser uses the reader's.
-    el.textContent = new Intl.DateTimeFormat(own ? undefined : 'en-GB', options).format(el.dataset.t * 1000).replace(',', '');
+    el.textContent = new Intl.DateTimeFormat(own ? undefined : tongue, options).format(el.dataset.t * 1000).replace(',', '');
   });
 };
 localise();
@@ -92,7 +99,7 @@ const paint = (panel) => {
   if (!messages.length) return;
   const { display } = panel.dataset;
   const text = (data) => (typeof data === 'string' ? data : JSON.stringify(data, null, display === 'json' ? 2 : 0));
-  panel.querySelector('[role=status]').textContent = `Messages received: ${messages.count}${messages.count > 20 ? ', the latest 20 are shown' : ''}`;
+  panel.querySelector('[role=status]').textContent = say(messages.count > 20 ? 'Messages received: {}, the latest 20 are shown' : 'Messages received: {}', messages.count);
   panel.querySelector('pre').textContent = display === 'none' ? '' : messages.map(text).join('\n');
 };
 const listen = () => {
@@ -115,7 +122,7 @@ const listen = () => {
     panels().filter((p) => p.dataset.channel === channel).forEach(paint);
   });
   socket.addEventListener('close', () =>
-    panels().forEach((p) => (p.querySelector('[role=status]').textContent = 'Disconnected. Reload to listen again.')));
+    panels().forEach((p) => (p.querySelector('[role=status]').textContent = say('Disconnected. Reload to listen again.'))));
 };
 listen();
 document.addEventListener('htmx:load', listen);
@@ -181,8 +188,8 @@ const filters = () => {
     const box = document.createElement('input');
     box.type = 'search';
     box.className = 'input filter-box';
-    box.placeholder = 'Filter this list';
-    box.setAttribute('aria-label', 'Filter this list');
+    box.placeholder = say('Filter this list');
+    box.setAttribute('aria-label', box.placeholder);
     box.addEventListener('input', () => {
       const wanted = box.value.toLowerCase();
       list.querySelectorAll(list.dataset.filter).forEach((row) => (row.hidden = !row.textContent.toLowerCase().includes(wanted)));
@@ -226,8 +233,8 @@ const flames = () => {
     const search = document.createElement('input');
     search.type = 'search';
     search.className = 'input filter-box';
-    search.placeholder = 'Mark functions';
-    search.setAttribute('aria-label', 'Mark functions');
+    search.placeholder = say('Mark functions');
+    search.setAttribute('aria-label', search.placeholder);
     search.addEventListener('input', () => {
       const wanted = search.value.toLowerCase();
       boxes.forEach((b) => b.el.classList.toggle('match', wanted !== '' && b.el.querySelector('title').textContent.toLowerCase().includes(wanted)));
@@ -320,8 +327,8 @@ const zoomable = () => {
     steps.forEach(([name, sign, step]) => {
       const button = document.createElement('button');
       button.type = 'button';
-      button.title = name;
-      button.setAttribute('aria-label', name);
+      button.title = say(name);
+      button.setAttribute('aria-label', say(name));
       button.textContent = sign;
       button.addEventListener('click', () => {
         if (!step) return svg.setAttribute('viewBox', home);
@@ -369,7 +376,7 @@ document.addEventListener('submit', async (event) => {
   if (!form) return;
   event.preventDefault();
   const answer = await fetch(form.dataset.publish, { method: 'POST', body: form.querySelector('textarea').value }).catch(() => null);
-  form.querySelector('[role=status]').textContent = answer?.ok ? 'Published' : 'Not published. Publishing needs the editor role.';
+  form.querySelector('[role=status]').textContent = say(answer?.ok ? 'Published' : 'Not published. Publishing needs the editor role.');
   if (answer?.ok) form.querySelector('textarea').value = '';
 });
 
@@ -695,7 +702,7 @@ const views = () => {
     new MutationObserver(() => {
       const [x, y, w, h] = box();
       const view = figure.querySelector('[data-view]');
-      if (view) view.textContent = `Middle ${latitude(y + h / 2).toFixed(4)}, ${(x + w / 2).toFixed(4)}. Zoom ${(Math.log2(360 / w) + 1).toFixed(2)}.`;
+      if (view) view.textContent = say('Middle {}, {}. Zoom {}.', latitude(y + h / 2).toFixed(4), (x + w / 2).toFixed(4), (Math.log2(360 / w) + 1).toFixed(2));
       const use = figure.querySelector('[data-view-variable]');
       if (use) {
         const address = new URL(window.location.href);
@@ -708,15 +715,15 @@ const views = () => {
     const said = document.createElement('p');
     said.className = 'muted zone';
     said.setAttribute('role', 'status');
-    said.textContent = 'Click two places to measure between them.';
+    said.textContent = say('Click two places to measure between them.');
     svg.after(said);
     let from = null;
     svg.addEventListener('click', (event) => {
       const point = at(event);
       const here = [latitude(point.y), point.x].map((v) => (v * Math.PI) / 180);
-      if (!from) { from = here; said.textContent = 'Now click the second place.'; return; }
+      if (!from) { from = here; said.textContent = say('Now click the second place.'); return; }
       const half = Math.sin((here[0] - from[0]) / 2) ** 2 + Math.cos(from[0]) * Math.cos(here[0]) * Math.sin((here[1] - from[1]) / 2) ** 2;
-      said.textContent = `${Math.round(12742 * Math.asin(Math.sqrt(half)))} km between the two places.`;
+      said.textContent = say('{} km between the two places.', Math.round(12742 * Math.asin(Math.sqrt(half))));
       from = null;
     });
   });

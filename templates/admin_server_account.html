@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% block title %}{{ person.email }} | Zenith{% endblock %}
+{% block named %} translate="no"{% endblock %}
 {% block content %}
 <p><a class="link" href="{{ shell.base.url("/admin/server/accounts") }}">Back to accounts</a></p>
-<h1>{{ person.email }}</h1>
+<h1 translate="no">{{ person.email }}</h1>
 <p class="muted">{{ person.name }}{% if person.is_admin %}, superadmin{% endif %}{% if person.is_disabled %}, disabled{% endif %}.{% if let Some(seen) = person.last_seen_at %} Last seen {{ seen }}.{% else %} Never seen.{% endif %}</p>
 {% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
 <h2>Orgs</h2>
@@ -11,7 +12,7 @@
 {% else %}
 <ul class="boards">
   {% for o in orgs %}
-  <li><div><a class="board" href="{{ shell.base.url("/admin/server/orgs/") }}{{ o.org_id }}">{{ o.name }}</a><p class="muted">{{ o.role }}</p></div></li>
+  <li><div><a class="board" href="{{ shell.base.url("/admin/server/orgs/") }}{{ o.org_id }}" translate="no">{{ o.name }}</a><p class="muted">{{ o.role }}</p></div></li>
   {% endfor %}
 </ul>
 {% endif %}

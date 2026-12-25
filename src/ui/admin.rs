@@ -333,6 +333,9 @@ struct TeamPage {
     can_edit: bool,
     /// Only an org admin removes a team.
     can_delete: bool,
+    /// The language of members who chose none.
+    language: String,
+    languages: Vec<(&'static str, &'static str)>,
     error: String,
 }
 
@@ -348,9 +351,16 @@ async fn team_page(base: Base, shell: Shell, me: Session, pool: PgPool, id: i64,
             others = members_of(&me, &pool, "").await.unwrap_or_default();
             others.retain(|o| !members.iter().any(|m| m.user_id == o.user_id));
         }
-        Ok::<_, Error>((team, members, others))
+        let language = match can_edit {
+            true => {
+                let Json(chosen) = preferences::team(me.clone(), State(pool.clone()), Path(id)).await?;
+                chosen["language"].as_str().unwrap_or_default().to_owned()
+            }
+            false => String::new(),
+        };
+        Ok::<_, Error>((team, members, others, language))
     };
-    let (team, members, others) = loaded!(base, found.await);
+    let (team, members, others, language) = loaded!(base, found.await);
     let (status, error) = refusal(refused);
     page(
         status,
@@ -361,6 +371,8 @@ async fn team_page(base: Base, shell: Shell, me: Session, pool: PgPool, id: i64,
             others,
             can_edit,
             can_delete,
+            language,
+            languages: super::i18n::choices("The default of the org"),
             error,
         },
     )
@@ -384,6 +396,10 @@ async fn edit_team(me: Session, pool: PgPool, id: i64, form: &HashMap<String, St
         "permission" => {
             let new = input(json!({ "permission": number(form, "permission")? }))?;
             let _ = teams::set_member(me, pool, Path((id, number(form, "user")?)), Json(new)).await?;
+        }
+        "language" => {
+            let new = input(json!({ "language": field(form, "language") }))?;
+            let _ = preferences::patch_team(me, pool, Path(id), Json(new)).await?;
         }
         "delete" => {
             confirmed(form)?;
@@ -614,6 +630,7 @@ struct Details {
 #[serde(default, rename_all = "camelCase")]
 struct Preferences {
     theme: String,
+    language: String,
     timezone: String,
     week_start: String,
     #[serde(rename = "homeDashboardUID")]
@@ -630,6 +647,7 @@ struct Org {
     preferences: Preferences,
     themes: [(&'static str, &'static str); 4],
     days: Vec<(String, String)>,
+    languages: Vec<(&'static str, &'static str)>,
     error: String,
 }
 
@@ -676,6 +694,7 @@ async fn org_page(base: Base, shell: Shell, me: Session, pool: PgPool, refused: 
             ("dark", "Dark"),
         ],
         days,
+        languages: super::i18n::choices("The server's default"),
         error,
     };
     page(status, &shown)
@@ -698,6 +717,7 @@ async fn edit_org(me: Session, pool: PgPool, form: &HashMap<String, String>) -> 
         "preferences" => {
             let new = input(json!({
                 "theme": field(form, "theme"),
+                "language": field(form, "language"),
                 "timezone": field(form, "timezone"),
                 "weekStart": field(form, "weekStart"),
                 "homeDashboardUID": field(form, "home"),

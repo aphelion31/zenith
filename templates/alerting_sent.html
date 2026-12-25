@@ -7,7 +7,7 @@
   <label for="receiver" class="sr-only">Contact point</label>
   <select class="select" id="receiver" name="receiver">
     <option value="">Any contact point</option>
-    {% for name in receivers %}<option value="{{ name }}"{% if *name == receiver %} selected{% endif %}>{{ name }}</option>{% endfor %}
+    {% for name in receivers %}<option value="{{ name }}"{% if *name == receiver %} selected{% endif %} translate="no">{{ name }}</option>{% endfor %}
   </select>
   <label for="outcome" class="sr-only">Outcome</label>
   <select class="select" id="outcome" name="outcome">
@@ -26,7 +26,7 @@
     <details>
       <summary>
         {% match e.at %}{% when Some with (at) %}<time data-t="{{ at.t }}" data-full>{{ at.text }}</time>{% when None %}{% endmatch %}
-        <strong>{{ e.receiver }}</strong>
+        <strong translate="no">{{ e.receiver }}</strong>
         <span class="muted">{{ e.status }}, {{ e.alerts.len() }} alert{% if e.alerts.len() != 1 %}s{% endif %}</span>
         {% if !e.error.is_empty() %}<span class="failure">Failed</span>{% endif %}
       </summary>

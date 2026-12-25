@@ -6,7 +6,7 @@
 {% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
 <ul class="boards">
   {% for o in orgs %}
-  <li><div><a class="board" href="{{ shell.base.url("/admin/server/orgs/") }}{{ o.id }}">{{ o.name }}</a></div></li>
+  <li><div><a class="board" href="{{ shell.base.url("/admin/server/orgs/") }}{{ o.id }}" translate="no">{{ o.name }}</a></div></li>
   {% endfor %}
 </ul>
 <h2>New org</h2>

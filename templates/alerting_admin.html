@@ -20,7 +20,7 @@
   {% for a in alertmanagers %}
   <li>
     <div>
-      <strong>{{ a.name }}</strong>
+      <strong translate="no">{{ a.name }}</strong>
       <p class="muted">{{ a.url }}{% if a.receives %}, receives alerts{% endif %}</p>
       <a class="link" href="{{ shell.base.url("/alerting/admin/config/") }}{{ a.uid }}">Configuration<span class="sr-only"> of {{ a.name }}</span></a>
     </div>
@@ -44,7 +44,7 @@
   <label for="source">Alertmanager</label>
   <select class="select" id="source" name="source">
     <option value="">None, do not import</option>
-    {% for a in alertmanagers %}<option value="{{ a.uid }}"{% if a.uid == synced.0 %} selected{% endif %}>{{ a.name }}</option>{% endfor %}
+    {% for a in alertmanagers %}<option value="{{ a.uid }}"{% if a.uid == synced.0 %} selected{% endif %} translate="no">{{ a.name }}</option>{% endfor %}
   </select>
   <button class="btn" type="submit">Save</button>
 </form>

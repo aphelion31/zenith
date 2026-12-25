@@ -4,7 +4,7 @@
   <p class="muted zone">With a pointer, drag an element to move it or its corner to resize it. With a keyboard, use the number boxes. Changes apply when the panel is saved or previewed. Elements inside frames move with their frame.</p>
   <div class="scroll tall">
     <svg class="canvas-edit" viewBox="0 0 {{ width }} {{ height }}" width="{{ width }}" aria-hidden="true">
-      {% for e in elements %}{% if !e.new %}<g data-el="{{ loop.index0 }}"><rect class="body" x="{{ e.left }}" y="{{ e.top }}" width="{{ e.width }}" height="{{ e.height }}" /><text x="{{ e.left + 4.0 }}" y="{{ e.top + 14.0 }}">{{ e.name }}</text><rect class="grip" x="{{ e.left + e.width - 10.0 }}" y="{{ e.top + e.height - 10.0 }}" width="10" height="10" /></g>{% endif %}{% endfor %}
+      {% for e in elements %}{% if !e.new %}<g data-el="{{ loop.index0 }}"><rect class="body" x="{{ e.left }}" y="{{ e.top }}" width="{{ e.width }}" height="{{ e.height }}" /><text x="{{ e.left + 4.0 }}" y="{{ e.top + 14.0 }}" translate="no">{{ e.name }}</text><rect class="grip" x="{{ e.left + e.width - 10.0 }}" y="{{ e.top + e.height - 10.0 }}" width="10" height="10" /></g>{% endif %}{% endfor %}
     </svg>
   </div>
   {% for e in elements %}{% let i = loop.index0 %}

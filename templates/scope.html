@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ draft.title }} | Zenith{% endblock %}
+{% block named %} translate="no"{% endblock %}
 {% block content %}
 <p><a class="link" href="{{ shell.base.url("/scopes") }}">Scopes</a></p>
 <h1>{{ draft.name() }}</h1>
@@ -7,13 +8,13 @@
 {% if !draft.filters.is_empty() %}<p class="mono">{{ draft.filters|join(", ") }}</p>{% endif %}
 <h2>Dashboards</h2>
 <ul class="boards">
-  {% for (_, title, address, belongs) in boards %}{% if *belongs %}<li><div><a class="board" href="{{ address }}">{{ title }}</a></div></li>{% endif %}{% endfor %}
+  {% for (_, title, address, belongs) in boards %}{% if *belongs %}<li><div><a class="board" href="{{ address }}" translate="no">{{ title }}</a></div></li>{% endif %}{% endfor %}
 </ul>
 {% if draft.dashboards.is_empty() %}<p class="muted">None belong to it yet. The scope can still be chosen on any dashboard.</p>{% endif %}
 {% if !places.is_empty() %}
 <h2>Links</h2>
 <ul class="boards">
-  {% for (title, address) in places %}<li><div><a class="board" href="{{ address }}" rel="noopener noreferrer">{{ title }}</a></div></li>{% endfor %}
+  {% for (title, address) in places %}<li><div><a class="board" href="{{ address }}" rel="noopener noreferrer" translate="no">{{ title }}</a></div></li>{% endfor %}
 </ul>
 {% endif %}
 {% if can_edit %}
