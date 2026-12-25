@@ -1048,7 +1048,7 @@ mod tests {
         assert!(status == 200 && pdf.starts_with("%PDF-1.4") && pdf.ends_with("%%EOF\n"));
         assert!(pdf.contains("(\\(x\\)) '"), "{pdf}");
         let drawn = "/api/reports/render/pdfs?dashboards=d1&includeTables=false&scaleFactor=2";
-        let (_, pdf) = text(&pool, drawn).await;
+        let (_, pdf) = text_of(&pool, drawn).await;
         assert!(pdf.contains("/Width 2000") && !pdf.contains("Load"), "{pdf}");
         let off = json!({ "pdfDashboardTitleEnabled": false, "pdfTimeRangeEnabled": false });
         root(&pool, "POST", "/api/reports/settings", off).await;
@@ -1108,7 +1108,7 @@ mod tests {
                 ("Weekly", vec!["report.pdf", "report.csv", "dashboard-1.png"])
             );
             assert!(
-                sent[0].body.ends_with("https://example.com/runbook"),
+                sent[0].body.contains("\nhttps://example.com/runbook\n"),
                 "{}",
                 sent[0].body
             );
