@@ -519,7 +519,10 @@ mod tests {
             let found = root(&pool, "GET", &format!("/api/annotations?{query}"), Value::Null).await;
             let found = found.as_array().unwrap().iter();
             found
-                .map(|a| a["newState"].as_str().or(a["text"].as_str()).unwrap().to_owned())
+                .map(|a| match a["newState"].as_str() {
+                    Some("") | None => a["text"].as_str().unwrap().to_owned(),
+                    Some(state) => state.to_owned(),
+                })
                 .collect()
         };
         assert_eq!(names("").await, ["Alerting", "note"]);
