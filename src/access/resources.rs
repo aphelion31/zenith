@@ -539,7 +539,7 @@ pub async fn require_sources(
         .filter_map(query::source_uid)
         .collect();
     let closed: bool = sqlx::query_scalar(
-        "SELECT EXISTS (SELECT 1 FROM data_source WHERE org_id = $1 AND (uid = ANY($2) OR uid IN (
+        "SELECT EXISTS (SELECT 1 FROM data_source WHERE org_id = $1 AND (uid = ANY($2) OR name = ANY($2) OR uid IN (
              SELECT json_data->'serviceMap'->>'datasourceUid' FROM data_source
              WHERE org_id = $1 AND uid = ANY($5)))
          AND resource_level(org_id, 'datasources', id, $3, $4) < 1)",
