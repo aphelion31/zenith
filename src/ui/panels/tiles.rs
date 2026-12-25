@@ -50,8 +50,12 @@ fn address(template: &str, z: u32, x: u32, y: u32) -> Option<String> {
 /// What is drawn under the layers of a map, without the outline that ships with Zenith.
 #[derive(Debug, PartialEq)]
 pub(super) enum Base {
-    /// Images, by an address with `{z}`, `{x}` and `{y}`.
-    Tiles { template: String, credit: String },
+    /// Images, by an address with `{z}`, `{x}` and `{y}`. `night` is the dark theme's.
+    Tiles {
+        template: String,
+        night: Option<String>,
+        credit: String,
+    },
     /// A PMTiles archive.
     Vector { url: String, credit: String },
 }
@@ -63,24 +67,67 @@ fn templated(url: &str) -> bool {
     web && ["{z}", "{x}", "{y}"].iter().all(|part| url.contains(part))
 }
 
+fn images(template: &str, credit: &str) -> Option<Base> {
+    Some(Base::Tiles {
+        template: template.into(),
+        night: None,
+        credit: credit.into(),
+    })
+}
+
+/// The public ArcGIS maps by the names dashboards use.
+const ARCGIS: [(&str, &str); 6] = [
+    ("streets", "World_Street_Map"),
+    ("world-imagery", "World_Imagery"),
+    ("world-physical", "World_Physical_Map"),
+    ("topo", "World_Topo_Map"),
+    ("usa-topo", "USA_Topo_Maps"),
+    ("ocean", "Ocean/World_Ocean_Base"),
+];
+
+/// CARTO's image tiles. The theme follows the page unless the layer names one.
+fn carto(config: &Value) -> Base {
+    let labels = if config["showLabels"] == false {
+        "nolabels"
+    } else {
+        "all"
+    };
+    let at = |shade: &str| format!("https://basemaps.cartocdn.com/{shade}_{labels}/{{z}}/{{x}}/{{y}}.png");
+    let theme = config["theme"].as_str().unwrap_or("auto");
+    Base::Tiles {
+        template: at(if theme == "dark" { "dark" } else { "light" }),
+        night: (!["light", "dark"].contains(&theme)).then(|| at("dark")),
+        credit: "© CARTO, © OpenStreetMap contributors".into(),
+    }
+}
+
 /// A base layer as a panel or `geomap.default_baselayer_config` writes it, none for a type that
 /// is not drawn.
-fn layer(layer: &Value) -> Option<Base> {
-    let text = |key: &str| layer["config"][key].as_str().unwrap_or_default().to_owned();
+pub(super) fn layer(layer: &Value) -> Option<Base> {
+    let text = |key: &str| layer["config"][key].as_str().unwrap_or_default();
+    let own = || {
+        let url = text("url");
+        templated(url).then(|| images(url, text("attribution"))).flatten()
+    };
     match layer["type"].as_str()? {
-        "xyz" => Some(text("url"))
-            .filter(|url| templated(url))
-            .map(|template| Base::Tiles {
-                template,
-                credit: text("attribution"),
-            }),
-        "osm-standard" => Some(Base::Tiles {
-            template: OSM.into(),
-            credit: "© OpenStreetMap contributors".into(),
-        }),
+        "xyz" => own(),
+        "osm-standard" => images(OSM, "© OpenStreetMap contributors"),
+        "carto" => Some(carto(&layer["config"])),
+        "esri-xyz" => {
+            let wanted = layer["config"]["server"].as_str().unwrap_or("streets");
+            if wanted == "custom" {
+                return own();
+            }
+            let slug = ARCGIS.iter().find(|known| known.0 == wanted)?.1;
+            let base = "https://services.arcgisonline.com/ArcGIS/rest/services";
+            images(
+                &format!("{base}/{slug}/MapServer/tile/{{z}}/{{y}}/{{x}}"),
+                "Tiles © ArcGIS",
+            )
+        }
         "protomaps" => Some(text("url")).filter(|url| !url.is_empty()).map(|url| Base::Vector {
-            url,
-            credit: text("attribution"),
+            url: url.to_owned(),
+            credit: text("attribution").to_owned(),
         }),
         _ => None,
     }
@@ -106,22 +153,40 @@ async fn server(pool: &PgPool) -> Option<Base> {
         Some(url) => Some(Base::Vector { url, credit }),
         None => {
             let template = set(pool, "geomap.tile_url").await?;
-            Some(Base::Tiles { template, credit })
+            images(&template, &credit)
         }
     }
 }
 
-/// The base layer of a panel that asks for `wanted`, and the query its tiles need when the
-/// layer is the panel's own.
-pub(super) async fn base(pool: &PgPool, wanted: &Value) -> (Option<Base>, String) {
-    let allowed = set(pool, "geomap.enable_custom_baselayers").await.as_deref() != Some("false");
+async fn custom(pool: &PgPool) -> bool {
+    set(pool, "geomap.enable_custom_baselayers").await.as_deref() != Some("false")
+}
+
+/// The base layer of a panel that asks for `wanted`, and what its tiles are asked with in the
+/// light and in the dark theme.
+pub(super) async fn base(pool: &PgPool, wanted: &Value) -> (Option<Base>, String, String) {
+    let allowed = custom(pool).await;
     // A panel's own vector archive is not read, only the server's.
     match layer(wanted).filter(|_| allowed) {
-        Some(Base::Tiles { template, credit }) => {
-            let query = signed(&template);
-            (Some(Base::Tiles { template, credit }), query)
+        Some(Base::Tiles {
+            template,
+            night,
+            credit,
+        }) => {
+            let queries = (signed(&template), night.as_deref().map(signed).unwrap_or_default());
+            let found = Base::Tiles {
+                template,
+                night,
+                credit,
+            };
+            (Some(found), queries.0, queries.1)
         }
-        _ => (server(pool).await, String::new()),
+        _ => {
+            let found = server(pool).await;
+            let dark = matches!(found, Some(Base::Tiles { night: Some(_), .. }));
+            let night = if dark { "?night=1" } else { "" };
+            (found, String::new(), night.to_owned())
+        }
     }
 }
 
@@ -153,14 +218,16 @@ fn signed(template: &str) -> String {
 async fn template(pool: &PgPool, query: &HashMap<String, String>) -> Option<(String, bool)> {
     let Some(from) = query.get("from") else {
         return match server(pool).await? {
-            Base::Tiles { template, .. } => Some((template, false)),
+            Base::Tiles { template, night, .. } => {
+                let dark = night.filter(|_| query.contains_key("night"));
+                Some((dark.unwrap_or(template), false))
+            }
             Base::Vector { .. } => None,
         };
     };
     let sign = hex::decode(query.get("sign")?).ok()?;
     hmac::verify(&KEY, from.as_bytes(), &sign).ok()?;
-    let allowed = set(pool, "geomap.enable_custom_baselayers").await.as_deref() != Some("false");
-    allowed.then(|| (from.clone(), true))
+    custom(pool).await.then(|| (from.clone(), true))
 }
 
 async fn fetch(url: &str, public: bool) -> Option<(&'static str, Vec<u8>)> {
@@ -249,27 +316,67 @@ mod tests {
         url.query_pairs().into_owned().collect()
     }
 
+    #[test]
+    fn carto_and_arcgis_layers_have_their_addresses_and_credit() {
+        let drawn = |json: Value| match layer(&json) {
+            Some(Base::Tiles {
+                template,
+                night,
+                credit,
+            }) => Some((template, night, credit)),
+            _ => None,
+        };
+        let (day, night, credit) = drawn(json!({ "type": "carto" })).unwrap();
+        assert_eq!(day, "https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png");
+        assert_eq!(
+            night.as_deref(),
+            Some("https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png")
+        );
+        assert!(credit.contains("CARTO") && credit.contains("OpenStreetMap"));
+        let fixed = drawn(json!({ "type": "carto", "config": { "theme": "dark", "showLabels": false } })).unwrap();
+        assert!(fixed.0.contains("dark_nolabels") && fixed.1.is_none());
+
+        let (url, _, credit) = drawn(json!({ "type": "esri-xyz", "config": { "server": "ocean" } })).unwrap();
+        assert!(
+            url.ends_with("/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}"),
+            "{url}"
+        );
+        assert_eq!(credit, "Tiles © ArcGIS");
+        assert_eq!(address(&url, 2, 3, 1).map(|a| a.ends_with("/tile/2/1/3")), Some(true));
+        let custom = json!({ "type": "esri-xyz", "config": { "server": "custom",
+            "url": "https://gis.example/{z}/{y}/{x}", "attribution": "Us" } });
+        assert_eq!(drawn(custom).unwrap().2, "Us");
+        assert!(drawn(json!({ "type": "esri-xyz", "config": { "server": "mars" } })).is_none());
+    }
+
+    #[sqlx::test]
+    async fn the_dark_tiles_of_the_default_layer_need_no_signature(pool: PgPool) {
+        store(&pool, "geomap.default_baselayer_config", r#"{"type":"carto"}"#).await;
+        store(&pool, "geomap.enable_custom_baselayers", "false").await;
+        let (_, query, night) = base(&pool, &json!(null)).await;
+        assert_eq!((query.as_str(), night.as_str()), ("", "?night=1"));
+        let dark = template(&pool, &pairs(&night)).await.unwrap();
+        assert!(dark.0.contains("dark_all") && !dark.1);
+    }
+
     #[sqlx::test]
     async fn an_admin_sets_the_default_base_layer_and_whether_panels_choose(pool: PgPool) {
         let own = json!({ "type": "xyz", "config": { "url": "https://own.example/{z}/{x}/{y}.png?k=a&b=1" } });
         let default = json!({ "type": "default" });
-        assert_eq!(base(&pool, &default).await, (None, String::new()));
+        assert_eq!(base(&pool, &default).await, (None, String::new(), String::new()));
 
         let set = r#"{"type":"xyz","config":{"url":"https://all.example/{z}/{x}/{y}.png","attribution":"All"}}"#;
         assert!(baselayer(set) && !baselayer("{}") && !baselayer(r#"{"type":"xyz"}"#));
         store(&pool, "geomap.tile_url", "https://plain.example/{z}/{x}/{y}.png").await;
         store(&pool, "geomap.default_baselayer_config", set).await;
-        let configured = Some(Base::Tiles {
-            template: "https://all.example/{z}/{x}/{y}.png".into(),
-            credit: "All".into(),
-        });
-        assert_eq!(base(&pool, &default).await, (configured, String::new()));
+        let configured = images("https://all.example/{z}/{x}/{y}.png", "All");
+        assert_eq!(base(&pool, &default).await, (configured, String::new(), String::new()));
         assert_eq!(
             template(&pool, &HashMap::new()).await,
             Some(("https://all.example/{z}/{x}/{y}.png".into(), false))
         );
 
-        let (found, query) = base(&pool, &own).await;
+        let (found, query, _) = base(&pool, &own).await;
         assert!(matches!(found, Some(Base::Tiles { ref template, .. }) if template.contains("own.example")));
         let asked = pairs(&query);
         let chosen = template(&pool, &asked).await;
@@ -282,7 +389,7 @@ mod tests {
         assert_eq!(template(&pool, &forged).await, None);
 
         store(&pool, "geomap.enable_custom_baselayers", "false").await;
-        let (found, query) = base(&pool, &own).await;
+        let (found, query, _) = base(&pool, &own).await;
         assert!(matches!(found, Some(Base::Tiles { ref template, .. }) if template.contains("all.example")));
         assert!(query.is_empty());
         assert_eq!(template(&pool, &asked).await, None);
