@@ -252,6 +252,10 @@ pub async fn setup(pool: &PgPool) {
         let (status, out) = call(pool, "POST", path, ADMIN, Some(body)).await;
         assert!(status < 300, "{path}: {status} {out}");
     }
+    sqlx::query("DELETE FROM alert_provenance WHERE kind = 'rule' AND key = 'mk'")
+        .execute(pool)
+        .await
+        .unwrap();
     for who in ["viewer", "editor", "outsider", "stranger"] {
         ask(pool, "GET", "/api/user", Some(who), &Value::Null).await;
     }
