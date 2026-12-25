@@ -252,10 +252,6 @@ pub async fn setup(pool: &PgPool) {
         let (status, out) = call(pool, "POST", path, ADMIN, Some(body)).await;
         assert!(status < 300, "{path}: {status} {out}");
     }
-    sqlx::query("DELETE FROM alert_provenance WHERE kind = 'rule' AND key = 'mk'")
-        .execute(pool)
-        .await
-        .unwrap();
     for who in ["viewer", "editor", "outsider", "stranger"] {
         ask(pool, "GET", "/api/user", Some(who), &Value::Null).await;
     }
@@ -556,6 +552,10 @@ async fn every_api_route_asks_for_what_the_table_says(pool: PgPool) {
     );
 
     setup(&pool).await;
+    sqlx::query("DELETE FROM alert_provenance WHERE kind = 'rule' AND key = 'mk'")
+        .execute(&pool)
+        .await
+        .unwrap();
     let ids = ids(&pool).await;
     let made = objects(&pool).await;
 
