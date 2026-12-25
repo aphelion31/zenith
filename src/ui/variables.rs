@@ -4,6 +4,7 @@
 
 pub(crate) mod adhoc;
 
+use super::units;
 use std::sync::LazyLock;
 
 use regex::{Captures, Regex};
@@ -26,7 +27,9 @@ const MAX_VARIABLES: usize = 30;
 const MAX_OPTIONS: usize = 1000;
 
 static REFERENCE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"\$\{(\w+)(?::(\w+))?\}|\[\[(\w+)(?::(\w+))?\]\]|\$(\w+)").expect("variable pattern compiles")
+    // A braced name may name a field, `${__user.login}`, and its format may take words.
+    Regex::new(r"\$\{(\w+(?:\.\w+)?)(?::([^}]*))?\}|\[\[(\w+)(?::(\w+))?\]\]|\$(\w+)")
+        .expect("variable pattern compiles")
 });
 
 #[derive(Clone)]
@@ -95,6 +98,19 @@ fn custom(list: &str) -> Vec<(String, String)> {
         .collect()
 }
 
+/// A list of `{ "text": .., "value": .. }`, the text being the value when it has none.
+fn pairs(list: &Value) -> Vec<(String, String)> {
+    let entries = list.as_array().into_iter().flatten();
+    entries
+        .filter(|o| !o["value"].is_null())
+        .map(|o| {
+            let value = text(&o["value"]);
+            let shown = text(&o["text"]);
+            (if shown.is_empty() { value.clone() } else { shown }, value)
+        })
+        .collect()
+}
+
 /// The on and off values of a switch: its stored options, else the typed `on, off`, else
 /// `true` and `false`.
 fn switch_values(entry: &Value, query: &str) -> Vec<(String, String)> {
@@ -109,7 +125,7 @@ fn switch_values(entry: &Value, query: &str) -> Vec<(String, String)> {
 }
 
 /// The variable's `regex` setting keeps matching values, or the first captured group of them.
-fn filtered(values: Vec<(String, String)>, pattern: &str) -> Result<Vec<(String, String)>, String> {
+fn filtered(values: Vec<(String, String)>, pattern: &str, on_text: bool) -> Result<Vec<(String, String)>, String> {
     let pattern = pattern
         .strip_prefix('/')
         .map_or(pattern, |p| p.rsplit_once('/').map_or(p, |p| p.0));
@@ -120,7 +136,7 @@ fn filtered(values: Vec<(String, String)>, pattern: &str) -> Result<Vec<(String,
     Ok(values
         .into_iter()
         .filter_map(|(text, value)| {
-            let found = pattern.captures(&value)?;
+            let found = pattern.captures(if on_text { &text } else { &value })?;
             Some(match found.get(1) {
                 Some(group) => (group.as_str().to_owned(), group.as_str().to_owned()),
                 None => (text, value),
@@ -182,7 +198,7 @@ async fn label_query(
     }
     let answer = lookup(pool, org_id, uid, &path).await?;
     let values = answer["data"].as_array().into_iter().flatten().map(text);
-    filtered(values.map(|v| (v.clone(), v)).collect(), pattern).map(|v| v.into_iter().map(|v| v.1).collect())
+    filtered(values.map(|v| (v.clone(), v)).collect(), pattern, false).map(|v| v.into_iter().map(|v| v.1).collect())
 }
 
 /// SQL and other query sources: the first text column, or `__text` and `__value`.
@@ -333,6 +349,24 @@ pub async fn resolve(
         ("__to", range.to.to_string()),
         ("__url_time_range", format!("from={}&to={}", range.from, range.to)),
     ];
+    let org: String = sqlx::query_scalar("SELECT name FROM org WHERE id = $1")
+        .bind(me.org_id)
+        .fetch_optional(pool)
+        .await?
+        .unwrap_or_default();
+    let mut builtins = builtins;
+    builtins.extend([
+        ("__user", me.email.clone()),
+        ("__user.login", me.email.clone()),
+        ("__user.email", me.email.clone()),
+        ("__user.id", me.account_id.to_string()),
+        ("__org", org.clone()),
+        ("__org.name", org),
+        ("__org.id", me.org_id.to_string()),
+        ("__dashboard", text(&board["title"])),
+        ("__dashboard.name", text(&board["title"])),
+        ("__dashboard.uid", text(&board["uid"])),
+    ]);
     let mut vars = Variables {
         list: Vec::new(),
         builtins,
@@ -399,6 +433,8 @@ pub async fn resolve(
         }
         let mut error = None;
         let mut options = match kind {
+            // Written as `[{"text": .., "value": ..}]` instead of the comma separated list.
+            "custom" if entry["valuesFormat"] == "json" => pairs(&serde_json::from_str(query).unwrap_or_default()),
             "custom" => custom(query),
             "constant" => vec![(query.to_owned(), query.to_owned())],
             "interval" => {
@@ -442,13 +478,22 @@ pub async fn resolve(
                     }
                 };
                 found
-                    .and_then(|list| filtered(list, entry["regex"].as_str().unwrap_or_default()))
+                    .and_then(|list| {
+                        let pattern = entry["regex"].as_str().unwrap_or_default();
+                        filtered(list, pattern, entry["regexApplyTo"] == "text")
+                    })
                     .unwrap_or_else(|message| {
                         error = Some(message);
                         Vec::new()
                     })
             }
         };
+        // Options written on the variable join what its query found.
+        let fixed = pairs(&entry["staticOptions"]);
+        let order = entry["staticOptionsOrder"].as_str().unwrap_or("before");
+        if order == "sorted" {
+            options.extend(fixed.iter().cloned());
+        }
         options.dedup_by(|a, b| a.1 == b.1);
         options.truncate(MAX_OPTIONS);
         match entry["sort"].as_u64() {
@@ -457,6 +502,11 @@ pub async fn resolve(
             Some(3) => options.sort_by_key(|o| o.0.parse::<i64>().unwrap_or(i64::MAX)),
             Some(4) => options.sort_by_key(|o| std::cmp::Reverse(o.0.parse::<i64>().unwrap_or(i64::MIN))),
             _ => {}
+        }
+        if order != "sorted" && !fixed.is_empty() {
+            options.retain(|o| !fixed.iter().any(|f| f.1 == o.1));
+            let at = if order == "after" { options.len() } else { 0 };
+            options.splice(at..at, fixed);
         }
 
         let free = kind == "textbox";
@@ -526,13 +576,78 @@ pub async fn resolve(
     Ok(vars)
 }
 
+/// `{a,b}` for several values, the value itself for one.
+fn braced(values: &[&str]) -> String {
+    match values.len() {
+        0 | 1 => values.concat(),
+        _ => format!("{{{}}}", values.join(",")),
+    }
+}
+
+/// As a browser encodes a whole address: the marks that shape one stay.
+fn uri(value: &str) -> String {
+    value
+        .bytes()
+        .map(|b| match b {
+            _ if b.is_ascii_alphanumeric() || b";,/?:@&=+$-_.!~*'()#".contains(&b) => char::from(b).to_string(),
+            _ => format!("%{b:02X}"),
+        })
+        .collect()
+}
+
+/// A backslash before every mark a Lucene query reads as its own.
+fn lucene(value: &str) -> String {
+    let mut out = String::new();
+    for c in value.chars() {
+        if r#"+-=&|><!(){}[]^"~*?:\/"#.contains(c) {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out
+}
+
+/// Milliseconds written as `iso`, `seconds` or a date pattern.
+fn dated(millis: &str, pattern: &str) -> Option<String> {
+    let when = chrono::DateTime::from_timestamp_millis(millis.parse().ok()?)?;
+    if pattern == "seconds" {
+        return Some(when.timestamp().to_string());
+    }
+    let pattern = match pattern {
+        "" | "iso" => "%Y-%m-%dT%H:%M:%S%.3fZ".to_owned(),
+        other => units::pattern(other),
+    };
+    let mut out = String::new();
+    std::fmt::Write::write_fmt(&mut out, format_args!("{}", when.format(&pattern))).ok()?;
+    Some(out)
+}
+
 impl Variable {
+    /// A built-in name with its one value, so that it takes the same formats.
+    fn single(name: &str, value: &str) -> Self {
+        Variable {
+            name: name.to_owned(),
+            label: String::new(),
+            free: false,
+            multi: false,
+            hidden: true,
+            switch: false,
+            groups: false,
+            options: Vec::new(),
+            picked: vec![value.to_owned()],
+            all_value: None,
+            filters: None,
+            error: None,
+        }
+    }
+
     /// The text of a free variable.
     pub fn value(&self) -> &str {
         self.picked.first().map(String::as_str).unwrap_or_default()
     }
 
-    fn written(&self, format: &str, style: Style) -> String {
+    fn written(&self, asked: &str, style: Style) -> String {
+        let (format, argument) = asked.split_once(':').unwrap_or((asked, ""));
         let all = self.picked.iter().any(|v| v == ALL);
         if all && let Some(value) = &self.all_value {
             return value.clone();
@@ -585,7 +700,7 @@ impl Variable {
                 .map(|v| format!("'{v}'"))
                 .collect::<Vec<_>>()
                 .join(","),
-            ("sqlstring", Style::Sql { mysql }) => quoted(mysql)
+            ("sqlstring", _) => quoted(matches!(style, Style::Sql { mysql: true }))
                 .iter()
                 .map(|v| format!("'{v}'"))
                 .collect::<Vec<_>>()
@@ -598,6 +713,30 @@ impl Variable {
             ("", _) if self.groups => values.join(","),
             ("json", _) => json!(values).to_string(),
             ("percentencode", _) => percent(&values.join(",")),
+            ("uriencode", _) => uri(&braced(&values)),
+            ("glob", _) => braced(&values),
+            ("lucene", _) if several => {
+                let terms: Vec<String> = values.iter().map(|v| format!("\"{}\"", lucene(v))).collect();
+                format!("({})", terms.join(" OR "))
+            }
+            ("lucene", _) => values.iter().map(|v| lucene(v)).collect(),
+            // The first value bare, every further one behind the name again.
+            ("distributed", _) => values.join(&format!(",{}=", self.name)),
+            ("queryparam", _) => values
+                .iter()
+                .map(|v| format!("var-{}={}", percent(&self.name), percent(v)))
+                .collect::<Vec<_>>()
+                .join("&"),
+            // `customqueryparam:name:prefix`, both optional.
+            ("customqueryparam", _) => {
+                let (name, prefix) = argument.split_once(':').unwrap_or((argument, ""));
+                let name = if name.is_empty() { &self.name } else { name };
+                values
+                    .iter()
+                    .map(|v| format!("{}={prefix}{}", percent(name), percent(v)))
+                    .collect::<Vec<_>>()
+                    .join("&")
+            }
             (_, Style::Sql { mysql }) if several => quoted(mysql)
                 .iter()
                 .map(|v| format!("'{v}'"))
@@ -656,7 +795,13 @@ impl Variables {
                     return variable.written(format, style);
                 }
                 match self.builtins.iter().find(|b| b.0 == name) {
-                    Some(builtin) => builtin.1.clone(),
+                    // A moment written as a date, `${__from:date:YYYY-MM}`.
+                    Some(builtin) if format == "date" || format.starts_with("date:") => {
+                        let pattern = format.strip_prefix("date:").unwrap_or("iso");
+                        dated(&builtin.1, pattern).unwrap_or_else(|| builtin.1.clone())
+                    }
+                    // Names and titles are escaped for their place like the value of a variable.
+                    Some(builtin) => Variable::single(builtin.0, &builtin.1).written(format, style),
                     // Not ours, such as a data source macro.
                     None => found[0].to_owned(),
                 }
@@ -882,6 +1027,36 @@ mod tests {
     }
 
     #[test]
+    fn every_format_of_the_list_writes_what_it_says() {
+        let mut vars = one(true, &["a b", "c:d"]);
+        vars.list[0].name = "s".into();
+        vars.builtins = vec![("__from", "1798070400000".into()), ("__user.login", "o'hara".into())];
+        let mut seen = 0;
+        for line in include_str!("../../docs/parity/variable-formats.tsv").lines() {
+            let columns: Vec<&str> = line.split('\t').collect();
+            if line.starts_with('#') || columns[1] != "done" {
+                continue;
+            }
+            assert_eq!(vars.fill(columns[2], Style::Raw), columns[3], "{line}");
+            seen += 1;
+        }
+        assert!(seen > 20);
+        let sql = Style::Sql { mysql: false };
+        assert_eq!(vars.fill("'x' = ${__user.login:sqlstring}", sql), "'x' = 'o''hara'");
+        assert_eq!(vars.fill("${__user.login}", sql), "o''hara");
+    }
+
+    #[test]
+    fn written_options_and_the_filter_on_shown_text() {
+        let list = json!([{ "text": "One", "value": 1 }, { "value": "two" }, { "text": "none" }]);
+        let found = pairs(&list);
+        assert_eq!(found, [("One".into(), "1".into()), ("two".into(), "two".into())]);
+        let kept = filtered(found.clone(), "^O", true).unwrap();
+        assert_eq!(kept, [("One".into(), "1".into())]);
+        assert!(filtered(found, "^O", false).unwrap().is_empty());
+    }
+
+    #[test]
     fn a_variable_in_a_numeric_option_is_read_as_a_number() {
         let vars = one(false, &["5"]);
         let panel = vars.apply(&json!({ "fieldConfig": {
@@ -938,8 +1113,8 @@ mod tests {
         let values: Vec<&str> = pairs.iter().map(|p| p.1.as_str()).collect();
         assert_eq!(values, ["a", "2", "x,y"]);
         assert_eq!(pairs[1].0, "Two");
-        let kept = filtered(custom("web-1,web-2,db-1"), "/web-(\\d)/").unwrap();
+        let kept = filtered(custom("web-1,web-2,db-1"), "/web-(\\d)/", false).unwrap();
         assert_eq!(kept.iter().map(|p| p.1.as_str()).collect::<Vec<_>>(), ["1", "2"]);
-        assert!(filtered(custom("a"), "(").is_err());
+        assert!(filtered(custom("a"), "(", false).is_err());
     }
 }

@@ -1,0 +1,19 @@
+# Dashboard and variable fields a user notices, from ZTH-263. `test` is the Rust test that proves it.
+# field	state	test	note
+staticOptions	done	written_options_and_the_filter_on_shown_text	
+staticOptionsOrder	done	written_options_and_the_filter_on_shown_text	before, after, sorted
+regexApplyTo	done	written_options_and_the_filter_on_shown_text	
+valuesFormat	done	written_options_and_the_filter_on_shown_text	json and csv
+nowDelay	done	a_dashboard_can_delay_now_and_offer_its_own_ranges	
+quickRanges	done	a_dashboard_can_delay_now_and_offer_its_own_ranges	
+displayNameFromDS	drawn		used when the panel sets no displayName
+skipUrlSync	n/a		choices travel in the address, pages work without script
+allowCustomValue	todo		only listed values are accepted, so an address cannot put text into a query
+enableGroupBy	todo		
+queryCachingTTL	todo		
+cacheTimeout	todo		
+preload	n/a		every panel is drawn with the page
+hideControlsInKiosk	n/a		there is no kiosk mode
+oneClick	todo		links are reached through the panel links
+timeCompare	todo		
+valueExpr	todo		
