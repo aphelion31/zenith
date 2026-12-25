@@ -27,11 +27,13 @@
         <label for="label-{{ l.uid }}">Link text</label>
         <input class="input" id="label-{{ l.uid }}" name="label" value="{{ l.label }}" required>
         <label for="description-{{ l.uid }}">Description</label>
-        <input class="input" id="description-{{ l.uid }}" name="description" value="{{ l.description }}">
+        <textarea class="textarea" id="description-{{ l.uid }}" name="description" rows="2">
+{{ l.description }}</textarea>
         <label for="field-{{ l.uid }}">Field that becomes the link</label>
         <input class="input" id="field-{{ l.uid }}" name="field" value="{{ l.field }}">
         <label for="query-{{ l.uid }}">{% if l.external %}Web address{% else %}Query to run{% endif %}</label>
-        <textarea class="textarea mono" id="query-{{ l.uid }}" name="query" rows="2" spellcheck="false">{{ l.query }}</textarea>
+        <textarea class="textarea mono" id="query-{{ l.uid }}" name="query" rows="2" spellcheck="false">
+{{ l.query }}</textarea>
         <div class="actions">
           <button class="btn" type="submit" name="action" value="save">Save</button>
           <button class="btn" data-variant="destructive" type="submit" name="action" value="delete">Remove</button>

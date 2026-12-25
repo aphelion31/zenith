@@ -629,7 +629,7 @@ struct Org {
     address: [(&'static str, &'static str, String); 6],
     preferences: Preferences,
     themes: [(&'static str, &'static str); 4],
-    days: [(&'static str, &'static str); 4],
+    days: Vec<(String, String)>,
     error: String,
 }
 
@@ -645,6 +645,18 @@ async fn org_page(base: Base, shell: Shell, me: Session, pool: PgPool, refused: 
     let (details, preferences) = loaded!(base, found.await);
     let a = details.address.unwrap_or_default();
     let (status, error) = refusal(refused);
+    let mut days: Vec<(String, String)> = [
+        ("", "Follow the browser"),
+        ("monday", "Monday"),
+        ("saturday", "Saturday"),
+        ("sunday", "Sunday"),
+    ]
+    .map(|(v, l)| (v.to_owned(), l.to_owned()))
+    .into();
+    // A day set through the API is kept, not silently replaced by the first choice.
+    if !days.iter().any(|d| d.0 == preferences.week_start) {
+        days.push((preferences.week_start.clone(), preferences.week_start.clone()));
+    }
     let shown = Org {
         shell,
         name: details.name,
@@ -663,12 +675,7 @@ async fn org_page(base: Base, shell: Shell, me: Session, pool: PgPool, refused: 
             ("light", "Light"),
             ("dark", "Dark"),
         ],
-        days: [
-            ("", "Follow the browser"),
-            ("monday", "Monday"),
-            ("saturday", "Saturday"),
-            ("sunday", "Sunday"),
-        ],
+        days,
         error,
     };
     page(status, &shown)
