@@ -627,6 +627,39 @@ Links	Links
 Variables	Variáveis
 {}, filter {}	{}, filtro {}
 label=value	label=value
+label=value, or by label	label=value, ou by label
+Ad hoc filters: let viewers split by a label too	Filtros ad hoc: permitir dividir também por um rótulo
+Look up places	Procurar lugares
+Field holding the place	Campo com o lugar
+Look in	Procurar em
+Countries	Países
+States of the USA	Estados dos EUA
+Airports	Aeroportos
+What the result has	O que o resultado tiver
+Latitude and longitude	Latitude e longitude
+A geohash	Um geohash
+The name or code of a place	O nome ou código de um lugar
+Draw lines	Desenhar linhas
+Places come from	Os lugares vêm de
+Field with the latitude	Campo com a latitude
+Field with the longitude	Campo com a longitude
+Field with the name or code of a place	Campo com o nome ou código de um lugar
+Field with a shape, as well-known text	Campo com uma forma, em well-known text
+Heading to the next row	Direção para a próxima linha
+Length in metres	Comprimento em metros
+Area in square metres	Área em metros quadrados
+One line through all rows	Uma linha por todas as linhas
+From each row to a second place	De cada linha para um segundo lugar
+Second place comes from	O segundo lugar vem de
+Second place: field with the latitude	Segundo lugar: campo com a latitude
+Second place: field with the longitude	Segundo lugar: campo com a longitude
+Second place: field with a geohash	Segundo lugar: campo com um geohash
+Second place: field with the name or code	Segundo lugar: campo com o nome ou código
+Look the second place up in	Procurar o segundo lugar em
+Keep the points of a moving time range and ask only for the new ones	Guardar os pontos de um período que avança e pedir só os novos
+How much of the kept points to ask for again, 10m when empty	Quanto do que foi guardado pedir de novo, 10m se vazio
+Certificate sign-in: certificate, PEM, or a PFX file in base64	Login com certificado: certificado PEM ou arquivo PFX em base64
+Certificate sign-in: password of the PFX file	Login com certificado: senha do arquivo PFX
 Apply	Aplicar
 Annotations	Anotações
 Annotations:	Anotações:

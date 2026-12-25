@@ -627,6 +627,39 @@ Links	Liens
 Variables	Variables
 {}, filter {}	{}, filtre {}
 label=value	label=value
+label=value, or by label	label=value, ou by label
+Ad hoc filters: let viewers split by a label too	Filtres ad hoc : permettre aussi de répartir par étiquette
+Look up places	Rechercher des lieux
+Field holding the place	Champ contenant le lieu
+Look in	Chercher dans
+Countries	Pays
+States of the USA	États des États-Unis
+Airports	Aéroports
+What the result has	Ce que contient le résultat
+Latitude and longitude	Latitude et longitude
+A geohash	Un geohash
+The name or code of a place	Le nom ou le code d'un lieu
+Draw lines	Tracer des lignes
+Places come from	Les lieux viennent de
+Field with the latitude	Champ de la latitude
+Field with the longitude	Champ de la longitude
+Field with the name or code of a place	Champ du nom ou du code d'un lieu
+Field with a shape, as well-known text	Champ d'une forme, en well-known text
+Heading to the next row	Cap vers la ligne suivante
+Length in metres	Longueur en mètres
+Area in square metres	Surface en mètres carrés
+One line through all rows	Une ligne passant par toutes les lignes
+From each row to a second place	De chaque ligne vers un second lieu
+Second place comes from	Le second lieu vient de
+Second place: field with the latitude	Second lieu : champ de la latitude
+Second place: field with the longitude	Second lieu : champ de la longitude
+Second place: field with a geohash	Second lieu : champ d'un geohash
+Second place: field with the name or code	Second lieu : champ du nom ou du code
+Look the second place up in	Chercher le second lieu dans
+Keep the points of a moving time range and ask only for the new ones	Garder les points d'une période glissante et ne demander que les nouveaux
+How much of the kept points to ask for again, 10m when empty	Part des points gardés à redemander, 10m si vide
+Certificate sign-in: certificate, PEM, or a PFX file in base64	Connexion par certificat : certificat PEM ou fichier PFX en base64
+Certificate sign-in: password of the PFX file	Connexion par certificat : mot de passe du fichier PFX
 Apply	Appliquer
 Annotations	Annotations
 Annotations:	Annotations :

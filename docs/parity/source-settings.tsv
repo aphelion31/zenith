@@ -13,8 +13,8 @@ loki	httpHeaderName2	done	headers	any number of headers, numbered
 prometheus	httpHeaderValue2	done	headers	any number of headers, numbered
 loki	httpHeaderValue2	done	headers	any number of headers, numbered
 prometheus	disableRecordingRules	n/a		switches off upstream editor suggestions of recording rules; Zenith suggests none
-prometheus	incrementalQuerying	todo		fetching only the new end of a range is not built
-prometheus	incrementalQueryOverlapWindow	todo		belongs to incrementalQuerying
+prometheus	incrementalQuerying	done	incrementalQuerying	the points wait in the server's memory for an hour, not for alert rules
+prometheus	incrementalQueryOverlapWindow	done	incrementalQueryOverlapWindow	10m when empty
 prometheus	seriesEndpoint	n/a		a workaround for old servers; Zenith asks label values with match[]
 prometheus	prometheusType	n/a		upstream picks lookups by server version; Zenith uses the same on all
 prometheus	prometheusVersion	n/a		as prometheusType
@@ -49,8 +49,8 @@ postgres	tlsConfigurationMethod	n/a		certificates are pasted as contents only
 postgres	sslRootCertFile	n/a		a server file named in a form would let an editor use any key on the server; paste it in tlsCACert
 postgres	sslCertFile	n/a		a server file named in a form would let an editor use any key on the server; paste it in tlsClientCert
 postgres	sslKeyFile	n/a		a server file named in a form would let an editor use any key on the server; paste it in tlsClientKey
-azure	certificateFormat	done	certificateFormat	PEM; PFX is refused
-azure	certificatePassword	todo		belongs to PFX, which is not read
+azure	certificateFormat	done	certificateFormat	PEM or PFX
+azure	certificatePassword	done	certificatePassword	
 azure	disableGrafanaCache	done	disableGrafanaCache	
 stackdriver	universeDomain	done	universeDomain	
 stackdriver	tokenUri	done	tokenUri	

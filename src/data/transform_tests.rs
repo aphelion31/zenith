@@ -388,6 +388,17 @@ fn input(name: &str) -> Vec<Frame> {
         "kv" => one(vec![("line", text(&["a=1 b=two", "a=3"]))]),
         "list" => one(vec![("line", text(&["x, y", "y"]))]),
         "country" => one(vec![("code", text(&["ID"]))]),
+        "states" => one(vec![("code", text(&["tx", "??"]))]),
+        "airport" => one(vec![("code", text(&["WIII"]))]),
+        "shapes" => one(vec![(
+            "wkt",
+            text(&[
+                "LINESTRING (0 0, 0 1)",
+                "POLYGON ((0 0, 0.001 0, 0.001 0.001, 0 0.001, 0 0))",
+                "-",
+            ]),
+        )]),
+        "flight" => one(vec![("from", text(&["CGK"])), ("to", text(&["ID"]))]),
         "series" => vec![series("api", &[1.0, 2.0]), series("db", &[3.0, 4.0])],
         "long" => one(vec![
             ("time", times(&[1000, 1000, 2000])),

@@ -44,7 +44,7 @@ pub(super) const KINDS: [(&str, &str); 44] = [
     ("configFromData", "Set field options from a query"),
     ("smoothing", "Smooth series"),
     ("extractFields", "Split a field into fields"),
-    ("fieldLookup", "Look up countries"),
+    ("fieldLookup", "Look up places"),
     ("joinByLabels", "Make a table from labels"),
     ("partitionByValues", "Split rows into series"),
     ("prepareTimeSeries", "Reshape series"),

@@ -194,14 +194,9 @@ pub(super) fn extract_fields(frames: Vec<Frame>, options: &Value) -> Result<Vec<
 
 // ---- fieldLookup
 
-/// After the chosen field come the name and the middle of the country it names.
+/// After the chosen field come the columns of the place it names: a country, a state or an airport.
 pub(super) fn field_lookup(mut frames: Vec<Frame>, options: &Value) -> Result<Vec<Frame>, String> {
-    if let Some(gazetteer) = options["gazetteer"].as_str()
-        && !gazetteer.is_empty()
-        && !gazetteer.ends_with("countries.json")
-    {
-        return Err("Zenith looks up countries only".into());
-    }
+    let list = places::listed(&options["gazetteer"])?;
     let Some(wanted) = options["lookupField"].as_str() else {
         return Ok(frames);
     };
@@ -210,17 +205,17 @@ pub(super) fn field_lookup(mut frames: Vec<Frame>, options: &Value) -> Result<Ve
         for field in std::mem::take(&mut frame.fields) {
             let chosen = field.name == wanted || display(&frame.name, &field) == wanted;
             let found: Option<Vec<_>> = chosen.then(|| {
-                cells(&field)
-                    .iter()
-                    .map(|c| text_of(c).and_then(|c| places::country_row(&c)))
-                    .collect()
+                let named = |cell: &Value| text_of(cell).and_then(|text| list.find(&text));
+                cells(&field).iter().map(named).collect()
             });
             out.push(field);
-            if let Some(found) = found {
-                let names = found.iter().map(|f| f.map(|f| f.0.to_owned())).collect();
-                out.push(Field::new("name", Values::Text(names)));
-                out.push(Field::new("latitude", numbers(found.iter().map(|f| f.map(|f| f.1)))));
-                out.push(Field::new("longitude", numbers(found.iter().map(|f| f.map(|f| f.2)))));
+            for (i, name) in list.columns().into_iter().enumerate() {
+                let Some(found) = &found else { break };
+                let column: Vec<Value> = found
+                    .iter()
+                    .map(|place| place.as_ref().map_or(Value::Null, |place| place.cells[i].clone()))
+                    .collect();
+                out.push(Field::new(name, mixed(&column)));
             }
         }
         frame.fields = out;
@@ -624,8 +619,17 @@ pub(super) fn regression(mut frames: Vec<Frame>, options: &Value) -> Result<Vec<
 
 // ---- spatial
 
-/// (latitude, longitude) of each row, from the columns the location settings name or the usual ones.
-fn positions(frame: &Frame, source: &Value) -> Option<Vec<Option<(f64, f64)>>> {
+/// Where the rows of a result are.
+struct Located {
+    /// What a line through all of them is called.
+    name: String,
+    /// Read from shapes the result holds, not from coordinates or names.
+    drawn: bool,
+    shapes: Vec<Option<Value>>,
+}
+
+/// The shape of each row, from the columns the location settings name or the usual ones.
+fn located(frame: &Frame, source: &Value) -> Result<Option<Located>, String> {
     let column = |part: &str, usual: &[&str]| {
         let chosen = source[part].as_str().filter(|c| !c.is_empty());
         frame.fields.iter().find(|f| match chosen {
@@ -635,48 +639,84 @@ fn positions(frame: &Frame, source: &Value) -> Option<Vec<Option<(f64, f64)>>> {
     };
     let texts = |f: &Field| cells(f).iter().map(text_of).collect::<Vec<_>>();
     let mode = source["mode"].as_str().unwrap_or("auto");
+    if (mode == "auto" || source["wkt"].is_string())
+        && let Some(field) = column("wkt", &["wkt", "geometry", "line"])
+    {
+        let found: Vec<_> = texts(field).iter().map(|t| places::shape(t.as_deref()?)).collect();
+        if found.iter().any(Option::is_some) {
+            return Ok(Some(Located {
+                name: field.name.clone(),
+                drawn: true,
+                shapes: found,
+            }));
+        }
+    }
+    let points = |name: &str, found: Vec<Option<(f64, f64)>>| {
+        Ok(Some(Located {
+            name: name.to_owned(),
+            drawn: false,
+            shapes: found.into_iter().map(|at| at.map(places::point)).collect(),
+        }))
+    };
     if matches!(mode, "auto" | "coords")
         && let (Some(lat), Some(lon)) = (
             column("latitude", &["latitude", "lat"]),
             column("longitude", &["longitude", "lon", "lng"]),
         )
     {
-        return Some(
-            readings(lat)
-                .into_iter()
-                .zip(readings(lon))
-                .map(|(a, b)| a.zip(b))
-                .collect(),
-        );
+        let at = readings(lat).into_iter().zip(readings(lon)).map(|(a, b)| a.zip(b));
+        return points("Line", at.collect());
     }
     if matches!(mode, "auto" | "geohash")
         && let Some(hash) = column("geohash", &["geohash"])
     {
-        return Some(texts(hash).iter().map(|h| places::geohash(h.as_deref()?)).collect());
+        let at = texts(hash).iter().map(|h| places::geohash(h.as_deref()?)).collect();
+        return points(&hash.name, at);
     }
     if matches!(mode, "auto" | "lookup")
         && let Some(code) = column("lookup", &["country", "country_code"])
     {
-        return Some(texts(code).iter().map(|c| places::country(c.as_deref()?)).collect());
+        let list = places::listed(&source["gazetteer"])?;
+        let at = texts(code).iter().map(|c| Some(list.find(c.as_deref()?)?.at)).collect();
+        return points("Geometry", at);
     }
-    None
+    Ok(None)
 }
 
-/// Prepares coordinates and computes headings. Zenith has no geometry type, so lines are not built.
+/// Prepares coordinates, computes headings, distances and areas, and draws lines through the rows
+/// or from each row to a second place. Shapes travel as well-known text, which maps read.
 pub(super) fn spatial(mut frames: Vec<Frame>, options: &Value) -> Result<Vec<Frame>, String> {
     let action = options["action"].as_str().unwrap_or("prepare");
     let calc = options["calculate"]["calc"].as_str().unwrap_or("heading");
-    match action {
-        "prepare" => {}
-        "calculate" if calc == "heading" => {}
-        _ => return Err("Zenith prepares coordinates and computes headings only".into()),
-    }
+    let op = options["modify"]["op"].as_str().unwrap_or_default();
     for frame in &mut frames {
-        let Some(at) = positions(frame, &options["source"]) else {
+        let Some(Located { name, drawn, shapes }) = located(frame, &options["source"])? else {
             continue;
         };
+        let at: Vec<Option<(f64, f64)>> = shapes.iter().map(|s| places::centre(s.as_ref()?)).collect();
+        match (action, op) {
+            ("modify", "asLine") => {
+                let line = places::written(&places::line(at.into_iter().flatten()));
+                frame.fields = vec![Field::new(name, Values::Text(vec![Some(line)]))];
+                continue;
+            }
+            ("modify", "lineBuilder") => {
+                let Some(target) = located(frame, &options["modify"]["target"])? else {
+                    continue;
+                };
+                let lines = at.into_iter().zip(target.shapes).map(|(from, to)| {
+                    let to = places::centre(&to?)?;
+                    Some(places::written(&places::line([from?, to])))
+                });
+                let lines = Values::Text(lines.collect());
+                frame.fields.insert(0, Field::new("Geometry", lines));
+                continue;
+            }
+            ("modify", _) => continue,
+            _ => {}
+        }
         let has = |name: &str| frame.fields.iter().any(|f| f.name.eq_ignore_ascii_case(name));
-        if !has("latitude") && !has("lat") {
+        if !drawn && !has("latitude") && !has("lat") {
             frame
                 .fields
                 .push(Field::new("latitude", numbers(at.iter().map(|p| p.map(|p| p.0)))));
@@ -685,23 +725,35 @@ pub(super) fn spatial(mut frames: Vec<Frame>, options: &Value) -> Result<Vec<Fra
                 .push(Field::new("longitude", numbers(at.iter().map(|p| p.map(|p| p.1)))));
         }
         if action == "calculate" {
-            let mut heading = vec![None; at.len()];
-            for i in 1..at.len() {
-                if let (Some(from), Some(to)) = (at[i - 1], at[i]) {
-                    let degrees = (to.1 - from.1).atan2(to.0 - from.0).to_degrees();
-                    let degrees = Some(degrees.rem_euclid(360.0));
-                    heading[i - 1] = degrees;
-                    heading[i] = degrees;
-                }
-            }
-            if at.len() == 1 {
-                heading[0] = Some(0.0);
-            }
-            let name = options["calculate"]["field"].as_str().unwrap_or("heading");
-            frame.fields.push(Field::new(name, numbers(heading)));
+            let measured =
+                |by: fn(&Value) -> f64| -> Vec<Option<f64>> { shapes.iter().map(|s| s.as_ref().map(by)).collect() };
+            let found = match calc {
+                "distance" => measured(places::length),
+                "area" => measured(places::area),
+                _ => headings(&at),
+            };
+            let name = options["calculate"]["field"].as_str().unwrap_or(calc);
+            frame.fields.push(Field::new(name, numbers(found)));
         }
     }
     Ok(frames)
+}
+
+/// Degrees from each place to the next one, the last place keeps those before it.
+fn headings(at: &[Option<(f64, f64)>]) -> Vec<Option<f64>> {
+    if at.len() == 1 {
+        return vec![Some(0.0)];
+    }
+    let mut heading = vec![None; at.len()];
+    for i in 1..at.len() {
+        if let (Some(from), Some(to)) = (at[i - 1], at[i]) {
+            let degrees = (to.1 - from.1).atan2(to.0 - from.0).to_degrees();
+            let degrees = Some(degrees.rem_euclid(360.0));
+            heading[i - 1] = degrees;
+            heading[i] = degrees;
+        }
+    }
+    heading
 }
 
 // ---- timeSeriesTable
