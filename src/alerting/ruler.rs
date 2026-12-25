@@ -32,6 +32,8 @@ type Answer = Result<(StatusCode, Json<Value>), Error>;
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/api/ruler/grafana/api/v1/rule/{uid}", get(grafana_rule))
+        .route("/api/ruler/grafana/api/v1/rules", get(grafana_all))
+        .route("/api/ruler/grafana/api/v1/rules/{namespace}", get(grafana_namespace))
         .route(
             "/api/ruler/grafana/api/v1/rules/{namespace}/{group}",
             get(grafana_group),
@@ -94,6 +96,40 @@ async fn grafana_group(
     Ok(Json(
         json!({ "name": found.title, "interval": format!("{}s", found.interval), "rules": rules }),
     ))
+}
+
+async fn grafana_list(pool: PgPool, me: Session, namespace: Option<String>) -> Result<Json<Namespaces>, Error> {
+    let Json(rules) = super::rules::list(me.clone(), State(pool.clone())).await?;
+    let mut groups = BTreeMap::<String, Vec<Value>>::new();
+    for rule in rules {
+        if namespace.as_ref().is_some_and(|name| *name != rule.folder_uid) {
+            continue;
+        }
+        let entries = groups.entry(rule.folder_uid.clone()).or_default();
+        if !entries.iter().any(|entry| entry["name"] == rule.rule_group) {
+            let Json(group) = grafana_group(
+                me.clone(),
+                State(pool.clone()),
+                Path((rule.folder_uid, rule.rule_group)),
+            )
+            .await?;
+            entries.push(group);
+        }
+    }
+    Ok(Json(groups))
+}
+
+async fn grafana_all(me: Session, State(pool): State<PgPool>) -> Result<Json<Namespaces>, Error> {
+    grafana_list(pool, me, None).await
+}
+
+async fn grafana_namespace(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(namespace): Path<String>,
+) -> Result<Json<Namespaces>, Error> {
+    super::rules::require_folder(&pool, &me, &namespace, crate::dashboards::permissions::VIEW).await?;
+    grafana_list(pool, me, Some(namespace)).await
 }
 
 async fn evaluated(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
