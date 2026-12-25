@@ -2947,3 +2947,16 @@ Changes	Jumlah perubahan
 All missing	Semua kosong
 All zero	Semua nol
 Count with gaps	Hitungan termasuk yang kosong
+Fields of the types, separated by commas	Field dengan tipe, dipisahkan koma
+Fields with numbers	Field berisi angka
+Time fields	Field waktu
+The first time field	Field waktu pertama
+Fields by a calculation, such as max gt 5	Field menurut perhitungan, misalnya max gt 5
+Holds numbers	Berisi angka
+Holds times	Berisi waktu
+Is the first time field	Adalah field waktu pertama
+Is the result at this place, from 0	Adalah hasil pada posisi ini, mulai 0
+Contains	Mengandung
+Does not contain	Tidak mengandung
+Is one of	Salah satu dari
+Is one of: values	Salah satu dari: nilai
