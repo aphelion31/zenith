@@ -9,6 +9,9 @@ const routes = ['/', '/dashboards', '/explore', '/alerting/list', '/connections/
 await mkdir('ui-start', { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome' });
 const context = await browser.newContext({ baseURL: base, viewport: { width: 1440, height: 900 } });
+// A rejected value that is no Error reaches `pageerror` as "Object", so say what it holds.
+await context.addInitScript(() => addEventListener('unhandledrejection', (e) =>
+  console.error('rejected', JSON.stringify(e.reason)?.slice(0, 400))));
 const report = [];
 for (const route of routes) {
   const page = await context.newPage();

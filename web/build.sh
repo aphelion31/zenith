@@ -26,6 +26,8 @@ done
 rsvg-convert -w 32 -h 32 "$here/../static/zenith-mark.svg" -o "$src/public/img/fav32.png"
 rsvg-convert -w 180 -h 180 "$here/../static/zenith-mark.svg" -o "$src/public/img/apple-touch-icon.png"
 
+node "$here/brand.mjs" "$src"
+
 cd "$src"
 manager="$(node -p "require('./package.json').packageManager.split('+')[0]")"
 npm install -g "$manager"
