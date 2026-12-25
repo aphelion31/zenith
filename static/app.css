@@ -807,3 +807,17 @@ dialog.inspect pre { max-height: 60vh; overflow: auto; white-space: pre-wrap; }
 .code-map { flex: 0 0 5rem; overflow: hidden; font-size: 2px; line-height: 1.4; }
 .track-bar.overview { width: 100%; height: 3rem; }
 .overview .chosen { fill: var(--muted); }
+
+/* Log lines of Explore. The colour repeats the word of the level. */
+.lv-critical { color: var(--series-1); }
+.lv-error { color: var(--bad); }
+.lv-warning { color: var(--warn); }
+.lv-info { color: var(--series-2); }
+.lv-debug, .lv-unknown { color: var(--muted-foreground); }
+.lv-trace { color: var(--series-3); }
+.lv-bar { display: inline-block; width: 0.25rem; height: 1em; background: currentColor; vertical-align: middle; }
+.log-volume svg { display: block; width: 100%; height: 6rem; }
+.log-volume ul { padding: 0; list-style: none; }
+.logs li.marked, .logs li.fresh { background: var(--muted); }
+.explore-logs .logs code { white-space: pre-wrap; }
+.explore-logs .logs.nowrap code { white-space: pre; }

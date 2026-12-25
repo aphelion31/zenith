@@ -138,6 +138,16 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("feedUrl", "Feed address, RSS or Atom", Input::Text),
         ],
         "logstable" => &[
+            (
+                "fieldConfig.defaults.filterable",
+                "Offer to show only one value",
+                Input::Flag(false),
+            ),
+            (
+                "fieldConfig.defaults.fieldMinMax",
+                "Each column has its own scale",
+                Input::Flag(false),
+            ),
             ("fieldConfig.defaults.decimals", "Decimals", Input::Number),
             ("fieldConfig.defaults.min", "Lowest value of the scale", Input::Decimal),
             ("fieldConfig.defaults.max", "Highest value of the scale", Input::Decimal),
@@ -1261,6 +1271,8 @@ fn specs(kind: &str) -> &'static [Spec] {
                     ("color-background", "Coloured background"),
                     ("gauge", "Bar"),
                     ("json-view", "JSON"),
+                    ("actions", "Action buttons"),
+                    ("geo", "Geometry as text"),
                 ]),
             ),
             (
@@ -1373,6 +1385,11 @@ fn specs(kind: &str) -> &'static [Spec] {
         ],
         "logs" => &[
             ("showControls", "Offer the lines as a file", Input::Flag(false)),
+            (
+                "showLogContextToggle",
+                "Offer the lines around a line",
+                Input::Flag(false),
+            ),
             ("noInteractions", "Turn off searching and filtering", Input::Flag(false)),
             (
                 "showLogAttributes",
@@ -1772,7 +1789,7 @@ fn boxes(kind: &str) -> impl Iterator<Item = &'static Spec> {
         _ => &[],
     };
     let by: &[Spec] = match kind {
-        "stat" | "gauge" | "bargauge" | "piechart" | "table" => SERIES_BY,
+        "stat" | "gauge" | "bargauge" | "piechart" | "table" | "logstable" => SERIES_BY,
         _ => &[],
     };
     specs(kind)

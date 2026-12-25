@@ -352,6 +352,18 @@ impl Asked {
         }
     }
 
+    /// The same pane asking `query` instead, in the first query it holds.
+    pub(super) fn with_query(&self, query: &str) -> Self {
+        let mut next = self.clone();
+        query.clone_into(&mut next.query);
+        if let Some(target) = next.stored.first_mut() {
+            let kind = target["datasource"]["type"].as_str().unwrap_or_default();
+            let key = query_fields::main(kind).unwrap_or("expr");
+            query_fields::set(target, key, serde_json::json!(query));
+        }
+        next
+    }
+
     pub(in crate::ui) fn address(&self, base: &Base) -> String {
         base.url(&self.path())
     }

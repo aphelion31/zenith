@@ -3061,3 +3061,49 @@ Trace as Zipkin	トレース (Zipkin)
 Trace as OTLP	トレース (OTLP)
 Log lines as text	ログ行 (テキスト)
 Joined by time	時刻で結合
+Action buttons	操作ボタン
+Geometry as text	ジオメトリをテキストで
+Offer the lines around a line	行の前後を表示できるようにする
+Copy line	行をコピー
+Lines around this one	この行の前後
+Show in list	一覧に表示
+Search in these lines	この行の中を検索
+Remove the line breaks again	改行を元に戻す
+Turn escaped line breaks into lines	エスケープされた改行を行にする
+Live tail	ライブテール
+Volume of the listed lines	一覧の行の量
+Log volume	ログ量
+Lines around the chosen one	選んだ行の前後
+Back to all lines	すべての行に戻る
+Open as a query	クエリとして開く
+Context time window	コンテキストの時間幅
+{} lines received	{} 行を受信
+, {} read	、{} 読み取り
+Fields shown:	表示フィールド:
+Show whole lines	行全体を表示
+{} of the listed lines have it.	一覧のうち {} 行にあります。
+Clear	消去
+Waiting for new lines	新しい行を待っています
+Sample of the lines behind this	元の行のサンプル
+Filter for	これで絞り込む
+Filter out	これを除外
+All levels	すべてのレベル
+Critical	致命的
+Info	情報
+Unknown	不明
+Long lines	長い行
+Wrap	折り返す
+One row each	1 行ずつ
+Wrap and lay out JSON	折り返して JSON を整形
+Highlighting	ハイライト
+Details of a line	行の詳細
+Labels beside each line	各行の横にラベル
+Structured metadata	構造化メタデータ
+Parsed fields	解析されたフィールド
+Indexed labels	インデックスラベル
+Level	レベル
+1 minute each side	前後 1 分
+5 minutes each side	前後 5 分
+30 minutes each side	前後 30 分
+6 hours each side	前後 6 時間
+The lines could not be drawn	行を描画できませんでした

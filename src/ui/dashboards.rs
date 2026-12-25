@@ -810,6 +810,26 @@ pub(super) struct PanelView {
 }
 
 impl PanelView {
+    /// Something drawn elsewhere, in the place of a panel.
+    pub(super) fn drawn(html: String, errors: Vec<String>) -> Self {
+        Self {
+            width: 24,
+            at: [0, 0, 24, 8],
+            heading: None,
+            title: String::new(),
+            html,
+            errors,
+            notes: Vec::new(),
+            edit: None,
+            row: None,
+            links: Vec::new(),
+            alone: None,
+            grows: true,
+            has_data: None,
+            actions: Vec::new(),
+        }
+    }
+
     pub(super) fn has_menu(&self) -> bool {
         self.row.is_none()
             && (self.alone.is_some() || self.edit.is_some() || self.explore.is_some() || !self.links.is_empty())

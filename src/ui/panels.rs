@@ -1095,11 +1095,13 @@ pub(super) struct Line {
     /// Milliseconds, for the address of the line.
     pub(super) ms: i64,
     /// Nanoseconds, when the source says them.
-    ns: Option<i64>,
+    pub(super) ns: Option<i64>,
     /// The time in full, when the panel asks for nanoseconds.
     exact: Option<String>,
     /// The values shown in place of the line, when fields are chosen.
     fields: Vec<String>,
+    /// The address of the lines around this one, when the panel offers it.
+    context: String,
     /// The line cut into (class, words) when it is highlighted.
     tokens: Vec<(&'static str, String)>,
     pub(super) pairs: Vec<(String, String)>,
@@ -1171,6 +1173,7 @@ pub(super) fn all_lines(frames: &[(String, Frame)]) -> Vec<Line> {
                 ns: exact.and_then(|v| v.get(row)?.as_deref()?.parse().ok()),
                 exact: None,
                 fields: Vec::new(),
+                context: String::new(),
                 tokens: Vec::new(),
                 pairs: pairs.clone(),
                 filters: Vec::new(),
@@ -1579,7 +1582,7 @@ fn download(lines: &[Line]) -> String {
 }
 
 /// A line without what differs between repeats of it.
-fn signature(text: &str, strategy: &str) -> String {
+pub(super) fn signature(text: &str, strategy: &str) -> String {
     match strategy {
         "exact" => text.into(),
         "numbers" => text.chars().filter(|c| !c.is_ascii_digit()).collect(),
@@ -1761,6 +1764,32 @@ pub fn transformed(panel: &Value, series: &mut [Series]) {
     }
 }
 
+/// Points every line at Explore, which shows what came before and after it.
+fn offer_context(panel: &Panel, lines: &mut [Line]) {
+    let target = &panel.json["targets"][0];
+    let uid = target["datasource"]["uid"]
+        .as_str()
+        .or_else(|| panel.json["datasource"]["uid"].as_str());
+    // Explore reads an empty source as the default one.
+    let uid = uid.unwrap_or_default();
+    let Some(root) = panel.page.root.as_deref() else {
+        return;
+    };
+    let query = target["expr"]
+        .as_str()
+        .or_else(|| target["query"].as_str())
+        .unwrap_or_default();
+    let (from, to) = panel.range;
+    for line in lines {
+        line.context = format!(
+            "{root}/explore?source={}&q={}&view=logs&from={from}&to={to}&l.context={}",
+            encode(uid),
+            encode(query),
+            line.ms
+        );
+    }
+}
+
 fn logs(panel: &Panel) -> Logs {
     let options = &panel.json["options"];
     let name = format!("find-{}", panel.id);
@@ -1905,6 +1934,9 @@ fn logs(panel: &Panel) -> Logs {
                 )
             })
             .collect();
+    }
+    if options["showLogContextToggle"] == true {
+        offer_context(panel, &mut found);
     }
     let exact = options["timestampResolution"] == "ns";
     let highlight = options["syntaxHighlighting"] == true;

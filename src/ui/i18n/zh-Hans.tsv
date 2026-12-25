@@ -3061,3 +3061,49 @@ Trace as Zipkin	链路 (Zipkin)
 Trace as OTLP	链路 (OTLP)
 Log lines as text	日志行文本
 Joined by time	按时间合并
+Action buttons	操作按钮
+Geometry as text	几何以文本显示
+Offer the lines around a line	提供查看某行前后内容
+Copy line	复制行
+Lines around this one	此行前后内容
+Show in list	在列表中显示
+Search in these lines	在这些行中搜索
+Remove the line breaks again	重新移除换行
+Turn escaped line breaks into lines	将转义换行转为实际换行
+Live tail	实时跟踪
+Volume of the listed lines	所列行的数量
+Log volume	日志量
+Lines around the chosen one	所选行前后内容
+Back to all lines	返回全部行
+Open as a query	作为查询打开
+Context time window	上下文时间窗口
+{} lines received	已接收 {} 行
+, {} read	，读取 {}
+Fields shown:	显示的字段：
+Show whole lines	显示整行
+{} of the listed lines have it.	所列行中有 {} 行包含它。
+Clear	清空
+Waiting for new lines	等待新行
+Sample of the lines behind this	底层日志行示例
+Filter for	筛选包含
+Filter out	排除
+All levels	所有级别
+Critical	严重
+Info	信息
+Unknown	未知
+Long lines	长行
+Wrap	换行
+One row each	每条一行
+Wrap and lay out JSON	换行并格式化 JSON
+Highlighting	高亮
+Details of a line	行详情
+Labels beside each line	每行旁显示标签
+Structured metadata	结构化元数据
+Parsed fields	解析字段
+Indexed labels	索引标签
+Level	级别
+1 minute each side	前后各 1 分钟
+5 minutes each side	前后各 5 分钟
+30 minutes each side	前后各 30 分钟
+6 hours each side	前后各 6 小时
+The lines could not be drawn	无法绘制这些行

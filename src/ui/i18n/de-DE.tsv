@@ -1586,6 +1586,44 @@ Tiles from an address	Kacheln von einer Adresse
 Too many calls	Zu viele Aufrufe
 Topographic	Topografisch
 # Texts the server writes
+Action buttons	Aktionsknöpfe
+Geometry as text	Geometrie als Text
+Offer the lines around a line	Zeilen rund um eine anbieten
+Copy line	Zeile kopieren
+Copied	Kopiert
+Copy link	Link kopieren
+Lines around this one	Zeilen rund um diese
+Show in list	In der Liste zeigen
+Search in these lines	In diesen Zeilen suchen
+Remove the line breaks again	Zeilenumbrüche wieder entfernen
+Turn escaped line breaks into lines	Maskierte Umbrüche in Zeilen umwandeln
+Live tail	Live verfolgen
+Volume of the listed lines	Menge der gelisteten Zeilen
+Log volume	Log-Menge
+Lines around the chosen one	Zeilen rund um die gewählte
+Back to all lines	Zurück zu allen Zeilen
+Open as a query	Als Abfrage öffnen
+Context time window	Zeitfenster des Kontexts
+{} lines received	{} Zeilen erhalten
+Fields shown:	Gezeigte Felder:
+Show whole lines	Ganze Zeilen zeigen
+{} of the listed lines have it.	{} der gelisteten Zeilen haben es.
+Clear	Leeren
+Waiting for new lines	Warten auf neue Zeilen
+Sample of the lines behind this	Beispiel der zugrunde liegenden Zeilen
+Filter for	Danach filtern
+Filter out	Ausschließen
+All levels	Alle Stufen
+Critical	Kritisch
+Info	Info
+Unknown	Unbekannt
+Long lines	Lange Zeilen
+Wrap	Umbrechen
+One row each	Je eine Zeile
+Wrap and lay out JSON	Umbrechen und JSON gliedern
+Highlighting	Hervorhebung
+Details of a line	Details einer Zeile
+Labels beside each line	Labels neben jeder Zeile
 The form is not complete	Das Formular ist unvollständig
 Seen in the last day	Am letzten Tag gesehen
 Seen in the last 30 days	In den letzten 30 Tagen gesehen
@@ -3185,3 +3223,13 @@ Trace as Zipkin	Trace als Zipkin
 Trace as OTLP	Trace als OTLP
 Log lines as text	Logzeilen als Text
 Joined by time	Nach Zeit verbunden
+, {} read	, {} gelesen
+Structured metadata	Strukturierte Metadaten
+Parsed fields	Geparste Felder
+Indexed labels	Indizierte Labels
+Level	Stufe
+1 minute each side	1 Minute je Seite
+5 minutes each side	5 Minuten je Seite
+30 minutes each side	30 Minuten je Seite
+6 hours each side	6 Stunden je Seite
+The lines could not be drawn	Die Zeilen konnten nicht gezeichnet werden
