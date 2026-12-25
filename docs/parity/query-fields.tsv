@@ -1,0 +1,527 @@
+# One row per field of the query models, and per value that changes the request.
+# Checked by src/ui/query_fields/tests.rs: a done row has a box and its value changes the request or the answer.
+# sample is that value in JSON, base what else the query needs for it to count.
+# source	field	state	note	sample	base
+stackdriver	queryType	done	which API is asked	"slo"	
+stackdriver	queryType	done	which API is asked	"promQL"	
+stackdriver	queryType	done	which API is asked	"timeSeriesQuery"	
+stackdriver	timeSeriesList.projectName	done		"q"	
+stackdriver	timeSeriesList.filters	done		["metric.type", "=", "b"]	
+stackdriver	timeSeriesList.crossSeriesReducer	done		"REDUCE_NONE"	
+stackdriver	timeSeriesList.crossSeriesReducer	done		"REDUCE_MEAN"	
+stackdriver	timeSeriesList.crossSeriesReducer	done		"REDUCE_MIN"	
+stackdriver	timeSeriesList.crossSeriesReducer	done		"REDUCE_MAX"	
+stackdriver	timeSeriesList.crossSeriesReducer	done		"REDUCE_SUM"	
+stackdriver	timeSeriesList.crossSeriesReducer	done		"REDUCE_STDDEV"	
+stackdriver	timeSeriesList.crossSeriesReducer	done		"REDUCE_COUNT"	
+stackdriver	timeSeriesList.crossSeriesReducer	done		"REDUCE_COUNT_TRUE"	
+stackdriver	timeSeriesList.crossSeriesReducer	done		"REDUCE_COUNT_FALSE"	
+stackdriver	timeSeriesList.crossSeriesReducer	done		"REDUCE_FRACTION_TRUE"	
+stackdriver	timeSeriesList.crossSeriesReducer	done		"REDUCE_PERCENTILE_99"	
+stackdriver	timeSeriesList.crossSeriesReducer	done		"REDUCE_PERCENTILE_95"	
+stackdriver	timeSeriesList.crossSeriesReducer	done		"REDUCE_PERCENTILE_50"	
+stackdriver	timeSeriesList.perSeriesAligner	done		"ALIGN_NONE"	
+stackdriver	timeSeriesList.perSeriesAligner	done		"ALIGN_DELTA"	
+stackdriver	timeSeriesList.perSeriesAligner	done		"ALIGN_RATE"	
+stackdriver	timeSeriesList.perSeriesAligner	done		"ALIGN_INTERPOLATE"	
+stackdriver	timeSeriesList.perSeriesAligner	done		"ALIGN_NEXT_OLDER"	
+stackdriver	timeSeriesList.perSeriesAligner	done		"ALIGN_MIN"	
+stackdriver	timeSeriesList.perSeriesAligner	done		"ALIGN_MAX"	
+stackdriver	timeSeriesList.perSeriesAligner	done		"ALIGN_COUNT"	
+stackdriver	timeSeriesList.perSeriesAligner	done		"ALIGN_SUM"	
+stackdriver	timeSeriesList.perSeriesAligner	done		"ALIGN_STDDEV"	
+stackdriver	timeSeriesList.perSeriesAligner	done		"ALIGN_COUNT_TRUE"	
+stackdriver	timeSeriesList.perSeriesAligner	done		"ALIGN_COUNT_FALSE"	
+stackdriver	timeSeriesList.perSeriesAligner	done		"ALIGN_FRACTION_TRUE"	
+stackdriver	timeSeriesList.perSeriesAligner	done		"ALIGN_PERCENTILE_99"	
+stackdriver	timeSeriesList.perSeriesAligner	done		"ALIGN_PERCENTILE_95"	
+stackdriver	timeSeriesList.perSeriesAligner	done		"ALIGN_PERCENTILE_50"	
+stackdriver	timeSeriesList.perSeriesAligner	done		"ALIGN_PERCENTILE_05"	
+stackdriver	timeSeriesList.perSeriesAligner	done		"ALIGN_PERCENT_CHANGE"	
+stackdriver	timeSeriesList.alignmentPeriod	done		"300s"	
+stackdriver	timeSeriesList.groupBys	done		["resource.label.zone"]	
+stackdriver	timeSeriesList.preprocessor	done	takes the first stage, the chosen aligner and reducer work on its result	"delta"	
+stackdriver	timeSeriesList.preprocessor	done	takes the first stage, the chosen aligner and reducer work on its result	"rate"	
+stackdriver	timeSeriesList.secondaryCrossSeriesReducer	done		"REDUCE_MAX"	
+stackdriver	timeSeriesList.secondaryPerSeriesAligner	done		"ALIGN_MAX"	
+stackdriver	timeSeriesList.secondaryAlignmentPeriod	done		"600s"	
+stackdriver	timeSeriesList.secondaryGroupBys	done		["resource.label.zone"]	{"timeSeriesList.secondaryCrossSeriesReducer":"REDUCE_SUM"}
+stackdriver	timeSeriesList.view	done		"HEADERS"	
+stackdriver	timeSeriesList.title	done	points become annotations	"{{metric.type}}"	
+stackdriver	timeSeriesList.text	done	points become annotations	"{{metric.value}}"	
+stackdriver	timeSeriesQuery.query	done		"fetch y"	{"queryType":"timeSeriesQuery"}
+stackdriver	timeSeriesQuery.projectName	done		"q"	{"queryType":"timeSeriesQuery"}
+stackdriver	timeSeriesQuery.graphPeriod	done		"5m"	{"queryType":"timeSeriesQuery"}
+stackdriver	promQLQuery.expr	done		"down"	{"queryType":"promQL"}
+stackdriver	promQLQuery.projectName	done		"q"	{"queryType":"promQL"}
+stackdriver	promQLQuery.step	done		"30s"	{"queryType":"promQL"}
+stackdriver	aliasBy	done	names the series	"{{resource.label.zone}}"	
+stackdriver	sloQuery.projectName	done		"q"	{"queryType":"slo"}
+stackdriver	sloQuery.serviceId	done		"s2"	{"queryType":"slo"}
+stackdriver	sloQuery.sloId	done		"o2"	{"queryType":"slo"}
+stackdriver	sloQuery.selectorName	done		"select_slo_compliance"	{"queryType":"slo","sloQuery.lookbackPeriod":"60s"}
+stackdriver	sloQuery.selectorName	done		"select_slo_budget_fraction"	{"queryType":"slo","sloQuery.lookbackPeriod":"60s"}
+stackdriver	sloQuery.selectorName	done		"select_slo_burn_rate"	{"queryType":"slo","sloQuery.lookbackPeriod":"60s"}
+stackdriver	sloQuery.selectorName	done		"select_slo_counts"	{"queryType":"slo","sloQuery.lookbackPeriod":"60s"}
+stackdriver	sloQuery.lookbackPeriod	done		"3600s"	{"queryType":"slo","sloQuery.selectorName":"select_slo_burn_rate","sloQuery.lookbackPeriod":"60s"}
+stackdriver	sloQuery.serviceName	done	for {{service}}, {{slo}} and {{goal}} in the series name	"Shop"	{"queryType":"slo","aliasBy":"x{{service}}{{slo}}{{goal}}"}
+stackdriver	sloQuery.sloName	done	for {{service}}, {{slo}} and {{goal}} in the series name	"Fast"	{"queryType":"slo","aliasBy":"x{{service}}{{slo}}{{goal}}"}
+stackdriver	sloQuery.goal	done	for {{service}}, {{slo}} and {{goal}} in the series name	0.99	{"queryType":"slo","aliasBy":"x{{service}}{{slo}}{{goal}}"}
+stackdriver	sloQuery.alignmentPeriod	done		"300s"	{"queryType":"slo"}
+stackdriver	sloQuery.perSeriesAligner	done		"ALIGN_MAX"	{"queryType":"slo"}
+stackdriver	lookup	done		"projects"	{"queryType":"Variable","lookup":"nothing"}
+stackdriver	lookup	done		"metricTypes"	{"queryType":"Variable","lookup":"nothing"}
+stackdriver	lookup	done		"services"	{"queryType":"Variable","lookup":"nothing"}
+stackdriver	lookup	done		"sloServices"	{"queryType":"Variable","lookup":"nothing"}
+stackdriver	lookup	done		"resourceTypes"	{"queryType":"Variable","lookup":"nothing"}
+stackdriver	lookup	done		"defaultProject"	{"queryType":"Variable","lookup":"nothing"}
+stackdriver	lookup	done		"aligners"	{"queryType":"Variable","lookup":"nothing"}
+stackdriver	lookup	done		"aggregations"	{"queryType":"Variable","lookup":"nothing"}
+stackdriver	lookup	done		"alignmentPeriods"	{"queryType":"Variable","lookup":"nothing"}
+stackdriver	lookup	done		"selectors"	{"queryType":"Variable","lookup":"nothing"}
+stackdriver	projectName	done		"q"	{"queryType":"Variable","lookup":"metricTypes"}
+stackdriver	metricType	done		"a/b"	{"queryType":"Variable","lookup":"labelKeys","metricType":"c/d"}
+stackdriver	labelKey	done		"resource.label.zone"	{"queryType":"Variable","lookup":"labelValues","metricType":"c/d","labelKey":"none"}
+stackdriver	metricQuery	n/a	shape from before timeSeriesList: read and converted, edited as timeSeriesList		
+stackdriver	metricQuery.editorMode	n/a	chooses the form of the old shape, read by the conversion		
+stackdriver	metricQuery.metricKind	n/a	describes the metric for the list of aligners, the API is not sent it		
+stackdriver	metricQuery.valueType	n/a	describes the metric for the list of aligners, the API is not sent it		
+stackdriver	intervalMs	n/a	the panel sends it, nobody writes it		
+cloudwatch	queryMode	done		"Logs"	{}
+cloudwatch	queryMode	done		"Annotations"	{}
+cloudwatch	region	done		"us-east-1"	{}
+cloudwatch	namespace	done		"AWS/S3"	{}
+cloudwatch	metricName	done		"Net"	{}
+cloudwatch	statistic	done		"Sum"	{}
+cloudwatch	period	done		"300s"	{}
+cloudwatch	dimensions	done		{"Id": "i"}	{}
+cloudwatch	matchExact	done		false	{}
+cloudwatch	id	done		"mine"	{}
+cloudwatch	label	done		"x"	{}
+cloudwatch	accountId	done		"111122223333"	{}
+cloudwatch	metricQueryType	done		1	{}
+cloudwatch	metricQueryType	done		2	{}
+cloudwatch	sqlExpression	done		"SELECT 2"	{"metricQueryType":1}
+cloudwatch	expression	done		"a+1"	{"metricEditorMode":1}
+cloudwatch	metricEditorMode	done		1	{"expression":"a+1"}
+cloudwatch	promqlExpression	done		"down"	{"metricQueryType":2}
+cloudwatch	sql.from	n/a	the builder tree the editor turns into sqlExpression, which is what is sent and edited
+cloudwatch	sql.select	n/a	the builder tree the editor turns into sqlExpression, which is what is sent and edited
+cloudwatch	sql.where	n/a	the builder tree the editor turns into sqlExpression, which is what is sent and edited
+cloudwatch	sql.groupBy	n/a	the builder tree the editor turns into sqlExpression, which is what is sent and edited
+cloudwatch	sql.orderBy	n/a	the builder tree the editor turns into sqlExpression, which is what is sent and edited
+cloudwatch	sql.orderByDirection	n/a	the builder tree the editor turns into sqlExpression, which is what is sent and edited
+cloudwatch	sql.limit	n/a	the builder tree the editor turns into sqlExpression, which is what is sent and edited
+cloudwatch	statistics	n/a	old list form of statistic, read as it is when statistic is absent; the Statistic box writes the new one
+cloudwatch	queryLanguage	done		"PPL"	{"queryMode":"Logs"}
+cloudwatch	queryLanguage	done		"SQL"	{"queryMode":"Logs"}
+cloudwatch	logGroups	done		[{"arn": "arn:aws:logs:eu-west-1:1:log-group:/a", "name": "/a"}]	{"queryMode":"Logs"}
+cloudwatch	logGroupNames	done		["/b"]	{"queryMode":"Logs"}
+cloudwatch	logGroupPrefixes	done		["/aws"]	{"queryMode":"Logs","logsQueryScope":"namePrefix"}
+cloudwatch	logGroupClass	done		"INFREQUENT_ACCESS"	{"queryMode":"Logs","logsQueryScope":"namePrefix"}
+cloudwatch	logsQueryScope	done		"namePrefix"	{"queryMode":"Logs","logGroupPrefixes":["/aws"]}
+cloudwatch	logsQueryScope	done		"allLogGroups"	{"queryMode":"Logs"}
+cloudwatch	logDataSources	done		["amazon_vpc.flow"]	{"queryMode":"Logs"}
+cloudwatch	selectedAccountIds	done		["111122223333"]	{"queryMode":"Logs","logsQueryScope":"namePrefix"}
+cloudwatch	statsGroups	done		["level"]	{"queryMode":"Logs"}
+cloudwatch	logsMode	done		"Anomalies"	{"queryMode":"Logs"}
+cloudwatch	anomalyDetectionARN	done		"arn:x"	{"queryMode":"Logs","logsMode":"Anomalies"}
+cloudwatch	suppressionState	done		"SUPPRESSED"	{"queryMode":"Logs","logsMode":"Anomalies"}
+cloudwatch	prefixMatching	done		true	{"queryMode":"Annotations"}
+cloudwatch	alarmNamePrefix	done		"h"	{"queryMode":"Annotations","prefixMatching":true}
+cloudwatch	actionPrefix	done		"h"	{"queryMode":"Annotations","prefixMatching":true}
+cloudwatch	logGroups.accountId	n/a	the ARN of the group already names its account
+cloudwatch	logGroups.accountLabel	n/a	the account name shown in the picker, never sent
+cloudwatch	legendFormat	done		"{{job}}"	{"metricQueryType":2}
+cloudwatch	instant	done		true	{"metricQueryType":2}
+cloudwatch	range	done		true	{"metricQueryType":2,"instant":true}
+cloudwatch	interval	done		"30s"	{"metricQueryType":2}
+cloudwatch	lookup	done		"regions"	{"queryMode":"Variable","lookup":"nothing"}
+cloudwatch	lookup	done		"namespaces"	{"queryMode":"Variable","lookup":"nothing"}
+cloudwatch	lookup	done		"metrics"	{"queryMode":"Variable","lookup":"nothing"}
+cloudwatch	lookup	done		"dimensionKeys"	{"queryMode":"Variable","lookup":"nothing"}
+cloudwatch	lookup	done		"dimensionValues"	{"queryMode":"Variable","lookup":"nothing","dimensionKey":"Id"}
+cloudwatch	lookup	done		"accounts"	{"queryMode":"Variable","lookup":"nothing"}
+cloudwatch	lookup	done		"logGroups"	{"queryMode":"Variable","lookup":"nothing"}
+cloudwatch	lookup	done		"statistics"	{"queryMode":"Variable","lookup":"nothing"}
+cloudwatch	dimensionKey	done		"Other"	{"queryMode":"Variable","lookup":"dimensionValues","dimensionKey":"Id"}
+cloudwatch	lookup	done		"ec2InstanceAttribute"	{"queryMode":"Variable","lookup":"nothing","attributeName":"InstanceId"}
+cloudwatch	lookup	done		"resourceARNs"	{"queryMode":"Variable","lookup":"nothing","resourceType":"ec2:instance"}
+cloudwatch	lookup	done		"ebsVolumeIDs"	{"queryMode":"Variable","lookup":"nothing","instanceID":"i-1"}
+cloudwatch	alias	done		"y"	{}
+cloudwatch	attributeName	done		"PrivateIpAddress"	{"queryMode":"Variable","lookup":"ec2InstanceAttribute","attributeName":"InstanceId"}
+cloudwatch	ec2Filters	done		{"tag:env": ["p"]}	{"queryMode":"Variable","lookup":"ec2InstanceAttribute","attributeName":"InstanceId"}
+cloudwatch	instanceID	done		"i-2"	{"queryMode":"Variable","lookup":"ebsVolumeIDs","instanceID":"i-1"}
+cloudwatch	resourceType	done		"s3"	{"queryMode":"Variable","lookup":"resourceARNs","resourceType":"ec2:instance"}
+cloudwatch	tags	done		{"env": ["p"]}	{"queryMode":"Variable","lookup":"resourceARNs","resourceType":"ec2:instance"}
+cloudwatch	format	todo	no box
+cloudwatch	type	n/a	tag of the builder tree, fixed by the node it sits in
+grafana-azure-monitor-datasource	queryType	done		"Azure Log Analytics"	{}
+grafana-azure-monitor-datasource	queryType	done		"Azure Resource Graph"	{}
+grafana-azure-monitor-datasource	queryType	done		"Azure Traces"	{}
+grafana-azure-monitor-datasource	subscription	done		"s2"	{}
+grafana-azure-monitor-datasource	subscriptions	done		["s3"]	{"queryType":"Azure Resource Graph"}
+grafana-azure-monitor-datasource	azureMonitor.resources.0.resourceGroup	done		"other"	{}
+grafana-azure-monitor-datasource	azureMonitor.resources.0.resourceName	done		"vm2"	{}
+grafana-azure-monitor-datasource	azureMonitor.resources.0.subscription	done		"s9"	{}
+grafana-azure-monitor-datasource	azureMonitor.metricNamespace	done		"Microsoft.Sql/servers"	{}
+grafana-azure-monitor-datasource	azureMonitor.metricName	done		"Disk"	{}
+grafana-azure-monitor-datasource	azureMonitor.aggregation	done		"Total"	{}
+grafana-azure-monitor-datasource	azureMonitor.timeGrain	done		"PT5M"	{}
+grafana-azure-monitor-datasource	azureMonitor.top	done		"3"	{"azureMonitor.dimensionFilters":"LUN eq 0"}
+grafana-azure-monitor-datasource	azureMonitor.dimensionFilters	done		"LUN eq 0,1"	{}
+grafana-azure-monitor-datasource	azureMonitor.alias	done		"x"	{}
+grafana-azure-monitor-datasource	azureMonitor.region	n/a	picks the batch endpoint of the region; each resource is asked on its own here
+grafana-azure-monitor-datasource	azureMonitor.customNamespace	done		"my/ns"	{}
+grafana-azure-monitor-datasource	azureMonitor.resources.1.resourceName	done		"vm2"	{}
+grafana-azure-monitor-datasource	alias	done		"x"	{}
+grafana-azure-monitor-datasource	azureLogAnalytics.query	done		"Perf"	{"queryType":"Azure Log Analytics"}
+grafana-azure-monitor-datasource	azureLogAnalytics.workspace	done		"w2"	{"queryType":"Azure Log Analytics"}
+grafana-azure-monitor-datasource	azureLogAnalytics.resources.0	done		"/subscriptions/s1/x"	{"queryType":"Azure Log Analytics"}
+grafana-azure-monitor-datasource	azureLogAnalytics.resultFormat=table	n/a	the answer without the key, so choosing it changes nothing
+grafana-azure-monitor-datasource	azureLogAnalytics.resultFormat=logs	n/a	the same rows as a table, the panel chosen draws them as log lines
+grafana-azure-monitor-datasource	azureLogAnalytics.dashboardTime	done		true	{"queryType":"Azure Log Analytics"}
+grafana-azure-monitor-datasource	azureLogAnalytics.timeColumn	done		"ts"	{"queryType":"Azure Log Analytics","azureLogAnalytics.dashboardTime":true}
+grafana-azure-monitor-datasource	azureLogAnalytics.basicLogsQuery	done		true	{"queryType":"Azure Log Analytics"}
+grafana-azure-monitor-datasource	azureLogAnalytics.builder.table	done		"Perf"	{"queryType":"Azure Log Analytics"}
+grafana-azure-monitor-datasource	azureLogAnalytics.builder.columns	done		["c"]	{"queryType":"Azure Log Analytics","azureLogAnalytics.builder.table":"Heartbeat"}
+grafana-azure-monitor-datasource	azureLogAnalytics.builder.filters	done		"a==1"	{"queryType":"Azure Log Analytics","azureLogAnalytics.builder.table":"Heartbeat"}
+grafana-azure-monitor-datasource	azureLogAnalytics.builder.groupBy	done		["c"]	{"queryType":"Azure Log Analytics","azureLogAnalytics.builder.table":"Heartbeat"}
+grafana-azure-monitor-datasource	azureLogAnalytics.builder.limit	done		3	{"queryType":"Azure Log Analytics","azureLogAnalytics.builder.table":"Heartbeat"}
+grafana-azure-monitor-datasource	azureResourceGraph.query	done		"Resources | take 1"	{"queryType":"Azure Resource Graph"}
+grafana-azure-monitor-datasource	azureResourceGraph.resultFormat	n/a	a resource graph only answers a table, so there is nothing to choose
+grafana-azure-monitor-datasource	azureTraces.resources.0	done		"/subscriptions/s1/components/b"	{"queryType":"Azure Traces"}
+grafana-azure-monitor-datasource	azureTraces.operationId	done		"op1"	{"queryType":"Azure Traces"}
+grafana-azure-monitor-datasource	azureTraces.traceTypes	done		["exceptions"]	{"queryType":"Azure Traces"}
+grafana-azure-monitor-datasource	azureTraces.filters	done		"cloud_RoleName eq api"	{"queryType":"Azure Traces"}
+grafana-azure-monitor-datasource	azureTraces.resultFormat=trace	n/a	traces are always answered as a trace, so there is nothing to choose
+grafana-azure-monitor-datasource	azureTraces.query	done		"requests | take 1"	{"queryType":"Azure Traces"}
+grafana-azure-monitor-datasource	lookup	done		"subscriptions"	{"queryType":"Variable","lookup":"nothing"}
+grafana-azure-monitor-datasource	lookup	done		"resourceGroups"	{"queryType":"Variable","lookup":"nothing"}
+grafana-azure-monitor-datasource	lookup	done		"namespaces"	{"queryType":"Variable","lookup":"nothing"}
+grafana-azure-monitor-datasource	lookup	done		"resources"	{"queryType":"Variable","lookup":"nothing"}
+grafana-azure-monitor-datasource	lookup	done		"workspaces"	{"queryType":"Variable","lookup":"nothing"}
+grafana-azure-monitor-datasource	lookup	done		"metricNamespaces"	{"queryType":"Variable","lookup":"nothing","resourceUri":"/subscriptions/s1/resourceGroups/rg/providers/p/t/n"}
+grafana-azure-monitor-datasource	lookup	done		"metricNames"	{"queryType":"Variable","lookup":"nothing","resourceUri":"/subscriptions/s1/resourceGroups/rg/providers/p/t/n"}
+grafana-azure-monitor-datasource	lookup	done		"regions"	{"queryType":"Variable","lookup":"nothing"}
+grafana-azure-monitor-datasource	resourceGroup	done		"rg"	{"queryType":"Variable","lookup":"resources"}
+grafana-azure-monitor-datasource	metricNamespace	done		"Microsoft.Sql/servers"	{"queryType":"Variable","lookup":"resources"}
+grafana-azure-monitor-datasource	resourceUri	done		"/subscriptions/s1/resourceGroups/rg/providers/p/t/n"	{"queryType":"Variable","lookup":"metricNames","resourceUri":"/subscriptions/s1/resourceGroups/rg/providers/p/t/nx"}
+elasticsearch	query	done		"a:1"	{}
+elasticsearch	queryType	done		"esql"	{"query":"FROM a"}
+elasticsearch	alias	done		"n"	{}
+elasticsearch	timeField	done		"ts"	{}
+elasticsearch	index	n/a	the index is a setting of the data source, a query carries none
+elasticsearch	metrics.0.field	done		"w"	{}
+elasticsearch	metrics.0.settings.size	done		7	{"metrics":[{"id":"1","type":"raw_data","field":"v"}]}
+elasticsearch	metrics.0.settings.percents	done		["50"]	{"metrics":[{"id":"1","type":"percentiles","field":"v"}]}
+elasticsearch	metrics.0.settings.missing	done		0	{}
+elasticsearch	metrics.0.settings.script	done		"_value*2"	{}
+elasticsearch	metrics.0.settings.order	done		"asc"	{"metrics":[{"id":"1","type":"top_metrics","field":"v","settings":{"metrics":["v"]}}]}
+elasticsearch	metrics.0.settings.orderBy	done		"ts"	{"metrics":[{"id":"1","type":"top_metrics","field":"v"}]}
+elasticsearch	metrics.0.settings.sigma	done		3	{"metrics":[{"id":"1","type":"extended_stats","field":"v"}]}
+elasticsearch	metrics.0.settings.unit	done		"minute"	{"metrics":[{"id":"1","type":"rate","field":"v"}]}
+elasticsearch	metrics.0.settings.mode	done		"sum"	{"metrics":[{"id":"1","type":"rate","field":"v"}]}
+elasticsearch	metrics.0.settings.limit	done		7	{"metrics":[{"id":"1","type":"logs","field":"v"}]}
+elasticsearch	metrics.0.pipelineAgg	done		"2"	{"metrics":[{"id":"1","type":"derivative"}]}
+elasticsearch	metrics.0.pipelineVariables	done		{"a": "2"}	{"metrics":[{"id":"1","type":"bucket_script","settings":{"script":"params.a"}}]}
+elasticsearch	metrics.0.hide	done		true	{}
+elasticsearch	bucketAggs.0.field	done		"when"	{}
+elasticsearch	bucketAggs.0.settings.interval	done		"5m"	{}
+elasticsearch	bucketAggs.0.settings.size	done		3	{"bucketAggs":[{"id":"101","type":"terms","field":"h"}]}
+elasticsearch	bucketAggs.0.settings.min_doc_count	done		1	{}
+elasticsearch	bucketAggs.0.settings.trimEdges	done		1	{}
+elasticsearch	bucketAggs.0.settings.offset	done		"+1h"	{}
+elasticsearch	bucketAggs.0.settings.timeZone	done		"Asia/Jakarta"	{}
+elasticsearch	bucketAggs.0.settings.order	done		"asc"	{"bucketAggs":[{"id":"101","type":"terms","field":"h","settings":{"orderBy":"_count"}}]}
+elasticsearch	bucketAggs.0.settings.orderBy	done		"_key"	{"bucketAggs":[{"id":"101","type":"terms","field":"h"}]}
+elasticsearch	bucketAggs.0.settings.missing	done		"none"	{"bucketAggs":[{"id":"101","type":"terms","field":"h"}]}
+elasticsearch	bucketAggs.0.settings.filters	done		["a:1"]	{"bucketAggs":[{"id":"101","type":"filters","field":"h"}]}
+elasticsearch	bucketAggs.0.settings.precision	done		5	{"bucketAggs":[{"id":"101","type":"geohash_grid","field":"h"}]}
+elasticsearch	bucketAggs.1.field	done		"h2"	{"bucketAggs":[{"id":"101","type":"terms","field":"h"},{"id":"102","type":"terms","field":"g"}]}
+elasticsearch	rawDSLQuery	done		"{\"query\": {\"match_all\": {}}, \"aggs\": {\"101\": {\"date_histogram\": {\"field\": \"@timestamp\"}, \"aggs\": {\"1\": {\"avg\": {\"field\": \"v\"}}}}}}"	{"editorType":"code","rawDSLQuery":"{}"}
+elasticsearch	editorType	done		"code"	{"rawDSLQuery":"{\"query\": {\"match_all\": {}}, \"aggs\": {\"101\": {\"date_histogram\": {\"field\": \"@timestamp\"}, \"aggs\": {\"1\": {\"avg\": {\"field\": \"v\"}}}}}}"}
+elasticsearch	metrics.0.type	done		"avg"	{"metrics":[{"id":"1","type":"sum","field":"v"}]}
+elasticsearch	metrics.0.type	done		"sum"	{"metrics":[{"id":"1","type":"count","field":"v"}]}
+elasticsearch	metrics.0.type	done		"max"	{"metrics":[{"id":"1","type":"count","field":"v"}]}
+elasticsearch	metrics.0.type	done		"min"	{"metrics":[{"id":"1","type":"count","field":"v"}]}
+elasticsearch	metrics.0.type	done		"cardinality"	{"metrics":[{"id":"1","type":"count","field":"v"}]}
+elasticsearch	metrics.0.type	done		"percentiles"	{"metrics":[{"id":"1","type":"count","field":"v"}]}
+elasticsearch	metrics.0.type	done		"extended_stats"	{"metrics":[{"id":"1","type":"count","field":"v"}]}
+elasticsearch	metrics.0.type	done		"rate"	{"metrics":[{"id":"1","type":"count","field":"v"}]}
+elasticsearch	metrics.0.type	done		"top_metrics"	{"metrics":[{"id":"1","type":"count","field":"v"}]}
+elasticsearch	metrics.0.type	done		"moving_avg"	{"metrics":[{"id":"1","type":"count","field":"v"}]}
+elasticsearch	metrics.0.type	done		"moving_fn"	{"metrics":[{"id":"1","type":"count","field":"v"}]}
+elasticsearch	metrics.0.type	done		"derivative"	{"metrics":[{"id":"1","type":"count","field":"v"}]}
+elasticsearch	metrics.0.type	done		"cumulative_sum"	{"metrics":[{"id":"1","type":"count","field":"v"}]}
+elasticsearch	metrics.0.type	done		"serial_diff"	{"metrics":[{"id":"1","type":"count","field":"v"}]}
+elasticsearch	metrics.0.type	done		"bucket_script"	{"metrics":[{"id":"1","type":"count","field":"v"}]}
+elasticsearch	metrics.0.type=avg_bucket	todo	sibling bucket aggregation, needs the inner measure and its field
+elasticsearch	metrics.0.type=sum_bucket	todo	sibling bucket aggregation, needs the inner measure and its field
+elasticsearch	metrics.0.type=max_bucket	todo	sibling bucket aggregation, needs the inner measure and its field
+elasticsearch	metrics.0.type=min_bucket	todo	sibling bucket aggregation, needs the inner measure and its field
+elasticsearch	metrics.0.type	done		"logs"	{"metrics":[{"id":"1","type":"count","field":"v"}]}
+elasticsearch	metrics.0.type	done		"raw_data"	{"metrics":[{"id":"1","type":"count","field":"v"}]}
+elasticsearch	metrics.0.type	done		"raw_document"	{"metrics":[{"id":"1","type":"count","field":"v"}]}
+elasticsearch	bucketAggs.0.type	done		"date_histogram"	{"bucketAggs":[{"id":"101","type":"geohash_grid","field":"h"}]}
+elasticsearch	bucketAggs.0.type	done		"terms"	{"bucketAggs":[{"id":"101","type":"geohash_grid","field":"h"}]}
+elasticsearch	bucketAggs.0.type	done		"histogram"	{"bucketAggs":[{"id":"101","type":"geohash_grid","field":"h"}]}
+elasticsearch	bucketAggs.0.type	done		"filters"	{"bucketAggs":[{"id":"101","type":"geohash_grid","field":"h"}]}
+elasticsearch	bucketAggs.0.type	done		"geohash_grid"	{"bucketAggs":[{"id":"101","type":"terms","field":"h"}]}
+elasticsearch	bucketAggs.0.type	done		"nested"	{"bucketAggs":[{"id":"101","type":"geohash_grid","field":"h"}]}
+elasticsearch	bucketAggs.1.type	done		"date_histogram"	{"bucketAggs":[{"id":"101","type":"terms","field":"h"},{"id":"102","type":"geohash_grid","field":"g"}]}
+elasticsearch	bucketAggs.1.type	done		"terms"	{"bucketAggs":[{"id":"101","type":"terms","field":"h"},{"id":"102","type":"geohash_grid","field":"g"}]}
+elasticsearch	bucketAggs.1.type	done		"histogram"	{"bucketAggs":[{"id":"101","type":"terms","field":"h"},{"id":"102","type":"geohash_grid","field":"g"}]}
+elasticsearch	bucketAggs.1.type	done		"filters"	{"bucketAggs":[{"id":"101","type":"terms","field":"h"},{"id":"102","type":"geohash_grid","field":"g"}]}
+elasticsearch	bucketAggs.1.type	done		"geohash_grid"	{"bucketAggs":[{"id":"101","type":"terms","field":"h"},{"id":"102","type":"terms","field":"g"}]}
+elasticsearch	bucketAggs.1.type	done		"nested"	{"bucketAggs":[{"id":"101","type":"terms","field":"h"},{"id":"102","type":"geohash_grid","field":"g"}]}
+elasticsearch	metrics.0.meta	done		{"avg": "true"}	{"metrics":[{"id":"1","type":"extended_stats","field":"v"}]}
+elasticsearch	metrics.0.settings.metrics	done		["w"]	{"metrics":[{"id":"1","type":"top_metrics","field":"v"}]}
+loki	expr	done		"{app=\"b\"}"	{}
+loki	legendFormat	done		"{{job}}"	{"expr":"count_over_time({a=\"b\"}[1m])"}
+loki	queryType	done		"instant"	{}
+loki	queryType=stream	todo	live tail
+loki	maxLines	done		7	{}
+loki	direction	done		"forward"	{}
+loki	direction=scan	n/a	windows of a log range are already read newest first until there are enough lines
+loki	step	done		"5m"	{}
+loki	resolution	done		5	{}
+loki	editorMode	n/a	chooses how the query is typed, the request is the same
+loki	instant	n/a	old form of queryType
+loki	range	n/a	old form of queryType
+loki	supportingQueryType	n/a	marks the editor own helper queries
+loki	limitsContext	n/a	query plan the editor attaches behind a feature flag
+loki	startNs	n/a	paging bound the log view sets, nobody writes it
+loki	endNs	n/a	paging bound the log view sets, nobody writes it
+prometheus	expr	done		"down"	{}
+prometheus	legendFormat	done		"{{job}}"	{}
+prometheus	instant	done		true	{}
+prometheus	range	done		true	{"instant":true}
+prometheus	interval	done		"5m"	{}
+prometheus	intervalFactor	done		5	{}
+prometheus	format	done		"table"	{}
+prometheus	format	done		"heatmap"	{}
+prometheus	exemplar	done		true	{}
+prometheus	editorMode	n/a	chooses how the query is typed, the request is the same
+tempo	query	done		"{ name=\"x\" }"	{}
+tempo	queryType	done		"traceId"	{}
+tempo	queryType	done		"traceqlSearch"	{"filters":"name=\"y\""}
+tempo	queryType	done		"serviceMap"	{}
+tempo	queryType=upload	todo	showing a trace file the reader uploads
+tempo	limit	done		3	{}
+tempo	spss	done		5	{}
+tempo	step	done		"5m"	{"query":"{} | rate()"}
+tempo	filters	done		"name=\"y\""	{"queryType":"traceqlSearch"}
+tempo	serviceMapQuery	done		"{client=\"a\"}"	{"queryType":"serviceMap"}
+tempo	serviceMapIncludeNamespace	done		true	{"queryType":"serviceMap"}
+tempo	serviceMapUseNativeHistograms	done		true	{"queryType":"serviceMap"}
+tempo	groupBy	done		["service.name"]	{"queryType":"traceqlSearch"}
+tempo	tableType	done		"spans"	{}
+tempo	tableType=raw	n/a	hands the unshaped answer to a plugin view of the caller, the trace list is what a panel draws
+tempo	metricsQueryType	done		"instant"	{"query":"{} | rate()"}
+tempo	exemplars	done		5	{"query":"{} | rate()"}
+tempo	maxSpans	todo	span cap of an opened trace
+tempo	search	done		"a=b"	{"queryType":"nativeSearch"}
+tempo	serviceName	done		"s"	{"queryType":"nativeSearch"}
+tempo	spanName	done		"n"	{"queryType":"nativeSearch"}
+tempo	minDuration	done		"1s"	{"queryType":"nativeSearch"}
+tempo	maxDuration	done		"2s"	{"queryType":"nativeSearch"}
+grafana-pyroscope-datasource	profileTypeId	done		"memory:alloc:bytes:space:bytes"	{}
+grafana-pyroscope-datasource	labelSelector	done		"{a=\"b\"}"	{}
+grafana-pyroscope-datasource	queryType	done		"profile"	{}
+grafana-pyroscope-datasource	queryType	done		"metrics"	{}
+grafana-pyroscope-datasource	queryType	done		"heatmap"	{}
+grafana-pyroscope-datasource	heatmapType	done		"span"	{"queryType":"heatmap"}
+grafana-pyroscope-datasource	groupBy	done		["pod"]	{"queryType":"metrics"}
+grafana-pyroscope-datasource	limit	done		3	{"queryType":"metrics"}
+grafana-pyroscope-datasource	maxNodes	done		7	{"queryType":"profile"}
+grafana-pyroscope-datasource	spanSelector	done		["ab"]	{"queryType":"profile"}
+grafana-pyroscope-datasource	annotations	done		true	{"queryType":"metrics"}
+grafana-pyroscope-datasource	exemplars	done		true	{"queryType":"metrics"}
+parca	profileTypeId	done		"memory:alloc:bytes:space:bytes"	{}
+parca	labelSelector	done		"{a=\"b\"}"	{}
+parca	queryType	done		"profile"	{"queryType":"metrics"}
+parca	queryType	done		"metrics"	{}
+parca	groupBy	done		["pod"]	{"queryType":"metrics"}
+parca	limit	done		3	{"queryType":"metrics"}
+testdata	scenarioId	done		"annotations"	{}
+testdata	scenarioId=arrow	todo	an Arrow frame typed as base64
+testdata	scenarioId	done		"csv_content"	{}
+testdata	scenarioId	done		"csv_file"	{}
+testdata	scenarioId	done		"csv_metric_values"	{}
+testdata	scenarioId	done		"datapoints_outside_range"	{}
+testdata	scenarioId	done		"exponential_heatmap_bucket_data"	{}
+testdata	scenarioId	done		"flame_graph"	{}
+testdata	scenarioId=grafana_api	todo	answers from the server own API
+testdata	scenarioId	done		"linear_heatmap_bucket_data"	{}
+testdata	scenarioId	done		"live"	{"scenarioId":"no_data_points"}
+testdata	scenarioId	done		"logs"	{}
+testdata	scenarioId	done		"manual_entry"	{}
+testdata	scenarioId	done		"no_data_points"	{}
+testdata	scenarioId	done		"node_graph"	{}
+testdata	scenarioId	done		"predictable_csv_wave"	{}
+testdata	scenarioId	done		"predictable_pulse"	{}
+testdata	scenarioId=query_meta	todo	answers who asked
+testdata	scenarioId	done		"random_walk"	{"scenarioId":"no_data_points"}
+testdata	scenarioId	done		"random_walk_table"	{}
+testdata	scenarioId	done		"random_walk_with_error"	{}
+testdata	scenarioId	done		"raw_frame"	{}
+testdata	scenarioId	done		"server_error_500"	{}
+testdata	scenarioId	done		"simulation"	{}
+testdata	scenarioId	done		"steps"	{}
+testdata	scenarioId	done		"slow_query"	{"scenarioId":"no_data_points"}
+testdata	scenarioId	done		"flaky_query"	{"scenarioId":"no_data_points","errorProbability":0}
+testdata	scenarioId	done		"streaming_client"	{}
+testdata	scenarioId	done		"table_static"	{}
+testdata	scenarioId	done		"trace"	{}
+testdata	scenarioId	done		"usa"	{}
+testdata	scenarioId	done		"variables-query"	{}
+testdata	scenarioId	done		"error_with_source"	{}
+testdata	scenarioId	done		"errors_and_notices"	{}
+testdata	scenarioId	done		"exemplars"	{}
+testdata	stringInput	done		"1,2,3"	{"scenarioId":"csv_metric_values"}
+testdata	alias	done		"x"	{}
+testdata	labels	done		"host=a"	{}
+testdata	seriesCount	done		2	{}
+testdata	startValue	done		9	{}
+testdata	spread	done		9	{}
+testdata	noise	done		9	{}
+testdata	min	done		90	{}
+testdata	max	done		9	{}
+testdata	dropPercent	done		100	{}
+testdata	csvContent	done		"a,b\n1,2\n"	{"scenarioId":"csv_content","csvContent":"a\n1\n"}
+testdata	csvFileName	done		"sales.csv"	{"scenarioId":"csv_file"}
+testdata	points	n/a	the list form dashboards store; it is read as it is, and the Points box writes pointsText beside it
+testdata	pointsText	done		"1700000000000,4"	{"scenarioId":"manual_entry"}
+testdata	pulseWave.timeStep	done		120	{"scenarioId":"predictable_pulse"}
+testdata	pulseWave.onCount	done		5	{"scenarioId":"predictable_pulse"}
+testdata	pulseWave.offCount	done		5	{"scenarioId":"predictable_pulse"}
+testdata	pulseWave.onValue	done		9	{"scenarioId":"predictable_pulse"}
+testdata	pulseWave.offValue	done		9	{"scenarioId":"predictable_pulse"}
+testdata	csvWave.0.valuesCSV	done		"5,6"	{"scenarioId":"predictable_csv_wave"}
+testdata	csvWave.0.timeStep	done		120	{"scenarioId":"predictable_csv_wave"}
+testdata	csvWave.0.name	done		"w"	{"scenarioId":"predictable_csv_wave"}
+testdata	csvWave.0.labels	done		"host=a"	{"scenarioId":"predictable_csv_wave"}
+testdata	lines	done		3	{"scenarioId":"logs"}
+testdata	levelColumn	done		true	{"scenarioId":"logs"}
+testdata	nodes.count	done		3	{"scenarioId":"node_graph"}
+testdata	nodes.seed	done		7	{"scenarioId":"node_graph","nodes":{"type":"random"}}
+testdata	nodes.type	done		"feature_showcase"	{"scenarioId":"node_graph"}
+testdata	spanCount	done		3	{"scenarioId":"trace"}
+testdata	exemplarCount	done		3	{"scenarioId":"exemplars"}
+testdata	exemplarLabels	done		["pod"]	{"scenarioId":"exemplars","startValue":1}
+testdata	usa.states	done		["TX"]	{"scenarioId":"usa","usa":{"states":["CA","NY"],"fields":["foo"]}}
+testdata	usa.fields	done		["bar"]	{"scenarioId":"usa","usa":{"states":["CA","NY"],"fields":["foo"]}}
+testdata	usa.period	done		"2h"	{"scenarioId":"usa","usa":{"states":["CA","NY"],"fields":["foo"]}}
+testdata	usa.mode	done		"values-as-rows"	{"scenarioId":"usa","startValue":1,"spread":0,"usa":{"states":["CA"]}}
+testdata	rawFrameContent	done		"[{\"schema\":{\"fields\":[{\"name\":\"a\",\"type\":\"number\"}]},\"data\":{\"values\":[[1]]}}]"	{"scenarioId":"raw_frame","rawFrameContent":"[]"}
+testdata	errorMessage	done		"boom"	{"scenarioId":"flaky_query","errorProbability":100}
+testdata	errorProbability	done		0	{"scenarioId":"flaky_query","errorProbability":100}
+testdata	errorSource	done		"downstream"	{"scenarioId":"error_with_source"}
+testdata	errorType	n/a	makes Grafana's own page or plugin process crash on purpose, a server rendered page has neither
+testdata	errorStatusCode	done		503	{"scenarioId":"flaky_query","errorProbability":100}
+testdata	queryDelay	done		"soon"	{"scenarioId":"flaky_query","errorProbability":100}
+testdata	queryDelayVariability	todo	built, a random change of the wait that no answer shows
+testdata	flamegraphDiff	todo	the flame graph cannot draw a comparison yet
+testdata	channel	done		"random-labeled-stream"	{"scenarioId":"live","startValue":1,"spread":0}
+testdata	stream.type	done		"logs"	{"scenarioId":"streaming_client"}
+testdata	stream.speed	done		5000	{"scenarioId":"streaming_client"}
+testdata	stream.spread	done		9	{"scenarioId":"streaming_client"}
+testdata	stream.noise	done		9	{"scenarioId":"streaming_client"}
+testdata	stream.bands	done		1	{"scenarioId":"streaming_client"}
+testdata	stream.url	n/a	the browser reads that address itself, a server reading any typed address would let editors reach its network
+testdata	sim.key.type	done		"sine"	{"scenarioId":"simulation"}
+testdata	sim.key.tick	done		0.1	{"scenarioId":"simulation"}
+testdata	sim.config	done		{"altitude": "9"}	{"scenarioId":"simulation"}
+testdata	sim.stream	todo	live push of a simulation
+graphite	target	done		"c.d"	{}
+graphite	targetFull	n/a	the expanded form dashboards store when targets refer to each other; it is read as it is and dropped when the target box changes
+graphite	queryType	done		"tags"	{"fromAnnotations":true}
+graphite	tags	done		["x"]	{"fromAnnotations":true,"queryType":"tags"}
+graphite	fromAnnotations	done		true	{"queryType":"tags"}
+graphite	maxDataPoints	done		5	{}
+graphite	textEditor	n/a	chooses how the query is typed, the request is the same
+graphite	isMetricTank	n/a	set by the source from the server, not a query choice
+opentsdb	metric	done		"mem"	{}
+opentsdb	aggregator	done		"avg"	{}
+opentsdb	aggregator	done		"min"	{}
+opentsdb	aggregator	done		"max"	{}
+opentsdb	aggregator	done		"count"	{}
+opentsdb	alias	done		"x"	{}
+opentsdb	disableDownsampling	done		true	{}
+opentsdb	downsampleInterval	done		"5m"	{}
+opentsdb	downsampleAggregator	done		"max"	{}
+opentsdb	downsampleFillPolicy	done		"zero"	{}
+opentsdb	shouldComputeRate	done		true	{}
+opentsdb	isCounter	done		true	{"shouldComputeRate":true}
+opentsdb	counterMax	done		9	{"shouldComputeRate":true,"isCounter":true}
+opentsdb	counterResetValue	done		9	{"shouldComputeRate":true,"isCounter":true}
+opentsdb	tags	done		{"host": "a"}	{}
+opentsdb	filters	done		"host=wildcard(web*)"	{}
+opentsdb	explicitTags	done		true	{}
+influxdb	query	done		"SELECT 2"	{"query":"SELECT 1"}
+influxdb	rawSql	todo	box exists, test pending
+influxdb	rawQuery	done		false	{"query":"SELECT 1"}
+influxdb	measurement	done		"mem"	{}
+influxdb	policy	done		"week"	{}
+influxdb	alias	done		"x"	{}
+influxdb	resultFormat	done		"table"	{}
+influxdb	resultFormat	done		"logs"	{}
+influxdb	orderByTime	done		"DESC"	{}
+influxdb	limit	done		5	{}
+influxdb	slimit	done		5	{}
+influxdb	tz	done		"Asia/Jakarta"	{}
+influxdb	select	done		"max(\"value\")"	{}
+influxdb	tags	done		"\"h\" = 'a'"	{}
+influxdb	groupBy	done		"time(1m)"	{}
+influxdb	adhocFilters	done		"\"h\" = 'a'"	{}
+postgres	rawSql	done		"SELECT 2 AS value"	{}
+postgres	format=table	n/a	the answer without the key, so choosing it changes nothing
+postgres	format=time_series	n/a	follows the kind of panel, the editor sets it when saving
+postgres	sql.table	n/a	the builder state behind rawSql, which is what runs and what is edited
+postgres	sql.columns	n/a	the builder state behind rawSql, which is what runs and what is edited
+postgres	sql.where	n/a	the builder state behind rawSql, which is what runs and what is edited
+postgres	sql.groupBy	n/a	the builder state behind rawSql, which is what runs and what is edited
+postgres	sql.orderBy	n/a	the builder state behind rawSql, which is what runs and what is edited
+postgres	sql.orderByDirection	n/a	the builder state behind rawSql, which is what runs and what is edited
+postgres	sql.limit	n/a	the builder state behind rawSql, which is what runs and what is edited
+postgres	editorMode	n/a	chooses how the query is typed, the request is the same
+-- Grafana --	queryType=randomWalk	n/a	the answer without a query type, so choosing it changes nothing
+-- Grafana --	queryType	done		"measurements"	{}
+-- Grafana --	queryType=list	n/a	reads the sample files shipped inside Grafana, which are not ours to copy
+-- Grafana --	queryType	done		"search"	{}
+-- Grafana --	queryType	done		"annotations"	{}
+-- Grafana --	queryType	done		"timeRegions"	{}
+-- Grafana --	queryType	done		"snapshot"	{"snapshot":[{"name":"s","fields":[{"name":"v","type":"number","values":[1]}]}]}
+-- Grafana --	queryType=read	n/a	reads the sample files shipped inside Grafana, which are not ours to copy
+-- Grafana --	channel	done		"stream/none"	{"queryType":"measurements"}
+-- Grafana --	filter.fields	done		["a"]	{"queryType":"measurements"}
+-- Grafana --	search.query	done		"Alpha"	{"queryType":"search"}
+-- Grafana --	search.tags	done		["Beta"]	{"queryType":"search"}
+-- Grafana --	tags	done		["Beta"]	{"queryType":"annotations"}
+-- Grafana --	matchAny	done		true	{"queryType":"annotations","tags":["Alpha","Beta"]}
+-- Grafana --	limit	done		1	{"queryType":"annotations"}
+-- Grafana --	timeRegion.fromDayOfWeek	done		3	{"queryType":"timeRegions"}
+-- Grafana --	timeRegion.from	done		"09:00"	{"queryType":"timeRegions"}
+-- Grafana --	timeRegion.toDayOfWeek	done		5	{"queryType":"timeRegions"}
+-- Grafana --	timeRegion.to	done		"18:00"	{"queryType":"timeRegions"}
+-- Grafana --	timezone	done		"Asia/Jakarta"	{"queryType":"timeRegions"}
+-- Grafana --	buffer	done		1	{"queryType":"measurements"}
+-- Grafana --	path	n/a	reads the sample files shipped inside Grafana, which are not ours to copy
+-- Grafana --	type	done		"dashboard"	{"queryType":"annotations","tags":["Beta"]}
+-- Grafana --	type=tags	n/a	the answer without the key, so choosing it changes nothing
+jaeger	query	done		"cd"	{}
+jaeger	queryType	done		"search"	{"service":"s"}
+jaeger	queryType	done		"dependencyGraph"	{}
+jaeger	queryType=upload	todo	showing a trace file the reader uploads
+jaeger	service	done		"t"	{"queryType":"search","service":"s"}
+jaeger	operation	done		"o"	{"queryType":"search","service":"s"}
+jaeger	tags	done		"a=b"	{"queryType":"search","service":"s"}
+jaeger	minDuration	done		"1s"	{"queryType":"search","service":"s"}
+jaeger	maxDuration	done		"2s"	{"queryType":"search","service":"s"}
+jaeger	limit	done		3	{"queryType":"search","service":"s"}
+zipkin	query	done		"cd"	{}
+zipkin	queryType=traceID	n/a	the only lookup there is, so choosing it changes nothing
+zipkin	queryType=upload	todo	showing a trace file the reader uploads
+zipkin	serviceName	n/a	a step of the picker that ends in a trace id, which is all the query stores
+zipkin	spanName	n/a	a step of the picker that ends in a trace id, which is all the query stores

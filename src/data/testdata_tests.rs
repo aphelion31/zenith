@@ -76,7 +76,7 @@ async fn failing_scenarios_say_why() {
             "downstream",
         ),
         (
-            json!({ "scenarioId": "flaky_query", "errorProbability": 1 }),
+            json!({ "scenarioId": "flaky_query", "errorProbability": 100 }),
             "now and then",
         ),
         (json!({ "scenarioId": "nothing" }), "Unknown test scenario"),

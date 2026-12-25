@@ -3235,3 +3235,189 @@ Hide on hover	Beim Überfahren ausblenden
 Linear around zero up to	Um null linear bis
 Fill fades	Füllung läuft aus
 Towards a lighter tone	Zu einem helleren Ton
+Filters: reducer	Filter: Reduzierer
+Filters: aligner	Filter: Ausrichter
+Filters: before aligning	Filter: vor dem Ausrichten
+Difference	Differenz
+Filters: second reducer	Filter: zweiter Reduzierer
+Filters: second aligner	Filter: zweiter Ausrichter
+Filters: second alignment period, such as 60s	Filter: zweite Ausrichtungsperiode, etwa 60s
+Filters: second group by	Filter: zweite Gruppierung
+Filters: answer with	Filter: antworten mit
+Points and labels	Punkte und Labels
+Labels only	Nur Labels
+Filters: annotation title, when this is an annotation	Filter: Titel der Anmerkung, wenn dies eine ist
+Filters: annotation text	Filter: Text der Anmerkung
+MQL: time between points, such as 1m	MQL: Zeit zwischen Punkten, etwa 1m
+PromQL: step, such as 30s	PromQL: Schritt, etwa 30s
+Series name, such as {{resource.label.zone}}	Name der Reihe, etwa {{resource.label.zone}}
+Objective: service name, for the series name	Ziel: Dienstname, für den Reihennamen
+Objective: objective name, for the series name	Ziel: Zielname, für den Reihennamen
+Objective: target, for the series name	Ziel: Zielwert, für den Reihennamen
+Objective: alignment period, such as 60s	Ziel: Ausrichtungsperiode, etwa 60s
+Objective: aligner	Ziel: Ausrichter
+Mean when empty	Mittelwert, wenn leer
+Metrics: PromQL query	Metriken: PromQL-Abfrage
+Metrics: PromQL legend, such as {{instance}}	Metriken: PromQL-Legende, etwa {{instance}}
+Metrics: PromQL value now, not over time	Metriken: PromQL-Wert jetzt, nicht im Zeitverlauf
+Metrics: PromQL over time as well	Metriken: PromQL auch im Zeitverlauf
+Metrics: PromQL step, such as 30s	Metriken: PromQL-Schrittweite, etwa 30s
+Series name, when no series name is written above	Reihenname, wenn oben keiner steht
+Logs: log groups by ARN, used before the names	Logs: Protokollgruppen per ARN, vor den Namen verwendet
+Logs: written in	Logs: geschrieben in
+Logs: read	Logs: gelesen wird
+The groups above	Die Gruppen oben
+Groups by the start of their name	Gruppen nach Namensanfang
+Every log group	Jede Protokollgruppe
+Logs: starts of group names	Logs: Anfänge der Gruppennamen
+Logs: class of groups	Logs: Klasse der Gruppen
+Infrequent access	Seltener Zugriff
+Logs: only these accounts	Logs: nur diese Konten
+Logs: data sources, such as amazon_vpc.flow	Logs: Datenquellen, etwa amazon_vpc.flow
+Logs: one series for each of these fields	Logs: eine Reihe je diesem Feld
+Logs: anomaly detector ARN	Logs: ARN des Anomaliedetektors
+Logs: suppression state of anomalies	Logs: Unterdrückungsstatus der Anomalien
+Log groups	Protokollgruppen
+Start of the log group name	Anfang des Namens der Protokollgruppe
+An attribute of EC2 instances	Ein Attribut von EC2-Instanzen
+EBS volumes of an instance	EBS-Volumes einer Instanz
+Resources with these tags	Ressourcen mit diesen Tags
+Instance attribute, such as InstanceId or Tags.Name	Instanzattribut, etwa InstanceId oder Tags.Name
+Instance filters, one name=value a line	Instanzfilter, je Zeile ein Name=Wert
+Instance ID	Instanz-ID
+Resource type, such as ec2:instance	Ressourcentyp, etwa ec2:instance
+Resource tags, one name=value a line	Ressourcen-Tags, je Zeile ein Name=Wert
+Logs Insights	Logs Insights
+PPL	PPL
+PromQL	PromQL
+Simulation	Simulation
+Wave: labels, such as host=web	Welle: Labels, etwa host=web
+Node graph: nodes	Knotengraph: Knoten
+Node graph: shape	Knotengraph: Form
+The shop	Der Shop
+Random tree	Zufallsbaum
+Random links	Zufällige Verbindungen
+Larger random tree	Größerer Zufallsbaum
+With every column	Mit allen Spalten
+Node graph: random seed	Knotengraph: Zufallsstartwert
+Exemplars: label names	Exemplare: Labelnamen
+US states: shape	US-Staaten: Form
+A series for each state	Eine Reihe je Staat
+One wide table over time	Eine breite Tabelle über die Zeit
+A row for each state	Eine Zeile je Staat
+A column for each state	Eine Spalte je Staat
+A labelled column for each state	Eine beschriftete Spalte je Staat
+Flaky: wait, such as 1s	Unzuverlässig: Wartezeit, etwa 1s
+Flaky: wait varies by percent	Unzuverlässig: Wartezeit schwankt um Prozent
+Flaky: status of the error	Unzuverlässig: Status des Fehlers
+Live: channel, such as random-2s-stream	Live: Kanal, etwa random-2s-stream
+Streaming: what arrives	Streaming: was ankommt
+Signal	Signal
+Streaming: milliseconds between readings	Streaming: Millisekunden zwischen Werten
+Streaming: largest step	Streaming: größter Schritt
+Streaming: noise	Streaming: Rauschen
+Streaming: bands around the signal	Streaming: Bänder um das Signal
+Simulation: what	Simulation: was
+Flight	Flug
+Sine wave	Sinuswelle
+Tank	Tank
+Simulation: readings a second	Simulation: Werte je Sekunde
+Simulation: settings, one name=value a line	Simulation: Einstellungen, je Zeile ein Name=Wert
+The documents as they are	Die Dokumente, wie sie sind
+Extended statistics	Erweiterte Statistik
+Top metrics	Spitzenwerte
+Moving average	Gleitender Durchschnitt
+Moving function	Gleitende Funktion
+Derivative	Ableitung
+Running total	Laufende Summe
+Difference from earlier	Differenz zu früher
+Script over other measures	Skript über andere Kennzahlen
+Searches	Suchen
+Map cells of a place field	Kartenzellen eines Ortsfelds
+Nested documents	Verschachtelte Dokumente
+Series name, such as {{term host}}	Reihenname, etwa {{term host}}
+Time field, when not the source's	Zeitfeld, falls nicht das der Quelle
+Hide the measure	Kennzahl ausblenden
+Documents: most rows	Dokumente: höchstens Zeilen
+Documents: most lines	Dokumente: höchstens Protokollzeilen
+Measure: percentiles	Kennzahl: Perzentile
+Measure: value when the field is missing	Kennzahl: Wert bei fehlendem Feld
+Measure: script	Kennzahl: Skript
+Measure: standard deviations of the bounds	Kennzahl: Standardabweichungen der Grenzen
+Measure: statistics shown, such as avg=true	Kennzahl: gezeigte Statistiken, etwa avg=true
+Measure: rate per, such as minute	Kennzahl: Rate je, etwa minute
+Measure: rate of, sum or value_count	Kennzahl: Rate von, sum oder value_count
+Measure: top fields	Kennzahl: Spitzenfelder
+Measure: top by this field	Kennzahl: Spitze nach diesem Feld
+Measure: top order, asc or desc	Kennzahl: Reihenfolge der Spitze, asc oder desc
+Measure: id of the measure it reads	Kennzahl: ID der gelesenen Kennzahl
+Measure: script variables, one name=id a line	Kennzahl: Skriptvariablen, je Zeile ein Name=ID
+Groups: fewest documents	Gruppen: mindestens Dokumente
+Groups: points cut from each end	Gruppen: an jedem Ende abgeschnittene Punkte
+Groups: shift, such as +1h	Gruppen: Verschiebung, etwa +1h
+Groups: time zone	Gruppen: Zeitzone
+Groups: order, asc or desc	Gruppen: Reihenfolge, asc oder desc
+Groups: order by _key, _count or a measure id	Gruppen: sortiert nach _key, _count oder Kennzahl-ID
+Groups: value when the field is missing	Gruppen: Wert bei fehlendem Feld
+Groups: searches	Gruppen: Suchen
+Groups: map cell precision	Gruppen: Genauigkeit der Kartenzellen
+Query editor	Abfrageeditor
+Boxes	Felder
+Elasticsearch DSL	Elasticsearch DSL
+Elasticsearch DSL, $__from and $__to are the range	Elasticsearch DSL, $__from und $__to sind der Zeitraum
+Over time as well	Auch im Zeitverlauf
+Smallest step, such as 30s	Kleinste Schrittweite, etwa 30s
+Every nth point	Jeder n-te Punkt
+Shape of the answer	Form der Antwort
+Heatmap buckets	Heatmap-Klassen
+Show exemplars	Exemplare anzeigen
+A search by conditions	Suche nach Bedingungen
+The old tag search	Die alte Tag-Suche
+Service map	Servicekarte
+Conditions, one a line, such as span.http.status_code>=500	Bedingungen, je Zeile eine, etwa span.http.status_code>=500
+Count by these attributes	Nach diesen Attributen zählen
+One row per	Eine Zeile je
+Span	Span
+Old search: service	Alte Suche: Dienst
+Old search: span name	Alte Suche: Spanname
+Old search: tags, such as error=true	Alte Suche: Tags, etwa error=true
+Old search: at least, such as 100ms	Alte Suche: mindestens, etwa 100ms
+Old search: at most	Alte Suche: höchstens
+Metrics over	Metriken über
+Each step	Jeden Schritt
+The whole range	Den ganzen Zeitraum
+Most exemplars of a metric	Metriken: höchstens Exemplare
+Service map: selector, such as {client="api"}	Servicekarte: Selektor, etwa {client="api"}
+Service map: with namespaces	Servicekarte: mit Namespaces
+Service map: native histograms	Servicekarte: native Histogramme
+Flame graph of these span ids only	Flammengraph nur für diese Span-IDs
+Show annotations of the series	Anmerkungen der Reihen anzeigen
+Builder: selected, such as mean("value")	Baukasten: Auswahl, etwa mean("value")
+Builder: conditions, such as "host" = 'a'	Baukasten: Bedingungen, etwa "host" = 'a'
+Builder: group by, such as time(1m), "host"	Baukasten: gruppiert nach, etwa time(1m), "host"
+Builder: more conditions, one a line	Baukasten: weitere Bedingungen, je Zeile eine
+Series limit	Reihenlimit
+Filters, one tag=type(filter) a line	Filter, je Zeile ein tag=typ(filter)
+Only series with exactly these tags	Nur Reihen mit genau diesen Tags
+Most points	Höchstens Punkte
+Events instead of series	Ereignisse statt Reihen
+Events by	Ereignisse nach
+Target	Ziel
+Event tags	Ereignis-Tags
+Traces: tables, such as requests, exceptions	Traces: Tabellen, etwa requests, exceptions
+Traces: conditions, one a line, such as cloud_RoleName eq api	Traces: Bedingungen, je Zeile eine, etwa cloud_RoleName eq api
+Traces: your own KQL instead	Traces: stattdessen eigenes KQL
+Metrics: subscription of the resource	Metriken: Abonnement der Ressource
+Metrics: a second resource	Metriken: eine zweite Ressource
+Metrics: custom metric namespace	Metriken: eigener Metrik-Namespace
+Metrics: filters, one a line, such as LUN eq 0,1	Metriken: Filter, je Zeile einer, etwa LUN eq 0,1
+Metrics: series name, such as {{resourceName}}	Metriken: Reihenname, etwa {{resourceName}}
+Logs: result is	Logs: Ergebnis ist
+Logs: range applies to a time column	Logs: Zeitraum gilt für eine Zeitspalte
+Logs: the time column	Logs: die Zeitspalte
+Logs: a basic logs table	Logs: eine Basic-Logs-Tabelle
+Live measurements: newest messages kept	Live-Messwerte: behaltene neueste Nachrichten
+Annotations: which	Anmerkungen: welche
+By tags	Nach Tags
+This dashboard's	Die dieses Dashboards
+Saved snapshot	Gespeicherter Schnappschuss

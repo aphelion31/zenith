@@ -3119,3 +3119,190 @@ Hide on hover	Masquer au survol
 Linear around zero up to	Linéaire autour de zéro jusqu'à
 Fill fades	Le remplissage s'estompe
 Towards a lighter tone	Vers un ton plus clair
+Filters: reducer	Filtres : réducteur
+Filters: aligner	Filtres : aligneur
+Filters: before aligning	Filtres : avant l’alignement
+Difference	Différence
+Rate	Taux
+Filters: second reducer	Filtres : second réducteur
+Filters: second aligner	Filtres : second aligneur
+Filters: second alignment period, such as 60s	Filtres : seconde période d’alignement, par exemple 60s
+Filters: second group by	Filtres : second regroupement
+Filters: answer with	Filtres : répondre avec
+Points and labels	Points et étiquettes
+Labels only	Étiquettes seules
+Filters: annotation title, when this is an annotation	Filtres : titre de l’annotation, s’il s’agit d’une annotation
+Filters: annotation text	Filtres : texte de l’annotation
+MQL: time between points, such as 1m	MQL : temps entre les points, par exemple 1m
+PromQL: step, such as 30s	PromQL : pas, par exemple 30s
+Series name, such as {{resource.label.zone}}	Nom de la série, par exemple {{resource.label.zone}}
+Objective: service name, for the series name	Objectif : nom du service, pour le nom de série
+Objective: objective name, for the series name	Objectif : nom de l’objectif, pour le nom de série
+Objective: target, for the series name	Objectif : cible, pour le nom de série
+Objective: alignment period, such as 60s	Objectif : période d’alignement, par exemple 60s
+Objective: aligner	Objectif : aligneur
+Mean when empty	Moyenne si vide
+Metrics: PromQL query	Métriques : requête PromQL
+Metrics: PromQL legend, such as {{instance}}	Métriques : légende PromQL, par exemple {{instance}}
+Metrics: PromQL value now, not over time	Métriques : valeur PromQL actuelle, pas dans le temps
+Metrics: PromQL over time as well	Métriques : PromQL aussi dans le temps
+Metrics: PromQL step, such as 30s	Métriques : pas PromQL, par exemple 30s
+Series name, when no series name is written above	Nom de série, si aucun n’est écrit plus haut
+Logs: log groups by ARN, used before the names	Journaux : groupes par ARN, prioritaires sur les noms
+Logs: written in	Journaux : écrit en
+Logs: read	Journaux : ce qui est lu
+The groups above	Les groupes ci-dessus
+Groups by the start of their name	Groupes selon le début de leur nom
+Every log group	Tous les groupes de journaux
+Logs: starts of group names	Journaux : débuts de noms de groupe
+Logs: class of groups	Journaux : classe des groupes
+Infrequent access	Accès peu fréquent
+Logs: only these accounts	Journaux : seulement ces comptes
+Logs: data sources, such as amazon_vpc.flow	Journaux : sources de données, par exemple amazon_vpc.flow
+Logs: one series for each of these fields	Journaux : une série pour chacun de ces champs
+Logs: anomaly detector ARN	Journaux : ARN du détecteur d’anomalies
+Logs: suppression state of anomalies	Journaux : état de suppression des anomalies
+Log groups	Groupes de journaux
+Start of the log group name	Début du nom du groupe de journaux
+An attribute of EC2 instances	Un attribut d’instances EC2
+EBS volumes of an instance	Volumes EBS d’une instance
+Resources with these tags	Ressources portant ces étiquettes
+Instance attribute, such as InstanceId or Tags.Name	Attribut d’instance, par exemple InstanceId ou Tags.Name
+Instance filters, one name=value a line	Filtres d’instance, un nom=valeur par ligne
+Instance ID	ID d’instance
+Resource type, such as ec2:instance	Type de ressource, par exemple ec2:instance
+Resource tags, one name=value a line	Étiquettes de ressource, un nom=valeur par ligne
+Logs Insights	Logs Insights
+PPL	PPL
+PromQL	PromQL
+Simulation	Simulation
+Wave: labels, such as host=web	Onde : étiquettes, par exemple host=web
+Node graph: nodes	Graphe de nœuds : nœuds
+Node graph: shape	Graphe de nœuds : forme
+The shop	La boutique
+Random tree	Arbre aléatoire
+Random links	Liens aléatoires
+Larger random tree	Arbre aléatoire plus grand
+With every column	Avec toutes les colonnes
+Node graph: random seed	Graphe de nœuds : graine aléatoire
+Exemplars: label names	Exemplaires : noms d’étiquettes
+US states: shape	États américains : forme
+A series for each state	Une série par État
+One wide table over time	Un tableau large dans le temps
+A row for each state	Une ligne par État
+A column for each state	Une colonne par État
+A labelled column for each state	Une colonne étiquetée par État
+Flaky: wait, such as 1s	Instable : attente, par exemple 1s
+Flaky: wait varies by percent	Instable : variation de l’attente en pourcentage
+Flaky: status of the error	Instable : statut de l’erreur
+Live: channel, such as random-2s-stream	En direct : canal, par exemple random-2s-stream
+Streaming: what arrives	Flux : ce qui arrive
+Signal	Signal
+Streaming: milliseconds between readings	Flux : millisecondes entre les mesures
+Streaming: largest step	Flux : pas maximal
+Streaming: noise	Flux : bruit
+Streaming: bands around the signal	Flux : bandes autour du signal
+Simulation: what	Simulation : quoi
+Flight	Vol
+Sine wave	Onde sinusoïdale
+Tank	Réservoir
+Simulation: readings a second	Simulation : mesures par seconde
+Simulation: settings, one name=value a line	Simulation : réglages, un nom=valeur par ligne
+The documents as they are	Les documents tels quels
+Extended statistics	Statistiques étendues
+Top metrics	Meilleures valeurs
+Moving average	Moyenne mobile
+Moving function	Fonction mobile
+Derivative	Dérivée
+Running total	Total cumulé
+Difference from earlier	Différence avec l’antérieur
+Script over other measures	Script sur d’autres mesures
+Searches	Recherches
+Map cells of a place field	Cellules de carte d’un champ de lieu
+Nested documents	Documents imbriqués
+Series name, such as {{term host}}	Nom de série, par exemple {{term host}}
+Time field, when not the source's	Champ de temps, si ce n’est pas celui de la source
+Hide the measure	Masquer la mesure
+Documents: most rows	Documents : nombre maximal de lignes
+Documents: most lines	Documents : nombre maximal de lignes de journal
+Measure: percentiles	Mesure : centiles
+Measure: value when the field is missing	Mesure : valeur si le champ manque
+Measure: script	Mesure : script
+Measure: standard deviations of the bounds	Mesure : écarts types des bornes
+Measure: statistics shown, such as avg=true	Mesure : statistiques affichées, par exemple avg=true
+Measure: rate per, such as minute	Mesure : débit par, par exemple minute
+Measure: rate of, sum or value_count	Mesure : débit de, sum ou value_count
+Measure: top fields	Mesure : champs en tête
+Measure: top by this field	Mesure : classement par ce champ
+Measure: top order, asc or desc	Mesure : ordre du classement, asc ou desc
+Measure: id of the measure it reads	Mesure : id de la mesure lue
+Measure: script variables, one name=id a line	Mesure : variables du script, un nom=id par ligne
+Groups: fewest documents	Groupes : nombre minimal de documents
+Groups: points cut from each end	Groupes : points retirés à chaque extrémité
+Groups: shift, such as +1h	Groupes : décalage, par exemple +1h
+Groups: time zone	Groupes : fuseau horaire
+Groups: order, asc or desc	Groupes : ordre, asc ou desc
+Groups: order by _key, _count or a measure id	Groupes : tri par _key, _count ou id de mesure
+Groups: value when the field is missing	Groupes : valeur si le champ manque
+Groups: searches	Groupes : recherches
+Groups: map cell precision	Groupes : précision des cellules
+Query editor	Éditeur de requête
+Boxes	Champs
+Elasticsearch DSL	DSL Elasticsearch
+Elasticsearch DSL, $__from and $__to are the range	DSL Elasticsearch, $__from et $__to sont la plage
+Over time as well	Aussi dans le temps
+Smallest step, such as 30s	Pas minimal, par exemple 30s
+Every nth point	Un point sur n
+Shape of the answer	Forme de la réponse
+Heatmap buckets	Classes de carte thermique
+Show exemplars	Afficher les exemplaires
+A search by conditions	Recherche par conditions
+The old tag search	L’ancienne recherche par étiquettes
+Service map	Carte des services
+Conditions, one a line, such as span.http.status_code>=500	Conditions, une par ligne, par exemple span.http.status_code>=500
+Count by these attributes	Compter selon ces attributs
+One row per	Une ligne par
+Span	Span
+Old search: service	Ancienne recherche : service
+Old search: span name	Ancienne recherche : nom du span
+Old search: tags, such as error=true	Ancienne recherche : étiquettes, par exemple error=true
+Old search: at least, such as 100ms	Ancienne recherche : au moins, par exemple 100ms
+Old search: at most	Ancienne recherche : au plus
+Metrics over	Métriques sur
+Each step	Chaque pas
+The whole range	Toute la plage
+Most exemplars of a metric	Métriques : nombre maximal d’exemplaires
+Service map: selector, such as {client="api"}	Carte des services : sélecteur, par exemple {client="api"}
+Service map: with namespaces	Carte des services : avec les espaces de noms
+Service map: native histograms	Carte des services : histogrammes natifs
+Flame graph of these span ids only	Graphe en flammes de ces seuls ID de span
+Show annotations of the series	Afficher les annotations des séries
+Builder: selected, such as mean("value")	Constructeur : sélection, par exemple mean("value")
+Builder: conditions, such as "host" = 'a'	Constructeur : conditions, par exemple "host" = 'a'
+Builder: group by, such as time(1m), "host"	Constructeur : grouper par, par exemple time(1m), "host"
+Builder: more conditions, one a line	Constructeur : autres conditions, une par ligne
+Series limit	Limite de séries
+Filters, one tag=type(filter) a line	Filtres, un tag=type(filtre) par ligne
+Only series with exactly these tags	Seulement les séries avec exactement ces étiquettes
+Most points	Nombre maximal de points
+Events instead of series	Événements au lieu de séries
+Events by	Événements par
+Target	Cible
+Event tags	Étiquettes d’événement
+Traces: tables, such as requests, exceptions	Traces : tables, par exemple requests, exceptions
+Traces: conditions, one a line, such as cloud_RoleName eq api	Traces : conditions, une par ligne, par exemple cloud_RoleName eq api
+Traces: your own KQL instead	Traces : votre propre KQL à la place
+Metrics: subscription of the resource	Métriques : abonnement de la ressource
+Metrics: a second resource	Métriques : une deuxième ressource
+Metrics: custom metric namespace	Métriques : espace de noms de métriques personnalisé
+Metrics: filters, one a line, such as LUN eq 0,1	Métriques : filtres, un par ligne, par exemple LUN eq 0,1
+Metrics: series name, such as {{resourceName}}	Métriques : nom de série, par exemple {{resourceName}}
+Logs: result is	Journaux : le résultat est
+Logs: range applies to a time column	Journaux : la plage s’applique à une colonne de temps
+Logs: the time column	Journaux : la colonne de temps
+Logs: a basic logs table	Journaux : une table de journaux basiques
+Live measurements: newest messages kept	Mesures en direct : derniers messages conservés
+Annotations: which	Annotations : lesquelles
+By tags	Par étiquettes
+This dashboard's	Celles de ce tableau de bord
+Saved snapshot	Instantané enregistré
