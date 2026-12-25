@@ -23,6 +23,7 @@ use crate::{
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/api/frontend/settings", get(frontend_settings))
+        .route("/api/access-control/user/actions", get(my_actions))
         .route("/api/plugins", get(plugins))
         .route("/api/plugins/{id}/settings", get(plugin_settings))
         .layer(Extension(Key::from_env()))
@@ -61,8 +62,14 @@ const PANELS: &[(&str, &str)] = &[
 const SOURCES: &[(&str, &str)] = &[("grafana-testdata-datasource", "TestData"), ("graphite", "Graphite")];
 
 fn source_meta(id: &str, name: &str) -> Value {
-    let base = format!("public/app/plugins/datasource/{id}/dist");
-    let module = format!("{base}/module.js");
+    // These four are part of the frontend itself, the others are files of their own.
+    let core = ["alertmanager", "dashboard", "grafana", "mixed"].contains(&id);
+    let base = format!("public/app/plugins/datasource/{id}{}", if core { "" } else { "/dist" });
+    let module = if core {
+        format!("core:plugin/{id}")
+    } else {
+        format!("{base}/module.js")
+    };
     json!({"id":id,"name":name,"type":"datasource","module":module,"baseUrl":base,"enabled":true,
         "signature":"internal","signatureType":"core","metrics":true,"logs":false,"tracing":false,
         "info":{"author":{"name":"Zenith"},"description":"","logos":{"small":"","large":""},
@@ -71,7 +78,7 @@ fn source_meta(id: &str, name: &str) -> Value {
 
 fn panel_meta(id: &str, name: &str) -> Value {
     json!({"id":id,"name":name,"type":"panel","module":format!("core:plugin/{id}"),
-        "baseUrl":format!("app/plugins/panel/{id}"),"enabled":true,"signature":"internal","signatureType":"core",
+        "baseUrl":format!("public/app/plugins/panel/{id}"),"enabled":true,"signature":"internal","signatureType":"core",
         "hideFromList":false,"skipDataQuery":false,"sort":0,"info":{"author":{"name":"Zenith"},
         "description":"","logos":{"small":"","large":""},"links":[],"screenshots":[],"updated":"","version":""},
         "dependencies":{"grafanaVersion":"*","plugins":[]}})
@@ -499,37 +506,40 @@ fn navigation(prefix: &str, role: &str, superadmin: bool, name: &str, org: &str)
     tree.into()
 }
 
-/// What the pages show and hide by, per org role. The addresses behind them check for themselves.
-fn permissions(me: &Session) -> Map<String, Value> {
-    const VIEWER: &str = "dashboards:read folders:read datasources:query annotations:read alert.rules:read \
-        alert.instances:read alert.notifications:read library.panels:read";
-    const EDITOR: &str = "datasources:explore dashboards:create dashboards:write dashboards:delete \
-        folders:create folders:write folders:delete annotations:create annotations:write annotations:delete \
-        library.panels:create library.panels:write library.panels:delete alert.rules:create alert.rules:write \
-        alert.rules:delete alert.instances:create alert.instances:write alert.silences:read \
-        alert.silences:create alert.silences:write";
-    const ADMIN: &str = "datasources:read datasources:create datasources:write datasources:delete \
-        datasources.permissions:read datasources.permissions:write dashboards.permissions:read \
-        dashboards.permissions:write folders.permissions:read folders.permissions:write \
-        alert.notifications:write alert.provisioning:read alert.provisioning:write orgs:read orgs:write \
-        orgs.preferences:read orgs.preferences:write org.users:read org.users:add org.users:write \
-        org.users:remove users:read teams:read teams:create teams:write teams:delete teams.permissions:read \
-        teams.permissions:write serviceaccounts:read serviceaccounts:create serviceaccounts:write \
-        serviceaccounts:delete serviceaccounts.permissions:read serviceaccounts.permissions:write roles:read";
-    const SERVER: &str = "users:read users:create users:write users:delete users.permissions:write \
-        orgs:create orgs:delete settings:read server.stats:read";
-    let mut held = vec![VIEWER];
-    if me.require_editor().is_ok() {
-        held.push(EDITOR);
-    }
-    if me.require_org_admin().is_ok() {
-        held.push(ADMIN);
-    }
-    if me.is_admin {
-        held.push(SERVER);
-    }
-    let actions = held.into_iter().flat_map(str::split_whitespace);
-    actions.map(|action| (action.to_owned(), Value::Bool(true))).collect()
+/// What the frontend may offer this person: the actions of their role, and those of their custom
+/// roles. It only decides what is shown, the server checks every request on its own.
+async fn actions(pool: &PgPool, me: &Session) -> Result<Map<String, Value>, Error> {
+    let roles: &[&str] = match me.org_role.as_str() {
+        _ if me.is_admin => &["Viewer", "Editor", "Admin", "Server"],
+        "Admin" => &["Viewer", "Editor", "Admin"],
+        "Editor" => &["Viewer", "Editor"],
+        "Viewer" => &["Viewer"],
+        _ => &[],
+    };
+    let of_role = include_str!("boot_permissions.tsv")
+        .lines()
+        .filter_map(|line| line.split_once('\t'))
+        .filter(|(role, _)| roles.contains(role))
+        .map(|(_, action)| action.to_owned());
+    let custom: Vec<String> = sqlx::query_scalar(
+        "SELECT DISTINCT action FROM role_permission WHERE role_id IN (
+             SELECT role_id FROM account_role WHERE org_id = $1 AND account_id = $2
+             UNION SELECT role_id FROM global_role_binding WHERE account_id = $2
+             UNION SELECT r.role_id FROM team_role r JOIN team_member t USING (org_id, team_id)
+                 WHERE r.org_id = $1 AND t.account_id = $2)",
+    )
+    .bind(me.org_id)
+    .bind(me.account_id)
+    .fetch_all(pool)
+    .await?;
+    Ok(of_role
+        .chain(custom)
+        .map(|action| (action, Value::Bool(true)))
+        .collect())
+}
+
+async fn my_actions(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
+    Ok(Json(actions(&pool, &me).await?.into()))
 }
 
 pub(crate) async fn bootdata(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
@@ -548,11 +558,14 @@ pub(crate) async fn bootdata(me: Session, State(pool): State<PgPool>) -> Result<
             .unwrap_or(default)
             .to_owned()
     };
+    let permissions = actions(&pool, &me).await?;
+    let language = crate::platform::stored(&pool, "users.default_language").await;
+    let language = language.filter(|tag| tag != "detect").unwrap_or_else(|| "en-US".into());
     let user = json!({"isSignedIn":true,"id":me.account_id,"uid":me.account_id.to_string(),"externalUserId":"",
         "login":me.email,"email":me.email,"name":me.name,"orgId":me.org_id,"orgName":org_name,"orgCount":orgs.len(),
         "orgRole":me.org_role,"isGrafanaAdmin":me.is_admin,"theme":setting("theme","dark"),
         "timezone":setting("timezone","browser"),"weekStart":setting("weekStart","monday"),
-        "language":setting("language","en-US"),"gravatarUrl":"","permissions":permissions(&me),"analytics":{},"authenticatedBy":"Orbit"});
+        "language":setting("language",&language),"gravatarUrl":"","permissions":permissions,"analytics":{},"authenticatedBy":"Orbit"});
     let settings = settings(&pool, &me, &key).await?;
     let prefix = settings["appSubUrl"].as_str().unwrap_or_default();
     let nav = navigation(prefix, &me.org_role, me.is_admin, &me.name, org_name);
@@ -649,6 +662,51 @@ mod tests {
         assert_eq!(settings["buildInfo"], boot["settings"]["buildInfo"]);
         assert_eq!(settings["unifiedAlertingEnabled"], true);
         assert_eq!(settings["grafanaJavascriptAgent"]["enabled"], json!(false));
+    }
+
+    #[sqlx::test]
+    async fn the_frontend_is_told_the_actions_of_the_role_and_of_custom_roles(pool: PgPool) {
+        let actions = async |who: &str| {
+            call(&pool, "GET", "/api/access-control/user/actions", Some(who), None)
+                .await
+                .1
+        };
+        let viewer = actions("user").await;
+        assert_eq!(viewer["folders:read"], true);
+        assert_eq!(viewer["alert.rules:read"], true);
+        assert!(viewer["datasources:explore"].is_null());
+        assert!(viewer["teams:read"].is_null());
+        let root = actions("superadmin").await;
+        assert_eq!(root["datasources:explore"], true);
+        assert_eq!(root["users:read"], true);
+        assert!(root["ldap.status:read"].is_null());
+        for (role, more, less) in [
+            ("Editor", "datasources:explore", "datasources:write"),
+            ("Admin", "datasources:write", "users:read"),
+        ] {
+            sqlx::query(
+                "UPDATE org_member SET role = $1 WHERE account_id = (SELECT id FROM account WHERE NOT is_admin)",
+            )
+            .bind(role)
+            .execute(&pool)
+            .await
+            .unwrap();
+            let found = actions("user").await;
+            assert_eq!(found[more], true, "{role}");
+            assert!(found[less].is_null(), "{role}");
+        }
+        sqlx::query("INSERT INTO server_setting (key, value) VALUES ('users.default_language', 'id-ID')")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let boot = call(&pool, "GET", "/bootdata", Some("user"), None).await.1;
+        assert_eq!(boot["user"]["language"], "id-ID");
+        assert_eq!(boot["user"]["permissions"]["datasources:write"], true);
+    }
+
+    #[test]
+    fn the_sources_inside_the_frontend_have_no_file_of_their_own() {
+        assert_eq!(source_meta("mixed", "Mixed")["module"], "core:plugin/mixed");
     }
 
     #[sqlx::test]

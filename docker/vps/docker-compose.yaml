@@ -31,9 +31,6 @@ services:
             ZENITH_METRICS_BIND: ${ZENITH_METRICS_BIND:-}
             ZENITH_METRICS_BASIC_AUTH_USERNAME: ${ZENITH_METRICS_BASIC_AUTH_USERNAME:-}
             ZENITH_METRICS_BASIC_AUTH_PASSWORD: ${ZENITH_METRICS_BASIC_AUTH_PASSWORD:-}
-            # Read by provisioning/alerting/contacts.yaml.
-            TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
-            TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
             # Pictures of alerts, off while unset. The other storage keys go here too.
             ZENITH_SERVER_ROOT_URL: ${ZENITH_SERVER_ROOT_URL:-}
             ZENITH_EXTERNAL_IMAGE_STORAGE_PROVIDER: ${ZENITH_EXTERNAL_IMAGE_STORAGE_PROVIDER:-}
