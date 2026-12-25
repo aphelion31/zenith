@@ -1731,7 +1731,9 @@ fn offer_context(panel: &Panel, lines: &mut [Line]) {
     let uid = target["datasource"]["uid"]
         .as_str()
         .or_else(|| panel.json["datasource"]["uid"].as_str());
-    let (Some(uid), Some(root)) = (uid, panel.page.root.as_deref()) else {
+    // Explore reads an empty source as the default one.
+    let uid = uid.unwrap_or_default();
+    let Some(root) = panel.page.root.as_deref() else {
         return;
     };
     let query = target["expr"]
