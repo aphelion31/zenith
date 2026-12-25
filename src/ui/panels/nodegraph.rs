@@ -217,7 +217,25 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
                 continue;
             };
             links.push((a, b));
-            stats.push(columns::text(frame, "mainstat", i));
+            let stat = |name: &str, option: &str| match panel.json["options"]["edges"][option].as_str() {
+                Some(unit) if columns::number(frame, name, i).is_some() => {
+                    let options =
+                        Options::read(&serde_json::json!({ "fieldConfig": { "defaults": { "unit": unit } } }));
+                    columns::number(frame, name, i).map_or_else(String::new, |v| options.number(v))
+                }
+                _ => columns::text(frame, name, i),
+            };
+            let both = [
+                stat("mainstat", "mainStatUnit"),
+                stat("secondarystat", "secondaryStatUnit"),
+            ];
+            stats.push(
+                both.iter()
+                    .filter(|s| !s.is_empty())
+                    .cloned()
+                    .collect::<Vec<_>>()
+                    .join(", "),
+            );
         }
     }
     let layout = panel.json["options"]["layoutAlgorithm"].as_str().unwrap_or("layered");
