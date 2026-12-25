@@ -306,7 +306,11 @@ pub(crate) async fn import(
         }
     }
     fill(&mut new.dashboard, &new.inputs);
-    let name = schema_v2::classic(new.dashboard.clone())["title"].take();
+    // The dashboard may be anything at all, which `write` refuses.
+    let name = schema_v2::classic(new.dashboard.clone())
+        .get("title")
+        .cloned()
+        .unwrap_or_default();
     let mut conn = pool.acquire().await?;
     let folder = folder_id(&mut conn, me.org_id, new.folder_uid.as_deref(), new.folder_id).await?;
     drop(conn);
