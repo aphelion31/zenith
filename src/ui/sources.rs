@@ -145,6 +145,10 @@ enum Store {
     SecretText,
     /// The `user` of the source.
     User,
+    /// In `jsonData` as a list of `{ key, value }`, typed `key=value, key`.
+    Tags,
+    /// In `jsonData` as a list of objects with these settings.
+    Table(&'static [Setup]),
 }
 
 type Setup = (&'static str, &'static str, Store);
@@ -343,11 +347,6 @@ fn extras(kind: &str) -> &'static [Setup] {
                 "Service graph: uid of the Prometheus source",
                 Setting,
             ),
-            (
-                "tracesToLogsV2.datasourceUid",
-                "Trace to logs: uid of the Loki source",
-                Setting,
-            ),
         ],
         "cloudwatch" => &[
             ("authType", "Sign in with", Choice(AWS_PROVIDERS)),
@@ -400,36 +399,208 @@ fn extras(kind: &str) -> &'static [Setup] {
     }
 }
 
+const AROUND: [&str; 2] = [
+    "Start looking this far from the start of the span, such as -5m",
+    "Stop looking this far from the end of the span, such as 5m",
+];
+
+/// Where a trace, the lines of a log or the alerts of a source lead.
+const TRACES: &[Setup] = {
+    use Store::{Choice, Flag, Setting, Table, Tags};
+    const TAGS: &str = "Tags of the span to look for, as tag=label, separated by commas";
+    const OWN: &str = "Use the query below instead of the tags";
+    const QUERY: &str = "Query, ${__tags} are the tags and ${__span.traceId} the trace";
+    &[
+        (
+            "tracesToLogsV2.datasourceUid",
+            "Trace to logs: uid of the source",
+            Setting,
+        ),
+        ("tracesToLogsV2.spanStartTimeShift", AROUND[0], Setting),
+        ("tracesToLogsV2.spanEndTimeShift", AROUND[1], Setting),
+        ("tracesToLogsV2.tags", TAGS, Tags),
+        (
+            "tracesToLogsV2.filterByTraceID",
+            "Only lines with the id of the trace",
+            Flag,
+        ),
+        (
+            "tracesToLogsV2.filterBySpanID",
+            "Only lines with the id of the span",
+            Flag,
+        ),
+        ("tracesToLogsV2.customQuery", OWN, Flag),
+        ("tracesToLogsV2.query", QUERY, Setting),
+        (
+            "tracesToMetrics.datasourceUid",
+            "Trace to metrics: uid of the source",
+            Setting,
+        ),
+        ("tracesToMetrics.spanStartTimeShift", AROUND[0], Setting),
+        ("tracesToMetrics.spanEndTimeShift", AROUND[1], Setting),
+        ("tracesToMetrics.tags", TAGS, Tags),
+        (
+            "tracesToMetrics.queries",
+            "Trace to metrics: queries",
+            Table(&[("query", QUERY, Setting), ("name", "Link text", Setting)]),
+        ),
+        (
+            "tracesToProfiles.datasourceUid",
+            "Trace to profiles: uid of the source",
+            Setting,
+        ),
+        ("tracesToProfiles.spanStartTimeShift", AROUND[0], Setting),
+        ("tracesToProfiles.spanEndTimeShift", AROUND[1], Setting),
+        ("tracesToProfiles.tags", TAGS, Tags),
+        (
+            "tracesToProfiles.profileTypeId",
+            "Profile type, such as process_cpu:cpu:nanoseconds:cpu:nanoseconds",
+            Setting,
+        ),
+        ("tracesToProfiles.customQuery", OWN, Flag),
+        ("tracesToProfiles.query", QUERY, Setting),
+        (
+            "spanBar.type",
+            "Beside the name of a span",
+            Choice(&[
+                ("Duration", "How long it took"),
+                ("None", "Nothing"),
+                ("Tag", "The tag below"),
+            ]),
+        ),
+        ("spanBar.tag", "Tag beside the name of a span", Setting),
+    ]
+};
+
+const ALERTS: Setup = (
+    "alertmanagerUid",
+    "Uid of the Alertmanager that gets its alerts",
+    Store::Setting,
+);
+
+/// The settings about where the results of a source lead, after its own.
+fn leads(kind: &str) -> &'static [&'static [Setup]] {
+    use Store::{Choice, Flag, Setting, Table};
+    match kind {
+        "prometheus" => &[&[ALERTS]],
+        "loki" => &[&[
+            ALERTS,
+            (
+                "derivedFields",
+                "Fields read out of a line",
+                Table(&[
+                    ("name", "Name of the field", Setting),
+                    (
+                        "matcherType",
+                        "Found in",
+                        Choice(&[("regex", "The line"), ("label", "A label")]),
+                    ),
+                    (
+                        "matcherRegex",
+                        "Regular expression, such as trace_id=(\\w+), or one for the name of the label",
+                        Setting,
+                    ),
+                    (
+                        "datasourceUid",
+                        "Uid of the source it opens, empty for a web address",
+                        Setting,
+                    ),
+                    ("url", "Web address or query, ${__value.raw} is the value", Setting),
+                    ("urlDisplayLabel", "Link text", Setting),
+                    ("targetBlank", "Open in a new tab", Flag),
+                ]),
+            ),
+        ]],
+        "zipkin" => &[TRACES],
+        "jaeger" => &[
+            TRACES,
+            &[(
+                "traceIdTimeParams.enabled",
+                "Look a trace up within the time range",
+                Flag,
+            )],
+        ],
+        "tempo" => &[
+            TRACES,
+            &[
+                (
+                    "traceQuery.timeShiftEnabled",
+                    "Look a trace up within the time range",
+                    Flag,
+                ),
+                (
+                    "traceQuery.spanStartTimeShift",
+                    "Start this long before the range, 30m when empty",
+                    Setting,
+                ),
+                (
+                    "traceQuery.spanEndTimeShift",
+                    "Stop this long after the range, 30m when empty",
+                    Setting,
+                ),
+            ],
+        ],
+        _ => &[],
+    }
+}
+
+fn boxes(kind: &str) -> impl Iterator<Item = &'static Setup> {
+    extras(kind).iter().chain(leads(kind).iter().copied().flatten())
+}
+
 /// One extra setting as the form shows it.
 struct Extra {
-    key: &'static str,
+    key: String,
     label: &'static str,
     value: String,
-    /// `text`, `secret`, `lines`, `choice` or `flag`.
+    /// `text`, `secret`, `lines`, `choice`, `flag` or `table`.
     shape: &'static str,
     options: Vec<(String, String)>,
     /// A secret is stored, or the box is ticked.
     on: bool,
+    /// The entries of a table and an empty one, each as its boxes.
+    rows: Vec<Vec<Extra>>,
+}
+
+/// `{ key, value }` objects as `key=value, key`. Older sources store only the keys.
+fn tags_text(tags: &Value) -> String {
+    let tags = tags.as_array().into_iter().flatten().map(|tag| {
+        let key = text(if tag.is_string() { tag } else { &tag["key"] });
+        match text(&tag["value"]) {
+            value if value.is_empty() => key,
+            value => format!("{key}={value}"),
+        }
+    });
+    tags.collect::<Vec<_>>().join(", ")
 }
 
 fn extra_of(source: &Value, &(key, label, store): &Setup) -> Extra {
     let json_data = &source["jsonData"];
+    let at = json_data.pointer(&format!("/{}", key.replace('.', "/")));
+    let mut rows = Vec::new();
     let stored = source["secureJsonFields"][key] == true;
     let mut options: Vec<(String, String)> = Vec::new();
     let (shape, value, on) = match store {
-        Store::Setting => {
-            let path = format!("/{}", key.replace('.', "/"));
-            ("text", json_data.pointer(&path).map(text).unwrap_or_default(), false)
+        Store::Setting => ("text", at.map(text).unwrap_or_default(), false),
+        Store::Tags => ("text", at.map(tags_text).unwrap_or_default(), false),
+        Store::Table(cells) => {
+            let stored = at.and_then(Value::as_array).into_iter().flatten().cloned();
+            let row = |(i, entry): (usize, Value)| {
+                let entry = json!({ "jsonData": entry });
+                let mut row: Vec<Extra> = cells.iter().map(|cell| extra_of(&entry, cell)).collect();
+                row.iter_mut()
+                    .for_each(|cell| cell.key = format!("{key}.{i}.{}", cell.key));
+                row
+            };
+            rows = stored.chain([json!({})]).enumerate().map(row).collect();
+            ("table", String::new(), false)
         }
         Store::User => ("text", text(&source["user"]), false),
         Store::Secret => ("secret", String::new(), stored),
         Store::SecretText => ("lines", String::new(), stored),
-        Store::Flag => {
-            let path = format!("/{}", key.replace('.', "/"));
-            ("flag", String::new(), json_data.pointer(&path) == Some(&json!(true)))
-        }
+        Store::Flag => ("flag", String::new(), at == Some(&json!(true))),
         Store::Choice(all) => {
-            let value = text(&json_data[key]);
+            let value = at.map(text).unwrap_or_default();
             options = all.iter().map(|&(v, l)| (v.to_owned(), l.to_owned())).collect();
             // A value set through the API is kept, not silently replaced by the first choice.
             if !value.is_empty() && !options.iter().any(|o| o.0 == value) {
@@ -439,7 +610,8 @@ fn extra_of(source: &Value, &(key, label, store): &Setup) -> Extra {
         }
     };
     Extra {
-        key,
+        key: key.to_owned(),
+        rows,
         label,
         value,
         shape,
@@ -723,7 +895,7 @@ fn form_of(base: &Base, shell: Shell, source: &Value, can_edit: bool, server: &S
         can_edit,
         http: fields == Fields::Http,
         cloud: fields == Fields::Cloud,
-        extras: extras(&kind).iter().map(|setup| extra_of(source, setup)).collect(),
+        extras: boxes(&kind).map(|setup| extra_of(source, setup)).collect(),
         sql: matches!(fields, Fields::Sql { .. }),
         ssl_field: fields == Fields::Sql { ssl: true },
         name,
@@ -841,6 +1013,41 @@ fn set_path(at: &mut Value, path: &str, value: &str) {
     }
 }
 
+/// `key=value, key` as `{ key, value }` objects.
+fn tags_of(typed: &str) -> Value {
+    let tags = typed.split(',').map(str::trim).filter(|tag| !tag.is_empty());
+    tags.map(|tag| match tag.split_once('=') {
+        Some((key, value)) => json!({ "key": key.trim(), "value": value.trim() }),
+        None => json!({ "key": tag }),
+    })
+    .collect()
+}
+
+/// The entries of a table as the form has them. One whose first box is empty goes.
+fn entries(old: &Value, name: &str, cells: &[Setup], form: &HashMap<String, String>) -> Value {
+    let rows = (0..).take_while(|i| form.contains_key(&format!("{name}.{i}.{}", cells[0].0)));
+    let row = |i: usize| {
+        // What the form does not show of an entry stays.
+        let mut entry = old[i].as_object().cloned().unwrap_or_default();
+        for &(key, _, store) in cells {
+            let name = format!("{name}.{i}.{key}");
+            let typed = form.get(&name).map(|v| v.trim()).unwrap_or_default();
+            let value = match store {
+                Store::Flag if form.contains_key(&name) => json!(true),
+                Store::Flag => Value::Null,
+                _ if typed.is_empty() => Value::Null,
+                _ => json!(typed),
+            };
+            match value {
+                Value::Null => drop(entry.remove(key)),
+                value => drop(entry.insert(key.to_owned(), value)),
+            }
+        }
+        entry.contains_key(cells[0].0).then_some(Value::Object(entry))
+    };
+    rows.filter_map(row).collect()
+}
+
 /// The API request body: what is stored, with what the form shows written over it.
 fn settings(old: &Value, form: &HashMap<String, String>) -> Value {
     let field = |name: &str| form.get(name).map(|v| v.trim()).unwrap_or_default();
@@ -915,8 +1122,8 @@ fn settings(old: &Value, form: &HashMap<String, String>) -> Value {
         Fields::Builtin => body["url"] = json!(old["url"].as_str().unwrap_or_default()),
         Fields::Cloud => {}
     }
-    let mut flags = Vec::new();
-    for setup @ &(key, _, store) in extras(&text(&old["type"])) {
+    let mut whole = Vec::new();
+    for setup @ &(key, _, store) in boxes(&text(&old["type"])) {
         let name = format!("x_{key}");
         // What is stored stays as it is unless its box was changed: a box cannot show every value,
         // such as a number set through the API.
@@ -925,9 +1132,13 @@ fn settings(old: &Value, form: &HashMap<String, String>) -> Value {
             && shown.value.is_empty()
             && shown.options.first().is_some_and(|o| o.0 == field(&name));
         let untouched = match store {
-            Store::Setting | Store::Choice(_) | Store::User => field(&name) == shown.value.trim() || preset,
+            // A box that was not on the form keeps what is stored.
+            Store::Tags | Store::Setting if !form.contains_key(&name) => true,
+            Store::Setting | Store::Choice(_) | Store::User | Store::Tags => {
+                field(&name) == shown.value.trim() || preset
+            }
             Store::Flag => form.contains_key(&name) == shown.on,
-            Store::Secret | Store::SecretText => false,
+            Store::Secret | Store::SecretText | Store::Table(_) => false,
         };
         if untouched {
             continue;
@@ -937,20 +1148,39 @@ fn settings(old: &Value, form: &HashMap<String, String>) -> Value {
             Store::User => body["user"] = json!(field(&name)),
             Store::Secret | Store::SecretText => typed(&mut secrets, key.into(), &name),
             // A box that was not on the form keeps what is stored.
-            Store::Flag if form.contains_key(&format!("has_{name}")) => flags.push((key, form.contains_key(&name))),
+            Store::Flag if form.contains_key(&format!("has_{name}")) => {
+                whole.push((key, json!(form.contains_key(&name))));
+            }
             Store::Flag => {}
+            Store::Tags => whole.push((key, tags_of(field(&name)))),
+            Store::Table(cells) if form.contains_key(&format!("{name}.0.{}", cells[0].0)) => {
+                let path = format!("/jsonData/{}", key.replace('.', "/"));
+                whole.push((
+                    key,
+                    entries(old.pointer(&path).unwrap_or(&Value::Null), &name, cells, form),
+                ));
+            }
+            Store::Table(_) => {}
         }
     }
-    for (key, on) in flags {
-        let Some((group, name)) = key.split_once('.') else {
-            json_data.insert(key.to_owned(), json!(on));
+    for (key, value) in whole {
+        let (group, name) = key.split_once('.').unwrap_or((key, ""));
+        let empty = value.as_array().is_some_and(Vec::is_empty);
+        if name.is_empty() {
+            match empty {
+                true => drop(json_data.remove(group)),
+                false => drop(json_data.insert(group.to_owned(), value)),
+            }
             continue;
-        };
+        }
+        if empty && !json_data.contains_key(group) {
+            continue;
+        }
         let group = json_data.entry(group).or_insert_with(|| json!({}));
         if !group.is_object() {
             *group = json!({});
         }
-        group[name] = json!(on);
+        group[name] = value;
     }
     // A switch the form did not offer keeps what is stored.
     for key in [

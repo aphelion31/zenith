@@ -336,8 +336,7 @@ fn settings_inside_objects_and_lists_come_back_unchanged() {
         ("loki", json!({ "splitDuration": "1d" })),
     ] {
         let old = json!({ "type": kind, "jsonData": stored });
-        let form: HashMap<String, String> = extras(kind)
-            .iter()
+        let form: HashMap<String, String> = boxes(kind)
             .map(|setup| (format!("x_{}", setup.0), extra_of(&old, setup).value))
             .collect();
         assert_eq!(settings(&old, &form)["jsonData"], stored, "{kind}");
@@ -351,6 +350,48 @@ fn settings_inside_objects_and_lists_come_back_unchanged() {
         settings(&old, &cleared)["jsonData"]
             .get("exemplarTraceIdDestinations")
             .is_none()
+    );
+}
+
+#[test]
+fn tags_and_tables_of_settings_are_shown_and_stored() {
+    let old = json!({ "type": "tempo", "jsonData": {
+        "tracesToMetrics": { "datasourceUid": "prom", "tags": [{ "key": "service.name", "value": "service" }, { "key": "pod" }],
+            "queries": [{ "name": "Rate", "query": "up", "other": 1 }, { "query": "gone" }] } } });
+    let shown = |key: &str| {
+        let setup = boxes("tempo").find(|setup| setup.0 == key).unwrap();
+        extra_of(&old, setup)
+    };
+    assert_eq!(shown("tracesToMetrics.tags").value, "service.name=service, pod");
+    let rows = shown("tracesToMetrics.queries").rows;
+    assert_eq!(rows.len(), 3);
+    assert_eq!(
+        (rows[0][1].key.as_str(), rows[0][1].value.as_str()),
+        ("tracesToMetrics.queries.0.name", "Rate")
+    );
+    let form = HashMap::from(
+        [
+            ("x_tracesToMetrics.tags", "pod=p"),
+            ("x_tracesToMetrics.queries.0.query", "down"),
+            ("x_tracesToMetrics.queries.0.name", "Rate"),
+            ("x_tracesToMetrics.queries.1.query", ""),
+            ("x_tracesToMetrics.queries.2.query", "new"),
+            ("x_spanBar.type", "Tag"),
+            ("x_spanBar.tag", "http.path"),
+            ("has_x_traceQuery.timeShiftEnabled", "1"),
+            ("x_traceQuery.timeShiftEnabled", "on"),
+        ]
+        .map(|(k, v)| (k.to_owned(), v.to_owned())),
+    );
+    let saved = settings(&old, &form)["jsonData"].clone();
+    assert_eq!(
+        saved,
+        json!({
+            "tracesToMetrics": { "datasourceUid": "prom", "tags": [{ "key": "pod", "value": "p" }],
+                "queries": [{ "name": "Rate", "query": "down", "other": 1 }, { "query": "new" }] },
+            "spanBar": { "type": "Tag", "tag": "http.path" },
+            "traceQuery": { "timeShiftEnabled": true },
+        })
     );
 }
 

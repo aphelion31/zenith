@@ -300,7 +300,7 @@ struct Explore {
     inputs: Vec<query_fields::Input>,
     hidden: Vec<(String, String)>,
     view: String,
-    views: [(&'static str, &'static str, &'static str); 3],
+    views: [(&'static str, &'static str, &'static str); 5],
     from: String,
     to: String,
     scope: String,
