@@ -1,16 +1,13 @@
 # Purpose: Builds the frontend from the pinned upstream source and keeps the files as an artifact.
-# Caller: GitHub Actions, when web/ changes.
+# Caller: GitHub Actions, on develop and ZTH-<n>/ci-stack-web branches.
 # Dependencies: web/build.sh, actions/setup-node.
 # Side effects: artifact storage (3 days).
 name: web
 
 on:
+  # No paths filter: GitHub started no run with one in this repository.
   push:
-    branches: [develop, "ZTH-*/ci-stack-*"]
-    paths: ["web/**", ".github/workflows/web.yml"]
-  pull_request:
-    branches: [master, develop]
-    paths: ["web/**", ".github/workflows/web.yml"]
+    branches: [develop, "ZTH-*/ci-stack-web*"]
   workflow_dispatch:
 
 permissions:
