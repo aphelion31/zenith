@@ -228,7 +228,7 @@ async fn check(pool: &PgPool, me: &Session, limits: &Limits, new: &New) -> Resul
                 "Give a folder name below repositories in the provisioning folder, or a permitted path",
             ));
         }
-    } else if !secure(&limits, &new.url) || new.url.len() > 2000 {
+    } else if !secure(limits, &new.url) || new.url.len() > 2000 {
         return Err(bad(
             "Give the https address of the repository ending in .git, or of a .tar.gz archive of it",
         ));
@@ -241,7 +241,7 @@ async fn check(pool: &PgPool, me: &Session, limits: &Limits, new: &New) -> Resul
     if !(1..=10_080).contains(&new.interval_minutes) {
         return Err(bad("Read every 1 to 10080 minutes"));
     }
-    if kind != "local" && !allowed(&limits, &new.url) {
+    if kind != "local" && !allowed(limits, &new.url) {
         return Err(bad("This server does not allow that address"));
     }
     let target = if new.folder.is_empty() { "folderless" } else { "folder" };
