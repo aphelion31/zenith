@@ -2075,7 +2075,7 @@ toggle	prometheusSpecialCharsInLabelValues	done	Ad hoc filters escape quotes and
 toggle	prometheusTypeMigration	n/a	Switches a step of an upstream data migration, Zenith has no old data to move
 toggle	provisioning.performance	n/a	Load testing job of the upstream provisioning queue
 toggle	provisioningExport	done
-toggle	publicDashboardsEmailSharing	todo	Missing: public dashboards shared with named email addresses
+toggle	publicDashboardsEmailSharing	done
 toggle	pyroscopeUTF8LabelNames	n/a	Lets the upstream selector builder offer UTF-8 label names, Zenith sends the typed selector to Pyroscope unchanged
 toggle	queryEditorNext	n/a	Switches between upstream page designs, Zenith has its own interface
 toggle	queryHistory.localOnly	n/a	Chooses where the upstream page stores query history, Zenith keeps it in PostgreSQL

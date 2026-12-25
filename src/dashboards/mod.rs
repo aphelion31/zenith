@@ -4,6 +4,7 @@ pub(crate) mod actions;
 pub(crate) mod annotations;
 pub(crate) mod defaults;
 pub mod folders;
+mod invites;
 pub(crate) mod library;
 pub mod permissions;
 pub(crate) mod playlists;
