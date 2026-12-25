@@ -56,7 +56,7 @@ pub(super) const QUICK: [(&str, &str); 6] = [
 ];
 pub(super) const REFRESH: [&str; 5] = ["10s", "30s", "1m", "5m", "15m"];
 /// Panel types the editor offers.
-const TYPES: [(&str, &str); 28] = [
+pub(super) const TYPES: [(&str, &str); 28] = [
     ("timeseries", "Line over time"),
     ("barchart", "Bars"),
     ("stat", "Latest value"),
@@ -802,7 +802,7 @@ fn query_hidden(target: &Value) -> bool {
 }
 
 /// The exemplars among the frames, as points of a chart.
-fn observed(frames: &[(String, Frame)], root: Option<&str>) -> Vec<Exemplar> {
+pub(super) fn observed(frames: &[(String, Frame)], root: Option<&str>) -> Vec<Exemplar> {
     let mut out = Vec::new();
     for (_, frame) in frames.iter().filter(|(_, frame)| frame.exemplar) {
         // A series turned into exemplars has its own column names.
@@ -1103,6 +1103,16 @@ async fn draw_marked(
             let mut panel = panel.clone();
             if let Some(map) = panel.as_object_mut() {
                 map.remove("__logs");
+                map.remove("__tiles");
+            }
+            if kind == "geomap"
+                && let Some(root) = page.root.as_deref()
+                && platform::stored(&pool, "geomap.tile_url")
+                    .await
+                    .is_some_and(|url| !url.is_empty())
+            {
+                let credit = platform::stored(&pool, "geomap.tile_attribution").await;
+                panel["__tiles"] = json!({ "base": format!("{root}/api/geomap/tiles"), "credit": credit });
             }
             if kind == "traces"
                 && let Some(root) = page.root.as_deref()
@@ -2165,6 +2175,7 @@ fn apply(panel: &mut Value, form: &HashMap<String, String>, sources: &[Source]) 
         panel["gridPos"]["y"] = json!(row.saturating_sub(1).min(100_000));
     }
     panels::standard::apply(panel, form);
+    panels::apply_options(panel, form);
     if panel["type"] == "text" {
         panel["options"]["content"] = json!(field("content"));
         let mode = field("text_mode");
@@ -2173,7 +2184,6 @@ fn apply(panel: &mut Value, form: &HashMap<String, String>, sources: &[Source]) 
         }
         return;
     }
-    panels::apply_options(panel, form);
     panel["fieldConfig"]["defaults"]["unit"] = json!(field("unit"));
     // A source the caller may not query leaves the stored queries as they are.
     let Some(source) = sources.iter().find(|s| s.usable && s.uid == field("source")) else {

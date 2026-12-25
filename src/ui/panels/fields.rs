@@ -16,9 +16,23 @@ enum Input {
     List,
     /// Written as JSON. What does not parse is kept as text, so nothing typed is lost.
     Json,
+    /// A whole number that may have a sign.
+    Signed,
+    /// A list of objects, one row of boxes each: (path in the object, label, what it holds).
+    Rows(&'static [(&'static str, &'static str, Cell)]),
     /// (stored value, label). The first is the default.
     Choice(&'static [(&'static str, &'static str)]),
 }
+
+#[derive(Clone, Copy)]
+enum Cell {
+    Text,
+    Decimal,
+}
+
+/// Rows offered and read at most, and how many empty ones follow the stored ones.
+const MOST_ROWS: usize = 20;
+const SPARE_ROWS: usize = 2;
 
 /// (path below `options`, or from the panel when it starts with `fieldConfig.`, label, input).
 type Spec = (&'static str, &'static str, Input);
@@ -60,7 +74,11 @@ fn specs(kind: &str) -> &'static [Spec] {
                     ("none", "No colour"),
                 ]),
             ),
-            ("statThresholds", "Thresholds of the number, as JSON", Input::Json),
+            (
+                "statThresholds.steps",
+                "Threshold of the number",
+                Input::Rows(&[("value", "From", Cell::Decimal), ("color", "Colour", Cell::Text)]),
+            ),
             (
                 "statValueMappings",
                 "Value mappings of the number, as JSON",
@@ -131,6 +149,7 @@ fn specs(kind: &str) -> &'static [Spec] {
             ]),
         )],
         "live" => &[
+            ("publish", "Offer to send a message", Input::Flag(false)),
             (
                 "channel.scope",
                 "Channel kind",
@@ -175,6 +194,20 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("lineWidth", "Line width, 1 to 6", Input::Number),
         ],
         "xychart" => &[
+            (
+                "mapping",
+                "Series",
+                Input::Choice(&[("auto", "Every number column"), ("manual", "The pairs below")]),
+            ),
+            (
+                "series",
+                "Pair",
+                Input::Rows(&[
+                    ("x.matcher.options", "Column along the bottom", Cell::Text),
+                    ("y.matcher.options", "Column up", Cell::Text),
+                    ("size.matcher.options", "Column that sizes the points", Cell::Text),
+                ]),
+            ),
             ("xField", "Column along the bottom", Input::Text),
             (
                 "show",
@@ -261,17 +294,64 @@ fn specs(kind: &str) -> &'static [Spec] {
                 Input::Flag(false),
             ),
         ],
-        "canvas" => &[(
-            "root.elements",
-            "Elements as a JSON list, each with type, name, config.text and placement",
-            Input::Json,
-        )],
         "geomap" => &[
+            (
+                "layers",
+                "Layer",
+                Input::Rows(&[
+                    ("type", "Kind: markers, route or heatmap", Cell::Text),
+                    ("name", "Name", Cell::Text),
+                    ("filterData.options", "Query", Cell::Text),
+                ]),
+            ),
             ("view.lat", "Latitude in the middle", Input::Decimal),
             ("view.lon", "Longitude in the middle", Input::Decimal),
             ("view.zoom", "Zoom, 1 shows the world", Input::Decimal),
         ],
         "timeseries" => &[
+            (
+                "fieldConfig.defaults.custom.pointSize",
+                "Point size, 1 to 40",
+                Input::Number,
+            ),
+            (
+                "fieldConfig.defaults.custom.gradientMode",
+                "Fill shading",
+                Input::Choice(&[
+                    ("none", "Even"),
+                    ("opacity", "Fades out"),
+                    ("scheme", "Threshold colours"),
+                ]),
+            ),
+            (
+                "fieldConfig.defaults.custom.barAlignment",
+                "Bars sit",
+                Input::Choice(&[
+                    ("0", "Around the time"),
+                    ("-1", "Before the time"),
+                    ("1", "After the time"),
+                ]),
+            ),
+            (
+                "fieldConfig.defaults.custom.axisCenteredZero",
+                "Zero in the middle",
+                Input::Flag(false),
+            ),
+            (
+                "fieldConfig.defaults.custom.lineStyle.fill",
+                "Line style",
+                Input::Choice(&[
+                    ("", "One per series"),
+                    ("solid", "Solid"),
+                    ("dash", "Dashed"),
+                    ("dot", "Dotted"),
+                ]),
+            ),
+            (
+                "fieldConfig.defaults.custom.scaleDistribution.log",
+                "Base of the logarithm",
+                Input::Number,
+            ),
             (
                 "fieldConfig.defaults.custom.drawStyle",
                 "Draw as",
@@ -366,6 +446,32 @@ fn specs(kind: &str) -> &'static [Spec] {
         ],
         "barchart" => &[
             (
+                "orientation",
+                "Direction",
+                Input::Choice(&[("auto", "Upright"), ("horizontal", "Lying down")]),
+            ),
+            ("xField", "Column along the bottom", Input::Text),
+            ("colorByField", "Column that colours the bars", Input::Text),
+            ("groupWidth", "Group width, 0.1 to 1", Input::Decimal),
+            ("barWidth", "Bar width, 0.05 to 1", Input::Decimal),
+            (
+                "xTickLabelRotation",
+                "Turn of the bottom labels, -90 to 90",
+                Input::Signed,
+            ),
+            (
+                "fieldConfig.defaults.custom.fillOpacity",
+                "Fill, 0 to 100",
+                Input::Number,
+            ),
+            ("fieldConfig.defaults.custom.lineWidth", "Outline width", Input::Number),
+            ("fieldConfig.defaults.custom.axisLabel", "Axis label", Input::Text),
+            (
+                "tooltip.mode",
+                "Values on hover",
+                Input::Choice(&[("multi", "Shown"), ("none", "Off")]),
+            ),
+            (
                 "stacking",
                 "Stacking",
                 Input::Choice(&[("none", "Off"), ("normal", "Added up"), ("percent", "Share of 100")]),
@@ -453,6 +559,9 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("fieldConfig.defaults.noValue", "Words for a missing value", Input::Text),
         ],
         "gauge" => &[
+            ("minVizWidth", "Narrowest meter in pixels", Input::Number),
+            ("minVizHeight", "Lowest meter in pixels", Input::Number),
+            ("maxVizHeight", "Tallest meter in pixels", Input::Number),
             (
                 "reduceOptions.calcs.0",
                 "Value shown",
@@ -487,6 +596,14 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("fieldConfig.defaults.noValue", "Words for a missing value", Input::Text),
         ],
         "bargauge" => &[
+            ("minVizWidth", "Narrowest meter in pixels", Input::Number),
+            ("minVizHeight", "Lowest meter in pixels", Input::Number),
+            ("maxVizHeight", "Tallest meter in pixels", Input::Number),
+            (
+                "valueMode",
+                "Value written",
+                Input::Choice(&[("color", "In its colour"), ("text", "Plain"), ("hidden", "Hidden")]),
+            ),
             (
                 "reduceOptions.calcs.0",
                 "Value shown",
@@ -516,13 +633,18 @@ fn specs(kind: &str) -> &'static [Spec] {
             (
                 "displayMode",
                 "Bar",
-                Input::Choice(&[("basic", "Solid"), ("lcd", "Cells")]),
+                Input::Choice(&[("basic", "Solid"), ("lcd", "Cells"), ("gradient", "Shaded")]),
             ),
             ("showUnfilled", "Show the unfilled part", Input::Flag(true)),
             (
                 "namePlacement",
                 "Name",
-                Input::Choice(&[("auto", "Above"), ("left", "Left"), ("hidden", "Hidden")]),
+                Input::Choice(&[
+                    ("auto", "Under or above"),
+                    ("top", "Above"),
+                    ("left", "Left"),
+                    ("hidden", "Hidden"),
+                ]),
             ),
             ("fieldConfig.defaults.decimals", "Decimals", Input::Number),
             ("fieldConfig.defaults.min", "Lowest value of the scale", Input::Decimal),
@@ -530,6 +652,7 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("fieldConfig.defaults.noValue", "Words for a missing value", Input::Text),
         ],
         "piechart" => &[
+            ("legend.values", "Legend values: value, percent", Input::List),
             (
                 "reduceOptions.calcs.0",
                 "Value shown",
@@ -565,6 +688,32 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("fieldConfig.defaults.noValue", "Words for a missing value", Input::Text),
         ],
         "table" => &[
+            ("enablePagination", "Pages", Input::Flag(false)),
+            ("frameIndex", "Result shown first, from 0", Input::Number),
+            ("sortBy.0.displayName", "Sorted by column", Input::Text),
+            ("sortBy.0.desc", "Sorted downwards", Input::Flag(false)),
+            ("footer.countRows", "Footer counts rows", Input::Flag(false)),
+            ("frozenColumns.left", "Columns that stay in place", Input::Number),
+            (
+                "fieldConfig.defaults.custom.width",
+                "Column width in pixels",
+                Input::Number,
+            ),
+            (
+                "fieldConfig.defaults.custom.align",
+                "Alignment",
+                Input::Choice(&[
+                    ("auto", "Automatic"),
+                    ("left", "Left"),
+                    ("center", "Centre"),
+                    ("right", "Right"),
+                ]),
+            ),
+            (
+                "fieldConfig.defaults.custom.footer.reducers",
+                "Column footer values",
+                Input::List,
+            ),
             ("showHeader", "Show the header", Input::Flag(true)),
             (
                 "fieldConfig.defaults.custom.filterable",
@@ -594,12 +743,42 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("fieldConfig.defaults.noValue", "Words for a missing value", Input::Text),
         ],
         "histogram" => &[
+            ("combine", "Count all series together", Input::Flag(false)),
+            (
+                "fieldConfig.defaults.custom.stacking.mode",
+                "Series",
+                Input::Choice(&[("none", "Side by side"), ("normal", "Added up")]),
+            ),
+            (
+                "fieldConfig.defaults.custom.fillOpacity",
+                "Fill, 0 to 100",
+                Input::Number,
+            ),
             ("bucketSize", "Step size", Input::Decimal),
             ("bucketOffset", "Steps start at", Input::Decimal),
             ("bucketCount", "Number of steps", Input::Number),
             ("fieldConfig.defaults.decimals", "Decimals", Input::Number),
         ],
         "heatmap" => &[
+            ("calculation.yBuckets.value", "Size of a value step", Input::Text),
+            (
+                "calculation.yBuckets.scale.type",
+                "Value steps",
+                Input::Choice(&[("linear", "Even"), ("log", "Logarithmic")]),
+            ),
+            ("calculation.yBuckets.scale.log", "Base of the logarithm", Input::Number),
+            ("color.reverse", "Reverse the colours", Input::Flag(false)),
+            (
+                "cellGap",
+                "Gap between cells",
+                Input::Choice(&[("1", "Thin"), ("0", "None"), ("2", "Medium"), ("4", "Wide")]),
+            ),
+            ("legend.show", "Show the scale", Input::Flag(true)),
+            (
+                "tooltip.mode",
+                "Values on hover",
+                Input::Choice(&[("single", "Shown"), ("none", "Off")]),
+            ),
             ("calculate", "Count readings by value", Input::Flag(false)),
             (
                 "color.scheme",
@@ -615,6 +794,18 @@ fn specs(kind: &str) -> &'static [Spec] {
             ),
         ],
         "state-timeline" => &[
+            ("rowHeight", "Box height, 0.1 to 1", Input::Decimal),
+            (
+                "alignValue",
+                "Words sit",
+                Input::Choice(&[("left", "Left"), ("center", "Centre"), ("right", "Right")]),
+            ),
+            (
+                "fieldConfig.defaults.custom.fillOpacity",
+                "Fill strength, 20 to 100",
+                Input::Number,
+            ),
+            ("fieldConfig.defaults.custom.lineWidth", "Outline width", Input::Number),
             ("mergeValues", "Join equal states", Input::Flag(true)),
             (
                 "showValue",
@@ -623,6 +814,9 @@ fn specs(kind: &str) -> &'static [Spec] {
             ),
         ],
         "logs" => &[
+            ("enableLogDetails", "Show all labels of a line", Input::Flag(true)),
+            ("showCommonLabels", "Write shared labels once", Input::Flag(false)),
+            ("allowDownload", "Offer the lines as a file", Input::Flag(false)),
             ("showTime", "Show the time", Input::Flag(true)),
             ("showLabels", "Show labels", Input::Flag(true)),
             ("wrapLogMessage", "Wrap long lines", Input::Flag(true)),
@@ -643,13 +837,47 @@ fn specs(kind: &str) -> &'static [Spec] {
                 ]),
             ),
         ],
+        "nodeGraph" => &[(
+            "layoutAlgorithm",
+            "Layout",
+            Input::Choice(&[("layered", "Layers"), ("force", "Forces"), ("grid", "Grid")]),
+        )],
+        "text" => &[
+            ("code.language", "Language of code", Input::Text),
+            ("code.showLineNumbers", "Number the lines of code", Input::Flag(false)),
+        ],
         _ => &[],
     }
 }
 
+/// Every kind that writes numbers says how they are named.
+const NAMED: &[Spec] = &[("fieldConfig.defaults.displayName", "Name of the values", Input::Text)];
+
+/// What the kinds that show one value per series share.
+const VALUES: &[Spec] = &[
+    ("reduceOptions.values", "Every reading on its own", Input::Flag(false)),
+    ("reduceOptions.limit", "Most readings shown", Input::Number),
+    ("reduceOptions.fields", "Columns read, a pattern", Input::Text),
+    ("text.titleSize", "Name size in pixels", Input::Number),
+    ("text.valueSize", "Value size in pixels", Input::Number),
+];
+
+/// The boxes of a kind, its own and the shared ones.
+fn boxes(kind: &str) -> impl Iterator<Item = &'static Spec> {
+    let values: &[Spec] = match kind {
+        "stat" | "gauge" | "bargauge" | "piechart" => VALUES,
+        _ => &[],
+    };
+    let named: &[Spec] = match kind {
+        "timeseries" | "barchart" | "stat" | "gauge" | "bargauge" | "piechart" | "table" | "state-timeline" => NAMED,
+        _ => &[],
+    };
+    specs(kind).iter().chain(values).chain(named)
+}
+
 struct Field {
     name: String,
-    label: &'static str,
+    label: String,
     /// `flag`, `choice`, `number` or `text`.
     control: &'static str,
     value: String,
@@ -677,6 +905,71 @@ fn get<'a>(panel: &'a Value, path: &str) -> &'a Value {
     })
 }
 
+fn inside<'a>(value: &'a Value, path: &str) -> &'a Value {
+    path.split('.').fold(value, |v, key| &v[key])
+}
+
+/// The object at `keys`, made on the way when it is missing.
+fn slot<'a>(mut slot: &'a mut Value, keys: impl Iterator<Item = &'a str>) -> &'a mut Value {
+    for key in keys {
+        slot = match key.parse::<usize>() {
+            Ok(at) => {
+                if !slot.is_array() {
+                    *slot = json!([]);
+                }
+                if let Value::Array(list) = slot
+                    && list.len() <= at
+                {
+                    list.resize(at + 1, Value::Null);
+                }
+                &mut slot[at]
+            }
+            Err(_) => {
+                if !slot.is_object() {
+                    *slot = json!({});
+                }
+                &mut slot[key]
+            }
+        };
+    }
+    slot
+}
+
+/// The rows as objects. What a stored row holds beside the boxes stays, an emptied row goes.
+fn rows(stored: &Value, path: &str, cells: &[(&str, &str, Cell)], form: &HashMap<String, String>) -> Value {
+    let mut out = Vec::new();
+    for at in 0..MOST_ROWS {
+        let typed = |part: &str| form.get(&format!("o.{path}.{at}.{part}")).map(|v| v.trim());
+        // A row the form did not have is left as it was.
+        if cells.iter().all(|c| typed(c.0).is_none()) {
+            out.extend(stored.get(at).cloned());
+            continue;
+        }
+        if cells.iter().all(|c| typed(c.0).is_none_or(str::is_empty)) {
+            continue;
+        }
+        let mut row = stored
+            .get(at)
+            .filter(|r| r.is_object())
+            .cloned()
+            .unwrap_or_else(|| json!({}));
+        for (part, _, cell) in cells {
+            let text = typed(part).unwrap_or_default();
+            if text.is_empty() && inside(&row, part).is_null() {
+                continue;
+            }
+            *slot(&mut row, part.split('.')) = match cell {
+                _ if text.is_empty() => Value::Null,
+                Cell::Text => json!(text),
+                Cell::Decimal => text.parse::<f64>().map_or(Value::Null, |n| json!(n)),
+            };
+        }
+        out.push(row);
+    }
+    out.extend(stored.as_array().into_iter().flatten().skip(MOST_ROWS).cloned());
+    Value::Array(out)
+}
+
 fn shown(value: &Value) -> String {
     match value {
         Value::String(text) => text.clone(),
@@ -689,32 +982,49 @@ fn shown(value: &Value) -> String {
 /// The boxes for the panel's kind, empty for kinds handled elsewhere.
 pub fn form(panel: &Value) -> askama::Result<String> {
     let kind = panel["type"].as_str().unwrap_or_default();
-    let fields: Vec<Field> = specs(kind)
-        .iter()
-        .map(|(path, label, input)| {
-            let stored = get(panel, path);
-            let (control, checked, choices) = match input {
-                Input::Flag(default) => ("flag", stored.as_bool().unwrap_or(*default), &[][..]),
-                Input::Choice(choices) => ("choice", false, *choices),
-                Input::Number => ("number", false, &[][..]),
-                Input::Json => ("json", false, &[][..]),
-                Input::Text | Input::List | Input::Decimal => ("text", false, &[][..]),
-            };
-            Field {
-                name: format!("o.{path}"),
-                label,
-                control,
-                value: match input {
-                    Input::Json if !stored.is_null() && !stored.is_string() => {
-                        serde_json::to_string_pretty(stored).unwrap_or_default()
+    if kind == "canvas" {
+        return super::canvas::editor(panel);
+    }
+    let mut fields = Vec::new();
+    for (path, label, input) in boxes(kind) {
+        let stored = get(panel, path);
+        let (control, checked, choices) = match input {
+            Input::Flag(default) => ("flag", stored.as_bool().unwrap_or(*default), &[][..]),
+            Input::Choice(choices) => ("choice", false, *choices),
+            Input::Number => ("number", false, &[][..]),
+            Input::Json => ("json", false, &[][..]),
+            Input::Text | Input::List | Input::Decimal | Input::Signed => ("text", false, &[][..]),
+            Input::Rows(cells) => {
+                let have = stored.as_array().map_or(0, Vec::len);
+                for at in 0..(have + SPARE_ROWS).min(MOST_ROWS) {
+                    for (part, what, _) in *cells {
+                        fields.push(Field {
+                            name: format!("o.{path}.{at}.{part}"),
+                            label: format!("{label} {}: {what}", at + 1),
+                            control: "text",
+                            value: shown(inside(&stored[at], part)),
+                            checked: false,
+                            choices: &[],
+                        });
                     }
-                    _ => shown(stored),
-                },
-                checked,
-                choices,
+                }
+                continue;
             }
-        })
-        .collect();
+        };
+        fields.push(Field {
+            name: format!("o.{path}"),
+            label: (*label).to_owned(),
+            control,
+            value: match input {
+                Input::Json if !stored.is_null() && !stored.is_string() => {
+                    serde_json::to_string_pretty(stored).unwrap_or_default()
+                }
+                _ => shown(stored),
+            },
+            checked,
+            choices,
+        });
+    }
     if fields.is_empty() {
         return Ok(String::new());
     }
@@ -727,7 +1037,17 @@ pub fn apply(panel: &mut Value, form: &HashMap<String, String>) {
     if form.get("o-kind") != Some(&kind) {
         return;
     }
-    for (path, _, input) in specs(&kind) {
+    if kind == "canvas" {
+        return super::canvas::edit(panel, form);
+    }
+    for (path, _, input) in boxes(&kind) {
+        if let Input::Rows(cells) = input {
+            let value = rows(get(panel, path), path, cells, form);
+            if value != *get(panel, path) && (!get(panel, path).is_null() || value != json!([])) {
+                *slot(panel, keys(path)) = value;
+            }
+            continue;
+        }
         let typed = form.get(&format!("o.{path}")).map(|v| v.trim()).unwrap_or_default();
         // A box left at its default adds nothing to a panel that never had the setting.
         let default = match input {
@@ -743,6 +1063,8 @@ pub fn apply(panel: &mut Value, form: &HashMap<String, String>) {
             Input::Flag(_) => json!(!typed.is_empty()),
             Input::Number => typed.parse::<u64>().map_or(Value::Null, |n| json!(n)),
             Input::Decimal => typed.parse::<f64>().map_or(Value::Null, |n| json!(n)),
+            Input::Signed => typed.parse::<i64>().map_or(Value::Null, |n| json!(n)),
+            Input::Rows(_) => continue,
             Input::List => json!(
                 typed
                     .split(',')
@@ -750,29 +1072,12 @@ pub fn apply(panel: &mut Value, form: &HashMap<String, String>) {
                     .filter(|t| !t.is_empty())
                     .collect::<Vec<_>>()
             ),
-            Input::Choice(_) => typed.parse::<u64>().map_or_else(|_| json!(typed), |n| json!(n)),
+            Input::Choice(_) => typed.parse::<i64>().map_or_else(|_| json!(typed), |n| json!(n)),
             Input::Text => json!(typed),
             Input::Json if typed.is_empty() => Value::Null,
             Input::Json => serde_json::from_str(typed).unwrap_or_else(|_| json!(typed)),
         };
-        let mut slot = &mut *panel;
-        for key in keys(path) {
-            slot = match key.parse::<usize>() {
-                Ok(at) => {
-                    if !slot.as_array().is_some_and(|list| list.len() > at) {
-                        *slot = Value::Array(vec![Value::Null; at + 1]);
-                    }
-                    &mut slot[at]
-                }
-                Err(_) => {
-                    if !slot.is_object() {
-                        *slot = json!({});
-                    }
-                    &mut slot[key]
-                }
-            };
-        }
-        *slot = value;
+        *slot(panel, keys(path)) = value;
     }
 }
 
@@ -812,7 +1117,7 @@ mod tests {
         let mut panel = json!({ "type": "annolist", "options": { "limit": 5 } });
         apply(&mut panel, &sent);
         assert_eq!(panel["options"], json!({ "limit": 5 }));
-        assert!(form(&json!({ "type": "text" })).unwrap().is_empty());
+        assert!(form(&json!({ "type": "row" })).unwrap().is_empty());
     }
 
     #[test]
@@ -834,7 +1139,7 @@ mod tests {
         apply(&mut panel, &sent);
         assert_eq!(
             panel["fieldConfig"]["defaults"],
-            json!({ "custom": { "spanNulls": false, "stacking": { "mode": "percent" } }, "min": -1.5 })
+            json!({ "custom": { "axisCenteredZero": false, "spanNulls": false, "stacking": { "mode": "percent" } }, "min": -1.5 })
         );
         let mut stat = json!({ "type": "stat" });
         let sent: HashMap<String, String> = [("o-kind", "stat"), ("o.reduceOptions.calcs.0", "max")]
@@ -842,5 +1147,40 @@ mod tests {
             .into();
         apply(&mut stat, &sent);
         assert_eq!(stat["options"]["reduceOptions"]["calcs"], json!(["max"]));
+    }
+
+    #[test]
+    fn every_kind_the_editor_offers_has_boxes() {
+        // Traces and profiles read no options, the canvas has an editor of its own.
+        let none = ["traces", "flamegraph", "canvas"];
+        for (kind, _) in crate::ui::dashboards::TYPES {
+            assert_eq!(boxes(kind).next().is_none(), none.contains(&kind), "{kind}");
+            let mut paths: Vec<&str> = boxes(kind).map(|b| b.0).collect();
+            let all = paths.len();
+            paths.sort_unstable();
+            paths.dedup();
+            assert_eq!(paths.len(), all, "{kind} has a box twice");
+        }
+    }
+
+    #[test]
+    fn rows_are_written_as_objects_and_keep_what_they_do_not_show() {
+        let mut panel = json!({ "type": "geomap", "options": { "layers": [
+            { "type": "markers", "config": { "size": 3 } }, { "type": "route" }] } });
+        assert!(form(&panel).unwrap().contains("name=\"o.layers.3.name\""));
+        let sent: HashMap<String, String> = [
+            ("o-kind", "geomap"),
+            ("o.layers.0.type", "heatmap"),
+            ("o.layers.0.filterData.options", "B"),
+            ("o.layers.1.type", ""),
+            ("o.layers.2.name", "New"),
+        ]
+        .map(|(k, v)| (k.to_owned(), v.to_owned()))
+        .into();
+        apply(&mut panel, &sent);
+        assert_eq!(
+            panel["options"]["layers"],
+            json!([{ "type": "heatmap", "config": { "size": 3 }, "filterData": { "options": "B" } }, { "name": "New" }])
+        );
     }
 }
