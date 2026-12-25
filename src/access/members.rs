@@ -19,7 +19,7 @@ pub fn router() -> Router<AppState> {
         .route("/api/org/users", get(list).post(add))
         .route("/api/org/users/lookup", get(lookup))
         .route("/api/org/invites", get(invites).post(invite))
-        .route("/api/org/invites/{id}", delete(revoke_invite))
+        .route("/api/org/invites/{code}/revoke", patch(revoke_invite))
         .route("/api/org/users/{user_id}", patch(change).delete(remove))
         .route("/api/orgs/{org_id}/users", get(list_in).post(add_in))
         .route("/api/orgs/{org_id}/users/search", get(search_in))
@@ -211,8 +211,10 @@ async fn add_member(pool: &PgPool, org_id: i64, new: NewMember) -> Result<Json<V
 pub(crate) async fn invites(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
     me.require_org_admin()?;
     let Db(found) = sqlx::query_scalar(
-        "SELECT coalesce(json_agg(json_build_object('id', i.id, 'email', i.email, 'role', i.role,
-             'invitedBy', a.email, 'createdOn', i.created_at) ORDER BY i.email), '[]')
+        "SELECT coalesce(json_agg(json_build_object('id', i.id, 'code', i.id::text, 'orgId', i.org_id,
+             'email', i.email, 'name', '', 'role', i.role, 'createdOn', i.created_at,
+             'emailSent', false, 'emailSentOn', i.created_at, 'invitedByEmail', coalesce(a.email, ''),
+             'invitedByLogin', coalesce(a.email, ''), 'invitedByName', coalesce(a.name, '')) ORDER BY i.email), '[]')
          FROM org_invite i LEFT JOIN account a ON a.id = i.invited_by WHERE i.org_id = $1",
     )
     .bind(me.org_id)
@@ -259,9 +261,10 @@ pub(crate) async fn invite(
 pub(crate) async fn revoke_invite(
     me: Session,
     State(pool): State<PgPool>,
-    Path(id): Path<i64>,
+    Path(code): Path<String>,
 ) -> Result<Json<Value>, Error> {
     me.require_org_admin()?;
+    let id: i64 = code.parse().map_err(|_| not_found("No such invitation"))?;
     let gone = sqlx::query("DELETE FROM org_invite WHERE org_id = $1 AND id = $2")
         .bind(me.org_id)
         .bind(id)
