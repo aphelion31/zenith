@@ -210,7 +210,7 @@ api	POST /access-control/{resource}/{resourceID}/teams/{teamID}	done
 api	POST /access-control/{resource}/{resourceID}/users/{userID}	done
 api	POST /admin/ldap/reload	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 api	POST /admin/ldap/sync/{user_id}	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
-api	POST /admin/provisioning/access-control/reload	todo	Missing: custom roles provisioned from files
+api	POST /admin/provisioning/access-control/reload	done
 api	POST /admin/provisioning/dashboards/reload	done
 api	POST /admin/provisioning/datasources/reload	done
 api	POST /admin/provisioning/plugins/reload	n/a	No plugin runtime to provision
@@ -1603,7 +1603,7 @@ route	/plugins	n/a	Zenith is one binary without plugins
 route	/plugins/:pluginId/	n/a	Zenith is one binary without plugins
 route	/plugins/browse	n/a	Zenith is one binary without plugins
 route	/profile	done	/profile: orgs, teams, preferences, limits
-route	/profile/notifications	todo	Missing: a page with a person's notifications
+route	/profile/notifications	done
 route	/profile/password	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 route	/profile/select-org	done	Switch on /profile
 route	/sandbox/benchmarks	n/a	A page for upstream developers to try their own interface code
@@ -1896,7 +1896,7 @@ toggle	frontend.disableGrafanaLive	done	ZENITH_LIVE_MAX_CONNECTIONS=0 switches l
 toggle	frontendService.reducedBootDataAPI	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	globalDashboardVariables	done
 toggle	grafana.annotationsProxyAPIVersion	n/a	Switches which upstream API serves a request, Zenith has one API
-toggle	grafana.announcementBannerDismissible	todo	Missing: announcement banners
+toggle	grafana.announcementBannerDismissible	done
 toggle	grafana.assistantPageCanvas	n/a	Depends on the hosted upstream assistant service
 toggle	grafana.bootdataAnalytics	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
 toggle	grafana.browseResourcesRedirect	n/a	Redirects to an upstream app plugin, Zenith loads no plugins
@@ -1906,7 +1906,7 @@ toggle	grafana.cmdkHybridSearchSkipRerank	n/a	Semantic ranking by the upstream u
 toggle	grafana.configFromQueryDynamicName	done
 toggle	grafana.correlationsSkipLegacy	n/a	Switches a step of an upstream data migration, Zenith has no old data to move
 toggle	grafana.cujTracking	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
-toggle	grafana.customDashboardTemplates	todo	Missing: dashboard templates of your own
+toggle	grafana.customDashboardTemplates	done
 toggle	grafana.customizableMegaMenu	done	Entries of the header are left out per person on /bookmarks
 toggle	grafana.dashboardAutoGridDefault	done
 toggle	grafana.dashboardComposer	n/a	Depends on the hosted upstream assistant service
@@ -2075,7 +2075,7 @@ toggle	prometheusSpecialCharsInLabelValues	done	Ad hoc filters escape quotes and
 toggle	prometheusTypeMigration	n/a	Switches a step of an upstream data migration, Zenith has no old data to move
 toggle	provisioning.performance	n/a	Load testing job of the upstream provisioning queue
 toggle	provisioningExport	done
-toggle	publicDashboardsEmailSharing	todo	Missing: public dashboards shared with named email addresses
+toggle	publicDashboardsEmailSharing	done
 toggle	pyroscopeUTF8LabelNames	n/a	Lets the upstream selector builder offer UTF-8 label names, Zenith sends the typed selector to Pyroscope unchanged
 toggle	queryEditorNext	n/a	Switches between upstream page designs, Zenith has its own interface
 toggle	queryHistory.localOnly	n/a	Chooses where the upstream page stores query history, Zenith keeps it in PostgreSQL

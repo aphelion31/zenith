@@ -30,6 +30,7 @@ use crate::{
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/profile", get(profile).post(change_profile))
+        .route("/profile/notifications", get(my_notifications))
         .route("/playlists", get(playlist_list).post(add_playlist))
         .route("/playlists/{uid}", get(playlist).post(change_playlist))
         .route("/playlists/{uid}/play", get(play))
@@ -207,6 +208,59 @@ async fn change_profile(
         Ok(()) => go(&base, "/profile"),
         Err(error) => profile_page(base, shell, me, pool, Some(error)).await,
     }
+}
+
+// ---- a person's notifications
+
+/// An email contact point of the org names this address among its own.
+const MINE: &str = "SELECT h.at, h.receiver, h.status, h.error = '',
+        coalesce((SELECT string_agg(DISTINCT a->'labels'->>'alertname', ', ')
+            FROM jsonb_array_elements(h.alerts) a), '')
+    FROM notification_history h JOIN contact_point c ON c.org_id = h.org_id AND c.uid = h.integration
+    WHERE h.org_id = $1 AND c.kind = 'email'
+        AND lower($2) = ANY(regexp_split_to_array(lower(c.settings->>'addresses'), '[;,[:space:]]+'))
+    ORDER BY h.at DESC, h.id DESC LIMIT 100";
+
+/// When, contact point, status, whether it arrived, alert names.
+type Row = (chrono::DateTime<chrono::Utc>, String, String, bool, String);
+
+struct Sent {
+    at: String,
+    receiver: String,
+    status: String,
+    arrived: bool,
+    alerts: String,
+}
+
+#[derive(Template)]
+#[template(path = "profile_notifications.html")]
+struct MyNotifications {
+    shell: Shell,
+    sent: Vec<Sent>,
+}
+
+async fn my_notifications(Extension(base): Extension<Base>, State(pool): State<PgPool>, me: Me) -> Response {
+    let (shell, me) = opened!(base, pool, me, "profile");
+    let rows: Result<Vec<Row>, _> = sqlx::query_as(MINE)
+        .bind(me.org_id)
+        .bind(&me.email)
+        .fetch_all(&pool)
+        .await;
+    let rows = match rows {
+        Ok(rows) => rows,
+        Err(error) => return problem(base, Error::from(error).status()),
+    };
+    let sent = rows
+        .into_iter()
+        .map(|(at, receiver, status, arrived, alerts)| Sent {
+            at: at.format("%Y-%m-%d %H:%M UTC").to_string(),
+            receiver,
+            status,
+            arrived,
+            alerts,
+        })
+        .collect();
+    page(StatusCode::OK, &MyNotifications { shell, sent })
 }
 
 // ---- playlists
@@ -708,6 +762,15 @@ struct Link {
     dashboard_uid: String,
     title: String,
     is_enabled: bool,
+    share: String,
+    /// One address per line.
+    recipients: String,
+}
+
+impl Link {
+    fn invited(&self) -> bool {
+        self.share == "email"
+    }
 }
 
 #[derive(Template)]
@@ -762,6 +825,16 @@ async fn edit_shared(me: Session, pool: PgPool, form: &HashMap<String, String>) 
         }
         "delete" => {
             let _ = public::remove(me, pool, Path((board, field(form, "uid").to_owned()))).await?;
+        }
+        "recipients" => {
+            let share = if form.contains_key("invited") {
+                "email"
+            } else {
+                "public"
+            };
+            let emails: Vec<&str> = field(form, "recipients").split([',', '\n', ' ']).collect();
+            let new = input(json!({ "share": share, "recipients": emails }))?;
+            let _ = public::update(me, pool, Path((board, field(form, "uid").to_owned())), Json(new)).await?;
         }
         action => {
             let new = input(json!({ "isEnabled": action == "enable" }))?;

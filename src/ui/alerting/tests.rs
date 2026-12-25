@@ -13,6 +13,8 @@ const RULES: &str = "/api/v1/provisioning/alert-rules";
 async fn api(pool: &PgPool, method: &str, path: &str, body: Value) -> Value {
     let (status, out) = call(pool, method, path, ADMIN, Some(body)).await;
     assert!((200..300).contains(&status), "{path}: {status} {out}");
+    // These tests change on the pages what they set up over the API, which would lock it.
+    sqlx::query("DELETE FROM alert_provenance").execute(pool).await.unwrap();
     out
 }
 
@@ -1200,4 +1202,16 @@ async fn saving_a_form_unchanged_keeps_what_it_cannot_show(pool: PgPool) {
     );
     let (_, _, html) = send(&pool, "superadmin", "/alerting/templates/edit?name=lead", None).await;
     assert!(html.contains("spellcheck=\"false\">\n\nx</textarea>"), "{html}");
+}
+
+#[sqlx::test]
+async fn pages_leave_what_provisioning_made_alone(pool: PgPool) {
+    let timing = json!({ "name": "nights", "time_intervals": [{ "weekdays": ["monday"] }] });
+    let timings = "/api/v1/provisioning/mute-timings";
+    assert_eq!(call(&pool, "POST", timings, ADMIN, Some(timing)).await.0, 201);
+    let delete = "/alerting/mute-timings/delete?name=nights";
+    let (status, _, html) = send(&pool, "superadmin", delete, Some("")).await;
+    assert_eq!(status, 403, "{html}");
+    let kept = call(&pool, "GET", &format!("{timings}/nights"), ADMIN, None).await.1;
+    assert_eq!(kept["provenance"], "api");
 }

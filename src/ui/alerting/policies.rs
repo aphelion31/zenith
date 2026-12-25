@@ -190,6 +190,9 @@ pub(super) async fn list(
 async fn store(pool: PgPool, me: Session, name: &str, tree: Value) -> Result<(), Error> {
     let tree: Policy = serde_json::from_value(tree)
         .map_err(|_| Error::new(StatusCode::BAD_REQUEST, "The policy could not be read"))?;
+    if name.is_empty() {
+        crate::alerting::provenance::unlocked(&pool, me.org_id, "policy", "").await?;
+    }
     let _ = match name {
         "" => policies::save(me, State(pool), Json(tree)).await?,
         name => policies::save_named(me, State(pool), Path(name.to_owned()), Json(tree)).await?,
@@ -226,6 +229,7 @@ async fn apply(pool: PgPool, me: Session, form: &HashMap<String, String>) -> Res
     }
     let action = field("action");
     if action == "reset" {
+        crate::alerting::provenance::unlocked(&pool, me.org_id, "policy", "").await?;
         let _ = policies::reset(me, State(pool)).await?;
         return Ok(());
     }

@@ -5,6 +5,7 @@
 {% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
 {% if let Some(user) = shell.user %}
 <p>{{ name }}, {{ user.email }}. Your name and email come from Orbit.</p>
+<p><a href="{{ shell.base.url("/profile/notifications") }}">Alerts sent to you</a></p>
 <h2>Orgs</h2>
 <ul class="boards">
   {% for o in user.orgs %}

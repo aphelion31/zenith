@@ -7,8 +7,25 @@
   <label for="title">Title</label>
   <input class="input" id="title" name="title" value="{{ title }}" maxlength="190" required>
   <label class="check"><input type="checkbox" name="draft"> Keep as a draft, out of lists and search until published</label>
+  {% if !templates.is_empty() %}
+  <label for="template">Start from</label>
+  <select class="select" id="template" name="template">
+    <option value="">An empty dashboard</option>
+    {% for (id, name) in templates %}<option value="{{ id }}">{{ name }}</option>{% endfor %}
+  </select>
+  {% endif %}
   <button class="btn" type="submit">Create</button>
 </form>
+{% if !templates.is_empty() %}
+<details>
+  <summary>Templates of this org</summary>
+  <ul class="boards">
+    {% for (id, name) in templates %}
+    <li><form class="filter" method="post"><span>{{ name }}</span> <button class="btn" data-variant="ghost" type="submit" name="forget" value="{{ id }}" formnovalidate>Remove<span class="sr-only"> {{ name }}</span></button></form></li>
+    {% endfor %}
+  </ul>
+</details>
+{% endif %}
 {% if !starters.is_empty() %}
 <h2>Or start from a ready-made one</h2>
 <ul class="boards">

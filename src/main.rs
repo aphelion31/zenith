@@ -189,6 +189,7 @@ async fn main() -> anyhow::Result<()> {
     for kind in [
         provision::Kind::DataSources,
         provision::Kind::Dashboards,
+        provision::Kind::AccessControl,
         provision::Kind::Alerting,
     ] {
         for problem in provision::run(&pool, &secret, kind).await {

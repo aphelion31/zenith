@@ -389,6 +389,7 @@ fn back(base: &Base, keep: &HashMap<String, String>) -> Response {
 }
 
 async fn set_paused(pool: PgPool, me: Session, uid: String, paused: bool) -> Result<(), Error> {
+    crate::alerting::provenance::unlocked(&pool, me.org_id, "rule", &uid).await?;
     let Json(mut rule) = rules::read(me.clone(), State(pool.clone()), Path(uid.clone())).await?;
     rule.is_paused = paused;
     let _ = rules::update(me, State(pool), Path(uid), Json(rule)).await?;
@@ -425,6 +426,9 @@ async fn delete(
         Ok(me) => me,
         Err(error) => return problem(base, error.status()),
     };
+    if let Err(error) = crate::alerting::provenance::unlocked(&pool, me.org_id, "rule", &uid).await {
+        return listing(base, pool, Ok(me), keep, Some(error)).await;
+    }
     match rules::remove(me.clone(), State(pool.clone()), Path(uid)).await {
         Ok(_) => back(&base, &keep),
         Err(error) => listing(base, pool, Ok(me), keep, Some(error)).await,
