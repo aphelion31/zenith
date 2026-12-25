@@ -232,3 +232,53 @@ async fn a_deleted_dashboard_is_searched_read_and_restored(pool: PgPool) {
     assert_eq!(ok(&pool, "GET", &history, Value::Null).await["items"][0]["spec"], spec);
     assert_eq!(ok(&pool, "POST", &search, json!({})).await["metadata"]["totalHits"], 1);
 }
+
+#[sqlx::test]
+async fn folders_are_resources_and_search_lists_them_with_dashboards(pool: PgPool) {
+    let base = "/apis/folder.grafana.app/v1beta1/namespaces/default/folders";
+    let new = json!({ "metadata": { "name": "outer" }, "spec": { "title": "Outer" } });
+    ok(&pool, "POST", base, new).await;
+    let new = json!({ "metadata": { "generateName": "f", "annotations": { "grafana.app/folder": "outer" } },
+                      "spec": { "title": "Inner" } });
+    let inner = ok(&pool, "POST", base, new).await;
+    let name = inner["metadata"]["name"].as_str().unwrap().to_owned();
+    assert_eq!(inner["metadata"]["annotations"]["grafana.app/folder"], "outer");
+
+    let parents = ok(&pool, "GET", &format!("{base}/{name}/parents"), Value::Null).await;
+    assert_eq!(parents["items"][0]["name"], "outer");
+    assert_eq!(parents["items"][1]["parent"], "outer");
+    let access = ok(&pool, "GET", &format!("{base}/general/access"), Value::Null).await;
+    assert_eq!(access["accessControl"]["folders:create"], true);
+    let counts = ok(&pool, "GET", &format!("{base}/outer/counts"), Value::Null).await;
+    assert_eq!(counts["counts"][0]["count"], 1);
+
+    let board = json!({ "metadata": { "name": "held", "annotations": { "grafana.app/folder": name } },
+                        "spec": { "title": "Held", "tags": ["a"], "panels": [] } });
+    ok(&pool, "POST", BOARDS, board).await;
+    let search = "/apis/dashboard.grafana.app/v0alpha1/namespaces/default/search";
+    let top = ok(
+        &pool,
+        "GET",
+        &format!("{search}?folder=general&type=folder&query=*"),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(top["totalHits"], 1, "{top}");
+    assert_eq!(top["hits"][0]["resource"], "folders");
+    let held = ok(
+        &pool,
+        "GET",
+        &format!("{search}?query=hel&type=dashboard&facet=tags"),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(held["hits"][0]["folder"], name.as_str());
+    assert_eq!(held["facets"]["tags"]["terms"][0]["term"], "a");
+
+    let patch = json!({ "spec": { "title": "Renamed" }, "metadata": { "annotations": { "grafana.app/folder": "" } } });
+    let moved = ok(&pool, "PATCH", &format!("{base}/{name}"), patch).await;
+    assert_eq!(moved["spec"]["title"], "Renamed");
+    assert!(moved["metadata"]["annotations"]["grafana.app/folder"].is_null());
+    ok(&pool, "DELETE", &format!("{base}/{name}"), Value::Null).await;
+    assert_eq!(call(&pool, "GET", &format!("{BOARDS}/held"), ME, None).await.0, 404);
+}

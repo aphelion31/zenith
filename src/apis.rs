@@ -16,6 +16,8 @@ use serde_json::{Map, Value, json};
 use sha2::{Digest as _, Sha256};
 use sqlx::PgPool;
 
+mod folders;
+mod search;
 mod trash;
 
 use crate::{
@@ -39,6 +41,7 @@ const GROUPS: [Group; 4] = [
         &["v1", "v2"],
         &[("dashboards", "dashboard", "Dashboard")],
     ),
+    ("folder.grafana.app", &["v1beta1"], &[("folders", "folder", "Folder")]),
     (
         "preferences.grafana.app",
         &["v1"],
@@ -75,6 +78,37 @@ pub fn router() -> Router<AppState> {
         .route(
             "/apis/dashboard.grafana.app/{version}/namespaces/{namespace}/dashboards/{name}/dto",
             get(dashboard_dto),
+        )
+        .route(
+            "/apis/folder.grafana.app/v1beta1/namespaces/{namespace}/folders",
+            get(folders::list).post(folders::create),
+        )
+        .route(
+            "/apis/folder.grafana.app/v1beta1/namespaces/{namespace}/folders/{name}",
+            get(folders::one)
+                .patch(folders::change)
+                .put(folders::change)
+                .delete(folders::delete),
+        )
+        .route(
+            "/apis/folder.grafana.app/v1beta1/namespaces/{namespace}/folders/{name}/access",
+            get(folders::access),
+        )
+        .route(
+            "/apis/folder.grafana.app/v1beta1/namespaces/{namespace}/folders/{name}/children",
+            get(folders::children),
+        )
+        .route(
+            "/apis/folder.grafana.app/v1beta1/namespaces/{namespace}/folders/{name}/counts",
+            get(folders::counts),
+        )
+        .route(
+            "/apis/folder.grafana.app/v1beta1/namespaces/{namespace}/folders/{name}/parents",
+            get(folders::parents),
+        )
+        .route(
+            "/apis/dashboard.grafana.app/v0alpha1/namespaces/{namespace}/search",
+            get(search::search),
         )
         .route(
             "/apis/preferences.grafana.app/v1/namespaces/{namespace}/preferences",
