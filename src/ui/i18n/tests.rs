@@ -67,7 +67,9 @@ fn every_translation_keeps_its_values() {
         .filter(|l| !l.starts_with('#'))
     {
         let (from, to) = line.split_once('\t').unwrap_or_else(|| panic!("no tab: {line}"));
-        let slots = |s: &str| s.matches("{}").count() + s.matches("{2}").count() + s.matches("{1}").count();
+        // `{1}` to `{9}` may stand where the order of the values changes.
+        let slots =
+            |s: &str| s.matches("{}").count() + (1..10).map(|n| s.matches(&format!("{{{n}}}")).count()).sum::<usize>();
         assert_eq!(slots(from), slots(to), "{line}");
     }
 }
