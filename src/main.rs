@@ -6,6 +6,7 @@ mod alerting;
 #[cfg(test)]
 mod api_fields;
 mod avatar;
+mod boot;
 mod compat;
 mod custom;
 mod dashboards;
