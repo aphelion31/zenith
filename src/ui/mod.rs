@@ -30,6 +30,8 @@ mod logs;
 mod markdown;
 mod notebooks;
 mod options;
+#[cfg(test)]
+mod pages_tests;
 mod panels;
 pub(crate) use panels::tiles::baselayer;
 mod public;
