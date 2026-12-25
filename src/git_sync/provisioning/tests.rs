@@ -84,7 +84,7 @@ async fn a_repository_is_added_pulled_and_removed(pool: PgPool) {
         ask(&pool, "PUT", "/repositories/demo/files/a.json", Some(save)).await.0,
         403
     );
-    let path = "/apis/dashboard.grafana.app/v1beta1/namespaces/default/dashboards/from-git";
+    let path = "/apis/dashboard.grafana.app/v1/namespaces/default/dashboards/from-git";
     let board = call(&pool, "GET", path, ADMIN, None).await.1;
     assert_eq!(
         board["metadata"]["annotations"]["grafana.app/managerId"], "demo",

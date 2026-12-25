@@ -123,7 +123,7 @@ async fn wrapped(
         .fetch_one(pool)
         .await?;
     let shown = json!({
-        "apiVersion": format!("{DASHBOARDS}/v1beta1"), "kind": "Dashboard",
+        "apiVersion": format!("{DASHBOARDS}/v1"), "kind": "Dashboard",
         "metadata": { "name": uid, "namespace": apis::namespace(me.org_id) },
         "spec": board,
     });
@@ -137,7 +137,7 @@ async fn wrapped(
         "repository": { "name": kept.name, "namespace": apis::namespace(me.org_id),
                         "title": spec["title"], "type": spec["type"] },
         "resource": {
-            "type": { "group": DASHBOARDS, "version": "v1beta1", "kind": "Dashboard", "resource": "dashboards" },
+            "type": { "group": DASHBOARDS, "version": "v1", "kind": "Dashboard", "resource": "dashboards" },
             "action": action.unwrap_or(if there { "update" } else { "create" }),
             "file": file,
             "dryRun": shown,
