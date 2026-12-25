@@ -12,6 +12,7 @@ use serde_json::Value;
 use super::{
     chart::{clock, sparkline},
     dashboards::encode,
+    follow::Follow,
     options::{self, Jump, Level, Options},
     units,
 };
@@ -38,6 +39,8 @@ pub struct Page {
     pub query: Vec<(String, String)>,
     /// Turns "/path" into an address of this server, unknown outside the dashboard page.
     pub root: Option<String>,
+    /// Where the results lead.
+    pub follow: Follow,
 }
 
 pub(super) struct Cell {
@@ -174,7 +177,7 @@ fn length(values: &Values) -> usize {
     }
 }
 
-fn raw(values: &Values, i: usize) -> Option<String> {
+pub(super) fn raw(values: &Values, i: usize) -> Option<String> {
     match values {
         Values::Time(v) => v.get(i).copied().flatten().map(|ms| ms.to_string()),
         Values::Number(v) => v
@@ -420,7 +423,7 @@ pub fn draw(
             )
         })
         .collect();
-    let Some((_, frame)) = frames.get(wanted) else {
+    let Some((ref_id, frame)) = frames.get(wanted) else {
         return Ok(String::new());
     };
 
@@ -572,6 +575,7 @@ pub fn draw(
     let rows = kept
         .iter()
         .map(|&i| {
+            let followed = page.follow.row(ref_id, frame, i);
             columns
                 .iter_mut()
                 .filter_map(|(field, own, cells)| {
@@ -584,6 +588,8 @@ pub fn draw(
                         let value = raw(&field.values, i).unwrap_or_default();
                         cell.links = own.jumps(&field.name, &value, &text, &row_fields(frame, i));
                     }
+                    let here = followed.iter().filter(|f| f.field == field.name);
+                    cell.links.extend(here.filter_map(|f| f.jump.clone()));
                     cell.inspect = own.column.inspect;
                     if !own.column.style_field.is_empty() {
                         let from = frame.fields.iter().find(|f| f.name == own.column.style_field);
@@ -735,7 +741,7 @@ mod tests {
         let panel = json!({ "options": { "enablePagination": true } });
         let page = Page {
             query: vec![("page-p0".into(), "3".into())],
-            root: None,
+            ..Page::default()
         };
         let html = draw("p0", &panel, &many, &Options::read(&panel), &page).unwrap();
         assert!(

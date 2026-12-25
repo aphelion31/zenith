@@ -36,11 +36,25 @@ use crate::{
 mod stream;
 
 /// (value, label, panel type)
-pub(super) const VIEWS: [(&str, &str, &str); 3] = [
+pub(super) const VIEWS: [(&str, &str, &str); 5] = [
     ("chart", "Chart", "timeseries"),
     ("table", "Table", "table"),
     ("logs", "Log lines", "logs"),
+    ("trace", "Trace", "traces"),
+    ("flame", "Flame graph", "flamegraph"),
 ];
+
+/// How a query is shown when nobody chose: a trace as a trace, lines as lines.
+fn view_of(kind: &str, query: &str) -> &'static str {
+    let id = (16..=32).contains(&query.len()) && query.bytes().all(|b| b.is_ascii_hexdigit());
+    match kind {
+        "loki" => "logs",
+        "tempo" | "jaeger" | "zipkin" if id => "trace",
+        "tempo" | "jaeger" | "zipkin" => "table",
+        "pyroscope" | "grafana-pyroscope-datasource" | "parca" => "flame",
+        _ => "chart",
+    }
+}
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -156,7 +170,34 @@ impl Asked {
         }
     }
 
+    /// A query as it was stored, over the last hour.
+    pub(super) fn again(source: &Source, stored: &Value) -> Self {
+        let fields = query_fields::fields(&source.kind);
+        let key = query_fields::main(&source.kind).unwrap_or("expr");
+        let query = query_fields::get(stored, key).as_str().unwrap_or_default();
+        let mut asked = Self::of(&source.uid, query, view_of(&source.kind, query));
+        let rest = fields.get(1..).unwrap_or_default();
+        // Only what differs from an untouched box goes into the address.
+        let untouched = query_fields::inputs(rest, &json!({}), "");
+        for (now, was) in query_fields::inputs(rest, stored, "").into_iter().zip(untouched) {
+            if now.value != was.value {
+                if now.shape == "tick" {
+                    asked.more.insert(format!("has_{}", now.name), "1".into());
+                    if now.value != "true" {
+                        continue;
+                    }
+                }
+                asked.more.insert(now.name, now.value);
+            }
+        }
+        asked
+    }
+
     pub(super) fn address(&self, base: &Base) -> String {
+        base.url(&self.path())
+    }
+
+    pub(super) fn path(&self) -> String {
         let pairs = [
             ("source", &self.source),
             ("q", &self.query),
@@ -174,7 +215,7 @@ impl Asked {
                 .into_iter()
                 .map(|(k, v)| format!("{}={}", encode(&k), encode(&v))),
         );
-        base.url(&format!("/explore?{}", query.join("&")))
+        format!("/explore?{}", query.join("&"))
     }
 
     /// The other boxes as form names and values.
@@ -287,30 +328,12 @@ async fn past(base: &Base, me: &Session, pool: &PgPool, sources: &[Source], star
         .filter_map(|entry| {
             let uid = entry["datasourceUid"].as_str()?;
             let source = sources.iter().find(|s| s.uid == uid)?;
-            let stored = &entry["queries"][0];
-            let fields = query_fields::fields(&source.kind);
-            let key = query_fields::main(&source.kind).unwrap_or("expr");
-            let query = query_fields::get(stored, key).as_str().unwrap_or_default().to_owned();
-            let mut asked = Asked::of(&source.uid, &query, "chart");
-            let rest = fields.get(1..).unwrap_or_default();
-            // Only what differs from an untouched box goes into the address.
-            let untouched = query_fields::inputs(rest, &json!({}), "");
-            for (now, was) in query_fields::inputs(rest, stored, "").into_iter().zip(untouched) {
-                if now.value != was.value {
-                    if now.shape == "tick" {
-                        asked.more.insert(format!("has_{}", now.name), "1".into());
-                        if now.value != "true" {
-                            continue;
-                        }
-                    }
-                    asked.more.insert(now.name, now.value);
-                }
-            }
+            let asked = Asked::again(source, &entry["queries"][0]);
             Some(Past {
                 uid: entry["uid"].as_str()?.to_owned(),
                 source: source.name.clone(),
-                query,
                 address: asked.address(base),
+                query: asked.query,
                 starred: entry["starred"] == true,
             })
         })
@@ -362,6 +385,9 @@ async fn shown(
         Ok(scopes) => scopes,
         Err(error) => return problem(base, Error::from(error).status()),
     };
+    if let Some(source) = source.filter(|_| !params.contains_key("view")) {
+        view_of(&source.kind, &asked.query).clone_into(&mut asked.view);
+    }
     asked.scope = scopes::chosen(&scopes, [asked.scope.as_str()].into_iter())
         .pop()
         .unwrap_or_default();
@@ -412,7 +438,8 @@ async fn shown(
                     .map(|(k, v)| (k.to_owned(), v.clone()))
                     .chain(boxes)
                     .collect(),
-                root: None,
+                root: Some(base.url("")),
+                ..table::Page::default()
             };
             Some(
                 draw_paged(

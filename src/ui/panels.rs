@@ -17,6 +17,7 @@ use super::dashboards::encode;
 use super::table::{Page, link_to};
 use super::{
     chart::{Chart, Kind, Series, clock, number, sparkline},
+    follow::Followed,
     options::{Jump, Level, Look, Options, Stack, field_name, tone},
 };
 use crate::frame::{Frame, Values};
@@ -995,6 +996,10 @@ pub(super) struct Line {
     pub(super) pairs: Vec<(String, String)>,
     /// (heading when a new group starts, label, value, address that shows only lines with it)
     filters: Vec<(&'static str, String, String, String)>,
+    /// Where it was found: which result, which row.
+    from: (usize, usize),
+    /// What its source reads out of it or links to.
+    followed: Vec<Followed>,
 }
 
 /// The word for how bad a line says it is, with its level.
@@ -1020,7 +1025,7 @@ pub(super) fn lines(frames: &[(String, Frame)]) -> Vec<Line> {
 /// a time.
 pub(super) fn all_lines(frames: &[(String, Frame)]) -> Vec<Line> {
     let mut out = Vec::new();
-    for (_, frame) in frames {
+    for (at, (_, frame)) in frames.iter().enumerate() {
         let times = frame.fields.iter().find_map(|f| match &f.values {
             Values::Time(t) => Some(t),
             _ => None,
@@ -1060,6 +1065,8 @@ pub(super) fn all_lines(frames: &[(String, Frame)]) -> Vec<Line> {
                 tokens: Vec::new(),
                 pairs: pairs.clone(),
                 filters: Vec::new(),
+                from: (at, row),
+                followed: Vec::new(),
             });
         }
     }
@@ -1702,6 +1709,8 @@ fn logs(panel: &Panel) -> Logs {
             .collect::<Vec<_>>()
             .join(", ");
         if details {
+            let (ref_id, frame) = &panel.frames[line.from.0];
+            line.followed = panel.page.follow.row(ref_id, frame, line.from.1);
             line.filters = line
                 .pairs
                 .iter()
@@ -2192,7 +2201,7 @@ mod tests {
         assert!(!html.contains("label-p=env"), "{html}");
         let page = Page {
             query: vec![("label-p".into(), "app=db".into())],
-            root: None,
+            ..Page::default()
         };
         let panel = Panel {
             page: &page,
@@ -2526,7 +2535,7 @@ mod tests {
         assert!(html.find("retry").unwrap() < html.find("done").unwrap());
         let page = Page {
             query: vec![("find-p".into(), "DONE".into())],
-            root: None,
+            ..Page::default()
         };
         let panel = Panel {
             page: &page,
@@ -2628,7 +2637,7 @@ mod more_tests {
     fn logs_link_to_the_times_around_the_shown_lines() {
         let page = Page {
             query: vec![("q".into(), "{a=\"b\"}".into()), ("from".into(), "now-1h".into())],
-            root: None,
+            ..Page::default()
         };
         let (older, newer) = beyond(&page, (1000, 5000), &[], 1_000_000);
         assert!(

@@ -7,7 +7,10 @@ use askama::Template;
 use serde_json::Value;
 
 use super::{Panel, columns, pct};
-use crate::{frame::Frame, ui::chart::number};
+use crate::{
+    frame::Frame,
+    ui::{chart::number, options::Jump},
+};
 
 const MAX_SPANS: usize = 500;
 /// Deeper spans keep this indent.
@@ -31,8 +34,12 @@ struct Span {
     matched: bool,
     /// (key, value) of tags, then of log entries.
     details: Vec<(String, String)>,
-    /// The lines of this span's service that name the trace, when there are any.
-    logs: Option<String>,
+    /// The logs, metrics and profiles around it, as its source says.
+    links: Vec<Jump>,
+    /// What its row says besides its name: how long it took, or a tag its source picks.
+    beside: String,
+    /// Its row in the result.
+    row: usize,
 }
 
 #[derive(Template)]
@@ -167,7 +174,9 @@ fn spans(frame: &Frame) -> Vec<Span> {
             failed,
             critical: path.contains(&i),
             details,
-            logs: None,
+            links: Vec::new(),
+            beside: String::new(),
+            row: i,
             matched: false,
         });
     }
@@ -205,10 +214,31 @@ fn filtered(mut spans: Vec<Span>, filter: &Value) -> Vec<Span> {
 pub fn draw(panel: &Panel) -> askama::Result<String> {
     let frame = columns::find(panel.frames, &["spanID", "startTime", "duration"]);
     let mut spans = frame.map(spans).unwrap_or_default();
-    for span in &mut spans {
-        span.logs = panel.json["__logs"][&span.service].as_str().map(str::to_owned);
-    }
     let total = spans.iter().map(|s| s.start + s.duration).fold(0.0, f64::max);
+    let name = spans
+        .first()
+        .map(|s| format!("{}: {}", s.service, s.name))
+        .unwrap_or_default();
+    let ref_id = panel
+        .frames
+        .iter()
+        .find(|f| frame.is_some_and(|frame| std::ptr::eq(&f.1, frame)));
+    let ref_id = ref_id.map_or("", |f| f.0.as_str());
+    let follow = &panel.page.follow;
+    let bar = &follow.settings(ref_id)["spanBar"];
+    for span in &mut spans {
+        span.beside = match bar["type"].as_str() {
+            Some("None") => String::new(),
+            Some("Tag") => {
+                let tag = span.details.iter().find(|(k, _)| bar["tag"] == k.as_str());
+                tag.map(|(_, v)| v.clone()).unwrap_or_default()
+            }
+            _ => format!("{} ms", span.took),
+        };
+        if let Some(frame) = frame {
+            span.links = follow.span(ref_id, frame, span.row, (&name, total));
+        }
+    }
     let spans = filtered(spans, &panel.json["options"]["spanFilters"]);
     View {
         id: panel.id,

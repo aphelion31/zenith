@@ -2141,7 +2141,7 @@ async fn exemplars_come_with_their_trace_link_and_pass_transformations(pool: PgP
     let wire = frame.to_json("A");
     assert_eq!(wire["schema"]["meta"]["custom"]["resultType"], "exemplar");
     assert!(
-        wire.to_string().contains("/explore?source=tempo&q=abc&view=table"),
+        wire.to_string().contains("/explore?source=tempo&q=abc&view=trace"),
         "{wire}"
     );
     let kept = super::transform::apply(frames, &[json!({ "id": "reduce", "options": {} })]).unwrap();
