@@ -12,7 +12,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use super::{bad, invites, library, not_found, permissions};
+use super::{bad, invites, library, not_found, permissions, store};
 use crate::{
     AppState, access,
     data::query::{Range, finish_panel, instant, run_queries},
@@ -46,10 +46,28 @@ pub(crate) struct Settings {
     time_selection_enabled: Option<bool>,
     share: Option<String>,
     /// The addresses of a link with `share: "email"`.
-    recipients: Option<Vec<String>>,
+    recipients: Option<Vec<Recipient>>,
+}
+
+/// An address, as text or the way this API writes it.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Recipient {
+    Text(String),
+    Named { recipient: String },
 }
 
 impl Settings {
+    fn emails(&self) -> Option<Vec<String>> {
+        let list = self.recipients.as_ref()?.iter();
+        Some(
+            list.map(|to| match to {
+                Recipient::Text(email) | Recipient::Named { recipient: email } => email.clone(),
+            })
+            .collect(),
+        )
+    }
+
     fn check(&self) -> Result<(), Error> {
         if self
             .share
@@ -84,7 +102,8 @@ async fn load(pool: &PgPool, org_id: i64, dashboard_id: i64) -> Result<Json<Valu
     let found = sqlx::query_scalar(
         "SELECT jsonb_build_object(
              'uid', p.uid, 'dashboardUid', d.uid, 'accessToken', p.access_token, 'share', p.share,
-             'recipients', (SELECT coalesce(jsonb_agg(e.email ORDER BY e.email), '[]') FROM public_dashboard_email e
+             'recipients', (SELECT coalesce(jsonb_agg(jsonb_build_object('uid', md5(p.uid || e.email),
+                 'recipient', e.email) ORDER BY e.email), '[]') FROM public_dashboard_email e
                  WHERE e.org_id = p.org_id AND e.link_uid = p.uid),
              'isEnabled', p.is_enabled, 'annotationsEnabled', p.annotations_enabled,
              'timeSelectionEnabled', p.time_selection_enabled,
@@ -136,8 +155,8 @@ pub(crate) async fn create(
         StatusCode::CONFLICT,
         "The dashboard already has a public link",
     ))?;
-    if let Some(emails) = &new.recipients {
-        invites::set(&mut tx, me.org_id, &link, emails).await?;
+    if let Some(emails) = new.emails() {
+        invites::set(&mut tx, me.org_id, &link, &emails).await?;
     }
     tx.commit().await?;
     load(&pool, me.org_id, dashboard).await
@@ -173,9 +192,9 @@ pub(crate) async fn update(
     if changed.rows_affected() == 0 {
         return Err(not_found(MISSING));
     }
-    if let Some(emails) = &new.recipients {
+    if let Some(emails) = new.emails() {
         let mut tx = pool.begin().await?;
-        invites::set(&mut tx, me.org_id, &link, emails).await?;
+        invites::set(&mut tx, me.org_id, &link, &emails).await?;
         tx.commit().await?;
     }
     load(&pool, me.org_id, dashboard).await
@@ -319,11 +338,40 @@ async fn view(
     redact(&mut dashboard);
     Ok(Json(json!({
         "dashboard": dashboard,
-        "meta": {
+        "meta": store::meta(json!({
             "slug": slug, "version": version, "publicDashboardEnabled": true,
-            "timeSelectionEnabled": time_selection, "canSave": false, "canEdit": false, "canDelete": false,
-        },
+            "timeSelectionEnabled": time_selection,
+        })),
     })))
+}
+
+/// The annotation query these notes belong to, the dashboard's own when it stores one. It asks
+/// Zenith itself, so nothing in it tells of another source.
+fn note_source(listed: &Value) -> Value {
+    const OWN: &str = "-- Grafana --";
+    let mut source = json!({
+        "name": "Annotations & Alerts", "type": "dashboard", "builtIn": 1, "enable": true, "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)", "datasource": { "type": "grafana", "uid": OWN },
+    });
+    let mut listed = listed.as_array().into_iter().flatten();
+    if let Some(stored) = listed.find(|query| query["builtIn"] == 1 || query["datasource"]["uid"] == OWN) {
+        for key in [
+            "name",
+            "type",
+            "builtIn",
+            "enable",
+            "hide",
+            "iconColor",
+            "placement",
+            "filter",
+            "target",
+        ] {
+            if let Some(value) = stored.get(key) {
+                source[key] = value.clone();
+            }
+        }
+    }
+    source
 }
 
 async fn view_annotations(
@@ -333,14 +381,15 @@ async fn view_annotations(
 ) -> Result<Json<Value>, Error> {
     spare(&token)?;
     invites::admit(&pool, &token, &visitor).await?;
-    let notes: Value = sqlx::query_scalar(
+    let (mut notes, listed): (Value, Option<Value>) = sqlx::query_as(
         "SELECT CASE WHEN p.annotations_enabled THEN (
              SELECT coalesce(jsonb_agg(jsonb_build_object(
-                 'id', n.id, 'dashboardUID', d.uid, 'panelId', coalesce(n.panel_id, 0), 'time', n.time,
+                 'id', n.id, 'dashboardId', d.id, 'dashboardUID', d.uid, 'panelId', coalesce(n.panel_id, 0),
+                 'time', n.time,
                  'timeEnd', n.time_end, 'isRegion', n.time_end > n.time, 'text', n.text, 'tags', n.tags)
                  ORDER BY n.time, n.id), '[]')
              FROM annotation n WHERE n.org_id = p.org_id AND n.dashboard_id = d.id
-         ) ELSE '[]' END
+         ) ELSE '[]' END, d.data #> '{annotations,list}'
          FROM public_dashboard p JOIN dashboard d ON d.id = p.dashboard_id
          WHERE p.access_token = $1 AND p.is_enabled
              AND NOT EXISTS (SELECT 1 FROM acl_of(d.id, d.folder_id))",
@@ -349,6 +398,11 @@ async fn view_annotations(
     .fetch_optional(&pool)
     .await?
     .ok_or(not_found(MISSING))?;
+    let source = note_source(&listed.unwrap_or_default());
+    for note in notes.as_array_mut().into_iter().flatten() {
+        note["color"] = source["iconColor"].clone();
+        note["source"] = source.clone();
+    }
     Ok(Json(notes))
 }
 

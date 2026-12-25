@@ -262,6 +262,7 @@ Check the group every	分组检查间隔
 As the group does now, 1 minute for a new group	沿用分组当前值，新分组为 1 分钟
 Wait this long before firing, such as 5m	触发前等待时间，例如 5m
 Keep firing this long after it recovers	恢复后继续保持触发的时间
+Resolve after a series is missing for this many checks	序列缺失达到此检查次数后视为恢复
 When there is no data	无数据时
 When the query fails	查询失败时
 Record the result as a metric instead of alerting	将结果记录为指标而不是告警
@@ -769,6 +770,8 @@ Add to a dashboard	添加到仪表盘
 Panel title	面板标题
 Your earlier queries	你的历史查询
 Starred only	仅星标
+Earlier queries in Explore open with	Explore 中的历史查询默认显示
+All queries	所有查询
 Nothing starred yet. Star a query to keep it at hand.	还没有星标查询。给查询加星标即可随时使用。
 Queries you run appear here.	运行过的查询会显示在这里。
 (empty query)	（空查询）

@@ -283,6 +283,12 @@ async fn dashboard(pool: &PgPool, secret: &Secret, org_id: i64, entry: &Value, f
         }
         dashboards::provision(me, pool.clone(), data, folder, folder_uid).await?;
         record(pool, Kind::Dashboards, org_id, &uid, &tag).await?;
+        sqlx::query("UPDATE provisioned SET source = $3 WHERE org_id = $1 AND kind = 'dashboards' AND uid = $2")
+            .bind(org_id)
+            .bind(&uid)
+            .bind(file.file_name().map(|name| name.to_string_lossy()))
+            .execute(pool)
+            .await?;
     }
     Ok(())
 }
@@ -357,6 +363,17 @@ async fn rule_group(pool: &PgPool, secret: &Secret, org_id: i64, entry: &Value) 
     .await?;
     anyhow::ensure!(!strangers, "group {name} holds rules made by hand, left alone");
     let interval = seconds(&entry["interval"]).ok_or_else(|| anyhow::anyhow!("interval is like 60, 30s or 5m"))?;
+    let mut rules = rules.clone();
+    for rule in &mut rules {
+        for (name, note) in [("dashboardUid", "__dashboardUid__"), ("panelId", "__panelId__")] {
+            let value = match &rule[name] {
+                Value::String(text) if !text.is_empty() => text.clone(),
+                Value::Number(number) => number.to_string(),
+                _ => continue,
+            };
+            rule["annotations"][note] = json!(value);
+        }
+    }
     let group = json!({ "interval": interval, "rules": rules });
     alerting::provision_group(me, pool.clone(), folder_uid, name.to_owned(), group).await?;
     let made: Vec<String> = uids.iter().map(|uid| (*uid).to_owned()).collect();
@@ -646,6 +663,8 @@ mod tests {
                 "policies": [{ "receiver": "default", "mute_time_intervals": [] }],
                 "groups": [{ "folder": "Alerts", "folderUid": "alerts", "name": "cpu", "interval": "1m",
                     "rules": [{ "uid": "r1", "title": title, "condition": "A", "for": "1m",
+                        "keepFiringFor": "3m", "missing_series_evals_to_resolve": 4,
+                        "dashboardUid": "d1", "panelId": 7,
                         "data": [{ "refId": "A", "datasourceUid": "__expr__",
                             "model": { "type": "math", "expression": "1 > 0" } }] }] }],
             });
@@ -660,6 +679,21 @@ mod tests {
         assert_eq!(
             (&found["rules"][0]["title"], &found["interval"]),
             (&json!("High CPU"), &json!(60))
+        );
+        assert_eq!(found["rules"][0]["keep_firing_for"], "3m");
+        assert_eq!(found["rules"][0]["missingSeriesEvalsToResolve"], 4);
+        assert_eq!(found["rules"][0]["annotations"]["__panelId__"], "7");
+        let file = root(
+            &pool,
+            "GET",
+            "/api/v1/provisioning/alert-rules/export?format=json",
+            Value::Null,
+        )
+        .await;
+        let rule = &file["groups"][0]["rules"][0];
+        assert_eq!(
+            (&rule["dashboardUid"], &rule["panelId"], &rule["keepFiringFor"]),
+            (&json!("d1"), &json!(7), &json!("3m"))
         );
         assert_eq!(
             root(&pool, "GET", "/api/v1/provisioning/mute-timings/nights", Value::Null).await["name"],

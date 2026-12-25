@@ -217,9 +217,13 @@ fn in_org(mut me: Session, org_id: Option<i64>) -> Result<Session, Error> {
     Ok(me)
 }
 
-fn without_hidden(Json(mut roles): Json<Value>, include_hidden: bool) -> Json<Value> {
-    if let (false, Some(list)) = (include_hidden, roles.as_array_mut()) {
-        list.retain(|role| role["hidden"] != true);
+/// The roles a person asked for, each with whether that person may hand it out.
+fn without_hidden(Json(mut roles): Json<Value>, include_hidden: bool, admin: bool) -> Json<Value> {
+    if let Some(list) = roles.as_array_mut() {
+        list.retain(|role| include_hidden || role["hidden"] != true);
+        for role in list {
+            role["delegatable"] = json!(admin);
+        }
     }
     Json(roles)
 }
@@ -230,7 +234,8 @@ async fn list_shown(me: Session, State(pool): State<PgPool>, Query(by): Query<Sh
     if by.delegatable && me.org_role != "Admin" {
         return Ok(Json(json!([])));
     }
-    Ok(without_hidden(list(me, State(pool)).await?, by.include_hidden))
+    let admin = me.org_role == "Admin";
+    Ok(without_hidden(list(me, State(pool)).await?, by.include_hidden, admin))
 }
 
 pub(crate) async fn one(
@@ -240,7 +245,9 @@ pub(crate) async fn one(
 ) -> Result<Json<Value>, Error> {
     require(&me, &pool, "roles:read").await?;
     let (id, _) = find(&mut *pool.acquire().await?, me.org_id, &uid).await?;
-    load(&pool, id).await
+    let Json(mut role) = load(&pool, id).await?;
+    role["delegatable"] = json!(me.org_role == "Admin");
+    Ok(Json(role))
 }
 
 #[derive(Deserialize)]
@@ -682,9 +689,11 @@ macro_rules! holder_routes {
             Query(by): Query<Shown>,
         ) -> Result<Json<Value>, Error> {
             let me = in_org(me, by.target_org_id)?;
+            let admin = me.org_role == "Admin";
             Ok(without_hidden(
                 held(me, pool, Holder::$holder, id).await?,
                 by.include_hidden,
+                admin,
             ))
         }
 
@@ -762,7 +771,7 @@ async fn roles_by_id(me: Session, pool: PgPool, holder: Holder, by: RoleSearch) 
     let mut found = HashMap::new();
     for id in ids {
         let roles = Json(holder.roles(&mut db, me.org_id, id).await?);
-        found.insert(id, without_hidden(roles, by.include_hidden).0);
+        found.insert(id, without_hidden(roles, by.include_hidden, me.org_role == "Admin").0);
     }
     Ok(Json(json!(found)))
 }

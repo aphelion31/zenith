@@ -318,8 +318,29 @@ pub(crate) async fn import(
 async fn home(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
     Ok(Json(match home_of(&pool, &me).await? {
         Some(url) => json!({ "redirectUri": url }),
-        None => json!({ "dashboard": { "title": "Home", "panels": [] }, "meta": { "isHome": true } }),
+        // No dashboard at all, so nothing in it may be changed.
+        None => json!({ "dashboard": { "title": "Home", "panels": [] }, "meta": meta(json!({ "isHome": true })) }),
     }))
+}
+
+/// How the contract writes a time that never came.
+const NEVER: &str = "0001-01-01T00:00:00Z";
+
+/// What is said about a dashboard nobody here may change, with what is known of it in `own`.
+pub(super) fn meta(own: Value) -> Value {
+    let none = json!({ "canAdd": false, "canEdit": false, "canDelete": false });
+    let mut meta = json!({
+        "type": "db", "slug": "", "url": "", "version": 0, "canSave": false, "canEdit": false,
+        "canAdmin": false, "canDelete": false, "canStar": false, "isFolder": false, "isSnapshot": false,
+        "hasAcl": false, "folderId": 0, "folderUid": "", "folderTitle": "", "folderUrl": "",
+        "created": NEVER, "updated": NEVER, "expires": NEVER, "createdBy": "", "updatedBy": "",
+        "apiVersion": "v1", "provisioned": false, "provisionedExternalId": "",
+        "publicDashboardEnabled": false, "annotationsPermissions": { "dashboard": none, "organization": none },
+    });
+    if let (Some(meta), Value::Object(own)) = (meta.as_object_mut(), own) {
+        meta.extend(own);
+    }
+    meta
 }
 
 /// The address of the dashboard this account starts on, if one is chosen and may be seen.
@@ -482,8 +503,11 @@ pub async fn one(me: Session, State(pool): State<PgPool>, Path(uid): Path<String
              'isFolder', false, 'isSnapshot', false,
              'isStarred', EXISTS (SELECT 1 FROM star s WHERE s.dashboard_id = d.id AND s.account_id = $3),
              'hasAcl', EXISTS (SELECT 1 FROM dashboard_acl a WHERE a.dashboard_id = d.id),
+             'apiVersion', 'v1',
              'provisioned', EXISTS (SELECT 1 FROM provisioned m
-                 WHERE m.org_id = d.org_id AND m.kind = 'dashboards' AND m.uid = d.uid)))),
+                 WHERE m.org_id = d.org_id AND m.kind = 'dashboards' AND m.uid = d.uid),
+             'provisionedExternalId', coalesce((SELECT m.source FROM provisioned m
+                 WHERE m.org_id = d.org_id AND m.kind = 'dashboards' AND m.uid = d.uid), '')))),
              access_level(d.id, d.folder_id, $3, $4)
          FROM dashboard d
          JOIN account c ON c.id = d.created_by
@@ -507,6 +531,7 @@ pub async fn one(me: Session, State(pool): State<PgPool>, Path(uid): Path<String
     }
     found["meta"]["canAdmin"] = json!(level >= permissions::ADMIN);
     found["meta"]["canStar"] = json!(true);
+    found["meta"]["expires"] = json!(NEVER);
     // Who may write annotations: those of the board go by it, those of the org by the role.
     let org = me.require_editor().is_ok();
     found["meta"]["annotationsPermissions"] = json!({
@@ -546,13 +571,24 @@ pub(crate) struct Page {
     continue_token: Option<String>,
 }
 
-pub(crate) async fn versions(
+async fn versions(
     me: Session,
     State(pool): State<PgPool>,
     Path(uid): Path<String>,
     Query(q): Query<Page>,
 ) -> Result<Json<Value>, Error> {
-    let id = permissions::dashboard(&pool, &me, &uid, permissions::VIEW).await?;
+    list_versions(&pool, &me, &uid, q, true).await.map(Json)
+}
+
+/// The versions of a dashboard, newest first, `whole` with the dashboard as each one had it.
+pub(crate) async fn list_versions(
+    pool: &PgPool,
+    me: &Session,
+    uid: &str,
+    q: Page,
+    whole: bool,
+) -> Result<Value, Error> {
+    let id = permissions::dashboard(pool, me, uid, permissions::VIEW).await?;
     let limit = i64::from(q.limit.unwrap_or(1000).clamp(1, 1000));
     let start = q.continue_token.and_then(|token| token.parse().ok()).or(q.start);
     let start = i64::from(start.unwrap_or(0));
@@ -561,27 +597,29 @@ pub(crate) async fn versions(
              SELECT jsonb_build_object('id', v.version, 'dashboardId', v.dashboard_id, 'uid', $2,
                  'version', v.version, 'parentVersion', v.parent_version,
                  'restoredFrom', coalesce(v.restored_from, 0), 'message', v.message,
-                 'created', v.created_at, 'createdBy', a.email) AS item
+                 'created', v.created_at, 'createdBy', a.email)
+                 || CASE WHEN $5 THEN jsonb_build_object('data', v.data) ELSE '{}' END AS item
              FROM dashboard_version v JOIN account a ON a.id = v.created_by
              WHERE v.dashboard_id = $1 ORDER BY v.version DESC LIMIT $3 OFFSET $4) s",
     )
     .bind(id)
-    .bind(&uid)
+    .bind(uid)
     .bind(limit)
     .bind(start)
-    .fetch_one(&pool)
+    .bind(whole)
+    .fetch_one(pool)
     .await?;
     let more: bool = sqlx::query_scalar("SELECT count(*) > $2 FROM dashboard_version WHERE dashboard_id = $1")
         .bind(id)
         .bind(start + limit)
-        .fetch_one(&pool)
+        .fetch_one(pool)
         .await?;
     let token = if more {
         (start + limit).to_string()
     } else {
         String::new()
     };
-    Ok(Json(json!({ "continueToken": token, "versions": versions })))
+    Ok(json!({ "continueToken": token, "versions": versions }))
 }
 
 /// One stored version of a dashboard the session may see.

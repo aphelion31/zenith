@@ -142,13 +142,15 @@ async fn report(pool: &PgPool, me: &Session) -> Result<Json<Value>, Error> {
                 "scope": if cluster.folder().is_some() { "folder" } else { "global" },
                 "folderUID": cluster.folder().unwrap_or_default(),
                 "nameConflict": clash, "promoted": false,
+                "conflictReason": if clash { "Another definition uses this name" } else { "" },
                 "noWritableDashboards": !writer || cluster.dashboards.iter().all(|d| d.level < permissions::EDIT),
             })
         })
         .collect();
+    let now = chrono::Utc::now();
     Ok(Json(json!({
-        "totalClusters": list.len(), "clusters": list, "dashboards": dashboards,
-        "status": "ready", "progress": 100, "truncated": false,
+        "totalClusters": list.len(), "clusters": list, "dashboards": dashboards, "startedAt": now, "scannedAt": now,
+        "status": "ready", "progress": 100, "truncated": false, "error": "",
     })))
 }
 
@@ -182,7 +184,7 @@ async fn occurrences(
             let writable = writer && d.level >= permissions::EDIT;
             json!({
                 "dashboardUID": d.uid, "title": d.title, "folderUID": d.folder_uid, "writable": writable,
-                "markedReadOnly": false, "skipReason": if writable { "" } else { "no edit permission" },
+                "storedVersion": "v1", "markedReadOnly": false, "skipReason": if writable { "" } else { "no edit permission" },
             })
         })
         .collect();

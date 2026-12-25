@@ -36,8 +36,6 @@ pub const TIMEOUT: Duration = Duration::from_secs(30);
 // ponytail: one pool of slots for all orgs. Give every org its own if hanging sources fill it.
 const AT_ONCE: usize = 256;
 const MAX_INSTANCES: usize = 10_000;
-/// Evaluations in a row a series may be missing before its alert resolves.
-const MAX_MISSED: i32 = 2;
 const RETRY_DELAY: Duration = Duration::from_secs(1);
 const MAX_RETRY_DELAY: Duration = Duration::from_secs(4);
 const HISTORY_SECONDS: i64 = 30 * 86_400;
@@ -590,10 +588,10 @@ fn advance(known: &BTreeMap<Labels, Instance>, seen: &Seen, policy: &Policy, now
             return true;
         }
         instance.missed += 1;
-        if instance.missed >= MAX_MISSED {
+        if instance.missed >= policy.missing_limit {
             instance.state = instance.state.next(Outcome::Clear, policy, now);
         }
-        instance.missed < MAX_MISSED || instance.state != State::Normal
+        instance.missed < policy.missing_limit || instance.state != State::Normal
     });
     for (labels, value) in seen.into_iter().flatten() {
         let (outcome, reason) = match value {
@@ -788,6 +786,7 @@ mod tests {
     const POLICY: Policy = Policy {
         pending_secs: 0,
         keep_firing_secs: 0,
+        missing_limit: 2,
         no_data: Reading::Keep,
         failed: Reading::Breached,
         urgent: false,
@@ -888,6 +887,11 @@ mod tests {
             (back[&host("a")].missed, back[&host("a")].state),
             (0, firing[&host("a")].state)
         );
+        let at_once = Policy {
+            missing_limit: 1,
+            ..POLICY
+        };
+        assert!(!advance(&firing, &seen(&[("b", 0.0)]), &at_once, 20).contains_key(&host("a")));
     }
 
     #[test]

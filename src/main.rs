@@ -3,6 +3,9 @@
 mod access;
 mod advisor;
 mod alerting;
+#[cfg(test)]
+mod api_fields;
+mod avatar;
 mod compat;
 mod custom;
 mod dashboards;
@@ -56,6 +59,7 @@ fn app(state: AppState) -> Router {
     Router::new()
         .route("/health", get(health))
         .merge(access::router())
+        .merge(avatar::router())
         .merge(advisor::router())
         .merge(alerting::router().route_layer(axum::middleware::from_fn_with_state(
             state.clone(),
@@ -79,6 +83,7 @@ fn app(state: AppState) -> Router {
         .merge(history::router())
         .merge(live::router())
         .merge(obs::router())
+        .layer(axum::middleware::from_fn_with_state(state.clone(), access::rights::add))
         .layer(axum::middleware::from_fn(data::calling))
         .layer(axum::middleware::from_fn(obs::observe))
         .with_state(state)

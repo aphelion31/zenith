@@ -28,7 +28,7 @@ use crate::{
     session::Session,
 };
 
-const PREFIXES: [&str; 2] = ["/convert/prometheus/config/v1/rules", "/convert/api/prom/rules"];
+const PREFIXES: [&str; 2] = ["/api/convert/prometheus/config/v1/rules", "/api/convert/api/prom/rules"];
 const MAX_BODY: usize = 1 << 20;
 /// Seconds a query reads back from its evaluation time. Instant queries only need its end.
 const WINDOW: i64 = 600;
@@ -109,8 +109,8 @@ async fn promote(
 
 pub fn router() -> Router<AppState> {
     let base = Router::new()
-        .route("/convert/api/v1/alerts", post(import_alertmanager))
-        .route("/convert/api/v1/alerts/{identifier}/promote", post(promote));
+        .route("/api/convert/api/v1/alerts", post(import_alertmanager))
+        .route("/api/convert/api/v1/alerts/{identifier}/promote", post(promote));
     PREFIXES.iter().fold(base, |router, prefix| {
         router
             .route(prefix, get(list_all).post(import_all))
@@ -787,4 +787,4 @@ async fn delete_group(
 
 pub mod alertmanager;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

@@ -58,6 +58,8 @@ async fn find(pool: &PgPool, me: &Session, filter: Filter) -> Result<Value, Erro
                  'panelId', coalesce(n.panel_id, 0), 'time', n.time, 'timeEnd', n.time_end,
                  'text', n.text, 'tags', n.tags, 'data', n.data,
                  'userId', a.id, 'userUID', a.id::text, 'login', a.email, 'email', a.email,
+                 'avatarUrl', '/avatar/' || md5(a.email),
+                 'alertId', 0, 'alertUID', '', 'alertName', '', 'prevState', '', 'newState', '',
                  'created', (extract(epoch FROM n.created_at) * 1000)::bigint,
                  'updated', (extract(epoch FROM n.updated_at) * 1000)::bigint) AS item
              FROM annotation n
@@ -77,7 +79,7 @@ async fn find(pool: &PgPool, me: &Session, filter: Filter) -> Result<Value, Erro
              UNION ALL
              -- Changes of alert state. Their ids are negative, apart from those of notes.
              SELECT ms, ms, jsonb_build_object(
-                 'id', -h.id, 'alertUID', h.rule_uid, 'alertName', r.title,
+                 'id', -h.id, 'alertId', r.id, 'alertUID', h.rule_uid, 'alertName', r.title,
                  'dashboardId', coalesce(d.id, 0), 'dashboardUID', d.uid,
                  'panelId', coalesce((r.spec -> 'annotations' ->> '__panelId__')::bigint, 0),
                  'time', ms, 'timeEnd', ms, 'tags', '[]'::jsonb,
@@ -517,7 +519,10 @@ mod tests {
             let found = root(&pool, "GET", &format!("/api/annotations?{query}"), Value::Null).await;
             let found = found.as_array().unwrap().iter();
             found
-                .map(|a| a["newState"].as_str().or(a["text"].as_str()).unwrap().to_owned())
+                .map(|a| match a["newState"].as_str() {
+                    Some("") | None => a["text"].as_str().unwrap().to_owned(),
+                    Some(state) => state.to_owned(),
+                })
                 .collect()
         };
         assert_eq!(names("").await, ["Alerting", "note"]);

@@ -126,6 +126,8 @@
   <input class="input" id="pending" name="pending" value="{{ draft.pending }}">
   <label for="keep_firing">Keep firing this long after it recovers</label>
   <input class="input" id="keep_firing" name="keep_firing" value="{{ draft.keep_firing }}">
+  <label for="missing_evals">Resolve after a series is missing for this many checks</label>
+  <input class="input" id="missing_evals" name="missing_evals" type="number" min="1" placeholder="2" value="{{ draft.missing_evals }}">
   <label for="no_data">When there is no data</label>
   <select class="select" id="no_data" name="no_data">
     {% for (value, label) in no_data %}<option value="{{ value }}"{% if *value == draft.no_data %} selected{% endif %}>{{ label }}</option>{% endfor %}

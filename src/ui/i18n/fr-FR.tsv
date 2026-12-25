@@ -262,6 +262,7 @@ Check the group every	Vérifier le groupe toutes les
 As the group does now, 1 minute for a new group	Comme le groupe actuellement, 1 minute pour un nouveau groupe
 Wait this long before firing, such as 5m	Attendre ce délai avant de déclencher, comme 5m
 Keep firing this long after it recovers	Rester déclenchée ce délai après le rétablissement
+Resolve after a series is missing for this many checks	Résoudre quand une série manque pendant ce nombre de contrôles
 When there is no data	En l'absence de données
 When the query fails	Quand la requête échoue
 Record the result as a metric instead of alerting	Enregistrer le résultat comme métrique au lieu d'alerter
@@ -769,6 +770,8 @@ Add to a dashboard	Ajouter à un tableau de bord
 Panel title	Titre du panneau
 Your earlier queries	Vos requêtes précédentes
 Starred only	Favorites seulement
+Earlier queries in Explore open with	Les requêtes précédentes d’Explore s’ouvrent sur
+All queries	Toutes les requêtes
 Nothing starred yet. Star a query to keep it at hand.	Aucun favori. Mettez une requête en favori pour la garder à portée.
 Queries you run appear here.	Les requêtes exécutées apparaissent ici.
 (empty query)	(requête vide)

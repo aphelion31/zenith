@@ -62,7 +62,8 @@ async fn load(pool: &PgPool, me: &Session, uid: &str) -> Result<Json<Value>, Err
              'id', f.id, 'uid', f.uid, 'orgId', f.org_id, 'title', f.title, 'description', f.description,
              'version', f.version, 'url', '/dashboards/f/' || f.uid,
              'created', f.created_at, 'updated', f.updated_at, 'createdBy', c.email, 'updatedBy', u.email,
-             'parentUid', p.uid,
+             'parentUid', p.uid, 'managedBy', CASE WHEN EXISTS (SELECT 1 FROM git_sync g
+                 WHERE g.org_id = f.org_id AND g.folder = f.title) THEN 'repo' END,
              'hasAcl', EXISTS (SELECT 1 FROM dashboard_acl a WHERE a.folder_id = f.id),
              'parents', (SELECT coalesce(jsonb_agg(
                  jsonb_build_object('id', id, 'uid', uid, 'title', title) ORDER BY depth DESC), '[]')
@@ -106,7 +107,9 @@ async fn list(me: Session, State(pool): State<PgPool>, Query(q): Query<Page>) ->
     let folders = sqlx::query_scalar(
         "SELECT coalesce(jsonb_agg(hit), '[]') FROM (
              SELECT jsonb_strip_nulls(jsonb_build_object(
-                 'id', f.id, 'uid', f.uid, 'title', f.title, 'parentUid', p.uid)) AS hit
+                 'id', f.id, 'uid', f.uid, 'title', f.title, 'parentUid', p.uid, 'managedBy',
+                 CASE WHEN EXISTS (SELECT 1 FROM git_sync g
+                     WHERE g.org_id = f.org_id AND g.folder = f.title) THEN 'repo' END)) AS hit
              FROM folder f LEFT JOIN folder p
                  ON p.id = f.parent_id AND access_level(NULL, p.id, $5, $6) > 0
              WHERE f.org_id = $1 AND p.uid IS NOT DISTINCT FROM $2

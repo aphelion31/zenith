@@ -251,9 +251,18 @@ pub(crate) async fn list(
     };
     let mut found = Vec::new();
     for (grant, is_inherited) in set.iter().map(|g| (g, false)).chain(above.iter().map(|g| (g, true))) {
-        let (login, is_service, team): (Option<String>, Option<bool>, Option<String>) = sqlx::query_as(
-            "SELECT (SELECT email FROM account WHERE id = $2), (SELECT is_service FROM account WHERE id = $2),
-                    (SELECT name FROM team WHERE org_id = $1 AND id = $3)",
+        type Who = (
+            Option<String>,
+            Option<bool>,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+        );
+        let (login, is_service, team, picture, team_picture): Who = sqlx::query_as(
+            "SELECT a.email, a.is_service, t.name, '/avatar/' || md5(a.email),
+                    '/avatar/' || md5(coalesce(nullif(t.email, ''), t.name))
+             FROM (SELECT) one LEFT JOIN account a ON a.id = $2
+             LEFT JOIN team t ON t.org_id = $1 AND t.id = $3",
         )
         .bind(me.org_id)
         .bind(grant.user_id)
@@ -284,6 +293,9 @@ pub(crate) async fn list(
             "userId": grant.user_id, "userLogin": login, "isServiceAccount": is_service.unwrap_or(false),
             "teamId": grant.team_id, "team": team, "builtInRole": grant.role,
             "userUid": grant.user_id.map(|id| id.to_string()), "teamUid": grant.team_id.map(|id| id.to_string()),
+            "userAvatarUrl": picture, "teamAvatarUrl": team_picture,
+            // The set of rights behind an entry is not a role anyone else can hold.
+            "roleName": format!("managed:{resource}:{id}:permissions"),
             "isManaged": true, "isInherited": is_inherited,
         }));
     }

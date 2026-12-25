@@ -9,7 +9,9 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::{PgConnection, PgPool, types::Json as Db};
 
-use super::{Search, bad, conflict, delete_account, lock_org, name, not_found, org_role, paged, quotas, require, rows};
+use super::{
+    Search, avatar, bad, conflict, delete_account, lock_org, name, not_found, org_role, paged, quotas, require, rows,
+};
 use crate::{AppState, error::Error, session, session::Session};
 
 pub fn router() -> Router<AppState> {
@@ -25,7 +27,9 @@ macro_rules! accounts {
     ($filter:literal) => {
         concat!(
             r#"SELECT a.id, a.id::text AS uid, m.org_id AS "orgId", a.name, a.email AS login, m.role,
-               a.is_disabled AS "isDisabled", false AS "isExternal",
+               a.is_disabled AS "isDisabled", false AS "isExternal", "#,
+            avatar!("a.email"),
+            r#",
                (SELECT count(*) FROM service_token t WHERE t.account_id = a.id) AS tokens
                FROM account a JOIN org_member m ON m.account_id = a.id
                WHERE a.is_service AND "#,

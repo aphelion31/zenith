@@ -167,6 +167,21 @@ fn exported(rule: &rules::Rule) -> Value {
         {
             fields.insert("keepFiringFor".into(), keep);
         }
+        if let Some(count) = fields.remove("missingSeriesEvalsToResolve") {
+            fields.insert("missing_series_evals_to_resolve".into(), count);
+        }
+        let noted = |name: &str| rule.annotations.get(name).filter(|value| !value.is_empty());
+        if let Some(uid) = noted("__dashboardUid__") {
+            fields.insert("dashboardUid".into(), json!(uid));
+        }
+        if let Some(panel) = noted("__panelId__").and_then(|id| id.parse::<i64>().ok()) {
+            fields.insert("panelId".into(), json!(panel));
+        }
+        if let Some(record) = &rule.record {
+            let record = json!({ "metric": record.metric, "from": record.from,
+                "targetDatasourceUid": record.target_datasource_uid });
+            fields.insert("record".into(), record);
+        }
         fields.retain(|_, value| value.as_object().is_none_or(|map| !map.is_empty()));
     }
     out

@@ -11,6 +11,7 @@ use axum::{
     middleware::Next,
     response::{IntoResponse as _, Response},
 };
+use chrono::{DateTime, Utc};
 use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
 use sqlx::PgPool;
@@ -259,6 +260,17 @@ async fn describe(
             .bind(kind)
             .fetch_all(pool)
             .await?;
+    // The rule itself is stored without these.
+    let rules: Vec<(String, i64, DateTime<Utc>)> = if kind == "rule" {
+        let keys: Vec<String> = items(reply).iter().map(|item| key(item)).collect();
+        sqlx::query_as("SELECT uid, id, updated_at FROM alert_rule WHERE org_id = $1 AND uid = ANY($2)")
+            .bind(org_id)
+            .bind(keys)
+            .fetch_all(pool)
+            .await?
+    } else {
+        Vec::new()
+    };
     for item in items(reply) {
         let name = key(item);
         let Some(object) = item.as_object_mut() else {
@@ -271,6 +283,10 @@ async fn describe(
         let found = marks.iter().find(|(key, _)| *key == name);
         let provenance = found.map_or("", |(_, provenance)| provenance.as_str());
         object.insert("provenance".into(), json!(provenance));
+        if let Some((_, id, updated)) = rules.iter().find(|(uid, ..)| *uid == name) {
+            object.insert("id".into(), json!(id));
+            object.insert("updated".into(), json!(updated));
+        }
         if kind == "mute" {
             let version = version(item);
             item["version"] = version.into();
@@ -349,7 +365,7 @@ mod tests {
         root(&pool, "GET", "/api/user", Value::Null).await;
         let config = "route:\n  receiver: ops\nreceivers:\n  - name: ops\n    webhook_configs:\n      - url: http://example.com/hook\n";
         let body = json!({ "alertmanager_config": config });
-        let path = "/convert/api/v1/alerts";
+        let path = "/api/convert/api/v1/alerts";
         let count = || sqlx::query_scalar::<_, i64>("SELECT count(*) FROM contact_point").fetch_one(&pool);
         // The same header helper sends `true`, which also names the identifier.
         let (dry, id) = ("x-grafana-alerting-dry-run", "x-grafana-alerting-config-identifier");

@@ -158,7 +158,10 @@ fn role_grant(role: &str, permission: i32) -> Grant {
 async fn list(pool: &PgPool, me: &Session, node: Node) -> Result<Json<Value>, Error> {
     let mut items: Value = sqlx::query_scalar(
         "SELECT coalesce(jsonb_agg(jsonb_strip_nulls(i || jsonb_build_object(
-             'userLogin', a.email, 'userEmail', a.email, 'team', t.name,
+             'userLogin', a.email, 'userEmail', a.email, 'userUid', a.id::text,
+             'userAvatarUrl', '/avatar/' || md5(a.email),
+             'team', t.name, 'teamEmail', t.email, 'teamUid', t.id::text,
+             'teamAvatarUrl', '/avatar/' || md5(coalesce(nullif(t.email, ''), t.name)),
              'inherited', CASE WHEN $2::bigint IS NULL THEN l.node_folder IS DISTINCT FROM $3
                  ELSE l.node_dashboard IS DISTINCT FROM $2 END))), '[]')
          FROM acl_of($2, $3) l
@@ -179,7 +182,26 @@ async fn list(pool: &PgPool, me: &Session, node: Node) -> Result<Json<Value>, Er
     if !custom {
         items = json!([role_grant("Viewer", VIEW), role_grant("Editor", EDIT)]);
     }
+    // What the list belongs to, and nobody: an item says who it is for on top of these.
+    let place: Value = sqlx::query_scalar(
+        "SELECT jsonb_build_object('userId', 0, 'userUid', '', 'userLogin', '', 'userEmail', '', 'userAvatarUrl', '',
+             'teamId', 0, 'teamUid', '', 'team', '', 'teamEmail', '', 'teamAvatarUrl', '',
+             'dashboardId', coalesce(d.id, 0), 'folderId', coalesce(f.id, 0), 'folderUid', coalesce(f.uid, ''),
+             'title', coalesce(d.title, f.title), 'slug', coalesce(d.slug, ''),
+             'url', coalesce('/d/' || d.uid || '/' || d.slug, '/dashboards/f/' || f.uid),
+             'created', coalesce(d.created_at, f.created_at), 'updated', coalesce(d.updated_at, f.updated_at))
+         FROM (SELECT) one LEFT JOIN dashboard d ON d.id = $1
+         LEFT JOIN folder f ON f.id = $2",
+    )
+    .bind(node.dashboard)
+    .bind(node.folder)
+    .fetch_one(pool)
+    .await?;
     for item in items.as_array_mut().into_iter().flatten() {
+        let grant = std::mem::replace(item, place.clone());
+        for (name, value) in grant.as_object().into_iter().flatten() {
+            item[name] = value.clone();
+        }
         item["permissionName"] = json!(match item["permission"].as_i64() {
             Some(4) => "Admin",
             Some(2) => "Edit",

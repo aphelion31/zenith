@@ -9,7 +9,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::{PgExecutor, PgPool, types::Json as Db};
 
-use super::{Search, bad, conflict, lock_org, name, not_found, paged, quotas, require, rows, taken};
+use super::{Search, avatar, bad, conflict, lock_org, name, not_found, paged, quotas, require, rows, taken};
 use crate::{AppState, error::Error, session::Session};
 
 pub fn router() -> Router<AppState> {
@@ -30,12 +30,16 @@ pub fn router() -> Router<AppState> {
 }
 
 macro_rules! teams {
-    ($filter:literal) => {
+    ($me:literal, $filter:literal) => {
         concat!(
             r#"SELECT t.id, t.id::text AS uid, t.org_id AS "orgId", t.name, t.email, '' AS "externalUID",
                false AS "isProvisioned",
-               (SELECT count(*) FROM team_member m WHERE m.team_id = t.id) AS "memberCount"
-               FROM team t WHERE "#,
+               (SELECT count(*) FROM team_member m WHERE m.team_id = t.id) AS "memberCount",
+               coalesce((SELECT m.permission FROM team_member m WHERE m.team_id = t.id AND m.account_id = "#,
+            $me,
+            "), 0) AS permission, ",
+            avatar!("coalesce(nullif(t.email, ''), t.name)"),
+            " FROM team t WHERE ",
             $filter
         )
     };
@@ -84,6 +88,7 @@ pub(crate) async fn search(
     let Db(found) = sqlx::query_scalar(paged!(
         "teams",
         teams!(
+            "$7",
             "t.org_id = $3 AND strpos(lower(t.name), lower($4)) > 0 AND ($5::text IS NULL OR t.name = $5)
              AND (cardinality($6::bigint[]) = 0 OR t.id = ANY($6))"
         )
@@ -94,6 +99,7 @@ pub(crate) async fn search(
     .bind(find.text())
     .bind(exact.map(|p| p.1.as_str()))
     .bind(&ids)
+    .bind(me.account_id)
     .fetch_one(&pool)
     .await?;
     Ok(Json(found))
@@ -103,11 +109,12 @@ pub(crate) async fn one(me: Session, State(pool): State<PgPool>, Path(id): Path<
     require(&me, &pool, "teams:read").await?;
     let found: Option<Db<Value>> = sqlx::query_scalar(concat!(
         "SELECT row_to_json(q) FROM (",
-        teams!("t.org_id = $1 AND t.id = $2"),
+        teams!("$3", "t.org_id = $1 AND t.id = $2"),
         ") q"
     ))
     .bind(me.org_id)
     .bind(id)
+    .bind(me.account_id)
     .fetch_optional(&pool)
     .await?;
     Ok(Json(found.ok_or(not_found("Team not found"))?.0))
@@ -180,8 +187,11 @@ pub(crate) async fn members(
     require(&me, &pool, "teams:read").await?;
     exists(&pool, me.org_id, id).await?;
     let Db(found) = sqlx::query_scalar(rows!(
-        r#"SELECT t.org_id AS "orgId", t.team_id AS "teamId", a.id AS "userId", a.email, a.email AS login,
-           a.name, t.permission FROM team_member t JOIN account a ON a.id = t.account_id
+        r#"SELECT t.org_id AS "orgId", t.team_id AS "teamId", t.team_id::text AS "teamUID", a.id AS "userId",
+           a.id::text AS "userUID", a.id::text AS uid, a.email, a.email AS login, a.name, t.permission,
+           '[]'::jsonb AS labels, 'authproxy' AS auth_module, "#,
+        avatar!("a.email"),
+        r#" FROM team_member t JOIN account a ON a.id = t.account_id
            WHERE t.org_id = $1 AND t.team_id = $2 ORDER BY a.email"#
     ))
     .bind(me.org_id)
@@ -321,6 +331,7 @@ pub(crate) async fn remove_member(
 
 async fn teams_of(pool: &PgPool, org_id: i64, account_id: i64) -> Result<Json<Value>, Error> {
     let Db(found) = sqlx::query_scalar(rows!(teams!(
+        "$2",
         "t.org_id = $1 AND EXISTS (SELECT 1 FROM team_member m WHERE m.team_id = t.id AND m.account_id = $2)
          ORDER BY t.name"
     )))

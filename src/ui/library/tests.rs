@@ -56,8 +56,17 @@ async fn board(pool: &PgPool, uid: &str, title: &str) {
 async fn profile_saves_preferences_and_switches_org_without_script(pool: PgPool) {
     let (status, _, html) = send(&pool, "superadmin", "/profile", None).await;
     assert!(status == 200 && html.contains("superadmin@example.com"));
-    let form = "theme=dark&timezone=utc&weekStart=&home=";
+    let form = "theme=dark&timezone=utc&weekStart=&home=&homeTab=starred";
     assert_eq!(send(&pool, "superadmin", "/profile", Some(form)).await.0, 303);
+    let source = json!({ "name": "Demo", "type": "testdata" });
+    assert_eq!(
+        call(&pool, "POST", "/api/datasources", ADMIN, Some(source)).await.0,
+        200
+    );
+    let (_, _, explore) = send(&pool, "superadmin", "/explore", None).await;
+    assert!(explore.contains("Nothing starred yet"));
+    let (_, _, explore) = send(&pool, "superadmin", "/explore?starred=0", None).await;
+    assert!(explore.contains("Queries you run appear here"));
     let made = call(&pool, "POST", "/api/orgs", ADMIN, Some(json!({ "name": "Ops" })))
         .await
         .1;

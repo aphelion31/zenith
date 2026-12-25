@@ -262,6 +262,7 @@ Check the group every	Gruppe prüfen alle
 As the group does now, 1 minute for a new group	Wie die Gruppe jetzt, 1 Minute bei neuer Gruppe
 Wait this long before firing, such as 5m	So lange warten, bevor er feuert, etwa 5m
 Keep firing this long after it recovers	So lange nach der Erholung weiter feuern
+Resolve after a series is missing for this many checks	Beenden, wenn eine Reihe bei so vielen Prüfungen fehlt
 When there is no data	Wenn keine Daten vorliegen
 When the query fails	Wenn die Abfrage fehlschlägt
 Record the result as a metric instead of alerting	Ergebnis als Metrik aufzeichnen statt alarmieren
@@ -769,6 +770,8 @@ Add to a dashboard	Zu einem Dashboard hinzufügen
 Panel title	Paneltitel
 Your earlier queries	Ihre früheren Abfragen
 Starred only	Nur Favoriten
+Earlier queries in Explore open with	Frühere Abfragen in Explore öffnen mit
+All queries	Alle Abfragen
 Nothing starred yet. Star a query to keep it at hand.	Noch keine Favoriten. Markieren Sie eine Abfrage mit Stern, um sie griffbereit zu haben.
 Queries you run appear here.	Ausgeführte Abfragen erscheinen hier.
 (empty query)	(leere Abfrage)

@@ -96,6 +96,7 @@ fn group(group: &Value) -> Block {
                 ("condition", "condition"),
                 ("for", "for"),
                 ("keepFiringFor", "keep_firing_for"),
+                ("missing_series_evals_to_resolve", "missing_series_evals_to_resolve"),
                 ("noDataState", "no_data_state"),
                 ("execErrState", "exec_err_state"),
                 ("isPaused", "is_paused"),
@@ -125,6 +126,18 @@ fn group(group: &Value) -> Block {
             let mut settings = Block::default();
             settings.copy(own, &ROUTING);
             block.nested("notification_settings", settings);
+        }
+        if rule["record"].is_object() {
+            let mut record = Block::default();
+            record.copy(
+                &rule["record"],
+                &[
+                    ("metric", "metric"),
+                    ("from", "from"),
+                    ("targetDatasourceUid", "target_datasource_uid"),
+                ],
+            );
+            block.nested("record", record);
         }
         out.nested("rule", block);
     }

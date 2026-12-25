@@ -57,6 +57,7 @@ pub async fn search(
         let gone = sqlx::query_scalar(
             "SELECT coalesce(jsonb_agg(jsonb_build_object('id', id, 'uid', uid, 'orgId', org_id, 'title', title,
                  'type', 'dash-db', 'tags', coalesce(dashboard -> 'tags', '[]'), 'isDeleted', true,
+                 'slug', '', 'uri', '', 'url', '', 'isStarred', false,
                  'permanentlyDeleteDate', deleted_at + interval '30 days') ORDER BY lower(title), uid), '[]')
              FROM deleted_dashboard WHERE org_id = $1 AND deleted_at > now() - interval '30 days'
                  AND strpos(lower(title), lower($2)) > 0",
@@ -78,6 +79,7 @@ pub async fn search(
     let hits = sqlx::query_scalar(
         "WITH item AS (
              SELECT 'dash-db' AS type, d.id, d.uid, d.title, d.tags, '/d/' || d.uid || '/' || d.slug AS url,
+                 d.slug, d.data ->> 'description' AS description,
                  f.id AS folder_id, f.uid AS folder_uid, f.title AS folder_title,
                  EXISTS (SELECT 1 FROM star s WHERE s.dashboard_id = d.id AND s.account_id = $2) AS starred,
                  ARRAY(SELECT t #>> '{}' FROM (
@@ -102,7 +104,7 @@ pub async fn search(
                  -- A draft is listed for the one who made it only.
                  AND (d.data ->> 'draft' IS DISTINCT FROM 'true' OR d.created_by = $2)
              UNION ALL
-             SELECT 'dash-folder', f.id, f.uid, f.title, '{}', '/dashboards/f/' || f.uid,
+             SELECT 'dash-folder', f.id, f.uid, f.title, '{}', '/dashboards/f/' || f.uid, '', f.description,
                  p.id, p.uid, p.title, false, '{}', NULL
              FROM folder f LEFT JOIN folder p
                  ON p.id = f.parent_id AND access_level(NULL, p.id, $2, $12) > 0
@@ -111,6 +113,8 @@ pub async fn search(
          SELECT coalesce(jsonb_agg(hit), '[]') FROM (
              SELECT jsonb_strip_nulls(jsonb_build_object(
                  'id', id, 'uid', uid, 'orgId', $1, 'title', title, 'type', type, 'tags', tags, 'url', url,
+                 'slug', slug, 'uri', 'db/' || slug, 'description', nullif(description, ''),
+                 'sortMeta', (usage ->> $15)::bigint, 'sortMetaName', $19::text,
                  'isStarred', starred, 'isDeleted', false, 'folderId', folder_id, 'folderUid', folder_uid,
                  'folderTitle', folder_title, 'folderUrl', '/dashboards/f/' || folder_uid,
                  'panels', CASE WHEN $13 THEN to_jsonb(panels) END,
@@ -152,6 +156,13 @@ pub async fn search(
     .bind(level)
     .bind(ids("dashboardIds"))
     .bind(ids("folderIds"))
+    // What the counter counts, only next to a counter.
+    .bind(match first("sort").as_deref() {
+        Some("views-desc") => Some("Views in 30 days"),
+        Some("queries-desc") => Some("Queries in 30 days"),
+        Some("errors-desc") => Some("Errors in 30 days"),
+        _ => None,
+    })
     .fetch_one(&pool)
     .await?;
     Ok(Json(hits))

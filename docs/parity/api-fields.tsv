@@ -1,0 +1,1882 @@
+# Every field that the public contract gives for the answer of a GET route. state: done (it is in the
+# answer), todo (it is not), n/a (note says why). `[]` stands for the items of a list. Checked by
+# src/api_fields.rs with objects of every kind in the database.
+# route	field	type	state	note
+/api/access-control/roles	[].created	string	done	
+/api/access-control/roles	[].delegatable	boolean	done	
+/api/access-control/roles	[].description	string	done	
+/api/access-control/roles	[].displayName	string	done	
+/api/access-control/roles	[].global	boolean	done	
+/api/access-control/roles	[].group	string	done	
+/api/access-control/roles	[].hidden	boolean	done	
+/api/access-control/roles	[].mapped	boolean	done	
+/api/access-control/roles	[].name	string	done	
+/api/access-control/roles	[].permissions	array	done	
+/api/access-control/roles	[].permissions[].action	string	done	
+/api/access-control/roles	[].permissions[].created	string	done	
+/api/access-control/roles	[].permissions[].scope	string	done	
+/api/access-control/roles	[].permissions[].updated	string	done	
+/api/access-control/roles	[].uid	string	done	
+/api/access-control/roles	[].updated	string	done	
+/api/access-control/roles	[].version	integer	done	
+/api/access-control/roles/{uid}	created	string	done	
+/api/access-control/roles/{uid}	delegatable	boolean	done	
+/api/access-control/roles/{uid}	description	string	done	
+/api/access-control/roles/{uid}	displayName	string	done	
+/api/access-control/roles/{uid}	global	boolean	done	
+/api/access-control/roles/{uid}	group	string	done	
+/api/access-control/roles/{uid}	hidden	boolean	done	
+/api/access-control/roles/{uid}	mapped	boolean	done	
+/api/access-control/roles/{uid}	name	string	done	
+/api/access-control/roles/{uid}	permissions	array	done	
+/api/access-control/roles/{uid}	permissions[].action	string	done	
+/api/access-control/roles/{uid}	permissions[].created	string	done	
+/api/access-control/roles/{uid}	permissions[].scope	string	done	
+/api/access-control/roles/{uid}	permissions[].updated	string	done	
+/api/access-control/roles/{uid}	uid	string	done	
+/api/access-control/roles/{uid}	updated	string	done	
+/api/access-control/roles/{uid}	version	integer	done	
+/api/access-control/roles/{uid}/assignments	role_uid	string	done	
+/api/access-control/roles/{uid}/assignments	service_accounts	array	done	
+/api/access-control/roles/{uid}/assignments	teams	array	done	
+/api/access-control/roles/{uid}/assignments	users	array	done	
+/api/access-control/status	enabled	boolean	done	
+/api/access-control/teams/{id}/roles	message	string	n/a	the real answer is the list of roles
+/api/access-control/users/{id}/roles	[].created	string	done	
+/api/access-control/users/{id}/roles	[].delegatable	boolean	done	
+/api/access-control/users/{id}/roles	[].description	string	done	
+/api/access-control/users/{id}/roles	[].displayName	string	done	
+/api/access-control/users/{id}/roles	[].global	boolean	done	
+/api/access-control/users/{id}/roles	[].group	string	done	
+/api/access-control/users/{id}/roles	[].hidden	boolean	done	
+/api/access-control/users/{id}/roles	[].mapped	boolean	done	
+/api/access-control/users/{id}/roles	[].name	string	done	
+/api/access-control/users/{id}/roles	[].permissions	array	done	
+/api/access-control/users/{id}/roles	[].permissions[].action	string	done	
+/api/access-control/users/{id}/roles	[].permissions[].created	string	done	
+/api/access-control/users/{id}/roles	[].permissions[].scope	string	done	
+/api/access-control/users/{id}/roles	[].permissions[].updated	string	done	
+/api/access-control/users/{id}/roles	[].uid	string	done	
+/api/access-control/users/{id}/roles	[].updated	string	done	
+/api/access-control/users/{id}/roles	[].version	integer	done	
+/api/access-control/{resource}/description	assignments	object	done	
+/api/access-control/{resource}/description	assignments.builtInRoles	boolean	done	
+/api/access-control/{resource}/description	assignments.serviceAccounts	boolean	done	
+/api/access-control/{resource}/description	assignments.teams	boolean	done	
+/api/access-control/{resource}/description	assignments.users	boolean	done	
+/api/access-control/{resource}/description	permissions	array	done	
+/api/access-control/{resource}/{id}	[].actions	array	done	
+/api/access-control/{resource}/{id}	[].builtInRole	string	done	
+/api/access-control/{resource}/{id}	[].id	integer	done	
+/api/access-control/{resource}/{id}	[].isInherited	boolean	done	
+/api/access-control/{resource}/{id}	[].isManaged	boolean	done	
+/api/access-control/{resource}/{id}	[].isServiceAccount	boolean	done	
+/api/access-control/{resource}/{id}	[].permission	string	done	
+/api/access-control/{resource}/{id}	[].roleName	string	done	
+/api/access-control/{resource}/{id}	[].team	string	done	
+/api/access-control/{resource}/{id}	[].teamAvatarUrl	string	done	
+/api/access-control/{resource}/{id}	[].teamId	integer	done	
+/api/access-control/{resource}/{id}	[].teamUid	string	done	
+/api/access-control/{resource}/{id}	[].userAvatarUrl	string	done	
+/api/access-control/{resource}/{id}	[].userId	integer	done	
+/api/access-control/{resource}/{id}	[].userLogin	string	done	
+/api/access-control/{resource}/{id}	[].userUid	string	done	
+/api/admin/stats	activeAdmins	integer	done	
+/api/admin/stats	activeDevices	integer	done	
+/api/admin/stats	activeEditors	integer	done	
+/api/admin/stats	activeSessions	integer	done	
+/api/admin/stats	activeUsers	integer	done	
+/api/admin/stats	activeViewers	integer	done	
+/api/admin/stats	admins	integer	done	
+/api/admin/stats	alerts	integer	done	
+/api/admin/stats	dailyActiveAdmins	integer	done	
+/api/admin/stats	dailyActiveEditors	integer	done	
+/api/admin/stats	dailyActiveSessions	integer	done	
+/api/admin/stats	dailyActiveUsers	integer	done	
+/api/admin/stats	dailyActiveViewers	integer	done	
+/api/admin/stats	dashboards	integer	done	
+/api/admin/stats	datasources	integer	done	
+/api/admin/stats	editors	integer	done	
+/api/admin/stats	monthlyActiveUsers	integer	done	
+/api/admin/stats	orgs	integer	done	
+/api/admin/stats	playlists	integer	done	
+/api/admin/stats	snapshots	integer	done	
+/api/admin/stats	stars	integer	done	
+/api/admin/stats	tags	integer	done	
+/api/admin/stats	users	integer	done	
+/api/admin/stats	viewers	integer	done	
+/api/admin/users/{id}/quotas	[].limit	integer	done	
+/api/admin/users/{id}/quotas	[].org_id	integer	done	
+/api/admin/users/{id}/quotas	[].target	string	done	
+/api/admin/users/{id}/quotas	[].used	integer	done	
+/api/admin/users/{id}/quotas	[].user_id	integer	done	
+/api/annotations	[].alertId	integer	done	
+/api/annotations	[].alertName	string	done	
+/api/annotations	[].alertUID	string	done	
+/api/annotations	[].avatarUrl	string	done	
+/api/annotations	[].created	integer	done	
+/api/annotations	[].dashboardId	integer	done	
+/api/annotations	[].dashboardUID	string	done	
+/api/annotations	[].data	object	done	
+/api/annotations	[].email	string	done	
+/api/annotations	[].id	integer	done	
+/api/annotations	[].login	string	done	
+/api/annotations	[].newState	string	done	
+/api/annotations	[].panelId	integer	done	
+/api/annotations	[].prevState	string	done	
+/api/annotations	[].tags	array	done	
+/api/annotations	[].text	string	done	
+/api/annotations	[].time	integer	done	
+/api/annotations	[].timeEnd	integer	done	
+/api/annotations	[].updated	integer	done	
+/api/annotations	[].userId	integer	done	
+/api/annotations	[].userUID	string	done	
+/api/annotations/tags	result	object	done	
+/api/annotations/tags	result.tags	array	done	
+/api/annotations/tags	result.tags[].count	integer	done	
+/api/annotations/tags	result.tags[].tag	string	done	
+/api/annotations/{id}	alertId	integer	done	
+/api/annotations/{id}	alertName	string	done	
+/api/annotations/{id}	alertUID	string	done	
+/api/annotations/{id}	avatarUrl	string	done	
+/api/annotations/{id}	created	integer	done	
+/api/annotations/{id}	dashboardId	integer	done	
+/api/annotations/{id}	dashboardUID	string	done	
+/api/annotations/{id}	data	object	done	
+/api/annotations/{id}	email	string	done	
+/api/annotations/{id}	id	integer	done	
+/api/annotations/{id}	login	string	done	
+/api/annotations/{id}	newState	string	done	
+/api/annotations/{id}	panelId	integer	done	
+/api/annotations/{id}	prevState	string	done	
+/api/annotations/{id}	tags	array	done	
+/api/annotations/{id}	text	string	done	
+/api/annotations/{id}	time	integer	done	
+/api/annotations/{id}	timeEnd	integer	done	
+/api/annotations/{id}	updated	integer	done	
+/api/annotations/{id}	userId	integer	done	
+/api/annotations/{id}	userUID	string	done	
+/api/convert/api/prom/rules	Body	object	n/a	the schema's name for the answer itself
+/api/convert/api/prom/rules/{namespace}	Body	object	n/a	the schema's name for the answer itself
+/api/convert/api/prom/rules/{namespace}/{group}	interval	string	done	
+/api/convert/api/prom/rules/{namespace}/{group}	labels	object	done	
+/api/convert/api/prom/rules/{namespace}/{group}	limit	integer	done	
+/api/convert/api/prom/rules/{namespace}/{group}	name	string	done	
+/api/convert/api/prom/rules/{namespace}/{group}	query_offset	string	done	
+/api/convert/api/prom/rules/{namespace}/{group}	rules	array	done	
+/api/convert/api/prom/rules/{namespace}/{group}	rules[].alert	string	done	
+/api/convert/api/prom/rules/{namespace}/{group}	rules[].annotations	object	done	
+/api/convert/api/prom/rules/{namespace}/{group}	rules[].expr	string	done	
+/api/convert/api/prom/rules/{namespace}/{group}	rules[].for	string	done	
+/api/convert/api/prom/rules/{namespace}/{group}	rules[].keep_firing_for	string	done	
+/api/convert/api/prom/rules/{namespace}/{group}	rules[].labels	object	done	
+/api/convert/api/prom/rules/{namespace}/{group}	rules[].record	string	done	
+/api/convert/prometheus/config/v1/rules	Body	object	n/a	the schema's name for the answer itself
+/api/convert/prometheus/config/v1/rules/{namespace}	Body	object	n/a	the schema's name for the answer itself
+/api/convert/prometheus/config/v1/rules/{namespace}/{group}	interval	string	done	
+/api/convert/prometheus/config/v1/rules/{namespace}/{group}	labels	object	done	
+/api/convert/prometheus/config/v1/rules/{namespace}/{group}	limit	integer	done	
+/api/convert/prometheus/config/v1/rules/{namespace}/{group}	name	string	done	
+/api/convert/prometheus/config/v1/rules/{namespace}/{group}	query_offset	string	done	
+/api/convert/prometheus/config/v1/rules/{namespace}/{group}	rules	array	done	
+/api/convert/prometheus/config/v1/rules/{namespace}/{group}	rules[].alert	string	done	
+/api/convert/prometheus/config/v1/rules/{namespace}/{group}	rules[].annotations	object	done	
+/api/convert/prometheus/config/v1/rules/{namespace}/{group}	rules[].expr	string	done	
+/api/convert/prometheus/config/v1/rules/{namespace}/{group}	rules[].for	string	done	
+/api/convert/prometheus/config/v1/rules/{namespace}/{group}	rules[].keep_firing_for	string	done	
+/api/convert/prometheus/config/v1/rules/{namespace}/{group}	rules[].labels	object	done	
+/api/convert/prometheus/config/v1/rules/{namespace}/{group}	rules[].record	string	done	
+/api/dashboard/snapshots	[].created	string	done	
+/api/dashboard/snapshots	[].expires	string	done	
+/api/dashboard/snapshots	[].external	boolean	done	
+/api/dashboard/snapshots	[].externalUrl	string	done	
+/api/dashboard/snapshots	[].key	string	done	
+/api/dashboard/snapshots	[].name	string	done	
+/api/dashboard/snapshots	[].updated	string	done	
+/api/dashboards/home	dashboard	object	done	
+/api/dashboards/home	meta	object	done	
+/api/dashboards/home	meta.annotationsPermissions	object	done	
+/api/dashboards/home	meta.annotationsPermissions.dashboard	object	done	
+/api/dashboards/home	meta.annotationsPermissions.dashboard.canAdd	boolean	done	
+/api/dashboards/home	meta.annotationsPermissions.dashboard.canDelete	boolean	done	
+/api/dashboards/home	meta.annotationsPermissions.dashboard.canEdit	boolean	done	
+/api/dashboards/home	meta.apiVersion	string	done	
+/api/dashboards/home	meta.canAdmin	boolean	done	
+/api/dashboards/home	meta.canDelete	boolean	done	
+/api/dashboards/home	meta.canEdit	boolean	done	
+/api/dashboards/home	meta.canSave	boolean	done	
+/api/dashboards/home	meta.canStar	boolean	done	
+/api/dashboards/home	meta.created	string	done	
+/api/dashboards/home	meta.createdBy	string	done	
+/api/dashboards/home	meta.expires	string	done	
+/api/dashboards/home	meta.folderId	integer	done	
+/api/dashboards/home	meta.folderTitle	string	done	
+/api/dashboards/home	meta.folderUid	string	done	
+/api/dashboards/home	meta.folderUrl	string	done	
+/api/dashboards/home	meta.hasAcl	boolean	done	
+/api/dashboards/home	meta.isFolder	boolean	done	
+/api/dashboards/home	meta.isSnapshot	boolean	done	
+/api/dashboards/home	meta.provisioned	boolean	done	
+/api/dashboards/home	meta.provisionedExternalId	string	done	
+/api/dashboards/home	meta.publicDashboardEnabled	boolean	done	
+/api/dashboards/home	meta.slug	string	done	
+/api/dashboards/home	meta.type	string	done	
+/api/dashboards/home	meta.updated	string	done	
+/api/dashboards/home	meta.updatedBy	string	done	
+/api/dashboards/home	meta.url	string	done	
+/api/dashboards/home	meta.version	integer	done	
+/api/dashboards/home	redirectUri	string	done	
+/api/dashboards/public-dashboards	page	integer	done	
+/api/dashboards/public-dashboards	perPage	integer	done	
+/api/dashboards/public-dashboards	publicDashboards	array	done	
+/api/dashboards/public-dashboards	publicDashboards[].accessToken	string	done	
+/api/dashboards/public-dashboards	publicDashboards[].dashboardUid	string	done	
+/api/dashboards/public-dashboards	publicDashboards[].isEnabled	boolean	done	
+/api/dashboards/public-dashboards	publicDashboards[].slug	string	done	
+/api/dashboards/public-dashboards	publicDashboards[].title	string	done	
+/api/dashboards/public-dashboards	publicDashboards[].uid	string	done	
+/api/dashboards/public-dashboards	totalCount	integer	done	
+/api/dashboards/tags	[].count	integer	done	
+/api/dashboards/tags	[].term	string	done	
+/api/dashboards/uid/{uid}/public-dashboards	accessToken	string	done	
+/api/dashboards/uid/{uid}/public-dashboards	annotationsEnabled	boolean	done	
+/api/dashboards/uid/{uid}/public-dashboards	createdAt	string	done	
+/api/dashboards/uid/{uid}/public-dashboards	createdBy	integer	done	
+/api/dashboards/uid/{uid}/public-dashboards	dashboardUid	string	done	
+/api/dashboards/uid/{uid}/public-dashboards	isEnabled	boolean	done	
+/api/dashboards/uid/{uid}/public-dashboards	recipients	array	done	
+/api/dashboards/uid/{uid}/public-dashboards	recipients[].recipient	string	done	
+/api/dashboards/uid/{uid}/public-dashboards	recipients[].uid	string	done	
+/api/dashboards/uid/{uid}/public-dashboards	share	string	done	
+/api/dashboards/uid/{uid}/public-dashboards	timeSelectionEnabled	boolean	done	
+/api/dashboards/uid/{uid}/public-dashboards	uid	string	done	
+/api/dashboards/uid/{uid}/public-dashboards	updatedAt	string	done	
+/api/dashboards/uid/{uid}/public-dashboards	updatedBy	integer	done	
+/api/dashboards/uid/{uid}	dashboard	object	done	
+/api/dashboards/uid/{uid}	meta	object	done	
+/api/dashboards/uid/{uid}	meta.annotationsPermissions	object	done	
+/api/dashboards/uid/{uid}	meta.annotationsPermissions.dashboard	object	done	
+/api/dashboards/uid/{uid}	meta.annotationsPermissions.dashboard.canAdd	boolean	done	
+/api/dashboards/uid/{uid}	meta.annotationsPermissions.dashboard.canDelete	boolean	done	
+/api/dashboards/uid/{uid}	meta.annotationsPermissions.dashboard.canEdit	boolean	done	
+/api/dashboards/uid/{uid}	meta.apiVersion	string	done	
+/api/dashboards/uid/{uid}	meta.canAdmin	boolean	done	
+/api/dashboards/uid/{uid}	meta.canDelete	boolean	done	
+/api/dashboards/uid/{uid}	meta.canEdit	boolean	done	
+/api/dashboards/uid/{uid}	meta.canSave	boolean	done	
+/api/dashboards/uid/{uid}	meta.canStar	boolean	done	
+/api/dashboards/uid/{uid}	meta.created	string	done	
+/api/dashboards/uid/{uid}	meta.createdBy	string	done	
+/api/dashboards/uid/{uid}	meta.expires	string	done	
+/api/dashboards/uid/{uid}	meta.folderId	integer	done	
+/api/dashboards/uid/{uid}	meta.folderTitle	string	done	
+/api/dashboards/uid/{uid}	meta.folderUid	string	done	
+/api/dashboards/uid/{uid}	meta.folderUrl	string	done	
+/api/dashboards/uid/{uid}	meta.hasAcl	boolean	done	
+/api/dashboards/uid/{uid}	meta.isFolder	boolean	done	
+/api/dashboards/uid/{uid}	meta.isSnapshot	boolean	done	
+/api/dashboards/uid/{uid}	meta.provisioned	boolean	done	
+/api/dashboards/uid/{uid}	meta.provisionedExternalId	string	done	
+/api/dashboards/uid/{uid}	meta.publicDashboardEnabled	boolean	done	
+/api/dashboards/uid/{uid}	meta.slug	string	done	
+/api/dashboards/uid/{uid}	meta.type	string	done	
+/api/dashboards/uid/{uid}	meta.updated	string	done	
+/api/dashboards/uid/{uid}	meta.updatedBy	string	done	
+/api/dashboards/uid/{uid}	meta.url	string	done	
+/api/dashboards/uid/{uid}	meta.version	integer	done	
+/api/dashboards/uid/{uid}/permissions	[].created	string	done	
+/api/dashboards/uid/{uid}/permissions	[].dashboardId	integer	done	
+/api/dashboards/uid/{uid}/permissions	[].folderId	integer	done	
+/api/dashboards/uid/{uid}/permissions	[].folderUid	string	done	
+/api/dashboards/uid/{uid}/permissions	[].inherited	boolean	done	
+/api/dashboards/uid/{uid}/permissions	[].isFolder	boolean	done	
+/api/dashboards/uid/{uid}/permissions	[].permission	integer	done	
+/api/dashboards/uid/{uid}/permissions	[].permissionName	string	done	
+/api/dashboards/uid/{uid}/permissions	[].role	string	done	
+/api/dashboards/uid/{uid}/permissions	[].slug	string	done	
+/api/dashboards/uid/{uid}/permissions	[].team	string	done	
+/api/dashboards/uid/{uid}/permissions	[].teamAvatarUrl	string	done	
+/api/dashboards/uid/{uid}/permissions	[].teamEmail	string	done	
+/api/dashboards/uid/{uid}/permissions	[].teamId	integer	done	
+/api/dashboards/uid/{uid}/permissions	[].teamUid	string	done	
+/api/dashboards/uid/{uid}/permissions	[].title	string	done	
+/api/dashboards/uid/{uid}/permissions	[].uid	string	done	
+/api/dashboards/uid/{uid}/permissions	[].updated	string	done	
+/api/dashboards/uid/{uid}/permissions	[].url	string	done	
+/api/dashboards/uid/{uid}/permissions	[].userAvatarUrl	string	done	
+/api/dashboards/uid/{uid}/permissions	[].userEmail	string	done	
+/api/dashboards/uid/{uid}/permissions	[].userId	integer	done	
+/api/dashboards/uid/{uid}/permissions	[].userLogin	string	done	
+/api/dashboards/uid/{uid}/permissions	[].userUid	string	done	
+/api/dashboards/uid/{uid}/versions	continueToken	string	done	
+/api/dashboards/uid/{uid}/versions	versions	array	done	
+/api/dashboards/uid/{uid}/versions	versions[].created	string	done	
+/api/dashboards/uid/{uid}/versions	versions[].createdBy	string	done	
+/api/dashboards/uid/{uid}/versions	versions[].dashboardId	integer	done	
+/api/dashboards/uid/{uid}/versions	versions[].data	object	done	
+/api/dashboards/uid/{uid}/versions	versions[].id	integer	done	
+/api/dashboards/uid/{uid}/versions	versions[].message	string	done	
+/api/dashboards/uid/{uid}/versions	versions[].parentVersion	integer	done	
+/api/dashboards/uid/{uid}/versions	versions[].restoredFrom	integer	done	
+/api/dashboards/uid/{uid}/versions	versions[].uid	string	done	
+/api/dashboards/uid/{uid}/versions	versions[].version	integer	done	
+/api/dashboards/uid/{uid}/versions/{version}	created	string	done	
+/api/dashboards/uid/{uid}/versions/{version}	createdBy	string	done	
+/api/dashboards/uid/{uid}/versions/{version}	dashboardId	integer	done	
+/api/dashboards/uid/{uid}/versions/{version}	data	object	done	
+/api/dashboards/uid/{uid}/versions/{version}	id	integer	done	
+/api/dashboards/uid/{uid}/versions/{version}	message	string	done	
+/api/dashboards/uid/{uid}/versions/{version}	parentVersion	integer	done	
+/api/dashboards/uid/{uid}/versions/{version}	restoredFrom	integer	done	
+/api/dashboards/uid/{uid}/versions/{version}	uid	string	done	
+/api/dashboards/uid/{uid}/versions/{version}	version	integer	done	
+/api/dashboards/variables/shared-clusters	clusters	array	done	
+/api/dashboards/variables/shared-clusters	clusters[].conflictReason	string	done	
+/api/dashboards/variables/shared-clusters	clusters[].count	integer	done	
+/api/dashboards/variables/shared-clusters	clusters[].fingerprint	string	done	
+/api/dashboards/variables/shared-clusters	clusters[].folderUID	string	done	
+/api/dashboards/variables/shared-clusters	clusters[].id	string	done	
+/api/dashboards/variables/shared-clusters	clusters[].kind	string	done	
+/api/dashboards/variables/shared-clusters	clusters[].name	string	done	
+/api/dashboards/variables/shared-clusters	clusters[].nameConflict	boolean	done	
+/api/dashboards/variables/shared-clusters	clusters[].noWritableDashboards	boolean	done	
+/api/dashboards/variables/shared-clusters	clusters[].promoted	boolean	done	
+/api/dashboards/variables/shared-clusters	clusters[].scope	string	done	
+/api/dashboards/variables/shared-clusters	clusters[].spec	any	done	
+/api/dashboards/variables/shared-clusters	dashboards	integer	done	
+/api/dashboards/variables/shared-clusters	error	string	done	
+/api/dashboards/variables/shared-clusters	progress	integer	done	
+/api/dashboards/variables/shared-clusters	scannedAt	string	done	
+/api/dashboards/variables/shared-clusters	startedAt	string	done	
+/api/dashboards/variables/shared-clusters	status	string	done	
+/api/dashboards/variables/shared-clusters	totalClusters	integer	done	
+/api/dashboards/variables/shared-clusters	truncated	boolean	done	
+/api/dashboards/variables/shared-clusters/occurrences	id	string	done	
+/api/dashboards/variables/shared-clusters/occurrences	occurrences	array	done	
+/api/dashboards/variables/shared-clusters/occurrences	occurrences[].dashboardUID	string	done	
+/api/dashboards/variables/shared-clusters/occurrences	occurrences[].folderUID	string	done	
+/api/dashboards/variables/shared-clusters/occurrences	occurrences[].markedReadOnly	boolean	done	
+/api/dashboards/variables/shared-clusters/occurrences	occurrences[].skipReason	string	done	
+/api/dashboards/variables/shared-clusters/occurrences	occurrences[].storedVersion	string	done	
+/api/dashboards/variables/shared-clusters/occurrences	occurrences[].title	string	done	
+/api/dashboards/variables/shared-clusters/occurrences	occurrences[].writable	boolean	done	
+/api/datasources	[].access	string	done	
+/api/datasources	[].basicAuth	boolean	done	
+/api/datasources	[].database	string	done	
+/api/datasources	[].id	integer	done	
+/api/datasources	[].isDefault	boolean	done	
+/api/datasources	[].jsonData	object	done	
+/api/datasources	[].name	string	done	
+/api/datasources	[].orgId	integer	done	
+/api/datasources	[].readOnly	boolean	done	
+/api/datasources	[].type	string	done	
+/api/datasources	[].typeLogoUrl	string	done	
+/api/datasources	[].typeName	string	done	
+/api/datasources	[].uid	string	done	
+/api/datasources	[].url	string	done	
+/api/datasources	[].user	string	done	
+/api/datasources/correlations	[].config	object	done	
+/api/datasources/correlations	[].config.field	string	done	
+/api/datasources/correlations	[].config.target	object	done	
+/api/datasources/correlations	[].config.transformations	array	done	
+/api/datasources/correlations	[].config.transformations[].expression	string	done	
+/api/datasources/correlations	[].config.transformations[].field	string	done	
+/api/datasources/correlations	[].config.transformations[].mapValue	string	done	
+/api/datasources/correlations	[].config.transformations[].type	string	done	
+/api/datasources/correlations	[].config.type	string	done	
+/api/datasources/correlations	[].description	string	done	
+/api/datasources/correlations	[].label	string	done	
+/api/datasources/correlations	[].orgId	integer	done	
+/api/datasources/correlations	[].provisioned	boolean	done	
+/api/datasources/correlations	[].sourceUID	string	done	
+/api/datasources/correlations	[].targetUID	string	done	
+/api/datasources/correlations	[].type	string	done	
+/api/datasources/correlations	[].uid	string	done	
+/api/datasources/id/{name}	id	integer	done	
+/api/datasources/name/{name}	access	string	done	
+/api/datasources/name/{name}	accessControl	object	done	
+/api/datasources/name/{name}	basicAuth	boolean	done	
+/api/datasources/name/{name}	basicAuthUser	string	done	
+/api/datasources/name/{name}	database	string	done	
+/api/datasources/name/{name}	id	integer	done	
+/api/datasources/name/{name}	isDefault	boolean	done	
+/api/datasources/name/{name}	jsonData	object	done	
+/api/datasources/name/{name}	name	string	done	
+/api/datasources/name/{name}	orgId	integer	done	
+/api/datasources/name/{name}	readOnly	boolean	done	
+/api/datasources/name/{name}	secureJsonFields	object	done	
+/api/datasources/name/{name}	type	string	done	
+/api/datasources/name/{name}	typeLogoUrl	string	done	
+/api/datasources/name/{name}	uid	string	done	
+/api/datasources/name/{name}	url	string	done	
+/api/datasources/name/{name}	user	string	done	
+/api/datasources/name/{name}	version	integer	done	
+/api/datasources/name/{name}	withCredentials	boolean	done	
+/api/datasources/uid/{uid}/correlations	[].config	object	done	
+/api/datasources/uid/{uid}/correlations	[].config.field	string	done	
+/api/datasources/uid/{uid}/correlations	[].config.target	object	done	
+/api/datasources/uid/{uid}/correlations	[].config.transformations	array	done	
+/api/datasources/uid/{uid}/correlations	[].config.transformations[].expression	string	done	
+/api/datasources/uid/{uid}/correlations	[].config.transformations[].field	string	done	
+/api/datasources/uid/{uid}/correlations	[].config.transformations[].mapValue	string	done	
+/api/datasources/uid/{uid}/correlations	[].config.transformations[].type	string	done	
+/api/datasources/uid/{uid}/correlations	[].config.type	string	done	
+/api/datasources/uid/{uid}/correlations	[].description	string	done	
+/api/datasources/uid/{uid}/correlations	[].label	string	done	
+/api/datasources/uid/{uid}/correlations	[].orgId	integer	done	
+/api/datasources/uid/{uid}/correlations	[].provisioned	boolean	done	
+/api/datasources/uid/{uid}/correlations	[].sourceUID	string	done	
+/api/datasources/uid/{uid}/correlations	[].targetUID	string	done	
+/api/datasources/uid/{uid}/correlations	[].type	string	done	
+/api/datasources/uid/{uid}/correlations	[].uid	string	done	
+/api/datasources/uid/{uid}/correlations/{correlation}	config	object	done	
+/api/datasources/uid/{uid}/correlations/{correlation}	config.field	string	done	
+/api/datasources/uid/{uid}/correlations/{correlation}	config.target	object	done	
+/api/datasources/uid/{uid}/correlations/{correlation}	config.transformations	array	done	
+/api/datasources/uid/{uid}/correlations/{correlation}	config.transformations[].expression	string	done	
+/api/datasources/uid/{uid}/correlations/{correlation}	config.transformations[].field	string	done	
+/api/datasources/uid/{uid}/correlations/{correlation}	config.transformations[].mapValue	string	done	
+/api/datasources/uid/{uid}/correlations/{correlation}	config.transformations[].type	string	done	
+/api/datasources/uid/{uid}/correlations/{correlation}	config.type	string	done	
+/api/datasources/uid/{uid}/correlations/{correlation}	description	string	done	
+/api/datasources/uid/{uid}/correlations/{correlation}	label	string	done	
+/api/datasources/uid/{uid}/correlations/{correlation}	orgId	integer	done	
+/api/datasources/uid/{uid}/correlations/{correlation}	provisioned	boolean	done	
+/api/datasources/uid/{uid}/correlations/{correlation}	sourceUID	string	done	
+/api/datasources/uid/{uid}/correlations/{correlation}	targetUID	string	done	
+/api/datasources/uid/{uid}/correlations/{correlation}	type	string	done	
+/api/datasources/uid/{uid}/correlations/{correlation}	uid	string	done	
+/api/datasources/uid/{uid}	access	string	done	
+/api/datasources/uid/{uid}	accessControl	object	done	
+/api/datasources/uid/{uid}	basicAuth	boolean	done	
+/api/datasources/uid/{uid}	basicAuthUser	string	done	
+/api/datasources/uid/{uid}	database	string	done	
+/api/datasources/uid/{uid}	id	integer	done	
+/api/datasources/uid/{uid}	isDefault	boolean	done	
+/api/datasources/uid/{uid}	jsonData	object	done	
+/api/datasources/uid/{uid}	name	string	done	
+/api/datasources/uid/{uid}	orgId	integer	done	
+/api/datasources/uid/{uid}	readOnly	boolean	done	
+/api/datasources/uid/{uid}	secureJsonFields	object	done	
+/api/datasources/uid/{uid}	type	string	done	
+/api/datasources/uid/{uid}	typeLogoUrl	string	done	
+/api/datasources/uid/{uid}	uid	string	done	
+/api/datasources/uid/{uid}	url	string	done	
+/api/datasources/uid/{uid}	user	string	done	
+/api/datasources/uid/{uid}	version	integer	done	
+/api/datasources/uid/{uid}	withCredentials	boolean	done	
+/api/datasources/uid/{uid}/health	message	string	done	
+/api/datasources/uid/{uid}/lbac/teams	rules	array	done	
+/api/datasources/uid/{uid}/lbac/teams	rules[].rules	array	done	
+/api/datasources/uid/{uid}/lbac/teams	rules[].teamId	string	done	
+/api/datasources/uid/{uid}/lbac/teams	rules[].teamUid	string	done	
+/api/datasources/uid/{uid}/resources/{*path}	message	string	done	
+/api/datasources/{uid}/cache	created	string	done	
+/api/datasources/{uid}/cache	dataSourceID	integer	done	
+/api/datasources/{uid}/cache	dataSourceUID	string	done	
+/api/datasources/{uid}/cache	defaultTTLMs	integer	done	
+/api/datasources/{uid}/cache	enabled	boolean	done	
+/api/datasources/{uid}/cache	message	string	done	
+/api/datasources/{uid}/cache	ttlQueriesMs	integer	done	
+/api/datasources/{uid}/cache	ttlResourcesMs	integer	done	
+/api/datasources/{uid}/cache	updated	string	done	
+/api/datasources/{uid}/cache	useDefaultTTL	boolean	done	
+/api/folders	[].id	integer	done	
+/api/folders	[].managedBy	string	done	
+/api/folders	[].parentUid	string	done	
+/api/folders	[].title	string	done	
+/api/folders	[].uid	string	done	
+/api/folders/{uid}	accessControl	object	done	
+/api/folders/{uid}	canAdmin	boolean	done	
+/api/folders/{uid}	canDelete	boolean	done	
+/api/folders/{uid}	canEdit	boolean	done	
+/api/folders/{uid}	canSave	boolean	done	
+/api/folders/{uid}	created	string	done	
+/api/folders/{uid}	createdBy	string	done	
+/api/folders/{uid}	hasAcl	boolean	done	
+/api/folders/{uid}	id	integer	done	
+/api/folders/{uid}	managedBy	string	done	
+/api/folders/{uid}	orgId	integer	done	
+/api/folders/{uid}	parentUid	string	done	
+/api/folders/{uid}	parents	array	done	
+/api/folders/{uid}	title	string	done	
+/api/folders/{uid}	uid	string	done	
+/api/folders/{uid}	updated	string	done	
+/api/folders/{uid}	updatedBy	string	done	
+/api/folders/{uid}	url	string	done	
+/api/folders/{uid}	version	integer	done	
+/api/folders/{uid}/permissions	[].created	string	done	
+/api/folders/{uid}/permissions	[].dashboardId	integer	done	
+/api/folders/{uid}/permissions	[].folderId	integer	done	
+/api/folders/{uid}/permissions	[].folderUid	string	done	
+/api/folders/{uid}/permissions	[].inherited	boolean	done	
+/api/folders/{uid}/permissions	[].isFolder	boolean	done	
+/api/folders/{uid}/permissions	[].permission	integer	done	
+/api/folders/{uid}/permissions	[].permissionName	string	done	
+/api/folders/{uid}/permissions	[].role	string	done	
+/api/folders/{uid}/permissions	[].slug	string	done	
+/api/folders/{uid}/permissions	[].team	string	done	
+/api/folders/{uid}/permissions	[].teamAvatarUrl	string	done	
+/api/folders/{uid}/permissions	[].teamEmail	string	done	
+/api/folders/{uid}/permissions	[].teamId	integer	done	
+/api/folders/{uid}/permissions	[].teamUid	string	done	
+/api/folders/{uid}/permissions	[].title	string	done	
+/api/folders/{uid}/permissions	[].uid	string	done	
+/api/folders/{uid}/permissions	[].updated	string	done	
+/api/folders/{uid}/permissions	[].url	string	done	
+/api/folders/{uid}/permissions	[].userAvatarUrl	string	done	
+/api/folders/{uid}/permissions	[].userEmail	string	done	
+/api/folders/{uid}/permissions	[].userId	integer	done	
+/api/folders/{uid}/permissions	[].userLogin	string	done	
+/api/folders/{uid}/permissions	[].userUid	string	done	
+/api/health	apiserver	string	n/a	names a part Zenith has not, a separate API server or an Enterprise build
+/api/health	commit	string	done	
+/api/health	database	string	done	
+/api/health	enterpriseCommit	string	n/a	names a part Zenith has not, a separate API server or an Enterprise build
+/api/health	version	string	done	
+/api/library-elements	result	object	done	
+/api/library-elements	result.elements	array	done	
+/api/library-elements	result.elements[].description	string	done	
+/api/library-elements	result.elements[].folderId	integer	done	
+/api/library-elements	result.elements[].folderUid	string	done	
+/api/library-elements	result.elements[].id	integer	done	
+/api/library-elements	result.elements[].kind	integer	done	
+/api/library-elements	result.elements[].meta	object	done	
+/api/library-elements	result.elements[].meta.connectedDashboards	integer	done	
+/api/library-elements	result.elements[].meta.created	string	done	
+/api/library-elements	result.elements[].meta.createdBy	object	done	
+/api/library-elements	result.elements[].meta.folderName	string	done	
+/api/library-elements	result.elements[].meta.folderUid	string	done	
+/api/library-elements	result.elements[].meta.updated	string	done	
+/api/library-elements	result.elements[].meta.updatedBy	object	done	
+/api/library-elements	result.elements[].model	any	done	
+/api/library-elements	result.elements[].name	string	done	
+/api/library-elements	result.elements[].orgId	integer	done	
+/api/library-elements	result.elements[].schemaVersion	integer	done	
+/api/library-elements	result.elements[].type	string	done	
+/api/library-elements	result.elements[].uid	string	done	
+/api/library-elements	result.elements[].version	integer	done	
+/api/library-elements	result.page	integer	done	
+/api/library-elements	result.perPage	integer	done	
+/api/library-elements	result.totalCount	integer	done	
+/api/library-elements/name/{name}	result	array	done	
+/api/library-elements/name/{name}	result[].description	string	done	
+/api/library-elements/name/{name}	result[].folderId	integer	done	
+/api/library-elements/name/{name}	result[].folderUid	string	done	
+/api/library-elements/name/{name}	result[].id	integer	done	
+/api/library-elements/name/{name}	result[].kind	integer	done	
+/api/library-elements/name/{name}	result[].meta	object	done	
+/api/library-elements/name/{name}	result[].meta.connectedDashboards	integer	done	
+/api/library-elements/name/{name}	result[].meta.created	string	done	
+/api/library-elements/name/{name}	result[].meta.createdBy	object	done	
+/api/library-elements/name/{name}	result[].meta.createdBy.avatarUrl	string	done	
+/api/library-elements/name/{name}	result[].meta.createdBy.id	integer	done	
+/api/library-elements/name/{name}	result[].meta.createdBy.name	string	done	
+/api/library-elements/name/{name}	result[].meta.folderName	string	done	
+/api/library-elements/name/{name}	result[].meta.folderUid	string	done	
+/api/library-elements/name/{name}	result[].meta.updated	string	done	
+/api/library-elements/name/{name}	result[].meta.updatedBy	object	done	
+/api/library-elements/name/{name}	result[].meta.updatedBy.avatarUrl	string	done	
+/api/library-elements/name/{name}	result[].meta.updatedBy.id	integer	done	
+/api/library-elements/name/{name}	result[].meta.updatedBy.name	string	done	
+/api/library-elements/name/{name}	result[].model	any	done	
+/api/library-elements/name/{name}	result[].name	string	done	
+/api/library-elements/name/{name}	result[].orgId	integer	done	
+/api/library-elements/name/{name}	result[].schemaVersion	integer	done	
+/api/library-elements/name/{name}	result[].type	string	done	
+/api/library-elements/name/{name}	result[].uid	string	done	
+/api/library-elements/name/{name}	result[].version	integer	done	
+/api/library-elements/{uid}	result	object	done	
+/api/library-elements/{uid}	result.description	string	done	
+/api/library-elements/{uid}	result.folderId	integer	done	
+/api/library-elements/{uid}	result.folderUid	string	done	
+/api/library-elements/{uid}	result.id	integer	done	
+/api/library-elements/{uid}	result.kind	integer	done	
+/api/library-elements/{uid}	result.meta	object	done	
+/api/library-elements/{uid}	result.meta.connectedDashboards	integer	done	
+/api/library-elements/{uid}	result.meta.created	string	done	
+/api/library-elements/{uid}	result.meta.createdBy	object	done	
+/api/library-elements/{uid}	result.meta.createdBy.avatarUrl	string	done	
+/api/library-elements/{uid}	result.meta.createdBy.id	integer	done	
+/api/library-elements/{uid}	result.meta.createdBy.name	string	done	
+/api/library-elements/{uid}	result.meta.folderName	string	done	
+/api/library-elements/{uid}	result.meta.folderUid	string	done	
+/api/library-elements/{uid}	result.meta.updated	string	done	
+/api/library-elements/{uid}	result.meta.updatedBy	object	done	
+/api/library-elements/{uid}	result.meta.updatedBy.avatarUrl	string	done	
+/api/library-elements/{uid}	result.meta.updatedBy.id	integer	done	
+/api/library-elements/{uid}	result.meta.updatedBy.name	string	done	
+/api/library-elements/{uid}	result.model	any	done	
+/api/library-elements/{uid}	result.name	string	done	
+/api/library-elements/{uid}	result.orgId	integer	done	
+/api/library-elements/{uid}	result.schemaVersion	integer	done	
+/api/library-elements/{uid}	result.type	string	done	
+/api/library-elements/{uid}	result.uid	string	done	
+/api/library-elements/{uid}	result.version	integer	done	
+/api/library-elements/{uid}/connections/	result	array	done	
+/api/library-elements/{uid}/connections/	result[].connectionId	integer	done	
+/api/library-elements/{uid}/connections/	result[].connectionUid	string	done	
+/api/library-elements/{uid}/connections/	result[].created	string	done	
+/api/library-elements/{uid}/connections/	result[].createdBy	object	done	
+/api/library-elements/{uid}/connections/	result[].createdBy.avatarUrl	string	done	
+/api/library-elements/{uid}/connections/	result[].createdBy.id	integer	done	
+/api/library-elements/{uid}/connections/	result[].createdBy.name	string	done	
+/api/library-elements/{uid}/connections/	result[].elementId	integer	done	
+/api/library-elements/{uid}/connections/	result[].id	integer	done	
+/api/library-elements/{uid}/connections/	result[].kind	integer	done	
+/api/org	address	object	done	
+/api/org	address.address1	string	done	
+/api/org	address.address2	string	done	
+/api/org	address.city	string	done	
+/api/org	address.country	string	done	
+/api/org	address.state	string	done	
+/api/org	address.zipCode	string	done	
+/api/org	id	integer	done	
+/api/org	name	string	done	
+/api/org/preferences	homeDashboardUID	string	done	
+/api/org/preferences	homeURL	string	done	
+/api/org/preferences	language	string	done	
+/api/org/preferences	navbar	object	done	
+/api/org/preferences	navbar.bookmarkUrls	array	done	
+/api/org/preferences	queryHistory	object	done	
+/api/org/preferences	queryHistory.homeTab	string	done	
+/api/org/preferences	theme	string	done	
+/api/org/preferences	timezone	string	done	
+/api/org/preferences	weekStart	string	done	
+/api/org/quotas	[].limit	integer	done	
+/api/org/quotas	[].org_id	integer	done	
+/api/org/quotas	[].target	string	done	
+/api/org/quotas	[].used	integer	done	
+/api/org/quotas	[].user_id	integer	done	
+/api/org/users	[].accessControl	object	done	
+/api/org/users	[].authLabels	array	done	
+/api/org/users	[].avatarUrl	string	done	
+/api/org/users	[].created	string	done	
+/api/org/users	[].email	string	done	
+/api/org/users	[].isDisabled	boolean	done	
+/api/org/users	[].isExternallySynced	boolean	done	
+/api/org/users	[].isProvisioned	boolean	done	
+/api/org/users	[].lastSeenAt	string	done	
+/api/org/users	[].lastSeenAtAge	string	done	
+/api/org/users	[].login	string	done	
+/api/org/users	[].name	string	done	
+/api/org/users	[].orgId	integer	done	
+/api/org/users	[].role	string	done	
+/api/org/users	[].uid	string	done	
+/api/org/users	[].userId	integer	done	
+/api/org/users/lookup	[].avatarUrl	string	done	
+/api/org/users/lookup	[].login	string	done	
+/api/org/users/lookup	[].uid	string	done	
+/api/org/users/lookup	[].userId	integer	done	
+/api/orgs	[].id	integer	done	
+/api/orgs	[].name	string	done	
+/api/orgs/name/{name}	address	object	done	
+/api/orgs/name/{name}	address.address1	string	done	
+/api/orgs/name/{name}	address.address2	string	done	
+/api/orgs/name/{name}	address.city	string	done	
+/api/orgs/name/{name}	address.country	string	done	
+/api/orgs/name/{name}	address.state	string	done	
+/api/orgs/name/{name}	address.zipCode	string	done	
+/api/orgs/name/{name}	id	integer	done	
+/api/orgs/name/{name}	name	string	done	
+/api/orgs/{org_id}	address	object	done	
+/api/orgs/{org_id}	address.address1	string	done	
+/api/orgs/{org_id}	address.address2	string	done	
+/api/orgs/{org_id}	address.city	string	done	
+/api/orgs/{org_id}	address.country	string	done	
+/api/orgs/{org_id}	address.state	string	done	
+/api/orgs/{org_id}	address.zipCode	string	done	
+/api/orgs/{org_id}	id	integer	done	
+/api/orgs/{org_id}	name	string	done	
+/api/orgs/{org_id}/quotas	[].limit	integer	done	
+/api/orgs/{org_id}/quotas	[].org_id	integer	done	
+/api/orgs/{org_id}/quotas	[].target	string	done	
+/api/orgs/{org_id}/quotas	[].used	integer	done	
+/api/orgs/{org_id}/quotas	[].user_id	integer	done	
+/api/orgs/{org_id}/users	[].accessControl	object	done	
+/api/orgs/{org_id}/users	[].authLabels	array	done	
+/api/orgs/{org_id}/users	[].avatarUrl	string	done	
+/api/orgs/{org_id}/users	[].created	string	done	
+/api/orgs/{org_id}/users	[].email	string	done	
+/api/orgs/{org_id}/users	[].isDisabled	boolean	done	
+/api/orgs/{org_id}/users	[].isExternallySynced	boolean	done	
+/api/orgs/{org_id}/users	[].isProvisioned	boolean	done	
+/api/orgs/{org_id}/users	[].lastSeenAt	string	done	
+/api/orgs/{org_id}/users	[].lastSeenAtAge	string	done	
+/api/orgs/{org_id}/users	[].login	string	done	
+/api/orgs/{org_id}/users	[].name	string	done	
+/api/orgs/{org_id}/users	[].orgId	integer	done	
+/api/orgs/{org_id}/users	[].role	string	done	
+/api/orgs/{org_id}/users	[].uid	string	done	
+/api/orgs/{org_id}/users	[].userId	integer	done	
+/api/orgs/{org_id}/users/search	orgUsers	array	done	
+/api/orgs/{org_id}/users/search	orgUsers[].accessControl	object	done	
+/api/orgs/{org_id}/users/search	orgUsers[].authLabels	array	done	
+/api/orgs/{org_id}/users/search	orgUsers[].avatarUrl	string	done	
+/api/orgs/{org_id}/users/search	orgUsers[].created	string	done	
+/api/orgs/{org_id}/users/search	orgUsers[].email	string	done	
+/api/orgs/{org_id}/users/search	orgUsers[].isDisabled	boolean	done	
+/api/orgs/{org_id}/users/search	orgUsers[].isExternallySynced	boolean	done	
+/api/orgs/{org_id}/users/search	orgUsers[].isProvisioned	boolean	done	
+/api/orgs/{org_id}/users/search	orgUsers[].lastSeenAt	string	done	
+/api/orgs/{org_id}/users/search	orgUsers[].lastSeenAtAge	string	done	
+/api/orgs/{org_id}/users/search	orgUsers[].login	string	done	
+/api/orgs/{org_id}/users/search	orgUsers[].name	string	done	
+/api/orgs/{org_id}/users/search	orgUsers[].orgId	integer	done	
+/api/orgs/{org_id}/users/search	orgUsers[].role	string	done	
+/api/orgs/{org_id}/users/search	orgUsers[].uid	string	done	
+/api/orgs/{org_id}/users/search	orgUsers[].userId	integer	done	
+/api/orgs/{org_id}/users/search	page	integer	done	
+/api/orgs/{org_id}/users/search	perPage	integer	done	
+/api/orgs/{org_id}/users/search	totalCount	integer	done	
+/api/playlists	[].id	integer	done	
+/api/playlists	[].interval	string	done	
+/api/playlists	[].name	string	done	
+/api/playlists	[].uid	string	done	
+/api/playlists/{uid}	interval	string	done	
+/api/playlists/{uid}	items	array	done	
+/api/playlists/{uid}	items[].title	string	done	
+/api/playlists/{uid}	items[].type	string	done	
+/api/playlists/{uid}	items[].value	string	done	
+/api/playlists/{uid}	name	string	done	
+/api/playlists/{uid}	uid	string	done	
+/api/playlists/{uid}/items	[].title	string	done	
+/api/playlists/{uid}/items	[].type	string	done	
+/api/playlists/{uid}/items	[].value	string	done	
+/api/public/dashboards/{token}	dashboard	object	done	
+/api/public/dashboards/{token}	meta	object	done	
+/api/public/dashboards/{token}	meta.annotationsPermissions	object	done	
+/api/public/dashboards/{token}	meta.annotationsPermissions.dashboard	object	done	
+/api/public/dashboards/{token}	meta.annotationsPermissions.dashboard.canAdd	boolean	done	
+/api/public/dashboards/{token}	meta.annotationsPermissions.dashboard.canDelete	boolean	done	
+/api/public/dashboards/{token}	meta.annotationsPermissions.dashboard.canEdit	boolean	done	
+/api/public/dashboards/{token}	meta.apiVersion	string	done	
+/api/public/dashboards/{token}	meta.canAdmin	boolean	done	
+/api/public/dashboards/{token}	meta.canDelete	boolean	done	
+/api/public/dashboards/{token}	meta.canEdit	boolean	done	
+/api/public/dashboards/{token}	meta.canSave	boolean	done	
+/api/public/dashboards/{token}	meta.canStar	boolean	done	
+/api/public/dashboards/{token}	meta.created	string	done	
+/api/public/dashboards/{token}	meta.createdBy	string	done	
+/api/public/dashboards/{token}	meta.expires	string	done	
+/api/public/dashboards/{token}	meta.folderId	integer	done	
+/api/public/dashboards/{token}	meta.folderTitle	string	done	
+/api/public/dashboards/{token}	meta.folderUid	string	done	
+/api/public/dashboards/{token}	meta.folderUrl	string	done	
+/api/public/dashboards/{token}	meta.hasAcl	boolean	done	
+/api/public/dashboards/{token}	meta.isFolder	boolean	done	
+/api/public/dashboards/{token}	meta.isSnapshot	boolean	done	
+/api/public/dashboards/{token}	meta.provisioned	boolean	done	
+/api/public/dashboards/{token}	meta.provisionedExternalId	string	done	
+/api/public/dashboards/{token}	meta.publicDashboardEnabled	boolean	done	
+/api/public/dashboards/{token}	meta.slug	string	done	
+/api/public/dashboards/{token}	meta.type	string	done	
+/api/public/dashboards/{token}	meta.updated	string	done	
+/api/public/dashboards/{token}	meta.updatedBy	string	done	
+/api/public/dashboards/{token}	meta.url	string	done	
+/api/public/dashboards/{token}	meta.version	integer	done	
+/api/public/dashboards/{token}/annotations	[].color	string	done	
+/api/public/dashboards/{token}/annotations	[].dashboardId	integer	done	
+/api/public/dashboards/{token}/annotations	[].dashboardUID	string	done	
+/api/public/dashboards/{token}/annotations	[].id	integer	done	
+/api/public/dashboards/{token}/annotations	[].isRegion	boolean	done	
+/api/public/dashboards/{token}/annotations	[].panelId	integer	done	
+/api/public/dashboards/{token}/annotations	[].source	object	done	
+/api/public/dashboards/{token}/annotations	[].source.builtIn	number	done	
+/api/public/dashboards/{token}/annotations	[].source.datasource	object	done	
+/api/public/dashboards/{token}/annotations	[].source.datasource.type	string	done	
+/api/public/dashboards/{token}/annotations	[].source.datasource.uid	string	done	
+/api/public/dashboards/{token}/annotations	[].source.enable	boolean	done	
+/api/public/dashboards/{token}/annotations	[].source.filter	object	done	
+/api/public/dashboards/{token}/annotations	[].source.filter.exclude	boolean	done	
+/api/public/dashboards/{token}/annotations	[].source.filter.ids	array	done	
+/api/public/dashboards/{token}/annotations	[].source.hide	boolean	done	
+/api/public/dashboards/{token}/annotations	[].source.iconColor	string	done	
+/api/public/dashboards/{token}/annotations	[].source.name	string	done	
+/api/public/dashboards/{token}/annotations	[].source.placement	string	done	
+/api/public/dashboards/{token}/annotations	[].source.target	object	done	
+/api/public/dashboards/{token}/annotations	[].source.target.limit	integer	done	
+/api/public/dashboards/{token}/annotations	[].source.target.matchAny	boolean	done	
+/api/public/dashboards/{token}/annotations	[].source.target.tags	array	done	
+/api/public/dashboards/{token}/annotations	[].source.target.type	string	done	
+/api/public/dashboards/{token}/annotations	[].source.type	string	done	
+/api/public/dashboards/{token}/annotations	[].tags	array	done	
+/api/public/dashboards/{token}/annotations	[].text	string	done	
+/api/public/dashboards/{token}/annotations	[].time	integer	done	
+/api/public/dashboards/{token}/annotations	[].timeEnd	integer	done	
+/api/query-history	result	object	done	
+/api/query-history	result.page	integer	done	
+/api/query-history	result.perPage	integer	done	
+/api/query-history	result.queryHistory	array	done	
+/api/query-history	result.queryHistory[].comment	string	done	
+/api/query-history	result.queryHistory[].createdAt	integer	done	
+/api/query-history	result.queryHistory[].createdBy	integer	done	
+/api/query-history	result.queryHistory[].datasourceUid	string	done	
+/api/query-history	result.queryHistory[].queries	array	done	
+/api/query-history	result.queryHistory[].starred	boolean	done	
+/api/query-history	result.queryHistory[].uid	string	done	
+/api/query-history	result.totalCount	integer	done	
+/api/reports	[].created	string	done	
+/api/reports	[].dashboards	array	done	
+/api/reports	[].dashboards[].dashboard	object	done	
+/api/reports	[].dashboards[].dashboard.id	integer	done	
+/api/reports	[].dashboards[].dashboard.name	string	done	
+/api/reports	[].dashboards[].dashboard.uid	string	done	
+/api/reports	[].dashboards[].reportVariables	any	done	
+/api/reports	[].dashboards[].timeRange	object	done	
+/api/reports	[].dashboards[].timeRange.from	string	done	
+/api/reports	[].dashboards[].timeRange.to	string	done	
+/api/reports	[].enableCsv	boolean	done	
+/api/reports	[].enableDashboardUrl	boolean	done	
+/api/reports	[].formats	array	done	
+/api/reports	[].id	integer	done	
+/api/reports	[].message	string	done	
+/api/reports	[].name	string	done	
+/api/reports	[].options	object	done	
+/api/reports	[].options.csvEncoding	string	done	
+/api/reports	[].options.layout	string	done	
+/api/reports	[].options.orientation	string	done	
+/api/reports	[].options.pdfCombineOneFile	boolean	done	
+/api/reports	[].options.pdfShowTemplateVariables	boolean	done	
+/api/reports	[].options.timeRange	object	done	
+/api/reports	[].options.timeRange.from	string	done	
+/api/reports	[].options.timeRange.to	string	done	
+/api/reports	[].orgId	integer	done	
+/api/reports	[].recipients	string	done	
+/api/reports	[].replyTo	string	done	
+/api/reports	[].scaleFactor	integer	done	
+/api/reports	[].schedule	object	done	
+/api/reports	[].schedule.dayOfMonth	string	done	
+/api/reports	[].schedule.endDate	string	done	
+/api/reports	[].schedule.frequency	string	done	
+/api/reports	[].schedule.intervalAmount	integer	done	
+/api/reports	[].schedule.intervalFrequency	string	done	
+/api/reports	[].schedule.startDate	string	done	
+/api/reports	[].schedule.timeZone	string	done	
+/api/reports	[].schedule.workdaysOnly	boolean	done	
+/api/reports	[].state	string	done	
+/api/reports	[].subject	string	done	
+/api/reports	[].uid	string	done	
+/api/reports	[].updated	string	done	
+/api/reports	[].urls	array	done	
+/api/reports	[].urls[].title	string	done	
+/api/reports	[].urls[].url	string	done	
+/api/reports	[].userId	integer	done	
+/api/reports/dashboards/{uid}	[].created	string	done	
+/api/reports/dashboards/{uid}	[].dashboards	array	done	
+/api/reports/dashboards/{uid}	[].dashboards[].dashboard	object	done	
+/api/reports/dashboards/{uid}	[].dashboards[].dashboard.id	integer	done	
+/api/reports/dashboards/{uid}	[].dashboards[].dashboard.name	string	done	
+/api/reports/dashboards/{uid}	[].dashboards[].dashboard.uid	string	done	
+/api/reports/dashboards/{uid}	[].dashboards[].reportVariables	any	done	
+/api/reports/dashboards/{uid}	[].dashboards[].timeRange	object	done	
+/api/reports/dashboards/{uid}	[].dashboards[].timeRange.from	string	done	
+/api/reports/dashboards/{uid}	[].dashboards[].timeRange.to	string	done	
+/api/reports/dashboards/{uid}	[].enableCsv	boolean	done	
+/api/reports/dashboards/{uid}	[].enableDashboardUrl	boolean	done	
+/api/reports/dashboards/{uid}	[].formats	array	done	
+/api/reports/dashboards/{uid}	[].id	integer	done	
+/api/reports/dashboards/{uid}	[].message	string	done	
+/api/reports/dashboards/{uid}	[].name	string	done	
+/api/reports/dashboards/{uid}	[].options	object	done	
+/api/reports/dashboards/{uid}	[].options.csvEncoding	string	done	
+/api/reports/dashboards/{uid}	[].options.layout	string	done	
+/api/reports/dashboards/{uid}	[].options.orientation	string	done	
+/api/reports/dashboards/{uid}	[].options.pdfCombineOneFile	boolean	done	
+/api/reports/dashboards/{uid}	[].options.pdfShowTemplateVariables	boolean	done	
+/api/reports/dashboards/{uid}	[].options.timeRange	object	done	
+/api/reports/dashboards/{uid}	[].options.timeRange.from	string	done	
+/api/reports/dashboards/{uid}	[].options.timeRange.to	string	done	
+/api/reports/dashboards/{uid}	[].orgId	integer	done	
+/api/reports/dashboards/{uid}	[].recipients	string	done	
+/api/reports/dashboards/{uid}	[].replyTo	string	done	
+/api/reports/dashboards/{uid}	[].scaleFactor	integer	done	
+/api/reports/dashboards/{uid}	[].schedule	object	done	
+/api/reports/dashboards/{uid}	[].schedule.dayOfMonth	string	done	
+/api/reports/dashboards/{uid}	[].schedule.endDate	string	done	
+/api/reports/dashboards/{uid}	[].schedule.frequency	string	done	
+/api/reports/dashboards/{uid}	[].schedule.intervalAmount	integer	done	
+/api/reports/dashboards/{uid}	[].schedule.intervalFrequency	string	done	
+/api/reports/dashboards/{uid}	[].schedule.startDate	string	done	
+/api/reports/dashboards/{uid}	[].schedule.timeZone	string	done	
+/api/reports/dashboards/{uid}	[].schedule.workdaysOnly	boolean	done	
+/api/reports/dashboards/{uid}	[].state	string	done	
+/api/reports/dashboards/{uid}	[].subject	string	done	
+/api/reports/dashboards/{uid}	[].uid	string	done	
+/api/reports/dashboards/{uid}	[].updated	string	done	
+/api/reports/dashboards/{uid}	[].urls	array	done	
+/api/reports/dashboards/{uid}	[].urls[].title	string	done	
+/api/reports/dashboards/{uid}	[].urls[].url	string	done	
+/api/reports/dashboards/{uid}	[].userId	integer	done	
+/api/reports/settings	branding	object	done	
+/api/reports/settings	branding.emailFooterLink	string	done	
+/api/reports/settings	branding.emailFooterMode	string	done	
+/api/reports/settings	branding.emailFooterText	string	done	
+/api/reports/settings	branding.emailLogoUrl	string	done	
+/api/reports/settings	branding.reportLogoUrl	string	done	
+/api/reports/settings	embeddedImageTheme	string	done	
+/api/reports/settings	footerFontFamily	string	done	
+/api/reports/settings	footerItems	array	done	
+/api/reports/settings	footerItems[].color	string	done	
+/api/reports/settings	footerItems[].fontSize	string	done	
+/api/reports/settings	footerItems[].fontStyle	string	done	
+/api/reports/settings	footerItems[].fontWeight	string	done	
+/api/reports/settings	footerItems[].type	string	done	
+/api/reports/settings	footerItems[].value	string	done	
+/api/reports/settings	id	integer	done	
+/api/reports/settings	orgId	integer	done	
+/api/reports/settings	pdfDashboardTitleEnabled	boolean	done	
+/api/reports/settings	pdfHeaderEnabled	boolean	done	
+/api/reports/settings	pdfTheme	string	done	
+/api/reports/settings	pdfTimeRangeEnabled	boolean	done	
+/api/reports/settings	userId	integer	done	
+/api/reports/{id}	created	string	done	
+/api/reports/{id}	dashboards	array	done	
+/api/reports/{id}	dashboards[].dashboard	object	done	
+/api/reports/{id}	dashboards[].dashboard.id	integer	done	
+/api/reports/{id}	dashboards[].dashboard.name	string	done	
+/api/reports/{id}	dashboards[].dashboard.uid	string	done	
+/api/reports/{id}	dashboards[].reportVariables	any	done	
+/api/reports/{id}	dashboards[].timeRange	object	done	
+/api/reports/{id}	dashboards[].timeRange.from	string	done	
+/api/reports/{id}	dashboards[].timeRange.to	string	done	
+/api/reports/{id}	enableCsv	boolean	done	
+/api/reports/{id}	enableDashboardUrl	boolean	done	
+/api/reports/{id}	formats	array	done	
+/api/reports/{id}	id	integer	done	
+/api/reports/{id}	message	string	done	
+/api/reports/{id}	name	string	done	
+/api/reports/{id}	options	object	done	
+/api/reports/{id}	options.csvEncoding	string	done	
+/api/reports/{id}	options.layout	string	done	
+/api/reports/{id}	options.orientation	string	done	
+/api/reports/{id}	options.pdfCombineOneFile	boolean	done	
+/api/reports/{id}	options.pdfShowTemplateVariables	boolean	done	
+/api/reports/{id}	options.timeRange	object	done	
+/api/reports/{id}	options.timeRange.from	string	done	
+/api/reports/{id}	options.timeRange.to	string	done	
+/api/reports/{id}	orgId	integer	done	
+/api/reports/{id}	recipients	string	done	
+/api/reports/{id}	replyTo	string	done	
+/api/reports/{id}	scaleFactor	integer	done	
+/api/reports/{id}	schedule	object	done	
+/api/reports/{id}	schedule.dayOfMonth	string	done	
+/api/reports/{id}	schedule.endDate	string	done	
+/api/reports/{id}	schedule.frequency	string	done	
+/api/reports/{id}	schedule.intervalAmount	integer	done	
+/api/reports/{id}	schedule.intervalFrequency	string	done	
+/api/reports/{id}	schedule.startDate	string	done	
+/api/reports/{id}	schedule.timeZone	string	done	
+/api/reports/{id}	schedule.workdaysOnly	boolean	done	
+/api/reports/{id}	state	string	done	
+/api/reports/{id}	subject	string	done	
+/api/reports/{id}	uid	string	done	
+/api/reports/{id}	updated	string	done	
+/api/reports/{id}	urls	array	done	
+/api/reports/{id}	urls[].title	string	done	
+/api/reports/{id}	urls[].url	string	done	
+/api/reports/{id}	userId	integer	done	
+/api/search	[].description	string	done	
+/api/search	[].folderId	integer	done	
+/api/search	[].folderTitle	string	done	
+/api/search	[].folderUid	string	done	
+/api/search	[].folderUrl	string	done	
+/api/search	[].id	integer	done	
+/api/search	[].isDeleted	boolean	done	
+/api/search	[].isStarred	boolean	done	
+/api/search	[].orgId	integer	done	
+/api/search	[].permanentlyDeleteDate	string	done	
+/api/search	[].slug	string	done	
+/api/search	[].sortMeta	integer	done	
+/api/search	[].sortMetaName	string	done	
+/api/search	[].tags	array	done	
+/api/search	[].title	string	done	
+/api/search	[].type	string	done	
+/api/search	[].uid	string	done	
+/api/search	[].uri	string	done	
+/api/search	[].url	string	done	
+/api/search/sorting	description	string	n/a	the real answer is a list under sortOptions, which Zenith has
+/api/search/sorting	displayName	string	n/a	the real answer is a list under sortOptions, which Zenith has
+/api/search/sorting	meta	string	n/a	the real answer is a list under sortOptions, which Zenith has
+/api/search/sorting	name	string	n/a	the real answer is a list under sortOptions, which Zenith has
+/api/serviceaccounts/search	page	integer	done	
+/api/serviceaccounts/search	perPage	integer	done	
+/api/serviceaccounts/search	serviceAccounts	array	done	
+/api/serviceaccounts/search	serviceAccounts[].accessControl	object	done	
+/api/serviceaccounts/search	serviceAccounts[].avatarUrl	string	done	
+/api/serviceaccounts/search	serviceAccounts[].id	integer	done	
+/api/serviceaccounts/search	serviceAccounts[].isDisabled	boolean	done	
+/api/serviceaccounts/search	serviceAccounts[].isExternal	boolean	done	
+/api/serviceaccounts/search	serviceAccounts[].login	string	done	
+/api/serviceaccounts/search	serviceAccounts[].name	string	done	
+/api/serviceaccounts/search	serviceAccounts[].orgId	integer	done	
+/api/serviceaccounts/search	serviceAccounts[].role	string	done	
+/api/serviceaccounts/search	serviceAccounts[].tokens	integer	done	
+/api/serviceaccounts/search	serviceAccounts[].uid	string	done	
+/api/serviceaccounts/search	totalCount	integer	done	
+/api/serviceaccounts/{id}	accessControl	object	done	
+/api/serviceaccounts/{id}	avatarUrl	string	done	
+/api/serviceaccounts/{id}	id	integer	done	
+/api/serviceaccounts/{id}	isDisabled	boolean	done	
+/api/serviceaccounts/{id}	isExternal	boolean	done	
+/api/serviceaccounts/{id}	login	string	done	
+/api/serviceaccounts/{id}	name	string	done	
+/api/serviceaccounts/{id}	orgId	integer	done	
+/api/serviceaccounts/{id}	role	string	done	
+/api/serviceaccounts/{id}	tokens	integer	done	
+/api/serviceaccounts/{id}	uid	string	done	
+/api/serviceaccounts/{id}/tokens	[].created	string	done	
+/api/serviceaccounts/{id}/tokens	[].expiration	string	done	
+/api/serviceaccounts/{id}/tokens	[].hasExpired	boolean	done	
+/api/serviceaccounts/{id}/tokens	[].id	integer	done	
+/api/serviceaccounts/{id}/tokens	[].isRevoked	boolean	done	
+/api/serviceaccounts/{id}/tokens	[].lastUsedAt	string	done	
+/api/serviceaccounts/{id}/tokens	[].name	string	done	
+/api/serviceaccounts/{id}/tokens	[].secondsUntilExpiration	number	done	
+/api/snapshot/shared-options	externalEnabled	boolean	done	
+/api/snapshot/shared-options	externalSnapshotName	string	done	
+/api/snapshot/shared-options	externalSnapshotURL	string	done	
+/api/snapshots-delete/{key}	message	string	done	
+/api/snapshots/{key}	dashboard	object	done	
+/api/snapshots/{key}	meta	object	done	
+/api/snapshots/{key}	meta.annotationsPermissions	object	done	
+/api/snapshots/{key}	meta.annotationsPermissions.dashboard	object	done	
+/api/snapshots/{key}	meta.annotationsPermissions.dashboard.canAdd	boolean	done	
+/api/snapshots/{key}	meta.annotationsPermissions.dashboard.canDelete	boolean	done	
+/api/snapshots/{key}	meta.annotationsPermissions.dashboard.canEdit	boolean	done	
+/api/snapshots/{key}	meta.apiVersion	string	done	
+/api/snapshots/{key}	meta.canAdmin	boolean	done	
+/api/snapshots/{key}	meta.canDelete	boolean	done	
+/api/snapshots/{key}	meta.canEdit	boolean	done	
+/api/snapshots/{key}	meta.canSave	boolean	done	
+/api/snapshots/{key}	meta.canStar	boolean	done	
+/api/snapshots/{key}	meta.created	string	done	
+/api/snapshots/{key}	meta.createdBy	string	done	
+/api/snapshots/{key}	meta.expires	string	done	
+/api/snapshots/{key}	meta.folderId	integer	done	
+/api/snapshots/{key}	meta.folderTitle	string	done	
+/api/snapshots/{key}	meta.folderUid	string	done	
+/api/snapshots/{key}	meta.folderUrl	string	done	
+/api/snapshots/{key}	meta.hasAcl	boolean	done	
+/api/snapshots/{key}	meta.isFolder	boolean	done	
+/api/snapshots/{key}	meta.isSnapshot	boolean	done	
+/api/snapshots/{key}	meta.provisioned	boolean	done	
+/api/snapshots/{key}	meta.provisionedExternalId	string	done	
+/api/snapshots/{key}	meta.publicDashboardEnabled	boolean	done	
+/api/snapshots/{key}	meta.slug	string	done	
+/api/snapshots/{key}	meta.type	string	done	
+/api/snapshots/{key}	meta.updated	string	done	
+/api/snapshots/{key}	meta.updatedBy	string	done	
+/api/snapshots/{key}	meta.url	string	done	
+/api/snapshots/{key}	meta.version	integer	done	
+/api/teams/search	page	integer	done	
+/api/teams/search	perPage	integer	done	
+/api/teams/search	teams	array	done	
+/api/teams/search	teams[].accessControl	object	done	
+/api/teams/search	teams[].avatarUrl	string	done	
+/api/teams/search	teams[].email	string	done	
+/api/teams/search	teams[].externalUID	string	done	
+/api/teams/search	teams[].id	integer	done	
+/api/teams/search	teams[].isProvisioned	boolean	done	
+/api/teams/search	teams[].memberCount	integer	done	
+/api/teams/search	teams[].name	string	done	
+/api/teams/search	teams[].orgId	integer	done	
+/api/teams/search	teams[].permission	integer	done	
+/api/teams/search	teams[].uid	string	done	
+/api/teams/search	totalCount	integer	done	
+/api/teams/{id}	accessControl	object	done	
+/api/teams/{id}	avatarUrl	string	done	
+/api/teams/{id}	email	string	done	
+/api/teams/{id}	externalUID	string	done	
+/api/teams/{id}	id	integer	done	
+/api/teams/{id}	isProvisioned	boolean	done	
+/api/teams/{id}	memberCount	integer	done	
+/api/teams/{id}	name	string	done	
+/api/teams/{id}	orgId	integer	done	
+/api/teams/{id}	permission	integer	done	
+/api/teams/{id}	uid	string	done	
+/api/teams/{id}/members	[].auth_module	string	done	
+/api/teams/{id}/members	[].avatarUrl	string	done	
+/api/teams/{id}/members	[].email	string	done	
+/api/teams/{id}/members	[].labels	array	done	
+/api/teams/{id}/members	[].login	string	done	
+/api/teams/{id}/members	[].name	string	done	
+/api/teams/{id}/members	[].orgId	integer	done	
+/api/teams/{id}/members	[].permission	integer	done	
+/api/teams/{id}/members	[].teamId	integer	done	
+/api/teams/{id}/members	[].teamUID	string	done	
+/api/teams/{id}/members	[].uid	string	done	
+/api/teams/{id}/members	[].userId	integer	done	
+/api/teams/{id}/members	[].userUID	string	done	
+/api/teams/{id}/preferences	homeDashboardUID	string	done	
+/api/teams/{id}/preferences	homeURL	string	done	
+/api/teams/{id}/preferences	language	string	done	
+/api/teams/{id}/preferences	navbar	object	done	
+/api/teams/{id}/preferences	navbar.bookmarkUrls	array	done	
+/api/teams/{id}/preferences	queryHistory	object	done	
+/api/teams/{id}/preferences	queryHistory.homeTab	string	done	
+/api/teams/{id}/preferences	theme	string	done	
+/api/teams/{id}/preferences	timezone	string	done	
+/api/teams/{id}/preferences	weekStart	string	done	
+/api/user	accessControl	object	done	
+/api/user	authLabels	array	done	
+/api/user	avatarUrl	string	done	
+/api/user	createdAt	string	done	
+/api/user	email	string	done	
+/api/user	id	integer	done	
+/api/user	isDisabled	boolean	done	
+/api/user	isExternal	boolean	done	
+/api/user	isExternallySynced	boolean	done	
+/api/user	isGrafanaAdmin	boolean	done	
+/api/user	isGrafanaAdminExternallySynced	boolean	done	
+/api/user	isProvisioned	boolean	done	
+/api/user	login	string	done	
+/api/user	name	string	done	
+/api/user	orgId	integer	done	
+/api/user	theme	string	done	
+/api/user	uid	string	done	
+/api/user	updatedAt	string	done	
+/api/user/orgs	[].name	string	done	
+/api/user/orgs	[].orgId	integer	done	
+/api/user/orgs	[].role	string	done	
+/api/user/preferences	homeDashboardUID	string	done	
+/api/user/preferences	homeURL	string	done	
+/api/user/preferences	language	string	done	
+/api/user/preferences	navbar	object	done	
+/api/user/preferences	navbar.bookmarkUrls	array	done	
+/api/user/preferences	queryHistory	object	done	
+/api/user/preferences	queryHistory.homeTab	string	done	
+/api/user/preferences	theme	string	done	
+/api/user/preferences	timezone	string	done	
+/api/user/preferences	weekStart	string	done	
+/api/user/quotas	[].limit	integer	done	
+/api/user/quotas	[].org_id	integer	done	
+/api/user/quotas	[].target	string	done	
+/api/user/quotas	[].used	integer	done	
+/api/user/quotas	[].user_id	integer	done	
+/api/user/teams	[].accessControl	object	done	
+/api/user/teams	[].avatarUrl	string	done	
+/api/user/teams	[].email	string	done	
+/api/user/teams	[].externalUID	string	done	
+/api/user/teams	[].id	integer	done	
+/api/user/teams	[].isProvisioned	boolean	done	
+/api/user/teams	[].memberCount	integer	done	
+/api/user/teams	[].name	string	done	
+/api/user/teams	[].orgId	integer	done	
+/api/user/teams	[].permission	integer	done	
+/api/user/teams	[].uid	string	done	
+/api/users	[].accessControl	object	done	
+/api/users	[].authLabels	array	done	
+/api/users	[].avatarUrl	string	done	
+/api/users	[].created	string	done	
+/api/users	[].email	string	done	
+/api/users	[].id	integer	done	
+/api/users	[].isAdmin	boolean	done	
+/api/users	[].isDisabled	boolean	done	
+/api/users	[].isProvisioned	boolean	done	
+/api/users	[].lastSeenAt	string	done	
+/api/users	[].lastSeenAtAge	string	done	
+/api/users	[].login	string	done	
+/api/users	[].name	string	done	
+/api/users	[].role	string	done	
+/api/users	[].uid	string	done	
+/api/users/lookup	accessControl	object	done	
+/api/users/lookup	authLabels	array	done	
+/api/users/lookup	avatarUrl	string	done	
+/api/users/lookup	createdAt	string	done	
+/api/users/lookup	email	string	done	
+/api/users/lookup	id	integer	done	
+/api/users/lookup	isDisabled	boolean	done	
+/api/users/lookup	isExternal	boolean	done	
+/api/users/lookup	isExternallySynced	boolean	done	
+/api/users/lookup	isGrafanaAdmin	boolean	done	
+/api/users/lookup	isGrafanaAdminExternallySynced	boolean	done	
+/api/users/lookup	isProvisioned	boolean	done	
+/api/users/lookup	login	string	done	
+/api/users/lookup	name	string	done	
+/api/users/lookup	orgId	integer	done	
+/api/users/lookup	theme	string	done	
+/api/users/lookup	uid	string	done	
+/api/users/lookup	updatedAt	string	done	
+/api/users/search	page	integer	done	
+/api/users/search	perPage	integer	done	
+/api/users/search	totalCount	integer	done	
+/api/users/search	users	array	done	
+/api/users/search	users[].accessControl	object	done	
+/api/users/search	users[].authLabels	array	done	
+/api/users/search	users[].avatarUrl	string	done	
+/api/users/search	users[].created	string	done	
+/api/users/search	users[].email	string	done	
+/api/users/search	users[].id	integer	done	
+/api/users/search	users[].isAdmin	boolean	done	
+/api/users/search	users[].isDisabled	boolean	done	
+/api/users/search	users[].isProvisioned	boolean	done	
+/api/users/search	users[].lastSeenAt	string	done	
+/api/users/search	users[].lastSeenAtAge	string	done	
+/api/users/search	users[].login	string	done	
+/api/users/search	users[].name	string	done	
+/api/users/search	users[].role	string	done	
+/api/users/search	users[].uid	string	done	
+/api/users/{id}	accessControl	object	done	
+/api/users/{id}	authLabels	array	done	
+/api/users/{id}	avatarUrl	string	done	
+/api/users/{id}	createdAt	string	done	
+/api/users/{id}	email	string	done	
+/api/users/{id}	id	integer	done	
+/api/users/{id}	isDisabled	boolean	done	
+/api/users/{id}	isExternal	boolean	done	
+/api/users/{id}	isExternallySynced	boolean	done	
+/api/users/{id}	isGrafanaAdmin	boolean	done	
+/api/users/{id}	isGrafanaAdminExternallySynced	boolean	done	
+/api/users/{id}	isProvisioned	boolean	done	
+/api/users/{id}	login	string	done	
+/api/users/{id}	name	string	done	
+/api/users/{id}	orgId	integer	done	
+/api/users/{id}	theme	string	done	
+/api/users/{id}	uid	string	done	
+/api/users/{id}	updatedAt	string	done	
+/api/users/{id}/orgs	[].name	string	done	
+/api/users/{id}/orgs	[].orgId	integer	done	
+/api/users/{id}/orgs	[].role	string	done	
+/api/users/{id}/teams	[].accessControl	object	done	
+/api/users/{id}/teams	[].avatarUrl	string	done	
+/api/users/{id}/teams	[].email	string	done	
+/api/users/{id}/teams	[].externalUID	string	done	
+/api/users/{id}/teams	[].id	integer	done	
+/api/users/{id}/teams	[].isProvisioned	boolean	done	
+/api/users/{id}/teams	[].memberCount	integer	done	
+/api/users/{id}/teams	[].name	string	done	
+/api/users/{id}/teams	[].orgId	integer	done	
+/api/users/{id}/teams	[].permission	integer	done	
+/api/users/{id}/teams	[].uid	string	done	
+/api/v1/provisioning/alert-rules	[].annotations	object	done	
+/api/v1/provisioning/alert-rules	[].condition	string	done	
+/api/v1/provisioning/alert-rules	[].data	array	done	
+/api/v1/provisioning/alert-rules	[].data[].datasourceUid	string	done	
+/api/v1/provisioning/alert-rules	[].data[].model	object	done	
+/api/v1/provisioning/alert-rules	[].data[].queryType	string	done	
+/api/v1/provisioning/alert-rules	[].data[].refId	string	done	
+/api/v1/provisioning/alert-rules	[].data[].relativeTimeRange	object	done	
+/api/v1/provisioning/alert-rules	[].data[].relativeTimeRange.from	integer	done	
+/api/v1/provisioning/alert-rules	[].data[].relativeTimeRange.to	integer	done	
+/api/v1/provisioning/alert-rules	[].execErrState	string	done	
+/api/v1/provisioning/alert-rules	[].folderUID	string	done	
+/api/v1/provisioning/alert-rules	[].for	string	done	
+/api/v1/provisioning/alert-rules	[].id	integer	done	
+/api/v1/provisioning/alert-rules	[].isPaused	boolean	done	
+/api/v1/provisioning/alert-rules	[].keep_firing_for	string	done	
+/api/v1/provisioning/alert-rules	[].labels	object	done	
+/api/v1/provisioning/alert-rules	[].missingSeriesEvalsToResolve	integer	done	
+/api/v1/provisioning/alert-rules	[].noDataState	string	done	
+/api/v1/provisioning/alert-rules	[].notification_settings	object	done	
+/api/v1/provisioning/alert-rules	[].notification_settings.active_time_intervals	array	done	
+/api/v1/provisioning/alert-rules	[].notification_settings.group_by	array	done	
+/api/v1/provisioning/alert-rules	[].notification_settings.group_interval	string	done	
+/api/v1/provisioning/alert-rules	[].notification_settings.group_wait	string	done	
+/api/v1/provisioning/alert-rules	[].notification_settings.mute_time_intervals	array	done	
+/api/v1/provisioning/alert-rules	[].notification_settings.policy	string	done	
+/api/v1/provisioning/alert-rules	[].notification_settings.receiver	string	done	
+/api/v1/provisioning/alert-rules	[].notification_settings.repeat_interval	string	done	
+/api/v1/provisioning/alert-rules	[].orgID	integer	done	
+/api/v1/provisioning/alert-rules	[].provenance	string	done	
+/api/v1/provisioning/alert-rules	[].record	object	done	
+/api/v1/provisioning/alert-rules	[].record.from	string	done	
+/api/v1/provisioning/alert-rules	[].record.metric	string	done	
+/api/v1/provisioning/alert-rules	[].record.target_datasource_uid	string	done	
+/api/v1/provisioning/alert-rules	[].ruleGroup	string	done	
+/api/v1/provisioning/alert-rules	[].title	string	done	
+/api/v1/provisioning/alert-rules	[].uid	string	done	
+/api/v1/provisioning/alert-rules	[].updated	string	done	
+/api/v1/provisioning/alert-rules/export	apiVersion	integer	done	
+/api/v1/provisioning/alert-rules/export	contactPoints	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	contactPoints[].name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	contactPoints[].orgId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	contactPoints[].receivers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	contactPoints[].receivers[].disableResolveMessage	boolean	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	contactPoints[].receivers[].settings	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	contactPoints[].receivers[].type	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	contactPoints[].receivers[].uid	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	groups	array	done	
+/api/v1/provisioning/alert-rules/export	groups[].folder	string	done	
+/api/v1/provisioning/alert-rules/export	groups[].interval	string	done	
+/api/v1/provisioning/alert-rules/export	groups[].name	string	done	
+/api/v1/provisioning/alert-rules/export	groups[].orgId	integer	done	
+/api/v1/provisioning/alert-rules/export	groups[].rules	array	done	
+/api/v1/provisioning/alert-rules/export	groups[].rules[].annotations	object	done	
+/api/v1/provisioning/alert-rules/export	groups[].rules[].condition	string	done	
+/api/v1/provisioning/alert-rules/export	groups[].rules[].dashboardUid	string	done	
+/api/v1/provisioning/alert-rules/export	groups[].rules[].data	array	done	
+/api/v1/provisioning/alert-rules/export	groups[].rules[].execErrState	string	done	
+/api/v1/provisioning/alert-rules/export	groups[].rules[].for	string	done	
+/api/v1/provisioning/alert-rules/export	groups[].rules[].isPaused	boolean	done	
+/api/v1/provisioning/alert-rules/export	groups[].rules[].keepFiringFor	string	done	
+/api/v1/provisioning/alert-rules/export	groups[].rules[].labels	object	done	
+/api/v1/provisioning/alert-rules/export	groups[].rules[].missing_series_evals_to_resolve	integer	done	
+/api/v1/provisioning/alert-rules/export	groups[].rules[].noDataState	string	done	
+/api/v1/provisioning/alert-rules/export	groups[].rules[].notification_settings	object	done	
+/api/v1/provisioning/alert-rules/export	groups[].rules[].panelId	integer	done	
+/api/v1/provisioning/alert-rules/export	groups[].rules[].record	object	done	
+/api/v1/provisioning/alert-rules/export	groups[].rules[].title	string	done	
+/api/v1/provisioning/alert-rules/export	groups[].rules[].uid	string	done	
+/api/v1/provisioning/alert-rules/export	muteTimes	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	muteTimes[].name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	muteTimes[].orgId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	muteTimes[].time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	muteTimes[].time_intervals[].name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	muteTimes[].time_intervals[].time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].active_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].continue	boolean	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].group_by	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].group_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].group_wait	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].match	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].match_re	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].matchers[].Name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].matchers[].Type	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].matchers[].Value	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].mute_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].object_matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].orgId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].receiver	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].repeat_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].routes	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].routes[].active_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].routes[].continue	boolean	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].routes[].group_by	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].routes[].group_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].routes[].group_wait	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].routes[].match	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].routes[].match_re	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].routes[].matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].routes[].mute_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].routes[].object_matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].routes[].receiver	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].routes[].repeat_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/export	policies[].routes[].routes	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}	annotations	object	done	
+/api/v1/provisioning/alert-rules/{uid}	condition	string	done	
+/api/v1/provisioning/alert-rules/{uid}	data	array	done	
+/api/v1/provisioning/alert-rules/{uid}	data[].datasourceUid	string	done	
+/api/v1/provisioning/alert-rules/{uid}	data[].model	object	done	
+/api/v1/provisioning/alert-rules/{uid}	data[].queryType	string	done	
+/api/v1/provisioning/alert-rules/{uid}	data[].refId	string	done	
+/api/v1/provisioning/alert-rules/{uid}	data[].relativeTimeRange	object	done	
+/api/v1/provisioning/alert-rules/{uid}	data[].relativeTimeRange.from	integer	done	
+/api/v1/provisioning/alert-rules/{uid}	data[].relativeTimeRange.to	integer	done	
+/api/v1/provisioning/alert-rules/{uid}	execErrState	string	done	
+/api/v1/provisioning/alert-rules/{uid}	folderUID	string	done	
+/api/v1/provisioning/alert-rules/{uid}	for	string	done	
+/api/v1/provisioning/alert-rules/{uid}	id	integer	done	
+/api/v1/provisioning/alert-rules/{uid}	isPaused	boolean	done	
+/api/v1/provisioning/alert-rules/{uid}	keep_firing_for	string	done	
+/api/v1/provisioning/alert-rules/{uid}	labels	object	done	
+/api/v1/provisioning/alert-rules/{uid}	missingSeriesEvalsToResolve	integer	done	
+/api/v1/provisioning/alert-rules/{uid}	noDataState	string	done	
+/api/v1/provisioning/alert-rules/{uid}	notification_settings	object	done	
+/api/v1/provisioning/alert-rules/{uid}	notification_settings.active_time_intervals	array	done	
+/api/v1/provisioning/alert-rules/{uid}	notification_settings.group_by	array	done	
+/api/v1/provisioning/alert-rules/{uid}	notification_settings.group_interval	string	done	
+/api/v1/provisioning/alert-rules/{uid}	notification_settings.group_wait	string	done	
+/api/v1/provisioning/alert-rules/{uid}	notification_settings.mute_time_intervals	array	done	
+/api/v1/provisioning/alert-rules/{uid}	notification_settings.policy	string	done	
+/api/v1/provisioning/alert-rules/{uid}	notification_settings.receiver	string	done	
+/api/v1/provisioning/alert-rules/{uid}	notification_settings.repeat_interval	string	done	
+/api/v1/provisioning/alert-rules/{uid}	orgID	integer	done	
+/api/v1/provisioning/alert-rules/{uid}	provenance	string	done	
+/api/v1/provisioning/alert-rules/{uid}	record	object	done	
+/api/v1/provisioning/alert-rules/{uid}	record.from	string	done	
+/api/v1/provisioning/alert-rules/{uid}	record.metric	string	done	
+/api/v1/provisioning/alert-rules/{uid}	record.target_datasource_uid	string	done	
+/api/v1/provisioning/alert-rules/{uid}	ruleGroup	string	done	
+/api/v1/provisioning/alert-rules/{uid}	title	string	done	
+/api/v1/provisioning/alert-rules/{uid}	uid	string	done	
+/api/v1/provisioning/alert-rules/{uid}	updated	string	done	
+/api/v1/provisioning/alert-rules/{uid}/export	apiVersion	integer	done	
+/api/v1/provisioning/alert-rules/{uid}/export	contactPoints	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	contactPoints[].name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	contactPoints[].orgId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	contactPoints[].receivers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	contactPoints[].receivers[].disableResolveMessage	boolean	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	contactPoints[].receivers[].settings	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	contactPoints[].receivers[].type	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	contactPoints[].receivers[].uid	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	groups	array	done	
+/api/v1/provisioning/alert-rules/{uid}/export	groups[].folder	string	done	
+/api/v1/provisioning/alert-rules/{uid}/export	groups[].interval	string	done	
+/api/v1/provisioning/alert-rules/{uid}/export	groups[].name	string	done	
+/api/v1/provisioning/alert-rules/{uid}/export	groups[].orgId	integer	done	
+/api/v1/provisioning/alert-rules/{uid}/export	groups[].rules	array	done	
+/api/v1/provisioning/alert-rules/{uid}/export	groups[].rules[].annotations	object	done	
+/api/v1/provisioning/alert-rules/{uid}/export	groups[].rules[].condition	string	done	
+/api/v1/provisioning/alert-rules/{uid}/export	groups[].rules[].dashboardUid	string	done	
+/api/v1/provisioning/alert-rules/{uid}/export	groups[].rules[].data	array	done	
+/api/v1/provisioning/alert-rules/{uid}/export	groups[].rules[].execErrState	string	done	
+/api/v1/provisioning/alert-rules/{uid}/export	groups[].rules[].for	string	done	
+/api/v1/provisioning/alert-rules/{uid}/export	groups[].rules[].isPaused	boolean	done	
+/api/v1/provisioning/alert-rules/{uid}/export	groups[].rules[].keepFiringFor	string	done	
+/api/v1/provisioning/alert-rules/{uid}/export	groups[].rules[].labels	object	done	
+/api/v1/provisioning/alert-rules/{uid}/export	groups[].rules[].missing_series_evals_to_resolve	integer	done	
+/api/v1/provisioning/alert-rules/{uid}/export	groups[].rules[].noDataState	string	done	
+/api/v1/provisioning/alert-rules/{uid}/export	groups[].rules[].notification_settings	object	done	
+/api/v1/provisioning/alert-rules/{uid}/export	groups[].rules[].panelId	integer	done	
+/api/v1/provisioning/alert-rules/{uid}/export	groups[].rules[].record	object	done	
+/api/v1/provisioning/alert-rules/{uid}/export	groups[].rules[].title	string	done	
+/api/v1/provisioning/alert-rules/{uid}/export	groups[].rules[].uid	string	done	
+/api/v1/provisioning/alert-rules/{uid}/export	muteTimes	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	muteTimes[].name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	muteTimes[].orgId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	muteTimes[].time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	muteTimes[].time_intervals[].name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	muteTimes[].time_intervals[].time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].active_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].continue	boolean	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].group_by	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].group_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].group_wait	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].match	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].match_re	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].matchers[].Name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].matchers[].Type	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].matchers[].Value	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].mute_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].object_matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].orgId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].receiver	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].repeat_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].routes	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].routes[].active_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].routes[].continue	boolean	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].routes[].group_by	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].routes[].group_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].routes[].group_wait	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].routes[].match	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].routes[].match_re	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].routes[].matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].routes[].mute_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].routes[].object_matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].routes[].receiver	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].routes[].repeat_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/alert-rules/{uid}/export	policies[].routes[].routes	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points	[].disableResolveMessage	boolean	done	
+/api/v1/provisioning/contact-points	[].name	string	done	
+/api/v1/provisioning/contact-points	[].provenance	string	done	
+/api/v1/provisioning/contact-points	[].settings	object	done	
+/api/v1/provisioning/contact-points	[].type	string	done	
+/api/v1/provisioning/contact-points	[].uid	string	done	
+/api/v1/provisioning/contact-points/export	apiVersion	integer	done	
+/api/v1/provisioning/contact-points/export	contactPoints	array	done	
+/api/v1/provisioning/contact-points/export	contactPoints[].name	string	done	
+/api/v1/provisioning/contact-points/export	contactPoints[].orgId	integer	done	
+/api/v1/provisioning/contact-points/export	contactPoints[].receivers	array	done	
+/api/v1/provisioning/contact-points/export	contactPoints[].receivers[].disableResolveMessage	boolean	done	
+/api/v1/provisioning/contact-points/export	contactPoints[].receivers[].settings	object	done	
+/api/v1/provisioning/contact-points/export	contactPoints[].receivers[].type	string	done	
+/api/v1/provisioning/contact-points/export	contactPoints[].receivers[].uid	string	done	
+/api/v1/provisioning/contact-points/export	groups	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	groups[].folder	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	groups[].interval	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	groups[].name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	groups[].orgId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	groups[].rules	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	groups[].rules[].annotations	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	groups[].rules[].condition	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	groups[].rules[].dashboardUid	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	groups[].rules[].data	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	groups[].rules[].execErrState	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	groups[].rules[].for	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	groups[].rules[].isPaused	boolean	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	groups[].rules[].keepFiringFor	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	groups[].rules[].labels	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	groups[].rules[].missing_series_evals_to_resolve	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	groups[].rules[].noDataState	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	groups[].rules[].notification_settings	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	groups[].rules[].panelId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	groups[].rules[].record	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	groups[].rules[].title	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	groups[].rules[].uid	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	muteTimes	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	muteTimes[].name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	muteTimes[].orgId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	muteTimes[].time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	muteTimes[].time_intervals[].name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	muteTimes[].time_intervals[].time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].active_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].continue	boolean	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].group_by	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].group_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].group_wait	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].match	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].match_re	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].matchers[].Name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].matchers[].Type	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].matchers[].Value	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].mute_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].object_matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].orgId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].receiver	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].repeat_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].routes	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].routes[].active_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].routes[].continue	boolean	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].routes[].group_by	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].routes[].group_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].routes[].group_wait	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].routes[].match	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].routes[].match_re	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].routes[].matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].routes[].mute_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].routes[].object_matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].routes[].receiver	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].routes[].repeat_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/contact-points/export	policies[].routes[].routes	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}	folderUid	string	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}	interval	integer	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}	rules	array	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}	rules[].annotations	object	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}	rules[].condition	string	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}	rules[].data	array	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}	rules[].data[].datasourceUid	string	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}	rules[].data[].model	object	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}	rules[].data[].queryType	string	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}	rules[].data[].refId	string	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}	rules[].data[].relativeTimeRange	object	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}	rules[].execErrState	string	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}	rules[].folderUID	string	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}	rules[].for	string	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}	rules[].id	integer	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}	rules[].isPaused	boolean	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}	rules[].keep_firing_for	string	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}	rules[].labels	object	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}	rules[].missingSeriesEvalsToResolve	integer	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}	rules[].noDataState	string	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}	rules[].notification_settings	object	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}	rules[].notification_settings.active_time_intervals	array	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}	rules[].notification_settings.group_by	array	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}	rules[].notification_settings.group_interval	string	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}	rules[].notification_settings.group_wait	string	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}	rules[].notification_settings.mute_time_intervals	array	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}	rules[].notification_settings.policy	string	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}	rules[].notification_settings.receiver	string	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}	rules[].notification_settings.repeat_interval	string	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}	rules[].orgID	integer	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}	rules[].provenance	string	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}	rules[].record	object	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}	rules[].record.from	string	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}	rules[].record.metric	string	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}	rules[].record.target_datasource_uid	string	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}	rules[].ruleGroup	string	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}	rules[].title	string	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}	rules[].uid	string	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}	rules[].updated	string	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}	title	string	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	apiVersion	integer	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	contactPoints	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	contactPoints[].name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	contactPoints[].orgId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	contactPoints[].receivers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	contactPoints[].receivers[].disableResolveMessage	boolean	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	contactPoints[].receivers[].settings	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	contactPoints[].receivers[].type	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	contactPoints[].receivers[].uid	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups	array	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups[].folder	string	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups[].interval	string	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups[].name	string	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups[].orgId	integer	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups[].rules	array	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups[].rules[].annotations	object	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups[].rules[].condition	string	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups[].rules[].dashboardUid	string	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups[].rules[].data	array	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups[].rules[].execErrState	string	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups[].rules[].for	string	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups[].rules[].isPaused	boolean	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups[].rules[].keepFiringFor	string	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups[].rules[].labels	object	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups[].rules[].missing_series_evals_to_resolve	integer	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups[].rules[].noDataState	string	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups[].rules[].notification_settings	object	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups[].rules[].panelId	integer	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups[].rules[].record	object	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups[].rules[].title	string	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups[].rules[].uid	string	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	muteTimes	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	muteTimes[].name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	muteTimes[].orgId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	muteTimes[].time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	muteTimes[].time_intervals[].name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	muteTimes[].time_intervals[].time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].active_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].continue	boolean	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].group_by	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].group_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].group_wait	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].match	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].match_re	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].matchers[].Name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].matchers[].Type	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].matchers[].Value	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].mute_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].object_matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].orgId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].receiver	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].repeat_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].routes	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].routes[].active_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].routes[].continue	boolean	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].routes[].group_by	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].routes[].group_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].routes[].group_wait	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].routes[].match	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].routes[].match_re	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].routes[].matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].routes[].mute_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].routes[].object_matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].routes[].receiver	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].routes[].repeat_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].routes[].routes	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings	[].name	string	done	
+/api/v1/provisioning/mute-timings	[].time_intervals	array	done	
+/api/v1/provisioning/mute-timings	[].time_intervals[].name	string	n/a	the published schema mixes up two types of this name, the real entry has times, weekdays and so on
+/api/v1/provisioning/mute-timings	[].time_intervals[].time_intervals	array	n/a	the published schema mixes up two types of this name, the real entry has times, weekdays and so on
+/api/v1/provisioning/mute-timings/export	apiVersion	integer	done	
+/api/v1/provisioning/mute-timings/export	contactPoints	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	contactPoints[].name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	contactPoints[].orgId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	contactPoints[].receivers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	contactPoints[].receivers[].disableResolveMessage	boolean	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	contactPoints[].receivers[].settings	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	contactPoints[].receivers[].type	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	contactPoints[].receivers[].uid	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	groups	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	groups[].folder	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	groups[].interval	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	groups[].name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	groups[].orgId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	groups[].rules	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	groups[].rules[].annotations	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	groups[].rules[].condition	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	groups[].rules[].dashboardUid	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	groups[].rules[].data	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	groups[].rules[].execErrState	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	groups[].rules[].for	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	groups[].rules[].isPaused	boolean	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	groups[].rules[].keepFiringFor	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	groups[].rules[].labels	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	groups[].rules[].missing_series_evals_to_resolve	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	groups[].rules[].noDataState	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	groups[].rules[].notification_settings	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	groups[].rules[].panelId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	groups[].rules[].record	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	groups[].rules[].title	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	groups[].rules[].uid	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	muteTimes	array	done	
+/api/v1/provisioning/mute-timings/export	muteTimes[].name	string	done	
+/api/v1/provisioning/mute-timings/export	muteTimes[].orgId	integer	done	
+/api/v1/provisioning/mute-timings/export	muteTimes[].time_intervals	array	done	
+/api/v1/provisioning/mute-timings/export	muteTimes[].time_intervals[].name	string	n/a	the published schema mixes up two types of this name, the real entry has times, weekdays and so on
+/api/v1/provisioning/mute-timings/export	muteTimes[].time_intervals[].time_intervals	array	n/a	the published schema mixes up two types of this name, the real entry has times, weekdays and so on
+/api/v1/provisioning/mute-timings/export	policies	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].active_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].continue	boolean	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].group_by	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].group_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].group_wait	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].match	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].match_re	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].matchers[].Name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].matchers[].Type	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].matchers[].Value	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].mute_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].object_matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].orgId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].receiver	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].repeat_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].routes	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].routes[].active_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].routes[].continue	boolean	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].routes[].group_by	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].routes[].group_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].routes[].group_wait	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].routes[].match	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].routes[].match_re	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].routes[].matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].routes[].mute_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].routes[].object_matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].routes[].receiver	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].routes[].repeat_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/export	policies[].routes[].routes	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}	name	string	done	
+/api/v1/provisioning/mute-timings/{name}	time_intervals	array	done	
+/api/v1/provisioning/mute-timings/{name}	time_intervals[].name	string	n/a	the published schema mixes up two types of this name, the real entry has times, weekdays and so on
+/api/v1/provisioning/mute-timings/{name}	time_intervals[].time_intervals	array	n/a	the published schema mixes up two types of this name, the real entry has times, weekdays and so on
+/api/v1/provisioning/mute-timings/{name}/export	apiVersion	integer	done	
+/api/v1/provisioning/mute-timings/{name}/export	contactPoints	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	contactPoints[].name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	contactPoints[].orgId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	contactPoints[].receivers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	contactPoints[].receivers[].disableResolveMessage	boolean	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	contactPoints[].receivers[].settings	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	contactPoints[].receivers[].type	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	contactPoints[].receivers[].uid	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	groups	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	groups[].folder	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	groups[].interval	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	groups[].name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	groups[].orgId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	groups[].rules	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].annotations	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].condition	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].dashboardUid	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].data	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].execErrState	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].for	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].isPaused	boolean	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].keepFiringFor	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].labels	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].missing_series_evals_to_resolve	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].noDataState	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].notification_settings	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].panelId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].record	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].title	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	groups[].rules[].uid	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	muteTimes	array	done	
+/api/v1/provisioning/mute-timings/{name}/export	muteTimes[].name	string	done	
+/api/v1/provisioning/mute-timings/{name}/export	muteTimes[].orgId	integer	done	
+/api/v1/provisioning/mute-timings/{name}/export	muteTimes[].time_intervals	array	done	
+/api/v1/provisioning/mute-timings/{name}/export	muteTimes[].time_intervals[].name	string	n/a	the published schema mixes up two types of this name, the real entry has times, weekdays and so on
+/api/v1/provisioning/mute-timings/{name}/export	muteTimes[].time_intervals[].time_intervals	array	n/a	the published schema mixes up two types of this name, the real entry has times, weekdays and so on
+/api/v1/provisioning/mute-timings/{name}/export	policies	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].active_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].continue	boolean	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].group_by	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].group_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].group_wait	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].match	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].match_re	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].matchers[].Name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].matchers[].Type	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].matchers[].Value	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].mute_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].object_matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].orgId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].receiver	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].repeat_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].routes	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].routes[].active_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].routes[].continue	boolean	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].routes[].group_by	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].routes[].group_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].routes[].group_wait	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].routes[].match	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].routes[].match_re	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].routes[].matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].routes[].mute_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].routes[].object_matchers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].routes[].receiver	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].routes[].repeat_interval	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/mute-timings/{name}/export	policies[].routes[].routes	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies	active_time_intervals	array	n/a	the top policy takes none of these, here or in the contract's own checks
+/api/v1/provisioning/policies	continue	boolean	n/a	the top policy takes none of these, here or in the contract's own checks
+/api/v1/provisioning/policies	group_by	array	done	
+/api/v1/provisioning/policies	group_interval	string	done	
+/api/v1/provisioning/policies	group_wait	string	done	
+/api/v1/provisioning/policies	match	object	n/a	the top policy takes none of these, here or in the contract's own checks
+/api/v1/provisioning/policies	match_re	object	n/a	the top policy takes none of these, here or in the contract's own checks
+/api/v1/provisioning/policies	matchers	array	n/a	the top policy takes none of these, here or in the contract's own checks
+/api/v1/provisioning/policies	matchers[].Name	string	n/a	the top policy takes none of these, here or in the contract's own checks
+/api/v1/provisioning/policies	matchers[].Type	integer	n/a	the top policy takes none of these, here or in the contract's own checks
+/api/v1/provisioning/policies	matchers[].Value	string	n/a	the top policy takes none of these, here or in the contract's own checks
+/api/v1/provisioning/policies	mute_time_intervals	array	n/a	the top policy takes none of these, here or in the contract's own checks
+/api/v1/provisioning/policies	object_matchers	array	n/a	the top policy takes none of these, here or in the contract's own checks
+/api/v1/provisioning/policies	provenance	string	done	
+/api/v1/provisioning/policies	receiver	string	done	
+/api/v1/provisioning/policies	repeat_interval	string	done	
+/api/v1/provisioning/policies	routes	array	done	
+/api/v1/provisioning/policies/export	apiVersion	integer	done	
+/api/v1/provisioning/policies/export	contactPoints	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	contactPoints[].name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	contactPoints[].orgId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	contactPoints[].receivers	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	contactPoints[].receivers[].disableResolveMessage	boolean	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	contactPoints[].receivers[].settings	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	contactPoints[].receivers[].type	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	contactPoints[].receivers[].uid	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	groups	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	groups[].folder	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	groups[].interval	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	groups[].name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	groups[].orgId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	groups[].rules	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	groups[].rules[].annotations	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	groups[].rules[].condition	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	groups[].rules[].dashboardUid	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	groups[].rules[].data	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	groups[].rules[].execErrState	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	groups[].rules[].for	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	groups[].rules[].isPaused	boolean	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	groups[].rules[].keepFiringFor	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	groups[].rules[].labels	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	groups[].rules[].missing_series_evals_to_resolve	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	groups[].rules[].noDataState	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	groups[].rules[].notification_settings	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	groups[].rules[].panelId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	groups[].rules[].record	object	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	groups[].rules[].title	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	groups[].rules[].uid	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	muteTimes	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	muteTimes[].name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	muteTimes[].orgId	integer	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	muteTimes[].time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	muteTimes[].time_intervals[].name	string	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	muteTimes[].time_intervals[].time_intervals	array	n/a	the four exports share one file type, each holds only its own part
+/api/v1/provisioning/policies/export	policies	array	done	
+/api/v1/provisioning/policies/export	policies[].active_time_intervals	array	n/a	the top policy takes none of these, here or in the contract's own checks
+/api/v1/provisioning/policies/export	policies[].continue	boolean	n/a	the top policy takes none of these, here or in the contract's own checks
+/api/v1/provisioning/policies/export	policies[].group_by	array	done	
+/api/v1/provisioning/policies/export	policies[].group_interval	string	done	
+/api/v1/provisioning/policies/export	policies[].group_wait	string	done	
+/api/v1/provisioning/policies/export	policies[].match	object	n/a	the top policy takes none of these, here or in the contract's own checks
+/api/v1/provisioning/policies/export	policies[].match_re	object	n/a	the top policy takes none of these, here or in the contract's own checks
+/api/v1/provisioning/policies/export	policies[].matchers	array	n/a	the top policy takes none of these, here or in the contract's own checks
+/api/v1/provisioning/policies/export	policies[].matchers[].Name	string	n/a	the top policy takes none of these, here or in the contract's own checks
+/api/v1/provisioning/policies/export	policies[].matchers[].Type	integer	n/a	the top policy takes none of these, here or in the contract's own checks
+/api/v1/provisioning/policies/export	policies[].matchers[].Value	string	n/a	the top policy takes none of these, here or in the contract's own checks
+/api/v1/provisioning/policies/export	policies[].mute_time_intervals	array	n/a	the top policy takes none of these, here or in the contract's own checks
+/api/v1/provisioning/policies/export	policies[].object_matchers	array	n/a	the top policy takes none of these, here or in the contract's own checks
+/api/v1/provisioning/policies/export	policies[].orgId	integer	done	
+/api/v1/provisioning/policies/export	policies[].receiver	string	done	
+/api/v1/provisioning/policies/export	policies[].repeat_interval	string	done	
+/api/v1/provisioning/policies/export	policies[].routes	array	done	
+/api/v1/provisioning/policies/export	policies[].routes[].active_time_intervals	array	done	
+/api/v1/provisioning/policies/export	policies[].routes[].continue	boolean	done	
+/api/v1/provisioning/policies/export	policies[].routes[].group_by	array	done	
+/api/v1/provisioning/policies/export	policies[].routes[].group_interval	string	done	
+/api/v1/provisioning/policies/export	policies[].routes[].group_wait	string	done	
+/api/v1/provisioning/policies/export	policies[].routes[].match	object	n/a	read, and answered as object_matchers
+/api/v1/provisioning/policies/export	policies[].routes[].match_re	object	n/a	read, and answered as object_matchers
+/api/v1/provisioning/policies/export	policies[].routes[].matchers	array	n/a	read, and answered as object_matchers
+/api/v1/provisioning/policies/export	policies[].routes[].mute_time_intervals	array	done	
+/api/v1/provisioning/policies/export	policies[].routes[].object_matchers	array	done	
+/api/v1/provisioning/policies/export	policies[].routes[].receiver	string	done	
+/api/v1/provisioning/policies/export	policies[].routes[].repeat_interval	string	done	
+/api/v1/provisioning/policies/export	policies[].routes[].routes	array	done	
+/api/v1/provisioning/templates	[].name	string	done	
+/api/v1/provisioning/templates	[].provenance	string	done	
+/api/v1/provisioning/templates	[].template	string	done	
+/api/v1/provisioning/templates	[].version	string	done	
+/api/v1/provisioning/templates/{name}	name	string	done	
+/api/v1/provisioning/templates/{name}	provenance	string	done	
+/api/v1/provisioning/templates/{name}	template	string	done	
+/api/v1/provisioning/templates/{name}	version	string	done	

@@ -24,7 +24,7 @@ use super::{
 use crate::platform;
 use crate::{
     AppState, access,
-    dashboards::{search, store},
+    dashboards::{preferences, search, store},
     data::{self, Key, lookup, query::run_for},
     error::Error,
     frame::Frame,
@@ -441,7 +441,12 @@ async fn shown(
         }
         false => Vec::new(),
     };
-    let only_starred = params.contains_key("starred");
+    let only_starred = match params.get("starred") {
+        Some(asked) => asked != "0",
+        None => preferences::mine(me.clone(), State(pool.clone()))
+            .await
+            .is_ok_and(|Json(chosen)| chosen["queryHistory"]["homeTab"] == "starred"),
+    };
     let history = match past(&base, &me, &pool, &sources, only_starred).await {
         Ok(history) => history,
         Err(error) => return problem(base, error.status()),

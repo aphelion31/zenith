@@ -129,6 +129,7 @@ struct Profile {
     languages: Vec<(&'static str, &'static str)>,
     timezone: String,
     week_start: String,
+    first_queries: String,
     home: String,
     themes: [(&'static str, &'static str); 4],
     days: [(&'static str, &'static str); 4],
@@ -155,6 +156,7 @@ async fn profile_page(base: Base, shell: Shell, me: Session, pool: PgPool, refus
         languages: super::i18n::choices("The default of your team or org"),
         timezone: text(&chosen["timezone"]),
         week_start: text(&chosen["weekStart"]),
+        first_queries: text(&chosen["queryHistory"]["homeTab"]),
         home: text(&chosen["homeDashboardUID"]),
         themes: [
             ("", "The org's default"),
@@ -196,6 +198,7 @@ async fn edit_profile(me: Session, pool: PgPool, form: &HashMap<String, String>)
         "language": field(form, "language"),
         "timezone": field(form, "timezone"),
         "weekStart": field(form, "weekStart"),
+        "queryHistory": { "homeTab": field(form, "homeTab") },
         "homeDashboardUID": field(form, "home"),
     }))?;
     let _ = preferences::patch_mine(me, State(pool), Json(new)).await?;

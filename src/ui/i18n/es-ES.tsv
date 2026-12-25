@@ -262,6 +262,7 @@ Check the group every	Comprobar el grupo cada
 As the group does now, 1 minute for a new group	Como lo hace ahora el grupo, 1 minuto si es nuevo
 Wait this long before firing, such as 5m	Esperar este tiempo antes de activarse, como 5m
 Keep firing this long after it recovers	Seguir activa este tiempo después de recuperarse
+Resolve after a series is missing for this many checks	Resolver cuando una serie falta en este número de comprobaciones
 When there is no data	Cuando no hay datos
 When the query fails	Cuando falla la consulta
 Record the result as a metric instead of alerting	Registrar el resultado como métrica en vez de alertar
@@ -769,6 +770,8 @@ Add to a dashboard	Añadir a un dashboard
 Panel title	Título del panel
 Your earlier queries	Tus consultas anteriores
 Starred only	Solo destacadas
+Earlier queries in Explore open with	Las consultas anteriores de Explore se abren con
+All queries	Todas las consultas
 Nothing starred yet. Star a query to keep it at hand.	Aún no hay nada destacado. Destaca una consulta para tenerla a mano.
 Queries you run appear here.	Las consultas que ejecutes aparecen aquí.
 (empty query)	(consulta vacía)
