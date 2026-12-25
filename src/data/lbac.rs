@@ -322,7 +322,7 @@ pub(crate) async fn read(
     Path(uid): Path<String>,
 ) -> Result<Json<Value>, Error> {
     let source = find_uid(&pool, me.org_id, &uid).await?;
-    need(&pool, &me, &source, 1).await?;
+    need(&pool, &me, &source, 4).await?;
     Ok(Json(json!({ "rules": listed(&pool, &source).await? })))
 }
 
