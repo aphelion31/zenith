@@ -14,19 +14,19 @@ page	short link with absolute times	done
 page	open the queries of a dashboard panel	done	
 page	add to a dashboard	done	
 page	add to a notebook	done	
-inspector	statistics of the run	todo	
-inspector	raw request and answer	todo	
-inspector	data as JSON, panel data and frames	todo	
-inspector	data as a table, frame by frame	todo	
-inspector	series joined by time	todo	
-inspector	formatted values on and off	todo	
-inspector	CSV file, also for Excel	todo	
-inspector	errors of the run	todo	errors stand above the result today
-inspector	log lines as a text file	todo	offered above the result, not from the inspector
-inspector	trace as a file (Jaeger, Zipkin, OTLP)	todo	
+inspector	statistics of the run	done	test the_inspector_shows_statistics_requests_json_tables_and_files
+inspector	raw request and answer	done	test the_inspector_shows_statistics_requests_json_tables_and_files
+inspector	data as JSON, panel data and frames	done	test the_inspector_shows_statistics_requests_json_tables_and_files
+inspector	data as a table, frame by frame	done	test the_inspector_shows_statistics_requests_json_tables_and_files
+inspector	series joined by time	done	test the_inspector_shows_statistics_requests_json_tables_and_files
+inspector	formatted values on and off	done	test the_inspector_shows_statistics_requests_json_tables_and_files
+inspector	CSV file, also for Excel	done	test the_inspector_shows_statistics_requests_json_tables_and_files
+inspector	errors of the run	done	test the_inspector_shows_statistics_requests_json_tables_and_files
+inspector	log lines as a text file	done	test the_inspector_shows_statistics_requests_json_tables_and_files
+inspector	trace as a file (Jaeger, Zipkin, OTLP)	done	test a_trace_has_a_header_overview_filters_matches_graphs_and_files
 history	run a query again	done	
 history	comment on a query	done	the_history_page_finds_comments_shares_saves_and_forgets
-history	copy the text of a query	todo	built, not tried in a browser yet
+history	copy the text of a query	done	test the_history_page_finds_comments_shares_saves_and_forgets
 history	copy a short link to a query	done	the_history_page_finds_comments_shares_saves_and_forgets
 history	delete a query	done	the_history_page_finds_comments_shares_saves_and_forgets
 history	star a query	done	the_history_page_finds_comments_shares_saves_and_forgets
@@ -37,37 +37,37 @@ history	filter by several sources	done	the_history_page_finds_comments_shares_sa
 history	filter by date	done	the_history_page_finds_comments_shares_saves_and_forgets
 history	starred queries first by choice	done	the_history_page_finds_comments_shares_saves_and_forgets
 history	unstarred queries go after two weeks	done	unstarred_queries_go_after_two_weeks
-logs	volume from the source (Loki, Elasticsearch)	todo	
-logs	volume counted from the shown lines	todo	
-logs	more lines when scrolled to the end	todo	
-logs	oldest or newest first	todo	panel option, no control on the page
-logs	search in the shown lines	todo	
-logs	deduplication (exact, numbers, signature)	todo	panel option, no control on the page
-logs	filter by level	todo	
-logs	time stamps off, milliseconds, nanoseconds	todo	
-logs	wrap lines, JSON on several lines	todo	panel option, no control on the page
-logs	highlighting on and off	todo	panel option, no control on the page
-logs	small or large font	todo	
-logs	undo escaped newlines	todo	
-logs	download as text, JSON, CSV	todo	works, no test names it yet
-logs	number of lines, common labels, bytes read	todo	bytes read are missing
-logs	words of the query highlighted	todo	
-logs	details with filter for and filter out	todo	
-logs	choose the fields shown in the list	todo	
-logs	statistics of a field	todo	
-logs	fields grouped by type (Loki)	todo	
-logs	details below the line or at the side	todo	
-logs	lines around a line	todo	
-logs	copy a line	todo	
-logs	link to a line	todo	
-logs	live tail with pause, clear and stop	todo	
-logs	sample lines under a metric query (Loki)	todo	
-logs	keep labels when the source changes to logs	todo	
-traces	header with name, start, duration, services	todo	number of spans and duration are shown
-traces	overview strip to choose a part of the trace	todo	
-traces	attributes, events and links of a span	todo	attributes and events are shown, not checked against the docs
-traces	span filters on the page	todo	panel option, no control on the page
-traces	previous and next match	todo	
-traces	node graph of the trace	todo	the panel kind exists, Explore does not offer it
-traces	service graph	todo	
+logs	volume from the source (Loki, Elasticsearch)	done	tests loki_counts_its_own_volume_and_shows_lines_behind_a_metric_query, elasticsearch_counts_its_own_volume
+logs	volume counted from the shown lines	done	ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail
+logs	more lines when scrolled to the end	done	ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail
+logs	oldest or newest first	done	ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail
+logs	search in the shown lines	done	ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail
+logs	deduplication (exact, numbers, signature)	done	ui::explore::logs::tests::lines_are_folded_unescaped_and_laid_out
+logs	filter by level	done	ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail
+logs	time stamps off, milliseconds, nanoseconds	done	ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail
+logs	wrap lines, JSON on several lines	done	ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail, ui::explore::logs::tests::lines_are_folded_unescaped_and_laid_out
+logs	highlighting on and off	done	ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail
+logs	small or large font	done	ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail
+logs	undo escaped newlines	done	ui::explore::logs::tests::lines_are_folded_unescaped_and_laid_out
+logs	download as text, JSON, CSV	done	ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail
+logs	number of lines, common labels, bytes read	done	tests log_lines_have_volume_controls_details_context_and_a_live_tail, loki_counts_its_own_volume_and_shows_lines_behind_a_metric_query
+logs	words of the query highlighted	done	ui::explore::tests::loki_counts_its_own_volume_and_shows_lines_behind_a_metric_query
+logs	details with filter for and filter out	done	ui::explore::tests::loki_counts_its_own_volume_and_shows_lines_behind_a_metric_query, ui::explore::logs::tests::levels_selectors_and_filters_are_read
+logs	choose the fields shown in the list	done	ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail
+logs	statistics of a field	done	ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail
+logs	fields grouped by type (Loki)	done	test loki_counts_its_own_volume_and_shows_lines_behind_a_metric_query
+logs	details below the line or at the side	done	ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail
+logs	lines around a line	done	ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail
+logs	copy a line	done	test log_lines_have_volume_controls_details_context_and_a_live_tail
+logs	link to a line	done	ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail
+logs	live tail with pause, clear and stop	done	test log_lines_have_volume_controls_details_context_and_a_live_tail; the pause and clear script is not run in a browser
+logs	sample lines under a metric query (Loki)	done	ui::explore::tests::loki_counts_its_own_volume_and_shows_lines_behind_a_metric_query
+logs	keep labels when the source changes to logs	done	ui::explore::tests::loki_counts_its_own_volume_and_shows_lines_behind_a_metric_query
+traces	header with name, start, duration, services	done	test a_trace_has_a_header_overview_filters_matches_graphs_and_files
+traces	overview strip to choose a part of the trace	done	test a_trace_has_a_header_overview_filters_matches_graphs_and_files
+traces	attributes, events and links of a span	done	test a_trace_has_a_header_overview_filters_matches_graphs_and_files
+traces	span filters on the page	done	test a_trace_has_a_header_overview_filters_matches_graphs_and_files
+traces	previous and next match	done	test a_trace_has_a_header_overview_filters_matches_graphs_and_files
+traces	node graph of the trace	done	test a_trace_has_a_header_overview_filters_matches_graphs_and_files
+traces	service graph	done	test a_trace_has_a_header_overview_filters_matches_graphs_and_files
 correlations	create one from a result	done	

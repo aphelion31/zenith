@@ -1585,6 +1585,42 @@ Tiles from an address	Tile dari sebuah alamat
 Too many calls	Terlalu banyak panggilan
 Topographic	Topografi
 # Texts the server writes
+Action buttons	Tombol aksi
+Geometry as text	Geometri sebagai teks
+Offer the lines around a line	Tawarkan baris di sekitarnya
+Copy line	Salin baris
+Lines around this one	Baris di sekitarnya
+Show in list	Tampilkan di daftar
+Search in these lines	Cari di baris ini
+Remove the line breaks again	Hapus lagi jeda baris
+Turn escaped line breaks into lines	Ubah jeda baris ter-escape jadi baris
+Live tail	Ikuti langsung
+Volume of the listed lines	Volume baris yang didaftar
+Log volume	Volume log
+Lines around the chosen one	Baris di sekitar yang dipilih
+Back to all lines	Kembali ke semua baris
+Open as a query	Buka sebagai kueri
+Context time window	Rentang waktu konteks
+{} lines received	{} baris diterima
+Fields shown:	Kolom ditampilkan:
+Show whole lines	Tampilkan baris utuh
+{} of the listed lines have it.	{} baris yang didaftar memilikinya.
+Clear	Kosongkan
+Waiting for new lines	Menunggu baris baru
+Sample of the lines behind this	Contoh baris di balik ini
+Filter for	Saring untuk
+Filter out	Saring keluar
+All levels	Semua level
+Critical	Kritis
+Info	Info
+Unknown	Tidak diketahui
+Long lines	Baris panjang
+Wrap	Bungkus
+One row each	Satu baris saja
+Wrap and lay out JSON	Bungkus dan rapikan JSON
+Highlighting	Penyorotan
+Details of a line	Detail baris
+Labels beside each line	Label di samping baris
 Each value has its own scale	Tiap nilai punya skala sendiri
 Cells, older form	Sel, bentuk lama
 Colour taken from	Warna diambil dari
@@ -3756,3 +3792,50 @@ Use these keys	Gunakan tombol ini
 Time range copied.	Rentang waktu disalin.
 The browser did not allow copying.	Browser tidak mengizinkan penyalinan.
 There is no time range on the clipboard.	Tidak ada rentang waktu di papan klip.
+Inspect this run	Periksa proses ini
+Inspect a run | Zenith	Periksa proses | Zenith
+Inspect a run	Periksa proses
+Time of the run	Lama proses
+Frames	Frame
+{} frames, {} rows	{} frame, {} baris
+Errors	Galat
+The run had no errors.	Proses ini tanpa galat.
+Raw request	Permintaan mentah
+Raw answer	Jawaban mentah
+Panel data	Data panel
+Data	Data
+CSV for Excel	CSV untuk Excel
+Only the first 1000 rows are shown, the file holds them all.	Hanya 1000 baris pertama yang tampil, berkasnya memuat semua.
+Started {}, took {} ms, {} spans	Mulai {}, selama {} ms, {} span
+Overview of the trace	Ikhtisar trace
+Service	Layanan
+Span name	Nama span
+From, ms	Dari, ms
+To, ms	Sampai, ms
+Only matches	Hanya yang cocok
+Filter spans	Saring span
+Node graph of the trace	Graf simpul trace
+Service graph	Graf layanan
+Previous match	Cocok sebelumnya
+Next match	Cocok berikutnya
+Show values as stored	Tampilkan nilai asli
+Show formatted values	Tampilkan nilai terformat
+Show each frame apart	Tampilkan tiap frame terpisah
+Join series by time	Gabungkan seri menurut waktu
+Panel data as JSON	Data panel sebagai JSON
+Data frames as JSON	Data frame sebagai JSON
+Trace as Jaeger	Trace sebagai Jaeger
+Trace as Zipkin	Trace sebagai Zipkin
+Trace as OTLP	Trace sebagai OTLP
+Log lines as text	Baris log sebagai teks
+Joined by time	Digabung menurut waktu
+, {} read	, {} dibaca
+Structured metadata	Metadata terstruktur
+Parsed fields	Field hasil urai
+Indexed labels	Label terindeks
+Level	Level
+1 minute each side	1 menit tiap sisi
+5 minutes each side	5 menit tiap sisi
+30 minutes each side	30 menit tiap sisi
+6 hours each side	6 jam tiap sisi
+The lines could not be drawn	Baris tidak bisa digambar

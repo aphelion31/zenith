@@ -413,6 +413,8 @@ async fn the_history_page_finds_comments_shares_saves_and_forgets(pool: PgPool) 
     }
     const PAGE: &str = "/explore/history";
     let shown = async |query: &str| send(&pool, "superadmin", &format!("{PAGE}?{query}"), None).await.2;
+    // The text of a query can be copied.
+    assert!(shown("find=1").await.contains("data-copy=\"query-"));
     let act = async |form: String| {
         let (status, location, html) = send(&pool, "superadmin", &format!("{PAGE}?find=1"), Some(&form)).await;
         assert_eq!(status, 303, "{form}: {html}");
@@ -502,4 +504,288 @@ async fn unstarred_queries_go_after_two_weeks(pool: PgPool) {
         .await
         .unwrap();
     assert_eq!(left, ["2", "3"]);
+}
+
+/// A run of the test trace, as the address of the trace view says it.
+const TRACE: &str = "panes=%7B%22left%22%3A%7B%22datasource%22%3A%22demo%22%2C%22queries%22%3A%5B%7B%22refId%22%3A%22A%22%2C%22scenarioId%22%3A%22trace%22%2C%22spanCount%22%3A5%7D%5D%2C%22view%22%3A%22trace%22%7D%7D";
+
+async fn demo(pool: &PgPool) {
+    let body = json!({ "name": "Demo", "uid": "demo", "type": "testdata" });
+    assert_eq!(call(pool, "POST", "/api/datasources", ADMIN, Some(body)).await.0, 200);
+}
+
+async fn read(pool: &PgPool, path: &str) -> String {
+    let (status, _, body) = send(pool, "superadmin", path, None).await;
+    assert_eq!(status, 200, "{path}: {body}");
+    body
+}
+
+#[sqlx::test]
+async fn the_inspector_shows_statistics_requests_json_tables_and_files(pool: PgPool) {
+    demo(&pool).await;
+    let html = read(&pool, "/explore?source=demo&q=1%2C2%2C3&view=table").await;
+    assert!(html.contains("Inspect this run"), "{html}");
+    let at = "/explore/inspect?source=demo&q=1%2C2%2C3&view=table";
+    let html = read(&pool, at).await;
+    // statistics of the run, raw request and answer, data as JSON, errors of the run
+    for part in [
+        "Time of the run",
+        "Raw request",
+        "Raw answer",
+        "Panel data",
+        "The run had no errors.",
+        "stringInput",
+    ] {
+        assert!(html.contains(part), "{part}: {html}");
+    }
+    // data as a table frame by frame, series joined by time, formatted values on and off
+    assert!(html.contains("<table class=\"table\">") && html.contains("Show values as stored"));
+    assert!(read(&pool, &format!("{at}&join=1")).await.contains("Joined by time"));
+    assert!(
+        read(&pool, &format!("{at}&raw=1"))
+            .await
+            .contains("Show formatted values")
+    );
+    // CSV file, also for Excel
+    let plain = read(&pool, &format!("{at}&file=csv&frame=0")).await;
+    let excel = read(&pool, &format!("{at}&file=csv&frame=joined&excel=1")).await;
+    assert!(
+        !plain.starts_with('\u{feff}') && excel.starts_with('\u{feff}'),
+        "{plain} {excel}"
+    );
+    assert!(read(&pool, &format!("{at}&file=frames")).await.contains("\"schema\""));
+    // log lines as a text file
+    let logs = read(&pool, "/explore/inspect?source=demo&view=logs&q=1").await;
+    assert!(logs.contains("Log lines as text"), "{logs}");
+}
+
+#[sqlx::test]
+async fn a_trace_has_a_header_overview_filters_matches_graphs_and_files(pool: PgPool) {
+    demo(&pool).await;
+    let html = read(&pool, &format!("/explore?{TRACE}")).await;
+    // header with name, start, duration, services; overview; node graph; service graph
+    for part in [
+        "Started ",
+        "Overview of the trace",
+        "Filter spans",
+        "Node graph of the trace",
+        "Service graph",
+    ] {
+        assert!(html.contains(part), "{part}: {html}");
+    }
+    // span filters on the page, previous and next match, a chosen part of the trace
+    let html = read(&pool, &format!("/explore?{TRACE}&span_text=a&span_from0=0")).await;
+    assert!(html.contains("class=\"chosen\""), "{html}");
+    let html = read(&pool, &format!("/explore?{TRACE}&span_name0=zz-none&span_only0=1")).await;
+    assert!(
+        html.contains("No trace to draw") || !html.contains("<ol class=\"spans\">"),
+        "{html}"
+    );
+    // trace as a file
+    let at = format!("/explore/inspect?{TRACE}");
+    assert!(read(&pool, &at).await.contains("Trace as Jaeger"));
+    assert!(
+        read(&pool, &format!("{at}&file=jaeger"))
+            .await
+            .contains("\"processes\"")
+    );
+    assert!(
+        read(&pool, &format!("{at}&file=zipkin"))
+            .await
+            .contains("\"localEndpoint\"")
+    );
+    assert!(
+        read(&pool, &format!("{at}&file=otlp"))
+            .await
+            .contains("\"resourceSpans\"")
+    );
+}
+
+#[sqlx::test]
+async fn log_lines_have_volume_controls_details_context_and_a_live_tail(pool: PgPool) {
+    let body = json!({ "name": "Demo", "uid": "demo", "type": "testdata" });
+    assert_eq!(call(&pool, "POST", "/api/datasources", ADMIN, Some(body)).await.0, 200);
+    let base =
+        "/explore?source=demo&view=logs&from=1700000000000&to=1700003600000&f.scenarioId=logs&f.labels=app%3Dshop";
+    let at = async |more: &str| {
+        let (status, _, html) = send(&pool, "superadmin", &format!("{base}{more}"), None).await;
+        assert_eq!(status, 200);
+        html
+    };
+    let listed = |html: &str| html.matches("<li id=\"log-").count();
+
+    let html = at("").await;
+    assert_eq!(listed(&html), 10, "{html}");
+    for part in [
+        "Volume of the listed lines",
+        "class=\"lv-error\"",
+        "10 lines received",
+        "Common labels:",
+        "data-copy=\"line-",
+        "Link to this line",
+        "Lines around this one",
+        "Show in list",
+        "Live tail",
+        "data-more=\"end\"",
+        "2023-11-14 ",
+    ] {
+        assert!(html.contains(part), "missing {part} in {html}");
+    }
+    assert!(!html.contains("style="));
+
+    assert_eq!(listed(&at("&l.level=error").await), 1);
+    assert_eq!(listed(&at("&l.find=CACHE").await), 2);
+    assert!(listed(&at("&l.dedup=numbers").await) <= 10);
+    assert!(!at("&l.time=off").await.contains("class=\"muted\">2023"));
+    assert!(at("&l.time=ns").await.contains(".000000000"));
+    assert!(at("&l.wrap=off").await.contains("logs nowrap"));
+    assert!(!at("&l.font=large").await.contains(" small"));
+    assert!(at("&l.details=side").await.contains(" sidebar"));
+    assert!(html.contains("class=\"tok-") && !at("&l.highlight=off").await.contains("class=\"tok-"));
+    let linked = at(&format!(
+        "&l.line={}",
+        html.split("<li id=\"log-").nth(1).unwrap().split('"').next().unwrap()
+    ))
+    .await;
+    assert!(linked.contains("class=\"marked\""), "{linked}");
+    assert!(at("&l.fields=app").await.contains(">app=shop</code>"));
+    let stats = at("&l.stats=app").await;
+    assert!(
+        stats.contains("10 of the listed lines have it") && stats.contains("100.0%"),
+        "{stats}"
+    );
+    let newest = |html: &str| {
+        html.split("<li id=\"log-")
+            .nth(1)
+            .unwrap()
+            .split('"')
+            .next()
+            .unwrap()
+            .to_owned()
+    };
+    let (first, turned) = (newest(&html), newest(&at("&l.order=asc").await));
+    assert!(first > turned, "{first} {turned}");
+    let context = at(&format!("&l.context={first}")).await;
+    assert!(
+        context.contains("Back to all lines") && context.contains("class=\"marked\""),
+        "{context}"
+    );
+
+    let live = at("&l.live=1").await;
+    assert!(
+        live.contains("hx-get=\"/explore/tail?") && live.contains("data-tail-pause"),
+        "{live}"
+    );
+    let tail = "/explore/tail?source=demo&view=logs&f.scenarioId=logs&since=0";
+    let (status, _, part) = send(&pool, "superadmin", tail, None).await;
+    assert!(
+        status == 200 && part.contains(" fresh\"") && part.contains("every 2s"),
+        "{part}"
+    );
+    let unknown = "/explore/tail?source=gone&view=logs";
+    assert_eq!(send(&pool, "superadmin", unknown, None).await.0, 404);
+
+    let download = base.replacen("/explore?", "/explore/download?format=txt&", 1);
+    let (status, _, text) = send(&pool, "superadmin", &download, None).await;
+    assert!(status == 200 && text.lines().count() == 10, "{text}");
+    for format in ["json", "csv"] {
+        let address = download.replacen("format=txt", &format!("format={format}"), 1);
+        assert_eq!(send(&pool, "superadmin", &address, None).await.0, 200);
+    }
+}
+
+#[sqlx::test]
+async fn loki_counts_its_own_volume_and_shows_lines_behind_a_metric_query(pool: PgPool) {
+    let reply = |axum::extract::RawQuery(query): axum::extract::RawQuery| async move {
+        let query = query.unwrap_or_default();
+        let result = if query.contains("count_over_time") || query.contains("rate") {
+            json!({ "resultType": "matrix", "result": [
+                { "metric": { "level": "error" }, "values": [[1_700_000_100, "41"]] } ] })
+        } else {
+            json!({ "resultType": "streams", "stats": { "summary": { "totalBytesProcessed": 2048 } }, "result": [
+                { "stream": { "app": "shop" }, "values": [["1700000200000000000", "disk full",
+                    { "structuredMetadata": { "trace_id": "abc" }, "parsed": { "took": "5" } }]] } ] })
+        };
+        axum::Json(json!({ "status": "success", "data": result }))
+    };
+    let app = axum::Router::new().fallback(reply);
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let body = json!({ "name": "L", "uid": "loki", "type": "loki", "url": url });
+    assert_eq!(call(&pool, "POST", "/api/datasources", ADMIN, Some(body)).await.0, 200);
+
+    let range = "from=1700000000000&to=1700003600000";
+    let logs = format!("/explore?source=loki&view=logs&{range}&q=%7Bapp%3D%22shop%22%7D%20%7C%3D%20%22disk%22");
+    let (_, _, html) = send(&pool, "superadmin", &logs, None).await;
+    for part in [
+        "Log volume",
+        "Error 41",
+        "<mark>disk</mark>",
+        "Filter for",
+        "Filter out",
+        // bytes read and fields grouped by type
+        "2 KiB read",
+        "Indexed labels",
+        "Structured metadata",
+        "Parsed fields",
+    ] {
+        assert!(html.contains(part), "missing {part} in {html}");
+    }
+    // A selector of metrics keeps its labels.
+    let carried = format!("/explore?source=loki&view=logs&{range}&q=up%7Bapp%3D%22shop%22%7D");
+    let (_, _, html) = send(&pool, "superadmin", &carried, None).await;
+    assert!(
+        html.contains(">{app=&#34;shop&#34;}</textarea>") || html.contains(">{app=&quot;shop&quot;}</textarea>"),
+        "{html}"
+    );
+    let metric = format!("/explore?source=loki&view=chart&{range}&q=rate(%7Bapp%3D%22shop%22%7D%5B1m%5D)");
+    let (_, _, html) = send(&pool, "superadmin", &metric, None).await;
+    assert!(
+        html.contains("Sample of the lines behind this") && html.contains("disk full"),
+        "{html}"
+    );
+}
+
+#[sqlx::test]
+async fn elasticsearch_counts_its_own_volume(pool: PgPool) {
+    let reply = |body: String| async move {
+        let answer = if body.contains("date_histogram") {
+            json!({ "aggregations": { "2": { "buckets": [{ "key": 1_700_000_100_000_i64, "doc_count": 41 }] } } })
+        } else {
+            json!({ "hits": { "hits": [{ "_id": "1", "_index": "logs",
+                "_source": { "@timestamp": "2023-11-14T22:15:00Z", "message": "disk full", "level": "error" } }] } })
+        };
+        axum::Json(answer)
+    };
+    let app = axum::Router::new().fallback(reply);
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let body = json!({ "name": "E", "uid": "es", "type": "elasticsearch", "url": url,
+        "jsonData": { "timeField": "@timestamp", "index": "logs" } });
+    assert_eq!(call(&pool, "POST", "/api/datasources", ADMIN, Some(body)).await.0, 200);
+    let logs = "/explore?source=es&view=logs&from=1700000000000&to=1700003600000&q=disk";
+    let (_, _, html) = send(&pool, "superadmin", logs, None).await;
+    assert!(
+        html.contains("Log volume")
+            && html.contains(" 41<")
+            && html.contains("<mark>disk</mark> full")
+            && html.contains("lv-error\">Error<"),
+        "{html}"
+    );
+}
+
+#[sqlx::test]
+async fn the_log_view_works_in_both_panes_and_links_keep_the_pane(pool: PgPool) {
+    demo(&pool).await;
+    let pane = json!({ "datasource": "demo", "view": "logs",
+        "queries": [{ "refId": "A", "scenarioId": "logs", "lines": 10 }] });
+    let panes = super::encode(&json!({ "left": pane, "right": pane }).to_string());
+    let at = format!("/explore?panes={panes}&r.live=1&l.font=large");
+    let html = read(&pool, &at).await;
+    // The left pane lists lines, the right one follows them; each link carries both.
+    assert!(html.contains("data-tail") && html.contains("id=\"right-"), "{html}");
+    assert!(html.contains("r.live=1") && html.contains("l.font=large"), "{html}");
+    assert!(html.contains("/explore/tail?") && html.contains("pane=1"), "{html}");
 }
