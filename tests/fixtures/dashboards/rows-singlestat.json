@@ -1,0 +1,119 @@
+{
+ "uid": "rows-singlestat",
+ "title": "rows-singlestat",
+ "schemaVersion": 14,
+ "time": {
+  "from": "now-6h",
+  "to": "now"
+ },
+ "rows": [
+  {
+   "title": "Numbers",
+   "showTitle": true,
+   "height": "250px",
+   "panels": [
+    {
+     "id": 1,
+     "type": "singlestat",
+     "title": "Average load",
+     "span": 6,
+     "targets": [
+      {
+       "refId": "A",
+       "scenarioId": "csv_metric_values",
+       "stringInput": "10,20,90"
+      }
+     ],
+     "valueName": "avg",
+     "format": "percent",
+     "decimals": 1,
+     "thresholds": "30,80",
+     "colors": [
+      "green",
+      "orange",
+      "red"
+     ],
+     "colorValue": true,
+     "datasource": "Test data"
+    },
+    {
+     "id": 2,
+     "type": "singlestat",
+     "title": "Worker state",
+     "span": 6,
+     "targets": [
+      {
+       "refId": "A",
+       "scenarioId": "csv_metric_values",
+       "stringInput": "1,2,0"
+      }
+     ],
+     "valueName": "current",
+     "valueMaps": [
+      {
+       "value": "0",
+       "op": "=",
+       "text": "Stopped"
+      }
+     ],
+     "mappingType": 1,
+     "datasource": "default"
+    },
+    {
+     "id": 3,
+     "type": "singlestat",
+     "title": "Queue",
+     "span": 6,
+     "targets": [
+      {
+       "refId": "A",
+       "scenarioId": "csv_metric_values",
+       "stringInput": "1,2,3"
+      }
+     ],
+     "valueName": "total",
+     "rangeMaps": [
+      {
+       "from": "5",
+       "to": "10",
+       "text": "Busy"
+      }
+     ],
+     "mappingType": 2,
+     "datasource": null
+    },
+    {
+     "id": 4,
+     "type": "table-old",
+     "title": "Old table",
+     "span": 6,
+     "targets": [
+      {
+       "refId": "A",
+       "scenarioId": "csv_content",
+       "csvContent": "host,used,secret\nweb,0.5,alpha\ndb,1234,beta\n"
+      }
+     ],
+     "styles": [
+      {
+       "pattern": "host",
+       "type": "string",
+       "alias": "Server"
+      },
+      {
+       "pattern": "used",
+       "type": "number",
+       "unit": "bytes",
+       "decimals": 1
+      },
+      {
+       "pattern": "secret",
+       "type": "hidden"
+      }
+     ],
+     "transform": "table"
+    }
+   ]
+  }
+ ]
+}

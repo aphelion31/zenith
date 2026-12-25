@@ -1536,3 +1536,5 @@ fn a_table_without_times_gives_a_value_per_row() {
         [("sales".to_owned(), vec![(60, Some(3.0))])]
     );
 }
+#[path = "fixtures_tests.rs"]
+mod fixtures;

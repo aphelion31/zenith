@@ -1,0 +1,136 @@
+{
+ "uid": "timeless",
+ "title": "timeless",
+ "schemaVersion": 39,
+ "time": {
+  "from": "now-6h",
+  "to": "now"
+ },
+ "panels": [
+  {
+   "id": 1,
+   "type": "stat",
+   "title": "Stat per row",
+   "gridPos": {
+    "x": 0,
+    "y": 8,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "csv_content",
+     "csvContent": "town,people,area\nBogor,11,3\nDepok,25,5\nBekasi,7,2\n"
+    }
+   ],
+   "options": {
+    "reduceOptions": {
+     "values": true,
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/^people$/"
+    }
+   }
+  },
+  {
+   "id": 2,
+   "type": "bargauge",
+   "title": "Bars per row",
+   "gridPos": {
+    "x": 0,
+    "y": 16,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "csv_content",
+     "csvContent": "town,people,area\nBogor,11,3\nDepok,25,5\nBekasi,7,2\n"
+    }
+   ],
+   "options": {
+    "reduceOptions": {
+     "values": true,
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/^people$/"
+    }
+   }
+  },
+  {
+   "id": 3,
+   "type": "stat",
+   "title": "Sum of column",
+   "gridPos": {
+    "x": 0,
+    "y": 24,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "csv_content",
+     "csvContent": "town,people,area\nBogor,11,3\nDepok,25,5\nBekasi,7,2\n"
+    }
+   ],
+   "options": {
+    "reduceOptions": {
+     "values": false,
+     "calcs": [
+      "sum"
+     ],
+     "fields": ""
+    }
+   }
+  },
+  {
+   "id": 4,
+   "type": "barchart",
+   "title": "Text categories",
+   "gridPos": {
+    "x": 0,
+    "y": 32,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "csv_content",
+     "csvContent": "town,people,area\nBogor,11,3\nDepok,25,5\nBekasi,7,2\n"
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "type": "gauge",
+   "title": "Largest",
+   "gridPos": {
+    "x": 0,
+    "y": 40,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "csv_content",
+     "csvContent": "town,people,area\nBogor,11,3\nDepok,25,5\nBekasi,7,2\n"
+    }
+   ],
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "max"
+     ],
+     "fields": "/^area$/"
+    }
+   }
+  }
+ ]
+}

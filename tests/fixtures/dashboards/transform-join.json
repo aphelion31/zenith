@@ -1,0 +1,80 @@
+{
+ "uid": "transform-join",
+ "title": "transform-join",
+ "schemaVersion": 39,
+ "time": {
+  "from": "now-6h",
+  "to": "now"
+ },
+ "panels": [
+  {
+   "id": 1,
+   "type": "table",
+   "title": "Joined",
+   "gridPos": {
+    "x": 0,
+    "y": 8,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "csv_content",
+     "csvContent": "region,sales\nnorth,10\nsouth,20\n"
+    },
+    {
+     "refId": "B",
+     "scenarioId": "csv_content",
+     "csvContent": "region,staff\nsouth,4\nnorth,2\n"
+    }
+   ],
+   "transformations": [
+    {
+     "id": "joinByField",
+     "options": {
+      "byField": "region",
+      "mode": "outer"
+     }
+    },
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {},
+      "renameByName": {
+       "region": "Area",
+       "staff": "People"
+      },
+      "indexByName": {
+       "staff": 0,
+       "region": 1,
+       "sales": 2
+      }
+     }
+    },
+    {
+     "id": "calculateField",
+     "options": {
+      "mode": "binary",
+      "binary": {
+       "left": "sales",
+       "operator": "/",
+       "right": "People"
+      },
+      "alias": "Each"
+     }
+    },
+    {
+     "id": "sortBy",
+     "options": {
+      "sort": [
+       {
+        "field": "Area"
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}
