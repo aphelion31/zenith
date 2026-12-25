@@ -827,6 +827,9 @@ impl PanelView {
             grows: true,
             has_data: None,
             actions: Vec::new(),
+            explore: None,
+            fields: Vec::new(),
+            about: String::new(),
         }
     }
 

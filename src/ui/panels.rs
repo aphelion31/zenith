@@ -1108,7 +1108,7 @@ pub(super) struct Line {
     /// (heading when a new group starts, label, value, address that shows only lines with it)
     filters: Vec<(&'static str, String, String, String)>,
     /// Where it was found: which result, which row.
-    from: (usize, usize),
+    pub(in crate::ui) from: (usize, usize),
     /// What its source reads out of it or links to.
     followed: Vec<Followed>,
 }

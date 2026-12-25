@@ -196,12 +196,17 @@ pub(in crate::ui) fn above(panel: &panels::Panel, frame: &Frame, explore: &Value
     let mut order: Vec<&Row> = rows.iter().collect();
     order.sort_by(|a, b| a.start.total_cmp(&b.start));
     let shown = order.len().min(MAX_BARS);
-    let bars = order.iter().take(MAX_BARS).enumerate().map(|(i, row)| Bar {
-        x: (row.start - first) / length * 100.0,
-        y: i as f64 * 40.0 / shown.max(1) as f64,
-        width: (row.duration / length * 100.0).max(0.3),
-        style: services.iter().find(|s| s.1 == row.service).map_or(0, |s| s.0),
-    });
+    let bars: Vec<Bar> = order
+        .iter()
+        .take(MAX_BARS)
+        .enumerate()
+        .map(|(i, row)| Bar {
+            x: (row.start - first) / length * 100.0,
+            y: i as f64 * 40.0 / shown.max(1) as f64,
+            width: (row.duration / length * 100.0).max(0.3),
+            style: services.iter().find(|s| s.1 == row.service).map_or(0, |s| s.0),
+        })
+        .collect();
     let root = order
         .iter()
         .find(|r| r.parent.is_empty())
@@ -250,7 +255,7 @@ pub(in crate::ui) fn above(panel: &panels::Panel, frame: &Frame, explore: &Value
         total: number(end - first),
         spans: rows.len(),
         services,
-        bars: bars.collect(),
+        bars,
         height: 40.0,
         length,
         window,
