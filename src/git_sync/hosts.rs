@@ -125,6 +125,26 @@ pub(super) async fn branches(address: &str, token: &str) -> Result<Vec<String>, 
         .collect())
 }
 
+/// Asks the host to call `url` at every push, and returns the id of the hook.
+pub(super) async fn add_hook(address: &str, token: &str, url: &str, secret: &str) -> Result<i64, String> {
+    let api = Api::open(address, token).await?;
+    let hook = json!({ "name": "web", "active": true, "events": ["push"],
+                       "config": { "url": url, "secret": secret, "content_type": "json" } });
+    let made = api.ask(Method::POST, "hooks", Some(hook)).await?;
+    made["id"]
+        .as_i64()
+        .ok_or_else(|| "The repository host gave no hook".into())
+}
+
+pub(super) async fn remove_hook(address: &str, token: &str, id: i64) -> Result<(), String> {
+    let api = Api::open(address, token).await?;
+    let answer = api.send(Method::DELETE, &format!("hooks/{id}"), None).await?;
+    match answer.status().as_u16() {
+        200..300 | 404 => Ok(()),
+        status => Err(format!("The repository host answered {status}")),
+    }
+}
+
 /// What one write is: the file, its new content and where it goes.
 pub(super) struct Change<'a> {
     pub path: &'a str,
@@ -297,4 +317,27 @@ pub(super) async fn history(address: &str, token: &str, branch: &str, path: &str
             ]
         })
         .collect())
+}
+
+#[cfg(test)]
+mod hook_tests {
+    #[tokio::test]
+    async fn a_webhook_is_added_and_a_missing_one_counts_as_removed() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = format!("http://{}/team/boards", listener.local_addr().unwrap());
+        let host = axum::Router::new().route(
+            "/api/v3/repos/team/boards/hooks",
+            axum::routing::post(async |body: String| {
+                assert!(
+                    body.contains("https://z.example/hook") && body.contains("push"),
+                    "{body}"
+                );
+                (axum::http::StatusCode::CREATED, r#"{"id":42}"#)
+            }),
+        );
+        tokio::spawn(async move { axum::serve(listener, host).await });
+        let added = super::add_hook(&address, "t", "https://z.example/hook", "s").await;
+        assert_eq!(added, Ok(42));
+        assert_eq!(super::remove_hook(&address, "t", 42).await, Ok(()));
+    }
 }

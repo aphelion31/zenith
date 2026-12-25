@@ -21,6 +21,7 @@ use crate::{
     data::{Key, Secrets},
     error::Error,
     session::Session,
+    sso::Secret,
 };
 
 mod connections;
@@ -188,6 +189,14 @@ async fn shape(pool: &PgPool, me: &Session, kept: &Kept, found: &Repository) -> 
     };
     let finalizers = kept.spec.as_ref().and_then(|spec| spec.get("finalizers"));
     let token = !token_is_empty(found);
+    let hook: Option<i64> = sqlx::query_scalar("SELECT webhook_id FROM git_sync WHERE id = $1")
+        .bind(kept.id)
+        .fetch_one(pool)
+        .await?;
+    let webhook = match (hook, super::webhook_url(pool, kept.id).await) {
+        (Some(id), Some(url)) => json!({ "id": id, "url": url, "subscribedEvents": ["push"] }),
+        _ => json!({}),
+    };
     Ok(json!({
         "apiVersion": VERSION,
         "kind": "Repository",
@@ -203,7 +212,7 @@ async fn shape(pool: &PgPool, me: &Session, kept: &Kept, found: &Repository) -> 
             "observedGeneration": kept.generation,
             "health": { "healthy": !failed, "message": last.filter(|_| failed).map(|job| vec![job.2]) },
             "sync": sync,
-            "webhook": {},
+            "webhook": webhook,
             "conditions": [],
         },
     }))
@@ -262,6 +271,7 @@ fn seal(org_id: i64, token: String) -> Result<Vec<u8>, Error> {
 async fn create(
     me: Session,
     State(pool): State<PgPool>,
+    State(secret): State<Secret>,
     Path(namespace): Path<String>,
     Json(body): Json<Value>,
 ) -> Answer {
@@ -307,6 +317,7 @@ async fn create(
     .execute(&pool)
     .await?;
     let (kept, found) = find(&pool, &me, &name).await?;
+    super::register_webhook(&pool, &secret, &found).await;
     Ok(Json(shape(&pool, &me, &kept, &found).await?))
 }
 
@@ -375,6 +386,9 @@ async fn remove(me: Session, State(pool): State<PgPool>, Path((namespace, name))
         prune(&pool, &system, kept.id, &[])
             .await
             .map_err(|_| bad("The dashboards of the repository were not all removed"))?;
+    }
+    if !bootstrap {
+        super::remove_webhook(&pool, &found).await;
     }
     super::remove(&pool, &me, kept.id).await?;
     Ok(Json(shown))

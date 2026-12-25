@@ -903,6 +903,64 @@ fn webhook_secret(secret: &Secret, id: i64) -> String {
     hex::encode(secret.tag(format!("git-webhook:{id}").as_bytes()))
 }
 
+/// The address the repository host calls, when this server has one it can be told.
+async fn webhook_url(pool: &PgPool, id: i64) -> Option<String> {
+    let root = match crate::platform::stored(pool, "provisioning.public_root_url").await {
+        Some(root) => Some(root),
+        None => crate::platform::stored(pool, "server.root_url").await,
+    };
+    root.map(|root| format!("{}/api/git-sync/{id}/webhook", root.trim_end_matches('/')))
+}
+
+/// Registers the webhook of a GitHub repository. Without it the repository is still read on its
+/// schedule, so a refusal is only logged.
+async fn register_webhook(pool: &PgPool, secret: &Secret, sync: &Repository) {
+    // A host elsewhere reaches only an https address.
+    let Some(url) = webhook_url(pool, sync.id)
+        .await
+        .filter(|url| url.starts_with("https://"))
+    else {
+        return;
+    };
+    if sync.kind != "github" {
+        return;
+    }
+    let added = async {
+        let token = token(pool, sync).await?;
+        hosts::add_hook(&sync.url, &token, &url, &webhook_secret(secret, sync.id)).await
+    };
+    match added.await {
+        Ok(hook) => {
+            let kept = sqlx::query("UPDATE git_sync SET webhook_id = $2 WHERE id = $1")
+                .bind(sync.id)
+                .bind(hook)
+                .execute(pool)
+                .await;
+            if let Err(error) = kept {
+                tracing::warn!(%error, "keeping a webhook");
+            }
+        }
+        Err(problem) => tracing::warn!(%problem, "registering a webhook"),
+    }
+}
+
+async fn remove_webhook(pool: &PgPool, sync: &Repository) {
+    let hook: Option<i64> = sqlx::query_scalar("SELECT webhook_id FROM git_sync WHERE id = $1")
+        .bind(sync.id)
+        .fetch_optional(pool)
+        .await
+        .ok()
+        .flatten()
+        .flatten();
+    let Some(hook) = hook else {
+        return;
+    };
+    let removed = async { hosts::remove_hook(&sync.url, &token(pool, sync).await?, hook).await };
+    if let Err(problem) = removed.await {
+        tracing::warn!(%problem, "removing a webhook");
+    }
+}
+
 /// Where the repository host has to call, and with which secret.
 async fn webhook(
     me: Session,
@@ -911,13 +969,9 @@ async fn webhook(
     Path(id): Path<i64>,
 ) -> Result<Json<Value>, Error> {
     one(&pool, &me, id).await?;
-    let root = match crate::platform::stored(&pool, "provisioning.public_root_url").await {
-        Some(root) => root,
-        None => crate::platform::stored(&pool, "server.root_url")
-            .await
-            .unwrap_or_default(),
-    };
-    let url = format!("{}/api/git-sync/{id}/webhook", root.trim_end_matches('/'));
+    let url = webhook_url(&pool, id)
+        .await
+        .unwrap_or_else(|| format!("/api/git-sync/{id}/webhook"));
     Ok(Json(json!({ "url": url, "secret": webhook_secret(&secret, id) })))
 }
 
