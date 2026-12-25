@@ -1,0 +1,48 @@
+name: UI comparison
+
+on:
+  push:
+    branches: ["ZTH-290/ci-stack-*"]
+  pull_request:
+    branches: [develop]
+    paths: ['tests/ui-compare/**', '.github/workflows/ui-compare.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    services:
+      reference:
+        image: grafana/grafana:13.4.1
+        env:
+          GF_SECURITY_ADMIN_PASSWORD: compare-only-password
+          GF_ANALYTICS_REPORTING_ENABLED: 'false'
+          GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+        ports: ['3001:3000']
+      candidate:
+        image: grafana/grafana:13.4.1
+        env:
+          GF_SECURITY_ADMIN_PASSWORD: compare-only-password
+          GF_ANALYTICS_REPORTING_ENABLED: 'false'
+          GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+        ports: ['3002:3000']
+    env:
+      GRAFANA_ADMIN_PASSWORD: compare-only-password
+    steps:
+      - uses: actions/checkout@v6
+      - name: Wait for both servers
+        run: |
+          for port in 3001 3002; do
+            for attempt in $(seq 1 60); do
+              if curl --fail --silent "http://localhost:$port/api/health" >/dev/null; then break; fi
+              if [ "$attempt" = 60 ]; then exit 1; fi
+              sleep 2
+            done
+          done
+      - name: Seed identical content through the public API
+        run: |
+          python3 tests/ui-compare/seed.py http://localhost:3001
+          python3 tests/ui-compare/seed.py http://localhost:3002
