@@ -32,6 +32,7 @@ mod notebooks;
 mod options;
 mod panels;
 pub(crate) use panels::tiles::baselayer;
+mod public;
 mod query_fields;
 mod reports;
 mod saved_queries;
