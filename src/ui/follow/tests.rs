@@ -138,7 +138,8 @@ async fn fields_are_read_out_of_lines_and_lead_to_their_trace(pool: PgPool) {
     let frame = &results["A"].as_ref().unwrap()[0];
     let names: Vec<&str> = frame.fields.iter().map(|f| f.name.as_str()).collect();
     assert_eq!(names, ["Time", "Line", "TraceID", "User", "Script"]);
-    let of = |row: usize| -> Vec<(String, String, Option<(String, String, bool)>)> {
+    type Found = (String, String, Option<(String, String, bool)>);
+    let of = |row: usize| -> Vec<Found> {
         let found = follow.row("A", frame, row).into_iter();
         found
             .map(|f| (f.field, f.value, f.jump.map(|j| (j.url, j.title, j.new_tab))))
