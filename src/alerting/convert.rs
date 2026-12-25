@@ -17,7 +17,7 @@ use sha2::{Digest as _, Sha256};
 use sqlx::{PgConnection, PgPool};
 
 use super::{
-    policies,
+    policies, provenance,
     rules::{self, Rule},
     settings::Settings,
 };
@@ -67,14 +67,48 @@ async fn import_alertmanager(
     if text(&headers, "x-grafana-alerting-dry-run") == "true" {
         alertmanager::check(&me, &pool, config, label.trim(), value.trim()).await?;
     } else {
-        // The import is part of the one configuration right away, so promoting it is implied.
-        alertmanager::import(me, pool.clone(), config, label.trim(), value.trim()).await?;
+        let (org_id, value) = (me.org_id, value.trim());
+        let (points, timings) = alertmanager::import(me, pool.clone(), config, label.trim(), value).await?;
+        // Until it is promoted, what came with the import is read only on the pages.
+        if text(&headers, "x-grafana-alerting-promote") != "true" {
+            let identifier = match text(&headers, "x-grafana-alerting-config-identifier") {
+                "" => value,
+                identifier => identifier,
+            };
+            provenance::mark(&pool, org_id, "contact", &points, "converted_prometheus", identifier).await?;
+            provenance::mark(&pool, org_id, "mute", &timings, "converted_prometheus", identifier).await?;
+        }
+    }
+    Ok(success())
+}
+
+/// Makes what an earlier import brought an ordinary part of the configuration.
+async fn promote(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(identifier): Path<String>,
+) -> Result<(StatusCode, Json<Value>), Error> {
+    me.require_editor()?;
+    let done = sqlx::query(
+        "DELETE FROM alert_provenance WHERE org_id = $1 AND source = $2 AND provenance = 'converted_prometheus'",
+    )
+    .bind(me.org_id)
+    .bind(identifier)
+    .execute(&pool)
+    .await?;
+    if done.rows_affected() == 0 {
+        return Err(Error::new(
+            StatusCode::NOT_FOUND,
+            "No imported configuration with this name",
+        ));
     }
     Ok(success())
 }
 
 pub fn router() -> Router<AppState> {
-    let base = Router::new().route("/convert/api/v1/alerts", post(import_alertmanager));
+    let base = Router::new()
+        .route("/convert/api/v1/alerts", post(import_alertmanager))
+        .route("/convert/api/v1/alerts/{identifier}/promote", post(promote));
     PREFIXES.iter().fold(base, |router, prefix| {
         router
             .route(prefix, get(list_all).post(import_all))

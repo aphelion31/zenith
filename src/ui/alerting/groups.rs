@@ -75,6 +75,7 @@ pub(super) async fn list(
 async fn apply(pool: PgPool, me: Session, form: &HashMap<String, String>) -> Result<(), Error> {
     let field = |name: &str| form.get(name).cloned().unwrap_or_default();
     let place = (field("folder"), field("group"));
+    crate::alerting::provenance::unlocked_group(&pool, me.org_id, &place.0, &place.1).await?;
     if field("action") == "delete" {
         groups::remove(me, State(pool), Path(place)).await?;
         return Ok(());

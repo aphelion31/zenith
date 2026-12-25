@@ -1037,6 +1037,13 @@ async fn look_back(pool: &PgPool, org_id: i64, rule: &Rule, range: i64, every: i
 /// Writes the rule, then the interval of its group when one was picked.
 async fn save(pool: &PgPool, me: Session, old: Option<&Rule>, rule: Rule, every: &str) -> Result<String, Error> {
     let place = (rule.folder_uid.clone(), rule.rule_group.clone());
+    if let Some(old) = old {
+        crate::alerting::provenance::unlocked(pool, me.org_id, "rule", &old.uid).await?;
+    }
+    // The interval belongs to the whole group.
+    if every.parse::<u32>().is_ok() {
+        crate::alerting::provenance::unlocked_group(pool, me.org_id, &place.0, &place.1).await?;
+    }
     let uid = match old {
         Some(old) => {
             let path = Path(old.uid.clone());
