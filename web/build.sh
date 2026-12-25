@@ -2,7 +2,7 @@
 # Purpose: Build the frontend: fetch the pinned upstream source, lay Zenith's files and patches
 # over it, and build it with upstream's own script.
 # Caller: .github/workflows/web.yml, the image build. Never on the Mac.
-# Dependencies: git, curl, unzip, Node as upstream's .nvmrc asks, network.
+# Dependencies: git, curl, unzip, rsvg-convert, Node as upstream's .nvmrc asks, network.
 # Side effects: Writes <work>/src and <work>/frontend.
 set -euo pipefail
 
@@ -23,6 +23,8 @@ git -C "$src" apply --verbose "$here"/patches/*.patch
 for icon in grafana_icon grafana_mask_icon grafana_mask_icon_white; do
   cp "$here/../static/zenith-mark.svg" "$src/public/img/$icon.svg"
 done
+rsvg-convert -w 32 -h 32 "$here/../static/zenith-mark.svg" -o "$src/public/img/fav32.png"
+rsvg-convert -w 180 -h 180 "$here/../static/zenith-mark.svg" -o "$src/public/img/apple-touch-icon.png"
 
 cd "$src"
 manager="$(node -p "require('./package.json').packageManager.split('+')[0]")"
@@ -50,3 +52,5 @@ grep -v '^#' "$here/plugins.tsv" | while read -r id version sum; do
   test -s "$dest/dist/module.js"
 done
 rm -rf "$work/plugin" "$work/plugin.zip"
+
+node "$here/compress.mjs" "$work/frontend"
