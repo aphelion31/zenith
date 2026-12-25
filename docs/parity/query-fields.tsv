@@ -304,7 +304,7 @@ prometheus	format	done		"heatmap"	{}
 prometheus	exemplar	done		true	{}
 prometheus	editorMode	n/a	chooses how the query is typed, the request is the same
 tempo	query	done		"{ name=\"x\" }"	{}
-tempo	queryType	done		"traceId"	{"query":"ab"}
+tempo	queryType	done		"traceId"	{}
 tempo	queryType	done		"traceqlSearch"	{"filters":"name=\"y\""}
 tempo	queryType	done		"serviceMap"	{}
 tempo	queryType=upload	todo	showing a trace file the reader uploads
@@ -340,7 +340,7 @@ grafana-pyroscope-datasource	annotations	done		true	{"queryType":"metrics"}
 grafana-pyroscope-datasource	exemplars	done		true	{"queryType":"metrics"}
 parca	profileTypeId	done		"memory:alloc:bytes:space:bytes"	{}
 parca	labelSelector	done		"{a=\"b\"}"	{}
-parca	queryType	done		"profile"	{}
+parca	queryType	done		"profile"	{"queryType":"metrics"}
 parca	queryType	done		"metrics"	{}
 parca	groupBy	done		["pod"]	{"queryType":"metrics"}
 parca	limit	done		3	{"queryType":"metrics"}
