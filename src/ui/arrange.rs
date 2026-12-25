@@ -616,6 +616,10 @@ mod tests {
         assert_eq!(items[1]["tab"], "Main");
         assert_eq!(items[1]["panels"].as_array().unwrap().len(), 2);
         assert_eq!(items[0]["id"], 2);
+        let mut mixed = json!({"panels":[{"id":1,"tab":"A"},{"id":2,"tab":"B"}]});
+        let before = mixed.clone();
+        assert!(group_row(&mut mixed, &HashSet::from([1, 2]), "Group").is_err());
+        assert_eq!(mixed, before);
     }
 
     #[test]
