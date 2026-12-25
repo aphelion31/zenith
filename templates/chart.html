@@ -19,6 +19,7 @@
   </dl>
   {% else %}
   {% if let Some(p) = plot %}
+  {% if p.vertical %}{% include "chart_vertical.html" %}{% else %}
   {% if !p.label.is_empty() %}<p class="axis-label muted{% if p.right %} right{% endif %}">{{ p.label }}</p>{% endif %}
   <div class="plot{% if !p.axis %} bare{% elif p.right %} right{% elif !p.y2.is_empty() %} dual{% endif %}">
     {% if p.axis %}<svg class="y-axis{{ p.axis_tone }}" width="{% if let Some(w) = p.axis_width %}{{ w }}{% else %}{{ p.gutter(&p.y) }}{% endif %}" aria-hidden="true" focusable="false">
@@ -52,6 +53,7 @@
     </svg>
     {% for (zone, ticks) in p.zones %}<svg class="x-axis" aria-label="Times in {{ zone }}"><text x="0" y="14" class="muted">{{ zone }}</text>{% for t in ticks %}<text x="{{ t.at }}" y="30" text-anchor="{{ t.anchor }}">{{ t.label }}</text>{% endfor %}</svg>{% endfor %}
   </div>
+  {% endif %}
   {% if !categorical %}<p class="muted zone{% if p.gaps.is_empty() %} quiet{% endif %}">Times in <span data-zone>UTC</span>.{% if !p.gaps.is_empty() %} Hatched areas have no data.{% endif %}</p>{% endif %}
   {% elif folded || table.is_none() %}
   <p class="nodata">No data for this period</p>

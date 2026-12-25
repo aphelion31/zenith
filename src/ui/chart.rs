@@ -168,6 +168,8 @@ struct Plot {
     /// Left edge and width in percent of the plot.
     gaps: Vec<(String, String)>,
     events: Vec<Note>,
+    /// Time runs down and values go across.
+    vertical: bool,
     /// Time axes in other zones: the name and its labels.
     zones: Vec<(String, Vec<Tick>)>,
     /// Whether arrow keys walk the readings.
@@ -192,6 +194,48 @@ struct Tick {
     t: Option<i64>,
     label: String,
     anchor: &'static str,
+}
+
+/// `12.5%` as seen from the other end.
+fn mirrored(share: &str) -> String {
+    let share: f64 = share.trim_end_matches('%').parse().unwrap_or_default();
+    format!("{:.2}%", 100.0 - share)
+}
+
+impl Plot {
+    /// Turns the placed drawing on its side. Lines and areas are turned by the template.
+    fn turn(&mut self) {
+        self.vertical = true;
+        for tick in &mut self.y {
+            tick.at = mirrored(&tick.at);
+            tick.anchor = "middle";
+        }
+        for mark in &mut self.marks {
+            (mark.x, mark.y) = (mirrored(&mark.y), std::mem::take(&mut mark.x));
+        }
+        for (x, y, _) in self.spots.iter_mut().chain(&mut self.values) {
+            (*x, *y) = (mirrored(y), std::mem::take(x));
+        }
+        for (x, y, ..) in &mut self.exemplars {
+            (*x, *y) = (mirrored(y), std::mem::take(x));
+        }
+        for bar in &mut self.bars {
+            let height: f64 = bar.height.trim_end_matches('%').parse().unwrap_or_default();
+            let top: f64 = bar.y.trim_end_matches('%').parse().unwrap_or_default();
+            let left = format!("{:.2}%", 100.0 - top - height);
+            bar.y = std::mem::replace(&mut bar.x, left);
+            std::mem::swap(&mut bar.width, &mut bar.height);
+            bar.label = None;
+        }
+        for (limit, ..) in &mut self.limits {
+            *limit = mirrored(limit);
+        }
+        for (top, height, _) in &mut self.bands {
+            let tall: f64 = height.trim_end_matches('%').parse().unwrap_or_default();
+            let from: f64 = top.trim_end_matches('%').parse().unwrap_or_default();
+            *top = format!("{:.2}%", 100.0 - from - tall);
+        }
+    }
 }
 
 struct Mark {
@@ -546,6 +590,9 @@ impl Chart {
                     (zone.name().to_owned(), ticks.collect())
                 })
                 .collect();
+        }
+        if let Some(plot) = plot.as_mut().filter(|_| options.style.vertical && !bar) {
+            plot.turn();
         }
         let style = &options.style;
         let calcs: Vec<&str> = style.legend.calcs.iter().map(String::as_str).collect();

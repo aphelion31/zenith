@@ -1,0 +1,21 @@
+<div class="plot vertical">
+  <svg class="y-axis" width="64" aria-hidden="true" focusable="false">{% for t in p.x %}<text x="100%" y="{{ t.at }}" dy="0.35em" text-anchor="end"{% if let Some(secs) = t.t %} data-t="{{ secs }}"{% if dated %} data-dated{% endif %}{% endif %}>{{ t.label }}</text>{% endfor %}</svg>
+  <svg class="canvas{% if p.highlight %} highlight{% endif %}"{% if p.keys %} data-keys tabindex="0"{% endif %} role="img" aria-labelledby="{{ id }}-t {{ id }}-d">
+    <title id="{{ id }}-t">{{ title }}, line chart with time running down</title>
+    <desc id="{{ id }}-d">{{ summary }}</desc>
+    {% for (top, height, level) in p.bands %}<rect class="zone-band {{ level }}" x="{{ top }}" y="0" width="{{ height }}" height="100%" />{% endfor %}
+    {% if p.grid %}{% for t in p.y %}<line class="grid" x1="{{ t.at }}" x2="{{ t.at }}" y1="0" y2="100%" />{% endfor %}{% endif %}
+    {% for (at, level, label) in p.limits %}<line class="threshold {{ level }}" x1="{{ at }}" x2="{{ at }}" y1="0" y2="100%"><title>Threshold {{ label }}</title></line>{% endfor %}
+    {% for b in p.bars %}<rect class="bar s{{ b.style }}{% if !b.tone.is_empty() %} {{ b.tone }}{% endif %}" x="{{ b.x }}" y="{{ b.y }}" width="{{ b.width }}" height="{{ b.height }}" />{% endfor %}
+    {% for (at, size, text) in p.hovers %}<rect class="hover" x="0" y="{{ at }}" width="100%" height="{{ size }}"><title>{{ text }}</title></rect>{% endfor %}
+    <svg width="100%" height="100%" viewBox="0 0 1000 1000" preserveAspectRatio="none"><g transform="matrix(0 1 -1 0 1000 0)">
+    {% for a in p.areas %}<path class="area s{{ a.style }}{% if !a.tone.is_empty() %} {{ a.tone }}{% endif %}"{% if let Some(fill) = a.fill %} fill-opacity="{{ fill }}"{% endif %} d="{{ a.d }}" />{% endfor %}
+    {% for l in p.lines %}<path class="line s{{ l.style }}{% if !l.tone.is_empty() %} {{ l.tone }}{% endif %}" vector-effect="non-scaling-stroke"{% if let Some(w) = l.width %} stroke-width="{{ w }}"{% endif %}{% if let Some(dash) = l.dash %} stroke-dasharray="{{ dash }}"{% endif %} d="{{ l.d }}" />{% endfor %}
+    </g></svg>
+    {% for n in p.events %}<line class="event{% if !n.level.is_empty() %} {{ n.level }}{% endif %}" x1="0" x2="100%" y1="{{ n.x }}" y2="{{ n.x }}"><title>{{ n.text }}</title></line>{% endfor %}
+    {% for (x, y, text) in p.values %}<text class="bar-value" x="{{ x }}" y="{{ y }}" dy="-0.6em" text-anchor="middle">{{ text }}</text>{% endfor %}
+    {% for (x, y, text) in p.spots %}<svg x="{{ x }}" y="{{ y }}" overflow="visible"><rect class="hover spot" x="-8" y="-8" width="16" height="16" fill="transparent"><title>{{ text }}</title></rect></svg>{% endfor %}
+    {% for m in p.marks %}<svg class="mark s{{ m.style }}{% if !m.tone.is_empty() %} {{ m.tone }}{% endif %}" x="{{ m.x }}" y="{{ m.y }}" overflow="visible"><g transform="scale({{ p.scale }})"><circle r="3.5" /></g></svg>{% endfor %}
+  </svg>
+  <svg class="x-axis" aria-hidden="true" focusable="false">{% for t in p.y %}<text x="{{ t.at }}" y="14" text-anchor="{{ t.anchor }}">{{ t.label }}</text>{% endfor %}</svg>
+</div>

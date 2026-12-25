@@ -544,12 +544,34 @@ fn chart(out: &mut String, picture: &Picture, theme: &Theme, (x, y, w, h): (f64,
         return false;
     }
     let left = x + 52.0;
-    let legend = picture.series.len().min(4) as f64 * 16.0;
+    // The legend of the page: its switch, what is left out of it, its order and its limit.
+    let style = &options.style;
+    let owns: Vec<_> = picture
+        .series
+        .iter()
+        .map(|s| options.field(&s.name, "number", ""))
+        .collect();
+    let mut listed: Vec<usize> = (0..picture.series.len())
+        .filter(|i| !style.legend.hidden && !owns[*i].hidden && !owns[*i].style.hide.legend)
+        .collect();
+    style.legend.arrange(
+        &mut listed,
+        |i| picture.series[*i].name.clone(),
+        |i| picture.series[*i].points.iter().map(|p| p.1).collect(),
+    );
+    listed.truncate(4);
+    let legend = listed.len() as f64 * 16.0;
     let (width, height) = ((w - 52.0).max(1.0), (h - 24.0 - legend).max(1.0));
     let mut low = values.iter().map(|p| p.1).fold(f64::INFINITY, f64::min);
     let mut high = values.iter().map(|p| p.1).fold(f64::NEG_INFINITY, f64::max);
     if bars {
         (low, high) = (low.min(0.0), high.max(0.0));
+    }
+    low = style.axis.soft_min.map_or(low, |v| low.min(v));
+    high = style.axis.soft_max.map_or(high, |v| high.max(v));
+    if style.axis.centered_zero {
+        let far = low.abs().max(high.abs());
+        (low, high) = (-far, far);
     }
     (low, high) = (options.min.unwrap_or(low), options.max.unwrap_or(high));
     if high <= low {
@@ -573,7 +595,9 @@ fn chart(out: &mut String, picture: &Picture, theme: &Theme, (x, y, w, h): (f64,
     for step in 0..=4 {
         let v = low + (high - low) * f64::from(step) / 4.0;
         rule(out, v, theme.grid);
-        text(out, left - 6.0, up(v) + 4.0, 11, theme.muted, "end", &options.number(v));
+        if !style.axis.hidden {
+            text(out, left - 6.0, up(v) + 4.0, 11, theme.muted, "end", &options.number(v));
+        }
     }
     if options.lines {
         for step in &options.steps {
@@ -612,6 +636,9 @@ fn chart(out: &mut String, picture: &Picture, theme: &Theme, (x, y, w, h): (f64,
     let bar = (width / slots / count * 0.8).clamp(1.0, 40.0);
     for (i, series) in picture.series.iter().enumerate() {
         let color = COLORS[i % COLORS.len()];
+        if owns[i].hidden {
+            continue;
+        }
         let mut path = String::new();
         let mut drawing = false;
         for &(t, v) in &series.points {
@@ -636,11 +663,12 @@ fn chart(out: &mut String, picture: &Picture, theme: &Theme, (x, y, w, h): (f64,
                 r#"<path d="{path}" fill="none" stroke="{color}" stroke-width="1.8"/>"#
             );
         }
-        if i < 4 {
-            let line = y + height + 34.0 + i as f64 * 16.0;
-            rect(out, left, line - 6.0, 12.0, 4.0, color, 1.0);
-            text(out, left + 18.0, line, 11, theme.text, "start", &series.name);
-        }
+    }
+    for (row, &i) in listed.iter().enumerate() {
+        let line = y + height + 34.0 + row as f64 * 16.0;
+        rect(out, left, line - 6.0, 12.0, 4.0, COLORS[i % COLORS.len()], 1.0);
+        let name = owns[i].title(&picture.series[i].name);
+        text(out, left + 18.0, line, 11, theme.text, "start", &name);
     }
     true
 }

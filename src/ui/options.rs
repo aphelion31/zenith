@@ -106,6 +106,8 @@ pub struct Style {
     pub zones: Vec<chrono_tz::Tz>,
     /// The drawing is not walked with the arrow keys.
     pub no_keys: bool,
+    /// A chart over time with time running down.
+    pub vertical: bool,
     pub draw: Draw,
     pub interpolation: Interpolation,
     pub stack: Stack,
@@ -244,6 +246,7 @@ impl Style {
             annotations: Annotations::read(panel),
             zones: shared::zones(panel),
             no_keys: panel["options"]["disableKeyboardEvents"] == true,
+            vertical: panel["type"] != "barchart" && panel["options"]["orientation"] == "vertical",
             legend: Legend::read(panel),
             tooltip: Tooltip::read(panel),
             hide: Hide::read(panel),

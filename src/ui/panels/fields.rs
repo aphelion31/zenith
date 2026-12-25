@@ -1193,6 +1193,15 @@ const ANNOTATIONS: &[Spec] = &[
 ];
 
 const TIMED: &[Spec] = &[
+    (
+        "orientation",
+        "Time runs",
+        Input::Choice(&[
+            ("auto", "Across"),
+            ("horizontal", "Always across"),
+            ("vertical", "Down"),
+        ]),
+    ),
     ("timezone", "Time zones the axis is also written in", Input::List),
     (
         "disableKeyboardEvents",
