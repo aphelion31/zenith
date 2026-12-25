@@ -307,7 +307,7 @@ tempo	query	done		"{ name=\"x\" }"	{}
 tempo	queryType	done		"traceId"	{}
 tempo	queryType	done		"traceqlSearch"	{"filters":"name=\"y\""}
 tempo	queryType	done		"serviceMap"	{}
-tempo	queryType=upload	todo	showing a trace file the reader uploads
+tempo	queryType	done	server reads the file text in query; no file picker yet	"upload"	{}
 tempo	limit	done		3	{}
 tempo	spss	done		5	{}
 tempo	step	done		"5m"	{"query":"{} | rate()"}
@@ -513,7 +513,7 @@ postgres	editorMode	n/a	chooses how the query is typed, the request is the same
 jaeger	query	done		"cd"	{}
 jaeger	queryType	done		"search"	{"service":"s"}
 jaeger	queryType	done		"dependencyGraph"	{}
-jaeger	queryType=upload	todo	showing a trace file the reader uploads
+jaeger	queryType	done	server reads the file text in query; no file picker yet	"upload"	{}
 jaeger	service	done		"t"	{"queryType":"search","service":"s"}
 jaeger	operation	done		"o"	{"queryType":"search","service":"s"}
 jaeger	tags	done		"a=b"	{"queryType":"search","service":"s"}
@@ -522,6 +522,6 @@ jaeger	maxDuration	done		"2s"	{"queryType":"search","service":"s"}
 jaeger	limit	done		3	{"queryType":"search","service":"s"}
 zipkin	query	done		"cd"	{}
 zipkin	queryType=traceID	n/a	the only lookup there is, so choosing it changes nothing
-zipkin	queryType=upload	todo	showing a trace file the reader uploads
+zipkin	queryType=upload	todo	server reads the file text in query; needs the form
 zipkin	serviceName	n/a	a step of the picker that ends in a trace id, which is all the query stores
 zipkin	spanName	n/a	a step of the picker that ends in a trace id, which is all the query stores
