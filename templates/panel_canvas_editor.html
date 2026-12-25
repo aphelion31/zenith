@@ -2,6 +2,7 @@
   <legend>Canvas elements</legend>
   <input type="hidden" name="o-kind" value="canvas">
   <p class="muted zone">With a pointer, drag an element to move it or its corner to resize it. With a keyboard, use the number boxes. Changes apply when the panel is saved or previewed. Elements inside frames move with their frame.</p>
+  {% for (path, label, value) in settings %}<label for="o.set.{{ path }}">{{ label }}</label><input class="input" id="o.set.{{ path }}" name="o.set.{{ path }}" value="{{ value }}" maxlength="100">{% endfor %}
   <div class="scroll tall">
     <svg class="canvas-edit" viewBox="0 0 {{ width }} {{ height }}" width="{{ width }}" aria-hidden="true">
       {% for e in elements %}{% if !e.new %}<g data-el="{{ loop.index0 }}"><rect class="body" x="{{ e.left }}" y="{{ e.top }}" width="{{ e.width }}" height="{{ e.height }}" /><text x="{{ e.left + 4.0 }}" y="{{ e.top + 14.0 }}" translate="no">{{ e.name }}</text><rect class="grip" x="{{ e.left + e.width - 10.0 }}" y="{{ e.top + e.height - 10.0 }}" width="10" height="10" /></g>{% endif %}{% endfor %}
@@ -26,6 +27,9 @@
       <label for="o.el.{{ i }}.width">Width</label><input class="input" type="number" step="any" min="0" max="4000" data-k="width" id="o.el.{{ i }}.width" name="o.el.{{ i }}.width" value="{{ e.width }}">
       <label for="o.el.{{ i }}.height">Height</label><input class="input" type="number" step="any" min="0" max="4000" data-k="height" id="o.el.{{ i }}.height" name="o.el.{{ i }}.height" value="{{ e.height }}">
       <label for="o.el.{{ i }}.to">Connects to, names separated by commas</label><input class="input" id="o.el.{{ i }}.to" name="o.el.{{ i }}.to" value="{{ e.to }}" maxlength="500">
+      <details><summary>Looks and lines</summary><div class="stack">
+        {% for (path, label, value) in e.style %}<label for="o.el.{{ i }}.p.{{ path }}">{{ label }}</label><input class="input" id="o.el.{{ i }}.p.{{ path }}" name="o.el.{{ i }}.p.{{ path }}" value="{{ value }}" maxlength="500">{% endfor %}
+      </div></details>
       {% if !e.new %}
       <label for="o.el.{{ i }}.order">Order, higher is drawn over lower</label><input class="input" type="number" id="o.el.{{ i }}.order" name="o.el.{{ i }}.order" value="{{ loop.index }}">
       <label class="check"><input type="checkbox" name="o.el.{{ i }}.copy"> Add a copy</label>

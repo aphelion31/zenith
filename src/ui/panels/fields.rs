@@ -47,6 +47,11 @@ fn specs(kind: &str) -> &'static [Spec] {
             ),
             ("maxItems", "Most rules shown", Input::Number),
             (
+                "showInactiveAlerts",
+                "Also rules that are not firing",
+                Input::Flag(false),
+            ),
+            (
                 "sortOrder",
                 "Order",
                 Input::Choice(&[
@@ -124,6 +129,7 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("query", "Search for a title", Input::Text),
             ("tags", "Search tags", Input::List),
             ("folderUID", "Search in folder uid", Input::Text),
+            ("folderId", "Search in folder id, the older way", Input::Signed),
             ("keepTime", "Links keep the time range", Input::Flag(false)),
             ("includeVars", "Links keep variables", Input::Flag(false)),
         ],
@@ -333,6 +339,8 @@ fn specs(kind: &str) -> &'static [Spec] {
                 Input::Text,
             ),
             ("basemap.config.attribution", "Credit of those tiles", Input::Text),
+            ("basemap.config.minZoom", "No tiles below this zoom", Input::Decimal),
+            ("basemap.config.maxZoom", "Deepest zoom of those tiles", Input::Decimal),
             (
                 "basemap.config.server",
                 "ArcGIS map",
@@ -365,11 +373,103 @@ fn specs(kind: &str) -> &'static [Spec] {
                     ("filterData.options", "Query", Cell::Text),
                     ("config.src", "GeoJSON address, or the column of the photos", Cell::Text),
                     ("config.idField", "Column that names the GeoJSON features", Cell::Text),
+                    ("config.rules.0.check.property", "Rule: feature property", Cell::Text),
+                    (
+                        "config.rules.0.check.operation",
+                        "Rule: eq, neq, lt, lte, gt or gte",
+                        Cell::Text,
+                    ),
+                    ("config.rules.0.check.value", "Rule: compared with", Cell::Text),
+                    ("config.rules.0.style.color.fixed", "Rule: colour", Cell::Text),
+                    (
+                        "config.dataStyle.color.fixed",
+                        "Colour of features with data",
+                        Cell::Text,
+                    ),
                     (
                         "config.style.symbol.fixed",
                         "Marker picture, such as /files/ and its id",
                         Cell::Text,
                     ),
+                    (
+                        "location.mode",
+                        "Places are read from: auto, coords, geohash or lookup",
+                        Cell::Text,
+                    ),
+                    ("location.latitude", "Latitude column", Cell::Text),
+                    ("location.longitude", "Longitude column", Cell::Text),
+                    ("location.geohash", "Geohash column", Cell::Text),
+                    ("location.lookup", "Country column", Cell::Text),
+                    ("location.wkt", "WKT point column", Cell::Text),
+                    ("opacity", "Layer opacity, 0 to 1", Cell::Decimal),
+                    ("tooltip", "Names under the pointer, true or false", Cell::Text),
+                    ("config.showLegend", "In the legend, true or false", Cell::Text),
+                    ("config.style.color.fixed", "Colour", Cell::Text),
+                    ("config.style.color.field", "Column that colours", Cell::Text),
+                    ("config.style.opacity", "Opacity, 0 to 1", Cell::Decimal),
+                    ("config.style.lineWidth", "Line width", Cell::Decimal),
+                    ("config.style.size.fixed", "Size in pixels", Cell::Decimal),
+                    ("config.style.size.field", "Column that sizes", Cell::Text),
+                    ("config.style.size.min", "Smallest size", Cell::Decimal),
+                    ("config.style.size.max", "Largest size", Cell::Decimal),
+                    (
+                        "config.style.symbolAlign.horizontal",
+                        "Mark stands: left, center or right",
+                        Cell::Text,
+                    ),
+                    (
+                        "config.style.symbolAlign.vertical",
+                        "Mark stands: top, center or bottom",
+                        Cell::Text,
+                    ),
+                    ("config.style.text.fixed", "Words at the mark", Cell::Text),
+                    ("config.style.text.field", "Column of those words", Cell::Text),
+                    ("config.style.textConfig.fontSize", "Word size", Cell::Decimal),
+                    ("config.style.textConfig.offsetX", "Words moved right", Cell::Decimal),
+                    ("config.style.textConfig.offsetY", "Words moved down", Cell::Decimal),
+                    (
+                        "config.style.textConfig.textAlign",
+                        "Words align: left, center or right",
+                        Cell::Text,
+                    ),
+                    (
+                        "config.style.textConfig.textBaseline",
+                        "Words sit: top, middle or bottom",
+                        Cell::Text,
+                    ),
+                    ("config.style.rotation.fixed", "Turn in degrees", Cell::Decimal),
+                    ("config.style.rotation.field", "Column that turns", Cell::Text),
+                    ("config.style.rotation.min", "Smallest turn", Cell::Decimal),
+                    ("config.style.rotation.max", "Largest turn", Cell::Decimal),
+                    ("config.style.rotation.mode", "Turn: mod or clamped", Cell::Text),
+                    ("config.weight.fixed", "Heat weight, 0 to 1", Cell::Decimal),
+                    ("config.weight.field", "Column that weighs", Cell::Text),
+                    ("config.weight.min", "Least weight", Cell::Decimal),
+                    ("config.weight.max", "Full weight at", Cell::Decimal),
+                    ("config.radius", "Heat radius or photo size", Cell::Decimal),
+                    ("config.blur", "Heat blur", Cell::Decimal),
+                    ("config.arrow", "Arrows: 0, 1, -1 or 2 for both", Cell::Decimal),
+                    ("config.edgeStyle.color.fixed", "Link colour", Cell::Text),
+                    ("config.edgeStyle.opacity", "Link opacity", Cell::Decimal),
+                    ("config.edgeStyle.lineWidth", "Link width", Cell::Decimal),
+                    ("config.edgeStyle.size.fixed", "Link arrow size", Cell::Decimal),
+                    (
+                        "config.icon",
+                        "Tracker picture: square, triangle, star, plane or an uploaded file",
+                        Cell::Text,
+                    ),
+                    ("config.show", "Night at: from or to, false hides it", Cell::Text),
+                    ("config.nightColor", "Night colour", Cell::Text),
+                    ("config.sun", "Draw the sun, true or false", Cell::Text),
+                    (
+                        "config.kind",
+                        "Photo shape: square, circle, anchored or folio",
+                        Cell::Text,
+                    ),
+                    ("config.crop", "Crop photos, true or false", Cell::Text),
+                    ("config.shadow", "Photo shadow, true or false", Cell::Text),
+                    ("config.border", "Photo border width", Cell::Decimal),
+                    ("config.color", "Photo border colour", Cell::Text),
                 ]),
             ),
             ("controls.showZoom", "Zoom buttons", Input::Flag(true)),
@@ -377,6 +477,37 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("view.lat", "Latitude in the middle", Input::Decimal),
             ("view.lon", "Longitude in the middle", Input::Decimal),
             ("view.zoom", "Zoom, 1 shows the world", Input::Decimal),
+            (
+                "view.id",
+                "The view starts at",
+                Input::Choice(&[
+                    ("coords", "The latitude and longitude above"),
+                    ("fit", "Fit to the data"),
+                    ("zero", "Zero, zero"),
+                    ("north-america", "North America"),
+                    ("south-america", "South America"),
+                    ("europe", "Europe"),
+                    ("africa", "Africa"),
+                    ("west-asia", "West Asia"),
+                    ("s-asia", "South Asia"),
+                    ("se-asia", "South-East Asia"),
+                    ("e-asia", "East Asia"),
+                    ("australia", "Australia"),
+                    ("oceania", "Oceania"),
+                ]),
+            ),
+            ("view.allLayers", "Fit all layers", Input::Flag(true)),
+            ("view.layer", "Else fit this layer", Input::Text),
+            ("view.lastOnly", "Fit only its last place", Input::Flag(false)),
+            ("view.padding", "Room around the data, in percent", Input::Decimal),
+            ("view.minZoom", "Least zoom", Input::Decimal),
+            ("view.maxZoom", "Most zoom", Input::Decimal),
+            ("basemap.opacity", "Base layer opacity, 0 to 1", Input::Decimal),
+            (
+                "tooltip.mode",
+                "Under the pointer",
+                Input::Choice(&[("details", "The place and its value"), ("none", "Nothing")]),
+            ),
         ],
         "timeseries" => &[
             (
@@ -1314,6 +1445,12 @@ fn specs(kind: &str) -> &'static [Spec] {
             ),
             ("nodes.mainStatUnit", "Unit of the first number", Input::Text),
             ("nodes.secondaryStatUnit", "Unit of the second number", Input::Text),
+            ("edges.mainStatUnit", "Unit of the first number of a link", Input::Text),
+            (
+                "edges.secondaryStatUnit",
+                "Unit of the second number of a link",
+                Input::Text,
+            ),
             (
                 "layoutAlgorithm",
                 "Layout",
@@ -1323,6 +1460,18 @@ fn specs(kind: &str) -> &'static [Spec] {
         "text" => &[
             ("code.language", "Language of code", Input::Text),
             ("code.showLineNumbers", "Number the lines of code", Input::Flag(false)),
+            (
+                "code.showMiniMap",
+                "Small picture of the code beside it",
+                Input::Flag(false),
+            ),
+            (
+                "renderMode",
+                "Write the text",
+                Input::Choice(&[("once", "Once"), ("perRow", "Once for every row")]),
+            ),
+            ("frameIndex", "Result whose rows are used", Input::Number),
+            ("pageSize", "Most rows written", Input::Number),
         ],
         "traces" => &[
             ("spanFilters.serviceName", "Service of the spans wanted", Input::Text),
@@ -1672,7 +1821,10 @@ fn get<'a>(panel: &'a Value, path: &str) -> &'a Value {
 }
 
 fn inside<'a>(value: &'a Value, path: &str) -> &'a Value {
-    path.split('.').fold(value, |v, key| &v[key])
+    path.split('.').fold(value, |v, key| match key.parse::<usize>() {
+        Ok(at) => &v[at],
+        Err(_) => &v[key],
+    })
 }
 
 /// The object at `keys`, made on the way when it is missing.
@@ -1741,6 +1893,7 @@ fn shown(value: &Value) -> String {
         Value::String(text) => text.clone(),
         Value::Number(n) => n.to_string(),
         Value::Array(list) => list.iter().map(shown).collect::<Vec<_>>().join(", "),
+        Value::Bool(flag) => flag.to_string(),
         _ => String::new(),
     }
 }

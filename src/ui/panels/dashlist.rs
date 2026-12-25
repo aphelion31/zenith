@@ -107,6 +107,9 @@ pub async fn draw(l: &Listing<'_>) -> Result<String, Error> {
         params.extend(tags.filter_map(Value::as_str).map(|t| ("tag".to_owned(), t.to_owned())));
         if !l.text("folderUID").is_empty() {
             params.push(("folderUIDs".to_owned(), l.text("folderUID").to_owned()));
+        } else if let Some(id) = l.option("folderId").as_i64() {
+            // The older way to name the folder, still found in dashboards from elsewhere.
+            params.push(("folderIds".to_owned(), id.to_string()));
         }
         sections.push(("Found", hits(l, params).await?));
     }

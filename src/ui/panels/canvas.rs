@@ -6,7 +6,11 @@ use std::collections::HashMap;
 use askama::Template;
 use serde_json::{Value, json};
 
-use super::Panel;
+use super::{
+    Panel,
+    canvas_style::{self, Dress, Line, dress, place},
+    standard_look::look,
+};
 use crate::{
     frame::Values,
     ui::{options::Options, table::image_source},
@@ -31,6 +35,9 @@ struct Element {
     image: Option<String>,
     /// Names of the elements it points to.
     to: Vec<String>,
+    link: Option<(String, String, bool)>,
+    dress: Dress,
+    tip: bool,
 }
 
 #[derive(Template)]
@@ -42,13 +49,18 @@ struct View<'a> {
     width: f64,
     height: f64,
     elements: Vec<Element>,
-    /// Lines between the middles of connected elements, as (x1, y1, x2, y2).
-    links: Vec<(f64, f64, f64, f64)>,
+    links: Vec<Line>,
+    /// The corner the view starts at.
+    from: (f64, f64),
+    zoom: bool,
+    name: &'a str,
+    /// The address of the editor of this panel, when editing from the panel is on.
+    edit: Option<String>,
     cut: bool,
 }
 
 /// The newest value of the column or series with this name.
-fn latest(panel: &Panel, name: &str) -> Option<String> {
+pub(super) fn latest(panel: &Panel, name: &str) -> Option<String> {
     panel.frames.iter().find_map(|(_, frame)| {
         let field = frame
             .fields
@@ -63,26 +75,30 @@ fn latest(panel: &Panel, name: &str) -> Option<String> {
     })
 }
 
-fn element(panel: &Panel, options: &Options, item: &Value) -> Element {
+fn element(panel: &Panel, options: &Options, item: &Value, board: (f64, f64)) -> Element {
     let kind = item["type"].as_str().unwrap_or_default();
     let config = &item["config"]["text"];
-    let place = &item["placement"];
-    let side = |key: &str, default: f64| place[key].as_f64().unwrap_or(default).clamp(0.0, MAX_SIDE);
     let field = config["field"].as_str().filter(|_| config["mode"] == "field");
     let raw = match field {
         Some(field) => latest(panel, field),
         None => config["fixed"].as_str().map(str::to_owned),
     };
     let value = field.and(raw.as_deref()).and_then(|v| v.parse::<f64>().ok());
-    let (mut level, words) = value.map(|v| options.level(v)).unwrap_or_default();
+    let dressed = field.map(|field| look(panel, options, field, value, 0));
+    let mut class = dressed.as_ref().map_or("", |d| d.class);
+    let mut words = dressed.as_ref().map_or_else(String::new, |d| d.words.clone());
+    if let Some(title) = dressed.as_ref().and_then(|d| d.title.as_deref()) {
+        words = format!("{title} {words}").trim_end().to_owned();
+    }
     let text = match field.and_then(|_| options.map(raw.as_deref())) {
         Some(mapped) => {
-            level = mapped.1;
+            class = mapped.1.class();
             mapped.0
         }
         None if field.is_some() => value
             .map(|v| options.number(v))
             .or(raw)
+            .or_else(|| options.no_value.clone())
             .unwrap_or_else(|| "No data".into()),
         None => raw.unwrap_or_default(),
     };
@@ -93,16 +109,20 @@ fn element(panel: &Panel, options: &Options, item: &Value) -> Element {
         (Some(_), None) => "Picture from another site".into(),
         _ => text,
     };
+    let at = place(item, board, MAX_SIDE);
     Element {
         image,
         name: item["name"].as_str().unwrap_or(kind).to_owned(),
         round: matches!(kind, "ellipse" | "server"),
         shape: kind != "text" && !pictured,
-        x: side("left", 0.0),
-        y: side("top", 0.0),
-        width: side("width", 120.0),
-        height: side("height", 48.0),
-        level: level.class(),
+        x: at.0,
+        y: at.1,
+        width: at.2,
+        height: at.3,
+        dress: dress(panel, options, item, at),
+        tip: true,
+        level: class,
+        link: dressed.and_then(|d| d.link),
         text,
         words,
         to: item["connections"]
@@ -130,7 +150,7 @@ fn flatten<'a>(list: &'a Value, at: (f64, f64), depth: usize, out: &mut Vec<(&'a
 }
 
 pub fn draw(panel: &Panel) -> askama::Result<String> {
-    let options = Options::read(panel.json);
+    let options = Options::read(panel.json).with(panel.frames, panel.page.root.as_deref());
     let stored = &panel.json["options"]["root"]["elements"];
     let problem = if stored.is_string() {
         "The elements are not valid JSON. Fix them in the panel."
@@ -139,33 +159,70 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
     };
     let mut all = Vec::new();
     flatten(stored, (0.0, 0.0), 0, &mut all);
+    let settings = &panel.json["options"];
+    let grid = |key: &str, unit: f64, default: f64| {
+        panel.json["gridPos"][key]
+            .as_f64()
+            .map_or(default, |n| (n * unit).clamp(1.0, MAX_SIDE))
+    };
+    let board = (grid("w", 48.0, 576.0), grid("h", 36.0, 288.0));
+    let tooltips = settings["tooltip"]["mode"] != "none";
     let elements: Vec<Element> = all
         .iter()
         .take(MAX_ELEMENTS)
         .map(|(item, (left, top))| {
-            let mut found = element(panel, &options, item);
-            found.x += left;
-            found.y += top;
+            let mut moved = (*item).clone();
+            // Inside a frame the place is told from the corner of the frame.
+            for (key, by) in [("left", left), ("top", top)] {
+                if *by != 0.0 {
+                    moved["placement"][key] = json!(moved["placement"][key].as_f64().unwrap_or(0.0) + by);
+                }
+            }
+            let mut found = element(panel, &options, &moved, board);
+            let one_click = settings["tooltip"]["disableForOneClick"] == true && found.link.is_some();
+            found.tip = tooltips && !one_click;
             found
         })
         .collect();
-    let middle = |e: &Element| (e.x + e.width / 2.0, e.y + e.height / 2.0);
+    let rect = |e: &Element| (e.x, e.y, e.width, e.height);
     let links = elements
         .iter()
-        .flat_map(|e| e.to.iter().map(move |name| (e, name)))
-        .filter_map(|(e, name)| {
-            let (a, b) = (middle(e), middle(elements.iter().find(|t| t.name == *name)?));
-            Some((a.0, a.1, b.0, b.1))
+        .zip(&all)
+        .flat_map(|(e, (item, _))| {
+            let list = item["connections"].as_array().into_iter().flatten();
+            list.map(move |c| (e, c))
+        })
+        .filter_map(|(e, c)| {
+            let to = elements.iter().find(|t| c["targetName"] == t.name.as_str())?;
+            Some(canvas_style::link(panel, &options, c, rect(e), rect(to)))
         })
         .take(MAX_ELEMENTS)
         .collect();
+    let lowest = |of: fn(&Element) -> f64| elements.iter().map(of).fold(f64::INFINITY, f64::min);
+    // Zoomed to what is there, the empty room before the first element is left out.
+    let from = match settings["zoomToContent"] == true && !elements.is_empty() {
+        true => (lowest(|e| e.x), lowest(|e| e.y)),
+        false => (0.0, 0.0),
+    };
+    let edit = (settings["inlineEditing"] == true)
+        .then(|| {
+            let uid = panel.json["__page"]["uid"].as_str().unwrap_or_default();
+            let id = panel.json["id"].as_u64().unwrap_or(0);
+            let root = panel.page.root.as_deref()?;
+            Some(format!("{root}/d/{uid}/panel/{id}"))
+        })
+        .flatten();
     View {
         links,
+        from,
+        zoom: settings["panZoom"] == true,
+        name: settings["root"]["name"].as_str().unwrap_or_default(),
+        edit,
         id: panel.id,
         title: panel.title,
         problem,
-        width: elements.iter().map(|e| e.x + e.width).fold(1.0, f64::max) + 1.0,
-        height: elements.iter().map(|e| e.y + e.height).fold(1.0, f64::max) + 1.0,
+        width: elements.iter().map(|e| e.x + e.width - from.0).fold(1.0, f64::max) + 1.0,
+        height: elements.iter().map(|e| e.y + e.height - from.1).fold(1.0, f64::max) + 1.0,
         elements,
         cut: all.len() > MAX_ELEMENTS,
     }
@@ -198,11 +255,13 @@ struct Boxes {
     width: f64,
     height: f64,
     to: String,
+    style: Vec<(&'static str, &'static str, String)>,
 }
 
 #[derive(Template)]
 #[template(path = "panel_canvas_editor.html")]
 struct Editor {
+    settings: Vec<(&'static str, &'static str, String)>,
     elements: Vec<Boxes>,
     width: f64,
     height: f64,
@@ -241,6 +300,7 @@ fn boxes(item: &Value, new: bool) -> Boxes {
         width: side("width", 120.0),
         height: side("height", 48.0),
         to: targets(item).collect::<Vec<_>>().join(", "),
+        style: canvas_style::boxes(item),
     }
 }
 
@@ -257,6 +317,7 @@ pub fn editor(panel: &Value) -> askama::Result<String> {
         elements.push(boxes(&Value::Null, true));
     }
     Editor {
+        settings: canvas_style::settings(&panel["options"]),
         elements,
         width,
         height,
@@ -312,6 +373,12 @@ pub fn edit(panel: &mut Value, form: &HashMap<String, String>) {
     if !form.contains_key("o.el.0.type") {
         return;
     }
+    if !panel["options"].is_object() {
+        panel["options"] = json!({});
+    }
+    canvas_style::apply_settings(&mut panel["options"], |path| {
+        form.get(&format!("o.set.{path}")).map(|v| v.trim().to_owned())
+    });
     let stored = panel["options"]["root"]["elements"]
         .as_array()
         .cloned()
@@ -334,6 +401,9 @@ pub fn edit(panel: &mut Value, form: &HashMap<String, String>) {
         }
         let mut item = old.cloned().unwrap_or_else(|| json!({}));
         write(&mut item, typed);
+        canvas_style::apply(&mut item, |path| {
+            form.get(&format!("o.el.{at}.p.{path}")).map(|v| v.trim().to_owned())
+        });
         if let Some(was) = old.and_then(|o| o["name"].as_str())
             && !was.is_empty()
             && item["name"] != was
@@ -436,7 +506,7 @@ mod tests {
             { "type": "text", "placement": { "left": 10, "top": 5, "width": 20, "height": 10 } }] }]);
         let html = drawn(draw, json!({ "root": { "elements": elements } }), vec![]);
         assert!(
-            html.contains("x=\"120\" y=\"60\"") && html.contains("data-zoom"),
+            html.contains("x=\"120\" y=\"60\"") && !html.contains("data-zoom"),
             "{html}"
         );
     }
@@ -459,7 +529,7 @@ mod tests {
         assert!(html.contains("viewBox=\"0 0 181 81\""), "{html}");
         assert!(html.contains(">7.5</text>") && html.contains("No data") && html.contains("&#60;Pumps&#62;"));
         assert_eq!(html.matches("<ellipse").count(), 1);
-        assert_eq!(html.matches("<line").count(), 1);
+        assert_eq!(html.matches("class=\"link-line\"").count(), 1);
         assert!(drawn(draw, json!({}), vec![]).contains("No elements yet"));
         let many = vec![json!({ "type": "text" }); MAX_ELEMENTS + 1];
         assert!(drawn(draw, json!({ "root": { "elements": many } }), vec![]).contains("first 100 elements"));

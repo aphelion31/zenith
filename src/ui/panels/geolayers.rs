@@ -7,7 +7,12 @@ use std::{collections::HashMap, fmt::Write as _, time::Duration};
 
 use serde_json::{Map, Value};
 
-use super::{Panel, columns};
+use super::{
+    Panel,
+    canvas_style::colour,
+    columns,
+    geomap_style::{is, num},
+};
 use crate::{
     data::http::public_client,
     frame::Values,
@@ -113,11 +118,43 @@ pub(super) fn shapes(document: &Value, project: impl Fn(f64) -> f64) -> (String,
     (out, left > 0)
 }
 
+/// The style of the first rule the feature's properties satisfy, else that of the layer.
+pub(super) fn ruled<'a>(feature: &Value, config: &'a Value) -> &'a Value {
+    let matches = |check: &Value| {
+        let found = &feature["properties"][check["property"].as_str().unwrap_or_default()];
+        let text = |v: &Value| v.as_str().map_or_else(|| v.to_string(), str::to_owned);
+        let operation = check["operation"].as_str().unwrap_or("eq");
+        match (num(found), num(&check["value"])) {
+            _ if found.is_null() => false,
+            (Some(a), Some(b)) => match operation {
+                "eq" => a == b,
+                "neq" => a != b,
+                "lt" => a < b,
+                "lte" => a <= b,
+                "gt" => a > b,
+                "gte" => a >= b,
+                _ => false,
+            },
+            _ => match operation {
+                "eq" => text(found) == text(&check["value"]),
+                "neq" => text(found) != text(&check["value"]),
+                _ => false,
+            },
+        }
+    };
+    let rules = config["rules"].as_array().into_iter().flatten();
+    let found = rules.into_iter().find(|r| matches(&r["check"]));
+    found.map_or(&config["style"], |r| &r["style"])
+}
+
 /// One GeoJSON feature that the data speaks about, or not.
 pub(super) struct Area {
     pub path: String,
     pub level: &'static str,
     pub title: String,
+    /// A colour of the layer's own, over that of the value.
+    pub fill: Option<String>,
+    pub opacity: Option<f64>,
 }
 
 /// The features of a GeoJSON document, each coloured by the value of the row whose `column`
@@ -128,6 +165,7 @@ pub(super) fn areas(
     column: &str,
     options: &Options,
     project: impl Fn(f64) -> f64,
+    config: &Value,
 ) -> Vec<Area> {
     let mut values = HashMap::new();
     for (_, frame) in panel
@@ -162,7 +200,11 @@ pub(super) fn areas(
         let value = values.get(&id);
         let (level, words) = value.map(|v| options.level(*v)).unwrap_or_default();
         let title = value.map_or_else(|| id.clone(), |v| format!("{id}: {} {words}", options.number(*v)));
+        // Features with a row take the data style, the others the plain one.
+        let style = &config[if value.is_some() { "dataStyle" } else { "style" }];
         out.push(Area {
+            fill: style["color"]["fixed"].as_str().and_then(colour),
+            opacity: num(&style["opacity"]).map(|o| o.clamp(0.0, 1.0)),
             path,
             level: level.class(),
             title,
@@ -173,7 +215,7 @@ pub(super) fn areas(
 
 /// Lines between the nodes a result names in `source` and `target`. Nodes are the rows of the
 /// other results, found by `id` and placed by their latitude and longitude.
-pub(super) fn links(panel: &Panel, project: impl Fn(f64) -> f64) -> String {
+pub(super) fn links(panel: &Panel, project: impl Fn(f64) -> f64) -> (String, Vec<[(f64, f64); 2]>) {
     let has = |frame: &crate::frame::Frame, name: &str| frame.fields.iter().any(|f| f.name == name);
     let mut nodes = HashMap::new();
     for (_, frame) in panel.frames.iter().filter(|(_, f)| has(f, "id")) {
@@ -187,6 +229,7 @@ pub(super) fn links(panel: &Panel, project: impl Fn(f64) -> f64) -> String {
         }
     }
     let mut out = String::new();
+    let mut segments = Vec::new();
     let edges = panel
         .frames
         .iter()
@@ -196,20 +239,51 @@ pub(super) fn links(panel: &Panel, project: impl Fn(f64) -> f64) -> String {
             let end = |name| nodes.get(&columns::text(frame, name, row));
             if let (Some(a), Some(b)) = (end("source"), end("target")) {
                 let _ = write!(out, "M{} {:.4}L{} {:.4}", a.0, a.1, b.0, b.1);
+                segments.push([*a, *b]);
             }
         }
     }
-    out
+    (out, segments)
+}
+
+/// The point the sun stands over at `at`, as (latitude, longitude).
+pub(super) fn sun(at: i64) -> (f64, f64) {
+    let days = at.div_euclid(86_400_000) as f64;
+    let hours = at.rem_euclid(86_400_000) as f64 / 3_600_000.0;
+    let turn = (days + 10.0).rem_euclid(365.2422) / 365.2422;
+    let lat = -23.44 * (turn * std::f64::consts::TAU).cos();
+    (lat, -15.0 * (hours - 12.0))
 }
 
 pub(super) struct Photo {
     pub href: String,
-    pub lon: f64,
+    /// The top left corner and side of the picture.
+    pub x: f64,
     pub y: f64,
+    pub side: f64,
+    pub round: bool,
+    pub crop: bool,
+    pub shadow: bool,
+    /// The sheet behind a folio picture.
+    pub sheet: bool,
+    pub border: f64,
+    pub color: String,
 }
 
 /// The pictures of the rows, from the column `src` names. Only those the page may load.
-pub(super) fn photos(panel: &Panel, column: &str, project: impl Fn(f64) -> f64) -> Vec<Photo> {
+pub(super) fn photos(
+    panel: &Panel,
+    column: &str,
+    project: impl Fn(f64) -> f64,
+    config: &Value,
+    unit: f64,
+) -> Vec<Photo> {
+    let kind = config["kind"].as_str().unwrap_or("square");
+    let side = num(&config["radius"]).map_or(10.0, |r| r.clamp(1.0, 100.0) * 2.0 * unit);
+    // An anchored picture stands on its place, the others are centred on it.
+    let lift = if kind == "anchored" { side } else { side / 2.0 };
+    let border = num(&config["border"]).unwrap_or(0.0).clamp(0.0, 10.0);
+    let color = config["color"].as_str().and_then(colour);
     let mut out = Vec::new();
     for (_, frame) in panel.frames {
         let find = |names: &[&str]| frame.fields.iter().find(|f| names.contains(&f.name.as_str()));
@@ -222,8 +296,15 @@ pub(super) fn photos(panel: &Panel, column: &str, project: impl Fn(f64) -> f64) 
             if let (Some(href), Some((lat, lon))) = (image_source(&source, panel.page.root.as_deref()), at) {
                 out.push(Photo {
                     href,
-                    lon,
-                    y: project(lat),
+                    x: lon - side / 2.0,
+                    y: project(lat) - lift,
+                    side,
+                    round: kind == "circle",
+                    crop: is(&config["crop"], true),
+                    shadow: is(&config["shadow"], true),
+                    sheet: kind == "folio",
+                    border,
+                    color: color.clone().unwrap_or_else(|| "#ffffff".into()),
                 });
             }
             if out.len() == 100 {
@@ -311,7 +392,14 @@ mod tests {
                 "geometry": { "type": "Polygon", "coordinates": [[[0, 0], [1, 0], [1, 1]]] } })
         };
         let document = json!({ "features": [square("ID"), square("SG")] });
-        let found = areas(&panel, &document, "code", &Options::read(&json!({})), |lat| -lat);
+        let found = areas(
+            &panel,
+            &document,
+            "code",
+            &Options::read(&json!({})),
+            |lat| -lat,
+            &json!({}),
+        );
         assert_eq!(found[0].title.trim(), "ID: 5");
         assert_eq!(found[1].title, "SG");
     }

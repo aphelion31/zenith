@@ -8,7 +8,11 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 
 use super::{
-    Panel, columns, geolayers,
+    Panel,
+    canvas_style::colour,
+    columns, geolayers,
+    geomap_style::{Line, Mark, arrows, is, line, mark, num, symbol},
+    standard_look::look,
     tiles::{self, Base},
     vector,
 };
@@ -43,6 +47,12 @@ struct Place {
     spot: bool,
     /// An uploaded picture drawn in place of the mark.
     picture: Option<String>,
+    link: Option<(String, String, bool)>,
+    mark: Mark,
+    /// Whether its name shows under the pointer.
+    tip: bool,
+    /// The layer's own opacity.
+    faded: Option<f64>,
 }
 
 #[derive(Template)]
@@ -58,8 +68,7 @@ struct View<'a> {
     cut: bool,
     /// Rows without a position.
     lost: usize,
-    /// (style, path) of the route layers.
-    routes: Vec<(usize, String)>,
+    routes: Vec<Line>,
     notes: Vec<String>,
     /// The script adds its zoom buttons.
     zoom: bool,
@@ -87,9 +96,13 @@ struct View<'a> {
     basemap: &'a str,
     vector_base: &'a str,
     night: String,
+    night_fill: Option<String>,
+    /// Where the sun stands overhead, when its layer asks.
+    sun: Option<(f64, f64, f64)>,
     /// The paths of the GeoJSON layers and of the network links.
-    shapes: Vec<String>,
-    links: String,
+    shapes: Vec<Line>,
+    links: Vec<Line>,
+    tile_opacity: f64,
     photos: Vec<geolayers::Photo>,
     areas: Vec<geolayers::Area>,
     credit: &'a str,
@@ -143,12 +156,65 @@ fn images(base: &str, query: &str, zoom: f64, left: f64, top: f64, width: f64) -
 
 /// The saved view: its zoom, its width in degrees and its middle as (latitude, longitude).
 fn saved(panel: &Value) -> (f64, f64, f64, f64) {
-    let view = &panel["options"]["view"];
-    let zoom = view["zoom"].as_f64().unwrap_or(1.0).clamp(1.0, MAX_ZOOM);
+    saved_view(&panel["options"]["view"])
+}
+
+fn saved_view(view: &Value) -> (f64, f64, f64, f64) {
+    let zoom = num(&view["zoom"]).unwrap_or(1.0).clamp(1.0, MAX_ZOOM);
     let width = 360.0 / 2f64.powf(zoom - 1.0);
-    let lat = view["lat"].as_f64().unwrap_or(0.0).clamp(-90.0, 90.0);
-    let lon = view["lon"].as_f64().unwrap_or(0.0).clamp(-180.0, 180.0);
+    let lat = num(&view["lat"]).unwrap_or(0.0).clamp(-90.0, 90.0);
+    let lon = num(&view["lon"]).unwrap_or(0.0).clamp(-180.0, 180.0);
     (zoom, width, lat, lon)
+}
+
+/// The named places a view can be centred on: (id, latitude, longitude, zoom).
+const PRESETS: &[(&str, f64, f64, f64)] = &[
+    ("zero", 0.0, 0.0, 1.0),
+    ("north-america", 40.0, -100.0, 4.0),
+    ("south-america", -20.0, -60.0, 3.0),
+    ("europe", 46.0, 14.0, 4.0),
+    ("africa", 0.0, 30.0, 3.0),
+    ("west-asia", 26.0, 53.0, 4.0),
+    ("s-asia", 19.5, 80.0, 4.0),
+    ("se-asia", 10.0, 106.0, 4.0),
+    ("e-asia", 33.0, 120.0, 4.0),
+    ("australia", -25.0, 135.0, 4.0),
+    ("oceania", -10.0, -140.0, 3.0),
+];
+
+/// The view that is drawn, as `saved` with the named places, the fit to the data and the zoom
+/// limits applied.
+fn framed(view: &Value, places: &[Place]) -> (f64, f64, f64, f64) {
+    let (mut zoom, _, mut lat, mut lon) = saved_view(view);
+    let id = view["id"].as_str().unwrap_or_default();
+    if let Some(preset) = PRESETS.iter().find(|p| p.0 == id) {
+        (lat, lon) = (preset.1, preset.2);
+        zoom = num(&view["zoom"]).unwrap_or(preset.3);
+    } else if id == "fit" {
+        let wanted = view["layer"].as_str().unwrap_or_default();
+        let all = !is(&view["allLayers"], false);
+        let mut chosen: Vec<&Place> = places.iter().filter(|p| all || p.layer == wanted).collect();
+        if !all && is(&view["lastOnly"], true) {
+            chosen.drain(..chosen.len().saturating_sub(1));
+        }
+        if !chosen.is_empty() {
+            let span = |of: fn(&Place) -> f64| {
+                let found = chosen.iter().map(|p| of(p));
+                found.fold((f64::MAX, f64::MIN), |s, v| (s.0.min(v), s.1.max(v)))
+            };
+            let (west, east) = span(|p| p.lon);
+            let (south, north) = span(|p| p.lat);
+            (lat, lon) = ((south + north) / 2.0, (west + east) / 2.0);
+            let padding = num(&view["padding"]).unwrap_or(5.0).max(0.0);
+            let needed = (east - west).max((north - south) * 2.0) * (1.0 + padding / 100.0);
+            let most = num(&view["zoom"]).or_else(|| num(&view["maxZoom"])).unwrap_or(15.0);
+            zoom = ((360.0 / needed.max(1e-6)).log2() + 1.0).min(most);
+        }
+    }
+    let low = num(&view["minZoom"]).filter(|z| *z > 0.0).unwrap_or(1.0);
+    let high = num(&view["maxZoom"]).filter(|z| *z > 0.0).unwrap_or(MAX_ZOOM);
+    let zoom = zoom.min(high).max(low).clamp(1.0, MAX_ZOOM);
+    (zoom, 360.0 / 2f64.powf(zoom - 1.0), lat, lon)
 }
 
 /// What the panel's choice and the server's settings put under the layers of a map, none for the
@@ -174,6 +240,19 @@ pub(in crate::ui) async fn basemap(pool: &PgPool, root: &str, panel: &Value) -> 
     })
 }
 
+/// The position of a `POINT(lon lat)` text.
+fn point(text: &str) -> Option<(f64, f64)> {
+    let inside = text
+        .trim()
+        .strip_prefix("POINT")?
+        .trim()
+        .strip_prefix('(')?
+        .strip_suffix(')')?;
+    let mut parts = inside.split_whitespace().map(str::parse::<f64>);
+    let (lon, lat) = (parts.next()?.ok()?, parts.next()?.ok()?);
+    Some((lat, lon))
+}
+
 /// The configured column, else the first one with a usual name.
 fn column<'a>(frame: &'a Frame, chosen: &Value, usual: &[&str]) -> Option<&'a str> {
     let chosen = chosen.as_str().filter(|c| !c.is_empty());
@@ -184,21 +263,34 @@ fn column<'a>(frame: &'a Frame, chosen: &Value, usual: &[&str]) -> Option<&'a st
 }
 
 /// Adds the places of one layer and returns how many rows had no position on the map.
-fn places(panel: &Panel, options: &Options, layer: &Value, style: usize, out: &mut Vec<Place>) -> usize {
+fn places(
+    panel: &Panel,
+    options: &Options,
+    layer: &Value,
+    style: usize,
+    out: &mut Vec<Place>,
+    (project, unit): (&dyn Fn(f64) -> f64, f64),
+) -> usize {
     let mut lost = 0;
+    let mode = layer["location"]["mode"].as_str().unwrap_or("auto");
+    // A chosen way of placing reads only its own columns, `auto` looks for any.
     let at = |part: &str| &layer["location"][part];
+    let reads = |way: &str| mode == "auto" || mode == way;
     let label = layer["name"].as_str().unwrap_or_default();
     // A layer may show only the answer of one query.
     let query = layer["filterData"]["options"].as_str();
     for (_, frame) in panel.frames.iter().filter(|f| query.is_none_or(|q| q == f.0)) {
-        let lat = column(frame, at("latitude"), &["latitude", "lat"]);
-        let lon = column(frame, at("longitude"), &["longitude", "lon", "lng"]);
-        let hash = column(frame, at("geohash"), &["geohash"]);
-        let code = column(frame, at("lookup"), &["country", "country_code"]);
-        if (lat.is_none() || lon.is_none()) && hash.is_none() && code.is_none() {
+        let lat = column(frame, at("latitude"), &["latitude", "lat"]).filter(|_| reads("coords"));
+        let lon = column(frame, at("longitude"), &["longitude", "lon", "lng"]).filter(|_| reads("coords"));
+        let hash = column(frame, at("geohash"), &["geohash"]).filter(|_| reads("geohash"));
+        let code = column(frame, at("lookup"), &["country", "country_code"]).filter(|_| reads("lookup"));
+        let wkt = column(frame, at("wkt"), &["wkt", "geometry"]).filter(|_| mode != "coords");
+        // A column named for shapes wins over the coordinates that are only guessed.
+        let named = layer["location"]["wkt"].is_string();
+        if (lat.is_none() || lon.is_none()) && hash.is_none() && code.is_none() && wkt.is_none() {
             continue;
         }
-        let is_place = |n: &str| [lat, lon, hash, code].contains(&Some(n));
+        let is_place = |n: &str| [lat, lon, hash, code, wkt].contains(&Some(n));
         let value = column(frame, &layer["config"]["style"]["size"]["field"], &["value"]).or_else(|| {
             let numbers = |f: &&crate::frame::Field| matches!(f.values, Values::Number(_)) && !is_place(&f.name);
             frame.fields.iter().find(numbers).map(|f| f.name.as_str())
@@ -215,29 +307,74 @@ fn places(panel: &Panel, options: &Options, layer: &Value, style: usize, out: &m
                 (_, _, Some(hash)) => geohash(&columns::text(frame, hash, i)),
                 _ => code.and_then(|code| country(&columns::text(frame, code, i))),
             };
+            let shaped = wkt.and_then(|w| point(&columns::text(frame, w, i)));
+            let spot = if named { shaped.or(spot) } else { spot.or(shaped) };
             let Some((lat, lon)) = spot.filter(|(a, b)| a.abs() <= 90.0 && b.abs() <= 180.0) else {
                 lost += 1;
                 continue;
             };
+            let value_field = value;
             let value = value.and_then(|v| columns::number(frame, v, i));
-            let (level, words) = value.map(|v| options.level(v)).unwrap_or_default();
+            let measured = value_field.unwrap_or_default();
+            let dressed = look(panel, options, measured, value, out.len());
+            let y = project(lat);
+            let config = &layer["config"];
+            let mut mark = mark(panel, frame, i, options, &config["style"], (lon, y), unit);
+            if layer["type"] == "heatmap" {
+                // The weight of a row sets how strong its spot is, radius and blur how wide.
+                let weight = &config["weight"];
+                let strength = match weight["field"].as_str().and_then(|f| columns::number(frame, f, i)) {
+                    Some(v) => {
+                        let low = num(&weight["min"]).unwrap_or(0.0);
+                        let high = num(&weight["max"]).unwrap_or(1.0);
+                        (v / high.max(f64::MIN_POSITIVE)).max(low).min(1.0)
+                    }
+                    None => num(&weight["fixed"]).unwrap_or(1.0),
+                };
+                if !weight.is_null() {
+                    mark.opacity = Some((0.6 * strength).clamp(0.0, 1.0));
+                }
+                if num(&config["radius"]).is_some() || num(&config["blur"]).is_some() {
+                    let px = num(&config["radius"]).unwrap_or(5.0) + num(&config["blur"]).unwrap_or(15.0);
+                    mark.radius = Some(px.clamp(0.0, 200.0) * unit);
+                }
+            }
+            if layer["type"] == "last-point-tracker" {
+                let icon = config["icon"].as_str().unwrap_or_default();
+                mark.path = symbol(icon, lon, y, mark.radius.unwrap_or(6.0 * unit)).unwrap_or_default();
+                mark.picture = Some(icon)
+                    .filter(|path| path.starts_with("/files/"))
+                    .and_then(|path| image_source(path, panel.page.root.as_deref()));
+            }
+            let mut shown = name.map(|n| columns::text(frame, n, i)).unwrap_or_default();
+            if let Some(title) = &dressed.title {
+                shown = format!("{shown} {title}").trim_start().to_owned();
+            }
             out.push(Place {
-                name: name.map(|n| columns::text(frame, n, i)).unwrap_or_default(),
+                name: shown,
+                link: dressed.link,
                 lat,
                 lon,
-                y: -lat,
+                y,
                 value,
-                text: value.map_or_else(String::new, |v| options.number(v)),
+                text: value
+                    .map(|v| {
+                        let mapped = options.map(Some(&v.to_string()));
+                        mapped.map_or_else(|| options.number(v), |m| m.0)
+                    })
+                    .or_else(|| options.map(None).map(|m| m.0))
+                    .or_else(|| options.no_value.clone())
+                    .unwrap_or_default(),
                 radius: 0.0,
-                level: level.class(),
-                words,
+                level: dressed.class,
+                words: dressed.words,
                 style,
                 layer: label.to_owned(),
                 spot: layer["type"] == "heatmap",
-                picture: layer["config"]["style"]["symbol"]["fixed"]
-                    .as_str()
-                    .filter(|path| path.starts_with("/files/"))
-                    .and_then(|path| image_source(path, panel.page.root.as_deref())),
+                picture: mark.picture.clone(),
+                tip: !is(&layer["tooltip"], false) && panel.json["options"]["tooltip"]["mode"] != "none",
+                faded: num(&layer["opacity"]).map(|o| o.clamp(0.0, 1.0)),
+                mark,
             });
             if out.len() > MAX_PLACES {
                 return lost;
@@ -248,10 +385,11 @@ fn places(panel: &Panel, options: &Options, layer: &Value, style: usize, out: &m
 }
 
 pub fn draw(panel: &Panel) -> askama::Result<String> {
-    let options = Options::read(panel.json);
+    let options = Options::read(panel.json).with(panel.frames, panel.page.root.as_deref());
     let mut found = Vec::new();
     let mut layers = Vec::new();
     let mut lost = 0;
+    let mut legend_asked = false;
     let mut routes = Vec::new();
     let mut notes = Vec::new();
     let chosen = panel.json["options"]["layers"].as_array();
@@ -277,16 +415,33 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         notes.push("The vector basemap could not be read. The server log says why.".into());
     }
     let project = |lat: f64| if web { -mercator(lat) } else { -lat };
+    let (_, width, _, _) = saved(panel.json);
+    let unit = width / 600.0;
     let mut night = String::new();
     let mut shapes = Vec::new();
-    let mut links = String::new();
+    let mut links = Vec::new();
+    let mut night_fill = None;
+    let mut sun = None;
     let mut photos = Vec::new();
     let mut areas = Vec::new();
     for (i, layer) in chosen.iter().take(MAX_LAYERS).enumerate() {
         match layer["type"].as_str().unwrap_or_default() {
             // The night at the end of the range.
             "dayNight" | "night" => {
-                night = geolayers::night(panel.range.1, project);
+                let config = &layer["config"];
+                if is(&config["show"], false) {
+                    continue;
+                }
+                let at = match config["show"].as_str() {
+                    Some("from") => panel.range.0,
+                    _ => panel.range.1,
+                };
+                night = geolayers::night(at, project);
+                night_fill = config["nightColor"].as_str().and_then(colour);
+                if is(&config["sun"], true) {
+                    let (lat, lon) = geolayers::sun(at);
+                    sun = Some((lon, project(lat), 6.0 * unit));
+                }
                 continue;
             }
             "geojson" => {
@@ -296,13 +451,27 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
                     Value::Null => &panel.json["__geojson"][src],
                     written => written,
                 };
-                let (path, whole) = geolayers::shapes(document, project);
-                if path.is_empty() {
+                let config = &layer["config"];
+                let ruled = config["rules"].as_array().is_some_and(|r| !r.is_empty());
+                // Rules style each feature apart.
+                let parts = match document["features"].as_array() {
+                    Some(features) if ruled => features.iter().take(MAX_PLACES).collect(),
+                    _ => vec![document],
+                };
+                let mut whole = true;
+                let mut drawn = false;
+                for part in parts {
+                    let (path, fitted) = geolayers::shapes(part, project);
+                    whole &= fitted;
+                    if !path.is_empty() {
+                        drawn = true;
+                        shapes.push(line(path, "shape", geolayers::ruled(part, config)));
+                    }
+                }
+                if !drawn {
                     notes.push(
                         "A GeoJSON layer could not be read. It takes an http or https address of a public host.".into(),
                     );
-                } else {
-                    shapes.push(path);
                 }
                 if !whole {
                     notes.push("Only the first 20000 points of a GeoJSON layer are drawn.".into());
@@ -315,7 +484,12 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
                     .as_str()
                     .filter(|c| !c.is_empty())
                     .unwrap_or("id");
-                areas = geolayers::areas(panel, &panel.json["__geojson"][src], column, &options, project);
+                let config = &layer["config"];
+                let document = match &config["geojson"] {
+                    Value::Null => &panel.json["__geojson"][src],
+                    written => written,
+                };
+                areas = geolayers::areas(panel, document, column, &options, project, config);
                 if areas.is_empty() {
                     notes.push(
                         "A GeoJSON layer could not be read. It takes an http or https address of a public host.".into(),
@@ -328,17 +502,25 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
                     .as_str()
                     .filter(|c| !c.is_empty())
                     .unwrap_or("src");
-                photos = geolayers::photos(panel, column, project);
+                photos = geolayers::photos(panel, column, project, &layer["config"], unit);
                 continue;
             }
-            "network" => links = geolayers::links(panel, project),
+            "network" => {
+                let config = &layer["config"];
+                let edges = &config["edgeStyle"];
+                let (d, segments) = geolayers::links(panel, project);
+                let mut drawn = line(d, "route", edges);
+                let way = num(&config["arrow"]).unwrap_or(0.0);
+                let size = num(&edges["size"]["fixed"]).unwrap_or(5.0).clamp(1.0, 50.0) * 1.5 * unit;
+                drawn.arrows = arrows(segments.into_iter(), way, size);
+                links.push(drawn);
+            }
             // The map under the layers is the server's, whatever the panel names.
             "basemap" | "default" | "carto" | "xyz" | "osm-standard" | "esri-xyz" | "protomaps" => continue,
             _ => {}
         }
         let before = found.len();
-        lost += places(panel, &options, layer, i % 4, &mut found);
-        found[before..].iter_mut().for_each(|p| p.y = project(p.lat));
+        lost += places(panel, &options, layer, i % 4, &mut found, (&project, unit));
         // Only where it was last.
         if layer["type"] == "last-point-tracker" && found.len() > before + 1 {
             found.drain(before..found.len() - 1);
@@ -351,25 +533,37 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
                     .take(MAX_PLACES)
                     .map(|p| format!("{} {}", p.lon, p.y))
                     .collect();
-                routes.push((i % 4, format!("M{}", path.join(" L"))));
+                let config = &layer["config"];
+                let style = &config["style"];
+                let mut drawn = line(format!("M{}", path.join(" L")), &format!("route s{}", i % 4), style);
+                let way = num(&config["arrow"]).unwrap_or(0.0);
+                let size = num(&style["size"]["fixed"]).unwrap_or(5.0).clamp(1.0, 50.0) * 1.5 * unit;
+                let spots: Vec<(f64, f64)> = found[before..].iter().take(MAX_PLACES).map(|p| (p.lon, p.y)).collect();
+                drawn.arrows = arrows(spots.windows(2).map(|w| [w[0], w[1]]), way, size);
+                routes.push(drawn);
             }
             other => notes.push(format!("Layer type {other} is not available, it is drawn as markers.")),
         }
-        layers.push((
-            i % 4,
-            layer["name"]
-                .as_str()
-                .map_or_else(|| format!("Layer {}", i + 1), str::to_owned),
-        ));
+        let legend = &layer["config"]["showLegend"];
+        legend_asked |= is(legend, true);
+        if !is(legend, false) {
+            layers.push((
+                i % 4,
+                layer["name"]
+                    .as_str()
+                    .filter(|n| !n.is_empty())
+                    .map_or_else(|| format!("Layer {}", i + 1), str::to_owned),
+            ));
+        }
     }
-    if layers.len() < 2 {
+    if layers.len() < 2 && !legend_asked {
         layers.clear();
     }
     let mut places = found;
     let cut = places.len() > MAX_PLACES;
     places.truncate(MAX_PLACES);
     let view = &panel.json["options"]["view"];
-    let (zoom, width, lat, lon) = saved(panel.json);
+    let (zoom, width, lat, lon) = framed(view, &places);
     let top = places.iter().filter_map(|p| p.value).fold(0.0, f64::max);
     for place in &mut places {
         // Area grows with the value, the smallest mark stays visible.
@@ -377,12 +571,22 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
             .value
             .map_or(0.0, |v| if top > 0.0 { (v / top).max(0.0) } else { 0.0 });
         let size = if place.spot { 4.0 } else { 1.0 };
-        place.radius = size * width / 360.0 * (2.0 + 4.0 * share.sqrt());
+        place.radius = place
+            .mark
+            .radius
+            .unwrap_or(size * width / 360.0 * (2.0 + 4.0 * share.sqrt()));
+        place.mark.opacity = place.mark.opacity.or(place.faded);
     }
     let middle = project(lat);
     let (left, top) = (lon - width / 2.0, middle - width / 4.0);
     View {
-        tiles: base.map_or_else(Vec::new, |base| images(base, query, zoom, left, top, width)),
+        tiles: base
+            // A layer of one's own may have no tiles above or below some zoom.
+            .filter(|_| num(&panel.json["options"]["basemap"]["config"]["minZoom"]).is_none_or(|z| zoom >= z))
+            .map_or_else(Vec::new, |base| {
+                let most = num(&panel.json["options"]["basemap"]["config"]["maxZoom"]).filter(|z| *z >= 1.0);
+                images(base, query, most.map_or(zoom, |z| zoom.min(z)), left, top, width)
+            }),
         wheel: panel.json["options"]["controls"]["mouseWheelZoom"] != false,
         measure: panel.json["options"]["controls"]["showMeasure"] == true,
         debug: (panel.json["options"]["controls"]["showDebug"] == true)
@@ -403,6 +607,9 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         wide: (panel.json["options"]["controls"]["showScale"] == true)
             .then(|| (width * 111.32 * lat.to_radians().cos()).round().max(1.0) as u32),
         night,
+        night_fill,
+        sun,
+        tile_opacity: num(&panel.json["options"]["basemap"]["opacity"]).map_or(1.0, |o| o.clamp(0.0, 1.0)),
         shapes,
         links,
         photos,
