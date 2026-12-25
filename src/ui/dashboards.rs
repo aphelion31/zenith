@@ -770,6 +770,8 @@ pub(super) struct PanelView {
     /// Whether its queries returned anything, `None` when it asked for nothing.
     pub(super) has_data: Option<bool>,
     pub(super) actions: Vec<panels::actions::Button>,
+    /// What the panel says about itself.
+    pub(super) about: String,
 }
 
 impl PanelView {
@@ -1092,6 +1094,7 @@ pub(super) async fn draw_marked(
         edit: None,
         row: None,
         links: Vec::new(),
+        about: text(&panel["description"]),
         alone: None,
         grows: false,
         has_data: None,
