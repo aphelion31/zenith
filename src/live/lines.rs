@@ -224,7 +224,7 @@ pub(super) fn frames(body: &str, now: i64, as_wide: bool) -> Option<Vec<(String,
         let build = if as_wide { wide } else { labels_column };
         (name.to_owned(), build(name, &metrics))
     });
-    Some(made.collect()).filter(|_| !metrics.is_empty())
+    (!metrics.is_empty()).then(|| made.collect())
 }
 
 #[cfg(test)]
