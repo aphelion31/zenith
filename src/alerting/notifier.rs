@@ -783,7 +783,7 @@ mod tests {
             .unwrap();
         fire(&pool, &["a", "b"]).await;
         assert_eq!(round(&pool, 0).await, Vec::new());
-        assert_eq!(round(&pool, 31).await, told(Status::Firing, &["a"]));
+        assert_eq!(round(&pool, 31).await, told(Status::Firing, &["a:Firing"]));
     }
 
     #[sqlx::test]

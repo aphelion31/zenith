@@ -1053,7 +1053,7 @@ mod tests {
         let write = |file: Value| std::fs::write(root_dir.join("alerting/a.yaml"), file.to_string()).unwrap();
         write(json!({
             "templates": [{ "name": "short", "template": "{{ define \"short\" }}down{{ end }}" }],
-            "muteTimes": [{ "name": "nights", "time_intervals": [] }],
+            "muteTimes": [{ "name": "nights", "time_intervals": [{ "weekdays": ["sunday"] }] }],
             "contactPoints": [{ "name": "ops", "receivers": [
                 { "uid": "hook", "type": "webhook", "settings": { "url": "http://hook.test" } }] }],
         }));
