@@ -1,4 +1,5 @@
 use axum::http::{HeaderMap, Method, Uri};
+use axum::response::IntoResponse;
 use sqlx::PgPool;
 
 use crate::tests::call;
@@ -214,6 +215,8 @@ fn reply() -> Value {
         "projects": [{ "projectId": "p", "name": "Prod" }], "metricDescriptors": [one], "services": [one],
         "resourceDescriptors": [{ "type": "gce_instance" }],
         "queryId": "q",
+        "value": [{ "name": { "value": "cpu" }, "timeseries": [{ "metadatavalues": [],
+            "data": [{ "timeStamp": "2023-11-14T22:13:20Z", "average": 4 }] }] }],
         "tables": [{ "columns": [{ "name": "time", "type": "datetime" }, { "name": "n", "type": "long" }],
             "rows": [["2023-11-14T22:13:20Z", 9]] }], "results": [[{ "field": "bin(5m)", "value": "2023-11-14 22:15:00.000" },
             { "field": "level", "value": "error" }, { "field": "count()", "value": "2" }]],
@@ -272,7 +275,16 @@ async fn stub() -> (String, Seen) {
                 let scope: Vec<&str> = signed.into_iter().flat_map(|v| v.split('/').skip(2).take(2)).collect();
                 log.lock().unwrap().push(format!("{method} {uri} {scope:?} {body}"));
             }
-            async move { axum::Json(answer) }
+            // EC2 alone answers in XML.
+            let xml = text.starts_with("Action=DescribeInstances").then_some(
+                "<R><reservationSet><item><instancesSet><item><instanceId>i-1</instanceId>\
+                 <privateIpAddress>10.0.0.1</privateIpAddress></item></instancesSet></item></reservationSet></R>",
+            );
+            let answer = match xml {
+                Some(xml) => xml.into_response(),
+                None => axum::Json(answer).into_response(),
+            };
+            async move { answer }
         },
     );
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
