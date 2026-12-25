@@ -919,6 +919,18 @@ impl Options {
         !self.series_by.is_empty() || self.field_min_max
     }
 
+    /// The options of a field whose scale is its own readings.
+    pub fn of_series(&self, values: &[Option<f64>]) -> Cow<'_, Self> {
+        if !self.field_min_max || self.min.is_some() || self.max.is_some() {
+            return Cow::Borrowed(self);
+        }
+        let known = values.iter().copied().flatten();
+        let mut own = self.clone();
+        own.min = known.clone().reduce(f64::min);
+        own.max = known.reduce(f64::max);
+        Cow::Owned(own)
+    }
+
     /// `paint` for a whole series.
     pub fn paint_series(&self, name: &str, values: &[Option<f64>], index: usize) -> Option<&'static str> {
         let known = values.iter().copied().flatten();

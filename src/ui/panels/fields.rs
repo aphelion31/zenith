@@ -132,6 +132,10 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("feedUrl", "Feed address, RSS or Atom", Input::Text),
         ],
         "logstable" => &[
+            ("fieldConfig.defaults.decimals", "Decimals", Input::Number),
+            ("fieldConfig.defaults.min", "Lowest value of the scale", Input::Decimal),
+            ("fieldConfig.defaults.max", "Highest value of the scale", Input::Decimal),
+            ("fieldConfig.defaults.noValue", "Words for a missing value", Input::Text),
             ("showControls", "Offer the lines as a file", Input::Flag(false)),
             ("permalinkedLogId", "Id of the line to mark", Input::Text),
             ("logDetailsWidth", "Width of the labels column in pixels", Input::Number),
@@ -698,6 +702,17 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("fieldConfig.defaults.noValue", "Words for a missing value", Input::Text),
         ],
         "gauge" => &[
+            ("sparkline", "Trend line", Input::Flag(false)),
+            (
+                "textMode",
+                "Text",
+                Input::Choice(&[
+                    ("auto", "Name and value"),
+                    ("value", "Value"),
+                    ("name", "Name"),
+                    ("none", "Nothing"),
+                ]),
+            ),
             (
                 "shape",
                 "Style",
@@ -766,6 +781,16 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("fieldConfig.defaults.noValue", "Words for a missing value", Input::Text),
         ],
         "bargauge" => &[
+            (
+                "textMode",
+                "Text",
+                Input::Choice(&[
+                    ("auto", "Name and value"),
+                    ("value", "Value"),
+                    ("name", "Name"),
+                    ("none", "Nothing"),
+                ]),
+            ),
             (
                 "sizing",
                 "Size",
@@ -846,6 +871,12 @@ fn specs(kind: &str) -> &'static [Spec] {
                 ]),
             ),
             ("pieType", "Shape", Input::Choice(&[("pie", "Pie"), ("donut", "Donut")])),
+            ("displayLabels", "Words on slices: name, value, percent", Input::List),
+            (
+                "fieldConfig.defaults.custom.hideFrom.viz",
+                "Keep out of the drawing",
+                Input::Flag(false),
+            ),
             (
                 "sort",
                 "Order of the slices",
@@ -872,6 +903,11 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("fieldConfig.defaults.noValue", "Words for a missing value", Input::Text),
         ],
         "table" => &[
+            (
+                "fieldConfig.defaults.custom.displayMode",
+                "Cells, older form",
+                Input::Text,
+            ),
             ("showRowNumbers", "Number the rows", Input::Flag(false)),
             ("zebraStriping", "Shade every other row", Input::Flag(false)),
             ("showTypeIcons", "Sign of the type in the header", Input::Flag(false)),
@@ -1164,6 +1200,7 @@ fn specs(kind: &str) -> &'static [Spec] {
             ),
         ],
         "logs" => &[
+            ("showControls", "Offer the lines as a file", Input::Flag(false)),
             ("noInteractions", "Turn off searching and filtering", Input::Flag(false)),
             (
                 "showLogAttributes",
@@ -1488,6 +1525,13 @@ const VALUES: &[Spec] = &[
     ("text.valueSize", "Value size in pixels", Input::Number),
 ];
 
+/// Which reading of a series picks its colour.
+const SERIES_BY: &[Spec] = &[(
+    "fieldConfig.defaults.color.seriesBy",
+    "Colour taken from",
+    Input::Choice(&[("last", "Latest"), ("min", "Lowest"), ("max", "Highest")]),
+)];
+
 /// The boxes of a kind, its own and the shared ones.
 fn boxes(kind: &str) -> impl Iterator<Item = &'static Spec> {
     let values: &[Spec] = match kind {
@@ -1527,12 +1571,17 @@ fn boxes(kind: &str) -> impl Iterator<Item = &'static Spec> {
         "timeseries" => TIMED,
         _ => &[],
     };
+    let by: &[Spec] = match kind {
+        "stat" | "gauge" | "bargauge" | "piechart" | "table" => SERIES_BY,
+        _ => &[],
+    };
     specs(kind)
         .iter()
         .chain(marked)
         .chain(timed)
         .chain(field)
         .chain(drawn)
+        .chain(by)
         .chain(values)
         .chain(named)
         .chain(legend)

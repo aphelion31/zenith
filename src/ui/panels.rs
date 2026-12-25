@@ -86,6 +86,7 @@ pub(super) struct Item<'a> {
 fn item<'a>(series: &'a Series, options: &Options, index: usize) -> Item<'a> {
     let options = options.field(&series.name, "number", "");
     let values: Vec<Option<f64>> = series.points.iter().map(|p| p.1.filter(|v| v.is_finite())).collect();
+    let options = options.of_series(&values);
     let value = options.reduce(&values);
     let (level, words) = value.map(|v| options.level(v)).unwrap_or_default();
     let mapped = options.map(value.map(|v| v.to_string()).as_deref());
@@ -280,29 +281,41 @@ pub(super) fn bars<'a>(series: &'a [Series], options: &Options) -> (Vec<Bar<'a>>
         .collect();
     let bars = items
         .into_iter()
-        .map(|item| Bar {
-            arc: {
-                let at = item.value.map(|v| within(v, min, max));
-                let from = options.look.neutral.map_or(0.0, |n| within(n, min, max));
-                at.map_or_else(String::new, |at| arc(1.0, from.min(at), from.max(at)))
-            },
-            dot: item.value.filter(|_| options.look.marker).map(|v| {
-                let angle = std::f64::consts::PI * (1.0 - within(v, min, max) / 100.0);
-                (format!("{:.4}", angle.cos()), format!("{:.4}", -angle.sin()))
-            }),
-            cuts: options.look.pieces.map(|(count, spacing)| {
-                let piece = 100.0 / f64::from(count);
-                let gap = piece * spacing * 0.5;
-                format!("{gap:.3} {:.3}", piece - gap)
-            }),
-            arc_bands: arc_bands.clone(),
-            stops: stops.clone(),
-            share: item.value.map_or(0.0, |v| within(v, min, max)),
-            fill: pct(item.value.map_or(0.0, |v| within(v, min, max))),
-            rise: pct(100.0 - item.value.map_or(0.0, |v| within(v, min, max))),
-            limits: limits.clone(),
-            bands: bands.clone(),
-            item,
+        .map(|item| {
+            // A field with its own scale is measured against its own readings.
+            let own = series.iter().find(|s| s.name == item.name).map(|s| {
+                let values: Vec<Option<f64>> = s.points.iter().map(|p| p.1.filter(|v| v.is_finite())).collect();
+                (options.field(&s.name, "number", ""), values)
+            });
+            let scaled = own.as_ref().map(|(field, values)| field.of_series(values));
+            let (min, max) = match &scaled {
+                Some(Cow::Owned(own)) => (own.min.unwrap_or(min), own.max.unwrap_or(max)),
+                _ => (min, max),
+            };
+            Bar {
+                arc: {
+                    let at = item.value.map(|v| within(v, min, max));
+                    let from = options.look.neutral.map_or(0.0, |n| within(n, min, max));
+                    at.map_or_else(String::new, |at| arc(1.0, from.min(at), from.max(at)))
+                },
+                dot: item.value.filter(|_| options.look.marker).map(|v| {
+                    let angle = std::f64::consts::PI * (1.0 - within(v, min, max) / 100.0);
+                    (format!("{:.4}", angle.cos()), format!("{:.4}", -angle.sin()))
+                }),
+                cuts: options.look.pieces.map(|(count, spacing)| {
+                    let piece = 100.0 / f64::from(count);
+                    let gap = piece * spacing * 0.5;
+                    format!("{gap:.3} {:.3}", piece - gap)
+                }),
+                arc_bands: arc_bands.clone(),
+                stops: stops.clone(),
+                share: item.value.map_or(0.0, |v| within(v, min, max)),
+                fill: pct(item.value.map_or(0.0, |v| within(v, min, max))),
+                rise: pct(100.0 - item.value.map_or(0.0, |v| within(v, min, max))),
+                limits: limits.clone(),
+                bands: bands.clone(),
+                item,
+            }
         })
         .collect();
     (bars, options.number(min), options.number(max))
@@ -1968,7 +1981,8 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
             overflow: options.style.legend.overflow,
             width: options.style.legend.width,
             table: options.style.legend.table,
-            right: options.style.legend.right || panel.json["options"]["legend"]["placement"] != "bottom",
+            right: options.style.legend.right
+                || kind != "bargauge" && panel.json["options"]["legend"]["placement"] != "bottom",
             value: options.look.legend_values.is_empty() || options.look.legend_values.iter().any(|v| v == "value"),
             percent: options.look.legend_values.is_empty() || options.look.legend_values.iter().any(|v| v == "percent"),
         },

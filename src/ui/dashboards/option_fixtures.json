@@ -61,7 +61,7 @@
 			{
 				"refId": "A",
 				"scenarioId": "raw_frame",
-				"rawFrameContent": "[{\"schema\": {\"name\": \"\", \"fields\": [{\"name\": \"city\", \"type\": \"string\"}, {\"name\": \"orders\", \"type\": \"number\"}, {\"name\": \"price\", \"type\": \"number\"}, {\"name\": \"open\", \"type\": \"boolean\"}, {\"name\": \"note\", \"type\": \"string\"}]}, \"data\": {\"values\": [[\"Bandung\", \"Medan\", \"web\"], [12, 3, 25], [120.5, 80.25, null], [true, false, true], [\"/logo.png\", \"**bold** a,b\", \"{\\\"color\\\":\\\"red\\\",\\\"a\\\":1}\"]]}}]"
+				"rawFrameContent": "[{\"schema\": {\"name\": \"\", \"fields\": [{\"name\": \"city\", \"type\": \"string\"}, {\"name\": \"orders\", \"type\": \"number\"}, {\"name\": \"price\", \"type\": \"number\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"data\": {\"values\": [[\"Bandung\", \"Medan\", \"web\"], [12, 3, 25], [120.5, 80.25, null], [true, false, true]]}}]"
 			}
 		]
 	},
@@ -360,7 +360,7 @@
 			{
 				"refId": "A",
 				"scenarioId": "raw_frame",
-				"rawFrameContent": "[{\"schema\": {\"name\": \"\", \"fields\": [{\"name\": \"time\", \"type\": \"time\"}, {\"name\": \"body\", \"type\": \"string\", \"labels\": {\"host\": \"web\", \"took\": \"12\", \"service.name\": \"api\", \"http.method\": \"GET\"}}, {\"name\": \"severity\", \"type\": \"string\"}, {\"name\": \"id\", \"type\": \"string\"}, {\"name\": \"host\", \"type\": \"string\"}, {\"name\": \"tsNs\", \"type\": \"string\"}]}, \"data\": {\"values\": [[1700000000000, 1700000300000, 1700000600000, 1700000900000], [\"{\\\"level\\\":\\\"info\\\",\\\"msg\\\":\\\"started\\\",\\\"took\\\":12}\", \"level=error msg=\\\"disk full\\\" host=web\", \"level=error msg=\\\"disk full\\\" host=web\", \"plain text with 404\"], [\"info\", \"error\", \"error\", \"debug\"], [\"a\", \"b\", \"c\", \"d\"], [\"web\", \"web\", \"web\", \"api\"], [\"1700000000000000001\", \"1700000300000000002\", \"1700000600000000003\", \"1700000900000000004\"]]}}]"
+				"rawFrameContent": "[{\"schema\": {\"name\": \"\", \"fields\": [{\"name\": \"time\", \"type\": \"time\"}, {\"name\": \"body\", \"type\": \"string\", \"labels\": {\"host\": \"web\", \"took\": \"12\", \"service.name\": \"api\", \"http.method\": \"GET\", \"severity_number\": \"9\"}}, {\"name\": \"severity\", \"type\": \"string\"}, {\"name\": \"id\", \"type\": \"string\"}, {\"name\": \"host\", \"type\": \"string\"}, {\"name\": \"tsNs\", \"type\": \"string\"}]}, \"data\": {\"values\": [[1700000000000, 1700000300000, 1700000600000, 1700000900000], [\"{\\\"level\\\":\\\"info\\\",\\\"msg\\\":\\\"started\\\",\\\"took\\\":12}\", \"level=error msg=\\\"disk full\\\" host=web\", \"level=error msg=\\\"disk full\\\" host=web\", \"plain text with 404\"], [\"info\", \"error\", \"error\", \"debug\"], [\"a\", \"b\", \"c\", \"d\"], [\"web\", \"web\", \"web\", \"api\"], [\"1700000000000000001\", \"1700000300000000002\", \"1700000600000000003\", \"1700000900000000004\"]]}}]"
 			}
 		]
 	},
@@ -378,7 +378,7 @@
 			{
 				"refId": "A",
 				"scenarioId": "raw_frame",
-				"rawFrameContent": "[{\"schema\": {\"name\": \"\", \"fields\": [{\"name\": \"time\", \"type\": \"time\"}, {\"name\": \"body\", \"type\": \"string\", \"labels\": {\"host\": \"web\", \"took\": \"12\", \"service.name\": \"api\", \"http.method\": \"GET\"}}, {\"name\": \"severity\", \"type\": \"string\"}, {\"name\": \"id\", \"type\": \"string\"}, {\"name\": \"host\", \"type\": \"string\"}, {\"name\": \"tsNs\", \"type\": \"string\"}]}, \"data\": {\"values\": [[1700000000000, 1700000300000, 1700000600000, 1700000900000], [\"{\\\"level\\\":\\\"info\\\",\\\"msg\\\":\\\"started\\\",\\\"took\\\":12}\", \"level=error msg=\\\"disk full\\\" host=web\", \"level=error msg=\\\"disk full\\\" host=web\", \"plain text with 404\"], [\"info\", \"error\", \"error\", \"debug\"], [\"a\", \"b\", \"c\", \"d\"], [\"web\", \"web\", \"web\", \"api\"], [\"1700000000000000001\", \"1700000300000000002\", \"1700000600000000003\", \"1700000900000000004\"]]}}]"
+				"rawFrameContent": "[{\"schema\": {\"name\": \"\", \"fields\": [{\"name\": \"time\", \"type\": \"time\"}, {\"name\": \"body\", \"type\": \"string\", \"labels\": {\"host\": \"web\", \"took\": \"12\", \"service.name\": \"api\", \"http.method\": \"GET\", \"severity_number\": \"9\"}}, {\"name\": \"severity\", \"type\": \"string\"}, {\"name\": \"id\", \"type\": \"string\"}, {\"name\": \"host\", \"type\": \"string\"}, {\"name\": \"tsNs\", \"type\": \"string\"}]}, \"data\": {\"values\": [[1700000000000, 1700000300000, 1700000600000, 1700000900000], [\"{\\\"level\\\":\\\"info\\\",\\\"msg\\\":\\\"started\\\",\\\"took\\\":12}\", \"level=error msg=\\\"disk full\\\" host=web\", \"level=error msg=\\\"disk full\\\" host=web\", \"plain text with 404\"], [\"info\", \"error\", \"error\", \"debug\"], [\"a\", \"b\", \"c\", \"d\"], [\"web\", \"web\", \"web\", \"api\"], [\"1700000000000000001\", \"1700000300000000002\", \"1700000600000000003\", \"1700000900000000004\"]]}}]"
 			}
 		]
 	},
@@ -453,7 +453,7 @@
 			{
 				"refId": "A",
 				"scenarioId": "raw_frame",
-				"rawFrameContent": "[{\"schema\": {\"name\": \"\", \"fields\": [{\"name\": \"city\", \"type\": \"string\"}, {\"name\": \"orders\", \"type\": \"number\"}, {\"name\": \"price\", \"type\": \"number\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"data\": {\"values\": [[\"Bandung\", \"Medan\", \"web\"], [12, 3, 25], [120.5, 80.25, null], [true, false, true]]}}]"
+				"rawFrameContent": "[{\"schema\": {\"name\": \"\", \"fields\": [{\"name\": \"city\", \"type\": \"string\"}, {\"name\": \"orders\", \"type\": \"number\"}, {\"name\": \"price\", \"type\": \"number\"}, {\"name\": \"open\", \"type\": \"boolean\"}, {\"name\": \"note\", \"type\": \"string\"}, {\"name\": \"trend\", \"type\": \"string\"}]}, \"data\": {\"values\": [[\"Bandung\", \"Medan\", \"web\"], [12, 3, 25], [120.5, 80.25, null], [true, false, true], [\"/logo.png\", \"**bold** a,b\", \"{\\\"color\\\":\\\"red\\\",\\\"a\\\":1}\"], [\"[1,3,2]\", \"[4,2,6]\", \"[2,2,3]\"]]}}]"
 			}
 		]
 	},

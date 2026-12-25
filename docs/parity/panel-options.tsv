@@ -109,7 +109,7 @@ bargauge	fieldConfig.defaults.color.mode	done	["fixed"]	{}
 bargauge	fieldConfig.defaults.color.seriesBy	done	["min", "max"]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
 bargauge	fieldConfig.defaults.decimals	done	[3]	{}	
 bargauge	fieldConfig.defaults.displayName	done	["zzname"]	{}	
-bargauge	fieldConfig.defaults.fieldMinMax	done	[true]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
+bargauge	fieldConfig.defaults.fieldMinMax	done	[true]	{}	
 bargauge	fieldConfig.defaults.filterable	n/a	[true]	{}	Only tables, logs and bar charts offer to filter by a value.
 bargauge	fieldConfig.defaults.links	done	[[{"title": "zzlink", "url": "https://example.com/zz"}]]	{}	
 bargauge	fieldConfig.defaults.mappings#range	done	[[{"type": "range", "options": {"from": 0, "to": 1000, "result": {"text": "zzrange", "color": "red"}}}]]	{}	
@@ -126,12 +126,12 @@ bargauge	options.displayMode	done	["gradient"]	{}
 bargauge	options.legend.asTable	done	[true]	{"options.legend.showLegend": true}	
 bargauge	options.legend.calcs	done	[["max"]]	{"options.legend.showLegend": true}	
 bargauge	options.legend.displayMode	done	["table"]	{"options.legend.showLegend": true}	
-bargauge	options.legend.isVisible	done	[true]	{"options.legend.displayMode": "list"}	
+bargauge	options.legend.isVisible	done	[true]	{"options.legend.displayMode": "list", "options.legend.isVisible": false}	
 bargauge	options.legend.limit	done	[1]	{"options.legend.showLegend": true}	
 bargauge	options.legend.overflow	done	["ellipsis"]	{"options.legend.showLegend": true}	
 bargauge	options.legend.placement	done	["right"]	{"options.legend.showLegend": true}	
-bargauge	options.legend.showLegend	done	[true]	{}	
-bargauge	options.legend.sortBy	done	["Max"]	{"options.legend.showLegend": true}	
+bargauge	options.legend.showLegend	done	[true]	{"options.legend.showLegend": false}	
+bargauge	options.legend.sortBy	done	["Max"]	{"options.legend.showLegend": true, "options.legend.sortDesc": true}	
 bargauge	options.legend.sortDesc	done	[true]	{"options.legend.showLegend": true, "options.legend.sortBy": "Name"}	
 bargauge	options.legend.width	done	[300]	{"options.legend.showLegend": true, "options.legend.placement": "right"}	
 bargauge	options.maxVizHeight	done	[0]	{}	
@@ -374,7 +374,7 @@ gauge	fieldConfig.defaults.color.mode	done	["fixed"]	{}
 gauge	fieldConfig.defaults.color.seriesBy	done	["min", "max"]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
 gauge	fieldConfig.defaults.decimals	done	[3]	{}	
 gauge	fieldConfig.defaults.displayName	done	["zzname"]	{}	
-gauge	fieldConfig.defaults.fieldMinMax	done	[true]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
+gauge	fieldConfig.defaults.fieldMinMax	done	[true]	{}	
 gauge	fieldConfig.defaults.filterable	n/a	[true]	{}	Only tables, logs and bar charts offer to filter by a value.
 gauge	fieldConfig.defaults.links	done	[[{"title": "zzlink", "url": "https://example.com/zz"}]]	{}	
 gauge	fieldConfig.defaults.mappings#range	done	[[{"type": "range", "options": {"from": 0, "to": 1000, "result": {"text": "zzrange", "color": "red"}}}]]	{}	
@@ -678,7 +678,7 @@ logstable	fieldConfig.defaults.mappings#range	done	[[{"type": "range", "options"
 logstable	fieldConfig.defaults.mappings#regex	done	[[{"type": "regex", "options": {"pattern": ".*", "result": {"text": "zzregex", "color": "red"}}}]]	{"options.displayedFields": ["host", "took"]}	
 logstable	fieldConfig.defaults.mappings#special	done	[[{"type": "special", "options": {"match": "null", "result": {"text": "zznull", "color": "red"}}}]]	{"options.displayedFields": ["zzgone"]}	
 logstable	fieldConfig.defaults.mappings#value	done	[[{"type": "value", "options": {"web": {"text": "zzweb", "color": "red"}}}]]	{"options.displayedFields": ["host", "took"]}	
-logstable	fieldConfig.defaults.max	done	[900]	{"options.displayedFields": ["host", "took"], "fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
+logstable	fieldConfig.defaults.max	done	[900]	{"options.displayedFields": ["host", "took"], "fieldConfig.defaults.color.mode": "continuous-GrYlRd", "fieldConfig.defaults.min": -900}	
 logstable	fieldConfig.defaults.min	done	[-900]	{"options.displayedFields": ["host", "took"], "fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
 logstable	fieldConfig.defaults.noValue	done	["zzempty"]	{"options.displayedFields": ["zzgone"]}	
 logstable	fieldConfig.defaults.thresholds.mode	done	["percentage"]	{"options.displayedFields": ["host", "took"], "fieldConfig.defaults.thresholds.steps": [{"color": "green", "value": null}, {"color": "red", "value": 5}], "fieldConfig.defaults.max": 1000}	
@@ -737,7 +737,7 @@ piechart	fieldConfig.defaults.custom.hideFrom.tooltip	done	[true]	{}
 piechart	fieldConfig.defaults.custom.hideFrom.viz	done	[true]	{}	
 piechart	fieldConfig.defaults.decimals	done	[3]	{}	
 piechart	fieldConfig.defaults.displayName	done	["zzname"]	{}	
-piechart	fieldConfig.defaults.fieldMinMax	done	[true]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
+piechart	fieldConfig.defaults.fieldMinMax	done	[true]	{"fieldConfig.defaults.thresholds.mode": "percentage", "fieldConfig.defaults.thresholds.steps": [{"color": "green", "value": null}, {"color": "red", "value": 20}], "fieldConfig.defaults.color.mode": "thresholds"}	
 piechart	fieldConfig.defaults.filterable	n/a	[true]	{}	Only tables, logs and bar charts offer to filter by a value.
 piechart	fieldConfig.defaults.links	done	[[{"title": "zzlink", "url": "https://example.com/zz"}]]	{}	
 piechart	fieldConfig.defaults.mappings#range	done	[[{"type": "range", "options": {"from": 0, "to": 1000, "result": {"text": "zzrange", "color": "red"}}}]]	{}	
@@ -784,7 +784,7 @@ stat	fieldConfig.defaults.color.mode	done	["fixed"]	{}
 stat	fieldConfig.defaults.color.seriesBy	done	["min", "max"]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
 stat	fieldConfig.defaults.decimals	done	[3]	{}	
 stat	fieldConfig.defaults.displayName	done	["zzname"]	{}	
-stat	fieldConfig.defaults.fieldMinMax	done	[true]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
+stat	fieldConfig.defaults.fieldMinMax	done	[true]	{"fieldConfig.defaults.thresholds.mode": "percentage", "fieldConfig.defaults.thresholds.steps": [{"color": "green", "value": null}, {"color": "red", "value": 20}]}	
 stat	fieldConfig.defaults.filterable	n/a	[true]	{}	Only tables, logs and bar charts offer to filter by a value.
 stat	fieldConfig.defaults.links	done	[[{"title": "zzlink", "url": "https://example.com/zz"}]]	{}	
 stat	fieldConfig.defaults.mappings#range	done	[[{"type": "range", "options": {"from": 0, "to": 1000, "result": {"text": "zzrange", "color": "red"}}}]]	{}	

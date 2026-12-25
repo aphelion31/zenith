@@ -384,6 +384,7 @@ impl Chart {
             .map(|(i, (name, d))| {
                 let own = options.field(name, "number", "");
                 let values: Vec<Option<f64>> = d.values().copied().collect();
+                let own = own.of_series(&values);
                 let (value, level, words) = reading(&own, &values);
                 let at = own
                     .calc_label()
