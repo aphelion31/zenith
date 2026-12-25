@@ -8,6 +8,12 @@
   <a href="{{ shell.base.url("/alerting/policies") }}"{% if name.is_empty() %} aria-current="true"{% endif %}>Default tree</a>
   {% for (link, title) in trees %}<a href="{{ shell.base.url("/alerting/policies") }}?tree={{ link }}"{% if *title == name %} aria-current="true"{% endif %} translate="no">{{ title }}</a>{% endfor %}
 </nav>
+<form class="filter" method="get" action="{{ shell.base.url("/alerting/policies") }}">
+  <input type="hidden" name="tree" value="{{ name }}">
+  <label for="q">Search policies</label>
+  <input class="input" id="q" name="q" value="{{ search }}">
+  <button class="btn" type="submit">Search</button>
+</form>
 {% if can_edit %}
 <form class="filter" method="post" action="{{ shell.base.url("/alerting/policies/change") }}">
   <span class="pair"><label for="new_tree">New tree</label><input class="input" id="new_tree" name="new_tree" maxlength="190" required></span>
