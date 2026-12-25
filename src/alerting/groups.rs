@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sqlx::{PgConnection, PgPool};
 
-use super::rules::{Row, Rule, from_row, refused, require_folder, require_sources};
+use super::rules::{Row, Rule, from_row, refused, require_folder, require_savable};
 use super::settings::Settings;
 use crate::{
     AppState,
@@ -108,7 +108,7 @@ pub async fn save(
         rule.folder_uid.clone_from(&folder);
         rule.rule_group.clone_from(&title);
         rule.admit(&pool, me.org_id).await?;
-        require_sources(&pool, &me, rule).await?;
+        require_savable(&pool, &me, rule).await?;
     }
     let mut tx = pool.begin().await?;
     // A rule sent with the uid of one elsewhere moves here, which changes that folder too.

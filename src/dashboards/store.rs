@@ -89,6 +89,9 @@ async fn write(pool: &PgPool, me: &Session, mut draft: Draft) -> Result<Value, E
     let name = title(data.get("title").and_then(Value::as_str).unwrap_or_default())?.to_owned();
     let uid = chosen_uid(data.get("uid").and_then(Value::as_str))?.map(str::to_owned);
     let expected = data.get("version").and_then(Value::as_i64);
+    if let Some(uid) = &uid {
+        crate::data::lbac::require_unlimited_mailed(pool, me, uid).await?;
+    }
     let mut tags: Vec<String> = data
         .get("tags")
         .and_then(Value::as_array)

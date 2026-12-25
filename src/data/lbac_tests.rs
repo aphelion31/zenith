@@ -31,8 +31,10 @@ async fn stub() -> (String, Seen) {
             .collect();
         log.lock().unwrap().push((uri.path().to_owned(), policies));
         async move {
-            axum::Json(json!({ "status": "success", "traces": [],
-                "data": { "resultType": "vector", "result": [] } }))
+            axum::Json(
+                json!({ "status": "success", "traces": [], "data": { "resultType": "vector",
+                "result": [{ "metric": {}, "value": [1_700_000_000, "1"] }] } }),
+            )
         }
     });
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -129,6 +131,8 @@ async fn page(pool: &PgPool, role: &str, method: &str, path: &str) -> (u16, Stri
 const DEV: &str = r#"{namespace="dev"}"#;
 const DEV_HEADER: &str = "42:%7Bnamespace%3D%22dev%22%7D";
 const OPS_HEADER: &str = "42:%7Bnamespace%3D%22ops%22%7D";
+/// The header the source stores, the only one on a request that no rule limits.
+const UNLIMITED: &str = "42:%7B%7D";
 
 #[sqlx::test]
 async fn the_api_reads_and_replaces_rules_and_checks_them(pool: PgPool) {
@@ -241,7 +245,7 @@ async fn queries_carry_the_union_of_the_teams_rules(pool: PgPool) {
 
     // As upstream, someone in no team with a rule is not limited: only their own header goes.
     query(&pool, ADMIN, "p", json!({})).await;
-    assert_eq!(last(&seen), ["42:%7B%7D"]);
+    assert_eq!(last(&seen), [UNLIMITED]);
 }
 
 #[sqlx::test]
@@ -334,7 +338,7 @@ async fn kept_answers_are_not_shared_between_rules(pool: PgPool) {
     assert_eq!(last(&seen), [OPS_HEADER]);
 }
 
-/// Alert rules, scheduled reports and public dashboards run queries without a person.
+/// Without a person and outside the schedulers, nothing leaves.
 #[sqlx::test]
 async fn nobody_in_particular_gets_nothing(pool: PgPool) {
     let (url, seen) = stub().await;
@@ -385,4 +389,149 @@ async fn dashboards_keep_the_rules_and_public_ones_show_nothing(pool: PgPool) {
     // Visitors are not told why.
     assert!(out.to_string().contains("The query failed"), "{out}");
     assert_eq!(count(&seen), before);
+}
+
+/// A rule that reads `source`, recording into it when `record` is set.
+fn alert_rule(uid: &str, source: &str, record: bool) -> Value {
+    let mut rule = json!({ "uid": uid, "folderUID": "f", "ruleGroup": "g", "title": uid, "condition": "A",
+        "data": [{ "refId": "A", "datasourceUid": source, "model": { "expr": "up", "instant": true },
+            "relativeTimeRange": { "from": 600, "to": 0 } }],
+        "noDataState": "OK", "execErrState": "OK", "for": "0s" });
+    if record {
+        rule["record"] = json!({ "metric": "recorded", "from": "A", "target_datasource_uid": source });
+    }
+    rule
+}
+
+async fn folder(pool: &PgPool) {
+    let body = json!({ "uid": "f", "title": "F" });
+    assert_eq!(call(pool, "POST", "/api/folders", ADMIN, Some(body)).await.0, 200);
+}
+
+const RULES: &str = "/api/v1/provisioning/alert-rules";
+
+#[sqlx::test]
+async fn the_evaluator_reads_and_records_a_ruled_source_in_full(pool: PgPool) {
+    let (url, seen) = stub().await;
+    source(&pool, "p", "prometheus", &url).await;
+    let dev = team(&pool, "dev", true).await;
+    rule(&pool, "p", &dev, DEV).await;
+    folder(&pool).await;
+    for body in [alert_rule("alert", "p", false), alert_rule("record", "p", true)] {
+        let (status, out) = call(&pool, "POST", RULES, ADMIN, Some(body)).await;
+        assert!(status < 300, "{out}");
+    }
+    crate::alerting::evaluator::tick(&pool, chrono::Utc::now())
+        .await
+        .unwrap();
+
+    let errors: Vec<String> = sqlx::query_scalar("SELECT error FROM alert_rule ORDER BY uid")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(errors, ["", ""]);
+    let seen = seen.lock().unwrap();
+    assert!(seen.iter().any(|(path, _)| path == "/api/v1/write"), "{seen:?}");
+    assert!(seen.iter().all(|(_, policy)| policy == &[UNLIMITED]), "{seen:?}");
+}
+
+#[sqlx::test]
+async fn a_limited_person_may_not_save_what_the_server_reads_in_full(pool: PgPool) {
+    source(&pool, "p", "prometheus", "http://10.0.0.1:9090").await;
+    let dev = team(&pool, "dev", true).await;
+    folder(&pool).await;
+    sqlx::query("UPDATE org_member SET role = 'Editor' WHERE role = 'Viewer'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    // Before there is a rule the editor saves it.
+    let (status, out) = call(&pool, "POST", RULES, USER, Some(alert_rule("a", "p", false))).await;
+    assert!(status < 300, "{out}");
+    rule(&pool, "p", &dev, DEV).await;
+
+    let refused = "Label rules limit what you see of p, so you may not save a rule that reads it";
+    for (method, path, body) in [
+        ("POST", RULES.to_owned(), alert_rule("b", "p", false)),
+        ("POST", RULES.to_owned(), alert_rule("c", "p", true)),
+        ("PUT", format!("{RULES}/a"), alert_rule("a", "p", false)),
+        (
+            "PUT",
+            "/api/v1/provisioning/folder/f/rule-groups/g".to_owned(),
+            json!({ "title": "g", "folderUid": "f", "interval": 60, "rules": [alert_rule("a", "p", false)] }),
+        ),
+    ] {
+        let (status, out) = call(&pool, method, &path, USER, Some(body)).await;
+        assert_eq!(
+            (status, out["message"].as_str()),
+            (403, Some(refused)),
+            "{method} {path}"
+        );
+    }
+    // Restoring and importing go through the same functions.
+    let (status, out) = call(
+        &pool,
+        "PUT",
+        &format!("{RULES}/a"),
+        ADMIN,
+        Some(alert_rule("a", "p", false)),
+    )
+    .await;
+    assert!(status < 300, "{out}");
+
+    let board = json!({ "dashboard": { "uid": "m", "title": "Mailed" } });
+    assert_eq!(
+        call(&pool, "POST", "/api/dashboards/db", USER, Some(board.clone()))
+            .await
+            .0,
+        200
+    );
+    let report = json!({ "name": "W", "recipients": "a@example.com", "dashboards": [{ "dashboard": { "uid": "m" } }],
+        "schedule": { "frequency": "weekly", "startDate": "2030-01-01T00:00:00Z" } });
+    let (status, out) = call(&pool, "POST", "/api/reports", ADMIN, Some(report)).await;
+    assert_eq!(status, 200, "{out}");
+    let mut change = board;
+    change["overwrite"] = json!(true);
+    assert_eq!(
+        call(&pool, "POST", "/api/dashboards/db", USER, Some(change.clone()))
+            .await
+            .0,
+        403
+    );
+    assert_eq!(
+        call(&pool, "POST", "/api/dashboards/db", ADMIN, Some(change)).await.0,
+        200
+    );
+}
+
+#[sqlx::test]
+async fn the_report_scheduler_reads_a_ruled_source_in_full(pool: PgPool) {
+    let (url, seen) = stub().await;
+    source(&pool, "p", "prometheus", &url).await;
+    let dev = team(&pool, "dev", true).await;
+    rule(&pool, "p", &dev, DEV).await;
+    let board = json!({ "dashboard": { "uid": "b", "title": "B", "panels": [{ "id": 1, "type": "timeseries",
+        "title": "Up", "datasource": { "uid": "p" }, "targets": [{ "refId": "A", "expr": "up" }] }] } });
+    assert_eq!(
+        call(&pool, "POST", "/api/dashboards/db", ADMIN, Some(board)).await.0,
+        200
+    );
+    let report = json!({ "name": "W", "recipients": "a@example.com", "formats": ["pdf"],
+        "dashboards": [{ "dashboard": { "uid": "b" } }],
+        "schedule": { "frequency": "weekly", "startDate": "2030-01-01T00:00:00Z" } });
+    let (status, out) = call(&pool, "POST", "/api/reports", ADMIN, Some(report)).await;
+    assert_eq!(status, 200, "{out}");
+    sqlx::query("UPDATE report SET next_run = now() - interval '1 minute'")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let before = count(&seen);
+    crate::reports::send_due(&pool, |_| async { Ok(()) }).await.unwrap();
+    assert!(count(&seen) > before);
+    assert_eq!(last(&seen), [UNLIMITED]);
+    let error: Option<String> = sqlx::query_scalar("SELECT last_error FROM report")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(error, None);
 }

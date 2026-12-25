@@ -218,7 +218,8 @@ async fn start(pool: &PgPool, now: DateTime<Utc>, runs: &mut Runs) -> Result<(),
         let mut claimed = held.lock().unwrap_or_else(PoisonError::into_inner);
         claimed.extend(batch.iter().map(|due| (due.org_id, due.uid.clone())));
         drop(claimed);
-        runs.tasks.spawn(async move {
+        // No person asks: data sources with label rules are read in full.
+        runs.tasks.spawn(crate::data::unattended(async move {
             tokio::time::sleep(wait).await;
             for due in batch {
                 let key = (due.org_id, due.uid.clone());
@@ -238,7 +239,7 @@ async fn start(pool: &PgPool, now: DateTime<Utc>, runs: &mut Runs) -> Result<(),
                 }
                 held.lock().unwrap_or_else(PoisonError::into_inner).remove(&key);
             }
-        });
+        }));
     }
     let settings = shared.as_ref();
     sqlx::query(

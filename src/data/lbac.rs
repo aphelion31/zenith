@@ -3,8 +3,9 @@
 //! `X-Prom-Label-Policy` header and filters its answers.
 //!
 //! Every request of a data source leaves through `http::dispatch`, which calls `apply`. A source
-//! with rules only answers a signed-in person: a request without one, such as an alert rule, a
-//! scheduled report or a public dashboard, is refused.
+//! with rules answers a signed-in person, limited, and the alert and report schedulers, in full.
+//! Every other request without a person, such as a public dashboard, is refused. So that nobody
+//! widens their view through a scheduler, people the rules limit may not save what it runs.
 
 use std::collections::BTreeMap;
 
@@ -50,6 +51,10 @@ pub(super) async fn resolve(pool: &PgPool, source: &mut DataSource) -> Result<()
     if !ruled(source) {
         return Ok(());
     }
+    if caller().server {
+        source.selectors = Some(Vec::new());
+        return Ok(());
+    }
     let (Some(account), Ok(mut rules)) = (caller().account.get().copied(), stored(source)) else {
         return Ok(());
     };
@@ -63,6 +68,57 @@ pub(super) async fn resolve(pool: &PgPool, source: &mut DataSource) -> Result<()
     selectors.sort();
     selectors.dedup();
     source.selectors = Some(selectors);
+    Ok(())
+}
+
+/// Refuses an account that label rules limit on one of these sources, or on the Prometheus source a
+/// Tempo one of them names: an alert rule that reads it later reads everything.
+pub(crate) async fn require_unlimited(pool: &PgPool, me: &Session, uids: &[&str]) -> Result<(), Error> {
+    let name: Option<String> = sqlx::query_scalar(
+        "SELECT s.name FROM data_source s WHERE s.org_id = $1
+         AND (s.uid = ANY($2) OR s.uid IN (SELECT json_data->'serviceMap'->>'datasourceUid' FROM data_source
+             WHERE org_id = $1 AND uid = ANY($2)))
+         AND EXISTS (SELECT 1 FROM team_member m
+             WHERE m.org_id = s.org_id AND m.account_id = $3 AND s.label_rules ? m.team_id::text)
+         ORDER BY s.name LIMIT 1",
+    )
+    .bind(me.org_id)
+    .bind(uids)
+    .bind(me.account_id)
+    .fetch_optional(pool)
+    .await?;
+    match name {
+        Some(name) => Err(Error::owned(
+            StatusCode::FORBIDDEN,
+            format!("Label rules limit what you see of {name}, so you may not save a rule that reads it"),
+        )),
+        None => Ok(()),
+    }
+}
+
+/// A scheduled report mails what its dashboards hold, read in full. Someone limited on any source
+/// may not change a mailed dashboard, or a library element or shared variable that one uses.
+pub(crate) async fn require_unlimited_mailed(pool: &PgPool, me: &Session, uid: &str) -> Result<(), Error> {
+    let refused: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM data_source s JOIN team_member m ON m.org_id = s.org_id
+                 AND s.label_rules ? m.team_id::text
+             WHERE s.org_id = $1 AND m.account_id = $2)
+         AND EXISTS (SELECT 1 FROM report r
+             CROSS JOIN LATERAL jsonb_array_elements(r.spec -> 'dashboards') item
+             JOIN dashboard d ON d.org_id = r.org_id AND d.uid = item -> 'dashboard' ->> 'uid'
+             WHERE r.org_id = $1 AND (d.uid = $3 OR strpos(d.data::text, '\"' || $3 || '\"') > 0))",
+    )
+    .bind(me.org_id)
+    .bind(me.account_id)
+    .bind(uid)
+    .fetch_one(pool)
+    .await?;
+    if refused {
+        return Err(Error::new(
+            StatusCode::FORBIDDEN,
+            "A report mails this and label rules limit what you see, so you may not change it",
+        ));
+    }
     Ok(())
 }
 
