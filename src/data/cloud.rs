@@ -26,10 +26,23 @@ use crate::frame::{Field, Frame, Labels, Values};
 /// The client for one host of a vendor, or for the data source URL when there is one.
 pub(super) async fn endpoint(source: &DataSource, vendor: &str) -> Result<(Client, String), String> {
     let base = match source.url.trim_end_matches('/') {
-        "" => vendor,
-        own => own,
+        "" => universe(source, vendor),
+        own => own.to_owned(),
     };
-    Ok((http::source_client(source, base).await?, base.to_owned()))
+    Ok((http::source_client(source, &base).await?, base))
+}
+
+/// Google's addresses under the `universeDomain` of a sovereign cloud.
+fn universe(source: &DataSource, address: &str) -> String {
+    let domain = source.json_data["universeDomain"].as_str().unwrap_or_default().trim();
+    // A domain only: it must not smuggle in another host, port or path.
+    let plain = domain
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-'));
+    match domain.is_empty() || !plain {
+        true => address.to_owned(),
+        false => address.replace("googleapis.com", domain),
+    }
 }
 
 fn setting<'a>(source: &'a DataSource, name: &str) -> Result<&'a str, String> {
@@ -690,13 +703,14 @@ pub(super) async fn source_bearer(source: &DataSource, secrets: &Secrets) -> Res
         .filter(|audience| !audience.is_empty())
         .unwrap_or("https://prometheus.monitor.azure.com");
     let scope = format!("{}/.default", audience.trim_end_matches('/'));
-    let login = azure_hosts(source)?.login;
-    let tenant = plain(setting(source, "tenantId")?)?;
+    let app = azure_app(source, secrets)?;
+    let login = azure_cloud(app.cloud)?.login;
+    let tenant = plain(app.tenant)?;
     let form = [
         ("grant_type", "client_credentials"),
-        ("client_id", setting(source, "clientId")?),
+        ("client_id", app.client),
         ("scope", &scope),
-        ("client_secret", secret(secrets, "clientSecret")?),
+        ("client_secret", app.secret),
     ];
     let response = http::source_client(source, &login)
         .await?
@@ -712,6 +726,82 @@ pub(super) async fn source_bearer(source: &DataSource, secrets: &Secrets) -> Res
         .to_owned())
 }
 
+/// The application a data source signs in as.
+struct App<'a> {
+    cloud: Option<&'a str>,
+    tenant: &'a str,
+    client: &'a str,
+    secret: &'a str,
+}
+
+/// From `azureCredentials` and `azureClientSecret`, or else the single settings of the form.
+fn azure_app<'a>(source: &'a DataSource, secrets: &'a Secrets) -> Result<App<'a>, String> {
+    let given = &source.json_data["azureCredentials"];
+    let part = |own: &str, name: &'a str| match given[own].as_str().filter(|v| !v.is_empty()) {
+        Some(value) => Ok(value),
+        None => setting(source, name),
+    };
+    let written = secrets.get("clientSecret").map(String::as_str);
+    Ok(App {
+        cloud: given["azureCloud"]
+            .as_str()
+            .or_else(|| source.json_data["cloudName"].as_str()),
+        tenant: part("tenantId", "tenantId")?,
+        client: part("clientId", "clientId")?,
+        secret: match written.filter(|v| !v.is_empty()) {
+            Some(value) => value,
+            None => secret(secrets, "azureClientSecret")?,
+        },
+    })
+}
+
+/// The `client_assertion` of an application that signs in with a certificate (RFC 7523).
+fn certificate_assertion(source: &DataSource, secrets: &Secrets, audience: &str) -> Result<String, String> {
+    if source.json_data["certificateFormat"] == "pfx" {
+        return Err("Zenith reads the certificate and key as PEM, not as PFX".into());
+    }
+    let certificate = der(secret(secrets, "clientCertificate")?).ok_or("The certificate is not PEM")?;
+    let key = der(secret(secrets, "privateKey")?)
+        .and_then(|der| ring::signature::RsaKeyPair::from_pkcs8(&der).ok())
+        .ok_or("The private key is not an RSA key in PKCS#8 PEM form")?;
+    let thumbprint = general_purpose::URL_SAFE_NO_PAD.encode(Sha256::digest(&certificate));
+    let client = setting(source, "clientId")?;
+    let now = Utc::now().timestamp();
+    let claims = json!({ "iss": client, "sub": client, "aud": audience, "jti": once()?,
+        "nbf": now, "exp": now + 600 });
+    let header = json!({ "alg": "PS256", "typ": "JWT", "x5t#S256": thumbprint });
+    signed(&key, &ring::signature::RSA_PSS_SHA256, &header, &claims)
+}
+
+/// A value used once, so that an assertion cannot be replayed.
+fn once() -> Result<String, String> {
+    let mut bytes = [0; 16];
+    ring::rand::SecureRandom::fill(&ring::rand::SystemRandom::new(), &mut bytes).map_err(|_| "Signing failed")?;
+    Ok(hex::encode(bytes))
+}
+
+fn signed(
+    key: &ring::signature::RsaKeyPair,
+    padding: &'static dyn ring::signature::RsaEncoding,
+    header: &Value,
+    claims: &Value,
+) -> Result<String, String> {
+    let part = |text: String| general_purpose::URL_SAFE_NO_PAD.encode(text);
+    let message = format!("{}.{}", part(header.to_string()), part(claims.to_string()));
+    let mut signature = vec![0; key.public().modulus_len()];
+    key.sign(
+        padding,
+        &ring::rand::SystemRandom::new(),
+        message.as_bytes(),
+        &mut signature,
+    )
+    .map_err(|_| "Signing failed")?;
+    Ok(format!(
+        "{message}.{}",
+        general_purpose::URL_SAFE_NO_PAD.encode(signature)
+    ))
+}
+
 /// A token for `scope`, signed in the way the data source says.
 // ponytail: one token request per query, cache them if Entra ID ever throttles.
 async fn azure_token(source: &DataSource, secrets: &Secrets, scope: &str) -> Result<String, String> {
@@ -719,7 +809,7 @@ async fn azure_token(source: &DataSource, secrets: &Secrets, scope: &str) -> Res
     let env = |name: &str| std::env::var(name).ok().filter(|v| !v.is_empty());
     let kind = source.json_data["azureAuthType"].as_str().unwrap_or("clientsecret");
     let allowed = match kind {
-        "clientsecret" => true,
+        "clientsecret" | "clientcertificate" => true,
         "msi" => limits.azure_managed_identity,
         "workloadidentity" => limits.azure_workload_identity,
         _ => return Err(format!("Signing in with '{kind}' is not supported")),
@@ -728,7 +818,7 @@ async fn azure_token(source: &DataSource, secrets: &Secrets, scope: &str) -> Res
         return Err(format!("Signing in with '{kind}' is not allowed on this server"));
     }
     // The server's own token must only go to the cloud it is for.
-    if kind != "clientsecret" && !source.url.is_empty() {
+    if matches!(kind, "msi" | "workloadidentity") && !source.url.is_empty() {
         return Err("A data source that signs in as this server cannot have its own URL".into());
     }
     if kind == "msi" {
@@ -741,7 +831,7 @@ async fn azure_token(source: &DataSource, secrets: &Secrets, scope: &str) -> Res
             .ok_or_else(|| format!("{variable} is not set"))
     };
     let (tenant, client_id) = match kind {
-        "clientsecret" => (
+        "clientsecret" | "clientcertificate" => (
             setting(source, "tenantId")?.to_owned(),
             setting(source, "clientId")?.to_owned(),
         ),
@@ -757,6 +847,11 @@ async fn azure_token(source: &DataSource, secrets: &Secrets, scope: &str) -> Res
     ];
     if kind == "clientsecret" {
         form.push(("client_secret", secret(secrets, "clientSecret")?.to_owned()));
+    } else if kind == "clientcertificate" {
+        let audience = format!("{}/{}/oauth2/v2.0/token", azure_hosts(source)?.login, plain(&tenant)?);
+        let jwt = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer";
+        form.push(("client_assertion_type", jwt.to_owned()));
+        form.push(("client_assertion", certificate_assertion(source, secrets, &audience)?));
     } else {
         let file = own(&limits.azure_workload_token_file, "AZURE_FEDERATED_TOKEN_FILE")?;
         let assertion = std::fs::read_to_string(file).map_err(|_| "The federated token cannot be read")?;
@@ -818,8 +913,13 @@ struct Hosts {
 
 /// The cloud of the data source, or else of the server. Operators may describe further clouds.
 fn azure_hosts(source: &DataSource) -> Result<Hosts, String> {
+    azure_cloud(source.json_data["cloudName"].as_str())
+}
+
+/// The hosts of the named cloud, the server's when none is named.
+fn azure_cloud(name: Option<&str>) -> Result<Hosts, String> {
     let limits = limits();
-    let name = source.json_data["cloudName"].as_str().unwrap_or(&limits.azure_cloud);
+    let name = name.unwrap_or(&limits.azure_cloud);
     let hosts = |login: &str, management: &str, analytics: &str| {
         Ok(Hosts {
             login: login.trim_end_matches('/').to_owned(),
@@ -1170,7 +1270,11 @@ pub(super) async fn google_token(source: &DataSource, secrets: &Secrets) -> Resu
         }
         return machine_token(&|name| std::env::var(name).ok().filter(|v| !v.is_empty())).await;
     }
-    const AUDIENCE: &str = "https://oauth2.googleapis.com/token";
+    let own = source.json_data["tokenUri"].as_str().filter(|uri| !uri.is_empty());
+    let audience = own.map_or_else(
+        || universe(source, "https://oauth2.googleapis.com/token"),
+        str::to_owned,
+    );
     let key = der(secret(secrets, "privateKey")?)
         .and_then(|der| ring::signature::RsaKeyPair::from_pkcs8(&der).ok())
         .ok_or("The private key is not an RSA key in PKCS#8 PEM form")?;
@@ -1178,28 +1282,25 @@ pub(super) async fn google_token(source: &DataSource, secrets: &Secrets) -> Resu
     let claims = json!({
         "iss": setting(source, "clientEmail")?,
         "scope": "https://www.googleapis.com/auth/monitoring.read",
-        "aud": AUDIENCE,
+        "aud": audience,
         "iat": now,
         "exp": now + 3600,
     });
-    let part = |text: String| general_purpose::URL_SAFE_NO_PAD.encode(text);
-    let header = part(json!({ "alg": "RS256", "typ": "JWT" }).to_string());
-    let message = format!("{header}.{}", part(claims.to_string()));
-    let mut signature = vec![0; key.public().modulus_len()];
-    key.sign(
-        &ring::signature::RSA_PKCS1_SHA256,
-        &ring::rand::SystemRandom::new(),
-        message.as_bytes(),
-        &mut signature,
-    )
-    .map_err(|_| "Signing failed")?;
-    let assertion = format!("{message}.{}", general_purpose::URL_SAFE_NO_PAD.encode(signature));
-    let (client, base) = endpoint(source, "https://oauth2.googleapis.com").await?;
+    let header = json!({ "alg": "RS256", "typ": "JWT" });
+    let assertion = signed(&key, &ring::signature::RSA_PKCS1_SHA256, &header, &claims)?;
+    // A written token address is used as it is, else the one of the cloud or of the emulator.
+    let (client, address) = match own {
+        Some(uri) => (http::source_client(source, uri).await?, uri.to_owned()),
+        None => {
+            let (client, base) = endpoint(source, "https://oauth2.googleapis.com").await?;
+            (client, format!("{base}/token"))
+        }
+    };
     let form = [
         ("grant_type", "urn:ietf:params:oauth:grant-type:jwt-bearer"),
         ("assertion", &assertion),
     ];
-    token(source, secrets, client.post(format!("{base}/token")).form(&form)).await
+    token(source, secrets, client.post(address).form(&form)).await
 }
 
 pub(super) const MONITORING: &str = "https://monitoring.googleapis.com";

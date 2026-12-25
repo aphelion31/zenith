@@ -56,6 +56,28 @@ pub async fn graphite_health(source: &DataSource, secrets: &Secrets) -> Result<(
     http::json(source, secrets, request).await.map(drop)
 }
 
+/// The request of `/api/query`, as far as the server's `tsdbVersion` and `tsdbResolution` allow.
+fn body(source: &DataSource, query: &Value, range: Range) -> Result<Value, String> {
+    let number = |name: &str| {
+        let value = &source.json_data[name];
+        value.as_u64().or_else(|| value.as_str()?.trim().parse().ok())
+    };
+    let mut asked = sub_query(query)?;
+    // Version 1 means 2.1 and older, which know neither filters nor explicit tags.
+    if number("tsdbVersion") == Some(1)
+        && let Some(asked) = asked.as_object_mut()
+    {
+        asked.remove("filters");
+        asked.remove("explicitTags");
+    }
+    let mut body = json!({ "start": range.from, "end": range.to, "queries": [asked] });
+    // Resolution 2 keeps milliseconds.
+    if number("tsdbResolution") == Some(2) {
+        body["msResolution"] = json!(true);
+    }
+    Ok(body)
+}
+
 /// One sub query of `/api/query`, from the fields of the dashboard query editor.
 fn sub_query(query: &Value) -> Result<Value, String> {
     let text = |key: &str| query[key].as_str().filter(|v| !v.is_empty());
@@ -95,7 +117,7 @@ fn sub_query(query: &Value) -> Result<Value, String> {
 }
 
 pub async fn opentsdb(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
-    let body = json!({ "start": range.from, "end": range.to, "queries": [sub_query(query)?] });
+    let body = body(source, query, range)?;
     let (client, base) = http::client(source).await?;
     let data = http::json(source, secrets, client.post(format!("{base}/api/query")).json(&body)).await?;
     let all = data.as_array().ok_or("OpenTSDB did not answer with series")?;
