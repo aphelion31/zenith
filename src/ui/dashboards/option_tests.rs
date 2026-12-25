@@ -1,0 +1,116 @@
+//! Every option of every panel kind, as listed in docs/parity/panel-options.tsv, has to change what
+//! the panel shows. An option that is read but changes nothing counts as missing.
+//! Dependencies: the option list, option_fixtures.json, the built-in test data source. Main: the
+//! test below. Side effects: a database of its own.
+
+use std::fmt::Write as _;
+
+use serde_json::{Map, Value, json};
+use sqlx::PgPool;
+
+use super::{
+    draw_marked,
+    tests::{save, send, source},
+};
+use crate::{data::query::Range, ui::table};
+
+const LIST: &str = include_str!("../../../docs/parity/panel-options.tsv");
+const FIXTURES: &str = include_str!("option_fixtures.json");
+const RANGE: Range = Range {
+    from: 1_700_000_000_000,
+    to: 1_700_003_600_000,
+};
+
+/// Sets `a.0.b` in a panel. What follows `#` only tells rows of the same option apart.
+fn set(panel: &mut Value, path: &str, value: &Value) {
+    let path = path.split('#').next().unwrap_or_default();
+    let mut at = panel;
+    for key in path.split('.') {
+        at = match key.parse::<usize>() {
+            Ok(index) => {
+                if !at.is_array() {
+                    *at = json!([]);
+                }
+                let list = at.as_array_mut().unwrap();
+                while list.len() <= index {
+                    list.push(json!({}));
+                }
+                &mut list[index]
+            }
+            Err(_) => {
+                if !at.is_object() {
+                    *at = Value::Object(Map::new());
+                }
+                &mut at[key]
+            }
+        };
+    }
+    *at = value.clone();
+}
+
+async fn drawn(pool: &PgPool, panel: &Value) -> String {
+    let page = table::Page {
+        query: Vec::new(),
+        root: Some(String::new()),
+    };
+    let account = (1, "Admin".to_owned());
+    let view = draw_marked(
+        pool.clone(),
+        1,
+        account,
+        panel.clone(),
+        RANGE,
+        "p1".into(),
+        (&[], &page),
+    )
+    .await;
+    // A note says what is left out, which is no effect of the option.
+    format!("{:?} {} {:?}", view.heading, view.html, view.errors)
+}
+
+#[sqlx::test]
+async fn every_option_changes_what_its_panel_shows(pool: PgPool) {
+    source(&pool).await;
+    send(&pool, "superadmin", "/dashboards", None).await;
+    save(
+        &pool,
+        json!({ "uid": "zzboard", "title": "Board", "tags": ["zz"], "panels": [] }),
+    )
+    .await;
+    let fixtures: Value = serde_json::from_str(FIXTURES).unwrap();
+    let (mut wrong, mut counts) = (String::new(), [0; 3]);
+    for line in LIST.lines().filter(|l| !l.starts_with('#')) {
+        let cells: Vec<&str> = line.split('\t').collect();
+        let [kind, path, state, tries, with, note] = cells[..] else {
+            panic!("not six columns: {line}");
+        };
+        let mut panel = fixtures[kind].clone();
+        panel["type"] = json!(kind);
+        let with: Map<String, Value> = serde_json::from_str(with).unwrap_or_else(|e| panic!("{line}: {e}"));
+        with.iter().for_each(|(path, value)| set(&mut panel, path, value));
+        let tries: Vec<Value> = serde_json::from_str(tries).unwrap_or_else(|e| panic!("{line}: {e}"));
+        let plain = drawn(&pool, &panel).await;
+        let mut works = None;
+        for value in &tries {
+            let mut changed = panel.clone();
+            set(&mut changed, path, value);
+            if drawn(&pool, &changed).await != plain {
+                works = Some(value);
+                break;
+            }
+        }
+        let problem = match (state, works) {
+            ("done", Some(_)) | ("todo", None) => None,
+            ("done", None) => Some("changes nothing".to_owned()),
+            ("todo", Some(value)) => Some(format!("works with {value}")),
+            ("n/a", _) => note.is_empty().then(|| "has no reason".to_owned()),
+            _ => Some("has an unknown state".to_owned()),
+        };
+        counts[["done", "todo", "n/a"].iter().position(|s| *s == state).unwrap_or(1)] += 1;
+        if let Some(problem) = problem {
+            let _ = writeln!(wrong, "OPTION\t{kind}\t{path}\t{problem}");
+        }
+    }
+    let [done, todo, left_out] = counts;
+    assert!(wrong.is_empty(), "{done} done, {todo} todo, {left_out} n/a\n{wrong}");
+}

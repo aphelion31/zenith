@@ -2691,4 +2691,6 @@ mod transform_fields;
 mod transforms;
 
 #[cfg(test)]
+mod option_tests;
+#[cfg(test)]
 pub(super) mod tests;
