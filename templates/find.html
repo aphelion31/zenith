@@ -5,6 +5,7 @@
 <form class="filter" method="get" role="search" hx-get="{{ shell.base.url("/find") }}" hx-trigger="input changed delay:250ms from:#q, submit" hx-target="#found" hx-select="#found" hx-swap="outerHTML" hx-replace-url="true">
   <label for="q">Name or tag</label>
   <input class="input" id="q" name="q" type="search" value="{{ q }}" autocomplete="off" autofocus>
+  {% for (key, value) in shell.carry %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
   <button class="btn" data-variant="outline" type="submit">Find</button>
 </form>
 <div id="found" aria-live="polite">

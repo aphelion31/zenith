@@ -115,11 +115,13 @@ async fn find(
     State(pool): State<PgPool>,
     me: Result<Session, Error>,
     Query(params): Query<HashMap<String, String>>,
+    Query(pairs): Query<Vec<(String, String)>>,
 ) -> Response {
-    let (shell, me) = match open(&base, &pool, me, "find").await {
+    let (mut shell, me) = match open(&base, &pool, me, "find").await {
         Ok(opened) => opened,
         Err(status) => return problem(base, status),
     };
+    shell.keep(&pairs);
     let q = params.get("q").map(|q| q.trim().to_owned()).unwrap_or_default();
     let wanted = q.to_lowercase();
     let mut groups = Vec::new();
@@ -149,6 +151,12 @@ async fn find(
         ];
         groups.retain(|group| !group.1.is_empty());
         groups.iter_mut().for_each(|group| group.1.truncate(MOST));
+        let kept = shell.carried("?");
+        for (heading, hits) in &mut groups {
+            if matches!(*heading, "Dashboards" | "Folders") {
+                hits.iter_mut().for_each(|hit| hit.address.push_str(&kept));
+            }
+        }
     }
     page(StatusCode::OK, &Find { shell, q, groups })
 }
@@ -210,5 +218,25 @@ mod tests {
         assert!(html.contains("Nothing has"), "{html}");
         let (_, _, html) = send(&pool, "user", "/dashboards", None).await;
         assert!(html.contains("data-find"), "the header leads there: {html}");
+    }
+
+    #[sqlx::test]
+    async fn going_to_another_dashboard_keeps_the_time_range_and_variables(pool: PgPool) {
+        save(&pool, json!({ "uid": "a", "title": "Payments", "panels": [] })).await;
+        let state = "from=now-2d&to=now&var-host=a%26b&var-host=c&refresh=5s";
+        let kept = "from=now-2d&#38;to=now&#38;var-host=a%26b&#38;var-host=c";
+        // The dashboard passes its state to the list and the search through the menu.
+        let (_, _, html) = send(&pool, "user", &format!("/d/a?{state}"), None).await;
+        assert!(html.contains(&format!("/dashboards?{kept}")), "{html}");
+        assert!(html.contains(&format!("/find?{kept}")), "{html}");
+        for path in ["/dashboards", "/find?q=payments"] {
+            let joined = if path.contains('?') { '&' } else { '?' };
+            let (_, _, html) = send(&pool, "user", &format!("{path}{joined}{state}"), None).await;
+            assert!(html.contains(&format!("/d/a/payments?{kept}\"")), "{path} {html}");
+            assert!(html.contains("name=\"var-host\" value=\"c\""), "{path} {html}");
+            assert!(!html.contains("name=\"refresh\""), "{path}");
+        }
+        let (_, _, html) = send(&pool, "user", "/dashboards", None).await;
+        assert!(html.contains("/d/a/payments\""), "{html}");
     }
 }

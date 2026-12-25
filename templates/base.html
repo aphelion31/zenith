@@ -28,7 +28,7 @@
   </a>
   {% if let Some(user) = shell.user %}
   <nav aria-label="Main">
-    {% for entry in user.menu %}{% if !entry.hidden %}<a href="{{ shell.base.url(entry.url) }}" {% if shell.section == entry.section %}aria-current="page"{% endif %}>{{ entry.name }}</a>
+    {% for entry in user.menu %}{% if !entry.hidden %}<a href="{{ shell.base.url(entry.url) }}{% if entry.section == "dashboards" %}{{ shell.carried("?") }}{% endif %}" {% if shell.section == entry.section %}aria-current="page"{% endif %}>{{ entry.name }}</a>
     {% endif %}{% endfor %}
   </nav>
   <details class="orgs">
@@ -40,7 +40,7 @@
     </ul>
   </details>
   {% endif %}
-  {% if shell.user.is_some() %}<a class="btn" data-variant="ghost" data-find href="{{ shell.base.url("/find") }}" aria-keyshortcuts="Control+K Meta+K">Find</a>{% endif %}
+  {% if shell.user.is_some() %}<a class="btn" data-variant="ghost" data-find href="{{ shell.base.url("/find") }}{{ shell.carried("?") }}" aria-keyshortcuts="Control+K Meta+K">Find</a>{% endif %}
   <button type="button" class="btn theme" data-variant="ghost" data-theme-toggle aria-pressed="false">Dark theme</button>
 </header>
 {% if let Some(user) = shell.user %}{% if !user.pins.is_empty() %}
