@@ -677,35 +677,36 @@ impl Chart {
                 }
             }
         }
-        if let (Some(plot), Some(overlay)) = (plot.as_mut(), overlay) {
-            if !options.style.tooltip.off && !options.style.hide.tooltip {
-                let tooltip = &options.style.tooltip;
-                let mut series = std::mem::take(&mut plot.hovers).into_iter();
-                plot.hovers = overlay
-                    .periods
-                    .iter()
-                    .enumerate()
-                    .map(|(i, period)| {
-                        let mut rows: Vec<(Option<f64>, String)> = PARTS
-                            .iter()
-                            .zip(Overlay::written(period, options))
-                            .filter_map(|(part, c)| c.map(|(v, text)| (Some(v), format!("{part}: {text}"))))
-                            .collect();
-                        tooltip.arrange(&mut rows);
-                        let mut text = full(period.t, &options.style);
-                        rows.iter().for_each(|row| {
-                            let _ = write!(text, "\n{}", row.1);
-                        });
-                        // What the other series read at this moment follows.
-                        if let Some(hover) = series.next() {
-                            let others = hover.2.split_once('\n').map_or("", |p| p.1);
-                            let _ = write!(text, "\n{others}");
-                        }
-                        let (left, right) = column(true, &times, i);
-                        (pct(left), pct(right - left), tooltip.fit(&text))
-                    })
-                    .collect();
-            }
+        if let (Some(plot), Some(overlay)) = (plot.as_mut(), overlay)
+            && !options.style.tooltip.off
+            && !options.style.hide.tooltip
+        {
+            let tooltip = &options.style.tooltip;
+            let mut series = std::mem::take(&mut plot.hovers).into_iter();
+            plot.hovers = overlay
+                .periods
+                .iter()
+                .enumerate()
+                .map(|(i, period)| {
+                    let mut rows: Vec<(Option<f64>, String)> = PARTS
+                        .iter()
+                        .zip(Overlay::written(period, options))
+                        .filter_map(|(part, c)| c.map(|(v, text)| (Some(v), format!("{part}: {text}"))))
+                        .collect();
+                    tooltip.arrange(&mut rows);
+                    let mut text = full(period.t, &options.style);
+                    rows.iter().for_each(|row| {
+                        let _ = write!(text, "\n{}", row.1);
+                    });
+                    // What the other series read at this moment follows.
+                    if let Some(hover) = series.next() {
+                        let others = hover.2.split_once('\n').map_or("", |p| p.1);
+                        let _ = write!(text, "\n{others}");
+                    }
+                    let (left, right) = column(true, &times, i);
+                    (pct(left), pct(right - left), tooltip.fit(&text))
+                })
+                .collect();
         }
         let turn = categories.map_or(0, |_| options.style.turn);
         if let (Some(plot), Some(all)) = (plot.as_mut(), categories) {
