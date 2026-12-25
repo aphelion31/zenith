@@ -15,6 +15,8 @@ jobs:
   compare:
     runs-on: ubuntu-24.04
     services:
+      prometheus:
+        image: prom/prometheus:v3.9.1
       reference:
         image: grafana/grafana:13.4.1
         env:

@@ -32,6 +32,19 @@ def main():
         'name': 'Comparison TestData', 'uid': 'compare-testdata', 'type': 'testdata',
         'access': 'proxy', 'isDefault': True,
     })
+    request('POST', '/api/datasources', {
+        'name': 'Comparison Prometheus', 'uid': 'compare-prometheus', 'type': 'prometheus',
+        'access': 'proxy', 'url': 'http://prometheus:9090',
+    })
+    request('POST', '/api/v1/provisioning/contact-points', {
+        'uid': 'compare-contact', 'name': 'Comparison contact', 'type': 'email',
+        'settings': {'addresses': 'compare@example.invalid'},
+    })
+    request('POST', '/api/library-elements', {
+        'uid': 'compare-library', 'name': 'Comparison library panel', 'kind': 1,
+        'folderUid': 'compare-folder',
+        'model': {'type': 'timeseries', 'title': 'Comparison library panel', 'targets': []},
+    })
     request('POST', '/api/dashboards/db', {
         'folderUid': 'compare-folder', 'overwrite': True,
         'dashboard': {
@@ -50,7 +63,7 @@ def main():
         {'type': 'dashboard_by_uid', 'value': 'compare-dashboard'}]})
     request('POST', '/api/annotations', {'dashboardUID': 'compare-dashboard', 'time': 1704069000000,
                                        'text': 'Comparison annotation', 'tags': ['comparison']})
-    print(f'Seeded {BASE}: 1 folder, 1 datasource, 1 dashboard, 1 playlist, 1 annotation')
+    print(f'Seeded {BASE}: 1 folder, 2 datasources, 1 contact point, 1 library panel, 1 dashboard, 1 playlist, 1 annotation')
 
 
 if __name__ == '__main__':
