@@ -1,0 +1,548 @@
+{
+	"alertlist": {
+		"id": 1,
+		"title": "Panel",
+		"gridPos": {
+			"x": 0,
+			"y": 0,
+			"w": 12,
+			"h": 8
+		},
+		"options": {}
+	},
+	"annolist": {
+		"id": 1,
+		"title": "Panel",
+		"gridPos": {
+			"x": 0,
+			"y": 0,
+			"w": 12,
+			"h": 8
+		},
+		"options": {}
+	},
+	"dashlist": {
+		"id": 1,
+		"title": "Panel",
+		"gridPos": {
+			"x": 0,
+			"y": 0,
+			"w": 12,
+			"h": 8
+		},
+		"options": {
+			"showSearch": true,
+			"showStarred": false,
+			"query": ""
+		}
+	},
+	"news": {
+		"id": 1,
+		"title": "Panel",
+		"gridPos": {
+			"x": 0,
+			"y": 0,
+			"w": 12,
+			"h": 8
+		},
+		"options": {}
+	},
+	"barchart": {
+		"id": 1,
+		"title": "Panel",
+		"gridPos": {
+			"x": 0,
+			"y": 0,
+			"w": 12,
+			"h": 8
+		},
+		"options": {},
+		"targets": [
+			{
+				"refId": "A",
+				"scenarioId": "raw_frame",
+				"rawFrameContent": "[{\"schema\": {\"name\": \"\", \"fields\": [{\"name\": \"city\", \"type\": \"string\"}, {\"name\": \"orders\", \"type\": \"number\"}, {\"name\": \"price\", \"type\": \"number\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"data\": {\"values\": [[\"Bandung\", \"Medan\", \"web\"], [12, 3, 25], [120.5, 80.25, null], [true, false, true]]}}]"
+			}
+		]
+	},
+	"bargauge": {
+		"id": 1,
+		"title": "Panel",
+		"gridPos": {
+			"x": 0,
+			"y": 0,
+			"w": 12,
+			"h": 8
+		},
+		"options": {},
+		"targets": [
+			{
+				"refId": "A",
+				"scenarioId": "raw_frame",
+				"rawFrameContent": "[{\"schema\": {\"name\": \"\", \"fields\": [{\"name\": \"time\", \"type\": \"time\"}, {\"name\": \"web\", \"type\": \"number\", \"labels\": {\"host\": \"web\"}}, {\"name\": \"api\", \"type\": \"number\", \"labels\": {\"host\": \"api\"}}]}, \"data\": {\"values\": [[1700000000000, 1700000300000, 1700000600000, 1700000900000, 1700001200000, 1700001500000, 1700001800000, 1700002100000, 1700002400000, 1700002700000, 1700003000000, 1700003300000, 1700003600000], [3, 5, 9, 4, null, 7, 12, 15, 11, 8, 6, 4, 3], [1, 2, 4, 8, 16, 8, 4, 2, 1, 0, -3, 2, 5]]}}]"
+			}
+		]
+	},
+	"gauge": {
+		"id": 1,
+		"title": "Panel",
+		"gridPos": {
+			"x": 0,
+			"y": 0,
+			"w": 12,
+			"h": 8
+		},
+		"options": {},
+		"targets": [
+			{
+				"refId": "A",
+				"scenarioId": "raw_frame",
+				"rawFrameContent": "[{\"schema\": {\"name\": \"\", \"fields\": [{\"name\": \"time\", \"type\": \"time\"}, {\"name\": \"web\", \"type\": \"number\", \"labels\": {\"host\": \"web\"}}, {\"name\": \"api\", \"type\": \"number\", \"labels\": {\"host\": \"api\"}}]}, \"data\": {\"values\": [[1700000000000, 1700000300000, 1700000600000, 1700000900000, 1700001200000, 1700001500000, 1700001800000, 1700002100000, 1700002400000, 1700002700000, 1700003000000, 1700003300000, 1700003600000], [3, 5, 9, 4, null, 7, 12, 15, 11, 8, 6, 4, 3], [1, 2, 4, 8, 16, 8, 4, 2, 1, 0, -3, 2, 5]]}}]"
+			}
+		]
+	},
+	"stat": {
+		"id": 1,
+		"title": "Panel",
+		"gridPos": {
+			"x": 0,
+			"y": 0,
+			"w": 12,
+			"h": 8
+		},
+		"options": {},
+		"targets": [
+			{
+				"refId": "A",
+				"scenarioId": "raw_frame",
+				"rawFrameContent": "[{\"schema\": {\"name\": \"\", \"fields\": [{\"name\": \"time\", \"type\": \"time\"}, {\"name\": \"web\", \"type\": \"number\", \"labels\": {\"host\": \"web\"}}, {\"name\": \"api\", \"type\": \"number\", \"labels\": {\"host\": \"api\"}}]}, \"data\": {\"values\": [[1700000000000, 1700000300000, 1700000600000, 1700000900000, 1700001200000, 1700001500000, 1700001800000, 1700002100000, 1700002400000, 1700002700000, 1700003000000, 1700003300000, 1700003600000], [3, 5, 9, 4, null, 7, 12, 15, 11, 8, 6, 4, 3], [1, 2, 4, 8, 16, 8, 4, 2, 1, 0, -3, 2, 5]]}}]"
+			}
+		]
+	},
+	"piechart": {
+		"id": 1,
+		"title": "Panel",
+		"gridPos": {
+			"x": 0,
+			"y": 0,
+			"w": 12,
+			"h": 8
+		},
+		"options": {},
+		"targets": [
+			{
+				"refId": "A",
+				"scenarioId": "raw_frame",
+				"rawFrameContent": "[{\"schema\": {\"name\": \"\", \"fields\": [{\"name\": \"time\", \"type\": \"time\"}, {\"name\": \"web\", \"type\": \"number\", \"labels\": {\"host\": \"web\"}}, {\"name\": \"api\", \"type\": \"number\", \"labels\": {\"host\": \"api\"}}]}, \"data\": {\"values\": [[1700000000000, 1700000300000, 1700000600000, 1700000900000, 1700001200000, 1700001500000, 1700001800000, 1700002100000, 1700002400000, 1700002700000, 1700003000000, 1700003300000, 1700003600000], [3, 5, 9, 4, null, 7, 12, 15, 11, 8, 6, 4, 3], [1, 2, 4, 8, 16, 8, 4, 2, 1, 0, -3, 2, 5]]}}]"
+			}
+		]
+	},
+	"candlestick": {
+		"id": 1,
+		"title": "Panel",
+		"gridPos": {
+			"x": 0,
+			"y": 0,
+			"w": 12,
+			"h": 8
+		},
+		"options": {},
+		"targets": [
+			{
+				"refId": "A",
+				"scenarioId": "raw_frame",
+				"rawFrameContent": "[{\"schema\": {\"name\": \"\", \"fields\": [{\"name\": \"time\", \"type\": \"time\"}, {\"name\": \"open\", \"type\": \"number\"}, {\"name\": \"high\", \"type\": \"number\"}, {\"name\": \"low\", \"type\": \"number\"}, {\"name\": \"close\", \"type\": \"number\"}, {\"name\": \"volume\", \"type\": \"number\"}]}, \"data\": {\"values\": [[1700000000000, 1700000300000, 1700000600000, 1700000900000, 1700001200000, 1700001500000, 1700001800000, 1700002100000, 1700002400000, 1700002700000, 1700003000000, 1700003300000, 1700003600000], [10, 12, 11, 14, 13, 15, 16, 14, 13, 15, 17, 18, 16], [13, 14, 15, 16, 16, 17, 18, 16, 16, 18, 19, 19, 18], [9, 10, 10, 11, 12, 13, 14, 12, 12, 13, 15, 15, 14], [12, 11, 14, 13, 15, 16, 14, 13, 15, 17, 18, 16, 17], [100, 150, 90, 200, 180, 130, 170, 160, 140, 120, 190, 210, 110]]}}]"
+			}
+		]
+	},
+	"canvas": {
+		"id": 1,
+		"title": "Panel",
+		"gridPos": {
+			"x": 0,
+			"y": 0,
+			"w": 12,
+			"h": 8
+		},
+		"options": {
+			"root": {
+				"name": "Element 1",
+				"type": "frame",
+				"elements": [
+					{
+						"name": "box",
+						"type": "metric-value",
+						"config": {
+							"text": {
+								"mode": "field",
+								"field": "web",
+								"fixed": ""
+							},
+							"size": 20,
+							"color": {
+								"fixed": "red"
+							}
+						},
+						"placement": {
+							"top": 10,
+							"left": 10,
+							"width": 120,
+							"height": 40
+						},
+						"background": {
+							"color": {
+								"fixed": "transparent"
+							}
+						},
+						"border": {
+							"color": {
+								"fixed": "dark-green"
+							}
+						}
+					},
+					{
+						"name": "two",
+						"type": "rectangle",
+						"config": {
+							"text": {
+								"mode": "fixed",
+								"fixed": "Two"
+							}
+						},
+						"placement": {
+							"top": 80,
+							"left": 200,
+							"width": 100,
+							"height": 40
+						}
+					}
+				]
+			}
+		},
+		"targets": [
+			{
+				"refId": "A",
+				"scenarioId": "raw_frame",
+				"rawFrameContent": "[{\"schema\": {\"name\": \"\", \"fields\": [{\"name\": \"time\", \"type\": \"time\"}, {\"name\": \"web\", \"type\": \"number\", \"labels\": {\"host\": \"web\"}}, {\"name\": \"api\", \"type\": \"number\", \"labels\": {\"host\": \"api\"}}]}, \"data\": {\"values\": [[1700000000000, 1700000300000, 1700000600000, 1700000900000, 1700001200000, 1700001500000, 1700001800000, 1700002100000, 1700002400000, 1700002700000, 1700003000000, 1700003300000, 1700003600000], [3, 5, 9, 4, null, 7, 12, 15, 11, 8, 6, 4, 3], [1, 2, 4, 8, 16, 8, 4, 2, 1, 0, -3, 2, 5]]}}]"
+			}
+		]
+	},
+	"debug": {
+		"id": 1,
+		"title": "Panel",
+		"gridPos": {
+			"x": 0,
+			"y": 0,
+			"w": 12,
+			"h": 8
+		},
+		"options": {
+			"mode": "render"
+		},
+		"targets": [
+			{
+				"refId": "A",
+				"scenarioId": "raw_frame",
+				"rawFrameContent": "[{\"schema\": {\"name\": \"\", \"fields\": [{\"name\": \"time\", \"type\": \"time\"}, {\"name\": \"web\", \"type\": \"number\", \"labels\": {\"host\": \"web\"}}, {\"name\": \"api\", \"type\": \"number\", \"labels\": {\"host\": \"api\"}}]}, \"data\": {\"values\": [[1700000000000, 1700000300000, 1700000600000, 1700000900000, 1700001200000, 1700001500000, 1700001800000, 1700002100000, 1700002400000, 1700002700000, 1700003000000, 1700003300000, 1700003600000], [3, 5, 9, 4, null, 7, 12, 15, 11, 8, 6, 4, 3], [1, 2, 4, 8, 16, 8, 4, 2, 1, 0, -3, 2, 5]]}}]"
+			}
+		]
+	},
+	"flamegraph": {
+		"id": 1,
+		"title": "Panel",
+		"gridPos": {
+			"x": 0,
+			"y": 0,
+			"w": 12,
+			"h": 8
+		},
+		"options": {},
+		"targets": [
+			{
+				"refId": "A",
+				"scenarioId": "flame_graph"
+			}
+		]
+	},
+	"geomap": {
+		"id": 1,
+		"title": "Panel",
+		"gridPos": {
+			"x": 0,
+			"y": 0,
+			"w": 12,
+			"h": 8
+		},
+		"options": {
+			"layers": [
+				{
+					"type": "markers",
+					"name": "Layer 1",
+					"config": {},
+					"location": {
+						"mode": "auto"
+					}
+				}
+			]
+		},
+		"targets": [
+			{
+				"refId": "A",
+				"scenarioId": "raw_frame",
+				"rawFrameContent": "[{\"schema\": {\"name\": \"\", \"fields\": [{\"name\": \"name\", \"type\": \"string\"}, {\"name\": \"latitude\", \"type\": \"number\"}, {\"name\": \"longitude\", \"type\": \"number\"}, {\"name\": \"value\", \"type\": \"number\"}]}, \"data\": {\"values\": [[\"Jakarta\", \"Surabaya\"], [-6.2, -7.25], [106.8, 112.75], [3, 40]]}}]"
+			}
+		]
+	},
+	"heatmap": {
+		"id": 1,
+		"title": "Panel",
+		"gridPos": {
+			"x": 0,
+			"y": 0,
+			"w": 12,
+			"h": 8
+		},
+		"options": {},
+		"targets": [
+			{
+				"refId": "A",
+				"scenarioId": "raw_frame",
+				"rawFrameContent": "[{\"schema\": {\"name\": \"\", \"fields\": [{\"name\": \"time\", \"type\": \"time\"}, {\"name\": \"web\", \"type\": \"number\", \"labels\": {\"host\": \"web\"}}, {\"name\": \"api\", \"type\": \"number\", \"labels\": {\"host\": \"api\"}}]}, \"data\": {\"values\": [[1700000000000, 1700000300000, 1700000600000, 1700000900000, 1700001200000, 1700001500000, 1700001800000, 1700002100000, 1700002400000, 1700002700000, 1700003000000, 1700003300000, 1700003600000], [3, 5, 9, 4, null, 7, 12, 15, 11, 8, 6, 4, 3], [1, 2, 4, 8, 16, 8, 4, 2, 1, 0, -3, 2, 5]]}}]"
+			}
+		]
+	},
+	"histogram": {
+		"id": 1,
+		"title": "Panel",
+		"gridPos": {
+			"x": 0,
+			"y": 0,
+			"w": 12,
+			"h": 8
+		},
+		"options": {},
+		"targets": [
+			{
+				"refId": "A",
+				"scenarioId": "raw_frame",
+				"rawFrameContent": "[{\"schema\": {\"name\": \"\", \"fields\": [{\"name\": \"time\", \"type\": \"time\"}, {\"name\": \"web\", \"type\": \"number\", \"labels\": {\"host\": \"web\"}}, {\"name\": \"api\", \"type\": \"number\", \"labels\": {\"host\": \"api\"}}]}, \"data\": {\"values\": [[1700000000000, 1700000300000, 1700000600000, 1700000900000, 1700001200000, 1700001500000, 1700001800000, 1700002100000, 1700002400000, 1700002700000, 1700003000000, 1700003300000, 1700003600000], [3, 5, 9, 4, null, 7, 12, 15, 11, 8, 6, 4, 3], [1, 2, 4, 8, 16, 8, 4, 2, 1, 0, -3, 2, 5]]}}]"
+			}
+		]
+	},
+	"live": {
+		"id": 1,
+		"title": "Panel",
+		"gridPos": {
+			"x": 0,
+			"y": 0,
+			"w": 12,
+			"h": 8
+		},
+		"options": {
+			"channel": {
+				"scope": "stream",
+				"namespace": "zz",
+				"path": "zz"
+			}
+		}
+	},
+	"logs": {
+		"id": 1,
+		"title": "Panel",
+		"gridPos": {
+			"x": 0,
+			"y": 0,
+			"w": 12,
+			"h": 8
+		},
+		"options": {},
+		"targets": [
+			{
+				"refId": "A",
+				"scenarioId": "raw_frame",
+				"rawFrameContent": "[{\"schema\": {\"name\": \"\", \"fields\": [{\"name\": \"time\", \"type\": \"time\"}, {\"name\": \"body\", \"type\": \"string\"}, {\"name\": \"severity\", \"type\": \"string\"}, {\"name\": \"id\", \"type\": \"string\"}, {\"name\": \"host\", \"type\": \"string\"}]}, \"data\": {\"values\": [[1700000000000, 1700000300000, 1700000600000, 1700000900000], [\"{\\\"level\\\":\\\"info\\\",\\\"msg\\\":\\\"started\\\",\\\"took\\\":12}\", \"level=error msg=\\\"disk full\\\" host=web\", \"level=error msg=\\\"disk full\\\" host=web\", \"plain text with 404\"], [\"info\", \"error\", \"error\", \"debug\"], [\"a\", \"b\", \"c\", \"d\"], [\"web\", \"web\", \"web\", \"api\"]]}}]"
+			}
+		]
+	},
+	"logstable": {
+		"id": 1,
+		"title": "Panel",
+		"gridPos": {
+			"x": 0,
+			"y": 0,
+			"w": 12,
+			"h": 8
+		},
+		"options": {},
+		"targets": [
+			{
+				"refId": "A",
+				"scenarioId": "raw_frame",
+				"rawFrameContent": "[{\"schema\": {\"name\": \"\", \"fields\": [{\"name\": \"time\", \"type\": \"time\"}, {\"name\": \"body\", \"type\": \"string\"}, {\"name\": \"severity\", \"type\": \"string\"}, {\"name\": \"id\", \"type\": \"string\"}, {\"name\": \"host\", \"type\": \"string\"}]}, \"data\": {\"values\": [[1700000000000, 1700000300000, 1700000600000, 1700000900000], [\"{\\\"level\\\":\\\"info\\\",\\\"msg\\\":\\\"started\\\",\\\"took\\\":12}\", \"level=error msg=\\\"disk full\\\" host=web\", \"level=error msg=\\\"disk full\\\" host=web\", \"plain text with 404\"], [\"info\", \"error\", \"error\", \"debug\"], [\"a\", \"b\", \"c\", \"d\"], [\"web\", \"web\", \"web\", \"api\"]]}}]"
+			}
+		]
+	},
+	"nodeGraph": {
+		"id": 1,
+		"title": "Panel",
+		"gridPos": {
+			"x": 0,
+			"y": 0,
+			"w": 12,
+			"h": 8
+		},
+		"options": {},
+		"targets": [
+			{
+				"refId": "A",
+				"scenarioId": "node_graph",
+				"nodes": {
+					"count": 5,
+					"seed": 1
+				}
+			}
+		]
+	},
+	"state-timeline": {
+		"id": 1,
+		"title": "Panel",
+		"gridPos": {
+			"x": 0,
+			"y": 0,
+			"w": 12,
+			"h": 8
+		},
+		"options": {},
+		"targets": [
+			{
+				"refId": "A",
+				"scenarioId": "raw_frame",
+				"rawFrameContent": "[{\"schema\": {\"name\": \"\", \"fields\": [{\"name\": \"time\", \"type\": \"time\"}, {\"name\": \"web\", \"type\": \"string\"}, {\"name\": \"load\", \"type\": \"number\"}]}, \"data\": {\"values\": [[1700000000000, 1700000300000, 1700000600000, 1700000900000, 1700001200000, 1700001500000, 1700001800000, 1700002100000, 1700002400000, 1700002700000, 1700003000000, 1700003300000, 1700003600000], [\"up\", \"up\", \"down\", \"down\", \"up\", \"up\", null, \"up\", \"up\", \"down\", \"up\", \"up\", \"up\"], [3, 5, 9, 4, null, 7, 12, 15, 11, 8, 6, 4, 3]]}}]"
+			}
+		]
+	},
+	"status-history": {
+		"id": 1,
+		"title": "Panel",
+		"gridPos": {
+			"x": 0,
+			"y": 0,
+			"w": 12,
+			"h": 8
+		},
+		"options": {},
+		"targets": [
+			{
+				"refId": "A",
+				"scenarioId": "raw_frame",
+				"rawFrameContent": "[{\"schema\": {\"name\": \"\", \"fields\": [{\"name\": \"time\", \"type\": \"time\"}, {\"name\": \"web\", \"type\": \"string\"}, {\"name\": \"load\", \"type\": \"number\"}]}, \"data\": {\"values\": [[1700000000000, 1700000300000, 1700000600000, 1700000900000, 1700001200000, 1700001500000, 1700001800000, 1700002100000, 1700002400000, 1700002700000, 1700003000000, 1700003300000, 1700003600000], [\"up\", \"up\", \"down\", \"down\", \"up\", \"up\", null, \"up\", \"up\", \"down\", \"up\", \"up\", \"up\"], [3, 5, 9, 4, null, 7, 12, 15, 11, 8, 6, 4, 3]]}}]"
+			}
+		]
+	},
+	"table": {
+		"id": 1,
+		"title": "Panel",
+		"gridPos": {
+			"x": 0,
+			"y": 0,
+			"w": 12,
+			"h": 8
+		},
+		"options": {},
+		"targets": [
+			{
+				"refId": "A",
+				"scenarioId": "raw_frame",
+				"rawFrameContent": "[{\"schema\": {\"name\": \"\", \"fields\": [{\"name\": \"city\", \"type\": \"string\"}, {\"name\": \"orders\", \"type\": \"number\"}, {\"name\": \"price\", \"type\": \"number\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"data\": {\"values\": [[\"Bandung\", \"Medan\", \"web\"], [12, 3, 25], [120.5, 80.25, null], [true, false, true]]}}]"
+			}
+		]
+	},
+	"text": {
+		"id": 1,
+		"title": "Panel",
+		"gridPos": {
+			"x": 0,
+			"y": 0,
+			"w": 12,
+			"h": 8
+		},
+		"options": {
+			"content": "# Hello\n\n{\"a\": 1}",
+			"mode": "markdown"
+		}
+	},
+	"timeseries": {
+		"id": 1,
+		"title": "Panel",
+		"gridPos": {
+			"x": 0,
+			"y": 0,
+			"w": 12,
+			"h": 8
+		},
+		"options": {},
+		"targets": [
+			{
+				"refId": "A",
+				"scenarioId": "raw_frame",
+				"rawFrameContent": "[{\"schema\": {\"name\": \"\", \"fields\": [{\"name\": \"time\", \"type\": \"time\"}, {\"name\": \"web\", \"type\": \"number\", \"labels\": {\"host\": \"web\"}}, {\"name\": \"api\", \"type\": \"number\", \"labels\": {\"host\": \"api\"}}]}, \"data\": {\"values\": [[1700000000000, 1700000300000, 1700000600000, 1700000900000, 1700001200000, 1700001500000, 1700001800000, 1700002100000, 1700002400000, 1700002700000, 1700003000000, 1700003300000, 1700003600000], [3, 5, 9, 4, null, 7, 12, 15, 11, 8, 6, 4, 3], [1, 2, 4, 8, 16, 8, 4, 2, 1, 0, -3, 2, 5]]}}]"
+			}
+		]
+	},
+	"traces": {
+		"id": 1,
+		"title": "Panel",
+		"gridPos": {
+			"x": 0,
+			"y": 0,
+			"w": 12,
+			"h": 8
+		},
+		"options": {},
+		"targets": [
+			{
+				"refId": "A",
+				"scenarioId": "trace",
+				"spanCount": 5
+			}
+		]
+	},
+	"trend": {
+		"id": 1,
+		"title": "Panel",
+		"gridPos": {
+			"x": 0,
+			"y": 0,
+			"w": 12,
+			"h": 8
+		},
+		"options": {
+			"xField": "x"
+		},
+		"targets": [
+			{
+				"refId": "A",
+				"scenarioId": "raw_frame",
+				"rawFrameContent": "[{\"schema\": {\"name\": \"\", \"fields\": [{\"name\": \"x\", \"type\": \"number\"}, {\"name\": \"y\", \"type\": \"number\"}, {\"name\": \"size\", \"type\": \"number\"}]}, \"data\": {\"values\": [[1, 2, 3, 4], [3, 9, 4, 16], [5, 10, 15, 20]]}}]"
+			}
+		]
+	},
+	"xychart": {
+		"id": 1,
+		"title": "Panel",
+		"gridPos": {
+			"x": 0,
+			"y": 0,
+			"w": 12,
+			"h": 8
+		},
+		"options": {},
+		"targets": [
+			{
+				"refId": "A",
+				"scenarioId": "raw_frame",
+				"rawFrameContent": "[{\"schema\": {\"name\": \"\", \"fields\": [{\"name\": \"x\", \"type\": \"number\"}, {\"name\": \"y\", \"type\": \"number\"}, {\"name\": \"size\", \"type\": \"number\"}]}, \"data\": {\"values\": [[1, 2, 3, 4], [3, 9, 4, 16], [5, 10, 15, 20]]}}]"
+			}
+		]
+	}
+}
