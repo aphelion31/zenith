@@ -1182,6 +1182,8 @@ async fn draw_marked(
                 series.truncate(most);
             }
             view.heading = None;
+            panels::transformed(&panel, &mut series);
+            let facets = panels::faceted(&id, &panel, page, &mut series);
             Chart {
                 id,
                 title,
@@ -1191,6 +1193,7 @@ async fn draw_marked(
                 options: Options::read(&panel).with(&frames, page.root.as_deref()),
             }
             .render_marked(events, &observed(&frames, page.root.as_deref()))
+            .map(|html| html + &facets.unwrap_or_default())
         }
         None => match frames.first() {
             Some(_) => table::draw(&id, &panel, &frames, &Options::read(&panel), page),

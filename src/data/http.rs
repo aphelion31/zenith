@@ -830,6 +830,12 @@ pub async fn loki(source: &DataSource, secrets: &Secrets, query: &Value, range: 
     let streams = data["result"].as_array().into_iter().flatten();
     Ok(streams
         .map(|stream| {
+            let exact: Vec<Option<String>> = stream["values"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|pair| pair[0].as_str().map(str::to_owned))
+                .collect();
             let (times, lines): (Vec<_>, Vec<_>) = stream["values"]
                 .as_array()
                 .into_iter()
@@ -843,7 +849,10 @@ pub async fn loki(source: &DataSource, secrets: &Secrets, query: &Value, range: 
             let name = series_name("", &labels);
             let mut line = Field::new("Line", Values::Text(lines));
             line.labels = labels;
-            Frame::new(name, vec![Field::new("Time", Values::Time(times)), line])
+            // The time in full, the column beside it holds milliseconds. It comes after the line,
+            // which readers find as the first text column.
+            let exact = Field::new("tsNs", Values::Text(exact));
+            Frame::new(name, vec![Field::new("Time", Values::Time(times)), line, exact])
         })
         .collect())
 }

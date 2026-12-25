@@ -553,3 +553,158 @@ document.addEventListener('scroll', async (event) => {
   }
   delete link.dataset.busy;
 }, true);
+
+// Styling a table takes from its data, only the properties on this list.
+const STYLED = ['color', 'backgroundColor', 'fontWeight', 'fontStyle', 'textDecoration', 'textAlign'];
+const styledCells = () => {
+  document.querySelectorAll('[data-style]:not([data-styled])').forEach((cell) => {
+    cell.dataset.styled = '';
+    let wanted;
+    try { wanted = JSON.parse(cell.dataset.style); } catch { return; }
+    STYLED.filter((name) => typeof wanted[name] === 'string').forEach((name) => { cell.style[name] = wanted[name]; });
+  });
+};
+// Heatmaps: the sizes the panel asks for, and a tooltip with the values of the column.
+const heatmaps = () => {
+  document.querySelectorAll('table.heat:not(.heat-key):not([data-ready])').forEach((table) => {
+    table.dataset.ready = '';
+    const { axisWidth, tipWidth, tipHeight } = table.dataset;
+    if (axisWidth) table.querySelectorAll('tr > th:first-child').forEach((head) => { head.style.width = `${axisWidth}px`; });
+    table.querySelectorAll('tr[data-height] td').forEach((cell) => { cell.style.height = `${cell.parentElement.dataset.height}px`; });
+    if (!('tip' in table.dataset)) return;
+    const tip = document.createElement('div');
+    tip.className = 'heat-tip';
+    tip.hidden = true;
+    if (tipWidth) tip.style.maxWidth = `${tipWidth}px`;
+    if (tipHeight) tip.style.maxHeight = `${tipHeight}px`;
+    table.after(tip);
+    table.addEventListener('pointerover', (event) => {
+      const cell = event.target.closest('td');
+      if (!cell) return;
+      // The browser's own tooltip would cover this one.
+      if (cell.title) { cell.dataset.text = cell.title; cell.removeAttribute('title'); }
+      const rows = [...table.tBodies[0].rows];
+      const line = (text) => Object.assign(document.createElement('p'), { textContent: text });
+      tip.replaceChildren(line(`${cell.parentElement.cells[0].textContent}: ${cell.dataset.text || ''}`));
+      if ('tipHistogram' in table.dataset) {
+        rows.forEach((row) => {
+          const other = row.cells[cell.cellIndex];
+          const strength = /heat-(\d)/.exec(other.className);
+          tip.append(line(`${strength ? '▮'.repeat(Number(strength[1]) + 1) : '·'} ${row.cells[0].textContent}`));
+        });
+      }
+      tip.hidden = false;
+    });
+    table.addEventListener('pointerleave', () => { tip.hidden = true; });
+  });
+};
+[styledCells, heatmaps].forEach((run) => {
+  run();
+  document.addEventListener('htmx:load', run);
+});
+
+// Maps and node graphs: the wheel zooms about the pointer, and two clicks measure a distance.
+const views = () => {
+  document.querySelectorAll('svg[data-wheel]:not([data-wheeled]), svg.map:not([data-wheeled])').forEach((svg) => {
+    svg.dataset.wheeled = '';
+    const at = (event) => new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM().inverse());
+    const box = () => svg.getAttribute('viewBox').split(' ').map(Number);
+    if (svg.dataset.wheel) {
+      svg.addEventListener('wheel', (event) => {
+        if (svg.dataset.wheel !== 'greedy' && !event.ctrlKey && !event.metaKey) return;
+        event.preventDefault();
+        const [x, y, w, h] = box();
+        const by = event.deltaY > 0 ? 1.15 : 1 / 1.15;
+        const point = at(event);
+        svg.setAttribute('viewBox', `${point.x - (point.x - x) * by} ${point.y - (point.y - y) * by} ${w * by} ${h * by}`);
+      }, { passive: false });
+    }
+    if (!svg.classList.contains('map')) return;
+    const figure = svg.closest('figure');
+    const latitude = (y) => ('mercator' in svg.dataset ? (Math.atan(Math.sinh((-y * Math.PI) / 180)) * 180) / Math.PI : -y);
+    new MutationObserver(() => {
+      const [x, y, w, h] = box();
+      const view = figure.querySelector('[data-view]');
+      if (view) view.textContent = `Middle ${latitude(y + h / 2).toFixed(4)}, ${(x + w / 2).toFixed(4)}. Zoom ${(Math.log2(360 / w) + 1).toFixed(2)}.`;
+      const use = figure.querySelector('[data-view-variable]');
+      if (use) {
+        const address = new URL(window.location.href);
+        address.searchParams.set(`var-${use.dataset.viewVariable}`, [x, latitude(y + h), x + w, latitude(y)].map((v) => v.toFixed(5)).join(','));
+        use.href = address;
+        use.hidden = false;
+      }
+    }).observe(svg, { attributes: true, attributeFilter: ['viewBox'] });
+    if (!('measure' in svg.dataset)) return;
+    const said = document.createElement('p');
+    said.className = 'muted zone';
+    said.setAttribute('role', 'status');
+    said.textContent = 'Click two places to measure between them.';
+    svg.after(said);
+    let from = null;
+    svg.addEventListener('click', (event) => {
+      const point = at(event);
+      const here = [latitude(point.y), point.x].map((v) => (v * Math.PI) / 180);
+      if (!from) { from = here; said.textContent = 'Now click the second place.'; return; }
+      const half = Math.sin((here[0] - from[0]) / 2) ** 2 + Math.cos(from[0]) * Math.cos(here[0]) * Math.sin((here[1] - from[1]) / 2) ** 2;
+      said.textContent = `${Math.round(12742 * Math.asin(Math.sqrt(half)))} km between the two places.`;
+      from = null;
+    });
+  });
+};
+// Debug panels count how often this tab drew them and how often what they were given changed.
+const counted = () => {
+  document.querySelectorAll('[data-counters]:not([data-ready])').forEach((list) => {
+    list.dataset.ready = '';
+    const key = `counters ${window.location.pathname} ${list.dataset.counters}`;
+    const table = list.parentElement.querySelector('table');
+    const now = {
+      data: table ? table.tBodies[0].textContent : '',
+      schema: table ? [...table.tBodies[0].rows].map((row) => `${row.cells[2].textContent} ${row.cells[3].textContent}`).join() : '',
+    };
+    const before = JSON.parse(sessionStorage.getItem(key) || 'null');
+    const counts = {
+      render: (before?.counts.render || 0) + 1,
+      dataChanged: (before?.counts.dataChanged || 0) + (before && before.data !== now.data ? 1 : 0),
+      schemaChanged: (before?.counts.schemaChanged || 0) + (before && before.schema !== now.schema ? 1 : 0),
+    };
+    sessionStorage.setItem(key, JSON.stringify({ ...now, counts }));
+    list.querySelectorAll('[data-count]').forEach((count) => { count.textContent = counts[count.dataset.count]; });
+    list.hidden = false;
+  });
+};
+[views, counted].forEach((run) => {
+  run();
+  document.addEventListener('htmx:load', run);
+});
+
+// Maps that share their view move together. A table cell that may be inspected opens in a window.
+const shared = () => {
+  document.querySelectorAll('svg[data-shared]:not([data-linked])').forEach((svg) => {
+    svg.dataset.linked = '';
+    new MutationObserver(() => {
+      const view = svg.getAttribute('viewBox');
+      document.querySelectorAll('svg[data-shared]').forEach((other) => {
+        if (other.getAttribute('viewBox') !== view) other.setAttribute('viewBox', view);
+      });
+    }).observe(svg, { attributes: true, attributeFilter: ['viewBox'] });
+  });
+  document.querySelectorAll('td[data-inspect]:not([data-ready])').forEach((cell) => {
+    cell.dataset.ready = '';
+    const value = cell.textContent.trim();
+    const button = Object.assign(document.createElement('button'), { type: 'button', className: 'btn', textContent: 'Inspect' });
+    button.dataset.variant = 'ghost';
+    button.addEventListener('click', () => {
+      const dialog = document.createElement('dialog');
+      dialog.className = 'inspect';
+      const close = Object.assign(document.createElement('button'), { type: 'button', className: 'btn', textContent: 'Close' });
+      close.addEventListener('click', () => dialog.close());
+      dialog.addEventListener('close', () => dialog.remove());
+      dialog.append(Object.assign(document.createElement('pre'), { textContent: value }), close);
+      document.body.append(dialog);
+      dialog.showModal();
+    });
+    cell.append(' ', button);
+  });
+};
+shared();
+document.addEventListener('htmx:load', shared);

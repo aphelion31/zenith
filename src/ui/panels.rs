@@ -17,7 +17,7 @@ use super::dashboards::encode;
 use super::table::{Page, link_to};
 use super::{
     chart::{Chart, Kind, Series, clock, number, sparkline},
-    options::{Jump, Level, Look, Options, Stack, field_name},
+    options::{Jump, Level, Look, Options, Stack, field_name, tone},
 };
 use crate::frame::{Frame, Values};
 
@@ -195,6 +195,8 @@ fn bounds(items: &[Item], options: &Options) -> (f64, f64) {
 }
 
 pub(super) struct Bar<'a> {
+    /// How full the meter is, as a number of 100.
+    pub(super) share: f64,
     pub(super) item: Item<'a>,
     pub(super) fill: String,
     /// Bottom edge to top of an upright bar.
@@ -284,6 +286,7 @@ pub(super) fn bars<'a>(series: &'a [Series], options: &Options) -> (Vec<Bar<'a>>
             }),
             arc_bands: arc_bands.clone(),
             stops: stops.clone(),
+            share: item.value.map_or(0.0, |v| within(v, min, max)),
             fill: pct(item.value.map_or(0.0, |v| within(v, min, max))),
             rise: pct(100.0 - item.value.map_or(0.0, |v| within(v, min, max))),
             limits: limits.clone(),
@@ -506,6 +509,8 @@ fn buckets(series: &[Series], size: Option<f64>, offset: f64, count: Option<usiz
 pub(super) type HeatRow = (String, Vec<(Option<usize>, String)>);
 
 pub(super) struct Heat {
+    /// Pixel height of each row when the panel scales them by their bounds, else empty.
+    pub(super) heights: Vec<u32>,
     pub(super) times: Vec<(i64, String)>,
     pub(super) rows: Vec<HeatRow>,
     /// (strength, what it stands for), darkest last.
@@ -532,6 +537,61 @@ fn kept(series: &[Series], filter: &Value) -> Vec<Series> {
                 .collect(),
         })
         .collect()
+}
+
+/// The height of each bucket row in proportion to the range it covers, on the scale asked for.
+/// Series that are not named by an upper bound leave the rows even.
+fn bucket_heights(names: &[String], scale: &Value) -> Vec<u32> {
+    let log = scale["type"] == "log";
+    if !log && scale["type"] != "linear" {
+        return Vec::new();
+    }
+    let at = |bound: f64| {
+        if log {
+            bound.max(f64::MIN_POSITIVE).log10()
+        } else {
+            bound
+        }
+    };
+    let bounds: Option<Vec<f64>> = names
+        .iter()
+        .map(|n| {
+            let bound = series_labels(n).find(|l| l.0 == "le").map_or(n.as_str(), |l| l.1);
+            bound.trim_matches('"').parse::<f64>().ok()
+        })
+        .collect();
+    let Some(bounds) = bounds else { return Vec::new() };
+    let spans: Vec<f64> = bounds
+        .iter()
+        .enumerate()
+        .map(|(i, &high)| {
+            let low = match i {
+                0 if log => high / 10.0,
+                0 => 0.0,
+                _ => bounds[i - 1],
+            };
+            let span = at(high) - at(low);
+            if span.is_finite() { span.abs() } else { 0.0 }
+        })
+        .collect();
+    let widest = spans.iter().copied().fold(0.0, f64::max);
+    if widest <= 0.0 {
+        return Vec::new();
+    }
+    // The open last bucket is as tall as the one before it.
+    let last = spans.len().saturating_sub(2);
+    (0..spans.len())
+        .map(|i| {
+            let span = if bounds[i].is_infinite() { spans[last] } else { spans[i] };
+            (span / widest * 96.0).round().max(8.0) as u32
+        })
+        .collect()
+}
+
+impl Heat {
+    fn height(&self, row: &usize) -> Option<u32> {
+        self.heights.get(*row).copied()
+    }
 }
 
 /// One observation, and the cell it falls in when it has one.
@@ -686,6 +746,7 @@ fn counted(series: &[Series], size: Option<f64>, log: Option<f64>, power: f64) -
         .map(|(s, low, high)| (s, format!("{low} to {high} readings")))
         .collect();
     Heat {
+        heights: Vec::new(),
         times: columns.iter().map(|c| (c[0], clock(c[0], false))).collect(),
         rows,
         legend,
@@ -694,6 +755,10 @@ fn counted(series: &[Series], size: Option<f64>, log: Option<f64>, power: f64) -
 
 /// One row per series, one column per time, neighbouring times averaged when there are too many.
 pub(super) fn heatmap(series: &[Series], power: f64) -> Heat {
+    heatmap_written(series, power, &number)
+}
+
+fn heatmap_written(series: &[Series], power: f64, write: &dyn Fn(f64) -> String) -> Heat {
     let times: Vec<i64> = series
         .iter()
         .flat_map(|s| s.points.iter().map(|p| p.0))
@@ -734,12 +799,13 @@ pub(super) fn heatmap(series: &[Series], power: f64) -> Heat {
         Some(_) => (0..5)
             .map(|s| {
                 let at = |n: usize| low + (high - low) * (n as f64 / 5.0).powf(1.0 / power);
-                (s, format!("{} to {}", number(at(s)), number(at(s + 1))))
+                (s, format!("{} to {}", write(at(s)), write(at(s + 1))))
             })
             .collect(),
         None => Vec::new(),
     };
     Heat {
+        heights: Vec::new(),
         legend,
         times: columns.iter().map(|c| (c[0], clock(c[0], false))).collect(),
         rows: series
@@ -748,7 +814,7 @@ pub(super) fn heatmap(series: &[Series], power: f64) -> Heat {
             .map(|(s, row)| {
                 let row = row
                     .into_iter()
-                    .map(|c| (c.map(strength), c.map_or_else(|| "No data".into(), number)));
+                    .map(|c| (c.map(strength), c.map_or_else(|| "No data".into(), write)));
                 (s.name.clone(), row.collect())
             })
             .collect(),
@@ -882,6 +948,14 @@ pub(super) struct Line {
     pub(super) labels: String,
     /// Milliseconds, for the address of the line.
     ms: i64,
+    /// Nanoseconds, when the source says them.
+    ns: Option<i64>,
+    /// The time in full, when the panel asks for nanoseconds.
+    exact: Option<String>,
+    /// The values shown in place of the line, when fields are chosen.
+    fields: Vec<String>,
+    /// The line cut into (class, words) when it is highlighted.
+    tokens: Vec<(&'static str, String)>,
     pairs: Vec<(String, String)>,
     /// (heading when a new group starts, label, value, address that shows only lines with it)
     filters: Vec<(&'static str, String, String, String)>,
@@ -916,7 +990,11 @@ pub(super) fn lines(frames: &[(String, Frame)]) -> Vec<Line> {
         };
         let pairs: Vec<(String, String)> = labels.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
         let labels: Vec<String> = labels.iter().map(|(k, v)| format!("{k}={v}")).collect();
-        for (t, line) in times.iter().zip(text) {
+        let exact = frame.fields.iter().find_map(|f| match &f.values {
+            Values::Text(v) if f.name == "tsNs" => Some(v),
+            _ => None,
+        });
+        for (row, (t, line)) in times.iter().zip(text).enumerate() {
             let (Some(t), Some(line)) = (t, line) else { continue };
             // OpenTelemetry says how bad a line is in a label, the words of the line come second.
             let said = ["severity_text", "detected_level", "level"]
@@ -932,6 +1010,10 @@ pub(super) fn lines(frames: &[(String, Frame)]) -> Vec<Line> {
                 text: line.clone(),
                 labels: labels.join(", "),
                 ms: *t,
+                ns: exact.and_then(|v| v.get(row)?.as_deref()?.parse().ok()),
+                exact: None,
+                fields: Vec::new(),
+                tokens: Vec::new(),
                 pairs: pairs.clone(),
                 filters: Vec::new(),
             });
@@ -966,6 +1048,10 @@ struct View<'a> {
     /// Opacity of the bars of a histogram.
     fill: Option<String>,
     heat: Option<Heat>,
+    exemplar_tone: &'static str,
+    /// Widest and tallest tooltip, and whether it draws the column of values.
+    tip: (Option<u64>, Option<u64>, bool),
+    axis_width: Option<u64>,
     marks: Vec<Mark>,
     /// Class of the hue of a heatmap.
     scheme: &'static str,
@@ -1037,6 +1123,8 @@ pub fn categories(
         })
         .take(MAX_ITEMS)
         .collect();
+    let mut series = series;
+    transformed(json, &mut series);
     // Bar charts keep stacking in their own options.
     options.style.stack = match json["options"]["stacking"].as_str() {
         Some("normal") => Stack::Normal,
@@ -1208,6 +1296,11 @@ fn layout(options: &Options) -> String {
 
 /// What the page shows of the log lines: searched, ordered and folded as asked.
 struct Logs {
+    /// (field name, chosen, address that turns it on or off).
+    selector: Vec<(String, bool, String)>,
+    columns: bool,
+    sidebar: bool,
+    infinite: bool,
     level: bool,
     small: bool,
     lines: Vec<Line>,
@@ -1373,6 +1466,121 @@ fn otel_line(body: &str, pairs: &[(String, String)], with_attributes: bool) -> O
     )
 }
 
+/// A time to the nanosecond.
+fn to_the_nanosecond(ns: i64) -> String {
+    let (secs, rest) = (ns.div_euclid(1_000_000_000), ns.rem_euclid(1_000_000_000));
+    format!("{}:{:02}.{rest:09} UTC", clock(secs, true), secs.rem_euclid(60))
+}
+
+/// Cuts a line so that numbers, quoted words and the names of `name=value` pairs can stand out.
+fn highlighted(line: &str) -> Vec<(&'static str, String)> {
+    let mut out: Vec<(&'static str, String)> = Vec::new();
+    let mut rest = line;
+    while let Some(first) = rest.chars().next() {
+        let (class, end) = if first == '"' {
+            ("tok-str", rest[1..].find('"').map_or(rest.len(), |at| at + 2))
+        } else if first.is_alphanumeric() || first == '_' {
+            let end = rest
+                .find(|c: char| !(c.is_alphanumeric() || matches!(c, '_' | '.')))
+                .unwrap_or(rest.len());
+            let class = if rest[end..].starts_with('=') {
+                "tok-key"
+            } else if first.is_ascii_digit() {
+                "tok-num"
+            } else {
+                ""
+            };
+            (class, end)
+        } else {
+            ("", first.len_utf8())
+        };
+        match out.last_mut() {
+            Some(last) if last.0 == class && class.is_empty() => last.1.push_str(&rest[..end]),
+            _ => out.push((class, rest[..end].to_owned())),
+        }
+        rest = &rest[end..];
+    }
+    out
+}
+
+/// The `name=value` labels a series is named by.
+fn series_labels(name: &str) -> impl Iterator<Item = (&str, &str)> {
+    let name = name.split_once(": ").map_or(name, |p| p.1);
+    name.split(", ").filter_map(|pair| pair.split_once('='))
+}
+
+/// The legend filter by labels: keeps the series the page asks for and returns the links that
+/// choose them. Values of one label widen the choice, another label narrows it.
+pub fn faceted(id: &str, panel: &Value, page: &Page, series: &mut Vec<Series>) -> Option<String> {
+    if panel["options"]["legend"]["enableFacetedFilter"] != true {
+        return None;
+    }
+    let key = format!("facet-{id}");
+    let chosen: Vec<(&str, &str)> = page
+        .query
+        .iter()
+        .find(|p| p.0 == key)
+        .map(|p| p.1.split(',').filter_map(|pair| pair.split_once('=')).collect())
+        .unwrap_or_default();
+    let mut all: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    for (name, value) in series.iter().flat_map(|s| series_labels(&s.name)) {
+        all.entry(name).or_default().insert(value);
+    }
+    let mut out = String::from("<details class=\"facets\"><summary>Filter by label</summary>");
+    for (name, values) in all.iter().take(MAX_ITEMS) {
+        let _ = write!(out, "<p><span class=\"muted\">{}</span>", escaped(name));
+        for value in values.iter().take(MAX_ITEMS) {
+            let on = chosen.contains(&(*name, *value));
+            let mut next: Vec<(&str, &str)> = chosen.iter().copied().filter(|c| *c != (*name, *value)).collect();
+            if !on {
+                next.push((name, value));
+            }
+            let next: Vec<String> = next.iter().map(|(k, v)| format!("{k}={v}")).collect();
+            let _ = write!(
+                out,
+                " <a class=\"link\" href=\"{}\">{}{}</a>",
+                escaped(&link_to(page, &key, Some(&next.join(",")))),
+                if on { "Only: " } else { "" },
+                escaped(value)
+            );
+        }
+        out.push_str("</p>");
+    }
+    out.push_str("</details>");
+    series.retain(|s| {
+        chosen.iter().all(|wanted| {
+            chosen
+                .iter()
+                .filter(|c| c.0 == wanted.0)
+                .any(|c| series_labels(&s.name).any(|label| label == *c))
+        })
+    });
+    Some(out)
+}
+
+fn escaped(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+}
+
+/// The series as `custom.transform` draws them: turned below zero, or their first value held.
+pub fn transformed(panel: &Value, series: &mut [Series]) {
+    let options = Options::read(panel);
+    for s in series {
+        let own = options.field(&s.name, "number", "");
+        match own.style.transform {
+            "negative-Y" => s.points.iter_mut().for_each(|p| p.1 = p.1.map(|v| -v)),
+            "constant" => {
+                let first = s.points.iter().find_map(|p| p.1);
+                s.points.iter_mut().for_each(|p| p.1 = first);
+            }
+            _ => {}
+        }
+    }
+}
+
 fn logs(panel: &Panel) -> Logs {
     let options = &panel.json["options"];
     let name = format!("find-{}", panel.id);
@@ -1477,7 +1685,68 @@ fn logs(panel: &Panel) -> Logs {
             }
         }
     }
+    // Fields chosen on the page come before those the panel stores.
+    let field_key = format!("field-{}", panel.id);
+    let chosen_fields: Vec<String> = match panel.page.query.iter().find(|p| p.0 == field_key) {
+        Some((_, typed)) => typed.split(',').filter(|f| !f.is_empty()).map(str::to_owned).collect(),
+        None => options["displayedFields"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|f| f.as_str().map(str::to_owned))
+            .collect(),
+    };
+    let mut selector = Vec::new();
+    if options["showFieldSelector"] == true {
+        let names: BTreeSet<&str> = found
+            .iter()
+            .flat_map(|l| l.pairs.iter().map(|p| p.0.as_str()))
+            .collect();
+        selector = names
+            .into_iter()
+            .take(MAX_ITEMS * 4)
+            .map(|name| {
+                let on = chosen_fields.iter().any(|f| f == name);
+                let mut next: Vec<&str> = chosen_fields
+                    .iter()
+                    .map(String::as_str)
+                    .filter(|f| *f != name)
+                    .collect();
+                if !on {
+                    next.push(name);
+                }
+                (
+                    name.to_owned(),
+                    on,
+                    link_to(panel.page, &field_key, Some(&next.join(","))),
+                )
+            })
+            .collect();
+    }
+    let exact = options["timestampResolution"] == "ns";
+    let highlight = options["syntaxHighlighting"] == true;
+    for line in &mut found {
+        line.exact = line.ns.filter(|_| exact).map(to_the_nanosecond);
+        line.fields = chosen_fields
+            .iter()
+            .filter_map(|name| match name.as_str() {
+                "___LOG_LINE_BODY___" => Some(line.text.clone()),
+                name => line
+                    .pairs
+                    .iter()
+                    .find(|p| p.0 == name)
+                    .map(|p| format!("{name}={}", p.1)),
+            })
+            .collect();
+        if highlight && line.fields.is_empty() {
+            line.tokens = highlighted(&line.text);
+        }
+    }
     Logs {
+        selector,
+        columns: options["unwrappedColumns"] == true && options["wrapLogMessage"] == false,
+        sidebar: options["detailsMode"] == "sidebar",
+        infinite: options["enableInfiniteScrolling"] == true,
         lines: found,
         find,
         name,
@@ -1580,6 +1849,9 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         tips: !options.style.tooltip_off,
         fill: None,
         heat: None,
+        exemplar_tone: panel.json["options"]["exemplars"]["color"].as_str().map_or("", tone),
+        tip: (None, None, false),
+        axis_width: None,
         marks: Vec::new(),
         scheme: "",
         gap: "",
@@ -1630,7 +1902,19 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
             let power = chosen["color"]["exponent"].as_f64().map_or(1.0, |e| e.clamp(0.1, 10.0));
             let heat = match calculated {
                 true => counted(&kept, size, log, power),
-                false => heatmap(&kept, power),
+                false => {
+                    let values = &chosen["cellValues"];
+                    let unit = values["unit"].as_str().filter(|u| !u.is_empty());
+                    let decimals = values["decimals"].as_u64();
+                    match unit.is_some() || decimals.is_some() {
+                        true => {
+                            let written = Options::read(&serde_json::json!({ "fieldConfig": { "defaults": {
+                                "unit": unit, "decimals": decimals } } }));
+                            heatmap_written(&kept, power, &|v| written.number(v))
+                        }
+                        false => heatmap(&kept, power),
+                    }
+                }
             };
             let edges = calculated.then(|| steps(&kept, size, log));
             let observed = super::dashboards::observed(panel.frames, panel.page.root.as_deref());
@@ -1638,6 +1922,13 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
                 view.note = Some("Only the first 100 exemplars are shown.");
             }
             view.marks = marks(&heat, panel.series, edges.as_deref(), observed);
+            let tooltip = &chosen["tooltip"];
+            view.tip = (
+                tooltip["maxWidth"].as_u64().map(|n| n.clamp(80, 800)),
+                tooltip["maxHeight"].as_u64().map(|n| n.clamp(40, 800)),
+                tooltip["yHistogram"] == true,
+            );
+            view.axis_width = chosen["yAxis"]["axisWidth"].as_u64().map(|n| n.clamp(5, 600));
             view.scheme = scheme(chosen["color"]["scheme"].as_str().unwrap_or_default());
             view.gap = match chosen["cellGap"].as_u64() {
                 Some(0) => "gap-0",
@@ -1648,6 +1939,10 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
             view.scale_shown = chosen["legend"]["show"] != false;
             view.tips = chosen["tooltip"]["mode"] != "none";
             let mut heat = heat;
+            if !calculated {
+                let names: Vec<String> = heat.rows.iter().map(|r| r.0.clone()).collect();
+                heat.heights = bucket_heights(&names, &chosen["rowsFrame"]["yBucketScale"]);
+            }
             if chosen["color"]["reverse"] == true {
                 let turn = |s: usize| 4usize.saturating_sub(s);
                 for cell in heat.rows.iter_mut().flat_map(|r| &mut r.1) {
@@ -2183,6 +2478,72 @@ mod tests {
         for part in ["arc rounded w2", "class=\"endpoint\"", "class=\"cuts\""] {
             assert!(html.contains(part), "missing {part} in {html}");
         }
+    }
+
+    #[test]
+    fn log_lines_are_highlighted_and_timed_to_the_nanosecond() {
+        let found = highlighted("status=500 \"no db\" done");
+        let marked: Vec<(&str, &str)> = found
+            .iter()
+            .filter(|t| !t.0.is_empty())
+            .map(|t| (t.0, t.1.as_str()))
+            .collect();
+        assert_eq!(
+            marked,
+            [("tok-key", "status"), ("tok-num", "500"), ("tok-str", "\"no db\"")]
+        );
+        assert!(to_the_nanosecond(61_000_000_007).ends_with(":01.000000007 UTC"));
+    }
+
+    #[test]
+    fn the_legend_filters_series_by_their_labels() {
+        let panel = json!({ "options": { "legend": { "enableFacetedFilter": true } } });
+        let page = Page {
+            query: vec![("facet-p".into(), "job=a,job=b,env=prod".into())],
+            ..Page::default()
+        };
+        let mut data = vec![
+            series("job=a, env=prod", &[1.0]),
+            series("job=b, env=dev", &[1.0]),
+            series("job=c, env=prod", &[1.0]),
+        ];
+        let html = faceted("p", &panel, &page, &mut data).unwrap();
+        assert_eq!(
+            data.iter().map(|s| s.name.as_str()).collect::<Vec<_>>(),
+            ["job=a, env=prod"]
+        );
+        assert!(html.contains("Only: prod") && html.contains(">c</a>"), "{html}");
+    }
+
+    #[test]
+    fn bucket_rows_are_as_tall_as_their_range() {
+        let names = ["le=1", "le=3", "le=+Inf"].map(str::to_owned);
+        assert_eq!(bucket_heights(&names, &json!({ "type": "linear" })), [48, 96, 96]);
+        assert!(bucket_heights(&names, &Value::Null).is_empty());
+    }
+
+    #[test]
+    fn series_can_be_turned_below_zero_or_held() {
+        let mut data = [series("a", &[2.0, 3.0]), series("b", &[4.0, 5.0])];
+        let json = json!({ "fieldConfig": { "defaults": { "custom": { "transform": "negative-Y" } },
+            "overrides": [{ "matcher": { "id": "byName", "options": "b" },
+                "properties": [{ "id": "custom.transform", "value": "constant" }] }] } });
+        transformed(&json, &mut data);
+        assert_eq!(data[0].points[1].1, Some(-3.0));
+        assert_eq!(data[1].points[1].1, Some(4.0));
+    }
+
+    #[test]
+    fn a_whole_ring_gauge_and_heat_values_in_their_unit() {
+        let json = json!({ "type": "gauge", "options": { "shape": "circle", "effects": { "barGlow": true } } });
+        let html = render(json, &[series("a", &[50.0])], &[]);
+        assert!(
+            html.contains("stroke-dasharray=\"50 100\"") && html.contains("bar-glow"),
+            "{html}"
+        );
+        let json = json!({ "type": "heatmap", "options": { "cellValues": { "unit": "ms" } } });
+        let html = render(json, &[series("a", &[5.0])], &[]);
+        assert!(html.contains("5 ms"), "{html}");
     }
 }
 

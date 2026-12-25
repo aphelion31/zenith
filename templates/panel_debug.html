@@ -4,6 +4,7 @@
   {% elif !watch.is_empty() %}<ol class="logs" data-debug="{{ watch }}" aria-live="polite"></ol><noscript><p class="nodata">Watching the browser needs script.</p></noscript>
   {% elif let Some(json) = json %}<pre class="scroll" tabindex="0">{{ json }}</pre>
   {% else %}
+  {% if !counters.is_empty() %}<ul class="listing" data-counters="{{ id }}" hidden>{% for (key, label) in counters %}<li>{{ label }}: <strong data-count="{{ key }}">0</strong></li>{% endfor %}</ul>{% endif %}
   <p class="muted">From {{ from }} to {{ to }} UTC. Results: {{ results }}.</p>
   {% if columns.is_empty() %}<p class="nodata">No data for this period</p>{% else %}
   <div class="scroll" role="region" aria-labelledby="{{ id }}-h" tabindex="0">

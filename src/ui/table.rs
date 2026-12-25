@@ -54,6 +54,32 @@ pub(super) struct Cell {
     /// Address of an image cell the browser may load.
     image: Option<String>,
     nested: Option<Nested>,
+    /// Styling another column asks for, as JSON of allowed properties. The script applies it.
+    style: Option<String>,
+    /// The whole value can be opened in a window.
+    inspect: bool,
+}
+
+/// The styling a cell may take from data. Nothing that can load from elsewhere.
+const STYLED: [&str; 6] = [
+    "color",
+    "backgroundColor",
+    "fontWeight",
+    "fontStyle",
+    "textDecoration",
+    "textAlign",
+];
+
+fn allowed_style(written: &str) -> Option<String> {
+    let found: Value = serde_json::from_str(written).ok()?;
+    let kept: serde_json::Map<String, Value> = STYLED
+        .iter()
+        .filter_map(|key| {
+            let value = found[key].as_str().filter(|v| v.len() <= 40 && !v.contains('('));
+            Some(((*key).to_owned(), Value::from(value?)))
+        })
+        .collect();
+    (!kept.is_empty()).then(|| Value::Object(kept).to_string())
 }
 
 /// A table inside a cell.
@@ -169,6 +195,8 @@ fn cell(field: &Field, own: &Options, i: usize, span: (f64, f64)) -> Cell {
         spark: None,
         image: None,
         nested: None,
+        style: None,
+        inspect: false,
     };
     let Some(value) = raw(&field.values, i) else {
         return cell;
@@ -533,6 +561,11 @@ pub fn draw(
                         let value = raw(&field.values, i).unwrap_or_default();
                         cell.links = own.jumps(&field.name, &value, &text, &row_fields(frame, i));
                     }
+                    cell.inspect = own.column.inspect;
+                    if !own.column.style_field.is_empty() {
+                        let from = frame.fields.iter().find(|f| f.name == own.column.style_field);
+                        cell.style = from.and_then(|f| raw(&f.values, i)).and_then(|v| allowed_style(&v));
+                    }
                     Some(cell)
                 })
                 .collect()
@@ -718,5 +751,12 @@ mod tests {
         assert!(!html.contains("javascript:"));
         let hidden = json!({ "fieldConfig": { "defaults": { "custom": { "hidden": true } } } });
         assert!(!render(hidden, &[]).contains(">c</td>"));
+    }
+
+    #[test]
+    fn cell_styles_from_data_keep_only_what_cannot_load_anything() {
+        let kept = allowed_style(r#"{"color":"red","backgroundColor":"url(x)","position":"fixed"}"#);
+        assert_eq!(kept.as_deref(), Some(r#"{"color":"red"}"#));
+        assert_eq!(allowed_style("nonsense"), None);
     }
 }

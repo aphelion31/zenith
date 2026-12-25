@@ -134,6 +134,11 @@ fn specs(kind: &str) -> &'static [Spec] {
         "logstable" => &[
             ("showCopyLogLink", "Link to each line", Input::Flag(true)),
             (
+                "hoverOverflow",
+                "Show a cut line in full under the pointer",
+                Input::Flag(false),
+            ),
+            (
                 "sortOrder",
                 "Order",
                 Input::Choice(&[("Descending", "Newest first"), ("Ascending", "Oldest first")]),
@@ -143,15 +148,20 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("enableLogDetails", "Show all labels of a line", Input::Flag(true)),
             ("allowDownload", "Offer the lines as a file", Input::Flag(false)),
         ],
-        "debug" => &[(
-            "mode",
-            "Show",
-            Input::Choice(&[
-                ("render", "Results"),
-                ("State", "Panel JSON"),
-                ("ThrowError", "A test error"),
-            ]),
-        )],
+        "debug" => &[
+            ("counters.render", "Count renders", Input::Flag(true)),
+            ("counters.dataChanged", "Count changes of data", Input::Flag(true)),
+            ("counters.schemaChanged", "Count changes of columns", Input::Flag(true)),
+            (
+                "mode",
+                "Show",
+                Input::Choice(&[
+                    ("render", "Results"),
+                    ("State", "Panel JSON"),
+                    ("ThrowError", "A test error"),
+                ]),
+            ),
+        ],
         "live" => &[
             ("publish", "Offer to send a message", Input::Flag(false)),
             (
@@ -301,18 +311,31 @@ fn specs(kind: &str) -> &'static [Spec] {
             ),
         ],
         "geomap" => &[
+            ("controls.showAttribution", "Credit the map", Input::Flag(true)),
+            ("view.shared", "Move with the other shared maps", Input::Flag(false)),
+            ("controls.mouseWheelZoom", "The wheel zooms", Input::Flag(true)),
+            ("controls.showMeasure", "Measure between two clicks", Input::Flag(false)),
+            ("controls.showDebug", "Say the middle and zoom", Input::Flag(false)),
+            (
+                "view.dashboardVariable",
+                "Put the view in a variable",
+                Input::Flag(false),
+            ),
+            ("view.dashboardVariableName", "That variable", Input::Text),
+            ("view.noRepeat", "Show the world only once", Input::Flag(false)),
             (
                 "layers",
                 "Layer",
                 Input::Rows(&[
                     (
                         "type",
-                        "Kind: markers, route, heatmap, geojson, dayNight, network or photos",
+                        "Kind: markers, route, heatmap, geojson, dynamic-geojson, last-point-tracker, dayNight, network or photos",
                         Cell::Text,
                     ),
                     ("name", "Name", Cell::Text),
                     ("filterData.options", "Query", Cell::Text),
                     ("config.src", "GeoJSON address, or the column of the photos", Cell::Text),
+                    ("config.idField", "Column that names the GeoJSON features", Cell::Text),
                 ]),
             ),
             ("controls.showZoom", "Zoom buttons", Input::Flag(true)),
@@ -322,6 +345,20 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("view.zoom", "Zoom, 1 shows the world", Input::Decimal),
         ],
         "timeseries" => &[
+            (
+                "fieldConfig.defaults.custom.transform",
+                "Values are drawn",
+                Input::Choice(&[
+                    ("", "As they are"),
+                    ("negative-Y", "Below zero"),
+                    ("constant", "The first value, held"),
+                ]),
+            ),
+            (
+                "legend.enableFacetedFilter",
+                "Filter by label under the chart",
+                Input::Flag(false),
+            ),
             (
                 "fieldConfig.defaults.custom.pointSize",
                 "Point size, 1 to 40",
@@ -459,6 +496,25 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("fieldConfig.defaults.noValue", "Words for a missing value", Input::Text),
         ],
         "barchart" => &[
+            (
+                "fieldConfig.defaults.custom.transform",
+                "Values are drawn",
+                Input::Choice(&[
+                    ("", "As they are"),
+                    ("negative-Y", "Below zero"),
+                    ("constant", "The first value, held"),
+                ]),
+            ),
+            (
+                "fullHighlight",
+                "Mark the whole slot under the pointer",
+                Input::Flag(false),
+            ),
+            (
+                "legend.enableFacetedFilter",
+                "Filter by label under the chart",
+                Input::Flag(false),
+            ),
             ("barRadius", "Roundness of bars, 0 to 0.5", Input::Decimal),
             ("xTickLabelMaxLength", "Longest name under a bar", Input::Number),
             ("xTickLabelSpacing", "Room between names, in pixels", Input::Number),
@@ -586,6 +642,13 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("fieldConfig.defaults.noValue", "Words for a missing value", Input::Text),
         ],
         "gauge" => &[
+            (
+                "shape",
+                "Style",
+                Input::Choice(&[("gauge", "Half ring"), ("circle", "Whole ring")]),
+            ),
+            ("effects.barGlow", "Glow around the bar", Input::Flag(false)),
+            ("effects.centerGlow", "Glow in the middle", Input::Flag(false)),
             (
                 "barShape",
                 "Ends",
@@ -739,7 +802,17 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("fieldConfig.defaults.noValue", "Words for a missing value", Input::Text),
         ],
         "table" => &[
+            (
+                "fieldConfig.defaults.custom.inspect",
+                "Open a cell value in a window",
+                Input::Flag(false),
+            ),
             ("enablePagination", "Pages", Input::Flag(false)),
+            (
+                "fieldConfig.defaults.custom.styleField",
+                "Column whose JSON styles the cells",
+                Input::Text,
+            ),
             ("frameIndex", "Result shown first, from 0", Input::Number),
             ("sortBy.0.displayName", "Sorted by column", Input::Text),
             ("sortBy.0.desc", "Sorted downwards", Input::Flag(false)),
@@ -811,8 +884,24 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("fieldConfig.defaults.decimals", "Decimals", Input::Number),
         ],
         "heatmap" => &[
+            ("cellValues.unit", "Unit of the values in the cells", Input::Text),
+            ("cellValues.decimals", "Decimals in the cells", Input::Number),
+            ("exemplars.color", "Colour of the exemplar marks", Input::Text),
             ("cellRadius", "Roundness of cells", Input::Number),
             ("color.exponent", "Curve of the colours, 1 is even", Input::Decimal),
+            ("tooltip.maxWidth", "Widest tooltip, in pixels", Input::Number),
+            ("tooltip.maxHeight", "Tallest tooltip, in pixels", Input::Number),
+            (
+                "tooltip.yHistogram",
+                "Draw the column in the tooltip",
+                Input::Flag(false),
+            ),
+            ("yAxis.axisWidth", "Width of the names, in pixels", Input::Number),
+            (
+                "rowsFrame.yBucketScale.type",
+                "Row heights by bucket",
+                Input::Choice(&[("", "Even"), ("linear", "By range"), ("log", "By range, logarithmic")]),
+            ),
             ("calculation.yBuckets.value", "Size of a value step", Input::Text),
             (
                 "calculation.yBuckets.scale.type",
@@ -881,6 +970,29 @@ fn specs(kind: &str) -> &'static [Spec] {
             ),
             ("enableLogDetails", "Show all labels of a line", Input::Flag(true)),
             ("showCommonLabels", "Write shared labels once", Input::Flag(false)),
+            (
+                "detailsMode",
+                "Labels of a line open",
+                Input::Choice(&[("inline", "Under it"), ("sidebar", "At the side")]),
+            ),
+            (
+                "syntaxHighlighting",
+                "Highlight numbers, words in quotes and names",
+                Input::Flag(false),
+            ),
+            ("showFieldSelector", "Choose the fields shown", Input::Flag(false)),
+            ("displayedFields", "Fields shown in place of the line", Input::List),
+            ("unwrappedColumns", "Line the fields up in columns", Input::Flag(false)),
+            (
+                "enableInfiniteScrolling",
+                "Load older lines while scrolling",
+                Input::Flag(false),
+            ),
+            (
+                "timestampResolution",
+                "Times",
+                Input::Choice(&[("ms", "To the millisecond"), ("ns", "To the nanosecond")]),
+            ),
             ("showLevel", "Write the level", Input::Flag(true)),
             (
                 "fontSize",
@@ -910,6 +1022,16 @@ fn specs(kind: &str) -> &'static [Spec] {
             ),
         ],
         "nodeGraph" => &[
+            (
+                "nodes.arcs",
+                "Arc",
+                Input::Rows(&[("field", "Column", Cell::Text), ("color", "Colour", Cell::Text)]),
+            ),
+            (
+                "zoomMode",
+                "The wheel zooms",
+                Input::Choice(&[("cooperative", "With Ctrl held"), ("greedy", "Always")]),
+            ),
             ("nodes.mainStatUnit", "Unit of the first number", Input::Text),
             ("nodes.secondaryStatUnit", "Unit of the second number", Input::Text),
             (

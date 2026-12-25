@@ -130,6 +130,10 @@ pub struct Style {
     pub label_length: Option<usize>,
     pub label_spacing: Option<usize>,
     pub bar_radius: f64,
+    /// The whole slot under the pointer is marked.
+    pub full_highlight: bool,
+    /// `negative-Y`, `constant` or empty.
+    pub transform: &'static str,
     /// Where bars sit around their time: before it (-1), on it (0) or after it (1).
     pub bar_alignment: f64,
     /// The area under a line fades out.
@@ -216,6 +220,12 @@ impl Style {
                 .as_u64()
                 .filter(|n| *n > 0)
                 .map(|n| n.min(1000) as usize),
+            transform: match custom["transform"].as_str() {
+                Some("negative-Y") => "negative-Y",
+                Some("constant") => "constant",
+                _ => "",
+            },
+            full_highlight: panel["options"]["fullHighlight"] == true,
             bar_radius: panel["options"]["barRadius"]
                 .as_f64()
                 .map_or(0.0, |r| r.clamp(0.0, 0.5)),
@@ -239,6 +249,9 @@ pub struct Look {
     /// The round gauge: ends, thickness in fifths, mark at the value, where its fill starts and the
     /// pieces it is cut into.
     pub rounded: bool,
+    /// A whole ring, and what shines around it.
+    pub circle: bool,
+    pub glow: &'static str,
     pub thickness: Option<u8>,
     pub marker: bool,
     pub neutral: Option<f64>,
@@ -318,6 +331,16 @@ impl Look {
             },
             wide: options["wideLayout"] == true,
             rounded: options["barShape"] == "rounded",
+            circle: options["shape"] == "circle",
+            glow: match (
+                options["effects"]["barGlow"] == true,
+                options["effects"]["centerGlow"] == true,
+            ) {
+                (true, true) => " bar-glow center-glow",
+                (true, false) => " bar-glow",
+                (false, true) => " center-glow",
+                (false, false) => "",
+            },
             thickness: options["barWidthFactor"]
                 .as_f64()
                 .map(|f| (f.clamp(0.1, 1.0) * 5.0).round().max(1.0) as u8),
@@ -390,6 +413,9 @@ impl Look {
 pub struct Column {
     pub hidden: bool,
     pub filterable: bool,
+    /// The column whose JSON styles the cells.
+    pub style_field: String,
+    pub inspect: bool,
     pub width: Option<u64>,
     pub align: String,
     /// The cell type: colour, gauge or JSON.
@@ -405,6 +431,8 @@ impl Column {
         Self {
             hidden: custom["hidden"] == true,
             filterable: custom["filterable"] == true,
+            style_field: word(&custom["styleField"]),
+            inspect: custom["inspect"] == true,
             width: custom["width"].as_u64().filter(|w| (1..=2000).contains(w)),
             align: word(&custom["align"]),
             kind: word(match &custom["cellOptions"]["type"] {
@@ -458,7 +486,7 @@ fn hashed(text: &str) -> &'static str {
 const TONES: [&str; 4] = ["tone-0", "tone-1", "tone-2", "tone-3"];
 
 /// The class closest to a colour name.
-fn tone(color: &str) -> &'static str {
+pub(super) fn tone(color: &str) -> &'static str {
     let level = Level::of(color, Level::Plain);
     if level != Level::Plain {
         return level.class();

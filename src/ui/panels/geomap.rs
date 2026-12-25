@@ -58,6 +58,17 @@ struct View<'a> {
     zoom: bool,
     /// How many kilometres the saved view is wide at its middle.
     wide: Option<u32>,
+    /// The wheel zooms, two clicks measure.
+    wheel: bool,
+    measure: bool,
+    /// The middle and zoom of the saved view, for those who ask to see them.
+    debug: Option<String>,
+    /// The dashboard variable the view's bounds can be put in.
+    variable: Option<&'a str>,
+    /// Moves together with the other maps that share their view.
+    shared: bool,
+    /// The world continues east and west of itself.
+    repeat: bool,
     /// Empty without a tile address, then the outline that ships with Zenith is drawn.
     tiles: Vec<Tile>,
     /// Where the script asks for more tiles as the view moves.
@@ -67,6 +78,7 @@ struct View<'a> {
     shapes: Vec<String>,
     links: String,
     photos: Vec<geolayers::Photo>,
+    areas: Vec<geolayers::Area>,
     credit: &'a str,
 }
 
@@ -224,6 +236,7 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
     let mut shapes = Vec::new();
     let mut links = String::new();
     let mut photos = Vec::new();
+    let mut areas = Vec::new();
     for (i, layer) in chosen.iter().take(MAX_LAYERS).enumerate() {
         match layer["type"].as_str().unwrap_or_default() {
             // The night at the end of the range.
@@ -251,6 +264,20 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
                 }
                 continue;
             }
+            "dynamic-geojson" => {
+                let src = layer["config"]["src"].as_str().unwrap_or_default();
+                let column = layer["config"]["idField"]
+                    .as_str()
+                    .filter(|c| !c.is_empty())
+                    .unwrap_or("id");
+                areas = geolayers::areas(panel, &panel.json["__geojson"][src], column, &options, project);
+                if areas.is_empty() {
+                    notes.push(
+                        "A GeoJSON layer could not be read. It takes an http or https address of a public host.".into(),
+                    );
+                }
+                continue;
+            }
             "photos" => {
                 let column = layer["config"]["src"]
                     .as_str()
@@ -267,8 +294,12 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         let before = found.len();
         lost += places(panel, &options, layer, i % 4, &mut found);
         found[before..].iter_mut().for_each(|p| p.y = project(p.lat));
+        // Only where it was last.
+        if layer["type"] == "last-point-tracker" && found.len() > before + 1 {
+            found.drain(before..found.len() - 1);
+        }
         match layer["type"].as_str().unwrap_or("markers") {
-            "markers" | "heatmap" | "network" => {}
+            "markers" | "heatmap" | "network" | "last-point-tracker" => {}
             "route" => {
                 let path: Vec<String> = found[before..]
                     .iter()
@@ -310,6 +341,16 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
     let (left, top) = (lon - width / 2.0, middle - width / 4.0);
     View {
         tiles: base.map_or_else(Vec::new, |base| tiles(base, zoom, left, top, width)),
+        wheel: panel.json["options"]["controls"]["mouseWheelZoom"] != false,
+        measure: panel.json["options"]["controls"]["showMeasure"] == true,
+        debug: (panel.json["options"]["controls"]["showDebug"] == true)
+            .then(|| format!("Middle {lat:.4}, {lon:.4}. Zoom {zoom:.2}.")),
+        variable: (view["dashboardVariable"] == true)
+            .then(|| view["dashboardVariableName"].as_str())
+            .flatten()
+            .filter(|n| !n.is_empty()),
+        repeat: view["noRepeat"] != true,
+        shared: view["shared"] == true,
         tile_base: base.unwrap_or_default(),
         zoom: panel.json["options"]["controls"]["showZoom"] != false,
         wide: (panel.json["options"]["controls"]["showScale"] == true)
@@ -318,7 +359,11 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         shapes,
         links,
         photos,
-        credit: panel.json["__tiles"]["credit"].as_str().unwrap_or_default(),
+        areas,
+        credit: panel.json["__tiles"]["credit"]
+            .as_str()
+            .filter(|_| panel.json["options"]["controls"]["showAttribution"] != false)
+            .unwrap_or_default(),
         id: panel.id,
         title: panel.title,
         land: LAND,
@@ -426,5 +471,16 @@ mod tests {
         for part in ["class=\"route", "spot", "Layer type fog", "data-zoom"] {
             assert!(html.contains(part), "missing {part} in {html}");
         }
+    }
+
+    #[test]
+    fn map_controls_reach_the_page() {
+        let json = json!({ "options": { "controls": { "showMeasure": true, "showDebug": true, "mouseWheelZoom": false },
+            "view": { "dashboardVariable": true, "dashboardVariableName": "area" } } });
+        let html = crate::ui::panels::xychart::tests::drawn(draw, json["options"].clone(), vec![]);
+        for part in ["data-measure", "Zoom 1.00", "data-view-variable=\"area\""] {
+            assert!(html.contains(part), "missing {part} in {html}");
+        }
+        assert!(!html.contains("data-wheel"), "{html}");
     }
 }

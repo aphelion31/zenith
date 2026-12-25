@@ -20,7 +20,7 @@ struct Node {
     second: String,
     tint: &'static str,
     /// (series style, length, start) of each share around the circle, out of 100.
-    arcs: Vec<(usize, f64, f64)>,
+    arcs: Vec<(usize, f64, f64, &'static str)>,
     /// The shares as text.
     shares: String,
     x: usize,
@@ -40,6 +40,8 @@ struct Edge {
 #[derive(Template)]
 #[template(path = "panel_nodegraph.html")]
 struct View<'a> {
+    /// How the wheel zooms: `cooperative` with a key held, `greedy` always.
+    wheel: &'static str,
     id: &'a str,
     title: &'a str,
     nodes: Vec<Node>,
@@ -172,7 +174,12 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
             for (n, field) in arcs.enumerate() {
                 let share = columns::number(frame, &field.name, i).unwrap_or(0.0).clamp(0.0, 1.0) * 100.0;
                 let share = share.min(100.0 - used);
-                found.arcs.push((n % 4, share, used));
+                let colored = panel.json["options"]["nodes"]["arcs"].as_array().into_iter().flatten();
+                let tone = colored
+                    .into_iter()
+                    .find(|a| a["field"] == field.name.as_str())
+                    .map_or("", |a| tint(&a["color"]));
+                found.arcs.push((n % 4, share, used, tone));
                 shares.push(format!("{} {share:.0}%", field.name.trim_start_matches("arc__")));
                 used += share;
             }
@@ -242,6 +249,10 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         })
         .collect();
     View {
+        wheel: match panel.json["options"]["zoomMode"] == "greedy" {
+            true => "greedy",
+            false => "cooperative",
+        },
         id: panel.id,
         title: panel.title,
         width: nodes.iter().map(|n| n.x + 120).max().unwrap_or(0),
