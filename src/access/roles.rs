@@ -771,7 +771,7 @@ async fn roles_by_id(me: Session, pool: PgPool, holder: Holder, by: RoleSearch) 
     let mut found = HashMap::new();
     for id in ids {
         let roles = Json(holder.roles(&mut db, me.org_id, id).await?);
-        found.insert(id, without_hidden(roles, by.include_hidden).0);
+        found.insert(id, without_hidden(roles, by.include_hidden, me.org_role == "Admin").0);
     }
     Ok(Json(json!(found)))
 }
