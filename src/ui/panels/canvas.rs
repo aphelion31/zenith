@@ -506,7 +506,7 @@ mod tests {
             { "type": "text", "placement": { "left": 10, "top": 5, "width": 20, "height": 10 } }] }]);
         let html = drawn(draw, json!({ "root": { "elements": elements } }), vec![]);
         assert!(
-            html.contains("x=\"120\" y=\"60\"") && html.contains("data-zoom"),
+            html.contains("x=\"120\" y=\"60\"") && !html.contains("data-zoom"),
             "{html}"
         );
     }
@@ -529,7 +529,7 @@ mod tests {
         assert!(html.contains("viewBox=\"0 0 181 81\""), "{html}");
         assert!(html.contains(">7.5</text>") && html.contains("No data") && html.contains("&#60;Pumps&#62;"));
         assert_eq!(html.matches("<ellipse").count(), 1);
-        assert_eq!(html.matches("<line").count(), 1);
+        assert_eq!(html.matches("class=\"link-line\"").count(), 1);
         assert!(drawn(draw, json!({}), vec![]).contains("No elements yet"));
         let many = vec![json!({ "type": "text" }); MAX_ELEMENTS + 1];
         assert!(drawn(draw, json!({ "root": { "elements": many } }), vec![]).contains("first 100 elements"));
