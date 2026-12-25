@@ -1,6 +1,7 @@
 //! What a panel says about its numbers: the reducer, thresholds, value mappings and bounds.
 //! Dependencies: serde_json, regex. Main: `Options::read`. Side effects: None.
 
+use crate::data::reducers;
 use std::borrow::Cow;
 
 use regex::{Regex, RegexBuilder};
@@ -1000,52 +1001,16 @@ fn matches_field(matcher: &Value, name: &str, kind: &str, ref_id: &str) -> bool 
     }
 }
 
-/// The word for a reducer, `None` for the latest value.
-pub fn label(calc: &str) -> Option<&'static str> {
-    Some(match calc {
-        "first" | "firstNotNull" => "First",
-        "min" => "Lowest",
-        "max" => "Highest",
-        "mean" => "Mean",
-        "median" => "Median",
-        "sum" => "Sum",
-        "count" => "Count",
-        "range" => "Range",
-        "diff" | "delta" => "Change",
-        _ => return None,
-    })
-}
+pub(crate) use crate::data::reducers::label;
 
 /// `calc` applied to a series, the latest known value for a name Zenith does not know.
 pub fn reduce(calc: &str, values: &[Option<f64>]) -> Option<f64> {
-    let known: Vec<f64> = values.iter().copied().flatten().collect();
-    let (first, last) = (*known.first()?, *known.last()?);
-    let low = known.iter().copied().fold(f64::INFINITY, f64::min);
-    let high = known.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-    let sum: f64 = known.iter().sum();
-    Some(match calc {
-        "last" => return values.last().copied().flatten(),
-        "first" => return values.first().copied().flatten(),
-        "firstNotNull" => first,
-        "min" => low,
-        "max" => high,
-        "mean" => sum / known.len() as f64,
-        "median" => {
-            let mut sorted = known.clone();
-            sorted.sort_by(f64::total_cmp);
-            let middle = sorted.len() / 2;
-            if sorted.len().is_multiple_of(2) {
-                (sorted[middle - 1] + sorted[middle]) / 2.0
-            } else {
-                sorted[middle]
-            }
-        }
-        "sum" => sum,
-        "count" => known.len() as f64,
-        "range" => high - low,
-        "diff" | "delta" => last - first,
-        _ => last,
-    })
+    // A series without one reading says nothing, not even how many it lacks.
+    values.iter().copied().flatten().next()?;
+    match reducers::apply(calc, values) {
+        Some(found) => found,
+        None => values.iter().copied().flatten().last(),
+    }
 }
 
 #[cfg(test)]

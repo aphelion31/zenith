@@ -10,6 +10,7 @@ use chrono::DateTime;
 use regex::Regex;
 use serde_json::{Value, json};
 
+use super::reducers;
 use crate::frame::{Field, Frame, Labels, Values};
 
 mod config;
@@ -390,28 +391,40 @@ fn regex(pattern: &str) -> Result<Regex, String> {
 }
 
 fn reducer(name: &str, cells: &[Value]) -> Result<Value, String> {
-    let known = || cells.iter().filter_map(Value::as_f64);
-    let some = |v: Option<f64>| json!(v);
+    // These keep the cells themselves, which need not be numbers.
+    let unique = || {
+        let mut out: Vec<&Value> = Vec::new();
+        for cell in cells {
+            if !out.contains(&cell) {
+                out.push(cell);
+            }
+        }
+        out
+    };
     Ok(match name {
-        "sum" => json!(known().sum::<f64>()),
-        "min" => some(known().reduce(f64::min)),
-        "max" => some(known().reduce(f64::max)),
-        "mean" => {
-            let count = known().count();
-            some((count > 0).then(|| known().sum::<f64>() / count as f64))
-        }
-        "median" => {
-            let mut sorted: Vec<f64> = known().collect();
-            sorted.sort_by(f64::total_cmp);
-            let n = sorted.len();
-            some((n > 0).then(|| (sorted[(n - 1) / 2] + sorted[n / 2]) / 2.0))
-        }
-        "count" => json!(cells.len() as f64),
         "first" => cells.first().cloned().unwrap_or_default(),
         "last" => cells.last().cloned().unwrap_or_default(),
         "firstNotNull" => cells.iter().find(|c| !c.is_null()).cloned().unwrap_or_default(),
         "lastNotNull" => cells.iter().rev().find(|c| !c.is_null()).cloned().unwrap_or_default(),
-        other => return Err(format!("Unknown reducer '{other}'")),
+        "count" => json!(cells.len() as f64),
+        "allValues" => json!(cells),
+        "uniqueValues" => json!(unique()),
+        "distinctCount" => json!(unique().iter().filter(|c| !c.is_null()).count() as f64),
+        "changeCount" => {
+            let known: Vec<&Value> = cells.iter().filter(|c| !c.is_null()).collect();
+            json!(known.windows(2).filter(|w| w[0] != w[1]).count() as f64)
+        }
+        "allIsNull" => json!(cells.iter().all(Value::is_null)),
+        "allIsZero" => {
+            let known = || cells.iter().filter(|c| !c.is_null());
+            json!(known().next().is_some() && known().all(|c| c.as_f64() == Some(0.0)))
+        }
+        _ => {
+            let values: Vec<Option<f64>> = cells.iter().map(Value::as_f64).collect();
+            let found = reducers::apply(name, &values).ok_or_else(|| format!("Unknown reducer '{name}'"))?;
+            // A sum over nothing is zero.
+            json!(found.or_else(|| (name == "sum").then_some(0.0)))
+        }
     })
 }
 
@@ -619,7 +632,12 @@ fn reduce(frames: Vec<Frame>, options: &Value) -> Result<Vec<Frame>, String> {
                         fields.push(like(field, &[last]));
                     } else if numeric(&field) {
                         for name in &reducers {
-                            let mut out = like(field, &[reducer(name, &cells(field))?]);
+                            let value = reducer(name, &cells(field))?;
+                            let mut out = like(field, std::slice::from_ref(&value));
+                            // Yes, no and lists do not fit a column of numbers.
+                            if value.is_boolean() || value.is_array() {
+                                out.values = mixed(&[value]);
+                            }
                             if reducers.len() > 1 {
                                 out.name = format!("{} ({name})", field.name);
                             }
