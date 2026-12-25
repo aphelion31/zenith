@@ -805,3 +805,5 @@ dialog.inspect pre { max-height: 60vh; overflow: auto; white-space: pre-wrap; }
 .code-mapped { display: flex; gap: 0.5rem; align-items: flex-start; }
 .code-mapped > :first-child { flex: 1; min-width: 0; }
 .code-map { flex: 0 0 5rem; overflow: hidden; font-size: 2px; line-height: 1.4; }
+.track-bar.overview { width: 100%; height: 3rem; }
+.overview .chosen { fill: var(--muted); }

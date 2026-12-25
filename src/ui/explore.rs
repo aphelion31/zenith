@@ -35,7 +35,9 @@ use crate::{
 };
 
 mod asked;
+mod inspect;
 mod stream;
+pub(in crate::ui) mod traces;
 
 pub(super) use asked::{Asked, text_of};
 use asked::{offered, says};
@@ -83,6 +85,7 @@ pub fn router() -> Router<AppState> {
         .route("/explore/metrics", get(metrics))
         .route("/explore/panel/{uid}/{panel}", get(of_panel))
         .route("/explore/download", get(download))
+        .route("/explore/inspect", get(inspect::handle))
         .route("/explore/stream", get(stream::handle))
 }
 
@@ -224,6 +227,8 @@ struct Pane {
     quick: Vec<(String, String, bool)>,
     /// (label, address) of the files of the shown log lines.
     downloads: Vec<(&'static str, String)>,
+    /// Where the inspector of this run is.
+    inspect: Option<String>,
     /// The zone its times are shown in, the browser's own when nobody named one.
     zone: Option<&'static str>,
     bad_time: bool,
@@ -367,7 +372,8 @@ async fn pane(on: &Common<'_>, mut asked: Asked, at: usize) -> Result<(Pane, Ask
     let mut result = None;
     let mut silent = false;
     if let Some(source) = source.as_ref().filter(|_| run) {
-        let panel = narrowed(&asked, source, &on.scopes);
+        let mut panel = narrowed(&asked, source, &on.scopes);
+        traces::ask(&mut panel, &asked, on.params, at);
         silent = panel["targets"].as_array().is_none_or(Vec::is_empty);
         if streams(on.pool, on.me, &asked, source).await? {
             stream = Some(stream::address(on.base, &asked, time.range, 0, 20));
@@ -466,6 +472,7 @@ async fn pane(on: &Common<'_>, mut asked: Asked, at: usize) -> Result<(Pane, Ask
         stream,
         quick,
         downloads,
+        inspect: inspect::address(on.base, &asked, at, ran),
         zone,
         bad_time: time.bad,
     };

@@ -3024,3 +3024,40 @@ Choose an uploaded picture	选择已上传的图片
 Use the address in the box	使用框中的地址
 Uploaded pictures	已上传的图片
 About this panel	关于此面板
+Inspect this run	检查本次运行
+Inspect a run | Zenith	检查运行 | Zenith
+Inspect a run	检查运行
+Time of the run	运行耗时
+Frames	数据帧
+{} frames, {} rows	{} 个数据帧，{} 行
+Errors	错误
+The run had no errors.	本次运行没有错误。
+Raw request	原始请求
+Raw answer	原始响应
+Panel data	面板数据
+Data	数据
+CSV for Excel	Excel 用 CSV
+Only the first 1000 rows are shown, the file holds them all.	仅显示前 1000 行，文件包含全部。
+Started {}, took {} ms, {} spans	开始于 {}，耗时 {} ms，{} 个跨度
+Overview of the trace	链路概览
+Service	服务
+Span name	跨度名称
+From, ms	起点，ms
+To, ms	终点，ms
+Only matches	仅匹配项
+Filter spans	筛选跨度
+Node graph of the trace	链路节点图
+Service graph	服务图
+Previous match	上一个匹配
+Next match	下一个匹配
+Show values as stored	显示原始值
+Show formatted values	显示格式化值
+Show each frame apart	分别显示各数据帧
+Join series by time	按时间合并序列
+Panel data as JSON	面板数据 JSON
+Data frames as JSON	数据帧 JSON
+Trace as Jaeger	链路 (Jaeger)
+Trace as Zipkin	链路 (Zipkin)
+Trace as OTLP	链路 (OTLP)
+Log lines as text	日志行文本
+Joined by time	按时间合并

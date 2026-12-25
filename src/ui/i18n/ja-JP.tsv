@@ -3024,3 +3024,40 @@ Choose an uploaded picture	アップロード済みの画像を選ぶ
 Use the address in the box	入力欄のアドレスを使う
 Uploaded pictures	アップロードした画像
 About this panel	このパネルについて
+Inspect this run	この実行を調べる
+Inspect a run | Zenith	実行を調べる | Zenith
+Inspect a run	実行を調べる
+Time of the run	実行時間
+Frames	フレーム
+{} frames, {} rows	{} フレーム、{} 行
+Errors	エラー
+The run had no errors.	この実行にエラーはありません。
+Raw request	生のリクエスト
+Raw answer	生の応答
+Panel data	パネルのデータ
+Data	データ
+CSV for Excel	Excel 用 CSV
+Only the first 1000 rows are shown, the file holds them all.	最初の 1000 行のみ表示しています。ファイルには全行があります。
+Started {}, took {} ms, {} spans	開始 {}、所要 {} ms、{} スパン
+Overview of the trace	トレースの概要
+Service	サービス
+Span name	スパン名
+From, ms	開始、ms
+To, ms	終了、ms
+Only matches	一致のみ
+Filter spans	スパンを絞り込む
+Node graph of the trace	トレースのノードグラフ
+Service graph	サービスグラフ
+Previous match	前の一致
+Next match	次の一致
+Show values as stored	保存されたままの値を表示
+Show formatted values	整形した値を表示
+Show each frame apart	フレームごとに表示
+Join series by time	時刻で系列を結合
+Panel data as JSON	パネルのデータ (JSON)
+Data frames as JSON	データフレーム (JSON)
+Trace as Jaeger	トレース (Jaeger)
+Trace as Zipkin	トレース (Zipkin)
+Trace as OTLP	トレース (OTLP)
+Log lines as text	ログ行 (テキスト)
+Joined by time	時刻で結合

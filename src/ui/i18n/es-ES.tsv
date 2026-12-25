@@ -3032,3 +3032,40 @@ Choose an uploaded picture	Elegir una imagen subida
 Use the address in the box	Usar la dirección del cuadro
 Uploaded pictures	Imágenes subidas
 About this panel	Acerca de este panel
+Inspect this run	Inspeccionar esta ejecución
+Inspect a run | Zenith	Inspeccionar una ejecución | Zenith
+Inspect a run	Inspeccionar una ejecución
+Time of the run	Duración de la ejecución
+Frames	Marcos
+{} frames, {} rows	{} marcos, {} filas
+Errors	Errores
+The run had no errors.	La ejecución no tuvo errores.
+Raw request	Petición sin procesar
+Raw answer	Respuesta sin procesar
+Panel data	Datos del panel
+Data	Datos
+CSV for Excel	CSV para Excel
+Only the first 1000 rows are shown, the file holds them all.	Solo se muestran las primeras 1000 filas, el archivo las contiene todas.
+Started {}, took {} ms, {} spans	Inicio {}, duró {} ms, {} spans
+Overview of the trace	Vista general de la traza
+Service	Servicio
+Span name	Nombre del span
+From, ms	Desde, ms
+To, ms	Hasta, ms
+Only matches	Solo coincidencias
+Filter spans	Filtrar spans
+Node graph of the trace	Grafo de nodos de la traza
+Service graph	Grafo de servicios
+Previous match	Coincidencia anterior
+Next match	Coincidencia siguiente
+Show values as stored	Mostrar valores tal como se guardan
+Show formatted values	Mostrar valores formateados
+Show each frame apart	Mostrar cada marco por separado
+Join series by time	Unir series por tiempo
+Panel data as JSON	Datos del panel como JSON
+Data frames as JSON	Marcos de datos como JSON
+Trace as Jaeger	Traza como Jaeger
+Trace as Zipkin	Traza como Zipkin
+Trace as OTLP	Traza como OTLP
+Log lines as text	Líneas de log como texto
+Joined by time	Unidas por tiempo

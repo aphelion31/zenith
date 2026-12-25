@@ -40,11 +40,15 @@ struct Span {
     beside: String,
     /// Its row in the result.
     row: usize,
+    /// Its place among the matches, and how many there are.
+    nth: Option<(usize, usize)>,
 }
 
 #[derive(Template)]
 #[template(path = "panel_traces.html")]
 struct View<'a> {
+    /// What Explore adds above the waterfall.
+    above: String,
     id: &'a str,
     title: &'a str,
     spans: Vec<Span>,
@@ -177,6 +181,7 @@ fn spans(frame: &Frame) -> Vec<Span> {
             links: Vec::new(),
             beside: String::new(),
             row: i,
+            nth: None,
             matched: false,
         });
     }
@@ -187,6 +192,13 @@ fn spans(frame: &Frame) -> Vec<Span> {
 fn filtered(mut spans: Vec<Span>, filter: &Value) -> Vec<Span> {
     let part = |key: &str| filter[key].as_str().unwrap_or_default().to_lowercase();
     let (service, name, query) = (part("serviceName"), part("spanName"), part("query"));
+    // The part of the trace chosen on the overview, in milliseconds from its start.
+    if let Some(from) = filter["from"].as_f64() {
+        spans.retain(|s| s.start + s.duration >= from);
+    }
+    if let Some(to) = filter["to"].as_f64() {
+        spans.retain(|s| s.start <= to);
+    }
     if filter["criticalPathOnly"] == true {
         spans.retain(|s| s.critical);
     }
@@ -239,8 +251,24 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
             span.links = follow.span(ref_id, frame, span.row, (&name, total));
         }
     }
-    let spans = filtered(spans, &panel.json["options"]["spanFilters"]);
+    let explore = &panel.json["__explore"];
+    let above = match frame {
+        Some(frame) if !explore.is_null() => crate::ui::explore::traces::above(panel, frame, explore)?,
+        _ => String::new(),
+    };
+    if let Some(frame) = frame.filter(|_| !explore.is_null()) {
+        for span in &mut spans {
+            let links = crate::ui::explore::traces::linked(frame, span.row, explore);
+            span.links.extend(links);
+        }
+    }
+    let mut spans = filtered(spans, &panel.json["options"]["spanFilters"]);
+    let matches = spans.iter().filter(|s| s.matched).count();
+    for (n, span) in spans.iter_mut().filter(|s| s.matched).enumerate() {
+        span.nth = Some((n, matches));
+    }
     View {
+        above,
         id: panel.id,
         title: panel.title,
         total: number(total),

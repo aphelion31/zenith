@@ -3032,3 +3032,40 @@ Choose an uploaded picture	Escolher uma imagem enviada
 Use the address in the box	Usar o endereço da caixa
 Uploaded pictures	Imagens enviadas
 About this panel	Sobre este painel
+Inspect this run	Inspecionar esta execução
+Inspect a run | Zenith	Inspecionar uma execução | Zenith
+Inspect a run	Inspecionar uma execução
+Time of the run	Duração da execução
+Frames	Quadros
+{} frames, {} rows	{} quadros, {} linhas
+Errors	Erros
+The run had no errors.	A execução não teve erros.
+Raw request	Requisição bruta
+Raw answer	Resposta bruta
+Panel data	Dados do painel
+Data	Dados
+CSV for Excel	CSV para Excel
+Only the first 1000 rows are shown, the file holds them all.	Só as primeiras 1000 linhas são mostradas, o arquivo tem todas.
+Started {}, took {} ms, {} spans	Início {}, durou {} ms, {} spans
+Overview of the trace	Visão geral do trace
+Service	Serviço
+Span name	Nome do span
+From, ms	De, ms
+To, ms	Até, ms
+Only matches	Só correspondências
+Filter spans	Filtrar spans
+Node graph of the trace	Grafo de nós do trace
+Service graph	Grafo de serviços
+Previous match	Correspondência anterior
+Next match	Próxima correspondência
+Show values as stored	Mostrar valores como armazenados
+Show formatted values	Mostrar valores formatados
+Show each frame apart	Mostrar cada quadro separado
+Join series by time	Unir séries por tempo
+Panel data as JSON	Dados do painel em JSON
+Data frames as JSON	Quadros de dados em JSON
+Trace as Jaeger	Trace em Jaeger
+Trace as Zipkin	Trace em Zipkin
+Trace as OTLP	Trace em OTLP
+Log lines as text	Linhas de log em texto
+Joined by time	Unidas por tempo

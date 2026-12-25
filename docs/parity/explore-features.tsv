@@ -14,16 +14,16 @@ page	short link with absolute times	done
 page	open the queries of a dashboard panel	done	
 page	add to a dashboard	done	
 page	add to a notebook	done	
-inspector	statistics of the run	todo	
-inspector	raw request and answer	todo	
-inspector	data as JSON, panel data and frames	todo	
-inspector	data as a table, frame by frame	todo	
-inspector	series joined by time	todo	
-inspector	formatted values on and off	todo	
-inspector	CSV file, also for Excel	todo	
-inspector	errors of the run	todo	errors stand above the result today
-inspector	log lines as a text file	todo	offered above the result, not from the inspector
-inspector	trace as a file (Jaeger, Zipkin, OTLP)	todo	
+inspector	statistics of the run	done	test the_inspector_shows_statistics_requests_json_tables_and_files
+inspector	raw request and answer	done	test the_inspector_shows_statistics_requests_json_tables_and_files
+inspector	data as JSON, panel data and frames	done	test the_inspector_shows_statistics_requests_json_tables_and_files
+inspector	data as a table, frame by frame	done	test the_inspector_shows_statistics_requests_json_tables_and_files
+inspector	series joined by time	done	test the_inspector_shows_statistics_requests_json_tables_and_files
+inspector	formatted values on and off	done	test the_inspector_shows_statistics_requests_json_tables_and_files
+inspector	CSV file, also for Excel	done	test the_inspector_shows_statistics_requests_json_tables_and_files
+inspector	errors of the run	done	test the_inspector_shows_statistics_requests_json_tables_and_files
+inspector	log lines as a text file	done	test the_inspector_shows_statistics_requests_json_tables_and_files
+inspector	trace as a file (Jaeger, Zipkin, OTLP)	done	test a_trace_has_a_header_overview_filters_matches_graphs_and_files
 history	run a query again	done	
 history	comment on a query	done	the_history_page_finds_comments_shares_saves_and_forgets
 history	copy the text of a query	todo	built, not tried in a browser yet
@@ -63,11 +63,11 @@ logs	link to a line	todo
 logs	live tail with pause, clear and stop	todo	
 logs	sample lines under a metric query (Loki)	todo	
 logs	keep labels when the source changes to logs	todo	
-traces	header with name, start, duration, services	todo	number of spans and duration are shown
-traces	overview strip to choose a part of the trace	todo	
-traces	attributes, events and links of a span	todo	attributes and events are shown, not checked against the docs
-traces	span filters on the page	todo	panel option, no control on the page
-traces	previous and next match	todo	
-traces	node graph of the trace	todo	the panel kind exists, Explore does not offer it
-traces	service graph	todo	
+traces	header with name, start, duration, services	done	test a_trace_has_a_header_overview_filters_matches_graphs_and_files
+traces	overview strip to choose a part of the trace	done	test a_trace_has_a_header_overview_filters_matches_graphs_and_files
+traces	attributes, events and links of a span	done	test a_trace_has_a_header_overview_filters_matches_graphs_and_files
+traces	span filters on the page	done	test a_trace_has_a_header_overview_filters_matches_graphs_and_files
+traces	previous and next match	done	test a_trace_has_a_header_overview_filters_matches_graphs_and_files
+traces	node graph of the trace	done	test a_trace_has_a_header_overview_filters_matches_graphs_and_files
+traces	service graph	done	test a_trace_has_a_header_overview_filters_matches_graphs_and_files
 correlations	create one from a result	done	

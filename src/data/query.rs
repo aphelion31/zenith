@@ -210,6 +210,11 @@ async fn annotations(pool: &PgPool, me: &Session, query: &Value, range: Range) -
     Ok(vec![Frame::new("annotations", fields)])
 }
 
+/// A frame as `/api/ds/query` answers it.
+pub(crate) fn wire_frame(frame: &Frame, ref_id: &str) -> Value {
+    wire(frame, ref_id, false)
+}
+
 fn wire(frame: &Frame, ref_id: &str, logs: bool) -> Value {
     let logs = logs.then(|| dataplane::logs(frame, ref_id)).flatten();
     logs.unwrap_or_else(|| frame.to_json(ref_id))

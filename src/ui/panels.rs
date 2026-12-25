@@ -49,6 +49,9 @@ mod statushistory;
 mod textrows;
 pub(in crate::ui) mod tiles;
 mod traces;
+
+pub(in crate::ui) use columns::{number as cell_number, text as cell_text};
+pub(in crate::ui) use nodegraph::draw as node_graph;
 mod trend;
 mod vector;
 mod xychart;
