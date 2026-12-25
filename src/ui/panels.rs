@@ -27,6 +27,7 @@ mod alertlist;
 mod annolist;
 mod candlestick;
 mod canvas;
+mod canvas_style;
 mod columns;
 mod dashlist;
 mod debug;
@@ -34,6 +35,7 @@ pub(in crate::ui) mod fields;
 mod flamegraph;
 pub(in crate::ui) mod geolayers;
 pub(in crate::ui) mod geomap;
+mod geomap_style;
 mod listing;
 mod live;
 mod logstable;
@@ -42,7 +44,9 @@ mod news;
 mod nodegraph;
 mod plot;
 pub(in crate::ui) mod standard;
+mod standard_look;
 mod statushistory;
+mod textrows;
 pub(in crate::ui) mod tiles;
 mod traces;
 mod trend;
@@ -1989,6 +1993,7 @@ pub fn draws(kind: &str) -> bool {
 pub fn draw(panel: &Panel) -> askama::Result<String> {
     let kind = panel.json["type"].as_str().unwrap_or_default();
     match kind {
+        "text" => return textrows::draw(panel),
         "logstable" => return logstable::draw(panel),
         "debug" => return debug::draw(panel),
         "status-history" => return statushistory::draw(panel),

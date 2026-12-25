@@ -247,48 +247,6 @@ fn links(stored: &Value) -> Vec<(String, String, bool)> {
         .collect()
 }
 
-fn actions_text(stored: &Value) -> String {
-    let line = |action: &Value| {
-        let kind = if action["type"] == "infinity" {
-            "infinity"
-        } else {
-            "fetch"
-        };
-        let part = |v: &Value| v.as_str().unwrap_or_default().to_owned();
-        let request = &action[kind];
-        format!(
-            "{} | {} | {}",
-            part(&action["title"]),
-            part(&request["method"]),
-            part(&request["url"])
-        )
-    };
-    list(stored).iter().map(line).collect::<Vec<_>>().join("\n")
-}
-
-/// Writes the lines over the stored actions, which keep what the box does not say.
-fn actions_of(old: &Value, typed: &str) -> Value {
-    let lines = typed.lines().map(str::trim).filter(|l| !l.is_empty());
-    let actions = lines.enumerate().map(|(i, line)| {
-        let mut parts = line.split(" | ").map(str::trim);
-        let mut action = list(old).get(i).cloned().unwrap_or_else(|| json!({ "type": "fetch" }));
-        let kind = if action["type"] == "infinity" {
-            "infinity"
-        } else {
-            "fetch"
-        };
-        put(&mut action, "title", json!(parts.next().unwrap_or_default()));
-        let method = parts.next().unwrap_or_default();
-        let url = parts.next().unwrap_or_default();
-        let mut request = action[kind].clone();
-        put(&mut request, "method", json!(method));
-        put(&mut request, "url", json!(url));
-        action[kind] = request;
-        action
-    });
-    Value::Array(actions.collect())
-}
-
 /// Writes rows over the stored links, which keep what the boxes do not say.
 fn links_of(old: &Value, rows: impl Iterator<Item = (usize, (String, String, bool))>) -> Value {
     let kept = rows.filter(|(_, (title, url, _))| !title.is_empty() || !url.is_empty());
@@ -559,15 +517,63 @@ fn sections(panel: &Value) -> Vec<Section> {
     };
     let mut linked = link_rows(&defaults["links"], "dl", "Data link");
     linked.extend(link_rows(&panel["links"], "pl", "Panel link"));
-    linked.push(group(
-        "Actions".into(),
-        vec![input(
-            "std.actions".into(),
-            "One button a line: title | method | address",
-            "text",
-            actions_text(&defaults["actions"]),
-        )],
-    ));
+    let stored = list(&defaults["actions"]);
+    linked.extend((0..=stored.len()).map(|i| {
+        let action = stored.get(i).unwrap_or(&Value::Null);
+        let request = &action[action["type"].as_str().unwrap_or("fetch")];
+        let legend = if i == stored.len() {
+            "Another action".into()
+        } else {
+            format!("Action {}", i + 1)
+        };
+        let typed = |key: &str, label, value: &Value| line(format!("std.ac{i}.{key}"), label, text(value));
+        group(
+            legend,
+            vec![
+                typed("title", "Title", &action["title"]),
+                typed("method", "Method", &request["method"]),
+                typed("url", "Address", &request["url"]),
+                typed("body", "Body", &request["body"]),
+            ],
+        )
+    }));
+
+    // The scale of their values has no other box on these two.
+    let mut scale = Vec::new();
+    if matches!(panel["type"].as_str(), Some("canvas" | "geomap")) {
+        scale = vec![group(
+            "Value scale".into(),
+            vec![
+                line("std.sc.min".into(), "Lowest value of the scale", text(&defaults["min"])),
+                line(
+                    "std.sc.max".into(),
+                    "Highest value of the scale",
+                    text(&defaults["max"]),
+                ),
+                line("std.sc.decimals".into(), "Decimals", text(&defaults["decimals"])),
+                line(
+                    "std.sc.noValue".into(),
+                    "Words for a missing value",
+                    text(&defaults["noValue"]),
+                ),
+                tick(
+                    "std.sc.own".into(),
+                    "Each column has its own scale",
+                    defaults["fieldMinMax"] == true,
+                ),
+                choice(
+                    "std.sc.seriesBy".into(),
+                    "Colour follows",
+                    &[
+                        ("", "The value shown"),
+                        ("min", "The smallest value"),
+                        ("max", "The largest value"),
+                    ],
+                    text(&defaults["color"]["seriesBy"]),
+                ),
+            ],
+        )];
+    }
 
     let direction = panel["repeatDirection"].as_str().unwrap_or("h");
     let options = vec![
@@ -648,10 +654,17 @@ fn sections(panel: &Value) -> Vec<Section> {
         section("Thresholds", has(&defaults["thresholds"]), thresholds),
         section("Value mappings", has(&defaults["mappings"]), mapped),
         section("Name and colour", false, display),
-        section("Links", has(&panel["links"]) || has(&defaults["links"]), linked),
+        section(
+            "Links",
+            has(&panel["links"]) || has(&defaults["links"]) || has(&defaults["actions"]),
+            linked,
+        ),
         section("Panel and query options", false, options),
         section("Field overrides", !stored.is_empty(), overrides),
     ]
+    .into_iter()
+    .chain((!scale.is_empty()).then(|| section("Value scale", false, scale)))
+    .collect()
 }
 
 #[derive(Template)]
@@ -804,10 +817,39 @@ pub(in crate::ui) fn apply(panel: &mut Value, form: &HashMap<String, String>) {
             false => panel["links"] = written,
         }
     }
-    if changed("std.actions") {
-        let old = panel["fieldConfig"]["defaults"]["actions"].clone();
-        let written = actions_of(&old, &typed("std.actions"));
-        panel["fieldConfig"]["defaults"]["actions"] = written;
+    if changed("std.sc.") {
+        let defaults = &mut panel["fieldConfig"]["defaults"];
+        put(defaults, "min", number(&typed("std.sc.min")));
+        put(defaults, "max", number(&typed("std.sc.max")));
+        put(defaults, "decimals", number(&typed("std.sc.decimals")));
+        put(defaults, "noValue", json!(typed("std.sc.noValue")));
+        let own = if ticked("std.sc.own") { json!(true) } else { Value::Null };
+        put(defaults, "fieldMinMax", own);
+        let by = typed("std.sc.seriesBy");
+        let mut color = defaults["color"].clone();
+        put(&mut color, "seriesBy", json!(by));
+        if !by.is_empty() || !defaults["color"].is_null() {
+            put(defaults, "color", color);
+        }
+    }
+    if changed("std.ac") {
+        let old = list(&panel["fieldConfig"]["defaults"]["actions"]).to_vec();
+        let written = (0..rows("std.ac", "title")).filter_map(|i| {
+            let get = |key: &str| typed(&format!("std.ac{i}.{key}"));
+            let (title, url) = (get("title"), get("url"));
+            if title.is_empty() && url.is_empty() {
+                return None;
+            }
+            let mut action = old.get(i).cloned().unwrap_or_else(|| json!({ "type": "fetch" }));
+            let kind = action["type"].as_str().unwrap_or("fetch").to_owned();
+            action["title"] = json!(title);
+            let request = &mut action[kind.as_str()];
+            put(request, "method", json!(get("method")));
+            put(request, "url", json!(url));
+            put(request, "body", json!(get("body")));
+            Some(action)
+        });
+        panel["fieldConfig"]["defaults"]["actions"] = Value::Array(written.collect());
     }
     for (name, key) in [
         ("std.description", "description"),

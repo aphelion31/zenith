@@ -15,8 +15,80 @@ use super::{
 };
 use crate::{
     data::query::Range,
+    tests::call,
     ui::{chart::Event, panels, table},
 };
+
+/// Alert rules with firing and quiet alerts, annotations and a few dashboards, so that the panels
+/// that list them have something to filter and order.
+async fn seed(pool: &PgPool) {
+    let post = |path: &'static str, body: Value| async move {
+        let (status, out) = call(pool, "POST", path, Some("superadmin"), Some(body)).await;
+        assert!(status < 300, "{path}: {out}");
+    };
+    post("/api/folders", json!({ "uid": "zzf", "title": "zzfolder" })).await;
+    for (uid, title, tag) in [
+        ("zz1", "zzboard one", "max"),
+        ("zz2", "zzboard two", "1h"),
+        ("zz3", "Other", "zz"),
+    ] {
+        let board = json!({ "uid": uid, "title": title, "tags": [tag], "panels": [] });
+        post("/api/dashboards/db", json!({ "folderUid": "zzf", "dashboard": board })).await;
+    }
+    for (at, tag, dashboard) in [
+        (600, "zz", "zzboard"),
+        (900, "max", "zz1"),
+        (1200, "1h", "zzboard"),
+        (-90_000, "zz", "zz2"),
+    ] {
+        let time = RANGE.from + at * 1000;
+        let note = json!({ "text": format!("zznote {at}"), "tags": [tag], "time": time, "dashboardUID": dashboard,
+            "panelId": 1 });
+        post("/api/annotations", note).await;
+    }
+    for (uid, title, group) in [
+        ("zzr1", "zzrule disk", "g1"),
+        ("zzr2", "Errors", "g2"),
+        ("zzr3", "Quiet", "g3"),
+    ] {
+        let rule = json!({ "uid": uid, "folderUID": "zzf", "ruleGroup": group, "title": title, "condition": "A",
+            "data": [{ "refId": "A", "datasourceUid": "test", "model": {} }],
+            "annotations": if uid == "zzr1" { json!({ "__dashboardUid__": "zzboard", "__panelId__": "1" }) } else { json!({}) } });
+        post("/api/v1/provisioning/alert-rules", rule).await;
+    }
+    for (uid, team, state, since, reason) in [
+        ("zzr1", "db", "Pending", 1_699_000_000_i64, ""),
+        ("zzr2", "web", "Firing", 1_698_000_000, ""),
+        ("zzr2", "db", "Firing", 1_697_000_000, "No data"),
+        ("zzr2", "ops", "Firing", 1_696_000_000, "Error"),
+        ("zzr2", "qa", "Recovering", 1_695_000_000, ""),
+    ] {
+        sqlx::query(
+            "INSERT INTO alert_instance (org_id, rule_uid, key, labels, state, value, reason, missed, queries)
+             SELECT org_id, uid, $2, $3, $4, 1, $5, 0, '{}' FROM alert_rule WHERE uid = $1",
+        )
+        .bind(uid)
+        .bind(team)
+        .bind(json!({ "team": team }))
+        .bind(json!({ "state": state, "since": since, "fired": since }))
+        .bind(reason)
+        .execute(pool)
+        .await
+        .unwrap();
+    }
+    for path in ["/d/zz2", "/d/zz1"] {
+        send(pool, "superadmin", path, None).await;
+    }
+    let (status, out) = call(
+        pool,
+        "POST",
+        "/api/user/stars/dashboard/uid/zz1",
+        Some("superadmin"),
+        None,
+    )
+    .await;
+    assert!(status < 300, "{out}");
+}
 
 const LIST: &str = include_str!("../../../docs/parity/panel-options.tsv");
 const FIXTURES: &str = include_str!("option_fixtures.json");
@@ -54,7 +126,7 @@ fn set(panel: &mut Value, path: &str, value: &Value) {
 
 async fn drawn(pool: &PgPool, panel: &Value) -> String {
     let page = table::Page {
-        query: Vec::new(),
+        query: vec![("from".into(), "now-6h".into()), ("var-zz".into(), "1".into())],
         root: Some(String::new()),
         ..table::Page::default()
     };
@@ -108,6 +180,7 @@ async fn every_option_changes_what_its_panel_shows(pool: PgPool) {
         json!({ "uid": "zzboard", "title": "Board", "tags": ["zz"], "panels": [] }),
     )
     .await;
+    seed(&pool).await;
     let fixtures: Value = serde_json::from_str(FIXTURES).unwrap();
     let (mut wrong, mut counts) = (String::new(), [0; 4]);
     for line in LIST.lines().filter(|l| !l.starts_with('#')) {
