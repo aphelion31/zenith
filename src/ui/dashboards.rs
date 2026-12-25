@@ -36,7 +36,7 @@ use super::{
     links::{self, Link},
     markdown,
     options::Options,
-    panels, saved_views, starters,
+    panels, saved_queries, saved_views, starters,
     variables::{self, Variable},
 };
 use crate::platform;
@@ -2370,6 +2370,8 @@ type Lenders = (Vec<(u64, String)>, u64, bool);
 #[template(path = "editor.html")]
 struct Editor {
     shell: Shell,
+    /// Saved queries of the chosen source: uid and title.
+    saved: Vec<(String, String)>,
     board: String,
     back: String,
     action: String,
@@ -2743,6 +2745,7 @@ fn editor(
     }
     Editor {
         shell,
+        saved: Vec::new(),
         board: text(&found["dashboard"]["title"]),
         back: base.url(&format!("/d/{uid}")),
         action: base.url(&format!("/d/{uid}/panel/{segment}")),
@@ -2886,6 +2889,7 @@ async fn edit_form(
         version,
     );
     form.library = shared;
+    form.saved = saved_queries::offered(&pool, &me, &form.source).await;
     offer_pictures(&mut form, &pool, me.org_id).await;
     page(StatusCode::OK, &form)
 }
@@ -2912,6 +2916,7 @@ async fn edit(
     }
     // Kept for the form drawn again after a save that was refused.
     let (org_id, files_pool) = (me.org_id, pool.clone());
+    let account = (me.account_id, me.org_role.clone());
     let mut form = form;
     files::picked(&mut form);
     let action = form.get("action").map(String::as_str).unwrap_or_default();
@@ -2968,6 +2973,15 @@ async fn edit(
         let mut shown = vars.apply(&queries::borrowed(&found["dashboard"], &panel));
         shown["__page"] = json!({ "base": base.url(""), "uid": uid });
         preview = Some(draw(pool.clone(), me.org_id, account, shown, range, "preview".into()).await);
+    } else if action == "insert_saved" || action == "save_query" {
+        let done = match action {
+            "insert_saved" => saved_queries::insert(&pool, &me, &mut panel, &form).await,
+            _ => saved_queries::keep(&pool, &me, &panel, &form).await,
+        };
+        if let Err(refused) = done {
+            status = refused.status();
+            error = refused.to_string();
+        }
     } else if action == "add" {
         // The form is only shown again, with the new query in it.
     } else {
@@ -3005,6 +3019,15 @@ async fn edit(
         }
     }
     let mut form = editor(&base, shell, &found, &panel, &segment, sources, error, preview, version);
+    let person = Session {
+        account_id: account.0,
+        org_role: account.1,
+        org_id,
+        is_admin: false,
+        email: String::new(),
+        name: String::new(),
+    };
+    form.saved = saved_queries::offered(&files_pool, &person, &form.source).await;
     offer_pictures(&mut form, &files_pool, org_id).await;
     match form.render() {
         Ok(html) => (status, axum::response::Html(html)).into_response(),

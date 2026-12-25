@@ -67,6 +67,22 @@
           <textarea class="textarea mono" id="sqlnew" name="sqlnew" rows="3" data-sql="{{ query_url }}" data-queries="{{ columns }}" spellcheck="false"></textarea>
         </details>
         <div class="actions"><button class="btn" data-variant="outline" type="submit" name="action" value="add">Add query</button></div>
+        <details class="query-box">
+          <summary>Saved queries</summary>
+          {% if !saved.is_empty() %}
+          <label for="saved">Saved query</label>
+          <select class="select" id="saved" name="saved">{% for (uid, title) in saved %}<option value="{{ uid }}" translate="no">{{ title }}</option>{% endfor %}</select>
+          <label for="saved_into">Put it in place of</label>
+          <select class="select" id="saved_into" name="saved_into"><option value="">Nothing, add it</option>{% for q in queries %}{% if !q.new %}<option value="{{ loop.index0 }}" translate="no">{{ q.refid }}</option>{% endif %}{% endfor %}</select>
+          <div class="actions"><button class="btn" data-variant="outline" type="submit" name="action" value="insert_saved">Insert saved query</button></div>
+          {% endif %}
+          <label for="save_from">Query to save</label>
+          <select class="select" id="save_from" name="save_from">{% for q in queries %}{% if !q.new %}<option value="{{ loop.index0 }}" translate="no">{{ q.refid }}</option>{% endif %}{% endfor %}</select>
+          <label for="save_title">Title of the saved query</label>
+          <input class="input" id="save_title" name="save_title" maxlength="190">
+          <label class="check"><input type="checkbox" name="save_shared" value="on"> Share with the organisation</label>
+          <div class="actions"><button class="btn" data-variant="outline" type="submit" name="action" value="save_query">Save this query</button></div>
+        </details>
         {% endif %}
       </section>
       <section class="stack wide" aria-labelledby="transform-h">

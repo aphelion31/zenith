@@ -503,7 +503,7 @@ async fn run_panel(
             match outcome {
                 Ok(found) => frames.extend(found.into_iter().map(|mut frame| {
                     frame.ref_id.clone_from(&ref_id);
-                    frame
+                    (ref_id.clone(), frame)
                 })),
                 Err(error) => errors.push((ref_id, scrub_text(&error))),
             }

@@ -1741,3 +1741,31 @@ async fn a_panel_is_inspected_with_its_data(pool: PgPool) {
     assert_eq!(file["panels"][0]["panel"]["title"], "Inspected");
     assert_eq!(file["panels"][0]["queries"][0]["refId"], "A");
 }
+
+#[sqlx::test]
+async fn a_panel_query_is_saved_and_put_into_another_panel(pool: PgPool) {
+    source(&pool).await;
+    let first = panel(1, "timeseries", "First", "41,42");
+    let second = panel(2, "timeseries", "Second", "1,2");
+    save(
+        &pool,
+        json!({ "uid": "sq", "title": "Saved", "panels": [first, second] }),
+    )
+    .await;
+    let keep =
+        "version=1&action=save_query&source=test&type=timeseries&title=First&save_from=0&save_title=Kept%20query";
+    let keep = format!("{keep}&query0=&ref0=A&base0=A");
+    let (status, _, html) = send(&pool, "superadmin", "/d/sq/panel/1", Some(&keep)).await;
+    assert_eq!(status, 200, "{html}");
+    assert!(html.contains("Kept query"), "{html}");
+    let (uid,): (String,) = sqlx::query_as("SELECT uid FROM saved_query WHERE title = 'Kept query'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let insert = format!("version=1&action=insert_saved&source=test&type=timeseries&title=Second&saved={uid}");
+    let (status, _, html) = send(&pool, "superadmin", "/d/sq/panel/2", Some(&insert)).await;
+    assert_eq!(status, 200, "{html}");
+    assert!(html.contains("name=\"ref1\""), "{html}");
+    let gone = "version=1&action=insert_saved&source=test&type=timeseries&title=Second&saved=nope";
+    assert_eq!(send(&pool, "superadmin", "/d/sq/panel/2", Some(gone)).await.0, 400);
+}
