@@ -28,14 +28,20 @@ pub struct Language {
     words: Option<&'static LazyLock<Catalogue>>,
 }
 
+static GERMAN: LazyLock<Catalogue> = LazyLock::new(|| Catalogue::read(include_str!("de-DE.tsv")));
 static INDONESIAN: LazyLock<Catalogue> = LazyLock::new(|| Catalogue::read(include_str!("id-ID.tsv")));
 
 /// What the preference forms offer. Only languages with a full catalogue belong here.
-pub const LANGUAGES: [Language; 2] = [
+pub const LANGUAGES: [Language; 3] = [
     Language {
         tag: "en-US",
         name: "English",
         words: None,
+    },
+    Language {
+        tag: "de-DE",
+        name: "Deutsch",
+        words: Some(&GERMAN),
     },
     Language {
         tag: "id-ID",
