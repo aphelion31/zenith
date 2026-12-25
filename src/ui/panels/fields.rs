@@ -678,6 +678,7 @@ fn specs(kind: &str) -> &'static [Spec] {
                 ]),
             ),
             ("showPercentChange", "Show the change in percent", Input::Flag(false)),
+            ("text.percentSize", "Change size in pixels", Input::Number),
             ("fieldConfig.defaults.decimals", "Decimals", Input::Number),
             ("fieldConfig.defaults.min", "Lowest value of the scale", Input::Decimal),
             ("fieldConfig.defaults.max", "Highest value of the scale", Input::Decimal),
@@ -741,6 +742,11 @@ fn specs(kind: &str) -> &'static [Spec] {
             ),
             ("showThresholdMarkers", "Show threshold bands", Input::Flag(true)),
             ("showThresholdLabels", "Write threshold values", Input::Flag(false)),
+            (
+                "effects.gradient",
+                "Shade from threshold to threshold",
+                Input::Flag(false),
+            ),
             ("fieldConfig.defaults.decimals", "Decimals", Input::Number),
             ("fieldConfig.defaults.min", "Lowest value of the scale", Input::Decimal),
             ("fieldConfig.defaults.max", "Highest value of the scale", Input::Decimal),
@@ -827,17 +833,26 @@ fn specs(kind: &str) -> &'static [Spec] {
                 ]),
             ),
             ("pieType", "Shape", Input::Choice(&[("pie", "Pie"), ("donut", "Donut")])),
+            (
+                "sort",
+                "Order of the slices",
+                Input::Choice(&[
+                    ("desc", "Largest first"),
+                    ("asc", "Smallest first"),
+                    ("none", "As queried"),
+                ]),
+            ),
+            (
+                "fieldConfig.defaults.custom.hideFrom.legend",
+                "Keep out of the legend",
+                Input::Flag(false),
+            ),
+            (
+                "fieldConfig.defaults.custom.hideFrom.tooltip",
+                "Hide on hover",
+                Input::Flag(false),
+            ),
             ("displayLabels", "Words on slices: name, value, percent", Input::List),
-            (
-                "legend.displayMode",
-                "Legend",
-                Input::Choice(&[("list", "List"), ("table", "Table"), ("hidden", "Hidden")]),
-            ),
-            (
-                "legend.placement",
-                "Legend place",
-                Input::Choice(&[("bottom", "Below"), ("right", "Right")]),
-            ),
             ("fieldConfig.defaults.decimals", "Decimals", Input::Number),
             ("fieldConfig.defaults.min", "Lowest value of the scale", Input::Decimal),
             ("fieldConfig.defaults.max", "Highest value of the scale", Input::Decimal),
@@ -1241,11 +1256,11 @@ fn boxes(kind: &str) -> impl Iterator<Item = &'static Spec> {
     };
     // A kind that gets one of these is added here, not given boxes of its own.
     let legend: &[Spec] = match kind {
-        "timeseries" | "trend" | "candlestick" | "xychart" | "barchart" => LEGEND,
+        "timeseries" | "trend" | "candlestick" | "xychart" | "barchart" | "piechart" | "bargauge" => LEGEND,
         _ => &[],
     };
     let tooltip: &[Spec] = match kind {
-        "timeseries" | "trend" | "candlestick" | "xychart" | "barchart" => TOOLTIP,
+        "timeseries" | "trend" | "candlestick" | "xychart" | "barchart" | "piechart" => TOOLTIP,
         _ => &[],
     };
     let axis: &[Spec] = match kind {
