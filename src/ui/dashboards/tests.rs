@@ -6,6 +6,7 @@ use axum::{
 };
 use serde_json::{Value, json};
 use sqlx::PgPool;
+use std::collections::HashMap;
 use tower::ServiceExt as _;
 
 use super::*;
@@ -1535,4 +1536,15 @@ fn a_table_without_times_gives_a_value_per_row() {
         of(vec![names(), number("sales")], false),
         [("sales".to_owned(), vec![(60, Some(3.0))])]
     );
+}
+
+#[test]
+fn a_dashboard_can_delay_now_and_offer_its_own_ranges() {
+    let board = json!({ "time": { "from": "now-1h", "to": "now" }, "timepicker": { "nowDelay": "1m" } });
+    let when = super::when(&HashMap::new(), &board, 10_000_000, None);
+    assert_eq!(when.range.to, 9_940_000);
+    let listed = json!([{ "from": "now-2d", "to": "now", "display": "Two days" }, { "from": "now-1h" }]);
+    let found = super::own_ranges(&listed).unwrap();
+    assert_eq!(found, [("now-2d".into(), "now".into(), "Two days".into())]);
+    assert!(super::own_ranges(&json!([])).is_none());
 }
