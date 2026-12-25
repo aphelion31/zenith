@@ -103,7 +103,7 @@ barchart	options.xField	done	["zz"]	{}
 barchart	options.xTickLabelMaxLength	done	[1]	{}	
 barchart	options.xTickLabelRotation	done	[1]	{}	
 barchart	options.xTickLabelSpacing	todo	[0, 1, 3, 40]	{}	
-bargauge	fieldConfig.defaults.actions	todo	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
+bargauge	fieldConfig.defaults.actions	done	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
 bargauge	fieldConfig.defaults.color.fixedColor	done	["red"]	{"fieldConfig.defaults.color.mode": "fixed"}	
 bargauge	fieldConfig.defaults.color.mode	done	["fixed"]	{}	
 bargauge	fieldConfig.defaults.color.seriesBy	done	["min", "max"]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
@@ -368,7 +368,7 @@ flamegraph	fieldConfig.defaults.noValue	todo	["zzempty"]	{}
 flamegraph	fieldConfig.defaults.thresholds.mode	todo	["percentage"]	{}	
 flamegraph	fieldConfig.defaults.thresholds.steps	todo	[[{"color": "green", "value": null}, {"color": "red", "value": 5}]]	{}	
 flamegraph	fieldConfig.defaults.unit	todo	["ms", "percent"]	{}	
-gauge	fieldConfig.defaults.actions	todo	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
+gauge	fieldConfig.defaults.actions	done	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
 gauge	fieldConfig.defaults.color.fixedColor	done	["red"]	{"fieldConfig.defaults.color.mode": "fixed"}	
 gauge	fieldConfig.defaults.color.mode	done	["fixed"]	{}	
 gauge	fieldConfig.defaults.color.seriesBy	done	["min", "max"]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
@@ -665,7 +665,7 @@ logs	options.syntaxHighlighting	done	[true]	{}
 logs	options.timestampResolution	done	["ns"]	{}	
 logs	options.unwrappedColumns	done	[true]	{"options.wrapLogMessage": false}	
 logs	options.wrapLogMessage	done	[false]	{}	
-logstable	fieldConfig.defaults.actions	todo	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
+logstable	fieldConfig.defaults.actions	done	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
 logstable	fieldConfig.defaults.color.fixedColor	done	["red"]	{"options.displayedFields": ["host", "took"], "fieldConfig.defaults.color.mode": "fixed"}	
 logstable	fieldConfig.defaults.color.mode	done	["fixed"]	{"options.displayedFields": ["host", "took"], "fieldConfig.defaults.color.fixedColor": "red"}	
 logstable	fieldConfig.defaults.color.seriesBy	todo	["max", "min"]	{}	
@@ -728,7 +728,7 @@ nodeGraph	options.nodes.arcs.0.field	todo	["zz", "max", "1h"]	{}
 nodeGraph	options.nodes.mainStatUnit	done	["zz"]	{}	
 nodeGraph	options.nodes.secondaryStatUnit	todo	["zz", "max", "1h"]	{}	
 nodeGraph	options.zoomMode	done	["greedy"]	{}	
-piechart	fieldConfig.defaults.actions	todo	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
+piechart	fieldConfig.defaults.actions	done	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
 piechart	fieldConfig.defaults.color.fixedColor	done	["red"]	{"fieldConfig.defaults.color.mode": "fixed"}	
 piechart	fieldConfig.defaults.color.mode	done	["fixed"]	{}	
 piechart	fieldConfig.defaults.color.seriesBy	done	["min", "max"]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
@@ -778,7 +778,7 @@ piechart	options.tooltip.maxHeight	done	[40]	{"options.tooltip.mode": "multi", "
 piechart	options.tooltip.maxWidth	done	[40]	{"options.tooltip.mode": "multi", "options.reduceOptions.values": true}	
 piechart	options.tooltip.mode	done	["none"]	{}	
 piechart	options.tooltip.sort	done	["asc"]	{"options.tooltip.mode": "multi", "options.reduceOptions.values": true}	
-stat	fieldConfig.defaults.actions	todo	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
+stat	fieldConfig.defaults.actions	done	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
 stat	fieldConfig.defaults.color.fixedColor	done	["red"]	{"fieldConfig.defaults.color.mode": "fixed"}	
 stat	fieldConfig.defaults.color.mode	done	["fixed"]	{}	
 stat	fieldConfig.defaults.color.seriesBy	done	["min", "max"]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
@@ -937,7 +937,7 @@ status-history	options.tooltip.maxHeight	todo	[0, 1, 3, 40]	{}
 status-history	options.tooltip.maxWidth	todo	[0, 1, 3, 40]	{}	
 status-history	options.tooltip.mode	todo	["multi", "none", "single"]	{}	
 status-history	options.tooltip.sort	todo	["asc", "desc", "none"]	{}	
-table	fieldConfig.defaults.actions	todo	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
+table	fieldConfig.defaults.actions	done	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
 table	fieldConfig.defaults.color.fixedColor	done	["red"]	{"fieldConfig.defaults.custom.cellOptions.type": "color-text", "fieldConfig.defaults.color.mode": "fixed"}	
 table	fieldConfig.defaults.color.mode	done	["fixed"]	{"fieldConfig.defaults.custom.cellOptions.type": "color-text"}	
 table	fieldConfig.defaults.color.seriesBy	done	["min", "max"]	{"fieldConfig.defaults.custom.cellOptions.type": "color-text", "fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
