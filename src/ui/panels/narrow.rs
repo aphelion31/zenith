@@ -80,7 +80,7 @@ mod tests {
         let frames = vec![("A".to_owned(), Frame::new("", vec![up]))];
         let page = Page {
             query: vec![("var-f".into(), "env=prod".into())],
-            root: None,
+            ..Page::default()
         };
         let html = list("state-timeline", "f", &page, &frames).unwrap();
         assert!(html.contains("Only job=api"), "{html}");

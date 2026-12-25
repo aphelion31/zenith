@@ -648,7 +648,7 @@ fn trace_link(source: &DataSource, labels: &Labels, range: Range) -> Option<Stri
         let encoded: String = url_part(id);
         match to["datasourceUid"].as_str().filter(|uid| !uid.is_empty()) {
             Some(uid) => Some(format!(
-                "/explore?source={}&q={encoded}&view=table&from={}&to={}",
+                "/explore?source={}&q={encoded}&view=trace&from={}&to={}",
                 url_part(uid),
                 range.from,
                 range.to
