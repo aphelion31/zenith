@@ -2748,15 +2748,15 @@ fn editor(
     if !types.iter().any(|t| t.0 == kind) {
         types.push((kind.clone(), format!("{kind} (kept, not drawn yet)")));
     }
-    let kind = panel["type"].as_str().unwrap_or("timeseries");
+    let shape = panel["type"].as_str().unwrap_or("timeseries");
     let lookalikes = panels(&found["dashboard"])
         .into_iter()
-        .filter(|p| p["type"] == kind && p["id"] != panel["id"])
+        .filter(|p| p["type"] == shape && p["id"] != panel["id"])
         .filter_map(|p| Some((p["id"].as_u64()?, text(&p["title"]))))
         .collect();
     Editor {
         shell,
-        presets: style::presets(kind),
+        presets: style::presets(shape),
         lookalikes,
         suggested: Vec::new(),
         saved: Vec::new(),
