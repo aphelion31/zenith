@@ -9,7 +9,7 @@ import { useAsync } from 'react-use';
 
 import { t } from '@grafana/i18n';
 import { getBackendSrv } from '@grafana/runtime';
-import { Alert, Button, Combobox, Field, LoadingPlaceholder, Stack, TextArea } from '@grafana/ui';
+import { Alert, Box, Button, Combobox, Field, LoadingPlaceholder, Stack, TextArea } from '@grafana/ui';
 import { Page } from 'app/core/components/Page/Page';
 import { useDataSourceTabNav } from 'app/features/connections/hooks/useDataSourceTabNav';
 import { EditDataSourceActions } from 'app/features/datasources/components/EditDataSourceActions';
@@ -75,20 +75,21 @@ export default function LabelRulesPage() {
           <Stack direction="column">
             {texts.map((one) => (
               <Stack key={one.teamUid} alignItems="center">
-                <Field
-                  grow
-                  label={teams.find((team) => team.uid === one.teamUid)?.name ?? one.teamUid}
-                  description={t('zenith.lbac.one-per-line', 'One selector per line, such as {namespace="prod"}')}
-                >
-                  <TextArea
-                    rows={3}
-                    value={one.text}
-                    onChange={(event) => {
-                      const text = event.currentTarget.value;
-                      setTexts((old) => old.map((o) => (o.teamUid === one.teamUid ? { ...o, text } : o)));
-                    }}
-                  />
-                </Field>
+                <Box grow={1}>
+                  <Field
+                    label={teams.find((team) => team.uid === one.teamUid)?.name ?? one.teamUid}
+                    description={t('zenith.lbac.one-per-line', 'One selector per line, such as {namespace="prod"}')}
+                  >
+                    <TextArea
+                      rows={3}
+                      value={one.text}
+                      onChange={(event) => {
+                        const text = event.currentTarget.value;
+                        setTexts((old) => old.map((o) => (o.teamUid === one.teamUid ? { ...o, text } : o)));
+                      }}
+                    />
+                  </Field>
+                </Box>
                 <Button
                   variant="secondary"
                   icon="trash-alt"
