@@ -356,7 +356,14 @@ async fn frontend_settings(
 fn navigation(prefix: &str, role: &str, superadmin: bool, name: &str, org: &str) -> Value {
     let editor = matches!(role, "Editor" | "Admin") || superadmin;
     let admin = role == "Admin" || superadmin;
-    let node = |id: &str, text: &str, icon: &str, path: &str| json!({"id":id,"text":text,"icon":icon,"url":format!("{prefix}{path}")});
+    let node = |id: &str, text: &str, icon: &str, path: &str| {
+        let mut item =
+            json!({"id":id,"text":text,"url":if path == "#" { "#".to_owned() } else { format!("{prefix}{path}") }});
+        if !icon.is_empty() {
+            item["icon"] = icon.into();
+        }
+        item
+    };
     let mut dashboard = vec![
         node("dashboards/playlists", "Playlists", "presentation-play", "/playlists"),
         node("dashboards/snapshots", "Snapshots", "camera", "/dashboard/snapshots"),
@@ -365,6 +372,18 @@ fn navigation(prefix: &str, role: &str, superadmin: bool, name: &str, org: &str)
             "Library panels",
             "library-panel",
             "/library-panels",
+        ),
+        node(
+            "dashboards/variables",
+            "Cross-dashboard variables",
+            "gf-variable",
+            "/dashboards/variables",
+        ),
+        node(
+            "dashboards/public",
+            "Public dashboards",
+            "library-panel",
+            "/dashboard/public",
         ),
         node(
             "dashboards/recently-deleted",
@@ -391,24 +410,17 @@ fn navigation(prefix: &str, role: &str, superadmin: bool, name: &str, org: &str)
     dashboards["children"] = dashboard.into();
     let mut alert = node("alerting", "Alerting", "bell", "/alerting");
     let mut alerts = vec![
-        node("alert-list", "Alert rules", "list-ul", "/alerting/list"),
+        node("alert-rules", "Alert rules", "list-ul", "/alerting/list"),
         node(
-            "receivers",
-            "Contact points",
+            "notification-config",
+            "Notification configuration",
             "comment-alt-share",
             "/alerting/notifications",
         ),
-        node("am-routes", "Notification policies", "sitemap", "/alerting/routes"),
         node("silences", "Silences", "bell-slash", "/alerting/silences"),
         node("groups", "Alert groups", "layer-group", "/alerting/groups"),
     ];
     if admin {
-        alerts.push(node(
-            "alerts/recently-deleted",
-            "Recently deleted",
-            "",
-            "/alerting/recently-deleted",
-        ));
         alerts.push(node("alerting-admin", "Settings", "cog", "/alerting/admin"));
     }
     if editor {
@@ -423,11 +435,35 @@ fn navigation(prefix: &str, role: &str, superadmin: bool, name: &str, org: &str)
         node("bookmarks", "Bookmarks", "bookmark", "/bookmarks"),
         node("starred", "Starred", "star", "/dashboards?starred"),
         dashboards,
-        node("explore", "Explore", "compass", "/explore"),
-        alert,
     ];
     tree[1]["emptyMessageId"] = "bookmarks-empty".into();
     tree[2]["emptyMessageId"] = "starred-empty".into();
+    if editor {
+        tree.push(node("explore", "Explore", "compass", "/explore"));
+        let mut drilldown = node("drilldown", "Drilldown", "drilldown", "/drilldown");
+        drilldown["children"] = json!([
+            node(
+                "plugin-page-grafana-exploretraces-app",
+                "Traces",
+                "",
+                "/a/grafana-exploretraces-app/"
+            ),
+            node(
+                "plugin-page-grafana-pyroscope-app",
+                "Profiles",
+                "",
+                "/a/grafana-pyroscope-app/explore"
+            )
+        ]);
+        tree.push(drilldown);
+    }
+    tree.push(node(
+        "plugin-page-grafana-assistant-app",
+        "Assistant",
+        "ai-sparkle",
+        "/a/grafana-assistant-app",
+    ));
+    tree.push(alert);
     if admin {
         let mut connections = node("connections", "Connections", "adjust-circle", "/connections");
         connections["children"] = json!([
@@ -451,6 +487,12 @@ fn navigation(prefix: &str, role: &str, superadmin: bool, name: &str, org: &str)
             general_children.push(node("server-settings", "Settings", "sliders-v-alt", "/admin/settings"));
             general_children.push(node("global-orgs", "Organizations", "building", "/admin/orgs"));
         }
+        general_children.push(node(
+            "provisioning",
+            "Provisioning",
+            "code-branch",
+            "/admin/provisioning",
+        ));
         for (id, text, path) in [
             ("banner-settings", "Announcement banner", "/admin/banner"),
             ("secrets", "Secrets", "/admin/secrets"),
@@ -482,7 +524,7 @@ fn navigation(prefix: &str, role: &str, superadmin: bool, name: &str, org: &str)
         )]);
         administration["children"] = json!([general, plugin_data, access]);
         tree.push(administration);
-    } else {
+    } else if editor {
         let mut plugin_data = node("cfg/plugins", "Plugins and data", "shield", "/admin/plugins");
         plugin_data["children"] = json!([node(
             "correlations",
@@ -504,9 +546,11 @@ fn navigation(prefix: &str, role: &str, superadmin: bool, name: &str, org: &str)
             "Notification history",
             "bell",
             "/profile/notifications"
-        )
+        ),
+        node("profile/password", "Change password", "lock", "/profile/password")
     ]);
     tree.push(profile);
+    tree.push(node("help", "Help", "question-circle", "#"));
     tree.into()
 }
 
@@ -649,7 +693,8 @@ mod tests {
         assert!(!viewer.to_string().contains("dashboards/new"));
         assert!(editor.to_string().contains("dashboards/new"));
         assert!(!viewer.to_string().contains("cfg/access"));
-        assert!(viewer.to_string().contains("correlations"));
+        assert!(!viewer.to_string().contains("correlations"));
+        assert!(editor.to_string().contains("correlations"));
         assert!(!viewer.to_string().contains("\"id\":\"reports\""));
         assert!(!editor.to_string().contains("\"id\":\"reports\""));
         assert!(admin.to_string().contains("\"id\":\"reports\""));
