@@ -1,9 +1,9 @@
 //! Alerting: rules, their evaluation state, and who gets notified.
 
-use axum::Router;
+use axum::{Router, http::StatusCode};
 use sqlx::PgPool;
 
-use crate::AppState;
+use crate::{AppState, session::Session};
 
 pub mod alertmanager_sync;
 pub mod config_history;
@@ -14,6 +14,7 @@ pub mod evaluator;
 pub mod export;
 pub mod external;
 pub mod groups;
+pub mod inhibitions;
 mod loki;
 pub mod mute_timings;
 pub mod notification;
@@ -41,6 +42,32 @@ pub use mute_timings::provision as provision_mute_timing;
 pub use policies::provision as provision_policy;
 
 pub use rules::seconds as duration;
+pub use templates::provision as provision_template;
+
+/// Removes what a provisioning file lists for deletion. The checks are those of the API.
+pub async fn provision_removal(me: Session, pool: PgPool, kind: &str, key: &str) -> anyhow::Result<()> {
+    let state = axum::extract::State(pool);
+    let path = axum::extract::Path(key.to_owned());
+    let done = match kind {
+        "rule" => rules::remove(me, state, path).await,
+        "contact" => contact_points::remove(me, state, path).await,
+        "mute" => mute_timings::remove(me, state, path).await,
+        "inhibition" => {
+            sqlx::query("DELETE FROM inhibition_rule WHERE org_id = $1 AND name = $2")
+                .bind(me.org_id)
+                .bind(key)
+                .execute(&state.0)
+                .await?;
+            Ok(StatusCode::NO_CONTENT)
+        }
+        "template" => templates::remove(me, state, path, Default::default()).await,
+        _ => policies::reset(me, state).await.map(|(status, _)| status),
+    };
+    match done {
+        Err(error) if error.status() != StatusCode::NOT_FOUND => Err(error.into()),
+        _ => Ok(()),
+    }
+}
 
 /// Evaluates the rules and sends the notifications, for as long as the server runs.
 /// The handle ends once `stop` has resolved and the evaluations are wound up.

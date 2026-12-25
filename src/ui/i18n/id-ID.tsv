@@ -2671,6 +2671,7 @@ Heatmap buckets, linear	Bucket heatmap, linear
 Heatmap buckets, exponential	Bucket heatmap, eksponensial
 Fixed table	Tabel tetap
 Readings per US state	Pembacaan per negara bagian AS
+Arrow data typed above as base64	Data Arrow yang diketik di atas sebagai base64
 Frames typed below as JSON	Frame diketik di bawah sebagai JSON
 Variable values, the text above	Nilai variabel, teks di atas
 Live	Live
@@ -2748,6 +2749,7 @@ TraceQL or a trace id	TraceQL atau trace id
 Query is	Query berupa
 A trace id	Sebuah trace id
 Most traces	Trace terbanyak
+Spans of an opened trace	Span dari trace yang dibuka
 Spans per trace	Span per trace
 Metrics step, such as 30s	Step metrik, misalnya 30s
 Trace id	Trace id
@@ -3839,3 +3841,28 @@ Level	Level
 30 minutes each side	30 menit tiap sisi
 6 hours each side	6 jam tiap sisi
 The lines could not be drawn	Baris tidak bisa digambar
+Inspect	Periksa
+Only for queries, such as A or A|B	Hanya untuk kueri, misalnya A atau A|B
+Name of its results, such as T	Nama hasilnya, misalnya T
+Inspect a panel	Periksa panel
+Time of	Waktu
+Notices	Pemberitahuan
+Copy	Salin
+Data after transformation step:	Data setelah langkah transformasi:
+Show one frame:	Tampilkan satu frame:
+Saved query	Kueri tersimpan
+Put it in place of	Gantikan
+Nothing, add it	Tidak ada, tambahkan
+Insert saved query	Sisipkan kueri tersimpan
+Query to save	Kueri yang disimpan
+Title of the saved query	Judul kueri tersimpan
+Share with the organisation	Bagikan ke organisasi
+Show what the queries answered as a table	Tampilkan jawaban kueri sebagai tabel
+Preview from, such as now-1h	Pratinjau dari, misalnya now-1h
+Preview to, such as now	Pratinjau sampai, misalnya now
+Suggest how to show it	Sarankan cara menampilkannya
+Ready-made style	Gaya siap pakai
+Apply style	Terapkan gaya
+Take the style of	Ambil gaya dari
+Copy style	Salin gaya
+Search policies	Cari kebijakan

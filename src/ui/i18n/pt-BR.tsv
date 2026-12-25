@@ -2586,6 +2586,7 @@ Heatmap buckets, linear	Faixas de mapa de calor, lineares
 Heatmap buckets, exponential	Faixas de mapa de calor, exponenciais
 Fixed table	Tabela fixa
 Readings per US state	Leituras por estado dos EUA
+Arrow data typed above as base64	Dados Arrow digitados acima em base64
 Frames typed below as JSON	Frames digitados abaixo como JSON
 Variable values, the text above	Valores das variáveis, o texto acima
 Live	Ao vivo
@@ -2663,6 +2664,7 @@ TraceQL or a trace id	TraceQL ou um ID de rastro
 Query is	A consulta é
 A trace id	Um ID de rastro
 Most traces	Máximo de rastros
+Spans of an opened trace	Spans de um rastro aberto
 Spans per trace	Spans por rastro
 Metrics step, such as 30s	Passo das métricas, como 30s
 Trace id	ID do rastro
@@ -3432,3 +3434,28 @@ Level	Nível
 30 minutes each side	30 minutos de cada lado
 6 hours each side	6 horas de cada lado
 The lines could not be drawn	Não foi possível desenhar as linhas
+Inspect	Inspecionar
+Only for queries, such as A or A|B	Somente para consultas, como A ou A|B
+Name of its results, such as T	Nome dos resultados, como T
+Inspect a panel	Inspecionar um painel
+Time of	Tempo de
+Notices	Avisos
+Copy	Copiar
+Data after transformation step:	Dados após a etapa de transformação:
+Show one frame:	Mostrar um quadro:
+Saved query	Consulta salva
+Put it in place of	Colocar no lugar de
+Nothing, add it	Nada, adicionar
+Insert saved query	Inserir consulta salva
+Query to save	Consulta a salvar
+Title of the saved query	Título da consulta salva
+Share with the organisation	Compartilhar com a organização
+Show what the queries answered as a table	Mostrar como tabela a resposta das consultas
+Preview from, such as now-1h	Pré-visualizar de, como now-1h
+Preview to, such as now	Pré-visualizar até, como now
+Suggest how to show it	Sugerir como exibir
+Ready-made style	Estilo pronto
+Apply style	Aplicar estilo
+Take the style of	Usar o estilo de
+Copy style	Copiar estilo
+Search policies	Buscar políticas

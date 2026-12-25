@@ -14,6 +14,7 @@ mod data;
 mod error;
 mod fonts;
 mod frame;
+mod frontend_api;
 mod git_sync;
 mod history;
 mod live;
@@ -84,6 +85,7 @@ fn app(state: AppState) -> Router {
         .merge(git_sync::router())
         .merge(history::router())
         .merge(live::router())
+        .merge(frontend_api::router())
         .merge(obs::router())
         .layer(axum::middleware::from_fn_with_state(state.clone(), access::rights::add))
         .layer(axum::middleware::from_fn(data::calling))
@@ -214,6 +216,7 @@ async fn main() -> anyhow::Result<()> {
         alerting::start(&pool, screenshots, shutdown())
     });
     tokio::spawn(reports::run(pool.clone()));
+    tokio::spawn(provision::watch(pool.clone(), secret.clone()));
     tokio::spawn(git_sync::run(pool.clone()));
     tokio::spawn(secure::run(pool.clone()));
     let (notes, kept) = (pool.clone(), settings.clone());

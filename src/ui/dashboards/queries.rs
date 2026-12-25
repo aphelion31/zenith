@@ -322,7 +322,7 @@ pub(super) fn lenders(board: &Value, panel: &Value) -> Vec<(u64, String)> {
 }
 
 /// Gives a panel the queries of the one it borrows from, for the preview.
-pub(super) fn borrowed(board: &Value, panel: &Value) -> Value {
+pub(in crate::ui) fn borrowed(board: &Value, panel: &Value) -> Value {
     let mut all: Vec<Value> = panels(board)
         .into_iter()
         .filter(|p| p["id"] != panel["id"])

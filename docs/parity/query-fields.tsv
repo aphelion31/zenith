@@ -154,7 +154,7 @@ cloudwatch	ec2Filters	done		{"tag:env": ["p"]}	{"queryMode":"Variable","lookup":
 cloudwatch	instanceID	done		"i-2"	{"queryMode":"Variable","lookup":"ebsVolumeIDs","instanceID":"i-1"}
 cloudwatch	resourceType	done		"s3"	{"queryMode":"Variable","lookup":"resourceARNs","resourceType":"ec2:instance"}
 cloudwatch	tags	done		{"env": ["p"]}	{"queryMode":"Variable","lookup":"resourceARNs","resourceType":"ec2:instance"}
-cloudwatch	format	todo	no box
+cloudwatch	format	todo	needs a real AWS account to check; no box
 cloudwatch	type	n/a	tag of the builder tree, fixed by the node it sits in
 grafana-azure-monitor-datasource	queryType	done		"Azure Log Analytics"	{}
 grafana-azure-monitor-datasource	queryType	done		"Azure Resource Graph"	{}
@@ -256,10 +256,10 @@ elasticsearch	metrics.0.type	done		"derivative"	{"metrics":[{"id":"1","type":"co
 elasticsearch	metrics.0.type	done		"cumulative_sum"	{"metrics":[{"id":"1","type":"count","field":"v"}]}
 elasticsearch	metrics.0.type	done		"serial_diff"	{"metrics":[{"id":"1","type":"count","field":"v"}]}
 elasticsearch	metrics.0.type	done		"bucket_script"	{"metrics":[{"id":"1","type":"count","field":"v"}]}
-elasticsearch	metrics.0.type=avg_bucket	todo	sibling bucket aggregation, needs the inner measure and its field
-elasticsearch	metrics.0.type=sum_bucket	todo	sibling bucket aggregation, needs the inner measure and its field
-elasticsearch	metrics.0.type=max_bucket	todo	sibling bucket aggregation, needs the inner measure and its field
-elasticsearch	metrics.0.type=min_bucket	todo	sibling bucket aggregation, needs the inner measure and its field
+elasticsearch	metrics.0.type	done	field names the measure it reads; no choice in the form	"avg_bucket"	{"metrics":[{"id":"1","type":"count","field":"2"},{"id":"2","type":"sum","field":"v"}]}
+elasticsearch	metrics.0.type	done	field names the measure it reads; no choice in the form	"sum_bucket"	{"metrics":[{"id":"1","type":"count","field":"2"},{"id":"2","type":"sum","field":"v"}]}
+elasticsearch	metrics.0.type	done	field names the measure it reads; no choice in the form	"max_bucket"	{"metrics":[{"id":"1","type":"count","field":"2"},{"id":"2","type":"sum","field":"v"}]}
+elasticsearch	metrics.0.type	done	field names the measure it reads; no choice in the form	"min_bucket"	{"metrics":[{"id":"1","type":"count","field":"2"},{"id":"2","type":"sum","field":"v"}]}
 elasticsearch	metrics.0.type	done		"logs"	{"metrics":[{"id":"1","type":"count","field":"v"}]}
 elasticsearch	metrics.0.type	done		"raw_data"	{"metrics":[{"id":"1","type":"count","field":"v"}]}
 elasticsearch	metrics.0.type	done		"raw_document"	{"metrics":[{"id":"1","type":"count","field":"v"}]}
@@ -280,7 +280,7 @@ elasticsearch	metrics.0.settings.metrics	done		["w"]	{"metrics":[{"id":"1","type
 loki	expr	done		"{app=\"b\"}"	{}
 loki	legendFormat	done		"{{job}}"	{"expr":"count_over_time({a=\"b\"}[1m])"}
 loki	queryType	done		"instant"	{}
-loki	queryType=stream	todo	live tail
+loki	queryType	done	server side: newest lines, 100 unless said; no page follows it yet	"stream"	{}
 loki	maxLines	done		7	{}
 loki	direction	done		"forward"	{}
 loki	direction=scan	n/a	windows of a log range are already read newest first until there are enough lines
@@ -307,7 +307,7 @@ tempo	query	done		"{ name=\"x\" }"	{}
 tempo	queryType	done		"traceId"	{}
 tempo	queryType	done		"traceqlSearch"	{"filters":"name=\"y\""}
 tempo	queryType	done		"serviceMap"	{}
-tempo	queryType=upload	todo	showing a trace file the reader uploads
+tempo	queryType	done	server reads the file text in query; no file picker yet	"upload"	{}
 tempo	limit	done		3	{}
 tempo	spss	done		5	{}
 tempo	step	done		"5m"	{"query":"{} | rate()"}
@@ -320,7 +320,7 @@ tempo	tableType	done		"spans"	{}
 tempo	tableType=raw	n/a	hands the unshaped answer to a plugin view of the caller, the trace list is what a panel draws
 tempo	metricsQueryType	done		"instant"	{"query":"{} | rate()"}
 tempo	exemplars	done		5	{"query":"{} | rate()"}
-tempo	maxSpans	todo	span cap of an opened trace
+tempo	maxSpans	done		1	{"queryType":"traceId","query":"ab"}
 tempo	search	done		"a=b"	{"queryType":"nativeSearch"}
 tempo	serviceName	done		"s"	{"queryType":"nativeSearch"}
 tempo	spanName	done		"n"	{"queryType":"nativeSearch"}
@@ -345,14 +345,14 @@ parca	queryType	done		"metrics"	{}
 parca	groupBy	done		["pod"]	{"queryType":"metrics"}
 parca	limit	done		3	{"queryType":"metrics"}
 testdata	scenarioId	done		"annotations"	{}
-testdata	scenarioId=arrow	todo	an Arrow frame typed as base64
+testdata	scenarioId	done		"arrow"	{}
 testdata	scenarioId	done		"csv_content"	{}
 testdata	scenarioId	done		"csv_file"	{}
 testdata	scenarioId	done		"csv_metric_values"	{}
 testdata	scenarioId	done		"datapoints_outside_range"	{}
 testdata	scenarioId	done		"exponential_heatmap_bucket_data"	{}
 testdata	scenarioId	done		"flame_graph"	{}
-testdata	scenarioId=grafana_api	todo	answers from the server own API
+testdata	scenarioId=grafana_api	todo	needs the rights of who asks, the test source does not get them
 testdata	scenarioId	done		"linear_heatmap_bucket_data"	{}
 testdata	scenarioId	done		"live"	{"scenarioId":"no_data_points"}
 testdata	scenarioId	done		"logs"	{}
@@ -361,7 +361,7 @@ testdata	scenarioId	done		"no_data_points"	{}
 testdata	scenarioId	done		"node_graph"	{}
 testdata	scenarioId	done		"predictable_csv_wave"	{}
 testdata	scenarioId	done		"predictable_pulse"	{}
-testdata	scenarioId=query_meta	todo	answers who asked
+testdata	scenarioId=query_meta	todo	needs who asked, the test source does not get it
 testdata	scenarioId	done		"random_walk"	{"scenarioId":"no_data_points"}
 testdata	scenarioId	done		"random_walk_table"	{}
 testdata	scenarioId	done		"random_walk_with_error"	{}
@@ -422,7 +422,7 @@ testdata	errorType	n/a	makes Grafana's own page or plugin process crash on purpo
 testdata	errorStatusCode	done		503	{"scenarioId":"flaky_query","errorProbability":100}
 testdata	queryDelay	done		"soon"	{"scenarioId":"flaky_query","errorProbability":100}
 testdata	queryDelayVariability	todo	built, a random change of the wait that no answer shows
-testdata	flamegraphDiff	todo	the flame graph cannot draw a comparison yet
+testdata	flamegraphDiff	todo	the flame graph cannot draw a comparison yet, page work
 testdata	channel	done		"random-labeled-stream"	{"scenarioId":"live","startValue":1,"spread":0}
 testdata	stream.type	done		"logs"	{"scenarioId":"streaming_client"}
 testdata	stream.speed	done		5000	{"scenarioId":"streaming_client"}
@@ -433,7 +433,7 @@ testdata	stream.url	n/a	the browser reads that address itself, a server reading 
 testdata	sim.key.type	done		"sine"	{"scenarioId":"simulation"}
 testdata	sim.key.tick	done		0.1	{"scenarioId":"simulation"}
 testdata	sim.config	done		{"altitude": "9"}	{"scenarioId":"simulation"}
-testdata	sim.stream	todo	live push of a simulation
+testdata	sim.stream	todo	live push of a simulation, needs a page that follows it
 graphite	target	done		"c.d"	{}
 graphite	targetFull	n/a	the expanded form dashboards store when targets refer to each other; it is read as it is and dropped when the target box changes
 graphite	queryType	done		"tags"	{"fromAnnotations":true}
@@ -460,7 +460,7 @@ opentsdb	tags	done		{"host": "a"}	{}
 opentsdb	filters	done		"host=wildcard(web*)"	{}
 opentsdb	explicitTags	done		true	{}
 influxdb	query	done		"SELECT 2"	{"query":"SELECT 1"}
-influxdb	rawSql	todo	box exists, test pending
+influxdb	rawSql	todo	box exists, needs a real InfluxDB with SQL to check
 influxdb	rawQuery	done		false	{"query":"SELECT 1"}
 influxdb	measurement	done		"mem"	{}
 influxdb	policy	done		"week"	{}
@@ -513,7 +513,7 @@ postgres	editorMode	n/a	chooses how the query is typed, the request is the same
 jaeger	query	done		"cd"	{}
 jaeger	queryType	done		"search"	{"service":"s"}
 jaeger	queryType	done		"dependencyGraph"	{}
-jaeger	queryType=upload	todo	showing a trace file the reader uploads
+jaeger	queryType	done	server reads the file text in query; no file picker yet	"upload"	{}
 jaeger	service	done		"t"	{"queryType":"search","service":"s"}
 jaeger	operation	done		"o"	{"queryType":"search","service":"s"}
 jaeger	tags	done		"a=b"	{"queryType":"search","service":"s"}
@@ -522,6 +522,6 @@ jaeger	maxDuration	done		"2s"	{"queryType":"search","service":"s"}
 jaeger	limit	done		3	{"queryType":"search","service":"s"}
 zipkin	query	done		"cd"	{}
 zipkin	queryType=traceID	n/a	the only lookup there is, so choosing it changes nothing
-zipkin	queryType=upload	todo	showing a trace file the reader uploads
+zipkin	queryType=upload	todo	server reads the file text in query; needs the form
 zipkin	serviceName	n/a	a step of the picker that ends in a trace id, which is all the query stores
 zipkin	spanName	n/a	a step of the picker that ends in a trace id, which is all the query stores

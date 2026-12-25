@@ -14,7 +14,7 @@ use serde_json::{Map, Value, json};
 use sqlx::PgPool;
 
 use super::{
-    loki,
+    inhibitions, loki,
     notifier::{self, Active, Group},
     policies,
     routing::{Labels, Matcher},
@@ -254,6 +254,7 @@ async fn firing(pool: &PgPool, me: &Session, params: &[(String, String)]) -> Res
         .remove(&me.org_id)
         .unwrap_or_default();
     silences::apply(pool, me.org_id, Utc::now(), &mut alerts).await?;
+    inhibitions::apply(pool, me.org_id, &mut alerts).await?;
     alerts.retain(|one| {
         let kind = if one.silences.is_empty() { "active" } else { "silenced" };
         self::one(params, kind) != Some("false") && matchers.iter().all(|matcher| matcher.accepts(&one.alert.labels))
@@ -287,8 +288,8 @@ fn notified_view(one: &Active, groups: &[Group]) -> Value {
         "startsAt": alert.starts_at, "updatedAt": alert.starts_at, "endsAt": Value::Null, "generatorURL": alert.url,
         "receivers": receivers.iter().map(|name| json!({ "name": name })).collect::<Vec<_>>(),
         "status": {
-            "state": if one.silences.is_empty() { "active" } else { "suppressed" },
-            "silencedBy": one.silences, "inhibitedBy": [],
+            "state": if one.silences.is_empty() && one.inhibitions.is_empty() { "active" } else { "suppressed" },
+            "silencedBy": one.silences, "inhibitedBy": one.inhibitions,
         },
     })
 }

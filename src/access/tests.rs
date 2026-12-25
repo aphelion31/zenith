@@ -974,3 +974,87 @@ async fn role_lists_leave_hidden_roles_out_and_roles_can_be_given_everywhere(poo
     root(&pool, "DELETE", &format!("{held}/open?global=true"), Value::Null).await;
     assert_eq!(root(&pool, "GET", &bindings, Value::Null).await, json!({ "users": [] }));
 }
+
+/// Calls as a person of this address, who signs in through Orbit like anyone else.
+async fn as_person(pool: &PgPool, email: &str, method: &str, path: &str) -> (u16, Value) {
+    let now = chrono::Utc::now().timestamp() as u64;
+    let mut claims = sso::tests::claims("user", now + 60);
+    claims["email"] = json!(email);
+    let token = sso::tests::sign(sso::tests::SECRET, &claims);
+    send(pool, method, path, &[(sso::HEADER, &token)]).await
+}
+
+#[sqlx::test]
+async fn an_invitation_is_taken_at_the_first_sign_in_and_can_be_revoked(pool: PgPool) {
+    let other = other_org(&pool).await;
+    let ask = |email: &str| json!({ "loginOrEmail": email, "role": "Editor" });
+    root(&pool, "POST", "/api/org/invites", ask("New@Example.com")).await;
+    let gone = root(&pool, "POST", "/api/org/invites", ask("gone@example.com")).await["inviteId"]
+        .as_i64()
+        .unwrap();
+    let listed = root(&pool, "GET", "/api/org/invites", Value::Null).await;
+    assert_eq!(listed[1]["email"], "new@example.com", "{listed}");
+    root(&pool, "PATCH", &format!("/api/org/invites/{gone}/revoke"), Value::Null).await;
+    assert_eq!(
+        status(&pool, "POST", "/api/org/invites", ROOT, ask("not an address")).await,
+        400
+    );
+    assert_eq!(status(&pool, "GET", "/api/org/invites", USER, Value::Null).await, 403);
+
+    let (code, me) = as_person(&pool, "new@example.com", "GET", "/api/user").await;
+    assert_eq!(
+        (code, &me["orgId"], &me["orgRole"]),
+        (200, &json!(other), &json!("Editor")),
+        "{me}"
+    );
+    let (_, me) = as_person(&pool, "gone@example.com", "GET", "/api/user").await;
+    assert_eq!((&me["orgId"], &me["orgRole"]), (&json!(1), &json!("Viewer")), "{me}");
+    assert_eq!(root(&pool, "GET", "/api/org/invites", Value::Null).await, json!([]));
+}
+
+#[sqlx::test]
+async fn a_team_owns_folders(pool: PgPool) {
+    let account = viewer(&pool).await;
+    let team = root(&pool, "POST", "/api/teams", json!({ "name": "Web", "folder": true })).await["teamId"]
+        .as_i64()
+        .unwrap();
+    let owned = format!("/api/folders?ownerTeam={team}");
+    let found = root(&pool, "GET", &owned, Value::Null).await;
+    assert_eq!(
+        (&found[0]["title"], &found[0]["ownerTeamId"]),
+        (&json!("Web"), &json!(team)),
+        "{found}"
+    );
+    let mine = || call(&pool, "GET", "/api/folders?ownerTeam=mine", USER, None);
+    assert_eq!(mine().await.1, json!([]));
+    root(
+        &pool,
+        "POST",
+        &format!("/api/teams/{team}/members"),
+        json!({ "userId": account }),
+    )
+    .await;
+    let (_, found) = mine().await;
+    assert_eq!(found[0]["title"], "Web", "{found}");
+    // The team may change what its folder holds.
+    let uid = found[0]["uid"].as_str().unwrap().to_owned();
+    let (_, folder) = call(&pool, "GET", &format!("/api/folders/{uid}"), USER, None).await;
+    assert_eq!(folder["ownerTeamId"], team);
+
+    let plain = json!({ "uid": "plain", "title": "Plain", "ownerTeamId": team });
+    assert_eq!(root(&pool, "POST", "/api/folders", plain).await["ownerTeamId"], team);
+    let kept = json!({ "title": "Still plain", "overwrite": true });
+    assert_eq!(
+        root(&pool, "PUT", "/api/folders/plain", kept).await["ownerTeamId"],
+        team
+    );
+    let none = json!({ "ownerTeamId": 0, "overwrite": true });
+    assert!(root(&pool, "PUT", "/api/folders/plain", none).await["ownerTeamId"].is_null());
+    let unknown = json!({ "ownerTeamId": team + 99, "overwrite": true });
+    assert_eq!(status(&pool, "PUT", "/api/folders/plain", ROOT, unknown).await, 400);
+    root(&pool, "DELETE", &format!("/api/teams/{team}"), Value::Null).await;
+    assert_eq!(
+        root(&pool, "GET", "/api/folders?ownerTeam=mine", Value::Null).await,
+        json!([])
+    );
+}

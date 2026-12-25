@@ -96,6 +96,7 @@ GET	/api/dashboard/snapshots	member
 POST	/api/dashboards/compatibility	member	{"dashboardJson":{},"datasourceMappings":[{"uid":"mk","type":"prometheus"}]}
 POST	/api/dashboards/db	editor
 GET	/api/dashboards/home	member
+GET	/api/dashboards/ids/{ids}	member
 POST	/api/dashboards/import	editor
 POST	/api/dashboards/interpolate	member
 GET	/api/dashboards/public-dashboards	member
@@ -128,6 +129,9 @@ GET	/api/datasources/name/{name}	member
 DELETE	/api/datasources/proxy/uid/{uid}/{*path}	editor
 GET	/api/datasources/proxy/uid/{uid}/{*path}	member
 POST	/api/datasources/proxy/uid/{uid}/{*path}	editor
+DELETE	/api/datasources/proxy/{id}/{*path}	editor
+GET	/api/datasources/proxy/{id}/{*path}	member
+POST	/api/datasources/proxy/{id}/{*path}	editor
 DELETE	/api/datasources/uid/{uid}	editor
 GET	/api/datasources/uid/{uid}	member
 PUT	/api/datasources/uid/{uid}	editor
@@ -156,6 +160,7 @@ POST	/api/folders/{uid}/move	editor
 GET	/api/folders/{uid}/permissions	admin
 POST	/api/folders/{uid}/permissions	admin
 POST	/api/frontend-log	member
+POST	/api/frontend-metrics	member
 GET	/api/geomap/tiles/{z}/{x}/{y}	member
 GET	/api/geomap/vector/{z}/{x}/{y}	member
 GET	/api/git-connections	admin
@@ -179,8 +184,11 @@ DELETE	/api/library-elements/{uid}	editor
 GET	/api/library-elements/{uid}	member
 PATCH	/api/library-elements/{uid}	editor
 GET	/api/library-elements/{uid}/connections/	member
+GET	/api/live/list	member
+POST	/api/live/publish	editor	{"channel":"stream/a","data":1}
 POST	/api/live/push/{stream}	editor
 GET	/api/live/ws	member
+GET	/api/login/ping	member
 GET	/api/logs-drilldown	member
 PUT	/api/logs-drilldown	member
 GET	/api/logs-drilldown/defaults	member
@@ -193,6 +201,9 @@ PUT	/api/notebooks/{uid}	editor
 GET	/api/org	member
 PUT	/api/org	admin
 PUT	/api/org/address	admin
+GET	/api/org/invites	admin
+POST	/api/org/invites	admin	{"loginOrEmail":"a@example.com","role":"Viewer"}
+PATCH	/api/org/invites/{code}/revoke	admin
 GET	/api/org/preferences	member
 PATCH	/api/org/preferences	admin
 PUT	/api/org/preferences	admin
@@ -282,6 +293,9 @@ GET	/api/snapshots/{key}	member
 GET	/api/stars	member
 DELETE	/api/stars/{kind}/{uid}	member
 PUT	/api/stars/{kind}/{uid}	member
+DELETE	/api/storage/delete/upload/{name}	admin
+GET	/api/storage/read/{uid}	member
+POST	/api/storage/upload	admin
 POST	/api/teams	admin
 GET	/api/teams/search	admin
 DELETE	/api/teams/{id}	admin
@@ -296,6 +310,8 @@ GET	/api/teams/{id}/preferences	admin
 PATCH	/api/teams/{id}/preferences	admin
 PUT	/api/teams/{id}/preferences	admin
 GET	/api/user	member
+GET	/api/user/auth-tokens	member
+POST	/api/user/auth-tokens/rotate	member
 GET	/api/user/orgs	member
 GET	/api/user/preferences	member
 PATCH	/api/user/preferences	member
