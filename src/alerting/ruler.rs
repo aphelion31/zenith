@@ -31,6 +31,7 @@ type Answer = Result<(StatusCode, Json<Value>), Error>;
 
 pub fn router() -> Router<AppState> {
     Router::new()
+        .route("/api/ruler/grafana/api/v1/rule/{uid}", get(grafana_rule))
         .route("/api/prometheus/{uid}/api/v1/rules", get(evaluated))
         .route("/api/ruler/{uid}/api/v1/rules", get(all))
         .route(
@@ -41,6 +42,34 @@ pub fn router() -> Router<AppState> {
             "/api/ruler/{uid}/api/v1/rules/{namespace}/{group}",
             get(group).delete(remove_group),
         )
+}
+
+async fn grafana_rule(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
+    let Json(rule) = super::rules::read(me, State(pool), Path(uid)).await?;
+    let mut definition = serde_json::to_value(&rule).map_err(|_| UNREADABLE)?;
+    if let Some(fields) = definition.as_object_mut() {
+        for (from, to) in [
+            ("folderUID", "namespace_uid"),
+            ("ruleGroup", "rule_group"),
+            ("noDataState", "no_data_state"),
+            ("execErrState", "exec_err_state"),
+            ("isPaused", "is_paused"),
+        ] {
+            if let Some(value) = fields.remove(from) {
+                fields.insert(to.into(), value);
+            }
+        }
+        for key in ["for", "keep_firing_for", "labels", "annotations"] {
+            fields.remove(key);
+        }
+    }
+    Ok(Json(json!({
+        "grafana_alert": definition,
+        "for": rule.pending,
+        "keep_firing_for": rule.keep_firing,
+        "labels": rule.labels,
+        "annotations": rule.annotations,
+    })))
 }
 
 async fn evaluated(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
