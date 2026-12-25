@@ -1412,7 +1412,7 @@ async fn a_panel_borrows_another_or_asks_the_built_in_source(pool: PgPool) {
     assert_eq!(saved["targets"][0]["panelId"], 1, "{saved}");
     assert_eq!(saved["targets"][0]["withTransforms"], true, "{saved}");
     let (_, _, html) = send(&pool, "superadmin", "/d/b/panel/2", None).await;
-    assert!(html.contains("<option value=\"1\" selected>Lender</option>"), "{html}");
+    assert!(html.contains("<option value=\"1\" selected>T</option>"), "{html}");
 }
 
 #[sqlx::test]

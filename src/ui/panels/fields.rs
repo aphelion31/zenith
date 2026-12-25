@@ -1190,8 +1190,8 @@ mod tests {
 
     #[test]
     fn every_kind_the_editor_offers_has_boxes() {
-        // These two read no options: they draw what the trace or the profile says.
-        let none = ["traces", "flamegraph"];
+        // These read no options: a row is a heading, the others draw what the trace or the profile says.
+        let none = ["row", "traces", "flamegraph"];
         for (kind, _) in crate::ui::dashboards::TYPES {
             assert_eq!(boxes(kind).next().is_none(), none.contains(&kind), "{kind}");
             let mut paths: Vec<&str> = boxes(kind).map(|b| b.0).collect();
