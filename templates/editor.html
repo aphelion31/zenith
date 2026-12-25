@@ -33,6 +33,11 @@
       {% else %}
       <p class="nodata">The panel is drawn here after Preview.</p>
       {% endif %}
+      <div class="row">
+        <label class="check"><input type="checkbox" name="preview_table" value="on"> Show what the queries answered as a table</label>
+        <label for="preview_from">Preview from, such as now-1h<input class="input" id="preview_from" name="preview_from" maxlength="40"></label>
+        <label for="preview_to">Preview to, such as now<input class="input" id="preview_to" name="preview_to" maxlength="40"></label>
+      </div>
     </div>
     {% if shared %}<p class="note">This panel follows a library panel. Its size and position are set here, what it shows comes from the library.</p>{% endif %}
     <div class="stack wide"{% if kind != "text" %} hidden{% endif %}>
@@ -138,6 +143,18 @@
   {% if kind == "row" %}
   <input type="hidden" name="has_collapsed" value="1">
   <label class="check"><input type="checkbox" name="collapsed" value="on"{% if collapsed %} checked{% endif %}> Closed when the dashboard opens</label>
+  {% endif %}
+  <div class="actions"><button class="btn" data-variant="outline" type="submit" name="action" value="recommend">Suggest how to show it</button></div>
+  {% if !suggested.is_empty() %}<p class="actions">{% for (value, label) in suggested %}<button class="btn" data-variant="outline" type="submit" name="action" value="use_{{ value }}">{{ label }}</button> {% endfor %}</p>{% endif %}
+  {% if !presets.is_empty() %}
+  <label for="preset">Ready-made style</label>
+  <select class="select" id="preset" name="preset">{% for (value, label) in presets %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>
+  <div class="actions"><button class="btn" data-variant="outline" type="submit" name="action" value="apply_style">Apply style</button></div>
+  {% endif %}
+  {% if !lookalikes.is_empty() %}
+  <label for="style_from">Take the style of</label>
+  <select class="select" id="style_from" name="style_from">{% for (id, title) in lookalikes %}<option value="{{ id }}" translate="no">{{ title }}</option>{% endfor %}</select>
+  <div class="actions"><button class="btn" data-variant="outline" type="submit" name="action" value="copy_style">Copy style</button></div>
   {% endif %}
   <div{% if kind == "text" || kind == "row" %} hidden{% endif %}>
   <label for="unit">Unit, such as ms, percent or bytes</label>

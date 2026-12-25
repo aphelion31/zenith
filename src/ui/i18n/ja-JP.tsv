@@ -3440,3 +3440,11 @@ Insert saved query	保存したクエリを挿入
 Query to save	保存するクエリ
 Title of the saved query	保存するクエリのタイトル
 Share with the organisation	組織と共有
+Show what the queries answered as a table	クエリの応答を表で表示
+Preview from, such as now-1h	プレビュー開始 (例: now-1h)
+Preview to, such as now	プレビュー終了 (例: now)
+Suggest how to show it	表示方法を提案
+Ready-made style	定型スタイル
+Apply style	スタイルを適用
+Take the style of	スタイルの取得元
+Copy style	スタイルをコピー

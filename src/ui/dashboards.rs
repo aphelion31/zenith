@@ -2370,6 +2370,11 @@ type Lenders = (Vec<(u64, String)>, u64, bool);
 #[template(path = "editor.html")]
 struct Editor {
     shell: Shell,
+    /// The presets of the chosen kind: key and name.
+    presets: &'static [(&'static str, &'static str)],
+    /// Panels whose look can be taken: id and title.
+    lookalikes: Vec<(u64, String)>,
+    suggested: Vec<(&'static str, &'static str)>,
     /// Saved queries of the chosen source: uid and title.
     saved: Vec<(String, String)>,
     board: String,
@@ -2743,8 +2748,17 @@ fn editor(
     if !types.iter().any(|t| t.0 == kind) {
         types.push((kind.clone(), format!("{kind} (kept, not drawn yet)")));
     }
+    let kind = panel["type"].as_str().unwrap_or("timeseries");
+    let lookalikes = panels(&found["dashboard"])
+        .into_iter()
+        .filter(|p| p["type"] == kind && p["id"] != panel["id"])
+        .filter_map(|p| Some((p["id"].as_u64()?, text(&p["title"]))))
+        .collect();
     Editor {
         shell,
+        presets: style::presets(kind),
+        lookalikes,
+        suggested: Vec::new(),
         saved: Vec::new(),
         board: text(&found["dashboard"]["title"]),
         back: base.url(&format!("/d/{uid}")),
@@ -2950,8 +2964,30 @@ async fn edit(
             Err(error) => return problem(base, error.status()),
         }
     }
+    let mut action = action;
+    if refused.is_ok() {
+        if action == "copy_style" {
+            let from = form.get("style_from").and_then(|v| v.parse::<u64>().ok());
+            if let Some(other) = panels(&found["dashboard"])
+                .into_iter()
+                .find(|p| p["id"].as_u64() == from)
+            {
+                style::copy(&mut panel, other);
+                action = "preview";
+            }
+        } else if action == "apply_style" {
+            style::preset(&mut panel, form.get("preset").map_or("", String::as_str));
+            action = "preview";
+        } else if let Some(kind) = action.strip_prefix("use_")
+            && style::SUGGESTED.iter().any(|s| s.0 == kind)
+        {
+            panel["type"] = json!(kind);
+            action = "preview";
+        }
+    }
     let id = panel["id"].as_u64().unwrap_or(0);
     let version = form.get("version").and_then(|v| v.parse().ok()).unwrap_or(0);
+    let mut suggested = Vec::new();
 
     let mut error = String::new();
     let mut preview = None;
@@ -2959,19 +2995,36 @@ async fn edit(
     if let Err(refused) = refused {
         status = StatusCode::BAD_REQUEST;
         error = refused.into();
-    } else if action == "preview" {
+    } else if action == "preview" || action == "recommend" {
         let zone = match zone(&pool, &me, &found["dashboard"]).await {
             Ok(zone) => zone,
             Err(error) => return problem(base, error.status()),
         };
-        let range = when(&HashMap::new(), &found["dashboard"], now_ms(), zone).range;
+        // The preview may look at another time than the dashboard does.
+        let asked: HashMap<String, String> = [("preview_from", "from"), ("preview_to", "to")]
+            .into_iter()
+            .filter_map(|(typed, name)| Some((name.to_owned(), form.get(typed).filter(|v| !v.is_empty())?.clone())))
+            .collect();
+        let range = when(&asked, &found["dashboard"], now_ms(), zone).range;
         let vars = match variables::resolve(&pool, &me, &found["dashboard"], &[], range).await {
             Ok(vars) => vars,
             Err(error) => return problem(base, Error::from(error).status()),
         };
+        if action == "recommend" {
+            suggested = style::recommended(&pool, &me, &vars.apply(&panel), range).await;
+        }
         let account = (me.account_id, me.org_role.clone());
         let mut shown = vars.apply(&queries::borrowed(&found["dashboard"], &panel));
         shown["__page"] = json!({ "base": base.url(""), "uid": uid });
+        // What the queries answered, before anything reshapes it.
+        if form.contains_key("preview_table")
+            && let Some(map) = shown.as_object_mut()
+        {
+            map.insert("type".into(), json!("table"));
+            map.remove("transformations");
+            map.remove("fieldConfig");
+            map.remove("options");
+        }
         preview = Some(draw(pool.clone(), me.org_id, account, shown, range, "preview".into()).await);
     } else if action == "insert_saved" || action == "save_query" {
         let done = match action {
@@ -3028,6 +3081,7 @@ async fn edit(
         name: String::new(),
     };
     form.saved = saved_queries::offered(&files_pool, &person, &form.source).await;
+    form.suggested = suggested;
     offer_pictures(&mut form, &files_pool, org_id).await;
     match form.render() {
         Ok(html) => (status, axum::response::Html(html)).into_response(),
@@ -3039,6 +3093,7 @@ mod compare;
 mod controls;
 pub(super) mod queries;
 pub(super) mod snapshot;
+mod style;
 mod transform_fields;
 mod transforms;
 
