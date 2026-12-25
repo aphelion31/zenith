@@ -259,58 +259,77 @@ canvas	fieldConfig.defaults.noValue	todo	["zzempty"]	{}
 canvas	fieldConfig.defaults.thresholds.mode	todo	["percentage"]	{}	
 canvas	fieldConfig.defaults.thresholds.steps	done	[[{"color": "green", "value": null}, {"color": "red", "value": 5}]]	{}	
 canvas	fieldConfig.defaults.unit	done	["ms"]	{}	
-canvas	options.inlineEditing	todo	[true, false]	{}	
-canvas	options.panZoom	todo	[true, false]	{}	
-canvas	options.root.elements.0.background.color.field	todo	["zz", "max", "1h"]	{}	
-canvas	options.root.elements.0.background.color.fixed	todo	["zz", "max", "1h"]	{}	
-canvas	options.root.elements.0.background.image.field	todo	["zz", "max", "1h"]	{}	
-canvas	options.root.elements.0.background.image.fixed	todo	["zz", "max", "1h"]	{}	
-canvas	options.root.elements.0.background.image.mode	todo	["field", "fixed", "mapping"]	{}	
-canvas	options.root.elements.0.background.size	todo	["contain", "cover", "fill", "original", "tile"]	{}	
-canvas	options.root.elements.0.border.color.field	todo	["zz", "max", "1h"]	{}	
-canvas	options.root.elements.0.border.color.fixed	todo	["zz", "max", "1h"]	{}	
-canvas	options.root.elements.0.border.radius	todo	[0, 1, 3, 40]	{}	
-canvas	options.root.elements.0.border.width	todo	[0, 1, 3, 40]	{}	
-canvas	options.root.elements.0.config	todo	[]	{}	
-canvas	options.root.elements.0.connections.0.color.field	todo	["zz", "max", "1h"]	{}	
-canvas	options.root.elements.0.connections.0.color.fixed	todo	["zz", "max", "1h"]	{}	
-canvas	options.root.elements.0.connections.0.direction.field	todo	["zz", "max", "1h"]	{}	
-canvas	options.root.elements.0.connections.0.direction.fixed	todo	["both", "forward", "none", "reverse"]	{}	
-canvas	options.root.elements.0.connections.0.direction.mode	todo	["field", "fixed"]	{}	
-canvas	options.root.elements.0.connections.0.path	todo	["straight"]	{}	
-canvas	options.root.elements.0.connections.0.size.field	todo	["zz", "max", "1h"]	{}	
-canvas	options.root.elements.0.connections.0.size.fixed	todo	[0, 1, 3, 40]	{}	
-canvas	options.root.elements.0.connections.0.size.max	todo	[0, 1, 3, 40]	{}	
-canvas	options.root.elements.0.connections.0.size.min	todo	[0, 1, 3, 40]	{}	
-canvas	options.root.elements.0.connections.0.size.mode	todo	["linear", "quad"]	{}	
-canvas	options.root.elements.0.connections.0.source.x	todo	[0, 1, 3, 40]	{}	
-canvas	options.root.elements.0.connections.0.source.y	todo	[0, 1, 3, 40]	{}	
-canvas	options.root.elements.0.connections.0.sourceOriginal.x	todo	[0, 1, 3, 40]	{}	
-canvas	options.root.elements.0.connections.0.sourceOriginal.y	todo	[0, 1, 3, 40]	{}	
-canvas	options.root.elements.0.connections.0.target.x	todo	[0, 1, 3, 40]	{}	
-canvas	options.root.elements.0.connections.0.target.y	todo	[0, 1, 3, 40]	{}	
+canvas	options.inlineEditing	todo	[true]	{}	
+canvas	options.panZoom	todo	[true]	{}	
+canvas	options.root.elements.0.background.color.field	todo	["web"]	{}	
+canvas	options.root.elements.0.background.color.fixed	todo	["red"]	{}	
+canvas	options.root.elements.0.background.image.field	todo	["host"]	{"options.root.elements.0.background.image.mode": "field"}	
+canvas	options.root.elements.0.background.image.fixed	todo	["/files/zz"]	{}	
+canvas	options.root.elements.0.background.image.mode	todo	["field"]	{"options.root.elements.0.background.image.fixed": "/files/zz", "options.root.elements.0.background.image.field": "nothing"}	
+canvas	options.root.elements.0.background.size	todo	["cover", "fill", "tile"]	{"options.root.elements.0.background.image.fixed": "/files/zz"}	
+canvas	options.root.elements.0.border.color.field	todo	["web"]	{}	
+canvas	options.root.elements.0.border.color.fixed	todo	["red"]	{}	
+canvas	options.root.elements.0.border.radius	todo	[3, 40]	{"options.root.elements.0.type": "rectangle"}	
+canvas	options.root.elements.0.border.width	todo	[3, 40]	{}	
+canvas	options.root.elements.0.config.size#metric-value	todo	[40]	{"options.root.elements.0.type": "metric-value"}	
+canvas	options.root.elements.0.config.size#text	todo	[40]	{"options.root.elements.0.type": "text"}	
+canvas	options.root.elements.0.config.size#rectangle	todo	[40]	{"options.root.elements.0.type": "rectangle"}	
+canvas	options.root.elements.0.config.size#ellipse	todo	[40]	{"options.root.elements.0.type": "ellipse"}	
+canvas	options.root.elements.0.config.color.fixed#metric-value	todo	["red"]	{"options.root.elements.0.type": "metric-value"}	
+canvas	options.root.elements.0.config.color.fixed#text	todo	["red"]	{"options.root.elements.0.type": "text"}	
+canvas	options.root.elements.0.config.color.fixed#rectangle	todo	["red"]	{"options.root.elements.0.type": "rectangle"}	
+canvas	options.root.elements.0.config.color.fixed#ellipse	todo	["red"]	{"options.root.elements.0.type": "ellipse"}	
+canvas	options.root.elements.0.config.color.field#metric-value	todo	["web"]	{"options.root.elements.0.type": "metric-value"}	
+canvas	options.root.elements.0.config.color.field#text	todo	["web"]	{"options.root.elements.0.type": "text"}	
+canvas	options.root.elements.0.config.color.field#rectangle	todo	["web"]	{"options.root.elements.0.type": "rectangle"}	
+canvas	options.root.elements.0.config.color.field#ellipse	todo	["web"]	{"options.root.elements.0.type": "ellipse"}	
+canvas	options.root.elements.0.config.align#metric-value	todo	["left"]	{"options.root.elements.0.type": "metric-value"}	
+canvas	options.root.elements.0.config.align#text	todo	["left"]	{"options.root.elements.0.type": "text"}	
+canvas	options.root.elements.0.config.align#rectangle	todo	["left"]	{"options.root.elements.0.type": "rectangle"}	
+canvas	options.root.elements.0.config.align#ellipse	todo	["left"]	{"options.root.elements.0.type": "ellipse"}	
+canvas	options.root.elements.0.config.valign#metric-value	todo	["top"]	{"options.root.elements.0.type": "metric-value"}	
+canvas	options.root.elements.0.config.valign#text	todo	["top"]	{"options.root.elements.0.type": "text"}	
+canvas	options.root.elements.0.config.valign#rectangle	todo	["top"]	{"options.root.elements.0.type": "rectangle"}	
+canvas	options.root.elements.0.config.valign#ellipse	todo	["top"]	{"options.root.elements.0.type": "ellipse"}	
+canvas	options.root.elements.0.connections.0.color.field	todo	["web"]	{"options.root.elements.0.connections": [{"targetName": "two"}]}	
+canvas	options.root.elements.0.connections.0.color.fixed	todo	["red"]	{"options.root.elements.0.connections": [{"targetName": "two"}]}	
+canvas	options.root.elements.0.connections.0.direction.field	todo	["web"]	{"options.root.elements.0.connections": [{"targetName": "two"}], "options.root.elements.0.connections.0.direction.mode": "field"}	
+canvas	options.root.elements.0.connections.0.direction.fixed	todo	["both", "reverse", "none"]	{"options.root.elements.0.connections": [{"targetName": "two"}]}	
+canvas	options.root.elements.0.connections.0.direction.mode	todo	["field"]	{"options.root.elements.0.connections": [{"targetName": "two"}], "options.root.elements.0.connections.0.direction.field": "nothing"}	
+canvas	options.root.elements.0.connections.0.path	todo	["straight"]	{"options.root.elements.0.connections": [{"targetName": "two"}], "options.root.elements.0.connections.0.vertices": [{"x": 0.5, "y": 0.9}]}	
+canvas	options.root.elements.0.connections.0.size.field	todo	["web"]	{"options.root.elements.0.connections": [{"targetName": "two"}]}	
+canvas	options.root.elements.0.connections.0.size.fixed	todo	[3, 40]	{"options.root.elements.0.connections": [{"targetName": "two"}]}	
+canvas	options.root.elements.0.connections.0.size.max	todo	[40]	{"options.root.elements.0.connections": [{"targetName": "two"}], "options.root.elements.0.connections.0.size.field": "web"}	
+canvas	options.root.elements.0.connections.0.size.min	todo	[3]	{"options.root.elements.0.connections": [{"targetName": "two"}], "options.root.elements.0.connections.0.size.field": "web"}	
+canvas	options.root.elements.0.connections.0.size.mode	todo	["quad"]	{"options.root.elements.0.connections": [{"targetName": "two"}], "options.root.elements.0.connections.0.size.field": "web"}	
+canvas	options.root.elements.0.connections.0.source.x	todo	[1]	{"options.root.elements.0.connections": [{"targetName": "two"}]}	
+canvas	options.root.elements.0.connections.0.source.y	todo	[1]	{"options.root.elements.0.connections": [{"targetName": "two"}]}	
+canvas	options.root.elements.0.connections.0.sourceOriginal.x	todo	[1]	{"options.root.elements.0.connections": [{"targetName": "two"}], "options.root.elements.0.connections.0.vertices": [{"x": 0.5, "y": 0.5}]}	
+canvas	options.root.elements.0.connections.0.sourceOriginal.y	todo	[1]	{"options.root.elements.0.connections": [{"targetName": "two"}], "options.root.elements.0.connections.0.vertices": [{"x": 0.5, "y": 0.5}]}	
+canvas	options.root.elements.0.connections.0.target.x	todo	[1]	{"options.root.elements.0.connections": [{"targetName": "two"}]}	
+canvas	options.root.elements.0.connections.0.target.y	todo	[1]	{"options.root.elements.0.connections": [{"targetName": "two"}]}	
 canvas	options.root.elements.0.connections.0.targetName	done	["zz"]	{}	
-canvas	options.root.elements.0.connections.0.targetOriginal.x	todo	[0, 1, 3, 40]	{}	
-canvas	options.root.elements.0.connections.0.targetOriginal.y	todo	[0, 1, 3, 40]	{}	
-canvas	options.root.elements.0.connections.0.vertices.0.x	todo	[0, 1, 3, 40]	{}	
-canvas	options.root.elements.0.connections.0.vertices.0.y	todo	[0, 1, 3, 40]	{}	
-canvas	options.root.elements.0.constraint.horizontal	todo	["center", "left", "leftright", "right", "scale"]	{}	
-canvas	options.root.elements.0.constraint.vertical	todo	["bottom", "center", "scale", "top", "topbottom"]	{}	
+canvas	options.root.elements.0.connections.0.targetOriginal.x	todo	[1]	{"options.root.elements.0.connections": [{"targetName": "two"}], "options.root.elements.0.connections.0.vertices": [{"x": 0.5, "y": 0.5}]}	
+canvas	options.root.elements.0.connections.0.targetOriginal.y	todo	[1]	{"options.root.elements.0.connections": [{"targetName": "two"}], "options.root.elements.0.connections.0.vertices": [{"x": 0.5, "y": 0.5}]}	
+canvas	options.root.elements.0.connections.0.vertices.0.x	todo	[0.5]	{"options.root.elements.0.connections": [{"targetName": "two"}]}	
+canvas	options.root.elements.0.connections.0.vertices.0.y	todo	[0.5]	{"options.root.elements.0.connections": [{"targetName": "two"}]}	
+canvas	options.root.elements.0.constraint.horizontal	todo	["right", "center", "leftright", "scale"]	{}	
+canvas	options.root.elements.0.constraint.vertical	todo	["bottom", "center", "topbottom", "scale"]	{}	
 canvas	options.root.elements.0.name	done	["zz"]	{}	
-canvas	options.root.elements.0.placement.bottom	todo	[0, 1, 3, 40]	{}	
+canvas	options.root.elements.0.placement.bottom	todo	[40]	{"options.root.elements.0.constraint.vertical": "bottom"}	
 canvas	options.root.elements.0.placement.height	done	[0]	{}	
 canvas	options.root.elements.0.placement.left	done	[0]	{}	
-canvas	options.root.elements.0.placement.right	todo	[0, 1, 3, 40]	{}	
-canvas	options.root.elements.0.placement.rotation	todo	[0, 1, 3, 40]	{}	
+canvas	options.root.elements.0.placement.right	todo	[40]	{"options.root.elements.0.constraint.horizontal": "right"}	
+canvas	options.root.elements.0.placement.rotation	todo	[40]	{}	
 canvas	options.root.elements.0.placement.top	done	[0]	{}	
 canvas	options.root.elements.0.placement.width	done	[0]	{}	
-canvas	options.root.elements.0.type	todo	["zz", "max", "1h"]	{}	
-canvas	options.root.name	todo	["zz", "max", "1h"]	{}	
-canvas	options.root.type	todo	["frame"]	{}	
-canvas	options.showAdvancedTypes	todo	[true, false]	{}	
-canvas	options.tooltip.disableForOneClick	todo	[true, false]	{}	
-canvas	options.tooltip.mode	todo	["multi", "none", "single"]	{}	
-canvas	options.zoomToContent	todo	[true, false]	{}	
+canvas	options.root.elements.0.type	todo	["triangle", "ellipse"]	{}	
+canvas	options.root.name	todo	["zzroot"]	{}	
+canvas	options.root.type	n/a	["frame"]	{}	A frame is the only kind it can be, there is nothing to change
+canvas	options.showAdvancedTypes	n/a	[true, false]	{}	It only changes the list of kinds in the editor, which offers every kind here
+canvas	options.tooltip.disableForOneClick	todo	[true]	{"fieldConfig.defaults.links": [{"title": "zzlink", "url": "https://example.com/zz"}]}	
+canvas	options.tooltip.mode	todo	["none"]	{}	
+canvas	options.zoomToContent	todo	[true]	{}	
 dashlist	options.folderId	done	[999999]	{}	
 dashlist	options.folderUID	done	["zz"]	{}	
 dashlist	options.includeVars	done	[true]	{"__page.query": "var-zz=1"}	
