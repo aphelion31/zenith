@@ -871,7 +871,6 @@ fn specs(kind: &str) -> &'static [Spec] {
                 ]),
             ),
             ("pieType", "Shape", Input::Choice(&[("pie", "Pie"), ("donut", "Donut")])),
-            ("displayLabels", "Words on slices: name, value, percent", Input::List),
             (
                 "fieldConfig.defaults.custom.hideFrom.viz",
                 "Keep out of the drawing",
@@ -1518,6 +1517,11 @@ const NAMED: &[Spec] = &[("fieldConfig.defaults.displayName", "Name of the value
 
 /// What the kinds that show one value per series share.
 const VALUES: &[Spec] = &[
+    (
+        "fieldConfig.defaults.fieldMinMax",
+        "Each value has its own scale",
+        Input::Flag(false),
+    ),
     ("reduceOptions.values", "Every reading on its own", Input::Flag(false)),
     ("reduceOptions.limit", "Most readings shown", Input::Number),
     ("reduceOptions.fields", "Columns read, a pattern", Input::Text),

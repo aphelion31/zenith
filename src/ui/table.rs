@@ -321,6 +321,7 @@ fn cell(field: &Field, own: &Options, i: usize, span: (f64, f64), numbers: &[Opt
             Some(n) => own.number(n),
             None => "No readings".into(),
         });
+        dress(&mut cell, own, &value);
         return cell;
     }
     if let Values::Nested(v) = &field.values {

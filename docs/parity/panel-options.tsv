@@ -737,7 +737,7 @@ piechart	fieldConfig.defaults.custom.hideFrom.tooltip	done	[true]	{}
 piechart	fieldConfig.defaults.custom.hideFrom.viz	done	[true]	{}	
 piechart	fieldConfig.defaults.decimals	done	[3]	{}	
 piechart	fieldConfig.defaults.displayName	done	["zzname"]	{}	
-piechart	fieldConfig.defaults.fieldMinMax	done	[true]	{"fieldConfig.defaults.thresholds.mode": "percentage", "fieldConfig.defaults.thresholds.steps": [{"color": "green", "value": null}, {"color": "red", "value": 20}], "fieldConfig.defaults.color.mode": "thresholds"}	
+piechart	fieldConfig.defaults.fieldMinMax	done	[true]	{"fieldConfig.defaults.color.mode": "continuous-viridis"}	
 piechart	fieldConfig.defaults.filterable	n/a	[true]	{}	Only tables, logs and bar charts offer to filter by a value.
 piechart	fieldConfig.defaults.links	done	[[{"title": "zzlink", "url": "https://example.com/zz"}]]	{}	
 piechart	fieldConfig.defaults.mappings#range	done	[[{"type": "range", "options": {"from": 0, "to": 1000, "result": {"text": "zzrange", "color": "red"}}}]]	{}	
