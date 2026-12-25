@@ -332,6 +332,11 @@ mod frontend_tests {
         );
         let (status, _) = call(&pool, "POST", path, admin, Some(payload)).await;
         assert_eq!(status, 202);
+        let (status, versions) = call(&pool, "GET", "/api/ruler/grafana/api/v1/rule/r/versions", admin, None).await;
+        assert_eq!(status, 200);
+        assert_eq!(versions[0]["grafana_alert"]["uid"], "r");
+        assert!(versions[0]["grafana_alert"]["version"].is_number());
+        assert!(versions[0]["grafana_alert"]["updated"].is_string());
         assert_eq!(
             call(&pool, "GET", "/api/ruler/grafana/api/v1/rule/missing", admin, None)
                 .await
