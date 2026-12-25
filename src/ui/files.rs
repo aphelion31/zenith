@@ -1,9 +1,11 @@
 //! Uploaded images and other files. Org Admins upload and delete them, members of the org read
 //! them at `/files/{uid}`. What a file is comes from its bytes, never from its name, SVG is
 //! cleaned unless a setting says otherwise, and nothing served here can run.
-//! Dependencies: platform settings, roxmltree. Main: `router`, `offered`. Side effects: database.
+//! Pages that are seen without a session, and pictures the server draws, hold the bytes instead.
+//! Dependencies: platform settings, roxmltree, ui::image. Main: `router`, `inline`, `pickers`.
+//! Side effects: database.
 
-use std::fmt::Write as _;
+use std::{collections::HashMap, fmt::Write as _};
 
 use askama::Template;
 use axum::{
@@ -14,15 +16,20 @@ use axum::{
     response::{IntoResponse, Redirect, Response},
     routing::{get, post},
 };
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 use sha2::{Digest as _, Sha256};
 use sqlx::PgPool;
 
-use super::{Base, Shell, open, page, problem};
+use super::{Base, Shell, image, open, page, problem};
 use crate::{AppState, error::Error, platform, session::Session};
 
 const MAX_FILE: usize = 1024 * 1024;
 /// The file and the multipart lines around it.
 const MAX_BODY: usize = MAX_FILE + 4096;
+/// Most bytes of pictures put into one drawn panel.
+const MAX_INLINE: usize = 8 * 1024 * 1024;
+/// Most pictures a picker offers.
+const MAX_OFFERED: usize = 30;
 /// Elements a cleaned SVG may hold.
 const ELEMENTS: [&str; 22] = [
     "svg",
@@ -244,21 +251,140 @@ async fn stored(pool: &PgPool, org_id: i64) -> Result<Vec<Item>, sqlx::Error> {
         .collect())
 }
 
-/// The pictures of the org with the addresses a panel takes, for the panel editor.
-pub(super) async fn offered(pool: &PgPool, org_id: i64) -> String {
+/// The next `href` or `src` that names an uploaded file: where its address starts, where it
+/// ends and the uid.
+fn reference(html: &str) -> Option<(usize, usize, &str)> {
+    html.match_indices("/files/").find_map(|(at, found)| {
+        let end = at + found.len() + 32;
+        let uid = html.get(at + found.len()..end)?;
+        let quote = html[..at].rfind('"')?;
+        let (before, root) = (&html[..quote], &html[quote + 1..at]);
+        let ours = uid.bytes().all(|b| b.is_ascii_hexdigit())
+            && html[end..].starts_with('"')
+            && (root.is_empty() || root.starts_with('/') && !root.starts_with("//") && !root.contains(' '))
+            && (before.ends_with("href=") || before.ends_with("src="));
+        ours.then_some((quote + 1, end, uid))
+    })
+}
+
+/// The `data:` address of one picture of the org. `raster` turns SVG into PNG, which is what
+/// the PNG renderer draws.
+async fn data(pool: &PgPool, org_id: i64, uid: &str, raster: bool) -> Option<String> {
+    let found: Option<(String, Vec<u8>)> = sqlx::query_as(
+        "SELECT mime_type, contents FROM file WHERE org_id = $1 AND uid = $2 AND mime_type LIKE 'image/%'",
+    )
+    .bind(org_id)
+    .bind(uid)
+    .fetch_optional(pool)
+    .await
+    .unwrap_or_else(|error| {
+        tracing::warn!(%error, "an uploaded picture could not be read");
+        None
+    });
+    let (mut kind, mut contents) = found?;
+    if raster && kind == "image/svg+xml" {
+        contents = image::rasterized(std::str::from_utf8(&contents).ok()?)?;
+        kind = "image/png".into();
+    }
+    Some(format!("data:{kind};base64,{}", STANDARD.encode(contents)))
+}
+
+/// Puts the uploaded pictures a drawing points at into it, so that it shows without a session.
+/// Only pictures of `org_id` are read. One that is missing or too much stays an address.
+pub(super) async fn inline(pool: &PgPool, org_id: i64, html: String, raster: bool) -> String {
+    let mut out = String::new();
+    let mut rest = html.as_str();
+    let mut used = 0;
+    let mut known: HashMap<String, Option<String>> = HashMap::new();
+    while let Some((start, end, uid)) = reference(rest) {
+        if !known.contains_key(uid) {
+            let found = data(pool, org_id, uid, raster).await;
+            known.insert(uid.to_owned(), found);
+        }
+        match known.get(uid).and_then(Option::as_ref) {
+            Some(found) if used + found.len() <= MAX_INLINE => {
+                used += found.len();
+                out.push_str(&rest[..start]);
+                out.push_str(found);
+            }
+            _ => out.push_str(&rest[..end]),
+        }
+        rest = &rest[end..];
+    }
+    if out.is_empty() {
+        return html;
+    }
+    out.push_str(rest);
+    out
+}
+
+/// The list of one box that takes a picture address: nothing keeps what the box says.
+fn picker(name: &str, root: &str, pictures: &[&Item]) -> String {
+    let name = escaped(name);
+    let mut out = format!(
+        "<details class=\"custom\"><summary>Choose an uploaded picture</summary><div class=\"stack\">\
+         <label class=\"check\"><input type=\"radio\" name=\"{name}.pick\" value=\"\" checked> \
+         Use the address in the box</label>"
+    );
+    for file in pictures {
+        let uid = escaped(&file.uid);
+        let _ = write!(
+            out,
+            "<label class=\"check\"><input type=\"radio\" name=\"{name}.pick\" value=\"/files/{uid}\"> \
+             <img src=\"{root}/files/{uid}\" width=\"32\" height=\"32\" alt=\"\" loading=\"lazy\"> \
+             <span translate=\"no\">{}</span></label>",
+            escaped(&file.name)
+        );
+    }
+    out.push_str("</div></details>");
+    out
+}
+
+/// Fills the places a form left for pickers, `<!--picker:NAME-->`, and for a text panel lists
+/// the addresses to write.
+pub(super) async fn pickers(pool: &PgPool, org_id: i64, root: &str, form: &str, text: bool) -> String {
     let files = stored(pool, org_id).await.unwrap_or_else(|error| {
         tracing::warn!(%error, "the files could not be listed");
         Vec::new()
     });
-    let items: String = files
+    let pictures: Vec<&Item> = files
         .iter()
         .filter(|f| f.kind.starts_with("image/"))
-        .map(|f| format!("<li>{}: <code>/files/{}</code></li>", escaped(&f.name), escaped(&f.uid)))
+        .take(MAX_OFFERED)
         .collect();
-    if items.is_empty() {
-        return String::new();
+    if pictures.is_empty() {
+        return form.to_owned();
     }
-    format!("<details><summary>Uploaded pictures</summary><ul>{items}</ul></details>")
+    let mut parts = form.split("<!--picker:");
+    let mut out = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        let (name, after) = part.split_once("-->").unwrap_or((part, ""));
+        out.push_str(&picker(name, root, &pictures));
+        out.push_str(after);
+    }
+    if text {
+        out.push_str("<details class=\"custom\"><summary>Uploaded pictures</summary><ul>");
+        for file in &pictures {
+            let _ = write!(
+                out,
+                "<li><span translate=\"no\">{}</span>: <code>/files/{}</code></li>",
+                escaped(&file.name),
+                escaped(&file.uid)
+            );
+        }
+        out.push_str("</ul></details>");
+    }
+    out
+}
+
+/// What was picked in a list takes the place of what its box says.
+pub(super) fn picked(form: &mut HashMap<String, String>) {
+    let chosen: Vec<(String, String)> = form
+        .iter()
+        .filter(|(_, value)| !value.is_empty())
+        .filter_map(|(name, value)| Some((name.strip_suffix(".pick")?.to_owned(), value.clone())))
+        .collect();
+    form.extend(chosen);
 }
 
 async fn list(Extension(base): Extension<Base>, State(pool): State<PgPool>, me: Result<Session, Error>) -> Response {
