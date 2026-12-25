@@ -7,13 +7,14 @@ use axum::{Json, Router, extract::State, http::StatusCode, routing::post};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use crate::{AppState, alerting, dashboards, data, session::Session, sso::Secret};
+use crate::{AppState, access, alerting, dashboards, data, session::Session, sso::Secret};
 
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/api/admin/provisioning/datasources/reload", post(reload_datasources))
         .route("/api/admin/provisioning/dashboards/reload", post(reload_dashboards))
         .route("/api/admin/provisioning/alerting/reload", post(reload_alerting))
+        .route("/api/admin/provisioning/access-control/reload", post(reload_access))
 }
 
 #[derive(Clone, Copy)]
@@ -21,6 +22,7 @@ pub enum Kind {
     DataSources,
     Dashboards,
     Alerting,
+    AccessControl,
 }
 
 impl Kind {
@@ -29,6 +31,7 @@ impl Kind {
             Self::DataSources => "datasources",
             Self::Dashboards => "dashboards",
             Self::Alerting => "alerting",
+            Self::AccessControl => "access-control",
         }
     }
 }
@@ -67,6 +70,8 @@ pub async fn run(pool: &PgPool, secret: &Secret, kind: Kind) -> Vec<String> {
             Kind::DataSources => &["datasources"],
             Kind::Dashboards => &["providers"],
             Kind::Alerting => &["muteTimes", "policies", "groups"],
+            // Teams name roles, so the roles come first.
+            Kind::AccessControl => &["roles", "teams"],
         };
         for list in lists {
             for entry in parsed[list].as_array().into_iter().flatten() {
@@ -80,6 +85,8 @@ pub async fn run(pool: &PgPool, secret: &Secret, kind: Kind) -> Vec<String> {
                     (Kind::Alerting, "muteTimes") => mute_timing(pool, secret, org_id, entry).await,
                     (Kind::Alerting, "policies") => policy(pool, secret, org_id, entry).await,
                     (Kind::Alerting, _) => rule_group(pool, secret, org_id, entry).await,
+                    (Kind::AccessControl, "roles") => role(pool, secret, org_id, entry).await,
+                    (Kind::AccessControl, _) => team_roles(pool, org_id, entry).await,
                 };
                 if let Err(error) = done {
                     problems.push(format!("{}: {error}", file.display()));
@@ -187,6 +194,7 @@ async fn due(pool: &PgPool, kind: Kind, org_id: i64, uid: &str, tag: &[u8]) -> a
     let exists = match kind {
         Kind::DataSources => "SELECT EXISTS (SELECT 1 FROM data_source WHERE org_id = $1 AND uid = $2)",
         Kind::Dashboards => "SELECT EXISTS (SELECT 1 FROM dashboard WHERE org_id = $1 AND uid = $2)",
+        Kind::AccessControl => "SELECT EXISTS (SELECT 1 FROM role WHERE uid = $2 AND (org_id = $1 OR org_id IS NULL))",
         Kind::Alerting => match uid.split_once(':') {
             Some(("group", _)) => {
                 "SELECT EXISTS (SELECT 1 FROM alert_rule WHERE org_id = $1 AND 'group:' || folder_uid || '/' || rule_group = $2)"
@@ -360,6 +368,44 @@ async fn rule_group(pool: &PgPool, secret: &Secret, org_id: i64, entry: &Value) 
     Ok(())
 }
 
+/// One custom role. `state: absent` removes a role that a file made before.
+async fn role(pool: &PgPool, secret: &Secret, org_id: i64, entry: &Value) -> anyhow::Result<()> {
+    let uid = entry["uid"]
+        .as_str()
+        .filter(|uid| !uid.is_empty())
+        .ok_or_else(|| anyhow::anyhow!("every role needs a uid"))?;
+    let tag = secret.tag(entry.to_string().as_bytes());
+    let wanted = due(pool, Kind::AccessControl, org_id, uid, &tag).await?;
+    let exists: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM role WHERE uid = $1)")
+        .bind(uid)
+        .fetch_one(pool)
+        .await?;
+    let absent = entry["state"] == "absent";
+    if !(wanted || absent && exists) {
+        return Ok(());
+    }
+    let mut me = system(pool, org_id).await?;
+    // Only the operator writes these files, so they may make global roles.
+    me.is_admin = true;
+    access::roles::provision(me, pool.clone(), uid, entry.clone(), absent, exists).await?;
+    record(pool, Kind::AccessControl, org_id, uid, &tag).await?;
+    Ok(())
+}
+
+/// The roles a file gives to a team, or takes from it with `state: absent`.
+async fn team_roles(pool: &PgPool, org_id: i64, entry: &Value) -> anyhow::Result<()> {
+    let name = entry["name"]
+        .as_str()
+        .ok_or_else(|| anyhow::anyhow!("a team needs a name"))?;
+    for role in entry["roles"].as_array().into_iter().flatten() {
+        let uid = role["uid"]
+            .as_str()
+            .ok_or_else(|| anyhow::anyhow!("name each role of a team by its uid"))?;
+        access::roles::provision_team(pool, org_id, name, uid, role["state"] != "absent").await?;
+    }
+    Ok(())
+}
+
 /// Seconds, written as a number or with a unit.
 fn seconds(value: &Value) -> Option<i64> {
     if let Some(number) = value.as_i64() {
@@ -405,6 +451,14 @@ async fn reload_alerting(
     reload(me, pool, secret, Kind::Alerting).await
 }
 
+async fn reload_access(
+    me: Session,
+    State(pool): State<PgPool>,
+    State(secret): State<Secret>,
+) -> (StatusCode, Json<Value>) {
+    reload(me, pool, secret, Kind::AccessControl).await
+}
+
 async fn reload_dashboards(
     me: Session,
     State(pool): State<PgPool>,
@@ -440,6 +494,35 @@ mod tests {
              url: {url}\n    secureJsonData:\n      httpHeaderValue1: hidden\n"
         );
         std::fs::write(root.join("datasources/main.yaml"), yaml).unwrap();
+    }
+
+    #[sqlx::test]
+    async fn roles_of_files_are_applied_given_to_teams_and_removed(pool: PgPool) {
+        let root_dir = folder(&pool, "access").await;
+        std::fs::create_dir_all(root_dir.join("access-control")).unwrap();
+        let path = "/api/admin/provisioning/access-control/reload";
+        root(&pool, "POST", "/api/teams", json!({ "name": "ops" })).await;
+        let write = |state: &str| {
+            let file = json!({
+                "roles": [{ "uid": "reader", "name": "reader", "global": true, "state": state,
+                    "permissions": [{ "action": "teams:read", "scope": "teams:*" }] }],
+                "teams": if state == "absent" { json!([]) } else {
+                    json!([{ "name": "ops", "roles": [{ "uid": "reader" }] }])
+                },
+            });
+            std::fs::write(root_dir.join("access-control/a.yaml"), file.to_string()).unwrap();
+        };
+        write("present");
+        assert_eq!(status(&pool, "POST", path, USER, Value::Null).await, 403);
+        root(&pool, "POST", path, Value::Null).await;
+        root(&pool, "POST", path, Value::Null).await;
+        let role = "/api/access-control/roles/reader";
+        assert_eq!(root(&pool, "GET", role, Value::Null).await["global"], true);
+        let held = root(&pool, "GET", &format!("{role}/assignments"), Value::Null).await;
+        assert_eq!(held["teams"].as_array().map(Vec::len), Some(1), "{held}");
+        write("absent");
+        root(&pool, "POST", path, Value::Null).await;
+        assert_eq!(status(&pool, "GET", role, ROOT, Value::Null).await, 404);
     }
 
     #[sqlx::test]
