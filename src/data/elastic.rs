@@ -132,20 +132,31 @@ fn metric_aggregation(metric: &Value, metrics: &[Value]) -> Option<Value> {
     if kind == "count" {
         return None;
     }
+    if kind == "top_metrics" {
+        let fields = body
+            .get("metrics")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        let fields: Vec<Value> = fields.iter().map(|field| json!({ "field": field })).collect();
+        let by = body.get("orderBy").and_then(Value::as_str).unwrap_or("@timestamp");
+        let order = body.get("order").cloned().unwrap_or(json!("desc"));
+        return Some(json!({ kind: { "size": 1, "metrics": fields, "sort": [{ by: order }] } }));
+    }
     // A pipeline aggregation reads another metric by its id, a count by the bucket count.
     let path = |of: &str| match metrics.iter().find(|m| id(m) == of) {
         Some(m) if self::kind(m) == "count" => "_count".to_owned(),
         _ => of.to_owned(),
     };
     if kind == "bucket_script" {
-        let paths: Map<String, Value> = metric["pipelineVariables"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|v| {
-                let of = v["pipelineAgg"].as_str()?;
-                Some((v["name"].as_str()?.to_owned(), json!(path(of))))
-            })
+        // A list in dashboard JSON, `name=id` pairs from the form.
+        let listed = metric["pipelineVariables"].as_array().into_iter().flatten();
+        let listed = listed.filter_map(|v| Some((v["name"].as_str()?, v["pipelineAgg"].as_str()?)));
+        let typed = metric["pipelineVariables"].as_object().into_iter().flatten();
+        let typed = typed.filter_map(|(name, of)| Some((name.as_str(), of.as_str()?)));
+        let paths: Map<String, Value> = listed
+            .chain(typed)
+            .map(|(name, of)| (name.to_owned(), json!(path(of))))
             .collect();
         body.insert("buckets_path".into(), Value::Object(paths));
     } else if PIPELINES.contains(&kind) {
@@ -237,7 +248,12 @@ fn bucket_aggregation(source: &DataSource, bucket: &Value, step: i64, range: Ran
                 .into_iter()
                 .flatten()
                 .map(|f| {
-                    let query = f["query"].as_str().filter(|q| !q.is_empty()).unwrap_or("*");
+                    // A query alone, as the form lists them, is its own label.
+                    let query = f["query"]
+                        .as_str()
+                        .or_else(|| f.as_str())
+                        .filter(|q| !q.is_empty())
+                        .unwrap_or("*");
                     let label = f["label"].as_str().filter(|l| !l.is_empty()).unwrap_or(query);
                     let query = json!({ "query_string": { "query": query, "analyze_wildcard": true } });
                     (label.to_owned(), query)
@@ -259,10 +275,14 @@ pub async fn query(source: &DataSource, secrets: &Secrets, query: &Value, range:
     if query["queryType"] == "esql" {
         return esql(source, secrets, query, range).await;
     }
+    if query["editorType"] == "code" {
+        return raw(source, secrets, query, range).await;
+    }
     let metrics = query["metrics"].as_array().cloned().unwrap_or_default();
     let buckets = query["bucketAggs"].as_array().cloned().unwrap_or_default();
     let text = query["query"].as_str().filter(|q| !q.is_empty()).unwrap_or("*");
-    let time = time_field(source);
+    let time = query["timeField"].as_str().filter(|v| !v.is_empty());
+    let time = time.unwrap_or(time_field(source));
     let mut filters =
         vec![json!({ "range": { time: { "gte": range.from, "lte": range.to, "format": "epoch_millis" } } })];
     filters.push(json!({ "query_string": { "query": text, "analyze_wildcard": true } }));
@@ -289,11 +309,15 @@ pub async fn query(source: &DataSource, secrets: &Secrets, query: &Value, range:
         .filter_map(|m| Some((id(m).to_owned(), metric_aggregation(m, &metrics)?)))
         .collect();
     for bucket in buckets.iter().rev() {
-        let mut node = bucket_aggregation(source, bucket, step, range)?;
+        let mut bucket = bucket.clone();
+        if kind(&bucket) == "date_histogram" && bucket["field"].as_str().is_none_or(str::is_empty) {
+            bucket["field"] = json!(time);
+        }
+        let mut node = bucket_aggregation(source, &bucket, step, range)?;
         if !aggregations.is_empty() {
             node["aggs"] = Value::Object(aggregations);
         }
-        aggregations = Map::from_iter([(id(bucket).to_owned(), node)]);
+        aggregations = Map::from_iter([(id(&bucket).to_owned(), node)]);
     }
     if buckets.is_empty() {
         return Err("Query needs a bucket aggregation".into());
@@ -304,7 +328,74 @@ pub async fn query(source: &DataSource, secrets: &Secrets, query: &Value, range:
     let columns: Vec<(String, &Value, String)> = metrics.iter().flat_map(columns).collect();
     let mut found = Found::default();
     walk(&data["aggregations"], &buckets, &columns, Labels::new(), &mut found)?;
-    Ok(found.frames(&columns))
+    let trim = buckets.last().map(settings);
+    let trim = trim.and_then(|s| s.get("trimEdges").and_then(number)).unwrap_or(0);
+    found.trim(usize::try_from(trim).unwrap_or(usize::MAX));
+    Ok(found.frames(&columns, query["alias"].as_str().filter(|a| !a.is_empty())))
+}
+
+/// A query written as Elasticsearch DSL, `$__from` and `$__to` being the range in milliseconds.
+/// The names and kinds of its aggregations say how to read the answer.
+async fn raw(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
+    let text = query["rawDSLQuery"].as_str().filter(|v| !v.trim().is_empty());
+    let text = text
+        .or_else(|| query["query"].as_str())
+        .ok_or("Query has no query text")?;
+    let text = text
+        .replace("$__from", &range.from.to_string())
+        .replace("$__to", &range.to.to_string());
+    let body: Value = serde_json::from_str(&text).map_err(|_| "The query is not valid JSON")?;
+    let data = search(source, secrets, &body).await?;
+    let (mut buckets, mut metrics) = (Vec::new(), Vec::new());
+    let mut aggs = Some(&body).and_then(|b| b.get("aggs").or_else(|| b.get("aggregations")));
+    while let Some(Value::Object(level)) = aggs.take() {
+        for (name, node) in level {
+            let Some((kind, settings)) = node
+                .as_object()
+                .into_iter()
+                .flatten()
+                .find(|(k, _)| !matches!(k.as_str(), "aggs" | "aggregations" | "meta"))
+            else {
+                continue;
+            };
+            let found = json!({ "id": name, "type": kind, "field": settings["field"] });
+            if matches!(
+                kind.as_str(),
+                "date_histogram" | "histogram" | "terms" | "filters" | "geohash_grid" | "nested"
+            ) {
+                if aggs.is_none() {
+                    buckets.push(found);
+                    aggs = node.get("aggs").or_else(|| node.get("aggregations"));
+                }
+            } else {
+                metrics.push(found);
+            }
+        }
+    }
+    if buckets.is_empty() {
+        let time = query["timeField"].as_str().filter(|v| !v.is_empty());
+        return Ok(vec![hits(&data, time.unwrap_or(time_field(source)))]);
+    }
+    if metrics.is_empty() {
+        metrics.push(json!({ "id": "count", "type": "count" }));
+    }
+    let columns: Vec<(String, &Value, String)> = metrics.iter().flat_map(columns).collect();
+    let mut found = Found::default();
+    walk(&data["aggregations"], &buckets, &columns, Labels::new(), &mut found)?;
+    Ok(found.frames(&columns, query["alias"].as_str().filter(|a| !a.is_empty())))
+}
+
+/// `{{metric}}`, `{{field}}`, `{{term name}}` and `{{name}}` stand for what the series is.
+fn aliased(alias: &str, metric: &Value, labels: &Labels) -> String {
+    let mut name = alias
+        .replace("{{metric}}", kind(metric))
+        .replace("{{field}}", metric["field"].as_str().unwrap_or_default());
+    for (label, value) in labels {
+        name = name
+            .replace(&format!("{{{{term {label}}}}}"), value)
+            .replace(&format!("{{{{{label}}}}}"), value);
+    }
+    name
 }
 
 /// The values one metric gives: a column name, the metric and where it sits in the bucket.
@@ -329,7 +420,10 @@ fn columns(metric: &Value) -> Vec<(String, &Value, String)> {
         }
         "extended_stats" => {
             let wanted = metric["meta"].as_object();
-            let chosen = wanted.into_iter().flatten().filter(|(_, on)| **on == true);
+            let chosen = wanted
+                .into_iter()
+                .flatten()
+                .filter(|(_, on)| **on == true || **on == "true");
             chosen
                 .map(|(stat, _)| {
                     let path = match stat.as_str() {
@@ -428,7 +522,19 @@ fn walk(
 }
 
 impl Found {
-    fn frames(self, columns: &[(String, &Value, String)]) -> Vec<Frame> {
+    /// Drops `edges` points at both ends of every series, where the buckets are only partly filled.
+    fn trim(&mut self, edges: usize) {
+        for (_, times, by_column) in &mut self.series {
+            let keep = edges.min(times.len() / 2)..times.len().saturating_sub(edges);
+            let keep = keep.start..keep.end.max(keep.start);
+            *times = times[keep.clone()].to_vec();
+            for values in by_column {
+                *values = values[keep.clone()].to_vec();
+            }
+        }
+    }
+
+    fn frames(self, columns: &[(String, &Value, String)], alias: Option<&str>) -> Vec<Frame> {
         let shown = |metric: &Value| metric["hide"] != true;
         if !self.rows.is_empty() {
             let keys: BTreeSet<&String> = self.rows.iter().flat_map(|(labels, _)| labels.keys()).collect();
@@ -455,9 +561,10 @@ impl Found {
                 }
                 let mut value = Field::new("Value", Values::Number(values));
                 value.labels = labels.clone();
-                let title = match labels.is_empty() {
-                    true => name.clone(),
-                    false => format!("{name} {}", label_text(&labels)),
+                let title = match alias {
+                    Some(alias) => aliased(alias, metric, &labels),
+                    None if labels.is_empty() => name.clone(),
+                    None => format!("{name} {}", label_text(&labels)),
                 };
                 let time = Field::new("Time", Values::Time(times.clone()));
                 frames.push(Frame::new(title, vec![time, value]));

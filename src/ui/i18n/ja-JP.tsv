@@ -3111,3 +3111,190 @@ Hide on hover	ホバーで非表示
 Linear around zero up to	ゼロ付近で線形にする上限
 Fill fades	塗りのフェード
 Towards a lighter tone	明るい色調へ
+Filters: reducer	フィルター: 集約
+Filters: aligner	フィルター: アライナー
+Filters: before aligning	フィルター: 整列の前処理
+Difference	差分
+Rate	レート
+Filters: second reducer	フィルター: 2 次集約
+Filters: second aligner	フィルター: 2 次アライナー
+Filters: second alignment period, such as 60s	フィルター: 2 次整列期間 (例: 60s)
+Filters: second group by	フィルター: 2 次グループ化
+Filters: answer with	フィルター: 応答の内容
+Points and labels	ポイントとラベル
+Labels only	ラベルのみ
+Filters: annotation title, when this is an annotation	フィルター: 注釈のタイトル (注釈の場合)
+Filters: annotation text	フィルター: 注釈の本文
+MQL: time between points, such as 1m	MQL: ポイント間の時間 (例: 1m)
+PromQL: step, such as 30s	PromQL: ステップ (例: 30s)
+Series name, such as {{resource.label.zone}}	系列名 (例: {{resource.label.zone}})
+Objective: service name, for the series name	目標: 系列名に使うサービス名
+Objective: objective name, for the series name	目標: 系列名に使う目標名
+Objective: target, for the series name	目標: 系列名に使う目標値
+Objective: alignment period, such as 60s	目標: 整列期間 (例: 60s)
+Objective: aligner	目標: アライナー
+Mean when empty	空の場合は平均
+Metrics: PromQL query	メトリクス: PromQL クエリ
+Metrics: PromQL legend, such as {{instance}}	メトリクス: PromQL の凡例（例: {{instance}}）
+Metrics: PromQL value now, not over time	メトリクス: PromQL は時系列ではなく現在値
+Metrics: PromQL over time as well	メトリクス: PromQL は時系列も取得
+Metrics: PromQL step, such as 30s	メトリクス: PromQL のステップ（例: 30s）
+Series name, when no series name is written above	系列名（上で指定していない場合）
+Logs: log groups by ARN, used before the names	ログ: ARN で指定するロググループ（名前より優先）
+Logs: written in	ログ: 記述言語
+Logs: read	ログ: 読み取り対象
+The groups above	上のグループ
+Groups by the start of their name	名前の先頭で指定するグループ
+Every log group	すべてのロググループ
+Logs: starts of group names	ログ: グループ名の先頭
+Logs: class of groups	ログ: グループのクラス
+Infrequent access	低頻度アクセス
+Logs: only these accounts	ログ: 対象アカウント
+Logs: data sources, such as amazon_vpc.flow	ログ: データソース（例: amazon_vpc.flow）
+Logs: one series for each of these fields	ログ: これらのフィールドごとに系列を作成
+Logs: anomaly detector ARN	ログ: 異常検出器の ARN
+Logs: suppression state of anomalies	ログ: 異常の抑制状態
+Log groups	ロググループ
+Start of the log group name	ロググループ名の先頭
+An attribute of EC2 instances	EC2 インスタンスの属性
+EBS volumes of an instance	インスタンスの EBS ボリューム
+Resources with these tags	これらのタグを持つリソース
+Instance attribute, such as InstanceId or Tags.Name	インスタンス属性（例: InstanceId、Tags.Name）
+Instance filters, one name=value a line	インスタンスフィルター（1 行に 名前=値）
+Instance ID	インスタンス ID
+Resource type, such as ec2:instance	リソースタイプ（例: ec2:instance）
+Resource tags, one name=value a line	リソースタグ（1 行に 名前=値）
+Logs Insights	Logs Insights
+PPL	PPL
+PromQL	PromQL
+Simulation	シミュレーション
+Wave: labels, such as host=web	波形: ラベル（例: host=web）
+Node graph: nodes	ノードグラフ: ノード数
+Node graph: shape	ノードグラフ: 形
+The shop	ショップ
+Random tree	ランダムな木
+Random links	ランダムなリンク
+Larger random tree	大きめのランダムな木
+With every column	すべての列あり
+Node graph: random seed	ノードグラフ: 乱数シード
+Exemplars: label names	エグゼンプラー: ラベル名
+US states: shape	米国の州: 形
+A series for each state	州ごとに 1 系列
+One wide table over time	時系列の横長テーブル 1 つ
+A row for each state	州ごとに 1 行
+A column for each state	州ごとに 1 列
+A labelled column for each state	州ごとにラベル付きの 1 列
+Flaky: wait, such as 1s	不安定: 待ち時間（例: 1s）
+Flaky: wait varies by percent	不安定: 待ち時間の変動（パーセント）
+Flaky: status of the error	不安定: エラーのステータス
+Live: channel, such as random-2s-stream	ライブ: チャンネル（例: random-2s-stream）
+Streaming: what arrives	ストリーミング: 届くもの
+Signal	信号
+Streaming: milliseconds between readings	ストリーミング: 読み取り間隔（ミリ秒）
+Streaming: largest step	ストリーミング: 最大の変化幅
+Streaming: noise	ストリーミング: ノイズ
+Streaming: bands around the signal	ストリーミング: 信号の周りの帯
+Simulation: what	シミュレーション: 対象
+Flight	フライト
+Sine wave	正弦波
+Tank	タンク
+Simulation: readings a second	シミュレーション: 1 秒あたりの読み取り数
+Simulation: settings, one name=value a line	シミュレーション: 設定（1 行に 名前=値）
+The documents as they are	ドキュメントそのまま
+Extended statistics	拡張統計
+Top metrics	上位メトリクス
+Moving average	移動平均
+Moving function	移動関数
+Derivative	微分
+Running total	累積合計
+Difference from earlier	以前との差
+Script over other measures	他の指標を使うスクリプト
+Searches	検索
+Map cells of a place field	位置フィールドの地図セル
+Nested documents	ネストしたドキュメント
+Series name, such as {{term host}}	系列名（例: {{term host}}）
+Time field, when not the source's	時刻フィールド（ソースと異なる場合）
+Hide the measure	指標を隠す
+Documents: most rows	ドキュメント: 最大行数
+Documents: most lines	ドキュメント: 最大ログ行数
+Measure: percentiles	指標: パーセンタイル
+Measure: value when the field is missing	指標: フィールドがない場合の値
+Measure: script	指標: スクリプト
+Measure: standard deviations of the bounds	指標: 境界の標準偏差数
+Measure: statistics shown, such as avg=true	指標: 表示する統計（例: avg=true）
+Measure: rate per, such as minute	指標: レートの単位（例: minute）
+Measure: rate of, sum or value_count	指標: レートの対象（sum または value_count）
+Measure: top fields	指標: 上位のフィールド
+Measure: top by this field	指標: このフィールドで上位を決定
+Measure: top order, asc or desc	指標: 上位の順序（asc または desc）
+Measure: id of the measure it reads	指標: 参照する指標の ID
+Measure: script variables, one name=id a line	指標: スクリプト変数（1 行に 名前=ID）
+Groups: fewest documents	グループ: 最小ドキュメント数
+Groups: points cut from each end	グループ: 両端から除く点数
+Groups: shift, such as +1h	グループ: ずらし幅（例: +1h）
+Groups: time zone	グループ: タイムゾーン
+Groups: order, asc or desc	グループ: 順序（asc または desc）
+Groups: order by _key, _count or a measure id	グループ: _key、_count、指標 ID で並べ替え
+Groups: value when the field is missing	グループ: フィールドがない場合の値
+Groups: searches	グループ: 検索
+Groups: map cell precision	グループ: 地図セルの精度
+Query editor	クエリエディター
+Boxes	入力欄
+Elasticsearch DSL	Elasticsearch DSL
+Elasticsearch DSL, $__from and $__to are the range	Elasticsearch DSL（$__from と $__to が期間）
+Over time as well	時系列も取得
+Smallest step, such as 30s	最小ステップ（例: 30s）
+Every nth point	n 点ごと
+Shape of the answer	応答の形
+Heatmap buckets	ヒートマップのバケット
+Show exemplars	エグゼンプラーを表示
+A search by conditions	条件で検索
+The old tag search	旧タグ検索
+Service map	サービスマップ
+Conditions, one a line, such as span.http.status_code>=500	条件（1 行に 1 つ、例: span.http.status_code>=500）
+Count by these attributes	これらの属性ごとに集計
+One row per	1 行の単位
+Span	スパン
+Old search: service	旧検索: サービス
+Old search: span name	旧検索: スパン名
+Old search: tags, such as error=true	旧検索: タグ（例: error=true）
+Old search: at least, such as 100ms	旧検索: 最小（例: 100ms）
+Old search: at most	旧検索: 最大
+Metrics over	メトリクスの対象
+Each step	各ステップ
+The whole range	期間全体
+Most exemplars of a metric	メトリクス: 最大エグゼンプラー数
+Service map: selector, such as {client="api"}	サービスマップ: セレクター（例: {client="api"}）
+Service map: with namespaces	サービスマップ: 名前空間を含める
+Service map: native histograms	サービスマップ: ネイティブヒストグラム
+Flame graph of these span ids only	これらのスパン ID だけのフレームグラフ
+Show annotations of the series	系列の注釈を表示
+Builder: selected, such as mean("value")	ビルダー: 選択（例: mean("value")）
+Builder: conditions, such as "host" = 'a'	ビルダー: 条件（例: "host" = 'a'）
+Builder: group by, such as time(1m), "host"	ビルダー: グループ化（例: time(1m), "host"）
+Builder: more conditions, one a line	ビルダー: 追加の条件（1 行に 1 つ）
+Series limit	系列数の上限
+Filters, one tag=type(filter) a line	フィルター（1 行に tag=type(filter)）
+Only series with exactly these tags	このタグと完全に一致する系列のみ
+Most points	最大点数
+Events instead of series	系列ではなくイベント
+Events by	イベントの指定方法
+Target	ターゲット
+Event tags	イベントのタグ
+Traces: tables, such as requests, exceptions	トレース: テーブル（例: requests, exceptions）
+Traces: conditions, one a line, such as cloud_RoleName eq api	トレース: 条件（1 行に 1 つ、例: cloud_RoleName eq api）
+Traces: your own KQL instead	トレース: 代わりに独自の KQL
+Metrics: subscription of the resource	メトリクス: リソースのサブスクリプション
+Metrics: a second resource	メトリクス: 2 つ目のリソース
+Metrics: custom metric namespace	メトリクス: カスタムメトリックの名前空間
+Metrics: filters, one a line, such as LUN eq 0,1	メトリクス: フィルター（1 行に 1 つ、例: LUN eq 0,1）
+Metrics: series name, such as {{resourceName}}	メトリクス: 系列名（例: {{resourceName}}）
+Logs: result is	ログ: 結果の形
+Logs: range applies to a time column	ログ: 期間を適用する時刻列あり
+Logs: the time column	ログ: 時刻列
+Logs: a basic logs table	ログ: Basic ログのテーブル
+Live measurements: newest messages kept	ライブ計測: 保持する最新メッセージ数
+Annotations: which	注釈: 対象
+By tags	タグ指定
+This dashboard's	このダッシュボードのもの
+Saved snapshot	保存済みスナップショット

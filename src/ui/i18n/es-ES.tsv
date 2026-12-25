@@ -3119,3 +3119,190 @@ Hide on hover	Ocultar al pasar el cursor
 Linear around zero up to	Lineal cerca de cero hasta
 Fill fades	El relleno se desvanece
 Towards a lighter tone	Hacia un tono más claro
+Filters: reducer	Filtros: reductor
+Filters: aligner	Filtros: alineador
+Filters: before aligning	Filtros: antes de alinear
+Difference	Diferencia
+Rate	Tasa
+Filters: second reducer	Filtros: segundo reductor
+Filters: second aligner	Filtros: segundo alineador
+Filters: second alignment period, such as 60s	Filtros: segundo periodo de alineación, como 60s
+Filters: second group by	Filtros: segunda agrupación
+Filters: answer with	Filtros: responder con
+Points and labels	Puntos y etiquetas
+Labels only	Solo etiquetas
+Filters: annotation title, when this is an annotation	Filtros: título de la anotación, si es una anotación
+Filters: annotation text	Filtros: texto de la anotación
+MQL: time between points, such as 1m	MQL: tiempo entre puntos, como 1m
+PromQL: step, such as 30s	PromQL: paso, como 30s
+Series name, such as {{resource.label.zone}}	Nombre de la serie, como {{resource.label.zone}}
+Objective: service name, for the series name	Objetivo: nombre del servicio, para el nombre de la serie
+Objective: objective name, for the series name	Objetivo: nombre del objetivo, para el nombre de la serie
+Objective: target, for the series name	Objetivo: meta, para el nombre de la serie
+Objective: alignment period, such as 60s	Objetivo: periodo de alineación, como 60s
+Objective: aligner	Objetivo: alineador
+Mean when empty	Media si está vacío
+Metrics: PromQL query	Métricas: consulta PromQL
+Metrics: PromQL legend, such as {{instance}}	Métricas: leyenda PromQL, como {{instance}}
+Metrics: PromQL value now, not over time	Métricas: valor PromQL actual, no a lo largo del tiempo
+Metrics: PromQL over time as well	Métricas: PromQL también a lo largo del tiempo
+Metrics: PromQL step, such as 30s	Métricas: paso de PromQL, como 30s
+Series name, when no series name is written above	Nombre de serie, si arriba no se ha escrito ninguno
+Logs: log groups by ARN, used before the names	Logs: grupos de logs por ARN, con preferencia sobre los nombres
+Logs: written in	Logs: escrito en
+Logs: read	Logs: qué se lee
+The groups above	Los grupos de arriba
+Groups by the start of their name	Grupos por el comienzo de su nombre
+Every log group	Todos los grupos de logs
+Logs: starts of group names	Logs: comienzos de nombres de grupo
+Logs: class of groups	Logs: clase de los grupos
+Infrequent access	Acceso poco frecuente
+Logs: only these accounts	Logs: solo estas cuentas
+Logs: data sources, such as amazon_vpc.flow	Logs: orígenes de datos, como amazon_vpc.flow
+Logs: one series for each of these fields	Logs: una serie por cada uno de estos campos
+Logs: anomaly detector ARN	Logs: ARN del detector de anomalías
+Logs: suppression state of anomalies	Logs: estado de supresión de anomalías
+Log groups	Grupos de logs
+Start of the log group name	Comienzo del nombre del grupo de logs
+An attribute of EC2 instances	Un atributo de instancias EC2
+EBS volumes of an instance	Volúmenes EBS de una instancia
+Resources with these tags	Recursos con estas etiquetas
+Instance attribute, such as InstanceId or Tags.Name	Atributo de instancia, como InstanceId o Tags.Name
+Instance filters, one name=value a line	Filtros de instancia, un nombre=valor por línea
+Instance ID	ID de instancia
+Resource type, such as ec2:instance	Tipo de recurso, como ec2:instance
+Resource tags, one name=value a line	Etiquetas de recurso, un nombre=valor por línea
+Logs Insights	Logs Insights
+PPL	PPL
+PromQL	PromQL
+Simulation	Simulación
+Wave: labels, such as host=web	Onda: etiquetas, como host=web
+Node graph: nodes	Grafo de nodos: nodos
+Node graph: shape	Grafo de nodos: forma
+The shop	La tienda
+Random tree	Árbol aleatorio
+Random links	Enlaces aleatorios
+Larger random tree	Árbol aleatorio más grande
+With every column	Con todas las columnas
+Node graph: random seed	Grafo de nodos: semilla aleatoria
+Exemplars: label names	Ejemplares: nombres de etiquetas
+US states: shape	Estados de EE. UU.: forma
+A series for each state	Una serie por estado
+One wide table over time	Una tabla ancha en el tiempo
+A row for each state	Una fila por estado
+A column for each state	Una columna por estado
+A labelled column for each state	Una columna etiquetada por estado
+Flaky: wait, such as 1s	Inestable: espera, como 1s
+Flaky: wait varies by percent	Inestable: la espera varía en porcentaje
+Flaky: status of the error	Inestable: estado del error
+Live: channel, such as random-2s-stream	En directo: canal, como random-2s-stream
+Streaming: what arrives	Streaming: qué llega
+Signal	Señal
+Streaming: milliseconds between readings	Streaming: milisegundos entre lecturas
+Streaming: largest step	Streaming: paso máximo
+Streaming: noise	Streaming: ruido
+Streaming: bands around the signal	Streaming: bandas alrededor de la señal
+Simulation: what	Simulación: qué
+Flight	Vuelo
+Sine wave	Onda sinusoidal
+Tank	Depósito
+Simulation: readings a second	Simulación: lecturas por segundo
+Simulation: settings, one name=value a line	Simulación: ajustes, un nombre=valor por línea
+The documents as they are	Los documentos tal cual
+Extended statistics	Estadísticas ampliadas
+Top metrics	Métricas principales
+Moving average	Media móvil
+Moving function	Función móvil
+Derivative	Derivada
+Running total	Total acumulado
+Difference from earlier	Diferencia con lo anterior
+Script over other measures	Script sobre otras medidas
+Searches	Búsquedas
+Map cells of a place field	Celdas de mapa de un campo de lugar
+Nested documents	Documentos anidados
+Series name, such as {{term host}}	Nombre de serie, como {{term host}}
+Time field, when not the source's	Campo de tiempo, si no es el del origen
+Hide the measure	Ocultar la medida
+Documents: most rows	Documentos: máximo de filas
+Documents: most lines	Documentos: máximo de líneas
+Measure: percentiles	Medida: percentiles
+Measure: value when the field is missing	Medida: valor cuando falta el campo
+Measure: script	Medida: script
+Measure: standard deviations of the bounds	Medida: desviaciones estándar de los límites
+Measure: statistics shown, such as avg=true	Medida: estadísticas mostradas, como avg=true
+Measure: rate per, such as minute	Medida: tasa por, como minute
+Measure: rate of, sum or value_count	Medida: tasa de, sum o value_count
+Measure: top fields	Medida: campos principales
+Measure: top by this field	Medida: principales según este campo
+Measure: top order, asc or desc	Medida: orden de los principales, asc o desc
+Measure: id of the measure it reads	Medida: id de la medida que lee
+Measure: script variables, one name=id a line	Medida: variables del script, un nombre=id por línea
+Groups: fewest documents	Grupos: mínimo de documentos
+Groups: points cut from each end	Grupos: puntos recortados en cada extremo
+Groups: shift, such as +1h	Grupos: desplazamiento, como +1h
+Groups: time zone	Grupos: zona horaria
+Groups: order, asc or desc	Grupos: orden, asc o desc
+Groups: order by _key, _count or a measure id	Grupos: ordenar por _key, _count o id de medida
+Groups: value when the field is missing	Grupos: valor cuando falta el campo
+Groups: searches	Grupos: búsquedas
+Groups: map cell precision	Grupos: precisión de las celdas
+Query editor	Editor de consultas
+Boxes	Casillas
+Elasticsearch DSL	DSL de Elasticsearch
+Elasticsearch DSL, $__from and $__to are the range	DSL de Elasticsearch, $__from y $__to son el intervalo
+Over time as well	También a lo largo del tiempo
+Smallest step, such as 30s	Paso mínimo, como 30s
+Every nth point	Cada enésimo punto
+Shape of the answer	Forma de la respuesta
+Heatmap buckets	Intervalos de mapa de calor
+Show exemplars	Mostrar ejemplares
+A search by conditions	Búsqueda por condiciones
+The old tag search	La búsqueda antigua por etiquetas
+Service map	Mapa de servicios
+Conditions, one a line, such as span.http.status_code>=500	Condiciones, una por línea, como span.http.status_code>=500
+Count by these attributes	Contar por estos atributos
+One row per	Una fila por
+Span	Tramo
+Old search: service	Búsqueda antigua: servicio
+Old search: span name	Búsqueda antigua: nombre del tramo
+Old search: tags, such as error=true	Búsqueda antigua: etiquetas, como error=true
+Old search: at least, such as 100ms	Búsqueda antigua: mínimo, como 100ms
+Old search: at most	Búsqueda antigua: máximo
+Metrics over	Métricas sobre
+Each step	Cada paso
+The whole range	Todo el intervalo
+Most exemplars of a metric	Métricas: máximo de ejemplares
+Service map: selector, such as {client="api"}	Mapa de servicios: selector, como {client="api"}
+Service map: with namespaces	Mapa de servicios: con espacios de nombres
+Service map: native histograms	Mapa de servicios: histogramas nativos
+Flame graph of these span ids only	Gráfico de llamas solo de estos ID de tramo
+Show annotations of the series	Mostrar anotaciones de las series
+Builder: selected, such as mean("value")	Constructor: seleccionado, como mean("value")
+Builder: conditions, such as "host" = 'a'	Constructor: condiciones, como "host" = 'a'
+Builder: group by, such as time(1m), "host"	Constructor: agrupar por, como time(1m), "host"
+Builder: more conditions, one a line	Constructor: más condiciones, una por línea
+Series limit	Límite de series
+Filters, one tag=type(filter) a line	Filtros, un tag=tipo(filtro) por línea
+Only series with exactly these tags	Solo series con exactamente estas etiquetas
+Most points	Máximo de puntos
+Events instead of series	Eventos en lugar de series
+Events by	Eventos por
+Target	Destino
+Event tags	Etiquetas de evento
+Traces: tables, such as requests, exceptions	Trazas: tablas, como requests, exceptions
+Traces: conditions, one a line, such as cloud_RoleName eq api	Trazas: condiciones, una por línea, como cloud_RoleName eq api
+Traces: your own KQL instead	Trazas: su propio KQL en su lugar
+Metrics: subscription of the resource	Métricas: suscripción del recurso
+Metrics: a second resource	Métricas: un segundo recurso
+Metrics: custom metric namespace	Métricas: espacio de nombres de métricas personalizado
+Metrics: filters, one a line, such as LUN eq 0,1	Métricas: filtros, uno por línea, como LUN eq 0,1
+Metrics: series name, such as {{resourceName}}	Métricas: nombre de serie, como {{resourceName}}
+Logs: result is	Logs: el resultado es
+Logs: range applies to a time column	Logs: el intervalo se aplica a una columna de tiempo
+Logs: the time column	Logs: la columna de tiempo
+Logs: a basic logs table	Logs: una tabla de logs básicos
+Live measurements: newest messages kept	Mediciones en directo: mensajes más recientes conservados
+Annotations: which	Anotaciones: cuáles
+By tags	Por etiquetas
+This dashboard's	Las de este panel
+Saved snapshot	Instantánea guardada
