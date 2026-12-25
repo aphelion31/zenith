@@ -90,6 +90,16 @@ try {
                 if (next.equals(image)) break;
                 image = next;
               }
+              const geometry = await page.evaluate(() => [[21, 15], [1338, 313], [1394, 313]].map(([x, y]) => {
+                const element = document.elementFromPoint(x, y);
+                if (!element) return null;
+                const rect = element.getBoundingClientRect();
+                const style = getComputedStyle(element);
+                return { tag: element.tagName, className: element.getAttribute('class'),
+                  rect: [rect.x, rect.y, rect.width, rect.height], transform: style.transform,
+                  opacity: style.opacity, borderRadius: style.borderRadius, color: style.color };
+              }));
+              await writeFile(`${output}/${id}-${side}-geometry.json`, JSON.stringify(geometry, null, 2));
               await writeFile(path, image);
               images.push(PNG.sync.read(image));
             } catch (error) {
