@@ -1,5 +1,5 @@
 <figure class="zchart">
-  <figcaption><h3 id="{{ id }}-h">{{ title }}</h3></figcaption>
+  <figcaption><h3 id="{{ id }}-h" translate="no">{{ title }}</h3></figcaption>
   <svg class="map"{% if zoom %} data-zoom{% endif %}{% if wheel %} data-wheel="greedy"{% endif %}{% if measure %} data-measure{% endif %}{% if shared %} data-shared{% endif %}{% if mercator %} data-mercator{% endif %}{% if !vector_base.is_empty() %} data-vector="{{ vector_base }}"{% endif %}{% if !tile_base.is_empty() %} data-tiles="{{ tile_base }}" data-query="{{ tile_query }}"{% endif %} viewBox="{{ view }}" role="img" aria-labelledby="{{ id }}-h {{ id }}-d">
     <desc id="{{ id }}-d">World map with {{ places.len() }} places, listed in the table below.</desc>
     {% if !mercator %}<path id="{{ id }}-land" class="land" d="{{ land }}" />{% if repeat %}<use href="#{{ id }}-land" x="-360" /><use href="#{{ id }}-land" x="360" />{% endif %}{% endif %}
@@ -13,7 +13,7 @@
     {% for (style, d) in routes %}<path class="route s{{ style }}" d="{{ d }}" vector-effect="non-scaling-stroke" />{% endfor %}
     {% for p in places %}<circle class="place s{{ p.style }} {{ p.level }}{% if p.spot %} spot{% endif %}" cx="{{ p.lon }}" cy="{{ p.y }}" r="{{ p.radius }}"><title>{{ p.name }} {{ p.text }} {{ p.words }}</title></circle>{% endfor %}
   </svg>
-  {% if !layers.is_empty() %}<ul class="listing">{% for (style, name) in layers %}<li><span class="s{{ style }}">●</span> {{ name }}</li>{% endfor %}</ul>{% endif %}
+  {% if !layers.is_empty() %}<ul class="listing" translate="no">{% for (style, name) in layers %}<li><span class="s{{ style }}">●</span> {{ name }}</li>{% endfor %}</ul>{% endif %}
   {% if mercator %}<p class="muted zone">{% if !credit.is_empty() %}Map: {{ credit }}. {% endif %}Without script the tiles cover the saved view only.</p>{% endif %}
   {% if let Some(km) = wide %}<p class="muted zone">The saved view is about {{ km }} km wide at its middle.</p>{% endif %}
   {% if let Some(text) = debug %}<p class="muted zone" data-view>{{ text }}</p>{% endif %}
@@ -25,7 +25,7 @@
   <details><summary>Data table</summary>
     <div class="scroll" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
       <table class="table"><thead><tr><th scope="col">Name</th><th scope="col">Latitude</th><th scope="col">Longitude</th><th scope="col">Value</th>{% if !layers.is_empty() %}<th scope="col">Layer</th>{% endif %}</tr></thead>
-        <tbody>{% for p in places %}<tr><td>{{ p.name }}</td><td>{{ p.lat }}</td><td>{{ p.lon }}</td><td class="{{ p.level }}">{{ p.text }}{% if !p.words.is_empty() %} {{ p.words }}{% endif %}</td>{% if !layers.is_empty() %}<td>{{ p.layer }}</td>{% endif %}</tr>{% endfor %}</tbody>
+        <tbody>{% for p in places %}<tr><td translate="no">{{ p.name }}</td><td>{{ p.lat }}</td><td>{{ p.lon }}</td><td class="{{ p.level }}">{{ p.text }}{% if !p.words.is_empty() %} {{ p.words }}{% endif %}</td>{% if !layers.is_empty() %}<td>{{ p.layer }}</td>{% endif %}</tr>{% endfor %}</tbody>
       </table>
     </div>
   </details>

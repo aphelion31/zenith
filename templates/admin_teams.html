@@ -10,8 +10,8 @@
 <ul class="boards">
   {% for t in teams %}
   <li><div>
-    <a class="board" href="{{ shell.base.url("/admin/teams/") }}{{ t.id }}">{{ t.name }}</a>
-    <p class="muted"><span>Members: {{ t.member_count }}</span>{% if !t.email.is_empty() %}<span>{{ t.email }}</span>{% endif %}</p>
+    <a class="board" href="{{ shell.base.url("/admin/teams/") }}{{ t.id }}" translate="no">{{ t.name }}</a>
+    <p class="muted"><span>Members: {{ t.member_count }}</span>{% if !t.email.is_empty() %}<span translate="no">{{ t.email }}</span>{% endif %}</p>
   </div></li>
   {% endfor %}
 </ul>

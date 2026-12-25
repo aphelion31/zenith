@@ -1,15 +1,15 @@
 <figure class="zchart{% if let Some(l) = legend %}{% if l.right %} legend-right{% endif %}{% endif %}">
-  <figcaption><h3 id="{{ id }}-h">{{ title }}</h3>{% if !unit.is_empty() %}<span class="unit">Unit: {{ unit }}</span>{% endif %}</figcaption>
+  <figcaption><h3 id="{{ id }}-h" translate="no">{{ title }}</h3>{% if !unit.is_empty() %}<span class="unit">Unit: {{ unit }}</span>{% endif %}</figcaption>
   {% if stat %}
   <dl class="stats{{ layout }}{% if look.wide %} wide{% endif %}">
     {% for s in stats %}
     <div{% if look.background && !s.level.is_empty() %} class="tint {{ s.level }}"{% endif %}>
-      <dt class="{% if look.hide_name || look.auto_name && stats.len() == 1 %}sr-only{% else %}{{ look.title_size }}{% endif %}">{{ s.name }}</dt>
+      <dt class="{% if look.hide_name || look.auto_name && stats.len() == 1 %}sr-only{% else %}{{ look.title_size }}{% endif %}" translate="no">{{ s.name }}</dt>
       <dd{% if look.hide_value %} class="sr-only"{% endif %}>{% if let Some(v) = s.value %}<strong class="{{ look.value_size }}{% if !look.plain %} {{ s.level }}{% endif %}">{{ v }}</strong> {{ unit }}{% else %}<strong class="missing">No data</strong>{% endif %}</dd>
       {% if let Some(change) = s.change %}<dd class="{% if s.change_level.is_empty() %}muted{% else %}{{ s.change_level }}{% endif %}">{{ change }} over the period</dd>{% endif %}
       {% if let Some((line, filled)) = s.trend %}<dd class="trend"><svg class="spark {{ s.level }}" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Trend of {{ s.name }} over the period"><path class="area" fill-opacity="0.15" d="{{ filled }}" /><path class="line" vector-effect="non-scaling-stroke" d="{{ line }}" /></svg></dd>{% endif %}
-      {% if !s.words.is_empty() %}<dd class="muted">{{ s.words }}</dd>{% endif %}
-      {% if !s.links.is_empty() %}<dd>{% for l in s.links %} <a class="link" href="{{ l.url }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ l.title }}</a>{% endfor %}</dd>{% endif %}
+      {% if !s.words.is_empty() %}<dd class="muted" translate="no">{{ s.words }}</dd>{% endif %}
+      {% if !s.links.is_empty() %}<dd>{% for l in s.links %} <a class="link" href="{{ l.url }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %} translate="no">{{ l.title }}</a>{% endfor %}</dd>{% endif %}
       {% if let Some(calc) = s.calc %}<dd class="muted">{{ calc }} of the period</dd>{% endif %}
       {% if let Some(t) = s.t %}<dd class="muted when">at <span data-t="{{ t }}" data-full>{{ s.at }}</span></dd>{% endif %}
     </div>
@@ -80,7 +80,7 @@
       <thead><tr><th scope="col">{% if categorical %}Category{% else %}Time (<span data-zone>UTC</span>){% endif %}</th>{% for (_, _, name) in t.names %}<th scope="col">{{ name }}{% if !unit.is_empty() %} ({{ unit }}){% endif %}</th>{% endfor %}</tr></thead>
       <tbody>
         {% for (secs, time, cells) in t.rows %}
-        <tr><th scope="row">{% if categorical %}{{ time }}{% else %}<span data-t="{{ secs }}"{% if dated %} data-dated{% endif %}>{{ time }}</span>{% endif %}</th>{% for cell in cells %}{% if let Some((v, links)) = cell %}<td>{{ v }}{% for l in links %} <a class="link" href="{{ l.url }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ l.title }}</a>{% endfor %}</td>{% else %}<td class="missing">No data</td>{% endif %}{% endfor %}</tr>
+        <tr><th scope="row">{% if categorical %}{{ time }}{% else %}<span data-t="{{ secs }}"{% if dated %} data-dated{% endif %}>{{ time }}</span>{% endif %}</th>{% for cell in cells %}{% if let Some((v, links)) = cell %}<td>{{ v }}{% for l in links %} <a class="link" href="{{ l.url }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %} translate="no">{{ l.title }}</a>{% endfor %}</td>{% else %}<td class="missing">No data</td>{% endif %}{% endfor %}</tr>
         {% endfor %}
       </tbody>
     </table>

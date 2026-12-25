@@ -6,7 +6,7 @@
 <p><a class="link" href="{{ shell.base.url("/alerting/config-history") }}">Earlier versions of the notification settings</a></p>
 <nav class="ranges" aria-label="Policy trees">
   <a href="{{ shell.base.url("/alerting/policies") }}"{% if name.is_empty() %} aria-current="true"{% endif %}>Default tree</a>
-  {% for (link, title) in trees %}<a href="{{ shell.base.url("/alerting/policies") }}?tree={{ link }}"{% if *title == name %} aria-current="true"{% endif %}>{{ title }}</a>{% endfor %}
+  {% for (link, title) in trees %}<a href="{{ shell.base.url("/alerting/policies") }}?tree={{ link }}"{% if *title == name %} aria-current="true"{% endif %} translate="no">{{ title }}</a>{% endfor %}
 </nav>
 {% if can_edit %}
 <form class="filter" method="post" action="{{ shell.base.url("/alerting/policies/change") }}">

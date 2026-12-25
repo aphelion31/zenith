@@ -1,6 +1,6 @@
 {% if !results.is_empty() %}
 <nav class="row results" aria-label="Results">
-  {% for (name, url, current) in results %}<a class="link" href="{{ url }}"{% if *current %} aria-current="page"{% endif %}>{{ name }}</a>{% endfor %}
+  {% for (name, url, current) in results %}<a class="link" href="{{ url }}"{% if *current %} aria-current="page"{% endif %} translate="no">{{ name }}</a>{% endfor %}
 </nav>
 {% endif %}
 {% if filtered %}
@@ -20,7 +20,7 @@
         {%- if let Some(text) = cell.text -%}
         {%- if let Some((line, filled)) = cell.spark %}<svg class="spark {{ cell.level }}" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Trend, latest {{ text }}"><path class="area" fill-opacity="0.15" d="{{ filled }}" /><path class="line" vector-effect="non-scaling-stroke" d="{{ line }}" /></svg>{{ text }}
         {%- elif let Some(source) = cell.image %}<img class="cell-image" src="{{ source }}" alt="{{ text }}" loading="lazy">
-        {%- elif let Some(n) = cell.nested %}<details><summary>{{ text }}</summary><table class="table"><thead><tr>{% for h in n.heads %}<th scope="col">{{ h }}</th>{% endfor %}</tr></thead><tbody>{% for r in n.rows %}<tr>{% for v in r %}<td>{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody></table>{% if n.cut > 0 %}<p class="muted">{{ n.cut }} more rows are left out.</p>{% endif %}</details>
+        {%- elif let Some(n) = cell.nested %}<details><summary translate="no">{{ text }}</summary><table class="table"><thead><tr>{% for h in n.heads %}<th scope="col" translate="no">{{ h }}</th>{% endfor %}</tr></thead><tbody>{% for r in n.rows %}<tr>{% for v in r %}<td>{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody></table>{% if n.cut > 0 %}<p class="muted">{{ n.cut }} more rows are left out.</p>{% endif %}</details>
         {%- elif let Some(t) = cell.t %}<span data-t="{{ t }}" data-dated>{{ text }}</span>{% elif !cell.links.is_empty() %}{% for l in cell.links %}<a class="link" href="{{ l.url }}" title="{{ l.title }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>{% if loop.first %}{{ text }}{% else %}{{ l.title }}{% endif %}</a> {% endfor %}{% else %}{{ text }}{% endif -%}
         {%- if let Some(fill) = cell.fill %}<svg class="meter {{ cell.level }}" aria-hidden="true" focusable="false"><rect class="track" width="100%" height="100%" /><rect class="fill" width="{{ fill }}" height="100%" /></svg>{% endif -%}
         {%- else %}No data{% endif -%}

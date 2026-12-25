@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{% if stored.is_empty() %}New template{% else %}{{ stored }}{% endif %} | Zenith{% endblock %}
+{% block named %} translate="no"{% endblock %}
 {% block content %}
 {% let tab = "templates" %}{% include "alerting_tabs.html" %}
 <h1>{% if stored.is_empty() %}New template{% else %}{{ stored }}{% endif %}</h1>

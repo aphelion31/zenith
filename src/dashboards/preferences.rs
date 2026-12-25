@@ -20,7 +20,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/api/user/preferences", get(mine).put(put_mine).patch(patch_mine))
         .route("/api/org/preferences", get(org).put(put_org).patch(patch_org))
-        .route("/api/teams/{id}/preferences", get(team).put(put_team))
+        .route("/api/teams/{id}/preferences", get(team).put(put_team).patch(patch_team))
 }
 
 #[derive(Deserialize, Serialize)]
@@ -76,6 +76,14 @@ async fn write(
     }
     if !matches!(new.theme.as_deref(), None | Some("" | "light" | "dark" | "system")) {
         return Err(bad("Unknown theme"));
+    }
+    // Other programs store languages there is no catalogue of, which then show English.
+    if new
+        .language
+        .as_deref()
+        .is_some_and(|tag| tag.len() > 16 || !tag.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))
+    {
+        return Err(bad("Unknown language"));
     }
     if let Some(uid) = new.home_dashboard_uid.as_deref().filter(|uid| !uid.is_empty()) {
         permissions::dashboard(pool, me, uid, permissions::VIEW).await?;
@@ -151,7 +159,7 @@ async fn standing(pool: &PgPool, me: &Session, team: i64) -> Result<Option<i32>,
 }
 
 /// Team preferences share the table, under the negated team id.
-async fn team(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
+pub(crate) async fn team(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
     if standing(&pool, &me, id).await?.is_none() {
         require_org_admin(&me)?;
     }
@@ -164,9 +172,22 @@ async fn put_team(
     Path(id): Path<i64>,
     Json(new): Json<Preferences>,
 ) -> Result<Json<Value>, Error> {
-    let team_admin = standing(&pool, &me, id).await? == Some(4) && me.require_editor().is_ok();
+    write_team(&pool, &me, id, new, false).await
+}
+
+pub(crate) async fn patch_team(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(id): Path<i64>,
+    Json(new): Json<Preferences>,
+) -> Result<Json<Value>, Error> {
+    write_team(&pool, &me, id, new, true).await
+}
+
+async fn write_team(pool: &PgPool, me: &Session, id: i64, new: Preferences, merge: bool) -> Result<Json<Value>, Error> {
+    let team_admin = standing(pool, me, id).await? == Some(4) && me.require_editor().is_ok();
     if !team_admin {
-        require_org_admin(&me)?;
+        require_org_admin(me)?;
     }
-    write(&pool, &me, -id, new, false).await
+    write(pool, me, -id, new, merge).await
 }

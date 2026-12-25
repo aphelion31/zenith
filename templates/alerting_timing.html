@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{% if stored.is_empty() %}New mute timing{% else %}{{ stored }}{% endif %} | Zenith{% endblock %}
+{% block named %} translate="no"{% endblock %}
 {% block content %}
 {% let tab = "timings" %}{% include "alerting_tabs.html" %}
 <h1>{% if stored.is_empty() %}New mute timing{% else %}{{ stored }}{% endif %}</h1>

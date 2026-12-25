@@ -1,5 +1,5 @@
 <figure class="zchart">
-  <figcaption><h3 id="{{ id }}-h">{{ title }}</h3>{% if !unit.is_empty() %}<span class="unit">Unit: {{ unit }}</span>{% endif %}</figcaption>
+  <figcaption><h3 id="{{ id }}-h" translate="no">{{ title }}</h3>{% if !unit.is_empty() %}<span class="unit">Unit: {{ unit }}</span>{% endif %}</figcaption>
   {% if rows.is_empty() %}<p class="nodata">{% if note.is_empty() %}No data for this period{% else %}{{ note }}{% endif %}</p>{% else %}
   <div class="plot">
     <svg class="y-axis" width="{{ self.gutter() }}" aria-hidden="true" focusable="false">{% for t in y %}<text x="100%" y="{{ t.at }}" dy="0.35em" text-anchor="{{ t.anchor }}">{{ t.label }}</text>{% endfor %}</svg>
@@ -14,12 +14,12 @@
     <svg class="x-axis" aria-hidden="true" focusable="false">{% for t in x %}<text x="{{ t.at }}" y="14" text-anchor="{{ t.anchor }}">{{ t.label }}</text>{% endfor %}</svg>
   </div>
   {% if !legend.is_empty() %}
-  <ul class="legend">{% for (style, name) in legend %}<li><svg class="key s{{ style }}" width="28" height="10" aria-hidden="true" focusable="false"><line class="line s{{ style }}" x1="0" x2="28" y1="5" y2="5" /></svg>{{ name }}</li>{% endfor %}</ul>
+  <ul class="legend" translate="no">{% for (style, name) in legend %}<li><svg class="key s{{ style }}" width="28" height="10" aria-hidden="true" focusable="false"><line class="line s{{ style }}" x1="0" x2="28" y1="5" y2="5" /></svg>{{ name }}</li>{% endfor %}</ul>
   {% endif %}
   {% if !note.is_empty() %}<p class="muted zone">{{ note }}</p>{% endif %}
   <details><summary>Data table</summary>
     <div class="scroll" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
-      <table class="table"><thead><tr>{% for h in heads %}<th scope="col">{{ h }}</th>{% endfor %}</tr></thead>
+      <table class="table"><thead><tr>{% for h in heads %}<th scope="col" translate="no">{{ h }}</th>{% endfor %}</tr></thead>
         <tbody>{% for row in rows %}<tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>{% endfor %}</tbody>
       </table>
     </div>

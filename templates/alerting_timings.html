@@ -14,12 +14,12 @@
   {% for t in timings %}
   <li>
     <div>
-      {% if can_edit %}<a class="board" href="{{ shell.base.url("/alerting/mute-timings/edit") }}?name={{ t.safe }}">{{ t.name }}</a>{% else %}<strong>{{ t.name }}</strong>{% endif %}
+      {% if can_edit %}<a class="board" href="{{ shell.base.url("/alerting/mute-timings/edit") }}?name={{ t.safe }}" translate="no">{{ t.name }}</a>{% else %}<strong translate="no">{{ t.name }}</strong>{% endif %}
       {% for i in t.intervals %}<p class="muted">{{ i }}</p>{% endfor %}
     </div>
     {% if can_edit %}
     <details class="confirm">
-      <summary class="btn" data-variant="ghost">Delete<span class="sr-only"> {{ t.name }}</span></summary>
+      <summary class="btn" data-variant="ghost">Delete<span class="sr-only" translate="no"> {{ t.name }}</span></summary>
       <form method="post" action="{{ shell.base.url("/alerting/mute-timings/delete") }}?name={{ t.safe }}">
         <button class="btn" data-variant="destructive" type="submit">Yes, delete it</button>
       </form>

@@ -1,9 +1,10 @@
 {% extends "base.html" %}
 {% block title %}{{ title }} | Zenith{% endblock %}
+{% block named %} translate="no"{% endblock %}
 {% block content %}
 <p><a class="link" href="{{ shell.base.url("/alerting") }}">All alerts</a></p>
 <div class="heading">
-  <h1>{{ title }}</h1>
+  <h1 translate="no">{{ title }}</h1>
   {% if can_edit %}
   <div class="row-actions">
     <a class="btn" href="{{ shell.base.url("/alerting/rules/") }}{{ uid|urlencode_strict }}/edit">Edit rule</a>
@@ -31,7 +32,7 @@
     <thead><tr><th scope="col">State</th><th scope="col">Labels</th><th scope="col">Value</th><th scope="col">Since</th></tr></thead>
     <tbody>
       {% for a in alerts %}
-      <tr><td>{{ a.state }}</td><td>{{ a.labels }}</td><td>{{ a.value }}</td><td>{% if let Some(since) = a.since %}<time data-t="{{ since.t }}" data-full>{{ since.text }}</time>{% endif %}</td></tr>
+      <tr><td>{{ a.state }}</td><td translate="no">{{ a.labels }}</td><td translate="no">{{ a.value }}</td><td>{% if let Some(since) = a.since %}<time data-t="{{ since.t }}" data-full>{{ since.text }}</time>{% endif %}</td></tr>
       {% endfor %}
     </tbody>
   </table>
@@ -40,7 +41,7 @@
 <h2>Queries</h2>
 {% for (name, what, query, condition) in steps %}
 <div class="query">
-  <strong>{{ name }}</strong> <span class="muted">{{ what }}{% if *condition %}, this is the condition{% endif %}</span>
+  <strong translate="no">{{ name }}</strong> <span class="muted">{{ what }}{% if *condition %}, this is the condition{% endif %}</span>
   {% if !query.is_empty() %}<pre>{{ query }}</pre>{% endif %}
 </div>
 {% endfor %}

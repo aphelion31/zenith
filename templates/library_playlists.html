@@ -9,8 +9,8 @@
 <ul class="boards">
   {% for p in playlists %}
   <li>
-    <div><a class="board" href="{{ shell.base.url("/playlists/") }}{{ p.uid }}">{{ p.name }}</a><p class="muted">Every {{ p.interval }}</p></div>
-    <a class="btn" data-variant="outline" href="{{ shell.base.url("/playlists/") }}{{ p.uid }}/play">Play<span class="sr-only"> {{ p.name }}</span></a>
+    <div><a class="board" href="{{ shell.base.url("/playlists/") }}{{ p.uid }}" translate="no">{{ p.name }}</a><p class="muted">Every {{ p.interval }}</p></div>
+    <a class="btn" data-variant="outline" href="{{ shell.base.url("/playlists/") }}{{ p.uid }}/play">Play<span class="sr-only" translate="no"> {{ p.name }}</span></a>
   </li>
   {% endfor %}
 </ul>

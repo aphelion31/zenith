@@ -38,7 +38,7 @@
       <label for="content">Text</label>
       <textarea class="textarea" id="content" name="content" rows="3">{{ content }}</textarea>
       <label for="text_mode">Read the text as</label>
-      <select class="select" id="text_mode" name="text_mode">{% for (key, name) in modes %}<option value="{{ key }}"{% if *key == mode %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
+      <select class="select" id="text_mode" name="text_mode">{% for (key, name) in modes %}<option value="{{ key }}"{% if *key == mode %} selected{% endif %} translate="no">{{ name }}</option>{% endfor %}</select>
     </div>
     <div{% if kind == "text" || kind == "row" %} hidden{% endif %}>
       <section class="stack wide" aria-labelledby="queries-h">
@@ -53,7 +53,7 @@
       <label for="borrow">Panel to borrow from</label>
       <select class="select" id="borrow" name="borrow">
         <option value="">Choose a panel</option>
-        {% for (id, title) in lenders %}<option value="{{ id }}"{% if *id == *chosen %} selected{% endif %}>{{ title }}</option>{% endfor %}
+        {% for (id, title) in lenders %}<option value="{{ id }}"{% if *id == *chosen %} selected{% endif %} translate="no">{{ title }}</option>{% endfor %}
       </select>
       <input type="hidden" name="has_borrow_transforms" value="1">
       <label class="check"><input type="checkbox" name="borrow_transforms"{% if *transformed %} checked{% endif %}> With its transformations</label>
@@ -70,7 +70,7 @@
       {% endif %}
       {% if mixed && !q.expression %}
       <label for="ds{{ loop.index0 }}">Source of query {{ loop.index }}</label>
-      <select class="select" id="ds{{ loop.index0 }}" name="ds{{ loop.index0 }}" hx-post="{{ action }}" hx-trigger="change consume" hx-target="#editor" hx-select="#editor">{% for (uid, name) in self.per_query(&q.source) %}<option value="{{ uid }}"{% if *uid == q.source %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
+      <select class="select" id="ds{{ loop.index0 }}" name="ds{{ loop.index0 }}" hx-post="{{ action }}" hx-trigger="change consume" hx-target="#editor" hx-select="#editor">{% for (uid, name) in self.per_query(&q.source) %}<option value="{{ uid }}"{% if *uid == q.source %} selected{% endif %} translate="no">{{ name }}</option>{% endfor %}</select>
       {% endif %}
       {% if !q.new %}
       <input type="hidden" name="base{{ loop.index0 }}" value="{{ q.base }}">
@@ -139,7 +139,7 @@
   <label for="library_panel">Follow a library panel</label>
   <select class="select" id="library_panel" name="library_panel">
     <option value="">No, set it up below</option>
-    {% for (uid, name) in library %}<option value="{{ uid }}">{{ name }}</option>{% endfor %}
+    {% for (uid, name) in library %}<option value="{{ uid }}" translate="no">{{ name }}</option>{% endfor %}
   </select>
   {% endif %}
   <label for="title">Title</label>

@@ -13,12 +13,12 @@
   {% for s in sources %}
   <li>
     <div>
-      <a class="board" href="{{ shell.base.url("/sources/edit/") }}{{ s.uid }}">{{ s.name }}</a>
-      <p class="muted"><span>{{ s.kind }}</span>{% if !s.url.is_empty() %}<span>{{ s.url }}</span>{% endif %}</p>
+      <a class="board" href="{{ shell.base.url("/sources/edit/") }}{{ s.uid }}" translate="no">{{ s.name }}</a>
+      <p class="muted"><span>{{ s.kind }}</span>{% if !s.url.is_empty() %}<span translate="no">{{ s.url }}</span>{% endif %}</p>
     </div>
     {% if s.default %}<span class="tag">Default</span>{% endif %}
     {% if s.starred %}<button class="btn" data-variant="secondary" type="button" hx-delete="{{ shell.base.url("/api/stars/datasource/") }}{{ s.uid }}" hx-swap="none" data-reload>Starred<span class="sr-only">, remove star from {{ s.name }}</span></button>
-    {% else %}<button class="btn" data-variant="ghost" type="button" hx-put="{{ shell.base.url("/api/stars/datasource/") }}{{ s.uid }}" hx-swap="none" data-reload>Star<span class="sr-only"> {{ s.name }}</span></button>{% endif %}
+    {% else %}<button class="btn" data-variant="ghost" type="button" hx-put="{{ shell.base.url("/api/stars/datasource/") }}{{ s.uid }}" hx-swap="none" data-reload>Star<span class="sr-only" translate="no"> {{ s.name }}</span></button>{% endif %}
   </li>
   {% endfor %}
 </ul>

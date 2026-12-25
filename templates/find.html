@@ -12,7 +12,7 @@
   {% for (heading, hits) in groups %}
   <h2>{{ heading }}</h2>
   <ul class="boards">
-    {% for h in hits %}<li><div><a class="board" href="{{ shell.base.url(h.address) }}">{{ h.name }}</a>{% if !h.of.is_empty() || !h.tags.is_empty() %}<p class="muted">{{ h.of }} {% for t in h.tags %}<span class="tag">{{ t }}</span>{% endfor %}</p>{% endif %}</div></li>{% endfor %}
+    {% for h in hits %}<li><div><a class="board" href="{{ shell.base.url(h.address) }}" translate="no">{{ h.name }}</a>{% if !h.of.is_empty() || !h.tags.is_empty() %}<p class="muted">{{ h.of }} {% for t in h.tags %}<span class="tag">{{ t }}</span>{% endfor %}</p>{% endif %}</div></li>{% endfor %}
   </ul>
   {% endfor %}
   {% if groups.is_empty() %}<p class="muted">{% if q.is_empty() %}Dashboards, folders, alert rules, sources and pages. Press Ctrl K or Command K on any page to come here.{% else %}Nothing has “{{ q }}” in its name.{% endif %}</p>{% endif %}

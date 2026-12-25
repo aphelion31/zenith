@@ -1,5 +1,5 @@
 <figure class="zchart" aria-labelledby="{{ id }}-h">
-  <figcaption><h3 id="{{ id }}-h">{{ title }}</h3></figcaption>
+  <figcaption><h3 id="{{ id }}-h" translate="no">{{ title }}</h3></figcaption>
   {% if let Some(channel) = channel %}
   <p class="muted">Channel {{ channel }}</p>
   <div data-live="{{ socket }}" data-channel="{{ channel }}" data-display="{{ display }}">

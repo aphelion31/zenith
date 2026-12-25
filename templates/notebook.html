@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ title }} | Zenith{% endblock %}
+{% block named %} translate="no"{% endblock %}
 {% block content %}
 <p><a class="link" href="{{ shell.base.url("/notebooks") }}">All notebooks</a></p>
 {% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
@@ -25,7 +26,7 @@
     {% if c.cell.query %}
     <label for="source-{{ loop.index0 }}">Data source</label>
     <select class="select" id="source-{{ loop.index0 }}" name="source-{{ loop.index0 }}">
-      {% for s in sources %}<option value="{{ s.uid }}" {% if s.uid == c.cell.source %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
+      {% for s in sources %}<option value="{{ s.uid }}" {% if s.uid == c.cell.source %}selected{% endif %} translate="no">{{ s.name }}</option>{% endfor %}
     </select>
     <label for="view-{{ loop.index0 }}">Show as</label>
     <select class="select" id="view-{{ loop.index0 }}" name="view-{{ loop.index0 }}">
@@ -57,7 +58,7 @@
 </details>
 {% else %}
 <div class="heading">
-  <h1>{{ title }}</h1>
+  <h1 translate="no">{{ title }}</h1>
   {% if can_edit %}<a class="btn" data-variant="outline" href="{{ shell.base.url("/notebooks/") }}{{ uid }}?edit=1">Edit</a>{% endif %}
 </div>
 {% if cells.is_empty() %}<div class="nodata"><p>This notebook is empty.</p></div>{% endif %}

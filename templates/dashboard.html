@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% block title %}{{ title }} | Zenith{% endblock %}
+{% block named %} translate="no"{% endblock %}
 {% block content %}
 <div class="toolbar">
-  <h1>{{ title }}</h1>
+  <h1 translate="no">{{ title }}</h1>
   <div class="tools">
     {% if picker %}
     <button class="btn drop" data-variant="outline" type="button" popovertarget="time-menu"><span class="sr-only">Time range: </span>{% if let Some(label) = self.range_name() %}{{ label }}{% else %}<span data-t="{{ span[0].0 }}" data-full>{{ span[0].1 }}</span> to <span data-t="{{ span[1].0 }}" data-full>{{ span[1].1 }}</span>{% endif %}</button>
@@ -36,8 +37,8 @@
     <div class="pop share" id="views-menu" popover>
   <ul>
     {% for v in views %}
-    <li><a class="link" href="{{ v.url }}">{{ v.name }}</a>{% if v.shared %} <span class="muted">shared</span>{% endif %}
-      {% if v.own %}<form method="post" action="{{ views_action }}"><input type="hidden" name="query" value="{{ chosen_now }}"><button class="btn" data-variant="ghost" type="submit" name="delete" value="{{ v.id }}">Remove<span class="sr-only"> {{ v.name }}</span></button></form>{% endif %}
+    <li><a class="link" href="{{ v.url }}" translate="no">{{ v.name }}</a>{% if v.shared %} <span class="muted">shared</span>{% endif %}
+      {% if v.own %}<form method="post" action="{{ views_action }}"><input type="hidden" name="query" value="{{ chosen_now }}"><button class="btn" data-variant="ghost" type="submit" name="delete" value="{{ v.id }}">Remove<span class="sr-only" translate="no"> {{ v.name }}</span></button></form>{% endif %}
     </li>
     {% endfor %}
   </ul>
@@ -78,7 +79,7 @@
 <nav class="board-links" aria-label="Links">
   {% for l in links %}{% include "links.html" %}{% endfor %}
   {% for (heading, folded, list) in tagged %}
-  {% if *folded %}<details><summary>{{ heading }}</summary><ul>{% for l in list %}<li>{% include "links.html" %}</li>{% endfor %}</ul></details>
+  {% if *folded %}<details><summary translate="no">{{ heading }}</summary><ul>{% for l in list %}<li>{% include "links.html" %}</li>{% endfor %}</ul></details>
   {% else %}{% for l in list %}{% include "links.html" %}{% endfor %}{% endif %}
   {% endfor %}
 </nav>
@@ -91,9 +92,9 @@
   {% if let Some(tab) = tab %}<input type="hidden" name="dtab" value="{{ tab }}">{% endif %}
   {% for v in variables %}
   <div>
-    <label for="var-{{ v.name }}">{{ v.label }}</label>
+    <label for="var-{{ v.name }}" translate="no">{{ v.label }}</label>
     {% if v.filters.is_some() %}
-    {% for typed in v.picked %}<input class="input mono" name="var-{{ v.name }}" value="{{ typed }}" aria-label="{{ v.label }}, filter {{ loop.index }}">{% endfor %}
+    {% for typed in v.picked %}<input class="input mono" name="var-{{ v.name }}" value="{{ typed }}" aria-label="{{ v.label }}, filter {{ loop.index }}" translate="no">{% endfor %}
     <input class="input mono" id="var-{{ v.name }}" name="var-{{ v.name }}" placeholder="label=value">
     {% elif v.switch %}
     {% if let Some((_, on, checked)) = v.options.first() %}<input type="checkbox" id="var-{{ v.name }}" name="var-{{ v.name }}" value="{{ on }}"{% if *checked %} checked{% endif %}>{% endif %}
@@ -102,7 +103,7 @@
     <input class="input" id="var-{{ v.name }}" name="var-{{ v.name }}" value="{{ v.value() }}">
     {% else %}
     <select class="select" id="var-{{ v.name }}" name="var-{{ v.name }}"{% if v.multi %} multiple size="4"{% endif %}>
-      {% for (text, value, on) in v.options %}<option value="{{ value }}"{% if *on %} selected{% endif %}>{{ text }}</option>{% endfor %}
+      {% for (text, value, on) in v.options %}<option value="{{ value }}"{% if *on %} selected{% endif %} translate="no">{{ text }}</option>{% endfor %}
     </select>
     {% endif %}
     {% if let Some(error) = v.error %}<p class="failure">{{ error }}</p>{% endif %}
@@ -114,7 +115,7 @@
 {% if !annotations.is_empty() %}
 <div class="board-links toggles" role="group" aria-label="Annotations">
   <span class="muted">Annotations:</span>
-  {% for (t, url) in annotations %}<a class="link" role="button" aria-pressed="{{ t.on }}" href="{{ url }}">{{ t.name }}: {% if t.on %}on{% else %}off{% endif %}</a>{% if let Some(e) = t.error %}<span class="failure">{{ e }}</span>{% endif %}{% endfor %}
+  {% for (t, url) in annotations %}<a class="link" role="button" aria-pressed="{{ t.on }}" href="{{ url }}"><span translate="no">{{ t.name }}</span>: {% if t.on %}on{% else %}off{% endif %}</a>{% if let Some(e) = t.error %}<span class="failure">{{ e }}</span>{% endif %}{% endfor %}
 </div>
 {% endif %}
 {% if draft %}
@@ -130,7 +131,7 @@
 <form class="filter" method="post" action="{{ action }}">
   <input type="hidden" name="panel" value="{{ panel }}">
   <label for="notebook">Add this panel to</label>
-  <select class="select" id="notebook" name="notebook">{% for (uid, title) in notebooks %}<option value="{{ uid }}">{{ title }}</option>{% endfor %}</select>
+  <select class="select" id="notebook" name="notebook">{% for (uid, title) in notebooks %}<option value="{{ uid }}" translate="no">{{ title }}</option>{% endfor %}</select>
   <button class="btn" data-variant="outline" type="submit">Add to notebook</button>
 </form>
 {% endif %}
@@ -149,12 +150,12 @@
 {% endif %}
 {% if !tabs.is_empty() %}
 <nav class="tabs" aria-label="Tabs">
-  {% for (name, url, current) in tabs %}<a href="{{ url }}"{% if current %} aria-current="page"{% endif %}>{{ name }}</a>{% endfor %}
+  {% for (name, url, current) in tabs %}<a href="{{ url }}"{% if current %} aria-current="page"{% endif %} translate="no">{{ name }}</a>{% endfor %}
 </nav>
 {% endif %}
 {% for note in notes %}<p class="note">{{ note }}</p>{% endfor %}
 {% if !left_out.is_empty() %}
-<p class="note">Hidden by their rules:{% for (title, url) in left_out %} <a class="link" href="{{ url }}">{% if title.is_empty() %}Untitled panel{% else %}{{ title }}{% endif %}</a>{% endfor %}</p>
+<p class="note">Hidden by their rules:{% for (title, url) in left_out %} <a class="link" href="{{ url }}">{% if title.is_empty() %}Untitled panel{% else %}<span translate="no">{{ title }}</span>{% endif %}</a>{% endfor %}</p>
 {% endif %}
 <div id="panels"{% if crosshair %} data-crosshair{% endif %}{% if !every.is_empty() %} hx-get="{{ poll }}" hx-trigger="every {{ every }}" hx-select="#panels" hx-swap="outerHTML"{% endif %}>
   {% if panels.is_empty() %}

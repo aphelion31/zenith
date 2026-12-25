@@ -8,7 +8,7 @@
   <label for="rule" class="sr-only">Rule</label>
   <select class="select" id="rule" name="rule">
     <option value="">Any rule</option>
-    {% for (value, title) in rules %}<option value="{{ value }}"{% if *value == rule %} selected{% endif %}>{{ title }}</option>{% endfor %}
+    {% for (value, title) in rules %}<option value="{{ value }}"{% if *value == rule %} selected{% endif %} translate="no">{{ title }}</option>{% endfor %}
   </select>
   <label for="state" class="sr-only">Changed to</label>
   <select class="select" id="state" name="state">
@@ -36,7 +36,7 @@
 <h2>Timeline</h2>
 <p class="muted">Filled means alerting, striped means pending. The table below says the same in words.</p>
 {% for s in strips %}{% let row = loop.index0 %}
-<p class="muted timeline-name">{{ s.labels }}</p>
+<p class="muted timeline-name" translate="no">{{ s.labels }}</p>
 <svg class="timeline" viewBox="0 0 1000 12" preserveAspectRatio="none" aria-hidden="true">
   <defs><pattern id="pending{{ loop.index0 }}" width="8" height="12" patternUnits="userSpaceOnUse"><rect width="4" height="12"></rect></pattern></defs>
   {% for span in s.spans %}<rect class="span {{ span.state }}" x="{{ span.x }}" width="{{ span.width }}" height="12"{% if span.state == "Pending" %} fill="url(#pending{{ row }})"{% endif %}></rect>{% endfor %}
@@ -54,7 +54,7 @@
       <tr>
         <td><time data-t="{{ e.at.t }}" data-full>{{ e.at.text }}</time></td>
         <td>{% if e.rule.is_empty() %}<span class="muted">Deleted rule</span>{% else %}<a class="link" href="{{ shell.base.url("/alerting/rules/") }}{{ e.uid|urlencode_strict }}">{{ e.rule }}</a>{% endif %}</td>
-        <td>{{ e.labels }}</td><td>{{ e.previous }}</td><td>{{ e.current }}{% if !e.error.is_empty() %} <span class="muted">{{ e.error }}</span>{% endif %}</td><td>{{ e.value }}</td>
+        <td translate="no">{{ e.labels }}</td><td>{{ e.previous }}</td><td>{{ e.current }}{% if !e.error.is_empty() %} <span class="muted">{{ e.error }}</span>{% endif %}</td><td translate="no">{{ e.value }}</td>
       </tr>
       {% endfor %}
     </tbody>
