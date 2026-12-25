@@ -48,7 +48,7 @@
       {% for t in p.x %}{% if turn != 0 %}<svg x="{{ t.at }}" y="10" overflow="visible"><text transform="rotate({{ turn }})" text-anchor="{% if turn < 0 %}end{% else %}start{% endif %}">{{ t.label }}</text></svg>{% else %}<text x="{{ t.at }}" y="14" text-anchor="{{ t.anchor }}"{% if let Some(secs) = t.t %} data-t="{{ secs }}"{% if dated %} data-dated{% endif %}{% endif %}>{{ t.label }}</text>{% endif %}{% endfor %}
     </svg>
   </div>
-  {% if !categorical %}<p class="muted zone">Times in <span data-zone>UTC</span>.{% if !p.gaps.is_empty() %} Hatched areas have no data.{% endif %}</p>{% endif %}
+  {% if !categorical %}<p class="muted zone{% if p.gaps.is_empty() %} quiet{% endif %}">Times in <span data-zone>UTC</span>.{% if !p.gaps.is_empty() %} Hatched areas have no data.{% endif %}</p>{% endif %}
   {% elif folded || table.is_none() %}
   <p class="nodata">No data for this period</p>
   {% endif %}

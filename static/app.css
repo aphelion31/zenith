@@ -25,6 +25,7 @@
   --series-3: #8a4b0f;
   --series-4: #0a0a0a;
   --radius: 0.25rem;
+  --panel-gap: 0.5rem;
   --font-sans: ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
@@ -254,9 +255,11 @@ span.size-xl, dt.size-xl { font-size: 1.5rem; }
 .ranges { display: flex; flex-wrap: wrap; gap: 0.25rem; }
 .ranges a { padding: 0.25rem 0.625rem; border: 1px solid var(--input); border-radius: var(--radius); font-size: 0.875rem; }
 .ranges a[aria-current] { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
-.controls { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.5rem 1.5rem; margin-top: 0.75rem; }
-.controls .filter { margin: 0; }
-.custom summary { cursor: pointer; padding: 0.5rem 0; font-size: 0.875rem; }
+.custom summary { padding: 0.5rem 0; font-size: 0.875rem; }
+/* Basecoat takes the marker away, which leaves a summary looking like plain text. */
+main summary:not(.btn) { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; }
+main summary:not(.btn)::before { content: ""; flex-shrink: 0; width: 0.4em; height: 0.4em; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }
+main details[open] > summary:not(.btn)::before { transform: rotate(45deg); }
 .note { padding-left: 0.75rem; border-left: 3px solid var(--input); font-size: 0.875rem; }
 .failure { padding-left: 0.75rem; border-left: 3px solid var(--destructive); color: var(--destructive); overflow-wrap: anywhere; }
 .prose { overflow-wrap: anywhere; }
@@ -267,12 +270,43 @@ span.size-xl, dt.size-xl { font-size: 1.5rem; }
 .prose ul { padding-left: 1.25rem; list-style: disc; }
 .prose ol { padding-left: 1.25rem; list-style: decimal; }
 .prose pre { white-space: pre-wrap; font-family: var(--font-mono); font-size: 0.875rem; }
-.grid-panels { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem; }
 .panel { min-width: 0; }
-.preview { margin-bottom: 1.5rem; padding: 1rem; border: 1px solid var(--border); }
-.edit { margin: 0.5rem 0 0; font-size: 0.875rem; }
+.preview { max-height: 32rem; overflow: auto; padding: 0.75rem 1rem; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); }
+
+/* Dashboards: one card per panel, on the width of the screen. */
+main:has(> #panels), main:has(> .editor) { max-width: 120rem; }
+.read { margin: 0 0 0.5rem; font-size: 0.8125rem; }
+.grid-panels { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--panel-gap); }
+.grid-panels > .panel:not(.bare) { position: relative; display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); }
+.panel-body { flex: 1 1 auto; min-height: 0; padding: 0.5rem 0.75rem; overflow: auto; }
+.grid-panels > .bare { align-self: end; }
+.grid-panels > .bare > .panel-body { display: none; }
+.grid-panels > .panel:not(.bare) > h2, .grid-panels .zchart h3 { font-size: 0.9375rem; line-height: 1.5rem; }
+.grid-panels > .panel:not(.bare) > h2 { margin: 0; padding: 0.5rem 2.75rem 0 0.75rem; }
+.grid-panels .zchart figcaption { margin-bottom: 0.25rem; padding-right: 2rem; }
+.grid-panels .zone.quiet { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.grid-panels .zchart summary { color: var(--muted-foreground); font-size: 0.8125rem; }
+.more { position: absolute; top: 0.25rem; right: 0.25rem; z-index: 1; display: grid; place-items: center; width: 2rem; height: 2rem; color: var(--muted-foreground); border-radius: var(--radius); cursor: pointer; }
+.more:hover { background: var(--accent); color: var(--foreground); }
+
+/* Menus open in the top layer, so a scrolling panel cannot cut them off. A browser that cannot
+   place them beside their button shows them in the middle of the page. */
+.pop { width: max-content; max-width: min(24rem, calc(100% - 2rem)); max-height: 80dvh; overflow: auto; padding: 0.75rem; background: var(--popover); color: var(--popover-foreground); border: 1px solid var(--input); border-radius: var(--radius); }
+@supports (position-area: bottom) {
+  .pop { inset: auto; margin: 0.25rem 0; position-area: bottom span-left; position-try-fallbacks: flip-inline, flip-block; }
+}
+.pop.menu { padding: 0.25rem; }
+.menu :is(a, button) { display: block; width: 100%; padding: 0.375rem 0.75rem; border-radius: var(--radius); font-size: 0.875rem; text-align: left; text-decoration: none; cursor: pointer; }
+.menu :is(a, button):hover { background: var(--accent); }
+.menu [aria-current] { background: var(--secondary); font-weight: 600; }
+.menu .failing { color: var(--destructive); }
+.times .menu { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 0.75rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--border); }
+.drop::after { content: ""; flex-shrink: 0; width: 0.4em; height: 0.4em; margin-top: -0.2em; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin-bottom: 0.75rem; }
+.toolbar h1 { margin: 0; min-width: 0; font-size: 1.375rem; }
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 @media (min-width: 56rem) {
-  .grid-panels { grid-template-columns: repeat(24, minmax(0, 1fr)); column-gap: 1.5rem; }
+  .grid-panels { grid-template-columns: repeat(24, minmax(0, 1fr)); }
   .panel.w1 { grid-column: span 1; }
   .panel.w2 { grid-column: span 2; }
   .panel.w3 { grid-column: span 3; }
@@ -298,13 +332,14 @@ span.size-xl, dt.size-xl { font-size: 1.5rem; }
   .panel.w23 { grid-column: span 23; }
   .panel.w24 { grid-column: span 24; }
   /* Panels keep their height. `/grid.css` says where each one stands. */
-  .grid-panels.placed { grid-auto-rows: 1.875rem; row-gap: 0.5rem; }
+  .grid-panels.placed { grid-auto-rows: 1.875rem; }
   /* A panel that grows stretches its rows, the others keep theirs. */
   .grid-panels.placed:has(> .grows) { grid-auto-rows: minmax(1.875rem, auto); }
   .placed:has(> .grows) > .panel:not(.grows) { contain: size; }
-  .placed > .panel.grows { overflow: visible; }
-  .placed > .panel { display: flex; flex-direction: column; overflow: auto; }
-  .placed > .panel > * { flex-shrink: 0; }
+  .placed > .panel { min-height: 0; }
+  .placed > .panel > .panel-body { display: flex; flex-direction: column; flex-basis: 0; }
+  .placed > .panel.grows > .panel-body { flex-basis: auto; overflow: visible; }
+  .placed > .panel > .panel-body > * { flex-shrink: 0; }
   .placed .zchart:not(.legend-right) { display: flex; flex: 1 0 auto; flex-direction: column; }
   .placed .zchart > * { flex-shrink: 0; }
   .placed .zchart:not(.legend-right) > .plot { flex: 1 0 8rem; grid-template-rows: minmax(0, 1fr) auto; }
@@ -452,7 +487,6 @@ select.select[multiple] { height: auto; padding-block: 0.25rem; background-image
 .count strong { font-size: 2rem; font-variant-numeric: tabular-nums; }
 /* Outranks the plain reset of fieldsets in a .stack, and gives summaries their marker back. */
 .stack fieldset.query { margin: 0.5rem 0; padding: 0.75rem 1rem; border: 1px solid var(--border); }
-.stack summary { display: list-item; cursor: pointer; }
 .logtable td { text-align: left; vertical-align: top; }
 .scroll .logtable th, .scroll .logtable td { text-align: left; }
 .logtable code { font-family: var(--font-mono); font-size: 0.8125rem; }
@@ -638,3 +672,29 @@ tr.crossed > td { box-shadow: inset 0 2px var(--foreground), inset 0 -2px var(--
 dialog.inspect { max-width: min(48rem, 90vw); margin: auto; padding: 1rem; background: var(--background); color: var(--foreground); }
 dialog.inspect pre { max-height: 60vh; overflow: auto; white-space: pre-wrap; }
 .map .shape.area { fill: currentColor; fill-opacity: 0.3; stroke: var(--foreground); stroke-width: 1; }
+
+/* The panel editor: the panel and its queries on the left, how it looks on the right. */
+.editor { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem 1.5rem; }
+.editor-bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding-block: 0.625rem; background: var(--background); border-bottom: 1px solid var(--border); }
+.editor-bar h1 { margin: 0; font-size: 1.25rem; }
+.editor-bar .link { font-size: 0.875rem; }
+.editor-main { display: grid; gap: 1.5rem; min-width: 0; align-content: start; }
+.editor-main section + section { margin-top: 1.5rem; }
+.editor-main h2 { margin: 0; }
+.query-box { display: grid; gap: 0.5rem; min-width: 0; padding: 0.75rem 1rem; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); }
+.query-box > label:first-child { margin-top: 0; }
+.query-box > summary { font-size: 0.875rem; font-weight: 600; }
+.query-tools { display: flex; flex-wrap: wrap; align-items: end; gap: 0.5rem 1rem; }
+.query-tools label { display: grid; gap: 0.25rem; }
+.query-tools .input { width: 7rem; }
+.query-tools .check { min-height: 2.25rem; }
+.editor-side { min-width: 0; }
+.group-box { border-bottom: 1px solid var(--border); }
+.group-box > summary { padding: 0.625rem 0; font-size: 0.9375rem; font-weight: 600; }
+.group-box[open] { padding-bottom: 1rem; }
+.group-box legend { font-size: 0.875rem; font-weight: 600; }
+@media (min-width: 64rem) {
+  .editor { grid-template-columns: minmax(0, 1fr) 22rem; align-items: start; }
+  .editor-bar { grid-column: 1 / -1; }
+  .editor-side { position: sticky; top: 5rem; max-height: calc(100dvh - 6rem); overflow: auto; padding-inline: 0.25rem; }
+}

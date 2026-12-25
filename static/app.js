@@ -363,7 +363,8 @@ document.addEventListener('submit', async (event) => {
 
 // SQL expressions: coloured keywords, and completion of keywords, query names and their columns.
 const sqlWords = ['select', 'from', 'where', 'group', 'by', 'order', 'having', 'limit', 'join', 'left', 'inner', 'on', 'as', 'and', 'or', 'not', 'in', 'is', 'null', 'like', 'between', 'case', 'when', 'then', 'else', 'end', 'union', 'all', 'distinct', 'asc', 'desc', 'with', 'count', 'sum', 'avg', 'min', 'max', 'round', 'coalesce', 'cast'];
-document.querySelectorAll('textarea[data-sql]').forEach((box) => {
+const sqlBoxes = () => document.querySelectorAll('textarea[data-sql]:not([data-ready])').forEach((box) => {
+  box.dataset.ready = '';
   const queries = JSON.parse(box.dataset.queries);
   const names = new Set(queries.map((query) => query.refId));
   const wrap = document.createElement('div');
@@ -437,6 +438,21 @@ document.querySelectorAll('textarea[data-sql]').forEach((box) => {
     take(offers.firstChild.textContent);
   });
   colour();
+});
+sqlBoxes();
+document.addEventListener('htmx:load', sqlBoxes);
+
+// The panel editor draws its preview again after each change. A refused change says why there.
+document.addEventListener('htmx:beforeSwap', (event) => {
+  if (event.detail.xhr.status === 400 && event.detail.requestConfig.elt.closest('#editor')) event.detail.shouldSwap = true;
+});
+// A box the browser refuses may stand in a closed group, where nobody would see why.
+document.addEventListener('invalid', (event) => {
+  for (let box = event.target.closest('details'); box; box = box.parentElement.closest('details')) box.open = true;
+}, true);
+// A refresh of the panels would close the menu someone has open.
+document.addEventListener('htmx:beforeRequest', (event) => {
+  if (event.target.id === 'panels' && event.target.querySelector(':popover-open')) event.preventDefault();
 });
 
 // The canvas editor: drag an element, or its corner to resize it. The number boxes are what is sent.
