@@ -138,6 +138,18 @@ async fn a_dashboard_is_imported_and_made_public(pool: PgPool) {
     assert_eq!(send(&pool, "superadmin", "/dashboards/shared", Some(form)).await.0, 303);
     let (_, _, html) = send(&pool, "superadmin", "/dashboards/shared", None).await;
     assert!(html.contains("Open to anyone") && html.contains("value=\"disable\""));
+    // Deleting a link asks first.
+    let link = call(&pool, "GET", "/api/dashboards/uid/imp/public-dashboards", ADMIN, None)
+        .await
+        .1;
+    let form = format!("dashboard=imp&action=delete&uid={}", link["uid"].as_str().unwrap());
+    let (status, _, html) = send(&pool, "superadmin", "/dashboards/shared", Some(&form)).await;
+    assert!(status == 400 && html.contains("Tick the box"), "{html}");
+    let form = format!("{form}&confirm=on");
+    assert_eq!(
+        send(&pool, "superadmin", "/dashboards/shared", Some(&form)).await.0,
+        303
+    );
 }
 
 #[sqlx::test]

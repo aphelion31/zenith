@@ -779,11 +779,20 @@ struct Shared {
     shell: Shell,
     links: Vec<Link>,
     boards: Vec<(String, String)>,
+    /// The dashboard of a refused request, so that it stays chosen.
+    picked: String,
     can_edit: bool,
     error: String,
 }
 
-async fn shared_page(base: Base, shell: Shell, me: Session, pool: PgPool, refused: Option<Error>) -> Response {
+async fn shared_page(
+    base: Base,
+    shell: Shell,
+    me: Session,
+    pool: PgPool,
+    picked: &str,
+    refused: Option<Error>,
+) -> Response {
     let can_edit = me.require_editor().is_ok();
     let found = async {
         let Json(mut found) = public::list(me.clone(), State(pool.clone()), Query(Default::default())).await?;
@@ -804,6 +813,7 @@ async fn shared_page(base: Base, shell: Shell, me: Session, pool: PgPool, refuse
             shell,
             links,
             boards,
+            picked: picked.to_owned(),
             can_edit,
             error,
         },
@@ -812,7 +822,7 @@ async fn shared_page(base: Base, shell: Shell, me: Session, pool: PgPool, refuse
 
 async fn shared(Extension(base): Extension<Base>, State(pool): State<PgPool>, me: Me) -> Response {
     let (shell, me) = opened!(base, pool, me, "dashboards");
-    shared_page(base, shell, me, pool, None).await
+    shared_page(base, shell, me, pool, "", None).await
 }
 
 async fn edit_shared(me: Session, pool: PgPool, form: &HashMap<String, String>) -> Result<(), Error> {
@@ -824,6 +834,13 @@ async fn edit_shared(me: Session, pool: PgPool, form: &HashMap<String, String>) 
             let _ = public::create(me, pool, Path(board), Json(new)).await?;
         }
         "delete" => {
+            // The address of the link cannot be had again.
+            if !form.contains_key("confirm") {
+                return Err(Error::new(
+                    StatusCode::BAD_REQUEST,
+                    "The link was not deleted. Tick the box next to Delete link first",
+                ));
+            }
             let _ = public::remove(me, pool, Path((board, field(form, "uid").to_owned()))).await?;
         }
         "recipients" => {
@@ -853,7 +870,10 @@ async fn change_shared(
     let (shell, me) = opened!(base, pool, me, "dashboards");
     match edit_shared(me.clone(), pool.clone(), &form).await {
         Ok(()) => go(&base, "/dashboards/shared"),
-        Err(error) => shared_page(base, shell, me, pool, Some(error)).await,
+        Err(error) => {
+            let picked = field(&form, "dashboard");
+            shared_page(base, shell, me, pool, picked, Some(error)).await
+        }
     }
 }
 
