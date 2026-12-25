@@ -3049,3 +3049,15 @@ Service map: with namespaces	サービスマップ: 名前空間を含める
 Service map: native histograms	サービスマップ: ネイティブヒストグラム
 Flame graph of these span ids only	これらのスパン ID だけのフレームグラフ
 Show annotations of the series	系列の注釈を表示
+Builder: selected, such as mean("value")	ビルダー: 選択（例: mean("value")）
+Builder: conditions, such as "host" = 'a'	ビルダー: 条件（例: "host" = 'a'）
+Builder: group by, such as time(1m), "host"	ビルダー: グループ化（例: time(1m), "host"）
+Builder: more conditions, one a line	ビルダー: 追加の条件（1 行に 1 つ）
+Series limit	系列数の上限
+Filters, one tag=type(filter) a line	フィルター（1 行に tag=type(filter)）
+Only series with exactly these tags	このタグと完全に一致する系列のみ
+Most points	最大点数
+Events instead of series	系列ではなくイベント
+Events by	イベントの指定方法
+Target	ターゲット
+Event tags	イベントのタグ

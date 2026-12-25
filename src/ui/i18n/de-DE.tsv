@@ -3177,3 +3177,15 @@ Service map: with namespaces	Servicekarte: mit Namespaces
 Service map: native histograms	Servicekarte: native Histogramme
 Flame graph of these span ids only	Flammengraph nur für diese Span-IDs
 Show annotations of the series	Anmerkungen der Reihen anzeigen
+Builder: selected, such as mean("value")	Baukasten: Auswahl, etwa mean("value")
+Builder: conditions, such as "host" = 'a'	Baukasten: Bedingungen, etwa "host" = 'a'
+Builder: group by, such as time(1m), "host"	Baukasten: gruppiert nach, etwa time(1m), "host"
+Builder: more conditions, one a line	Baukasten: weitere Bedingungen, je Zeile eine
+Series limit	Reihenlimit
+Filters, one tag=type(filter) a line	Filter, je Zeile ein tag=typ(filter)
+Only series with exactly these tags	Nur Reihen mit genau diesen Tags
+Most points	Höchstens Punkte
+Events instead of series	Ereignisse statt Reihen
+Events by	Ereignisse nach
+Target	Ziel
+Event tags	Ereignis-Tags

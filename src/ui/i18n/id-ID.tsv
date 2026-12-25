@@ -3216,3 +3216,15 @@ Service map: with namespaces	Peta layanan: dengan namespace
 Service map: native histograms	Peta layanan: histogram native
 Flame graph of these span ids only	Flame graph hanya untuk id rentang ini
 Show annotations of the series	Tampilkan anotasi deret
+Builder: selected, such as mean("value")	Pembuat: yang dipilih, misalnya mean("value")
+Builder: conditions, such as "host" = 'a'	Pembuat: syarat, misalnya "host" = 'a'
+Builder: group by, such as time(1m), "host"	Pembuat: kelompokkan menurut, misalnya time(1m), "host"
+Builder: more conditions, one a line	Pembuat: syarat tambahan, satu per baris
+Series limit	Batas deret
+Filters, one tag=type(filter) a line	Filter, satu tag=jenis(filter) per baris
+Only series with exactly these tags	Hanya deret dengan tag persis ini
+Most points	Titik terbanyak
+Events instead of series	Peristiwa, bukan deret
+Events by	Peristiwa menurut
+Target	Target
+Event tags	Tag peristiwa

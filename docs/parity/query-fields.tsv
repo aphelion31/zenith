@@ -431,57 +431,57 @@ testdata	sim.key.type	done		"sine"	{"scenarioId":"simulation"}
 testdata	sim.key.tick	done		0.1	{"scenarioId":"simulation"}
 testdata	sim.config	done		{"altitude": "9"}	{"scenarioId":"simulation"}
 testdata	sim.stream	todo	live push of a simulation
-graphite	target	todo	box exists, test pending
-graphite	targetFull	todo	no box
-graphite	queryType	todo	no box
-graphite	tags	todo	box exists, test pending
-graphite	fromAnnotations	todo	no box
-graphite	maxDataPoints	todo	no box
+graphite	target	done		"c.d"	{}
+graphite	targetFull	n/a	the expanded form dashboards store when targets refer to each other; it is read as it is and dropped when the target box changes
+graphite	queryType	done		"tags"	{"fromAnnotations":true}
+graphite	tags	done		["x"]	{"fromAnnotations":true,"queryType":"tags"}
+graphite	fromAnnotations	done		true	{"queryType":"tags"}
+graphite	maxDataPoints	done		5	{}
 graphite	textEditor	n/a	chooses how the query is typed, the request is the same
 graphite	isMetricTank	n/a	set by the source from the server, not a query choice
-opentsdb	metric	todo	box exists, test pending
-opentsdb	aggregator=avg	todo	box exists, test pending
-opentsdb	aggregator=min	todo	box exists, test pending
-opentsdb	aggregator=max	todo	box exists, test pending
-opentsdb	aggregator=count	todo	box exists, test pending
-opentsdb	alias	todo	box exists, test pending
-opentsdb	disableDownsampling	todo	box exists, test pending
-opentsdb	downsampleInterval	todo	box exists, test pending
-opentsdb	downsampleAggregator	todo	box exists, test pending
-opentsdb	downsampleFillPolicy	todo	box exists, test pending
-opentsdb	shouldComputeRate	todo	box exists, test pending
-opentsdb	isCounter	todo	box exists, test pending
-opentsdb	counterMax	todo	box exists, test pending
-opentsdb	counterResetValue	todo	box exists, test pending
-opentsdb	tags	todo	box exists, test pending
-opentsdb	filters	todo	no box
-opentsdb	explicitTags	todo	no box
-influxdb	query	todo	box exists, test pending
+opentsdb	metric	done		"mem"	{}
+opentsdb	aggregator	done		"avg"	{}
+opentsdb	aggregator	done		"min"	{}
+opentsdb	aggregator	done		"max"	{}
+opentsdb	aggregator	done		"count"	{}
+opentsdb	alias	done		"x"	{}
+opentsdb	disableDownsampling	done		true	{}
+opentsdb	downsampleInterval	done		"5m"	{}
+opentsdb	downsampleAggregator	done		"max"	{}
+opentsdb	downsampleFillPolicy	done		"zero"	{}
+opentsdb	shouldComputeRate	done		true	{}
+opentsdb	isCounter	done		true	{"shouldComputeRate":true}
+opentsdb	counterMax	done		9	{"shouldComputeRate":true,"isCounter":true}
+opentsdb	counterResetValue	done		9	{"shouldComputeRate":true,"isCounter":true}
+opentsdb	tags	done		{"host": "a"}	{}
+opentsdb	filters	done		"host=wildcard(web*)"	{}
+opentsdb	explicitTags	done		true	{}
+influxdb	query	done		"SELECT 2"	{"query":"SELECT 1"}
 influxdb	rawSql	todo	box exists, test pending
-influxdb	rawQuery	todo	box exists, test pending
-influxdb	measurement	todo	box exists, test pending
-influxdb	policy	todo	box exists, test pending
-influxdb	alias	todo	box exists, test pending
-influxdb	resultFormat=table	todo	box exists, test pending
-influxdb	resultFormat=logs	todo	box exists, test pending
-influxdb	orderByTime=DESC	todo	box exists, test pending
-influxdb	limit	todo	box exists, test pending
-influxdb	slimit	todo	no box
-influxdb	tz	todo	box exists, test pending
-influxdb	select	todo	no box
-influxdb	tags	todo	no box
-influxdb	groupBy	todo	no box
-influxdb	adhocFilters	todo	no box
-postgres	rawSql	todo	box exists, test pending
-postgres	format=table	todo	no box
-postgres	format=time_series	todo	no box
-postgres	sql.table	todo	no box
-postgres	sql.columns	todo	no box
-postgres	sql.where	todo	no box
-postgres	sql.groupBy	todo	no box
-postgres	sql.orderBy	todo	no box
-postgres	sql.orderByDirection	todo	no box
-postgres	sql.limit	todo	no box
+influxdb	rawQuery	done		false	{"query":"SELECT 1"}
+influxdb	measurement	done		"mem"	{}
+influxdb	policy	done		"week"	{}
+influxdb	alias	done		"x"	{}
+influxdb	resultFormat	done		"table"	{}
+influxdb	resultFormat	done		"logs"	{}
+influxdb	orderByTime	done		"DESC"	{}
+influxdb	limit	done		5	{}
+influxdb	slimit	done		5	{}
+influxdb	tz	done		"Asia/Jakarta"	{}
+influxdb	select	done		"max(\"value\")"	{}
+influxdb	tags	done		"\"h\" = 'a'"	{}
+influxdb	groupBy	done		"time(1m)"	{}
+influxdb	adhocFilters	done		"\"h\" = 'a'"	{}
+postgres	rawSql	done		"SELECT 2 AS value"	{}
+postgres	format=table	n/a	the answer without the key, so choosing it changes nothing
+postgres	format	done		"time_series"	{}
+postgres	sql.table	n/a	the builder state behind rawSql, which is what runs and what is edited
+postgres	sql.columns	n/a	the builder state behind rawSql, which is what runs and what is edited
+postgres	sql.where	n/a	the builder state behind rawSql, which is what runs and what is edited
+postgres	sql.groupBy	n/a	the builder state behind rawSql, which is what runs and what is edited
+postgres	sql.orderBy	n/a	the builder state behind rawSql, which is what runs and what is edited
+postgres	sql.orderByDirection	n/a	the builder state behind rawSql, which is what runs and what is edited
+postgres	sql.limit	n/a	the builder state behind rawSql, which is what runs and what is edited
 postgres	editorMode	n/a	chooses how the query is typed, the request is the same
 -- Grafana --	queryType=randomWalk	todo	no box
 -- Grafana --	queryType=measurements	todo	no box

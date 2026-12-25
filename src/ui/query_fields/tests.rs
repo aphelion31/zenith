@@ -185,6 +185,10 @@ fn plain_query(source: &str) -> Value {
         "grafana-pyroscope-datasource" | "parca" => json!({ "intervalMs": 60000,
             "profileTypeId": "process_cpu:cpu:nanoseconds:cpu:nanoseconds" }),
         "jaeger" => json!({ "query": "ab" }),
+        "graphite" => json!({ "target": "a.b" }),
+        "opentsdb" => json!({ "intervalMs": 60000, "metric": "cpu" }),
+        "influxdb" => json!({ "intervalMs": 60000, "measurement": "cpu" }),
+        "postgres" => json!({ "rawSql": "SELECT to_timestamp(1700000000) AS time, 'a' AS host, 1.5 AS value" }),
         other => panic!("no query for {other}"),
     }
 }
@@ -232,17 +236,30 @@ async fn stub() -> (String, Seen) {
     let log = seen.clone();
     let app = axum::Router::new().fallback(
         move |method: Method, uri: Uri, headers: HeaderMap, body: axum::body::Bytes| {
+            // A log search is complete the first time its results are asked for.
+            let mut answer = reply();
+            let text = String::from_utf8_lossy(&body);
+            if text.starts_with("{\"queryId\"") {
+                answer["status"] = json!("Complete");
+            }
+            // InfluxQL and CloudWatch both answer `results`, in different shapes.
+            if text.starts_with("q=") {
+                answer = json!({ "results": [{ "series": [{ "name": "cpu", "tags": { "host": "a" },
+                    "columns": ["time", "value"], "values": [[1700000000000_i64, 1]] }] }] });
+            }
+            // Graphite and OpenTSDB answer a list of series or events.
+            if uri.path().ends_with("/render") || uri.path().ends_with("/api/query") {
+                answer = json!([]);
+            }
+            if uri.path().ends_with("/events/get_data") {
+                answer = json!([{ "when": 1700000000, "what": "w", "tags": ["a"], "data": "d" }]);
+            }
             // A signed assertion differs by the second.
             if !uri.path().ends_with("/token") {
                 let body = String::from_utf8_lossy(&body);
                 // The region and service a request was signed for, the rest of the signature changes by the second.
                 let signed = headers.get("authorization").and_then(|v| v.to_str().ok());
                 let scope: Vec<&str> = signed.into_iter().flat_map(|v| v.split('/').skip(2).take(2)).collect();
-                // A log search is complete the first time its results are asked for.
-                let mut answer = reply();
-                if body.starts_with("{\"queryId\"") {
-                    answer["status"] = json!("Complete");
-                }
                 log.lock().unwrap().push(format!("{method} {uri} {scope:?} {body}"));
             }
             async move { axum::Json(answer) }
@@ -275,6 +292,17 @@ async fn made_source(pool: &PgPool, kind: &str, url: &str) -> String {
             json!({ "jsonData": { "serviceMap": { "datasourceUid": "map" } } })
         }
         _ => json!({}),
+    };
+    // SQL needs a real server: the test's own database.
+    let database = reqwest::Url::parse(&std::env::var("DATABASE_URL").unwrap()).unwrap();
+    let address = format!("{}:{}", database.host_str().unwrap(), database.port().unwrap_or(5432));
+    let (url, settings) = match kind {
+        "postgres" => (
+            address.as_str(),
+            json!({ "user": database.username(), "database": database.path().trim_start_matches('/'),
+                "secureJsonData": { "password": database.password().unwrap_or("") } }),
+        ),
+        _ => (url, settings),
     };
     let mut body = json!({ "name": kind, "uid": kind, "type": kind, "url": url });
     for (key, value) in settings.as_object().unwrap() {

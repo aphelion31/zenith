@@ -239,7 +239,7 @@ const INFLUXDB: &[Field] = &[
     (
         "resultFormat",
         "InfluxQL result is",
-        Choice(&[("", "Series over time"), ("table", "A table")]),
+        Choice(&[("", "Series over time"), ("table", "A table"), ("logs", "Log lines")]),
     ),
     (
         "orderByTime",
@@ -248,6 +248,11 @@ const INFLUXDB: &[Field] = &[
     ),
     ("limit", "Limit", Number),
     ("tz", "Time zone", Line),
+    ("select", "Builder: selected, such as mean(\"value\")", Line),
+    ("tags", "Builder: conditions, such as \"host\" = 'a'", Line),
+    ("groupBy", "Builder: group by, such as time(1m), \"host\"", Line),
+    ("adhocFilters", "Builder: more conditions, one a line", Text),
+    ("slimit", "Series limit", Number),
 ];
 
 const METRIC_AGGREGATIONS: Options = &[
@@ -359,7 +364,13 @@ const SEARCH: &[Field] = &[
     ),
 ];
 
-const GRAPHITE: &[Field] = &[("target", "Target path", Text)];
+const GRAPHITE: &[Field] = &[
+    ("target", "Target path", Text),
+    ("maxDataPoints", "Most points", Number),
+    ("fromAnnotations", "Events instead of series", Tick(false)),
+    ("queryType", "Events by", Choice(&[("", "Target"), ("tags", "Tags")])),
+    ("tags", "Event tags", List),
+];
 
 const OPENTSDB: &[Field] = &[
     ("metric", "Metric", Line),
@@ -384,6 +395,8 @@ const OPENTSDB: &[Field] = &[
     ("isCounter", "The metric is a counter", Tick(false)),
     ("counterMax", "Counter highest value", Number),
     ("counterResetValue", "Counter reset value", Number),
+    ("filters", "Filters, one tag=type(filter) a line", Text),
+    ("explicitTags", "Only series with exactly these tags", Tick(false)),
 ];
 
 const TEMPO: &[Field] = &[
@@ -980,6 +993,30 @@ fn shown(shape: Shape, value: &Value) -> String {
             each.collect::<Vec<_>>().join(", ")
         }
         (Words, Value::Array(list)) => joined(list, " "),
+        // The parts of an InfluxQL builder query, and OpenTSDB filters.
+        (Line | Text, Value::Array(list))
+            if list
+                .iter()
+                .any(|v| v.is_array() || v["params"].is_array() || v["key"].is_string() || v["tagk"].is_string()) =>
+        {
+            let part = |v: &Value| {
+                let params = |v: &Value| {
+                    let all = v["params"].as_array().into_iter().flatten().map(one);
+                    format!("{}({})", one(&v["type"]), all.collect::<Vec<_>>().join(", "))
+                };
+                if let Some(parts) = v.as_array() {
+                    parts.iter().map(params).collect::<Vec<_>>().join(" ")
+                } else if v["tagk"].is_string() {
+                    format!("{}={}({})", one(&v["tagk"]), one(&v["type"]), one(&v["filter"]))
+                } else if v["key"].is_string() {
+                    let operator = v["operator"].as_str().unwrap_or("=");
+                    format!("\"{}\" {operator} '{}'", one(&v["key"]), one(&v["value"]))
+                } else {
+                    params(v)
+                }
+            };
+            list.iter().map(part).collect::<Vec<_>>().join("\n")
+        }
         // Conditions of a search as dashboards store them.
         (Text, Value::Array(list)) => {
             let line = |v: &Value| match v["tag"].as_str() {

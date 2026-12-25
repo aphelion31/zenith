@@ -3049,3 +3049,15 @@ Service map: with namespaces	服务拓扑图：包含命名空间
 Service map: native histograms	服务拓扑图：原生直方图
 Flame graph of these span ids only	仅这些跨度 ID 的火焰图
 Show annotations of the series	显示序列的注释
+Builder: selected, such as mean("value")	构建器：选取项，例如 mean("value")
+Builder: conditions, such as "host" = 'a'	构建器：条件，例如 "host" = 'a'
+Builder: group by, such as time(1m), "host"	构建器：分组依据，例如 time(1m), "host"
+Builder: more conditions, one a line	构建器：更多条件，每行一个
+Series limit	序列数上限
+Filters, one tag=type(filter) a line	过滤器，每行一个 tag=type(filter)
+Only series with exactly these tags	仅标签完全一致的序列
+Most points	最多点数
+Events instead of series	显示事件而非序列
+Events by	事件依据
+Target	目标
+Event tags	事件标签

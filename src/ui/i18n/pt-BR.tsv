@@ -3057,3 +3057,15 @@ Service map: with namespaces	Mapa de serviços: com namespaces
 Service map: native histograms	Mapa de serviços: histogramas nativos
 Flame graph of these span ids only	Flame graph só destes IDs de span
 Show annotations of the series	Mostrar anotações das séries
+Builder: selected, such as mean("value")	Construtor: selecionado, como mean("value")
+Builder: conditions, such as "host" = 'a'	Construtor: condições, como "host" = 'a'
+Builder: group by, such as time(1m), "host"	Construtor: agrupar por, como time(1m), "host"
+Builder: more conditions, one a line	Construtor: mais condições, uma por linha
+Series limit	Limite de séries
+Filters, one tag=type(filter) a line	Filtros, um tag=tipo(filtro) por linha
+Only series with exactly these tags	Só séries com exatamente estas tags
+Most points	Máximo de pontos
+Events instead of series	Eventos em vez de séries
+Events by	Eventos por
+Target	Alvo
+Event tags	Tags de evento
