@@ -246,7 +246,7 @@
    "targets": [],
    "options": {
     "mode": "markdown",
-    "content": "## Runbook\n\nCall **Ayu** first."
+    "content": "Runbook: call **Ayu** first."
    }
   },
   {
