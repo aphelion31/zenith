@@ -268,6 +268,8 @@ pub(in crate::ui) fn stored(
             grows: false,
             has_data: None,
             actions: Vec::new(),
+            explore: None,
+            fields: Vec::new(),
         })
         .collect();
     page(

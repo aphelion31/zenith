@@ -725,6 +725,9 @@ dialog.inspect pre { max-height: 60vh; overflow: auto; white-space: pre-wrap; }
 .editor-main { display: grid; gap: 1.5rem; min-width: 0; align-content: start; }
 .editor-main section + section { margin-top: 1.5rem; }
 .editor-main h2 { margin: 0; }
+/* Two panes of Explore stand side by side where there is room for both. */
+.panes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 34rem), 1fr)); gap: 1.5rem 2rem; align-items: start; }
+.pane { min-width: 0; }
 .query-box { display: grid; gap: 0.5rem; min-width: 0; padding: 0.75rem 1rem; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); }
 .query-box > label:first-child { margin-top: 0; }
 /* Boxes of a query or a transformation side by side, as many as fit. */

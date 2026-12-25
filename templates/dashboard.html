@@ -157,7 +157,7 @@
 {% if !left_out.is_empty() %}
 <p class="note">Hidden by their rules:{% for (title, url) in left_out %} <a class="link" href="{{ url }}">{% if title.is_empty() %}Untitled panel{% else %}<span translate="no">{{ title }}</span>{% endif %}</a>{% endfor %}</p>
 {% endif %}
-<div id="panels"{% if crosshair %} data-crosshair{% endif %}{% if !every.is_empty() %} hx-get="{{ poll }}" hx-trigger="every {{ every }}" hx-select="#panels" hx-swap="outerHTML"{% endif %}>
+<div id="panels"{% if let Some(zone) = zone %} data-tz="{{ zone }}"{% endif %}{% if crosshair %} data-crosshair{% endif %}{% if !every.is_empty() %} hx-get="{{ poll }}" hx-trigger="every {{ every }}" hx-select="#panels" hx-swap="outerHTML"{% endif %}>
   {% if panels.is_empty() %}
   <div class="nodata"><p>This dashboard has no panels yet.{% if can_edit %} Add one to see data here.{% endif %}</p></div>
   {% endif %}

@@ -19,7 +19,7 @@ use std::collections::HashMap;
 use super::{
     Base, Shell,
     dashboards::zone,
-    explore::{Asked, Source, encode, sources},
+    explore::{Asked, Source, encode, sources, text_of},
     open, page, problem, saved_queries,
 };
 use crate::{
@@ -138,23 +138,21 @@ async fn listed(base: &Base, shell: Shell, me: &Session, pool: &PgPool, asked: &
         .filter(|code| !code.is_empty() && code.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'));
     let text = |v: &Value| v.as_str().unwrap_or_default().to_owned();
     let entries = found["queryHistory"].as_array().into_iter().flatten().map(|entry| {
-        let source = sources.iter().find(|s| entry["datasourceUid"] == s.uid.as_str());
-        let queries = entry["queries"].as_array().into_iter().flatten();
+        let uid = entry["datasourceUid"].as_str().unwrap_or_default();
+        let run = Asked::rerun(uid, &entry["queries"], &sources);
+        let lead = run.as_ref().and_then(|run| run.lead(&sources));
         let made = zone
             .timestamp_opt(entry["createdAt"].as_i64().unwrap_or(0), 0)
             .earliest();
         Entry {
             uid: text(&entry["uid"]),
-            source: source.map(|s| s.name.clone()).unwrap_or_default(),
-            queries: queries
-                .map(|query| match source {
-                    Some(source) => Asked::again(source, query).query,
-                    None => query["expr"].as_str().unwrap_or_default().to_owned(),
-                })
-                .collect(),
-            address: source
-                .map(|s| Asked::again(s, &entry["queries"][0]).address(base))
-                .unwrap_or_default(),
+            source: lead.map(|s| s.name).unwrap_or_default(),
+            queries: match &run {
+                Some(run) if run.stored.is_empty() => vec![run.query.clone()],
+                Some(run) => run.stored.iter().map(text_of).collect(),
+                None => entry["queries"].as_array().into_iter().flatten().map(text_of).collect(),
+            },
+            address: run.map(|run| run.address(base)).unwrap_or_default(),
             comment: text(&entry["comment"]),
             starred: entry["starred"] == true,
             when: made.map(|t| t.format("%Y-%m-%d %H:%M").to_string()).unwrap_or_default(),
@@ -223,9 +221,8 @@ async fn done(pool: &PgPool, me: &Session, form: &HashMap<String, String>) -> Re
     let again = async || {
         let entry = history::one(pool, me, &uid).await?;
         let sources = sources(me, pool).await?;
-        let source = sources.iter().find(|s| entry["datasourceUid"] == s.uid.as_str());
-        let source = source.ok_or(Error::new(StatusCode::NOT_FOUND, "Data source not found"))?;
-        Ok::<_, Error>(Asked::again(source, &entry["queries"][0]))
+        let uid = entry["datasourceUid"].as_str().unwrap_or_default();
+        Asked::rerun(uid, &entry["queries"], &sources).ok_or(Error::new(StatusCode::NOT_FOUND, "Data source not found"))
     };
     match field("action") {
         "star" => drop(history::star(me.clone(), state, Path(uid)).await?),
@@ -241,7 +238,13 @@ async fn done(pool: &PgPool, me: &Session, form: &HashMap<String, String>) -> Re
             };
             drop(history::comment(me.clone(), state, Path(uid), Json(new)).await?);
         }
-        "save" => saved_queries::save(pool, me, &again().await?, form).await?,
+        "save" => {
+            let run = again().await?;
+            if run.stored.len() > 1 {
+                return Err(refused("Run them again and save each query there"));
+            }
+            saved_queries::save(pool, me, &run, form).await?;
+        }
         "share" => {
             let path = again().await?.path().trim_start_matches('/').to_owned();
             let Json(made) = sharing::shorten(me.clone(), state, Json(sharing::NewShortUrl { path })).await?;

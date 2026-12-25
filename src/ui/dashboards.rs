@@ -758,6 +758,14 @@ pub(super) fn when(params: &HashMap<String, String>, board: &Value, now: i64, zo
     }
 }
 
+/// The refresh steps this server allows.
+pub(super) async fn steps(pool: &PgPool) -> Vec<&'static str> {
+    let fastest = platform::stored(pool, "dashboards.min_refresh_interval").await;
+    let fastest = fastest.and_then(|v| crate::alerting::duration(&v)).unwrap_or(5);
+    let often_enough = |step: &&str| crate::alerting::duration(step).is_some_and(|s| s >= fastest);
+    STEPS.into_iter().filter(often_enough).collect()
+}
+
 /// Keeps values that are safe inside a query string.
 pub(super) fn encode(value: &str) -> String {
     value
@@ -793,13 +801,18 @@ pub(super) struct PanelView {
     /// Whether its queries returned anything, `None` when it asked for nothing.
     pub(super) has_data: Option<bool>,
     pub(super) actions: Vec<panels::actions::Button>,
+    /// Where Explore opens its queries.
+    pub(super) explore: Option<String>,
+    /// The names its results use, for linking them elsewhere.
+    pub(super) fields: Vec<String>,
     /// What the panel says about itself.
     pub(super) about: String,
 }
 
 impl PanelView {
     pub(super) fn has_menu(&self) -> bool {
-        self.row.is_none() && (self.alone.is_some() || self.edit.is_some() || !self.links.is_empty())
+        self.row.is_none()
+            && (self.alone.is_some() || self.edit.is_some() || self.explore.is_some() || !self.links.is_empty())
     }
 }
 
@@ -1110,6 +1123,8 @@ async fn draw_panel(
         grows: false,
         has_data: None,
         actions: Vec::new(),
+        explore: None,
+        fields: Vec::new(),
     };
     let (range, moved) = conditions::panel_range(&panel, range, chrono::Utc::now().timestamp_millis());
     view.notes.extend(moved);
@@ -1176,8 +1191,11 @@ async fn draw_panel(
             name: String::new(),
         };
         let follow = match ["table", "logs", "logstable", "traces"].contains(&kind.as_str()) {
-            // Explore names its only panel after itself.
-            true => follow::load(&pool, &viewer, &queries, range, page.root.as_deref(), id == "explore").await?,
+            // Explore names its panels after itself.
+            true => {
+                let exploring = id.starts_with("explore");
+                follow::load(&pool, &viewer, &queries, range, page.root.as_deref(), exploring).await?
+            }
             false => Follow::default(),
         };
         let mut results = run_for(&pool, &viewer, queries, range).await?;
@@ -1220,6 +1238,11 @@ async fn draw_panel(
         }
     }
     view.notes.extend(frames.iter().filter_map(|(_, f)| f.notice.clone()));
+    for field in frames.iter().flat_map(|(_, frame)| &frame.fields) {
+        if !view.fields.contains(&field.name) && view.fields.len() < 200 {
+            view.fields.push(field.name.clone());
+        }
+    }
     let filled = |f: &Frame| f.fields.first().is_some_and(|c| c.values.len() > 0);
     view.has_data = Some(frames.iter().any(|(_, f)| filled(f)));
     // A panel whose every query failed has nothing to draw, "no data" would mislead.
@@ -1489,6 +1512,26 @@ async fn load(pool: &PgPool, me: &Session, uid: String) -> Result<Value, Error> 
     Ok(found)
 }
 
+/// One panel as its dashboard shows it now, its variables filled in, and the time it shows.
+pub(super) async fn panel_now(
+    pool: &PgPool,
+    me: &Session,
+    uid: &str,
+    id: u64,
+    pairs: &[(String, String)],
+) -> Result<(Value, When), Error> {
+    let mut found = load(pool, me, uid.to_owned()).await?;
+    let board = &mut found["dashboard"];
+    library::expand(pool, me, board).await?;
+    crate::data::query::borrow_panels(board);
+    let params: HashMap<String, String> = pairs.iter().cloned().collect();
+    let when = when(&params, board, now_ms(), zone(pool, me, board).await?);
+    let vars = variables::resolve(pool, me, board, pairs, when.range).await?;
+    let panel = panels(board).into_iter().find(|p| p["id"].as_u64() == Some(id));
+    let panel = panel.ok_or(Error::new(StatusCode::NOT_FOUND, "Panel not found"))?;
+    Ok((vars.apply(panel), when))
+}
+
 async fn view_slug(
     base: Extension<Base>,
     pool: State<PgPool>,
@@ -1625,9 +1668,8 @@ async fn screen(
     };
     let mut when = when(&params, board, now, fixed_zone);
     let ranges = quick_ranges(&pool).await;
-    let fastest = platform::stored(&pool, "dashboards.min_refresh_interval").await;
-    let fastest = fastest.and_then(|v| crate::alerting::duration(&v)).unwrap_or(5);
-    let often_enough = |step: &str| crate::alerting::duration(step).is_some_and(|s| s >= fastest);
+    let allowed = steps(&pool).await;
+    let often_enough = |step: &str| allowed.contains(&step);
     if !often_enough(when.refresh) {
         when.refresh = "";
     }
@@ -1741,6 +1783,10 @@ async fn screen(
             .as_u64()
             .filter(|_| one.is_none() && row.is_none())
             .map(|id| flip(&path, &bare, "viewPanel", &id.to_string()));
+        let explore = panel["id"]
+            .as_u64()
+            .filter(|_| !solo && row.is_none() && panel["targets"].as_array().is_some_and(|t| !t.is_empty()))
+            .map(|id| base.url(&format!("/explore/panel/{uid}/{id}?{time}&{chosen}")));
         let actions = panels::actions::buttons(&panel, &base.url(&format!("/d/{uid}")), &chosen);
         let id = panel["id"].as_i64();
         let marks: Vec<Event> = found.iter().filter(|e| e.shows_on(id)).cloned().collect();
@@ -1752,6 +1798,7 @@ async fn screen(
             view.row = row;
             view.links = panel_links;
             view.alone = alone;
+            view.explore = explore;
             view.grows = grows;
             view.notes.extend(skipped);
             view.actions = actions;
@@ -1936,16 +1983,7 @@ async fn screen(
     let chosen_now = format!("from={}&to={}{keep}{picked}", encode(&when.from), encode(&when.to));
     // One panel shown alone can be copied into a notebook.
     let notebooks: Vec<(String, String)> = match &one {
-        Some(_) if can_edit => sqlx::query_as(
-            "SELECT uid, title FROM notebook WHERE org_id = $1
-                 AND (folder_id IS NULL OR access_level(NULL, folder_id, $2, $3) >= 2) ORDER BY lower(title) LIMIT 200",
-        )
-        .bind(me.org_id)
-        .bind(me.account_id)
-        .bind(&me.org_role)
-        .fetch_all(&pool)
-        .await
-        .unwrap_or_default(),
+        Some(_) if can_edit => super::notebooks::writable(&pool, &me).await.unwrap_or_default(),
         _ => Vec::new(),
     };
     let take = one.clone().filter(|_| !notebooks.is_empty());
@@ -2718,7 +2756,7 @@ async fn edit(
     }
 }
 
-mod queries;
+pub(super) mod queries;
 pub(super) mod snapshot;
 mod transform_fields;
 mod transforms;
