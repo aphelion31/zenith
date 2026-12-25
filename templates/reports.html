@@ -59,8 +59,8 @@
         </select>
         <label for="value-{{ loop.index0 }}">Text</label>
         <input class="input" id="value-{{ loop.index0 }}" name="value-{{ loop.index0 }}" value="{{ item.value }}" maxlength="200">
-        <label for="color-{{ loop.index0 }}">Colour</label>
-        <input class="input" id="color-{{ loop.index0 }}" name="color-{{ loop.index0 }}" value="{{ item.color }}" placeholder="#336699, empty for the text colour" pattern="#[0-9a-fA-F]{6}">
+        <label for="color-{{ loop.index0 }}">Colour as #336699, empty for the text colour</label>
+        <input class="input" id="color-{{ loop.index0 }}" name="color-{{ loop.index0 }}" value="{{ item.color }}" placeholder="#336699" pattern="#[0-9a-fA-F]{6}">
         <label for="size-{{ loop.index0 }}">Size, 6 to 16</label>
         <input class="input" id="size-{{ loop.index0 }}" name="size-{{ loop.index0 }}" type="number" min="6" max="16" value="{{ item.size }}">
         <label class="check"><input type="checkbox" name="bold-{{ loop.index0 }}" {% if item.bold %}checked{% endif %}> Bold</label>
@@ -87,6 +87,7 @@
       <label for="link">Own link</label>
       <input class="input" id="link" name="link" value="{{ look.link }}" maxlength="500" placeholder="https://">
     </fieldset>
+    {% if !error.is_empty() && !prefilled %}<p class="muted">Choose any logo files again, a browser does not keep them.</p>{% endif %}
     <div class="actions"><button class="btn" type="submit">Save</button></div>
   </form>
 </details>

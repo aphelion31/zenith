@@ -125,6 +125,14 @@ async fn editing_keeps_what_the_form_does_not_show(pool: PgPool) {
     let (status, _, html) = send(&pool, "superadmin", &path, Some(form)).await;
     assert!(status == 400 && html.contains("value=\"Mars\""), "{html}");
 
+    // An unreadable range is refused at once, not when the report is due.
+    let form = "name=Typed&dashboard=one&from=yesterday";
+    let (status, _, html) = send(&pool, "superadmin", &path, Some(form)).await;
+    assert!(
+        status == 400 && html.contains("value=\"yesterday\"") && html.contains("such as now-24h"),
+        "{html}"
+    );
+
     // A stored dashboard that is gone stays ticked, so saving cannot drop it unseen.
     assert_eq!(
         call(&pool, "DELETE", "/api/dashboards/uid/one", ADMIN, None).await.0,

@@ -114,16 +114,25 @@ impl Schedule {
                 if self.interval_amount > 0
                     && self.interval_amount <= 1000
                     && matches!(self.interval_frequency.as_str(), "hours" | "days" | "weeks" | "months") => {}
-            _ => return Err(bad("The schedule frequency is not valid")),
+            _ => {
+                return Err(bad(
+                    "Choose how often it is sent. Every so often needs a number from 1 to 1000 and a unit",
+                ));
+            }
         }
-        let start = date(&self.start_date).map_err(|_| bad("A schedule needs a startDate"))?;
+        let start = date(&self.start_date).map_err(|_| bad("Fill in the time of the first send (startDate)"))?;
         let end = match self.end_date.as_str() {
             "" => None,
-            text => Some(date(text).map_err(|_| bad("The endDate is not valid"))?),
+            text => Some(
+                date(text)
+                    .map_err(|_| bad("The time to stop after (endDate) is not a time. Correct it or leave it empty"))?,
+            ),
         };
         let zone = match self.time_zone.as_str() {
             "" => Tz::UTC,
-            name => name.parse().map_err(|_| bad("Unknown time zone"))?,
+            name => name
+                .parse()
+                .map_err(|_| bad("Unknown time zone. Use a name such as Asia/Jakarta, or leave it empty for UTC"))?,
         };
         Ok(Some((start, end, zone)))
     }
@@ -189,16 +198,25 @@ async fn check(pool: &PgPool, org_id: i64, spec: &Spec) -> Result<(), Error> {
         .iter()
         .any(|f| !matches!(f.as_str(), "pdf" | "csv" | "image"))
     {
-        return Err(bad("Formats are pdf and csv"));
+        return Err(bad("A format is pdf, csv or image"));
     }
     if spec.dashboards.is_empty() || spec.dashboards.len() > MAX_DASHBOARDS {
-        return Err(bad("A report holds 1 to 10 dashboards"));
+        return Err(bad("Choose 1 to 10 dashboards for the report"));
     }
     for item in &spec.dashboards {
         variables(&item.report_variables)?;
         load(pool, org_id, &item.dashboard.uid).await?;
     }
     options(&spec.options)?;
+    // A range that cannot be read would only fail when the report is sent.
+    let ranges = spec.dashboards.iter().map(|item| &item.time_range);
+    for range in ranges.chain([&spec.options["timeRange"]]) {
+        let now = Utc::now().timestamp_millis();
+        let readable = |value: &Value| value == "" || instant(value, now, now).is_some();
+        if !readable(&range["from"]) || !readable(&range["to"]) {
+            return Err(bad("The time range is not valid, use times such as now-24h and now"));
+        }
+    }
     spec.schedule.parts()?;
     if !spec.recipients.is_empty() {
         addresses(&spec.recipients)?;
@@ -408,7 +426,7 @@ fn addresses(text: &str) -> Result<Vec<String>, Error> {
         .map(str::to_owned)
         .collect();
     if found.len() > 50 || found.iter().any(|a| a.parse::<lettre::message::Mailbox>().is_err()) {
-        return Err(bad("Give at most 50 valid mail addresses"));
+        return Err(bad("Give at most 50 valid mail addresses, separated by commas"));
     }
     Ok(found)
 }
@@ -417,7 +435,7 @@ fn addresses(text: &str) -> Result<Vec<String>, Error> {
 async fn compose(pool: &PgPool, org_id: i64, spec: &Spec, to: &str) -> Result<Mail, Error> {
     let to = addresses(to)?;
     if to.is_empty() {
-        return Err(bad("The report has no recipients"));
+        return Err(bad("The report has no recipients, add a mail address to send it to"));
     }
     let settings = branding::stored(pool, org_id).await?;
     let root: Option<String> = sqlx::query_scalar("SELECT value FROM server_setting WHERE key = 'server.root_url'")
@@ -600,7 +618,10 @@ async fn spec_of(pool: &PgPool, org_id: i64, id: i64) -> Result<Spec, Error> {
 async fn send_now(mail: Mail) -> Result<Json<Value>, Error> {
     send::send_from_env(mail).await.map_err(|error| {
         tracing::warn!(%error, "report was not sent");
-        Error::new(StatusCode::BAD_GATEWAY, "The mail server did not take the report")
+        Error::new(
+            StatusCode::BAD_GATEWAY,
+            "The mail server did not take the report. Try again, or ask your administrator to check the mail settings",
+        )
     })?;
     Ok(Json(json!({ "message": "Report sent" })))
 }
@@ -1109,7 +1130,7 @@ mod tests {
                 ("Weekly", vec!["report.pdf", "report.csv", "dashboard-1.png"])
             );
             assert!(
-                sent[0].body.ends_with("https://example.com/runbook"),
+                sent[0].body.ends_with("https://example.com/runbook\nSent by Zenith"),
                 "{}",
                 sent[0].body
             );

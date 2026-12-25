@@ -66,7 +66,9 @@ async fn refuse_restricted(pool: &PgPool, dashboard: i64, new: &Settings) -> Res
             .fetch_one(pool)
             .await?;
     if restricted {
-        return Err(bad("A dashboard with custom permissions cannot be public"));
+        return Err(bad(
+            "A dashboard with custom permissions cannot be public, remove those permissions first",
+        ));
     }
     Ok(())
 }
