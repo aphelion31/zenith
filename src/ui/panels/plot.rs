@@ -94,6 +94,9 @@ pub struct Tick {
     pub anchor: &'static str,
 }
 
+/// (style, name, the values asked for) of one series in the legend.
+pub type Entry = (usize, String, Vec<String>);
+
 pub struct Shape {
     pub class: String,
     pub x: String,
@@ -141,7 +144,7 @@ pub struct Plot {
     /// One point shape for every series, instead of one per series.
     pub shape: Option<usize>,
     /// (style, name, the values asked for).
-    pub legend: Vec<(usize, String, Vec<String>)>,
+    pub legend: Vec<Entry>,
     /// What `shared` reads: see `ui::shared`.
     pub axis: Axis,
     pub how: Legend,
@@ -178,8 +181,7 @@ impl Plot {
             self.legend.clear();
             return;
         }
-        let mut listed: Vec<(usize, (usize, String, Vec<String>))> =
-            std::mem::take(&mut self.legend).into_iter().enumerate().collect();
+        let mut listed: Vec<(usize, Entry)> = std::mem::take(&mut self.legend).into_iter().enumerate().collect();
         let of = |i: usize| values.get(i).cloned().unwrap_or_default();
         self.left_out = self.how.arrange(&mut listed, |e| e.1.1.clone(), |e| of(e.0));
         let calcs: Vec<&str> = self.how.calcs.iter().map(String::as_str).collect();
