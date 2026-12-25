@@ -3,7 +3,7 @@
 use axum::{Router, http::StatusCode};
 use sqlx::PgPool;
 
-use crate::AppState;
+use crate::{AppState, session::Session};
 
 pub mod alertmanager_sync;
 pub mod config_history;
