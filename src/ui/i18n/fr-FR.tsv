@@ -3349,3 +3349,86 @@ Use these keys	Utiliser ces touches
 Time range copied.	Période copiée.
 The browser did not allow copying.	Le navigateur n'a pas autorisé la copie.
 There is no time range on the clipboard.	Aucune période dans le presse-papiers.
+Inspect this run	Inspecter cette exécution
+Inspect a run | Zenith	Inspecter une exécution | Zenith
+Inspect a run	Inspecter une exécution
+Time of the run	Durée de l'exécution
+Frames	Trames
+{} frames, {} rows	{} trames, {} lignes
+Errors	Erreurs
+The run had no errors.	L'exécution n'a eu aucune erreur.
+Raw request	Requête brute
+Raw answer	Réponse brute
+Panel data	Données du panneau
+Data	Données
+CSV for Excel	CSV pour Excel
+Only the first 1000 rows are shown, the file holds them all.	Seules les 1000 premières lignes sont affichées, le fichier les contient toutes.
+Started {}, took {} ms, {} spans	Début {}, durée {} ms, {} spans
+Overview of the trace	Vue d'ensemble de la trace
+Service	Service
+Span name	Nom du span
+From, ms	De, ms
+To, ms	À, ms
+Only matches	Correspondances seulement
+Filter spans	Filtrer les spans
+Node graph of the trace	Graphe de nœuds de la trace
+Service graph	Graphe des services
+Previous match	Correspondance précédente
+Next match	Correspondance suivante
+Show values as stored	Afficher les valeurs telles quelles
+Show formatted values	Afficher les valeurs formatées
+Show each frame apart	Afficher chaque trame à part
+Join series by time	Joindre les séries par le temps
+Panel data as JSON	Données du panneau en JSON
+Data frames as JSON	Trames de données en JSON
+Trace as Jaeger	Trace au format Jaeger
+Trace as Zipkin	Trace au format Zipkin
+Trace as OTLP	Trace au format OTLP
+Log lines as text	Lignes de log en texte
+Joined by time	Jointes par le temps
+Action buttons	Boutons d'action
+Geometry as text	Géométrie en texte
+Offer the lines around a line	Proposer les lignes autour d'une ligne
+Copy line	Copier la ligne
+Lines around this one	Lignes autour de celle-ci
+Show in list	Afficher dans la liste
+Search in these lines	Chercher dans ces lignes
+Remove the line breaks again	Retirer à nouveau les sauts de ligne
+Turn escaped line breaks into lines	Transformer les sauts de ligne échappés en lignes
+Live tail	Suivi en direct
+Volume of the listed lines	Volume des lignes listées
+Log volume	Volume des logs
+Lines around the chosen one	Lignes autour de la ligne choisie
+Back to all lines	Retour à toutes les lignes
+Open as a query	Ouvrir comme requête
+Context time window	Fenêtre de temps du contexte
+{} lines received	{} lignes reçues
+, {} read	, {} lus
+Fields shown:	Champs affichés :
+Show whole lines	Afficher les lignes entières
+{} of the listed lines have it.	{} des lignes listées l'ont.
+Clear	Effacer
+Waiting for new lines	En attente de nouvelles lignes
+Sample of the lines behind this	Échantillon des lignes sources
+Filter for	Filtrer sur
+Filter out	Exclure
+All levels	Tous les niveaux
+Critical	Critique
+Info	Info
+Unknown	Inconnu
+Long lines	Lignes longues
+Wrap	Renvoyer à la ligne
+One row each	Une rangée chacune
+Wrap and lay out JSON	Renvoyer et mettre en forme le JSON
+Highlighting	Surlignage
+Details of a line	Détails d'une ligne
+Labels beside each line	Étiquettes à côté de chaque ligne
+Structured metadata	Métadonnées structurées
+Parsed fields	Champs analysés
+Indexed labels	Étiquettes indexées
+Level	Niveau
+1 minute each side	1 minute de chaque côté
+5 minutes each side	5 minutes de chaque côté
+30 minutes each side	30 minutes de chaque côté
+6 hours each side	6 heures de chaque côté
+The lines could not be drawn	Impossible de dessiner les lignes

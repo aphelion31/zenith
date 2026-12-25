@@ -25,6 +25,8 @@ pub(super) struct Span {
     pub service_tags: Vec<Value>,
     pub tags: Vec<Value>,
     pub logs: Vec<Value>,
+    /// Other spans this one points at, as `{traceID, spanID}`.
+    pub references: Vec<Value>,
 }
 
 fn pair(key: &str, value: Value) -> Value {
@@ -64,6 +66,10 @@ pub(super) fn trace_frame(spans: &[Span]) -> Frame {
             Field::new(
                 "logs",
                 Values::Text(spans.iter().map(|s| Some(list(&s.logs))).collect()),
+            ),
+            Field::new(
+                "references",
+                Values::Text(spans.iter().map(|s| Some(list(&s.references))).collect()),
             ),
         ],
     )
@@ -151,6 +157,10 @@ fn jaeger_spans(trace: &Value) -> Vec<Span> {
             let process = &trace["processes"][span["processID"].as_str().unwrap_or_default()];
             let parent = items(&span["references"]).find(|r| r["refType"] == "CHILD_OF");
             Span {
+                references: items(&span["references"])
+                    .filter(|r| r["refType"] != "CHILD_OF")
+                    .map(|r| json!({ "traceID": r["traceID"], "spanID": r["spanID"] }))
+                    .collect(),
                 trace_id: string(&trace["traceID"]),
                 span_id: string(&span["spanID"]),
                 parent_id: parent.map_or_else(String::new, |r| string(&r["spanID"])),
@@ -288,6 +298,7 @@ pub async fn zipkin(source: &DataSource, secrets: &Secrets, query: &Value) -> Ou
                         json!({ "timestamp": at, "fields": [pair("annotation", a["value"].clone())] })
                     })
                     .collect(),
+                references: Vec::new(),
             }
         })
         .collect();
@@ -343,6 +354,9 @@ fn otlp_spans(data: &Value) -> Vec<Span> {
             for span in items(&scope["spans"]) {
                 let start = nanos_ms(&span["startTimeUnixNano"]);
                 spans.push(Span {
+                    references: items(&span["links"])
+                        .map(|l| json!({ "traceID": hex_id(&l["traceId"]), "spanID": hex_id(&l["spanId"]) }))
+                        .collect(),
                     trace_id: hex_id(&span["traceId"]),
                     span_id: hex_id(&span["spanId"]),
                     parent_id: hex_id(&span["parentSpanId"]),

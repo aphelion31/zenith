@@ -25,6 +25,8 @@ pub(in crate::ui) struct Button {
     pub question: Option<String>,
     /// Where the form is sent, with the variables the page shows.
     pub send: String,
+    /// The id of the form, for a button that stands elsewhere.
+    pub form: String,
 }
 
 /// `board` is the address of the dashboard below the base path, `chosen` its `var-` parameters.
@@ -40,6 +42,7 @@ pub(in crate::ui) fn buttons(panel: &Value, board: &str, chosen: &str) -> Vec<Bu
                 title: action.title,
                 question: action.question,
                 send: format!("{board}/action/{id}/{index}?{chosen}"),
+                form: format!("action-{id}-{index}"),
             })
         })
         .collect()
