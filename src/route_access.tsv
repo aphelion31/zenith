@@ -27,6 +27,7 @@ POST	/api/access-control/{resource}/{id}	admin
 POST	/api/access-control/{resource}/{id}/builtInRoles/{role}	admin
 POST	/api/access-control/{resource}/{id}/teams/{team}	admin
 POST	/api/access-control/{resource}/{id}/users/{user}	admin
+POST	/api/admin/provisioning/access-control/reload	server
 POST	/api/admin/provisioning/alerting/reload	server
 POST	/api/admin/provisioning/dashboards/reload	server
 POST	/api/admin/provisioning/datasources/reload	server
@@ -200,6 +201,7 @@ GET	/api/prometheus/grafana/api/v1/rules	member
 GET	/api/prometheus/{uid}/api/v1/rules	member
 GET	/api/public/dashboards/{token}	open
 GET	/api/public/dashboards/{token}/annotations	open
+POST	/api/public/dashboards/{token}/login	open
 POST	/api/public/dashboards/{token}/panels/{panel}/query	open
 GET	/api/query-history	member
 POST	/api/query-history	member
@@ -240,9 +242,9 @@ PUT	/api/secure-values/{name}	admin
 POST	/api/serviceaccounts	admin
 GET	/api/serviceaccounts/search	admin
 DELETE	/api/serviceaccounts/{id}	admin
-GET	/api/serviceaccounts/{id}	member
+GET	/api/serviceaccounts/{id}	admin
 PATCH	/api/serviceaccounts/{id}	admin
-GET	/api/serviceaccounts/{id}/tokens	member
+GET	/api/serviceaccounts/{id}/tokens	admin
 POST	/api/serviceaccounts/{id}/tokens	admin
 DELETE	/api/serviceaccounts/{id}/tokens/{token_id}	admin
 POST	/api/short-urls	editor
@@ -265,6 +267,7 @@ PUT	/api/teams/{id}/members	admin
 DELETE	/api/teams/{id}/members/{user_id}	admin
 PUT	/api/teams/{id}/members/{user_id}	admin
 GET	/api/teams/{id}/preferences	admin
+PATCH	/api/teams/{id}/preferences	admin
 PUT	/api/teams/{id}/preferences	admin
 GET	/api/user	member
 GET	/api/user/orgs	member
