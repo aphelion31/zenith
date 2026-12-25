@@ -3047,3 +3047,5 @@ Metrics: most exemplars	指标：最多示例数据点
 Service map: selector, such as {client="api"}	服务拓扑图：选择器，例如 {client="api"}
 Service map: with namespaces	服务拓扑图：包含命名空间
 Service map: native histograms	服务拓扑图：原生直方图
+Flame graph of these span ids only	仅这些跨度 ID 的火焰图
+Show annotations of the series	显示序列的注释

@@ -182,6 +182,9 @@ fn plain_query(source: &str) -> Value {
         "prometheus" => json!({ "intervalMs": 60000, "expr": "up" }),
         "loki" => json!({ "intervalMs": 60000, "expr": "{app=\"a\"}" }),
         "tempo" => json!({ "intervalMs": 60000, "query": "{}" }),
+        "grafana-pyroscope-datasource" | "parca" => json!({ "intervalMs": 60000,
+            "profileTypeId": "process_cpu:cpu:nanoseconds:cpu:nanoseconds" }),
+        "jaeger" => json!({ "query": "ab" }),
         other => panic!("no query for {other}"),
     }
 }
@@ -212,7 +215,10 @@ fn reply() -> Value {
         "traces": [{ "traceID": "ab", "rootServiceName": "s", "rootTraceName": "t", "durationMs": 1,
             "startTimeUnixNano": "1700000000000000000",
             "spanSet": { "spans": [{ "spanID": "cd", "name": "n", "durationNanos": "5" }] } }],
-        "series": [{ "labels": [], "value": 4, "samples": [{ "timestampMs": "1700000000000", "value": 1 }] }],
+        "series": [{ "labels": [], "value": 4,
+            "annotations": [{ "timestamp": "1700000000000", "key": "k", "value": "v" }],
+            "points": [{ "timestamp": "1700000000000", "value": 1,
+                "exemplars": [{ "timestamp": "1700000000000", "value": "2", "profileId": "p" }] }], "samples": [{ "timestampMs": "1700000000000", "value": 1 }] }],
         "summaries": [],
         "ResourceTagMappingList": [{ "ResourceARN": "arn:x" }],
         "MetricDataResults": [{ "Id": "q", "Label": "cpu", "Timestamps": [1700000000], "Values": [1] }]
@@ -224,9 +230,10 @@ type Seen = std::sync::Arc<std::sync::Mutex<Vec<String>>>;
 async fn stub() -> (String, Seen) {
     let seen = Seen::default();
     let log = seen.clone();
-    let app = axum::Router::new().fallback(move |method: Method, uri: Uri, body: String| {
+    let app = axum::Router::new().fallback(move |method: Method, uri: Uri, body: axum::body::Bytes| {
         // A signed assertion differs by the second.
         if !uri.path().ends_with("/token") {
+            let body = String::from_utf8_lossy(&body);
             log.lock().unwrap().push(format!("{method} {uri} {body}"));
         }
         async { axum::Json(reply()) }

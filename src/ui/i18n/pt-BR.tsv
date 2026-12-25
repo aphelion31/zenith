@@ -3055,3 +3055,5 @@ Metrics: most exemplars	Métricas: máximo de exemplares
 Service map: selector, such as {client="api"}	Mapa de serviços: seletor, como {client="api"}
 Service map: with namespaces	Mapa de serviços: com namespaces
 Service map: native histograms	Mapa de serviços: histogramas nativos
+Flame graph of these span ids only	Flame graph só destes IDs de span
+Show annotations of the series	Mostrar anotações das séries

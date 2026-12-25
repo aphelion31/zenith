@@ -323,24 +323,24 @@ tempo	serviceName	done		"s"	{"queryType":"nativeSearch"}
 tempo	spanName	done		"n"	{"queryType":"nativeSearch"}
 tempo	minDuration	done		"1s"	{"queryType":"nativeSearch"}
 tempo	maxDuration	done		"2s"	{"queryType":"nativeSearch"}
-grafana-pyroscope-datasource	profileTypeId	todo	box exists, test pending
-grafana-pyroscope-datasource	labelSelector	todo	box exists, test pending
-grafana-pyroscope-datasource	queryType=profile	todo	box exists, test pending
-grafana-pyroscope-datasource	queryType=metrics	todo	box exists, test pending
-grafana-pyroscope-datasource	queryType=heatmap	todo	box exists, test pending
-grafana-pyroscope-datasource	heatmapType=span	todo	box exists, test pending
-grafana-pyroscope-datasource	groupBy	todo	box exists, test pending
-grafana-pyroscope-datasource	limit	todo	box exists, test pending
-grafana-pyroscope-datasource	maxNodes	todo	box exists, test pending
-grafana-pyroscope-datasource	spanSelector	todo	no box
-grafana-pyroscope-datasource	annotations	todo	no box
-grafana-pyroscope-datasource	exemplars	todo	no box
-parca	profileTypeId	todo	box exists, test pending
-parca	labelSelector	todo	box exists, test pending
-parca	queryType=profile	todo	box exists, test pending
-parca	queryType=metrics	todo	box exists, test pending
-parca	groupBy	todo	box exists, test pending
-parca	limit	todo	box exists, test pending
+grafana-pyroscope-datasource	profileTypeId	done		"memory:alloc:bytes:space:bytes"	{}
+grafana-pyroscope-datasource	labelSelector	done		"{a=\"b\"}"	{}
+grafana-pyroscope-datasource	queryType	done		"profile"	{}
+grafana-pyroscope-datasource	queryType	done		"metrics"	{}
+grafana-pyroscope-datasource	queryType	done		"heatmap"	{}
+grafana-pyroscope-datasource	heatmapType	done		"span"	{"queryType":"heatmap"}
+grafana-pyroscope-datasource	groupBy	done		["pod"]	{"queryType":"metrics"}
+grafana-pyroscope-datasource	limit	done		3	{"queryType":"metrics"}
+grafana-pyroscope-datasource	maxNodes	done		7	{"queryType":"profile"}
+grafana-pyroscope-datasource	spanSelector	done		["ab"]	{"queryType":"profile"}
+grafana-pyroscope-datasource	annotations	done		true	{"queryType":"metrics"}
+grafana-pyroscope-datasource	exemplars	done		true	{"queryType":"metrics"}
+parca	profileTypeId	done		"memory:alloc:bytes:space:bytes"	{}
+parca	labelSelector	done		"{a=\"b\"}"	{}
+parca	queryType	done		"profile"	{}
+parca	queryType	done		"metrics"	{}
+parca	groupBy	done		["pod"]	{"queryType":"metrics"}
+parca	limit	done		3	{"queryType":"metrics"}
 testdata	scenarioId	done		"annotations"	{}
 testdata	scenarioId=arrow	todo	an Arrow frame typed as base64
 testdata	scenarioId	done		"csv_content"	{}
@@ -507,18 +507,18 @@ postgres	editorMode	n/a	chooses how the query is typed, the request is the same
 -- Grafana --	path	todo	no box
 -- Grafana --	type=dashboard	todo	no box
 -- Grafana --	type=tags	todo	no box
-jaeger	query	todo	box exists, test pending
-jaeger	queryType=search	todo	box exists, test pending
-jaeger	queryType=dependencyGraph	todo	box exists, test pending
-jaeger	queryType=upload	todo	box exists, test pending
-jaeger	service	todo	box exists, test pending
-jaeger	operation	todo	box exists, test pending
-jaeger	tags	todo	box exists, test pending
-jaeger	minDuration	todo	box exists, test pending
-jaeger	maxDuration	todo	box exists, test pending
-jaeger	limit	todo	box exists, test pending
-zipkin	query	todo	box exists, test pending
-zipkin	queryType=traceID	todo	box exists, test pending
-zipkin	queryType=upload	todo	box exists, test pending
-zipkin	serviceName	todo	no box
-zipkin	spanName	todo	no box
+jaeger	query	done		"cd"	{}
+jaeger	queryType	done		"search"	{"service":"s"}
+jaeger	queryType	done		"dependencyGraph"	{}
+jaeger	queryType=upload	todo	showing a trace file the reader uploads
+jaeger	service	done		"t"	{"queryType":"search","service":"s"}
+jaeger	operation	done		"o"	{"queryType":"search","service":"s"}
+jaeger	tags	done		"a=b"	{"queryType":"search","service":"s"}
+jaeger	minDuration	done		"1s"	{"queryType":"search","service":"s"}
+jaeger	maxDuration	done		"2s"	{"queryType":"search","service":"s"}
+jaeger	limit	done		3	{"queryType":"search","service":"s"}
+zipkin	query	done		"cd"	{}
+zipkin	queryType=traceID	n/a	the only lookup there is, so choosing it changes nothing
+zipkin	queryType=upload	todo	showing a trace file the reader uploads
+zipkin	serviceName	n/a	a step of the picker that ends in a trace id, which is all the query stores
+zipkin	spanName	n/a	a step of the picker that ends in a trace id, which is all the query stores

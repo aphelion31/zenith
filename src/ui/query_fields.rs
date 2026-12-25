@@ -483,6 +483,9 @@ const PYROSCOPE: &[Field] = &[
     ("groupBy", "Series by labels", List),
     ("limit", "Most series", Number),
     ("maxNodes", "Most flame graph nodes", Number),
+    ("spanSelector", "Flame graph of these span ids only", List),
+    ("annotations", "Show annotations of the series", Tick(false)),
+    ("exemplars", "Show exemplars", Tick(false)),
 ];
 
 const PARCA: &[Field] = &[

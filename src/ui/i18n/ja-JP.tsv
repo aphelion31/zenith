@@ -3047,3 +3047,5 @@ Metrics: most exemplars	メトリクス: 最大エグゼンプラー数
 Service map: selector, such as {client="api"}	サービスマップ: セレクター（例: {client="api"}）
 Service map: with namespaces	サービスマップ: 名前空間を含める
 Service map: native histograms	サービスマップ: ネイティブヒストグラム
+Flame graph of these span ids only	これらのスパン ID だけのフレームグラフ
+Show annotations of the series	系列の注釈を表示
