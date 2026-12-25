@@ -459,6 +459,8 @@ pub struct Jump {
     pub url: String,
     pub title: String,
     pub new_tab: bool,
+    /// The value itself leads there.
+    pub one_click: bool,
 }
 
 /// What the colour scheme of a field says.
@@ -884,7 +886,8 @@ impl Options {
         vars.push(("__field.displayName", shown.as_str()));
         vars.extend(more.iter().map(|(k, v)| (k.as_str(), v.as_str())));
         let root = |path: &str| format!("{}{path}", self.found.root.as_deref().unwrap_or_default());
-        self.links
+        let mut jumps: Vec<Jump> = self
+            .links
             .iter()
             .filter_map(|link| {
                 // Values are encoded, so data can fill an address in but never change where it leads.
@@ -897,10 +900,14 @@ impl Options {
                     url: links::safe(&url, &root)?,
                     title: fill(title, &vars, str::to_owned),
                     new_tab: link["targetBlank"] == true,
+                    one_click: link["oneClick"] == true,
                 })
             })
             .take(MAX_LINKS)
-            .collect()
+            .collect();
+        // First, where a table cell puts it on its own words.
+        jumps.sort_by_key(|jump| !jump.one_click);
+        jumps
     }
 
     /// Whether the panel chose a reducer other than the plain latest value.
@@ -1124,6 +1131,28 @@ mod tests {
         let set = Options::read(&panel).with(&[series("low", 1.0), series("high", 9.0)], None);
         assert!(set.field("job=high", "number", "A").hidden);
         assert!(!set.field("job=low", "number", "A").hidden);
+    }
+
+    #[test]
+    fn a_one_click_link_is_the_value_itself() {
+        let set = options(
+            json!({ "links": [{ "title": "a", "url": "https://a.test" },
+            { "title": "b", "url": "https://b.test", "oneClick": true }] }),
+            "",
+        );
+        let jumps = set.jumps("f", "1", "1", &[]);
+        assert_eq!(
+            (jumps[0].title.as_str(), jumps[0].one_click, jumps[1].one_click),
+            ("b", true, false)
+        );
+    }
+
+    #[test]
+    fn a_data_source_may_name_a_field() {
+        let named = options(json!({ "displayNameFromDS": "From source" }), "");
+        assert_eq!(named.name.as_deref(), Some("From source"));
+        let own = options(json!({ "displayName": "Own", "displayNameFromDS": "From source" }), "");
+        assert_eq!(own.name.as_deref(), Some("Own"));
     }
 
     #[test]
