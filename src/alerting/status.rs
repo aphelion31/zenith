@@ -478,6 +478,36 @@ mod tests {
     }
 
     #[sqlx::test]
+    async fn frontend_rule_list_limits_alerts_and_pages_groups(pool: PgPool) {
+        setup(&pool).await;
+        let rule = json!({
+            "uid": "other", "folderUID": "infra", "ruleGroup": "memory", "title": "Memory",
+            "condition": "C", "data": [{ "refId": "C" }], "for": "5m"
+        });
+        send(&pool, "POST", "/api/v1/provisioning/alert-rules", rule).await;
+        let first = get(&pool, &format!("{RULES}?group_limit=1&limit_alerts=1"), USER).await;
+        assert_eq!(first["data"]["groups"].as_array().unwrap().len(), 1);
+        assert_eq!(
+            first["data"]["groups"][0]["rules"][0]["alerts"]
+                .as_array()
+                .unwrap()
+                .len(),
+            1
+        );
+        let token = first["data"]["groupNextToken"].as_str().unwrap();
+        let next = get(&pool, &format!("{RULES}?group_limit=1&group_next_token={token}"), USER).await;
+        assert_eq!(next["data"]["groups"].as_array().unwrap().len(), 1);
+        assert_ne!(first["data"]["groups"][0]["name"], next["data"]["groups"][0]["name"]);
+        let excluded = get(&pool, &format!("{RULES}?exclude_alerts=true"), USER).await;
+        assert!(
+            excluded["data"]["groups"][0]["rules"][0]["alerts"]
+                .as_array()
+                .unwrap()
+                .is_empty()
+        );
+    }
+
+    #[sqlx::test]
     async fn rules_show_their_state_and_alerts(pool: PgPool) {
         setup(&pool).await;
         let found = get(&pool, RULES, USER).await;
