@@ -262,6 +262,7 @@ Check the group every	グループの評価間隔
 As the group does now, 1 minute for a new group	グループの現在値、新規グループは 1 分
 Wait this long before firing, such as 5m	発報までの待機時間 (例: 5m)
 Keep firing this long after it recovers	回復後も発報を続ける時間
+Resolve after a series is missing for this many checks	系列がこの回数の評価で欠けたら解決とみなす
 When there is no data	データがない場合
 When the query fails	クエリが失敗した場合
 Record the result as a metric instead of alerting	アラートではなく結果をメトリクスとして記録する

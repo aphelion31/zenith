@@ -364,6 +364,7 @@ struct Draft {
     condition: String,
     pending: String,
     keep_firing: String,
+    missing_evals: String,
     no_data: String,
     failed: String,
     labels: String,
@@ -487,6 +488,10 @@ impl Draft {
                 .unwrap_or_default(),
             pending: rule.pending.clone(),
             keep_firing: rule.keep_firing.clone(),
+            missing_evals: rule
+                .missing_series_evals_to_resolve
+                .map(|count| count.to_string())
+                .unwrap_or_default(),
             no_data: value(serde_json::to_value(rule.no_data_state)),
             failed: value(serde_json::to_value(rule.exec_err_state)),
             labels: lines(rule.labels.iter()),
@@ -555,6 +560,7 @@ impl Draft {
             condition: field("condition"),
             pending: field("pending"),
             keep_firing: field("keep_firing"),
+            missing_evals: field("missing_evals"),
             no_data: field("no_data"),
             failed: field("failed"),
             labels: field("labels"),
@@ -646,6 +652,7 @@ impl Draft {
             "condition": self.condition, "data": data,
             "noDataState": self.no_data, "execErrState": self.failed,
             "for": self.pending, "keep_firing_for": self.keep_firing,
+            "missingSeriesEvalsToResolve": self.missing_evals.parse::<i32>().ok(),
             "labels": unless_same(&self.labels, old.map(|r| r.labels.clone()).unwrap_or_default(), "Labels")?,
             "annotations": annotations,
             "notification_settings": notify,
