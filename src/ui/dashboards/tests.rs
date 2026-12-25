@@ -380,9 +380,9 @@ async fn today_starts_at_midnight_of_the_named_zone(pool: PgPool) {
     let (status, out) = call(&pool, "PATCH", "/api/org/preferences", ADMIN, Some(body)).await;
     assert_eq!(status, 200, "{out}");
     let (_, _, html) = send(&pool, "user", "/d/z?from=now/d&to=now/d", None).await;
-    let link = html
-        .split("/d/z?from=")
-        .find(|part| part.starts_with(|c: char| c.is_ascii_digit()));
+    // The link to share, not one of the steps beside the picker.
+    let link = html.split("\">Link to this time range").next();
+    let link = link.and_then(|before| before.rsplit("/d/z?from=").next());
     let from: i64 = link.unwrap().split('&').next().unwrap().parse().unwrap();
     assert_eq!(from.rem_euclid(86_400_000), 17 * 3_600_000, "{html}");
     assert!(html.contains("From, Asia/Jakarta"), "{html}");
@@ -1630,7 +1630,7 @@ async fn query_variables_name_their_columns_and_parts(pool: PgPool) {
         "templating": { "list": [{ "name": "v", "type": "query", "datasource": { "uid": "test" },
             "query": { "query": rows, "meta": { "textField": "name", "valueField": "id" } } }] },
         "panels": [{ "id": 1, "type": "text", "options": { "content":
-            "got=$v text=${v:text} first=${v.0} zone=${v.zone} ms=$__rate_interval_ms ns=$__namespace" } }] }),
+            "got=${v:raw} text=${v:text} first=${v.0} zone=${v.zone} ms=$__rate_interval_ms ns=$__namespace" } }] }),
     )
     .await;
     let (_, _, html) = send(&pool, "user", "/d/q?from=now-5m&to=now", None).await;
