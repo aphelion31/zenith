@@ -170,13 +170,17 @@ async fn answer(pool: &PgPool, source: &DataSource, message: &str) -> Result<Jso
     Ok(Json(out))
 }
 
-async fn read(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
+pub(crate) async fn read(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(uid): Path<String>,
+) -> Result<Json<Value>, Error> {
     let source = source(&pool, &me, &uid).await?;
     answer(&pool, &source, "Data source cache settings loaded").await
 }
 
 #[derive(Deserialize, Default)]
-struct Change {
+pub(crate) struct Change {
     enabled: Option<bool>,
     #[serde(rename = "useDefaultTTL")]
     use_default_ttl: Option<bool>,
@@ -220,7 +224,7 @@ fn forget(owner: &str) {
     store().retain(|_, entry| entry.owner != owner);
 }
 
-async fn write(
+pub(crate) async fn write(
     me: Session,
     State(pool): State<PgPool>,
     Path(uid): Path<String>,
@@ -248,7 +252,11 @@ async fn disable(me: Session, State(pool): State<PgPool>, Path(uid): Path<String
     save(&pool, &source, change, "Data source cache disabled").await
 }
 
-async fn clean(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
+pub(crate) async fn clean(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(uid): Path<String>,
+) -> Result<Json<Value>, Error> {
     let source = source(&pool, &me, &uid).await?;
     forget(&source.owner());
     answer(&pool, &source, "Data source cache cleaned").await

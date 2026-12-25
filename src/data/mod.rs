@@ -3,7 +3,7 @@
 pub mod alertmanager;
 mod arrow;
 mod aws_auth;
-mod cache;
+pub(crate) mod cache;
 mod cloud;
 mod dataplane;
 pub(crate) use cloud::sigv4 as aws_signature;

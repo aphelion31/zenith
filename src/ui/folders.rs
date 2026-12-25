@@ -32,18 +32,18 @@ pub fn router() -> Router<AppState> {
 }
 
 /// One line of a permission list.
-struct Grant {
+pub(super) struct Grant {
     /// `role:Editor`, `team:4` or `user:7`, what the form sends back.
-    who: String,
-    name: String,
-    permission: i64,
-    inherited: bool,
+    pub(super) who: String,
+    pub(super) name: String,
+    pub(super) permission: i64,
+    pub(super) inherited: bool,
 }
 
-struct Access {
-    grants: Vec<Grant>,
+pub(super) struct Access {
+    pub(super) grants: Vec<Grant>,
     /// (value, label) of everyone who can be added.
-    candidates: Vec<(String, String)>,
+    pub(super) candidates: Vec<(String, String)>,
 }
 
 const LEVELS: [(i64, &str); 3] = [(1, "View"), (2, "Edit"), (4, "Admin")];
@@ -89,7 +89,11 @@ pub(super) async fn choices(pool: &PgPool, me: &Session) -> Result<Vec<Choice>, 
 }
 
 /// The permission list as the page shows it, `None` when this account may not manage it.
-async fn access(pool: &PgPool, me: &Session, items: Result<Json<Value>, Error>) -> Result<Option<Access>, Error> {
+pub(super) async fn access(
+    pool: &PgPool,
+    me: &Session,
+    items: Result<Json<Value>, Error>,
+) -> Result<Option<Access>, Error> {
     let Ok(Json(items)) = items else {
         return Ok(None);
     };
