@@ -1155,8 +1155,8 @@ config	server.certs_watch_interval	n/a	TLS ends at Orbit: Zenith serves plain HT
 config	server.domain	n/a	Orbit strips the /tools/zenith/ prefix and owns the public host name
 config	server.enable_gzip	done
 config	server.enforce_domain	n/a	Orbit strips the /tools/zenith/ prefix and owns the public host name
-config	server.http_addr	done
-config	server.http_port	done
+config	server.http_addr	done	Set together with the port through ZENITH_BIND
+config	server.http_port	done	Set together with the address through ZENITH_BIND
 config	server.min_tls_version	n/a	TLS ends at Orbit: Zenith serves plain HTTP on the private network
 config	server.protocol	n/a	TLS ends at Orbit: Zenith serves plain HTTP on the private network
 config	server.read_timeout	done	Limits how long a request body may take
