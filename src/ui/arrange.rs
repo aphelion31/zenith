@@ -173,16 +173,18 @@ fn copy_panels(source: &Value, target: &mut Value, selected: &HashSet<u64>) -> R
         &mut target_items,
     );
     let mut next = target_items.iter().filter_map(|p| p["id"].as_u64()).max().unwrap_or(0);
-    if target_items.iter().any(|panel| panel["type"] == "row") {
-        return Err("Copying into a dashboard with rows is not supported");
-    }
+    let has_rows = target_items.iter().any(|panel| panel["type"] == "row");
     let mut y = target_items
         .iter()
         .filter_map(|p| p["gridPos"]["y"].as_u64())
         .max()
         .unwrap_or(0)
         .saturating_add(100);
-    for panel in &mut copies {
+    let offset = u64::try_from(copies.len())
+        .map_err(|_| "Too many panels")?
+        .checked_mul(100)
+        .ok_or("Panel position limit reached")?;
+    for (index, panel) in copies.iter_mut().enumerate() {
         next = next.checked_add(1).ok_or("Panel id limit reached")?;
         panel["id"] = next.into();
         if let Some(map) = panel.as_object_mut() {
@@ -192,13 +194,30 @@ fn copy_panels(source: &Value, target: &mut Value, selected: &HashSet<u64>) -> R
         if !panel["gridPos"].is_object() {
             panel["gridPos"] = serde_json::json!({"x": 0, "w": 12, "h": 8});
         }
-        panel["gridPos"]["y"] = y.into();
+        panel["gridPos"]["y"] = if has_rows {
+            (index as u64 * 100).into()
+        } else {
+            y.into()
+        };
         y = y.saturating_add(100);
     }
-    target["panels"]
-        .as_array_mut()
-        .ok_or("Dashboard has no panels")?
-        .extend(copies);
+    let panels = target["panels"].as_array_mut().ok_or("Dashboard has no panels")?;
+    if has_rows {
+        for panel in panels.iter_mut() {
+            if !panel["gridPos"].is_object() {
+                panel["gridPos"] = serde_json::json!({});
+            }
+            panel["gridPos"]["y"] = panel["gridPos"]["y"]
+                .as_u64()
+                .unwrap_or(0)
+                .checked_add(offset)
+                .ok_or("Panel position limit reached")?
+                .into();
+        }
+        panels.splice(0..0, copies);
+    } else {
+        panels.extend(copies);
+    }
     Ok(())
 }
 
@@ -578,10 +597,11 @@ mod tests {
         let mut linked = source.clone();
         linked["panels"][0]["panels"][0]["libraryPanel"] = json!({"uid":"secret"});
         assert!(copy_panels(&linked, &mut target, &HashSet::from([2])).is_err());
-        let mut rows = json!({"panels":[{"type":"row", "id":3}]});
-        let before = rows.clone();
-        assert!(copy_panels(&source, &mut rows, &HashSet::from([2])).is_err());
-        assert_eq!(rows, before);
+        let mut rows = json!({"panels":[{"type":"row", "id":3,"gridPos":{"y":0}}, {"id":4,"gridPos":{"y":1}}]});
+        copy_panels(&source, &mut rows, &HashSet::from([2])).unwrap();
+        assert_eq!(rows["panels"][0]["id"], 5);
+        assert_eq!(rows["panels"][1]["type"], "row");
+        assert!(rows["panels"][0]["gridPos"]["y"].as_u64() < rows["panels"][1]["gridPos"]["y"].as_u64());
     }
 
     #[test]
