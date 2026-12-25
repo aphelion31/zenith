@@ -211,6 +211,7 @@ fn routes(base: Base) -> Router<AppState> {
         .route("/static/{name}", get(asset))
         .route("/dates.js", get(dates))
         .merge(dashboards::router())
+        .merge(panels::actions::router())
         .merge(settings::router())
         .merge(alerting::router())
         .merge(sources::router())

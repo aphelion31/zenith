@@ -803,6 +803,40 @@ pub async fn rotate_key(pool: &PgPool, current: &str, next: &str) -> anyhow::Res
     Ok(rows.len() + points.len() + values + git)
 }
 
+/// A panel action sent with a data source's credentials, for someone who may query it.
+pub(crate) async fn act(
+    pool: &PgPool,
+    me: &Session,
+    uid: &str,
+    method: reqwest::Method,
+    path: &str,
+    headers: &reqwest::header::HeaderMap,
+    body: Vec<u8>,
+) -> Result<reqwest::StatusCode, String> {
+    let may: Option<bool> = sqlx::query_scalar(
+        "SELECT resource_level(org_id, 'datasources', id, $3, $4) >= 1 FROM data_source
+         WHERE org_id = $1 AND uid = $2",
+    )
+    .bind(me.org_id)
+    .bind(uid)
+    .bind(me.account_id)
+    .bind(&me.org_role)
+    .fetch_optional(pool)
+    .await
+    .map_err(|_| "The data source was not read")?;
+    if may != Some(true) {
+        return Err("Data source not found".into());
+    }
+    let source = find_uid(pool, me.org_id, uid)
+        .await
+        .map_err(|error| error.to_string())?;
+    let secrets = Key::from_env()
+        .open(&source.owner(), &source.secrets)
+        .map_err(|error| error.to_string())?;
+    let (status, _, _) = http::forward(&source, &secrets, method, path, headers, body).await?;
+    Ok(status)
+}
+
 /// GET below a data source's URL, for variable options. The caller has checked the org.
 pub async fn lookup(pool: &PgPool, org_id: i64, uid: &str, path: &str) -> Result<Value, String> {
     let text = |error: Error| error.to_string();

@@ -1111,7 +1111,7 @@ config	secure_socks_datasource_proxy.proxy_address	done
 config	secure_socks_datasource_proxy.root_ca_cert	done
 config	secure_socks_datasource_proxy.server_name	done
 config	secure_socks_datasource_proxy.show_ui	done	Hides the proxy switch of the source form
-config	security.actions_allow_post_url	todo
+config	security.actions_allow_post_url	done	Panel actions change only the listed paths of Zenith itself
 config	security.admin_email	n/a	No built-in admin account: the superadmin comes from the Orbit ticket
 config	security.admin_password	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
 config	security.admin_user	n/a	No built-in admin account: the superadmin comes from the Orbit ticket
@@ -2146,7 +2146,7 @@ toggle	unifiedNavbars	n/a	Rearranges the upstream navigation menu and top bar, Z
 toggle	useKubernetesShortURLsAPI	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	useNewAPIsForDatasourceCRUD	n/a	Switches which upstream API serves a request, Zenith has one API
 toggle	useSessionStorageForRedirection	n/a	Keeps the tab title across the upstream login page, sign-in belongs to Orbit
-toggle	vizActionsAuth	todo	Panels have no actions that call an API
+toggle	vizActionsAuth	done	An action can be sent with the credentials of a data source
 toggle	zanzana	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
 toggle	zanzanaMergeUserPermissions	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
 toggle	zanzanaNoLegacyClient	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly

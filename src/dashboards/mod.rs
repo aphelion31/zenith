@@ -1,5 +1,6 @@
 //! Dashboards area: folders, dashboards and everything organised around them.
 
+pub(crate) mod actions;
 pub(crate) mod annotations;
 pub(crate) mod defaults;
 pub mod folders;
