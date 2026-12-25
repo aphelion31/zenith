@@ -166,6 +166,7 @@ fn items<'a>(series: &'a [Series], options: &Options) -> Vec<Item<'a>> {
         .enumerate()
         .map(|(i, (s, point))| {
             let one = Series {
+                row_of: s.row_of.clone(),
                 // The only value of a series goes by its name, further ones by their time too.
                 name: match s.points.len() {
                     1 => s.name.clone(),
@@ -537,7 +538,6 @@ fn kept(series: &[Series], filter: &Value) -> Vec<Series> {
         .iter()
         .map(|s| Series {
             row_of: None,
-
             name: s.name.clone(),
             points: s
                 .points
@@ -1138,7 +1138,6 @@ pub fn categories(
         .filter_map(|f| match &f.values {
             Values::Number(values) => Some(Series {
                 row_of: None,
-
                 name: f.name.clone(),
                 points: (0..).zip(values.iter().copied().take(MAX_COLUMNS)).collect(),
             }),
@@ -1999,7 +1998,6 @@ mod tests {
     fn series(name: &str, values: &[f64]) -> Series {
         Series {
             row_of: None,
-
             name: name.into(),
             points: values
                 .iter()

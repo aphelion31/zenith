@@ -1280,7 +1280,6 @@ mod tests {
             options: Options::default(),
             series: vec![Series {
                 row_of: None,
-
                 name: "api".into(),
                 points: values
                     .iter()
@@ -1296,7 +1295,6 @@ mod tests {
         let mut c = chart(Kind::Line, &[Some(1.0), Some(2.0)]);
         c.series.push(Series {
             row_of: None,
-
             name: "errors".into(),
             points: vec![(T0, Some(500.0)), (T0 + 60, Some(900.0))],
         });
@@ -1362,7 +1360,6 @@ mod tests {
             let mut c = chart(kind, &[Some(1.0), Some(2.0)]);
             c.series.push(Series {
                 row_of: None,
-
                 name: "web".into(),
                 points: vec![(T0, Some(7000.0)), (T0 + 60, Some(8000.0))],
             });
@@ -1471,7 +1468,6 @@ mod tests {
         let mut c = chart(kind, &[Some(10.0), Some(30.0), None, Some(20.0)]);
         c.series.push(Series {
             row_of: None,
-
             name: "web".into(),
             points: (0..4).map(|i| (T0 + 60 * i, Some(30.0))).collect(),
         });
