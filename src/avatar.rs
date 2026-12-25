@@ -19,7 +19,8 @@ pub fn router() -> Router<AppState> {
 fn draw(hash: &[u8]) -> String {
     let hue = u32::from(hash[0]) * 360 / 256;
     let mut squares = String::new();
-    for (at, byte) in hash[1..].iter().enumerate().take(15).filter(|(_, byte)| *byte % 2 == 0) {
+    let filled = |at: &usize| hash[1 + at] % 2 == 0;
+    for at in (0..15).filter(filled) {
         let (row, column) = (at / 3, at % 3);
         for x in [column, 4 - column] {
             squares.push_str(&format!("M{x} {row}h1v1h-1z"));

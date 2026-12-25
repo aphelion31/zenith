@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use crate::{AppState, error::Error, session::Session};
+use crate::{AppState, access, error::Error, session::Session};
 
 const MAX_NAME_CHARS: usize = 190;
 
