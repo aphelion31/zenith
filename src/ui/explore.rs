@@ -33,6 +33,7 @@ use crate::{
     session::Session,
 };
 
+mod logs;
 mod stream;
 
 /// (value, label, panel type)
@@ -48,6 +49,7 @@ pub fn router() -> Router<AppState> {
         .route("/explore/metrics", get(metrics))
         .route("/explore/download", get(download))
         .route("/explore/stream", get(stream::handle))
+        .route("/explore/tail", get(logs::tail))
 }
 
 /// The field of a query that holds its text, and what to type there.
@@ -341,6 +343,12 @@ async fn shown(
             .unwrap_or_default();
     }
     let source = sources.iter().find(|s| s.uid == asked.source);
+    let controls = logs::Controls::read(&params);
+    if source.is_some_and(|s| s.kind == "loki")
+        && let Some(kept) = logs::as_selector(&asked.query)
+    {
+        asked.query = kept;
+    }
     let now = SystemTime::now()
         .duration_since(SystemTime::UNIX_EPOCH)
         .map_or(0, |d| d.as_millis() as i64);
@@ -387,6 +395,10 @@ async fn shown(
     let streamed = streamed && !["rate(", "_over_time("].iter().any(|f| asked.query.contains(f));
     let stream = streamed.then(|| stream::address(&base, &asked, time.range, 0, 20));
     let result = match source.filter(|_| run && !streamed) {
+        Some(source) if asked.view == "logs" => {
+            let (html, errors) = logs::shown(&base, &pool, &me, &asked, source, &scopes, time.range, &controls).await;
+            Some(PanelView::drawn(html, errors))
+        }
         Some(source) => {
             let panel = narrowed(&asked, source, &scopes);
             let account = (me.account_id, me.org_role.clone());
@@ -414,18 +426,20 @@ async fn shown(
                     .collect(),
                 root: None,
             };
-            Some(
-                draw_paged(
-                    pool.clone(),
-                    me.org_id,
-                    account,
-                    panel,
-                    time.range,
-                    "explore".into(),
-                    page,
-                )
-                .await,
+            let mut view = draw_paged(
+                pool.clone(),
+                me.org_id,
+                account,
+                panel,
+                time.range,
+                "explore".into(),
+                page,
             )
+            .await;
+            if let Some(lines) = logs::sample(&base, &pool, &me, &asked, source, &scopes, time.range).await {
+                view.html.push_str(&lines);
+            }
+            Some(view)
         }
         None => None,
     };
@@ -472,7 +486,7 @@ async fn shown(
                 to,
                 ..asked.clone()
             };
-            (label, range.address(&base), current)
+            (label, format!("{}{}", range.address(&base), controls.suffix()), current)
         })
         .collect();
     let kind: &str = source.map_or("", |s| &s.kind);

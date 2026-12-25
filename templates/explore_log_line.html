@@ -1,0 +1,20 @@
+<li id="log-{{ r.ms }}" class="{% if r.marked %}marked{% endif %}{% if r.fresh %} fresh{% endif %}">
+  <span class="lv-bar {{ r.level.1 }}" aria-hidden="true"></span>
+  {% if !r.time.is_empty() %}<span class="muted">{{ r.time }}</span>{% endif %}
+  <strong class="{{ r.level.1 }}">{{ r.level.0 }}</strong>
+  <code id="line-{{ r.ms }}-{{ loop.index0 }}" translate="no">{% for (class, words) in r.pieces %}{% if class.is_empty() %}{{ words }}{% elif *class == "mark" %}<mark>{{ words }}</mark>{% else %}<span class="{{ class }}">{{ words }}</span>{% endif %}{% endfor %}</code>
+  {% if r.times > 1 %}<span class="muted">{{ r.times }} times</span>{% endif %}
+  {% if !r.labels.is_empty() %}<span class="muted" translate="no">{% for (k, v) in r.labels %}{{ k }}={{ v }} {% endfor %}</span>{% endif %}
+  <details>
+    <summary>Details</summary>
+    <p><button type="button" class="btn" data-variant="outline" data-copy="line-{{ r.ms }}-{{ loop.index0 }}" hidden><span>Copy line</span><span hidden>Copied</span></button>
+      <a class="link" id="link-{{ r.ms }}-{{ loop.index0 }}" href="{{ r.link }}">Link to this line</a>
+      <button type="button" class="btn" data-variant="outline" data-copy="link-{{ r.ms }}-{{ loop.index0 }}" hidden><span>Copy link</span><span hidden>Copied</span></button>
+      <a class="link" href="{{ r.context }}">Lines around this one</a></p>
+    {% if !r.details.is_empty() %}
+    <table class="table">
+      <tbody>{% for d in r.details %}<tr><th scope="row" translate="no">{{ d.key }}</th><td translate="no">{{ d.value }}</td><td>{% for (label, address, on) in d.filters %}<a class="link" href="{{ address }}"{% if *on %} aria-current="true"{% endif %}>{{ label }}</a> {% endfor %}<a class="link" href="{{ d.choose.0 }}"{% if d.choose.1 %} aria-current="true"{% endif %}>Show in list</a> <a class="link" href="{{ d.stats }}">Statistics</a></td></tr>{% endfor %}</tbody>
+    </table>
+    {% endif %}
+  </details>
+</li>

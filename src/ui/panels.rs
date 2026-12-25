@@ -1064,7 +1064,7 @@ pub(super) struct Line {
     /// Milliseconds, for the address of the line.
     pub(super) ms: i64,
     /// Nanoseconds, when the source says them.
-    ns: Option<i64>,
+    pub(super) ns: Option<i64>,
     /// The time in full, when the panel asks for nanoseconds.
     exact: Option<String>,
     /// The values shown in place of the line, when fields are chosen.
@@ -1541,7 +1541,7 @@ fn download(lines: &[Line]) -> String {
 }
 
 /// A line without what differs between repeats of it.
-fn signature(text: &str, strategy: &str) -> String {
+pub(super) fn signature(text: &str, strategy: &str) -> String {
     match strategy {
         "exact" => text.into(),
         "numbers" => text.chars().filter(|c| !c.is_ascii_digit()).collect(),

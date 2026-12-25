@@ -242,3 +242,89 @@ async fn log_lines_download_until_the_setting_hides_them(pool: PgPool) {
     let (_, _, html) = send(&pool, "superadmin", &format!("/explore?{asked}"), None).await;
     assert!(!html.contains("/explore/download"), "{html}");
 }
+
+#[sqlx::test]
+async fn log_lines_have_volume_controls_details_context_and_a_live_tail(pool: PgPool) {
+    let body = json!({ "name": "Demo", "uid": "demo", "type": "testdata" });
+    assert_eq!(call(&pool, "POST", "/api/datasources", ADMIN, Some(body)).await.0, 200);
+    let base =
+        "/explore?source=demo&view=logs&from=1700000000000&to=1700003600000&f.scenarioId=logs&f.labels=app%3Dshop";
+    let at = async |more: &str| {
+        let (status, _, html) = send(&pool, "superadmin", &format!("{base}{more}"), None).await;
+        assert_eq!(status, 200);
+        html
+    };
+    let listed = |html: &str| html.matches("<li id=\"log-").count();
+
+    let html = at("").await;
+    assert_eq!(listed(&html), 10, "{html}");
+    for part in [
+        "Volume of the listed lines",
+        "class=\"lv-error\"",
+        "10 lines received",
+        "Common labels:",
+        "data-copy=\"line-",
+        "Link to this line",
+        "Lines around this one",
+        "Show in list",
+        "Live tail",
+        "data-more=\"end\"",
+        "2023-11-14 ",
+    ] {
+        assert!(html.contains(part), "missing {part} in {html}");
+    }
+    assert!(!html.contains("style="));
+
+    assert_eq!(listed(&at("&l.level=error").await), 1);
+    assert_eq!(listed(&at("&l.find=CACHE").await), 1);
+    assert!(listed(&at("&l.dedup=numbers").await) <= 10);
+    assert!(!at("&l.time=off").await.contains("class=\"muted\">2023"));
+    assert!(at("&l.time=ns").await.contains(".000000000"));
+    assert!(at("&l.wrap=off").await.contains("logs nowrap"));
+    assert!(!at("&l.font=large").await.contains(" small"));
+    assert!(at("&l.details=side").await.contains(" sidebar"));
+    assert!(at("&l.fields=app").await.contains(">app=shop</code>"));
+    let stats = at("&l.stats=app").await;
+    assert!(
+        stats.contains("10 of the listed lines have it") && stats.contains("100.0%"),
+        "{stats}"
+    );
+    let newest = |html: &str| {
+        html.split("<li id=\"log-")
+            .nth(1)
+            .unwrap()
+            .split('"')
+            .next()
+            .unwrap()
+            .to_owned()
+    };
+    let (first, turned) = (newest(&html), newest(&at("&l.order=asc").await));
+    assert!(first > turned, "{first} {turned}");
+    let context = at(&format!("&l.context={first}")).await;
+    assert!(
+        context.contains("Back to all lines") && context.contains("class=\"marked\""),
+        "{context}"
+    );
+
+    let live = at("&l.live=1").await;
+    assert!(
+        live.contains("hx-get=\"/explore/tail?") && live.contains("data-tail-pause"),
+        "{live}"
+    );
+    let tail = "/explore/tail?source=demo&view=logs&f.scenarioId=logs&since=0";
+    let (status, _, part) = send(&pool, "superadmin", tail, None).await;
+    assert!(
+        status == 200 && part.contains("class=\"fresh\"") && part.contains("every 2s"),
+        "{part}"
+    );
+    let unknown = "/explore/tail?source=gone&view=logs";
+    assert_eq!(send(&pool, "superadmin", unknown, None).await.0, 404);
+
+    let download = base.replacen("/explore?", "/explore/download?format=txt&", 1);
+    let (status, _, text) = send(&pool, "superadmin", &download, None).await;
+    assert!(status == 200 && text.lines().count() == 10, "{text}");
+    for format in ["json", "csv"] {
+        let address = download.replacen("format=txt", &format!("format={format}"), 1);
+        assert_eq!(send(&pool, "superadmin", &address, None).await.0, 200);
+    }
+}

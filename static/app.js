@@ -838,3 +838,18 @@ const tableSizes = () => {
 };
 tableSizes();
 document.addEventListener('htmx:load', tableSizes);
+
+// Live tail: pausing holds back the next poll, clearing empties the list and keeps the poll.
+document.addEventListener('click', (event) => {
+  const tail = event.target.closest?.('[data-tail]');
+  if (!tail) return;
+  const pause = event.target.closest('[data-tail-pause]');
+  if (pause) {
+    const paused = tail.toggleAttribute('data-paused');
+    pause.setAttribute('aria-pressed', String(paused));
+  }
+  if (event.target.closest('[data-tail-clear]')) tail.querySelectorAll('li:not([hx-get])').forEach((line) => line.remove());
+});
+document.addEventListener('htmx:beforeRequest', (event) => {
+  if (event.target.closest?.('[data-tail][data-paused]')) event.preventDefault();
+});
