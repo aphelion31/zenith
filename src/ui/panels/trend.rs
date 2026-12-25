@@ -54,7 +54,7 @@ mod tests {
             vec![column("step", &[2.0, 1.0]), column("v", &[20.0, 10.0])],
         );
         assert!(html.contains("class=\"line") && !html.contains("UTC"), "{html}");
-        assert!(html.contains(">step</th>"), "{html}");
+        assert!(html.contains(">step</span></th>"), "{html}");
         assert!(html.find(">1</th>").unwrap() < html.find(">2</th>").unwrap());
     }
 }

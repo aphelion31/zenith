@@ -1089,7 +1089,7 @@ traces	options.spanFilters.criticalPathOnly	todo	[true, false, 1, 40, "zz"]	{}
 traces	options.spanFilters.matchesOnly	todo	[true, false, 1, 40, "zz"]	{}	
 trend	fieldConfig.defaults.actions	done	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
 trend	fieldConfig.defaults.color.fixedColor	todo	["red"]	{}	
-trend	fieldConfig.defaults.color.mode	todo	["fixed", "palette-classic", "thresholds", "continuous-GrYlRd", "shades", "palette-classic-by-name"]	{}	
+trend	fieldConfig.defaults.color.mode	done	["fixed"]	{}	
 trend	fieldConfig.defaults.color.seriesBy	todo	["max", "min"]	{}	
 trend	fieldConfig.defaults.custom.axisBorderShow	done	[true]	{}	
 trend	fieldConfig.defaults.custom.axisCenteredZero	done	[true]	{}	
@@ -1103,38 +1103,38 @@ trend	fieldConfig.defaults.custom.axisWidth	done	[1]	{}
 trend	fieldConfig.defaults.custom.barAlignment	todo	[]	{}	
 trend	fieldConfig.defaults.custom.barMaxWidth	todo	[0, 1, 3, 40]	{}	
 trend	fieldConfig.defaults.custom.barWidthFactor	todo	[0, 1, 3, 40]	{}	
-trend	fieldConfig.defaults.custom.drawStyle	todo	["bars", "line", "points"]	{}	
+trend	fieldConfig.defaults.custom.drawStyle	done	["bars"]	{}	
 trend	fieldConfig.defaults.custom.fillBelowTo	todo	["#ff0000", "red"]	{}	
 trend	fieldConfig.defaults.custom.fillColor	todo	["#ff0000", "red"]	{}	
-trend	fieldConfig.defaults.custom.fillOpacity	todo	[0, 1, 3, 40]	{}	
+trend	fieldConfig.defaults.custom.fillOpacity	done	[1]	{}	
 trend	fieldConfig.defaults.custom.gradientMode	todo	["hue", "none", "opacity", "scheme"]	{}	
 trend	fieldConfig.defaults.custom.hideFrom.legend	done	[true]	{}	
 trend	fieldConfig.defaults.custom.hideFrom.tooltip	done	[true]	{}	
 trend	fieldConfig.defaults.custom.hideFrom.viz	done	[true]	{}	
-trend	fieldConfig.defaults.custom.insertNulls	todo	[0, 1, 3, 40]	{}	
-trend	fieldConfig.defaults.custom.lineColor	todo	["#ff0000", "red"]	{}	
-trend	fieldConfig.defaults.custom.lineInterpolation	todo	["linear", "smooth", "stepAfter", "stepBefore"]	{}	
+trend	fieldConfig.defaults.custom.insertNulls	done	[1]	{}	
+trend	fieldConfig.defaults.custom.lineColor	done	["#ff0000"]	{}	
+trend	fieldConfig.defaults.custom.lineInterpolation	done	["smooth"]	{}	
 trend	fieldConfig.defaults.custom.lineStyle.dash	todo	[[0], [1], [3], [40]]	{}	
-trend	fieldConfig.defaults.custom.lineStyle.fill	done	["solid"]	{}	
+trend	fieldConfig.defaults.custom.lineStyle.fill	done	["dot"]	{}	
 trend	fieldConfig.defaults.custom.lineWidth	done	[0]	{}	
-trend	fieldConfig.defaults.custom.pointColor	todo	["#ff0000", "red"]	{}	
-trend	fieldConfig.defaults.custom.pointSize	todo	[0, 1, 3, 40]	{}	
+trend	fieldConfig.defaults.custom.pointColor	done	["#ff0000"]	{}	
+trend	fieldConfig.defaults.custom.pointSize	done	[0]	{}	
 trend	fieldConfig.defaults.custom.pointSymbol	todo	["zz", "max", "1h"]	{}	
 trend	fieldConfig.defaults.custom.scaleDistribution.linearThreshold	todo	[0, 1, 3, 40]	{}	
 trend	fieldConfig.defaults.custom.scaleDistribution.log	todo	[0, 1, 3, 40]	{}	
-trend	fieldConfig.defaults.custom.scaleDistribution.type	todo	["linear", "log", "ordinal", "symlog"]	{}	
-trend	fieldConfig.defaults.custom.showPoints	todo	["always", "auto", "never"]	{}	
-trend	fieldConfig.defaults.custom.showValues	todo	[true, false]	{}	
+trend	fieldConfig.defaults.custom.scaleDistribution.type	done	["log"]	{}	
+trend	fieldConfig.defaults.custom.showPoints	done	["never"]	{}	
+trend	fieldConfig.defaults.custom.showValues	done	[true]	{}	
 trend	fieldConfig.defaults.custom.spanNulls	todo	[true]	{}	
 trend	fieldConfig.defaults.custom.stacking.group	todo	["zz", "max", "1h"]	{}	
-trend	fieldConfig.defaults.custom.stacking.mode	todo	["none", "normal", "percent"]	{}	
+trend	fieldConfig.defaults.custom.stacking.mode	done	["normal"]	{}	
 trend	fieldConfig.defaults.custom.thresholdsStyle.mode	todo	["area", "dashed", "dashed+area", "line", "line+area", "off", "series"]	{}	
 trend	fieldConfig.defaults.custom.transform	todo	["constant", "negative-Y"]	{}	
 trend	fieldConfig.defaults.decimals	done	[3]	{}	
 trend	fieldConfig.defaults.displayName	done	["zzname"]	{}	
 trend	fieldConfig.defaults.fieldMinMax	todo	[true]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
 trend	fieldConfig.defaults.filterable	n/a	[true]	{}	set by data sources, upstream offers it on tables and bar charts only
-trend	fieldConfig.defaults.links	todo	[[{"title": "zzlink", "url": "https://example.com/zz"}]]	{}	
+trend	fieldConfig.defaults.links	done	[[{"title": "zzlink", "url": "https://example.com/zz"}]]	{}	
 trend	fieldConfig.defaults.mappings#range	done	[[{"type": "range", "options": {"from": 0, "to": 1000, "result": {"text": "zzrange", "color": "red"}}}]]	{}	
 trend	fieldConfig.defaults.mappings#regex	done	[[{"type": "regex", "options": {"pattern": ".*", "result": {"text": "zzregex", "color": "red"}}}]]	{}	
 trend	fieldConfig.defaults.mappings#special	todo	[[{"type": "special", "options": {"match": "null", "result": {"text": "zznull", "color": "red"}}}]]	{}	
@@ -1143,7 +1143,7 @@ trend	fieldConfig.defaults.max	done	[900]	{}
 trend	fieldConfig.defaults.min	done	[-900]	{}	
 trend	fieldConfig.defaults.noValue	todo	["zzempty"]	{}	
 trend	fieldConfig.defaults.thresholds.mode	todo	["percentage"]	{}	
-trend	fieldConfig.defaults.thresholds.steps	todo	[[{"color": "green", "value": null}, {"color": "red", "value": 5}]]	{"fieldConfig.defaults.custom.thresholdsStyle.mode": "line", "fieldConfig.defaults.color.mode": "thresholds"}	
+trend	fieldConfig.defaults.thresholds.steps	done	[[{"color": "green", "value": null}, {"color": "red", "value": 5}]]	{"fieldConfig.defaults.custom.thresholdsStyle.mode": "line", "fieldConfig.defaults.color.mode": "thresholds"}	
 trend	fieldConfig.defaults.unit	done	["ms"]	{}	
 trend	options.legend.asTable	done	[true]	{"options.legend.calcs": ["max"]}	no box: upstream's old spelling of showing the legend as a table
 trend	options.legend.calcs	done	[["zz"]]	{}	
@@ -1157,10 +1157,10 @@ trend	options.legend.sortBy	done	["Max"]	{"options.legend.sortDesc": true}
 trend	options.legend.sortDesc	done	[true]	{"options.legend.sortBy": "Max"}	
 trend	options.legend.width	done	[1]	{"options.legend.placement": "right"}	
 trend	options.tooltip.hideZeros	todo	[true, false]	{}	
-trend	options.tooltip.maxHeight	todo	[0, 1, 3, 40]	{}	
+trend	options.tooltip.maxHeight	done	[1]	{}	
 trend	options.tooltip.maxWidth	todo	[0, 1, 3, 40]	{}	
 trend	options.tooltip.mode	done	["none"]	{}	
-trend	options.tooltip.sort	todo	["asc", "desc", "none"]	{}	
+trend	options.tooltip.sort	done	["desc"]	{}	
 trend	options.xField	todo	["zz", "max", "1h"]	{}	
 xychart	fieldConfig.defaults.actions	done	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
 xychart	fieldConfig.defaults.color.fixedColor	todo	["red"]	{}	
