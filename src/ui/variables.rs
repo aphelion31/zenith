@@ -682,9 +682,9 @@ impl Variable {
             let texts = self.options.iter().filter(|o| o.2).map(|o| o.0.as_str());
             let texts: Vec<&str> = texts.collect();
             if texts.is_empty() {
-                values.join(", ")
+                values.join(" + ")
             } else {
-                texts.join(", ")
+                texts.join(" + ")
             }
         };
         let several = self.multi || all;
@@ -1064,7 +1064,7 @@ mod tests {
         assert_eq!(vars.fill("$h", sql), "'a.b','o''k'");
         assert_eq!(vars.fill("$h", Style::Pattern), r"(a\.b|o'k)");
         assert_eq!(vars.fill("$h", Style::Raw), "{a.b,o'k}");
-        assert_eq!(vars.title("on $h"), "on a.b, o'k");
+        assert_eq!(vars.title("on $h"), "on a.b + o'k");
         assert_eq!(one(true, &[ALL]).fill("$h", Style::Pattern), r"(a\.b|o'k)");
     }
 

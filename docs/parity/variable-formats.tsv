@@ -2,7 +2,7 @@
 # the built-ins $__from (24 December 2026) and $__user.login (o'hara). Checked by src/ui/variables.rs.
 # format	state	try	gives
 default	done	${s}	{a b,c:d}
-text	done	${s:text}	a b, c:d
+text	done	${s:text}	a b + c:d
 raw	done	${s:raw}	a b,c:d
 csv	done	${s:csv}	a b,c:d
 pipe	done	${s:pipe}	a b|c:d
