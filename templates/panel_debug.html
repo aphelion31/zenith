@@ -1,6 +1,7 @@
 <figure class="zchart" aria-labelledby="{{ id }}-h">
   <figcaption><h3 id="{{ id }}-h">{{ title }}</h3></figcaption>
   {% if fails %}<p class="failure">This panel fails on purpose, to test how errors look.</p>
+  {% elif !watch.is_empty() %}<ol class="logs" data-debug="{{ watch }}" aria-live="polite"></ol><noscript><p class="nodata">Watching the browser needs script.</p></noscript>
   {% elif let Some(json) = json %}<pre class="scroll" tabindex="0">{{ json }}</pre>
   {% else %}
   <p class="muted">From {{ from }} to {{ to }} UTC. Results: {{ results }}.</p>

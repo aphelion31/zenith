@@ -34,6 +34,8 @@ struct Place {
     /// Which layer it belongs to, and that layer's name.
     style: usize,
     layer: String,
+    /// Drawn as a soft spot, for a heatmap layer.
+    spot: bool,
 }
 
 #[derive(Template)]
@@ -49,6 +51,9 @@ struct View<'a> {
     cut: bool,
     /// Rows without a position.
     lost: usize,
+    /// (style, path) of the route layers.
+    routes: Vec<(usize, String)>,
+    notes: Vec<String>,
 }
 
 /// The middle of a geohash cell, as (latitude, longitude).
@@ -141,6 +146,7 @@ fn places(panel: &Panel, options: &Options, layer: &Value, style: usize, out: &m
                 words,
                 style,
                 layer: label.to_owned(),
+                spot: layer["type"] == "heatmap",
             });
             if out.len() > MAX_PLACES {
                 return lost;
@@ -155,12 +161,27 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
     let mut found = Vec::new();
     let mut layers = Vec::new();
     let mut lost = 0;
+    let mut routes = Vec::new();
+    let mut notes = Vec::new();
     let chosen = panel.json["options"]["layers"].as_array();
     let chosen = chosen
         .filter(|l| !l.is_empty())
         .map_or(&[Value::Null][..], Vec::as_slice);
     for (i, layer) in chosen.iter().take(MAX_LAYERS).enumerate() {
+        let before = found.len();
         lost += places(panel, &options, layer, i % 4, &mut found);
+        match layer["type"].as_str().unwrap_or("markers") {
+            "markers" | "heatmap" => {}
+            "route" => {
+                let path: Vec<String> = found[before..]
+                    .iter()
+                    .take(MAX_PLACES)
+                    .map(|p| format!("{} {}", p.lon, p.y))
+                    .collect();
+                routes.push((i % 4, format!("M{}", path.join(" L"))));
+            }
+            other => notes.push(format!("Layer type {other} is not available, it is drawn as markers.")),
+        }
         layers.push((
             i % 4,
             layer["name"]
@@ -185,7 +206,8 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         let share = place
             .value
             .map_or(0.0, |v| if top > 0.0 { (v / top).max(0.0) } else { 0.0 });
-        place.radius = width / 360.0 * (2.0 + 4.0 * share.sqrt());
+        let size = if place.spot { 4.0 } else { 1.0 };
+        place.radius = size * width / 360.0 * (2.0 + 4.0 * share.sqrt());
     }
     View {
         id: panel.id,
@@ -196,6 +218,8 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         layers,
         cut,
         lost,
+        routes,
+        notes,
     }
     .render()
 }
@@ -270,5 +294,21 @@ mod tests {
             "{html}"
         );
         assert!(html.contains("Not on the map: 1"), "{html}");
+        let json =
+            json!({ "options": { "layers": [{ "type": "route" }, { "type": "heatmap" }, { "type": "night" }] } });
+        let html = draw(&Panel {
+            page: &Default::default(),
+            id: "p",
+            title: "Map",
+            unit: "",
+            json: &json,
+            series: &[],
+            frames: &frames,
+            range: (0, 1),
+        })
+        .unwrap();
+        for part in ["class=\"route", "spot", "Layer type night", "data-zoom"] {
+            assert!(html.contains(part), "missing {part} in {html}");
+        }
     }
 }
