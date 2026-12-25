@@ -451,6 +451,7 @@ const SETTINGS: &[(&str, Check)] = &[
     ("database.log_queries", flag),
     ("database.skip_migrations", flag),
     ("security.actions_allow_post_url", |v| v.starts_with('/')),
+    ("rbac.permission_validation_enabled", flag),
     ("log.level", |v| v.parse::<tracing::Level>().is_ok()),
     ("paths.provisioning", |v| std::path::Path::new(v).is_absolute()),
     ("paths.permitted_provisioning_paths", |v| {

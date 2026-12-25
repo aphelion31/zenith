@@ -14,6 +14,58 @@ use sqlx::{PgConnection, PgPool, types::Json as Db};
 use super::{bad, conflict, name, not_found, require, taken, teams};
 use crate::{AppState, error::Error, session, session::Session};
 
+/// The actions this server knows, the ones a role may name while permissions are validated.
+pub(crate) const ACTIONS: &[&str] = &[
+    "dashboards.permissions:read",
+    "dashboards.permissions:write",
+    "dashboards:create",
+    "dashboards:delete",
+    "dashboards:read",
+    "dashboards:write",
+    "datasources.permissions:read",
+    "datasources.permissions:write",
+    "datasources:create",
+    "datasources:delete",
+    "datasources:read",
+    "datasources:write",
+    "folders.permissions:read",
+    "folders.permissions:write",
+    "folders:create",
+    "folders:delete",
+    "folders:read",
+    "folders:write",
+    "org.quotas:read",
+    "org.users:read",
+    "playlists:write",
+    "roles:read",
+    "serviceaccounts.permissions:read",
+    "serviceaccounts.permissions:write",
+    "serviceaccounts:create",
+    "serviceaccounts:delete",
+    "serviceaccounts:read",
+    "serviceaccounts:write",
+    "teams.permissions:read",
+    "teams.permissions:write",
+    "teams:create",
+    "teams:delete",
+    "teams:read",
+    "teams:write",
+];
+
+/// A known action, on nothing in particular, on everything, or on its own kind of thing.
+/// What is in a folder can also be named by the folder.
+fn known(action: &str, scope: &str) -> bool {
+    let kind = action.split([':', '.']).next().unwrap_or_default();
+    let kind = if action.starts_with("org.") { "org" } else { kind };
+    let of = |kind: &str| scope.strip_prefix(kind).is_some_and(|rest| rest.starts_with(':'));
+    ACTIONS.contains(&action)
+        && (scope.is_empty()
+            || scope == "*"
+            || of(kind)
+            || (kind == "dashboards" && of("folders"))
+            || (kind == "org" && of("users")))
+}
+
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/api/access-control/status", get(status))
@@ -185,7 +237,16 @@ struct Permission {
 }
 
 async fn permit(tx: &mut PgConnection, role_id: i64, permissions: &[Permission]) -> Result<(), Error> {
+    let off: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM server_setting
+         WHERE key = 'rbac.permission_validation_enabled' AND value = 'false')",
+    )
+    .fetch_one(&mut *tx)
+    .await?;
     for permission in permissions {
+        if !off && !known(permission.action.trim(), permission.scope.trim()) {
+            return Err(bad("This server does not know that action with that scope"));
+        }
         sqlx::query("INSERT INTO role_permission (role_id, action, scope) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING")
             .bind(role_id)
             .bind(name(&permission.action)?)
@@ -543,4 +604,16 @@ async fn search_teams(
     Json(by): Json<RoleSearch>,
 ) -> Result<Json<Value>, Error> {
     roles_by_id(me, pool, Holder::Team, by.team_ids).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::known;
+
+    #[test]
+    fn only_known_actions_with_their_own_scope_pass() {
+        assert!(known("teams:read", "teams:*") && known("teams:read", "") && known("dashboards:read", "folders:uid:a"));
+        assert!(known("playlists:write", "playlists:uid:a") && known("org.users:read", "users:*"));
+        assert!(!known("teams:fly", "") && !known("teams:read", "dashboards:*"));
+    }
 }
