@@ -3024,3 +3024,5 @@ Choose an uploaded picture	アップロード済みの画像を選ぶ
 Use the address in the box	入力欄のアドレスを使う
 Uploaded pictures	アップロードした画像
 About this panel	このパネルについて
+WKT column	WKT 列
+List of places: countries.json, usa-states.json or airports.geojson	地点リスト: countries.json、usa-states.json、airports.geojson
