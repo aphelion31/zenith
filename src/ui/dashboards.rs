@@ -733,6 +733,12 @@ pub(super) struct PanelView {
     actions: Vec<panels::actions::Button>,
 }
 
+impl PanelView {
+    fn has_menu(&self) -> bool {
+        self.row.is_none() && (self.alone.is_some() || self.edit.is_some() || !self.links.is_empty())
+    }
+}
+
 #[derive(Template)]
 #[template(
     source = "<div class=\"prose\">{% if let Some(html) = html %}{{ html|safe }}{% else %}<pre>{{ raw }}</pre>{% endif %}</div>",
@@ -1294,6 +1300,8 @@ struct View {
     every: &'static str,
     /// Calendar ranges: (label, address, current).
     calendar: Vec<(&'static str, String, bool)>,
+    /// First and last time shown, in Unix seconds and as text.
+    span: [(i64, String); 2],
     picker: bool,
     crosshair: bool,
     poll: String,
@@ -1331,6 +1339,18 @@ struct View {
     variables: Vec<Variable>,
     /// The `var-` parameters, kept by the range and refresh forms.
     picked: Vec<(String, String)>,
+}
+
+impl View {
+    /// The name of the range shown, `None` for one without a name.
+    fn range_name(&self) -> Option<&str> {
+        let quick = self.quick.iter().map(|(label, _, current)| (label.as_str(), current));
+        let calendar = self.calendar.iter().map(|(label, _, current)| (*label, current));
+        quick
+            .chain(calendar)
+            .find(|(_, current)| **current)
+            .map(|(label, _)| label)
+    }
 }
 
 /// Addresses that give this page, or a part of it, to someone else.
@@ -1896,6 +1916,7 @@ async fn screen(
             refreshes,
             every,
             calendar,
+            span: [when.range.from, when.range.to].map(|ms| (ms / 1000, clock(ms / 1000, true))),
             picker: board["timepicker"]["hidden"] != true,
             crosshair: board["graphTooltip"].as_u64().is_some_and(|mode| mode > 0),
             poll,

@@ -280,8 +280,8 @@ pub fn auto_sheet(spec: &str) -> Option<String> {
     let gaps = columns - 1;
     Some(format!(
         ".grid-panels.auto {{ grid-template-columns: repeat(auto-fill, minmax(max(min({width}px, 100%), \
-         (100% - {gaps} * 2rem) / {columns}), 1fr)); }}\n\
-         .auto > .panel {{ height: {height}px; overflow: auto; }}\n\
+         (100% - {gaps} * var(--panel-gap)) / {columns}), 1fr)); }}\n\
+         .auto > .panel {{ height: {height}px; }}\n\
          .auto > .panel.fold-row {{ grid-column: 1 / -1; height: auto; }}\n\
          .auto > .panel.grows {{ height: auto; min-height: {height}px; }}\n"
     ))
@@ -332,7 +332,7 @@ mod tests {
         assert_eq!(found.spec(), "10.100.512");
         let css = auto_sheet("3.448.320").unwrap();
         assert!(
-            css.contains("(100% - 2 * 2rem) / 3") && css.contains("height: 320px"),
+            css.contains("(100% - 2 * var(--panel-gap)) / 3") && css.contains("height: 320px"),
             "{css}"
         );
         for bad in ["", "0.448.320", "3.448", "3.448.9", "3.448.320}a{"] {

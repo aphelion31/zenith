@@ -1,21 +1,140 @@
 {% extends "base.html" %}
 {% block title %}{% if new %}Add panel{% else %}Edit panel{% endif %} | Zenith{% endblock %}
 {% block content %}
-<p><a class="link" href="{{ back }}">Back to {{ board }}</a></p>
-<h1>{% if new %}Add panel{% else %}Edit panel{% endif %}</h1>
-{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
-{% if let Some(p) = preview %}
-<section class="panel preview" aria-label="Preview">
-  {% if let Some(heading) = p.heading %}<h2>{{ heading }}</h2>{% endif %}
-  {% for e in p.errors %}<p class="failure">{{ e }}</p>{% endfor %}
-  {% for n in p.notes %}<p class="note">{{ n }}</p>{% endfor %}
-  {{ p.html|safe }}
-</section>
-{% endif %}
-{% if shared %}<p class="note">This panel follows a library panel. Its size and position are set here, what it shows comes from the library.</p>{% endif %}
-<form class="stack" method="post" action="{{ action }}">
+<form class="editor" id="editor" method="post" action="{{ action }}" hx-post="{{ action }}" hx-trigger="{% if preview.is_none() && error.is_empty() %}load, {% endif %}change delay:400ms" hx-vals='{"action":"preview"}' hx-target="#preview" hx-select="#preview" hx-swap="outerHTML" hx-sync="this:replace">
   <input type="hidden" name="version" value="{{ version }}">
-  <button class="sr-only" type="submit" name="action" value="save" tabindex="-1" aria-hidden="true">Save panel</button>
+  <header class="editor-bar">
+    <div>
+      <a class="link" href="{{ back }}">Back to {{ board }}</a>
+      <h1>{% if new %}Add panel{% else %}Edit panel{% endif %}</h1>
+    </div>
+    <div class="tools">
+      <button class="btn" type="submit" name="action" value="save">Save panel</button>
+      <button class="btn" data-variant="outline" type="submit" name="action" value="preview">Preview</button>
+      <button class="btn drop" data-variant="outline" type="button" popovertarget="panel-more">More</button>
+      <div class="pop menu" id="panel-more" popover>
+        {% if shared %}<button type="submit" name="action" value="unlink">Unlink from the library panel</button>
+        {% else %}<button type="submit" name="action" value="library">Save as a library panel</button>{% endif %}
+        {% if !new %}<button class="failing" type="submit" name="action" value="delete">Remove panel</button>{% endif %}
+      </div>
+    </div>
+  </header>
+  <div class="editor-main">
+    <div id="preview">
+      {% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+      {% if let Some(p) = preview %}
+      <section class="panel preview" aria-label="Preview">
+      {% if let Some(heading) = p.heading %}<h2>{{ heading }}</h2>{% endif %}
+      {% for e in p.errors %}<p class="failure">{{ e }}</p>{% endfor %}
+      {% for n in p.notes %}<p class="note">{{ n }}</p>{% endfor %}
+      {{ p.html|safe }}
+      </section>
+      {% else %}
+      <p class="nodata">The panel is drawn here after Preview.</p>
+      {% endif %}
+    </div>
+    {% if shared %}<p class="note">This panel follows a library panel. Its size and position are set here, what it shows comes from the library.</p>{% endif %}
+    <div class="stack wide"{% if kind != "text" %} hidden{% endif %}>
+      <label for="content">Text</label>
+      <textarea class="textarea" id="content" name="content" rows="3">{{ content }}</textarea>
+      <label for="text_mode">Read the text as</label>
+      <select class="select" id="text_mode" name="text_mode">{% for (key, name) in modes %}<option value="{{ key }}"{% if *key == mode %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
+    </div>
+    <div{% if kind == "text" || kind == "row" %} hidden{% endif %}>
+      <section class="stack wide" aria-labelledby="queries-h">
+        <h2 id="queries-h">Queries</h2>
+      <label for="source">Data source</label>
+      <select class="select" id="source" name="source" hx-post="{{ action }}" hx-trigger="change consume" hx-target="#editor" hx-select="#editor">
+        {% if source.is_empty() %}<option value="" selected>None chosen</option>{% endif %}
+        {% for s in sources %}{% if s.usable %}<option value="{{ s.uid }}"{% if s.uid == source %} selected{% endif %}>{{ s.name }}{% if s.kind != "datasource" %} ({{ s.kind }}){% endif %}</option>{% elif s.uid == source %}<option value="{{ s.uid }}" selected>{{ s.uid }} (kept as it is)</option>{% endif %}{% endfor %}
+      </select>
+      <p class="muted" id="query-help">{{ query_help }}</p>
+      {% if let Some((lenders, chosen, transformed)) = borrow %}
+      <label for="borrow">Panel to borrow from</label>
+      <select class="select" id="borrow" name="borrow">
+        <option value="">Choose a panel</option>
+        {% for (id, title) in lenders %}<option value="{{ id }}"{% if *id == *chosen %} selected{% endif %}>{{ title }}</option>{% endfor %}
+      </select>
+      <input type="hidden" name="has_borrow_transforms" value="1">
+      <label class="check"><input type="checkbox" name="borrow_transforms"{% if *transformed %} checked{% endif %}> With its transformations</label>
+      {% endif %}
+      {% for q in queries %}
+      {% if q.new && !loop.first %}<details class="query-box"><summary>Another query</summary>{% else %}<div class="query-box">{% endif %}
+      {% if q.grafana.is_empty() %}
+      <label for="query{{ loop.index0 }}">{% if q.sql %}SQL expression {{ loop.index }}{% elif q.new %}Another query{% else %}Query {{ loop.index }}{% endif %}</label>
+      <textarea class="textarea mono" id="query{{ loop.index0 }}" name="query{{ loop.index0 }}" rows="3"{% if q.sql %} data-sql="{{ query_url }}" data-queries="{{ columns }}"{% else %} aria-describedby="query-help" placeholder="{{ q.hint }}"{% endif %} spellcheck="false">{{ q.text }}</textarea>
+      {% else %}
+      <input type="hidden" name="query{{ loop.index0 }}" value="">
+      <label for="q{{ loop.index0 }}.queryType">{% if q.new %}Another query{% else %}Query {{ loop.index }}{% endif %}</label>
+      <select class="select" id="q{{ loop.index0 }}.queryType" name="q{{ loop.index0 }}.queryType">{% for (value, label) in q.grafana %}<option value="{{ value }}"{% if *value == q.query_type %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      {% endif %}
+      {% if mixed && !q.expression %}
+      <label for="ds{{ loop.index0 }}">Source of query {{ loop.index }}</label>
+      <select class="select" id="ds{{ loop.index0 }}" name="ds{{ loop.index0 }}" hx-post="{{ action }}" hx-trigger="change consume" hx-target="#editor" hx-select="#editor">{% for (uid, name) in self.per_query(&q.source) %}<option value="{{ uid }}"{% if *uid == q.source %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
+      {% endif %}
+      {% if !q.new %}
+      <input type="hidden" name="base{{ loop.index0 }}" value="{{ q.base }}">
+      <div class="query-tools">
+        <label for="ref{{ loop.index0 }}">Name<input class="input" id="ref{{ loop.index0 }}" name="ref{{ loop.index0 }}" value="{{ q.refid }}" maxlength="40"></label>
+        <label for="order{{ loop.index0 }}">Position<input class="input" id="order{{ loop.index0 }}" name="order{{ loop.index0 }}" type="number" min="1" value="{{ loop.index }}"></label>
+        <input type="hidden" name="has_hide{{ loop.index0 }}" value="1">
+        <label class="check"><input type="checkbox" name="hide{{ loop.index0 }}" value="on"{% if q.hidden %} checked{% endif %}> Hidden</label>
+        <label class="check"><input type="checkbox" name="copy{{ loop.index0 }}" value="on"> Add a copy</label>
+        <label class="check"><input type="checkbox" name="remove{{ loop.index0 }}" value="on"> Remove</label>
+      </div>
+      {% endif %}
+      {% if !q.inputs.is_empty() %}
+      <details class="custom"{% if q.open %} open{% endif %}>
+        <summary>More of this query<span class="sr-only">, {{ loop.index }}</span></summary>
+        <div class="stack">
+          {% let inputs = &q.inputs %}{% include "query_fields.html" %}
+        </div>
+      </details>
+      {% endif %}
+      {% if q.new && !loop.first %}</details>{% else %}</div>{% endif %}
+      {% endfor %}
+        {% if borrow.is_none() %}
+        <details class="query-box">
+          <summary>Add an SQL expression</summary>
+          <label for="sqlnew">SQL, reading the queries above as tables A, B and so on</label>
+          <textarea class="textarea mono" id="sqlnew" name="sqlnew" rows="3" data-sql="{{ query_url }}" data-queries="{{ columns }}" spellcheck="false"></textarea>
+        </details>
+        <div class="actions"><button class="btn" data-variant="outline" type="submit" name="action" value="add">Add query</button></div>
+        {% endif %}
+      </section>
+      <section class="stack wide" aria-labelledby="transform-h">
+        <h2 id="transform-h">Transformations</h2>
+        <p class="muted" id="transform-help">They change the query results in this order, before the panel draws them. Options without a box are a JSON object.</p>
+      {% for step in steps %}
+      <details class="query-box"{% if !loop.last %} open{% endif %}>
+        <summary>{% if loop.last %}Add a transformation{% else %}Transformation {{ loop.index }}{% endif %}</summary>
+        <label for="transform{{ loop.index0 }}">Action</label>
+        <select class="select" id="transform{{ loop.index0 }}" name="transform{{ loop.index0 }}" hx-post="{{ action }}" hx-trigger="change consume" hx-target="#editor" hx-select="#editor">
+          <option value="">None</option>
+          {% for (value, label) in transforms %}<option value="{{ value }}"{% if *value == step.id %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          {% if step.unnamed() %}<option value="{{ step.id }}" selected>{{ step.id }} (kept as it is)</option>{% endif %}
+        </select>
+        {% let inputs = &step.inputs %}{% include "query_fields.html" %}
+        {% for (heading, inputs) in step.rows %}
+        <fieldset class="stack">
+          <legend>{{ heading }}</legend>
+          {% include "query_fields.html" %}
+        </fieldset>
+        {% endfor %}
+        <label for="transform_options{{ loop.index0 }}">Other options, as JSON</label>
+        <textarea class="textarea mono" id="transform_options{{ loop.index0 }}" name="transform_options{{ loop.index0 }}" rows="2" aria-describedby="transform-help" spellcheck="false">{{ step.options }}</textarea>
+        <label for="transform_order{{ loop.index0 }}">Position</label>
+        <input class="input" id="transform_order{{ loop.index0 }}" name="transform_order{{ loop.index0 }}" type="number" min="1" value="{{ loop.index }}">
+        <label class="check"><input type="checkbox" name="transform_off{{ loop.index0 }}" value="on"{% if step.off %} checked{% endif %}> Switched off</label>
+      </details>
+      {% endfor %}
+      </section>
+    </div>
+  </div>
+  <div class="editor-side" role="group" aria-label="Panel options">
+    <details class="group-box" open>
+      <summary>Panel</summary>
+  <div class="stack">
   {% if !library.is_empty() %}
   <label for="library_panel">Follow a library panel</label>
   <select class="select" id="library_panel" name="library_panel">
@@ -26,13 +145,24 @@
   <label for="title">Title</label>
   <input class="input" id="title" name="title" value="{{ title }}" maxlength="190">
   <label for="type">Show as</label>
-  <select class="select" id="type" name="type">
+  <select class="select" id="type" name="type" hx-post="{{ action }}" hx-trigger="change consume" hx-target="#editor" hx-select="#editor">
     {% for (value, label) in types %}<option value="{{ value }}"{% if *value == kind %} selected{% endif %}>{{ label }}</option>{% endfor %}
   </select>
+  {% if kind == "row" %}
   <input type="hidden" name="has_collapsed" value="1">
-  <label class="check"><input type="checkbox" name="collapsed" value="on"{% if collapsed %} checked{% endif %}> For a row: closed when the dashboard opens</label>
+  <label class="check"><input type="checkbox" name="collapsed" value="on"{% if collapsed %} checked{% endif %}> Closed when the dashboard opens</label>
+  {% endif %}
+  <div{% if kind == "text" || kind == "row" %} hidden{% endif %}>
+  <label for="unit">Unit, such as ms, percent or bytes</label>
+  <input class="input" id="unit" name="unit" value="{{ unit }}" maxlength="40" list="unit-list">
+  </div>
+  </div>
+    </details>
+    {{ options|safe }}
+    <details class="group-box">
+      <summary>Size and position</summary>
   <fieldset class="place">
-    <legend>Size and position</legend>
+    <legend class="sr-only">Size and position</legend>
     <p class="muted" id="place-help">The grid is 24 columns wide and its rows are 30 pixels high. Panels move up into free space. On narrow screens they follow each other in reading order.</p>
     <label for="width">Width in columns<input class="input" id="width" name="width" type="number" min="1" max="24" value="{{ width }}" aria-describedby="place-help"></label>
     <label for="height">Height in rows<input class="input" id="height" name="height" type="number" min="1" max="100" value="{{ height }}" placeholder="8"></label>
@@ -40,18 +170,26 @@
     <label for="column">Starts at column<input class="input" id="column" name="column" type="number" min="1" max="24" value="{{ column }}"></label>
     <label for="row">Starts at row<input class="input" id="row" name="row" type="number" min="1" value="{{ row }}"></label>
   </fieldset>
+  <div class="stack">
   <label for="tab">Tab</label>
   <input class="input" id="tab" name="tab" value="{{ tab }}" maxlength="100" aria-describedby="tab-help">
   <p class="muted" id="tab-help">Panels with the same tab name share a tab. Leave it empty to show the panel on every tab.</p>
+  </div>
+    </details>
+    <details class="group-box"{% if !time_from.is_empty() || !time_shift.is_empty() %} open{% endif %}>
+      <summary>Time</summary>
   <fieldset class="place">
-    <legend>Time</legend>
+    <legend class="sr-only">Time</legend>
     <label for="time_from">Relative time, such as 1h<input class="input" id="time_from" name="time_from" value="{{ time_from }}" maxlength="20"></label>
     <label for="time_shift">Shift into the past, such as 1d<input class="input" id="time_shift" name="time_shift" value="{{ time_shift }}" maxlength="20"></label>
-    <label for="hide_time"><input type="checkbox" id="hide_time" name="hide_time" value="on"{% if hide_time %} checked{% endif %}> Do not say so on the panel</label>
+    <label class="check" for="hide_time"><input type="checkbox" id="hide_time" name="hide_time" value="on"{% if hide_time %} checked{% endif %}> Do not say so on the panel</label>
   </fieldset>
+    </details>
+    <details class="group-box"{% if let Some(r) = rule %}{% if !r.visibility.is_empty() %} open{% endif %}{% endif %}>
+      <summary>Show or hide</summary>
   {% if let Some(r) = rule %}
   <fieldset class="place">
-    <legend>Show or hide</legend>
+    <legend class="sr-only">Show or hide</legend>
     <label for="visibility">This panel
       <select class="select" id="visibility" name="visibility"><option value="">is always shown</option><option value="show"{% if r.visibility == "show" %} selected{% endif %}>is shown when</option><option value="hide"{% if r.visibility == "hide" %} selected{% endif %}>is hidden when</option></select></label>
     <label for="condition">Matching
@@ -67,97 +205,7 @@
   {% else %}
   <p class="note">This panel has a show or hide rule with several items of one kind. Change it in the dashboard JSON.</p>
   {% endif %}
-  <label for="unit">Unit, such as ms, percent or bytes</label>
-  <input class="input" id="unit" name="unit" value="{{ unit }}" maxlength="40" list="unit-list">
-  <label for="source">Data source</label>
-  <select class="select" id="source" name="source">
-    {% if source.is_empty() %}<option value="" selected>None chosen</option>{% endif %}
-    {% for s in sources %}{% if s.usable %}<option value="{{ s.uid }}"{% if s.uid == source %} selected{% endif %}>{{ s.name }}{% if s.kind != "datasource" %} ({{ s.kind }}){% endif %}</option>{% elif s.uid == source %}<option value="{{ s.uid }}" selected>{{ s.uid }} (kept as it is)</option>{% endif %}{% endfor %}
-  </select>
-  <p class="muted" id="query-help">{{ query_help }}</p>
-  {% if let Some((lenders, chosen, transformed)) = borrow %}
-  <label for="borrow">Panel to borrow from</label>
-  <select class="select" id="borrow" name="borrow">
-    <option value="">Choose a panel</option>
-    {% for (id, title) in lenders %}<option value="{{ id }}"{% if *id == *chosen %} selected{% endif %}>{{ title }}</option>{% endfor %}
-  </select>
-  <input type="hidden" name="has_borrow_transforms" value="1">
-  <label class="check"><input type="checkbox" name="borrow_transforms"{% if *transformed %} checked{% endif %}> With its transformations</label>
-  {% endif %}
-  {% for q in queries %}
-  {% if q.grafana.is_empty() %}
-  <label for="query{{ loop.index0 }}">{% if q.sql %}SQL expression {{ loop.index }}{% elif q.new %}Another query{% else %}Query {{ loop.index }}{% endif %}</label>
-  <textarea class="textarea mono" id="query{{ loop.index0 }}" name="query{{ loop.index0 }}" rows="3"{% if q.sql %} data-sql="{{ query_url }}" data-queries="{{ columns }}"{% else %} aria-describedby="query-help" placeholder="{{ q.hint }}"{% endif %} spellcheck="false">{{ q.text }}</textarea>
-  {% else %}
-  <input type="hidden" name="query{{ loop.index0 }}" value="">
-  <label for="q{{ loop.index0 }}.queryType">{% if q.new %}Another query{% else %}Query {{ loop.index }}{% endif %}</label>
-  <select class="select" id="q{{ loop.index0 }}.queryType" name="q{{ loop.index0 }}.queryType">{% for (value, label) in q.grafana %}<option value="{{ value }}"{% if *value == q.query_type %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-  {% endif %}
-  {% if mixed && !q.expression %}
-  <label for="ds{{ loop.index0 }}">Source of query {{ loop.index }}</label>
-  <select class="select" id="ds{{ loop.index0 }}" name="ds{{ loop.index0 }}">{% for (uid, name) in self.per_query(&q.source) %}<option value="{{ uid }}"{% if *uid == q.source %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
-  {% endif %}
-  {% if !q.new %}
-  <input type="hidden" name="base{{ loop.index0 }}" value="{{ q.base }}">
-  <div class="actions">
-    <label for="ref{{ loop.index0 }}">Name<input class="input" id="ref{{ loop.index0 }}" name="ref{{ loop.index0 }}" value="{{ q.refid }}" maxlength="40"></label>
-    <label for="order{{ loop.index0 }}">Position<input class="input" id="order{{ loop.index0 }}" name="order{{ loop.index0 }}" type="number" min="1" value="{{ loop.index }}"></label>
-    <input type="hidden" name="has_hide{{ loop.index0 }}" value="1">
-    <label class="check"><input type="checkbox" name="hide{{ loop.index0 }}" value="on"{% if q.hidden %} checked{% endif %}> Hidden</label>
-    <label class="check"><input type="checkbox" name="copy{{ loop.index0 }}" value="on"> Add a copy</label>
-    <label class="check"><input type="checkbox" name="remove{{ loop.index0 }}" value="on"> Remove</label>
-  </div>
-  {% endif %}
-  {% if !q.inputs.is_empty() %}
-  <details class="custom"{% if q.open %} open{% endif %}>
-    <summary>More of this query<span class="sr-only">, {{ loop.index }}</span></summary>
-    <div class="stack">
-      {% let inputs = &q.inputs %}{% include "query_fields.html" %}
-    </div>
-  </details>
-  {% endif %}
-  {% endfor %}
-  {% if borrow.is_none() %}
-  <div class="actions"><button class="btn" data-variant="outline" type="submit" name="action" value="add">Add query</button></div>
-  <label for="sqlnew">New SQL expression, reading the queries above as tables A, B and so on</label>
-  <textarea class="textarea mono" id="sqlnew" name="sqlnew" rows="3" data-sql="{{ query_url }}" data-queries="{{ columns }}" spellcheck="false"></textarea>
-  {% endif %}
-  <h2>Transformations</h2>
-  <p class="muted" id="transform-help">They change the query results in this order, before the panel draws them. A new step shows its boxes after Preview. Options without a box are a JSON object.</p>
-  {% for step in steps %}
-  <fieldset class="stack">
-    <legend>{% if loop.last %}Another transformation{% else %}Transformation {{ loop.index }}{% endif %}</legend>
-    <label for="transform{{ loop.index0 }}">Action</label>
-    <select class="select" id="transform{{ loop.index0 }}" name="transform{{ loop.index0 }}">
-      <option value="">None</option>
-      {% for (value, label) in transforms %}<option value="{{ value }}"{% if *value == step.id %} selected{% endif %}>{{ label }}</option>{% endfor %}
-      {% if step.unnamed() %}<option value="{{ step.id }}" selected>{{ step.id }} (kept as it is)</option>{% endif %}
-    </select>
-    {% let inputs = &step.inputs %}{% include "query_fields.html" %}
-    {% for (heading, inputs) in step.rows %}
-    <fieldset class="stack">
-      <legend>{{ heading }}</legend>
-      {% include "query_fields.html" %}
-    </fieldset>
-    {% endfor %}
-    <label for="transform_options{{ loop.index0 }}">Other options, as JSON</label>
-    <textarea class="textarea mono" id="transform_options{{ loop.index0 }}" name="transform_options{{ loop.index0 }}" rows="2" aria-describedby="transform-help" spellcheck="false">{{ step.options }}</textarea>
-    <label for="transform_order{{ loop.index0 }}">Position</label>
-    <input class="input" id="transform_order{{ loop.index0 }}" name="transform_order{{ loop.index0 }}" type="number" min="1" value="{{ loop.index }}">
-    <label><input type="checkbox" name="transform_off{{ loop.index0 }}" value="on"{% if step.off %} checked{% endif %}> Switched off</label>
-  </fieldset>
-  {% endfor %}
-  <label for="content">Text, for text panels</label>
-  <textarea class="textarea" id="content" name="content" rows="3">{{ content }}</textarea>
-  <label for="text_mode">Read the text as</label>
-  <select class="select" id="text_mode" name="text_mode">{% for (key, name) in modes %}<option value="{{ key }}"{% if *key == mode %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
-  {{ options|safe }}
-  <div class="actions">
-    <button class="btn" type="submit" name="action" value="save">Save panel</button>
-    <button class="btn" data-variant="outline" type="submit" name="action" value="preview">Preview</button>
-    {% if shared %}<button class="btn" data-variant="outline" type="submit" name="action" value="unlink">Unlink from the library panel</button>
-    {% else %}<button class="btn" data-variant="outline" type="submit" name="action" value="library">Save as a library panel</button>{% endif %}
-    {% if !new %}<button class="btn" data-variant="destructive" type="submit" name="action" value="delete">Remove panel</button>{% endif %}
+    </details>
   </div>
 </form>
 {% endblock %}

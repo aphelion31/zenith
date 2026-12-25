@@ -1,5 +1,6 @@
-<fieldset class="stack">
-  <legend>Options of this kind</legend>
+<details class="group-box" open>
+  <summary>Options of this kind</summary>
+  <div class="stack">
   <input type="hidden" name="o-kind" value="{{ kind }}">
   {% for f in fields %}
   {% if f.control == "flag" %}
@@ -17,4 +18,5 @@
   <input class="input" type="{{ f.control }}" id="{{ f.name }}" name="{{ f.name }}" value="{{ f.value }}" maxlength="500">
   {% endif %}
   {% endfor %}
-</fieldset>
+</div>
+</details>

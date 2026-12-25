@@ -536,6 +536,44 @@ async fn the_editor_adds_previews_changes_and_removes_a_panel(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn panels_have_a_menu_and_the_editor_previews_each_change(pool: PgPool) {
+    source(&pool).await;
+    let note = json!({ "id": 2, "type": "text", "title": "Note", "gridPos": { "y": 9 },
+                       "targets": [{ "refId": "A", "stringInput": "7,8" }] });
+    save(
+        &pool,
+        json!({ "uid": "c", "title": "Cards", "panels": [panel(1, "stat", "Load", "1"), note] }),
+    )
+    .await;
+    let (_, _, html) = send(&pool, "superadmin", "/d/c?from=now-1h&to=now", None).await;
+    for part in [
+        "popovertarget=\"panel-menu-0\"",
+        "id=\"panel-menu-0\" popover",
+        "Menu of Load",
+        "Time range: </span>1 hour</button>",
+    ] {
+        assert!(html.contains(part), "missing {part} in {html}");
+    }
+    // A range without a name shows its times.
+    let (_, _, html) = send(&pool, "user", "/d/c?from=1798070400000&to=1798074000000", None).await;
+    assert!(
+        html.contains("Time range: </span><span data-t=\"1798070400\" data-full>"),
+        "{html}"
+    );
+
+    let (_, _, html) = send(&pool, "superadmin", "/d/c/panel/1", None).await;
+    assert!(
+        html.contains("hx-trigger=\"load, change delay:400ms\"") && html.contains("id=\"preview\""),
+        "{html}"
+    );
+    // A text panel hides its queries but still sends them, so another kind finds them again.
+    let (_, _, html) = send(&pool, "superadmin", "/d/c/panel/2", None).await;
+    let (before, after) = html.split_once("id=\"queries-h\"").unwrap();
+    assert!(before.trim_end_matches(|c| c != '>').contains("<div hidden>"), "{html}");
+    assert!(after.contains("7,8"), "{html}");
+}
+
+#[sqlx::test]
 async fn a_panel_is_moved_and_resized_with_plain_fields(pool: PgPool) {
     let text = json!({ "id": 1, "type": "text", "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 } });
     save(&pool, json!({ "uid": "m", "title": "Move me", "panels": [text] })).await;
@@ -1126,7 +1164,7 @@ async fn transformations_are_edited_and_applied(pool: PgPool) {
     assert!(after.contains(">22<") && !after.contains(">33<"), "{after}");
     let (_, _, form) = send(&pool, "superadmin", "/d/t/panel/1", None).await;
     assert!(
-        form.contains("limitField") && form.contains("Another transformation"),
+        form.contains("limitField") && form.contains("Add a transformation"),
         "{form}"
     );
 }
