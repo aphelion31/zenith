@@ -33,7 +33,10 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/api/ruler/grafana/api/v1/rule/{uid}", get(grafana_rule))
         .route("/api/ruler/grafana/api/v1/rules", get(grafana_all))
-        .route("/api/ruler/grafana/api/v1/rules/{namespace}", get(grafana_namespace))
+        .route(
+            "/api/ruler/grafana/api/v1/rules/{namespace}",
+            get(grafana_namespace).post(grafana_save),
+        )
         .route(
             "/api/ruler/grafana/api/v1/rules/{namespace}/{group}",
             get(grafana_group),
@@ -130,6 +133,52 @@ async fn grafana_namespace(
 ) -> Result<Json<Namespaces>, Error> {
     super::rules::require_folder(&pool, &me, &namespace, crate::dashboards::permissions::VIEW).await?;
     grafana_list(pool, me, Some(namespace)).await
+}
+
+async fn grafana_save(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(namespace): Path<String>,
+    Json(payload): Json<Value>,
+) -> Result<StatusCode, Error> {
+    super::rules::require_folder(&pool, &me, &namespace, crate::dashboards::permissions::EDIT).await?;
+    let bad = || Error::new(StatusCode::BAD_REQUEST, "The rule group could not be read");
+    let name = payload["name"]
+        .as_str()
+        .filter(|name| !name.is_empty())
+        .ok_or_else(bad)?;
+    let interval = payload["interval"]
+        .as_str()
+        .and_then(super::rules::seconds)
+        .and_then(|n| i32::try_from(n).ok())
+        .ok_or_else(bad)?;
+    let mut rules = Vec::new();
+    for item in payload["rules"].as_array().ok_or_else(bad)? {
+        let mut definition = item["grafana_alert"].as_object().cloned().ok_or_else(bad)?;
+        for (from, to) in [
+            ("no_data_state", "noDataState"),
+            ("exec_err_state", "execErrState"),
+            ("is_paused", "isPaused"),
+        ] {
+            if let Some(value) = definition.remove(from) {
+                definition.insert(to.into(), value);
+            }
+        }
+        for key in ["for", "keep_firing_for", "labels", "annotations"] {
+            if let Some(value) = item.get(key) {
+                definition.insert(key.into(), value.clone());
+            }
+        }
+        rules.push(serde_json::from_value(Value::Object(definition)).map_err(|_| bad())?);
+    }
+    let group = super::groups::Group {
+        title: name.into(),
+        folder_uid: namespace.clone(),
+        interval,
+        rules,
+    };
+    super::groups::save(me, State(pool), Path((namespace, name.into())), Json(group)).await?;
+    Ok(StatusCode::ACCEPTED)
 }
 
 async fn evaluated(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
@@ -233,6 +282,11 @@ mod frontend_tests {
     #[sqlx::test]
     async fn grafana_ruler_returns_a_rule_in_frontend_shape(pool: PgPool) {
         let admin = Some("superadmin");
+        let source = json!({"name": "Test", "uid": "x", "type": "testdata"});
+        assert_eq!(
+            call(&pool, "POST", "/api/datasources", admin, Some(source)).await.0,
+            200
+        );
         let folder = json!({"uid":"infra", "title":"Infra"});
         assert_eq!(call(&pool, "POST", "/api/folders", admin, Some(folder)).await.0, 200);
         let rule = json!({"uid":"r", "title":"Disk", "folderUID":"infra", "ruleGroup":"g", "condition":"A", "for":"5m", "labels":{"team":"ops"}, "data":[{"refId":"A", "datasourceUid":"x"}]});
