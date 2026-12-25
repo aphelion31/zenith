@@ -49,7 +49,8 @@ fn fields(value: &Value, path: &str, out: &mut Found) {
 }
 
 /// Fills every optional field of the objects that `objects` made. `made` finds their ids.
-async fn enrich(pool: &PgPool, made: impl Fn(&str) -> String) {
+async fn enrich(pool: &PgPool, made: impl Fn(&str) -> String) -> Vec<String> {
+    let mut problems = Vec::new();
     let query = json!([{ "refId": "A", "datasourceUid": "mk", "model": { "expr": "up" } }]);
     let own = json!({ "receiver": "zzmark-contact", "group_by": ["a"], "group_wait": "1s", "group_interval": "1m",
         "repeat_interval": "1h", "mute_time_intervals": ["mk"], "active_time_intervals": ["mk"] });
@@ -85,7 +86,7 @@ async fn enrich(pool: &PgPool, made: impl Fn(&str) -> String) {
     let settings = json!({ "footerFontFamily": "times", "footerItems": [{ "type": "text", "value": "x",
         "color": "#ff0000", "fontSize": 9, "fontStyle": "italic", "fontWeight": "bold" }],
         "branding": { "emailFooterMode": "sent-by", "emailFooterText": "x", "emailFooterLink": "https://example.com" } });
-    let link = json!({ "label": "l", "description": "d", "type": "query", "config": { "field": "a",
+    let link = json!({ "targetUID": "td", "label": "l", "description": "d", "type": "query", "config": { "field": "a",
         "type": "query", "target": { "expr": "up" }, "transformations": [{ "type": "regex", "field": "a",
             "expression": "(x)", "mapValue": "v" }] } });
     let team = made("team");
@@ -131,17 +132,13 @@ async fn enrich(pool: &PgPool, made: impl Fn(&str) -> String) {
             format!("/api/access-control/teams/{team}/roles"),
             json!({ "roleUid": "mk" }),
         ),
-        (
-            "PATCH",
-            format!("/api/datasources/uid/mk/correlations/{}", made("correlation")),
-            link,
-        ),
         ("POST", "/api/datasources/mk/cache".into(), json!({ "enabled": true })),
         (
             "POST",
             "/api/datasources".into(),
             json!({ "uid": "td", "name": "td", "type": "testdata" }),
         ),
+        ("POST", "/api/datasources/uid/mk/correlations".into(), link),
         (
             "POST",
             "/api/folders".into(),
@@ -193,7 +190,9 @@ async fn enrich(pool: &PgPool, made: impl Fn(&str) -> String) {
         ("PUT", format!("/api/teams/{team}/preferences"), preferences),
     ] {
         let (status, answer) = call(pool, method, &path, ADMIN, Some(body)).await;
-        assert!(status < 300, "{method} {path}: {status} {answer}");
+        if status >= 300 {
+            problems.push(format!("{method} {path}: {status} {answer}"));
+        }
     }
     for sql in [
         "INSERT INTO alert_history (org_id, rule_uid, at, labels, previous, current, reason)
@@ -203,6 +202,7 @@ async fn enrich(pool: &PgPool, made: impl Fn(&str) -> String) {
     ] {
         sqlx::query(sql).execute(pool).await.unwrap();
     }
+    problems
 }
 
 /// What to ask besides the plain path, for fields that only some answers have.
@@ -229,20 +229,14 @@ async fn answers_have_the_fields_of_the_contract(pool: PgPool) {
     // Before anyone chooses a dashboard to start on, there is one without a name.
     let home = answers.entry("/api/dashboards/home".into()).or_default();
     fields(&ask("/api/dashboards/home").await.1, "", home);
-    enrich(&pool, |what| match what {
+    let mut problems = enrich(&pool, |what| match what {
         "team" => ids["team"].as_str().unwrap().to_owned(),
         "robot" => ids["robot"].as_str().unwrap().to_owned(),
-        "correlation" => place("/api/datasources/uid/{correlation}")
-            .rsplit_once('/')
-            .unwrap()
-            .1
-            .into(),
         _ => place("/api/reports/{id}").rsplit_once('/').unwrap().1.into(),
     })
     .await;
 
     let mut asked = std::collections::BTreeSet::new();
-    let mut problems = Vec::new();
     for line in LIST.lines().filter(|line| !line.starts_with('#')) {
         let mut columns = line.split('\t');
         let mut next = || columns.next().unwrap_or_default();
