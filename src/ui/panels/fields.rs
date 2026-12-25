@@ -124,6 +124,7 @@ fn specs(kind: &str) -> &'static [Spec] {
             ("query", "Search for a title", Input::Text),
             ("tags", "Search tags", Input::List),
             ("folderUID", "Search in folder uid", Input::Text),
+            ("folderId", "Search in folder id, the older way", Input::Signed),
             ("keepTime", "Links keep the time range", Input::Flag(false)),
             ("includeVars", "Links keep variables", Input::Flag(false)),
         ],

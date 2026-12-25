@@ -52,14 +52,16 @@ async fn seed(pool: &PgPool) {
         ("zzr3", "Quiet", "g3"),
     ] {
         let rule = json!({ "uid": uid, "folderUID": "zzf", "ruleGroup": group, "title": title, "condition": "A",
-            "data": [{ "refId": "A", "datasourceUid": "test", "model": {} }] });
+            "data": [{ "refId": "A", "datasourceUid": "test", "model": {} }],
+            "annotations": if uid == "zzr1" { json!({ "__dashboardUid__": "zzboard", "__panelId__": "1" }) } else { json!({}) } });
         post("/api/v1/provisioning/alert-rules", rule).await;
     }
     for (uid, team, state, since, reason) in [
         ("zzr1", "db", "Pending", 1_699_000_000_i64, ""),
         ("zzr2", "web", "Firing", 1_698_000_000, ""),
-        ("zzr2", "db", "Firing", 1_697_000_000, "NoData"),
+        ("zzr2", "db", "Firing", 1_697_000_000, "No data"),
         ("zzr2", "ops", "Firing", 1_696_000_000, "Error"),
+        ("zzr2", "qa", "Recovering", 1_695_000_000, ""),
     ] {
         sqlx::query(
             "INSERT INTO alert_instance (org_id, rule_uid, key, labels, state, value, reason, missed, queries)
@@ -68,7 +70,7 @@ async fn seed(pool: &PgPool) {
         .bind(uid)
         .bind(team)
         .bind(json!({ "team": team }))
-        .bind(json!({ "state": state, "since": since }))
+        .bind(json!({ "state": state, "since": since, "fired": since }))
         .bind(reason)
         .execute(pool)
         .await

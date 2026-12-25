@@ -3,36 +3,36 @@
 # (note says why). `with` holds the options it needs, set before it. A note that starts with
 # "no box:" says why the editor needs none. Checked by src/ui/dashboards/option_tests.rs.
 # panel	option	state	tries	with	note
-alertlist	options.alertInstanceLabelFilter	todo	["{team=\"db\"}"]	{}	
-alertlist	options.alertName	todo	["zzrule"]	{}	
-alertlist	options.dashboardAlerts	todo	[true]	{}	
-alertlist	options.datasource	todo	["nothing"]	{}	
-alertlist	options.folder	todo	[{"uid": "nothing"}]	{}	
-alertlist	options.groupBy	todo	[["team"]]	{"options.groupMode": "custom"}	
-alertlist	options.groupMode	todo	["custom"]	{"options.groupBy": ["team"]}	
-alertlist	options.maxItems	todo	[1]	{}	
-alertlist	options.showInactiveAlerts	todo	[true]	{}	
-alertlist	options.sortOrder	todo	[2, 3, 4, 5]	{}	
-alertlist	options.statColorMode	todo	["background", "none"]	{"options.viewMode": "stat", "options.statThresholds": {"steps": [{"color": "red", "value": 0}]}}	
-alertlist	options.statThresholds	todo	[{"steps": [{"color": "red", "value": 0}]}]	{"options.viewMode": "stat"}	
-alertlist	options.statValueMappings	todo	[[{"type": "range", "options": {"from": 0, "to": 1000, "result": {"text": "zzmany", "color": "red"}}}]]	{"options.viewMode": "stat"}	
-alertlist	options.stateFilter.error	todo	[false]	{}	
-alertlist	options.stateFilter.firing	todo	[false]	{}	
+alertlist	options.alertInstanceLabelFilter	done	["{team=\"db\"}"]	{}	
+alertlist	options.alertName	done	["zzrule"]	{}	
+alertlist	options.dashboardAlerts	todo	[true]	{"__page.uid": "zzboard"}	
+alertlist	options.datasource	done	["nothing"]	{}	
+alertlist	options.folder	done	[{"uid": "nothing"}]	{}	
+alertlist	options.groupBy	done	[["team"]]	{"options.groupMode": "custom"}	
+alertlist	options.groupMode	done	["custom"]	{"options.groupBy": ["team"]}	
+alertlist	options.maxItems	done	[1]	{}	
+alertlist	options.showInactiveAlerts	drawn	[true]	{}	
+alertlist	options.sortOrder	done	[2, 3, 4, 5]	{}	
+alertlist	options.statColorMode	done	["background", "none"]	{"options.viewMode": "stat", "options.statThresholds": {"steps": [{"color": "red", "value": 0}]}}	
+alertlist	options.statThresholds	todo	[{"steps": [{"color": "green", "value": null}, {"color": "red", "value": 0}]}]	{"options.viewMode": "stat", "options.statColorMode": "background"}	
+alertlist	options.statValueMappings	done	[[{"type": "range", "options": {"from": 0, "to": 1000, "result": {"text": "zzmany", "color": "red"}}}]]	{"options.viewMode": "stat"}	
+alertlist	options.stateFilter.error	done	[false]	{}	
+alertlist	options.stateFilter.firing	done	[false]	{}	
 alertlist	options.stateFilter.noData	todo	[true]	{}	
-alertlist	options.stateFilter.normal	todo	[true]	{}	
-alertlist	options.stateFilter.pending	todo	[false]	{}	
+alertlist	options.stateFilter.normal	done	[true]	{}	
+alertlist	options.stateFilter.pending	done	[false]	{}	
 alertlist	options.stateFilter.recovering	todo	[true]	{}	
-alertlist	options.viewMode	todo	["stat"]	{}	
-annolist	options.limit	todo	[1]	{}	
-annolist	options.navigateAfter	todo	["1h"]	{}	
-annolist	options.navigateBefore	todo	["1h"]	{}	
-annolist	options.navigateToPanel	todo	[false]	{}	
-annolist	options.onlyFromThisDashboard	todo	[true]	{}	
-annolist	options.onlyInTimeRange	todo	[true]	{}	
-annolist	options.showTags	todo	[false]	{}	
-annolist	options.showTime	todo	[false]	{}	
-annolist	options.showUser	todo	[false]	{}	
-annolist	options.tags	todo	[["max"]]	{}	
+alertlist	options.viewMode	done	["stat"]	{}	
+annolist	options.limit	done	[1]	{}	
+annolist	options.navigateAfter	done	["1h"]	{}	
+annolist	options.navigateBefore	done	["1h"]	{}	
+annolist	options.navigateToPanel	done	[false]	{}	
+annolist	options.onlyFromThisDashboard	todo	[true]	{"__page.uid": "zz1"}	
+annolist	options.onlyInTimeRange	done	[true]	{}	
+annolist	options.showTags	done	[false]	{}	
+annolist	options.showTime	done	[false]	{}	
+annolist	options.showUser	done	[false]	{}	
+annolist	options.tags	done	[["max"]]	{}	
 barchart	fieldConfig.defaults.actions	todo	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
 barchart	fieldConfig.defaults.color.fixedColor	todo	["red"]	{}	
 barchart	fieldConfig.defaults.color.mode	done	["fixed"]	{}	
@@ -313,11 +313,11 @@ canvas	options.tooltip.mode	todo	["multi", "none", "single"]	{}
 canvas	options.zoomToContent	todo	[true, false]	{}	
 dashlist	options.folderId	todo	[999999]	{}	
 dashlist	options.folderUID	done	["zz"]	{}	
-dashlist	options.includeVars	todo	[true]	{}	
-dashlist	options.keepTime	todo	[true]	{}	
-dashlist	options.maxItems	todo	[1]	{}	
+dashlist	options.includeVars	todo	[true]	{"__page.query": "var-zz=1"}	
+dashlist	options.keepTime	todo	[true]	{"__page.query": "from=now-6h&to=now"}	
+dashlist	options.maxItems	done	[1]	{}	
 dashlist	options.query	done	["zz"]	{}	
-dashlist	options.showFolderNames	todo	[false]	{}	
+dashlist	options.showFolderNames	done	[false]	{}	
 dashlist	options.showHeadings	done	[false]	{}	
 dashlist	options.showRecentlyViewed	done	[true]	{}	
 dashlist	options.showSearch	done	[false]	{}	
