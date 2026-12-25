@@ -250,6 +250,7 @@ GET	/api/reports/{id}	admin
 PUT	/api/reports/{id}	admin
 GET	/api/ruler/{uid}/api/v1/rules	member
 GET	/api/ruler/grafana/api/v1/rule/{uid}	member
+GET	/api/ruler/grafana/api/v1/rules/{namespace}/{group}	member
 DELETE	/api/ruler/{uid}/api/v1/rules/{namespace}	editor
 GET	/api/ruler/{uid}/api/v1/rules/{namespace}	member
 POST	/api/ruler/{uid}/api/v1/rules/{namespace}	editor	{"name":"g","rules":[{"alert":"a","expr":"up"}]}

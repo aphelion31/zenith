@@ -32,6 +32,10 @@ type Answer = Result<(StatusCode, Json<Value>), Error>;
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/api/ruler/grafana/api/v1/rule/{uid}", get(grafana_rule))
+        .route(
+            "/api/ruler/grafana/api/v1/rules/{namespace}/{group}",
+            get(grafana_group),
+        )
         .route("/api/prometheus/{uid}/api/v1/rules", get(evaluated))
         .route("/api/ruler/{uid}/api/v1/rules", get(all))
         .route(
@@ -46,6 +50,10 @@ pub fn router() -> Router<AppState> {
 
 async fn grafana_rule(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
     let Json(rule) = super::rules::read(me, State(pool), Path(uid)).await?;
+    Ok(Json(grafana_view(rule)?))
+}
+
+fn grafana_view(rule: super::rules::Rule) -> Result<Value, Error> {
     let mut definition = serde_json::to_value(&rule).map_err(|_| UNREADABLE)?;
     if let Some(fields) = definition.as_object_mut() {
         for (from, to) in [
@@ -63,13 +71,29 @@ async fn grafana_rule(me: Session, State(pool): State<PgPool>, Path(uid): Path<S
             fields.remove(key);
         }
     }
-    Ok(Json(json!({
+    Ok(json!({
         "grafana_alert": definition,
         "for": rule.pending,
         "keep_firing_for": rule.keep_firing,
         "labels": rule.labels,
         "annotations": rule.annotations,
-    })))
+    }))
+}
+
+async fn grafana_group(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path((namespace, group)): Path<(String, String)>,
+) -> Result<Json<Value>, Error> {
+    let Json(found) = super::groups::read(me, State(pool), Path((namespace, group))).await?;
+    let rules = found
+        .rules
+        .into_iter()
+        .map(grafana_view)
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(Json(
+        json!({ "name": found.title, "interval": format!("{}s", found.interval), "rules": rules }),
+    ))
 }
 
 async fn evaluated(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
