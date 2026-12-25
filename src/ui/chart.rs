@@ -93,6 +93,8 @@ struct View<'a> {
     events: Vec<(i64, String, &'a str, &'static str)>,
     summary: String,
     dated: bool,
+    /// Degrees the category names are turned.
+    turn: i32,
     /// (name of each reducer in the legend, the values per series).
     legend: Option<Legend>,
 }
@@ -152,6 +154,8 @@ struct Mark {
 }
 
 struct Bar {
+    /// The time or category the bar stands for.
+    row: usize,
     style: usize,
     tone: &'static str,
     x: String,
@@ -192,15 +196,16 @@ impl Chart {
 
     /// The chart with annotations on it.
     pub fn render_with(&self, events: &[Event]) -> askama::Result<String> {
-        self.draw(events, None)
+        self.draw(events, None, &[])
     }
 
     /// Bars over named categories instead of time: the time of a point is the index of its name.
-    pub fn render_categories(&self, names: &[String]) -> askama::Result<String> {
-        self.draw(&[], Some(names))
+    /// `colors` holds a class per category when the bars are coloured by a field.
+    pub fn render_categories(&self, names: &[String], colors: &[&'static str]) -> askama::Result<String> {
+        self.draw(&[], Some(names), colors)
     }
 
-    fn draw(&self, events: &[Event], categories: Option<&[String]>) -> askama::Result<String> {
+    fn draw(&self, events: &[Event], categories: Option<&[String]>, colors: &[&'static str]) -> askama::Result<String> {
         let name_of = |t: i64| {
             categories.map(|c| {
                 usize::try_from(t)
@@ -393,15 +398,29 @@ impl Chart {
                 }
             }
         }
+        let turn = categories.map_or(0, |_| options.style.turn);
         if let (Some(plot), Some(all)) = (plot.as_mut(), categories) {
+            for bar in &mut plot.bars {
+                if let Some(color) = colors.get(bar.row) {
+                    bar.tone = color;
+                }
+            }
             // Few enough names to stay apart on a phone, the data table has them all.
-            let every = all.len().div_ceil(MAX_NAMES).max(1);
+            let most = if turn == 0 { MAX_NAMES } else { 3 * MAX_NAMES };
+            let every = all.len().div_ceil(most).max(1);
             plot.x = (0..all.len())
                 .step_by(every)
                 .map(|i| Tick {
                     at: pct(place(true, &times, i)),
                     t: None,
-                    label: shorten(&all[i], 40 / all.len().div_ceil(every).max(1)),
+                    label: shorten(
+                        &all[i],
+                        if turn == 0 {
+                            40 / all.len().div_ceil(every).max(1)
+                        } else {
+                            12
+                        },
+                    ),
                     anchor: "middle",
                 })
                 .collect();
@@ -469,6 +488,7 @@ impl Chart {
             folded: drawn,
             summary: self.summary(&data, &titles),
             dated,
+            turn,
         }
         .render()
     }
@@ -512,7 +532,7 @@ impl Chart {
 }
 
 /// The shape of a series in a 100 by 100 box, `None` with fewer than two readings to join.
-fn sparkline(values: &[Option<f64>]) -> Option<(String, String)> {
+pub(super) fn sparkline(values: &[Option<f64>]) -> Option<(String, String)> {
     let known = || values.iter().copied().flatten();
     let low = known().fold(f64::INFINITY, f64::min);
     let high = known().fold(f64::NEG_INFINITY, f64::max);
@@ -857,7 +877,8 @@ fn plot(
     }
     // Piled bars share one slot, side by side ones split it.
     let beside = if style.stack == Stack::None { data.len() } else { 1 };
-    let width = 80.0 / slots / beside as f64;
+    let group = 100.0 * style.group_width;
+    let width = group / slots / beside as f64;
     let zero = y(if matches!(style.scale, Scale::Log(_)) { low } else { 0.0 }).clamp(0.0, 100.0);
     for (s, series) in spots.iter().enumerate() {
         let kind = s % STYLES;
@@ -874,12 +895,15 @@ fn plot(
                 };
                 let to = y(value).clamp(0.0, 100.0);
                 let offset = if beside == 1 { 0 } else { s };
+                let left = x(i) - group / 2.0 / slots + width * offset as f64;
+                let inset = width * (1.0 - style.bar_width) / 2.0;
                 plot.bars.push(Bar {
+                    row: i,
                     style: kind,
                     tone,
-                    x: pct(x(i) - 40.0 / slots + width * offset as f64),
+                    x: pct(left + inset),
                     y: pct(from.min(to)),
-                    width: pct(width),
+                    width: pct(width * style.bar_width),
                     height: pct((from - to).abs()),
                     label: options
                         .look
@@ -887,7 +911,6 @@ fn plot(
                         .unwrap_or(times.len() * data.len() <= 12)
                         .then(|| {
                             let value = data[s].get(t).copied().flatten().unwrap_or_default();
-                            let left = x(i) - 40.0 / slots + width * offset as f64;
                             (options.number(value), pct(left + width / 2.0))
                         }),
                 });
@@ -1396,7 +1419,7 @@ mod tests {
         let mut c = chart(Kind::Bar, &[]);
         c.series[0].points = vec![(0, Some(4.0)), (1, Some(9.0))];
         let names = ["<eu>".to_string(), "us".to_string()];
-        let html = c.render_categories(&names).unwrap();
+        let html = c.render_categories(&names, &[]).unwrap();
         assert_eq!(html.matches("<rect class=\"bar ").count(), 2);
         assert!(html.contains("Category</th>") && html.contains(">us</text>") && html.contains("us\napi: 9 ms"));
         assert!(html.contains("class=\"bar-value\"") && !html.contains("data-t=") && !html.contains("<eu>"));

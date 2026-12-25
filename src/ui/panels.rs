@@ -5,6 +5,7 @@
 use std::{
     borrow::Cow,
     collections::{BTreeMap, BTreeSet},
+    fmt::Write as _,
 };
 
 use askama::Template;
@@ -12,7 +13,7 @@ use serde_json::Value;
 
 use super::table::Page;
 use super::{
-    chart::{Chart, Kind, Series, clock, number},
+    chart::{Chart, Kind, Series, clock, number, sparkline},
     options::{Jump, Level, Look, Options, Stack, field_name},
 };
 use crate::frame::{Frame, Values};
@@ -67,6 +68,8 @@ pub(super) struct Item<'a> {
     pub(super) level: &'static str,
     pub(super) words: String,
     pub(super) links: Vec<Jump>,
+    /// Line and filled area of the period, when the panel asks for it.
+    pub(super) spark: Option<(String, String)>,
 }
 
 fn item<'a>(series: &'a Series, options: &Options, index: usize) -> Item<'a> {
@@ -91,6 +94,7 @@ fn item<'a>(series: &'a Series, options: &Options, index: usize) -> Item<'a> {
     );
     let raw = value.map(|v| v.to_string()).unwrap_or_default();
     Item {
+        spark: options.look.trend.then(|| sparkline(&values)).flatten(),
         links: options.jumps(&series.name, &raw, &text, &[]),
         name: match &options.name {
             Some(_) => Cow::Owned(options.title(&series.name)),
@@ -113,6 +117,7 @@ fn word<'a>(name: &str, word: &str, options: &Options, index: usize) -> Item<'a>
     };
     let text = mapped.map_or_else(|| word.to_owned(), |m| m.0);
     Item {
+        spark: None,
         links: own.jumps(name, word, &text, &[]),
         name: Cow::Owned(own.title(name)),
         value: None,
@@ -156,6 +161,7 @@ fn items<'a>(series: &'a [Series], options: &Options) -> Vec<Item<'a>> {
                 level: read.level,
                 words: read.words,
                 links: read.links,
+                spark: read.spark,
             }
         })
         .collect();
@@ -189,6 +195,23 @@ pub(super) struct Bar<'a> {
     pub(super) bands: Vec<(String, String, &'static str)>,
     /// Where each threshold begins, written under a gauge.
     pub(super) limits: Vec<String>,
+    /// The filled part of a round gauge and its threshold bands.
+    pub(super) arc: String,
+    pub(super) arc_bands: Vec<(String, &'static str)>,
+    /// (offset, level class, opacity) of the colours a gradient runs through.
+    pub(super) stops: Vec<(String, &'static str, &'static str)>,
+}
+
+/// Part of a half circle, from `from` to `to` in percent of the way from left to right.
+fn arc(radius: f64, from: f64, to: f64) -> String {
+    if to - from <= 0.0 {
+        return String::new();
+    }
+    let point = |percent: f64| {
+        let angle = std::f64::consts::PI * (1.0 - percent / 100.0);
+        format!("{:.4} {:.4}", radius * angle.cos(), -radius * angle.sin())
+    };
+    format!("M{} A{radius} {radius} 0 0 1 {}", point(from), point(to))
 }
 
 pub(super) fn bars<'a>(series: &'a [Series], options: &Options) -> (Vec<Bar<'a>>, String, String) {
@@ -213,9 +236,29 @@ pub(super) fn bars<'a>(series: &'a [Series], options: &Options) -> (Vec<Bar<'a>>
             (pct(left), pct((right - left).max(0.0)), step.level.class())
         })
         .collect();
+    let mut stops: Vec<(String, &'static str, &'static str)> = options
+        .steps
+        .iter()
+        .filter(|_| options.steps.len() > 1)
+        .map(|step| {
+            let at = options.bound(step).map_or(0.0, |v| within(v, min, max));
+            (pct(at), step.level.class(), "1")
+        })
+        .collect();
+    if stops.is_empty() {
+        stops = vec![("0%".into(), "", "0.35"), ("100%".into(), "", "1")];
+    }
+    let percent = |text: &str| text.trim_end_matches('%').parse::<f64>().unwrap_or_default();
+    let arc_bands: Vec<(String, &'static str)> = bands
+        .iter()
+        .map(|(left, width, level)| (arc(1.2, percent(left), percent(left) + percent(width)), *level))
+        .collect();
     let bars = items
         .into_iter()
         .map(|item| Bar {
+            arc: arc(1.0, 0.0, item.value.map_or(0.0, |v| within(v, min, max))),
+            arc_bands: arc_bands.clone(),
+            stops: stops.clone(),
             fill: pct(item.value.map_or(0.0, |v| within(v, min, max))),
             rise: pct(100.0 - item.value.map_or(0.0, |v| within(v, min, max))),
             limits: limits.clone(),
@@ -304,7 +347,78 @@ pub(super) fn slices<'a>(series: &'a [Series], options: &Options, donut: bool) -
         .collect()
 }
 
+/// Most series a histogram counts apart.
+const MAX_SPLIT: usize = 10;
+
+pub(super) struct Part {
+    pub(super) style: usize,
+    pub(super) x: String,
+    pub(super) y: String,
+    pub(super) width: String,
+    pub(super) height: String,
+    pub(super) count: usize,
+}
+
+/// The series of a histogram counted apart, over the same steps: names, and per step its bars.
+fn split(series: &[Series], bins: &[Bin], stacked: bool) -> (Vec<String>, Vec<Vec<Part>>) {
+    let series = &series[..series.len().min(MAX_SPLIT)];
+    let Some(first) = bins.first() else {
+        return (Vec::new(), Vec::new());
+    };
+    let mut counts = vec![vec![0usize; series.len()]; bins.len()];
+    for (s, one) in series.iter().enumerate() {
+        for v in one.points.iter().filter_map(|p| p.1) {
+            if v.is_finite() && v.abs() < 1e300 {
+                counts[(((v - first.start) / first.size) as usize).min(bins.len() - 1)][s] += 1;
+            }
+        }
+    }
+    let top = counts
+        .iter()
+        .map(|row| match stacked {
+            true => row.iter().sum(),
+            false => row.iter().copied().max().unwrap_or(0),
+        })
+        .max()
+        .unwrap_or(0)
+        .max(1) as f64;
+    let slot = 100.0 / bins.len() as f64;
+    let parts = counts
+        .into_iter()
+        .enumerate()
+        .map(|(i, row)| {
+            let mut under = 0.0;
+            row.into_iter()
+                .enumerate()
+                .map(|(s, count)| {
+                    let height = count as f64 / top * 100.0;
+                    let width = slot * 0.92 / if stacked { 1.0 } else { series.len() as f64 };
+                    let left = slot * i as f64 + if stacked { 0.0 } else { width * s as f64 };
+                    let y = 100.0 - height - under;
+                    if stacked {
+                        under += height;
+                    }
+                    Part {
+                        style: s % 4,
+                        x: pct(left),
+                        y: pct(y),
+                        width: pct(width),
+                        height: pct(height),
+                        count,
+                    }
+                })
+                .collect()
+        })
+        .collect();
+    (series.iter().map(|s| s.name.clone()).collect(), parts)
+}
+
 pub(super) struct Bin {
+    /// Where the step begins and how wide it is.
+    start: f64,
+    size: f64,
+    /// The bars of each series, when they are counted apart.
+    pub(super) parts: Vec<Part>,
     pub(super) from: String,
     pub(super) to: String,
     pub(super) count: usize,
@@ -348,6 +462,9 @@ fn buckets(series: &[Series], size: Option<f64>, offset: f64, count: Option<usiz
         .map(|(i, n)| {
             let height = n as f64 / top * 100.0;
             Bin {
+                start: start + size * i as f64,
+                size,
+                parts: Vec::new(),
                 from: number(start + size * i as f64),
                 to: number(start + size * (i + 1) as f64),
                 count: n,
@@ -656,6 +773,12 @@ struct View<'a> {
     max: String,
     slices: Vec<Slice<'a>>,
     bins: Vec<Bin>,
+    /// Names of the series a histogram counts apart.
+    split: Vec<String>,
+    /// Whether a pointer on a slice reads its values.
+    tips: bool,
+    /// Opacity of the bars of a histogram.
+    fill: Option<String>,
     heat: Option<Heat>,
     /// Class of the hue of a heatmap.
     scheme: &'static str,
@@ -704,11 +827,12 @@ pub fn categories(
     mut options: Options,
 ) -> askama::Result<String> {
     let (axis, names) = axis_names(json, frames).unwrap_or(("", &[]));
-    let series = frames
+    let by = json["options"]["colorByField"].as_str().unwrap_or_default();
+    let series: Vec<Series> = frames
         .iter()
         .take(1)
         .flat_map(|f| &f.1.fields)
-        .filter(|f| f.name != axis)
+        .filter(|f| f.name != axis && f.name != by)
         .filter_map(|f| match &f.values {
             Values::Number(values) => Some(Series {
                 name: f.name.clone(),
@@ -724,11 +848,20 @@ pub fn categories(
         Some("percent") => Stack::Percent,
         _ => options.style.stack,
     };
-    let names: Vec<String> = names
+    let mut names: Vec<String> = names
         .iter()
         .take(MAX_COLUMNS)
         .map(|n| n.clone().unwrap_or_else(|| "No name".into()))
         .collect();
+    let colored = frames
+        .first()
+        .and_then(|f| f.1.fields.iter().find(|f| !by.is_empty() && f.name == by));
+    let colors = colored
+        .map(|field| by_field(field, &options, &mut names))
+        .unwrap_or_default();
+    if json["options"]["orientation"] == "horizontal" {
+        return BarRows::new(id, title, unit, &names, &series, &colors, &options).render();
+    }
     let chart = Chart {
         id: id.into(),
         title: title.into(),
@@ -737,7 +870,126 @@ pub fn categories(
         series,
         options,
     };
-    chart.render_categories(&names)
+    chart.render_categories(&names, &colors)
+}
+
+/// The class of each category by the value of another field, which also joins its name, so that
+/// the colour is never the only sign.
+fn by_field(field: &crate::frame::Field, options: &Options, names: &mut [String]) -> Vec<&'static str> {
+    const TONES: [&str; 4] = ["tone-0", "tone-1", "tone-2", "tone-3"];
+    let own = options.field(&field.name, "number", "");
+    let mut seen: Vec<String> = Vec::new();
+    names
+        .iter_mut()
+        .enumerate()
+        .map(|(i, name)| {
+            let (raw, number) = match &field.values {
+                Values::Number(v) => {
+                    let v = v.get(i).copied().flatten();
+                    (v.map(|v| v.to_string()), v)
+                }
+                Values::Text(v) => (v.get(i).cloned().flatten(), None),
+                Values::Bool(v) => (v.get(i).copied().flatten().map(|v| v.to_string()), None),
+                _ => (None, None),
+            };
+            let Some(raw) = raw else { return "" };
+            let mapped = own.map(Some(&raw));
+            let text = match (&mapped, number) {
+                (Some(mapped), _) => mapped.0.clone(),
+                (None, Some(number)) => own.number(number),
+                (None, None) => raw.clone(),
+            };
+            let _ = write!(name, " ({text})");
+            match (mapped.filter(|m| m.1 != Level::Plain), number) {
+                (Some(mapped), _) => mapped.1.class(),
+                (None, Some(number)) => own.level(number).0.class(),
+                (None, None) => {
+                    if !seen.contains(&raw) {
+                        seen.push(raw.clone());
+                    }
+                    TONES[seen.iter().position(|s| *s == raw).unwrap_or_default() % TONES.len()]
+                }
+            }
+        })
+        .collect()
+}
+
+pub(super) struct Segment {
+    style: usize,
+    tone: &'static str,
+    name: String,
+    text: String,
+    x: String,
+    width: String,
+}
+
+/// Horizontal bars by category: one meter per series, or one of stacked parts.
+#[derive(Template)]
+#[template(path = "panel_barrows.html")]
+struct BarRows<'a> {
+    id: &'a str,
+    title: &'a str,
+    unit: &'a str,
+    /// (category, its meters, each a list of segments)
+    rows: Vec<(String, Vec<Vec<Segment>>)>,
+}
+
+impl<'a> BarRows<'a> {
+    fn new(
+        id: &'a str,
+        title: &'a str,
+        unit: &'a str,
+        names: &[String],
+        series: &[Series],
+        colors: &[&'static str],
+        options: &Options,
+    ) -> Self {
+        let value = |s: &Series, i: usize| s.points.get(i).and_then(|p| p.1).filter(|v| v.is_finite());
+        let total = |i: usize| series.iter().filter_map(|s| value(s, i)).map(f64::abs).sum::<f64>();
+        let stack = options.style.stack;
+        let most = (0..names.len())
+            .map(|i| match stack {
+                Stack::None => series
+                    .iter()
+                    .filter_map(|s| value(s, i))
+                    .map(f64::abs)
+                    .fold(0.0, f64::max),
+                _ => total(i),
+            })
+            .fold(0.0, f64::max);
+        let rows = names
+            .iter()
+            .enumerate()
+            .map(|(i, name)| {
+                let scale = match stack {
+                    Stack::Percent => total(i),
+                    _ => most,
+                };
+                let mut under = 0.0;
+                let segments = series.iter().enumerate().map(|(s, one)| {
+                    let own = options.field(&one.name, "number", "");
+                    let v = value(one, i);
+                    let width = v.map_or(0.0, f64::abs) / scale.max(f64::MIN_POSITIVE) * 100.0;
+                    let x = if stack == Stack::None { 0.0 } else { under };
+                    under += width;
+                    Segment {
+                        style: s % 4,
+                        tone: colors.get(i).copied().unwrap_or_default(),
+                        name: own.title(&one.name),
+                        text: v.map_or_else(|| "No data".into(), |v| own.number(v)),
+                        x: pct(x),
+                        width: pct(width),
+                    }
+                });
+                let meters = match stack {
+                    Stack::None => segments.map(|s| vec![s]).collect(),
+                    _ => vec![segments.collect()],
+                };
+                (name.clone(), meters)
+            })
+            .collect();
+        Self { id, title, unit, rows }
+    }
 }
 
 struct PieLegend {
@@ -906,6 +1158,9 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         max: String::new(),
         slices: Vec::new(),
         bins: Vec::new(),
+        split: Vec::new(),
+        tips: !options.style.tooltip_off,
+        fill: None,
         heat: None,
         scheme: "",
         tracks: Vec::new(),
@@ -925,6 +1180,19 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
                 number("bucketOffset").unwrap_or_default(),
                 chosen["bucketCount"].as_u64().map(|c| c as usize),
             );
+            view.fill = (options.style.fill > 0).then(|| format!("{:.2}", f64::from(options.style.fill) / 100.0));
+            if chosen["combine"] != true && panel.series.len() > 1 {
+                let stacked = options.style.stack != Stack::None;
+                let (names, parts) = split(panel.series, &view.bins, stacked);
+                view.split = names;
+                view.bins
+                    .iter_mut()
+                    .zip(parts)
+                    .for_each(|(bin, parts)| bin.parts = parts);
+                if panel.series.len() > MAX_SPLIT {
+                    view.note = Some("Only the first 10 series are counted apart.");
+                }
+            }
         }
         "heatmap" => {
             let chosen = &panel.json["options"];
@@ -1021,10 +1289,77 @@ mod tests {
         for kind in ["gauge", "bargauge"] {
             let json = json!({ "type": kind, "fieldConfig": { "defaults": { "thresholds": { "steps": steps } } } });
             let html = render(json, &[series("api", &[10.0, 90.0])], &[]);
-            for part in ["api", ">90<", "at or above 80", "level-bad", "width=\"90.00%\""] {
+            let filled = match kind {
+                "gauge" => "A1 1 0 0 1 0.9511 -0.3090",
+                _ => "width=\"90.00%\"",
+            };
+            for part in ["api", ">90<", "at or above 80", "level-bad", filled] {
                 assert!(html.contains(part), "{kind} missing {part} in {html}");
             }
         }
+    }
+
+    #[test]
+    fn bar_gauges_take_gradients_sizes_and_sparklines() {
+        let steps = json!([{ "color": "green", "value": null }, { "color": "red", "value": 80 }]);
+        let json = json!({ "type": "bargauge", "fieldConfig": { "defaults": { "thresholds": { "steps": steps } } },
+            "options": { "displayMode": "gradient", "minVizHeight": 40, "sparkline": true } });
+        let html = render(json, &[series("api", &[10.0, 90.0])], &[]);
+        for part in [
+            "<linearGradient id=\"p-g0\"",
+            "offset=\"80.00%\"",
+            "url(#p-g0)",
+            "height=\"40\"",
+            "class=\"spark",
+        ] {
+            assert!(html.contains(part), "missing {part} in {html}");
+        }
+    }
+
+    #[test]
+    fn histograms_count_series_apart_unless_combined() {
+        let data = [series("a", &[1.0, 1.0]), series("b", &[1.0])];
+        let mut json =
+            json!({ "type": "histogram", "fieldConfig": { "defaults": { "custom": { "fillOpacity": 50 } } } });
+        let html = render(json.clone(), &data, &[]);
+        assert!(
+            html.contains("bar s1") && html.contains(">b</th>") && html.contains("fill-opacity=\"0.50\""),
+            "{html}"
+        );
+        json["options"] = json!({ "combine": true });
+        let html = render(json, &data, &[]);
+        assert!(!html.contains("bar s1") && html.contains(">3</td>"), "{html}");
+    }
+
+    #[test]
+    fn bar_charts_lie_flat_turn_names_and_colour_by_a_field() {
+        let frames = vec![(
+            "A".into(),
+            Frame::new(
+                "r",
+                vec![
+                    Field::new("region", Values::Text(vec![Some("eu".into()), Some("us".into())])),
+                    Field::new("load", Values::Number(vec![Some(2.0), Some(4.0)])),
+                    Field::new("tier", Values::Text(vec![Some("gold".into()), Some("tin".into())])),
+                ],
+            ),
+        )];
+        let draw = |json: Value| categories("p0", "t", "", &json, &frames, Options::read(&json)).unwrap();
+        let flat = draw(json!({ "options": { "orientation": "horizontal", "colorByField": "tier" } }));
+        for part in ["eu (gold)", "us (tin)", "tone-1", "width=\"50.00%\""] {
+            assert!(flat.contains(part), "missing {part} in {flat}");
+        }
+        let turned = draw(json!({ "options": { "xTickLabelRotation": -45, "barWidth": 0.5, "groupWidth": 0.6 } }));
+        assert!(
+            turned.contains("rotate(-45)") && turned.contains("width=\"15.00%\""),
+            "{turned}"
+        );
+    }
+
+    #[test]
+    fn pie_slices_answer_a_pointer() {
+        let html = render(json!({ "type": "piechart" }), &[series("a", &[1.0])], &[]);
+        assert!(html.contains("<title>a: 1 (100.0%)</title>"), "{html}");
     }
 
     #[test]

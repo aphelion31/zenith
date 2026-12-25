@@ -1,0 +1,16 @@
+<figure class="zchart">
+  <figcaption><h3 id="{{ id }}-h">{{ title }}</h3>{% if !unit.is_empty() %}<span class="unit">Unit: {{ unit }}</span>{% endif %}</figcaption>
+  <ul class="gauges">
+    {% for (name, meters) in rows %}
+    <li>
+      <p class="reading"><span>{{ name }}</span></p>
+      {% for segments in meters %}
+      <p class="reading">{% for s in segments %}<span class="muted">{{ s.name }}</span> <strong>{{ s.text }}</strong> {% endfor %}</p>
+      <svg class="meter" aria-hidden="true" focusable="false">{% for s in segments %}<rect class="bar s{{ s.style }}{% if !s.tone.is_empty() %} {{ s.tone }}{% endif %}" x="{{ s.x }}" y="0" width="{{ s.width }}" height="100%" />{% endfor %}</svg>
+      {% endfor %}
+    </li>
+    {% else %}
+    <li><p class="nodata">No data for this period</p></li>
+    {% endfor %}
+  </ul>
+</figure>
