@@ -752,3 +752,5 @@ dialog.inspect pre { max-height: 60vh; overflow: auto; white-space: pre-wrap; }
   .editor-bar { grid-column: 1 / -1; }
   .editor-side { position: sticky; top: 5rem; max-height: calc(100dvh - 6rem); overflow: auto; padding-inline: 0.25rem; }
 }
+.track-bar.overview { width: 100%; height: 3rem; }
+.overview .chosen { fill: var(--muted); }

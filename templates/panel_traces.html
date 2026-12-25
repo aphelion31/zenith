@@ -1,13 +1,15 @@
 <figure class="zchart">
   <figcaption><h3 id="{{ id }}-h" translate="no">{{ title }}</h3>{% if !spans.is_empty() %}<span class="unit">{{ spans.len() }} spans, {{ total }} ms</span>{% endif %}</figcaption>
+  {{ above|safe }}
   {% if spans.is_empty() %}<p class="nodata">No trace to draw. Query one trace by its id.</p>{% else %}
   <div class="scroll tall" role="region" aria-labelledby="{{ id }}-h" tabindex="0" data-filter=".spans > li">
     <ol class="spans">
       {% for s in spans %}
-      <li class="depth-{{ s.depth }}">
+      <li class="depth-{{ s.depth }}"{% if let Some((n, _)) = s.nth %} id="{{ id }}-m{{ n }}"{% endif %}>
         <details>
           <summary><span class="span-name" translate="no">{{ s.name }}</span> <span class="muted">{{ s.service }}</span>{% if !s.beside.is_empty() %} <span>{{ s.beside }}</span>{% endif %}{% if s.failed %} <strong class="level-bad">Failed</strong>{% endif %}{% if s.critical %} <em class="muted">Critical path</em>{% endif %}{% if s.matched %} <mark>Matches the filter</mark>{% endif %}</summary>
           <dl class="pairs"><div><dt>Starts after</dt><dd>{{ s.after }} ms</dd></div>{% for (k, v) in s.details %}<div><dt>{{ k }}</dt><dd>{{ v }}</dd></div>{% endfor %}</dl>
+          {% if let Some((n, all)) = s.nth %}<p class="actions">{% if n > 0 %}<a class="link" href="#{{ id }}-m{{ n - 1 }}">Previous match</a>{% endif %}{% if n + 1 < all %} <a class="link" href="#{{ id }}-m{{ n + 1 }}">Next match</a>{% endif %}</p>{% endif %}
           {% if !s.links.is_empty() %}<p class="actions">{% for l in s.links %}<a class="link" href="{{ l.url }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ l.title }}</a>{% endfor %}</p>{% endif %}
         </details>
         <svg class="track-bar thin" aria-hidden="true" focusable="false"><rect class="bar s{{ s.style }}" x="{{ s.x }}" y="0" width="{{ s.width }}" height="100%" /></svg>

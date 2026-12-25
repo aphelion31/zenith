@@ -3114,3 +3114,40 @@ Most connections at once	Höchstzahl gleichzeitiger Verbindungen
 Seconds to wait for a connection	Sekunden Wartezeit auf eine Verbindung
 Certificate authority, PEM	Zertifizierungsstelle, PEM
 Client certificate	Client-Zertifikat
+Inspect this run	Diesen Lauf untersuchen
+Inspect a run | Zenith	Lauf untersuchen | Zenith
+Inspect a run	Lauf untersuchen
+Time of the run	Dauer des Laufs
+Frames	Frames
+{} frames, {} rows	{} Frames, {} Zeilen
+Errors	Fehler
+The run had no errors.	Der Lauf hatte keine Fehler.
+Raw request	Rohanfrage
+Raw answer	Rohantwort
+Panel data	Panel-Daten
+Data	Daten
+CSV for Excel	CSV für Excel
+Only the first 1000 rows are shown, the file holds them all.	Nur die ersten 1000 Zeilen werden angezeigt, die Datei enthält alle.
+Started {}, took {} ms, {} spans	Start {}, Dauer {} ms, {} Spans
+Overview of the trace	Übersicht des Traces
+Service	Dienst
+Span name	Span-Name
+From, ms	Von, ms
+To, ms	Bis, ms
+Only matches	Nur Treffer
+Filter spans	Spans filtern
+Node graph of the trace	Knotengraph des Traces
+Service graph	Dienstgraph
+Previous match	Vorheriger Treffer
+Next match	Nächster Treffer
+Show values as stored	Werte wie gespeichert zeigen
+Show formatted values	Formatierte Werte zeigen
+Show each frame apart	Jeden Frame einzeln zeigen
+Join series by time	Reihen nach Zeit verbinden
+Panel data as JSON	Panel-Daten als JSON
+Data frames as JSON	Data Frames als JSON
+Trace as Jaeger	Trace als Jaeger
+Trace as Zipkin	Trace als Zipkin
+Trace as OTLP	Trace als OTLP
+Log lines as text	Logzeilen als Text
+Joined by time	Nach Zeit verbunden

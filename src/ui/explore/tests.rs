@@ -503,3 +503,98 @@ async fn unstarred_queries_go_after_two_weeks(pool: PgPool) {
         .unwrap();
     assert_eq!(left, ["2", "3"]);
 }
+
+/// A run of the test trace, as the address of the trace view says it.
+const TRACE: &str = "panes=%7B%22left%22%3A%7B%22datasource%22%3A%22demo%22%2C%22queries%22%3A%5B%7B%22refId%22%3A%22A%22%2C%22scenarioId%22%3A%22trace%22%2C%22spanCount%22%3A5%7D%5D%2C%22view%22%3A%22trace%22%7D%7D";
+
+async fn demo(pool: &PgPool) {
+    let body = json!({ "name": "Demo", "uid": "demo", "type": "testdata" });
+    assert_eq!(call(pool, "POST", "/api/datasources", ADMIN, Some(body)).await.0, 200);
+}
+
+async fn read(pool: &PgPool, path: &str) -> String {
+    let (status, _, body) = send(pool, "superadmin", path, None).await;
+    assert_eq!(status, 200, "{path}: {body}");
+    body
+}
+
+#[sqlx::test]
+async fn the_inspector_shows_statistics_requests_json_tables_and_files(pool: PgPool) {
+    demo(&pool).await;
+    let html = read(&pool, "/explore?source=demo&q=1%2C2%2C3&view=table").await;
+    assert!(html.contains("Inspect this run"), "{html}");
+    let at = "/explore/inspect?source=demo&q=1%2C2%2C3&view=table";
+    let html = read(&pool, at).await;
+    // statistics of the run, raw request and answer, data as JSON, errors of the run
+    for part in [
+        "Time of the run",
+        "Raw request",
+        "Raw answer",
+        "Panel data",
+        "The run had no errors.",
+        "stringInput",
+    ] {
+        assert!(html.contains(part), "{part}: {html}");
+    }
+    // data as a table frame by frame, series joined by time, formatted values on and off
+    assert!(html.contains("<table class=\"table\">") && html.contains("Show values as stored"));
+    assert!(read(&pool, &format!("{at}&join=1")).await.contains("Joined by time"));
+    assert!(
+        read(&pool, &format!("{at}&raw=1"))
+            .await
+            .contains("Show formatted values")
+    );
+    // CSV file, also for Excel
+    let plain = read(&pool, &format!("{at}&file=csv&frame=0")).await;
+    let excel = read(&pool, &format!("{at}&file=csv&frame=joined&excel=1")).await;
+    assert!(
+        !plain.starts_with('\u{feff}') && excel.starts_with('\u{feff}'),
+        "{plain} {excel}"
+    );
+    assert!(read(&pool, &format!("{at}&file=frames")).await.contains("\"schema\""));
+    // log lines as a text file
+    let logs = read(&pool, "/explore/inspect?source=demo&view=logs&q=1").await;
+    assert!(logs.contains("Log lines as text"), "{logs}");
+}
+
+#[sqlx::test]
+async fn a_trace_has_a_header_overview_filters_matches_graphs_and_files(pool: PgPool) {
+    demo(&pool).await;
+    let html = read(&pool, &format!("/explore?{TRACE}")).await;
+    // header with name, start, duration, services; overview; node graph; service graph
+    for part in [
+        "Started ",
+        "Overview of the trace",
+        "Filter spans",
+        "Node graph of the trace",
+        "Service graph",
+    ] {
+        assert!(html.contains(part), "{part}: {html}");
+    }
+    // span filters on the page, previous and next match, a chosen part of the trace
+    let html = read(&pool, &format!("/explore?{TRACE}&span_text=a&span_from0=0")).await;
+    assert!(html.contains("class=\"chosen\""), "{html}");
+    let html = read(&pool, &format!("/explore?{TRACE}&span_name0=zz-none&span_only0=1")).await;
+    assert!(
+        html.contains("No trace to draw") || !html.contains("<ol class=\"spans\">"),
+        "{html}"
+    );
+    // trace as a file
+    let at = format!("/explore/inspect?{TRACE}");
+    assert!(read(&pool, &at).await.contains("Trace as Jaeger"));
+    assert!(
+        read(&pool, &format!("{at}&file=jaeger"))
+            .await
+            .contains("\"processes\"")
+    );
+    assert!(
+        read(&pool, &format!("{at}&file=zipkin"))
+            .await
+            .contains("\"localEndpoint\"")
+    );
+    assert!(
+        read(&pool, &format!("{at}&file=otlp"))
+            .await
+            .contains("\"resourceSpans\"")
+    );
+}

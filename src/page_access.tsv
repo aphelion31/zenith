@@ -169,6 +169,7 @@ GET	/explore	member
 POST	/explore	member
 GET	/explore/download	member
 GET	/explore/history	member
+GET	/explore/inspect	member
 POST	/explore/history	member
 GET	/explore/logs	member
 GET	/explore/logs/settings	member
