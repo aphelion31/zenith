@@ -2947,3 +2947,36 @@ Resource tags, one name=value a line	资源标签，每行一个 名称=值
 Logs Insights	Logs Insights
 PPL	PPL
 PromQL	PromQL
+Simulation	模拟
+Wave: labels, such as host=web	波形：标签，例如 host=web
+Node graph: nodes	节点图：节点数
+Node graph: shape	节点图：形状
+The shop	商店
+Random tree	随机树
+Random links	随机连线
+Larger random tree	更大的随机树
+With every column	包含所有列
+Node graph: random seed	节点图：随机种子
+Exemplars: label names	示例数据点：标签名称
+US states: shape	美国各州：形状
+A series for each state	每个州一个序列
+One wide table over time	一张按时间的宽表
+A row for each state	每个州一行
+A column for each state	每个州一列
+A labelled column for each state	每个州一个带标签的列
+Flaky: wait, such as 1s	不稳定：等待时间，例如 1s
+Flaky: wait varies by percent	不稳定：等待时间浮动百分比
+Flaky: status of the error	不稳定：错误状态码
+Live: channel, such as random-2s-stream	实时：频道，例如 random-2s-stream
+Streaming: what arrives	流式：到达的内容
+Signal	信号
+Streaming: milliseconds between readings	流式：读数间隔（毫秒）
+Streaming: largest step	流式：最大步长
+Streaming: noise	流式：噪声
+Streaming: bands around the signal	流式：信号周围的区间带
+Simulation: what	模拟：对象
+Flight	飞行
+Sine wave	正弦波
+Tank	储罐
+Simulation: readings a second	模拟：每秒读数
+Simulation: settings, one name=value a line	模拟：设置，每行一个 名称=值

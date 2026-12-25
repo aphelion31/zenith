@@ -2947,3 +2947,36 @@ Resource tags, one name=value a line	リソースタグ（1 行に 名前=値）
 Logs Insights	Logs Insights
 PPL	PPL
 PromQL	PromQL
+Simulation	シミュレーション
+Wave: labels, such as host=web	波形: ラベル（例: host=web）
+Node graph: nodes	ノードグラフ: ノード数
+Node graph: shape	ノードグラフ: 形
+The shop	ショップ
+Random tree	ランダムな木
+Random links	ランダムなリンク
+Larger random tree	大きめのランダムな木
+With every column	すべての列あり
+Node graph: random seed	ノードグラフ: 乱数シード
+Exemplars: label names	エグゼンプラー: ラベル名
+US states: shape	米国の州: 形
+A series for each state	州ごとに 1 系列
+One wide table over time	時系列の横長テーブル 1 つ
+A row for each state	州ごとに 1 行
+A column for each state	州ごとに 1 列
+A labelled column for each state	州ごとにラベル付きの 1 列
+Flaky: wait, such as 1s	不安定: 待ち時間（例: 1s）
+Flaky: wait varies by percent	不安定: 待ち時間の変動（パーセント）
+Flaky: status of the error	不安定: エラーのステータス
+Live: channel, such as random-2s-stream	ライブ: チャンネル（例: random-2s-stream）
+Streaming: what arrives	ストリーミング: 届くもの
+Signal	信号
+Streaming: milliseconds between readings	ストリーミング: 読み取り間隔（ミリ秒）
+Streaming: largest step	ストリーミング: 最大の変化幅
+Streaming: noise	ストリーミング: ノイズ
+Streaming: bands around the signal	ストリーミング: 信号の周りの帯
+Simulation: what	シミュレーション: 対象
+Flight	フライト
+Sine wave	正弦波
+Tank	タンク
+Simulation: readings a second	シミュレーション: 1 秒あたりの読み取り数
+Simulation: settings, one name=value a line	シミュレーション: 設定（1 行に 名前=値）

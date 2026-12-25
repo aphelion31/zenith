@@ -3114,3 +3114,36 @@ Resource tags, one name=value a line	Tag sumber daya, satu nama=nilai per baris
 Logs Insights	Logs Insights
 PPL	PPL
 PromQL	PromQL
+Simulation	Simulasi
+Wave: labels, such as host=web	Gelombang: label, misalnya host=web
+Node graph: nodes	Graf simpul: simpul
+Node graph: shape	Graf simpul: bentuk
+The shop	Toko
+Random tree	Pohon acak
+Random links	Tautan acak
+Larger random tree	Pohon acak lebih besar
+With every column	Dengan semua kolom
+Node graph: random seed	Graf simpul: benih acak
+Exemplars: label names	Eksemplar: nama label
+US states: shape	Negara bagian AS: bentuk
+A series for each state	Satu deret per negara bagian
+One wide table over time	Satu tabel lebar sepanjang waktu
+A row for each state	Satu baris per negara bagian
+A column for each state	Satu kolom per negara bagian
+A labelled column for each state	Satu kolom berlabel per negara bagian
+Flaky: wait, such as 1s	Tidak stabil: tunggu, misalnya 1s
+Flaky: wait varies by percent	Tidak stabil: variasi tunggu dalam persen
+Flaky: status of the error	Tidak stabil: status galat
+Live: channel, such as random-2s-stream	Langsung: kanal, misalnya random-2s-stream
+Streaming: what arrives	Aliran: yang tiba
+Signal	Sinyal
+Streaming: milliseconds between readings	Aliran: milidetik antar bacaan
+Streaming: largest step	Aliran: langkah terbesar
+Streaming: noise	Aliran: derau
+Streaming: bands around the signal	Aliran: pita di sekitar sinyal
+Simulation: what	Simulasi: apa
+Flight	Penerbangan
+Sine wave	Gelombang sinus
+Tank	Tangki
+Simulation: readings a second	Simulasi: bacaan per detik
+Simulation: settings, one name=value a line	Simulasi: pengaturan, satu nama=nilai per baris

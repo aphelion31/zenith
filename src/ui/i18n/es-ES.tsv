@@ -2955,3 +2955,36 @@ Resource tags, one name=value a line	Etiquetas de recurso, un nombre=valor por l
 Logs Insights	Logs Insights
 PPL	PPL
 PromQL	PromQL
+Simulation	Simulación
+Wave: labels, such as host=web	Onda: etiquetas, como host=web
+Node graph: nodes	Grafo de nodos: nodos
+Node graph: shape	Grafo de nodos: forma
+The shop	La tienda
+Random tree	Árbol aleatorio
+Random links	Enlaces aleatorios
+Larger random tree	Árbol aleatorio más grande
+With every column	Con todas las columnas
+Node graph: random seed	Grafo de nodos: semilla aleatoria
+Exemplars: label names	Ejemplares: nombres de etiquetas
+US states: shape	Estados de EE. UU.: forma
+A series for each state	Una serie por estado
+One wide table over time	Una tabla ancha en el tiempo
+A row for each state	Una fila por estado
+A column for each state	Una columna por estado
+A labelled column for each state	Una columna etiquetada por estado
+Flaky: wait, such as 1s	Inestable: espera, como 1s
+Flaky: wait varies by percent	Inestable: la espera varía en porcentaje
+Flaky: status of the error	Inestable: estado del error
+Live: channel, such as random-2s-stream	En directo: canal, como random-2s-stream
+Streaming: what arrives	Streaming: qué llega
+Signal	Señal
+Streaming: milliseconds between readings	Streaming: milisegundos entre lecturas
+Streaming: largest step	Streaming: paso máximo
+Streaming: noise	Streaming: ruido
+Streaming: bands around the signal	Streaming: bandas alrededor de la señal
+Simulation: what	Simulación: qué
+Flight	Vuelo
+Sine wave	Onda sinusoidal
+Tank	Depósito
+Simulation: readings a second	Simulación: lecturas por segundo
+Simulation: settings, one name=value a line	Simulación: ajustes, un nombre=valor por línea

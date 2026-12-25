@@ -339,96 +339,96 @@ parca	queryType=profile	todo	box exists, test pending
 parca	queryType=metrics	todo	box exists, test pending
 parca	groupBy	todo	box exists, test pending
 parca	limit	todo	box exists, test pending
-testdata	scenarioId=annotations	todo	box exists, test pending
-testdata	scenarioId=arrow	todo	no box
-testdata	scenarioId=csv_content	todo	box exists, test pending
-testdata	scenarioId=csv_file	todo	box exists, test pending
-testdata	scenarioId=csv_metric_values	todo	box exists, test pending
-testdata	scenarioId=datapoints_outside_range	todo	box exists, test pending
-testdata	scenarioId=exponential_heatmap_bucket_data	todo	box exists, test pending
-testdata	scenarioId=flame_graph	todo	box exists, test pending
-testdata	scenarioId=grafana_api	todo	no box
-testdata	scenarioId=linear_heatmap_bucket_data	todo	box exists, test pending
-testdata	scenarioId=live	todo	box exists, test pending
-testdata	scenarioId=logs	todo	box exists, test pending
-testdata	scenarioId=manual_entry	todo	box exists, test pending
-testdata	scenarioId=no_data_points	todo	box exists, test pending
-testdata	scenarioId=node_graph	todo	box exists, test pending
-testdata	scenarioId=predictable_csv_wave	todo	box exists, test pending
-testdata	scenarioId=predictable_pulse	todo	box exists, test pending
-testdata	scenarioId=query_meta	todo	no box
-testdata	scenarioId=random_walk	todo	box exists, test pending
-testdata	scenarioId=random_walk_table	todo	box exists, test pending
-testdata	scenarioId=random_walk_with_error	todo	box exists, test pending
-testdata	scenarioId=raw_frame	todo	box exists, test pending
-testdata	scenarioId=server_error_500	todo	box exists, test pending
-testdata	scenarioId=simulation	todo	no box
-testdata	scenarioId=steps	todo	box exists, test pending
-testdata	scenarioId=slow_query	todo	box exists, test pending
-testdata	scenarioId=flaky_query	todo	box exists, test pending
-testdata	scenarioId=streaming_client	todo	box exists, test pending
-testdata	scenarioId=table_static	todo	box exists, test pending
-testdata	scenarioId=trace	todo	box exists, test pending
-testdata	scenarioId=usa	todo	box exists, test pending
-testdata	scenarioId=variables-query	todo	box exists, test pending
-testdata	scenarioId=error_with_source	todo	box exists, test pending
-testdata	scenarioId=errors_and_notices	todo	box exists, test pending
-testdata	scenarioId=exemplars	todo	box exists, test pending
-testdata	stringInput	todo	box exists, test pending
-testdata	alias	todo	box exists, test pending
-testdata	labels	todo	box exists, test pending
-testdata	seriesCount	todo	box exists, test pending
-testdata	startValue	todo	box exists, test pending
-testdata	spread	todo	box exists, test pending
-testdata	noise	todo	box exists, test pending
-testdata	min	todo	box exists, test pending
-testdata	max	todo	box exists, test pending
-testdata	dropPercent	todo	box exists, test pending
-testdata	csvContent	todo	box exists, test pending
-testdata	csvFileName=sales.csv	todo	box exists, test pending
-testdata	points	todo	no box
-testdata	pointsText	todo	box exists, test pending
-testdata	pulseWave.timeStep	todo	box exists, test pending
-testdata	pulseWave.onCount	todo	box exists, test pending
-testdata	pulseWave.offCount	todo	box exists, test pending
-testdata	pulseWave.onValue	todo	box exists, test pending
-testdata	pulseWave.offValue	todo	box exists, test pending
-testdata	csvWave.0.valuesCSV	todo	box exists, test pending
-testdata	csvWave.0.timeStep	todo	box exists, test pending
-testdata	csvWave.0.name	todo	box exists, test pending
-testdata	csvWave.0.labels	todo	no box
-testdata	lines	todo	box exists, test pending
-testdata	levelColumn	todo	box exists, test pending
-testdata	nodes.count	todo	box exists, test pending
-testdata	nodes.seed	todo	no box
-testdata	nodes.type	todo	no box
-testdata	spanCount	todo	box exists, test pending
-testdata	exemplarCount	todo	box exists, test pending
-testdata	exemplarLabels	todo	no box
-testdata	usa.states	todo	box exists, test pending
-testdata	usa.fields	todo	box exists, test pending
-testdata	usa.period	todo	box exists, test pending
-testdata	usa.mode	todo	no box
-testdata	rawFrameContent	todo	box exists, test pending
-testdata	errorMessage	todo	box exists, test pending
-testdata	errorProbability	todo	box exists, test pending
-testdata	errorSource=downstream	todo	box exists, test pending
-testdata	errorType	todo	no box
-testdata	errorStatusCode	todo	no box
-testdata	queryDelay	todo	no box
-testdata	queryDelayVariability	todo	no box
-testdata	flamegraphDiff	todo	no box
-testdata	channel	todo	no box
-testdata	stream.type	todo	no box
-testdata	stream.speed	todo	no box
-testdata	stream.spread	todo	no box
-testdata	stream.noise	todo	no box
-testdata	stream.bands	todo	no box
-testdata	stream.url	todo	no box
-testdata	sim.key.type	todo	no box
-testdata	sim.key.tick	todo	no box
-testdata	sim.config	todo	no box
-testdata	sim.stream	todo	no box
+testdata	scenarioId	done		"annotations"	{}
+testdata	scenarioId=arrow	todo	an Arrow frame typed as base64
+testdata	scenarioId	done		"csv_content"	{}
+testdata	scenarioId	done		"csv_file"	{}
+testdata	scenarioId	done		"csv_metric_values"	{}
+testdata	scenarioId	done		"datapoints_outside_range"	{}
+testdata	scenarioId	done		"exponential_heatmap_bucket_data"	{}
+testdata	scenarioId	done		"flame_graph"	{}
+testdata	scenarioId=grafana_api	todo	answers from the server own API
+testdata	scenarioId	done		"linear_heatmap_bucket_data"	{}
+testdata	scenarioId	done		"live"	{"scenarioId":"no_data_points"}
+testdata	scenarioId	done		"logs"	{}
+testdata	scenarioId	done		"manual_entry"	{}
+testdata	scenarioId	done		"no_data_points"	{}
+testdata	scenarioId	done		"node_graph"	{}
+testdata	scenarioId	done		"predictable_csv_wave"	{}
+testdata	scenarioId	done		"predictable_pulse"	{}
+testdata	scenarioId=query_meta	todo	answers who asked
+testdata	scenarioId	done		"random_walk"	{"scenarioId":"no_data_points"}
+testdata	scenarioId	done		"random_walk_table"	{}
+testdata	scenarioId	done		"random_walk_with_error"	{}
+testdata	scenarioId	done		"raw_frame"	{}
+testdata	scenarioId	done		"server_error_500"	{}
+testdata	scenarioId	done		"simulation"	{}
+testdata	scenarioId	done		"steps"	{}
+testdata	scenarioId	done		"slow_query"	{"scenarioId":"no_data_points"}
+testdata	scenarioId	done		"flaky_query"	{"scenarioId":"no_data_points","errorProbability":0}
+testdata	scenarioId	done		"streaming_client"	{}
+testdata	scenarioId	done		"table_static"	{}
+testdata	scenarioId	done		"trace"	{}
+testdata	scenarioId	done		"usa"	{}
+testdata	scenarioId	done		"variables-query"	{}
+testdata	scenarioId	done		"error_with_source"	{}
+testdata	scenarioId	done		"errors_and_notices"	{}
+testdata	scenarioId	done		"exemplars"	{}
+testdata	stringInput	done		"1,2,3"	{"scenarioId":"csv_metric_values"}
+testdata	alias	done		"x"	{}
+testdata	labels	done		"host=a"	{}
+testdata	seriesCount	done		2	{}
+testdata	startValue	done		9	{}
+testdata	spread	done		9	{}
+testdata	noise	done		9	{}
+testdata	min	done		90	{}
+testdata	max	done		9	{}
+testdata	dropPercent	done		100	{}
+testdata	csvContent	done		"a,b\n1,2\n"	{"scenarioId":"csv_content","csvContent":"a\n1\n"}
+testdata	csvFileName	done		"sales.csv"	{"scenarioId":"csv_file"}
+testdata	points	n/a	the list form dashboards store; it is read as it is, and the Points box writes pointsText beside it
+testdata	pointsText	done		"1700000000000,4"	{"scenarioId":"manual_entry"}
+testdata	pulseWave.timeStep	done		120	{"scenarioId":"predictable_pulse"}
+testdata	pulseWave.onCount	done		5	{"scenarioId":"predictable_pulse"}
+testdata	pulseWave.offCount	done		5	{"scenarioId":"predictable_pulse"}
+testdata	pulseWave.onValue	done		9	{"scenarioId":"predictable_pulse"}
+testdata	pulseWave.offValue	done		9	{"scenarioId":"predictable_pulse"}
+testdata	csvWave.0.valuesCSV	done		"5,6"	{"scenarioId":"predictable_csv_wave"}
+testdata	csvWave.0.timeStep	done		120	{"scenarioId":"predictable_csv_wave"}
+testdata	csvWave.0.name	done		"w"	{"scenarioId":"predictable_csv_wave"}
+testdata	csvWave.0.labels	done		"host=a"	{"scenarioId":"predictable_csv_wave"}
+testdata	lines	done		3	{"scenarioId":"logs"}
+testdata	levelColumn	done		true	{"scenarioId":"logs"}
+testdata	nodes.count	done		3	{"scenarioId":"node_graph"}
+testdata	nodes.seed	done		7	{"scenarioId":"node_graph","nodes":{"type":"random"}}
+testdata	nodes.type	done		"feature_showcase"	{"scenarioId":"node_graph"}
+testdata	spanCount	done		3	{"scenarioId":"trace"}
+testdata	exemplarCount	done		3	{"scenarioId":"exemplars"}
+testdata	exemplarLabels	done		["pod"]	{"scenarioId":"exemplars","startValue":1}
+testdata	usa.states	done		["TX"]	{"scenarioId":"usa","usa":{"states":["CA","NY"],"fields":["foo"]}}
+testdata	usa.fields	done		["bar"]	{"scenarioId":"usa","usa":{"states":["CA","NY"],"fields":["foo"]}}
+testdata	usa.period	done		"2h"	{"scenarioId":"usa","usa":{"states":["CA","NY"],"fields":["foo"]}}
+testdata	usa.mode	done		"values-as-rows"	{"scenarioId":"usa","startValue":1,"spread":0,"usa":{"states":["CA"]}}
+testdata	rawFrameContent	done		"[{\"schema\":{\"fields\":[{\"name\":\"a\",\"type\":\"number\"}]},\"data\":{\"values\":[[1]]}}]"	{"scenarioId":"raw_frame","rawFrameContent":"[]"}
+testdata	errorMessage	done		"boom"	{"scenarioId":"flaky_query","errorProbability":100}
+testdata	errorProbability	done		0	{"scenarioId":"flaky_query","errorProbability":100}
+testdata	errorSource	done		"downstream"	{"scenarioId":"error_with_source"}
+testdata	errorType	n/a	makes Grafana's own page or plugin process crash on purpose, a server rendered page has neither
+testdata	errorStatusCode	done		503	{"scenarioId":"flaky_query","errorProbability":100}
+testdata	queryDelay	done		"soon"	{"scenarioId":"flaky_query","errorProbability":100}
+testdata	queryDelayVariability	todo	built, a random change of the wait that no answer shows
+testdata	flamegraphDiff	todo	the flame graph cannot draw a comparison yet
+testdata	channel	done		"random-labeled-stream"	{"scenarioId":"live","startValue":1,"spread":0}
+testdata	stream.type	done		"logs"	{"scenarioId":"streaming_client"}
+testdata	stream.speed	done		5000	{"scenarioId":"streaming_client"}
+testdata	stream.spread	done		9	{"scenarioId":"streaming_client"}
+testdata	stream.noise	done		9	{"scenarioId":"streaming_client"}
+testdata	stream.bands	done		1	{"scenarioId":"streaming_client"}
+testdata	stream.url	n/a	the browser reads that address itself, a server reading any typed address would let editors reach its network
+testdata	sim.key.type	done		"sine"	{"scenarioId":"simulation"}
+testdata	sim.key.tick	done		0.1	{"scenarioId":"simulation"}
+testdata	sim.config	done		{"altitude": "9"}	{"scenarioId":"simulation"}
+testdata	sim.stream	todo	live push of a simulation
 graphite	target	todo	box exists, test pending
 graphite	targetFull	todo	no box
 graphite	queryType	todo	no box

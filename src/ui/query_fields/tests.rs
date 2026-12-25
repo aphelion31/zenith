@@ -174,6 +174,8 @@ fn plain_query(source: &str) -> Value {
             "sloQuery": { "projectName": "p", "serviceId": "s", "sloId": "o", "selectorName": "select_slo_health" } }),
         "cloudwatch" => json!({ "intervalMs": 60000, "namespace": "AWS/EC2", "metricName": "CPU",
             "expression": "fields @message | $__source", "promqlExpression": "up", "sqlExpression": "SELECT 1" }),
+        // No randomness, so that only the field can change the answer.
+        "testdata" => json!({ "startValue": 50, "spread": 0, "maxDataPoints": 5 }),
         other => panic!("no query for {other}"),
     }
 }
