@@ -280,7 +280,7 @@ elasticsearch	metrics.0.settings.metrics	done		["w"]	{"metrics":[{"id":"1","type
 loki	expr	done		"{app=\"b\"}"	{}
 loki	legendFormat	done		"{{job}}"	{"expr":"count_over_time({a=\"b\"}[1m])"}
 loki	queryType	done		"instant"	{}
-loki	queryType=stream	todo	live tail
+loki	queryType	done	server side: newest lines, 100 unless said; no page follows it yet	"stream"	{}
 loki	maxLines	done		7	{}
 loki	direction	done		"forward"	{}
 loki	direction=scan	n/a	windows of a log range are already read newest first until there are enough lines
