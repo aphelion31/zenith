@@ -602,11 +602,18 @@ struct Found {
     matched: Vec<(usize, Vec<String>)>,
 }
 
+/// A series name without the ref id it carries when two queries name a series alike.
+pub(super) fn bare(name: &str) -> &str {
+    let split = name.split_once(": ");
+    // A label such as `note=a: b` is not a ref id.
+    split.filter(|p| !p.0.contains('=')).map_or(name, |p| p.1)
+}
+
 /// `${name}` replaced once by what `vars` knows, so that a value is never read as a template.
 fn fill(template: &str, vars: &[(&str, &str)], escape: impl Fn(&str) -> String) -> String {
     let labels = vars.iter().find(|v| v.0 == "__series.name").map_or("", |v| v.1);
     // ponytail: labels are read back from the series name, a value holding ", " is cut there.
-    let labels = labels.split_once(": ").map_or(labels, |p| p.1);
+    let labels = bare(labels);
     let mut out = String::new();
     let mut rest = template;
     while let Some((before, after)) = rest.split_once("${")
@@ -804,8 +811,7 @@ impl Options {
         if wanted.is_empty() {
             return true;
         }
-        let bare = name.split_once(": ").map_or(name, |p| p.1);
-        regex(wanted).is_some_and(|p| p.is_match(name) || p.is_match(bare))
+        regex(wanted).is_some_and(|p| p.is_match(name) || p.is_match(bare(name)))
     }
 
     /// The same options knowing the values they stand next to, for thresholds in percent and
@@ -874,6 +880,8 @@ impl Options {
             ("__field.name", field),
             ("__series.name", field),
         ];
+        let shown = self.title(field);
+        vars.push(("__field.displayName", shown.as_str()));
         vars.extend(more.iter().map(|(k, v)| (k.as_str(), v.as_str())));
         let root = |path: &str| format!("{}{path}", self.found.root.as_deref().unwrap_or_default());
         self.links
@@ -1006,7 +1014,7 @@ fn regex(pattern: &str) -> Option<Regex> {
 /// Whether an override speaks about this field.
 fn matches_field(matcher: &Value, name: &str, kind: &str, ref_id: &str) -> bool {
     let subject = matchers::Subject {
-        names: [name, name],
+        names: [name, bare(name)],
         kind,
         ref_id,
         ..Default::default()

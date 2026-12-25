@@ -81,6 +81,8 @@ pub(super) struct Item<'a> {
     pub(super) links: Vec<Jump>,
     /// Line and filled area of the period, when the panel asks for it.
     pub(super) spark: Option<(String, String)>,
+    /// The scale bounds of its own field, from an override or from data.
+    bounds: (Option<f64>, Option<f64>),
 }
 
 fn item<'a>(series: &'a Series, options: &Options, index: usize) -> Item<'a> {
@@ -105,7 +107,10 @@ fn item<'a>(series: &'a Series, options: &Options, index: usize) -> Item<'a> {
     );
     let raw = value.map(|v| v.to_string()).unwrap_or_default();
     Item {
-        spark: options.look.trend.then(|| sparkline(&values)).flatten(),
+        bounds: (options.min, options.max),
+        spark: (options.look.trend && series.row_of.is_none())
+            .then(|| sparkline(&values))
+            .flatten(),
         links: options.jumps(&series.name, &raw, &text, &[]),
         name: match &options.name {
             Some(_) => Cow::Owned(options.title(&series.name)),
@@ -128,6 +133,7 @@ fn word<'a>(name: &str, word: &str, options: &Options, index: usize) -> Item<'a>
     };
     let text = mapped.map_or_else(|| word.to_owned(), |m| m.0);
     Item {
+        bounds: (None, None),
         spark: None,
         links: own.jumps(name, word, &text, &[]),
         name: Cow::Owned(own.title(name)),
@@ -145,12 +151,17 @@ fn values(series: &[Series]) -> impl Iterator<Item = f64> {
 
 /// The items of a panel: one per series, or one per reading when it lists all values.
 fn items<'a>(series: &'a [Series], options: &Options) -> Vec<Item<'a>> {
-    let limit = options.look.limit.unwrap_or(MAX_ITEMS).min(MAX_ITEMS);
+    let unset = if options.look.all_values {
+        super::chart::ALL_VALUES
+    } else {
+        MAX_ITEMS
+    };
+    let limit = options.look.limit.unwrap_or(unset).min(MAX_ITEMS);
     let texts = options.texts().iter().enumerate();
     let texts = texts.map(|(i, (name, text))| word(name, text, options, i));
     let series = series
         .iter()
-        .filter(|s| options.picks(&s.name) && !options.field(&s.name, "number", "").hidden);
+        .filter(|s| options.picks(s.column()) && !options.field(&s.name, "number", "").hidden);
     if !options.look.all_values {
         let numbers = series.enumerate().map(|(i, s)| item(s, options, i));
         return numbers.chain(texts).take(limit).collect();
@@ -161,6 +172,7 @@ fn items<'a>(series: &'a [Series], options: &Options) -> Vec<Item<'a>> {
         .enumerate()
         .map(|(i, (s, point))| {
             let one = Series {
+                row_of: s.row_of.clone(),
                 // The only value of a series goes by its name, further ones by their time too.
                 name: match s.points.len() {
                     1 => s.name.clone(),
@@ -177,6 +189,7 @@ fn items<'a>(series: &'a [Series], options: &Options) -> Vec<Item<'a>> {
                 words: read.words,
                 links: read.links,
                 spark: read.spark,
+                bounds: read.bounds,
             }
         })
         .collect();
@@ -239,6 +252,13 @@ pub(super) fn bars<'a>(series: &'a [Series], options: &Options) -> (Vec<Bar<'a>>
     let options = &*options.spanned(values(series));
     let items = items(series, options);
     let (min, max) = bounds(&items, options);
+    let span = move |item: &Item| {
+        let (low, high) = (item.bounds.0.unwrap_or(min), item.bounds.1.unwrap_or(max));
+        (low, if high > low { high } else { low + 1.0 })
+    };
+    // The scale written under the panel is that of its values when they all share one.
+    let shared = items.first().map(span).filter(|s| items.iter().all(|i| span(i) == *s));
+    let (min, max) = shared.unwrap_or((min, max));
     let limits: Vec<String> = options
         .steps
         .iter()
@@ -276,29 +296,33 @@ pub(super) fn bars<'a>(series: &'a [Series], options: &Options) -> (Vec<Bar<'a>>
         .collect();
     let bars = items
         .into_iter()
-        .map(|item| Bar {
-            arc: {
-                let at = item.value.map(|v| within(v, min, max));
-                let from = options.look.neutral.map_or(0.0, |n| within(n, min, max));
-                at.map_or_else(String::new, |at| arc(1.0, from.min(at), from.max(at)))
-            },
-            dot: item.value.filter(|_| options.look.marker).map(|v| {
-                let angle = std::f64::consts::PI * (1.0 - within(v, min, max) / 100.0);
-                (format!("{:.4}", angle.cos()), format!("{:.4}", -angle.sin()))
-            }),
-            cuts: options.look.pieces.map(|(count, spacing)| {
-                let piece = 100.0 / f64::from(count);
-                let gap = piece * spacing * 0.5;
-                format!("{gap:.3} {:.3}", piece - gap)
-            }),
-            arc_bands: arc_bands.clone(),
-            stops: stops.clone(),
-            share: item.value.map_or(0.0, |v| within(v, min, max)),
-            fill: pct(item.value.map_or(0.0, |v| within(v, min, max))),
-            rise: pct(100.0 - item.value.map_or(0.0, |v| within(v, min, max))),
-            limits: limits.clone(),
-            bands: bands.clone(),
-            item,
+        .map(|item| {
+            // A field may have a scale of its own.
+            let (min, max) = span(&item);
+            Bar {
+                arc: {
+                    let at = item.value.map(|v| within(v, min, max));
+                    let from = options.look.neutral.map_or(0.0, |n| within(n, min, max));
+                    at.map_or_else(String::new, |at| arc(1.0, from.min(at), from.max(at)))
+                },
+                dot: item.value.filter(|_| options.look.marker).map(|v| {
+                    let angle = std::f64::consts::PI * (1.0 - within(v, min, max) / 100.0);
+                    (format!("{:.4}", angle.cos()), format!("{:.4}", -angle.sin()))
+                }),
+                cuts: options.look.pieces.map(|(count, spacing)| {
+                    let piece = 100.0 / f64::from(count);
+                    let gap = piece * spacing * 0.5;
+                    format!("{gap:.3} {:.3}", piece - gap)
+                }),
+                arc_bands: arc_bands.clone(),
+                stops: stops.clone(),
+                share: item.value.map_or(0.0, |v| within(v, min, max)),
+                fill: pct(item.value.map_or(0.0, |v| within(v, min, max))),
+                rise: pct(100.0 - item.value.map_or(0.0, |v| within(v, min, max))),
+                limits: limits.clone(),
+                bands: bands.clone(),
+                item,
+            }
         })
         .collect();
     (bars, options.number(min), options.number(max))
@@ -531,6 +555,7 @@ fn kept(series: &[Series], filter: &Value) -> Vec<Series> {
     series
         .iter()
         .map(|s| Series {
+            row_of: None,
             name: s.name.clone(),
             points: s
                 .points
@@ -1144,6 +1169,7 @@ pub fn categories(
         .filter(|f| f.name != axis && f.name != by)
         .filter_map(|f| match &f.values {
             Values::Number(values) => Some(Series {
+                row_of: None,
                 name: f.name.clone(),
                 points: (0..).zip(values.iter().copied().take(MAX_COLUMNS)).collect(),
             }),
@@ -1533,8 +1559,9 @@ fn highlighted(line: &str) -> Vec<(&'static str, String)> {
 
 /// The `name=value` labels a series is named by.
 fn series_labels(name: &str) -> impl Iterator<Item = (&str, &str)> {
-    let name = name.split_once(": ").map_or(name, |p| p.1);
-    name.split(", ").filter_map(|pair| pair.split_once('='))
+    super::options::bare(name)
+        .split(", ")
+        .filter_map(|pair| pair.split_once('='))
 }
 
 /// The legend filter by labels: keeps the series the page asks for and returns the links that
@@ -2009,6 +2036,7 @@ mod tests {
 
     fn series(name: &str, values: &[f64]) -> Series {
         Series {
+            row_of: None,
             name: name.into(),
             points: values
                 .iter()

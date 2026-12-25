@@ -1531,10 +1531,10 @@ fn a_table_without_times_gives_a_value_per_row() {
         of(vec![names(), number("sales"), number("lost")], true)[2].0,
         "Books lost"
     );
-    // Without that option the last row stands for the table.
+    // Without that option the column is one series over all its rows, for the panel to reduce.
     assert_eq!(
         of(vec![names(), number("sales")], false),
-        [("sales".to_owned(), vec![(60, Some(3.0))])]
+        [("sales".to_owned(), vec![(59, Some(12.0)), (60, Some(3.0))])]
     );
 }
 
@@ -1548,3 +1548,5 @@ fn a_dashboard_can_delay_now_and_offer_its_own_ranges() {
     assert_eq!(found, [("now-2d".into(), "now".into(), "Two days".into())]);
     assert!(super::own_ranges(&json!([])).is_none());
 }
+#[path = "fixtures_tests.rs"]
+mod fixtures;
