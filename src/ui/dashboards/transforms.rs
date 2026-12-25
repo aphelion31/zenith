@@ -228,7 +228,7 @@ mod tests {
         ];
         let mut form = all.to_vec();
         form.extend([
-            ("transform_order0", "3"),
+            ("transform_order0", "4"),
             ("transform_off1", "on"),
             ("transform_off2", "on"),
         ]);
