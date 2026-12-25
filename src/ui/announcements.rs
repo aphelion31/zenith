@@ -5,12 +5,14 @@ use std::collections::HashMap;
 
 use askama::Template;
 use axum::{
-    Extension, Form, Router,
+    Extension, Form, Json, Router,
     extract::State,
     http::StatusCode,
     response::{IntoResponse as _, Redirect, Response},
     routing::{get, post},
 };
+use serde::Deserialize;
+use serde_json::{Value, json};
 use sqlx::PgPool;
 
 use super::{Base, Shell, markdown, open, page, problem};
@@ -37,6 +39,70 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/admin/banner", get(edit).post(save))
         .route("/banner/dismiss", post(dismiss))
+        .route("/api/org/banner", get(current).put(write))
+        .route("/api/org/banner/dismiss", post(close))
+}
+
+/// The banner as the new interface reads it: the text for its editor, and whether to show it here.
+async fn current(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
+    let found: Option<(String, bool)> =
+        sqlx::query_as("SELECT message, dismissible FROM announcement WHERE org_id = $1")
+            .bind(me.org_id)
+            .fetch_optional(&pool)
+            .await?;
+    let (message, dismissible) = found.unwrap_or_default();
+    let shown = banner(&pool, &me).await?.map(|banner| banner.html);
+    Ok(Json(
+        json!({ "message": message, "dismissible": dismissible, "html": shown }),
+    ))
+}
+
+#[derive(Deserialize)]
+struct Written {
+    message: String,
+    #[serde(default)]
+    dismissible: bool,
+}
+
+async fn write(me: Session, State(pool): State<PgPool>, Json(new): Json<Written>) -> Result<Json<Value>, Error> {
+    me.require_org_admin()?;
+    store(&pool, me.org_id, new.message.trim(), new.dismissible).await?;
+    Ok(Json(json!({ "message": "Banner saved" })))
+}
+
+async fn close(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
+    dismissed(&pool, &me).await?;
+    Ok(Json(json!({ "message": "Banner closed" })))
+}
+
+async fn store(pool: &PgPool, org_id: i64, message: &str, dismissible: bool) -> Result<(), Error> {
+    if message.chars().count() > LONGEST {
+        return Err(Error::new(StatusCode::BAD_REQUEST, "The banner is too long"));
+    }
+    sqlx::query(
+        "INSERT INTO announcement (org_id, message, dismissible) VALUES ($1, $2, $3)
+         ON CONFLICT (org_id) DO UPDATE SET message = excluded.message, dismissible = excluded.dismissible,
+             revision = announcement.revision + 1",
+    )
+    .bind(org_id)
+    .bind(message)
+    .bind(dismissible)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+async fn dismissed(pool: &PgPool, me: &Session) -> sqlx::Result<()> {
+    sqlx::query(
+        "INSERT INTO announcement_dismissal (org_id, account_id, revision)
+         SELECT org_id, $2, revision FROM announcement WHERE org_id = $1 AND dismissible
+         ON CONFLICT (org_id, account_id) DO UPDATE SET revision = excluded.revision",
+    )
+    .bind(me.org_id)
+    .bind(me.account_id)
+    .execute(pool)
+    .await?;
+    Ok(())
 }
 
 /// The banner to show, unless this account closed this revision of it.
@@ -97,22 +163,9 @@ async fn save(
         return problem(base, StatusCode::FORBIDDEN);
     }
     let message = form.get("message").map(|m| m.trim()).unwrap_or_default();
-    if message.chars().count() > LONGEST {
-        return problem(base, StatusCode::BAD_REQUEST);
-    }
-    let done = sqlx::query(
-        "INSERT INTO announcement (org_id, message, dismissible) VALUES ($1, $2, $3)
-         ON CONFLICT (org_id) DO UPDATE SET message = excluded.message, dismissible = excluded.dismissible,
-             revision = announcement.revision + 1",
-    )
-    .bind(me.org_id)
-    .bind(message)
-    .bind(form.contains_key("dismissible"))
-    .execute(&pool)
-    .await;
-    match done {
-        Ok(_) => Redirect::to(&base.url("/admin/banner")).into_response(),
-        Err(error) => problem(base, Error::from(error).status()),
+    match store(&pool, me.org_id, message, form.contains_key("dismissible")).await {
+        Ok(()) => Redirect::to(&base.url("/admin/banner")).into_response(),
+        Err(error) => problem(base, error.status()),
     }
 }
 
@@ -121,17 +174,8 @@ async fn dismiss(Extension(base): Extension<Base>, State(pool): State<PgPool>, m
         Ok(me) => me,
         Err(error) => return problem(base, error.status()),
     };
-    let done = sqlx::query(
-        "INSERT INTO announcement_dismissal (org_id, account_id, revision)
-         SELECT org_id, $2, revision FROM announcement WHERE org_id = $1 AND dismissible
-         ON CONFLICT (org_id, account_id) DO UPDATE SET revision = excluded.revision",
-    )
-    .bind(me.org_id)
-    .bind(me.account_id)
-    .execute(&pool)
-    .await;
-    match done {
-        Ok(_) => StatusCode::NO_CONTENT.into_response(),
+    match dismissed(&pool, &me).await {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
         Err(error) => problem(base, Error::from(error).status()),
     }
 }
@@ -184,5 +228,24 @@ mod tests {
         )
         .await;
         assert!(send(&pool, "user", "GET", "/", "").await.1.contains("Down at one"));
+    }
+
+    #[sqlx::test]
+    async fn the_banner_is_written_read_and_closed_over_the_api(pool: PgPool) {
+        use crate::tests::call;
+        let admin = Some("superadmin");
+        let new = json!({ "message": "**Hi**", "dismissible": true });
+        assert_eq!(call(&pool, "PUT", "/api/org/banner", admin, Some(new)).await.0, 200);
+        let found = call(&pool, "GET", "/api/org/banner", admin, None).await.1;
+        assert_eq!(found["message"], "**Hi**");
+        assert!(
+            found["html"].as_str().unwrap().contains("<strong>Hi</strong>"),
+            "{found}"
+        );
+        assert_eq!(call(&pool, "POST", "/api/org/banner/dismiss", admin, None).await.0, 200);
+        let found = call(&pool, "GET", "/api/org/banner", admin, None).await.1;
+        assert!(found["html"].is_null(), "{found}");
+        let long = json!({ "message": "x".repeat(LONGEST + 1) });
+        assert_eq!(call(&pool, "PUT", "/api/org/banner", admin, Some(long)).await.0, 400);
     }
 }

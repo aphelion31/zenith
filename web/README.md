@@ -9,5 +9,8 @@ Only our part lives here: `src/` is laid over `public/app/zenith/`, `patches/` c
 `plugins.tsv` pins the data source plugins the release downloads at run time. Zenith never calls
 out, so `build.sh` adds them to the files.
 
+The pages Zenith has and Grafana does not are in `src/`, listed in `src/routes.tsx` and built from
+upstream's own components. Their Indonesian is in `locales/`, and `typecheck.sh` type checks them.
+
 Routing is `react-router` 8 alone: `react-router-dom` and `react-router-dom-v5-compat` are aliased to
 `src/router.tsx`.

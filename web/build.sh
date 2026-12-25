@@ -19,6 +19,12 @@ git -C "$src" checkout -q FETCH_HEAD
 mkdir -p "$src/public/app/zenith"
 cp -R "$here/src/." "$src/public/app/zenith/"
 git -C "$src" apply --verbose "$here"/patches/*.patch
+# The Indonesian of our own pages, English being written where each text is used.
+node -e '
+const fs = require("fs");
+const [ours, theirs] = process.argv.slice(1).map((file) => JSON.parse(fs.readFileSync(file, "utf8")));
+fs.writeFileSync(process.argv[2], JSON.stringify({ ...theirs, ...ours }, null, 2) + "\n");
+' "$here/locales/id-ID.json" "$src/public/locales/id-ID/grafana.json"
 # Zenith's mark wherever the interface draws the product's.
 for icon in grafana_icon grafana_mask_icon grafana_mask_icon_white; do
   cp "$here/../static/zenith-mark.svg" "$src/public/img/$icon.svg"
