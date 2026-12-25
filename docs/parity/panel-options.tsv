@@ -5,7 +5,7 @@
 # panel	option	state	tries	with	note
 alertlist	options.alertInstanceLabelFilter	done	["{team=\"db\"}"]	{}	
 alertlist	options.alertName	done	["zzrule"]	{}	
-alertlist	options.dashboardAlerts	todo	[true]	{"__page.uid": "zzboard"}	
+alertlist	options.dashboardAlerts	done	[true]	{"__page.uid": "zzboard"}	
 alertlist	options.datasource	done	["nothing"]	{}	
 alertlist	options.folder	done	[{"uid": "nothing"}]	{}	
 alertlist	options.groupBy	done	[["team"]]	{"options.groupMode": "custom"}	
@@ -14,20 +14,20 @@ alertlist	options.maxItems	done	[1]	{}
 alertlist	options.showInactiveAlerts	drawn	[true]	{}	
 alertlist	options.sortOrder	done	[2, 3, 4, 5]	{}	
 alertlist	options.statColorMode	done	["background", "none"]	{"options.viewMode": "stat", "options.statThresholds": {"steps": [{"color": "red", "value": 0}]}}	
-alertlist	options.statThresholds	todo	[{"steps": [{"color": "green", "value": null}, {"color": "red", "value": 0}]}]	{"options.viewMode": "stat", "options.statColorMode": "background"}	
+alertlist	options.statThresholds	done	[{"steps": [{"color": "green", "value": null}, {"color": "red", "value": 0}]}]	{"options.viewMode": "stat", "options.statColorMode": "background"}	
 alertlist	options.statValueMappings	done	[[{"type": "range", "options": {"from": 0, "to": 1000, "result": {"text": "zzmany", "color": "red"}}}]]	{"options.viewMode": "stat"}	
 alertlist	options.stateFilter.error	done	[false]	{}	
 alertlist	options.stateFilter.firing	done	[false]	{}	
-alertlist	options.stateFilter.noData	todo	[true]	{}	
+alertlist	options.stateFilter.noData	done	[true]	{}	
 alertlist	options.stateFilter.normal	done	[true]	{}	
 alertlist	options.stateFilter.pending	done	[false]	{}	
-alertlist	options.stateFilter.recovering	todo	[true]	{}	
+alertlist	options.stateFilter.recovering	done	[true]	{}	
 alertlist	options.viewMode	done	["stat"]	{}	
 annolist	options.limit	done	[1]	{}	
 annolist	options.navigateAfter	done	["1h"]	{}	
 annolist	options.navigateBefore	done	["1h"]	{}	
 annolist	options.navigateToPanel	done	[false]	{}	
-annolist	options.onlyFromThisDashboard	todo	[true]	{"__page.uid": "zz1"}	
+annolist	options.onlyFromThisDashboard	done	[true]	{"__page.uid": "zz1"}	
 annolist	options.onlyInTimeRange	done	[true]	{}	
 annolist	options.showTags	done	[false]	{}	
 annolist	options.showTime	done	[false]	{}	
@@ -311,10 +311,10 @@ canvas	options.showAdvancedTypes	todo	[true, false]	{}
 canvas	options.tooltip.disableForOneClick	todo	[true, false]	{}	
 canvas	options.tooltip.mode	todo	["multi", "none", "single"]	{}	
 canvas	options.zoomToContent	todo	[true, false]	{}	
-dashlist	options.folderId	todo	[999999]	{}	
+dashlist	options.folderId	done	[999999]	{}	
 dashlist	options.folderUID	done	["zz"]	{}	
-dashlist	options.includeVars	todo	[true]	{"__page.query": "var-zz=1"}	
-dashlist	options.keepTime	todo	[true]	{"__page.query": "from=now-6h&to=now"}	
+dashlist	options.includeVars	done	[true]	{"__page.query": "var-zz=1"}	
+dashlist	options.keepTime	done	[true]	{"__page.query": "from=now-6h&to=now"}	
 dashlist	options.maxItems	done	[1]	{}	
 dashlist	options.query	done	["zz"]	{}	
 dashlist	options.showFolderNames	done	[false]	{}	
@@ -342,7 +342,7 @@ debug	fieldConfig.defaults.noValue	todo	["zzempty"]	{}
 debug	fieldConfig.defaults.thresholds.mode	todo	["percentage"]	{}	
 debug	fieldConfig.defaults.thresholds.steps	todo	[[{"color": "green", "value": null}, {"color": "red", "value": 5}]]	{}	
 debug	fieldConfig.defaults.unit	todo	["ms", "percent"]	{}	
-debug	options.counters	todo	[{"render": false}]	{}	no box: each of its counts has its own box
+debug	options.counters	done	[{"render": false}]	{}	no box: each of its counts has its own box
 debug	options.counters.dataChanged	done	[false]	{}	
 debug	options.counters.render	done	[false]	{}	
 debug	options.counters.schemaChanged	done	[false]	{}	
@@ -990,15 +990,15 @@ table	options.showTypeIcons	todo	[true, false]	{}
 table	options.sortBy.0.desc	todo	[true, false]	{}	
 table	options.sortBy.0.displayName	todo	["zz", "max", "1h"]	{}	
 table	options.zebraStriping	todo	[true, false]	{}	
-text	options.code.language	todo	["rust"]	{"options.mode": "code", "options.content": "let a = 1;\n// b"}	
-text	options.code.showLineNumbers	todo	[true]	{"options.mode": "code", "options.content": "let a = 1;\n// b"}	
-text	options.code.showMiniMap	todo	[true]	{"options.mode": "code", "options.content": "let a = 1;\n// b"}	
+text	options.code.language	done	["rust"]	{"options.mode": "code", "options.content": "let a = 1;\n// b"}	
+text	options.code.showLineNumbers	done	[true]	{"options.mode": "code", "options.content": "let a = 1;\n// b"}	
+text	options.code.showMiniMap	done	[true]	{"options.mode": "code", "options.content": "let a = 1;\n// b"}	
 text	options.content	done	["zz"]	{}	no box: the panel editor has its own box for it
 text	options.css	todo	["zz", "max", "1h"]	{}	
-text	options.frameIndex	todo	[1]	{"options.content": "city ${__data.fields.city}", "targets": [{"refId": "A", "scenarioId": "raw_frame", "rawFrameContent": "[{\"schema\": {\"fields\": [{\"name\": \"city\", \"type\": \"string\"}]}, \"data\": {\"values\": [[\"Medan\", \"Bandung\"]]}}]"}, {"refId": "B", "scenarioId": "raw_frame", "rawFrameContent": "[{\"schema\": {\"fields\": [{\"name\": \"city\", \"type\": \"string\"}]}, \"data\": {\"values\": [[\"Ambon\"]]}}]"}], "options.renderMode": "perRow"}	
+text	options.frameIndex	done	[1]	{"options.content": "city ${__data.fields.city}", "targets": [{"refId": "A", "scenarioId": "raw_frame", "rawFrameContent": "[{\"schema\": {\"fields\": [{\"name\": \"city\", \"type\": \"string\"}]}, \"data\": {\"values\": [[\"Medan\", \"Bandung\"]]}}]"}, {"refId": "B", "scenarioId": "raw_frame", "rawFrameContent": "[{\"schema\": {\"fields\": [{\"name\": \"city\", \"type\": \"string\"}]}, \"data\": {\"values\": [[\"Ambon\"]]}}]"}], "options.renderMode": "perRow"}	
 text	options.mode	done	["code"]	{}	no box: the panel editor has its own box for it
-text	options.pageSize	todo	[1]	{"options.content": "city ${__data.fields.city}", "targets": [{"refId": "A", "scenarioId": "raw_frame", "rawFrameContent": "[{\"schema\": {\"fields\": [{\"name\": \"city\", \"type\": \"string\"}]}, \"data\": {\"values\": [[\"Medan\", \"Bandung\"]]}}]"}, {"refId": "B", "scenarioId": "raw_frame", "rawFrameContent": "[{\"schema\": {\"fields\": [{\"name\": \"city\", \"type\": \"string\"}]}, \"data\": {\"values\": [[\"Ambon\"]]}}]"}], "options.renderMode": "perRow"}	
-text	options.renderMode	todo	["perRow"]	{"options.content": "city ${__data.fields.city}", "targets": [{"refId": "A", "scenarioId": "raw_frame", "rawFrameContent": "[{\"schema\": {\"fields\": [{\"name\": \"city\", \"type\": \"string\"}]}, \"data\": {\"values\": [[\"Medan\", \"Bandung\"]]}}]"}, {"refId": "B", "scenarioId": "raw_frame", "rawFrameContent": "[{\"schema\": {\"fields\": [{\"name\": \"city\", \"type\": \"string\"}]}, \"data\": {\"values\": [[\"Ambon\"]]}}]"}]}	
+text	options.pageSize	done	[1]	{"options.content": "city ${__data.fields.city}", "targets": [{"refId": "A", "scenarioId": "raw_frame", "rawFrameContent": "[{\"schema\": {\"fields\": [{\"name\": \"city\", \"type\": \"string\"}]}, \"data\": {\"values\": [[\"Medan\", \"Bandung\"]]}}]"}, {"refId": "B", "scenarioId": "raw_frame", "rawFrameContent": "[{\"schema\": {\"fields\": [{\"name\": \"city\", \"type\": \"string\"}]}, \"data\": {\"values\": [[\"Ambon\"]]}}]"}], "options.renderMode": "perRow"}	
+text	options.renderMode	done	["perRow"]	{"options.content": "city ${__data.fields.city}", "targets": [{"refId": "A", "scenarioId": "raw_frame", "rawFrameContent": "[{\"schema\": {\"fields\": [{\"name\": \"city\", \"type\": \"string\"}]}, \"data\": {\"values\": [[\"Medan\", \"Bandung\"]]}}]"}, {"refId": "B", "scenarioId": "raw_frame", "rawFrameContent": "[{\"schema\": {\"fields\": [{\"name\": \"city\", \"type\": \"string\"}]}, \"data\": {\"values\": [[\"Ambon\"]]}}]"}]}	
 timeseries	fieldConfig.defaults.actions	todo	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	
 timeseries	fieldConfig.defaults.color.fixedColor	todo	["red"]	{}	
 timeseries	fieldConfig.defaults.color.mode	done	["fixed"]	{}	
@@ -1084,7 +1084,7 @@ timeseries	options.tooltip.maxHeight	todo	[0, 1, 3, 40]	{}
 timeseries	options.tooltip.maxWidth	todo	[0, 1, 3, 40]	{}	
 timeseries	options.tooltip.mode	done	["none"]	{}	
 timeseries	options.tooltip.sort	todo	["asc", "desc", "none"]	{}	
-traces	options.spanFilters	todo	[{"spanName": "zznothing", "matchesOnly": true}]	{}	no box: each filter in it has its own box
+traces	options.spanFilters	done	[{"spanName": "zznothing", "matchesOnly": true}]	{}	no box: each filter in it has its own box
 traces	options.spanFilters.criticalPathOnly	todo	[true, false, 1, 40, "zz"]	{}	
 traces	options.spanFilters.matchesOnly	todo	[true, false, 1, 40, "zz"]	{}	
 trend	fieldConfig.defaults.actions	todo	[[{"type": "fetch", "title": "zzact", "fetch": {"method": "POST", "url": "https://example.com/zz"}}]]	{}	

@@ -1819,8 +1819,7 @@ pub const KINDS: [&str; 7] = [
 ];
 
 /// Drawn on the page only, the PNG renderer says it cannot draw them.
-const PAGE_ONLY: [&str; 12] = [
-    "text",
+const PAGE_ONLY: [&str; 11] = [
     "logstable",
     "debug",
     "status-history",

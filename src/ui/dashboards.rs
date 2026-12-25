@@ -1124,6 +1124,8 @@ async fn draw_panel(
         "stat" => Some(Kind::Stat),
         "table" => None,
         kind if panels::draws(kind) => None,
+        // A text written once for every row needs the rows, so it goes on to the queries.
+        "text" if panel["options"]["renderMode"] == "perRow" => None,
         kind if panels::LISTS.contains(&kind) => {
             let listing = panels::Listing {
                 pool: &pool,
@@ -1150,8 +1152,7 @@ async fn draw_panel(
             view.width = 24;
             return view;
         }
-        // A text written once for every row needs the rows, so it goes on to the queries.
-        "text" if panel["options"]["renderMode"] != "perRow" => {
+        "text" => {
             let (raw, html) = markdown::panel(&panel);
             // Uploaded pictures are under the address this server is reached at.
             let html = match page.root.as_deref() {
@@ -1211,7 +1212,7 @@ async fn draw_panel(
     let most = platform::stored(&pool, "dashboards.panel_series_limit").await;
     let most = most.and_then(|n| n.parse().ok()).unwrap_or(MAX_SERIES);
     let rendered = match chart_kind {
-        None if panels::draws(&kind) => {
+        None if panels::draws(&kind) || kind == "text" => {
             let mut series = series_of(&frames, range.to, false, lists_values(&panel));
             if series.len() > most {
                 view.notes.push(format!("Showing {most} of {} series.", series.len()));
