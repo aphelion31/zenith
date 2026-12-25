@@ -521,7 +521,10 @@ async fn part(
 async fn pictures(pool: &PgPool, org_id: i64, item: &Item, dark: bool, simple: bool) -> Result<Vec<Vec<u8>>, Error> {
     let board = load(pool, org_id, &item.dashboard.uid).await?;
     let mut tabs: Vec<&str> = Vec::new();
-    for tab in board_panels(&board).iter().filter_map(|panel| panel["tab"].as_str()) {
+    for tab in board_panels(&board)
+        .into_iter()
+        .filter_map(|panel| panel["tab"].as_str())
+    {
         if !tab.is_empty() && !tabs.contains(&tab) {
             tabs.push(tab);
         }
@@ -1195,6 +1198,16 @@ mod tests {
             "{pdf}"
         );
         assert!(other.attachments[2].2.starts_with(&[0xFF, 0xFE, b'B', 0]));
+        // Each tab of a tabbed dashboard is drawn.
+        let mut tabbed = [panel(1, "One"), panel(2, "Other")];
+        (tabbed[0]["tab"], tabbed[1]["tab"]) = (json!("a"), json!("b"));
+        let third = json!({ "dashboard": { "uid": "d3", "title": "Tabs", "panels": tabbed } });
+        root(&pool, "POST", "/api/dashboards/db", third).await;
+        let spec: Spec = serde_json::from_value(json!({ "name": "x", "formats": ["image"],
+            "dashboards": [{ "dashboard": { "uid": "d3" } }] }))
+        .unwrap();
+        let tabs = compose(&pool, 1, &spec, "a@example.com").await.unwrap();
+        assert_eq!(tabs.attachments.len(), 2);
         for options in [json!({ "layout": "round" }), json!({ "csvEncoding": "ebcdic" })] {
             let report = json!({ "name": "x", "dashboards": [{ "dashboard": { "uid": "d1" } }], "options": options });
             assert_eq!(status(&pool, "POST", "/api/reports", ROOT, report).await, 400);

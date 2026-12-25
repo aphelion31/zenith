@@ -1360,6 +1360,8 @@ struct Share {
     image: String,
     /// The page that makes a snapshot, for editors.
     snapshot: Option<String>,
+    /// The form of a new scheduled report of this view, for org admins.
+    report: Option<String>,
     /// For a single panel: the code of a frame around it and the address of its picture.
     frame: Option<(String, String)>,
     /// For a single panel: the form of a new alert rule on its query.
@@ -1876,6 +1878,11 @@ async fn screen(
         export: base.url(&format!("/dashboard/export/{uid}")),
         image: base.url(&format!("/render/d/{uid}/dashboard?{fixed}")),
         snapshot: can_edit.then(|| base.url(&format!("/d/{uid}/snapshot?{fixed}"))),
+        // The range stays relative, so that each report reads the newest data.
+        report: (me.org_role == "Admin").then(|| {
+            let (from, to) = (encode(&when.from), encode(&when.to));
+            base.url(&format!("/reports?dashboard={uid}&from={from}&to={to}{picked}"))
+        }),
         rule: one
             .as_ref()
             .filter(|_| can_edit)

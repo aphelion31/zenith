@@ -133,3 +133,95 @@ async fn editing_keeps_what_the_form_does_not_show(pool: PgPool) {
     let (_, _, html) = send(&pool, "superadmin", &path, None).await;
     assert!(html.contains("value=\"one\" checked"), "{html}");
 }
+
+/// POST of a `multipart/form-data` form, as a browser sends the settings.
+async fn upload(pool: &PgPool, parts: &[(&str, &[u8])]) -> u16 {
+    let now = std::time::UNIX_EPOCH.elapsed().unwrap().as_secs();
+    let mut claims = sso::tests::claims("superadmin", now + 60);
+    claims["email"] = json!("superadmin@example.com");
+    let mut body = Vec::new();
+    for (name, data) in parts {
+        let file = if name.ends_with("Url") {
+            "; filename=\"logo.png\""
+        } else {
+            ""
+        };
+        body.extend(format!("--x\r\nContent-Disposition: form-data; name=\"{name}\"{file}\r\n\r\n").into_bytes());
+        body.extend_from_slice(data);
+        body.extend(b"\r\n");
+    }
+    body.extend(b"--x--\r\n");
+    let request = Request::post("/reports/settings")
+        .header(sso::HEADER, sso::tests::sign(sso::tests::SECRET, &claims))
+        .header(header::CONTENT_TYPE, "multipart/form-data; boundary=x")
+        .body(Body::from(body))
+        .unwrap();
+    let state = AppState {
+        pool: pool.clone(),
+        secret: sso::Secret::new(sso::tests::SECRET).unwrap(),
+    };
+    crate::app(state).oneshot(request).await.unwrap().status().as_u16()
+}
+
+#[sqlx::test]
+async fn options_tables_and_branding_are_set_without_script(pool: PgPool) {
+    let panel = |id: u64| json!({ "id": id, "title": format!("Panel {id}"), "targets": [{ "refId": "A" }] });
+    let body = json!({ "dashboard": { "uid": "one", "title": "One", "panels": [panel(1), panel(2)] } });
+    assert_eq!(
+        call(&pool, "POST", "/api/dashboards/db", ADMIN, Some(body)).await.0,
+        200
+    );
+    // A dashboard page offers a report of what it shows, and the form arrives filled in.
+    let (_, _, html) = send(&pool, "superadmin", "/d/one?from=now-2d&var-env=prod", None).await;
+    assert!(
+        html.contains("/reports?dashboard=one&#38;from=now-2d&#38;to=now&#38;var-env=prod"),
+        "{html}"
+    );
+    let prefilled = "/reports?dashboard=one&from=now-2d&to=now&var-env=prod";
+    let (_, _, html) = send(&pool, "superadmin", prefilled, None).await;
+    for part in [
+        "value=\"One\"",
+        "value=\"now-2d\"",
+        "value=\"env=prod\"",
+        "name=\"table-one\" value=\"2\" checked",
+    ] {
+        assert!(html.contains(part), "{part}: {html}");
+    }
+
+    let form = "name=R&dashboard=one&tables-one=1%2C2&table-one=2&layout=simple&csvEncoding=utf-16le&variables=on";
+    assert_eq!(send(&pool, "superadmin", "/reports", Some(form)).await.0, 303);
+    let found = call(&pool, "GET", "/api/reports", ADMIN, None).await.1;
+    assert_eq!(found[0]["dashboards"][0]["tables"], json!([2]));
+    let options = &found[0]["options"];
+    assert_eq!(
+        (
+            &options["layout"],
+            &options["csvEncoding"],
+            &options["pdfCombineOneFile"]
+        ),
+        (&json!("simple"), &json!("utf-16le"), &json!(false))
+    );
+    assert_eq!(options["pdfShowTemplateVariables"], true);
+
+    let png = resvg::tiny_skia::Pixmap::new(8, 8).unwrap().encode_png().unwrap();
+    let parts: [(&str, &[u8]); 6] = [
+        ("header", b"on"),
+        ("kind-0", b"text"),
+        ("value-0", b"<i>Ops"),
+        ("mode", b"none"),
+        ("reportLogoUrl", &png),
+        ("emailLogoUrl", b""),
+    ];
+    assert_eq!(upload(&pool, &parts).await, 303);
+    let found = call(&pool, "GET", "/api/reports/settings", ADMIN, None).await.1;
+    assert_eq!(found["footerItems"][0]["value"], "<i>Ops");
+    assert_eq!(found["branding"]["reportLogoUrl"], "/api/reports/images/report-logo");
+    assert_eq!(found["branding"]["emailLogoUrl"], "");
+    let (_, _, html) = send(&pool, "superadmin", "/reports", None).await;
+    assert!(html.contains("/api/reports/images/report-logo") && !html.contains("<i>Ops"));
+    // Saving again without a file keeps the logo, what is no PNG is refused.
+    assert_eq!(upload(&pool, &[("titled", b"on")]).await, 303);
+    let found = call(&pool, "GET", "/api/reports/settings", ADMIN, None).await.1;
+    assert_eq!(found["branding"]["reportLogoUrl"], "/api/reports/images/report-logo");
+    assert_eq!(upload(&pool, &[("reportLogoUrl", b"<svg/>")]).await, 400);
+}
