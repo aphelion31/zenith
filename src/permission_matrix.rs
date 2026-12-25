@@ -74,7 +74,12 @@ fn scan(folder: &Path, prefix: &str, out: &mut BTreeSet<(String, String)>) {
             continue;
         }
         let source = std::fs::read_to_string(&path).unwrap();
-        let code = source.split("#[cfg(test)]\nmod ").next().unwrap();
+        // An inline test module ends the code. `mod tests;` names another file and may stand anywhere.
+        let end = source
+            .match_indices("#[cfg(test)]\nmod ")
+            .find(|(at, _)| source[*at..].lines().nth(1).is_some_and(|line| line.ends_with('{')))
+            .map_or(source.len(), |(at, _)| at);
+        let code = &source[..end];
         for call in code.split(".route(").skip(1) {
             let argument = argument(call);
             // `rule.route()` of an alert is no route.
@@ -120,7 +125,8 @@ async fn ask(pool: &PgPool, method: &str, path: &str, who: Option<&str>, body: &
             .duration_since(std::time::SystemTime::UNIX_EPOCH)
             .unwrap()
             .as_secs();
-        let mut claims = sso::tests::claims("user", now + 60);
+        let role = if who == "superadmin" { who } else { "user" };
+        let mut claims = sso::tests::claims(role, now + 60);
         claims["email"] = json!(format!("{who}@example.com"));
         request = request.header(sso::HEADER, sso::tests::sign(sso::tests::SECRET, &claims));
     }
