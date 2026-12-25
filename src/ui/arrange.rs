@@ -464,6 +464,10 @@ mod tests {
         let before = board.clone();
         assert!(move_to_tab(&mut board, &HashSet::from([1]), "missing").is_err());
         assert_eq!(board, before);
+        let mut rows = json!({"panels":[{"id":3,"type":"row","tab":"B"}, {"id":1,"type":"stat","tab":"A"}]});
+        let before = rows.clone();
+        assert!(move_to_tab(&mut rows, &HashSet::from([1]), "B").is_err());
+        assert_eq!(rows, before);
     }
 
     #[sqlx::test]
