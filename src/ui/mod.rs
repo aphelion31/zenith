@@ -31,6 +31,7 @@ mod reports;
 mod saved_queries;
 mod saved_views;
 mod scopes;
+mod secrets;
 mod settings;
 mod shared_variables;
 mod sources;
@@ -225,6 +226,7 @@ fn routes(base: Base) -> Router<AppState> {
         .merge(finder::router())
         .merge(explore::router())
         .merge(git_sync::router())
+        .merge(secrets::router())
         .merge(folders::router())
         .merge(reports::router())
         .merge(shared_variables::router())

@@ -336,7 +336,7 @@ app	preferences	done
 app	provisioning	todo	Git sync reads, writes back, exports by push job, keeps a job history, saved connections and webhooks. Missing: the plain git protocol and OAuth sign-in to a Git host
 app	quotas	done
 app	scope	done	/scopes and /api/scopes: label filters, dashboards, links, a heading and a default
-app	secret	todo	Secure values are built. Missing: external keepers
+app	secret	done
 app	shorturl	done
 app	userstorage	done	/api/user/storage/{service}
 cli	admin	done
@@ -1438,7 +1438,7 @@ resource	GroupByVariable	done
 resource	HistoricJob	done
 resource	IntervalVariable	done
 resource	Job	done
-resource	Keeper	todo	No external secret stores (app row secret)
+resource	Keeper	done
 resource	LibraryPanel	done
 resource	LogsDrilldown	done	/api/logs-drilldown, the look one person chose
 resource	LogsDrilldownDefaultColumns	done	/api/logs-drilldown/defaults, columns by label
@@ -1967,7 +1967,7 @@ toggle	grafana.savedQueriesPage	done	/explore/saved, kept for oneself or shared 
 toggle	grafana.savedQueriesSearch	done	/explore/saved, kept for oneself or shared with the org
 toggle	grafana.scenesFlickeringFix	n/a	Internal to the upstream browser code, nothing for a person to use
 toggle	grafana.scopesDashboardsMegaMenu	done	Dashboards of a scope are listed on its own page, reached from Dashboards
-toggle	grafana.secretsReferenceValueUI	todo	No external secret stores whose secrets can be referenced (app row secret)
+toggle	grafana.secretsReferenceValueUI	done
 toggle	grafana.smtpSettingsPage	n/a	Edits the mail settings of a hosted stack through its settings service, Zenith reads them from ZENITH_SMTP_*
 toggle	grafana.ssoSettingsToMTSettings	n/a	Tunes the upstream multi tenant control plane, Zenith is one server with its own orgs
 toggle	grafana.thresholdsInterpolation	todo	A dashboard variable used as a threshold value is ignored
@@ -2115,7 +2115,7 @@ toggle	scopeFilters	done	Scopes on dashboards and in Explore
 toggle	scopeSearchAllLevels	done	Find on /scopes looks at the heading and the title
 toggle	search.elasticsearchPilot	n/a	Changes the search backend of the upstream unified storage
 toggle	search.perResourceFolderTree	n/a	Changes the search backend of the upstream unified storage
-toggle	secretsKeeperUI	todo	No external secret stores whose secrets can be referenced (app row secret)
+toggle	secretsKeeperUI	done
 toggle	secretsManagementAppPlatformAwsKeeper	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	secretsManagementAppPlatformUI	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
 toggle	smoothingTransformation	todo	No smoothing transformation
