@@ -87,3 +87,430 @@ stackdriver	metricQuery.editorMode	n/a	chooses the form of the old shape, read b
 stackdriver	metricQuery.metricKind	n/a	describes the metric for the list of aligners, the API is not sent it		
 stackdriver	metricQuery.valueType	n/a	describes the metric for the list of aligners, the API is not sent it		
 stackdriver	intervalMs	n/a	the panel sends it, nobody writes it		
+cloudwatch	queryMode=Logs	todo	box exists, test pending
+cloudwatch	queryMode=Annotations	todo	box exists, test pending
+cloudwatch	region	todo	box exists, test pending
+cloudwatch	namespace	todo	box exists, test pending
+cloudwatch	metricName	todo	box exists, test pending
+cloudwatch	statistic	todo	box exists, test pending
+cloudwatch	period	todo	box exists, test pending
+cloudwatch	dimensions	todo	box exists, test pending
+cloudwatch	matchExact	todo	box exists, test pending
+cloudwatch	id	todo	box exists, test pending
+cloudwatch	label	todo	box exists, test pending
+cloudwatch	accountId	todo	box exists, test pending
+cloudwatch	metricQueryType=1	todo	box exists, test pending
+cloudwatch	metricQueryType=2	todo	box exists, test pending
+cloudwatch	sqlExpression	todo	box exists, test pending
+cloudwatch	expression	todo	box exists, test pending
+cloudwatch	metricEditorMode=1	todo	box exists, test pending
+cloudwatch	promqlExpression	todo	no box
+cloudwatch	sql.from	todo	no box
+cloudwatch	sql.select	todo	no box
+cloudwatch	sql.where	todo	no box
+cloudwatch	sql.groupBy	todo	no box
+cloudwatch	sql.orderBy	todo	no box
+cloudwatch	sql.orderByDirection	todo	no box
+cloudwatch	sql.limit	todo	no box
+cloudwatch	statistics	todo	no box
+cloudwatch	queryLanguage=PPL	todo	no box
+cloudwatch	queryLanguage=SQL	todo	no box
+cloudwatch	logGroups	todo	no box
+cloudwatch	logGroupNames	todo	box exists, test pending
+cloudwatch	logGroupPrefixes	todo	no box
+cloudwatch	logGroupClass=INFREQUENT_ACCESS	todo	no box
+cloudwatch	logsQueryScope=namePrefix	todo	no box
+cloudwatch	logsQueryScope=allLogGroups	todo	no box
+cloudwatch	logDataSources	todo	no box
+cloudwatch	selectedAccountIds	todo	no box
+cloudwatch	statsGroups	todo	no box
+cloudwatch	logsMode=Anomalies	todo	box exists, test pending
+cloudwatch	anomalyDetectionARN	todo	no box
+cloudwatch	suppressionState	todo	no box
+cloudwatch	prefixMatching	todo	box exists, test pending
+cloudwatch	alarmNamePrefix	todo	box exists, test pending
+cloudwatch	actionPrefix	todo	box exists, test pending
+cloudwatch	logGroups.accountId	todo	no box
+cloudwatch	logGroups.accountLabel	todo	no box
+cloudwatch	legendFormat	todo	no box
+cloudwatch	instant	todo	no box
+cloudwatch	range	todo	no box
+cloudwatch	interval	todo	no box
+cloudwatch	lookup=regions	todo	box exists, test pending
+cloudwatch	lookup=namespaces	todo	box exists, test pending
+cloudwatch	lookup=metrics	todo	box exists, test pending
+cloudwatch	lookup=dimensionKeys	todo	box exists, test pending
+cloudwatch	lookup=dimensionValues	todo	box exists, test pending
+cloudwatch	lookup=accounts	todo	no box
+cloudwatch	lookup=logGroups	todo	no box
+cloudwatch	lookup=statistics	todo	no box
+cloudwatch	lookup=ec2InstanceAttribute	todo	no box
+cloudwatch	lookup=resourceARNs	todo	no box
+cloudwatch	lookup=ebsVolumeIDs	todo	no box
+cloudwatch	alias	todo	no box
+cloudwatch	format	todo	no box
+cloudwatch	type	n/a	tag of the builder tree, fixed by the node it sits in
+grafana-azure-monitor-datasource	queryType=Azure Log Analytics	todo	box exists, test pending
+grafana-azure-monitor-datasource	queryType=Azure Resource Graph	todo	box exists, test pending
+grafana-azure-monitor-datasource	queryType=Azure Traces	todo	box exists, test pending
+grafana-azure-monitor-datasource	subscription	todo	box exists, test pending
+grafana-azure-monitor-datasource	subscriptions	todo	box exists, test pending
+grafana-azure-monitor-datasource	azureMonitor.resources.0.resourceGroup	todo	box exists, test pending
+grafana-azure-monitor-datasource	azureMonitor.resources.0.resourceName	todo	box exists, test pending
+grafana-azure-monitor-datasource	azureMonitor.resources.0.subscription	todo	no box
+grafana-azure-monitor-datasource	azureMonitor.metricNamespace	todo	box exists, test pending
+grafana-azure-monitor-datasource	azureMonitor.metricName	todo	box exists, test pending
+grafana-azure-monitor-datasource	azureMonitor.aggregation	todo	box exists, test pending
+grafana-azure-monitor-datasource	azureMonitor.timeGrain	todo	box exists, test pending
+grafana-azure-monitor-datasource	azureMonitor.top	todo	box exists, test pending
+grafana-azure-monitor-datasource	azureMonitor.dimensionFilters	todo	no box
+grafana-azure-monitor-datasource	azureMonitor.alias	todo	no box
+grafana-azure-monitor-datasource	azureMonitor.region	todo	no box
+grafana-azure-monitor-datasource	azureMonitor.customNamespace	todo	no box
+grafana-azure-monitor-datasource	azureMonitor.resources.1	todo	no box
+grafana-azure-monitor-datasource	alias	todo	box exists, test pending
+grafana-azure-monitor-datasource	azureLogAnalytics.query	todo	box exists, test pending
+grafana-azure-monitor-datasource	azureLogAnalytics.workspace	todo	box exists, test pending
+grafana-azure-monitor-datasource	azureLogAnalytics.resources.0	todo	box exists, test pending
+grafana-azure-monitor-datasource	azureLogAnalytics.resultFormat=table	todo	no box
+grafana-azure-monitor-datasource	azureLogAnalytics.resultFormat=logs	todo	no box
+grafana-azure-monitor-datasource	azureLogAnalytics.dashboardTime=true	todo	no box
+grafana-azure-monitor-datasource	azureLogAnalytics.timeColumn	todo	no box
+grafana-azure-monitor-datasource	azureLogAnalytics.basicLogsQuery=true	todo	no box
+grafana-azure-monitor-datasource	azureLogAnalytics.builder.table	todo	box exists, test pending
+grafana-azure-monitor-datasource	azureLogAnalytics.builder.columns	todo	box exists, test pending
+grafana-azure-monitor-datasource	azureLogAnalytics.builder.filters	todo	box exists, test pending
+grafana-azure-monitor-datasource	azureLogAnalytics.builder.groupBy	todo	box exists, test pending
+grafana-azure-monitor-datasource	azureLogAnalytics.builder.limit	todo	box exists, test pending
+grafana-azure-monitor-datasource	azureResourceGraph.query	todo	box exists, test pending
+grafana-azure-monitor-datasource	azureResourceGraph.resultFormat	todo	no box
+grafana-azure-monitor-datasource	azureTraces.resources.0	todo	box exists, test pending
+grafana-azure-monitor-datasource	azureTraces.operationId	todo	box exists, test pending
+grafana-azure-monitor-datasource	azureTraces.traceTypes	todo	no box
+grafana-azure-monitor-datasource	azureTraces.filters	todo	no box
+grafana-azure-monitor-datasource	azureTraces.resultFormat=trace	todo	no box
+grafana-azure-monitor-datasource	azureTraces.query	todo	no box
+grafana-azure-monitor-datasource	lookup=subscriptions	todo	box exists, test pending
+grafana-azure-monitor-datasource	lookup=resourceGroups	todo	box exists, test pending
+grafana-azure-monitor-datasource	lookup=namespaces	todo	box exists, test pending
+grafana-azure-monitor-datasource	lookup=resources	todo	box exists, test pending
+grafana-azure-monitor-datasource	lookup=workspaces	todo	box exists, test pending
+grafana-azure-monitor-datasource	lookup=metricNamespaces	todo	box exists, test pending
+grafana-azure-monitor-datasource	lookup=metricNames	todo	box exists, test pending
+grafana-azure-monitor-datasource	lookup=regions	todo	no box
+elasticsearch	query	todo	box exists, test pending
+elasticsearch	queryType=esql	todo	box exists, test pending
+elasticsearch	alias	todo	no box
+elasticsearch	timeField	todo	no box
+elasticsearch	index	todo	no box
+elasticsearch	metrics.0.field	todo	box exists, test pending
+elasticsearch	metrics.0.settings.size	todo	no box
+elasticsearch	metrics.0.settings.percents	todo	no box
+elasticsearch	metrics.0.settings.missing	todo	no box
+elasticsearch	metrics.0.settings.script	todo	no box
+elasticsearch	metrics.0.settings.order	todo	no box
+elasticsearch	metrics.0.settings.orderBy	todo	no box
+elasticsearch	metrics.0.settings.sigma	todo	no box
+elasticsearch	metrics.0.settings.unit	todo	no box
+elasticsearch	metrics.0.settings.mode	todo	no box
+elasticsearch	metrics.0.settings.limit	todo	no box
+elasticsearch	metrics.0.pipelineAgg	todo	no box
+elasticsearch	metrics.0.pipelineVariables	todo	no box
+elasticsearch	metrics.0.hide	todo	no box
+elasticsearch	bucketAggs.0.field	todo	box exists, test pending
+elasticsearch	bucketAggs.0.settings.interval	todo	box exists, test pending
+elasticsearch	bucketAggs.0.settings.size	todo	box exists, test pending
+elasticsearch	bucketAggs.0.settings.min_doc_count	todo	no box
+elasticsearch	bucketAggs.0.settings.trimEdges	todo	no box
+elasticsearch	bucketAggs.0.settings.offset	todo	no box
+elasticsearch	bucketAggs.0.settings.timeZone	todo	no box
+elasticsearch	bucketAggs.0.settings.order	todo	no box
+elasticsearch	bucketAggs.0.settings.orderBy	todo	no box
+elasticsearch	bucketAggs.0.settings.missing	todo	no box
+elasticsearch	bucketAggs.0.settings.filters	todo	no box
+elasticsearch	bucketAggs.0.settings.precision	todo	no box
+elasticsearch	bucketAggs.1.field	todo	box exists, test pending
+elasticsearch	rawDSLQuery	todo	no box
+elasticsearch	editorType	todo	no box
+elasticsearch	metrics.0.type=avg	todo	box exists, test pending
+elasticsearch	metrics.0.type=sum	todo	box exists, test pending
+elasticsearch	metrics.0.type=max	todo	box exists, test pending
+elasticsearch	metrics.0.type=min	todo	box exists, test pending
+elasticsearch	metrics.0.type=cardinality	todo	box exists, test pending
+elasticsearch	metrics.0.type=percentiles	todo	box exists, test pending
+elasticsearch	metrics.0.type=extended_stats	todo	no box
+elasticsearch	metrics.0.type=rate	todo	no box
+elasticsearch	metrics.0.type=top_metrics	todo	no box
+elasticsearch	metrics.0.type=moving_avg	todo	no box
+elasticsearch	metrics.0.type=moving_fn	todo	no box
+elasticsearch	metrics.0.type=derivative	todo	no box
+elasticsearch	metrics.0.type=cumulative_sum	todo	no box
+elasticsearch	metrics.0.type=serial_diff	todo	no box
+elasticsearch	metrics.0.type=bucket_script	todo	no box
+elasticsearch	metrics.0.type=avg_bucket	todo	no box
+elasticsearch	metrics.0.type=sum_bucket	todo	no box
+elasticsearch	metrics.0.type=max_bucket	todo	no box
+elasticsearch	metrics.0.type=min_bucket	todo	no box
+elasticsearch	metrics.0.type=logs	todo	box exists, test pending
+elasticsearch	metrics.0.type=raw_data	todo	box exists, test pending
+elasticsearch	metrics.0.type=raw_document	todo	no box
+elasticsearch	bucketAggs.0.type=date_histogram	todo	box exists, test pending
+elasticsearch	bucketAggs.0.type=terms	todo	box exists, test pending
+elasticsearch	bucketAggs.0.type=histogram	todo	box exists, test pending
+elasticsearch	bucketAggs.0.type=filters	todo	no box
+elasticsearch	bucketAggs.0.type=geohash_grid	todo	no box
+elasticsearch	bucketAggs.0.type=nested	todo	no box
+elasticsearch	bucketAggs.1.type=date_histogram	todo	box exists, test pending
+elasticsearch	bucketAggs.1.type=terms	todo	box exists, test pending
+elasticsearch	bucketAggs.1.type=histogram	todo	box exists, test pending
+elasticsearch	bucketAggs.1.type=filters	todo	no box
+elasticsearch	bucketAggs.1.type=geohash_grid	todo	no box
+elasticsearch	bucketAggs.1.type=nested	todo	no box
+loki	expr	todo	box exists, test pending
+loki	legendFormat	todo	box exists, test pending
+loki	queryType=instant	todo	box exists, test pending
+loki	queryType=stream	todo	box exists, test pending
+loki	maxLines	todo	box exists, test pending
+loki	direction=forward	todo	box exists, test pending
+loki	direction=scan	todo	box exists, test pending
+loki	step	todo	no box
+loki	resolution	todo	no box
+loki	editorMode	n/a	chooses how the query is typed, the request is the same
+loki	instant	n/a	old form of queryType
+loki	range	n/a	old form of queryType
+loki	supportingQueryType	n/a	marks the editor own helper queries
+loki	limitsContext	n/a	query plan the editor attaches behind a feature flag
+loki	startNs	n/a	paging bound the log view sets, nobody writes it
+loki	endNs	n/a	paging bound the log view sets, nobody writes it
+prometheus	expr	todo	box exists, test pending
+prometheus	legendFormat	todo	box exists, test pending
+prometheus	instant	todo	box exists, test pending
+prometheus	range	todo	no box
+prometheus	interval	todo	no box
+prometheus	intervalFactor	todo	no box
+prometheus	format=table	todo	no box
+prometheus	format=heatmap	todo	no box
+prometheus	exemplar	todo	no box
+prometheus	editorMode	n/a	chooses how the query is typed, the request is the same
+tempo	query	todo	box exists, test pending
+tempo	queryType=traceId	todo	box exists, test pending
+tempo	queryType=traceqlSearch	todo	box exists, test pending
+tempo	queryType=serviceMap	todo	box exists, test pending
+tempo	queryType=upload	todo	box exists, test pending
+tempo	limit	todo	box exists, test pending
+tempo	spss	todo	box exists, test pending
+tempo	step	todo	box exists, test pending
+tempo	filters	todo	no box
+tempo	serviceMapQuery	todo	no box
+tempo	serviceMapIncludeNamespace	todo	no box
+tempo	serviceMapUseNativeHistograms	todo	no box
+tempo	groupBy	todo	no box
+tempo	tableType=spans	todo	no box
+tempo	tableType=raw	todo	no box
+tempo	metricsQueryType=instant	todo	no box
+tempo	exemplars	todo	no box
+tempo	maxSpans	todo	no box
+tempo	search	todo	no box
+tempo	serviceName	todo	no box
+tempo	spanName	todo	no box
+tempo	minDuration	todo	no box
+tempo	maxDuration	todo	no box
+grafana-pyroscope-datasource	profileTypeId	todo	box exists, test pending
+grafana-pyroscope-datasource	labelSelector	todo	box exists, test pending
+grafana-pyroscope-datasource	queryType=profile	todo	box exists, test pending
+grafana-pyroscope-datasource	queryType=metrics	todo	box exists, test pending
+grafana-pyroscope-datasource	queryType=heatmap	todo	box exists, test pending
+grafana-pyroscope-datasource	heatmapType=span	todo	box exists, test pending
+grafana-pyroscope-datasource	groupBy	todo	box exists, test pending
+grafana-pyroscope-datasource	limit	todo	box exists, test pending
+grafana-pyroscope-datasource	maxNodes	todo	box exists, test pending
+grafana-pyroscope-datasource	spanSelector	todo	no box
+grafana-pyroscope-datasource	annotations	todo	no box
+grafana-pyroscope-datasource	exemplars	todo	no box
+parca	profileTypeId	todo	box exists, test pending
+parca	labelSelector	todo	box exists, test pending
+parca	queryType=profile	todo	box exists, test pending
+parca	queryType=metrics	todo	box exists, test pending
+parca	groupBy	todo	box exists, test pending
+parca	limit	todo	box exists, test pending
+testdata	scenarioId=annotations	todo	box exists, test pending
+testdata	scenarioId=arrow	todo	no box
+testdata	scenarioId=csv_content	todo	box exists, test pending
+testdata	scenarioId=csv_file	todo	box exists, test pending
+testdata	scenarioId=csv_metric_values	todo	box exists, test pending
+testdata	scenarioId=datapoints_outside_range	todo	box exists, test pending
+testdata	scenarioId=exponential_heatmap_bucket_data	todo	box exists, test pending
+testdata	scenarioId=flame_graph	todo	box exists, test pending
+testdata	scenarioId=grafana_api	todo	no box
+testdata	scenarioId=linear_heatmap_bucket_data	todo	box exists, test pending
+testdata	scenarioId=live	todo	box exists, test pending
+testdata	scenarioId=logs	todo	box exists, test pending
+testdata	scenarioId=manual_entry	todo	box exists, test pending
+testdata	scenarioId=no_data_points	todo	box exists, test pending
+testdata	scenarioId=node_graph	todo	box exists, test pending
+testdata	scenarioId=predictable_csv_wave	todo	box exists, test pending
+testdata	scenarioId=predictable_pulse	todo	box exists, test pending
+testdata	scenarioId=query_meta	todo	no box
+testdata	scenarioId=random_walk	todo	box exists, test pending
+testdata	scenarioId=random_walk_table	todo	box exists, test pending
+testdata	scenarioId=random_walk_with_error	todo	box exists, test pending
+testdata	scenarioId=raw_frame	todo	box exists, test pending
+testdata	scenarioId=server_error_500	todo	box exists, test pending
+testdata	scenarioId=simulation	todo	no box
+testdata	scenarioId=steps	todo	box exists, test pending
+testdata	scenarioId=slow_query	todo	box exists, test pending
+testdata	scenarioId=flaky_query	todo	box exists, test pending
+testdata	scenarioId=streaming_client	todo	box exists, test pending
+testdata	scenarioId=table_static	todo	box exists, test pending
+testdata	scenarioId=trace	todo	box exists, test pending
+testdata	scenarioId=usa	todo	box exists, test pending
+testdata	scenarioId=variables-query	todo	box exists, test pending
+testdata	scenarioId=error_with_source	todo	box exists, test pending
+testdata	scenarioId=errors_and_notices	todo	box exists, test pending
+testdata	scenarioId=exemplars	todo	box exists, test pending
+testdata	stringInput	todo	box exists, test pending
+testdata	alias	todo	box exists, test pending
+testdata	labels	todo	box exists, test pending
+testdata	seriesCount	todo	box exists, test pending
+testdata	startValue	todo	box exists, test pending
+testdata	spread	todo	box exists, test pending
+testdata	noise	todo	box exists, test pending
+testdata	min	todo	box exists, test pending
+testdata	max	todo	box exists, test pending
+testdata	dropPercent	todo	box exists, test pending
+testdata	csvContent	todo	box exists, test pending
+testdata	csvFileName=sales.csv	todo	box exists, test pending
+testdata	points	todo	no box
+testdata	pointsText	todo	box exists, test pending
+testdata	pulseWave.timeStep	todo	box exists, test pending
+testdata	pulseWave.onCount	todo	box exists, test pending
+testdata	pulseWave.offCount	todo	box exists, test pending
+testdata	pulseWave.onValue	todo	box exists, test pending
+testdata	pulseWave.offValue	todo	box exists, test pending
+testdata	csvWave.0.valuesCSV	todo	box exists, test pending
+testdata	csvWave.0.timeStep	todo	box exists, test pending
+testdata	csvWave.0.name	todo	box exists, test pending
+testdata	csvWave.0.labels	todo	no box
+testdata	lines	todo	box exists, test pending
+testdata	levelColumn	todo	box exists, test pending
+testdata	nodes.count	todo	box exists, test pending
+testdata	nodes.seed	todo	no box
+testdata	nodes.type	todo	no box
+testdata	spanCount	todo	box exists, test pending
+testdata	exemplarCount	todo	box exists, test pending
+testdata	exemplarLabels	todo	no box
+testdata	usa.states	todo	box exists, test pending
+testdata	usa.fields	todo	box exists, test pending
+testdata	usa.period	todo	box exists, test pending
+testdata	usa.mode	todo	no box
+testdata	rawFrameContent	todo	box exists, test pending
+testdata	errorMessage	todo	box exists, test pending
+testdata	errorProbability	todo	box exists, test pending
+testdata	errorSource=downstream	todo	box exists, test pending
+testdata	errorType	todo	no box
+testdata	errorStatusCode	todo	no box
+testdata	queryDelay	todo	no box
+testdata	queryDelayVariability	todo	no box
+testdata	flamegraphDiff	todo	no box
+testdata	channel	todo	no box
+testdata	stream.type	todo	no box
+testdata	stream.speed	todo	no box
+testdata	stream.spread	todo	no box
+testdata	stream.noise	todo	no box
+testdata	stream.bands	todo	no box
+testdata	stream.url	todo	no box
+testdata	sim.key.type	todo	no box
+testdata	sim.key.tick	todo	no box
+testdata	sim.config	todo	no box
+testdata	sim.stream	todo	no box
+graphite	target	todo	box exists, test pending
+graphite	targetFull	todo	no box
+graphite	queryType	todo	no box
+graphite	tags	todo	box exists, test pending
+graphite	fromAnnotations	todo	no box
+graphite	maxDataPoints	todo	no box
+graphite	textEditor	n/a	chooses how the query is typed, the request is the same
+graphite	isMetricTank	n/a	set by the source from the server, not a query choice
+opentsdb	metric	todo	box exists, test pending
+opentsdb	aggregator=avg	todo	box exists, test pending
+opentsdb	aggregator=min	todo	box exists, test pending
+opentsdb	aggregator=max	todo	box exists, test pending
+opentsdb	aggregator=count	todo	box exists, test pending
+opentsdb	alias	todo	box exists, test pending
+opentsdb	disableDownsampling	todo	box exists, test pending
+opentsdb	downsampleInterval	todo	box exists, test pending
+opentsdb	downsampleAggregator	todo	box exists, test pending
+opentsdb	downsampleFillPolicy	todo	box exists, test pending
+opentsdb	shouldComputeRate	todo	box exists, test pending
+opentsdb	isCounter	todo	box exists, test pending
+opentsdb	counterMax	todo	box exists, test pending
+opentsdb	counterResetValue	todo	box exists, test pending
+opentsdb	tags	todo	box exists, test pending
+opentsdb	filters	todo	no box
+opentsdb	explicitTags	todo	no box
+influxdb	query	todo	box exists, test pending
+influxdb	rawSql	todo	box exists, test pending
+influxdb	rawQuery	todo	box exists, test pending
+influxdb	measurement	todo	box exists, test pending
+influxdb	policy	todo	box exists, test pending
+influxdb	alias	todo	box exists, test pending
+influxdb	resultFormat=table	todo	box exists, test pending
+influxdb	resultFormat=logs	todo	box exists, test pending
+influxdb	orderByTime=DESC	todo	box exists, test pending
+influxdb	limit	todo	box exists, test pending
+influxdb	slimit	todo	no box
+influxdb	tz	todo	box exists, test pending
+influxdb	select	todo	no box
+influxdb	tags	todo	no box
+influxdb	groupBy	todo	no box
+influxdb	adhocFilters	todo	no box
+postgres	rawSql	todo	box exists, test pending
+postgres	format=table	todo	no box
+postgres	format=time_series	todo	no box
+postgres	sql.table	todo	no box
+postgres	sql.columns	todo	no box
+postgres	sql.where	todo	no box
+postgres	sql.groupBy	todo	no box
+postgres	sql.orderBy	todo	no box
+postgres	sql.orderByDirection	todo	no box
+postgres	sql.limit	todo	no box
+postgres	editorMode	n/a	chooses how the query is typed, the request is the same
+-- Grafana --	queryType=randomWalk	todo	no box
+-- Grafana --	queryType=measurements	todo	no box
+-- Grafana --	queryType=list	todo	no box
+-- Grafana --	queryType=search	todo	no box
+-- Grafana --	queryType=annotations	todo	no box
+-- Grafana --	queryType=timeRegions	todo	no box
+-- Grafana --	queryType=snapshot	todo	no box
+-- Grafana --	queryType=read	todo	no box
+-- Grafana --	channel	todo	box exists, test pending
+-- Grafana --	filter.fields	todo	box exists, test pending
+-- Grafana --	search.query	todo	box exists, test pending
+-- Grafana --	search.tags	todo	box exists, test pending
+-- Grafana --	tags	todo	box exists, test pending
+-- Grafana --	matchAny	todo	box exists, test pending
+-- Grafana --	limit	todo	box exists, test pending
+-- Grafana --	timeRegion.fromDayOfWeek	todo	box exists, test pending
+-- Grafana --	timeRegion.from	todo	box exists, test pending
+-- Grafana --	timeRegion.toDayOfWeek	todo	box exists, test pending
+-- Grafana --	timeRegion.to	todo	box exists, test pending
+-- Grafana --	timezone	todo	box exists, test pending
+-- Grafana --	buffer	todo	no box
+-- Grafana --	path	todo	no box
+-- Grafana --	type=dashboard	todo	no box
+-- Grafana --	type=tags	todo	no box
+jaeger	query	todo	box exists, test pending
+jaeger	queryType=search	todo	box exists, test pending
+jaeger	queryType=dependencyGraph	todo	box exists, test pending
+jaeger	queryType=upload	todo	box exists, test pending
+jaeger	service	todo	box exists, test pending
+jaeger	operation	todo	box exists, test pending
+jaeger	tags	todo	box exists, test pending
+jaeger	minDuration	todo	box exists, test pending
+jaeger	maxDuration	todo	box exists, test pending
+jaeger	limit	todo	box exists, test pending
+zipkin	query	todo	box exists, test pending
+zipkin	queryType=traceID	todo	box exists, test pending
+zipkin	queryType=upload	todo	box exists, test pending
+zipkin	serviceName	todo	no box
+zipkin	spanName	todo	no box
