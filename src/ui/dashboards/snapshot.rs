@@ -187,6 +187,8 @@ async fn keep(
             continue;
         }
         view.row = placed.row;
+        // Whoever opens the copy may not be allowed to read the files.
+        view.html = files::inline(pool, me.org_id, view.html, false).await;
         // Live messages keep coming, which a stored copy must not.
         if kind == "live" {
             view.html = String::new();

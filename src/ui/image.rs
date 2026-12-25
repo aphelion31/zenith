@@ -25,7 +25,7 @@ use super::{
     chart::{Series, clock, reading},
     conditions,
     dashboards::{cells, default_source, lists_values, panels as all_panels, queries, series_of, when, zone},
-    image_page, layout, markdown,
+    files, image_page, layout, markdown,
     options::{Level, Options},
     panels, variables,
 };
@@ -217,7 +217,23 @@ fn body(out: &mut String, picture: &Picture, theme: &Theme, area: (f64, f64, f64
             for (i, words) in lines.iter().take(fits).enumerate() {
                 text(out, x, line(i), 12, theme.text, "start", words);
             }
-            !lines.is_empty()
+            // The uploaded pictures of the text share what is left below the words.
+            let pictures: Vec<&str> = picture
+                .page
+                .split("=\"data:image/")
+                .skip(1)
+                .filter_map(|part| part.split_once('"').map(|p| p.0))
+                .collect();
+            let top = line(lines.len().min(fits));
+            let each = (y + h - top) / pictures.len().max(1) as f64;
+            for (i, data) in pictures.iter().enumerate().filter(|_| each >= 8.0) {
+                let _ = write!(
+                    out,
+                    r#"<image href="data:image/{data}" x="{x:.1}" y="{:.1}" width="{w:.1}" height="{each:.1}" preserveAspectRatio="xMinYMin meet"/>"#,
+                    top + each * i as f64
+                );
+            }
+            !lines.is_empty() || !pictures.is_empty()
         }
         "timeseries" | "barchart" => chart(out, picture, theme, area),
         "stat" => {
@@ -355,6 +371,13 @@ fn body(out: &mut String, picture: &Picture, theme: &Theme, area: (f64, f64, f64
                     }
                 }
             }
+            let tall = each * heat.rows.len() as f64;
+            let starts: Vec<i64> = heat.times.iter().map(|t| t.0).collect();
+            for (at, state) in &picture.marks {
+                if let Some(share) = column_of(&starts, *at) {
+                    mark(out, theme, left + cell * columns * share, y, tall, state);
+                }
+            }
             if let (Some(first), Some(last)) = (heat.times.first(), heat.times.last()) {
                 text(out, left, y + h, 10, theme.muted, "start", &first.1);
                 text(out, x + w, y + h, 10, theme.muted, "end", &last.1);
@@ -396,6 +419,14 @@ fn body(out: &mut String, picture: &Picture, theme: &Theme, area: (f64, f64, f64
                             &span.state,
                         );
                     }
+                }
+            }
+            let (from, to) = picture.range;
+            let tall = each * tracks.len() as f64;
+            for (at, state) in &picture.marks {
+                let share = (at * 1000 - from) as f64 / (to - from).max(1) as f64;
+                if (0.0..=1.0).contains(&share) {
+                    mark(out, theme, left + wide * share, y, tall, state);
                 }
             }
             !tracks.is_empty()
@@ -449,12 +480,45 @@ fn body(out: &mut String, picture: &Picture, theme: &Theme, area: (f64, f64, f64
                 grid: theme.grid,
                 series: [COLORS[0], COLORS[1], COLORS[2], COLORS[3]],
             };
-            !picture.page.is_empty() && image_page::draw(out, kind, &picture.title, &picture.page, &paint, area)
+            let drawn =
+                !picture.page.is_empty() && image_page::draw(out, kind, &picture.title, &picture.page, &paint, area);
+            // The kinds drawn from the page that run along time, one column per reading.
+            let times = match kind {
+                "candlestick" => panels::candle_times(&picture.frames, &picture.json),
+                "status-history" => panels::reading_times(&picture.frames),
+                _ => Vec::new(),
+            };
+            if drawn && !times.is_empty() {
+                let (left, top, wide, tall) = image_page::time_area(kind, &picture.page, area);
+                for (at, state) in &picture.marks {
+                    if let Some(share) = column_of(&times, at * 1000) {
+                        mark(out, theme, left + wide * share, top, tall, state);
+                    }
+                }
+            }
+            drawn
         }
     }
 }
 
-/// Lines or bars over time, with the bounds and threshold lines of the panel.
+/// The middle of the column a moment falls in, as a share of the width. `starts` are sorted
+/// and in the unit of `at`. None before the first column.
+fn column_of(starts: &[i64], at: i64) -> Option<f64> {
+    let after = starts.partition_point(|start| *start <= at);
+    (after > 0).then(|| (after as f64 - 0.5) / starts.len() as f64)
+}
+
+/// A state change of the alert: a dashed line, and the word so that it does not rest on colour.
+fn mark(out: &mut String, theme: &Theme, x: f64, y: f64, height: f64, state: &str) {
+    let color = color_of(state_level(state).class(), theme);
+    let _ = write!(
+        out,
+        r#"<line class="state" x1="{x:.1}" x2="{x:.1}" y1="{y:.1}" y2="{:.1}" stroke="{color}" stroke-dasharray="4 3"/>"#,
+        y + height
+    );
+    text(out, x + 3.0, y + 10.0, 10, color, "start", state);
+}
+
 /// How urgent a state of the alert history is.
 fn state_level(state: &str) -> Level {
     if state.starts_with("Alerting") || state.starts_with("Error") {
@@ -466,6 +530,7 @@ fn state_level(state: &str) -> Level {
     }
 }
 
+/// Lines or bars over time, with the bounds and threshold lines of the panel.
 fn chart(out: &mut String, picture: &Picture, theme: &Theme, (x, y, w, h): (f64, f64, f64, f64)) -> bool {
     let options = &picture.options;
     let bars = picture.kind == "barchart";
@@ -528,15 +593,7 @@ fn chart(out: &mut String, picture: &Picture, theme: &Theme, (x, y, w, h): (f64,
         }
     }
     for (at, state) in &picture.marks {
-        let color = color_of(state_level(state).class(), theme);
-        let x = across(*at);
-        let _ = write!(
-            out,
-            r#"<line class="state" x1="{x:.1}" x2="{x:.1}" y1="{y:.1}" y2="{:.1}" stroke="{color}" stroke-dasharray="4 3"/>"#,
-            y + height
-        );
-        // The word, so that the state does not rest on colour.
-        text(out, x + 3.0, y + 10.0, 10, color, "start", state);
+        mark(out, theme, across(*at), y, height, state);
     }
     let dated = first.div_euclid(86_400) != last.div_euclid(86_400);
     let at = y + height + 16.0;
@@ -595,6 +652,7 @@ fn embedded() -> usvg::ImageHrefResolver<'static> {
             "image/png" => Some(usvg::ImageKind::PNG(data)),
             "image/jpeg" | "image/jpg" => Some(usvg::ImageKind::JPEG(data)),
             "image/gif" => Some(usvg::ImageKind::GIF(data)),
+            "image/webp" => Some(usvg::ImageKind::WEBP(data)),
             _ => None,
         }),
         resolve_string: Box::new(|_, _, _| None),
@@ -626,6 +684,18 @@ fn png(svg: &str, scale: u32) -> Result<Vec<u8>, Error> {
     let zoom = tiny_skia::Transform::from_scale(scale as f32, scale as f32);
     resvg::render(&tree, zoom, &mut pixels.as_mut());
     pixels.encode_png().map_err(|_| failed())
+}
+
+/// The largest side of an uploaded drawing that is turned into pixels.
+const MAX_RASTER: f32 = 2000.0;
+
+/// An uploaded SVG as PNG, which pictures can hold.
+pub(super) fn rasterized(svg: &str) -> Option<Vec<u8>> {
+    let size = parse(svg).ok()?.size();
+    if size.width().max(size.height()) > MAX_RASTER {
+        return None;
+    }
+    png(svg, 1).ok()
 }
 
 /// What to render, from the address of the request.
@@ -690,6 +760,11 @@ async fn picture(pool: &PgPool, me: &Session, panel: &Value, range: crate::data:
         marks: Vec::new(),
         kind: if kind == "graph" { "timeseries".into() } else { kind },
     };
+    if picture.kind == "text"
+        && let Some(html) = markdown::panel(panel).1
+    {
+        picture.page = files::inline(pool, me.org_id, html, true).await;
+    }
     if panels::LISTS.contains(&picture.kind.as_str()) {
         // Drawn by the code of the page, with the same permissions.
         let listing = panels::Listing {
@@ -751,7 +826,7 @@ async fn picture(pool: &PgPool, me: &Session, panel: &Value, range: crate::data:
                     range: picture.range,
                 });
                 match drawn {
-                    Ok(html) => picture.page = html,
+                    Ok(html) => picture.page = files::inline(pool, me.org_id, html, true).await,
                     Err(error) => picture.error = Some(error.to_string()),
                 }
             }
@@ -1004,11 +1079,14 @@ mod tests {
                 range: (0, 120_000),
                 page: String::new(),
                 error: None,
-                marks: Vec::new(),
+                marks: vec![(60, "Alerting".into())],
             };
             let mut out = String::new();
             draw(&mut out, &picture, &LIGHT, (0.0, 0.0, 600.0, 300.0));
             assert!(!out.contains("No data") && !out.contains("NaN"), "{kind}: {out}");
+            if ["heatmap", "state-timeline", "timeseries"].contains(&kind) {
+                assert!(out.contains("class=\"state\""), "{kind}: {out}");
+            }
             out
         };
         for (kind, said) in [
@@ -1109,15 +1187,32 @@ mod tests {
                 range: (0, 120_000),
                 page: html,
                 error: None,
-                marks: Vec::new(),
+                marks: vec![(1, "Alerting".into())],
             };
             let mut out = String::new();
             draw(&mut out, &picture, &LIGHT, (0.0, 0.0, 600.0, 300.0));
             assert!(out.contains(said) && !out.contains("NaN"), "{kind}: {out}");
+            // Only the kinds that run along time carry the marks.
+            let timed = ["candlestick", "status-history"].contains(&kind);
+            assert_eq!(out.contains("class=\"state\""), timed, "{kind}: {out}");
             // The whole has to be a drawing that rasterizes.
             let svg = format!(r#"<svg xmlns="http://www.w3.org/2000/svg" width="600" height="300">{out}</svg>"#);
             assert!(png(&svg, 1).is_ok(), "{kind}: {out}");
         }
+    }
+
+    #[test]
+    fn an_uploaded_drawing_turns_into_pixels_that_are_drawn() {
+        let drawing = r##"<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#ff0000"/></svg>"##;
+        let data = STANDARD.encode(rasterized(drawing).unwrap());
+        let svg = format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><image href="data:image/png;base64,{data}" width="8" height="8"/></svg>"#
+        );
+        let drawn = tiny_skia::Pixmap::decode_png(&png(&svg, 1).unwrap()).unwrap();
+        let pixel = drawn.pixel(4, 4).unwrap();
+        assert_eq!((pixel.red(), pixel.green()), (255, 0));
+        let huge = drawing.replacen(r#"width="4" height="4""#, r#"width="9999" height="9999""#, 1);
+        assert!(rasterized(&huge).is_none());
     }
 
     #[sqlx::test]

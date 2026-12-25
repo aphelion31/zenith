@@ -48,8 +48,10 @@ mod trend;
 mod vector;
 mod xychart;
 
+pub(super) use candlestick::times as candle_times;
 pub use fields::{apply as apply_options, form as option_boxes};
 pub use listing::Listing;
+pub(super) use statushistory::times as reading_times;
 
 /// The panel types that list what Zenith holds instead of drawing query results.
 pub const LISTS: [&str; 5] = ["alertlist", "annolist", "dashlist", "news", "live"];

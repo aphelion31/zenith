@@ -105,7 +105,33 @@ async fn admins_upload_and_the_org_reads_what_cannot_run(pool: PgPool) {
         html.contains(&uid) && !html.contains("<b>.png") && !html.contains("Upload"),
         "{html}"
     );
-    assert!(offered(&pool, 1).await.contains(&format!("/files/{uid}")));
+    let form = "<input name=\"p\"><!--picker:p--><b>";
+    let filled = pickers(&pool, 1, "/z", form, false).await;
+    for part in [
+        format!("name=\"p.pick\" value=\"/files/{uid}\""),
+        format!("src=\"/z/files/{uid}\""),
+        "</details><b>".to_owned(),
+    ] {
+        assert!(filled.contains(&part), "missing {part} in {filled}");
+    }
+    assert!(!filled.contains("<b>.png") && pickers(&pool, 2, "/z", form, true).await == form);
+    let mut sent = HashMap::from([
+        ("p".to_owned(), "typed".to_owned()),
+        ("p.pick".to_owned(), "/files/x".to_owned()),
+        ("q".to_owned(), "kept".to_owned()),
+        ("q.pick".to_owned(), String::new()),
+    ]);
+    picked(&mut sent);
+    assert_eq!((sent["p"].as_str(), sent["q"].as_str()), ("/files/x", "kept"));
+
+    // A page without a session, or a drawn picture, holds the bytes.
+    let drawn = format!("<image href=\"/tools/files/{uid}\"/><p>/files/{uid}</p>");
+    let filled = inline(&pool, 1, drawn.clone(), false).await;
+    assert!(filled.starts_with("<image href=\"data:image/png;base64,"), "{filled}");
+    assert!(filled.ends_with(&format!("<p>/files/{uid}</p>")), "{filled}");
+    assert_eq!(inline(&pool, 2, drawn.clone(), false).await, drawn);
+    let elsewhere = format!("<image href=\"https://a.example/files/{uid}\"/>");
+    assert_eq!(inline(&pool, 1, elsewhere.clone(), false).await, elsewhere);
 
     // The limit of the server counts every file.
     let limit = sqlx::query("INSERT INTO quota (kind, subject_id, target, max) VALUES ('global', 0, 'file', 1)");
