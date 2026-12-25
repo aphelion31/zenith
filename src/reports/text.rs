@@ -1,7 +1,8 @@
 //! Text in a PDF. What the built-in fonts of every reader can write stays in them when a font was
 //! chosen. Everything else is drawn with the fonts of the binary, of which only the used shapes go
-//! into the file, with a map back to the characters so that it can be copied.
-//! Dependencies: skrifa, fonts. Main functions: Embedded. Side effects: None.
+//! into the file, with a map back to the characters so that it can be copied. Lines that need
+//! shaping, or fonts of the fonts folder, go through `shaped`.
+//! Dependencies: skrifa, fonts, shaped. Main functions: Embedded. Side effects: None.
 
 use std::{collections::BTreeMap, io::Write as _};
 
@@ -10,6 +11,8 @@ use skrifa::{
     FontRef, GlyphId, MetadataProvider as _, Tag,
     instance::{LocationRef, Size},
 };
+
+use super::shaped::{Shaped, complex};
 
 /// The names the two embedded fonts have in the page resources.
 const NAMES: [&str; 2] = ["F", "G"];
@@ -40,6 +43,7 @@ impl Face {
 
 pub(super) struct Embedded {
     faces: Vec<Face>,
+    shaped: Shaped,
 }
 
 impl Embedded {
@@ -52,7 +56,19 @@ impl Embedded {
                 used: BTreeMap::new(),
             })
             .collect();
-        Self { faces }
+        let mut files = vec![crate::fonts::sans(), crate::fonts::japanese()];
+        files.extend(crate::fonts::extra());
+        Self {
+            faces,
+            shaped: Shaped::new(&files),
+        }
+    }
+
+    /// Whether a line cannot be written one glyph per character with the built-in fonts.
+    fn needs_shaping(&self, line: &str) -> bool {
+        line.chars().any(|c| {
+            complex(c) || !c.is_control() && self.faces.iter().all(|f| f.glyph(c).is_none()) && self.shaped.has(c)
+        })
     }
 
     /// The font and glyph of a character. What neither font has shows as the replacement mark.
@@ -69,6 +85,9 @@ impl Embedded {
 
     /// The operators that write `line` at `size`, at most `room` points wide.
     pub(super) fn show(&mut self, line: &str, size: u8, room: f32) -> String {
+        if self.needs_shaping(line) {
+            return self.shaped.show(line, size, room);
+        }
         let mut out = String::new();
         let mut run: Option<usize> = None;
         let mut taken = 0.0;
@@ -95,8 +114,9 @@ impl Embedded {
         out
     }
 
-    /// Writes the fonts that were used into the two objects reserved for them, `at` and `at + 1`.
-    pub(super) fn finish(&self, objects: &mut Vec<Vec<u8>>, at: usize) {
+    /// Writes the fonts that were used into the two objects reserved for them, `at` and `at + 1`,
+    /// and returns the resource entries of the further ones.
+    pub(super) fn finish(&self, objects: &mut Vec<Vec<u8>>, at: usize) -> String {
         for (n, face) in self.faces.iter().enumerate() {
             if face.used.is_empty() {
                 continue;
@@ -146,11 +166,12 @@ impl Embedded {
             )
             .into_bytes();
         }
+        self.shaped.finish(objects)
     }
 }
 
 /// Adds a stream object and returns its number.
-fn stream(objects: &mut Vec<Vec<u8>>, extra: &str, data: &[u8], filter: &str) -> usize {
+pub(super) fn stream(objects: &mut Vec<Vec<u8>>, extra: &str, data: &[u8], filter: &str) -> usize {
     let filter = if filter.is_empty() {
         String::new()
     } else {
@@ -357,6 +378,16 @@ pub(super) fn shown(pdf: &str) -> String {
             "/F" => face = 0,
             "/G" => face = 1,
             "T*" | "BT" => out.push('\n'),
+            // A shaped line says its characters as a whole.
+            "/ActualText" => {
+                let hex = next.unwrap_or_default().trim_matches(['<', '>']);
+                let units = hex
+                    .as_bytes()
+                    .chunks(4)
+                    .skip(1)
+                    .filter_map(|unit| u16::from_str_radix(std::str::from_utf8(unit).ok()?, 16).ok());
+                out.extend(char::decode_utf16(units).filter_map(Result::ok));
+            }
             _ if token.starts_with('<') && next == Some("Tj") => {
                 let glyphs = token.trim_matches(['<', '>']).as_bytes().chunks(4);
                 for glyph in glyphs {

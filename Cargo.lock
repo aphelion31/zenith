@@ -4649,6 +4649,7 @@ dependencies = [
  "flate2",
  "futures-util",
  "getrandom 0.3.4",
+ "harfrust",
  "hex",
  "hmac",
  "http-body-util",
@@ -4679,6 +4680,7 @@ dependencies = [
  "tower",
  "tracing",
  "tracing-subscriber",
+ "unicode-bidi",
  "webpki-roots 1.0.12",
  "zune-jpeg",
 ]
