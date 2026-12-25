@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use super::{
     dashboards::encode,
     links,
-    shared::{Axis, Hide, Legend, Tooltip},
+    shared::{self, Annotations, Axis, Hide, Legend, Tooltip},
     units,
 };
 use crate::frame::{Frame, Values};
@@ -101,6 +101,11 @@ pub enum Scale {
 /// How a chart over time is drawn.
 #[derive(Clone, Default)]
 pub struct Style {
+    pub annotations: Annotations,
+    /// Zones the time axis is also written in.
+    pub zones: Vec<chrono_tz::Tz>,
+    /// The drawing is not walked with the arrow keys.
+    pub no_keys: bool,
     pub draw: Draw,
     pub interpolation: Interpolation,
     pub stack: Stack,
@@ -236,6 +241,9 @@ impl Style {
             point_size: custom["pointSize"].as_f64().map(|s| s.clamp(1.0, 40.0)),
             span_gaps: custom["spanNulls"] == true || custom["spanNulls"].is_number(),
             axis: Axis::read(panel),
+            annotations: Annotations::read(panel),
+            zones: shared::zones(panel),
+            no_keys: panel["options"]["disableKeyboardEvents"] == true,
             legend: Legend::read(panel),
             tooltip: Tooltip::read(panel),
             hide: Hide::read(panel),
@@ -763,7 +771,17 @@ impl Options {
 
     /// A value as the panel writes it.
     pub fn number(&self, value: f64) -> String {
-        units::format(&self.unit, self.decimals, value)
+        let raw = value.to_string();
+        match self.map(Some(&raw)) {
+            // A mapping that only colours leaves the number to be written as usual.
+            Some((text, _)) if text != raw => text,
+            _ => units::format(&self.unit, self.decimals, value),
+        }
+    }
+
+    /// What is written for a reading that is missing, if the panel says.
+    pub fn missing(&self) -> Option<String> {
+        self.map(None).map(|m| m.0).or_else(|| self.no_value.clone())
     }
 
     /// The options of one field: the defaults with every override that matches it, in order.

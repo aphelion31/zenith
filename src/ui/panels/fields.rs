@@ -1168,6 +1168,53 @@ const TOOLTIP: &[Spec] = &[
 ];
 
 /// The axis settings and where a field is hidden, read by `ui::shared::Axis` and `Hide`.
+/// How events are marked, for the kinds drawn over time.
+const ANNOTATIONS: &[Spec] = &[
+    (
+        "annotations.lines.width",
+        "Annotation line width, 0 draws none",
+        Input::Number,
+    ),
+    (
+        "annotations.regions.opacity",
+        "Annotation region opacity, 0 to 1",
+        Input::Decimal,
+    ),
+    (
+        "annotations.multiLane",
+        "Annotations in lanes under the drawing",
+        Input::Flag(false),
+    ),
+    (
+        "annotations.clustering",
+        "Join annotations close together",
+        Input::Choice(&[("", "No"), ("1", "Yes")]),
+    ),
+];
+
+const TIMED: &[Spec] = &[
+    ("timezone", "Time zones the axis is also written in", Input::List),
+    (
+        "disableKeyboardEvents",
+        "No arrow keys on the drawing",
+        Input::Flag(false),
+    ),
+    (
+        "timeCompare.timeCompare",
+        "Offer to compare with an earlier period",
+        Input::Flag(false),
+    ),
+    (
+        "timeCompare.colorMode",
+        "Colour of a change against the earlier period",
+        Input::Choice(&[
+            ("standard", "A rise is good"),
+            ("inverted", "A rise is bad"),
+            ("same_as_value", "As the series"),
+        ]),
+    ),
+];
+
 const AXIS: &[Spec] = &[
     (
         "fieldConfig.defaults.custom.axisPlacement",
@@ -1313,8 +1360,18 @@ fn boxes(kind: &str) -> impl Iterator<Item = &'static Spec> {
         "trend" | "xychart" => POINTS,
         _ => &[],
     };
+    let marked: &[Spec] = match kind {
+        "timeseries" | "candlestick" => ANNOTATIONS,
+        _ => &[],
+    };
+    let timed: &[Spec] = match kind {
+        "timeseries" => TIMED,
+        _ => &[],
+    };
     specs(kind)
         .iter()
+        .chain(marked)
+        .chain(timed)
         .chain(field)
         .chain(drawn)
         .chain(values)
@@ -1522,7 +1579,8 @@ pub(super) fn drawn_value(kind: &str, id: &str, typed: &str) -> Option<Value> {
 
 /// Writes the boxes into `options`, only when they were drawn for the kind now chosen.
 fn quiet(path: &str) -> bool {
-    path.ends_with(".showValues") || LEGEND.iter().chain(TOOLTIP).chain(AXIS).any(|spec| spec.0 == path)
+    let mut shared = [LEGEND, TOOLTIP, AXIS, ANNOTATIONS, TIMED].into_iter().flatten();
+    path.ends_with(".showValues") || shared.any(|spec| spec.0 == path)
 }
 
 pub fn apply(panel: &mut Value, form: &HashMap<String, String>) {

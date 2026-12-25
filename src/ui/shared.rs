@@ -6,7 +6,7 @@
 
 use serde_json::Value;
 
-use super::options;
+use super::{chart::Event, options};
 
 /// Pixels one letter and one line of a tooltip take, to turn its largest size into text.
 const LETTER: u64 = 7;
@@ -224,6 +224,105 @@ impl Hide {
             viz: hide["viz"] == true,
         }
     }
+}
+
+/// `options.annotations` of a panel: how events are marked on its time axis.
+#[derive(Clone, Default)]
+pub struct Annotations {
+    /// Pixels of the line at the start of an event, 0 draws none.
+    width: Option<f64>,
+    /// Opacity of the band an event with an end covers, 0 draws none.
+    opacity: Option<f64>,
+    /// Bars in lanes under the drawing instead of marks across it.
+    lanes: bool,
+    /// Moments close together become one span.
+    cluster: bool,
+}
+
+/// One mark: everything in percent of the plot.
+pub struct Note {
+    pub x: String,
+    pub width: Option<String>,
+    pub text: String,
+    pub level: &'static str,
+    pub line: Option<f64>,
+    pub band: Option<f64>,
+    /// How far above the bottom edge a bar in a lane sits, in pixels.
+    pub lane: Option<usize>,
+}
+
+/// Moments nearer than this share of the plot are one cluster, and lanes repeat after this many.
+const CLUSTER: f64 = 2.0;
+const LANES: usize = 4;
+
+impl Annotations {
+    pub fn read(panel: &Value) -> Self {
+        let set = &panel["options"]["annotations"];
+        Self {
+            width: set["lines"]["width"].as_f64().map(|w| w.clamp(0.0, 10.0)),
+            opacity: set["regions"]["opacity"].as_f64().map(|o| o.clamp(0.0, 1.0)),
+            lanes: set["multiLane"] == true,
+            cluster: set["clustering"].as_f64().is_some_and(|c| c > 0.0),
+        }
+    }
+
+    /// Places the events that fall within `first..=last`, in Unix seconds.
+    pub fn place(&self, events: &[Event], first: i64, last: i64) -> Vec<Note> {
+        if first >= last {
+            return Vec::new();
+        }
+        let at = |t: i64| (t.clamp(first, last) - first) as f64 / (last - first) as f64 * 100.0;
+        let mut found: Vec<(f64, Option<f64>, String, &'static str)> = events
+            .iter()
+            .filter(|e| e.from <= last && e.to.unwrap_or(e.from) >= first)
+            .map(|e| (at(e.from), e.to.map(at), e.text.clone(), e.level))
+            .collect();
+        if self.cluster {
+            found.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let (moments, mut spans): (Vec<_>, Vec<_>) = found.into_iter().partition(|f| f.1.is_none());
+            let mut joined: Vec<(f64, Option<f64>, String, &'static str)> = Vec::new();
+            for next in moments {
+                match joined.last_mut() {
+                    Some(last) if next.0 - last.1.unwrap_or(last.0) < CLUSTER => {
+                        last.1 = Some(next.0);
+                        last.2 = format!("{}\n{}", last.2, next.2);
+                    }
+                    _ => joined.push(next),
+                }
+            }
+            spans.append(&mut joined);
+            found = spans;
+        }
+        let pct = |v: f64| format!("{v:.2}%");
+        found
+            .into_iter()
+            .enumerate()
+            .map(|(i, (from, to, text, level))| Note {
+                x: pct(from),
+                width: to.map(|to| pct((to - from).max(0.0))),
+                text,
+                level,
+                line: self.width,
+                band: self.opacity,
+                lane: self.lanes.then(|| (i % LANES + 1) * 6),
+            })
+            .collect()
+    }
+}
+
+/// The time zones `options.timezone` asks the time axis to be written in, besides the reader's.
+pub fn zones(panel: &Value) -> Vec<chrono_tz::Tz> {
+    let asked = &panel["options"]["timezone"];
+    asked
+        .as_array()
+        .into_iter()
+        .flatten()
+        .chain(asked.is_string().then_some(asked))
+        .filter_map(|zone| match zone.as_str()? {
+            "utc" => Some(chrono_tz::Tz::UTC),
+            name => name.parse().ok(),
+        })
+        .collect()
 }
 
 #[cfg(test)]

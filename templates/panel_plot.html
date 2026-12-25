@@ -8,6 +8,7 @@
       <desc id="{{ id }}-d">{{ desc }}</desc>
       {% if axis.grid != Some(false) %}{% for t in y %}<line class="grid" x1="0" x2="100%" y1="{{ t.at }}" y2="{{ t.at }}" />{% endfor %}{% endif %}
       {% if axis.border %}<line class="axis-border" x1="{% if axis.right %}100%{% else %}0{% endif %}" x2="{% if axis.right %}100%{% else %}0{% endif %}" y1="0" y2="100%" />{% endif %}
+      {% for n in events %}{% if let Some(lane) = n.lane %}<svg x="{{ n.x }}" y="100%" overflow="visible"><rect class="event-lane" x="0" y="-{{ lane }}" width="{% if let Some(w) = n.width %}{{ w }}{% else %}4{% endif %}" height="5"><title>{{ n.text }}</title></rect></svg>{% else %}{% if let Some(width) = n.width %}<rect class="event-span" x="{{ n.x }}" y="0" width="{{ width }}" height="100%"{% if let Some(o) = n.band %} fill-opacity="{{ o }}"{% endif %}><title>{{ n.text }}</title></rect>{% endif %}{% if n.line != Some(0.0) %}<line class="event" x1="{{ n.x }}" x2="{{ n.x }}" y1="0" y2="100%"{% if let Some(w) = n.line %} stroke-width="{{ w }}"{% endif %}><title>{{ n.text }}</title></line>{% endif %}{% endif %}{% endfor %}
       {% for (x, w, text) in hovers %}<rect class="hover" x="{{ x }}" y="0" width="{{ w }}" height="100%"><title>{{ text }}</title></rect>{% endfor %}
       {% for b in boxes %}<rect class="{{ b.class }}" x="{{ b.x }}" y="{{ b.y }}" width="{{ b.width }}" height="{{ b.height }}" />{% endfor %}
       {% for (class, x1, y1, x2, y2) in segments %}<line class="{{ class }}" x1="{{ x1 }}" y1="{{ y1 }}" x2="{{ x2 }}" y2="{{ y2 }}" />{% endfor %}

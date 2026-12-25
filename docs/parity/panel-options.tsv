@@ -195,8 +195,8 @@ candlestick	fieldConfig.defaults.custom.thresholdsStyle.mode	todo	["area", "dash
 candlestick	fieldConfig.defaults.custom.transform	todo	["constant", "negative-Y"]	{}	
 candlestick	fieldConfig.defaults.decimals	done	[3]	{}	
 candlestick	fieldConfig.defaults.displayName	todo	["zzname"]	{}	
-candlestick	fieldConfig.defaults.fieldMinMax	todo	[true]	{}	
-candlestick	fieldConfig.defaults.filterable	todo	[true]	{}	
+candlestick	fieldConfig.defaults.fieldMinMax	todo	[true]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
+candlestick	fieldConfig.defaults.filterable	n/a	[true]	{}	set by data sources, upstream offers it on tables and bar charts only
 candlestick	fieldConfig.defaults.links	todo	[[{"title": "zzlink", "url": "https://example.com/zz"}]]	{}	
 candlestick	fieldConfig.defaults.mappings#range	todo	[[{"type": "range", "options": {"from": 0, "to": 1000, "result": {"text": "zzrange", "color": "red"}}}]]	{}	
 candlestick	fieldConfig.defaults.mappings#regex	todo	[[{"type": "regex", "options": {"pattern": ".*", "result": {"text": "zzregex", "color": "red"}}}]]	{}	
@@ -206,7 +206,7 @@ candlestick	fieldConfig.defaults.max	done	[900]	{}
 candlestick	fieldConfig.defaults.min	done	[-900]	{}	
 candlestick	fieldConfig.defaults.noValue	todo	["zzempty"]	{}	
 candlestick	fieldConfig.defaults.thresholds.mode	todo	["percentage"]	{}	
-candlestick	fieldConfig.defaults.thresholds.steps	todo	[[{"color": "green", "value": null}, {"color": "red", "value": 5}]]	{}	
+candlestick	fieldConfig.defaults.thresholds.steps	todo	[[{"color": "green", "value": null}, {"color": "red", "value": 5}]]	{"fieldConfig.defaults.custom.thresholdsStyle.mode": "line", "fieldConfig.defaults.color.mode": "thresholds"}	
 candlestick	fieldConfig.defaults.unit	done	["ms"]	{}	
 candlestick	options.annotations.clustering	todo	[0, 1, 3, 40]	{}	
 candlestick	options.annotations.lines.width	todo	[0, 1, 3, 40]	{}	
@@ -223,7 +223,7 @@ candlestick	options.fields.low	done	["zz"]	{}
 candlestick	options.fields.open	done	["zz"]	{}	
 candlestick	options.fields.volume	done	["zz"]	{}	
 candlestick	options.includeAllFields	todo	[true, false]	{}	
-candlestick	options.legend.asTable	todo	[true, false]	{}	
+candlestick	options.legend.asTable	todo	[true, false]	{"options.legend.calcs": ["max"]}	no box: upstream's old spelling of showing the legend as a table
 candlestick	options.legend.calcs	todo	[["zz"], ["max"], ["1h"]]	{}	
 candlestick	options.legend.displayMode	todo	["hidden", "list", "table"]	{}	
 candlestick	options.legend.isVisible	todo	[true, false]	{}	
@@ -231,7 +231,7 @@ candlestick	options.legend.limit	todo	[0, 1, 3, 40]	{}
 candlestick	options.legend.overflow	done	["ellipsis"]	{}	
 candlestick	options.legend.placement	done	["right"]	{}	
 candlestick	options.legend.showLegend	todo	[true, false]	{}	
-candlestick	options.legend.sortBy	todo	["zz", "max", "1h"]	{}	
+candlestick	options.legend.sortBy	todo	["Max", "Name"]	{"options.legend.sortDesc": true}	
 candlestick	options.legend.sortDesc	todo	[true, false]	{}	
 candlestick	options.legend.width	todo	[0, 1, 3, 40]	{}	
 candlestick	options.mode	done	["candles"]	{}	
@@ -1016,7 +1016,7 @@ timeseries	fieldConfig.defaults.custom.barAlignment	done	[-1]	{"fieldConfig.defa
 timeseries	fieldConfig.defaults.custom.barMaxWidth	done	[3]	{"fieldConfig.defaults.custom.drawStyle": "bars"}	
 timeseries	fieldConfig.defaults.custom.barWidthFactor	done	[0]	{"fieldConfig.defaults.custom.drawStyle": "bars"}	
 timeseries	fieldConfig.defaults.custom.drawStyle	done	["bars"]	{}	
-timeseries	fieldConfig.defaults.custom.fillBelowTo	todo	["web"]	{"fieldConfig.defaults.custom.fillOpacity": 20}	
+timeseries	fieldConfig.defaults.custom.fillBelowTo	todo	["api", "web"]	{"fieldConfig.defaults.custom.fillOpacity": 20}	
 timeseries	fieldConfig.defaults.custom.fillColor	done	["#ff0000"]	{"fieldConfig.defaults.custom.fillOpacity": 20}	
 timeseries	fieldConfig.defaults.custom.fillOpacity	done	[1]	{}	
 timeseries	fieldConfig.defaults.custom.gradientMode	done	["hue"]	{"fieldConfig.defaults.custom.fillOpacity": 20}	
@@ -1038,14 +1038,14 @@ timeseries	fieldConfig.defaults.custom.scaleDistribution.type	done	["log"]	{}
 timeseries	fieldConfig.defaults.custom.showPoints	done	["never"]	{}	
 timeseries	fieldConfig.defaults.custom.showValues	done	[true]	{}	
 timeseries	fieldConfig.defaults.custom.spanNulls	done	[true]	{}	
-timeseries	fieldConfig.defaults.custom.stacking.group	todo	["zz"]	{"fieldConfig.defaults.custom.stacking.mode": "normal", "fieldConfig.overrides.0.matcher": {"id": "byName", "options": "web"}, "fieldConfig.overrides.0.properties": [{"id": "custom.stacking", "value": {"mode": "normal", "group": "zz"}}]}	
+timeseries	fieldConfig.defaults.custom.stacking.group	todo	["zz"]	{"fieldConfig.defaults.custom.stacking.mode": "normal", "fieldConfig.overrides.0.matcher": {"id": "byName", "options": "web"}, "fieldConfig.overrides.0.properties": [{"id": "custom.stacking", "value": {"mode": "normal", "group": "zz"}}], "fieldConfig.overrides": [{"matcher": {"id": "byName", "options": "web"}, "properties": [{"id": "custom.stacking.group", "value": "zz"}]}]}	
 timeseries	fieldConfig.defaults.custom.stacking.mode	done	["normal"]	{}	
 timeseries	fieldConfig.defaults.custom.thresholdsStyle.mode	done	["area"]	{"fieldConfig.defaults.thresholds.steps": [{"color": "green", "value": null}, {"color": "red", "value": 5}]}	
 timeseries	fieldConfig.defaults.custom.transform	done	["constant"]	{}	
 timeseries	fieldConfig.defaults.decimals	done	[3]	{}	
 timeseries	fieldConfig.defaults.displayName	done	["zzname"]	{}	
 timeseries	fieldConfig.defaults.fieldMinMax	todo	[true]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
-timeseries	fieldConfig.defaults.filterable	todo	[true]	{}	
+timeseries	fieldConfig.defaults.filterable	n/a	[true]	{}	set by data sources, upstream offers it on tables and bar charts only
 timeseries	fieldConfig.defaults.links	done	[[{"title": "zzlink", "url": "https://example.com/zz"}]]	{}	
 timeseries	fieldConfig.defaults.mappings#range	todo	[[{"type": "range", "options": {"from": 0, "to": 1000, "result": {"text": "zzrange", "color": "red"}}}]]	{}	
 timeseries	fieldConfig.defaults.mappings#regex	todo	[[{"type": "regex", "options": {"pattern": ".*", "result": {"text": "zzregex", "color": "red"}}}]]	{}	
@@ -1055,14 +1055,14 @@ timeseries	fieldConfig.defaults.max	done	[900]	{}
 timeseries	fieldConfig.defaults.min	done	[-900]	{}	
 timeseries	fieldConfig.defaults.noValue	todo	["zzempty"]	{}	
 timeseries	fieldConfig.defaults.thresholds.mode	done	["percentage"]	{"fieldConfig.defaults.thresholds.steps": [{"color": "green", "value": null}, {"color": "red", "value": 5}], "fieldConfig.defaults.custom.thresholdsStyle.mode": "line"}	
-timeseries	fieldConfig.defaults.thresholds.steps	todo	[[{"color": "green", "value": null}, {"color": "red", "value": 5}]]	{}	
+timeseries	fieldConfig.defaults.thresholds.steps	todo	[[{"color": "green", "value": null}, {"color": "red", "value": 5}]]	{"fieldConfig.defaults.custom.thresholdsStyle.mode": "line", "fieldConfig.defaults.color.mode": "thresholds"}	
 timeseries	fieldConfig.defaults.unit	done	["ms"]	{}	
 timeseries	options.annotations.clustering	todo	[0, 1, 3, 40]	{}	
 timeseries	options.annotations.lines.width	todo	[0, 1, 3, 40]	{}	
 timeseries	options.annotations.multiLane	todo	[true, false]	{}	
 timeseries	options.annotations.regions.opacity	todo	[0, 1, 3, 40]	{}	
 timeseries	options.disableKeyboardEvents	todo	[true, false]	{}	
-timeseries	options.legend.asTable	todo	[true, false]	{}	
+timeseries	options.legend.asTable	todo	[true, false]	{"options.legend.calcs": ["max"]}	no box: upstream's old spelling of showing the legend as a table
 timeseries	options.legend.calcs	done	[["zz"]]	{}	
 timeseries	options.legend.displayMode	done	["hidden"]	{}	
 timeseries	options.legend.enableFacetedFilter	done	[true]	{}	
@@ -1072,13 +1072,13 @@ timeseries	options.legend.limit	done	[1]	{}
 timeseries	options.legend.overflow	done	["ellipsis"]	{}	
 timeseries	options.legend.placement	done	["right"]	{}	
 timeseries	options.legend.showLegend	done	[false]	{}	
-timeseries	options.legend.sortBy	todo	["zz", "max", "1h"]	{}	
+timeseries	options.legend.sortBy	todo	["Max", "Name"]	{"options.legend.sortDesc": true}	
 timeseries	options.legend.sortDesc	done	[true]	{"options.legend.sortBy": "Max"}	
 timeseries	options.legend.width	done	[1]	{"options.legend.placement": "right"}	
 timeseries	options.orientation	todo	["auto", "horizontal", "vertical"]	{}	
-timeseries	options.timeCompare.colorMode	todo	["inverted", "same_as_value", "standard"]	{}	
+timeseries	options.timeCompare.colorMode	todo	["inverted", "same_as_value", "standard"]	{"options.timeCompare.timeCompare": true, "timeCompare": "previous"}	
 timeseries	options.timeCompare.timeCompare	todo	[true, false]	{}	
-timeseries	options.timezone	todo	[["zz"], ["max"], ["1h"]]	{}	
+timeseries	options.timezone	todo	[["Asia/Tokyo"]]	{}	
 timeseries	options.tooltip.hideZeros	done	[true]	{}	
 timeseries	options.tooltip.maxHeight	done	[1]	{}	
 timeseries	options.tooltip.maxWidth	done	[1]	{}	
@@ -1132,8 +1132,8 @@ trend	fieldConfig.defaults.custom.thresholdsStyle.mode	todo	["area", "dashed", "
 trend	fieldConfig.defaults.custom.transform	todo	["constant", "negative-Y"]	{}	
 trend	fieldConfig.defaults.decimals	done	[3]	{}	
 trend	fieldConfig.defaults.displayName	done	["zzname"]	{}	
-trend	fieldConfig.defaults.fieldMinMax	todo	[true]	{}	
-trend	fieldConfig.defaults.filterable	todo	[true]	{}	
+trend	fieldConfig.defaults.fieldMinMax	todo	[true]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
+trend	fieldConfig.defaults.filterable	n/a	[true]	{}	set by data sources, upstream offers it on tables and bar charts only
 trend	fieldConfig.defaults.links	todo	[[{"title": "zzlink", "url": "https://example.com/zz"}]]	{}	
 trend	fieldConfig.defaults.mappings#range	todo	[[{"type": "range", "options": {"from": 0, "to": 1000, "result": {"text": "zzrange", "color": "red"}}}]]	{}	
 trend	fieldConfig.defaults.mappings#regex	todo	[[{"type": "regex", "options": {"pattern": ".*", "result": {"text": "zzregex", "color": "red"}}}]]	{}	
@@ -1143,9 +1143,9 @@ trend	fieldConfig.defaults.max	done	[900]	{}
 trend	fieldConfig.defaults.min	done	[-900]	{}	
 trend	fieldConfig.defaults.noValue	todo	["zzempty"]	{}	
 trend	fieldConfig.defaults.thresholds.mode	todo	["percentage"]	{}	
-trend	fieldConfig.defaults.thresholds.steps	todo	[[{"color": "green", "value": null}, {"color": "red", "value": 5}]]	{}	
+trend	fieldConfig.defaults.thresholds.steps	todo	[[{"color": "green", "value": null}, {"color": "red", "value": 5}]]	{"fieldConfig.defaults.custom.thresholdsStyle.mode": "line", "fieldConfig.defaults.color.mode": "thresholds"}	
 trend	fieldConfig.defaults.unit	done	["ms"]	{}	
-trend	options.legend.asTable	todo	[true, false]	{}	
+trend	options.legend.asTable	todo	[true, false]	{"options.legend.calcs": ["max"]}	no box: upstream's old spelling of showing the legend as a table
 trend	options.legend.calcs	done	[["zz"]]	{}	
 trend	options.legend.displayMode	done	["hidden"]	{}	
 trend	options.legend.isVisible	done	[false]	{}	
@@ -1153,7 +1153,7 @@ trend	options.legend.limit	done	[1]	{}
 trend	options.legend.overflow	done	["ellipsis"]	{}	
 trend	options.legend.placement	done	["right"]	{}	
 trend	options.legend.showLegend	done	[false]	{}	
-trend	options.legend.sortBy	todo	["zz", "max", "1h"]	{}	
+trend	options.legend.sortBy	todo	["Max", "Name"]	{"options.legend.sortDesc": true}	
 trend	options.legend.sortDesc	done	[true]	{"options.legend.sortBy": "Max"}	
 trend	options.legend.width	done	[1]	{"options.legend.placement": "right"}	
 trend	options.tooltip.hideZeros	todo	[true, false]	{}	
@@ -1193,8 +1193,8 @@ xychart	fieldConfig.defaults.custom.scaleDistribution.type	todo	["linear", "log"
 xychart	fieldConfig.defaults.custom.show	done	["lines"]	{}	
 xychart	fieldConfig.defaults.decimals	done	[3]	{}	
 xychart	fieldConfig.defaults.displayName	done	["zzname"]	{}	
-xychart	fieldConfig.defaults.fieldMinMax	todo	[true]	{}	
-xychart	fieldConfig.defaults.filterable	todo	[true]	{}	
+xychart	fieldConfig.defaults.fieldMinMax	todo	[true]	{"fieldConfig.defaults.color.mode": "continuous-GrYlRd"}	
+xychart	fieldConfig.defaults.filterable	n/a	[true]	{}	set by data sources, upstream offers it on tables and bar charts only
 xychart	fieldConfig.defaults.links	todo	[[{"title": "zzlink", "url": "https://example.com/zz"}]]	{}	
 xychart	fieldConfig.defaults.mappings#range	todo	[[{"type": "range", "options": {"from": 0, "to": 1000, "result": {"text": "zzrange", "color": "red"}}}]]	{}	
 xychart	fieldConfig.defaults.mappings#regex	todo	[[{"type": "regex", "options": {"pattern": ".*", "result": {"text": "zzregex", "color": "red"}}}]]	{}	
@@ -1204,9 +1204,9 @@ xychart	fieldConfig.defaults.max	done	[900]	{}
 xychart	fieldConfig.defaults.min	done	[-900]	{}	
 xychart	fieldConfig.defaults.noValue	todo	["zzempty"]	{}	
 xychart	fieldConfig.defaults.thresholds.mode	todo	["percentage"]	{}	
-xychart	fieldConfig.defaults.thresholds.steps	todo	[[{"color": "green", "value": null}, {"color": "red", "value": 5}]]	{}	
+xychart	fieldConfig.defaults.thresholds.steps	todo	[[{"color": "green", "value": null}, {"color": "red", "value": 5}]]	{"fieldConfig.defaults.custom.thresholdsStyle.mode": "line", "fieldConfig.defaults.color.mode": "thresholds"}	
 xychart	fieldConfig.defaults.unit	done	["ms"]	{}	
-xychart	options.legend.asTable	todo	[true, false]	{}	
+xychart	options.legend.asTable	todo	[true, false]	{"options.legend.calcs": ["max"]}	no box: upstream's old spelling of showing the legend as a table
 xychart	options.legend.calcs	done	[["zz"]]	{}	
 xychart	options.legend.displayMode	done	["hidden"]	{}	
 xychart	options.legend.isVisible	done	[false]	{}	
@@ -1214,7 +1214,7 @@ xychart	options.legend.limit	done	[1]	{}
 xychart	options.legend.overflow	done	["ellipsis"]	{}	
 xychart	options.legend.placement	done	["right"]	{}	
 xychart	options.legend.showLegend	done	[false]	{}	
-xychart	options.legend.sortBy	todo	["zz", "max", "1h"]	{}	
+xychart	options.legend.sortBy	todo	["Max", "Name"]	{"options.legend.sortDesc": true}	
 xychart	options.legend.sortDesc	done	[true]	{"options.legend.sortBy": "Max"}	
 xychart	options.legend.width	done	[1]	{"options.legend.placement": "right"}	
 xychart	options.mapping	done	["manual"]	{}	

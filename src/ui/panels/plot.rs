@@ -10,7 +10,7 @@ use crate::{
     ui::{
         chart::{gutter, nice},
         options::{self, Options},
-        shared::{Axis, Hide, Legend, Tooltip},
+        shared::{Axis, Hide, Legend, Note, Tooltip},
     },
 };
 
@@ -155,6 +155,8 @@ pub struct Plot {
     /// (left, width, text) of the columns that do.
     pub hovers: Vec<(String, String, String)>,
     pub note: String,
+    /// Events marked across the drawing, for one over time.
+    pub events: Vec<Note>,
     pub heads: Vec<String>,
     pub rows: Vec<Vec<String>>,
 }

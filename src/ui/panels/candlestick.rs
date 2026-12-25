@@ -16,8 +16,9 @@ use crate::ui::shared::Tooltip;
 use crate::{
     frame::{Frame, Values},
     ui::{
-        chart::{clock, number},
+        chart::{Event, clock, number},
         options::Options,
+        shared::Annotations,
     },
 };
 
@@ -303,6 +304,27 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         .collect();
     let values: Vec<Vec<Option<f64>>> = others.iter().map(|o| o.1.clone()).collect();
     plot.shared(panel.json, &values);
+    // Candles sit in equal slots, so the ends of the axis are half a step beyond the first and last.
+    if let (Some(first), Some(last)) = (candles.first(), candles.last()) {
+        let half = (last.t - first.t) / (2 * 1000 * (candles.len() as i64 - 1).max(1));
+        let marks: Vec<Event> = panel.json["__events"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|e| {
+                Some(Event {
+                    from: e[0].as_i64()?,
+                    to: e[1].as_i64(),
+                    text: e[2].as_str()?.to_owned(),
+                    panel: 0,
+                    level: "",
+                    filter: None,
+                })
+            })
+            .collect();
+        let annotations = Annotations::read(panel.json);
+        plot.events = annotations.place(&marks, first.t / 1000 - half, last.t / 1000 + half);
+    }
     plot.render()
 }
 

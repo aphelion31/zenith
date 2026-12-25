@@ -9,7 +9,7 @@ use std::{
 use askama::Template;
 
 use super::options::{self, Draw, Interpolation, Jump, Level, Look, Options, Scale, Stack};
-use super::shared::Tooltip;
+use super::shared::{Note, Tooltip};
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Kind {
@@ -73,7 +73,7 @@ const MAX_MARKED: usize = 40;
 /// Larger magnitudes are treated as missing, so axis arithmetic cannot overflow.
 const LIMIT: f64 = 1e300;
 /// Series styles repeat after this many, the legend and table still name each one.
-const STYLES: usize = 4;
+pub(crate) const STYLES: usize = 4;
 /// The radius the marks are drawn with in the template.
 const MARK_SIZE: f64 = 7.0;
 /// Most items a panel shows when it lists every reading.
@@ -167,8 +167,11 @@ struct Plot {
     limits: Vec<(String, &'static str, String)>,
     /// Left edge and width in percent of the plot.
     gaps: Vec<(String, String)>,
-    /// (left, width of a span, text, level class) of annotations.
-    events: Vec<(String, Option<String>, String, &'static str)>,
+    events: Vec<Note>,
+    /// Time axes in other zones: the name and its labels.
+    zones: Vec<(String, Vec<Tick>)>,
+    /// Whether arrow keys walk the readings.
+    keys: bool,
 }
 
 struct Path {
@@ -438,7 +441,10 @@ impl Chart {
                 .enumerate()
                 .map(|(row, t)| {
                     let cells = data.iter().zip(&fields).zip(&self.series).map(|((d, own), s)| {
-                        d.get(t).copied().flatten().map(|v| {
+                        let Some(v) = d.get(t).copied().flatten() else {
+                            return own.missing().map(|text| (text, Vec::new()));
+                        };
+                        Some({
                             let text = own.number(v);
                             // Links only on the first rows, a long table would double in size.
                             let links = match row < MAX_LINKED_ROWS {
@@ -521,16 +527,23 @@ impl Chart {
             && !bar
             && first < last
         {
-            let at = |t: i64| (t.clamp(first, last) - first) as f64 / (last - first) as f64 * 100.0;
-            let inside = events
-                .iter()
-                .filter(|e| e.from <= last && e.to.unwrap_or(e.from) >= first);
             plot.span = Some(format!("{first} {last}"));
-            plot.events = inside
-                .map(|e| {
-                    let (left, right) = (at(e.from), at(e.to.unwrap_or(e.from)));
-                    let width = e.to.map(|_| pct(right - left));
-                    (pct(left), width, e.text.clone(), e.level)
+            plot.events = options.style.annotations.place(events, first, last);
+            plot.zones = options
+                .style
+                .zones
+                .iter()
+                .map(|zone| {
+                    let ticks = plot.x.iter().filter_map(|tick| {
+                        let at = chrono::DateTime::from_timestamp(tick.t?, 0)?.with_timezone(zone);
+                        Some(Tick {
+                            at: tick.at.clone(),
+                            t: None,
+                            label: at.format(if dated { "%d %b %H:%M" } else { "%H:%M" }).to_string(),
+                            anchor: tick.anchor,
+                        })
+                    });
+                    (zone.name().to_owned(), ticks.collect())
                 })
                 .collect();
         }
@@ -1052,6 +1065,7 @@ fn plot(
         radius: (options.style.bar_radius * 16.0).round() as u32,
         highlight: options.style.full_highlight,
         scale: format!("{:.2}", style.point_size.map_or(1.0, |s| s / MARK_SIZE)),
+        keys: !style.no_keys,
         ..Plot::default()
     };
     if let (false, Some(&first), Some(&last)) = (bar, times.first(), times.last())

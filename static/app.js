@@ -801,3 +801,24 @@ const legendWidths = () => document.querySelectorAll('[data-legend-width]').forE
 });
 legendWidths();
 document.addEventListener('htmx:load', legendWidths);
+
+// Arrow keys walk the readings of a chart and read each one out.
+document.addEventListener('keydown', (event) => {
+  const chart = event.target.closest?.('svg[data-keys]');
+  const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+  if (!chart || !step) return;
+  const readings = [...chart.querySelectorAll('.hover')].map((el) => el.querySelector('title')?.textContent).filter(Boolean);
+  if (!readings.length) return;
+  event.preventDefault();
+  let said = chart.parentElement.querySelector('[role=status]');
+  if (!said) {
+    said = document.createElement('p');
+    said.setAttribute('role', 'status');
+    said.className = 'muted reading';
+    said.setAttribute('translate', 'no');
+    chart.parentElement.append(said);
+  }
+  const at = Number(chart.dataset.at ?? (step > 0 ? -1 : readings.length));
+  chart.dataset.at = Math.max(0, Math.min(readings.length - 1, at + step));
+  said.textContent = readings[chart.dataset.at];
+});
