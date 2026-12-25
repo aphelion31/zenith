@@ -9,6 +9,7 @@ mod bookmarks;
 pub mod chart;
 mod compat;
 mod conditions;
+mod custom;
 pub(crate) use conditions::panel_range;
 mod dashboards;
 mod diagnostics;
@@ -233,6 +234,7 @@ fn routes(base: Base) -> Router<AppState> {
         .merge(alerting::router())
         .merge(sources::router())
         .merge(admin::router())
+        .merge(custom::router())
         .merge(library::router())
         .merge(notebooks::router())
         .merge(saved_views::router())

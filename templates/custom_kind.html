@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}{{ resource }} | Zenith{% endblock %}
+{% block content %}
+<p><a class="link" href="{{ shell.base.url("/admin/custom/") }}{{ api }}">Back to the API</a></p>
+<h1>{{ resource }}</h1>
+<p class="muted mono">/api/custom/apis/{{ api }}/{{ resource }}</p>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+<form class="stack" method="post">
+  <label for="kind">Kind, letters and digits</label>
+  <input class="input" id="kind" name="kind" value="{{ kind }}" maxlength="63" pattern="[A-Za-z0-9]+" required>
+  <label for="schema">Schema of spec, JSON Schema. Every stored object must fit it</label>
+  <textarea class="textarea mono" id="schema" name="schema" rows="14" spellcheck="false" required>
+{{ schema }}</textarea>
+  <div class="actions"><button class="btn" type="submit" name="action" value="save">Save kind</button></div>
+</form>
+<details class="custom">
+  <summary>Remove this kind</summary>
+  <form class="stack" method="post">
+    <p>Delete its objects first.</p>
+    <label class="check"><input type="checkbox" name="confirm" required> Remove {{ resource }}</label>
+    <div class="actions"><button class="btn" data-variant="destructive" type="submit" name="action" value="delete">Remove kind</button></div>
+  </form>
+</details>
+{% endblock %}
