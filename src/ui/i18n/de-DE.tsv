@@ -1330,6 +1330,128 @@ Shared variables | Zenith	Gemeinsame Variablen | Zenith
 No shared variables yet. A shared variable is defined once and used by several dashboards.	Noch keine gemeinsamen Variablen. Eine gemeinsame Variable wird einmal definiert und von mehreren Dashboards genutzt.
 The same variable in several dashboards	Dieselbe Variable in mehreren Dashboards
 Share it	Teilen
+Files	Dateien
+Pictures and other files that panels can show.	Bilder und andere Dateien, die Panels anzeigen können.
+Banner	Banner
+A message above every page of this org.	Eine Meldung über jeder Seite dieser Organisation.
+Banner | Zenith	Banner | Zenith
+Everyone in this org sees it above each page. Leave it empty to show none.	Alle in dieser Organisation sehen es über jeder Seite. Leer lassen, um keines anzuzeigen.
+Message, Markdown	Meldung, Markdown
+People can close it until it changes	Kann geschlossen werden, bis sich der Inhalt ändert
+Announcement	Ankündigung
+Close	Schließen
+Scheduled report of this view	Geplanter Bericht dieser Ansicht
+More ways to explore	Weitere Wege zum Erkunden
+Download the lines:	Zeilen herunterladen:
+Files | Zenith	Dateien | Zenith
+Pictures and other files of this org. A panel takes a picture by its address, such as /files/ and its id.	Bilder und andere Dateien dieser Organisation. Ein Panel holt ein Bild über seine Adresse, etwa /files/ und die ID.
+File, at most 1 MiB	Datei, höchstens 1 MiB
+Upload	Hochladen
+No files yet.	Noch keine Dateien.
+{} bytes	{} Bytes
+Alerts sent to you	An Sie gesendete Alarme
+Open to the invited addresses	Offen für eingeladene Adressen
+Invite by address	Per Adresse einladen
+Only invited addresses may open it, by a link sent to them	Nur eingeladene Adressen dürfen es öffnen, über einen an sie gesendeten Link
+Addresses, one per line	Adressen, eine pro Zeile
+Save addresses	Adressen speichern
+Confirm	Bestätigen
+deleting the link of {}	den Link von {} löschen
+Keep as a template	Als Vorlage behalten
+Editors of this org can start new dashboards from it, with its panels and queries.	Bearbeiter dieser Organisation können neue Dashboards daraus beginnen, mit seinen Panels und Abfragen.
+Keep as template	Als Vorlage speichern
+Start from	Beginnen mit
+An empty dashboard	Einem leeren Dashboard
+Templates of this org	Vorlagen dieser Organisation
+Stronger colour means higher. Hatched cells have no data.	Kräftigere Farbe bedeutet höher. Schraffierte Zellen haben keine Daten.
+Alerts sent to you | Zenith	An Sie gesendete Alarme | Zenith
+The latest mail that this org's email contact points sent to your address. Records are kept for 30 days.	Die letzten E-Mails, die E-Mail-Kontaktpunkte dieser Organisation an Ihre Adresse gesendet haben. Einträge bleiben 30 Tage erhalten.
+Nothing was sent to you. An email contact point with your address would show here.	Nichts wurde an Sie gesendet. Ein E-Mail-Kontaktpunkt mit Ihrer Adresse erschiene hier.
+{}, through {}, {}	{}, über {}, {}
+, not delivered	, nicht zugestellt
+Your mail address	Ihre E-Mail-Adresse
+Send me a link	Link zusenden
+This dashboard has no panels.	Dieses Dashboard hat keine Panels.
+Variables and tables of a ticked dashboard can be set here after the first save.	Variablen und Tabellen eines angekreuzten Dashboards lassen sich hier nach dem ersten Speichern festlegen.
+Tables of {} in the PDF	Tabellen von {} im PDF
+Data from, such as now-24h, empty for the range of each dashboard	Daten ab, etwa now-24h, leer für den Zeitraum jedes Dashboards
+Data to, empty for now	Daten bis, leer für jetzt
+Panels in the PDF	Panels im PDF
+Placed as on the dashboard	Wie auf dem Dashboard angeordnet
+One below the other, full width	Untereinander, volle Breite
+All dashboards in one PDF	Alle Dashboards in einem PDF
+Print the variable values in the PDF	Variablenwerte im PDF drucken
+CSV text encoding	CSV-Textkodierung
+UTF-8	UTF-8
+UTF-16, for spreadsheets that misread UTF-8	UTF-16, für Tabellenprogramme, die UTF-8 falsch lesen
+For "Every so often": unit	Für „In festen Abständen“: Einheit
+How reports look	Aussehen der Berichte
+A header with the report name on every page	Kopfzeile mit dem Berichtsnamen auf jeder Seite
+Dark pages	Dunkle Seiten
+Dark attached pictures	Dunkle angehängte Bilder
+Logo on every page, PNG, JPEG or SVG up to 256 KB	Logo auf jeder Seite, PNG, JPEG oder SVG bis 256 KB
+Current page logo	Aktuelles Seitenlogo
+Remove this logo	Dieses Logo entfernen
+Page footer	Fußzeile der Seite
+Font	Schrift
+Helvetica	Helvetica
+Courier	Courier
+Item {}	Element {}
+Page number	Seitenzahl
+Date sent	Sendedatum
+Colour as #336699, empty for the text colour	Farbe wie #336699, leer für die Textfarbe
+Size, 6 to 16	Größe, 6 bis 16
+Bold	Fett
+Italic	Kursiv
+Mail	E-Mail
+Logo above the message, PNG, JPEG or SVG up to 256 KB	Logo über der Nachricht, PNG, JPEG oder SVG bis 256 KB
+Current mail logo	Aktuelles E-Mail-Logo
+Last line of the mail	Letzte Zeile der E-Mail
+Sent by Zenith	Gesendet von Zenith
+Your own text and link	Eigener Text und Link
+Own text	Eigener Text
+Own link	Eigener Link
+https://	https://
+Choose any logo files again, a browser does not keep them.	Wählen Sie Logodateien erneut aus, der Browser behält sie nicht.
+Label rules	Label-Regeln
+Members of a team with rules only see what its selectors match, joined over all their teams. Someone in no such team sees everything the source holds. Alert rules, scheduled reports and public dashboards get no data from a source with rules.	Mitglieder eines Teams mit Regeln sehen nur, was dessen Selektoren treffen, vereinigt über alle ihre Teams. Wer in keinem solchen Team ist, sieht alles in der Quelle. Alarmregeln, geplante Berichte und öffentliche Dashboards erhalten keine Daten aus einer Quelle mit Regeln.
+The server behind this source must read the X-Prom-Label-Policy header. Plain Prometheus, Loki and Tempo ignore it and show everything.	Der Server hinter dieser Quelle muss den Header X-Prom-Label-Policy lesen. Reines Prometheus, Loki und Tempo ignorieren ihn und zeigen alles.
+This org has no teams yet.	Diese Organisation hat noch keine Teams.
+Add a team	Team hinzufügen
+{}, one selector per line, such as	{}, ein Selektor pro Zeile, etwa
+{resource.env="prod"}	{resource.env="prod"}
+{namespace="prod"}	{namespace="prod"}
+Save label rules	Label-Regeln speichern
+A file holds between 1 byte and 1 MiB	Eine Datei hat zwischen 1 Byte und 1 MiB
+As the page	Wie die Seite
+Ask for a new link	Neuen Link anfordern
+Base layer	Basisebene
+Check your mail	Prüfen Sie Ihre E-Mails
+Credit of those tiles	Quellenangabe dieser Kacheln
+File not found	Datei nicht gefunden
+If this address is invited, a link is on its way	Ist diese Adresse eingeladen, ist ein Link unterwegs
+Imagery	Luftbild
+Invitation needed	Einladung nötig
+Log downloads are turned off	Log-Downloads sind deaktiviert
+Marker picture, such as /files/ and its id	Markierungsbild, etwa /files/ und die ID
+No file was sent	Keine Datei gesendet
+Ocean	Ozean
+Physical	Physisch
+Sharing of this dashboard is paused. Ask the person who sent you the link.	Die Freigabe dieses Dashboards ist pausiert. Fragen Sie die Person, die Ihnen den Link geschickt hat.
+Streets	Straßen
+The address above	Die Adresse oben
+The query failed	Die Abfrage ist fehlgeschlagen
+The server's	Die des Servers
+This dashboard is shared by invitation. Enter your address to get a link by mail.	Dieses Dashboard wird per Einladung geteilt. Geben Sie Ihre Adresse ein, um einen Link per E-Mail zu erhalten.
+This is not an image, PDF, JSON or text file	Dies ist keine Bild-, PDF-, JSON- oder Textdatei
+This link was used or has ended, ask for a new one	Dieser Link wurde benutzt oder ist abgelaufen, fordern Sie einen neuen an
+This panel could not be read.	Dieses Panel konnte nicht gelesen werden.
+This panel is not shown on public dashboards.	Dieses Panel wird auf öffentlichen Dashboards nicht gezeigt.
+This public link does not exist. It may have been removed.	Diesen öffentlichen Link gibt es nicht. Er wurde vielleicht entfernt.
+Tile address with {z}, {x} and {y}, for your own tiles or ArcGIS server	Kacheladresse mit {z}, {x} und {y}, für eigene Kacheln oder einen ArcGIS-Server
+Tiles from an address	Kacheln von einer Adresse
+Too many calls	Zu viele Aufrufe
+Topographic	Topografisch
 # Texts the server writes
 The form is not complete	Das Formular ist unvollständig
 Seen in the last day	Am letzten Tag gesehen
