@@ -190,6 +190,17 @@ mod frontend_tests {
         assert_eq!(body["grafana_alert"]["rule_group"], "g");
         assert_eq!(body["for"], "5m");
         assert_eq!(body["labels"]["team"], "ops");
+        let (status, group) = call(
+            &pool,
+            "GET",
+            "/api/ruler/grafana/api/v1/rules/infra/g?subtype=mimir",
+            admin,
+            None,
+        )
+        .await;
+        assert_eq!(status, 200);
+        assert_eq!(group["name"], "g");
+        assert_eq!(group["rules"][0]["grafana_alert"]["uid"], "r");
         assert_eq!(
             call(&pool, "GET", "/api/ruler/grafana/api/v1/rule/missing", admin, None)
                 .await
