@@ -211,6 +211,7 @@ GET	/api/reports	admin
 POST	/api/reports	admin
 GET	/api/reports/dashboards/{uid}	admin
 POST	/api/reports/email	admin
+GET	/api/reports/images/{image}	admin
 GET	/api/reports/render/csvs	member
 GET	/api/reports/render/pdfs	member
 GET	/api/reports/settings	admin
